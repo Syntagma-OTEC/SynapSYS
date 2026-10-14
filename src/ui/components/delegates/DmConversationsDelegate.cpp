@@ -1,4 +1,5 @@
 #include "DmConversationsDelegate.h"
+#include "src/theme/DisplayPrefs.h"
 #include "MemberItemDelegate.h"
 #include "PresenceAvatar.h"
 #include "src/ui/components/models/DmConversationsModel.h"
@@ -16,10 +17,12 @@ namespace {
 }
 
 QSize DmConversationsDelegate::sizeHint(const QStyleOptionViewItem& option, const QModelIndex&) const {
-    return QSize(option.rect.width(), kRowHeight);
+    return QSize(option.rect.width(), synapsys::theme::DisplayPrefs::textPx(kRowHeight));
 }
 
 void DmConversationsDelegate::paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const {
+    // With reduce motion on, only the row under the pointer moves.
+    const synapsys::theme::DisplayPrefs::Play play(option.state & QStyle::State_MouseOver);
     painter->save();
     painter->setRenderHint(QPainter::Antialiasing);
     const QRect rect = option.rect;

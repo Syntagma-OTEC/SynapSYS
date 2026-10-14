@@ -1,4 +1,5 @@
 #include "UiController.h"
+#include "src/theme/DisplayPrefs.h"
 #include "src/model/Card.h"
 #include "src/ui/components/elements/Markdown/MessageDocument.h"
 #include "src/ui/components/dialogs/ImageViewerDialog.h"
@@ -138,6 +139,15 @@ void UiController::bindMessageList(UiMessageView* view, UiMessageModel* model, D
     lists_.append({ view, model, composer, std::move(channel), main, {} });
     connect(model, &UiMessageModel::picturesNeeded, this, &UiController::picturesNeeded);
     auto msgDelegate = new UiMessageDelegate(view);
+
+    // Cozy or compact, as the display settings say, and at once when they change.
+    using synapsys::theme::DisplayPrefs;
+    msgDelegate->setCompact(DisplayPrefs::instance().density() == DisplayPrefs::Density::Compact);
+    connect(&DisplayPrefs::instance(), &DisplayPrefs::densityChanged, view, [view, msgDelegate](DisplayPrefs::Density density) {
+        msgDelegate->setCompact(density == DisplayPrefs::Density::Compact);
+        view->scheduleRelayout();
+        view->viewport()->update();
+    });
 
     // An author's name or picture opens their card beside it, and so does a mention of someone.
     connect(msgDelegate, &UiMessageDelegate::authorClicked, this, [this](const QModelIndex& index, const QRect& anchor) {

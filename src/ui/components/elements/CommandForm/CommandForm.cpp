@@ -1,4 +1,5 @@
 #include "CommandForm.h"
+#include "src/theme/DisplayPrefs.h"
 
 #include "src/ui/components/elements/FlowLayout/FlowLayout.h"
 #include "src/ui/PlainText.h"

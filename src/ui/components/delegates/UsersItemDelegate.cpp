@@ -1,4 +1,5 @@
 #include "UsersItemDelegate.h"
+#include "src/theme/DisplayPrefs.h"
 #include "MemberItemDelegate.h"
 #include "PresenceAvatar.h"
 #include "src/utils/AvatarCache.h"
@@ -19,6 +20,9 @@ namespace {
 }
 
 void UsersItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const {
+    // With reduce motion on, only the row under the pointer moves.
+    const synapsys::theme::DisplayPrefs::Play play(option.state & QStyle::State_MouseOver);
+
     if (!index.parent().isValid()) {
         QStyleOptionViewItem opt(option);
         opt.font.setBold(true);
@@ -104,7 +108,7 @@ void UsersItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
 QSize UsersItemDelegate::sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const {
     if (!index.parent().isValid())
         return QStyledItemDelegate::sizeHint(option, index);
-    return QSize(option.rect.width(), kRowHeight);
+    return QSize(option.rect.width(), synapsys::theme::DisplayPrefs::textPx(kRowHeight));
 }
 
 QPixmap UsersItemDelegate::avatarFor(const QModelIndex& index, int diameter,

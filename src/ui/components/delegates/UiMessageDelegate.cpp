@@ -1,4 +1,5 @@
 #include "UiMessageDelegate.h"
+#include "src/theme/DisplayPrefs.h"
 #include "src/utils/TextSanitize.h"
 #include "src/ui/components/elements/Attachments/VideoPlayer.h"
 #include "src/ui/components/delegates/ChannelItemDelegate.h"
@@ -16,6 +17,11 @@
 #include <QJsonDocument>
 #include <QApplication>
 #include <QPainter>
+#include <QTextList>
+#include <QTextTable>
+#include <QTextCursor>
+#include <QTextBlock>
+#include "src/utils/DateTimeFormat.h"
 #include <QtMath>
 #include "src/utils/MessageMarkup.h"
 #include "src/ui/PlainText.h"
@@ -217,11 +223,8 @@ bool UiMessageDelegate::hasTopStrip(const QModelIndex& index) {
 QRect UiMessageDelegate::replyStripRect(const QRect& r, const QModelIndex& index) const {
     if (!hasTopStrip(index)) return {};
 
-    constexpr int padding       = 8;
-    constexpr int avatarSize    = 40;
-    constexpr int avatarSpacing = 12;
-    const int textX = r.left() + kMessageInset + padding + avatarSize + avatarSpacing;
-    return QRect(textX, r.top() + padding - 2, availableContentWidth(r, index), REPLY_STRIP);
+    constexpr int padding = 8;
+    return QRect(textColumnX(r), r.top() + (compact_ ? CONTINUED_PAD : padding - 2), availableContentWidth(r, index), REPLY_STRIP);
 }
 
 QRect UiMessageDelegate::authorNameRect(const QRect& body, const QModelIndex& index, const QFont& font, QRect* picture) const {
@@ -238,19 +241,19 @@ QRect UiMessageDelegate::authorNameRect(const QRect& body, const QModelIndex& in
     // As paintMessage() lays them out.
     constexpr int padding       = 8;
     constexpr int avatarSize    = 40;
-    constexpr int avatarSpacing = 12;
 
     QFont bold = font;
     bold.setBold(true);
     const QFontMetrics boldMetrics(bold);
 
     const int replyHeight = replyStripRect(body, index).isNull() ? 0 : REPLY_SPACE;
-    const int textX = body.left() + kMessageInset + padding + avatarSize + avatarSpacing;
+    const int textX = textColumnX(body);
     QStyleOptionViewItem sized;
     sized.rect = body;
-    const int baseline = body.top() + padding + replyHeight + headShift(sized, index) + boldMetrics.capHeight();
+    sized.font = font;
+    const int baseline = headerBaseline(sized, index);
 
-    if (picture) {
+    if (picture && !compact_) {
         const int head = std::max(avatarSize, boldMetrics.height() + QFontMetrics(font).height());
         const int band = std::min(body.height() - replyHeight, 2 * padding + head);
         *picture = QRect(body.left() + kMessageInset + padding, body.top() + replyHeight + std::max(0, (band - avatarSize) / 2),
@@ -318,14 +321,11 @@ int UiMessageDelegate::availableContentWidth(const QRect& rect, const QModelInde
     // A post's text runs across its card, with no picture beside it.
     if (isPostCard(index)) return postTextWidth(rect, index);
 
-    constexpr int padding       = 8;
-    constexpr int avatarSize    = 40;
-    constexpr int avatarSpacing = 12;
+    constexpr int padding = 8;
 
     // The text runs to the row's end at any width, so it wraps with the window; the hover
     // bar floats over its end, on its own surface, while a message is pointed at.
-    const int textX = rect.left() + kMessageInset + padding + avatarSize + avatarSpacing;
-    return rect.width() - textX - 3 * padding;
+    return rect.left() + rect.width() - textColumnX(rect) - 3 * padding;
 }
 
 QFont UiMessageDelegate::contentFontFor(const QStyleOptionViewItem& option, bool isDeleted) const {
@@ -371,6 +371,10 @@ MessageDocument::Style UiMessageDelegate::documentStyleFor(const QStyleOptionVie
 
 UiMessageDelegate::UiMessageDelegate(QObject* parent) : QStyledItemDelegate(parent) {
     // A sticker is shaped as its picture is, which can arrive after it was laid out.
+    // Compact's time column is as wide as the time format writes.
+    connect(&DateTimeFormat::instance(), &DateTimeFormat::changed, this, [this] {
+        if (compact_) ++settingsGeneration_;
+    });
     connect(&synapsys::utils::ExpressionCatalog::instance(), &synapsys::utils::ExpressionCatalog::changed,
             this, [this] { ++picturesArrived_; });
 }
@@ -486,6 +490,17 @@ UiMessageDelegate::CachedLayout* UiMessageDelegate::ensureContentLayout(const QM
 
         entry->built = deleted ? MessageDocument::buildPlain(body, style, availableWidth)
                                : MessageDocument::build(body, nameFor, everyone, style, availableWidth, channelFor, roles);
+
+        // Compact: a plain first paragraph starts after the name; anything else has the name over it.
+        entry->compact = compact_;
+        entry->lead = 0;
+        if (compact_ && leadsBesideName(entry->built.doc.get(), index)) {
+            entry->lead = compactLead(index, option.font);
+            QTextCursor first(entry->built.doc->firstBlock());
+            QTextBlockFormat format = first.blockFormat();
+            format.setTextIndent(entry->lead);
+            first.setBlockFormat(format);
+        }
         entry->style = style;
         entry->text = text;
         entry->body = body;
@@ -542,24 +557,28 @@ UiMessageDelegate::CachedLayout* UiMessageDelegate::ensureContentLayout(const QM
 }
 
 QPoint UiMessageDelegate::contentOrigin(const QStyleOptionViewItem& option, const QModelIndex& index) const {
-    constexpr int padding       = 8;
-    constexpr int avatarSize    = 40;
-    constexpr int avatarSpacing = 12;
+    constexpr int padding = 8;
 
     QFont boldFont = option.font;
     boldFont.setBold(true);
-    const int x = option.rect.left() + kMessageInset + padding + avatarSize + avatarSpacing;
+    const int x = textColumnX(option.rect);
 
     // No name above it: the text starts at the top.
     // A post's body starts in its card, under its author, title and cover.
     if (isPostCard(index)) return postGeometry(option.rect, index, option.font, nullptr).body;
     if (continues(index)) return QPoint(x, option.rect.top() + CONTINUED_PAD);
     const int replyHeight = replyStripRect(option.rect, index).isNull() ? 0 : REPLY_SPACE;
+
+    // Compact: the first line beside the name, or the content under the name's own line.
+    if (compact_) {
+        const int top = option.rect.top() + CONTINUED_PAD + replyHeight;
+        return QPoint(x, leadsInline(index) ? top : top + QFontMetrics(boldFont).height());
+    }
     return QPoint(x, option.rect.top() + padding + replyHeight + headShift(option, index) + QFontMetrics(boldFont).height());
 }
 
 int UiMessageDelegate::headShift(const QStyleOptionViewItem& option, const QModelIndex& index) const {
-    if (continues(index) || isPostCard(index) || index.data(UiMessageModel::DividerRole).toBool()) return 0;
+    if (compact_ || continues(index) || isPostCard(index) || index.data(UiMessageModel::DividerRole).toBool()) return 0;
     const int width = option.rect.width() > 0 ? availableContentWidth(option.rect, index) : 300;
 
     // As messageSizeHint() last worked it out with the row's height, at this width.
@@ -569,7 +588,97 @@ int UiMessageDelegate::headShift(const QStyleOptionViewItem& option, const QMode
 }
 
 bool UiMessageDelegate::continues(const QModelIndex& index) const {
-    return index.data(UiMessageModel::ContinuationRole).toBool();
+    // Compact gives every message its time and name.
+    return !compact_ && index.data(UiMessageModel::ContinuationRole).toBool();
+}
+
+int UiMessageDelegate::textColumnX(const QRect& rect) const {
+    constexpr int padding       = 8;
+    constexpr int avatarSize    = 40;
+    constexpr int avatarSpacing = 12;
+    constexpr int timeGap       = 8;
+
+    if (compact_) return rect.left() + kMessageInset + padding + compactTimeWidth() + timeGap;
+    return rect.left() + kMessageInset + padding + avatarSize + avatarSpacing;
+}
+
+QFont UiMessageDelegate::smallFontFor(const QFont& font) {
+    QFont small = font;
+    small.setPointSizeF(small.pointSizeF() * 10.0 / 12.0);
+    return small;
+}
+
+int UiMessageDelegate::compactTimeWidth() const {
+    // As wide as the widest time this format writes.
+    const QFontMetrics small(smallFontFor(lastFont_));
+    const auto& format = DateTimeFormat::instance();
+    return std::max(small.horizontalAdvance(format.formatTime(QTime(23, 59))),
+                    small.horizontalAdvance(format.formatTime(QTime(10, 59))));
+}
+
+int UiMessageDelegate::compactLead(const QModelIndex& index, const QFont& font) const {
+    // As paintMessage() lays the name's line out: the name, the badge, the marks, each with a gap after it.
+    constexpr int gap = 10;
+    QFont bold = font;
+    bold.setBold(true);
+    const QFontMetrics boldMetrics(bold);
+    const QFontMetrics smallMetrics(smallFontFor(font));
+
+    const int name = boldMetrics.horizontalAdvance(index.data(UiMessageModel::ShownNameRole).toString());
+    int lead = name + gap;
+    if (!index.data(UiMessageModel::ReflexRole).toString().isEmpty()) {
+        QFont badgeFont = smallFontFor(font);
+        badgeFont.setPixelSize(synapsys::theme::DisplayPrefs::textPx(10));
+        badgeFont.setBold(true);
+        badgeFont.setLetterSpacing(QFont::PercentageSpacing, 104);
+        lead = name + 8 + QFontMetrics(badgeFont).horizontalAdvance(tr("label.reflexBadge")) + 10 + gap;
+    }
+
+    const bool deleted = index.data(UiMessageModel::DeletedRole).toBool();
+    if (index.data(UiMessageModel::EditedRole).toBool() && !deleted)
+        lead += smallMetrics.horizontalAdvance(tr("label.editedIndicator")) + gap;
+    if (index.data(UiMessageModel::PinnedRole).toBool() && !deleted)
+        lead += smallMetrics.horizontalAdvance(tr("label.pinnedIndicator")) + gap;
+    if (isForumSolution(index)) {
+        QFont mark = smallFontFor(font);
+        mark.setBold(true);
+        lead += QFontMetrics(mark).horizontalAdvance(tr("label.markedSolution")) + gap;
+    }
+    return lead;
+}
+
+bool UiMessageDelegate::leadsBesideName(const QTextDocument* doc, const QModelIndex& index) {
+    // Not beside an answer's "only you see", nor a card or sticker with no words of its own.
+    if (!doc || doc->isEmpty() || index.data(UiMessageModel::PrivateRole).toBool()) return false;
+    if (index.data(UiMessageModel::StickerRole).toULongLong() != 0) return false;
+
+    // A plain paragraph: not a list, a table, a quote, an alert, code or a heading.
+    const QTextBlock first = doc->firstBlock();
+    const QTextBlockFormat format = first.blockFormat();
+    if (first.textList() || format.headingLevel() > 0 || format.leftMargin() > 0 || format.textIndent() > 0) return false;
+    return !QTextCursor(first).currentTable();
+}
+
+bool UiMessageDelegate::leadsInline(const QModelIndex& index) const {
+    if (!compact_) return false;
+    const QString id = index.data(UiMessageModel::MessageIdRole).toString();
+    const CachedLayout* entry = id.isEmpty() ? uncached_.get() : m_layoutCache.object(id);
+    return entry && entry->compact && entry->lead > 0;
+}
+
+int UiMessageDelegate::headerBaseline(const QStyleOptionViewItem& option, const QModelIndex& index) const {
+    constexpr int padding = 8;
+    QFont bold = option.font;
+    bold.setBold(true);
+    const QFontMetrics boldMetrics(bold);
+    const int replyHeight = replyStripRect(option.rect, index).isNull() ? 0 : REPLY_SPACE;
+
+    if (!compact_) return option.rect.top() + padding + replyHeight + headShift(option, index) + boldMetrics.capHeight();
+
+    // Level with the first line beside it, or on a line of its own over the content.
+    const int top = option.rect.top() + CONTINUED_PAD + replyHeight;
+    if (leadsInline(index)) return top + QFontMetrics(option.font).ascent();
+    return top + boldMetrics.ascent();
 }
 
 int UiMessageDelegate::bandsAboveHeight(const QModelIndex& index) const {
@@ -1068,7 +1177,7 @@ QRect UiMessageDelegate::privateDismissRect(const QStyleOptionViewItem& option, 
     // On the name's line, at its far end, as paintMessage() lays the line out.
     constexpr int padding = 8;
     QFont smallFont = option.font;
-    smallFont.setPointSize(10);
+    smallFont.setPointSizeF(smallFont.pointSizeF() * 10.0 / 12.0);   // 10 pt beside the 12 pt text, at any text size
     const QFontMetrics fm(smallFont);
     QFont boldFont = option.font;
     boldFont.setBold(true);
@@ -1900,6 +2009,9 @@ void UiMessageDelegate::paintPreviewCard(QPainter* painter, const QStyleOptionVi
 void UiMessageDelegate::paint(QPainter* painter, const QStyleOptionViewItem& option,
                                const QModelIndex& index) const
 {
+    // With reduce motion on, only the message under the pointer moves.
+    const synapsys::theme::DisplayPrefs::Play play(index == hoveredIndex_);
+
     // Top down: the welcome over the first message, the day, the new-messages line, the message.
     lastFont_ = option.font;
     if (option.rect.width() > 0) lastRowWidth_ = option.rect.width();
@@ -2005,10 +2117,10 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
     QFontMetrics boldMetrics(boldFont);
 
     QFont smallFont = option.font;
-    smallFont.setPointSize(10);
+    smallFont.setPointSizeF(smallFont.pointSizeF() * 10.0 / 12.0);   // 10 pt beside the 12 pt text, at any text size
     QFontMetrics smallMetrics(smallFont);
 
-    int textX          = rect.left() + kMessageInset + padding + avatarSize + avatarSpacing;
+    int textX          = textColumnX(rect);
     int availableWidth = availableContentWidth(rect, index);
 
     CachedLayout* layout = ensureContentLayout(index, option, availableWidth);
@@ -2111,9 +2223,17 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
             const int lineHeight = QFontMetrics(option.font).height();
             const QRect column(rect.left() + kMessageInset, origin.y(),
                                textX - rect.left() - kMessageInset - 6, lineHeight);
+
+            // In large text the column, as wide as the picture, holds the time in a smaller size.
+            const int wide = smallMetrics.horizontalAdvance(side);
+            if (wide > column.width()) {
+                QFont fitted = smallFont;
+                fitted.setPointSizeF(std::max(6.0, smallFont.pointSizeF() * column.width() / wide));
+                painter->setFont(fitted);
+            }
             painter->drawText(column, Qt::AlignRight | Qt::AlignVCenter, side);
         }
-    } else if (!profileB64.isEmpty()) {
+    } else if (!profileB64.isEmpty() && !compact_) {
         // A reflex's picture under a key no member's name can be.
         const QString reflex = index.data(UiMessageModel::ReflexRole).toString();
         QPixmap avatar = AvatarCache::instance().get(reflex.isEmpty() ? username : QStringLiteral("reflex:") + reflex,
@@ -2127,12 +2247,18 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
     if (!replyStrip.isNull() && index.data(UiMessageModel::InvocationRole).isValid())
         paintInvocation(painter, option, replyStrip, index.data(UiMessageModel::InvocationRole).toMap());
     else if (!replyStrip.isNull())
-        paintReplyStrip(painter, option, replyStrip, avatarX + avatarSize / 2,
+        paintReplyStrip(painter, option, replyStrip, compact_ ? textX - 12 : avatarX + avatarSize / 2,
                         index.data(UiMessageModel::ReplyPreviewRole).toMap());
 
     if (!continued) {
-        int y = rect.top() + padding + replyHeight + headShift(option, index);
-        int headerBaselineY = y + boldMetrics.capHeight();
+        const int headerBaselineY = headerBaseline(option, index);
+
+        // Compact: the time in its column before the name, instead of the date and time after it.
+        if (compact_) {
+            painter->setFont(smallFont);
+            painter->setPen(synapsys::theme::ThemeColors::instance().color(QStringLiteral("text-faint")));
+            painter->drawText(rect.left() + kMessageInset + padding, headerBaselineY, index.data(UiMessageModel::ShortTimeRole).toString());
+        }
         painter->setFont(boldFont);
 
         // The author's highest coloured role colours the name.
@@ -2145,7 +2271,7 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
         // A reflex's post says so beside its name, drawn here and never taken from its text.
         if (!index.data(UiMessageModel::ReflexRole).toString().isEmpty()) {
             QFont badgeFont = smallFont;
-            badgeFont.setPixelSize(10);
+            badgeFont.setPixelSize(synapsys::theme::DisplayPrefs::textPx(10));
             badgeFont.setBold(true);
             badgeFont.setLetterSpacing(QFont::PercentageSpacing, 104);
             const QFontMetrics bm(badgeFont);
@@ -2167,9 +2293,11 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
         }
         painter->setFont(smallFont);
         painter->setPen(synapsys::theme::ThemeColors::instance().color(QStringLiteral("text-faint")));
-        painter->drawText(tsX, headerBaselineY, timestamp);
-
-        int afterX = tsX + smallMetrics.horizontalAdvance(timestamp) + usernameTimestampGap;
+        int afterX = tsX;
+        if (!compact_) {
+            painter->drawText(tsX, headerBaselineY, timestamp);
+            afterX = tsX + smallMetrics.horizontalAdvance(timestamp) + usernameTimestampGap;
+        }
         if (isEdited && !isDeleted) {
             painter->drawText(afterX, headerBaselineY, tr("label.editedIndicator"));
             afterX += smallMetrics.horizontalAdvance(tr("label.editedIndicator")) + usernameTimestampGap;
@@ -3909,6 +4037,20 @@ QSize UiMessageDelegate::messageSizeHint(const QStyleOptionViewItem& option,
         return size;
     }
 
+    // Compact: the name beside the first line, or on its own line over the content; no picture to make room for.
+    if (compact_) {
+        const int head = leadsInline(index) ? 0 : boldMetrics.height();
+        const int line = std::max(boldMetrics.height(), QFontMetrics(option.font).height());
+        const int content = std::max(head + bodyHeight + imagesHeight + filesHeight + previewHeight, line);
+        const QSize size(option.rect.width(), std::max(replyHeight + content + 2 * CONTINUED_PAD, TIGHT_PAD * 2 + TIGHT_BTN));
+        if (measure) {
+            measure->size = size;
+            measure->headShift = 0;
+            measure->sized = true;
+        }
+        return size;
+    }
+
     // As much room under it as over it: the content starts right under the name, as contentOrigin() puts it.
     int contentHeight = replyHeight + boldMetrics.height() + bodyHeight + imagesHeight + filesHeight + previewHeight;
     int messageHeight = std::max(avatarSize + replyHeight, contentHeight) + 2 * padding;
@@ -3970,6 +4112,10 @@ bool UiMessageDelegate::documentStands(const CachedLayout* layout, const QModelI
         if (layout->names != (model ? model->textGeneration() : 0)) return false;
     }
     if (layout->emojiInWords && layout->catalog != synapsys::utils::ExpressionCatalog::instance().generation()) return false;
+
+    // Laid out for this density, its first line as far after the name as the name now needs.
+    if (layout->compact != compact_) return false;
+    if (layout->lead > 0 && layout->lead != compactLead(index, option.font)) return false;
     return !deleted || layout->settings == settingsGeneration_;
 }
 

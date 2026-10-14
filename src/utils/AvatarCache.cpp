@@ -1,4 +1,5 @@
 #include "AvatarCache.h"
+#include "src/theme/DisplayPrefs.h"
 
 #include "ImagePrep.h"
 #include "PictureMovie.h"
@@ -41,6 +42,8 @@ namespace {
 }
 
 QPixmap AvatarCache::get(const QString& key, const QString& base64Source, int size, bool still) {
+    // With reduce motion on, the first frame, unless what draws it is under the pointer.
+    still = still || synapsys::theme::DisplayPrefs::frozen();
     const QString cacheKey = key + QLatin1Char('|') + QString::number(size);
 
     if (Entry* cached = m_cache.object(cacheKey)) {

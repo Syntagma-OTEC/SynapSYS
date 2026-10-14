@@ -3971,3 +3971,37 @@ QFrame#commandField QPushButton#commandFieldInput {
 QFrame#commandField QPushButton#commandFieldInput:checked {
     color: @status-online@;
 }
+
+/* Display settings: the density cards, the preview of messages, the restart row. */
+QPushButton#densityCard {
+    background-color: @bg-elevated@;
+    border: 1px solid @border@;
+    border-radius: 8px;
+    text-align: left;
+    padding: 0px;
+}
+
+QPushButton#densityCard:hover {
+    background-color: @hover-surface@;
+}
+
+QPushButton#densityCard:checked {
+    border: 2px solid @accent@;
+}
+
+QPushButton#densityCard QLabel,
+QWidget#displayOptions,
+QWidget#displayRestartRow {
+    background: transparent;
+}
+
+QLabel#densityTitle {
+    font-size: 14px;
+    font-weight: 600;
+    background: transparent;
+}
+
+QWidget#displayPreview {
+    border: 1px solid @border@;
+    border-radius: 8px;
+}

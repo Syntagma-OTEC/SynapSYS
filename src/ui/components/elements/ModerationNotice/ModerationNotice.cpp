@@ -1,4 +1,5 @@
 #include "ModerationNotice.h"
+#include "src/theme/DisplayPrefs.h"
 
 #include "src/theme/ThemeColors.h"
 #include "src/ui/ModerationGlyphs.h"
@@ -77,7 +78,7 @@ namespace synapsys::ui {
         setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
 
         QFont small = font();
-        small.setPixelSize(11);
+        small.setPixelSize(synapsys::theme::DisplayPrefs::textPx(11));
         setFont(small);
 
         connect(&theme::ThemeColors::instance(), &theme::ThemeColors::changed, this, qOverload<>(&QWidget::update));
@@ -98,7 +99,7 @@ namespace synapsys::ui {
     }
 
     QSize ModerationChip::sizeHint() const {
-        return { kChipPad + kChipGlyph + kChipGap + fontMetrics().horizontalAdvance(text_) + kChipPad, kChipHeight };
+        return { kChipPad + kChipGlyph + kChipGap + fontMetrics().horizontalAdvance(text_) + kChipPad, synapsys::theme::DisplayPrefs::textPx(kChipHeight) };
     }
 
     void ModerationChip::paintEvent(QPaintEvent*) {

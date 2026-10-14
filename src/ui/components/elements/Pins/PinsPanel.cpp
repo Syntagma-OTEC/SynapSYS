@@ -1,4 +1,5 @@
 #include "PinsPanel.h"
+#include "src/theme/DisplayPrefs.h"
 
 #include "src/ui/PopupArea.h"
 #include "src/theme/ThemeColors.h"
@@ -43,7 +44,7 @@ public:
     explicit PinRowDelegate(PinsPanel* panel) : QStyledItemDelegate(panel), panel_(panel) {}
 
     QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex&) const override {
-        return QSize(option.rect.width(), kRowHeight);
+        return QSize(option.rect.width(), synapsys::theme::DisplayPrefs::textPx(kRowHeight));
     }
 
     void paint(QPainter* p, const QStyleOptionViewItem& option, const QModelIndex& index) const override {
@@ -231,7 +232,7 @@ PinsPanel::PinsPanel(QWidget* parent) : QFrame(parent) {
 
     // The next page once the end is near, one at a time.
     connect(list_->verticalScrollBar(), &QScrollBar::valueChanged, this, [this](int value) {
-        if (!more_ || loadingMore_ || value < list_->verticalScrollBar()->maximum() - kRowHeight) return;
+        if (!more_ || loadingMore_ || value < list_->verticalScrollBar()->maximum() - synapsys::theme::DisplayPrefs::textPx(kRowHeight)) return;
         loadingMore_ = true;
         emit moreWanted();
     });
@@ -306,7 +307,7 @@ void PinsPanel::refresh() {
     list_->setVisible(!pins_.isEmpty());
 
     // As tall as its rows, up to eight of them; the rest scroll.
-    list_->setFixedHeight(std::min<int>(int(pins_.size()), 8) * kRowHeight + 2);
+    list_->setFixedHeight(std::min<int>(int(pins_.size()), 8) * synapsys::theme::DisplayPrefs::textPx(kRowHeight) + 2);
     adjustSize();
 }
 

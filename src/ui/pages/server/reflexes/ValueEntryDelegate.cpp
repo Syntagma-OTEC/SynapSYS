@@ -1,4 +1,5 @@
 #include "ValueEntryDelegate.h"
+#include "src/theme/DisplayPrefs.h"
 
 #include "ReflexUi.h"
 #include "src/theme/ThemeColors.h"
@@ -58,7 +59,7 @@ ValueEntryDelegate::ValueEntryDelegate(std::function<void(const QModelIndex&)> c
     : QStyledItemDelegate(parent), change_(std::move(change)), reset_(std::move(reset)) {}
 
 QSize ValueEntryDelegate::sizeHint(const QStyleOptionViewItem& option, const QModelIndex&) const {
-    return QSize(option.rect.width(), kRowHeight);
+    return QSize(option.rect.width(), synapsys::theme::DisplayPrefs::textPx(kRowHeight));
 }
 
 QRect ValueEntryDelegate::buttonRect(const QRect& row, Button button) const {
@@ -108,20 +109,20 @@ void ValueEntryDelegate::paint(QPainter* painter, const QStyleOptionViewItem& op
         painter->drawPixmap(QRect(name.left(), name.top() + (name.height() - kInitial) / 2, kInitial, kInitial), initial);
         name.setLeft(name.left() + kInitial + 10);
     }
-    font.setPixelSize(13);
+    font.setPixelSize(synapsys::theme::DisplayPrefs::textPx(13));
     font.setWeight(QFont::Normal);
     painter->setFont(font);
     painter->setPen(colour("text-bright"));
     painter->drawText(name, Qt::AlignLeft | Qt::AlignVCenter,
                       QFontMetrics(font).elidedText(index.data(Qt::DisplayRole).toString(), Qt::ElideRight, std::max(0, name.width())));
 
-    font.setPixelSize(14);
+    font.setPixelSize(synapsys::theme::DisplayPrefs::textPx(14));
     font.setWeight(QFont::DemiBold);
     painter->setFont(font);
     painter->drawText(value, Qt::AlignLeft | Qt::AlignVCenter,
                       QFontMetrics(font).elidedText(index.data(ValueTextRole).toString(), Qt::ElideRight, value.width()));
 
-    font.setPixelSize(12);
+    font.setPixelSize(synapsys::theme::DisplayPrefs::textPx(12));
     font.setWeight(QFont::Normal);
     painter->setFont(font);
     painter->setPen(colour("text-muted"));

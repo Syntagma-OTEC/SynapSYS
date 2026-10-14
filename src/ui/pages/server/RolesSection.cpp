@@ -1,4 +1,5 @@
 #include "RolesSection.h"
+#include "src/theme/DisplayPrefs.h"
 #include "PermissionNames.h"
 
 #include "src/session/ClientSession.h"
@@ -62,7 +63,7 @@ namespace {
 
             if (role->divider) {
                 QFont small = option.font;
-                small.setPixelSize(11);
+                small.setPixelSize(synapsys::theme::DisplayPrefs::textPx(11));
                 small.setWeight(QFont::DemiBold);
                 small.setLetterSpacing(QFont::PercentageSpacing, 106);
                 const QFontMetrics fm(small);
@@ -90,7 +91,7 @@ namespace {
             QRect text(r.left() + kDot + 8, r.top(), r.width() - kDot - 8, r.height());
             if (looksLikeDivider(*role)) {
                 QFont small = option.font;
-                small.setPixelSize(11);
+                small.setPixelSize(synapsys::theme::DisplayPrefs::textPx(11));
                 const QFontMetrics fm(small);
                 const QString tag = QCoreApplication::translate("RolesSection", "label.looksLikeDivider");
                 const int width = fm.horizontalAdvance(tag) + 12;

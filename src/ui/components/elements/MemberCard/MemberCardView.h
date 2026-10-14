@@ -198,11 +198,20 @@ protected:
     /** @brief Paints the banner, the avatar over it and the status bubble. */
     void paintEvent(QPaintEvent* event) override;
 
+    /** @brief With reduce motion on, the card's moving pictures play only while the pointer is over it. */
+    void enterEvent(QEnterEvent* event) override;
+    void leaveEvent(QEvent* event) override;
+
     /** @brief Plays the card's animations while it is on screen, and only then. */
     void showEvent(QShowEvent* event) override;
 
     /** @brief Pauses them, and folds the roles for the next time. */
     void hideEvent(QHideEvent* event) override;
+
+private:
+    /** @return Whether the card's pictures move now: always, or with reduce motion on, under the pointer. */
+    bool moving() const;
+
 
     /** @brief A moderator's menu: copy the member's id. */
     void contextMenuEvent(QContextMenuEvent* event) override;

@@ -51,7 +51,13 @@ public:
      * @return A reference to it, valid for the application's lifetime.
      */
     ThemeManager& themeManager() { return themeManager_; }
+
+    /** @brief Closes the window and starts the app again once this one has let go of its files. */
+    static void restart();
 private:
+    /** @brief Set by restart(): a new process follows this one. */
+    bool restartWanted_ = false;
+
     /** @brief Discovers and applies the interface language. */
     TranslationManager translationManager_;
 
@@ -66,4 +72,7 @@ private:
      * @param fontPath Resource path to the font file.
      */
     void initializeUiFont(const QString& fontPath);
+
+    /** @brief The app font's size at 100 % text, in points. */
+    static constexpr int kBaseFontPoints = 12;
 };

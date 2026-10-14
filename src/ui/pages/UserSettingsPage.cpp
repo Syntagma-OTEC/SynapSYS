@@ -1,4 +1,5 @@
 #include "UserSettingsPage.h"
+#include "DisplayOptions.h"
 #include "ui_userSettingsPage.h"
 #include "src/ui/components/elements/PasswordChecklist/PasswordChecklist.h"
 #include "src/ui/pages/login/LoginFields.h"
@@ -509,6 +510,9 @@ void UserSettingsPage::addDeviceSections() {
     appearance->addRow(themeLabel_, themeBox_);
     appearance->addRow(languageLabel_, languageBox_);
     outer->addWidget(appearanceGroup_);
+
+    // Scale, messages and motion, each kept as it is changed.
+    outer->addWidget(new synapsys::ui::DisplayOptions(displayContent_));
 
     // Wallpaper: an optional picture behind the chat, the panels see-through over it.
     auto& wallpaper = synapsys::theme::Wallpaper::instance();

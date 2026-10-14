@@ -1,4 +1,5 @@
 #include "SelfPanel.h"
+#include "src/theme/DisplayPrefs.h"
 
 #include "src/model/User.h"
 #include "src/ui/components/delegates/MemberItemDelegate.h"
@@ -80,6 +81,8 @@ QSize SelfPanel::sizeHint() const {
 }
 
 void SelfPanel::paintEvent(QPaintEvent* event) {
+    // With reduce motion on, your picture moves while the pointer is over the panel.
+    const synapsys::theme::DisplayPrefs::Play play(hovered_);
     QWidget::paintEvent(event);
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing, true);

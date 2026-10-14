@@ -1,4 +1,5 @@
 #include "MemberCardView.h"
+#include "src/theme/DisplayPrefs.h"
 #include "src/theme/ThemeColors.h"
 
 #include "src/model/Role.h"
@@ -153,7 +154,7 @@ MemberCardView::MemberCardView(synapsys::session::ClientSession* session, QWidge
 
     // Set here, not in the theme: the bubble is measured with it before it is shown.
     QFont statusFont = status_->font();
-    statusFont.setPixelSize(13);
+    statusFont.setPixelSize(synapsys::theme::DisplayPrefs::textPx(13));
     status_->setFont(statusFont);
     status_->hide();
 
@@ -457,7 +458,7 @@ void MemberCardView::replaceMovie(PictureMovie*& movie, const QByteArray& gif) {
 
     movie = new PictureMovie(gif, this);
     connect(movie, &PictureMovie::frameChanged, this, qOverload<>(&QWidget::update));
-    if (isVisible()) movie->start();
+    if (isVisible() && moving()) movie->start();
 }
 
 void MemberCardView::refreshImages() {
@@ -481,8 +482,10 @@ void MemberCardView::refreshImages() {
 
 void MemberCardView::showEvent(QShowEvent* event) {
     QFrame::showEvent(event);
-    if (bannerMovie_) bannerMovie_->start();
-    if (avatarMovie_) avatarMovie_->start();
+    if (moving()) {
+        if (bannerMovie_) bannerMovie_->start();
+        if (avatarMovie_) avatarMovie_->start();
+    }
     refreshTimeout();
 }
 
@@ -688,7 +691,29 @@ void MemberCardView::contextMenuEvent(QContextMenuEvent* event) {
     if (const QAction* picked = menu.exec(event->globalPos()); picked && picked == copy) QApplication::clipboard()->setText(userId);
 }
 
+bool MemberCardView::moving() const {
+    return !synapsys::theme::DisplayPrefs::instance().reduceMotion() || underMouse();
+}
+
+void MemberCardView::enterEvent(QEnterEvent* event) {
+    QFrame::enterEvent(event);
+    if (bannerMovie_) bannerMovie_->start();
+    if (avatarMovie_) avatarMovie_->start();
+    update();
+}
+
+void MemberCardView::leaveEvent(QEvent* event) {
+    QFrame::leaveEvent(event);
+    if (!moving()) {
+        if (bannerMovie_) bannerMovie_->stop();
+        if (avatarMovie_) avatarMovie_->stop();
+    }
+    update();
+}
+
 void MemberCardView::paintEvent(QPaintEvent* event) {
+    // With reduce motion on, the card's pictures move while the pointer is over it.
+    const synapsys::theme::DisplayPrefs::Play play(underMouse());
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing, true);
 
@@ -709,7 +734,7 @@ void MemberCardView::paintEvent(QPaintEvent* event) {
     p.setClipPath(card);
     const QRect bannerRect(0, 0, width(), kBannerHeight);
     if (!banner_.isNull()) {
-        const QImage frame = bannerMovie_ ? bannerMovie_->currentImage() : QImage();
+        const QImage frame = bannerMovie_ && moving() ? bannerMovie_->currentImage() : QImage();
         const QPixmap source = frame.isNull() ? banner_ : QPixmap::fromImage(frame);
         const QPixmap scaled = source.scaled(bannerRect.size(), Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
         p.drawPixmap(bannerRect.topLeft() + QPoint((bannerRect.width() - scaled.width()) / 2, (bannerRect.height() - scaled.height()) / 2), scaled);
@@ -738,7 +763,7 @@ void MemberCardView::paintEvent(QPaintEvent* event) {
         QPainterPath clip;
         clip.addEllipse(avatarRect);
         p.setClipPath(clip);
-        const QImage frame = avatarMovie_ ? avatarMovie_->currentImage() : QImage();
+        const QImage frame = avatarMovie_ && moving() ? avatarMovie_->currentImage() : QImage();
         const QPixmap source = frame.isNull() ? avatarOverride_ : QPixmap::fromImage(frame);
         p.drawPixmap(avatarRect, source.scaled(avatarRect.size(), Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation));
         p.restore();

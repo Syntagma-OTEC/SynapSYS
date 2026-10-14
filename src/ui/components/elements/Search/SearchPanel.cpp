@@ -1,4 +1,5 @@
 #include "SearchPanel.h"
+#include "src/theme/DisplayPrefs.h"
 #include "src/ui/PlainText.h"
 
 #include "src/theme/ThemeColors.h"
@@ -193,7 +194,7 @@ public:
     explicit SearchHintDelegate(SearchPanel* panel) : QStyledItemDelegate(panel), panel_(panel) {}
 
     QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex&) const override {
-        return QSize(option.rect.width(), kHintHeight);
+        return QSize(option.rect.width(), synapsys::theme::DisplayPrefs::textPx(kHintHeight));
     }
 
     void paint(QPainter* p, const QStyleOptionViewItem& option, const QModelIndex& index) const override {

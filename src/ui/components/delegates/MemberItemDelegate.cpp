@@ -1,4 +1,5 @@
 #include "MemberItemDelegate.h"
+#include "src/theme/DisplayPrefs.h"
 
 #include "src/ui/components/models/AdminUserModel.h"
 #include "src/utils/AvatarCache.h"
@@ -85,7 +86,7 @@ QPixmap MemberItemDelegate::avatarFor(const QString& username, const QString& av
 }
 
 QSize MemberItemDelegate::sizeHint(const QStyleOptionViewItem& option, const QModelIndex&) const {
-    return QSize(option.rect.width(), kRowHeight);
+    return QSize(option.rect.width(), synapsys::theme::DisplayPrefs::textPx(kRowHeight));
 }
 
 void MemberItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const {

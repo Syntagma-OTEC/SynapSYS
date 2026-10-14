@@ -1,4 +1,5 @@
 #include "App.h"
+#include "src/theme/DisplayPrefs.h"
 
 #if !defined(_WIN32)
 #include <sys/resource.h>
@@ -48,6 +49,10 @@ int main(int argc, char *argv[]) {
     // First, before anything secret is in memory.
     disableCoreDumps();
 
+    // Qt reads its scale only as the application starts.
+    synapsys::theme::DisplayPrefs::applyAppScaleBeforeStart();
+
     App app(argc, argv);
+    synapsys::theme::DisplayPrefs::forgetAppScaleEnvironment();
     return app.run();
 }

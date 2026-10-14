@@ -2,11 +2,17 @@
 #include "src/ui/DialogFitter.h"
 #include "src/ui/RoundedPopups.h"
 
+#include "src/theme/DisplayPrefs.h"
 #include "src/utils/AppPaths.h"
 
 #include <QIcon>
+#include <QProcess>
+#include <QThreadPool>
 #include <QLockFile>
 #include <QMessageBox>
+
+#include <algorithm>
+#include <cmath>
 
 App::App(int &argc, char **argv)
     : QApplication(argc, argv),
@@ -57,11 +63,42 @@ int App::run() {
         return 1;
     }
 
-    MainWindow w(&translationManager_, &themeManager_);
-    mainWindow_ = &w;
-    w.show();
+    using synapsys::theme::DisplayPrefs;
 
-    return exec();
+    // A new app scale asks for a restart; the app closes and starts again.
+    connect(&DisplayPrefs::instance(), &DisplayPrefs::restartRequested, this, &App::restart);
+
+    // Pictures stop or start moving everywhere at once.
+    connect(&DisplayPrefs::instance(), &DisplayPrefs::reduceMotionChanged, this, [] {
+        for (QWidget* top : topLevelWidgets()) top->update();
+    });
+
+    int result = 0;
+    {
+        MainWindow w(&translationManager_, &themeManager_);
+        mainWindow_ = &w;
+        w.show();
+        result = exec();
+        mainWindow_ = nullptr;
+    }
+
+    if (!restartWanted_) return result;
+
+    // The window and its stores are gone; what they still write in the background finishes first,
+    // then the lock goes, so the new process can take it.
+    QThreadPool::globalInstance()->waitForDone();
+    instance.unlock();
+    QProcess::startDetached(applicationFilePath(), arguments().mid(1));
+    return result;
+}
+
+void App::restart() {
+    auto* app = qobject_cast<App*>(QCoreApplication::instance());
+    if (!app) return;
+
+    app->restartWanted_ = true;
+    closeAllWindows();
+    quit();
 }
 
 void App::initializeUiFont(const QString& fontPath) {
@@ -72,7 +109,7 @@ void App::initializeUiFont(const QString& fontPath) {
         QStringList families = QFontDatabase::applicationFontFamilies(fontId);
         if (!families.isEmpty()) {
             QFont appFont(families.at(0));
-            appFont.setPointSize(12);
+            appFont.setPointSizeF(kBaseFontPoints * synapsys::theme::DisplayPrefs::instance().textScale() / 100.0);
             setFont(appFont);
         }
     }

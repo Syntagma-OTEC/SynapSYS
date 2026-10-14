@@ -1,4 +1,5 @@
 #include "RolePicker.h"
+#include "src/theme/DisplayPrefs.h"
 
 #include "src/ui/PopupArea.h"
 #include "src/theme/ThemeColors.h"
@@ -44,7 +45,7 @@ public:
 
     QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const override {
         const bool heading = picker_->rows_.value(index.data(kRowIndex).toInt()).roleId == 0;
-        return QSize(option.rect.width(), heading ? kHeadingHeight : kRoleHeight);
+        return QSize(option.rect.width(), heading ? synapsys::theme::DisplayPrefs::textPx(kHeadingHeight) : kRoleHeight);
     }
 
     void paint(QPainter* p, const QStyleOptionViewItem& option, const QModelIndex& index) const override {
@@ -57,7 +58,7 @@ public:
 
         if (row.roleId == 0) {
             QFont small = option.font;
-            small.setPixelSize(11);
+            small.setPixelSize(synapsys::theme::DisplayPrefs::textPx(11));
             small.setWeight(QFont::DemiBold);
             small.setLetterSpacing(QFont::PercentageSpacing, 106);
             const QFontMetrics fm(small);
@@ -256,7 +257,7 @@ void RolePicker::filter() {
             auto* heading = new QListWidgetItem(list_);
             heading->setData(kRowIndex, pendingHeading);
             heading->setFlags(Qt::NoItemFlags);
-            if (shownRows < kMostRows) listHeight += kHeadingHeight;
+            if (shownRows < kMostRows) listHeight += synapsys::theme::DisplayPrefs::textPx(kHeadingHeight);
             ++shownRows;
             pendingHeading = -1;
         }

@@ -1,4 +1,5 @@
 #include "SafetyNumberDialog.h"
+#include "src/theme/DisplayPrefs.h"
 
 #include <QCoreApplication>
 #include <QFont>
@@ -46,7 +47,7 @@ SafetyNumberDialog::SafetyNumberDialog(const QString& peerName,
 
     auto* number = new QTextEdit(this);
     number->setReadOnly(true);
-    number->setFont(QFont("monospace", 12));
+    number->setFont(QFont("monospace", synapsys::theme::DisplayPrefs::textPx(12)));
 
     // On the document, not setAlignment(): that applies only to the block the
     // cursor is in, so exactly one line came out centred.

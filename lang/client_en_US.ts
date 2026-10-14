@@ -241,6 +241,18 @@ New Identity: %3</translation>
             <source>messageBox.vaultTimeout.body</source>
             <translation>This device took too long to open what it keeps for your direct messages, so you were signed out. Nothing was lost. Please sign in again.</translation>
         </message>
+        <message>
+            <source>label.appScaleNotice</source>
+            <translation>App scale %1 %</translation>
+        </message>
+        <message>
+            <source>label.appScaleRestart</source>
+            <translation>It applies after a restart.</translation>
+        </message>
+        <message>
+            <source>button.restartNow</source>
+            <translation>Restart now</translation>
+        </message>
     </context>
     <context>
         <name>DateTimeFormat</name>
@@ -13144,6 +13156,81 @@ Reached at %2</translation>
         <message>
             <source>tooltip.showSections</source>
             <translation>Sections</translation>
+        </message>
+    </context>
+    <context>
+        <name>synapsys::ui::DisplayOptions</name>
+        <message>
+            <source>label.groupScale</source>
+            <translation>Scale</translation>
+        </message>
+        <message>
+            <source>label.appScale</source>
+            <translation>App scale</translation>
+        </message>
+        <message>
+            <source>label.textSize</source>
+            <translation>Text size</translation>
+        </message>
+        <message>
+            <source>label.appScaleRestart</source>
+            <translation>Applies after a restart.</translation>
+        </message>
+        <message>
+            <source>button.restartNow</source>
+            <translation>Restart now</translation>
+        </message>
+        <message>
+            <source>label.scaleNote</source>
+            <translation>Ctrl + = and Ctrl + − change the app scale in steps of 10 %, Ctrl + 0 goes back to 100 %. Both are kept on this device.</translation>
+        </message>
+        <message>
+            <source>label.groupMessages</source>
+            <translation>Messages</translation>
+        </message>
+        <message>
+            <source>label.densityCozy</source>
+            <translation>Cozy</translation>
+        </message>
+        <message>
+            <source>label.densityCozyText</source>
+            <translation>Pictures beside the names, the time after the name.</translation>
+        </message>
+        <message>
+            <source>label.densityCompact</source>
+            <translation>Compact</translation>
+        </message>
+        <message>
+            <source>label.densityCompactText</source>
+            <translation>No pictures; time and name on the same line as the text. Embeds still show underneath.</translation>
+        </message>
+        <message>
+            <source>label.displayPreview</source>
+            <translation>Preview · updates as you change things</translation>
+        </message>
+        <message>
+            <source>label.previewFirst</source>
+            <translation>the build is green again</translation>
+        </message>
+        <message>
+            <source>label.previewSecond</source>
+            <translation>nice, merging now</translation>
+        </message>
+        <message>
+            <source>label.previewThird</source>
+            <translation>release notes are in #docs</translation>
+        </message>
+        <message>
+            <source>label.groupMotion</source>
+            <translation>Motion</translation>
+        </message>
+        <message>
+            <source>label.reduceMotion</source>
+            <translation>Reduce motion</translation>
+        </message>
+        <message>
+            <source>label.reduceMotionText</source>
+            <translation>Animated pictures, emoji, stickers, avatars and banners show their first frame and play only while the pointer is over them. Fades are turned off. Fewer redraws, so it also saves power.</translation>
         </message>
     </context>
 </TS>

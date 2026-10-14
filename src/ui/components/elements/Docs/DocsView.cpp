@@ -1,4 +1,5 @@
 #include "DocsView.h"
+#include "src/theme/DisplayPrefs.h"
 
 #include "DocsEditor.h"
 #include "DocsPageView.h"
@@ -51,7 +52,7 @@ namespace {
         using QStyledItemDelegate::QStyledItemDelegate;
 
         QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const override {
-            return QSize(QStyledItemDelegate::sizeHint(option, index).width(), kRowHeight);
+            return QSize(QStyledItemDelegate::sizeHint(option, index).width(), synapsys::theme::DisplayPrefs::textPx(kRowHeight));
         }
 
         void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override {

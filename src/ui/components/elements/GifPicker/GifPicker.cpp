@@ -1,4 +1,5 @@
 #include "GifPicker.h"
+#include "src/theme/DisplayPrefs.h"
 
 #include "src/ui/PopupArea.h"
 #include "src/network/GifFavorites.h"
@@ -270,7 +271,14 @@ private:
         }
 
         it->lastShown = now;
-        if (it->movie->state() != QMovie::Running) it->movie->start();
+
+        // With reduce motion on, only the tile under the pointer plays; the rest show their first frame.
+        if (synapsys::theme::DisplayPrefs::frozen() && i != hover_) {
+            if (it->movie->state() == QMovie::Running) it->movie->stop();
+            if (it->movie->currentFrameNumber() != 0) it->movie->jumpToFrame(0);
+        } else if (it->movie->state() != QMovie::Running) {
+            it->movie->start();
+        }
         if (!sweep_.isActive()) sweep_.start();
         return it->movie;
     }

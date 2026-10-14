@@ -1,4 +1,5 @@
 #include "ReflexEditor.h"
+#include "src/theme/DisplayPrefs.h"
 
 #include "ReflexPersonaDialog.h"
 #include "ReflexValueEdit.h"
@@ -285,7 +286,7 @@ void ReflexEditor::buildHeader(QVBoxLayout* page) {
     row->addWidget(personaName_);
     auto* badge = new QLabel(rx::text("label.reflexBadge"), personaBox);
     badge->setObjectName(QStringLiteral("reflexBadge"));
-    badge->setFixedHeight(16);
+    badge->setFixedHeight(synapsys::theme::DisplayPrefs::textPx(16));
     row->addWidget(badge, 0, Qt::AlignVCenter);
     carried->addWidget(personaBox);
 
@@ -1211,7 +1212,7 @@ void ReflexEditor::refreshValues() {
 
         // The panel's chips a size below the message's, as the board has them.
         QFont small = font();
-        small.setPixelSize(12);
+        small.setPixelSize(synapsys::theme::DisplayPrefs::textPx(12));
         for (const rx::ValueInfo& value : values) {
             const QPixmap chip = rx::valueChip(value.label, small, devicePixelRatioF());
             auto* button = new QPushButton(value.example, valuesHolder_);

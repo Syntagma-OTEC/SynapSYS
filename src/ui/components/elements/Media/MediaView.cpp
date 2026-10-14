@@ -1,4 +1,5 @@
 #include "MediaView.h"
+#include "src/theme/DisplayPrefs.h"
 
 #include "src/theme/ThemeColors.h"
 #include "src/theme/WallpaperSurface.h"
@@ -124,6 +125,9 @@ public:
 
 protected:
     void paintEvent(QPaintEvent*) override {
+        // With reduce motion on, the picture moves while the pointer is over it.
+        const synapsys::theme::DisplayPrefs::Play play(underMouse());
+
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing, true);
         p.setRenderHint(QPainter::SmoothPixmapTransform, true);
@@ -176,7 +180,11 @@ protected:
         }
     }
 
-    void enterEvent(QEnterEvent*) override { if (onClick) setCursor(Qt::PointingHandCursor); }
+    void enterEvent(QEnterEvent*) override {
+        if (onClick) setCursor(Qt::PointingHandCursor);
+        update();
+    }
+    void leaveEvent(QEvent*) override { update(); }
 
 private:
     Attachment picture_;
@@ -195,6 +203,7 @@ public:
         : QStyledItemDelegate(parent), lookup_(std::move(lookup)), current_(current), gap_(gap) {}
 
     void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override {
+        const synapsys::theme::DisplayPrefs::Play play(option.state & QStyle::State_MouseOver);
         const MediaView::Item* item = lookup_(index.data(kIdRole).toString());
         if (!item) return;
 
@@ -241,7 +250,7 @@ public:
 
         // A video's length, and a link's mark, in a corner.
         QFont small = option.font;
-        small.setPixelSize(11);
+        small.setPixelSize(synapsys::theme::DisplayPrefs::textPx(11));
         const QFontMetrics sm(small);
         painter->setFont(small);
 

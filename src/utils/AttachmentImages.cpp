@@ -1,4 +1,5 @@
 #include "AttachmentImages.h"
+#include "src/theme/DisplayPrefs.h"
 
 #include "src/network/AttachmentTransfer.h"
 #include "src/utils/AppPaths.h"
@@ -183,7 +184,9 @@ AttachmentImages::Frame AttachmentImages::frameFor(const Attachment& a, const QS
     }
     if (dm) dmIds_.insert(a.id);
 
-    if (auto it = movies_.find(a.id); it != movies_.end()) {
+    // With reduce motion on, the first frame, unless what draws it is under the pointer.
+    const bool frozen = synapsys::theme::DisplayPrefs::frozen();
+    if (auto it = movies_.find(a.id); !frozen && it != movies_.end()) {
         it->lastShownMs = QDateTime::currentMSecsSinceEpoch();
         if (it->size != size) {
             it->size = size;
@@ -203,7 +206,7 @@ AttachmentImages::Frame AttachmentImages::frameFor(const Attachment& a, const QS
         frame.state = State::Ready;
         frame.pixmap = *pm;
         // Shown still while the animation, if any, gets going.
-        if (animated_.value(a.id) && files_.object(a.id)) startMovie(a, size);
+        if (!frozen && animated_.value(a.id) && files_.object(a.id)) startMovie(a, size);
         return frame;
     }
 

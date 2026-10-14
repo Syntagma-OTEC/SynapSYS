@@ -125,6 +125,19 @@ public:
         ++settingsGeneration_;   // its opening post is a message under a title, not a post's card
     }
 
+    /**
+     * @brief Lays messages out compactly: no pictures, the time in a column, the name beside the first line.
+     *
+     * Every message shows its time and name; nothing follows on from the one above.
+     * Pictures, files, previews and cards stay under the line, lined up with the text.
+     */
+    void setCompact(bool compact) {
+        if (compact == compact_) return;
+        compact_ = compact;
+        ++settingsGeneration_;
+        m_layoutCache.clear();   // the first lines move aside for the names
+    }
+
     /** @brief The reply that solved the forum post shown; empty while it is open. */
     void setForumSolution(const QString& messageId) { forumSolutionId_ = messageId; }
 
@@ -538,6 +551,27 @@ private:
      * @return The usable width in pixels.
      */
     int availableContentWidth(const QRect& rect, const QModelIndex& index) const;
+
+    /** @return Where a message's text starts across: after the picture, or in compact after the time. */
+    int textColumnX(const QRect& rect) const;
+
+    /** @return How wide compact's time column is, in the small font. */
+    int compactTimeWidth() const;
+
+    /** @return How far the first line starts after the name in compact: the name, its badge and marks. */
+    int compactLead(const QModelIndex& index, const QFont& font) const;
+
+    /** @return Whether a compact message's first block may start beside its name: a plain paragraph. */
+    static bool leadsBesideName(const QTextDocument* doc, const QModelIndex& index);
+
+    /** @return Whether a compact message's first line sits beside its name: a laid-out lead for it. */
+    bool leadsInline(const QModelIndex& index) const;
+
+    /** @return Where the name's baseline is, in cozy or compact. */
+    int headerBaseline(const QStyleOptionViewItem& option, const QModelIndex& index) const;
+
+    /** @return The small font of times and marks, 10 pt beside the 12 pt text at any text size. */
+    static QFont smallFontFor(const QFont& font);
 
     /**
      * @brief The font one row's content is drawn in.
@@ -1287,6 +1321,8 @@ private:
         QString body;                   ///< The words, the very string, so no other row's can pass for them.
         bool deleted = false;
         bool everyone = false;          ///< MentionEveryoneRole.
+        bool compact = false;           ///< Built for compact density.
+        int lead = 0;                   ///< How far its first line starts after the name in compact; 0 when the name has a line of its own.
         quint64 names = 0;              ///< UiMessageModel::textGeneration(), for words that name anyone by id; else 0.
         int catalog = 0;                ///< ExpressionCatalog::generation(), for words with the server's emoji; else 0.
         quint64 settings = 0;           ///< settingsGeneration_, for a deleted message's label; else 0.
@@ -1312,6 +1348,9 @@ private:
 
     /** @brief Changes with what every row's measures depend on that is set on the delegate. */
     quint64 settingsGeneration_ = 1;
+
+    /** @brief Compact density, set by setCompact(). */
+    bool compact_ = false;
 
     /** @brief Changes as the server's emoji and stickers get their pictures. */
     quint64 picturesArrived_ = 0;

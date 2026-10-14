@@ -1,4 +1,5 @@
 #include "ForumView.h"
+#include "src/theme/DisplayPrefs.h"
 
 #include "src/theme/ThemeColors.h"
 #include "src/theme/WallpaperSurface.h"
@@ -132,7 +133,7 @@ public:
     ForumRowDelegate(ForumListModel* model, QObject* parent) : QStyledItemDelegate(parent), model_(model) {}
 
     QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex&) const override {
-        return QSize(option.rect.width(), kRowHeight);
+        return QSize(option.rect.width(), synapsys::theme::DisplayPrefs::textPx(kRowHeight));
     }
 
     void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override {
@@ -355,7 +356,7 @@ ForumView::ForumView(QWidget* parent) : QFrame(parent) {
     });
 
     connect(list_->verticalScrollBar(), &QScrollBar::valueChanged, this, [this](int value) {
-        if (!more_ || askedMore_ || value < list_->verticalScrollBar()->maximum() - kRowHeight * 2) return;
+        if (!more_ || askedMore_ || value < list_->verticalScrollBar()->maximum() - synapsys::theme::DisplayPrefs::textPx(kRowHeight) * 2) return;
         askedMore_ = true;
         emit moreWanted();
     });

@@ -1,4 +1,5 @@
 #include "ChannelPermissionsPane.h"
+#include "src/theme/DisplayPrefs.h"
 
 #include "PermissionNames.h"
 #include "src/theme/ThemeColors.h"
@@ -322,7 +323,7 @@ namespace {
         SubjectRow(const ChannelPermissionsPane::Subject& subject, const QString& kind, QWidget* parent)
             : QAbstractButton(parent), subject_(subject), kind_(kind) {
             setCheckable(true);
-            setFixedHeight(32);
+            setFixedHeight(synapsys::theme::DisplayPrefs::textPx(32));
             setCursor(Qt::PointingHandCursor);
             setFocusPolicy(Qt::TabFocus);
             setToolTip(synapsys::ui::plainToolTip(subject.name));
@@ -350,7 +351,7 @@ namespace {
             int right = width() - 8;
             if (!kind_.isEmpty()) {
                 QFont small = font();
-                small.setPixelSize(11);
+                small.setPixelSize(synapsys::theme::DisplayPrefs::textPx(11));
                 const QFontMetrics fm(small);
                 const int w = fm.horizontalAdvance(kind_);
                 p.setFont(small);
@@ -589,7 +590,7 @@ QWidget* ChannelPermissionsPane::buildPrivateBox(QWidget* parent) {
     for (const Subject& s : view_.access) {
         auto* row = new QFrame(access);
         row->setObjectName(QStringLiteral("permissionRow"));
-        row->setFixedHeight(32);
+        row->setFixedHeight(synapsys::theme::DisplayPrefs::textPx(32));
         auto* r = new QHBoxLayout(row);
         r->setContentsMargins(0, 0, 0, 0);
         r->setSpacing(10);

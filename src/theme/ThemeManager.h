@@ -96,6 +96,21 @@ namespace synapsys::theme {
         QString currentThemeId() const { return currentThemeId_; }
 
         /**
+         * @brief Scales a stylesheet's text sizes, and the heights held for text, to a text size.
+         * @param qss The rendered stylesheet.
+         * @param percent The text size; 100 leaves it as it is.
+         * @return The stylesheet with every font-size, height, min-height and max-height in px scaled.
+         */
+        static QString scaleTextSizes(const QString& qss, int percent);
+
+        /**
+         * @brief Resizes every font for a new text size: the app's, the stylesheet's, and those set by hand.
+         *
+         * Follows DisplayPrefs::textScaleChanged from initialize() on.
+         */
+        void applyTextScale(int percent);
+
+        /**
          * @brief Where user-defined themes are read from.
          * @return Absolute path to the user themes directory.
          */
@@ -149,6 +164,9 @@ namespace synapsys::theme {
 
         /** @brief Identifier of the theme currently applied. */
         QString currentThemeId_;
+
+        /** @brief The text size the fonts are at now, in percent. */
+        int textScale_ = 100;
 
         /** @brief Adds the themes shipped in resources.qrc to @ref themes_. */
         void registerBuiltInThemes();

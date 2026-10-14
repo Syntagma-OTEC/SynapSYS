@@ -1,4 +1,5 @@
 #include "CalendarView.h"
+#include "src/theme/DisplayPrefs.h"
 
 #include "src/theme/ThemeColors.h"
 #include "src/theme/WallpaperSurface.h"
@@ -42,7 +43,7 @@ namespace {
 
     QFont sized(const QFont& base, int px, QFont::Weight weight = QFont::Normal) {
         QFont f = base;
-        f.setPixelSize(px);
+        f.setPixelSize(synapsys::theme::DisplayPrefs::textPx(px));
         f.setWeight(weight);
         return f;
     }

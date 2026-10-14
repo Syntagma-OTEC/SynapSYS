@@ -1,4 +1,5 @@
 #include "SubjectPicker.h"
+#include "src/theme/DisplayPrefs.h"
 
 #include "src/ui/PopupArea.h"
 #include "src/theme/ThemeColors.h"
@@ -45,7 +46,7 @@ public:
 
     QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const override {
         const bool heading = picker_->rows_.value(index.data(kRowIndex).toInt()).heading;
-        return QSize(option.rect.width(), heading ? kHeadingHeight : kRowHeight);
+        return QSize(option.rect.width(), heading ? synapsys::theme::DisplayPrefs::textPx(kHeadingHeight) : synapsys::theme::DisplayPrefs::textPx(kRowHeight));
     }
 
     void paint(QPainter* p, const QStyleOptionViewItem& option, const QModelIndex& index) const override {
@@ -59,7 +60,7 @@ public:
 
         if (row.heading) {
             QFont small = option.font;
-            small.setPixelSize(11);
+            small.setPixelSize(synapsys::theme::DisplayPrefs::textPx(11));
             small.setWeight(QFont::DemiBold);
             small.setLetterSpacing(QFont::PercentageSpacing, 106);
             const QFontMetrics fm(small);
@@ -114,7 +115,7 @@ public:
         int right = r.right();
         if (!row.candidate.note.isEmpty()) {
             QFont small = option.font;
-            small.setPixelSize(11);
+            small.setPixelSize(synapsys::theme::DisplayPrefs::textPx(11));
             const QFontMetrics fm(small);
             const QString note = fm.elidedText(row.candidate.note, Qt::ElideRight, r.width() / 3);
             const int width = fm.horizontalAdvance(note);
@@ -276,7 +277,7 @@ void SubjectPicker::filter() {
             auto* heading = new QListWidgetItem(list_);
             heading->setData(kRowIndex, pendingHeading);
             heading->setFlags(Qt::NoItemFlags);
-            if (shownRows < kMostRows) listHeight += kHeadingHeight;
+            if (shownRows < kMostRows) listHeight += synapsys::theme::DisplayPrefs::textPx(kHeadingHeight);
             ++shownRows;
             pendingHeading = -1;
         }
@@ -284,7 +285,7 @@ void SubjectPicker::filter() {
         auto* item = new QListWidgetItem(list_);
         item->setData(kRowIndex, i);
         item->setToolTip(synapsys::ui::plainToolTip(row.candidate.name));
-        if (shownRows < kMostRows) listHeight += kRowHeight;
+        if (shownRows < kMostRows) listHeight += synapsys::theme::DisplayPrefs::textPx(kRowHeight);
         ++shownRows;
         ++shown;
     }

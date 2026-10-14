@@ -91,8 +91,16 @@ private slots:
         QStandardPaths::setTestModeEnabled(true);
     }
 
+    void aKeptSizeIsTheSizeWorkedOutAfresh_data() {
+        QTest::addColumn<bool>("compact");
+        QTest::newRow("cozy") << false;
+        QTest::newRow("compact") << true;
+    }
+
     void aKeptSizeIsTheSizeWorkedOutAfresh() {
+        QFETCH(bool, compact);
         List l;
+        l.delegate->setCompact(compact);
         l.model.setUserNames({ {10, "alice"}, {20, "bob"} });
         l.model.setMessages({
             message("1", 10, QStringLiteral("hello"), 0),
@@ -111,6 +119,7 @@ private slots:
         // Asked twice, the second answer comes from what the first kept; a delegate that never saw
         // the rows works each one out afresh.
         UiMessageDelegate* fresh = l.makeDelegate();
+        fresh->setCompact(compact);
         for (int row = 0; row < l.model.rowCount(); ++row) {
             const QModelIndex index = l.model.index(row);
             l.delegate->sizeHint(option, index);

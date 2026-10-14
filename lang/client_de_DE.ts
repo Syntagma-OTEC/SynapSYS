@@ -241,6 +241,18 @@ Neue Identität: %3</translation>
             <source>messageBox.vaultTimeout.body</source>
             <translation>Dieses Gerät hat zu lange gebraucht, um zu öffnen, was es für deine Direktnachrichten aufbewahrt, daher wurdest du abgemeldet. Es ging nichts verloren. Bitte melde dich erneut an.</translation>
         </message>
+        <message>
+            <source>label.appScaleNotice</source>
+            <translation>App-Skalierung %1 %</translation>
+        </message>
+        <message>
+            <source>label.appScaleRestart</source>
+            <translation>Sie gilt nach einem Neustart.</translation>
+        </message>
+        <message>
+            <source>button.restartNow</source>
+            <translation>Jetzt neu starten</translation>
+        </message>
     </context>
     <context>
         <name>DateTimeFormat</name>
@@ -13144,6 +13156,81 @@ Erreicht unter %2</translation>
         <message>
             <source>tooltip.showSections</source>
             <translation>Bereiche</translation>
+        </message>
+    </context>
+    <context>
+        <name>synapsys::ui::DisplayOptions</name>
+        <message>
+            <source>label.groupScale</source>
+            <translation>Skalierung</translation>
+        </message>
+        <message>
+            <source>label.appScale</source>
+            <translation>App-Skalierung</translation>
+        </message>
+        <message>
+            <source>label.textSize</source>
+            <translation>Textgröße</translation>
+        </message>
+        <message>
+            <source>label.appScaleRestart</source>
+            <translation>Gilt nach einem Neustart.</translation>
+        </message>
+        <message>
+            <source>button.restartNow</source>
+            <translation>Jetzt neu starten</translation>
+        </message>
+        <message>
+            <source>label.scaleNote</source>
+            <translation>Strg + = und Strg + − ändern die App-Skalierung in Schritten von 10 %, Strg + 0 setzt sie auf 100 % zurück. Beides wird auf diesem Gerät gespeichert.</translation>
+        </message>
+        <message>
+            <source>label.groupMessages</source>
+            <translation>Nachrichten</translation>
+        </message>
+        <message>
+            <source>label.densityCozy</source>
+            <translation>Gemütlich</translation>
+        </message>
+        <message>
+            <source>label.densityCozyText</source>
+            <translation>Profilbilder neben den Namen, die Zeit nach dem Namen.</translation>
+        </message>
+        <message>
+            <source>label.densityCompact</source>
+            <translation>Kompakt</translation>
+        </message>
+        <message>
+            <source>label.densityCompactText</source>
+            <translation>Keine Profilbilder; Zeit und Name in derselben Zeile wie der Text. Eingebettetes erscheint weiterhin darunter.</translation>
+        </message>
+        <message>
+            <source>label.displayPreview</source>
+            <translation>Vorschau · ändert sich mit deinen Einstellungen</translation>
+        </message>
+        <message>
+            <source>label.previewFirst</source>
+            <translation>der Build ist wieder grün</translation>
+        </message>
+        <message>
+            <source>label.previewSecond</source>
+            <translation>super, ich merge jetzt</translation>
+        </message>
+        <message>
+            <source>label.previewThird</source>
+            <translation>die Release Notes sind in #docs</translation>
+        </message>
+        <message>
+            <source>label.groupMotion</source>
+            <translation>Bewegung</translation>
+        </message>
+        <message>
+            <source>label.reduceMotion</source>
+            <translation>Bewegung reduzieren</translation>
+        </message>
+        <message>
+            <source>label.reduceMotionText</source>
+            <translation>Animierte Bilder, Emojis, Sticker, Profilbilder und Banner zeigen ihr erstes Bild und spielen nur, solange der Mauszeiger darüber ist. Überblendungen sind aus. Weniger Neuzeichnen, das spart auch Energie.</translation>
         </message>
     </context>
 </TS>

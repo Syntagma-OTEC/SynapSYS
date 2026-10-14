@@ -1,4 +1,5 @@
 #include "ReflexParts.h"
+#include "src/theme/DisplayPrefs.h"
 
 #include "ReflexLook.h"
 #include "ReflexValueEdit.h"

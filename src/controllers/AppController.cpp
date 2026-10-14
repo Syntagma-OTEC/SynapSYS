@@ -1,4 +1,5 @@
 #include "AppController.h"
+#include "src/theme/DisplayPrefs.h"
 #include "src/ui/components/delegates/UiMessageDelegate.h"
 #include "src/ui/components/elements/Threads/ThreadPanel.h"
 #include "src/utils/ExpressionCatalog.h"
@@ -146,6 +147,12 @@ void AppController::connectSignals() {
                         text("button.changePassword"), text("button.later"));
     });
     connect(uiController->chatPage()->noticeBar(), &NoticeBar::acted, this, [this] {
+        // A new app scale: closed and started again with it.
+        if (uiController->chatPage()->noticeBar()->key() == QLatin1String("appScale")) {
+            synapsys::theme::DisplayPrefs::instance().requestRestart();
+            return;
+        }
+
         // A reflex that paused itself: its list, which says why.
         if (uiController->chatPage()->noticeBar()->key() == QLatin1String("reflex")) {
             uiController->openServerSettingsAt(ServerSettingsPage::Section::Reflexes);
@@ -398,6 +405,24 @@ void AppController::connectSignals() {
     });
 
     // Anywhere in the chat, Ctrl+K goes somewhere else by name.
+    // Ctrl + = and Ctrl + − set the app scale in steps, Ctrl + 0 back to 100 %; it applies after a restart,
+    // which the notice offers.
+    using synapsys::theme::DisplayPrefs;
+    const auto scaleBy = [this](int step) {
+        auto& prefs = DisplayPrefs::instance();
+        const int next = step == 0 ? 100 : (prefs.appScale() / DisplayPrefs::kAppScaleStep + step) * DisplayPrefs::kAppScaleStep;
+        prefs.setAppScale(next);
+        uiController->chatPage()->noticeBar()->showNotice(text("label.appScaleNotice").arg(prefs.appScale()),
+                                                          text("label.appScaleRestart"), text("button.restartNow"),
+                                                          text("button.later"), QStringLiteral("appScale"));
+    };
+    for (const auto& [keys, step] : { std::pair{ QKeySequence(Qt::CTRL | Qt::Key_Equal), 1 }, std::pair{ QKeySequence(QKeySequence::ZoomIn), 1 },
+                                      std::pair{ QKeySequence(Qt::CTRL | Qt::Key_Minus), -1 }, std::pair{ QKeySequence(Qt::CTRL | Qt::Key_0), 0 } }) {
+        auto* shortcut = new QShortcut(keys, uiController->chatPage());
+        shortcut->setContext(Qt::WindowShortcut);
+        connect(shortcut, &QShortcut::activated, this, [scaleBy, step = step] { scaleBy(step); });
+    }
+
     auto* switcher = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_K), uiController->chatPage());
     switcher->setContext(Qt::WidgetWithChildrenShortcut);
     connect(switcher, &QShortcut::activated, this, &AppController::openQuickSwitcher);
