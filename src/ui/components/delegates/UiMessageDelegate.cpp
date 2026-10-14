@@ -322,13 +322,10 @@ int UiMessageDelegate::availableContentWidth(const QRect& rect, const QModelInde
     constexpr int avatarSize    = 40;
     constexpr int avatarSpacing = 12;
 
-    // The hover bar keeps a column of its own beside the text; a narrow list,
-    // such as a thread beside its channel, cannot spare one, and the bar
-    // floats over the text's end while a message is pointed at.
-    constexpr int kNarrowList = 560;
-    const int bar = BAR_PAD * 2 + BTN_SIZE * MAX_ACTIONS + BTN_SPACING * (MAX_ACTIONS - 1) + BTN_MARGIN + 8;
-    int textX = rect.left() + kMessageInset + padding + avatarSize + avatarSpacing;
-    return rect.width() - textX - padding - (rect.width() >= kNarrowList ? bar : 2 * padding);
+    // The text runs to the row's end at any width, so it wraps with the window; the hover
+    // bar floats over its end, on its own surface, while a message is pointed at.
+    const int textX = rect.left() + kMessageInset + padding + avatarSize + avatarSpacing;
+    return rect.width() - textX - 3 * padding;
 }
 
 QFont UiMessageDelegate::contentFontFor(const QStyleOptionViewItem& option, bool isDeleted) const {
