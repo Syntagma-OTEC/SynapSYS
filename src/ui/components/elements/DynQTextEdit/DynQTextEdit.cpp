@@ -263,9 +263,11 @@ QSize DynQTextEdit::sizeHint() const {
     // The banner is added to every bound, the floor included. Leaving it out of
     // the floor let the text area collapse to a fraction of a line while an edit
     // was in progress, which is the one time the box has the least room anyway.
+    // No width of its own: it takes what the row leaves it. Its current width here made the row
+    // squeeze the side columns to keep it, and kept the window from getting narrower.
     const int banner = overlayHeight();
     const int h = document()->size().height() + 12 + banner;
-    return QSize(width(), qBound(kCollapsedHeight + banner, h, 300 + banner));
+    return QSize(kMinimumWidth, qBound(kCollapsedHeight + banner, h, 300 + banner));
 }
 
 void DynQTextEdit::resizeEvent(QResizeEvent* e) {
@@ -1018,7 +1020,8 @@ void DynQTextEdit::hideMentionPopup() {
 }
 
 QSize DynQTextEdit::minimumSizeHint() const {
-    return sizeHint();
+    // Never its own width: that kept the window from ever getting narrower than it was.
+    return QSize(kMinimumWidth, sizeHint().height());
 }
 
 QTextCharFormat DynQTextEdit::normalCharFormat() const {

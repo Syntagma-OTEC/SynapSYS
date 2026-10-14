@@ -21,6 +21,10 @@
 #include <QVBoxLayout>
 
 namespace {
+    /** @brief The body's width from which the two cards sit side by side, and the id beside its copy button. */
+    constexpr int kCardsSideBySide = 640;
+    constexpr int kIdBesideButton = 460;
+
     /** @return The system's fixed-width font, for what has to be copied letter for letter. */
     QFont monospace() {
         QFont font = QFontDatabase::systemFont(QFontDatabase::FixedFont);
@@ -74,6 +78,15 @@ namespace {
     }
 }
 
+void RecoveryDetailsPage::resizeEvent(QResizeEvent* event) {
+    Page::resizeEvent(event);
+
+    // Side by side only while each card keeps room for its two columns, and the id room for its button.
+    const int room = body()->width();
+    cardsRow_->setDirection(room < kCardsSideBySide ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
+    if (idRow_) idRow_->setDirection(room < kIdBesideButton ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
+}
+
 RecoveryDetailsPage::RecoveryDetailsPage(Occasion occasion, const QString& accountId, const QStringList& backupCodes,
                                          const QStringList& mnemonic, QWidget* parent)
     : Page(pageKey(), synapsys::ui::Scope::App, parent), occasion_(occasion), accountId_(accountId),
@@ -84,10 +97,11 @@ RecoveryDetailsPage::RecoveryDetailsPage(Occasion occasion, const QString& accou
     auto* bodyLayout = new QVBoxLayout(body());
     bodyLayout->setContentsMargins(0, 0, 0, 0);
 
+    // Across only if even the narrowest arrangement does not fit: nothing is ever cut off.
     auto* scroll = new QScrollArea(body());
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
-    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
 
     auto* content = new QWidget;
     content->setObjectName("recoveryDetails");
@@ -117,12 +131,14 @@ RecoveryDetailsPage::RecoveryDetailsPage(Occasion occasion, const QString& accou
         connect(copyAccountId_, &QPushButton::clicked, this, [this] { QApplication::clipboard()->setText(accountId_); });
 
         row->addWidget(id, 1);
-        row->addWidget(copyAccountId_);
+        row->addWidget(copyAccountId_, 0, Qt::AlignLeft);
         v->addWidget(accountIdLabel_);
         v->addLayout(row);
+        idRow_ = row;
     }
 
     auto* cards = new QHBoxLayout;
+    cardsRow_ = cards;
     cards->setSpacing(14);
     cards->addWidget(secretCard(codesHeading_, codesInfo_, backupCodes_, false, content), 1);
     if (!mnemonic_.isEmpty()) cards->addWidget(secretCard(phraseHeading_, phraseInfo_, mnemonic_, true, content), 1);

@@ -1,5 +1,6 @@
 #include "ReflexMenuPopup.h"
 
+#include "src/ui/PopupArea.h"
 #include "src/theme/ThemeColors.h"
 
 #include <QGuiApplication>
@@ -69,8 +70,10 @@ void ReflexMenuPopup::popUp(const QVector<RoleDef>& everyRole, const QVector<qui
     const int panelH = kPad * 2 + shown_ * kRow + (shown_ - 1) * kGap + (several_ ? kFooter : 0);
     setFixedSize(anchor.width() + 2 * kShadow, panelH + 2 * kShadow);
     QPoint pos(anchor.left() - kShadow, anchor.bottom() + 6 - kShadow);
-    if (QScreen* screen = QGuiApplication::screenAt(anchor.center())) {
-        const QRect avail = screen->availableGeometry();
+    {
+        // Inside the window it opens over, and no larger than it.
+        const QRect avail = synapsys::ui::popupArea(this, anchor.center());
+        synapsys::ui::fitInto(this, avail);
         if (pos.y() + height() - kShadow > avail.bottom()) pos.setY(anchor.top() - 6 - panelH - kShadow);
         pos.setX(std::clamp(pos.x(), avail.left() - kShadow, std::max(avail.left(), avail.right() - width() + kShadow)));
     }

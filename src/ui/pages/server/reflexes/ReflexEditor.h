@@ -27,6 +27,7 @@ class QLabel;
 class QLineEdit;
 class QMenu;
 class QPushButton;
+class QScrollArea;
 class QSpinBox;
 class QTimeEdit;
 class QTimer;
@@ -114,7 +115,20 @@ signals:
     /** @brief Notes and versions. */
     void versionsRequested();
 
+protected:
+    /** @brief One part under another instead of beside it, for the width there is. */
+    void resizeEvent(QResizeEvent* event) override;
+
+    /** @brief WHEN and ONLY IF follow the width of the column they are in. */
+    bool eventFilter(QObject* watched, QEvent* event) override;
+
 private:
+    /** @brief The header, the cards, the values and the footer: side by side, or stacked when narrow. */
+    void fitToWidth();
+
+    /** @brief WHEN beside ONLY IF while the column has room for both, one over the other otherwise. */
+    void fitTopCards();
+
     void buildHeader(QVBoxLayout* page);
     QWidget* buildWhen();
     QWidget* buildCommand(QWidget* parent);
@@ -201,6 +215,17 @@ private:
     QLabel* personaName_ = nullptr;
 
     QBoxLayout* topCards_ = nullptr;
+    QWidget* whenCard_ = nullptr;
+    QWidget* onlyIfCard_ = nullptr;
+    QScrollArea* stepsScroll_ = nullptr;
+    bool cardsStacked_ = false;   ///< What is used says more: its card over ONLY IF, at any width.
+
+    /** @brief Rows that stack when the editor is narrow, and the values panel that then spans it. */
+    QBoxLayout* headerRow_ = nullptr;
+    QBoxLayout* bodyRow_ = nullptr;
+    QBoxLayout* footerRow_ = nullptr;
+    QWidget* valuesPanel_ = nullptr;
+    bool narrow_ = false;
     QLabel* whenLabel_ = nullptr;
     QLabel* whenHint_ = nullptr;
     QComboBox* trigger_ = nullptr;

@@ -21,8 +21,10 @@
 
 class QAbstractButton;
 class QBoxLayout;
+class QHBoxLayout;
 class QLabel;
 class QSpacerItem;
+class QVBoxLayout;
 
 namespace synapsys::ui {
 
@@ -100,6 +102,12 @@ namespace synapsys::ui {
         void setNavigation(QWidget* navigation);
 
         /**
+         * @brief Puts a button before the title, as the one that opens a folded navigation.
+         * @param button The button, which the page takes ownership of.
+         */
+        void setTitleButton(QWidget* button);
+
+        /**
          * @brief Where the focus goes when the page opens.
          * @return The widget; nullptr, the default, for the first control in tab order.
          */
@@ -138,9 +146,18 @@ namespace synapsys::ui {
         /** @brief Retranslates the frame, then calls retranslate(). */
         void changeEvent(QEvent* event) override;
 
+        /** @brief Narrower margins in a narrow or short window. A page that overrides it calls it first. */
+        void resizeEvent(QResizeEvent* event) override;
+
+        /** @return The panel down the left side that holds the navigation, for a page that folds it away. */
+        QWidget* navigationPanel() const { return side_; }
+
     private:
         /** @brief Re-reads the close button's tooltip and its key hint. */
         void retranslateFrame();
+
+        /** @brief The margins, and the share of the space beside the main part, for the page's size. */
+        void fitMargins();
 
         /** @brief See key(). */
         QString key_;
@@ -169,8 +186,13 @@ namespace synapsys::ui {
         /** @brief See setFullWidth(). */
         bool fullWidth_ = false;
 
-        /** @brief The heading. */
+        /** @brief The heading, and the row it is in with a button before it, if any. */
         QLabel* title_ = nullptr;
+        QHBoxLayout* titleRow_ = nullptr;
+
+        /** @brief The column down the right holding the close button, and whether it is at the title's end instead. */
+        QVBoxLayout* closeColumn_ = nullptr;
+        bool closeInTitle_ = false;
 
         /** @brief See body(). */
         QWidget* body_ = nullptr;

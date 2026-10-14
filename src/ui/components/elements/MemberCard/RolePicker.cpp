@@ -1,5 +1,6 @@
 #include "RolePicker.h"
 
+#include "src/ui/PopupArea.h"
 #include "src/theme/ThemeColors.h"
 
 #include <QGuiApplication>
@@ -215,8 +216,10 @@ void RolePicker::popUp(const QVector<RoleDef>& everyRole, const QVector<quint64>
     adjustSize();
 
     QPoint pos(anchor.left(), anchor.bottom() + 6);
-    if (QScreen* screen = QGuiApplication::screenAt(anchor.center())) {
-        const QRect avail = screen->availableGeometry();
+    {
+        // Inside the window it opens over, and no larger than it.
+        const QRect avail = synapsys::ui::popupArea(this, anchor.center());
+        synapsys::ui::fitInto(this, avail);
 
         // Above the button when there is no room below it.
         if (pos.y() + height() > avail.bottom()) pos.setY(anchor.top() - height() - 6);

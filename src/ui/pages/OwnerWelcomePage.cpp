@@ -7,6 +7,22 @@
 #include <QScrollArea>
 #include <QVBoxLayout>
 
+namespace {
+    /** @brief The body's width from which a step's button sits beside its words. */
+    constexpr int kButtonBesideWords = 520;
+}
+
+void OwnerWelcomePage::resizeEvent(QResizeEvent* event) {
+    Page::resizeEvent(event);
+
+    // Under the words, the button keeps its width at the left, where the words start.
+    const bool stacked = body()->width() < kButtonBesideWords;
+    for (const Row& row : rows_) {
+        row.line->setDirection(stacked ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
+        row.line->setAlignment(row.go, stacked ? Qt::AlignLeft : Qt::AlignVCenter);
+    }
+}
+
 OwnerWelcomePage::OwnerWelcomePage(QWidget* parent)
     : Page(pageKey(), synapsys::ui::Scope::Session, parent) {
     setContentMaximumWidth(720);
@@ -14,10 +30,11 @@ OwnerWelcomePage::OwnerWelcomePage(QWidget* parent)
     auto* bodyLayout = new QVBoxLayout(body());
     bodyLayout->setContentsMargins(0, 0, 0, 0);
 
+    // Across only if even the narrowest arrangement does not fit: nothing is ever cut off.
     auto* scroll = new QScrollArea(body());
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
-    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
 
     auto* content = new QWidget;
     auto* v = new QVBoxLayout(content);
@@ -58,6 +75,7 @@ OwnerWelcomePage::OwnerWelcomePage(QWidget* parent)
 
         row->addLayout(text, 1);
         row->addWidget(rows_[i].go, 0, Qt::AlignVCenter);
+        rows_[i].line = row;
         v->addWidget(card);
 
         const Step step = steps[i];

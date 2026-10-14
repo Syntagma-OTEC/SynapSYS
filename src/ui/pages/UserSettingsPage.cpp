@@ -43,6 +43,11 @@ using synapsys::ui::Overlay;
 using synapsys::ui::askToConfirm;
 using synapsys::ui::showNotice;
 
+namespace {
+    /** @brief The section's width from which the profile's preview sits beside its form. */
+    constexpr int kProfileSideBySide = 620;
+}
+
 UserSettingsPage::UserSettingsPage(const User& user, SocketManager& socketManager,
                                    synapsys::session::ClientSession* session,
                                    synapsys::theme::ThemeManager* themeManager,
@@ -72,6 +77,11 @@ UserSettingsPage::UserSettingsPage(const User& user, SocketManager& socketManage
     }
 
     preparing_ = new BusyOverlay(this);
+
+    // The form gives a field whose line wraps the height it has at another width: held to its own,
+    // the button and the line under it are not drawn over each other.
+    ui->pictureField->installEventFilter(this);
+    ui->bannerField->installEventFilter(this);
 
     connect(ui->changePicButton, &QPushButton::clicked,
             this, &UserSettingsPage::onChangePictureButtonClicked);
@@ -134,6 +144,9 @@ UserSettingsPage::UserSettingsPage(const User& user, SocketManager& socketManage
     chatSection_     = addSection(chatContent_, tr("label.tabChat"));
     aboutSection_    = addSection(aboutContent_, tr("label.tabAbout"));
 
+    // The preview above the form once the window is too narrow for both side by side.
+    stackWhenNarrow(ui->profileColumns, kProfileSideBySide);
+
     addSeparator();
     disconnectButton_ = addAction(tr("button.navDisconnect"));
     connect(disconnectButton_, &QPushButton::clicked, this, &UserSettingsPage::disconnectRequested);
@@ -143,6 +156,15 @@ UserSettingsPage::UserSettingsPage(const User& user, SocketManager& socketManage
     connect(ui->usernameLineEdit, &QLineEdit::textChanged, this, [this](const QString& text) {
         preview_->setUsername(text.trimmed().isEmpty() ? currentUser.username() : text.trimmed());
     });
+}
+
+bool UserSettingsPage::eventFilter(QObject* watched, QEvent* event) {
+    if ((watched == ui->pictureField || watched == ui->bannerField) && event->type() == QEvent::Resize) holdPictureFields();
+    return SettingsPage::eventFilter(watched, event);
+}
+
+void UserSettingsPage::holdPictureFields() {
+    for (QWidget* field : { ui->pictureField, ui->bannerField }) field->setMinimumHeight(field->heightForWidth(field->width()));
 }
 
 void UserSettingsPage::retranslate() {
@@ -156,6 +178,7 @@ void UserSettingsPage::retranslate() {
     statusEdit_->setPlaceholderText(tr("placeholder.customStatus"));
     displayNameLabel_->setText(tr("label.displayName"));
     displayNameNote_->setText(tr("label.displayNameNote"));
+    holdPictureFields();
 
     setHeadingText(userHeading_, tr("label.navUserSettings"));
     setHeadingText(appHeading_, tr("label.navAppSettings"));
@@ -594,6 +617,7 @@ void UserSettingsPage::addDeviceSections() {
 
     displayPreview_ = new QLabel(dateTimeGroup_);
     displayPreview_->setObjectName(QStringLiteral("displayPreview"));
+    displayPreview_->setWordWrap(true);
     displayNote_ = new QLabel(tr("label.displayDeviceOnly"), dateTimeGroup_);
     displayNote_->setObjectName("memberNote");
     displayNote_->setWordWrap(true);

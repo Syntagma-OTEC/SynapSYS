@@ -116,6 +116,7 @@ void ChannelUnreadController::reset() {
     unanswered_.clear();
     newest_.clear();
     lineChannelId_.clear();
+    emit anyUnreadChanged(false);
 }
 
 void ChannelUnreadController::onLoggedIn(const User& user) {
@@ -350,9 +351,13 @@ void ChannelUnreadController::applyToTree(const QString& channelId) {
             const Unread u = unread_.value(channelId);
             item->setData(u.unread, UnreadBadge::ChannelUnreadRole);
             item->setData(u.mentions, UnreadBadge::ChannelMentionCountRole);
+            emit anyUnreadChanged(!unread_.isEmpty());
             return;
         }
     }
+
+    // Not in the list (yet): what is unread changed all the same.
+    emit anyUnreadChanged(!unread_.isEmpty());
 }
 
 void ChannelUnreadController::applyAllToTree() {
@@ -366,6 +371,8 @@ void ChannelUnreadController::applyAllToTree() {
             item->setData(u.mentions, UnreadBadge::ChannelMentionCountRole);
         }
     }
+
+    emit anyUnreadChanged(!unread_.isEmpty());
 }
 
 void ChannelUnreadController::scheduleSave() {

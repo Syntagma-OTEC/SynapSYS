@@ -19,6 +19,7 @@
 #include <QPointer>
 #include <QWidget>
 
+class QBoxLayout;
 class QLabel;
 class QLineEdit;
 class QPushButton;
@@ -46,6 +47,12 @@ public:
 
     /** @return Whether leaving now would lose changes made in the editor. */
     bool hasUnsavedChanges() const;
+
+    /** @return The row holding the list and the notes beside it, for the page to stack in a narrow window. */
+    QBoxLayout* panes() const { return panes_; }
+
+    /** @return The row holding the words on top and the two buttons beside them, for the same. */
+    QBoxLayout* topRow() const { return topRow_; }
 
 public slots:
     void onList(const QJsonArray& reflexes, bool pausedAll, int limit);
@@ -104,6 +111,8 @@ private:
     QPointer<synapsys::controller::ReflexController> controller_;
     synapsys::ui::reflexes::MemberList members_;
     QWidget* browse_ = nullptr;
+    QBoxLayout* panes_ = nullptr;
+    QBoxLayout* topRow_ = nullptr;
     QStackedWidget* tabs_ = nullptr;
     QVector<QPushButton*> tabButtons_;
     synapsys::ui::reflexes::ValuesPage* valuesPage_ = nullptr;

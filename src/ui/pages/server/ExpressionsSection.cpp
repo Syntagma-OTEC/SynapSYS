@@ -159,14 +159,14 @@ ExpressionsSection::ExpressionsSection(synapsys::session::ClientSession* session
 
         count = new QLabel(frame);
         count->setObjectName("memberNote");
+        count->setWordWrap(true);
         add = new QPushButton(frame);
         add->setProperty("class", "secondary");
         add->setCursor(Qt::PointingHandCursor);
 
         head->addWidget(name);
         head->addSpacing(8);
-        head->addWidget(count);
-        head->addStretch(1);
+        head->addWidget(count, 1);
         head->addWidget(add);
         column->addLayout(head);
 

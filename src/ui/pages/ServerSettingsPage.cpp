@@ -13,7 +13,14 @@
 #include "src/ui/pages/server/TemplateSection.h"
 #include "src/ui/pages/server/reflexes/ReflexesSection.h"
 
+#include <QBoxLayout>
+
 using namespace synapsys::model;
+
+namespace {
+    /** @brief The sections' width from which a list sits beside its editor. */
+    constexpr int kPanesSideBySide = 640;
+}
 
 ServerSettingsPage::ServerSettingsPage(const QString& serverName, QStandardItemModel* channels, AdminUserModel* members,
                                        synapsys::session::ClientSession* session, QWidget* parent)
@@ -30,6 +37,13 @@ ServerSettingsPage::ServerSettingsPage(const QString& serverName, QStandardItemM
     templates_->setServerName(serverName);
 
     heading_         = addHeading(serverName);
+    // A list beside its editor: one under the other once the window is narrow.
+    stackWhenNarrow(channels_->panes(), kPanesSideBySide);
+    stackWhenNarrow(static_cast<QBoxLayout*>(roles_->layout()), kPanesSideBySide);
+    stackWhenNarrow(static_cast<QBoxLayout*>(members_->layout()), kPanesSideBySide);
+    stackWhenNarrow(reflexes_->panes(), kPanesSideBySide);
+    stackWhenNarrow(reflexes_->topRow(), kPanesSideBySide, 0);
+
     channelsSection_ = addSection(channels_, tr("label.navChannels"));
     rolesSection_    = addSection(roles_, tr("label.navRoles"));
     membersSection_  = addSection(members_, tr("label.navMembers"));

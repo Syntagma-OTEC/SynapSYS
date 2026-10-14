@@ -28,6 +28,9 @@
 #include "src/ui/components/models/ChannelTreeRoles.h"
 
 #include <QWidget>
+
+class ElidedLabel;
+class QBoxLayout;
 #include <QStandardItemModel>
 #include <QColor>
 #include <QHash>
@@ -124,6 +127,9 @@ public:
      */
     bool selectItem(quint64 id, bool category);
 
+    /** @return The row holding the tree and the editor beside it, for the page to stack in a narrow window. */
+    QBoxLayout* panes() const;
+
 signals:
     /**
      * @brief The changes were saved and should go to the server.
@@ -206,7 +212,7 @@ private:
 
     /** @brief The selected item's title over its tabs, and the tabs. */
     QLabel* itemGlyph_ = nullptr;
-    QLabel* itemTitle_ = nullptr;
+    ElidedLabel* itemTitle_ = nullptr;
     QPushButton* tabOverview_ = nullptr;
     QPushButton* tabPermissions_ = nullptr;
 

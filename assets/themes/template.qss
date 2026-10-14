@@ -258,6 +258,14 @@ QWidget#messagesPage {
     background: transparent;
 }
 
+/* The side columns, the edges between them and the shade behind a folded one paint for themselves. */
+QWidget#chatLeftColumn,
+QWidget#chatRightColumn,
+QWidget#chatColumnEdge,
+QWidget#pageShade {
+    background: transparent;
+}
+
 QWidget#channelPlaceholder QLabel {
     background: transparent;
 }
@@ -1724,7 +1732,8 @@ QScrollArea#docsPageScroll,
 QWidget#docsPage,
 QWidget#docsEmpty,
 QWidget#docsEditor,
-QWidget#docsEditorPlace {
+QWidget#docsEditorPlace,
+QWidget#docsEditorTools {
     background: transparent;
     border: none;
 }
@@ -2636,8 +2645,11 @@ QWidget#pageSide[navigation="true"] {
 }
 
 QWidget#pageNav,
-QStackedWidget#pageSections {
+QStackedWidget#pageSections,
+QScrollArea#pageNavScroll,
+QScrollArea#pageNavScroll > QWidget#qt_scrollarea_viewport {
     background: transparent;
+    border: none;
 }
 
 QLabel#navHeading {
@@ -2696,6 +2708,13 @@ QWidget#overlay {
     background: transparent;
 }
 
+/* What scrolls a dialog too large for a small window; it shows nothing of its own. */
+QScrollArea#overlayScroll,
+QScrollArea#overlayScroll > QWidget#qt_scrollarea_viewport {
+    background: transparent;
+    border: none;
+}
+
 QFrame#overlayCard {
     background-color: @bg-base@;
     border: 1px solid @border@;
@@ -2734,8 +2753,11 @@ QListView#serverListView {
     border: none;
 }
 
-QWidget#loginStage {
+QWidget#loginStage,
+QScrollArea#loginScroll,
+QScrollArea#loginScroll > QWidget#qt_scrollarea_viewport {
     background: transparent;
+    border: none;
 }
 
 QFrame#loginCard,
@@ -2870,7 +2892,17 @@ QFrame#inviteCard[tone="paused"] {
 QFrame#inviteCard QLabel,
 QStackedWidget#inviteLatest,
 QWidget#inviteShown,
-QWidget#invitePauseChoices {
+QWidget#invitePauseChoices,
+QWidget#inviteLengths,
+QWidget#auditFilters,
+QWidget#auditFilter,
+QWidget#memberChips,
+QWidget#reflexFilters,
+QWidget#reflexTopActions,
+QWidget#reflexHeaderPart,
+QWidget#pictureField,
+QWidget#bannerField,
+QWidget#reflexAdds {
     background: transparent;
 }
 
@@ -3799,7 +3831,7 @@ QPushButton#reflexDay {
     border-radius: 6px;
     min-height: 26px;
     min-width: 34px;
-    padding: 0px 6px;
+    padding: 0px 2px;
     font-size: 12px;
 }
 

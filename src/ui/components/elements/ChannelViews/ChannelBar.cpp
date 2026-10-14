@@ -1,14 +1,18 @@
 #include "ChannelBar.h"
 
+#include "src/theme/ThemeColors.h"
 #include "src/theme/WallpaperSurface.h"
 #include "src/ui/PlainText.h"
 #include "src/ui/components/delegates/ChannelItemDelegate.h"
 #include "src/ui/components/elements/ModerationNotice/ModerationNotice.h"
+#include "src/ui/components/elements/Sidebar/PanelButton.h"
 
 #include <QButtonGroup>
 #include <QCoreApplication>
+#include <QEvent>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QMenu>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPushButton>
@@ -22,6 +26,54 @@ namespace {
     /** @brief The name's widest while a navigator follows it, and the gap either side of the line between them. */
     constexpr int kNavigatedName = 200;
     constexpr int kSeparatorGap = 10;
+
+    /** @brief The gap kept between the name and the first thing at the bar's right end. */
+    constexpr int kRightGap = 12;
+
+    /** @brief The gap after the chips, the views and the quieter button. */
+    constexpr int kGroupGap = 8;
+
+    /** @brief The room the row's margins take: the padding on the left, 8 on the right. */
+    constexpr int kRowMargins = kPad + 8;
+
+    /** @brief How much of a name a bar without a navigator keeps, at the least, before cutting it short. */
+    constexpr int kShortestName = 60;
+
+    /** @brief The widest the navigator's span is drawn while the bar is compact. */
+    constexpr int kCompactSpan = 120;
+
+    /** @brief The dot on the channels button. */
+    constexpr int kMarkSize = 8;
+
+    /**
+     * @class FoldButton
+     * @brief Opens a folded side column; the channels one carries a dot while something there is unread.
+     */
+    class FoldButton : public PanelButton {
+    public:
+        FoldButton(const QString& svg, QWidget* parent) : PanelButton(svg, QStringLiteral("text-bright"), parent) {}
+
+        void setMarked(bool marked) {
+            if (marked == marked_) return;
+            marked_ = marked;
+            update();
+        }
+
+    protected:
+        void paintEvent(QPaintEvent* event) override {
+            PanelButton::paintEvent(event);
+            if (!marked_) return;
+
+            QPainter p(this);
+            p.setRenderHint(QPainter::Antialiasing, true);
+            p.setPen(Qt::NoPen);
+            p.setBrush(synapsys::theme::ThemeColors::instance().color("danger"));
+            p.drawEllipse(QRect(width() - kMarkSize - 2, 2, kMarkSize, kMarkSize));
+        }
+
+    private:
+        bool marked_ = false;
+    };
 }
 
 ChannelBar::ChannelBar(QWidget* parent) : QWidget(parent) {
@@ -34,6 +86,14 @@ ChannelBar::ChannelBar(QWidget* parent) : QWidget(parent) {
 
     auto* row = new QHBoxLayout(this);
     row->setContentsMargins(kPad, 0, 8, 0);
+
+    // First of all, while the window is too narrow for them beside the chat: the channels.
+    channelsButton_ = new FoldButton(QStringLiteral(":/icons/assets/menu.svg"), this);
+    channelsButton_->setObjectName(QStringLiteral("channelBarChannels"));
+    channelsButton_->setToolTip(QCoreApplication::translate("ChannelBar", "tooltip.showChannels"));
+    channelsButton_->setAccessibleName(channelsButton_->toolTip());
+    channelsButton_->hide();
+    row->addWidget(channelsButton_, 0, Qt::AlignVCenter);
 
     // A navigator, after the name painted under where it is left room.
     nameRoom_ = new QSpacerItem(0, 0, QSizePolicy::Fixed, QSizePolicy::Minimum);
@@ -66,6 +126,7 @@ ChannelBar::ChannelBar(QWidget* parent) : QWidget(parent) {
     today->setObjectName(QStringLiteral("channelBarToday"));
     today->setCursor(Qt::PointingHandCursor);
     today->setFocusPolicy(Qt::NoFocus);
+    today_ = today;
 
     nav->addWidget(previous);
     nav->addWidget(span_);
@@ -111,7 +172,16 @@ ChannelBar::ChannelBar(QWidget* parent) : QWidget(parent) {
 
     tabs_->hide();
     row->addWidget(tabs_, 0, Qt::AlignVCenter);
-    row->addSpacing(8);
+    row->addSpacing(kGroupGap);
+
+    // In their place when the bar is too narrow: a menu holding the views and "Today".
+    more_ = new PanelButton(QStringLiteral(":/icons/assets/more.svg"), QStringLiteral("text-bright"), this);
+    more_->setObjectName(QStringLiteral("channelBarMore"));
+    more_->setToolTip(QCoreApplication::translate("ChannelBar", "tooltip.moreViews"));
+    more_->setAccessibleName(more_->toolTip());
+    more_->hide();
+    row->addWidget(more_, 0, Qt::AlignVCenter);
+    connect(more_, &QToolButton::clicked, this, &ChannelBar::showMoreMenu);
 
     // A quieter one before it, for what is offered beside the main thing.
     secondary_ = new QPushButton(this);
@@ -126,6 +196,127 @@ ChannelBar::ChannelBar(QWidget* parent) : QWidget(parent) {
     action_->setCursor(Qt::PointingHandCursor);
     action_->hide();
     row->addWidget(action_, 0, Qt::AlignVCenter);
+
+    // Last of all, the members, folded away for the same reason.
+    membersButton_ = new FoldButton(QStringLiteral(":/icons/assets/members.svg"), this);
+    membersButton_->setObjectName(QStringLiteral("channelBarMembers"));
+    membersButton_->setToolTip(QCoreApplication::translate("ChannelBar", "tooltip.showMembers"));
+    membersButton_->setAccessibleName(membersButton_->toolTip());
+    membersButton_->hide();
+    row->addWidget(membersButton_, 0, Qt::AlignVCenter);
+}
+
+void ChannelBar::setUnreadMark(bool unread) {
+    static_cast<FoldButton*>(channelsButton_)->setMarked(unread);
+}
+
+QSize ChannelBar::minimumSizeHint() const {
+    return QSize(widthFor(true), QWidget::minimumSizeHint().height());
+}
+
+void ChannelBar::resizeEvent(QResizeEvent* event) {
+    QWidget::resizeEvent(event);
+    refit();
+}
+
+bool ChannelBar::event(QEvent* event) {
+    const bool handled = QWidget::event(event);
+
+    // A button shown or hidden, by the bar or by a controller: what fits may have changed.
+    if (event->type() == QEvent::LayoutRequest) refit();
+    return handled;
+}
+
+void ChannelBar::refit() {
+    const bool compact = width() < widthFor(false);
+    if (compact == compact_) return;
+
+    compact_ = compact;
+    applyCompact();
+}
+
+void ChannelBar::applyCompact() {
+    // Compact, a long span (a month across two) is cut short; whole on hover.
+    span_->setText(compact_ ? span_->fontMetrics().elidedText(spanText_, Qt::ElideRight, kCompactSpan) : spanText_);
+    span_->setToolTip(compact_ && span_->text() != spanText_ ? synapsys::ui::plainToolTip(spanText_) : QString());
+    tabs_->setVisible(!tabNames_.isEmpty() && !compact_);
+    today_->setVisible(!compact_);
+    more_->setVisible(compact_ && (!tabNames_.isEmpty() || navigator_->isVisible()));
+
+    // Compact, a navigated channel keeps its glyph only: the room for its name goes.
+    placeNavigator();
+    updateGeometry();
+    update();
+}
+
+void ChannelBar::showMoreMenu() {
+    // Made each time, and gone once closed: nothing in it outlives what it was made for.
+    auto* menu = new QMenu(this);
+    menu->setAttribute(Qt::WA_DeleteOnClose);
+
+    for (int i = 0; i < tabNames_.size(); ++i) {
+        QAction* view = menu->addAction(synapsys::ui::literalMnemonic(tabNames_[i]));
+        view->setCheckable(true);
+        view->setChecked(tabGroup_->checkedId() == i);
+
+        // As if its tab were clicked: the same signal, the tab ticked for when the bar is wide again.
+        connect(view, &QAction::triggered, this, [this, i] {
+            if (QAbstractButton* tab = tabGroup_->button(i)) tab->click();
+        });
+    }
+
+    if (navigator_->isVisible()) {
+        if (!tabNames_.isEmpty()) menu->addSeparator();
+        QAction* today = menu->addAction(today_->text());
+        connect(today, &QAction::triggered, this, &ChannelBar::navigateToday);
+    }
+
+    menu->popup(more_->mapToGlobal(QPoint(0, more_->height())));
+}
+
+int ChannelBar::widthFor(bool compact) const {
+    const int gap = std::max(0, layout()->spacing());
+    int need = kRowMargins;
+    auto add = [&](const QWidget* w, int after) { need += w->sizeHint().width() + gap + after; };
+
+    if (channelsButton_->isVisible()) add(channelsButton_, 0);
+
+    if (navigator_->isVisible()) {
+        // The glyph, the name (not when compact) and the line, then the navigator, "Today" in it unless compact.
+        need += kGlyph + 9 + (compact ? 0 : nameWidthFor(false)) + 2 * kSeparatorGap + 1 + gap;
+
+        // The span as it would be drawn, whole or cut short, not as it is drawn now.
+        const QFontMetrics fm = span_->fontMetrics();
+        const int span = fm.horizontalAdvance(compact ? fm.elidedText(spanText_, Qt::ElideRight, kCompactSpan) : spanText_);
+        need += navigator_->sizeHint().width() - span_->sizeHint().width() + span;
+        need -= today_->isVisible() ? today_->sizeHint().width() + 8 : 0;
+        if (!compact) need += today_->sizeHint().width() + 8;
+    } else {
+        // Without one, the name is cut short to fit: a little of it, at least.
+        need += kGlyph + 9 + kShortestName;
+    }
+
+    if (chips_->isVisible()) add(chips_, kGroupGap);
+    if (!tabNames_.isEmpty() && !compact) add(tabs_, kGroupGap);
+    if ((!tabNames_.isEmpty() || navigator_->isVisible()) && compact) add(more_, 0);
+    if (secondary_->isVisible()) add(secondary_, kGroupGap);
+    if (action_->isVisible()) add(action_, 0);
+    if (membersButton_->isVisible()) add(membersButton_, 0);
+    return need;
+}
+
+int ChannelBar::nameLeft() const {
+    // After the button and the row's gap, where the room kept for the name starts too.
+    if (!channelsButton_->isVisible()) return kPad;
+    return channelsButton_->geometry().right() + 1 + std::max(0, layout()->spacing());
+}
+
+int ChannelBar::nameRight() const {
+    const QWidget* rightEnd[] = { chips_, tabs_, more_, secondary_, action_, membersButton_ };
+    for (const QWidget* w : rightEnd)
+        if (w->isVisible()) return w->x() - kRightGap;
+
+    return width() - kPad;
 }
 
 void ChannelBar::setChannel(synapsys::model::ChannelType type, const QString& name) {
@@ -219,15 +410,16 @@ void ChannelBar::setTabs(const QStringList& names, int current) {
     }
 
     if (QAbstractButton* picked = tabGroup_->button(current)) picked->setChecked(true);
-    tabs_->setVisible(!names.isEmpty());
-    update();
+    applyCompact();
+    refit();
 }
 
 void ChannelBar::setNavigator(const QString& span) {
+    spanText_ = span;
     span_->setText(span);
     navigator_->setVisible(!span.isEmpty() && shows_ == Shows::Channel);
-    placeNavigator();
-    update();
+    applyCompact();
+    refit();
 }
 
 void ChannelBar::setNote(const QString& note) {
@@ -240,6 +432,12 @@ void ChannelBar::setNote(const QString& note) {
 }
 
 int ChannelBar::nameWidth() const {
+    return nameWidthFor(compact_);
+}
+
+int ChannelBar::nameWidthFor(bool compact) const {
+    if (compact) return 0;
+
     QFont nameFont = font();
     nameFont.setWeight(QFont::DemiBold);
     const QFontMetrics fm(nameFont);
@@ -307,7 +505,8 @@ void ChannelBar::paintEvent(QPaintEvent* event) {
         QColor muted = palette().text().color();
         muted.setAlpha(160);
         const int mid = height() / 2;
-        int x = kPad;
+        const int left = nameLeft();
+        int x = left;
 
         p.setPen(QPen(muted, 2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
         p.drawPolyline(QPolygon({ QPoint(x + 9, mid - 6), QPoint(x + 3, mid), QPoint(x + 9, mid + 6) }));
@@ -319,7 +518,7 @@ void ChannelBar::paintEvent(QPaintEvent* event) {
         const QString name = sm.elidedText(name_, Qt::ElideRight, 160);
         p.setFont(small);
         p.drawText(QRect(x, 0, sm.horizontalAdvance(name), height()), Qt::AlignLeft | Qt::AlignVCenter, name);
-        back_ = QRect(kPad - 4, 0, x + sm.horizontalAdvance(name) - kPad + 8, height());
+        back_ = QRect(left - 4, 0, x + sm.horizontalAdvance(name) - left + 8, height());
         x += sm.horizontalAdvance(name) + 8;
 
         QColor faint = muted;
@@ -332,8 +531,7 @@ void ChannelBar::paintEvent(QPaintEvent* event) {
         QFont placeFont = font();
         placeFont.setWeight(QFont::DemiBold);
         const QFontMetrics fm(placeFont);
-        const int right = chips_->isVisible() ? chips_->x() - 12 : tabs_->isVisible() ? tabs_->x() - 12 : secondary_->isVisible() ? secondary_->x() - 12
-                    : action_->isVisible() ? action_->x() - 12 : this->width() - kPad;
+        const int right = nameRight();
         const int width = std::max(0, right - x);
 
         p.setFont(placeFont);
@@ -347,7 +545,7 @@ void ChannelBar::paintEvent(QPaintEvent* event) {
     QColor muted = palette().text().color();
     muted.setAlpha(150);
 
-    int x = kPad;
+    int x = nameLeft();
     const QRect glyph(x, (height() - kGlyph) / 2, kGlyph, kGlyph);
     if (shows_ == Shows::Channel) {
         p.drawPixmap(glyph, ChannelItemDelegate::typeGlyph(type_, kGlyph, muted, devicePixelRatioF()));
@@ -369,12 +567,12 @@ void ChannelBar::paintEvent(QPaintEvent* event) {
     p.setPen(palette().text().color());
 
     // Clear of the buttons at the right end.
-    const int right = chips_->isVisible() ? chips_->x() - 12 : tabs_->isVisible() ? tabs_->x() - 12 : secondary_->isVisible() ? secondary_->x() - 12
-                    : action_->isVisible() ? action_->x() - 12 : this->width() - kPad;
+    const int right = nameRight();
     const int width = std::max(0, right - x);
     const bool navigated = navigator_->isVisible();
     const bool noted = !note_.isEmpty() && !navigated && path_.isEmpty() && shows_ == Shows::Channel;
-    const QString name = fm.elidedText(name_, Qt::ElideRight, path_.isEmpty() && !navigated && !noted ? width : std::min(width, kNavigatedName));
+    const QString name = compact_ && navigated ? QString()
+                       : fm.elidedText(name_, Qt::ElideRight, path_.isEmpty() && !navigated && !noted ? width : std::min(width, kNavigatedName));
     p.drawText(QRect(x, 0, width, height()), Qt::AlignLeft | Qt::AlignVCenter, name);
 
     // A line between the name and the navigator or the note.

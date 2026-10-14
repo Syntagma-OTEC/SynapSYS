@@ -16,6 +16,8 @@
 #include <QVector>
 #include <QWidget>
 
+class QBoxLayout;
+class QVBoxLayout;
 class DocsPageView;
 class MarkdownHighlighter;
 class QComboBox;
@@ -79,6 +81,9 @@ public:
     DocsPageView* preview() const { return preview_; }
 
 protected:
+    /** @brief Narrower margins in a narrow editor, and Write and Preview above the tools so they keep one line. */
+    void resizeEvent(QResizeEvent* event) override;
+
     /** @brief A new theme: the tools' icons in its colours. */
     void changeEvent(QEvent* event) override;
 
@@ -93,6 +98,10 @@ signals:
     void changed();
 
 private:
+    /** @brief The editor's column, whose margins narrow with it. */
+    QVBoxLayout* column_ = nullptr;
+    /** @brief The tools beside Write and Preview, or below them in a narrow editor. */
+    QBoxLayout* toolsRow_ = nullptr;
     /** @brief Wraps the selection, or the word at the cursor, in @p before and @p after. */
     void wrap(const QString& before, const QString& after);
 

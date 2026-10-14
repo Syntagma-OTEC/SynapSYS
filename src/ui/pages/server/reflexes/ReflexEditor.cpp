@@ -6,6 +6,7 @@
 #include "src/model/Role.h"
 #include "src/session/ClientSession.h"
 #include "src/theme/ThemeColors.h"
+#include "src/ui/components/elements/FlowLayout/FlowRow.h"
 #include "src/ui/components/elements/ToggleSwitch/ToggleSwitch.h"
 #include "src/ui/pages/Overlay.h"
 #include "src/ui/pages/OverlayMessages.h"
@@ -13,6 +14,7 @@
 
 #include <QBoxLayout>
 #include <QComboBox>
+#include <QResizeEvent>
 #include <QDateEdit>
 #include <QSpinBox>
 #include <QTimeEdit>
@@ -106,9 +108,10 @@ ReflexEditor::ReflexEditor(synapsys::session::ClientSession* session, QWidget* p
     page->setSpacing(10);
     buildHeader(page);
 
-    // The steps on the left, scrolling; the values beside them.
-    auto* body = new QHBoxLayout;
+    // The steps on the left, scrolling; the values beside them, or under them when narrow.
+    auto* body = new QBoxLayout(QBoxLayout::LeftToRight);
     body->setSpacing(12);
+    bodyRow_ = body;
 
     auto* scroll = new QScrollArea(this);
     scroll->setObjectName(QStringLiteral("reflexScroll"));
@@ -125,8 +128,10 @@ ReflexEditor::ReflexEditor(synapsys::session::ClientSession* session, QWidget* p
     // WHEN and ONLY IF side by side for what happens; one over the other for what is used, which says more.
     topCards_ = new QBoxLayout(QBoxLayout::LeftToRight);
     topCards_->setSpacing(8);
-    topCards_->addWidget(buildWhen(), 3);
-    topCards_->addWidget(buildOnlyIf(), 2);
+    whenCard_ = buildWhen();
+    onlyIfCard_ = buildOnlyIf();
+    topCards_->addWidget(whenCard_, 3);
+    topCards_->addWidget(onlyIfCard_, 2);
     columnLayout->addLayout(topCards_);
 
     auto* then = new QLabel(rx::text("label.thenInOrder"), column);
@@ -151,17 +156,78 @@ ReflexEditor::ReflexEditor(synapsys::session::ClientSession* session, QWidget* p
     columnLayout->addStretch(1);
 
     scroll->setWidget(column);
+    scroll->viewport()->installEventFilter(this);
+    stepsScroll_ = scroll;
     body->addWidget(scroll, 1);
-    body->addWidget(buildValues(), 0, Qt::AlignTop);
+    valuesPanel_ = buildValues();
+    body->addWidget(valuesPanel_, 0, Qt::AlignTop);
     page->addLayout(body, 1);
 
     buildFooter(page);
 }
 
+namespace {
+    /** @brief Under this width the editor puts its parts one under another. */
+    constexpr int kNarrowBelow = 640;
+
+    /** @brief The values panel's width beside the steps. */
+    constexpr int kValuesWidth = 262;
+}
+
+void ReflexEditor::resizeEvent(QResizeEvent* event) {
+    QWidget::resizeEvent(event);
+    fitToWidth();
+}
+
+void ReflexEditor::fitToWidth() {
+    const bool narrow = width() < kNarrowBelow;
+    if (narrow == narrow_) return;
+    narrow_ = narrow;
+
+    const auto direction = narrow ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight;
+    headerRow_->setDirection(direction);
+    footerRow_->setDirection(direction);
+    bodyRow_->setDirection(direction);
+    fitTopCards();
+
+    // Under the steps, the values are as wide as they are.
+    if (narrow) {
+        valuesPanel_->setMinimumWidth(0);
+        valuesPanel_->setMaximumWidth(QWIDGETSIZE_MAX);
+    } else {
+        valuesPanel_->setFixedWidth(kValuesWidth);
+    }
+}
+
+bool ReflexEditor::eventFilter(QObject* watched, QEvent* event) {
+    if (stepsScroll_ && watched == stepsScroll_->viewport() && event->type() == QEvent::Resize) fitTopCards();
+    return QWidget::eventFilter(watched, event);
+}
+
+void ReflexEditor::fitTopCards() {
+    // Asked while the cards are still being built, from what a trigger shows.
+    if (!whenCard_ || !onlyIfCard_ || !stepsScroll_) return;
+
+    // Beside the values panel the column is narrower than the editor: the cards go by the column.
+    const QMargins margins = stepsScroll_->widget()->layout()->contentsMargins();
+    const int both = margins.left() + whenCard_->minimumSizeHint().width() + topCards_->spacing()
+                     + onlyIfCard_->minimumSizeHint().width() + margins.right();
+    const bool stacked = narrow_ || cardsStacked_ || stepsScroll_->viewport()->width() < both;
+    topCards_->setDirection(stacked ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
+}
+
 // --- Building ---
 
 void ReflexEditor::buildHeader(QVBoxLayout* page) {
-    auto* row = new QHBoxLayout;
+    // Who it is and whether it is on, then what its posts carry: one line, or two when narrow.
+    auto* header = new QBoxLayout(QBoxLayout::LeftToRight);
+    header->setSpacing(10);
+    headerRow_ = header;
+
+    auto* identity = new QWidget(this);
+    identity->setObjectName(QStringLiteral("reflexHeaderPart"));
+    auto* row = new QHBoxLayout(identity);
+    row->setContentsMargins(0, 0, 0, 0);
     row->setSpacing(10);
 
     auto* back = new QPushButton(rx::text("button.backToReflexes"), this);
@@ -193,24 +259,35 @@ void ReflexEditor::buildHeader(QVBoxLayout* page) {
     auto* on = new QLabel(rx::text("label.on"), this);
     on->setObjectName(QStringLiteral("reflexWord"));
     row->addWidget(on);
-    row->addStretch(1);
+    header->addWidget(identity);
 
-    // The name and picture its posts carry, always with the badge.
-    auto* postsAs = new QLabel(rx::text("label.postsAs"), this);
+    // What its posts carry, then the two buttons: on one line while they fit, on more when they do not.
+    auto* carried = new FlowRow(this, 10);
+    carried->setObjectName(QStringLiteral("reflexHeaderPart"));
+
+    // The name and picture its posts carry, always with the badge, kept together.
+    auto* personaBox = new QWidget(carried);
+    personaBox->setObjectName(QStringLiteral("reflexHeaderPart"));
+    row = new QHBoxLayout(personaBox);
+    row->setContentsMargins(0, 0, 0, 0);
+    row->setSpacing(10);
+
+    auto* postsAs = new QLabel(rx::text("label.postsAs"), personaBox);
     postsAs->setObjectName(QStringLiteral("reflexHint"));
     row->addWidget(postsAs);
-    personaPicture_ = new QLabel(this);
+    personaPicture_ = new QLabel(personaBox);
     personaPicture_->setFixedSize(26, 26);
     row->addWidget(personaPicture_);
-    personaName_ = new QLabel(this);
+    personaName_ = new QLabel(personaBox);
     personaName_->setObjectName(QStringLiteral("reflexPersonaName"));
     personaName_->setTextFormat(Qt::PlainText);
     personaName_->setMaximumWidth(160);
     row->addWidget(personaName_);
-    auto* badge = new QLabel(rx::text("label.reflexBadge"), this);
+    auto* badge = new QLabel(rx::text("label.reflexBadge"), personaBox);
     badge->setObjectName(QStringLiteral("reflexBadge"));
     badge->setFixedHeight(16);
     row->addWidget(badge, 0, Qt::AlignVCenter);
+    carried->addWidget(personaBox);
 
     auto* persona = new QPushButton(rx::text("button.nameAndPicture"), this);
     persona->setObjectName(QStringLiteral("reflexSmallButton"));
@@ -227,14 +304,17 @@ void ReflexEditor::buildHeader(QVBoxLayout* page) {
         });
         synapsys::ui::Overlay::open(dialog, this);
     });
-    row->addWidget(persona);
+    carried->addWidget(persona);
 
     versionsButton_ = new QPushButton(rx::text("button.notesAndVersions"), this);
     versionsButton_->setObjectName(QStringLiteral("reflexSmallButton"));
     versionsButton_->setCursor(Qt::PointingHandCursor);
     connect(versionsButton_, &QPushButton::clicked, this, &ReflexEditor::versionsRequested);
-    row->addWidget(versionsButton_);
-    page->addLayout(row);
+    carried->addWidget(versionsButton_);
+
+    // Beside the name, it takes the rest of the line; under it, the whole width.
+    header->addWidget(carried, 1);
+    page->addLayout(header);
 
     connect(name_, &QLineEdit::textEdited, this, [this] {
         error_->clear();
@@ -450,6 +530,7 @@ QWidget* ReflexEditor::buildUse(QWidget* parent) {
     rolesHint_ = new QLabel(who);
     rolesHint_->setObjectName(QStringLiteral("reflexHint"));
     rolesHint_->setTextFormat(Qt::PlainText);
+    rolesHint_->setWordWrap(true);
     whoRow->addWidget(rolesHint_);
     v->addWidget(labelled(rx::text("label.whoCanUse"), who, box));
 
@@ -728,7 +809,7 @@ QJsonArray ReflexEditor::conditions() const {
 QWidget* ReflexEditor::buildValues() {
     auto* panel = new QFrame(this);
     panel->setObjectName(QStringLiteral("reflexValues"));
-    panel->setFixedWidth(262);
+    panel->setFixedWidth(kValuesWidth);
     auto* v = new QVBoxLayout(panel);
     v->setContentsMargins(12, 12, 12, 12);
     v->setSpacing(4);
@@ -751,17 +832,20 @@ QWidget* ReflexEditor::buildValues() {
 }
 
 void ReflexEditor::buildFooter(QVBoxLayout* page) {
+    // What it says, then the buttons: beside it, or under it when narrow.
     auto* footer = new QFrame(this);
     footer->setObjectName(QStringLiteral("reflexFooter"));
-    auto* row = new QHBoxLayout(footer);
+    auto* row = new QBoxLayout(QBoxLayout::LeftToRight, footer);
     row->setContentsMargins(0, 8, 0, 0);
     row->setSpacing(10);
+    footerRow_ = row;
 
     auto* lines = new QVBoxLayout;
     lines->setSpacing(2);
     footerLine_ = new QLabel(footer);
     footerLine_->setObjectName(QStringLiteral("reflexHint"));
     footerLine_->setTextFormat(Qt::PlainText);
+    footerLine_->setWordWrap(true);
     lines->addWidget(footerLine_);
     error_ = new QLabel(footer);
     error_->setObjectName(QStringLiteral("reflexError"));
@@ -770,11 +854,18 @@ void ReflexEditor::buildFooter(QVBoxLayout* page) {
     lines->addWidget(error_);
     row->addLayout(lines, 1);
 
+    auto* buttons = new QWidget(footer);
+    buttons->setObjectName(QStringLiteral("reflexHeaderPart"));
+    auto* buttonRow = new QHBoxLayout(buttons);
+    buttonRow->setContentsMargins(0, 0, 0, 0);
+    buttonRow->setSpacing(10);
+    row->addWidget(buttons, 0, Qt::AlignRight);
+
     auto* test = new QPushButton(rx::text("button.test"), footer);
     test->setProperty("class", "secondary");
     test->setIcon(QIcon(rx::glyph(rx::Glyph::Play, 14, muted(), devicePixelRatioF())));
     test->setCursor(Qt::PointingHandCursor);
-    row->addWidget(test);
+    buttonRow->addWidget(test);
     connect(test, &QPushButton::clicked, this, &ReflexEditor::testRequested);
 
     delete_ = new QPushButton(rx::text("button.deleteReflex"), footer);
@@ -785,7 +876,7 @@ void ReflexEditor::buildFooter(QVBoxLayout* page) {
     save_->setProperty("class", "primary");
     for (QPushButton* b : { delete_, discard_, save_ }) {
         b->setCursor(Qt::PointingHandCursor);
-        row->addWidget(b);
+        buttonRow->addWidget(b);
     }
     page->addWidget(footer);
 
@@ -1032,7 +1123,8 @@ void ReflexEditor::refreshWhen() {
     whenHint_->setText(used ? QString() : schedule ? rx::text("label.scheduleHint") : rx::text("label.whenHint"));
 
     // What is used says more: its card over ONLY IF, not beside it.
-    topCards_->setDirection(used ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
+    cardsStacked_ = used;
+    fitTopCards();
 
     // Every part names what this trigger has.
     if (ctx_.trigger != kind) {

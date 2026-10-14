@@ -1345,6 +1345,10 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
             <source>label.passwordWhyText</source>
             <translation>Dein Passwort verlässt nie dein Gerät: Der Server erhält nur einen daraus gebildeten Hash und sieht daher nicht, wie lang oder vielfältig es ist. Die App achtet auf diese Regeln; eine veränderte App könnte sie überspringen, was nur das eigene Konto schwächt.</translation>
         </message>
+        <message>
+            <source>tooltip.showServers</source>
+            <translation>Server</translation>
+        </message>
     </context>
     <context>
         <name>MembersSection</name>
@@ -7638,6 +7642,18 @@ In deiner E-Mail-App öffnen?</translation>
             <source>button.navigateToday</source>
             <translation>Heute</translation>
         </message>
+        <message>
+            <source>tooltip.showChannels</source>
+            <translation>Kanäle und Unterhaltungen</translation>
+        </message>
+        <message>
+            <source>tooltip.showMembers</source>
+            <translation>Mitglieder</translation>
+        </message>
+        <message>
+            <source>tooltip.moreViews</source>
+            <translation>Mehr</translation>
+        </message>
     </context>
     <context>
         <name>CalendarView</name>
@@ -13110,6 +13126,24 @@ Die besten 5:
             <source>tooltip.reachedAt</source>
             <translation>%1
 Erreicht unter %2</translation>
+        </message>
+    </context>
+    <context>
+        <name>ChatColumns</name>
+        <message>
+            <source>tooltip.columnEdge</source>
+            <translation>Ziehen, um die Breite zu ändern. Doppelklick setzt sie zurück.</translation>
+        </message>
+        <message>
+            <source>label.columnWidth</source>
+            <translation>%1 px</translation>
+        </message>
+    </context>
+    <context>
+        <name>SettingsPage</name>
+        <message>
+            <source>tooltip.showSections</source>
+            <translation>Bereiche</translation>
         </message>
     </context>
 </TS>

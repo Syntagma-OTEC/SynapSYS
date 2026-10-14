@@ -1345,6 +1345,10 @@ You will be shown the new codes once. Continue?</translation>
             <source>label.passwordWhyText</source>
             <translation>Your password never leaves your device: the server receives only a hash made from it, so it cannot see how long or varied the password is. The app holds you to these rules; a modified app could skip them, which only weakens that person&apos;s own account.</translation>
         </message>
+        <message>
+            <source>tooltip.showServers</source>
+            <translation>Servers</translation>
+        </message>
     </context>
     <context>
         <name>MembersSection</name>
@@ -7638,6 +7642,18 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
             <source>button.navigateToday</source>
             <translation>Today</translation>
         </message>
+        <message>
+            <source>tooltip.showChannels</source>
+            <translation>Channels and conversations</translation>
+        </message>
+        <message>
+            <source>tooltip.showMembers</source>
+            <translation>Members</translation>
+        </message>
+        <message>
+            <source>tooltip.moreViews</source>
+            <translation>More</translation>
+        </message>
     </context>
     <context>
         <name>CalendarView</name>
@@ -13110,6 +13126,24 @@ Top 5:
             <source>tooltip.reachedAt</source>
             <translation>%1
 Reached at %2</translation>
+        </message>
+    </context>
+    <context>
+        <name>ChatColumns</name>
+        <message>
+            <source>tooltip.columnEdge</source>
+            <translation>Drag to resize. Double-click to reset.</translation>
+        </message>
+        <message>
+            <source>label.columnWidth</source>
+            <translation>%1 px</translation>
+        </message>
+    </context>
+    <context>
+        <name>SettingsPage</name>
+        <message>
+            <source>tooltip.showSections</source>
+            <translation>Sections</translation>
         </message>
     </context>
 </TS>

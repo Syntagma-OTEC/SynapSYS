@@ -61,11 +61,22 @@
 #include "src/controllers/ReflexController.h"
 #include "src/ui/pages/server/reflexes/ReflexesSection.h"
 #include "src/ui/pages/server/TemplateSection.h"
+#include "src/ui/CurrentPageStack.h"
 
 using synapsys::controller::UiController;
 using synapsys::controller::TemplateImportController;
 
 namespace {
+    /**
+     * @brief The smallest the window gets. On a desktop, enough for the chat with its channels beside it,
+     * still half or a quarter of a 1920 × 1080 screen; a phone is smaller, and every page lays out down to 480 × 360.
+     */
+#if defined(Q_OS_ANDROID) || defined(Q_OS_IOS)
+    constexpr QSize kMinimumWindow(480, 360);
+#else
+    constexpr QSize kMinimumWindow(800, 480);
+#endif
+
     /**
      * @brief Points the list's hover at the message under @p pos: none over the
      * welcome or a day's line, which share the row of the message under them.
@@ -291,10 +302,14 @@ void UiController::setupUiComponents() {
     adminUserModel = new AdminUserModel(this);
     adminUserModel->setPictureSource(pictureSource);
 
-    mainWindow->setMinimumSize(1280, 720);
     mainWindow->resize(1280, 720);
 
-    stackedWidget = new QStackedWidget(mainWindow);
+    // Sized by the page it shows: the login page asks nothing of the chat, nor the chat of a settings page.
+    // Small enough to sit in half or a quarter of a screen, where the chat folds its side columns to fit;
+    // a floor rather than the window's minimum, so a page that needs more still gets it.
+    auto* pages = new synapsys::ui::CurrentPageStack(mainWindow);
+    pages->setFloor(kMinimumWindow);
+    stackedWidget = pages;
     mainWindow->setCentralWidget(stackedWidget);
 
     // An optional wallpaper behind the chat, and hand-painted colours that

@@ -2,6 +2,7 @@
 
 #include "src/theme/ThemeColors.h"
 #include "src/theme/WallpaperSurface.h"
+#include "src/ui/CurrentPageStack.h"
 #include "src/ui/PlainText.h"
 #include "src/ui/components/delegates/UiMessageDelegate.h"
 #include "src/ui/components/dialogs/ImageViewerDialog.h"
@@ -49,6 +50,16 @@ namespace {
     constexpr int kChipHeight = 24;
     constexpr int kChipEmoji = 16;
 
+    /** @brief From this height the viewer has its strip and a link's description; under it they fold away. */
+    constexpr int kRoomyHeight = 520;
+
+    /** @brief The least the view asks for while it has room: about what the viewer needs with those folded away. */
+    constexpr int kShortHeight = 260;
+
+    /** @brief The least height of a picture on the stage, with room and without. */
+    constexpr int kStageMinimum = 120;
+    constexpr int kStageMinimumShort = 60;
+
     const QLatin1String kPlayIcon(":/icons/assets/media/play.svg");
     const QLatin1String kExternalIcon(":/icons/assets/media/external.svg");
     const QLatin1String kBackIcon(":/icons/assets/media/back.svg");
@@ -93,7 +104,7 @@ namespace {
 class MediaPictureStage : public QWidget {
 public:
     explicit MediaPictureStage(QWidget* parent) : QWidget(parent) {
-        setMinimumHeight(120);
+        setMinimumHeight(kStageMinimum);
         setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
 
         QObject::connect(&AttachmentImages::instance(), &AttachmentImages::changed, this, [this](const QString& id) {
@@ -583,7 +594,8 @@ MediaView::MediaView(QWidget* parent) : QWidget(parent) {
     bar->addWidget(popOut_);
     viewerColumn->addLayout(bar);
 
-    stage_ = new QStackedWidget(viewer_);
+    // As tall as what it shows needs: a link's card asks more than a picture does.
+    stage_ = new synapsys::ui::CurrentPageStack(viewer_);
     stage_->setObjectName(QStringLiteral("mediaPages"));
 
     picture_ = new MediaPictureStage(stage_);
@@ -697,6 +709,35 @@ MediaView::MediaView(QWidget* parent) : QWidget(parent) {
     showMessage(QString());
 }
 
+QSize MediaView::minimumSizeHint() const {
+    // With room, it asks only for what it needs once short; short, for what it needs as it is,
+    // so a window too short even for that grows rather than cutting the viewer off.
+    const QSize needed = QWidget::minimumSizeHint();
+    return roomy_ ? QSize(needed.width(), std::min(needed.height(), kShortHeight)) : needed;
+}
+
+void MediaView::resizeEvent(QResizeEvent* event) {
+    QWidget::resizeEvent(event);
+    fitToHeight();
+}
+
+void MediaView::fitToHeight() {
+    const bool roomy = height() >= kRoomyHeight;
+    if (roomy == roomy_) return;
+    roomy_ = roomy;
+
+    // Short of room, the other items' strip goes first, then a link's description; the pictures may get smaller.
+    strip_->setVisible(roomy_);
+    for (MediaPictureStage* stage : { picture_, posterPicture_, linkPicture_ })
+        stage->setMinimumHeight(roomy_ ? kStageMinimum : kStageMinimumShort);
+
+    const Item* item = itemById(open_);
+    if (item && item->kind == Kind::Link) linkDescription_->setVisible(roomy_ && !item->link.description.isEmpty());
+
+    // What it asks for changed with it.
+    updateGeometry();
+}
+
 MediaView::~MediaView() {
     // A player here goes with the view; one popped out keeps playing in its window.
     dropPlayer();
@@ -803,7 +844,7 @@ void MediaView::showOpen() {
             linkSite_->setText(synapsys::utils::MessageMarkup::previewSiteLine(item->link));
             linkTitle_->setText(item->link.title);
             linkDescription_->setText(item->link.description);
-            linkDescription_->setVisible(!item->link.description.isEmpty());
+            linkDescription_->setVisible(roomy_ && !item->link.description.isEmpty());
             stage_->setCurrentWidget(linkCard_);
             break;
     }

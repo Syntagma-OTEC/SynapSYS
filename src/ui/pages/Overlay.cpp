@@ -11,21 +11,34 @@
 #include <QGridLayout>
 #include <QKeyEvent>
 #include <QLabel>
+#include <QLayout>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QShortcut>
+#include <QStyle>
 #include <QVBoxLayout>
 
+#include <algorithm>
+
+using synapsys::ui::CardScroll;
 using synapsys::ui::Overlay;
 using synapsys::ui::OverlayOptions;
 using synapsys::ui::Scope;
 
 namespace {
-    /** @brief Space kept between the card and the window's edges. */
+    /** @brief Space kept between the card and the window's edges, and in a small window. */
     constexpr int kWindowMargin = 32;
+    constexpr int kSmallWindowMargin = 8;
 
-    /** @brief Space between the card's edge and its content. */
+    /** @brief Under these the window counts as small, across and down. */
+    constexpr int kSmallWidth = 720;
+    constexpr int kSmallHeight = 520;
+
+    /** @brief Space between the card's edge and its content, and the stylesheet's border round it. */
     constexpr int kCardPadding = 8;
+    constexpr int kCardBorder = 1;
 
     /** @brief How dark the dimming is, out of 255. */
     constexpr int kDimAlpha = 150;
@@ -42,6 +55,89 @@ namespace {
 }
 
 namespace synapsys::ui {
+
+    /**
+     * @class CardScroll
+     * @brief Holds a card's content: as large as it asks for while the window has room, given less while it
+     *        can do with less, and scrolled only when it cannot.
+     *
+     * A scroll area otherwise asks for a size of its own choosing, and holds a content whose lines wrap to
+     * the height they make: a dialog that could have given way, its own list shorter, would scroll as a
+     * whole instead. So the content is placed here, not by the scroll area.
+     */
+    class CardScroll : public QScrollArea {
+    public:
+        explicit CardScroll(QWidget* parent) : QScrollArea(parent) {
+            setObjectName(QStringLiteral("overlayScroll"));
+            setFrameShape(QFrame::NoFrame);
+            setWidgetResizable(false);
+            setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            viewport()->setAutoFillBackground(false);
+
+            // Tab goes round the content, never to what scrolls it.
+            setFocusPolicy(Qt::NoFocus);
+        }
+
+        /** @return The content's own size, with room for a scroll bar when even its least is too tall. */
+        QSize sizeHint() const override {
+            const QWidget* content = widget();
+            if (!content) return QScrollArea::sizeHint();
+
+            const int wide = std::max(content->sizeHint().width(), content->minimumWidth());
+            QSize wanted(wide, wantedHeight(wide));
+            if (leastHeight(wide) > maximumHeight()) wanted.rwidth() += barWidth();
+            return wanted;
+        }
+
+        QSize minimumSizeHint() const override { return QSize(0, 0); }
+
+        /** @return Whether the content's height follows its width, as a dialog with wrapped lines does. */
+        bool hasHeightForWidth() const override { return widget() && widget()->hasHeightForWidth(); }
+
+        /** @return The content's height at @p width, no more than the card allows. */
+        int heightForWidth(int width) const override {
+            if (!widget()) return QScrollArea::heightForWidth(width);
+            return std::min(wantedHeight(width), maximumHeight());
+        }
+
+        /** @brief The content across the card and as tall as the card; taller, and scrolled, when it needs more. */
+        void place();
+
+    protected:
+        void resizeEvent(QResizeEvent* event) override {
+            QScrollArea::resizeEvent(event);
+            place();
+        }
+
+        /** @brief The content laid out anew asks the card again, and is placed again. */
+        bool eventFilter(QObject* watched, QEvent* event) override {
+            if (watched == widget() && event->type() == QEvent::LayoutRequest) {
+                updateGeometry();
+                place();
+            }
+            return QScrollArea::eventFilter(watched, event);
+        }
+
+    private:
+        int barWidth() const { return style()->pixelMetric(QStyle::PM_ScrollBarExtent, nullptr, this); }
+
+        /** @return The least the content can be drawn in at @p width: what its layout needs, or what it was given. */
+        int leastHeight(int width) const {
+            const QWidget* content = widget();
+            const QLayout* layout = content->layout();
+            int least = content->minimumSizeHint().height();
+            if (layout && layout->hasHeightForWidth()) least = layout->totalMinimumHeightForWidth(width);
+            return std::max(least, content->minimumHeight());
+        }
+
+        /** @return The height the content asks for at @p width, never under its least. */
+        int wantedHeight(int width) const {
+            const QWidget* content = widget();
+            const int natural = content->hasHeightForWidth() ? content->heightForWidth(width) : content->sizeHint().height();
+            return std::max(natural, leastHeight(width));
+        }
+    };
 
     /**
      * @class OverlayGuard
@@ -134,6 +230,18 @@ void Overlay::closeAll(QWidget* window, Scope scope) {
         if (overlay->scope() == scope) overlay->finish();
 }
 
+void CardScroll::place() {
+    QWidget* content = widget();
+    if (!content) return;
+
+    const bool scrolls = height() < leastHeight(width());
+    const Qt::ScrollBarPolicy bar = scrolls ? Qt::ScrollBarAlwaysOn : Qt::ScrollBarAlwaysOff;
+    if (verticalScrollBarPolicy() != bar) setVerticalScrollBarPolicy(bar);
+
+    const int wide = viewport()->width();
+    content->resize(wide, scrolls ? wantedHeight(wide) : viewport()->height());
+}
+
 Overlay::Overlay(QWidget* window, QWidget* content, const OverlayOptions& options)
     : QWidget(window), window_(window), content_(content), focusBefore_(QApplication::focusWidget()), options_(options) {
     setObjectName("overlay");
@@ -170,12 +278,20 @@ Overlay::Overlay(QWidget* window, QWidget* content, const OverlayOptions& option
     initialFocus_ = content->focusWidget();
     // A dialog stops being a window here; everything QDialog does besides stays.
     content->setParent(card_, Qt::Widget);
-    cardLayout->addWidget(content);
+
+    // In a scroll area, which shows nothing of its own until the content is larger than the window allows.
+    contentMinimum_ = content->minimumSize();
+    const bool filled = content->autoFillBackground();
+    scroll_ = new CardScroll(card_);
+    scroll_->setWidget(content);
+    content->setAutoFillBackground(filled);
+    cardLayout->addWidget(scroll_);
 
     auto* layout = new QGridLayout(this);
     layout->setContentsMargins(kWindowMargin, kWindowMargin, kWindowMargin, kWindowMargin);
     if (options_.fill) layout->addWidget(card_, 0, 0);
     else layout->addWidget(card_, 0, 0, Qt::AlignCenter);
+    fitToWindow();
 
     content->installEventFilter(this);
     connect(content, &QObject::destroyed, this, &Overlay::finish);
@@ -227,6 +343,8 @@ void Overlay::finish() {
 
 bool Overlay::eventFilter(QObject* watched, QEvent* event) {
     if (watched == window_ && event->type() == QEvent::Resize) {
+        // The content's least width for the new size first, so the card lays it out within it.
+        fitToWindow();
         setGeometry(window_->rect());
     } else if (watched == content_ && event->type() == QEvent::WindowTitleChange) {
         title_->setText(content_->windowTitle());
@@ -236,6 +354,36 @@ bool Overlay::eventFilter(QObject* watched, QEvent* event) {
         if (content_->isHidden()) finish();
     }
     return QWidget::eventFilter(watched, event);
+}
+
+void Overlay::fitToWindow() {
+    if (!window_ || !content_) return;
+
+    // Closer to the edges in a small window.
+    const QSize window = window_->size();
+    const int across = window.width() < kSmallWidth ? kSmallWindowMargin : kWindowMargin;
+    const int down = window.height() < kSmallHeight ? kSmallWindowMargin : kWindowMargin;
+    layout()->setContentsMargins(across, down, across, down);
+
+    // The card no larger than that leaves, the content's own least size no larger than the card's inside.
+    const QSize card(std::max(0, window.width() - 2 * across), std::max(0, window.height() - 2 * down));
+    card_->setMaximumSize(card);
+
+    // Inside the card's border and padding, and beside the scroll bar that a content too tall for it brings.
+    const int heading = title_->isVisible() ? title_->sizeHint().height() : 0;
+    const int edges = 2 * (kCardPadding + kCardBorder);
+    const QSize inside(std::max(0, card.width() - edges), std::max(0, card.height() - edges - heading));
+    scroll_->setMaximumHeight(inside.height());
+
+    // Only its width is bounded, to beside the scroll bar: a content taller than the card scrolls.
+    const int bar = scroll_->style()->pixelMetric(QStyle::PM_ScrollBarExtent, nullptr, scroll_);
+    // A message box fixes its own size once shown: a least size set since, by the content, is its own.
+    if (content_->minimumSize() != heldMinimum_) contentMinimum_ = content_->minimumSize();
+    const int wide = std::min(contentMinimum_.width(), std::max(0, inside.width() - bar));
+    heldMinimum_ = QSize(wide, contentMinimum_.height());
+    content_->setMinimumSize(heldMinimum_);
+    scroll_->updateGeometry();
+    scroll_->place();
 }
 
 void Overlay::paintEvent(QPaintEvent*) {
@@ -263,6 +411,9 @@ bool Overlay::focusNextPrevChild(bool next) {
         if (!w || w == start) break;
         if (card_->isAncestorOf(w) && tabbable(w, card_)) {
             w->setFocus(next ? Qt::TabFocusReason : Qt::BacktabFocusReason);
+
+            // Scrolled to, in a content taller than the card.
+            if (scroll_->isAncestorOf(w)) scroll_->ensureWidgetVisible(w);
             return true;
         }
     }

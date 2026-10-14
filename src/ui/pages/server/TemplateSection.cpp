@@ -9,6 +9,7 @@
 #include "src/ui/components/models/ChannelTreeRoles.h"
 #include "src/ui/pages/OverlayMessages.h"
 #include "src/ui/pages/server/PermissionNames.h"
+#include "src/ui/CurrentPageStack.h"
 
 #include <QButtonGroup>
 #include <QCheckBox>
@@ -158,7 +159,8 @@ TemplateSection::TemplateSection(synapsys::session::ClientSession* session, QSta
     auto* v = new QVBoxLayout(this);
     v->setContentsMargins(0, 0, 0, 0);
 
-    steps_ = new QStackedWidget(this);
+    // As large as the step it shows.
+    steps_ = new synapsys::ui::CurrentPageStack(this);
     steps_->setObjectName("templateSteps");
     steps_->addWidget(buildSource());
     steps_->addWidget(buildPreview());

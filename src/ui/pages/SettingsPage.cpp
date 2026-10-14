@@ -1,14 +1,21 @@
 #include "SettingsPage.h"
 
+#include "src/ui/PageShade.h"
 #include "src/ui/PlainText.h"
+#include "src/ui/components/elements/Sidebar/PanelButton.h"
 
 #include <QButtonGroup>
+#include <QCoreApplication>
+#include <QFormLayout>
 #include <QFrame>
+#include <QKeyEvent>
 #include <QLabel>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QStackedWidget>
 #include <QVBoxLayout>
+
+#include <algorithm>
 
 using synapsys::ui::SettingsPage;
 
@@ -18,6 +25,67 @@ namespace {
 
     /** @brief Room kept right of a section for its scroll bar, so the bar never covers it. */
     constexpr int kScrollBarRoom = 14;
+
+    /** @brief Under this width the list folds away behind a button by the title. */
+    constexpr int kFoldListBelow = 720;
+
+    /** @brief Under this width of the sections, every form's labels go over their fields. */
+    constexpr int kWrapFormsBelow = 520;
+
+    /** @brief Marks a widget whose least height or greatest width was changed for stacking, and what it was. */
+    constexpr auto kStackedHeightProperty = "stackedMinimumHeight";
+    constexpr auto kStackedWidthProperty = "stackedMaximumWidth";
+
+    /** @brief The least height a stacked pane is held to, kept with it. */
+    constexpr auto kPaneHeightProperty = "stackedPaneHeight";
+
+    /**
+     * @brief Holds a stacked pane to its least height, or to what its contents need when that is more.
+     *
+     * A least height set on a widget stands in for the one its layout works out, so the pane's
+     * own need has to be in it: a pane held to less would have its contents drawn over each other.
+     */
+    void holdPaneHeight(QWidget* pane) {
+        const int least = pane->property(kPaneHeightProperty).toInt();
+        pane->setMinimumHeight(std::max(least, pane->minimumSizeHint().height()));
+    }
+
+    /**
+     * @brief Fits one widget of a stacked row, or puts it back as it was beside the others.
+     * @param widget The widget: a pane, or a widget straight inside a pane's layout.
+     * @param stack Whether the row is stacked now.
+     * @param paneHeight The least height a stacked pane gets; 0 for none.
+     * @param watcher Told when a held pane's contents change, so its height follows them.
+     */
+    void fitStacked(QWidget* widget, bool stack, int paneHeight, QObject* watcher) {
+        if (stack) {
+            // Across the whole width, not the width it was held to beside the other.
+            if (widget->maximumWidth() < QWIDGETSIZE_MAX && !widget->property(kStackedWidthProperty).isValid()) {
+                widget->setProperty(kStackedWidthProperty, widget->maximumWidth());
+                widget->setMaximumWidth(QWIDGETSIZE_MAX);
+            }
+
+            // Tall enough to be used, when it has no height of its own.
+            if (paneHeight > 0 && widget->minimumHeight() == 0 && !widget->property(kStackedHeightProperty).isValid()) {
+                widget->setProperty(kStackedHeightProperty, 0);
+                widget->setProperty(kPaneHeightProperty, paneHeight);
+                holdPaneHeight(widget);
+                widget->installEventFilter(watcher);
+            }
+            return;
+        }
+
+        if (widget->property(kStackedWidthProperty).isValid()) {
+            widget->setMaximumWidth(widget->property(kStackedWidthProperty).toInt());
+            widget->setProperty(kStackedWidthProperty, QVariant());
+        }
+        if (widget->property(kStackedHeightProperty).isValid()) {
+            widget->removeEventFilter(watcher);
+            widget->setMinimumHeight(widget->property(kStackedHeightProperty).toInt());
+            widget->setProperty(kStackedHeightProperty, QVariant());
+            widget->setProperty(kPaneHeightProperty, QVariant());
+        }
+    }
 
     /**
      * @brief An entry of the list: a flat button, left-aligned.
@@ -41,11 +109,32 @@ SettingsPage::SettingsPage(const QString& key, Scope scope, QWidget* parent)
 
     nav_ = new QWidget;
     nav_->setObjectName("pageNav");
-    nav_->setFixedWidth(kNavWidth);
     navLayout_ = new QVBoxLayout(nav_);
     navLayout_->setContentsMargins(0, 0, 0, 0);
     navLayout_->setSpacing(2);
-    setNavigation(nav_);
+    navLayout_->setAlignment(Qt::AlignTop);
+
+    // The list scrolls when the window is too short for it, as wide as it always was.
+    navScroll_ = new QScrollArea;
+    navScroll_->setObjectName("pageNavScroll");
+    navScroll_->setWidgetResizable(true);
+    navScroll_->setFrameShape(QFrame::NoFrame);
+    navScroll_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    navScroll_->setFixedWidth(kNavWidth);
+    navScroll_->viewport()->setAutoFillBackground(false);
+    navScroll_->setWidget(nav_);
+    setNavigation(navScroll_);
+
+    // Folded away in a narrow window, it opens from a button before the title, over a shade that closes it.
+    listButton_ = new PanelButton(QStringLiteral(":/icons/assets/menu.svg"), QStringLiteral("text-bright"), this);
+    listButton_->setToolTip(QCoreApplication::translate("SettingsPage", "tooltip.showSections"));
+    listButton_->setAccessibleName(listButton_->toolTip());
+    listButton_->hide();
+    setTitleButton(listButton_);
+    connect(listButton_, &QToolButton::clicked, this, [this] { openList(!listOpen_); });
+
+    shade_ = new PageShade(this);
+    connect(shade_, &PageShade::clicked, this, [this] { openList(false); });
 
     entries_ = new QButtonGroup(this);
     entries_->setExclusive(true);
@@ -57,6 +146,9 @@ SettingsPage::SettingsPage(const QString& key, Scope scope, QWidget* parent)
     stack_ = new QStackedWidget(body());
     stack_->setObjectName("pageSections");
     bodyLayout->addWidget(stack_);
+
+    // Fitted to the sections' own width, which a page opened just now gets only after the page has its size.
+    stack_->installEventFilter(this);
 }
 
 int SettingsPage::addHeading(const QString& text) {
@@ -77,7 +169,9 @@ int SettingsPage::addSection(QWidget* content, const QString& title) {
     scroll->setObjectName("pageSection");
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
-    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+
+    // Across too, but only when even a narrow window leaves a section too little room: nothing is cut off.
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
 
     auto* holder = new QWidget;
     auto* holderLayout = new QVBoxLayout(holder);
@@ -158,9 +252,118 @@ void SettingsPage::setCurrentSection(int section) {
 
     sections_[section]->setChecked(true);
     setTitle(titles_[section]);
+
+    // Picked from the folded list, which goes away again.
+    if (listOpen_) openList(false);
     if (section == current_) return;
 
     current_ = section;
     stack_->setCurrentIndex(section);
+
+    // A section can build its forms late: they are fitted as it comes up.
+    fitSections();
     emit currentSectionChanged(section);
+}
+
+void SettingsPage::resizeEvent(QResizeEvent* event) {
+    Page::resizeEvent(event);
+    fitToWidth();
+}
+
+bool SettingsPage::eventFilter(QObject* watched, QEvent* event) {
+    if (watched == stack_ && event->type() == QEvent::Resize) {
+        fitSections();
+    } else if (event->type() == QEvent::LayoutRequest) {
+        // A held pane's contents changed: its height follows what they need now.
+        auto* pane = qobject_cast<QWidget*>(watched);
+        if (pane && pane->property(kPaneHeightProperty).isValid()) holdPaneHeight(pane);
+    }
+    return Page::eventFilter(watched, event);
+}
+
+void SettingsPage::stackWhenNarrow(QBoxLayout* row, int below, int paneHeight) {
+    stacking_.append({ row, below, paneHeight });
+}
+
+void SettingsPage::fitSections() {
+    const int room = stack_->width();
+
+    // Labels over their fields when a field beside its label would be squeezed.
+    const bool wrap = room < kWrapFormsBelow;
+    for (QFormLayout* form : stack_->findChildren<QFormLayout*>())
+        form->setRowWrapPolicy(wrap ? QFormLayout::WrapAllRows : QFormLayout::DontWrapRows);
+    formsWrapped_ = wrap;
+
+    for (const StackingRow& entry : std::as_const(stacking_)) {
+        if (!entry.row) continue;
+
+        const bool stack = room < entry.below;
+        const auto direction = stack ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight;
+        if (entry.row->direction() == direction) continue;
+        entry.row->setDirection(direction);
+
+        // Each pane, or each widget of a pane that is a layout, across the width and tall enough to use.
+        for (int i = 0; i < entry.row->count(); ++i) {
+            QLayoutItem* item = entry.row->itemAt(i);
+            if (QWidget* pane = item->widget()) {
+                fitStacked(pane, stack, entry.paneHeight, this);
+                continue;
+            }
+
+            if (QLayout* inner = item->layout())
+                for (int j = 0; j < inner->count(); ++j)
+                    if (QWidget* part = inner->itemAt(j)->widget()) fitStacked(part, stack, 0, this);
+        }
+    }
+}
+
+void SettingsPage::fitToWidth() {
+    const bool fold = width() < kFoldListBelow;
+    if (fold != listFolded_) {
+        listFolded_ = fold;
+
+        QWidget* panel = navigationPanel();
+        auto* row = static_cast<QBoxLayout*>(layout());
+        openList(false);
+
+        if (fold) {
+            row->removeWidget(panel);
+            panel->hide();
+        } else {
+            row->insertWidget(0, panel, 1);
+            panel->show();
+        }
+
+        listButton_->setVisible(fold);
+    }
+
+    if (listOpen_) openList(true);
+}
+
+void SettingsPage::openList(bool open) {
+    if (open && !listFolded_) return;
+
+    QWidget* panel = navigationPanel();
+    listOpen_ = open;
+    if (!open) {
+        if (listFolded_) panel->hide();
+        shade_->hide();
+        return;
+    }
+
+    // Down the left edge, as tall as the page, as wide as it is beside the sections.
+    panel->setGeometry(0, 0, panel->sizeHint().width(), height());
+    panel->show();
+    shade_->cover(panel);
+    navScroll_->setFocus(Qt::PopupFocusReason);
+}
+
+void SettingsPage::keyPressEvent(QKeyEvent* event) {
+    if (listOpen_ && event->key() == Qt::Key_Escape) {
+        openList(false);
+        event->accept();
+        return;
+    }
+
+    Page::keyPressEvent(event);
 }

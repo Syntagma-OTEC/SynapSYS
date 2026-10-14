@@ -3,6 +3,7 @@
 #include "src/utils/DateTimeFormat.h"
 #include "src/ui/pages/OverlayMessages.h"
 #include "src/ui/PlainText.h"
+#include "src/ui/components/elements/FlowLayout/FlowRow.h"
 
 #include <QApplication>
 #include <QButtonGroup>
@@ -78,11 +79,10 @@ InvitesSection::InvitesSection(QWidget* parent) : QWidget(parent) {
     pauseNote_->setWordWrap(true);
     pauseLayout->addWidget(pauseNote_);
 
-    pauseChoices_ = new QWidget(pauseCard_);
-    pauseChoices_->setObjectName("invitePauseChoices");
-    auto* pauseRow = new QHBoxLayout(pauseChoices_);
-    pauseRow->setContentsMargins(0, 0, 0, 0);
-    pauseRow->setSpacing(6);
+    // On as many lines as the width needs.
+    auto* pauseRow = new FlowRow(pauseCard_, 6);
+    pauseRow->setObjectName("invitePauseChoices");
+    pauseChoices_ = pauseRow;
     pauseLengths_ = new QButtonGroup(this);
     const QList<QPair<int, QString>> pauseLengths = {
         {15, tr("button.pause15Minutes")}, {60, tr("button.pause1Hour")}, {360, tr("button.pause6Hours")},
@@ -97,7 +97,6 @@ InvitesSection::InvitesSection(QWidget* parent) : QWidget(parent) {
         pauseRow->addWidget(chip);
     }
     pauseLengths_->button(60)->setChecked(true);
-    pauseRow->addStretch(1);
     pauseLayout->addWidget(pauseChoices_);
 
     pause_ = new QPushButton(tr("button.pauseInvites"), pauseCard_);
@@ -126,8 +125,9 @@ InvitesSection::InvitesSection(QWidget* parent) : QWidget(parent) {
     createCard_ = create;
     auto* createLayout = static_cast<QVBoxLayout*>(create->layout());
 
-    auto* chips = new QHBoxLayout;
-    chips->setSpacing(6);
+    // On as many lines as the width needs, the custom length after them.
+    auto* chips = new FlowRow(create, 6);
+    chips->setObjectName("inviteLengths");
 
     lengths_ = new QButtonGroup(this);
     const QList<QPair<int, QString>> lengths = {
@@ -152,8 +152,7 @@ InvitesSection::InvitesSection(QWidget* parent) : QWidget(parent) {
     hours_->setVisible(false);
 
     chips->addWidget(hours_);
-    chips->addStretch(1);
-    createLayout->addLayout(chips);
+    createLayout->addWidget(chips);
 
     connect(lengths_, &QButtonGroup::idClicked, this, [this](int id) {
         hours_->setVisible(id == kCustom);

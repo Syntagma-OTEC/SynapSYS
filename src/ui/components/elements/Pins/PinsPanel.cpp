@@ -1,5 +1,6 @@
 #include "PinsPanel.h"
 
+#include "src/ui/PopupArea.h"
 #include "src/theme/ThemeColors.h"
 #include "src/utils/DateTimeFormat.h"
 
@@ -313,8 +314,10 @@ void PinsPanel::popUp(const QRect& anchor) {
     adjustSize();
     QPoint pos(anchor.right() - width(), anchor.bottom() + 6);
 
-    if (QScreen* screen = QGuiApplication::screenAt(anchor.center())) {
-        const QRect avail = screen->availableGeometry();
+    {
+        // Inside the window it opens over, and no larger than it.
+        const QRect avail = synapsys::ui::popupArea(this, anchor.center());
+        synapsys::ui::fitInto(this, avail);
         pos.setX(std::clamp(pos.x(), avail.left(), std::max(avail.left(), avail.right() - width())));
         pos.setY(std::clamp(pos.y(), avail.top(), std::max(avail.top(), avail.bottom() - height())));
     }

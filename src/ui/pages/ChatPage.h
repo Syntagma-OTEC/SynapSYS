@@ -9,7 +9,8 @@
  * naming it: the messages and the composer, or what a channel of another
  * kind shows; on the right the members. The page lays all of that out; what
  * any of it does is the controllers', which reach the widgets through
- * form().
+ * form(). How wide the side columns are, and when they fold away for a
+ * narrow window, is ChatColumns'.
  */
 
 #pragma once
@@ -39,6 +40,8 @@ class ForumView;
 class RulesView;
 
 namespace synapsys::ui {
+    class ChatColumn;
+    class ChatColumns;
     class ComposerNotice;
     enum class ModerationTone;
 }
@@ -194,6 +197,12 @@ public:
     /** @return The card holding the controls, what their popups hang from. */
     QWidget* controls() const { return controls_; }
 
+    /** @return The side columns: their widths, and whether they are folded away. */
+    synapsys::ui::ChatColumns* columns() const { return columns_; }
+
+    /** @brief Says whether any channel has something unread, for the dot on the folded channels' button. */
+    void setChannelsUnread(bool unread);
+
 protected:
     /** @brief Re-reads the form's text after a language switch. */
     void changeEvent(QEvent* event) override;
@@ -220,7 +229,21 @@ private:
     /** @brief Lines up the bars across the top: the server's header grows with its message, the others keep to one line. */
     void alignHeaders();
 
+    /** @brief Puts the side columns in the row, with the edges that resize them and the buttons that open them folded. */
+    void buildColumns();
+
+    /** @brief Shows the bar's buttons for the columns that are folded. */
+    void showFoldButtons(bool left, bool right);
+
+    /** @brief The dot on the channels' button: something unread in a channel or a conversation. */
+    void refreshUnreadMark();
+
     Ui::ChatPage* ui_;
+    synapsys::ui::ChatColumn*  leftColumn_  = nullptr;
+    synapsys::ui::ChatColumn*  rightColumn_ = nullptr;
+    synapsys::ui::ChatColumns* columns_     = nullptr;
+    bool            channelsUnread_ = false;
+    int             conversationsUnread_ = 0;
     ServerHeader*   serverHeader_  = nullptr;
     SidebarSwitch*  sidebarSwitch_ = nullptr;
     QStackedWidget* sidebarPages_  = nullptr;

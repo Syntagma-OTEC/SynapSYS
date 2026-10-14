@@ -50,48 +50,62 @@
             </widget>
            </item>
            <item row="0" column="1">
-            <layout class="QVBoxLayout" name="pictureColumn">
-             <property name="spacing">
-              <number>4</number>
-             </property>
-             <item>
-              <layout class="QHBoxLayout" name="pictureButtons">
-               <item>
-                <widget class="QPushButton" name="changePicButton">
-                 <property name="text">
-                  <string>label.uploadImageButton</string>
-                 </property>
-                </widget>
-               </item>
-               <item>
-                <spacer name="pictureSpacer">
-                 <property name="orientation">
-                  <enum>Qt::Orientation::Horizontal</enum>
-                 </property>
-                 <property name="sizeHint" stdset="0">
-                  <size>
-                   <width>0</width>
-                   <height>0</height>
-                  </size>
-                 </property>
-                </spacer>
-               </item>
-              </layout>
-             </item>
-             <item>
-              <widget class="QLabel" name="labelPictureSpec">
-               <property name="objectName">
-                <string>memberNote</string>
-               </property>
-               <property name="text">
-                <string>label.pictureSpec</string>
-               </property>
-               <property name="wordWrap">
-                <bool>true</bool>
-               </property>
-              </widget>
-             </item>
-            </layout>
+            <widget class="QWidget" name="pictureField">
+             <layout class="QVBoxLayout" name="pictureColumn">
+              <property name="spacing">
+               <number>4</number>
+              </property>
+              <property name="leftMargin">
+               <number>0</number>
+              </property>
+              <property name="topMargin">
+               <number>0</number>
+              </property>
+              <property name="rightMargin">
+               <number>0</number>
+              </property>
+              <property name="bottomMargin">
+               <number>0</number>
+              </property>
+              <item>
+               <layout class="QHBoxLayout" name="pictureButtons">
+                <item>
+                 <widget class="QPushButton" name="changePicButton">
+                  <property name="text">
+                   <string>label.uploadImageButton</string>
+                  </property>
+                 </widget>
+                </item>
+                <item>
+                 <spacer name="pictureSpacer">
+                  <property name="orientation">
+                   <enum>Qt::Orientation::Horizontal</enum>
+                  </property>
+                  <property name="sizeHint" stdset="0">
+                   <size>
+                    <width>0</width>
+                    <height>0</height>
+                   </size>
+                  </property>
+                 </spacer>
+                </item>
+               </layout>
+              </item>
+              <item>
+               <widget class="QLabel" name="labelPictureSpec">
+                <property name="objectName">
+                 <string>memberNote</string>
+                </property>
+                <property name="text">
+                 <string>label.pictureSpec</string>
+                </property>
+                <property name="wordWrap">
+                 <bool>true</bool>
+                </property>
+               </widget>
+              </item>
+             </layout>
+            </widget>
            </item>
            <item row="1" column="0">
             <widget class="QLabel" name="labelBanner">
@@ -101,27 +115,41 @@
             </widget>
            </item>
            <item row="1" column="1">
-            <layout class="QVBoxLayout" name="bannerColumn">
-             <property name="spacing">
-              <number>4</number>
-             </property>
-             <item>
-              <layout class="QHBoxLayout" name="bannerButtonsLayout"/>
-             </item>
-             <item>
-              <widget class="QLabel" name="labelBannerSpec">
-               <property name="objectName">
-                <string>memberNote</string>
-               </property>
-               <property name="text">
-                <string>label.bannerSpec</string>
-               </property>
-               <property name="wordWrap">
-                <bool>true</bool>
-               </property>
-              </widget>
-             </item>
-            </layout>
+            <widget class="QWidget" name="bannerField">
+             <layout class="QVBoxLayout" name="bannerColumn">
+              <property name="spacing">
+               <number>4</number>
+              </property>
+              <property name="leftMargin">
+               <number>0</number>
+              </property>
+              <property name="topMargin">
+               <number>0</number>
+              </property>
+              <property name="rightMargin">
+               <number>0</number>
+              </property>
+              <property name="bottomMargin">
+               <number>0</number>
+              </property>
+              <item>
+               <layout class="QHBoxLayout" name="bannerButtonsLayout"/>
+              </item>
+              <item>
+               <widget class="QLabel" name="labelBannerSpec">
+                <property name="objectName">
+                 <string>memberNote</string>
+                </property>
+                <property name="text">
+                 <string>label.bannerSpec</string>
+                </property>
+                <property name="wordWrap">
+                 <bool>true</bool>
+                </property>
+               </widget>
+              </item>
+             </layout>
+            </widget>
            </item>
           </layout>
          </widget>

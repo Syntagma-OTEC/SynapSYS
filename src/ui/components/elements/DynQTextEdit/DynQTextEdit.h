@@ -277,13 +277,13 @@ protected:
     bool focusNextPrevChild(bool next) override;
 
     /**
-     * @brief The height the current content needs.
+     * @brief The height the current content needs, and no particular width.
      * @return The suggested size.
      */
     QSize sizeHint() const override;
 
     /**
-     * @brief The smallest height the composer may shrink to.
+     * @brief The smallest the composer may shrink to: the height its content needs, and a narrow width.
      * @return The minimum size.
      */
     QSize minimumSizeHint() const override;
@@ -474,6 +474,9 @@ private:
 
     /** @brief The box's height before any text makes it grow. */
     static constexpr int kCollapsedHeight = 48;
+
+    /** @brief The narrowest the box gets: its buttons, and a few words beside them. */
+    static constexpr int kMinimumWidth = 200;
 
     /**
      * @brief Places the emoji button and banner, and reserves room for them.

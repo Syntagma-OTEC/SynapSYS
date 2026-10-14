@@ -119,6 +119,9 @@ protected:
     /** @brief Re-reads every string after a language switch, made here or anywhere. */
     void retranslate() override;
 
+    /** @brief Keeps each picture's button and line as tall as they are at the width they have. */
+    bool eventFilter(QObject* watched, QEvent* event) override;
+
 private slots:
     /**
      * @brief Picks an image file, then crops it into the preview.
@@ -152,6 +155,9 @@ private slots:
     void onDeleteAccountClicked();
 
 private:
+    /** @brief Holds each picture's field as tall as its button and wrapped line need at its width. */
+    void holdPictureFields();
+
     /** @brief Auto-generated UI pointer. */
     Ui::UserSettingsPage *ui;
 

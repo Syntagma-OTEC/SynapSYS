@@ -16,15 +16,21 @@
 
 #include "Page.h"
 
+#include <QPointer>
 #include <QVector>
 
+class QBoxLayout;
 class QButtonGroup;
 class QLabel;
 class QPushButton;
+class QScrollArea;
 class QStackedWidget;
+class QToolButton;
 class QVBoxLayout;
 
 namespace synapsys::ui {
+
+    class PageShade;
 
     /**
      * @class SettingsPage
@@ -58,6 +64,18 @@ namespace synapsys::ui {
          * @return Its number, for setSectionTitle() and setCurrentSection().
          */
         int addSection(QWidget* content, const QString& title);
+
+        /**
+         * @brief Puts a row's panes one under the other while the sections are narrower than @p below.
+         *
+         * For a section with a list beside its editor. Stacked, each pane is
+         * given room enough to use, and the section scrolls.
+         *
+         * @param row The row of panes; the section owns it.
+         * @param below The sections' width under which they stack.
+         * @param paneHeight The least height each pane gets while stacked; 0 for a row of words and buttons.
+         */
+        void stackWhenNarrow(QBoxLayout* row, int below, int paneHeight = 240);
 
         /** @brief Adds a line across the list, between what is above it and below. */
         void addSeparator();
@@ -119,6 +137,16 @@ namespace synapsys::ui {
          */
         QWidget* initialFocus() override { return this; }
 
+    protected:
+        /** @brief Folds the list away behind a button by the title in a narrow window, or brings it back. */
+        void resizeEvent(QResizeEvent* event) override;
+
+        /** @brief Esc closes the folded list while it is open, before it closes the page. */
+        void keyPressEvent(QKeyEvent* event) override;
+
+        /** @brief Refits the sections when their width changes, and follows a stacked pane's contents. */
+        bool eventFilter(QObject* watched, QEvent* event) override;
+
     signals:
         /**
          * @brief Another section is shown.
@@ -127,8 +155,33 @@ namespace synapsys::ui {
         void currentSectionChanged(int section);
 
     private:
-        /** @brief The list down the left side. */
+        /** @brief Folds the list away under a width, or puts it back beside the sections. */
+        void fitToWidth();
+
+        /** @brief Opens the folded list over the page, or closes it. */
+        void openList(bool open);
+
+        /** @brief Labels over their fields, and panes one under the other, for the sections' width. */
+        void fitSections();
+
+        /** @brief A row of panes that stacks, and the width it stacks under. */
+        struct StackingRow {
+            QPointer<QBoxLayout> row;
+            int below = 0;
+            int paneHeight = 0;
+        };
+        QVector<StackingRow> stacking_;
+        bool formsWrapped_ = false;
+
+        /** @brief The list down the left side, and what scrolls it in a short window. */
         QWidget* nav_ = nullptr;
+        QScrollArea* navScroll_ = nullptr;
+
+        /** @brief The list folded away: the button by the title that opens it, and the shade behind it. */
+        QToolButton* listButton_ = nullptr;
+        PageShade* shade_ = nullptr;
+        bool listFolded_ = false;
+        bool listOpen_ = false;
 
         /** @brief The list's layout. */
         QVBoxLayout* navLayout_ = nullptr;

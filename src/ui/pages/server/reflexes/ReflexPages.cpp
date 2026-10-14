@@ -22,12 +22,15 @@
 #include <QRegularExpressionValidator>
 #include <QHeaderView>
 #include <QKeyEvent>
+#include <QResizeEvent>
 #include <QScrollArea>
 #include <QSortFilterProxyModel>
 #include <QStandardItemModel>
 #include <QStyle>
 #include <QTableView>
 #include <QVBoxLayout>
+
+#include <algorithm>
 
 namespace synapsys::ui::reflexes {
 
@@ -693,23 +696,67 @@ namespace synapsys::ui::reflexes {
 
     // --- Saved values ---
 
+    namespace {
+        /** @brief Under this width the page puts its parts one under another. */
+        constexpr int kValuesNarrowBelow = 640;
+
+        /** @brief The list of values and the search, beside the value picked. */
+        constexpr int kValueListWidth = 300;
+        constexpr int kValueSearchWidth = 200;
+
+        /** @brief About as narrow as the page gets with its parts one under another. */
+        constexpr int kValuesStackedMinimum = 280;
+    }
+
+    QSize ValuesPage::minimumSizeHint() const {
+        const QSize laidOut = QWidget::minimumSizeHint();
+        return narrow_ ? laidOut : QSize(std::min(laidOut.width(), kValuesStackedMinimum), laidOut.height());
+    }
+
+    void ValuesPage::resizeEvent(QResizeEvent* event) {
+        QWidget::resizeEvent(event);
+        fitToWidth();
+    }
+
+    void ValuesPage::fitToWidth() {
+        const bool narrow = width() < kValuesNarrowBelow;
+        if (narrow == narrow_) return;
+        narrow_ = narrow;
+
+        const auto direction = narrow ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight;
+        for (QBoxLayout* row : { topRow_, bodyRow_, headRow_ }) row->setDirection(direction);
+
+        // One under the other, the list and the search are as wide as the page.
+        if (narrow) {
+            for (QWidget* w : { listBox_, static_cast<QWidget*>(search_) }) {
+                w->setMinimumWidth(0);
+                w->setMaximumWidth(QWIDGETSIZE_MAX);
+            }
+        } else {
+            listBox_->setFixedWidth(kValueListWidth);
+            search_->setFixedWidth(kValueSearchWidth);
+        }
+    }
+
     ValuesPage::ValuesPage(synapsys::controller::ReflexController* controller, QWidget* parent) : QWidget(parent), controller_(controller) {
         setObjectName(QStringLiteral("reflexSubPage"));
         auto* v = new QVBoxLayout(this);
         v->setContentsMargins(0, 0, 0, 0);
         v->setSpacing(10);
 
-        auto* top = new QHBoxLayout;
+        auto* top = new QBoxLayout(QBoxLayout::LeftToRight);
+        topRow_ = top;
         top->addWidget(plain(text("label.valuesIntro"), "memberNote", this, true), 1);
         auto* create = new QPushButton(text("button.newValue"), this);
         create->setProperty("class", "primary");
         create->setCursor(Qt::PointingHandCursor);
         connect(create, &QPushButton::clicked, this, &ValuesPage::newValue);
-        top->addWidget(create, 0, Qt::AlignTop);
+        top->addWidget(create, 0, Qt::AlignTop | Qt::AlignLeft);
         v->addLayout(top);
 
-        auto* body = new QHBoxLayout;
+        auto* body = new QBoxLayout(QBoxLayout::LeftToRight);
         body->setSpacing(12);
+        bodyRow_ = body;
         auto* left = new QVBoxLayout;
         left->setSpacing(6);
         cards_ = new QVBoxLayout;
@@ -721,14 +768,16 @@ namespace synapsys::ui::reflexes {
         auto* leftBox = new QWidget(this);
         leftBox->setObjectName(QStringLiteral("reflexSentence"));
         leftBox->setLayout(left);
-        leftBox->setFixedWidth(300);
+        leftBox->setFixedWidth(kValueListWidth);
         body->addWidget(leftBox);
+        listBox_ = leftBox;
 
         // The value picked: what it is, a search, its members; what is worth knowing under them.
         QVBoxLayout* right = nullptr;
         QFrame* table = card(QString(), right, this);
-        auto* head = new QHBoxLayout;
+        auto* head = new QBoxLayout(QBoxLayout::LeftToRight);
         head->setSpacing(10);
+        headRow_ = head;
         auto* titles = new QVBoxLayout;
         titles->setSpacing(2);
         valueTitle_ = plain(QString(), "reflexPageTitle", table);
@@ -742,12 +791,12 @@ namespace synapsys::ui::reflexes {
         search_->setPlaceholderText(text("placeholder.findMember"));
         search_->setAccessibleName(text("placeholder.findMember"));
         search_->setClearButtonEnabled(true);
-        search_->setFixedWidth(200);
+        search_->setFixedWidth(kValueSearchWidth);
         head->addWidget(search_, 0, Qt::AlignTop);
         delete_ = new QPushButton(text("button.deleteValue"), table);
         delete_->setProperty("class", "destructive");
         delete_->setCursor(Qt::PointingHandCursor);
-        head->addWidget(delete_, 0, Qt::AlignTop);
+        head->addWidget(delete_, 0, Qt::AlignTop | Qt::AlignLeft);
         right->addLayout(head);
 
         auto* scroll = new QScrollArea(table);

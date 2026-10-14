@@ -420,6 +420,8 @@ void AppController::connectSignals() {
     channelController_->connectSignals();
     typingController_->connectSignals();
     channelUnreadController_->connectSignals();
+    connect(channelUnreadController_, &ChannelUnreadController::anyUnreadChanged,
+            uiController->chatPage(), &ChatPage::setChannelsUnread);
     notificationController_->connectSignals();
     presenceController_->connectSignals();
 

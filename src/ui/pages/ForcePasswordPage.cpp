@@ -6,7 +6,10 @@
 #include "src/ui/PlainText.h"
 #include "src/utils/AuthUtils.h"
 
+#include <QFrame>
 #include <QLineEdit>
+#include <QScrollArea>
+#include <QVBoxLayout>
 
 using namespace synapsys::ui::login;
 
@@ -16,26 +19,41 @@ ForcePasswordPage::ForcePasswordPage(const QString& userId, synapsys::network::S
     setClosable(false);
     setContentMaximumWidth(520);
 
-    auto* v = new QVBoxLayout(body());
+    // The form scrolls in a short window rather than making it taller.
+    auto* bodyLayout = new QVBoxLayout(body());
+    bodyLayout->setContentsMargins(0, 0, 0, 0);
+
+    auto* scroll = new QScrollArea(body());
+    scroll->setObjectName("forcePasswordScroll");
+    scroll->setWidgetResizable(true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    bodyLayout->addWidget(scroll);
+
+    auto* form = new QWidget;
+    form->setObjectName("forcePasswordForm");
+    scroll->setWidget(form);
+
+    auto* v = new QVBoxLayout(form);
     v->setContentsMargins(0, 0, 0, 0);
     v->setSpacing(6);
 
-    intro_ = new QLabel(body());
+    intro_ = new QLabel(form);
     intro_->setWordWrap(true);
     v->addWidget(intro_);
     v->addSpacing(16);
 
-    currentPassword_ = new QLineEdit(body());
-    newPassword_     = new QLineEdit(body());
-    confirmPassword_ = new QLineEdit(body());
+    currentPassword_ = new QLineEdit(form);
+    newPassword_     = new QLineEdit(form);
+    confirmPassword_ = new QLineEdit(form);
     for (QLineEdit* e : { currentPassword_, newPassword_, confirmPassword_ }) {
         e->setEchoMode(QLineEdit::Password);
         connect(e, &QLineEdit::returnPressed, this, &ForcePasswordPage::submit);
     }
 
-    currentLabel_ = fieldLabel(QString(), body());
-    newLabel_ = fieldLabel(QString(), body());
-    confirmLabel_ = fieldLabel(QString(), body());
+    currentLabel_ = fieldLabel(QString(), form);
+    newLabel_ = fieldLabel(QString(), form);
+    confirmLabel_ = fieldLabel(QString(), form);
 
     addRevealToggle(newPassword_);
     addField(v, currentLabel_, currentPassword_);
@@ -43,23 +61,23 @@ ForcePasswordPage::ForcePasswordPage(const QString& userId, synapsys::network::S
     addField(v, confirmLabel_, confirmPassword_);
 
     // What the new password has to be, ticked off as it is typed.
-    checklist_ = new PasswordChecklist(newPassword_, confirmPassword_, body());
+    checklist_ = new PasswordChecklist(newPassword_, confirmPassword_, form);
     v->addWidget(checklist_);
     v->addSpacing(10);
 
     // The error can be the server's own words: shown as text.
-    status_ = synapsys::ui::plainLabel(new QLabel(body()));
+    status_ = synapsys::ui::plainLabel(new QLabel(form));
     status_->setWordWrap(true);
     status_->setObjectName(QStringLiteral("statusLabel"));
     v->addWidget(status_);
     v->addSpacing(6);
 
-    submit_ = new QPushButton(body());
+    submit_ = new QPushButton(form);
     submit_->setObjectName("loginPrimary");
     v->addWidget(submit_);
     v->addSpacing(8);
 
-    disconnect_ = linkButton(QString(), body());
+    disconnect_ = linkButton(QString(), form);
     v->addWidget(disconnect_, 0, Qt::AlignHCenter);
     v->addStretch(1);
 

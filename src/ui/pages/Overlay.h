@@ -28,10 +28,13 @@
 #include <QPointer>
 #include <QWidget>
 
+class QScrollArea;
 class QFrame;
 class QLabel;
 
 namespace synapsys::ui {
+
+    class CardScroll;
 
     /**
      * @brief How an overlay behaves.
@@ -130,6 +133,12 @@ namespace synapsys::ui {
         void focusFirst();
 
         /**
+         * @brief Keeps the card inside the window: smaller margins in a small one, the content's own least
+         *        size held to the room there is, and the rest scrolled.
+         */
+        void fitToWindow();
+
+        /**
          * @brief Whether a widget is in the card.
          * @param widget Any widget, or nullptr.
          * @return true if it is the overlay, the card, or inside it.
@@ -144,8 +153,15 @@ namespace synapsys::ui {
         /** @brief See content(). */
         QPointer<QWidget> content_;
 
-        /** @brief The panel the content sits on. */
+        /** @brief The panel the content sits on, and what scrolls the content when the window is too small. */
         QFrame* card_ = nullptr;
+        CardScroll* scroll_ = nullptr;
+
+        /** @brief The least size the content set for itself, before it was held to the window. */
+        QSize contentMinimum_;
+
+        /** @brief The least size last given to the content here; one it differs from, the content set itself. */
+        QSize heldMinimum_ { -1, -1 };
 
         /** @brief The content's window title, over it; hidden while there is none. */
         QLabel* title_ = nullptr;

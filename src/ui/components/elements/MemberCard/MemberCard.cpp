@@ -1,4 +1,5 @@
 #include "MemberCard.h"
+#include "src/ui/PopupArea.h"
 
 #include <QGuiApplication>
 #include <QScreen>
@@ -43,8 +44,10 @@ void MemberCard::showFor(const Info& info, const QRect& anchor, Placement placem
         case Placement::Above:   pos = QPoint(anchor.left(), anchor.top() - height() - 8); break;
     }
 
-    if (QScreen* screen = QGuiApplication::screenAt(anchor.center())) {
-        const QRect avail = screen->availableGeometry();
+    {
+        // Inside the window it opens over, and no larger than it.
+        const QRect avail = synapsys::ui::popupArea(this, anchor.center());
+        synapsys::ui::fitInto(this, avail);
         pos.setX(std::clamp(pos.x(), avail.left(), std::max(avail.left(), avail.right() - width())));
         pos.setY(std::clamp(pos.y(), avail.top(), std::max(avail.top(), avail.bottom() - height())));
     }

@@ -4,6 +4,7 @@
 #include "src/session/ClientSession.h"
 #include "src/ui/components/delegates/MemberItemDelegate.h"
 #include "src/ui/components/elements/FlowLayout/FlowLayout.h"
+#include "src/ui/components/elements/FlowLayout/FlowRow.h"
 #include "src/ui/components/elements/MemberCard/RolePicker.h"
 #include "src/ui/components/elements/MemberCard/RolePill.h"
 #include "src/ui/components/models/FilterProxyModel.h"
@@ -13,6 +14,7 @@
 #include "src/ui/PlainText.h"
 #include "src/utils/AvatarCache.h"
 #include "src/utils/DateTimeFormat.h"
+#include "src/ui/CurrentPageStack.h"
 
 #include <QApplication>
 #include <algorithm>
@@ -190,8 +192,9 @@ QWidget* MembersSection::buildListPane() {
     layout->addWidget(search_);
     connect(search_, &QLineEdit::textChanged, this, [this](const QString& text) { proxy_->setSearch(text); });
 
-    auto* chipRow = new QHBoxLayout;
-    chipRow->setSpacing(6);
+    // On as many lines as the width needs.
+    auto* chipRow = new FlowRow(pane, 6);
+    chipRow->setObjectName("memberChips");
     chips_ = new QButtonGroup(this);
     chips_->setExclusive(true);
 
@@ -207,13 +210,12 @@ QWidget* MembersSection::buildListPane() {
         chipRow->addWidget(chip);
     }
 
-    chipRow->addStretch(1);
     chips_->button(static_cast<int>(MemberFilterProxy::Filter::All))->setChecked(true);
     connect(chips_, &QButtonGroup::idClicked, this, [this](int id) {
         proxy_->setFilter(static_cast<MemberFilterProxy::Filter>(id));
         restoreSelection();
     });
-    layout->addLayout(chipRow);
+    layout->addWidget(chipRow);
 
     list_ = new QListView(pane);
     list_->setObjectName("memberList");
@@ -239,7 +241,8 @@ QWidget* MembersSection::buildDetailPane() {
     frame->setAttribute(Qt::WA_StyledBackground, true);
     auto* frameLayout = new QVBoxLayout(frame);
 
-    detailPages_ = new QStackedWidget(frame);
+    // As large as the page it shows.
+    detailPages_ = new synapsys::ui::CurrentPageStack(frame);
     detailPages_->setObjectName("memberDetailPages");
     frameLayout->addWidget(detailPages_);
 

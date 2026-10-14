@@ -28,6 +28,7 @@ namespace synapsys::session { class ClientSession; }
 class QCheckBox;
 class QFormLayout;
 class QFrame;
+class QGridLayout;
 class QGroupBox;
 class QLabel;
 class QLineEdit;
@@ -70,7 +71,14 @@ signals:
      */
     void requestRoleManage(const QJsonObject& body);
 
+protected:
+    /** @brief Two permissions to a row while the editor is wide enough for them, one otherwise. */
+    bool eventFilter(QObject* watched, QEvent* event) override;
+
 private:
+    /** @brief Lays each group's permissions out, @p columns to a row. */
+    void placePermissions(int columns);
+
     /** @brief The login. */
     synapsys::session::ClientSession* session_;
 
@@ -103,6 +111,11 @@ private:
     QFormLayout* form_        = nullptr;
     QHash<quint64, QCheckBox*> permissionBoxes_;
     QVector<QGroupBox*> permissionGroups_;
+
+    /** @brief Each group's grid and its permissions in order; how many to a row; the width two to a row need. */
+    QVector<QPair<QGridLayout*, QVector<QCheckBox*>>> permissionGrids_;
+    int permissionColumns_ = 0;
+    int twoColumnsWidth_ = 0;
 
     /** @brief What a divider is, over its editor. */
     QLabel*      dividerAbout_   = nullptr;

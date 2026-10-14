@@ -131,6 +131,7 @@ QuickSwitcher::QuickSwitcher(const QVector<Target>& targets, QWidget* parent)
 
     auto* hint = new QLabel(QCoreApplication::translate("QuickSwitcher", "label.quickSwitcherHint"), this);
     hint->setObjectName(QStringLiteral("quickSwitcherHint"));
+    hint->setWordWrap(true);
     QFont small = hint->font();
     small.setPointSizeF(std::max(7.0, small.pointSizeF() - 1.0));
     hint->setFont(small);

@@ -3,6 +3,7 @@
 #include "ReflexValueEdit.h"
 #include "src/session/ClientSession.h"
 #include "src/ui/components/elements/FlowLayout/FlowLayout.h"
+#include "src/ui/components/elements/FlowLayout/FlowRow.h"
 #include "src/ui/components/elements/ToggleSwitch/ToggleSwitch.h"
 
 #include <QButtonGroup>
@@ -139,14 +140,14 @@ namespace synapsys::ui::reflexes {
         bv->addLayout(buttonRows_);
         for (const QJsonValue& b : step.value("buttons").toArray()) addButton(b.toObject());
 
-        auto* adds = new QHBoxLayout;
-        adds->setSpacing(16);
-        addMenu_ = linkButton(text("button.addDropdown"), buttonsBox_);
-        addButton_ = linkButton(text("button.addButton"), buttonsBox_);
+        // Side by side, or one under the other in a narrow step.
+        auto* adds = new FlowRow(buttonsBox_, 16);
+        adds->setObjectName(QStringLiteral("reflexAdds"));
+        addMenu_ = linkButton(text("button.addDropdown"), adds);
+        addButton_ = linkButton(text("button.addButton"), adds);
         adds->addWidget(addMenu_);
         adds->addWidget(addButton_);
-        adds->addStretch(1);
-        bv->addLayout(adds);
+        bv->addWidget(adds);
         connect(addMenu_, &QPushButton::clicked, this, [this] {
             addMenu(QJsonObject{ {"multiple", false} });
             refresh();
@@ -194,7 +195,9 @@ namespace synapsys::ui::reflexes {
         f.name->setMaxLength(kMaxFieldName);
         f.name->setPlaceholderText(text("placeholder.fieldName"));
         f.name->setAccessibleName(text("placeholder.fieldName"));
-        f.name->setFixedWidth(140);
+        // As wide as a short name, narrower in a narrow step rather than widening it.
+        f.name->setMinimumWidth(90);
+        f.name->setMaximumWidth(140);
         h->addWidget(f.name, 0, Qt::AlignTop);
         f.value = valueBox(value, text("placeholder.fieldValue"), f.row);
         h->addWidget(f.value, 1);
@@ -236,28 +239,31 @@ namespace synapsys::ui::reflexes {
         auto* headRow = new QHBoxLayout(head);
         headRow->setContentsMargins(0, 0, 0, 0);
         headRow->setSpacing(8);
-        headRow->addWidget(glyphLabel(Glyph::Button, head));
-        headRow->addWidget(word(text("look.button"), head));
-        b.label = new QLineEdit(button.value("label").toString(), head);
+
+        // The label and look on as many lines as the width needs; the X stays at the end of the first.
+        QWidget* look = sentence(head);
+        look->layout()->addWidget(glyphLabel(Glyph::Button, look));
+        look->layout()->addWidget(word(text("look.button"), look));
+        b.label = new QLineEdit(button.value("label").toString(), look);
         b.label->setObjectName(QStringLiteral("reflexField"));
         b.label->setMaxLength(kMaxButtonLabel);
         b.label->setFixedWidth(180);
         b.label->setAccessibleName(text("look.button"));
-        headRow->addWidget(b.label);
+        look->layout()->addWidget(b.label);
 
-        b.style = picker(head);
+        b.style = picker(look);
         for (const char* s : { "primary", "secondary", "danger" })
             b.style->addItem(text(QStringLiteral("buttonStyle.%1").arg(QLatin1String(s)).toLatin1().constData()), QString::fromLatin1(s));
         chooseData(b.style, button.value("style").toString(QStringLiteral("secondary")));
-        headRow->addWidget(b.style);
-        headRow->addStretch(1);
+        look->layout()->addWidget(b.style);
+        headRow->addWidget(look, 1);
 
         auto* remove = new QToolButton(head);
         remove->setObjectName(QStringLiteral("reflexStepMenu"));
         remove->setIcon(QIcon(glyph(Glyph::Close, 14, mutedColour(), devicePixelRatioF())));
         remove->setToolTip(text("tooltip.removeButton"));
         remove->setAccessibleName(text("tooltip.removeButton"));
-        headRow->addWidget(remove);
+        headRow->addWidget(remove, 0, Qt::AlignTop);
         v->addWidget(head);
 
         // Who may press it: role pills on one line with their +, "anyone who sees it" while there are none.
@@ -299,8 +305,8 @@ namespace synapsys::ui::reflexes {
         againRow->addWidget(againLabel);
         QLabel* againHint = word(text("look.againHint"), again);
         againHint->setObjectName(QStringLiteral("reflexHint"));
-        againRow->addWidget(againHint);
-        againRow->addStretch(1);
+        againHint->setWordWrap(true);
+        againRow->addWidget(againHint, 1);
         v->addWidget(again);
 
         b.ctx = &(new ButtonContext(b.box))->ctx;
@@ -401,7 +407,7 @@ namespace synapsys::ui::reflexes {
         remove->setIcon(QIcon(glyph(Glyph::Close, 14, mutedColour(), devicePixelRatioF())));
         remove->setToolTip(text("tooltip.removeDropdown"));
         remove->setAccessibleName(text("tooltip.removeDropdown"));
-        headRow->addWidget(remove);
+        headRow->addWidget(remove, 0, Qt::AlignTop);
         v->addWidget(head);
 
         // Its roles: ones the saver may give, from the role picker; then who may pick, as for a button.

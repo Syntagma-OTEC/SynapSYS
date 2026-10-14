@@ -14,6 +14,7 @@
 
 #include "src/ui/pages/Page.h"
 
+class QBoxLayout;
 class QLabel;
 class QPushButton;
 
@@ -53,12 +54,16 @@ protected:
     /** @brief Re-reads every string after a language switch. */
     void retranslate() override;
 
+    /** @brief Each step's button under its words, when there is too little width beside them. */
+    void resizeEvent(QResizeEvent* event) override;
+
 private:
     /** @brief One step: what it is, why, and the button that goes there. */
     struct Row {
         QLabel*      heading = nullptr;
         QLabel*      info    = nullptr;
         QPushButton* go      = nullptr;
+        QBoxLayout*  line    = nullptr;   ///< The words and the button: side by side, or one under the other.
     };
 
     Row          rows_[5];

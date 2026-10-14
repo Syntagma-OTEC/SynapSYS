@@ -213,6 +213,24 @@ QWidget* RolesSection::buildListPane() {
     return pane;
 }
 
+bool RolesSection::eventFilter(QObject* watched, QEvent* event) {
+    if (watched == editorScroll_->viewport() && event->type() == QEvent::Resize) {
+        // What two to a row need is known once they are laid out so, the first time the editor has a size.
+        if (permissionColumns_ == 2) twoColumnsWidth_ = editor_->minimumSizeHint().width();
+        const int columns = editorScroll_->viewport()->width() < twoColumnsWidth_ ? 1 : 2;
+        if (columns != permissionColumns_) placePermissions(columns);
+    }
+    return QWidget::eventFilter(watched, event);
+}
+
+void RolesSection::placePermissions(int columns) {
+    permissionColumns_ = columns;
+    for (const auto& [grid, boxes] : std::as_const(permissionGrids_)) {
+        for (QCheckBox* box : boxes) grid->removeWidget(box);
+        for (int n = 0; n < boxes.size(); ++n) grid->addWidget(boxes[n], n / columns, n % columns);
+    }
+}
+
 QWidget* RolesSection::buildEditorPane() {
     auto* frame = new QWidget(this);
     frame->setObjectName("roleEditor");
@@ -327,7 +345,7 @@ QWidget* RolesSection::buildEditorPane() {
     // What a channel holds besides messages: Create beside Manage, a kind to a row.
     auto* contentBox = new QGroupBox(tr("label.contentPermissions"), editor_);
     auto* contentGrid = new QGridLayout(contentBox);
-    int serverRow = 0, channelRow = 0, contentRow = 0;
+    QVector<QCheckBox*> serverBoxes, channelBoxes, contentBoxes;
 
     for (Permission p : allPermissions()) {
         auto* box = new QCheckBox(synapsys::ui::permissionLabel(p), editor_);
@@ -335,17 +353,14 @@ QWidget* RolesSection::buildEditorPane() {
         permissionBoxes_.insert(p, box);
         connect(box, &QCheckBox::toggled, this, markDirty);
 
-        if (kContentPermissions & p) {
-            contentGrid->addWidget(box, contentRow / 2, contentRow % 2);
-            ++contentRow;
-        } else if (kChannelPermissions & p) {
-            channelGrid->addWidget(box, channelRow / 2, channelRow % 2);
-            ++channelRow;
-        } else {
-            serverGrid->addWidget(box, serverRow / 2, serverRow % 2);
-            ++serverRow;
-        }
+        if (kContentPermissions & p) contentBoxes.append(box);
+        else if (kChannelPermissions & p) channelBoxes.append(box);
+        else serverBoxes.append(box);
     }
+
+    // Two to a row, one in an editor too narrow for two.
+    permissionGrids_ = { { serverGrid, serverBoxes }, { channelGrid, channelBoxes }, { contentGrid, contentBoxes } };
+    placePermissions(2);
 
     ev->addWidget(serverBox);
     ev->addWidget(channelBox);
@@ -368,6 +383,7 @@ QWidget* RolesSection::buildEditorPane() {
     connect(btnSave_, &QPushButton::clicked, this, &RolesSection::save);
 
     editorScroll_->setWidget(editor_);
+    editorScroll_->viewport()->installEventFilter(this);
     v->addWidget(editorScroll_, 1);
     return frame;
 }

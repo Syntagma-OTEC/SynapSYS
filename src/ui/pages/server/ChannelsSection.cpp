@@ -6,6 +6,7 @@
 #include "src/theme/ThemeColors.h"
 #include "SubjectPicker.h"
 #include "src/ui/components/delegates/ChannelItemDelegate.h"
+#include "src/ui/components/elements/ElidedLabel/ElidedLabel.h"
 #include "src/ui/components/dialogs/CreateChannelDialog.h"
 #include "src/ui/components/models/AdminUserModel.h"
 #include "src/ui/components/views/UnreadBadge.h"
@@ -125,6 +126,10 @@ namespace {
     };
 }
 
+QBoxLayout* ChannelsSection::panes() const {
+    return ui->body;
+}
+
 ChannelsSection::ChannelsSection(QStandardItemModel *sourceModelPtr, synapsys::session::ClientSession* session,
                                  AdminUserModel* members, QWidget *parent)
     : QWidget(parent)
@@ -143,7 +148,8 @@ ChannelsSection::ChannelsSection(QStandardItemModel *sourceModelPtr, synapsys::s
 
     itemGlyph_ = new QLabel(ui->itemPane);
     itemGlyph_->setFixedSize(18, 18);
-    itemTitle_ = synapsys::ui::plainLabel(new QLabel(ui->itemPane));
+    // Cut short where the pane is narrow, rather than keeping it wide.
+    itemTitle_ = new ElidedLabel(ui->itemPane);
     itemTitle_->setObjectName(QStringLiteral("channelItemTitle"));
 
     tabOverview_ = new QPushButton(tr("tab.overview"), ui->itemPane);
@@ -158,11 +164,10 @@ ChannelsSection::ChannelsSection(QStandardItemModel *sourceModelPtr, synapsys::s
     tabOverview_->setChecked(true);
 
     ui->itemHeader->addWidget(itemGlyph_, 0, Qt::AlignVCenter);
-    ui->itemHeader->addWidget(itemTitle_, 0, Qt::AlignVCenter);
+    ui->itemHeader->addWidget(itemTitle_, 1, Qt::AlignVCenter);
     ui->itemHeader->addSpacing(4);
     ui->itemHeader->addWidget(tabOverview_, 0, Qt::AlignVCenter);
     ui->itemHeader->addWidget(tabPermissions_, 0, Qt::AlignVCenter);
-    ui->itemHeader->addStretch(1);
 
     connect(tabOverview_, &QPushButton::clicked, this, [this] { onPermissionsTab_ = false; refreshPane(); });
     connect(tabPermissions_, &QPushButton::clicked, this, [this] { onPermissionsTab_ = true; refreshPane(); });
@@ -1091,7 +1096,7 @@ void ChannelsSection::refreshPane() {
     tabOverview_->setVisible(item);
     tabPermissions_->setVisible(item);
     if (!item) {
-        itemTitle_->clear();
+        itemTitle_->setFullText(QString());
         ui->itemPages->setCurrentWidget(ui->emptyPage);
         return;
     }
@@ -1099,7 +1104,7 @@ void ChannelsSection::refreshPane() {
     // Its name, long ones cut short, and a channel's kind before it.
     const bool category = !item->parent();
     const auto type = static_cast<ChannelType>(item->data(ChannelTypeRole).toInt());
-    itemTitle_->setText(itemTitle_->fontMetrics().elidedText(item->text(), Qt::ElideRight, 320));
+    itemTitle_->setFullText(item->text());
     itemTitle_->setToolTip(synapsys::ui::plainToolTip(item->text()));
     if (!category) {
         const qreal ratio = devicePixelRatioF();

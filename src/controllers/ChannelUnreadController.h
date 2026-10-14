@@ -115,6 +115,13 @@ namespace synapsys::controller {
          */
         void placeNewMessagesLine(const QString& channelId, const QVector<synapsys::model::Message>& page, bool hasMore);
 
+    signals:
+        /**
+         * @brief Whether any channel has something unread, after each change to what is unread.
+         * @param any true while at least one channel shows bold in the list.
+         */
+        void anyUnreadChanged(bool any);
+
     private:
         /**
          * @struct Unread

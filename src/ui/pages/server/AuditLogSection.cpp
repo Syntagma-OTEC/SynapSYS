@@ -2,6 +2,7 @@
 #include "PermissionNames.h"
 
 #include "src/model/Role.h"
+#include "src/ui/components/elements/FlowLayout/FlowRow.h"
 #include "src/ui/components/models/AdminUserModel.h"
 #include "src/utils/DateTimeFormat.h"
 #include "src/model/Expressions.h"
@@ -153,9 +154,9 @@ AuditLogSection::AuditLogSection(QAbstractItemModel* members, QWidget* parent)
     v->setContentsMargins(0, 0, 0, 0);
     v->setSpacing(12);
 
-    // The filters: what kind of action, and who did it.
-    auto* filters = new QHBoxLayout;
-    filters->setSpacing(8);
+    // The filters: what kind of action, and who did it; each with its label, on as many lines as the width needs.
+    auto* filters = new FlowRow(this, 8);
+    filters->setObjectName("auditFilters");
 
     groupLabel_ = new QLabel(this);
     group_ = new QComboBox(this);
@@ -171,14 +172,23 @@ AuditLogSection::AuditLogSection(QAbstractItemModel* members, QWidget* parent)
     refresh_->setObjectName("auditRefresh");
     refresh_->setProperty("class", "secondary");
 
-    filters->addWidget(groupLabel_);
-    filters->addWidget(group_);
-    filters->addSpacing(8);
-    filters->addWidget(actorLabel_);
-    filters->addWidget(actor_);
-    filters->addStretch(1);
+    const auto pair = [this, filters](QLabel* label, QComboBox* box) {
+        auto* together = new QWidget(filters);
+        together->setObjectName("auditFilter");
+        auto* row = new QHBoxLayout(together);
+        row->setContentsMargins(0, 0, 0, 0);
+        row->setSpacing(8);
+        label->setParent(together);
+        box->setParent(together);
+        row->addWidget(label);
+        row->addWidget(box);
+        filters->addWidget(together);
+    };
+    pair(groupLabel_, group_);
+    pair(actorLabel_, actor_);
+    refresh_->setParent(filters);
     filters->addWidget(refresh_);
-    v->addLayout(filters);
+    v->addWidget(filters);
 
     auto* list = new QFrame(this);
     list->setObjectName("auditList");

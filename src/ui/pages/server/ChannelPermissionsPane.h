@@ -18,10 +18,12 @@
 #include "src/model/Role.h"
 
 #include <QColor>
+#include <QPointer>
 #include <QStringList>
 #include <QVector>
 #include <QWidget>
 
+class QBoxLayout;
 class QLabel;
 class QScrollArea;
 class QVBoxLayout;
@@ -121,9 +123,21 @@ signals:
      */
     void removeRequested(const synapsys::model::Overwrite& who);
 
+protected:
+    /** @brief The subjects over the switches instead of beside them, for the width there is. */
+    void resizeEvent(QResizeEvent* event) override;
+
 private:
     /** @brief What is shown. */
     View view_;
+
+    /** @brief Too narrow for the subjects beside the switches: they go over them, as wide as the pane. */
+    bool narrow_ = false;
+    QPointer<QBoxLayout> advancedRow_;
+    QPointer<QWidget> subjects_;
+
+    /** @brief Puts the subjects beside the switches, or over them, as narrow_ says. */
+    void fitAdvanced();
 
     /** @brief The subject picked on the left. */
     synapsys::model::Overwrite selected_;
