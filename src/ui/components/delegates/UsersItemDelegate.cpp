@@ -14,6 +14,8 @@
 
 namespace {
     constexpr int kRowHeight = 44;
+    constexpr int kGroupHeight = 28; ///< A group's heading row, its name centred in it.
+    constexpr int kGroupText = 13;   ///< A group's name, in pixels at 100 % text.
     constexpr int kAvatar    = 32;
     /** @brief How far an offline member fades back. */
     constexpr qreal kOfflineOpacity = 0.45;
@@ -23,10 +25,21 @@ void UsersItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
     // With reduce motion on, only the row under the pointer moves.
     const synapsys::theme::DisplayPrefs::Play play(option.state & QStyle::State_MouseOver);
 
+    // A group's heading, as "Moderators — 3": small and muted, smaller than the names under it.
     if (!index.parent().isValid()) {
-        QStyleOptionViewItem opt(option);
-        opt.font.setBold(true);
-        QStyledItemDelegate::paint(painter, opt, index);
+        QFont font = option.font;
+        font.setBold(false);
+        font.setWeight(QFont::DemiBold);
+        font.setPixelSize(synapsys::theme::DisplayPrefs::textPx(kGroupText));
+        const QColor muted = synapsys::theme::ThemeColors::instance().color(QStringLiteral("text-muted"));
+
+        painter->save();
+        painter->setFont(font);
+        painter->setPen(muted.isValid() ? muted : option.palette.text().color());
+        const QRect words = option.rect.adjusted(10, 0, -8, 0);
+        painter->drawText(words, Qt::AlignLeft | Qt::AlignVCenter,
+                          QFontMetrics(font).elidedText(index.data(Qt::DisplayRole).toString(), Qt::ElideRight, words.width()));
+        painter->restore();
         return;
     }
 
@@ -107,7 +120,7 @@ void UsersItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
 
 QSize UsersItemDelegate::sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const {
     if (!index.parent().isValid())
-        return QStyledItemDelegate::sizeHint(option, index);
+        return QSize(option.rect.width(), synapsys::theme::DisplayPrefs::textPx(kGroupHeight));
     return QSize(option.rect.width(), synapsys::theme::DisplayPrefs::textPx(kRowHeight));
 }
 

@@ -1528,6 +1528,10 @@ You will be shown the new codes once. Continue?</translation>
             <source>reason.adminNoTimeout</source>
             <translation>The owner and administrators can&apos;t be timed out.</translation>
         </message>
+        <message>
+            <source>label.joined</source>
+            <translation>Joined</translation>
+        </message>
     </context>
     <context>
         <name>MemberItemDelegate</name>

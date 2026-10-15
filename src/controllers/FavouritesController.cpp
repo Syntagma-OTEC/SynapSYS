@@ -164,11 +164,12 @@ void FavouritesController::fitHeight() {
         return;
     }
 
-    // Every row is as tall as the first: the section's own and, unfolded, each copy's up to the limit.
-    const int rowHeight = std::max(1, view_->sizeHintForIndex(section_->index()).height());
-    const int rows = 1 + (folded_ ? 0 : std::min(section_->rowCount(), kMaxVisibleRows));
+    // The section's own row and, unfolded, its channels' up to the limit; every channel's row is as tall.
+    const int sectionHeight = view_->sizeHintForIndex(section_->index()).height();
+    const int rowHeight = section_->rowCount() > 0 ? view_->sizeHintForIndex(section_->child(0)->index()).height() : 0;
+    const int rows = folded_ ? 0 : std::min(section_->rowCount(), kMaxVisibleRows);
     const QMargins margins = view_->contentsMargins();
-    view_->setFixedHeight(rows * rowHeight + margins.top() + margins.bottom());
+    view_->setFixedHeight(sectionHeight + rows * rowHeight + margins.top() + margins.bottom());
     view_->show();
 }
 

@@ -88,8 +88,8 @@ private:
     /** @brief What the role chips were last built from; the same again builds nothing. */
     QString rolesShown_;
 
-    /** @brief The style the role pill was last given; the same again is not set again. */
-    QString rolePillStyle_;
+    /** @brief Widest the details' cards grow, however wide the page. */
+    static constexpr int kMaxDetailWidth = 720;
 
     QLineEdit*      search_       = nullptr;
     QButtonGroup*   chips_        = nullptr;
@@ -98,8 +98,7 @@ private:
 
     QLabel*      avatar_        = nullptr;
     QLabel*      name_          = nullptr;
-    QLabel*      handle_        = nullptr;
-    QLabel*      rolePill_      = nullptr;
+    QWidget*     joinedBlock_   = nullptr;
     QLabel*      joined_        = nullptr;
     QLabel*      status_        = nullptr;
     QLabel*      userId_        = nullptr;

@@ -42,6 +42,39 @@ QSize RolePill::sizeHint() const {
     return { std::min(kMaxWidth, 8 + kDotSize + 5 + fm.horizontalAdvance(name_) + 2 + end), fm.height() + 8 };
 }
 
+QSize RolePill::chipSize(const QString& name, const QFont& font) {
+    const QFontMetrics fm(font);
+    return { std::min(kMaxWidth, 8 + kDotSize + 5 + fm.horizontalAdvance(name) + 2 + 9), fm.height() + 8 };
+}
+
+void RolePill::paintChip(QPainter* painter, const QRectF& rect, const QString& name, const QColor& colour,
+                         const QFont& font, const QColor& text, int end) {
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing, true);
+
+    // Mixed from the panel it sits on.
+    const QColor base = synapsys::theme::ThemeColors::instance().color(QStringLiteral("bg-panel"));
+    const QRectF r = rect.adjusted(0.5, 0.5, -0.5, -0.5);
+    painter->setPen(QPen(mix(base, text, 0.14), 1));
+    painter->setBrush(mix(base, text, 0.06));
+    painter->drawRoundedRect(r, rect.height() / 2.0, rect.height() / 2.0);
+
+    // A role without a colour of its own shows the one every name has.
+    const QColor dot = colour.isValid() ? colour : mix(base, text, 0.55);
+    const QRectF dotRect(rect.left() + 8, rect.top() + (rect.height() - kDotSize) / 2.0, kDotSize, kDotSize);
+    painter->setPen(Qt::NoPen);
+    painter->setBrush(dot);
+    painter->drawEllipse(dotRect);
+
+    const int right = end > 0 ? end : 9;
+    const QRectF words(dotRect.right() + 5, rect.top(), rect.right() - dotRect.right() - 5 - right, rect.height());
+    painter->setFont(font);
+    painter->setPen(text);
+    painter->drawText(words, Qt::AlignVCenter | Qt::AlignLeft,
+                      QFontMetrics(font).elidedText(name, Qt::ElideRight, int(words.width())));
+    painter->restore();
+}
+
 QWidget* RolePill::dividerHeading(const QString& name, QWidget* parent) {
     auto* row = new QWidget(parent);
     row->setObjectName("memberCardDividerRow");
@@ -129,25 +162,9 @@ void RolePill::paintEvent(QPaintEvent*) {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing, true);
 
-    // Mixed from the panel it sits on.
     const QColor text = palette().text().color();
     const QColor base = synapsys::theme::ThemeColors::instance().color(QStringLiteral("bg-panel"));
-    const QRectF r = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
-    p.setPen(QPen(mix(base, text, 0.14), 1));
-    p.setBrush(mix(base, text, 0.06));
-    p.drawRoundedRect(r, height() / 2.0, height() / 2.0);
-
-    // A role without a colour of its own shows the one every name has.
-    const QColor dot = colour_.isValid() ? colour_ : mix(base, text, 0.55);
-    const QRectF dotRect(8, (height() - kDotSize) / 2.0, kDotSize, kDotSize);
-    p.setPen(Qt::NoPen);
-    p.setBrush(dot);
-    p.drawEllipse(dotRect);
-
-    const int end = remove_ ? kCross + 4 : 9;
-    p.setPen(text);
-    const QRect textRect(int(dotRect.right()) + 5, 0, width() - int(dotRect.right()) - 5 - end, height());
-    p.drawText(textRect, Qt::AlignVCenter | Qt::AlignLeft, QFontMetrics(font()).elidedText(name_, Qt::ElideRight, textRect.width()));
+    paintChip(&p, QRectF(rect()), name_, colour_, font(), text, remove_ ? kCross + 4 : 0);
 
     if (!remove_) return;
 

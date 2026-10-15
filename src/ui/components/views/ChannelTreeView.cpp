@@ -14,15 +14,18 @@ ChannelTreeView::ChannelTreeView(QWidget* parent)
 {
     setRootIsDecorated(false);
     setHeaderHidden(true);
-    setUniformRowHeights(true);
+    // A category's row is shorter than a channel's: rows are measured each.
+    setUniformRowHeights(false);
     setIndentation(0);
     setExpandsOnDoubleClick(false);
     setItemDelegate(new ChannelItemDelegate(this));
 
-    connect(this, &QTreeView::clicked, this, [this](const QModelIndex& index) {
-        if (!index.parent().isValid()) // category row
-            setExpanded(index, !isExpanded(index));
-    });
+    // A category's row folds and unfolds its channels: on a click, or a double-click where set.
+    const auto fold = [this](const QModelIndex& index) {
+        if (!index.parent().isValid()) setExpanded(index, !isExpanded(index));
+    };
+    connect(this, &QTreeView::clicked, this, [this, fold](const QModelIndex& index) { if (!foldsOnDoubleClick_) fold(index); });
+    connect(this, &QTreeView::doubleClicked, this, [this, fold](const QModelIndex& index) { if (foldsOnDoubleClick_) fold(index); });
 }
 
 void ChannelTreeView::setActiveChannelId(quint64 channelId) {

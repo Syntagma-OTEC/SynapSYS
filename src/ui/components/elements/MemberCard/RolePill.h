@@ -16,6 +16,8 @@
 
 #include <functional>
 
+class QPainter;
+
 /**
  * @class RolePill
  * @brief A role's chip, removable or not.
@@ -57,6 +59,27 @@ public:
      * @return The heading, owned by @p parent.
      */
     static QWidget* dividerHeading(const QString& name, QWidget* parent);
+
+    /**
+     * @brief How large a chip without an X is for @p name, so lists and posts can draw one too.
+     * @param name The role's name.
+     * @param font The font it is written in.
+     * @return Its size, at most kMaxWidth wide.
+     */
+    static QSize chipSize(const QString& name, const QFont& font);
+
+    /**
+     * @brief Paints a chip as a member card shows it: the dot of the role's colour and its name.
+     * @param painter Where.
+     * @param rect The chip's box; the name is cut to fit it.
+     * @param name The role's name, drawn as plain text.
+     * @param colour The role's colour; invalid for one of its own.
+     * @param font The font the name is written in.
+     * @param text The text colour of whatever it sits on.
+     * @param end Room kept at the right end, for an X; 0 for none.
+     */
+    static void paintChip(QPainter* painter, const QRectF& rect, const QString& name, const QColor& colour,
+                          const QFont& font, const QColor& text, int end = 0);
 
 protected:
     /** @brief Shows the name, or what the X does, whichever the pointer is over. */

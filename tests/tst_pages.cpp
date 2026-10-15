@@ -1709,12 +1709,7 @@ void TestPages::membersShowRoleNamesAsText() {
 
     list->setCurrentIndex(list->model()->index(0, 0));
 
-    // The pill: the role name, literally, never an image fetched from a host.
-    auto* pill = section.findChild<QLabel*>("memberRolePill");
-    QVERIFY(pill);
-    QCOMPARE(pill->textFormat(), Qt::PlainText);
-    QCOMPARE(pill->text(), evil.name);
-    // The name and the account id the same way.
+    // The name, the username line and the account id: literally, never an image fetched from a host.
     for (QLabel* l : section.findChildren<QLabel*>()) {
         if (l->text().contains(QLatin1String("<b>bob</b>")) || l->text() == QLatin1String("<img src=x>"))
             QCOMPARE(l->textFormat(), Qt::PlainText);

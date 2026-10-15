@@ -58,6 +58,16 @@ public:
      */
     void setHighlightsCurrent(bool on);
 
+    /**
+     * @brief Whether a category folds on a double-click instead of a click.
+     *
+     * For a tree where a click picks the category to edit; the channel list
+     * of the chat folds on a click.
+     *
+     * @param on true for a double-click.
+     */
+    void setFoldsOnDoubleClick(bool on) { foldsOnDoubleClick_ = on; }
+
 protected:
     /** @brief Follows the row the pointer is over, which a thread's row draws as pointed at itself. */
     bool viewportEvent(QEvent* event) override;
@@ -89,4 +99,7 @@ private:
 
     /** @brief See setHighlightsCurrent(). */
     bool highlightsCurrent_ = false;
+
+    /** @brief See setFoldsOnDoubleClick(). */
+    bool foldsOnDoubleClick_ = false;
 };

@@ -1528,6 +1528,10 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
             <source>reason.adminNoTimeout</source>
             <translation>Der Eigentümer und Administratoren können keine Auszeit bekommen.</translation>
         </message>
+        <message>
+            <source>label.joined</source>
+            <translation>Beigetreten</translation>
+        </message>
     </context>
     <context>
         <name>MemberItemDelegate</name>

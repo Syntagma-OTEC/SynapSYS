@@ -84,6 +84,16 @@ private:
     /** @return A channel's spine as its row was last drawn, or worked out from a thread's option. */
     Spine spineOf(const QModelIndex& channel, const QStyleOptionViewItem& threadOption) const;
 
+    /** @brief A category's row is shorter than a channel's, its name centred in it. */
+    QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const override;
+
+    /**
+     * @brief A category's row: its name small and muted, the chevron after it.
+     *
+     * Brighter under the pointer; lit as a channel is where the tree marks the current row.
+     */
+    void paintCategory(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const;
+
     /** @brief A thread's name, @p gap after the end of its line, in a pill when pointed at or chosen. */
     void paintThreadPill(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index,
                          qreal lineEnd, int gap) const;

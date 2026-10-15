@@ -91,19 +91,6 @@
                 </item>
                </layout>
               </item>
-              <item>
-               <widget class="QLabel" name="labelPictureSpec">
-                <property name="objectName">
-                 <string>memberNote</string>
-                </property>
-                <property name="text">
-                 <string>label.pictureSpec</string>
-                </property>
-                <property name="wordWrap">
-                 <bool>true</bool>
-                </property>
-               </widget>
-              </item>
              </layout>
             </widget>
            </item>
@@ -135,20 +122,20 @@
               <item>
                <layout class="QHBoxLayout" name="bannerButtonsLayout"/>
               </item>
-              <item>
-               <widget class="QLabel" name="labelBannerSpec">
-                <property name="objectName">
-                 <string>memberNote</string>
-                </property>
-                <property name="text">
-                 <string>label.bannerSpec</string>
-                </property>
-                <property name="wordWrap">
-                 <bool>true</bool>
-                </property>
-               </widget>
-              </item>
              </layout>
+            </widget>
+           </item>
+           <item row="2" column="0" colspan="2">
+            <widget class="QLabel" name="pictureSpec">
+             <property name="text">
+              <string>label.pictureSpec</string>
+             </property>
+             <property name="alignment">
+              <set>Qt::AlignmentFlag::AlignLeft|Qt::AlignmentFlag::AlignVCenter</set>
+             </property>
+             <property name="wordWrap">
+              <bool>true</bool>
+             </property>
             </widget>
            </item>
           </layout>

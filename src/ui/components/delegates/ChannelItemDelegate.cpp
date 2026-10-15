@@ -1,5 +1,6 @@
 #include "ChannelItemDelegate.h"
 #include "src/ui/Icons.h"
+#include "src/theme/DisplayPrefs.h"
 #include "src/theme/ThemeColors.h"
 #include "src/ui/components/models/ChannelTreeRoles.h"
 
@@ -13,6 +14,9 @@
 
 namespace {
     constexpr int kGlyph = 14;        ///< A category's chevron.
+    constexpr int kCategoryText = 13; ///< A category's name, in pixels at 100 % text.
+    constexpr int kCategoryInset = 8; ///< From the row's left edge to a category's name.
+    constexpr int kCategoryHeight = 24; ///< A category's row, at 100 % text, its name centred in it.
     constexpr int kChannelGlyph = 16; ///< A channel's kind.
     constexpr qreal kElbowRadius = 6; ///< The turn from a channel's line into one of its threads.
     constexpr int kElbowReach = 5;    ///< How far past the turn the line runs before the thread's name.
@@ -75,22 +79,9 @@ namespace {
         return c;
     }
 
+    /** @return Down when open, right when shut, the way file trees do. */
     QPixmap chevron(bool open, const QColor& colour, qreal ratio) {
-        QPixmap pm(QSize(kGlyph, kGlyph) * ratio);
-        pm.fill(Qt::transparent);
-        pm.setDevicePixelRatio(ratio);
-
-        QPainter p(&pm);
-        p.setRenderHint(QPainter::Antialiasing, true);
-        p.setPen(QPen(colour, 1.8, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-
-        const qreal c = kGlyph / 2.0, r = kGlyph * 0.22;
-        QPolygonF v;
-        // Pointing down when open, right when shut, the way file trees do.
-        if (open) v << QPointF(c - r * 1.4, c - r * 0.6) << QPointF(c, c + r * 0.8) << QPointF(c + r * 1.4, c - r * 0.6);
-        else      v << QPointF(c - r * 0.6, c - r * 1.4) << QPointF(c + r * 0.8, c) << QPointF(c - r * 0.6, c + r * 1.4);
-        p.drawPolyline(v);
-        return pm;
+        return synapsys::ui::iconPixmap(open ? u"chevron-down" : u"chevron-right", kGlyph, colour, ratio);
     }
 }
 
@@ -139,8 +130,12 @@ ChannelItemDelegate::Spine ChannelItemDelegate::measure(const QStyleOptionViewIt
 }
 
 void ChannelItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const {
-    if (!view_ || !index.parent().isValid()) {
+    if (!view_) {
         QStyledItemDelegate::paint(painter, option, index);
+        return;
+    }
+    if (!index.parent().isValid()) {
+        paintCategory(painter, option, index);
         return;
     }
 
@@ -196,6 +191,51 @@ void ChannelItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& o
     paintThreadPill(painter, option, index, end, spine.gap);
 }
 
+QSize ChannelItemDelegate::sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const {
+    if (index.parent().isValid()) return QStyledItemDelegate::sizeHint(option, index);
+    return QSize(option.rect.width(), synapsys::theme::DisplayPrefs::textPx(kCategoryHeight));
+}
+
+void ChannelItemDelegate::paintCategory(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const {
+    const auto& theme = synapsys::theme::ThemeColors::instance();
+    const bool chosen = option.state & QStyle::State_Selected;
+    const bool pointed = option.state & QStyle::State_MouseOver;
+    const qreal ratio = painter->device() ? painter->device()->devicePixelRatioF() : 1;
+
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing, true);
+    if (chosen) {
+        const QColor fill = theme.color(option.state & QStyle::State_Active ? QStringLiteral("accent") : QStringLiteral("accent-pressed"));
+        painter->setPen(Qt::NoPen);
+        painter->setBrush(fill.isValid() ? fill : option.palette.highlight().color());
+        painter->drawRoundedRect(QRectF(option.rect).adjusted(2, 1, -2, -1), 6, 6);
+    }
+
+    // Smaller than a channel's name and quieter, brighter when pointed at.
+    QFont font = option.font;
+    font.setBold(false);
+    font.setWeight(QFont::DemiBold);
+    font.setPixelSize(synapsys::theme::DisplayPrefs::textPx(kCategoryText));
+    const QColor ink = theme.color(chosen ? QStringLiteral("selected-text") : pointed ? QStringLiteral("text-primary")
+                                                                                   : QStringLiteral("text-muted"));
+    const QColor colour = ink.isValid() ? ink : option.palette.text().color();
+
+    // The name, then the chevron right after it.
+    const QFontMetrics metrics(font);
+    const int room = option.rect.width() - kCategoryInset - kGlyph - 4 - 8;
+    const QString name = metrics.elidedText(index.data(Qt::DisplayRole).toString(), Qt::ElideRight, std::max(0, room));
+
+    const QRect words(option.rect.left() + kCategoryInset, option.rect.top(), metrics.horizontalAdvance(name), option.rect.height());
+    painter->setFont(font);
+    painter->setPen(colour);
+    painter->drawText(words, Qt::AlignLeft | Qt::AlignVCenter, name);
+
+    const bool open = view_->isExpanded(index);
+    painter->drawPixmap(QPointF(words.right() + 4, option.rect.top() + (option.rect.height() - kGlyph) / 2.0),
+                        chevron(open, colour, ratio));
+    painter->restore();
+}
+
 void ChannelItemDelegate::paintThreadPill(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index,
                                           qreal lineEnd, int gap) const {
     // Its name as far from the line as a channel's is from its glyph; drawn here, since the
@@ -236,10 +276,10 @@ void ChannelItemDelegate::initStyleOption(QStyleOptionViewItem* option, const QM
     // A thread has no glyph: the line to its channel says what it is.
     if (thread) return;
 
-    const QPixmap glyph = category ? chevron(view_ && view_->isExpanded(index), glyphColour(*option), ratio)
-                                   : typeGlyph(type, kChannelGlyph, glyphColour(*option), ratio);
-    option->icon = QIcon(glyph);
-    const int edge = category ? kGlyph : kChannelGlyph;
-    option->decorationSize = QSize(edge, edge);
+    // A category draws its own chevron, after its name: see paintCategory().
+    if (category) return;
+
+    option->icon = QIcon(typeGlyph(type, kChannelGlyph, glyphColour(*option), ratio));
+    option->decorationSize = QSize(kChannelGlyph, kChannelGlyph);
     option->features |= QStyleOptionViewItem::HasDecoration;
 }

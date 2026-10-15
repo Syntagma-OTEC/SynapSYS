@@ -125,14 +125,14 @@ private slots:
 
     void everyoneIsListedAsTheModelHasThem() {
         QCOMPARE(shown(), (QStringList{ "mira", "rita", "ada", "sam", "kai", "ren" }));
-        QCOMPARE(headings(), (QStringList{ "Staff - 2", online() + " - 2", offline() + " - 2" }));
+        QCOMPARE(headings(), (QStringList{ "Staff — 2", online() + " — 2", offline() + " — 2" }));
     }
 
     void onlyViewersAreListedAndCounted() {
         proxy_->setFilter(filter(Filter::Mode::Viewers, { 1, 2 }));
 
         QCOMPARE(shown(), (QStringList{ "mira", "rita" }));
-        QCOMPARE(headings(), (QStringList{ "Staff - 2" }));
+        QCOMPARE(headings(), (QStringList{ "Staff — 2" }));
 
         // Groups left empty stay in the model, and say no count.
         QCOMPARE(proxy_->rowCount(), 3);
@@ -143,7 +143,7 @@ private slots:
         proxy_->setFilter(filter(Filter::Mode::Hidden, { 3, 5 }));
 
         QCOMPARE(shown(), (QStringList{ "mira", "rita", "ada", "kai" }));
-        QCOMPARE(headings(), (QStringList{ "Staff - 2", online() + " - 1", offline() + " - 1" }));
+        QCOMPARE(headings(), (QStringList{ "Staff — 2", online() + " — 1", offline() + " — 1" }));
     }
 
     void backToEveryone() {
@@ -151,7 +151,7 @@ private slots:
         proxy_->setFilter({});
 
         QCOMPARE(shown().size(), 6);
-        QCOMPARE(headings(), (QStringList{ "Staff - 2", online() + " - 2", offline() + " - 2" }));
+        QCOMPARE(headings(), (QStringList{ "Staff — 2", online() + " — 2", offline() + " — 2" }));
     }
 
     void theHeadingsFollowTheirGroupsCount() {
@@ -160,7 +160,7 @@ private slots:
 
         proxy_->setFilter(filter(Filter::Mode::Viewers, { 1, 3 }));
         QVERIFY(!changed.isEmpty());
-        QCOMPARE(headings(), (QStringList{ "Staff - 1", online() + " - 1" }));
+        QCOMPARE(headings(), (QStringList{ "Staff — 1", online() + " — 1" }));
     }
 
     void someoneNewIsShownOnlyWhereNotListedAsSeeing() {
@@ -168,12 +168,12 @@ private slots:
         proxy_->setFilter(filter(Filter::Mode::Hidden, { 3 }));
         model_->updateFromJson(roster({ member(7, "tom") }));
         QVERIFY(shown().contains("tom"));
-        QCOMPARE(headings(), (QStringList{ "Staff - 2", online() + " - 2", offline() + " - 2" }));
+        QCOMPARE(headings(), (QStringList{ "Staff — 2", online() + " — 2", offline() + " — 2" }));
 
         // Only some: not one of them until the server says so.
         proxy_->setFilter(filter(Filter::Mode::Viewers, { 1, 3 }));
         QVERIFY(!shown().contains("tom"));
-        QCOMPARE(headings(), (QStringList{ "Staff - 1", online() + " - 1" }));
+        QCOMPARE(headings(), (QStringList{ "Staff — 1", online() + " — 1" }));
     }
 
     void theModelStillKnowsEveryone() {
@@ -234,7 +234,7 @@ private slots:
         expected["activeUsers"] = connected;
         expected["inactiveUsers"] = away;
         QCOMPARE(layoutOf(*model_), freshLayout(expected));
-        QCOMPARE(headings(), (QStringList{ "Staff - 2", online() + " - 1", offline() + " - 3" }));
+        QCOMPARE(headings(), (QStringList{ "Staff — 2", online() + " — 1", offline() + " — 3" }));
     }
 
     void aRenameSortsTheMemberAgainAndTheIndexFollows() {
@@ -309,7 +309,7 @@ private slots:
         model_->retranslate();
         QCOMPARE(online(), UsersTreeModel::tr("label.groupOnline"));
         QCOMPARE(offline(), UsersTreeModel::tr("label.groupOffline"));
-        QCOMPARE(model_->item(1)->text(), online() + " - 2");
+        QCOMPARE(model_->item(1)->text(), online() + " — 2");
         QCOMPARE(model_->item(0)->data(UsersTreeModel::GroupNameRole).toString(), QString("Staff"));
     }
 

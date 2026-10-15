@@ -1,4 +1,5 @@
 #include "UiMessageDelegate.h"
+#include "src/ui/components/elements/MemberCard/RolePill.h"
 #include "src/theme/DisplayPrefs.h"
 #include "src/utils/TextSanitize.h"
 #include "src/ui/components/elements/Attachments/VideoPlayer.h"
@@ -3127,23 +3128,16 @@ void UiMessageDelegate::paintPost(QPainter* painter, const QStyleOptionViewItem&
     painter->setPen(roleColour.isValid() ? roleColour : option.palette.text().color());
     painter->drawText(g.name, shownName);
 
+    // Their role as a member card shows it, in the name's own size, centred on the name's line.
     const QString role = index.data(UiMessageModel::AuthorRoleRole).toString();
     if (!role.isEmpty()) {
-        QFont tagFont = small;
-        tagFont.setBold(true);
-        const QFontMetrics tm(tagFont);
+        QFont chipFont = option.font;
+        chipFont.setWeight(QFont::Medium);
         const QFontMetrics bm(bold);
-        const QRect tag(g.name.x() + bm.horizontalAdvance(shownName) + 8, g.name.y() - bm.ascent() + (bm.height() - tm.height() - 2) / 2,
-                        tm.horizontalAdvance(role) + 12, tm.height() + 2);
-        QColor tagInk = roleColour.isValid() ? roleColour : colors.color(QStringLiteral("text-muted"));
-        QColor tagFill = tagInk;
-        tagFill.setAlpha(40);
-        painter->setPen(Qt::NoPen);
-        painter->setBrush(tagFill);
-        painter->drawRoundedRect(tag, 4, 4);
-        painter->setFont(tagFont);
-        painter->setPen(tagInk);
-        painter->drawText(tag, Qt::AlignCenter, role);
+        const QSize chip = RolePill::chipSize(role, chipFont);
+        const qreal middle = g.name.y() - bm.ascent() + bm.height() / 2.0;
+        const QRectF tag(g.name.x() + bm.horizontalAdvance(shownName) + 8, middle - chip.height() / 2.0, chip.width(), chip.height());
+        RolePill::paintChip(painter, tag, role, roleColour, chipFont, option.palette.text().color());
     }
 
     QStringList when{ index.data(UiMessageModel::TimestampRole).toString() };

@@ -22,6 +22,8 @@
 #include <QClipboard>
 #include <QDateTime>
 #include <QHBoxLayout>
+#include <QFrame>
+#include <QGridLayout>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListView>
@@ -110,6 +112,13 @@ namespace {
         return l;
     }
 
+    /** @brief One card of the details: a framed panel. */
+    QFrame* panel(QWidget* parent) {
+        auto* frame = new QFrame(parent);
+        frame->setObjectName(QStringLiteral("memberPanel"));
+        return frame;
+    }
+
     QPushButton* actionButton(const QString& text, QWidget* parent, const char* cls = "secondary") {
         auto* b = new QPushButton(text, parent);
         b->setProperty("class", cls);
@@ -132,8 +141,12 @@ MembersSection::MembersSection(AdminUserModel* model, synapsys::session::ClientS
     auto* root = new QHBoxLayout(this);
     root->setContentsMargins(0, 0, 0, 0);
     root->setSpacing(12);
-    root->addWidget(buildListPane(), 5);
-    root->addWidget(buildDetailPane(), 6);
+    // The list as wide as a name and a role need; the details take the rest.
+    QWidget* listPane = buildListPane();
+    listPane->setMinimumWidth(280);
+    listPane->setMaximumWidth(380);
+    root->addWidget(listPane, 1);
+    root->addWidget(buildDetailPane(), 2);
 
     // A new role list resets the model; the member being looked at stays selected.
     connect(proxy_, &QAbstractItemModel::modelAboutToBeReset, this, [this] { restoringSelection_ = true; });
@@ -240,6 +253,7 @@ QWidget* MembersSection::buildDetailPane() {
     frame->setObjectName("memberDetail");
     frame->setAttribute(Qt::WA_StyledBackground, true);
     auto* frameLayout = new QVBoxLayout(frame);
+    frameLayout->setContentsMargins(0, 0, 0, 0);
 
     // As large as the page it shows.
     detailPages_ = new synapsys::ui::CurrentPageStack(frame);
@@ -252,71 +266,92 @@ QWidget* MembersSection::buildDetailPane() {
     empty->setObjectName("memberEmpty");
     detailPages_->addWidget(empty);
 
+    // The member, in cards: who they are, the facts, then what may be done, the danger zone last.
     auto* page = new QWidget(detailPages_);
     page->setObjectName("memberDetailPage");
-    auto* v = new QVBoxLayout(page);
-    v->setContentsMargins(8, 8, 8, 8);
-    v->setSpacing(6);
+    auto* outer = new QHBoxLayout(page);
+    outer->setContentsMargins(0, 0, 0, 0);
+    auto* cards = new QWidget(page);
+    cards->setObjectName("memberDetailPage");
+    cards->setMaximumWidth(kMaxDetailWidth);
+    outer->addWidget(cards, 1);
+    outer->addStretch(0);
+    auto* v = new QVBoxLayout(cards);
+    v->setContentsMargins(0, 0, 0, 0);
+    v->setSpacing(10);
 
-    auto* header = new QHBoxLayout;
+    // Who: the picture, the name, and under it the username and whether they are here.
+    auto* headerCard = panel(cards);
+    auto* header = new QHBoxLayout(headerCard);
+    header->setContentsMargins(14, 14, 14, 14);
     header->setSpacing(14);
-    avatar_ = new QLabel(page);
+    avatar_ = new QLabel(headerCard);
     avatar_->setFixedSize(64, 64);
     header->addWidget(avatar_);
 
     auto* nameCol = new QVBoxLayout;
     nameCol->setSpacing(4);
 
-    // Names, role names and account ids are other people's text: plain, never markup.
-    name_ = synapsys::ui::plainLabel(new QLabel(page));
+    // Names and account ids are other people's text: plain, never markup.
+    name_ = synapsys::ui::plainLabel(new QLabel(headerCard));
     QFont nameFont = name_->font();
     nameFont.setPointSizeF(nameFont.pointSizeF() * 1.35);
     nameFont.setBold(true);
     name_->setFont(nameFont);
 
-    // The username under a display name, as on a member card.
-    handle_ = synapsys::ui::plainLabel(new QLabel(page));
-    handle_->setObjectName("memberCardHandle");
-
-    rolePill_ = synapsys::ui::plainLabel(new QLabel(page));
-    rolePill_->setObjectName("memberRolePill");
+    status_ = synapsys::ui::plainLabel(new QLabel(headerCard));
+    status_->setObjectName("memberCardHandle");
+    status_->setWordWrap(true);
 
     nameCol->addStretch(1);
     nameCol->addWidget(name_);
-    nameCol->addWidget(handle_);
-    nameCol->addWidget(rolePill_, 0, Qt::AlignLeft);
+    nameCol->addWidget(status_);
     nameCol->addStretch(1);
     header->addLayout(nameCol, 1);
-    v->addLayout(header);
-    v->addSpacing(6);
+    v->addWidget(headerCard);
 
-    joined_ = new QLabel(page);
-    status_ = new QLabel(page);
-    v->addWidget(joined_);
-    v->addWidget(status_);
+    // The facts, two to a row: when they joined and their user id, then the account id across.
+    auto* factsCard = panel(cards);
+    auto* facts = new QGridLayout(factsCard);
+    facts->setContentsMargins(14, 10, 14, 12);
+    facts->setHorizontalSpacing(24);
+    facts->setVerticalSpacing(8);
+
+    joinedBlock_ = new QWidget(factsCard);
+    joinedBlock_->setObjectName("memberFact");
+    auto* joinedColumn = new QVBoxLayout(joinedBlock_);
+    joinedColumn->setContentsMargins(0, 0, 0, 0);
+    joinedColumn->setSpacing(2);
+    joinedColumn->addWidget(sectionLabel(tr("label.joined"), joinedBlock_));
+    joined_ = new QLabel(joinedBlock_);
+    joinedColumn->addWidget(joined_);
+    facts->addWidget(joinedBlock_, 0, 0, Qt::AlignTop);
 
     // The user id, for whoever may open this page; the account id only with
     // View Account IDs, as the server redacts it for everyone else.
     QWidget* userRow = idBlock(tr("label.userId"), tr("tooltip.copyUserId"), &userId_, [this] {
         const AdminUserEntry* e = selectedEntry();
         return e ? QString::number(e->userId) : QString();
-    }, page);
+    }, factsCard);
     userRow->setObjectName("memberUserRow");
-    v->addWidget(userRow);
+    facts->addWidget(userRow, 0, 1, Qt::AlignTop);
 
     accountRow_ = idBlock(tr("label.accountId"), tr("tooltip.copyAccountId"), &accountId_, [this] {
         const AdminUserEntry* e = selectedEntry();
         return e ? e->accountId : QString();
-    }, page);
+    }, factsCard);
     accountRow_->setObjectName("memberAccountRow");
-    v->addWidget(accountRow_);
+    facts->addWidget(accountRow_, 1, 0, 1, 2, Qt::AlignTop);
+    facts->setColumnStretch(0, 1);
+    facts->setColumnStretch(1, 1);
+    v->addWidget(factsCard);
 
     // Roles: the ones the member holds as chips under their dividers, as a
     // member card shows them, and a "+" for the ones the actor may hand out.
-    roleSection_ = new QWidget(page);
-    roleSection_->setObjectName("memberRoleSection");
+    roleSection_ = panel(cards);
     auto* roleLayout = new QVBoxLayout(roleSection_);
-    roleLayout->setContentsMargins(0, 10, 0, 0);
+    roleLayout->setContentsMargins(14, 10, 14, 12);
+    roleLayout->setSpacing(8);
     roleLayout->addWidget(sectionLabel(tr("label.sectionRoles"), roleSection_));
 
     roleChips_ = new QWidget(roleSection_);
@@ -327,10 +362,10 @@ QWidget* MembersSection::buildDetailPane() {
     roleLayout->addWidget(roleChips_);
     v->addWidget(roleSection_);
 
-    modSection_ = new QWidget(page);
-    modSection_->setObjectName("memberModerationSection");
+    modSection_ = panel(cards);
     auto* modLayout = new QVBoxLayout(modSection_);
-    modLayout->setContentsMargins(0, 10, 0, 0);
+    modLayout->setContentsMargins(14, 10, 14, 12);
+    modLayout->setSpacing(8);
     modLayout->addWidget(sectionLabel(tr("label.sectionModeration"), modSection_));
 
     auto* modButtons = new QHBoxLayout;
@@ -350,10 +385,10 @@ QWidget* MembersSection::buildDetailPane() {
     v->addWidget(modSection_);
 
     // Deleting an account stands apart from everything else, as it cannot be undone.
-    dangerSection_ = new QWidget(page);
-    dangerSection_->setObjectName("memberDangerSection");
+    dangerSection_ = panel(cards);
     auto* dangerLayout = new QVBoxLayout(dangerSection_);
-    dangerLayout->setContentsMargins(0, 10, 0, 0);
+    dangerLayout->setContentsMargins(14, 10, 14, 12);
+    dangerLayout->setSpacing(8);
     dangerLayout->addWidget(sectionLabel(tr("label.sectionDanger"), dangerSection_, true));
 
     auto* dangerButtons = new QHBoxLayout;
@@ -637,37 +672,22 @@ void MembersSection::refreshDetail() {
     detailPages_->setCurrentIndex(e ? 1 : 0);
     if (!e) return;
 
-    const QPalette pal = palette();
     refreshAvatar();
 
     const QString shown = e->displayName.isEmpty() ? e->username : e->displayName;
     name_->setText(shown + (e->userId == currentUserId_ ? QStringLiteral("  ") + tr("label.you") : QString()));
-    handle_->setText(e->username);
-    handle_->setVisible(!e->displayName.isEmpty());
 
-    const RoleDef top = model_->topRoleOf(e->roles);
-    const MemberItemDelegate::Pill pill = MemberItemDelegate::pillFor(model_->colorFor(e->roles), pal);
-    rolePill_->setText(MemberItemDelegate::roleName(top));
-    // Set only when it differs: each one re-polishes the label.
-    const QString pillStyle = QStringLiteral("QLabel { background: rgba(%1,%2,%3,%4); color: %5; border-radius: 9px;"
-                                             " padding: 2px 10px; font-weight: bold; }")
-        .arg(pill.fill.red()).arg(pill.fill.green()).arg(pill.fill.blue()).arg(pill.fill.alpha())
-        .arg(pill.text.name());
-    if (pillStyle != rolePillStyle_) {
-        rolePillStyle_ = pillStyle;
-        rolePill_->setStyleSheet(pillStyle);
-    }
-
-    joined_->setText(e->createdAt.isValid()
-        ? tr("label.joinedOn").arg(DateTimeFormat::instance().formatDate(e->createdAt.toLocalTime().date()))
-        : QString());
-    joined_->setVisible(e->createdAt.isValid());
-    status_->setText(e->banned ? tr("label.statusBanned") : e->online ? tr("label.statusOnlineNow") : tr("label.statusOffline"));
+    // Under the name: the username where a display name stands above it, and whether they are here.
+    QString status = e->banned ? tr("label.statusBanned") : e->online ? tr("label.statusOnlineNow") : tr("label.statusOffline");
 
     // A time-out in force, and how long it has left.
     const qint64 timeoutLeft = e->timedOutUntil - QDateTime::currentMSecsSinceEpoch();
     const bool timedOut = !e->banned && timeoutLeft > 0;
-    if (timedOut) status_->setText(status_->text() + QStringLiteral(" · ") + tr("label.statusTimedOut").arg(leftText(timeoutLeft)));
+    if (timedOut) status += QStringLiteral(" · ") + tr("label.statusTimedOut").arg(leftText(timeoutLeft));
+    status_->setText(e->displayName.isEmpty() ? status : e->username + QStringLiteral(" · ") + status);
+
+    joined_->setText(e->createdAt.isValid() ? DateTimeFormat::instance().formatDate(e->createdAt.toLocalTime().date()) : QString());
+    joinedBlock_->setVisible(e->createdAt.isValid());
 
     userId_->setText(QString::number(e->userId));
     accountRow_->setVisible(session_->can(ViewAccountIds) && !e->accountId.isEmpty());

@@ -1,4 +1,5 @@
 #include "ChannelsSection.h"
+#include "src/ui/Icons.h"
 #include "ui_channelsSection.h"
 #include "ChannelPermissionsPane.h"
 #include "ChannelModerationEditor.h"
@@ -20,7 +21,6 @@
 #include <QLabel>
 #include <QMessageBox>
 #include <QPainter>
-#include <QPainterPath>
 #include <QPushButton>
 #include <QStackedWidget>
 #include <QTimer>
@@ -99,29 +99,13 @@ namespace {
             }
             if (!priv) return;
 
-            // The wireframe's lock, on its 24-unit grid: a body, and the shackle over it.
-            constexpr qreal kSize = 12;
-            const QRectF box(option.rect.right() - 10 - kSize, option.rect.center().y() - kSize / 2 + 0.5, kSize, kSize);
-            QPainterPath lock;
-            lock.addRect(6, 11, 12, 9);
-            lock.moveTo(8.5, 11);
-            lock.lineTo(8.5, 8);
-            lock.arcTo(QRectF(8.5, 4.5, 7, 7), 180, -180);
-            lock.lineTo(15.5, 11);
-
-            QTransform scale;
-            scale.translate(box.left(), box.top());
-            scale.scale(kSize / 24.0, kSize / 24.0);
-
+            // The lock of a private one.
+            constexpr int kSize = 12;
             QColor ink = option.palette.text().color();
             ink.setAlpha(150);
-
-            painter->save();
-            painter->setRenderHint(QPainter::Antialiasing, true);
-            painter->setPen(QPen(ink, 1.4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-            painter->setBrush(Qt::NoBrush);
-            painter->drawPath(scale.map(lock));
-            painter->restore();
+            const qreal ratio = painter->device() ? painter->device()->devicePixelRatioF() : 1.0;
+            painter->drawPixmap(QPointF(option.rect.right() - 10 - kSize, option.rect.center().y() - kSize / 2.0 + 0.5),
+                                synapsys::ui::iconPixmap(u"lock", kSize, ink, ratio));
         }
     };
 }
@@ -318,6 +302,8 @@ ChannelsSection::ChannelsSection(QStandardItemModel *sourceModelPtr, synapsys::s
     ui->tree->setModel(workingModel);
     // The row being edited is marked, whichever kind it is.
     ui->tree->setHighlightsCurrent(true);
+    // A click picks a category to edit; a double-click folds it.
+    ui->tree->setFoldsOnDoubleClick(true);
     ui->tree->setHeaderHidden(true);
     ui->tree->setIndentation(0);
     ui->tree->expandAll();

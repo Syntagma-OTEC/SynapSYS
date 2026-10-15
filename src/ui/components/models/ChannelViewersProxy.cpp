@@ -37,7 +37,7 @@ QVariant ChannelViewersProxy::data(const QModelIndex& index, int role) const {
     // As the model writes it, with the count of those shown here.
     const QString name = FilterProxyModel::data(index, UsersTreeModel::GroupNameRole).toString();
     const int shown = rowCount(index);
-    return shown > 0 ? QStringLiteral("%1 - %2").arg(name, QString::number(shown)) : name;
+    return shown > 0 ? QStringLiteral("%1 — %2").arg(name, QString::number(shown)) : name;
 }
 
 bool ChannelViewersProxy::filterAcceptsRow(int sourceRow, const QModelIndex& sourceParent) const {

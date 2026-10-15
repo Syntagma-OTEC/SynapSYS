@@ -1183,7 +1183,13 @@ QListView#memberList {
     padding: 4px;
 }
 
+/* The member's details: cards on the page, no frame around them. */
 QWidget#memberDetail {
+    background-color: transparent;
+    border: none;
+}
+
+QFrame#memberPanel {
     background-color: @bg-panel@;
     border: 1px solid @border@;
     border-radius: 8px;
@@ -2576,6 +2582,8 @@ QPushButton#formScaleButton:checked {
 QStackedWidget#memberDetailPages,
 QWidget#memberDetailPage,
 QWidget#memberDetailPage QLabel,
+QFrame#memberPanel QLabel,
+QWidget#memberFact,
 QWidget#memberUserRow,
 QWidget#memberAccountRow,
 QWidget#memberRoleSection,
@@ -2944,6 +2952,7 @@ QWidget#reflexTopActions,
 QWidget#reflexHeaderPart,
 QWidget#pictureField,
 QWidget#bannerField,
+QLabel#pictureSpec,
 QWidget#reflexAdds {
     background: transparent;
 }
@@ -4113,4 +4122,11 @@ QLabel#keyCap {
 QLabel#shortcutsHint {
     color: @text-faint@;
     font-size: 12px;
+}
+
+/* The kinds and size a profile picture or banner may have: once, in fine print, under both. */
+QLabel#pictureSpec {
+    color: @text-faint@;
+    font-size: 11px;
+    padding-top: 4px;
 }
