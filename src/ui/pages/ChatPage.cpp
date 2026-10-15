@@ -9,6 +9,7 @@
 #include "src/ui/components/elements/ModerationNotice/ModerationNotice.h"
 #include "src/ui/components/elements/ChannelViews/ChannelPlaceholder.h"
 #include "src/ui/components/elements/Search/SearchPanel.h"
+#include "src/ui/components/elements/Inbox/InboxPanel.h"
 #include "src/ui/components/elements/Sidebar/PanelButton.h"
 #include "src/ui/components/elements/Sidebar/SelfPanel.h"
 #include "src/ui/components/elements/Sidebar/ServerHeader.h"
@@ -204,8 +205,12 @@ void ChatPage::buildSearch() {
     threadPanel_ = new ThreadPanel(rightPages_);
     threadPanel_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Expanding);
 
+    inboxPanel_ = new InboxPanel(rightPages_);
+    inboxPanel_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Expanding);
+
     rightPages_->addWidget(ui_->usrTreeView);
     rightPages_->addWidget(searchPanel_);
+    rightPages_->addWidget(inboxPanel_);
     rightPages_->addWidget(threadPanel_);
     rightColumn_->column()->addWidget(rightPages_, 1);
 }
@@ -218,12 +223,27 @@ void ChatPage::showRight(QWidget* page) {
 }
 
 void ChatPage::showSearch(bool shown) {
+    // Closing what is not up leaves what is: the inbox stays when the search is put away behind it.
+    if (!shown && !isSearchShown()) return;
     showRight(shown ? static_cast<QWidget*>(searchPanel_)
                     : threadShown_ && !threadInMiddle_ ? static_cast<QWidget*>(threadPanel_)
                     : sidePanel_ ? sidePanel_ : ui_->usrTreeView);
 
     // Asked for: with the column folded away, it opens over the middle to show it.
     if (shown && columns_) columns_->open(synapsys::ui::ChatColumns::Side::Right);
+}
+
+void ChatPage::showInbox(bool shown) {
+    if (!shown && !isInboxShown()) return;
+    showRight(shown ? static_cast<QWidget*>(inboxPanel_)
+                    : threadShown_ && !threadInMiddle_ ? static_cast<QWidget*>(threadPanel_)
+                    : sidePanel_ ? sidePanel_ : ui_->usrTreeView);
+
+    if (shown && columns_) columns_->open(synapsys::ui::ChatColumns::Side::Right);
+}
+
+bool ChatPage::isInboxShown() const {
+    return rightPages_->currentWidget() == inboxPanel_;
 }
 
 void ChatPage::showThread(bool shown) {
@@ -237,9 +257,9 @@ void ChatPage::showThread(bool shown) {
         return;
     }
 
-    // Opened, it comes over the search; closed, the search stays if it is up.
+    // Opened, it comes over the search or the inbox; closed, either stays if it is up.
     if (shown) showRight(threadPanel_);
-    else if (!isSearchShown()) showRight(sidePanel_ ? sidePanel_ : ui_->usrTreeView);
+    else if (!isSearchShown() && !isInboxShown()) showRight(sidePanel_ ? sidePanel_ : ui_->usrTreeView);
 
     // Opened with the column folded away, it is shown over the middle.
     if (shown && columns_) columns_->open(synapsys::ui::ChatColumns::Side::Right);
@@ -272,8 +292,9 @@ void ChatPage::addSidePanel(QWidget* panel) {
 void ChatPage::setSidePanel(QWidget* panel) {
     if (panel == sidePanel_) return;
     sidePanel_ = panel;
-    // Under the search and a thread beside the channel, when either is up.
-    if (!isSearchShown() && !(threadShown_ && !threadInMiddle_)) showRight(sidePanel_ ? sidePanel_ : ui_->usrTreeView);
+    // Under the search, the inbox and a thread beside the channel, when any is up.
+    if (!isSearchShown() && !isInboxShown() && !(threadShown_ && !threadInMiddle_))
+        showRight(sidePanel_ ? sidePanel_ : ui_->usrTreeView);
 }
 
 bool ChatPage::isSearchShown() const {
@@ -305,6 +326,7 @@ void ChatPage::buildControls() {
     pinsButton_->setEnabled(false);
     threadsButton_ = addControl(QStringLiteral(":/icons/assets/icons/thread.svg"), QStringLiteral("threadsButton"));
     threadsButton_->setEnabled(false);
+    inboxButton_ = static_cast<PanelButton*>(addControl(QStringLiteral(":/icons/assets/icons/inbox.svg"), QStringLiteral("inboxButton")));
 
     retranslateControls();
     rightColumn_->column()->addWidget(card);
@@ -325,6 +347,8 @@ void ChatPage::retranslateControls() {
     pinsButton_->setAccessibleName(tr("tooltip.pinnedMessages"));
     threadsButton_->setToolTip(tr("tooltip.threads"));
     threadsButton_->setAccessibleName(tr("tooltip.threads"));
+    inboxButton_->setToolTip(tr("tooltip.inbox"));
+    inboxButton_->setAccessibleName(tr("tooltip.inbox"));
 }
 
 ChatPage::~ChatPage() {

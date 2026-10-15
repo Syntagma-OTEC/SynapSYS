@@ -6,6 +6,8 @@
 #include <QPainter>
 #include <QSvgRenderer>
 
+#include <algorithm>
+
 namespace {
     /** @brief The button, and the glyph in it. */
     constexpr int kButton = 28;
@@ -54,4 +56,35 @@ void PanelButton::refreshIcon() {
     icon.addPixmap(glyph(svg_, colors.color("text-muted"), devicePixelRatioF()), QIcon::Normal);
     icon.addPixmap(glyph(svg_, colors.color(hoverRole_), devicePixelRatioF()), QIcon::Active);
     setIcon(icon);
+}
+
+void PanelButton::setBadge(int count) {
+    count = std::max(0, count);
+    if (count == badge_) return;
+    badge_ = count;
+    update();
+}
+
+void PanelButton::paintEvent(QPaintEvent* event) {
+    QToolButton::paintEvent(event);
+    if (badge_ <= 0) return;
+
+    // Over the glyph's top right, inside the button: nothing outside it is painted.
+    QFont font = this->font();
+    font.setPixelSize(9);
+    font.setBold(true);
+    const QString text = badge_ > 99 ? QStringLiteral("99+") : QString::number(badge_);
+    const int h = 13;
+    const int w = std::max(h, QFontMetrics(font).horizontalAdvance(text) + 6);
+    const QRectF pill(width() - w, 0, w, h);
+
+    const QColor fill = synapsys::theme::ThemeColors::instance().color(QStringLiteral("danger"));
+    QPainter painter(this);
+    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(fill.isValid() ? fill : QColor(210, 60, 65));
+    painter.drawRoundedRect(pill, h / 2.0, h / 2.0);
+    painter.setFont(font);
+    painter.setPen(Qt::white);
+    painter.drawText(pill, Qt::AlignCenter, text);
 }

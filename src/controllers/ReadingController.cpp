@@ -216,6 +216,11 @@ bool ReadingController::eventFilter(QObject* watched, QEvent* event) {
 }
 
 void ReadingController::fillChannelMenu(synapsys::ui::Menu& menu, const QModelIndex& index) {
+    fillReadingEntries(menu, index);
+    if (channelMenuTail_) channelMenuTail_(menu, index);
+}
+
+void ReadingController::fillReadingEntries(synapsys::ui::Menu& menu, const QModelIndex& index) {
     using synapsys::ui::menuIcon;
     const bool category = !index.parent().isValid();
     const QStringList channels = category ? channelsOf(index) : QStringList{ idOf(index) };

@@ -1,4 +1,5 @@
 #include "AppController.h"
+#include "src/ui/pages/NotificationsSection.h"
 #include "src/ui/pages/PrivacySection.h"
 #include <QPointer>
 #include "src/theme/DisplayPrefs.h"
@@ -24,6 +25,7 @@
 #include "src/network/DmHistoryStore.h"
 #include "src/network/GifFavorites.h"
 #include "src/network/FavouriteChannels.h"
+#include "src/network/NotifySettings.h"
 #include "src/network/BlockedUsers.h"
 #include "src/network/MemberNotes.h"
 #include "src/network/KnownAccounts.h"
@@ -89,6 +91,8 @@ AppController::AppController(
     readingController_ = new ReadingController(uiController->chatPage(), uiController, channelUnreadController_, session_,
                                                [this](const QString& id) { openChannel(id); }, this);
     notificationController_ = new NotificationController(mainWindow, uiController, messageController, session_, this);
+    notifyController_       = new NotifyController(uiController->chatPage(), ui->dmConversationsView, uiController,
+                                                   readingController_, session_, this);
     presenceController_     = new PresenceController(messageController, socketManager, session_, this);
 
     dmIdentityController_ = new DmIdentityController(session_, messageController, socketManager, this);
@@ -256,6 +260,7 @@ void AppController::connectSignals() {
         // Favourite GIFs are sealed under the same key as DM history.
         network::GifFavorites::instance().open(session_->dmAccountId(), session_->dmMasterKey());
         network::FavouriteChannels::instance().open(session_->dmAccountId(), session_->dmMasterKey());
+        network::NotifySettings::instance().open(session_->dmAccountId(), session_->dmMasterKey());
         network::MemberNotes::instance().open(session_->dmAccountId(), session_->dmMasterKey());
     });
 
@@ -466,6 +471,9 @@ void AppController::connectSignals() {
     searchController_ = new SearchController(uiController->chatPage(), uiController, messageController, socketManager,
                                              session_, channelController_, this);
     searchController_->connectSignals();
+    inboxController_ = new InboxController(uiController->chatPage(), uiController, messageController, socketManager, session_,
+                                           channelController_, notificationController_, this);
+    inboxController_->connectSignals();
 
     reactionController_ = new ReactionController(mainWindow, uiController, messageController, socketManager, session_,
                                                  dmMessageController_, prompts_, this);
@@ -550,6 +558,7 @@ void AppController::connectSignals() {
     connect(uiController, &UiController::picturesNeeded, messageController, &MessageController::requestPictures);
 
     connect(searchController_, &SearchController::threadMessageRequested, threadController_, &ThreadController::openAt);
+    connect(inboxController_, &InboxController::threadMessageRequested, threadController_, &ThreadController::openAt);
 
     // Reactions in the thread go the same way as in its channel.
     auto* threadDelegate = static_cast<UiMessageDelegate*>(uiController->chatPage()->threadPanel()->view()->itemDelegate());
@@ -571,6 +580,7 @@ void AppController::connectSignals() {
 
     composerController_->connectSignals();
     readingController_->connectSignals(composerController_);
+    notifyController_->connectSignals();
     connect(uiController, &UiController::shortcutsRequested, readingController_, &ReadingController::openShortcuts);
     threadComposer_->connectSignals();
 
@@ -619,6 +629,7 @@ void AppController::disconnectFromServer() {
     synapsys::utils::AttachmentFiles::instance().clear();
     network::GifFavorites::instance().close();
     network::FavouriteChannels::instance().close();
+    network::NotifySettings::instance().close();
     network::MemberNotes::instance().close();
     network::BlockedUsers::instance().clear();
     uiController->getMessageModel()->clear();
@@ -678,6 +689,21 @@ void AppController::onChangeProfileTriggered() {
         person.username = at.data(UsersTreeModel::UsernameRole).toString();
         person.avatarBase64 = at.data(UsersTreeModel::AvatarBase64Role).toString();
         return person;
+    });
+    // The muted list by the names the chat knows: a channel's, a category's, a person's.
+    page->notifications()->setNames([this](network::NotifySettings::Kind kind, const QString& id) -> QString {
+        const quint64 number = id.toULongLong();
+        if (kind == network::NotifySettings::Kind::Dm) {
+            const UsersTreeModel* members = uiController->getUsersTreeModel();
+            return members ? members->shownNameOf(number) : QString();
+        }
+        if (kind == network::NotifySettings::Kind::Category) {
+            const QStandardItemModel* channels = uiController->getChannelModel();
+            for (int row = 0; channels && row < channels->rowCount(); ++row)
+                if (channels->item(row)->data(PersistentIdRole).toString() == id) return channels->item(row)->text();
+            return QString();
+        }
+        return QStringLiteral("#") + uiController->getMessageModel()->nameForChannelId(number);
     });
     connect(page->privacy(), &ui::PrivacySection::unblockRequested, uiController, [this](quint64 userId) {
         uiController->requestBlockChange(userId, false);

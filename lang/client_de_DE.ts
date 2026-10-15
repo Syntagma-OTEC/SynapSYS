@@ -971,7 +971,7 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         </message>
         <message>
             <source>label.notifyEnabled</source>
-            <translation>Desktop-Benachrichtigungen bei Erwähnungen und Antworten</translation>
+            <translation>Desktop-Benachrichtigungen anzeigen</translation>
         </message>
         <message>
             <source>label.notifyEveryone</source>
@@ -1136,6 +1136,10 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         <message>
             <source>label.tabPrivacy</source>
             <translation>Privatsphäre</translation>
+        </message>
+        <message>
+            <source>label.tabNotifications</source>
+            <translation>Benachrichtigungen</translation>
         </message>
     </context>
     <context>
@@ -3994,6 +3998,10 @@ In deiner E-Mail-App öffnen?</translation>
             <source>label.notificationPollReminderBody</source>
             <translation>Eine Terminumfrage</translation>
         </message>
+        <message>
+            <source>label.notificationNewMessage</source>
+            <translation>Neue Nachricht</translation>
+        </message>
     </context>
     <context>
         <name>DesktopNotifier</name>
@@ -5309,6 +5317,10 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>tooltip.threads</source>
             <translation>Threads</translation>
+        </message>
+        <message>
+            <source>tooltip.inbox</source>
+            <translation>Posteingang</translation>
         </message>
     </context>
     <context>
@@ -13707,6 +13719,360 @@ Erreicht unter %2</translation>
         <message>
             <source>button.unblock</source>
             <translation>Entblocken</translation>
+        </message>
+    </context>
+    <context>
+        <name>NotifyMenus</name>
+        <message>
+            <source>label.mute15Minutes</source>
+            <translation>15 Minuten</translation>
+        </message>
+        <message>
+            <source>label.mute1Hour</source>
+            <translation>1 Stunde</translation>
+        </message>
+        <message>
+            <source>label.mute8Hours</source>
+            <translation>8 Stunden</translation>
+        </message>
+        <message>
+            <source>label.mute24Hours</source>
+            <translation>24 Stunden</translation>
+        </message>
+        <message>
+            <source>label.muteForever</source>
+            <translation>Bis ich es wieder einschalte</translation>
+        </message>
+        <message>
+            <source>label.mutedForever</source>
+            <translation>Stumm, bis du es wieder einschaltest</translation>
+        </message>
+        <message>
+            <source>label.mutedUntil</source>
+            <translation>Stumm bis %1</translation>
+        </message>
+        <message>
+            <source>menu.muteDms</source>
+            <translation>Ihre Direktnachrichten stummschalten</translation>
+        </message>
+        <message>
+            <source>menu.unmuteDms</source>
+            <translation>Ihre Direktnachrichten wieder einschalten</translation>
+        </message>
+    </context>
+    <context>
+        <name>NotifyDialog</name>
+        <message>
+            <source>dialog.notify.titleChannel</source>
+            <translation>Benachrichtigungen für %1</translation>
+        </message>
+        <message>
+            <source>dialog.notify.titleCategory</source>
+            <translation>Benachrichtigungen für %1</translation>
+        </message>
+        <message>
+            <source>label.notifyCoversThreads</source>
+            <translation>Gilt auch für die Threads dieses Kanals.</translation>
+        </message>
+        <message>
+            <source>label.notifyCoversCategory</source>
+            <translation>Gilt für jeden Kanal darin, der der Kategorie folgt; Stummschalten gilt für alle.</translation>
+        </message>
+        <message>
+            <source>label.notifyMuteHeading</source>
+            <translation>STUMMSCHALTEN</translation>
+        </message>
+        <message>
+            <source>label.notMuted</source>
+            <translation>Nicht stumm</translation>
+        </message>
+        <message>
+            <source>label.notifyNotMutedNote</source>
+            <translation>Nicht stummgeschaltet.</translation>
+        </message>
+        <message>
+            <source>button.unmuteNow</source>
+            <translation>Jetzt wieder einschalten</translation>
+        </message>
+        <message>
+            <source>label.notifyLevelHeading</source>
+            <translation>WENN NICHT STUMM, BENACHRICHTIGE MICH BEI</translation>
+        </message>
+        <message>
+            <source>label.notifyLevelFollow</source>
+            <translation>Der Kategorie folgen</translation>
+        </message>
+        <message>
+            <source>label.notifyLevelDefaults</source>
+            <translation>Meine Standards verwenden</translation>
+        </message>
+        <message>
+            <source>label.notifyFollowDefaults</source>
+            <translation>Aus deinen Einstellungen: %1</translation>
+        </message>
+        <message>
+            <source>label.notifyFollowCategory</source>
+            <translation>%1: %2</translation>
+        </message>
+        <message>
+            <source>label.notifyLevelAll</source>
+            <translation>Allen Nachrichten</translation>
+        </message>
+        <message>
+            <source>label.notifyLevelAllNote</source>
+            <translation>Jede neue Nachricht hier</translation>
+        </message>
+        <message>
+            <source>label.notifyLevelMentions</source>
+            <translation>Nur @Erwähnungen</translation>
+        </message>
+        <message>
+            <source>label.notifyLevelMentionsNote</source>
+            <translation>Dein Name, deine Rollen und @everyone oder @here</translation>
+        </message>
+        <message>
+            <source>label.notifyLevelNothing</source>
+            <translation>Nichts</translation>
+        </message>
+        <message>
+            <source>label.notifyLevelNothingNote</source>
+            <translation>Von hier gar keine Benachrichtigungen</translation>
+        </message>
+        <message>
+            <source>label.notifyIgnoreEveryone</source>
+            <translation>@everyone und @here ignorieren</translation>
+        </message>
+        <message>
+            <source>label.notifyIgnoreEveryoneNote</source>
+            <translation>Hier zählen nur dein Name und deine Rollen.</translation>
+        </message>
+        <message>
+            <source>label.notifyDeviceOnly</source>
+            <translation>Nur auf diesem Gerät gespeichert.</translation>
+        </message>
+        <message>
+            <source>label.cancelButton</source>
+            <translation>Abbrechen</translation>
+        </message>
+        <message>
+            <source>button.done</source>
+            <translation>Fertig</translation>
+        </message>
+    </context>
+    <context>
+        <name>NotifyController</name>
+        <message>
+            <source>menu.notifications</source>
+            <translation>Benachrichtigungen …</translation>
+        </message>
+    </context>
+    <context>
+        <name>synapsys::ui::NotificationsSection</name>
+        <message>
+            <source>label.groupDesktop</source>
+            <translation>Desktop-Benachrichtigungen</translation>
+        </message>
+        <message>
+            <source>label.groupSounds</source>
+            <translation>Töne</translation>
+        </message>
+        <message>
+            <source>label.soundMentions</source>
+            <translation>Erwähnungen von dir und deinen Rollen</translation>
+        </message>
+        <message>
+            <source>label.soundMentionsNote</source>
+            <translation>In Kanälen und Threads, und Antworten in Forenbeiträgen, denen du folgst</translation>
+        </message>
+        <message>
+            <source>label.soundDms</source>
+            <translation>Direktnachrichten</translation>
+        </message>
+        <message>
+            <source>label.soundDmsNote</source>
+            <translation>Nicht für die Unterhaltung, die du offen hast</translation>
+        </message>
+        <message>
+            <source>label.soundReminders</source>
+            <translation>Erinnerungen</translation>
+        </message>
+        <message>
+            <source>label.soundRemindersNote</source>
+            <translation>Bald beginnende Termine, Verfügbarkeitsumfragen</translation>
+        </message>
+        <message>
+            <source>label.soundAssigned</source>
+            <translation>Dir zugewiesene Einträge</translation>
+        </message>
+        <message>
+            <source>label.soundAssignedNote</source>
+            <translation>In Listen</translation>
+        </message>
+        <message>
+            <source>label.soundAllMessages</source>
+            <translation>Jede Nachricht in Kanälen auf „Allen Nachrichten“</translation>
+        </message>
+        <message>
+            <source>label.soundAllMessagesNote</source>
+            <translation>Standardmäßig aus</translation>
+        </message>
+        <message>
+            <source>label.volume</source>
+            <translation>Lautstärke</translation>
+        </message>
+        <message>
+            <source>button.playSound</source>
+            <translation>Abspielen</translation>
+        </message>
+        <message>
+            <source>label.soundsNote</source>
+            <translation>Ein Ton, höchstens alle 2 Sekunden, damit ein belebter Kanal nicht zum Trommelwirbel wird. Er spielt auch, während das Fenster im Vordergrund ist, anders als Desktop-Benachrichtigungen, aber nie für das, was du gerade ansiehst. „Bitte nicht stören“ schaltet ihn stumm.</translation>
+        </message>
+        <message>
+            <source>label.groupMuted</source>
+            <translation>Stumm · %1</translation>
+        </message>
+        <message>
+            <source>label.mutedNote</source>
+            <translation>Alle Kanäle, Kategorien und Unterhaltungen, die du stummgeschaltet oder abweichend eingestellt hast, an einem Ort. Nur auf diesem Gerät gespeichert.</translation>
+        </message>
+        <message>
+            <source>label.mutedEmpty</source>
+            <translation>Nichts stummgeschaltet oder abweichend eingestellt. Rechtsklick auf einen Kanal oder eine Kategorie › Benachrichtigungen, oder auf eine Unterhaltung › Ihre Direktnachrichten stummschalten.</translation>
+        </message>
+        <message>
+            <source>label.mutedMore</source>
+            <translation>und %1 weitere</translation>
+        </message>
+        <message>
+            <source>label.setToAll</source>
+            <translation>Alle Nachrichten</translation>
+        </message>
+        <message>
+            <source>label.setToMentions</source>
+            <translation>Nur @Erwähnungen</translation>
+        </message>
+        <message>
+            <source>label.setToNothing</source>
+            <translation>Nichts</translation>
+        </message>
+        <message>
+            <source>label.setIgnoreEveryone</source>
+            <translation>Ignoriert @everyone und @here</translation>
+        </message>
+        <message>
+            <source>label.setAndIgnoreEveryone</source>
+            <translation>%1, ignoriert @everyone</translation>
+        </message>
+        <message>
+            <source>label.categoryDetail</source>
+            <translation>Kategorie · %1</translation>
+        </message>
+        <message>
+            <source>label.mutedUnknown</source>
+            <translation>Nicht auf diesem Server (%1)</translation>
+        </message>
+        <message>
+            <source>button.unmute</source>
+            <translation>Wieder einschalten</translation>
+        </message>
+        <message>
+            <source>button.reset</source>
+            <translation>Zurücksetzen</translation>
+        </message>
+    </context>
+    <context>
+        <name>InboxPanel</name>
+        <message>
+            <source>label.inbox</source>
+            <translation>Posteingang</translation>
+        </message>
+        <message>
+            <source>button.markAllRead</source>
+            <translation>Alle als gelesen markieren</translation>
+        </message>
+        <message>
+            <source>tooltip.closeInbox</source>
+            <translation>Posteingang schließen</translation>
+        </message>
+        <message>
+            <source>label.mentions</source>
+            <translation>Erwähnungen</translation>
+        </message>
+        <message>
+            <source>label.mentionsNew</source>
+            <translation>Erwähnungen · %1 neu</translation>
+        </message>
+        <message>
+            <source>chip.all</source>
+            <translation>Alle</translation>
+        </message>
+        <message>
+            <source>chip.you</source>
+            <translation>@du</translation>
+        </message>
+        <message>
+            <source>chip.roles</source>
+            <translation>Deine Rollen</translation>
+        </message>
+        <message>
+            <source>chip.everyone</source>
+            <translation>@everyone und @here</translation>
+        </message>
+        <message>
+            <source>label.kindYou</source>
+            <translation>@DU</translation>
+        </message>
+        <message>
+            <source>label.kindReply</source>
+            <translation>ANTWORT</translation>
+        </message>
+        <message>
+            <source>label.kindRole</source>
+            <translation>ROLLE</translation>
+        </message>
+        <message>
+            <source>label.kindEveryone</source>
+            <translation>@EVERYONE</translation>
+        </message>
+        <message>
+            <source>button.jump</source>
+            <translation>Hinspringen</translation>
+        </message>
+        <message>
+            <source>label.yesterday</source>
+            <translation>Gestern</translation>
+        </message>
+        <message>
+            <source>label.inboxEmpty</source>
+            <translation>Hier hat dich in den letzten 30 Tagen nichts erwähnt.</translation>
+        </message>
+        <message>
+            <source>label.inboxFootnote</source>
+            <translation>Neueste zuerst, die letzten 30 Tage, aus den Kanälen, die du sehen kannst. Blockierte Personen sind immer ausgenommen, stummgeschaltete Kanäle außer bei „Alle“.</translation>
+        </message>
+    </context>
+    <context>
+        <name>InboxController</name>
+        <message>
+            <source>label.inboxOffline</source>
+            <translation>Nicht verbunden.</translation>
+        </message>
+        <message>
+            <source>label.inboxIndexing</source>
+            <translation>Der Server liest noch seine Nachrichten ein (%1 %) …</translation>
+        </message>
+        <message>
+            <source>label.inboxTooFast</source>
+            <translation>Zu viele Anfragen. Neuer Versuch in %1 s.</translation>
+        </message>
+        <message>
+            <source>label.inboxFailed</source>
+            <translation>Der Posteingang konnte nicht geladen werden.</translation>
+        </message>
+        <message>
+            <source>label.inThread</source>
+            <translation>#%1 › %2</translation>
         </message>
     </context>
 </TS>

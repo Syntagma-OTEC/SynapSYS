@@ -8543,6 +8543,126 @@ private slots:
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
     }
 
+    void inboxListsWhatPingsTheAsker() {
+        REQUIRE_SERVER();
+        using namespace synapsys::model;
+        if (ownerPass_.isEmpty()) QSKIP("owner case did not run");
+
+        ProtocolClient owner;
+        Frame tree, f;
+        QVERIFY(loginOwner(owner, &tree));
+        owner.collect(300); owner.forget();
+
+        QVERIFY(channelBatch(owner, {
+            QJsonObject{ {"type", "create_category"}, {"name", "Inbox"}, {"client_id", "temp-ic"} },
+            QJsonObject{ {"type", "create_channel"}, {"name", "pings"}, {"client_id", "temp-ip"}, {"category_id", "temp-ic"} },
+            QJsonObject{ {"type", "create_channel"}, {"name", "unseen"}, {"client_id", "temp-iu"}, {"category_id", "temp-ic"} },
+            QJsonObject{ {"type", "set_permissions"}, {"client_id", "temp-iu"}, {"kind", "channel"},
+                         {"roleId", QString::number(kEveryoneRoleId)}, {"allow", "0"}, {"deny", QString::number(ViewChannel)} } }, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        const QString pings = f.payload.value("mappings").toObject().value("temp-ip").toString();
+        const QString unseen = f.payload.value("mappings").toObject().value("temp-iu").toString();
+        QVERIFY(owner.await(MAGIC_CHANNEL_STRUCTURE, &tree));
+        const uint32_t pingsKey = keyIn(tree, pings), unseenKey = keyIn(tree, unseen);
+        QVERIFY(pingsKey != 0 && unseenKey != 0);
+        owner.collect(300); owner.forget();
+
+        QString mName, mPass, mId, pName, pPass, pId;
+        QVERIFY(registerThrowaway(QStringLiteral("pinged"), &mName, &mPass, &mId));
+        QVERIFY(registerThrowaway(QStringLiteral("pinger"), &pName, &pPass, &pId));
+        ProtocolClient member, pinger;
+        QVERIFY(loginAs(member, mName, mPass));
+        QVERIFY(loginAs(pinger, pName, pPass));
+        member.collect(300); member.forget();
+        pinger.collect(300); pinger.forget();
+
+        auto say = [&](ProtocolClient& who, const QString& channel, uint32_t key, const QString& text) {
+            const QString sealed = QString::fromStdString(NCCrypt(key).msgEncrypt(text.toStdString()));
+            who.send(MAGIC_CHAT_SEND, { {"content", sealed}, {"channelId", channel} });
+            for (const Frame& fr : who.collect(1500)) {
+                const QJsonObject m = fr.payload.value("message").toObject();
+                if (fr.magic == MAGIC_CHAT_MESSAGE && m.value("content").toString() == sealed) return m.value("id").toString();
+            }
+            return QString();
+        };
+
+        const QString me = QStringLiteral("<@%1>").arg(mId);
+        const QString hello   = say(owner, pings, pingsKey, me + QStringLiteral(" hello"));
+        const QString lunch   = say(owner, pings, pingsKey, QStringLiteral("<@everyone> lunch"));
+        const QString secret  = say(owner, unseen, unseenKey, me + QStringLiteral(" not for you to see"));
+        const QString spam    = say(pinger, pings, pingsKey, QStringLiteral("<@everyone> just words from someone who may not"));
+        const QString reply   = say(pinger, pings, pingsKey, QStringLiteral("<reply:%1@%2>thanks").arg(hello, mId));
+        const QString nudge   = say(pinger, pings, pingsKey, me + QStringLiteral(" from the pinger"));
+        const QString own     = say(member, pings, pingsKey, me + QStringLiteral(" talking to myself"));
+        QVERIFY(!hello.isEmpty() && !lunch.isEmpty() && !secret.isEmpty() && !spam.isEmpty() && !reply.isEmpty()
+                && !nudge.isEmpty() && !own.isEmpty());
+
+        int requestId = 0;
+        auto ask = [&](QJsonObject query, Frame* out) {
+            query["requestId"] = ++requestId;
+            QElapsedTimer clock;
+            clock.start();
+            for (;;) {
+                member.send(MAGIC_INBOX, query);
+                if (!member.await(MAGIC_INBOX_RESPONSE, out)) return false;
+                if (out->payload.value("error").toString() != QLatin1String("INDEXING")) break;
+                if (clock.elapsed() > 15000) return false;
+                QTest::qWait(200);
+            }
+            return out->payload.value("requestId").toInt() == requestId;
+        };
+        // Only this case's channel: earlier cases may have pinged nobody, but say so all the same.
+        auto here = [&](const Frame& fr) {
+            QStringList ids;
+            for (const QJsonValue& v : fr.payload.value("messages").toArray())
+                if (v.toObject().value("channelId").toString() == pings || v.toObject().value("channelId").toString() == unseen)
+                    ids << v.toObject().value("id").toString();
+            return ids;
+        };
+
+        // Mentions and pinging replies, newest first; never their own, never where they cannot read.
+        QVERIFY(ask({ {"pings", search::PingYou} }, &f));
+        QCOMPARE(f.payload.value("status").toString(), QStringLiteral("success"));
+        QCOMPARE(here(f), (QStringList{ nudge, reply, hello }));
+
+        // @everyone only from someone allowed to ping everyone.
+        QVERIFY(ask({ {"pings", search::PingEveryone} }, &f));
+        QCOMPARE(here(f), QStringList{ lunch });
+        QVERIFY(ask({ {"pings", search::PingAll} }, &f));
+        QCOMPARE(here(f), (QStringList{ nudge, reply, lunch, hello }));
+
+        // A muted channel is left out when the device says so; only newer ones when asked for a count.
+        QVERIFY(ask({ {"pings", search::PingAll}, {"skipChannelIds", QJsonArray{ pings }} }, &f));
+        QVERIFY(here(f).isEmpty());
+        QVERIFY(ask({ {"pings", search::PingYou}, {"olderThan", reply} }, &f));
+        QCOMPARE(here(f), QStringList{ hello });
+        QVERIFY(ask({ {"pings", search::PingAll}, {"after", static_cast<double>(QDateTime::currentMSecsSinceEpoch() + 3600000)} }, &f));
+        QCOMPARE(f.payload.value("total").toInt(), 0);
+
+        // Someone blocked is left out.
+        member.send(MAGIC_BLOCK_SET, { {"userId", pId}, {"blocked", true} });
+        QVERIFY(member.await(MAGIC_BLOCK_SET_RESPONSE, &f));
+        member.collect(300); member.forget();
+        QVERIFY(ask({ {"pings", search::PingAll} }, &f));
+        QCOMPARE(here(f), (QStringList{ lunch, hello }));
+
+        // What it refuses.
+        QVERIFY(ask({ {"pings", 0} }, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("EMPTY_QUERY"));
+        QVERIFY(ask({ {"pings", search::PingAll}, {"skipChannelIds", QJsonArray{ QStringLiteral("abc") }} }, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("BAD_QUERY"));
+        QJsonArray tooMany;
+        for (int i = 1; i <= search::kInboxMaxSkipped + 1; ++i) tooMany.append(QString::number(i));
+        QVERIFY(ask({ {"pings", search::PingAll}, {"skipChannelIds", tooMany} }, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("BAD_QUERY"));
+        QVERIFY(ask({ {"pings", search::PingAll}, {"after", -5} }, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("BAD_QUERY"));
+        Q_UNUSED(spam); Q_UNUSED(secret); Q_UNUSED(own);
+
+        member.send(MAGIC_BLOCK_SET, { {"userId", pId}, {"blocked", false} });
+        QVERIFY(member.await(MAGIC_BLOCK_SET_RESPONSE, &f));
+    }
+
     void usernamesAndBiosAreSealedAtRest() {
         REQUIRE_SERVER();
 

@@ -1500,10 +1500,35 @@ QWidget#chatControls,
 QWidget#channelBar,
 QWidget#channelPlaceholder,
 QWidget#searchPanel,
+QWidget#inboxPanel,
 QWidget#threadPanelHeader {
     background-color: @bg-panel@;
     border: 1px solid @border@;
     border-radius: 8px;
+}
+
+/* The inbox: its cards are drawn on the panel itself. */
+QListWidget#inboxCards,
+QStackedWidget#inboxPages,
+QWidget#inboxPanel QLabel {
+    background: transparent;
+    border: none;
+}
+
+QLabel#inboxTitle {
+    color: @text-bright@;
+    font-size: 16px;
+    font-weight: 600;
+}
+
+QLabel#inboxHeading {
+    color: @text-muted@;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+QLabel#inboxMessage {
+    color: @text-muted@;
 }
 
 /* The open thread shows the page behind it, like the middle does: its header, list and composer are its panels. */
@@ -4100,16 +4125,26 @@ QWidget#displayRestartRow {
 
 /* User Settings › Privacy: the blocked list, a row to each person. */
 QWidget#privacySection,
-QWidget#blockedRows {
+QWidget#blockedRows,
+QWidget#notificationsSection,
+QWidget#mutedRows,
+QWidget#volumeRow {
     background: transparent;
 }
 
-QWidget#blockedRow {
+QWidget#blockedRow,
+QWidget#mutedRow {
     background: transparent;
     border-bottom: 1px solid @border-subtle@;
 }
 
-QLabel#blockedName {
+QLabel#mutedMark {
+    background-color: @bg-elevated@;
+    border-radius: 6px;
+}
+
+QLabel#blockedName,
+QLabel#mutedName {
     color: @text-bright@;
     font-weight: 600;
 }

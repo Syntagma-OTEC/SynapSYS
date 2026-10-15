@@ -185,10 +185,13 @@ ReflexesSection::ReflexesSection(QStandardItemModel* channels, synapsys::session
     search_->setPlaceholderText(rx::text("placeholder.findReflex"));
     search_->setAccessibleName(rx::text("placeholder.findReflex"));
     search_->setClearButtonEnabled(true);
-    search_->setFixedWidth(220);
+    // Up to 220 px wide, narrower before the row would scroll the page sideways.
+    search_->setMinimumWidth(120);
+    search_->setMaximumWidth(220);
+    search_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     search_->addAction(synapsys::ui::themedIcon(u"search"), QLineEdit::LeadingPosition);
     connect(search_, &QLineEdit::textChanged, this, &ReflexesSection::filterRows);
-    tabRow->addWidget(search_, 0, Qt::AlignVCenter);
+    tabRow->addWidget(search_, 1, Qt::AlignVCenter);
     bv->addLayout(tabRow);
 
     // As large as the page it shows.

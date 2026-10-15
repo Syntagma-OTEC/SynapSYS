@@ -2,6 +2,7 @@
 
 #include "src/ui/Menu.h"
 #include "src/ui/components/delegates/DmConversationsDelegate.h"
+#include "src/ui/NotifyMenus.h"
 #include "src/utils/AvatarCache.h"
 
 #include <QMenu>
@@ -65,6 +66,7 @@ void DmConversationsView::onContextMenuRequested(const QPoint& pos) {
     // Only what is saved can be exported, so not while any of it is ephemeral.
     exportAction->setEnabled(active && !ephemeral);
     QAction* verifyAction = menu.addAction(menuIcon(u"key"), QCoreApplication::translate("DmConversationsView", "action.verifyIdentity.text"));
+    synapsys::ui::notify::addDmMuteEntry(menu, peerUserId);
     menu.addSeparator();
     QAction* endAction = menu.addAction(menuIcon(u"logout"), QCoreApplication::translate("DmConversationsView", "action.endSession.text"));
     // Deleting goes last, in red.

@@ -5,6 +5,7 @@
 #include "src/ui/components/models/DmConversationsModel.h"
 #include "src/ui/components/models/UsersTreeModel.h"
 #include "src/ui/components/views/UnreadBadge.h"
+#include "src/ui/Icons.h"
 
 #include <QApplication>
 #include <QPainter>
@@ -14,6 +15,10 @@ namespace {
     constexpr int kRowHeight = 44;
     constexpr int kAvatar    = 32;
     constexpr int kTick      = 14;
+    constexpr int kBell      = 13;
+
+    /** @brief How strong a muted conversation's row is drawn. */
+    constexpr qreal kMutedOpacity = 0.5;
 }
 
 QSize DmConversationsDelegate::sizeHint(const QStyleOptionViewItem& option, const QModelIndex&) const {
@@ -26,6 +31,7 @@ void DmConversationsDelegate::paint(QPainter* painter, const QStyleOptionViewIte
     painter->save();
     painter->setRenderHint(QPainter::Antialiasing);
     const QRect rect = option.rect;
+    const bool muted = mutedTest_ && mutedTest_(index.data(DmConversationsModel::PeerUserIdRole).toString());
 
     // The row's background through the style, so hover and selection look
     // like every other list in the sidebar.
@@ -36,6 +42,9 @@ void DmConversationsDelegate::paint(QPainter* painter, const QStyleOptionViewIte
     const QWidget* host = option.widget;
     (host ? host->style() : QApplication::style())
         ->drawPrimitive(QStyle::PE_PanelItemViewItem, &background, painter, host);
+
+    // Muted: everything on the row at half strength but its count.
+    if (muted) painter->setOpacity(kMutedOpacity);
 
     const QString name = index.data(DmConversationsModel::PeerUsernameRole).toString();
     const QString custom = index.data(DmConversationsModel::PeerCustomStatusRole).toString();
@@ -58,7 +67,7 @@ void DmConversationsDelegate::paint(QPainter* painter, const QStyleOptionViewIte
 
     // Room for the count at the end of the row, and for the tick after the name.
     const QString badge = unread > 99 ? QStringLiteral("99+") : QString::number(unread);
-    const int badgeW = unread > 0 ? QFontMetrics(option.font).horizontalAdvance(badge) + 26 : 0;
+    const int badgeW = (unread > 0 ? QFontMetrics(option.font).horizontalAdvance(badge) + 26 : 0) + (muted ? kBell + 6 : 0);
     const int textX = avatarRect.right() + 11;
     const int textW = std::max(0, rect.right() - 8 - badgeW - textX);
     const int nameW = std::max(0, textW - (verified ? kTick + 4 : 0));
@@ -86,6 +95,15 @@ void DmConversationsDelegate::paint(QPainter* painter, const QStyleOptionViewIte
         painter->setPen(muted);
         painter->drawText(QRect(textX, top + nfm.height(), textW, sfm.height()), Qt::AlignLeft | Qt::AlignVCenter,
                           sfm.elidedText(custom, Qt::ElideRight, textW));
+    }
+
+    // The crossed bell before the count.
+    if (muted) {
+        QColor ink = text;
+        ink.setAlpha(150);
+        const int right = rect.right() - 8 - UnreadBadge::width(rect, unread, option.font);
+        painter->drawPixmap(right - kBell, rect.center().y() - kBell / 2,
+                            synapsys::ui::iconPixmap(u"mute", kBell, ink, host ? host->devicePixelRatioF() : qApp->devicePixelRatio()));
     }
 
     painter->restore();

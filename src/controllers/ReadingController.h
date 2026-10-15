@@ -82,13 +82,19 @@ namespace synapsys::controller {
         /** @return The channels in the order Alt+Up and Alt+Down walk them: favourites, then the list. */
         QStringList channelOrder() const;
 
+        /** @brief What follows marking as read and favourites on a channel's or a category's menu. */
+        void setChannelMenuTail(std::function<void(synapsys::ui::Menu&, const QModelIndex&)> tail) { channelMenuTail_ = std::move(tail); }
+
     protected:
         /** @brief Takes Escape that nothing in the chat page used: it marks the channel read. */
         bool eventFilter(QObject* watched, QEvent* event) override;
 
     private:
-        /** @brief Adds marking as read and favourites to a row's menu, in the list or the favourites. */
+        /** @brief A row's menu, in the list or the favourites: its reading entries, then the tail. */
         void fillChannelMenu(synapsys::ui::Menu& menu, const QModelIndex& index);
+
+        /** @brief Adds marking as read and favourites to a row's menu. */
+        void fillReadingEntries(synapsys::ui::Menu& menu, const QModelIndex& index);
 
         /** @brief The favourites section's menu, for the row under @p pos. */
         void showFavouritesMenu(const QPoint& pos);
@@ -124,5 +130,8 @@ namespace synapsys::controller {
         session::ClientSession* session_;
         std::function<void(const QString&)> openChannel_;
         FavouritesController* favourites_ = nullptr;
+
+        /** @brief See setChannelMenuTail(). */
+        std::function<void(synapsys::ui::Menu&, const QModelIndex&)> channelMenuTail_;
     };
 }

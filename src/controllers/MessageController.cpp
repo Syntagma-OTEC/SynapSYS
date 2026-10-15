@@ -1559,14 +1559,16 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
         else emit cardRefused(obj["messageId"].toString(), getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
         break;
 
-    case MAGIC_SEARCH_RESPONSE: {
+    case MAGIC_SEARCH_RESPONSE:
+    case MAGIC_INBOX_RESPONSE: {
         // Results in threads are sealed under their channels' keys: known before they are opened.
         const QJsonObject threads = obj["threads"].toObject();
         for (auto it = threads.constBegin(); it != threads.constEnd(); ++it) {
             const QJsonObject t = it.value().toObject();
             if (t["id"].toString() == it.key()) noteThreadParent(it.key(), t["channelId"].toString());
         }
-        emit searchAnswered(obj);
+        if (magic == MAGIC_INBOX_RESPONSE) emit inboxAnswered(obj);
+        else emit searchAnswered(obj);
         break;
     }
 

@@ -1,5 +1,7 @@
 #include "src/network/BlockedUsers.h"
 #include "UiController.h"
+
+#include "src/ui/NotifyMenus.h"
 #include "src/theme/DisplayPrefs.h"
 #include "src/model/Card.h"
 #include "src/ui/components/elements/Markdown/MessageDocument.h"
@@ -869,6 +871,7 @@ void UiController::onMemberContextMenu(const QPoint& pos) {
     if (!self && !username.isEmpty())
         menu.addAction(menuIcon(u"dm"), QCoreApplication::translate("UiController", "contextAction.sendMessage.text"),
                        [this, userId, username] { emit requestStartDm(QString::number(userId), username); });
+    if (!self) synapsys::ui::notify::addDmMuteEntry(menu, QString::number(userId));
     if (session_->mayOpenMembersPage())
         menu.addAction(menuIcon(u"id"), QCoreApplication::translate("UiController", "contextAction.copyUserId.text"),
                        [userId] { QApplication::clipboard()->setText(QString::number(userId)); });

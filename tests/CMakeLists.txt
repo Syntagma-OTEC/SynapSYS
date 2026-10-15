@@ -280,6 +280,9 @@ synapsys_add_test(tst_favouritechannels ${CMAKE_SOURCE_DIR}/src/network/Favourit
         ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.cpp ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.h)
 target_link_libraries(tst_favouritechannels PRIVATE Qt6::Widgets Qt6::Svg)
 set_tests_properties(tst_favouritechannels PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+synapsys_add_test(tst_notifysettings ${CMAKE_SOURCE_DIR}/src/network/NotifySettings.cpp ${CMAKE_SOURCE_DIR}/src/network/NotifySettings.h
+        ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp
+        ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
 synapsys_add_test(tst_blockedusers ${CMAKE_SOURCE_DIR}/src/network/BlockedUsers.cpp ${CMAKE_SOURCE_DIR}/src/network/BlockedUsers.h
         ${CMAKE_SOURCE_DIR}/src/network/MemberNotes.cpp ${CMAKE_SOURCE_DIR}/src/network/MemberNotes.h
         ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp

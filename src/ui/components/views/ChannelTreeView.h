@@ -9,6 +9,9 @@
 #include <QPersistentModelIndex>
 #include <QTreeView>
 
+#include <functional>
+#include <QTreeView>
+
 class QPainter;
 class QStyleOptionViewItem;
 class QModelIndex;
@@ -68,6 +71,12 @@ public:
      */
     void setFoldsOnDoubleClick(bool on) { foldsOnDoubleClick_ = on; }
 
+    /**
+     * @brief Which rows are muted: drawn dimmed, with a crossed bell; a mention count keeps full strength.
+     * @param test Given a row, whether it is muted; empty for none.
+     */
+    void setMutedTest(std::function<bool(const QModelIndex&)> test) { mutedTest_ = std::move(test); }
+
 protected:
     /** @brief Follows the row the pointer is over, which a thread's row draws as pointed at itself. */
     bool viewportEvent(QEvent* event) override;
@@ -86,6 +95,9 @@ protected:
                  const QModelIndex& index) const override;
 
 private:
+    /** @brief See setMutedTest(). */
+    std::function<bool(const QModelIndex&)> mutedTest_;
+
     /** @brief Whether @p index is the row to draw as in use. */
     bool isActive(const QModelIndex& index) const;
 

@@ -17,7 +17,7 @@
 #include "src/ui/components/elements/MemberCard/MemberCardView.h"
 #include "src/ui/pages/SettingsPage.h"
 
-namespace synapsys::ui { class PrivacySection; }
+namespace synapsys::ui { class NotificationsSection; class PrivacySection; }
 
 namespace synapsys::session { class ClientSession; }
 namespace synapsys::theme { class ThemeManager; }
@@ -55,6 +55,9 @@ class UserSettingsPage : public synapsys::ui::SettingsPage
 public:
     /** @return The Privacy section, to give it names and take its Unblock clicks. */
     synapsys::ui::PrivacySection* privacy() const { return privacy_; }
+
+    /** @brief The Notifications page, for the names its muted list shows. */
+    synapsys::ui::NotificationsSection* notifications() const { return notifications_; }
 
     /** @return The key the page is opened under, so it is brought forward rather than opened twice. */
     static QString pageKey() { return QStringLiteral("userSettings"); }
@@ -307,12 +310,8 @@ private:
     QLabel*    displayPreview_    = nullptr;
     QLabel*    displayNote_       = nullptr;
     QWidget*   chatContent_       = nullptr;
-    QGroupBox* notifyGroup_       = nullptr;
-    QCheckBox* notifyEnabled_     = nullptr;
-    QCheckBox* notifyEveryone_    = nullptr;
-    QCheckBox* notifyDms_         = nullptr;
-    QCheckBox* notifyText_        = nullptr;
-    QLabel*    notifyNote_        = nullptr;
+    synapsys::ui::NotificationsSection* notifications_ = nullptr;
+    int notificationsSection_ = -1;
 
     QGroupBox* wallpaperGroup_    = nullptr;
     QPushButton* wallpaperChoose_ = nullptr;

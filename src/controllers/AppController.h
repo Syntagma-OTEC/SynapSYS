@@ -31,11 +31,13 @@
 #include "src/controllers/ComposerController.h"
 #include "src/controllers/ChannelUnreadController.h"
 #include "src/controllers/ReadingController.h"
+#include "src/controllers/NotifyController.h"
 #include "src/controllers/BlockController.h"
 #include "src/controllers/NotificationController.h"
 #include "src/controllers/PresenceController.h"
 #include "src/controllers/PinController.h"
 #include "src/controllers/SearchController.h"
+#include "src/controllers/InboxController.h"
 #include "src/controllers/ReactionController.h"
 #include "src/controllers/ThreadController.h"
 #include "src/controllers/ChannelViewersController.h"
@@ -224,6 +226,7 @@ private:
 
     /** @brief Marking read and unread by hand, favourites, moving between channels by keyboard. */
     ReadingController* readingController_ = nullptr;
+    NotifyController* notifyController_ = nullptr;
     BlockController* blockController_ = nullptr;
 
     /** @brief Desktop notifications for mentions, replies and direct messages. */
@@ -235,6 +238,7 @@ private:
     /** @brief Pinned messages: the pin actions, the list, the jump. */
     PinController* pinController_ = nullptr;
     SearchController* searchController_ = nullptr;
+    InboxController* inboxController_ = nullptr;
     ReactionController* reactionController_ = nullptr;
 
     /** @brief Owns the composer and routes what it produces. */

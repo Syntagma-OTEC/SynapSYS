@@ -1,4 +1,5 @@
 #include "UserSettingsPage.h"
+#include "src/ui/pages/NotificationsSection.h"
 #include "src/ui/pages/PrivacySection.h"
 #include "DisplayOptions.h"
 #include "ui_userSettingsPage.h"
@@ -16,7 +17,6 @@
 #include "src/utils/AvatarStore.h"
 #include "src/utils/PictureMovie.h"
 #include "src/utils/DateTimeFormat.h"
-#include "src/utils/NotificationPrefs.h"
 #include "src/utils/LinkPreviewPrefs.h"
 #include "src/theme/Wallpaper.h"
 #include "src/theme/ThemeManager.h"
@@ -48,6 +48,9 @@ using synapsys::ui::showNotice;
 namespace {
     /** @brief The section's width from which the profile's preview sits beside its form. */
     constexpr int kProfileSideBySide = 620;
+
+    /** @brief The section's width from which the muted list sits beside the notification settings. */
+    constexpr int kNotificationsSideBySide = 860;
 }
 
 UserSettingsPage::UserSettingsPage(const User& user, SocketManager& socketManager,
@@ -146,10 +149,13 @@ UserSettingsPage::UserSettingsPage(const User& user, SocketManager& socketManage
     appHeading_      = addHeading(tr("label.navAppSettings"));
     displaySection_  = addSection(displayContent_, tr("label.tabDisplay"));
     chatSection_     = addSection(chatContent_, tr("label.tabChat"));
+    notifications_   = new synapsys::ui::NotificationsSection(this);
+    notificationsSection_ = addSection(notifications_, tr("label.tabNotifications"));
     aboutSection_    = addSection(aboutContent_, tr("label.tabAbout"));
 
     // The preview above the form once the window is too narrow for both side by side.
     stackWhenNarrow(ui->profileColumns, kProfileSideBySide);
+    stackWhenNarrow(notifications_->columns(), kNotificationsSideBySide);
 
     addSeparator();
     disconnectButton_ = addAction(tr("button.navDisconnect"));
@@ -192,6 +198,7 @@ void UserSettingsPage::retranslate() {
     privacy_->retranslate();
     setSectionTitle(displaySection_, tr("label.tabDisplay"));
     setSectionTitle(chatSection_, tr("label.tabChat"));
+    setSectionTitle(notificationsSection_, tr("label.tabNotifications"));
     setSectionTitle(aboutSection_, tr("label.tabAbout"));
 
     refreshAboutText();
@@ -216,12 +223,7 @@ void UserSettingsPage::retranslate() {
     timeBox_->setItemText(1, tr("label.time12h"));
     displayNote_->setText(tr("label.displayDeviceOnly"));
 
-    notifyGroup_->setTitle(tr("label.groupNotifications"));
-    notifyEnabled_->setText(tr("label.notifyEnabled"));
-    notifyEveryone_->setText(tr("label.notifyEveryone"));
-    notifyDms_->setText(tr("label.notifyDirectMessages"));
-    notifyText_->setText(tr("label.notifyShowText"));
-    notifyNote_->setText(tr("label.notifyNote"));
+    notifications_->retranslate();
 
     previewGroup_->setTitle(tr("label.groupLinkPreviews"));
     previewEnabled_->setText(tr("label.linkPreviewsEnabled"));
@@ -635,49 +637,11 @@ void UserSettingsPage::addDeviceSections() {
     dateTime->addWidget(displayNote_);
     outer->addWidget(dateTimeGroup_);
 
-    // Notifications: what reaches the desktop while the window is not in front.
-    namespace Prefs = synapsys::utils::NotificationPrefs;
-
-    // Notifications and link previews: their own section, so neither outgrows a small screen.
+    // Chat: link previews, in a section of their own so it does not outgrow a small screen.
     chatContent_ = new QWidget(this);
     auto* chat = new QVBoxLayout(chatContent_);
     chat->setContentsMargins(0, 0, 0, 0);
     chat->setSpacing(12);
-
-    notifyGroup_ = new QGroupBox(tr("label.groupNotifications"), chatContent_);
-    auto* notify = new QVBoxLayout(notifyGroup_);
-
-    notifyEnabled_  = new QCheckBox(tr("label.notifyEnabled"), notifyGroup_);
-    notifyEveryone_ = new QCheckBox(tr("label.notifyEveryone"), notifyGroup_);
-    notifyDms_      = new QCheckBox(tr("label.notifyDirectMessages"), notifyGroup_);
-    notifyText_     = new QCheckBox(tr("label.notifyShowText"), notifyGroup_);
-    notifyNote_     = new QLabel(tr("label.notifyNote"), notifyGroup_);
-    notifyNote_->setObjectName("memberNote");
-    notifyNote_->setWordWrap(true);
-
-    notifyEnabled_->setChecked(Prefs::enabled());
-    notifyEveryone_->setChecked(Prefs::everyone());
-    notifyDms_->setChecked(Prefs::directMessages());
-    notifyText_->setChecked(Prefs::showText());
-
-    notify->addWidget(notifyEnabled_);
-    for (QCheckBox* sub : { notifyEveryone_, notifyDms_, notifyText_ }) {
-        // Indented under the main switch, and only usable while it is on.
-        auto* row = new QHBoxLayout;
-        row->setContentsMargins(24, 0, 0, 0);
-        row->addWidget(sub);
-        notify->addLayout(row);
-        sub->setEnabled(notifyEnabled_->isChecked());
-        connect(notifyEnabled_, &QCheckBox::toggled, sub, &QWidget::setEnabled);
-    }
-
-    notify->addWidget(notifyNote_);
-
-    connect(notifyEnabled_,  &QCheckBox::toggled, this, [](bool on) { Prefs::setEnabled(on); });
-    connect(notifyEveryone_, &QCheckBox::toggled, this, [](bool on) { Prefs::setEveryone(on); });
-    connect(notifyDms_,      &QCheckBox::toggled, this, [](bool on) { Prefs::setDirectMessages(on); });
-    connect(notifyText_,     &QCheckBox::toggled, this, [](bool on) { Prefs::setShowText(on); });
-    chat->addWidget(notifyGroup_);
 
     // Link previews: fetched by this device for the links it sends, never by readers.
     namespace PreviewPrefs = synapsys::utils::LinkPreviewPrefs;

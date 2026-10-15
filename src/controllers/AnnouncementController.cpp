@@ -1,5 +1,7 @@
 #include "AnnouncementController.h"
 
+#include "src/network/NotifySettings.h"
+
 #include "src/controllers/ChannelController.h"
 #include "src/controllers/ComposerAttachments.h"
 #include "src/controllers/ComposerController.h"
@@ -33,7 +35,6 @@
 #include <QLocale>
 #include <QPushButton>
 #include <QSet>
-#include <QSettings>
 #include <QTimer>
 #include <QVBoxLayout>
 
@@ -50,8 +51,6 @@ namespace {
 
     /** @brief The longest content the server takes, in UTF-16 units. */
     constexpr int kMaxSealedContent = 8192;
-
-    QString notifyKey(const QString& channelId) { return QStringLiteral("announcements/notify/") + channelId; }
 
     QLabel* plainLabel(const QString& words, const char* objectName, QWidget* parent) {
         auto* l = new QLabel(words, parent);
@@ -78,14 +77,6 @@ AnnouncementController::AnnouncementController(ChatPage* page, UiController* uiC
 
     // No tray: the cover is shown in the post's dialog, and sent the moment it is up.
     cover_ = new ComposerAttachments(nullptr, transfer, prompts_, this);
-}
-
-AnnouncementController::Notify AnnouncementController::notifyFor(const QString& channelId) {
-    const QString value = QSettings().value(notifyKey(channelId)).toString();
-
-    if (value == QLatin1String("mentions")) return Notify::Mentions;
-    if (value == QLatin1String("off")) return Notify::Off;
-    return Notify::All;
 }
 
 bool AnnouncementController::announcementsOpen() const {
@@ -213,13 +204,22 @@ void AnnouncementController::fillPanel(const QJsonArray& months, const QJsonArra
 
     // How this device tells of new posts here.
     QVBoxLayout* notify = panel_->addSection(text("label.postNotifications"));
+    // The channel's own level, as its Notifications dialog sets it; the same as the category's leaves it following.
+    using Settings = network::NotifySettings;
+    const QString id = QString::number(channel);
+    const QString category = QString::number(session_->categoryOfChannel(channel));
     auto* choice = new QComboBox(panel_);
-    choice->addItem(text("label.notifyAll"), QStringLiteral("all"));
-    choice->addItem(text("label.notifyMentions"), QStringLiteral("mentions"));
-    choice->addItem(text("label.notifyOff"), QStringLiteral("off"));
-    choice->setCurrentIndex(static_cast<int>(notifyFor(QString::number(channel))));
-    connect(choice, &QComboBox::currentIndexChanged, panel_, [choice, channel] {
-        QSettings().setValue(notifyKey(QString::number(channel)), choice->currentData().toString());
+    choice->addItem(text("label.notifyAll"), static_cast<int>(Settings::Level::All));
+    choice->addItem(text("label.notifyMentions"), static_cast<int>(Settings::Level::Mentions));
+    choice->addItem(text("label.notifyOff"), static_cast<int>(Settings::Level::Nothing));
+    choice->setCurrentIndex(choice->findData(static_cast<int>(Settings::instance().levelFor(id, category, true))));
+    choice->setEnabled(Settings::instance().isOpen());
+    connect(choice, &QComboBox::currentIndexChanged, panel_, [choice, id, category] {
+        auto& settings = Settings::instance();
+        Settings::Place place = settings.place(Settings::Kind::Channel, id);
+        const auto picked = static_cast<Settings::Level>(choice->currentData().toInt());
+        place.level = settings.levelFor(QString(), category, true) == picked ? Settings::Level::Follow : picked;
+        settings.setPlace(Settings::Kind::Channel, id, place);
     });
 
     notify->addWidget(choice);

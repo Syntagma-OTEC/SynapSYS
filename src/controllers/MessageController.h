@@ -772,6 +772,9 @@ namespace synapsys::controller {
          */
         void searchAnswered(const QJsonObject& answer);
 
+        /** @brief The inbox answered: as searchAnswered(), for the messages that ping this account. */
+        void inboxAnswered(const QJsonObject& answer);
+
         /**
          * @brief A moderation action was carried out, or refused.
          * @param success Whether the server carried it out.

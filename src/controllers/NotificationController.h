@@ -3,12 +3,15 @@
  * @brief Decides which incoming messages deserve a desktop notification.
  * @author SashexSRB
  *
- * Only while the window is not in front: inside the app, the unread badges
- * already say it. Channel messages notify when they mention the user, reply
- * to them with a mention, or carry an @everyone or @here their author was
- * allowed to use. Direct messages notify by who sent them and never by what
- * they say, since a notification is kept by the desktop, outside the
- * encryption. Under Do Not Disturb none are shown; the badges still count.
+ * Desktop notifications only while the window is not in front: inside the
+ * app, the unread badges already say it; the sound plays in front too, but
+ * never for what is in view. Channel messages notify as their channel is set
+ * on this device (network::NotifySettings): by default when they mention the
+ * user, reply to them with a mention, or carry an @everyone or @here their
+ * author was allowed to use; a muted channel or conversation tells of
+ * nothing. Direct messages notify by who sent them and never by what they
+ * say, since a notification is kept by the desktop, outside the encryption.
+ * Under Do Not Disturb none are shown and none sound; the badges still count.
  */
 
 #pragma once
@@ -74,6 +77,9 @@ namespace synapsys::controller {
         void onPollReminder(const QString& channelId, const QString& title, const QString& askedBy);
 
     signals:
+        /** @brief A channel message pinged the account (a mention, a reply, a role, everyone) while not in view. */
+        void pinged();
+
         /**
          * @brief A channel notification was clicked.
          * @param channelId The channel.
@@ -119,9 +125,13 @@ namespace synapsys::controller {
          * @param message The message, still encrypted.
          * @param plaintext Receives the decrypted text.
          * @param roleId Receives the role, for Reason::Role.
+         * @param everyoneCounts Whether @everyone and @here are a reason here.
          * @return The reason, or Reason::None.
          */
-        Reason reasonFor(const synapsys::model::Message& message, QString& plaintext, quint64& roleId) const;
+        Reason reasonFor(const synapsys::model::Message& message, QString& plaintext, quint64& roleId, bool everyoneCounts) const;
+
+        /** @return Whether a channel (a thread: its channel) is muted or set to nothing on this device. */
+        bool silenced(const QString& channelId) const;
 
         /** @return Whether the user is looking at the app right now. */
         static bool inFront();

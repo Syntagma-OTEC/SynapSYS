@@ -27,6 +27,8 @@ class ChannelPlaceholder;
 class QFrame;
 class QHBoxLayout;
 class SearchPanel;
+class InboxPanel;
+class PanelButton;
 class QStackedWidget;
 class QToolButton;
 class SelfPanel;
@@ -179,6 +181,18 @@ public:
     /** @return Whether the search is shown instead of the members list. */
     bool isSearchShown() const;
 
+    /** @return The control over the members list that opens the inbox; it carries how many pings are new. */
+    PanelButton* inboxButton() const { return inboxButton_; }
+
+    /** @return The inbox, in the members list's place while it is open. */
+    InboxPanel* inboxPanel() const { return inboxPanel_; }
+
+    /** @brief Shows the inbox where the members list is, or what was there again. */
+    void showInbox(bool shown);
+
+    /** @return Whether the inbox is shown instead of the members list. */
+    bool isInboxShown() const;
+
     /** @return The control over the members list that lists the open channel's threads. */
     QToolButton* threadsButton() const { return threadsButton_; }
 
@@ -269,6 +283,8 @@ private:
     QToolButton*    threadsButton_ = nullptr;
     QStackedWidget* rightPages_    = nullptr;
     SearchPanel*    searchPanel_   = nullptr;
+    PanelButton*    inboxButton_   = nullptr;
+    InboxPanel*     inboxPanel_    = nullptr;
     ThreadPanel*    threadPanel_   = nullptr;
     bool            threadShown_   = false;
     bool            threadInMiddle_ = false;
