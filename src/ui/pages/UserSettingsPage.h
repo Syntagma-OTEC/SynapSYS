@@ -17,6 +17,8 @@
 #include "src/ui/components/elements/MemberCard/MemberCardView.h"
 #include "src/ui/pages/SettingsPage.h"
 
+namespace synapsys::ui { class PrivacySection; }
+
 namespace synapsys::session { class ClientSession; }
 namespace synapsys::theme { class ThemeManager; }
 namespace synapsys::i18n { class TranslationManager; }
@@ -51,6 +53,9 @@ class UserSettingsPage : public synapsys::ui::SettingsPage
     Q_OBJECT
 
 public:
+    /** @return The Privacy section, to give it names and take its Unblock clicks. */
+    synapsys::ui::PrivacySection* privacy() const { return privacy_; }
+
     /** @return The key the page is opened under, so it is brought forward rather than opened twice. */
     static QString pageKey() { return QStringLiteral("userSettings"); }
 
@@ -234,6 +239,10 @@ private:
     int appHeading_        = -1;
     int profileSection_    = -1;
     int securitySection_   = -1;
+    int privacySection_    = -1;
+
+    /** @brief Privacy: the blocked list and how blocked messages show. */
+    synapsys::ui::PrivacySection* privacy_ = nullptr;
     int displaySection_    = -1;
     int chatSection_       = -1;
     int aboutSection_      = -1;

@@ -194,6 +194,13 @@ signals:
      */
     void endTimeoutRequested(quint64 userId);
 
+    /**
+     * @brief Block or Unblock was clicked.
+     * @param userId The member.
+     * @param block Whether to block them.
+     */
+    void blockRequested(quint64 userId, bool block);
+
 protected:
     /** @brief Paints the banner, the avatar over it and the status bubble. */
     void paintEvent(QPaintEvent* event) override;
@@ -260,6 +267,21 @@ private:
     QLabel*      since_     = nullptr;
     QLabel*      bio_       = nullptr;
     QPushButton* message_   = nullptr;
+
+    /** @brief Beside Message: blocks the member, or unblocks one blocked. */
+    QPushButton* block_     = nullptr;
+
+    /** @brief A private note about the member, sealed on this device; see network::MemberNotes. */
+    QLabel*         noteHeading_ = nullptr;
+    class QPlainTextEdit* note_  = nullptr;
+    class QTimer*   noteSave_    = nullptr; ///< Saves a moment after the last keystroke.
+    quint64         noteFor_     = 0;       ///< Whose note the field holds, so a card refilled saves to the right one.
+
+    /** @brief Writes the note being typed, if one is waiting. */
+    void saveNote();
+
+    /** @brief Says Block or Unblock, as the member stands now. */
+    void refreshBlock();
     QFrame* timeout_ = nullptr;         ///< "Timed out · 47 min left", while they are.
     QLabel* timeoutIcon_ = nullptr;
     QLabel* timeoutText_ = nullptr;

@@ -110,8 +110,8 @@ void ChatPage::showMessages() {
     middlePages_->setCurrentWidget(messagesPage_);
 }
 
-void ChatPage::setComposerNotice(synapsys::ui::ModerationTone tone, const QString& text) {
-    composerNotice_->setNotice(tone, text);
+void ChatPage::setComposerNotice(synapsys::ui::ModerationTone tone, const QString& text, const QString& action) {
+    composerNotice_->setNotice(tone, text, action);
     noticeWanted_ = true;
     refreshComposer();
 }

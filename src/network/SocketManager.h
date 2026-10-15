@@ -486,6 +486,16 @@ namespace synapsys::network {
         void sendDmSessionEnd(const QString& toUserId);
 
         /**
+         * @brief Blocks or unblocks someone for this account.
+         *
+         * Answered with MAGIC_BLOCK_SET_RESPONSE; the change itself arrives as
+         * MAGIC_BLOCKS_CHANGED, on this device and every other one signed in.
+         * @param userId Who.
+         * @param blocked Whether to block them.
+         */
+        void sendBlockSet(const QString& userId, bool blocked);
+
+        /**
          * @brief Sends the new text of an edited direct message.
          * @param toUserId The recipient.
          * @param messageId The message being edited.

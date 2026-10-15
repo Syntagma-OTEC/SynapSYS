@@ -33,7 +33,7 @@ namespace {
             UiMessageModel::ReplyRefRole, UiMessageModel::DaySeparatorRole, UiMessageModel::AttachmentsRole,
             UiMessageModel::FilesRole, UiMessageModel::PostersRole, UiMessageModel::ContinuationRole,
             UiMessageModel::NewMessagesRole, UiMessageModel::ThreadIdRole, UiMessageModel::CardRole,
-            UiMessageModel::ForumStateRole, UiMessageModel::ReflexCardRole,
+            UiMessageModel::ForumStateRole, UiMessageModel::ReflexCardRole, UiMessageModel::BlockedRole,
         };
         return roles.isEmpty() || std::any_of(roles.cbegin(), roles.cend(), [](int role) { return sized.contains(role); });
     }
@@ -404,6 +404,20 @@ void UiMessageView::paintEvent(QPaintEvent* event) {
     if (rows) rows->setExposed(event->region());
     QListView::paintEvent(event);
     if (rows) rows->setExposed(QRegion());
+
+    // The hovered message's bar last, over the row above it, which the rows were drawn without.
+    if (rows && model()) {
+        const QModelIndex hovered = rows->hoveredIndex();
+        if (hovered.isValid() && hovered.model() == model()) {
+            QStyleOptionViewItem option;
+            initViewItemOption(&option);
+            option.rect = visualRect(hovered);
+            if (event->region().intersects(rows->hoverBarRect(option.rect, hovered))) {
+                QPainter painter(viewport());
+                rows->paintHoverBar(&painter, option, hovered);
+            }
+        }
+    }
 
     // With messages, the first one carries it; without, it stands alone at the bottom.
     if (!isWelcomeShown() || !model() || model()->rowCount() > 0) return;

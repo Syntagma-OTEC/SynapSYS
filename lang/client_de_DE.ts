@@ -474,6 +474,18 @@ Neue Identität: %3</translation>
             <source>messageBox.exportNotTold.body</source>
             <translation>%1 konnte nicht mitgeteilt werden, dass die Unterhaltung gespeichert wurde, daher wurde die Datei wieder entfernt. Versuch es erneut, sobald die Unterhaltung verbunden ist.</translation>
         </message>
+        <message>
+            <source>label.youBlockedPeer</source>
+            <translation>Du hast %1 blockiert. Entblocke die Person, um Nachrichten zu senden.</translation>
+        </message>
+        <message>
+            <source>label.peerBlockedYou</source>
+            <translation>Diese Person hat dich blockiert. Du kannst ihr keine Nachrichten senden.</translation>
+        </message>
+        <message>
+            <source>button.unblock</source>
+            <translation>Entblocken</translation>
+        </message>
     </context>
     <context>
         <name>DmConversationsView</name>
@@ -1120,6 +1132,10 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         <message>
             <source>errorMsg.passwordWeak</source>
             <translation>Das neue Passwort erfüllt noch nicht alle Anforderungen darunter.</translation>
+        </message>
+        <message>
+            <source>label.tabPrivacy</source>
+            <translation>Privatsphäre</translation>
         </message>
     </context>
     <context>
@@ -1986,6 +2002,22 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
             <source>messageBox.recoveryUpdateFailed.error</source>
             <translation>Der Server konnte das neue Passwort nicht speichern. Bitte versuche es erneut.</translation>
         </message>
+        <message>
+            <source>messageBox.blocked.error</source>
+            <translation>Diese Person hat dich blockiert.</translation>
+        </message>
+        <message>
+            <source>messageBox.blockedByYou.error</source>
+            <translation>Du hast diese Person blockiert. Entblocke sie, um Nachrichten zu senden.</translation>
+        </message>
+        <message>
+            <source>messageBox.cannotBlockSelf.error</source>
+            <translation>Du kannst dich nicht selbst blockieren.</translation>
+        </message>
+        <message>
+            <source>messageBox.blockLimit.error</source>
+            <translation>Du kannst bis zu 1.000 Personen blockieren. Entblocke zuerst jemanden.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -2602,6 +2634,14 @@ In deiner E-Mail-App öffnen?</translation>
             <source>contextAction.copyUserId.text</source>
             <translation>Benutzer-ID kopieren</translation>
         </message>
+        <message>
+            <source>contextAction.blockUser.text</source>
+            <translation>Blockieren</translation>
+        </message>
+        <message>
+            <source>contextAction.unblockUser.text</source>
+            <translation>Entblocken</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageDelegate</name>
@@ -2936,6 +2976,26 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>label.menuPickedMore</source>
             <translation>%1 +%2</translation>
+        </message>
+        <message>
+            <source>button.blockedShow</source>
+            <translation>Anzeigen</translation>
+        </message>
+        <message>
+            <source>button.blockedHide</source>
+            <translation>Ausblenden</translation>
+        </message>
+        <message>
+            <source>label.blockedMessageOne</source>
+            <translation>1 Nachricht von jemandem, den du blockiert hast</translation>
+        </message>
+        <message>
+            <source>label.blockedMessagesMany</source>
+            <translation>%1 Nachrichten von jemandem, den du blockiert hast</translation>
+        </message>
+        <message>
+            <source>label.replyParentBlocked</source>
+            <translation>Eine blockierte Nachricht</translation>
         </message>
     </context>
     <context>
@@ -3850,6 +3910,22 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>label.leftDays</source>
             <translation>%1 Tage</translation>
+        </message>
+        <message>
+            <source>label.memberNote</source>
+            <translation>NOTIZ · nur du siehst sie</translation>
+        </message>
+        <message>
+            <source>placeholder.memberNote</source>
+            <translation>Notiz hinzufügen</translation>
+        </message>
+        <message>
+            <source>button.blockMember</source>
+            <translation>Blockieren</translation>
+        </message>
+        <message>
+            <source>button.unblockMember</source>
+            <translation>Entblocken</translation>
         </message>
     </context>
     <context>
@@ -13528,6 +13604,109 @@ Erreicht unter %2</translation>
         <message>
             <source>label.shortcutsFooter</source>
             <translation>Öffnet sich mit Strg+/ im Chat und über das Menü auf deinem Namen unten in der Kanalliste. Die Tastenkürzel sind vorerst fest.</translation>
+        </message>
+    </context>
+    <context>
+        <name>synapsys::controller::BlockController</name>
+        <message>
+            <source>messageBox.blockUser.title</source>
+            <translation>%1 blockieren?</translation>
+        </message>
+        <message>
+            <source>messageBox.blockUser.body</source>
+            <translation>Ihre Nachrichten, Reaktionen und Erwähnungen von dir werden ausgeblendet, und die Person verschwindet aus deiner Mitgliederliste. Keiner von euch kann dem anderen Direktnachrichten senden. Versucht sie es, erfährt sie, dass du sie blockiert hast.</translation>
+        </message>
+        <message>
+            <source>button.block</source>
+            <translation>Blockieren</translation>
+        </message>
+        <message>
+            <source>button.cancel</source>
+            <translation>Abbrechen</translation>
+        </message>
+        <message>
+            <source>messageBox.blockFailed.title</source>
+            <translation>Blockierung konnte nicht geändert werden</translation>
+        </message>
+        <message>
+            <source>label.thisPerson</source>
+            <translation>diese Person</translation>
+        </message>
+    </context>
+    <context>
+        <name>synapsys::ui::PrivacySection</name>
+        <message>
+            <source>label.groupBlockedUsers</source>
+            <translation>Blockierte Personen · %1</translation>
+        </message>
+        <message>
+            <source>label.blockedEverywhere</source>
+            <translation>Auf diesem Server, auf jedem Gerät, auf dem du dich anmeldest.</translation>
+        </message>
+        <message>
+            <source>placeholder.searchBlocked</source>
+            <translation>Blockierte Personen durchsuchen</translation>
+        </message>
+        <message>
+            <source>button.showMoreBlocked</source>
+            <translation>Mehr anzeigen</translation>
+        </message>
+        <message>
+            <source>label.unblockNote</source>
+            <translation>Entblockst du jemanden, siehst du die Nachrichten sofort wieder. Frühere Direktnachrichten bleiben, wie sie waren, und können weitergehen.</translation>
+        </message>
+        <message>
+            <source>label.groupBlockedMessages</source>
+            <translation>So erscheinen ihre Nachrichten</translation>
+        </message>
+        <message>
+            <source>label.blockedShowPlaceholder</source>
+            <translation>Platzhalter zeigen</translation>
+        </message>
+        <message>
+            <source>label.blockedShowPlaceholderNote</source>
+            <translation>Eine Zeile sagt, wie viele Nachrichten dort ausgeblendet sind. „Anzeigen“ öffnet sie, bis du den Kanal verlässt.</translation>
+        </message>
+        <message>
+            <source>label.blockedHideCompletely</source>
+            <translation>Vollständig ausblenden</translation>
+        </message>
+        <message>
+            <source>label.blockedHideCompletelyNote</source>
+            <translation>An ihrer Stelle erscheint nichts. Antworten darauf zeigen „Eine blockierte Nachricht“ statt des Zitats.</translation>
+        </message>
+        <message>
+            <source>label.groupWhatABlockDoes</source>
+            <translation>Was eine Blockierung bewirkt</translation>
+        </message>
+        <message>
+            <source>label.whatABlockDoes</source>
+            <translation>• Nachrichten: in Kanälen, Threads und Foren ausgeblendet, wie oben gewählt. Auch die Suche lässt sie aus.
+• Mitgliederliste: Die Person wird nicht aufgeführt, und ihr Tippen wird nicht angezeigt.
+• Reaktionen und Erwähnungen: Ihre Reaktionen werden nicht gezählt, und ihre Erwähnungen von dir benachrichtigen dich nicht.
+• Direktnachrichten: Der Server unterbindet sie in beide Richtungen, ob ihr einen Kanal teilt oder nicht. Die Person erfährt: „Diese Person hat dich blockiert.“
+• Moderation bleibt, wie sie ist: Eine Blockierung hält keine Moderation auf, und Hinweise der Moderation erscheinen weiter.
+• Grenzen: bis zu 1.000 blockierte Personen. Blockieren und Entblocken sind ratenbegrenzt.</translation>
+        </message>
+        <message>
+            <source>label.nobodyBlocked</source>
+            <translation>Du hast niemanden blockiert.</translation>
+        </message>
+        <message>
+            <source>label.noBlockedMatch</source>
+            <translation>Keine blockierte Person passt.</translation>
+        </message>
+        <message>
+            <source>label.unknownMember</source>
+            <translation>Unbekanntes Mitglied</translation>
+        </message>
+        <message>
+            <source>label.blockedHandleWhen</source>
+            <translation>%1 · blockiert am %2</translation>
+        </message>
+        <message>
+            <source>button.unblock</source>
+            <translation>Entblocken</translation>
         </message>
     </context>
 </TS>

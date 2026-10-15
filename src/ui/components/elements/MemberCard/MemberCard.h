@@ -77,6 +77,13 @@ signals:
     void editProfileRequested();
 
     /**
+     * @brief The user asked to block or unblock this member; the card closes first.
+     * @param userId The member.
+     * @param block Whether to block them.
+     */
+    void blockRequested(quint64 userId, bool block);
+
+    /**
      * @brief The user chose a presence, from their own card.
      * @param presence The choice.
      */

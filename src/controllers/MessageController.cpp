@@ -3,6 +3,7 @@
 #include <QApplication>
 
 #include "src/network/LocalVault.h"
+#include "src/network/BlockedUsers.h"
 #include "src/utils/AvatarStore.h"
 #include "src/utils/NCCrypt.h"
 #include "src/utils/TextSanitize.h"
@@ -341,6 +342,10 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
         {"CARD_CLOSED",        "messageBox.cardClosed.error"},
         {"RULES_NOT_AGREED",   "messageBox.rulesNotAgreed.error"},
         {"TIMED_OUT",          "messageBox.timedOut.error"},
+        {"BLOCKED",            "messageBox.blocked.error"},
+        {"BLOCKED_BY_YOU",     "messageBox.blockedByYou.error"},
+        {"CANNOT_BLOCK_SELF",  "messageBox.cannotBlockSelf.error"},
+        {"BLOCK_LIMIT",        "messageBox.blockLimit.error"},
         {"CHANNEL_LOCKED",     "messageBox.channelLocked.error"},
         {"SLOW_MODE",          "messageBox.slowMode.error"},
         {"INVITES_PAUSED",     "messageBox.invitesPaused.error"},
@@ -434,6 +439,8 @@ void MessageController::handleLoginResponse(const QJsonObject& obj) {
                 passwordChangeRequired_ = user.mustChangePassword();
 
                 updateProfilePictureCache(user);
+                // Whom this account blocked, before any message that would show them arrives.
+                synapsys::network::BlockedUsers::instance().reset(obj["blocks"].toArray());
                 // Absent means off.
                 emit gifSearchAvailable(obj["gifSearch"].toBool(false));
                 // Absent or zero: the composer keeps its default.
@@ -991,6 +998,9 @@ void MessageController::handleTypingIndicator(const QJsonObject& obj) {
     const QString shown = userId != 0 && !messageModel->usernameForUserId(userId).isEmpty()
         ? messageModel->nameForUserId(userId) : username;
 
+    // Someone blocked is not shown typing; a stop still goes through, for one blocked mid-sentence.
+    if (isTyping && synapsys::network::BlockedUsers::instance().contains(QString::number(userId))) return;
+
     if (!channelId.isEmpty() && synapsys::utils::isValidUsername(username))
         emit typingStatusChanged(channelId, username, shown, isTyping);
 }
@@ -1026,6 +1036,13 @@ void MessageController::handleServerUnreachable(const QByteArray& rawData) {
 void MessageController::handleForcedDisconnect(const QJsonObject& obj) {
     QString code = obj["error"].toString();
 
+    // A conversation one of the two blocked: told where the conversation is, not in a box.
+    if (code == QLatin1String("BLOCKED") || code == QLatin1String("BLOCKED_BY_YOU")) {
+        if (code == QLatin1String("BLOCKED")) synapsys::network::BlockedUsers::instance().noteBlockedBy(obj["toUserId"].toString());
+        emit dmMessageRejected(obj["toUserId"].toString(), code);
+        return;
+    }
+
     // Waiting is shown where the message is written, not in a box to dismiss.
     if (code == QLatin1String("SLOW_MODE")) {
         emit slowModeRefused(std::clamp(obj["retryAfterSeconds"].toInt(), 1, 6 * 3600));
@@ -1043,6 +1060,8 @@ void MessageController::handleUnhandledMagic(quint32 magic, const QJsonObject& o
 void MessageController::handlePrekeyBundleResponse(const QJsonObject& obj) {
     if (!isSuccessStatus(obj)) {
         QString errorMsg = obj["error"].toString("Failed to fetch prekey bundle");
+        if (errorMsg == QLatin1String("BLOCKED"))
+            synapsys::network::BlockedUsers::instance().noteBlockedBy(obj["userId"].toString());
         emit prekeyBundleFailed(obj["userId"].toString(), getErrorMessage(errorMsg));
         return;
     }
@@ -1122,6 +1141,9 @@ void MessageController::handlePrekeyCountResponse(const QJsonObject& obj) {
 
 void MessageController::handleDmMessageReceive(const QJsonObject& obj) {
     QString fromUserId = obj["fromUserId"].toString();
+
+    // A message from them means whatever block stood between the two is gone.
+    synapsys::network::BlockedUsers::instance().forgetBlockedBy(fromUserId);
     QByteArray ciphertext = QByteArray::fromBase64(obj["ciphertext"].toString().toLatin1());
     QByteArray nonce      = QByteArray::fromBase64(obj["nonce"].toString().toLatin1());
     qint64 timestampMs    = obj["timestamp"].toString().toLongLong();
@@ -1143,6 +1165,8 @@ void MessageController::handleDmMessageReceive(const QJsonObject& obj) {
 
 void MessageController::handleDmMessageSendResponse(const QJsonObject& obj) {
     if (isSuccessStatus(obj)) return;   // fire-and-forget on success, nothing to surface
+    if (obj["error"].toString() == QLatin1String("BLOCKED"))
+        synapsys::network::BlockedUsers::instance().noteBlockedBy(obj["toUserId"].toString());
     emit dmMessageRejected(obj["toUserId"].toString(), obj["error"].toString("Message could not be delivered"));
 }
 
@@ -1253,6 +1277,13 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_RECOVERY_RESPONSE:           handleRecoveryResponse(obj); break;
     case MAGIC_BACKUP_REGENERATE_RESPONSE:  handleBackupRegenerateResponse(obj); break;
     case MAGIC_ACCOUNT_DELETE_RESPONSE:     handleAccountDeleteResponse(obj); break;
+    case MAGIC_BLOCK_SET_RESPONSE:
+        emit blockSetAnswered(obj["userId"].toString(), isSuccessStatus(obj) ? QString() : obj["error"].toString(QStringLiteral("SERVER_ERROR")));
+        break;
+    case MAGIC_BLOCKS_CHANGED:
+        synapsys::network::BlockedUsers::instance().apply(obj["userId"].toString(), obj["blocked"].toBool(),
+                                                          obj["at"].toString().toLongLong());
+        break;
     case MAGIC_RECOVERY_PROVISION_RESPONSE: handleRecoveryProvisionResponse(obj); break;
     case MAGIC_CHAT_MESSAGE:
     case MAGIC_CHAT_HISTORY:                handleChatMessage(obj); break;

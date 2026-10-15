@@ -874,6 +874,13 @@ namespace synapsys::controller {
         void dmMessageRejected(const QString& toUserId, const QString& reason);
 
         /**
+         * @brief The server answered a block or an unblock.
+         * @param userId Who it was about.
+         * @param error Its error code; empty when it was done (the change itself comes as MAGIC_BLOCKS_CHANGED).
+         */
+        void blockSetAnswered(const QString& userId, const QString& error);
+
+        /**
          * @brief A peer asked to open a DM session.
          * @param fromUserId Who asked.
          * @param ephemeralPublicKey Their X3DH ephemeral key.

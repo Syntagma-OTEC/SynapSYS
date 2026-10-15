@@ -109,6 +109,9 @@ namespace synapsys::controller {
          */
         ChatPage* chatPage() const { return chatPage_; }
 
+        /** @brief Asks for someone to be blocked or unblocked; see blockChangeRequested(). */
+        void requestBlockChange(quint64 userId, bool block) { if (userId != 0) emit blockChangeRequested(userId, block); }
+
         /**
          * @brief The pages open over the login or chat page.
          * @return The stack, owned by the stacked widget.
@@ -485,6 +488,15 @@ namespace synapsys::controller {
          * @param username Their display name.
          */
         void requestStartDm(const QString& userId, const QString& username);
+
+        /**
+         * @brief The user asked to block or unblock someone, from a menu, a card or a notice.
+         *
+         * A block is confirmed first by whoever takes it; an unblock is not.
+         * @param userId Who.
+         * @param block Whether to block them.
+         */
+        void blockChangeRequested(quint64 userId, bool block);
 
         /**
          * @brief The user chose a presence, from the account panel or their own card.

@@ -28,6 +28,7 @@
 
 #include <algorithm>
 #include "src/utils/DateTimeFormat.h"
+#include "src/network/BlockedUsers.h"
 #include "src/utils/TextSanitize.h"
 
 #include <QJsonArray>
@@ -138,6 +139,18 @@ UiMessageModel::UiMessageModel(QObject *parent)
     m_saveTimer = new QTimer(this);
     m_saveTimer->setSingleShot(true);
     connect(m_saveTimer, &QTimer::timeout, this, &UiMessageModel::saveProfilePictureCache);
+
+    // Runs of blocked messages are worked out once per change of rows, before any view asks.
+    const auto dirty = [this] { blockedDirty_ = true; };
+    connect(this, &QAbstractItemModel::rowsInserted, this, dirty);
+    connect(this, &QAbstractItemModel::rowsRemoved, this, dirty);
+    connect(this, &QAbstractItemModel::rowsMoved, this, dirty);
+    connect(this, &QAbstractItemModel::modelReset, this, dirty);
+    connect(this, &QAbstractItemModel::layoutChanged, this, dirty);
+
+    using synapsys::network::BlockedUsers;
+    connect(&BlockedUsers::instance(), &BlockedUsers::changed, this, &UiMessageModel::blocksChanged);
+    connect(&BlockedUsers::instance(), &BlockedUsers::displayChanged, this, &UiMessageModel::blocksChanged);
 }
 
 UiMessageModel::~UiMessageModel() {
@@ -430,6 +443,7 @@ QColor UiMessageModel::authorColor(quint64 userId) const {
 void UiMessageModel::setOwnUserId(quint64 userId) {
     if (ownUserId_ == userId) return;
     ownUserId_ = userId;
+    blockedDirty_ = true;
     forgetMarkup();
     accountGeneration_ = nextRevision();
     if (rowCount() > 0)
@@ -627,6 +641,12 @@ QVariantMap UiMessageModel::replyPreviewFor(const QString& ref, const QString& r
         return preview;
     }
 
+    // Neither who it was nor what they said.
+    if (byBlocked(*parent)) {
+        preview["state"] = QStringLiteral("blocked");
+        return preview;
+    }
+
     const QString author = shownNameFor(*parent);
     preview["state"]   = QStringLiteral("ready");
     preview["author"]  = author;
@@ -793,7 +813,26 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
 
     case DividerRole: return isDivider(msg);
     case PinnedRole: return msg.pinned();
-    case ReactionsRole: return QVariant::fromValue(msg.reactions());
+    case ReactionsRole: {
+        // Someone blocked is neither counted nor named; a reaction only they gave is not there.
+        const auto& blocks = synapsys::network::BlockedUsers::instance();
+        if (blocks.isEmpty()) return QVariant::fromValue(msg.reactions());
+
+        QVector<synapsys::model::Reaction> shown;
+        for (synapsys::model::Reaction r : msg.reactions()) {
+            r.users.erase(std::remove_if(r.users.begin(), r.users.end(), [&](quint64 id) {
+                return id != ownUserId_ && blocks.contains(QString::number(id));
+            }), r.users.end());
+            if (!r.users.isEmpty()) shown.append(r);
+        }
+        return QVariant::fromValue(shown);
+    }
+
+    case BlockedRole: return static_cast<int>(blockedAt(row));
+    case BlockedCountRole: {
+        const Blocked state = blockedAt(row);
+        return state == Blocked::Folded || state == Blocked::ShownHead ? blockedLength_[row] : 0;
+    }
     case ThreadIdRole: return msg.threadId();
 
     case StickerRole: return QVariant::fromValue<quint64>(markupAt(row).stickerId);
@@ -908,6 +947,7 @@ void UiMessageModel::setMessages(const QList<Message> &messages) {
         stamps_.append(freshStamp());
     }
     rowIndexDirty_ = true;
+    blockedOpened_.clear();
     endResetModel();
 }
 
@@ -916,6 +956,7 @@ void UiMessageModel::clear() {
     m_messages.clear();
     stamps_.clear();
     rowIndexDirty_ = true;
+    blockedOpened_.clear();
     referenced_.clear();
     missingRefs_.clear();
 
@@ -1253,4 +1294,82 @@ void UiMessageModel::notifyNewMessagesRow(const QString& messageId) {
 
 void UiMessageModel::scheduleProfilePictureCacheSave() {
     m_saveTimer->start(1000); // restarts the countdown on every call, write happens ~1s after the last update in a burst
+}
+// --- Blocked people ----------------------------------------------------------
+
+bool UiMessageModel::byBlocked(const Message& msg) const {
+    // A line across the conversation, such as a moderator's notice, is never theirs to hide.
+    const quint64 author = msg.userId();
+    if (isDivider(msg) || author == 0 || author == Message::kReflexAuthorId || author == ownUserId_) return false;
+
+    return synapsys::network::BlockedUsers::instance().contains(QString::number(author));
+}
+
+void UiMessageModel::ensureBlockedRuns() const {
+    if (!blockedDirty_) return;
+    blockedDirty_ = false;
+
+    const int n = static_cast<int>(m_messages.size());
+    blockedHead_.assign(n, -1);
+    blockedLength_.assign(n, 0);
+    blockedOpen_.assign(n, false);
+    if (synapsys::network::BlockedUsers::instance().isEmpty()) return;
+
+    // One pass: each run once, so a long run costs no more than its length.
+    for (int i = 0; i < n;) {
+        if (!byBlocked(m_messages[i])) {
+            ++i;
+            continue;
+        }
+
+        int end = i;
+        bool open = false;
+        while (end < n && byBlocked(m_messages[end])) {
+            open = open || blockedOpened_.contains(m_messages[end].id());
+            blockedHead_[end] = i;
+            ++end;
+        }
+
+        blockedLength_[i] = end - i;
+        blockedOpen_[i] = open;
+        i = end;
+    }
+}
+
+UiMessageModel::Blocked UiMessageModel::blockedAt(int row) const {
+    ensureBlockedRuns();
+    if (row < 0 || row >= static_cast<int>(blockedHead_.size())) return Blocked::None;
+
+    const int head = blockedHead_[row];
+    if (head < 0) return Blocked::None;
+
+    using synapsys::network::BlockedUsers;
+    if (BlockedUsers::instance().display() == BlockedUsers::Display::Hidden) return Blocked::Gone;
+    if (blockedOpen_[head]) return row == head ? Blocked::ShownHead : Blocked::Shown;
+    return row == head ? Blocked::Folded : Blocked::Gone;
+}
+
+void UiMessageModel::toggleBlockedRun(int row) {
+    ensureBlockedRuns();
+    if (row < 0 || row >= static_cast<int>(blockedHead_.size()) || blockedHead_[row] < 0) return;
+
+    const int head = blockedHead_[row];
+    const int last = head + blockedLength_[head] - 1;
+    const bool open = !blockedOpen_[head];
+
+    for (int i = head; i <= last; ++i) {
+        if (open) blockedOpened_.insert(m_messages[i].id());
+        else blockedOpened_.remove(m_messages[i].id());
+    }
+
+    blockedDirty_ = true;
+    emit dataChanged(index(head), index(last), {BlockedRole, BlockedCountRole});
+}
+
+void UiMessageModel::blocksChanged() {
+    blockedDirty_ = true;
+
+    // Every row: whose messages, reactions and quoted replies hide changed.
+    if (rowCount() > 0)
+        emit dataChanged(index(0), index(rowCount() - 1), {BlockedRole, BlockedCountRole, ReactionsRole, ReplyPreviewRole});
 }

@@ -63,7 +63,8 @@ public:
         bool operator!=(const Filter& other) const { return !(*this == other); }
     };
 
-    using FilterProxyModel::FilterProxyModel;
+    /** @brief Also leaves out everyone the logged-in account blocked, and follows that list as it changes. */
+    explicit ChannelViewersProxy(QObject* parent = nullptr);
 
     /**
      * @brief Shows the members @p filter lets through, and recounts the groups.
@@ -78,7 +79,7 @@ public:
     QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override;
 
 protected:
-    /** @brief Groups always; a member only if the filter shows them. */
+    /** @brief Groups always; a member only if the filter shows them and they are not blocked. */
     bool filterAcceptsRow(int sourceRow, const QModelIndex& sourceParent) const override;
 
 private:

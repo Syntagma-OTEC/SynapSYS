@@ -6484,6 +6484,126 @@ private slots:
         QCOMPARE(end.payload.value("fromUserId").toString(), idA_);
     }
 
+    // -----------------------------------------------------------------------
+    // Blocking: MAGIC_BLOCK_SET, MAGIC_BLOCKS_CHANGED, the login's "blocks",
+    // and the DM guard both ways
+    // -----------------------------------------------------------------------
+
+    void blockingGuardsDirectMessagesBothWays() {
+        REQUIRE_SERVER();
+
+        ProtocolClient a1, a2, b;
+        Frame f;
+        QVERIFY(login(a1, userA_, passA_, &f));
+        QVERIFY(login(a2, userA_, passA_, &f));
+        QVERIFY(login(b, userB_, passB_, &f));
+        QVERIFY(establishDmSession(a1, b, idA_, idB_));
+        a1.collect(500); a1.forget();
+        a2.collect(300); a2.forget();
+        b.collect(300); b.forget();
+
+        // Lifted however the test ends, so the DM tests after it are not refused.
+        struct Unblock {
+            TestProtocol& t;
+            ~Unblock() {
+                ProtocolClient c;
+                Frame g;
+                if (!t.login(c, t.userA_, t.passA_, &g)) return;
+                c.send(MAGIC_BLOCK_SET, { {"userId", t.idB_}, {"blocked", false} });
+                c.await(MAGIC_BLOCK_SET_RESPONSE, &g);
+            }
+        } unblock{ *this };
+
+        a1.send(MAGIC_BLOCK_SET, { {"userId", idB_}, {"blocked", true} });
+        QVERIFY(a1.await(MAGIC_BLOCK_SET_RESPONSE, &f));
+        QCOMPARE(f.status, 0);
+        QCOMPARE(f.payload.value("userId").toString(), idB_);
+
+        // Every session of the blocker hears of it; the blocked person does not.
+        for (ProtocolClient* c : { &a1, &a2 }) {
+            QVERIFY2(c->await(MAGIC_BLOCKS_CHANGED, &f), "a session of the blocker was not told");
+            QCOMPARE(f.payload.value("userId").toString(), idB_);
+            QVERIFY(f.payload.value("blocked").toBool());
+            QVERIFY(f.payload.value("at").toString().toLongLong() > 0);
+        }
+        b.collect(300);
+        QVERIFY2(!b.sawAny(MAGIC_BLOCKS_CHANGED), "the blocked person was told of the block");
+
+        const auto dm = [](const QString& to) {
+            return QJsonObject{ {"toUserId", to}, {"ciphertext", QStringLiteral("c29tZXRoaW5n")},
+                                {"nonce", randomB64Key(24)}, {"timestamp", QString::number(QDateTime::currentMSecsSinceEpoch())},
+                                {"ratchetKey", randomB64Key(crypto_scalarmult_BYTES)},
+                                {"prevChain", QStringLiteral("0")}, {"msgNum", QStringLiteral("0")} };
+        };
+
+        // The blocked person is told why; the blocker is reminded.
+        b.send(MAGIC_DM_MESSAGE_SEND, dm(idA_));
+        QVERIFY(b.await(MAGIC_DM_MESSAGE_SEND_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("BLOCKED"));
+        a1.send(MAGIC_DM_MESSAGE_SEND, dm(idB_));
+        QVERIFY(a1.await(MAGIC_DM_MESSAGE_SEND_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("BLOCKED_BY_YOU"));
+
+        // Nor can either start a conversation again, or spend the other's keys.
+        b.send(MAGIC_DM_REQUEST, { {"toUserId", idA_}, {"ephemeralPublicKey", randomB64Key(crypto_scalarmult_BYTES)},
+                                   {"spkKeyId", QStringLiteral("42")}, {"ephemeral", false} });
+        QVERIFY(b.await(MAGIC_ERROR, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("BLOCKED"));
+        b.send(MAGIC_PREKEY_BUNDLE_REQUEST, { {"userId", idA_} });
+        QVERIFY(b.await(MAGIC_PREKEY_BUNDLE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("BLOCKED"));
+
+        a1.collect(400);
+        QVERIFY2(!a1.sawAny(MAGIC_DM_MESSAGE_RECEIVE) && !a1.sawAny(MAGIC_DM_REQUEST),
+                 "something from the blocked person reached the blocker");
+
+        // A new login carries the list before anything else is shown.
+        ProtocolClient a3;
+        QVERIFY(login(a3, userA_, passA_, &f));
+        const QJsonArray blocks = f.payload.value("blocks").toArray();
+        QVERIFY2(std::any_of(blocks.begin(), blocks.end(), [&](const QJsonValue& v) {
+                     return v.toObject().value("userId").toString() == idB_;
+                 }), "the login did not carry the block");
+
+        // Unblocked, messages flow again.
+        a1.forget(); a2.forget();
+        a1.send(MAGIC_BLOCK_SET, { {"userId", idB_}, {"blocked", false} });
+        QVERIFY(a1.await(MAGIC_BLOCK_SET_RESPONSE, &f));
+        QCOMPARE(f.status, 0);
+        QVERIFY(a2.await(MAGIC_BLOCKS_CHANGED, &f));
+        QVERIFY(!f.payload.value("blocked").toBool(true));
+
+        b.send(MAGIC_DM_MESSAGE_SEND, dm(idA_));
+        QVERIFY2(a1.await(MAGIC_DM_MESSAGE_RECEIVE, &f), "a message after the unblock was not relayed");
+    }
+
+    void blockingRefusesWhatItShould() {
+        REQUIRE_SERVER();
+
+        ProtocolClient a;
+        Frame f;
+        QVERIFY(login(a, userA_, passA_, &f));
+        a.collect(400); a.forget();
+
+        const auto refusal = [&](const QJsonObject& body) {
+            a.send(MAGIC_BLOCK_SET, body);
+            return a.await(MAGIC_BLOCK_SET_RESPONSE, &f) && f.status != 0 ? f.payload.value("error").toString() : QString();
+        };
+
+        QCOMPARE(refusal({ {"userId", idA_}, {"blocked", true} }), QStringLiteral("CANNOT_BLOCK_SELF"));
+        QCOMPARE(refusal({ {"userId", "0"}, {"blocked", true} }), QStringLiteral("INVALID_USER_ID"));
+        QCOMPARE(refusal({ {"userId", "not a number"}, {"blocked", true} }), QStringLiteral("INVALID_USER_ID"));
+        QCOMPARE(refusal({ {"userId", "18446744073709551615"}, {"blocked", true} }), QStringLiteral("INVALID_USER_ID"));
+        QCOMPARE(refusal({ {"userId", idB_}, {"blocked", "yes"} }), QStringLiteral("INVALID_JSON"));
+        QCOMPARE(refusal({ {"userId", idB_} }), QStringLiteral("INVALID_JSON"));
+
+        // Unblocking someone never blocked is no error and tells no session anything.
+        a.forget();
+        a.send(MAGIC_BLOCK_SET, { {"userId", "123456789"}, {"blocked", false} });
+        QVERIFY(a.await(MAGIC_BLOCK_SET_RESPONSE, &f));
+        QCOMPARE(f.status, 0);
+    }
+
     // --- MAGIC_DM_MAILBOX_PREF_UPDATE, and offline delivery through the mailbox ---
 
     void mailboxHoldsAMessageForAnOfflineUser() {

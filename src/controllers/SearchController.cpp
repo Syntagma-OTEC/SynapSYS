@@ -1,4 +1,5 @@
 #include "SearchController.h"
+#include "src/network/BlockedUsers.h"
 #include "src/utils/CardText.h"
 
 #include "src/controllers/ChannelController.h"
@@ -336,8 +337,17 @@ void SearchController::onAnswer(const QJsonObject& answer) {
 
     UiMessageModel* model = uiController_->getMessageModel();
     QVector<SearchPanel::Result> results;
+    qint64 leftOut = 0;
     for (const QJsonValue& v : answer.value("messages").toArray()) {
-        const model::Message m = messageController_->decryptForDisplay(model::Message::fromJsonObject(v.toObject()));
+        const model::Message found = model::Message::fromJsonObject(v.toObject());
+
+        // Nothing someone blocked wrote, nor what it was about; the count says as much.
+        if (synapsys::network::BlockedUsers::instance().contains(QString::number(found.userId()))) {
+            ++leftOut;
+            continue;
+        }
+
+        const model::Message m = messageController_->decryptForDisplay(found);
         const QString excerpt = MessageDocument::plainExcerpt(synapsys::utils::cards::summary(m),
             [model](quint64 id) { return model->nameForUserId(id); }, kExcerptLength,
             [model](quint64 id) { return model->nameForChannelId(id); },
@@ -353,7 +363,8 @@ void SearchController::onAnswer(const QJsonObject& answer) {
         results.append({ m.id(), m.channelId(), where, author, m.timestamp(), excerpt });
     }
 
-    panel_->setResults(results, static_cast<qint64>(answer.value("total").toDouble()), answer.value("more").toBool(),
+    const qint64 total = std::max<qint64>(0, static_cast<qint64>(answer.value("total").toDouble()) - leftOut);
+    panel_->setResults(results, total, answer.value("more").toBool(),
                        appending_, search::terms(query_.text));
     appending_ = false;
 }

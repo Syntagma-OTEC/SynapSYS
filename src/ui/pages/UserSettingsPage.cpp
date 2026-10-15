@@ -1,4 +1,5 @@
 #include "UserSettingsPage.h"
+#include "src/ui/pages/PrivacySection.h"
 #include "DisplayOptions.h"
 #include "ui_userSettingsPage.h"
 #include "src/ui/components/elements/PasswordChecklist/PasswordChecklist.h"
@@ -140,6 +141,8 @@ UserSettingsPage::UserSettingsPage(const User& user, SocketManager& socketManage
     userHeading_     = addHeading(tr("label.navUserSettings"));
     profileSection_  = addSection(ui->profileSection, tr("label.tabProfile"));
     securitySection_ = addSection(ui->securitySection, tr("label.tabSecurity"));
+    privacy_         = new synapsys::ui::PrivacySection(this);
+    privacySection_  = addSection(privacy_, tr("label.tabPrivacy"));
     appHeading_      = addHeading(tr("label.navAppSettings"));
     displaySection_  = addSection(displayContent_, tr("label.tabDisplay"));
     chatSection_     = addSection(chatContent_, tr("label.tabChat"));
@@ -185,6 +188,8 @@ void UserSettingsPage::retranslate() {
     setHeadingText(appHeading_, tr("label.navAppSettings"));
     setSectionTitle(profileSection_, tr("label.tabProfile"));
     setSectionTitle(securitySection_, tr("label.tabSecurity"));
+    setSectionTitle(privacySection_, tr("label.tabPrivacy"));
+    privacy_->retranslate();
     setSectionTitle(displaySection_, tr("label.tabDisplay"));
     setSectionTitle(chatSection_, tr("label.tabChat"));
     setSectionTitle(aboutSection_, tr("label.tabAbout"));

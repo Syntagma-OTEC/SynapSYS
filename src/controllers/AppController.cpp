@@ -1,4 +1,6 @@
 #include "AppController.h"
+#include "src/ui/pages/PrivacySection.h"
+#include <QPointer>
 #include "src/theme/DisplayPrefs.h"
 #include "src/ui/components/delegates/UiMessageDelegate.h"
 #include "src/ui/components/elements/Threads/ThreadPanel.h"
@@ -22,6 +24,8 @@
 #include "src/network/DmHistoryStore.h"
 #include "src/network/GifFavorites.h"
 #include "src/network/FavouriteChannels.h"
+#include "src/network/BlockedUsers.h"
+#include "src/network/MemberNotes.h"
 #include "src/network/KnownAccounts.h"
 #include "src/network/LocalVault.h"
 #include "src/network/ReadStateStore.h"
@@ -252,6 +256,7 @@ void AppController::connectSignals() {
         // Favourite GIFs are sealed under the same key as DM history.
         network::GifFavorites::instance().open(session_->dmAccountId(), session_->dmMasterKey());
         network::FavouriteChannels::instance().open(session_->dmAccountId(), session_->dmMasterKey());
+        network::MemberNotes::instance().open(session_->dmAccountId(), session_->dmMasterKey());
     });
 
     // --- User management: straight passthrough, no branching to do ----------
@@ -465,6 +470,8 @@ void AppController::connectSignals() {
     reactionController_ = new ReactionController(mainWindow, uiController, messageController, socketManager, session_,
                                                  dmMessageController_, prompts_, this);
     reactionController_->connectSignals();
+
+    blockController_ = new BlockController(uiController, messageController, socketManager, prompts_, this);
     threadController_->connectSignals();
 
     channelViewersController_ = new ChannelViewersController(ui, messageController, socketManager, session_,
@@ -612,6 +619,8 @@ void AppController::disconnectFromServer() {
     synapsys::utils::AttachmentFiles::instance().clear();
     network::GifFavorites::instance().close();
     network::FavouriteChannels::instance().close();
+    network::MemberNotes::instance().close();
+    network::BlockedUsers::instance().clear();
     uiController->getMessageModel()->clear();
 
     // Written out and dropped from memory before the key that seals them goes.
@@ -658,6 +667,21 @@ void AppController::onChangeProfileTriggered() {
 
     connect(page, &UserSettingsPage::disconnectRequested,
             this, &AppController::signOut);
+
+    // The blocked list by the names the member list knows; Unblock goes where every other unblock goes.
+    page->privacy()->setLookup([members = QPointer<UsersTreeModel>(uiController->getUsersTreeModel())](quint64 userId) {
+        ui::PrivacySection::Person person;
+        if (!members) return person;
+        const QModelIndex at = members->indexOfUser(userId);
+        if (!at.isValid()) return person;
+        person.shownName = at.data(UsersTreeModel::ShownNameRole).toString();
+        person.username = at.data(UsersTreeModel::UsernameRole).toString();
+        person.avatarBase64 = at.data(UsersTreeModel::AvatarBase64Role).toString();
+        return person;
+    });
+    connect(page->privacy(), &ui::PrivacySection::unblockRequested, uiController, [this](quint64 userId) {
+        uiController->requestBlockChange(userId, false);
+    });
     connect(messageController, &MessageController::updateSuccessful,
             page, [page](const User&) { page->onUpdateSucceeded(); });
     connect(messageController, &MessageController::updateFailed,

@@ -1,3 +1,4 @@
+#include "src/network/BlockedUsers.h"
 #include "UiController.h"
 #include "src/theme/DisplayPrefs.h"
 #include "src/model/Card.h"
@@ -83,8 +84,24 @@ namespace {
      * @brief Points the list's hover at the message under @p pos: none over the
      * welcome or a day's line, which share the row of the message under them.
      */
+    /** @return A row with the part of its hover bar that stands above it: what a change to its hover repaints. */
+    QRect hoverArea(QListView* view, const QModelIndex& index) {
+        return view->visualRect(index).adjusted(0, -UiMessageDelegate::hoverBarReach() - 1, 0, 0);
+    }
+
+    /** @return Whether @p pos is on the hovered message's bar, which reaches above its row. */
+    bool onHoverBar(QListView* view, const QPoint& pos) {
+        auto* delegate = static_cast<UiMessageDelegate*>(view->itemDelegate());
+        const QModelIndex hovered = delegate->hoveredIndex();
+        return hovered.isValid() && delegate->hoverBarRect(view->visualRect(hovered), hovered).contains(pos);
+    }
+
     void hoverAt(QListView* view, const QPoint& pos) {
         auto* delegate = static_cast<UiMessageDelegate*>(view->itemDelegate());
+
+        // On the bar's half above the message, the pointer is still on the message the bar is for.
+        if (onHoverBar(view, pos)) return;
+
         QModelIndex under = view->indexAt(pos);
         if (under.isValid() && !delegate->isOnMessage(view->visualRect(under), under, pos)) under = QModelIndex();
 
@@ -92,8 +109,8 @@ namespace {
         if (under == previous) return;
 
         delegate->setHoveredIndex(under);
-        if (previous.isValid()) view->viewport()->update(view->visualRect(previous));
-        if (under.isValid()) view->viewport()->update(view->visualRect(under));
+        if (previous.isValid()) view->viewport()->update(hoverArea(view, previous));
+        if (under.isValid()) view->viewport()->update(hoverArea(view, under));
     }
 
     /** @brief The most of an address a question shows; the rest would only push the question out of sight. */
@@ -184,6 +201,11 @@ void UiController::bindMessageList(UiMessageView* view, UiMessageModel* model, D
     // Where the pointer is, not just which row: the row's welcome and day line are not the message.
     connect(view, &QListView::entered, view, [view](const QModelIndex&) {
         hoverAt(view, view->viewport()->mapFromGlobal(QCursor::pos()));
+    });
+
+    // Show and Hide on a placeholder of messages from someone blocked.
+    connect(msgDelegate, &UiMessageDelegate::blockedRunToggled, model, [model](const QModelIndex& index) {
+        model->toggleBlockedRun(index.row());
     });
 
     // Choosing messages to delete or move together is the channel's list's alone.
@@ -418,6 +440,7 @@ MemberCard* UiController::memberCard() {
         connect(memberCard_, &MemberCard::sendMessageRequested, this, &UiController::requestStartDm);
         connect(memberCard_, &MemberCard::editProfileRequested, this, &UiController::editProfileActionTriggered);
         connect(memberCard_, &MemberCard::presenceChosen, this, &UiController::presenceChosen);
+        connect(memberCard_, &MemberCard::blockRequested, this, &UiController::requestBlockChange);
 
         connect(memberCard_, &MemberCard::roleAddRequested, this, [this](quint64 userId, quint64 roleId) {
             emit requestUserManagementAction(QStringLiteral("add_role"), QString::number(userId), QString::number(roleId));
@@ -852,6 +875,20 @@ void UiController::onMemberContextMenu(const QPoint& pos) {
 
     // The server's reflexes for a member, in a section of their own.
     if (memberMenu_) memberMenu_(menu, userId);
+
+    // Blocking last, after a line, in red; unblocking is not dangerous and stays plain.
+    if (!self) {
+        menu.addSeparator();
+        if (synapsys::network::BlockedUsers::instance().contains(QString::number(userId))) {
+            menu.addAction(menuIcon(u"block"), QCoreApplication::translate("UiController", "contextAction.unblockUser.text"),
+                           [this, userId] { requestBlockChange(userId, false); });
+        } else {
+            QAction* block = menu.addAction(QCoreApplication::translate("UiController", "contextAction.blockUser.text"),
+                                            [this, userId] { requestBlockChange(userId, true); });
+            synapsys::ui::Menu::markDanger(block, u"block");
+        }
+    }
+
     menu.exec(tree->viewport()->mapToGlobal(pos));
 }
 
@@ -866,6 +903,12 @@ void UiController::onMessageContextMenu(UiMessageView* view, const QPoint& pos) 
 
     using synapsys::ui::menuIcon;
     QModelIndex index = view->indexAt(pos);
+
+    // A blocked message out of sight, or folded under its placeholder, has no menu until it is shown.
+    using Blocked = UiMessageModel::Blocked;
+    const int blocked = index.data(UiMessageModel::BlockedRole).toInt();
+    if (blocked == static_cast<int>(Blocked::Gone) || blocked == static_cast<int>(Blocked::Folded)) return;
+
     // Where the list's permissions come from: the open channel, or a thread's channel.
     const quint64 channel = list->channel ? list->channel() : 0;
 
@@ -1200,6 +1243,26 @@ bool UiController::eventFilter(QObject* obj, QEvent* event) {
     if (view) {
         auto* delegate = static_cast<UiMessageDelegate*>(view->itemDelegate());
 
+        // The hovered message's bar stands partly over the row above: a click or a tooltip there
+        // is the bar's, not that row's.
+        const QEvent::Type type = event->type();
+        if (type == QEvent::MouseButtonPress || type == QEvent::MouseButtonRelease || type == QEvent::MouseButtonDblClick
+            || type == QEvent::ToolTip) {
+            const QPoint pos = type == QEvent::ToolTip ? static_cast<QHelpEvent*>(event)->pos()
+                                                       : static_cast<QMouseEvent*>(event)->pos();
+            const QModelIndex hovered = delegate->hoveredIndex();
+            if (onHoverBar(view, pos) && view->indexAt(pos) != hovered) {
+                QStyleOptionViewItem option;
+                option.rect = view->visualRect(hovered);
+                option.font = view->font();
+                option.widget = view;
+                QAbstractItemDelegate* rows = delegate;
+                if (type == QEvent::ToolTip) rows->helpEvent(static_cast<QHelpEvent*>(event), view, option, hovered);
+                else if (type == QEvent::MouseButtonRelease) rows->editorEvent(event, view->model(), option, hovered);
+                return true;
+            }
+        }
+
         // The hover actions light up individually, which needs the pointer's
         // position and not just which row it is over.
         if (event->type() == QEvent::MouseMove) {
@@ -1211,13 +1274,13 @@ bool UiController::eventFilter(QObject* obj, QEvent* event) {
             const QModelIndex hovered = delegate->hoveredIndex();
 
             const QModelIndex under = view->indexAt(pos);
-            const bool clickable = under.isValid()
-                && delegate->isClickableAt(view->visualRect(under), under, pos);
+            const bool clickable = onHoverBar(view, pos)
+                || (under.isValid() && delegate->isClickableAt(view->visualRect(under), under, pos));
             view->viewport()->setCursor(clickable ? Qt::PointingHandCursor : Qt::ArrowCursor);
 
             // Repainted only when the pointer moves onto or off a part that lights up under it.
             if (hovered.isValid() && delegate->hoverChanged(view->visualRect(hovered), hovered, pos))
-                view->viewport()->update(view->visualRect(hovered));
+                view->viewport()->update(hoverArea(view, hovered));
         }
 
         if (event->type() == QEvent::Leave) {
@@ -1231,7 +1294,7 @@ bool UiController::eventFilter(QObject* obj, QEvent* event) {
             // Repaint just the row that lost hover: a full viewport update would repaint
             // every visible row for a change to one.
             if (prev.isValid())
-                view->viewport()->update(view->visualRect(prev));
+                view->viewport()->update(hoverArea(view, prev));
         }
     }
     return QObject::eventFilter(obj, event);

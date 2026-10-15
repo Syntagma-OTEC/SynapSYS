@@ -308,6 +308,22 @@ public:
      */
     QModelIndex hoveredIndex() const {return hoveredIndex_;}
 
+    /** @return How far the hover bar reaches above its message: half its height, so it sits on the message's top edge. */
+    static int hoverBarReach();
+
+    /**
+     * @return Where the hover bar of the row at @p row lies, in viewport coordinates; empty unless
+     *         that row is hovered and its bar shows. Part of it lies above the row.
+     */
+    QRect hoverBarRect(const QRect& row, const QModelIndex& index) const;
+
+    /**
+     * @brief Draws the hovered row's bar. The list calls it after drawing its rows, so the bar
+     *        lies over the row above, which is drawn first.
+     * @param row The row's option, its rect the row's in viewport coordinates.
+     */
+    void paintHoverBar(QPainter* painter, const QStyleOptionViewItem& row, const QModelIndex& index) const;
+
     /**
      * @brief Whether the pointer is over something in a message that reacts to a click.
      * @param itemRect The row's rectangle.
@@ -404,6 +420,12 @@ public:
      * @param messageId The message it says was pinned.
      */
     void noticeClicked(const QString& messageId);
+
+    /**
+     * @brief Show or Hide on the placeholder of messages from someone blocked was clicked.
+     * @param index A row of the run.
+     */
+    void blockedRunToggled(const QModelIndex& index);
 
     /**
      * @brief The chip of the thread a message started was clicked.
@@ -666,6 +688,21 @@ private:
      * @return The height, 0 if the row has none of them.
      */
     int bandsAboveHeight(const QModelIndex& index) const;
+
+    /** @return How a row stands with blocked people, from UiMessageModel::BlockedRole. */
+    static int blockedState(const QModelIndex& index);
+
+    /** @return The height of the placeholder over a run of blocked messages; 0 for a row without one. */
+    int blockedBandHeight(const QModelIndex& index) const;
+
+    /** @return Where the placeholder of a run of blocked messages lies in the row at @p row; empty without one. */
+    QRect blockedBandRect(const QRect& row, const QModelIndex& index) const;
+
+    /** @return Where Show or Hide lies on the placeholder @p band. */
+    QRect blockedButtonRect(const QRect& band) const;
+
+    /** @brief Draws the placeholder: how many messages are hidden, and Show or Hide. */
+    void paintBlockedBand(QPainter* painter, const QRect& band, const QModelIndex& index) const;
 
     /**
      * @brief Whether the welcome is painted above a row.

@@ -22,6 +22,12 @@ MemberCard::MemberCard(synapsys::session::ClientSession* session, QWidget* paren
         hide();
     });
     connect(view_, &MemberCardView::presenceChosen, this, &MemberCard::presenceChosen);
+
+    // Closed before a block is confirmed: the question goes over the window, not over a popup.
+    connect(view_, &MemberCardView::blockRequested, this, [this](quint64 userId, bool block) {
+        hide();
+        emit blockRequested(userId, block);
+    });
     connect(view_, &MemberCardView::roleAddRequested, this, &MemberCard::roleAddRequested);
     connect(view_, &MemberCardView::endTimeoutRequested, this, &MemberCard::endTimeoutRequested);
     connect(view_, &MemberCardView::roleRemoveRequested, this, &MemberCard::roleRemoveRequested);

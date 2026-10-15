@@ -13,6 +13,7 @@
 #include <QSet>
 #include <QPair>
 #include <QVariantList>
+#include <vector>
 #include "src/model/Message.h"
 #include "src/model/Role.h"
 #include <QColor>
@@ -87,8 +88,34 @@ public:
         PrivateRole,                        ///< Whether only this user sees it: a reflex's answer the server never kept.
         ReflexCardRole,                     ///< A reflex's post with more than words: {style, title, fields, footer, color, progress, buttons, decided}; invalid otherwise.
         RevisionRole,                       ///< A quint64 that changes whenever anything the row shows of the message changes: for what is worked out from it once.
-        TextRevisionRole                    ///< A quint64 that changes when its words do: an edit, or the message loaded again.
+        TextRevisionRole,                   ///< A quint64 that changes when its words do: an edit, or the message loaded again.
+        BlockedRole,                        ///< How a row stands with blocked people, as an int of Blocked.
+        BlockedCountRole                    ///< For the first row of a run of blocked messages, how many the run holds; 0 otherwise.
     };
+
+    /**
+     * @enum Blocked
+     * @brief How a row by someone the logged-in account blocked is shown.
+     *
+     * Blocked messages next to each other make one run. With the placeholder
+     * on, the run's first row stands for all of it until Show opens it; the
+     * rest take no room. With it off, every one of them takes no room.
+     */
+    enum class Blocked {
+        None,       ///< Not by someone blocked.
+        Gone,       ///< Takes no room; only the bands above it, such as its day, stay.
+        Folded,     ///< The run's first row, drawn as the placeholder alone.
+        ShownHead,  ///< The run's first row, opened: the placeholder with Hide, then the message, faded.
+        Shown       ///< Another row of an opened run: the message, faded.
+    };
+
+    /**
+     * @brief Opens a folded run of blocked messages, or folds an opened one.
+     *
+     * Kept until the list is filled anew, as when the channel is left.
+     * @param row Any row of the run.
+     */
+    void toggleBlockedRun(int row);
 
     /**
      * @brief Whether a message is shown as a line across the conversation rather than as a message.
@@ -518,6 +545,33 @@ private:
 
     /** @brief The logged-in account; see setOwnUserId(). */
     quint64 ownUserId_ = 0;
+
+    /** @return Whether @p msg was written by someone the logged-in account blocked. */
+    bool byBlocked(const Message& msg) const;
+
+    /** @return How row @p row is shown, as far as blocks go. */
+    Blocked blockedAt(int row) const;
+
+    /** @brief Works out the runs of blocked messages again, if anything changed since. */
+    void ensureBlockedRuns() const;
+
+    /** @brief The blocks or how they show changed: every row asks again. */
+    void blocksChanged();
+
+    /** @brief For each row, the first row of its run of blocked messages; -1 for a row not blocked. */
+    mutable std::vector<int> blockedHead_;
+
+    /** @brief For a run's first row, how many rows the run holds. */
+    mutable std::vector<int> blockedLength_;
+
+    /** @brief For a run's first row, whether Show opened it. */
+    mutable std::vector<bool> blockedOpen_;
+
+    /** @brief Whether the runs need working out again: rows came, went or moved, or the blocks changed. */
+    mutable bool blockedDirty_ = true;
+
+    /** @brief Ids of blocked messages opened with Show, until the list is filled anew. */
+    QSet<QString> blockedOpened_;
 
     /** @brief The roles the logged-in account holds; see setOwnRoles(). */
     QVector<quint64> ownRoles_;

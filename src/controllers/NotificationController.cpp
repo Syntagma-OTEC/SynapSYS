@@ -1,5 +1,6 @@
 #include "NotificationController.h"
 
+#include "src/network/BlockedUsers.h"
 #include "src/controllers/AnnouncementController.h"
 #include "src/model/ChannelType.h"
 #include "src/model/Forum.h"
@@ -51,6 +52,9 @@ bool NotificationController::inFront() {
 NotificationController::Reason NotificationController::reasonFor(const model::Message& message, QString& plaintext, quint64& roleId) const {
     const quint64 me = static_cast<quint64>(session_->user().userId());
     if (me == 0 || message.deleted() || message.userId() == me) return Reason::None;
+
+    // Someone blocked reaches nobody here: not by a mention, a reply or anything else.
+    if (synapsys::network::BlockedUsers::instance().contains(QString::number(message.userId()))) return Reason::None;
 
     const model::Message opened = messageController_->decryptForDisplay(message);
 
@@ -166,6 +170,7 @@ void NotificationController::onChannelMessageArrived(const model::Message& messa
 
 void NotificationController::onDirectMessageArrived(const QString& fromUserId, const QString& displayName) {
     if (!Prefs::enabled() || !Prefs::directMessages() || inFront() || held()) return;
+    if (synapsys::network::BlockedUsers::instance().contains(fromUserId)) return;
 
     // Never the text: a notification leaves the encryption and the desktop may keep it.
     notifier_->notify(kDmKey + fromUserId, displayName,

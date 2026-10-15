@@ -15,6 +15,7 @@
 #include "src/ui/components/models/UiMessageModel.h"
 #include "src/model/Card.h"
 #include "src/model/Post.h"
+#include "src/ui/Icons.h"
 #include <QJsonDocument>
 #include <QApplication>
 #include <QPainter>
@@ -74,9 +75,8 @@ static const int VIDEO_MAX_H   = 300;
 static const int VIDEO_MIN_W   = 240;
 static const int VIDEO_CAPTION = 36;   // the line under a video's poster
 static const int CONTINUED_PAD = 3;    // above and below a message that follows on from the one above
-static const int TIGHT_BTN     = 24;   // an action button, on a row too low for the full bar
-static const int TIGHT_PAD     = 1;    // the bar's padding on such a row
-static const int TIGHT_ICON    = 16;   // its icon
+static const int TIGHT_BTN     = 24;   // the least a row that follows on from the one above is high, with TIGHT_PAD
+static const int TIGHT_PAD     = 1;
 static const int STICKER_SIZE  = 160;  // a sticker, the whole of its message
 static const int CHIP_H        = 26;   // a reaction under a message
 static const int CHIP_GAP      = 4;    // between reactions
@@ -177,13 +177,25 @@ int UiMessageDelegate::slotFor(const QModelIndex& index, int action) const {
     return slot;
 }
 
+namespace {
+    /**
+     * @return Where the hover bar's top lies over a message whose top is @p anchorTop: half the bar
+     *         above the message, so it sits on the message's edge and off its words, and never above
+     *         the list itself.
+     */
+    int barTop(int anchorTop) {
+        return std::max(anchorTop - UiMessageDelegate::hoverBarReach(), 1);
+    }
+}
+
+int UiMessageDelegate::hoverBarReach() {
+    return (BAR_PAD * 2 + BTN_SIZE) / 2;
+}
+
 QRect UiMessageDelegate::actionSlotRect(const QRect& r, int slotFromRight) const {
-    const bool tight = r.height() < BAR_PAD * 2 + BTN_SIZE;
-    const int size = tight ? TIGHT_BTN : BTN_SIZE;
-    const int pad  = tight ? TIGHT_PAD : BAR_PAD;
-    const int right = r.right() - BTN_MARGIN - pad;
-    const int x = right - (slotFromRight + 1) * size - slotFromRight * BTN_SPACING;
-    return QRect(x, r.top() + pad, size, size);
+    const int right = r.right() - BTN_MARGIN - BAR_PAD;
+    const int x = right - (slotFromRight + 1) * BTN_SIZE - slotFromRight * BTN_SPACING;
+    return QRect(x, barTop(r.top()) + BAR_PAD, BTN_SIZE, BTN_SIZE);
 }
 
 QRect UiMessageDelegate::editButtonRect(const QRect& r, const QModelIndex& index) const {
@@ -279,16 +291,28 @@ QRect UiMessageDelegate::actionBarRect(const QRect& row, const QModelIndex& inde
                       + (canPin(index) ? 1 : 0) + (canEdit(index) ? 1 : 0) + (canDelete(index) ? 1 : 0);
     if (buttons == 0) return {};
 
-    // A message that follows on from the one above is one line high: the bar shrinks to fit it.
-    const bool tight = r.height() < BAR_PAD * 2 + BTN_SIZE;
-    const int size = tight ? TIGHT_BTN : BTN_SIZE;
-    const int pad  = tight ? TIGHT_PAD : BAR_PAD;
-    const int w = pad * 2 + buttons * size + (buttons - 1) * BTN_SPACING;
-    const int h = pad * 2 + size;
+    // Full size on every message, a line high or not: it stands half above the message, not in it.
+    const int w = BAR_PAD * 2 + buttons * BTN_SIZE + (buttons - 1) * BTN_SPACING;
+    const int h = BAR_PAD * 2 + BTN_SIZE;
+    return QRect(r.right() - BTN_MARGIN - w, barTop(r.top()), w, h);
+}
 
-    // Flush with the row's top edge rather than inset, so it reads as perched on
-    // the message, without painting outside the row.
-    return QRect(r.right() - BTN_MARGIN - w, r.top(), w, h);
+QRect UiMessageDelegate::hoverBarRect(const QRect& row, const QModelIndex& index) const {
+    if (!index.isValid() || index != hoveredIndex_ || bulkModeActive_) return {};
+
+    // Nothing to act on in a blocked message out of sight, or folded under its placeholder.
+    const int blocked = blockedState(index);
+    if (blocked == static_cast<int>(UiMessageModel::Blocked::Gone) || blocked == static_cast<int>(UiMessageModel::Blocked::Folded))
+        return {};
+
+    QStyleOptionViewItem option;
+    option.rect = row;
+    return actionBarRect(bodyOption(option, index).rect, index);
+}
+
+void UiMessageDelegate::paintHoverBar(QPainter* painter, const QStyleOptionViewItem& row, const QModelIndex& index) const {
+    if (hoverBarRect(row.rect, index).isEmpty()) return;
+    paintActionBar(painter, bodyOption(row, index), index);
 }
 
 QPixmap UiMessageDelegate::tintedIcon(const QString& path, int size, const QColor& colour) {
@@ -689,7 +713,90 @@ int UiMessageDelegate::bandsAboveHeight(const QModelIndex& index) const {
     const bool day = !index.data(UiMessageModel::DaySeparatorRole).toString().isEmpty() && !isForumOpening(index);
     return welcome + (day ? DAY_SEPARATOR : 0)
                    + (index.data(UiMessageModel::NewMessagesRole).toBool() ? NEW_MESSAGES_LINE : 0)
-                   + forumHeadHeight(index, lastFont_, lastRowWidth_);
+                   + forumHeadHeight(index, lastFont_, lastRowWidth_)
+                   + blockedBandHeight(index);
+}
+
+// --- Messages from blocked people --------------------------------------------
+
+namespace {
+    constexpr int kBlockedGap = 4;       ///< Above and below the placeholder.
+    constexpr int kBlockedButtonGap = 6; ///< Between the button and the placeholder's right edge.
+    constexpr int kBlockedGlyph = 15;
+}
+
+int UiMessageDelegate::blockedState(const QModelIndex& index) {
+    return index.data(UiMessageModel::BlockedRole).toInt();
+}
+
+int UiMessageDelegate::blockedBandHeight(const QModelIndex& index) const {
+    using Blocked = UiMessageModel::Blocked;
+    const int state = blockedState(index);
+    if (state != static_cast<int>(Blocked::Folded) && state != static_cast<int>(Blocked::ShownHead)) return 0;
+
+    // A line of the list's text with room around it, and never smaller than the button in it.
+    const int line = QFontMetrics(lastFont_).height();
+    return std::max(32, line + 14) + 2 * kBlockedGap;
+}
+
+QRect UiMessageDelegate::blockedBandRect(const QRect& row, const QModelIndex& index) const {
+    const int height = blockedBandHeight(index);
+    if (height == 0) return {};
+
+    // Under whatever else heads the row, lined up with the messages' text.
+    const int top = row.top() + bandsAboveHeight(index) - height + kBlockedGap;
+    const int left = textColumnX(row);
+    return QRect(left, top, std::max(0, row.right() - kMessageInset - left), height - 2 * kBlockedGap);
+}
+
+QRect UiMessageDelegate::blockedButtonRect(const QRect& band) const {
+    const QFontMetrics fm(smallFontFor(lastFont_));
+    const int width = std::max(fm.horizontalAdvance(tr("button.blockedShow")), fm.horizontalAdvance(tr("button.blockedHide"))) + 20;
+    const int height = std::min(band.height() - 8, fm.height() + 10);
+    return QRect(band.right() - kBlockedButtonGap - width, band.center().y() - height / 2, width, height);
+}
+
+void UiMessageDelegate::paintBlockedBand(QPainter* painter, const QRect& band, const QModelIndex& index) const {
+    if (band.width() <= 0) return;
+
+    const auto& colours = synapsys::theme::ThemeColors::instance();
+    const QColor border = colours.color(QStringLiteral("border"));
+    const QColor muted = colours.color(QStringLiteral("text-muted"));
+
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing, true);
+
+    // A dashed outline on the panel's own colour: something is here, and it is not a message.
+    QPen dashed(border, 1, Qt::DashLine);
+    painter->setPen(dashed);
+    painter->setBrush(colours.color(QStringLiteral("bg-elevated")));
+    painter->drawRoundedRect(QRectF(band).adjusted(0.5, 0.5, -0.5, -0.5), 6, 6);
+
+    const qreal ratio = painter->device() ? painter->device()->devicePixelRatioF() : 1.0;
+    const QRect glyph(band.left() + 10, band.center().y() - kBlockedGlyph / 2, kBlockedGlyph, kBlockedGlyph);
+    painter->drawPixmap(glyph, synapsys::ui::iconPixmap(u"block", kBlockedGlyph, muted, ratio));
+
+    const QRect button = blockedButtonRect(band);
+    const bool open = blockedState(index) == static_cast<int>(UiMessageModel::Blocked::ShownHead);
+    const int count = index.data(UiMessageModel::BlockedCountRole).toInt();
+
+    const QFont font = lastFont_;
+    painter->setFont(font);
+    painter->setPen(muted);
+    const QRect text(glyph.right() + 10, band.top(), std::max(0, button.left() - glyph.right() - 20), band.height());
+    painter->drawText(text, Qt::AlignVCenter | Qt::AlignLeft,
+                      QFontMetrics(font).elidedText(count == 1 ? tr("label.blockedMessageOne")
+                                                               : tr("label.blockedMessagesMany").arg(count),
+                                                    Qt::ElideRight, text.width()));
+
+    painter->setPen(border);
+    painter->setBrush(Qt::NoBrush);
+    painter->drawRoundedRect(QRectF(button).adjusted(0.5, 0.5, -0.5, -0.5), 6, 6);
+    painter->setFont(smallFontFor(font));
+    painter->setPen(colours.color(QStringLiteral("text-primary")));
+    painter->drawText(button, Qt::AlignCenter, open ? tr("button.blockedHide") : tr("button.blockedShow"));
+
+    painter->restore();
 }
 
 bool UiMessageDelegate::showsWelcome(const QModelIndex& index) const {
@@ -1008,6 +1115,9 @@ bool UiMessageDelegate::helpEvent(QHelpEvent* event, QAbstractItemView* view,
                                   const QStyleOptionViewItem& rowOption, const QModelIndex& index)
 {
     const QStyleOptionViewItem option = bodyOption(rowOption, index);
+    const int blocked = blockedState(index);
+    if (blocked == static_cast<int>(UiMessageModel::Blocked::Gone) || blocked == static_cast<int>(UiMessageModel::Blocked::Folded))
+        return false;
     if (event && index.isValid() && !bulkModeActive_) {
         // The hover bar's buttons are icons alone: each says what it does.
         const QPoint at = event->pos();
@@ -1228,8 +1338,9 @@ void UiMessageDelegate::paintReplyStrip(QPainter* painter, const QStyleOptionVie
     if (state != QLatin1String("ready")) {
         painter->setFont(smallItalic);
         painter->setPen(muted);
-        const QString label = state == QLatin1String("deleted")
-            ? tr("label.replyParentDeleted") : tr("label.replyParentLoading");
+        const QString label = state == QLatin1String("deleted") ? tr("label.replyParentDeleted")
+                            : state == QLatin1String("blocked") ? tr("label.replyParentBlocked")
+                                                                : tr("label.replyParentLoading");
         painter->drawText(QRect(x, strip.top(), strip.width(), strip.height()), Qt::AlignVCenter | Qt::AlignLeft, label);
         return;
     }
@@ -2044,6 +2155,20 @@ void UiMessageDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
         band.rect.setTop(band.rect.top() + NEW_MESSAGES_LINE);
     }
 
+    // Someone blocked: nothing of the message, the placeholder in its place, or the message faded under it.
+    using Blocked = UiMessageModel::Blocked;
+    const int blocked = blockedState(index);
+    if (blocked == static_cast<int>(Blocked::Gone)) return;
+    if (const QRect placeholder = blockedBandRect(option.rect, index); !placeholder.isEmpty())
+        paintBlockedBand(painter, placeholder, index);
+    if (blocked == static_cast<int>(Blocked::Folded)) return;
+
+    const bool faded = blocked != static_cast<int>(Blocked::None);
+    if (faded) {
+        painter->save();
+        painter->setOpacity(0.6);
+    }
+
     // A forum post's tags and title over it, and how many replies under it.
     if (isForumOpening(index))
         paintForumHead(painter, QRect(band.rect.left(), band.rect.top(), band.rect.width(),
@@ -2054,6 +2179,8 @@ void UiMessageDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
     if (const int below = bandsBelowHeight(index); below > 0)
         paintRepliesBand(painter, QRect(option.rect.left(), option.rect.bottom() + 1 - below, option.rect.width(), below), index,
                          option.font);
+
+    if (faded) painter->restore();
 }
 
 void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewItem& option,
@@ -2354,7 +2481,7 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
     paintReactions(painter, option, index, layout);
     paintThreadChip(painter, option, index, layout);
 
-    paintActionBar(painter, option, index);
+    // The hover bar is the list's to draw, over the rows around this one; see paintHoverBar().
     painter->restore();
 }
 
@@ -2395,7 +2522,7 @@ void UiMessageDelegate::paintActionBar(QPainter* painter, const QStyleOptionView
         painter->setBrush(colors.color(QStringLiteral("bg-elevated")));
         painter->drawRoundedRect(QRectF(bar).adjusted(0.5, 0.5, -0.5, -0.5), 8, 8);
 
-        const int iconSize = bar.height() < BAR_PAD * 2 + BTN_SIZE ? TIGHT_ICON : ICON_SIZE;
+        const int iconSize = ICON_SIZE;
         auto drawBtn = [&](const QRect& r, const QString& iconPath, bool danger, bool on = false) {
             if (r.isNull()) return;
             const bool over = r.contains(hoveredPos_);
@@ -2771,7 +2898,9 @@ namespace {
 }
 
 bool UiMessageDelegate::isForumOpening(const QModelIndex& index) const {
-    return forumMode_ && index.isValid() && index.data(UiMessageModel::ForumStateRole).isValid();
+    // A blocked person's post shows no title or tags either, only the placeholder.
+    return forumMode_ && index.isValid() && index.data(UiMessageModel::ForumStateRole).isValid()
+        && blockedState(index) == static_cast<int>(UiMessageModel::Blocked::None);
 }
 
 bool UiMessageDelegate::isForumSolution(const QModelIndex& index) const {
@@ -3225,8 +3354,6 @@ void UiMessageDelegate::paintPost(QPainter* painter, const QStyleOptionViewItem&
 
     link(g.comments, postCommentsText(index));
     link(g.readAll, tr("button.readAll"));
-
-    paintActionBar(painter, option, index);
 }
 
 // --- Polls and forms ---
@@ -3947,6 +4074,12 @@ QSize UiMessageDelegate::sizeHint(const QStyleOptionViewItem& option,
         if (m_layoutCache.maxCost() < wanted || m_layoutCache.maxCost() > 3 * wanted) m_layoutCache.setMaxCost(wanted);
     }
 
+    // A blocked message hidden, or folded under its placeholder, is only what heads its row.
+    using Blocked = UiMessageModel::Blocked;
+    const int blocked = blockedState(index);
+    if (blocked == static_cast<int>(Blocked::Gone) || blocked == static_cast<int>(Blocked::Folded))
+        return QSize(option.rect.width(), bandsAboveHeight(index));
+
     sizing_ = true;
     const QSize body = messageSizeHint(option, index);
     sizing_ = false;
@@ -4121,6 +4254,21 @@ bool UiMessageDelegate::editorEvent(QEvent* event, QAbstractItemModel* /*model*/
 {
     // Everything below the day separator, which itself does nothing on a click.
     const QStyleOptionViewItem option = bodyOption(rowOption, index);
+
+    // A blocked message out of sight answers nothing; its placeholder answers Show or Hide.
+    using Blocked = UiMessageModel::Blocked;
+    const int blocked = blockedState(index);
+    if (blocked == static_cast<int>(Blocked::Gone)) return false;
+    if (const QRect placeholder = blockedBandRect(rowOption.rect, index); !placeholder.isEmpty()
+        && (event->type() == QEvent::MouseButtonRelease || event->type() == QEvent::MouseButtonPress)) {
+        const auto* me = static_cast<QMouseEvent*>(event);
+        if (me->button() == Qt::LeftButton && blockedButtonRect(placeholder).contains(me->pos())) {
+            if (event->type() == QEvent::MouseButtonRelease) emit blockedRunToggled(index);
+            return true;
+        }
+    }
+    if (blocked == static_cast<int>(Blocked::Folded)) return false;
+
     if (event->type() == QEvent::MouseButtonRelease) {
         auto* me = static_cast<QMouseEvent*>(event);
         if (me->button() == Qt::LeftButton) {

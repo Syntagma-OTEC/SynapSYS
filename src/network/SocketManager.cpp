@@ -1916,6 +1916,12 @@ void SocketManager::sendDmRequestReject(const QString& toUserId) {
     sendSecureRequest(MAGIC_DM_REQUEST_REJECT, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
+void SocketManager::sendBlockSet(const QString& userId, bool blocked) {
+    if (!isConnected()) return;
+    const QJsonObject obj{ {"userId", userId}, {"blocked", blocked} };
+    sendSecureRequest(MAGIC_BLOCK_SET, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+}
+
 void SocketManager::sendDmSessionEnd(const QString& toUserId) {
     if (!isConnected()) return;
     QJsonObject obj;

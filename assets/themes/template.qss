@@ -1236,6 +1236,17 @@ QLabel#memberCardDivider {
     background: transparent;
 }
 
+/* Message and Block side by side on a member card, and the private note over them. */
+QWidget#memberCardActions {
+    background: transparent;
+}
+
+QLabel#memberCardNoteHeading {
+    color: @text-muted@;
+    font-size: 11px;
+    font-weight: 600;
+}
+
 QFrame#memberCardDividerLine {
     background: @border@;
     border: none;
@@ -4076,6 +4087,22 @@ QPushButton#densityCard QLabel,
 QWidget#displayOptions,
 QWidget#displayRestartRow {
     background: transparent;
+}
+
+/* User Settings › Privacy: the blocked list, a row to each person. */
+QWidget#privacySection,
+QWidget#blockedRows {
+    background: transparent;
+}
+
+QWidget#blockedRow {
+    background: transparent;
+    border-bottom: 1px solid @border-subtle@;
+}
+
+QLabel#blockedName {
+    color: @text-bright@;
+    font-weight: 600;
 }
 
 QLabel#densityTitle {

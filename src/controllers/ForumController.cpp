@@ -1,4 +1,5 @@
 #include "ForumController.h"
+#include "src/network/BlockedUsers.h"
 #include "src/ui/Menu.h"
 
 #include "src/controllers/ComposerAttachments.h"
@@ -311,6 +312,10 @@ void ForumController::showList(const QJsonObject& page) {
     for (const QJsonValue& v : page["posts"].toArray()) {
         const Message sealed = Message::fromJsonObject(v.toObject());
         if (sealed.kind() != forum::kForum || sealed.id().isEmpty()) continue;
+
+        // A post by someone blocked is not listed; its replies stay where others wrote them.
+        if (synapsys::network::BlockedUsers::instance().contains(QString::number(sealed.userId()))) continue;
+
         shown_.insert(sealed.id(), sealed);
 
         const Message plain = messageController_->decryptForDisplay(sealed);

@@ -474,6 +474,18 @@ New Identity: %3</translation>
             <source>messageBox.exportNotTold.body</source>
             <translation>%1 could not be told that the conversation was saved, so the file was removed again. Try again once the conversation is connected.</translation>
         </message>
+        <message>
+            <source>label.youBlockedPeer</source>
+            <translation>You blocked %1. Unblock them to send messages.</translation>
+        </message>
+        <message>
+            <source>label.peerBlockedYou</source>
+            <translation>This person has blocked you. You can&apos;t send them messages.</translation>
+        </message>
+        <message>
+            <source>button.unblock</source>
+            <translation>Unblock</translation>
+        </message>
     </context>
     <context>
         <name>DmConversationsView</name>
@@ -1120,6 +1132,10 @@ You will be shown the new codes once. Continue?</translation>
         <message>
             <source>errorMsg.passwordWeak</source>
             <translation>The new password doesn&apos;t meet every requirement listed under it yet.</translation>
+        </message>
+        <message>
+            <source>label.tabPrivacy</source>
+            <translation>Privacy</translation>
         </message>
     </context>
     <context>
@@ -1986,6 +2002,22 @@ You will be shown the new codes once. Continue?</translation>
             <source>messageBox.recoveryUpdateFailed.error</source>
             <translation>The server could not save the new password. Please try again.</translation>
         </message>
+        <message>
+            <source>messageBox.blocked.error</source>
+            <translation>This person has blocked you.</translation>
+        </message>
+        <message>
+            <source>messageBox.blockedByYou.error</source>
+            <translation>You blocked this person. Unblock them to send messages.</translation>
+        </message>
+        <message>
+            <source>messageBox.cannotBlockSelf.error</source>
+            <translation>You can&apos;t block yourself.</translation>
+        </message>
+        <message>
+            <source>messageBox.blockLimit.error</source>
+            <translation>You can block up to 1,000 people. Unblock someone first.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -2602,6 +2634,14 @@ Open it in your mail app?</translation>
             <source>contextAction.copyUserId.text</source>
             <translation>Copy user ID</translation>
         </message>
+        <message>
+            <source>contextAction.blockUser.text</source>
+            <translation>Block</translation>
+        </message>
+        <message>
+            <source>contextAction.unblockUser.text</source>
+            <translation>Unblock</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageDelegate</name>
@@ -2936,6 +2976,26 @@ Open it in your mail app?</translation>
         <message>
             <source>label.menuPickedMore</source>
             <translation>%1 +%2</translation>
+        </message>
+        <message>
+            <source>button.blockedShow</source>
+            <translation>Show</translation>
+        </message>
+        <message>
+            <source>button.blockedHide</source>
+            <translation>Hide</translation>
+        </message>
+        <message>
+            <source>label.blockedMessageOne</source>
+            <translation>1 message from someone you blocked</translation>
+        </message>
+        <message>
+            <source>label.blockedMessagesMany</source>
+            <translation>%1 messages from someone you blocked</translation>
+        </message>
+        <message>
+            <source>label.replyParentBlocked</source>
+            <translation>A blocked message</translation>
         </message>
     </context>
     <context>
@@ -3850,6 +3910,22 @@ Open it in your mail app?</translation>
         <message>
             <source>label.leftDays</source>
             <translation>%1 days</translation>
+        </message>
+        <message>
+            <source>label.memberNote</source>
+            <translation>NOTE · only you can see it</translation>
+        </message>
+        <message>
+            <source>placeholder.memberNote</source>
+            <translation>Add a note</translation>
+        </message>
+        <message>
+            <source>button.blockMember</source>
+            <translation>Block</translation>
+        </message>
+        <message>
+            <source>button.unblockMember</source>
+            <translation>Unblock</translation>
         </message>
     </context>
     <context>
@@ -13528,6 +13604,109 @@ Reached at %2</translation>
         <message>
             <source>label.shortcutsFooter</source>
             <translation>Opens with Ctrl+/ in the chat, and from the menu on your name at the foot of the channel list. The shortcuts are fixed for now.</translation>
+        </message>
+    </context>
+    <context>
+        <name>synapsys::controller::BlockController</name>
+        <message>
+            <source>messageBox.blockUser.title</source>
+            <translation>Block %1?</translation>
+        </message>
+        <message>
+            <source>messageBox.blockUser.body</source>
+            <translation>Their messages, reactions and mentions of you are hidden, and they leave your member list. Neither of you can send the other direct messages. If they try, they are told you blocked them.</translation>
+        </message>
+        <message>
+            <source>button.block</source>
+            <translation>Block</translation>
+        </message>
+        <message>
+            <source>button.cancel</source>
+            <translation>Cancel</translation>
+        </message>
+        <message>
+            <source>messageBox.blockFailed.title</source>
+            <translation>Could not change the block</translation>
+        </message>
+        <message>
+            <source>label.thisPerson</source>
+            <translation>this person</translation>
+        </message>
+    </context>
+    <context>
+        <name>synapsys::ui::PrivacySection</name>
+        <message>
+            <source>label.groupBlockedUsers</source>
+            <translation>Blocked users · %1</translation>
+        </message>
+        <message>
+            <source>label.blockedEverywhere</source>
+            <translation>On this server, on every device you sign in on.</translation>
+        </message>
+        <message>
+            <source>placeholder.searchBlocked</source>
+            <translation>Search blocked users</translation>
+        </message>
+        <message>
+            <source>button.showMoreBlocked</source>
+            <translation>Show more</translation>
+        </message>
+        <message>
+            <source>label.unblockNote</source>
+            <translation>Unblocking shows their messages again at once. Direct messages you had before stay as they were and can carry on.</translation>
+        </message>
+        <message>
+            <source>label.groupBlockedMessages</source>
+            <translation>How their messages show</translation>
+        </message>
+        <message>
+            <source>label.blockedShowPlaceholder</source>
+            <translation>Show a placeholder</translation>
+        </message>
+        <message>
+            <source>label.blockedShowPlaceholderNote</source>
+            <translation>A line says how many messages are hidden there. Show opens them until you leave the channel.</translation>
+        </message>
+        <message>
+            <source>label.blockedHideCompletely</source>
+            <translation>Hide completely</translation>
+        </message>
+        <message>
+            <source>label.blockedHideCompletelyNote</source>
+            <translation>Nothing shows where their messages were. Replies to them show “A blocked message” instead of the quote.</translation>
+        </message>
+        <message>
+            <source>label.groupWhatABlockDoes</source>
+            <translation>What a block does</translation>
+        </message>
+        <message>
+            <source>label.whatABlockDoes</source>
+            <translation>• Messages: hidden in channels, threads and forums, as chosen above. Search leaves them out too.
+• Member list: they are not listed, and their typing is not shown.
+• Reactions and mentions: their reactions are not counted, and their mentions of you do not notify you.
+• Direct messages: the server stops them both ways, whether you share a channel or not. They are told “This person has blocked you.”
+• Moderation is unchanged: a block never stops a moderator, and moderators’ notices still show.
+• Limits: up to 1,000 blocked users. Blocking and unblocking are rate-limited.</translation>
+        </message>
+        <message>
+            <source>label.nobodyBlocked</source>
+            <translation>You haven&apos;t blocked anyone.</translation>
+        </message>
+        <message>
+            <source>label.noBlockedMatch</source>
+            <translation>No blocked user matches.</translation>
+        </message>
+        <message>
+            <source>label.unknownMember</source>
+            <translation>Unknown member</translation>
+        </message>
+        <message>
+            <source>label.blockedHandleWhen</source>
+            <translation>%1 · blocked %2</translation>
+        </message>
+        <message>
+            <source>button.unblock</source>
+            <translation>Unblock</translation>
         </message>
     </context>
 </TS>

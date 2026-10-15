@@ -1,5 +1,6 @@
 #include "ChannelUnreadController.h"
 
+#include "src/network/BlockedUsers.h"
 #include "src/controllers/MessageController.h"
 #include "src/controllers/UiController.h"
 #include "src/network/ReadStateStore.h"
@@ -354,6 +355,10 @@ bool ChannelUnreadController::isBeingRead(const QString& channelId) const {
 bool ChannelUnreadController::mentionsMe(const Message& message, bool live) const {
     const quint64 me = static_cast<quint64>(session_->user().userId());
     if (me == 0 || message.deleted()) return false;
+
+    // A mention by someone blocked is no mention: no number on the channel.
+    if (synapsys::network::BlockedUsers::instance().contains(QString::number(message.userId()))) return false;
+
     const Message plain = messageController_->decryptForDisplay(message);
     if (MessageMarkup::mentions(plain.content(), me)) return true;
 

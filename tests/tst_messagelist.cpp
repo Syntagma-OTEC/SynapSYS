@@ -202,9 +202,33 @@ private slots:
         QVERIFY(l.delegate->hoverChanged(row, index, QPoint(row.left() + 90, row.bottom() - 8)));
         QVERIFY(!l.delegate->hoverChanged(row, index, QPoint(row.left() + 120, row.bottom() - 8)));
 
-        // Onto the reply button at the hover bar's right-hand end, it lights up; along it, nothing more.
-        QVERIFY(l.delegate->hoverChanged(row, index, QPoint(row.right() - 27, row.top() + 18)));
-        QVERIFY(!l.delegate->hoverChanged(row, index, QPoint(row.right() - 25, row.top() + 19)));
+        // Onto the reply button at the hover bar's right-hand end, on the row's top edge where the bar
+        // stands half above the message, it lights up; along it, nothing more.
+        QVERIFY(l.delegate->hoverChanged(row, index, QPoint(row.right() - 27, row.top())));
+        QVERIFY(!l.delegate->hoverChanged(row, index, QPoint(row.right() - 25, row.top() + 1)));
+    }
+
+    void theHoverBarStandsHalfAboveItsMessage() {
+        List l;
+        l.model.setMessages({ message("0", 30, QStringLiteral("above"), 0), message("1", 10, QStringLiteral("hovered"), 1) });
+        const QRect row = l.rowOf("1");
+        const QModelIndex index = l.model.index(1);
+
+        // Only the hovered row has one.
+        QVERIFY(l.delegate->hoverBarRect(row, index).isEmpty());
+        l.delegate->setHoveredIndex(index);
+        const QRect bar = l.delegate->hoverBarRect(row, index);
+        QVERIFY(!bar.isEmpty());
+
+        // Centred on the message's top edge: off its words, over the row above.
+        QCOMPARE(bar.top(), row.top() - UiMessageDelegate::hoverBarReach());
+        QVERIFY(bar.bottom() < row.top() + bar.height());
+        QVERIFY(bar.top() < row.top());
+
+        // At the top of the list it stays inside it.
+        const QRect first = l.rowOf("0");
+        l.delegate->setHoveredIndex(l.model.index(0));
+        QVERIFY(l.delegate->hoverBarRect(first, l.model.index(0)).top() >= 0);
     }
 
     void aFrameOfAnAvatarShownElsewhereRepaintsNothingHere() {

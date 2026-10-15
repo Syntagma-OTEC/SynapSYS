@@ -95,10 +95,14 @@ public:
 
     /**
      * @brief Puts a notice where the composer is: why it is closed, and until when.
-     * @param tone Locked or TimedOut.
+     * @param tone Locked, TimedOut, Blocking or BlockedBy.
      * @param text Plain text.
+     * @param action A button's words, such as Unblock; none when empty.
      */
-    void setComposerNotice(synapsys::ui::ModerationTone tone, const QString& text);
+    void setComposerNotice(synapsys::ui::ModerationTone tone, const QString& text, const QString& action = QString());
+
+    /** @return The notice in the composer's place, for its button's clicks. */
+    synapsys::ui::ComposerNotice* composerNotice() const { return composerNotice_; }
 
     /** @brief The composer back in place of the notice. */
     void clearComposerNotice();
