@@ -22,6 +22,7 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
+#include "src/ui/Icons.h"
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPushButton>
@@ -91,6 +92,77 @@ ReflexesSection::ReflexesSection(QStandardItemModel* channels, synapsys::session
     bv->setContentsMargins(0, 0, 0, 0);
     bv->setSpacing(10);
 
+    // What they are, and the two things done from here, over the tabs.
+    auto* top = new QHBoxLayout;
+    top->setSpacing(12);
+    top->addWidget(note(rx::text("label.sectionIntro"), browse_), 1);
+    topRow_ = top;
+
+    // The two buttons stay together, beside the words or under them.
+    auto* actions = new QWidget(browse_);
+    actions->setObjectName(QStringLiteral("reflexTopActions"));
+    auto* actionRow = new QHBoxLayout(actions);
+    actionRow->setContentsMargins(0, 0, 0, 0);
+    actionRow->setSpacing(12);
+
+    const auto& theme = synapsys::theme::ThemeColors::instance();
+    pauseAll_ = new QPushButton(browse_);
+    pauseAll_->setObjectName(QStringLiteral("reflexPauseAll"));
+    pauseAll_->setCursor(Qt::PointingHandCursor);
+    pauseAll_->setIcon(QIcon(rx::glyph(rx::Glyph::Pause, 14, theme.color(QStringLiteral("danger")), devicePixelRatioF())));
+    connect(pauseAll_, &QPushButton::clicked, this, [this] { emit requestPauseAll(!pausedAll_); });
+    actionRow->addWidget(pauseAll_);
+
+    auto* create = new QPushButton(rx::text("button.newReflex"), browse_);
+    create->setProperty("class", "primary");
+    create->setCursor(Qt::PointingHandCursor);
+    create->setIcon(QIcon(rx::glyph(rx::Glyph::Plus, 14, theme.color(QStringLiteral("selected-text")), devicePixelRatioF())));
+    connect(create, &QPushButton::clicked, this, [this] {
+        auto* dialog = new NewReflexDialog;
+        connect(dialog, &QDialog::accepted, this, [this, dialog] {
+            // A template's saved values are made first, so its steps can name them.
+            if (controller_)
+                for (const QJsonValue& v : dialog->neededValues()) {
+                    bool there = false;
+                    for (const rx::SavedValueInfo& known : valuesPage_ ? valuesPage_->infos() : QVector<rx::SavedValueInfo>())
+                        there |= known.key == v.toObject().value("key").toString();
+                    if (!there) controller_->saveValue(v.toObject(), QStringLiteral("template"));
+                }
+
+            prepareEditor();
+
+            // Values still on their way are offered already, so its steps can name them.
+            QVector<rx::SavedValueInfo> values = valuesPage_ ? valuesPage_->infos() : QVector<rx::SavedValueInfo>();
+            for (const QJsonValue& v : dialog->neededValues()) {
+                const QJsonObject o = v.toObject();
+                bool there = false;
+                for (const rx::SavedValueInfo& known : values) there |= known.key == o.value("key").toString();
+                if (!there) values.append({ QString(), o.value("key").toString(), o.value("kind").toString() == QLatin1String("number"),
+                                            o.value("scope").toString() == QLatin1String("member") });
+            }
+            editor_->setSavedValues(values);
+            editor_->openNew(dialog->chosen());
+            pages_->setCurrentWidget(editor_);
+        });
+        synapsys::ui::Overlay::open(dialog, this);
+    });
+    actionRow->addWidget(create);
+    top->addWidget(actions, 0, Qt::AlignTop | Qt::AlignLeft);
+    bv->addLayout(top);
+
+    pausedBanner_ = new QLabel(rx::text("label.pausedAllBanner"), browse_);
+    pausedBanner_->setObjectName(QStringLiteral("reflexPausedBanner"));
+    pausedBanner_->setWordWrap(true);
+    pausedBanner_->hide();
+    bv->addWidget(pausedBanner_);
+
+    error_ = new QLabel(browse_);
+    error_->setObjectName(QStringLiteral("reflexError"));
+    error_->setTextFormat(Qt::PlainText);
+    error_->setWordWrap(true);
+    error_->hide();
+    bv->addWidget(error_);
+
     auto* tabRow = new QHBoxLayout;
     tabRow->setSpacing(18);
     for (int i = 0; i < 3; ++i) {
@@ -106,6 +178,17 @@ ReflexesSection::ReflexesSection(QStandardItemModel* channels, synapsys::session
     tabButtons_[0]->setChecked(true);
     tabButtons_[2]->setText(rx::text("tab.history"));
     tabRow->addStretch(1);
+
+    // Finding a reflex, at the tabs' far end; it searches the Reflexes tab, so it shows with it.
+    search_ = new QLineEdit(browse_);
+    search_->setObjectName(QStringLiteral("reflexSearch"));
+    search_->setPlaceholderText(rx::text("placeholder.findReflex"));
+    search_->setAccessibleName(rx::text("placeholder.findReflex"));
+    search_->setClearButtonEnabled(true);
+    search_->setFixedWidth(220);
+    search_->addAction(synapsys::ui::themedIcon(u"search"), QLineEdit::LeadingPosition);
+    connect(search_, &QLineEdit::textChanged, this, &ReflexesSection::filterRows);
+    tabRow->addWidget(search_, 0, Qt::AlignVCenter);
     bv->addLayout(tabRow);
 
     // As large as the page it shows.
@@ -209,6 +292,7 @@ void ReflexesSection::showTab(int tab) {
     if (tab == 1 && !valuesPage_) return;
     if (tab == 2 && !allHistory_) return;
     tabs_->setCurrentIndex(tab);
+    search_->setVisible(tab == 0);
     if (tab == 1) {
         valuesPage_->setNames(names());
         valuesPage_->setMembers(members_);
@@ -244,77 +328,6 @@ QWidget* ReflexesSection::buildList() {
     v->setContentsMargins(0, 0, 0, 0);
     v->setSpacing(12);
 
-    // What they are, and the two things done from here.
-    auto* top = new QHBoxLayout;
-    top->setSpacing(12);
-    top->addWidget(note(rx::text("label.sectionIntro"), page), 1);
-    topRow_ = top;
-
-    // The two buttons stay together, beside the words or under them.
-    auto* actions = new QWidget(page);
-    actions->setObjectName(QStringLiteral("reflexTopActions"));
-    auto* actionRow = new QHBoxLayout(actions);
-    actionRow->setContentsMargins(0, 0, 0, 0);
-    actionRow->setSpacing(12);
-
-    const auto& theme = synapsys::theme::ThemeColors::instance();
-    pauseAll_ = new QPushButton(page);
-    pauseAll_->setObjectName(QStringLiteral("reflexPauseAll"));
-    pauseAll_->setCursor(Qt::PointingHandCursor);
-    pauseAll_->setIcon(QIcon(rx::glyph(rx::Glyph::Pause, 14, theme.color(QStringLiteral("danger")), devicePixelRatioF())));
-    connect(pauseAll_, &QPushButton::clicked, this, [this] { emit requestPauseAll(!pausedAll_); });
-    actionRow->addWidget(pauseAll_);
-
-    auto* create = new QPushButton(rx::text("button.newReflex"), page);
-    create->setProperty("class", "primary");
-    create->setCursor(Qt::PointingHandCursor);
-    create->setIcon(QIcon(rx::glyph(rx::Glyph::Plus, 14, theme.color(QStringLiteral("selected-text")), devicePixelRatioF())));
-    connect(create, &QPushButton::clicked, this, [this] {
-        auto* dialog = new NewReflexDialog;
-        connect(dialog, &QDialog::accepted, this, [this, dialog] {
-            // A template's saved values are made first, so its steps can name them.
-            if (controller_)
-                for (const QJsonValue& v : dialog->neededValues()) {
-                    bool there = false;
-                    for (const rx::SavedValueInfo& known : valuesPage_ ? valuesPage_->infos() : QVector<rx::SavedValueInfo>())
-                        there |= known.key == v.toObject().value("key").toString();
-                    if (!there) controller_->saveValue(v.toObject(), QStringLiteral("template"));
-                }
-
-            prepareEditor();
-
-            // Values still on their way are offered already, so its steps can name them.
-            QVector<rx::SavedValueInfo> values = valuesPage_ ? valuesPage_->infos() : QVector<rx::SavedValueInfo>();
-            for (const QJsonValue& v : dialog->neededValues()) {
-                const QJsonObject o = v.toObject();
-                bool there = false;
-                for (const rx::SavedValueInfo& known : values) there |= known.key == o.value("key").toString();
-                if (!there) values.append({ QString(), o.value("key").toString(), o.value("kind").toString() == QLatin1String("number"),
-                                            o.value("scope").toString() == QLatin1String("member") });
-            }
-            editor_->setSavedValues(values);
-            editor_->openNew(dialog->chosen());
-            pages_->setCurrentWidget(editor_);
-        });
-        synapsys::ui::Overlay::open(dialog, this);
-    });
-    actionRow->addWidget(create);
-    top->addWidget(actions, 0, Qt::AlignTop | Qt::AlignLeft);
-    v->addLayout(top);
-
-    pausedBanner_ = new QLabel(rx::text("label.pausedAllBanner"), page);
-    pausedBanner_->setObjectName(QStringLiteral("reflexPausedBanner"));
-    pausedBanner_->setWordWrap(true);
-    pausedBanner_->hide();
-    v->addWidget(pausedBanner_);
-
-    error_ = new QLabel(page);
-    error_->setObjectName(QStringLiteral("reflexError"));
-    error_->setTextFormat(Qt::PlainText);
-    error_->setWordWrap(true);
-    error_->hide();
-    v->addWidget(error_);
-
     // The list beside the notes on how reflexes act.
     auto* body = new QHBoxLayout;
     body->setSpacing(12);
@@ -322,7 +335,7 @@ QWidget* ReflexesSection::buildList() {
     auto* left = new QVBoxLayout;
     left->setSpacing(8);
 
-    // The chips, then the search, on as many lines as the width needs.
+    // The chips, on as many lines as the width needs.
     auto* filters = new FlowRow(page, 6);
     filters->setObjectName(QStringLiteral("reflexFilters"));
     for (QPushButton** b : { &allChip_, &eventsChip_, &commandsChip_, &actionsChip_, &schedulesChip_ }) {
@@ -336,14 +349,6 @@ QWidget* ReflexesSection::buildList() {
     }
     allChip_->setChecked(true);
 
-    search_ = new QLineEdit(page);
-    search_->setObjectName(QStringLiteral("reflexSearch"));
-    search_->setPlaceholderText(rx::text("placeholder.findReflex"));
-    search_->setAccessibleName(rx::text("placeholder.findReflex"));
-    search_->setClearButtonEnabled(true);
-    search_->setFixedWidth(220);
-    connect(search_, &QLineEdit::textChanged, this, &ReflexesSection::filterRows);
-    filters->addWidget(search_);
     left->addWidget(filters);
 
     auto* table = new QFrame(page);

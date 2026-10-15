@@ -36,6 +36,8 @@ class QVBoxLayout;
 class ReflexValueEdit;
 class ToggleSwitch;
 
+class FlowRow;
+
 namespace synapsys::session { class ClientSession; }
 
 class ReflexEditor : public QWidget {
@@ -223,6 +225,7 @@ private:
 
     /** @brief Rows that stack when the editor is narrow, and the values panel that then spans it. */
     QBoxLayout* headerRow_ = nullptr;
+    FlowRow* carried_ = nullptr; ///< What its posts carry and the two buttons: at the right beside the name, at the left under it.
     QBoxLayout* bodyRow_ = nullptr;
     QBoxLayout* footerRow_ = nullptr;
     QWidget* valuesPanel_ = nullptr;

@@ -189,6 +189,7 @@ void ReflexEditor::fitToWidth() {
 
     const auto direction = narrow ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight;
     headerRow_->setDirection(direction);
+    carried_->setLineAlignment((narrow ? Qt::AlignLeft : Qt::AlignRight) | Qt::AlignVCenter);
     footerRow_->setDirection(direction);
     bodyRow_->setDirection(direction);
     fitTopCards();
@@ -262,11 +263,14 @@ void ReflexEditor::buildHeader(QVBoxLayout* page) {
     auto* on = new QLabel(rx::text("label.on"), this);
     on->setObjectName(QStringLiteral("reflexWord"));
     row->addWidget(on);
-    header->addWidget(identity);
+    header->addWidget(identity, 0, Qt::AlignVCenter);
 
-    // What its posts carry, then the two buttons: on one line while they fit, on more when they do not.
+    // What its posts carry, then the two buttons: on one line while they fit, on more when they do not,
+    // against the right edge and centred on the name's line.
     auto* carried = new FlowRow(this, 10);
     carried->setObjectName(QStringLiteral("reflexHeaderPart"));
+    carried->setLineAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    carried_ = carried;
 
     // The name and picture its posts carry, always with the badge, kept together.
     auto* personaBox = new QWidget(carried);
@@ -316,7 +320,7 @@ void ReflexEditor::buildHeader(QVBoxLayout* page) {
     carried->addWidget(versionsButton_);
 
     // Beside the name, it takes the rest of the line; under it, the whole width.
-    header->addWidget(carried, 1);
+    header->addWidget(carried, 1, Qt::AlignVCenter);
     page->addLayout(header);
 
     connect(name_, &QLineEdit::textEdited, this, [this] {

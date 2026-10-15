@@ -104,5 +104,12 @@ namespace synapsys::ui {
     protected:
         /** @brief Marks a dangerous entry for the stylesheet's red rule. */
         void initStyleOption(QStyleOptionMenuItem* option, const QAction* action) const override;
+
+        /** @brief The entries as the style draws them, then each one's hint, smaller and fainter than its words. */
+        void paintEvent(QPaintEvent* event) override;
+
+    private:
+        /** @brief While painting: the style draws the words without the hint, which paintEvent() adds. */
+        bool painting_ = false;
     };
 }

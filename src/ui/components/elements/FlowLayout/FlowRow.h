@@ -30,6 +30,9 @@ public:
     /** @brief Adds a widget after the ones already there. */
     void addWidget(QWidget* widget);
 
+    /** @brief How each line sits; see FlowLayout::setLineAlignment(). */
+    void setLineAlignment(Qt::Alignment alignment);
+
 protected:
     /** @brief Takes the height the lines need at the new width. */
     void resizeEvent(QResizeEvent* event) override;

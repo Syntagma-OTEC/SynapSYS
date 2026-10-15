@@ -69,6 +69,12 @@ public:
     /** @param rect Where to place the items. */
     void setGeometry(const QRect& rect) override;
 
+    /**
+     * @brief How each line sits: Qt::AlignRight packs it against the right edge, Qt::AlignVCenter
+     *        centres each item on its line's height. Left and top, as before, by default.
+     */
+    void setLineAlignment(Qt::Alignment alignment) { lineAlignment_ = alignment; invalidate(); }
+
 private:
     /**
      * @brief Works out where every item goes within a rectangle.
@@ -83,4 +89,6 @@ private:
 
     /** @brief The gap between items. */
     int spacing_;
+
+    Qt::Alignment lineAlignment_ = Qt::AlignLeft | Qt::AlignTop;
 };

@@ -905,13 +905,13 @@ QMenuBar::item:pressed {
     color: @selected-text@;
 }
 
-/* Every menu: wide enough for an icon, a label and a shortcut hint; rows 34 px tall. */
+/* Every menu: an icon, a label and a shortcut hint in rows about 28 px tall. No min-width here: on the
+   menu it widens the menu but not its rows, and the highlight stops short; QMenu::item carries it. */
 QMenu {
     background-color: @bg-panel@;
     border: 1px solid @border@;
     border-radius: 10px;
-    padding: 6px;
-    min-width: 260px;
+    padding: 5px;
     icon-size: 16px;
 }
 
@@ -921,8 +921,9 @@ QMenu#composerMenu {
 }
 
 QMenu::item {
-    padding: 8px 12px 8px 8px;
+    padding: 5px 12px 5px 8px;
     border-radius: 6px;
+    min-width: 136px;
 }
 
 QMenu::icon {
@@ -3950,8 +3951,16 @@ QSpinBox#reflexSpin {
     padding: 0px 6px;
 }
 
+/* Finding a reflex, at the end of the tabs: a short field with the magnifier in it. */
 QLineEdit#reflexSearch {
-    min-height: 28px;
+    background-color: @bg-elevated@;
+    padding: 4px 8px;
+    min-height: 0px;
+}
+
+QLineEdit#reflexSearch:focus {
+    background-color: @bg-elevated@;
+    padding: 3px 7px;
 }
 
 /* The "/" list over the composer. */

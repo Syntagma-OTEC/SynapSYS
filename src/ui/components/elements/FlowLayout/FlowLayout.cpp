@@ -52,6 +52,20 @@ int FlowLayout::arrange(const QRect& rect, bool apply) const {
     int y = area.y();
     int lineHeight = 0;
 
+    // The line being filled, placed once it is complete: its width and height are known only then.
+    QList<QPair<QLayoutItem*, QRect>> line;
+    const auto place = [&] {
+        if (!apply || line.isEmpty()) return;
+
+        const int used = line.last().second.right() + 1 - area.x();
+        const int shift = (lineAlignment_ & Qt::AlignRight) ? std::max(0, area.width() - used) : 0;
+        for (auto& [item, r] : line) {
+            const int down = (lineAlignment_ & Qt::AlignVCenter) ? (lineHeight - r.height()) / 2 : 0;
+            item->setGeometry(r.translated(shift, down));
+        }
+        line.clear();
+    };
+
     for (QLayoutItem* item : items_) {
         if (item->isEmpty()) continue;
 
@@ -60,15 +74,17 @@ int FlowLayout::arrange(const QRect& rect, bool apply) const {
         // A new line when this one would run past the edge, unless it is the
         // first on its line: an item wider than the space still has to go somewhere.
         if (x > area.x() && x + hint.width() > area.right() + 1) {
+            place();
             x = area.x();
             y += lineHeight + spacing_;
             lineHeight = 0;
         }
 
-        if (apply) item->setGeometry(QRect(QPoint(x, y), QSize(std::min(hint.width(), area.width()), hint.height())));
+        line.append({ item, QRect(QPoint(x, y), QSize(std::min(hint.width(), area.width()), hint.height())) });
         x += hint.width() + spacing_;
         lineHeight = std::max(lineHeight, hint.height());
     }
+    place();
 
     const QMargins m = contentsMargins();
     return y + lineHeight - rect.y() + m.bottom();

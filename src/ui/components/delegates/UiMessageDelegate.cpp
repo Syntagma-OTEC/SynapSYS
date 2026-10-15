@@ -3257,15 +3257,16 @@ void UiMessageDelegate::paintPost(QPainter* painter, const QStyleOptionViewItem&
     painter->setPen(roleColour.isValid() ? roleColour : option.palette.text().color());
     painter->drawText(g.name, shownName);
 
-    // Their role as a member card shows it, in the name's own size, centred on the name's line.
+    // Their role as a member card shows it, smaller than the name and a step away from it, centred on
+    // the name's line and clear of the time under it.
     const QString role = index.data(UiMessageModel::AuthorRoleRole).toString();
     if (!role.isEmpty()) {
-        QFont chipFont = option.font;
+        QFont chipFont = small;
         chipFont.setWeight(QFont::Medium);
         const QFontMetrics bm(bold);
-        const QSize chip = RolePill::chipSize(role, chipFont);
+        const QSize chip(RolePill::chipSize(role, chipFont).width(), QFontMetrics(chipFont).height() + 4);
         const qreal middle = g.name.y() - bm.ascent() + bm.height() / 2.0;
-        const QRectF tag(g.name.x() + bm.horizontalAdvance(shownName) + 8, middle - chip.height() / 2.0, chip.width(), chip.height());
+        const QRectF tag(g.name.x() + bm.horizontalAdvance(shownName) + 12, middle - chip.height() / 2.0, chip.width(), chip.height());
         RolePill::paintChip(painter, tag, role, roleColour, chipFont, option.palette.text().color());
     }
 

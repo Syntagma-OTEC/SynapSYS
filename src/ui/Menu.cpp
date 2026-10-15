@@ -6,8 +6,12 @@
 
 #include "Menu.h"
 
+#include "src/theme/ThemeColors.h"
+
 #include <QAction>
 #include <QLabel>
+#include <QPaintEvent>
+#include <QPainter>
 #include <QStyleOptionMenuItem>
 #include <QWidgetAction>
 
@@ -73,10 +77,49 @@ void Menu::addHeading(QMenu& menu, const QString& text) {
 
 void Menu::initStyleOption(QStyleOptionMenuItem* option, const QAction* action) const {
     QMenu::initStyleOption(option, action);
+
+    // Measured with the hint, so its column is kept; drawn without it, as paintEvent() draws it.
+    if (painting_) {
+        const qsizetype tab = option->text.indexOf(QLatin1Char('\t'));
+        if (tab >= 0) option->text.truncate(tab);
+    }
     if (!action || !action->property(kDangerProperty).toBool()) return;
 
     option->checkType = QStyleOptionMenuItem::Exclusive;
     option->checked = false;
+}
+
+void Menu::paintEvent(QPaintEvent* event) {
+    painting_ = true;
+    QMenu::paintEvent(event);
+    painting_ = false;
+
+    // A step smaller than the words and faded: something to know, not something to read first.
+    QFont small = font();
+    if (small.pointSizeF() > 0) small.setPointSizeF(small.pointSizeF() * 0.85);
+    else small.setPixelSize(std::max(9, small.pixelSize() * 85 / 100));
+
+    const auto& colours = synapsys::theme::ThemeColors::instance();
+    QPainter painter(this);
+    painter.setFont(small);
+    for (QAction* action : actions()) {
+        if (action->isSeparator() || !action->isVisible()) continue;
+
+        const QString text = action->text();
+        const qsizetype tab = text.indexOf(QLatin1Char('\t'));
+        if (tab < 0) continue;
+
+        const QRect row = actionGeometry(action);
+        if (!event->rect().intersects(row)) continue;
+
+        // On the highlight, the highlight's own text colour, faded; elsewhere the faintest text.
+        QColor colour = !action->isEnabled() ? colours.color(QStringLiteral("text-disabled"))
+                      : action == activeAction() ? colours.color(QStringLiteral("selected-text"))
+                                                 : colours.color(QStringLiteral("text-faint"));
+        if (action == activeAction()) colour.setAlphaF(0.75);
+        painter.setPen(colour);
+        painter.drawText(row.adjusted(0, 0, -12, 0), Qt::AlignRight | Qt::AlignVCenter, text.mid(tab + 1));
+    }
 }
 
 }

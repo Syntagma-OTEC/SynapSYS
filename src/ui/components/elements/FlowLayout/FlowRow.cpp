@@ -13,6 +13,10 @@ void FlowRow::addWidget(QWidget* widget) {
     flow_->addWidget(widget);
 }
 
+void FlowRow::setLineAlignment(Qt::Alignment alignment) {
+    flow_->setLineAlignment(alignment);
+}
+
 void FlowRow::resizeEvent(QResizeEvent* event) {
     QWidget::resizeEvent(event);
     fitHeight();
