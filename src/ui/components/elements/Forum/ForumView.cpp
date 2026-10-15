@@ -181,7 +181,7 @@ public:
         if (row.pinned) {
             constexpr int kPin = 14;
             painter->drawPixmap(QRect(x, y + (titleHeight - kPin) / 2, kPin, kPin),
-                                tinted(QStringLiteral(":/icons/assets/pin.svg"), kPin, colors.color(QStringLiteral("accent")),
+                                tinted(QStringLiteral(":/icons/assets/icons/pin.svg"), kPin, colors.color(QStringLiteral("accent")),
                                        painter->device() ? painter->device()->devicePixelRatioF() : 1.0));
             x += kPin + 8;
         }
@@ -287,7 +287,7 @@ ForumView::ForumView(QWidget* parent) : QFrame(parent) {
     search_->setClearButtonEnabled(true);
     search_->setMaxLength(200);
     search_->setMinimumWidth(180);
-    search_->addAction(QIcon(tinted(QStringLiteral(":/icons/assets/search.svg"), 15,
+    search_->addAction(QIcon(tinted(QStringLiteral(":/icons/assets/icons/search.svg"), 15,
                                     synapsys::theme::ThemeColors::instance().color(QStringLiteral("text-muted")),
                                     devicePixelRatioF())), QLineEdit::LeadingPosition);
 

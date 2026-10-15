@@ -105,12 +105,12 @@ using FileAttachment = synapsys::utils::MessageMarkup::FileAttachment;
 using synapsys::utils::AttachmentFiles;
 using synapsys::utils::AttachmentImages;
 
-static const QLatin1String kPencilIcon(":/icons/assets/pencil.svg");
-static const QLatin1String kTrashIcon(":/icons/assets/trashbin.svg");
-static const QLatin1String kReplyIcon(":/icons/assets/reply.svg");
-static const QLatin1String kPinIcon(":/icons/assets/pin.svg");
-static const QLatin1String kReactIcon(":/icons/assets/emoji.svg");
-static const QLatin1String kThreadIcon(":/icons/assets/thread.svg");
+static const QLatin1String kPencilIcon(":/icons/assets/icons/edit.svg");
+static const QLatin1String kTrashIcon(":/icons/assets/icons/del.svg");
+static const QLatin1String kReplyIcon(":/icons/assets/icons/reply.svg");
+static const QLatin1String kPinIcon(":/icons/assets/icons/pin.svg");
+static const QLatin1String kReactIcon(":/icons/assets/icons/react.svg");
+static const QLatin1String kThreadIcon(":/icons/assets/icons/thread.svg");
 
 // The mention yellow: a warm wash that reads in both themes.
 static const QColor kMentionWash(250, 168, 26);

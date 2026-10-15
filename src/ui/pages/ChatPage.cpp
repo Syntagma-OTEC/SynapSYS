@@ -300,10 +300,10 @@ void ChatPage::buildControls() {
     controlsRow_->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
     controls_ = card;
 
-    searchButton_ = addControl(QStringLiteral(":/icons/assets/search.svg"), QStringLiteral("searchButton"));
-    pinsButton_ = addControl(QStringLiteral(":/icons/assets/pin.svg"), QStringLiteral("pinsButton"));
+    searchButton_ = addControl(QStringLiteral(":/icons/assets/icons/search.svg"), QStringLiteral("searchButton"));
+    pinsButton_ = addControl(QStringLiteral(":/icons/assets/icons/pin.svg"), QStringLiteral("pinsButton"));
     pinsButton_->setEnabled(false);
-    threadsButton_ = addControl(QStringLiteral(":/icons/assets/thread.svg"), QStringLiteral("threadsButton"));
+    threadsButton_ = addControl(QStringLiteral(":/icons/assets/icons/thread.svg"), QStringLiteral("threadsButton"));
     threadsButton_->setEnabled(false);
 
     retranslateControls();

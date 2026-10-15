@@ -208,7 +208,7 @@ void VideoPlayer::setCompact(bool compact) {
     controls_->setContentsMargins(compact ? 6 : 0, 0, compact ? 6 : 0, compact ? 6 : 0);
     controls_->setSpacing(compact ? 4 : 8);
     fullScreen_->setText(compact ? QString() : text("button.fullScreen"));
-    fullScreen_->setIcon(compact ? QIcon(QStringLiteral(":/icons/assets/media/fullscreen.svg")) : QIcon());
+    fullScreen_->setIcon(compact ? QIcon(QStringLiteral(":/icons/assets/icons/media/fullscreen.svg")) : QIcon());
 
     for (QPushButton* b : { play_, fullScreen_ }) {
         b->setObjectName(compact ? QStringLiteral("videoControl") : QString());

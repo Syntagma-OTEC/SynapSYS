@@ -42,7 +42,7 @@ namespace {
         pm.fill(Qt::transparent);
         pm.setDevicePixelRatio(ratio);
 
-        QSvgRenderer renderer(QStringLiteral(":/icons/assets/docs-tools/") + name + QStringLiteral(".svg"));
+        QSvgRenderer renderer(QStringLiteral(":/icons/assets/icons/docs-tools/") + name + QStringLiteral(".svg"));
         if (renderer.isValid()) {
             QPainter p(&pm);
             p.setRenderHint(QPainter::Antialiasing, true);

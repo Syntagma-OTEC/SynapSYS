@@ -140,10 +140,10 @@ PostDialog::PostDialog(const QString& title, const QString& body, bool hasCover,
 
     struct Choice { p::Layout layout; const char* svg; const char* words; };
     const Choice choices[] = {
-        { p::Layout::Banner,     ":/icons/assets/post-layout-banner.svg", "button.layoutBanner" },
-        { p::Layout::ImageRight, ":/icons/assets/post-layout-right.svg",  "button.layoutRight" },
-        { p::Layout::ImageLeft,  ":/icons/assets/post-layout-left.svg",   "button.layoutLeft" },
-        { p::Layout::ImageLast,  ":/icons/assets/post-layout-last.svg",   "button.layoutLast" },
+        { p::Layout::Banner,     ":/icons/assets/icons/post-layout-banner.svg", "button.layoutBanner" },
+        { p::Layout::ImageRight, ":/icons/assets/icons/post-layout-right.svg",  "button.layoutRight" },
+        { p::Layout::ImageLeft,  ":/icons/assets/icons/post-layout-left.svg",   "button.layoutLeft" },
+        { p::Layout::ImageLast,  ":/icons/assets/icons/post-layout-last.svg",   "button.layoutLast" },
     };
 
     const qreal ratio = devicePixelRatioF();

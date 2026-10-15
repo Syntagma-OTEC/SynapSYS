@@ -1,4 +1,5 @@
 #include "ChannelItemDelegate.h"
+#include "src/ui/Icons.h"
 #include "src/theme/ThemeColors.h"
 #include "src/ui/components/models/ChannelTreeRoles.h"
 
@@ -97,33 +98,18 @@ ChannelItemDelegate::ChannelItemDelegate(QTreeView* view)
     : QStyledItemDelegate(view), view_(view) {}
 
 QPixmap ChannelItemDelegate::hashGlyph(int size, const QColor& colour, qreal ratio) {
-    QPixmap pm(QSize(size, size) * ratio);
-    pm.fill(Qt::transparent);
-    pm.setDevicePixelRatio(ratio);
-
-    QPainter p(&pm);
-    p.setRenderHint(QPainter::Antialiasing, true);
-    p.setPen(QPen(colour, std::max(1.4, size / 9.0), Qt::SolidLine, Qt::RoundCap));
-
-    const qreal s = size;
-    // Two leaning uprights and two bars.
-    p.drawLine(QPointF(s * 0.42, s * 0.14), QPointF(s * 0.32, s * 0.86));
-    p.drawLine(QPointF(s * 0.70, s * 0.14), QPointF(s * 0.60, s * 0.86));
-    p.drawLine(QPointF(s * 0.16, s * 0.37), QPointF(s * 0.88, s * 0.37));
-    p.drawLine(QPointF(s * 0.12, s * 0.63), QPointF(s * 0.84, s * 0.63));
-    return pm;
+    return synapsys::ui::iconPixmap(u"channel-types/text", size, colour, ratio);
 }
 
 QPixmap ChannelItemDelegate::typeGlyph(synapsys::model::ChannelType type, int size, const QColor& colour, qreal ratio) {
     using synapsys::model::ChannelType;
     if (type == ChannelType::Text) return hashGlyph(size, colour, ratio);
-
-    return svgGlyph(QStringLiteral(":/icons/assets/channel-types/") + synapsys::model::channelTypeKey(type) + QStringLiteral(".svg"),
+    return svgGlyph(QStringLiteral(":/icons/assets/icons/channel-types/") + synapsys::model::channelTypeKey(type) + QStringLiteral(".svg"),
                     size, colour, ratio);
 }
 
 QPixmap ChannelItemDelegate::threadGlyph(int size, const QColor& colour, qreal ratio) {
-    return svgGlyph(QStringLiteral(":/icons/assets/thread.svg"), size, colour, ratio);
+    return svgGlyph(QStringLiteral(":/icons/assets/icons/thread.svg"), size, colour, ratio);
 }
 
 ChannelItemDelegate::Spine ChannelItemDelegate::spineOf(const QModelIndex& channel, const QStyleOptionViewItem& threadOption) const {
@@ -143,8 +129,8 @@ ChannelItemDelegate::Spine ChannelItemDelegate::measure(const QStyleOptionViewIt
     const QRect glyph = view_->style()->subElementRect(QStyle::SE_ItemViewItemDecoration, &opt, view_);
     const QRect text = view_->style()->subElementRect(QStyle::SE_ItemViewItemText, &opt, view_);
 
-    // The gap as it is seen, from where the glyph's ink ends: hashGlyph() draws the '#' out to
-    // 0.38 of its size right of its middle, and half its pen beyond.
+    // The gap as it is seen, from where the glyph's ink ends: the '#' (channel-types/text) runs out
+    // to 0.38 of its size right of its middle, and half its pen beyond.
     // The name starts where the style draws it: its box, in by the margin it keeps for focus.
     const qreal middle = glyph.left() + glyph.width() / 2.0;
     const qreal inked = middle + kChannelGlyph * 0.38 + std::max(1.4, kChannelGlyph / 9.0) / 2.0;

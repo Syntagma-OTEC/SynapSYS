@@ -1,4 +1,5 @@
 #include "App.h"
+#include "src/ui/AppStyle.h"
 #include "src/ui/DialogFitter.h"
 #include "src/ui/RoundedPopups.h"
 
@@ -26,6 +27,9 @@ App::App(int &argc, char **argv)
     // the entry, its name and its icon for the window. X11 matches the
     // application name against the entry's StartupWMClass instead.
     setDesktopFileName(QStringLiteral("synapsys"));
+
+    // The app's own icons where Qt would draw the platform's: message boxes, dialog buttons, clear buttons.
+    setStyle(new synapsys::ui::AppStyle);
 
     // Every dialog, including message boxes built on the spot, is grown to
     // fit its content when it opens.

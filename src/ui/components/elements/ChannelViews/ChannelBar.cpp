@@ -88,7 +88,7 @@ ChannelBar::ChannelBar(QWidget* parent) : QWidget(parent) {
     row->setContentsMargins(kPad, 0, 8, 0);
 
     // First of all, while the window is too narrow for them beside the chat: the channels.
-    channelsButton_ = new FoldButton(QStringLiteral(":/icons/assets/menu.svg"), this);
+    channelsButton_ = new FoldButton(QStringLiteral(":/icons/assets/icons/menu.svg"), this);
     channelsButton_->setObjectName(QStringLiteral("channelBarChannels"));
     channelsButton_->setToolTip(QCoreApplication::translate("ChannelBar", "tooltip.showChannels"));
     channelsButton_->setAccessibleName(channelsButton_->toolTip());
@@ -175,7 +175,7 @@ ChannelBar::ChannelBar(QWidget* parent) : QWidget(parent) {
     row->addSpacing(kGroupGap);
 
     // In their place when the bar is too narrow: a menu holding the views and "Today".
-    more_ = new PanelButton(QStringLiteral(":/icons/assets/more.svg"), QStringLiteral("text-bright"), this);
+    more_ = new PanelButton(QStringLiteral(":/icons/assets/icons/more.svg"), QStringLiteral("text-bright"), this);
     more_->setObjectName(QStringLiteral("channelBarMore"));
     more_->setToolTip(QCoreApplication::translate("ChannelBar", "tooltip.moreViews"));
     more_->setAccessibleName(more_->toolTip());
@@ -198,7 +198,7 @@ ChannelBar::ChannelBar(QWidget* parent) : QWidget(parent) {
     row->addWidget(action_, 0, Qt::AlignVCenter);
 
     // Last of all, the members, folded away for the same reason.
-    membersButton_ = new FoldButton(QStringLiteral(":/icons/assets/members.svg"), this);
+    membersButton_ = new FoldButton(QStringLiteral(":/icons/assets/icons/members.svg"), this);
     membersButton_->setObjectName(QStringLiteral("channelBarMembers"));
     membersButton_->setToolTip(QCoreApplication::translate("ChannelBar", "tooltip.showMembers"));
     membersButton_->setAccessibleName(membersButton_->toolTip());

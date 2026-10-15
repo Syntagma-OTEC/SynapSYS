@@ -34,7 +34,7 @@ public:
     explicit ChannelItemDelegate(QTreeView* view);
 
     /**
-     * @brief The '#' that marks a text channel, drawn rather than typed so it
+     * @brief The '#' that marks a text channel, an icon rather than typed so it
      *        has the same weight at any size and in any font.
      * @param size Edge in logical pixels.
      * @param colour Its colour.

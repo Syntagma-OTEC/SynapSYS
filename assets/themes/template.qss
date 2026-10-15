@@ -343,7 +343,7 @@ QComboBox::drop-down {
 QComboBox::down-arrow {
     width: 12px;
     height: 12px;
-    image: url(:/icons/assets/chevron-down.svg);
+    image: url(:/icons/assets/icons/chevron-down.svg);
     margin-right: 8px;
 }
 
@@ -436,7 +436,7 @@ QDateEdit::drop-down {
 QDateEdit::down-arrow {
     width: 12px;
     height: 12px;
-    image: url(:/icons/assets/chevron-down.svg);
+    image: url(:/icons/assets/icons/chevron-down.svg);
     margin-right: 8px;
 }
 
@@ -484,11 +484,11 @@ QCalendarWidget QToolButton#qt_calendar_nextmonth {
 }
 
 QCalendarWidget QToolButton#qt_calendar_prevmonth {
-    qproperty-icon: url(:/icons/assets/chevron-left.svg);
+    qproperty-icon: url(:/icons/assets/icons/chevron-left.svg);
 }
 
 QCalendarWidget QToolButton#qt_calendar_nextmonth {
-    qproperty-icon: url(:/icons/assets/chevron-right.svg);
+    qproperty-icon: url(:/icons/assets/icons/chevron-right.svg);
 }
 
 /* =====================

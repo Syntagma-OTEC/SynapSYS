@@ -152,21 +152,21 @@ void ComposerController::attachClicked() {
     QMenu menu(input_);
     menu.setObjectName(QStringLiteral("composerMenu"));
     const qreal ratio = input_->devicePixelRatioF();
-    menu.addAction(menuIcon(QStringLiteral(":/icons/assets/upload.svg"), ratio),
+    menu.addAction(menuIcon(QStringLiteral(":/icons/assets/icons/upload.svg"), ratio),
                    QCoreApplication::translate("ComposerController", "menu.uploadFile"), this, &ComposerController::pickAttachments);
 
     if (cards) {
         const quint64 where = channelId();
-        menu.addAction(menuIcon(QStringLiteral(":/icons/assets/poll.svg"), ratio),
+        menu.addAction(menuIcon(QStringLiteral(":/icons/assets/icons/poll.svg"), ratio),
                        QCoreApplication::translate("ComposerController", "menu.createPoll"), this,
                        [this, where] { cardStarter_(synapsys::model::cards::kPoll, where); });
-        menu.addAction(menuIcon(QStringLiteral(":/icons/assets/form.svg"), ratio),
+        menu.addAction(menuIcon(QStringLiteral(":/icons/assets/icons/form.svg"), ratio),
                        QCoreApplication::translate("ComposerController", "menu.createForm"), this,
                        [this, where] { cardStarter_(synapsys::model::cards::kForm, where); });
     }
 
     if (threads)
-        menu.addAction(menuIcon(QStringLiteral(":/icons/assets/thread.svg"), ratio),
+        menu.addAction(menuIcon(QStringLiteral(":/icons/assets/icons/thread.svg"), ratio),
                        QCoreApplication::translate("ComposerController", "menu.startThread"), this, [this] { threadStarter_(); });
 
     QWidget* anchor = input_->attachButton();

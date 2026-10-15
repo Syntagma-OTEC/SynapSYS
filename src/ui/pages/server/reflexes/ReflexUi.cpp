@@ -2,6 +2,7 @@
 
 #include "src/model/Role.h"
 #include "src/theme/ThemeColors.h"
+#include "src/ui/Icons.h"
 #include "src/ui/pages/server/PermissionNames.h"
 #include "src/utils/AvatarCache.h"
 #include "src/utils/DateTimeFormat.h"
@@ -30,159 +31,44 @@ namespace synapsys::ui::reflexes {
             const auto mix = [tenthsOfB](int x, int y) { return (x * (10 - tenthsOfB) + y * tenthsOfB) / 10; };
             return QColor(mix(a.red(), b.red()), mix(a.green(), b.green()), mix(a.blue(), b.blue()));
         }
-
-        /** @brief A head and shoulders, drawn in a 24-unit square. */
-        void person(QPainterPath& path) {
-            path.addEllipse(QPointF(9, 7), 4, 4);
-            path.moveTo(2, 21);
-            path.cubicTo(2, 17, 5, 15, 9, 15);
-            path.cubicTo(13, 15, 16, 17, 16, 21);
-        }
     }
 
     QPixmap glyph(Glyph which, int size, const QColor& colour, qreal ratio) {
-        QPixmap pm(QSize(size, size) * ratio);
-        pm.fill(Qt::transparent);
-        pm.setDevicePixelRatio(ratio);
-
-        QPainter p(&pm);
-        p.setRenderHint(QPainter::Antialiasing, true);
-        p.scale(size / 24.0, size / 24.0);
-        p.setPen(QPen(colour, 2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-        p.setBrush(Qt::NoBrush);
-
-        QPainterPath path;
+        // Each glyph is one of the app's icons, by name.
+        const char16_t* name = u"bolt";
         switch (which) {
-            case Glyph::Join:
-                person(path);
-                path.moveTo(19, 8); path.lineTo(19, 14);
-                path.moveTo(16, 11); path.lineTo(22, 11);
-                break;
-            case Glyph::Leave:
-                person(path);
-                path.moveTo(16, 11); path.lineTo(22, 11);
-                break;
-            case Glyph::Role:
-                path.moveTo(3, 12); path.lineTo(3, 4); path.lineTo(11, 4); path.lineTo(21, 14); path.lineTo(13, 22);
-                path.closeSubpath();
-                path.addEllipse(QPointF(7.5, 7.5), 0.6, 0.6);
-                break;
-            case Glyph::Message:
-                path.moveTo(4, 5); path.lineTo(20, 5); path.lineTo(20, 16); path.lineTo(9, 16); path.lineTo(4, 20);
-                path.closeSubpath();
-                break;
-            case Glyph::Bolt:
-                path.moveTo(13, 3); path.lineTo(5, 14); path.lineTo(11, 14); path.lineTo(10, 21); path.lineTo(18, 10);
-                path.lineTo(12, 10); path.closeSubpath();
-                break;
-            case Glyph::Pause:
-                path.moveTo(8, 5); path.lineTo(8, 19);
-                path.moveTo(16, 5); path.lineTo(16, 19);
-                break;
-            case Glyph::Plus:
-                path.moveTo(12, 5); path.lineTo(12, 19);
-                path.moveTo(5, 12); path.lineTo(19, 12);
-                break;
-            case Glyph::Back:
-                path.moveTo(15, 5); path.lineTo(8, 12); path.lineTo(15, 19);
-                break;
-            case Glyph::More:
-                p.setPen(Qt::NoPen);
-                p.setBrush(colour);
-                for (qreal y : { 6.0, 12.0, 18.0 }) p.drawEllipse(QPointF(12, y), 1.6, 1.6);
-                return pm;
-            case Glyph::Command:
-                path.addRoundedRect(QRectF(3, 3, 18, 18), 4, 4);
-                path.moveTo(14, 7); path.lineTo(10, 17);
-                break;
-            case Glyph::Reply:
-                path.moveTo(9, 7); path.lineTo(4, 12); path.lineTo(9, 17);
-                path.moveTo(4, 12); path.lineTo(15, 12);
-                path.cubicTo(18, 12, 20, 14, 20, 17); path.lineTo(20, 19);
-                break;
-            case Glyph::Branch:
-                path.moveTo(6, 3); path.lineTo(6, 21);
-                path.addEllipse(QPointF(18, 6), 2.5, 2.5);
-                path.moveTo(18, 8.5); path.cubicTo(18, 14, 6, 12, 6, 17);
-                break;
-            case Glyph::Flag:
-                path.moveTo(5, 21); path.lineTo(5, 4); path.lineTo(16, 4); path.lineTo(14, 8); path.lineTo(16, 12); path.lineTo(5, 12);
-                break;
-            case Glyph::Person:
-                path.addEllipse(QPointF(12, 8), 4, 4);
-                path.moveTo(4, 21);
-                path.cubicTo(4, 16, 8, 14, 12, 14);
-                path.cubicTo(16, 14, 20, 16, 20, 21);
-                break;
-            case Glyph::Close:
-                path.moveTo(6, 6); path.lineTo(18, 18);
-                path.moveTo(18, 6); path.lineTo(6, 18);
-                break;
-            case Glyph::Clock:
-                path.addEllipse(QPointF(12, 12), 9, 9);
-                path.moveTo(12, 7); path.lineTo(12, 12); path.lineTo(15.5, 14);
-                break;
-            case Glyph::Smile:
-                path.addEllipse(QPointF(12, 12), 9, 9);
-                path.moveTo(8, 14); path.cubicTo(9.5, 17, 14.5, 17, 16, 14);
-                path.addEllipse(QPointF(9, 9.5), 0.6, 0.6);
-                path.addEllipse(QPointF(15, 9.5), 0.6, 0.6);
-                break;
-            case Glyph::Lock:
-                path.addRoundedRect(QRectF(6, 11, 12, 10), 1.5, 1.5);
-                path.moveTo(8.5, 11); path.lineTo(8.5, 8); path.cubicTo(8.5, 3.5, 15.5, 3.5, 15.5, 8); path.lineTo(15.5, 11);
-                break;
-            case Glyph::Trash:
-                path.moveTo(4, 7); path.lineTo(20, 7);
-                path.moveTo(9, 7); path.lineTo(9, 4); path.lineTo(15, 4); path.lineTo(15, 7);
-                path.moveTo(6, 7); path.lineTo(7, 20); path.lineTo(17, 20); path.lineTo(18, 7);
-                break;
-            case Glyph::Calendar:
-                path.addRoundedRect(QRectF(4, 6, 16, 14), 1.5, 1.5);
-                path.moveTo(4, 10); path.lineTo(20, 10);
-                path.moveTo(8, 3); path.lineTo(8, 7); path.moveTo(16, 3); path.lineTo(16, 7);
-                break;
-            case Glyph::List:
-                path.moveTo(9, 6); path.lineTo(20, 6); path.moveTo(9, 12); path.lineTo(20, 12); path.moveTo(9, 18); path.lineTo(20, 18);
-                path.addEllipse(QPointF(5, 6), 0.8, 0.8); path.addEllipse(QPointF(5, 12), 0.8, 0.8); path.addEllipse(QPointF(5, 18), 0.8, 0.8);
-                break;
-            case Glyph::Form:
-                path.moveTo(6, 3); path.lineTo(15, 3); path.lineTo(19, 7); path.lineTo(19, 21); path.lineTo(6, 21); path.closeSubpath();
-                path.moveTo(9, 12); path.lineTo(16, 12); path.moveTo(9, 16); path.lineTo(14, 16);
-                break;
-            case Glyph::Shield:
-                path.moveTo(12, 3); path.lineTo(20, 6); path.lineTo(20, 12); path.cubicTo(20, 16.5, 16.6, 20, 12, 21);
-                path.cubicTo(7.4, 20, 4, 16.5, 4, 12); path.lineTo(4, 6); path.closeSubpath();
-                break;
-            case Glyph::Button:
-                path.addRoundedRect(QRectF(3, 8, 18, 8), 3, 3);
-                path.moveTo(8, 12); path.lineTo(16, 12);
-                break;
-            case Glyph::Thread:
-                path.moveTo(4, 5); path.lineTo(20, 5); path.lineTo(20, 16); path.lineTo(9, 16); path.lineTo(4, 20); path.closeSubpath();
-                path.moveTo(8, 9); path.lineTo(16, 9); path.moveTo(8, 12); path.lineTo(13, 12);
-                break;
-            case Glyph::Database:
-                path.addEllipse(QRectF(4, 3, 16, 6));
-                path.moveTo(4, 6); path.lineTo(4, 18); path.cubicTo(4, 22, 20, 22, 20, 18); path.lineTo(20, 6);
-                path.moveTo(4, 12); path.cubicTo(4, 16, 20, 16, 20, 12);
-                break;
-            case Glyph::Mute:
-                path.addEllipse(QPointF(12, 12), 9, 9);
-                path.moveTo(5.6, 5.6); path.lineTo(18.4, 18.4);
-                break;
-            case Glyph::Play:
-                path.moveTo(8, 5); path.lineTo(19, 12); path.lineTo(8, 19); path.closeSubpath();
-                break;
-            case Glyph::Check:
-                path.moveTo(5, 12.5); path.lineTo(9.5, 17); path.lineTo(19, 7);
-                break;
-            case Glyph::Skip:
-                path.moveTo(8, 6); path.lineTo(14, 12); path.lineTo(8, 18);
-                break;
+            case Glyph::Join:     name = u"join"; break;
+            case Glyph::Leave:    name = u"leave"; break;
+            case Glyph::Role:     name = u"tag"; break;
+            case Glyph::Message:  name = u"dm"; break;
+            case Glyph::Bolt:     name = u"bolt"; break;
+            case Glyph::Pause:    name = u"pause"; break;
+            case Glyph::Plus:     name = u"plus"; break;
+            case Glyph::Back:     name = u"chevron-left"; break;
+            case Glyph::More:     name = u"more-vertical"; break;
+            case Glyph::Command:  name = u"command"; break;
+            case Glyph::Reply:    name = u"reply"; break;
+            case Glyph::Branch:   name = u"branch"; break;
+            case Glyph::Flag:     name = u"flag"; break;
+            case Glyph::Person:   name = u"user"; break;
+            case Glyph::Close:    name = u"close"; break;
+            case Glyph::Clock:    name = u"timeout"; break;
+            case Glyph::Smile:    name = u"react"; break;
+            case Glyph::Database: name = u"database"; break;
+            case Glyph::Mute:     name = u"block"; break;
+            case Glyph::Play:     name = u"play"; break;
+            case Glyph::Check:    name = u"read"; break;
+            case Glyph::Skip:     name = u"chevron-right"; break;
+            case Glyph::Lock:     name = u"lock"; break;
+            case Glyph::Trash:    name = u"del"; break;
+            case Glyph::Calendar: name = u"calendar"; break;
+            case Glyph::List:     name = u"list"; break;
+            case Glyph::Form:     name = u"form"; break;
+            case Glyph::Shield:   name = u"shield"; break;
+            case Glyph::Button:   name = u"button"; break;
+            case Glyph::Thread:   name = u"thread"; break;
         }
-        p.drawPath(path);
-        return pm;
+        return synapsys::ui::iconPixmap(QStringView(name), size, colour, ratio);
     }
 
     QPixmap personaPixmap(const QString& base64, int size, qreal ratio) {

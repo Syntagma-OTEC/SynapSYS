@@ -3,12 +3,14 @@
  * @brief The right-click menus' look: an icon per entry, shortcut hints, and dangerous entries in red.
  * @author SashexSRB
  *
- * The icons are the client's own, drawn from a fixed table of strokes and
+ * The icons are the client's own, from assets/icons (see Icons.h), and
  * recoloured by the theme every time they are painted. A reflex action picks
  * one of them by name, so nothing anyone uploads ever reaches a menu.
  */
 
 #pragma once
+
+#include "Icons.h"
 
 #include <QIcon>
 #include <QMenu>
@@ -18,22 +20,13 @@
 
 namespace synapsys::ui {
 
-    /** @brief How a menu icon is coloured when it is not under the pointer. */
-    enum class IconTone {
-        Normal, ///< Muted, like the rest of the theme's icons.
-        Danger  ///< The theme's danger colour, for an entry that destroys something.
-    };
-
     /**
      * @brief One of the client's own menu icons.
-     * @param name Its name, e.g. "reply"; see the table in Menu.cpp.
+     * @param name Its name, e.g. "reply"; see Icons.h.
      * @param tone How it is coloured.
      * @return The icon; a null one for a name not in the table.
      */
     QIcon menuIcon(QStringView name, IconTone tone = IconTone::Normal);
-
-    /** @return Whether @p name is in the table. */
-    bool hasMenuIcon(QStringView name);
 
     /** @return The 24 names a reflex action may pick, in the picker's order; the server keeps the same list. */
     const QStringList& reflexIcons();

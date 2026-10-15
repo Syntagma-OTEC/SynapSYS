@@ -126,7 +126,7 @@ SettingsPage::SettingsPage(const QString& key, Scope scope, QWidget* parent)
     setNavigation(navScroll_);
 
     // Folded away in a narrow window, it opens from a button before the title, over a shade that closes it.
-    listButton_ = new PanelButton(QStringLiteral(":/icons/assets/menu.svg"), QStringLiteral("text-bright"), this);
+    listButton_ = new PanelButton(QStringLiteral(":/icons/assets/icons/menu.svg"), QStringLiteral("text-bright"), this);
     listButton_->setToolTip(QCoreApplication::translate("SettingsPage", "tooltip.showSections"));
     listButton_->setAccessibleName(listButton_->toolTip());
     listButton_->hide();

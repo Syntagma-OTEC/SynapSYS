@@ -61,12 +61,12 @@ namespace {
     constexpr int kStageMinimum = 120;
     constexpr int kStageMinimumShort = 60;
 
-    const QLatin1String kPlayIcon(":/icons/assets/media/play.svg");
-    const QLatin1String kExternalIcon(":/icons/assets/media/external.svg");
-    const QLatin1String kBackIcon(":/icons/assets/media/back.svg");
-    const QLatin1String kPictureIcon(":/icons/assets/media/picture.svg");
-    const QLatin1String kReactIcon(":/icons/assets/emoji.svg");
-    const QLatin1String kMoreIcon(":/icons/assets/more.svg");
+    const QLatin1String kPlayIcon(":/icons/assets/icons/media/play.svg");
+    const QLatin1String kExternalIcon(":/icons/assets/icons/media/external.svg");
+    const QLatin1String kBackIcon(":/icons/assets/icons/media/back.svg");
+    const QLatin1String kPictureIcon(":/icons/assets/icons/media/picture.svg");
+    const QLatin1String kReactIcon(":/icons/assets/icons/react.svg");
+    const QLatin1String kMoreIcon(":/icons/assets/icons/more.svg");
 
     QColor themed(const char* role, const QColor& fallback = QColor(Qt::gray)) {
         const QColor c = synapsys::theme::ThemeColors::instance().color(QLatin1String(role));

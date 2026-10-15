@@ -338,7 +338,7 @@ private:
     /** @brief Opens the GIF picker; beside the emoji button. */
     QToolButton* gifButton_ = nullptr;
 
-    /** @brief Draws the GIF button's badge in the palette's colours. */
+    /** @brief Sets the GIF button's icon, in the palette's colours. */
     void applyGifIcon();
 
     /** @brief The images waiting to be sent, between the banner and the text. */

@@ -112,7 +112,7 @@ LoginPage::LoginPage(QWidget* parent) : QWidget(parent), ui_(new Ui::LoginPage) 
         connect(bar, &QScrollBar::valueChanged, this, qOverload<>(&QWidget::update));
 
     // Folded away, the servers open from a button at the top left, over a shade that closes them.
-    serversButton_ = new PanelButton(QStringLiteral(":/icons/assets/menu.svg"), QStringLiteral("text-bright"), this);
+    serversButton_ = new PanelButton(QStringLiteral(":/icons/assets/icons/menu.svg"), QStringLiteral("text-bright"), this);
     serversButton_->setObjectName("loginServersButton");
     serversButton_->move(kServersButtonInset, kServersButtonInset);
     serversButton_->hide();

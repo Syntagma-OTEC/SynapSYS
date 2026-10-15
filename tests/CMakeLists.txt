@@ -122,6 +122,7 @@ synapsys_add_test(tst_wallpaper ${CMAKE_SOURCE_DIR}/src/theme/Wallpaper.cpp ${CM
 target_link_libraries(tst_wallpaper PRIVATE Qt6::Gui Qt6::Concurrent)
 set_tests_properties(tst_wallpaper PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 synapsys_add_test(tst_pages ${CMAKE_SOURCE_DIR}/src/theme/DisplayPrefs.cpp ${CMAKE_SOURCE_DIR}/src/theme/DisplayPrefs.h ${CMAKE_SOURCE_DIR}/src/ui/pages/Page.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/Page.h
+        ${CMAKE_SOURCE_DIR}/src/ui/Icons.cpp ${CMAKE_SOURCE_DIR}/src/ui/Icons.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/PageStack.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/PageStack.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/Overlay.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/Overlay.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/OverlayMessages.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/OverlayMessages.h
@@ -187,6 +188,7 @@ add_dependencies(tst_auditlog SynapSYS_Client)
 
 # The server settings' channel tree, put in order with its arrows, and what it sends.
 synapsys_add_test(tst_channellayout ${CMAKE_SOURCE_DIR}/src/theme/DisplayPrefs.cpp ${CMAKE_SOURCE_DIR}/src/theme/DisplayPrefs.h
+        ${CMAKE_SOURCE_DIR}/src/ui/Icons.cpp ${CMAKE_SOURCE_DIR}/src/ui/Icons.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelsSection.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelsSection.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/server/channelsSection.ui
         ${CMAKE_SOURCE_DIR}/src/ui/components/views/ChannelTreeView.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/views/ChannelTreeView.h
@@ -212,6 +214,7 @@ target_link_libraries(tst_channellayout PRIVATE Qt6::Widgets Qt6::Svg)
 set_tests_properties(tst_channellayout PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 # A channel's or category's Permissions tab: the switches, the picker, moves, and what is sent.
 synapsys_add_test(tst_channelpermissions ${CMAKE_SOURCE_DIR}/src/theme/DisplayPrefs.cpp ${CMAKE_SOURCE_DIR}/src/theme/DisplayPrefs.h
+        ${CMAKE_SOURCE_DIR}/src/ui/Icons.cpp ${CMAKE_SOURCE_DIR}/src/ui/Icons.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelsSection.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelsSection.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/server/channelsSection.ui
         ${CMAKE_SOURCE_DIR}/src/ui/components/views/ChannelTreeView.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/views/ChannelTreeView.h
@@ -262,6 +265,7 @@ synapsys_add_test(tst_giffavorites     ${CMAKE_SOURCE_DIR}/src/network/GifFavori
         ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
 # Favourite channels: the sealed list, and the section above the channel list.
 synapsys_add_test(tst_favouritechannels ${CMAKE_SOURCE_DIR}/src/network/FavouriteChannels.cpp
+        ${CMAKE_SOURCE_DIR}/src/ui/Icons.cpp ${CMAKE_SOURCE_DIR}/src/ui/Icons.h
         ${CMAKE_SOURCE_DIR}/src/network/FavouriteChannels.h
         ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp

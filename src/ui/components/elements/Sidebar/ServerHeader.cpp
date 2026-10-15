@@ -32,12 +32,12 @@ ServerHeader::ServerHeader(QWidget* parent) : QWidget(parent) {
     // The icon decodes off the paint thread; it shows once it lands.
     connect(&AvatarCache::instance(), &AvatarCache::avatarReady, this, [this](const QString&) { update(); });
 
-    settings_ = new PanelButton(QStringLiteral(":/icons/assets/settings.svg"), QStringLiteral("text-bright"), this);
+    settings_ = new PanelButton(QStringLiteral(":/icons/assets/icons/gear.svg"), QStringLiteral("text-bright"), this);
     settings_->setObjectName("serverHeaderSettings");
     settings_->hide();
     connect(settings_, &QToolButton::clicked, this, &ServerHeader::settingsRequested);
 
-    disconnect_ = new PanelButton(QStringLiteral(":/icons/assets/disconnect.svg"), QStringLiteral("danger"), this);
+    disconnect_ = new PanelButton(QStringLiteral(":/icons/assets/icons/logout.svg"), QStringLiteral("danger"), this);
     disconnect_->setObjectName("serverHeaderDisconnect");
     connect(disconnect_, &QToolButton::clicked, this, &ServerHeader::disconnectRequested);
 
