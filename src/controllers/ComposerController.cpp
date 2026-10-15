@@ -2,6 +2,7 @@
 #include "src/model/Card.h"
 #include "src/utils/ExpressionCatalog.h"
 #include "ComposerAttachments.h"
+#include <QGuiApplication>
 #include <QUrl>
 #include <QMenu>
 #include <QPainter>
@@ -186,8 +187,13 @@ void ComposerController::connectSignals() {
         if (isEditingMessage_) cancelMessageEdit();
         else                   cancelReply();
     };
-    connect(input_, &DynQTextEdit::escapePressed, this, endMode);
     connect(input_, &DynQTextEdit::bannerDismissed, this, endMode);
+
+    // With neither to end, Escape is the chat's: it marks the channel read.
+    connect(input_, &DynQTextEdit::escapePressed, this, [this, endMode] {
+        if (isEditingMessage_ || !replyingToId_.isEmpty()) endMode();
+        else emit escapeUnused(QGuiApplication::keyboardModifiers());
+    });
 
     input_->setMentionCandidateProvider([this] { return mentionCandidates(); });
 

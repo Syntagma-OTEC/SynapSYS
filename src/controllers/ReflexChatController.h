@@ -10,6 +10,7 @@
  */
 #pragma once
 
+#include <QIcon>
 #include <QJsonObject>
 #include <QObject>
 #include <QPointer>
@@ -61,6 +62,12 @@ namespace synapsys::controller {
 
         /** @brief The REFLEXES part of a member's menu. */
         void extendMemberMenu(QMenu& menu, quint64 userId);
+
+        /** @return A menu action's icon, by the name the server sent. */
+        static QIcon actionIcon(const QJsonObject& action);
+
+        /** @return A menu action's label, plain and fitted to @p menu. */
+        static QString actionLabel(const QMenu& menu, const QJsonObject& action);
 
         /** @return An answer only this user sees, as a message of the channel's. */
         synapsys::model::Message toMessage(const QJsonObject& answer) const;

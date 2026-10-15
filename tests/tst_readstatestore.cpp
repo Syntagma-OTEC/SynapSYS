@@ -40,6 +40,24 @@ private slots:
         QCOMPARE(store.lastRead(QStringLiteral("7")), QStringLiteral("501"));
     }
 
+    void unreadFromOnlyMovesBack() {
+        ReadStateStore store(kAccount);
+        QVERIFY(!store.unreadFrom(QStringLiteral("7"), QStringLiteral("400")));   // never read here
+        QVERIFY(store.setLastRead(QStringLiteral("7"), QStringLiteral("500")));
+
+        QVERIFY(store.unreadFrom(QStringLiteral("7"), QStringLiteral("450")));
+        QCOMPARE(store.lastRead(QStringLiteral("7")), QStringLiteral("449"));
+
+        // Already unread from there on, and junk.
+        QVERIFY(!store.unreadFrom(QStringLiteral("7"), QStringLiteral("460")));
+        QVERIFY(!store.unreadFrom(QStringLiteral("7"), QStringLiteral("1")));
+        QVERIFY(!store.unreadFrom(QStringLiteral("7"), QStringLiteral("x")));
+        QCOMPARE(store.lastRead(QStringLiteral("7")), QStringLiteral("449"));
+
+        // And forward again as it is read.
+        QVERIFY(store.setLastRead(QStringLiteral("7"), QStringLiteral("500")));
+    }
+
     void junkPositionsAreIgnored() {
         ReadStateStore store(kAccount);
         QVERIFY(!store.setLastRead(QStringLiteral("7"), QString()));

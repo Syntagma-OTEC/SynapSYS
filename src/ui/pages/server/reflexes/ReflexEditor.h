@@ -27,6 +27,7 @@ class QLabel;
 class QLineEdit;
 class QMenu;
 class QPushButton;
+class QToolButton;
 class QScrollArea;
 class QSpinBox;
 class QTimeEdit;
@@ -242,6 +243,14 @@ private:
     QLineEdit* label_ = nullptr;
     QPushButton* onMessages_ = nullptr;
     QPushButton* onMembers_ = nullptr;
+
+    /** @brief The action's icon in the menu: a button showing it, and the grid it is picked from. */
+    QToolButton* icon_ = nullptr;
+    QWidget* icons_ = nullptr;
+    QString iconName_ = QStringLiteral("bolt");
+
+    /** @brief Shows @p name on the icon button and marks it in the grid; anything not on the list is the bolt. */
+    void showIcon(const QString& name);
 
     QWidget* scheduleBox_ = nullptr;
     QComboBox* every_ = nullptr;

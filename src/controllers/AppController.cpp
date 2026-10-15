@@ -21,6 +21,7 @@
 #include "src/utils/AttachmentImages.h"
 #include "src/network/DmHistoryStore.h"
 #include "src/network/GifFavorites.h"
+#include "src/network/FavouriteChannels.h"
 #include "src/network/KnownAccounts.h"
 #include "src/network/LocalVault.h"
 #include "src/network/ReadStateStore.h"
@@ -81,6 +82,8 @@ AppController::AppController(
     typingController_     = new TypingController(ui, messageController, socketManager, session_, this);
     loadingController_    = new LoadingController(uiController, messageController, socketManager, session_, this);
     channelUnreadController_ = new ChannelUnreadController(ui, uiController, messageController, socketManager, session_, this);
+    readingController_ = new ReadingController(uiController->chatPage(), uiController, channelUnreadController_, session_,
+                                               [this](const QString& id) { openChannel(id); }, this);
     notificationController_ = new NotificationController(mainWindow, uiController, messageController, session_, this);
     presenceController_     = new PresenceController(messageController, socketManager, session_, this);
 
@@ -248,6 +251,7 @@ void AppController::connectSignals() {
 
         // Favourite GIFs are sealed under the same key as DM history.
         network::GifFavorites::instance().open(session_->dmAccountId(), session_->dmMasterKey());
+        network::FavouriteChannels::instance().open(session_->dmAccountId(), session_->dmMasterKey());
     });
 
     // --- User management: straight passthrough, no branching to do ----------
@@ -559,6 +563,8 @@ void AppController::connectSignals() {
     connect(uiController, &UiController::presenceChosen, presenceController_, &PresenceController::choose);
 
     composerController_->connectSignals();
+    readingController_->connectSignals(composerController_);
+    connect(uiController, &UiController::shortcutsRequested, readingController_, &ReadingController::openShortcuts);
     threadComposer_->connectSignals();
 
     dmIdentityController_->connectSignals();
@@ -605,6 +611,7 @@ void AppController::disconnectFromServer() {
     synapsys::utils::AttachmentImages::instance().clear();
     synapsys::utils::AttachmentFiles::instance().clear();
     network::GifFavorites::instance().close();
+    network::FavouriteChannels::instance().close();
     uiController->getMessageModel()->clear();
 
     // Written out and dropped from memory before the key that seals them goes.

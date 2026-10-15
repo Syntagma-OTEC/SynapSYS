@@ -1,4 +1,5 @@
 #include "ForumController.h"
+#include "src/ui/Menu.h"
 
 #include "src/controllers/ComposerAttachments.h"
 #include "src/controllers/ComposerController.h"
@@ -641,21 +642,21 @@ void ForumController::showPostMenu(const QString& postId, const QPoint& globalPo
     const bool own = post.userId() == static_cast<quint64>(session_->user().userId());
     const bool pinned = forum::PostState::fromJson(post.card()).pinned;
 
-    QMenu menu(page_);
-    menu.addAction(text("menu.openPost"), this, [this, postId] { openPost(postId); });
+    synapsys::ui::Menu menu(page_);
+    menu.addAction(synapsys::ui::menuIcon(u"open"), text("menu.openPost"), this, [this, postId] { openPost(postId); });
     if (session_->canIn(channel, model::PinMessages))
-        menu.addAction(pinned ? text("menu.unpinPost") : text("menu.pinPost"), this, [this, postId, pinned] {
+        menu.addAction(synapsys::ui::menuIcon(u"pin"), pinned ? text("menu.unpinPost") : text("menu.pinPost"), this, [this, postId, pinned] {
             send(MAGIC_PIN_SET, QJsonObject{ {"messageId", postId}, {"pinned", !pinned} });
         });
 
     if (own || session_->canIn(channel, model::ManageForumPosts)) {
         menu.addSeparator();
-        menu.addAction(text("menu.deletePost"), this, [this, postId, title = synapsys::utils::cards::postOf(
+        synapsys::ui::Menu::markDanger(menu.addAction(text("menu.deletePost"), this, [this, postId, title = synapsys::utils::cards::postOf(
                                                               messageController_->decryptForDisplay(post)).title] {
             synapsys::ui::askToConfirm(page_, text("label.deletePostTitle"), text("label.deletePostBody").arg(title), [this, postId] {
                 send(MAGIC_MSG_DELETE, QJsonObject{ {"messageId", postId}, {"channelId", channel_} });
             });
-        });
+        }), u"del");
     }
 
     menu.exec(globalPos);
@@ -673,11 +674,11 @@ void ForumController::extendReplyMenu(QMenu& menu, const QModelIndex& index) {
     const quint64 solution = forum::PostState::fromJson(post.card()).solutionId;
 
     if (solution != 0 && QString::number(solution) == reply)
-        menu.addAction(text("menu.unmarkSolution"), this, [this, id = post.id()] {
+        menu.addAction(synapsys::ui::menuIcon(u"close"), text("menu.unmarkSolution"), this, [this, id = post.id()] {
             send(MAGIC_FORUM_SOLVE, QJsonObject{ {"postId", id}, {"solutionId", "0"} });
         });
     else
-        menu.addAction(text("menu.markSolution"), this, [this, id = post.id(), reply] {
+        menu.addAction(synapsys::ui::menuIcon(u"check"), text("menu.markSolution"), this, [this, id = post.id(), reply] {
             send(MAGIC_FORUM_SOLVE, QJsonObject{ {"postId", id}, {"solutionId", reply} });
         });
 }

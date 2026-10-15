@@ -50,6 +50,17 @@ namespace synapsys::network {
          */
         bool setLastRead(const QString& channelId, const QString& messageId);
 
+        /**
+         * @brief Moves a channel's position back to just before a message, so it reads as unread again.
+         *
+         * Only back: a message after the position is unread already.
+         *
+         * @param channelId The channel.
+         * @param messageId The first message to call unread.
+         * @return true if the position changed.
+         */
+        bool unreadFrom(const QString& channelId, const QString& messageId);
+
         /** @brief Writes the positions to disk, owner-only. */
         void save() const;
 

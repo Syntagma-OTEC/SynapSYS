@@ -2574,6 +2574,30 @@ In deiner E-Mail-App öffnen?</translation>
             <source>contextAction.copyCategoryId.text</source>
             <translation>Kategorie-ID kopieren</translation>
         </message>
+        <message>
+            <source>contextAction.markUnread.text</source>
+            <translation>Ab hier als ungelesen markieren</translation>
+        </message>
+        <message>
+            <source>contextAction.markUnread.hint</source>
+            <translation>Alt+Klick</translation>
+        </message>
+        <message>
+            <source>contextAction.copyText.text</source>
+            <translation>Text kopieren</translation>
+        </message>
+        <message>
+            <source>contextAction.profile.text</source>
+            <translation>Profil</translation>
+        </message>
+        <message>
+            <source>contextAction.sendMessage.text</source>
+            <translation>Direktnachricht senden</translation>
+        </message>
+        <message>
+            <source>contextAction.copyUserId.text</source>
+            <translation>Benutzer-ID kopieren</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageDelegate</name>
@@ -5140,6 +5164,10 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>tooltip.presenceInvisible</source>
             <translation>Als offline angezeigt, während du weiterhin alles nutzen kannst</translation>
+        </message>
+        <message>
+            <source>action.shortcuts</source>
+            <translation>Tastenkürzel</translation>
         </message>
     </context>
     <context>
@@ -13082,6 +13110,118 @@ Die besten 5:
             <source>reason.roleChanged</source>
             <translation>Rollen wurden im selben Moment geändert. Es kann einfach noch einmal laufen.</translation>
         </message>
+        <message>
+            <source>label.icon</source>
+            <translation>Symbol</translation>
+        </message>
+        <message>
+            <source>label.pickIcon</source>
+            <translation>Symbol wählen</translation>
+        </message>
+        <message>
+            <source>label.iconNamed</source>
+            <translation>Symbol: %1</translation>
+        </message>
+        <message>
+            <source>error.invalidIcon</source>
+            <translation>Dieses Symbol gehört nicht zur App.</translation>
+        </message>
+        <message>
+            <source>icon.bolt</source>
+            <translation>Blitz</translation>
+        </message>
+        <message>
+            <source>icon.flag</source>
+            <translation>Flagge</translation>
+        </message>
+        <message>
+            <source>icon.quote</source>
+            <translation>Zitat</translation>
+        </message>
+        <message>
+            <source>icon.star</source>
+            <translation>Stern</translation>
+        </message>
+        <message>
+            <source>icon.heart</source>
+            <translation>Herz</translation>
+        </message>
+        <message>
+            <source>icon.trophy</source>
+            <translation>Pokal</translation>
+        </message>
+        <message>
+            <source>icon.gift</source>
+            <translation>Geschenk</translation>
+        </message>
+        <message>
+            <source>icon.check</source>
+            <translation>Haken</translation>
+        </message>
+        <message>
+            <source>icon.ticket</source>
+            <translation>Ticket</translation>
+        </message>
+        <message>
+            <source>icon.dice</source>
+            <translation>Würfel</translation>
+        </message>
+        <message>
+            <source>icon.shield</source>
+            <translation>Schild</translation>
+        </message>
+        <message>
+            <source>icon.bell</source>
+            <translation>Glocke</translation>
+        </message>
+        <message>
+            <source>icon.note</source>
+            <translation>Notiz</translation>
+        </message>
+        <message>
+            <source>icon.pin</source>
+            <translation>Stecknadel</translation>
+        </message>
+        <message>
+            <source>icon.link</source>
+            <translation>Link</translation>
+        </message>
+        <message>
+            <source>icon.user</source>
+            <translation>Person</translation>
+        </message>
+        <message>
+            <source>icon.roles</source>
+            <translation>Rollen</translation>
+        </message>
+        <message>
+            <source>icon.timeout</source>
+            <translation>Uhr</translation>
+        </message>
+        <message>
+            <source>icon.save</source>
+            <translation>Lesezeichen</translation>
+        </message>
+        <message>
+            <source>icon.thread</source>
+            <translation>Thread</translation>
+        </message>
+        <message>
+            <source>icon.react</source>
+            <translation>Lächeln</translation>
+        </message>
+        <message>
+            <source>icon.copy</source>
+            <translation>Kopie</translation>
+        </message>
+        <message>
+            <source>icon.read</source>
+            <translation>Häkchen</translation>
+        </message>
+        <message>
+            <source>icon.gear</source>
+            <translation>Zahnrad</translation>
+        </message>
     </context>
     <context>
         <name>CommandPopup</name>
@@ -13231,6 +13371,159 @@ Erreicht unter %2</translation>
         <message>
             <source>label.reduceMotionText</source>
             <translation>Animierte Bilder, Emojis, Sticker, Profilbilder und Banner zeigen ihr erstes Bild und spielen nur, solange der Mauszeiger darüber ist. Überblendungen sind aus. Weniger Neuzeichnen, das spart auch Energie.</translation>
+        </message>
+    </context>
+    <context>
+        <name>FavouritesController</name>
+        <message>
+            <source>label.favourites</source>
+            <translation>Favoriten</translation>
+        </message>
+    </context>
+    <context>
+        <name>ReadingController</name>
+        <message>
+            <source>menu.markRead</source>
+            <translation>Als gelesen markieren</translation>
+        </message>
+        <message>
+            <source>menu.markServerRead</source>
+            <translation>Server als gelesen markieren</translation>
+        </message>
+        <message>
+            <source>menu.addFavourite</source>
+            <translation>Zu Favoriten hinzufügen</translation>
+        </message>
+        <message>
+            <source>menu.removeFavourite</source>
+            <translation>Aus Favoriten entfernen</translation>
+        </message>
+        <message>
+            <source>hint.esc</source>
+            <translation>Esc</translation>
+        </message>
+        <message>
+            <source>hint.shiftEsc</source>
+            <translation>Umschalt+Esc</translation>
+        </message>
+    </context>
+    <context>
+        <name>ShortcutsSheet</name>
+        <message>
+            <source>title.shortcuts</source>
+            <translation>Tastenkürzel</translation>
+        </message>
+        <message>
+            <source>placeholder.filter</source>
+            <translation>Tastenkürzel filtern</translation>
+        </message>
+        <message>
+            <source>key.ctrl</source>
+            <translation>Strg</translation>
+        </message>
+        <message>
+            <source>key.alt</source>
+            <translation>Alt</translation>
+        </message>
+        <message>
+            <source>key.shift</source>
+            <translation>Umschalt</translation>
+        </message>
+        <message>
+            <source>key.esc</source>
+            <translation>Esc</translation>
+        </message>
+        <message>
+            <source>key.enter</source>
+            <translation>Eingabe</translation>
+        </message>
+        <message>
+            <source>key.click</source>
+            <translation>Klick</translation>
+        </message>
+        <message>
+            <source>group.moving</source>
+            <translation>NAVIGATION</translation>
+        </message>
+        <message>
+            <source>group.reading</source>
+            <translation>LESEN</translation>
+        </message>
+        <message>
+            <source>group.writing</source>
+            <translation>SCHREIBEN</translation>
+        </message>
+        <message>
+            <source>group.view</source>
+            <translation>ANSICHT</translation>
+        </message>
+        <message>
+            <source>row.quickSwitcher</source>
+            <translation>Schnellwechsel</translation>
+        </message>
+        <message>
+            <source>row.channelAboveBelow</source>
+            <translation>Kanal darüber / darunter</translation>
+        </message>
+        <message>
+            <source>row.nextUnread</source>
+            <translation>Nächster ungelesener Kanal, Erwähnungen zuerst</translation>
+        </message>
+        <message>
+            <source>row.search</source>
+            <translation>Suchen</translation>
+        </message>
+        <message>
+            <source>row.closePanel</source>
+            <translation>Bereich oder Menü schließen</translation>
+        </message>
+        <message>
+            <source>row.markChannelRead</source>
+            <translation>Kanal als gelesen markieren</translation>
+        </message>
+        <message>
+            <source>row.markServerRead</source>
+            <translation>Server als gelesen markieren</translation>
+        </message>
+        <message>
+            <source>row.markUnread</source>
+            <translation>Ab einer Nachricht als ungelesen markieren</translation>
+        </message>
+        <message>
+            <source>row.editLast</source>
+            <translation>Letzte eigene Nachricht bearbeiten (leeres Eingabefeld)</translation>
+        </message>
+        <message>
+            <source>row.newLine</source>
+            <translation>Neue Zeile</translation>
+        </message>
+        <message>
+            <source>row.cancelReply</source>
+            <translation>Antwort oder Bearbeitung abbrechen</translation>
+        </message>
+        <message>
+            <source>row.bigger</source>
+            <translation>Größer</translation>
+        </message>
+        <message>
+            <source>row.smaller</source>
+            <translation>Kleiner</translation>
+        </message>
+        <message>
+            <source>row.actualSize</source>
+            <translation>Zurück auf 100 %</translation>
+        </message>
+        <message>
+            <source>row.thisList</source>
+            <translation>Diese Liste</translation>
+        </message>
+        <message>
+            <source>label.noShortcut</source>
+            <translation>Kein Tastenkürzel passt.</translation>
+        </message>
+        <message>
+            <source>label.shortcutsFooter</source>
+            <translation>Öffnet sich mit Strg+/ im Chat und über das Menü auf deinem Namen unten in der Kanalliste. Die Tastenkürzel sind vorerst fest.</translation>
         </message>
     </context>
 </TS>

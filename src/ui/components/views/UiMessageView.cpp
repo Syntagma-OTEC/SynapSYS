@@ -328,6 +328,19 @@ bool UiMessageView::isWelcomeShown() const {
     return startReached_ && !channelName_.isEmpty();
 }
 
+void UiMessageView::mousePressEvent(QMouseEvent* event) {
+    if (event->button() == Qt::LeftButton && event->modifiers() == Qt::AltModifier) {
+        const QModelIndex index = indexAt(event->position().toPoint());
+        if (index.isValid()) {
+            emit markUnreadClicked(index);
+            event->accept();
+            return;
+        }
+    }
+
+    QListView::mousePressEvent(event);
+}
+
 void UiMessageView::resizeEvent(QResizeEvent* event) {
     QListView::resizeEvent(event);
 

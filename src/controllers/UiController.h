@@ -51,6 +51,7 @@ class EmojiPicker;
 class SelfPanel;
 class UiMessageModel;
 class UiMessageView;
+namespace synapsys::ui { class Menu; }
 class ServerHeader;
 class ServerSettingsPage;
 class SidebarSwitch;
@@ -197,6 +198,16 @@ namespace synapsys::controller {
          * @param extend Adds to the menu for a member, by id.
          */
         void setMemberMenuExtension(std::function<void(QMenu&, quint64)> extend);
+
+        /**
+         * @brief The first entries of a channel's or a category's menu in the channel list.
+         *
+         * For entries anyone may use, such as marking as read; the editing ones for
+         * those who manage channels follow them.
+         *
+         * @param lead Adds to the menu for the row, a category or a channel.
+         */
+        void setChannelMenuLead(std::function<void(synapsys::ui::Menu&, const QModelIndex&)> lead);
 
         /** @return The composer the emoji picker was last opened from, where what it picks goes. */
         DynQTextEdit* emojiTarget() const { return currentEmojiTarget; }
@@ -404,6 +415,16 @@ namespace synapsys::controller {
         void reactionClearRequested(const QString& messageId, const QString& key);
 
         /**
+         * @brief A channel is to be unread again from a message on, from its context menu.
+         * @param channelId The channel.
+         * @param messageId The first message to call unread.
+         */
+        void markUnreadRequested(const QString& channelId, const QString& messageId);
+
+        /** @brief The keyboard shortcuts sheet is to open, from the self panel's menu. */
+        void shortcutsRequested();
+
+        /**
          * @brief The user asked for a moderation action.
          * @param action Which action: kick, ban, unban, delete, add_role or remove_role.
          * @param userId Who it is aimed at.
@@ -571,6 +592,9 @@ namespace synapsys::controller {
         /** @brief See setMemberMenuExtension(). */
         std::function<void(QMenu&, quint64)> memberMenu_;
 
+        /** @brief See setChannelMenuLead(). */
+        std::function<void(synapsys::ui::Menu&, const QModelIndex&)> channelMenuLead_;
+
         /** @brief The member card, created on first use. */
         MemberCard* memberCard_ = nullptr;
 
@@ -656,6 +680,9 @@ namespace synapsys::controller {
          * @param rowRect Where the row is on screen.
          */
         void onMemberClicked(const QModelIndex& index, const QRect& rowRect);
+
+        /** @brief The members list's context menu, for the member under @p pos. */
+        void onMemberContextMenu(const QPoint& pos);
 
         /**
          * @brief Opens a member's card beside what was clicked in a conversation.

@@ -1,7 +1,9 @@
 #include "PresenceMenu.h"
+#include "src/ui/Menu.h"
 
 #include <QAction>
 #include <QCoreApplication>
+#include <QKeySequence>
 #include <QMenu>
 #include <QPainter>
 #include <QPixmap>
@@ -53,8 +55,9 @@ QIcon icon(Presence presence, int size, qreal dpr) {
     return QIcon(pixmap);
 }
 
-void popUp(QWidget* parent, const QPoint& globalPos, Presence current, const std::function<void(Presence)>& chosen) {
-    QMenu menu(parent);
+void popUp(QWidget* parent, const QPoint& globalPos, Presence current, const std::function<void(Presence)>& chosen,
+           const std::function<void()>& shortcuts) {
+    synapsys::ui::Menu menu(parent);
     menu.setObjectName(QStringLiteral("presenceMenu"));
     menu.setToolTipsVisible(true);
     const qreal dpr = parent ? parent->devicePixelRatioF() : 1.0;
@@ -67,8 +70,19 @@ void popUp(QWidget* parent, const QPoint& globalPos, Presence current, const std
         action->setData(static_cast<int>(p));
     }
 
+    // Help, under the presences: the keys the chat knows.
+    QAction* keys = nullptr;
+    if (shortcuts) {
+        menu.addSeparator();
+        keys = menu.addAction(synapsys::ui::menuIcon(u"keyboard"),
+                              synapsys::ui::withHint(QCoreApplication::translate("PresenceMenu", "action.shortcuts"),
+                                                     QKeySequence(Qt::CTRL | Qt::Key_Slash).toString(QKeySequence::NativeText)));
+    }
+
     QAction* picked = menu.exec(globalPos);
-    if (picked && chosen) chosen(synapsys::model::presenceFromStored(picked->data().toInt()));
+    if (!picked) return;
+    if (picked == keys) shortcuts();
+    else if (chosen) chosen(synapsys::model::presenceFromStored(picked->data().toInt()));
 }
 
 }

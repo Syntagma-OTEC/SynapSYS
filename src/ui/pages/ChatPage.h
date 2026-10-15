@@ -20,15 +20,18 @@
 #include <QWidget>
 
 class ChannelBar;
+class ChannelTreeView;
 class CommandForm;
 class NoticeBar;
 class ChannelPlaceholder;
+class QFrame;
 class QHBoxLayout;
 class SearchPanel;
 class QStackedWidget;
 class QToolButton;
 class SelfPanel;
 class ServerHeader;
+class ChannelTreeView;
 class SidebarSwitch;
 class ThreadPanel;
 class DocsView;
@@ -71,6 +74,9 @@ public:
 
     /** @return The server's name and settings, at the top of the left column. */
     ServerHeader* serverHeader() const { return serverHeader_; }
+
+    /** @return The favourite channels, above the channel list; hidden while there are none. */
+    ChannelTreeView* favouritesTree() const { return favouritesTree_; }
 
     /** @return The tabs choosing channels or conversations. */
     SidebarSwitch* sidebarSwitch() const { return sidebarSwitch_; }
@@ -247,6 +253,10 @@ private:
     ServerHeader*   serverHeader_  = nullptr;
     SidebarSwitch*  sidebarSwitch_ = nullptr;
     QStackedWidget* sidebarPages_  = nullptr;
+
+    /** @brief The favourites above the channel list, one page of sidebarPages_ with it. */
+    QFrame* channelsPage_ = nullptr;
+    ChannelTreeView* favouritesTree_ = nullptr;
     SelfPanel*      selfPanel_     = nullptr;
     QWidget*        controls_      = nullptr;
     QHBoxLayout*    controlsRow_   = nullptr;

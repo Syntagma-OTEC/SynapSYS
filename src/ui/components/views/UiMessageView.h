@@ -95,12 +95,18 @@ signals:
     /** @brief The bar back to the present was clicked. */
     void presentWanted();
 
+    /** @brief A message was Alt+clicked: its channel is to be unread again from it on. */
+    void markUnreadClicked(const QModelIndex& index);
+
 protected:
     /**
      * @brief Re-measures every item after the view changes width.
      * @param event The resize event.
      */
     void resizeEvent(QResizeEvent* event) override;
+
+    /** @brief Alt+click on a message asks for it to be unread again; any other press goes on as usual. */
+    void mousePressEvent(QMouseEvent* event) override;
 
     /** @brief Keeps a list shorter than the view against its bottom. */
     void updateGeometries() override;

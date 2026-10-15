@@ -3,6 +3,7 @@
 #include "MessageController.h"
 #include "ReflexController.h"
 #include "UiController.h"
+#include "src/ui/Menu.h"
 #include "src/model/ChannelType.h"
 #include "src/model/Role.h"
 #include "src/session/ClientSession.h"
@@ -339,16 +340,12 @@ void ReflexChatController::extendMessageMenu(QMenu& menu, const QModelIndex& ind
     if (actions.isEmpty() || !session_->currentDmPeerId().isEmpty() || messageId.isEmpty() || messageId.startsWith(QStringLiteral("local-")))
         return;
 
-    // Words only, as the menu's own entries are: a picture beside them would stand out from the rest.
-    menu.addSection(rx::text("menu.reflexes"));
+    synapsys::ui::Menu::addHeading(menu, rx::text("menu.reflexes"));
 
     for (const QJsonValue& v : actions) {
         const QString id = v.toObject().value("id").toString();
-        // A label someone wrote: shown as it is, an ampersand as an ampersand, on one line.
-        const QString label = synapsys::ui::literalMnemonic(synapsys::text::displayName(v.toObject().value("label").toString(), 40));
-        menu.addAction(label, this, [this, id, messageId] {
-            reflexes_->runAction(id, messageId, QString());
-        });
+        QAction* action = menu.addAction(actionIcon(v.toObject()), actionLabel(menu, v.toObject()));
+        connect(action, &QAction::triggered, this, [this, id, messageId] { reflexes_->runAction(id, messageId, QString()); });
     }
 }
 
@@ -356,15 +353,24 @@ void ReflexChatController::extendMemberMenu(QMenu& menu, quint64 userId) {
     const QJsonArray actions = reflexes_->memberActions();
     if (actions.isEmpty()) return;
 
-    menu.addSection(rx::text("menu.reflexes"));
+    synapsys::ui::Menu::addHeading(menu, rx::text("menu.reflexes"));
 
     for (const QJsonValue& v : actions) {
         const QString id = v.toObject().value("id").toString();
-        const QString label = synapsys::ui::literalMnemonic(synapsys::text::displayName(v.toObject().value("label").toString(), 40));
-        menu.addAction(label, this, [this, id, userId] {
-            reflexes_->runAction(id, QString(), QString::number(userId));
-        });
+        QAction* action = menu.addAction(actionIcon(v.toObject()), actionLabel(menu, v.toObject()));
+        connect(action, &QAction::triggered, this, [this, id, userId] { reflexes_->runAction(id, QString(), QString::number(userId)); });
     }
+}
+
+QIcon ReflexChatController::actionIcon(const QJsonObject& action) {
+    // A name from the client's own set, never a picture: anything else is the bolt.
+    return synapsys::ui::menuIcon(synapsys::ui::reflexIcon(action.value("icon").toString()));
+}
+
+QString ReflexChatController::actionLabel(const QMenu& menu, const QJsonObject& action) {
+    // A label someone wrote: shown as it is, an ampersand as an ampersand, on one line, within the menu's width.
+    const QString plain = synapsys::text::displayName(action.value("label").toString(), 40);
+    return synapsys::ui::literalMnemonic(synapsys::ui::Menu::fitted(menu, plain));
 }
 
 }

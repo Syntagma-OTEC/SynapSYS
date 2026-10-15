@@ -1,4 +1,5 @@
 #include "ServerListController.h"
+#include "src/ui/Menu.h"
 #include "src/utils/AvatarCache.h"
 
 #include "src/network/SocketManager.h"
@@ -162,13 +163,14 @@ void ServerListController::onServerContextMenuRequested(const QPoint& pos) {
     const QString serverId   = idx.data(ui::ServerListModel::IdRole).toString();
     const QString serverName = idx.data(ui::ServerListModel::NameRole).toString();
 
-    QMenu menu(mainWindow_);
-    QAction* retrustAction = menu.addAction(
+    synapsys::ui::Menu menu(mainWindow_);
+    QAction* retrustAction = menu.addAction(synapsys::ui::menuIcon(u"shield"),
         QCoreApplication::translate("AppController", "contextAction.clearTrust.text")
     );
-    QAction* removeAction  = menu.addAction(
+    menu.addSeparator();
+    QAction* removeAction  = synapsys::ui::Menu::markDanger(menu.addAction(
         QCoreApplication::translate("AppController", "contextAction.removeServer.text")
-    );
+    ), u"del");
 
     QAction* chosen = menu.exec(ui_->serverListView->viewport()->mapToGlobal(pos));
 

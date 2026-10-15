@@ -12,6 +12,7 @@
 #include "src/ui/pages/Overlay.h"
 #include "src/ui/pages/OverlayMessages.h"
 #include "src/utils/AvatarStore.h"
+#include "src/ui/Menu.h"
 
 #include <QBoxLayout>
 #include <QComboBox>
@@ -30,6 +31,7 @@
 #include <QRegularExpressionValidator>
 #include <QScrollArea>
 #include <QToolButton>
+#include <QGridLayout>
 
 #include <algorithm>
 
@@ -467,9 +469,21 @@ QWidget* ReflexEditor::buildCommand(QWidget* parent) {
 QWidget* ReflexEditor::buildAction(QWidget* parent) {
     auto* box = new QWidget(parent);
     box->setObjectName(QStringLiteral("reflexSentence"));
-    auto* h = new QHBoxLayout(box);
-    h->setContentsMargins(0, 0, 0, 0);
+    auto* v = new QVBoxLayout(box);
+    v->setContentsMargins(0, 0, 0, 0);
+    v->setSpacing(8);
+    auto* h = new QHBoxLayout;
     h->setSpacing(8);
+    v->addLayout(h);
+
+    // Its icon in the menu: one of the client's own, by name, so nothing uploaded reaches anyone's menu.
+    icon_ = new QToolButton(box);
+    icon_->setObjectName(QStringLiteral("reflexIconButton"));
+    icon_->setCheckable(true);
+    icon_->setCursor(Qt::PointingHandCursor);
+    icon_->setIconSize(QSize(16, 16));
+    icon_->setFixedSize(44, 32);
+    h->addWidget(labelled(rx::text("label.icon"), icon_, box));
 
     label_ = field(rx::kMaxLabel, rx::text("placeholder.actionLabel"), box);
     h->addWidget(labelled(rx::text("label.shownInMenu"), label_, box), 1);
@@ -503,8 +517,52 @@ QWidget* ReflexEditor::buildAction(QWidget* parent) {
     on->setFixedWidth(190);
     h->addWidget(labelled(rx::text("label.on"), on, box));
 
+    // The icons to pick from, eight to a row, under the line while the button is down.
+    icons_ = new QFrame(box);
+    icons_->setObjectName(QStringLiteral("reflexIconGrid"));
+    icons_->setAccessibleName(rx::text("label.pickIcon"));
+    auto* grid = new QGridLayout(icons_);
+    grid->setContentsMargins(8, 8, 8, 8);
+    grid->setSpacing(4);
+    const QStringList& names = synapsys::ui::reflexIcons();
+    for (int i = 0; i < names.size(); ++i) {
+        const QString name = names.at(i);
+        auto* choice = new QToolButton(icons_);
+        choice->setObjectName(QStringLiteral("reflexIconChoice"));
+        choice->setCheckable(true);
+        choice->setAutoExclusive(true);
+        choice->setCursor(Qt::PointingHandCursor);
+        choice->setIcon(synapsys::ui::menuIcon(name));
+        choice->setIconSize(QSize(16, 16));
+        choice->setMinimumHeight(34);
+        choice->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        choice->setProperty("iconName", name);
+        choice->setAccessibleName(rx::text(("icon." + name.toLatin1()).constData()));
+        choice->setToolTip(choice->accessibleName());
+        grid->addWidget(choice, i / 8, i % 8);
+        connect(choice, &QToolButton::clicked, this, [this, name] {
+            showIcon(name);
+            icon_->setChecked(false);
+            if (!loading_) edited();
+        });
+    }
+    icons_->hide();
+    v->addWidget(icons_);
+    connect(icon_, &QToolButton::toggled, icons_, &QWidget::setVisible);
+    showIcon(QStringLiteral("bolt"));
+
     connect(label_, &QLineEdit::textEdited, this, &ReflexEditor::edited);
     return box;
+}
+
+void ReflexEditor::showIcon(const QString& name) {
+    iconName_ = synapsys::ui::reflexIcon(name);
+    icon_->setIcon(synapsys::ui::menuIcon(iconName_));
+    icon_->setAccessibleName(rx::text("label.iconNamed").arg(rx::text(("icon." + iconName_.toLatin1()).constData())));
+    icon_->setToolTip(icon_->accessibleName());
+
+    for (auto* choice : icons_->findChildren<QToolButton*>())
+        if (choice->property("iconName").toString() == iconName_) choice->setChecked(true);
 }
 
 QWidget* ReflexEditor::buildUse(QWidget* parent) {
@@ -1004,6 +1062,8 @@ void ReflexEditor::load(const QJsonObject& definition, bool enabled, const QStri
     command_->setText(trigger.value("name").toString());
     description_->setText(trigger.value("description").toString());
     label_->setText(trigger.value("label").toString());
+    showIcon(trigger.value("icon").toString());
+    icon_->setChecked(false);
 
     // A schedule's when, in its time zone (the saver's own for a new one).
     {
@@ -1313,6 +1373,8 @@ QJsonObject ReflexEditor::definition() const {
             if (!where.isEmpty()) trigger["channels"] = where;
         } else {
             trigger["label"] = label_->text().trimmed();
+            // The bolt is what none means: only another one is said.
+            if (iconName_ != QLatin1String("bolt")) trigger["icon"] = iconName_;
         }
 
         QJsonArray roles;

@@ -1,4 +1,6 @@
 #include "DmConversationsView.h"
+
+#include "src/ui/Menu.h"
 #include "src/ui/components/delegates/DmConversationsDelegate.h"
 #include "src/utils/AvatarCache.h"
 
@@ -54,18 +56,21 @@ void DmConversationsView::onContextMenuRequested(const QPoint& pos) {
                         == static_cast<int>(DmConversationsModel::SessionState::Active);
     const bool ephemeral = idx.data(DmConversationsModel::EphemeralRole).toBool();
 
-    QMenu menu(this);
-    QAction* historyAction = menu.addAction(QCoreApplication::translate("DmConversationsView",
+    using synapsys::ui::menuIcon;
+    synapsys::ui::Menu menu(this);
+    QAction* historyAction = menu.addAction(menuIcon(u"history"), QCoreApplication::translate("DmConversationsView",
         ephemeral ? "action.historyOn.text" : "action.historyOff.text"));
     historyAction->setEnabled(active);
-    QAction* exportAction = menu.addAction(QCoreApplication::translate("DmConversationsView", "action.exportConversation.text"));
+    QAction* exportAction = menu.addAction(menuIcon(u"export"), QCoreApplication::translate("DmConversationsView", "action.exportConversation.text"));
     // Only what is saved can be exported, so not while any of it is ephemeral.
     exportAction->setEnabled(active && !ephemeral);
+    QAction* verifyAction = menu.addAction(menuIcon(u"key"), QCoreApplication::translate("DmConversationsView", "action.verifyIdentity.text"));
     menu.addSeparator();
-    QAction* deleteHistoryAction = menu.addAction(QCoreApplication::translate("DmConversationsView", "action.deleteHistory.text"));
-    QAction* endAction = menu.addAction(QCoreApplication::translate("DmConversationsView", "action.endSession.text"));
+    QAction* endAction = menu.addAction(menuIcon(u"logout"), QCoreApplication::translate("DmConversationsView", "action.endSession.text"));
+    // Deleting goes last, in red.
     menu.addSeparator();
-    QAction* verifyAction = menu.addAction(QCoreApplication::translate("DmConversationsView", "action.verifyIdentity.text"));
+    QAction* deleteHistoryAction = synapsys::ui::Menu::markDanger(
+        menu.addAction(QCoreApplication::translate("DmConversationsView", "action.deleteHistory.text")), u"del");
 
     QAction* chosen = menu.exec(viewport()->mapToGlobal(pos));
     if (chosen == historyAction) {

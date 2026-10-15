@@ -410,6 +410,7 @@ namespace synapsys::ui::reflexes {
         if (error == QLatin1String("INVALID_DESCRIPTION")) return text("error.invalidDescription");
         if (error == QLatin1String("INVALID_OPTION")) return text("error.invalidOption");
         if (error == QLatin1String("INVALID_LABEL")) return text("error.invalidLabel");
+        if (error == QLatin1String("INVALID_ICON")) return text("error.invalidIcon");
         if (error == QLatin1String("INVALID_CONDITION") || error == QLatin1String("INVALID_SUBJECT")) return text("error.invalidCondition");
         if (error == QLatin1String("TOO_DEEP")) return text("error.tooDeep");
         if (error == QLatin1String("INVALID_STEP")) return text("error.invalidStep");

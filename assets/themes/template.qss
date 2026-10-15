@@ -905,11 +905,14 @@ QMenuBar::item:pressed {
     color: @selected-text@;
 }
 
+/* Every menu: wide enough for an icon, a label and a shortcut hint; rows 34 px tall. */
 QMenu {
     background-color: @bg-panel@;
     border: 1px solid @border@;
-    border-radius: 8px;
-    padding: 4px;
+    border-radius: 10px;
+    padding: 6px;
+    min-width: 260px;
+    icon-size: 16px;
 }
 
 /* The composer's "+" menu: each action with its picture, as large as the text beside it. */
@@ -918,8 +921,30 @@ QMenu#composerMenu {
 }
 
 QMenu::item {
-    padding: 6px 20px;
+    padding: 8px 12px 8px 8px;
     border-radius: 6px;
+}
+
+QMenu::icon {
+    padding-left: 10px;
+}
+
+/* An entry that destroys something: red, last, after a line (see synapsys::ui::Menu). */
+synapsys--ui--Menu::item:exclusive {
+    color: @danger@;
+}
+
+synapsys--ui--Menu::item:exclusive:selected {
+    color: @selected-text@;
+}
+
+/* A part's heading inside a menu, as REFLEXES. */
+QLabel#menuHeading, QLabel#menuHeading:disabled {
+    background-color: transparent;
+    color: @text-faint@;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 6px 10px 3px 10px;
 }
 
 QMenu::item:selected {
@@ -1409,6 +1434,23 @@ QLabel#dividerPreviewTitle {
    like the lists between them. */
 QStackedWidget#sidebarPages {
     background: transparent;
+}
+
+/* The favourites over the channel list: one card, the two lists inside it unframed. */
+QFrame#channelsPage {
+    background-color: @bg-panel@;
+    border: 1px solid @border@;
+    border-radius: 8px;
+}
+
+QFrame#channelsPage > QTreeView {
+    background-color: transparent;
+    border: none;
+    border-radius: 0px;
+}
+
+QFrame#channelsPage > QTreeView#favouritesTree {
+    padding: 4px 4px 0px 4px;
 }
 
 /* The two tabs sit on one card like the panels around them; only the
@@ -3633,6 +3675,38 @@ QPushButton#reflexSegment:checked {
     color: @selected-text@;
 }
 
+/* A menu action's icon: the button showing it, and the grid it is picked from. */
+QToolButton#reflexIconButton {
+    background-color: @bg-panel@;
+    border: 1px solid @border-hover@;
+    border-radius: 7px;
+}
+
+QToolButton#reflexIconButton:checked {
+    border: 2px solid @accent@;
+}
+
+QFrame#reflexIconGrid {
+    background-color: @bg-panel@;
+    border: 1px solid @border-hover@;
+    border-radius: 8px;
+}
+
+QToolButton#reflexIconChoice {
+    background-color: transparent;
+    border: 1px solid transparent;
+    border-radius: 6px;
+}
+
+QToolButton#reflexIconChoice:hover {
+    background-color: @hover-surface@;
+}
+
+QToolButton#reflexIconChoice:checked {
+    background-color: @hover-surface@;
+    border: 1px solid @accent@;
+}
+
 /* Whoever uses it acts with the saver's permissions: said in amber. */
 QLabel#reflexWarning {
     color: @status-idle@;
@@ -4004,4 +4078,39 @@ QLabel#densityTitle {
 QWidget#displayPreview {
     border: 1px solid @border@;
     border-radius: 8px;
+}
+
+/* =====================
+   Keyboard shortcuts sheet
+   ===================== */
+QWidget#shortcutsSheet, QWidget#shortcutsGroupBox {
+    background-color: transparent;
+}
+
+QLabel#shortcutsGroup {
+    color: @text-muted@;
+    font-size: 12px;
+    font-weight: 600;
+    padding-bottom: 6px;
+}
+
+QWidget#shortcutsRow {
+    background-color: transparent;
+    border-bottom: 1px solid @border-subtle@;
+}
+
+QLabel#keyCap {
+    background-color: @bg-elevated@;
+    color: @text-bright@;
+    border: 1px solid @border-hover@;
+    border-bottom-width: 2px;
+    border-radius: 5px;
+    padding: 1px 6px;
+    font-size: 12px;
+    min-width: 12px;
+}
+
+QLabel#shortcutsHint {
+    color: @text-faint@;
+    font-size: 12px;
 }

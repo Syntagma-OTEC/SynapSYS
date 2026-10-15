@@ -27,6 +27,7 @@
 #include "src/ui/components/elements/Sidebar/ServerHeader.h"
 #include "src/ui/components/elements/Sidebar/SidebarSwitch.h"
 #include "src/ui/pages/ChatPage.h"
+#include "src/ui/Menu.h"
 #include "src/ui/pages/LoginPage.h"
 #include "src/ui/pages/Overlay.h"
 #include "src/ui/pages/OverlayMessages.h"
@@ -309,6 +310,10 @@ void UiController::setupUiComponents() {
     connect(static_cast<UsersTreeView*>(ui->usrTreeView), &UsersTreeView::memberClicked,
             this, &UiController::onMemberClicked);
 
+    // A right-click on a member: their card, a message, their id, and the server's reflexes.
+    ui->usrTreeView->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(ui->usrTreeView, &QWidget::customContextMenuRequested, this, &UiController::onMemberContextMenu);
+
     adminUserModel = new AdminUserModel(this);
     adminUserModel->setPictureSource(pictureSource);
 
@@ -386,7 +391,8 @@ void UiController::setSession(session::ClientSession* session) {
     connect(selfPanel_, &SelfPanel::presenceMenuRequested, this, [this](const QPoint& at) {
         if (!session_->isAuthenticated()) return;
         PresenceMenu::popUp(selfPanel_, at, session_->presenceChoice(),
-                            [this](model::Presence p) { emit presenceChosen(p); });
+                            [this](model::Presence p) { emit presenceChosen(p); },
+                            [this] { emit shortcutsRequested(); });
     });
 
     // The open channel is marked in the list; a conversation, or none, marks nothing.
@@ -605,10 +611,9 @@ void UiController::openServerSettingsAt(ServerSettingsPage::Section section) {
 }
 
 void UiController::onChannelTreeContextMenu(const QPoint& pos) {
-    // Only for those who may manage channels; nobody else gets a menu at all.
-    if (!session_ || !session_->isAuthenticated() || !session_->can(model::ManageChannels)) return;
+    if (!session_ || !session_->isAuthenticated()) return;
 
-    // A category or a channel; a thread is neither edited nor copied from here.
+    // A category or a channel; a thread is neither marked nor edited from here.
     const QModelIndex index = ui->channelTree->indexAt(pos);
     if (!index.isValid() || isThreadRow(index)) return;
 
@@ -616,24 +621,34 @@ void UiController::onChannelTreeContextMenu(const QPoint& pos) {
     if (id == 0) return;
     const bool category = !index.parent().isValid();
 
-    QMenu menu;
-    QAction* edit = menu.addAction(QIcon(QStringLiteral(":/icons/assets/pencil.svg")),
-        QCoreApplication::translate("UiController", category ? "contextAction.editCategory.text"
-                                                             : "contextAction.editChannel.text"));
-    connect(edit, &QAction::triggered, this, [this, id, category] {
-        openServerSettingsAt(ServerSettingsPage::Section::Channels);
-        if (serverSettings_) serverSettings_->channels()->selectItem(id, category);
-    });
+    // Reading first: marking as read and favourites, which anyone may do.
+    synapsys::ui::Menu menu;
+    if (channelMenuLead_) channelMenuLead_(menu, index);
 
-    menu.addSeparator();
+    // Then, for those who may manage channels, editing it and its id.
+    if (session_->can(model::ManageChannels)) {
+        if (!menu.isEmpty()) menu.addSeparator();
 
-    // On the clipboard, and nothing more said.
-    QAction* copy = menu.addAction(QIcon(QStringLiteral(":/icons/assets/copy.svg")),
-        QCoreApplication::translate("UiController", category ? "contextAction.copyCategoryId.text"
-                                                             : "contextAction.copyChannelId.text"));
-    connect(copy, &QAction::triggered, this, [id] { QApplication::clipboard()->setText(QString::number(id)); });
+        QAction* edit = menu.addAction(synapsys::ui::menuIcon(u"gear"),
+            QCoreApplication::translate("UiController", category ? "contextAction.editCategory.text"
+                                                                 : "contextAction.editChannel.text"));
+        connect(edit, &QAction::triggered, this, [this, id, category] {
+            openServerSettingsAt(ServerSettingsPage::Section::Channels);
+            if (serverSettings_) serverSettings_->channels()->selectItem(id, category);
+        });
 
-    menu.exec(ui->channelTree->viewport()->mapToGlobal(pos));
+        // On the clipboard, and nothing more said.
+        QAction* copy = menu.addAction(synapsys::ui::menuIcon(u"id"),
+            QCoreApplication::translate("UiController", category ? "contextAction.copyCategoryId.text"
+                                                                 : "contextAction.copyChannelId.text"));
+        connect(copy, &QAction::triggered, this, [id] { QApplication::clipboard()->setText(QString::number(id)); });
+    }
+
+    if (!menu.isEmpty()) menu.exec(ui->channelTree->viewport()->mapToGlobal(pos));
+}
+
+void UiController::setChannelMenuLead(std::function<void(synapsys::ui::Menu&, const QModelIndex&)> lead) {
+    channelMenuLead_ = std::move(lead);
 }
 
 void UiController::onRoleManageResult(bool success, const QString& action, const QString& roleId, const QString& error) {
@@ -811,21 +826,33 @@ void UiController::toggleGifFavorite(const synapsys::utils::MessageMarkup::Attac
 void UiController::setMemberMenuExtension(std::function<void(QMenu&, quint64)> extend) {
     memberMenu_ = std::move(extend);
     if (memberCard_) memberCard_->setMenuExtension(memberMenu_);
+}
 
-    // Taken back: the list's menu finds nothing to add, and the list itself may be gone already.
-    if (!memberMenu_) return;
-
-    // The members list: a right-click on a member, the same as on their card.
+void UiController::onMemberContextMenu(const QPoint& pos) {
     auto* tree = ui->usrTreeView;
-    tree->setContextMenuPolicy(Qt::CustomContextMenu);
-    disconnect(tree, &QWidget::customContextMenuRequested, this, nullptr);
-    connect(tree, &QWidget::customContextMenuRequested, this, [this, tree](const QPoint& pos) {
-        const quint64 userId = tree->indexAt(pos).data(UsersTreeModel::UserIdRole).toULongLong();
-        if (userId == 0 || !memberMenu_) return;
-        QMenu menu;
-        memberMenu_(menu, userId);
-        if (!menu.isEmpty()) menu.exec(tree->viewport()->mapToGlobal(pos));
-    });
+    const QModelIndex index = tree->indexAt(pos);
+    const quint64 userId = index.data(UsersTreeModel::UserIdRole).toULongLong();
+    if (userId == 0 || !session_) return;
+
+    using synapsys::ui::menuIcon;
+    const QString username = index.data(UsersTreeModel::UsernameRole).toString();
+    const QRect row(tree->viewport()->mapToGlobal(tree->visualRect(index).topLeft()), tree->visualRect(index).size());
+    const bool self = userId == static_cast<quint64>(session_->user().userId());
+
+    synapsys::ui::Menu menu;
+    const QPersistentModelIndex member(index);
+    menu.addAction(menuIcon(u"user"), QCoreApplication::translate("UiController", "contextAction.profile.text"),
+                   [this, member, row] { if (member.isValid()) onMemberClicked(member, row); });
+    if (!self && !username.isEmpty())
+        menu.addAction(menuIcon(u"dm"), QCoreApplication::translate("UiController", "contextAction.sendMessage.text"),
+                       [this, userId, username] { emit requestStartDm(QString::number(userId), username); });
+    if (session_->mayOpenMembersPage())
+        menu.addAction(menuIcon(u"id"), QCoreApplication::translate("UiController", "contextAction.copyUserId.text"),
+                       [userId] { QApplication::clipboard()->setText(QString::number(userId)); });
+
+    // The server's reflexes for a member, in a section of their own.
+    if (memberMenu_) memberMenu_(menu, userId);
+    menu.exec(tree->viewport()->mapToGlobal(pos));
 }
 
 void UiController::setMessageMenuExtension(UiMessageView* view, std::function<void(QMenu&, const QModelIndex&)> extend) {
@@ -837,11 +864,14 @@ void UiController::onMessageContextMenu(UiMessageView* view, const QPoint& pos) 
     const MessageList* list = listFor(view);
     if (!list) return;
 
+    using synapsys::ui::menuIcon;
     QModelIndex index = view->indexAt(pos);
     // Where the list's permissions come from: the open channel, or a thread's channel.
     const quint64 channel = list->channel ? list->channel() : 0;
 
-    QMenu menu;
+    synapsys::ui::Menu menu;
+    // Entries that destroy something, gathered here and added last, after a line.
+    QList<QAction*> dangerous;
 
     if (index.isValid()) {
         bool isOwn    = index.data(UiMessageModel::UsernameRole).toString() == currentUsername_;
@@ -864,43 +894,33 @@ void UiController::onMessageContextMenu(UiMessageView* view, const QPoint& pos) 
             return;
         }
 
+        // What to do with it: answer, react, talk about it in a thread, pin it, change it.
         if (!deleted && !divider && list->composer && list->composer->isEnabled() && list->composer->isVisible())
-            menu.addAction(
+            menu.addAction(menuIcon(u"reply"),
                 QCoreApplication::translate("UiController", "contextAction.replyMessage.text"),
                 [=]{ emit replyMessageRequested(index); }
             );
 
         if (!deleted && !divider) {
             const QPoint at = view->viewport()->mapToGlobal(pos);
-            menu.addAction(
+            menu.addAction(menuIcon(u"react"),
                 QCoreApplication::translate("UiController", "contextAction.addReaction.text"),
                 [=]{ emit reactionPickerRequested(index, QRect(at, QSize(1, 1))); }
             );
         }
 
-        // A card's words stay as they were answered on; it can be closed, and a form's answers read.
-        const QJsonObject card = index.data(UiMessageModel::CardRole).toJsonObject();
-        const bool post = index.data(UiMessageModel::PostTitleRole).isValid();
-        if (!deleted && !divider && isOwn && card.isEmpty() && !post)
-            menu.addAction(
-                QCoreApplication::translate("UiController", "contextAction.editMessage.text"),
-                [=]{ emit editMessageRequested(index); }
-            );
-
-        // A post is changed in the dialog it was written in.
-        if (!deleted && isOwn && post)
-            menu.addAction(QCoreApplication::translate("UiController", "contextAction.editPost.text"),
-                           [=]{ emit postEditRequested(index); });
-
-        if (!card.isEmpty() && (isOwn || manages)) {
-            const bool poll = card["kind"].toString() == synapsys::model::cards::kPoll;
-            if (poll == false)
-                menu.addAction(QCoreApplication::translate("UiController", "contextAction.formAnswers.text"),
-                               [=]{ emit cardAnswersRequested(index); });
-            if (!synapsys::model::cards::isClosed(card["state"].toObject(), QDateTime::currentDateTimeUtc()))
-                menu.addAction(QCoreApplication::translate("UiController", poll ? "contextAction.closePoll.text"
-                                                                                 : "contextAction.closeForm.text"),
-                               [=]{ emit cardCloseRequested(index); });
+        // A conversation branching off it, in a channel's own list: opened if
+        // there is one, started if there may be.
+        const QString thread = index.data(UiMessageModel::ThreadIdRole).toString();
+        const bool notice = !index.data(UiMessageModel::NoticeTargetRole).toString().isEmpty();
+        if (list->main && !inDm && !deleted && !divider && !notice && channel != 0) {
+            if (!thread.isEmpty())
+                menu.addAction(menuIcon(u"thread"), QCoreApplication::translate("UiController", "contextAction.openThread.text"),
+                               [=]{ emit threadOpenRequested(thread); });
+            else if (session_ && session_->canIn(channel, model::SendMessages)
+                     && model::holdsMessages(session_->channelType(channel)))
+                menu.addAction(menuIcon(u"thread"), QCoreApplication::translate("UiController", "contextAction.createThread.text"),
+                               [=]{ emit threadCreateRequested(index); });
         }
 
         // Both people in a conversation may pin; in a channel, those it allows. A
@@ -908,11 +928,36 @@ void UiController::onMessageContextMenu(UiMessageView* view, const QPoint& pos) 
         const bool mayPin = list->main && (inDm || (session_ && session_->canIn(channel, model::PinMessages)));
         if (!deleted && !divider && mayPin) {
             const bool pinned = index.data(UiMessageModel::PinnedRole).toBool();
-            menu.addAction(
+            menu.addAction(menuIcon(u"pin"),
                 QCoreApplication::translate("UiController", pinned ? "contextAction.unpinMessage.text"
                                                                    : "contextAction.pinMessage.text"),
                 [=]{ emit pinMessageRequested(index.data(UiMessageModel::MessageIdRole).toString(), !pinned); }
             );
+        }
+
+        // A card's words stay as they were answered on; it can be closed, and a form's answers read.
+        const QJsonObject card = index.data(UiMessageModel::CardRole).toJsonObject();
+        const bool post = index.data(UiMessageModel::PostTitleRole).isValid();
+        if (!deleted && !divider && isOwn && card.isEmpty() && !post)
+            menu.addAction(menuIcon(u"edit"),
+                QCoreApplication::translate("UiController", "contextAction.editMessage.text"),
+                [=]{ emit editMessageRequested(index); }
+            );
+
+        // A post is changed in the dialog it was written in.
+        if (!deleted && isOwn && post)
+            menu.addAction(menuIcon(u"edit"), QCoreApplication::translate("UiController", "contextAction.editPost.text"),
+                           [=]{ emit postEditRequested(index); });
+
+        if (!card.isEmpty() && (isOwn || manages)) {
+            const bool poll = card["kind"].toString() == synapsys::model::cards::kPoll;
+            if (poll == false)
+                menu.addAction(menuIcon(u"list"), QCoreApplication::translate("UiController", "contextAction.formAnswers.text"),
+                               [=]{ emit cardAnswersRequested(index); });
+            if (!synapsys::model::cards::isClosed(card["state"].toObject(), QDateTime::currentDateTimeUtc()))
+                menu.addAction(menuIcon(u"close"), QCoreApplication::translate("UiController", poll ? "contextAction.closePoll.text"
+                                                                                                    : "contextAction.closeForm.text"),
+                               [=]{ emit cardCloseRequested(index); });
         }
 
         // On a reaction's chip, those who manage a channel's messages may take
@@ -922,41 +967,22 @@ void UiController::onMessageContextMenu(UiMessageView* view, const QPoint& pos) 
             const QString key = delegate->reactionKeyAt(view->visualRect(index), index, pos);
             const QString messageId = index.data(UiMessageModel::MessageIdRole).toString();
             if (!key.isEmpty())
-                menu.addAction(QCoreApplication::translate("UiController", "contextAction.removeReaction.text"),
+                menu.addAction(menuIcon(u"close"), QCoreApplication::translate("UiController", "contextAction.removeReaction.text"),
                                [=]{ emit reactionClearRequested(messageId, key); });
         }
 
-        if (!deleted && !event && (isOwn || manages))
-            menu.addAction(
-                QCoreApplication::translate("UiController", "contextAction.deleteMessage.text"),
-                [=]{ emit deleteMessageRequested(index); }
-            );
-
-        // A conversation branching off it, in a channel's own list: opened if
-        // there is one, started if there may be.
-        const QString thread = index.data(UiMessageModel::ThreadIdRole).toString();
-        const bool notice = !index.data(UiMessageModel::NoticeTargetRole).toString().isEmpty();
-        if (list->main && !inDm && !deleted && !divider && !notice && channel != 0) {
-            if (!thread.isEmpty())
-                menu.addAction(QCoreApplication::translate("UiController", "contextAction.openThread.text"),
-                               [=]{ emit threadOpenRequested(thread); });
-            else if (session_ && session_->canIn(channel, model::SendMessages)
-                     && model::holdsMessages(session_->channelType(channel)))
-                menu.addAction(QCoreApplication::translate("UiController", "contextAction.createThread.text"),
-                               [=]{ emit threadCreateRequested(index); });
-        }
-
-        // Right-clicked on one of its images: that image's own actions first.
+        // Right-clicked on one of its images: that image's own actions.
         auto* delegate = static_cast<UiMessageDelegate*>(view->itemDelegate());
         const int image = delegate->imageAt(view->visualRect(index), index, pos);
         if (image >= 0) {
+            menu.addSeparator();
             const auto images = index.data(UiMessageModel::AttachmentsRole)
                                     .value<QVector<synapsys::utils::MessageMarkup::Attachment>>();
             const auto attachment = images.value(image);
             const bool here = !synapsys::utils::AttachmentImages::instance().fileFor(attachment).isEmpty();
-            QAction* save = menu.addAction(QCoreApplication::translate("UiController", "contextAction.saveImage.text"),
+            QAction* save = menu.addAction(menuIcon(u"download"), QCoreApplication::translate("UiController", "contextAction.saveImage.text"),
                 [this, attachment] { ImageViewerDialog::saveAs(attachment, mainWindow); });
-            QAction* copy = menu.addAction(QCoreApplication::translate("UiController", "contextAction.copyImage.text"),
+            QAction* copy = menu.addAction(menuIcon(u"image"), QCoreApplication::translate("UiController", "contextAction.copyImage.text"),
                 [attachment] { ImageViewerDialog::copy(attachment); });
 
             save->setEnabled(here);
@@ -968,41 +994,54 @@ void UiController::onMessageContextMenu(UiMessageView* view, const QPoint& pos) 
                 const QByteArray file = here ? synapsys::utils::AttachmentImages::instance().fileFor(attachment) : QByteArray();
                 const QString hash = file.isEmpty() ? QString() : synapsys::network::GifFavorites::hashOf(file);
                 const bool starred = !hash.isEmpty() && favorites.contains(hash);
-                QAction* star = menu.addAction(starred
+                QAction* star = menu.addAction(menuIcon(u"star"), starred
                         ? QCoreApplication::translate("UiController", "contextAction.unfavoriteGif.text")
                         : QCoreApplication::translate("UiController", "contextAction.favoriteGif.text"),
                     [this, attachment] { toggleGifFavorite(attachment); });
                 star->setEnabled(!file.isEmpty() && favorites.isOpen());
             }
-            menu.addSeparator();
         }
 
+        // Reading it again later, and taking its words or its id along.
+        const QString messageId = index.data(UiMessageModel::MessageIdRole).toString();
+        const bool stored = messageId.toULongLong() != 0;
+        const QString body = index.data(UiMessageModel::BodyRole).toString();
+        const bool unreadable = !list->main || inDm || channel == 0 || deleted || divider || event || !stored;
+        if (!unreadable || (!deleted && !body.isEmpty()) || manages) menu.addSeparator();
+
+        if (!unreadable)
+            menu.addAction(menuIcon(u"unread"),
+                synapsys::ui::withHint(QCoreApplication::translate("UiController", "contextAction.markUnread.text"),
+                                       QCoreApplication::translate("UiController", "contextAction.markUnread.hint")),
+                [=]{ emit markUnreadRequested(QString::number(channel), messageId); });
+
+        if (!deleted && !divider && !body.isEmpty())
+            menu.addAction(menuIcon(u"copy"), QCoreApplication::translate("UiController", "contextAction.copyText.text"),
+                           [body]{ QApplication::clipboard()->setText(body); });
+
+        if (manages)
+            menu.addAction(menuIcon(u"id"), QCoreApplication::translate("UiController", "contextAction.copyMessageId.text"),
+                           [messageId]{ QApplication::clipboard()->setText(messageId); });
+
+        // The server's reflexes, in a section of their own.
         if (list->extendMenu && !deleted && !divider) list->extendMenu(menu, index);
 
-        if (manages) {
-            menu.addSeparator();
-            QString msgId = index.data(UiMessageModel::MessageIdRole).toString();
-            menu.addAction(
-                QCoreApplication::translate("UiController", "contextAction.copyMessageId.text"),
-                [msgId]{ QApplication::clipboard()->setText(msgId); }
-            );
-        }
+        if (!deleted && !event && (isOwn || manages))
+            dangerous << synapsys::ui::Menu::markDanger(menu.addAction(
+                QCoreApplication::translate("UiController", "contextAction.deleteMessage.text"),
+                [=]{ emit deleteMessageRequested(index); }), u"del");
     }
 
     const bool manages = session_ && session_->canIn(channel, model::ManageMessages);
     if (manages) {
         menu.addSeparator();
-        menu.addAction(bulkModeActive_
+        menu.addAction(menuIcon(bulkModeActive_ ? u"close" : u"select"), bulkModeActive_
                 ? QCoreApplication::translate("UiController", "contextAction.exitSelectMode.text")
                 : QCoreApplication::translate("UiController", "contextAction.selectMessages.text"),
             [this]{ setBulkSelectModeActive(!bulkModeActive_); });
 
         if (bulkModeActive_ && !bulkSelectedIds_.isEmpty()) {
-            menu.addAction(QCoreApplication::translate("UiController", "contextAction.deleteSelected.text"), [this]{
-                emit bulkDeleteMessagesRequested(bulkSelectedIds_.values());
-                setBulkSelectModeActive(false);
-            });
-            menu.addAction(QCoreApplication::translate("UiController", "contextAction.moveSelected.text"), [this]{
+            menu.addAction(menuIcon(u"move"), QCoreApplication::translate("UiController", "contextAction.moveSelected.text"), [this]{
                 // The messages as selected now, whatever happens while the channel is chosen.
                 const QStringList ids = bulkSelectedIds_.values();
                 askForTargetChannel([this, ids](const QString& target) {
@@ -1010,7 +1049,19 @@ void UiController::onMessageContextMenu(UiMessageView* view, const QPoint& pos) 
                     setBulkSelectModeActive(false);
                 });
             });
+            dangerous << synapsys::ui::Menu::markDanger(menu.addAction(
+                QCoreApplication::translate("UiController", "contextAction.deleteSelected.text"), [this]{
+                emit bulkDeleteMessagesRequested(bulkSelectedIds_.values());
+                setBulkSelectModeActive(false);
+            }), u"del");
         }
+    }
+
+    // Deleting goes last, after a line, in red.
+    if (!dangerous.isEmpty()) {
+        for (QAction* action : dangerous) menu.removeAction(action);
+        menu.addSeparator();
+        menu.addActions(dangerous);
     }
 
     if (!menu.isEmpty())

@@ -52,6 +52,23 @@ bool ReadStateStore::setLastRead(const QString& channelId, const QString& messag
     return true;
 }
 
+bool ReadStateStore::unreadFrom(const QString& channelId, const QString& messageId) {
+    bool ok = false;
+    const quint64 first = messageId.toULongLong(&ok);
+    if (!isId(channelId) || !isId(messageId) || !ok || first <= 1) return false;
+
+    // Never read here: there is no position to move back, nor room past the limit.
+    const auto current = positions_.find(channelId);
+    if (current == positions_.end()) return false;
+
+    // The message before it in time has a smaller id; any smaller id will do.
+    const quint64 before = first - 1;
+    if (current->toULongLong() <= before) return false;
+
+    *current = QString::number(before);
+    return true;
+}
+
 void ReadStateStore::save() const {
     QJsonObject channels;
     for (auto it = positions_.constBegin(); it != positions_.constEnd(); ++it)

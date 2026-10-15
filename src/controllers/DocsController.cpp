@@ -1,4 +1,5 @@
 #include "DocsController.h"
+#include "src/ui/Menu.h"
 
 #include "src/controllers/ComposerAttachments.h"
 #include "src/controllers/MessageController.h"
@@ -975,23 +976,23 @@ void DocsController::showPageMenu(const QString& pageId, const QPoint& globalPos
     const Page& p = pages_.value(pageId);
     const quint64 channel = session_->currentChannelId();
 
-    QMenu menu(page_);
-    menu.addAction(text("menu.docsOpen"), this, [this, pageId] { openPage(pageId); });
+    synapsys::ui::Menu menu(page_);
+    menu.addAction(synapsys::ui::menuIcon(u"open"), text("menu.docsOpen"), this, [this, pageId] { openPage(pageId); });
 
     if (canWrite() && depthOf(pageId) < docs::kMaxDepth)
-        menu.addAction(text("menu.docsNewInside"), this, [this, pageId] { newPage(pageId); });
+        menu.addAction(synapsys::ui::menuIcon(u"plus"), text("menu.docsNewInside"), this, [this, pageId] { newPage(pageId); });
 
     const bool creator = p.info.createdBy == static_cast<quint64>(session_->user().userId()) && canWrite();
     if (creator || session_->canIn(channel, model::ManagePages)) {
         menu.addSeparator();
-        menu.addAction(text("menu.docsDelete"), this, [this, pageId, title = p.title] {
+        synapsys::ui::Menu::markDanger(menu.addAction(text("menu.docsDelete"), this, [this, pageId, title = p.title] {
             const int inside = int(subtreeOf(pageId).size()) - 1;
             const QString body = inside > 0 ? text("label.docsDeleteWithPages").arg(title, QString::number(inside))
                                             : text("label.docsDeleteBody").arg(title);
             synapsys::ui::askToConfirm(page_->window(), text("label.docsDeleteTitle"), body, [this, pageId] {
                 send(MAGIC_DOCS_DELETE, QJsonObject{ {"pageId", pageId} });
             });
-        });
+        }), u"del");
     }
     menu.exec(globalPos);
 }

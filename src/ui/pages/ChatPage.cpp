@@ -24,6 +24,7 @@
 #include "src/ui/components/views/DmConversationsView.h"
 #include "src/theme/WallpaperSurface.h"
 
+#include <QFrame>
 #include <QEvent>
 #include <QHBoxLayout>
 #include <QStackedWidget>
@@ -338,16 +339,30 @@ void ChatPage::buildSidebar() {
     serverHeader_ = new ServerHeader(this);
     sidebarSwitch_ = new SidebarSwitch(this);
 
+    // Favourites on top of the channel list, as tall as they are, the list under them.
+    favouritesTree_ = new ChannelTreeView(this);
+    favouritesTree_->setObjectName("favouritesTree");
+    favouritesTree_->hide();
+
+    // One card for both, framed as the lists around it are; the two lists inside have no frame of their own.
+    channelsPage_ = new QFrame(this);
+    channelsPage_->setObjectName("channelsPage");
+    auto* channels = new QVBoxLayout(channelsPage_);
+    channels->setContentsMargins(0, 0, 0, 0);
+    channels->setSpacing(0);
+    channels->addWidget(favouritesTree_);
+    channels->addWidget(ui_->channelTree, 1);
+
     sidebarPages_ = new QStackedWidget(this);
     sidebarPages_->setObjectName("sidebarPages");
-    sidebarPages_->addWidget(ui_->channelTree);
+    sidebarPages_->addWidget(channelsPage_);
     sidebarPages_->addWidget(ui_->dmConversationsView);
 
     selfPanel_ = new SelfPanel(this);
 
     // As wide as the column, which has the width; none of them asks for one of its own.
-    for (QWidget* w : std::initializer_list<QWidget*>{ serverHeader_, sidebarSwitch_, sidebarPages_, selfPanel_,
-                                                       ui_->channelTree, ui_->dmConversationsView }) {
+    for (QWidget* w : std::initializer_list<QWidget*>{ serverHeader_, sidebarSwitch_, sidebarPages_, selfPanel_, channelsPage_,
+                                                       favouritesTree_, ui_->channelTree, ui_->dmConversationsView }) {
         w->setMaximumWidth(QWIDGETSIZE_MAX);
         w->setSizePolicy(QSizePolicy::Ignored, w->sizePolicy().verticalPolicy());
     }
@@ -362,7 +377,7 @@ void ChatPage::buildSidebar() {
 
     connect(sidebarSwitch_, &SidebarSwitch::pageChanged, this, [this](SidebarSwitch::Page page) {
         sidebarPages_->setCurrentWidget(page == SidebarSwitch::Page::Messages
-            ? static_cast<QWidget*>(ui_->dmConversationsView) : static_cast<QWidget*>(ui_->channelTree));
+            ? static_cast<QWidget*>(ui_->dmConversationsView) : channelsPage_);
     });
 
     connect(ui_->dmConversationsView, &DmConversationsView::unreadTotalChanged, sidebarSwitch_, &SidebarSwitch::setUnreadCount);
@@ -394,9 +409,10 @@ void ChatPage::buildColumns() {
     const auto closeChannels = [this] {
         if (columns_->isOpen(Side::Left)) columns_->close();
     };
-    connect(ui_->channelTree, &QAbstractItemView::clicked, this, [closeChannels](const QModelIndex& index) {
-        if (index.parent().isValid()) closeChannels();
-    });
+    for (QAbstractItemView* tree : std::initializer_list<QAbstractItemView*>{ ui_->channelTree, favouritesTree_ })
+        connect(tree, &QAbstractItemView::clicked, this, [closeChannels](const QModelIndex& index) {
+            if (index.parent().isValid()) closeChannels();
+        });
     connect(ui_->dmConversationsView, &QAbstractItemView::clicked, this, closeChannels);
 }
 

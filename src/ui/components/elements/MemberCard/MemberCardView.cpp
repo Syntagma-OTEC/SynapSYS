@@ -1,4 +1,5 @@
 #include "MemberCardView.h"
+#include "src/ui/Menu.h"
 #include "src/theme/DisplayPrefs.h"
 #include "src/theme/ThemeColors.h"
 
@@ -681,8 +682,8 @@ void MemberCardView::contextMenuEvent(QContextMenuEvent* event) {
     // Read now: the menu runs its own loop, and the card may be refilled before it closes.
     const QString userId = QString::number(info_.userId);
 
-    QMenu menu(this);
-    const QAction* copy = mayCopyId() ? menu.addAction(tr("action.copyUserId")) : nullptr;
+    synapsys::ui::Menu menu(this);
+    const QAction* copy = mayCopyId() ? menu.addAction(synapsys::ui::menuIcon(u"id"), tr("action.copyUserId")) : nullptr;
     if (extendMenu_ && actionsEnabled_ && info_.userId != 0) extendMenu_(menu, info_.userId);
     if (menu.isEmpty()) {
         QFrame::contextMenuEvent(event);

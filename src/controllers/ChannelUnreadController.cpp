@@ -249,6 +249,8 @@ void ChannelUnreadController::onChannelMessageArrived(const Message& message) {
 }
 
 void ChannelUnreadController::onCurrentChannelChanged(quint64 channelId) {
+    // Left, or opened again: called unread by hand no longer keeps it so.
+    held_.clear();
     lineChannelId_.clear();
     lineAfter_ = 0;
     lineCandidate_ = 0;
@@ -310,8 +312,40 @@ void ChannelUnreadController::markCurrentChannelRead() {
     markRead(channelId, uiController_->getMessageModel()->newestMessageId());
 }
 
+void ChannelUnreadController::markChannelsRead(const QStringList& channelIds) {
+    if (!store_) return;
+
+    for (const QString& channelId : channelIds) {
+        if (!asked_.contains(channelId)) continue;
+        markRead(channelId, newest_.value(channelId));
+    }
+
+    // Read, so the line saying where the new part began has nothing left to say.
+    if (session_->currentDmPeerId().isEmpty() && channelIds.contains(QString::number(session_->currentChannelId())))
+        uiController_->getMessageModel()->clearNewMessagesLine();
+}
+
+void ChannelUnreadController::markUnreadFrom(const QString& channelId, const QString& messageId) {
+    if (!store_ || !asked_.contains(channelId) || messageId.toULongLong() == 0) return;
+    if (!store_->unreadFrom(channelId, messageId)) return;
+    scheduleSave();
+
+    // Open: it stays as it is called until it is left, the line above that message.
+    const bool open = session_->currentDmPeerId().isEmpty() && QString::number(session_->currentChannelId()) == channelId;
+    if (open) {
+        held_ = channelId;
+        uiController_->getMessageModel()->setNewMessagesLine(messageId);
+    }
+
+    // Bold at once; the server says how much is unread from there, and how much of it names this account.
+    unread_[channelId].unread = true;
+    applyToTree(channelId);
+    askUnread({ channelId });
+}
+
 bool ChannelUnreadController::isBeingRead(const QString& channelId) const {
-    return session_->currentDmPeerId().isEmpty()
+    return channelId != held_
+        && session_->currentDmPeerId().isEmpty()
         && session_->currentChannelId() != 0
         && QString::number(session_->currentChannelId()) == channelId
         && QGuiApplication::applicationState() == Qt::ApplicationActive;
@@ -336,6 +370,7 @@ bool ChannelUnreadController::mentionsMe(const Message& message, bool live) cons
 
 void ChannelUnreadController::markRead(const QString& channelId, const QString& messageId) {
     if (channelId.isEmpty()) return;
+    if (channelId == held_) held_.clear();
     if (store_ && store_->setLastRead(channelId, messageId)) scheduleSave();
     if (unread_.remove(channelId) > 0) applyToTree(channelId);
 }
