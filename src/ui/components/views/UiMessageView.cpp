@@ -150,7 +150,7 @@ protected:
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing, true);
         p.setPen(QPen(colors.color(QStringLiteral("border")), 1));
-        p.setBrush(colors.color(QStringLiteral("bg-elevated")));
+        p.setBrush(colors.surface(QStringLiteral("bg-elevated")));
         p.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 6, 6);
     }
 

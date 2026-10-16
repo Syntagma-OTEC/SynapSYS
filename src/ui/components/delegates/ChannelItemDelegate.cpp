@@ -28,7 +28,7 @@ namespace {
      */
     QColor lineColour(const QStyleOptionViewItem& option) {
         const QColor ink = option.palette.text().color();
-        QColor panel = synapsys::theme::ThemeColors::instance().color(QStringLiteral("bg-panel"));
+        QColor panel = synapsys::theme::ThemeColors::instance().surface(QStringLiteral("bg-panel"));
         if (!panel.isValid()) panel = option.palette.base().color();
 
         constexpr float kInk = 0.37f;
@@ -250,7 +250,7 @@ void ChannelItemDelegate::paintThreadPill(QPainter* painter, const QStyleOptionV
     if (chosen || pointed) {
         const QColor fill = chosen ? theme.color(option.state & QStyle::State_Active ? QStringLiteral("accent")
                                                                                      : QStringLiteral("accent-pressed"))
-                                   : theme.color(QStringLiteral("hover-surface"));
+                                   : theme.surface(QStringLiteral("hover-surface"));
         painter->setPen(Qt::NoPen);
         painter->setBrush(fill.isValid() ? fill : option.palette.highlight().color());
         painter->drawRoundedRect(pill, 6, 6);

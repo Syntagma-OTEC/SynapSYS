@@ -132,7 +132,7 @@ public:
 
         // The card, its edge red while its reminder is due.
         const QRectF card = QRectF(option.rect).adjusted(0.5, kGap + 0.5, -0.5, -0.5);
-        p->setBrush(colors.color(QStringLiteral("bg-elevated")));
+        p->setBrush(colors.surface(QStringLiteral("bg-elevated")));
         p->setPen(QPen(colors.color(item.due ? QStringLiteral("danger") : QStringLiteral("border")), 1));
         p->drawRoundedRect(card, 8, 8);
 
@@ -149,7 +149,7 @@ public:
         const QRectF chip(area.right() + 1 - chipWidth, area.top() + (head - kChipH) / 2.0, chipWidth, kChipH);
         const QColor chipInk = item.due ? colors.color(QStringLiteral("danger")) : colors.color(QStringLiteral("text-muted"));
         p->setPen(Qt::NoPen);
-        p->setBrush(colors.color(QStringLiteral("hover-surface")));
+        p->setBrush(colors.surface(QStringLiteral("hover-surface")));
         p->drawRoundedRect(chip, kChipH / 2.0, kChipH / 2.0);
         const QPixmap clock = synapsys::ui::iconPixmap(u"timeout", kClock, chipInk, p->device()->devicePixelRatioF());
         p->drawPixmap(QRect(int(chip.left()) + 7, int(chip.top() + (kChipH - kClock) / 2.0), kClock, kClock), clock);
@@ -194,7 +194,7 @@ public:
         p->setFont(small);
         for (int b = 0; b < 3; ++b) {
             const bool lit = hover && buttons[b].contains(pointer);
-            p->setBrush(lit ? colors.color(QStringLiteral("hover-surface")) : QColor(Qt::transparent));
+            p->setBrush(lit ? colors.surface(QStringLiteral("hover-surface")) : QColor(Qt::transparent));
             p->setPen(QPen(colors.color(lit ? QStringLiteral("accent") : QStringLiteral("border")), 1));
             p->drawRoundedRect(QRectF(buttons[b]).adjusted(0.5, 0.5, -0.5, -0.5), 6, 6);
             p->setPen(colors.color(QStringLiteral("text-bright")));

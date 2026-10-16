@@ -121,7 +121,7 @@ public:
         p->setRenderHint(QPainter::Antialiasing, true);
         if (option.state & QStyle::State_MouseOver) {
             p->setPen(Qt::NoPen);
-            p->setBrush(colors.color(QStringLiteral("hover-surface")));
+            p->setBrush(colors.surface(QStringLiteral("hover-surface")));
             p->drawRoundedRect(QRectF(option.rect).adjusted(4, 2, -4, -2), 6, 6);
         }
 
@@ -208,7 +208,7 @@ public:
         p->setRenderHint(QPainter::Antialiasing, true);
         if (option.state & (QStyle::State_MouseOver | QStyle::State_Selected)) {
             p->setPen(Qt::NoPen);
-            p->setBrush(colors.color(QStringLiteral("hover-surface")));
+            p->setBrush(colors.surface(QStringLiteral("hover-surface")));
             p->drawRoundedRect(QRectF(option.rect).adjusted(4, 1, -4, -1), 6, 6);
         }
 

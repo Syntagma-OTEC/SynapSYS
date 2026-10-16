@@ -6,8 +6,11 @@
 #include <QAbstractScrollArea>
 #include <QEvent>
 #include <QLineEdit>
+#include <QApplication>
 #include <QPainter>
 #include <QTimer>
+
+#include <utility>
 #include <QWidget>
 
 namespace synapsys::theme {
@@ -29,6 +32,9 @@ WallpaperSurface::WallpaperSurface(QWidget* page, QObject* parent)
     connect(pending_, &QTimer::timeout, this, &WallpaperSurface::restyle);
     page_->installEventFilter(this);
 
+    // Widgets made after the overrides, as a channel's view opened later, are fitted as they are first polished.
+    qApp->installEventFilter(this);
+
     // A new theme, or a wallpaper set, removed or seen through more or less:
     // the overrides are redone. A new blur only draws the page again.
     connect(&Wallpaper::instance(), &Wallpaper::changed, this, [this] {
@@ -45,6 +51,16 @@ WallpaperSurface::WallpaperSurface(QWidget* page, QObject* parent)
 }
 
 bool WallpaperSurface::eventFilter(QObject* watched, QEvent* event) {
+    if (event->type() == QEvent::Polish && styledFor_ >= 0) {
+        // Fitted on the next pass of the event loop, once its own sheet and properties have settled.
+        auto* widget = qobject_cast<QWidget*>(watched);
+        if (widget && widget != page_ && page_->isAncestorOf(widget)) {
+            newcomers_.append(widget);
+            if (newcomers_.size() == 1) QTimer::singleShot(0, this, &WallpaperSurface::fitNewcomers);
+        }
+        return false;
+    }
+
     if (watched == page_ && event->type() == QEvent::Paint && Wallpaper::instance().enabled()) {
         QPainter p(page_);
         const QPixmap cover = Wallpaper::instance().coverFor(page_->size(), page_->devicePixelRatioF());
@@ -52,6 +68,17 @@ bool WallpaperSurface::eventFilter(QObject* watched, QEvent* event) {
     }
 
     return QObject::eventFilter(watched, event);
+}
+
+void WallpaperSurface::fitNewcomers() {
+    const QList<QPointer<QWidget>> fresh = std::exchange(newcomers_, {});
+    if (styledFor_ < 0) return;
+
+    const QColor pageColour = ThemeColors::instance().color(QStringLiteral("bg-base"));
+    const int alpha = qRound(255 * Wallpaper::instance().opacity() / 100.0);
+    for (const QPointer<QWidget>& w : fresh) {
+        if (w && !w->property(kOriginalSheet).isValid()) applyOverride(w, pageColour, alpha);
+    }
 }
 
 void WallpaperSurface::restyle() {
@@ -77,41 +104,43 @@ void WallpaperSurface::applyOverrides() {
 
     QList<QWidget*> widgets = page_->findChildren<QWidget*>();
     widgets.prepend(page_);
-    for (QWidget* w : widgets) {
-        // Popups are windows of their own, and they and what is in them stay
-        // opaque; Qt's internal parts (viewports, scroll bar holders) follow
-        // the widget they belong to.
-        if (w != page_ && (w->isWindow() || w->window() != page_->window())) continue;
+    for (QWidget* w : widgets) applyOverride(w, pageColour, alpha);
+}
 
-        const QString name = w->objectName();
-        if (name.isEmpty() || name.startsWith(QLatin1String("qt_"))) continue;
+void WallpaperSurface::applyOverride(QWidget* w, const QColor& pageColour, int alpha) {
+    // Popups are windows of their own, and they and what is in them stay
+    // opaque; Qt's internal parts (viewports, scroll bar holders) follow
+    // the widget they belong to.
+    if (w != page_ && (w->isWindow() || w->window() != page_->window())) return;
 
-        // Nothing of its own behind it, as a sheet's "transparent" leaves it: nothing to see through.
-        // (Such a brush still says black when asked its colour.)
-        w->ensurePolished();
-        const QBrush brush = w->palette().brush(w->backgroundRole());
-        if (brush.style() == Qt::NoBrush) continue;
-        const QColor bg = brush.color();
-        const bool panel = qobject_cast<QAbstractScrollArea*>(w) || qobject_cast<QLineEdit*>(w) || w->property(WallpaperSurface::kPanelProperty).toBool();
+    const QString name = w->objectName();
+    if (name.isEmpty() || name.startsWith(QLatin1String("qt_"))) return;
 
-        QString value;
-        if (panel && bg.alpha() == 255) value = rgba(bg, alpha);
-        else if (w == page_ || (bg.alpha() == 255 && bg.rgb() == pageColour.rgb())) value = QStringLiteral("transparent");
-        else continue;
+    // Nothing of its own behind it, as a sheet's "transparent" leaves it: nothing to see through.
+    // (Such a brush still says black when asked its colour.)
+    w->ensurePolished();
+    const QBrush brush = w->palette().brush(w->backgroundRole());
+    if (brush.style() == Qt::NoBrush) return;
+    const QColor bg = brush.color();
+    const bool panel = qobject_cast<QAbstractScrollArea*>(w) || qobject_cast<QLineEdit*>(w) || w->property(WallpaperSurface::kPanelProperty).toBool();
 
-        // Every state, so hovering or focusing a panel does not bring the solid colour back.
-        const QString sel = QLatin1Char('#') + name;
-        const QString rule = QStringLiteral("%1, %1:hover, %1:focus { background-color: %2; }").arg(sel, value);
-        const QString own = w->styleSheet();
-        w->setProperty(kOriginalSheet, own);
+    QString value;
+    if (panel && bg.alpha() == 255) value = rgba(bg, alpha);
+    else if (w == page_ || (bg.alpha() == 255 && bg.rgb() == pageColour.rgb())) value = QStringLiteral("transparent");
+    else return;
 
-        // A sheet of bare declarations, as Designer writes them, cannot have a
-        // rule after it; it becomes a rule of its own for the widget first.
-        const QString base = own.trimmed().isEmpty() || own.contains(QLatin1Char('{'))
-                           ? own : sel + QStringLiteral(" { ") + own + QStringLiteral(" }");
-        w->setStyleSheet(base + QLatin1Char('\n') + rule);
-        touched_.append(w);
-    }
+    // Every state, so hovering or focusing a panel does not bring the solid colour back.
+    const QString sel = QLatin1Char('#') + name;
+    const QString rule = QStringLiteral("%1, %1:hover, %1:focus { background-color: %2; }").arg(sel, value);
+    const QString own = w->styleSheet();
+    w->setProperty(kOriginalSheet, own);
+
+    // A sheet of bare declarations, as Designer writes them, cannot have a
+    // rule after it; it becomes a rule of its own for the widget first.
+    const QString base = own.trimmed().isEmpty() || own.contains(QLatin1Char('{'))
+                       ? own : sel + QStringLiteral(" { ") + own + QStringLiteral(" }");
+    w->setStyleSheet(base + QLatin1Char('\n') + rule);
+    touched_.append(w);
 }
 
 }

@@ -59,6 +59,20 @@ namespace synapsys::theme {
         /** @brief Makes the page's containers clear and its panels see-through. */
         void applyOverrides();
 
+        /**
+         * @brief Makes one widget clear, or see-through if it is a panel; leaves it alone otherwise.
+         * @param w The widget, in the page.
+         * @param pageColour The page's own colour, which clears.
+         * @param alpha How opaque a panel stays, 0 to 255.
+         */
+        void applyOverride(QWidget* w, const QColor& pageColour, int alpha);
+
+        /** @brief Fits the widgets made since the last pass. */
+        void fitNewcomers();
+
+        /** @brief Widgets polished since the last pass, waiting to be fitted. */
+        QList<QPointer<QWidget>> newcomers_;
+
         /** @brief The page. */
         QWidget* page_;
 

@@ -59,7 +59,7 @@ public:
         p->setRenderHint(QPainter::Antialiasing, true);
         if (hovered) {
             p->setPen(Qt::NoPen);
-            p->setBrush(colors.color(QStringLiteral("hover-surface")));
+            p->setBrush(colors.surface(QStringLiteral("hover-surface")));
             p->drawRoundedRect(QRectF(option.rect).adjusted(4, 2, -4, -2), 6, 6);
         }
 
@@ -335,7 +335,7 @@ void PinsPanel::paintEvent(QPaintEvent* event) {
 
     QPainterPath card;
     card.addRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), kRadius, kRadius);
-    p.fillPath(card, colors.color(QStringLiteral("bg-panel")));
+    p.fillPath(card, colors.surface(QStringLiteral("bg-panel")));
     p.setPen(QPen(colors.color(QStringLiteral("border"))));
     p.drawPath(card);
 

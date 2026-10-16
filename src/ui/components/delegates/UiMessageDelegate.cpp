@@ -784,7 +784,7 @@ void UiMessageDelegate::paintBlockedBand(QPainter* painter, const QRect& band, c
     // A dashed outline on the panel's own colour: something is here, and it is not a message.
     QPen dashed(border, 1, Qt::DashLine);
     painter->setPen(dashed);
-    painter->setBrush(colours.color(QStringLiteral("bg-elevated")));
+    painter->setBrush(colours.surface(QStringLiteral("bg-elevated")));
     painter->drawRoundedRect(QRectF(band).adjusted(0.5, 0.5, -0.5, -0.5), 6, 6);
 
     const qreal ratio = painter->device() ? painter->device()->devicePixelRatioF() : 1.0;
@@ -870,7 +870,7 @@ void UiMessageDelegate::paintWelcome(QPainter* painter, const QRect& band, const
 
     const QRect badge(x, y, kWelcomeBadge, kWelcomeBadge);
     painter->setPen(Qt::NoPen);
-    painter->setBrush(colors.color(QStringLiteral("hover-surface")));
+    painter->setBrush(colors.surface(QStringLiteral("hover-surface")));
     painter->drawEllipse(badge);
 
     // The channel's kind: its '#', or the glyph the channel list gives it.
@@ -1917,7 +1917,7 @@ void UiMessageDelegate::paintFiles(QPainter* painter, const QStyleOptionViewItem
         if (!(st.state == AttachmentFiles::State::Failed && st.savedPath.isEmpty())) {
             if (overAction) {
                 painter->setPen(Qt::NoPen);
-                painter->setBrush(colors.color(QStringLiteral("hover-surface")));
+                painter->setBrush(colors.surface(QStringLiteral("hover-surface")));
                 painter->drawRoundedRect(action, 6, 6);
             }
 
@@ -2290,7 +2290,7 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
         const auto& colors = synapsys::theme::ThemeColors::instance();
         painter->setRenderHint(QPainter::Antialiasing, true);
         painter->setPen(QPen(colors.color(QStringLiteral("border")), 1));
-        painter->setBrush(colors.color(QStringLiteral("bg-elevated")));
+        painter->setBrush(colors.surface(QStringLiteral("bg-elevated")));
         painter->drawRoundedRect(QRectF(rect.adjusted(4, 1, -4, -1)).adjusted(0.5, 0.5, -0.5, -0.5), 10, 10);
         painter->setRenderHint(QPainter::Antialiasing, false);
     }
@@ -2551,7 +2551,7 @@ void UiMessageDelegate::paintActionBar(QPainter* painter, const QStyleOptionView
         // The theme's elevated surface and border, like a popup's.
         const auto& colors = synapsys::theme::ThemeColors::instance();
         painter->setPen(QPen(colors.color(QStringLiteral("border")), 1));
-        painter->setBrush(colors.color(QStringLiteral("bg-elevated")));
+        painter->setBrush(colors.surface(QStringLiteral("bg-elevated")));
         painter->drawRoundedRect(QRectF(bar).adjusted(0.5, 0.5, -0.5, -0.5), 8, 8);
 
         const int iconSize = ICON_SIZE;
@@ -2561,7 +2561,7 @@ void UiMessageDelegate::paintActionBar(QPainter* painter, const QStyleOptionView
 
             if (over) {
                 painter->setPen(Qt::NoPen);
-                painter->setBrush(danger ? colors.color(QStringLiteral("accent")) : colors.color(QStringLiteral("hover-surface")));
+                painter->setBrush(danger ? colors.color(QStringLiteral("accent")) : colors.surface(QStringLiteral("hover-surface")));
                 painter->drawRoundedRect(r, 6, 6);
             }
 
@@ -2669,7 +2669,7 @@ void UiMessageDelegate::paintForwardBox(QPainter* painter, const QStyleOptionVie
     painter->save();
     painter->setRenderHint(QPainter::Antialiasing, true);
     painter->setPen(QPen(colors.color(QStringLiteral("border")), 1));
-    painter->setBrush(colors.color(QStringLiteral("bg-elevated")));
+    painter->setBrush(colors.surface(QStringLiteral("bg-elevated")));
     painter->drawRoundedRect(QRectF(box).adjusted(0.5, 0.5, -0.5, -0.5), 8, 8);
     painter->setRenderHint(QPainter::Antialiasing, false);
 
@@ -2902,7 +2902,7 @@ void UiMessageDelegate::paintReactions(QPainter* painter, const QStyleOptionView
             // The chip that adds one: on a post always, elsewhere only while the row is pointed at.
             if (!rowHovered && !isPostCard(index)) continue;
             painter->setPen(QPen(colors.color(over ? QStringLiteral("border-hover") : QStringLiteral("border")), 1));
-            painter->setBrush(colors.color(QStringLiteral("bg-elevated")));
+            painter->setBrush(colors.surface(QStringLiteral("bg-elevated")));
             painter->drawRoundedRect(QRectF(chip.rect).adjusted(0.5, 0.5, -0.5, -0.5), CHIP_H / 2.0, CHIP_H / 2.0);
             QColor tint = colors.color(QStringLiteral("text-primary"));
             tint.setAlpha(over ? 255 : 165);
@@ -2912,7 +2912,7 @@ void UiMessageDelegate::paintReactions(QPainter* painter, const QStyleOptionView
             continue;
         }
 
-        QColor fill = chip.mine ? colors.color(QStringLiteral("accent")) : colors.color(QStringLiteral("bg-elevated"));
+        QColor fill = chip.mine ? colors.color(QStringLiteral("accent")) : colors.surface(QStringLiteral("bg-elevated"));
         if (chip.mine) fill.setAlpha(55);
         QColor edge = chip.mine ? colors.color(QStringLiteral("accent"))
                                 : colors.color(over ? QStringLiteral("border-hover") : QStringLiteral("border"));
@@ -2977,7 +2977,7 @@ void UiMessageDelegate::paintThreadChip(QPainter* painter, const QStyleOptionVie
     painter->save();
     painter->setRenderHint(QPainter::Antialiasing, true);
     painter->setPen(QPen(colors.color(over ? QStringLiteral("border-hover") : QStringLiteral("border")), 1));
-    painter->setBrush(colors.color(QStringLiteral("bg-elevated")));
+    painter->setBrush(colors.surface(QStringLiteral("bg-elevated")));
     painter->drawRoundedRect(QRectF(chip).adjusted(0.5, 0.5, -0.5, -0.5), 8, 8);
 
     const int icon = 16;
@@ -3452,7 +3452,7 @@ void UiMessageDelegate::paintPost(QPainter* painter, const QStyleOptionViewItem&
             painter->drawPixmap(box, frame.pixmap);
         } else {
             // Until it is here: its place, faintly.
-            painter->fillPath(round, colors.color(QStringLiteral("hover-surface")));
+            painter->fillPath(round, colors.surface(QStringLiteral("hover-surface")));
         }
         painter->restore();
     }
@@ -3852,7 +3852,7 @@ void UiMessageDelegate::paintReflexPost(QPainter* painter, const ReflexGeometry&
         painter->setRenderHint(QPainter::Antialiasing);
         const QRectF box(at.x() + 0.5, at.y() + 0.5, g.boxWidth - 1, g.boxHeight - 1);
         painter->setPen(QPen(colors.color(QStringLiteral("border")), 1));
-        painter->setBrush(colors.color(QStringLiteral("bg-elevated")));
+        painter->setBrush(colors.surface(QStringLiteral("bg-elevated")));
         painter->drawRoundedRect(box, 8, 8);
         QPainterPath strip;
         strip.addRoundedRect(QRectF(at.x(), at.y(), REFLEX_STRIP + 8, g.boxHeight), 8, 8);
@@ -3869,7 +3869,7 @@ void UiMessageDelegate::paintReflexPost(QPainter* painter, const ReflexGeometry&
         }
         if (!g.bar.isNull()) {
             painter->setPen(Qt::NoPen);
-            painter->setBrush(colors.color(QStringLiteral("hover-surface")));
+            painter->setBrush(colors.surface(QStringLiteral("hover-surface")));
             painter->drawRoundedRect(QRectF(g.bar.translated(at)), 3, 3);
             painter->setBrush(reflexTone(g.tone));
             painter->drawRoundedRect(QRectF(g.bar.translated(at)).adjusted(0, 0, -(1.0 - g.share) * g.bar.width(), 0), 3, 3);
@@ -3928,14 +3928,14 @@ void UiMessageDelegate::paintReflexPost(QPainter* painter, const ReflexGeometry&
         const bool over = g.enabled[i] && r.contains(hover);
         QColor fill, pen = Qt::transparent, text;
         if (!g.enabled[i]) {
-            fill = colors.color(QStringLiteral("hover-surface"));
+            fill = colors.surface(QStringLiteral("hover-surface"));
             text = colors.color(QStringLiteral("text-disabled"));
         } else if (style == QLatin1String("primary") || style == QLatin1String("danger")) {
             const QString tone = style == QLatin1String("danger") ? QStringLiteral("danger") : QStringLiteral("accent");
             fill = over ? colors.color(QStringLiteral("accent-hover")) : colors.color(tone);
             text = colors.color(QStringLiteral("selected-text"));
         } else {
-            fill = colors.color(QStringLiteral("bg-panel"));
+            fill = colors.surface(QStringLiteral("bg-panel"));
             pen = colors.color(over ? QStringLiteral("border-hover") : QStringLiteral("border"));
             text = colors.color(QStringLiteral("text-primary"));
         }
@@ -4048,7 +4048,7 @@ void UiMessageDelegate::paintCard(QPainter* painter, const QStyleOptionViewItem&
     painter->translate(origin);
     painter->setRenderHint(QPainter::Antialiasing, true);
     painter->setPen(QPen(colors.color(QStringLiteral("border")), 1));
-    painter->setBrush(colors.color(QStringLiteral("bg-elevated")));
+    painter->setBrush(colors.surface(QStringLiteral("bg-elevated")));
     painter->drawRoundedRect(QRectF(0.5, 0.5, g.width - 1, g.height - 1), 10, 10);
 
     painter->setFont(title);
@@ -4078,7 +4078,7 @@ void UiMessageDelegate::paintCard(QPainter* painter, const QStyleOptionViewItem&
             // The row, filled as far as its share of the voters.
             painter->setPen(QPen(colors.color(own ? QStringLiteral("accent") : over ? QStringLiteral("border-hover")
                                                                                    : QStringLiteral("border")), 1));
-            painter->setBrush(colors.color(QStringLiteral("bg-panel")));
+            painter->setBrush(colors.surface(QStringLiteral("bg-panel")));
             painter->drawRoundedRect(QRectF(r).adjusted(0.5, 0.5, -0.5, -0.5), 7, 7);
 
             if (voters > 0 && count > 0) {
@@ -4158,7 +4158,7 @@ void UiMessageDelegate::paintCard(QPainter* painter, const QStyleOptionViewItem&
         if (!g.answers.isNull()) {
             const bool overAnswers = rowHovered && g.answers.contains(hover);
             painter->setPen(QPen(colors.color(overAnswers ? QStringLiteral("border-hover") : QStringLiteral("border")), 1));
-            painter->setBrush(colors.color(QStringLiteral("bg-panel")));
+            painter->setBrush(colors.surface(QStringLiteral("bg-panel")));
             painter->drawRoundedRect(QRectF(g.answers).adjusted(0.5, 0.5, -0.5, -0.5), 7, 7);
             painter->setPen(colors.color(QStringLiteral("text-primary")));
             painter->drawText(g.answers, Qt::AlignCenter, tr("button.formAnswers").arg(std::max(0, state["responses"].toInt())));

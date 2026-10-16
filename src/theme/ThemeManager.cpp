@@ -204,11 +204,37 @@ QString ThemeManager::renderTemplate(const QHash<QString, QString>& palette) con
     qss.replace(QStringLiteral("@radio-mark@"), markPath(QStringLiteral("radio"), onAccent));
     qss.replace(QStringLiteral("@radio-mark-disabled@"), markPath(QStringLiteral("radio"), disabled));
 
+    // Over a wallpaper, hovering and picking tint what is under them instead of painting the panel's colour.
+    if (seeThrough_) {
+        const QColor panel(palette.value(QStringLiteral("bg-panel")));
+        const QColor hover(palette.value(QStringLiteral("hover-surface")));
+        if (panel.isValid() && hover.isValid()) qss.replace(QStringLiteral("@hover-surface@"), tintBetween(panel, hover));
+    }
+
     for (auto it = palette.cbegin(); it != palette.cend(); ++it) {
         qss.replace("@" + it.key() + "@", it.value());
     }
 
     return scaleTextSizes(qss, DisplayPrefs::instance().textScale());
+}
+
+void ThemeManager::setSeeThrough(bool seeThrough) {
+    if (seeThrough == seeThrough_) return;
+    seeThrough_ = seeThrough;
+    if (!currentThemeId_.isEmpty()) applyTheme(currentThemeId_);
+}
+
+QString ThemeManager::tintBetween(const QColor& over, const QColor& target) {
+    // White lightens, black darkens; how much is how far the target is from the colour towards it.
+    const bool lighten = target.lightnessF() >= over.lightnessF();
+    const int to = lighten ? 255 : 0;
+    double alpha = 0;
+    for (const auto [from, want] : { std::pair{ over.red(), target.red() }, std::pair{ over.green(), target.green() },
+                                     std::pair{ over.blue(), target.blue() } }) {
+        if (to != from) alpha = std::max(alpha, double(want - from) / double(to - from));
+    }
+    alpha = std::clamp(alpha, 0.0, 1.0);
+    return QStringLiteral("rgba(%1, %1, %1, %2)").arg(to).arg(qRound(alpha * 255));
 }
 
 void ThemeManager::applyTextScale(int percent) {

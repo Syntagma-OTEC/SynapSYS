@@ -142,7 +142,7 @@ public:
         const int tagWidth = QFontMetrics(tagFont).horizontalAdvance(tag) + 12;
         const QRectF tagRect(area.right() - tagWidth, area.top() + (head - 18) / 2.0, tagWidth, 18);
         p->setPen(Qt::NoPen);
-        p->setBrush(colors.color(QStringLiteral("hover-surface")));
+        p->setBrush(colors.surface(QStringLiteral("hover-surface")));
         p->drawRoundedRect(tagRect, 4, 4);
         p->setFont(tagFont);
         p->setPen(colors.color(QStringLiteral("text-muted")));

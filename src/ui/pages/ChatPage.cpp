@@ -371,6 +371,7 @@ void ChatPage::buildSidebar() {
     // One card for both, framed as the lists around it are; the two lists inside have no frame of their own.
     channelsPage_ = new QFrame(this);
     channelsPage_->setObjectName("channelsPage");
+    channelsPage_->setProperty(synapsys::theme::WallpaperSurface::kPanelProperty, true);
     auto* channels = new QVBoxLayout(channelsPage_);
     channels->setContentsMargins(0, 0, 0, 0);
     channels->setSpacing(0);

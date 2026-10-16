@@ -1,3 +1,4 @@
+#include "src/theme/Wallpaper.h"
 #include "App.h"
 #include "src/ui/AppStyle.h"
 #include "src/ui/DialogFitter.h"
@@ -41,6 +42,13 @@ App::App(int &argc, char **argv)
 
 int App::run() {
     themeManager_.initialize();
+
+    // Hover colours tint what is under them while a wallpaper shows through the panels.
+    auto& wallpaper = synapsys::theme::Wallpaper::instance();
+    themeManager_.setSeeThrough(wallpaper.enabled());
+    connect(&wallpaper, &synapsys::theme::Wallpaper::changed, this, [this] {
+        themeManager_.setSeeThrough(synapsys::theme::Wallpaper::instance().enabled());
+    });
 
     // Every size the desktop may ask for, so the taskbar, the tray and a
     // notification each take one near their own instead of scaling the

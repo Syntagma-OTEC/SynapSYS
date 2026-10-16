@@ -1,4 +1,5 @@
 #include "NoticeBar.h"
+#include "src/theme/WallpaperSurface.h"
 #include "src/ui/Icons.h"
 
 #include "src/theme/ThemeColors.h"
@@ -17,6 +18,7 @@ namespace {
 
 NoticeBar::NoticeBar(QWidget* parent) : QFrame(parent) {
     setObjectName(QStringLiteral("noticeBar"));
+    setProperty(synapsys::theme::WallpaperSurface::kPanelProperty, true);
     setAttribute(Qt::WA_StyledBackground, true);
 
     auto* row = new QHBoxLayout(this);

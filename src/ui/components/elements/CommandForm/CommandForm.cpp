@@ -1,4 +1,5 @@
 #include "CommandForm.h"
+#include "src/theme/WallpaperSurface.h"
 #include "src/theme/DisplayPrefs.h"
 
 #include "src/ui/components/elements/FlowLayout/FlowLayout.h"
@@ -32,6 +33,7 @@ namespace {
 
 CommandForm::CommandForm(QWidget* parent) : QFrame(parent) {
     setObjectName(QStringLiteral("commandForm"));
+    setProperty(synapsys::theme::WallpaperSurface::kPanelProperty, true);
     auto* v = new QVBoxLayout(this);
     v->setContentsMargins(10, 5, 6, 5);
     v->setSpacing(4);

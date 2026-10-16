@@ -1,4 +1,5 @@
 #include "RulesView.h"
+#include "src/theme/WallpaperSurface.h"
 
 #include "src/utils/DateTimeFormat.h"
 
@@ -66,6 +67,7 @@ RulesView::RulesView(QWidget* parent) : QWidget(parent) {
     // The agreement, along the foot where the composer would be.
     bar_ = new QFrame(this);
     bar_->setObjectName(QStringLiteral("rulesAgreeBar"));
+    bar_->setProperty(synapsys::theme::WallpaperSurface::kPanelProperty, true);
     auto* row = new QHBoxLayout(bar_);
     row->setContentsMargins(16, 10, 10, 10);
 
@@ -119,6 +121,7 @@ void RulesView::setRules(const synapsys::model::rules::RulesText& words, int ver
         const auto& rule = words.rules[i];
         auto* card = new QFrame;
         card->setObjectName(QStringLiteral("rulesCard"));
+        card->setProperty(synapsys::theme::WallpaperSurface::kPanelProperty, true);
 
         auto* row = new QHBoxLayout(card);
         row->setContentsMargins(14, 12, 14, 12);
