@@ -407,7 +407,9 @@ void ComposerController::editLastOwnMessage() {
         const QString id = index.data(UiMessageModel::MessageIdRole).toString();
         if (id.isEmpty() || index.data(UiMessageModel::DividerRole).toBool()) continue;
         if (index.data(UiMessageModel::UserIdRole).toULongLong() != me) continue;
-        if (index.data(UiMessageModel::DeletedRole).toBool() || index.data(UiMessageModel::CardRole).isValid()) continue;
+        if (index.data(UiMessageModel::DeletedRole).toBool() || index.data(UiMessageModel::CardRole).isValid()
+            || index.data(UiMessageModel::ForwardRole).isValid())
+            continue;
 
         view_->scrollTo(index, QAbstractItemView::EnsureVisible);
         beginMessageEdit(index);

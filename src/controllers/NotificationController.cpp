@@ -30,6 +30,7 @@ namespace {
     constexpr int kExcerptLength = 180;
     const QString kChannelKey = QStringLiteral("channel:");
     const QString kDmKey      = QStringLiteral("dm:");
+    const QString kSavedKey   = QStringLiteral("saved:");
 }
 
 NotificationController::NotificationController(QWidget* window, UiController* uiController, MessageController* messageController,
@@ -227,9 +228,20 @@ void NotificationController::onPollReminder(const QString& channelId, const QStr
                                         : QCoreApplication::translate("NotificationController", "label.notificationPollReminderBody"));
 }
 
+void NotificationController::onSavedReminder(const QString& author, const QString& words) {
+    if (held()) return;
+    ui::NotificationSound::shared().play(SoundKind::Reminder);
+    if (!Prefs::enabled()) return;
+    notifier_->notify(kSavedKey,
+                      QCoreApplication::translate("NotificationController", "label.notificationSavedReminder").arg(author),
+                      Prefs::showText() ? words
+                                        : QCoreApplication::translate("NotificationController", "label.notificationSavedReminderBody"));
+}
+
 void NotificationController::onActivated(const QString& key) {
     if (key.startsWith(kChannelKey))  emit openChannelRequested(key.mid(kChannelKey.size()));
     else if (key.startsWith(kDmKey))  emit openDirectMessageRequested(key.mid(kDmKey.size()));
+    else if (key == kSavedKey)        emit openSavedRequested();
 }
 
 }

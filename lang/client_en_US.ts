@@ -2022,6 +2022,10 @@ You will be shown the new codes once. Continue?</translation>
             <source>messageBox.blockLimit.error</source>
             <translation>You can block up to 1,000 people. Unblock someone first.</translation>
         </message>
+        <message>
+            <source>messageBox.forwardInvalid.error</source>
+            <translation>That message can&apos;t be forwarded from here: it changed, or you can no longer see it.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -2646,6 +2650,22 @@ Open it in your mail app?</translation>
             <source>contextAction.unblockUser.text</source>
             <translation>Unblock</translation>
         </message>
+        <message>
+            <source>contextAction.forwardMessage.text</source>
+            <translation>Forward…</translation>
+        </message>
+        <message>
+            <source>contextAction.saveMessage.text</source>
+            <translation>Save message</translation>
+        </message>
+        <message>
+            <source>contextAction.unsaveMessage.text</source>
+            <translation>Remove from saved</translation>
+        </message>
+        <message>
+            <source>contextAction.saveMessage.hint</source>
+            <translation>Ctrl+S</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageDelegate</name>
@@ -3000,6 +3020,26 @@ Open it in your mail app?</translation>
         <message>
             <source>label.replyParentBlocked</source>
             <translation>A blocked message</translation>
+        </message>
+        <message>
+            <source>label.forwardedFrom</source>
+            <translation>Forwarded from</translation>
+        </message>
+        <message>
+            <source>label.forwardFromDm</source>
+            <translation>a direct message</translation>
+        </message>
+        <message>
+            <source>label.forwardFromChannel</source>
+            <translation>a channel</translation>
+        </message>
+        <message>
+            <source>link.goToMessage</source>
+            <translation>Go to the message</translation>
+        </message>
+        <message>
+            <source>label.forwardNotOpen</source>
+            <translation>The original is in a channel you can&apos;t open.</translation>
         </message>
     </context>
     <context>
@@ -4001,6 +4041,14 @@ Open it in your mail app?</translation>
         <message>
             <source>label.notificationNewMessage</source>
             <translation>New message</translation>
+        </message>
+        <message>
+            <source>label.notificationSavedReminder</source>
+            <translation>Reminder: a message from %1</translation>
+        </message>
+        <message>
+            <source>label.notificationSavedReminderBody</source>
+            <translation>A message you saved is due.</translation>
         </message>
     </context>
     <context>
@@ -13617,6 +13665,10 @@ Reached at %2</translation>
             <source>label.shortcutsFooter</source>
             <translation>Opens with Ctrl+/ in the chat, and from the menu on your name at the foot of the channel list. The shortcuts are fixed for now.</translation>
         </message>
+        <message>
+            <source>row.saveMessage</source>
+            <translation>Save the message under the pointer</translation>
+        </message>
     </context>
     <context>
         <name>synapsys::controller::BlockController</name>
@@ -14051,6 +14103,14 @@ Reached at %2</translation>
             <source>label.inboxFootnote</source>
             <translation>Newest first, the last 30 days, from the channels you can see. Blocked people are always left out; muted channels unless you pick All.</translation>
         </message>
+        <message>
+            <source>tab.saved</source>
+            <translation>Saved</translation>
+        </message>
+        <message>
+            <source>tab.savedCount</source>
+            <translation>Saved · %1</translation>
+        </message>
     </context>
     <context>
         <name>InboxController</name>
@@ -14073,6 +14133,202 @@ Reached at %2</translation>
         <message>
             <source>label.inThread</source>
             <translation>#%1 › %2</translation>
+        </message>
+    </context>
+    <context>
+        <name>SavedController</name>
+        <message>
+            <source>label.inThread</source>
+            <translation>%1 › %2</translation>
+        </message>
+        <message>
+            <source>label.savedFromDm</source>
+            <translation>DM · %1</translation>
+        </message>
+        <message>
+            <source>menu.savedRemind</source>
+            <translation>Saved · remind me?</translation>
+        </message>
+        <message>
+            <source>menu.remind</source>
+            <translation>Remind me</translation>
+        </message>
+        <message>
+            <source>menu.remindNever</source>
+            <translation>No reminder</translation>
+        </message>
+        <message>
+            <source>menu.remindHour</source>
+            <translation>In 1 hour</translation>
+        </message>
+        <message>
+            <source>menu.remindHours</source>
+            <translation>In 3 hours</translation>
+        </message>
+        <message>
+            <source>menu.remindTomorrow</source>
+            <translation>Tomorrow</translation>
+        </message>
+        <message>
+            <source>menu.remindMonday</source>
+            <translation>Next Monday</translation>
+        </message>
+        <message>
+            <source>menu.remindPick</source>
+            <translation>Pick a date and time…</translation>
+        </message>
+        <message>
+            <source>dialog.reminder.title</source>
+            <translation>Remind me</translation>
+        </message>
+        <message>
+            <source>label.reminderPick</source>
+            <translation>When should this saved message come back to you?</translation>
+        </message>
+        <message>
+            <source>button.setReminder</source>
+            <translation>Set reminder</translation>
+        </message>
+        <message>
+            <source>button.cancel</source>
+            <translation>Cancel</translation>
+        </message>
+        <message>
+            <source>messageBox.savedFull.title</source>
+            <translation>Saved messages are full</translation>
+        </message>
+        <message>
+            <source>messageBox.savedFull.body</source>
+            <translation>You can keep up to %1 saved messages. Mark some as done first.</translation>
+        </message>
+        <message>
+            <source>label.noReminder</source>
+            <translation>No reminder</translation>
+        </message>
+        <message>
+            <source>label.reminderDue</source>
+            <translation>Due now</translation>
+        </message>
+        <message>
+            <source>label.reminderTomorrow</source>
+            <translation>Tomorrow %1</translation>
+        </message>
+        <message>
+            <source>menu.remindSet</source>
+            <translation>Reminder · %1</translation>
+        </message>
+    </context>
+    <context>
+        <name>ForwardController</name>
+        <message>
+            <source>label.aDirectMessage</source>
+            <translation>a direct message</translation>
+        </message>
+        <message>
+            <source>label.inThread</source>
+            <translation>%1 › %2</translation>
+        </message>
+        <message>
+            <source>label.targetDm</source>
+            <translation>Direct message</translation>
+        </message>
+        <message>
+            <source>label.targetSlow</source>
+            <translation>%1 · slow mode: without the note</translation>
+        </message>
+        <message>
+            <source>messageBox.forwardFailed.title</source>
+            <translation>Could not forward</translation>
+        </message>
+        <message>
+            <source>error.pictureMissing</source>
+            <translation>A picture in it could not be loaded.</translation>
+        </message>
+        <message>
+            <source>error.fileMissing</source>
+            <translation>A file in it is not on this device and could not be fetched.</translation>
+        </message>
+        <message>
+            <source>error.uploadFailed</source>
+            <translation>Its files could not be uploaded again.</translation>
+        </message>
+        <message>
+            <source>error.uploadFailedWhy</source>
+            <translation>Its files could not be uploaded again: %1</translation>
+        </message>
+        <message>
+            <source>error.copyFailed</source>
+            <translation>It could not be copied.</translation>
+        </message>
+        <message>
+            <source>error.sendFailed</source>
+            <translation>It could not be sent.</translation>
+        </message>
+    </context>
+    <context>
+        <name>ForwardDialog</name>
+        <message>
+            <source>dialog.forward.title</source>
+            <translation>Forward</translation>
+        </message>
+        <message>
+            <source>label.forwardUpTo</source>
+            <translation>To up to %1 channels or people.</translation>
+        </message>
+        <message>
+            <source>placeholder.forwardSearch</source>
+            <translation>Search channels and people</translation>
+        </message>
+        <message>
+            <source>label.forwardNoTargets</source>
+            <translation>There is nowhere you can forward this to right now.</translation>
+        </message>
+        <message>
+            <source>placeholder.forwardNote</source>
+            <translation>Add a message (optional)</translation>
+        </message>
+        <message>
+            <source>label.forwardDmWarning</source>
+            <translation>This comes from a direct message. Channels are readable by the server, direct messages are not: forwarding copies it out of the encrypted conversation.</translation>
+        </message>
+        <message>
+            <source>label.cancelButton</source>
+            <translation>Cancel</translation>
+        </message>
+        <message>
+            <source>button.forward</source>
+            <translation>Forward</translation>
+        </message>
+        <message>
+            <source>label.forwardPicked</source>
+            <translation>%1 of %2 picked</translation>
+        </message>
+    </context>
+    <context>
+        <name>SavedPanel</name>
+        <message>
+            <source>label.yesterday</source>
+            <translation>Yesterday</translation>
+        </message>
+        <message>
+            <source>button.jump</source>
+            <translation>Jump</translation>
+        </message>
+        <message>
+            <source>button.remindMe</source>
+            <translation>Remind me…</translation>
+        </message>
+        <message>
+            <source>button.done</source>
+            <translation>Done</translation>
+        </message>
+        <message>
+            <source>label.savedEmpty</source>
+            <translation>Nothing saved yet. Right-click a message › Save message, or press Ctrl+S with the pointer over it.</translation>
+        </message>
+        <message>
+            <source>label.savedFootnote</source>
+            <translation>Up to 500, kept on this device and sealed like favourite GIFs. A copy of the words is kept, so a saved direct message can be read even after its history is gone. A reminder that came due while the app was closed shows once at the next start.</translation>
         </message>
     </context>
 </TS>

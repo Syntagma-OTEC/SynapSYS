@@ -57,7 +57,8 @@ ShortcutsSheet::ShortcutsSheet(QWidget* parent)
         { "group.reading", {
             { "row.markChannelRead", { esc } },
             { "row.markServerRead", { shift, esc } },
-            { "row.markUnread", { alt, key("key.click") } } } },
+            { "row.markUnread", { alt, key("key.click") } },
+            { "row.saveMessage", { ctrl, QStringLiteral("S") } } } },
         { "group.writing", {
             { "row.editLast", { QStringLiteral("↑") } },
             { "row.newLine", { shift, key("key.enter") } },

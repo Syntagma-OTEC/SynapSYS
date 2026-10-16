@@ -1,5 +1,6 @@
 #include "src/network/BlockedUsers.h"
 #include "UiController.h"
+#include "src/network/SavedMessages.h"
 
 #include "src/ui/NotifyMenus.h"
 #include "src/theme/DisplayPrefs.h"
@@ -969,6 +970,21 @@ void UiController::onMessageContextMenu(UiMessageView* view, const QPoint& pos) 
                                [=]{ emit threadCreateRequested(index); });
         }
 
+        // Passed on somewhere else, or kept to read again; a pin's notice is neither.
+        if (!deleted && !divider && !notice && !event && mayForward_ && mayForward_(index))
+            menu.addAction(menuIcon(u"fwd"), QCoreApplication::translate("UiController", "contextAction.forwardMessage.text"),
+                           [=]{ emit forwardMessageRequested(index); });
+
+        if (!deleted && !divider && !notice && !event && synapsys::network::SavedMessages::instance().isOpen()) {
+            const bool saved = synapsys::network::SavedMessages::instance().containsMessage(
+                index.data(UiMessageModel::MessageIdRole).toString());
+            menu.addAction(menuIcon(u"save"),
+                synapsys::ui::withHint(QCoreApplication::translate("UiController", saved ? "contextAction.unsaveMessage.text"
+                                                                                         : "contextAction.saveMessage.text"),
+                                       QCoreApplication::translate("UiController", "contextAction.saveMessage.hint")),
+                [=]{ emit saveMessageRequested(index); });
+        }
+
         // Both people in a conversation may pin; in a channel, those it allows. A
         // thread's messages are not pinned: its channel's pins are the channel's.
         const bool mayPin = list->main && (inDm || (session_ && session_->canIn(channel, model::PinMessages)));
@@ -984,7 +1000,9 @@ void UiController::onMessageContextMenu(UiMessageView* view, const QPoint& pos) 
         // A card's words stay as they were answered on; it can be closed, and a form's answers read.
         const QJsonObject card = index.data(UiMessageModel::CardRole).toJsonObject();
         const bool post = index.data(UiMessageModel::PostTitleRole).isValid();
-        if (!deleted && !divider && isOwn && card.isEmpty() && !post)
+        // A forward stays the copy it is.
+        const bool forward = index.data(UiMessageModel::ForwardRole).isValid();
+        if (!deleted && !divider && isOwn && card.isEmpty() && !post && !forward)
             menu.addAction(menuIcon(u"edit"),
                 QCoreApplication::translate("UiController", "contextAction.editMessage.text"),
                 [=]{ emit editMessageRequested(index); }

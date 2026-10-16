@@ -2022,6 +2022,10 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
             <source>messageBox.blockLimit.error</source>
             <translation>Du kannst bis zu 1.000 Personen blockieren. Entblocke zuerst jemanden.</translation>
         </message>
+        <message>
+            <source>messageBox.forwardInvalid.error</source>
+            <translation>Diese Nachricht kann von hier nicht weitergeleitet werden: Sie hat sich geändert, oder du siehst sie nicht mehr.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -2646,6 +2650,22 @@ In deiner E-Mail-App öffnen?</translation>
             <source>contextAction.unblockUser.text</source>
             <translation>Entblocken</translation>
         </message>
+        <message>
+            <source>contextAction.forwardMessage.text</source>
+            <translation>Weiterleiten…</translation>
+        </message>
+        <message>
+            <source>contextAction.saveMessage.text</source>
+            <translation>Nachricht speichern</translation>
+        </message>
+        <message>
+            <source>contextAction.unsaveMessage.text</source>
+            <translation>Aus Gespeichert entfernen</translation>
+        </message>
+        <message>
+            <source>contextAction.saveMessage.hint</source>
+            <translation>Strg+S</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageDelegate</name>
@@ -3000,6 +3020,26 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>label.replyParentBlocked</source>
             <translation>Eine blockierte Nachricht</translation>
+        </message>
+        <message>
+            <source>label.forwardedFrom</source>
+            <translation>Weitergeleitet aus</translation>
+        </message>
+        <message>
+            <source>label.forwardFromDm</source>
+            <translation>einer Direktnachricht</translation>
+        </message>
+        <message>
+            <source>label.forwardFromChannel</source>
+            <translation>einem Kanal</translation>
+        </message>
+        <message>
+            <source>link.goToMessage</source>
+            <translation>Zur Nachricht</translation>
+        </message>
+        <message>
+            <source>label.forwardNotOpen</source>
+            <translation>Das Original liegt in einem Kanal, den du nicht öffnen kannst.</translation>
         </message>
     </context>
     <context>
@@ -4001,6 +4041,14 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>label.notificationNewMessage</source>
             <translation>Neue Nachricht</translation>
+        </message>
+        <message>
+            <source>label.notificationSavedReminder</source>
+            <translation>Erinnerung: eine Nachricht von %1</translation>
+        </message>
+        <message>
+            <source>label.notificationSavedReminderBody</source>
+            <translation>Eine gespeicherte Nachricht ist fällig.</translation>
         </message>
     </context>
     <context>
@@ -13617,6 +13665,10 @@ Erreicht unter %2</translation>
             <source>label.shortcutsFooter</source>
             <translation>Öffnet sich mit Strg+/ im Chat und über das Menü auf deinem Namen unten in der Kanalliste. Die Tastenkürzel sind vorerst fest.</translation>
         </message>
+        <message>
+            <source>row.saveMessage</source>
+            <translation>Die Nachricht unter dem Zeiger speichern</translation>
+        </message>
     </context>
     <context>
         <name>synapsys::controller::BlockController</name>
@@ -14051,6 +14103,14 @@ Erreicht unter %2</translation>
             <source>label.inboxFootnote</source>
             <translation>Neueste zuerst, die letzten 30 Tage, aus den Kanälen, die du sehen kannst. Blockierte Personen sind immer ausgenommen, stummgeschaltete Kanäle außer bei „Alle“.</translation>
         </message>
+        <message>
+            <source>tab.saved</source>
+            <translation>Gespeichert</translation>
+        </message>
+        <message>
+            <source>tab.savedCount</source>
+            <translation>Gespeichert · %1</translation>
+        </message>
     </context>
     <context>
         <name>InboxController</name>
@@ -14073,6 +14133,202 @@ Erreicht unter %2</translation>
         <message>
             <source>label.inThread</source>
             <translation>#%1 › %2</translation>
+        </message>
+    </context>
+    <context>
+        <name>SavedController</name>
+        <message>
+            <source>label.inThread</source>
+            <translation>%1 › %2</translation>
+        </message>
+        <message>
+            <source>label.savedFromDm</source>
+            <translation>DM · %1</translation>
+        </message>
+        <message>
+            <source>menu.savedRemind</source>
+            <translation>Gespeichert · erinnern?</translation>
+        </message>
+        <message>
+            <source>menu.remind</source>
+            <translation>Erinnern</translation>
+        </message>
+        <message>
+            <source>menu.remindNever</source>
+            <translation>Keine Erinnerung</translation>
+        </message>
+        <message>
+            <source>menu.remindHour</source>
+            <translation>In 1 Stunde</translation>
+        </message>
+        <message>
+            <source>menu.remindHours</source>
+            <translation>In 3 Stunden</translation>
+        </message>
+        <message>
+            <source>menu.remindTomorrow</source>
+            <translation>Morgen</translation>
+        </message>
+        <message>
+            <source>menu.remindMonday</source>
+            <translation>Nächsten Montag</translation>
+        </message>
+        <message>
+            <source>menu.remindPick</source>
+            <translation>Datum und Uhrzeit wählen…</translation>
+        </message>
+        <message>
+            <source>dialog.reminder.title</source>
+            <translation>Erinnern</translation>
+        </message>
+        <message>
+            <source>label.reminderPick</source>
+            <translation>Wann soll diese gespeicherte Nachricht dich wieder erreichen?</translation>
+        </message>
+        <message>
+            <source>button.setReminder</source>
+            <translation>Erinnerung setzen</translation>
+        </message>
+        <message>
+            <source>button.cancel</source>
+            <translation>Abbrechen</translation>
+        </message>
+        <message>
+            <source>messageBox.savedFull.title</source>
+            <translation>Gespeicherte Nachrichten sind voll</translation>
+        </message>
+        <message>
+            <source>messageBox.savedFull.body</source>
+            <translation>Du kannst bis zu %1 Nachrichten speichern. Markiere zuerst einige als erledigt.</translation>
+        </message>
+        <message>
+            <source>label.noReminder</source>
+            <translation>Keine Erinnerung</translation>
+        </message>
+        <message>
+            <source>label.reminderDue</source>
+            <translation>Jetzt fällig</translation>
+        </message>
+        <message>
+            <source>label.reminderTomorrow</source>
+            <translation>Morgen %1</translation>
+        </message>
+        <message>
+            <source>menu.remindSet</source>
+            <translation>Erinnerung · %1</translation>
+        </message>
+    </context>
+    <context>
+        <name>ForwardController</name>
+        <message>
+            <source>label.aDirectMessage</source>
+            <translation>einer Direktnachricht</translation>
+        </message>
+        <message>
+            <source>label.inThread</source>
+            <translation>%1 › %2</translation>
+        </message>
+        <message>
+            <source>label.targetDm</source>
+            <translation>Direktnachricht</translation>
+        </message>
+        <message>
+            <source>label.targetSlow</source>
+            <translation>%1 · langsamer Modus: ohne die Nachricht</translation>
+        </message>
+        <message>
+            <source>messageBox.forwardFailed.title</source>
+            <translation>Weiterleiten fehlgeschlagen</translation>
+        </message>
+        <message>
+            <source>error.pictureMissing</source>
+            <translation>Ein Bild darin konnte nicht geladen werden.</translation>
+        </message>
+        <message>
+            <source>error.fileMissing</source>
+            <translation>Eine Datei darin ist nicht auf diesem Gerät und konnte nicht geholt werden.</translation>
+        </message>
+        <message>
+            <source>error.uploadFailed</source>
+            <translation>Ihre Dateien konnten nicht erneut hochgeladen werden.</translation>
+        </message>
+        <message>
+            <source>error.uploadFailedWhy</source>
+            <translation>Ihre Dateien konnten nicht erneut hochgeladen werden: %1</translation>
+        </message>
+        <message>
+            <source>error.copyFailed</source>
+            <translation>Sie konnte nicht kopiert werden.</translation>
+        </message>
+        <message>
+            <source>error.sendFailed</source>
+            <translation>Sie konnte nicht gesendet werden.</translation>
+        </message>
+    </context>
+    <context>
+        <name>ForwardDialog</name>
+        <message>
+            <source>dialog.forward.title</source>
+            <translation>Weiterleiten</translation>
+        </message>
+        <message>
+            <source>label.forwardUpTo</source>
+            <translation>An bis zu %1 Kanäle oder Personen.</translation>
+        </message>
+        <message>
+            <source>placeholder.forwardSearch</source>
+            <translation>Kanäle und Personen suchen</translation>
+        </message>
+        <message>
+            <source>label.forwardNoTargets</source>
+            <translation>Es gibt gerade keinen Ort, an den du das weiterleiten kannst.</translation>
+        </message>
+        <message>
+            <source>placeholder.forwardNote</source>
+            <translation>Eine Nachricht hinzufügen (optional)</translation>
+        </message>
+        <message>
+            <source>label.forwardDmWarning</source>
+            <translation>Das stammt aus einer Direktnachricht. Kanäle kann der Server lesen, Direktnachrichten nicht: Weiterleiten kopiert es aus dem verschlüsselten Gespräch heraus.</translation>
+        </message>
+        <message>
+            <source>label.cancelButton</source>
+            <translation>Abbrechen</translation>
+        </message>
+        <message>
+            <source>button.forward</source>
+            <translation>Weiterleiten</translation>
+        </message>
+        <message>
+            <source>label.forwardPicked</source>
+            <translation>%1 von %2 gewählt</translation>
+        </message>
+    </context>
+    <context>
+        <name>SavedPanel</name>
+        <message>
+            <source>label.yesterday</source>
+            <translation>Gestern</translation>
+        </message>
+        <message>
+            <source>button.jump</source>
+            <translation>Springen</translation>
+        </message>
+        <message>
+            <source>button.remindMe</source>
+            <translation>Erinnern…</translation>
+        </message>
+        <message>
+            <source>button.done</source>
+            <translation>Erledigt</translation>
+        </message>
+        <message>
+            <source>label.savedEmpty</source>
+            <translation>Noch nichts gespeichert. Rechtsklick auf eine Nachricht › Nachricht speichern, oder Strg+S mit dem Zeiger darüber.</translation>
+        </message>
+        <message>
+            <source>label.savedFootnote</source>
+            <translation>Bis zu 500, auf diesem Gerät gespeichert und versiegelt wie Lieblings-GIFs. Eine Kopie des Textes bleibt erhalten, sodass eine gespeicherte Direktnachricht auch dann lesbar ist, wenn ihr Verlauf weg ist. Eine Erinnerung, die fällig wurde, während die App geschlossen war, erscheint einmal beim nächsten Start.</translation>
         </message>
     </context>
 </TS>

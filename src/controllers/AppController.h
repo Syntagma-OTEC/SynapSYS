@@ -38,6 +38,8 @@
 #include "src/controllers/PinController.h"
 #include "src/controllers/SearchController.h"
 #include "src/controllers/InboxController.h"
+#include "src/controllers/ForwardController.h"
+#include "src/controllers/SavedController.h"
 #include "src/controllers/ReactionController.h"
 #include "src/controllers/ThreadController.h"
 #include "src/controllers/ChannelViewersController.h"
@@ -239,6 +241,8 @@ private:
     PinController* pinController_ = nullptr;
     SearchController* searchController_ = nullptr;
     InboxController* inboxController_ = nullptr;
+    SavedController* savedController_ = nullptr;
+    ForwardController* forwardController_ = nullptr;
     ReactionController* reactionController_ = nullptr;
 
     /** @brief Owns the composer and routes what it produces. */

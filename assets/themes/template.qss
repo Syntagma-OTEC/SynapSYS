@@ -1507,9 +1507,12 @@ QWidget#threadPanelHeader {
     border-radius: 8px;
 }
 
-/* The inbox: its cards are drawn on the panel itself. */
+/* The inbox: its cards are drawn on the panel itself, on both its pages. */
 QListWidget#inboxCards,
 QStackedWidget#inboxPages,
+QWidget#inboxMentions,
+QWidget#savedPanel,
+QWidget#savedPanel QStackedWidget,
 QWidget#inboxPanel QLabel {
     background: transparent;
     border: none;
@@ -1521,14 +1524,47 @@ QLabel#inboxTitle {
     font-weight: 600;
 }
 
-QLabel#inboxHeading {
-    color: @text-muted@;
-    font-size: 12px;
-    font-weight: 600;
-}
-
 QLabel#inboxMessage {
     color: @text-muted@;
+}
+
+/* Forwarding: the places to tick, what goes, and the warning out of a direct message. */
+QListWidget#forwardTargets {
+    background: transparent;
+    border: none;
+    outline: none;
+}
+
+QFrame#forwardPreview {
+    background-color: @bg-elevated@;
+    border: 1px solid @border@;
+    border-radius: 8px;
+}
+
+QFrame#forwardWarning {
+    background-color: @hover-surface@;
+    border: 1px solid @status-idle@;
+    border-radius: 8px;
+}
+
+QFrame#forwardPreview QLabel,
+QFrame#forwardWarning QLabel {
+    background: transparent;
+    border: none;
+}
+
+QLabel#forwardPreviewFrom {
+    color: @text-muted@;
+    font-size: 12px;
+}
+
+QLabel#forwardPreviewText {
+    color: @text-primary@;
+}
+
+QLabel#forwardWarningText {
+    color: @text-primary@;
+    font-size: 12px;
 }
 
 /* The open thread shows the page behind it, like the middle does: its header, list and composer are its panels. */

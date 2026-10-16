@@ -1,6 +1,7 @@
 /**
  * @file InboxPanel.h
- * @brief The inbox in the right column: recent messages that ping the account, newest first, each a card to jump to.
+ * @brief The inbox in the right column: recent messages that ping the account, newest first, each a card to jump to;
+ *        and, on its second page, the messages the account saved.
  * @author SashexSRB
  */
 
@@ -18,6 +19,7 @@ class QPushButton;
 class QStackedWidget;
 class QToolButton;
 class InboxCardDelegate;
+class SavedPanel;
 
 /**
  * @class InboxPanel
@@ -45,7 +47,19 @@ public:
         bool      fresh = false; ///< Arrived since the inbox was last looked at.
     };
 
+    /** @brief Its two pages. */
+    enum class Tab { Mentions, Saved };
+
     explicit InboxPanel(QWidget* parent);
+
+    Tab tab() const;
+    void setTab(Tab tab);
+
+    /** @brief The Saved page, which SavedController fills. */
+    SavedPanel* saved() const { return saved_; }
+
+    /** @brief How many are saved, on the Saved tab: "Saved · 4". */
+    void setSavedCount(int count);
 
     Filter filter() const;
     void setFilter(Filter filter);
@@ -71,6 +85,7 @@ public:
     const QVector<Item>& items() const { return items_; }
 
 signals:
+    void tabChanged();
     void filterChanged();
     void itemActivated(int index);
     void moreWanted();
@@ -87,7 +102,9 @@ private:
     QLabel*         title_ = nullptr;
     QPushButton*    markRead_ = nullptr;
     QToolButton*    close_ = nullptr;
-    QLabel*         heading_ = nullptr;
+    QButtonGroup*   tabs_ = nullptr;
+    QStackedWidget* pages_ = nullptr;
+    SavedPanel*     saved_ = nullptr;
     QButtonGroup*   chips_ = nullptr;
     QStackedWidget* stack_ = nullptr;
     QListWidget*    list_ = nullptr;
@@ -97,6 +114,7 @@ private:
 
     QVector<Item> items_;
     int  newCount_ = 0;
+    int  savedCount_ = 0;
     bool more_ = false;
     bool loadingMore_ = false;
 };

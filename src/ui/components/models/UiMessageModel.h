@@ -90,7 +90,8 @@ public:
         RevisionRole,                       ///< A quint64 that changes whenever anything the row shows of the message changes: for what is worked out from it once.
         TextRevisionRole,                   ///< A quint64 that changes when its words do: an edit, or the message loaded again.
         BlockedRole,                        ///< How a row stands with blocked people, as an int of Blocked.
-        BlockedCountRole                    ///< For the first row of a run of blocked messages, how many the run holds; 0 otherwise.
+        BlockedCountRole,                   ///< For the first row of a run of blocked messages, how many the run holds; 0 otherwise.
+        ForwardRole                         ///< A forward's source as a QVariantMap {dm, channelId, messageId, authorId, sentMs, name}; invalid for anything else.
     };
 
     /**
@@ -593,7 +594,11 @@ private:
         int     postLayout = 0;     ///< A post's model::posts::Layout.
         QJsonObject cardWords;      ///< A poll's or a form's words.
         quint64 stickerId = 0;      ///< The server sticker it is; 0 for any other message.
+        QVariantMap forward;        ///< See ForwardRole; empty for none.
     };
+
+    /** @brief See ForwardRole: the header of @p text, if it can be believed; @p dm says whether the server could not check it. */
+    static QVariantMap forwardOf(const Message& msg, const QString& text, bool dm);
 
     /**
      * @struct Stamp

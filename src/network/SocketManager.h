@@ -235,8 +235,9 @@ namespace synapsys::network {
          * @param msg The message to send.
          * @param attachmentIds The uploads its text names, listed in clear so the
          *        server keeps them for as long as the message.
+         * @param forward For a forward (model/Forward.h), what it is a copy of: {messageId}, or {dm: true}.
          */
-        void sendMessage(const Message& msg, const QStringList& attachmentIds = {});
+        void sendMessage(const Message& msg, const QStringList& attachmentIds = {}, const QJsonObject& forward = {});
 
         /**
          * @brief Sends a profile update.

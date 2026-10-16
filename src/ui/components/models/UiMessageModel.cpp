@@ -518,6 +518,26 @@ QVector<QPair<QString, quint64>> UiMessageModel::channelList() const {
     return out;
 }
 
+QVariantMap UiMessageModel::forwardOf(const Message& msg, const QString& text, bool dm) {
+    namespace fwd = synapsys::model::forward;
+    const auto written = fwd::header(text);
+    if (!written) return {};
+
+    if (!dm) {
+        const auto stamped = fwd::fromStamp(msg.forward());
+        if (!stamped || !fwd::agree(*stamped, *written)) return {};
+    }
+
+    return QVariantMap{
+        { QStringLiteral("dm"),        written->dm },
+        { QStringLiteral("channelId"), written->dm ? QString() : QString::number(written->channelId) },
+        { QStringLiteral("messageId"), written->dm ? QString() : QString::number(written->messageId) },
+        { QStringLiteral("authorId"),  written->dm ? QString() : QString::number(written->authorId) },
+        { QStringLiteral("sentMs"),    written->sentMs },
+        { QStringLiteral("name"),      written->name }
+    };
+}
+
 const UiMessageModel::Markup& UiMessageModel::markupAt(int row) const {
     Stamp& stamp = stamps_[row];
     if (stamp.marked) return stamp.markup;
@@ -596,6 +616,12 @@ const UiMessageModel::Markup& UiMessageModel::markupAt(int row) const {
         m.posters.append(poster);
     }
 
+    // A forward: where it came from, when that can be believed. In a channel
+    // only what the server checked and stamped; in a DM the header is all
+    // there is. Its mentions were someone else's and mark nobody here.
+    if (!item && !forum) m.forward = forwardOf(msg, source, repliesResolveLocally_);
+    if (MessageMarkup::isForward(source)) return m;
+
     if (ownUserId_ != 0) {
         // The server stamped whether the author could ping everyone; from
         // anyone who could not, @everyone and @here are plain words.
@@ -673,6 +699,9 @@ void UiMessageModel::notifyReplyPreviewsChanged() {
 void UiMessageModel::setRepliesResolveLocally(bool local) {
     if (repliesResolveLocally_ == local) return;
     repliesResolveLocally_ = local;
+
+    // Whether a forward's header needs the server's stamp to be believed changes with it.
+    forgetMarkup();
     notifyReplyPreviewsChanged();
 }
 
@@ -871,6 +900,10 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
     case AuthorColorRole: return msg.userId() == Message::kReflexAuthorId ? QVariant() : authorColor(msg.userId());
     case UserIdRole:     return QVariant::fromValue<quint64>(msg.userId());
     case BodyRole:           return markupAt(row).body;
+    case ForwardRole: {
+        const QVariantMap& from = markupAt(row).forward;
+        return from.isEmpty() ? QVariant() : QVariant(from);
+    }
     case MentionsMeRole:     return markupAt(row).mentionsMe;
     case ReplyRefRole:       return markupAt(row).replyRef;
     case AttachmentsRole:    return QVariant::fromValue(markupAt(row).attachments);

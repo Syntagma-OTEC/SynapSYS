@@ -19,6 +19,7 @@
 
 #include <QtTest>
 #include "src/model/Events.h"
+#include "src/model/Forward.h"
 #include "src/model/Scheduling.h"
 #include "src/model/Template.h"
 #include "src/utils/TemplateImport.h"
@@ -8661,6 +8662,157 @@ private slots:
 
         member.send(MAGIC_BLOCK_SET, { {"userId", pId}, {"blocked", false} });
         QVERIFY(member.await(MAGIC_BLOCK_SET_RESPONSE, &f));
+    }
+
+    void forwardKeepsOnlyTrueCopies() {
+        REQUIRE_SERVER();
+        using namespace synapsys::model;
+        namespace fwd = synapsys::model::forward;
+        if (ownerPass_.isEmpty()) QSKIP("owner case did not run");
+
+        ProtocolClient owner;
+        Frame tree, f;
+        QVERIFY(loginOwner(owner, &tree));
+        owner.collect(300); owner.forget();
+
+        QVERIFY(channelBatch(owner, {
+            QJsonObject{ {"type", "create_category"}, {"name", "Forwards"}, {"client_id", "temp-fc"} },
+            QJsonObject{ {"type", "create_channel"}, {"name", "source"}, {"client_id", "temp-fs"}, {"category_id", "temp-fc"} },
+            QJsonObject{ {"type", "create_channel"}, {"name", "target"}, {"client_id", "temp-ft"}, {"category_id", "temp-fc"} },
+            QJsonObject{ {"type", "create_channel"}, {"name", "hidden"}, {"client_id", "temp-fh"}, {"category_id", "temp-fc"} },
+            QJsonObject{ {"type", "set_permissions"}, {"client_id", "temp-fh"}, {"kind", "channel"},
+                         {"roleId", QString::number(kEveryoneRoleId)}, {"allow", "0"}, {"deny", QString::number(ViewChannel)} } }, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        const QJsonObject mapped = f.payload.value("mappings").toObject();
+        const QString source = mapped.value("temp-fs").toString(), target = mapped.value("temp-ft").toString();
+        const QString hidden = mapped.value("temp-fh").toString();
+        QVERIFY(owner.await(MAGIC_CHANNEL_STRUCTURE, &tree));
+        const uint32_t sourceKey = keyIn(tree, source), targetKey = keyIn(tree, target), hiddenKey = keyIn(tree, hidden);
+        QVERIFY(sourceKey != 0 && targetKey != 0 && hiddenKey != 0);
+        owner.collect(300); owner.forget();
+
+        QString mName, mPass, mId;
+        QVERIFY(registerThrowaway(QStringLiteral("forwarder"), &mName, &mPass, &mId));
+        ProtocolClient member;
+        QVERIFY(loginAs(member, mName, mPass));
+        member.collect(300); member.forget();
+
+        // Sends, and says what came back: the message, or the error.
+        auto send = [](ProtocolClient& who, QJsonObject request, uint32_t key, const QString& text, QJsonObject* message) {
+            const QString sealed = QString::fromStdString(NCCrypt(key).msgEncrypt(text.toStdString()));
+            request["content"] = sealed;
+            who.send(MAGIC_CHAT_SEND, request);
+            for (const Frame& fr : who.collect(1500)) {
+                if (fr.magic == MAGIC_ERROR) return fr.payload.value("error").toString();
+                const QJsonObject m = fr.payload.value("message").toObject();
+                if (fr.magic == MAGIC_CHAT_MESSAGE && m.value("content").toString() == sealed) {
+                    if (message) *message = m;
+                    return QStringLiteral("ok");
+                }
+            }
+            return QStringLiteral("nothing");
+        };
+        auto sentMs = [](const QJsonObject& m) { return QDateTime::fromString(m.value("timestamp").toString(), Qt::ISODate).toMSecsSinceEpoch(); };
+
+        // The source: a reply header, a picture, a mention and words.
+        QString error;
+        const QString picture = uploadBlob(owner, QByteArray(300, 'p'), QString(), &error);
+        QVERIFY2(!picture.isEmpty(), qPrintable(error));
+        const QString keyA(43, QLatin1Char('a')), keyB(43, QLatin1Char('b'));
+        const QString words = QStringLiteral("<@%1> the plan is **here**").arg(mId);
+        const QString original = QStringLiteral("<reply:5><img:%1:%2:png:10x10:300:plan.png>").arg(picture, keyA) + words;
+        QJsonObject sourceMsg;
+        QCOMPARE(send(owner, { {"channelId", source}, {"attachments", QJsonArray{ picture }} }, sourceKey, original, &sourceMsg),
+                 QStringLiteral("ok"));
+        const QString ownerId = sourceMsg.value("userId").toString();
+        owner.collect(300); owner.forget();
+
+        // A true copy: its header, the picture uploaded again under a new key, the same words.
+        const QString again = uploadBlob(member, QByteArray(300, 'q'), QString(), &error);
+        QVERIFY2(!again.isEmpty(), qPrintable(error));
+        fwd::Header from;
+        from.channelId = source.toULongLong();
+        from.messageId = sourceMsg.value("id").toString().toULongLong();
+        from.authorId = ownerId.toULongLong();
+        from.sentMs = sentMs(sourceMsg);
+        from.name = QStringLiteral("owner");
+        const QString copy = fwd::copyOf(original, from, { { picture, { again, keyB } } });
+        QVERIFY(!copy.isEmpty());
+        const QJsonObject asked{ {"messageId", sourceMsg.value("id").toString()} };
+
+        // What is refused: other words, another author, files not named, no header, a bad source, a kind.
+        const auto refused = [&](const QString& text, QJsonObject request) {
+            if (!request.contains("channelId")) request["channelId"] = target;
+            return send(member, request, targetKey, text, nullptr);
+        };
+        const QString invalid = QStringLiteral("FORWARD_INVALID");
+        QCOMPARE(refused(QString(copy).replace(QStringLiteral("**here**"), QStringLiteral("there")),
+                         { {"forward", asked}, {"attachments", QJsonArray{ again }} }), invalid);
+        fwd::Header someoneElse = from;
+        someoneElse.authorId = mId.toULongLong();
+        QCOMPARE(refused(fwd::copyOf(original, someoneElse, { { picture, { again, keyB } } }),
+                         { {"forward", asked}, {"attachments", QJsonArray{ again }} }), invalid);
+        QCOMPARE(refused(copy, { {"forward", asked} }), invalid);
+        QCOMPARE(refused(copy.mid(fwd::token(from).size()), { {"forward", asked}, {"attachments", QJsonArray{ again }} }), invalid);
+        QCOMPARE(refused(copy, { {"forward", QJsonObject{ {"messageId", "abc"} }}, {"attachments", QJsonArray{ again }} }), invalid);
+        QCOMPARE(refused(copy, { {"forward", asked}, {"attachments", QJsonArray{ again }}, {"kind", "post"} }), QStringLiteral("FORBIDDEN"));
+        member.collect(300); member.forget();
+
+        // Kept: stamped with where it came from, pinging nobody.
+        QJsonObject forwarded;
+        QCOMPARE(send(member, { {"channelId", target}, {"forward", asked}, {"attachments", QJsonArray{ again }} }, targetKey, copy, &forwarded),
+                 QStringLiteral("ok"));
+        const auto stamp = fwd::fromStamp(forwarded.value("forward"));
+        QVERIFY(stamp.has_value());
+        QVERIFY(fwd::agree(*stamp, from));
+        QVERIFY(!forwarded.value("mentionEveryone").toBool());
+        member.collect(300); member.forget();
+
+        // It stays the copy it is: not edited, not even by its author.
+        member.send(MAGIC_MSG_EDIT, { {"messageId", forwarded.value("id").toString()}, {"channelId", target},
+                                      {"content", QString::fromStdString(NCCrypt(targetKey).msgEncrypt("changed"))} });
+        bool editRefused = false;
+        for (const Frame& fr : member.collect(1500))
+            if (fr.magic == MAGIC_MSG_EDIT && fr.payload.value("error").toString() == QLatin1String("EDIT_FAILED")) editRefused = true;
+        QVERIFY(editRefused);
+        member.forget();
+
+        // A forward of the forward keeps the first header, and the first stamp.
+        const QString third = uploadBlob(member, QByteArray(300, 's'), QString(), &error);
+        QVERIFY2(!third.isEmpty(), qPrintable(error));
+        fwd::Header ignored = from;
+        ignored.messageId = forwarded.value("id").toString().toULongLong();
+        const QString copyOfCopy = fwd::copyOf(copy, ignored, { { again, { third, keyA } } });
+        QCOMPARE(copyOfCopy.left(fwd::token(from).size()), fwd::token(from));
+        QJsonObject twice;
+        QCOMPARE(send(member, { {"channelId", source}, {"forward", QJsonObject{ {"messageId", forwarded.value("id").toString()} }},
+                                {"attachments", QJsonArray{ third }} }, sourceKey, copyOfCopy, &twice), QStringLiteral("ok"));
+        QVERIFY(fwd::agree(*fwd::fromStamp(twice.value("forward")), from));
+        member.collect(300); member.forget();
+
+        // Nothing it cannot see: a message in a channel hidden from it.
+        QJsonObject secret;
+        QCOMPARE(send(owner, { {"channelId", hidden} }, hiddenKey, QStringLiteral("not for members"), &secret), QStringLiteral("ok"));
+        fwd::Header fromHidden;
+        fromHidden.channelId = hidden.toULongLong();
+        fromHidden.messageId = secret.value("id").toString().toULongLong();
+        fromHidden.authorId = ownerId.toULongLong();
+        fromHidden.sentMs = sentMs(secret);
+        QCOMPARE(refused(fwd::copyOf(QStringLiteral("not for members"), fromHidden, {}),
+                         { {"forward", QJsonObject{ {"messageId", secret.value("id").toString()} }} }), invalid);
+
+        // From a direct message: only that it came from one.
+        fwd::Header fromDm;
+        fromDm.dm = true;
+        fromDm.sentMs = 1700000000000;
+        fromDm.name = QStringLiteral("robin");
+        QJsonObject dmForward;
+        QCOMPARE(send(member, { {"channelId", target}, {"forward", QJsonObject{ {"dm", true} }} }, targetKey,
+                      fwd::token(fromDm) + QStringLiteral("happy to review"), &dmForward), QStringLiteral("ok"));
+        QVERIFY(fwd::fromStamp(dmForward.value("forward"))->dm);
+        QCOMPARE(refused(fwd::token(from) + QStringLiteral("happy to review"), { {"forward", QJsonObject{ {"dm", true} }} }), invalid);
+        QCOMPARE(refused(fwd::token(fromDm) + QStringLiteral("x"), { {"forward", QJsonObject{ {"dm", true}, {"messageId", "1"} }} }),
+                 invalid);
     }
 
     void usernamesAndBiosAreSealedAtRest() {

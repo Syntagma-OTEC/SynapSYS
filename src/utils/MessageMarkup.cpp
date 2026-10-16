@@ -1,6 +1,8 @@
 #include "MessageMarkup.h"
 #include "src/utils/TextSanitize.h"
 
+#include "src/model/Forward.h"
+
 #include <QRegularExpression>
 #include <QUrl>
 #include <algorithm>
@@ -64,8 +66,12 @@ namespace {
         return re;
     }
 
-    // Where the image tokens start, and every token from there on.
+    // Where the image tokens start, and every token from there on: after a
+    // reply's header, or a forward's, which takes its place (model/Forward.h).
     int imagesStart(const QString& text) {
+        int forwarded = 0;
+        if (synapsys::model::forward::header(text, &forwarded)) return forwarded;
+
         const QRegularExpressionMatch m = replyHeader().match(text);
         return m.hasMatch() ? static_cast<int>(m.capturedEnd(0)) : 0;
     }
@@ -134,6 +140,10 @@ namespace {
             "(?<![A-Za-z0-9._@<-])@([A-Za-z0-9](?:[A-Za-z0-9._-]{0,30}[A-Za-z0-9])?)"));
         return re;
     }
+}
+
+bool isForward(const QString& text) {
+    return synapsys::model::forward::header(text).has_value();
 }
 
 QString replyRef(const QString& text) {
@@ -395,7 +405,8 @@ QString withReply(const QString& ref, const QString& body, quint64 pingUserId) {
 }
 
 bool mentions(const QString& text, quint64 userId) {
-    if (userId == 0) return false;
+    // A forward's mentions were someone else's, somewhere else.
+    if (userId == 0 || isForward(text)) return false;
     return replyPing(text) == userId || mentionedUsers(body(text)).contains(userId);
 }
 

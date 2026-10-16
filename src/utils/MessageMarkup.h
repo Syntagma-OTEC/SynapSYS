@@ -20,6 +20,9 @@
  * A channel is `<#channelId>`, typed as "#" and its name, and shown by the
  * channel's current name, so it follows a rename.
  *
+ * A forward has a header of its own in the reply's place, saying where the
+ * copy that follows came from; see model/Forward.h.
+ *
  * Images follow the reply header, one `<img:...>` each, before the text. A
  * token carries everything needed to show the image without asking anyone:
  * the server's id for the encrypted blob, the key it is encrypted under,
@@ -159,6 +162,12 @@ namespace synapsys::utils::MessageMarkup {
 
     /** @brief Resolves a typed name to a user id, 0 if there is no such user. */
     using IdForName = std::function<quint64(const QString&)>;
+
+    /**
+     * @brief Whether a message is a forward: a copy of another, under a header saying where from (model/Forward.h).
+     * @param text The message text, markup included.
+     */
+    bool isForward(const QString& text);
 
     /**
      * @brief The reply reference at the start of a message.

@@ -34,7 +34,8 @@ namespace synapsys::utils {
      * @param myRoles Its roles.
      */
     inline PingOf pingOf(const QString& plaintext, const model::Message& message, quint64 me, const QVector<quint64>& myRoles) {
-        if (me == 0) return {};
+        // A forward pings nobody: its mentions were someone else's.
+        if (me == 0 || MessageMarkup::isForward(plaintext)) return {};
         if (MessageMarkup::replyPing(plaintext) == me) return { Ping::Reply, 0 };
         if (MessageMarkup::mentions(plaintext, me))    return { Ping::Mention, 0 };
 

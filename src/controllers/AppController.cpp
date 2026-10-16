@@ -28,6 +28,7 @@
 #include "src/network/NotifySettings.h"
 #include "src/network/BlockedUsers.h"
 #include "src/network/MemberNotes.h"
+#include "src/network/SavedMessages.h"
 #include "src/network/KnownAccounts.h"
 #include "src/network/LocalVault.h"
 #include "src/network/ReadStateStore.h"
@@ -262,6 +263,7 @@ void AppController::connectSignals() {
         network::FavouriteChannels::instance().open(session_->dmAccountId(), session_->dmMasterKey());
         network::NotifySettings::instance().open(session_->dmAccountId(), session_->dmMasterKey());
         network::MemberNotes::instance().open(session_->dmAccountId(), session_->dmMasterKey());
+        network::SavedMessages::instance().open(session_->dmAccountId(), session_->dmMasterKey());
     });
 
     // --- User management: straight passthrough, no branching to do ----------
@@ -482,6 +484,15 @@ void AppController::connectSignals() {
     blockController_ = new BlockController(uiController, messageController, socketManager, prompts_, this);
     threadController_->connectSignals();
 
+    savedController_ = new SavedController(uiController->chatPage(), uiController, channelController_, threadController_,
+                                           dmConversationController_, notificationController_, session_, prompts_, this);
+    savedController_->connectSignals();
+
+    forwardController_ = new ForwardController(uiController->chatPage(), uiController, channelController_, threadController_,
+                                               dmMessageController_, dmConversationController_, socketManager,
+                                               attachmentTransfer_, session_, prompts_, this);
+    forwardController_->connectSignals();
+
     channelViewersController_ = new ChannelViewersController(ui, messageController, socketManager, session_,
                                                              threadController_, this);
     channelViewersController_->connectSignals();
@@ -631,6 +642,7 @@ void AppController::disconnectFromServer() {
     network::FavouriteChannels::instance().close();
     network::NotifySettings::instance().close();
     network::MemberNotes::instance().close();
+    network::SavedMessages::instance().close();
     network::BlockedUsers::instance().clear();
     uiController->getMessageModel()->clear();
 

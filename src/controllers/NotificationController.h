@@ -76,7 +76,13 @@ namespace synapsys::controller {
         /** @brief Somebody asks when this account is free, in a scheduling channel's poll it has not answered. */
         void onPollReminder(const QString& channelId, const QString& title, const QString& askedBy);
 
+        /** @brief A reminder this account set on a saved message came due. */
+        void onSavedReminder(const QString& author, const QString& words);
+
     signals:
+        /** @brief A saved message's reminder was clicked: the inbox's Saved page. */
+        void openSavedRequested();
+
         /** @brief A channel message pinged the account (a mention, a reply, a role, everyone) while not in view. */
         void pinged();
 

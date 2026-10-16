@@ -5,6 +5,7 @@
  */
 
 #include "InboxPanel.h"
+#include "SavedPanel.h"
 
 #include "src/theme/ThemeColors.h"
 #include "src/theme/WallpaperSurface.h"
@@ -230,9 +231,41 @@ InboxPanel::InboxPanel(QWidget* parent) : QWidget(parent) {
     top->addWidget(close_);
     column->addLayout(top);
 
-    heading_ = synapsys::ui::plainLabel(new QLabel(this));
-    heading_->setObjectName(QStringLiteral("inboxHeading"));
-    column->addWidget(heading_);
+    // Mentions and Saved, one page at a time.
+    auto* tabs = new QHBoxLayout;
+    tabs->setSpacing(4);
+    tabs_ = new QButtonGroup(this);
+    tabs_->setExclusive(true);
+    for (Tab t : { Tab::Mentions, Tab::Saved }) {
+        auto* tab = new QPushButton(this);
+        tab->setObjectName(QStringLiteral("inboxTab"));
+        tab->setProperty("class", "chip");
+        tab->setCheckable(true);
+        tab->setCursor(Qt::PointingHandCursor);
+        tabs_->addButton(tab, static_cast<int>(t));
+        tabs->addWidget(tab);
+    }
+    tabs->addStretch(1);
+    column->addLayout(tabs);
+
+    pages_ = new QStackedWidget(this);
+    pages_->setObjectName(QStringLiteral("inboxPages"));
+    auto* mentions = new QWidget(pages_);
+    mentions->setObjectName(QStringLiteral("inboxMentions"));
+    auto* mentionsColumn = new QVBoxLayout(mentions);
+    mentionsColumn->setContentsMargins(0, 0, 0, 0);
+    mentionsColumn->setSpacing(8);
+    saved_ = new SavedPanel(pages_);
+    pages_->addWidget(mentions);
+    pages_->addWidget(saved_);
+    column->addWidget(pages_, 1);
+
+    connect(tabs_, &QButtonGroup::idToggled, this, [this](int id, bool on) {
+        if (!on) return;
+        pages_->setCurrentIndex(id);
+        markRead_->setVisible(id == static_cast<int>(Tab::Mentions));
+        emit tabChanged();
+    });
 
     // Which pings: one at a time.
     // Wrapping onto a second line in a narrow column rather than cut off.
@@ -240,17 +273,17 @@ InboxPanel::InboxPanel(QWidget* parent) : QWidget(parent) {
     chips_ = new QButtonGroup(this);
     chips_->setExclusive(true);
     for (Filter f : { Filter::All, Filter::You, Filter::Roles, Filter::Everyone }) {
-        auto* chip = new QPushButton(this);
+        auto* chip = new QPushButton(mentions);
         chip->setProperty("class", "chip");
         chip->setCheckable(true);
         chip->setCursor(Qt::PointingHandCursor);
         chips_->addButton(chip, static_cast<int>(f));
         chips->addWidget(chip);
     }
-    column->addLayout(chips);
+    mentionsColumn->addLayout(chips);
     connect(chips_, &QButtonGroup::idToggled, this, [this](int, bool on) { if (on) emit filterChanged(); });
 
-    stack_ = new QStackedWidget(this);
+    stack_ = new QStackedWidget(mentions);
     stack_->setObjectName(QStringLiteral("inboxPages"));
     list_ = new QListWidget(stack_);
     list_->setObjectName(QStringLiteral("inboxCards"));
@@ -271,12 +304,12 @@ InboxPanel::InboxPanel(QWidget* parent) : QWidget(parent) {
 
     stack_->addWidget(list_);
     stack_->addWidget(message_);
-    column->addWidget(stack_, 1);
+    mentionsColumn->addWidget(stack_, 1);
 
-    footnote_ = synapsys::ui::plainLabel(new QLabel(this));
+    footnote_ = synapsys::ui::plainLabel(new QLabel(mentions));
     footnote_->setObjectName(QStringLiteral("memberNote"));
     footnote_->setWordWrap(true);
-    column->addWidget(footnote_);
+    mentionsColumn->addWidget(footnote_);
 
     spinner_ = new BusyOverlay(stack_, BusyOverlay::Backdrop::Panel);
 
@@ -290,7 +323,22 @@ InboxPanel::InboxPanel(QWidget* parent) : QWidget(parent) {
     });
 
     chips_->button(static_cast<int>(Filter::You))->setChecked(true);
+    tabs_->button(static_cast<int>(Tab::Mentions))->setChecked(true);
     retranslate();
+}
+
+InboxPanel::Tab InboxPanel::tab() const {
+    return tabs_->checkedId() == static_cast<int>(Tab::Saved) ? Tab::Saved : Tab::Mentions;
+}
+
+void InboxPanel::setTab(Tab tab) {
+    if (QAbstractButton* button = tabs_->button(static_cast<int>(tab))) button->setChecked(true);
+}
+
+void InboxPanel::setSavedCount(int count) {
+    savedCount_ = std::max(0, count);
+    tabs_->button(static_cast<int>(Tab::Saved))->setText(savedCount_ > 0 ? text("tab.savedCount").arg(savedCount_)
+                                                                          : text("tab.saved"));
 }
 
 InboxPanel::Filter InboxPanel::filter() const {
@@ -306,7 +354,8 @@ void InboxPanel::setFilter(Filter filter) {
 
 void InboxPanel::setNewCount(int count) {
     newCount_ = std::max(0, count);
-    heading_->setText(newCount_ > 0 ? text("label.mentionsNew").arg(newCount_) : text("label.mentions"));
+    tabs_->button(static_cast<int>(Tab::Mentions))->setText(newCount_ > 0 ? text("label.mentionsNew").arg(newCount_)
+                                                                            : text("label.mentions"));
 }
 
 void InboxPanel::setLoading() {
@@ -361,6 +410,7 @@ void InboxPanel::retranslate() {
     for (int i = 0; i < 4; ++i) chips_->button(i)->setText(text(chips[i]));
     footnote_->setText(text("label.inboxFootnote"));
     setNewCount(newCount_);
+    setSavedCount(savedCount_);
 }
 
 void InboxPanel::changeEvent(QEvent* event) {

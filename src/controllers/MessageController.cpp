@@ -348,6 +348,7 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
         {"BLOCK_LIMIT",        "messageBox.blockLimit.error"},
         {"CHANNEL_LOCKED",     "messageBox.channelLocked.error"},
         {"SLOW_MODE",          "messageBox.slowMode.error"},
+        {"FORWARD_INVALID",    "messageBox.forwardInvalid.error"},
         {"INVITES_PAUSED",     "messageBox.invitesPaused.error"},
         {"CANNOT_TIME_OUT_ADMIN", "messageBox.cannotTimeOutAdmin.error"},
         {"NOT_TIMED_OUT",      "messageBox.notTimedOut.error"},

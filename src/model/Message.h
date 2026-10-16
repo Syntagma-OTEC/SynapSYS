@@ -6,11 +6,12 @@
 
 #pragma once
 
+#include "Forward.h"
+
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QJsonDocument>
 #include <QDateTime>
-#include <QSet>
 #include <QVector>
 
 namespace synapsys::model {
@@ -52,15 +53,6 @@ namespace synapsys::model {
          */
         static constexpr quint64 kReflexAuthorId = 3;
 
-        /** @brief Most role mentions read of one message: no server has more roles. */
-        static constexpr int kMaxReadMentionRoles = 250;
-
-        /** @brief Most kinds of reaction read of one message. */
-        static constexpr int kMaxReadReactionKinds = 100;
-
-        /** @brief Most people read for one reaction; far past any real one. */
-        static constexpr int kMaxReadReactors = 10000;
-
         /** @brief Constructs an empty message. */
         Message() {}
 
@@ -73,7 +65,7 @@ namespace synapsys::model {
          * The timestamp is set to now.
          */
         Message(const QString& username, const QString& content, QString channelId = "")
-            : username_(username), content_(content), timestamp_(QDateTime::currentDateTime()), channelId_(channelId){}
+            : username_(username), content_(content), timestamp_(QDateTime::currentDateTimeUtc()), channelId_(channelId){}
 
         /**
          * @brief Constructs a Message with a specific timestamp.
@@ -212,6 +204,15 @@ namespace synapsys::model {
         /** @return Whether it is a notice the server wrote, with no text of its own. */
         bool isNotice() const { return kind_ == QLatin1String("pin"); }
 
+        /**
+         * @brief Where a forward came from, as the server checked it (model/Forward.h).
+         * @return The stamp; empty for a message that is not a forward.
+         */
+        const QJsonObject& forward() const { return forward_; }
+
+        /** @brief Stamps it as a forward; see forward(). */
+        void setForward(const QJsonObject& stamp) { forward_ = stamp; }
+
         /** @return A card's state as the server sent it for whoever asked; empty for anything else. */
         const QJsonObject& card() const { return card_; }
 
@@ -331,6 +332,7 @@ namespace synapsys::model {
                 obj["target"] = target_;
             }
             if (!card_.isEmpty()) obj["card"] = card_;
+            if (!forward_.isEmpty()) obj["forward"] = forward_;
             if (!reflexId_.isEmpty())
                 obj["reflex"] = QJsonObject{ {"id", reflexId_}, {"name", personaName_}, {"picture", personaPicture_} };
             if (invokerId_ != 0)
@@ -391,16 +393,9 @@ namespace synapsys::model {
             msg.deleted_ = obj["deleted"].toBool(false);
             msg.mentionEveryone_ = obj["mentionEveryone"].toBool(false);
 
-            // Each id once, through a set, and no more than a server has
-            // roles: a list as long as a frame allows, compared each with
-            // all before it, would hang every login that loads the message.
-            QSet<quint64> seenRoles;
             for (const QJsonValue& v : obj["mentionRoles"].toArray()) {
-                if (msg.mentionRoles_.size() >= kMaxReadMentionRoles) break;
                 const quint64 id = v.toString().toULongLong();
-                if (id == 0 || seenRoles.contains(id)) continue;
-                seenRoles.insert(id);
-                msg.mentionRoles_.append(id);
+                if (id != 0 && !msg.mentionRoles_.contains(id)) msg.mentionRoles_.append(id);
             }
 
             if (obj.contains("editedAt"))
@@ -415,10 +410,11 @@ namespace synapsys::model {
 
             // A poll's or a form's state; a forum post's (model/Forum.h).
             if (obj["card"].isObject() && (msg.kind_ == QLatin1String("poll") || msg.kind_ == QLatin1String("form")
-                                           || msg.kind_ == QLatin1String("forum") || msg.kind_ == QLatin1String("rcard")))
+                                           || msg.kind_ == QLatin1String("forum")))
                 msg.card_ = obj["card"].toObject();
             if (const quint64 thread = obj["threadId"].toString().toULongLong(); thread != 0)
                 msg.threadId_ = QString::number(thread);
+            if (const auto from = forward::fromStamp(obj["forward"])) msg.forward_ = forward::stamp(*from);
 
             // Only on the author no account has: a person's message never passes for a reflex's.
             if (msg.userId_ == kReflexAuthorId && obj["reflex"].isObject()) {
@@ -438,18 +434,12 @@ namespace synapsys::model {
                 }
             }
 
-            // The same for reactions: each user once, through a set, and caps.
             for (const QJsonValue& v : obj["reactions"].toArray()) {
-                if (msg.reactions_.size() >= kMaxReadReactionKinds) break;
                 Reaction r;
                 r.key = v.toObject()["key"].toString();
-                QSet<quint64> seenUsers;
                 for (const QJsonValue& u : v.toObject()["users"].toArray()) {
-                    if (r.users.size() >= kMaxReadReactors) break;
                     const quint64 id = u.toString().toULongLong();
-                    if (id == 0 || seenUsers.contains(id)) continue;
-                    seenUsers.insert(id);
-                    r.users.append(id);
+                    if (id != 0 && !r.users.contains(id)) r.users.append(id);
                 }
                 if (!r.key.isEmpty() && !r.users.isEmpty()) msg.reactions_.append(r);
             }
@@ -463,7 +453,7 @@ namespace synapsys::model {
         QString toFormattedString() const {
             // One call: a name holding "%3" must not pull the content into its place.
             return QString("%1 - %2: %3")
-                    .arg(username_, timestamp_.toString("dd.MM.yyyy 'at' HH:mm"), content_);
+                    .arg(username_, timestamp_.toLocalTime().toString("dd.MM.yyyy 'at' HH:mm"), content_);
         }
 
     private:
@@ -523,6 +513,9 @@ namespace synapsys::model {
 
         /** @brief See reactions(). */
         QVector<Reaction> reactions_;
+
+        /** @brief See forward(). */
+        QJsonObject forward_;
 
         /** @brief See threadId(). */
         QString threadId_;

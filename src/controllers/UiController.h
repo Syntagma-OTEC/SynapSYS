@@ -403,6 +403,12 @@ namespace synapsys::controller {
          */
         void pinMessageRequested(const QString& messageId, bool pin);
 
+        /** @brief "Save message" or "Remove from saved" was picked on a message. */
+        void saveMessageRequested(const QModelIndex& index);
+
+        /** @brief "Forward" was picked on a message. */
+        void forwardMessageRequested(const QModelIndex& index);
+
         /**
          * @brief Something to react to a message with is to be chosen, from its context menu.
          * @param index The message.
@@ -643,6 +649,13 @@ namespace synapsys::controller {
         bool bulkModeActive_ = false;
 
         /** @brief A list of messages as bindMessageList() was given it. */
+    public:
+        /** @brief Which messages may be forwarded, as ForwardController decides; none until it says. */
+        void setForwardTest(std::function<bool(const QModelIndex&)> mayForward) { mayForward_ = std::move(mayForward); }
+
+    private:
+        std::function<bool(const QModelIndex&)> mayForward_;
+
         struct MessageList {
             UiMessageView*           view = nullptr;
             UiMessageModel*          model = nullptr;
