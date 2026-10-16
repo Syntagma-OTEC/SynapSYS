@@ -14,6 +14,7 @@
 #include <QVector>
 #include <QWidget>
 
+class QGridLayout;
 class QLabel;
 class QLineEdit;
 
@@ -37,6 +38,12 @@ public:
      * @param username The username; empty hides that rule.
      */
     void setUsername(const QString& username);
+
+    /**
+     * @brief Lays the rules out in columns, down each in turn, as beside a wide form.
+     * @param columns How many; 1 for one under the other, as it starts.
+     */
+    void setColumns(int columns);
 
     /**
      * @brief Takes the username from a field as it is typed, as registration does.
@@ -87,6 +94,9 @@ private:
 
     /** @brief The rules in the order they are shown; the last is the fields agreeing. */
     QVector<Row> rows_;
+
+    /** @brief The rules' grid: one column unless setColumns() says more. */
+    QGridLayout* grid_ = nullptr;
 
     /** @brief Checks again and repaints every mark. */
     void refresh();

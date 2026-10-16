@@ -752,6 +752,130 @@ Es ist ein anderes Konto, mit eigenen Schlüsseln. Fahre nur fort, wenn du weiß
     <context>
         <name>UserSettingsPage</name>
         <message>
+            <source>label.groupRecoveryHint</source>
+            <translation>deine Wege zurück, falls du das Passwort vergisst</translation>
+        </message>
+        <message>
+            <source>label.backupCodesRow</source>
+            <translation>Backup-Codes</translation>
+        </message>
+        <message>
+            <source>label.recoveryPhraseRow</source>
+            <translation>Wiederherstellungsphrase</translation>
+        </message>
+        <message>
+            <source>label.groupDangerZone</source>
+            <translation>Gefahrenzone</translation>
+        </message>
+        <message>
+            <source>label.deleteAccountRow</source>
+            <translation>Konto löschen</translation>
+        </message>
+        <message>
+            <source>label.aboutName</source>
+            <translation>SynapSYS Client %1</translation>
+        </message>
+        <message>
+            <source>label.aboutTagline</source>
+            <translation>Selbst gehosteter verschlüsselter Chat · Protokoll %1</translation>
+        </message>
+        <message>
+            <source>label.aboutLicense</source>
+            <translation>Copyright © 2026 Syntagma. Freie Software unter der GNU Affero General Public License, Version 3 oder neuer, &lt;b&gt;OHNE GEWÄHRLEISTUNG&lt;/b&gt;, soweit gesetzlich zulässig. Die vollständige Lizenz liegt als LICENSE bei dieser Anwendung und ist auf &lt;a href="https://www.gnu.org/licenses/agpl-3.0.html"&gt;gnu.org&lt;/a&gt; zu finden.</translation>
+        </message>
+        <message>
+            <source>button.sourceCode</source>
+            <translation>Quellcode</translation>
+        </message>
+        <message>
+            <source>label.groupThirdParty</source>
+            <translation>Komponenten von Dritten</translation>
+        </message>
+        <message>
+            <source>label.groupThirdPartyHint</source>
+            <translation>vollständige Texte in THIRD_PARTY_LICENSES.md</translation>
+        </message>
+        <message>
+            <source>label.qtLicense</source>
+            <translation>LGPL v3, dynamisch gelinkt und austauschbar</translation>
+        </message>
+        <message>
+            <source>label.sodiumLicense</source>
+            <translation>ISC-Lizenz</translation>
+        </message>
+        <message>
+            <source>label.plexLicense</source>
+            <translation>SIL Open Font License 1.1</translation>
+        </message>
+        <message>
+            <source>label.notifyEnabledHint</source>
+            <translation>Erwähnungen, Direktnachrichten und Erinnerungen erscheinen in der Ecke des Bildschirms.</translation>
+        </message>
+        <message>
+            <source>label.notifyEveryoneHint</source>
+            <translation>Aus: nur Erwähnungen von dir und deinen Rollen.</translation>
+        </message>
+        <message>
+            <source>label.notifyDirectMessagesHint</source>
+            <translation>Nie mit dem Text: Direktnachrichten bleiben Ende-zu-Ende-verschlüsselt.</translation>
+        </message>
+        <message>
+            <source>label.notifyShowTextHint</source>
+            <translation>Aus: nur wer wo geschrieben hat, nichts vom Text.</translation>
+        </message>
+        <message>
+            <source>label.groupDateTimeHint</source>
+            <translation>auf diesem Gerät gespeichert</translation>
+        </message>
+        <message>
+            <source>label.languageHint</source>
+            <translation>Die Wörter der App; Nachrichten bleiben, wie sie geschrieben wurden.</translation>
+        </message>
+        <message>
+            <source>label.groupAboutApp</source>
+            <translation>Diese App</translation>
+        </message>
+        <message>
+            <source>button.copyVersionInfo</source>
+            <translation>Versionsinfo kopieren</translation>
+        </message>
+        <message>
+            <source>label.groupDirectMessages</source>
+            <translation>Direktnachrichten</translation>
+        </message>
+        <message>
+            <source>label.dmMailboxHint</source>
+            <translation>Aus: Man kann dir nur schreiben, solange du online bist.</translation>
+        </message>
+        <message>
+            <source>label.introProfile</source>
+            <translation>Wie andere dich auf diesem Server sehen. Die Karte zeigt es, während du tippst.</translation>
+        </message>
+        <message>
+            <source>label.introSecurity</source>
+            <translation>Dein Passwort und die Wege zurück in dein Konto.</translation>
+        </message>
+        <message>
+            <source>label.introPrivacy</source>
+            <translation>Wer dich erreichen kann, und wen du blockiert hast.</translation>
+        </message>
+        <message>
+            <source>label.introDisplay</source>
+            <translation>Wie die App auf diesem Gerät aussieht: Design, Größe, Dichte und Bewegung.</translation>
+        </message>
+        <message>
+            <source>label.introChat</source>
+            <translation>Wie Links, Datum und Uhrzeit auf diesem Gerät erscheinen.</translation>
+        </message>
+        <message>
+            <source>label.introNotifications</source>
+            <translation>Was dich erreicht, während das Fenster im Hintergrund ist. Auf diesem Gerät gespeichert.</translation>
+        </message>
+        <message>
+            <source>label.introAbout</source>
+            <translation>Die Version, die Lizenz und die Teile, aus denen diese App besteht.</translation>
+        </message>
+        <message>
             <source>label.tabDisplay</source>
             <translation>Anzeige</translation>
         </message>
@@ -785,7 +909,7 @@ Es ist ein anderes Konto, mit eigenen Schlüsseln. Fahre nur fort, wenn du weiß
         </message>
         <message>
             <source>label.regenerateRecoveryPhraseButton</source>
-            <translation>Wiederherstellungsphrase ersetzen</translation>
+            <translation>Phrase ersetzen…</translation>
         </message>
         <message>
             <source>label.regenerateRecoveryPhraseConfirmTitle</source>
@@ -817,11 +941,11 @@ Es ist ein anderes Konto, mit eigenen Schlüsseln. Fahre nur fort, wenn du weiß
         </message>
         <message>
             <source>label.confirmPasswordInput</source>
-            <translation>Neues Passwort bestätigen:</translation>
+            <translation>Neues Passwort bestätigen</translation>
         </message>
         <message>
             <source>label.currentPasswordInput</source>
-            <translation>Aktuelles Passwort:</translation>
+            <translation>Aktuelles Passwort</translation>
         </message>
         <message>
             <source>label.imagesFilter</source>
@@ -841,15 +965,15 @@ Es ist ein anderes Konto, mit eigenen Schlüsseln. Fahre nur fort, wenn du weiß
         </message>
         <message>
             <source>label.newPasswordInput</source>
-            <translation>Neues Passwort:</translation>
+            <translation>Neues Passwort</translation>
         </message>
         <message>
             <source>label.profilePictureLabel</source>
-            <translation>Profilbild:</translation>
+            <translation>Profilbild</translation>
         </message>
         <message>
             <source>label.regenerateBackupCodesButton</source>
-            <translation>Neue Backup-Codes erzeugen</translation>
+            <translation>Neue Codes erzeugen</translation>
         </message>
         <message>
             <source>label.regenerateBackupCodesConfirmBody</source>
@@ -883,11 +1007,11 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         </message>
         <message>
             <source>label.uploadImageButton</source>
-            <translation>Bild hochladen...</translation>
+            <translation>Ändern…</translation>
         </message>
         <message>
             <source>label.usernameInput</source>
-            <translation>Benutzername:</translation>
+            <translation>Benutzername</translation>
         </message>
         <message>
             <source>label.validationFailedTitle</source>
@@ -895,15 +1019,15 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         </message>
         <message>
             <source>label.bannerLabel</source>
-            <translation>Banner:</translation>
+            <translation>Banner</translation>
         </message>
         <message>
             <source>label.changeBannerButton</source>
-            <translation>Banner ändern</translation>
+            <translation>Ändern…</translation>
         </message>
         <message>
             <source>label.removeBannerButton</source>
-            <translation>Banner entfernen</translation>
+            <translation>Entfernen</translation>
         </message>
         <message>
             <source>label.selectBannerTitle</source>
@@ -911,7 +1035,7 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         </message>
         <message>
             <source>label.bioLabel</source>
-            <translation>Bio:</translation>
+            <translation>Bio</translation>
         </message>
         <message>
             <source>placeholder.bio</source>
@@ -1007,11 +1131,11 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         </message>
         <message>
             <source>label.chooseWallpaperButton</source>
-            <translation>Hintergrundbild wählen</translation>
+            <translation>Auswählen…</translation>
         </message>
         <message>
             <source>label.removeWallpaperButton</source>
-            <translation>Hintergrundbild entfernen</translation>
+            <translation>Entfernen</translation>
         </message>
         <message>
             <source>label.selectWallpaperTitle</source>
@@ -1063,7 +1187,7 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         </message>
         <message>
             <source>label.customStatus</source>
-            <translation>Status:</translation>
+            <translation>Status</translation>
         </message>
         <message>
             <source>placeholder.customStatus</source>
@@ -1071,11 +1195,11 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         </message>
         <message>
             <source>label.navUserSettings</source>
-            <translation>Benutzereinstellungen</translation>
+            <translation>Konto</translation>
         </message>
         <message>
             <source>label.navAppSettings</source>
-            <translation>App-Einstellungen</translation>
+            <translation>App</translation>
         </message>
         <message>
             <source>button.navDisconnect</source>
@@ -4264,6 +4388,42 @@ In deiner E-Mail-App öffnen?</translation>
     </context>
     <context>
         <name>ServerSettingsPage</name>
+        <message>
+            <source>label.navGroupPeople</source>
+            <translation>Personen</translation>
+        </message>
+        <message>
+            <source>label.navGroupChannels</source>
+            <translation>Kanäle</translation>
+        </message>
+        <message>
+            <source>label.navGroupAutomation</source>
+            <translation>Automatik</translation>
+        </message>
+        <message>
+            <source>label.navGroupSafety</source>
+            <translation>Sicherheit</translation>
+        </message>
+        <message>
+            <source>label.navGroupServer</source>
+            <translation>Server</translation>
+        </message>
+        <message>
+            <source>label.introMembers</source>
+            <translation>Alle auf diesem Server. Wähle jemanden, um seine Rollen zu sehen und was du tun kannst.</translation>
+        </message>
+        <message>
+            <source>label.introRoles</source>
+            <translation>Was jede Rolle darf. Mitglieder bekommen alle Berechtigungen all ihrer Rollen; Administrator darf alles.</translation>
+        </message>
+        <message>
+            <source>label.introChannels</source>
+            <translation>Kategorien und Kanäle, ihre Reihenfolge und wer in jedem was darf.</translation>
+        </message>
+        <message>
+            <source>label.introAuditLog</source>
+            <translation>Wer was auf diesem Server geändert hat, das Neueste zuerst. Nur wer das Audit-Log sehen darf, sieht es.</translation>
+        </message>
         <message>
             <source>label.navAuditLog</source>
             <translation>Audit-Log</translation>
@@ -8483,7 +8643,7 @@ In deiner E-Mail-App öffnen?</translation>
         </message>
         <message>
             <source>label.templateChannels</source>
-            <translation>KANÄLE</translation>
+            <translation>Kanäle</translation>
         </message>
         <message>
             <source>label.templateChannelsHint</source>
@@ -13434,6 +13594,10 @@ Erreicht unter %2</translation>
     <context>
         <name>SettingsPage</name>
         <message>
+            <source>placeholder.searchSettings</source>
+            <translation>Einstellungen durchsuchen</translation>
+        </message>
+        <message>
             <source>tooltip.showSections</source>
             <translation>Bereiche</translation>
         </message>
@@ -13483,10 +13647,6 @@ Erreicht unter %2</translation>
         <message>
             <source>label.densityCompactText</source>
             <translation>Keine Profilbilder; Zeit und Name in derselben Zeile wie der Text. Eingebettetes erscheint weiterhin darunter.</translation>
-        </message>
-        <message>
-            <source>label.displayPreview</source>
-            <translation>Vorschau · ändert sich mit deinen Einstellungen</translation>
         </message>
         <message>
             <source>label.previewFirst</source>
@@ -14329,6 +14489,21 @@ Erreicht unter %2</translation>
         <message>
             <source>label.savedFootnote</source>
             <translation>Bis zu 500, auf diesem Gerät gespeichert und versiegelt wie Lieblings-GIFs. Eine Kopie des Textes bleibt erhalten, sodass eine gespeicherte Direktnachricht auch dann lesbar ist, wenn ihr Verlauf weg ist. Eine Erinnerung, die fällig wurde, während die App geschlossen war, erscheint einmal beim nächsten Start.</translation>
+        </message>
+    </context>
+    <context>
+        <name>SettingsCard</name>
+        <message>
+            <source>label.unsavedChanges</source>
+            <translation>Du hast ungespeicherte Änderungen.</translation>
+        </message>
+        <message>
+            <source>button.discard</source>
+            <translation>Verwerfen</translation>
+        </message>
+        <message>
+            <source>button.saveChanges</source>
+            <translation>Änderungen speichern</translation>
         </message>
     </context>
 </TS>

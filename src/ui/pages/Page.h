@@ -152,6 +152,20 @@ namespace synapsys::ui {
         /** @return The panel down the left side that holds the navigation, for a page that folds it away. */
         QWidget* navigationPanel() const { return side_; }
 
+        /**
+         * @brief Draws the page as two panels on the window's ground, the list and the main part, as settings are.
+         *
+         * Each panel is rounded and 8 px from the window's edges and from the other; the title sits closer to
+         * the line under it, which the sections carry.
+         */
+        void setPanelFrame();
+
+        /**
+         * @brief Shows the title over the body, or keeps it only as the page's name, as when the body has its own.
+         * @param shown false to hide it; title() still says it.
+         */
+        void setTitleShown(bool shown);
+
     private:
         /** @brief Re-reads the close button's tooltip and its key hint. */
         void retranslateFrame();
@@ -185,6 +199,12 @@ namespace synapsys::ui {
 
         /** @brief See setFullWidth(). */
         bool fullWidth_ = false;
+
+        /** @brief See setPanelFrame(). */
+        bool panelFrame_ = false;
+
+        /** @brief See setTitleShown(). */
+        bool titleShown_ = true;
 
         /** @brief The heading, and the row it is in with a button before it, if any. */
         QLabel* title_ = nullptr;

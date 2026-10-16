@@ -2523,6 +2523,7 @@ QFrame#formQuestionEditor QLabel#rulesNumber {
     background-color: @accent@;
     color: @selected-text@;
     border-radius: 13px;
+    font-size: 12px;
     font-weight: 700;
 }
 
@@ -2809,6 +2810,281 @@ QPushButton[class="navItem"]:focus {
 
 QPushButton[class="navItem"][destructive="true"] {
     color: @danger@;
+}
+
+/* =====================
+   Settings: the panel frame
+   ===================== */
+/* Two panels on the window's ground: the list, and the section shown. */
+QWidget#page[panelFrame="true"] QWidget#pageSide,
+QWidget#page[panelFrame="true"] QWidget#pageMain {
+    background-color: @bg-panel@;
+    border: 1px solid @border@;
+    border-radius: 10px;
+}
+
+/* Containers inside the panels show the panel; anything with a look of its own keeps it. */
+*[panelFrame="true"] .QWidget,
+*[panelFrame="true"] .QFrame,
+*[panelFrame="true"] .QLabel,
+*[panelFrame="true"] .QScrollArea,
+*[panelFrame="true"] .QStackedWidget,
+*[panelFrame="true"] .QGroupBox,
+*[panelFrame="true"] .QCheckBox,
+*[panelFrame="true"] .QRadioButton {
+    background-color: transparent;
+}
+
+/* The main panel's own parts show the panel. */
+QWidget#page[panelFrame="true"] QWidget#pageColumn,
+QWidget#page[panelFrame="true"] QWidget#pageBody,
+QWidget#page[panelFrame="true"] QScrollArea#pageSection,
+QWidget#page[panelFrame="true"] QScrollArea#pageSection > QWidget#qt_scrollarea_viewport {
+    background-color: transparent;
+}
+
+QWidget#page[panelFrame="true"] QLabel#pageTitle {
+    font-size: 20px;
+    font-weight: 600;
+}
+
+QLabel#navTitle {
+    color: @text-bright@;
+    font-size: 14px;
+    font-weight: 600;
+    padding: 2px 10px 6px 10px;
+}
+
+QWidget#page[panelFrame="true"] QLabel#navHeading {
+    color: @text-faint@;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.6px;
+    padding: 4px 10px 4px 10px;
+}
+
+QWidget#page[panelFrame="true"] QPushButton[class="navItem"] {
+    min-height: 36px;
+    max-height: 36px;
+    padding: 0 10px;
+    border-radius: 6px;
+    color: @text-primary@;
+    font-size: 15px;
+    font-weight: 400;
+}
+
+QWidget#page[panelFrame="true"] QPushButton[class="navItem"]:hover {
+    background-color: @hover-surface@;
+    color: @text-bright@;
+}
+
+/* The section shown: the accent down its left edge. */
+QWidget#page[panelFrame="true"] QPushButton[class="navItem"]:checked {
+    background-color: @border@;
+    color: @text-bright@;
+    border-left: 3px solid @accent@;
+    border-top-left-radius: 2px;
+    border-bottom-left-radius: 2px;
+    padding-left: 7px;
+}
+
+QWidget#page[panelFrame="true"] QPushButton[class="navItem"][destructive="true"] {
+    color: @danger@;
+}
+
+QLineEdit#navSearch {
+    background-color: @bg-elevated@;
+    border: 1px solid @border-hover@;
+    border-radius: 7px;
+    padding: 0 8px;
+    font-size: 14px;
+}
+
+QLineEdit#navSearch:focus {
+    border: 1px solid @accent@;
+    padding: 0 8px;
+}
+
+QLabel#settingsHeading {
+    color: @text-bright@;
+    font-size: 24px;
+    font-weight: 600;
+}
+
+QLabel#settingsIntro {
+    color: @text-muted@;
+    font-size: 14px;
+}
+
+/* =====================
+   Settings cards
+   ===================== */
+QFrame#settingsCard {
+    background-color: @bg-elevated@;
+    border: 1px solid @border@;
+    border-radius: 10px;
+}
+
+QFrame#settingsCard[danger="true"] {
+    border-color: @accent@;
+}
+
+/* Everything that lies on a card shows the card. */
+QWidget#settingsCardHead,
+QWidget#settingsRow,
+QWidget[settingsBlock="true"],
+QFrame#settingsCard QLabel,
+QFrame#settingsCard QCheckBox,
+QFrame#settingsCard QRadioButton,
+QFrame#settingsCard QGroupBox {
+    background: transparent;
+    border: none;
+}
+
+/* A line over every row; the first under the heading a little stronger. */
+QFrame#settingsCard QWidget#settingsRow,
+QFrame#settingsCard QWidget[settingsBlock="true"][ruled="true"] {
+    border-top: 1px solid @hover-surface@;
+}
+
+QFrame#settingsCard QWidget[first="true"] {
+    border-top: 1px solid @border@;
+}
+
+QFrame#settingsCard QLabel#settingsCardTitle {
+    color: @text-bright@;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+QFrame#settingsCard QLabel#settingsRowHint {
+    color: @text-muted@;
+    font-size: 13px;
+}
+
+QFrame#settingsCard QLabel#settingsCardHint,
+QFrame#settingsCard QLabel#settingsCardNote {
+    color: @text-faint@;
+    font-size: 13px;
+    font-weight: 400;
+}
+
+QFrame#settingsCard QLabel#settingsRowName,
+QFrame#settingsCard QLabel#settingsFieldName {
+    color: @text-bright@;
+    font-size: 15px;
+}
+
+QFrame#settingsCard QLabel#settingsRowName:disabled,
+QFrame#settingsCard QLabel#settingsRowHint:disabled {
+    color: @text-disabled@;
+}
+
+/* Fields on a card sit a step darker than it, 32 px tall. */
+QFrame#settingsCard QLineEdit,
+QFrame#settingsCard QPlainTextEdit,
+QFrame#settingsCard QComboBox {
+    background-color: @bg-base@;
+    border: 1px solid @border-hover@;
+    border-radius: 7px;
+    font-size: 14px;
+}
+
+QFrame#settingsCard QComboBox {
+    min-height: 34px;
+    padding: 0 10px;
+}
+
+QFrame#settingsCard QLineEdit {
+    padding: 8px 10px;
+}
+
+QFrame#settingsCard QLineEdit:focus {
+    border: 1px solid @accent@;
+    padding: 8px 10px;
+}
+
+QFrame#settingsCard QPlainTextEdit:focus {
+    border: 1px solid @accent@;
+}
+
+QFrame#saveBar {
+    background-color: @bg-base@;
+    border: 1px solid @border-hover@;
+    border-radius: 10px;
+}
+
+QLabel#saveBarText {
+    background: transparent;
+    color: @text-primary@;
+    font-size: 14px;
+}
+
+/* A small capital heading over a column beside the cards, as Your card or Preview. */
+QLabel#settingsSideHeading {
+    color: @text-bright@;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+QFrame#settingsCard QLabel#settingsThumb {
+    background-color: @bg-base@;
+    border-radius: 6px;
+}
+
+/* A card's buttons: 32 px, the board's type size, as wide as their words. */
+QFrame#settingsCard QPushButton[class="primary"],
+QFrame#settingsCard QPushButton[class="secondary"],
+QFrame#settingsCard QPushButton[class="destructive"] {
+    min-height: 34px;
+    max-height: 34px;
+    padding: 0 16px;
+    font-size: 14px;
+    border-radius: 7px;
+}
+
+/* The password rules on a card are in the hint's size. */
+QFrame#settingsCard PasswordChecklist QLabel {
+    font-size: 13px;
+}
+
+/* Cozy or compact: the title over a smaller muted line. */
+QFrame#settingsCard QPushButton#densityCard QLabel#densityTitle {
+    color: @text-bright@;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+QFrame#settingsCard QPushButton#densityCard QLabel#memberNote {
+    color: @text-muted@;
+    font-size: 13px;
+}
+
+QFrame#settingsCard QPushButton#densityCard {
+    background-color: @bg-base@;
+    border: 1px solid @border-hover@;
+}
+
+QFrame#settingsCard QPushButton#densityCard:checked {
+    background-color: @bg-base@;
+    border: 2px solid @accent@;
+}
+
+/* Older notes inside a card read as the card's hints. */
+QFrame#settingsCard QLabel#memberNote {
+    color: @text-muted@;
+    font-size: 13px;
+}
+
+QFrame#settingsCard QLabel#displayPreview {
+    color: @text-muted@;
+    font-size: 14px;
+}
+
+/* What a settings search found, lit up for a moment. */
+*[searchFound="true"] {
+    background-color: @hover-surface@;
+    border-radius: 4px;
 }
 
 /* What is wrong with the field above it. */

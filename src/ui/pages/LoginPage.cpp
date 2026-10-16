@@ -249,7 +249,8 @@ void LoginPage::openServers(bool open) {
 
     serversOpen_ = open;
     if (!open) {
-        ui_->serverRail->hide();
+        // Only the folded rail goes away; beside the cards it stays, whatever was clicked in it.
+        if (serversFolded_) ui_->serverRail->hide();
         shade_->hide();
         return;
     }

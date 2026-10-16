@@ -1,4 +1,5 @@
 #include "DisplayOptions.h"
+#include "src/ui/pages/SettingsCard.h"
 
 #include "src/theme/DisplayPrefs.h"
 #include "src/theme/ThemeColors.h"
@@ -123,6 +124,12 @@ namespace synapsys::ui {
     };
 
     namespace {
+        /** @brief A scale row's parts at its right end: the slider, the value, the range. */
+        constexpr int kSliderWidth = 200;
+        constexpr int kSliderLeast = 110;
+        constexpr int kValueWidth = 48;
+        constexpr int kRangeWidth = 76;
+
         /** @return A checkable card with a title over a line that says what it does. */
         QPushButton* densityCard(QLabel*& title, QLabel*& text, QWidget* parent) {
             auto* card = new QPushButton(parent);
@@ -142,8 +149,12 @@ namespace synapsys::ui {
             for (QLabel* l : { title, text }) {
                 l->setTextFormat(Qt::PlainText);
                 l->setAttribute(Qt::WA_TransparentForMouseEvents, true);
+                l->setAlignment(Qt::AlignLeft | Qt::AlignTop);
                 v->addWidget(l);
             }
+
+            // Both cards are as tall as the taller one; the words stay at the top of each.
+            v->addStretch(1);
             return card;
         }
 
@@ -166,25 +177,27 @@ namespace synapsys::ui {
         outer->setSpacing(12);
 
         // Scale: the whole app, after a restart, and the text alone, at once.
-        scaleGroup_ = new QGroupBox(this);
-        auto* scale = new QVBoxLayout(scaleGroup_);
-        scale->setSpacing(8);
-        const auto sliderRow = [this, scale](QLabel*& label, QSlider*& slider, QLabel*& value, QLabel*& range, int least, int most) {
-            auto* row = new QHBoxLayout;
-            row->setSpacing(12);
-            label = new QLabel(scaleGroup_);
-            label->setMinimumWidth(110);
-            slider = percentSlider(least, most, scaleGroup_);
-            value = new QLabel(scaleGroup_);
-            value->setMinimumWidth(QFontMetrics(value->font()).horizontalAdvance(QStringLiteral("200 %")) + 8);
-            range = new QLabel(QStringLiteral("%1 – %2 %").arg(least).arg(most), scaleGroup_);
-            range->setObjectName(QStringLiteral("memberNote"));
-            label->setBuddy(slider);
-            row->addWidget(label);
-            row->addWidget(slider, 1);
-            row->addWidget(value);
-            row->addWidget(range);
-            scale->addLayout(row);
+        scaleGroup_ = new SettingsCard(this);
+        const auto sliderRow = [this](SettingsRow*& row, QSlider*& slider, QLabel*& value, QLabel*& range, int least, int most) {
+            // The slider, its value and its range as one control at the row's right end.
+            auto* control = new QWidget(scaleGroup_);
+            auto* h = new QHBoxLayout(control);
+            h->setContentsMargins(0, 0, 0, 0);
+            h->setSpacing(14);
+            slider = percentSlider(least, most, control);
+            slider->setMinimumWidth(kSliderLeast);
+            slider->setMaximumWidth(kSliderWidth);
+            value = new QLabel(control);
+            value->setObjectName(QStringLiteral("settingsValue"));
+            value->setFixedWidth(kValueWidth);
+            value->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+            range = new QLabel(QStringLiteral("%1 – %2 %").arg(least).arg(most), control);
+            range->setObjectName(QStringLiteral("settingsRowHint"));
+            range->setFixedWidth(kRangeWidth);
+            h->addWidget(slider);
+            h->addWidget(value);
+            h->addWidget(range);
+            row = scaleGroup_->addRow(control);
         };
         sliderRow(appLabel_, appSlider_, appValue_, appRange_, DisplayPrefs::kMinAppScale, DisplayPrefs::kMaxAppScale);
         sliderRow(textLabel_, textSlider_, textValue_, textRange_, DisplayPrefs::kMinTextScale, DisplayPrefs::kMaxTextScale);
@@ -192,29 +205,14 @@ namespace synapsys::ui {
         textSlider_->setValue(prefs.textScale());
 
         // A new app scale waits for the next start; the button gives it one now.
-        restartRow_ = new QWidget(scaleGroup_);
-        restartRow_->setObjectName(QStringLiteral("displayRestartRow"));
-        auto* restart = new QHBoxLayout(restartRow_);
-        restart->setContentsMargins(0, 0, 0, 0);
-        restartNote_ = new QLabel(restartRow_);
-        restartNote_->setObjectName(QStringLiteral("memberNote"));
-        restart_ = new QPushButton(restartRow_);
+        restart_ = new QPushButton(scaleGroup_);
         restart_->setProperty("class", "secondary");
-        restart->addWidget(restartNote_);
-        restart->addWidget(restart_);
-        restart->addStretch(1);
-        scale->addWidget(restartRow_);
-
-        scaleNote_ = new QLabel(scaleGroup_);
-        scaleNote_->setObjectName(QStringLiteral("memberNote"));
-        scaleNote_->setWordWrap(true);
-        scale->addWidget(scaleNote_);
+        restartRow_ = scaleGroup_->addRow(restart_);
+        scaleNote_ = scaleGroup_->addNote(QString());
         outer->addWidget(scaleGroup_);
 
-        // Messages: cozy or compact, and how they will look.
-        messagesGroup_ = new QGroupBox(this);
-        auto* messages = new QVBoxLayout(messagesGroup_);
-        messages->setSpacing(10);
+        // Messages: cozy or compact, then reduce motion.
+        messagesGroup_ = new SettingsCard(this);
         auto* cards = new QHBoxLayout;
         cards->setSpacing(10);
         cozy_ = densityCard(cozyTitle_, cozyText_, messagesGroup_);
@@ -225,32 +223,19 @@ namespace synapsys::ui {
             density->addButton(card);
             cards->addWidget(card);
         }
-        messages->addLayout(cards);
-        previewHeading_ = new QLabel(messagesGroup_);
-        previewHeading_->setObjectName(QStringLiteral("memberNote"));
-        messages->addWidget(previewHeading_);
-        preview_ = new DisplayPreview(messagesGroup_);
-        messages->addWidget(preview_);
-        outer->addWidget(messagesGroup_);
+        QWidget* cardsBlock = messagesGroup_->addBlock(cards);
+        cardsBlock->layout()->setContentsMargins(16, 12, 16, 12);
 
-        // Motion: pictures hold still, fades are off.
-        motionGroup_ = new QGroupBox(this);
-        auto* motion = new QHBoxLayout(motionGroup_);
-        motion->setSpacing(12);
-        auto* words = new QVBoxLayout;
-        words->setSpacing(3);
-        motionTitle_ = new QLabel(motionGroup_);
-        motionTitle_->setObjectName(QStringLiteral("densityTitle"));
-        motionText_ = new QLabel(motionGroup_);
-        motionText_->setObjectName(QStringLiteral("memberNote"));
-        motionText_->setWordWrap(true);
-        words->addWidget(motionTitle_);
-        words->addWidget(motionText_);
-        motion->addLayout(words, 1);
-        motion_ = new ToggleSwitch(motionGroup_);
+        // How messages will look, right under the choice that changes it.
+        preview_ = new DisplayPreview(messagesGroup_);
+        auto* previewRow = new QVBoxLayout;
+        previewRow->addWidget(preview_);
+        messagesGroup_->addBlock(previewRow, false)->layout()->setContentsMargins(16, 0, 16, 14);
+
+        motion_ = new ToggleSwitch(messagesGroup_);
         motion_->setChecked(prefs.reduceMotion());
-        motion->addWidget(motion_, 0, Qt::AlignVCenter);
-        outer->addWidget(motionGroup_);
+        motionRow_ = messagesGroup_->addRow(motion_);
+        outer->addWidget(messagesGroup_);
 
         // Each change is kept at once; the text size when the slider is let go, as resizing every font takes a moment.
         connect(appSlider_, &QSlider::valueChanged, this, [this](int value) {
@@ -307,7 +292,7 @@ namespace synapsys::ui {
         scaleGroup_->setTitle(tr("label.groupScale"));
         appLabel_->setText(tr("label.appScale"));
         textLabel_->setText(tr("label.textSize"));
-        restartNote_->setText(tr("label.appScaleRestart"));
+        restartRow_->setText(tr("label.appScaleRestart"));
         restart_->setText(tr("button.restartNow"));
         scaleNote_->setText(tr("label.scaleNote"));
 
@@ -316,13 +301,9 @@ namespace synapsys::ui {
         cozyText_->setText(tr("label.densityCozyText"));
         compactTitle_->setText(tr("label.densityCompact"));
         compactText_->setText(tr("label.densityCompactText"));
-        previewHeading_->setText(tr("label.displayPreview"));
         preview_->update();
 
-        motionGroup_->setTitle(tr("label.groupMotion"));
-        motionTitle_->setText(tr("label.reduceMotion"));
-        motionText_->setText(tr("label.reduceMotionText"));
-        motion_->setAccessibleName(tr("label.reduceMotion"));
+        motionRow_->setText(tr("label.reduceMotion"), tr("label.reduceMotionText"));
     }
 
 }

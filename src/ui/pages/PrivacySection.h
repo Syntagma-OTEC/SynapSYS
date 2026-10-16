@@ -17,6 +17,7 @@ class QPushButton;
 class QVBoxLayout;
 
 namespace synapsys::ui {
+    class SettingsCard;
 
     /**
      * @class PrivacySection
@@ -61,7 +62,7 @@ namespace synapsys::ui {
         Lookup lookup_;
         int shownLimit_;
 
-        QGroupBox* blockedGroup_ = nullptr;
+        SettingsCard* blockedGroup_ = nullptr;
         QLabel* blockedNote_ = nullptr;
         QLineEdit* search_ = nullptr;
         QWidget* rows_ = nullptr;
@@ -70,14 +71,14 @@ namespace synapsys::ui {
         QPushButton* more_ = nullptr;
         QLabel* unblockNote_ = nullptr;
 
-        QGroupBox* displayGroup_ = nullptr;
+        SettingsCard* displayGroup_ = nullptr;
         QButtonGroup* displayChoice_ = nullptr;
         QLabel* placeholderTitle_ = nullptr;
         QLabel* placeholderText_ = nullptr;
         QLabel* hiddenTitle_ = nullptr;
         QLabel* hiddenText_ = nullptr;
 
-        QGroupBox* aboutGroup_ = nullptr;
+        SettingsCard* aboutGroup_ = nullptr;
         QLabel* about_ = nullptr;
     };
 }

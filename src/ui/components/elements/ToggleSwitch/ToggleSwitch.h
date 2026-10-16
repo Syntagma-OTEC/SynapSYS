@@ -16,7 +16,7 @@ class ToggleSwitch : public QAbstractButton {
 public:
     explicit ToggleSwitch(QWidget* parent = nullptr);
 
-    QSize sizeHint() const override { return { 34, 20 }; }
+    QSize sizeHint() const override { return { 40, 22 }; }
 
 protected:
     void paintEvent(QPaintEvent* event) override;

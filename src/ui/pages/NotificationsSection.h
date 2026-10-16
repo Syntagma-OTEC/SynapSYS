@@ -13,7 +13,7 @@
 #include <functional>
 
 class QBoxLayout;
-class QCheckBox;
+class ToggleSwitch;
 class QGroupBox;
 class QLabel;
 class QPushButton;
@@ -21,6 +21,8 @@ class QSlider;
 class QVBoxLayout;
 
 namespace synapsys::ui {
+    class SettingsCard;
+    class SettingsRow;
 
     /**
      * @class NotificationsSection
@@ -51,23 +53,26 @@ namespace synapsys::ui {
         Names names_;
         QBoxLayout* columns_ = nullptr;
 
-        QGroupBox* desktopGroup_ = nullptr;
-        QCheckBox* enabled_ = nullptr;
-        QCheckBox* everyone_ = nullptr;
-        QCheckBox* dms_ = nullptr;
-        QCheckBox* text_ = nullptr;
+        SettingsCard* desktopGroup_ = nullptr;
+        ToggleSwitch* enabled_ = nullptr;
+        ToggleSwitch* everyone_ = nullptr;
+        ToggleSwitch* dms_ = nullptr;
+        ToggleSwitch* text_ = nullptr;
+
+        /** @brief The main switch's row, and the rows that depend on it. */
+        SettingsRow* enabledRow_ = nullptr;
+        QVector<SettingsRow*> subRows_;
         QLabel*    desktopNote_ = nullptr;
 
-        QGroupBox* soundsGroup_ = nullptr;
-        QVector<QCheckBox*> sounds_;
-        QVector<QLabel*> soundNotes_;
+        SettingsCard* soundsGroup_ = nullptr;
+        QVector<SettingsRow*> soundRows_;
         QLabel*    volumeLabel_ = nullptr;
         QSlider*   volume_ = nullptr;
         QLabel*    volumeValue_ = nullptr;
         QPushButton* play_ = nullptr;
         QLabel*    soundsNote_ = nullptr;
 
-        QGroupBox* mutedGroup_ = nullptr;
+        SettingsCard* mutedGroup_ = nullptr;
         QLabel*    mutedNote_ = nullptr;
         QWidget*   mutedRows_ = nullptr;
         QVBoxLayout* mutedLayout_ = nullptr;

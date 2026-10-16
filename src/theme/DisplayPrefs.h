@@ -28,13 +28,13 @@ namespace synapsys::theme {
         Q_OBJECT
     public:
         /** @brief The app scale offered, in percent, and its step for the keyboard. */
-        static constexpr int kMinAppScale = 75;
-        static constexpr int kMaxAppScale = 200;
+        static constexpr int kMinAppScale = 80;
+        static constexpr int kMaxAppScale = 150;
         static constexpr int kAppScaleStep = 10;
 
         /** @brief The text size offered, in percent. */
         static constexpr int kMinTextScale = 80;
-        static constexpr int kMaxTextScale = 200;
+        static constexpr int kMaxTextScale = 150;
 
         /** @brief How messages are laid out. */
         enum class Density { Cozy, Compact };

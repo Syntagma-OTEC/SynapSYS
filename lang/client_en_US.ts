@@ -752,6 +752,130 @@ It is a different account, with keys of its own. Continue only if you know why t
     <context>
         <name>UserSettingsPage</name>
         <message>
+            <source>label.groupRecoveryHint</source>
+            <translation>your ways back in if you forget the password</translation>
+        </message>
+        <message>
+            <source>label.backupCodesRow</source>
+            <translation>Backup codes</translation>
+        </message>
+        <message>
+            <source>label.recoveryPhraseRow</source>
+            <translation>Recovery phrase</translation>
+        </message>
+        <message>
+            <source>label.groupDangerZone</source>
+            <translation>Danger zone</translation>
+        </message>
+        <message>
+            <source>label.deleteAccountRow</source>
+            <translation>Delete account</translation>
+        </message>
+        <message>
+            <source>label.aboutName</source>
+            <translation>SynapSYS Client %1</translation>
+        </message>
+        <message>
+            <source>label.aboutTagline</source>
+            <translation>Self-hosted encrypted chat · protocol %1</translation>
+        </message>
+        <message>
+            <source>label.aboutLicense</source>
+            <translation>Copyright © 2026 Syntagma. Free software under the GNU Affero General Public License, version 3 or later, with &lt;b&gt;NO WARRANTY&lt;/b&gt;, to the extent permitted by law. The full license is in LICENSE, installed alongside this application, and at &lt;a href="https://www.gnu.org/licenses/agpl-3.0.html"&gt;gnu.org&lt;/a&gt;.</translation>
+        </message>
+        <message>
+            <source>button.sourceCode</source>
+            <translation>Source code</translation>
+        </message>
+        <message>
+            <source>label.groupThirdParty</source>
+            <translation>Third-party components</translation>
+        </message>
+        <message>
+            <source>label.groupThirdPartyHint</source>
+            <translation>full texts in THIRD_PARTY_LICENSES.md</translation>
+        </message>
+        <message>
+            <source>label.qtLicense</source>
+            <translation>LGPL v3, dynamically linked and replaceable</translation>
+        </message>
+        <message>
+            <source>label.sodiumLicense</source>
+            <translation>ISC License</translation>
+        </message>
+        <message>
+            <source>label.plexLicense</source>
+            <translation>SIL Open Font License 1.1</translation>
+        </message>
+        <message>
+            <source>label.notifyEnabledHint</source>
+            <translation>Mentions, direct messages and reminders pop up in the corner of the screen.</translation>
+        </message>
+        <message>
+            <source>label.notifyEveryoneHint</source>
+            <translation>Off: only mentions of you and your roles.</translation>
+        </message>
+        <message>
+            <source>label.notifyDirectMessagesHint</source>
+            <translation>Never with what was written: direct messages stay end-to-end encrypted.</translation>
+        </message>
+        <message>
+            <source>label.notifyShowTextHint</source>
+            <translation>Off: only who wrote and where, nothing of what was written.</translation>
+        </message>
+        <message>
+            <source>label.groupDateTimeHint</source>
+            <translation>kept on this device</translation>
+        </message>
+        <message>
+            <source>label.languageHint</source>
+            <translation>The app's own words; messages stay as they were written.</translation>
+        </message>
+        <message>
+            <source>label.groupAboutApp</source>
+            <translation>This app</translation>
+        </message>
+        <message>
+            <source>button.copyVersionInfo</source>
+            <translation>Copy version info</translation>
+        </message>
+        <message>
+            <source>label.groupDirectMessages</source>
+            <translation>Direct messages</translation>
+        </message>
+        <message>
+            <source>label.dmMailboxHint</source>
+            <translation>Off: people can message you only while you are online.</translation>
+        </message>
+        <message>
+            <source>label.introProfile</source>
+            <translation>How others see you on this server. The card shows it as you type.</translation>
+        </message>
+        <message>
+            <source>label.introSecurity</source>
+            <translation>Your password and the ways back into your account.</translation>
+        </message>
+        <message>
+            <source>label.introPrivacy</source>
+            <translation>Who can reach you, and the people you have blocked.</translation>
+        </message>
+        <message>
+            <source>label.introDisplay</source>
+            <translation>How the app looks on this device: theme, size, density and motion.</translation>
+        </message>
+        <message>
+            <source>label.introChat</source>
+            <translation>How links, dates and times show on this device.</translation>
+        </message>
+        <message>
+            <source>label.introNotifications</source>
+            <translation>What reaches you while the window is in the background. Kept on this device.</translation>
+        </message>
+        <message>
+            <source>label.introAbout</source>
+            <translation>The version, the license, and the parts this app is built from.</translation>
+        </message>
+        <message>
             <source>label.tabDisplay</source>
             <translation>Display</translation>
         </message>
@@ -785,7 +909,7 @@ It is a different account, with keys of its own. Continue only if you know why t
         </message>
         <message>
             <source>label.regenerateRecoveryPhraseButton</source>
-            <translation>Replace recovery phrase</translation>
+            <translation>Replace phrase…</translation>
         </message>
         <message>
             <source>label.regenerateRecoveryPhraseConfirmTitle</source>
@@ -813,15 +937,15 @@ It is a different account, with keys of its own. Continue only if you know why t
         </message>
         <message>
             <source>label.changePasswordButton</source>
-            <translation>Change Password</translation>
+            <translation>Change password</translation>
         </message>
         <message>
             <source>label.confirmPasswordInput</source>
-            <translation>Confirm New Password:</translation>
+            <translation>Confirm new password</translation>
         </message>
         <message>
             <source>label.currentPasswordInput</source>
-            <translation>Current Password:</translation>
+            <translation>Current password</translation>
         </message>
         <message>
             <source>label.imagesFilter</source>
@@ -829,7 +953,7 @@ It is a different account, with keys of its own. Continue only if you know why t
         </message>
         <message>
             <source>label.invalidImageTitle</source>
-            <translation>Invalid Image</translation>
+            <translation>Invalid image</translation>
         </message>
         <message>
             <source>label.mailboxChk</source>
@@ -837,19 +961,19 @@ It is a different account, with keys of its own. Continue only if you know why t
         </message>
         <message>
             <source>label.missingInfoTitle</source>
-            <translation>Missing Info</translation>
+            <translation>Missing info</translation>
         </message>
         <message>
             <source>label.newPasswordInput</source>
-            <translation>New Password:</translation>
+            <translation>New password</translation>
         </message>
         <message>
             <source>label.profilePictureLabel</source>
-            <translation>Profile Picture:</translation>
+            <translation>Profile picture</translation>
         </message>
         <message>
             <source>label.regenerateBackupCodesButton</source>
-            <translation>Generate new backup codes</translation>
+            <translation>Generate new codes</translation>
         </message>
         <message>
             <source>label.regenerateBackupCodesConfirmBody</source>
@@ -867,11 +991,11 @@ You will be shown the new codes once. Continue?</translation>
         </message>
         <message>
             <source>label.saveProfileButton</source>
-            <translation>Save Profile</translation>
+            <translation>Save profile</translation>
         </message>
         <message>
             <source>label.selectProfilePictureTitle</source>
-            <translation>Select Profile Picture</translation>
+            <translation>Select a profile picture</translation>
         </message>
         <message>
             <source>label.tabProfile</source>
@@ -883,27 +1007,27 @@ You will be shown the new codes once. Continue?</translation>
         </message>
         <message>
             <source>label.uploadImageButton</source>
-            <translation>Upload Image...</translation>
+            <translation>Change…</translation>
         </message>
         <message>
             <source>label.usernameInput</source>
-            <translation>Username:</translation>
+            <translation>Username</translation>
         </message>
         <message>
             <source>label.validationFailedTitle</source>
-            <translation>Validation Failed</translation>
+            <translation>Validation failed</translation>
         </message>
         <message>
             <source>label.bannerLabel</source>
-            <translation>Banner:</translation>
+            <translation>Banner</translation>
         </message>
         <message>
             <source>label.changeBannerButton</source>
-            <translation>Change Banner</translation>
+            <translation>Change…</translation>
         </message>
         <message>
             <source>label.removeBannerButton</source>
-            <translation>Remove Banner</translation>
+            <translation>Remove</translation>
         </message>
         <message>
             <source>label.selectBannerTitle</source>
@@ -911,7 +1035,7 @@ You will be shown the new codes once. Continue?</translation>
         </message>
         <message>
             <source>label.bioLabel</source>
-            <translation>Bio:</translation>
+            <translation>Bio</translation>
         </message>
         <message>
             <source>placeholder.bio</source>
@@ -1007,11 +1131,11 @@ You will be shown the new codes once. Continue?</translation>
         </message>
         <message>
             <source>label.chooseWallpaperButton</source>
-            <translation>Choose Wallpaper</translation>
+            <translation>Choose…</translation>
         </message>
         <message>
             <source>label.removeWallpaperButton</source>
-            <translation>Remove Wallpaper</translation>
+            <translation>Remove</translation>
         </message>
         <message>
             <source>label.selectWallpaperTitle</source>
@@ -1039,7 +1163,7 @@ You will be shown the new codes once. Continue?</translation>
         </message>
         <message>
             <source>label.wallpaperNote</source>
-            <translation>A picture behind the chat, kept on this device for every theme. The panels over it stay in your theme's colours, as see-through as you set them.</translation>
+            <translation>A picture behind the chat, kept on this device for every theme. The panels over it stay in your theme's colors, as see-through as you set them.</translation>
         </message>
         <message>
             <source>label.tabChat</source>
@@ -1047,7 +1171,7 @@ You will be shown the new codes once. Continue?</translation>
         </message>
         <message>
             <source>label.groupDeleteAccount</source>
-            <translation>Delete Account</translation>
+            <translation>Delete account</translation>
         </message>
         <message>
             <source>label.deleteAccountInfo</source>
@@ -1059,11 +1183,11 @@ You will be shown the new codes once. Continue?</translation>
         </message>
         <message>
             <source>label.deleteAccountButton</source>
-            <translation>Delete Account</translation>
+            <translation>Delete account…</translation>
         </message>
         <message>
             <source>label.customStatus</source>
-            <translation>Status:</translation>
+            <translation>Status</translation>
         </message>
         <message>
             <source>placeholder.customStatus</source>
@@ -1071,11 +1195,11 @@ You will be shown the new codes once. Continue?</translation>
         </message>
         <message>
             <source>label.navUserSettings</source>
-            <translation>User settings</translation>
+            <translation>Account</translation>
         </message>
         <message>
             <source>label.navAppSettings</source>
-            <translation>App settings</translation>
+            <translation>App</translation>
         </message>
         <message>
             <source>button.navDisconnect</source>
@@ -1103,7 +1227,7 @@ You will be shown the new codes once. Continue?</translation>
         </message>
         <message>
             <source>label.pictureTooLargeTitle</source>
-            <translation>Picture Too Large</translation>
+            <translation>Picture too large</translation>
         </message>
         <message>
             <source>errorMsg.pictureFileTooLarge</source>
@@ -3735,7 +3859,7 @@ Open it in your mail app?</translation>
         </message>
         <message>
             <source>label.dividerAbout</source>
-            <translation>A divider heads the roles below it, down to the next divider, on member cards. It holds no permissions and no colour, and nobody can be given it.</translation>
+            <translation>A divider heads the roles below it, down to the next divider, on member cards. It holds no permissions and no color, and nobody can be given it.</translation>
         </message>
         <message>
             <source>label.dividerSuggestion</source>
@@ -4264,6 +4388,42 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
     </context>
     <context>
         <name>ServerSettingsPage</name>
+        <message>
+            <source>label.navGroupPeople</source>
+            <translation>People</translation>
+        </message>
+        <message>
+            <source>label.navGroupChannels</source>
+            <translation>Channels</translation>
+        </message>
+        <message>
+            <source>label.navGroupAutomation</source>
+            <translation>Automation</translation>
+        </message>
+        <message>
+            <source>label.navGroupSafety</source>
+            <translation>Safety</translation>
+        </message>
+        <message>
+            <source>label.navGroupServer</source>
+            <translation>Server</translation>
+        </message>
+        <message>
+            <source>label.introMembers</source>
+            <translation>Everyone on this server. Pick someone to see their roles and what you can do.</translation>
+        </message>
+        <message>
+            <source>label.introRoles</source>
+            <translation>What each role may do. Members get every permission of all their roles; Administrator passes everything.</translation>
+        </message>
+        <message>
+            <source>label.introChannels</source>
+            <translation>Categories and channels, their order, and who may do what in each.</translation>
+        </message>
+        <message>
+            <source>label.introAuditLog</source>
+            <translation>Who changed what on this server, newest first. Only people with View audit log see it.</translation>
+        </message>
         <message>
             <source>label.navAuditLog</source>
             <translation>Audit Log</translation>
@@ -4856,7 +5016,7 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         </message>
         <message>
             <source>audit.event.delete</source>
-            <translation>%1 cancelled an event in %2</translation>
+            <translation>%1 canceled an event in %2</translation>
         </message>
         <message>
             <source>audit.type.scheduling</source>
@@ -7418,7 +7578,7 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         </message>
         <message>
             <source>label.colourGrey</source>
-            <translation>Grey</translation>
+            <translation>Gray</translation>
         </message>
         <message>
             <source>label.colourBlue</source>
@@ -7969,7 +8129,7 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         </message>
         <message>
             <source>label.eventColour</source>
-            <translation>Colour</translation>
+            <translation>Color</translation>
         </message>
         <message>
             <source>label.eventNoChannel</source>
@@ -8483,7 +8643,7 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         </message>
         <message>
             <source>label.templateChannels</source>
-            <translation>CHANNELS</translation>
+            <translation>Channels</translation>
         </message>
         <message>
             <source>label.templateChannelsHint</source>
@@ -12272,7 +12432,7 @@ Top 5:
         </message>
         <message>
             <source>look.colour</source>
-            <translation>Colour</translation>
+            <translation>Color</translation>
         </message>
         <message>
             <source>look.progress</source>
@@ -12364,7 +12524,7 @@ Top 5:
         </message>
         <message>
             <source>colour.grey</source>
-            <translation>Grey</translation>
+            <translation>Gray</translation>
         </message>
         <message>
             <source>buttonStyle.primary</source>
@@ -12860,7 +13020,7 @@ Top 5:
         </message>
         <message>
             <source>error.invalidCard</source>
-            <translation>A card isn&apos;t right: check its fields, colour and bar.</translation>
+            <translation>A card isn&apos;t right: check its fields, color and bar.</translation>
         </message>
         <message>
             <source>error.invalidForm</source>
@@ -13434,6 +13594,10 @@ Reached at %2</translation>
     <context>
         <name>SettingsPage</name>
         <message>
+            <source>placeholder.searchSettings</source>
+            <translation>Search settings</translation>
+        </message>
+        <message>
             <source>tooltip.showSections</source>
             <translation>Sections</translation>
         </message>
@@ -13485,10 +13649,6 @@ Reached at %2</translation>
             <translation>No pictures; time and name on the same line as the text. Embeds still show underneath.</translation>
         </message>
         <message>
-            <source>label.displayPreview</source>
-            <translation>Preview · updates as you change things</translation>
-        </message>
-        <message>
             <source>label.previewFirst</source>
             <translation>the build is green again</translation>
         </message>
@@ -13517,7 +13677,7 @@ Reached at %2</translation>
         <name>FavouritesController</name>
         <message>
             <source>label.favourites</source>
-            <translation>Favourites</translation>
+            <translation>Favorites</translation>
         </message>
     </context>
     <context>
@@ -13532,11 +13692,11 @@ Reached at %2</translation>
         </message>
         <message>
             <source>menu.addFavourite</source>
-            <translation>Add to favourites</translation>
+            <translation>Add to favorites</translation>
         </message>
         <message>
             <source>menu.removeFavourite</source>
-            <translation>Remove from favourites</translation>
+            <translation>Remove from favorites</translation>
         </message>
         <message>
             <source>hint.esc</source>
@@ -14328,7 +14488,22 @@ Reached at %2</translation>
         </message>
         <message>
             <source>label.savedFootnote</source>
-            <translation>Up to 500, kept on this device and sealed like favourite GIFs. A copy of the words is kept, so a saved direct message can be read even after its history is gone. A reminder that came due while the app was closed shows once at the next start.</translation>
+            <translation>Up to 500, kept on this device and sealed like favorite GIFs. A copy of the words is kept, so a saved direct message can be read even after its history is gone. A reminder that came due while the app was closed shows once at the next start.</translation>
+        </message>
+    </context>
+    <context>
+        <name>SettingsCard</name>
+        <message>
+            <source>label.unsavedChanges</source>
+            <translation>You have unsaved changes.</translation>
+        </message>
+        <message>
+            <source>button.discard</source>
+            <translation>Discard</translation>
+        </message>
+        <message>
+            <source>button.saveChanges</source>
+            <translation>Save changes</translation>
         </message>
     </context>
 </TS>

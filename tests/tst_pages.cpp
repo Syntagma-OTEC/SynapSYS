@@ -900,9 +900,9 @@ void TestPages::settingsFillTheWidthOthersStayCentred() {
     pages->open(settings);
     QTRY_VERIFY(settings->body()->width() > 2000);
 
-    // The list's panel keeps its own width, against the window's left edge.
+    // The list's panel keeps its own width, a panel's gap from the window's left edge.
     auto* side = settings->findChild<QWidget*>("pageSide");
-    QCOMPARE(side->x(), 0);
+    QCOMPARE(side->x(), 8);
     QVERIFY(side->width() < 300);
 
     // A page without a list stays as wide as it reads well, centred.

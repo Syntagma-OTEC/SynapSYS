@@ -2,6 +2,10 @@
 #include "src/ui/pages/NotificationsSection.h"
 #include "src/ui/pages/PrivacySection.h"
 #include "DisplayOptions.h"
+#include "SettingsCard.h"
+#include "src/ui/Icons.h"
+#include "src/network/SecureProtocol.h"
+#include "src/ui/components/elements/ToggleSwitch/ToggleSwitch.h"
 #include "ui_userSettingsPage.h"
 #include "src/ui/components/elements/PasswordChecklist/PasswordChecklist.h"
 #include "src/ui/pages/login/LoginFields.h"
@@ -23,7 +27,17 @@
 #include "src/theme/ThemeColors.h"
 #include "src/i18n/TranslationManager.h"
 
+#include <QApplication>
+#include <QClipboard>
+#include <QIcon>
+#include <QPainter>
+#include <QPainterPath>
+#include <QScrollArea>
+#include <QDesktopServices>
+#include <QUrl>
 #include <QFile>
+#include <QGuiApplication>
+#include <QSysInfo>
 #include <QFileDialog>
 #include <QFutureWatcher>
 #include <QLocale>
@@ -46,11 +60,61 @@ using synapsys::ui::askToConfirm;
 using synapsys::ui::showNotice;
 
 namespace {
-    /** @brief The section's width from which the profile's preview sits beside its form. */
-    constexpr int kProfileSideBySide = 620;
 
-    /** @brief The section's width from which the muted list sits beside the notification settings. */
-    constexpr int kNotificationsSideBySide = 860;
+}
+
+namespace {
+    /** @brief How wide a choice or slider at a settings row's right end is. */
+    constexpr int kSettingsFieldWidth = 200;
+    constexpr int kSliderLeast = 110;
+
+    /** @brief Under this card width the password rules go in one column, under the fields' names too. */
+    constexpr int kRulesTwoColumns = 680;
+
+    constexpr int kCardGap = 12;
+    constexpr int kCardPreviewWidth = 300;
+
+    /** @brief The app's mark on About, and where its source is. */
+    constexpr int kAppMarkSize = 44;
+    constexpr char kSourceUrl[] = "https://git.syntagma.site/sashex/SynapSYS-Client";
+
+    /** @brief The pictures' thumbnails on Profile: the avatar round, the banner a short band. */
+    constexpr int kThumbHeight = 36;
+    constexpr int kBannerThumbWidth = 96;
+    constexpr qreal kBannerThumbRadius = 6;
+
+    /**
+     * @brief A picture cut to fill a thumbnail, its corners rounded; empty for none.
+     * @param picture The picture.
+     * @param size The thumbnail's size.
+     * @param radius Its corners' radius.
+     */
+    QPixmap thumbnail(const QPixmap& picture, QSize size, qreal radius) {
+        if (picture.isNull()) return QPixmap();
+
+        const qreal ratio = qApp->devicePixelRatio();
+        QPixmap out(size * ratio);
+        out.setDevicePixelRatio(ratio);
+        out.fill(Qt::transparent);
+
+        // Filled edge to edge, the middle kept, as the card shows it.
+        const QPixmap scaled = picture.scaled(size * ratio, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
+        QPainter painter(&out);
+        painter.setRenderHint(QPainter::Antialiasing);
+        QPainterPath clip;
+        clip.addRoundedRect(QRectF(QPointF(0, 0), QSizeF(size)), radius, radius);
+        painter.setClipPath(clip);
+        const QPointF from((scaled.width() / ratio - size.width()) / 2, (scaled.height() / ratio - size.height()) / 2);
+        painter.drawPixmap(QPointF(-from.x(), -from.y()), scaled);
+        return out;
+    }
+
+    /** @brief Between Profile's fields beside the card preview. */
+    constexpr int kFieldGap = 14;
+
+    /** @brief How wide a card's field names are: the column the password rules line up with. */
+    constexpr int kFieldNameWidth = 160;
+
 }
 
 UserSettingsPage::UserSettingsPage(const User& user, SocketManager& socketManager,
@@ -106,7 +170,7 @@ UserSettingsPage::UserSettingsPage(const User& user, SocketManager& socketManage
         row->insertWidget(1, note);
         return note;
     };
-    profileSaved_  = savedNote(ui->profileActions);
+    profileSaved_  = savedNote(ui->passwordActions);
     passwordSaved_ = savedNote(ui->passwordActions);
 
     savedTimer_ = new QTimer(this);
@@ -135,6 +199,9 @@ UserSettingsPage::UserSettingsPage(const User& user, SocketManager& socketManage
     passwordChecklist_ = new PasswordChecklist(ui->newPasswordLineEdit, ui->confirmPasswordLineEdit, this);
     passwordChecklist_->setUsername(currentUser.username());
     ui->formLayoutSecurity->insertRow(3, QString(), passwordChecklist_);
+
+    // Every field exists now: the cards are built from them.
+    addFormCards();
     addDeviceSections();
     addAboutSection();
     seedPreview();
@@ -142,23 +209,41 @@ UserSettingsPage::UserSettingsPage(const User& user, SocketManager& socketManage
 
     // What belongs to the account, then what belongs to this device.
     userHeading_     = addHeading(tr("label.navUserSettings"));
-    profileSection_  = addSection(ui->profileSection, tr("label.tabProfile"));
-    securitySection_ = addSection(ui->securitySection, tr("label.tabSecurity"));
+    profileSection_  = addSection(ui->profileSection, tr("label.tabProfile"), QStringLiteral("user"));
+    securitySection_ = addSection(ui->securitySection, tr("label.tabSecurity"), QStringLiteral("lock"));
     privacy_         = new synapsys::ui::PrivacySection(this);
-    privacySection_  = addSection(privacy_, tr("label.tabPrivacy"));
+    privacySection_  = addSection(privacy_, tr("label.tabPrivacy"), QStringLiteral("shield"));
     appHeading_      = addHeading(tr("label.navAppSettings"));
-    displaySection_  = addSection(displayContent_, tr("label.tabDisplay"));
-    chatSection_     = addSection(chatContent_, tr("label.tabChat"));
+    displaySection_  = addSection(displayContent_, tr("label.tabDisplay"), QStringLiteral("image"));
+    chatSection_     = addSection(chatContent_, tr("label.tabChat"), QStringLiteral("dm"));
     notifications_   = new synapsys::ui::NotificationsSection(this);
-    notificationsSection_ = addSection(notifications_, tr("label.tabNotifications"));
-    aboutSection_    = addSection(aboutContent_, tr("label.tabAbout"));
+    notificationsSection_ = addSection(notifications_, tr("label.tabNotifications"), QStringLiteral("bell"));
+    aboutSection_    = addSection(aboutContent_, tr("label.tabAbout"), QStringLiteral("info"));
 
-    // The preview above the form once the window is too narrow for both side by side.
-    stackWhenNarrow(ui->profileColumns, kProfileSideBySide);
-    stackWhenNarrow(notifications_->columns(), kNotificationsSideBySide);
+    // Every page is one column of cards, as wide as a line reads well, in the middle of the panel.
+    for (int section : { profileSection_, securitySection_, privacySection_, displaySection_,
+                         chatSection_, notificationsSection_, aboutSection_ })
+        setSectionColumn(section);
+
+    // The password rules follow the width Security's scroll area has.
+    for (QObject* up = ui->securitySection->parent(); up; up = up->parent()) {
+        if (auto* area = qobject_cast<QScrollArea*>(up)) {
+            securityViewport_ = area->viewport();
+            securityViewport_->installEventFilter(this);
+            break;
+        }
+    }
+    fitPasswordRules();
+
+    // Whether direct messages wait for you while you are away belongs with who can reach you.
+    auto* privacyLayout = qobject_cast<QBoxLayout*>(privacy_->layout());
+    if (privacyLayout) privacyLayout->insertWidget(0, dmCard_);
+    refreshIntros();
+
 
     addSeparator();
-    disconnectButton_ = addAction(tr("button.navDisconnect"));
+    disconnectButton_ = addAction(tr("button.navDisconnect"), true);
+    disconnectButton_->setIcon(synapsys::ui::tintedIcon(u"logout", QStringLiteral("danger")));
     connect(disconnectButton_, &QPushButton::clicked, this, &UserSettingsPage::disconnectRequested);
 
     ui->usernameLineEdit->setPlaceholderText(currentUser.username());
@@ -166,19 +251,37 @@ UserSettingsPage::UserSettingsPage(const User& user, SocketManager& socketManage
     connect(ui->usernameLineEdit, &QLineEdit::textChanged, this, [this](const QString& text) {
         preview_->setUsername(text.trimmed().isEmpty() ? currentUser.username() : text.trimmed());
     });
+    // The cards' headings and rows are worded in one place, the same as after a language switch.
+    retranslate();
+}
+
+void UserSettingsPage::fitPasswordRules() {
+    // Wide, the rules sit under the fields in two columns; narrow, in one, from the card's edge.
+    // Judged by the room the section is given, which the rules' own width cannot hold open.
+    const bool wide = securityViewport_ && securityViewport_->width() >= kRulesTwoColumns;
+    passwordChecklist_->setColumns(wide ? 2 : 1);
+    passwordRules_->layout()->setContentsMargins(wide ? 16 + kFieldNameWidth + 16 : 16, 10, 16, 14);
 }
 
 bool UserSettingsPage::eventFilter(QObject* watched, QEvent* event) {
+    if (watched == securityViewport_ && event->type() == QEvent::Resize) fitPasswordRules();
     if ((watched == ui->pictureField || watched == ui->bannerField) && event->type() == QEvent::Resize) holdPictureFields();
     return SettingsPage::eventFilter(watched, event);
 }
 
 void UserSettingsPage::holdPictureFields() {
-    for (QWidget* field : { ui->pictureField, ui->bannerField }) field->setMinimumHeight(field->heightForWidth(field->width()));
+    for (QWidget* field : { ui->pictureField, ui->bannerField }) {
+        const int height = field->heightForWidth(field->width());
+        if (height > 0) field->setMinimumHeight(height);
+    }
 }
 
 void UserSettingsPage::retranslate() {
     ui->retranslateUi(form_);
+    refreshFormCards();
+    refreshIntros();
+    profileBar_->retranslate();
+    retranslateSearch();
 
     changeBannerButton_->setText(tr("label.changeBannerButton"));
     removeBannerButton_->setText(tr("label.removeBannerButton"));
@@ -205,9 +308,9 @@ void UserSettingsPage::retranslate() {
     disconnectButton_->setText(tr("button.navDisconnect"));
 
     appearanceGroup_->setTitle(tr("label.groupAppearance"));
-    dateTimeGroup_->setTitle(tr("label.groupDateTime"));
+    dateTimeGroup_->setTitle(tr("label.groupDateTime"), tr("label.groupDateTimeHint"));
     themeLabel_->setText(tr("label.themeLabel"));
-    languageLabel_->setText(tr("label.languageLabel"));
+    languageLabel_->setText(tr("label.languageLabel"), tr("label.languageHint"));
 
     wallpaperGroup_->setTitle(tr("label.groupWallpaper"));
     wallpaperChoose_->setText(tr("label.chooseWallpaperButton"));
@@ -226,8 +329,8 @@ void UserSettingsPage::retranslate() {
     notifications_->retranslate();
 
     previewGroup_->setTitle(tr("label.groupLinkPreviews"));
-    previewEnabled_->setText(tr("label.linkPreviewsEnabled"));
-    previewNote_->setText(tr("label.linkPreviewsNote"));
+    previewRow_->setText(tr("label.linkPreviewsEnabled"), tr("label.linkPreviewsNote"));
+
 
     refreshDisplayPreview();
     refreshDeleteAccountGroup();
@@ -240,6 +343,7 @@ void UserSettingsPage::refreshDeleteAccountGroup() {
     const bool owner = session_ && session_->isOwner();
     ui->deleteAccountButton->setEnabled(!owner);
     ui->labelDeleteAccountInfo->setText(owner ? tr("label.deleteAccountOwnerInfo") : tr("label.deleteAccountInfo"));
+    if (deleteRow_) deleteRow_->setText(tr("label.deleteAccountRow"), ui->labelDeleteAccountInfo->text());
 }
 
 void UserSettingsPage::seedPreview() {
@@ -312,7 +416,9 @@ void UserSettingsPage::addMemberCardRows() {
 
     changeBannerButton_ = new QPushButton(tr("label.changeBannerButton"), this);
     removeBannerButton_ = new QPushButton(tr("label.removeBannerButton"), this);
-    removeBannerButton_->setProperty("class", "secondary");
+    changeBannerButton_->setProperty("class", "secondary");
+    removeBannerButton_->setProperty("class", "destructive");
+    ui->changePicButton->setProperty("class", "secondary");
     ui->bannerButtonsLayout->addWidget(changeBannerButton_);
     ui->bannerButtonsLayout->addWidget(removeBannerButton_);
     ui->bannerButtonsLayout->addStretch(1);
@@ -324,6 +430,7 @@ void UserSettingsPage::addMemberCardRows() {
         bannerCleared_ = true;
         bannerChanged_ = false;
         updateBannerPreview();
+        refreshProfileDirty();
     });
 
     // The banner already on the server, if the store has it.
@@ -382,6 +489,7 @@ void UserSettingsPage::updateBannerPreview() {
 
     preview_->setBannerOverride(banner_, bannerGif_);
     removeBannerButton_->setEnabled(!banner_.isNull());
+    if (bannerThumb_) bannerThumb_->setPixmap(thumbnail(banner_, bannerThumb_->size(), kBannerThumbRadius));
 }
 
 void UserSettingsPage::onChangeBannerClicked() {
@@ -470,18 +578,20 @@ void UserSettingsPage::setPicture(bool banner, const QPixmap& still, const QByte
         avatarChanged_ = true;
         updateProfilePicturePreview();
     }
+
+    refreshProfileDirty();
 }
 
 void UserSettingsPage::addDeviceSections() {
-    displayContent_ = new QWidget(this);
-    auto* outer = new QVBoxLayout(displayContent_);
-    outer->setContentsMargins(0, 0, 0, 0);
-    outer->setSpacing(12);
+    using synapsys::ui::SettingsCard;
+
+    auto* display = new synapsys::ui::SettingsColumn(this);
+    displayContent_ = display;
 
     // Appearance: the theme and the language, applied as they are picked.
-    appearanceGroup_ = new QGroupBox(tr("label.groupAppearance"), displayContent_);
-    auto* appearance = new QFormLayout(appearanceGroup_);
+    appearanceGroup_ = new SettingsCard(display);
     themeBox_ = new QComboBox(appearanceGroup_);
+    themeBox_->setMinimumWidth(kSettingsFieldWidth);
     if (themeManager_) {
         // Theme names (built-in and user-defined alike) are shown as-is;
         // themes aren't translated.
@@ -497,6 +607,7 @@ void UserSettingsPage::addDeviceSections() {
     }
 
     languageBox_ = new QComboBox(appearanceGroup_);
+    languageBox_->setMinimumWidth(kSettingsFieldWidth);
     if (translationManager_) {
         // Language names are shown in their own language ("Deutsch", not
         // "German") and aren't translated.
@@ -511,38 +622,29 @@ void UserSettingsPage::addDeviceSections() {
         });
     }
 
-    themeLabel_ = new QLabel(tr("label.themeLabel"), appearanceGroup_);
-    languageLabel_ = new QLabel(tr("label.languageLabel"), appearanceGroup_);
-
-    appearance->addRow(themeLabel_, themeBox_);
-    appearance->addRow(languageLabel_, languageBox_);
-    outer->addWidget(appearanceGroup_);
+    themeLabel_ = appearanceGroup_->addRow(themeBox_);
+    languageLabel_ = appearanceGroup_->addRow(languageBox_);
+    display->addCard(appearanceGroup_);
 
     // Scale, messages and motion, each kept as it is changed.
-    outer->addWidget(new synapsys::ui::DisplayOptions(displayContent_));
+    display->addCard(new synapsys::ui::DisplayOptions(display));
 
     // Wallpaper: an optional picture behind the chat, the panels see-through over it.
     auto& wallpaper = synapsys::theme::Wallpaper::instance();
-    wallpaperGroup_ = new QGroupBox(tr("label.groupWallpaper"), displayContent_);
-    auto* wall = new QVBoxLayout(wallpaperGroup_);
+    wallpaperGroup_ = new SettingsCard(display);
+    wallpaperChoose_ = new QPushButton(wallpaperGroup_);
+    wallpaperChoose_->setProperty("class", "secondary");
+    wallpaperRemove_ = new QPushButton(wallpaperGroup_);
+    wallpaperRemove_->setProperty("class", "destructive");
+    wallpaperGroup_->addHeaderWidget(wallpaperChoose_);
+    wallpaperGroup_->addHeaderWidget(wallpaperRemove_);
 
-    auto* wallButtons = new QHBoxLayout;
-    wallpaperChoose_ = new QPushButton(tr("label.chooseWallpaperButton"), wallpaperGroup_);
-    wallpaperRemove_ = new QPushButton(tr("label.removeWallpaperButton"), wallpaperGroup_);
-    wallpaperRemove_->setProperty("class", "secondary");
-    wallButtons->addWidget(wallpaperChoose_);
-    wallButtons->addWidget(wallpaperRemove_);
-    wallButtons->addStretch(1);
-    wall->addLayout(wallButtons);
-
-    auto* wallForm = new QFormLayout;
     opacitySlider_ = new QSlider(Qt::Horizontal, wallpaperGroup_);
     opacitySlider_->setRange(synapsys::theme::Wallpaper::kMinOpacity, 100);
     opacitySlider_->setValue(wallpaper.opacity());
     blurSlider_ = new QSlider(Qt::Horizontal, wallpaperGroup_);
     blurSlider_->setRange(0, synapsys::theme::Wallpaper::kMaxBlur);
     blurSlider_->setValue(wallpaper.blur());
-
     opacityValue_ = new QLabel(wallpaperGroup_);
     blurValue_ = new QLabel(wallpaperGroup_);
     for (QLabel* v : { opacityValue_, blurValue_ }) {
@@ -550,24 +652,21 @@ void UserSettingsPage::addDeviceSections() {
         v->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
     }
 
-    auto* opacityRow = new QHBoxLayout;
-    opacityRow->addWidget(opacitySlider_, 1);
-    opacityRow->addWidget(opacityValue_);
-    auto* blurRow = new QHBoxLayout;
-    blurRow->addWidget(blurSlider_, 1);
-    blurRow->addWidget(blurValue_);
-
-    opacityLabel_ = new QLabel(tr("label.panelOpacity"), wallpaperGroup_);
-    blurLabel_ = new QLabel(tr("label.wallpaperBlur"), wallpaperGroup_);
-    wallForm->addRow(opacityLabel_, opacityRow);
-    wallForm->addRow(blurLabel_, blurRow);
-    wall->addLayout(wallForm);
-
-    wallpaperNote_ = new QLabel(tr("label.wallpaperNote"), wallpaperGroup_);
-    wallpaperNote_->setObjectName("memberNote");
-    wallpaperNote_->setWordWrap(true);
-    wall->addWidget(wallpaperNote_);
-    outer->addWidget(wallpaperGroup_);
+    // A slider with its value after it, as one control at the row's right end.
+    auto sliderControl = [this](QSlider* slider, QLabel* value) {
+        auto* control = new QWidget(wallpaperGroup_);
+        auto* row = new QHBoxLayout(control);
+        row->setContentsMargins(0, 0, 0, 0);
+        slider->setMinimumWidth(kSliderLeast);
+        slider->setMaximumWidth(kSettingsFieldWidth);
+        row->addWidget(slider);
+        row->addWidget(value);
+        return control;
+    };
+    opacityLabel_ = wallpaperGroup_->addRow(sliderControl(opacitySlider_, opacityValue_));
+    blurLabel_ = wallpaperGroup_->addRow(sliderControl(blurSlider_, blurValue_));
+    wallpaperNote_ = wallpaperGroup_->addNote(QString());
+    display->addCard(wallpaperGroup_);
 
     connect(wallpaperChoose_, &QPushButton::clicked, this, [this] {
         const QString path = QFileDialog::getOpenFileName(this, tr("label.selectWallpaperTitle"), QString(), tr("label.imagesFilter"));
@@ -592,18 +691,28 @@ void UserSettingsPage::addDeviceSections() {
     });
     refreshWallpaperControls();
 
-    // Date and time: each choice shows today in that style, which says more than a pattern.
-    dateTimeGroup_ = new QGroupBox(tr("label.groupDateTime"), displayContent_);
-    auto* dateTime = new QVBoxLayout(dateTimeGroup_);
-    auto* form = new QFormLayout;
-    dateTime->addLayout(form);
+    // Chat: link previews, and how dates and times are written.
+    auto* chat = new synapsys::ui::SettingsColumn(this);
+    chatContent_ = chat;
 
+    // Link previews: fetched by this device for the links it sends, never by readers.
+    namespace PreviewPrefs = synapsys::utils::LinkPreviewPrefs;
+    previewGroup_ = new SettingsCard(chatContent_);
+    previewEnabled_ = new ToggleSwitch(previewGroup_);
+    previewEnabled_->setChecked(PreviewPrefs::enabled());
+    previewRow_ = previewGroup_->addRow(previewEnabled_);
+    connect(previewEnabled_, &QAbstractButton::toggled, this, [](bool on) { PreviewPrefs::setEnabled(on); });
+    chat->addCard(previewGroup_);
+
+    // Date and time: each choice shows today in that style, which says more than a pattern.
+    dateTimeGroup_ = new SettingsCard(chatContent_);
     DateTimeFormat& fmt = DateTimeFormat::instance();
     using DS = DateTimeFormat::DateStyle;
     using TS = DateTimeFormat::TimeStyle;
-
     const QDate today = QDate::currentDate();
+
     dateBox_ = new QComboBox(dateTimeGroup_);
+    dateBox_->setMinimumWidth(kSettingsFieldWidth);
     const QVector<QPair<DS, QString>> dates = {
         { DS::DayMonthYearDots,    QStringLiteral("DD.MM.YYYY") },
         { DS::DayMonthYearSlashes, QStringLiteral("DD/MM/YYYY") },
@@ -617,53 +726,23 @@ void UserSettingsPage::addDeviceSections() {
     }
 
     timeBox_ = new QComboBox(dateTimeGroup_);
+    timeBox_->setMinimumWidth(kSettingsFieldWidth);
     timeBox_->addItem(tr("label.time24h"), static_cast<int>(TS::TwentyFourHour));
     timeBox_->addItem(tr("label.time12h"), static_cast<int>(TS::TwelveHour));
     timeBox_->setCurrentIndex(fmt.timeStyle() == TS::TwelveHour ? 1 : 0);
 
-    dateLabel_ = new QLabel(tr("label.dateFormat"), dateTimeGroup_);
-    timeLabel_ = new QLabel(tr("label.timeFormat"), dateTimeGroup_);
-    form->addRow(dateLabel_, dateBox_);
-    form->addRow(timeLabel_, timeBox_);
+    dateLabel_ = dateTimeGroup_->addRow(dateBox_);
+    timeLabel_ = dateTimeGroup_->addRow(timeBox_);
 
     displayPreview_ = new QLabel(dateTimeGroup_);
     displayPreview_->setObjectName(QStringLiteral("displayPreview"));
     displayPreview_->setWordWrap(true);
-    displayNote_ = new QLabel(tr("label.displayDeviceOnly"), dateTimeGroup_);
-    displayNote_->setObjectName("memberNote");
-    displayNote_->setWordWrap(true);
-    dateTime->addSpacing(4);
-    dateTime->addWidget(displayPreview_);
-    dateTime->addWidget(displayNote_);
-    outer->addWidget(dateTimeGroup_);
-
-    // Chat: link previews, in a section of their own so it does not outgrow a small screen.
-    chatContent_ = new QWidget(this);
-    auto* chat = new QVBoxLayout(chatContent_);
-    chat->setContentsMargins(0, 0, 0, 0);
-    chat->setSpacing(12);
-
-    // Link previews: fetched by this device for the links it sends, never by readers.
-    namespace PreviewPrefs = synapsys::utils::LinkPreviewPrefs;
-    previewGroup_ = new QGroupBox(tr("label.groupLinkPreviews"), chatContent_);
-    auto* previews = new QVBoxLayout(previewGroup_);
-
-    previewEnabled_ = new QCheckBox(tr("label.linkPreviewsEnabled"), previewGroup_);
-    previewEnabled_->setChecked(PreviewPrefs::enabled());
-    previewNote_ = new QLabel(tr("label.linkPreviewsNote"), previewGroup_);
-    previewNote_->setObjectName("memberNote");
-    previewNote_->setWordWrap(true);
-
-    previews->addWidget(previewEnabled_);
-    previews->addWidget(previewNote_);
-    connect(previewEnabled_, &QCheckBox::toggled, this, [](bool on) { PreviewPrefs::setEnabled(on); });
-    chat->addWidget(previewGroup_);
-    chat->addStretch(1);
-
-    outer->addStretch(1);
+    displayPreview_->setContentsMargins(16, 10, 16, 0);
+    dateTimeGroup_->addBlock(displayPreview_);
+    displayNote_ = dateTimeGroup_->addNote(QString());
+    chat->addCard(dateTimeGroup_);
 
     refreshDisplayPreview();
-
     connect(dateBox_, &QComboBox::currentIndexChanged, this, [this](int) {
         DateTimeFormat::instance().setDateStyle(static_cast<DateTimeFormat::DateStyle>(dateBox_->currentData().toInt()));
         refreshDisplayPreview();
@@ -675,17 +754,69 @@ void UserSettingsPage::addDeviceSections() {
 }
 
 void UserSettingsPage::addAboutSection() {
-    aboutContent_ = new QWidget(this);
-    auto* about = new QVBoxLayout(aboutContent_);
-    about->setContentsMargins(0, 0, 0, 0);
+    using synapsys::ui::SettingsCard;
 
-    aboutText_ = new QLabel(aboutContent_);
+    auto* about = new synapsys::ui::SettingsColumn(this);
+    aboutContent_ = about;
+
+    // The app: its mark, name and version, the license, and where its source is.
+    aboutCard_ = new SettingsCard(aboutContent_);
+    auto* app = new QVBoxLayout;
+    app->setSpacing(10);
+
+    auto* head = new QHBoxLayout;
+    head->setSpacing(12);
+    auto* mark = new QLabel(aboutCard_);
+    mark->setPixmap(QIcon(QStringLiteral(":/style/assets/icon.png")).pixmap(kAppMarkSize, kAppMarkSize));
+    mark->setFixedSize(kAppMarkSize, kAppMarkSize);
+    auto* names = new QVBoxLayout;
+    names->setSpacing(0);
+    aboutName_ = new QLabel(aboutCard_);
+    aboutName_->setObjectName("aboutName");
+    aboutTagline_ = new QLabel(aboutCard_);
+    aboutTagline_->setObjectName("settingsRowHint");
+    names->addWidget(aboutName_);
+    names->addWidget(aboutTagline_);
+    head->addWidget(mark);
+    head->addLayout(names, 1);
+    app->addLayout(head);
+
+    aboutText_ = new QLabel(aboutCard_);
+    aboutText_->setObjectName("settingsRowHint");
     aboutText_->setTextFormat(Qt::RichText);
     aboutText_->setWordWrap(true);
     aboutText_->setOpenExternalLinks(true);
     aboutText_->setTextInteractionFlags(Qt::TextBrowserInteraction);
-    about->addWidget(aboutText_);
-    about->addStretch(1);
+    app->addWidget(aboutText_);
+
+    auto* buttons = new QHBoxLayout;
+    buttons->setSpacing(8);
+    sourceButton_ = new QPushButton(aboutCard_);
+    sourceButton_->setProperty("class", "secondary");
+    copyVersionButton_ = new QPushButton(aboutCard_);
+    copyVersionButton_->setProperty("class", "secondary");
+    buttons->addWidget(sourceButton_);
+    buttons->addWidget(copyVersionButton_);
+    buttons->addStretch(1);
+    app->addLayout(buttons);
+    aboutCard_->addBlock(app, false)->layout()->setContentsMargins(16, 16, 16, 16);
+    aboutCard_->addWrappingRow(buttons);
+    about->addCard(aboutCard_);
+
+    connect(sourceButton_, &QPushButton::clicked, this, [] { QDesktopServices::openUrl(QUrl(QString::fromLatin1(kSourceUrl))); });
+    connect(copyVersionButton_, &QPushButton::clicked, this, [] {
+        QGuiApplication::clipboard()->setText(QStringLiteral("SynapSYS Client %1 · protocol %2 · Qt %3 · %4")
+            .arg(QStringLiteral(SYNAPSYS_VERSION)).arg(int(synapsys::network::kProtocolVersion))
+            .arg(QString::fromLatin1(qVersion()), QSysInfo::prettyProductName()));
+    });
+
+    // What it is built from, one row each.
+    thirdPartyCard_ = new SettingsCard(aboutContent_);
+    qtRow_ = thirdPartyCard_->addRow(nullptr);
+    sodiumRow_ = thirdPartyCard_->addRow(nullptr);
+    plexRow_ = thirdPartyCard_->addRow(nullptr);
+    about->addCard(thirdPartyCard_);
+
     refreshAboutText();
     connect(&synapsys::theme::ThemeColors::instance(), &synapsys::theme::ThemeColors::changed,
             this, &UserSettingsPage::refreshAboutText);
@@ -695,9 +826,19 @@ void UserSettingsPage::refreshAboutText() {
     // A label draws links in the palette's blue, which no theme sets; the
     // colour goes into the text instead.
     const QString link = synapsys::theme::ThemeColors::instance().color("link").name();
-    QString text = tr("label.aboutBody").arg(QStringLiteral(SYNAPSYS_VERSION));
+    QString text = tr("label.aboutLicense");
     text.replace(QStringLiteral("<a "), QStringLiteral("<a style=\"color:%1\" ").arg(link));
     aboutText_->setText(text);
+
+    aboutName_->setText(tr("label.aboutName").arg(QStringLiteral(SYNAPSYS_VERSION)));
+    aboutTagline_->setText(tr("label.aboutTagline").arg(int(synapsys::network::kProtocolVersion)));
+    sourceButton_->setText(tr("button.sourceCode"));
+    copyVersionButton_->setText(tr("button.copyVersionInfo"));
+
+    thirdPartyCard_->setTitle(tr("label.groupThirdParty"), tr("label.groupThirdPartyHint"));
+    qtRow_->setText(QStringLiteral("Qt 6"), tr("label.qtLicense"));
+    sodiumRow_->setText(QStringLiteral("libsodium"), tr("label.sodiumLicense"));
+    plexRow_->setText(QStringLiteral("IBM Plex Sans"), tr("label.plexLicense"));
 }
 
 void UserSettingsPage::refreshWallpaperControls() {
@@ -741,6 +882,8 @@ void UserSettingsPage::onUpdateSucceeded() {
 
         avatarChanged_ = false;
         bannerChanged_ = false;
+        bannerCleared_ = false;
+        takeProfileBaseline();
     }
 
     QLabel* note = saved == PendingSave::Profile ? profileSaved_ : passwordSaved_;
@@ -770,6 +913,7 @@ void UserSettingsPage::onChangePictureButtonClicked() {
 
 void UserSettingsPage::updateProfilePicturePreview() {
     if (preview_) preview_->setAvatarOverride(profilePicture, avatarGif_);
+    if (avatarThumb_) avatarThumb_->setPixmap(thumbnail(profilePicture, avatarThumb_->size(), kThumbHeight / 2.0));
 }
 
 QString UserSettingsPage::pixmapToBase64(const QPixmap& pixmap) const {
@@ -944,6 +1088,212 @@ void UserSettingsPage::onDeleteAccountClicked() {
         emit accountDeletionRequested(hash, confirm->removeMessages(), confirm->removeMetadata());
     });
     Overlay::open(confirm, this);
+}
+
+void UserSettingsPage::addFormCards() {
+    using synapsys::ui::SettingsCard;
+
+    // The form's groups give way to cards built from the same fields, so everything wired to them still works.
+    for (QGroupBox* box : { ui->groupIdentity, ui->groupPictures, ui->groupAbout,
+                            ui->groupPassword, ui->groupRecovery, ui->groupDeleteAccount })
+        box->hide();
+    ui->saveProfileButton->hide();
+    ui->pictureSpec->hide();
+
+    // Identity: each field with its name in a column on the left and a line on what it is under it.
+    // Identity: the card as others see it, and beside it the fields that change it.
+    identityCard_ = new SettingsCard(ui->profileSection);
+    displayNameNote_->hide();
+    auto* fields = new QVBoxLayout;
+    fields->setSpacing(kFieldGap);
+    for (const auto& [name, field] : { std::pair<QLabel*, QLineEdit*>{ displayNameLabel_, displayNameEdit_ },
+                                       { ui->labelUsername, ui->usernameLineEdit },
+                                       { statusLabel_, statusEdit_ } }) {
+        name->setObjectName("settingsFieldName");
+        name->setBuddy(field);
+        auto* one = new QVBoxLayout;
+        one->setSpacing(6);
+        one->addWidget(name);
+        one->addWidget(field);
+        fields->addLayout(one);
+    }
+    fields->addStretch(1);
+
+    auto* identity = new QHBoxLayout;
+    identity->setSpacing(20);
+    identity->addWidget(preview_, 0, Qt::AlignTop);
+    identity->addLayout(fields, 1);
+    identityCard_->addBlock(identity)->layout()->setContentsMargins(16, 12, 16, 16);
+    identityCard_->addWrappingRow(identity);
+
+    // Pictures: each as it is now, what it is for, then the buttons that change it.
+    picturesCard_ = new SettingsCard(ui->profileSection);
+    auto pictureLine = [this](QLabel*& thumb, QSize size, std::initializer_list<QPushButton*> buttons) {
+        auto* line = new QWidget(picturesCard_);
+        auto* row = new QHBoxLayout(line);
+        row->setContentsMargins(0, 0, 0, 0);
+        row->setSpacing(8);
+        thumb = new QLabel(line);
+        thumb->setObjectName("settingsThumb");
+        thumb->setFixedSize(size);
+        row->addWidget(thumb);
+        row->addStretch(1);
+        for (QPushButton* button : buttons) {
+            synapsys::ui::fitButton(button);
+            row->addWidget(button);
+        }
+        return line;
+    };
+    picturesCard_->addField(ui->labelProfilePic,
+                            pictureLine(avatarThumb_, QSize(kThumbHeight, kThumbHeight), { ui->changePicButton }));
+    picturesCard_->addField(ui->labelBanner,
+                            pictureLine(bannerThumb_, QSize(kBannerThumbWidth, kThumbHeight),
+                                        { changeBannerButton_, removeBannerButton_ }));
+
+    // About you: the text and its counter.
+    aboutYouCard_ = new SettingsCard(ui->profileSection);
+    auto* bio = new QVBoxLayout;
+    bio->setSpacing(4);
+    bio->addWidget(bioEdit_);
+    bio->addWidget(bioCounter_, 0, Qt::AlignRight);
+    aboutYouCard_->addBlock(bio)->layout()->setContentsMargins(16, 4, 16, 14);
+
+    updateProfilePicturePreview();
+    updateBannerPreview();
+
+    // Saving the profile: one bar under the cards, shown while something differs from what is saved.
+    profileBar_ = new synapsys::ui::SaveBar(ui->profileSection);
+    int at = 0;
+    for (QWidget* part : std::initializer_list<QWidget*>{ identityCard_, picturesCard_, aboutYouCard_, profileBar_ })
+        ui->profileForm->insertWidget(at++, part);
+    ui->profileForm->setSpacing(kCardGap);
+    connect(profileBar_, &synapsys::ui::SaveBar::saveRequested, this, &UserSettingsPage::onSaveProfileButtonClicked);
+    connect(profileBar_, &synapsys::ui::SaveBar::discardRequested, this, &UserSettingsPage::discardProfile);
+    for (QLineEdit* field : { displayNameEdit_, statusEdit_, ui->usernameLineEdit })
+        connect(field, &QLineEdit::textChanged, this, &UserSettingsPage::refreshProfileDirty);
+    connect(bioEdit_, &QPlainTextEdit::textChanged, this, &UserSettingsPage::refreshProfileDirty);
+    takeProfileBaseline();
+
+    preview_->setFixedWidth(kCardPreviewWidth);
+
+    // Password: the three fields, then the rules in two columns with the button under them.
+    ui->securityLayout->setContentsMargins(0, 0, 0, 0);
+    ui->profileForm->setContentsMargins(0, 0, 0, 0);
+    passwordCard_ = new SettingsCard(ui->securitySection);
+    passwordCard_->addField(ui->labelCurrentPassword, ui->currentPasswordLineEdit);
+    passwordCard_->addField(ui->labelNewPassword, ui->newPasswordLineEdit);
+    passwordCard_->addField(ui->labelConfirmPassword, ui->confirmPasswordLineEdit);
+    // The rules across the card's width, the button under them on the right.
+    auto* rules = new QBoxLayout(QBoxLayout::TopToBottom);
+    rules->setSpacing(10);
+    rules->addWidget(passwordChecklist_, 1);
+    rules->addWidget(passwordSaved_, 0, Qt::AlignBottom | Qt::AlignRight);
+    rules->addWidget(ui->savePasswordButton, 0, Qt::AlignBottom | Qt::AlignRight);
+    passwordRules_ = passwordCard_->addBlock(rules);
+    passwordChecklist_->setWrapping(true);
+
+    // Recovery: the two ways back in, each with what it does.
+    recoveryCard_ = new SettingsCard(ui->securitySection);
+    ui->labelBackupCodesInfo->hide();
+    ui->labelRecoveryPhraseInfo->hide();
+    backupRow_ = recoveryCard_->addRow(ui->regenerateBackupCodesButton);
+    phraseRow_ = recoveryCard_->addRow(ui->regenerateRecoveryPhraseButton);
+    ui->regenerateBackupCodesButton->setProperty("class", "secondary");
+    ui->regenerateRecoveryPhraseButton->setProperty("class", "secondary");
+
+    // The Danger zone, at the very bottom.
+    dangerCard_ = new SettingsCard(ui->securitySection);
+    dangerCard_->setDanger(true);
+    ui->labelDeleteAccountInfo->hide();
+    deleteRow_ = dangerCard_->addRow(ui->deleteAccountButton);
+
+    at = 0;
+    ui->securityLayout->setSpacing(kCardGap);
+    for (QWidget* part : std::initializer_list<QWidget*>{ passwordCard_, recoveryCard_, dangerCard_ })
+        ui->securityLayout->insertWidget(at++, part);
+    for (QPushButton* button : { ui->savePasswordButton, ui->regenerateBackupCodesButton,
+                                 ui->regenerateRecoveryPhraseButton, ui->deleteAccountButton })
+        button->setMinimumSize(0, 0);
+
+    // Direct messages while offline: a switch on the Privacy page, standing in for the form's checkbox.
+    dmCard_ = new SettingsCard(this);
+    dmSwitch_ = new ToggleSwitch(dmCard_);
+    dmSwitch_->setChecked(ui->dmMailboxCheckBox->isChecked());
+    dmRow_ = dmCard_->addRow(dmSwitch_);
+    ui->dmMailboxCheckBox->hide();
+    connect(dmSwitch_, &QAbstractButton::toggled, ui->dmMailboxCheckBox, &QCheckBox::setChecked);
+    connect(ui->dmMailboxCheckBox, &QCheckBox::toggled, dmSwitch_, &QAbstractButton::setChecked);
+
+    refreshFormCards();
+}
+
+void UserSettingsPage::refreshFormCards() {
+    identityCard_->setTitle(tr("label.groupIdentity"));
+    picturesCard_->setTitle(tr("label.groupPictures"), ui->pictureSpec->text());
+    aboutYouCard_->setTitle(tr("label.groupAbout"));
+
+    passwordCard_->setTitle(tr("label.groupPassword"));
+    recoveryCard_->setTitle(tr("label.groupRecovery"), tr("label.groupRecoveryHint"));
+    backupRow_->setText(tr("label.backupCodesRow"), ui->labelBackupCodesInfo->text());
+    phraseRow_->setText(tr("label.recoveryPhraseRow"), ui->labelRecoveryPhraseInfo->text());
+    dangerCard_->setTitle(tr("label.groupDangerZone"));
+    deleteRow_->setText(tr("label.deleteAccountRow"), ui->labelDeleteAccountInfo->text());
+
+    dmCard_->setTitle(tr("label.groupDirectMessages"));
+    dmRow_->setText(ui->dmMailboxCheckBox->text(), tr("label.dmMailboxHint"));
+}
+
+void UserSettingsPage::refreshIntros() {
+    setSectionIntro(profileSection_, tr("label.introProfile"));
+    setSectionIntro(securitySection_, tr("label.introSecurity"));
+    setSectionIntro(privacySection_, tr("label.introPrivacy"));
+    setSectionIntro(displaySection_, tr("label.introDisplay"));
+    setSectionIntro(chatSection_, tr("label.introChat"));
+    setSectionIntro(notificationsSection_, tr("label.introNotifications"));
+    setSectionIntro(aboutSection_, tr("label.introAbout"));
+}
+
+void UserSettingsPage::takeProfileBaseline() {
+    profileBaseline_.displayName = displayNameEdit_->text();
+    profileBaseline_.username = ui->usernameLineEdit->text();
+    profileBaseline_.status = statusEdit_->text();
+    profileBaseline_.bio = bioEdit_->toPlainText();
+    profileBaseline_.picture = profilePicture;
+    profileBaseline_.pictureGif = avatarGif_;
+    profileBaseline_.banner = banner_;
+    profileBaseline_.bannerGif = bannerGif_;
+    refreshProfileDirty();
+}
+
+void UserSettingsPage::refreshProfileDirty() {
+    if (!profileBar_) return;
+
+    const bool dirty = avatarChanged_ || bannerChanged_ || bannerCleared_
+        || displayNameEdit_->text() != profileBaseline_.displayName
+        || ui->usernameLineEdit->text() != profileBaseline_.username
+        || statusEdit_->text() != profileBaseline_.status
+        || bioEdit_->toPlainText() != profileBaseline_.bio;
+    profileBar_->setDirty(dirty);
+}
+
+void UserSettingsPage::discardProfile() {
+    // Everything back as it was last saved, the card beside it too.
+    displayNameEdit_->setText(profileBaseline_.displayName);
+    ui->usernameLineEdit->setText(profileBaseline_.username);
+    statusEdit_->setText(profileBaseline_.status);
+    bioEdit_->setPlainText(profileBaseline_.bio);
+
+    profilePicture = profileBaseline_.picture;
+    avatarGif_ = profileBaseline_.pictureGif;
+    banner_ = profileBaseline_.banner;
+    bannerGif_ = profileBaseline_.bannerGif;
+    avatarChanged_ = false;
+    bannerChanged_ = false;
+    bannerCleared_ = false;
+
+    updateProfilePicturePreview();
+    updateBannerPreview();
+    refreshProfileDirty();
 }
 
 void UserSettingsPage::onDmMailboxToggled(bool checked) {

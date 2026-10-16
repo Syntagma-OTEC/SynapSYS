@@ -1,5 +1,6 @@
 #include "SettingsPage.h"
 
+#include "src/ui/Icons.h"
 #include "src/ui/PageShade.h"
 #include "src/ui/PlainText.h"
 #include "src/ui/components/elements/Sidebar/PanelButton.h"
@@ -8,11 +9,17 @@
 #include <QCoreApplication>
 #include <QFormLayout>
 #include <QFrame>
+#include <QGroupBox>
+#include <QHBoxLayout>
+#include <QLineEdit>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QPushButton>
+#include <QTextDocumentFragment>
 #include <QScrollArea>
 #include <QStackedWidget>
+#include <QStyle>
+#include <QTimer>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -22,6 +29,31 @@ using synapsys::ui::SettingsPage;
 namespace {
     /** @brief How wide the list is. */
     constexpr int kNavWidth = 200;
+
+    /** @brief Between a section's title and its intro line, and from them to its first card. */
+    constexpr int kIntroAbove = 6;
+    constexpr int kContentBelow = 24;
+
+    /** @brief How wide a form section's column is at most. */
+    constexpr int kColumnWidth = 760;
+
+    /** @brief The column's share of the room against the stretch beside it: all of it, up to its width. */
+    constexpr int kColumnStretch = 1000;
+
+    /** @brief How long something a search found stays lit up. */
+    constexpr int kFoundLitMs = 1600;
+
+    /** @brief How big the icons in the list are. */
+    constexpr int kEntryIconSize = 18;
+
+    /** @brief Between the last entry of a group and the next group's heading. */
+    constexpr int kHeadingAbove = 6;
+
+    /** @brief How tall the search field over the list is. */
+    constexpr int kSearchHeight = 34;
+
+    /** @brief Between an entry's icon and its name: the button's own gap is a few pixels, the list's is wider. */
+    const QString kIconGap = QStringLiteral("\u2002");
 
     /** @brief Room kept right of a section for its scroll bar, so the bar never covers it. */
     constexpr int kScrollBarRoom = 14;
@@ -104,8 +136,12 @@ namespace {
 
 SettingsPage::SettingsPage(const QString& key, Scope scope, QWidget* parent)
     : Page(key, scope, parent) {
-    // Settings are worked in, so they take the whole window, the list down its left edge.
+    // Settings are worked in, so they take the whole window: the list and the sections as two panels.
     setFullWidth(true);
+    setPanelFrame();
+
+    // Each section shows its own title at the top of its column; the frame's stays its name only.
+    setTitleShown(false);
 
     nav_ = new QWidget;
     nav_->setObjectName("pageNav");
@@ -123,7 +159,26 @@ SettingsPage::SettingsPage(const QString& key, Scope scope, QWidget* parent)
     navScroll_->setFixedWidth(kNavWidth);
     navScroll_->viewport()->setAutoFillBackground(false);
     navScroll_->setWidget(nav_);
-    setNavigation(navScroll_);
+
+    // A field over the list finds any setting by its words; Enter opens the first section it is in.
+    search_ = new QLineEdit;
+    search_->setObjectName("navSearch");
+    search_->setClearButtonEnabled(true);
+    search_->setFixedHeight(kSearchHeight);
+    search_->addAction(synapsys::ui::themedIcon(u"search"), QLineEdit::LeadingPosition);
+    connect(search_, &QLineEdit::textChanged, this, &SettingsPage::filterSections);
+    connect(search_, &QLineEdit::returnPressed, this, &SettingsPage::openFirstFound);
+    retranslateSearch();
+
+    auto* side = new QWidget;
+    side->setObjectName("pageNavSide");
+    auto* sideLayout = new QVBoxLayout(side);
+    sideLayout->setContentsMargins(0, 0, 0, 0);
+    sideLayout->setSpacing(10);
+    sideLayout->addWidget(search_);
+    sideLayout->addWidget(navScroll_, 1);
+    side->setFixedWidth(kNavWidth);
+    setNavigation(side);
 
     // Folded away in a narrow window, it opens from a button before the title, over a shade that closes it.
     listButton_ = new PanelButton(QStringLiteral(":/icons/assets/icons/menu.svg"), QStringLiteral("text-bright"), this);
@@ -151,19 +206,26 @@ SettingsPage::SettingsPage(const QString& key, Scope scope, QWidget* parent)
     stack_->installEventFilter(this);
 }
 
-int SettingsPage::addHeading(const QString& text) {
+int SettingsPage::addHeading(const QString& text, bool title) {
     // A heading can be a server's own name: shown as it is, never as markup.
     auto* heading = synapsys::ui::plainLabel(new QLabel(text, nav_));
-    heading->setObjectName("navHeading");
+    heading->setObjectName(title ? "navTitle" : "navHeading");
+
+    // Group headings in capitals, written in sentence case; a name stays as it is written.
+    if (!title) {
+        QFont capitals = heading->font();
+        capitals.setCapitalization(QFont::AllUppercase);
+        heading->setFont(capitals);
+    }
 
     // Space above every heading but a first one.
-    if (navLayout_->count() > 0) navLayout_->addSpacing(14);
+    if (navLayout_->count() > 0) navLayout_->addSpacing(kHeadingAbove);
     navLayout_->addWidget(heading);
     headings_.append(heading);
     return headings_.size() - 1;
 }
 
-int SettingsPage::addSection(QWidget* content, const QString& title) {
+int SettingsPage::addSection(QWidget* content, const QString& title, const QString& icon) {
     // Each section scrolls by itself, so a tall one never pushes the page out of the window.
     auto* scroll = new QScrollArea(stack_);
     scroll->setObjectName("pageSection");
@@ -176,19 +238,55 @@ int SettingsPage::addSection(QWidget* content, const QString& title) {
     auto* holder = new QWidget;
     auto* holderLayout = new QVBoxLayout(holder);
     holderLayout->setContentsMargins(0, 0, kScrollBarRoom, 0);
-    holderLayout->addWidget(content);
+    holderLayout->setSpacing(0);
+
+    // The section's column: its title, the line that says what it is for, then its content.
+    // Against the left; a column held to a width leaves the room to its right empty.
+    auto* column = new QWidget(holder);
+    column->setObjectName("settingsColumn");
+    auto* columnLayout = new QVBoxLayout(column);
+    columnLayout->setContentsMargins(0, 0, 0, 0);
+    columnLayout->setSpacing(0);
+
+    auto* heading = new QLabel(title, column);
+    heading->setObjectName("settingsHeading");
+    heading->setWordWrap(true);
+    auto* intro = new QLabel(column);
+    intro->setObjectName("settingsIntro");
+    intro->setWordWrap(true);
+    intro->setContentsMargins(0, kIntroAbove, 0, 0);
+    intro->hide();
+    columnLayout->addWidget(heading);
+    columnLayout->addWidget(intro);
+    columnLayout->addSpacing(kContentBelow);
+    columnLayout->addWidget(content, 1);
+
+    auto* row = new QHBoxLayout;
+    row->setSpacing(0);
+    row->addWidget(column, kColumnStretch);
+    row->addStretch(1);
+    holderLayout->addLayout(row, 1);
+    columns_.append(column);
+    sectionHeadings_.append(heading);
     scroll->setWidget(holder);
     stack_->addWidget(scroll);
 
     const int section = sections_.size();
-    QPushButton* entry = makeEntry(title, nav_);
+    QPushButton* entry = makeEntry(icon.isEmpty() ? title : kIconGap + title, nav_);
+    entry->setAccessibleName(title);
     entry->setCheckable(true);
+    if (!icon.isEmpty()) {
+        entry->setIcon(synapsys::ui::themedIcon(icon));
+        entry->setIconSize(QSize(kEntryIconSize, kEntryIconSize));
+    }
     entries_->addButton(entry, section);
     navLayout_->addWidget(entry);
 
     sections_.append(entry);
     titles_.append(title);
     listed_.append(true);
+    headingOf_.append(headings_.size() - 1);
+    intros_.append(intro);
 
     if (current_ < 0) setCurrentSection(section);
     return section;
@@ -220,7 +318,9 @@ void SettingsPage::setSectionTitle(int section, const QString& title) {
     if (section < 0 || section >= sections_.size()) return;
 
     titles_[section] = title;
-    sections_[section]->setText(title);
+    sectionHeadings_[section]->setText(title);
+    sections_[section]->setText(sections_[section]->icon().isNull() ? title : kIconGap + title);
+    sections_[section]->setAccessibleName(title);
     if (section == current_) setTitle(title);
 }
 
@@ -228,7 +328,7 @@ void SettingsPage::setSectionVisible(int section, bool visible) {
     if (section < 0 || section >= sections_.size() || listed_[section] == visible) return;
 
     listed_[section] = visible;
-    sections_[section]->setVisible(visible);
+    filterSections(search_->text());
     if (visible || section != current_) return;
 
     for (int other = 0; other < sections_.size(); ++other) {
@@ -236,6 +336,95 @@ void SettingsPage::setSectionVisible(int section, bool visible) {
             setCurrentSection(other);
             return;
         }
+    }
+}
+
+void SettingsPage::setSectionIntro(int section, const QString& text) {
+    if (section < 0 || section >= intros_.size()) return;
+
+    intros_[section]->setText(text);
+    intros_[section]->setVisible(!text.isEmpty());
+}
+
+void SettingsPage::setSectionColumn(int section) {
+    if (section < 0 || section >= columns_.size()) return;
+
+    // As wide as a line reads well, against the left.
+    columns_[section]->setMaximumWidth(kColumnWidth);
+}
+
+void SettingsPage::retranslateSearch() {
+    search_->setPlaceholderText(QCoreApplication::translate("SettingsPage", "placeholder.searchSettings"));
+    search_->setAccessibleName(search_->placeholderText());
+}
+
+bool SettingsPage::matches(const QWidget* widget, const QStringList& words) {
+    QString text;
+    if (const auto* label = qobject_cast<const QLabel*>(widget)) text = label->text();
+    else if (const auto* button = qobject_cast<const QAbstractButton*>(widget)) text = button->text();
+    else if (const auto* field = qobject_cast<const QLineEdit*>(widget)) text = field->placeholderText();
+    else if (const auto* box = qobject_cast<const QGroupBox*>(widget)) text = box->title();
+    if (text.isEmpty()) return false;
+
+    // Every word somewhere in it, in any case; rich text counts by its words, not its markup.
+    if (text.contains(QLatin1Char('<'))) text = QTextDocumentFragment::fromHtml(text).toPlainText();
+    for (const QString& word : words) {
+        if (!text.contains(word, Qt::CaseInsensitive)) return false;
+    }
+    return true;
+}
+
+void SettingsPage::filterSections(const QString& text) {
+    searchWords_ = text.simplified().split(QLatin1Char(' '), Qt::SkipEmptyParts);
+
+    // A section is found by its name or by anything shown in it, as a setting's name or hint.
+    QVector<bool> headingUsed(headings_.size(), false);
+    for (int section = 0; section < sections_.size(); ++section) {
+        bool found = listed_[section];
+        if (found && !searchWords_.isEmpty()) {
+            found = matches(sections_[section], searchWords_);
+            const auto parts = stack_->widget(section)->findChildren<QWidget*>();
+            for (int i = 0; !found && i < parts.size(); ++i) found = matches(parts[i], searchWords_);
+        }
+
+        sections_[section]->setVisible(found);
+        if (found && headingOf_[section] >= 0) headingUsed[headingOf_[section]] = true;
+    }
+
+    // A heading with nothing listed or found under it goes too, but never the list's own title.
+    for (int heading = 0; heading < headings_.size(); ++heading) {
+        const bool title = headings_[heading]->objectName() == QLatin1String("navTitle");
+        headings_[heading]->setVisible(title || headingUsed[heading]);
+    }
+}
+
+void SettingsPage::openFirstFound() {
+    if (searchWords_.isEmpty()) return;
+
+    for (int section = 0; section < sections_.size(); ++section) {
+        if (!sections_[section]->isVisible()) continue;
+        setCurrentSection(section);
+
+        // Scrolled to the first visible thing that matched, which lights up for a moment.
+        auto* scroll = qobject_cast<QScrollArea*>(stack_->widget(section));
+        const auto parts = scroll->widget()->findChildren<QWidget*>();
+        for (QWidget* part : parts) {
+            if (!part->isVisibleTo(scroll->widget()) || !matches(part, searchWords_)) continue;
+
+            scroll->ensureWidgetVisible(part, 0, 40);
+            QPointer<QWidget> lit = part;
+            lit->setProperty("searchFound", true);
+            lit->style()->unpolish(lit);
+            lit->style()->polish(lit);
+            QTimer::singleShot(kFoundLitMs, this, [lit] {
+                if (!lit) return;
+                lit->setProperty("searchFound", false);
+                lit->style()->unpolish(lit);
+                lit->style()->polish(lit);
+            });
+            break;
+        }
+        return;
     }
 }
 
@@ -361,6 +550,13 @@ void SettingsPage::openList(bool open) {
 void SettingsPage::keyPressEvent(QKeyEvent* event) {
     if (listOpen_ && event->key() == Qt::Key_Escape) {
         openList(false);
+        event->accept();
+        return;
+    }
+
+    // Esc first empties the search, then closes the page.
+    if (event->key() == Qt::Key_Escape && search_->hasFocus() && !search_->text().isEmpty()) {
+        search_->clear();
         event->accept();
         return;
     }

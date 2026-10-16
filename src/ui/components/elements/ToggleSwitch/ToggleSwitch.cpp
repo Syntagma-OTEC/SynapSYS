@@ -25,12 +25,13 @@ void ToggleSwitch::paintEvent(QPaintEvent*) {
     p.setBrush(fill);
     p.drawRoundedRect(track, track.height() / 2, track.height() / 2);
 
-    // The knob: right when on.
-    const qreal knob = height() - 4;
-    const qreal x = isChecked() ? width() - 2 - knob : 2;
+    // The knob: right when on, 3 px inside the track.
+    constexpr qreal inset = 3;
+    const qreal knob = height() - 2 * inset;
+    const qreal x = isChecked() ? width() - inset - knob : inset;
     QColor white = theme.color(QStringLiteral("selected-text"));
     if (!isEnabled()) white.setAlphaF(0.6);
     p.setPen(Qt::NoPen);
     p.setBrush(white);
-    p.drawEllipse(QRectF(x, 2, knob, knob));
+    p.drawEllipse(QRectF(x, inset, knob, knob));
 }

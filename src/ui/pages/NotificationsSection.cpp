@@ -5,6 +5,7 @@
  */
 
 #include "NotificationsSection.h"
+#include "src/ui/pages/SettingsCard.h"
 
 #include "src/ui/Icons.h"
 #include "src/ui/NotifyMenus.h"
@@ -13,7 +14,8 @@
 #include "src/utils/SoundPrefs.h"
 #include "src/theme/ThemeColors.h"
 
-#include <QCheckBox>
+#include "src/ui/components/elements/ToggleSwitch/ToggleSwitch.h"
+#include <QAbstractButton>
 #include <QCoreApplication>
 #include <QGroupBox>
 #include <QHBoxLayout>
@@ -31,8 +33,6 @@ namespace Prefs = utils::NotificationPrefs;
 namespace Sounds = utils::SoundPrefs;
 
 namespace {
-    /** @brief The muted list's width beside the settings. */
-    constexpr int kMutedWidth = 340;
 
     /** @brief Rows listed at most; past them a line says how many more. */
     constexpr int kMutedShown = 200;
@@ -52,21 +52,6 @@ namespace {
         l->setWordWrap(true);
         return l;
     }
-
-    /** @brief A checkbox with its note beneath it, lined up with its text. */
-    QLabel* addWithNote(QVBoxLayout* into, QCheckBox* box, QWidget* parent) {
-        auto* option = new QVBoxLayout;
-        option->setSpacing(0);
-        option->addWidget(box);
-
-        QLabel* l = note(parent);
-        QStyleOptionButton opt;
-        opt.initFrom(box);
-        l->setContentsMargins(box->style()->subElementRect(QStyle::SE_CheckBoxContents, &opt, box).left(), 0, 0, 0);
-        option->addWidget(l);
-        into->addLayout(option);
-        return l;
-    }
 }
 
 NotificationsSection::NotificationsSection(QWidget* parent) : QWidget(parent) {
@@ -74,8 +59,10 @@ NotificationsSection::NotificationsSection(QWidget* parent) : QWidget(parent) {
     auto* outer = new QVBoxLayout(this);
     outer->setContentsMargins(0, 0, 0, 0);
 
+    // One column: desktop notifications, sounds, then what is muted.
     columns_ = new QHBoxLayout;
-    columns_->setSpacing(16);
+    columns_->setDirection(QBoxLayout::TopToBottom);
+    columns_->setSpacing(12);
     outer->addLayout(columns_);
     outer->addStretch(1);
 
@@ -84,47 +71,43 @@ NotificationsSection::NotificationsSection(QWidget* parent) : QWidget(parent) {
     columns_->addLayout(left, 1);
 
     // Desktop notifications: as they were under Chat.
-    desktopGroup_ = new QGroupBox(this);
-    auto* desktop = new QVBoxLayout(desktopGroup_);
-    enabled_  = new QCheckBox(desktopGroup_);
-    everyone_ = new QCheckBox(desktopGroup_);
-    dms_      = new QCheckBox(desktopGroup_);
-    text_     = new QCheckBox(desktopGroup_);
+    desktopGroup_ = new SettingsCard(this);
+    enabled_  = new ToggleSwitch(desktopGroup_);
+    everyone_ = new ToggleSwitch(desktopGroup_);
+    dms_      = new ToggleSwitch(desktopGroup_);
+    text_     = new ToggleSwitch(desktopGroup_);
     enabled_->setChecked(Prefs::enabled());
     everyone_->setChecked(Prefs::everyone());
     dms_->setChecked(Prefs::directMessages());
     text_->setChecked(Prefs::showText());
 
-    desktop->addWidget(enabled_);
-    for (QCheckBox* sub : { everyone_, dms_, text_ }) {
+    enabledRow_ = desktopGroup_->addRow(enabled_);
+    for (ToggleSwitch* sub : { everyone_, dms_, text_ }) {
         // Indented under the main switch, and only usable while it is on.
-        auto* row = new QHBoxLayout;
-        row->setContentsMargins(24, 0, 0, 0);
-        row->addWidget(sub);
-        desktop->addLayout(row);
-        sub->setEnabled(enabled_->isChecked());
-        connect(enabled_, &QCheckBox::toggled, sub, &QWidget::setEnabled);
+        SettingsRow* row = desktopGroup_->addRow(sub);
+        row->setIndented(true);
+        row->setEnabled(enabled_->isChecked());
+        connect(enabled_, &QAbstractButton::toggled, row, &QWidget::setEnabled);
+        subRows_.append(row);
     }
-    desktopNote_ = note(desktopGroup_);
-    desktop->addWidget(desktopNote_);
+    desktopNote_ = desktopGroup_->addNote(QString());
 
-    connect(enabled_,  &QCheckBox::toggled, this, [](bool on) { Prefs::setEnabled(on); });
-    connect(everyone_, &QCheckBox::toggled, this, [](bool on) { Prefs::setEveryone(on); });
-    connect(dms_,      &QCheckBox::toggled, this, [](bool on) { Prefs::setDirectMessages(on); });
-    connect(text_,     &QCheckBox::toggled, this, [](bool on) { Prefs::setShowText(on); });
+    connect(enabled_,  &QAbstractButton::toggled, this, [](bool on) { Prefs::setEnabled(on); });
+    connect(everyone_, &QAbstractButton::toggled, this, [](bool on) { Prefs::setEveryone(on); });
+    connect(dms_,      &QAbstractButton::toggled, this, [](bool on) { Prefs::setDirectMessages(on); });
+    connect(text_,     &QAbstractButton::toggled, this, [](bool on) { Prefs::setShowText(on); });
     left->addWidget(desktopGroup_);
 
     // Sounds: a toggle per kind, then how loud, with a way to hear it.
-    soundsGroup_ = new QGroupBox(this);
-    auto* sounds = new QVBoxLayout(soundsGroup_);
-    sounds->setSpacing(6);
+    soundsGroup_ = new SettingsCard(this);
     for (Sounds::Kind kind : kSoundKinds) {
-        auto* box = new QCheckBox(soundsGroup_);
+        auto* box = new ToggleSwitch(soundsGroup_);
         box->setChecked(Sounds::enabled(kind));
-        connect(box, &QCheckBox::toggled, this, [kind](bool on) { Sounds::setEnabled(kind, on); });
-        sounds_.append(box);
-        soundNotes_.append(addWithNote(sounds, box, soundsGroup_));
+        connect(box, &QAbstractButton::toggled, this, [kind](bool on) { Sounds::setEnabled(kind, on); });
+        soundRows_.append(soundsGroup_->addRow(box));
     }
+    auto* sounds = new QVBoxLayout;
+    soundsGroup_->addBlock(sounds);
 
     auto* volumeRow = new QWidget(soundsGroup_);
     volumeRow->setObjectName(QStringLiteral("volumeRow"));
@@ -162,10 +145,9 @@ NotificationsSection::NotificationsSection(QWidget* parent) : QWidget(parent) {
     left->addStretch(1);
 
     // Everything muted or set apart, in one place.
-    mutedGroup_ = new QGroupBox(this);
-    mutedGroup_->setMinimumWidth(kMutedWidth);
-    mutedGroup_->setMaximumWidth(kMutedWidth);
-    auto* muted = new QVBoxLayout(mutedGroup_);
+    mutedGroup_ = new SettingsCard(this);
+    auto* muted = new QVBoxLayout;
+    mutedGroup_->addBlock(muted);
     muted->setSpacing(8);
     mutedNote_ = note(mutedGroup_);
     muted->addWidget(mutedNote_);
@@ -178,7 +160,7 @@ NotificationsSection::NotificationsSection(QWidget* parent) : QWidget(parent) {
     mutedEmpty_ = note(mutedGroup_);
     muted->addWidget(mutedEmpty_);
     muted->addStretch(1);
-    columns_->addWidget(mutedGroup_, 0, Qt::AlignTop);
+    columns_->addWidget(mutedGroup_);
 
     connect(&NotifySettings::instance(), &NotifySettings::changed, this, &NotificationsSection::rebuildMuted);
     retranslate();
@@ -191,10 +173,10 @@ void NotificationsSection::setNames(Names names) {
 
 void NotificationsSection::retranslate() {
     desktopGroup_->setTitle(tr("label.groupDesktop"));
-    enabled_->setText(desktopText("label.notifyEnabled"));
-    everyone_->setText(desktopText("label.notifyEveryone"));
-    dms_->setText(desktopText("label.notifyDirectMessages"));
-    text_->setText(desktopText("label.notifyShowText"));
+    enabledRow_->setText(desktopText("label.notifyEnabled"), desktopText("label.notifyEnabledHint"));
+    subRows_.at(0)->setText(desktopText("label.notifyEveryone"), desktopText("label.notifyEveryoneHint"));
+    subRows_.at(1)->setText(desktopText("label.notifyDirectMessages"), desktopText("label.notifyDirectMessagesHint"));
+    subRows_.at(2)->setText(desktopText("label.notifyShowText"), desktopText("label.notifyShowTextHint"));
     desktopNote_->setText(desktopText("label.notifyNote"));
 
     soundsGroup_->setTitle(tr("label.groupSounds"));
@@ -202,10 +184,7 @@ void NotificationsSection::retranslate() {
                              "label.soundAllMessages" };
     const char* notes[] = { "label.soundMentionsNote", "label.soundDmsNote", "label.soundRemindersNote",
                             "label.soundAssignedNote", "label.soundAllMessagesNote" };
-    for (int i = 0; i < sounds_.size(); ++i) {
-        sounds_.at(i)->setText(tr(titles[i]));
-        soundNotes_.at(i)->setText(tr(notes[i]));
-    }
+    for (int i = 0; i < soundRows_.size(); ++i) soundRows_.at(i)->setText(tr(titles[i]), tr(notes[i]));
     volumeLabel_->setText(tr("label.volume"));
     volumeValue_->setText(QStringLiteral("%1 %").arg(volume_->value()));
     play_->setText(tr("button.playSound"));

@@ -22,6 +22,7 @@
 class QBoxLayout;
 class QButtonGroup;
 class QLabel;
+class QLineEdit;
 class QPushButton;
 class QScrollArea;
 class QStackedWidget;
@@ -50,9 +51,10 @@ namespace synapsys::ui {
         /**
          * @brief Adds a heading over the sections added after it.
          * @param text The heading, already translated.
+         * @param title true for the name the whole list is about, as a server's, drawn larger and as it is written.
          * @return Its number, for setHeadingText().
          */
-        int addHeading(const QString& text);
+        int addHeading(const QString& text, bool title = false);
 
         /**
          * @brief Adds a section, listed under the last heading.
@@ -61,9 +63,29 @@ namespace synapsys::ui {
          *
          * @param content What it shows; the page takes ownership of it.
          * @param title Its name in the list and its heading when shown, already translated.
+         * @param icon The icon beside its name in the list, by name (see iconPath()); empty for none.
          * @return Its number, for setSectionTitle() and setCurrentSection().
          */
-        int addSection(QWidget* content, const QString& title);
+        int addSection(QWidget* content, const QString& title, const QString& icon = {});
+
+        /**
+         * @brief Sets the line under the title that says what a section is for.
+         * @param section Its number, from addSection().
+         * @param text The line, already translated; empty for none.
+         */
+        void setSectionIntro(int section, const QString& text);
+
+        /**
+         * @brief Makes a section one column of cards, as wide as a line reads well, against the left.
+         *
+         * For a form; a list beside its editor keeps the whole width.
+         *
+         * @param section Its number, from addSection().
+         */
+        void setSectionColumn(int section);
+
+        /** @brief Says the search field's words again in the current language. */
+        void retranslateSearch();
 
         /**
          * @brief Puts a row's panes one under the other while the sections are narrower than @p below.
@@ -164,6 +186,22 @@ namespace synapsys::ui {
         /** @brief Labels over their fields, and panes one under the other, for the sections' width. */
         void fitSections();
 
+        /**
+         * @brief Lists only the sections whose words hold every word searched for.
+         * @param text What was typed in the search field.
+         */
+        void filterSections(const QString& text);
+
+        /** @brief Shows the first section found, scrolled to the first thing in it that matched, lit up for a moment. */
+        void openFirstFound();
+
+        /**
+         * @brief Whether a widget's own words hold every word searched for.
+         * @param widget A label, button, field or group box.
+         * @param words The words, lower case.
+         */
+        static bool matches(const QWidget* widget, const QStringList& words);
+
         /** @brief A row of panes that stacks, and the width it stacks under. */
         struct StackingRow {
             QPointer<QBoxLayout> row;
@@ -194,6 +232,22 @@ namespace synapsys::ui {
 
         /** @brief Each heading, by number. */
         QVector<QLabel*> headings_;
+
+        /** @brief Each section's heading, by number; -1 for none. */
+        QVector<int> headingOf_;
+
+        /** @brief Each section's column and the title at its top, by number. */
+        QVector<QWidget*> columns_;
+        QVector<QLabel*> sectionHeadings_;
+
+        /** @brief Each section's line under the title, by number. */
+        QVector<QLabel*> intros_;
+
+        /** @brief The field at the top of the list that finds a setting by its words. */
+        QLineEdit* search_ = nullptr;
+
+        /** @brief The words searched for, lower case; empty when the whole list shows. */
+        QStringList searchWords_;
 
         /** @brief Each section's entry in the list, by number. */
         QVector<QPushButton*> sections_;

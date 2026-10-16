@@ -4,6 +4,7 @@
 #include "src/utils/PasswordPolicy.h"
 
 #include <QEvent>
+#include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
@@ -89,9 +90,10 @@ PasswordChecklist::PasswordChecklist(QLineEdit* password, QLineEdit* confirm, QW
     // As tall as its rules, never more: a form with room to spare spreads them apart otherwise.
     setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Maximum);
 
-    auto* v = new QVBoxLayout(this);
-    v->setContentsMargins(0, 0, 0, 0);
-    v->setSpacing(5);
+    grid_ = new QGridLayout(this);
+    grid_->setContentsMargins(0, 0, 0, 0);
+    grid_->setHorizontalSpacing(16);
+    grid_->setVerticalSpacing(5);
 
     for (int i = 0; i < RowCount; ++i) {
         Row row;
@@ -107,9 +109,12 @@ PasswordChecklist::PasswordChecklist(QLineEdit* password, QLineEdit* confirm, QW
         row.text->setObjectName(QStringLiteral("passwordRuleText"));
         row.text->setTextFormat(Qt::PlainText);
 
+        // Its first line level with the mark, however tall the grid row is.
+        row.text->setAlignment(Qt::AlignLeft | Qt::AlignTop);
+
         h->addWidget(row.mark, 0, Qt::AlignTop);
         h->addWidget(row.text, 1);
-        v->addWidget(row.row);
+        grid_->addWidget(row.row, i, 0, Qt::AlignTop);
         rows_.append(row);
     }
 
@@ -199,4 +204,14 @@ void PasswordChecklist::changeEvent(QEvent* event) {
 void PasswordChecklist::showEvent(QShowEvent* event) {
     alignMarks();
     QWidget::showEvent(event);
+}
+
+void PasswordChecklist::setColumns(int columns) {
+    // Down the first column, then the next, in the rules' own order.
+    columns = std::max(1, columns);
+    const int perColumn = (RowCount + columns - 1) / columns;
+    for (int i = 0; i < RowCount; ++i) {
+        grid_->removeWidget(rows_[i].row);
+        grid_->addWidget(rows_[i].row, i % perColumn, i / perColumn, Qt::AlignTop);
+    }
 }

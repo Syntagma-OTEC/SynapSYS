@@ -41,6 +41,19 @@ namespace {
     constexpr int kShortTopMargin = 16;
     constexpr int kShortBottomMargin = 12;
 
+    /** @brief The panel frame: the gap around and between the panels, and the room inside the main one. */
+    constexpr int kPanelGap = 8;
+    constexpr int kPanelSide = 28;
+    constexpr int kPanelTop = 24;
+    constexpr int kPanelBottom = 14;
+
+    /** @brief The panel frame's list: the room inside it. */
+    constexpr int kPanelListSide = 10;
+    constexpr int kPanelListTop = 12;
+
+    /** @brief The panel frame: from the title to the line under it. */
+    constexpr int kPanelTitleGap = 4;
+
     /**
      * @brief How wide the column and the close button are at most, with their margins.
      * @param column The column's own maximum width.
@@ -173,7 +186,7 @@ Page::Page(const QString& key, Scope scope, QWidget* parent)
 
 void Page::setTitle(const QString& title) {
     title_->setText(title);
-    title_->setVisible(!title.isEmpty());
+    title_->setVisible(titleShown_ && !title.isEmpty());
 }
 
 QString Page::title() const {
@@ -248,13 +261,32 @@ void Page::resizeEvent(QResizeEvent* event) {
     fitMargins();
 }
 
+void Page::setTitleShown(bool shown) {
+    titleShown_ = shown;
+    title_->setVisible(shown && !title_->text().isEmpty());
+}
+
+void Page::setPanelFrame() {
+    panelFrame_ = true;
+    setProperty("panelFrame", true);
+
+    auto* outer = static_cast<QBoxLayout*>(layout());
+    outer->setContentsMargins(kPanelGap, kPanelGap, kPanelGap, kPanelGap);
+    outer->setSpacing(kPanelGap);
+    side_->layout()->setContentsMargins(kPanelListSide, kPanelListTop, kPanelListSide, kPanelListTop);
+    static_cast<QBoxLayout*>(column_->layout())->setSpacing(kPanelTitleGap);
+    fitMargins();
+}
+
 void Page::fitMargins() {
     const bool narrow = width() < kNarrowBelow;
     const bool low = height() < kShortBelow;
 
     auto* mainLayout = static_cast<QBoxLayout*>(main_->layout());
-    const int side = narrow ? kNarrowSideMargin : kSideMargin;
-    mainLayout->setContentsMargins(side, low ? kShortTopMargin : kTopMargin, side, low ? kShortBottomMargin : kBottomMargin);
+    const int side = narrow ? kNarrowSideMargin : (panelFrame_ ? kPanelSide : kSideMargin);
+    const int top = low ? kShortTopMargin : (panelFrame_ ? kPanelTop : kTopMargin);
+    const int bottom = low ? kShortBottomMargin : (panelFrame_ ? kPanelBottom : kBottomMargin);
+    mainLayout->setContentsMargins(side, top, side, bottom);
 
     // Narrow, the close button leaves its column down the right side for the end of the title's row,
     // without the key hint under it: the width is all the content's.

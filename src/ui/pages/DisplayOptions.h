@@ -20,6 +20,8 @@ class QSlider;
 class ToggleSwitch;
 
 namespace synapsys::ui {
+    class SettingsCard;
+    class SettingsRow;
 
     class DisplayPreview;
 
@@ -47,33 +49,28 @@ namespace synapsys::ui {
         /** @brief Sets the text size the slider shows, in steps of 5 %. */
         void applyTextScale();
 
-        QGroupBox* scaleGroup_ = nullptr;
-        QLabel* appLabel_ = nullptr;
+        SettingsCard* scaleGroup_ = nullptr;
+        SettingsRow* appLabel_ = nullptr;
         QSlider* appSlider_ = nullptr;
         QLabel* appValue_ = nullptr;
         QLabel* appRange_ = nullptr;
-        QLabel* textLabel_ = nullptr;
+        SettingsRow* textLabel_ = nullptr;
         QSlider* textSlider_ = nullptr;
         QLabel* textValue_ = nullptr;
         QLabel* textRange_ = nullptr;
         QLabel* scaleNote_ = nullptr;
-        QWidget* restartRow_ = nullptr;
-        QLabel* restartNote_ = nullptr;
+        SettingsRow* restartRow_ = nullptr;
         QPushButton* restart_ = nullptr;
 
-        QGroupBox* messagesGroup_ = nullptr;
+        SettingsCard* messagesGroup_ = nullptr;
         QPushButton* cozy_ = nullptr;
         QPushButton* compact_ = nullptr;
         QLabel* cozyTitle_ = nullptr;
         QLabel* cozyText_ = nullptr;
         QLabel* compactTitle_ = nullptr;
         QLabel* compactText_ = nullptr;
-        QLabel* previewHeading_ = nullptr;
         DisplayPreview* preview_ = nullptr;
-
-        QGroupBox* motionGroup_ = nullptr;
-        QLabel* motionTitle_ = nullptr;
-        QLabel* motionText_ = nullptr;
+        SettingsRow* motionRow_ = nullptr;
         ToggleSwitch* motion_ = nullptr;
     };
 

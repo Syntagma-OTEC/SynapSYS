@@ -5,6 +5,7 @@
  */
 
 #include "PrivacySection.h"
+#include "src/ui/pages/SettingsCard.h"
 #include "src/network/BlockedUsers.h"
 #include "src/utils/AvatarCache.h"
 #include "src/utils/DateTimeFormat.h"
@@ -60,8 +61,9 @@ PrivacySection::PrivacySection(QWidget* parent) : QWidget(parent), shownLimit_(k
     outer->setSpacing(12);
 
     // Who is blocked: searched, each with Unblock.
-    blockedGroup_ = new QGroupBox(this);
-    auto* blocked = new QVBoxLayout(blockedGroup_);
+    blockedGroup_ = new SettingsCard(this);
+    auto* blocked = new QVBoxLayout;
+    blockedGroup_->addBlock(blocked);
     blocked->setSpacing(8);
 
     blockedNote_ = new QLabel(blockedGroup_);
@@ -109,8 +111,9 @@ PrivacySection::PrivacySection(QWidget* parent) : QWidget(parent), shownLimit_(k
     outer->addWidget(blockedGroup_);
 
     // How their messages show: a placeholder that opens, or nothing at all.
-    displayGroup_ = new QGroupBox(this);
-    auto* display = new QHBoxLayout(displayGroup_);
+    displayGroup_ = new SettingsCard(this);
+    auto* display = new QHBoxLayout;
+    displayGroup_->addBlock(display);
     display->setSpacing(10);
     QPushButton* placeholder = choiceCard(placeholderTitle_, placeholderText_, displayGroup_);
     QPushButton* hidden = choiceCard(hiddenTitle_, hiddenText_, displayGroup_);
@@ -129,8 +132,9 @@ PrivacySection::PrivacySection(QWidget* parent) : QWidget(parent), shownLimit_(k
     outer->addWidget(displayGroup_);
 
     // What a block does, so nobody has to guess.
-    aboutGroup_ = new QGroupBox(this);
-    auto* about = new QVBoxLayout(aboutGroup_);
+    aboutGroup_ = new SettingsCard(this);
+    auto* about = new QVBoxLayout;
+    aboutGroup_->addBlock(about);
     about_ = new QLabel(aboutGroup_);
     about_->setObjectName(QStringLiteral("memberNote"));
     about_->setTextFormat(Qt::PlainText);

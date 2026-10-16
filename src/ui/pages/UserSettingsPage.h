@@ -6,6 +6,9 @@
 
 #pragma once
 
+#include <QPointer>
+#include <QVector>
+
 #include <QLineEdit>
 #include <QPixmap>
 #include <QLabel>
@@ -17,7 +20,8 @@
 #include "src/ui/components/elements/MemberCard/MemberCardView.h"
 #include "src/ui/pages/SettingsPage.h"
 
-namespace synapsys::ui { class NotificationsSection; class PrivacySection; }
+namespace synapsys::ui { class NotificationsSection; class PrivacySection; class SaveBar; class SettingsCard; class SettingsRow; }
+class ToggleSwitch;
 
 namespace synapsys::session { class ClientSession; }
 namespace synapsys::theme { class ThemeManager; }
@@ -26,6 +30,8 @@ class PasswordChecklist;
 class QCheckBox;
 class QComboBox;
 class QGroupBox;
+class QBoxLayout;
+class QHBoxLayout;
 class QSlider;
 
 using synapsys::model::User;
@@ -287,6 +293,64 @@ private:
      */
     void addDeviceSections();
 
+    /** @brief Builds Profile's and Security's cards from the form's fields, and the save bar. */
+    void addFormCards();
+
+    /** @brief Gives the cards their headings again after a language switch. */
+    void refreshFormCards();
+
+    /** @brief Sets the line under each section's title. */
+    void refreshIntros();
+
+    /** @brief Takes what the profile fields hold now as what is saved. */
+    void takeProfileBaseline();
+
+    /** @brief Shows the save bar while the profile differs from what is saved. */
+    void refreshProfileDirty();
+
+    /** @brief Puts the profile back as it was last saved. */
+    void discardProfile();
+
+    /** @brief The profile as last saved, for Discard and for telling whether anything changed. */
+    struct ProfileBaseline {
+        QString displayName;
+        QString username;
+        QString status;
+        QString bio;
+        QPixmap picture;
+        QByteArray pictureGif;
+        QPixmap banner;
+        QByteArray bannerGif;
+    };
+    ProfileBaseline profileBaseline_;
+
+    /** @brief Profile's and Security's cards, the rows in them, and the heading over the card preview. */
+    synapsys::ui::SettingsCard* identityCard_ = nullptr;
+    synapsys::ui::SettingsCard* picturesCard_ = nullptr;
+    synapsys::ui::SettingsCard* aboutYouCard_ = nullptr;
+    synapsys::ui::SettingsCard* passwordCard_ = nullptr;
+    synapsys::ui::SettingsCard* recoveryCard_ = nullptr;
+    synapsys::ui::SettingsCard* dangerCard_ = nullptr;
+    QLabel* avatarThumb_ = nullptr;
+    QLabel* bannerThumb_ = nullptr;
+    synapsys::ui::SettingsRow* backupRow_ = nullptr;
+    synapsys::ui::SettingsRow* phraseRow_ = nullptr;
+    synapsys::ui::SettingsRow* deleteRow_ = nullptr;
+
+    /** @brief The password rules and the button beside them, fitted to the card's width. */
+    QWidget* passwordRules_ = nullptr;
+    QPointer<QWidget> securityViewport_;
+    void fitPasswordRules();
+
+
+    /** @brief The bar that saves the profile. */
+    synapsys::ui::SaveBar* profileBar_ = nullptr;
+
+    /** @brief Direct messages while offline, as a switch on the Privacy page. */
+    synapsys::ui::SettingsCard* dmCard_ = nullptr;
+    synapsys::ui::SettingsRow* dmRow_ = nullptr;
+    ToggleSwitch* dmSwitch_ = nullptr;
+
     /** @brief Fills the account-deletion group; the owner is told why it is closed to them. */
     void refreshDeleteAccountGroup();
 
@@ -297,12 +361,12 @@ private:
     synapsys::i18n::TranslationManager* translationManager_;
 
     QWidget*   displayContent_    = nullptr;
-    QGroupBox* appearanceGroup_   = nullptr;
-    QGroupBox* dateTimeGroup_     = nullptr;
-    QLabel*    themeLabel_        = nullptr;
-    QLabel*    languageLabel_     = nullptr;
-    QLabel*    dateLabel_         = nullptr;
-    QLabel*    timeLabel_         = nullptr;
+    synapsys::ui::SettingsCard* appearanceGroup_ = nullptr;
+    synapsys::ui::SettingsCard* dateTimeGroup_ = nullptr;
+    synapsys::ui::SettingsRow* themeLabel_ = nullptr;
+    synapsys::ui::SettingsRow* languageLabel_ = nullptr;
+    synapsys::ui::SettingsRow* dateLabel_ = nullptr;
+    synapsys::ui::SettingsRow* timeLabel_ = nullptr;
     QComboBox* themeBox_          = nullptr;
     QComboBox* languageBox_       = nullptr;
     QComboBox* dateBox_           = nullptr;
@@ -313,12 +377,12 @@ private:
     synapsys::ui::NotificationsSection* notifications_ = nullptr;
     int notificationsSection_ = -1;
 
-    QGroupBox* wallpaperGroup_    = nullptr;
+    synapsys::ui::SettingsCard* wallpaperGroup_ = nullptr;
     QPushButton* wallpaperChoose_ = nullptr;
     QPushButton* wallpaperRemove_ = nullptr;
-    QLabel*    opacityLabel_      = nullptr;
+    synapsys::ui::SettingsRow* opacityLabel_ = nullptr;
     QLabel*    opacityValue_      = nullptr;
-    QLabel*    blurLabel_         = nullptr;
+    synapsys::ui::SettingsRow* blurLabel_ = nullptr;
     QLabel*    blurValue_         = nullptr;
     QSlider*   opacitySlider_     = nullptr;
     QSlider*   blurSlider_        = nullptr;
@@ -331,15 +395,28 @@ private:
     QWidget*   aboutContent_      = nullptr;
     QLabel*    aboutText_         = nullptr;
 
+    /** @brief The card the about text is in, and its button that copies the version. */
+    synapsys::ui::SettingsCard* aboutCard_ = nullptr;
+    QPushButton* copyVersionButton_ = nullptr;
+    QPushButton* sourceButton_ = nullptr;
+    QLabel* aboutName_ = nullptr;
+    QLabel* aboutTagline_ = nullptr;
+
+    /** @brief What the app is built from, one row each. */
+    synapsys::ui::SettingsCard* thirdPartyCard_ = nullptr;
+    synapsys::ui::SettingsRow* qtRow_ = nullptr;
+    synapsys::ui::SettingsRow* sodiumRow_ = nullptr;
+    synapsys::ui::SettingsRow* plexRow_ = nullptr;
+
     /** @brief Builds the About section. */
     void addAboutSection();
 
     /** @brief Fills the About text, its links in the theme's link colour. */
     void refreshAboutText();
 
-    QGroupBox* previewGroup_      = nullptr;
-    QCheckBox* previewEnabled_    = nullptr;
-    QLabel*    previewNote_       = nullptr;
+    synapsys::ui::SettingsCard* previewGroup_ = nullptr;
+    ToggleSwitch* previewEnabled_ = nullptr;
+    synapsys::ui::SettingsRow* previewRow_ = nullptr;
 
     /** @brief Refreshes the date and time example line. */
     void refreshDisplayPreview();
