@@ -13,7 +13,8 @@ TranslationManager::TranslationManager(QObject* parent)
     : QObject(parent)
 {
     languages_ = {
-        {"en_US", "English"},
+        {"en_US", "English (US)"},
+        {"en_GB", "English (UK)"},
         {"de_DE", "Deutsch"},
     };
 }
