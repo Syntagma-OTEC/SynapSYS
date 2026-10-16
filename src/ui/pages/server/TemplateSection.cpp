@@ -6,8 +6,10 @@
 #include "src/theme/ThemeColors.h"
 #include "src/ui/PlainText.h"
 #include "src/ui/components/delegates/ChannelItemDelegate.h"
+#include "src/ui/components/elements/ToggleSwitch/ToggleSwitch.h"
 #include "src/ui/components/models/ChannelTreeRoles.h"
 #include "src/ui/pages/OverlayMessages.h"
+#include "src/ui/pages/SettingsCard.h"
 #include "src/ui/pages/server/PermissionNames.h"
 #include "src/ui/CurrentPageStack.h"
 
@@ -19,7 +21,6 @@
 #include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
-#include <QFrame>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPlainTextEdit>
@@ -30,6 +31,9 @@
 #include <QVBoxLayout>
 
 using namespace synapsys::model;
+using synapsys::ui::SettingsCard;
+using synapsys::ui::SettingsColumn;
+using synapsys::ui::settingsButton;
 namespace templates = synapsys::templates;
 namespace tmpl = synapsys::model::tmpl;
 
@@ -40,8 +44,8 @@ namespace {
     /** @brief How many channel names a note lists before "and N more". */
     constexpr int kNamesListed = 5;
 
-    /** @brief How wide a channel's kind menu is: room for the longest kind's name. */
-    constexpr int kKindWidth = 132;
+    /** @brief Under this width of the section, a preview row's chips go on a line under its name. */
+    constexpr int kNarrowBelow = 600;
 
     /**
      * @brief Lets a name give way when its row is narrow, shown whole on hover.
@@ -83,27 +87,36 @@ namespace {
         return QCoreApplication::translate("CreateChannelDialog", key);
     }
 
-    /**
-     * @brief A card with a heading and a hint over what is added to its layout.
-     * @return The card; its layout is a QVBoxLayout.
-     */
-    QFrame* card(QLabel*& heading, QLabel*& hint, QWidget* parent) {
-        auto* frame = new QFrame(parent);
-        frame->setObjectName("templateCard");
-        auto* v = new QVBoxLayout(frame);
-        v->setContentsMargins(16, 14, 16, 14);
-        v->setSpacing(4);
+    /** @return A muted line in a card, as a row's hint. */
+    QLabel* hintLabel(QWidget* parent) {
+        auto* label = new QLabel(parent);
+        label->setObjectName("settingsRowHint");
+        label->setWordWrap(true);
+        return label;
+    }
 
-        heading = new QLabel(frame);
-        heading->setObjectName("sectionHeader");
-        v->addWidget(heading);
+    /** @return An empty widget the chips of one row go in, side by side. */
+    QWidget* chipBox(QWidget* parent) {
+        auto* box = new QWidget(parent);
+        box->setObjectName("templateChips");
+        auto* row = new QHBoxLayout(box);
+        row->setContentsMargins(0, 0, 0, 0);
+        row->setSpacing(8);
+        return box;
+    }
 
-        hint = new QLabel(frame);
-        hint->setObjectName("memberNote");
-        hint->setWordWrap(true);
-        v->addWidget(hint);
-        v->addSpacing(6);
-        return frame;
+    /** @return A step's heading: its title in bold over a muted line, both wrapping. */
+    QVBoxLayout* stepTitles(QLabel* title, QLabel* text) {
+        title->setObjectName("templateTitle");
+        title->setWordWrap(true);
+        text->setObjectName("settingsIntro");
+        text->setWordWrap(true);
+
+        auto* titles = new QVBoxLayout;
+        titles->setSpacing(3);
+        titles->addWidget(title);
+        titles->addWidget(text);
+        return titles;
     }
 
     /** @brief Removes and deletes everything in a layout. */
@@ -173,39 +186,29 @@ TemplateSection::TemplateSection(synapsys::session::ClientSession* session, QSta
 // --- The three steps ------------------------------------------------------------------
 
 QWidget* TemplateSection::buildSource() {
-    auto* page = new QWidget(this);
-    auto* v = new QVBoxLayout(page);
-    v->setContentsMargins(0, 0, 0, 0);
-    v->setSpacing(16);
+    auto* page = new SettingsColumn(this);
 
-    sourceIntro_ = new QLabel(page);
-    sourceIntro_->setObjectName("memberNote");
-    sourceIntro_->setWordWrap(true);
-    v->addWidget(sourceIntro_);
-
-    // The JSON: from a file, or pasted.
-    QFrame* json = card(jsonHeading_, jsonHint_, page);
-    auto* jsonLayout = static_cast<QVBoxLayout*>(json->layout());
+    // The template: a link, its code, or its JSON from a file or pasted.
+    jsonCard_ = new SettingsCard(page);
+    auto* json = new QVBoxLayout;
+    json->setSpacing(10);
 
     auto* openRow = new QHBoxLayout;
     openRow->setSpacing(12);
-    open_ = new QPushButton(json);
-    open_->setCursor(Qt::PointingHandCursor);
-    orPaste_ = new QLabel(json);
-    orPaste_->setObjectName("memberNote");
+    open_ = settingsButton("secondary", jsonCard_);
+    orPaste_ = hintLabel(jsonCard_);
     openRow->addWidget(open_);
-    openRow->addWidget(orPaste_);
-    openRow->addStretch(1);
-    jsonLayout->addLayout(openRow);
+    openRow->addWidget(orPaste_, 1);
+    json->addLayout(openRow);
 
-    paste_ = new QPlainTextEdit(json);
+    paste_ = new QPlainTextEdit(jsonCard_);
     paste_->setObjectName("templatePaste");
     paste_->setLineWrapMode(QPlainTextEdit::NoWrap);
     paste_->setTabChangesFocus(true);
     paste_->setFixedHeight(150);
-    jsonLayout->addSpacing(4);
-    jsonLayout->addWidget(paste_);
-    v->addWidget(json);
+    json->addWidget(paste_);
+    jsonCard_->addBlock(json)->layout()->setContentsMargins(16, 12, 16, 16);
+    page->addCard(jsonCard_);
 
     connect(open_, &QPushButton::clicked, this, &TemplateSection::openFile);
     connect(paste_, &QPlainTextEdit::textChanged, this, [this] {
@@ -221,173 +224,130 @@ QWidget* TemplateSection::buildSource() {
         readError_->hide();
     });
 
-    // Add, or replace.
-    QLabel* unusedHint = nullptr;
-    QFrame* how = card(howHeading_, unusedHint, page);
-    unusedHint->hide();
-    auto* howLayout = static_cast<QVBoxLayout*>(how->layout());
-
-    auto* group = new QButtonGroup(how);
-    add_ = new QRadioButton(how);
+    // Add, or replace: a choice each, its hint under it.
+    howCard_ = new SettingsCard(page);
+    auto* group = new QButtonGroup(howCard_);
+    add_ = new QRadioButton(howCard_);
     add_->setChecked(true);
-    addHint_ = new QLabel(how);
-    addHint_->setObjectName("memberNote");
-    addHint_->setWordWrap(true);
-    addHint_->setContentsMargins(26, 0, 0, 6);
-
-    replace_ = new QRadioButton(how);
+    addHint_ = hintLabel(howCard_);
+    replace_ = new QRadioButton(howCard_);
     replace_->setEnabled(false);
-    replaceHint_ = new QLabel(how);
-    replaceHint_->setObjectName("memberNote");
-    replaceHint_->setWordWrap(true);
-    replaceHint_->setContentsMargins(26, 0, 0, 0);
-
+    replaceHint_ = hintLabel(howCard_);
     group->addButton(add_);
     group->addButton(replace_);
-    howLayout->addWidget(add_);
-    howLayout->addWidget(addHint_);
-    howLayout->addWidget(replace_);
-    howLayout->addWidget(replaceHint_);
-    v->addWidget(how);
 
-    readError_ = synapsys::ui::plainLabel(new QLabel(page));
+    const auto addOption = [this](QRadioButton* button, QLabel* hint) {
+        // The hint lines up with the choice's words, past its round mark.
+        hint->setContentsMargins(26, 0, 0, 0);
+        auto* option = new QVBoxLayout;
+        option->setSpacing(2);
+        option->addWidget(button);
+        option->addWidget(hint);
+        howCard_->addBlock(option)->layout()->setContentsMargins(16, 12, 16, 12);
+    };
+    addOption(add_, addHint_);
+    addOption(replace_, replaceHint_);
+    page->addCard(howCard_);
+
+    // The step's own row: what went wrong reading, and Read.
+    auto* actions = new QWidget(page);
+    auto* actionsRow = new QHBoxLayout(actions);
+    actionsRow->setContentsMargins(0, 0, 0, 0);
+    actionsRow->setSpacing(12);
+    readError_ = synapsys::ui::plainLabel(new QLabel(actions));
     readError_->setObjectName("templateError");
     readError_->setWordWrap(true);
     readError_->hide();
-    v->addWidget(readError_);
-
-    auto* actions = new QHBoxLayout;
-    read_ = new QPushButton(page);
-    read_->setProperty("class", "primary");
-    read_->setCursor(Qt::PointingHandCursor);
+    read_ = settingsButton("primary", actions);
     read_->setEnabled(false);
-    actions->addStretch(1);
-    actions->addWidget(read_);
-    v->addLayout(actions);
+    actionsRow->addWidget(readError_, 1);
+    actionsRow->addWidget(read_, 0, Qt::AlignRight | Qt::AlignTop);
+    page->addCard(actions);
 
     connect(read_, &QPushButton::clicked, this, &TemplateSection::readTemplate);
 
     // The other way: this server, saved as a template of SynapSYS's own.
-    QFrame* save = card(exportHeading_, exportHint_, page);
-    auto* saveLayout = static_cast<QVBoxLayout*>(save->layout());
+    exportCard_ = new SettingsCard(page);
     auto* saveRow = new QHBoxLayout;
     saveRow->setSpacing(12);
-    export_ = new QPushButton(save);
-    export_->setCursor(Qt::PointingHandCursor);
-    exportStatus_ = synapsys::ui::plainLabel(new QLabel(save));
-    exportStatus_->setObjectName("memberNote");
-    exportStatus_->setWordWrap(true);
-    saveRow->addWidget(export_);
+    export_ = settingsButton("secondary", exportCard_);
+    exportStatus_ = synapsys::ui::plainLabel(hintLabel(exportCard_));
+    saveRow->addWidget(export_, 0, Qt::AlignVCenter);
     saveRow->addWidget(exportStatus_, 1);
-    saveLayout->addLayout(saveRow);
-    v->addSpacing(8);
-    v->addWidget(save);
-    v->addStretch(1);
+    exportCard_->addBlock(saveRow)->layout()->setContentsMargins(16, 12, 16, 14);
+    page->addCard(exportCard_);
 
     connect(export_, &QPushButton::clicked, this, &TemplateSection::saveTemplate);
     return page;
 }
 
 QWidget* TemplateSection::buildPreview() {
-    auto* page = new QWidget(this);
-    auto* v = new QVBoxLayout(page);
-    v->setContentsMargins(0, 0, 0, 0);
-    v->setSpacing(12);
+    auto* page = new SettingsColumn(this);
 
-    auto* header = new QHBoxLayout;
+    // The template's name and what it brings, with the way back to choosing another.
+    auto* head = new QWidget(page);
+    auto* header = new QHBoxLayout(head);
+    header->setContentsMargins(0, 0, 0, 0);
     header->setSpacing(12);
-    auto* titles = new QVBoxLayout;
-    titles->setSpacing(3);
-    previewTitle_ = synapsys::ui::plainLabel(new QLabel(page));
-    previewTitle_->setObjectName("templateTitle");
-    previewSummary_ = synapsys::ui::plainLabel(new QLabel(page));
-    previewSummary_->setObjectName("memberNote");
-    previewSummary_->setWordWrap(true);
-    titles->addWidget(previewTitle_);
-    titles->addWidget(previewSummary_);
-    another_ = new QPushButton(page);
-    another_->setCursor(Qt::PointingHandCursor);
-    header->addLayout(titles, 1);
+    previewTitle_ = synapsys::ui::plainLabel(new QLabel(head));
+    previewSummary_ = synapsys::ui::plainLabel(new QLabel(head));
+    another_ = settingsButton("secondary", head);
+    header->addLayout(stepTitles(previewTitle_, previewSummary_), 1);
     header->addWidget(another_, 0, Qt::AlignTop);
-    v->addLayout(header);
+    page->addCard(head);
 
     connect(another_, &QPushButton::clicked, this, [this] { steps_->setCurrentIndex(Source); });
 
-    auto* columns = new QHBoxLayout;
-    columns->setSpacing(10);
-
     // The channels, a row each under its category.
-    QFrame* channels = card(channelsHeading_, channelsHint_, page);
+    channelsCard_ = new SettingsCard(page);
     channelRows_ = new QVBoxLayout;
     channelRows_->setSpacing(2);
-    static_cast<QVBoxLayout*>(channels->layout())->addLayout(channelRows_);
-    static_cast<QVBoxLayout*>(channels->layout())->addStretch(1);
-    columns->addWidget(channels, 5);
+    channelsCard_->addBlock(channelRows_);
+    page->addCard(channelsCard_);
 
-    auto* right = new QVBoxLayout;
-    right->setSpacing(10);
-
-    QFrame* roles = card(rolesHeading_, rolesHint_, page);
-    auto* rolesLayout = static_cast<QVBoxLayout*>(roles->layout());
+    // The roles, then what @everyone and the dividers become.
+    rolesCard_ = new SettingsCard(page);
     roleRows_ = new QVBoxLayout;
     roleRows_->setSpacing(2);
-    rolesLayout->addLayout(roleRows_);
+    rolesCard_->addBlock(roleRows_);
 
-    auto* line = new QFrame(roles);
-    line->setObjectName("templateRule");
-    line->setFixedHeight(1);
-    rolesLayout->addSpacing(6);
-    rolesLayout->addWidget(line);
-    rolesLayout->addSpacing(6);
-
-    everyone_ = new QCheckBox(roles);
-    everyoneHint_ = synapsys::ui::plainLabel(new QLabel(roles));
-    everyoneHint_->setObjectName("memberNote");
-    everyoneHint_->setWordWrap(true);
-    everyoneHint_->setContentsMargins(26, 0, 0, 0);
-    rolesLayout->addWidget(everyone_);
-    rolesLayout->addWidget(everyoneHint_);
-
-    dividers_ = new QCheckBox(roles);
+    everyone_ = new ToggleSwitch(rolesCard_);
+    everyoneRow_ = rolesCard_->addRow(everyone_);
+    dividers_ = new ToggleSwitch(rolesCard_);
     dividers_->setChecked(true);
-    rolesLayout->addWidget(dividers_);
-    right->addWidget(roles);
+    dividersRow_ = rolesCard_->addRow(dividers_);
+    page->addCard(rolesCard_);
 
-    connect(everyone_, &QCheckBox::toggled, this, &TemplateSection::refresh);
-    connect(dividers_, &QCheckBox::toggled, this, &TemplateSection::refresh);
+    connect(everyone_, &QAbstractButton::toggled, this, &TemplateSection::refresh);
+    connect(dividers_, &QAbstractButton::toggled, this, &TemplateSection::refresh);
 
-    QLabel* unusedHint = nullptr;
-    QFrame* notes = card(notesHeading_, unusedHint, page);
-    unusedHint->hide();
+    // What is worth knowing, filled in by refresh().
+    notesCard_ = new SettingsCard(page);
     notes_ = new QVBoxLayout;
     notes_->setSpacing(7);
-    static_cast<QVBoxLayout*>(notes->layout())->addLayout(notes_);
-    right->addWidget(notes);
-    right->addStretch(1);
-
-    columns->addLayout(right, 4);
-    v->addLayout(columns);
+    notesCard_->addBlock(notes_)->layout()->setContentsMargins(16, 12, 16, 14);
+    page->addCard(notesCard_);
 
     importError_ = synapsys::ui::plainLabel(new QLabel(page));
     importError_->setObjectName("templateError");
     importError_->setWordWrap(true);
     importError_->hide();
-    v->addWidget(importError_);
+    page->addCard(importError_);
 
-    auto* footer = new QHBoxLayout;
-    footer->setSpacing(10);
-    footer_ = new QLabel(page);
+    // The step's own row: what the import does, Cancel and Import.
+    auto* footer = new QWidget(page);
+    auto* footerRow = new QHBoxLayout(footer);
+    footerRow->setContentsMargins(0, 0, 0, 0);
+    footerRow->setSpacing(10);
+    footer_ = new QLabel(footer);
     footer_->setObjectName("templateFooter");
     footer_->setWordWrap(true);
-    cancel_ = new QPushButton(page);
-    cancel_->setCursor(Qt::PointingHandCursor);
-    import_ = new QPushButton(page);
-    import_->setProperty("class", "primary");
-    import_->setCursor(Qt::PointingHandCursor);
-    footer->addWidget(footer_, 1);
-    footer->addWidget(cancel_);
-    footer->addWidget(import_);
-    v->addLayout(footer);
+    cancel_ = settingsButton("secondary", footer);
+    import_ = settingsButton("primary", footer);
+    footerRow->addWidget(footer_, 1);
+    footerRow->addWidget(cancel_, 0, Qt::AlignVCenter);
+    footerRow->addWidget(import_, 0, Qt::AlignVCenter);
+    page->addCard(footer);
 
     connect(cancel_, &QPushButton::clicked, this, &TemplateSection::reset);
     connect(import_, &QPushButton::clicked, this, &TemplateSection::startImport);
@@ -395,76 +355,53 @@ QWidget* TemplateSection::buildPreview() {
 }
 
 QWidget* TemplateSection::buildDone() {
-    auto* page = new QWidget(this);
-    auto* v = new QVBoxLayout(page);
-    v->setContentsMargins(0, 0, 0, 0);
-    v->setSpacing(16);
+    auto* page = new SettingsColumn(this);
 
-    auto* header = new QHBoxLayout;
+    // A tick, and what was made.
+    auto* head = new QWidget(page);
+    auto* header = new QHBoxLayout(head);
+    header->setContentsMargins(0, 0, 0, 0);
     header->setSpacing(14);
-    auto* mark = new QLabel(QStringLiteral("✓"), page);
+    auto* mark = new QLabel(QStringLiteral("✓"), head);
     mark->setObjectName("templateDoneMark");
     mark->setAlignment(Qt::AlignCenter);
     mark->setFixedSize(40, 40);
-    auto* titles = new QVBoxLayout;
-    titles->setSpacing(3);
-    doneTitle_ = synapsys::ui::plainLabel(new QLabel(page));
-    doneTitle_->setObjectName("templateTitle");
-    doneText_ = new QLabel(page);
-    doneText_->setObjectName("memberNote");
-    doneText_->setWordWrap(true);
-    titles->addWidget(doneTitle_);
-    titles->addWidget(doneText_);
+    doneTitle_ = synapsys::ui::plainLabel(new QLabel(head));
+    doneText_ = new QLabel(head);
     header->addWidget(mark, 0, Qt::AlignTop);
-    header->addLayout(titles, 1);
-    v->addLayout(header);
+    header->addLayout(stepTitles(doneTitle_, doneText_), 1);
+    page->addCard(head);
 
-    QLabel* unusedHint = nullptr;
-    auto* forums = card(forumsHeading_, unusedHint, page);
-    unusedHint->hide();
-    forumsText_ = synapsys::ui::plainLabel(new QLabel(forums));
+    // The forums' guidelines and tags, and the reflexes, as they come in.
+    forumsCard_ = new SettingsCard(page);
+    auto* forums = new QVBoxLayout;
+    forumsText_ = synapsys::ui::plainLabel(new QLabel(forumsCard_));
     forumsText_->setObjectName("templateNoteText");
     forumsText_->setWordWrap(true);
-    static_cast<QVBoxLayout*>(forums->layout())->addWidget(forumsText_);
-    forumsCard_ = forums;
-    v->addWidget(forums);
+    forums->addWidget(forumsText_);
+    forumsCard_->addBlock(forums)->layout()->setContentsMargins(16, 12, 16, 14);
+    page->addCard(forumsCard_);
 
-    auto* next = card(nextHeading_, unusedHint, page);
-    unusedHint->hide();
-    auto* nextLayout = static_cast<QVBoxLayout*>(next->layout());
+    // Where to go next: giving out the roles comes first.
+    nextCard_ = new SettingsCard(page);
     const Next targets[3] = { Next::Members, Next::Channels, Next::Invites };
     for (int i = 0; i < 3; ++i) {
-        auto* row = new QHBoxLayout;
-        row->setSpacing(16);
-        auto* text = new QVBoxLayout;
-        text->setSpacing(2);
-        nextTitles_[i] = new QLabel(next);
-        nextTitles_[i]->setObjectName("recoveryCardHeading");
-        nextInfos_[i] = new QLabel(next);
-        nextInfos_[i]->setObjectName("memberNote");
-        nextInfos_[i]->setWordWrap(true);
-        text->addWidget(nextTitles_[i]);
-        text->addWidget(nextInfos_[i]);
-        nextButtons_[i] = new QPushButton(next);
-        nextButtons_[i]->setMinimumWidth(140);
-        nextButtons_[i]->setCursor(Qt::PointingHandCursor);
-        row->addLayout(text, 1);
-        row->addWidget(nextButtons_[i], 0, Qt::AlignVCenter);
-        nextLayout->addLayout(row);
-        if (i < 2) nextLayout->addSpacing(8);
+        nextButtons_[i] = settingsButton(i == 0 ? "primary" : "secondary", nextCard_);
+        nextRows_[i] = nextCard_->addRow(nextButtons_[i]);
 
         const Next where = targets[i];
         connect(nextButtons_[i], &QPushButton::clicked, this, [this, where] { emit nextRequested(where); });
     }
-    v->addWidget(next);
+    page->addCard(nextCard_);
 
-    auto* actions = new QHBoxLayout;
-    importAnother_ = new QPushButton(page);
-    importAnother_->setCursor(Qt::PointingHandCursor);
-    actions->addStretch(1);
-    actions->addWidget(importAnother_);
-    v->addLayout(actions);
-    v->addStretch(1);
+    // The step's own row.
+    auto* actions = new QWidget(page);
+    auto* actionsRow = new QHBoxLayout(actions);
+    actionsRow->setContentsMargins(0, 0, 0, 0);
+    importAnother_ = settingsButton("secondary", actions);
+    actionsRow->addStretch(1);
+    actionsRow->addWidget(importAnother_);
+    page->addCard(actions);
 
     connect(importAnother_, &QPushButton::clicked, this, &TemplateSection::reset);
     return page;
@@ -617,10 +554,31 @@ void TemplateSection::fillPreview() {
     clearLayout(channelRows_);
     clearLayout(roleRows_);
     itemRows_.clear();
+    chipFlows_.clear();
 
     const auto& theme = synapsys::theme::ThemeColors::instance();
     const QColor glyphColour = theme.color("text-muted");
     const qreal ratio = devicePixelRatioF();
+
+    // A row's chips go beside its name, or on a line under it lined up with the name.
+    const auto addChipFlow = [this](QVBoxLayout* rowLayout, QHBoxLayout* line, QLabel* name, QWidget* chips,
+                                    std::initializer_list<QWidget*> before) {
+        int indent = 0;
+        for (QWidget* w : before) {
+            if (!w) continue;
+            w->ensurePolished();
+            indent += qMax(w->sizeHint().width(), w->minimumWidth()) + line->spacing();
+        }
+
+        auto* below = new QHBoxLayout;
+        below->setContentsMargins(indent, 0, 0, 0);
+        below->addStretch(1);
+        rowLayout->addLayout(below);
+
+        const ChipFlow flow{ line, below, name, chips };
+        chipFlows_.append(flow);
+        placeChips(flow);
+    };
 
     for (int i = 0; i < draft_.items.size(); ++i) {
         const templates::DraftItem& item = draft_.items[i];
@@ -629,9 +587,12 @@ void TemplateSection::fillPreview() {
         row.index = i;
         row.row = new QWidget;
         row.row->setObjectName("templateRow");
-        auto* h = new QHBoxLayout(row.row);
-        h->setContentsMargins(item.isCategory() ? 2 : 24, 2, 2, 2);
+        auto* rowLayout = new QVBoxLayout(row.row);
+        rowLayout->setContentsMargins(item.isCategory() ? 2 : 24, 2, 2, 2);
+        rowLayout->setSpacing(2);
+        auto* h = new QHBoxLayout;
         h->setSpacing(8);
+        rowLayout->addLayout(h);
 
         row.box = new QCheckBox(row.row);
         row.box->setChecked(item.include);
@@ -649,16 +610,20 @@ void TemplateSection::fillPreview() {
         shrinkable(name, item.name);
         h->addWidget(name);
 
-        row.info = chip(QString(), "muted", row.row);
-        row.warn = chip(QString(), "warn", row.row);
-        h->addWidget(row.info);
-        h->addWidget(row.warn);
+        auto* chips = chipBox(row.row);
+        row.info = chip(QString(), "muted", chips);
+        row.warn = chip(QString(), "warn", chips);
+        chips->layout()->addWidget(row.info);
+        chips->layout()->addWidget(row.warn);
         h->addStretch(1);
+        addChipFlow(rowLayout, h, name, chips, { row.box, glyph });
 
         if (!item.isCategory()) {
+            // As wide as the longest kind's name, the same in every row.
             row.kind = new QComboBox(row.row);
             row.kind->setObjectName("templateKind");
-            row.kind->setFixedWidth(kKindWidth);
+            row.kind->setSizeAdjustPolicy(QComboBox::AdjustToContents);
+            row.kind->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
             for (ChannelType t : offeredKinds())
                 row.kind->addItem(QIcon(ChannelItemDelegate::typeGlyph(t, 15, glyphColour, ratio)), kindName(t), static_cast<int>(t));
             row.kind->setCurrentIndex(row.kind->findData(static_cast<int>(item.type)));
@@ -687,9 +652,12 @@ void TemplateSection::fillPreview() {
 
         auto* row = new QWidget;
         row->setObjectName("templateRow");
-        auto* h = new QHBoxLayout(row);
-        h->setContentsMargins(2, 2, 2, 2);
+        auto* rowLayout = new QVBoxLayout(row);
+        rowLayout->setContentsMargins(2, 2, 2, 2);
+        rowLayout->setSpacing(2);
+        auto* h = new QHBoxLayout;
         h->setSpacing(8);
+        rowLayout->addLayout(h);
 
         auto* box = new QCheckBox(row);
         box->setChecked(role.include);
@@ -707,12 +675,15 @@ void TemplateSection::fillPreview() {
         shrinkable(name, role.name);
         h->addWidget(name);
 
-        if (templates::rolePermissions(draft_, role) & Administrator) h->addWidget(chip(tr("label.templateChipAdministrator"), "danger", row));
-        if (role.renamed) h->addWidget(chip(tr("label.templateChipRenamed").arg(role.sourceName), "warn", row));
-        if (role.divider) h->addWidget(chip(tr("label.templateChipDivider"), "muted", row));
-        if (role.dividerLike) h->addWidget(chip(tr("label.templateChipDividerLike").arg(role.dividerName), "muted", row));
-        if (role.hoist) h->addWidget(chip(tr("label.templateChipHoist"), "muted", row));
+        auto* chips = chipBox(row);
+        QLayout* chipRow = chips->layout();
+        if (templates::rolePermissions(draft_, role) & Administrator) chipRow->addWidget(chip(tr("label.templateChipAdministrator"), "danger", chips));
+        if (role.renamed) chipRow->addWidget(chip(tr("label.templateChipRenamed").arg(role.sourceName), "warn", chips));
+        if (role.divider) chipRow->addWidget(chip(tr("label.templateChipDivider"), "muted", chips));
+        if (role.dividerLike) chipRow->addWidget(chip(tr("label.templateChipDividerLike").arg(role.dividerName), "muted", chips));
+        if (role.hoist) chipRow->addWidget(chip(tr("label.templateChipHoist"), "muted", chips));
         h->addStretch(1);
+        addChipFlow(rowLayout, h, name, chips, { box, dot });
 
         connect(box, &QCheckBox::toggled, this, [this, i](bool on) {
             draft_.roles[i].include = on;
@@ -725,13 +696,13 @@ void TemplateSection::fillPreview() {
     // Replacing gives @everyone the template's permissions; adding asks.
     const bool replacing = replace_->isChecked();
     everyone_->setChecked(replacing);
-    everyone_->setEnabled(!replacing);
+    everyoneRow_->setEnabled(!replacing);
 
     // Offered only when the template draws dividers with roles.
     const int dividerLike = draft_.dividerLikeRoles();
-    dividers_->setText(tr("button.templateDividers").arg(dividerLike));
+    dividersRow_->setText(tr("button.templateDividers").arg(dividerLike));
     dividers_->setChecked(true);
-    dividers_->setVisible(dividerLike > 0);
+    dividersRow_->setVisible(dividerLike > 0);
 
     filling_ = false;
     refresh();
@@ -805,7 +776,7 @@ void TemplateSection::refresh() {
         const QString names = synapsys::ui::permissionList(bits);
         return names.isEmpty() ? tr("label.templateNoPermissions") : names;
     };
-    everyoneHint_->setText(tr("label.templateEveryoneHint").arg(list(now), list(theirs)));
+    everyoneRow_->setText(tr("button.templateEveryone"), tr("label.templateEveryoneHint").arg(list(now), list(theirs)));
 
     // What is worth knowing, most serious first.
     clearLayout(notes_);
@@ -943,6 +914,7 @@ void TemplateSection::reset() {
     fileName_.clear();
     draft_ = templates::Draft();
     itemRows_.clear();
+    chipFlows_.clear();
     clearLayout(channelRows_);
     clearLayout(roleRows_);
     clearLayout(notes_);
@@ -960,6 +932,14 @@ void TemplateSection::onState(bool replaceAllowed) {
     retranslate();
 }
 
+void TemplateSection::placeChips(const ChipFlow& flow) {
+    // Out of whichever line holds them, then into the one the width wants.
+    flow.line->removeWidget(flow.chips);
+    flow.below->removeWidget(flow.chips);
+    if (narrow_) flow.below->insertWidget(0, flow.chips);
+    else flow.line->insertWidget(flow.line->indexOf(flow.name) + 1, flow.chips);
+}
+
 // --- Words ------------------------------------------------------------------------------
 
 void TemplateSection::showEvent(QShowEvent* event) {
@@ -972,30 +952,36 @@ void TemplateSection::changeEvent(QEvent* event) {
     QWidget::changeEvent(event);
 }
 
+void TemplateSection::resizeEvent(QResizeEvent* event) {
+    QWidget::resizeEvent(event);
+    const bool narrow = width() < kNarrowBelow;
+    if (narrow == narrow_) return;
+
+    narrow_ = narrow;
+    for (const ChipFlow& flow : std::as_const(chipFlows_)) placeChips(flow);
+}
+
 void TemplateSection::retranslate() {
-    sourceIntro_->setText(tr("label.templateIntro"));
-    jsonHeading_->setText(tr("label.templateJson"));
-    jsonHint_->setText(tr("label.templateJsonHint"));
+    jsonCard_->setTitle(tr("label.templateJson"), tr("label.templateJsonHint"));
     open_->setText(tr("button.templateOpenFile"));
     orPaste_->setText(tr("label.templateOrPaste"));
     paste_->setPlaceholderText(tr("label.templatePastePlaceholder"));
-    howHeading_->setText(tr("label.templateHow"));
+    howCard_->setTitle(tr("label.templateHow"));
     add_->setText(tr("button.templateAdd"));
     addHint_->setText(tr("label.templateAddHint"));
     replace_->setText(tr("button.templateReplace"));
     replaceHint_->setText(replaceAllowed_ ? tr("label.templateReplaceHint") : tr("label.templateReplaceUnavailable"));
     read_->setText(fetcher_->busy() ? tr("button.templateFetching") : tr("button.templateRead"));
-    exportHeading_->setText(tr("label.templateExport"));
-    exportHint_->setText(tr("label.templateExportHint"));
+    exportCard_->setTitle(tr("label.templateExport"), tr("label.templateExportHint"));
     export_->setText(tr("button.templateExport"));
 
     another_->setText(tr("button.templateChooseAnother"));
-    channelsHeading_->setText(tr("label.templateChannels"));
-    channelsHint_->setText(tr("label.templateChannelsHint"));
-    rolesHeading_->setText(tr("label.templateRoles"));
-    rolesHint_->setText(tr("label.templateRolesHint"));
-    everyone_->setText(tr("button.templateEveryone"));
-    notesHeading_->setText(tr("label.templateWorthKnowing"));
+    channelsCard_->setTitle(tr("label.templateChannels"), tr("label.templateChannelsHint"));
+    rolesCard_->setTitle(tr("label.templateRoles"), tr("label.templateRolesHint"));
+    // The hint, both sets of permissions, comes with refresh() once there is a template.
+    everyoneRow_->setText(tr("button.templateEveryone"));
+    dividersRow_->setText(tr("button.templateDividers").arg(draft_.dividerLikeRoles()));
+    notesCard_->setTitle(tr("label.templateWorthKnowing"));
     cancel_->setText(tr("button.templateCancel"));
     for (const ItemRow& row : std::as_const(itemRows_))
         if (row.kind)
@@ -1004,7 +990,7 @@ void TemplateSection::retranslate() {
 
     doneTitle_->setText(tr("label.templateDoneTitle").arg(draft_.name.isEmpty() ? tr("label.templateUntitled") : draft_.name));
     doneText_->setText(tr("label.templateDoneText").arg(doneRoles_).arg(doneCategories_).arg(doneChannels_));
-    forumsHeading_->setText(reflexesSaved_ + reflexesFailed_ > 0 ? tr("label.templateForumsReflexes") : tr("label.templateForums"));
+    forumsCard_->setTitle(reflexesSaved_ + reflexesFailed_ > 0 ? tr("label.templateForumsReflexes") : tr("label.templateForums"));
 
     QStringList forumLines;
     if (forumsPending_) forumLines << tr("label.templateForumsWorking");
@@ -1016,15 +1002,12 @@ void TemplateSection::retranslate() {
     forumsText_->setText(forumLines.join(QLatin1Char('\n')));
     forumsCard_->setVisible(!forumLines.isEmpty());
 
-    nextHeading_->setText(tr("label.templateNext"));
-    nextTitles_[0]->setText(tr("label.templateNextRoles"));
-    nextInfos_[0]->setText(tr("label.templateNextRolesInfo"));
+    nextCard_->setTitle(tr("label.templateNext"));
+    nextRows_[0]->setText(tr("label.templateNextRoles"), tr("label.templateNextRolesInfo"));
     nextButtons_[0]->setText(tr("button.templateNextRoles"));
-    nextTitles_[1]->setText(tr("label.templateNextChannels"));
-    nextInfos_[1]->setText(tr("label.templateNextChannelsInfo"));
+    nextRows_[1]->setText(tr("label.templateNextChannels"), tr("label.templateNextChannelsInfo"));
     nextButtons_[1]->setText(tr("button.templateNextChannels"));
-    nextTitles_[2]->setText(tr("label.templateNextInvites"));
-    nextInfos_[2]->setText(tr("label.templateNextInvitesInfo"));
+    nextRows_[2]->setText(tr("label.templateNextInvites"), tr("label.templateNextInvitesInfo"));
     nextButtons_[2]->setText(tr("button.templateNextInvites"));
     importAnother_->setText(tr("button.templateAnother"));
 }

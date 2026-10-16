@@ -4,25 +4,30 @@
 
 #include "src/session/ClientSession.h"
 #include "src/theme/ThemeColors.h"
+#include "src/ui/Icons.h"
+#include "src/ui/PlainText.h"
 #include "src/ui/components/elements/FlowLayout/FlowLayout.h"
 #include "src/ui/components/elements/MemberCard/RolePill.h"
+#include "src/ui/components/elements/ToggleSwitch/ToggleSwitch.h"
+#include "src/ui/components/models/AdminUserModel.h"
 #include "src/ui/pages/Overlay.h"
 #include "src/ui/pages/OverlayMessages.h"
+#include "src/ui/pages/SettingsCard.h"
 
 #include <QCheckBox>
 #include <QApplication>
 #include <QCoreApplication>
 #include <QJsonArray>
 #include <QColorDialog>
-#include <QFormLayout>
 #include <QGridLayout>
-#include <QGroupBox>
 #include <QScrollArea>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
+#include <QMouseEvent>
 #include <QPainter>
+#include <QPixmap>
 #include <QPushButton>
 #include <QStyledItemDelegate>
 #include <QToolButton>
@@ -32,19 +37,54 @@
 
 using namespace synapsys::model;
 
+using synapsys::ui::SaveBar;
+using synapsys::ui::SettingsCard;
+using synapsys::ui::SettingsColumn;
+using synapsys::ui::settingsButton;
+
 namespace {
     constexpr int kRoleIdRole = Qt::UserRole + 1;
 
+    /** @brief How wide the list card is beside the editor, at least; wider only when its buttons need it. */
+    constexpr int kListWidth = 264;
+
+    /** @brief The role list's least height. */
+    constexpr int kListLeastHeight = 160;
+
+    /** @brief Between the list and the editor, and between the editor's cards. */
+    constexpr int kGap = 12;
+
+    /** @brief Find a permission: as tall as a field, and no wider than this. */
+    constexpr int kSearchHeight = 36;
+    constexpr int kSearchWidth = 320;
+
+    /** @brief From this width of the editor, two permissions to a row. */
+    constexpr int kTwoColumnsFrom = 560;
+
+    /** @brief The colour button's swatch. */
+    constexpr int kSwatch = 14;
+
+    /**
+     * @brief A plain holder inside a card. The theme paints every bare widget, so it is marked to show the card through it.
+     * @param parent Parent widget.
+     * @return The holder.
+     */
+    QWidget* clearHolder(QWidget* parent) {
+        auto* holder = new QWidget(parent);
+        holder->setProperty("settingsBlock", true);
+        return holder;
+    }
+
     /**
      * @class RoleRowDelegate
-     * @brief A role's row: its colour's dot and its name; a divider's: its name in small capitals and a line.
+     * @brief A role's row: its colour's dot, its name and how many hold it; a divider's: its name in small capitals and a line.
      *
      * The row's background, hovered and selected, is the theme's, as for any list.
      */
     class RoleRowDelegate : public QStyledItemDelegate {
     public:
-        RoleRowDelegate(synapsys::session::ClientSession* session, QObject* parent)
-            : QStyledItemDelegate(parent), session_(session) {}
+        RoleRowDelegate(synapsys::session::ClientSession* session, const QHash<quint64, int>* counts, QObject* parent)
+            : QStyledItemDelegate(parent), session_(session), counts_(counts) {}
 
         void paint(QPainter* p, const QStyleOptionViewItem& option, const QModelIndex& index) const override {
             QStyleOptionViewItem row = option;
@@ -87,15 +127,31 @@ namespace {
             p->setBrush(colour);
             p->drawEllipse(QRectF(r.left(), r.center().y() - kDot / 2.0 + 0.5, kDot, kDot));
 
-            // A role that looks like a divider says so, in a small tag at the end.
+            // How many hold it, muted at the right end, once the members are known; @everyone is everyone.
             QRect text(r.left() + kDot + 8, r.top(), r.width() - kDot - 8, r.height());
+            if (!counts_->isEmpty()) {
+                QFont small = option.font;
+                small.setPixelSize(synapsys::theme::DisplayPrefs::textPx(12));
+                const QFontMetrics fm(small);
+                const QString count = role->isEveryone() ? QCoreApplication::translate("RolesSection", "label.everyoneCount")
+                                                         : QString::number(counts_->value(role->id, 0));
+                const int width = fm.horizontalAdvance(count);
+                const bool picked = option.state & QStyle::State_Selected;
+
+                p->setFont(small);
+                p->setPen(colors.color(picked ? QStringLiteral("selected-text") : QStringLiteral("text-muted")));
+                p->drawText(QRect(r.right() - width, r.top(), width, r.height()), Qt::AlignRight | Qt::AlignVCenter, count);
+                text.setRight(r.right() - width - 8);
+            }
+
+            // A role that looks like a divider says so, in a small tag before the count.
             if (looksLikeDivider(*role)) {
                 QFont small = option.font;
                 small.setPixelSize(synapsys::theme::DisplayPrefs::textPx(11));
                 const QFontMetrics fm(small);
                 const QString tag = QCoreApplication::translate("RolesSection", "label.looksLikeDivider");
                 const int width = fm.horizontalAdvance(tag) + 12;
-                const QRectF pill(r.right() - width, r.center().y() - 9 + 0.5, width, 18);
+                const QRectF pill(text.right() - width, r.center().y() - 9 + 0.5, width, 18);
 
                 QColor fill = colors.color(QStringLiteral("status-idle"));
                 fill.setAlpha(40);
@@ -115,6 +171,9 @@ namespace {
 
     private:
         synapsys::session::ClientSession* session_;
+
+        /** @brief How many members hold each role; empty while the members are not known. */
+        const QHash<quint64, int>* counts_;
     };
 }
 
@@ -124,11 +183,12 @@ RolesSection::RolesSection(synapsys::session::ClientSession* session, QWidget* p
     setObjectName("rolesSection");
     setMinimumHeight(480);
 
+    // The list beside the editor; the page puts one under the other when the window is narrow.
     auto* root = new QHBoxLayout(this);
     root->setContentsMargins(0, 0, 0, 0);
-    root->setSpacing(12);
-    root->addWidget(buildListPane(), 4);
-    root->addWidget(buildEditorPane(), 7);
+    root->setSpacing(kGap);
+    root->addWidget(buildListPane(), 0);
+    root->addWidget(buildEditorPane(), 1);
 
     connect(session_, &synapsys::session::ClientSession::rolesChanged, this, &RolesSection::reload);
     connect(session_, &synapsys::session::ClientSession::permissionsChanged, this, &RolesSection::updateControls);
@@ -137,15 +197,36 @@ RolesSection::RolesSection(synapsys::session::ClientSession* session, QWidget* p
 }
 
 QWidget* RolesSection::buildListPane() {
-    auto* pane = new QWidget(this);
-    auto* layout = new QVBoxLayout(pane);
-    layout->setContentsMargins(0, 0, 0, 0);
+    listCard_ = new SettingsCard(this);
+    listCard_->setMinimumWidth(kListWidth);
 
-    list_ = new QListWidget(pane);
+    // New role and New divider side by side, sharing the card's width, never narrower than their words.
+    auto* newRow = new QHBoxLayout;
+    newRow->setSpacing(8);
+    btnCreate_ = settingsButton("primary", listCard_);
+    btnCreate_->setText(tr("dialog.roles.create.button"));
+    btnDivider_ = settingsButton("secondary", listCard_);
+    btnDivider_->setText(tr("dialog.roles.createDivider.button"));
+    btnDivider_->setToolTip(tr("tooltip.createDivider"));
+    for (QPushButton* button : { btnCreate_, btnDivider_ }) {
+        button->setSizePolicy(QSizePolicy::MinimumExpanding, QSizePolicy::Fixed);
+        newRow->addWidget(button, 1);
+    }
+    listCard_->addBlock(newRow, false)->layout()->setContentsMargins(10, 10, 10, 6);
+
+    connect(btnCreate_, &QPushButton::clicked, this, [this] { create(false); });
+    connect(btnDivider_, &QPushButton::clicked, this, [this] { create(true); });
+
+    // The roles, highest first, taking the card's height.
+    list_ = new QListWidget(listCard_);
     list_->setObjectName("rolesList");
     list_->setSelectionMode(QAbstractItemView::SingleSelection);
-    list_->setItemDelegate(new RoleRowDelegate(session_, list_));
-    layout->addWidget(list_, 1);
+    list_->setItemDelegate(new RoleRowDelegate(session_, &memberCounts_, list_));
+    // A few rows at least, when the list stands over the editor in a narrow window.
+    list_->setMinimumHeight(kListLeastHeight);
+    auto* rows = new QVBoxLayout;
+    rows->addWidget(list_);
+    listCard_->addBlock(rows, false)->layout()->setContentsMargins(6, 0, 6, 6);
 
     connect(list_, &QListWidget::currentItemChanged, this, [this](QListWidgetItem* current, QListWidgetItem*) {
         if (dirty_ && current && current->data(kRoleIdRole).toULongLong() != selectedId_) {
@@ -177,216 +258,314 @@ QWidget* RolesSection::buildListPane() {
         showSelected();
     });
 
+    // At the foot: the picked role one place up or down, then what the order means.
     auto* order = new QHBoxLayout;
-    btnUp_ = new QToolButton(pane);
+    order->setSpacing(4);
+    btnUp_ = new QToolButton(listCard_);
     btnUp_->setText(QStringLiteral("▲"));
     btnUp_->setToolTip(tr("tooltip.moveRoleUp"));
-    btnDown_ = new QToolButton(pane);
+    btnUp_->setAccessibleName(tr("tooltip.moveRoleUp"));
+    btnDown_ = new QToolButton(listCard_);
     btnDown_->setText(QStringLiteral("▼"));
     btnDown_->setToolTip(tr("tooltip.moveRoleDown"));
+    btnDown_->setAccessibleName(tr("tooltip.moveRoleDown"));
 
     order->addWidget(btnUp_);
     order->addWidget(btnDown_);
     order->addStretch(1);
-    layout->addLayout(order);
+    listCard_->addBlock(order)->layout()->setContentsMargins(10, 6, 10, 0);
+    listCard_->addNote(tr("label.rolesListNote"));
 
     connect(btnUp_, &QToolButton::clicked, this, [this] { move(true); });
     connect(btnDown_, &QToolButton::clicked, this, [this] { move(false); });
 
-    auto* buttons = new QHBoxLayout;
-    btnCreate_ = new QPushButton(tr("dialog.roles.create.button"), pane);
-    btnCreate_->setProperty("class", "secondary");
-    btnDivider_ = new QPushButton(tr("dialog.roles.createDivider.button"), pane);
-    btnDivider_->setProperty("class", "secondary");
-    btnDivider_->setToolTip(tr("tooltip.createDivider"));
-    btnDelete_ = new QPushButton(tr("dialog.roles.delete.button"), pane);
-    btnDelete_->setProperty("class", "destructive");
-
-    buttons->addWidget(btnCreate_);
-    buttons->addWidget(btnDivider_);
-    buttons->addWidget(btnDelete_);
-    layout->addLayout(buttons);
-
-    connect(btnCreate_, &QPushButton::clicked, this, [this] { create(false); });
-    connect(btnDivider_, &QPushButton::clicked, this, [this] { create(true); });
-    connect(btnDelete_, &QPushButton::clicked, this, &RolesSection::removeSelected);
-
-    return pane;
+    return listCard_;
 }
 
 bool RolesSection::eventFilter(QObject* watched, QEvent* event) {
-    if (watched == editorScroll_->viewport() && event->type() == QEvent::Resize) {
-        // What two to a row need is known once they are laid out so, the first time the editor has a size.
-        if (permissionColumns_ == 2) twoColumnsWidth_ = editor_->minimumSizeHint().width();
-        const int columns = editorScroll_->viewport()->width() < twoColumnsWidth_ ? 1 : 2;
+    if (editorScroll_ && watched == editorScroll_->viewport() && event->type() == QEvent::Resize) {
+        const int columns = editorScroll_->viewport()->width() < kTwoColumnsFrom ? 1 : 2;
         if (columns != permissionColumns_) placePermissions(columns);
+    } else if (event->type() == QEvent::MouseButtonRelease) {
+        // A click on a permission's name or hint ticks its box, as one on the box does.
+        const auto words = permissionWords_.constFind(watched);
+        if (words != permissionWords_.constEnd() && static_cast<QMouseEvent*>(event)->button() == Qt::LeftButton) {
+            if ((*words)->isEnabled()) (*words)->click();
+            return true;
+        }
     }
     return QWidget::eventFilter(watched, event);
 }
 
 void RolesSection::placePermissions(int columns) {
     permissionColumns_ = columns;
-    for (const auto& [grid, boxes] : std::as_const(permissionGrids_)) {
-        for (QCheckBox* box : boxes) grid->removeWidget(box);
-        for (int n = 0; n < boxes.size(); ++n) grid->addWidget(boxes[n], n / columns, n % columns);
+
+    // Only what matches Find a permission, closed up, so a search leaves no holes.
+    for (const PermissionGroup& group : std::as_const(permissionGroups_)) {
+        for (const PermissionEntry& entry : group.entries) group.grid->removeWidget(entry.widget);
+
+        int n = 0;
+        for (const PermissionEntry& entry : group.entries) {
+            if (!entry.matches) continue;
+            group.grid->addWidget(entry.widget, n / columns, n % columns);
+            ++n;
+        }
+        group.grid->setColumnStretch(0, 1);
+        group.grid->setColumnStretch(1, columns == 2 ? 1 : 0);
     }
 }
 
+void RolesSection::filterPermissions() {
+    const QString query = search_->text().trimmed();
+    const auto role = selected();
+    const bool permissions = role && !role->divider;
+
+    int shown = 0;
+    for (PermissionGroup& group : permissionGroups_) {
+        int inGroup = 0;
+        for (PermissionEntry& entry : group.entries) {
+            entry.matches = query.isEmpty() || entry.name->text().contains(query, Qt::CaseInsensitive)
+                            || entry.hint->text().contains(query, Qt::CaseInsensitive);
+            entry.widget->setVisible(entry.matches);
+            if (entry.matches) ++inGroup;
+        }
+
+        // A card none of whose permissions match goes until the search changes.
+        group.card->setVisible(permissions && inGroup > 0);
+        shown += inGroup;
+    }
+
+    noMatchRow_->setText(tr("label.noPermissionMatch").arg(query));
+    noMatchCard_->setVisible(permissions && shown == 0);
+    placePermissions(permissionColumns_ > 0 ? permissionColumns_ : 2);
+}
+
 QWidget* RolesSection::buildEditorPane() {
-    auto* frame = new QWidget(this);
-    frame->setObjectName("roleEditor");
-    frame->setAttribute(Qt::WA_StyledBackground, true);
+    auto* pane = new QWidget(this);
+    pane->setObjectName("roleEditor");
+    pane->setAttribute(Qt::WA_StyledBackground, true);
 
-    auto* v = new QVBoxLayout(frame);
-    v->setContentsMargins(8, 8, 8, 8);
-    v->setSpacing(8);
+    auto* v = new QVBoxLayout(pane);
+    v->setContentsMargins(0, 0, 0, 0);
+    v->setSpacing(kGap);
 
-    readOnly_ = new QLabel(frame);
+    // Find a permission: narrows the permission cards to what it names or says.
+    search_ = new QLineEdit(pane);
+    search_->setObjectName("navSearch");
+    search_->setFixedHeight(kSearchHeight);
+    search_->setMaximumWidth(kSearchWidth);
+    search_->setMaxLength(64);
+    search_->setClearButtonEnabled(true);
+    search_->setPlaceholderText(tr("placeholder.findPermission"));
+    search_->setAccessibleName(tr("placeholder.findPermission"));
+    search_->addAction(synapsys::ui::themedIcon(u"search"), QLineEdit::LeadingPosition);
+    connect(search_, &QLineEdit::textChanged, this, &RolesSection::filterPermissions);
+    v->addWidget(search_);
+
+    readOnly_ = new QLabel(pane);
     readOnly_->setObjectName("memberNote");
     readOnly_->setWordWrap(true);
     v->addWidget(readOnly_);
 
     // Scrolled when the window is short, so its permissions keep their size instead of being squeezed.
-    editorScroll_ = new QScrollArea(frame);
+    editorScroll_ = new QScrollArea(pane);
     editorScroll_->setObjectName(QStringLiteral("sidePanelScroll"));
     editorScroll_->setWidgetResizable(true);
     editorScroll_->setFrameShape(QFrame::NoFrame);
     editorScroll_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
 
-    editor_ = new QWidget(editorScroll_);
-    editor_->setObjectName(QStringLiteral("sidePanelInner"));
-
-    auto* ev = new QVBoxLayout(editor_);
-    ev->setContentsMargins(0, 0, 0, 0);
+    auto* column = new SettingsColumn(editorScroll_);
+    column->setObjectName(QStringLiteral("sidePanelInner"));
 
     // A role whose name is mostly lines, and that gives nothing, is offered as a divider.
-    suggestion_ = new QFrame(editor_);
-    suggestion_->setObjectName("dividerSuggestion");
-    auto* offer = new QHBoxLayout(suggestion_);
-    offer->setContentsMargins(12, 10, 12, 10);
+    suggestion_ = new SettingsCard(column);
+    suggestion_->setTitle(tr("label.dividerSuggestionTitle"));
+    auto* offer = new QHBoxLayout;
     offer->setSpacing(12);
-
-    suggestionText_ = new QLabel(suggestion_);
-    suggestionText_->setObjectName("dividerSuggestionText");
-    suggestionText_->setTextFormat(Qt::PlainText);
+    suggestionText_ = synapsys::ui::plainLabel(new QLabel(suggestion_));
+    suggestionText_->setObjectName("settingsRowHint");
     suggestionText_->setWordWrap(true);
     offer->addWidget(suggestionText_, 1);
 
-    auto* turn = new QPushButton(tr("button.turnIntoDivider"), suggestion_);
-    turn->setProperty("class", "primary");
+    auto* turn = settingsButton("secondary", suggestion_);
+    turn->setText(tr("button.turnIntoDivider"));
     offer->addWidget(turn, 0, Qt::AlignVCenter);
     connect(turn, &QPushButton::clicked, this, &RolesSection::turnIntoDivider);
-    ev->addWidget(suggestion_);
+    suggestion_->addBlock(offer);
+    suggestion_->addWrappingRow(offer);
+    column->addCard(suggestion_);
 
-    dividerAbout_ = new QLabel(tr("label.dividerAbout"), editor_);
-    dividerAbout_->setObjectName("memberNote");
-    dividerAbout_->setWordWrap(true);
-    ev->addWidget(dividerAbout_);
-
-    auto* form = new QFormLayout;
-    form_ = form;
-    name_ = new QLineEdit(editor_);
-    name_->setMaxLength(kRoleNameMaxLength);
-    form->addRow(tr("label.roleName"), name_);
-
-    colorButton_ = new QPushButton(editor_);
-    // Width fixed for the swatch, height from the font, so the hex code fits.
-    colorButton_->setFixedWidth(96);
-    colorButton_->setCursor(Qt::PointingHandCursor);
-    form->addRow(tr("label.roleColor"), colorButton_);
-
-    hoist_ = new QCheckBox(tr("label.roleHoist"), editor_);
-    mentionable_ = new QCheckBox(tr("label.roleMentionable"), editor_);
-    form->addRow(QString(), hoist_);
-    form->addRow(QString(), mentionable_);
-    ev->addLayout(form);
+    buildIdentityCard();
+    column->addCard(identityCard_);
 
     // How the divider heads its roles on a member card, under its name.
-    dividerPreview_ = new QFrame(editor_);
+    dividerCard_ = new SettingsCard(column);
+    dividerCard_->setTitle(tr("label.dividerOnCardsTitle"));
+    dividerPreview_ = new QFrame(dividerCard_);
     dividerPreview_->setObjectName("dividerPreview");
     auto* preview = new QVBoxLayout(dividerPreview_);
     preview->setContentsMargins(12, 10, 12, 12);
     preview->setSpacing(8);
-    ev->addWidget(dividerPreview_);
+    auto* previewBlock = new QVBoxLayout;
+    previewBlock->addWidget(dividerPreview_);
+    dividerCard_->addBlock(previewBlock)->layout()->setContentsMargins(16, 12, 16, 16);
+    column->addCard(dividerCard_);
 
-    auto markDirty = [this] {
-        if (!filling_) {
-            dirty_ = true;
-            updateControls();
-        }
-    };
+    // One card per kind of permission. Content: what a channel holds besides messages, Create beside Manage.
+    permissionGroups_ = { buildPermissionGroup(tr("label.serverPermissions"), tr("label.serverPermissionsNote")),
+                          buildPermissionGroup(tr("label.channelPermissions"), tr("label.channelPermissionsNote")),
+                          buildPermissionGroup(tr("label.contentPermissions"), tr("label.contentPermissionsNote")) };
+    for (Permission p : allPermissions()) {
+        const int group = (kContentPermissions & p) ? 2 : (kChannelPermissions & p) ? 1 : 0;
+        PermissionEntry entry = buildPermissionEntry(p, permissionGroups_[group].card);
+        permissionBoxes_.insert(p, entry.box);
+        permissionGroups_[group].entries.append(entry);
+    }
+    for (const PermissionGroup& group : std::as_const(permissionGroups_)) column->addCard(group.card);
 
-    connect(name_, &QLineEdit::textEdited, this, markDirty);
+    // Nothing matches what was typed: say so, and offer the way back.
+    noMatchCard_ = new SettingsCard(column);
+    auto* clear = settingsButton("secondary", noMatchCard_);
+    clear->setText(tr("button.clearSearch"));
+    noMatchRow_ = noMatchCard_->addRow(clear);
+    noMatchRow_->nameLabel()->setTextFormat(Qt::PlainText);
+    connect(clear, &QPushButton::clicked, search_, &QLineEdit::clear);
+    column->addCard(noMatchCard_);
+
+    // The Danger zone, last: deleting the role, after asking.
+    dangerCard_ = new SettingsCard(column);
+    dangerCard_->setDanger(true);
+    dangerCard_->setTitle(tr("label.dangerZone"));
+    btnDelete_ = settingsButton("destructive", dangerCard_);
+    deleteRow_ = dangerCard_->addRow(btnDelete_);
+    connect(btnDelete_, &QPushButton::clicked, this, &RolesSection::removeSelected);
+    column->addCard(dangerCard_);
+
+    // Two to a row, one in an editor too narrow for two.
+    placePermissions(2);
+
+    editorScroll_->setWidget(column);
+    editorScroll_->viewport()->installEventFilter(this);
+    v->addWidget(editorScroll_, 1);
+
+    // Saving: one bar under the editor, shown while the role differs from what is saved.
+    saveBar_ = new SaveBar(pane);
+    v->addWidget(saveBar_);
+    connect(saveBar_, &SaveBar::saveRequested, this, &RolesSection::save);
+    connect(saveBar_, &SaveBar::discardRequested, this, &RolesSection::showSelected);
+
+    return pane;
+}
+
+void RolesSection::buildIdentityCard() {
+    identityCard_ = new SettingsCard(this);
+
+    // The heading is the role's name, which whoever made it chose: plain text, wrapped when long.
+    identityTitle_ = identityCard_->findChild<QLabel*>(QStringLiteral("settingsCardTitle"));
+    identityTitle_->setTextFormat(Qt::PlainText);
+    identityTitle_->setWordWrap(true);
+
+    // Name, then Color beside it.
+    auto* field = clearHolder(identityCard_);
+    auto* line = new QHBoxLayout(field);
+    line->setContentsMargins(0, 0, 0, 0);
+    line->setSpacing(12);
+
+    name_ = new QLineEdit(field);
+    name_->setMaxLength(kRoleNameMaxLength);
+    line->addWidget(name_, 1);
+
+    colorLabel_ = new QLabel(tr("label.roleColor"), field);
+    colorLabel_->setObjectName("settingsFieldName");
+    colorButton_ = settingsButton("secondary", field);
+    colorButton_->setIconSize(QSize(kSwatch, kSwatch));
+    colorLabel_->setBuddy(colorButton_);
+    line->addWidget(colorLabel_);
+    line->addWidget(colorButton_);
+    identityCard_->addField(new QLabel(tr("label.roleName")), field);
+
+    hoist_ = new ToggleSwitch(identityCard_);
+    hoistRow_ = identityCard_->addRow(hoist_, tr("label.roleHoist"), tr("label.roleHoistHint"));
+    mentionable_ = new ToggleSwitch(identityCard_);
+    mentionableRow_ = identityCard_->addRow(mentionable_, tr("label.roleMentionable"));
+
+    // What a divider is, in place of the switches a divider has not.
+    dividerAbout_ = identityCard_->addNote(tr("label.dividerAbout"));
+
+    connect(name_, &QLineEdit::textEdited, this, &RolesSection::refreshDirty);
     connect(name_, &QLineEdit::textEdited, this, [this] {
         if (const auto role = selected(); role && role->divider) fillDividerPreview();
     });
-    connect(hoist_, &QCheckBox::toggled, this, markDirty);
-    connect(mentionable_, &QCheckBox::toggled, this, markDirty);
-    connect(colorButton_, &QPushButton::clicked, this, [this, markDirty] {
+    connect(hoist_, &QAbstractButton::toggled, this, &RolesSection::refreshDirty);
+    connect(mentionable_, &QAbstractButton::toggled, this, &RolesSection::refreshDirty);
+    connect(colorButton_, &QPushButton::clicked, this, [this] {
         auto* picker = new QColorDialog(color_ ? QColor::fromRgb(color_) : Qt::white);
         picker->setWindowTitle(tr("dialog.roleColor.title"));
 
         // Picked for the role it was opened on; another one selected since keeps its own.
         const quint64 role = selectedId_;
-        connect(picker, &QColorDialog::colorSelected, this, [this, markDirty, role](const QColor& picked) {
+        connect(picker, &QColorDialog::colorSelected, this, [this, role](const QColor& picked) {
             if (!picked.isValid() || role != selectedId_) return;
 
             color_ = static_cast<quint32>(picked.rgb()) & 0xFFFFFF;
             paintColorButton();
-            markDirty();
+            refreshDirty();
         });
         synapsys::ui::Overlay::open(picker, this);
     });
+}
 
-    auto* serverBox = new QGroupBox(tr("label.serverPermissions"), editor_);
-    auto* serverGrid = new QGridLayout(serverBox);
-    auto* channelBox = new QGroupBox(tr("label.channelPermissions"), editor_);
-    auto* channelGrid = new QGridLayout(channelBox);
+RolesSection::PermissionGroup RolesSection::buildPermissionGroup(const QString& title, const QString& note) {
+    PermissionGroup group;
+    group.card = new SettingsCard(this);
+    group.card->setTitle(title, note);
 
-    // What a channel holds besides messages: Create beside Manage, a kind to a row.
-    auto* contentBox = new QGroupBox(tr("label.contentPermissions"), editor_);
-    auto* contentGrid = new QGridLayout(contentBox);
-    QVector<QCheckBox*> serverBoxes, channelBoxes, contentBoxes;
+    group.grid = new QGridLayout;
+    group.grid->setHorizontalSpacing(20);
+    group.grid->setVerticalSpacing(12);
+    group.card->addBlock(group.grid);
+    group.grid->setContentsMargins(16, 12, 16, 16);
+    return group;
+}
 
-    for (Permission p : allPermissions()) {
-        auto* box = new QCheckBox(synapsys::ui::permissionLabel(p), editor_);
-        box->setToolTip(synapsys::ui::permissionHint(p));
-        permissionBoxes_.insert(p, box);
-        connect(box, &QCheckBox::toggled, this, markDirty);
+RolesSection::PermissionEntry RolesSection::buildPermissionEntry(Permission p, QWidget* parent) {
+    PermissionEntry entry;
+    entry.bit = p;
+    entry.widget = clearHolder(parent);
 
-        if (kContentPermissions & p) contentBoxes.append(box);
-        else if (kChannelPermissions & p) channelBoxes.append(box);
-        else serverBoxes.append(box);
+    auto* row = new QHBoxLayout(entry.widget);
+    row->setContentsMargins(0, 0, 0, 0);
+    row->setSpacing(10);
+
+    // The box level with the name's first line.
+    entry.box = new QCheckBox(entry.widget);
+    entry.box->setAccessibleName(synapsys::ui::permissionLabel(p));
+    entry.box->setAccessibleDescription(synapsys::ui::permissionHint(p));
+    auto* boxColumn = new QVBoxLayout;
+    boxColumn->setContentsMargins(0, 2, 0, 0);
+    boxColumn->addWidget(entry.box);
+    boxColumn->addStretch(1);
+    row->addLayout(boxColumn);
+
+    // Its name over one line on what it allows; a click on either ticks the box.
+    auto* words = new QVBoxLayout;
+    words->setSpacing(2);
+    entry.name = new QLabel(synapsys::ui::permissionLabel(p), entry.widget);
+    entry.name->setObjectName("settingsRowName");
+    entry.name->setWordWrap(true);
+    entry.hint = new QLabel(synapsys::ui::permissionHint(p), entry.widget);
+    entry.hint->setObjectName("settingsRowHint");
+    entry.hint->setWordWrap(true);
+    words->addWidget(entry.name);
+    words->addWidget(entry.hint);
+    row->addLayout(words, 1);
+
+    for (QLabel* label : { entry.name, entry.hint }) {
+        permissionWords_.insert(label, entry.box);
+        label->installEventFilter(this);
     }
-
-    // Two to a row, one in an editor too narrow for two.
-    permissionGrids_ = { { serverGrid, serverBoxes }, { channelGrid, channelBoxes }, { contentGrid, contentBoxes } };
-    placePermissions(2);
-
-    ev->addWidget(serverBox);
-    ev->addWidget(channelBox);
-    ev->addWidget(contentBox);
-    permissionGroups_ = { serverBox, channelBox, contentBox };
-    ev->addStretch(1);
-
-    auto* actions = new QHBoxLayout;
-    actions->addStretch(1);
-    btnRevert_ = new QPushButton(tr("dialog.roles.revert.button"), editor_);
-    btnRevert_->setProperty("class", "secondary");
-    btnSave_ = new QPushButton(tr("dialog.roles.save.button"), editor_);
-    btnSave_->setProperty("class", "primary");
-
-    actions->addWidget(btnRevert_);
-    actions->addWidget(btnSave_);
-    ev->addLayout(actions);
-
-    connect(btnRevert_, &QPushButton::clicked, this, &RolesSection::showSelected);
-    connect(btnSave_, &QPushButton::clicked, this, &RolesSection::save);
-
-    editorScroll_->setWidget(editor_);
-    editorScroll_->viewport()->installEventFilter(this);
-    v->addWidget(editorScroll_, 1);
-    return frame;
+    connect(entry.box, &QCheckBox::toggled, this, &RolesSection::refreshDirty);
+    return entry;
 }
 
 std::optional<RoleDef> RolesSection::selected() const {
@@ -429,17 +608,61 @@ void RolesSection::reload() {
     else { selectedId_ = 0; showSelected(); }
 }
 
+void RolesSection::setMembers(const AdminUserModel* members) {
+    if (members_) disconnect(members_, nullptr, this, nullptr);
+    members_ = members;
+
+    // Counted again whenever someone joins, leaves, or gets or loses a role.
+    if (members_) {
+        connect(members_, &QAbstractItemModel::modelReset, this, &RolesSection::recountMembers);
+        connect(members_, &QAbstractItemModel::layoutChanged, this, &RolesSection::recountMembers);
+        connect(members_, &QAbstractItemModel::rowsInserted, this, &RolesSection::recountMembers);
+        connect(members_, &QAbstractItemModel::rowsRemoved, this, &RolesSection::recountMembers);
+        connect(members_, &QAbstractItemModel::dataChanged, this, &RolesSection::recountMembers);
+    }
+    recountMembers();
+}
+
+void RolesSection::recountMembers() {
+    memberCounts_.clear();
+
+    // Members who can still come in; a banned account holds its roles but is not counted.
+    if (members_) {
+        int everyone = 0;
+        for (int row = 0; row < members_->rowCount(); ++row) {
+            const AdminUserEntry* member = members_->entryAt(row);
+            if (!member || member->banned) continue;
+
+            ++everyone;
+            for (quint64 role : member->roles) ++memberCounts_[role];
+        }
+        memberCounts_.insert(kEveryoneRoleId, everyone);
+    }
+    list_->viewport()->update();
+}
+
 void RolesSection::paintColorButton() {
     if (color_ == 0) {
+        colorButton_->setIcon(QIcon());
         colorButton_->setText(tr("label.noColor"));
-        colorButton_->setStyleSheet(QString());
         return;
     }
 
+    // A swatch of the colour beside its hex code.
     const QColor c = QColor::fromRgb(color_);
+    const qreal ratio = colorButton_->devicePixelRatioF();
+    QPixmap swatch(QSize(kSwatch, kSwatch) * ratio);
+    swatch.setDevicePixelRatio(ratio);
+    swatch.fill(Qt::transparent);
+    {
+        QPainter painter(&swatch);
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(c);
+        painter.drawRoundedRect(QRectF(0, 0, kSwatch, kSwatch), 4, 4);
+    }
+    colorButton_->setIcon(QIcon(swatch));
     colorButton_->setText(c.name().toUpper());
-    colorButton_->setStyleSheet(QStringLiteral("QPushButton { background: %1; color: %2; border-radius: 6px; }")
-        .arg(c.name(), c.lightnessF() > 0.6 ? QStringLiteral("#000") : QStringLiteral("#fff")));
 }
 
 void RolesSection::showSelected() {
@@ -448,7 +671,10 @@ void RolesSection::showSelected() {
     dirty_ = false;
 
     editorScroll_->setVisible(role.has_value());
+    search_->setVisible(role && !role->divider);
     if (role) {
+        // The heading names the role as saved; a divider says it is one.
+        identityCard_->setTitle(role->name);
         name_->setText(role->name);
         color_ = role->color;
         paintColorButton();
@@ -459,16 +685,22 @@ void RolesSection::showSelected() {
 
         // A divider is a name and a place: nothing else of a role's shows.
         const bool divider = role->divider;
-        form_->setRowVisible(colorButton_, !divider);
-        form_->setRowVisible(hoist_, !divider);
-        form_->setRowVisible(mentionable_, !divider);
-        for (QGroupBox* group : std::as_const(permissionGroups_)) group->setVisible(!divider);
+        colorLabel_->setVisible(!divider);
+        colorButton_->setVisible(!divider);
+        hoistRow_->setVisible(!divider);
+        mentionableRow_->setVisible(!divider);
         dividerAbout_->setVisible(divider);
-        dividerPreview_->setVisible(divider);
+        dividerCard_->setVisible(divider);
         if (divider) fillDividerPreview();
 
+        btnDelete_->setText(divider ? tr("button.deleteDivider") : tr("button.deleteRole"));
+        deleteRow_->setText(divider ? tr("label.deleteDividerRow") : tr("label.deleteRoleRow"),
+                            divider ? tr("label.deleteDividerHint") : tr("label.deleteRoleHint"));
         suggestionText_->setText(tr("label.dividerSuggestion").arg(role->name, dividerNameFrom(role->name)));
     }
+
+    // The permission cards, as far as Find a permission lets them show.
+    filterPermissions();
 
     filling_ = false;
     updateControls();
@@ -503,11 +735,7 @@ void RolesSection::fillDividerPreview() {
         ++count;
     }
 
-    auto* title = new QLabel(tr("label.dividerOnCards"), dividerPreview_);
-    title->setObjectName("dividerPreviewTitle");
-    preview->addWidget(title);
-
-    // The name being typed, as it will show.
+    // The name being typed, as it will show; the card's heading says where.
     preview->addWidget(RolePill::dividerHeading(name_->text().trimmed().isEmpty() ? divider->name : name_->text().trimmed(),
                                                 dividerPreview_));
     if (count > 0) {
@@ -542,25 +770,32 @@ void RolesSection::updateControls() {
     const bool identity = editable && role && !role->isEveryone();
     suggestion_->setVisible(identity && looksLikeDivider(*role));
     name_->setEnabled(identity);
+    colorLabel_->setEnabled(identity);
     colorButton_->setEnabled(identity);
-    hoist_->setEnabled(identity && !ownerOwn);
-    mentionable_->setEnabled(identity && !ownerOwn);
+    hoistRow_->setEnabled(identity && !ownerOwn);
+    mentionableRow_->setEnabled(identity && !ownerOwn);
 
-    for (auto it = permissionBoxes_.constBegin(); it != permissionBoxes_.constEnd(); ++it) {
-        const quint64 bit = it.key();
-        bool allowed = editable && !ownerOwn;
-        // Only what the actor holds can be handed out; what the role already
-        // has may stay or go either way.
-        if (allowed && !(mine & bit) && !hasPermission(mine, Administrator) && !(role->permissions & bit)) allowed = false;
-        if (allowed && role->isEveryone() && (kNeverOnEveryone & bit)) allowed = false;
-        it.value()->setEnabled(allowed);
-    }
+    for (const PermissionGroup& group : std::as_const(permissionGroups_))
+        for (const PermissionEntry& entry : group.entries) {
+            const quint64 bit = entry.bit;
+            bool allowed = editable && !ownerOwn;
+            // Only what the actor holds can be handed out; what the role already
+            // has may stay or go either way.
+            if (allowed && !(mine & bit) && !hasPermission(mine, Administrator) && !(role->permissions & bit)) allowed = false;
+            if (allowed && role->isEveryone() && (kNeverOnEveryone & bit)) allowed = false;
+            entry.box->setEnabled(allowed);
+            entry.name->setEnabled(allowed);
+            entry.hint->setEnabled(allowed);
+        }
 
-    btnSave_->setEnabled(editable && dirty_ && !name_->text().trimmed().isEmpty());
-    btnRevert_->setEnabled(editable && dirty_);
+    // The bar while something differs; Save changes only for a role this account may change, with a name.
+    saveBar_->setDirty(dirty_);
+    saveBar_->setSaveEnabled(editable && !name_->text().trimmed().isEmpty());
     btnCreate_->setEnabled(mayManage);
     btnDivider_->setEnabled(mayManage);
-    btnDelete_->setEnabled(identity && !role->isOwner());
+
+    // The Danger zone only for a role that can go: never the owner role or @everyone.
+    dangerCard_->setVisible(identity && !role->isOwner());
 
     if (ownerOwn) {
         btnUp_->setEnabled(false);
@@ -578,6 +813,17 @@ void RolesSection::updateControls() {
 
     btnUp_->setEnabled(identity && manageableAt(row) && manageableAt(row - 1));
     btnDown_->setEnabled(identity && manageableAt(row) && manageableAt(row + 1));
+}
+
+void RolesSection::refreshDirty() {
+    if (filling_) return;
+
+    // Changed only while something differs from the role as last saved: undoing an edit by hand clears it.
+    const auto role = selected();
+    dirty_ = role && (name_->text().trimmed() != role->name || color_ != role->color
+                      || hoist_->isChecked() != role->hoist || mentionable_->isChecked() != role->mentionable
+                      || editedPermissions() != role->permissions);
+    updateControls();
 }
 
 quint64 RolesSection::editedPermissions() const {

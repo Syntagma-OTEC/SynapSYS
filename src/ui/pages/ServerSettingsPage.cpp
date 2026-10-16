@@ -1,5 +1,7 @@
 #include "ServerSettingsPage.h"
 
+#include <QCoreApplication>
+
 #include "src/model/Role.h"
 #include "src/session/ClientSession.h"
 #include "src/ui/pages/OverlayMessages.h"
@@ -27,6 +29,7 @@ ServerSettingsPage::ServerSettingsPage(const QString& serverName, QStandardItemM
     : SettingsPage(pageKey(), synapsys::ui::Scope::Session, parent), session_(session) {
     channels_ = new ChannelsSection(channels, session_, members);
     roles_    = new RolesSection(session_);
+    roles_->setMembers(members);
     members_  = new MembersSection(members, session_);
     invites_  = new InvitesSection;
     reflexes_ = new ReflexesSection(channels, session_);
@@ -59,6 +62,9 @@ ServerSettingsPage::ServerSettingsPage(const QString& serverName, QStandardItemM
     limitsSection_   = addSection(limits_, tr("label.navLimits"), QStringLiteral("database"));
     serverHeading_   = addHeading(tr("label.navGroupServer"));
     templateSection_ = addSection(templates_, tr("label.navTemplate"), QStringLiteral("export"));
+    // Lists beside their editors take the whole width; every other page is one column, as user settings are.
+    for (int section : { membersSection_, invitesSection_, expressionsSection_, auditLogSection_, limitsSection_, templateSection_ })
+        setSectionColumn(section);
     refreshIntros();
 
     connect(channels_, &ChannelsSection::requestChannelUpdate, this, &ServerSettingsPage::requestChannelUpdate);
@@ -121,7 +127,8 @@ void ServerSettingsPage::showSection(Section section) {
 }
 
 bool ServerSettingsPage::canClose() {
-    if (leaveConfirmed_ || !(channels_->hasUnsavedChanges() || roles_->hasUnsavedChanges() || reflexes_->hasUnsavedChanges())) return true;
+    if (leaveConfirmed_ || !(channels_->hasUnsavedChanges() || roles_->hasUnsavedChanges() || reflexes_->hasUnsavedChanges()
+                             || limits_->hasUnsavedChanges())) return true;
 
     synapsys::ui::askToConfirm(this, tr("messageBox.unsavedChanges.title"), tr("messageBox.unsavedChanges.body"), [this] {
         leaveConfirmed_ = true;
@@ -156,4 +163,10 @@ void ServerSettingsPage::refreshIntros() {
     setSectionIntro(rolesSection_, tr("label.introRoles"));
     setSectionIntro(channelsSection_, tr("label.introChannels"));
     setSectionIntro(auditLogSection_, tr("label.introAuditLog"));
+
+    // Pages that said what they are for in a line of their own say it here, in their own words.
+    setSectionIntro(invitesSection_, QCoreApplication::translate("InvitesSection", "label.inviteSingleUse"));
+    setSectionIntro(expressionsSection_, QCoreApplication::translate("ExpressionsSection", "label.expressionsIntro"));
+    setSectionIntro(limitsSection_, QCoreApplication::translate("LimitsSection", "label.limitsIntro"));
+    setSectionIntro(templateSection_, QCoreApplication::translate("TemplateSection", "label.templateIntro"));
 }

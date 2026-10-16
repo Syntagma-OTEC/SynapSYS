@@ -1,11 +1,12 @@
 /**
  * @file LimitsSection.h
- * @brief The server settings section for the limits an administrator can change, such as pins per channel.
+ * @brief The server settings section for the limits an administrator can change, such as how many emoji there may be.
  * @author SashexSRB
  *
  * Each limit is a number in a range the server gives, beside the default
- * its .env sets. A change is saved by the server at once, for this run and
- * the next ones, and everyone is told the new value.
+ * its .env sets. The changed ones are sent together from one save bar; the
+ * server keeps each at once, for this run and the next ones, and everyone is
+ * told the new value.
  */
 
 #pragma once
@@ -18,9 +19,14 @@ class QLabel;
 class QSpinBox;
 class QVBoxLayout;
 
+namespace synapsys::ui {
+    class SaveBar;
+    class SettingsCard;
+}
+
 /**
  * @class LimitsSection
- * @brief One row per server setting: what it is, a number, and a button that saves it.
+ * @brief One row per server setting: what it is, its default, and a number; one save bar for all of them.
  */
 class LimitsSection : public QWidget {
     Q_OBJECT
@@ -32,7 +38,7 @@ public:
     explicit LimitsSection(QWidget* parent = nullptr);
 
     /**
-     * @brief Shows the settings the server sent.
+     * @brief Shows the settings the server sent, keeping what the user is still changing.
      * @param settings Name to {value, min, max, default}.
      */
     void onSettings(const QJsonObject& settings);
@@ -42,6 +48,9 @@ public:
      * @param error The translated reason.
      */
     void onRefused(const QString& error);
+
+    /** @return Whether a value differs from the saved one, for leaving the page. */
+    bool hasUnsavedChanges() const;
 
 signals:
     /** @brief The section is shown and wants the settings. */
@@ -59,7 +68,35 @@ protected:
     void showEvent(QShowEvent* event) override;
 
 private:
-    QVBoxLayout* rows_ = nullptr;
+    /**
+     * @brief Builds the rows again, for settings that are not the ones shown.
+     * @param settings Name to {value, min, max, default}.
+     */
+    void rebuild(const QJsonObject& settings);
+
+    /** @brief Sends each changed setting. */
+    void save();
+
+    /** @brief Puts the last saved values back. */
+    void discard();
+
+    /** @brief Shows the save bar while a value differs from the saved one. */
+    void refreshDirty();
+
+    /**
+     * @brief Says why a change did not go through, inside the card; nothing hides it.
+     * @param text The words, from the server; empty for none.
+     */
+    void setStatus(const QString& text);
+
+    synapsys::ui::SettingsCard* card_ = nullptr;
+    QWidget* rows_ = nullptr;
+    QVBoxLayout* rowsLayout_ = nullptr;
     QLabel* status_ = nullptr;
+    synapsys::ui::SaveBar* bar_ = nullptr;
+
+    /** @brief Each setting's field, the value the server last said, and the values sent and not yet confirmed. */
     QHash<QString, QSpinBox*> boxes_;
+    QHash<QString, int> saved_;
+    QHash<QString, int> pending_;
 };

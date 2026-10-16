@@ -4,12 +4,13 @@
 #include "src/session/ClientSession.h"
 #include "src/ui/components/delegates/MemberItemDelegate.h"
 #include "src/ui/components/elements/FlowLayout/FlowLayout.h"
-#include "src/ui/components/elements/FlowLayout/FlowRow.h"
 #include "src/ui/components/elements/MemberCard/RolePicker.h"
 #include "src/ui/components/elements/MemberCard/RolePill.h"
 #include "src/ui/components/models/FilterProxyModel.h"
+#include "src/ui/Icons.h"
 #include "src/ui/pages/Overlay.h"
 #include "src/ui/pages/OverlayMessages.h"
+#include "src/ui/pages/SettingsCard.h"
 #include "src/ui/pages/server/TimeoutDialog.h"
 #include "src/ui/PlainText.h"
 #include "src/utils/AvatarCache.h"
@@ -22,14 +23,12 @@
 #include <QClipboard>
 #include <QDateTime>
 #include <QHBoxLayout>
-#include <QFrame>
-#include <QGridLayout>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListView>
 #include <QPushButton>
 #include <QStackedWidget>
-#include <QToolButton>
+#include <QStyle>
 #include <QVBoxLayout>
 
 using namespace synapsys::model;
@@ -106,24 +105,31 @@ private:
 };
 
 namespace {
-    QLabel* sectionLabel(const QString& text, QWidget* parent, bool danger = false) {
-        auto* l = new QLabel(text, parent);
-        l->setObjectName(danger ? QStringLiteral("memberSectionDanger") : QStringLiteral("memberSection"));
-        return l;
-    }
+    /** @brief Between the list card and the detail cards, and between the list card's parts. */
+    constexpr int kPaneGap = 12;
+    constexpr int kListGap = 8;
 
-    /** @brief One card of the details: a framed panel. */
-    QFrame* panel(QWidget* parent) {
-        auto* frame = new QFrame(parent);
-        frame->setObjectName(QStringLiteral("memberPanel"));
-        return frame;
-    }
+    /** @brief Room inside the list card, round its search, chips and list. */
+    constexpr int kListPad = 10;
 
-    QPushButton* actionButton(const QString& text, QWidget* parent, const char* cls = "secondary") {
-        auto* b = new QPushButton(text, parent);
-        b->setProperty("class", cls);
-        b->setMinimumHeight(30);
-        return b;
+    /** @brief How big the empty state's picture is. */
+    constexpr int kEmptyIconSize = 32;
+
+    /**
+     * @brief Gives the first row still shown the stronger line under the heading, and the others the usual one.
+     * @param rows A card's rows, top to bottom.
+     */
+    void ruleFirstShown(const QVector<QWidget*>& rows) {
+        bool before = false;
+        for (QWidget* row : rows) {
+            const bool first = !before && !row->isHidden();
+            if (row->property("first").toBool() != first) {
+                row->setProperty("first", first);
+                row->style()->unpolish(row);
+                row->style()->polish(row);
+            }
+            before = before || !row->isHidden();
+        }
     }
 }
 
@@ -138,16 +144,13 @@ MembersSection::MembersSection(AdminUserModel* model, synapsys::session::ClientS
     proxy_->setDynamicSortFilter(true);
     proxy_->sort(0);
 
+    // The list card beside the details, one under the other once the page stacks them.
+    // The list keeps its own width, as much as its chips need; the details take the rest.
     auto* root = new QHBoxLayout(this);
     root->setContentsMargins(0, 0, 0, 0);
-    root->setSpacing(12);
-    // The list as wide as a name and a role need; the details take the rest.
-    QWidget* listPane = buildListPane();
-    listPane->setMinimumWidth(280);
-    listPane->setMaximumWidth(380);
-    root->addWidget(listPane, 1);
-    root->addWidget(buildDetailPane(), 2);
-
+    root->setSpacing(kPaneGap);
+    root->addWidget(buildListPane(), 0);
+    root->addWidget(buildDetailPane(), 1);
     // A new role list resets the model; the member being looked at stays selected.
     connect(proxy_, &QAbstractItemModel::modelAboutToBeReset, this, [this] { restoringSelection_ = true; });
     connect(proxy_, &QAbstractItemModel::modelReset, this, [this] {
@@ -195,19 +198,26 @@ MembersSection::MembersSection(AdminUserModel* model, synapsys::session::ClientS
 }
 
 QWidget* MembersSection::buildListPane() {
-    auto* pane = new QWidget(this);
-    auto* layout = new QVBoxLayout(pane);
-    layout->setContentsMargins(0, 0, 0, 0);
+    // One card: the search, the filter chips on one row, then the members.
+    auto* card = new synapsys::ui::SettingsCard(this);
+    card->setMinimumWidth(kListWidth);
 
-    search_ = new QLineEdit(pane);
+    auto* layout = new QVBoxLayout;
+    layout->setSpacing(kListGap);
+
+    search_ = new QLineEdit;
     search_->setPlaceholderText(tr("placeholder.searchMembers"));
+    search_->setAccessibleName(search_->placeholderText());
     search_->setClearButtonEnabled(true);
     layout->addWidget(search_);
     connect(search_, &QLineEdit::textChanged, this, [this](const QString& text) { proxy_->setSearch(text); });
 
-    // On as many lines as the width needs.
-    auto* chipRow = new FlowRow(pane, 6);
+    // On one row: the card is never narrower than the chips need, so none goes under the others.
+    auto* chipRow = new QWidget;
     chipRow->setObjectName("memberChips");
+    auto* chipLayout = new QHBoxLayout(chipRow);
+    chipLayout->setContentsMargins(0, 0, 0, 0);
+    chipLayout->setSpacing(6);
     chips_ = new QButtonGroup(this);
     chips_->setExclusive(true);
 
@@ -215,13 +225,15 @@ QWidget* MembersSection::buildListPane() {
         MemberFilterProxy::Filter::All, MemberFilterProxy::Filter::Online,
         MemberFilterProxy::Filter::Staff, MemberFilterProxy::Filter::Banned };
     for (auto f : filters) {
-        auto* chip = new QPushButton(pane);
+        auto* chip = new QPushButton(chipRow);
         chip->setProperty("class", "chip");
         chip->setCheckable(true);
         chip->setCursor(Qt::PointingHandCursor);
+        chip->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
         chips_->addButton(chip, static_cast<int>(f));
-        chipRow->addWidget(chip);
+        chipLayout->addWidget(chip);
     }
+    chipLayout->addStretch(1);
 
     chips_->button(static_cast<int>(MemberFilterProxy::Filter::All))->setChecked(true);
     connect(chips_, &QButtonGroup::idClicked, this, [this](int id) {
@@ -230,7 +242,7 @@ QWidget* MembersSection::buildListPane() {
     });
     layout->addWidget(chipRow);
 
-    list_ = new QListView(pane);
+    list_ = new QListView;
     list_->setObjectName("memberList");
     list_->setModel(proxy_);
     list_->setItemDelegate(new MemberItemDelegate(currentUserId_, list_));
@@ -238,14 +250,20 @@ QWidget* MembersSection::buildListPane() {
     list_->setEditTriggers(QAbstractItemView::NoEditTriggers);
     list_->setSelectionMode(QAbstractItemView::SingleSelection);
     list_->setUniformItemSizes(true);
+
+    // As wide as the card: a row's name and roles are cut to fit, never scrolled across.
+    list_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    list_->setResizeMode(QListView::Adjust);
     layout->addWidget(list_, 1);
+
+    card->addBlock(layout, false)->layout()->setContentsMargins(kListPad, kListPad, kListPad, kListPad);
 
     connect(list_->selectionModel(), &QItemSelectionModel::currentChanged, this, [this](const QModelIndex& current) {
         if (restoringSelection_) return;
         selectedUserId_ = current.isValid() ? current.data(AdminUserModel::UserIdRole).toLongLong() : 0;
         refreshDetail();
     });
-    return pane;
+    return card;
 }
 
 QWidget* MembersSection::buildDetailPane() {
@@ -260,146 +278,129 @@ QWidget* MembersSection::buildDetailPane() {
     detailPages_->setObjectName("memberDetailPages");
     frameLayout->addWidget(detailPages_);
 
-    auto* empty = new QLabel(tr("label.selectMember"), detailPages_);
-    empty->setAlignment(Qt::AlignCenter);
-    empty->setWordWrap(true);
-    empty->setObjectName("memberEmpty");
+    // Nobody picked yet: a picture and what to do, in the middle of the room.
+    auto* empty = new QWidget(detailPages_);
+    empty->setObjectName("memberDetailPage");
+    auto* emptyLayout = new QVBoxLayout(empty);
+    emptyLayout->setContentsMargins(24, 24, 24, 24);
+    emptyLayout->setSpacing(10);
+
+    emptyIcon_ = new QLabel(empty);
+    emptyIcon_->setObjectName("memberEmpty");
+    emptyIcon_->setAlignment(Qt::AlignCenter);
+    auto* emptyText = new QLabel(tr("label.selectMember"), empty);
+    emptyText->setObjectName("memberEmpty");
+    emptyText->setAlignment(Qt::AlignCenter);
+    emptyText->setWordWrap(true);
+
+    emptyLayout->addStretch(1);
+    emptyLayout->addWidget(emptyIcon_);
+    emptyLayout->addWidget(emptyText);
+    emptyLayout->addStretch(1);
     detailPages_->addWidget(empty);
 
-    // The member, in cards: who they are, the facts, then what may be done, the danger zone last.
-    auto* page = new QWidget(detailPages_);
-    page->setObjectName("memberDetailPage");
-    auto* outer = new QHBoxLayout(page);
-    outer->setContentsMargins(0, 0, 0, 0);
-    auto* cards = new QWidget(page);
-    cards->setObjectName("memberDetailPage");
-    cards->setMaximumWidth(kMaxDetailWidth);
-    outer->addWidget(cards, 1);
-    outer->addStretch(0);
-    auto* v = new QVBoxLayout(cards);
-    v->setContentsMargins(0, 0, 0, 0);
-    v->setSpacing(10);
+    // The member, in cards: who they are, their roles, their ids, what may be done, the danger zone last.
+    auto* column = new synapsys::ui::SettingsColumn(detailPages_);
+    column->setObjectName("memberDetailPage");
 
-    // Who: the picture, the name, and under it the username and whether they are here.
-    auto* headerCard = panel(cards);
-    auto* header = new QHBoxLayout(headerCard);
-    header->setContentsMargins(14, 14, 14, 14);
-    header->setSpacing(14);
-    avatar_ = new QLabel(headerCard);
-    avatar_->setFixedSize(64, 64);
-    header->addWidget(avatar_);
+    // Who: the picture, the name, and under it the username, whether they are here and since when.
+    headerCard_ = new synapsys::ui::SettingsCard(column);
+    auto* who = new QHBoxLayout;
+    who->setSpacing(14);
+    avatar_ = new QLabel;
+    avatar_->setFixedSize(kAvatarSize, kAvatarSize);
+    who->addWidget(avatar_);
 
-    auto* nameCol = new QVBoxLayout;
-    nameCol->setSpacing(4);
+    auto* nameColumn = new QVBoxLayout;
+    nameColumn->setSpacing(2);
 
-    // Names and account ids are other people's text: plain, never markup.
-    name_ = synapsys::ui::plainLabel(new QLabel(headerCard));
+    // Names are other people's text: plain, never markup.
+    name_ = synapsys::ui::plainLabel(new QLabel);
+    name_->setObjectName("memberName");
+    name_->setWordWrap(true);
     QFont nameFont = name_->font();
-    nameFont.setPointSizeF(nameFont.pointSizeF() * 1.35);
+    nameFont.setPointSizeF(nameFont.pointSizeF() * 1.3);
     nameFont.setBold(true);
     name_->setFont(nameFont);
 
-    status_ = synapsys::ui::plainLabel(new QLabel(headerCard));
-    status_->setObjectName("memberCardHandle");
+    status_ = synapsys::ui::plainLabel(new QLabel);
+    status_->setObjectName("settingsRowHint");
     status_->setWordWrap(true);
 
-    nameCol->addStretch(1);
-    nameCol->addWidget(name_);
-    nameCol->addWidget(status_);
-    nameCol->addStretch(1);
-    header->addLayout(nameCol, 1);
-    v->addWidget(headerCard);
-
-    // The facts, two to a row: when they joined and their user id, then the account id across.
-    auto* factsCard = panel(cards);
-    auto* facts = new QGridLayout(factsCard);
-    facts->setContentsMargins(14, 10, 14, 12);
-    facts->setHorizontalSpacing(24);
-    facts->setVerticalSpacing(8);
-
-    joinedBlock_ = new QWidget(factsCard);
-    joinedBlock_->setObjectName("memberFact");
-    auto* joinedColumn = new QVBoxLayout(joinedBlock_);
-    joinedColumn->setContentsMargins(0, 0, 0, 0);
-    joinedColumn->setSpacing(2);
-    joinedColumn->addWidget(sectionLabel(tr("label.joined"), joinedBlock_));
-    joined_ = new QLabel(joinedBlock_);
-    joinedColumn->addWidget(joined_);
-    facts->addWidget(joinedBlock_, 0, 0, Qt::AlignTop);
-
-    // The user id, for whoever may open this page; the account id only with
-    // View Account IDs, as the server redacts it for everyone else.
-    QWidget* userRow = idBlock(tr("label.userId"), tr("tooltip.copyUserId"), &userId_, [this] {
-        const AdminUserEntry* e = selectedEntry();
-        return e ? QString::number(e->userId) : QString();
-    }, factsCard);
-    userRow->setObjectName("memberUserRow");
-    facts->addWidget(userRow, 0, 1, Qt::AlignTop);
-
-    accountRow_ = idBlock(tr("label.accountId"), tr("tooltip.copyAccountId"), &accountId_, [this] {
-        const AdminUserEntry* e = selectedEntry();
-        return e ? e->accountId : QString();
-    }, factsCard);
-    accountRow_->setObjectName("memberAccountRow");
-    facts->addWidget(accountRow_, 1, 0, 1, 2, Qt::AlignTop);
-    facts->setColumnStretch(0, 1);
-    facts->setColumnStretch(1, 1);
-    v->addWidget(factsCard);
+    nameColumn->addStretch(1);
+    nameColumn->addWidget(name_);
+    nameColumn->addWidget(status_);
+    nameColumn->addStretch(1);
+    who->addLayout(nameColumn, 1);
+    headerCard_->addBlock(who, false)->layout()->setContentsMargins(16, 16, 16, 16);
+    column->addCard(headerCard_);
 
     // Roles: the ones the member holds as chips under their dividers, as a
     // member card shows them, and a "+" for the ones the actor may hand out.
-    roleSection_ = panel(cards);
-    auto* roleLayout = new QVBoxLayout(roleSection_);
-    roleLayout->setContentsMargins(14, 10, 14, 12);
-    roleLayout->setSpacing(8);
-    roleLayout->addWidget(sectionLabel(tr("label.sectionRoles"), roleSection_));
-
-    roleChips_ = new QWidget(roleSection_);
+    roleSection_ = new synapsys::ui::SettingsCard(column);
+    roleSection_->setTitle(tr("label.sectionRoles"));
+    roleChips_ = new QWidget;
     roleChips_->setObjectName("memberRoleChips");
     auto* groups = new QVBoxLayout(roleChips_);
-    groups->setContentsMargins(0, 0, 0, 0);
+    groups->setContentsMargins(16, 10, 16, 14);
     groups->setSpacing(8);
-    roleLayout->addWidget(roleChips_);
-    v->addWidget(roleSection_);
+    roleSection_->addBlock(roleChips_);
+    column->addCard(roleSection_);
 
-    modSection_ = panel(cards);
-    auto* modLayout = new QVBoxLayout(modSection_);
-    modLayout->setContentsMargins(14, 10, 14, 12);
-    modLayout->setSpacing(8);
-    modLayout->addWidget(sectionLabel(tr("label.sectionModeration"), modSection_));
+    // The user id, for whoever may open this page; the account id only with
+    // View Account IDs, as the server redacts it for everyone else.
+    auto* idsCard = new synapsys::ui::SettingsCard(column);
+    idsCard->setTitle(tr("label.sectionIds"));
+    userIdRow_ = idRow(idsCard, QStringLiteral("memberCopyUserId"), tr("tooltip.copyUserId"), [this] {
+        const AdminUserEntry* e = selectedEntry();
+        return e ? QString::number(e->userId) : QString();
+    });
+    accountRow_ = idRow(idsCard, QStringLiteral("memberCopyAccountId"), tr("tooltip.copyAccountId"), [this] {
+        const AdminUserEntry* e = selectedEntry();
+        return e ? e->accountId : QString();
+    });
+    column->addCard(idsCard);
 
-    auto* modButtons = new QHBoxLayout;
-    btnTimeout_ = actionButton(tr("dialog.manageUsers.timeout.button"), modSection_);
-    btnEndTimeout_ = actionButton(tr("dialog.manageUsers.endTimeout.button"), modSection_);
-    btnKick_  = actionButton(tr("dialog.manageUsers.kick.button"), modSection_);
-    btnBan_   = actionButton(tr("dialog.manageUsers.ban.button"), modSection_);
-    btnUnban_ = actionButton(tr("dialog.manageUsers.unban.button"), modSection_);
+    buildActionCards(column);
+    detailPages_->addWidget(column);
+    return frame;
+}
 
-    modButtons->addWidget(btnTimeout_);
-    modButtons->addWidget(btnEndTimeout_);
-    modButtons->addWidget(btnKick_);
-    modButtons->addWidget(btnBan_);
-    modButtons->addWidget(btnUnban_);
-    modButtons->addStretch(1);
-    modLayout->addLayout(modButtons);
-    v->addWidget(modSection_);
+void MembersSection::buildActionCards(synapsys::ui::SettingsColumn* column) {
+    // What may be done to the member, one row each with what it does; a row
+    // shows only while its action applies, as Unban only for the banned.
+    modSection_ = new synapsys::ui::SettingsCard(column);
+    modSection_->setTitle(tr("label.sectionModeration"), tr("label.moderationNote"));
+
+    btnTimeout_ = synapsys::ui::settingsButton("secondary");
+    btnTimeout_->setText(tr("button.timeout"));
+    timeoutRow_ = modSection_->addRow(btnTimeout_, tr("label.actionTimeout"), tr("hint.timeout"));
+
+    btnEndTimeout_ = synapsys::ui::settingsButton("secondary");
+    btnEndTimeout_->setText(tr("label.actionEndTimeout"));
+    endTimeoutRow_ = modSection_->addRow(btnEndTimeout_, tr("label.actionEndTimeout"), tr("hint.endTimeout"));
+
+    btnKick_ = synapsys::ui::settingsButton("destructive");
+    btnKick_->setText(tr("label.actionKick"));
+    kickRow_ = modSection_->addRow(btnKick_, tr("label.actionKick"), tr("hint.kick"));
+
+    btnBan_ = synapsys::ui::settingsButton("destructive");
+    btnBan_->setText(tr("label.actionBan"));
+    banRow_ = modSection_->addRow(btnBan_, tr("label.actionBan"), tr("hint.ban"));
+
+    btnUnban_ = synapsys::ui::settingsButton("secondary");
+    btnUnban_->setText(tr("label.actionUnban"));
+    unbanRow_ = modSection_->addRow(btnUnban_, tr("label.actionUnban"), tr("hint.unban"));
+    column->addCard(modSection_);
 
     // Deleting an account stands apart from everything else, as it cannot be undone.
-    dangerSection_ = panel(cards);
-    auto* dangerLayout = new QVBoxLayout(dangerSection_);
-    dangerLayout->setContentsMargins(14, 10, 14, 12);
-    dangerLayout->setSpacing(8);
-    dangerLayout->addWidget(sectionLabel(tr("label.sectionDanger"), dangerSection_, true));
-
-    auto* dangerButtons = new QHBoxLayout;
-    btnDelete_ = actionButton(tr("dialog.manageUsers.deleteAccount.button"), dangerSection_, "destructive");
-    dangerButtons->addWidget(btnDelete_);
-    dangerButtons->addStretch(1);
-    dangerLayout->addLayout(dangerButtons);
-    v->addWidget(dangerSection_);
-    v->addStretch(1);
-
-    detailPages_->addWidget(page);
+    dangerSection_ = new synapsys::ui::SettingsCard(column);
+    dangerSection_->setTitle(tr("label.sectionDanger"));
+    dangerSection_->setDanger(true);
+    btnDelete_ = synapsys::ui::settingsButton("destructive");
+    btnDelete_->setText(tr("button.deleteAccount"));
+    dangerSection_->addRow(btnDelete_, tr("label.actionDeleteAccount"), tr("hint.deleteAccount"));
+    column->addCard(dangerSection_);
 
     connect(btnTimeout_, &QPushButton::clicked, this, [this] {
         const AdminUserEntry* e = selectedEntry();
@@ -430,41 +431,26 @@ QWidget* MembersSection::buildDetailPane() {
             if (selectedUserId_ == target) act(QStringLiteral("delete"));
         });
     });
-    return frame;
 }
 
-QWidget* MembersSection::idBlock(const QString& heading, const QString& copyTip, QLabel** value,
-                                 std::function<QString()> copy, QWidget* parent) {
-    auto* block = new QWidget(parent);
-    auto* column = new QVBoxLayout(block);
-    column->setContentsMargins(0, 6, 0, 0);
-    column->setSpacing(2);
-    column->addWidget(sectionLabel(heading, block));
-
-    auto* row = new QHBoxLayout;
-    row->setSpacing(10);
-
-    // The ids come from the server: plain text, never markup.
-    *value = synapsys::ui::plainLabel(new QLabel(block));
-    (*value)->setTextInteractionFlags(Qt::TextSelectableByMouse);
-    QFont mono(QStringLiteral("monospace"));
-    mono.setStyleHint(QFont::Monospace);
-    (*value)->setFont(mono);
-
-    auto* button = new QToolButton(block);
+synapsys::ui::SettingsRow* MembersSection::idRow(synapsys::ui::SettingsCard* card, const QString& copyName,
+                                                 const QString& copyTip, std::function<QString()> copy) {
+    QPushButton* button = synapsys::ui::settingsButton("secondary");
+    button->setObjectName(copyName);
     button->setText(tr("button.copy"));
     button->setToolTip(copyTip);
-    button->setCursor(Qt::PointingHandCursor);
-    connect(button, &QToolButton::clicked, this, [copy] {
+    connect(button, &QPushButton::clicked, this, [copy] {
         const QString text = copy();
         if (!text.isEmpty()) QApplication::clipboard()->setText(text);
     });
 
-    row->addWidget(*value);
-    row->addWidget(button);
-    row->addStretch(1);
-    column->addLayout(row);
-    return block;
+    // The id under the row's name: it comes from the server, so plain text, never markup, and selectable.
+    synapsys::ui::SettingsRow* row = card->addRow(button);
+    if (auto* value = row->findChild<QLabel*>(QStringLiteral("settingsRowHint"), Qt::FindDirectChildrenOnly)) {
+        synapsys::ui::plainLabel(value);
+        value->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    }
+    return row;
 }
 
 void MembersSection::updateChipCounts() {
@@ -659,39 +645,51 @@ void MembersSection::openPicker(QWidget* anchor) {
     picker_->popUp(session_->roles(), offered, QRect(anchor->mapToGlobal(QPoint(0, 0)), anchor->size()));
 }
 
+void MembersSection::showEvent(QShowEvent* event) {
+    QWidget::showEvent(event);
+    if (!selectedEntry()) refreshDetail();
+}
+
 void MembersSection::refreshAvatar() {
     const AdminUserEntry* e = selectedEntry();
     if (!e) return;
 
+    // The dot is ringed with the card's own colour, as it sits on the card.
     const QColor presence = e->banned ? QColor(0xe2, 0x4b, 0x4a) : e->online ? QColor(0x63, 0x99, 0x22) : QColor(0x88, 0x87, 0x80);
-    avatar_->setPixmap(MemberItemDelegate::avatarFor(e->username, model_->pictureOf(*e), 64, presence, palette().window().color()));
+    const QColor ring = headerCard_->palette().color(headerCard_->backgroundRole());
+    avatar_->setPixmap(MemberItemDelegate::avatarFor(e->username, model_->pictureOf(*e), kAvatarSize, presence, ring));
 }
 
 void MembersSection::refreshDetail() {
     const AdminUserEntry* e = selectedEntry();
     detailPages_->setCurrentIndex(e ? 1 : 0);
-    if (!e) return;
+    if (!e) {
+        // Drawn as it comes up, in the theme's colours of the moment.
+        emptyIcon_->setPixmap(synapsys::ui::themedIcon(u"members").pixmap(QSize(kEmptyIconSize, kEmptyIconSize), devicePixelRatioF()));
+        return;
+    }
 
     refreshAvatar();
 
     const QString shown = e->displayName.isEmpty() ? e->username : e->displayName;
     name_->setText(shown + (e->userId == currentUserId_ ? QStringLiteral("  ") + tr("label.you") : QString()));
 
-    // Under the name: the username where a display name stands above it, and whether they are here.
+    // Under the name: the username, whether they are here, and since when they have an account.
     QString status = e->banned ? tr("label.statusBanned") : e->online ? tr("label.statusOnlineNow") : tr("label.statusOffline");
 
     // A time-out in force, and how long it has left.
     const qint64 timeoutLeft = e->timedOutUntil - QDateTime::currentMSecsSinceEpoch();
     const bool timedOut = !e->banned && timeoutLeft > 0;
     if (timedOut) status += QStringLiteral(" · ") + tr("label.statusTimedOut").arg(leftText(timeoutLeft));
-    status_->setText(e->displayName.isEmpty() ? status : e->username + QStringLiteral(" · ") + status);
 
-    joined_->setText(e->createdAt.isValid() ? DateTimeFormat::instance().formatDate(e->createdAt.toLocalTime().date()) : QString());
-    joinedBlock_->setVisible(e->createdAt.isValid());
+    QStringList line = { QStringLiteral("@") + e->username, status };
+    if (e->createdAt.isValid())
+        line << tr("label.joinedInline").arg(DateTimeFormat::instance().formatDate(e->createdAt.toLocalTime().date()));
+    status_->setText(line.join(QStringLiteral(" · ")));
 
-    userId_->setText(QString::number(e->userId));
+    userIdRow_->setText(tr("label.userId"), QString::number(e->userId));
+    accountRow_->setText(tr("label.accountId"), e->accountId);
     accountRow_->setVisible(session_->can(ViewAccountIds) && !e->accountId.isEmpty());
-    accountId_->setText(e->accountId);
 
     // The same rules the server applies: the permission for the action, never
     // yourself, and never someone of your rank or above.
@@ -704,22 +702,26 @@ void MembersSection::refreshDetail() {
     refreshRoles(*e);
 
     const bool mayKick = session_->can(KickMembers), mayBan = session_->can(BanMembers), mayTimeout = session_->can(TimeoutMembers);
-    modSection_->setVisible(mayKick || mayBan || mayTimeout);
 
     // Nobody times out the owner or an administrator: the server refuses it too.
     const bool admin = e->roles.contains(kOwnerRoleId)
                     || hasPermission(serverPermissions(session_->roles(), e->roles, false), Administrator);
-    btnTimeout_->setVisible(mayTimeout && !timedOut && !e->banned);
-    btnEndTimeout_->setVisible(mayTimeout && timedOut);
+    timeoutRow_->setVisible(mayTimeout && !timedOut && !e->banned);
+    endTimeoutRow_->setVisible(mayTimeout && timedOut);
     offer(btnTimeout_, inReach && !admin, admin && inReach ? tr("reason.adminNoTimeout") : why);
     offer(btnEndTimeout_, inReach, why);
-    btnKick_->setVisible(mayKick);
-    btnBan_->setVisible(mayBan && !e->banned);
-    btnUnban_->setVisible(mayBan && e->banned);
+    kickRow_->setVisible(mayKick);
+    banRow_->setVisible(mayBan && !e->banned);
+    unbanRow_->setVisible(mayBan && e->banned);
 
     offer(btnKick_, inReach && !e->banned, e->banned ? tr("reason.alreadyBanned") : why);
     offer(btnBan_, inReach, why);
     offer(btnUnban_, !outranked, tr("reason.outranked"));
+
+    // The card only while one of its rows applies, the first of them under the stronger line.
+    const QVector<QWidget*> modRows = { timeoutRow_, endTimeoutRow_, kickRow_, banRow_, unbanRow_ };
+    ruleFirstShown(modRows);
+    modSection_->setVisible(std::any_of(modRows.begin(), modRows.end(), [](QWidget* row) { return !row->isHidden(); }));
 
     dangerSection_->setVisible(session_->can(DeleteAccounts));
     offer(btnDelete_, inReach, why);

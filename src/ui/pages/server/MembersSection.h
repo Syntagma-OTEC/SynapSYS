@@ -3,10 +3,11 @@
  * @brief The server settings section for members: a directory with each member's actions beside it.
  * @author SashexSRB
  *
- * A searchable, filterable list of members on the left; the selected one's
- * profile and the actions that apply to them on the right, grouped by how
- * much they do. The actions are offered from the same rules the server
- * enforces, and one that does not apply says why rather than just greying out.
+ * A searchable, filterable list of members in a card on the left; the
+ * selected one's cards on the right: who they are, their roles, their ids,
+ * the moderation actions, and deleting the account in the danger zone. The
+ * actions are offered from the same rules the server enforces, and one that
+ * does not apply says why rather than just greying out.
  */
 
 #pragma once
@@ -30,6 +31,12 @@ class QStackedWidget;
 class QWidget;
 class MemberFilterProxy;
 class RolePicker;
+
+namespace synapsys::ui {
+    class SettingsCard;
+    class SettingsColumn;
+    class SettingsRow;
+}
 
 /**
  * @class MembersSection
@@ -63,6 +70,10 @@ public:
          */
         void requestTimeout(const QString& userId, int seconds, const QString& reason);
 
+protected:
+    /** @brief Draws the empty state's picture again as the section comes up, at the screen's pixel ratio. */
+    void showEvent(QShowEvent* event) override;
+
 private:
     /** @return How long is left, as the status line says it: minutes, hours or days, rounded up. */
     static QString leftText(qint64 ms);
@@ -88,24 +99,31 @@ private:
     /** @brief What the role chips were last built from; the same again builds nothing. */
     QString rolesShown_;
 
-    /** @brief Widest the details' cards grow, however wide the page. */
-    static constexpr int kMaxDetailWidth = 720;
+    /** @brief How wide the list is at least; wider when its filter chips need it. */
+    static constexpr int kListWidth = 300;
+
+    /** @brief The member's picture in the header card. */
+    static constexpr int kAvatarSize = 56;
 
     QLineEdit*      search_       = nullptr;
     QButtonGroup*   chips_        = nullptr;
     QListView*      list_         = nullptr;
     QStackedWidget* detailPages_  = nullptr;
 
+    /** @brief The picture in the empty state, drawn again as it comes up so it follows the theme. */
+    QLabel*      emptyIcon_     = nullptr;
+
+    /** @brief The card with the picture, the name and the line under it. */
+    synapsys::ui::SettingsCard* headerCard_ = nullptr;
     QLabel*      avatar_        = nullptr;
     QLabel*      name_          = nullptr;
-    QWidget*     joinedBlock_   = nullptr;
-    QLabel*      joined_        = nullptr;
     QLabel*      status_        = nullptr;
-    QLabel*      userId_        = nullptr;
-    QWidget*     accountRow_    = nullptr;
-    QLabel*      accountId_     = nullptr;
 
-    QWidget*     roleSection_   = nullptr;
+    /** @brief The ids: the user id always, the account id only with View Account IDs. */
+    synapsys::ui::SettingsRow* userIdRow_  = nullptr;
+    synapsys::ui::SettingsRow* accountRow_ = nullptr;
+
+    synapsys::ui::SettingsCard* roleSection_ = nullptr;
 
     /** @brief The member's roles as chips, grouped under their dividers, and the "+" after them. */
     QWidget*     roleChips_     = nullptr;
@@ -116,8 +134,12 @@ private:
     /** @brief Who the roles picked go to: the member selected when the "+" was clicked. */
     qint64       pickerFor_     = 0;
 
-    QWidget*     modSection_    = nullptr;
-    QWidget*     dangerSection_ = nullptr;
+    synapsys::ui::SettingsCard* modSection_    = nullptr;
+    synapsys::ui::SettingsCard* dangerSection_ = nullptr;
+
+    /** @brief The moderation rows, top to bottom; each shown only while its action applies. */
+    synapsys::ui::SettingsRow *timeoutRow_ = nullptr, *endTimeoutRow_ = nullptr, *kickRow_ = nullptr;
+    synapsys::ui::SettingsRow *banRow_ = nullptr, *unbanRow_ = nullptr;
 
     QPushButton *btnKick_ = nullptr, *btnBan_ = nullptr, *btnUnban_ = nullptr, *btnDelete_ = nullptr;
     QPushButton *btnTimeout_ = nullptr, *btnEndTimeout_ = nullptr;
@@ -129,22 +151,24 @@ private:
     void openPicker(QWidget* anchor);
 
     /**
-     * @brief One id as the details show it: a heading over the id and a button that copies it.
-     * @param heading The heading.
+     * @brief One id as the IDs card shows it: its name over the id, and a button that copies it.
+     * @param card The IDs card.
+     * @param copyName The button's object name, for tests.
      * @param copyTip What the button's tooltip says.
-     * @param value Set to the label the id goes in.
      * @param copy Called for the text to copy.
-     * @param parent Parent widget.
-     * @return The block.
+     * @return The row; its hint is the id, set as plain text.
      */
-    QWidget* idBlock(const QString& heading, const QString& copyTip, QLabel** value,
-                     std::function<QString()> copy, QWidget* parent);
+    synapsys::ui::SettingsRow* idRow(synapsys::ui::SettingsCard* card, const QString& copyName, const QString& copyTip,
+                                     std::function<QString()> copy);
 
-    /** @brief Builds the search, the chips and the list. */
+    /** @brief Builds the list card: the search, the filter chips and the members. */
     QWidget* buildListPane();
 
-    /** @brief Builds the empty state and the profile with its actions. */
+    /** @brief Builds the empty state and the member's cards: who, roles, ids, moderation, danger zone. */
     QWidget* buildDetailPane();
+
+    /** @brief Builds the moderation and danger zone cards and wires their buttons. */
+    void buildActionCards(synapsys::ui::SettingsColumn* column);
 
     /** @brief Puts the counts on the filter chips. */
     void updateChipCounts();

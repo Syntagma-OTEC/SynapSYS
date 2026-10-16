@@ -10,15 +10,19 @@
 #include "src/ui/components/elements/ElidedLabel/ElidedLabel.h"
 #include "src/ui/components/dialogs/CreateChannelDialog.h"
 #include "src/ui/components/models/AdminUserModel.h"
+#include "src/ui/components/views/ChannelTreeView.h"
 #include "src/ui/components/views/UnreadBadge.h"
 #include "src/ui/pages/Overlay.h"
 #include "src/ui/pages/OverlayMessages.h"
+#include "src/ui/pages/SettingsCard.h"
 #include "src/ui/PlainText.h"
 #include "src/session/ClientSession.h"
 #include <QButtonGroup>
 #include <QDateTime>
 #include <QCoreApplication>
+#include <QHBoxLayout>
 #include <QLabel>
+#include <QLineEdit>
 #include <QMessageBox>
 #include <QPainter>
 #include <QPushButton>
@@ -36,6 +40,19 @@
 using synapsys::model::Overwrite;
 
 namespace {
+    /** @brief How wide the tree's card is at least, and at most beside the editor. */
+    constexpr int kTreeCardWidth = 260;
+    constexpr int kTreeCardMaxWidth = 320;
+
+    /** @brief How wide the editor's cards grow, as wide as a settings column. */
+    constexpr int kEditorMaxWidth = 760;
+
+    /** @brief The longest name the server takes for a category or channel. */
+    constexpr int kMaxName = 100;
+
+    /** @brief The empty editor's icon. */
+    constexpr int kEmptyIconSize = 32;
+
     /** @brief Marks a category or channel whose set keeps @everyone out, for the lock in the tree. */
     constexpr int kPrivateRole = Qt::UserRole + 40;
 
@@ -114,6 +131,152 @@ QBoxLayout* ChannelsSection::panes() const {
     return ui->body;
 }
 
+void ChannelsSection::buildTreeCard() {
+    using synapsys::ui::settingsButton;
+
+    treeCard_ = new synapsys::ui::SettingsCard(this);
+    treeCard_->setMinimumWidth(kTreeCardWidth);
+    treeCard_->setMaximumWidth(kTreeCardMaxWidth);
+
+    // New category and New channel, sharing the card's width; each as wide as its words at least.
+    addCategory_ = settingsButton("primary", treeCard_);
+    addCategory_->setObjectName(QStringLiteral("btnAddCategory"));
+    addCategory_->setText(tr("label.addCategoryButton"));
+    addChannel_ = settingsButton("secondary", treeCard_);
+    addChannel_->setObjectName(QStringLiteral("btnAddChannel"));
+    addChannel_->setText(tr("label.addChannelButton"));
+    auto* make = new QHBoxLayout;
+    make->setSpacing(8);
+    for (QPushButton* button : { addCategory_, addChannel_ }) {
+        button->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        make->addWidget(button, 1);
+    }
+    treeCard_->addBlock(make, false)->layout()->setContentsMargins(10, 10, 10, 8);
+
+    // The tree, taking whatever height the card has.
+    tree_ = new ChannelTreeView(treeCard_);
+    tree_->setObjectName(QStringLiteral("tree"));
+    tree_->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    tree_->setSelectionMode(QAbstractItemView::NoSelection);
+    tree_->setIndentation(0);
+    tree_->setDropIndicatorShown(false);
+    auto* list = new QVBoxLayout;
+    list->addWidget(tree_);
+    treeCard_->addBlock(list, false)->layout()->setContentsMargins(10, 0, 10, 0);
+
+    // The order, as for roles: one place at a time, with the arrows at the card's foot.
+    btnUp_ = new QToolButton(treeCard_);
+    btnUp_->setObjectName("btnMoveUp");
+    btnUp_->setText(QStringLiteral("▲"));
+    btnUp_->setToolTip(tr("tooltip.moveChannelUp"));
+    btnUp_->setAccessibleName(tr("tooltip.moveChannelUp"));
+
+    btnDown_ = new QToolButton(treeCard_);
+    btnDown_->setObjectName("btnMoveDown");
+    btnDown_->setText(QStringLiteral("▼"));
+    btnDown_->setToolTip(tr("tooltip.moveChannelDown"));
+    btnDown_->setAccessibleName(tr("tooltip.moveChannelDown"));
+
+    auto* order = new QHBoxLayout;
+    order->setSpacing(6);
+    order->addWidget(btnUp_);
+    order->addWidget(btnDown_);
+    order->addStretch(1);
+    treeCard_->addBlock(order, false)->layout()->setContentsMargins(10, 8, 10, 0);
+    treeCard_->addNote(tr("label.treeNote"))->setContentsMargins(12, 6, 12, 10);
+
+    ui->body->insertWidget(0, treeCard_, 0);
+}
+
+void ChannelsSection::buildEditor() {
+    using synapsys::ui::SettingsCard;
+
+    // The rest of the width; what it shows no wider than a settings column, against the tree. See eventFilter().
+    ui->body->setStretchFactor(ui->itemPane, 1);
+    ui->itemPane->installEventFilter(this);
+
+    // The title row: a channel's kind, the name, and the tabs as one switch on the right.
+    itemGlyph_ = new QLabel(ui->itemPane);
+    itemGlyph_->setFixedSize(18, 18);
+    // Cut short where the pane is narrow, rather than keeping it wide.
+    itemTitle_ = new ElidedLabel(ui->itemPane);
+    itemTitle_->setObjectName(QStringLiteral("channelItemTitle"));
+
+    tabs_ = new QWidget(ui->itemPane);
+    tabs_->setObjectName(QStringLiteral("channelBarTabs"));
+    tabs_->setAttribute(Qt::WA_StyledBackground, true);
+    auto* tabRow = new QHBoxLayout(tabs_);
+    tabRow->setContentsMargins(3, 3, 3, 3);
+    tabRow->setSpacing(2);
+
+    tabOverview_ = new QPushButton(tr("tab.overview"), tabs_);
+    tabPermissions_ = new QPushButton(tr("tab.permissions"), tabs_);
+    auto* tabs = new QButtonGroup(this);
+    for (QPushButton* tab : { tabOverview_, tabPermissions_ }) {
+        tab->setObjectName(QStringLiteral("channelItemTab"));
+        tab->setCheckable(true);
+        tab->setCursor(Qt::PointingHandCursor);
+        tabs->addButton(tab);
+        tabRow->addWidget(tab);
+    }
+    tabOverview_->setChecked(true);
+
+    ui->itemHeader->addWidget(itemGlyph_, 0, Qt::AlignVCenter);
+    ui->itemHeader->addWidget(itemTitle_, 1, Qt::AlignVCenter);
+    ui->itemHeader->addWidget(tabs_, 0, Qt::AlignVCenter);
+
+    connect(tabOverview_, &QPushButton::clicked, this, [this] { onPermissionsTab_ = false; refreshPane(); });
+    connect(tabPermissions_, &QPushButton::clicked, this, [this] { onPermissionsTab_ = true; refreshPane(); });
+
+    // Nothing picked: what the pane is for.
+    ui->emptyIcon->setPixmap(synapsys::ui::themedIcon(u"channel-types/text").pixmap(kEmptyIconSize, kEmptyIconSize));
+    ui->emptyLabel->setObjectName(QStringLiteral("settingsIntro"));
+
+    auto* column = new synapsys::ui::SettingsColumn(ui->overviewPage);
+    ui->overviewLayout->addWidget(column);
+
+    // General: the name, renamed as it is typed, and the kind, which never changes.
+    auto* general = new SettingsCard(column);
+    general->setTitle(tr("label.generalCard"));
+    nameEdit_ = new QLineEdit(general);
+    nameEdit_->setObjectName(QStringLiteral("channelNameEdit"));
+    nameEdit_->setMaxLength(kMaxName);
+    general->addField(new QLabel(tr("label.itemName")), nameEdit_);
+    overviewType_ = synapsys::ui::plainLabel(new QLabel(general));
+    typeNote_ = new QLabel(tr("label.typeFixedNote"));
+    general->addField(new QLabel(tr("label.itemType")), overviewType_, typeNote_);
+    column->addCard(general);
+
+    connect(nameEdit_, &QLineEdit::textEdited, this, &ChannelsSection::renameSelected);
+    connect(nameEdit_, &QLineEdit::editingFinished, this, [this] {
+        // Left empty, or with spaces around it: the field says the name the item has.
+        const QStandardItem* item = currentItem();
+        if (item && nameEdit_->text() != item->text()) nameEdit_->setText(item->text());
+    });
+
+    // Moderation: a saved channel's slow mode and lock.
+    moderation_ = new ChannelModerationEditor(session_, column);
+    column->addCard(moderation_);
+
+    // The Danger zone: deleting it, once confirmed.
+    dangerCard_ = new SettingsCard(column);
+    dangerCard_->setTitle(tr("label.dangerZone"));
+    dangerCard_->setDanger(true);
+    delete_ = synapsys::ui::settingsButton("destructive", dangerCard_);
+    delete_->setObjectName(QStringLiteral("btnDelete"));
+    deleteRow_ = dangerCard_->addRow(delete_);
+    column->addCard(dangerCard_);
+
+    // One save bar for the whole editor, under whichever tab is shown.
+    saveBar_ = new synapsys::ui::SaveBar(ui->itemPane);
+    ui->itemPaneLayout->addWidget(saveBar_);
+
+    // Its buttons by the names the old Save and Discard had, for whatever finds them so.
+    saveBar_->saveButton()->setObjectName(QStringLiteral("btnSave"));
+    for (QPushButton* button : saveBar_->findChildren<QPushButton*>())
+        if (button != saveBar_->saveButton()) button->setObjectName(QStringLiteral("btnDiscard"));
+}
+
 ChannelsSection::ChannelsSection(QStandardItemModel *sourceModelPtr, synapsys::session::ClientSession* session,
                                  AdminUserModel* members, QWidget *parent)
     : QWidget(parent)
@@ -123,55 +286,20 @@ ChannelsSection::ChannelsSection(QStandardItemModel *sourceModelPtr, synapsys::s
     , members_(members) {
     ui->setupUi(this);
 
-    // Beside the tree, the selected item: its name and kind, then its two tabs.
-    ui->itemPane->setObjectName(QStringLiteral("channelItemPane"));
-    ui->itemPane->setAttribute(Qt::WA_StyledBackground, true);
-    ui->emptyLabel->setObjectName(QStringLiteral("memberNote"));
-    ui->emptyPage->setObjectName(QStringLiteral("channelItemPage"));
-    ui->overviewPage->setObjectName(QStringLiteral("channelItemPage"));
+    // The tree's card first, beside it the selected item's editor.
+    buildTreeCard();
+    buildEditor();
 
-    itemGlyph_ = new QLabel(ui->itemPane);
-    itemGlyph_->setFixedSize(18, 18);
-    // Cut short where the pane is narrow, rather than keeping it wide.
-    itemTitle_ = new ElidedLabel(ui->itemPane);
-    itemTitle_->setObjectName(QStringLiteral("channelItemTitle"));
-
-    tabOverview_ = new QPushButton(tr("tab.overview"), ui->itemPane);
-    tabPermissions_ = new QPushButton(tr("tab.permissions"), ui->itemPane);
-    auto* tabs = new QButtonGroup(this);
-    for (QPushButton* tab : { tabOverview_, tabPermissions_ }) {
-        tab->setObjectName(QStringLiteral("channelItemTab"));
-        tab->setCheckable(true);
-        tab->setCursor(Qt::PointingHandCursor);
-        tabs->addButton(tab);
-    }
-    tabOverview_->setChecked(true);
-
-    ui->itemHeader->addWidget(itemGlyph_, 0, Qt::AlignVCenter);
-    ui->itemHeader->addWidget(itemTitle_, 1, Qt::AlignVCenter);
-    ui->itemHeader->addSpacing(4);
-    ui->itemHeader->addWidget(tabOverview_, 0, Qt::AlignVCenter);
-    ui->itemHeader->addWidget(tabPermissions_, 0, Qt::AlignVCenter);
-
-    connect(tabOverview_, &QPushButton::clicked, this, [this] { onPermissionsTab_ = false; refreshPane(); });
-    connect(tabPermissions_, &QPushButton::clicked, this, [this] { onPermissionsTab_ = true; refreshPane(); });
-
-    // The Overview: what the item is, and the buttons that were above the tree.
-    overviewName_ = synapsys::ui::plainLabel(new QLabel(ui->overviewPage));
-    overviewType_ = synapsys::ui::plainLabel(new QLabel(ui->overviewPage));
-    ui->overviewForm->addRow(tr("label.itemName"), overviewName_);
-    ui->overviewForm->addRow(tr("label.itemType"), overviewType_);
-
-    // A channel's slow mode and lock, under what it is.
-    moderation_ = new ChannelModerationEditor(session_, ui->overviewPage);
+    // A channel's slow mode and lock: what changes shows the save bar, and Save sends them.
     moderation_->setNameLookup([this](quint64 userId) {
         const AdminUserEntry* entry = members_ ? members_->entryFor(static_cast<qint64>(userId)) : nullptr;
         if (!entry) return QString();
         return entry->displayName.isEmpty() ? entry->username : entry->displayName;
     });
-    ui->overviewLayout->insertWidget(1, moderation_);
+    connect(moderation_, &ChannelModerationEditor::changed, this, &ChannelsSection::updateSaveButtons);
     connect(moderation_, &ChannelModerationEditor::saveRequested, this, [this](const QByteArray& payload) {
         moderationSaving_ = true;
+        updateSaveButtons();
         emit requestChannelUpdate(payload);
     });
 
@@ -295,49 +423,34 @@ ChannelsSection::ChannelsSection(QStandardItemModel *sourceModelPtr, synapsys::s
     loadPermissions();
 
     // The tree's own rows, with a lock on what is private.
-    QAbstractItemDelegate* plain = ui->tree->itemDelegate();
-    ui->tree->setItemDelegate(new SettingsTreeDelegate(ui->tree));
+    QAbstractItemDelegate* plain = tree_->itemDelegate();
+    tree_->setItemDelegate(new SettingsTreeDelegate(tree_));
     delete plain;
 
-    ui->tree->setModel(workingModel);
+    tree_->setModel(workingModel);
     // The row being edited is marked, whichever kind it is.
-    ui->tree->setHighlightsCurrent(true);
+    tree_->setHighlightsCurrent(true);
     // A click picks a category to edit; a double-click folds it.
-    ui->tree->setFoldsOnDoubleClick(true);
-    ui->tree->setHeaderHidden(true);
-    ui->tree->setIndentation(0);
-    ui->tree->expandAll();
-    ui->tree->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    ui->tree->setDragDropMode(QAbstractItemView::NoDragDrop);
+    tree_->setFoldsOnDoubleClick(true);
+    tree_->setHeaderHidden(true);
+    tree_->setIndentation(0);
+    tree_->expandAll();
+    tree_->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    tree_->setDragDropMode(QAbstractItemView::NoDragDrop);
     refreshLocks();
-
-    // The order, as for roles: one place at a time, under the tree.
-    btnUp_ = new QToolButton(this);
-    btnUp_->setObjectName("btnMoveUp");
-    btnUp_->setText(QStringLiteral("▲"));
-    btnUp_->setToolTip(tr("tooltip.moveChannelUp"));
-
-    btnDown_ = new QToolButton(this);
-    btnDown_->setObjectName("btnMoveDown");
-    btnDown_->setText(QStringLiteral("▼"));
-    btnDown_->setToolTip(tr("tooltip.moveChannelDown"));
-
-    ui->saveRow->insertWidget(0, btnUp_);
-    ui->saveRow->insertWidget(1, btnDown_);
 
     connect(btnUp_, &QToolButton::clicked, this, [this] { step(true); });
     connect(btnDown_, &QToolButton::clicked, this, [this] { step(false); });
 
-    connect(ui->btnAddCategory, &QPushButton::clicked, this, &ChannelsSection::onAddCategory);
-    connect(ui->btnAddChannel,  &QPushButton::clicked, this, &ChannelsSection::onAddChannel);
-    connect(ui->btnEdit,        &QPushButton::clicked, this, &ChannelsSection::onEditSelected);
-    connect(ui->btnDelete,      &QPushButton::clicked, this, &ChannelsSection::onDeleteSelected);
+    connect(addCategory_, &QPushButton::clicked, this, &ChannelsSection::onAddCategory);
+    connect(addChannel_,  &QPushButton::clicked, this, &ChannelsSection::onAddChannel);
+    connect(delete_,      &QPushButton::clicked, this, &ChannelsSection::onDeleteSelected);
 
-    connect(ui->tree->selectionModel(), &QItemSelectionModel::currentChanged,
+    connect(tree_->selectionModel(), &QItemSelectionModel::currentChanged,
             this, &ChannelsSection::onCurrentChanged);
 
-    connect(ui->btnSave,    &QPushButton::clicked, this, &ChannelsSection::save);
-    connect(ui->btnDiscard, &QPushButton::clicked, this, &ChannelsSection::discard);
+    connect(saveBar_, &synapsys::ui::SaveBar::saveRequested, this, &ChannelsSection::save);
+    connect(saveBar_, &synapsys::ui::SaveBar::discardRequested, this, &ChannelsSection::discard);
 
     // The server sends the tree out again after every change anyone makes.
     // It arrives as a reset and then one row at a time: one reload for all of
@@ -392,6 +505,13 @@ ChannelsSection::ChannelsSection(QStandardItemModel *sourceModelPtr, synapsys::s
     onCurrentChanged({}, {});
 }
 
+bool ChannelsSection::eventFilter(QObject* watched, QEvent* event) {
+    // Room the editor does not use is left empty on its right.
+    if (watched == ui->itemPane && event->type() == QEvent::Resize)
+        ui->itemPaneLayout->setContentsMargins(0, 0, std::max(0, ui->itemPane->width() - kEditorMaxWidth), 0);
+    return QWidget::eventFilter(watched, event);
+}
+
 void ChannelsSection::showEvent(QShowEvent* event) {
     QWidget::showEvent(event);
 
@@ -409,11 +529,11 @@ void ChannelsSection::reloadIfUnchanged() {
 
     copyModelStructure(sourceModel, workingModel);
     loadPermissions();
-    ui->tree->expandAll();
+    tree_->expandAll();
     refreshLocks();
 
-    if (QStandardItem* again = findItem(selected, selectedCategory)) ui->tree->setCurrentIndex(again->index());
-    onCurrentChanged(ui->tree->currentIndex(), {});
+    if (QStandardItem* again = findItem(selected, selectedCategory)) tree_->setCurrentIndex(again->index());
+    onCurrentChanged(tree_->currentIndex(), {});
 }
 
 QStandardItem* ChannelsSection::findItem(const QString& key, bool category) const {
@@ -434,6 +554,11 @@ QStandardItem* ChannelsSection::findItem(const QString& key, bool category) cons
 }
 
 void ChannelsSection::discard() {
+    // Not while something is on its way: its answer is matched to what was sent.
+    if (saving_ || moderationSaving_) return;
+
+    // The moderation first: the tree's reload keeps edits it still has.
+    moderation_->discard();
     operations.clear();
     tempIdToItem.clear();
     layoutChanged_ = false;
@@ -443,18 +568,29 @@ void ChannelsSection::discard() {
 }
 
 void ChannelsSection::save() {
-    if (!hasMeaningfulChanges() || saving_) return;
+    if (saving_ || moderationSaving_) return;
 
-    const QByteArray payload = buildBatchUpdatePayload();
+    // The tree's batch first; a batch of nothing is refused, and would only
+    // make the server send everyone the tree again: what changed may have
+    // come to nothing.
+    const QByteArray payload = hasMeaningfulChanges() ? buildBatchUpdatePayload() : QByteArray();
+    if (payload.isEmpty() || QJsonDocument::fromJson(payload).object()["ops"].toArray().isEmpty()) {
+        saveModeration();
+        return;
+    }
 
-    // A batch of nothing is refused, and would only make the server send
-    // everyone the tree again: what changed may have come to nothing.
-    if (QJsonDocument::fromJson(payload).object()["ops"].toArray().isEmpty()) return;
-
-    // Nothing more is changed here until the server has answered.
+    // Nothing more is changed here until the server has answered; the
+    // moderation goes once it has, so each answer is known for whose it is.
+    moderationAfterBatch_ = moderation_->dirty();
     saving_ = true;
     setEnabled(false);
+    updateSaveButtons();
     emit requestChannelUpdate(payload);
+}
+
+void ChannelsSection::saveModeration() {
+    // Sent through saveRequested, which marks it on its way.
+    moderation_->save();
 }
 
 void ChannelsSection::onSaveFailed() {
@@ -466,6 +602,9 @@ void ChannelsSection::onSaveFailed() {
 
     // Only an answer to a save made here: another admin's failed batch is not ours.
     if (!saving_) return;
+
+    // The moderation waiting for it stays changed, to be saved again.
+    moderationAfterBatch_ = false;
 
     // The server applies a batch as far as it gets, so the operations kept
     // here no longer match what it has; sending them again would repeat the
@@ -488,21 +627,30 @@ bool ChannelsSection::selectItem(quint64 id, bool category) {
     QStandardItem* found = findItem(QString::number(id), category);
     if (!found) return false;
 
-    if (found->parent()) ui->tree->expand(found->parent()->index());
-    ui->tree->setCurrentIndex(found->index());
-    ui->tree->scrollTo(found->index());
+    if (found->parent()) tree_->expand(found->parent()->index());
+    tree_->setCurrentIndex(found->index());
+    tree_->scrollTo(found->index());
     return true;
 }
 
+bool ChannelsSection::hasUnsavedChanges() const {
+    // The moderation on its way is not unsaved; what is changed in the tree meanwhile is.
+    if (saving_) return false;
+    return hasMeaningfulChanges() || (!moderationSaving_ && moderation_->dirty());
+}
+
 void ChannelsSection::updateSaveButtons() {
-    ui->btnSave->setEnabled(hasMeaningfulChanges() && !saving_);
-    ui->btnDiscard->setEnabled(hasMeaningfulChanges() && !saving_);
+    saveBar_->setDirty(hasMeaningfulChanges() || moderation_->dirty());
+    saveBar_->setSaveEnabled(!saving_ && !moderationSaving_);
 }
 
 ChannelsSection::~ChannelsSection() {
-    // Nothing the pane or the picker says reaches a section half taken down.
+    // Nothing the pane, the picker, the moderation or the name field says reaches a section half taken down.
     permissionsPane_->disconnect(this);
     picker_->disconnect(this);
+    moderation_->disconnect(this);
+    nameEdit_->disconnect(this);
+    ui->itemPane->removeEventFilter(this);
 
     delete workingModel;
     delete ui;
@@ -558,8 +706,8 @@ void ChannelsSection::onAddCategory() {
 
         addCreateCategoryOp(tempId, name);
 
-        ui->tree->expandAll();
-        ui->tree->setCurrentIndex(catItem->index());
+        tree_->expandAll();
+        tree_->setCurrentIndex(catItem->index());
         updateSaveButtons();
     });
 }
@@ -575,7 +723,7 @@ void ChannelsSection::addCreateCategoryOp(const QString &tempId, const QString &
 }
 
 void ChannelsSection::onAddChannel() {
-    QModelIndex idx = ui->tree->currentIndex();
+    QModelIndex idx = tree_->currentIndex();
     if (!idx.isValid() || idx.parent().isValid()) {
         synapsys::ui::showNotice(this, QMessageBox::Information, tr("label.actionRequiredTitle"), tr("errorMsg.selectCategoryFirst"));
         return;
@@ -610,8 +758,8 @@ void ChannelsSection::onAddChannel() {
 
         // Made synced: it follows its category, private or not.
         refreshLocks();
-        ui->tree->expand(category);
-        ui->tree->setCurrentIndex(chItem->index());
+        tree_->expand(category);
+        tree_->setCurrentIndex(chItem->index());
         updateSaveButtons();
     });
 
@@ -634,46 +782,63 @@ void ChannelsSection::addCreateChannelOp(const QString &tempId, const QString &p
     operations.push_back(op);
 }
 
-void ChannelsSection::onEditSelected() {
-    QModelIndex idx = ui->tree->currentIndex();
-    if (!idx.isValid()) return;
+void ChannelsSection::renameSelected(const QString& text) {
+    QStandardItem* item = currentItem();
+    if (!item || saving_ || !session_ || !session_->can(synapsys::model::ManageChannels)) return;
 
-    QStandardItem *item = workingModel->itemFromIndex(idx);
-    if (!item) return;
+    // An empty name is never sent; the field keeps it only until it is left.
+    const QString name = text.trimmed();
+    if (name.isEmpty() || name == item->text()) return;
 
-    const QString oldName = item->text();
-    const QPersistentModelIndex target(idx);
-    synapsys::ui::askForText(this, tr("label.renameTitle"), tr("label.newNameLabel"), oldName, [this, target, oldName](QString newName) {
-        newName = newName.trimmed();
-        if (newName.isEmpty() || newName == oldName || !target.isValid()) return;
+    item->setText(name);
+    addUpdateOp(item, name);
+    updateSaveButtons();
+    refreshPane();
+}
 
-        QStandardItem *item = workingModel->itemFromIndex(target);
-        item->setText(newName);
+QString ChannelsSection::serverName(const QStandardItem* item) const {
+    const QString key = getItemIdString(item);
+    if (key.isEmpty() || isTempId(key)) return {};
 
-        addUpdateOp(item, newName);
-        updateSaveButtons();
-        refreshPane();
-    });
+    // As the server's tree has it: categories at the top, their channels one level down.
+    const bool category = !item->parent();
+    for (int c = 0; c < sourceModel->rowCount(); ++c) {
+        const QStandardItem* cat = sourceModel->item(c);
+        if (category) {
+            if (getItemIdString(cat) == key) return cat->text();
+            continue;
+        }
+
+        for (int r = 0; r < cat->rowCount(); ++r)
+            if (getItemIdString(cat->child(r)) == key) return cat->child(r)->text();
+    }
+    return {};
 }
 
 void ChannelsSection::addUpdateOp(QStandardItem *item, const QString &newName) {
     QString idStr = getItemIdString(item);
     if (idStr.isEmpty()) return;
 
-    bool isCat = !item->parent();
-
-    QString temp;
-    uint64_t realId = 0;
-
+    // One made in this batch is made under its new name.
     if (isTempId(idStr)) {
-        temp = idStr;
-    } else {
-        realId = idStr.toULongLong();
+        for (Operation& op : operations)
+            if (op.tempId == idStr && (op.type == Operation::Type::CreateCategory || op.type == Operation::Type::CreateChannel))
+                op.name = newName;
+        return;
     }
 
+    // One rename per item, the last name typed; none once it is back at the server's name.
+    bool isCat = !item->parent();
+    const auto type = isCat ? Operation::Type::UpdateCategory : Operation::Type::UpdateChannel;
+    const uint64_t realId = idStr.toULongLong();
+    operations.erase(std::remove_if(operations.begin(), operations.end(),
+                                    [&](const Operation& op) { return op.type == type && op.id == realId; }),
+                     operations.end());
+    if (newName == serverName(item)) return;
+
     operations.emplace_back(
-        isCat ? Operation::Type::UpdateCategory : Operation::Type::UpdateChannel,
-        temp,
+        type,
+        QString{},
         realId,
         QString{},
         newName
@@ -681,7 +846,7 @@ void ChannelsSection::addUpdateOp(QStandardItem *item, const QString &newName) {
 }
 
 void ChannelsSection::onDeleteSelected() {
-    QModelIndex idx = ui->tree->currentIndex();
+    QModelIndex idx = tree_->currentIndex();
     if (!idx.isValid()) return;
 
     QStandardItem *item = workingModel->itemFromIndex(idx);
@@ -749,17 +914,17 @@ void ChannelsSection::onCurrentChanged(const QModelIndex &current, const QModelI
     bool isCat  = hasSel && !current.parent().isValid();
     const bool structure = session_ && session_->can(ManageChannels);
 
-    ui->btnAddCategory->setEnabled(structure);
-    ui->btnAddChannel->setEnabled(structure && isCat);
-    ui->btnEdit->setEnabled(structure && hasSel);
-    ui->btnDelete->setEnabled(structure && hasSel);
+    addCategory_->setEnabled(structure);
+    addChannel_->setEnabled(structure && isCat);
+    nameEdit_->setEnabled(structure && hasSel);
+    delete_->setEnabled(structure && hasSel);
     updateOrderButtons();
     updateSaveButtons();
     refreshPane();
 }
 
 bool ChannelsSection::stepTarget(bool up, QModelIndex& parent, int& row) const {
-    const QModelIndex current = ui->tree->currentIndex();
+    const QModelIndex current = tree_->currentIndex();
     if (!current.isValid()) return false;
 
     const QModelIndex from = current.parent();
@@ -786,7 +951,7 @@ bool ChannelsSection::stepTarget(bool up, QModelIndex& parent, int& row) const {
 void ChannelsSection::step(bool up) {
     QModelIndex parent;
     int row = -1;
-    if (stepTarget(up, parent, row)) moveItem(ui->tree->currentIndex(), parent, row);
+    if (stepTarget(up, parent, row)) moveItem(tree_->currentIndex(), parent, row);
 }
 
 void ChannelsSection::updateOrderButtons() {
@@ -826,7 +991,7 @@ bool ChannelsSection::moveItem(const QModelIndex& index, const QModelIndex& pare
     }
 
     const bool category = from == workingModel->invisibleRootItem();
-    const bool wasExpanded = ui->tree->isExpanded(index);
+    const bool wasExpanded = tree_->isExpanded(index);
 
     // What applied to a channel before it changes category, to keep or compare.
     const QVector<Overwrite> applied = category ? QVector<Overwrite>() : appliedSet(item);
@@ -834,9 +999,9 @@ bool ChannelsSection::moveItem(const QModelIndex& index, const QModelIndex& pare
     // Taken and put back, the same item: its children, its data and every
     // pointer to it stay as they were.
     to->insertRow(row, from->takeRow(fromRow));
-    if (category) ui->tree->setExpanded(item->index(), wasExpanded);
-    else ui->tree->expand(to->index());
-    ui->tree->setCurrentIndex(item->index());
+    if (category) tree_->setExpanded(item->index(), wasExpanded);
+    else tree_->expand(to->index());
+    tree_->setCurrentIndex(item->index());
 
     layoutChanged_ = true;
     if (!category && from != to) settleMovedChannel(item, applied);
@@ -1070,7 +1235,7 @@ ChannelsSection::SubjectInfo ChannelsSection::describe(const Overwrite& who) con
 }
 
 QStandardItem* ChannelsSection::currentItem() const {
-    const QModelIndex index = ui->tree->currentIndex();
+    const QModelIndex index = tree_->currentIndex();
     return index.isValid() ? workingModel->itemFromIndex(index) : nullptr;
 }
 
@@ -1079,8 +1244,7 @@ void ChannelsSection::refreshPane() {
     QStandardItem* item = currentItem();
 
     itemGlyph_->setVisible(item && item->parent());
-    tabOverview_->setVisible(item);
-    tabPermissions_->setVisible(item);
+    tabs_->setVisible(item);
     if (!item) {
         itemTitle_->setFullText(QString());
         ui->itemPages->setCurrentWidget(ui->emptyPage);
@@ -1097,8 +1261,22 @@ void ChannelsSection::refreshPane() {
         itemGlyph_->setPixmap(ChannelItemDelegate::typeGlyph(type, 18, palette().text().color(), ratio));
     }
 
-    overviewName_->setText(item->text());
+    // The name as the item has it, unless it is being typed there: a field
+    // left empty for a moment, or with spaces around it, stays as typed.
+    const QString key = targetKey(item);
+    const QString typed = nameEdit_->text().trimmed();
+    if (key != nameFor_ || !nameEdit_->hasFocus() || (!typed.isEmpty() && typed != item->text())) {
+        nameFor_ = key;
+        if (nameEdit_->text() != item->text()) nameEdit_->setText(item->text());
+    }
     overviewType_->setText(category ? tr("label.typeCategory") : typeName(type));
+    typeNote_->setVisible(!category);
+
+    // Deleting it, for whoever may change the structure.
+    dangerCard_->setVisible(session_ && session_->can(ManageChannels));
+    deleteRow_->setText(category ? tr("label.deleteCategory") : tr("label.deleteChannel"),
+                        category ? tr("label.deleteCategoryHint") : tr("label.deleteChannelHint"));
+    delete_->setText(category ? tr("button.deleteCategory") : tr("button.deleteChannel"));
 
     // A saved channel's slow mode and lock; not a category's, nor one not yet saved. Edits on
     // the same channel are kept while the tree comes again.
@@ -1109,7 +1287,7 @@ void ChannelsSection::refreshPane() {
     tabOverview_->setChecked(!onPermissionsTab_);
     tabPermissions_->setChecked(onPermissionsTab_);
     if (!onPermissionsTab_) {
-        ui->itemPages->setCurrentWidget(ui->overviewPage);
+        ui->itemPages->setCurrentWidget(ui->overviewScroll);
         return;
     }
 
@@ -1481,4 +1659,7 @@ void ChannelsSection::onSaved(const QHash<QString, uint64_t> &tempToReal) {
     refreshLocks();
     updateSaveButtons();
     refreshPane();
+
+    // The moderation saved with it goes now.
+    if (std::exchange(moderationAfterBatch_, false)) saveModeration();
 }

@@ -32,6 +32,7 @@
 #include "src/utils/Bip39.h"
 #include "ui_loginPage.h"
 
+#include <algorithm>
 #include <QClipboard>
 #include <QApplication>
 #include <QColorDialog>
@@ -1601,40 +1602,45 @@ void TestPages::invitesPickTheLengthAndKeepEarlierCodes() {
     QCOMPARE(asked.first().at(0).toInt(), 5);
     QVERIFY(!create->isEnabled());
 
-    // The first code is the newest, with nothing earlier yet.
+    // Each code is a row of the list, the newest at the top.
+    auto codes = [&] {
+        QApplication::processEvents();
+        QList<QLabel*> shown;
+        for (auto* l : section.findChildren<QLabel*>("inviteRowCode"))
+            if (l->isVisibleTo(&section)) shown << l;
+        std::sort(shown.begin(), shown.end(), [&](QLabel* a, QLabel* b) {
+            return a->mapTo(&section, QPoint()).y() < b->mapTo(&section, QPoint()).y();
+        });
+        QStringList out;
+        for (QLabel* l : shown) out << l->text();
+        return out;
+    };
+
     const QString soon = QDateTime::currentDateTimeUtc().addDays(1).toString(Qt::ISODate);
     section.onInviteCreated("AAAA-1111", soon);
     QVERIFY(create->isEnabled());
+    QCOMPARE(codes(), QStringList{ "AAAA-1111" });
 
-    auto* code = section.findChild<QLabel*>("inviteCode");
-    QCOMPARE(code->text(), QString("AAAA-1111"));
-
-    QFrame* earlier = nullptr;
-    for (auto* label : section.findChildren<QLabel*>())
-        if (label->text() == "label.inviteEarlier") earlier = qobject_cast<QFrame*>(label->parentWidget());
-    QVERIFY(earlier);
-    QVERIFY(!earlier->isVisibleTo(&section));
-
-    // The next one moves it down to the list.
     section.onInviteCreated("BBBB-2222", soon);
-    QCOMPARE(code->text(), QString("BBBB-2222"));
-    QVERIFY(earlier->isVisibleTo(&section));
-    auto rows = section.findChildren<QFrame*>("inviteRow");
-    QCOMPARE(rows.size(), 1);
-    QCOMPARE(rows.first()->findChild<QLabel*>("inviteRowCode")->text(), QString("AAAA-1111"));
+    QCOMPARE(codes(), (QStringList{ "BBBB-2222", "AAAA-1111" }));
 
-    // Copying says so on the button.
-    QPushButton* copy = nullptr;
-    for (auto* b : code->parentWidget()->findChildren<QPushButton*>()) copy = b;
+    // Copying says so on the row's button.
+    QLabel* newest = nullptr;
+    for (auto* l : section.findChildren<QLabel*>("inviteRowCode"))
+        if (l->text() == QLatin1String("BBBB-2222")) newest = l;
+    QVERIFY(newest);
+    QPushButton* copy = newest->parentWidget()->findChild<QPushButton*>();
+    QVERIFY(copy);
     copy->click();
 
     QCOMPARE(QApplication::clipboard()->text(), QString("BBBB-2222"));
     QCOMPARE(copy->text(), QString("button.copied"));
     QTRY_COMPARE_WITH_TIMEOUT(copy->text(), QString("button.copy"), 3000);
 
-    // Only the last ten earlier ones are kept.
+    // Only the last ten are kept.
     for (int i = 0; i < 12; ++i) section.onInviteCreated(QString("CODE-%1").arg(i), soon);
-    QCOMPARE(section.findChildren<QFrame*>("inviteRow").size(), 10);
+    QCOMPARE(codes().size(), 10);
+    QCOMPARE(codes().first(), QString("CODE-11"));
 }
 
 QTEST_MAIN(TestPages)
@@ -1650,13 +1656,13 @@ void TestPages::invitesShowCodesAsText() {
     section.onInviteCreated(markup, soon);
     section.onInviteCreated("BBBB-2222", soon);
 
-    auto* code = section.findChild<QLabel*>("inviteCode");
-    QCOMPARE(code->textFormat(), Qt::PlainText);
-
-    auto* earlier = section.findChild<QLabel*>("inviteRowCode");
-    QVERIFY(earlier);
-    QCOMPARE(earlier->textFormat(), Qt::PlainText);
-    QCOMPARE(earlier->text(), markup);
+    // Every code, the newest and the earlier one, is plain text.
+    bool sawMarkup = false;
+    for (auto* code : section.findChildren<QLabel*>("inviteRowCode")) {
+        QCOMPARE(code->textFormat(), Qt::PlainText);
+        if (code->text() == markup) sawMarkup = true;
+    }
+    QVERIFY(sawMarkup);
 }
 
 void TestPages::settingsHeadingsAreText() {
@@ -1725,17 +1731,20 @@ void TestPages::membersShowRoleNamesAsText() {
     QToolTip::hideText();
 
     // Both ids, the user id first, each with a button that copies it.
+    auto* copyUser = section.findChild<QPushButton*>("memberCopyUserId");
+    auto* copyAccount = section.findChild<QPushButton*>("memberCopyAccountId");
+    QVERIFY(copyUser && copyAccount);
+    QWidget* userRow = copyUser->parentWidget();
+    QWidget* accountRow = copyAccount->parentWidget();
     QLabel* userId = nullptr;
-    for (QLabel* l : section.findChild<QWidget*>("memberUserRow")->findChildren<QLabel*>())
+    for (QLabel* l : userRow->findChildren<QLabel*>())
         if (l->text() == QLatin1String("20")) userId = l;
     QVERIFY(userId);
-    auto* userRow = section.findChild<QWidget*>("memberUserRow");
-    auto* accountRow = section.findChild<QWidget*>("memberAccountRow");
     QVERIFY(userRow->isVisible() && accountRow->isVisible());
     QVERIFY(userRow->y() < accountRow->y());
-    userRow->findChild<QToolButton*>()->click();
+    copyUser->click();
     QCOMPARE(QApplication::clipboard()->text(), QStringLiteral("20"));
-    accountRow->findChild<QToolButton*>()->click();
+    copyAccount->click();
     QCOMPARE(QApplication::clipboard()->text(), QStringLiteral("<img src=x>"));
 
     // The "+" opens the picker: "R&D" listed, its tooltip escaped; Space

@@ -272,6 +272,46 @@ Neue Identität: %3</translation>
     <context>
         <name>ChannelsSection</name>
         <message>
+            <source>button.deleteCategory</source>
+            <translation>Kategorie löschen…</translation>
+        </message>
+        <message>
+            <source>label.deleteCategoryHint</source>
+            <translation>Löscht die Kategorie mit allen Kanälen darin endgültig.</translation>
+        </message>
+        <message>
+            <source>label.deleteCategory</source>
+            <translation>Kategorie löschen</translation>
+        </message>
+        <message>
+            <source>button.deleteChannel</source>
+            <translation>Kanal löschen…</translation>
+        </message>
+        <message>
+            <source>label.deleteChannelHint</source>
+            <translation>Löscht den Kanal mit allem darin endgültig.</translation>
+        </message>
+        <message>
+            <source>label.deleteChannel</source>
+            <translation>Kanal löschen</translation>
+        </message>
+        <message>
+            <source>label.dangerZone</source>
+            <translation>Gefahrenzone</translation>
+        </message>
+        <message>
+            <source>label.typeFixedNote</source>
+            <translation>Wird beim Erstellen des Kanals festgelegt.</translation>
+        </message>
+        <message>
+            <source>label.generalCard</source>
+            <translation>Allgemein</translation>
+        </message>
+        <message>
+            <source>label.treeNote</source>
+            <translation>Verschiebe das Ausgewählte mit den Pfeilen. Kanäle wandern dabei in die nächste Kategorie weiter.</translation>
+        </message>
+        <message>
             <source>tooltip.moveChannelUp</source>
             <translation>Nach oben</translation>
         </message>
@@ -293,11 +333,11 @@ Neue Identität: %3</translation>
         </message>
         <message>
             <source>label.addCategoryButton</source>
-            <translation>Kategorie hinzufügen</translation>
+            <translation>Neue Kategorie</translation>
         </message>
         <message>
             <source>label.addChannelButton</source>
-            <translation>Kanal hinzufügen</translation>
+            <translation>Neuer Kanal</translation>
         </message>
         <message>
             <source>label.categoryNameLabel</source>
@@ -308,14 +348,6 @@ Neue Identität: %3</translation>
             <translation>Bestätigen</translation>
         </message>
         <message>
-            <source>label.deleteButton</source>
-            <translation>Löschen</translation>
-        </message>
-        <message>
-            <source>label.editButton</source>
-            <translation>Bearbeiten</translation>
-        </message>
-        <message>
             <source>label.invalidTitle</source>
             <translation>Ungültig</translation>
         </message>
@@ -324,28 +356,12 @@ Neue Identität: %3</translation>
             <translation>Neue Kategorie</translation>
         </message>
         <message>
-            <source>label.newNameLabel</source>
-            <translation>Neuer Name:</translation>
-        </message>
-        <message>
-            <source>label.renameTitle</source>
-            <translation>Umbenennen</translation>
-        </message>
-        <message>
             <source>label.deleteChannelConfirmMsg</source>
             <translation>„%1“ löschen? Alle Nachrichten darin werden samt Anhängen mitgelöscht. Das lässt sich nicht rückgängig machen.</translation>
         </message>
         <message>
             <source>label.deleteCategoryConfirmMsg</source>
             <translation>„%1“ und alle Kanäle darin löschen? Alle ihre Nachrichten werden samt Anhängen mitgelöscht. Das lässt sich nicht rückgängig machen.</translation>
-        </message>
-        <message>
-            <source>button.saveChanges</source>
-            <translation>Änderungen speichern</translation>
-        </message>
-        <message>
-            <source>button.discardChanges</source>
-            <translation>Verwerfen</translation>
         </message>
         <message>
             <source>messageBox.channelSaveFailed.title</source>
@@ -1509,6 +1525,74 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
     <context>
         <name>MembersSection</name>
         <message>
+            <source>button.deleteAccount</source>
+            <translation>Konto löschen…</translation>
+        </message>
+        <message>
+            <source>hint.deleteAccount</source>
+            <translation>Löscht dieses Konto endgültig vom Server.</translation>
+        </message>
+        <message>
+            <source>label.actionDeleteAccount</source>
+            <translation>Konto löschen</translation>
+        </message>
+        <message>
+            <source>hint.unban</source>
+            <translation>Lässt das Mitglied wieder herein.</translation>
+        </message>
+        <message>
+            <source>label.actionUnban</source>
+            <translation>Entsperren</translation>
+        </message>
+        <message>
+            <source>hint.ban</source>
+            <translation>Entfernt das Mitglied und hält es fern.</translation>
+        </message>
+        <message>
+            <source>label.actionBan</source>
+            <translation>Sperren</translation>
+        </message>
+        <message>
+            <source>hint.kick</source>
+            <translation>Entfernt das Mitglied sofort; mit einer Einladung kann es zurückkommen.</translation>
+        </message>
+        <message>
+            <source>label.actionKick</source>
+            <translation>Kicken</translation>
+        </message>
+        <message>
+            <source>hint.endTimeout</source>
+            <translation>Darf sofort wieder schreiben und reagieren.</translation>
+        </message>
+        <message>
+            <source>label.actionEndTimeout</source>
+            <translation>Auszeit beenden</translation>
+        </message>
+        <message>
+            <source>button.timeout</source>
+            <translation>Auszeit geben…</translation>
+        </message>
+        <message>
+            <source>hint.timeout</source>
+            <translation>Kann eine Weile lesen, aber nicht schreiben oder reagieren.</translation>
+        </message>
+        <message>
+            <source>label.actionTimeout</source>
+            <translation>Auszeit</translation>
+        </message>
+        <message>
+            <source>label.joinedInline</source>
+            <translation>beigetreten am %1</translation>
+        </message>
+        <message>
+            <source>label.moderationNote</source>
+            <translation>jede Aktion landet im Audit-Log</translation>
+        </message>
+        <message>
+            <source>label.sectionIds</source>
+            <translation>IDs</translation>
+        </message>
+        <message>
             <source>placeholder.searchMembers</source>
             <translation>Mitglieder suchen</translation>
         </message>
@@ -1553,10 +1637,6 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
             <translation>(du)</translation>
         </message>
         <message>
-            <source>label.joinedOn</source>
-            <translation>Beigetreten am %1</translation>
-        </message>
-        <message>
             <source>label.statusBanned</source>
             <translation>Gesperrt</translation>
         </message>
@@ -1585,22 +1665,6 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
             <translation>Das Konto von %1 löschen? Das kann nicht rückgängig gemacht werden.</translation>
         </message>
         <message>
-            <source>dialog.manageUsers.ban.button</source>
-            <translation>Sperren</translation>
-        </message>
-        <message>
-            <source>dialog.manageUsers.deleteAccount.button</source>
-            <translation>Konto löschen</translation>
-        </message>
-        <message>
-            <source>dialog.manageUsers.kick.button</source>
-            <translation>Kicken</translation>
-        </message>
-        <message>
-            <source>dialog.manageUsers.unban.button</source>
-            <translation>Entsperren</translation>
-        </message>
-        <message>
             <source>messageBox.accountDelete.title</source>
             <translation>Bestätigung der Kontolöschung</translation>
         </message>
@@ -1625,10 +1689,6 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
             <translation>Diese Rolle steht über deiner höchsten Rolle</translation>
         </message>
         <message>
-            <source>tooltip.removeRole</source>
-            <translation>%1 entfernen</translation>
-        </message>
-        <message>
             <source>label.userId</source>
             <translation>Benutzer-ID</translation>
         </message>
@@ -1643,14 +1703,6 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         <message>
             <source>tooltip.addRoles</source>
             <translation>Rollen hinzufügen</translation>
-        </message>
-        <message>
-            <source>dialog.manageUsers.timeout.button</source>
-            <translation>Auszeit geben</translation>
-        </message>
-        <message>
-            <source>dialog.manageUsers.endTimeout.button</source>
-            <translation>Auszeit beenden</translation>
         </message>
         <message>
             <source>label.statusTimedOut</source>
@@ -1671,10 +1723,6 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         <message>
             <source>reason.adminNoTimeout</source>
             <translation>Der Eigentümer und Administratoren können keine Auszeit bekommen.</translation>
-        </message>
-        <message>
-            <source>label.joined</source>
-            <translation>Beigetreten</translation>
         </message>
     </context>
     <context>
@@ -3494,6 +3542,78 @@ In deiner E-Mail-App öffnen?</translation>
     <context>
         <name>RolesSection</name>
         <message>
+            <source>label.deleteDividerHint</source>
+            <translation>Die Rollen darunter bleiben, wie sie sind.</translation>
+        </message>
+        <message>
+            <source>label.deleteDividerRow</source>
+            <translation>Diesen Trenner löschen</translation>
+        </message>
+        <message>
+            <source>label.deleteRoleHint</source>
+            <translation>Alle, die sie haben, verlieren sie. Das lässt sich nicht rückgängig machen.</translation>
+        </message>
+        <message>
+            <source>label.deleteRoleRow</source>
+            <translation>Diese Rolle löschen</translation>
+        </message>
+        <message>
+            <source>button.deleteDivider</source>
+            <translation>Trenner löschen…</translation>
+        </message>
+        <message>
+            <source>button.deleteRole</source>
+            <translation>Rolle löschen…</translation>
+        </message>
+        <message>
+            <source>label.dangerZone</source>
+            <translation>Gefahrenzone</translation>
+        </message>
+        <message>
+            <source>button.clearSearch</source>
+            <translation>Suche leeren</translation>
+        </message>
+        <message>
+            <source>label.noPermissionMatch</source>
+            <translation>Keine Berechtigung passt zu „%1“</translation>
+        </message>
+        <message>
+            <source>label.contentPermissionsNote</source>
+            <translation>Beiträge, Seiten, Medien und Termine; Kanäle können sie überschreiben</translation>
+        </message>
+        <message>
+            <source>label.channelPermissionsNote</source>
+            <translation>der Standard in jedem Kanal; Kanäle können ihn überschreiben</translation>
+        </message>
+        <message>
+            <source>label.serverPermissionsNote</source>
+            <translation>was diese Rolle auf dem ganzen Server darf</translation>
+        </message>
+        <message>
+            <source>label.roleHoistHint</source>
+            <translation>Eine eigene Überschrift für sie in der Mitgliederliste.</translation>
+        </message>
+        <message>
+            <source>label.dividerOnCardsTitle</source>
+            <translation>Auf Mitgliederkarten</translation>
+        </message>
+        <message>
+            <source>label.dividerSuggestionTitle</source>
+            <translation>Diese Rolle sieht wie ein Trenner aus</translation>
+        </message>
+        <message>
+            <source>placeholder.findPermission</source>
+            <translation>Berechtigung suchen</translation>
+        </message>
+        <message>
+            <source>label.rolesListNote</source>
+            <translation>Höhere Rollen stehen über niedrigeren; Trenner stehen über den Rollen darunter.</translation>
+        </message>
+        <message>
+            <source>label.everyoneCount</source>
+            <translation>alle</translation>
+        </message>
+        <message>
             <source>label.permissionViewAuditLog</source>
             <translation>Audit-Log sehen</translation>
         </message>
@@ -3504,18 +3624,6 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>dialog.roles.create.button</source>
             <translation>Neue Rolle</translation>
-        </message>
-        <message>
-            <source>dialog.roles.delete.button</source>
-            <translation>Löschen</translation>
-        </message>
-        <message>
-            <source>dialog.roles.save.button</source>
-            <translation>Speichern</translation>
-        </message>
-        <message>
-            <source>dialog.roles.revert.button</source>
-            <translation>Verwerfen</translation>
         </message>
         <message>
             <source>dialog.roleColor.title</source>
@@ -3847,7 +3955,7 @@ In deiner E-Mail-App öffnen?</translation>
         </message>
         <message>
             <source>dialog.roles.createDivider.button</source>
-            <translation>Trenner erstellen</translation>
+            <translation>Neuer Trenner</translation>
         </message>
         <message>
             <source>tooltip.createDivider</source>
@@ -3864,10 +3972,6 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>label.dividerSuggestion</source>
             <translation>„%1“ sieht wie ein Trenner aus: Sie hat keine Berechtigungen, und ihr Name besteht vor allem aus Linien. In einen Trenner namens „%2“ umwandeln? Ihre Mitglieder verlieren sie, sonst nichts.</translation>
-        </message>
-        <message>
-            <source>label.dividerOnCards</source>
-            <translation>AUF MITGLIEDERKARTEN</translation>
         </message>
         <message>
             <source>label.dividerNothingUnder</source>
@@ -3905,8 +4009,32 @@ In deiner E-Mail-App öffnen?</translation>
     <context>
         <name>InvitesSection</name>
         <message>
+            <source>label.inviteNew</source>
+            <translation>Neu</translation>
+        </message>
+        <message>
+            <source>label.inviteInfoNew</source>
+            <translation>Neu · von dir · endet am %1 um %2</translation>
+        </message>
+        <message>
+            <source>label.inviteInfo</source>
+            <translation>Von dir · endet am %1 um %2</translation>
+        </message>
+        <message>
+            <source>label.inviteListNote</source>
+            <translation>%1 · neueste zuerst</translation>
+        </message>
+        <message>
+            <source>label.inviteListHeading</source>
+            <translation>Einladungen</translation>
+        </message>
+        <message>
+            <source>label.inviteNewHeading</source>
+            <translation>Neue Einladung</translation>
+        </message>
+        <message>
             <source>dialog.invite.create.button</source>
-            <translation>Code erzeugen</translation>
+            <translation>Einladung erstellen</translation>
         </message>
         <message>
             <source>button.copy</source>
@@ -3921,12 +4049,8 @@ In deiner E-Mail-App öffnen?</translation>
             <translation> h</translation>
         </message>
         <message>
-            <source>label.inviteExpires</source>
-            <translation>Läuft ab am %1 um %2</translation>
-        </message>
-        <message>
             <source>label.inviteSingleUse</source>
-            <translation>Mit jedem Code kann eine Person ein Konto auf diesem Server anlegen. Er funktioniert einmal und nur, bis er abläuft.</translation>
+            <translation>Mit jeder Einladung kann eine Person ein Konto auf diesem Server anlegen. Sie funktioniert einmal und nur, bis sie abläuft.</translation>
         </message>
         <message>
             <source>messageBox.inviteFailed.title</source>
@@ -3954,23 +4078,15 @@ In deiner E-Mail-App öffnen?</translation>
         </message>
         <message>
             <source>button.inviteCustom</source>
-            <translation>Eigene</translation>
+            <translation>Eigene …</translation>
         </message>
         <message>
             <source>button.copied</source>
             <translation>Kopiert</translation>
         </message>
         <message>
-            <source>label.inviteLatest</source>
-            <translation>Neuester Code</translation>
-        </message>
-        <message>
             <source>label.inviteEmpty</source>
-            <translation>Noch kein Code. Wähle, wie lange er gelten soll, und erzeuge ihn dann.</translation>
-        </message>
-        <message>
-            <source>label.inviteEarlier</source>
-            <translation>Zuvor erzeugt</translation>
+            <translation>Noch keine Einladungen</translation>
         </message>
         <message>
             <source>label.invitePauseHeading</source>
@@ -4482,6 +4598,18 @@ In deiner E-Mail-App öffnen?</translation>
     </context>
     <context>
         <name>AuditLogSection</name>
+        <message>
+            <source>label.auditColumnWhat</source>
+            <translation>Was</translation>
+        </message>
+        <message>
+            <source>label.auditColumnBy</source>
+            <translation>Von</translation>
+        </message>
+        <message>
+            <source>label.auditColumnTime</source>
+            <translation>Zeit</translation>
+        </message>
         <message>
             <source>label.auditSomeChannel</source>
             <translation>einen Kanal</translation>
@@ -5534,40 +5662,32 @@ In deiner E-Mail-App öffnen?</translation>
     <context>
         <name>LimitsSection</name>
         <message>
+            <source>label.limitsEmojiNote</source>
+            <translation>Standard aus der .env des Servers</translation>
+        </message>
+        <message>
+            <source>label.limitsEmojiHeading</source>
+            <translation>Emojis und Sticker</translation>
+        </message>
+        <message>
             <source>label.limitsIntro</source>
-            <translation>Grenzen, die dieser Server einhält. Eine Änderung gilt sofort und bleibt nach einem Neustart erhalten; der Standard ist, was in der .env des Servers steht.</translation>
+            <translation>Grenzen, die dieser Server einhält. Eine Änderung gilt sofort und bleibt nach einem Neustart erhalten.</translation>
         </message>
         <message>
             <source>label.limitDefault</source>
-            <translation>Standard: %1</translation>
-        </message>
-        <message>
-            <source>button.saveLimit</source>
-            <translation>Speichern</translation>
+            <translation>Standard %1</translation>
         </message>
         <message>
             <source>label.limitMaxEmoji</source>
             <translation>Unbewegte Emojis</translation>
         </message>
         <message>
-            <source>label.limitMaxEmojiHelp</source>
-            <translation>Wie viele unbewegte Emojis der Server haben kann.</translation>
-        </message>
-        <message>
             <source>label.limitMaxAnimatedEmoji</source>
             <translation>Animierte Emojis</translation>
         </message>
         <message>
-            <source>label.limitMaxAnimatedEmojiHelp</source>
-            <translation>Wie viele animierte Emojis der Server haben kann.</translation>
-        </message>
-        <message>
             <source>label.limitMaxStickers</source>
             <translation>Sticker</translation>
-        </message>
-        <message>
-            <source>label.limitMaxStickersHelp</source>
-            <translation>Wie viele Sticker der Server haben kann.</translation>
         </message>
     </context>
     <context>
@@ -5717,6 +5837,14 @@ In deiner E-Mail-App öffnen?</translation>
     <context>
         <name>ExpressionsSection</name>
         <message>
+            <source>label.noStickers</source>
+            <translation>Noch keine Sticker. Bis zu %1 × %1 Pixel und %2 KB.</translation>
+        </message>
+        <message>
+            <source>label.noEmoji</source>
+            <translation>Noch keine Emojis. Bis zu %1 × %1 Pixel und %2 KB.</translation>
+        </message>
+        <message>
             <source>label.expressionsIntro</source>
             <translation>Die eigenen Emojis und Sticker des Servers, für alle darauf. Emojis sind bis zu 128 × 128 Pixel und 256 KB groß, Sticker bis zu 320 × 320 und 512 KB; animierte sind willkommen.</translation>
         </message>
@@ -5746,7 +5874,7 @@ In deiner E-Mail-App öffnen?</translation>
         </message>
         <message>
             <source>button.rename</source>
-            <translation>Umbenennen</translation>
+            <translation>Umbenennen …</translation>
         </message>
         <message>
             <source>button.remove</source>
@@ -5767,10 +5895,6 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>label.removeExpressionBody</source>
             <translation>„%1“ entfernen? Nachrichten, die es verwenden, zeigen stattdessen seinen Namen, und Reaktionen damit werden entfernt.</translation>
-        </message>
-        <message>
-            <source>label.noExpressions</source>
-            <translation>Noch keine.</translation>
         </message>
         <message>
             <source>label.emojiSlots</source>
@@ -8543,7 +8667,7 @@ In deiner E-Mail-App öffnen?</translation>
         </message>
         <message>
             <source>label.templateJson</source>
-            <translation>VORLAGEN-LINK ODER JSON</translation>
+            <translation>Vorlagen-Link oder JSON</translation>
         </message>
         <message>
             <source>label.templateJsonHint</source>
@@ -8555,7 +8679,7 @@ In deiner E-Mail-App öffnen?</translation>
         </message>
         <message>
             <source>label.templateOrPaste</source>
-            <translation>oder hier einfügen:</translation>
+            <translation>oder unten einfügen</translation>
         </message>
         <message>
             <source>label.templatePastePlaceholder</source>
@@ -8563,7 +8687,7 @@ In deiner E-Mail-App öffnen?</translation>
         </message>
         <message>
             <source>label.templateHow</source>
-            <translation>WIE</translation>
+            <translation>Wie</translation>
         </message>
         <message>
             <source>button.templateAdd</source>
@@ -8651,7 +8775,7 @@ In deiner E-Mail-App öffnen?</translation>
         </message>
         <message>
             <source>label.templateRoles</source>
-            <translation>ROLLEN</translation>
+            <translation>Rollen</translation>
         </message>
         <message>
             <source>label.templateRolesHint</source>
@@ -8671,7 +8795,7 @@ In deiner E-Mail-App öffnen?</translation>
         </message>
         <message>
             <source>label.templateWorthKnowing</source>
-            <translation>GUT ZU WISSEN</translation>
+            <translation>Gut zu wissen</translation>
         </message>
         <message>
             <source>label.templateNothingToNote</source>
@@ -8736,10 +8860,6 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>label.templatePermManageServer</source>
             <translation>Server verwalten</translation>
-        </message>
-        <message>
-            <source>label.templatePermTimeout</source>
-            <translation>Mitglieder in Auszeit versetzen</translation>
         </message>
         <message>
             <source>label.templatePermNicknames</source>
@@ -8819,7 +8939,7 @@ In deiner E-Mail-App öffnen?</translation>
         </message>
         <message>
             <source>label.templateForums</source>
-            <translation>FORUMEINSTELLUNGEN</translation>
+            <translation>Foreneinstellungen</translation>
         </message>
         <message>
             <source>label.templateForumsWorking</source>
@@ -8835,7 +8955,7 @@ In deiner E-Mail-App öffnen?</translation>
         </message>
         <message>
             <source>label.templateNext</source>
-            <translation>ALS NÄCHSTES</translation>
+            <translation>Als Nächstes</translation>
         </message>
         <message>
             <source>label.templateNextRoles</source>
@@ -8879,7 +8999,7 @@ In deiner E-Mail-App öffnen?</translation>
         </message>
         <message>
             <source>label.templateExport</source>
-            <translation>DIESEN SERVER ALS VORLAGE SPEICHERN</translation>
+            <translation>Diesen Server als Vorlage speichern</translation>
         </message>
         <message>
             <source>label.templateExportHint</source>
@@ -9419,6 +9539,10 @@ In deiner E-Mail-App öffnen?</translation>
     <context>
         <name>ChannelModerationEditor</name>
         <message>
+            <source>label.moderationCard</source>
+            <translation>Moderation</translation>
+        </message>
+        <message>
             <source>label.slowMode</source>
             <translation>Langsamer Modus</translation>
         </message>
@@ -9455,14 +9579,6 @@ In deiner E-Mail-App öffnen?</translation>
             <translation>Bis</translation>
         </message>
         <message>
-            <source>button.lockMinutes</source>
-            <translation>%1 Minuten</translation>
-        </message>
-        <message>
-            <source>button.lockHours</source>
-            <translation>%1 Stunden</translation>
-        </message>
-        <message>
             <source>button.lockUntilUnlocked</source>
             <translation>Bis zur Aufhebung</translation>
         </message>
@@ -9487,20 +9603,12 @@ In deiner E-Mail-App öffnen?</translation>
             <translation>Administratoren und der Eigentümer können es immer. Die Sperre erlaubt niemandem mehr, als die eigenen Berechtigungen schon erlauben.</translation>
         </message>
         <message>
-            <source>button.saveModeration</source>
-            <translation>Speichern</translation>
-        </message>
-        <message>
             <source>label.moderationSaved</source>
             <translation>Gespeichert.</translation>
         </message>
         <message>
             <source>label.moderationNotSaved</source>
             <translation>Nicht gespeichert: Der Server hat es abgelehnt.</translation>
-        </message>
-        <message>
-            <source>button.lock1Hour</source>
-            <translation>1 Stunde</translation>
         </message>
         <message>
             <source>label.lockedBy</source>

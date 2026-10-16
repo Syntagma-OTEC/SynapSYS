@@ -652,13 +652,6 @@ QLabel.timestamp {
     font-size: 12px;
 }
 
-QLabel#sectionHeader {
-    color: @text-faint@;
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.5px;
-}
-
 QLabel:disabled {
     color: @text-disabled@;
 }
@@ -1188,12 +1181,6 @@ QListView#memberList {
 QWidget#memberDetail {
     background-color: transparent;
     border: none;
-}
-
-QFrame#memberPanel {
-    background-color: @bg-panel@;
-    border: 1px solid @border@;
-    border-radius: 8px;
 }
 
 /* Member card: the popover a click on a member opens. It paints its own
@@ -2656,8 +2643,6 @@ QPushButton#formScaleButton:checked {
 QStackedWidget#memberDetailPages,
 QWidget#memberDetailPage,
 QWidget#memberDetailPage QLabel,
-QFrame#memberPanel QLabel,
-QWidget#memberFact,
 QWidget#memberUserRow,
 QWidget#memberAccountRow,
 QWidget#memberRoleSection,
@@ -2665,12 +2650,6 @@ QWidget#memberRoleChips,
 QWidget#memberModerationSection,
 QWidget#memberDangerSection {
     background: transparent;
-}
-
-QLabel#memberSection {
-    color: @text-muted@;
-    font-size: 11px;
-    font-weight: bold;
 }
 
 QLabel#memberSectionDanger {
@@ -3081,6 +3060,104 @@ QFrame#settingsCard QLabel#displayPreview {
     font-size: 14px;
 }
 
+/* Server settings, built from the same cards. */
+QFrame#settingsCard QLabel#auditBy {
+    color: @text-primary@;
+    font-size: 14px;
+}
+
+QFrame#settingsCard QLabel#auditBy[console="true"] {
+    color: @danger@;
+}
+
+QFrame#settingsCard QLabel#auditSummary {
+    color: @text-bright@;
+    font-size: 15px;
+}
+
+QFrame#settingsCard QListView#memberList,
+QFrame#settingsCard QListWidget#rolesList,
+QFrame#settingsCard QTreeView {
+    background: transparent;
+    border: none;
+    padding: 0;
+}
+
+QFrame#settingsCard QListWidget#rolesList::item:selected {
+    background-color: @hover-surface@;
+    color: @text-bright@;
+}
+
+QFrame#settingsCard QLabel#memberName {
+    color: @text-bright@;
+    font-size: 17px;
+    font-weight: 600;
+}
+
+QWidget#memberChips QPushButton[class="chip"] {
+    padding: 3px 8px;
+}
+
+QFrame#settingsCard QPushButton[class="chip"] {
+    font-size: 13px;
+}
+
+QFrame#settingsCard QWidget#settingsRow[newest="true"] {
+    background-color: @hover-surface@;
+}
+
+QFrame#settingsCard QToolButton#expressionTile {
+    background-color: @hover-surface@;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    padding: 0;
+}
+
+QFrame#settingsCard QToolButton#expressionTile:hover,
+QFrame#settingsCard QToolButton#expressionTile:focus {
+    border-color: @border-hover@;
+}
+
+QFrame#settingsCard QToolButton#expressionTile:pressed {
+    background-color: @hover-surface@;
+}
+
+QFrame#settingsCard QToolButton#expressionTileMore {
+    background-color: @bg-elevated@;
+    border: 1px solid @border@;
+    border-radius: 6px;
+    padding: 0;
+}
+
+QFrame#settingsCard QToolButton#expressionTileMore:hover {
+    border-color: @border-hover@;
+}
+
+QFrame#settingsCard QSpinBox {
+    background-color: @bg-base@;
+    border: 1px solid @border-hover@;
+    border-radius: 7px;
+    min-height: 34px;
+    font-size: 14px;
+}
+
+QFrame#settingsCard QLabel#templateChip[tone="muted"] {
+    background-color: @hover-surface@;
+}
+
+QFrame#settingsCard QLabel#templateDot[tone="muted"] {
+    background-color: @text-muted@;
+}
+
+QFrame#settingsCard QRadioButton {
+    color: @text-bright@;
+    font-size: 15px;
+}
+
+QFrame#settingsCard QRadioButton:disabled {
+    color: @text-disabled@;
+}
+
 /* What a settings search found, lit up for a moment. */
 *[searchFound="true"] {
     background-color: @hover-surface@;
@@ -3247,16 +3324,6 @@ QPushButton[class="link"]:hover {
     text-decoration: underline;
 }
 
-/* =====================
-   Invites
-   ===================== */
-/* A card to make a code, one with the newest code large in a fixed-width
-   font, and one listing the codes made earlier. */
-QFrame#inviteCard {
-    background-color: @bg-panel@;
-    border: 1px solid @border@;
-    border-radius: 12px;
-}
 
 /* A member's time-out on their card: amber, like other warnings. */
 QFrame#memberCardTimeout {
@@ -3284,13 +3351,6 @@ QPushButton#memberCardTimeoutEnd:hover {
     background-color: @hover-surface@;
 }
 
-QFrame#inviteCard[tone="paused"] {
-    border: 1px solid @status-idle@;
-}
-
-QFrame#inviteCard QLabel,
-QStackedWidget#inviteLatest,
-QWidget#inviteShown,
 QWidget#invitePauseChoices,
 QWidget#inviteLengths,
 QWidget#auditFilters,
@@ -3304,14 +3364,6 @@ QWidget#bannerField,
 QLabel#pictureSpec,
 QWidget#reflexAdds {
     background: transparent;
-}
-
-QFrame#inviteCard QLabel#inviteCode {
-    color: @text-bright@;
-    background-color: @bg-base@;
-    border: 1px solid @border-subtle@;
-    border-radius: 8px;
-    padding: 12px 16px;
 }
 
 QFrame#inviteRow {
@@ -3330,7 +3382,6 @@ QLabel#inviteRowCode {
 /* Server Settings › Template: cards like the invites', rows of channels and
    roles with small chips, and notes with a dot coloured by how much they
    matter. The welcome page's template row is marked out in the accent. */
-QFrame#templateCard,
 QFrame#templateWelcomeCard {
     background-color: @bg-panel@;
     border: 1px solid @border@;
@@ -3341,9 +3392,6 @@ QFrame#templateWelcomeCard {
     border-color: @accent@;
 }
 
-QFrame#templateCard QLabel,
-QFrame#templateCard QCheckBox,
-QFrame#templateCard QRadioButton,
 QFrame#templateWelcomeCard QLabel,
 QWidget#templateRow {
     background: transparent;
@@ -3419,38 +3467,9 @@ QComboBox#templateKind {
     font-size: 12px;
 }
 
-QFrame#templateRule {
-    background-color: @border@;
-}
-
-/* =====================
-   Audit Log
-   ===================== */
-/* One card for the list, a row inside it for each entry: who did what in
-   the bright text, the time and what changed under it in the muted. */
-QFrame#auditList {
-    background-color: @bg-panel@;
-    border: 1px solid @border@;
-    border-radius: 12px;
-}
-
-QFrame#auditList QLabel {
-    background: transparent;
-}
-
-QFrame#auditRow {
-    background-color: @bg-base@;
-    border: 1px solid @border-subtle@;
-    border-radius: 8px;
-}
 
 QLabel#auditSummary {
     color: @text-bright@;
-}
-
-QLabel#auditTime,
-QLabel#auditDetails {
-    color: @text-muted@;
 }
 
 /* =====================

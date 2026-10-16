@@ -1,59 +1,91 @@
 #include "InvitesSection.h"
 
 #include "src/utils/DateTimeFormat.h"
+#include "src/ui/Icons.h"
 #include "src/ui/pages/OverlayMessages.h"
+#include "src/ui/pages/SettingsCard.h"
 #include "src/ui/PlainText.h"
 #include "src/ui/components/elements/FlowLayout/FlowRow.h"
+
+#include <algorithm>
 
 #include <QApplication>
 #include <QButtonGroup>
 #include <QClipboard>
 #include <QDateTime>
 #include <QFontDatabase>
-#include <QFrame>
 #include <QHBoxLayout>
 #include <QJsonObject>
-#include <QStyle>
 #include <QLabel>
+#include <QPainter>
 #include <QPushButton>
 #include <QSpinBox>
-#include <QStackedWidget>
+#include <QStyle>
 #include <QTimer>
 #include <QVBoxLayout>
+
+using synapsys::ui::SettingsCard;
 
 namespace {
     /** @brief The id of the Custom length in the group; the others are their hours. */
     constexpr int kCustom = 0;
 
-    /** @brief How many earlier codes stay listed. */
-    constexpr int kEarlierKept = 10;
+    /** @brief How many invites stay listed. */
+    constexpr int kInvitesKept = 10;
 
-    /**
-     * @return The system's fixed-width font, for what has to be copied letter for letter.
-     * @param scale Its size against the normal one.
-     */
-    QFont monospace(qreal scale) {
+    /** @brief Edge of the empty state's icon. */
+    constexpr int kEmptyIcon = 28;
+
+    /** @return The system's fixed-width font, for what has to be copied letter for letter. */
+    QFont monospace() {
         QFont font = QFontDatabase::systemFont(QFontDatabase::FixedFont);
-        font.setPointSizeF(font.pointSizeF() * scale);
+        font.setPointSizeF(font.pointSizeF() * 1.15);
         return font;
     }
 
+    /** @brief Sets a property and lets the style sheet see it. */
+    void setStyleProperty(QWidget* widget, const char* name, const QVariant& value) {
+        if (widget->property(name) == value) return;
+        widget->setProperty(name, value);
+        widget->style()->unpolish(widget);
+        widget->style()->polish(widget);
+    }
+
     /**
-     * @brief A card with a heading over what is added to its layout.
-     * @param heading The heading, already translated.
-     * @param parent The section.
-     * @return The card; its layout is a QVBoxLayout.
+     * @class EmptyIcon
+     * @brief An icon in the theme's muted colour, looked up whenever it is painted, so a theme change reaches it.
      */
-    QFrame* card(const QString& heading, QWidget* parent) {
-        auto* frame = new QFrame(parent);
-        frame->setObjectName("inviteCard");
-        auto* v = new QVBoxLayout(frame);
-        v->setContentsMargins(18, 16, 18, 18);
-        v->setSpacing(12);
-        auto* label = new QLabel(heading, frame);
-        label->setObjectName("sectionHeader");
-        v->addWidget(label);
-        return frame;
+    class EmptyIcon : public QLabel {
+    public:
+        EmptyIcon(QStringView name, QWidget* parent) : QLabel(parent), icon_(synapsys::ui::themedIcon(name)) {
+            setFixedSize(kEmptyIcon, kEmptyIcon);
+        }
+
+    protected:
+        void paintEvent(QPaintEvent*) override {
+            QPainter painter(this);
+            icon_.paint(&painter, rect());
+        }
+
+    private:
+        QIcon icon_;
+    };
+
+    /** @brief A card's chips on as many lines as the width needs, on one while there is room. */
+    FlowRow* chipRow(const char* objectName, QWidget* parent) {
+        auto* row = new FlowRow(parent, 6);
+        row->setObjectName(QLatin1String(objectName));
+        row->setLineAlignment(Qt::AlignVCenter);
+        return row;
+    }
+
+    /** @brief A chip of a group of lengths, one checked at a time. */
+    QPushButton* chip(const QString& text, QWidget* parent) {
+        auto* chip = new QPushButton(text, parent);
+        chip->setProperty("class", "chip");
+        chip->setCheckable(true);
+        chip->setCursor(Qt::PointingHandCursor);
+        return chip;
     }
 }
 
@@ -62,52 +94,48 @@ InvitesSection::InvitesSection(QWidget* parent) : QWidget(parent) {
 
     auto* v = new QVBoxLayout(this);
     v->setContentsMargins(0, 0, 0, 0);
-    v->setSpacing(16);
-
-    auto* intro = new QLabel(tr("label.inviteSingleUse"), this);
-    intro->setObjectName("memberNote");
-    intro->setWordWrap(true);
-    v->addWidget(intro);
+    auto* column = new synapsys::ui::SettingsColumn(this);
+    v->addWidget(column);
 
     // Whether invites register accounts at all: a raid measure, for whoever may ban.
-    pauseCard_ = card(tr("label.invitePauseHeading"), this);
-    auto* pauseLayout = static_cast<QVBoxLayout*>(pauseCard_->layout());
-    pauseTitle_ = static_cast<QLabel*>(pauseLayout->itemAt(0)->widget());
+    pauseCard_ = new SettingsCard(column);
+    auto* pauseBody = new QVBoxLayout;
+    pauseBody->setSpacing(10);
 
     pauseNote_ = new QLabel(pauseCard_);
-    pauseNote_->setObjectName("memberNote");
+    pauseNote_->setObjectName("settingsRowHint");
     pauseNote_->setWordWrap(true);
-    pauseLayout->addWidget(pauseNote_);
+    pauseBody->addWidget(pauseNote_);
 
-    // On as many lines as the width needs.
-    auto* pauseRow = new FlowRow(pauseCard_, 6);
-    pauseRow->setObjectName("invitePauseChoices");
-    pauseChoices_ = pauseRow;
+    // The lengths, then the button at the row's right end; one under the other when the section is narrow.
+    auto* pauseRow = new QHBoxLayout;
+    pauseRow->setSpacing(12);
+    auto* pauseChips = chipRow("invitePauseChoices", pauseCard_);
+    pauseChoices_ = pauseChips;
     pauseLengths_ = new QButtonGroup(this);
     const QList<QPair<int, QString>> pauseLengths = {
         {15, tr("button.pause15Minutes")}, {60, tr("button.pause1Hour")}, {360, tr("button.pause6Hours")},
         {1440, tr("button.pause24Hours")}, {0, tr("button.pauseUntilResumed")},
     };
     for (const auto& [minutes, text] : pauseLengths) {
-        auto* chip = new QPushButton(text, pauseChoices_);
-        chip->setProperty("class", "chip");
-        chip->setCheckable(true);
-        chip->setCursor(Qt::PointingHandCursor);
-        pauseLengths_->addButton(chip, minutes);
-        pauseRow->addWidget(chip);
+        QPushButton* length = chip(text, pauseChips);
+        pauseLengths_->addButton(length, minutes);
+        pauseChips->addWidget(length);
     }
     pauseLengths_->button(60)->setChecked(true);
-    pauseLayout->addWidget(pauseChoices_);
 
-    pause_ = new QPushButton(tr("button.pauseInvites"), pauseCard_);
-    pause_->setProperty("class", "destructive");
-    resume_ = new QPushButton(tr("button.resumeInvites"), pauseCard_);
-    resume_->setProperty("class", "secondary");
-    auto* pauseButtons = new QHBoxLayout;
-    pauseButtons->addWidget(pause_);
-    pauseButtons->addWidget(resume_);
-    pauseButtons->addStretch(1);
-    pauseLayout->addLayout(pauseButtons);
+    pause_ = synapsys::ui::settingsButton("destructive", pauseCard_);
+    pause_->setText(tr("button.pauseInvites"));
+    resume_ = synapsys::ui::settingsButton("secondary", pauseCard_);
+    resume_->setText(tr("button.resumeInvites"));
+
+    // The chips take what the button leaves, so they stay on one line while they fit.
+    pauseRow->addWidget(pauseChips, 1);
+    pauseRow->addWidget(pause_, 0, Qt::AlignVCenter);
+    pauseRow->addWidget(resume_, 0, Qt::AlignVCenter);
+    pauseBody->addLayout(pauseRow);
+    pauseCard_->addBlock(pauseBody);
+    pauseCard_->addWrappingRow(pauseRow);
 
     connect(pause_, &QPushButton::clicked, this, [this] {
         pause_->setEnabled(false);
@@ -117,42 +145,45 @@ InvitesSection::InvitesSection(QWidget* parent) : QWidget(parent) {
         resume_->setEnabled(false);
         emit requestInviteResume();
     });
-    v->addWidget(pauseCard_);
+    column->addCard(pauseCard_);
     refreshPause();
 
-    // How long it lasts, and the button that asks for it.
-    auto* create = card(tr("label.inviteValidFor"), this);
-    createCard_ = create;
-    auto* createLayout = static_cast<QVBoxLayout*>(create->layout());
+    // A new invite: the button in the heading, how long it lasts under it.
+    createCard_ = new SettingsCard(column);
+    createCard_->setTitle(tr("label.inviteNewHeading"));
+    create_ = synapsys::ui::settingsButton("primary", createCard_);
+    create_->setText(tr("dialog.invite.create.button"));
+    createCard_->addHeaderWidget(create_);
+    connect(create_, &QPushButton::clicked, this, &InvitesSection::create);
 
-    // On as many lines as the width needs, the custom length after them.
-    auto* chips = new FlowRow(create, 6);
-    chips->setObjectName("inviteLengths");
+    auto* validRow = new QHBoxLayout;
+    validRow->setSpacing(12);
+    auto* validFor = new QLabel(tr("label.inviteValidFor"), createCard_);
+    validFor->setObjectName("settingsRowName");
+    validRow->addWidget(validFor, 0, Qt::AlignVCenter);
 
+    // The lengths on one line while there is room, the custom hours after them.
+    auto* chips = chipRow("inviteLengths", createCard_);
     lengths_ = new QButtonGroup(this);
     const QList<QPair<int, QString>> lengths = {
         {1, tr("button.invite1Hour")},   {24, tr("button.invite1Day")},   {72, tr("button.invite3Days")},
         {168, tr("button.invite1Week")}, {720, tr("button.invite30Days")}, {kCustom, tr("button.inviteCustom")},
     };
     for (const auto& [hours, text] : lengths) {
-        auto* chip = new QPushButton(text, create);
-        chip->setProperty("class", "chip");
-        chip->setCheckable(true);
-        chip->setCursor(Qt::PointingHandCursor);
-        lengths_->addButton(chip, hours);
-        chips->addWidget(chip);
+        QPushButton* length = chip(text, chips);
+        lengths_->addButton(length, hours);
+        chips->addWidget(length);
     }
-
     lengths_->button(72)->setChecked(true);
 
-    hours_ = new QSpinBox(create);
+    hours_ = new QSpinBox(chips);
     hours_->setRange(1, 720);
     hours_->setValue(72);
     hours_->setSuffix(tr("label.hoursSuffix"));
+    hours_->setAccessibleName(tr("label.inviteValidFor"));
     hours_->setVisible(false);
-
     chips->addWidget(hours_);
-    createLayout->addWidget(chips);
+    validRow->addWidget(chips, 1);
 
     connect(lengths_, &QButtonGroup::idClicked, this, [this](int id) {
         hours_->setVisible(id == kCustom);
@@ -160,72 +191,52 @@ InvitesSection::InvitesSection(QWidget* parent) : QWidget(parent) {
         else hours_->setValue(id);
     });
 
-    create_ = new QPushButton(tr("dialog.invite.create.button"), create);
-    create_->setProperty("class", "primary");
-    createLayout->addWidget(create_, 0, Qt::AlignLeft);
+    createCard_->addBlock(validRow);
+    createCard_->addWrappingRow(validRow);
+    column->addCard(createCard_);
 
-    connect(create_, &QPushButton::clicked, this, [this] {
-        create_->setEnabled(false);
-        emit requestInvite(hours());
-    });
+    // The invites made here, newest first; or what goes here and how to make the first.
+    listCard_ = new SettingsCard(column);
+    list_ = new QWidget(listCard_);
+    listLayout_ = new QVBoxLayout(list_);
+    listLayout_->setContentsMargins(0, 0, 0, 0);
+    listLayout_->setSpacing(0);
+    listCard_->addBlock(list_, false);
 
-    v->addWidget(create);
+    empty_ = new QWidget(listCard_);
+    auto* emptyLayout = new QVBoxLayout(empty_);
+    emptyLayout->setContentsMargins(16, 22, 16, 22);
+    emptyLayout->setSpacing(8);
+    auto* emptyText = new QLabel(tr("label.inviteEmpty"), empty_);
+    emptyText->setObjectName("settingsRowHint");
+    emptyText->setWordWrap(true);
+    emptyText->setAlignment(Qt::AlignCenter);
 
-    // The newest code, large, or a line saying there is none yet.
-    auto* latest = card(tr("label.inviteLatest"), this);
-    latest_ = new QStackedWidget(latest);
-    latest_->setObjectName("inviteLatest");
+    // The heading's button makes the first one too; this one is not filled, so the heading's stays the one that is.
+    auto* emptyCreate = synapsys::ui::settingsButton("secondary", empty_);
+    emptyCreate->setText(tr("dialog.invite.create.button"));
+    connect(emptyCreate, &QPushButton::clicked, this, &InvitesSection::create);
+    emptyLayout->addWidget(new EmptyIcon(u"ticket", empty_), 0, Qt::AlignHCenter);
+    emptyLayout->addWidget(emptyText);
+    emptyLayout->addWidget(emptyCreate, 0, Qt::AlignHCenter);
+    listCard_->addBlock(empty_);
 
-    auto* empty = new QLabel(tr("label.inviteEmpty"), latest_);
-    empty->setObjectName("memberNote");
-    empty->setWordWrap(true);
-    latest_->addWidget(empty);
+    // Either one comes first under the heading, with its stronger line.
+    empty_->setProperty("first", true);
+    column->addCard(listCard_);
+    refreshList();
+}
 
-    auto* shown = new QWidget(latest_);
-    shown->setObjectName("inviteShown");
-    auto* shownLayout = new QVBoxLayout(shown);
-    shownLayout->setContentsMargins(0, 0, 0, 0);
-    shownLayout->setSpacing(8);
-
-    auto* codeRow = new QHBoxLayout;
-    codeRow->setSpacing(10);
-
-    // The code is the server's text: shown as it is, never as markup.
-    code_ = synapsys::ui::plainLabel(new QLabel(shown));
-    code_->setObjectName("inviteCode");
-    code_->setFont(monospace(1.6));
-    code_->setTextInteractionFlags(Qt::TextSelectableByMouse);
-    code_->setAlignment(Qt::AlignCenter);
-
-    copy_ = new QPushButton(tr("button.copy"), shown);
-    copy_->setProperty("class", "secondary");
-    connect(copy_, &QPushButton::clicked, this, [this] { copy(copy_, code_->text()); });
-
-    codeRow->addWidget(code_, 1);
-    codeRow->addWidget(copy_);
-    shownLayout->addLayout(codeRow);
-
-    expires_ = synapsys::ui::plainLabel(new QLabel(shown));
-    expires_->setObjectName("memberNote");
-    shownLayout->addWidget(expires_);
-
-    latest_->addWidget(shown);
-    static_cast<QVBoxLayout*>(latest->layout())->addWidget(latest_);
-    v->addWidget(latest);
-
-    // Those minted before it, while the page has been open.
-    earlier_ = card(tr("label.inviteEarlier"), this);
-    earlierLayout_ = new QVBoxLayout;
-    earlierLayout_->setSpacing(4);
-    static_cast<QVBoxLayout*>(earlier_->layout())->addLayout(earlierLayout_);
-    earlier_->setVisible(false);
-    v->addWidget(earlier_);
-    v->addStretch(1);
+void InvitesSection::create() {
+    create_->setEnabled(false);
+    emit requestInvite(hours());
 }
 
 void InvitesSection::setPermissions(bool mayCreate, bool mayPause) {
-    createCard_->setVisible(mayCreate);
+    mayCreate_ = mayCreate;
     mayPause_ = mayPause;
+    createCard_->setVisible(mayCreate);
+    refreshList();
     refreshPause();
 }
 
@@ -258,22 +269,17 @@ void InvitesSection::refreshPause() {
 
     if (paused_) {
         const QDateTime until = QDateTime::fromMSecsSinceEpoch(pausedUntil_).toLocalTime();
-        pauseTitle_->setText(pausedIndefinitely_ ? tr("label.invitesPausedIndefinitely")
+        pauseCard_->setTitle(pausedIndefinitely_ ? tr("label.invitesPausedIndefinitely")
             : tr("label.invitesPausedUntil").arg(DateTimeFormat::instance().formatDate(until.date()),
                                                  DateTimeFormat::instance().formatTime(until.time())));
         pauseNote_->setText(tr("label.invitesPausedNote"));
     } else {
-        pauseTitle_->setText(tr("label.invitePauseHeading"));
+        pauseCard_->setTitle(tr("label.invitePauseHeading"));
         pauseNote_->setText(tr("label.invitePauseNote"));
     }
 
-    // Drawn in the warning colour while it holds.
-    const QString tone = paused_ ? QStringLiteral("paused") : QString();
-    if (pauseCard_->property("tone").toString() != tone) {
-        pauseCard_->setProperty("tone", tone);
-        pauseCard_->style()->unpolish(pauseCard_);
-        pauseCard_->style()->polish(pauseCard_);
-    }
+    // Red edges while it holds.
+    pauseCard_->setDanger(paused_);
 }
 
 int InvitesSection::hours() const {
@@ -282,19 +288,7 @@ int InvitesSection::hours() const {
 
 void InvitesSection::onInviteCreated(const QString& code, const QString& expiresAt) {
     create_->setEnabled(true);
-    if (latest_->currentIndex() == 1) addEarlier(code_->text(), expires_->text());
-
-    code_->setText(code);
-    copy_->setText(tr("button.copy"));
-
-    const QDateTime when = QDateTime::fromString(expiresAt, Qt::ISODate);
-    expires_->setText(when.isValid()
-        ? tr("label.inviteExpires").arg(DateTimeFormat::instance().formatDate(when.toLocalTime().date()),
-                                        DateTimeFormat::instance().formatTime(when.toLocalTime().time()))
-        : QString());
-
-    latest_->setCurrentIndex(1);
-    copy_->setFocus();
+    addInvite(code, QDateTime::fromString(expiresAt, Qt::ISODate));
 }
 
 void InvitesSection::onInviteFailed(const QString& error) {
@@ -308,34 +302,76 @@ void InvitesSection::copy(QPushButton* button, const QString& code) {
     QTimer::singleShot(1500, button, [button] { button->setText(tr("button.copy")); });
 }
 
-void InvitesSection::addEarlier(const QString& code, const QString& expires) {
-    auto* row = new QFrame(earlier_);
-    row->setObjectName("inviteRow");
-    auto* h = new QHBoxLayout(row);
-    h->setContentsMargins(10, 6, 6, 6);
-    h->setSpacing(10);
+void InvitesSection::addInvite(const QString& code, const QDateTime& expires) {
+    auto* row = new QWidget(list_);
+    row->setObjectName("settingsRow");
+    row->setAttribute(Qt::WA_StyledBackground, true);
+    row->setMinimumHeight(52);
+    row->setProperty("expires", expires);
 
+    auto* h = new QHBoxLayout(row);
+    h->setContentsMargins(16, 8, 16, 8);
+    h->setSpacing(14);
+
+    // The code is the server's text: shown as it is, never as markup.
     auto* codeLabel = synapsys::ui::plainLabel(new QLabel(code, row));
     codeLabel->setObjectName("inviteRowCode");
-    codeLabel->setFont(monospace(1.0));
+    codeLabel->setFont(monospace());
     codeLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
 
-    auto* expiresLabel = synapsys::ui::plainLabel(new QLabel(expires, row));
-    expiresLabel->setObjectName("memberNote");
+    auto* info = new QLabel(row);
+    info->setObjectName("settingsRowHint");
+    info->setWordWrap(true);
 
-    auto* copy = new QPushButton(tr("button.copy"), row);
-    copy->setProperty("class", "chip");
-    connect(copy, &QPushButton::clicked, this, [this, copy, code] { this->copy(copy, code); });
+    // As wide for Copied as for Copy, so the row does not move while it says so.
+    auto* copyButton = synapsys::ui::settingsButton("secondary", row);
+    copyButton->setText(tr("button.copied"));
+    copyButton->ensurePolished();
+    const int copiedWidth = copyButton->sizeHint().width();
+    copyButton->setText(tr("button.copy"));
+    copyButton->setMinimumWidth(std::max(copiedWidth, copyButton->sizeHint().width()));
+    connect(copyButton, &QPushButton::clicked, this, [this, copyButton, code] { copy(copyButton, code); });
 
-    h->addWidget(codeLabel);
-    h->addWidget(expiresLabel, 1);
-    h->addWidget(copy);
+    h->addWidget(codeLabel, 0, Qt::AlignVCenter);
+    h->addWidget(info, 1, Qt::AlignVCenter);
+    h->addWidget(copyButton, 0, Qt::AlignVCenter);
 
-    earlierLayout_->insertWidget(0, row);
-    while (earlierLayout_->count() > kEarlierKept) {
-        QLayoutItem* last = earlierLayout_->takeAt(earlierLayout_->count() - 1);
+    listLayout_->insertWidget(0, row);
+    while (listLayout_->count() > kInvitesKept) {
+        QLayoutItem* last = listLayout_->takeAt(listLayout_->count() - 1);
         delete last->widget();
         delete last;
     }
-    earlier_->setVisible(true);
+    refreshList();
+    copyButton->setFocus();
+}
+
+void InvitesSection::refreshList() {
+    const int count = listLayout_->count();
+
+    // Shown while there are invites, or while the viewer may make one; the empty state says how.
+    listCard_->setVisible(count > 0 || mayCreate_);
+    listCard_->setTitle(tr("label.inviteListHeading"), count > 0 ? tr("label.inviteListNote").arg(count) : QString());
+    list_->setVisible(count > 0);
+    empty_->setVisible(count == 0);
+
+    const DateTimeFormat& format = DateTimeFormat::instance();
+    for (int i = 0; i < count; ++i) {
+        QWidget* row = listLayout_->itemAt(i)->widget();
+        const bool newest = i == 0;
+
+        // The newest stands out; the top row draws the heading's stronger line.
+        setStyleProperty(row, "newest", newest);
+        setStyleProperty(row, "first", newest);
+
+        const QDateTime when = row->property("expires").toDateTime().toLocalTime();
+        QString text;
+        if (when.isValid()) {
+            text = (newest ? tr("label.inviteInfoNew") : tr("label.inviteInfo"))
+                       .arg(format.formatDate(when.date()), format.formatTime(when.time()));
+        } else if (newest) {
+            text = tr("label.inviteNew");
+        }
+        row->findChild<QLabel*>("settingsRowHint")->setText(text);
+    }
 }

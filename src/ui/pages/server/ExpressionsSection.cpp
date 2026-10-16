@@ -1,8 +1,12 @@
 #include "ExpressionsSection.h"
 
 #include "src/session/ClientSession.h"
-#include "src/theme/ThemeColors.h"
+#include "src/ui/Icons.h"
+#include "src/ui/Menu.h"
+#include "src/ui/PlainText.h"
+#include "src/ui/components/elements/FlowLayout/FlowRow.h"
 #include "src/ui/pages/OverlayMessages.h"
+#include "src/ui/pages/SettingsCard.h"
 #include "src/utils/AnimatedPicture.h"
 #include "src/utils/ExpressionCatalog.h"
 #include "src/utils/ImagePrep.h"
@@ -14,17 +18,19 @@
 #include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
-#include <QFrame>
 #include <QFutureWatcher>
-#include <QHBoxLayout>
 #include <QLabel>
+#include <QPainter>
 #include <QPointer>
 #include <QPushButton>
 #include <QRegularExpression>
+#include <QStyle>
+#include <QToolButton>
 #include <QVBoxLayout>
 #include <QtConcurrent/QtConcurrentRun>
 
 namespace ex = synapsys::model::expressions;
+using synapsys::ui::SettingsCard;
 using synapsys::utils::ExpressionCatalog;
 
 namespace {
@@ -127,67 +133,61 @@ namespace {
         while (name.endsWith(QLatin1Char('_'))) name.chop(1);
         return name.size() >= 2 ? name : QStringLiteral("emoji");
     }
+
+    /** @brief A tile's edge, and its picture's, for each kind. */
+    constexpr int kEmojiTile = 48;
+    constexpr int kEmojiPicture = 32;
+    constexpr int kStickerTile = 88;
+    constexpr int kStickerPicture = 64;
+
+    /** @brief The small menu button in a tile's corner. */
+    constexpr int kMoreButton = 20;
+
+    /** @brief Edge of an empty state's icon. */
+    constexpr int kEmptyIcon = 28;
+
+    /** @brief Sets a property and lets the style sheet see it. */
+    void setStyleProperty(QWidget* widget, const char* name, const QVariant& value) {
+        if (widget->property(name) == value) return;
+        widget->setProperty(name, value);
+        widget->style()->unpolish(widget);
+        widget->style()->polish(widget);
+    }
+
+    /**
+     * @class EmptyIcon
+     * @brief An icon in the theme's muted colour, looked up whenever it is painted, so a theme change reaches it.
+     */
+    class EmptyIcon : public QLabel {
+    public:
+        EmptyIcon(QStringView name, QWidget* parent) : QLabel(parent), icon_(synapsys::ui::themedIcon(name)) {
+            setFixedSize(kEmptyIcon, kEmptyIcon);
+        }
+
+    protected:
+        void paintEvent(QPaintEvent*) override {
+            QPainter painter(this);
+            icon_.paint(&painter, rect());
+        }
+
+    private:
+        QIcon icon_;
+    };
 }
 
 ExpressionsSection::ExpressionsSection(synapsys::session::ClientSession* session, QWidget* parent)
     : QWidget(parent), session_(session) {
     setObjectName("expressionsSection");
-    // Rows on the card, not in boxes of their own.
-    setStyleSheet(QStringLiteral("#expressionRow, #expressionRow QLabel { background: transparent; border: none; }"));
 
     auto* v = new QVBoxLayout(this);
     v->setContentsMargins(0, 0, 0, 0);
-    v->setSpacing(16);
+    auto* column = new synapsys::ui::SettingsColumn(this);
+    v->addWidget(column);
 
-    auto* intro = new QLabel(tr("label.expressionsIntro"), this);
-    intro->setObjectName("memberNote");
-    intro->setWordWrap(true);
-    v->addWidget(intro);
-
-    auto card = [&](const QString& title, QLabel*& count, QPushButton*& add, QVBoxLayout*& rows, Kind kind) {
-        auto* frame = new QFrame(this);
-        frame->setObjectName("inviteCard");
-        auto* column = new QVBoxLayout(frame);
-        column->setContentsMargins(18, 16, 18, 18);
-        column->setSpacing(10);
-
-        auto* head = new QHBoxLayout;
-        auto* name = new QLabel(title, frame);
-        QFont bold = name->font();
-        bold.setBold(true);
-        name->setFont(bold);
-
-        count = new QLabel(frame);
-        count->setObjectName("memberNote");
-        count->setWordWrap(true);
-        add = new QPushButton(frame);
-        add->setProperty("class", "secondary");
-        add->setCursor(Qt::PointingHandCursor);
-
-        head->addWidget(name);
-        head->addSpacing(8);
-        head->addWidget(count, 1);
-        head->addWidget(add);
-        column->addLayout(head);
-
-        rows = new QVBoxLayout;
-        rows->setSpacing(6);
-        column->addLayout(rows);
-        v->addWidget(frame);
-
-        connect(add, &QPushButton::clicked, this, [this, kind] { upload(kind); });
-    };
-
-    card(tr("label.serverEmojiTitle"), emojiCount_, addEmoji_, emojiRows_, Kind::Emoji);
-    card(tr("label.serverStickersTitle"), stickerCount_, addSticker_, stickerRows_, Kind::Sticker);
-    addEmoji_->setText(tr("button.uploadEmoji"));
-    addSticker_->setText(tr("button.uploadSticker"));
-
-    status_ = new QLabel(this);
-    status_->setObjectName("memberNote");
-    status_->setWordWrap(true);
-    v->addWidget(status_);
-    v->addStretch(1);
+    emoji_ = buildCard(Kind::Emoji, column);
+    stickers_ = buildCard(Kind::Sticker, column);
+    column->addCard(emoji_.card);
+    column->addCard(stickers_.card);
 
     auto& catalog = ExpressionCatalog::instance();
     connect(&catalog, &ExpressionCatalog::changed, this, &ExpressionsSection::rebuild);
@@ -198,15 +198,62 @@ ExpressionsSection::ExpressionsSection(synapsys::session::ClientSession* session
     rebuild();
 }
 
+ExpressionsSection::KindCard ExpressionsSection::buildCard(Kind kind, QWidget* parent) {
+    const bool sticker = kind == Kind::Sticker;
+    KindCard c;
+    c.card = new SettingsCard(parent);
+
+    // Upload in the heading while there is any; the empty state has its own.
+    c.upload = synapsys::ui::settingsButton("secondary", c.card);
+    c.upload->setText(sticker ? tr("button.uploadSticker") : tr("button.uploadEmoji"));
+    c.card->addHeaderWidget(c.upload);
+    connect(c.upload, &QPushButton::clicked, this, [this, kind] { upload(kind); });
+
+    // The tiles, on as many lines as the width needs.
+    c.grid = new FlowRow(c.card, 8);
+    c.grid->layout()->setContentsMargins(16, 12, 16, 14);
+    c.card->addBlock(c.grid);
+
+    // None yet: what goes here, how large it may be, and the first upload.
+    c.empty = new QWidget(c.card);
+    auto* empty = new QVBoxLayout(c.empty);
+    empty->setContentsMargins(16, 22, 16, 22);
+    empty->setSpacing(8);
+    c.emptyText = new QLabel(c.empty);
+    c.emptyText->setObjectName("settingsRowHint");
+    c.emptyText->setWordWrap(true);
+    c.emptyText->setAlignment(Qt::AlignCenter);
+    c.emptyText->setText((sticker ? tr("label.noStickers") : tr("label.noEmoji"))
+                             .arg(ex::edgeOf(kind)).arg(ex::maxBytesOf(kind) / 1024));
+    c.emptyUpload = synapsys::ui::settingsButton("secondary", c.empty);
+    c.emptyUpload->setText(c.upload->text());
+    connect(c.emptyUpload, &QPushButton::clicked, this, [this, kind] { upload(kind); });
+    empty->addWidget(new EmptyIcon(sticker ? u"image" : u"react", c.empty), 0, Qt::AlignHCenter);
+    empty->addWidget(c.emptyText);
+    empty->addWidget(c.emptyUpload, 0, Qt::AlignHCenter);
+    c.card->addBlock(c.empty);
+
+    // Either one comes first under the heading, with its stronger line.
+    c.empty->setProperty("first", true);
+
+    // How the last change went: what the server says, shown as text.
+    c.status = synapsys::ui::plainLabel(c.card->addNote(QString()));
+    c.status->hide();
+    return c;
+}
+
 void ExpressionsSection::setUploaderNames(NameForId uploader) {
     uploader_ = std::move(uploader);
     rebuild();
 }
 
 void ExpressionsSection::rebuild() {
-    for (QVBoxLayout* rows : { emojiRows_, stickerRows_ })
-        while (QLayoutItem* item = rows->takeAt(0)) {
-            if (QWidget* w = item->widget()) w->deleteLater();
+    for (FlowRow* grid : { emoji_.grid, stickers_.grid })
+        while (QLayoutItem* item = grid->layout()->takeAt(0)) {
+            if (QWidget* w = item->widget()) {
+                w->hide();
+                w->deleteLater();
+            }
             delete item;
         }
 
@@ -220,76 +267,136 @@ void ExpressionsSection::rebuild() {
         else if (e.animated) ++animated;
         else ++still;
 
-        auto* row = new QWidget(this);
-        row->setObjectName(QStringLiteral("expressionRow"));
-        auto* h = new QHBoxLayout(row);
-        h->setContentsMargins(0, 0, 0, 0);
-        h->setSpacing(10);
+        FlowRow* grid = sticker ? stickers_.grid : emoji_.grid;
+        const int edge = sticker ? kStickerPicture : kEmojiPicture;
+        const int tileEdge = sticker ? kStickerTile : kEmojiTile;
+        const QString shown = sticker ? e.name : QLatin1Char(':') + e.name + QLatin1Char(':');
 
-        const int edge = sticker ? 64 : 32;
-        auto* picture = new QLabel(row);
-        picture->setFixedSize(edge, edge);
-        picture->setAlignment(Qt::AlignCenter);
+        auto* tile = new QToolButton(grid);
+        tile->setObjectName("expressionTile");
+        tile->setFixedSize(tileEdge, tileEdge);
+        tile->setIconSize(QSize(edge, edge));
+        tile->setCursor(Qt::PointingHandCursor);
+        tile->setContextMenuPolicy(Qt::CustomContextMenu);
+        tile->setAccessibleName(shown);
+        tile->setProperty("expressionId", QVariant::fromValue<qulonglong>(e.id));
+        tile->setProperty("expressionName", e.name);
+        tile->setProperty("expressionKind", static_cast<int>(e.kind));
 
         // Still here: the first frame, so the page does not move.
         const QPixmap pm = catalog.picture(e.id, edge, devicePixelRatioF(), sticker);
-        if (!pm.isNull()) picture->setPixmap(pm);
+        if (!pm.isNull()) tile->setIcon(QIcon(pm));
         else missingPicture_ = true;
 
-        auto* text = new QLabel(row);
-        text->setTextFormat(Qt::PlainText);
+        // Its name, whether it moves and who added it, on hover; the name is the server's text.
         const QString by = e.createdBy && uploader_ ? uploader_(e.createdBy) : QString();
-        text->setText((sticker ? e.name : QLatin1Char(':') + e.name + QLatin1Char(':'))
-                      + (e.animated ? QStringLiteral("  ·  ") + tr("label.animated") : QString())
-                      + (by.isEmpty() ? QString() : QStringLiteral("\n") + tr("label.uploadedBy").arg(by)));
+        tile->setToolTip(synapsys::ui::plainToolTip(shown
+            + (e.animated ? QStringLiteral("  ·  ") + tr("label.animated") : QString())
+            + (by.isEmpty() ? QString() : QStringLiteral("\n") + tr("label.uploadedBy").arg(by))));
 
-        auto* rename = new QPushButton(tr("button.rename"), row);
-        auto* remove = new QPushButton(tr("button.remove"), row);
-        for (QPushButton* b : { rename, remove }) {
-            b->setProperty("class", "secondary");
-            b->setCursor(Qt::PointingHandCursor);
-        }
+        // The menu from a click, a right click or the small button that shows on hover and focus.
+        auto* more = new QToolButton(tile);
+        more->setObjectName("expressionTileMore");
+        more->setIcon(synapsys::ui::themedIcon(u"more"));
+        more->setIconSize(QSize(14, 14));
+        more->setFixedSize(kMoreButton, kMoreButton);
+        more->setFocusPolicy(Qt::NoFocus);
+        more->setAccessibleName(shown);
+        more->setCursor(Qt::PointingHandCursor);
+        more->move(tileEdge - kMoreButton - 2, 2);
+        more->hide();
+        tile->installEventFilter(this);
 
-        h->addWidget(picture);
-        h->addWidget(text, 1);
-        h->addWidget(rename);
-        h->addWidget(remove);
-        (sticker ? stickerRows_ : emojiRows_)->addWidget(row);
-
-        const quint64 id = e.id;
-        const QString name = e.name;
-        connect(rename, &QPushButton::clicked, this, [this, id, name] {
-            synapsys::ui::askForText(this, tr("label.renameExpressionTitle"), tr("label.expressionNameLabel"), name,
-                                     [this, id](const QString& given) {
-                const QString wanted = given.trimmed();
-                if (!ex::isValidName(wanted)) {
-                    status_->setText(tr("errorMsg.expressionName"));
-                    return;
-                }
-
-                emit requestRename(id, wanted);
-            });
+        connect(tile, &QToolButton::clicked, this, [this, tile] { openMenu(tile, tile->mapToGlobal(QPoint(0, tile->height()))); });
+        connect(more, &QToolButton::clicked, this, [this, tile, more] {
+            openMenu(tile, more->mapToGlobal(QPoint(0, more->height())));
         });
-        connect(remove, &QPushButton::clicked, this, [this, id, name] {
-            synapsys::ui::askToConfirm(this, tr("label.removeExpressionTitle"), tr("label.removeExpressionBody").arg(name),
-                                       [this, id] { emit requestDelete(id); });
+        connect(tile, &QWidget::customContextMenuRequested, this, [this, tile](const QPoint& at) {
+            openMenu(tile, tile->mapToGlobal(at));
         });
-    }
-
-    for (QVBoxLayout* rows : { emojiRows_, stickerRows_ }) {
-        if (rows->count() > 0) continue;
-        auto* none = new QLabel(tr("label.noExpressions"), this);
-        none->setObjectName("memberNote");
-        rows->addWidget(none);
+        grid->addWidget(tile);
     }
 
     const int maxStill = session_ ? session_->limit(ex::kMaxStillEmojiSetting, 50) : 50;
     const int maxAnimated = session_ ? session_->limit(ex::kMaxAnimatedEmojiSetting, 50) : 50;
     const int maxStickers = session_ ? session_->limit(ex::kMaxStickersSetting, 30) : 30;
-    emojiCount_->setText(tr("label.emojiSlots").arg(still).arg(maxStill).arg(animated).arg(maxAnimated));
-    stickerCount_->setText(tr("label.stickerSlots").arg(stickers).arg(maxStickers));
-    addSticker_->setEnabled(stickers < maxStickers);
-    addEmoji_->setEnabled(still < maxStill || animated < maxAnimated);
+    emoji_.card->setTitle(tr("label.serverEmojiTitle"),
+                          tr("label.emojiSlots").arg(still).arg(maxStill).arg(animated).arg(maxAnimated));
+    stickers_.card->setTitle(tr("label.serverStickersTitle"), tr("label.stickerSlots").arg(stickers).arg(maxStickers));
+
+    const bool emojiRoom = still < maxStill || animated < maxAnimated;
+    const bool stickerRoom = stickers < maxStickers;
+    for (QPushButton* b : { emoji_.upload, emoji_.emptyUpload }) b->setEnabled(emojiRoom);
+    for (QPushButton* b : { stickers_.upload, stickers_.emptyUpload }) b->setEnabled(stickerRoom);
+
+    // The grid or the empty state; Upload in the heading only beside a grid.
+    const bool noEmoji = still + animated == 0;
+    const bool noStickers = stickers == 0;
+    for (auto [c, none] : { std::pair{ &emoji_, noEmoji }, std::pair{ &stickers_, noStickers } }) {
+        c->grid->setVisible(!none);
+        c->empty->setVisible(none);
+        c->upload->setVisible(!none);
+    }
+
+    // One filled button on the page: the first empty state's.
+    setStyleProperty(emoji_.emptyUpload, "class", noEmoji ? "primary" : "secondary");
+    setStyleProperty(stickers_.emptyUpload, "class", noStickers && !noEmoji ? "primary" : "secondary");
+}
+
+bool ExpressionsSection::eventFilter(QObject* watched, QEvent* event) {
+    auto* tile = qobject_cast<QToolButton*>(watched);
+    if (tile && tile->objectName() == QLatin1String("expressionTile")) {
+        const QEvent::Type type = event->type();
+        if (type == QEvent::Enter || type == QEvent::FocusIn || type == QEvent::Leave || type == QEvent::FocusOut) {
+            const bool shown = type == QEvent::Enter || type == QEvent::FocusIn || tile->underMouse() || tile->hasFocus();
+            if (auto* more = tile->findChild<QToolButton*>("expressionTileMore")) more->setVisible(shown);
+        }
+    }
+    return QWidget::eventFilter(watched, event);
+}
+
+void ExpressionsSection::openMenu(QToolButton* tile, const QPoint& at) {
+    const quint64 id = tile->property("expressionId").toULongLong();
+    const QString name = tile->property("expressionName").toString();
+    const auto kind = static_cast<Kind>(tile->property("expressionKind").toInt());
+
+    // Not run in place: the catalog can change while it is open, and the tile go with it.
+    auto* menu = new synapsys::ui::Menu(this);
+    menu->setAttribute(Qt::WA_DeleteOnClose);
+    QAction* rename = menu->addAction(synapsys::ui::menuIcon(u"edit"), tr("button.rename"));
+    menu->addSeparator();
+    QAction* remove = synapsys::ui::Menu::markDanger(menu->addAction(tr("button.remove")), u"del");
+
+    connect(rename, &QAction::triggered, this, [this, id, name, kind] {
+        synapsys::ui::askForText(this, tr("label.renameExpressionTitle"), tr("label.expressionNameLabel"), name,
+                                 [this, id, kind](const QString& given) {
+            const QString wanted = given.trimmed();
+            if (!ex::isValidName(wanted)) {
+                setStatus(kind, tr("errorMsg.expressionName"));
+                return;
+            }
+
+            statusKind_ = kind;
+            emit requestRename(id, wanted);
+        });
+    });
+    connect(remove, &QAction::triggered, this, [this, id, name, kind] {
+        synapsys::ui::askToConfirm(this, tr("label.removeExpressionTitle"), tr("label.removeExpressionBody").arg(name),
+                                   [this, id, kind] {
+            statusKind_ = kind;
+            emit requestDelete(id);
+        });
+    });
+    menu->popup(at);
+}
+
+void ExpressionsSection::setStatus(Kind kind, const QString& text) {
+    KindCard& shown = kind == Kind::Sticker ? stickers_ : emoji_;
+    KindCard& other = kind == Kind::Sticker ? emoji_ : stickers_;
+    shown.status->setText(text);
+    shown.status->setVisible(!text.isEmpty());
+    other.status->clear();
+    other.status->hide();
 }
 
 void ExpressionsSection::upload(Kind kind) {
@@ -299,12 +406,12 @@ void ExpressionsSection::upload(Kind kind) {
 
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly) || file.size() > synapsys::utils::AnimatedPicture::kMaxSourceBytes) {
-        status_->setText(tr("errorMsg.expressionSourceTooLarge"));
+        setStatus(kind, tr("errorMsg.expressionSourceTooLarge"));
         return;
     }
 
     const QByteArray bytes = file.readAll();
-    status_->setText(tr("label.preparingExpression"));
+    setStatus(kind, tr("label.preparingExpression"));
 
     // Scaling and re-encoding take a moment for an animation: not on the GUI thread.
     QPointer<ExpressionsSection> self(this);
@@ -314,21 +421,22 @@ void ExpressionsSection::upload(Kind kind) {
         watcher->deleteLater();
         if (!self) return;
         if (!p.error.isEmpty()) {
-            status_->setText(p.error);
+            setStatus(kind, p.error);
             return;
         }
 
-        status_->clear();
+        setStatus(kind, QString());
         synapsys::ui::askForText(this, kind == Kind::Emoji ? tr("label.nameEmojiTitle") : tr("label.nameStickerTitle"),
                                  tr("label.expressionNameLabel"), suggestedName(path),
                                  [this, kind, base64 = p.base64](const QString& given) {
             const QString name = given.trimmed();
             if (!ex::isValidName(name)) {
-                status_->setText(tr("errorMsg.expressionName"));
+                setStatus(kind, tr("errorMsg.expressionName"));
                 return;
             }
 
-            status_->setText(tr("label.uploadingExpression"));
+            statusKind_ = kind;
+            setStatus(kind, tr("label.uploadingExpression"));
             emit requestAdd(ex::kindName(kind), name, base64);
         });
     });
@@ -338,19 +446,22 @@ void ExpressionsSection::upload(Kind kind) {
 void ExpressionsSection::onAnswer(const QString& op, const QJsonObject& answer) {
     if (answer.value("status").toString() == QLatin1String("success")) {
         const auto e = ex::Expression::fromJson(answer.value("expression").toObject());
-        if (op == QLatin1String("add") && e) status_->setText(tr("label.expressionAdded").arg(e->name));
-        else if (op == QLatin1String("rename") && e) status_->setText(tr("label.expressionRenamed").arg(e->name));
-        else status_->setText(tr("label.expressionRemoved"));
+        const Kind kind = e ? e->kind : statusKind_;
+        if (op == QLatin1String("add") && e) setStatus(kind, tr("label.expressionAdded").arg(e->name));
+        else if (op == QLatin1String("rename") && e) setStatus(kind, tr("label.expressionRenamed").arg(e->name));
+        else setStatus(kind, tr("label.expressionRemoved"));
         return;
     }
 
     const QString error = answer.value("error").toString();
-    if (error == QLatin1String("NAME_TAKEN"))           status_->setText(tr("errorMsg.expressionNameTaken"));
-    else if (error == QLatin1String("INVALID_NAME"))    status_->setText(tr("errorMsg.expressionName"));
-    else if (error == QLatin1String("IMAGE_TOO_LARGE")) status_->setText(tr("errorMsg.expressionRefusedSize"));
-    else if (error == QLatin1String("IMAGE_INVALID"))   status_->setText(tr("errorMsg.expressionUnreadable"));
-    else if (error == QLatin1String("SLOTS_FULL"))      status_->setText(tr("errorMsg.expressionSlotsFull").arg(answer.value("max").toInt()));
-    else if (error == QLatin1String("FORBIDDEN"))       status_->setText(tr("errorMsg.expressionForbidden"));
-    else if (error == QLatin1String("RATE_LIMITED"))    status_->setText(tr("errorMsg.expressionTooFast"));
-    else                                                status_->setText(tr("errorMsg.expressionFailed"));
+    QString text;
+    if (error == QLatin1String("NAME_TAKEN"))           text = tr("errorMsg.expressionNameTaken");
+    else if (error == QLatin1String("INVALID_NAME"))    text = tr("errorMsg.expressionName");
+    else if (error == QLatin1String("IMAGE_TOO_LARGE")) text = tr("errorMsg.expressionRefusedSize");
+    else if (error == QLatin1String("IMAGE_INVALID"))   text = tr("errorMsg.expressionUnreadable");
+    else if (error == QLatin1String("SLOTS_FULL"))      text = tr("errorMsg.expressionSlotsFull").arg(answer.value("max").toInt());
+    else if (error == QLatin1String("FORBIDDEN"))       text = tr("errorMsg.expressionForbidden");
+    else if (error == QLatin1String("RATE_LIMITED"))    text = tr("errorMsg.expressionTooFast");
+    else                                                text = tr("errorMsg.expressionFailed");
+    setStatus(statusKind_, text);
 }

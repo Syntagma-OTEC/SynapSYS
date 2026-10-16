@@ -1,12 +1,14 @@
 #include "LimitsSection.h"
 #include "src/ui/PlainText.h"
+#include "src/ui/pages/SettingsCard.h"
 
-#include <QFrame>
-#include <QHBoxLayout>
 #include <QLabel>
-#include <QPushButton>
+#include <QSet>
 #include <QSpinBox>
 #include <QVBoxLayout>
+
+using synapsys::ui::SettingsCard;
+using synapsys::ui::SettingsRow;
 
 namespace {
     /** @return A setting's name as the reader sees it; empty for one this client does not know. */
@@ -17,12 +19,15 @@ namespace {
         return {};
     }
 
-    /** @return What a setting does, in a sentence; empty for one this client does not know. */
-    QString descriptionOf(const QString& name) {
-        if (name == QLatin1String("maxEmoji")) return LimitsSection::tr("label.limitMaxEmojiHelp");
-        if (name == QLatin1String("maxAnimatedEmoji")) return LimitsSection::tr("label.limitMaxAnimatedEmojiHelp");
-        if (name == QLatin1String("maxStickers")) return LimitsSection::tr("label.limitMaxStickersHelp");
-        return {};
+    /** @brief The settings this client knows, in the order they are listed. */
+    constexpr const char* kKnown[] = { "maxEmoji", "maxAnimatedEmoji", "maxStickers" };
+
+    /** @return The known settings the server sent, in the order they are listed. */
+    QStringList knownNames(const QJsonObject& settings) {
+        QStringList names;
+        for (const char* name : kKnown)
+            if (settings.contains(QLatin1String(name))) names.append(QLatin1String(name));
+        return names;
     }
 }
 
@@ -30,95 +35,136 @@ LimitsSection::LimitsSection(QWidget* parent) : QWidget(parent) {
     setObjectName("limitsSection");
     auto* v = new QVBoxLayout(this);
     v->setContentsMargins(0, 0, 0, 0);
-    v->setSpacing(16);
+    auto* column = new synapsys::ui::SettingsColumn(this);
+    v->addWidget(column);
 
-    auto* intro = new QLabel(tr("label.limitsIntro"), this);
-    intro->setObjectName("memberNote");
-    intro->setWordWrap(true);
-    v->addWidget(intro);
-
-    auto* card = new QFrame(this);
-    card->setObjectName("inviteCard");
-    rows_ = new QVBoxLayout(card);
-    rows_->setContentsMargins(18, 16, 18, 18);
-    rows_->setSpacing(14);
-    v->addWidget(card);
+    // One card of rows, built when the server says which settings there are.
+    card_ = new SettingsCard(column);
+    card_->setTitle(tr("label.limitsEmojiHeading"), tr("label.limitsEmojiNote"));
+    rows_ = new QWidget(card_);
+    rowsLayout_ = new QVBoxLayout(rows_);
+    rowsLayout_->setContentsMargins(0, 0, 0, 0);
+    rowsLayout_->setSpacing(0);
+    card_->addBlock(rows_, false);
 
     // What a refusal says comes from the server: shown as text, never as markup.
-    status_ = synapsys::ui::plainLabel(new QLabel(this));
-    status_->setObjectName("memberNote");
-    status_->setWordWrap(true);
-    v->addWidget(status_);
-    v->addStretch(1);
+    status_ = synapsys::ui::plainLabel(card_->addNote(QString()));
+    status_->hide();
+    column->addCard(card_);
+
+    // One save for all of them, shown while something differs.
+    bar_ = new synapsys::ui::SaveBar(column);
+    connect(bar_, &synapsys::ui::SaveBar::saveRequested, this, &LimitsSection::save);
+    connect(bar_, &synapsys::ui::SaveBar::discardRequested, this, &LimitsSection::discard);
+    column->addCard(bar_);
 }
 
 void LimitsSection::showEvent(QShowEvent* event) {
     QWidget::showEvent(event);
-    status_->clear();
+    setStatus(QString());
     emit requestSettings();
 }
 
 void LimitsSection::onSettings(const QJsonObject& settings) {
-    // Rebuilt from what the server says: it decides which settings there are.
-    while (QLayoutItem* item = rows_->takeAt(0)) {
-        if (QWidget* w = item->widget()) w->deleteLater();
-        if (QLayout* l = item->layout()) {
-            while (QLayoutItem* inner = l->takeAt(0)) {
-                if (inner->widget()) inner->widget()->deleteLater();
-                delete inner;
-            }
+    // Only the settings this client knows how to explain. One it does not
+    // would show the server's own words for it, and could not be told apart
+    // from a real setting by anyone reading.
+    const QStringList names = knownNames(settings);
+    if (QSet<QString>(names.cbegin(), names.cend()) != QSet<QString>(boxes_.keyBegin(), boxes_.keyEnd())) {
+        rebuild(settings);
+        refreshDirty();
+        return;
+    }
+
+    // The same settings: the new values become the saved ones, and what the user is changing stays.
+    for (const QString& name : names) {
+        const QJsonObject s = settings.value(name).toObject();
+        const int value = s["value"].toInt();
+        QSpinBox* box = boxes_.value(name);
+        const bool untouched = box->value() == saved_.value(name);
+
+        // A value sent is confirmed once the server says it; a field nobody touched follows the server.
+        if (pending_.contains(name) && pending_.value(name) == value) pending_.remove(name);
+        box->setRange(s["min"].toInt(1), s["max"].toInt(1));
+        saved_.insert(name, value);
+        if (untouched && !pending_.contains(name)) box->setValue(value);
+    }
+    refreshDirty();
+}
+
+void LimitsSection::rebuild(const QJsonObject& settings) {
+    while (QLayoutItem* item = rowsLayout_->takeAt(0)) {
+        if (QWidget* w = item->widget()) {
+            w->hide();
+            w->deleteLater();
         }
         delete item;
     }
     boxes_.clear();
+    saved_.clear();
+    pending_.clear();
 
-    // Only the settings this client knows how to explain. One it does not
-    // would show the server's own words for it, and could not be told apart
-    // from a real setting by anyone reading.
-    for (auto it = settings.constBegin(); it != settings.constEnd(); ++it) {
-        const QString name = it.key();
-        const QJsonObject s = it.value().toObject();
-        if (titleOf(name).isEmpty()) continue;
-
-        auto* title = new QLabel(titleOf(name), this);
-        title->setObjectName("sectionHeader");
-        rows_->addWidget(title);
-        if (const QString help = descriptionOf(name); !help.isEmpty()) {
-            auto* note = new QLabel(help, this);
-            note->setObjectName("memberNote");
-            note->setWordWrap(true);
-            rows_->addWidget(note);
-        }
-
-        auto* line = new QHBoxLayout;
-        auto* box = new QSpinBox(this);
+    for (const QString& name : knownNames(settings)) {
+        const QJsonObject s = settings.value(name).toObject();
+        auto* box = new QSpinBox(rows_);
         box->setRange(s["min"].toInt(1), s["max"].toInt(1));
         box->setValue(s["value"].toInt());
         box->setObjectName(QStringLiteral("limit_") + name);
+        box->setAccessibleName(titleOf(name));
 
-        auto* fallback = new QLabel(tr("label.limitDefault").arg(s["default"].toInt()), this);
-        fallback->setObjectName("memberNote");
+        // Name and default on the left, the number at the right end.
+        auto* row = new SettingsRow(box, rows_);
+        row->setText(titleOf(name), tr("label.limitDefault").arg(s["default"].toInt()));
+        row->nameLabel()->setBuddy(box);
+        row->setProperty("first", rowsLayout_->isEmpty());
+        rowsLayout_->addWidget(row);
 
-        auto* save = new QPushButton(tr("button.saveLimit"), this);
-        save->setProperty("class", "primary");
-        save->setEnabled(false);
-
-        connect(box, &QSpinBox::valueChanged, save, [save, initial = s["value"].toInt()](int v) { save->setEnabled(v != initial); });
-        connect(save, &QPushButton::clicked, this, [this, name, box, save] {
-            save->setEnabled(false);
-            status_->clear();
-            emit requestSettingUpdate(name, box->value());
-        });
-
-        line->addWidget(box);
-        line->addWidget(fallback);
-        line->addStretch(1);
-        line->addWidget(save);
-        rows_->addLayout(line);
         boxes_.insert(name, box);
+        saved_.insert(name, s["value"].toInt());
+        connect(box, &QSpinBox::valueChanged, this, &LimitsSection::refreshDirty);
     }
 }
 
+void LimitsSection::save() {
+    setStatus(QString());
+    for (auto it = boxes_.cbegin(); it != boxes_.cend(); ++it) {
+        const int value = it.value()->value();
+        if (value == saved_.value(it.key())) continue;
+
+        pending_.insert(it.key(), value);
+        emit requestSettingUpdate(it.key(), value);
+    }
+    refreshDirty();
+}
+
+void LimitsSection::discard() {
+    for (auto it = boxes_.cbegin(); it != boxes_.cend(); ++it) it.value()->setValue(saved_.value(it.key()));
+    setStatus(QString());
+    refreshDirty();
+}
+
+void LimitsSection::refreshDirty() {
+    bool dirty = false;
+    for (auto it = boxes_.cbegin(); it != boxes_.cend() && !dirty; ++it)
+        dirty = it.value()->value() != saved_.value(it.key());
+
+    // Not again while a save is on its way.
+    bar_->setDirty(dirty);
+    bar_->setSaveEnabled(pending_.isEmpty());
+}
+
+bool LimitsSection::hasUnsavedChanges() const {
+    return bar_->isDirty();
+}
+
 void LimitsSection::onRefused(const QString& error) {
-    status_->setText(error);
+    // What was sent and refused stays in its field, to change or discard.
+    pending_.clear();
+    setStatus(error);
+    refreshDirty();
+}
+
+void LimitsSection::setStatus(const QString& text) {
+    status_->setText(text);
+    status_->setVisible(!text.isEmpty());
 }

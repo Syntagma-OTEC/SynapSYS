@@ -105,8 +105,10 @@ SettingsCard::SettingsCard(QWidget* parent)
     header_->setContentsMargins(kCardSide, 14, 12, 6);
     header_->setSpacing(6);
 
-    title_ = new QLabel(head);
+    // A heading can be a role's or a channel's own name: shown as it is, never as markup.
+    title_ = synapsys::ui::plainLabel(new QLabel(head));
     title_->setObjectName("settingsCardTitle");
+    title_->setWordWrap(true);
 
     hint_ = synapsys::ui::plainLabel(new QLabel(head));
     hint_->setObjectName("settingsCardHint");

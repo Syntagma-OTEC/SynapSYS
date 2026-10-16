@@ -24,19 +24,19 @@
 #include "src/model/Role.h"
 
 namespace synapsys::session { class ClientSession; }
+namespace synapsys::ui { class SaveBar; class SettingsCard; class SettingsRow; }
 
+class AdminUserModel;
 class QCheckBox;
-class QFormLayout;
 class QFrame;
 class QGridLayout;
-class QGroupBox;
 class QLabel;
 class QLineEdit;
 class QListWidget;
 class QPushButton;
 class QScrollArea;
 class QToolButton;
-class QWidget;
+class ToggleSwitch;
 
 /**
  * @class RolesSection
@@ -56,6 +56,12 @@ public:
     bool hasUnsavedChanges() const { return dirty_; }
 
     /**
+     * @brief Gives the list the members, so each role shows how many hold it.
+     * @param members The accounts; nullptr for no counts. Not owned.
+     */
+    void setMembers(const AdminUserModel* members);
+
+    /**
      * @brief The server answered a change sent from here.
      * @param success Whether it was applied.
      * @param action Which change.
@@ -72,15 +78,40 @@ signals:
     void requestRoleManage(const QJsonObject& body);
 
 protected:
-    /** @brief Two permissions to a row while the editor is wide enough for them, one otherwise. */
+    /**
+     * @brief Two permissions to a row while the editor is wide enough for them, one otherwise;
+     *        and a click on a permission's words ticks its box.
+     */
     bool eventFilter(QObject* watched, QEvent* event) override;
 
 private:
-    /** @brief Lays each group's permissions out, @p columns to a row. */
-    void placePermissions(int columns);
+    /** @brief One permission in the editor: its box, its name and the line on what it allows. */
+    struct PermissionEntry {
+        quint64 bit = 0;
+        QWidget* widget = nullptr;
+        QCheckBox* box = nullptr;
+        QLabel* name = nullptr;
+        QLabel* hint = nullptr;
+
+        /** @brief Whether it matches what is typed in Find a permission. */
+        bool matches = true;
+    };
+
+    /** @brief One card of permissions: Server, Channel or Content. */
+    struct PermissionGroup {
+        synapsys::ui::SettingsCard* card = nullptr;
+        QGridLayout* grid = nullptr;
+        QVector<PermissionEntry> entries;
+    };
 
     /** @brief The login. */
     synapsys::session::ClientSession* session_;
+
+    /** @brief The accounts the counts are read from; nullptr for none. */
+    const AdminUserModel* members_ = nullptr;
+
+    /** @brief How many members hold each role, by id; @everyone's is everyone. */
+    QHash<quint64, int> memberCounts_;
 
     /** @brief The role being edited, by id; 0 for none. */
     quint64 selectedId_ = 0;
@@ -94,46 +125,95 @@ private:
     /** @brief True once the editor differs from the role as the server has it. */
     bool dirty_ = false;
 
+    /** @brief The list card: New role and New divider, the roles, the order buttons and a note. */
+    synapsys::ui::SettingsCard* listCard_ = nullptr;
     QListWidget* list_       = nullptr;
     QToolButton* btnUp_      = nullptr;
     QToolButton* btnDown_    = nullptr;
     QPushButton* btnCreate_  = nullptr;
     QPushButton* btnDivider_ = nullptr;
-    QPushButton* btnDelete_  = nullptr;
 
-    QWidget*     editor_      = nullptr;
-    QScrollArea* editorScroll_ = nullptr;
+    /** @brief Find a permission, over the editor. */
+    QLineEdit*   search_      = nullptr;
     QLabel*      readOnly_    = nullptr;
+    QScrollArea* editorScroll_ = nullptr;
+
+    /** @brief The selected role's name, colour and switches. */
+    synapsys::ui::SettingsCard* identityCard_ = nullptr;
+    QLabel*      identityTitle_ = nullptr;
     QLineEdit*   name_        = nullptr;
+    QLabel*      colorLabel_  = nullptr;
     QPushButton* colorButton_ = nullptr;
-    QCheckBox*   hoist_       = nullptr;
-    QCheckBox*   mentionable_ = nullptr;
-    QFormLayout* form_        = nullptr;
+    ToggleSwitch* hoist_       = nullptr;
+    ToggleSwitch* mentionable_ = nullptr;
+    synapsys::ui::SettingsRow* hoistRow_ = nullptr;
+    synapsys::ui::SettingsRow* mentionableRow_ = nullptr;
+
+    /** @brief Each permission's box, by its bit. */
     QHash<quint64, QCheckBox*> permissionBoxes_;
-    QVector<QGroupBox*> permissionGroups_;
 
-    /** @brief Each group's grid and its permissions in order; how many to a row; the width two to a row need. */
-    QVector<QPair<QGridLayout*, QVector<QCheckBox*>>> permissionGrids_;
+    /** @brief The permission cards, in order. */
+    QVector<PermissionGroup> permissionGroups_;
+
+    /** @brief A permission's name or hint, to the box a click on it ticks. */
+    QHash<QObject*, QCheckBox*> permissionWords_;
+
+    /** @brief How many permissions to a row now. */
     int permissionColumns_ = 0;
-    int twoColumnsWidth_ = 0;
 
-    /** @brief What a divider is, over its editor. */
+    /** @brief Said when Find a permission matches none, with Clear search. */
+    synapsys::ui::SettingsCard* noMatchCard_ = nullptr;
+    synapsys::ui::SettingsRow* noMatchRow_ = nullptr;
+
+    /** @brief What a divider is, under its name. */
     QLabel*      dividerAbout_   = nullptr;
 
-    /** @brief How the selected divider heads its roles on a card. */
+    /** @brief The card showing how the selected divider heads its roles on a member card. */
+    synapsys::ui::SettingsCard* dividerCard_ = nullptr;
     QFrame*      dividerPreview_ = nullptr;
 
     /** @brief The offer to turn a role that looks like a divider into one. */
-    QFrame*      suggestion_     = nullptr;
+    synapsys::ui::SettingsCard* suggestion_ = nullptr;
     QLabel*      suggestionText_ = nullptr;
-    QPushButton* btnSave_     = nullptr;
-    QPushButton* btnRevert_   = nullptr;
 
-    /** @brief Builds the list and its buttons. */
+    /** @brief The Danger zone: Delete role…. */
+    synapsys::ui::SettingsCard* dangerCard_ = nullptr;
+    synapsys::ui::SettingsRow* deleteRow_ = nullptr;
+    QPushButton* btnDelete_  = nullptr;
+
+    /** @brief Discard · Save changes, under the editor while something differs. */
+    synapsys::ui::SaveBar* saveBar_ = nullptr;
+
+    /** @brief Builds the list card and its buttons. */
     QWidget* buildListPane();
 
     /** @brief Builds the editor. */
     QWidget* buildEditorPane();
+
+    /** @brief Builds the identity card: name, colour and the two switches. */
+    void buildIdentityCard();
+
+    /**
+     * @brief Builds one card of permissions.
+     * @param title Its heading.
+     * @param note The short note after the heading.
+     * @return The group; its entries are added after.
+     */
+    PermissionGroup buildPermissionGroup(const QString& title, const QString& note);
+
+    /**
+     * @brief Builds one permission's entry: the box, its name and its hint under it.
+     * @param p The permission.
+     * @param parent The card it goes in.
+     * @return The entry.
+     */
+    PermissionEntry buildPermissionEntry(synapsys::model::Permission p, QWidget* parent);
+
+    /** @brief Lays each group's matching permissions out, @p columns to a row. */
+    void placePermissions(int columns);
+
+    /** @brief Shows only the permissions that match Find a permission, and the cards that hold any. */
+    void filterPermissions();
 
     /**
      * @brief Refills the list from the session, keeping the selection.
@@ -143,11 +223,17 @@ private:
      */
     void reload();
 
+    /** @brief Counts again how many members hold each role, and repaints the list. */
+    void recountMembers();
+
     /** @brief Fills the editor with the selected role, or hides it. */
     void showSelected();
 
     /** @brief Enables what the selected role and the actor's rights allow. */
     void updateControls();
+
+    /** @brief Marks the editor changed when it differs from the role as last saved. */
+    void refreshDirty();
 
     /**
      * @brief The selected role as the server has it.
@@ -158,7 +244,7 @@ private:
     /** @brief The permissions ticked in the editor. */
     quint64 editedPermissions() const;
 
-    /** @brief Paints the colour button with color_. */
+    /** @brief Shows color_ on the colour button: its swatch and hex code. */
     void paintColorButton();
 
     /** @brief Sends the editor's contents as an update. */
