@@ -8,6 +8,10 @@
  * one. The page lays that out and switches between the three; what any of it
  * does is the controllers', which reach the sign-in widgets through form()
  * and the other two through their forms' signals.
+ *
+ * In a narrow window the servers fold away behind a button at the top left
+ * and open over the page from there, and a password's rules go under the
+ * form instead of beside it; in a short one the cards scroll.
  */
 
 #pragma once
@@ -15,9 +19,14 @@
 #include <QWidget>
 
 class RecoveryForm;
+class QBoxLayout;
 class QFrame;
 class QLabel;
+class QScrollArea;
+class QToolButton;
 class RegisterForm;
+
+namespace synapsys::ui { class PageShade; }
 
 namespace Ui {
 class LoginPage;
@@ -74,6 +83,12 @@ protected:
     /** @brief Re-reads the form's text after a language switch. */
     void changeEvent(QEvent* event) override;
 
+    /** @brief Folds the servers away, or brings them back, and stacks the cards, for the width there is. */
+    void resizeEvent(QResizeEvent* event) override;
+
+    /** @brief Esc closes the servers while they are open over the page. */
+    void keyPressEvent(QKeyEvent* event) override;
+
 private:
     /**
      * @brief Shows one of the card's views, the card sized to it.
@@ -87,6 +102,12 @@ private:
     /** @brief Draws the application's icon over the heading. */
     void refreshLogo();
 
+    /** @brief Folds the servers away under a width, and puts the rules under the form under another. */
+    void fitToWidth();
+
+    /** @brief Opens the folded servers over the page, or closes them. */
+    void openServers(bool open);
+
     Ui::LoginPage* ui_;
     RegisterForm* register_ = nullptr;
     RecoveryForm* recovery_ = nullptr;
@@ -97,4 +118,14 @@ private:
     QLabel* whyHeading_ = nullptr;
     QLabel* whyText_ = nullptr;
     QString serverName_;
+
+    /** @brief The cards in a scroll area for a short window, side by side or one under the other. */
+    QScrollArea* stageScroll_ = nullptr;
+    QBoxLayout* cardsRow_ = nullptr;
+
+    /** @brief The servers folded away: the button that opens them, and the shade behind them while open. */
+    QToolButton* serversButton_ = nullptr;
+    synapsys::ui::PageShade* shade_ = nullptr;
+    bool serversFolded_ = false;
+    bool serversOpen_ = false;
 };

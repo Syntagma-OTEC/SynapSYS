@@ -197,6 +197,11 @@ private slots:
     void onUsersRosterChanged();
 
 private:
+    /** @brief Connects the composer notice's Unblock, once. */
+    void wireBlockNotice();
+
+    bool blockNoticeWired_ = false;
+
     /** @brief See setExportNoticeSender(). */
     std::function<bool(const QString&)> exportNoticeSender_;
 

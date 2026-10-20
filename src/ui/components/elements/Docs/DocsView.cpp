@@ -1,9 +1,11 @@
 #include "DocsView.h"
+#include "src/theme/DisplayPrefs.h"
 
 #include "DocsEditor.h"
 #include "DocsPageView.h"
 #include "src/theme/ThemeColors.h"
 #include "src/theme/WallpaperSurface.h"
+#include "src/ui/CurrentPageStack.h"
 #include "src/ui/PlainText.h"
 
 #include <QCoreApplication>
@@ -13,6 +15,7 @@
 #include <QLabel>
 #include <QPainter>
 #include <QPushButton>
+#include <QResizeEvent>
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QStackedWidget>
@@ -24,6 +27,11 @@
 #include <functional>
 
 namespace {
+    /** @brief The pages' column: its usual width, the narrower one, and the view's width it changes at. */
+    constexpr int kNavWidth = 210;
+    constexpr int kNavNarrowWidth = 150;
+    constexpr int kNarrowBelow = 600;
+
     QString text(const char* key) { return QCoreApplication::translate("DocsView", key); }
 
     constexpr int kIdRole = Qt::UserRole + 1;
@@ -44,7 +52,7 @@ namespace {
         using QStyledItemDelegate::QStyledItemDelegate;
 
         QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const override {
-            return QSize(QStyledItemDelegate::sizeHint(option, index).width(), kRowHeight);
+            return QSize(QStyledItemDelegate::sizeHint(option, index).width(), synapsys::theme::DisplayPrefs::textPx(kRowHeight));
         }
 
         void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override {
@@ -136,6 +144,20 @@ protected:
     }
 };
 
+QSize DocsView::minimumSizeHint() const {
+    // Asked for as if the column were narrow already: a window snapped smaller in one step gets all the way there.
+    const QSize laidOut = QWidget::minimumSizeHint();
+    return QSize(laidOut.width() - nav_->width() + kNavNarrowWidth, laidOut.height());
+}
+
+void DocsView::resizeEvent(QResizeEvent* event) {
+    QWidget::resizeEvent(event);
+
+    // Narrower only when the page beside it would be left too little room.
+    const int width = event->size().width() < kNarrowBelow ? kNavNarrowWidth : kNavWidth;
+    if (nav_->width() != width) nav_->setFixedWidth(width);
+}
+
 DocsView::DocsView(QWidget* parent) : QWidget(parent) {
     setObjectName(QStringLiteral("docsView"));
     setAttribute(Qt::WA_StyledBackground, true);
@@ -151,7 +173,8 @@ DocsView::DocsView(QWidget* parent) : QWidget(parent) {
     auto* nav = new QWidget(this);
     nav->setObjectName(QStringLiteral("docsNav"));
     nav->setAttribute(Qt::WA_StyledBackground, true);
-    nav->setFixedWidth(210);
+    nav->setFixedWidth(kNavWidth);
+    nav_ = nav;
 
     auto* navColumn = new QVBoxLayout(nav);
     navColumn->setContentsMargins(8, 12, 8, 12);
@@ -180,7 +203,8 @@ DocsView::DocsView(QWidget* parent) : QWidget(parent) {
     row->addWidget(nav);
 
     // The page: read, written, or what stands in for it.
-    pages_ = new QStackedWidget(this);
+    // As tall as the page it shows: the editor nobody has open asks nothing of the window.
+    pages_ = new synapsys::ui::CurrentPageStack(this);
     pages_->setObjectName(QStringLiteral("docsPages"));
 
     pageScroll_ = new QScrollArea(pages_);

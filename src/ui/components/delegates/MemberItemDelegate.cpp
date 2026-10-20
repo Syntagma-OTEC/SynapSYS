@@ -1,4 +1,6 @@
 #include "MemberItemDelegate.h"
+#include "src/ui/components/elements/MemberCard/RolePill.h"
+#include "src/theme/DisplayPrefs.h"
 
 #include "src/ui/components/models/AdminUserModel.h"
 #include "src/utils/AvatarCache.h"
@@ -14,28 +16,10 @@
 namespace {
     constexpr int kRowHeight = 52;
     constexpr int kAvatar    = 32;
-
-    QColor mix(const QColor& a, const QColor& b, float t) {
-        return QColor::fromRgbF(a.redF() * (1 - t) + b.redF() * t, a.greenF() * (1 - t) + b.greenF() * t,
-                                a.blueF() * (1 - t) + b.blueF() * t);
-    }
 }
 
 MemberItemDelegate::MemberItemDelegate(qint64 currentUserId, QObject* parent)
     : QStyledItemDelegate(parent), currentUserId_(currentUserId) {}
-
-MemberItemDelegate::Pill MemberItemDelegate::pillFor(const QColor& roleColour, const QPalette& palette) {
-    const QColor text = palette.text().color();
-    // A coloured role in its own colour, one without in a quiet wash of the text colour.
-    const bool plain = !roleColour.isValid();
-    const QColor base = plain ? text : roleColour;
-
-    Pill p;
-    p.fill = base;
-    p.fill.setAlpha(plain ? 26 : 56);
-    p.text = plain ? mix(text, palette.base().color(), 0.3f) : mix(text, base, 0.5f);
-    return p;
-}
 
 QString MemberItemDelegate::roleName(const synapsys::model::RoleDef& role) {
     if (role.isEveryone()) return QCoreApplication::translate("MemberItemDelegate", "label.roleMember");
@@ -85,7 +69,7 @@ QPixmap MemberItemDelegate::avatarFor(const QString& username, const QString& av
 }
 
 QSize MemberItemDelegate::sizeHint(const QStyleOptionViewItem& option, const QModelIndex&) const {
-    return QSize(option.rect.width(), kRowHeight);
+    return QSize(option.rect.width(), synapsys::theme::DisplayPrefs::textPx(kRowHeight));
 }
 
 void MemberItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const {
@@ -136,10 +120,11 @@ void MemberItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& op
     const QFontMetrics sfm(small);
     const int youWidth = self ? sfm.horizontalAdvance(tr("label.you")) + 6 : 0;
 
+    // The role as a member card shows it: a dot of its colour and its name on a quiet chip.
     QFont pillFont = option.font;
-    pillFont.setPointSizeF(std::max(7.0, option.font.pointSizeF() - 1.5));
-    pillFont.setBold(true);
-    const QFontMetrics pfm(pillFont);
+    pillFont.setBold(false);
+    pillFont.setPixelSize(synapsys::theme::DisplayPrefs::textPx(12));
+    pillFont.setWeight(QFont::Medium);
     QString pillText = index.data(AdminUserModel::TopRoleNameRole).toString();
     if (pillText == QLatin1String("@everyone")) pillText = QCoreApplication::translate("MemberItemDelegate", "label.roleMember");
 
@@ -148,19 +133,13 @@ void MemberItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& op
     // the name gives up anything.
     // A pixel or two over the advance: text measured to the exact width can still be cut.
     const int gap = 8;
-    const int pillFull = pfm.horizontalAdvance(pillText) + 18;
-    const int pillLeast = std::min(pillFull, pfm.horizontalAdvance(pillText.left(1) + QChar(0x2026)) + 18);
+    const QSize chip = RolePill::chipSize(pillText, pillFont);
+    const int pillFull = chip.width();
+    const int pillLeast = std::min(pillFull, RolePill::chipSize(pillText.left(1) + QChar(0x2026), pillFont).width());
     const int pillW = std::clamp(room - gap - nfm.horizontalAdvance(name) - youWidth, pillLeast, pillFull);
-    const int pillH = pfm.height() + 4;
+    const int pillH = chip.height();
     const QRect pill(row.right() - 10 - pillW, row.center().y() - pillH / 2, pillW, pillH);
-    const Pill colours = pillFor(roleColour, pal);
-
-    painter->setPen(Qt::NoPen);
-    painter->setBrush(colours.fill);
-    painter->drawRoundedRect(pill, pillH / 2.0, pillH / 2.0);
-    painter->setFont(pillFont);
-    painter->setPen(colours.text);
-    painter->drawText(pill, Qt::AlignCenter, pfm.elidedText(pillText, Qt::ElideRight, pillW - 16));
+    RolePill::paintChip(painter, pill, pillText, roleColour, pillFont, text);
 
     // A time-out in force: an amber clock before the pill, and the status says so.
     const bool timedOut = !banned && index.data(AdminUserModel::TimedOutUntilRole).toLongLong() > QDateTime::currentMSecsSinceEpoch();

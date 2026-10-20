@@ -125,6 +125,19 @@ public:
         ++settingsGeneration_;   // its opening post is a message under a title, not a post's card
     }
 
+    /**
+     * @brief Lays messages out compactly: no pictures, the time in a column, the name beside the first line.
+     *
+     * Every message shows its time and name; nothing follows on from the one above.
+     * Pictures, files, previews and cards stay under the line, lined up with the text.
+     */
+    void setCompact(bool compact) {
+        if (compact == compact_) return;
+        compact_ = compact;
+        ++settingsGeneration_;
+        m_layoutCache.clear();   // the first lines move aside for the names
+    }
+
     /** @brief The reply that solved the forum post shown; empty while it is open. */
     void setForumSolution(const QString& messageId) { forumSolutionId_ = messageId; }
 
@@ -175,6 +188,27 @@ public:
         threadInfo_ = std::move(provider);
         ++settingsGeneration_;   // a post's foot says how many have commented
     }
+
+    /** @brief What a forward's box says of where it came from, as the controller can tell. */
+    struct ForwardSource {
+        QString place;          ///< "#channel", "#channel › thread", "a direct message", or "a channel" for one not seen.
+        QString author;         ///< Who wrote it.
+        bool    opens = false;  ///< Whether "Go to the message" leads anywhere for this account.
+    };
+
+    /**
+     * @brief Where a forward's box learns what to say.
+     * @param describe Given a row's UiMessageModel::ForwardRole.
+     */
+    void setForwardDescriber(std::function<ForwardSource(const QVariantMap&)> describe) {
+        forwardDescriber_ = std::move(describe);
+    }
+
+    /**
+     * @brief Which messages this account saved, for the mark beside their time.
+     * @param isSaved Given a row's message id.
+     */
+    void setSavedTest(std::function<bool(const QString& messageId)> isSaved) { isSaved_ = std::move(isSaved); }
 
     /**
      * @brief The welcome over the first message, once the channel's history starts there.
@@ -295,6 +329,22 @@ public:
      */
     QModelIndex hoveredIndex() const {return hoveredIndex_;}
 
+    /** @return How far the hover bar reaches above its message: half its height, so it sits on the message's top edge. */
+    static int hoverBarReach();
+
+    /**
+     * @return Where the hover bar of the row at @p row lies, in viewport coordinates; empty unless
+     *         that row is hovered and its bar shows. Part of it lies above the row.
+     */
+    QRect hoverBarRect(const QRect& row, const QModelIndex& index) const;
+
+    /**
+     * @brief Draws the hovered row's bar. The list calls it after drawing its rows, so the bar
+     *        lies over the row above, which is drawn first.
+     * @param row The row's option, its rect the row's in viewport coordinates.
+     */
+    void paintHoverBar(QPainter* painter, const QStyleOptionViewItem& row, const QModelIndex& index) const;
+
     /**
      * @brief Whether the pointer is over something in a message that reacts to a click.
      * @param itemRect The row's rectangle.
@@ -361,6 +411,12 @@ public:
     void replyPreviewClicked(const QModelIndex& index);
 
     /**
+     * @brief A forward's "Go to the message" was clicked.
+     * @param source Its UiMessageModel::ForwardRole.
+     */
+    void forwardSourceClicked(const QVariantMap& source);
+
+    /**
      * @brief "Dismiss" on an answer only this user sees was clicked.
      * @param messageId Its local id.
      */
@@ -391,6 +447,12 @@ public:
      * @param messageId The message it says was pinned.
      */
     void noticeClicked(const QString& messageId);
+
+    /**
+     * @brief Show or Hide on the placeholder of messages from someone blocked was clicked.
+     * @param index A row of the run.
+     */
+    void blockedRunToggled(const QModelIndex& index);
 
     /**
      * @brief The chip of the thread a message started was clicked.
@@ -539,6 +601,27 @@ private:
      */
     int availableContentWidth(const QRect& rect, const QModelIndex& index) const;
 
+    /** @return Where a message's text starts across: after the picture, or in compact after the time. */
+    int textColumnX(const QRect& rect) const;
+
+    /** @return How wide compact's time column is, in the small font. */
+    int compactTimeWidth() const;
+
+    /** @return How far the first line starts after the name in compact: the name, its badge and marks. */
+    int compactLead(const QModelIndex& index, const QFont& font) const;
+
+    /** @return Whether a compact message's first block may start beside its name: a plain paragraph. */
+    static bool leadsBesideName(const QTextDocument* doc, const QModelIndex& index);
+
+    /** @return Whether a compact message's first line sits beside its name: a laid-out lead for it. */
+    bool leadsInline(const QModelIndex& index) const;
+
+    /** @return Where the name's baseline is, in cozy or compact. */
+    int headerBaseline(const QStyleOptionViewItem& option, const QModelIndex& index) const;
+
+    /** @return The small font of times and marks, 10 pt beside the 12 pt text at any text size. */
+    static QFont smallFontFor(const QFont& font);
+
     /**
      * @brief The font one row's content is drawn in.
      * @param option Style options for the row.
@@ -632,6 +715,21 @@ private:
      * @return The height, 0 if the row has none of them.
      */
     int bandsAboveHeight(const QModelIndex& index) const;
+
+    /** @return How a row stands with blocked people, from UiMessageModel::BlockedRole. */
+    static int blockedState(const QModelIndex& index);
+
+    /** @return The height of the placeholder over a run of blocked messages; 0 for a row without one. */
+    int blockedBandHeight(const QModelIndex& index) const;
+
+    /** @return Where the placeholder of a run of blocked messages lies in the row at @p row; empty without one. */
+    QRect blockedBandRect(const QRect& row, const QModelIndex& index) const;
+
+    /** @return Where Show or Hide lies on the placeholder @p band. */
+    QRect blockedButtonRect(const QRect& band) const;
+
+    /** @brief Draws the placeholder: how many messages are hidden, and Show or Hide. */
+    void paintBlockedBand(QPainter* painter, const QRect& band, const QModelIndex& index) const;
 
     /**
      * @brief Whether the welcome is painted above a row.
@@ -927,8 +1025,31 @@ private:
     QVector<ReactionChip> placeReactionChips(const QModelIndex& index, const QFont& font, int left, int top, int right,
                                              int* bottom) const;
 
-    /** @brief Where the last of a message's content ends: text, pictures, files and preview. */
+    /** @brief Where the last of a message's content ends: text, pictures, files and preview, and a forward's box round them. */
     int contentBottom(const QStyleOptionViewItem& option, const QModelIndex& index, const CachedLayout* layout) const;
+
+    /** @brief How much a forward's box adds over and under its copy; both 0 for any other message. */
+    struct ForwardFrame { int head = 0; int foot = 0; };
+    ForwardFrame forwardFrame(const QModelIndex& index, const QFont& font) const;
+
+    /** @return Whether a row is drawn as a forward, in a box under where it came from. */
+    static bool isForwardBox(const QModelIndex& index);
+
+    /** @brief The box of a forward, on the row; null for any other message. */
+    QRect forwardBox(const QStyleOptionViewItem& option, const QModelIndex& index, const CachedLayout* layout) const;
+
+    /** @brief Where a forward's "Go to the message" is on screen; null when it has none or leads nowhere. */
+    QRect forwardLinkOnScreen(const QRect& itemRect, const QModelIndex& index) const;
+
+    /** @brief Paints a forward's box, the line saying where it came from, and its link. */
+    void paintForwardBox(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index,
+                         const CachedLayout* layout) const;
+
+    /** @brief The mark of a saved message: beside its time, or in the time's column of one that follows on. */
+    void paintSavedMark(QPainter* painter, const QPoint& at, int size) const;
+
+    std::function<ForwardSource(const QVariantMap&)> forwardDescriber_;
+    std::function<bool(const QString&)> isSaved_;
 
     /** @brief Paints a message's reactions. */
     void paintReactions(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index,
@@ -1287,6 +1408,8 @@ private:
         QString body;                   ///< The words, the very string, so no other row's can pass for them.
         bool deleted = false;
         bool everyone = false;          ///< MentionEveryoneRole.
+        bool compact = false;           ///< Built for compact density.
+        int lead = 0;                   ///< How far its first line starts after the name in compact; 0 when the name has a line of its own.
         quint64 names = 0;              ///< UiMessageModel::textGeneration(), for words that name anyone by id; else 0.
         int catalog = 0;                ///< ExpressionCatalog::generation(), for words with the server's emoji; else 0.
         quint64 settings = 0;           ///< settingsGeneration_, for a deleted message's label; else 0.
@@ -1312,6 +1435,9 @@ private:
 
     /** @brief Changes with what every row's measures depend on that is set on the delegate. */
     quint64 settingsGeneration_ = 1;
+
+    /** @brief Compact density, set by setCompact(). */
+    bool compact_ = false;
 
     /** @brief Changes as the server's emoji and stickers get their pictures. */
     quint64 picturesArrived_ = 0;

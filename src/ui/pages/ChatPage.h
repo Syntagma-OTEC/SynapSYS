@@ -9,7 +9,8 @@
  * naming it: the messages and the composer, or what a channel of another
  * kind shows; on the right the members. The page lays all of that out; what
  * any of it does is the controllers', which reach the widgets through
- * form().
+ * form(). How wide the side columns are, and when they fold away for a
+ * narrow window, is ChatColumns'.
  */
 
 #pragma once
@@ -19,15 +20,20 @@
 #include <QWidget>
 
 class ChannelBar;
+class ChannelTreeView;
 class CommandForm;
 class NoticeBar;
 class ChannelPlaceholder;
+class QFrame;
 class QHBoxLayout;
 class SearchPanel;
+class InboxPanel;
+class PanelButton;
 class QStackedWidget;
 class QToolButton;
 class SelfPanel;
 class ServerHeader;
+class ChannelTreeView;
 class SidebarSwitch;
 class ThreadPanel;
 class DocsView;
@@ -39,6 +45,8 @@ class ForumView;
 class RulesView;
 
 namespace synapsys::ui {
+    class ChatColumn;
+    class ChatColumns;
     class ComposerNotice;
     enum class ModerationTone;
 }
@@ -69,6 +77,9 @@ public:
     /** @return The server's name and settings, at the top of the left column. */
     ServerHeader* serverHeader() const { return serverHeader_; }
 
+    /** @return The favourite channels, above the channel list; hidden while there are none. */
+    ChannelTreeView* favouritesTree() const { return favouritesTree_; }
+
     /** @return The tabs choosing channels or conversations. */
     SidebarSwitch* sidebarSwitch() const { return sidebarSwitch_; }
 
@@ -86,10 +97,14 @@ public:
 
     /**
      * @brief Puts a notice where the composer is: why it is closed, and until when.
-     * @param tone Locked or TimedOut.
+     * @param tone Locked, TimedOut, Blocking or BlockedBy.
      * @param text Plain text.
+     * @param action A button's words, such as Unblock; none when empty.
      */
-    void setComposerNotice(synapsys::ui::ModerationTone tone, const QString& text);
+    void setComposerNotice(synapsys::ui::ModerationTone tone, const QString& text, const QString& action = QString());
+
+    /** @return The notice in the composer's place, for its button's clicks. */
+    synapsys::ui::ComposerNotice* composerNotice() const { return composerNotice_; }
 
     /** @brief The composer back in place of the notice. */
     void clearComposerNotice();
@@ -166,6 +181,18 @@ public:
     /** @return Whether the search is shown instead of the members list. */
     bool isSearchShown() const;
 
+    /** @return The control over the members list that opens the inbox; it carries how many pings are new. */
+    PanelButton* inboxButton() const { return inboxButton_; }
+
+    /** @return The inbox, in the members list's place while it is open. */
+    InboxPanel* inboxPanel() const { return inboxPanel_; }
+
+    /** @brief Shows the inbox where the members list is, or what was there again. */
+    void showInbox(bool shown);
+
+    /** @return Whether the inbox is shown instead of the members list. */
+    bool isInboxShown() const;
+
     /** @return The control over the members list that lists the open channel's threads. */
     QToolButton* threadsButton() const { return threadsButton_; }
 
@@ -194,6 +221,12 @@ public:
     /** @return The card holding the controls, what their popups hang from. */
     QWidget* controls() const { return controls_; }
 
+    /** @return The side columns: their widths, and whether they are folded away. */
+    synapsys::ui::ChatColumns* columns() const { return columns_; }
+
+    /** @brief Says whether any channel has something unread, for the dot on the folded channels' button. */
+    void setChannelsUnread(bool unread);
+
 protected:
     /** @brief Re-reads the form's text after a language switch. */
     void changeEvent(QEvent* event) override;
@@ -220,10 +253,28 @@ private:
     /** @brief Lines up the bars across the top: the server's header grows with its message, the others keep to one line. */
     void alignHeaders();
 
+    /** @brief Puts the side columns in the row, with the edges that resize them and the buttons that open them folded. */
+    void buildColumns();
+
+    /** @brief Shows the bar's buttons for the columns that are folded. */
+    void showFoldButtons(bool left, bool right);
+
+    /** @brief The dot on the channels' button: something unread in a channel or a conversation. */
+    void refreshUnreadMark();
+
     Ui::ChatPage* ui_;
+    synapsys::ui::ChatColumn*  leftColumn_  = nullptr;
+    synapsys::ui::ChatColumn*  rightColumn_ = nullptr;
+    synapsys::ui::ChatColumns* columns_     = nullptr;
+    bool            channelsUnread_ = false;
+    int             conversationsUnread_ = 0;
     ServerHeader*   serverHeader_  = nullptr;
     SidebarSwitch*  sidebarSwitch_ = nullptr;
     QStackedWidget* sidebarPages_  = nullptr;
+
+    /** @brief The favourites above the channel list, one page of sidebarPages_ with it. */
+    QFrame* channelsPage_ = nullptr;
+    ChannelTreeView* favouritesTree_ = nullptr;
     SelfPanel*      selfPanel_     = nullptr;
     QWidget*        controls_      = nullptr;
     QHBoxLayout*    controlsRow_   = nullptr;
@@ -232,6 +283,8 @@ private:
     QToolButton*    threadsButton_ = nullptr;
     QStackedWidget* rightPages_    = nullptr;
     SearchPanel*    searchPanel_   = nullptr;
+    PanelButton*    inboxButton_   = nullptr;
+    InboxPanel*     inboxPanel_    = nullptr;
     ThreadPanel*    threadPanel_   = nullptr;
     bool            threadShown_   = false;
     bool            threadInMiddle_ = false;

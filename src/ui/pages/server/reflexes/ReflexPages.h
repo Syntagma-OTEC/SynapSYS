@@ -18,6 +18,7 @@
 
 #include <functional>
 
+class QBoxLayout;
 class QComboBox;
 class QLabel;
 class QLineEdit;
@@ -186,7 +187,24 @@ namespace synapsys::ui::reflexes {
         /** @brief Enter changes and Delete resets the row picked; the pointer leaving unlights its buttons. */
         bool eventFilter(QObject* watched, QEvent* event) override;
 
+        /** @brief The list over the value picked, and the search under its name, when narrow. */
+        void resizeEvent(QResizeEvent* event) override;
+
+    public:
+        /** @return No wider than it gets with its parts one under another, so a narrow window gets it there. */
+        QSize minimumSizeHint() const override;
+
+    protected:
+
     private:
+        /** @brief Side by side, or one under the other, for the width there is. */
+        void fitToWidth();
+
+        QBoxLayout* topRow_ = nullptr;
+        QBoxLayout* bodyRow_ = nullptr;
+        QBoxLayout* headRow_ = nullptr;
+        QWidget* listBox_ = nullptr;
+        bool narrow_ = false;
 
         QPointer<synapsys::controller::ReflexController> controller_;
         Names names_;

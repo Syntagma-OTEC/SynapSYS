@@ -15,10 +15,12 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QObject>
+#include <QPointer>
 #include <QVector>
 
-namespace synapsys::network { class SocketManager; }
+namespace synapsys::network { class AttachmentTransfer; class SocketManager; }
 namespace synapsys::session { class ClientSession; }
+namespace synapsys::ui { class IUserPrompts; }
 
 namespace synapsys::controller {
 
@@ -55,6 +57,27 @@ namespace synapsys::controller {
 
         /** @brief Pauses every reflex at once, or lets them run again. */
         void setPausedAll(bool paused);
+
+        // --- Pictures and videos a post shows ---
+
+        /**
+         * @brief Where the editor uploads a post's pictures and videos, and how it tells the user what it refused.
+         * @param transfer The uploads; it outlives nothing here, so it is watched.
+         * @param prompts Messages to the user.
+         */
+        void setMediaUploads(synapsys::network::AttachmentTransfer* transfer, synapsys::ui::IUserPrompts* prompts);
+
+        /** @brief How large a file the server takes, as it said at login. */
+        void setMaxFileBytes(qint64 bytes) { maxFileBytes_ = bytes; }
+
+        /** @return Where uploads go; null before setMediaUploads(), or once it is gone. */
+        synapsys::network::AttachmentTransfer* attachmentTransfer() const;
+
+        /** @return How the user is told; null before setMediaUploads(). */
+        synapsys::ui::IUserPrompts* prompts() const { return prompts_; }
+
+        /** @return The largest file the server takes; 0 until it has said. */
+        qint64 maxFileBytes() const { return maxFileBytes_; }
 
         // --- Commands and actions, for anyone ---
 
@@ -194,6 +217,10 @@ namespace synapsys::controller {
         void formAnswered(const QString& runId, const QString& error);
 
     private:
+        QPointer<synapsys::network::AttachmentTransfer> transfer_;
+        synapsys::ui::IUserPrompts* prompts_ = nullptr;
+        qint64 maxFileBytes_ = 0;
+
         void handleFrame(quint32 magic, const QJsonObject& obj);
         void send(quint32 magic, const QJsonObject& request);
 

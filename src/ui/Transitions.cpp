@@ -1,4 +1,5 @@
 #include "Transitions.h"
+#include "src/theme/DisplayPrefs.h"
 
 #include <QGraphicsOpacityEffect>
 #include <QLabel>
@@ -8,7 +9,9 @@
 namespace synapsys::ui {
 
     CrossFade::CrossFade(QWidget* host, int ms) : host_(host), ms_(ms) {
-        if (host && host->isVisible() && !host->size().isEmpty() && ms > 0) before_ = host->grab();
+        // With reduce motion on, the new page is simply there.
+        if (synapsys::theme::DisplayPrefs::instance().reduceMotion()) ms_ = 0;
+        if (host && host->isVisible() && !host->size().isEmpty() && ms_ > 0) before_ = host->grab();
     }
 
     CrossFade::~CrossFade() {

@@ -274,15 +274,15 @@ namespace {
 
     const QHash<QString, CategoryLook> &categoryLooks() {
         static const QHash<QString, CategoryLook> looks = {
-            { QStringLiteral("Smileys & Emotion"), { QT_TRANSLATE_NOOP("EmojiPicker", "category.smileys"),    ":/icons/assets/emoji.svg" } },
-            { QStringLiteral("People & Body"),     { QT_TRANSLATE_NOOP("EmojiPicker", "category.people"),     ":/icons/assets/emoji-categories/people.svg" } },
-            { QStringLiteral("Animals & Nature"),  { QT_TRANSLATE_NOOP("EmojiPicker", "category.nature"),     ":/icons/assets/emoji-categories/nature.svg" } },
-            { QStringLiteral("Food & Drink"),      { QT_TRANSLATE_NOOP("EmojiPicker", "category.food"),       ":/icons/assets/emoji-categories/food.svg" } },
-            { QStringLiteral("Travel & Places"),   { QT_TRANSLATE_NOOP("EmojiPicker", "category.travel"),     ":/icons/assets/emoji-categories/travel.svg" } },
-            { QStringLiteral("Activities"),        { QT_TRANSLATE_NOOP("EmojiPicker", "category.activities"), ":/icons/assets/emoji-categories/activities.svg" } },
-            { QStringLiteral("Objects"),           { QT_TRANSLATE_NOOP("EmojiPicker", "category.objects"),    ":/icons/assets/emoji-categories/objects.svg" } },
-            { QStringLiteral("Symbols"),           { QT_TRANSLATE_NOOP("EmojiPicker", "category.symbols"),    ":/icons/assets/emoji-categories/symbols.svg" } },
-            { QStringLiteral("Flags"),             { QT_TRANSLATE_NOOP("EmojiPicker", "category.flags"),      ":/icons/assets/emoji-categories/flags.svg" } },
+            { QStringLiteral("Smileys & Emotion"), { QT_TRANSLATE_NOOP("EmojiPicker", "category.smileys"),    ":/icons/assets/icons/react.svg" } },
+            { QStringLiteral("People & Body"),     { QT_TRANSLATE_NOOP("EmojiPicker", "category.people"),     ":/icons/assets/icons/emoji-categories/people.svg" } },
+            { QStringLiteral("Animals & Nature"),  { QT_TRANSLATE_NOOP("EmojiPicker", "category.nature"),     ":/icons/assets/icons/emoji-categories/nature.svg" } },
+            { QStringLiteral("Food & Drink"),      { QT_TRANSLATE_NOOP("EmojiPicker", "category.food"),       ":/icons/assets/icons/emoji-categories/food.svg" } },
+            { QStringLiteral("Travel & Places"),   { QT_TRANSLATE_NOOP("EmojiPicker", "category.travel"),     ":/icons/assets/icons/emoji-categories/travel.svg" } },
+            { QStringLiteral("Activities"),        { QT_TRANSLATE_NOOP("EmojiPicker", "category.activities"), ":/icons/assets/icons/emoji-categories/activities.svg" } },
+            { QStringLiteral("Objects"),           { QT_TRANSLATE_NOOP("EmojiPicker", "category.objects"),    ":/icons/assets/icons/emoji-categories/objects.svg" } },
+            { QStringLiteral("Symbols"),           { QT_TRANSLATE_NOOP("EmojiPicker", "category.symbols"),    ":/icons/assets/icons/emoji-categories/symbols.svg" } },
+            { QStringLiteral("Flags"),             { QT_TRANSLATE_NOOP("EmojiPicker", "category.flags"),      ":/icons/assets/icons/emoji-categories/flags.svg" } },
         };
         return looks;
     }
@@ -297,7 +297,7 @@ QString EmojiPicker::categoryTitle(const QString &category) {
 QString EmojiPicker::categoryIcon(const QString &category) {
     // A group the dataset adds later is shown by the smiley until it has its own.
     const auto it = categoryLooks().constFind(category);
-    return QLatin1String(it == categoryLooks().constEnd() ? ":/icons/assets/emoji.svg" : it->icon);
+    return QLatin1String(it == categoryLooks().constEnd() ? ":/icons/assets/icons/react.svg" : it->icon);
 }
 
 void EmojiPicker::changeEvent(QEvent *event) {

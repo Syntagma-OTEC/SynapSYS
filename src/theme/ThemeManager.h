@@ -96,6 +96,39 @@ namespace synapsys::theme {
         QString currentThemeId() const { return currentThemeId_; }
 
         /**
+         * @brief Scales a stylesheet's text sizes, and the heights held for text, to a text size.
+         * @param qss The rendered stylesheet.
+         * @param percent The text size; 100 leaves it as it is.
+         * @return The stylesheet with every font-size, height, min-height and max-height in px scaled.
+         */
+        static QString scaleTextSizes(const QString& qss, int percent);
+
+        /**
+         * @brief Resizes every font for a new text size: the app's, the stylesheet's, and those set by hand.
+         *
+         * Follows DisplayPrefs::textScaleChanged from initialize() on.
+         */
+        void applyTextScale(int percent);
+
+        /**
+         * @brief Hover and selection colours as a tint over whatever lies under them, while a wallpaper shows.
+         *
+         * Over a see-through panel a solid hover colour reads as a patch of the panel's own colour; a tint
+         * keeps the wallpaper showing through it. Without a wallpaper the colours are the theme's own.
+         *
+         * @param seeThrough Whether a wallpaper shows.
+         */
+        void setSeeThrough(bool seeThrough);
+
+        /**
+         * @brief The tint that turns one colour into another when laid over it: white to lighten, black to darken.
+         * @param over The colour it is laid over.
+         * @param target The colour it should make there.
+         * @return The tint, as an rgba() the stylesheet takes.
+         */
+        static QString tintBetween(const QColor& over, const QColor& target);
+
+        /**
          * @brief Where user-defined themes are read from.
          * @return Absolute path to the user themes directory.
          */
@@ -147,8 +180,14 @@ namespace synapsys::theme {
         /** @brief The bundled dark palette, used for any role a theme omits. */
         QHash<QString, QString> fallbackPalette_;
 
+        /** @brief See setSeeThrough(). */
+        bool seeThrough_ = false;
+
         /** @brief Identifier of the theme currently applied. */
         QString currentThemeId_;
+
+        /** @brief The text size the fonts are at now, in percent. */
+        int textScale_ = 100;
 
         /** @brief Adds the themes shipped in resources.qrc to @ref themes_. */
         void registerBuiltInThemes();

@@ -1,5 +1,7 @@
 #include "PinsPanel.h"
+#include "src/theme/DisplayPrefs.h"
 
+#include "src/ui/PopupArea.h"
 #include "src/theme/ThemeColors.h"
 #include "src/utils/DateTimeFormat.h"
 
@@ -42,7 +44,7 @@ public:
     explicit PinRowDelegate(PinsPanel* panel) : QStyledItemDelegate(panel), panel_(panel) {}
 
     QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex&) const override {
-        return QSize(option.rect.width(), kRowHeight);
+        return QSize(option.rect.width(), synapsys::theme::DisplayPrefs::textPx(kRowHeight));
     }
 
     void paint(QPainter* p, const QStyleOptionViewItem& option, const QModelIndex& index) const override {
@@ -57,7 +59,7 @@ public:
         p->setRenderHint(QPainter::Antialiasing, true);
         if (hovered) {
             p->setPen(Qt::NoPen);
-            p->setBrush(colors.color(QStringLiteral("hover-surface")));
+            p->setBrush(colors.surface(QStringLiteral("hover-surface")));
             p->drawRoundedRect(QRectF(option.rect).adjusted(4, 2, -4, -2), 6, 6);
         }
 
@@ -230,7 +232,7 @@ PinsPanel::PinsPanel(QWidget* parent) : QFrame(parent) {
 
     // The next page once the end is near, one at a time.
     connect(list_->verticalScrollBar(), &QScrollBar::valueChanged, this, [this](int value) {
-        if (!more_ || loadingMore_ || value < list_->verticalScrollBar()->maximum() - kRowHeight) return;
+        if (!more_ || loadingMore_ || value < list_->verticalScrollBar()->maximum() - synapsys::theme::DisplayPrefs::textPx(kRowHeight)) return;
         loadingMore_ = true;
         emit moreWanted();
     });
@@ -305,7 +307,7 @@ void PinsPanel::refresh() {
     list_->setVisible(!pins_.isEmpty());
 
     // As tall as its rows, up to eight of them; the rest scroll.
-    list_->setFixedHeight(std::min<int>(int(pins_.size()), 8) * kRowHeight + 2);
+    list_->setFixedHeight(std::min<int>(int(pins_.size()), 8) * synapsys::theme::DisplayPrefs::textPx(kRowHeight) + 2);
     adjustSize();
 }
 
@@ -313,8 +315,10 @@ void PinsPanel::popUp(const QRect& anchor) {
     adjustSize();
     QPoint pos(anchor.right() - width(), anchor.bottom() + 6);
 
-    if (QScreen* screen = QGuiApplication::screenAt(anchor.center())) {
-        const QRect avail = screen->availableGeometry();
+    {
+        // Inside the window it opens over, and no larger than it.
+        const QRect avail = synapsys::ui::popupArea(this, anchor.center());
+        synapsys::ui::fitInto(this, avail);
         pos.setX(std::clamp(pos.x(), avail.left(), std::max(avail.left(), avail.right() - width())));
         pos.setY(std::clamp(pos.y(), avail.top(), std::max(avail.top(), avail.bottom() - height())));
     }
@@ -331,7 +335,7 @@ void PinsPanel::paintEvent(QPaintEvent* event) {
 
     QPainterPath card;
     card.addRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), kRadius, kRadius);
-    p.fillPath(card, colors.color(QStringLiteral("bg-panel")));
+    p.fillPath(card, colors.surface(QStringLiteral("bg-panel")));
     p.setPen(QPen(colors.color(QStringLiteral("border"))));
     p.drawPath(card);
 

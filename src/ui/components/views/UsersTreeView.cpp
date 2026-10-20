@@ -47,6 +47,12 @@ void UsersTreeView::setUsersModel(UsersTreeModel* model) {
     expandAll();
 }
 
+void UsersTreeView::setChosenUserId(quint64 userId) {
+    if (chosenUserId_ == userId) return;
+    chosenUserId_ = userId;
+    viewport()->update();
+}
+
 void UsersTreeView::changeEvent(QEvent* event) {
     QTreeView::changeEvent(event);
     if (event->type() == QEvent::LanguageChange && model_) model_->retranslate();

@@ -113,7 +113,7 @@ DynQTextEdit::DynQTextEdit(QWidget* parent)
     emojiButton->setIconSize(QSize(kGlyphSize, kGlyphSize));
     emojiButton->setFocusPolicy(Qt::NoFocus);
     emojiButton->setToolTip(tr("tooltip.emojiPicker"));
-    emojiButton->setIcon(glyphIcon(QStringLiteral(":/icons/assets/emoji.svg")));
+    emojiButton->setIcon(glyphIcon(QStringLiteral(":/icons/assets/icons/react.svg")));
 
     connect(emojiButton, &QPushButton::clicked, this, [this] {
         emit emojiButtonClicked(this);
@@ -130,7 +130,7 @@ DynQTextEdit::DynQTextEdit(QWidget* parent)
     attachButton_->setFixedSize(buttonSize, buttonSize);
     attachButton_->setIconSize(QSize(kGlyphSize, kGlyphSize));
     attachButton_->setStyleSheet(emojiButton->styleSheet().replace(QLatin1String("QPushButton"), QLatin1String("QToolButton")));
-    attachButton_->setIcon(glyphIcon(QStringLiteral(":/icons/assets/attach.svg")));
+    attachButton_->setIcon(glyphIcon(QStringLiteral(":/icons/assets/icons/attach.svg")));
 
     connect(attachButton_, &QToolButton::clicked, this, &DynQTextEdit::attachButtonClicked);
 
@@ -143,7 +143,7 @@ DynQTextEdit::DynQTextEdit(QWidget* parent)
     gifButton_->setCursor(Qt::PointingHandCursor);
     gifButton_->setToolTip(tr("tooltip.gifPicker"));
     gifButton_->setFixedSize(buttonSize + 4, buttonSize);
-    gifButton_->setIconSize(QSize(buttonSize, 20));
+    gifButton_->setIconSize(QSize(kGlyphSize, kGlyphSize));
     gifButton_->setStyleSheet(attachButton_->styleSheet());
     applyGifIcon();
 
@@ -263,9 +263,11 @@ QSize DynQTextEdit::sizeHint() const {
     // The banner is added to every bound, the floor included. Leaving it out of
     // the floor let the text area collapse to a fraction of a line while an edit
     // was in progress, which is the one time the box has the least room anyway.
+    // No width of its own: it takes what the row leaves it. Its current width here made the row
+    // squeeze the side columns to keep it, and kept the window from getting narrower.
     const int banner = overlayHeight();
     const int h = document()->size().height() + 12 + banner;
-    return QSize(width(), qBound(kCollapsedHeight + banner, h, 300 + banner));
+    return QSize(kMinimumWidth, qBound(kCollapsedHeight + banner, h, 300 + banner));
 }
 
 void DynQTextEdit::resizeEvent(QResizeEvent* e) {
@@ -706,33 +708,8 @@ QIcon DynQTextEdit::glyphIcon(const QString& resource) const {
 }
 
 void DynQTextEdit::applyGifIcon() {
-    const QSize size = gifButton_->iconSize();
-    const qreal ratio = devicePixelRatioF();
-    QPixmap pm(size * ratio);
-    pm.fill(Qt::transparent);
-    pm.setDevicePixelRatio(ratio);
-
-    {
-        QPainter painter(&pm);
-        painter.setRenderHint(QPainter::Antialiasing, true);
-        QColor ink = palette().text().color();
-        ink.setAlpha(170);
-
-        // Solid, with the letters cut out, like the other glyphs beside it.
-        const QRectF badge = QRectF(0, 0, size.width(), size.height()).adjusted(2, 3, -2, -3);
-        painter.setPen(Qt::NoPen);
-        painter.setBrush(ink);
-        painter.drawRoundedRect(badge, 4, 4);
-
-        QFont f = font();
-        f.setBold(true);
-        f.setPixelSize(int(badge.height() * 0.66));
-        painter.setFont(f);
-        painter.setCompositionMode(QPainter::CompositionMode_Clear);
-        painter.setPen(Qt::black);
-        painter.drawText(badge, Qt::AlignCenter, QStringLiteral("GIF"));
-    }
-    gifButton_->setIcon(QIcon(pm));
+    // The letters, stroked like the other glyphs beside it.
+    gifButton_->setIcon(glyphIcon(QStringLiteral(":/icons/assets/icons/gif.svg")));
 }
 
 bool DynQTextEdit::canInsertFromMimeData(const QMimeData* source) const {
@@ -800,8 +777,8 @@ void DynQTextEdit::changeEvent(QEvent* e) {
     QTextEdit::changeEvent(e);
     if (e->type() == QEvent::PaletteChange || e->type() == QEvent::StyleChange) {
         applyHighlighterColours();
-        if (attachButton_) attachButton_->setIcon(glyphIcon(QStringLiteral(":/icons/assets/attach.svg")));
-        if (emojiButton) emojiButton->setIcon(glyphIcon(QStringLiteral(":/icons/assets/emoji.svg")));
+        if (attachButton_) attachButton_->setIcon(glyphIcon(QStringLiteral(":/icons/assets/icons/attach.svg")));
+        if (emojiButton) emojiButton->setIcon(glyphIcon(QStringLiteral(":/icons/assets/icons/react.svg")));
         if (gifButton_) applyGifIcon();
     }
 }
@@ -1018,7 +995,8 @@ void DynQTextEdit::hideMentionPopup() {
 }
 
 QSize DynQTextEdit::minimumSizeHint() const {
-    return sizeHint();
+    // Never its own width: that kept the window from ever getting narrower than it was.
+    return QSize(kMinimumWidth, sizeHint().height());
 }
 
 QTextCharFormat DynQTextEdit::normalCharFormat() const {

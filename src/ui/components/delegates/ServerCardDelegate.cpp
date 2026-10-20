@@ -1,4 +1,5 @@
 #include "ServerCardDelegate.h"
+#include "src/theme/DisplayPrefs.h"
 #include "src/ui/components/models/ServerListModel.h"
 #include "src/utils/AvatarCache.h"
 #include <QPainter>
@@ -28,6 +29,8 @@ namespace {
 }
 
 void ServerCardDelegate::paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const {
+    // With reduce motion on, only the row under the pointer moves.
+    const synapsys::theme::DisplayPrefs::Play play(option.state & QStyle::State_MouseOver);
     painter->save();
     painter->setRenderHint(QPainter::Antialiasing, true);
     painter->setRenderHint(QPainter::SmoothPixmapTransform, true);
@@ -108,5 +111,5 @@ void ServerCardDelegate::paint(QPainter* painter, const QStyleOptionViewItem& op
 
 QSize ServerCardDelegate::sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const {
     Q_UNUSED(index);
-    return QSize(option.rect.width(), 56);
+    return QSize(option.rect.width(), synapsys::theme::DisplayPrefs::textPx(56));
 }

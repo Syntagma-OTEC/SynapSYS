@@ -91,9 +91,10 @@ namespace synapsys::utils {
          * @param a The image.
          * @param size The size it is drawn at, in logical pixels.
          * @param dm Whether it is in a DM, which decides where it is kept.
+         * @param still Its first frame only, as a thumbnail wants: an animation is never started for it.
          * @return The frame.
          */
-        Frame frameFor(const Attachment& a, const QSize& size, bool dm);
+        Frame frameFor(const Attachment& a, const QSize& size, bool dm, bool still = false);
 
         /**
          * @brief The whole file, for viewing at full size or saving.

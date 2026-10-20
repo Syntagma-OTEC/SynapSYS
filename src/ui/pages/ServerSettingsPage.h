@@ -147,6 +147,16 @@ private:
 
     /** @brief The heading and sections of the list, by number. */
     int heading_         = -1;
+
+    /** @brief The headings the sections are grouped under. */
+    int peopleHeading_     = -1;
+    int channelsHeading_   = -1;
+    int automationHeading_ = -1;
+    int safetyHeading_     = -1;
+    int serverHeading_     = -1;
+
+    /** @brief Sets the line under the title of the sections that have no intro of their own. */
+    void refreshIntros();
     int channelsSection_ = -1;
     int rolesSection_    = -1;
     int membersSection_  = -1;

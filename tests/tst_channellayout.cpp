@@ -327,8 +327,10 @@ private slots:
         QCOMPARE(layout().last(), QString("Other:memes,doomed"));
 
         tree()->setCurrentIndex(channel(1, 1));
-        section_->findChild<QPushButton*>("btnEdit")->click();
-        QVERIFY(answer("renamed"));
+        auto* name = section_->findChild<QLineEdit*>("channelNameEdit");
+        QVERIFY(name);
+        name->selectAll();
+        QTest::keyClicks(name, "renamed");
         QCOMPARE(layout().last(), QString("Other:memes,renamed"));
 
         const QString doomed = working()->itemFromIndex(channel(1, 1))->data(PersistentIdRole).toString();

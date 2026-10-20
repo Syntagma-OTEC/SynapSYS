@@ -1,4 +1,5 @@
 #include "SelfPanel.h"
+#include "src/theme/DisplayPrefs.h"
 
 #include "src/model/User.h"
 #include "src/ui/components/delegates/MemberItemDelegate.h"
@@ -35,7 +36,7 @@ SelfPanel::SelfPanel(QWidget* parent) : QWidget(parent) {
     connect(&AvatarCache::instance(), &AvatarCache::avatarReady, this, [this](const QString&) { update(); });
     connect(&AvatarCache::instance(), &AvatarCache::framesAdvanced, this, qOverload<>(&QWidget::update));
 
-    settings_ = new PanelButton(QStringLiteral(":/icons/assets/settings.svg"), QStringLiteral("text-bright"), this);
+    settings_ = new PanelButton(QStringLiteral(":/icons/assets/icons/gear.svg"), QStringLiteral("text-bright"), this);
     settings_->setObjectName("selfPanelSettings");
     connect(settings_, &QToolButton::clicked, this, &SelfPanel::settingsRequested);
 
@@ -80,6 +81,8 @@ QSize SelfPanel::sizeHint() const {
 }
 
 void SelfPanel::paintEvent(QPaintEvent* event) {
+    // With reduce motion on, your picture moves while the pointer is over the panel.
+    const synapsys::theme::DisplayPrefs::Play play(hovered_);
     QWidget::paintEvent(event);
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing, true);

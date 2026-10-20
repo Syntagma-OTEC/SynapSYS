@@ -1,4 +1,5 @@
 #include "ExpressionCatalog.h"
+#include "src/theme/DisplayPrefs.h"
 
 #include "src/utils/AvatarCache.h"
 #include "src/utils/AvatarStore.h"
@@ -149,7 +150,8 @@ void ExpressionCatalog::picturesStored() {
 }
 
 QImage ExpressionCatalog::frameOf(const Expression& e) {
-    if (e.animated) {
+    // With reduce motion on, the first frame, unless what draws it is under the pointer.
+    if (e.animated && !synapsys::theme::DisplayPrefs::frozen()) {
         auto it = movies_.find(e.hash);
         if (it == movies_.end() && movies_.size() < kMaxMovies) {
             const QByteArray bytes = QByteArray::fromBase64(AvatarStore::instance().get(e.hash).toLatin1());

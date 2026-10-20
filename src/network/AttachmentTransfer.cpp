@@ -4,6 +4,7 @@
 #include "SecureProtocol.h"
 #include "src/utils/AppPaths.h"
 
+#include <QTimer>
 #include <QDir>
 #include <QRegularExpression>
 #include <QFile>
@@ -40,7 +41,7 @@ QString AttachmentTransfer::upload(const QByteArray& blob, const QString& toUser
 
     uploads_.insert(ref, u);
     uploadQueue_.append(ref);
-    startUploads();
+    startSoon();
     return ref;
 }
 
@@ -56,8 +57,13 @@ QString AttachmentTransfer::uploadFile(const QString& path, const QString& toUse
 
     uploads_.insert(ref, u);
     uploadQueue_.append(ref);
-    startUploads();
+    startSoon();
     return ref;
+}
+
+void AttachmentTransfer::startSoon() {
+    // Begun on the next pass, never inside upload(): a failure to send says so by the ref the caller has by then.
+    QTimer::singleShot(0, this, &AttachmentTransfer::startUploads);
 }
 
 void AttachmentTransfer::startUploads() {

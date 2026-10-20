@@ -208,7 +208,7 @@ void UsersTreeModel::updateCategoryLabel(QStandardItem* category) {
     const int count = category->rowCount();
     category->setText(count > 0
         // One call: a role named "%1" must not swallow the count.
-        ? QStringLiteral("%1 - %2").arg(baseLabel, QString::number(count))
+        ? QStringLiteral("%1 — %2").arg(baseLabel, QString::number(count))
         : baseLabel);
 }
 

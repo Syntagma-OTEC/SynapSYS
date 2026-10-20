@@ -241,6 +241,18 @@ Neue Identität: %3</translation>
             <source>messageBox.vaultTimeout.body</source>
             <translation>Dieses Gerät hat zu lange gebraucht, um zu öffnen, was es für deine Direktnachrichten aufbewahrt, daher wurdest du abgemeldet. Es ging nichts verloren. Bitte melde dich erneut an.</translation>
         </message>
+        <message>
+            <source>label.appScaleNotice</source>
+            <translation>App-Skalierung %1 %</translation>
+        </message>
+        <message>
+            <source>label.appScaleRestart</source>
+            <translation>Sie gilt nach einem Neustart.</translation>
+        </message>
+        <message>
+            <source>button.restartNow</source>
+            <translation>Jetzt neu starten</translation>
+        </message>
     </context>
     <context>
         <name>DateTimeFormat</name>
@@ -259,6 +271,46 @@ Neue Identität: %3</translation>
     </context>
     <context>
         <name>ChannelsSection</name>
+        <message>
+            <source>button.deleteCategory</source>
+            <translation>Kategorie löschen…</translation>
+        </message>
+        <message>
+            <source>label.deleteCategoryHint</source>
+            <translation>Löscht die Kategorie mit allen Kanälen darin endgültig.</translation>
+        </message>
+        <message>
+            <source>label.deleteCategory</source>
+            <translation>Kategorie löschen</translation>
+        </message>
+        <message>
+            <source>button.deleteChannel</source>
+            <translation>Kanal löschen…</translation>
+        </message>
+        <message>
+            <source>label.deleteChannelHint</source>
+            <translation>Löscht den Kanal mit allem darin endgültig.</translation>
+        </message>
+        <message>
+            <source>label.deleteChannel</source>
+            <translation>Kanal löschen</translation>
+        </message>
+        <message>
+            <source>label.dangerZone</source>
+            <translation>Gefahrenzone</translation>
+        </message>
+        <message>
+            <source>label.typeFixedNote</source>
+            <translation>Wird beim Erstellen des Kanals festgelegt.</translation>
+        </message>
+        <message>
+            <source>label.generalCard</source>
+            <translation>Allgemein</translation>
+        </message>
+        <message>
+            <source>label.treeNote</source>
+            <translation>Verschiebe das Ausgewählte mit den Pfeilen. Kanäle wandern dabei in die nächste Kategorie weiter.</translation>
+        </message>
         <message>
             <source>tooltip.moveChannelUp</source>
             <translation>Nach oben</translation>
@@ -281,11 +333,11 @@ Neue Identität: %3</translation>
         </message>
         <message>
             <source>label.addCategoryButton</source>
-            <translation>Kategorie hinzufügen</translation>
+            <translation>Neue Kategorie</translation>
         </message>
         <message>
             <source>label.addChannelButton</source>
-            <translation>Kanal hinzufügen</translation>
+            <translation>Neuer Kanal</translation>
         </message>
         <message>
             <source>label.categoryNameLabel</source>
@@ -296,14 +348,6 @@ Neue Identität: %3</translation>
             <translation>Bestätigen</translation>
         </message>
         <message>
-            <source>label.deleteButton</source>
-            <translation>Löschen</translation>
-        </message>
-        <message>
-            <source>label.editButton</source>
-            <translation>Bearbeiten</translation>
-        </message>
-        <message>
             <source>label.invalidTitle</source>
             <translation>Ungültig</translation>
         </message>
@@ -312,28 +356,12 @@ Neue Identität: %3</translation>
             <translation>Neue Kategorie</translation>
         </message>
         <message>
-            <source>label.newNameLabel</source>
-            <translation>Neuer Name:</translation>
-        </message>
-        <message>
-            <source>label.renameTitle</source>
-            <translation>Umbenennen</translation>
-        </message>
-        <message>
             <source>label.deleteChannelConfirmMsg</source>
             <translation>„%1“ löschen? Alle Nachrichten darin werden samt Anhängen mitgelöscht. Das lässt sich nicht rückgängig machen.</translation>
         </message>
         <message>
             <source>label.deleteCategoryConfirmMsg</source>
             <translation>„%1“ und alle Kanäle darin löschen? Alle ihre Nachrichten werden samt Anhängen mitgelöscht. Das lässt sich nicht rückgängig machen.</translation>
-        </message>
-        <message>
-            <source>button.saveChanges</source>
-            <translation>Änderungen speichern</translation>
-        </message>
-        <message>
-            <source>button.discardChanges</source>
-            <translation>Verwerfen</translation>
         </message>
         <message>
             <source>messageBox.channelSaveFailed.title</source>
@@ -461,6 +489,18 @@ Neue Identität: %3</translation>
         <message>
             <source>messageBox.exportNotTold.body</source>
             <translation>%1 konnte nicht mitgeteilt werden, dass die Unterhaltung gespeichert wurde, daher wurde die Datei wieder entfernt. Versuch es erneut, sobald die Unterhaltung verbunden ist.</translation>
+        </message>
+        <message>
+            <source>label.youBlockedPeer</source>
+            <translation>Du hast %1 blockiert. Entblocke die Person, um Nachrichten zu senden.</translation>
+        </message>
+        <message>
+            <source>label.peerBlockedYou</source>
+            <translation>Diese Person hat dich blockiert. Du kannst ihr keine Nachrichten senden.</translation>
+        </message>
+        <message>
+            <source>button.unblock</source>
+            <translation>Entblocken</translation>
         </message>
     </context>
     <context>
@@ -728,6 +768,130 @@ Es ist ein anderes Konto, mit eigenen Schlüsseln. Fahre nur fort, wenn du weiß
     <context>
         <name>UserSettingsPage</name>
         <message>
+            <source>label.groupRecoveryHint</source>
+            <translation>deine Wege zurück, falls du das Passwort vergisst</translation>
+        </message>
+        <message>
+            <source>label.backupCodesRow</source>
+            <translation>Backup-Codes</translation>
+        </message>
+        <message>
+            <source>label.recoveryPhraseRow</source>
+            <translation>Wiederherstellungsphrase</translation>
+        </message>
+        <message>
+            <source>label.groupDangerZone</source>
+            <translation>Gefahrenzone</translation>
+        </message>
+        <message>
+            <source>label.deleteAccountRow</source>
+            <translation>Konto löschen</translation>
+        </message>
+        <message>
+            <source>label.aboutName</source>
+            <translation>SynapSYS Client %1</translation>
+        </message>
+        <message>
+            <source>label.aboutTagline</source>
+            <translation>Selbst gehosteter verschlüsselter Chat · Protokoll %1</translation>
+        </message>
+        <message>
+            <source>label.aboutLicense</source>
+            <translation>Copyright © 2026 Syntagma. Freie Software unter der GNU Affero General Public License, Version 3 oder neuer, &lt;b&gt;OHNE GEWÄHRLEISTUNG&lt;/b&gt;, soweit gesetzlich zulässig. Die vollständige Lizenz liegt als LICENSE bei dieser Anwendung und ist auf &lt;a href="https://www.gnu.org/licenses/agpl-3.0.html"&gt;gnu.org&lt;/a&gt; zu finden.</translation>
+        </message>
+        <message>
+            <source>button.sourceCode</source>
+            <translation>Quellcode</translation>
+        </message>
+        <message>
+            <source>label.groupThirdParty</source>
+            <translation>Komponenten von Dritten</translation>
+        </message>
+        <message>
+            <source>label.groupThirdPartyHint</source>
+            <translation>vollständige Texte in THIRD_PARTY_LICENSES.md</translation>
+        </message>
+        <message>
+            <source>label.qtLicense</source>
+            <translation>LGPL v3, dynamisch gelinkt und austauschbar</translation>
+        </message>
+        <message>
+            <source>label.sodiumLicense</source>
+            <translation>ISC-Lizenz</translation>
+        </message>
+        <message>
+            <source>label.plexLicense</source>
+            <translation>SIL Open Font License 1.1</translation>
+        </message>
+        <message>
+            <source>label.notifyEnabledHint</source>
+            <translation>Erwähnungen, Direktnachrichten und Erinnerungen erscheinen in der Ecke des Bildschirms.</translation>
+        </message>
+        <message>
+            <source>label.notifyEveryoneHint</source>
+            <translation>Aus: nur Erwähnungen von dir und deinen Rollen.</translation>
+        </message>
+        <message>
+            <source>label.notifyDirectMessagesHint</source>
+            <translation>Nie mit dem Text: Direktnachrichten bleiben Ende-zu-Ende-verschlüsselt.</translation>
+        </message>
+        <message>
+            <source>label.notifyShowTextHint</source>
+            <translation>Aus: nur wer wo geschrieben hat, nichts vom Text.</translation>
+        </message>
+        <message>
+            <source>label.groupDateTimeHint</source>
+            <translation>auf diesem Gerät gespeichert</translation>
+        </message>
+        <message>
+            <source>label.languageHint</source>
+            <translation>Die Wörter der App; Nachrichten bleiben, wie sie geschrieben wurden.</translation>
+        </message>
+        <message>
+            <source>label.groupAboutApp</source>
+            <translation>Diese App</translation>
+        </message>
+        <message>
+            <source>button.copyVersionInfo</source>
+            <translation>Versionsinfo kopieren</translation>
+        </message>
+        <message>
+            <source>label.groupDirectMessages</source>
+            <translation>Direktnachrichten</translation>
+        </message>
+        <message>
+            <source>label.dmMailboxHint</source>
+            <translation>Aus: Man kann dir nur schreiben, solange du online bist.</translation>
+        </message>
+        <message>
+            <source>label.introProfile</source>
+            <translation>Wie andere dich auf diesem Server sehen. Die Karte zeigt es, während du tippst.</translation>
+        </message>
+        <message>
+            <source>label.introSecurity</source>
+            <translation>Dein Passwort und die Wege zurück in dein Konto.</translation>
+        </message>
+        <message>
+            <source>label.introPrivacy</source>
+            <translation>Wer dich erreichen kann, und wen du blockiert hast.</translation>
+        </message>
+        <message>
+            <source>label.introDisplay</source>
+            <translation>Wie die App auf diesem Gerät aussieht: Design, Größe, Dichte und Bewegung.</translation>
+        </message>
+        <message>
+            <source>label.introChat</source>
+            <translation>Wie Links, Datum und Uhrzeit auf diesem Gerät erscheinen.</translation>
+        </message>
+        <message>
+            <source>label.introNotifications</source>
+            <translation>Was dich erreicht, während das Fenster im Hintergrund ist. Auf diesem Gerät gespeichert.</translation>
+        </message>
+        <message>
+            <source>label.introAbout</source>
+            <translation>Die Version, die Lizenz und die Teile, aus denen diese App besteht.</translation>
+        </message>
+        <message>
             <source>label.tabDisplay</source>
             <translation>Anzeige</translation>
         </message>
@@ -761,7 +925,7 @@ Es ist ein anderes Konto, mit eigenen Schlüsseln. Fahre nur fort, wenn du weiß
         </message>
         <message>
             <source>label.regenerateRecoveryPhraseButton</source>
-            <translation>Wiederherstellungsphrase ersetzen</translation>
+            <translation>Phrase ersetzen…</translation>
         </message>
         <message>
             <source>label.regenerateRecoveryPhraseConfirmTitle</source>
@@ -793,11 +957,11 @@ Es ist ein anderes Konto, mit eigenen Schlüsseln. Fahre nur fort, wenn du weiß
         </message>
         <message>
             <source>label.confirmPasswordInput</source>
-            <translation>Neues Passwort bestätigen:</translation>
+            <translation>Neues Passwort bestätigen</translation>
         </message>
         <message>
             <source>label.currentPasswordInput</source>
-            <translation>Aktuelles Passwort:</translation>
+            <translation>Aktuelles Passwort</translation>
         </message>
         <message>
             <source>label.imagesFilter</source>
@@ -817,15 +981,15 @@ Es ist ein anderes Konto, mit eigenen Schlüsseln. Fahre nur fort, wenn du weiß
         </message>
         <message>
             <source>label.newPasswordInput</source>
-            <translation>Neues Passwort:</translation>
+            <translation>Neues Passwort</translation>
         </message>
         <message>
             <source>label.profilePictureLabel</source>
-            <translation>Profilbild:</translation>
+            <translation>Profilbild</translation>
         </message>
         <message>
             <source>label.regenerateBackupCodesButton</source>
-            <translation>Neue Backup-Codes erzeugen</translation>
+            <translation>Neue Codes erzeugen</translation>
         </message>
         <message>
             <source>label.regenerateBackupCodesConfirmBody</source>
@@ -859,11 +1023,11 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         </message>
         <message>
             <source>label.uploadImageButton</source>
-            <translation>Bild hochladen...</translation>
+            <translation>Ändern…</translation>
         </message>
         <message>
             <source>label.usernameInput</source>
-            <translation>Benutzername:</translation>
+            <translation>Benutzername</translation>
         </message>
         <message>
             <source>label.validationFailedTitle</source>
@@ -871,15 +1035,15 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         </message>
         <message>
             <source>label.bannerLabel</source>
-            <translation>Banner:</translation>
+            <translation>Banner</translation>
         </message>
         <message>
             <source>label.changeBannerButton</source>
-            <translation>Banner ändern</translation>
+            <translation>Ändern…</translation>
         </message>
         <message>
             <source>label.removeBannerButton</source>
-            <translation>Banner entfernen</translation>
+            <translation>Entfernen</translation>
         </message>
         <message>
             <source>label.selectBannerTitle</source>
@@ -887,7 +1051,7 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         </message>
         <message>
             <source>label.bioLabel</source>
-            <translation>Bio:</translation>
+            <translation>Bio</translation>
         </message>
         <message>
             <source>placeholder.bio</source>
@@ -947,7 +1111,7 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         </message>
         <message>
             <source>label.notifyEnabled</source>
-            <translation>Desktop-Benachrichtigungen bei Erwähnungen und Antworten</translation>
+            <translation>Desktop-Benachrichtigungen anzeigen</translation>
         </message>
         <message>
             <source>label.notifyEveryone</source>
@@ -983,11 +1147,11 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         </message>
         <message>
             <source>label.chooseWallpaperButton</source>
-            <translation>Hintergrundbild wählen</translation>
+            <translation>Auswählen…</translation>
         </message>
         <message>
             <source>label.removeWallpaperButton</source>
-            <translation>Hintergrundbild entfernen</translation>
+            <translation>Entfernen</translation>
         </message>
         <message>
             <source>label.selectWallpaperTitle</source>
@@ -1039,7 +1203,7 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         </message>
         <message>
             <source>label.customStatus</source>
-            <translation>Status:</translation>
+            <translation>Status</translation>
         </message>
         <message>
             <source>placeholder.customStatus</source>
@@ -1047,11 +1211,11 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         </message>
         <message>
             <source>label.navUserSettings</source>
-            <translation>Benutzereinstellungen</translation>
+            <translation>Konto</translation>
         </message>
         <message>
             <source>label.navAppSettings</source>
-            <translation>App-Einstellungen</translation>
+            <translation>App</translation>
         </message>
         <message>
             <source>button.navDisconnect</source>
@@ -1108,6 +1272,14 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         <message>
             <source>errorMsg.passwordWeak</source>
             <translation>Das neue Passwort erfüllt noch nicht alle Anforderungen darunter.</translation>
+        </message>
+        <message>
+            <source>label.tabPrivacy</source>
+            <translation>Privatsphäre</translation>
+        </message>
+        <message>
+            <source>label.tabNotifications</source>
+            <translation>Benachrichtigungen</translation>
         </message>
     </context>
     <context>
@@ -1345,9 +1517,81 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
             <source>label.passwordWhyText</source>
             <translation>Dein Passwort verlässt nie dein Gerät: Der Server erhält nur einen daraus gebildeten Hash und sieht daher nicht, wie lang oder vielfältig es ist. Die App achtet auf diese Regeln; eine veränderte App könnte sie überspringen, was nur das eigene Konto schwächt.</translation>
         </message>
+        <message>
+            <source>tooltip.showServers</source>
+            <translation>Server</translation>
+        </message>
     </context>
     <context>
         <name>MembersSection</name>
+        <message>
+            <source>button.deleteAccount</source>
+            <translation>Konto löschen…</translation>
+        </message>
+        <message>
+            <source>hint.deleteAccount</source>
+            <translation>Löscht dieses Konto endgültig vom Server.</translation>
+        </message>
+        <message>
+            <source>label.actionDeleteAccount</source>
+            <translation>Konto löschen</translation>
+        </message>
+        <message>
+            <source>hint.unban</source>
+            <translation>Lässt das Mitglied wieder herein.</translation>
+        </message>
+        <message>
+            <source>label.actionUnban</source>
+            <translation>Entsperren</translation>
+        </message>
+        <message>
+            <source>hint.ban</source>
+            <translation>Entfernt das Mitglied und hält es fern.</translation>
+        </message>
+        <message>
+            <source>label.actionBan</source>
+            <translation>Sperren</translation>
+        </message>
+        <message>
+            <source>hint.kick</source>
+            <translation>Entfernt das Mitglied sofort; mit einer Einladung kann es zurückkommen.</translation>
+        </message>
+        <message>
+            <source>label.actionKick</source>
+            <translation>Kicken</translation>
+        </message>
+        <message>
+            <source>hint.endTimeout</source>
+            <translation>Darf sofort wieder schreiben und reagieren.</translation>
+        </message>
+        <message>
+            <source>label.actionEndTimeout</source>
+            <translation>Auszeit beenden</translation>
+        </message>
+        <message>
+            <source>button.timeout</source>
+            <translation>Auszeit geben…</translation>
+        </message>
+        <message>
+            <source>hint.timeout</source>
+            <translation>Kann eine Weile lesen, aber nicht schreiben oder reagieren.</translation>
+        </message>
+        <message>
+            <source>label.actionTimeout</source>
+            <translation>Auszeit</translation>
+        </message>
+        <message>
+            <source>label.joinedInline</source>
+            <translation>beigetreten am %1</translation>
+        </message>
+        <message>
+            <source>label.moderationNote</source>
+            <translation>jede Aktion landet im Audit-Log</translation>
+        </message>
+        <message>
+            <source>label.sectionIds</source>
+            <translation>IDs</translation>
+        </message>
         <message>
             <source>placeholder.searchMembers</source>
             <translation>Mitglieder suchen</translation>
@@ -1393,10 +1637,6 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
             <translation>(du)</translation>
         </message>
         <message>
-            <source>label.joinedOn</source>
-            <translation>Beigetreten am %1</translation>
-        </message>
-        <message>
             <source>label.statusBanned</source>
             <translation>Gesperrt</translation>
         </message>
@@ -1425,22 +1665,6 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
             <translation>Das Konto von %1 löschen? Das kann nicht rückgängig gemacht werden.</translation>
         </message>
         <message>
-            <source>dialog.manageUsers.ban.button</source>
-            <translation>Sperren</translation>
-        </message>
-        <message>
-            <source>dialog.manageUsers.deleteAccount.button</source>
-            <translation>Konto löschen</translation>
-        </message>
-        <message>
-            <source>dialog.manageUsers.kick.button</source>
-            <translation>Kicken</translation>
-        </message>
-        <message>
-            <source>dialog.manageUsers.unban.button</source>
-            <translation>Entsperren</translation>
-        </message>
-        <message>
             <source>messageBox.accountDelete.title</source>
             <translation>Bestätigung der Kontolöschung</translation>
         </message>
@@ -1465,10 +1689,6 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
             <translation>Diese Rolle steht über deiner höchsten Rolle</translation>
         </message>
         <message>
-            <source>tooltip.removeRole</source>
-            <translation>%1 entfernen</translation>
-        </message>
-        <message>
             <source>label.userId</source>
             <translation>Benutzer-ID</translation>
         </message>
@@ -1483,14 +1703,6 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         <message>
             <source>tooltip.addRoles</source>
             <translation>Rollen hinzufügen</translation>
-        </message>
-        <message>
-            <source>dialog.manageUsers.timeout.button</source>
-            <translation>Auszeit geben</translation>
-        </message>
-        <message>
-            <source>dialog.manageUsers.endTimeout.button</source>
-            <translation>Auszeit beenden</translation>
         </message>
         <message>
             <source>label.statusTimedOut</source>
@@ -1965,6 +2177,26 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         <message>
             <source>messageBox.recoveryUpdateFailed.error</source>
             <translation>Der Server konnte das neue Passwort nicht speichern. Bitte versuche es erneut.</translation>
+        </message>
+        <message>
+            <source>messageBox.blocked.error</source>
+            <translation>Diese Person hat dich blockiert.</translation>
+        </message>
+        <message>
+            <source>messageBox.blockedByYou.error</source>
+            <translation>Du hast diese Person blockiert. Entblocke sie, um Nachrichten zu senden.</translation>
+        </message>
+        <message>
+            <source>messageBox.cannotBlockSelf.error</source>
+            <translation>Du kannst dich nicht selbst blockieren.</translation>
+        </message>
+        <message>
+            <source>messageBox.blockLimit.error</source>
+            <translation>Du kannst bis zu 1.000 Personen blockieren. Entblocke zuerst jemanden.</translation>
+        </message>
+        <message>
+            <source>messageBox.forwardInvalid.error</source>
+            <translation>Diese Nachricht kann von hier nicht weitergeleitet werden: Sie hat sich geändert, oder du siehst sie nicht mehr.</translation>
         </message>
     </context>
     <context>
@@ -2558,6 +2790,54 @@ In deiner E-Mail-App öffnen?</translation>
             <source>contextAction.copyCategoryId.text</source>
             <translation>Kategorie-ID kopieren</translation>
         </message>
+        <message>
+            <source>contextAction.markUnread.text</source>
+            <translation>Ab hier als ungelesen markieren</translation>
+        </message>
+        <message>
+            <source>contextAction.markUnread.hint</source>
+            <translation>Alt+Klick</translation>
+        </message>
+        <message>
+            <source>contextAction.copyText.text</source>
+            <translation>Text kopieren</translation>
+        </message>
+        <message>
+            <source>contextAction.profile.text</source>
+            <translation>Profil</translation>
+        </message>
+        <message>
+            <source>contextAction.sendMessage.text</source>
+            <translation>Direktnachricht senden</translation>
+        </message>
+        <message>
+            <source>contextAction.copyUserId.text</source>
+            <translation>Benutzer-ID kopieren</translation>
+        </message>
+        <message>
+            <source>contextAction.blockUser.text</source>
+            <translation>Blockieren</translation>
+        </message>
+        <message>
+            <source>contextAction.unblockUser.text</source>
+            <translation>Entblocken</translation>
+        </message>
+        <message>
+            <source>contextAction.forwardMessage.text</source>
+            <translation>Weiterleiten…</translation>
+        </message>
+        <message>
+            <source>contextAction.saveMessage.text</source>
+            <translation>Nachricht speichern</translation>
+        </message>
+        <message>
+            <source>contextAction.unsaveMessage.text</source>
+            <translation>Aus Gespeichert entfernen</translation>
+        </message>
+        <message>
+            <source>contextAction.saveMessage.hint</source>
+            <translation>Strg+S</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageDelegate</name>
@@ -2893,6 +3173,46 @@ In deiner E-Mail-App öffnen?</translation>
             <source>label.menuPickedMore</source>
             <translation>%1 +%2</translation>
         </message>
+        <message>
+            <source>button.blockedShow</source>
+            <translation>Anzeigen</translation>
+        </message>
+        <message>
+            <source>button.blockedHide</source>
+            <translation>Ausblenden</translation>
+        </message>
+        <message>
+            <source>label.blockedMessageOne</source>
+            <translation>1 Nachricht von jemandem, den du blockiert hast</translation>
+        </message>
+        <message>
+            <source>label.blockedMessagesMany</source>
+            <translation>%1 Nachrichten von jemandem, den du blockiert hast</translation>
+        </message>
+        <message>
+            <source>label.replyParentBlocked</source>
+            <translation>Eine blockierte Nachricht</translation>
+        </message>
+        <message>
+            <source>label.forwardedFrom</source>
+            <translation>Weitergeleitet aus</translation>
+        </message>
+        <message>
+            <source>label.forwardFromDm</source>
+            <translation>einer Direktnachricht</translation>
+        </message>
+        <message>
+            <source>label.forwardFromChannel</source>
+            <translation>einem Kanal</translation>
+        </message>
+        <message>
+            <source>link.goToMessage</source>
+            <translation>Zur Nachricht</translation>
+        </message>
+        <message>
+            <source>label.forwardNotOpen</source>
+            <translation>Das Original liegt in einem Kanal, den du nicht öffnen kannst.</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageModel</name>
@@ -3000,6 +3320,14 @@ In deiner E-Mail-App öffnen?</translation>
     </context>
     <context>
         <name>ComposerAttachments</name>
+        <message>
+            <source>messageBox.videoUnplayable.body</source>
+            <translation>%1 lässt sich nicht abspielen und kann deshalb nicht gezeigt werden.</translation>
+        </message>
+        <message>
+            <source>messageBox.notPictureOrVideo.body</source>
+            <translation>%1 ist weder ein Bild noch ein Video.</translation>
+        </message>
         <message>
             <source>messageBox.attachmentRefused.title</source>
             <translation>Kann nicht angehängt werden</translation>
@@ -3222,6 +3550,78 @@ In deiner E-Mail-App öffnen?</translation>
     <context>
         <name>RolesSection</name>
         <message>
+            <source>label.deleteDividerHint</source>
+            <translation>Die Rollen darunter bleiben, wie sie sind.</translation>
+        </message>
+        <message>
+            <source>label.deleteDividerRow</source>
+            <translation>Diesen Trenner löschen</translation>
+        </message>
+        <message>
+            <source>label.deleteRoleHint</source>
+            <translation>Alle, die sie haben, verlieren sie. Das lässt sich nicht rückgängig machen.</translation>
+        </message>
+        <message>
+            <source>label.deleteRoleRow</source>
+            <translation>Diese Rolle löschen</translation>
+        </message>
+        <message>
+            <source>button.deleteDivider</source>
+            <translation>Trenner löschen…</translation>
+        </message>
+        <message>
+            <source>button.deleteRole</source>
+            <translation>Rolle löschen…</translation>
+        </message>
+        <message>
+            <source>label.dangerZone</source>
+            <translation>Gefahrenzone</translation>
+        </message>
+        <message>
+            <source>button.clearSearch</source>
+            <translation>Suche leeren</translation>
+        </message>
+        <message>
+            <source>label.noPermissionMatch</source>
+            <translation>Keine Berechtigung passt zu „%1“</translation>
+        </message>
+        <message>
+            <source>label.contentPermissionsNote</source>
+            <translation>Beiträge, Seiten, Medien und Termine; Kanäle können sie überschreiben</translation>
+        </message>
+        <message>
+            <source>label.channelPermissionsNote</source>
+            <translation>der Standard in jedem Kanal; Kanäle können ihn überschreiben</translation>
+        </message>
+        <message>
+            <source>label.serverPermissionsNote</source>
+            <translation>was diese Rolle auf dem ganzen Server darf</translation>
+        </message>
+        <message>
+            <source>label.roleHoistHint</source>
+            <translation>Eine eigene Überschrift für sie in der Mitgliederliste.</translation>
+        </message>
+        <message>
+            <source>label.dividerOnCardsTitle</source>
+            <translation>Auf Mitgliederkarten</translation>
+        </message>
+        <message>
+            <source>label.dividerSuggestionTitle</source>
+            <translation>Diese Rolle sieht wie ein Trenner aus</translation>
+        </message>
+        <message>
+            <source>placeholder.findPermission</source>
+            <translation>Berechtigung suchen</translation>
+        </message>
+        <message>
+            <source>label.rolesListNote</source>
+            <translation>Höhere Rollen stehen über niedrigeren; Trenner stehen über den Rollen darunter.</translation>
+        </message>
+        <message>
+            <source>label.everyoneCount</source>
+            <translation>alle</translation>
+        </message>
+        <message>
             <source>label.permissionViewAuditLog</source>
             <translation>Audit-Log sehen</translation>
         </message>
@@ -3232,18 +3632,6 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>dialog.roles.create.button</source>
             <translation>Neue Rolle</translation>
-        </message>
-        <message>
-            <source>dialog.roles.delete.button</source>
-            <translation>Löschen</translation>
-        </message>
-        <message>
-            <source>dialog.roles.save.button</source>
-            <translation>Speichern</translation>
-        </message>
-        <message>
-            <source>dialog.roles.revert.button</source>
-            <translation>Verwerfen</translation>
         </message>
         <message>
             <source>dialog.roleColor.title</source>
@@ -3575,7 +3963,7 @@ In deiner E-Mail-App öffnen?</translation>
         </message>
         <message>
             <source>dialog.roles.createDivider.button</source>
-            <translation>Trenner erstellen</translation>
+            <translation>Neuer Trenner</translation>
         </message>
         <message>
             <source>tooltip.createDivider</source>
@@ -3592,10 +3980,6 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>label.dividerSuggestion</source>
             <translation>„%1“ sieht wie ein Trenner aus: Sie hat keine Berechtigungen, und ihr Name besteht vor allem aus Linien. In einen Trenner namens „%2“ umwandeln? Ihre Mitglieder verlieren sie, sonst nichts.</translation>
-        </message>
-        <message>
-            <source>label.dividerOnCards</source>
-            <translation>AUF MITGLIEDERKARTEN</translation>
         </message>
         <message>
             <source>label.dividerNothingUnder</source>
@@ -3633,8 +4017,32 @@ In deiner E-Mail-App öffnen?</translation>
     <context>
         <name>InvitesSection</name>
         <message>
+            <source>label.inviteNew</source>
+            <translation>Neu</translation>
+        </message>
+        <message>
+            <source>label.inviteInfoNew</source>
+            <translation>Neu · von dir · endet am %1 um %2</translation>
+        </message>
+        <message>
+            <source>label.inviteInfo</source>
+            <translation>Von dir · endet am %1 um %2</translation>
+        </message>
+        <message>
+            <source>label.inviteListNote</source>
+            <translation>%1 · neueste zuerst</translation>
+        </message>
+        <message>
+            <source>label.inviteListHeading</source>
+            <translation>Einladungen</translation>
+        </message>
+        <message>
+            <source>label.inviteNewHeading</source>
+            <translation>Neue Einladung</translation>
+        </message>
+        <message>
             <source>dialog.invite.create.button</source>
-            <translation>Code erzeugen</translation>
+            <translation>Einladung erstellen</translation>
         </message>
         <message>
             <source>button.copy</source>
@@ -3649,12 +4057,8 @@ In deiner E-Mail-App öffnen?</translation>
             <translation> h</translation>
         </message>
         <message>
-            <source>label.inviteExpires</source>
-            <translation>Läuft ab am %1 um %2</translation>
-        </message>
-        <message>
             <source>label.inviteSingleUse</source>
-            <translation>Mit jedem Code kann eine Person ein Konto auf diesem Server anlegen. Er funktioniert einmal und nur, bis er abläuft.</translation>
+            <translation>Mit jeder Einladung kann eine Person ein Konto auf diesem Server anlegen. Sie funktioniert einmal und nur, bis sie abläuft.</translation>
         </message>
         <message>
             <source>messageBox.inviteFailed.title</source>
@@ -3682,23 +4086,15 @@ In deiner E-Mail-App öffnen?</translation>
         </message>
         <message>
             <source>button.inviteCustom</source>
-            <translation>Eigene</translation>
+            <translation>Eigene …</translation>
         </message>
         <message>
             <source>button.copied</source>
             <translation>Kopiert</translation>
         </message>
         <message>
-            <source>label.inviteLatest</source>
-            <translation>Neuester Code</translation>
-        </message>
-        <message>
             <source>label.inviteEmpty</source>
-            <translation>Noch kein Code. Wähle, wie lange er gelten soll, und erzeuge ihn dann.</translation>
-        </message>
-        <message>
-            <source>label.inviteEarlier</source>
-            <translation>Zuvor erzeugt</translation>
+            <translation>Noch keine Einladungen</translation>
         </message>
         <message>
             <source>label.invitePauseHeading</source>
@@ -3807,6 +4203,22 @@ In deiner E-Mail-App öffnen?</translation>
             <source>label.leftDays</source>
             <translation>%1 Tage</translation>
         </message>
+        <message>
+            <source>label.memberNote</source>
+            <translation>NOTIZ · nur du siehst sie</translation>
+        </message>
+        <message>
+            <source>placeholder.memberNote</source>
+            <translation>Notiz hinzufügen</translation>
+        </message>
+        <message>
+            <source>button.blockMember</source>
+            <translation>Blockieren</translation>
+        </message>
+        <message>
+            <source>button.unblockMember</source>
+            <translation>Entblocken</translation>
+        </message>
     </context>
     <context>
         <name>NotificationController</name>
@@ -3873,6 +4285,18 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>label.notificationPollReminderBody</source>
             <translation>Eine Terminumfrage</translation>
+        </message>
+        <message>
+            <source>label.notificationNewMessage</source>
+            <translation>Neue Nachricht</translation>
+        </message>
+        <message>
+            <source>label.notificationSavedReminder</source>
+            <translation>Erinnerung: eine Nachricht von %1</translation>
+        </message>
+        <message>
+            <source>label.notificationSavedReminderBody</source>
+            <translation>Eine gespeicherte Nachricht ist fällig.</translation>
         </message>
     </context>
     <context>
@@ -4089,6 +4513,42 @@ In deiner E-Mail-App öffnen?</translation>
     <context>
         <name>ServerSettingsPage</name>
         <message>
+            <source>label.navGroupPeople</source>
+            <translation>Personen</translation>
+        </message>
+        <message>
+            <source>label.navGroupChannels</source>
+            <translation>Kanäle</translation>
+        </message>
+        <message>
+            <source>label.navGroupAutomation</source>
+            <translation>Automatik</translation>
+        </message>
+        <message>
+            <source>label.navGroupSafety</source>
+            <translation>Sicherheit</translation>
+        </message>
+        <message>
+            <source>label.navGroupServer</source>
+            <translation>Server</translation>
+        </message>
+        <message>
+            <source>label.introMembers</source>
+            <translation>Alle auf diesem Server. Wähle jemanden, um seine Rollen zu sehen und was du tun kannst.</translation>
+        </message>
+        <message>
+            <source>label.introRoles</source>
+            <translation>Was jede Rolle darf. Mitglieder bekommen alle Berechtigungen all ihrer Rollen; Administrator darf alles.</translation>
+        </message>
+        <message>
+            <source>label.introChannels</source>
+            <translation>Kategorien und Kanäle, ihre Reihenfolge und wer in jedem was darf.</translation>
+        </message>
+        <message>
+            <source>label.introAuditLog</source>
+            <translation>Wer was auf diesem Server geändert hat, das Neueste zuerst. Nur wer das Audit-Log sehen darf, sieht es.</translation>
+        </message>
+        <message>
             <source>label.navAuditLog</source>
             <translation>Audit-Log</translation>
         </message>
@@ -4146,6 +4606,18 @@ In deiner E-Mail-App öffnen?</translation>
     </context>
     <context>
         <name>AuditLogSection</name>
+        <message>
+            <source>label.auditColumnWhat</source>
+            <translation>Was</translation>
+        </message>
+        <message>
+            <source>label.auditColumnBy</source>
+            <translation>Von</translation>
+        </message>
+        <message>
+            <source>label.auditColumnTime</source>
+            <translation>Zeit</translation>
+        </message>
         <message>
             <source>label.auditSomeChannel</source>
             <translation>einen Kanal</translation>
@@ -5125,6 +5597,10 @@ In deiner E-Mail-App öffnen?</translation>
             <source>tooltip.presenceInvisible</source>
             <translation>Als offline angezeigt, während du weiterhin alles nutzen kannst</translation>
         </message>
+        <message>
+            <source>action.shortcuts</source>
+            <translation>Tastenkürzel</translation>
+        </message>
     </context>
     <context>
         <name>PinController</name>
@@ -5186,44 +5662,40 @@ In deiner E-Mail-App öffnen?</translation>
             <source>tooltip.threads</source>
             <translation>Threads</translation>
         </message>
+        <message>
+            <source>tooltip.inbox</source>
+            <translation>Posteingang</translation>
+        </message>
     </context>
     <context>
         <name>LimitsSection</name>
         <message>
+            <source>label.limitsEmojiNote</source>
+            <translation>Standard aus der .env des Servers</translation>
+        </message>
+        <message>
+            <source>label.limitsEmojiHeading</source>
+            <translation>Emojis und Sticker</translation>
+        </message>
+        <message>
             <source>label.limitsIntro</source>
-            <translation>Grenzen, die dieser Server einhält. Eine Änderung gilt sofort und bleibt nach einem Neustart erhalten; der Standard ist, was in der .env des Servers steht.</translation>
+            <translation>Grenzen, die dieser Server einhält. Eine Änderung gilt sofort und bleibt nach einem Neustart erhalten.</translation>
         </message>
         <message>
             <source>label.limitDefault</source>
-            <translation>Standard: %1</translation>
-        </message>
-        <message>
-            <source>button.saveLimit</source>
-            <translation>Speichern</translation>
+            <translation>Standard %1</translation>
         </message>
         <message>
             <source>label.limitMaxEmoji</source>
             <translation>Unbewegte Emojis</translation>
         </message>
         <message>
-            <source>label.limitMaxEmojiHelp</source>
-            <translation>Wie viele unbewegte Emojis der Server haben kann.</translation>
-        </message>
-        <message>
             <source>label.limitMaxAnimatedEmoji</source>
             <translation>Animierte Emojis</translation>
         </message>
         <message>
-            <source>label.limitMaxAnimatedEmojiHelp</source>
-            <translation>Wie viele animierte Emojis der Server haben kann.</translation>
-        </message>
-        <message>
             <source>label.limitMaxStickers</source>
             <translation>Sticker</translation>
-        </message>
-        <message>
-            <source>label.limitMaxStickersHelp</source>
-            <translation>Wie viele Sticker der Server haben kann.</translation>
         </message>
     </context>
     <context>
@@ -5373,6 +5845,14 @@ In deiner E-Mail-App öffnen?</translation>
     <context>
         <name>ExpressionsSection</name>
         <message>
+            <source>label.noStickers</source>
+            <translation>Noch keine Sticker. Bis zu %1 × %1 Pixel und %2 KB.</translation>
+        </message>
+        <message>
+            <source>label.noEmoji</source>
+            <translation>Noch keine Emojis. Bis zu %1 × %1 Pixel und %2 KB.</translation>
+        </message>
+        <message>
             <source>label.expressionsIntro</source>
             <translation>Die eigenen Emojis und Sticker des Servers, für alle darauf. Emojis sind bis zu 128 × 128 Pixel und 256 KB groß, Sticker bis zu 320 × 320 und 512 KB; animierte sind willkommen.</translation>
         </message>
@@ -5402,7 +5882,7 @@ In deiner E-Mail-App öffnen?</translation>
         </message>
         <message>
             <source>button.rename</source>
-            <translation>Umbenennen</translation>
+            <translation>Umbenennen …</translation>
         </message>
         <message>
             <source>button.remove</source>
@@ -5423,10 +5903,6 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>label.removeExpressionBody</source>
             <translation>„%1“ entfernen? Nachrichten, die es verwenden, zeigen stattdessen seinen Namen, und Reaktionen damit werden entfernt.</translation>
-        </message>
-        <message>
-            <source>label.noExpressions</source>
-            <translation>Noch keine.</translation>
         </message>
         <message>
             <source>label.emojiSlots</source>
@@ -7638,6 +8114,18 @@ In deiner E-Mail-App öffnen?</translation>
             <source>button.navigateToday</source>
             <translation>Heute</translation>
         </message>
+        <message>
+            <source>tooltip.showChannels</source>
+            <translation>Kanäle und Unterhaltungen</translation>
+        </message>
+        <message>
+            <source>tooltip.showMembers</source>
+            <translation>Mitglieder</translation>
+        </message>
+        <message>
+            <source>tooltip.moreViews</source>
+            <translation>Mehr</translation>
+        </message>
     </context>
     <context>
         <name>CalendarView</name>
@@ -8187,7 +8675,7 @@ In deiner E-Mail-App öffnen?</translation>
         </message>
         <message>
             <source>label.templateJson</source>
-            <translation>VORLAGEN-LINK ODER JSON</translation>
+            <translation>Vorlagen-Link oder JSON</translation>
         </message>
         <message>
             <source>label.templateJsonHint</source>
@@ -8199,7 +8687,7 @@ In deiner E-Mail-App öffnen?</translation>
         </message>
         <message>
             <source>label.templateOrPaste</source>
-            <translation>oder hier einfügen:</translation>
+            <translation>oder unten einfügen</translation>
         </message>
         <message>
             <source>label.templatePastePlaceholder</source>
@@ -8207,7 +8695,7 @@ In deiner E-Mail-App öffnen?</translation>
         </message>
         <message>
             <source>label.templateHow</source>
-            <translation>WIE</translation>
+            <translation>Wie</translation>
         </message>
         <message>
             <source>button.templateAdd</source>
@@ -8287,7 +8775,7 @@ In deiner E-Mail-App öffnen?</translation>
         </message>
         <message>
             <source>label.templateChannels</source>
-            <translation>KANÄLE</translation>
+            <translation>Kanäle</translation>
         </message>
         <message>
             <source>label.templateChannelsHint</source>
@@ -8295,7 +8783,7 @@ In deiner E-Mail-App öffnen?</translation>
         </message>
         <message>
             <source>label.templateRoles</source>
-            <translation>ROLLEN</translation>
+            <translation>Rollen</translation>
         </message>
         <message>
             <source>label.templateRolesHint</source>
@@ -8315,7 +8803,7 @@ In deiner E-Mail-App öffnen?</translation>
         </message>
         <message>
             <source>label.templateWorthKnowing</source>
-            <translation>GUT ZU WISSEN</translation>
+            <translation>Gut zu wissen</translation>
         </message>
         <message>
             <source>label.templateNothingToNote</source>
@@ -8380,10 +8868,6 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>label.templatePermManageServer</source>
             <translation>Server verwalten</translation>
-        </message>
-        <message>
-            <source>label.templatePermTimeout</source>
-            <translation>Mitglieder in Auszeit versetzen</translation>
         </message>
         <message>
             <source>label.templatePermNicknames</source>
@@ -8463,7 +8947,7 @@ In deiner E-Mail-App öffnen?</translation>
         </message>
         <message>
             <source>label.templateForums</source>
-            <translation>FORUMEINSTELLUNGEN</translation>
+            <translation>Foreneinstellungen</translation>
         </message>
         <message>
             <source>label.templateForumsWorking</source>
@@ -8479,7 +8963,7 @@ In deiner E-Mail-App öffnen?</translation>
         </message>
         <message>
             <source>label.templateNext</source>
-            <translation>ALS NÄCHSTES</translation>
+            <translation>Als Nächstes</translation>
         </message>
         <message>
             <source>label.templateNextRoles</source>
@@ -8523,7 +9007,7 @@ In deiner E-Mail-App öffnen?</translation>
         </message>
         <message>
             <source>label.templateExport</source>
-            <translation>DIESEN SERVER ALS VORLAGE SPEICHERN</translation>
+            <translation>Diesen Server als Vorlage speichern</translation>
         </message>
         <message>
             <source>label.templateExportHint</source>
@@ -9063,6 +9547,10 @@ In deiner E-Mail-App öffnen?</translation>
     <context>
         <name>ChannelModerationEditor</name>
         <message>
+            <source>label.moderationCard</source>
+            <translation>Moderation</translation>
+        </message>
+        <message>
             <source>label.slowMode</source>
             <translation>Langsamer Modus</translation>
         </message>
@@ -9099,14 +9587,6 @@ In deiner E-Mail-App öffnen?</translation>
             <translation>Bis</translation>
         </message>
         <message>
-            <source>button.lockMinutes</source>
-            <translation>%1 Minuten</translation>
-        </message>
-        <message>
-            <source>button.lockHours</source>
-            <translation>%1 Stunden</translation>
-        </message>
-        <message>
             <source>button.lockUntilUnlocked</source>
             <translation>Bis zur Aufhebung</translation>
         </message>
@@ -9131,10 +9611,6 @@ In deiner E-Mail-App öffnen?</translation>
             <translation>Administratoren und der Eigentümer können es immer. Die Sperre erlaubt niemandem mehr, als die eigenen Berechtigungen schon erlauben.</translation>
         </message>
         <message>
-            <source>button.saveModeration</source>
-            <translation>Speichern</translation>
-        </message>
-        <message>
             <source>label.moderationSaved</source>
             <translation>Gespeichert.</translation>
         </message>
@@ -9143,16 +9619,52 @@ In deiner E-Mail-App öffnen?</translation>
             <translation>Nicht gespeichert: Der Server hat es abgelehnt.</translation>
         </message>
         <message>
-            <source>button.lock1Hour</source>
-            <translation>1 Stunde</translation>
-        </message>
-        <message>
             <source>label.lockedBy</source>
             <translation>Gesperrt von %1.</translation>
         </message>
     </context>
     <context>
         <name>ReflexesSection</name>
+        <message>
+            <source>test.media</source>
+            <translation>Bilder und Videos: %1</translation>
+        </message>
+        <message>
+            <source>error.cannotAttach</source>
+            <translation>Du kannst selbst keine Dateien anhängen, also kann der Reflex auch keine Bilder oder Videos zeigen.</translation>
+        </message>
+        <message>
+            <source>error.cannotAttachIn</source>
+            <translation>Du kannst selbst keine Dateien in %1 anhängen, also kann der Reflex dort auch keine Bilder oder Videos zeigen.</translation>
+        </message>
+        <message>
+            <source>error.tooManyMedia</source>
+            <translation>Ein Reflex zeigt bis zu %1 Bilder und Videos.</translation>
+        </message>
+        <message>
+            <source>error.mediaInvalid</source>
+            <translation>Ein Bild oder Video ist nicht mehr da. Entferne es und füge es erneut hinzu.</translation>
+        </message>
+        <message>
+            <source>error.mediaFailed</source>
+            <translation>Ein Bild oder Video konnte nicht hochgeladen werden. Entferne es oder füge es erneut hinzu.</translation>
+        </message>
+        <message>
+            <source>error.mediaUploading</source>
+            <translation>Bilder und Videos werden noch hochgeladen. Speichere, sobald sie fertig sind.</translation>
+        </message>
+        <message>
+            <source>messageBox.mediaFull.body</source>
+            <translation>Ein Beitrag zeigt bis zu %1 Bilder oder Videos, ein Reflex bis zu %2.</translation>
+        </message>
+        <message>
+            <source>messageBox.mediaFull.title</source>
+            <translation>Kein Platz mehr</translation>
+        </message>
+        <message>
+            <source>button.addMedia</source>
+            <translation>+ Bild oder Video hinzufügen · bis zu vier</translation>
+        </message>
         <message>
             <source>label.sectionIntro</source>
             <translation>Was der Server von selbst tut: wenn etwas passiert, zu festen Zeiten und als Befehle und Aktionen, die man nutzt.</translation>
@@ -13054,6 +13566,118 @@ Die besten 5:
             <source>reason.roleChanged</source>
             <translation>Rollen wurden im selben Moment geändert. Es kann einfach noch einmal laufen.</translation>
         </message>
+        <message>
+            <source>label.icon</source>
+            <translation>Symbol</translation>
+        </message>
+        <message>
+            <source>label.pickIcon</source>
+            <translation>Symbol wählen</translation>
+        </message>
+        <message>
+            <source>label.iconNamed</source>
+            <translation>Symbol: %1</translation>
+        </message>
+        <message>
+            <source>error.invalidIcon</source>
+            <translation>Dieses Symbol gehört nicht zur App.</translation>
+        </message>
+        <message>
+            <source>icon.bolt</source>
+            <translation>Blitz</translation>
+        </message>
+        <message>
+            <source>icon.flag</source>
+            <translation>Flagge</translation>
+        </message>
+        <message>
+            <source>icon.quote</source>
+            <translation>Zitat</translation>
+        </message>
+        <message>
+            <source>icon.star</source>
+            <translation>Stern</translation>
+        </message>
+        <message>
+            <source>icon.heart</source>
+            <translation>Herz</translation>
+        </message>
+        <message>
+            <source>icon.trophy</source>
+            <translation>Pokal</translation>
+        </message>
+        <message>
+            <source>icon.gift</source>
+            <translation>Geschenk</translation>
+        </message>
+        <message>
+            <source>icon.check</source>
+            <translation>Haken</translation>
+        </message>
+        <message>
+            <source>icon.ticket</source>
+            <translation>Ticket</translation>
+        </message>
+        <message>
+            <source>icon.dice</source>
+            <translation>Würfel</translation>
+        </message>
+        <message>
+            <source>icon.shield</source>
+            <translation>Schild</translation>
+        </message>
+        <message>
+            <source>icon.bell</source>
+            <translation>Glocke</translation>
+        </message>
+        <message>
+            <source>icon.note</source>
+            <translation>Notiz</translation>
+        </message>
+        <message>
+            <source>icon.pin</source>
+            <translation>Stecknadel</translation>
+        </message>
+        <message>
+            <source>icon.link</source>
+            <translation>Link</translation>
+        </message>
+        <message>
+            <source>icon.user</source>
+            <translation>Person</translation>
+        </message>
+        <message>
+            <source>icon.roles</source>
+            <translation>Rollen</translation>
+        </message>
+        <message>
+            <source>icon.timeout</source>
+            <translation>Uhr</translation>
+        </message>
+        <message>
+            <source>icon.save</source>
+            <translation>Lesezeichen</translation>
+        </message>
+        <message>
+            <source>icon.thread</source>
+            <translation>Thread</translation>
+        </message>
+        <message>
+            <source>icon.react</source>
+            <translation>Lächeln</translation>
+        </message>
+        <message>
+            <source>icon.copy</source>
+            <translation>Kopie</translation>
+        </message>
+        <message>
+            <source>icon.read</source>
+            <translation>Häkchen</translation>
+        </message>
+        <message>
+            <source>icon.gear</source>
+            <translation>Zahnrad</translation>
+        </message>
     </context>
     <context>
         <name>CommandPopup</name>
@@ -13110,6 +13734,932 @@ Die besten 5:
             <source>tooltip.reachedAt</source>
             <translation>%1
 Erreicht unter %2</translation>
+        </message>
+    </context>
+    <context>
+        <name>ChatColumns</name>
+        <message>
+            <source>tooltip.columnEdge</source>
+            <translation>Ziehen, um die Breite zu ändern. Doppelklick setzt sie zurück.</translation>
+        </message>
+        <message>
+            <source>label.columnWidth</source>
+            <translation>%1 px</translation>
+        </message>
+    </context>
+    <context>
+        <name>SettingsPage</name>
+        <message>
+            <source>placeholder.searchSettings</source>
+            <translation>Einstellungen durchsuchen</translation>
+        </message>
+        <message>
+            <source>tooltip.showSections</source>
+            <translation>Bereiche</translation>
+        </message>
+    </context>
+    <context>
+        <name>synapsys::ui::DisplayOptions</name>
+        <message>
+            <source>label.groupScale</source>
+            <translation>Skalierung</translation>
+        </message>
+        <message>
+            <source>label.appScale</source>
+            <translation>App-Skalierung</translation>
+        </message>
+        <message>
+            <source>label.textSize</source>
+            <translation>Textgröße</translation>
+        </message>
+        <message>
+            <source>label.appScaleRestart</source>
+            <translation>Gilt nach einem Neustart.</translation>
+        </message>
+        <message>
+            <source>button.restartNow</source>
+            <translation>Jetzt neu starten</translation>
+        </message>
+        <message>
+            <source>label.scaleNote</source>
+            <translation>Strg + = und Strg + − ändern die App-Skalierung in Schritten von 10 %, Strg + 0 setzt sie auf 100 % zurück. Beides wird auf diesem Gerät gespeichert.</translation>
+        </message>
+        <message>
+            <source>label.groupMessages</source>
+            <translation>Nachrichten</translation>
+        </message>
+        <message>
+            <source>label.densityCozy</source>
+            <translation>Gemütlich</translation>
+        </message>
+        <message>
+            <source>label.densityCozyText</source>
+            <translation>Profilbilder neben den Namen, die Zeit nach dem Namen.</translation>
+        </message>
+        <message>
+            <source>label.densityCompact</source>
+            <translation>Kompakt</translation>
+        </message>
+        <message>
+            <source>label.densityCompactText</source>
+            <translation>Keine Profilbilder; Zeit und Name in derselben Zeile wie der Text. Eingebettetes erscheint weiterhin darunter.</translation>
+        </message>
+        <message>
+            <source>label.previewFirst</source>
+            <translation>der Build ist wieder grün</translation>
+        </message>
+        <message>
+            <source>label.previewSecond</source>
+            <translation>super, ich merge jetzt</translation>
+        </message>
+        <message>
+            <source>label.previewThird</source>
+            <translation>die Release Notes sind in #docs</translation>
+        </message>
+        <message>
+            <source>label.groupMotion</source>
+            <translation>Bewegung</translation>
+        </message>
+        <message>
+            <source>label.reduceMotion</source>
+            <translation>Bewegung reduzieren</translation>
+        </message>
+        <message>
+            <source>label.reduceMotionText</source>
+            <translation>Animierte Bilder, Emojis, Sticker, Profilbilder und Banner zeigen ihr erstes Bild und spielen nur, solange der Mauszeiger darüber ist. Überblendungen sind aus. Weniger Neuzeichnen, das spart auch Energie.</translation>
+        </message>
+    </context>
+    <context>
+        <name>FavouritesController</name>
+        <message>
+            <source>label.favourites</source>
+            <translation>Favoriten</translation>
+        </message>
+    </context>
+    <context>
+        <name>ReadingController</name>
+        <message>
+            <source>menu.markRead</source>
+            <translation>Als gelesen markieren</translation>
+        </message>
+        <message>
+            <source>menu.markServerRead</source>
+            <translation>Server als gelesen markieren</translation>
+        </message>
+        <message>
+            <source>menu.addFavourite</source>
+            <translation>Zu Favoriten hinzufügen</translation>
+        </message>
+        <message>
+            <source>menu.removeFavourite</source>
+            <translation>Aus Favoriten entfernen</translation>
+        </message>
+        <message>
+            <source>hint.esc</source>
+            <translation>Esc</translation>
+        </message>
+        <message>
+            <source>hint.shiftEsc</source>
+            <translation>Umschalt+Esc</translation>
+        </message>
+    </context>
+    <context>
+        <name>ShortcutsSheet</name>
+        <message>
+            <source>title.shortcuts</source>
+            <translation>Tastenkürzel</translation>
+        </message>
+        <message>
+            <source>placeholder.filter</source>
+            <translation>Tastenkürzel filtern</translation>
+        </message>
+        <message>
+            <source>key.ctrl</source>
+            <translation>Strg</translation>
+        </message>
+        <message>
+            <source>key.alt</source>
+            <translation>Alt</translation>
+        </message>
+        <message>
+            <source>key.shift</source>
+            <translation>Umschalt</translation>
+        </message>
+        <message>
+            <source>key.esc</source>
+            <translation>Esc</translation>
+        </message>
+        <message>
+            <source>key.enter</source>
+            <translation>Eingabe</translation>
+        </message>
+        <message>
+            <source>key.click</source>
+            <translation>Klick</translation>
+        </message>
+        <message>
+            <source>group.moving</source>
+            <translation>NAVIGATION</translation>
+        </message>
+        <message>
+            <source>group.reading</source>
+            <translation>LESEN</translation>
+        </message>
+        <message>
+            <source>group.writing</source>
+            <translation>SCHREIBEN</translation>
+        </message>
+        <message>
+            <source>group.view</source>
+            <translation>ANSICHT</translation>
+        </message>
+        <message>
+            <source>row.quickSwitcher</source>
+            <translation>Schnellwechsel</translation>
+        </message>
+        <message>
+            <source>row.channelAboveBelow</source>
+            <translation>Kanal darüber / darunter</translation>
+        </message>
+        <message>
+            <source>row.nextUnread</source>
+            <translation>Nächster ungelesener Kanal, Erwähnungen zuerst</translation>
+        </message>
+        <message>
+            <source>row.search</source>
+            <translation>Suchen</translation>
+        </message>
+        <message>
+            <source>row.closePanel</source>
+            <translation>Bereich oder Menü schließen</translation>
+        </message>
+        <message>
+            <source>row.markChannelRead</source>
+            <translation>Kanal als gelesen markieren</translation>
+        </message>
+        <message>
+            <source>row.markServerRead</source>
+            <translation>Server als gelesen markieren</translation>
+        </message>
+        <message>
+            <source>row.markUnread</source>
+            <translation>Ab einer Nachricht als ungelesen markieren</translation>
+        </message>
+        <message>
+            <source>row.editLast</source>
+            <translation>Letzte eigene Nachricht bearbeiten (leeres Eingabefeld)</translation>
+        </message>
+        <message>
+            <source>row.newLine</source>
+            <translation>Neue Zeile</translation>
+        </message>
+        <message>
+            <source>row.cancelReply</source>
+            <translation>Antwort oder Bearbeitung abbrechen</translation>
+        </message>
+        <message>
+            <source>row.bigger</source>
+            <translation>Größer</translation>
+        </message>
+        <message>
+            <source>row.smaller</source>
+            <translation>Kleiner</translation>
+        </message>
+        <message>
+            <source>row.actualSize</source>
+            <translation>Zurück auf 100 %</translation>
+        </message>
+        <message>
+            <source>row.thisList</source>
+            <translation>Diese Liste</translation>
+        </message>
+        <message>
+            <source>label.noShortcut</source>
+            <translation>Kein Tastenkürzel passt.</translation>
+        </message>
+        <message>
+            <source>label.shortcutsFooter</source>
+            <translation>Öffnet sich mit Strg+/ im Chat und über das Menü auf deinem Namen unten in der Kanalliste. Die Tastenkürzel sind vorerst fest.</translation>
+        </message>
+        <message>
+            <source>row.saveMessage</source>
+            <translation>Die Nachricht unter dem Zeiger speichern</translation>
+        </message>
+    </context>
+    <context>
+        <name>synapsys::controller::BlockController</name>
+        <message>
+            <source>messageBox.blockUser.title</source>
+            <translation>%1 blockieren?</translation>
+        </message>
+        <message>
+            <source>messageBox.blockUser.body</source>
+            <translation>Ihre Nachrichten, Reaktionen und Erwähnungen von dir werden ausgeblendet, und die Person verschwindet aus deiner Mitgliederliste. Keiner von euch kann dem anderen Direktnachrichten senden. Versucht sie es, erfährt sie, dass du sie blockiert hast.</translation>
+        </message>
+        <message>
+            <source>button.block</source>
+            <translation>Blockieren</translation>
+        </message>
+        <message>
+            <source>button.cancel</source>
+            <translation>Abbrechen</translation>
+        </message>
+        <message>
+            <source>messageBox.blockFailed.title</source>
+            <translation>Blockierung konnte nicht geändert werden</translation>
+        </message>
+        <message>
+            <source>label.thisPerson</source>
+            <translation>diese Person</translation>
+        </message>
+    </context>
+    <context>
+        <name>synapsys::ui::PrivacySection</name>
+        <message>
+            <source>label.groupBlockedUsers</source>
+            <translation>Blockierte Personen · %1</translation>
+        </message>
+        <message>
+            <source>label.blockedEverywhere</source>
+            <translation>Auf diesem Server, auf jedem Gerät, auf dem du dich anmeldest.</translation>
+        </message>
+        <message>
+            <source>placeholder.searchBlocked</source>
+            <translation>Blockierte Personen durchsuchen</translation>
+        </message>
+        <message>
+            <source>button.showMoreBlocked</source>
+            <translation>Mehr anzeigen</translation>
+        </message>
+        <message>
+            <source>label.unblockNote</source>
+            <translation>Entblockst du jemanden, siehst du die Nachrichten sofort wieder. Frühere Direktnachrichten bleiben, wie sie waren, und können weitergehen.</translation>
+        </message>
+        <message>
+            <source>label.groupBlockedMessages</source>
+            <translation>So erscheinen ihre Nachrichten</translation>
+        </message>
+        <message>
+            <source>label.blockedShowPlaceholder</source>
+            <translation>Platzhalter zeigen</translation>
+        </message>
+        <message>
+            <source>label.blockedShowPlaceholderNote</source>
+            <translation>Eine Zeile sagt, wie viele Nachrichten dort ausgeblendet sind. „Anzeigen“ öffnet sie, bis du den Kanal verlässt.</translation>
+        </message>
+        <message>
+            <source>label.blockedHideCompletely</source>
+            <translation>Vollständig ausblenden</translation>
+        </message>
+        <message>
+            <source>label.blockedHideCompletelyNote</source>
+            <translation>An ihrer Stelle erscheint nichts. Antworten darauf zeigen „Eine blockierte Nachricht“ statt des Zitats.</translation>
+        </message>
+        <message>
+            <source>label.groupWhatABlockDoes</source>
+            <translation>Was eine Blockierung bewirkt</translation>
+        </message>
+        <message>
+            <source>label.whatABlockDoes</source>
+            <translation>• Nachrichten: in Kanälen, Threads und Foren ausgeblendet, wie oben gewählt. Auch die Suche lässt sie aus.
+• Mitgliederliste: Die Person wird nicht aufgeführt, und ihr Tippen wird nicht angezeigt.
+• Reaktionen und Erwähnungen: Ihre Reaktionen werden nicht gezählt, und ihre Erwähnungen von dir benachrichtigen dich nicht.
+• Direktnachrichten: Der Server unterbindet sie in beide Richtungen, ob ihr einen Kanal teilt oder nicht. Die Person erfährt: „Diese Person hat dich blockiert.“
+• Moderation bleibt, wie sie ist: Eine Blockierung hält keine Moderation auf, und Hinweise der Moderation erscheinen weiter.
+• Grenzen: bis zu 1.000 blockierte Personen. Blockieren und Entblocken sind ratenbegrenzt.</translation>
+        </message>
+        <message>
+            <source>label.nobodyBlocked</source>
+            <translation>Du hast niemanden blockiert.</translation>
+        </message>
+        <message>
+            <source>label.noBlockedMatch</source>
+            <translation>Keine blockierte Person passt.</translation>
+        </message>
+        <message>
+            <source>label.unknownMember</source>
+            <translation>Unbekanntes Mitglied</translation>
+        </message>
+        <message>
+            <source>label.blockedHandleWhen</source>
+            <translation>%1 · blockiert am %2</translation>
+        </message>
+        <message>
+            <source>button.unblock</source>
+            <translation>Entblocken</translation>
+        </message>
+    </context>
+    <context>
+        <name>NotifyMenus</name>
+        <message>
+            <source>label.mute15Minutes</source>
+            <translation>15 Minuten</translation>
+        </message>
+        <message>
+            <source>label.mute1Hour</source>
+            <translation>1 Stunde</translation>
+        </message>
+        <message>
+            <source>label.mute8Hours</source>
+            <translation>8 Stunden</translation>
+        </message>
+        <message>
+            <source>label.mute24Hours</source>
+            <translation>24 Stunden</translation>
+        </message>
+        <message>
+            <source>label.muteForever</source>
+            <translation>Bis ich es wieder einschalte</translation>
+        </message>
+        <message>
+            <source>label.mutedForever</source>
+            <translation>Stumm, bis du es wieder einschaltest</translation>
+        </message>
+        <message>
+            <source>label.mutedUntil</source>
+            <translation>Stumm bis %1</translation>
+        </message>
+        <message>
+            <source>menu.muteDms</source>
+            <translation>Ihre Direktnachrichten stummschalten</translation>
+        </message>
+        <message>
+            <source>menu.unmuteDms</source>
+            <translation>Ihre Direktnachrichten wieder einschalten</translation>
+        </message>
+    </context>
+    <context>
+        <name>NotifyDialog</name>
+        <message>
+            <source>dialog.notify.titleChannel</source>
+            <translation>Benachrichtigungen für %1</translation>
+        </message>
+        <message>
+            <source>dialog.notify.titleCategory</source>
+            <translation>Benachrichtigungen für %1</translation>
+        </message>
+        <message>
+            <source>label.notifyCoversThreads</source>
+            <translation>Gilt auch für die Threads dieses Kanals.</translation>
+        </message>
+        <message>
+            <source>label.notifyCoversCategory</source>
+            <translation>Gilt für jeden Kanal darin, der der Kategorie folgt; Stummschalten gilt für alle.</translation>
+        </message>
+        <message>
+            <source>label.notifyMuteHeading</source>
+            <translation>STUMMSCHALTEN</translation>
+        </message>
+        <message>
+            <source>label.notMuted</source>
+            <translation>Nicht stumm</translation>
+        </message>
+        <message>
+            <source>label.notifyNotMutedNote</source>
+            <translation>Nicht stummgeschaltet.</translation>
+        </message>
+        <message>
+            <source>button.unmuteNow</source>
+            <translation>Jetzt wieder einschalten</translation>
+        </message>
+        <message>
+            <source>label.notifyLevelHeading</source>
+            <translation>WENN NICHT STUMM, BENACHRICHTIGE MICH BEI</translation>
+        </message>
+        <message>
+            <source>label.notifyLevelFollow</source>
+            <translation>Der Kategorie folgen</translation>
+        </message>
+        <message>
+            <source>label.notifyLevelDefaults</source>
+            <translation>Meine Standards verwenden</translation>
+        </message>
+        <message>
+            <source>label.notifyFollowDefaults</source>
+            <translation>Aus deinen Einstellungen: %1</translation>
+        </message>
+        <message>
+            <source>label.notifyFollowCategory</source>
+            <translation>%1: %2</translation>
+        </message>
+        <message>
+            <source>label.notifyLevelAll</source>
+            <translation>Allen Nachrichten</translation>
+        </message>
+        <message>
+            <source>label.notifyLevelAllNote</source>
+            <translation>Jede neue Nachricht hier</translation>
+        </message>
+        <message>
+            <source>label.notifyLevelMentions</source>
+            <translation>Nur @Erwähnungen</translation>
+        </message>
+        <message>
+            <source>label.notifyLevelMentionsNote</source>
+            <translation>Dein Name, deine Rollen und @everyone oder @here</translation>
+        </message>
+        <message>
+            <source>label.notifyLevelNothing</source>
+            <translation>Nichts</translation>
+        </message>
+        <message>
+            <source>label.notifyLevelNothingNote</source>
+            <translation>Von hier gar keine Benachrichtigungen</translation>
+        </message>
+        <message>
+            <source>label.notifyIgnoreEveryone</source>
+            <translation>@everyone und @here ignorieren</translation>
+        </message>
+        <message>
+            <source>label.notifyIgnoreEveryoneNote</source>
+            <translation>Hier zählen nur dein Name und deine Rollen.</translation>
+        </message>
+        <message>
+            <source>label.notifyDeviceOnly</source>
+            <translation>Nur auf diesem Gerät gespeichert.</translation>
+        </message>
+        <message>
+            <source>label.cancelButton</source>
+            <translation>Abbrechen</translation>
+        </message>
+        <message>
+            <source>button.done</source>
+            <translation>Fertig</translation>
+        </message>
+    </context>
+    <context>
+        <name>NotifyController</name>
+        <message>
+            <source>menu.notifications</source>
+            <translation>Benachrichtigungen …</translation>
+        </message>
+    </context>
+    <context>
+        <name>synapsys::ui::NotificationsSection</name>
+        <message>
+            <source>label.groupDesktop</source>
+            <translation>Desktop-Benachrichtigungen</translation>
+        </message>
+        <message>
+            <source>label.groupSounds</source>
+            <translation>Töne</translation>
+        </message>
+        <message>
+            <source>label.soundMentions</source>
+            <translation>Erwähnungen von dir und deinen Rollen</translation>
+        </message>
+        <message>
+            <source>label.soundMentionsNote</source>
+            <translation>In Kanälen und Threads, und Antworten in Forenbeiträgen, denen du folgst</translation>
+        </message>
+        <message>
+            <source>label.soundDms</source>
+            <translation>Direktnachrichten</translation>
+        </message>
+        <message>
+            <source>label.soundDmsNote</source>
+            <translation>Nicht für die Unterhaltung, die du offen hast</translation>
+        </message>
+        <message>
+            <source>label.soundReminders</source>
+            <translation>Erinnerungen</translation>
+        </message>
+        <message>
+            <source>label.soundRemindersNote</source>
+            <translation>Bald beginnende Termine, Verfügbarkeitsumfragen</translation>
+        </message>
+        <message>
+            <source>label.soundAssigned</source>
+            <translation>Dir zugewiesene Einträge</translation>
+        </message>
+        <message>
+            <source>label.soundAssignedNote</source>
+            <translation>In Listen</translation>
+        </message>
+        <message>
+            <source>label.soundAllMessages</source>
+            <translation>Jede Nachricht in Kanälen auf „Allen Nachrichten“</translation>
+        </message>
+        <message>
+            <source>label.soundAllMessagesNote</source>
+            <translation>Standardmäßig aus</translation>
+        </message>
+        <message>
+            <source>label.volume</source>
+            <translation>Lautstärke</translation>
+        </message>
+        <message>
+            <source>button.playSound</source>
+            <translation>Abspielen</translation>
+        </message>
+        <message>
+            <source>label.soundsNote</source>
+            <translation>Ein Ton, höchstens alle 2 Sekunden, damit ein belebter Kanal nicht zum Trommelwirbel wird. Er spielt auch, während das Fenster im Vordergrund ist, anders als Desktop-Benachrichtigungen, aber nie für das, was du gerade ansiehst. „Bitte nicht stören“ schaltet ihn stumm.</translation>
+        </message>
+        <message>
+            <source>label.groupMuted</source>
+            <translation>Stumm · %1</translation>
+        </message>
+        <message>
+            <source>label.mutedNote</source>
+            <translation>Alle Kanäle, Kategorien und Unterhaltungen, die du stummgeschaltet oder abweichend eingestellt hast, an einem Ort. Nur auf diesem Gerät gespeichert.</translation>
+        </message>
+        <message>
+            <source>label.mutedEmpty</source>
+            <translation>Nichts stummgeschaltet oder abweichend eingestellt. Rechtsklick auf einen Kanal oder eine Kategorie › Benachrichtigungen, oder auf eine Unterhaltung › Ihre Direktnachrichten stummschalten.</translation>
+        </message>
+        <message>
+            <source>label.mutedMore</source>
+            <translation>und %1 weitere</translation>
+        </message>
+        <message>
+            <source>label.setToAll</source>
+            <translation>Alle Nachrichten</translation>
+        </message>
+        <message>
+            <source>label.setToMentions</source>
+            <translation>Nur @Erwähnungen</translation>
+        </message>
+        <message>
+            <source>label.setToNothing</source>
+            <translation>Nichts</translation>
+        </message>
+        <message>
+            <source>label.setIgnoreEveryone</source>
+            <translation>Ignoriert @everyone und @here</translation>
+        </message>
+        <message>
+            <source>label.setAndIgnoreEveryone</source>
+            <translation>%1, ignoriert @everyone</translation>
+        </message>
+        <message>
+            <source>label.categoryDetail</source>
+            <translation>Kategorie · %1</translation>
+        </message>
+        <message>
+            <source>label.mutedUnknown</source>
+            <translation>Nicht auf diesem Server (%1)</translation>
+        </message>
+        <message>
+            <source>button.unmute</source>
+            <translation>Wieder einschalten</translation>
+        </message>
+        <message>
+            <source>button.reset</source>
+            <translation>Zurücksetzen</translation>
+        </message>
+    </context>
+    <context>
+        <name>InboxPanel</name>
+        <message>
+            <source>label.inbox</source>
+            <translation>Posteingang</translation>
+        </message>
+        <message>
+            <source>button.markAllRead</source>
+            <translation>Alle als gelesen markieren</translation>
+        </message>
+        <message>
+            <source>tooltip.closeInbox</source>
+            <translation>Posteingang schließen</translation>
+        </message>
+        <message>
+            <source>label.mentions</source>
+            <translation>Erwähnungen</translation>
+        </message>
+        <message>
+            <source>label.mentionsNew</source>
+            <translation>Erwähnungen · %1 neu</translation>
+        </message>
+        <message>
+            <source>chip.all</source>
+            <translation>Alle</translation>
+        </message>
+        <message>
+            <source>chip.you</source>
+            <translation>@du</translation>
+        </message>
+        <message>
+            <source>chip.roles</source>
+            <translation>Deine Rollen</translation>
+        </message>
+        <message>
+            <source>chip.everyone</source>
+            <translation>@everyone und @here</translation>
+        </message>
+        <message>
+            <source>label.kindYou</source>
+            <translation>@DU</translation>
+        </message>
+        <message>
+            <source>label.kindReply</source>
+            <translation>ANTWORT</translation>
+        </message>
+        <message>
+            <source>label.kindRole</source>
+            <translation>ROLLE</translation>
+        </message>
+        <message>
+            <source>label.kindEveryone</source>
+            <translation>@EVERYONE</translation>
+        </message>
+        <message>
+            <source>button.jump</source>
+            <translation>Hinspringen</translation>
+        </message>
+        <message>
+            <source>label.yesterday</source>
+            <translation>Gestern</translation>
+        </message>
+        <message>
+            <source>label.inboxEmpty</source>
+            <translation>Hier hat dich in den letzten 30 Tagen nichts erwähnt.</translation>
+        </message>
+        <message>
+            <source>label.inboxFootnote</source>
+            <translation>Neueste zuerst, die letzten 30 Tage, aus den Kanälen, die du sehen kannst. Blockierte Personen sind immer ausgenommen, stummgeschaltete Kanäle außer bei „Alle“.</translation>
+        </message>
+        <message>
+            <source>tab.saved</source>
+            <translation>Gespeichert</translation>
+        </message>
+        <message>
+            <source>tab.savedCount</source>
+            <translation>Gespeichert · %1</translation>
+        </message>
+    </context>
+    <context>
+        <name>InboxController</name>
+        <message>
+            <source>label.inboxOffline</source>
+            <translation>Nicht verbunden.</translation>
+        </message>
+        <message>
+            <source>label.inboxIndexing</source>
+            <translation>Der Server liest noch seine Nachrichten ein (%1 %) …</translation>
+        </message>
+        <message>
+            <source>label.inboxTooFast</source>
+            <translation>Zu viele Anfragen. Neuer Versuch in %1 s.</translation>
+        </message>
+        <message>
+            <source>label.inboxFailed</source>
+            <translation>Der Posteingang konnte nicht geladen werden.</translation>
+        </message>
+        <message>
+            <source>label.inThread</source>
+            <translation>#%1 › %2</translation>
+        </message>
+    </context>
+    <context>
+        <name>SavedController</name>
+        <message>
+            <source>label.inThread</source>
+            <translation>%1 › %2</translation>
+        </message>
+        <message>
+            <source>label.savedFromDm</source>
+            <translation>DM · %1</translation>
+        </message>
+        <message>
+            <source>menu.savedRemind</source>
+            <translation>Gespeichert · erinnern?</translation>
+        </message>
+        <message>
+            <source>menu.remind</source>
+            <translation>Erinnern</translation>
+        </message>
+        <message>
+            <source>menu.remindNever</source>
+            <translation>Keine Erinnerung</translation>
+        </message>
+        <message>
+            <source>menu.remindHour</source>
+            <translation>In 1 Stunde</translation>
+        </message>
+        <message>
+            <source>menu.remindHours</source>
+            <translation>In 3 Stunden</translation>
+        </message>
+        <message>
+            <source>menu.remindTomorrow</source>
+            <translation>Morgen</translation>
+        </message>
+        <message>
+            <source>menu.remindMonday</source>
+            <translation>Nächsten Montag</translation>
+        </message>
+        <message>
+            <source>menu.remindPick</source>
+            <translation>Datum und Uhrzeit wählen…</translation>
+        </message>
+        <message>
+            <source>dialog.reminder.title</source>
+            <translation>Erinnern</translation>
+        </message>
+        <message>
+            <source>label.reminderPick</source>
+            <translation>Wann soll diese gespeicherte Nachricht dich wieder erreichen?</translation>
+        </message>
+        <message>
+            <source>button.setReminder</source>
+            <translation>Erinnerung setzen</translation>
+        </message>
+        <message>
+            <source>button.cancel</source>
+            <translation>Abbrechen</translation>
+        </message>
+        <message>
+            <source>messageBox.savedFull.title</source>
+            <translation>Gespeicherte Nachrichten sind voll</translation>
+        </message>
+        <message>
+            <source>messageBox.savedFull.body</source>
+            <translation>Du kannst bis zu %1 Nachrichten speichern. Markiere zuerst einige als erledigt.</translation>
+        </message>
+        <message>
+            <source>label.noReminder</source>
+            <translation>Keine Erinnerung</translation>
+        </message>
+        <message>
+            <source>label.reminderDue</source>
+            <translation>Jetzt fällig</translation>
+        </message>
+        <message>
+            <source>label.reminderTomorrow</source>
+            <translation>Morgen %1</translation>
+        </message>
+        <message>
+            <source>menu.remindSet</source>
+            <translation>Erinnerung · %1</translation>
+        </message>
+    </context>
+    <context>
+        <name>ForwardController</name>
+        <message>
+            <source>label.aDirectMessage</source>
+            <translation>einer Direktnachricht</translation>
+        </message>
+        <message>
+            <source>label.inThread</source>
+            <translation>%1 › %2</translation>
+        </message>
+        <message>
+            <source>label.targetDm</source>
+            <translation>Direktnachricht</translation>
+        </message>
+        <message>
+            <source>label.targetSlow</source>
+            <translation>%1 · langsamer Modus: ohne die Nachricht</translation>
+        </message>
+        <message>
+            <source>messageBox.forwardFailed.title</source>
+            <translation>Weiterleiten fehlgeschlagen</translation>
+        </message>
+        <message>
+            <source>error.pictureMissing</source>
+            <translation>Ein Bild darin konnte nicht geladen werden.</translation>
+        </message>
+        <message>
+            <source>error.fileMissing</source>
+            <translation>Eine Datei darin ist nicht auf diesem Gerät und konnte nicht geholt werden.</translation>
+        </message>
+        <message>
+            <source>error.uploadFailed</source>
+            <translation>Ihre Dateien konnten nicht erneut hochgeladen werden.</translation>
+        </message>
+        <message>
+            <source>error.uploadFailedWhy</source>
+            <translation>Ihre Dateien konnten nicht erneut hochgeladen werden: %1</translation>
+        </message>
+        <message>
+            <source>error.copyFailed</source>
+            <translation>Sie konnte nicht kopiert werden.</translation>
+        </message>
+        <message>
+            <source>error.sendFailed</source>
+            <translation>Sie konnte nicht gesendet werden.</translation>
+        </message>
+    </context>
+    <context>
+        <name>ForwardDialog</name>
+        <message>
+            <source>dialog.forward.title</source>
+            <translation>Weiterleiten</translation>
+        </message>
+        <message>
+            <source>label.forwardUpTo</source>
+            <translation>An bis zu %1 Kanäle oder Personen.</translation>
+        </message>
+        <message>
+            <source>placeholder.forwardSearch</source>
+            <translation>Kanäle und Personen suchen</translation>
+        </message>
+        <message>
+            <source>label.forwardNoTargets</source>
+            <translation>Es gibt gerade keinen Ort, an den du das weiterleiten kannst.</translation>
+        </message>
+        <message>
+            <source>placeholder.forwardNote</source>
+            <translation>Eine Nachricht hinzufügen (optional)</translation>
+        </message>
+        <message>
+            <source>label.forwardDmWarning</source>
+            <translation>Das stammt aus einer Direktnachricht. Kanäle kann der Server lesen, Direktnachrichten nicht: Weiterleiten kopiert es aus dem verschlüsselten Gespräch heraus.</translation>
+        </message>
+        <message>
+            <source>label.cancelButton</source>
+            <translation>Abbrechen</translation>
+        </message>
+        <message>
+            <source>button.forward</source>
+            <translation>Weiterleiten</translation>
+        </message>
+        <message>
+            <source>label.forwardPicked</source>
+            <translation>%1 von %2 gewählt</translation>
+        </message>
+    </context>
+    <context>
+        <name>SavedPanel</name>
+        <message>
+            <source>label.yesterday</source>
+            <translation>Gestern</translation>
+        </message>
+        <message>
+            <source>button.jump</source>
+            <translation>Springen</translation>
+        </message>
+        <message>
+            <source>button.remindMe</source>
+            <translation>Erinnern…</translation>
+        </message>
+        <message>
+            <source>button.done</source>
+            <translation>Erledigt</translation>
+        </message>
+        <message>
+            <source>label.savedEmpty</source>
+            <translation>Noch nichts gespeichert. Rechtsklick auf eine Nachricht › Nachricht speichern, oder Strg+S mit dem Zeiger darüber.</translation>
+        </message>
+        <message>
+            <source>label.savedFootnote</source>
+            <translation>Bis zu 500, auf diesem Gerät gespeichert und versiegelt wie Lieblings-GIFs. Eine Kopie des Textes bleibt erhalten, sodass eine gespeicherte Direktnachricht auch dann lesbar ist, wenn ihr Verlauf weg ist. Eine Erinnerung, die fällig wurde, während die App geschlossen war, erscheint einmal beim nächsten Start.</translation>
+        </message>
+    </context>
+    <context>
+        <name>SettingsCard</name>
+        <message>
+            <source>label.unsavedChanges</source>
+            <translation>Du hast ungespeicherte Änderungen.</translation>
+        </message>
+        <message>
+            <source>button.discard</source>
+            <translation>Verwerfen</translation>
+        </message>
+        <message>
+            <source>button.saveChanges</source>
+            <translation>Änderungen speichern</translation>
         </message>
     </context>
 </TS>

@@ -1,5 +1,7 @@
 #include "GifPicker.h"
+#include "src/theme/DisplayPrefs.h"
 
+#include "src/ui/PopupArea.h"
 #include "src/network/GifFavorites.h"
 #include "src/network/GifService.h"
 #include "src/ui/PlainText.h"
@@ -269,7 +271,14 @@ private:
         }
 
         it->lastShown = now;
-        if (it->movie->state() != QMovie::Running) it->movie->start();
+
+        // With reduce motion on, only the tile under the pointer plays; the rest show their first frame.
+        if (synapsys::theme::DisplayPrefs::frozen() && i != hover_) {
+            if (it->movie->state() == QMovie::Running) it->movie->stop();
+            if (it->movie->currentFrameNumber() != 0) it->movie->jumpToFrame(0);
+        } else if (it->movie->state() != QMovie::Running) {
+            it->movie->start();
+        }
         if (!sweep_.isActive()) sweep_.start();
         return it->movie;
     }
@@ -447,12 +456,12 @@ GifPicker::GifPicker(GifService* gifs, QWidget* parent)
 }
 
 void GifPicker::popUp(QWidget* anchor) {
+    // Inside the window it opens over, and no larger than it.
+    const QRect area = synapsys::ui::popupArea(this, anchor->mapToGlobal(anchor->rect().center()));
+    synapsys::ui::fitInto(this, area);
     QPoint at = anchor->mapToGlobal(QPoint(anchor->width() - width(), -height() - 4));
-    if (const QScreen* screen = anchor->screen()) {
-        const QRect area = screen->availableGeometry();
-        at.setX(std::clamp(at.x(), area.left(), area.right() - width()));
-        at.setY(std::max(at.y(), area.top()));
-    }
+    at.setX(std::clamp(at.x(), area.left(), std::max(area.left(), area.right() - width())));
+    at.setY(std::max(at.y(), area.top()));
 
     move(at);
     show();

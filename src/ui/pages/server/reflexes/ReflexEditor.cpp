@@ -1,18 +1,25 @@
 #include "ReflexEditor.h"
 
+#include "ReflexMedia.h"
+#include "src/controllers/ReflexController.h"
+#include "src/theme/DisplayPrefs.h"
+
 #include "ReflexPersonaDialog.h"
 #include "ReflexValueEdit.h"
 #include "src/ui/PlainText.h"
 #include "src/model/Role.h"
 #include "src/session/ClientSession.h"
 #include "src/theme/ThemeColors.h"
+#include "src/ui/components/elements/FlowLayout/FlowRow.h"
 #include "src/ui/components/elements/ToggleSwitch/ToggleSwitch.h"
 #include "src/ui/pages/Overlay.h"
 #include "src/ui/pages/OverlayMessages.h"
 #include "src/utils/AvatarStore.h"
+#include "src/ui/Menu.h"
 
 #include <QBoxLayout>
 #include <QComboBox>
+#include <QResizeEvent>
 #include <QDateEdit>
 #include <QSpinBox>
 #include <QTimeEdit>
@@ -27,6 +34,7 @@
 #include <QRegularExpressionValidator>
 #include <QScrollArea>
 #include <QToolButton>
+#include <QGridLayout>
 
 #include <algorithm>
 
@@ -98,6 +106,12 @@ ReflexEditor::ReflexEditor(synapsys::session::ClientSession* session, QWidget* p
     setObjectName(QStringLiteral("reflexEditor"));
     ctx_.session = session;
     ctx_.stepCount = [this] { return steps_ ? steps_->count() : 0; };
+    ctx_.saving = [this] { return busy_; };
+    ctx_.mediaCount = [this] {
+        int n = 0;
+        for (const rx::MediaBox* box : findChildren<rx::MediaBox*>()) n += box->count();
+        return n;
+    };
     ctx_.textFocused = [this](ReflexValueEdit* box) { lastText_ = box; };
     ctx_.changed = [this] { edited(); };
 
@@ -106,9 +120,10 @@ ReflexEditor::ReflexEditor(synapsys::session::ClientSession* session, QWidget* p
     page->setSpacing(10);
     buildHeader(page);
 
-    // The steps on the left, scrolling; the values beside them.
-    auto* body = new QHBoxLayout;
+    // The steps on the left, scrolling; the values beside them, or under them when narrow.
+    auto* body = new QBoxLayout(QBoxLayout::LeftToRight);
     body->setSpacing(12);
+    bodyRow_ = body;
 
     auto* scroll = new QScrollArea(this);
     scroll->setObjectName(QStringLiteral("reflexScroll"));
@@ -125,8 +140,10 @@ ReflexEditor::ReflexEditor(synapsys::session::ClientSession* session, QWidget* p
     // WHEN and ONLY IF side by side for what happens; one over the other for what is used, which says more.
     topCards_ = new QBoxLayout(QBoxLayout::LeftToRight);
     topCards_->setSpacing(8);
-    topCards_->addWidget(buildWhen(), 3);
-    topCards_->addWidget(buildOnlyIf(), 2);
+    whenCard_ = buildWhen();
+    onlyIfCard_ = buildOnlyIf();
+    topCards_->addWidget(whenCard_, 3);
+    topCards_->addWidget(onlyIfCard_, 2);
     columnLayout->addLayout(topCards_);
 
     auto* then = new QLabel(rx::text("label.thenInOrder"), column);
@@ -151,17 +168,79 @@ ReflexEditor::ReflexEditor(synapsys::session::ClientSession* session, QWidget* p
     columnLayout->addStretch(1);
 
     scroll->setWidget(column);
+    scroll->viewport()->installEventFilter(this);
+    stepsScroll_ = scroll;
     body->addWidget(scroll, 1);
-    body->addWidget(buildValues(), 0, Qt::AlignTop);
+    valuesPanel_ = buildValues();
+    body->addWidget(valuesPanel_, 0, Qt::AlignTop);
     page->addLayout(body, 1);
 
     buildFooter(page);
 }
 
+namespace {
+    /** @brief Under this width the editor puts its parts one under another. */
+    constexpr int kNarrowBelow = 640;
+
+    /** @brief The values panel's width beside the steps. */
+    constexpr int kValuesWidth = 262;
+}
+
+void ReflexEditor::resizeEvent(QResizeEvent* event) {
+    QWidget::resizeEvent(event);
+    fitToWidth();
+}
+
+void ReflexEditor::fitToWidth() {
+    const bool narrow = width() < kNarrowBelow;
+    if (narrow == narrow_) return;
+    narrow_ = narrow;
+
+    const auto direction = narrow ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight;
+    headerRow_->setDirection(direction);
+    carried_->setLineAlignment((narrow ? Qt::AlignLeft : Qt::AlignRight) | Qt::AlignVCenter);
+    footerRow_->setDirection(direction);
+    bodyRow_->setDirection(direction);
+    fitTopCards();
+
+    // Under the steps, the values are as wide as they are.
+    if (narrow) {
+        valuesPanel_->setMinimumWidth(0);
+        valuesPanel_->setMaximumWidth(QWIDGETSIZE_MAX);
+    } else {
+        valuesPanel_->setFixedWidth(kValuesWidth);
+    }
+}
+
+bool ReflexEditor::eventFilter(QObject* watched, QEvent* event) {
+    if (stepsScroll_ && watched == stepsScroll_->viewport() && event->type() == QEvent::Resize) fitTopCards();
+    return QWidget::eventFilter(watched, event);
+}
+
+void ReflexEditor::fitTopCards() {
+    // Asked while the cards are still being built, from what a trigger shows.
+    if (!whenCard_ || !onlyIfCard_ || !stepsScroll_) return;
+
+    // Beside the values panel the column is narrower than the editor: the cards go by the column.
+    const QMargins margins = stepsScroll_->widget()->layout()->contentsMargins();
+    const int both = margins.left() + whenCard_->minimumSizeHint().width() + topCards_->spacing()
+                     + onlyIfCard_->minimumSizeHint().width() + margins.right();
+    const bool stacked = narrow_ || cardsStacked_ || stepsScroll_->viewport()->width() < both;
+    topCards_->setDirection(stacked ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
+}
+
 // --- Building ---
 
 void ReflexEditor::buildHeader(QVBoxLayout* page) {
-    auto* row = new QHBoxLayout;
+    // Who it is and whether it is on, then what its posts carry: one line, or two when narrow.
+    auto* header = new QBoxLayout(QBoxLayout::LeftToRight);
+    header->setSpacing(10);
+    headerRow_ = header;
+
+    auto* identity = new QWidget(this);
+    identity->setObjectName(QStringLiteral("reflexHeaderPart"));
+    auto* row = new QHBoxLayout(identity);
+    row->setContentsMargins(0, 0, 0, 0);
     row->setSpacing(10);
 
     auto* back = new QPushButton(rx::text("button.backToReflexes"), this);
@@ -193,24 +272,38 @@ void ReflexEditor::buildHeader(QVBoxLayout* page) {
     auto* on = new QLabel(rx::text("label.on"), this);
     on->setObjectName(QStringLiteral("reflexWord"));
     row->addWidget(on);
-    row->addStretch(1);
+    header->addWidget(identity, 0, Qt::AlignVCenter);
 
-    // The name and picture its posts carry, always with the badge.
-    auto* postsAs = new QLabel(rx::text("label.postsAs"), this);
+    // What its posts carry, then the two buttons: on one line while they fit, on more when they do not,
+    // against the right edge and centred on the name's line.
+    auto* carried = new FlowRow(this, 10);
+    carried->setObjectName(QStringLiteral("reflexHeaderPart"));
+    carried->setLineAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    carried_ = carried;
+
+    // The name and picture its posts carry, always with the badge, kept together.
+    auto* personaBox = new QWidget(carried);
+    personaBox->setObjectName(QStringLiteral("reflexHeaderPart"));
+    row = new QHBoxLayout(personaBox);
+    row->setContentsMargins(0, 0, 0, 0);
+    row->setSpacing(10);
+
+    auto* postsAs = new QLabel(rx::text("label.postsAs"), personaBox);
     postsAs->setObjectName(QStringLiteral("reflexHint"));
     row->addWidget(postsAs);
-    personaPicture_ = new QLabel(this);
+    personaPicture_ = new QLabel(personaBox);
     personaPicture_->setFixedSize(26, 26);
     row->addWidget(personaPicture_);
-    personaName_ = new QLabel(this);
+    personaName_ = new QLabel(personaBox);
     personaName_->setObjectName(QStringLiteral("reflexPersonaName"));
     personaName_->setTextFormat(Qt::PlainText);
     personaName_->setMaximumWidth(160);
     row->addWidget(personaName_);
-    auto* badge = new QLabel(rx::text("label.reflexBadge"), this);
+    auto* badge = new QLabel(rx::text("label.reflexBadge"), personaBox);
     badge->setObjectName(QStringLiteral("reflexBadge"));
-    badge->setFixedHeight(16);
+    badge->setFixedHeight(synapsys::theme::DisplayPrefs::textPx(16));
     row->addWidget(badge, 0, Qt::AlignVCenter);
+    carried->addWidget(personaBox);
 
     auto* persona = new QPushButton(rx::text("button.nameAndPicture"), this);
     persona->setObjectName(QStringLiteral("reflexSmallButton"));
@@ -227,14 +320,17 @@ void ReflexEditor::buildHeader(QVBoxLayout* page) {
         });
         synapsys::ui::Overlay::open(dialog, this);
     });
-    row->addWidget(persona);
+    carried->addWidget(persona);
 
     versionsButton_ = new QPushButton(rx::text("button.notesAndVersions"), this);
     versionsButton_->setObjectName(QStringLiteral("reflexSmallButton"));
     versionsButton_->setCursor(Qt::PointingHandCursor);
     connect(versionsButton_, &QPushButton::clicked, this, &ReflexEditor::versionsRequested);
-    row->addWidget(versionsButton_);
-    page->addLayout(row);
+    carried->addWidget(versionsButton_);
+
+    // Beside the name, it takes the rest of the line; under it, the whole width.
+    header->addWidget(carried, 1, Qt::AlignVCenter);
+    page->addLayout(header);
 
     connect(name_, &QLineEdit::textEdited, this, [this] {
         error_->clear();
@@ -386,9 +482,21 @@ QWidget* ReflexEditor::buildCommand(QWidget* parent) {
 QWidget* ReflexEditor::buildAction(QWidget* parent) {
     auto* box = new QWidget(parent);
     box->setObjectName(QStringLiteral("reflexSentence"));
-    auto* h = new QHBoxLayout(box);
-    h->setContentsMargins(0, 0, 0, 0);
+    auto* v = new QVBoxLayout(box);
+    v->setContentsMargins(0, 0, 0, 0);
+    v->setSpacing(8);
+    auto* h = new QHBoxLayout;
     h->setSpacing(8);
+    v->addLayout(h);
+
+    // Its icon in the menu: one of the client's own, by name, so nothing uploaded reaches anyone's menu.
+    icon_ = new QToolButton(box);
+    icon_->setObjectName(QStringLiteral("reflexIconButton"));
+    icon_->setCheckable(true);
+    icon_->setCursor(Qt::PointingHandCursor);
+    icon_->setIconSize(QSize(16, 16));
+    icon_->setFixedSize(44, 32);
+    h->addWidget(labelled(rx::text("label.icon"), icon_, box));
 
     label_ = field(rx::kMaxLabel, rx::text("placeholder.actionLabel"), box);
     h->addWidget(labelled(rx::text("label.shownInMenu"), label_, box), 1);
@@ -422,8 +530,52 @@ QWidget* ReflexEditor::buildAction(QWidget* parent) {
     on->setFixedWidth(190);
     h->addWidget(labelled(rx::text("label.on"), on, box));
 
+    // The icons to pick from, eight to a row, under the line while the button is down.
+    icons_ = new QFrame(box);
+    icons_->setObjectName(QStringLiteral("reflexIconGrid"));
+    icons_->setAccessibleName(rx::text("label.pickIcon"));
+    auto* grid = new QGridLayout(icons_);
+    grid->setContentsMargins(8, 8, 8, 8);
+    grid->setSpacing(4);
+    const QStringList& names = synapsys::ui::reflexIcons();
+    for (int i = 0; i < names.size(); ++i) {
+        const QString name = names.at(i);
+        auto* choice = new QToolButton(icons_);
+        choice->setObjectName(QStringLiteral("reflexIconChoice"));
+        choice->setCheckable(true);
+        choice->setAutoExclusive(true);
+        choice->setCursor(Qt::PointingHandCursor);
+        choice->setIcon(synapsys::ui::menuIcon(name));
+        choice->setIconSize(QSize(16, 16));
+        choice->setMinimumHeight(34);
+        choice->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        choice->setProperty("iconName", name);
+        choice->setAccessibleName(rx::text(("icon." + name.toLatin1()).constData()));
+        choice->setToolTip(choice->accessibleName());
+        grid->addWidget(choice, i / 8, i % 8);
+        connect(choice, &QToolButton::clicked, this, [this, name] {
+            showIcon(name);
+            icon_->setChecked(false);
+            if (!loading_) edited();
+        });
+    }
+    icons_->hide();
+    v->addWidget(icons_);
+    connect(icon_, &QToolButton::toggled, icons_, &QWidget::setVisible);
+    showIcon(QStringLiteral("bolt"));
+
     connect(label_, &QLineEdit::textEdited, this, &ReflexEditor::edited);
     return box;
+}
+
+void ReflexEditor::showIcon(const QString& name) {
+    iconName_ = synapsys::ui::reflexIcon(name);
+    icon_->setIcon(synapsys::ui::menuIcon(iconName_));
+    icon_->setAccessibleName(rx::text("label.iconNamed").arg(rx::text(("icon." + iconName_.toLatin1()).constData())));
+    icon_->setToolTip(icon_->accessibleName());
+
+    for (auto* choice : icons_->findChildren<QToolButton*>())
+        if (choice->property("iconName").toString() == iconName_) choice->setChecked(true);
 }
 
 QWidget* ReflexEditor::buildUse(QWidget* parent) {
@@ -450,6 +602,7 @@ QWidget* ReflexEditor::buildUse(QWidget* parent) {
     rolesHint_ = new QLabel(who);
     rolesHint_->setObjectName(QStringLiteral("reflexHint"));
     rolesHint_->setTextFormat(Qt::PlainText);
+    rolesHint_->setWordWrap(true);
     whoRow->addWidget(rolesHint_);
     v->addWidget(labelled(rx::text("label.whoCanUse"), who, box));
 
@@ -728,7 +881,7 @@ QJsonArray ReflexEditor::conditions() const {
 QWidget* ReflexEditor::buildValues() {
     auto* panel = new QFrame(this);
     panel->setObjectName(QStringLiteral("reflexValues"));
-    panel->setFixedWidth(262);
+    panel->setFixedWidth(kValuesWidth);
     auto* v = new QVBoxLayout(panel);
     v->setContentsMargins(12, 12, 12, 12);
     v->setSpacing(4);
@@ -751,17 +904,20 @@ QWidget* ReflexEditor::buildValues() {
 }
 
 void ReflexEditor::buildFooter(QVBoxLayout* page) {
+    // What it says, then the buttons: beside it, or under it when narrow.
     auto* footer = new QFrame(this);
     footer->setObjectName(QStringLiteral("reflexFooter"));
-    auto* row = new QHBoxLayout(footer);
+    auto* row = new QBoxLayout(QBoxLayout::LeftToRight, footer);
     row->setContentsMargins(0, 8, 0, 0);
     row->setSpacing(10);
+    footerRow_ = row;
 
     auto* lines = new QVBoxLayout;
     lines->setSpacing(2);
     footerLine_ = new QLabel(footer);
     footerLine_->setObjectName(QStringLiteral("reflexHint"));
     footerLine_->setTextFormat(Qt::PlainText);
+    footerLine_->setWordWrap(true);
     lines->addWidget(footerLine_);
     error_ = new QLabel(footer);
     error_->setObjectName(QStringLiteral("reflexError"));
@@ -770,11 +926,18 @@ void ReflexEditor::buildFooter(QVBoxLayout* page) {
     lines->addWidget(error_);
     row->addLayout(lines, 1);
 
+    auto* buttons = new QWidget(footer);
+    buttons->setObjectName(QStringLiteral("reflexHeaderPart"));
+    auto* buttonRow = new QHBoxLayout(buttons);
+    buttonRow->setContentsMargins(0, 0, 0, 0);
+    buttonRow->setSpacing(10);
+    row->addWidget(buttons, 0, Qt::AlignRight);
+
     auto* test = new QPushButton(rx::text("button.test"), footer);
     test->setProperty("class", "secondary");
     test->setIcon(QIcon(rx::glyph(rx::Glyph::Play, 14, muted(), devicePixelRatioF())));
     test->setCursor(Qt::PointingHandCursor);
-    row->addWidget(test);
+    buttonRow->addWidget(test);
     connect(test, &QPushButton::clicked, this, &ReflexEditor::testRequested);
 
     delete_ = new QPushButton(rx::text("button.deleteReflex"), footer);
@@ -785,7 +948,7 @@ void ReflexEditor::buildFooter(QVBoxLayout* page) {
     save_->setProperty("class", "primary");
     for (QPushButton* b : { delete_, discard_, save_ }) {
         b->setCursor(Qt::PointingHandCursor);
-        row->addWidget(b);
+        buttonRow->addWidget(b);
     }
     page->addWidget(footer);
 
@@ -804,6 +967,18 @@ void ReflexEditor::buildFooter(QVBoxLayout* page) {
 
     connect(save_, &QPushButton::clicked, this, [this] {
         error_->clear();
+
+        // Pictures still on their way, or one that could not go, would be left out of what is saved: said instead.
+        const QList<rx::MediaBox*> media = findChildren<rx::MediaBox*>();
+        if (std::any_of(media.cbegin(), media.cend(), [](const rx::MediaBox* box) { return box->busy(); })) {
+            error_->setText(rx::text("error.mediaUploading"));
+            return;
+        }
+        if (std::any_of(media.cbegin(), media.cend(), [](const rx::MediaBox* box) { return box->anyFailed(); })) {
+            error_->setText(rx::text("error.mediaFailed"));
+            return;
+        }
+
         // What is sent is what counts as saved when the answer comes: typing on meanwhile is still to save.
         const auto send = [this](bool confirmEveryone) {
             busy_ = true;
@@ -825,6 +1000,10 @@ void ReflexEditor::buildFooter(QVBoxLayout* page) {
 }
 
 // --- Opening ---
+
+void ReflexEditor::setController(synapsys::controller::ReflexController* controller) {
+    ctx_.reflexes = controller;
+}
 
 void ReflexEditor::setChannels(const QVector<QPair<QString, quint64>>& post, const QVector<QPair<QString, quint64>>& chat) {
     ctx_.postChannels = post;
@@ -912,6 +1091,8 @@ void ReflexEditor::load(const QJsonObject& definition, bool enabled, const QStri
     command_->setText(trigger.value("name").toString());
     description_->setText(trigger.value("description").toString());
     label_->setText(trigger.value("label").toString());
+    showIcon(trigger.value("icon").toString());
+    icon_->setChecked(false);
 
     // A schedule's when, in its time zone (the saver's own for a new one).
     {
@@ -1032,7 +1213,8 @@ void ReflexEditor::refreshWhen() {
     whenHint_->setText(used ? QString() : schedule ? rx::text("label.scheduleHint") : rx::text("label.whenHint"));
 
     // What is used says more: its card over ONLY IF, not beside it.
-    topCards_->setDirection(used ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
+    cardsStacked_ = used;
+    fitTopCards();
 
     // Every part names what this trigger has.
     if (ctx_.trigger != kind) {
@@ -1119,7 +1301,7 @@ void ReflexEditor::refreshValues() {
 
         // The panel's chips a size below the message's, as the board has them.
         QFont small = font();
-        small.setPixelSize(12);
+        small.setPixelSize(synapsys::theme::DisplayPrefs::textPx(12));
         for (const rx::ValueInfo& value : values) {
             const QPixmap chip = rx::valueChip(value.label, small, devicePixelRatioF());
             auto* button = new QPushButton(value.example, valuesHolder_);
@@ -1220,6 +1402,8 @@ QJsonObject ReflexEditor::definition() const {
             if (!where.isEmpty()) trigger["channels"] = where;
         } else {
             trigger["label"] = label_->text().trimmed();
+            // The bolt is what none means: only another one is said.
+            if (iconName_ != QLatin1String("bolt")) trigger["icon"] = iconName_;
         }
 
         QJsonArray roles;
@@ -1317,6 +1501,9 @@ void ReflexEditor::saved(const QString& id) {
     if (pictureToSave_ == sent_.picture) pictureToSave_ = QString();
     loaded_ = sent_.snapshot;
     delete_->setVisible(true);
+
+    // What was uploaded is the reflex's now.
+    for (rx::MediaBox* box : findChildren<rx::MediaBox*>()) box->keep();
     refreshFooter();
 }
 

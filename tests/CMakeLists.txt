@@ -48,6 +48,7 @@ synapsys_add_test(tst_dmmessagecrypto  ${CMAKE_SOURCE_DIR}/src/utils/DmMessageCr
 synapsys_add_test(tst_dmhandshake      ${CMAKE_SOURCE_DIR}/src/network/DmHandshakeService.cpp)
 synapsys_add_test(tst_dmratchet        ${CMAKE_SOURCE_DIR}/src/utils/DmRatchet.cpp)
 synapsys_add_test(tst_messagemarkup    ${CMAKE_SOURCE_DIR}/src/utils/MessageMarkup.cpp)
+synapsys_add_test(tst_messagebounds)    # header-only
 synapsys_add_test(tst_searchquery     ${CMAKE_SOURCE_DIR}/src/utils/SearchQuery.cpp)
 synapsys_add_test(tst_passwordpolicy  ${CMAKE_SOURCE_DIR}/src/utils/PasswordPolicy.cpp)
 synapsys_add_test(tst_templateimport  ${CMAKE_SOURCE_DIR}/src/utils/TemplateImport.cpp)
@@ -69,6 +70,7 @@ synapsys_add_test(tst_messagedocument  ${CMAKE_SOURCE_DIR}/src/ui/components/ele
         ${CMAKE_SOURCE_DIR}/src/ui/components/elements/EmojiPicker/EmojiTextUtils.cpp)
 target_link_libraries(tst_messagedocument PRIVATE Qt6::Gui Qt6::Svg microtex)
 synapsys_add_test(tst_messagemodel     ${CMAKE_SOURCE_DIR}/src/ui/components/models/UiMessageModel.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/BlockedUsers.cpp ${CMAKE_SOURCE_DIR}/src/network/BlockedUsers.h
         ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/AvatarStore.cpp
         ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.cpp ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.h
@@ -121,7 +123,9 @@ synapsys_add_test(tst_wallpaper ${CMAKE_SOURCE_DIR}/src/theme/Wallpaper.cpp ${CM
         ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
 target_link_libraries(tst_wallpaper PRIVATE Qt6::Gui Qt6::Concurrent)
 set_tests_properties(tst_wallpaper PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
-synapsys_add_test(tst_pages ${CMAKE_SOURCE_DIR}/src/ui/pages/Page.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/Page.h
+synapsys_add_test(tst_pages
+        ${CMAKE_SOURCE_DIR}/src/ui/pages/SettingsCard.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/SettingsCard.h ${CMAKE_SOURCE_DIR}/src/theme/DisplayPrefs.cpp ${CMAKE_SOURCE_DIR}/src/theme/DisplayPrefs.h ${CMAKE_SOURCE_DIR}/src/ui/pages/Page.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/Page.h
+        ${CMAKE_SOURCE_DIR}/src/ui/Icons.cpp ${CMAKE_SOURCE_DIR}/src/ui/Icons.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/PageStack.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/PageStack.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/Overlay.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/Overlay.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/OverlayMessages.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/OverlayMessages.h
@@ -129,6 +133,11 @@ synapsys_add_test(tst_pages ${CMAKE_SOURCE_DIR}/src/ui/pages/Page.cpp ${CMAKE_SO
         ${CMAKE_SOURCE_DIR}/src/ui/prompts/QtUserPrompts.cpp ${CMAKE_SOURCE_DIR}/src/ui/prompts/QtUserPrompts.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/LoginPage.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/LoginPage.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/loginPage.ui
+        # Folded away in a narrow window, the servers open from a button, over a shade.
+        ${CMAKE_SOURCE_DIR}/src/ui/PageShade.cpp ${CMAKE_SOURCE_DIR}/src/ui/PageShade.h
+        ${CMAKE_SOURCE_DIR}/src/ui/CurrentPageStack.cpp ${CMAKE_SOURCE_DIR}/src/ui/CurrentPageStack.h
+        ${CMAKE_SOURCE_DIR}/src/ui/components/elements/Sidebar/PanelButton.cpp
+        ${CMAKE_SOURCE_DIR}/src/ui/components/elements/Sidebar/PanelButton.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/login/RegisterForm.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/login/RegisterForm.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/login/RecoveryForm.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/login/RecoveryForm.h
         ${CMAKE_SOURCE_DIR}/src/ui/components/elements/PasswordChecklist/PasswordChecklist.cpp
@@ -141,10 +150,14 @@ synapsys_add_test(tst_pages ${CMAKE_SOURCE_DIR}/src/ui/pages/Page.cpp ${CMAKE_SO
         ${CMAKE_SOURCE_DIR}/src/ui/pages/server/TimeoutDialog.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/TimeoutDialog.h
         ${CMAKE_SOURCE_DIR}/src/ui/components/delegates/MemberItemDelegate.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/delegates/MemberItemDelegate.h
         ${CMAKE_SOURCE_DIR}/src/ui/components/elements/FlowLayout/FlowLayout.cpp
+        ${CMAKE_SOURCE_DIR}/src/ui/components/elements/FlowLayout/FlowRow.cpp
         ${CMAKE_SOURCE_DIR}/src/ui/components/elements/MemberCard/RolePill.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/elements/MemberCard/RolePill.h
         ${CMAKE_SOURCE_DIR}/src/ui/components/elements/MemberCard/RolePicker.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/elements/MemberCard/RolePicker.h
         ${CMAKE_SOURCE_DIR}/src/ui/components/elements/MemberCard/MemberCard.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/elements/MemberCard/MemberCard.h
         ${CMAKE_SOURCE_DIR}/src/ui/components/elements/MemberCard/MemberCardView.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/elements/MemberCard/MemberCardView.h
+        ${CMAKE_SOURCE_DIR}/src/network/BlockedUsers.cpp ${CMAKE_SOURCE_DIR}/src/network/BlockedUsers.h
+        ${CMAKE_SOURCE_DIR}/src/network/MemberNotes.cpp ${CMAKE_SOURCE_DIR}/src/network/MemberNotes.h
+        ${CMAKE_SOURCE_DIR}/src/ui/Menu.cpp ${CMAKE_SOURCE_DIR}/src/ui/Menu.h
         ${CMAKE_SOURCE_DIR}/src/ui/components/elements/Sidebar/PresenceMenu.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/AvatarStore.cpp
         ${CMAKE_SOURCE_DIR}/src/ui/components/models/AdminUserModel.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/models/AdminUserModel.h
@@ -159,8 +172,9 @@ synapsys_add_test(tst_pages ${CMAKE_SOURCE_DIR}/src/ui/pages/Page.cpp ${CMAKE_SO
         ${CMAKE_SOURCE_DIR}/src/utils/DmRatchet.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/DateTimeFormat.cpp
-        ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.cpp ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.h)
-target_link_libraries(tst_pages PRIVATE Qt6::Widgets Qt6::Concurrent)
+        ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.cpp ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.h
+        ${CMAKE_SOURCE_DIR}/src/ui/PopupArea.cpp ${CMAKE_SOURCE_DIR}/src/ui/PopupArea.h)
+target_link_libraries(tst_pages PRIVATE Qt6::Widgets Qt6::Concurrent Qt6::Svg)
 set_tests_properties(tst_pages PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 # The built translations, for the tests that read a sentence with a name in it.
 add_dependencies(tst_pages SynapSYS_Client)
@@ -168,14 +182,24 @@ add_dependencies(tst_pages SynapSYS_Client)
 synapsys_add_test(tst_auditlog
         ${CMAKE_SOURCE_DIR}/src/ui/pages/server/AuditLogSection.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/AuditLogSection.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/server/PermissionNames.cpp
-        ${CMAKE_SOURCE_DIR}/src/utils/DateTimeFormat.cpp)
-target_link_libraries(tst_auditlog PRIVATE Qt6::Widgets)
+        ${CMAKE_SOURCE_DIR}/src/utils/DateTimeFormat.cpp
+        # The filters wrap in a narrow window.
+        ${CMAKE_SOURCE_DIR}/src/ui/components/elements/FlowLayout/FlowLayout.cpp
+        ${CMAKE_SOURCE_DIR}/src/ui/components/elements/FlowLayout/FlowRow.cpp
+        # One settings card, names cut to fit, and an icon for the empty list.
+        ${CMAKE_SOURCE_DIR}/src/ui/pages/SettingsCard.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/SettingsCard.h
+        ${CMAKE_SOURCE_DIR}/src/ui/components/elements/ElidedLabel/ElidedLabel.cpp
+        ${CMAKE_SOURCE_DIR}/src/ui/Icons.cpp ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.cpp)
+target_link_libraries(tst_auditlog PRIVATE Qt6::Widgets Qt6::Svg)
 set_tests_properties(tst_auditlog PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 # The built translations, so the test reads the real strings.
 add_dependencies(tst_auditlog SynapSYS_Client)
 
 # The server settings' channel tree, put in order with its arrows, and what it sends.
 synapsys_add_test(tst_channellayout
+        ${CMAKE_SOURCE_DIR}/src/ui/components/elements/ToggleSwitch/ToggleSwitch.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/elements/ToggleSwitch/ToggleSwitch.h
+        ${CMAKE_SOURCE_DIR}/src/ui/pages/SettingsCard.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/SettingsCard.h ${CMAKE_SOURCE_DIR}/src/theme/DisplayPrefs.cpp ${CMAKE_SOURCE_DIR}/src/theme/DisplayPrefs.h
+        ${CMAKE_SOURCE_DIR}/src/ui/Icons.cpp ${CMAKE_SOURCE_DIR}/src/ui/Icons.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelsSection.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelsSection.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/server/channelsSection.ui
         ${CMAKE_SOURCE_DIR}/src/ui/components/views/ChannelTreeView.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/views/ChannelTreeView.h
@@ -184,6 +208,7 @@ synapsys_add_test(tst_channellayout
         ${CMAKE_SOURCE_DIR}/src/ui/pages/server/SubjectPicker.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/SubjectPicker.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelModerationEditor.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelModerationEditor.h
         ${CMAKE_SOURCE_DIR}/src/ui/components/elements/FlowLayout/FlowLayout.cpp
+        ${CMAKE_SOURCE_DIR}/src/ui/components/elements/FlowLayout/FlowRow.cpp
         ${CMAKE_SOURCE_DIR}/src/ui/components/elements/MemberCard/RolePill.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/elements/MemberCard/RolePill.h
         ${CMAKE_SOURCE_DIR}/src/ui/components/elements/MemberCard/RolePicker.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/elements/MemberCard/RolePicker.h
         ${CMAKE_SOURCE_DIR}/src/utils/DateTimeFormat.cpp
@@ -193,11 +218,16 @@ synapsys_add_test(tst_channellayout
         ${CMAKE_SOURCE_DIR}/src/ui/pages/Overlay.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/Overlay.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/OverlayMessages.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/OverlayMessages.h
         ${CMAKE_SOURCE_DIR}/src/session/ClientSession.cpp ${CMAKE_SOURCE_DIR}/src/session/ClientSession.h
-        ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.cpp ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.h)
+        ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.cpp ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.h
+        ${CMAKE_SOURCE_DIR}/src/ui/PopupArea.cpp ${CMAKE_SOURCE_DIR}/src/ui/PopupArea.h
+        ${CMAKE_SOURCE_DIR}/src/ui/components/elements/ElidedLabel/ElidedLabel.cpp)
 target_link_libraries(tst_channellayout PRIVATE Qt6::Widgets Qt6::Svg)
 set_tests_properties(tst_channellayout PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 # A channel's or category's Permissions tab: the switches, the picker, moves, and what is sent.
 synapsys_add_test(tst_channelpermissions
+        ${CMAKE_SOURCE_DIR}/src/ui/components/elements/ToggleSwitch/ToggleSwitch.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/elements/ToggleSwitch/ToggleSwitch.h
+        ${CMAKE_SOURCE_DIR}/src/ui/pages/SettingsCard.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/SettingsCard.h ${CMAKE_SOURCE_DIR}/src/theme/DisplayPrefs.cpp ${CMAKE_SOURCE_DIR}/src/theme/DisplayPrefs.h
+        ${CMAKE_SOURCE_DIR}/src/ui/Icons.cpp ${CMAKE_SOURCE_DIR}/src/ui/Icons.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelsSection.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelsSection.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/server/channelsSection.ui
         ${CMAKE_SOURCE_DIR}/src/ui/components/views/ChannelTreeView.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/views/ChannelTreeView.h
@@ -206,6 +236,7 @@ synapsys_add_test(tst_channelpermissions
         ${CMAKE_SOURCE_DIR}/src/ui/pages/server/SubjectPicker.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/SubjectPicker.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelModerationEditor.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelModerationEditor.h
         ${CMAKE_SOURCE_DIR}/src/ui/components/elements/FlowLayout/FlowLayout.cpp
+        ${CMAKE_SOURCE_DIR}/src/ui/components/elements/FlowLayout/FlowRow.cpp
         ${CMAKE_SOURCE_DIR}/src/ui/components/elements/MemberCard/RolePill.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/elements/MemberCard/RolePill.h
         ${CMAKE_SOURCE_DIR}/src/ui/components/elements/MemberCard/RolePicker.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/elements/MemberCard/RolePicker.h
         ${CMAKE_SOURCE_DIR}/src/utils/DateTimeFormat.cpp
@@ -215,12 +246,15 @@ synapsys_add_test(tst_channelpermissions
         ${CMAKE_SOURCE_DIR}/src/ui/pages/Overlay.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/Overlay.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/OverlayMessages.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/OverlayMessages.h
         ${CMAKE_SOURCE_DIR}/src/session/ClientSession.cpp ${CMAKE_SOURCE_DIR}/src/session/ClientSession.h
-        ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.cpp ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.h)
+        ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.cpp ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.h
+        ${CMAKE_SOURCE_DIR}/src/ui/PopupArea.cpp ${CMAKE_SOURCE_DIR}/src/ui/PopupArea.h
+        ${CMAKE_SOURCE_DIR}/src/ui/components/elements/ElidedLabel/ElidedLabel.cpp)
 target_link_libraries(tst_channelpermissions PRIVATE Qt6::Widgets Qt6::Svg)
 set_tests_properties(tst_channelpermissions PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 # The members list kept to who can see the open channel, groups and counts with it.
 synapsys_add_test(tst_channelviewers
         ${CMAKE_SOURCE_DIR}/src/ui/components/models/ChannelViewersProxy.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/models/ChannelViewersProxy.h
+        ${CMAKE_SOURCE_DIR}/src/network/BlockedUsers.cpp ${CMAKE_SOURCE_DIR}/src/network/BlockedUsers.h
         ${CMAKE_SOURCE_DIR}/src/ui/components/models/UsersTreeModel.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/models/UsersTreeModel.h
         ${CMAKE_SOURCE_DIR}/src/ui/components/models/AdminUserModel.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/models/AdminUserModel.h)
 target_link_libraries(tst_channelviewers PRIVATE Qt6::Gui)
@@ -241,6 +275,29 @@ synapsys_add_test(tst_localvault       ${CMAKE_SOURCE_DIR}/src/network/LocalVaul
         ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
 synapsys_add_test(tst_giffavorites     ${CMAKE_SOURCE_DIR}/src/network/GifFavorites.cpp
         ${CMAKE_SOURCE_DIR}/src/network/GifFavorites.h
+        ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp
+        ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
+# Favourite channels: the sealed list, and the section above the channel list.
+synapsys_add_test(tst_favouritechannels ${CMAKE_SOURCE_DIR}/src/network/FavouriteChannels.cpp
+        ${CMAKE_SOURCE_DIR}/src/ui/Icons.cpp ${CMAKE_SOURCE_DIR}/src/ui/Icons.h
+        ${CMAKE_SOURCE_DIR}/src/network/FavouriteChannels.h
+        ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp
+        ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp
+        ${CMAKE_SOURCE_DIR}/src/controllers/FavouritesController.cpp ${CMAKE_SOURCE_DIR}/src/controllers/FavouritesController.h
+        ${CMAKE_SOURCE_DIR}/src/ui/components/views/ChannelTreeView.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/views/ChannelTreeView.h
+        ${CMAKE_SOURCE_DIR}/src/ui/components/delegates/ChannelItemDelegate.cpp
+        ${CMAKE_SOURCE_DIR}/src/theme/DisplayPrefs.cpp ${CMAKE_SOURCE_DIR}/src/theme/DisplayPrefs.h
+        ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.cpp ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.h)
+target_link_libraries(tst_favouritechannels PRIVATE Qt6::Widgets Qt6::Svg)
+set_tests_properties(tst_favouritechannels PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+synapsys_add_test(tst_notifysettings ${CMAKE_SOURCE_DIR}/src/network/NotifySettings.cpp ${CMAKE_SOURCE_DIR}/src/network/NotifySettings.h
+        ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp
+        ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
+synapsys_add_test(tst_savedmessages ${CMAKE_SOURCE_DIR}/src/network/SavedMessages.cpp ${CMAKE_SOURCE_DIR}/src/network/SavedMessages.h
+        ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp
+        ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
+synapsys_add_test(tst_blockedusers ${CMAKE_SOURCE_DIR}/src/network/BlockedUsers.cpp ${CMAKE_SOURCE_DIR}/src/network/BlockedUsers.h
+        ${CMAKE_SOURCE_DIR}/src/network/MemberNotes.cpp ${CMAKE_SOURCE_DIR}/src/network/MemberNotes.h
         ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
 synapsys_add_test(tst_dmunreadstore    ${CMAKE_SOURCE_DIR}/src/network/DmUnreadStore.cpp
@@ -330,7 +387,7 @@ synapsys_add_test(tst_videosniff)       # header-only
 synapsys_add_test(tst_textsanitize)     # header-only
 target_link_libraries(tst_textsanitize PRIVATE Qt6::Gui)
 # How theme files are read: no QSettings, no @Variant, nothing too large.
-synapsys_add_test(tst_themefile ${CMAKE_SOURCE_DIR}/src/theme/ThemeManager.cpp ${CMAKE_SOURCE_DIR}/src/theme/ThemeManager.h
+synapsys_add_test(tst_themefile ${CMAKE_SOURCE_DIR}/src/theme/DisplayPrefs.cpp ${CMAKE_SOURCE_DIR}/src/theme/DisplayPrefs.h ${CMAKE_SOURCE_DIR}/src/theme/ThemeManager.cpp ${CMAKE_SOURCE_DIR}/src/theme/ThemeManager.h
         ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.cpp ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.h
         ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
 target_link_libraries(tst_themefile PRIVATE Qt6::Widgets)

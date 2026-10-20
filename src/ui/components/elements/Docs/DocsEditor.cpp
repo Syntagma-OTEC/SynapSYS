@@ -2,6 +2,7 @@
 
 #include "DocsPageView.h"
 #include "src/model/Docs.h"
+#include "src/ui/components/elements/FlowLayout/FlowRow.h"
 #include "src/ui/components/elements/Markdown/MarkdownHighlighter.h"
 #include "src/utils/DocsText.h"
 
@@ -27,6 +28,13 @@ namespace {
     QString text(const char* key) { return QCoreApplication::translate("DocsEditor", key); }
 
     constexpr int kToolIcon = 18;
+    // Square: the icon, the stylesheet's 5 px padding and 1 px border around it. The style would add width of its own.
+    constexpr int kToolButton = kToolIcon + 2 * (5 + 1);
+
+    /** @brief Round the editor, and in a narrow one, under this width. */
+    const QMargins kMargins(30, 22, 30, 16);
+    const QMargins kNarrowMargins(12, 12, 12, 12);
+    constexpr int kNarrowBelow = 520;
 
     /** @return One of the tools' icons, in @p colour, sharp at @p ratio. */
     QIcon toolIcon(const QString& name, const QColor& colour, qreal ratio) {
@@ -34,7 +42,7 @@ namespace {
         pm.fill(Qt::transparent);
         pm.setDevicePixelRatio(ratio);
 
-        QSvgRenderer renderer(QStringLiteral(":/icons/assets/docs-tools/") + name + QStringLiteral(".svg"));
+        QSvgRenderer renderer(QStringLiteral(":/icons/assets/icons/docs-tools/") + name + QStringLiteral(".svg"));
         if (renderer.isValid()) {
             QPainter p(&pm);
             p.setRenderHint(QPainter::Antialiasing, true);
@@ -56,7 +64,7 @@ namespace {
         b->setAccessibleName(tip);
         b->setCursor(Qt::PointingHandCursor);
         b->setFocusPolicy(Qt::NoFocus);
-        b->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+        b->setFixedSize(kToolButton, kToolButton);
         b->setIconSize(QSize(kToolIcon, kToolIcon));
         return b;
     }
@@ -66,8 +74,9 @@ DocsEditor::DocsEditor(QWidget* parent) : QWidget(parent) {
     setObjectName(QStringLiteral("docsEditor"));
 
     auto* column = new QVBoxLayout(this);
-    column->setContentsMargins(30, 22, 30, 16);
+    column->setContentsMargins(kMargins);
     column->setSpacing(10);
+    column_ = column;
 
     title_ = new QLineEdit(this);
     title_->setObjectName(QStringLiteral("docsEditorTitle"));
@@ -91,18 +100,25 @@ DocsEditor::DocsEditor(QWidget* parent) : QWidget(parent) {
     auto* inside = new QLabel(text("label.docsInside"), placeRow_);
     inside->setObjectName(QStringLiteral("docsEditorHint"));
 
+    // As wide as a short page name: a long one is cut off rather than widening the editor.
     parent_ = new QComboBox(placeRow_);
     parent_->setObjectName(QStringLiteral("docsEditorParent"));
-    parent_->setMinimumContentsLength(24);
+    parent_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    parent_->setMinimumContentsLength(12);
 
     place->addWidget(inside);
     place->addWidget(parent_);
     place->addStretch(1);
     column->addWidget(placeRow_);
 
-    // What is typed most, at a click.
-    auto* tools = new QHBoxLayout;
+    // What is typed most, at a click. Beside Write and Preview, or under them in a narrow editor,
+    // where the tools still fit on one line; only narrower still do they take another.
+    auto* tools = new QBoxLayout(QBoxLayout::LeftToRight);
     tools->setSpacing(4);
+    toolsRow_ = tools;
+
+    auto* toolBox = new FlowRow(this, 4);
+    toolBox->setObjectName(QStringLiteral("docsEditorTools"));
 
     QPushButton* bold = toolButton(QStringLiteral("bold"), text("tooltip.docsBold"), this);
     QPushButton* italic = toolButton(QStringLiteral("italic"), text("tooltip.docsItalic"), this);
@@ -113,9 +129,13 @@ DocsEditor::DocsEditor(QWidget* parent) : QWidget(parent) {
     pageLink_ = toolButton(QStringLiteral("page-link"), text("tooltip.docsPageLink"), this);
     QPushButton* attach = toolButton(QStringLiteral("attach"), text("tooltip.docsAttach"), this);
     tools_ = { bold, italic, heading, code, link, list, pageLink_, attach };
-    for (QPushButton* b : std::as_const(tools_)) tools->addWidget(b);
+    for (QPushButton* b : std::as_const(tools_)) toolBox->addWidget(b);
     tintTools();
-    tools->addStretch(1);
+    tools->addWidget(toolBox, 1);
+
+    auto* modeRow = new QHBoxLayout;
+    modeRow->setSpacing(4);
+    modeRow->addStretch(0);
 
     write_ = new QPushButton(text("button.docsWrite"), this);
     read_ = new QPushButton(text("button.docsPreview"), this);
@@ -127,9 +147,10 @@ DocsEditor::DocsEditor(QWidget* parent) : QWidget(parent) {
         b->setFocusPolicy(Qt::NoFocus);
         b->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
         modes->addButton(b);
-        tools->addWidget(b);
+        modeRow->addWidget(b);
     }
     write_->setChecked(true);
+    tools->addLayout(modeRow);
     column->addLayout(tools);
 
     pages_ = new QStackedWidget(this);
@@ -326,4 +347,13 @@ void DocsEditor::showPreview(bool preview) {
     } else {
         pages_->setCurrentWidget(body_);
     }
+}
+
+void DocsEditor::resizeEvent(QResizeEvent* event) {
+    QWidget::resizeEvent(event);
+    const bool narrow = width() < kNarrowBelow;
+    column_->setContentsMargins(narrow ? kNarrowMargins : kMargins);
+
+    // Write and Preview on a line of their own, the tools under them.
+    toolsRow_->setDirection(narrow ? QBoxLayout::BottomToTop : QBoxLayout::LeftToRight);
 }

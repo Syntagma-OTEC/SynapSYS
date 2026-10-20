@@ -20,7 +20,7 @@ namespace {
     const QColor kDanger(240, 98, 93);
 }
 
-AttachmentTray::AttachmentTray(QWidget* parent) : QWidget(parent) {
+AttachmentTray::AttachmentTray(QWidget* parent) : QWidget(parent), left_(kLeft), top_(kTop) {
     setObjectName("attachmentTray");
     setMouseTracking(true);
     setAttribute(Qt::WA_Hover);
@@ -38,8 +38,19 @@ void AttachmentTray::setStatus(const QString& status) {
     update();
 }
 
+void AttachmentTray::setInsets(int left, int top) {
+    left_ = left;
+    top_ = top;
+    update();
+}
+
+int AttachmentTray::contentHeight() const {
+    // The tiles, the names under them, and the remove buttons that stand out above the top row.
+    return top_ + kTile + 3 + QFontMetrics(font()).height() + 4;
+}
+
 QRect AttachmentTray::tileRect(int i) const {
-    return QRect(kLeft + i * (kTile + kGap), kTop, kTile, kTile);
+    return QRect(left_ + i * (kTile + kGap), top_, kTile, kTile);
 }
 
 QRect AttachmentTray::removeRect(int i) const {
@@ -136,7 +147,7 @@ void AttachmentTray::paintEvent(QPaintEvent*) {
 
         p.setFont(small);
         p.setPen(muted);
-        p.drawText(QRect(x, kTop, width() - x - kLeft, kTile), Qt::AlignVCenter | Qt::AlignLeft | Qt::TextWordWrap, status_);
+        p.drawText(QRect(x, top_, width() - x - left_, kTile), Qt::AlignVCenter | Qt::AlignLeft | Qt::TextWordWrap, status_);
     }
 }
 

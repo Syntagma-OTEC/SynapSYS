@@ -1,4 +1,6 @@
 #include "MemberCardView.h"
+#include "src/ui/Menu.h"
+#include "src/theme/DisplayPrefs.h"
 #include "src/theme/ThemeColors.h"
 
 #include "src/model/Role.h"
@@ -13,6 +15,8 @@
 #include "src/utils/DateTimeFormat.h"
 #include "src/utils/PictureMovie.h"
 #include "src/ui/ModerationGlyphs.h"
+#include "src/network/BlockedUsers.h"
+#include "src/network/MemberNotes.h"
 
 #include <QApplication>
 #include <QClipboard>
@@ -25,6 +29,9 @@
 #include <QMenu>
 #include <QPainter>
 #include <QPainterPath>
+#include <QAbstractTextDocumentLayout>
+#include <cmath>
+#include <QPlainTextEdit>
 #include <QPushButton>
 #include <QTextLayout>
 #include <QToolButton>
@@ -153,7 +160,7 @@ MemberCardView::MemberCardView(synapsys::session::ClientSession* session, QWidge
 
     // Set here, not in the theme: the bubble is measured with it before it is shown.
     QFont statusFont = status_->font();
-    statusFont.setPixelSize(13);
+    statusFont.setPixelSize(synapsys::theme::DisplayPrefs::textPx(13));
     status_->setFont(statusFont);
     status_->hide();
 
@@ -243,6 +250,50 @@ MemberCardView::MemberCardView(synapsys::session::ClientSession* session, QWidge
     bio_->setTextInteractionFlags(Qt::TextSelectableByMouse);
     v->addWidget(bio_);
 
+    // A note only this account sees, about whoever's card it is.
+    noteHeading_ = new QLabel(tr("label.memberNote"), this);
+    noteHeading_->setObjectName("memberCardNoteHeading");
+    noteHeading_->setTextFormat(Qt::PlainText);
+    v->addWidget(noteHeading_);
+
+    note_ = new QPlainTextEdit(this);
+    note_->setObjectName("memberCardNote");
+    note_->setPlaceholderText(tr("placeholder.memberNote"));
+    note_->setTabChangesFocus(true);
+    // As tall as what is written, from two lines to five; a scroll bar only past that.
+    note_->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+    const auto fitNote = [this] {
+        // The field's styled padding (8) and border (1) each side, and room for the last line's descent.
+        constexpr int kChrome = 2 * 8 + 2 * 1 + 6;
+        const int line = note_->fontMetrics().lineSpacing();
+        // A plain text document measures its height in lines, wrapped ones included.
+        const int lines = std::clamp(static_cast<int>(std::ceil(note_->document()->size().height())), 2, 5);
+        note_->setFixedHeight(lines * line + kChrome + 2 * static_cast<int>(note_->document()->documentMargin()));
+    };
+    connect(note_->document()->documentLayout(), &QAbstractTextDocumentLayout::documentSizeChanged, this, fitNote);
+    fitNote();
+    noteHeading_->setBuddy(note_);
+    v->addWidget(note_);
+
+    noteSave_ = new QTimer(this);
+    noteSave_->setSingleShot(true);
+    noteSave_->setInterval(600);
+    connect(noteSave_, &QTimer::timeout, this, &MemberCardView::saveNote);
+    connect(note_, &QPlainTextEdit::textChanged, this, [this] {
+        // No more than is kept: past it, what was typed last goes.
+        const QString text = note_->toPlainText();
+        if (text.size() > synapsys::network::MemberNotes::kMaxLength) {
+            QTextCursor at = note_->textCursor();
+            const int position = std::min(at.position(), static_cast<int>(synapsys::network::MemberNotes::kMaxLength));
+            QSignalBlocker quiet(note_);
+            note_->setPlainText(text.left(synapsys::network::MemberNotes::kMaxLength));
+            at = note_->textCursor();
+            at.setPosition(position);
+            note_->setTextCursor(at);
+        }
+        noteSave_->start();
+    });
+
     // The roles: a group to each divider, each group a heading over chips that wrap.
     pills_ = new QWidget(this);
     pills_->setObjectName("memberCardPills");
@@ -268,8 +319,20 @@ MemberCardView::MemberCardView(synapsys::session::ClientSession* session, QWidge
     presence_->setObjectName("memberCardPresence");
     presence_->setCursor(Qt::PointingHandCursor);
 
+    block_ = new QPushButton(this);
+    block_->setCursor(Qt::PointingHandCursor);
+
+    // Message and Block side by side, as wide as the card together.
+    auto* actions = new QWidget(this);
+    actions->setObjectName("memberCardActions");
+    auto* actionsRow = new QHBoxLayout(actions);
+    actionsRow->setContentsMargins(0, 0, 0, 0);
+    actionsRow->setSpacing(6);
+    actionsRow->addWidget(message_, 1);
+    actionsRow->addWidget(block_, 1);
+
     v->addSpacing(2);
-    v->addWidget(message_);
+    v->addWidget(actions);
     v->addWidget(presence_);
     v->addWidget(edit_);
 
@@ -283,6 +346,12 @@ MemberCardView::MemberCardView(synapsys::session::ClientSession* session, QWidge
         emit sendMessageRequested(QString::number(info_.userId), info_.username);
     });
     connect(edit_, &QPushButton::clicked, this, &MemberCardView::editProfileRequested);
+    connect(block_, &QPushButton::clicked, this, [this] {
+        const bool blocked = synapsys::network::BlockedUsers::instance().contains(QString::number(info_.userId));
+        emit blockRequested(info_.userId, !blocked);
+    });
+    connect(&synapsys::network::BlockedUsers::instance(), &synapsys::network::BlockedUsers::changed, this,
+            [this](const QString& userId) { if (userId.isEmpty() || userId == QString::number(info_.userId)) refreshBlock(); });
 
     connect(session_, &synapsys::session::ClientSession::rolesChanged, this, [this] { if (isVisible()) rebuildPills(); });
 }
@@ -457,7 +526,7 @@ void MemberCardView::replaceMovie(PictureMovie*& movie, const QByteArray& gif) {
 
     movie = new PictureMovie(gif, this);
     connect(movie, &PictureMovie::frameChanged, this, qOverload<>(&QWidget::update));
-    if (isVisible()) movie->start();
+    if (isVisible() && moving()) movie->start();
 }
 
 void MemberCardView::refreshImages() {
@@ -481,13 +550,16 @@ void MemberCardView::refreshImages() {
 
 void MemberCardView::showEvent(QShowEvent* event) {
     QFrame::showEvent(event);
-    if (bannerMovie_) bannerMovie_->start();
-    if (avatarMovie_) avatarMovie_->start();
+    if (moving()) {
+        if (bannerMovie_) bannerMovie_->start();
+        if (avatarMovie_) avatarMovie_->start();
+    }
     refreshTimeout();
 }
 
 void MemberCardView::hideEvent(QHideEvent* event) {
     QFrame::hideEvent(event);
+    saveNote();
     if (bannerMovie_) bannerMovie_->stop();
     if (avatarMovie_) avatarMovie_->stop();
     timeoutTick_->stop();
@@ -500,9 +572,18 @@ void MemberCardView::hideEvent(QHideEvent* event) {
 }
 
 void MemberCardView::setInfo(const Info& info) {
+    // What was typed about the last member goes to them, before the card is someone else's.
+    saveNote();
+
     // Every card opens folded.
     expanded_ = false;
     info_ = info;
+
+    noteFor_ = info_.userId;
+    {
+        QSignalBlocker quiet(note_);
+        note_->setPlainText(synapsys::network::MemberNotes::instance().note(QString::number(info_.userId)));
+    }
 
     showNames();
     rebuildPills();
@@ -662,7 +743,17 @@ void MemberCardView::updateButtons() {
     // offers the profile instead.
     const bool self = static_cast<qint64>(info_.userId) == session_->user().userId();
 
-    message_->setVisible(actionsEnabled_ && !self && !info_.banned && info_.userId != 0);
+    const bool message = actionsEnabled_ && !self && !info_.banned && info_.userId != 0;
+    const bool block = actionsEnabled_ && !self && info_.userId != 0;
+    message_->setVisible(message);
+    block_->setVisible(block);
+    block_->parentWidget()->setVisible(message || block);
+    refreshBlock();
+
+    // Notes are about other people, and there is nowhere to keep one until the account's key is known.
+    const bool notes = actionsEnabled_ && !self && info_.userId != 0 && synapsys::network::MemberNotes::instance().isOpen();
+    noteHeading_->setVisible(notes);
+    note_->setVisible(notes);
     edit_->setVisible(actionsEnabled_ && self && info_.userId != 0);
     presence_->setVisible(actionsEnabled_ && self && info_.userId != 0);
 
@@ -678,8 +769,8 @@ void MemberCardView::contextMenuEvent(QContextMenuEvent* event) {
     // Read now: the menu runs its own loop, and the card may be refilled before it closes.
     const QString userId = QString::number(info_.userId);
 
-    QMenu menu(this);
-    const QAction* copy = mayCopyId() ? menu.addAction(tr("action.copyUserId")) : nullptr;
+    synapsys::ui::Menu menu(this);
+    const QAction* copy = mayCopyId() ? menu.addAction(synapsys::ui::menuIcon(u"id"), tr("action.copyUserId")) : nullptr;
     if (extendMenu_ && actionsEnabled_ && info_.userId != 0) extendMenu_(menu, info_.userId);
     if (menu.isEmpty()) {
         QFrame::contextMenuEvent(event);
@@ -688,7 +779,29 @@ void MemberCardView::contextMenuEvent(QContextMenuEvent* event) {
     if (const QAction* picked = menu.exec(event->globalPos()); picked && picked == copy) QApplication::clipboard()->setText(userId);
 }
 
+bool MemberCardView::moving() const {
+    return !synapsys::theme::DisplayPrefs::instance().reduceMotion() || underMouse();
+}
+
+void MemberCardView::enterEvent(QEnterEvent* event) {
+    QFrame::enterEvent(event);
+    if (bannerMovie_) bannerMovie_->start();
+    if (avatarMovie_) avatarMovie_->start();
+    update();
+}
+
+void MemberCardView::leaveEvent(QEvent* event) {
+    QFrame::leaveEvent(event);
+    if (!moving()) {
+        if (bannerMovie_) bannerMovie_->stop();
+        if (avatarMovie_) avatarMovie_->stop();
+    }
+    update();
+}
+
 void MemberCardView::paintEvent(QPaintEvent* event) {
+    // With reduce motion on, the card's pictures move while the pointer is over it.
+    const synapsys::theme::DisplayPrefs::Play play(underMouse());
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing, true);
 
@@ -709,7 +822,7 @@ void MemberCardView::paintEvent(QPaintEvent* event) {
     p.setClipPath(card);
     const QRect bannerRect(0, 0, width(), kBannerHeight);
     if (!banner_.isNull()) {
-        const QImage frame = bannerMovie_ ? bannerMovie_->currentImage() : QImage();
+        const QImage frame = bannerMovie_ && moving() ? bannerMovie_->currentImage() : QImage();
         const QPixmap source = frame.isNull() ? banner_ : QPixmap::fromImage(frame);
         const QPixmap scaled = source.scaled(bannerRect.size(), Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
         p.drawPixmap(bannerRect.topLeft() + QPoint((bannerRect.width() - scaled.width()) / 2, (bannerRect.height() - scaled.height()) / 2), scaled);
@@ -738,7 +851,7 @@ void MemberCardView::paintEvent(QPaintEvent* event) {
         QPainterPath clip;
         clip.addEllipse(avatarRect);
         p.setClipPath(clip);
-        const QImage frame = avatarMovie_ ? avatarMovie_->currentImage() : QImage();
+        const QImage frame = avatarMovie_ && moving() ? avatarMovie_->currentImage() : QImage();
         const QPixmap source = frame.isNull() ? avatarOverride_ : QPixmap::fromImage(frame);
         p.drawPixmap(avatarRect, source.scaled(avatarRect.size(), Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation));
         p.restore();
@@ -777,4 +890,23 @@ void MemberCardView::paintEvent(QPaintEvent* event) {
     p.drawPath(card);
 
     QFrame::paintEvent(event);
+}
+
+void MemberCardView::saveNote() {
+    if (!noteSave_->isActive() || noteFor_ == 0) return;
+    noteSave_->stop();
+    synapsys::network::MemberNotes::instance().setNote(QString::number(noteFor_), note_->toPlainText());
+}
+
+void MemberCardView::refreshBlock() {
+    // Blocking is a warning's red; unblocking is plain.
+    const bool blocked = synapsys::network::BlockedUsers::instance().contains(QString::number(info_.userId));
+    block_->setText(blocked ? tr("button.unblockMember") : tr("button.blockMember"));
+
+    const char* style = blocked ? "secondary" : "destructive";
+    if (block_->property("class").toString() != QLatin1String(style)) {
+        block_->setProperty("class", style);
+        block_->style()->unpolish(block_);
+        block_->style()->polish(block_);
+    }
 }

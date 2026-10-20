@@ -95,7 +95,7 @@ protected:
 
         if (more_ > 0) {
             const QColor muted = synapsys::theme::ThemeColors::instance().color(QStringLiteral("text-muted"));
-            circle(synapsys::theme::ThemeColors::instance().color(QStringLiteral("hover-surface")),
+            circle(synapsys::theme::ThemeColors::instance().surface(QStringLiteral("hover-surface")),
                    QStringLiteral("+%1").arg(more_), muted);
         }
     }
@@ -181,6 +181,7 @@ EventPanel::EventPanel(QWidget* parent) : QWidget(parent) {
     // This account's answers to what it asks.
     answersBox_ = new QWidget(inner);
     answersBox_->setObjectName(QStringLiteral("eventAnswers"));
+    answersBox_->setProperty(synapsys::theme::WallpaperSurface::kPanelProperty, true);
     answersBox_->setAttribute(Qt::WA_StyledBackground, true);
 
     auto* answersColumn = new QVBoxLayout(answersBox_);

@@ -5,7 +5,11 @@
  *
  * A channel by its kind's glyph and its name, a conversation by the name of
  * whoever it is with. The server's own message is under its name in the
- * left column, not here.
+ * left column, not here. While the window is too narrow for the side
+ * columns, a button at either end opens the one folded away; when the bar
+ * itself is too narrow for all it holds, the views to switch between and
+ * "Today" go into a menu behind a "more" button, and a navigated channel
+ * shows only its kind's glyph.
  */
 
 #pragma once
@@ -19,6 +23,7 @@
 class QLabel;
 class QPushButton;
 class QSpacerItem;
+class QToolButton;
 
 namespace synapsys::ui { class ModerationChip; }
 
@@ -57,6 +62,18 @@ public:
 
     /** @return A quieter button before it, as "History"; hidden until a controller gives it words. */
     QPushButton* secondaryButton() const { return secondary_; }
+
+    /** @return The button at the left end that opens the folded channels; hidden while they are beside the chat. */
+    QToolButton* channelsButton() const { return channelsButton_; }
+
+    /** @return The button at the right end that opens the folded members; hidden while they are beside the chat. */
+    QToolButton* membersButton() const { return membersButton_; }
+
+    /** @brief Puts a dot on the channels button: something among the channels or conversations is unread. */
+    void setUnreadMark(bool unread);
+
+    /** @return As narrow as the bar gets with its views and "Today" in the "more" menu. */
+    QSize minimumSizeHint() const override;
 
     /**
      * @brief Offers views of the open channel to switch between, as "Board, Table, Checklist", @p current picked.
@@ -115,6 +132,12 @@ protected:
     void mousePressEvent(QMouseEvent* event) override;
     void mouseMoveEvent(QMouseEvent* event) override;
 
+    /** @brief Moves the views into the "more" menu, or back, for the width there is. */
+    void resizeEvent(QResizeEvent* event) override;
+
+    /** @brief Fits the bar again whenever what it shows changes. */
+    bool event(QEvent* event) override;
+
 private:
     enum class Shows { Nothing, Channel, Conversation };
 
@@ -142,8 +165,39 @@ private:
     QLabel* span_ = nullptr;
     QSpacerItem* nameRoom_ = nullptr;
 
-    /** @brief How wide the name is drawn while a navigator follows it. */
+    /** @brief The buttons that open the folded side columns. */
+    QToolButton* channelsButton_ = nullptr;
+    QToolButton* membersButton_ = nullptr;
+
+    /** @brief Too narrow for everything: the views and "Today" are in the menu behind this button. */
+    QPushButton* today_ = nullptr;
+    QToolButton* more_ = nullptr;
+    bool compact_ = false;
+    QString spanText_;   ///< The navigator's span as given; shown cut short while compact.
+
+    /** @brief Into the "more" menu, or out of it, as the bar's width asks. */
+    void refit();
+
+    /** @brief Shows and hides what the compact bar moves into its menu. */
+    void applyCompact();
+
+    /** @brief Opens the "more" menu: the views, with the one shown ticked, and "Today". */
+    void showMoreMenu();
+
+    /** @return The width the bar needs: with everything on it, or compact. */
+    int widthFor(bool compact) const;
+
+    /** @brief How wide the name is drawn while a navigator follows it: not at all when compact. */
     int nameWidth() const;
+
+    /** @return The same, for a bar compact or not, whichever it is now. */
+    int nameWidthFor(bool compact) const;
+
+    /** @return Where the glyph and the name start: after the channels button while it shows. */
+    int nameLeft() const;
+
+    /** @return Where the name and what follows it must end: before the first thing shown at the right end. */
+    int nameRight() const;
 
     /** @brief Makes room for the name before the navigator, as wide as it is now. */
     void placeNavigator();

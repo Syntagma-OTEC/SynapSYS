@@ -1,4 +1,5 @@
 #include "BusyOverlay.h"
+#include "src/theme/DisplayPrefs.h"
 
 #include "src/theme/ThemeColors.h"
 
@@ -114,6 +115,8 @@ void BusyOverlay::appear() {
 }
 
 void BusyOverlay::fadeTo(qreal to, int ms) {
+    // With reduce motion on, it appears and goes at once; the ring still turns, as it shows work going on.
+    if (synapsys::theme::DisplayPrefs::instance().reduceMotion()) ms = 0;
     fade_->stop();
     opacity_->setEnabled(true);
     fade_->setDuration(ms);

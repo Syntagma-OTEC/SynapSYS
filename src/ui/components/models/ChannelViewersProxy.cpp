@@ -2,7 +2,17 @@
 
 #include "src/ui/components/models/UsersTreeModel.h"
 
+#include "src/network/BlockedUsers.h"
+
 #include <QJsonArray>
+
+ChannelViewersProxy::ChannelViewersProxy(QObject* parent) : FilterProxyModel(parent) {
+    // Someone blocked leaves the list at once, and comes back the moment they are unblocked.
+    connect(&synapsys::network::BlockedUsers::instance(), &synapsys::network::BlockedUsers::changed, this, [this] {
+        changeRowFilter([] {});
+        if (rowCount() > 0) emit dataChanged(index(0, 0), index(rowCount() - 1, 0), { Qt::DisplayRole });
+    });
+}
 
 ChannelViewersProxy::Filter ChannelViewersProxy::Filter::fromAnswer(const QJsonObject& answer) {
     Filter filter;
@@ -31,13 +41,14 @@ void ChannelViewersProxy::setFilter(const Filter& filter) {
 }
 
 QVariant ChannelViewersProxy::data(const QModelIndex& index, int role) const {
-    if (role != Qt::DisplayRole || filter_.mode == Filter::Mode::All || !index.isValid() || index.parent().isValid())
+    const bool narrowed = filter_.mode != Filter::Mode::All || !synapsys::network::BlockedUsers::instance().isEmpty();
+    if (role != Qt::DisplayRole || !narrowed || !index.isValid() || index.parent().isValid())
         return FilterProxyModel::data(index, role);
 
     // As the model writes it, with the count of those shown here.
     const QString name = FilterProxyModel::data(index, UsersTreeModel::GroupNameRole).toString();
     const int shown = rowCount(index);
-    return shown > 0 ? QStringLiteral("%1 - %2").arg(name, QString::number(shown)) : name;
+    return shown > 0 ? QStringLiteral("%1 — %2").arg(name, QString::number(shown)) : name;
 }
 
 bool ChannelViewersProxy::filterAcceptsRow(int sourceRow, const QModelIndex& sourceParent) const {
@@ -45,5 +56,6 @@ bool ChannelViewersProxy::filterAcceptsRow(int sourceRow, const QModelIndex& sou
     if (!sourceParent.isValid()) return true;
 
     const QModelIndex row = sourceModel()->index(sourceRow, 0, sourceParent);
-    return filter_.shows(row.data(UsersTreeModel::UserIdRole).toULongLong());
+    const quint64 userId = row.data(UsersTreeModel::UserIdRole).toULongLong();
+    return filter_.shows(userId) && !synapsys::network::BlockedUsers::instance().contains(QString::number(userId));
 }

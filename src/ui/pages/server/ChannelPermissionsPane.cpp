@@ -1,4 +1,5 @@
 #include "ChannelPermissionsPane.h"
+#include "src/theme/DisplayPrefs.h"
 
 #include "PermissionNames.h"
 #include "src/theme/ThemeColors.h"
@@ -15,6 +16,7 @@
 #include <QPainterPath>
 #include <QPixmapCache>
 #include <QPushButton>
+#include <QResizeEvent>
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QSvgRenderer>
@@ -321,7 +323,7 @@ namespace {
         SubjectRow(const ChannelPermissionsPane::Subject& subject, const QString& kind, QWidget* parent)
             : QAbstractButton(parent), subject_(subject), kind_(kind) {
             setCheckable(true);
-            setFixedHeight(32);
+            setFixedHeight(synapsys::theme::DisplayPrefs::textPx(32));
             setCursor(Qt::PointingHandCursor);
             setFocusPolicy(Qt::TabFocus);
             setToolTip(synapsys::ui::plainToolTip(subject.name));
@@ -349,7 +351,7 @@ namespace {
             int right = width() - 8;
             if (!kind_.isEmpty()) {
                 QFont small = font();
-                small.setPixelSize(11);
+                small.setPixelSize(synapsys::theme::DisplayPrefs::textPx(11));
                 const QFontMetrics fm(small);
                 const int w = fm.horizontalAdvance(kind_);
                 p.setFont(small);
@@ -368,6 +370,10 @@ namespace {
         ChannelPermissionsPane::Subject subject_;
         QString kind_;
     };
+
+    /** @brief The list of roles and members beside the switches, and the least the switches keep beside it. */
+    constexpr int kSubjectsWidth = 210;
+    constexpr int kSwitchesWidth = 300;
 
     /** @brief A framed box, as the boxes of the tab are drawn. */
     QFrame* box(QWidget* parent, bool warning = false) {
@@ -403,7 +409,9 @@ ChannelPermissionsPane::ChannelPermissionsPane(QWidget* parent) : QWidget(parent
     scroll_->setObjectName(QStringLiteral("sidePanelScroll"));
     scroll_->setWidgetResizable(true);
     scroll_->setFrameShape(QFrame::NoFrame);
-    scroll_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+
+    // Across only when even the stacked page does not fit: nothing is ever cut off.
+    scroll_->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
     column->addWidget(scroll_);
 
     // The theme fills every plain widget; these lie on the pane instead.
@@ -563,16 +571,17 @@ QWidget* ChannelPermissionsPane::buildPrivateBox(QWidget* parent) {
     a->setContentsMargins(14, 10, 14, 12);
     a->setSpacing(6);
 
+    // The question wraps beside the button rather than pushing it out of sight.
     auto* top = new QHBoxLayout;
+    top->setSpacing(10);
     top->addWidget(label(view_.category ? tr("label.whoCanAccessCategory") : tr("label.whoCanAccessChannel"),
-                         "permissionBoxTitle", access));
-    top->addStretch(1);
+                         "permissionBoxTitle", access, true), 1);
     auto* add = new QPushButton(tr("button.addMembersOrRoles"), access);
     add->setObjectName(QStringLiteral("btnAddAccess"));
     add->setCursor(Qt::PointingHandCursor);
     add->setEnabled(view_.canEdit && (view_.grantable & ViewChannel));
     connect(add, &QPushButton::clicked, this, [this, add] { emit addRequested(true, globalRect(add)); });
-    top->addWidget(add);
+    top->addWidget(add, 0, Qt::AlignVCenter);
     a->addLayout(top);
 
     if (view_.access.isEmpty())
@@ -581,7 +590,7 @@ QWidget* ChannelPermissionsPane::buildPrivateBox(QWidget* parent) {
     for (const Subject& s : view_.access) {
         auto* row = new QFrame(access);
         row->setObjectName(QStringLiteral("permissionRow"));
-        row->setFixedHeight(32);
+        row->setFixedHeight(synapsys::theme::DisplayPrefs::textPx(32));
         auto* r = new QHBoxLayout(row);
         r->setContentsMargins(0, 0, 0, 0);
         r->setSpacing(10);
@@ -612,14 +621,15 @@ QWidget* ChannelPermissionsPane::buildPrivateBox(QWidget* parent) {
 QWidget* ChannelPermissionsPane::buildAdvanced(QWidget* parent) {
     auto* area = new QWidget(parent);
     area->setObjectName(QStringLiteral("permissionPart"));
-    auto* h = new QHBoxLayout(area);
+    auto* h = new QBoxLayout(QBoxLayout::LeftToRight, area);
     h->setContentsMargins(0, 0, 0, 0);
     h->setSpacing(16);
+    advancedRow_ = h;
 
     // The roles and members the set names, @everyone first; the "+" adds more.
     auto* left = new QWidget(area);
     left->setObjectName(QStringLiteral("permissionPart"));
-    left->setFixedWidth(210);
+    subjects_ = left;
     auto* l = new QVBoxLayout(left);
     l->setContentsMargins(0, 0, 0, 0);
     l->setSpacing(2);
@@ -714,7 +724,7 @@ QWidget* ChannelPermissionsPane::buildAdvanced(QWidget* parent) {
 
         auto* text = new QVBoxLayout;
         text->setSpacing(2);
-        text->addWidget(label(synapsys::ui::permissionLabel(p), "permissionName", row));
+        text->addWidget(label(synapsys::ui::permissionLabel(p), "permissionName", row, true));
         text->addWidget(label(synapsys::ui::permissionHint(p), "permissionHint", row, true));
         rh->addLayout(text, 1);
 
@@ -739,5 +749,30 @@ QWidget* ChannelPermissionsPane::buildAdvanced(QWidget* parent) {
 
     r->addStretch(1);
     h->addWidget(right, 1);
+    fitAdvanced();
     return area;
+}
+
+void ChannelPermissionsPane::resizeEvent(QResizeEvent* event) {
+    QWidget::resizeEvent(event);
+    if (!advancedRow_) return;
+
+    // One over the other only when the switches would get less than their room beside the list.
+    const QWidget* area = advancedRow_->parentWidget();
+    const bool narrow = area && area->width() < kSubjectsWidth + advancedRow_->spacing() + kSwitchesWidth;
+    if (narrow == narrow_) return;
+    narrow_ = narrow;
+    fitAdvanced();
+}
+
+void ChannelPermissionsPane::fitAdvanced() {
+    if (!advancedRow_ || !subjects_) return;
+
+    advancedRow_->setDirection(narrow_ ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
+    if (narrow_) {
+        subjects_->setMinimumWidth(0);
+        subjects_->setMaximumWidth(QWIDGETSIZE_MAX);
+    } else {
+        subjects_->setFixedWidth(kSubjectsWidth);
+    }
 }

@@ -13,6 +13,8 @@
 
 #include <QStyledItemDelegate>
 
+#include <functional>
+
 /**
  * @class DmConversationsDelegate
  * @brief Draws the rows of a DmConversationsModel.
@@ -41,4 +43,13 @@ public:
      * @return The size.
      */
     QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const override;
+
+    /**
+     * @brief Which conversations are muted: drawn dimmed, with a crossed bell; the unread count keeps full strength.
+     * @param test Given the other person's id, whether their DMs are muted; empty for none.
+     */
+    void setMutedTest(std::function<bool(const QString&)> test) { mutedTest_ = std::move(test); }
+
+private:
+    std::function<bool(const QString&)> mutedTest_;
 };

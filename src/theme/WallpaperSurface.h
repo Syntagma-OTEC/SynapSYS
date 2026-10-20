@@ -45,6 +45,9 @@ namespace synapsys::theme {
          */
         explicit WallpaperSurface(QWidget* page, QObject* parent = nullptr);
 
+        /** @brief Stops watching every widget of the application. */
+        ~WallpaperSurface() override;
+
     protected:
         /** @brief Paints the wallpaper under the page, before the page paints itself. */
         bool eventFilter(QObject* watched, QEvent* event) override;
@@ -59,8 +62,22 @@ namespace synapsys::theme {
         /** @brief Makes the page's containers clear and its panels see-through. */
         void applyOverrides();
 
-        /** @brief The page. */
-        QWidget* page_;
+        /**
+         * @brief Makes one widget clear, or see-through if it is a panel; leaves it alone otherwise.
+         * @param w The widget, in the page.
+         * @param pageColour The page's own colour, which clears.
+         * @param alpha How opaque a panel stays, 0 to 255.
+         */
+        void applyOverride(QWidget* w, const QColor& pageColour, int alpha);
+
+        /** @brief Fits the widgets made since the last pass. */
+        void fitNewcomers();
+
+        /** @brief Widgets polished since the last pass, waiting to be fitted. */
+        QList<QPointer<QWidget>> newcomers_;
+
+        /** @brief The page; it may go first, as the chat page does at quitting. */
+        QPointer<QWidget> page_;
 
         /** @brief Widgets given an override, to take it back again. */
         QList<QPointer<QWidget>> touched_;

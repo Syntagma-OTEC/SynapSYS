@@ -3,10 +3,11 @@
  * @brief The server settings section that mints single-use invite codes and shows them for copying.
  * @author SashexSRB
  *
- * How long a code lasts is picked from a row of common lengths, or typed in
- * hours. The newest code is shown large on a card of its own. The server
- * keeps no list of the codes it has handed out, so the ones minted earlier
- * while the page is open are listed under it, to be copied again.
+ * Three cards: pausing invites against a raid, a new invite with how long it
+ * lasts (a row of common lengths, or typed in hours), and the invites made
+ * here. The server keeps no list of the codes it has handed out, so the list
+ * holds the ones minted while the page is open, newest first, to be copied
+ * again.
  */
 
 #pragma once
@@ -14,17 +15,18 @@
 #include <QWidget>
 
 class QButtonGroup;
-class QFrame;
+class QDateTime;
 class QJsonObject;
 class QLabel;
 class QPushButton;
 class QSpinBox;
-class QStackedWidget;
 class QVBoxLayout;
+
+namespace synapsys::ui { class SettingsCard; }
 
 /**
  * @class InvitesSection
- * @brief Asks how long a code should last, then shows the codes the server minted.
+ * @brief Asks how long a code should last, then lists the codes the server minted.
  */
 class InvitesSection : public QWidget {
     Q_OBJECT
@@ -36,7 +38,7 @@ public:
     explicit InvitesSection(QWidget* parent = nullptr);
 
     /**
-     * @brief Shows a code the server minted, and moves the one before it to the list.
+     * @brief Puts a code the server minted at the top of the list, marked as the newest.
      * @param code The code.
      * @param expiresAt When it stops working, ISO 8601.
      */
@@ -53,7 +55,7 @@ public:
 
     /**
      * @brief What the viewer may do here, as the server checks it.
-     * @param mayCreate Create Invites: the card that mints them.
+     * @param mayCreate Create Invites: the cards that mint and list them.
      * @param mayPause Ban Members: pausing and resuming invites.
      */
     void setPermissions(bool mayCreate, bool mayPause);
@@ -92,27 +94,35 @@ private:
     void copy(QPushButton* button, const QString& code);
 
     /**
-     * @brief Adds a code to the top of the list of earlier ones.
+     * @brief Adds a code to the top of the list, and drops the oldest past the ones kept.
      * @param code The code.
-     * @param expires When it stops working, as shown.
+     * @param expires When it stops working; invalid when the server did not say.
      */
-    void addEarlier(const QString& code, const QString& expires);
+    void addInvite(const QString& code, const QDateTime& expires);
+
+    /** @brief Marks the top row as the newest, says how many there are, and shows the list or the empty state. */
+    void refreshList();
 
     /** @brief Shows the pause card for what is set and who is looking. */
     void refreshPause();
 
-    QFrame* createCard_ = nullptr;      ///< Minting invites; Create Invites only.
-    QFrame* pauseCard_ = nullptr;       ///< Pausing them, or that they are paused.
-    QLabel* pauseTitle_ = nullptr;
+    /** @brief Asks for a code of the chosen length. */
+    void create();
+
+    synapsys::ui::SettingsCard* pauseCard_ = nullptr;   ///< Pausing invites, or that they are paused.
     QLabel* pauseNote_ = nullptr;
-    QWidget* pauseChoices_ = nullptr;   ///< The lengths and the Pause button, while not paused.
+    QWidget* pauseChoices_ = nullptr;   ///< The lengths, while not paused.
     QButtonGroup* pauseLengths_ = nullptr;
     QPushButton* pause_ = nullptr;
     QPushButton* resume_ = nullptr;
+    bool mayCreate_ = false;
     bool mayPause_ = false;
     bool paused_ = false;
     bool pausedIndefinitely_ = false;
     qint64 pausedUntil_ = 0;
+
+    /** @brief Minting invites; Create Invites only. */
+    synapsys::ui::SettingsCard* createCard_ = nullptr;
 
     /** @brief The lengths to choose from, one checked at a time. */
     QButtonGroup* lengths_ = nullptr;
@@ -122,14 +132,9 @@ private:
 
     QPushButton* create_ = nullptr;
 
-    /** @brief What the newest code's card shows: nothing yet, or the code. */
-    QStackedWidget* latest_ = nullptr;
-
-    QLabel*      code_    = nullptr;
-    QPushButton* copy_    = nullptr;
-    QLabel*      expires_ = nullptr;
-
-    /** @brief The codes minted before the newest, with their heading. */
-    QWidget*     earlier_       = nullptr;
-    QVBoxLayout* earlierLayout_ = nullptr;
+    /** @brief The invites made here, newest first, or the empty state while there are none. */
+    synapsys::ui::SettingsCard* listCard_ = nullptr;
+    QWidget*     list_       = nullptr;
+    QVBoxLayout* listLayout_ = nullptr;
+    QWidget*     empty_      = nullptr;
 };

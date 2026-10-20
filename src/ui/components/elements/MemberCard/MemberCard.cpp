@@ -1,4 +1,5 @@
 #include "MemberCard.h"
+#include "src/ui/PopupArea.h"
 
 #include <QGuiApplication>
 #include <QScreen>
@@ -21,6 +22,12 @@ MemberCard::MemberCard(synapsys::session::ClientSession* session, QWidget* paren
         hide();
     });
     connect(view_, &MemberCardView::presenceChosen, this, &MemberCard::presenceChosen);
+
+    // Closed before a block is confirmed: the question goes over the window, not over a popup.
+    connect(view_, &MemberCardView::blockRequested, this, [this](quint64 userId, bool block) {
+        hide();
+        emit blockRequested(userId, block);
+    });
     connect(view_, &MemberCardView::roleAddRequested, this, &MemberCard::roleAddRequested);
     connect(view_, &MemberCardView::endTimeoutRequested, this, &MemberCard::endTimeoutRequested);
     connect(view_, &MemberCardView::roleRemoveRequested, this, &MemberCard::roleRemoveRequested);
@@ -43,8 +50,10 @@ void MemberCard::showFor(const Info& info, const QRect& anchor, Placement placem
         case Placement::Above:   pos = QPoint(anchor.left(), anchor.top() - height() - 8); break;
     }
 
-    if (QScreen* screen = QGuiApplication::screenAt(anchor.center())) {
-        const QRect avail = screen->availableGeometry();
+    {
+        // Inside the window it opens over, and no larger than it.
+        const QRect avail = synapsys::ui::popupArea(this, anchor.center());
+        synapsys::ui::fitInto(this, avail);
         pos.setX(std::clamp(pos.x(), avail.left(), std::max(avail.left(), avail.right() - width())));
         pos.setY(std::clamp(pos.y(), avail.top(), std::max(avail.top(), avail.bottom() - height())));
     }
@@ -52,4 +61,9 @@ void MemberCard::showFor(const Info& info, const QRect& anchor, Placement placem
     move(pos);
     show();
     raise();
+}
+
+void MemberCard::hideEvent(QHideEvent* event) {
+    QWidget::hideEvent(event);
+    emit hidden();
 }

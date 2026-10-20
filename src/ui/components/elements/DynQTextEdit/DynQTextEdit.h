@@ -277,13 +277,13 @@ protected:
     bool focusNextPrevChild(bool next) override;
 
     /**
-     * @brief The height the current content needs.
+     * @brief The height the current content needs, and no particular width.
      * @return The suggested size.
      */
     QSize sizeHint() const override;
 
     /**
-     * @brief The smallest height the composer may shrink to.
+     * @brief The smallest the composer may shrink to: the height its content needs, and a narrow width.
      * @return The minimum size.
      */
     QSize minimumSizeHint() const override;
@@ -338,7 +338,7 @@ private:
     /** @brief Opens the GIF picker; beside the emoji button. */
     QToolButton* gifButton_ = nullptr;
 
-    /** @brief Draws the GIF button's badge in the palette's colours. */
+    /** @brief Sets the GIF button's icon, in the palette's colours. */
     void applyGifIcon();
 
     /** @brief The images waiting to be sent, between the banner and the text. */
@@ -474,6 +474,9 @@ private:
 
     /** @brief The box's height before any text makes it grow. */
     static constexpr int kCollapsedHeight = 48;
+
+    /** @brief The narrowest the box gets: its buttons, and a few words beside them. */
+    static constexpr int kMinimumWidth = 200;
 
     /**
      * @brief Places the emoji button and banner, and reserves room for them.

@@ -772,6 +772,9 @@ namespace synapsys::controller {
          */
         void searchAnswered(const QJsonObject& answer);
 
+        /** @brief The inbox answered: as searchAnswered(), for the messages that ping this account. */
+        void inboxAnswered(const QJsonObject& answer);
+
         /**
          * @brief A moderation action was carried out, or refused.
          * @param success Whether the server carried it out.
@@ -872,6 +875,13 @@ namespace synapsys::controller {
          * @param reason Why it was refused.
          */
         void dmMessageRejected(const QString& toUserId, const QString& reason);
+
+        /**
+         * @brief The server answered a block or an unblock.
+         * @param userId Who it was about.
+         * @param error Its error code; empty when it was done (the change itself comes as MAGIC_BLOCKS_CHANGED).
+         */
+        void blockSetAnswered(const QString& userId, const QString& error);
 
         /**
          * @brief A peer asked to open a DM session.

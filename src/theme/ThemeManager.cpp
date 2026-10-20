@@ -1,18 +1,22 @@
 #include "ThemeManager.h"
+#include "DisplayPrefs.h"
 #include "ThemeColors.h"
 #include "src/utils/AppPaths.h"
 #include "src/utils/TextSanitize.h"
 
 #include <QApplication>
+#include <QFont>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QRegularExpression>
 #include <QSettings>
 #include <QTemporaryDir>
+#include <QWidget>
 #include <QDebug>
 
 #include <algorithm>
+#include <cmath>
 
 using synapsys::utils::appDataDir;
 using synapsys::theme::ThemeManager;
@@ -53,6 +57,10 @@ ThemeManager::ThemeManager(QObject* parent) : QObject(parent) {}
 ThemeManager::~ThemeManager() = default;
 
 void ThemeManager::initialize() {
+    // A new text size resizes everything at once.
+    textScale_ = DisplayPrefs::instance().textScale();
+    connect(&DisplayPrefs::instance(), &DisplayPrefs::textScaleChanged, this, &ThemeManager::applyTextScale);
+
     loadFallbackPalette();
     registerBuiltInThemes();
     scanUserThemes();
@@ -196,11 +204,79 @@ QString ThemeManager::renderTemplate(const QHash<QString, QString>& palette) con
     qss.replace(QStringLiteral("@radio-mark@"), markPath(QStringLiteral("radio"), onAccent));
     qss.replace(QStringLiteral("@radio-mark-disabled@"), markPath(QStringLiteral("radio"), disabled));
 
+    // Over a wallpaper, hovering and picking tint what is under them instead of painting the panel's colour.
+    if (seeThrough_) {
+        const QColor panel(palette.value(QStringLiteral("bg-panel")));
+        const QColor hover(palette.value(QStringLiteral("hover-surface")));
+        if (panel.isValid() && hover.isValid()) qss.replace(QStringLiteral("@hover-surface@"), tintBetween(panel, hover));
+    }
+
     for (auto it = palette.cbegin(); it != palette.cend(); ++it) {
         qss.replace("@" + it.key() + "@", it.value());
     }
 
-    return qss;
+    return scaleTextSizes(qss, DisplayPrefs::instance().textScale());
+}
+
+void ThemeManager::setSeeThrough(bool seeThrough) {
+    if (seeThrough == seeThrough_) return;
+    seeThrough_ = seeThrough;
+    if (!currentThemeId_.isEmpty()) applyTheme(currentThemeId_);
+}
+
+QString ThemeManager::tintBetween(const QColor& over, const QColor& target) {
+    // White lightens, black darkens; how much is how far the target is from the colour towards it.
+    const bool lighten = target.lightnessF() >= over.lightnessF();
+    const int to = lighten ? 255 : 0;
+    double alpha = 0;
+    for (const auto [from, want] : { std::pair{ over.red(), target.red() }, std::pair{ over.green(), target.green() },
+                                     std::pair{ over.blue(), target.blue() } }) {
+        if (to != from) alpha = std::max(alpha, double(want - from) / double(to - from));
+    }
+    alpha = std::clamp(alpha, 0.0, 1.0);
+    return QStringLiteral("rgba(%1, %1, %1, %2)").arg(to).arg(qRound(alpha * 255));
+}
+
+void ThemeManager::applyTextScale(int percent) {
+    if (textScale_ <= 0 || percent == textScale_) return;
+    const double ratio = double(percent) / textScale_;
+    textScale_ = percent;
+
+    // Fonts set by hand on a widget keep their size whatever the app's is: each is resized by the same ratio.
+    for (QWidget* widget : QApplication::allWidgets()) {
+        if (!(widget->font().resolveMask() & QFont::SizeResolved)) continue;
+        QFont f = widget->font();
+        if (f.pixelSize() > 0) f.setPixelSize(std::max(1, int(std::lround(f.pixelSize() * ratio))));
+        else f.setPointSizeF(f.pointSizeF() * ratio);
+        widget->setFont(f);
+    }
+
+    QFont app = QApplication::font();
+    app.setPointSizeF(app.pointSizeF() * ratio);
+    QApplication::setFont(app);
+
+    // The stylesheet's sizes are rendered for the text size.
+    applyTheme(currentThemeId_);
+}
+
+QString ThemeManager::scaleTextSizes(const QString& qss, int percent) {
+    if (percent == 100) return qss;
+
+    // Text and the heights held for it grow together; padding and margins stay as they are.
+    static const QRegularExpression size(QStringLiteral("((?:font-size|min-height|max-height|(?<![-\\w])height)\\s*:\\s*)(\\d+)px"));
+    QString out;
+    out.reserve(qss.size());
+    qsizetype last = 0;
+    for (auto it = size.globalMatch(qss); it.hasNext();) {
+        const QRegularExpressionMatch m = it.next();
+        out += QStringView(qss).mid(last, m.capturedStart() - last);
+        out += m.captured(1);
+        out += QString::number(std::max(1L, std::lround(m.captured(2).toInt() * percent / 100.0)));
+        out += QLatin1String("px");
+        last = m.capturedEnd();
+    }
+    out += QStringView(qss).mid(last);
+    return out;
 }
 
 QString ThemeManager::markPath(const QString& kind, const QString& colour) const {

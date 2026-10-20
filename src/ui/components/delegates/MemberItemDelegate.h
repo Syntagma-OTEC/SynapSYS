@@ -44,23 +44,6 @@ public:
     QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const override;
 
     /**
-     * @struct Pill
-     * @brief The colours of a role pill.
-     */
-    struct Pill {
-        QColor fill; ///< Behind the text.
-        QColor text; ///< The text.
-    };
-
-    /**
-     * @brief The pill colours for a role: its own colour, or a quiet grey for one without.
-     * @param roleColour The role's colour, invalid for none.
-     * @param palette The palette of the widget it is drawn on.
-     * @return The colours.
-     */
-    static Pill pillFor(const QColor& roleColour, const QPalette& palette);
-
-    /**
      * @brief The name of a role as a pill shows it.
      * @param role The role.
      * @return The role's name, translated for the built-in @everyone.

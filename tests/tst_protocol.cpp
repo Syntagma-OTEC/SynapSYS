@@ -17,8 +17,11 @@
  * create. See ServerFixture.
  */
 
+#include <QRandomGenerator>
+#include <climits>
 #include <QtTest>
 #include "src/model/Events.h"
+#include "src/model/Forward.h"
 #include "src/model/Scheduling.h"
 #include "src/model/Template.h"
 #include "src/utils/TemplateImport.h"
@@ -6484,6 +6487,193 @@ private slots:
         QCOMPARE(end.payload.value("fromUserId").toString(), idA_);
     }
 
+    // -----------------------------------------------------------------------
+    // Blocking: MAGIC_BLOCK_SET, MAGIC_BLOCKS_CHANGED, the login's "blocks",
+    // and the DM guard both ways
+    // -----------------------------------------------------------------------
+
+    void blockingGuardsDirectMessagesBothWays() {
+        REQUIRE_SERVER();
+
+        ProtocolClient a1, a2, b;
+        Frame f;
+        QVERIFY(login(a1, userA_, passA_, &f));
+        QVERIFY(login(a2, userA_, passA_, &f));
+        QVERIFY(login(b, userB_, passB_, &f));
+        QVERIFY(establishDmSession(a1, b, idA_, idB_));
+        a1.collect(500); a1.forget();
+        a2.collect(300); a2.forget();
+        b.collect(300); b.forget();
+
+        // Lifted however the test ends, so the DM tests after it are not refused.
+        struct Unblock {
+            TestProtocol& t;
+            ~Unblock() {
+                ProtocolClient c;
+                Frame g;
+                if (!t.login(c, t.userA_, t.passA_, &g)) return;
+                c.send(MAGIC_BLOCK_SET, { {"userId", t.idB_}, {"blocked", false} });
+                c.await(MAGIC_BLOCK_SET_RESPONSE, &g);
+            }
+        } unblock{ *this };
+
+        a1.send(MAGIC_BLOCK_SET, { {"userId", idB_}, {"blocked", true} });
+        QVERIFY(a1.await(MAGIC_BLOCK_SET_RESPONSE, &f));
+        QCOMPARE(f.status, 0);
+        QCOMPARE(f.payload.value("userId").toString(), idB_);
+
+        // Every session of the blocker hears of it; the blocked person does not.
+        for (ProtocolClient* c : { &a1, &a2 }) {
+            QVERIFY2(c->await(MAGIC_BLOCKS_CHANGED, &f), "a session of the blocker was not told");
+            QCOMPARE(f.payload.value("userId").toString(), idB_);
+            QVERIFY(f.payload.value("blocked").toBool());
+            QVERIFY(f.payload.value("at").toString().toLongLong() > 0);
+        }
+        b.collect(300);
+        QVERIFY2(!b.sawAny(MAGIC_BLOCKS_CHANGED), "the blocked person was told of the block");
+
+        const auto dm = [](const QString& to) {
+            return QJsonObject{ {"toUserId", to}, {"ciphertext", QStringLiteral("c29tZXRoaW5n")},
+                                {"nonce", randomB64Key(24)}, {"timestamp", QString::number(QDateTime::currentMSecsSinceEpoch())},
+                                {"ratchetKey", randomB64Key(crypto_scalarmult_BYTES)},
+                                {"prevChain", QStringLiteral("0")}, {"msgNum", QStringLiteral("0")} };
+        };
+
+        // The blocked person is told why; the blocker is reminded.
+        b.send(MAGIC_DM_MESSAGE_SEND, dm(idA_));
+        QVERIFY(b.await(MAGIC_DM_MESSAGE_SEND_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("BLOCKED"));
+        a1.send(MAGIC_DM_MESSAGE_SEND, dm(idB_));
+        QVERIFY(a1.await(MAGIC_DM_MESSAGE_SEND_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("BLOCKED_BY_YOU"));
+
+        // Nor can either start a conversation again, or spend the other's keys.
+        b.send(MAGIC_DM_REQUEST, { {"toUserId", idA_}, {"ephemeralPublicKey", randomB64Key(crypto_scalarmult_BYTES)},
+                                   {"spkKeyId", QStringLiteral("42")}, {"ephemeral", false} });
+        QVERIFY(b.await(MAGIC_ERROR, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("BLOCKED"));
+        b.send(MAGIC_PREKEY_BUNDLE_REQUEST, { {"userId", idA_} });
+        QVERIFY(b.await(MAGIC_PREKEY_BUNDLE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("BLOCKED"));
+
+        a1.collect(400);
+        QVERIFY2(!a1.sawAny(MAGIC_DM_MESSAGE_RECEIVE) && !a1.sawAny(MAGIC_DM_REQUEST),
+                 "something from the blocked person reached the blocker");
+
+        // A new login carries the list before anything else is shown.
+        ProtocolClient a3;
+        QVERIFY(login(a3, userA_, passA_, &f));
+        const QJsonArray blocks = f.payload.value("blocks").toArray();
+        QVERIFY2(std::any_of(blocks.begin(), blocks.end(), [&](const QJsonValue& v) {
+                     return v.toObject().value("userId").toString() == idB_;
+                 }), "the login did not carry the block");
+
+        // Unblocked, messages flow again.
+        a1.forget(); a2.forget();
+        a1.send(MAGIC_BLOCK_SET, { {"userId", idB_}, {"blocked", false} });
+        QVERIFY(a1.await(MAGIC_BLOCK_SET_RESPONSE, &f));
+        QCOMPARE(f.status, 0);
+        QVERIFY(a2.await(MAGIC_BLOCKS_CHANGED, &f));
+        QVERIFY(!f.payload.value("blocked").toBool(true));
+
+        b.send(MAGIC_DM_MESSAGE_SEND, dm(idA_));
+        QVERIFY2(a1.await(MAGIC_DM_MESSAGE_RECEIVE, &f), "a message after the unblock was not relayed");
+    }
+
+    void blockingRefusesWhatItShould() {
+        REQUIRE_SERVER();
+
+        ProtocolClient a;
+        Frame f;
+        QVERIFY(login(a, userA_, passA_, &f));
+        a.collect(400); a.forget();
+
+        const auto refusal = [&](const QJsonObject& body) {
+            a.send(MAGIC_BLOCK_SET, body);
+            return a.await(MAGIC_BLOCK_SET_RESPONSE, &f) && f.status != 0 ? f.payload.value("error").toString() : QString();
+        };
+
+        QCOMPARE(refusal({ {"userId", idA_}, {"blocked", true} }), QStringLiteral("CANNOT_BLOCK_SELF"));
+        QCOMPARE(refusal({ {"userId", "0"}, {"blocked", true} }), QStringLiteral("INVALID_USER_ID"));
+        QCOMPARE(refusal({ {"userId", "not a number"}, {"blocked", true} }), QStringLiteral("INVALID_USER_ID"));
+        QCOMPARE(refusal({ {"userId", "18446744073709551615"}, {"blocked", true} }), QStringLiteral("INVALID_USER_ID"));
+        QCOMPARE(refusal({ {"userId", idB_}, {"blocked", "yes"} }), QStringLiteral("INVALID_JSON"));
+        QCOMPARE(refusal({ {"userId", idB_} }), QStringLiteral("INVALID_JSON"));
+
+        // Unblocking someone never blocked is no error and tells no session anything.
+        a.forget();
+        a.send(MAGIC_BLOCK_SET, { {"userId", "123456789"}, {"blocked", false} });
+        QVERIFY(a.await(MAGIC_BLOCK_SET_RESPONSE, &f));
+        QCOMPARE(f.status, 0);
+    }
+
+    // --- The Phase 12 frames under hostile input: blocks, the inbox, forwards ---
+
+    void newFramesSurviveHostileInput() {
+        REQUIRE_SERVER();
+
+        // Seeded, so a failure can be run again: SYNAPSYS_FUZZ_SEED and SYNAPSYS_FUZZ_ROUNDS.
+        const quint32 seed = qEnvironmentVariableIsSet("SYNAPSYS_FUZZ_SEED") ? qEnvironmentVariableIntValue("SYNAPSYS_FUZZ_SEED") : 1212;
+        const int rounds = qEnvironmentVariableIsSet("SYNAPSYS_FUZZ_ROUNDS") ? qEnvironmentVariableIntValue("SYNAPSYS_FUZZ_ROUNDS") : 150;
+        QRandomGenerator random(seed);
+
+        // Any JSON value, of any type and size, nested a few levels.
+        std::function<QJsonValue(int)> value = [&](int depth) -> QJsonValue {
+            switch (random.bounded(depth > 3 ? 6 : 8)) {
+                case 0: return QJsonValue();
+                case 1: return random.bounded(2) == 0;
+                case 2: {
+                    static const qint64 edges[] = { 0, -1, 1, INT_MAX, INT_MIN, std::numeric_limits<qint64>::max(), -999999999999LL };
+                    return double(edges[random.bounded(7)]);
+                }
+                case 3: return random.generateDouble() * 1e18 - 5e17;
+                case 4: return QString(random.bounded(2) ? random.bounded(20000) : random.bounded(40), QChar(0x20 + random.bounded(0x2000)));
+                case 5: return QString::number(random.generate64());
+                case 6: {
+                    QJsonArray list;
+                    for (int i = random.bounded(60); i > 0; --i) list.append(value(depth + 1));
+                    return list;
+                }
+                default: {
+                    QJsonObject object;
+                    for (int i = random.bounded(6); i > 0; --i) object[QString::number(random.bounded(5))] = value(depth + 1);
+                    if (random.bounded(2)) object["messageId"] = value(depth + 1);
+                    return object;
+                }
+            }
+        };
+        static const char* keys[] = { "userId", "blocked", "requestId", "pings", "skipChannelIds", "olderThan", "channelId",
+                                      "forward", "content", "messageId", "attachments", "query", "limit", "x" };
+
+        ProtocolClient a;
+        Frame f;
+        QVERIFY(login(a, userA_, passA_, &f));
+        a.collect(400); a.forget();
+
+        // Each new way in, over and over, with whatever: never more than an error back.
+        for (const quint32 magic : { quint32(MAGIC_BLOCK_SET), quint32(MAGIC_INBOX), quint32(MAGIC_CHAT_SEND) }) {
+            for (int round = 0; round < rounds; ++round) {
+                QJsonObject body;
+                for (int i = random.bounded(8); i > 0; --i) body[QLatin1String(keys[random.bounded(14)])] = value(0);
+
+                // Past a frame's limit the test client itself refuses to send it; the server never sees those.
+                if (QJsonDocument(body).toJson(QJsonDocument::Compact).size() > 4 * 1024 * 1024) continue;
+                a.send(magic, body);
+                if (round % 10 == 9) a.collect(30);
+            }
+            a.collect(300);
+            a.forget();
+        }
+
+        // The server is still there and still right: a new session logs in and is answered.
+        ProtocolClient b;
+        QVERIFY(login(b, userB_, passB_, &f));
+        b.collect(300); b.forget();
+        b.send(MAGIC_BLOCK_SET, { {"userId", "123456789"}, {"blocked", false} });
+        QVERIFY(b.await(MAGIC_BLOCK_SET_RESPONSE, &f));
+        QCOMPARE(f.status, 0);
+    }
+
     // --- MAGIC_DM_MAILBOX_PREF_UPDATE, and offline delivery through the mailbox ---
 
     void mailboxHoldsAMessageForAnOfflineUser() {
@@ -8421,6 +8611,277 @@ private slots:
         member.send(MAGIC_CHANNEL_HISTORY, { {"channelId", hidden}, {"around", secret} });
         QVERIFY(member.await(MAGIC_CHANNEL_HISTORY, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+    }
+
+    void inboxListsWhatPingsTheAsker() {
+        REQUIRE_SERVER();
+        using namespace synapsys::model;
+        if (ownerPass_.isEmpty()) QSKIP("owner case did not run");
+
+        ProtocolClient owner;
+        Frame tree, f;
+        QVERIFY(loginOwner(owner, &tree));
+        owner.collect(300); owner.forget();
+
+        QVERIFY(channelBatch(owner, {
+            QJsonObject{ {"type", "create_category"}, {"name", "Inbox"}, {"client_id", "temp-ic"} },
+            QJsonObject{ {"type", "create_channel"}, {"name", "pings"}, {"client_id", "temp-ip"}, {"category_id", "temp-ic"} },
+            QJsonObject{ {"type", "create_channel"}, {"name", "unseen"}, {"client_id", "temp-iu"}, {"category_id", "temp-ic"} },
+            QJsonObject{ {"type", "set_permissions"}, {"client_id", "temp-iu"}, {"kind", "channel"},
+                         {"roleId", QString::number(kEveryoneRoleId)}, {"allow", "0"}, {"deny", QString::number(ViewChannel)} } }, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        const QString pings = f.payload.value("mappings").toObject().value("temp-ip").toString();
+        const QString unseen = f.payload.value("mappings").toObject().value("temp-iu").toString();
+        QVERIFY(owner.await(MAGIC_CHANNEL_STRUCTURE, &tree));
+        const uint32_t pingsKey = keyIn(tree, pings), unseenKey = keyIn(tree, unseen);
+        QVERIFY(pingsKey != 0 && unseenKey != 0);
+        owner.collect(300); owner.forget();
+
+        QString mName, mPass, mId, pName, pPass, pId;
+        QVERIFY(registerThrowaway(QStringLiteral("pinged"), &mName, &mPass, &mId));
+        QVERIFY(registerThrowaway(QStringLiteral("pinger"), &pName, &pPass, &pId));
+        ProtocolClient member, pinger;
+        QVERIFY(loginAs(member, mName, mPass));
+        QVERIFY(loginAs(pinger, pName, pPass));
+        member.collect(300); member.forget();
+        pinger.collect(300); pinger.forget();
+
+        auto say = [&](ProtocolClient& who, const QString& channel, uint32_t key, const QString& text) {
+            const QString sealed = QString::fromStdString(NCCrypt(key).msgEncrypt(text.toStdString()));
+            who.send(MAGIC_CHAT_SEND, { {"content", sealed}, {"channelId", channel} });
+            for (const Frame& fr : who.collect(1500)) {
+                const QJsonObject m = fr.payload.value("message").toObject();
+                if (fr.magic == MAGIC_CHAT_MESSAGE && m.value("content").toString() == sealed) return m.value("id").toString();
+            }
+            return QString();
+        };
+
+        const QString me = QStringLiteral("<@%1>").arg(mId);
+        const QString hello   = say(owner, pings, pingsKey, me + QStringLiteral(" hello"));
+        const QString lunch   = say(owner, pings, pingsKey, QStringLiteral("<@everyone> lunch"));
+        const QString secret  = say(owner, unseen, unseenKey, me + QStringLiteral(" not for you to see"));
+        const QString spam    = say(pinger, pings, pingsKey, QStringLiteral("<@everyone> just words from someone who may not"));
+        const QString reply   = say(pinger, pings, pingsKey, QStringLiteral("<reply:%1@%2>thanks").arg(hello, mId));
+        const QString nudge   = say(pinger, pings, pingsKey, me + QStringLiteral(" from the pinger"));
+        const QString own     = say(member, pings, pingsKey, me + QStringLiteral(" talking to myself"));
+        QVERIFY(!hello.isEmpty() && !lunch.isEmpty() && !secret.isEmpty() && !spam.isEmpty() && !reply.isEmpty()
+                && !nudge.isEmpty() && !own.isEmpty());
+
+        int requestId = 0;
+        auto ask = [&](QJsonObject query, Frame* out) {
+            query["requestId"] = ++requestId;
+            QElapsedTimer clock;
+            clock.start();
+            for (;;) {
+                member.send(MAGIC_INBOX, query);
+                if (!member.await(MAGIC_INBOX_RESPONSE, out)) return false;
+                if (out->payload.value("error").toString() != QLatin1String("INDEXING")) break;
+                if (clock.elapsed() > 15000) return false;
+                QTest::qWait(200);
+            }
+            return out->payload.value("requestId").toInt() == requestId;
+        };
+        // Only this case's channel: earlier cases may have pinged nobody, but say so all the same.
+        auto here = [&](const Frame& fr) {
+            QStringList ids;
+            for (const QJsonValue& v : fr.payload.value("messages").toArray())
+                if (v.toObject().value("channelId").toString() == pings || v.toObject().value("channelId").toString() == unseen)
+                    ids << v.toObject().value("id").toString();
+            return ids;
+        };
+
+        // Mentions and pinging replies, newest first; never their own, never where they cannot read.
+        QVERIFY(ask({ {"pings", search::PingYou} }, &f));
+        QCOMPARE(f.payload.value("status").toString(), QStringLiteral("success"));
+        QCOMPARE(here(f), (QStringList{ nudge, reply, hello }));
+
+        // @everyone only from someone allowed to ping everyone.
+        QVERIFY(ask({ {"pings", search::PingEveryone} }, &f));
+        QCOMPARE(here(f), QStringList{ lunch });
+        QVERIFY(ask({ {"pings", search::PingAll} }, &f));
+        QCOMPARE(here(f), (QStringList{ nudge, reply, lunch, hello }));
+
+        // A muted channel is left out when the device says so; only newer ones when asked for a count.
+        QVERIFY(ask({ {"pings", search::PingAll}, {"skipChannelIds", QJsonArray{ pings }} }, &f));
+        QVERIFY(here(f).isEmpty());
+        QVERIFY(ask({ {"pings", search::PingYou}, {"olderThan", reply} }, &f));
+        QCOMPARE(here(f), QStringList{ hello });
+        QVERIFY(ask({ {"pings", search::PingAll}, {"after", static_cast<double>(QDateTime::currentMSecsSinceEpoch() + 3600000)} }, &f));
+        QCOMPARE(f.payload.value("total").toInt(), 0);
+
+        // Someone blocked is left out.
+        member.send(MAGIC_BLOCK_SET, { {"userId", pId}, {"blocked", true} });
+        QVERIFY(member.await(MAGIC_BLOCK_SET_RESPONSE, &f));
+        member.collect(300); member.forget();
+        QVERIFY(ask({ {"pings", search::PingAll} }, &f));
+        QCOMPARE(here(f), (QStringList{ lunch, hello }));
+
+        // What it refuses.
+        QVERIFY(ask({ {"pings", 0} }, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("EMPTY_QUERY"));
+        QVERIFY(ask({ {"pings", search::PingAll}, {"skipChannelIds", QJsonArray{ QStringLiteral("abc") }} }, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("BAD_QUERY"));
+        QJsonArray tooMany;
+        for (int i = 1; i <= search::kInboxMaxSkipped + 1; ++i) tooMany.append(QString::number(i));
+        QVERIFY(ask({ {"pings", search::PingAll}, {"skipChannelIds", tooMany} }, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("BAD_QUERY"));
+        QVERIFY(ask({ {"pings", search::PingAll}, {"after", -5} }, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("BAD_QUERY"));
+        Q_UNUSED(spam); Q_UNUSED(secret); Q_UNUSED(own);
+
+        member.send(MAGIC_BLOCK_SET, { {"userId", pId}, {"blocked", false} });
+        QVERIFY(member.await(MAGIC_BLOCK_SET_RESPONSE, &f));
+    }
+
+    void forwardKeepsOnlyTrueCopies() {
+        REQUIRE_SERVER();
+        using namespace synapsys::model;
+        namespace fwd = synapsys::model::forward;
+        if (ownerPass_.isEmpty()) QSKIP("owner case did not run");
+
+        ProtocolClient owner;
+        Frame tree, f;
+        QVERIFY(loginOwner(owner, &tree));
+        owner.collect(300); owner.forget();
+
+        QVERIFY(channelBatch(owner, {
+            QJsonObject{ {"type", "create_category"}, {"name", "Forwards"}, {"client_id", "temp-fc"} },
+            QJsonObject{ {"type", "create_channel"}, {"name", "source"}, {"client_id", "temp-fs"}, {"category_id", "temp-fc"} },
+            QJsonObject{ {"type", "create_channel"}, {"name", "target"}, {"client_id", "temp-ft"}, {"category_id", "temp-fc"} },
+            QJsonObject{ {"type", "create_channel"}, {"name", "hidden"}, {"client_id", "temp-fh"}, {"category_id", "temp-fc"} },
+            QJsonObject{ {"type", "set_permissions"}, {"client_id", "temp-fh"}, {"kind", "channel"},
+                         {"roleId", QString::number(kEveryoneRoleId)}, {"allow", "0"}, {"deny", QString::number(ViewChannel)} } }, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        const QJsonObject mapped = f.payload.value("mappings").toObject();
+        const QString source = mapped.value("temp-fs").toString(), target = mapped.value("temp-ft").toString();
+        const QString hidden = mapped.value("temp-fh").toString();
+        QVERIFY(owner.await(MAGIC_CHANNEL_STRUCTURE, &tree));
+        const uint32_t sourceKey = keyIn(tree, source), targetKey = keyIn(tree, target), hiddenKey = keyIn(tree, hidden);
+        QVERIFY(sourceKey != 0 && targetKey != 0 && hiddenKey != 0);
+        owner.collect(300); owner.forget();
+
+        QString mName, mPass, mId;
+        QVERIFY(registerThrowaway(QStringLiteral("forwarder"), &mName, &mPass, &mId));
+        ProtocolClient member;
+        QVERIFY(loginAs(member, mName, mPass));
+        member.collect(300); member.forget();
+
+        // Sends, and says what came back: the message, or the error.
+        auto send = [](ProtocolClient& who, QJsonObject request, uint32_t key, const QString& text, QJsonObject* message) {
+            const QString sealed = QString::fromStdString(NCCrypt(key).msgEncrypt(text.toStdString()));
+            request["content"] = sealed;
+            who.send(MAGIC_CHAT_SEND, request);
+            for (const Frame& fr : who.collect(1500)) {
+                if (fr.magic == MAGIC_ERROR) return fr.payload.value("error").toString();
+                const QJsonObject m = fr.payload.value("message").toObject();
+                if (fr.magic == MAGIC_CHAT_MESSAGE && m.value("content").toString() == sealed) {
+                    if (message) *message = m;
+                    return QStringLiteral("ok");
+                }
+            }
+            return QStringLiteral("nothing");
+        };
+        auto sentMs = [](const QJsonObject& m) { return QDateTime::fromString(m.value("timestamp").toString(), Qt::ISODate).toMSecsSinceEpoch(); };
+
+        // The source: a reply header, a picture, a mention and words.
+        QString error;
+        const QString picture = uploadBlob(owner, QByteArray(300, 'p'), QString(), &error);
+        QVERIFY2(!picture.isEmpty(), qPrintable(error));
+        const QString keyA(43, QLatin1Char('a')), keyB(43, QLatin1Char('b'));
+        const QString words = QStringLiteral("<@%1> the plan is **here**").arg(mId);
+        const QString original = QStringLiteral("<reply:5><img:%1:%2:png:10x10:300:plan.png>").arg(picture, keyA) + words;
+        QJsonObject sourceMsg;
+        QCOMPARE(send(owner, { {"channelId", source}, {"attachments", QJsonArray{ picture }} }, sourceKey, original, &sourceMsg),
+                 QStringLiteral("ok"));
+        const QString ownerId = sourceMsg.value("userId").toString();
+        owner.collect(300); owner.forget();
+
+        // A true copy: its header, the picture uploaded again under a new key, the same words.
+        const QString again = uploadBlob(member, QByteArray(300, 'q'), QString(), &error);
+        QVERIFY2(!again.isEmpty(), qPrintable(error));
+        fwd::Header from;
+        from.channelId = source.toULongLong();
+        from.messageId = sourceMsg.value("id").toString().toULongLong();
+        from.authorId = ownerId.toULongLong();
+        from.sentMs = sentMs(sourceMsg);
+        from.name = QStringLiteral("owner");
+        const QString copy = fwd::copyOf(original, from, { { picture, { again, keyB } } });
+        QVERIFY(!copy.isEmpty());
+        const QJsonObject asked{ {"messageId", sourceMsg.value("id").toString()} };
+
+        // What is refused: other words, another author, files not named, no header, a bad source, a kind.
+        const auto refused = [&](const QString& text, QJsonObject request) {
+            if (!request.contains("channelId")) request["channelId"] = target;
+            return send(member, request, targetKey, text, nullptr);
+        };
+        const QString invalid = QStringLiteral("FORWARD_INVALID");
+        QCOMPARE(refused(QString(copy).replace(QStringLiteral("**here**"), QStringLiteral("there")),
+                         { {"forward", asked}, {"attachments", QJsonArray{ again }} }), invalid);
+        fwd::Header someoneElse = from;
+        someoneElse.authorId = mId.toULongLong();
+        QCOMPARE(refused(fwd::copyOf(original, someoneElse, { { picture, { again, keyB } } }),
+                         { {"forward", asked}, {"attachments", QJsonArray{ again }} }), invalid);
+        QCOMPARE(refused(copy, { {"forward", asked} }), invalid);
+        QCOMPARE(refused(copy.mid(fwd::token(from).size()), { {"forward", asked}, {"attachments", QJsonArray{ again }} }), invalid);
+        QCOMPARE(refused(copy, { {"forward", QJsonObject{ {"messageId", "abc"} }}, {"attachments", QJsonArray{ again }} }), invalid);
+        QCOMPARE(refused(copy, { {"forward", asked}, {"attachments", QJsonArray{ again }}, {"kind", "post"} }), QStringLiteral("FORBIDDEN"));
+        member.collect(300); member.forget();
+
+        // Kept: stamped with where it came from, pinging nobody.
+        QJsonObject forwarded;
+        QCOMPARE(send(member, { {"channelId", target}, {"forward", asked}, {"attachments", QJsonArray{ again }} }, targetKey, copy, &forwarded),
+                 QStringLiteral("ok"));
+        const auto stamp = fwd::fromStamp(forwarded.value("forward"));
+        QVERIFY(stamp.has_value());
+        QVERIFY(fwd::agree(*stamp, from));
+        QVERIFY(!forwarded.value("mentionEveryone").toBool());
+        member.collect(300); member.forget();
+
+        // It stays the copy it is: not edited, not even by its author.
+        member.send(MAGIC_MSG_EDIT, { {"messageId", forwarded.value("id").toString()}, {"channelId", target},
+                                      {"content", QString::fromStdString(NCCrypt(targetKey).msgEncrypt("changed"))} });
+        bool editRefused = false;
+        for (const Frame& fr : member.collect(1500))
+            if (fr.magic == MAGIC_MSG_EDIT && fr.payload.value("error").toString() == QLatin1String("EDIT_FAILED")) editRefused = true;
+        QVERIFY(editRefused);
+        member.forget();
+
+        // A forward of the forward keeps the first header, and the first stamp.
+        const QString third = uploadBlob(member, QByteArray(300, 's'), QString(), &error);
+        QVERIFY2(!third.isEmpty(), qPrintable(error));
+        fwd::Header ignored = from;
+        ignored.messageId = forwarded.value("id").toString().toULongLong();
+        const QString copyOfCopy = fwd::copyOf(copy, ignored, { { again, { third, keyA } } });
+        QCOMPARE(copyOfCopy.left(fwd::token(from).size()), fwd::token(from));
+        QJsonObject twice;
+        QCOMPARE(send(member, { {"channelId", source}, {"forward", QJsonObject{ {"messageId", forwarded.value("id").toString()} }},
+                                {"attachments", QJsonArray{ third }} }, sourceKey, copyOfCopy, &twice), QStringLiteral("ok"));
+        QVERIFY(fwd::agree(*fwd::fromStamp(twice.value("forward")), from));
+        member.collect(300); member.forget();
+
+        // Nothing it cannot see: a message in a channel hidden from it.
+        QJsonObject secret;
+        QCOMPARE(send(owner, { {"channelId", hidden} }, hiddenKey, QStringLiteral("not for members"), &secret), QStringLiteral("ok"));
+        fwd::Header fromHidden;
+        fromHidden.channelId = hidden.toULongLong();
+        fromHidden.messageId = secret.value("id").toString().toULongLong();
+        fromHidden.authorId = ownerId.toULongLong();
+        fromHidden.sentMs = sentMs(secret);
+        QCOMPARE(refused(fwd::copyOf(QStringLiteral("not for members"), fromHidden, {}),
+                         { {"forward", QJsonObject{ {"messageId", secret.value("id").toString()} }} }), invalid);
+
+        // From a direct message: only that it came from one.
+        fwd::Header fromDm;
+        fromDm.dm = true;
+        fromDm.sentMs = 1700000000000;
+        fromDm.name = QStringLiteral("robin");
+        QJsonObject dmForward;
+        QCOMPARE(send(member, { {"channelId", target}, {"forward", QJsonObject{ {"dm", true} }} }, targetKey,
+                      fwd::token(fromDm) + QStringLiteral("happy to review"), &dmForward), QStringLiteral("ok"));
+        QVERIFY(fwd::fromStamp(dmForward.value("forward"))->dm);
+        QCOMPARE(refused(fwd::token(from) + QStringLiteral("happy to review"), { {"forward", QJsonObject{ {"dm", true} }} }), invalid);
+        QCOMPARE(refused(fwd::token(fromDm) + QStringLiteral("x"), { {"forward", QJsonObject{ {"dm", true}, {"messageId", "1"} }} }),
+                 invalid);
     }
 
     void usernamesAndBiosAreSealedAtRest() {
@@ -10458,6 +10919,90 @@ private slots:
 
         QVERIFY(channelBatch(owner, { QJsonObject{ {"type", "delete_category"}, {"id", category} } }, &f));
         dropRoles(owner, { newcomer });
+    }
+
+    void reflexPicturesAreTheReflexsAndGoWhereItsPostsGo() {
+        REQUIRE_SERVER();
+        using namespace synapsys::model;
+        if (ownerPass_.isEmpty()) QSKIP("owner case did not run");
+
+        ProtocolClient owner;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        owner.collect(300); owner.forget();
+        ReflexesGone gone{ *this, owner };
+
+        QString category;
+        uint32_t key = 0;
+        const QString room = makeKeyedRoom(owner, QStringLiteral("gallery-room"), &category, &key);
+        QVERIFY(!room.isEmpty() && key != 0);
+
+        // A member who sees the room and manages nothing, with an upload of their own.
+        QString mName, mPass, mId, error;
+        QVERIFY(registerThrowaway(QStringLiteral("viewer"), &mName, &mPass, &mId));
+        ProtocolClient member;
+        QVERIFY(loginAs(member, mName, mPass));
+        const QString theirs = uploadBlob(member, randomBlob(3000), QString(), &error);
+        QVERIFY2(!theirs.isEmpty(), qPrintable(error));
+
+        // The owner's picture: uploaded, sent nowhere.
+        const QByteArray blob = randomBlob(5000);
+        const QString picture = uploadBlob(owner, blob, QString(), &error);
+        QVERIFY2(!picture.isEmpty(), qPrintable(error));
+        const QString sealKey(43, QLatin1Char('k'));
+        const auto showing = [&](const QString& id) {
+            QJsonObject d = greeting(QStringLiteral("Gallery"), room, QString());
+            QJsonArray steps = d["steps"].toArray();
+            QJsonObject post = steps[0].toObject();
+            post["media"] = QJsonArray{ QJsonObject{ {"kind", "image"}, {"id", id}, {"key", sealKey}, {"type", "png"},
+                                                     {"w", 64}, {"h", 48}, {"bytes", 4000}, {"name", "wave.png"} } };
+            steps[0] = post;
+            d["steps"] = steps;
+            return d;
+        };
+
+        // Somebody else's upload is not the saver's to show.
+        QJsonObject answer = saveReflex(owner, showing(theirs));
+        QCOMPARE(answer.value("error").toString(), QStringLiteral("MEDIA_INVALID"));
+
+        // Its own: taken by the reflex, still nobody else's to fetch until a post shows it.
+        answer = saveReflex(owner, showing(picture));
+        const QString id = answer.value("id").toString();
+        QVERIFY2(!id.isEmpty(), qPrintable(answer.value("error").toString() + " " + answer.value("where").toString()));
+        QVERIFY(fetchBlob(member, picture, &error).isEmpty());
+        QCOMPARE(error, QStringLiteral("NOT_FOUND"));
+
+        // Let go of by its uploader, as a closed editor does, it stays: it is the reflex's now. No message can take it.
+        owner.send(MAGIC_ATTACH_RELEASE, { {"attachmentId", picture} });
+        QCOMPARE(fetchBlob(owner, picture, &error), blob);
+        QCOMPARE(saveReflex(owner, showing(picture), false).value("error").toString(), QStringLiteral("MEDIA_INVALID"));
+
+        // A member joins: the post names the picture as a message does, and whoever sees the room may fetch it.
+        owner.forget();
+        QString gName, gPass, gId;
+        QVERIFY(registerThrowaway(QStringLiteral("pictured"), &gName, &gPass, &gId));
+        const QJsonObject post = reflexPostIn(owner, room, 5000);
+        QVERIFY2(!post.isEmpty(), "the welcome was never posted");
+        const QString shown = QString::fromStdString(NCCrypt(key).msgDecrypt(post.value("content").toString().toStdString()));
+        QCOMPARE(shown, QStringLiteral("<img:%1:%2:png:64x48:4000:wave.png>").arg(picture, sealKey));
+        QCOMPARE(fetchBlob(member, picture, &error), blob);
+
+        // Saved without it, then deleted: its post still shows it.
+        answer = saveReflex(owner, greeting(QStringLiteral("Gallery"), room, QStringLiteral("Hello")), true, id);
+        QVERIFY2(answer.value("error").toString().isEmpty(), qPrintable(answer.value("error").toString()));
+        quint8 status = 0;
+        reflexAsk(owner, MAGIC_REFLEX_DELETE, MAGIC_REFLEX_DELETE_RESPONSE, { {"id", id} }, &status);
+        QCOMPARE(status, quint8(0));
+        QCOMPARE(fetchBlob(member, picture, &error), blob);
+
+        // The post deleted, nothing keeps it: gone, for its uploader too.
+        owner.send(MAGIC_MSG_DELETE, { {"messageId", post.value("id").toString()}, {"channelId", room} });
+        QVERIFY2(QTest::qWaitFor([&] {
+            QString why;
+            return fetchBlob(owner, picture, &why).isEmpty() && why == QLatin1String("NOT_FOUND");
+        }, 5000), "the picture outlived everything that showed it");
+
+        QVERIFY(channelBatch(owner, { QJsonObject{ {"type", "delete_category"}, {"id", category} } }, &f));
     }
 
     void reflexesPauseForTheirSaverAndIgnoreEachOther() {

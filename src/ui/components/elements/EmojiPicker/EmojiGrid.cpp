@@ -1,4 +1,5 @@
 #include "EmojiGrid.h"
+#include "src/theme/DisplayPrefs.h"
 #include "EmojiFont.h"
 #include "src/theme/ThemeColors.h"
 #include "src/utils/ExpressionCatalog.h"
@@ -156,7 +157,7 @@ void EmojiGrid::paintEvent(QPaintEvent* event) {
     auto& catalog = synapsys::utils::ExpressionCatalog::instance();
 
     QFont headingFont = font();
-    headingFont.setPixelSize(11);
+    headingFont.setPixelSize(synapsys::theme::DisplayPrefs::textPx(11));
     headingFont.setWeight(QFont::DemiBold);
     headingFont.setLetterSpacing(QFont::AbsoluteSpacing, 0.4);
 
@@ -198,6 +199,7 @@ void EmojiGrid::paintEvent(QPaintEvent* event) {
             if (item.customId != 0) {
                 const int inset = item.sticker ? 6 : qRound(cell_ * 0.15);
                 const QRect box = cell.adjusted(inset, inset, -inset, -inset);
+                const synapsys::theme::DisplayPrefs::Play play(hover_ == qMakePair(s, i));
                 const QPixmap pm = catalog.picture(item.customId, box.width(), ratio, item.sticker);
                 if (!pm.isNull()) {
                     const QSize shown = (pm.size() / pm.devicePixelRatio()).scaled(box.size(), Qt::KeepAspectRatio);

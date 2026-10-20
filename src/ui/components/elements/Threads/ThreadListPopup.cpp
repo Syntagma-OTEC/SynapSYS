@@ -1,5 +1,7 @@
 #include "ThreadListPopup.h"
+#include "src/theme/DisplayPrefs.h"
 
+#include "src/ui/PopupArea.h"
 #include "src/theme/ThemeColors.h"
 #include "src/ui/components/delegates/ChannelItemDelegate.h"
 #include "src/utils/DateTimeFormat.h"
@@ -37,7 +39,7 @@ public:
     explicit ThreadRowDelegate(ThreadListPopup* popup) : QStyledItemDelegate(popup), popup_(popup) {}
 
     QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex&) const override {
-        return QSize(option.rect.width(), kRowHeight);
+        return QSize(option.rect.width(), synapsys::theme::DisplayPrefs::textPx(kRowHeight));
     }
 
     void paint(QPainter* p, const QStyleOptionViewItem& option, const QModelIndex& index) const override {
@@ -172,7 +174,7 @@ ThreadListPopup::ThreadListPopup(QWidget* parent) : QFrame(parent) {
     column->addWidget(list_, 1);
 
     connect(list_->verticalScrollBar(), &QScrollBar::valueChanged, this, [this](int value) {
-        if (!more_ || loadingMore_ || value < list_->verticalScrollBar()->maximum() - kRowHeight) return;
+        if (!more_ || loadingMore_ || value < list_->verticalScrollBar()->maximum() - synapsys::theme::DisplayPrefs::textPx(kRowHeight)) return;
         loadingMore_ = true;
         emit moreWanted();
     });
@@ -225,7 +227,7 @@ void ThreadListPopup::refresh() {
     emptyHint_->show();
     empty_->setVisible(threads_.isEmpty());
     list_->setVisible(!threads_.isEmpty());
-    list_->setFixedHeight(std::min<int>(int(threads_.size()), 8) * kRowHeight + 2);
+    list_->setFixedHeight(std::min<int>(int(threads_.size()), 8) * synapsys::theme::DisplayPrefs::textPx(kRowHeight) + 2);
     adjustSize();
 }
 
@@ -233,8 +235,10 @@ void ThreadListPopup::popUp(const QRect& anchor) {
     adjustSize();
     QPoint pos(anchor.right() - width(), anchor.bottom() + 6);
 
-    if (QScreen* screen = QGuiApplication::screenAt(anchor.center())) {
-        const QRect avail = screen->availableGeometry();
+    {
+        // Inside the window it opens over, and no larger than it.
+        const QRect avail = synapsys::ui::popupArea(this, anchor.center());
+        synapsys::ui::fitInto(this, avail);
         pos.setX(std::clamp(pos.x(), avail.left(), std::max(avail.left(), avail.right() - width())));
         pos.setY(std::clamp(pos.y(), avail.top(), std::max(avail.top(), avail.bottom() - height())));
     }

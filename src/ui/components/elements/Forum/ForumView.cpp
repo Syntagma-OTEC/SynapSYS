@@ -1,4 +1,5 @@
 #include "ForumView.h"
+#include "src/theme/DisplayPrefs.h"
 
 #include "src/theme/ThemeColors.h"
 #include "src/theme/WallpaperSurface.h"
@@ -132,7 +133,7 @@ public:
     ForumRowDelegate(ForumListModel* model, QObject* parent) : QStyledItemDelegate(parent), model_(model) {}
 
     QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex&) const override {
-        return QSize(option.rect.width(), kRowHeight);
+        return QSize(option.rect.width(), synapsys::theme::DisplayPrefs::textPx(kRowHeight));
     }
 
     void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override {
@@ -180,7 +181,7 @@ public:
         if (row.pinned) {
             constexpr int kPin = 14;
             painter->drawPixmap(QRect(x, y + (titleHeight - kPin) / 2, kPin, kPin),
-                                tinted(QStringLiteral(":/icons/assets/pin.svg"), kPin, colors.color(QStringLiteral("accent")),
+                                tinted(QStringLiteral(":/icons/assets/icons/pin.svg"), kPin, colors.color(QStringLiteral("accent")),
                                        painter->device() ? painter->device()->devicePixelRatioF() : 1.0));
             x += kPin + 8;
         }
@@ -286,7 +287,7 @@ ForumView::ForumView(QWidget* parent) : QFrame(parent) {
     search_->setClearButtonEnabled(true);
     search_->setMaxLength(200);
     search_->setMinimumWidth(180);
-    search_->addAction(QIcon(tinted(QStringLiteral(":/icons/assets/search.svg"), 15,
+    search_->addAction(QIcon(tinted(QStringLiteral(":/icons/assets/icons/search.svg"), 15,
                                     synapsys::theme::ThemeColors::instance().color(QStringLiteral("text-muted")),
                                     devicePixelRatioF())), QLineEdit::LeadingPosition);
 
@@ -355,7 +356,7 @@ ForumView::ForumView(QWidget* parent) : QFrame(parent) {
     });
 
     connect(list_->verticalScrollBar(), &QScrollBar::valueChanged, this, [this](int value) {
-        if (!more_ || askedMore_ || value < list_->verticalScrollBar()->maximum() - kRowHeight * 2) return;
+        if (!more_ || askedMore_ || value < list_->verticalScrollBar()->maximum() - synapsys::theme::DisplayPrefs::textPx(kRowHeight) * 2) return;
         askedMore_ = true;
         emit moreWanted();
     });

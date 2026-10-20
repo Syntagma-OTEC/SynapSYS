@@ -5,14 +5,14 @@
 #include "src/ui/components/elements/FlowLayout/FlowLayout.h"
 #include "src/ui/components/elements/MemberCard/RolePicker.h"
 #include "src/ui/components/elements/MemberCard/RolePill.h"
+#include "src/ui/components/elements/ToggleSwitch/ToggleSwitch.h"
 #include "src/utils/DateTimeFormat.h"
 
+#include <QAbstractButton>
 #include <QButtonGroup>
-#include <QCheckBox>
 #include <QComboBox>
 #include <QCoreApplication>
 #include <QDateTime>
-#include <QFrame>
 #include <QHBoxLayout>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -27,8 +27,11 @@ namespace {
     /** @brief The slow mode lengths the server takes, in seconds; 0 is off. */
     constexpr int kSlowChoices[] = { 0, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 21600 };
 
-    /** @brief How long a lock lasts, in minutes; 0 until someone lifts it. */
-    constexpr int kLockChoices[] = { 15, 30, 60, 360, 1440, 0 };
+    /** @brief How long a lock lasts, in minutes, in the order the chips show them; 0 until someone lifts it. */
+    constexpr int kLockChoices[] = { 0, 15, 30, 60, 360, 1440 };
+
+    /** @brief The length a fresh lock starts with: the shortest, so it never lasts by surprise. */
+    constexpr int kFirstLock = 15;
 
     QLabel* note(const QString& text, QWidget* parent) {
         auto* l = new QLabel(text, parent);
@@ -37,31 +40,22 @@ namespace {
         l->setWordWrap(true);
         return l;
     }
+
+    /** @brief The small name in front of the lengths or the roles. */
+    QLabel* partName(const QString& text, QWidget* parent) {
+        auto* l = new QLabel(text, parent);
+        l->setObjectName("settingsRowHint");
+        l->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+        return l;
+    }
 }
 
 ChannelModerationEditor::ChannelModerationEditor(synapsys::session::ClientSession* session, QWidget* parent)
-    : QWidget(parent), session_(session) {
-    setObjectName("channelModeration");
-
-    auto* v = new QVBoxLayout(this);
-    v->setContentsMargins(0, 0, 0, 0);
-    v->setSpacing(12);
+    : SettingsCard(parent), session_(session) {
+    setTitle(tr("label.moderationCard"));
 
     // Slow mode: one length for everyone, moderators aside.
-    auto* slowCard = new QFrame(this);
-    slowCard->setObjectName("permissionBox");
-    auto* slowRow = new QHBoxLayout(slowCard);
-    slowRow->setContentsMargins(14, 12, 14, 12);
-    slowRow->setSpacing(12);
-    auto* slowText = new QVBoxLayout;
-    slowText->setSpacing(2);
-    auto* slowTitle = new QLabel(tr("label.slowMode"), slowCard);
-    slowTitle->setObjectName("permissionName");
-    slowText->addWidget(slowTitle);
-    slowText->addWidget(note(tr("label.slowModeNote"), slowCard));
-    slowRow->addLayout(slowText, 1);
-
-    slow_ = new QComboBox(slowCard);
+    slow_ = new QComboBox(this);
     for (int seconds : kSlowChoices) {
         QString text = seconds == 0 ? tr("label.slowOff")
                      : seconds < 60 ? tr("label.slowSeconds").arg(seconds)
@@ -69,80 +63,84 @@ ChannelModerationEditor::ChannelModerationEditor(synapsys::session::ClientSessio
                      : tr("label.slowHours").arg(seconds / 3600);
         slow_->addItem(text, seconds);
     }
-    slowRow->addWidget(slow_, 0, Qt::AlignVCenter);
-    v->addWidget(slowCard);
+    addRow(slow_, tr("label.slowMode"), tr("label.slowModeNote"));
 
-    // The lock: on or off, how long, and who may still write.
-    auto* lockCard = new QFrame(this);
-    lockCard->setObjectName("permissionBox");
-    auto* lockLayout = new QVBoxLayout(lockCard);
-    lockLayout->setContentsMargins(14, 12, 14, 12);
-    lockLayout->setSpacing(10);
+    // The lock: on or off as a switch, then how long and who may still write.
+    locked_ = new ToggleSwitch(this);
+    addRow(locked_, tr("label.channelLocked"), tr("label.channelLockedNote"));
 
-    locked_ = new QCheckBox(tr("label.channelLocked"), lockCard);
-    locked_->setObjectName("permissionName");
-    lockLayout->addWidget(locked_);
-    lockLayout->addWidget(note(tr("label.channelLockedNote"), lockCard));
+    auto* lock = new QVBoxLayout;
+    lock->setSpacing(10);
 
-    lockBody_ = new QWidget(lockCard);
-    lockBody_->setObjectName("channelModerationLock");
-    auto* body = new QVBoxLayout(lockBody_);
-    body->setContentsMargins(0, 4, 0, 0);
-    body->setSpacing(8);
+    // How long: the lengths on one row, with when it lifts under them.
+    auto* untilRow = new QHBoxLayout;
+    untilRow->setSpacing(12);
+    untilName_ = partName(tr("label.lockUntil"), this);
+    untilRow->addWidget(untilName_, 0, Qt::AlignTop);
 
-    body->addWidget(new QLabel(tr("label.lockUntil"), lockBody_));
-    auto* chips = new QHBoxLayout;
-    chips->setSpacing(6);
+    auto* untilColumn = new QVBoxLayout;
+    untilColumn->setSpacing(4);
+    auto* chips = new QWidget(this);
+    auto* chipFlow = new FlowLayout(chips, 6);
     until_ = new QButtonGroup(this);
     for (int minutes : kLockChoices) {
         const QString text = minutes == 0 ? tr("button.lockUntilUnlocked")
-                           : minutes < 60 ? tr("button.lockMinutes").arg(minutes)
-                           : minutes == 60 ? tr("button.lock1Hour")
-                           : tr("button.lockHours").arg(minutes / 60);
-        auto* chip = new QPushButton(text, lockBody_);
+                           : minutes < 60 ? tr("label.slowMinutes").arg(minutes)
+                           : tr("label.slowHours").arg(minutes / 60);
+        auto* chip = new QPushButton(text, chips);
         chip->setProperty("class", "chip");
         chip->setCheckable(true);
         chip->setCursor(Qt::PointingHandCursor);
         until_->addButton(chip, minutes);
-        chips->addWidget(chip);
+        chipFlow->addWidget(chip);
     }
-    chips->addStretch(1);
-    body->addLayout(chips);
-    untilNote_ = note(QString(), lockBody_);
-    body->addWidget(untilNote_);
+    untilColumn->addWidget(chips);
+    untilNote_ = note(QString(), this);
+    untilColumn->addWidget(untilNote_);
+    untilRow->addLayout(untilColumn, 1);
+    lock->addLayout(untilRow);
 
-    body->addWidget(new QLabel(tr("label.lockOpenTo"), lockBody_));
+    // Who may still write: their pills, each with its X, and the + that adds more.
+    auto* openRow = new QHBoxLayout;
+    openRow->setSpacing(12);
+    openToName_ = partName(tr("label.lockOpenTo"), this);
+    openRow->addWidget(openToName_, 0, Qt::AlignTop);
+
+    auto* openColumn = new QVBoxLayout;
+    openColumn->setSpacing(4);
     auto* pillRow = new QHBoxLayout;
     pillRow->setSpacing(6);
-    pills_ = new QWidget(lockBody_);
+    pills_ = new QWidget(this);
     pills_->setObjectName("channelModerationPills");
     new FlowLayout(pills_, 6);
     pillRow->addWidget(pills_, 1);
-    addRole_ = new QPushButton(QStringLiteral("+"), lockBody_);
+    addRole_ = new QPushButton(QStringLiteral("+"), this);
     addRole_->setObjectName("memberCardAdd");
     addRole_->setAccessibleName(tr("tooltip.lockAddRole"));
     addRole_->setToolTip(tr("tooltip.lockAddRole"));
     addRole_->setCursor(Qt::PointingHandCursor);
     pillRow->addWidget(addRole_, 0, Qt::AlignTop);
-    body->addLayout(pillRow);
-    body->addWidget(note(tr("label.lockOpenToNote"), lockBody_));
-    lockLayout->addWidget(lockBody_);
-    v->addWidget(lockCard);
+    openColumn->addLayout(pillRow);
+    openColumn->addWidget(note(tr("label.lockOpenToNote"), this));
+    openRow->addLayout(openColumn, 1);
+    lock->addLayout(openRow);
 
-    auto* saveRow = new QHBoxLayout;
-    status_ = note(QString(), this);
-    saveRow->addWidget(status_, 1);
-    save_ = new QPushButton(tr("button.saveModeration"), this);
-    save_->setProperty("class", "primary");
-    saveRow->addWidget(save_);
-    v->addLayout(saveRow);
+    // Under the switch, without a line of its own: it belongs to the lock. The
+    // names go over what they name when the card is narrow.
+    lockBody_ = addBlock(lock, false);
+    addWrappingRow(untilRow);
+    addWrappingRow(openRow);
+
+    // Whether the last save went through, under everything else.
+    status_ = addNote(QString());
+    status_->hide();
 
     picker_ = new RolePicker(this);
 
     connect(slow_, &QComboBox::currentIndexChanged, this, &ChannelModerationEditor::refreshState);
-    connect(locked_, &QCheckBox::toggled, this, [this](bool on) {
+    connect(locked_, &QAbstractButton::toggled, this, [this](bool on) {
         // Locking afresh starts with the shortest length picked, so it never lasts by surprise.
-        if (on && !savedLocked_ && until_->checkedId() == -1) until_->button(kLockChoices[0])->setChecked(true);
+        if (on && !savedLocked_ && until_->checkedId() == -1) until_->button(kFirstLock)->setChecked(true);
         untilTouched_ = untilTouched_ || on != savedLocked_;
         refreshState();
     });
@@ -166,21 +164,43 @@ ChannelModerationEditor::ChannelModerationEditor(synapsys::session::ClientSessio
         rebuildPills();
         refreshState();
     });
-    connect(save_, &QPushButton::clicked, this, [this] {
-        const QByteArray body = payload();
-        if (QJsonDocument::fromJson(body).object()["ops"].toArray().isEmpty()) return;
-        setBusy(true);
-        status_->clear();
-        emit saveRequested(body);
-    });
 
     hide();
+}
+
+void ChannelModerationEditor::alignNames() {
+    untilName_->ensurePolished();
+    openToName_->ensurePolished();
+    addRole_->ensurePolished();
+    QAbstractButton* chip = until_->buttons().constFirst();
+    chip->ensurePolished();
+
+    // One width for both names, and each as tall as the first line beside it, so they sit level with it.
+    const int width = std::max(untilName_->sizeHint().width(), openToName_->sizeHint().width());
+    untilName_->setMinimumWidth(width);
+    openToName_->setMinimumWidth(width);
+    untilName_->setMinimumHeight(chip->sizeHint().height());
+    openToName_->setMinimumHeight(std::max(chip->sizeHint().height(), addRole_->sizeHint().height()));
+}
+
+bool ChannelModerationEditor::save() {
+    if (busy_ || !dirty()) return false;
+
+    const QByteArray body = payload();
+    if (QJsonDocument::fromJson(body).object()["ops"].toArray().isEmpty()) return false;
+
+    setBusy(true);
+    status_->clear();
+    status_->hide();
+    emit saveRequested(body);
+    return true;
 }
 
 void ChannelModerationEditor::showFor(quint64 channelId) {
     channel_ = channelId;
     if (channelId == 0 || !session_ || !session_->canIn(channelId, ManageChannels)) {
         hide();
+        emit changed();
         return;
     }
 
@@ -205,11 +225,16 @@ void ChannelModerationEditor::showFor(quint64 channelId) {
 
     rebuildPills();
     status_->clear();
-    refreshState();
+    status_->hide();
+    alignNames();
     show();
+    refreshState();
 }
 
 bool ChannelModerationEditor::dirty() const {
+    // Nothing is unsaved in a card not shown: a category, a channel not yet made, or one the user may not change.
+    if (channel_ == 0 || isHidden()) return false;
+
     return slow_->currentData().toInt() != savedSlow_ || locked_->isChecked() != savedLocked_
         || (locked_->isChecked() && (untilTouched_ || exempt_ != savedExempt_));
 }
@@ -235,6 +260,7 @@ void ChannelModerationEditor::saved(bool ok) {
 
     setBusy(false);
     status_->setText(ok ? tr("label.moderationSaved") : tr("label.moderationNotSaved"));
+    status_->show();
 }
 
 void ChannelModerationEditor::rebuildPills() {
@@ -279,7 +305,7 @@ void ChannelModerationEditor::refreshState() {
     addRole_->setEnabled(!busy_ && exempt_.size() < kLockMaxExempt);
     slow_->setEnabled(!busy_);
     locked_->setEnabled(!busy_);
-    save_->setEnabled(!busy_ && dirty());
+    emit changed();
 }
 
 QString ChannelModerationEditor::liftsAt(qint64 untilMs) {

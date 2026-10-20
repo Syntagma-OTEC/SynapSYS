@@ -51,6 +51,7 @@ class EmojiPicker;
 class SelfPanel;
 class UiMessageModel;
 class UiMessageView;
+namespace synapsys::ui { class Menu; }
 class ServerHeader;
 class ServerSettingsPage;
 class SidebarSwitch;
@@ -107,6 +108,9 @@ namespace synapsys::controller {
          * @return The page, owned by the stacked widget.
          */
         ChatPage* chatPage() const { return chatPage_; }
+
+        /** @brief Asks for someone to be blocked or unblocked; see blockChangeRequested(). */
+        void requestBlockChange(quint64 userId, bool block) { if (userId != 0) emit blockChangeRequested(userId, block); }
 
         /**
          * @brief The pages open over the login or chat page.
@@ -197,6 +201,16 @@ namespace synapsys::controller {
          * @param extend Adds to the menu for a member, by id.
          */
         void setMemberMenuExtension(std::function<void(QMenu&, quint64)> extend);
+
+        /**
+         * @brief The first entries of a channel's or a category's menu in the channel list.
+         *
+         * For entries anyone may use, such as marking as read; the editing ones for
+         * those who manage channels follow them.
+         *
+         * @param lead Adds to the menu for the row, a category or a channel.
+         */
+        void setChannelMenuLead(std::function<void(synapsys::ui::Menu&, const QModelIndex&)> lead);
 
         /** @return The composer the emoji picker was last opened from, where what it picks goes. */
         DynQTextEdit* emojiTarget() const { return currentEmojiTarget; }
@@ -389,6 +403,12 @@ namespace synapsys::controller {
          */
         void pinMessageRequested(const QString& messageId, bool pin);
 
+        /** @brief "Save message" or "Remove from saved" was picked on a message. */
+        void saveMessageRequested(const QModelIndex& index);
+
+        /** @brief "Forward" was picked on a message. */
+        void forwardMessageRequested(const QModelIndex& index);
+
         /**
          * @brief Something to react to a message with is to be chosen, from its context menu.
          * @param index The message.
@@ -402,6 +422,16 @@ namespace synapsys::controller {
          * @param key The reaction.
          */
         void reactionClearRequested(const QString& messageId, const QString& key);
+
+        /**
+         * @brief A channel is to be unread again from a message on, from its context menu.
+         * @param channelId The channel.
+         * @param messageId The first message to call unread.
+         */
+        void markUnreadRequested(const QString& channelId, const QString& messageId);
+
+        /** @brief The keyboard shortcuts sheet is to open, from the self panel's menu. */
+        void shortcutsRequested();
 
         /**
          * @brief The user asked for a moderation action.
@@ -464,6 +494,15 @@ namespace synapsys::controller {
          * @param username Their display name.
          */
         void requestStartDm(const QString& userId, const QString& username);
+
+        /**
+         * @brief The user asked to block or unblock someone, from a menu, a card or a notice.
+         *
+         * A block is confirmed first by whoever takes it; an unblock is not.
+         * @param userId Who.
+         * @param block Whether to block them.
+         */
+        void blockChangeRequested(quint64 userId, bool block);
 
         /**
          * @brief The user chose a presence, from the account panel or their own card.
@@ -571,6 +610,9 @@ namespace synapsys::controller {
         /** @brief See setMemberMenuExtension(). */
         std::function<void(QMenu&, quint64)> memberMenu_;
 
+        /** @brief See setChannelMenuLead(). */
+        std::function<void(synapsys::ui::Menu&, const QModelIndex&)> channelMenuLead_;
+
         /** @brief The member card, created on first use. */
         MemberCard* memberCard_ = nullptr;
 
@@ -607,6 +649,13 @@ namespace synapsys::controller {
         bool bulkModeActive_ = false;
 
         /** @brief A list of messages as bindMessageList() was given it. */
+    public:
+        /** @brief Which messages may be forwarded, as ForwardController decides; none until it says. */
+        void setForwardTest(std::function<bool(const QModelIndex&)> mayForward) { mayForward_ = std::move(mayForward); }
+
+    private:
+        std::function<bool(const QModelIndex&)> mayForward_;
+
         struct MessageList {
             UiMessageView*           view = nullptr;
             UiMessageModel*          model = nullptr;
@@ -656,6 +705,9 @@ namespace synapsys::controller {
          * @param rowRect Where the row is on screen.
          */
         void onMemberClicked(const QModelIndex& index, const QRect& rowRect);
+
+        /** @brief The members list's context menu, for the member under @p pos. */
+        void onMemberContextMenu(const QPoint& pos);
 
         /**
          * @brief Opens a member's card beside what was clicked in a conversation.

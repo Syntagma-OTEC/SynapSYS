@@ -163,6 +163,13 @@ public slots:
      */
     void deleteMessage(const QModelIndex& index, bool confirm);
 
+signals:
+    /**
+     * @brief Escape was pressed with no reply or edit to end: free for the chat to use.
+     * @param modifiers The keys held with it.
+     */
+    void escapeUnused(Qt::KeyboardModifiers modifiers);
+
 private:
     /** @brief See Target. */
     DynQTextEdit*            input_;

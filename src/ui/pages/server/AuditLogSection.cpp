@@ -2,7 +2,12 @@
 #include "PermissionNames.h"
 
 #include "src/model/Role.h"
+#include "src/ui/Icons.h"
+#include "src/ui/PlainText.h"
+#include "src/ui/components/elements/ElidedLabel/ElidedLabel.h"
+#include "src/ui/components/elements/FlowLayout/FlowRow.h"
 #include "src/ui/components/models/AdminUserModel.h"
+#include "src/ui/pages/SettingsCard.h"
 #include "src/utils/DateTimeFormat.h"
 #include "src/model/Expressions.h"
 #include "src/utils/TextSanitize.h"
@@ -13,7 +18,6 @@
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QEvent>
-#include <QFrame>
 #include <QHBoxLayout>
 #include <QJsonArray>
 #include <QLabel>
@@ -35,6 +39,52 @@ namespace {
 
     /** @brief The console's actor id, as the server sends it; see AuditEntry.h on the server. */
     const QString kConsoleId = QStringLiteral("2");
+
+    /** @brief Room inside the card, left and right, as the kit's rows have. */
+    constexpr int kCardSide = 16;
+
+    /** @brief Between the time, who and what columns. */
+    constexpr int kColumnGap = 12;
+
+    /** @brief Under this width of the section, each entry's time and who go over what happened. */
+    constexpr int kNarrowBelow = 520;
+
+    /** @brief How many average characters of a name the who column holds before it cuts the rest. */
+    constexpr int kByChars = 16;
+
+    /** @brief The empty state's icon, in logical pixels. */
+    constexpr int kEmptyIcon = 28;
+
+    /**
+     * @brief Marks a widget of the card as one of its blocks: it shows the card, under a line or not.
+     * @param widget The widget.
+     * @param ruled Whether a thin line goes over it.
+     * @param strong Whether the line is the stronger one, as over a day or the foot.
+     */
+    void cardBlock(QWidget* widget, bool ruled, bool strong = false) {
+        widget->setProperty("settingsBlock", true);
+        widget->setProperty("ruled", ruled);
+        if (strong) widget->setProperty("first", true);
+        widget->setAttribute(Qt::WA_StyledBackground, true);
+    }
+
+    /**
+     * @brief A muted label of the card, as a time or a heading.
+     * @param parent Parent widget.
+     * @param heavy Whether its words are set heavier, as a heading's.
+     * @param capitals Whether its words are in capitals, as a column's heading.
+     */
+    QLabel* mutedLabel(QWidget* parent, bool heavy = false, bool capitals = false) {
+        auto* label = synapsys::ui::plainLabel(new QLabel(parent));
+        label->setObjectName("settingsRowHint");
+        if (heavy || capitals) {
+            QFont font = label->font();
+            if (heavy) font.setWeight(QFont::DemiBold);
+            if (capitals) font.setCapitalization(QFont::AllUppercase);
+            label->setFont(font);
+        }
+        return label;
+    }
 
     QString tr(const char* key) {
         return QCoreApplication::translate("AuditLogSection", key);
@@ -151,65 +201,124 @@ AuditLogSection::AuditLogSection(QAbstractItemModel* members, QWidget* parent)
 
     auto* v = new QVBoxLayout(this);
     v->setContentsMargins(0, 0, 0, 0);
-    v->setSpacing(12);
+    v->setSpacing(0);
 
-    // The filters: what kind of action, and who did it.
-    auto* filters = new QHBoxLayout;
-    filters->setSpacing(8);
+    auto* column = new synapsys::ui::SettingsColumn(this);
+    auto* card = new synapsys::ui::SettingsCard(column);
+    column->addCard(card);
+    v->addWidget(column);
 
-    groupLabel_ = new QLabel(this);
-    group_ = new QComboBox(this);
+    // The filters: what kind of action, and who did it; each with its name, on as many lines as the width needs.
+    // Refresh stays at the right end.
+    auto* filters = new FlowRow(card, 8);
+    filters->setObjectName("auditFilters");
+
+    groupLabel_ = new QLabel(filters);
+    groupLabel_->setObjectName("settingsFieldName");
+    group_ = new QComboBox(filters);
     group_->setObjectName("auditGroup");
 
-    actorLabel_ = new QLabel(this);
-    actor_ = new QComboBox(this);
+    actorLabel_ = new QLabel(filters);
+    actorLabel_->setObjectName("settingsFieldName");
+    actor_ = new QComboBox(filters);
     actor_->setObjectName("auditActor");
     actor_->setMinimumContentsLength(14);
     actor_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
 
-    refresh_ = new QPushButton(this);
+    const auto pair = [filters](QLabel* label, QComboBox* box) {
+        auto* together = new QWidget(filters);
+        together->setObjectName("auditFilter");
+        auto* row = new QHBoxLayout(together);
+        row->setContentsMargins(0, 0, 0, 0);
+        row->setSpacing(8);
+        label->setParent(together);
+        box->setParent(together);
+        label->setBuddy(box);
+        row->addWidget(label);
+        row->addWidget(box);
+        filters->addWidget(together);
+    };
+    pair(groupLabel_, group_);
+    pair(actorLabel_, actor_);
+
+    refresh_ = synapsys::ui::settingsButton("secondary", card);
     refresh_->setObjectName("auditRefresh");
-    refresh_->setProperty("class", "secondary");
 
-    filters->addWidget(groupLabel_);
-    filters->addWidget(group_);
-    filters->addSpacing(8);
-    filters->addWidget(actorLabel_);
-    filters->addWidget(actor_);
-    filters->addStretch(1);
-    filters->addWidget(refresh_);
-    v->addLayout(filters);
+    auto* filterRow = new QHBoxLayout;
+    filterRow->setSpacing(16);
+    filterRow->addWidget(filters, 1);
+    filterRow->addWidget(refresh_, 0, Qt::AlignTop);
+    card->addBlock(filterRow, false);
 
-    auto* list = new QFrame(this);
-    list->setObjectName("auditList");
-    rows_ = new QVBoxLayout(list);
-    rows_->setContentsMargins(6, 6, 6, 6);
-    rows_->setSpacing(4);
+    // The columns' headings, muted, in capitals.
+    auto* head = new QHBoxLayout;
+    head->setSpacing(kColumnGap);
+    timeHead_ = mutedLabel(card, true, true);
+    byHead_ = mutedLabel(card, true, true);
+    whatHead_ = mutedLabel(card, true, true);
+    head->addWidget(timeHead_);
+    head->addWidget(byHead_);
+    head->addWidget(whatHead_, 1);
+    // Under the stronger line, as the first thing under the filters.
+    header_ = card->addBlock(head);
+    head->setContentsMargins(kCardSide, 6, kCardSide, 6);
+    header_->setProperty("first", true);
+    header_->hide();
 
-    status_ = new QLabel(list);
+    // Nothing to show, or loading: an icon over one line, in the middle of the card.
+    empty_ = new QWidget(card);
+    cardBlock(empty_, true, true);
+    auto* emptyLayout = new QVBoxLayout(empty_);
+    emptyLayout->setContentsMargins(kCardSide, 24, kCardSide, 24);
+    emptyLayout->setSpacing(8);
+    emptyIcon_ = new QLabel(empty_);
+    emptyIcon_->setAlignment(Qt::AlignCenter);
+    emptyIcon_->hide();
+    status_ = new QLabel(empty_);
     status_->setObjectName("memberNote");
     status_->setAlignment(Qt::AlignCenter);
     status_->setWordWrap(true);
-    rows_->addWidget(status_);
-    v->addWidget(list);
+    emptyLayout->addWidget(emptyIcon_);
+    emptyLayout->addWidget(status_);
+    card->addBlock(empty_, true);
 
-    more_ = new QPushButton(this);
+    // The day headings and entries, each under its own line.
+    auto* list = new QWidget(card);
+    cardBlock(list, false);
+    rows_ = new QVBoxLayout(list);
+    rows_->setContentsMargins(0, 0, 0, 0);
+    rows_->setSpacing(0);
+    card->addBlock(list, false);
+
+    // Load more, in the middle of the card's foot.
+    more_ = synapsys::ui::settingsButton("secondary", card);
     more_->setObjectName("auditMore");
-    more_->setProperty("class", "secondary");
-    more_->setVisible(false);
-    v->addWidget(more_, 0, Qt::AlignHCenter);
-    v->addStretch(1);
+    auto* foot = new QHBoxLayout;
+    foot->addStretch(1);
+    foot->addWidget(more_);
+    foot->addStretch(1);
+    foot_ = card->addBlock(foot);
+    foot->setContentsMargins(kCardSide, 10, kCardSide, 10);
+    foot_->setProperty("first", true);
+    foot_->hide();
 
     for (const char* group : { "", "members", "roles", "channels", "invites", "messages", "settings", "expressions", "reflexes" })
         group_->addItem(QString(), QString::fromLatin1(group));
 
     retranslate();
     fillActors();
+    measureColumns();
 
     connect(group_, &QComboBox::currentIndexChanged, this, &AuditLogSection::reload);
     connect(actor_, &QComboBox::currentIndexChanged, this, &AuditLogSection::reload);
     connect(refresh_, &QPushButton::clicked, this, &AuditLogSection::reload);
     connect(more_, &QPushButton::clicked, this, &AuditLogSection::loadMore);
+
+    // A new date or time style, or midnight moving Today on: every row says it again.
+    connect(&DateTimeFormat::instance(), &DateTimeFormat::changed, this, [this] {
+        measureColumns();
+        rebuildRows();
+    });
 
     // Members joining, leaving or renamed: the list of who did it is filled
     // again once for all of a burst; a new picture changes nothing in it.
@@ -282,7 +391,7 @@ void AuditLogSection::onPage(const QJsonObject& response) {
             rebuildRows();
         }
         hasMore_ = false;
-        more_->setVisible(false);
+        foot_->setVisible(false);
         updateStatus();
         return;
     }
@@ -306,72 +415,164 @@ void AuditLogSection::onPage(const QJsonObject& response) {
     else rebuildRows();
 
     hasMore_ = response["hasMore"].toBool() && !page.isEmpty() && entries_.size() < kMaxEntries;
-    more_->setVisible(hasMore_);
+    foot_->setVisible(hasMore_);
     more_->setEnabled(true);
     updateStatus();
 }
 
 void AuditLogSection::rebuildRows() {
-    // The status line stays first; every row below it goes.
-    while (rows_->count() > 1) {
-        QLayoutItem* item = rows_->takeAt(1);
+    while (rows_->count() > 0) {
+        QLayoutItem* item = rows_->takeAt(0);
         if (QWidget* w = item->widget()) delete w;
         delete item;
     }
+    shown_.clear();
+    lastDay_ = QDate();
 
     for (const QJsonObject& e : entries_) addRow(e);
 }
 
+void AuditLogSection::addDay(const QDate& day) {
+    auto* heading = new QWidget(this);
+    cardBlock(heading, true, true);
+    auto* layout = new QHBoxLayout(heading);
+    layout->setContentsMargins(kCardSide, 10, kCardSide, 4);
+
+    auto* label = mutedLabel(heading, true);
+    label->setText(DateTimeFormat::instance().daySeparator(day));
+    layout->addWidget(label);
+    rows_->addWidget(heading);
+}
+
 void AuditLogSection::addRow(const QJsonObject& entry) {
-    auto* row = new QFrame(this);
-    row->setObjectName("auditRow");
-    auto* v = new QVBoxLayout(row);
-    v->setContentsMargins(12, 8, 12, 8);
-    v->setSpacing(2);
+    const QDateTime at = QDateTime::fromString(entry["at"].toString(), Qt::ISODateWithMs).toLocalTime();
+    if (at.isValid() && at.date() != lastDay_) {
+        lastDay_ = at.date();
+        addDay(lastDay_);
+    }
+
+    auto* row = new QWidget(this);
+    cardBlock(row, true);
+    auto* layout = new QBoxLayout(QBoxLayout::LeftToRight, row);
+    layout->setContentsMargins(kCardSide, 8, kCardSide, 8);
 
     // Plain text, every one: the names in them are whatever people typed.
-    auto* top = new QHBoxLayout;
-    auto* what = new QLabel(row);
+    // The time and who did it, at the top of the row.
+    auto* meta = new QHBoxLayout;
+    meta->setSpacing(kColumnGap);
+    meta->setAlignment(Qt::AlignTop);
+
+    auto* when = mutedLabel(row);
+    when->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+    if (at.isValid()) when->setText(DateTimeFormat::instance().formatTime(at.time()));
+
+    // The console in the danger colour, as what the server itself did.
+    const QJsonObject actor = entry["actor"].toObject();
+    const QString name = actor["console"].toBool() ? tr("label.auditConsole") : who(actor, true);
+    // A name is someone's own words: shown as they are, never as markup.
+    auto* by = new ElidedLabel(row);
+    by->setTextFormat(Qt::PlainText);
+    by->setObjectName("auditBy");
+    by->setProperty("console", actor["console"].toBool());
+    by->setFullText(name);
+    by->setToolTip(synapsys::ui::plainToolTip(name));
+
+    meta->addWidget(when);
+    meta->addWidget(by, 1);
+    layout->addLayout(meta);
+
+    // What happened, and what changed under it.
+    auto* words = new QVBoxLayout;
+    words->setSpacing(2);
+    auto* what = synapsys::ui::plainLabel(new QLabel(row));
     what->setObjectName("auditSummary");
-    what->setTextFormat(Qt::PlainText);
     what->setWordWrap(true);
     what->setText(summary(entry));
-
-    auto* when = new QLabel(row);
-    when->setObjectName("auditTime");
-    when->setTextFormat(Qt::PlainText);
-
-    const QDateTime at = QDateTime::fromString(entry["at"].toString(), Qt::ISODateWithMs).toLocalTime();
-    if (at.isValid())
-        when->setText(QStringLiteral("%1 %2").arg(DateTimeFormat::instance().formatDate(at.date()),
-                                                  DateTimeFormat::instance().formatTime(at.time())));
-
-    top->addWidget(what, 1);
-    top->addWidget(when, 0, Qt::AlignTop);
-    v->addLayout(top);
+    words->addWidget(what);
 
     const QStringList lines = detailLines(entry);
     if (!lines.isEmpty()) {
-        auto* details = new QLabel(row);
-        details->setObjectName("auditDetails");
-        details->setTextFormat(Qt::PlainText);
+        auto* details = mutedLabel(row);
         details->setWordWrap(true);
         details->setText(lines.join(QLatin1Char('\n')));
-        v->addWidget(details);
+        words->addWidget(details);
     }
+    layout->addLayout(words, 1);
+
     rows_->addWidget(row);
+    shown_.append({ layout, when, by, what });
+    shapeRow(shown_.last());
+}
+
+void AuditLogSection::measureColumns() {
+    // The time as wide as the widest a time is written, the heading's word included.
+    timeHead_->ensurePolished();
+    QFont plain = timeHead_->font();
+    plain.setWeight(QFont::Normal);
+    plain.setCapitalization(QFont::MixedCase);
+    const QFontMetrics times(plain);
+    const DateTimeFormat& format = DateTimeFormat::instance();
+    timeWidth_ = std::max({ times.horizontalAdvance(format.formatTime(QTime(12, 58))),
+                            times.horizontalAdvance(format.formatTime(QTime(22, 58))),
+                            timeHead_->sizeHint().width() }) + 2;
+
+    // Who: room for a name of a fair length; a longer one is cut, and whole in its tooltip.
+    byWidth_ = std::max(fontMetrics().averageCharWidth() * kByChars, byHead_->sizeHint().width());
+
+    timeHead_->setFixedWidth(timeWidth_);
+    byHead_->setFixedWidth(byWidth_);
+    for (const EntryRow& row : std::as_const(shown_)) shapeRow(row);
+}
+
+void AuditLogSection::shapeRow(const EntryRow& row) {
+    row.layout->setDirection(narrow_ ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
+    row.layout->setSpacing(narrow_ ? 2 : kColumnGap);
+    row.time->setFixedWidth(timeWidth_);
+
+    // In columns, who is as wide as its column and both sit on the first line of what happened.
+    if (narrow_) {
+        row.by->setMinimumWidth(0);
+        row.by->setMaximumWidth(QWIDGETSIZE_MAX);
+    } else {
+        row.by->setFixedWidth(byWidth_);
+    }
+    row.what->ensurePolished();
+    const int line = narrow_ ? 0 : row.what->fontMetrics().height();
+    row.time->setMinimumHeight(line);
+    row.by->setMinimumHeight(line);
+}
+
+void AuditLogSection::resizeEvent(QResizeEvent* event) {
+    QWidget::resizeEvent(event);
+
+    const bool narrow = width() < kNarrowBelow;
+    if (narrow == narrow_) return;
+    narrow_ = narrow;
+    for (const EntryRow& row : std::as_const(shown_)) shapeRow(row);
+    header_->setVisible(!entries_.isEmpty() && !narrow_);
 }
 
 void AuditLogSection::updateStatus() {
     QString text;
-    if (!pending_.isEmpty() && !pendingAppends_) text = tr("label.auditLoading");
-    else if (failed_) text = tr("label.auditLoadFailed");
-    else if (entries_.isEmpty())
+    const char16_t* icon = nullptr;
+    if (!pending_.isEmpty() && !pendingAppends_) {
+        text = tr("label.auditLoading");
+    } else if (failed_) {
+        text = tr("label.auditLoadFailed");
+        icon = u"error";
+    } else if (entries_.isEmpty()) {
         text = group_->currentIndex() > 0 || actor_->currentIndex() > 0 ? tr("label.auditNothingMatches")
                                                                          : tr("label.auditNothingYet");
+        icon = u"history";
+    }
 
+    // Painted now, in the theme of now; a new look paints it again.
+    emptyIcon_->setPixmap(icon ? synapsys::ui::themedIcon(icon).pixmap(QSize(kEmptyIcon, kEmptyIcon), devicePixelRatioF())
+                               : QPixmap());
+    emptyIcon_->setVisible(icon != nullptr);
     status_->setText(text);
-    status_->setVisible(!text.isEmpty());
+    empty_->setVisible(!text.isEmpty());
+    header_->setVisible(!entries_.isEmpty() && !narrow_);
 }
 
 void AuditLogSection::fillActors() {
@@ -405,6 +606,9 @@ void AuditLogSection::retranslate() {
     actorLabel_->setText(tr("label.auditFilterActor"));
     refresh_->setText(tr("button.auditRefresh"));
     more_->setText(tr("button.auditLoadMore"));
+    timeHead_->setText(tr("label.auditColumnTime"));
+    byHead_->setText(tr("label.auditColumnBy"));
+    whatHead_->setText(tr("label.auditColumnWhat"));
 
     const char* groups[] = { "label.auditAllActions", "label.auditGroupMembers", "label.auditGroupRoles",
                              "label.auditGroupChannels", "label.auditGroupInvites", "label.auditGroupMessages",
@@ -421,7 +625,12 @@ void AuditLogSection::retranslate() {
 void AuditLogSection::changeEvent(QEvent* event) {
     if (event->type() == QEvent::LanguageChange) {
         retranslate();
+        measureColumns();
         rebuildRows();
+    } else if (event->type() == QEvent::StyleChange || event->type() == QEvent::FontChange) {
+        // Other sizes of type: the columns fit their words again, and the icon takes the theme's colour.
+        measureColumns();
+        updateStatus();
     }
     QWidget::changeEvent(event);
 }

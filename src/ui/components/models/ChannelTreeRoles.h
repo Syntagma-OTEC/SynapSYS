@@ -21,6 +21,9 @@ const int ChannelSlowModeRole = Qt::UserRole + 12;
 /** @brief Whether a channel is locked now, as the tree said. */
 const int ChannelLockedRole = Qt::UserRole + 13;
 
+/** @brief Set on the favourites section's own row, above the channel list; see FavouritesController. */
+const int FavouritesSectionRole = Qt::UserRole + 14;
+
 /**
  * @brief Whether a row of the channel tree is a thread.
  *

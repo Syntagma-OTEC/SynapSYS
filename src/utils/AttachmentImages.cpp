@@ -1,4 +1,5 @@
 #include "AttachmentImages.h"
+#include "src/theme/DisplayPrefs.h"
 
 #include "src/network/AttachmentTransfer.h"
 #include "src/utils/AppPaths.h"
@@ -172,7 +173,7 @@ QString AttachmentImages::pathFor(const QString& id, bool dm) const {
     return root + QStringLiteral("cache/") + id;
 }
 
-AttachmentImages::Frame AttachmentImages::frameFor(const Attachment& a, const QSize& size, bool dm) {
+AttachmentImages::Frame AttachmentImages::frameFor(const Attachment& a, const QSize& size, bool dm, bool still) {
     Frame frame;
     if (a.id.isEmpty() || size.isEmpty()) return frame;
 
@@ -183,7 +184,9 @@ AttachmentImages::Frame AttachmentImages::frameFor(const Attachment& a, const QS
     }
     if (dm) dmIds_.insert(a.id);
 
-    if (auto it = movies_.find(a.id); it != movies_.end()) {
+    // With reduce motion on, the first frame, unless what draws it is under the pointer; a thumbnail's always.
+    const bool frozen = still || synapsys::theme::DisplayPrefs::frozen();
+    if (auto it = movies_.find(a.id); !frozen && it != movies_.end()) {
         it->lastShownMs = QDateTime::currentMSecsSinceEpoch();
         if (it->size != size) {
             it->size = size;
@@ -203,7 +206,7 @@ AttachmentImages::Frame AttachmentImages::frameFor(const Attachment& a, const QS
         frame.state = State::Ready;
         frame.pixmap = *pm;
         // Shown still while the animation, if any, gets going.
-        if (animated_.value(a.id) && files_.object(a.id)) startMovie(a, size);
+        if (!frozen && animated_.value(a.id) && files_.object(a.id)) startMovie(a, size);
         return frame;
     }
 

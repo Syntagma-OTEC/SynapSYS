@@ -2,6 +2,7 @@
 #include "src/model/Card.h"
 #include "src/utils/ExpressionCatalog.h"
 #include "ComposerAttachments.h"
+#include <QGuiApplication>
 #include <QUrl>
 #include <QMenu>
 #include <QPainter>
@@ -151,21 +152,21 @@ void ComposerController::attachClicked() {
     QMenu menu(input_);
     menu.setObjectName(QStringLiteral("composerMenu"));
     const qreal ratio = input_->devicePixelRatioF();
-    menu.addAction(menuIcon(QStringLiteral(":/icons/assets/upload.svg"), ratio),
+    menu.addAction(menuIcon(QStringLiteral(":/icons/assets/icons/upload.svg"), ratio),
                    QCoreApplication::translate("ComposerController", "menu.uploadFile"), this, &ComposerController::pickAttachments);
 
     if (cards) {
         const quint64 where = channelId();
-        menu.addAction(menuIcon(QStringLiteral(":/icons/assets/poll.svg"), ratio),
+        menu.addAction(menuIcon(QStringLiteral(":/icons/assets/icons/poll.svg"), ratio),
                        QCoreApplication::translate("ComposerController", "menu.createPoll"), this,
                        [this, where] { cardStarter_(synapsys::model::cards::kPoll, where); });
-        menu.addAction(menuIcon(QStringLiteral(":/icons/assets/form.svg"), ratio),
+        menu.addAction(menuIcon(QStringLiteral(":/icons/assets/icons/form.svg"), ratio),
                        QCoreApplication::translate("ComposerController", "menu.createForm"), this,
                        [this, where] { cardStarter_(synapsys::model::cards::kForm, where); });
     }
 
     if (threads)
-        menu.addAction(menuIcon(QStringLiteral(":/icons/assets/thread.svg"), ratio),
+        menu.addAction(menuIcon(QStringLiteral(":/icons/assets/icons/thread.svg"), ratio),
                        QCoreApplication::translate("ComposerController", "menu.startThread"), this, [this] { threadStarter_(); });
 
     QWidget* anchor = input_->attachButton();
@@ -186,8 +187,13 @@ void ComposerController::connectSignals() {
         if (isEditingMessage_) cancelMessageEdit();
         else                   cancelReply();
     };
-    connect(input_, &DynQTextEdit::escapePressed, this, endMode);
     connect(input_, &DynQTextEdit::bannerDismissed, this, endMode);
+
+    // With neither to end, Escape is the chat's: it marks the channel read.
+    connect(input_, &DynQTextEdit::escapePressed, this, [this, endMode] {
+        if (isEditingMessage_ || !replyingToId_.isEmpty()) endMode();
+        else emit escapeUnused(QGuiApplication::keyboardModifiers());
+    });
 
     input_->setMentionCandidateProvider([this] { return mentionCandidates(); });
 
@@ -401,7 +407,9 @@ void ComposerController::editLastOwnMessage() {
         const QString id = index.data(UiMessageModel::MessageIdRole).toString();
         if (id.isEmpty() || index.data(UiMessageModel::DividerRole).toBool()) continue;
         if (index.data(UiMessageModel::UserIdRole).toULongLong() != me) continue;
-        if (index.data(UiMessageModel::DeletedRole).toBool() || index.data(UiMessageModel::CardRole).isValid()) continue;
+        if (index.data(UiMessageModel::DeletedRole).toBool() || index.data(UiMessageModel::CardRole).isValid()
+            || index.data(UiMessageModel::ForwardRole).isValid())
+            continue;
 
         view_->scrollTo(index, QAbstractItemView::EnsureVisible);
         beginMessageEdit(index);

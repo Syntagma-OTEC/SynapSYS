@@ -1,4 +1,7 @@
 #include "UsersItemDelegate.h"
+#include "src/ui/components/views/UsersTreeView.h"
+#include "src/ui/ChosenRow.h"
+#include "src/theme/DisplayPrefs.h"
 #include "MemberItemDelegate.h"
 #include "PresenceAvatar.h"
 #include "src/utils/AvatarCache.h"
@@ -13,16 +16,32 @@
 
 namespace {
     constexpr int kRowHeight = 44;
+    constexpr int kGroupHeight = 28; ///< A group's heading row, its name centred in it.
+    constexpr int kGroupText = 13;   ///< A group's name, in pixels at 100 % text.
     constexpr int kAvatar    = 32;
     /** @brief How far an offline member fades back. */
     constexpr qreal kOfflineOpacity = 0.45;
 }
 
 void UsersItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const {
+    // With reduce motion on, only the row under the pointer moves.
+    const synapsys::theme::DisplayPrefs::Play play(option.state & QStyle::State_MouseOver);
+
+    // A group's heading, as "Moderators — 3": small and muted, smaller than the names under it.
     if (!index.parent().isValid()) {
-        QStyleOptionViewItem opt(option);
-        opt.font.setBold(true);
-        QStyledItemDelegate::paint(painter, opt, index);
+        QFont font = option.font;
+        font.setBold(false);
+        font.setWeight(QFont::DemiBold);
+        font.setPixelSize(synapsys::theme::DisplayPrefs::textPx(kGroupText));
+        const QColor muted = synapsys::theme::ThemeColors::instance().color(QStringLiteral("text-muted"));
+
+        painter->save();
+        painter->setFont(font);
+        painter->setPen(muted.isValid() ? muted : option.palette.text().color());
+        const QRect words = option.rect.adjusted(10, 0, -8, 0);
+        painter->drawText(words, Qt::AlignLeft | Qt::AlignVCenter,
+                          QFontMetrics(font).elidedText(index.data(Qt::DisplayRole).toString(), Qt::ElideRight, words.width()));
+        painter->restore();
         return;
     }
 
@@ -39,14 +58,22 @@ void UsersItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
     background.text.clear();
     background.icon = QIcon();
 
+    // The member whose card is open is the chosen row, the accent down the edge toward the chat.
     const QWidget* host = option.widget;
-    (host ? host->style() : QApplication::style())
-        ->drawPrimitive(QStyle::PE_PanelItemViewItem, &background, painter, host);
+    const auto* view = qobject_cast<const UsersTreeView*>(host);
+    const bool chosen = view && view->chosenUserId() != 0
+                     && index.data(UsersTreeModel::UserIdRole).toULongLong() == view->chosenUserId();
+    if (chosen) {
+        synapsys::ui::paintChosenRow(painter, QRectF(rect).adjusted(2, 1, -2, -1), synapsys::ui::ChosenEdge::Right);
+    } else {
+        (host ? host->style() : QApplication::style())
+            ->drawPrimitive(QStyle::PE_PanelItemViewItem, &background, painter, host);
+    }
 
     // Someone not connected steps back, and comes forward again when pointed at.
     const auto status = static_cast<UsersTreeModel::UserStatus>(index.data(UsersTreeModel::StatusRole).toInt());
     const bool hovered = option.state & QStyle::State_MouseOver;
-    if (!UsersTreeModel::isPresent(status) && !hovered) painter->setOpacity(kOfflineOpacity);
+    if (!UsersTreeModel::isPresent(status) && !hovered && !chosen) painter->setOpacity(kOfflineOpacity);
 
     const QRect avatarRect(rect.left() + 10, rect.top() + (rect.height() - kAvatar) / 2, kAvatar, kAvatar);
     PresenceAvatar::paint(painter, avatarRect, avatarFor(index, kAvatar, option.palette), UsersTreeModel::markFor(status),
@@ -103,8 +130,8 @@ void UsersItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
 
 QSize UsersItemDelegate::sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const {
     if (!index.parent().isValid())
-        return QStyledItemDelegate::sizeHint(option, index);
-    return QSize(option.rect.width(), kRowHeight);
+        return QSize(option.rect.width(), synapsys::theme::DisplayPrefs::textPx(kGroupHeight));
+    return QSize(option.rect.width(), synapsys::theme::DisplayPrefs::textPx(kRowHeight));
 }
 
 QPixmap UsersItemDelegate::avatarFor(const QModelIndex& index, int diameter,

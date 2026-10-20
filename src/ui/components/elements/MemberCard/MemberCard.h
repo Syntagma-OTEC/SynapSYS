@@ -77,6 +77,13 @@ signals:
     void editProfileRequested();
 
     /**
+     * @brief The user asked to block or unblock this member; the card closes first.
+     * @param userId The member.
+     * @param block Whether to block them.
+     */
+    void blockRequested(quint64 userId, bool block);
+
+    /**
      * @brief The user chose a presence, from their own card.
      * @param presence The choice.
      */
@@ -90,6 +97,13 @@ signals:
 
     /** @brief See MemberCardView::roleRemoveRequested(). */
     void roleRemoveRequested(quint64 userId, quint64 roleId);
+
+    /** @brief The card closed, however it was. */
+    void hidden();
+
+protected:
+    /** @brief Says so: what marked the row it opened from lets go of it. */
+    void hideEvent(QHideEvent* event) override;
 
 private:
     /** @brief The card itself. */

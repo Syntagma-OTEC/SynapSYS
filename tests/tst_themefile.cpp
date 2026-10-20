@@ -99,6 +99,17 @@ private slots:
         QCOMPARE(ThemeManager::readThemeFile(fits).name, QStringLiteral("Fits"));
         QVERIFY(ThemeManager::readThemeFile(dir.filePath("missing.ini")).colors.isEmpty());
     }
+
+    // Over a wallpaper the hover colour becomes a tint that makes the same colour over the panel.
+    void aHoverTintMakesTheHoverColourOverThePanel() {
+        QCOMPARE(ThemeManager::tintBetween(QColor("#16191f"), QColor("#242830")), QString("rgba(255, 255, 255, 19)"));
+
+        // A light theme's hover is darker than its panel: black, not white.
+        QVERIFY(ThemeManager::tintBetween(QColor("#ffffff"), QColor("#f0f0f0")).startsWith("rgba(0, 0, 0, "));
+
+        // The same colour needs no tint at all.
+        QCOMPARE(ThemeManager::tintBetween(QColor("#16191f"), QColor("#16191f")), QString("rgba(255, 255, 255, 0)"));
+    }
 };
 
 int main(int argc, char** argv) {

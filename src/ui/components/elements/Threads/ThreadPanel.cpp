@@ -108,9 +108,9 @@ ThreadPanel::ThreadPanel(QWidget* parent) : QWidget(parent) {
     row->setSpacing(2);
     row->addStretch(1);
 
-    menu_ = new PanelButton(QStringLiteral(":/icons/assets/more.svg"), QStringLiteral("text-bright"), header_);
+    menu_ = new PanelButton(QStringLiteral(":/icons/assets/icons/more.svg"), QStringLiteral("text-bright"), header_);
     menu_->setObjectName(QStringLiteral("threadPanelMenu"));
-    close_ = new PanelButton(QStringLiteral(":/icons/assets/close.svg"), QStringLiteral("text-bright"), header_);
+    close_ = new PanelButton(QStringLiteral(":/icons/assets/icons/close.svg"), QStringLiteral("text-bright"), header_);
     close_->setObjectName(QStringLiteral("threadPanelClose"));
 
     row->addWidget(menu_);

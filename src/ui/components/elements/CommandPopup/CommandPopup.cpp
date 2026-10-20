@@ -1,4 +1,5 @@
 #include "CommandPopup.h"
+#include "src/theme/DisplayPrefs.h"
 
 #include "src/theme/ThemeColors.h"
 
@@ -21,7 +22,7 @@ namespace {
         using QStyledItemDelegate::QStyledItemDelegate;
 
         QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex&) const override {
-            return { option.rect.width(), kRowHeight };
+            return { option.rect.width(), synapsys::theme::DisplayPrefs::textPx(kRowHeight) };
         }
 
         void paint(QPainter* p, const QStyleOptionViewItem& option, const QModelIndex& index) const override {
@@ -48,7 +49,7 @@ namespace {
             bold.setBold(true);
             const QFontMetrics bm(bold), fm(option.font);
             QFont small = option.font;
-            small.setPixelSize(12);
+            small.setPixelSize(synapsys::theme::DisplayPrefs::textPx(12));
             const QFontMetrics sm(small);
 
             int x = mark.right() + 11;
@@ -119,7 +120,7 @@ void CommandPopup::setCommands(const QJsonArray& commands) {
         item->setData(NameRole, c.value("name").toString());
         item->setData(DescriptionRole, c.value("description").toString());
         item->setData(OptionsRole, options.join(QStringLiteral(", ")));
-        item->setSizeHint(QSize(0, kRowHeight));
+        item->setSizeHint(QSize(0, synapsys::theme::DisplayPrefs::textPx(kRowHeight)));
         item->setToolTip(QString());
     }
 
@@ -129,7 +130,7 @@ void CommandPopup::setCommands(const QJsonArray& commands) {
     list_->setCurrentRow(list_->count() > 0 ? keep : -1);
 
     // As tall as its rows, up to six of them.
-    list_->setFixedHeight(std::min(6, std::max(1, list_->count())) * kRowHeight + 2);
+    list_->setFixedHeight(std::min(6, std::max(1, list_->count())) * synapsys::theme::DisplayPrefs::textPx(kRowHeight) + 2);
     adjustSize();
 }
 

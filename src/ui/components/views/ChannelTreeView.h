@@ -9,6 +9,9 @@
 #include <QPersistentModelIndex>
 #include <QTreeView>
 
+#include <functional>
+#include <QTreeView>
+
 class QPainter;
 class QStyleOptionViewItem;
 class QModelIndex;
@@ -58,6 +61,22 @@ public:
      */
     void setHighlightsCurrent(bool on);
 
+    /**
+     * @brief Whether a category folds on a double-click instead of a click.
+     *
+     * For a tree where a click picks the category to edit; the channel list
+     * of the chat folds on a click.
+     *
+     * @param on true for a double-click.
+     */
+    void setFoldsOnDoubleClick(bool on) { foldsOnDoubleClick_ = on; }
+
+    /**
+     * @brief Which rows are muted: drawn dimmed, with a crossed bell; a mention count keeps full strength.
+     * @param test Given a row, whether it is muted; empty for none.
+     */
+    void setMutedTest(std::function<bool(const QModelIndex&)> test) { mutedTest_ = std::move(test); }
+
 protected:
     /** @brief Follows the row the pointer is over, which a thread's row draws as pointed at itself. */
     bool viewportEvent(QEvent* event) override;
@@ -76,6 +95,9 @@ protected:
                  const QModelIndex& index) const override;
 
 private:
+    /** @brief See setMutedTest(). */
+    std::function<bool(const QModelIndex&)> mutedTest_;
+
     /** @brief Whether @p index is the row to draw as in use. */
     bool isActive(const QModelIndex& index) const;
 
@@ -89,4 +111,7 @@ private:
 
     /** @brief See setHighlightsCurrent(). */
     bool highlightsCurrent_ = false;
+
+    /** @brief See setFoldsOnDoubleClick(). */
+    bool foldsOnDoubleClick_ = false;
 };

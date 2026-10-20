@@ -1454,7 +1454,7 @@ void SocketManager::sendRegister(const QString& username, const QString& passwor
     }));
 }
 
-void SocketManager::sendMessage(const Message& msg, const QStringList& attachmentIds) {
+void SocketManager::sendMessage(const Message& msg, const QStringList& attachmentIds, const QJsonObject& forward) {
     if (!isConnected() || msg.content().isEmpty()) return;
 
     if (!messageController->hasChannelKey(msg.channelId())) {
@@ -1472,9 +1472,12 @@ void SocketManager::sendMessage(const Message& msg, const QStringList& attachmen
 
     // Which roles it names, in the clear: the server decides which of them
     // may ping and stamps that on the message, as it does for @everyone.
-    wireMsg.setMentionRoles(synapsys::utils::MessageMarkup::mentionedRoles(synapsys::utils::MessageMarkup::body(msg.content())));
+    // A forward pings nobody, so names none.
+    if (forward.isEmpty())
+        wireMsg.setMentionRoles(synapsys::utils::MessageMarkup::mentionedRoles(synapsys::utils::MessageMarkup::body(msg.content())));
     QJsonObject body = wireMsg.toJsonObject();
     if (!attachmentIds.isEmpty()) body["attachments"] = QJsonArray::fromStringList(attachmentIds);
+    if (!forward.isEmpty()) body["forward"] = forward;
     sendSecureRequest(MAGIC_CHAT_SEND, QJsonDocument(body).toJson(QJsonDocument::Compact));
 }
 
@@ -1914,6 +1917,12 @@ void SocketManager::sendDmRequestReject(const QString& toUserId) {
     QJsonObject obj;
     obj["toUserId"] = toUserId;
     sendSecureRequest(MAGIC_DM_REQUEST_REJECT, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+}
+
+void SocketManager::sendBlockSet(const QString& userId, bool blocked) {
+    if (!isConnected()) return;
+    const QJsonObject obj{ {"userId", userId}, {"blocked", blocked} };
+    sendSecureRequest(MAGIC_BLOCK_SET, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
 void SocketManager::sendDmSessionEnd(const QString& toUserId) {

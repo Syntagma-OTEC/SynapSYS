@@ -13,8 +13,9 @@
  * the category above or below. The order goes to the server as one layout,
  * once anything has been moved, after what is made, renamed and deleted.
  *
- * Beside the tree, the selected item's pane: its Overview, and its
- * Permissions. Permissions are edited against a copy of the sets the server
+ * Beside the tree, the selected item's pane: its Overview, with its name,
+ * its kind, a channel's moderation and its deletion, and its Permissions.
+ * One save bar under the pane saves all of it. Permissions are edited against a copy of the sets the server
  * sent, as the server will apply them: a channel follows its category's set
  * until something is changed in it, then holds a copy of its own. What is
  * sent is worked out at save time, as the difference to what the server has,
@@ -28,6 +29,7 @@
 #include "src/ui/components/models/ChannelTreeRoles.h"
 
 #include <QWidget>
+
 #include <QStandardItemModel>
 #include <QColor>
 #include <QHash>
@@ -36,10 +38,15 @@
 #include <vector>
 
 namespace synapsys::session { class ClientSession; }
+namespace synapsys::ui { class SaveBar; class SettingsCard; class SettingsRow; }
 class AdminUserModel;
 class ChannelPermissionsPane;
 class ChannelModerationEditor;
+class ChannelTreeView;
+class ElidedLabel;
+class QBoxLayout;
 class QLabel;
+class QLineEdit;
 class QPushButton;
 class QToolButton;
 class SubjectPicker;
@@ -70,8 +77,8 @@ public:
     /** @brief Releases the working model and the generated UI. */
     ~ChannelsSection();
 
-    /** @return Whether there are changes not yet sent. */
-    bool hasUnsavedChanges() const { return hasMeaningfulChanges() && !saving_; }
+    /** @return Whether there are changes not yet sent: in the tree, its permissions, or the Overview's moderation. */
+    bool hasUnsavedChanges() const;
 
     /**
      * @brief Whether an item may be moved under a parent.
@@ -124,6 +131,9 @@ public:
      */
     bool selectItem(quint64 id, bool category);
 
+    /** @return The row holding the tree and the editor beside it, for the page to stack in a narrow window. */
+    QBoxLayout* panes() const;
+
 signals:
     /**
      * @brief The changes were saved and should go to the server.
@@ -134,6 +144,9 @@ signals:
 protected:
     /** @brief Takes in a tree that changed while the page was not on screen. */
     void showEvent(QShowEvent* event) override;
+
+    /** @brief Keeps the editor's cards no wider than a settings column as the editor grows. */
+    bool eventFilter(QObject* watched, QEvent* event) override;
 
 private:
     /**
@@ -204,19 +217,38 @@ private:
     /** @brief The server's members, for names and the picker; the controller owns it. */
     QPointer<AdminUserModel> members_;
 
-    /** @brief The selected item's title over its tabs, and the tabs. */
+    /** @brief The card beside the editor: the two buttons that make things, the tree, and the arrows. */
+    synapsys::ui::SettingsCard* treeCard_ = nullptr;
+    QPushButton* addCategory_ = nullptr;
+    QPushButton* addChannel_ = nullptr;
+    ChannelTreeView* tree_ = nullptr;
+
+    /** @brief The selected item's title, and the tabs on its right. */
     QLabel* itemGlyph_ = nullptr;
-    QLabel* itemTitle_ = nullptr;
+    ElidedLabel* itemTitle_ = nullptr;
+    QWidget* tabs_ = nullptr;
     QPushButton* tabOverview_ = nullptr;
     QPushButton* tabPermissions_ = nullptr;
 
-    /** @brief The Overview's name and kind, and the Permissions tab. */
-    QLabel* overviewName_ = nullptr;
+    /** @brief The Overview's General card: the name, which renames as it is typed, and the kind. */
+    QLineEdit* nameEdit_ = nullptr;
+    QString nameFor_;   ///< The item the field shows, by targetKey(), so typing there is not undone by a refresh.
     QLabel* overviewType_ = nullptr;
+    QLabel* typeNote_ = nullptr;
+
+    /** @brief The Overview's Danger zone, and its one row with the delete button. */
+    synapsys::ui::SettingsCard* dangerCard_ = nullptr;
+    synapsys::ui::SettingsRow* deleteRow_ = nullptr;
+    QPushButton* delete_ = nullptr;
+
+    /** @brief The Permissions tab. */
     ChannelPermissionsPane* permissionsPane_ = nullptr;
 
-    /** @brief The Overview's slow mode and lock, saved on their own; see moderationSaving_. */
+    /** @brief The Overview's slow mode and lock, sent as a batch of their own; see moderationSaving_. */
     ChannelModerationEditor* moderation_ = nullptr;
+
+    /** @brief Under the editor while anything differs from the server: saves the tree's batch and the moderation. */
+    synapsys::ui::SaveBar* saveBar_ = nullptr;
 
     /** @brief The roles and members to add, opened from the Permissions tab. */
     SubjectPicker* picker_ = nullptr;
@@ -250,6 +282,9 @@ private:
     /** @brief True while the Overview's slow mode and lock are on their way: the answer is theirs, not the tree's. */
     bool moderationSaving_ = false;
 
+    /** @brief The moderation goes out once the tree's batch is answered, so each answer is known for whose it is. */
+    bool moderationAfterBatch_ = false;
+
     /** @brief True once something was moved, so the order goes with the next save. */
     bool layoutChanged_ = false;
 
@@ -277,8 +312,34 @@ private:
     /** @brief Roles and members added to a target's list with nothing set for them yet, by targetKey(). */
     QHash<QString, QVector<synapsys::model::Overwrite>> listed_;
 
-    /** @brief Builds the batch, sends it, and waits for the answer. */
+    /** @brief Builds the batch, sends it, and waits for the answer; then the moderation, if it changed too. */
     void save();
+
+    /** @brief Sends the Overview's slow mode and lock, if they changed. */
+    void saveModeration();
+
+    /** @brief Builds the card with the tree, the buttons that make things, and the arrows that order them. */
+    void buildTreeCard();
+
+    /** @brief Builds the editor's title row with its tabs, the Overview's cards, the empty page and the save bar. */
+    void buildEditor();
+
+    /**
+     * @brief Renames the selected item to what its Name field says, as it is typed.
+     *
+     * A name left empty changes nothing. A name typed back to the one the
+     * server has leaves nothing to save.
+     *
+     * @param text The field's text.
+     */
+    void renameSelected(const QString& text);
+
+    /**
+     * @brief The name a category or channel has on the server.
+     * @param item A category or channel in the working tree.
+     * @return Its name there; empty for one made here.
+     */
+    QString serverName(const QStandardItem* item) const;
 
     /** @brief Takes every set as the server has it, dropping what was changed here. */
     void loadPermissions();
@@ -447,7 +508,7 @@ private:
     /** @brief The tree changed while this page was not on screen; see showEvent(). */
     bool reloadWhenShown_ = false;
 
-    /** @brief Enables Save and Discard while there is something to save, and nothing is being sent. */
+    /** @brief Shows the save bar while there is something to save, its Save enabled while nothing is being sent. */
     void updateSaveButtons();
 
     /**
@@ -501,7 +562,11 @@ private:
                             synapsys::model::ChannelType type);
 
     /**
-     * @brief Records an update (rename) operation.
+     * @brief Records a rename: one operation per item, whatever was typed before.
+     *
+     * One made here takes the name it is made with instead; one back at its
+     * server name needs no operation at all.
+     *
      * @param item Item being renamed.
      * @param newName New name.
      */
@@ -540,9 +605,6 @@ private slots:
 
     /** @brief Adds a channel under the selected category. */
     void onAddChannel();
-
-    /** @brief Renames the selected category or channel. */
-    void onEditSelected();
 
     /** @brief Deletes the selected category or channel. */
     void onDeleteSelected();

@@ -1,9 +1,13 @@
 #include "ModerationNotice.h"
+#include "src/theme/DisplayPrefs.h"
 
 #include "src/theme/ThemeColors.h"
 #include "src/ui/ModerationGlyphs.h"
 
+#include "src/ui/Icons.h"
+
 #include <QPaintEvent>
+#include <QResizeEvent>
 #include <QPainter>
 #include <QPainterPath>
 
@@ -24,14 +28,15 @@ namespace synapsys::ui {
         constexpr int kNoticeMinHeight = 46;
 
         bool warns(ModerationTone tone) {
-            return tone == ModerationTone::Locked || tone == ModerationTone::TimedOut;
+            return tone == ModerationTone::Locked || tone == ModerationTone::TimedOut || tone == ModerationTone::BlockedBy;
         }
 
         /** @return The tone's own colour: the warning colours, or muted text for the quiet ones. */
         QColor toneColour(ModerationTone tone) {
             const auto& theme = theme::ThemeColors::instance();
             switch (tone) {
-            case ModerationTone::Locked: return theme.color(QStringLiteral("danger"));
+            case ModerationTone::Locked:
+            case ModerationTone::BlockedBy: return theme.color(QStringLiteral("danger"));
             case ModerationTone::TimedOut: return theme.color(QStringLiteral("status-idle"));
             default: return theme.color(QStringLiteral("text-muted"));
             }
@@ -66,6 +71,7 @@ namespace synapsys::ui {
         }
 
         QPixmap glyphFor(ModerationTone tone, int size, const QColor& colour, qreal ratio) {
+            if (tone == ModerationTone::Blocking || tone == ModerationTone::BlockedBy) return iconPixmap(u"block", size, colour, ratio);
             const bool clock = tone == ModerationTone::Slow || tone == ModerationTone::TimedOut;
             return clock ? clockGlyph(size, colour, ratio) : writeOffGlyph(size, colour, ratio);
         }
@@ -77,7 +83,7 @@ namespace synapsys::ui {
         setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
 
         QFont small = font();
-        small.setPixelSize(11);
+        small.setPixelSize(synapsys::theme::DisplayPrefs::textPx(11));
         setFont(small);
 
         connect(&theme::ThemeColors::instance(), &theme::ThemeColors::changed, this, qOverload<>(&QWidget::update));
@@ -98,7 +104,7 @@ namespace synapsys::ui {
     }
 
     QSize ModerationChip::sizeHint() const {
-        return { kChipPad + kChipGlyph + kChipGap + fontMetrics().horizontalAdvance(text_) + kChipPad, kChipHeight };
+        return { kChipPad + kChipGlyph + kChipGap + fontMetrics().horizontalAdvance(text_) + kChipPad, synapsys::theme::DisplayPrefs::textPx(kChipHeight) };
     }
 
     void ModerationChip::paintEvent(QPaintEvent*) {
@@ -123,9 +129,24 @@ namespace synapsys::ui {
         connect(&theme::ThemeColors::instance(), &theme::ThemeColors::changed, this, qOverload<>(&QWidget::update));
     }
 
-    void ComposerNotice::setNotice(ModerationTone tone, const QString& text) {
-        if (tone == tone_ && text == text_) return;
-        const bool reflow = text != text_;
+    void ComposerNotice::setNotice(ModerationTone tone, const QString& text, const QString& action) {
+        // The button is made once, when a notice first has one, and only shown or hidden after.
+        if (!action.isEmpty() && !action_) {
+            action_ = new QPushButton(this);
+            action_->setObjectName(QStringLiteral("composerNoticeAction"));
+            action_->setProperty("class", "secondary");
+            action_->setCursor(Qt::PointingHandCursor);
+            connect(action_, &QPushButton::clicked, this, &ComposerNotice::actionClicked);
+        }
+        const bool buttonChanged = action_ && (action_->isVisibleTo(this) == action.isEmpty() || action_->text() != action);
+        if (action_) {
+            action_->setText(action);
+            action_->setVisible(!action.isEmpty());
+            placeAction();
+        }
+
+        if (tone == tone_ && text == text_ && !buttonChanged) return;
+        const bool reflow = text != text_ || buttonChanged;
         tone_ = tone;
         text_ = text;
         setAccessibleName(text);
@@ -134,7 +155,21 @@ namespace synapsys::ui {
     }
 
     QRect ComposerNotice::textRect(const QRect& all) const {
-        return all.adjusted(kNoticePadX + kNoticeGlyph + kNoticeGap, kNoticePadY, -kNoticePadX, -kNoticePadY);
+        // Clear of the button, when there is one.
+        const int button = action_ && action_->isVisibleTo(this) ? action_->sizeHint().width() + kNoticeGap : 0;
+        return all.adjusted(kNoticePadX + kNoticeGlyph + kNoticeGap, kNoticePadY, -kNoticePadX - button, -kNoticePadY);
+    }
+
+    void ComposerNotice::placeAction() {
+        if (!action_) return;
+
+        const QSize size = action_->sizeHint();
+        action_->setGeometry(width() - kNoticePadX + 4 - size.width(), (height() - size.height()) / 2, size.width(), size.height());
+    }
+
+    void ComposerNotice::resizeEvent(QResizeEvent* event) {
+        QWidget::resizeEvent(event);
+        placeAction();
     }
 
     int ComposerNotice::heightForWidth(int width) const {

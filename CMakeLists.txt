@@ -173,7 +173,11 @@ endif()
 # ---------------------------------------------------------------------------
 # Translations
 # ---------------------------------------------------------------------------
-set(TRANSLATIONS lang/client_en_US.ts lang/client_de_DE.ts)
+set(TRANSLATIONS
+        lang/client_en_US.ts
+        lang/client_en_GB.ts
+        lang/client_de_DE.ts
+)
 
 # Qt6::lrelease is an imported executable target provided by the
 # LinguistTools component - resolves correctly for both native and
@@ -198,7 +202,7 @@ add_dependencies(SynapSYS_Client Translations)
 foreach(QM_FILE ${QM_FILES})
     add_custom_command(TARGET SynapSYS_Client POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy ${QM_FILE} $<TARGET_FILE_DIR:SynapSYS_Client>
-            COMMENT "Copying ${QM_FILE} to output directory"
+            COMMENT "\nCopying ${QM_FILE} to output directory"
     )
 endforeach()
 
@@ -209,7 +213,7 @@ if(WIN32 AND Sodium_RUNTIME_LIBRARY)
             COMMAND ${CMAKE_COMMAND} -E copy_if_different
             "${Sodium_RUNTIME_LIBRARY}"
             $<TARGET_FILE_DIR:SynapSYS_Client>
-            COMMENT "Copying libsodium runtime DLL"
+            COMMENT "\nCopying libsodium runtime DLL"
     )
 endif()
 

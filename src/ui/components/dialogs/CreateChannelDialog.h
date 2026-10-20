@@ -12,7 +12,9 @@
 #include "src/model/ChannelType.h"
 
 #include <QDialog>
+#include <QVector>
 
+class QGridLayout;
 class QButtonGroup;
 class QLineEdit;
 class QPushButton;
@@ -43,7 +45,18 @@ public:
      */
     void setTypeUnavailable(synapsys::model::ChannelType type, const QString& why);
 
+protected:
+    /** @brief As many columns of kinds as the width holds, three at most. */
+    void resizeEvent(QResizeEvent* event) override;
+
 private:
+    /** @brief Lays the kinds out again in @p columns columns. */
+    void placeTypes(int columns);
+
+    QGridLayout* typeGrid_ = nullptr;
+    QVector<QWidget*> typeCards_;
+    int typeColumns_ = 3;
+
     QButtonGroup* types_ = nullptr;
     QLineEdit* name_ = nullptr;
     QPushButton* create_ = nullptr;

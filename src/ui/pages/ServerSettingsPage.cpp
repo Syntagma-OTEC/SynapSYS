@@ -1,5 +1,7 @@
 #include "ServerSettingsPage.h"
 
+#include <QCoreApplication>
+
 #include "src/model/Role.h"
 #include "src/session/ClientSession.h"
 #include "src/ui/pages/OverlayMessages.h"
@@ -13,13 +15,21 @@
 #include "src/ui/pages/server/TemplateSection.h"
 #include "src/ui/pages/server/reflexes/ReflexesSection.h"
 
+#include <QBoxLayout>
+
 using namespace synapsys::model;
+
+namespace {
+    /** @brief The sections' width from which a list sits beside its editor. */
+    constexpr int kPanesSideBySide = 640;
+}
 
 ServerSettingsPage::ServerSettingsPage(const QString& serverName, QStandardItemModel* channels, AdminUserModel* members,
                                        synapsys::session::ClientSession* session, QWidget* parent)
     : SettingsPage(pageKey(), synapsys::ui::Scope::Session, parent), session_(session) {
     channels_ = new ChannelsSection(channels, session_, members);
     roles_    = new RolesSection(session_);
+    roles_->setMembers(members);
     members_  = new MembersSection(members, session_);
     invites_  = new InvitesSection;
     reflexes_ = new ReflexesSection(channels, session_);
@@ -29,16 +39,33 @@ ServerSettingsPage::ServerSettingsPage(const QString& serverName, QStandardItemM
     templates_ = new TemplateSection(session_, channels);
     templates_->setServerName(serverName);
 
-    heading_         = addHeading(serverName);
-    channelsSection_ = addSection(channels_, tr("label.navChannels"));
-    rolesSection_    = addSection(roles_, tr("label.navRoles"));
-    membersSection_  = addSection(members_, tr("label.navMembers"));
-    invitesSection_  = addSection(invites_, tr("label.navInvites"));
-    reflexesSection_ = addSection(reflexes_, tr("label.navReflexes"));
-    auditLogSection_ = addSection(auditLog_, tr("label.navAuditLog"));
-    expressionsSection_ = addSection(expressions_, tr("label.navExpressions"));
-    limitsSection_   = addSection(limits_, tr("label.navLimits"));
-    templateSection_ = addSection(templates_, tr("label.navTemplate"));
+    heading_         = addHeading(serverName, true);
+    // A list beside its editor: one under the other once the window is narrow.
+    stackWhenNarrow(channels_->panes(), kPanesSideBySide);
+    stackWhenNarrow(static_cast<QBoxLayout*>(roles_->layout()), kPanesSideBySide);
+    stackWhenNarrow(static_cast<QBoxLayout*>(members_->layout()), kPanesSideBySide);
+    stackWhenNarrow(reflexes_->panes(), kPanesSideBySide);
+    stackWhenNarrow(reflexes_->topRow(), kPanesSideBySide, 0);
+
+    // Grouped by what they are about: people, channels, automation, safety, the server as a whole.
+    peopleHeading_   = addHeading(tr("label.navGroupPeople"));
+    membersSection_  = addSection(members_, tr("label.navMembers"), QStringLiteral("members"));
+    rolesSection_    = addSection(roles_, tr("label.navRoles"), QStringLiteral("roles"));
+    invitesSection_  = addSection(invites_, tr("label.navInvites"), QStringLiteral("ticket"));
+    channelsHeading_ = addHeading(tr("label.navGroupChannels"));
+    channelsSection_ = addSection(channels_, tr("label.navChannels"), QStringLiteral("channel-types/text"));
+    expressionsSection_ = addSection(expressions_, tr("label.navExpressions"), QStringLiteral("react"));
+    automationHeading_ = addHeading(tr("label.navGroupAutomation"));
+    reflexesSection_ = addSection(reflexes_, tr("label.navReflexes"), QStringLiteral("bolt"));
+    safetyHeading_   = addHeading(tr("label.navGroupSafety"));
+    auditLogSection_ = addSection(auditLog_, tr("label.navAuditLog"), QStringLiteral("history"));
+    limitsSection_   = addSection(limits_, tr("label.navLimits"), QStringLiteral("database"));
+    serverHeading_   = addHeading(tr("label.navGroupServer"));
+    templateSection_ = addSection(templates_, tr("label.navTemplate"), QStringLiteral("export"));
+    // Lists beside their editors take the whole width; every other page is one column, as user settings are.
+    for (int section : { membersSection_, invitesSection_, expressionsSection_, auditLogSection_, limitsSection_, templateSection_ })
+        setSectionColumn(section);
+    refreshIntros();
 
     connect(channels_, &ChannelsSection::requestChannelUpdate, this, &ServerSettingsPage::requestChannelUpdate);
     connect(roles_, &RolesSection::requestRoleManage, this, &ServerSettingsPage::requestRoleManage);
@@ -100,7 +127,8 @@ void ServerSettingsPage::showSection(Section section) {
 }
 
 bool ServerSettingsPage::canClose() {
-    if (leaveConfirmed_ || !(channels_->hasUnsavedChanges() || roles_->hasUnsavedChanges() || reflexes_->hasUnsavedChanges())) return true;
+    if (leaveConfirmed_ || !(channels_->hasUnsavedChanges() || roles_->hasUnsavedChanges() || reflexes_->hasUnsavedChanges()
+                             || limits_->hasUnsavedChanges())) return true;
 
     synapsys::ui::askToConfirm(this, tr("messageBox.unsavedChanges.title"), tr("messageBox.unsavedChanges.body"), [this] {
         leaveConfirmed_ = true;
@@ -119,4 +147,26 @@ void ServerSettingsPage::retranslate() {
     setSectionTitle(expressionsSection_, tr("label.navExpressions"));
     setSectionTitle(limitsSection_, tr("label.navLimits"));
     setSectionTitle(templateSection_, tr("label.navTemplate"));
+
+    setHeadingText(peopleHeading_, tr("label.navGroupPeople"));
+    setHeadingText(channelsHeading_, tr("label.navGroupChannels"));
+    setHeadingText(automationHeading_, tr("label.navGroupAutomation"));
+    setHeadingText(safetyHeading_, tr("label.navGroupSafety"));
+    setHeadingText(serverHeading_, tr("label.navGroupServer"));
+    refreshIntros();
+    retranslateSearch();
+}
+
+void ServerSettingsPage::refreshIntros() {
+    // The sections that say what they are for themselves keep their own line.
+    setSectionIntro(membersSection_, tr("label.introMembers"));
+    setSectionIntro(rolesSection_, tr("label.introRoles"));
+    setSectionIntro(channelsSection_, tr("label.introChannels"));
+    setSectionIntro(auditLogSection_, tr("label.introAuditLog"));
+
+    // Pages that said what they are for in a line of their own say it here, in their own words.
+    setSectionIntro(invitesSection_, QCoreApplication::translate("InvitesSection", "label.inviteSingleUse"));
+    setSectionIntro(expressionsSection_, QCoreApplication::translate("ExpressionsSection", "label.expressionsIntro"));
+    setSectionIntro(limitsSection_, QCoreApplication::translate("LimitsSection", "label.limitsIntro"));
+    setSectionIntro(templateSection_, QCoreApplication::translate("TemplateSection", "label.templateIntro"));
 }

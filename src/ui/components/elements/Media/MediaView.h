@@ -125,7 +125,17 @@ signals:
     /** @brief The item's menu was asked for, at @p at on the screen. */
     void menuRequested(const QString& itemId, const QPoint& at);
 
+protected:
+    /** @return As short as the viewer gets with its strip folded away, so a short window can fit it. */
+    QSize minimumSizeHint() const override;
+
+    /** @brief Folds the strip away, or brings it back, for the height there is. */
+    void resizeEvent(QResizeEvent* event) override;
+
 private:
+    /** @brief The strip, a link's description and the pictures' least height, for how tall the view is. */
+    void fitToHeight();
+
     /** @brief Shows the open item in the viewer, as it stands now. */
     void showOpen();
 
@@ -182,6 +192,7 @@ private:
     QHash<QString, int> rows_;
     QString open_;
     bool more_ = false;
+    bool roomy_ = true;   ///< Tall enough for the strip and a link's description; see fitToHeight().
     bool canReact_ = false;
     quint64 me_ = 0;
 

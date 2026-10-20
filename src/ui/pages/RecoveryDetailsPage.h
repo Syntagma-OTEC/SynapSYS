@@ -16,6 +16,7 @@
 
 #include <QStringList>
 
+class QBoxLayout;
 class QLabel;
 class QPushButton;
 
@@ -52,9 +53,18 @@ protected:
     /** @brief Re-reads every string after a language switch. */
     void retranslate() override;
 
+    /** @brief The cards one under the other, and the copy button under the id, when there is too little width. */
+    void resizeEvent(QResizeEvent* event) override;
+
 private:
     /** @brief Asks for a path and writes the details to it. */
     void saveToFile();
+
+    /** @brief The account id and its copy button: side by side, or one under the other. */
+    QBoxLayout* idRow_ = nullptr;
+
+    /** @brief The backup codes and the seed phrase: side by side, or one under the other. */
+    QBoxLayout* cardsRow_ = nullptr;
 
     Occasion occasion_;
     QString accountId_;

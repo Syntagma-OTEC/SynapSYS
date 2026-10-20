@@ -3,26 +3,40 @@
 #include "src/ui/components/delegates/ChannelItemDelegate.h"
 #include "src/ui/components/models/ChannelTreeRoles.h"
 #include "src/theme/ThemeColors.h"
+#include "src/ui/Icons.h"
 #include "src/ui/ModerationGlyphs.h"
 
 #include <QHoverEvent>
 #include <QPainter>
 #include <QStyleOptionViewItem>
 
+namespace {
+    /** @brief How strong a muted row is drawn. */
+    constexpr qreal kMutedOpacity = 0.5;
+
+    /** @brief The crossed bell's edge. */
+    constexpr int kMutedBell = 13;
+}
+
 ChannelTreeView::ChannelTreeView(QWidget* parent)
     : QTreeView(parent)
 {
     setRootIsDecorated(false);
     setHeaderHidden(true);
-    setUniformRowHeights(true);
+    // The chosen row is drawn by the delegate, a fill with the accent down its edge (template.qss).
+    setProperty("chosenMark", true);
+    // A category's row is shorter than a channel's: rows are measured each.
+    setUniformRowHeights(false);
     setIndentation(0);
     setExpandsOnDoubleClick(false);
     setItemDelegate(new ChannelItemDelegate(this));
 
-    connect(this, &QTreeView::clicked, this, [this](const QModelIndex& index) {
-        if (!index.parent().isValid()) // category row
-            setExpanded(index, !isExpanded(index));
-    });
+    // A category's row folds and unfolds its channels: on a click, or a double-click where set.
+    const auto fold = [this](const QModelIndex& index) {
+        if (!index.parent().isValid()) setExpanded(index, !isExpanded(index));
+    };
+    connect(this, &QTreeView::clicked, this, [this, fold](const QModelIndex& index) { if (!foldsOnDoubleClick_) fold(index); });
+    connect(this, &QTreeView::doubleClicked, this, [this, fold](const QModelIndex& index) { if (foldsOnDoubleClick_) fold(index); });
 }
 
 void ChannelTreeView::setActiveChannelId(quint64 channelId) {
@@ -72,8 +86,20 @@ bool ChannelTreeView::isActive(const QModelIndex& index) const {
     // A string while the server has yet to give it a number ("temp-..."),
     // which converts to 0 and so is never the open one.
     const quint64 value = id.userType() == QMetaType::QString ? id.toString().toULongLong() : id.toULongLong();
-    const quint64 active = isThreadRow(index) ? activeThreadId_ : activeChannelId_;
-    return active != 0 && value == active;
+    const bool thread = isThreadRow(index);
+    const quint64 active = thread ? activeThreadId_ : activeChannelId_;
+    if (active == 0 || value != active) return false;
+
+    // A channel with one of its threads open: only the thread is the one chosen.
+    if (!thread && activeThreadId_ != 0) {
+        for (int row = 0; row < model()->rowCount(index); ++row) {
+            const QModelIndex child = model()->index(row, 0, index);
+            const QVariant childId = child.data(PersistentIdRole);
+            const quint64 threadId = childId.userType() == QMetaType::QString ? childId.toString().toULongLong() : childId.toULongLong();
+            if (threadId == activeThreadId_) return false;
+        }
+    }
+    return true;
 }
 
 void ChannelTreeView::drawRow(QPainter* painter,
@@ -95,29 +121,46 @@ void ChannelTreeView::drawRow(QPainter* painter,
     // always nothing here.
     if (isActive(index)) opt.state |= QStyle::State_Selected;
 
+    // Muted: the row at half strength; its mention count, if any, at full.
+    const bool muted = mutedTest_ && mutedTest_(index);
+    const qreal opacity = painter->opacity();
+    if (muted) painter->setOpacity(opacity * kMutedOpacity);
+
     // A thread's row is drawn by its delegate alone: its connector to the channel, then a pill
     // that is lit, pointed at or chosen, where the view would light the whole width.
     if (isThreadRow(index)) {
         opt.state &= ~QStyle::State_MouseOver;
         if (index == QModelIndex(hovered_)) opt.state |= QStyle::State_MouseOver;
         itemDelegateForIndex(index)->paint(painter, opt, index);
+        painter->setOpacity(opacity);
         UnreadBadge::paint(painter, opt.rect, mentions, opt.font);
         return;
     }
 
     QTreeView::drawRow(painter, opt, index);
 
+    painter->setOpacity(opacity);
     UnreadBadge::paint(painter, opt.rect, mentions, opt.font);
+    int right = opt.rect.right() - 8 - UnreadBadge::width(opt.rect, mentions, opt.font);
 
     // Slow mode and a lock, before the badge.
     const bool slow = !isCategory && index.data(ChannelSlowModeRole).toBool();
     const bool locked = !isCategory && index.data(ChannelLockedRole).toBool();
     if (slow || locked) {
-        QColor muted = opt.palette.text().color();
-        muted.setAlpha(150);
+        QColor faint = opt.palette.text().color();
+        faint.setAlpha(150);
         const QColor danger = synapsys::theme::ThemeColors::instance().color(QStringLiteral("danger"));
-        synapsys::ui::paintModerationMarks(painter, opt.rect.right() - 8 - UnreadBadge::width(opt.rect, mentions, opt.font),
-                                           opt.rect.center().y(), slow, locked, muted, danger.isValid() ? danger : muted,
-                                           devicePixelRatioF());
+        right -= synapsys::ui::paintModerationMarks(painter, right, opt.rect.center().y(), slow, locked, faint,
+                                                    danger.isValid() ? danger : faint, devicePixelRatioF());
+    }
+
+    // The crossed bell, last before the marks, as dim as the row.
+    if (muted) {
+        QColor ink = opt.palette.text().color();
+        ink.setAlpha(150);
+        painter->setOpacity(opacity * kMutedOpacity);
+        painter->drawPixmap(right - kMutedBell, opt.rect.center().y() - kMutedBell / 2,
+                            synapsys::ui::iconPixmap(u"mute", kMutedBell, ink, devicePixelRatioF()));
+        painter->setOpacity(opacity);
     }
 }

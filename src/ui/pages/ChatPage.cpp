@@ -1,4 +1,6 @@
 #include "ChatPage.h"
+#include "ChatColumns.h"
+#include "src/ui/CurrentPageStack.h"
 #include "src/ui/components/elements/CommandForm/CommandForm.h"
 #include "ui_chatPage.h"
 
@@ -7,6 +9,7 @@
 #include "src/ui/components/elements/ModerationNotice/ModerationNotice.h"
 #include "src/ui/components/elements/ChannelViews/ChannelPlaceholder.h"
 #include "src/ui/components/elements/Search/SearchPanel.h"
+#include "src/ui/components/elements/Inbox/InboxPanel.h"
 #include "src/ui/components/elements/Sidebar/PanelButton.h"
 #include "src/ui/components/elements/Sidebar/SelfPanel.h"
 #include "src/ui/components/elements/Sidebar/ServerHeader.h"
@@ -22,20 +25,26 @@
 #include "src/ui/components/views/DmConversationsView.h"
 #include "src/theme/WallpaperSurface.h"
 
+#include <QFrame>
 #include <QEvent>
 #include <QHBoxLayout>
 #include <QStackedWidget>
-
-#include <algorithm>
+#include <QToolButton>
 
 ChatPage::ChatPage(QWidget* parent) : QWidget(parent), ui_(new Ui::ChatPage) {
     setObjectName("chatPage");
     ui_->setupUi(this);
+
+    // The side columns hold their panels; buildColumns() puts them in the row once they are filled.
+    leftColumn_ = new synapsys::ui::ChatColumn(QStringLiteral("chatLeftColumn"), this);
+    rightColumn_ = new synapsys::ui::ChatColumn(QStringLiteral("chatRightColumn"), this);
+
     buildSidebar();
     buildMiddle();
 
     buildControls();
     buildSearch();
+    buildColumns();
     alignHeaders();
     connect(serverHeader_, &ServerHeader::heightChanged, this, &ChatPage::alignHeaders);
 }
@@ -71,7 +80,8 @@ void ChatPage::buildMiddle() {
     calendarView_ = new CalendarView(this);
     schedulingView_ = new SchedulingView(this);
 
-    middlePages_ = new QStackedWidget(this);
+    // As small as the kind open asks for: a docs editor nobody has open keeps no window wide.
+    middlePages_ = new synapsys::ui::CurrentPageStack(this);
     middlePages_->setObjectName(QStringLiteral("middlePages"));
     middlePages_->addWidget(messagesPage_);
     middlePages_->addWidget(placeholder_);
@@ -92,14 +102,17 @@ void ChatPage::buildMiddle() {
 }
 
 void ChatPage::showMessages() {
+    // Picked from the folded channels, which go away again once something is open.
+    if (columns_ && columns_->isOpen(synapsys::ui::ChatColumns::Side::Left)) columns_->close();
+
     // A conversation, or nothing open: the composer is there again, or its notice.
     composerWanted_ = true;
     refreshComposer();
     middlePages_->setCurrentWidget(messagesPage_);
 }
 
-void ChatPage::setComposerNotice(synapsys::ui::ModerationTone tone, const QString& text) {
-    composerNotice_->setNotice(tone, text);
+void ChatPage::setComposerNotice(synapsys::ui::ModerationTone tone, const QString& text, const QString& action) {
+    composerNotice_->setNotice(tone, text, action);
     noticeWanted_ = true;
     refreshComposer();
 }
@@ -123,6 +136,9 @@ void ChatPage::refreshComposer() {
 
 void ChatPage::showChannelView(synapsys::model::ChannelType type) {
     using synapsys::model::ChannelType;
+
+    // Picked from the folded channels, as a conversation is in showMessages().
+    if (columns_ && columns_->isOpen(synapsys::ui::ChatColumns::Side::Left)) columns_->close();
 
     // An announcements channel is read here and written in from "New post": no composer.
     // A forum lists its posts; one opened shows its replies there instead.
@@ -172,15 +188,14 @@ void ChatPage::alignHeaders() {
 }
 
 void ChatPage::buildSearch() {
-    // In the members list's place, as wide as it: the list sets the width,
-    // the search asks for none of its own.
-    rightPages_ = new QStackedWidget(this);
+    // In the members list's place, as wide as the column: the column has the
+    // width, and nothing on these pages asks for one of its own. Anything that
+    // did would pass on the search field's wish to grow, and the column would
+    // take half the window.
+    rightPages_ = new synapsys::ui::CurrentPageStack(this);
     rightPages_->setObjectName(QStringLiteral("rightPages"));
-    // Fixed across: as wide as the list asks. Anything that may grow passes
-    // on the search field's wish to, and the column would take half the window.
-    rightPages_->setSizePolicy(QSizePolicy::Fixed, ui_->usrTreeView->sizePolicy().verticalPolicy());
+    rightPages_->setSizePolicy(QSizePolicy::Ignored, ui_->usrTreeView->sizePolicy().verticalPolicy());
 
-    const int at = ui_->chatRightLayout->indexOf(ui_->usrTreeView);
     ui_->chatRightLayout->removeWidget(ui_->usrTreeView);
 
     searchPanel_ = new SearchPanel(rightPages_);
@@ -190,29 +205,45 @@ void ChatPage::buildSearch() {
     threadPanel_ = new ThreadPanel(rightPages_);
     threadPanel_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Expanding);
 
+    inboxPanel_ = new InboxPanel(rightPages_);
+    inboxPanel_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Expanding);
+
     rightPages_->addWidget(ui_->usrTreeView);
     rightPages_->addWidget(searchPanel_);
+    rightPages_->addWidget(inboxPanel_);
     rightPages_->addWidget(threadPanel_);
-    ui_->chatRightLayout->insertWidget(at, rightPages_, 1);
+    rightColumn_->column()->addWidget(rightPages_, 1);
 }
 
 void ChatPage::showRight(QWidget* page) {
-    // A conversation wants room the members list does not.
-    constexpr int kThreadWidth = 400;
-    if (page == threadPanel_) {
-        rightPages_->setFixedWidth(std::max(kThreadWidth, rightPages_->sizeHint().width()));
-    } else {
-        rightPages_->setMinimumWidth(0);
-        rightPages_->setMaximumWidth(QWIDGETSIZE_MAX);
-    }
+    // A conversation wants room the members list does not: the column keeps a width for each.
+    if (columns_) columns_->setRightWide(page == threadPanel_);
 
     rightPages_->setCurrentWidget(page);
 }
 
 void ChatPage::showSearch(bool shown) {
+    // Closing what is not up leaves what is: the inbox stays when the search is put away behind it.
+    if (!shown && !isSearchShown()) return;
     showRight(shown ? static_cast<QWidget*>(searchPanel_)
                     : threadShown_ && !threadInMiddle_ ? static_cast<QWidget*>(threadPanel_)
                     : sidePanel_ ? sidePanel_ : ui_->usrTreeView);
+
+    // Asked for: with the column folded away, it opens over the middle to show it.
+    if (shown && columns_) columns_->open(synapsys::ui::ChatColumns::Side::Right);
+}
+
+void ChatPage::showInbox(bool shown) {
+    if (!shown && !isInboxShown()) return;
+    showRight(shown ? static_cast<QWidget*>(inboxPanel_)
+                    : threadShown_ && !threadInMiddle_ ? static_cast<QWidget*>(threadPanel_)
+                    : sidePanel_ ? sidePanel_ : ui_->usrTreeView);
+
+    if (shown && columns_) columns_->open(synapsys::ui::ChatColumns::Side::Right);
+}
+
+bool ChatPage::isInboxShown() const {
+    return rightPages_->currentWidget() == inboxPanel_;
 }
 
 void ChatPage::showThread(bool shown) {
@@ -226,9 +257,12 @@ void ChatPage::showThread(bool shown) {
         return;
     }
 
-    // Opened, it comes over the search; closed, the search stays if it is up.
+    // Opened, it comes over the search or the inbox; closed, either stays if it is up.
     if (shown) showRight(threadPanel_);
-    else if (!isSearchShown()) showRight(sidePanel_ ? sidePanel_ : ui_->usrTreeView);
+    else if (!isSearchShown() && !isInboxShown()) showRight(sidePanel_ ? sidePanel_ : ui_->usrTreeView);
+
+    // Opened with the column folded away, it is shown over the middle.
+    if (shown && columns_) columns_->open(synapsys::ui::ChatColumns::Side::Right);
 }
 
 void ChatPage::setThreadInMiddle(bool middle) {
@@ -258,8 +292,9 @@ void ChatPage::addSidePanel(QWidget* panel) {
 void ChatPage::setSidePanel(QWidget* panel) {
     if (panel == sidePanel_) return;
     sidePanel_ = panel;
-    // Under the search and a thread beside the channel, when either is up.
-    if (!isSearchShown() && !(threadShown_ && !threadInMiddle_)) showRight(sidePanel_ ? sidePanel_ : ui_->usrTreeView);
+    // Under the search, the inbox and a thread beside the channel, when any is up.
+    if (!isSearchShown() && !isInboxShown() && !(threadShown_ && !threadInMiddle_))
+        showRight(sidePanel_ ? sidePanel_ : ui_->usrTreeView);
 }
 
 bool ChatPage::isSearchShown() const {
@@ -286,14 +321,15 @@ void ChatPage::buildControls() {
     controlsRow_->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
     controls_ = card;
 
-    searchButton_ = addControl(QStringLiteral(":/icons/assets/search.svg"), QStringLiteral("searchButton"));
-    pinsButton_ = addControl(QStringLiteral(":/icons/assets/pin.svg"), QStringLiteral("pinsButton"));
+    searchButton_ = addControl(QStringLiteral(":/icons/assets/icons/search.svg"), QStringLiteral("searchButton"));
+    pinsButton_ = addControl(QStringLiteral(":/icons/assets/icons/pin.svg"), QStringLiteral("pinsButton"));
     pinsButton_->setEnabled(false);
-    threadsButton_ = addControl(QStringLiteral(":/icons/assets/thread.svg"), QStringLiteral("threadsButton"));
+    threadsButton_ = addControl(QStringLiteral(":/icons/assets/icons/thread.svg"), QStringLiteral("threadsButton"));
     threadsButton_->setEnabled(false);
+    inboxButton_ = static_cast<PanelButton*>(addControl(QStringLiteral(":/icons/assets/icons/inbox.svg"), QStringLiteral("inboxButton")));
 
     retranslateControls();
-    ui_->chatRightLayout->insertWidget(0, card);
+    rightColumn_->column()->addWidget(card);
 }
 
 QToolButton* ChatPage::addControl(const QString& svg, const QString& objectName) {
@@ -311,6 +347,8 @@ void ChatPage::retranslateControls() {
     pinsButton_->setAccessibleName(tr("tooltip.pinnedMessages"));
     threadsButton_->setToolTip(tr("tooltip.threads"));
     threadsButton_->setAccessibleName(tr("tooltip.threads"));
+    inboxButton_->setToolTip(tr("tooltip.inbox"));
+    inboxButton_->setAccessibleName(tr("tooltip.inbox"));
 }
 
 ChatPage::~ChatPage() {
@@ -318,29 +356,44 @@ ChatPage::~ChatPage() {
 }
 
 void ChatPage::buildSidebar() {
-    QVBoxLayout* column = ui_->leftSideLayout;
-    column->removeWidget(ui_->channelTree);
-    column->removeWidget(ui_->dmConversationsView);
+    ui_->leftSideLayout->removeWidget(ui_->channelTree);
+    ui_->leftSideLayout->removeWidget(ui_->dmConversationsView);
+    QVBoxLayout* column = leftColumn_->column();
 
     serverHeader_ = new ServerHeader(this);
     sidebarSwitch_ = new SidebarSwitch(this);
 
+    // Favourites on top of the channel list, as tall as they are, the list under them.
+    favouritesTree_ = new ChannelTreeView(this);
+    favouritesTree_->setObjectName("favouritesTree");
+    favouritesTree_->hide();
+
+    // One card for both, framed as the lists around it are; the two lists inside have no frame of their own.
+    channelsPage_ = new QFrame(this);
+    channelsPage_->setObjectName("channelsPage");
+    channelsPage_->setProperty(synapsys::theme::WallpaperSurface::kPanelProperty, true);
+    auto* channels = new QVBoxLayout(channelsPage_);
+    channels->setContentsMargins(0, 0, 0, 0);
+    channels->setSpacing(0);
+    channels->addWidget(favouritesTree_);
+    channels->addWidget(ui_->channelTree, 1);
+
     sidebarPages_ = new QStackedWidget(this);
     sidebarPages_->setObjectName("sidebarPages");
-    sidebarPages_->addWidget(ui_->channelTree);
+    sidebarPages_->addWidget(channelsPage_);
     sidebarPages_->addWidget(ui_->dmConversationsView);
 
     selfPanel_ = new SelfPanel(this);
 
-    // As wide as the channel tree always was.
-    const int width = ui_->channelTree->maximumWidth();
-    for (QWidget* w : std::initializer_list<QWidget*>{ serverHeader_, sidebarSwitch_, sidebarPages_, selfPanel_ }) {
-        w->setMaximumWidth(width);
-        w->setSizePolicy(QSizePolicy::Fixed, w->sizePolicy().verticalPolicy());
+    // As wide as the column, which has the width; none of them asks for one of its own.
+    for (QWidget* w : std::initializer_list<QWidget*>{ serverHeader_, sidebarSwitch_, sidebarPages_, selfPanel_, channelsPage_,
+                                                       favouritesTree_, ui_->channelTree, ui_->dmConversationsView }) {
+        w->setMaximumWidth(QWIDGETSIZE_MAX);
+        w->setSizePolicy(QSizePolicy::Ignored, w->sizePolicy().verticalPolicy());
     }
 
-    sidebarPages_->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
-    ui_->dmConversationsView->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
+    sidebarPages_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Expanding);
+    ui_->dmConversationsView->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Expanding);
 
     column->addWidget(serverHeader_);
     column->addWidget(sidebarSwitch_);
@@ -349,10 +402,60 @@ void ChatPage::buildSidebar() {
 
     connect(sidebarSwitch_, &SidebarSwitch::pageChanged, this, [this](SidebarSwitch::Page page) {
         sidebarPages_->setCurrentWidget(page == SidebarSwitch::Page::Messages
-            ? static_cast<QWidget*>(ui_->dmConversationsView) : static_cast<QWidget*>(ui_->channelTree));
+            ? static_cast<QWidget*>(ui_->dmConversationsView) : channelsPage_);
     });
 
     connect(ui_->dmConversationsView, &DmConversationsView::unreadTotalChanged, sidebarSwitch_, &SidebarSwitch::setUnreadCount);
+    connect(ui_->dmConversationsView, &DmConversationsView::unreadTotalChanged, this, [this](int total) {
+        conversationsUnread_ = total;
+        refreshUnreadMark();
+    });
+}
+
+void ChatPage::buildColumns() {
+    // The form's side layouts are empty by now, their lists in the columns: they go, the columns take their place.
+    for (QLayout* emptied : std::initializer_list<QLayout*>{ ui_->leftSideLayout, ui_->chatRightLayout }) {
+        ui_->chatLayout->removeItem(emptied);
+        delete emptied;
+    }
+    ui_->leftSideLayout = nullptr;
+    ui_->chatRightLayout = nullptr;
+
+    columns_ = new synapsys::ui::ChatColumns(this, ui_->chatLayout, leftColumn_, rightColumn_);
+    connect(columns_, &synapsys::ui::ChatColumns::foldsChanged, this, &ChatPage::showFoldButtons);
+
+    // The bar's buttons open the folded columns, and close them again.
+    using Side = synapsys::ui::ChatColumns::Side;
+    connect(channelBar_->channelsButton(), &QToolButton::clicked, this, [this] { columns_->toggle(Side::Left); });
+    connect(channelBar_->membersButton(), &QToolButton::clicked, this, [this] { columns_->toggle(Side::Right); });
+
+    // A channel or a conversation picked from the folded channels closes them, even the one already open.
+    // A category only folds or unfolds its channels, so the drawer stays.
+    const auto closeChannels = [this] {
+        if (columns_->isOpen(Side::Left)) columns_->close();
+    };
+    for (QAbstractItemView* tree : std::initializer_list<QAbstractItemView*>{ ui_->channelTree, favouritesTree_ })
+        connect(tree, &QAbstractItemView::clicked, this, [closeChannels](const QModelIndex& index) {
+            if (index.parent().isValid()) closeChannels();
+        });
+    connect(ui_->dmConversationsView, &QAbstractItemView::clicked, this, closeChannels);
+}
+
+void ChatPage::showFoldButtons(bool left, bool right) {
+    channelBar_->channelsButton()->setVisible(left);
+    channelBar_->membersButton()->setVisible(right);
+    channelBar_->update();
+}
+
+void ChatPage::setChannelsUnread(bool unread) {
+    if (unread == channelsUnread_) return;
+
+    channelsUnread_ = unread;
+    refreshUnreadMark();
+}
+
+void ChatPage::refreshUnreadMark() {
+    channelBar_->setUnreadMark(channelsUnread_ || conversationsUnread_ > 0);
 }
 
 void ChatPage::changeEvent(QEvent* event) {

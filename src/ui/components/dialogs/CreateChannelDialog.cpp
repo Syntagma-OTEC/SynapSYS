@@ -19,6 +19,10 @@
 using synapsys::model::ChannelType;
 
 namespace {
+    /** @brief The least width of a kind's card, and the gap between cards. */
+    constexpr int kTypeCardWidth = 180;
+    constexpr int kTypeGap = 8;
+
     constexpr int kMaxName = 100; ///< As the server takes them.
     constexpr int kGlyph = 20;
 
@@ -82,7 +86,7 @@ namespace {
             setToolTip(typeDescription(type));
             setAccessibleName(typeName(type));
             setAccessibleDescription(typeDescription(type));
-            setMinimumSize(180, cardHeight());
+            setMinimumSize(kTypeCardWidth, cardHeight());
             setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
         }
 
@@ -182,7 +186,8 @@ CreateChannelDialog::CreateChannelDialog(const QString& categoryName, QWidget* p
 
     // The kinds that can be made now; the rest join as they are built.
     auto* grid = new QGridLayout;
-    grid->setSpacing(8);
+    grid->setSpacing(kTypeGap);
+    typeGrid_ = grid;
     types_ = new QButtonGroup(this);
     types_->setExclusive(true);
 
@@ -192,7 +197,8 @@ CreateChannelDialog::CreateChannelDialog(const QString& categoryName, QWidget* p
 
         auto* card = new TypeCard(t, this);
         types_->addButton(card, static_cast<int>(t));
-        grid->addWidget(card, n / 3, n % 3);
+        grid->addWidget(card, n / typeColumns_, n % typeColumns_);
+        typeCards_.append(card);
         ++n;
     }
 
@@ -240,4 +246,20 @@ void CreateChannelDialog::setTypeUnavailable(ChannelType type, const QString& wh
     card->setEnabled(false);
     card->setToolTip(why);
     card->setAccessibleDescription(why);
+}
+
+void CreateChannelDialog::resizeEvent(QResizeEvent* event) {
+    QDialog::resizeEvent(event);
+
+    // As many columns as the cards fit in, beside the dialog's margins.
+    const QMargins margins = layout() ? layout()->contentsMargins() : QMargins();
+    const int room = width() - margins.left() - margins.right() + kTypeGap;
+    const int columns = std::clamp(room / (kTypeCardWidth + kTypeGap), 1, 3);
+    if (columns != typeColumns_) placeTypes(columns);
+}
+
+void CreateChannelDialog::placeTypes(int columns) {
+    typeColumns_ = columns;
+    for (QWidget* card : std::as_const(typeCards_)) typeGrid_->removeWidget(card);
+    for (int n = 0; n < typeCards_.size(); ++n) typeGrid_->addWidget(typeCards_[n], n / columns, n % columns);
 }

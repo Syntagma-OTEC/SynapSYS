@@ -60,8 +60,14 @@
 #define MAGIC_UPDATE_RESPONSE           0x10030001  // server -> client, result of either update above
 #define MAGIC_ACCOUNT_DELETE            0x00030003  // client -> server, {current, removeMessages, removeMetadata}: delete this account
 #define MAGIC_ACCOUNT_DELETE_RESPONSE   0x10030003  // server -> client, {status} or {error}; the session is logged out after success
+#define MAGIC_BLOCK_SET                 0x00030004  // client -> server, {userId, blocked}: block or unblock someone
+#define MAGIC_BLOCK_SET_RESPONSE        0x10030004  // server -> client, {status, userId} or {error, userId}
+#define MAGIC_BLOCKS_CHANGED            0x20030004  // server -> every session of the account, {userId, blocked, at}
 
 // --- Chat / messaging (0x04) --------------------------------------------------
+// A forward (model/Forward.h) is MAGIC_CHAT_SEND with forward: {messageId} for
+// a channel's message or {dm: true} for a direct message's; the server checks the
+// copy against its source and stamps the message's "forward". Refused: FORWARD_INVALID.
 #define MAGIC_CHAT_SEND                 0x00040001  // client -> server, send a message
 #define MAGIC_CHAT_MESSAGE              0x10040001  // server -> client, single incoming message
 #define MAGIC_CHAT_HISTORY              0x10040002  // server -> client, recent history push after login
@@ -458,6 +464,7 @@
 // Protocol 15: a dropdown of roles under a reflex post (card.menu {placeholder, multiple, roles, who}).
 #define MAGIC_REFLEX_PICK                0x0018001B  // client -> server, {messageId, roles: [ids]}: what they want of its roles now
 #define MAGIC_REFLEX_PICK_RESPONSE       0x1018001B  // server -> client, {status, messageId} or {error, messageId, retryAfterSeconds?}
+// Protocol 16: a menu action's icon (trigger.icon, a name from a fixed list; ACTIONS items carry it).
 
 // --- Media (0x14) ------------------------------------------------------------
 // A media channel's pictures, videos and links (model/Media.h). An item is
@@ -490,6 +497,8 @@
 #define MAGIC_REACTION_BROADCAST         0x20CC0009  // server -> clients that see the channel, {channelId, messageId, key, userId, on}
 #define MAGIC_SEARCH                     0x00CC0008  // client -> server, {requestId, text?, channelIds?, authorIds?, mentionIds?, has?, pinned?, after?, before?, olderThan?}
 #define MAGIC_SEARCH_RESPONSE            0x10CC0008  // server -> client, {requestId, status, total, messages, more, threads} or {requestId, error, progress?}
+#define MAGIC_INBOX                      0x00CC000A  // client -> server, {requestId, pings, skipChannelIds?, olderThan?, after?}: messages that ping the asker
+#define MAGIC_INBOX_RESPONSE             0x10CC000A  // server -> client, as MAGIC_SEARCH_RESPONSE
 
 // --- Recovery: seed phrase flow (0xAA) ---------------------------------------------
 #define MAGIC_RECOVERY_REQUEST           0x00AA0001  // client requests challenge by account ID
@@ -570,7 +579,7 @@ enum LayerFlags : quint8 {
 namespace synapsys::network {
 
     /** @brief Version of the handshake and framing both sides implement. */
-    constexpr quint8 kProtocolVersion = 15;
+    constexpr quint8 kProtocolVersion = 20;
 
     /**
      * @brief Largest body a frame may declare.

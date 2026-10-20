@@ -1,5 +1,7 @@
 #include "RolePicker.h"
+#include "src/theme/DisplayPrefs.h"
 
+#include "src/ui/PopupArea.h"
 #include "src/theme/ThemeColors.h"
 
 #include <QGuiApplication>
@@ -43,7 +45,7 @@ public:
 
     QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const override {
         const bool heading = picker_->rows_.value(index.data(kRowIndex).toInt()).roleId == 0;
-        return QSize(option.rect.width(), heading ? kHeadingHeight : kRoleHeight);
+        return QSize(option.rect.width(), heading ? synapsys::theme::DisplayPrefs::textPx(kHeadingHeight) : kRoleHeight);
     }
 
     void paint(QPainter* p, const QStyleOptionViewItem& option, const QModelIndex& index) const override {
@@ -56,7 +58,7 @@ public:
 
         if (row.roleId == 0) {
             QFont small = option.font;
-            small.setPixelSize(11);
+            small.setPixelSize(synapsys::theme::DisplayPrefs::textPx(11));
             small.setWeight(QFont::DemiBold);
             small.setLetterSpacing(QFont::PercentageSpacing, 106);
             const QFontMetrics fm(small);
@@ -215,8 +217,10 @@ void RolePicker::popUp(const QVector<RoleDef>& everyRole, const QVector<quint64>
     adjustSize();
 
     QPoint pos(anchor.left(), anchor.bottom() + 6);
-    if (QScreen* screen = QGuiApplication::screenAt(anchor.center())) {
-        const QRect avail = screen->availableGeometry();
+    {
+        // Inside the window it opens over, and no larger than it.
+        const QRect avail = synapsys::ui::popupArea(this, anchor.center());
+        synapsys::ui::fitInto(this, avail);
 
         // Above the button when there is no room below it.
         if (pos.y() + height() > avail.bottom()) pos.setY(anchor.top() - height() - 6);
@@ -253,7 +257,7 @@ void RolePicker::filter() {
             auto* heading = new QListWidgetItem(list_);
             heading->setData(kRowIndex, pendingHeading);
             heading->setFlags(Qt::NoItemFlags);
-            if (shownRows < kMostRows) listHeight += kHeadingHeight;
+            if (shownRows < kMostRows) listHeight += synapsys::theme::DisplayPrefs::textPx(kHeadingHeight);
             ++shownRows;
             pendingHeading = -1;
         }

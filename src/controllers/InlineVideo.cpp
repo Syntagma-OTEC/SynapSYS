@@ -58,8 +58,8 @@ void InlineVideo::play(UiMessageView* view, const QModelIndex& index, int fileIn
     player_ = new VideoPlayer(video, poster, dm, view->viewport());
     player_->setCompact(true);
 
-    auto* popOut = controlButton(QStringLiteral(":/icons/assets/media/external.svg"), text("tooltip.videoPopOut"));
-    auto* close = controlButton(QStringLiteral(":/icons/assets/close.svg"), text("tooltip.videoClose"));
+    auto* popOut = controlButton(QStringLiteral(":/icons/assets/icons/media/external.svg"), text("tooltip.videoPopOut"));
+    auto* close = controlButton(QStringLiteral(":/icons/assets/icons/close.svg"), text("tooltip.videoClose"));
     player_->addControl(popOut);
     player_->addControl(close);
     popOutButton_ = popOut;

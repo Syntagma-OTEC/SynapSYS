@@ -14,6 +14,11 @@
 #include <QJsonArray>
 #include "src/ui/components/models/UiMessageModel.h"
 #include "src/model/User.h"
+#include "src/model/Forward.h"
+#include "src/network/BlockedUsers.h"
+
+#include <QSettings>
+#include <QSignalSpy>
 
 using synapsys::model::Message;
 using synapsys::model::User;
@@ -40,6 +45,131 @@ private slots:
         QStandardPaths::setTestModeEnabled(true);
         QVERIFY(dir_.isValid());
         QDir::setCurrent(dir_.path());
+
+        // How blocked messages show is a device setting: kept in the test's folder, never the user's.
+        QSettings::setPath(QSettings::NativeFormat, QSettings::UserScope, dir_.path());
+    }
+
+    void aForwardIsBelievedOnlyWhereItCanBe() {
+        namespace fwd = synapsys::model::forward;
+        fwd::Header from;
+        from.channelId = 11;
+        from.messageId = 22;
+        from.authorId = 33;
+        from.sentMs = 1700000000000;
+        from.name = QStringLiteral("jo");
+        const QString words = QStringLiteral("<@10> plan <@everyone>");
+
+        Message stamped = message("1", 20, "kai");
+        stamped.setContent(fwd::token(from) + words);
+        stamped.setForward(fwd::stamp(from));
+        Message unstamped = stamped;
+        unstamped.setId(QStringLiteral("2"));
+        unstamped.setForward({});
+        Message wrong = stamped;
+        wrong.setId(QStringLiteral("3"));
+        fwd::Header other = from;
+        other.messageId = 23;
+        wrong.setForward(fwd::stamp(other));
+
+        // In a channel: only what the server stamped, and what it stamped must be what the text says.
+        UiMessageModel model;
+        model.setOwnUserId(10);
+        model.setMessages({ stamped, unstamped, wrong });
+        const auto source = [&model](int row) { return model.data(model.index(row), UiMessageModel::ForwardRole); };
+        QVERIFY(source(0).isValid());
+        QCOMPARE(source(0).toMap().value("messageId").toString(), QStringLiteral("22"));
+        QCOMPARE(source(0).toMap().value("name").toString(), QStringLiteral("jo"));
+        QVERIFY(!source(1).isValid());
+        QVERIFY(!source(2).isValid());
+
+        // Its words without the header; a mention of this account in them marks nothing.
+        QCOMPARE(model.data(model.index(0), UiMessageModel::BodyRole).toString(), words);
+        QVERIFY(!model.data(model.index(0), UiMessageModel::MentionsMeRole).toBool());
+
+        // In a DM the header is all there is.
+        model.setRepliesResolveLocally(true);
+        QVERIFY(source(1).isValid());
+        QVERIFY(!source(1).toMap().value("dm").toBool());
+    }
+
+    void blockedMessagesFoldIntoRunsThatOpen() {
+        using synapsys::network::BlockedUsers;
+        using Blocked = UiMessageModel::Blocked;
+        auto& blocks = BlockedUsers::instance();
+        blocks.setDisplay(BlockedUsers::Display::Placeholder);
+        blocks.reset(QJsonArray{ QJsonObject{ {"userId", "20"}, {"at", "1"} } });
+
+        UiMessageModel model;
+        model.setOwnUserId(10);
+        model.setMessages({ message("1", 10, "me"), message("2", 20, "kai"), message("3", 20, "kai"),
+                            message("4", 30, "sam"), message("5", 20, "kai") });
+
+        const auto state = [&model](int row) {
+            return static_cast<Blocked>(model.data(model.index(row), UiMessageModel::BlockedRole).toInt());
+        };
+        const auto count = [&model](int row) { return model.data(model.index(row), UiMessageModel::BlockedCountRole).toInt(); };
+
+        // One placeholder for each run, standing for all of it.
+        QCOMPARE(state(0), Blocked::None);
+        QCOMPARE(state(1), Blocked::Folded);
+        QCOMPARE(count(1), 2);
+        QCOMPARE(state(2), Blocked::Gone);
+        QCOMPARE(state(3), Blocked::None);
+        QCOMPARE(state(4), Blocked::Folded);
+        QCOMPARE(count(4), 1);
+
+        // Show opens only its own run, from any row of it, and Hide folds it again.
+        QSignalSpy changed(&model, &QAbstractItemModel::dataChanged);
+        model.toggleBlockedRun(2);
+        QCOMPARE(changed.count(), 1);
+        QCOMPARE(state(1), Blocked::ShownHead);
+        QCOMPARE(state(2), Blocked::Shown);
+        QCOMPARE(state(4), Blocked::Folded);
+
+        // A run grown at its end stays open.
+        model.addMessage(message("6", 20, "kai"));
+        QCOMPARE(state(4), Blocked::Folded);
+        QCOMPARE(count(4), 2);
+        QCOMPARE(state(5), Blocked::Gone);
+
+        model.toggleBlockedRun(1);
+        QCOMPARE(state(1), Blocked::Folded);
+
+        // Hidden completely: nothing of any of them.
+        blocks.setDisplay(BlockedUsers::Display::Hidden);
+        QCOMPARE(state(1), Blocked::Gone);
+        QCOMPARE(state(4), Blocked::Gone);
+        QCOMPARE(state(0), Blocked::None);
+        blocks.setDisplay(BlockedUsers::Display::Placeholder);
+
+        // Unblocked, every row is a message again, and every row was told.
+        changed.clear();
+        blocks.apply(QStringLiteral("20"), false, 0);
+        QVERIFY(!changed.isEmpty());
+        for (int row = 0; row < model.rowCount(); ++row) QCOMPARE(state(row), Blocked::None);
+
+        blocks.clear();
+    }
+
+    void aBlockedPersonsReactionsAreNotCounted() {
+        using synapsys::network::BlockedUsers;
+        using synapsys::model::Reaction;
+        BlockedUsers::instance().reset(QJsonArray{ QJsonObject{ {"userId", "20"}, {"at", "1"} } });
+
+        UiMessageModel model;
+        model.setOwnUserId(10);
+        Message m = message("1", 30, "sam");
+        m.setReactions({ Reaction{ QStringLiteral("a"), { 10, 20 } }, Reaction{ QStringLiteral("b"), { 20 } } });
+        model.setMessages({ m });
+
+        const auto shown = model.data(model.index(0), UiMessageModel::ReactionsRole).value<QVector<Reaction>>();
+        QCOMPARE(shown.size(), 1);
+        QCOMPARE(shown.first().key, QStringLiteral("a"));
+        QCOMPARE(shown.first().users, QVector<quint64>{ 10 });
+
+        BlockedUsers::instance().clear();
+        QCOMPARE(model.data(model.index(0), UiMessageModel::ReactionsRole).value<QVector<Reaction>>().size(), 2);
     }
 
     void aVideosPosterIsInItsCardNotAmongTheImages() {

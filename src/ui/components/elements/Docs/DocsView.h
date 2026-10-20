@@ -75,6 +75,9 @@ public:
     /** @brief Back to the top of the page. */
     void scrollPageToTop();
 
+    /** @return As narrow as the view gets with the pages' column narrowed, as it is once room runs short. */
+    QSize minimumSizeHint() const override;
+
 signals:
     /** @brief A page was picked in the tree. */
     void pageActivated(const QString& pageId);
@@ -88,7 +91,12 @@ signals:
     /** @brief A page was dragged under @p parentId ("0" for the top), to @p index among what is there without it. */
     void pageMoved(const QString& pageId, const QString& parentId, int index);
 
+protected:
+    /** @brief The pages' column at its usual width while there is room, narrower when there is not. */
+    void resizeEvent(QResizeEvent* event) override;
+
 private:
+    QWidget*        nav_ = nullptr;
     DocsTree*       tree_ = nullptr;
     QPushButton*    newPage_ = nullptr;
     QStackedWidget* pages_ = nullptr;

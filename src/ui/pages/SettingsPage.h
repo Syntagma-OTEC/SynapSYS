@@ -16,15 +16,23 @@
 
 #include "Page.h"
 
+#include <QPointer>
 #include <QVector>
 
+class QBoxLayout;
 class QButtonGroup;
 class QLabel;
+class QLineEdit;
 class QPushButton;
+class QScrollArea;
 class QStackedWidget;
+class QTimer;
+class QToolButton;
 class QVBoxLayout;
 
 namespace synapsys::ui {
+
+    class PageShade;
 
     /**
      * @class SettingsPage
@@ -44,9 +52,10 @@ namespace synapsys::ui {
         /**
          * @brief Adds a heading over the sections added after it.
          * @param text The heading, already translated.
+         * @param title true for the name the whole list is about, as a server's, drawn larger and as it is written.
          * @return Its number, for setHeadingText().
          */
-        int addHeading(const QString& text);
+        int addHeading(const QString& text, bool title = false);
 
         /**
          * @brief Adds a section, listed under the last heading.
@@ -55,9 +64,41 @@ namespace synapsys::ui {
          *
          * @param content What it shows; the page takes ownership of it.
          * @param title Its name in the list and its heading when shown, already translated.
+         * @param icon The icon beside its name in the list, by name (see iconPath()); empty for none.
          * @return Its number, for setSectionTitle() and setCurrentSection().
          */
-        int addSection(QWidget* content, const QString& title);
+        int addSection(QWidget* content, const QString& title, const QString& icon = {});
+
+        /**
+         * @brief Sets the line under the title that says what a section is for.
+         * @param section Its number, from addSection().
+         * @param text The line, already translated; empty for none.
+         */
+        void setSectionIntro(int section, const QString& text);
+
+        /**
+         * @brief Makes a section one column of cards, as wide as a line reads well, against the left.
+         *
+         * For a form; a list beside its editor keeps the whole width.
+         *
+         * @param section Its number, from addSection().
+         */
+        void setSectionColumn(int section);
+
+        /** @brief Says the search field's words again in the current language. */
+        void retranslateSearch();
+
+        /**
+         * @brief Puts a row's panes one under the other while the sections are narrower than @p below.
+         *
+         * For a section with a list beside its editor. Stacked, each pane is
+         * given room enough to use, and the section scrolls.
+         *
+         * @param row The row of panes; the section owns it.
+         * @param below The sections' width under which they stack.
+         * @param paneHeight The least height each pane gets while stacked; 0 for a row of words and buttons.
+         */
+        void stackWhenNarrow(QBoxLayout* row, int below, int paneHeight = 240);
 
         /** @brief Adds a line across the list, between what is above it and below. */
         void addSeparator();
@@ -119,6 +160,16 @@ namespace synapsys::ui {
          */
         QWidget* initialFocus() override { return this; }
 
+    protected:
+        /** @brief Folds the list away behind a button by the title in a narrow window, or brings it back. */
+        void resizeEvent(QResizeEvent* event) override;
+
+        /** @brief Esc closes the folded list while it is open, before it closes the page. */
+        void keyPressEvent(QKeyEvent* event) override;
+
+        /** @brief Refits the sections when their width changes, and follows a stacked pane's contents. */
+        bool eventFilter(QObject* watched, QEvent* event) override;
+
     signals:
         /**
          * @brief Another section is shown.
@@ -127,8 +178,52 @@ namespace synapsys::ui {
         void currentSectionChanged(int section);
 
     private:
-        /** @brief The list down the left side. */
+        /** @brief Folds the list away under a width, or puts it back beside the sections. */
+        void fitToWidth();
+
+        /** @brief Opens the folded list over the page, or closes it. */
+        void openList(bool open);
+
+        /** @brief Labels over their fields, and panes one under the other, for the sections' width. */
+        void fitSections();
+
+        /**
+         * @brief Lists only the sections whose words hold every word searched for.
+         * @param text What was typed in the search field.
+         */
+        void filterSections(const QString& text);
+
+        /** @brief Shows the first section found, scrolled to the first thing in it that matched, lit up for a moment. */
+        void openFirstFound();
+
+        /**
+         * @brief Whether a widget's own words hold every word searched for.
+         * @param widget A label, button, field or group box.
+         * @param words The words, lower case.
+         */
+        static bool matches(const QWidget* widget, const QStringList& words);
+
+        /** @return A widget's own words as plain text: a label's, a button's, a field's placeholder, a box's title. */
+        static QString searchableText(const QWidget* widget);
+
+        /** @brief A row of panes that stacks, and the width it stacks under. */
+        struct StackingRow {
+            QPointer<QBoxLayout> row;
+            int below = 0;
+            int paneHeight = 0;
+        };
+        QVector<StackingRow> stacking_;
+        bool formsWrapped_ = false;
+
+        /** @brief The list down the left side, and what scrolls it in a short window. */
         QWidget* nav_ = nullptr;
+        QScrollArea* navScroll_ = nullptr;
+
+        /** @brief The list folded away: the button by the title that opens it, and the shade behind it. */
+        QToolButton* listButton_ = nullptr;
+        PageShade* shade_ = nullptr;
+        bool listFolded_ = false;
+        bool listOpen_ = false;
 
         /** @brief The list's layout. */
         QVBoxLayout* navLayout_ = nullptr;
@@ -141,6 +236,33 @@ namespace synapsys::ui {
 
         /** @brief Each heading, by number. */
         QVector<QLabel*> headings_;
+
+        /** @brief Each section's heading, by number; -1 for none. */
+        QVector<int> headingOf_;
+
+        /** @brief Each section's column and the title at its top, by number. */
+        QVector<QWidget*> columns_;
+        QVector<QLabel*> sectionHeadings_;
+
+        /** @brief Each section's line under the title, by number. */
+        QVector<QLabel*> intros_;
+
+        /** @brief The field at the top of the list that finds a setting by its words. */
+        QLineEdit* search_ = nullptr;
+
+        /** @brief The words searched for, lower case; empty when the whole list shows. */
+        QStringList searchWords_;
+
+        /**
+         * @brief Each section's words, one entry per widget that has any, read once when a search starts.
+         *
+         * Typing then only compares strings, instead of walking every
+         * section's widgets again for each key; empty while nothing is searched.
+         */
+        QVector<QStringList> searchTexts_;
+
+        /** @brief Waits for a pause in the typing before searching. */
+        QTimer* searchDelay_ = nullptr;
 
         /** @brief Each section's entry in the list, by number. */
         QVector<QPushButton*> sections_;

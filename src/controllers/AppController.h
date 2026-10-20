@@ -30,10 +30,16 @@
 #include "src/controllers/LoadingController.h"
 #include "src/controllers/ComposerController.h"
 #include "src/controllers/ChannelUnreadController.h"
+#include "src/controllers/ReadingController.h"
+#include "src/controllers/NotifyController.h"
+#include "src/controllers/BlockController.h"
 #include "src/controllers/NotificationController.h"
 #include "src/controllers/PresenceController.h"
 #include "src/controllers/PinController.h"
 #include "src/controllers/SearchController.h"
+#include "src/controllers/InboxController.h"
+#include "src/controllers/ForwardController.h"
+#include "src/controllers/SavedController.h"
 #include "src/controllers/ReactionController.h"
 #include "src/controllers/ThreadController.h"
 #include "src/controllers/ChannelViewersController.h"
@@ -220,6 +226,11 @@ private:
     /** @brief Keeps the channel list's unread and mention badges. */
     ChannelUnreadController* channelUnreadController_ = nullptr;
 
+    /** @brief Marking read and unread by hand, favourites, moving between channels by keyboard. */
+    ReadingController* readingController_ = nullptr;
+    NotifyController* notifyController_ = nullptr;
+    BlockController* blockController_ = nullptr;
+
     /** @brief Desktop notifications for mentions, replies and direct messages. */
     NotificationController* notificationController_ = nullptr;
 
@@ -229,6 +240,9 @@ private:
     /** @brief Pinned messages: the pin actions, the list, the jump. */
     PinController* pinController_ = nullptr;
     SearchController* searchController_ = nullptr;
+    InboxController* inboxController_ = nullptr;
+    SavedController* savedController_ = nullptr;
+    ForwardController* forwardController_ = nullptr;
     ReactionController* reactionController_ = nullptr;
 
     /** @brief Owns the composer and routes what it produces. */

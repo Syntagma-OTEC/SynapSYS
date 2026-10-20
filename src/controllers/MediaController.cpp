@@ -1,4 +1,5 @@
 #include "MediaController.h"
+#include "src/ui/Menu.h"
 
 #include "src/controllers/ComposerAttachments.h"
 #include "src/controllers/MessageController.h"
@@ -491,9 +492,9 @@ void MediaController::showMenu(const QString& itemId, const QPoint& at) {
     const bool own = sealed.userId() == me;
     const bool manage = session_->canIn(channel_.toULongLong(), model::ManageMedia);
 
-    QMenu menu(page_);
+    synapsys::ui::Menu menu(page_);
     if (own) {
-        menu.addAction(text("action.mediaRename"), this, [this, itemId] {
+        menu.addAction(synapsys::ui::menuIcon(u"edit"), text("action.mediaRename"), this, [this, itemId] {
             const auto found = sealed_.constFind(itemId);
             if (found == sealed_.constEnd()) return;
             const media::MediaText was = utils::cards::mediaOf(messageController_->decryptForDisplay(*found));
@@ -514,12 +515,13 @@ void MediaController::showMenu(const QString& itemId, const QPoint& at) {
     }
 
     if (own || manage) {
-        menu.addAction(text("action.mediaDelete"), this, [this, itemId] {
+        menu.addSeparator();
+        synapsys::ui::Menu::markDanger(menu.addAction(text("action.mediaDelete"), this, [this, itemId] {
             const QString channelId = channel_;
             synapsys::ui::askToConfirm(page_, text("dialog.mediaDelete.title"), text("label.mediaDeleteBody"), [this, itemId, channelId] {
                 send(MAGIC_MSG_DELETE, QJsonObject{ {"messageId", itemId}, {"channelId", channelId} });
             });
-        });
+        }), u"del");
     }
 
     if (menu.isEmpty()) return;

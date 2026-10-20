@@ -3,6 +3,8 @@
 #include <QGuiApplication>
 #include <QTimer>
 #include "src/network/DmUnreadStore.h"
+#include "src/network/BlockedUsers.h"
+#include "src/ui/components/elements/ModerationNotice/ModerationNotice.h"
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QDebug>
@@ -66,6 +68,16 @@ DmConversationController::DmConversationController(
     connect(unreadSaveTimer_, &QTimer::timeout, this, [this] {
         if (unreadLoaded_) DmUnreadStore::save(session_->dmAccountId(), session_->dmMasterKey(), unread_);
     });
+
+    // A block made or lifted, here or on another device, or a refusal that says the peer blocked
+    // this account: the open conversation's composer says so at once.
+    using synapsys::network::BlockedUsers;
+    const auto refreshFor = [this](const QString& userId) {
+        const QString peer = session_->currentDmPeerId();
+        if (!peer.isEmpty() && (userId.isEmpty() || userId == peer)) refreshDmComposerState();
+    };
+    connect(&BlockedUsers::instance(), &BlockedUsers::changed, this, refreshFor);
+    connect(&BlockedUsers::instance(), &BlockedUsers::blockedByChanged, this, refreshFor);
 }
 
 void DmConversationController::ensureUnreadLoaded() {
@@ -294,6 +306,26 @@ void DmConversationController::switchToDmConversation(const QString& peerUserId)
 void DmConversationController::refreshDmComposerState() {
     if (session_->currentDmPeerId().isEmpty()) return;
 
+    // A block either way closes the composer, and says which. The server refuses the messages
+    // in any case; this only says so before one is written.
+    using synapsys::network::BlockedUsers;
+    using synapsys::ui::ModerationTone;
+    const QString peer = session_->currentDmPeerId();
+    ChatPage* page = uiController_->chatPage();
+    if (BlockedUsers::instance().contains(peer)) {
+        wireBlockNotice();
+        page->setComposerNotice(ModerationTone::Blocking,
+            QCoreApplication::translate("DmConversationController", "label.youBlockedPeer").arg(shownNameForUserId(peer)),
+            QCoreApplication::translate("DmConversationController", "button.unblock"));
+        return;
+    }
+    if (BlockedUsers::instance().blockedBy(peer)) {
+        page->setComposerNotice(ModerationTone::BlockedBy,
+            QCoreApplication::translate("DmConversationController", "label.peerBlockedYou"));
+        return;
+    }
+    page->clearComposerNotice();
+
     bool sessionExists = DmSessionStore::exists(session_->dmAccountId(), session_->currentDmPeerId());
     if (!sessionExists) {
         ui_->inputMessage->setEnabled(false);
@@ -315,6 +347,18 @@ void DmConversationController::refreshDmComposerState() {
     ui_->inputMessage->setPlaceholderText(
         QCoreApplication::translate("AppController", "placeholder.messageInput.text")
     );
+}
+
+void DmConversationController::wireBlockNotice() {
+    if (blockNoticeWired_) return;
+    blockNoticeWired_ = true;
+
+    // Unblock, from the notice: for whoever the open conversation is with when it is clicked.
+    connect(uiController_->chatPage()->composerNotice(), &synapsys::ui::ComposerNotice::actionClicked, this, [this] {
+        const QString peer = session_->currentDmPeerId();
+        if (!peer.isEmpty() && synapsys::network::BlockedUsers::instance().contains(peer))
+            uiController_->requestBlockChange(peer.toULongLong(), false);
+    });
 }
 
 void DmConversationController::onConversationUpsertRequested(const QString& peerUserId, const QString& displayName,

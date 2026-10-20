@@ -53,12 +53,6 @@ namespace synapsys::controller {
         /** @brief Connects everything. Call once. */
         void connectSignals();
 
-        /** @brief How this device tells of a channel's new posts. */
-        enum class Notify { All, Mentions, Off };
-
-        /** @return How this device tells of @p channelId's new posts; all of them unless said otherwise. */
-        static Notify notifyFor(const QString& channelId);
-
     public slots:
         /** @brief Asks for a post, then posts it in the open channel. */
         void newPost();

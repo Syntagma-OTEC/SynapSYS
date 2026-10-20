@@ -119,6 +119,7 @@ void SchedulingPanel::setData(const Data& data) {
         const bool first = i == 0;
         auto* card = new QWidget(bestBox_);
         card->setObjectName(QStringLiteral("schedulingBest"));
+        card->setProperty(synapsys::theme::WallpaperSurface::kPanelProperty, true);
         card->setProperty("first", first);
         card->setAttribute(Qt::WA_StyledBackground, true);
 

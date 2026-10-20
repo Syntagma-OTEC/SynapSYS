@@ -258,6 +258,14 @@ QWidget#messagesPage {
     background: transparent;
 }
 
+/* The side columns, the edges between them and the shade behind a folded one paint for themselves. */
+QWidget#chatLeftColumn,
+QWidget#chatRightColumn,
+QWidget#chatColumnEdge,
+QWidget#pageShade {
+    background: transparent;
+}
+
 QWidget#channelPlaceholder QLabel {
     background: transparent;
 }
@@ -335,7 +343,7 @@ QComboBox::drop-down {
 QComboBox::down-arrow {
     width: 12px;
     height: 12px;
-    image: url(:/icons/assets/chevron-down.svg);
+    image: url(:/icons/assets/icons/chevron-down.svg);
     margin-right: 8px;
 }
 
@@ -428,7 +436,7 @@ QDateEdit::drop-down {
 QDateEdit::down-arrow {
     width: 12px;
     height: 12px;
-    image: url(:/icons/assets/chevron-down.svg);
+    image: url(:/icons/assets/icons/chevron-down.svg);
     margin-right: 8px;
 }
 
@@ -476,11 +484,11 @@ QCalendarWidget QToolButton#qt_calendar_nextmonth {
 }
 
 QCalendarWidget QToolButton#qt_calendar_prevmonth {
-    qproperty-icon: url(:/icons/assets/chevron-left.svg);
+    qproperty-icon: url(:/icons/assets/icons/chevron-left.svg);
 }
 
 QCalendarWidget QToolButton#qt_calendar_nextmonth {
-    qproperty-icon: url(:/icons/assets/chevron-right.svg);
+    qproperty-icon: url(:/icons/assets/icons/chevron-right.svg);
 }
 
 /* =====================
@@ -644,13 +652,6 @@ QLabel.timestamp {
     font-size: 12px;
 }
 
-QLabel#sectionHeader {
-    color: @text-faint@;
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.5px;
-}
-
 QLabel:disabled {
     color: @text-disabled@;
 }
@@ -686,6 +687,14 @@ QTreeView::item:selected {
 QTreeView::item:selected:!active {
     background-color: @accent-pressed@;
     color: @selected-text@;
+}
+
+/* The channel list marks the open channel as the settings list does its section; its delegate draws it (ChosenRow.h). */
+QTreeView[chosenMark="true"]::item:selected,
+QTreeView[chosenMark="true"]::item:selected:!active,
+QTreeView[chosenMark="true"]::item:selected:hover {
+    background-color: transparent;
+    color: @text-bright@;
 }
 
 QTreeView::branch {
@@ -897,11 +906,14 @@ QMenuBar::item:pressed {
     color: @selected-text@;
 }
 
+/* Every menu: an icon, a label and a shortcut hint in rows about 28 px tall. No min-width here: on the
+   menu it widens the menu but not its rows, and the highlight stops short; QMenu::item carries it. */
 QMenu {
     background-color: @bg-panel@;
     border: 1px solid @border@;
-    border-radius: 8px;
-    padding: 4px;
+    border-radius: 10px;
+    padding: 5px;
+    icon-size: 16px;
 }
 
 /* The composer's "+" menu: each action with its picture, as large as the text beside it. */
@@ -910,8 +922,31 @@ QMenu#composerMenu {
 }
 
 QMenu::item {
-    padding: 6px 20px;
+    padding: 5px 12px 5px 8px;
     border-radius: 6px;
+    min-width: 136px;
+}
+
+QMenu::icon {
+    padding-left: 10px;
+}
+
+/* An entry that destroys something: red, last, after a line (see synapsys::ui::Menu). */
+synapsys--ui--Menu::item:exclusive {
+    color: @danger@;
+}
+
+synapsys--ui--Menu::item:exclusive:selected {
+    color: @selected-text@;
+}
+
+/* A part's heading inside a menu, as REFLEXES. */
+QLabel#menuHeading, QLabel#menuHeading:disabled {
+    background-color: transparent;
+    color: @text-faint@;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 6px 10px 3px 10px;
 }
 
 QMenu::item:selected {
@@ -1150,10 +1185,10 @@ QListView#memberList {
     padding: 4px;
 }
 
+/* The member's details: cards on the page, no frame around them. */
 QWidget#memberDetail {
-    background-color: @bg-panel@;
-    border: 1px solid @border@;
-    border-radius: 8px;
+    background-color: transparent;
+    border: none;
 }
 
 /* Member card: the popover a click on a member opens. It paints its own
@@ -1195,6 +1230,17 @@ QWidget#memberCardDividerRow {
 QLabel#memberCardDivider {
     color: @text-muted@;
     background: transparent;
+}
+
+/* Message and Block side by side on a member card, and the private note over them. */
+QWidget#memberCardActions {
+    background: transparent;
+}
+
+QLabel#memberCardNoteHeading {
+    color: @text-muted@;
+    font-size: 11px;
+    font-weight: 600;
 }
 
 QFrame#memberCardDividerLine {
@@ -1403,6 +1449,23 @@ QStackedWidget#sidebarPages {
     background: transparent;
 }
 
+/* The favourites over the channel list: one card, the two lists inside it unframed. */
+QFrame#channelsPage {
+    background-color: @bg-panel@;
+    border: 1px solid @border@;
+    border-radius: 8px;
+}
+
+QFrame#channelsPage > QTreeView {
+    background-color: transparent;
+    border: none;
+    border-radius: 0px;
+}
+
+QFrame#channelsPage > QTreeView#favouritesTree {
+    padding: 4px 4px 0px 4px;
+}
+
 /* The two tabs sit on one card like the panels around them; only the
    chosen one is filled in. */
 QPushButton[class="sidebarTab"] {
@@ -1432,10 +1495,71 @@ QWidget#chatControls,
 QWidget#channelBar,
 QWidget#channelPlaceholder,
 QWidget#searchPanel,
+QWidget#inboxPanel,
 QWidget#threadPanelHeader {
     background-color: @bg-panel@;
     border: 1px solid @border@;
     border-radius: 8px;
+}
+
+/* The inbox: its cards are drawn on the panel itself, on both its pages. */
+QListWidget#inboxCards,
+QStackedWidget#inboxPages,
+QWidget#inboxMentions,
+QWidget#savedPanel,
+QWidget#savedPanel QStackedWidget,
+QWidget#inboxPanel QLabel {
+    background: transparent;
+    border: none;
+}
+
+QLabel#inboxTitle {
+    color: @text-bright@;
+    font-size: 16px;
+    font-weight: 600;
+}
+
+QLabel#inboxMessage {
+    color: @text-muted@;
+}
+
+/* Forwarding: the places to tick, what goes, and the warning out of a direct message. */
+QListWidget#forwardTargets {
+    background: transparent;
+    border: none;
+    outline: none;
+}
+
+QFrame#forwardPreview {
+    background-color: @bg-elevated@;
+    border: 1px solid @border@;
+    border-radius: 8px;
+}
+
+QFrame#forwardWarning {
+    background-color: @hover-surface@;
+    border: 1px solid @status-idle@;
+    border-radius: 8px;
+}
+
+QFrame#forwardPreview QLabel,
+QFrame#forwardWarning QLabel {
+    background: transparent;
+    border: none;
+}
+
+QLabel#forwardPreviewFrom {
+    color: @text-muted@;
+    font-size: 12px;
+}
+
+QLabel#forwardPreviewText {
+    color: @text-primary@;
+}
+
+QLabel#forwardWarningText {
+    color: @text-primary@;
+    font-size: 12px;
 }
 
 /* The open thread shows the page behind it, like the middle does: its header, list and composer are its panels. */
@@ -1724,7 +1848,8 @@ QScrollArea#docsPageScroll,
 QWidget#docsPage,
 QWidget#docsEmpty,
 QWidget#docsEditor,
-QWidget#docsEditorPlace {
+QWidget#docsEditorPlace,
+QWidget#docsEditorTools {
     background: transparent;
     border: none;
 }
@@ -2393,6 +2518,7 @@ QFrame#formQuestionEditor QLabel#rulesNumber {
     background-color: @accent@;
     color: @selected-text@;
     border-radius: 13px;
+    font-size: 12px;
     font-weight: 700;
 }
 
@@ -2534,12 +2660,6 @@ QWidget#memberDangerSection {
     background: transparent;
 }
 
-QLabel#memberSection {
-    color: @text-muted@;
-    font-size: 11px;
-    font-weight: bold;
-}
-
 QLabel#memberSectionDanger {
     color: @danger@;
     font-size: 11px;
@@ -2636,8 +2756,11 @@ QWidget#pageSide[navigation="true"] {
 }
 
 QWidget#pageNav,
-QStackedWidget#pageSections {
+QStackedWidget#pageSections,
+QScrollArea#pageNavScroll,
+QScrollArea#pageNavScroll > QWidget#qt_scrollarea_viewport {
     background: transparent;
+    border: none;
 }
 
 QLabel#navHeading {
@@ -2676,6 +2799,379 @@ QPushButton[class="navItem"][destructive="true"] {
     color: @danger@;
 }
 
+/* =====================
+   Settings: the panel frame
+   ===================== */
+/* Two panels on the window's ground: the list, and the section shown. */
+QWidget#page[panelFrame="true"] QWidget#pageSide,
+QWidget#page[panelFrame="true"] QWidget#pageMain {
+    background-color: @bg-panel@;
+    border: 1px solid @border@;
+    border-radius: 10px;
+}
+
+/* Containers inside the panels show the panel; anything with a look of its own keeps it. */
+*[panelFrame="true"] .QWidget,
+*[panelFrame="true"] .QFrame,
+*[panelFrame="true"] .QLabel,
+*[panelFrame="true"] .QScrollArea,
+*[panelFrame="true"] .QStackedWidget,
+*[panelFrame="true"] .QGroupBox,
+*[panelFrame="true"] .QCheckBox,
+*[panelFrame="true"] .QRadioButton {
+    background-color: transparent;
+}
+
+/* The main panel's own parts show the panel. */
+QWidget#page[panelFrame="true"] QWidget#pageColumn,
+QWidget#page[panelFrame="true"] QWidget#pageBody,
+QWidget#page[panelFrame="true"] QScrollArea#pageSection,
+QWidget#page[panelFrame="true"] QScrollArea#pageSection > QWidget#qt_scrollarea_viewport {
+    background-color: transparent;
+}
+
+QWidget#page[panelFrame="true"] QLabel#pageTitle {
+    font-size: 20px;
+    font-weight: 600;
+}
+
+QLabel#navTitle {
+    color: @text-bright@;
+    font-size: 14px;
+    font-weight: 600;
+    padding: 2px 10px 6px 10px;
+}
+
+QWidget#page[panelFrame="true"] QLabel#navHeading {
+    color: @text-faint@;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.6px;
+    padding: 4px 10px 4px 10px;
+}
+
+QWidget#page[panelFrame="true"] QPushButton[class="navItem"] {
+    min-height: 36px;
+    max-height: 36px;
+    padding: 0 10px;
+    border-radius: 6px;
+    color: @text-primary@;
+    font-size: 15px;
+    font-weight: 400;
+}
+
+QWidget#page[panelFrame="true"] QPushButton[class="navItem"]:hover {
+    background-color: @hover-surface@;
+    color: @text-bright@;
+}
+
+/* The section shown: the accent down its left edge. */
+QWidget#page[panelFrame="true"] QPushButton[class="navItem"]:checked {
+    background-color: @border@;
+    color: @text-bright@;
+    border-left: 3px solid @accent@;
+    border-top-left-radius: 2px;
+    border-bottom-left-radius: 2px;
+    padding-left: 7px;
+}
+
+QWidget#page[panelFrame="true"] QPushButton[class="navItem"][destructive="true"] {
+    color: @danger@;
+}
+
+QLineEdit#navSearch {
+    background-color: @bg-elevated@;
+    border: 1px solid @border-hover@;
+    border-radius: 7px;
+    padding: 0 8px;
+    font-size: 14px;
+}
+
+QLineEdit#navSearch:focus {
+    border: 1px solid @accent@;
+    padding: 0 8px;
+}
+
+QLabel#settingsHeading {
+    color: @text-bright@;
+    font-size: 24px;
+    font-weight: 600;
+}
+
+QLabel#settingsIntro {
+    color: @text-muted@;
+    font-size: 14px;
+}
+
+/* =====================
+   Settings cards
+   ===================== */
+QFrame#settingsCard {
+    background-color: @bg-elevated@;
+    border: 1px solid @border@;
+    border-radius: 10px;
+}
+
+QFrame#settingsCard[danger="true"] {
+    border-color: @accent@;
+}
+
+/* Everything that lies on a card shows the card. */
+QWidget#settingsCardHead,
+QWidget#settingsRow,
+QWidget[settingsBlock="true"],
+QFrame#settingsCard QLabel,
+QFrame#settingsCard QCheckBox,
+QFrame#settingsCard QRadioButton,
+QFrame#settingsCard QGroupBox {
+    background: transparent;
+    border: none;
+}
+
+/* A line over every row; the first under the heading a little stronger. */
+QFrame#settingsCard QWidget#settingsRow,
+QFrame#settingsCard QWidget[settingsBlock="true"][ruled="true"] {
+    border-top: 1px solid @hover-surface@;
+}
+
+QFrame#settingsCard QWidget[first="true"] {
+    border-top: 1px solid @border@;
+}
+
+QFrame#settingsCard QLabel#settingsCardTitle {
+    color: @text-bright@;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+QFrame#settingsCard QLabel#settingsRowHint {
+    color: @text-muted@;
+    font-size: 13px;
+}
+
+QFrame#settingsCard QLabel#settingsCardHint,
+QFrame#settingsCard QLabel#settingsCardNote {
+    color: @text-faint@;
+    font-size: 13px;
+    font-weight: 400;
+}
+
+QFrame#settingsCard QLabel#settingsRowName,
+QFrame#settingsCard QLabel#settingsFieldName {
+    color: @text-bright@;
+    font-size: 15px;
+}
+
+QFrame#settingsCard QLabel#settingsRowName:disabled,
+QFrame#settingsCard QLabel#settingsRowHint:disabled {
+    color: @text-disabled@;
+}
+
+/* Fields on a card sit a step darker than it, 32 px tall. */
+QFrame#settingsCard QLineEdit,
+QFrame#settingsCard QPlainTextEdit,
+QFrame#settingsCard QComboBox {
+    background-color: @bg-base@;
+    border: 1px solid @border-hover@;
+    border-radius: 7px;
+    font-size: 14px;
+}
+
+QFrame#settingsCard QComboBox {
+    min-height: 34px;
+    padding: 0 10px;
+}
+
+QFrame#settingsCard QLineEdit {
+    padding: 8px 10px;
+}
+
+QFrame#settingsCard QLineEdit:focus {
+    border: 1px solid @accent@;
+    padding: 8px 10px;
+}
+
+QFrame#settingsCard QPlainTextEdit:focus {
+    border: 1px solid @accent@;
+}
+
+QFrame#saveBar {
+    background-color: @bg-base@;
+    border: 1px solid @border-hover@;
+    border-radius: 10px;
+}
+
+QLabel#saveBarText {
+    background: transparent;
+    color: @text-primary@;
+    font-size: 14px;
+}
+
+/* A small capital heading over a column beside the cards, as Your card or Preview. */
+QLabel#settingsSideHeading {
+    color: @text-bright@;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+QFrame#settingsCard QLabel#settingsThumb {
+    background-color: @bg-base@;
+    border-radius: 6px;
+}
+
+/* A card's buttons: 32 px, the board's type size, as wide as their words. */
+QFrame#settingsCard QPushButton[class="primary"],
+QFrame#settingsCard QPushButton[class="secondary"],
+QFrame#settingsCard QPushButton[class="destructive"] {
+    min-height: 34px;
+    max-height: 34px;
+    padding: 0 16px;
+    font-size: 14px;
+    border-radius: 7px;
+}
+
+/* The password rules on a card are in the hint's size. */
+QFrame#settingsCard PasswordChecklist QLabel {
+    font-size: 13px;
+}
+
+/* Cozy or compact: the title over a smaller muted line. */
+QFrame#settingsCard QPushButton#densityCard QLabel#densityTitle {
+    color: @text-bright@;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+QFrame#settingsCard QPushButton#densityCard QLabel#memberNote {
+    color: @text-muted@;
+    font-size: 13px;
+}
+
+QFrame#settingsCard QPushButton#densityCard {
+    background-color: @bg-base@;
+    border: 1px solid @border-hover@;
+}
+
+QFrame#settingsCard QPushButton#densityCard:checked {
+    background-color: @bg-base@;
+    border: 2px solid @accent@;
+}
+
+/* Older notes inside a card read as the card's hints. */
+QFrame#settingsCard QLabel#memberNote {
+    color: @text-muted@;
+    font-size: 13px;
+}
+
+QFrame#settingsCard QLabel#displayPreview {
+    color: @text-muted@;
+    font-size: 14px;
+}
+
+/* Server settings, built from the same cards. */
+QFrame#settingsCard QLabel#auditBy {
+    color: @text-primary@;
+    font-size: 14px;
+}
+
+QFrame#settingsCard QLabel#auditBy[console="true"] {
+    color: @danger@;
+}
+
+QFrame#settingsCard QLabel#auditSummary {
+    color: @text-bright@;
+    font-size: 15px;
+}
+
+QFrame#settingsCard QListView#memberList,
+QFrame#settingsCard QListWidget#rolesList,
+QFrame#settingsCard QTreeView {
+    background: transparent;
+    border: none;
+    padding: 0;
+}
+
+QFrame#settingsCard QListWidget#rolesList::item:selected {
+    background-color: @hover-surface@;
+    color: @text-bright@;
+}
+
+QFrame#settingsCard QLabel#memberName {
+    color: @text-bright@;
+    font-size: 17px;
+    font-weight: 600;
+}
+
+QWidget#memberChips QPushButton[class="chip"] {
+    padding: 3px 8px;
+}
+
+QFrame#settingsCard QPushButton[class="chip"] {
+    font-size: 13px;
+}
+
+QFrame#settingsCard QWidget#settingsRow[newest="true"] {
+    background-color: @hover-surface@;
+}
+
+QFrame#settingsCard QToolButton#expressionTile {
+    background-color: @hover-surface@;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    padding: 0;
+}
+
+QFrame#settingsCard QToolButton#expressionTile:hover,
+QFrame#settingsCard QToolButton#expressionTile:focus {
+    border-color: @border-hover@;
+}
+
+QFrame#settingsCard QToolButton#expressionTile:pressed {
+    background-color: @hover-surface@;
+}
+
+QFrame#settingsCard QToolButton#expressionTileMore {
+    background-color: @bg-elevated@;
+    border: 1px solid @border@;
+    border-radius: 6px;
+    padding: 0;
+}
+
+QFrame#settingsCard QToolButton#expressionTileMore:hover {
+    border-color: @border-hover@;
+}
+
+QFrame#settingsCard QSpinBox {
+    background-color: @bg-base@;
+    border: 1px solid @border-hover@;
+    border-radius: 7px;
+    min-height: 34px;
+    font-size: 14px;
+}
+
+QFrame#settingsCard QLabel#templateChip[tone="muted"] {
+    background-color: @hover-surface@;
+}
+
+QFrame#settingsCard QLabel#templateDot[tone="muted"] {
+    background-color: @text-muted@;
+}
+
+QFrame#settingsCard QRadioButton {
+    color: @text-bright@;
+    font-size: 15px;
+}
+
+QFrame#settingsCard QRadioButton:disabled {
+    color: @text-disabled@;
+}
+
+/* What a settings search found, lit up for a moment. */
+*[searchFound="true"] {
+    background-color: @hover-surface@;
+    border-radius: 4px;
+}
+
 /* What is wrong with the field above it. */
 QLabel#fieldError {
     color: @danger@;
@@ -2694,6 +3190,13 @@ QFrame#navSeparator {
 
 QWidget#overlay {
     background: transparent;
+}
+
+/* What scrolls a dialog too large for a small window; it shows nothing of its own. */
+QScrollArea#overlayScroll,
+QScrollArea#overlayScroll > QWidget#qt_scrollarea_viewport {
+    background: transparent;
+    border: none;
 }
 
 QFrame#overlayCard {
@@ -2734,8 +3237,11 @@ QListView#serverListView {
     border: none;
 }
 
-QWidget#loginStage {
+QWidget#loginStage,
+QScrollArea#loginScroll,
+QScrollArea#loginScroll > QWidget#qt_scrollarea_viewport {
     background: transparent;
+    border: none;
 }
 
 QFrame#loginCard,
@@ -2826,16 +3332,6 @@ QPushButton[class="link"]:hover {
     text-decoration: underline;
 }
 
-/* =====================
-   Invites
-   ===================== */
-/* A card to make a code, one with the newest code large in a fixed-width
-   font, and one listing the codes made earlier. */
-QFrame#inviteCard {
-    background-color: @bg-panel@;
-    border: 1px solid @border@;
-    border-radius: 12px;
-}
 
 /* A member's time-out on their card: amber, like other warnings. */
 QFrame#memberCardTimeout {
@@ -2863,23 +3359,19 @@ QPushButton#memberCardTimeoutEnd:hover {
     background-color: @hover-surface@;
 }
 
-QFrame#inviteCard[tone="paused"] {
-    border: 1px solid @status-idle@;
-}
-
-QFrame#inviteCard QLabel,
-QStackedWidget#inviteLatest,
-QWidget#inviteShown,
-QWidget#invitePauseChoices {
+QWidget#invitePauseChoices,
+QWidget#inviteLengths,
+QWidget#auditFilters,
+QWidget#auditFilter,
+QWidget#memberChips,
+QWidget#reflexFilters,
+QWidget#reflexTopActions,
+QWidget#reflexHeaderPart,
+QWidget#pictureField,
+QWidget#bannerField,
+QLabel#pictureSpec,
+QWidget#reflexAdds {
     background: transparent;
-}
-
-QFrame#inviteCard QLabel#inviteCode {
-    color: @text-bright@;
-    background-color: @bg-base@;
-    border: 1px solid @border-subtle@;
-    border-radius: 8px;
-    padding: 12px 16px;
 }
 
 QFrame#inviteRow {
@@ -2898,7 +3390,6 @@ QLabel#inviteRowCode {
 /* Server Settings › Template: cards like the invites', rows of channels and
    roles with small chips, and notes with a dot coloured by how much they
    matter. The welcome page's template row is marked out in the accent. */
-QFrame#templateCard,
 QFrame#templateWelcomeCard {
     background-color: @bg-panel@;
     border: 1px solid @border@;
@@ -2909,9 +3400,6 @@ QFrame#templateWelcomeCard {
     border-color: @accent@;
 }
 
-QFrame#templateCard QLabel,
-QFrame#templateCard QCheckBox,
-QFrame#templateCard QRadioButton,
 QFrame#templateWelcomeCard QLabel,
 QWidget#templateRow {
     background: transparent;
@@ -2987,38 +3475,9 @@ QComboBox#templateKind {
     font-size: 12px;
 }
 
-QFrame#templateRule {
-    background-color: @border@;
-}
-
-/* =====================
-   Audit Log
-   ===================== */
-/* One card for the list, a row inside it for each entry: who did what in
-   the bright text, the time and what changed under it in the muted. */
-QFrame#auditList {
-    background-color: @bg-panel@;
-    border: 1px solid @border@;
-    border-radius: 12px;
-}
-
-QFrame#auditList QLabel {
-    background: transparent;
-}
-
-QFrame#auditRow {
-    background-color: @bg-base@;
-    border: 1px solid @border-subtle@;
-    border-radius: 8px;
-}
 
 QLabel#auditSummary {
     color: @text-bright@;
-}
-
-QLabel#auditTime,
-QLabel#auditDetails {
-    color: @text-muted@;
 }
 
 /* =====================
@@ -3601,6 +4060,38 @@ QPushButton#reflexSegment:checked {
     color: @selected-text@;
 }
 
+/* A menu action's icon: the button showing it, and the grid it is picked from. */
+QToolButton#reflexIconButton {
+    background-color: @bg-panel@;
+    border: 1px solid @border-hover@;
+    border-radius: 7px;
+}
+
+QToolButton#reflexIconButton:checked {
+    border: 2px solid @accent@;
+}
+
+QFrame#reflexIconGrid {
+    background-color: @bg-panel@;
+    border: 1px solid @border-hover@;
+    border-radius: 8px;
+}
+
+QToolButton#reflexIconChoice {
+    background-color: transparent;
+    border: 1px solid transparent;
+    border-radius: 6px;
+}
+
+QToolButton#reflexIconChoice:hover {
+    background-color: @hover-surface@;
+}
+
+QToolButton#reflexIconChoice:checked {
+    background-color: @hover-surface@;
+    border: 1px solid @accent@;
+}
+
 /* Whoever uses it acts with the saver's permissions: said in amber. */
 QLabel#reflexWarning {
     color: @status-idle@;
@@ -3799,7 +4290,7 @@ QPushButton#reflexDay {
     border-radius: 6px;
     min-height: 26px;
     min-width: 34px;
-    padding: 0px 6px;
+    padding: 0px 2px;
     font-size: 12px;
 }
 
@@ -3824,8 +4315,16 @@ QSpinBox#reflexSpin {
     padding: 0px 6px;
 }
 
+/* Finding a reflex, at the end of the tabs: a short field with the magnifier in it. */
 QLineEdit#reflexSearch {
-    min-height: 28px;
+    background-color: @bg-elevated@;
+    padding: 4px 8px;
+    min-height: 0px;
+}
+
+QLineEdit#reflexSearch:focus {
+    background-color: @bg-elevated@;
+    padding: 3px 7px;
 }
 
 /* The "/" list over the composer. */
@@ -3938,4 +4437,106 @@ QFrame#commandField QPushButton#commandFieldInput {
 
 QFrame#commandField QPushButton#commandFieldInput:checked {
     color: @status-online@;
+}
+
+/* Display settings: the density cards, the preview of messages, the restart row. */
+QPushButton#densityCard {
+    background-color: @bg-elevated@;
+    border: 1px solid @border@;
+    border-radius: 8px;
+    text-align: left;
+    padding: 0px;
+}
+
+QPushButton#densityCard:hover {
+    background-color: @hover-surface@;
+}
+
+QPushButton#densityCard:checked {
+    border: 2px solid @accent@;
+}
+
+QPushButton#densityCard QLabel,
+QWidget#displayOptions,
+QWidget#displayRestartRow {
+    background: transparent;
+}
+
+/* User Settings › Privacy: the blocked list, a row to each person. */
+QWidget#privacySection,
+QWidget#blockedRows,
+QWidget#notificationsSection,
+QWidget#mutedRows,
+QWidget#volumeRow {
+    background: transparent;
+}
+
+QWidget#blockedRow,
+QWidget#mutedRow {
+    background: transparent;
+    border-bottom: 1px solid @border-subtle@;
+}
+
+QLabel#mutedMark {
+    background-color: @bg-elevated@;
+    border-radius: 6px;
+}
+
+QLabel#blockedName,
+QLabel#mutedName {
+    color: @text-bright@;
+    font-weight: 600;
+}
+
+QLabel#densityTitle {
+    font-size: 14px;
+    font-weight: 600;
+    background: transparent;
+}
+
+QWidget#displayPreview {
+    border: 1px solid @border@;
+    border-radius: 8px;
+}
+
+/* =====================
+   Keyboard shortcuts sheet
+   ===================== */
+QWidget#shortcutsSheet, QWidget#shortcutsGroupBox {
+    background-color: transparent;
+}
+
+QLabel#shortcutsGroup {
+    color: @text-muted@;
+    font-size: 12px;
+    font-weight: 600;
+    padding-bottom: 6px;
+}
+
+QWidget#shortcutsRow {
+    background-color: transparent;
+    border-bottom: 1px solid @border-subtle@;
+}
+
+QLabel#keyCap {
+    background-color: @bg-elevated@;
+    color: @text-bright@;
+    border: 1px solid @border-hover@;
+    border-bottom-width: 2px;
+    border-radius: 5px;
+    padding: 1px 6px;
+    font-size: 12px;
+    min-width: 12px;
+}
+
+QLabel#shortcutsHint {
+    color: @text-faint@;
+    font-size: 12px;
+}
+
+/* The kinds and size a profile picture or banner may have: once, in fine print, under both. */
+QLabel#pictureSpec {
+    color: @text-faint@;
+    font-size: 11px;
+    padding-top: 4px;
 }

@@ -1,4 +1,5 @@
 #include "ThreadController.h"
+#include "src/ui/Menu.h"
 
 #include "src/controllers/ChannelController.h"
 #include "src/controllers/ComposerController.h"
@@ -824,13 +825,13 @@ void ThreadController::showMenu() {
     const bool following = thread.followers.contains(me);
     const bool manage = session_->canIn(thread.channelId, model::ManageMessages);
 
-    QMenu menu(panel_);
-    menu.addAction(following ? text("menu.unfollowThread") : text("menu.followThread"), this, [this, id = thread.id, following] {
+    synapsys::ui::Menu menu(panel_);
+    menu.addAction(synapsys::ui::menuIcon(following ? u"mute" : u"bell"), following ? text("menu.unfollowThread") : text("menu.followThread"), this, [this, id = thread.id, following] {
         send(MAGIC_THREAD_FOLLOW, QJsonObject{ {"threadId", QString::number(id)}, {"on", !following} });
     });
 
     if (thread.createdBy == me || manage) {
-        menu.addAction(text("menu.renameThread"), this, [this, id = thread.id, name = thread.name] {
+        menu.addAction(synapsys::ui::menuIcon(u"edit"), text("menu.renameThread"), this, [this, id = thread.id, name = thread.name] {
             synapsys::ui::askForText(page_, text("label.renameThreadTitle"), text("label.threadNameLabel"), name,
                                      [this, id](const QString& typed) {
                 const QString renamed = cleanThreadName(typed);
@@ -843,11 +844,11 @@ void ThreadController::showMenu() {
     // A forum post's replies are deleted with the post, from the forum.
     if (manage && session_->channelType(thread.channelId) != model::ChannelType::Forum) {
         menu.addSeparator();
-        menu.addAction(text("menu.deleteThread"), this, [this, id = thread.id, name = thread.name] {
+        synapsys::ui::Menu::markDanger(menu.addAction(text("menu.deleteThread"), this, [this, id = thread.id, name = thread.name] {
             synapsys::ui::askToConfirm(page_, text("label.deleteThreadTitle"), text("label.deleteThreadBody").arg(name), [this, id] {
                 if (threads_.contains(id)) send(MAGIC_THREAD_DELETE, QJsonObject{ {"threadId", QString::number(id)} });
             });
-        });
+        }), u"del");
     }
 
     QWidget* anchor = panel_->menuButton();

@@ -76,6 +76,24 @@ namespace synapsys::controller {
         /** @brief Marks the open channel read up to its newest loaded message. */
         void markCurrentChannelRead();
 
+        /**
+         * @brief Marks channels read up to their newest message, by hand: one, a category's, or the server's.
+         * @param channelIds The channels; ones not in the list are passed over.
+         */
+        void markChannelsRead(const QStringList& channelIds);
+
+        /**
+         * @brief Calls a channel unread again from a message on.
+         *
+         * Its position moves back to just before the message, and the server is
+         * asked what is unread from there, mentions and all. Left open, the
+         * channel stays unread until it is left or something is written in it.
+         *
+         * @param channelId The channel.
+         * @param messageId The first message to call unread.
+         */
+        void markUnreadFrom(const QString& channelId, const QString& messageId);
+
     private slots:
         /**
          * @brief Opens the positions saved for the account that logged in.
@@ -114,6 +132,13 @@ namespace synapsys::controller {
          * @param hasMore Whether older history is left.
          */
         void placeNewMessagesLine(const QString& channelId, const QVector<synapsys::model::Message>& page, bool hasMore);
+
+    signals:
+        /**
+         * @brief Whether any channel has something unread, after each change to what is unread.
+         * @param any true while at least one channel shows bold in the list.
+         */
+        void anyUnreadChanged(bool any);
 
     private:
         /**
@@ -199,6 +224,9 @@ namespace synapsys::controller {
 
         /** @brief Debounces writes of the positions. */
         QTimer* saveTimer_ = nullptr;
+
+        /** @brief The open channel, called unread by hand: not marked read while it stays open. */
+        QString held_;
 
         /** @brief The open channel while its "new messages" line is still being looked for; empty otherwise. */
         QString lineChannelId_;

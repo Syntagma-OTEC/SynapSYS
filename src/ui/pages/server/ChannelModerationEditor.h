@@ -5,14 +5,15 @@
  */
 #pragma once
 
+#include "src/ui/pages/SettingsCard.h"
+
 #include <QPointer>
 #include <QVector>
-#include <QWidget>
 
 #include <functional>
 
+class QAbstractButton;
 class QButtonGroup;
-class QCheckBox;
 class QComboBox;
 class QLabel;
 class QPushButton;
@@ -22,13 +23,14 @@ namespace synapsys::session { class ClientSession; }
 
 /**
  * @class ChannelModerationEditor
- * @brief Edits one channel's slow mode and lock, saved on their own.
+ * @brief The Moderation card: one channel's slow mode and lock.
  *
  * Shown for a saved channel whose settings the user may change (Manage
  * Channels there). What it shows comes from the tree; what it saves is a
  * batch of set_slowmode and set_lock alone, which the server checks again.
+ * The section's save bar saves it, with the rest of the section's changes.
  */
-class ChannelModerationEditor : public QWidget {
+class ChannelModerationEditor : public synapsys::ui::SettingsCard {
     Q_OBJECT
 public:
     /**
@@ -46,10 +48,19 @@ public:
     /** @return The channel shown, 0 for none. */
     quint64 channel() const { return channel_; }
 
-    /** @return Whether something was changed and not saved. */
+    /** @return Whether something was changed and not saved; never while the card is hidden. */
     bool dirty() const;
 
-    /** @brief A save went out, or its answer came: buttons off while it is on its way. */
+    /** @brief Puts back what the tree has, dropping the edits. */
+    void discard() { showFor(channel_); }
+
+    /**
+     * @brief Sends what was changed, as saveRequested().
+     * @return false when nothing would change, so nothing was sent.
+     */
+    bool save();
+
+    /** @brief A save went out, or its answer came: its controls off while it is on its way. */
     void setBusy(bool busy);
 
     /** @brief The answer came: says whether it was saved. */
@@ -65,12 +76,18 @@ signals:
      */
     void saveRequested(const QByteArray& payload);
 
+    /** @brief What is shown changed, by the user or from the tree: whether something is unsaved may have changed. */
+    void changed();
+
 private:
     /** @brief The exempt roles as pills, each with its X. */
     void rebuildPills();
 
-    /** @brief Enables Save and the lock's parts for what is chosen. */
+    /** @brief Shows the lock's parts and its note for what is chosen. */
     void refreshState();
+
+    /** @brief The names in front of the lengths and the roles, as wide as each other, so what follows lines up. */
+    void alignNames();
 
     /** @return When the lock lifts and how long that is from now, as the note says it. */
     static QString liftsAt(qint64 untilMs);
@@ -94,13 +111,14 @@ private:
     bool untilTouched_ = false;
 
     QComboBox* slow_ = nullptr;
-    QCheckBox* locked_ = nullptr;
+    QAbstractButton* locked_ = nullptr;
     QWidget* lockBody_ = nullptr;
+    QLabel* untilName_ = nullptr;
+    QLabel* openToName_ = nullptr;
     QButtonGroup* until_ = nullptr;
     QLabel* untilNote_ = nullptr;
     QWidget* pills_ = nullptr;
     QPushButton* addRole_ = nullptr;
-    QPushButton* save_ = nullptr;
     QLabel* status_ = nullptr;
     RolePicker* picker_ = nullptr;
     bool busy_ = false;

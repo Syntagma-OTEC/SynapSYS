@@ -32,6 +32,28 @@ namespace {
     constexpr int kTopMargin = 36;
     constexpr int kBottomMargin = 24;
 
+    /** @brief Under this width the side margins narrow, the close button joins the title and the main part takes all the width. */
+    constexpr int kNarrowBelow = 720;
+    constexpr int kNarrowSideMargin = 16;
+
+    /** @brief Under this height the margins above and below narrow. */
+    constexpr int kShortBelow = 520;
+    constexpr int kShortTopMargin = 16;
+    constexpr int kShortBottomMargin = 12;
+
+    /** @brief The panel frame: the gap around and between the panels, and the room inside the main one. */
+    constexpr int kPanelGap = 8;
+    constexpr int kPanelSide = 28;
+    constexpr int kPanelTop = 24;
+    constexpr int kPanelBottom = 14;
+
+    /** @brief The panel frame's list: the room inside it. */
+    constexpr int kPanelListSide = 10;
+    constexpr int kPanelListTop = 12;
+
+    /** @brief The panel frame: from the title to the line under it. */
+    constexpr int kPanelTitleGap = 4;
+
     /**
      * @brief How wide the column and the close button are at most, with their margins.
      * @param column The column's own maximum width.
@@ -122,7 +144,13 @@ Page::Page(const QString& key, Scope scope, QWidget* parent)
     title_->setObjectName("pageTitle");
     title_->setWordWrap(true);
     title_->hide();
-    columnLayout->addWidget(title_);
+
+    // After a button of the page's own, when it has one.
+    titleRow_ = new QHBoxLayout;
+    titleRow_->setContentsMargins(0, 0, 0, 0);
+    titleRow_->setSpacing(10);
+    titleRow_->addWidget(title_, 1);
+    columnLayout->addLayout(titleRow_);
 
     body_ = new QWidget(column_);
     body_->setObjectName("pageBody");
@@ -132,6 +160,7 @@ Page::Page(const QString& key, Scope scope, QWidget* parent)
     auto* closeColumn = new QVBoxLayout;
     closeColumn->setContentsMargins(0, 0, 0, 0);
     closeColumn->setSpacing(6);
+    closeColumn_ = closeColumn;
 
     close_ = new CloseButton(main_);
     closeHint_ = new QLabel(main_);
@@ -157,7 +186,7 @@ Page::Page(const QString& key, Scope scope, QWidget* parent)
 
 void Page::setTitle(const QString& title) {
     title_->setText(title);
-    title_->setVisible(!title.isEmpty());
+    title_->setVisible(titleShown_ && !title.isEmpty());
 }
 
 QString Page::title() const {
@@ -179,24 +208,31 @@ void Page::setFullWidth(bool full) {
     // The panel and the space beside the main part no longer share what it leaves.
     side_->setSizePolicy(full ? QSizePolicy::Fixed : QSizePolicy::Expanding, QSizePolicy::Preferred);
     trailing_->changeSize(0, 0, full ? QSizePolicy::Fixed : QSizePolicy::Expanding, QSizePolicy::Minimum);
+    fitMargins();
     layout()->invalidate();
 }
 
 void Page::setClosable(bool closable) {
     closable_ = closable;
     close_->setVisible(closable);
-    closeHint_->setVisible(closable);
+    closeHint_->setVisible(closable && !closeInTitle_);
 }
 
 void Page::setNavigation(QWidget* navigation) {
     navigation->setParent(side_);
     side_->layout()->addWidget(navigation);
-    static_cast<QVBoxLayout*>(side_->layout())->setAlignment(navigation, Qt::AlignTop | Qt::AlignRight);
+    // As tall as the panel, so a list that scrolls has all the height there is.
+    static_cast<QVBoxLayout*>(side_->layout())->setAlignment(navigation, Qt::AlignRight);
 
     // The panel is drawn only once it holds something.
     side_->setProperty("navigation", true);
     side_->style()->unpolish(side_);
     side_->style()->polish(side_);
+}
+
+void Page::setTitleButton(QWidget* button) {
+    button->setParent(column_);
+    titleRow_->insertWidget(0, button, 0, Qt::AlignVCenter);
 }
 
 void Page::requestClose() {
@@ -218,6 +254,60 @@ void Page::changeEvent(QEvent* event) {
         retranslate();
     }
     QWidget::changeEvent(event);
+}
+
+void Page::resizeEvent(QResizeEvent* event) {
+    QWidget::resizeEvent(event);
+    fitMargins();
+}
+
+void Page::setTitleShown(bool shown) {
+    titleShown_ = shown;
+    title_->setVisible(shown && !title_->text().isEmpty());
+}
+
+void Page::setPanelFrame() {
+    panelFrame_ = true;
+    setProperty("panelFrame", true);
+
+    auto* outer = static_cast<QBoxLayout*>(layout());
+    outer->setContentsMargins(kPanelGap, kPanelGap, kPanelGap, kPanelGap);
+    outer->setSpacing(kPanelGap);
+    side_->layout()->setContentsMargins(kPanelListSide, kPanelListTop, kPanelListSide, kPanelListTop);
+    static_cast<QBoxLayout*>(column_->layout())->setSpacing(kPanelTitleGap);
+    fitMargins();
+}
+
+void Page::fitMargins() {
+    const bool narrow = width() < kNarrowBelow;
+    const bool low = height() < kShortBelow;
+
+    auto* mainLayout = static_cast<QBoxLayout*>(main_->layout());
+    const int side = narrow ? kNarrowSideMargin : (panelFrame_ ? kPanelSide : kSideMargin);
+    const int top = low ? kShortTopMargin : (panelFrame_ ? kPanelTop : kTopMargin);
+    const int bottom = low ? kShortBottomMargin : (panelFrame_ ? kPanelBottom : kBottomMargin);
+    mainLayout->setContentsMargins(side, top, side, bottom);
+
+    // Narrow, the close button leaves its column down the right side for the end of the title's row,
+    // without the key hint under it: the width is all the content's.
+    if (narrow != closeInTitle_) {
+        closeInTitle_ = narrow;
+        if (narrow) {
+            closeColumn_->removeWidget(close_);
+            titleRow_->addWidget(close_, 0, Qt::AlignTop | Qt::AlignRight);
+        } else {
+            titleRow_->removeWidget(close_);
+            closeColumn_->insertWidget(0, close_, 0, Qt::AlignHCenter);
+        }
+        closeHint_->setVisible(closable_ && !narrow);
+    }
+    mainLayout->setSpacing(narrow ? 0 : kCloseGap);
+
+    // Narrow, the panel and the space after the main part take no share of what is left: it is all the main part's.
+    if (fullWidth_) return;
+    auto* outer = static_cast<QBoxLayout*>(layout());
+    outer->setStretch(0, narrow ? 0 : 1);
+    outer->setStretch(2, narrow ? 0 : 1);
 }
 
 void Page::retranslateFrame() {

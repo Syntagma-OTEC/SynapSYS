@@ -27,6 +27,8 @@ class QLabel;
 class QLineEdit;
 class QMenu;
 class QPushButton;
+class QToolButton;
+class QScrollArea;
 class QSpinBox;
 class QTimeEdit;
 class QTimer;
@@ -34,6 +36,9 @@ class QVBoxLayout;
 class ReflexValueEdit;
 class ToggleSwitch;
 
+class FlowRow;
+
+namespace synapsys::controller { class ReflexController; }
 namespace synapsys::session { class ClientSession; }
 
 class ReflexEditor : public QWidget {
@@ -54,6 +59,9 @@ public:
 
     /** @brief How channels, roles and members are named. */
     void setNames(const synapsys::ui::reflexes::Names& names) { ctx_.names = names; }
+
+    /** @brief Where a post's pictures and videos are uploaded; without it, none are offered. */
+    void setController(synapsys::controller::ReflexController* controller);
 
     /** @brief The saved values steps and messages can use. */
     void setSavedValues(const QVector<synapsys::ui::reflexes::SavedValueInfo>& values) { ctx_.saved = values; }
@@ -114,7 +122,20 @@ signals:
     /** @brief Notes and versions. */
     void versionsRequested();
 
+protected:
+    /** @brief One part under another instead of beside it, for the width there is. */
+    void resizeEvent(QResizeEvent* event) override;
+
+    /** @brief WHEN and ONLY IF follow the width of the column they are in. */
+    bool eventFilter(QObject* watched, QEvent* event) override;
+
 private:
+    /** @brief The header, the cards, the values and the footer: side by side, or stacked when narrow. */
+    void fitToWidth();
+
+    /** @brief WHEN beside ONLY IF while the column has room for both, one over the other otherwise. */
+    void fitTopCards();
+
     void buildHeader(QVBoxLayout* page);
     QWidget* buildWhen();
     QWidget* buildCommand(QWidget* parent);
@@ -201,6 +222,18 @@ private:
     QLabel* personaName_ = nullptr;
 
     QBoxLayout* topCards_ = nullptr;
+    QWidget* whenCard_ = nullptr;
+    QWidget* onlyIfCard_ = nullptr;
+    QScrollArea* stepsScroll_ = nullptr;
+    bool cardsStacked_ = false;   ///< What is used says more: its card over ONLY IF, at any width.
+
+    /** @brief Rows that stack when the editor is narrow, and the values panel that then spans it. */
+    QBoxLayout* headerRow_ = nullptr;
+    FlowRow* carried_ = nullptr; ///< What its posts carry and the two buttons: at the right beside the name, at the left under it.
+    QBoxLayout* bodyRow_ = nullptr;
+    QBoxLayout* footerRow_ = nullptr;
+    QWidget* valuesPanel_ = nullptr;
+    bool narrow_ = false;
     QLabel* whenLabel_ = nullptr;
     QLabel* whenHint_ = nullptr;
     QComboBox* trigger_ = nullptr;
@@ -217,6 +250,14 @@ private:
     QLineEdit* label_ = nullptr;
     QPushButton* onMessages_ = nullptr;
     QPushButton* onMembers_ = nullptr;
+
+    /** @brief The action's icon in the menu: a button showing it, and the grid it is picked from. */
+    QToolButton* icon_ = nullptr;
+    QWidget* icons_ = nullptr;
+    QString iconName_ = QStringLiteral("bolt");
+
+    /** @brief Shows @p name on the icon button and marks it in the grid; anything not on the list is the bolt. */
+    void showIcon(const QString& name);
 
     QWidget* scheduleBox_ = nullptr;
     QComboBox* every_ = nullptr;

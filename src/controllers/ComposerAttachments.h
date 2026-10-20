@@ -23,6 +23,7 @@
 
 #pragma once
 
+#include "src/ui/components/elements/DynQTextEdit/AttachmentTray.h"
 #include "src/utils/MessageMarkup.h"
 
 #include <QByteArray>
@@ -32,6 +33,8 @@
 #include <QString>
 #include <QStringList>
 #include <QVector>
+
+#include <optional>
 
 class DynQTextEdit;
 
@@ -58,6 +61,17 @@ namespace synapsys::controller {
         static constexpr qint64 kDefaultMaxFileBytes = 25ll * 1024 * 1024;
 
         /**
+         * @struct Ready
+         * @brief One picture or video that is uploaded, as a message names it.
+         */
+        struct Ready {
+            bool video = false;
+            Attachment image;                   ///< A picture.
+            FileAttachment file;                ///< A video.
+            std::optional<Attachment> poster;   ///< A video's poster, once it is uploaded too.
+        };
+
+        /**
          * @brief Constructs it.
          * @param editor The composer, whose tray shows the images; null for images
          *        sent on their own at once, such as a picked GIF, with no tray.
@@ -75,6 +89,13 @@ namespace synapsys::controller {
          * @param dmPeerId The DM peer they go to, empty for the current channel.
          */
         void addFiles(const QStringList& paths, const QString& dmPeerId);
+
+        /**
+         * @brief Takes pictures and videos only, for a reflex's post: anything else, or a picture too large to be
+         *        shown as one, is refused rather than sent as a file.
+         * @param only true for pictures and videos only.
+         */
+        void setPicturesAndVideosOnly(bool only) { picturesAndVideosOnly_ = only; }
 
         /**
          * @brief How large a file the server takes, as it said at login.
@@ -111,6 +132,28 @@ namespace synapsys::controller {
         /** @return The server's ids for everything uploaded, which a channel message lists in clear. */
         QStringList attachmentIds() const;
 
+        /** @return The pictures and videos that are uploaded, in the order they were added; a video with its poster. */
+        QVector<Ready> readyInOrder() const;
+
+        /** @return What a tray shows of them: one tile each, a video's poster on its own tile. */
+        QVector<AttachmentTray::Item> trayItems() const;
+
+        /** @return How many there are, a video and its poster as one. */
+        int shownCount() const;
+
+        /**
+         * @brief Takes one off, a video with its poster, and has the server drop what it holds of it.
+         * @param key Its tray key.
+         */
+        void remove(const QString& key);
+
+        /**
+         * @brief A video's tile: its poster with a play mark on it.
+         * @param poster The poster.
+         * @return It, marked.
+         */
+        static QPixmap withPlayMark(const QPixmap& poster);
+
         /**
          * @brief The message has gone: keeps this client's copies and empties the tray.
          * @param dm Whether it went to a DM.
@@ -136,6 +179,9 @@ namespace synapsys::controller {
 
         /** @brief An image was prepared, so its thumbnail can be shown. */
         void imagePrepared();
+
+        /** @brief Something attached changed: added, prepared, further along, done, failed or taken off. */
+        void trayChanged();
 
         /**
          * @brief An image could not be uploaded, or not prepared.
@@ -179,7 +225,9 @@ namespace synapsys::controller {
                  const QString& sourcePath = QString(), Kind kind = Kind::Image, const QString& videoKey = QString());
         void addFile(const QString& path, const QString& dmPeerId, bool video);
         void probeVideo(const QString& key, const QString& path);
-        void remove(const QString& key);
+
+        /** @return The places taken of kMaxPerMessage: a video two, for its poster, made or still to come. */
+        int slotsUsed() const;
         void upload(Item& item);
         void discardItem(const Item& item);
         Item* byKey(const QString& key);
@@ -193,6 +241,7 @@ namespace synapsys::controller {
         QString waitingText_;
         quint64 nextKey_ = 0;
         qint64 maxFileBytes_ = kDefaultMaxFileBytes;
+        bool picturesAndVideosOnly_ = false;
     };
 
 }

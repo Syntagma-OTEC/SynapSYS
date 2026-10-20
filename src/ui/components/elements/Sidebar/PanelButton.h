@@ -26,7 +26,18 @@ public:
      */
     PanelButton(const QString& svg, const QString& hoverRole, QWidget* parent);
 
+    /** @brief A count in a red pill over the glyph's top right; 0 for none. */
+    void setBadge(int count);
+
+    int badge() const { return badge_; }
+
+protected:
+    void paintEvent(QPaintEvent* event) override;
+
 private:
+    /** @brief See setBadge(). */
+    int badge_ = 0;
+
     /** @brief Draws the glyph in the theme's colours. */
     void refreshIcon();
 

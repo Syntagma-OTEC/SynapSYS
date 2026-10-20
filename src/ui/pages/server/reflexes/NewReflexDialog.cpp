@@ -11,6 +11,7 @@
 #include <QLabel>
 #include <QPushButton>
 #include <QScrollArea>
+#include <QStyle>
 #include <QTimeZone>
 #include <QVBoxLayout>
 
@@ -22,6 +23,10 @@ namespace {
     enum Choice { ScratchEvent, ScratchCommand, ScratchAction, Welcome, Goodbye, EightBall, Report,
                   ScratchSchedule, Warnings, Quotes, Levels, Rank, Weekly, Faq, Alert, Reminders,
                   RoleButtons, Tickets, Applications, RaidAlarm, FloodGuard, MassMentions, NewLinks, Countdown };
+
+    /** @brief The templates: up to four to a row, with this much between them. */
+    constexpr int kMostColumns = 4;
+    constexpr int kCardGap = 10;
 
     /** @brief @everyone: anyone may use what a template makes, until its maker says otherwise. */
     const QString kEveryone = QStringLiteral("1");
@@ -130,7 +135,8 @@ NewReflexDialog::NewReflexDialog(QWidget* parent) : QDialog(parent) {
     templateHeading->setObjectName(QStringLiteral("reflexPanelHeading"));
     v->addWidget(templateHeading);
     auto* templates = new QGridLayout;
-    templates->setSpacing(10);
+    templates->setSpacing(kCardGap);
+    templates_ = templates;
     QPushButton* welcome = card(rx::Glyph::Join, rx::text("template.welcome"), rx::text("template.welcomeLine"),
                                 rx::text("label.kindChipEvent"), this);
     QPushButton* goodbye = card(rx::Glyph::Leave, rx::text("template.goodbye"), rx::text("template.goodbyeLine"),
@@ -144,7 +150,7 @@ NewReflexDialog::NewReflexDialog(QWidget* parent) : QDialog(parent) {
     choices_->addButton(eightBall, EightBall);
     choices_->addButton(report, Report);
 
-    // The rest, three to a row: each a reflex of its own kind, with what it does in a line.
+    // The rest: each a reflex of its own kind, with what it does in a line.
     struct More { int id; rx::Glyph glyph; const char* name; const char* line; const char* kind; };
     const More more[] = {
         { Warnings, rx::Glyph::Mute, "template.warnings", "template.warningsLine", "label.kindChipCommand" },
@@ -171,8 +177,8 @@ NewReflexDialog::NewReflexDialog(QWidget* parent) : QDialog(parent) {
         choices_->addButton(c, m.id);
         all.append(c);
     }
-    for (int i = 0; i < all.size(); ++i) templates->addWidget(all[i], i / 4, i % 4);
-    for (int c = 0; c < 4; ++c) templates->setColumnStretch(c, 1);
+    templateCards_ = all;
+    placeTemplates(kMostColumns);
 
     // Twenty of them: they scroll, so the dialog fits the window.
     auto* scroll = new QScrollArea(this);
@@ -180,6 +186,7 @@ NewReflexDialog::NewReflexDialog(QWidget* parent) : QDialog(parent) {
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
     scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    templatesScroll_ = scroll;
     auto* grid = new QWidget(scroll);
     grid->setObjectName(QStringLiteral("reflexRows"));
     grid->setLayout(templates);
@@ -246,6 +253,25 @@ QSize NewReflexDialog::sizeHint() const {
     const int room = top && top != this ? top->width() - 96 : 1180;
     hint.setWidth(std::clamp(room, minimumWidth(), 1240));
     return hint;
+}
+
+void NewReflexDialog::resizeEvent(QResizeEvent* event) {
+    QDialog::resizeEvent(event);
+
+    // As many to a row as fit beside the scroll bar, each as wide as the widest needs.
+    if (cardLeast_ == 0)
+        for (const QPushButton* card : std::as_const(templateCards_)) cardLeast_ = std::max(cardLeast_, card->minimumSizeHint().width());
+    const int bar = templatesScroll_->style()->pixelMetric(QStyle::PM_ScrollBarExtent, nullptr, templatesScroll_);
+    const int room = templatesScroll_->width() - bar + kCardGap;
+    const int columns = std::clamp(room / std::max(1, cardLeast_ + kCardGap), 1, kMostColumns);
+    if (columns != templateColumns_) placeTemplates(columns);
+}
+
+void NewReflexDialog::placeTemplates(int columns) {
+    templateColumns_ = columns;
+    for (QPushButton* card : std::as_const(templateCards_)) templates_->removeWidget(card);
+    for (int n = 0; n < templateCards_.size(); ++n) templates_->addWidget(templateCards_[n], n / columns, n % columns);
+    for (int c = 0; c < kMostColumns; ++c) templates_->setColumnStretch(c, c < columns ? 1 : 0);
 }
 
 QJsonArray NewReflexDialog::neededValues() const {

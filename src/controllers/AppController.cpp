@@ -1,4 +1,8 @@
 #include "AppController.h"
+#include "src/ui/pages/NotificationsSection.h"
+#include "src/ui/pages/PrivacySection.h"
+#include <QPointer>
+#include "src/theme/DisplayPrefs.h"
 #include "src/ui/components/delegates/UiMessageDelegate.h"
 #include "src/ui/components/elements/Threads/ThreadPanel.h"
 #include "src/utils/ExpressionCatalog.h"
@@ -20,6 +24,11 @@
 #include "src/utils/AttachmentImages.h"
 #include "src/network/DmHistoryStore.h"
 #include "src/network/GifFavorites.h"
+#include "src/network/FavouriteChannels.h"
+#include "src/network/NotifySettings.h"
+#include "src/network/BlockedUsers.h"
+#include "src/network/MemberNotes.h"
+#include "src/network/SavedMessages.h"
 #include "src/network/KnownAccounts.h"
 #include "src/network/LocalVault.h"
 #include "src/network/ReadStateStore.h"
@@ -80,7 +89,11 @@ AppController::AppController(
     typingController_     = new TypingController(ui, messageController, socketManager, session_, this);
     loadingController_    = new LoadingController(uiController, messageController, socketManager, session_, this);
     channelUnreadController_ = new ChannelUnreadController(ui, uiController, messageController, socketManager, session_, this);
+    readingController_ = new ReadingController(uiController->chatPage(), uiController, channelUnreadController_, session_,
+                                               [this](const QString& id) { openChannel(id); }, this);
     notificationController_ = new NotificationController(mainWindow, uiController, messageController, session_, this);
+    notifyController_       = new NotifyController(uiController->chatPage(), ui->dmConversationsView, uiController,
+                                                   readingController_, session_, this);
     presenceController_     = new PresenceController(messageController, socketManager, session_, this);
 
     dmIdentityController_ = new DmIdentityController(session_, messageController, socketManager, this);
@@ -146,6 +159,12 @@ void AppController::connectSignals() {
                         text("button.changePassword"), text("button.later"));
     });
     connect(uiController->chatPage()->noticeBar(), &NoticeBar::acted, this, [this] {
+        // A new app scale: closed and started again with it.
+        if (uiController->chatPage()->noticeBar()->key() == QLatin1String("appScale")) {
+            synapsys::theme::DisplayPrefs::instance().requestRestart();
+            return;
+        }
+
         // A reflex that paused itself: its list, which says why.
         if (uiController->chatPage()->noticeBar()->key() == QLatin1String("reflex")) {
             uiController->openServerSettingsAt(ServerSettingsPage::Section::Reflexes);
@@ -241,6 +260,10 @@ void AppController::connectSignals() {
 
         // Favourite GIFs are sealed under the same key as DM history.
         network::GifFavorites::instance().open(session_->dmAccountId(), session_->dmMasterKey());
+        network::FavouriteChannels::instance().open(session_->dmAccountId(), session_->dmMasterKey());
+        network::NotifySettings::instance().open(session_->dmAccountId(), session_->dmMasterKey());
+        network::MemberNotes::instance().open(session_->dmAccountId(), session_->dmMasterKey());
+        network::SavedMessages::instance().open(session_->dmAccountId(), session_->dmMasterKey());
     });
 
     // --- User management: straight passthrough, no branching to do ----------
@@ -398,6 +421,24 @@ void AppController::connectSignals() {
     });
 
     // Anywhere in the chat, Ctrl+K goes somewhere else by name.
+    // Ctrl + = and Ctrl + − set the app scale in steps, Ctrl + 0 back to 100 %; it applies after a restart,
+    // which the notice offers.
+    using synapsys::theme::DisplayPrefs;
+    const auto scaleBy = [this](int step) {
+        auto& prefs = DisplayPrefs::instance();
+        const int next = step == 0 ? 100 : (prefs.appScale() / DisplayPrefs::kAppScaleStep + step) * DisplayPrefs::kAppScaleStep;
+        prefs.setAppScale(next);
+        uiController->chatPage()->noticeBar()->showNotice(text("label.appScaleNotice").arg(prefs.appScale()),
+                                                          text("label.appScaleRestart"), text("button.restartNow"),
+                                                          text("button.later"), QStringLiteral("appScale"));
+    };
+    for (const auto& [keys, step] : { std::pair{ QKeySequence(Qt::CTRL | Qt::Key_Equal), 1 }, std::pair{ QKeySequence(QKeySequence::ZoomIn), 1 },
+                                      std::pair{ QKeySequence(Qt::CTRL | Qt::Key_Minus), -1 }, std::pair{ QKeySequence(Qt::CTRL | Qt::Key_0), 0 } }) {
+        auto* shortcut = new QShortcut(keys, uiController->chatPage());
+        shortcut->setContext(Qt::WindowShortcut);
+        connect(shortcut, &QShortcut::activated, this, [scaleBy, step = step] { scaleBy(step); });
+    }
+
     auto* switcher = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_K), uiController->chatPage());
     switcher->setContext(Qt::WidgetWithChildrenShortcut);
     connect(switcher, &QShortcut::activated, this, &AppController::openQuickSwitcher);
@@ -420,6 +461,8 @@ void AppController::connectSignals() {
     channelController_->connectSignals();
     typingController_->connectSignals();
     channelUnreadController_->connectSignals();
+    connect(channelUnreadController_, &ChannelUnreadController::anyUnreadChanged,
+            uiController->chatPage(), &ChatPage::setChannelsUnread);
     notificationController_->connectSignals();
     presenceController_->connectSignals();
 
@@ -430,11 +473,25 @@ void AppController::connectSignals() {
     searchController_ = new SearchController(uiController->chatPage(), uiController, messageController, socketManager,
                                              session_, channelController_, this);
     searchController_->connectSignals();
+    inboxController_ = new InboxController(uiController->chatPage(), uiController, messageController, socketManager, session_,
+                                           channelController_, notificationController_, this);
+    inboxController_->connectSignals();
 
     reactionController_ = new ReactionController(mainWindow, uiController, messageController, socketManager, session_,
                                                  dmMessageController_, prompts_, this);
     reactionController_->connectSignals();
+
+    blockController_ = new BlockController(uiController, messageController, socketManager, prompts_, this);
     threadController_->connectSignals();
+
+    savedController_ = new SavedController(uiController->chatPage(), uiController, channelController_, threadController_,
+                                           dmConversationController_, notificationController_, session_, prompts_, this);
+    savedController_->connectSignals();
+
+    forwardController_ = new ForwardController(uiController->chatPage(), uiController, channelController_, threadController_,
+                                               dmMessageController_, dmConversationController_, socketManager,
+                                               attachmentTransfer_, session_, prompts_, this);
+    forwardController_->connectSignals();
 
     channelViewersController_ = new ChannelViewersController(ui, messageController, socketManager, session_,
                                                              threadController_, this);
@@ -498,6 +555,8 @@ void AppController::connectSignals() {
 
     // The reflexes: their section's requests, and word when one pauses itself, wherever the user is.
     reflexController_ = new ReflexController(messageController, socketManager, session_, this);
+    reflexController_->setMediaUploads(attachmentTransfer_, prompts_);
+    connect(messageController, &MessageController::attachmentLimitReceived, reflexController_, &ReflexController::setMaxFileBytes);
     uiController->setReflexController(reflexController_);
     templateImportController_->setReflexController(reflexController_);
     connect(reflexController_, &ReflexController::pausedItself, this,
@@ -512,6 +571,7 @@ void AppController::connectSignals() {
     connect(uiController, &UiController::picturesNeeded, messageController, &MessageController::requestPictures);
 
     connect(searchController_, &SearchController::threadMessageRequested, threadController_, &ThreadController::openAt);
+    connect(inboxController_, &InboxController::threadMessageRequested, threadController_, &ThreadController::openAt);
 
     // Reactions in the thread go the same way as in its channel.
     auto* threadDelegate = static_cast<UiMessageDelegate*>(uiController->chatPage()->threadPanel()->view()->itemDelegate());
@@ -532,6 +592,9 @@ void AppController::connectSignals() {
     connect(uiController, &UiController::presenceChosen, presenceController_, &PresenceController::choose);
 
     composerController_->connectSignals();
+    readingController_->connectSignals(composerController_);
+    notifyController_->connectSignals();
+    connect(uiController, &UiController::shortcutsRequested, readingController_, &ReadingController::openShortcuts);
     threadComposer_->connectSignals();
 
     dmIdentityController_->connectSignals();
@@ -578,6 +641,11 @@ void AppController::disconnectFromServer() {
     synapsys::utils::AttachmentImages::instance().clear();
     synapsys::utils::AttachmentFiles::instance().clear();
     network::GifFavorites::instance().close();
+    network::FavouriteChannels::instance().close();
+    network::NotifySettings::instance().close();
+    network::MemberNotes::instance().close();
+    network::SavedMessages::instance().close();
+    network::BlockedUsers::instance().clear();
     uiController->getMessageModel()->clear();
 
     // Written out and dropped from memory before the key that seals them goes.
@@ -624,6 +692,36 @@ void AppController::onChangeProfileTriggered() {
 
     connect(page, &UserSettingsPage::disconnectRequested,
             this, &AppController::signOut);
+
+    // The blocked list by the names the member list knows; Unblock goes where every other unblock goes.
+    page->privacy()->setLookup([members = QPointer<UsersTreeModel>(uiController->getUsersTreeModel())](quint64 userId) {
+        ui::PrivacySection::Person person;
+        if (!members) return person;
+        const QModelIndex at = members->indexOfUser(userId);
+        if (!at.isValid()) return person;
+        person.shownName = at.data(UsersTreeModel::ShownNameRole).toString();
+        person.username = at.data(UsersTreeModel::UsernameRole).toString();
+        person.avatarBase64 = at.data(UsersTreeModel::AvatarBase64Role).toString();
+        return person;
+    });
+    // The muted list by the names the chat knows: a channel's, a category's, a person's.
+    page->notifications()->setNames([this](network::NotifySettings::Kind kind, const QString& id) -> QString {
+        const quint64 number = id.toULongLong();
+        if (kind == network::NotifySettings::Kind::Dm) {
+            const UsersTreeModel* members = uiController->getUsersTreeModel();
+            return members ? members->shownNameOf(number) : QString();
+        }
+        if (kind == network::NotifySettings::Kind::Category) {
+            const QStandardItemModel* channels = uiController->getChannelModel();
+            for (int row = 0; channels && row < channels->rowCount(); ++row)
+                if (channels->item(row)->data(PersistentIdRole).toString() == id) return channels->item(row)->text();
+            return QString();
+        }
+        return QStringLiteral("#") + uiController->getMessageModel()->nameForChannelId(number);
+    });
+    connect(page->privacy(), &ui::PrivacySection::unblockRequested, uiController, [this](quint64 userId) {
+        uiController->requestBlockChange(userId, false);
+    });
     connect(messageController, &MessageController::updateSuccessful,
             page, [page](const User&) { page->onUpdateSucceeded(); });
     connect(messageController, &MessageController::updateFailed,
