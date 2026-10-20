@@ -98,6 +98,13 @@ signals:
     /** @brief See MemberCardView::roleRemoveRequested(). */
     void roleRemoveRequested(quint64 userId, quint64 roleId);
 
+    /** @brief The card closed, however it was. */
+    void hidden();
+
+protected:
+    /** @brief Says so: what marked the row it opened from lets go of it. */
+    void hideEvent(QHideEvent* event) override;
+
 private:
     /** @brief The card itself. */
     MemberCardView* view_;

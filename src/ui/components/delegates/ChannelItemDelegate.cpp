@@ -1,4 +1,6 @@
 #include "ChannelItemDelegate.h"
+
+#include "src/ui/ChosenRow.h"
 #include "src/ui/Icons.h"
 #include "src/theme/DisplayPrefs.h"
 #include "src/theme/ThemeColors.h"
@@ -20,6 +22,7 @@ namespace {
     constexpr int kChannelGlyph = 16; ///< A channel's kind.
     constexpr qreal kElbowRadius = 6; ///< The turn from a channel's line into one of its threads.
     constexpr int kElbowReach = 5;    ///< How far past the turn the line runs before the thread's name.
+    constexpr qreal kThreadRowScale = 0.75; ///< A thread's row against its channel's.
     constexpr qreal kLineWidth = 1.6;
 
     /**
@@ -143,6 +146,8 @@ void ChannelItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& o
     const bool hasThreads = view_->isExpanded(threadOf) && index.model()->rowCount(threadOf) > 0;
 
     if (!isThreadRow(index)) {
+        // Chosen: the fill and the accent under it, inset as the stylesheet insets an item.
+        if (option.state & QStyle::State_Selected) synapsys::ui::paintChosenRow(painter, QRectF(option.rect).adjusted(2, 1, -2, -1));
         QStyledItemDelegate::paint(painter, option, index);
         if (!hasThreads) return;
 
@@ -192,6 +197,12 @@ void ChannelItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& o
 }
 
 QSize ChannelItemDelegate::sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const {
+    // A thread's row is three quarters of its channel's, so the two read apart at a glance.
+    if (isThreadRow(index)) {
+        QSize size = QStyledItemDelegate::sizeHint(option, index.parent());
+        size.setHeight(qRound(size.height() * kThreadRowScale));
+        return size;
+    }
     if (index.parent().isValid()) return QStyledItemDelegate::sizeHint(option, index);
     return QSize(option.rect.width(), synapsys::theme::DisplayPrefs::textPx(kCategoryHeight));
 }
@@ -204,20 +215,15 @@ void ChannelItemDelegate::paintCategory(QPainter* painter, const QStyleOptionVie
 
     painter->save();
     painter->setRenderHint(QPainter::Antialiasing, true);
-    if (chosen) {
-        const QColor fill = theme.color(option.state & QStyle::State_Active ? QStringLiteral("accent") : QStringLiteral("accent-pressed"));
-        painter->setPen(Qt::NoPen);
-        painter->setBrush(fill.isValid() ? fill : option.palette.highlight().color());
-        painter->drawRoundedRect(QRectF(option.rect).adjusted(2, 1, -2, -1), 6, 6);
-    }
+    if (chosen) synapsys::ui::paintChosenRow(painter, QRectF(option.rect).adjusted(2, 1, -2, -1));
 
     // Smaller than a channel's name and quieter, brighter when pointed at.
     QFont font = option.font;
     font.setBold(false);
     font.setWeight(QFont::DemiBold);
     font.setPixelSize(synapsys::theme::DisplayPrefs::textPx(kCategoryText));
-    const QColor ink = theme.color(chosen ? QStringLiteral("selected-text") : pointed ? QStringLiteral("text-primary")
-                                                                                   : QStringLiteral("text-muted"));
+    const QColor ink = theme.color(chosen ? QStringLiteral("text-bright") : pointed ? QStringLiteral("text-primary")
+                                                                                 : QStringLiteral("text-muted"));
     const QColor colour = ink.isValid() ? ink : option.palette.text().color();
 
     // The name, then the chevron right after it.
@@ -247,20 +253,21 @@ void ChannelItemDelegate::paintThreadPill(QPainter* painter, const QStyleOptionV
 
     painter->save();
     painter->setRenderHint(QPainter::Antialiasing, true);
-    if (chosen || pointed) {
-        const QColor fill = chosen ? theme.color(option.state & QStyle::State_Active ? QStringLiteral("accent")
-                                                                                     : QStringLiteral("accent-pressed"))
-                                   : theme.surface(QStringLiteral("hover-surface"));
+    if (chosen) {
+        synapsys::ui::paintChosenRow(painter, pill);
+    } else if (pointed) {
         painter->setPen(Qt::NoPen);
-        painter->setBrush(fill.isValid() ? fill : option.palette.highlight().color());
+        painter->setBrush(theme.surface(QStringLiteral("hover-surface")));
         painter->drawRoundedRect(pill, 6, 6);
     }
 
-    const QColor chosenText = theme.color(QStringLiteral("selected-text"));
+    const QColor chosenText = theme.color(QStringLiteral("text-bright"));
     painter->setPen(chosen ? (chosenText.isValid() ? chosenText : option.palette.highlightedText().color())
                            : option.palette.text().color());
     painter->setFont(option.font);
-    const QRectF words(lineEnd + gap, pill.top(), pill.right() - 8 - (lineEnd + gap), pill.height());
+    // Clear of the accent a chosen pill has, chosen or not, so the name never moves.
+    const qreal start = std::max(lineEnd + gap, pill.left() + synapsys::ui::kChosenBar + 5);
+    const QRectF words(start, pill.top(), pill.right() - 8 - start, pill.height());
     painter->drawText(words, Qt::AlignLeft | Qt::AlignVCenter,
                       option.fontMetrics.elidedText(index.data(Qt::DisplayRole).toString(), Qt::ElideRight, int(words.width())));
     painter->restore();
@@ -279,7 +286,10 @@ void ChannelItemDelegate::initStyleOption(QStyleOptionViewItem* option, const QM
     // A category draws its own chevron, after its name: see paintCategory().
     if (category) return;
 
-    option->icon = QIcon(typeGlyph(type, kChannelGlyph, glyphColour(*option), ratio));
+    // Chosen, the glyph is as bright as the name.
+    const QColor bright = synapsys::theme::ThemeColors::instance().color(QStringLiteral("text-bright"));
+    const QColor glyph = option->state & QStyle::State_Selected && bright.isValid() ? bright : glyphColour(*option);
+    option->icon = QIcon(typeGlyph(type, kChannelGlyph, glyph, ratio));
     option->decorationSize = QSize(kChannelGlyph, kChannelGlyph);
     option->features |= QStyleOptionViewItem::HasDecoration;
 }

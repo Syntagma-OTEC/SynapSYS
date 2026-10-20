@@ -1,4 +1,6 @@
 #include "UsersItemDelegate.h"
+#include "src/ui/components/views/UsersTreeView.h"
+#include "src/ui/ChosenRow.h"
 #include "src/theme/DisplayPrefs.h"
 #include "MemberItemDelegate.h"
 #include "PresenceAvatar.h"
@@ -56,14 +58,22 @@ void UsersItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
     background.text.clear();
     background.icon = QIcon();
 
+    // The member whose card is open is the chosen row, the accent down the edge toward the chat.
     const QWidget* host = option.widget;
-    (host ? host->style() : QApplication::style())
-        ->drawPrimitive(QStyle::PE_PanelItemViewItem, &background, painter, host);
+    const auto* view = qobject_cast<const UsersTreeView*>(host);
+    const bool chosen = view && view->chosenUserId() != 0
+                     && index.data(UsersTreeModel::UserIdRole).toULongLong() == view->chosenUserId();
+    if (chosen) {
+        synapsys::ui::paintChosenRow(painter, QRectF(rect).adjusted(2, 1, -2, -1), synapsys::ui::ChosenEdge::Right);
+    } else {
+        (host ? host->style() : QApplication::style())
+            ->drawPrimitive(QStyle::PE_PanelItemViewItem, &background, painter, host);
+    }
 
     // Someone not connected steps back, and comes forward again when pointed at.
     const auto status = static_cast<UsersTreeModel::UserStatus>(index.data(UsersTreeModel::StatusRole).toInt());
     const bool hovered = option.state & QStyle::State_MouseOver;
-    if (!UsersTreeModel::isPresent(status) && !hovered) painter->setOpacity(kOfflineOpacity);
+    if (!UsersTreeModel::isPresent(status) && !hovered && !chosen) painter->setOpacity(kOfflineOpacity);
 
     const QRect avatarRect(rect.left() + 10, rect.top() + (rect.height() - kAvatar) / 2, kAvatar, kAvatar);
     PresenceAvatar::paint(painter, avatarRect, avatarFor(index, kAvatar, option.palette), UsersTreeModel::markFor(status),

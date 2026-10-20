@@ -445,6 +445,8 @@ MemberCard* UiController::memberCard() {
         connect(memberCard_, &MemberCard::editProfileRequested, this, &UiController::editProfileActionTriggered);
         connect(memberCard_, &MemberCard::presenceChosen, this, &UiController::presenceChosen);
         connect(memberCard_, &MemberCard::blockRequested, this, &UiController::requestBlockChange);
+        auto* members = static_cast<UsersTreeView*>(ui->usrTreeView);
+        connect(memberCard_, &MemberCard::hidden, members, [members] { members->setChosenUserId(0); });
 
         connect(memberCard_, &MemberCard::roleAddRequested, this, [this](quint64 userId, quint64 roleId) {
             emit requestUserManagementAction(QStringLiteral("add_role"), QString::number(userId), QString::number(roleId));
@@ -742,6 +744,9 @@ void UiController::onImagesStored() {
 void UiController::onMemberClicked(const QModelIndex& index, const QRect& rowRect) {
     if (!session_) return;
     memberCard()->showFor(cardInfoFor(index), rowRect);
+
+    // Their row stays marked while the card is open.
+    static_cast<UsersTreeView*>(ui->usrTreeView)->setChosenUserId(index.data(UsersTreeModel::UserIdRole).toULongLong());
 }
 
 void UiController::showCardFor(quint64 userId, const QRect& anchor) {

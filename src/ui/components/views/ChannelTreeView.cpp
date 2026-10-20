@@ -23,6 +23,8 @@ ChannelTreeView::ChannelTreeView(QWidget* parent)
 {
     setRootIsDecorated(false);
     setHeaderHidden(true);
+    // The chosen row is drawn by the delegate, a fill with the accent down its edge (template.qss).
+    setProperty("chosenMark", true);
     // A category's row is shorter than a channel's: rows are measured each.
     setUniformRowHeights(false);
     setIndentation(0);
@@ -84,8 +86,20 @@ bool ChannelTreeView::isActive(const QModelIndex& index) const {
     // A string while the server has yet to give it a number ("temp-..."),
     // which converts to 0 and so is never the open one.
     const quint64 value = id.userType() == QMetaType::QString ? id.toString().toULongLong() : id.toULongLong();
-    const quint64 active = isThreadRow(index) ? activeThreadId_ : activeChannelId_;
-    return active != 0 && value == active;
+    const bool thread = isThreadRow(index);
+    const quint64 active = thread ? activeThreadId_ : activeChannelId_;
+    if (active == 0 || value != active) return false;
+
+    // A channel with one of its threads open: only the thread is the one chosen.
+    if (!thread && activeThreadId_ != 0) {
+        for (int row = 0; row < model()->rowCount(index); ++row) {
+            const QModelIndex child = model()->index(row, 0, index);
+            const QVariant childId = child.data(PersistentIdRole);
+            const quint64 threadId = childId.userType() == QMetaType::QString ? childId.toString().toULongLong() : childId.toULongLong();
+            if (threadId == activeThreadId_) return false;
+        }
+    }
+    return true;
 }
 
 void ChannelTreeView::drawRow(QPainter* painter,

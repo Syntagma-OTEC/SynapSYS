@@ -62,3 +62,8 @@ void MemberCard::showFor(const Info& info, const QRect& anchor, Placement placem
     show();
     raise();
 }
+
+void MemberCard::hideEvent(QHideEvent* event) {
+    QWidget::hideEvent(event);
+    emit hidden();
+}

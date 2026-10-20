@@ -689,6 +689,14 @@ QTreeView::item:selected:!active {
     color: @selected-text@;
 }
 
+/* The channel list marks the open channel as the settings list does its section; its delegate draws it (ChosenRow.h). */
+QTreeView[chosenMark="true"]::item:selected,
+QTreeView[chosenMark="true"]::item:selected:!active,
+QTreeView[chosenMark="true"]::item:selected:hover {
+    background-color: transparent;
+    color: @text-bright@;
+}
+
 QTreeView::branch {
     background: transparent;
     border: none;

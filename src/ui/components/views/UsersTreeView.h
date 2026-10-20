@@ -35,6 +35,15 @@ public:
      */
     void setViewers(const ChannelViewersProxy::Filter& filter);
 
+    /**
+     * @brief Marks the member whose card is open from this list, as a chosen row.
+     * @param userId The member; 0 for none.
+     */
+    void setChosenUserId(quint64 userId);
+
+    /** @return The member marked as chosen; 0 for none. */
+    quint64 chosenUserId() const { return chosenUserId_; }
+
 signals:
     /**
      * @brief The user asked to start a direct message.
@@ -73,4 +82,7 @@ private:
 
     /** @brief The roster as the open channel shows it; what the view shows. */
     ChannelViewersProxy* viewers_ = nullptr;
+
+    /** @brief The member whose card is open from here. */
+    quint64 chosenUserId_ = 0;
 };
