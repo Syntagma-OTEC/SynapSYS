@@ -216,7 +216,7 @@ namespace synapsys::model::events {
         const int step = e.repeat == Repeat::Daily ? 1 : e.repeat == Repeat::Weekly ? 7 : 14;
         qint64 k = 0;
         if (e.repeat == Repeat::Monthly) {
-            const qint64 months = qint64(nearDate.year() - firstDate.year()) * 12 + (near.month() - firstDate.month());
+            const qint64 months = qint64(nearDate.year() - firstDate.year()) * 12 + (nearDate.month() - firstDate.month());
             k = std::max<qint64>(0, months - 1);
         } else {
             k = std::max<qint64>(0, firstDate.daysTo(nearDate) / step - 1);
