@@ -34,13 +34,14 @@ namespace synapsys::utils {
      * @param myRoles Its roles.
      */
     inline PingOf pingOf(const QString& plaintext, const model::Message& message, quint64 me, const QVector<quint64>& myRoles) {
-        // A forward pings nobody: its mentions were someone else's.
-        if (me == 0 || MessageMarkup::isForward(plaintext)) return {};
-        if (MessageMarkup::replyPing(plaintext) == me) return { Ping::Reply, 0 };
-        if (MessageMarkup::mentions(plaintext, me))    return { Ping::Mention, 0 };
+        // A forward pings nobody: its mentions were someone else's. Only one the server stamped as a forward,
+        // though: words that merely begin like one ping as any message does.
+        if (me == 0 || (MessageMarkup::isForward(plaintext) && !message.forward().isEmpty())) return {};
+        const QString body = MessageMarkup::body(plaintext);
+        if (MessageMarkup::replyPing(plaintext) == me)          return { Ping::Reply, 0 };
+        if (MessageMarkup::mentionedUsers(body).contains(me))   return { Ping::Mention, 0 };
 
         // A role of ours, where the server let the author ping it.
-        const QString body = MessageMarkup::body(plaintext);
         const QVector<quint64> stamped = message.mentionRoles();
         for (quint64 role : MessageMarkup::mentionedRoles(body))
             if (stamped.contains(role) && myRoles.contains(role)) return { Ping::Role, role };

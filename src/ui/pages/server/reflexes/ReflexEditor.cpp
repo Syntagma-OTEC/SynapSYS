@@ -1,4 +1,7 @@
 #include "ReflexEditor.h"
+
+#include "ReflexMedia.h"
+#include "src/controllers/ReflexController.h"
 #include "src/theme/DisplayPrefs.h"
 
 #include "ReflexPersonaDialog.h"
@@ -103,6 +106,12 @@ ReflexEditor::ReflexEditor(synapsys::session::ClientSession* session, QWidget* p
     setObjectName(QStringLiteral("reflexEditor"));
     ctx_.session = session;
     ctx_.stepCount = [this] { return steps_ ? steps_->count() : 0; };
+    ctx_.saving = [this] { return busy_; };
+    ctx_.mediaCount = [this] {
+        int n = 0;
+        for (const rx::MediaBox* box : findChildren<rx::MediaBox*>()) n += box->count();
+        return n;
+    };
     ctx_.textFocused = [this](ReflexValueEdit* box) { lastText_ = box; };
     ctx_.changed = [this] { edited(); };
 
@@ -958,6 +967,18 @@ void ReflexEditor::buildFooter(QVBoxLayout* page) {
 
     connect(save_, &QPushButton::clicked, this, [this] {
         error_->clear();
+
+        // Pictures still on their way, or one that could not go, would be left out of what is saved: said instead.
+        const QList<rx::MediaBox*> media = findChildren<rx::MediaBox*>();
+        if (std::any_of(media.cbegin(), media.cend(), [](const rx::MediaBox* box) { return box->busy(); })) {
+            error_->setText(rx::text("error.mediaUploading"));
+            return;
+        }
+        if (std::any_of(media.cbegin(), media.cend(), [](const rx::MediaBox* box) { return box->anyFailed(); })) {
+            error_->setText(rx::text("error.mediaFailed"));
+            return;
+        }
+
         // What is sent is what counts as saved when the answer comes: typing on meanwhile is still to save.
         const auto send = [this](bool confirmEveryone) {
             busy_ = true;
@@ -979,6 +1000,10 @@ void ReflexEditor::buildFooter(QVBoxLayout* page) {
 }
 
 // --- Opening ---
+
+void ReflexEditor::setController(synapsys::controller::ReflexController* controller) {
+    ctx_.reflexes = controller;
+}
 
 void ReflexEditor::setChannels(const QVector<QPair<QString, quint64>>& post, const QVector<QPair<QString, quint64>>& chat) {
     ctx_.postChannels = post;
@@ -1476,6 +1501,9 @@ void ReflexEditor::saved(const QString& id) {
     if (pictureToSave_ == sent_.picture) pictureToSave_ = QString();
     loaded_ = sent_.snapshot;
     delete_->setVisible(true);
+
+    // What was uploaded is the reflex's now.
+    for (rx::MediaBox* box : findChildren<rx::MediaBox*>()) box->keep();
     refreshFooter();
 }
 

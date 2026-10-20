@@ -215,6 +215,7 @@ ReflexesSection::ReflexesSection(QStandardItemModel* channels, synapsys::session
 void ReflexesSection::setController(synapsys::controller::ReflexController* controller) {
     if (controller_ || !controller) return;
     controller_ = controller;
+    editor_->setController(controller);
     using synapsys::controller::ReflexController;
 
     valuesPage_ = new rx::ValuesPage(controller, tabs_);

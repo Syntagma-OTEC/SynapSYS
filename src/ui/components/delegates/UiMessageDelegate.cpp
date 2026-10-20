@@ -2678,7 +2678,7 @@ void UiMessageDelegate::paintForwardBox(QPainter* painter, const QStyleOptionVie
     const QFontMetrics fm(small);
     const int lineTop = box.top() + FWD_PAD_Y;
     const QColor muted = colors.color(QStringLiteral("text-muted"));
-    const QPixmap arrow = synapsys::ui::iconPixmap(u"fwd", FWD_ICON, muted, painter->device()->devicePixelRatioF());
+    const QPixmap arrow = synapsys::ui::iconPixmap(u"fwd", FWD_ICON, muted, painter->device() ? painter->device()->devicePixelRatioF() : 1.0);
     painter->drawPixmap(QRect(box.left() + FWD_PAD_X, lineTop + (fm.height() - FWD_ICON) / 2, FWD_ICON, FWD_ICON), arrow);
 
     const QString when = DateTimeFormat::instance().messageTimestamp(
@@ -2721,7 +2721,7 @@ void UiMessageDelegate::paintForwardBox(QPainter* painter, const QStyleOptionVie
 
 void UiMessageDelegate::paintSavedMark(QPainter* painter, const QPoint& at, int size) const {
     const QPixmap mark = synapsys::ui::iconPixmap(u"save", size, synapsys::theme::ThemeColors::instance().color(QStringLiteral("status-idle")),
-                                                  painter->device()->devicePixelRatioF());
+                                                  painter->device() ? painter->device()->devicePixelRatioF() : 1.0);
     painter->drawPixmap(QRect(at, QSize(size, size)), mark);
 }
 

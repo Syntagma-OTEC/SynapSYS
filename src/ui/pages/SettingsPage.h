@@ -26,6 +26,7 @@ class QLineEdit;
 class QPushButton;
 class QScrollArea;
 class QStackedWidget;
+class QTimer;
 class QToolButton;
 class QVBoxLayout;
 
@@ -202,6 +203,9 @@ namespace synapsys::ui {
          */
         static bool matches(const QWidget* widget, const QStringList& words);
 
+        /** @return A widget's own words as plain text: a label's, a button's, a field's placeholder, a box's title. */
+        static QString searchableText(const QWidget* widget);
+
         /** @brief A row of panes that stacks, and the width it stacks under. */
         struct StackingRow {
             QPointer<QBoxLayout> row;
@@ -248,6 +252,17 @@ namespace synapsys::ui {
 
         /** @brief The words searched for, lower case; empty when the whole list shows. */
         QStringList searchWords_;
+
+        /**
+         * @brief Each section's words, one entry per widget that has any, read once when a search starts.
+         *
+         * Typing then only compares strings, instead of walking every
+         * section's widgets again for each key; empty while nothing is searched.
+         */
+        QVector<QStringList> searchTexts_;
+
+        /** @brief Waits for a pause in the typing before searching. */
+        QTimer* searchDelay_ = nullptr;
 
         /** @brief Each section's entry in the list, by number. */
         QVector<QPushButton*> sections_;

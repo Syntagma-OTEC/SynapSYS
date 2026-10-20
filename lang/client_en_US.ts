@@ -3321,6 +3321,14 @@ Open it in your mail app?</translation>
     <context>
         <name>ComposerAttachments</name>
         <message>
+            <source>messageBox.videoUnplayable.body</source>
+            <translation>%1 can't be played, so it can't be shown.</translation>
+        </message>
+        <message>
+            <source>messageBox.notPictureOrVideo.body</source>
+            <translation>%1 isn't a picture or a video.</translation>
+        </message>
+        <message>
             <source>messageBox.attachmentRefused.title</source>
             <translation>Can't attach this</translation>
         </message>
@@ -9617,6 +9625,46 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
     </context>
     <context>
         <name>ReflexesSection</name>
+        <message>
+            <source>test.media</source>
+            <translation>Pictures and videos: %1</translation>
+        </message>
+        <message>
+            <source>error.cannotAttach</source>
+            <translation>You can't attach files yourself, so the reflex can't show pictures or videos.</translation>
+        </message>
+        <message>
+            <source>error.cannotAttachIn</source>
+            <translation>You can't attach files in %1 yourself, so the reflex can't show pictures or videos there.</translation>
+        </message>
+        <message>
+            <source>error.tooManyMedia</source>
+            <translation>A reflex shows up to %1 pictures and videos.</translation>
+        </message>
+        <message>
+            <source>error.mediaInvalid</source>
+            <translation>A picture or video is no longer there. Remove it and add it again.</translation>
+        </message>
+        <message>
+            <source>error.mediaFailed</source>
+            <translation>A picture or video could not be uploaded. Remove it, or add it again.</translation>
+        </message>
+        <message>
+            <source>error.mediaUploading</source>
+            <translation>Pictures and videos are still uploading. Save once they are done.</translation>
+        </message>
+        <message>
+            <source>messageBox.mediaFull.body</source>
+            <translation>A post shows up to %1 pictures or videos, and a reflex up to %2.</translation>
+        </message>
+        <message>
+            <source>messageBox.mediaFull.title</source>
+            <translation>No room for more</translation>
+        </message>
+        <message>
+            <source>button.addMedia</source>
+            <translation>+ Add a picture or video · up to four</translation>
+        </message>
         <message>
             <source>label.sectionIntro</source>
             <translation>Things the server does on its own: when something happens, at set times, and as commands and actions people use.</translation>

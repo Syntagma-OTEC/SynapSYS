@@ -555,6 +555,8 @@ void AppController::connectSignals() {
 
     // The reflexes: their section's requests, and word when one pauses itself, wherever the user is.
     reflexController_ = new ReflexController(messageController, socketManager, session_, this);
+    reflexController_->setMediaUploads(attachmentTransfer_, prompts_);
+    connect(messageController, &MessageController::attachmentLimitReceived, reflexController_, &ReflexController::setMaxFileBytes);
     uiController->setReflexController(reflexController_);
     templateImportController_->setReflexController(reflexController_);
     connect(reflexController_, &ReflexController::pausedItself, this,

@@ -251,11 +251,15 @@ void InboxController::onAnswer(const QJsonObject& answer) {
     const quint64 me = static_cast<quint64>(session_->user().userId());
     const QVector<quint64> roles = session_->user().roles();
     QVector<InboxPanel::Item> items;
-    for (const QJsonValue& v : answer.value("messages").toArray()) {
-        const model::Message found = model::Message::fromJsonObject(v.toObject());
+    const QJsonArray messages = answer.value("messages").toArray();
+    for (int i = 0; i < messages.size() && i < search::kPageSize; ++i) {
+        const model::Message found = model::Message::fromJsonObject(messages.at(i).toObject());
 
-        // The server leaves out the blocked and the account's own; checked again here all the same.
+        // The server leaves out the blocked, the account's own and what it cannot see; checked again here all the same.
         if (found.userId() == me || network::BlockedUsers::instance().contains(QString::number(found.userId()))) continue;
+        const auto inThread = threads_.constFind(found.channelId());
+        const quint64 place = inThread != threads_.constEnd() ? inThread->channelId : found.channelId().toULongLong();
+        if (!session_->canIn(place, model::ViewChannel)) continue;
 
         // How it pings, from its words as the notifications read them.
         const model::Message m = messageController_->decryptForDisplay(found);

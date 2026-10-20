@@ -45,6 +45,9 @@ namespace synapsys::theme {
          */
         explicit WallpaperSurface(QWidget* page, QObject* parent = nullptr);
 
+        /** @brief Stops watching every widget of the application. */
+        ~WallpaperSurface() override;
+
     protected:
         /** @brief Paints the wallpaper under the page, before the page paints itself. */
         bool eventFilter(QObject* watched, QEvent* event) override;
@@ -73,8 +76,8 @@ namespace synapsys::theme {
         /** @brief Widgets polished since the last pass, waiting to be fitted. */
         QList<QPointer<QWidget>> newcomers_;
 
-        /** @brief The page. */
-        QWidget* page_;
+        /** @brief The page; it may go first, as the chat page does at quitting. */
+        QPointer<QWidget> page_;
 
         /** @brief Widgets given an override, to take it back again. */
         QList<QPointer<QWidget>> touched_;

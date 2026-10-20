@@ -94,6 +94,8 @@ namespace synapsys::ui::reflexes {
             const QString kind = s.value("kind").toString();
             const auto quoted = [&] {
                 const QJsonArray choices = s.value("choices").toArray();
+                const int media = static_cast<int>(s.value("media").toArray().size());
+                if (choices.isEmpty() && s.value("text").toString().isEmpty() && media > 0) return text("test.media").arg(media);
                 return choices.isEmpty() ? QStringLiteral("“%1”").arg(s.value("text").toString())
                                          : text("compare.choices").arg(choices.size());
             };
@@ -453,11 +455,13 @@ namespace synapsys::ui::reflexes {
             sentence->addWidget(plain(place, "reflexTestPlace", row));
             sentence->addWidget(plain(testLineText(line, names_), "reflexWord", row, true), 1);
             words->addLayout(sentence);
-            if (line.contains("text")) {
+            if (line.contains("text") && !line.value("text").toString().isEmpty()) {
                 auto* preview = plain(line.value("text").toString(), "reflexPreview", row, true);
                 preview->setTextInteractionFlags(Qt::TextSelectableByMouse);
                 words->addWidget(preview);
             }
+            if (const int media = line.value("args").toObject().value("media").toInt(); media > 0)
+                words->addWidget(plain(text("test.media").arg(media), "reflexHint", row, true));
             h->addLayout(words, 1);
             results_->addWidget(row);
         }

@@ -619,8 +619,9 @@ const UiMessageModel::Markup& UiMessageModel::markupAt(int row) const {
     // A forward: where it came from, when that can be believed. In a channel
     // only what the server checked and stamped; in a DM the header is all
     // there is. Its mentions were someone else's and mark nobody here.
+    // Only a forward believed so: words that merely begin like one ping as any message does.
     if (!item && !forum) m.forward = forwardOf(msg, source, repliesResolveLocally_);
-    if (MessageMarkup::isForward(source)) return m;
+    if (!m.forward.isEmpty()) return m;
 
     if (ownUserId_ != 0) {
         // The server stamped whether the author could ping everyone; from

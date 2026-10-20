@@ -971,6 +971,10 @@ std::optional<QJsonObject> remapReflex(const QJsonObject& definition, const std:
         return out;
     };
 
+    // Pictures and videos never travel: their keys open files on this server only. A post that said nothing else
+    // would say nothing at all, so such a reflex stays behind too.
+    bool emptied = false;
+
     // Everything the definition holds, at any depth: "role", "roles" and a dropdown's "who", "channel" and "channels",
     // and every text.
     std::function<QJsonValue(const QJsonValue&)> walk = [&](const QJsonValue& v) -> QJsonValue {
@@ -983,7 +987,13 @@ std::optional<QJsonObject> remapReflex(const QJsonObject& definition, const std:
         if (!v.isObject()) return v;
         QJsonObject out;
         const QJsonObject o = v.toObject();
+        if (o.contains(QLatin1String("media"))) {
+            const bool words = !o.value(QLatin1String("text")).toString().trimmed().isEmpty()
+                            || o.contains(QLatin1String("choices")) || o.value(QLatin1String("style")) == QLatin1String("card");
+            emptied = emptied || !words;
+        }
         for (auto it = o.begin(); it != o.end(); ++it) {
+            if (it.key() == QLatin1String("media")) continue;
             if (it.key() == QLatin1String("role") && it->isString()) out[it.key()] = role(it->toString());
             else if ((it.key() == QLatin1String("roles") || it.key() == QLatin1String("who")) && it->isArray()) out[it.key()] = list(*it, role);
             else if (it.key() == QLatin1String("channel") && it->isString()) out[it.key()] = channel(it->toString());
@@ -993,7 +1003,7 @@ std::optional<QJsonObject> remapReflex(const QJsonObject& definition, const std:
         return out;
     };
     const QJsonObject out = walk(definition).toObject();
-    if (widened) return std::nullopt;
+    if (widened || emptied) return std::nullopt;
     return out;
 }
 

@@ -10,6 +10,7 @@
 #include "src/utils/AvatarCache.h"
 #include "src/utils/DateTimeFormat.h"
 
+#include <QTimer>
 #include <QButtonGroup>
 #include <QDateTime>
 #include <QGroupBox>
@@ -78,10 +79,15 @@ PrivacySection::PrivacySection(QWidget* parent) : QWidget(parent), shownLimit_(k
     search_->setMaxLength(64);
     search_->setMaximumWidth(320);
     blocked->addWidget(search_);
-    connect(search_, &QLineEdit::textChanged, this, [this] {
+    // Looked up once typing pauses, not for every key.
+    auto* searchDelay = new QTimer(this);
+    searchDelay->setSingleShot(true);
+    searchDelay->setInterval(120);
+    connect(searchDelay, &QTimer::timeout, this, [this] {
         shownLimit_ = kPage;
         rebuildList();
     });
+    connect(search_, &QLineEdit::textChanged, searchDelay, qOverload<>(&QTimer::start));
 
     rows_ = new QWidget(blockedGroup_);
     rows_->setObjectName(QStringLiteral("blockedRows"));

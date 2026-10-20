@@ -8,6 +8,7 @@
 
 #include "Forward.h"
 
+#include <QSet>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QJsonDocument>
@@ -52,6 +53,15 @@ namespace synapsys::model {
          * reflex(), whose name and picture the server sends with the message.
          */
         static constexpr quint64 kReflexAuthorId = 3;
+
+        /** @brief Most role mentions read of one message: no server has more roles. */
+        static constexpr int kMaxReadMentionRoles = 250;
+
+        /** @brief Most kinds of reaction read of one message. */
+        static constexpr int kMaxReadReactionKinds = 100;
+
+        /** @brief Most people read for one reaction; far past any real one. */
+        static constexpr int kMaxReadReactors = 10000;
 
         /** @brief Constructs an empty message. */
         Message() {}
@@ -393,9 +403,16 @@ namespace synapsys::model {
             msg.deleted_ = obj["deleted"].toBool(false);
             msg.mentionEveryone_ = obj["mentionEveryone"].toBool(false);
 
+            // Each id once, through a set, and no more than a server has
+            // roles: a list as long as a frame allows, compared each with
+            // all before it, would hang every login that loads the message.
+            QSet<quint64> seenRoles;
             for (const QJsonValue& v : obj["mentionRoles"].toArray()) {
+                if (msg.mentionRoles_.size() >= kMaxReadMentionRoles) break;
                 const quint64 id = v.toString().toULongLong();
-                if (id != 0 && !msg.mentionRoles_.contains(id)) msg.mentionRoles_.append(id);
+                if (id == 0 || seenRoles.contains(id)) continue;
+                seenRoles.insert(id);
+                msg.mentionRoles_.append(id);
             }
 
             if (obj.contains("editedAt"))
@@ -410,7 +427,7 @@ namespace synapsys::model {
 
             // A poll's or a form's state; a forum post's (model/Forum.h).
             if (obj["card"].isObject() && (msg.kind_ == QLatin1String("poll") || msg.kind_ == QLatin1String("form")
-                                           || msg.kind_ == QLatin1String("forum")))
+                                           || msg.kind_ == QLatin1String("forum") || msg.kind_ == QLatin1String("rcard")))
                 msg.card_ = obj["card"].toObject();
             if (const quint64 thread = obj["threadId"].toString().toULongLong(); thread != 0)
                 msg.threadId_ = QString::number(thread);
@@ -434,12 +451,18 @@ namespace synapsys::model {
                 }
             }
 
+            // The same for reactions: each user once, through a set, and caps.
             for (const QJsonValue& v : obj["reactions"].toArray()) {
+                if (msg.reactions_.size() >= kMaxReadReactionKinds) break;
                 Reaction r;
                 r.key = v.toObject()["key"].toString();
+                QSet<quint64> seenUsers;
                 for (const QJsonValue& u : v.toObject()["users"].toArray()) {
+                    if (r.users.size() >= kMaxReadReactors) break;
                     const quint64 id = u.toString().toULongLong();
-                    if (id != 0 && !r.users.contains(id)) r.users.append(id);
+                    if (id == 0 || seenUsers.contains(id)) continue;
+                    seenUsers.insert(id);
+                    r.users.append(id);
                 }
                 if (!r.key.isEmpty() && !r.users.isEmpty()) msg.reactions_.append(r);
             }

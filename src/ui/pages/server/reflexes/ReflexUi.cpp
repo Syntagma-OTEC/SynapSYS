@@ -1,5 +1,7 @@
 #include "ReflexUi.h"
 
+#include "ReflexMedia.h"
+
 #include "src/model/Role.h"
 #include "src/theme/ThemeColors.h"
 #include "src/ui/Icons.h"
@@ -275,8 +277,13 @@ namespace synapsys::ui::reflexes {
         if (error == QLatin1String("CHANNEL_NOT_FOUND")) return text("error.channelNotFound");
         if (error == QLatin1String("ROLE_NOT_FOUND")) return text("error.roleNotFound");
         if (error == QLatin1String("CANNOT_GRANT")) return text("error.cannotGrant").arg(names.role ? names.role(role) : QString());
+        if (error == QLatin1String("FORBIDDEN") && details.value("permission").toString() == QLatin1String("attach_files"))
+            return channel != 0 ? text("error.cannotAttachIn").arg(names.channel ? names.channel(channel) : QString())
+                                : text("error.cannotAttach");
         if (error == QLatin1String("FORBIDDEN") && channel != 0)
             return text("error.cannotPost").arg(names.channel ? names.channel(channel) : QString());
+        if (error == QLatin1String("MEDIA_INVALID") || error == QLatin1String("INVALID_MEDIA")) return text("error.mediaInvalid");
+        if (error == QLatin1String("TOO_MANY_MEDIA")) return text("error.tooManyMedia").arg(kMaxMediaPerReflex);
         if (error == QLatin1String("FORBIDDEN")) return text("error.forbidden");
         if (error == QLatin1String("PERSONA_INVALID") || error == QLatin1String("INVALID_PERSONA")) return text("error.personaInvalid");
         if (error == QLatin1String("PERSONA_TAKEN")) return text("error.personaTaken");

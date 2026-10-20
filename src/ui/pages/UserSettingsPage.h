@@ -130,6 +130,9 @@ signals:
     void disconnectRequested();
 
 protected:
+    /** @brief Asks first when the profile has changes not saved; leaving anyway drops them. */
+    bool canClose() override;
+
     /** @brief Re-reads every string after a language switch, made here or anywhere. */
     void retranslate() override;
 

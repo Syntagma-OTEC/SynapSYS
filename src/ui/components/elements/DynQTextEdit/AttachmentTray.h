@@ -59,6 +59,16 @@ public:
     /** @return Whether there is anything in it. */
     bool isEmpty() const { return items_.isEmpty(); }
 
+    /**
+     * @brief Where the first tile starts, for a tray that lines up with something beside it rather than a composer's edge.
+     * @param left From the left edge.
+     * @param top From the top edge.
+     */
+    void setInsets(int left, int top);
+
+    /** @return The height its tiles and their names take, with its insets. */
+    int contentHeight() const;
+
 signals:
     /**
      * @brief An image's remove button was clicked.
@@ -80,5 +90,7 @@ private:
 
     QVector<Item> items_;
     QString status_;
+    int left_;
+    int top_;
     QPoint hover_{-1, -1};
 };

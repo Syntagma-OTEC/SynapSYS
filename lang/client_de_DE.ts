@@ -3321,6 +3321,14 @@ In deiner E-Mail-App öffnen?</translation>
     <context>
         <name>ComposerAttachments</name>
         <message>
+            <source>messageBox.videoUnplayable.body</source>
+            <translation>%1 lässt sich nicht abspielen und kann deshalb nicht gezeigt werden.</translation>
+        </message>
+        <message>
+            <source>messageBox.notPictureOrVideo.body</source>
+            <translation>%1 ist weder ein Bild noch ein Video.</translation>
+        </message>
+        <message>
             <source>messageBox.attachmentRefused.title</source>
             <translation>Kann nicht angehängt werden</translation>
         </message>
@@ -9617,6 +9625,46 @@ In deiner E-Mail-App öffnen?</translation>
     </context>
     <context>
         <name>ReflexesSection</name>
+        <message>
+            <source>test.media</source>
+            <translation>Bilder und Videos: %1</translation>
+        </message>
+        <message>
+            <source>error.cannotAttach</source>
+            <translation>Du kannst selbst keine Dateien anhängen, also kann der Reflex auch keine Bilder oder Videos zeigen.</translation>
+        </message>
+        <message>
+            <source>error.cannotAttachIn</source>
+            <translation>Du kannst selbst keine Dateien in %1 anhängen, also kann der Reflex dort auch keine Bilder oder Videos zeigen.</translation>
+        </message>
+        <message>
+            <source>error.tooManyMedia</source>
+            <translation>Ein Reflex zeigt bis zu %1 Bilder und Videos.</translation>
+        </message>
+        <message>
+            <source>error.mediaInvalid</source>
+            <translation>Ein Bild oder Video ist nicht mehr da. Entferne es und füge es erneut hinzu.</translation>
+        </message>
+        <message>
+            <source>error.mediaFailed</source>
+            <translation>Ein Bild oder Video konnte nicht hochgeladen werden. Entferne es oder füge es erneut hinzu.</translation>
+        </message>
+        <message>
+            <source>error.mediaUploading</source>
+            <translation>Bilder und Videos werden noch hochgeladen. Speichere, sobald sie fertig sind.</translation>
+        </message>
+        <message>
+            <source>messageBox.mediaFull.body</source>
+            <translation>Ein Beitrag zeigt bis zu %1 Bilder oder Videos, ein Reflex bis zu %2.</translation>
+        </message>
+        <message>
+            <source>messageBox.mediaFull.title</source>
+            <translation>Kein Platz mehr</translation>
+        </message>
+        <message>
+            <source>button.addMedia</source>
+            <translation>+ Bild oder Video hinzufügen · bis zu vier</translation>
+        </message>
         <message>
             <source>label.sectionIntro</source>
             <translation>Was der Server von selbst tut: wenn etwas passiert, zu festen Zeiten und als Befehle und Aktionen, die man nutzt.</translation>

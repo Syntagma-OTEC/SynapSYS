@@ -1,6 +1,6 @@
 /**
  * @file ReflexLook.h
- * @brief How a reflex's post looks beyond its words: plain or as a card, and the buttons under it.
+ * @brief How a reflex's post looks beyond its words: its pictures and videos, plain or as a card, and the buttons under it.
  * @author SashexSRB
  *
  * A card has a title, labelled fields and a footer, all with values, a
@@ -28,6 +28,8 @@ class ReflexValueEdit;
 
 namespace synapsys::ui::reflexes {
 
+    class MediaBox;
+
     /**
      * @class LookEditor
      * @brief Under a post's or a reply's words: its style, a card's parts, and its buttons.
@@ -51,6 +53,9 @@ namespace synapsys::ui::reflexes {
 
         ReflexValueEdit* firstBox() const;
         void refreshContext();
+
+        /** @return Its pictures and videos. */
+        MediaBox* media() const { return media_; }
 
     signals:
         void changed();
@@ -82,6 +87,8 @@ namespace synapsys::ui::reflexes {
         int depth_ = 0;
         bool buttonsAllowed_ = true;
 
+        MediaBox* media_ = nullptr;
+        QWidget* adds_ = nullptr;      ///< The links that add pictures, a dropdown and buttons.
         QPushButton* plain_ = nullptr;
         QPushButton* card_ = nullptr;
         QWidget* cardBox_ = nullptr;

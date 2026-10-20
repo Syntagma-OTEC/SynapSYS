@@ -166,8 +166,19 @@ SettingsPage::SettingsPage(const QString& key, Scope scope, QWidget* parent)
     search_->setClearButtonEnabled(true);
     search_->setFixedHeight(kSearchHeight);
     search_->addAction(synapsys::ui::themedIcon(u"search"), QLineEdit::LeadingPosition);
-    connect(search_, &QLineEdit::textChanged, this, &SettingsPage::filterSections);
-    connect(search_, &QLineEdit::returnPressed, this, &SettingsPage::openFirstFound);
+    searchDelay_ = new QTimer(this);
+    searchDelay_->setSingleShot(true);
+    searchDelay_->setInterval(120);
+    connect(searchDelay_, &QTimer::timeout, this, [this] { filterSections(search_->text()); });
+    connect(search_, &QLineEdit::textChanged, searchDelay_, qOverload<>(&QTimer::start));
+    connect(search_, &QLineEdit::returnPressed, this, [this] {
+        // Enter finds what is typed now, not what was typed before the pause.
+        if (searchDelay_->isActive()) {
+            searchDelay_->stop();
+            filterSections(search_->text());
+        }
+        openFirstFound();
+    });
     retranslateSearch();
 
     auto* side = new QWidget;
@@ -354,20 +365,28 @@ void SettingsPage::setSectionColumn(int section) {
 }
 
 void SettingsPage::retranslateSearch() {
+    searchTexts_.clear();
     search_->setPlaceholderText(QCoreApplication::translate("SettingsPage", "placeholder.searchSettings"));
     search_->setAccessibleName(search_->placeholderText());
 }
 
-bool SettingsPage::matches(const QWidget* widget, const QStringList& words) {
+QString SettingsPage::searchableText(const QWidget* widget) {
     QString text;
     if (const auto* label = qobject_cast<const QLabel*>(widget)) text = label->text();
     else if (const auto* button = qobject_cast<const QAbstractButton*>(widget)) text = button->text();
     else if (const auto* field = qobject_cast<const QLineEdit*>(widget)) text = field->placeholderText();
     else if (const auto* box = qobject_cast<const QGroupBox*>(widget)) text = box->title();
+
+    // Rich text counts by its words, not its markup.
+    if (text.contains(QLatin1Char('<'))) text = QTextDocumentFragment::fromHtml(text).toPlainText();
+    return text;
+}
+
+bool SettingsPage::matches(const QWidget* widget, const QStringList& words) {
+    const QString text = searchableText(widget);
     if (text.isEmpty()) return false;
 
-    // Every word somewhere in it, in any case; rich text counts by its words, not its markup.
-    if (text.contains(QLatin1Char('<'))) text = QTextDocumentFragment::fromHtml(text).toPlainText();
+    // Every word somewhere in it, in any case.
     for (const QString& word : words) {
         if (!text.contains(word, Qt::CaseInsensitive)) return false;
     }
@@ -377,14 +396,30 @@ bool SettingsPage::matches(const QWidget* widget, const QStringList& words) {
 void SettingsPage::filterSections(const QString& text) {
     searchWords_ = text.simplified().split(QLatin1Char(' '), Qt::SkipEmptyParts);
 
+    // Every section's words, read once per search rather than once per key.
+    if (searchWords_.isEmpty()) {
+        searchTexts_.clear();
+    } else if (searchTexts_.size() != sections_.size()) {
+        searchTexts_.clear();
+        for (int section = 0; section < sections_.size(); ++section) {
+            QStringList texts{ searchableText(sections_[section]) };
+            for (const QWidget* part : stack_->widget(section)->findChildren<QWidget*>())
+                if (QString words = searchableText(part); !words.isEmpty()) texts.append(words);
+            searchTexts_.append(texts);
+        }
+    }
+
     // A section is found by its name or by anything shown in it, as a setting's name or hint.
+    const auto holdsEvery = [this](const QString& words) {
+        return std::all_of(searchWords_.cbegin(), searchWords_.cend(),
+                           [&](const QString& word) { return words.contains(word, Qt::CaseInsensitive); });
+    };
     QVector<bool> headingUsed(headings_.size(), false);
     for (int section = 0; section < sections_.size(); ++section) {
         bool found = listed_[section];
         if (found && !searchWords_.isEmpty()) {
-            found = matches(sections_[section], searchWords_);
-            const auto parts = stack_->widget(section)->findChildren<QWidget*>();
-            for (int i = 0; !found && i < parts.size(); ++i) found = matches(parts[i], searchWords_);
+            const QStringList& texts = searchTexts_[section];
+            found = std::any_of(texts.cbegin(), texts.cend(), holdsEvery);
         }
 
         sections_[section]->setVisible(found);

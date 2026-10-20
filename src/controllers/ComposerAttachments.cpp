@@ -83,31 +83,30 @@ namespace {
         QFile f(path);
         return f.open(QIODevice::ReadOnly) ? f.read(64) : QByteArray();
     }
+}
 
-    /** @brief A video's tray tile: its poster with a play mark on it. */
-    QPixmap withPlayMark(const QPixmap& poster) {
-        QPixmap out = poster;
-        QPainter p(&out);
-        p.setRenderHint(QPainter::Antialiasing, true);
+QPixmap ComposerAttachments::withPlayMark(const QPixmap& poster) {
+    QPixmap out = poster;
+    QPainter p(&out);
+    p.setRenderHint(QPainter::Antialiasing, true);
 
-        const QSizeF size = out.deviceIndependentSize();
-        const QPointF centre(size.width() / 2, size.height() / 2);
-        const qreal r = std::min(size.width(), size.height()) * 0.22;
+    const QSizeF size = out.deviceIndependentSize();
+    const QPointF centre(size.width() / 2, size.height() / 2);
+    const qreal r = std::min(size.width(), size.height()) * 0.22;
 
-        p.setPen(Qt::NoPen);
-        p.setBrush(QColor(0, 0, 0, 150));
-        p.drawEllipse(centre, r, r);
+    p.setPen(Qt::NoPen);
+    p.setBrush(QColor(0, 0, 0, 150));
+    p.drawEllipse(centre, r, r);
 
-        QPainterPath triangle;
-        triangle.moveTo(centre + QPointF(-r * 0.3, -r * 0.45));
-        triangle.lineTo(centre + QPointF(r * 0.5, 0));
-        triangle.lineTo(centre + QPointF(-r * 0.3, r * 0.45));
-        triangle.closeSubpath();
-        p.setBrush(Qt::white);
-        p.drawPath(triangle);
+    QPainterPath triangle;
+    triangle.moveTo(centre + QPointF(-r * 0.3, -r * 0.45));
+    triangle.lineTo(centre + QPointF(r * 0.5, 0));
+    triangle.lineTo(centre + QPointF(-r * 0.3, r * 0.45));
+    triangle.closeSubpath();
+    p.setBrush(Qt::white);
+    p.drawPath(triangle);
 
-        return out;
-    }
+    return out;
 }
 
 ComposerAttachments::ComposerAttachments(DynQTextEdit* editor, network::AttachmentTransfer* transfer,
@@ -170,12 +169,21 @@ void ComposerAttachments::addFiles(const QStringList& paths, const QString& dmPe
 
         // An image small enough to prepare is shown as one; a larger one, or
         // one that cannot be made small enough, goes as a file after all.
-        if (info.size() <= ImagePrep::kMaxSourceBytes && !ImagePrep::sniff(head(path)).isEmpty()) {
+        const bool image = !ImagePrep::sniff(head(path)).isEmpty();
+        if (info.size() <= ImagePrep::kMaxSourceBytes && image) {
             QFile f(path);
             if (f.open(QIODevice::ReadOnly)) {
                 add(f.readAll(), info.fileName(), dmPeerId, path);
                 continue;
             }
+        }
+
+        // Where only pictures and videos are shown, nothing goes as a file.
+        if (picturesAndVideosOnly_ && !looksLikeVideo(path)) {
+            if (prompts_)
+                prompts_->warn(say("messageBox.attachmentRefused.title"),
+                               image ? refusal(ImagePrep::Error::TooLarge, info.fileName()) : say("messageBox.notPictureOrVideo.body").arg(info.fileName()));
+            continue;
         }
 
         addFile(path, dmPeerId, looksLikeVideo(path));
@@ -188,8 +196,9 @@ void ComposerAttachments::addData(const QByteArray& bytes, const QString& name, 
 
 void ComposerAttachments::add(const QByteArray& bytes, const QString& name, const QString& dmPeerId,
                               const QString& sourcePath, Kind kind, const QString& videoKey) {
-    if (items_.size() >= kMaxPerMessage) {
-        if (prompts_ && kind != Kind::Poster)
+    // A poster's place was kept when its video came.
+    if (kind != Kind::Poster && slotsUsed() + 1 > kMaxPerMessage) {
+        if (prompts_)
             prompts_->warn(say("messageBox.attachmentRefused.title"), say("messageBox.attachmentTooMany.body").arg(kMaxPerMessage));
         return;
     }
@@ -242,7 +251,7 @@ void ComposerAttachments::add(const QByteArray& bytes, const QString& name, cons
             if (kind == Kind::Poster) {
                 // A video without a poster is still a video.
                 if (Item* video = byKey(videoKey)) video->posterKey.clear();
-            } else if (tooBig && !source.isEmpty()) {
+            } else if (tooBig && !source.isEmpty() && !picturesAndVideosOnly_) {
                 addFile(source, dm, false);
             } else if (prompts_) {
                 prompts_->warn(say("messageBox.attachmentRefused.title"), refusal(prepared.image.error, name));
@@ -290,7 +299,7 @@ void ComposerAttachments::addFile(const QString& path, const QString& dmPeerId, 
     const QFileInfo info(path);
 
     // A video takes two places, for its poster.
-    if (items_.size() + (video ? 2 : 1) > kMaxPerMessage) {
+    if (slotsUsed() + (video ? 2 : 1) > kMaxPerMessage) {
         if (prompts_) prompts_->warn(say("messageBox.attachmentRefused.title"), say("messageBox.attachmentTooMany.body").arg(kMaxPerMessage));
         return;
     }
@@ -373,7 +382,13 @@ void ComposerAttachments::probeVideo(const QString& key, const QString& path) {
         if (!item) return;
 
         if (!result.ok) {
-            // Nothing here could play it, so nobody's player is offered it: a file, then.
+            // Nothing here could play it, so nobody's player is offered it: a file, then, where files go.
+            if (picturesAndVideosOnly_) {
+                const QString name = item->name;
+                remove(key);
+                if (prompts_) prompts_->warn(say("messageBox.attachmentRefused.title"), say("messageBox.videoUnplayable.body").arg(name));
+                return;
+            }
             item->kind = Kind::File;
             item->fileInfo.kind = FileAttachment::Kind::File;
             refreshTray();
@@ -515,9 +530,51 @@ void ComposerAttachments::setWaitingText(const QString& text) {
     refreshTray();
 }
 
+QVector<ComposerAttachments::Ready> ComposerAttachments::readyInOrder() const {
+    QVector<Ready> out;
+    for (const Item& item : items_) {
+        if (item.state != State::Ready) continue;
+        if (item.kind == Kind::Image) {
+            Ready r;
+            r.image = item.attachment;
+            out.append(r);
+        } else if (item.kind == Kind::Video) {
+            Ready r;
+            r.video = true;
+            r.file = item.fileInfo;
+            r.file.posterId.clear();
+            for (const Item& p : items_)
+                if (p.key == item.posterKey && p.state == State::Ready) {
+                    r.poster = p.attachment;
+                    r.file.posterId = p.attachment.id;
+                }
+            out.append(r);
+        }
+    }
+    return out;
+}
+
+int ComposerAttachments::slotsUsed() const {
+    // A video holds its poster's place from the start, whether the poster is made yet or not.
+    int used = 0;
+    for (const Item& i : items_) used += i.kind == Kind::Video ? 2 : i.kind == Kind::Poster ? 0 : 1;
+    return used;
+}
+
+int ComposerAttachments::shownCount() const {
+    return static_cast<int>(std::count_if(items_.cbegin(), items_.cend(), [](const Item& i) { return i.kind != Kind::Poster; }));
+}
+
 void ComposerAttachments::refreshTray() {
+    emit trayChanged();
     if (!editor_) return;
 
+    editor_->attachmentTray()->setItems(trayItems());
+    editor_->attachmentTray()->setStatus(items_.isEmpty() ? QString() : waitingText_);
+    editor_->refreshAttachmentTray();
+}
+
+QVector<AttachmentTray::Item> ComposerAttachments::trayItems() const {
     QVector<AttachmentTray::Item> shown;
     for (const Item& item : items_) {
         if (item.kind == Kind::Poster) continue;   // shown as its video's tile
@@ -545,10 +602,7 @@ void ComposerAttachments::refreshTray() {
 
         shown.append(t);
     }
-
-    editor_->attachmentTray()->setItems(shown);
-    editor_->attachmentTray()->setStatus(items_.isEmpty() ? QString() : waitingText_);
-    editor_->refreshAttachmentTray();
+    return shown;
 }
 
 }

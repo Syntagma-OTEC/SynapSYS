@@ -319,7 +319,7 @@ void InvitesSection::addInvite(const QString& code, const QDateTime& expires) {
     codeLabel->setFont(monospace());
     codeLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
 
-    auto* info = new QLabel(row);
+    auto* info = synapsys::ui::plainLabel(new QLabel(row));
     info->setObjectName("settingsRowHint");
     info->setWordWrap(true);
 

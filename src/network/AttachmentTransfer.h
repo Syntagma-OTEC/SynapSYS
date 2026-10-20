@@ -217,6 +217,9 @@ namespace synapsys::network {
          */
         bool takeChunk(Fetch& f, int index, const QByteArray& data);
 
+        /** @brief Starts what is queued on the next pass of the event loop. */
+        void startSoon();
+
         void startUploads();
         void pumpUpload(const QString& ref);
         void startFetches();

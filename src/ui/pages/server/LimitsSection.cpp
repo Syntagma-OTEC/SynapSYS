@@ -2,6 +2,7 @@
 #include "src/ui/PlainText.h"
 #include "src/ui/pages/SettingsCard.h"
 
+#include <utility>
 #include <QLabel>
 #include <QSet>
 #include <QSpinBox>
@@ -89,6 +90,7 @@ void LimitsSection::onSettings(const QJsonObject& settings) {
         saved_.insert(name, value);
         if (untouched && !pending_.contains(name)) box->setValue(value);
     }
+    if (std::exchange(settleOnNextAnswer_, false)) pending_.clear();
     refreshDirty();
 }
 
@@ -103,6 +105,7 @@ void LimitsSection::rebuild(const QJsonObject& settings) {
     boxes_.clear();
     saved_.clear();
     pending_.clear();
+    settleOnNextAnswer_ = false;
 
     for (const QString& name : knownNames(settings)) {
         const QJsonObject s = settings.value(name).toObject();
@@ -158,8 +161,11 @@ bool LimitsSection::hasUnsavedChanges() const {
 }
 
 void LimitsSection::onRefused(const QString& error) {
-    // What was sent and refused stays in its field, to change or discard.
-    pending_.clear();
+    // A refusal does not say which setting it was for, and others of the same save may still be on their way: the
+    // settings are asked for again, answered after all of them, and what was sent is settled by that answer.
+    // What was refused stays in its field, to change or discard.
+    settleOnNextAnswer_ = true;
+    emit requestSettings();
     setStatus(error);
     refreshDirty();
 }

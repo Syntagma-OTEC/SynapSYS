@@ -99,4 +99,7 @@ private:
     QHash<QString, QSpinBox*> boxes_;
     QHash<QString, int> saved_;
     QHash<QString, int> pending_;
+
+    /** @brief A refusal came: the next settings answer, asked for after it, settles everything sent. */
+    bool settleOnNextAnswer_ = false;
 };

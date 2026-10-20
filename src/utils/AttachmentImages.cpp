@@ -173,7 +173,7 @@ QString AttachmentImages::pathFor(const QString& id, bool dm) const {
     return root + QStringLiteral("cache/") + id;
 }
 
-AttachmentImages::Frame AttachmentImages::frameFor(const Attachment& a, const QSize& size, bool dm) {
+AttachmentImages::Frame AttachmentImages::frameFor(const Attachment& a, const QSize& size, bool dm, bool still) {
     Frame frame;
     if (a.id.isEmpty() || size.isEmpty()) return frame;
 
@@ -184,8 +184,8 @@ AttachmentImages::Frame AttachmentImages::frameFor(const Attachment& a, const QS
     }
     if (dm) dmIds_.insert(a.id);
 
-    // With reduce motion on, the first frame, unless what draws it is under the pointer.
-    const bool frozen = synapsys::theme::DisplayPrefs::frozen();
+    // With reduce motion on, the first frame, unless what draws it is under the pointer; a thumbnail's always.
+    const bool frozen = still || synapsys::theme::DisplayPrefs::frozen();
     if (auto it = movies_.find(a.id); !frozen && it != movies_.end()) {
         it->lastShownMs = QDateTime::currentMSecsSinceEpoch();
         if (it->size != size) {

@@ -17,6 +17,8 @@
  * create. See ServerFixture.
  */
 
+#include <QRandomGenerator>
+#include <climits>
 #include <QtTest>
 #include "src/model/Events.h"
 #include "src/model/Forward.h"
@@ -6605,6 +6607,73 @@ private slots:
         QCOMPARE(f.status, 0);
     }
 
+    // --- The Phase 12 frames under hostile input: blocks, the inbox, forwards ---
+
+    void newFramesSurviveHostileInput() {
+        REQUIRE_SERVER();
+
+        // Seeded, so a failure can be run again: SYNAPSYS_FUZZ_SEED and SYNAPSYS_FUZZ_ROUNDS.
+        const quint32 seed = qEnvironmentVariableIsSet("SYNAPSYS_FUZZ_SEED") ? qEnvironmentVariableIntValue("SYNAPSYS_FUZZ_SEED") : 1212;
+        const int rounds = qEnvironmentVariableIsSet("SYNAPSYS_FUZZ_ROUNDS") ? qEnvironmentVariableIntValue("SYNAPSYS_FUZZ_ROUNDS") : 150;
+        QRandomGenerator random(seed);
+
+        // Any JSON value, of any type and size, nested a few levels.
+        std::function<QJsonValue(int)> value = [&](int depth) -> QJsonValue {
+            switch (random.bounded(depth > 3 ? 6 : 8)) {
+                case 0: return QJsonValue();
+                case 1: return random.bounded(2) == 0;
+                case 2: {
+                    static const qint64 edges[] = { 0, -1, 1, INT_MAX, INT_MIN, std::numeric_limits<qint64>::max(), -999999999999LL };
+                    return double(edges[random.bounded(7)]);
+                }
+                case 3: return random.generateDouble() * 1e18 - 5e17;
+                case 4: return QString(random.bounded(2) ? random.bounded(20000) : random.bounded(40), QChar(0x20 + random.bounded(0x2000)));
+                case 5: return QString::number(random.generate64());
+                case 6: {
+                    QJsonArray list;
+                    for (int i = random.bounded(60); i > 0; --i) list.append(value(depth + 1));
+                    return list;
+                }
+                default: {
+                    QJsonObject object;
+                    for (int i = random.bounded(6); i > 0; --i) object[QString::number(random.bounded(5))] = value(depth + 1);
+                    if (random.bounded(2)) object["messageId"] = value(depth + 1);
+                    return object;
+                }
+            }
+        };
+        static const char* keys[] = { "userId", "blocked", "requestId", "pings", "skipChannelIds", "olderThan", "channelId",
+                                      "forward", "content", "messageId", "attachments", "query", "limit", "x" };
+
+        ProtocolClient a;
+        Frame f;
+        QVERIFY(login(a, userA_, passA_, &f));
+        a.collect(400); a.forget();
+
+        // Each new way in, over and over, with whatever: never more than an error back.
+        for (const quint32 magic : { quint32(MAGIC_BLOCK_SET), quint32(MAGIC_INBOX), quint32(MAGIC_CHAT_SEND) }) {
+            for (int round = 0; round < rounds; ++round) {
+                QJsonObject body;
+                for (int i = random.bounded(8); i > 0; --i) body[QLatin1String(keys[random.bounded(14)])] = value(0);
+
+                // Past a frame's limit the test client itself refuses to send it; the server never sees those.
+                if (QJsonDocument(body).toJson(QJsonDocument::Compact).size() > 4 * 1024 * 1024) continue;
+                a.send(magic, body);
+                if (round % 10 == 9) a.collect(30);
+            }
+            a.collect(300);
+            a.forget();
+        }
+
+        // The server is still there and still right: a new session logs in and is answered.
+        ProtocolClient b;
+        QVERIFY(login(b, userB_, passB_, &f));
+        b.collect(300); b.forget();
+        b.send(MAGIC_BLOCK_SET, { {"userId", "123456789"}, {"blocked", false} });
+        QVERIFY(b.await(MAGIC_BLOCK_SET_RESPONSE, &f));
+        QCOMPARE(f.status, 0);
+    }
+
     // --- MAGIC_DM_MAILBOX_PREF_UPDATE, and offline delivery through the mailbox ---
 
     void mailboxHoldsAMessageForAnOfflineUser() {
@@ -10850,6 +10919,90 @@ private slots:
 
         QVERIFY(channelBatch(owner, { QJsonObject{ {"type", "delete_category"}, {"id", category} } }, &f));
         dropRoles(owner, { newcomer });
+    }
+
+    void reflexPicturesAreTheReflexsAndGoWhereItsPostsGo() {
+        REQUIRE_SERVER();
+        using namespace synapsys::model;
+        if (ownerPass_.isEmpty()) QSKIP("owner case did not run");
+
+        ProtocolClient owner;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        owner.collect(300); owner.forget();
+        ReflexesGone gone{ *this, owner };
+
+        QString category;
+        uint32_t key = 0;
+        const QString room = makeKeyedRoom(owner, QStringLiteral("gallery-room"), &category, &key);
+        QVERIFY(!room.isEmpty() && key != 0);
+
+        // A member who sees the room and manages nothing, with an upload of their own.
+        QString mName, mPass, mId, error;
+        QVERIFY(registerThrowaway(QStringLiteral("viewer"), &mName, &mPass, &mId));
+        ProtocolClient member;
+        QVERIFY(loginAs(member, mName, mPass));
+        const QString theirs = uploadBlob(member, randomBlob(3000), QString(), &error);
+        QVERIFY2(!theirs.isEmpty(), qPrintable(error));
+
+        // The owner's picture: uploaded, sent nowhere.
+        const QByteArray blob = randomBlob(5000);
+        const QString picture = uploadBlob(owner, blob, QString(), &error);
+        QVERIFY2(!picture.isEmpty(), qPrintable(error));
+        const QString sealKey(43, QLatin1Char('k'));
+        const auto showing = [&](const QString& id) {
+            QJsonObject d = greeting(QStringLiteral("Gallery"), room, QString());
+            QJsonArray steps = d["steps"].toArray();
+            QJsonObject post = steps[0].toObject();
+            post["media"] = QJsonArray{ QJsonObject{ {"kind", "image"}, {"id", id}, {"key", sealKey}, {"type", "png"},
+                                                     {"w", 64}, {"h", 48}, {"bytes", 4000}, {"name", "wave.png"} } };
+            steps[0] = post;
+            d["steps"] = steps;
+            return d;
+        };
+
+        // Somebody else's upload is not the saver's to show.
+        QJsonObject answer = saveReflex(owner, showing(theirs));
+        QCOMPARE(answer.value("error").toString(), QStringLiteral("MEDIA_INVALID"));
+
+        // Its own: taken by the reflex, still nobody else's to fetch until a post shows it.
+        answer = saveReflex(owner, showing(picture));
+        const QString id = answer.value("id").toString();
+        QVERIFY2(!id.isEmpty(), qPrintable(answer.value("error").toString() + " " + answer.value("where").toString()));
+        QVERIFY(fetchBlob(member, picture, &error).isEmpty());
+        QCOMPARE(error, QStringLiteral("NOT_FOUND"));
+
+        // Let go of by its uploader, as a closed editor does, it stays: it is the reflex's now. No message can take it.
+        owner.send(MAGIC_ATTACH_RELEASE, { {"attachmentId", picture} });
+        QCOMPARE(fetchBlob(owner, picture, &error), blob);
+        QCOMPARE(saveReflex(owner, showing(picture), false).value("error").toString(), QStringLiteral("MEDIA_INVALID"));
+
+        // A member joins: the post names the picture as a message does, and whoever sees the room may fetch it.
+        owner.forget();
+        QString gName, gPass, gId;
+        QVERIFY(registerThrowaway(QStringLiteral("pictured"), &gName, &gPass, &gId));
+        const QJsonObject post = reflexPostIn(owner, room, 5000);
+        QVERIFY2(!post.isEmpty(), "the welcome was never posted");
+        const QString shown = QString::fromStdString(NCCrypt(key).msgDecrypt(post.value("content").toString().toStdString()));
+        QCOMPARE(shown, QStringLiteral("<img:%1:%2:png:64x48:4000:wave.png>").arg(picture, sealKey));
+        QCOMPARE(fetchBlob(member, picture, &error), blob);
+
+        // Saved without it, then deleted: its post still shows it.
+        answer = saveReflex(owner, greeting(QStringLiteral("Gallery"), room, QStringLiteral("Hello")), true, id);
+        QVERIFY2(answer.value("error").toString().isEmpty(), qPrintable(answer.value("error").toString()));
+        quint8 status = 0;
+        reflexAsk(owner, MAGIC_REFLEX_DELETE, MAGIC_REFLEX_DELETE_RESPONSE, { {"id", id} }, &status);
+        QCOMPARE(status, quint8(0));
+        QCOMPARE(fetchBlob(member, picture, &error), blob);
+
+        // The post deleted, nothing keeps it: gone, for its uploader too.
+        owner.send(MAGIC_MSG_DELETE, { {"messageId", post.value("id").toString()}, {"channelId", room} });
+        QVERIFY2(QTest::qWaitFor([&] {
+            QString why;
+            return fetchBlob(owner, picture, &why).isEmpty() && why == QLatin1String("NOT_FOUND");
+        }, 5000), "the picture outlived everything that showed it");
+
+        QVERIFY(channelBatch(owner, { QJsonObject{ {"type", "delete_category"}, {"id", category} } }, &f));
     }
 
     void reflexesPauseForTheirSaverAndIgnoreEachOther() {

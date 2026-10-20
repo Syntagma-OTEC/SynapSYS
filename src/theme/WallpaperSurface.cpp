@@ -41,7 +41,7 @@ WallpaperSurface::WallpaperSurface(QWidget* page, QObject* parent)
         const auto& wallpaper = Wallpaper::instance();
         const int shown = wallpaper.enabled() ? wallpaper.opacity() : -1;
         if (shown != styledFor_) pending_->start();
-        else page_->update();
+        else if (page_) page_->update();
     });
     connect(&ThemeColors::instance(), &ThemeColors::changed, pending_, [this] {
         styledFor_ = kNotStyled;
@@ -50,7 +50,13 @@ WallpaperSurface::WallpaperSurface(QWidget* page, QObject* parent)
     pending_->start();
 }
 
+WallpaperSurface::~WallpaperSurface() {
+    if (qApp) qApp->removeEventFilter(this);
+}
+
 bool WallpaperSurface::eventFilter(QObject* watched, QEvent* event) {
+    if (!page_) return false;
+
     if (event->type() == QEvent::Polish && styledFor_ >= 0) {
         // Fitted on the next pass of the event loop, once its own sheet and properties have settled.
         auto* widget = qobject_cast<QWidget*>(watched);
@@ -72,7 +78,7 @@ bool WallpaperSurface::eventFilter(QObject* watched, QEvent* event) {
 
 void WallpaperSurface::fitNewcomers() {
     const QList<QPointer<QWidget>> fresh = std::exchange(newcomers_, {});
-    if (styledFor_ < 0) return;
+    if (styledFor_ < 0 || !page_) return;
 
     const QColor pageColour = ThemeColors::instance().color(QStringLiteral("bg-base"));
     const int alpha = qRound(255 * Wallpaper::instance().opacity() / 100.0);
@@ -82,6 +88,7 @@ void WallpaperSurface::fitNewcomers() {
 }
 
 void WallpaperSurface::restyle() {
+    if (!page_) return;
     clearOverrides();
     if (Wallpaper::instance().enabled()) applyOverrides();
     styledFor_ = Wallpaper::instance().enabled() ? Wallpaper::instance().opacity() : -1;

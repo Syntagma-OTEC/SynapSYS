@@ -1276,6 +1276,18 @@ void UserSettingsPage::refreshProfileDirty() {
     profileBar_->setDirty(dirty);
 }
 
+bool UserSettingsPage::canClose() {
+    if (!profileBar_ || !profileBar_->isDirty()) return true;
+
+    // The same question the server settings ask; leaving drops the changes, so the next close goes through.
+    synapsys::ui::askToConfirm(this, QCoreApplication::translate("ServerSettingsPage", "messageBox.unsavedChanges.title"),
+                               QCoreApplication::translate("ServerSettingsPage", "messageBox.unsavedChanges.body"), [this] {
+        discardProfile();
+        requestClose();
+    });
+    return false;
+}
+
 void UserSettingsPage::discardProfile() {
     // Everything back as it was last saved, the card beside it too.
     displayNameEdit_->setText(profileBaseline_.displayName);

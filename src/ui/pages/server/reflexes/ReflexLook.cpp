@@ -1,5 +1,6 @@
 #include "ReflexLook.h"
 
+#include "ReflexMedia.h"
 #include "ReflexValueEdit.h"
 #include "src/session/ClientSession.h"
 #include "src/ui/components/elements/FlowLayout/FlowLayout.h"
@@ -46,6 +47,10 @@ namespace synapsys::ui::reflexes {
         v->setContentsMargins(0, 0, 0, 0);
         v->setSpacing(6);
         const auto changed = [this] { emit this->changed(); };
+
+        // Its pictures and videos first, as the post shows them above its words.
+        media_ = new MediaBox(ctx_, step.value("media").toArray(), this);
+        v->addWidget(media_);
 
         // Plain or a card, as one switch in two halves.
         QWidget* line = sentence(this);
@@ -140,14 +145,17 @@ namespace synapsys::ui::reflexes {
         bv->addLayout(buttonRows_);
         for (const QJsonValue& b : step.value("buttons").toArray()) addButton(b.toObject());
 
-        // Side by side, or one under the other in a narrow step.
-        auto* adds = new FlowRow(buttonsBox_, 16);
+        // Side by side, or one under the other in a narrow step; pictures can be added where buttons cannot.
+        auto* adds = new FlowRow(this, 16);
         adds->setObjectName(QStringLiteral("reflexAdds"));
+        adds_ = adds;
         addMenu_ = linkButton(text("button.addDropdown"), adds);
         addButton_ = linkButton(text("button.addButton"), adds);
+        media_->addLink()->setParent(adds);
+        adds->addWidget(media_->addLink());
+        media_->updateLink();
         adds->addWidget(addMenu_);
         adds->addWidget(addButton_);
-        bv->addWidget(adds);
         connect(addMenu_, &QPushButton::clicked, this, [this] {
             addMenu(QJsonObject{ {"multiple", false} });
             refresh();
@@ -159,6 +167,11 @@ namespace synapsys::ui::reflexes {
             emit this->changed();
         });
         v->addWidget(buttonsBox_);
+        v->addWidget(adds);
+        connect(media_, &MediaBox::changed, this, [this] {
+            refresh();
+            emit this->changed();
+        });
 
         (step.value("style").toString() == QLatin1String("card") ? card_ : plain_)->setChecked(true);
         connect(group, &QButtonGroup::idClicked, this, [this] {
@@ -329,6 +342,7 @@ namespace synapsys::ui::reflexes {
         connect(remove, &QToolButton::clicked, this, [this, box] {
             for (int i = 0; i < buttons_.size(); ++i)
                 if (buttons_[i].box == box) buttons_.removeAt(i);
+            discardMedia(box);
             box->hide();
             box->deleteLater();
             refresh();
@@ -455,9 +469,10 @@ namespace synapsys::ui::reflexes {
     void LookEditor::refresh() {
         cardBox_->setVisible(card_->isChecked());
         addField_->setVisible(fields_.size() < kMaxFields);
-        buttonsBox_->setVisible(buttonsAllowed_);
+        buttonsBox_->setVisible(buttonsAllowed_ && (menuBox_ || !buttons_.isEmpty()));
         addButton_->setVisible(buttonsAllowed_ && buttons_.size() < kMaxButtons);
         addMenu_->setVisible(buttonsAllowed_ && !menuBox_);
+        adds_->setVisible(!addButton_->isHidden() || !addMenu_->isHidden() || !media_->addLink()->isHidden());
     }
 
     void LookEditor::setButtonsAllowed(bool allowed) {
@@ -466,6 +481,7 @@ namespace synapsys::ui::reflexes {
     }
 
     void LookEditor::write(QJsonObject& step) const {
+        media_->write(step);
         if (card_->isChecked()) {
             step["style"] = QStringLiteral("card");
             const QString title = title_->templateText();

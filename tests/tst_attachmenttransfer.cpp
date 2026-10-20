@@ -37,6 +37,8 @@ class TestAttachmentTransfer : public QObject {
     static constexpr int kChunk = 256 * 1024;
 
     QVector<Sent> take(quint32 magic) {
+        // Uploads begin on the next pass of the event loop.
+        QCoreApplication::processEvents();
         QVector<Sent> out, rest;
         for (const Sent& s : g_sent) (s.magic == magic ? out : rest).append(s);
         g_sent = rest;
@@ -389,9 +391,12 @@ private slots:
         QCOMPARE(upFailed[0][1].toString(), QStringLiteral("DISCONNECTED"));
         QCOMPARE(fetchFailed.size(), 1);
 
+        // Refused at once for want of a connection, it says so only once its ref is the caller's.
         g_connected = false;
-        t.upload(blobOf(10));
-        QCOMPARE(upFailed.size(), 2);
+        const QString ref = t.upload(blobOf(10));
+        QCOMPARE(upFailed.size(), 1);
+        QVERIFY(QTest::qWaitFor([&] { return upFailed.size() == 2; }, 1000));
+        QCOMPARE(upFailed[1][0].toString(), ref);
     }
 };
 

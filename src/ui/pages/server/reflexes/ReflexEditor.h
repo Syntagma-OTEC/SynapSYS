@@ -38,6 +38,7 @@ class ToggleSwitch;
 
 class FlowRow;
 
+namespace synapsys::controller { class ReflexController; }
 namespace synapsys::session { class ClientSession; }
 
 class ReflexEditor : public QWidget {
@@ -58,6 +59,9 @@ public:
 
     /** @brief How channels, roles and members are named. */
     void setNames(const synapsys::ui::reflexes::Names& names) { ctx_.names = names; }
+
+    /** @brief Where a post's pictures and videos are uploaded; without it, none are offered. */
+    void setController(synapsys::controller::ReflexController* controller);
 
     /** @brief The saved values steps and messages can use. */
     void setSavedValues(const QVector<synapsys::ui::reflexes::SavedValueInfo>& values) { ctx_.saved = values; }

@@ -1,4 +1,6 @@
 #include "ReflexParts.h"
+
+#include "ReflexMedia.h"
 #include "src/theme/DisplayPrefs.h"
 
 #include "ReflexLook.h"
@@ -1191,6 +1193,7 @@ namespace synapsys::ui::reflexes {
 
     void StepList::setSteps(const QJsonArray& steps) {
         for (StepCard* card : cards_) {
+            discardMedia(card);
             card->hide();
             card->deleteLater();
         }
@@ -1331,6 +1334,7 @@ namespace synapsys::ui::reflexes {
         // Last thing done: the card asking is the one going.
         QMetaObject::invokeMethod(this, [this, gone = QPointer<StepCard>(card)] {
             if (!gone || !cards_.removeOne(gone.data())) return;
+            discardMedia(gone);
             layout_->removeWidget(gone);
             gone->hide();
             gone->deleteLater();

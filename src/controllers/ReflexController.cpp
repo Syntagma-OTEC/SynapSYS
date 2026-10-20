@@ -1,6 +1,7 @@
 #include "ReflexController.h"
 
 #include "src/controllers/MessageController.h"
+#include "src/network/AttachmentTransfer.h"
 #include "src/network/SecureProtocol.h"
 #include "src/network/SocketManager.h"
 #include "src/session/ClientSession.h"
@@ -70,6 +71,15 @@ void ReflexController::setEnabled(const QString& id, bool enabled, bool confirmE
 
 void ReflexController::setPausedAll(bool paused) {
     send(MAGIC_REFLEX_PAUSE_ALL, QJsonObject{ {"paused", paused} });
+}
+
+synapsys::network::AttachmentTransfer* ReflexController::attachmentTransfer() const {
+    return transfer_;
+}
+
+void ReflexController::setMediaUploads(synapsys::network::AttachmentTransfer* transfer, synapsys::ui::IUserPrompts* prompts) {
+    transfer_ = transfer;
+    prompts_ = prompts;
 }
 
 QJsonArray ReflexController::commands(quint64 channelId) {

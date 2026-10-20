@@ -30,6 +30,7 @@ class QVBoxLayout;
 class ReflexValueEdit;
 class RolePicker;
 
+namespace synapsys::controller { class ReflexController; }
 namespace synapsys::session { class ClientSession; }
 
 namespace synapsys::ui::reflexes {
@@ -53,7 +54,10 @@ namespace synapsys::ui::reflexes {
         bool again = false;                              ///< That button may be pressed again: nothing under it decides the post.
         int formQuestions = -1;                          ///< Questions of the forms it asks with, the most; -1 for none.
 
+        QPointer<synapsys::controller::ReflexController> reflexes;   ///< Where a post's pictures go; null offers none.
         std::function<int()> stepCount;                  ///< Every step there is, nested ones too.
+        std::function<int()> mediaCount;                 ///< Pictures and videos in every step, those uploading too.
+        std::function<bool()> saving;                    ///< Whether a save is on its way to the server.
         std::function<void(ReflexValueEdit*)> textFocused;
         std::function<void()> changed;                   ///< Anything changed: the footer and the error follow.
     };

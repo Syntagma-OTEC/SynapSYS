@@ -354,7 +354,8 @@ void UiController::setupUiComponents() {
 
     // An optional wallpaper behind the chat, and hand-painted colours that
     // follow the theme (and the panels' opacity) whenever either changes.
-    new synapsys::theme::WallpaperSurface(chatPage_, this);
+    // It goes with the page it paints, and stops watching the application then.
+    new synapsys::theme::WallpaperSurface(chatPage_, chatPage_);
 
     stackedWidget->addWidget(loginPage_);
     stackedWidget->addWidget(chatPage_);
