@@ -10,7 +10,9 @@
 #include "src/ui/components/elements/PasswordChecklist/PasswordChecklist.h"
 #include "src/ui/pages/login/LoginFields.h"
 #include "src/ui/components/dialogs/ImageCropDialog.h"
+#include "src/ui/components/dialogs/CodePasswordDialog.h"
 #include "src/ui/components/dialogs/DeleteAccountDialog.h"
+#include "src/ui/components/dialogs/OwnCodeDialog.h"
 #include "src/ui/pages/Overlay.h"
 #include "src/ui/pages/OverlayMessages.h"
 #include "src/session/ClientSession.h"
@@ -28,6 +30,7 @@
 #include "src/i18n/TranslationManager.h"
 
 #include <QApplication>
+#include <memory>
 #include <QClipboard>
 #include <QIcon>
 #include <QPainter>
@@ -236,8 +239,23 @@ UserSettingsPage::UserSettingsPage(const User& user, SocketManager& socketManage
     fitPasswordRules();
 
     // Whether direct messages wait for you while you are away belongs with who can reach you.
-    auto* privacyLayout = qobject_cast<QBoxLayout*>(privacy_->layout());
-    if (privacyLayout) privacyLayout->insertWidget(0, dmCard_);
+    privacy_->insertCard(dmCard_);
+
+    // The account's Apoptosis Code, as the server last said, and the ways to change it.
+    privacy_->setApoptosis(socketManager.apoptosisState(), socketManager.apoptosisArmed());
+    connect(&socketManager, &SocketManager::apoptosisStateChanged, this, [this](const QJsonObject& state) {
+        privacy_->setApoptosis(state, this->socketManager.apoptosisArmed());
+    });
+    connect(privacy_, &synapsys::ui::PrivacySection::ownCodeRequested, this, &UserSettingsPage::chooseOwnApoptosisCode);
+    connect(privacy_, &synapsys::ui::PrivacySection::newCodeRequested, this, [this] {
+        CodePasswordDialog dialog(CodePasswordDialog::Change::NewCode, this->socketManager, this);
+        if (dialog.exec() == QDialog::Accepted)
+            showNotice(this, QMessageBox::Information, tr("label.apoptosisSetTitle"), tr("label.apoptosisSetBody"));
+    });
+    connect(privacy_, &synapsys::ui::PrivacySection::removeExtraRequested, this, [this] {
+        CodePasswordDialog dialog(CodePasswordDialog::Change::RemoveExtra, this->socketManager, this);
+        dialog.exec();
+    });
     refreshIntros();
 
 
@@ -1038,6 +1056,20 @@ void UserSettingsPage::onSavePasswordButtonClicked() {
         socketManager.sendUpdateProfile(QString::number(currentUser.userId()), "", hashes.at(0), hashes.at(1), "", "");
         emit passwordChangeSubmitted(oldSecret, newSecret);
     });
+}
+
+void UserSettingsPage::chooseOwnApoptosisCode() {
+    OwnCodeDialog dialog(currentUser.username(), this);
+    if (dialog.exec() != QDialog::Accepted) return;
+
+    // Answered once: the notice says how it went.
+    auto answered = std::make_shared<QMetaObject::Connection>();
+    *answered = connect(&socketManager, &SocketManager::apoptosisAnswered, this, [this, answered](bool ok, const QString& error) {
+        disconnect(*answered);
+        if (ok) showNotice(this, QMessageBox::Information, tr("label.apoptosisSetTitle"), tr("label.apoptosisSetBody"));
+        else showNotice(this, QMessageBox::Warning, tr("label.apoptosisFailedTitle"), error);
+    });
+    socketManager.sendApoptosisSet(dialog.password(), dialog.code(), true);
 }
 
 void UserSettingsPage::onRegenerateBackupCodesClicked() {

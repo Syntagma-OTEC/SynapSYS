@@ -1,15 +1,17 @@
 /**
  * @file PrivacySection.h
- * @brief User Settings › Privacy: the people this account blocked, and how their messages show.
+ * @brief User Settings › Privacy: the account's Apoptosis Code, the people it blocked, and how their messages show.
  * @author SashexSRB
  */
 #pragma once
 
+#include <QJsonObject>
 #include <QWidget>
 
 #include <functional>
 
 class QButtonGroup;
+class QFrame;
 class QGroupBox;
 class QLabel;
 class QLineEdit;
@@ -18,6 +20,7 @@ class QVBoxLayout;
 
 namespace synapsys::ui {
     class SettingsCard;
+    class SettingsRow;
 
     /**
      * @class PrivacySection
@@ -48,9 +51,28 @@ namespace synapsys::ui {
         /** @brief Says everything again in the current language. */
         void retranslate();
 
+        /**
+         * @brief Shows the account's Apoptosis Code as the server last said, and whether the server arms it.
+         * @param state {state, own, usedMs}; see SocketManager::apoptosisState().
+         * @param armed Whether this server's codes are armed.
+         */
+        void setApoptosis(const QJsonObject& state, bool armed);
+
+        /** @brief Puts a card after the Apoptosis Code's, before the blocked list. */
+        void insertCard(QWidget* card);
+
     signals:
         /** @brief Unblock was clicked on a row. */
         void unblockRequested(quint64 userId);
+
+        /** @brief "Choose…": the holder wants a code of their own. */
+        void ownCodeRequested();
+
+        /** @brief "Get a new code": a new generated one. */
+        void newCodeRequested();
+
+        /** @brief "Remove" on the extra sign-in a used code left. */
+        void removeExtraRequested();
 
     private:
         /** @brief Lists the blocked people the search matches, the first page of them. */
@@ -59,8 +81,25 @@ namespace synapsys::ui {
         /** @brief Adds one row to the list. */
         void addRow(quint64 userId, const Person& person, qint64 blockedAtMs);
 
+        /** @brief The Apoptosis Code's rows, for the state last set. */
+        void refreshApoptosis();
+
         Lookup lookup_;
         int shownLimit_;
+
+        QJsonObject apoptosis_;
+        bool armed_ = false;
+        QFrame* apoptosisAdvice_ = nullptr;
+        QLabel* apoptosisAdviceText_ = nullptr;
+        SettingsCard* apoptosisGroup_ = nullptr;
+        QLabel* armedChip_ = nullptr;
+        SettingsRow* armedRow_ = nullptr;
+        SettingsRow* ownRow_ = nullptr;
+        SettingsRow* newRow_ = nullptr;
+        SettingsRow* extraRow_ = nullptr;
+        QPushButton* chooseOwn_ = nullptr;
+        QPushButton* getNew_ = nullptr;
+        QPushButton* removeExtra_ = nullptr;
 
         SettingsCard* blockedGroup_ = nullptr;
         QLabel* blockedNote_ = nullptr;

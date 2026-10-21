@@ -282,6 +282,55 @@ namespace synapsys::network {
         bool apoptosisArmed() const { return apoptosisArmed_; }
 
         /**
+         * @brief The signed-in account's Apoptosis Code, as the server last said.
+         *
+         * {state: "code", "extra" or "none", own, usedMs}; empty before a login.
+         */
+        QJsonObject apoptosisState() const { return apoptosisState_; }
+
+        /**
+         * @brief Whether a credential is held for setting the account's first code.
+         *
+         * Held from a password login to an account with no code, or from the
+         * owner's first password, until the code is set; see sendApoptosisSet().
+         */
+        bool holdsApoptosisCredential() const { return !apoptosisCredential_.isEmpty(); }
+
+        /** @brief Holds @p credential for setting the account's first code, as a new password's. */
+        void holdApoptosisCredential(const QString& credential);
+
+        /**
+         * @brief Keeps a new account's Apoptosis Code for its first sign-in.
+         *
+         * Registration shows the code after the account is made, before
+         * anyone has signed in to it, so the code goes with the first login
+         * by password under the same name on this server. Only its
+         * credential is kept, in memory: closed before then, the app asks
+         * for a code again at that sign-in.
+         *
+         * @param code The code, generated or chosen.
+         * @param own Whether it was chosen.
+         */
+        void holdFirstLoginCode(const QString& code, bool own);
+
+        /**
+         * @brief Sets the signed-in account's Apoptosis Code.
+         *
+         * Both credentials are derived here, on a worker; answered by apoptosisAnswered().
+         *
+         * @param password The password as typed, or empty for the credential held; see holdsApoptosisCredential().
+         * @param code The code, as typed or generated.
+         * @param own Whether it was chosen.
+         */
+        void sendApoptosisSet(const QString& password, const QString& code, bool own);
+
+        /**
+         * @brief Removes the extra sign-in a used code left; answered by apoptosisAnswered().
+         * @param password The password as typed.
+         */
+        void sendApoptosisRemove(const QString& password);
+
+        /**
          * @brief Sends a backup-code recovery request.
          *
          * The server is sent the code's verifier, not the code.
@@ -675,6 +724,32 @@ namespace synapsys::network {
          * @param apoptosisArmed Whether its Apoptosis Codes are armed.
          */
         void serverDetailsUpdated(const QString& serverId, bool apoptosisArmed);
+
+        /** @brief The signed-in account's Apoptosis Code changed, or was read at login; see apoptosisState(). */
+        void apoptosisStateChanged(const QJsonObject& state);
+
+        /**
+         * @brief This device is to erase what it keeps for an account, before anything of it opens.
+         *
+         * The login just made was with the account's Apoptosis Code, or the
+         * account was erased from another device since this one last saw it.
+         * Emitted while the login's answer is still being read: whoever
+         * handles it erases there and then, and the login goes on as a
+         * first one on a new device.
+         *
+         * @param accountId The account.
+         * @param userId Its user id on this server.
+         * @param serverTag This server, as LocalVault names it.
+         * @param username The name the login was made with.
+         */
+        void accountErasureDue(const QString& accountId, quint64 userId, const QString& serverTag, const QString& username);
+
+        /**
+         * @brief A request about the Apoptosis Code was answered.
+         * @param ok Whether it was done.
+         * @param error What went wrong, translated; empty when ok.
+         */
+        void apoptosisAnswered(bool ok, const QString& error);
 
         /**
          * @brief The server reported how many one-time prekeys are left.
@@ -1136,6 +1211,31 @@ namespace synapsys::network {
 
         /** @brief Whether the server said its Apoptosis Codes are armed, in this connection's handshake. */
         bool apoptosisArmed_ = false;
+
+        /** @brief See apoptosisState(). */
+        QJsonObject apoptosisState_;
+
+        /** @brief See holdsApoptosisCredential(). */
+        QString apoptosisCredential_;
+
+        /** @brief The salt and name of the account just registered, for holdFirstLoginCode(). */
+        QString registeredSalt_;
+        QString registeredUsername_;
+        QString pendingRegisterSalt_;
+
+        /** @brief A new account's first code, for its first login by password; see holdFirstLoginCode(). */
+        struct FirstLoginCode {
+            QByteArray server;   ///< The server's identity key.
+            QString username;    ///< Case-folded.
+            QString credential;  ///< The code's login credential.
+            bool own = false;
+        } firstLoginCode_;
+
+        /**
+         * @brief Reads the code's state, and whether to erase this device's copy, from a login's answer.
+         * @param login The answer, already known to be a success for the expected account.
+         */
+        void onLoginApoptosis(const QJsonObject& login);
 
         /** @brief The connection is a Probe: a server that cannot be reached is not worth a warning. */
         bool quietProbe_ = false;

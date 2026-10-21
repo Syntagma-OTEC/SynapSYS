@@ -24,6 +24,7 @@ class QFrame;
 class QLabel;
 class QScrollArea;
 class QToolButton;
+class ApoptosisStep;
 class RecoveryStep;
 class RegisterForm;
 
@@ -81,7 +82,7 @@ public:
     void showRecoveryStep(const QString& username, const QString& accountId,
                           const QStringList& backupCodes, const QStringList& mnemonic);
 
-    /** @brief Whether the recovery step is up, holding the page until Next. */
+    /** @brief Whether the recovery step or the code step is up, holding the page until they are done. */
     bool recoveryStepShown() const { return stepShown_; }
 
     /**
@@ -99,6 +100,13 @@ signals:
 
     /** @brief The recovery step was finished with Next. */
     void recoveryStepFinished();
+
+    /**
+     * @brief The code step was finished, after the recovery step: the new account's Apoptosis Code.
+     * @param code The code, generated or the holder's own; for its first sign-in.
+     * @param own Whether it is the holder's own.
+     */
+    void apoptosisStepFinished(const QString& code, bool own);
 
 public slots:
     /**
@@ -182,6 +190,7 @@ private:
     int codesState_ = -1;
 
     RecoveryStep* step_ = nullptr;
+    ApoptosisStep* codeStep_ = nullptr;
     bool stepShown_ = false;
     bool busy_ = false;
     QString stepUsername_;

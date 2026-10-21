@@ -719,6 +719,323 @@ private slots:
         QVERIFY2(odd.serverOutput().contains("SYNAPSYS_APOPTOSIS must be on or off"), qPrintable(odd.serverOutput()));
     }
 
+    // ---- Apoptosis Codes (13c) --------------------------------------------
+
+    /** @brief The owner of a fixture of its own, signed in with a password it chose; empty on failure. */
+    QString bootOwnerOf(ServerFixture& fixture, ProtocolClient& owner) {
+        static const QRegularExpression pattern(QStringLiteral("one-time password: ([A-Z2-7-]+)"));
+        // The console writes it once it is up, a moment after the port opens.
+        QRegularExpressionMatch m = pattern.match(fixture.operatorSecrets());
+        for (int i = 0; i < 100 && !m.hasMatch(); ++i) {
+            QTest::qWait(100);
+            m = pattern.match(fixture.operatorSecrets());
+        }
+        QString why;
+        if (!m.hasMatch() || !owner.open(fixture.port(), &why)) {
+            qWarning() << "owner boot: no one-time password or no connection" << why;
+            return {};
+        }
+
+        const QString salt = loginSaltOf(owner, QStringLiteral("admin"));
+        const QString credential = synapsys::auth::loginCredential(m.captured(1), salt, owner.serverIdentityKey());
+        owner.send(MAGIC_LOGIN, { {"username", QStringLiteral("admin")}, {"password", credential} });
+        Frame f;
+        if (!owner.await(MAGIC_LOGIN_RESPONSE, &f) || f.status != 0) {
+            qWarning() << "owner boot: login refused" << f.payload;
+            return {};
+        }
+        owner.collect(300); owner.forget();
+
+        const QString chosen = sha256Hex(QStringLiteral("owner-of-an-armed-server"));
+        owner.send(MAGIC_UPDATE, { {"current", credential}, {"new", chosen} });
+        if (!owner.await(MAGIC_UPDATE_RESPONSE, &f) || f.status != 0) {
+            qWarning() << "owner boot: password not set" << f.payload;
+            return {};
+        }
+        owner.collect(300); owner.forget();
+        return chosen;
+    }
+
+    /** @brief Logs in on a new connection to @p port and answers with the login's reply. */
+    static bool loginOn(quint16 port, ProtocolClient& c, const QString& name, const QString& credential, Frame* out,
+                        const QJsonObject& extra = {}) {
+        QString why;
+        if (!c.open(port, &why)) return false;
+        QJsonObject request{ {"username", name}, {"password", credential} };
+        for (auto it = extra.begin(); it != extra.end(); ++it) request.insert(it.key(), it.value());
+        c.send(MAGIC_LOGIN, request);
+        return c.await(MAGIC_LOGIN_RESPONSE, out);
+    }
+
+    /** @brief The top-level keys of a login reply. */
+    static QStringList keysOf(const Frame& f) {
+        QStringList keys = f.payload.keys();
+        keys.sort();
+        return keys;
+    }
+
+    void everyLoginSaysWhereTheCodeStands() {
+        REQUIRE_SERVER();
+
+        // A new account whose first sign-in brings the code chosen while it was being made.
+        ProtocolClient c;
+        QString why;
+        QVERIFY2(c.open(server_.port(), &why), qPrintable(why));
+        const QString name = QStringLiteral("coded%1").arg(QDateTime::currentMSecsSinceEpoch() % 100000);
+        const QString pass = sha256Hex(name + "-password");
+        const QString code = sha256Hex(name + "-code");
+        c.send(MAGIC_REGISTER, registration(name, pass, server_.inviteCode(30)));
+        Frame f;
+        QVERIFY(c.await(MAGIC_REGISTER_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+        c.close();
+
+        // Without the code: none yet, and still none for a code equal to the password.
+        ProtocolClient first;
+        QVERIFY(loginOn(server_.port(), first, name, pass, &f, { {"apoptosis", pass} }));
+        QCOMPARE(f.status, quint8(0));
+        QCOMPARE(f.payload.value("apoptosis").toObject().value("state").toString(), QStringLiteral("none"));
+        QCOMPARE(f.payload.value("localPurge").toInt(-1), 0);
+        QCOMPARE(f.payload.value("wipeMark").toString().size(), 32);
+        const QString mark = f.payload.value("wipeMark").toString();
+        first.close();
+
+        ProtocolClient second;
+        QVERIFY(loginOn(server_.port(), second, name, pass, &f, { {"apoptosis", code}, {"apoptosisOwn", true} }));
+        QCOMPARE(f.status, quint8(0));
+        QJsonObject state = f.payload.value("apoptosis").toObject();
+        QCOMPARE(state.value("state").toString(), QStringLiteral("code"));
+        QVERIFY(state.value("own").toBool());
+        QCOMPARE(f.payload.value("wipeMark").toString(), mark);
+        second.collect(300); second.forget();
+
+        // A first code only goes into an empty slot.
+        ProtocolClient third;
+        QVERIFY(loginOn(server_.port(), third, name, pass, &f, { {"apoptosis", sha256Hex("another")}, {"apoptosisOwn", false} }));
+        QVERIFY(f.payload.value("apoptosis").toObject().value("own").toBool());
+        third.close();
+
+        // Off on this server: the code is a wrong password, and erases nothing.
+        ProtocolClient typed;
+        QVERIFY(loginOn(server_.port(), typed, name, code, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("CREDENTIALS"));
+        typed.close();
+
+        // Setting one: the password, never the password as the code, and a sane request.
+        second.send(MAGIC_APOPTOSIS_SET, { {"current", pass}, {"code", pass}, {"own", true} });
+        QVERIFY(second.await(MAGIC_APOPTOSIS_SET_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("CODE_IS_PASSWORD"));
+        second.send(MAGIC_APOPTOSIS_SET, { {"current", sha256Hex("not it")}, {"code", sha256Hex("x")}, {"own", true} });
+        QVERIFY(second.await(MAGIC_APOPTOSIS_SET_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("WRONG_PASSWORD"));
+        second.send(MAGIC_APOPTOSIS_SET, { {"current", pass}, {"code", QStringLiteral("short")}, {"own", true} });
+        QVERIFY(second.await(MAGIC_APOPTOSIS_SET_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("MISSING_FIELDS"));
+
+        const QString newer = sha256Hex(name + "-newer");
+        second.send(MAGIC_APOPTOSIS_SET, { {"current", pass}, {"code", newer}, {"own", false} });
+        QVERIFY(second.await(MAGIC_APOPTOSIS_SET_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+        state = f.payload.value("apoptosis").toObject();
+        QCOMPARE(state.value("state").toString(), QStringLiteral("code"));
+        QVERIFY(!state.value("own").toBool());
+
+        // Nothing to remove while the slot holds a code; and the password may not become the code.
+        second.send(MAGIC_APOPTOSIS_REMOVE, { {"current", pass} });
+        QVERIFY(second.await(MAGIC_APOPTOSIS_REMOVE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("NOTHING_TO_REMOVE"));
+        second.send(MAGIC_UPDATE, { {"current", pass}, {"new", newer} });
+        QVERIFY(second.await(MAGIC_UPDATE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("PASSWORD_IS_CODE"));
+
+        // Stored sealed, never as a hash anyone could read.
+        const QList<QVariantList> slot = server_.query(QStringLiteral("SELECT apoptosis FROM users WHERE apoptosis IS NOT NULL"));
+        QVERIFY(!slot.isEmpty());
+        for (const QVariantList& row : slot) QVERIFY2(!row.value(0).toString().contains("argon2"), "a code's hash is stored in the clear");
+    }
+
+    void anApoptosisCodeErasesTheAccountOnceAndThenOnlySignsIn() {
+        if (!usable_) QSKIP(qPrintable(skipReason_));
+        if (server_.mongoCount(server_.messageCollection(), "{}") < 0) QSKIP("mongosh is not available to look");
+
+        // A few database connections are plenty, and leave room for parallel runs of the suite.
+        ServerFixture armed;
+        armed.setExtraEnv({ {"SYNAPSYS_APOPTOSIS", "on"}, {"DB_POOL_SIZE", "4"} });
+        QString why;
+        QVERIFY2(armed.start(&why), qPrintable(why));
+
+        // An owner, a channel, and a member with things to erase.
+        ProtocolClient owner;
+        const QString ownerPass = bootOwnerOf(armed, owner);
+        QVERIFY2(!ownerPass.isEmpty(), qPrintable(armed.serverOutput()));
+        QJsonArray ops;
+        ops.append(QJsonObject{ {"type", "create_category"}, {"name", "Here"}, {"client_id", "temp-cat-1"} });
+        ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "talk"}, {"client_id", "temp-ch-1"},
+                                {"category_id", "temp-cat-1"} });
+        owner.send(MAGIC_CHANNEL_UPDATE, { {"ops", ops} });
+        Frame f;
+        QVERIFY(owner.await(MAGIC_CHANNEL_RESPONSE, &f));
+        const QString channel = f.payload.value("mappings").toObject().value("temp-ch-1").toString();
+        QVERIFY2(!channel.isEmpty(), QJsonDocument(f.payload).toJson(QJsonDocument::Compact).constData());
+
+        ProtocolClient reg;
+        QVERIFY2(reg.open(armed.port(), &why), qPrintable(why));
+        const QString name = QStringLiteral("member");
+        const QString pass = sha256Hex("member-password");
+        const QString code = sha256Hex("member-code");
+        reg.send(MAGIC_REGISTER, registration(name, pass, armed.inviteCode(0)));
+        QVERIFY(reg.await(MAGIC_REGISTER_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+        const QString memberId = f.payload.value("user").toObject().value("userId").toString();
+        reg.close();
+
+        ProtocolClient member;
+        QVERIFY(loginOn(armed.port(), member, name, pass, &f, { {"apoptosis", code}, {"apoptosisOwn", true} }));
+        QCOMPARE(f.payload.value("apoptosis").toObject().value("state").toString(), QStringLiteral("code"));
+        const QString markBefore = f.payload.value("wipeMark").toString();
+        const QStringList passwordKeys = keysOf(f);
+        member.collect(400); member.forget();
+
+        for (int i = 0; i < 2; ++i)
+            member.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("mine %1").arg(i)}, {"channelId", channel} });
+        owner.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("the owner's")}, {"channelId", channel} });
+        member.send(MAGIC_DM_KEY_UPLOAD, { {"publicKey", randomHexKey()}, {"signPublicKey", randomB64Key(crypto_sign_PUBLICKEYBYTES)} });
+        member.send(MAGIC_UPDATE, { {"displayName", QStringLiteral("Someone Here")} });
+        QVERIFY(member.await(MAGIC_UPDATE_RESPONSE, &f));
+        const QString byMember = QStringLiteral("{user_id: NumberLong('%1')}").arg(memberId);
+        QTRY_COMPARE_WITH_TIMEOUT(armed.mongoCount(armed.messageCollection(), byMember), qint64(2), 5000);
+        QTRY_VERIFY_WITH_TIMEOUT(armed.mongoCount(armed.messageCollection(), "{}") >= 3, 5000);
+        const qint64 everything = armed.mongoCount(armed.messageCollection(), "{}");
+
+        const QString row = QStringLiteral("SELECT dm_public_key IS NULL, display_name IS NULL FROM users WHERE user_id = %1").arg(memberId);
+        QList<QVariantList> before = armed.query(row);
+        QCOMPARE(before.size(), 1);
+        QCOMPARE(before[0][0].toInt(), 0);
+        QCOMPARE(before[0][1].toInt(), 0);
+
+        // The code, typed where the password goes: an ordinary login, the account empty behind it.
+        ProtocolClient forced;
+        QVERIFY(loginOn(armed.port(), forced, name, code, &f));
+        QCOMPARE(f.status, quint8(0));
+        QCOMPARE(f.payload.value("localPurge").toInt(-1), 1);
+        QVERIFY(f.payload.value("wipeMark").toString() != markBefore);
+        const QString markAfter = f.payload.value("wipeMark").toString();
+        // Told what it would have been told before: whoever made someone type it learns nothing here.
+        QCOMPARE(f.payload.value("apoptosis").toObject().value("state").toString(), QStringLiteral("code"));
+        QCOMPARE(keysOf(f), passwordKeys);
+        QVERIFY(f.payload.value("user").toObject().value("displayName").toString().isEmpty());
+
+        // Its other session went, as a revoked one does.
+        bool ended = !member.connected();
+        for (const Frame& frame : member.collect(1500))
+            if (frame.payload.value("error").toString() == QLatin1String("SESSION_REVOKED")
+                || frame.payload.value("reason").toString() == QLatin1String("SESSION_REVOKED")) ended = true;
+        ended = ended || !member.connected();
+        QVERIFY2(ended, "the account's other session outlived the code");
+
+        // What it wrote is gone outright; what others wrote stays.
+        QCOMPARE(armed.mongoCount(armed.messageCollection(), byMember), qint64(0));
+        QCOMPARE(armed.mongoCount(armed.messageCollection(), "{}"), everything - 2);
+        QList<QVariantList> after = armed.query(row);
+        QCOMPARE(after.size(), 1);
+        QCOMPARE(after[0][0].toInt(), 1);
+        QCOMPARE(after[0][1].toInt(), 1);
+        forced.close();
+
+        // Now it only signs in.
+        ProtocolClient again;
+        QVERIFY(loginOn(armed.port(), again, name, code, &f));
+        QCOMPARE(f.status, quint8(0));
+        QCOMPARE(f.payload.value("localPurge").toInt(-1), 0);
+        QCOMPARE(f.payload.value("wipeMark").toString(), markAfter);
+        again.close();
+
+        // The password sees the extra sign-in, and may remove it.
+        ProtocolClient holder;
+        QVERIFY(loginOn(armed.port(), holder, name, pass, &f));
+        QCOMPARE(f.payload.value("localPurge").toInt(-1), 0);
+        QJsonObject state = f.payload.value("apoptosis").toObject();
+        QCOMPARE(state.value("state").toString(), QStringLiteral("extra"));
+        QVERIFY(state.value("usedMs").toString().toLongLong() > 0);
+        holder.collect(300); holder.forget();
+        holder.send(MAGIC_APOPTOSIS_REMOVE, { {"current", code} });
+        QVERIFY(holder.await(MAGIC_APOPTOSIS_REMOVE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("WRONG_PASSWORD"));
+        holder.send(MAGIC_APOPTOSIS_REMOVE, { {"current", pass} });
+        QVERIFY(holder.await(MAGIC_APOPTOSIS_REMOVE_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+        QCOMPARE(f.payload.value("apoptosis").toObject().value("state").toString(), QStringLiteral("none"));
+        holder.close();
+
+        ProtocolClient gone;
+        QVERIFY(loginOn(armed.port(), gone, name, code, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("CREDENTIALS"));
+        gone.close();
+
+        // The owner's own code erases only the owner's own data: the server stays the owner's.
+        const QString ownerCode = sha256Hex("owner-code");
+        owner.collect(300); owner.forget();
+        owner.send(MAGIC_APOPTOSIS_SET, { {"current", ownerPass}, {"code", ownerCode}, {"own", true} });
+        QVERIFY(owner.await(MAGIC_APOPTOSIS_SET_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+        ProtocolClient ownerForced;
+        QVERIFY(loginOn(armed.port(), ownerForced, QStringLiteral("admin"), ownerCode, &f));
+        QCOMPARE(f.status, quint8(0));
+        QCOMPARE(f.payload.value("localPurge").toInt(-1), 1);
+        QCOMPARE(f.payload.value("user").toObject().value("role").toString(), QStringLiteral("Owner"));
+        QCOMPARE(f.payload.value("permissions").toString(), QString::number(synapsys::model::kAllPermissions));
+        QCOMPARE(armed.mongoCount(armed.messageCollection(), "{}"), everything - 3);
+        QVERIFY(armed.serverStillRunning());
+    }
+
+    void anArmedLoginTakesAsLongWithACodeAsWithout() {
+        if (!usable_) QSKIP(qPrintable(skipReason_));
+
+        ServerFixture armed;
+        armed.setExtraEnv({ {"SYNAPSYS_APOPTOSIS", "on"}, {"DB_POOL_SIZE", "4"} });
+        QString why;
+        QVERIFY2(armed.start(&why), qPrintable(why));
+
+        // Two accounts, one with a code and one without.
+        auto make = [&](const QString& name, int invite, const QString& code) {
+            ProtocolClient c;
+            if (!c.open(armed.port(), &why)) return false;
+            c.send(MAGIC_REGISTER, registration(name, sha256Hex(name), armed.inviteCode(invite)));
+            Frame f;
+            if (!c.await(MAGIC_REGISTER_RESPONSE, &f) || f.status != 0) return false;
+            c.close();
+            ProtocolClient first;
+            const QJsonObject extra = code.isEmpty() ? QJsonObject() : QJsonObject{ {"apoptosis", code} };
+            return loginOn(armed.port(), first, name, sha256Hex(name), &f, extra) && f.status == 0;
+        };
+        QVERIFY(make(QStringLiteral("withcode"), 1, sha256Hex("withcode-code")));
+        QVERIFY(make(QStringLiteral("without"), 2, QString()));
+
+        // A wrong password, timed: the same two hashes either way, so nothing tells the two apart.
+        auto timed = [&](const QString& name) {
+            qint64 best = std::numeric_limits<qint64>::max();
+            for (int i = 0; i < 2; ++i) {
+                ProtocolClient c;
+                Frame f;
+                QElapsedTimer t;
+                if (!c.open(armed.port(), &why)) return qint64(-1);
+                t.start();
+                c.send(MAGIC_LOGIN, { {"username", name}, {"password", sha256Hex("wrong")} });
+                if (!c.await(MAGIC_LOGIN_RESPONSE, &f) || f.payload.value("error").toString() != QLatin1String("CREDENTIALS"))
+                    return qint64(-1);
+                best = std::min(best, t.elapsed());
+            }
+            return best;
+        };
+        const qint64 with = timed(QStringLiteral("withcode"));
+        const qint64 without = timed(QStringLiteral("without"));
+        qInfo("an armed wrong login: %lld ms with a code, %lld ms without", static_cast<long long>(with),
+              static_cast<long long>(without));
+        QVERIFY(with > 0 && without > 0);
+        const double ratio = double(with) / double(without);
+        QVERIFY2(ratio > 0.6 && ratio < 1.6, qPrintable(QStringLiteral("ratio %1").arg(ratio)));
+    }
+
     void aWrongPassphraseKeepsTheServerShut() {
         if (!usable_) QSKIP(qPrintable(skipReason_));
 

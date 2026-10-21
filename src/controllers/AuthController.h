@@ -209,8 +209,8 @@ private:
     /** @brief Ends that wait, however the registration or login ended. */
     void stopWaiting();
 
-    /** @brief The login page. */
-    LoginPage*              page_;
+    /** @brief The login page; the window may destroy it before the connection is seen to end. */
+    QPointer<LoginPage>     page_;
 
     /** @brief Its Designer form, for the sign-in fields. */
     Ui::LoginPage*          ui_;

@@ -19,8 +19,8 @@
 
 namespace synapsys::ui::login {
 
-    /** @brief How many steps making an account takes: the form, then the recovery details. */
-    inline constexpr int kRegistrationSteps = 2;
+    /** @brief How many steps making an account takes: the form, the recovery details, then the Apoptosis Code. */
+    inline constexpr int kRegistrationSteps = 3;
 
     /**
      * @brief A label over the field it names.

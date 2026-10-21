@@ -7,6 +7,8 @@
 #include <QScopeGuard>
 #include <QtConcurrent/QtConcurrentRun>
 #include <QApplication>
+#include <QRegularExpression>
+#include <QSettings>
 
 #include "src/model/Message.h"
 #include "src/utils/NCCrypt.h"
@@ -80,6 +82,9 @@ SocketManager::SocketManager(MessageController* messageController, QObject* pare
     // handed on once the server has taken their verifiers.
     connect(messageController, &MessageController::registerSuccessful, this,
         [this](const User& user, const QString& accountId) {
+            registeredSalt_ = pendingRegisterSalt_;
+            registeredUsername_ = user.username();
+            pendingRegisterSalt_.clear();
             emit registrationComplete(user, accountId, pendingBackupCodes_, pendingMnemonic);
             wipePendingBackupCodes();
             pendingMnemonic.clear();
@@ -87,6 +92,18 @@ SocketManager::SocketManager(MessageController* messageController, QObject* pare
     );
     connect(messageController, &MessageController::registerFailed, this,
             [this](const QString&) { wipePendingBackupCodes(); pendingMnemonic.clear(); });
+
+    // What the server says of the account's code after it was set or its extra sign-in removed.
+    connect(messageController, &MessageController::apoptosisAnswered, this,
+        [this](bool ok, const QJsonObject& state, const QString& error) {
+            if (ok) {
+                wipe(apoptosisCredential_);
+                apoptosisState_ = state;
+                emit apoptosisStateChanged(apoptosisState_);
+            }
+            emit apoptosisAnswered(ok, error);
+        }
+    );
 
     connect(messageController, &MessageController::recoveryProvisionAccepted, this,
         [this]() {
@@ -426,6 +443,24 @@ void SocketManager::beginConnection(
                     if (success && pendingByPassword_ && login.value("recoveryUnset").toBool()
                         && !User::fromJsonObject(login.value("user").toObject()).mustChangePassword()) {
                         recoveryCredential_ = pendingCredential_;
+                    }
+
+                    // Whether this device erases its copy of the account, now,
+                    // before any of it is opened; and the account's code. An
+                    // account with no code, logged in to with the password, has
+                    // one set up under the credential just sent.
+                    if (success) {
+                        onLoginApoptosis(login);
+                        wipe(firstLoginCode_.credential);
+                        firstLoginCode_ = FirstLoginCode();
+
+                        // A retry resumes the session it belongs to, and keeps what that session held.
+                        if (!reconnecting_) {
+                            wipe(apoptosisCredential_);
+                            if (pendingByPassword_ && apoptosisState_.value("state").toString() == QLatin1String("none")
+                                && !User::fromJsonObject(login.value("user").toObject()).mustChangePassword())
+                                apoptosisCredential_ = pendingCredential_;
+                        }
                     }
 
                     // The salt the session derives its credential with, for
@@ -802,6 +837,13 @@ void SocketManager::onLoginSalt(const QByteArray& plain) {
         login["password"] = pendingCredential_;
         // A token to log back in with, instead of keeping the credential for it.
         login["resume"] = true;
+
+        // A new account's code, chosen before it could sign in, goes with its first login.
+        if (!firstLoginCode_.credential.isEmpty() && firstLoginCode_.server == currentServerIdentityKey()
+            && firstLoginCode_.username == pendingUsername.trimmed().toCaseFolded()) {
+            login["apoptosis"] = firstLoginCode_.credential;
+            login["apoptosisOwn"] = firstLoginCode_.own;
+        }
         pendingByPassword_ = true;
         sendSecureRequest(MAGIC_LOGIN, QJsonDocument(login).toJson(QJsonDocument::Compact));
     });
@@ -1059,6 +1101,120 @@ bool SocketManager::refuseLoginAccount(const QString& code) {
     return false;
 }
 
+void SocketManager::onLoginApoptosis(const QJsonObject& login) {
+    apoptosisState_ = login.value("apoptosis").toObject();
+
+    const QJsonObject user = login.value("user").toObject();
+    const QString accountId = user.value("accountId").toString();
+    const quint64 userId = user.value("userId").toString().toULongLong();
+    const QString serverTag = LocalVault::serverTag(currentServerIdentityKey());
+    const QString mark = login.value("wipeMark").toString();
+
+    // The mark changes each time the account is erased: one that is not the
+    // one this device last saw means it was, from somewhere else. Kept per
+    // account and server, and random, so it tells nobody anything.
+    static const QRegularExpression markShape(QStringLiteral("\\A[0-9a-f]{32}\\z"));
+    const bool shaped = markShape.match(mark).hasMatch();
+    const QString key = QStringLiteral("apoptosis/marks/%1/%2").arg(serverTag, accountId);
+    QSettings settings;
+    const QString seen = settings.value(key).toString();
+    const bool erase = login.value("localPurge").toInt() == 1 || (shaped && !seen.isEmpty() && seen != mark);
+
+    // Not in the middle of a session, whose stores are open: a retry
+    // resumes a chain, and erasing the account ends every one.
+    if (erase && !reconnecting_ && LocalVault::isAccountId(accountId) && userId != 0)
+        emit accountErasureDue(accountId, userId, serverTag, user.value("username").toString());
+    if (shaped && LocalVault::isAccountId(accountId)) settings.setValue(key, mark);
+
+    emit apoptosisStateChanged(apoptosisState_);
+}
+
+void SocketManager::holdApoptosisCredential(const QString& credential) {
+    wipe(apoptosisCredential_);
+    apoptosisCredential_ = credential;
+}
+
+void SocketManager::holdFirstLoginCode(const QString& code, bool own) {
+    wipe(firstLoginCode_.credential);
+    firstLoginCode_ = FirstLoginCode();
+    if (!synapsys::auth::isLoginSalt(registeredSalt_) || registeredUsername_.isEmpty() || code.isEmpty()) return;
+
+    // Derived on a worker, as every credential is; what is kept is only that.
+    FirstLoginCode pending;
+    pending.server = currentServerIdentityKey();
+    pending.username = registeredUsername_.trimmed().toCaseFolded();
+    pending.own = own;
+    const QString salt = registeredSalt_;
+    const QByteArray identity = pending.server;
+    auto secret = std::make_shared<QString>(code.constData(), code.size());
+
+    auto* watcher = new QFutureWatcher<QString>(this);
+    connect(watcher, &QFutureWatcher<QString>::finished, this, [this, watcher, pending]() mutable {
+        pending.credential = watcher->future().takeResult();
+        watcher->deleteLater();
+        wipe(firstLoginCode_.credential);
+        firstLoginCode_ = pending;
+        wipe(pending.credential);
+    });
+    watcher->setFuture(QtConcurrent::run([secret, salt, identity] {
+        QString credential;
+        try {
+            credential = synapsys::auth::loginCredential(*secret, salt, identity);
+        } catch (const std::exception& e) {
+            qWarning() << "The code's credential could not be derived:" << e.what();
+        }
+        wipe(*secret);
+        return credential;
+    }));
+
+    // Kept for this one account's first sign-in, and nothing else.
+    registeredSalt_.clear();
+    registeredUsername_.clear();
+}
+
+void SocketManager::sendApoptosisSet(const QString& password, const QString& code, bool own) {
+    if (!isConnected() || !sessionReady) {
+        emit apoptosisAnswered(false, messageController->getErrorMessage(QStringLiteral("NOT_CONNECTED")));
+        return;
+    }
+
+    // The password typed, or the credential of the login or new password that is held for this.
+    const bool typed = !password.isEmpty();
+    const QStringList secrets = typed ? QStringList{ code, password } : QStringList{ code };
+    credentialsFor(secrets, this, [this, typed, own](const QStringList& credentials) {
+        const QString current = typed ? credentials.value(1) : apoptosisCredential_;
+        if (credentials.value(0).isEmpty() || current.isEmpty() || !isConnected()) {
+            emit apoptosisAnswered(false, messageController->getErrorMessage(QStringLiteral("SERVER_ERROR")));
+            return;
+        }
+
+        QJsonObject obj;
+        obj["current"] = current;
+        obj["code"]    = credentials.value(0);
+        obj["own"]     = own;
+        awaitedAnswers_.insert(MAGIC_APOPTOSIS_SET_RESPONSE);
+        sendSecureRequest(MAGIC_APOPTOSIS_SET, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+    });
+}
+
+void SocketManager::sendApoptosisRemove(const QString& password) {
+    if (!isConnected() || !sessionReady) {
+        emit apoptosisAnswered(false, messageController->getErrorMessage(QStringLiteral("NOT_CONNECTED")));
+        return;
+    }
+
+    credentialsFor({ password }, this, [this](const QStringList& credentials) {
+        if (credentials.value(0).isEmpty() || !isConnected()) {
+            emit apoptosisAnswered(false, messageController->getErrorMessage(QStringLiteral("SERVER_ERROR")));
+            return;
+        }
+
+        awaitedAnswers_.insert(MAGIC_APOPTOSIS_REMOVE_RESPONSE);
+        sendSecureRequest(MAGIC_APOPTOSIS_REMOVE,
+                          QJsonDocument(QJsonObject{{"current", credentials.value(0)}}).toJson(QJsonDocument::Compact));
+    });
+}
+
 bool SocketManager::provisionRecoveryIfDue() {
     if (recoveryCredential_.isEmpty()) return false;
 
@@ -1245,6 +1401,10 @@ void SocketManager::disarmReconnect() {
     wipe(sessionResumeToken_);
     sessionUsername_.clear();
     sessionLoginSalt_.clear();
+
+    // What the session held for its account's code: a retry keeps it, the end of the session does not.
+    wipe(apoptosisCredential_);
+    apoptosisState_ = QJsonObject();
     wipePendingSecrets();
 }
 
@@ -1271,7 +1431,8 @@ bool SocketManager::confirmNewServerIdentity(const QString& serverId, bool trust
 bool SocketManager::answersAskedOnly(quint32 magic) {
     return magic == MAGIC_REGISTER_RESPONSE || magic == MAGIC_RECOVERY_RESPONSE
         || magic == MAGIC_BACKUP_RECOVERY_RESPONSE || magic == MAGIC_BACKUP_REGENERATE_RESPONSE
-        || magic == MAGIC_RECOVERY_PROVISION_RESPONSE;
+        || magic == MAGIC_RECOVERY_PROVISION_RESPONSE || magic == MAGIC_APOPTOSIS_SET_RESPONSE
+        || magic == MAGIC_APOPTOSIS_REMOVE_RESPONSE;
 }
 
 void SocketManager::endBeforeSession(const QString& why, bool permanent) {
@@ -1432,6 +1593,9 @@ void SocketManager::sendRegister(const QString& username, const QString& passwor
         wipePendingBackupCodes();
         pendingBackupCodes_ = p.codes;
         pendingMnemonic = p.mnemonic;
+
+        // The code shown after the account is made is derived under the same salt.
+        pendingRegisterSalt_ = p.loginSalt;
 
         QJsonObject obj;
         obj["username"]    = username;

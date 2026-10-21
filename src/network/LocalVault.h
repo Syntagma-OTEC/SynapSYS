@@ -278,6 +278,20 @@ namespace synapsys::network {
         static int purge(const QString& accountId);
 
         /**
+         * @brief Erases everything this device keeps for an account, as if it had never been here.
+         *
+         * What purge() removes, and every other file named after the account:
+         * saved messages, member notes, read state, notification settings,
+         * favourite channels, whatever a later store adds under the same
+         * naming. What an account's Apoptosis Code calls for; files the user
+         * saved elsewhere are theirs and stay.
+         *
+         * @param accountId The account.
+         * @return How many files and folders were deleted.
+         */
+        static int eraseAccount(const QString& accountId);
+
+        /**
          * @brief Renames every file and folder of an account's DM material out of the way.
          *
          * What unlock() does when the vault will not open: the material is

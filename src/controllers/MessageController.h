@@ -736,6 +736,14 @@ namespace synapsys::controller {
         void recoveryProvisionFailed(const QString& error);
 
         /**
+         * @brief A request about the account's Apoptosis Code was answered.
+         * @param ok Whether it was done.
+         * @param state The code's state afterwards, when ok; see SocketManager::apoptosisState().
+         * @param error What the server said, translated; empty when ok.
+         */
+        void apoptosisAnswered(bool ok, const QJsonObject& state, const QString& error);
+
+        /**
          * @brief A channel message was edited.
          * @param messageId The message that changed.
          * @param newContent Its new text.

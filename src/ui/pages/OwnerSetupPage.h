@@ -1,6 +1,6 @@
 /**
  * @file OwnerSetupPage.h
- * @brief The owner's first sign-in, after the password: the recovery details as a setup step.
+ * @brief The owner's first sign-in, after the password: the recovery details, then the Apoptosis Code.
  * @author SashexSRB
  *
  * The same card a new account gets in the login page, on the same glow, for
@@ -16,12 +16,15 @@
 
 #include <QStringList>
 
+class ApoptosisStep;
 class QScrollArea;
 class RecoveryStep;
 
+namespace synapsys::network { class SocketManager; }
+
 /**
  * @class OwnerSetupPage
- * @brief Owner setup, step 2: what recovers the owner's account.
+ * @brief Owner setup, steps 2 and 3: what recovers the owner's account, then the owner's Apoptosis Code.
  */
 class OwnerSetupPage : public synapsys::ui::Page {
     Q_OBJECT
@@ -29,11 +32,15 @@ class OwnerSetupPage : public synapsys::ui::Page {
 public:
     static QString pageKey() { return QStringLiteral("ownerSetup"); }
 
-    /** @brief How many steps the owner's setup takes: the password, then the recovery details. */
-    static constexpr int kSteps = 2;
+    /** @brief How many steps the owner's setup takes: the password, the recovery details, then the code. */
+    static constexpr int kSteps = 3;
 
-    OwnerSetupPage(const QString& accountId, const QStringList& backupCodes, const QStringList& mnemonic,
-                   QWidget* parent = nullptr);
+    /**
+     * @param socketManager The owner's connection, which the code goes on.
+     * @param username The owner's name, for the rules a chosen code is held to.
+     */
+    OwnerSetupPage(synapsys::network::SocketManager& socketManager, const QString& username, const QString& accountId,
+                   const QStringList& backupCodes, const QStringList& mnemonic, QWidget* parent = nullptr);
 
 protected:
     void paintEvent(QPaintEvent* event) override;
@@ -41,5 +48,6 @@ protected:
 
 private:
     RecoveryStep* step_ = nullptr;
+    ApoptosisStep* codeStep_ = nullptr;
     QScrollArea* scroll_ = nullptr;
 };

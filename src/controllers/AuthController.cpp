@@ -330,7 +330,8 @@ void AuthController::startWaiting(const QString& label) {
 
 void AuthController::stopWaiting() {
     if (waiting_) waiting_->stop();
-    page_->setBusy(false);
+    // The connection also ends when the window closes, after the page has gone.
+    if (page_) page_->setBusy(false);
 }
 
 void AuthController::openRegistration() {

@@ -889,7 +889,7 @@ Es ist ein anderes Konto, mit eigenen Schlüsseln. Fahre nur fort, wenn du weiß
         </message>
         <message>
             <source>label.introPrivacy</source>
-            <translation>Wer dich erreichen kann, und wen du blockiert hast.</translation>
+            <translation>Wer dich erreichen kann, und was mit deinen Daten geschieht, wenn du zur Anmeldung gezwungen wirst.</translation>
         </message>
         <message>
             <source>label.introDisplay</source>
@@ -1296,6 +1296,18 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         <message>
             <source>label.tabNotifications</source>
             <translation>Benachrichtigungen</translation>
+        </message>
+        <message>
+            <source>label.apoptosisSetTitle</source>
+            <translation>Apoptosis-Code gespeichert</translation>
+        </message>
+        <message>
+            <source>label.apoptosisSetBody</source>
+            <translation>Dein neuer Apoptosis-Code ist festgelegt. Der alte funktioniert nicht mehr.</translation>
+        </message>
+        <message>
+            <source>label.apoptosisFailedTitle</source>
+            <translation>Apoptosis-Code nicht gespeichert</translation>
         </message>
     </context>
     <context>
@@ -2229,6 +2241,18 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         <message>
             <source>messageBox.tooManyInvites.error</source>
             <translation>Es warten bereits 200 unbenutzte Einladungen. Widerrufe einige, bevor du neue erstellst.</translation>
+        </message>
+        <message>
+            <source>messageBox.codeIsPassword.error</source>
+            <translation>Dein Apoptosis-Code darf nicht dein Passwort sein.</translation>
+        </message>
+        <message>
+            <source>messageBox.passwordIsCode.error</source>
+            <translation>Dein Passwort darf nicht dein Apoptosis-Code sein.</translation>
+        </message>
+        <message>
+            <source>messageBox.nothingToRemove.error</source>
+            <translation>Es gibt keine zusätzliche Anmeldung zum Entfernen.</translation>
         </message>
     </context>
     <context>
@@ -14156,6 +14180,74 @@ Erreicht unter %2</translation>
             <source>button.unblock</source>
             <translation>Entblocken</translation>
         </message>
+        <message>
+            <source>label.groupApoptosis</source>
+            <translation>Apoptosis-Code</translation>
+        </message>
+        <message>
+            <source>label.groupApoptosisHint</source>
+            <translation>ein zweites Passwort, das löscht statt zu öffnen</translation>
+        </message>
+        <message>
+            <source>chip.armed</source>
+            <translation>Scharf</translation>
+        </message>
+        <message>
+            <source>chip.notArmed</source>
+            <translation>Nicht scharf</translation>
+        </message>
+        <message>
+            <source>label.apoptosisHere</source>
+            <translation>Auf diesem Server</translation>
+        </message>
+        <message>
+            <source>label.apoptosisArmedHint</source>
+            <translation>Scharf geschaltet. Bei der Anmeldung eingegeben, löscht dein Code dein Konto hier und die Kopie auf diesem Gerät. Nachrichten, die schon auf den Geräten anderer sind, bleiben dort.</translation>
+        </message>
+        <message>
+            <source>label.apoptosisOffHint</source>
+            <translation>Nicht scharf geschaltet. Dein Code wirkt auf diesem Server erst, wenn der Eigentümer Apoptosis-Codes einschaltet.</translation>
+        </message>
+        <message>
+            <source>label.ownCode</source>
+            <translation>Dein eigener Code</translation>
+        </message>
+        <message>
+            <source>label.ownCodeHint</source>
+            <translation>Empfohlen. Einen selbst gewählten Code tippst du unter Druck leichter aus dem Gedächtnis. Er darf weder dein Passwort sein noch ihm ähneln.</translation>
+        </message>
+        <message>
+            <source>button.chooseOwnCode</source>
+            <translation>Wählen…</translation>
+        </message>
+        <message>
+            <source>label.generatedCode</source>
+            <translation>Generierter Code</translation>
+        </message>
+        <message>
+            <source>label.generatedCodeHint</source>
+            <translation>Ein neuer zufälliger Code, einmal angezeigt. Dein bisheriger Code funktioniert dann nicht mehr.</translation>
+        </message>
+        <message>
+            <source>button.newCode</source>
+            <translation>Neuen Code erhalten</translation>
+        </message>
+        <message>
+            <source>label.extraSignIn</source>
+            <translation>Zusätzliche Anmeldung durch einen benutzten Code</translation>
+        </message>
+        <message>
+            <source>label.extraSignInHint</source>
+            <translation>Dein Code wurde am %1 benutzt. Er meldet dich weiterhin bei diesem Konto an, löscht aber nichts.</translation>
+        </message>
+        <message>
+            <source>button.removeExtra</source>
+            <translation>Entfernen</translation>
+        </message>
+        <message>
+            <source>label.apoptosisAdvice</source>
+            <translation>&lt;b&gt;Dringend empfohlen: wähle deinen eigenen Code.&lt;/b&gt; Einen selbst ausgedachten tippst du unter Druck viel leichter aus dem Gedächtnis. Halte ihn deinem Passwort unähnlich. Du verwendest noch den bei der Registrierung generierten.</translation>
+        </message>
     </context>
     <context>
         <name>NotifyMenus</name>
@@ -14850,6 +14942,159 @@ Erreicht unter %2</translation>
         <message>
             <source>button.close</source>
             <translation>Schließen</translation>
+        </message>
+    </context>
+    <context>
+        <name>ApoptosisStep</name>
+        <message>
+            <source>label.title</source>
+            <translation>Dein Apoptosis-Code</translation>
+        </message>
+        <message>
+            <source>label.oneMoreTitle</source>
+            <translation>Noch ein Schritt: dein Apoptosis-Code</translation>
+        </message>
+        <message>
+            <source>label.step</source>
+            <translation>Schritt %1 von %2 · nur jetzt angezeigt</translation>
+        </message>
+        <message>
+            <source>label.ownerStep</source>
+            <translation>Einrichtung als Eigentümer · Schritt %1 von %2 · nur jetzt angezeigt</translation>
+        </message>
+        <message>
+            <source>label.explain</source>
+            <translation>Wenn dich jemand zwingt, dich anzumelden, gib diesen Code dort ein, wo dein Passwort hingehört. SynapSYS löscht dann dein Konto auf diesem Server und alles auf diesem Gerät und öffnet sich, als hättest du dich normal angemeldet. Danach meldet der Code dich bei dem leeren Konto an.</translation>
+        </message>
+        <message>
+            <source>label.advice</source>
+            <translation>&lt;b&gt;Dringend empfohlen: wähle deinen eigenen Code.&lt;/b&gt; Einen selbst ausgedachten tippst du unter Druck viel leichter aus dem Gedächtnis. Halte ihn deinem Passwort unähnlich.</translation>
+        </message>
+        <message>
+            <source>button.useOwn</source>
+            <translation>Eigenen Code verwenden…</translation>
+        </message>
+        <message>
+            <source>button.copy</source>
+            <translation>Kopieren</translation>
+        </message>
+        <message>
+            <source>label.notArmed</source>
+            <translation>Auf diesem Server noch nicht scharf geschaltet. Der Code wirkt erst, wenn der Eigentümer Apoptosis-Codes einschaltet. Bewahre ihn trotzdem auf.</translation>
+        </message>
+        <message>
+            <source>label.password</source>
+            <translation>DEIN PASSWORT</translation>
+        </message>
+        <message>
+            <source>label.written</source>
+            <translation>Ich habe ihn aufgeschrieben oder einen eigenen gewählt</translation>
+        </message>
+        <message>
+            <source>button.finish</source>
+            <translation>Fertig</translation>
+        </message>
+        <message>
+            <source>label.ownChosen</source>
+            <translation>Dein eigener Code ist bereit</translation>
+        </message>
+        <message>
+            <source>label.connectionEnded</source>
+            <translation>Die Verbindung wurde getrennt, bevor der Server antwortete. Versuche es erneut, sobald sie wieder steht.</translation>
+        </message>
+    </context>
+    <context>
+        <name>OwnCodeDialog</name>
+        <message>
+            <source>label.title</source>
+            <translation>Eigenen Apoptosis-Code verwenden</translation>
+        </message>
+        <message>
+            <source>label.intro</source>
+            <translation>Wähle etwas, das du unter Stress tippen kannst und das niemand für dein Passwort halten würde. Dein bisheriger Code funktioniert nach dem Speichern nicht mehr.</translation>
+        </message>
+        <message>
+            <source>label.password</source>
+            <translation>Aktuelles Passwort</translation>
+        </message>
+        <message>
+            <source>label.code</source>
+            <translation>Neuer Code</translation>
+        </message>
+        <message>
+            <source>label.confirm</source>
+            <translation>Neuen Code bestätigen</translation>
+        </message>
+        <message>
+            <source>label.ruleRules</source>
+            <translation>Erfüllt die Passwortregeln</translation>
+        </message>
+        <message>
+            <source>label.ruleNotPassword</source>
+            <translation>Ist nicht dein Passwort</translation>
+        </message>
+        <message>
+            <source>label.ruleFarEnough</source>
+            <translation>Mindestens %1 Änderungen von deinem Passwort entfernt</translation>
+        </message>
+        <message>
+            <source>label.ruleNotOther</source>
+            <translation>Ist nicht dein anderer Code</translation>
+        </message>
+        <message>
+            <source>label.ruleMatch</source>
+            <translation>Beide Codes stimmen überein</translation>
+        </message>
+        <message>
+            <source>button.cancel</source>
+            <translation>Abbrechen</translation>
+        </message>
+        <message>
+            <source>button.save</source>
+            <translation>Code speichern</translation>
+        </message>
+    </context>
+    <context>
+        <name>CodePasswordDialog</name>
+        <message>
+            <source>label.newCodeTitle</source>
+            <translation>Neuen Code erhalten</translation>
+        </message>
+        <message>
+            <source>label.newCodeIntro</source>
+            <translation>Ein neuer zufälliger Code, nur jetzt angezeigt. Sobald du mit deinem Passwort bestätigst, ersetzt er deinen bisherigen Code, der dann nicht mehr funktioniert.</translation>
+        </message>
+        <message>
+            <source>label.removeExtraTitle</source>
+            <translation>Zusätzliche Anmeldung entfernen</translation>
+        </message>
+        <message>
+            <source>label.removeExtraIntro</source>
+            <translation>Dein benutzter Code meldet dich nicht mehr bei diesem Konto an. Bis du einen neuen Code festlegst, fragt SynapSYS bei deiner nächsten Anmeldung danach.</translation>
+        </message>
+        <message>
+            <source>button.copy</source>
+            <translation>Kopieren</translation>
+        </message>
+        <message>
+            <source>label.password</source>
+            <translation>Passwort</translation>
+        </message>
+        <message>
+            <source>button.cancel</source>
+            <translation>Abbrechen</translation>
+        </message>
+        <message>
+            <source>button.useThisCode</source>
+            <translation>Diesen Code verwenden</translation>
+        </message>
+        <message>
+            <source>button.removeExtra</source>
+            <translation>Entfernen</translation>
+        </message>
+        <message>
+            <source>label.connectionEnded</source>
+            <translation>Die Verbindung wurde getrennt, bevor der Server antwortete. Versuche es erneut, sobald sie wieder steht.</translation>
         </message>
     </context>
 </TS>

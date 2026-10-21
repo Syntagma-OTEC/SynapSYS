@@ -9,6 +9,7 @@
 #include "src/network/BlockedUsers.h"
 #include "src/utils/AvatarCache.h"
 #include "src/utils/DateTimeFormat.h"
+#include "src/ui/Icons.h"
 
 #include <QTimer>
 #include <QButtonGroup>
@@ -18,6 +19,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
+#include <QStyle>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -60,6 +62,41 @@ PrivacySection::PrivacySection(QWidget* parent) : QWidget(parent), shownLimit_(k
     auto* outer = new QVBoxLayout(this);
     outer->setContentsMargins(0, 0, 0, 0);
     outer->setSpacing(12);
+
+    // Said first while the code is still the one generated at registration.
+    apoptosisAdvice_ = new QFrame(this);
+    apoptosisAdvice_->setObjectName(QStringLiteral("stepWarning"));
+    auto* adviceRow = new QHBoxLayout(apoptosisAdvice_);
+    adviceRow->setContentsMargins(12, 10, 12, 10);
+    adviceRow->setSpacing(10);
+    auto* adviceIcon = new QLabel(apoptosisAdvice_);
+    adviceIcon->setPixmap(tintedIcon(u"warning", QStringLiteral("warning-icon")).pixmap(16, 16));
+    apoptosisAdviceText_ = new QLabel(apoptosisAdvice_);
+    apoptosisAdviceText_->setObjectName(QStringLiteral("stepWarningText"));
+    apoptosisAdviceText_->setWordWrap(true);
+    apoptosisAdviceText_->setTextFormat(Qt::RichText);
+    adviceRow->addWidget(adviceIcon, 0, Qt::AlignTop);
+    adviceRow->addWidget(apoptosisAdviceText_, 1);
+    apoptosisAdvice_->hide();
+    outer->addWidget(apoptosisAdvice_);
+
+    // The account's Apoptosis Code: whether it is armed here, and the ways to change it.
+    apoptosisGroup_ = new SettingsCard(this);
+    armedChip_ = new QLabel(apoptosisGroup_);
+    armedChip_->setObjectName(QStringLiteral("codesChip"));
+    armedRow_ = apoptosisGroup_->addRow(armedChip_);
+    chooseOwn_ = settingsButton("primary", apoptosisGroup_);
+    ownRow_ = apoptosisGroup_->addRow(chooseOwn_);
+    getNew_ = settingsButton("secondary", apoptosisGroup_);
+    newRow_ = apoptosisGroup_->addRow(getNew_);
+    removeExtra_ = settingsButton("destructive", apoptosisGroup_);
+    extraRow_ = apoptosisGroup_->addRow(removeExtra_);
+    extraRow_->hide();
+    connect(chooseOwn_, &QPushButton::clicked, this, &PrivacySection::ownCodeRequested);
+    connect(getNew_, &QPushButton::clicked, this, &PrivacySection::newCodeRequested);
+    connect(removeExtra_, &QPushButton::clicked, this, &PrivacySection::removeExtraRequested);
+    apoptosisGroup_->hide();
+    outer->addWidget(apoptosisGroup_);
 
     // Who is blocked: searched, each with Unblock.
     blockedGroup_ = new SettingsCard(this);
@@ -158,6 +195,61 @@ PrivacySection::PrivacySection(QWidget* parent) : QWidget(parent), shownLimit_(k
     retranslate();
 }
 
+void PrivacySection::insertCard(QWidget* card) {
+    auto* outer = qobject_cast<QVBoxLayout*>(layout());
+    if (outer) outer->insertWidget(outer->indexOf(apoptosisGroup_) + 1, card);
+}
+
+void PrivacySection::setApoptosis(const QJsonObject& state, bool armed) {
+    apoptosis_ = state;
+    armed_ = armed;
+    refreshApoptosis();
+}
+
+void PrivacySection::refreshApoptosis() {
+    // Nothing to show before a login has said.
+    const QString state = apoptosis_.value("state").toString();
+    apoptosisGroup_->setVisible(!state.isEmpty());
+    if (state.isEmpty()) {
+        apoptosisAdvice_->hide();
+        return;
+    }
+
+    apoptosisGroup_->setTitle(tr("label.groupApoptosis"), tr("label.groupApoptosisHint"));
+
+    armedChip_->setText(armed_ ? tr("chip.armed") : tr("chip.notArmed"));
+    armedChip_->setProperty("kind", armed_ ? QStringLiteral("on") : QStringLiteral("off"));
+    armedChip_->style()->unpolish(armedChip_);
+    armedChip_->style()->polish(armedChip_);
+    armedRow_->setText(tr("label.apoptosisHere"),
+                                                  armed_ ? tr("label.apoptosisArmedHint") : tr("label.apoptosisOffHint"));
+
+    chooseOwn_->setText(tr("button.chooseOwnCode"));
+    fitButton(chooseOwn_);
+    ownRow_->setText(tr("label.ownCode"), tr("label.ownCodeHint"));
+    getNew_->setText(tr("button.newCode"));
+    fitButton(getNew_);
+    newRow_->setText(tr("label.generatedCode"), tr("label.generatedCodeHint"));
+
+    // The row a used code leaves, with the day it was used.
+    const bool extra = state == QLatin1String("extra");
+    extraRow_->setVisible(extra);
+    if (extra) {
+        const qint64 usedMs = apoptosis_.value("usedMs").toString().toLongLong();
+        const QString day = usedMs > 0
+            ? DateTimeFormat::instance().formatDate(QDateTime::fromMSecsSinceEpoch(usedMs).toLocalTime().date())
+            : QString();
+        extraRow_->setText(tr("label.extraSignIn"), tr("label.extraSignInHint").arg(day));
+        removeExtra_->setText(tr("button.removeExtra"));
+        fitButton(removeExtra_);
+    }
+
+    // Still the code generated at registration: choosing one's own is strongly recommended.
+    const bool generated = state == QLatin1String("code") && !apoptosis_.value("own").toBool();
+    apoptosisAdvice_->setVisible(generated);
+    if (generated) apoptosisAdviceText_->setText(tr("label.apoptosisAdvice"));
+}
+
 void PrivacySection::setLookup(Lookup lookup) {
     lookup_ = std::move(lookup);
     rebuildList();
@@ -178,6 +270,8 @@ void PrivacySection::retranslate() {
 
     aboutGroup_->setTitle(tr("label.groupWhatABlockDoes"));
     about_->setText(tr("label.whatABlockDoes"));
+
+    refreshApoptosis();
 
     rebuildList();
 }

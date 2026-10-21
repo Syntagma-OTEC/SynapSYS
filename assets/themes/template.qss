@@ -109,12 +109,17 @@ QStatusBar::item {
 /* =====================
    Buttons
    ===================== */
+/* Every button is 32 px tall. Qt counts a height without the border and the
+   padding, so each kind sets its own: none for a filled button, 30 for one
+   with a 1 px border, 28 under the 2 px focus ring. Buttons that are not
+   actions (chips, tabs, links, icons, cards) set min-height: 0 and keep their shape. */
 QPushButton {
     background-color: @accent@;
     color: @selected-text@;
     border: none;
     border-radius: 8px;
-    padding: 6px 14px;
+    padding: 0 14px;
+    min-height: 32px;
     font-weight: 500;
 }
 
@@ -128,7 +133,8 @@ QPushButton:pressed {
 
 QPushButton:focus {
     border: 2px solid @accent-hover@;
-    padding: 5px 13px; /* compensate for added border so size stays constant */
+    padding: 0 12px; /* the ring takes the place of the padding: the size stays */
+    min-height: 28px;
 }
 
 QPushButton:disabled {
@@ -141,6 +147,8 @@ QPushButton[class="secondary"] {
     background-color: @bg-panel@;
     color: @text-primary@;
     border: 1px solid @border@;
+    padding: 0 14px;
+    min-height: 30px;
 }
 
 QPushButton[class="secondary"]:hover {
@@ -163,6 +171,8 @@ QPushButton[class="destructive"] {
     background-color: transparent;
     color: @danger@;
     border: 1px solid @border@;
+    padding: 0 14px;
+    min-height: 30px;
 }
 
 QPushButton[class="destructive"]:hover {
@@ -1345,6 +1355,7 @@ QPushButton#channelItemTab {
     border-radius: 6px;
     color: @text-muted@;
     padding: 4px 12px;
+    min-height: 0;
 }
 
 QPushButton#channelItemTab:hover {
@@ -1475,6 +1486,7 @@ QPushButton[class="sidebarTab"] {
     border-radius: 6px;
     padding: 5px 8px;
     font-size: 14px;
+    min-height: 0;
 }
 
 QPushButton[class="sidebarTab"]:hover {
@@ -1572,8 +1584,9 @@ QPushButton#threadListNew {
     color: @selected-text@;
     border: none;
     border-radius: 6px;
-    padding: 4px 10px;
     font-weight: 600;
+    padding: 0 10px;
+    min-height: 32px;
 }
 
 QPushButton#threadListNew:hover {
@@ -1586,8 +1599,9 @@ QPushButton#channelBarAction {
     color: @selected-text@;
     border: none;
     border-radius: 6px;
-    padding: 4px 12px;
     font-weight: 600;
+    padding: 0 12px;
+    min-height: 32px;
 }
 
 QPushButton#channelBarAction:hover {
@@ -1637,6 +1651,7 @@ QPushButton#sidePanelLink {
     color: @link@;
     padding: 2px 0;
     text-align: left;
+    min-height: 0;
 }
 
 QPushButton#sidePanelLink:hover {
@@ -1760,7 +1775,8 @@ QPushButton#sidePanelButton {
     border: 1px solid @border@;
     border-radius: 6px;
     color: @text-primary@;
-    padding: 5px 12px;
+    padding: 0 12px;
+    min-height: 30px;
 }
 
 QPushButton#sidePanelButton:hover {
@@ -1769,9 +1785,8 @@ QPushButton#sidePanelButton:hover {
 
 QPushButton#sidePanelButton[on="true"] {
     background-color: @hover-surface@;
-    border: none;
+    border: 1px solid transparent;
     color: @text-bright@;
-    padding: 6px 13px;
 }
 
 /* The bar's quieter button, such as "History", beside its action. */
@@ -1780,7 +1795,8 @@ QPushButton#channelBarSecondary {
     border: 1px solid @border@;
     border-radius: 6px;
     color: @text-primary@;
-    padding: 3px 12px;
+    padding: 0 12px;
+    min-height: 30px;
 }
 
 QPushButton#channelBarSecondary:hover {
@@ -1835,6 +1851,7 @@ QPushButton#docsNewPage {
     border: 2px dashed @border-hover@;
     border-radius: 6px;
     color: @text-muted@;
+    padding: 0 14px;
     min-height: 28px;
 }
 
@@ -1902,6 +1919,7 @@ QPushButton#docsTool {
     border-radius: 6px;
     color: @text-muted@;
     padding: 5px;
+    min-height: 0;
 }
 
 QPushButton#docsTool:hover {
@@ -1915,6 +1933,7 @@ QPushButton#docsMode {
     border-radius: 6px;
     color: @text-muted@;
     padding: 4px 12px;
+    min-height: 0;
 }
 
 QPushButton#docsMode:hover {
@@ -1973,6 +1992,7 @@ QPushButton#channelBarTab {
     border-radius: 6px;
     color: @text-muted@;
     padding: 3px 10px;
+    min-height: 0;
 }
 
 QPushButton#channelBarTab:hover {
@@ -2038,7 +2058,8 @@ QPushButton#mediaOutlined {
     border: 1px solid @border@;
     border-radius: 6px;
     color: @text-primary@;
-    padding: 4px 10px;
+    padding: 0 10px;
+    min-height: 30px;
 }
 
 QPushButton#mediaOutlined:hover {
@@ -2055,6 +2076,7 @@ QPushButton#mediaMenu {
     border: none;
     border-radius: 6px;
     padding: 6px;
+    min-height: 0;
 }
 
 QPushButton#mediaMenu:hover {
@@ -2093,6 +2115,7 @@ QPushButton#videoControl {
     border: none;
     border-radius: 6px;
     padding: 0;
+    min-height: 0;
 }
 
 QPushButton#videoControl:hover {
@@ -2152,6 +2175,7 @@ QPushButton#listAdd {
     border: 2px dashed @border-hover@;
     border-radius: 8px;
     color: @text-muted@;
+    padding: 0 14px;
     min-height: 28px;
 }
 
@@ -2233,6 +2257,7 @@ QPushButton#listField {
     color: @text-primary@;
     padding: 4px 6px;
     text-align: left;
+    min-height: 0;
 }
 
 QPushButton#listField:hover {
@@ -2270,6 +2295,7 @@ QPushButton#channelBarStep {
     color: @text-muted@;
     font-size: 16px;
     padding: 0 6px;
+    min-height: 0;
 }
 
 QPushButton#channelBarStep:hover {
@@ -2282,7 +2308,8 @@ QPushButton#channelBarToday {
     border: 1px solid @border@;
     border-radius: 6px;
     color: @text-primary@;
-    padding: 2px 10px;
+    padding: 0 10px;
+    min-height: 30px;
 }
 
 QPushButton#channelBarToday:hover {
@@ -2340,8 +2367,8 @@ QPushButton#eventRsvp {
     border-radius: 8px;
     color: @text-primary@;
     font-size: 13px;
-    min-height: 30px;
     padding: 0 4px;
+    min-height: 30px;
 }
 
 QPushButton#eventRsvp:hover {
@@ -2386,6 +2413,7 @@ QPushButton#eventFootLink {
     font-size: 13px;
     padding: 1px 0;
     text-align: left;
+    min-height: 0;
 }
 
 QPushButton#eventFootLink:hover {
@@ -2451,7 +2479,8 @@ QPushButton#schedulingCreateEvent {
     border-radius: 6px;
     color: @selected-text@;
     font-weight: 600;
-    padding: 6px 12px;
+    padding: 0 12px;
+    min-height: 32px;
 }
 
 QPushButton#schedulingCreateEvent:hover {
@@ -2468,7 +2497,8 @@ QPushButton#schedulingRemind {
     border: 1px solid @border@;
     border-radius: 6px;
     color: @text-primary@;
-    padding: 5px 12px;
+    padding: 0 12px;
+    min-height: 30px;
 }
 
 QPushButton#schedulingRemind:hover {
@@ -2558,8 +2588,9 @@ QPushButton#rulesAgreeButton {
     color: @selected-text@;
     border: none;
     border-radius: 6px;
-    padding: 6px 16px;
     font-weight: 600;
+    padding: 0 16px;
+    min-height: 32px;
 }
 
 QPushButton#rulesAgreeButton:hover {
@@ -2779,6 +2810,7 @@ QPushButton[class="navItem"] {
     padding: 6px 10px;
     text-align: left;
     font-weight: 500;
+    min-height: 0;
 }
 
 QPushButton[class="navItem"]:hover {
@@ -3042,11 +3074,22 @@ QFrame#settingsCard QLabel#settingsThumb {
 QFrame#settingsCard QPushButton[class="primary"],
 QFrame#settingsCard QPushButton[class="secondary"],
 QFrame#settingsCard QPushButton[class="destructive"] {
-    min-height: 34px;
-    max-height: 34px;
+    min-height: 30px;
+    max-height: 30px;
     padding: 0 16px;
     font-size: 14px;
     border-radius: 7px;
+}
+
+QFrame#settingsCard QPushButton[class="primary"] {
+    min-height: 32px;
+    max-height: 32px;
+}
+
+QFrame#settingsCard QPushButton[class="primary"]:focus {
+    min-height: 28px;
+    max-height: 28px;
+    padding: 0 14px;
 }
 
 /* The password rules on a card are in the hint's size. */
@@ -3069,6 +3112,7 @@ QFrame#settingsCard QPushButton#densityCard QLabel#memberNote {
 QFrame#settingsCard QPushButton#densityCard {
     background-color: @bg-base@;
     border: 1px solid @border-hover@;
+    min-height: 0;
 }
 
 QFrame#settingsCard QPushButton#densityCard:checked {
@@ -3331,9 +3375,22 @@ QLabel[class="fieldLabel"] {
     font-weight: 600;
 }
 
+/* The full-width form actions (Sign in, Create account, Next, Finish): 44 px, the one size apart. */
 QPushButton#btnLogin,
 QPushButton#loginPrimary {
-    min-height: 36px;
+    min-height: 44px;
+    max-height: 44px;
+    font-weight: 600;
+}
+
+QPushButton#btnLogin:focus,
+QPushButton#loginPrimary:focus {
+    min-height: 40px;
+    max-height: 40px;
+}
+
+/* The owner's first step on the welcome page: bolder than the rows beside it, as tall. */
+QPushButton#welcomeFirst {
     font-weight: 600;
 }
 
@@ -3344,6 +3401,7 @@ QPushButton[class="link"]:focus {
     border: none;
     color: @text-muted@;
     padding: 4px 2px;
+    min-height: 0;
 }
 
 QPushButton[class="link"]:hover {
@@ -3370,8 +3428,9 @@ QPushButton#memberCardTimeoutEnd {
     border: 1px solid @status-idle@;
     border-radius: 6px;
     color: @status-idle@;
-    padding: 2px 8px;
     font-size: 11px;
+    padding: 0 8px;
+    min-height: 30px;
 }
 
 QPushButton#memberCardTimeoutEnd:hover {
@@ -3676,6 +3735,71 @@ QLabel#codesChip[kind="danger"] {
     border: 1px solid @chip-danger-border@;
 }
 
+/* The Apoptosis Code step: what it does, the code, and the notes around it. */
+QFrame#loginStepCard[reveal="true"] QLabel#loginStepTitle {
+    font-size: 26px;
+}
+
+QFrame#loginStepCard[reveal="true"] QLabel#loginStepSubtitle {
+    font-size: 15px;
+}
+
+QLabel#stepExplain {
+    color: @text-primary@;
+    font-size: 14px;
+}
+
+QLabel#stepCodeBox {
+    background-color: @bg-base@;
+    border: 1px solid @border-hover@;
+    border-radius: 8px;
+    color: @text-bright@;
+    padding: 0 16px;
+}
+
+QFrame#stepInfo {
+    background-color: @bg-elevated@;
+    border: 1px solid @border-hover@;
+    border-radius: 8px;
+}
+
+QLabel#stepInfoText {
+    color: @text-primary@;
+    font-size: 13px;
+}
+
+/* The notes sit on cards of their own colour: their words and icons paint nothing. */
+QFrame#stepWarning QLabel,
+QFrame#stepInfo QLabel {
+    background: transparent;
+}
+
+QLabel#stepError {
+    color: @danger@;
+    font-size: 13px;
+}
+
+/* Choosing one's own code, and the changes that take the password. */
+QLabel#ownCodeTitle {
+    color: @text-bright@;
+    font-size: 18px;
+    font-weight: 600;
+}
+
+QLabel#ownCodeLabel {
+    color: @text-muted@;
+    font-size: 12px;
+}
+
+QLabel#ownCodeRule {
+    color: @text-faint@;
+    font-size: 12px;
+}
+
+QLabel#ownCodeRule[met="true"] {
+    color: @status-online@;
+}
+
 QWidget#recoveryDetails {
     background: transparent;
 }
@@ -3834,7 +3958,8 @@ QPushButton#reflexPauseAll {
     color: @danger@;
     border: 1px solid @danger@;
     border-radius: 8px;
-    padding: 6px 14px 6px 10px;
+    padding: 0 14px 0 10px;
+    min-height: 30px;
 }
 
 QPushButton#reflexPauseAll:hover {
@@ -3934,6 +4059,7 @@ QPushButton#reflexBack {
     border: none;
     color: @text-muted@;
     padding: 4px 8px 4px 4px;
+    min-height: 0;
 }
 
 QPushButton#reflexBack:hover {
@@ -3964,8 +4090,9 @@ QPushButton#reflexSmallButton {
     color: @text-primary@;
     border: 1px solid @border@;
     border-radius: 6px;
-    padding: 4px 10px;
     font-size: 12px;
+    padding: 0 10px;
+    min-height: 30px;
 }
 
 QPushButton#reflexSmallButton:hover,
@@ -4027,7 +4154,8 @@ QPushButton#reflexAddStep {
     color: @text-muted@;
     border: 2px dashed @border-hover@;
     border-radius: 10px;
-    min-height: 32px;
+    padding: 0 14px;
+    min-height: 28px;
 }
 
 QPushButton#reflexAddStep:hover {
@@ -4046,6 +4174,7 @@ QPushButton#reflexValueButton {
     padding: 2px 4px;
     text-align: left;
     font-size: 12px;
+    min-height: 0;
 }
 
 QPushButton#reflexValueButton:hover {
@@ -4147,6 +4276,7 @@ QPushButton#reflexLink {
     text-align: left;
     padding: 0px 2px;
     font-size: 12px;
+    min-height: 0;
 }
 
 QPushButton#reflexLink:hover {
@@ -4209,6 +4339,7 @@ QPushButton#reflexOptionAdd {
     text-align: left;
     padding: 7px 10px;
     font-size: 12px;
+    min-height: 0;
 }
 
 QPushButton#reflexOptionAdd:hover {
@@ -4223,6 +4354,7 @@ QPushButton#reflexRequired {
     border-radius: 9px;
     padding: 1px 8px;
     font-size: 11px;
+    min-height: 0;
 }
 
 QPushButton#reflexRequired:checked {
@@ -4430,6 +4562,7 @@ QPushButton#reflexValueCard {
     border-radius: 8px;
     padding: 0px;
     text-align: left;
+    min-height: 0;
 }
 
 QPushButton#reflexValueCard {
@@ -4624,6 +4757,7 @@ QFrame#commandField QPushButton#commandFieldInput {
     color: @text-bright@;
     padding: 0px 6px;
     font-size: 13px;
+    min-height: 0;
 }
 
 QFrame#commandField QPushButton#commandFieldInput:checked {
@@ -4637,6 +4771,7 @@ QPushButton#densityCard {
     border-radius: 8px;
     text-align: left;
     padding: 0px;
+    min-height: 0;
 }
 
 QPushButton#densityCard:hover {

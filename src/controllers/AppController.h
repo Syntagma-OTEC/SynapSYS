@@ -150,6 +150,21 @@ private:
      */
     bool recoveryReplacementDue_ = false;
 
+    /** @brief True from a console-made account's first password until its recovery details are shown, after which its code is. */
+    bool apoptosisStepDue_ = false;
+
+    /** @brief Shows the Apoptosis Code step to an account that has no code yet. */
+    void showApoptosisCodeStep();
+
+    /**
+     * @brief Erases what this device keeps for an account; see SocketManager::accountErasureDue().
+     * @param accountId The account.
+     * @param userId Its user id on this server.
+     * @param serverTag The server, as LocalVault names it.
+     * @param username The name the login was made with, for the remembered sign-in.
+     */
+    void eraseAccountHere(const QString& accountId, quint64 userId, const QString& serverTag, const QString& username);
+
     /** @brief Shows a new server's owner what there is to set up, and the way to each. */
     void showOwnerWelcome();
 

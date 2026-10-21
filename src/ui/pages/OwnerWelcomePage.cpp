@@ -71,7 +71,8 @@ OwnerWelcomePage::OwnerWelcomePage(QWidget* parent)
 
         rows_[i].go = new QPushButton(card);
         rows_[i].go->setMinimumWidth(140);
-        if (i == 0) rows_[i].go->setObjectName("loginPrimary");
+        // The first is the one to start with: bolder, at the same size as the rest.
+        if (i == 0) rows_[i].go->setObjectName("welcomeFirst");
 
         row->addLayout(text, 1);
         row->addWidget(rows_[i].go, 0, Qt::AlignVCenter);

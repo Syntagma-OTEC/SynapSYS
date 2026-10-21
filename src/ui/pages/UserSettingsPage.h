@@ -163,6 +163,9 @@ private slots:
      * Confirmation matters: regenerating invalidates every existing code,
      * including ones already written down.
      */
+    /** @brief "Choose…" on Privacy: the holder's own Apoptosis Code, set once the dialog is done. */
+    void chooseOwnApoptosisCode();
+
     void onRegenerateBackupCodesClicked();
 
     /** @brief Confirms, then asks for a new seed phrase. */

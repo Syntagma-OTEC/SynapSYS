@@ -435,6 +435,27 @@ int LocalVault::purge(const QString& accountId) {
     return removed;
 }
 
+int LocalVault::eraseAccount(const QString& accountId) {
+    if (!isAccountId(accountId)) return 0;
+
+    int removed = purge(accountId);
+
+    // Every store is a file named "<what>_<account>.json", or with a peer
+    // after the account; set-aside copies carry a suffix after that.
+    const QMutexLocker locked(&vaultFileLock());
+    QDir dir(dataDir());
+    if (!dir.exists()) return removed;
+    const QStringList patterns = {
+        QStringLiteral("*_%1.json").arg(accountId),
+        QStringLiteral("*_%1.json.*").arg(accountId),
+        QStringLiteral("*_%1_*.json").arg(accountId),
+        QStringLiteral("*_%1_*.json.*").arg(accountId),
+    };
+    for (const QString& name : dir.entryList(patterns, QDir::Files))
+        if (QFile::remove(dir.absoluteFilePath(name))) ++removed;
+    return removed;
+}
+
 bool LocalVault::insideDataDir(const QDir& dir) {
     // Resolved, links and all, before anything recursive is done there.
     const QString root = QDir(dataDir()).canonicalPath();

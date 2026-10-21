@@ -314,6 +314,9 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
         {"FORBIDDEN",          "messageBox.forbidden.error"},
         {"NO_DM_SESSION",      "messageBox.noDmSession.error"},
         {"PASSWORD_CHANGE_REQUIRED", "messageBox.passwordChangeRequired.error"},
+        {"CODE_IS_PASSWORD",   "messageBox.codeIsPassword.error"},
+        {"PASSWORD_IS_CODE",   "messageBox.passwordIsCode.error"},
+        {"NOTHING_TO_REMOVE",  "messageBox.nothingToRemove.error"},
         {"RATE_LIMITED",       "messageBox.rateLimited.error"},
         {"CHANNEL_NOT_FOUND",  "messageBox.channelNotFound.error"},
         {"INSUFFICIENT_RANK",  "messageBox.insufficientRank.error"},
@@ -1287,6 +1290,14 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
                                                           obj["at"].toString().toLongLong());
         break;
     case MAGIC_RECOVERY_PROVISION_RESPONSE: handleRecoveryProvisionResponse(obj); break;
+    case MAGIC_APOPTOSIS_SET_RESPONSE:
+    case MAGIC_APOPTOSIS_REMOVE_RESPONSE: {
+        const bool ok = isSuccessStatus(obj) && obj["apoptosis"].isObject();
+        emit apoptosisAnswered(ok, ok ? obj["apoptosis"].toObject() : QJsonObject(),
+                               ok ? QString() : appendRetryInfo(getErrorMessage(obj["error"].toString("SERVER_ERROR")),
+                                                                obj["error"].toString("SERVER_ERROR"), obj));
+        break;
+    }
     case MAGIC_CHAT_MESSAGE:
     case MAGIC_CHAT_HISTORY:                handleChatMessage(obj); break;
     case MAGIC_MSG_EDIT_BROADCAST:          handleMessageEditBroadcast(obj); break;

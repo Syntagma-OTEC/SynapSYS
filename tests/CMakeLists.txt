@@ -51,6 +51,7 @@ synapsys_add_test(tst_messagemarkup    ${CMAKE_SOURCE_DIR}/src/utils/MessageMark
 synapsys_add_test(tst_messagebounds)    # header-only
 synapsys_add_test(tst_searchquery     ${CMAKE_SOURCE_DIR}/src/utils/SearchQuery.cpp)
 synapsys_add_test(tst_passwordpolicy  ${CMAKE_SOURCE_DIR}/src/utils/PasswordPolicy.cpp)
+synapsys_add_test(tst_apoptosiscode   ${CMAKE_SOURCE_DIR}/src/utils/ApoptosisCode.cpp ${CMAKE_SOURCE_DIR}/src/utils/PasswordPolicy.cpp)
 synapsys_add_test(tst_templateimport  ${CMAKE_SOURCE_DIR}/src/utils/TemplateImport.cpp)
 synapsys_add_test(tst_templatefetch   ${CMAKE_SOURCE_DIR}/src/network/TemplateFetcher.cpp)
 target_link_libraries(tst_templatefetch PRIVATE Qt6::Network)
@@ -142,6 +143,10 @@ synapsys_add_test(tst_pages
         ${CMAKE_SOURCE_DIR}/src/ui/pages/login/RecoveryForm.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/login/RecoveryForm.h
         # The recovery details as a step of making an account, in the login page.
         ${CMAKE_SOURCE_DIR}/src/ui/pages/login/RecoveryStep.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/login/RecoveryStep.h
+        # Step 3: the Apoptosis Code, a generated one or the holder's own.
+        ${CMAKE_SOURCE_DIR}/src/ui/pages/login/ApoptosisStep.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/login/ApoptosisStep.h
+        ${CMAKE_SOURCE_DIR}/src/ui/components/dialogs/OwnCodeDialog.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/dialogs/OwnCodeDialog.h
+        ${CMAKE_SOURCE_DIR}/src/utils/ApoptosisCode.cpp ${CMAKE_SOURCE_DIR}/src/utils/ApoptosisCode.h
         ${CMAKE_SOURCE_DIR}/src/ui/components/elements/PasswordChecklist/PasswordChecklist.cpp
         ${CMAKE_SOURCE_DIR}/src/ui/components/elements/PasswordChecklist/PasswordChecklist.h
         ${CMAKE_SOURCE_DIR}/src/utils/PasswordPolicy.cpp ${CMAKE_SOURCE_DIR}/src/utils/PasswordPolicy.h

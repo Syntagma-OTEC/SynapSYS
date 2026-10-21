@@ -16,6 +16,7 @@
 #include "src/ui/pages/PageStack.h"
 #include "src/ui/pages/RecoveryDetailsPage.h"
 #include "src/ui/pages/OwnerSetupPage.h"
+#include "src/ui/pages/ApoptosisCodePage.h"
 #include "src/ui/components/dialogs/AboutServerDialog.h"
 #include "src/ui/components/elements/Sidebar/ServerHeader.h"
 #include "src/network/ServerAddress.h"
@@ -188,7 +189,20 @@ void AppController::connectSignals() {
     connect(messageController, &MessageController::loginSuccessful, this, [this](const User& user) {
         if (user.mustChangePassword())
             QMetaObject::invokeMethod(this, [this, user] { showForcedPasswordChange(user); }, Qt::QueuedConnection);
+
+        // An account with no Apoptosis Code yet gets one now, once; one that
+        // must choose a password first, once it has.
+        else if (socketManager->apoptosisState().value("state").toString() == QLatin1String("none"))
+            QMetaObject::invokeMethod(this, [this] { showApoptosisCodeStep(); }, Qt::QueuedConnection);
     });
+
+    // A new account's code, from the last step of making it, for its first sign-in.
+    connect(uiController->loginPage(), &LoginPage::apoptosisStepFinished,
+            socketManager, &SocketManager::holdFirstLoginCode);
+
+    // The login came with the account's Apoptosis Code, or the account was
+    // erased from another device: this device's copy goes before any of it opens.
+    connect(socketManager, &SocketManager::accountErasureDue, this, &AppController::eraseAccountHere);
 
     // Which server this is, at the top of the left column: its name and icon
     // as the server list keeps them, the icon again whenever the server sends one.
@@ -787,6 +801,34 @@ void AppController::onAccountDeleted() {
     prompts_->info(text("messageBox.accountDeleted.title"), text("messageBox.accountDeleted.text"));
 }
 
+void AppController::showApoptosisCodeStep() {
+    // Once per sign-in, and only while the account still has none.
+    if (!socketManager->isConnected() || uiController->pages()->find(ApoptosisCodePage::pageKey())) return;
+    if (socketManager->apoptosisState().value("state").toString() != QLatin1String("none")) return;
+
+    uiController->pages()->open(new ApoptosisCodePage(*socketManager, session_->user().username()));
+}
+
+void AppController::eraseAccountHere(const QString& accountId, quint64 userId, const QString& serverTag,
+                                     const QString& username) {
+    // Everything this device keeps for the account, as if it had never been
+    // here: the vault and every store, the DM images and GIF favourites, its
+    // read positions, what the settings file holds for it, and the
+    // remembered sign-in. Files saved elsewhere are the user's and stay.
+    // The login goes on from here as a first one on a new device.
+    synapsys::network::LocalVault::eraseAccount(accountId);
+
+    QSettings settings;
+    if (!serverTag.isEmpty() && userId != 0) {
+        const QString who = serverTag + QLatin1Char('/') + QString::number(userId);
+        settings.remove(QStringLiteral("chat/lastChannel/") + who);
+        settings.remove(QStringLiteral("calendar/reminders/") + who);
+    }
+    settings.remove(QStringLiteral("inbox/seen/") + accountId);
+
+    authController_->forgetRememberedLoginFor(socketManager->connectedServerId(), username);
+}
+
 void AppController::showForcedPasswordChange(const User& user) {
     auto* page = new ForcePasswordPage(QString::number(user.userId()), *socketManager);
     page->setUsername(user.username());
@@ -802,6 +844,14 @@ void AppController::showForcedPasswordChange(const User& user) {
     // A bootstrapped owner has a server to set up; any other account a
     // console made to change its password has not.
     connect(page, &ForcePasswordPage::passwordSet, this, [this] { ownerWelcomeDue_ = session_->isOwner(); });
+
+    // Its Apoptosis Code is set under the password just chosen: in the
+    // owner's setup, or after the recovery details for anyone else.
+    connect(page, &ForcePasswordPage::passwordSet, this, [this](const QString& newHash) {
+        if (socketManager->apoptosisState().value("state").toString() != QLatin1String("none")) return;
+        socketManager->holdApoptosisCredential(newHash);
+        apoptosisStepDue_ = !session_->isOwner();
+    });
 
     connect(messageController, &MessageController::updateSuccessful,
             page, [page](const User&) { page->onUpdateSucceeded(); });
@@ -827,8 +877,18 @@ void AppController::onRecoveryProvisioned(const QStringList& backupCodes, const 
 
     // The owner's first sign-in goes on as a setup: the details as its next step, on the login page's glow.
     synapsys::ui::Page* details = ownerWelcomeDue_
-        ? static_cast<synapsys::ui::Page*>(new OwnerSetupPage(accountId, backupCodes, mnemonic))
+        ? static_cast<synapsys::ui::Page*>(new OwnerSetupPage(*socketManager, session_->user().username(),
+                                                              accountId, backupCodes, mnemonic))
         : new RecoveryDetailsPage(occasion, accountId, backupCodes, mnemonic);
+
+    // A console-made account's code comes after its details.
+    if (apoptosisStepDue_ && !ownerWelcomeDue_) {
+        apoptosisStepDue_ = false;
+        const qint64 account = session_->user().userId();
+        connect(details, &QObject::destroyed, this, [this, account] {
+            if (account != 0 && session_->user().userId() == account) showApoptosisCodeStep();
+        });
+    }
     if (ownerWelcomeDue_) {
         ownerWelcomeDue_ = false;
         // Once they are saved, and only if the session they were for is

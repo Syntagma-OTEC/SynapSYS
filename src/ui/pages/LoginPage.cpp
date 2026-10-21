@@ -5,6 +5,7 @@
 #include "src/ui/PageShade.h"
 #include "src/ui/components/elements/PasswordChecklist/PasswordChecklist.h"
 #include "src/ui/components/elements/Sidebar/PanelButton.h"
+#include "src/ui/pages/login/ApoptosisStep.h"
 #include "src/ui/pages/login/RecoveryForm.h"
 #include "src/ui/pages/login/LoginFields.h"
 #include "src/ui/pages/login/RecoveryStep.h"
@@ -121,14 +122,31 @@ LoginPage::LoginPage(QWidget* parent) : QWidget(parent), ui_(new Ui::LoginPage) 
     step_ = new RecoveryStep(ui_->loginStage);
     step_->hide();
     connect(step_, &RecoveryStep::finished, this, [this] {
-        stepShown_ = false;
         step_->clearDetails();
         step_->hide();
+        emit recoveryStepFinished();
+
+        // Step 3, in the same place: the new account's Apoptosis Code.
+        codeStep_->setUp(ApoptosisStep::Occasion::Registration, 3, synapsys::ui::login::kRegistrationSteps,
+                         codesState_ == 1, stepUsername_, false);
+        codeStep_->show();
+        fitToWidth();
+        stageScroll_->verticalScrollBar()->setValue(0);
+        update();
+    });
+
+    // The code after the recovery details, until Finish; then signing in under the new name.
+    codeStep_ = new ApoptosisStep(ui_->loginStage);
+    codeStep_->hide();
+    connect(codeStep_, &ApoptosisStep::finished, this, [this](const QString& code, bool own, const QString&) {
+        emit apoptosisStepFinished(code, own);
+        stepShown_ = false;
+        codeStep_->clearCode();
+        codeStep_->hide();
         cards_->show();
         refreshServersEnabled();
         showSignIn(stepUsername_);
         stepUsername_.clear();
-        emit recoveryStepFinished();
     });
 
     // The notice, the cards and the step, one under the other.
@@ -140,6 +158,7 @@ LoginPage::LoginPage(QWidget* parent) : QWidget(parent), ui_(new Ui::LoginPage) 
     columnLayout->addWidget(codesNote_);
     columnLayout->addWidget(cards, 0, Qt::AlignHCenter);
     columnLayout->addWidget(step_);
+    columnLayout->addWidget(codeStep_, 0, Qt::AlignHCenter);
 
     // Centred across by the columns stretching either side, not by alignment: an aligned widget is asked
     // how tall it is for the whole cell's width, and the cards, narrower than that, got too little height.
@@ -367,6 +386,7 @@ void LoginPage::fitToWidth() {
     const int scrollbar = style()->pixelMetric(QStyle::PM_ScrollBarExtent);
     const int room = width() - (fold ? 0 : ui_->serverRail->width()) - 2 * margin - scrollbar;
     step_->fitTo(room);
+    codeStep_->fitTo(room);
 
     if (serversOpen_) openServers(true);
 }
@@ -407,7 +427,10 @@ void LoginPage::paintEvent(QPaintEvent*) {
     // A soft light behind the card, or both cards, or the step, in the accent, fading out well before the edges.
     QRect card(ui_->loginCard->mapTo(this, QPoint(0, 0)), ui_->loginCard->size());
     if (sideCard_->isVisible()) card = card.united(QRect(sideCard_->mapTo(this, QPoint(0, 0)), sideCard_->size()));
-    if (stepShown_) card = QRect(step_->mapTo(this, QPoint(0, 0)), step_->size());
+    if (stepShown_) {
+        QWidget* shown = codeStep_->isVisible() ? static_cast<QWidget*>(codeStep_) : static_cast<QWidget*>(step_);
+        card = QRect(shown->mapTo(this, QPoint(0, 0)), shown->size());
+    }
     const QPointF centre = card.center();
     const qreal radius = std::max(card.width(), card.height()) * 1.1;
 
