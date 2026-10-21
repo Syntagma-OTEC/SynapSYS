@@ -56,7 +56,9 @@ void ServerCardDelegate::paint(QPainter* painter, const QStyleOptionViewItem& op
         painter->drawRoundedRect(r.adjusted(4, 2, -4, -2), 6, 6);
     }
 
-    int iconX = r.left() + padding;
+    // Clear of the chosen row's accent: the row's inset (4) and the accent (3), then the padding.
+    constexpr int accentInset = 4 + static_cast<int>(synapsys::ui::kChosenBar);
+    int iconX = r.left() + accentInset + padding;
     int iconY = r.top() + (r.height() - iconSize) / 2;
     QRect iconRect(iconX, iconY, iconSize, iconSize);
 
