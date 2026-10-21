@@ -159,6 +159,19 @@ namespace synapsys::test {
             return ok ? n : -1;
         }
 
+        /**
+         * @brief Runs a mongosh script against this run's MongoDB database, as `d`.
+         * @param script What to run; what it prints is returned.
+         * @return Its output, trimmed, or a null string if mongosh could not be run.
+         */
+        QString mongoEval(const QString& script) {
+            QProcess mongo;
+            mongo.start("mongosh", { env_.value("MSG_DB_HOST", "mongodb://localhost:27017"), "--quiet", "--eval",
+                                      QStringLiteral("const d = db.getSiblingDB('%1'); %2").arg(mongoName_, script) });
+            if (!mongo.waitForFinished(10000) || mongo.exitCode() != 0) return QString();
+            return QString::fromUtf8(mongo.readAllStandardOutput()).trimmed();
+        }
+
         /** @return The collection channel messages are stored in. */
         QString messageCollection() const { return env_.value("MSG_DB_COLL", "messages"); }
 

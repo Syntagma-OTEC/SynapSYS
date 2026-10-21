@@ -782,6 +782,45 @@ private slots:
         QCOMPARE(f.payload.value("user").toObject().value("username").toString(), name);
     }
 
+    void storedTextFromBeforeIsSealedAtStart() {
+        if (!usable_) QSKIP(qPrintable(skipReason_));
+
+        ServerFixture fx;
+        QString why;
+        QVERIFY2(fx.start(&why), qPrintable(why));
+        if (fx.mongoEval("print(1)") != "1") QSKIP("mongosh is not available to look");
+
+        // As a server before 13a-2 left them: plain strings, a nested one, a list item's history.
+        const QString coll = fx.messageCollection();
+        QCOMPARE(fx.mongoEval(QStringLiteral(
+            "d.getCollection('%1').insertOne({_id: NumberLong('900001'), content: 'old plain words', "
+            "invocation: {user: NumberLong('7'), kind: 'command', name: 'roll', args: 'd20 twice'}, deleted: false});"
+            "d.getCollection('%1').insertOne({_id: NumberLong('900002'), content: '', deleted: true});"
+            "d.list_items.insertOne({_id: NumberLong('900003'), title: 'Buy milk', column: 'todo', "
+            "activity: [{kind: 'move', from: 'Todo', to: 'Done', by: NumberLong('7')}, {kind: 'check', by: NumberLong('7')}]});"
+            "d.meta.deleteOne({_id: 'sealed-text-v1'}); print('ok')").arg(coll)), QStringLiteral("ok"));
+
+        QVERIFY2(fx.restart(&why), qPrintable(why));
+        // The port opens before the sealing runs, so wait for it to say it is done.
+        QTRY_VERIFY_WITH_TIMEOUT(fx.mongoCount("meta", "{_id: 'sealed-text-v1'}") == 1, 20000);
+        QVERIFY2(fx.serverOutput().contains("Stored text sealed"), qPrintable(fx.serverOutput()));
+
+        const auto count = [&](const QString& c, const QString& filter) { return fx.mongoCount(c, filter); };
+        QCOMPARE(count(coll, "{_id: NumberLong('900001'), content: {$type: 'binData'}, "
+                             "'invocation.name': {$type: 'binData'}, 'invocation.args': {$type: 'binData'}, "
+                             "'invocation.kind': 'command'}"), qint64(1));
+        QCOMPARE(count(coll, "{_id: NumberLong('900002'), content: ''}"), qint64(1));
+        QCOMPARE(count("list_items", "{_id: NumberLong('900003'), title: {$type: 'binData'}, column: 'todo', "
+                                     "'activity.0.from': {$type: 'binData'}, 'activity.0.to': {$type: 'binData'}, "
+                                     "'activity.0.kind': 'move', 'activity.1.kind': 'check'}"), qint64(1));
+
+        // Nothing of the words is left in what is stored.
+        QCOMPARE(fx.mongoEval(QStringLiteral(
+            "print(JSON.stringify(d.getCollection('%1').find({}).toArray()).includes('old plain') "
+            "|| JSON.stringify(d.list_items.find({}).toArray()).includes('Buy milk'))").arg(coll)), QStringLiteral("false"));
+        QCOMPARE(count("meta", "{_id: 'sealed-text-v1'}"), qint64(1));
+    }
+
     void registerCreatesAnAccount() {
         REQUIRE_SERVER();
 
@@ -4121,6 +4160,19 @@ private slots:
 
     // --- MAGIC_PIN_SET / MAGIC_PIN_LIST / MAGIC_SETTINGS_* ---
 
+
+    void storedMessagesAreSealed() {
+        REQUIRE_SERVER();
+        QVERIFY2(!messageId_.isEmpty(), "the chat case must run first");
+        if (server_.mongoCount(server_.messageCollection(), "{}") < 0) QSKIP("mongosh is not available to look");
+
+        // What people wrote is binary on disk, never a string; the empty content of a tombstone may stay one.
+        QCOMPARE(server_.mongoCount(server_.messageCollection(), "{content: {$type: 'string', $ne: ''}}"), qint64(0));
+        QVERIFY(server_.mongoCount(server_.messageCollection(),
+                                   QStringLiteral("{_id: NumberLong('%1'), content: {$type: 'binData'}}").arg(messageId_)) == 1);
+        // The sealing at start found nothing to do on a new database, and said so once.
+        QCOMPARE(server_.mongoCount("meta", "{_id: 'sealed-text-v1'}"), qint64(1));
+    }
     void pinsAreKeptOnTheMessageForEveryoneWhoMayPin() {
         REQUIRE_SERVER();
         if (channelId_.isEmpty()) QSKIP("channel creation case did not run");
