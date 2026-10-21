@@ -77,6 +77,13 @@ namespace synapsys::utils {
         bool put(const QString& hash, const QString& base64);
 
         /**
+         * @brief Deletes every picture on disk and forgets what was held, as an Apoptosis Code calls for.
+         *
+         * They are anyone's to fetch again; what this device saw is not left behind.
+         */
+        void eraseAll();
+
+        /**
          * @brief The largest image taken, as base64.
          *
          * An animated banner's limit on the server (2 MiB of GIF), the largest

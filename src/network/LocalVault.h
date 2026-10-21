@@ -65,6 +65,14 @@ namespace synapsys::network {
              */
             bool reset = false;
 
+            /**
+             * @brief The unreadable material was erased rather than set aside, as eraseUnreadable asked.
+             *
+             * Nothing is said about it: the account was erased by its
+             * Apoptosis Code, and nothing of it was worth keeping.
+             */
+            bool erased = false;
+
             /** @brief How many store files were discarded, vault excluded. */
             int discarded = 0;
         };
@@ -73,13 +81,15 @@ namespace synapsys::network {
          * @brief Opens this account's vault, creating it on first use.
          *
          * A vault that will not open is set aside, and a new one made (see
-         * @ref Unlocked::reset).
+         * @ref Unlocked::reset); or erased instead, when @p eraseUnreadable.
          *
          * @param accountId The account whose vault to open.
          * @param storageSecret The account's storage secret, derived from the
          *        password under a domain of its own, which the server never
          *        sees; see storageSecretFor() in AuthUtils.h.
          * @param serverTag The server's serverTag(), recorded in a vault made now.
+         * @param eraseUnreadable The account was erased by its Apoptosis Code: what does not open was
+         *        made under the other of its two sign-ins, and goes rather than being set aside.
          * @return The master key, and whether anything had to be discarded.
          * @throws std::runtime_error only on I/O or Argon2 failure; a wrong
          *         secret sets the old material aside and starts a fresh vault
@@ -87,7 +97,7 @@ namespace synapsys::network {
          *         caller has no way to ask for a different one.
          */
         static Unlocked unlock(const QString& accountId, const QString& storageSecret,
-                               const QString& serverTag);
+                               const QString& serverTag, bool eraseUnreadable = false);
 
         /**
          * @brief Re-wraps the master key under @p newSecret.
@@ -290,6 +300,15 @@ namespace synapsys::network {
          * @return How many files and folders were deleted.
          */
         static int eraseAccount(const QString& accountId);
+
+    private:
+        /** @brief purge(), with the vault files' lock already held. */
+        static int purgeLocked(const QString& accountId);
+
+        /** @brief eraseAccount(), with the vault files' lock already held. */
+        static int eraseLocked(const QString& accountId);
+
+    public:
 
         /**
          * @brief Renames every file and folder of an account's DM material out of the way.

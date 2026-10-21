@@ -119,6 +119,17 @@ bool AvatarStore::put(const QString& hash, const QString& base64) {
     return true;
 }
 
+void AvatarStore::eraseAll() {
+    memory_.clear();
+    knownAbsent_.clear();
+    knownPresent_.clear();
+    diskBytes_ = 0;
+
+    QDir dir(directory());
+    for (const QString& name : dir.entryList(QDir::Files | QDir::Hidden | QDir::System))
+        QFile::remove(dir.absoluteFilePath(name));
+}
+
 void AvatarStore::rememberAbsent(const QString& hash) {
     if (knownAbsent_.size() >= kMaxKnownAbsent) knownAbsent_.clear();
     knownAbsent_.insert(hash);

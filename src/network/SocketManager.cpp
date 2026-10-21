@@ -1103,6 +1103,7 @@ bool SocketManager::refuseLoginAccount(const QString& code) {
 
 void SocketManager::onLoginApoptosis(const QJsonObject& login) {
     apoptosisState_ = login.value("apoptosis").toObject();
+    accountErased_ = login.value("erased").toInt() == 1;
 
     const QJsonObject user = login.value("user").toObject();
     const QString accountId = user.value("accountId").toString();
@@ -1405,6 +1406,7 @@ void SocketManager::disarmReconnect() {
     // What the session held for its account's code: a retry keeps it, the end of the session does not.
     wipe(apoptosisCredential_);
     apoptosisState_ = QJsonObject();
+    accountErased_ = false;
     wipePendingSecrets();
 }
 

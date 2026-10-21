@@ -72,7 +72,7 @@ namespace {
 // --- Unlocking ---
 
 LocalVault::Unlocked LocalVault::unlock(const QString& accountId, const QString& storageSecret,
-                                        const QString& serverTag) {
+                                        const QString& serverTag, bool eraseUnreadable) {
     if (!isAccountId(accountId)) throw std::invalid_argument("LocalVault: account id is not shaped like one");
 
     const QMutexLocker locked(&vaultFileLock());
@@ -126,11 +126,20 @@ LocalVault::Unlocked LocalVault::unlock(const QString& accountId, const QString&
         qWarning() << "LocalVault: vault for account" << accountId
                    << "cannot be opened with the current password; setting local DM material aside.";
 
-        // Counted before the move and excluding the vault, since this number is
-        // shown to the user as conversations lost.
-        result.discarded = static_cast<int>(storeFilesFor(accountId).size());
-        setAside(accountId);
-        result.reset = true;
+        // The account was erased by its Apoptosis Code: the vault was made
+        // since under the other of the two that sign in to it, and holds
+        // nothing worth keeping. Erased, so nothing is left lying about.
+        if (eraseUnreadable) {
+            eraseLocked(accountId);
+            result.reset = true;
+            result.erased = true;
+        } else {
+            // Counted before the move and excluding the vault, since this number is
+            // shown to the user as conversations lost.
+            result.discarded = static_cast<int>(storeFilesFor(accountId).size());
+            setAside(accountId);
+            result.reset = true;
+        }
     }
 
     // Fresh vault - either first use on this device, or the reset above.
@@ -402,6 +411,10 @@ int LocalVault::purge(const QString& accountId) {
     if (!isAccountId(accountId)) return 0;
 
     const QMutexLocker locked(&vaultFileLock());
+    return purgeLocked(accountId);
+}
+
+int LocalVault::purgeLocked(const QString& accountId) {
     int removed = 0;
     for (const QString& f : storeFilesFor(accountId)) {
         if (QFile::remove(f)) ++removed;
@@ -438,11 +451,15 @@ int LocalVault::purge(const QString& accountId) {
 int LocalVault::eraseAccount(const QString& accountId) {
     if (!isAccountId(accountId)) return 0;
 
-    int removed = purge(accountId);
+    const QMutexLocker locked(&vaultFileLock());
+    return eraseLocked(accountId);
+}
+
+int LocalVault::eraseLocked(const QString& accountId) {
+    int removed = purgeLocked(accountId);
 
     // Every store is a file named "<what>_<account>.json", or with a peer
     // after the account; set-aside copies carry a suffix after that.
-    const QMutexLocker locked(&vaultFileLock());
     QDir dir(dataDir());
     if (!dir.exists()) return removed;
     const QStringList patterns = {

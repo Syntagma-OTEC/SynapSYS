@@ -296,6 +296,15 @@ namespace synapsys::network {
          */
         bool holdsApoptosisCredential() const { return !apoptosisCredential_.isEmpty(); }
 
+        /**
+         * @brief Whether the signed-in account was ever erased by its Apoptosis Code.
+         *
+         * It then signs in with the password and the used code alike, and this
+         * device's vault is under whichever was typed last; see LocalVault::unlock().
+         * Never shown: a session that came in with the code is told nothing else of it.
+         */
+        bool accountErased() const { return accountErased_; }
+
         /** @brief Holds @p credential for setting the account's first code, as a new password's. */
         void holdApoptosisCredential(const QString& credential);
 
@@ -1217,6 +1226,9 @@ namespace synapsys::network {
 
         /** @brief See holdsApoptosisCredential(). */
         QString apoptosisCredential_;
+
+        /** @brief See accountErased(). */
+        bool accountErased_ = false;
 
         /** @brief The salt and name of the account just registered, for holdFirstLoginCode(). */
         QString registeredSalt_;

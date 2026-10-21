@@ -892,6 +892,7 @@ private slots:
         ProtocolClient member;
         QVERIFY(loginOn(armed.port(), member, name, pass, &f, { {"apoptosis", code}, {"apoptosisOwn", true} }));
         QCOMPARE(f.payload.value("apoptosis").toObject().value("state").toString(), QStringLiteral("code"));
+        QCOMPARE(f.payload.value("erased").toInt(-1), 0);
         const QString markBefore = f.payload.value("wipeMark").toString();
         const QStringList passwordKeys = keysOf(f);
         member.collect(400); member.forget();
@@ -918,6 +919,7 @@ private slots:
         QVERIFY(loginOn(armed.port(), forced, name, code, &f));
         QCOMPARE(f.status, quint8(0));
         QCOMPARE(f.payload.value("localPurge").toInt(-1), 1);
+        QCOMPARE(f.payload.value("erased").toInt(-1), 1);
         QVERIFY(f.payload.value("wipeMark").toString() != markBefore);
         const QString markAfter = f.payload.value("wipeMark").toString();
         // Told what it would have been told before: whoever made someone type it learns nothing here.
@@ -947,6 +949,7 @@ private slots:
         QVERIFY(loginOn(armed.port(), again, name, code, &f));
         QCOMPARE(f.status, quint8(0));
         QCOMPARE(f.payload.value("localPurge").toInt(-1), 0);
+        QCOMPARE(f.payload.value("erased").toInt(-1), 1);
         QCOMPARE(f.payload.value("wipeMark").toString(), markAfter);
         again.close();
 
@@ -957,6 +960,7 @@ private slots:
         QJsonObject state = f.payload.value("apoptosis").toObject();
         QCOMPARE(state.value("state").toString(), QStringLiteral("extra"));
         QVERIFY(state.value("usedMs").toString().toLongLong() > 0);
+        QCOMPARE(f.payload.value("erased").toInt(-1), 1);
         holder.collect(300); holder.forget();
         holder.send(MAGIC_APOPTOSIS_REMOVE, { {"current", code} });
         QVERIFY(holder.await(MAGIC_APOPTOSIS_REMOVE_RESPONSE, &f));

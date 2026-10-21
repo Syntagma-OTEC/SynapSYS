@@ -27,6 +27,8 @@
 #include "src/ui/components/elements/Markdown/MessageDocument.h"
 #include "src/utils/AttachmentFiles.h"
 #include "src/utils/AttachmentImages.h"
+#include "src/utils/AppPaths.h"
+#include "src/utils/AvatarStore.h"
 #include "src/network/DmHistoryStore.h"
 #include "src/network/GifFavorites.h"
 #include "src/network/FavouriteChannels.h"
@@ -46,6 +48,7 @@
 #include "src/ui/pages/Overlay.h"
 
 #include <QCoreApplication>
+#include <QDir>
 #include <QFile>
 #include <QSettings>
 #include "src/network/SecureProtocol.h"
@@ -817,6 +820,19 @@ void AppController::eraseAccountHere(const QString& accountId, quint64 userId, c
     // remembered sign-in. Files saved elsewhere are the user's and stay.
     // The login goes on from here as a first one on a new device.
     synapsys::network::LocalVault::eraseAccount(accountId);
+
+    // And what every account here shares, which held this one's too: the
+    // channel files and pictures seen, files on their way out, members'
+    // pictures, and this server's cached names and pictures. All of it is
+    // fetched again as it is wanted.
+    synapsys::utils::AttachmentImages::instance().clear();
+    synapsys::utils::AttachmentFiles::instance().clear();
+    const QString data = synapsys::utils::appDataDir();
+    for (const QString& sub : { QStringLiteral("/attachments/cache"), QStringLiteral("/attachments/files"),
+                                QStringLiteral("/attachments/outgoing"), QStringLiteral("/attachments/ephemeral") })
+        QDir(data + sub).removeRecursively();
+    synapsys::utils::AvatarStore::instance().eraseAll();
+    QFile::remove(UiMessageModel::profilePictureCachePath(serverTag));
 
     QSettings settings;
     if (!serverTag.isEmpty() && userId != 0) {
