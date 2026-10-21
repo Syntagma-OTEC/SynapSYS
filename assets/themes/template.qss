@@ -109,7 +109,8 @@ QStatusBar::item {
 /* =====================
    Buttons
    ===================== */
-/* Every button is 32 px tall. Qt counts a height without the border and the
+/* Every button is 32 px tall with 8 px corners, but for the login page's forms
+   (44 px) and the pill-shaped chips and tags. Qt counts a height without the border and the
    padding, so each kind sets its own: none for a filled button, 30 for one
    with a 1 px border, 28 under the 2 px focus ring. Buttons that are not
    actions (chips, tabs, links, icons, cards) set min-height: 0 and keep their shape. */
@@ -1352,7 +1353,7 @@ QLabel#channelItemTitle {
 QPushButton#channelItemTab {
     background: transparent;
     border: none;
-    border-radius: 6px;
+    border-radius: 8px;
     color: @text-muted@;
     padding: 4px 12px;
     min-height: 0;
@@ -1483,7 +1484,7 @@ QPushButton[class="sidebarTab"] {
     background-color: transparent;
     color: @text-muted@;
     border: none;
-    border-radius: 6px;
+    border-radius: 8px;
     padding: 5px 8px;
     font-size: 14px;
     min-height: 0;
@@ -1583,7 +1584,7 @@ QPushButton#threadListNew {
     background-color: @accent@;
     color: @selected-text@;
     border: none;
-    border-radius: 6px;
+    border-radius: 8px;
     font-weight: 600;
     padding: 0 10px;
     min-height: 32px;
@@ -1598,7 +1599,7 @@ QPushButton#channelBarAction {
     background-color: @accent@;
     color: @selected-text@;
     border: none;
-    border-radius: 6px;
+    border-radius: 8px;
     font-weight: 600;
     padding: 0 12px;
     min-height: 32px;
@@ -1647,7 +1648,7 @@ QLabel#sidePanelMuted {
 QPushButton#sidePanelLink {
     background: transparent;
     border: none;
-    border-radius: 4px;
+    border-radius: 8px;
     color: @link@;
     padding: 2px 0;
     text-align: left;
@@ -1773,7 +1774,7 @@ QLabel#sidePanelSolved {
 QPushButton#sidePanelButton {
     background: transparent;
     border: 1px solid @border@;
-    border-radius: 6px;
+    border-radius: 8px;
     color: @text-primary@;
     padding: 0 12px;
     min-height: 30px;
@@ -1793,7 +1794,7 @@ QPushButton#sidePanelButton[on="true"] {
 QPushButton#channelBarSecondary {
     background: transparent;
     border: 1px solid @border@;
-    border-radius: 6px;
+    border-radius: 8px;
     color: @text-primary@;
     padding: 0 12px;
     min-height: 30px;
@@ -1849,7 +1850,7 @@ QTreeWidget#docsTree::branch:selected {
 QPushButton#docsNewPage {
     background: transparent;
     border: 2px dashed @border-hover@;
-    border-radius: 6px;
+    border-radius: 8px;
     color: @text-muted@;
     padding: 0 14px;
     min-height: 28px;
@@ -1916,7 +1917,7 @@ QPlainTextEdit#docsEditorBody {
 QPushButton#docsTool {
     background: transparent;
     border: 1px solid transparent;
-    border-radius: 6px;
+    border-radius: 8px;
     color: @text-muted@;
     padding: 5px;
     min-height: 0;
@@ -1930,7 +1931,7 @@ QPushButton#docsTool:hover {
 QPushButton#docsMode {
     background: transparent;
     border: 1px solid @border@;
-    border-radius: 6px;
+    border-radius: 8px;
     color: @text-muted@;
     padding: 4px 12px;
     min-height: 0;
@@ -1989,7 +1990,7 @@ QWidget#channelBarTabs {
 QPushButton#channelBarTab {
     background: transparent;
     border: none;
-    border-radius: 6px;
+    border-radius: 8px;
     color: @text-muted@;
     padding: 3px 10px;
     min-height: 0;
@@ -2056,7 +2057,7 @@ QLabel#mediaMessage {
 QPushButton#mediaOutlined {
     background: transparent;
     border: 1px solid @border@;
-    border-radius: 6px;
+    border-radius: 8px;
     color: @text-primary@;
     padding: 0 10px;
     min-height: 30px;
@@ -2074,7 +2075,7 @@ QPushButton#mediaOutlined:disabled {
 QPushButton#mediaMenu {
     background: transparent;
     border: none;
-    border-radius: 6px;
+    border-radius: 8px;
     padding: 6px;
     min-height: 0;
 }
@@ -2113,7 +2114,7 @@ QWidget#videoPlayerWidget > QSlider {
 QPushButton#videoControl {
     background: transparent;
     border: none;
-    border-radius: 6px;
+    border-radius: 8px;
     padding: 0;
     min-height: 0;
 }
@@ -2253,7 +2254,7 @@ QToolButton#listItemClose:hover {
 QPushButton#listField {
     background: transparent;
     border: 1px solid transparent;
-    border-radius: 6px;
+    border-radius: 8px;
     color: @text-primary@;
     padding: 4px 6px;
     text-align: left;
@@ -2291,7 +2292,7 @@ QLabel#channelBarSpan {
 QPushButton#channelBarStep {
     background: transparent;
     border: none;
-    border-radius: 6px;
+    border-radius: 8px;
     color: @text-muted@;
     font-size: 16px;
     padding: 0 6px;
@@ -2306,7 +2307,7 @@ QPushButton#channelBarStep:hover {
 QPushButton#channelBarToday {
     background-color: @bg-elevated@;
     border: 1px solid @border@;
-    border-radius: 6px;
+    border-radius: 8px;
     color: @text-primary@;
     padding: 0 10px;
     min-height: 30px;
@@ -2476,7 +2477,7 @@ QLabel#schedulingBestDetail {
 QPushButton#schedulingCreateEvent {
     background-color: @accent@;
     border: none;
-    border-radius: 6px;
+    border-radius: 8px;
     color: @selected-text@;
     font-weight: 600;
     padding: 0 12px;
@@ -2495,7 +2496,7 @@ QLabel#schedulingNotYet {
 QPushButton#schedulingRemind {
     background: transparent;
     border: 1px solid @border@;
-    border-radius: 6px;
+    border-radius: 8px;
     color: @text-primary@;
     padding: 0 12px;
     min-height: 30px;
@@ -2587,7 +2588,7 @@ QPushButton#rulesAgreeButton {
     background-color: @accent@;
     color: @selected-text@;
     border: none;
-    border-radius: 6px;
+    border-radius: 8px;
     font-weight: 600;
     padding: 0 16px;
     min-height: 32px;
@@ -2806,7 +2807,7 @@ QPushButton[class="navItem"] {
     background-color: transparent;
     color: @text-muted@;
     border: none;
-    border-radius: 6px;
+    border-radius: 8px;
     padding: 6px 10px;
     text-align: left;
     font-weight: 500;
@@ -2905,7 +2906,7 @@ QWidget#page[panelFrame="true"] QPushButton[class="navItem"] {
     min-height: 36px;
     max-height: 36px;
     padding: 0 10px;
-    border-radius: 6px;
+    border-radius: 8px;
     color: @text-primary@;
     font-size: 15px;
     font-weight: 400;
@@ -3078,7 +3079,7 @@ QFrame#settingsCard QPushButton[class="destructive"] {
     max-height: 30px;
     padding: 0 16px;
     font-size: 14px;
-    border-radius: 7px;
+    border-radius: 8px;
 }
 
 QFrame#settingsCard QPushButton[class="primary"] {
@@ -3375,7 +3376,7 @@ QLabel[class="fieldLabel"] {
     font-weight: 600;
 }
 
-/* The full-width form actions (Sign in, Create account, Next, Finish): 44 px, the one size apart. */
+/* The login page's three forms (Log in, Create account, Recover): 44 px, the one size apart. */
 QPushButton#btnLogin,
 QPushButton#loginPrimary {
     min-height: 44px;
@@ -3389,8 +3390,9 @@ QPushButton#loginPrimary:focus {
     max-height: 40px;
 }
 
-/* The owner's first step on the welcome page: bolder than the rows beside it, as tall. */
-QPushButton#welcomeFirst {
+/* The way on from a step (Next, Done, Finish, the owner's first step): bolder than the rest, as tall. */
+QPushButton#welcomeFirst,
+QPushButton#stepNext {
     font-weight: 600;
 }
 
@@ -3426,7 +3428,7 @@ QLabel#memberCardTimeoutText {
 QPushButton#memberCardTimeoutEnd {
     background: transparent;
     border: 1px solid @status-idle@;
-    border-radius: 6px;
+    border-radius: 8px;
     color: @status-idle@;
     font-size: 11px;
     padding: 0 8px;
@@ -4089,7 +4091,7 @@ QPushButton#reflexSmallButton {
     background: transparent;
     color: @text-primary@;
     border: 1px solid @border@;
-    border-radius: 6px;
+    border-radius: 8px;
     font-size: 12px;
     padding: 0 10px;
     min-height: 30px;
@@ -4153,7 +4155,7 @@ QPushButton#reflexAddStep {
     background: transparent;
     color: @text-muted@;
     border: 2px dashed @border-hover@;
-    border-radius: 10px;
+    border-radius: 8px;
     padding: 0 14px;
     min-height: 28px;
 }
@@ -4170,7 +4172,7 @@ QPushButton#reflexValueButton {
     background: transparent;
     color: @text-faint@;
     border: none;
-    border-radius: 5px;
+    border-radius: 8px;
     padding: 2px 4px;
     text-align: left;
     font-size: 12px;
@@ -4190,7 +4192,7 @@ QFrame#reflexFooter {
 QPushButton#reflexChoice {
     background-color: @bg-elevated@;
     border: 1px solid @border@;
-    border-radius: 10px;
+    border-radius: 8px;
     text-align: left;
 }
 
@@ -4372,7 +4374,7 @@ QPushButton#reflexSegment {
     background-color: @bg-panel@;
     color: @text-primary@;
     border: none;
-    border-radius: 6px;
+    border-radius: 8px;
     min-height: 26px;
     padding: 0px 10px;
     font-size: 13px;
@@ -4568,7 +4570,7 @@ QPushButton#reflexValueCard {
 QPushButton#reflexValueCard {
     background-color: @bg-elevated@;
     border-color: @border@;
-    border-radius: 10px;
+    border-radius: 8px;
 }
 
 QPushButton#reflexVersionRow:hover,
@@ -4611,7 +4613,7 @@ QPushButton#reflexDay {
     background-color: @bg-panel@;
     color: @text-muted@;
     border: 1px solid @border@;
-    border-radius: 6px;
+    border-radius: 8px;
     min-height: 26px;
     min-width: 34px;
     padding: 0px 2px;

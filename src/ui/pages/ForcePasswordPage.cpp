@@ -73,7 +73,7 @@ ForcePasswordPage::ForcePasswordPage(const QString& userId, synapsys::network::S
     v->addSpacing(6);
 
     submit_ = new QPushButton(form);
-    submit_->setObjectName("loginPrimary");
+    submit_->setObjectName("stepNext");
     v->addWidget(submit_);
     v->addSpacing(8);
 

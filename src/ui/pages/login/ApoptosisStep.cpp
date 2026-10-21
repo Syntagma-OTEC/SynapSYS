@@ -11,6 +11,8 @@
 #include <QEvent>
 #include <QFontDatabase>
 #include <QHBoxLayout>
+#include <QLayout>
+#include <QShowEvent>
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
@@ -125,7 +127,7 @@ ApoptosisStep::ApoptosisStep(QWidget* parent) : QFrame(parent) {
     v->addWidget(error_);
 
     finish_ = new QPushButton(this);
-    finish_->setObjectName("loginPrimary");
+    finish_->setObjectName("stepNext");
     v->addWidget(finish_);
 
     connect(copy_, &QPushButton::clicked, this, [this] {
@@ -235,8 +237,28 @@ void ApoptosisStep::retranslate() {
     if (own_) codeBox_->setText(tr("label.ownChosen"));
 }
 
+void ApoptosisStep::refit() {
+    if (!layout() || width() <= 0) return;
+    const int need = layout()->totalHeightForWidth(width());
+    if (need > 0 && need != height()) setFixedHeight(need);
+}
+
 void ApoptosisStep::fitTo(int available) {
     setFixedWidth(std::clamp(available, kMinWidth, kMaxWidth));
+    refit();
+}
+
+void ApoptosisStep::showEvent(QShowEvent* event) {
+    QFrame::showEvent(event);
+    refit();
+}
+
+bool ApoptosisStep::event(QEvent* event) {
+    // Its own layout changed, as when the theme's fonts arrive or a note
+    // shows: its height follows.
+    const bool result = QFrame::event(event);
+    if (event->type() == QEvent::LayoutRequest) refit();
+    return result;
 }
 
 void ApoptosisStep::changeEvent(QEvent* event) {

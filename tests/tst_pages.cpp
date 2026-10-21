@@ -1541,7 +1541,7 @@ void TestPages::recoveryDetailsOutlastTheLogin() {
     pages->setBase(login);
     QCOMPARE(shown(), page);
 
-    QPushButton* done = page->findChild<QPushButton*>("loginPrimary");
+    QPushButton* done = page->findChild<QPushButton*>("stepNext");
     QVERIFY(done);
     QTest::mouseClick(done, Qt::LeftButton);
     QCOMPARE(shown(), login);

@@ -149,7 +149,7 @@ RecoveryDetailsPage::RecoveryDetailsPage(Occasion occasion, const QString& accou
     save_ = new QPushButton(content);
     save_->setProperty("class", "secondary");
     done_ = new QPushButton(content);
-    done_->setObjectName("loginPrimary");
+    done_->setObjectName("stepNext");
 
     actions->addWidget(save_);
     actions->addStretch(1);

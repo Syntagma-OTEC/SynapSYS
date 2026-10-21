@@ -75,6 +75,8 @@ signals:
 
 protected:
     void changeEvent(QEvent* event) override;
+    bool event(QEvent* event) override;
+    void showEvent(QShowEvent* event) override;
 
 private:
     void retranslate();
@@ -84,6 +86,14 @@ private:
 
     /** @brief Opens the dialog for choosing one's own code. */
     void chooseOwn();
+
+    /**
+     * @brief As tall as its words need at its width, so a wrapped line is never cut off.
+     *
+     * Set here rather than left to the page: a page that measured the card
+     * before its width and the theme's fonts were final keeps that height.
+     */
+    void refit();
 
     Occasion occasion_ = Occasion::Registration;
     int step_ = 3;

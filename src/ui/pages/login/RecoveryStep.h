@@ -59,9 +59,14 @@ signals:
 protected:
     void changeEvent(QEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
+    bool event(QEvent* event) override;
+    void showEvent(QShowEvent* event) override;
 
 private:
     void retranslate();
+
+    /** @brief As tall as its contents need at its width; see ApoptosisStep::refit(). */
+    void refit();
 
     /** @brief A card of codes or words in two numbered columns, filled into @p grid. */
     static void fillGrid(QGridLayout* grid, const QStringList& values, QWidget* parent);
