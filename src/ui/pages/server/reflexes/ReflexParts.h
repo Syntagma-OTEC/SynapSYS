@@ -281,6 +281,7 @@ namespace synapsys::ui::reflexes {
         int depth_ = 0;
         QLabel* number_ = nullptr;
         QComboBox* channel_ = nullptr;
+        const QVector<QPair<QString, quint64>>* channelsOf_ = nullptr;   ///< The context's list channel_ offers, to fill it again.
         QComboBox* to_ = nullptr;
         QComboBox* role_ = nullptr;
         QComboBox* target_ = nullptr;

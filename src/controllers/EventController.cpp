@@ -118,6 +118,10 @@ void EventController::connectSignals() {
             uiController, &UiController::onInvitePauseReceived);
     connect(messageController, &MessageController::invitePauseFailed,
             uiController, &UiController::onInvitePauseFailed);
+    connect(messageController, &MessageController::invitesReceived,
+            uiController, &UiController::onInvitesReceived);
+    connect(messageController, &MessageController::inviteRevokeFailed,
+            uiController, &UiController::onInviteRevokeFailed);
     connect(messageController, &MessageController::auditLogReceived,
             uiController, &UiController::onAuditLogReceived);
     connect(messageController, &MessageController::imagesStored,

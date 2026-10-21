@@ -111,6 +111,12 @@ signals:
     /** @brief See InvitesSection::requestInvitePauseState(). */
     void requestInvitePauseState();
 
+    /** @brief See InvitesSection::requestInviteList(). */
+    void requestInviteList();
+
+    /** @brief See InvitesSection::requestInviteRevoke(). */
+    void requestInviteRevoke(const QString& code);
+
     /** @brief See AuditLogSection::requestAuditLog(). */
     void requestAuditLog(const QJsonObject& query);
 

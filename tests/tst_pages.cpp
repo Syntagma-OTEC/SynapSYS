@@ -1616,12 +1616,20 @@ void TestPages::invitesPickTheLengthAndKeepEarlierCodes() {
         return out;
     };
 
+    // The list is the server's, oldest first; shown newest first, without what has run out.
     const QString soon = QDateTime::currentDateTimeUtc().addDays(1).toString(Qt::ISODate);
+    const QString gone = QDateTime::currentDateTimeUtc().addSecs(-60).toString(Qt::ISODate);
+    const auto invite = [](const QString& code, const QString& expires, const QString& by = QString()) {
+        return QJsonObject{ {"code", code}, {"expiresAt", expires}, {"by", by} };
+    };
+    section.setOwnUserId(7);
     section.onInviteCreated("AAAA-1111", soon);
     QVERIFY(create->isEnabled());
+    QCOMPARE(codes(), QStringList());
+    section.setInvites(QJsonArray{ invite("AAAA-1111", soon, "7") });
     QCOMPARE(codes(), QStringList{ "AAAA-1111" });
 
-    section.onInviteCreated("BBBB-2222", soon);
+    section.setInvites(QJsonArray{ invite("OLDD-0000", gone), invite("AAAA-1111", soon, "7"), invite("BBBB-2222", soon, "9") });
     QCOMPARE(codes(), (QStringList{ "BBBB-2222", "AAAA-1111" }));
 
     // Copying says so on the row's button.
@@ -1637,10 +1645,18 @@ void TestPages::invitesPickTheLengthAndKeepEarlierCodes() {
     QCOMPARE(copy->text(), QString("button.copied"));
     QTRY_COMPARE_WITH_TIMEOUT(copy->text(), QString("button.copy"), 3000);
 
-    // Only the last ten are kept.
-    for (int i = 0; i < 12; ++i) section.onInviteCreated(QString("CODE-%1").arg(i), soon);
-    QCOMPARE(codes().size(), 10);
-    QCOMPARE(codes().first(), QString("CODE-11"));
+    // Revoking asks first, then asks the server; the list follows from it.
+    QSignalSpy revoked(&section, &InvitesSection::requestInviteRevoke);
+    QPushButton* revoke = nullptr;
+    for (auto* b : newest->parentWidget()->findChildren<QPushButton*>())
+        if (b->text() == QLatin1String("button.revokeInvite")) revoke = b;
+    QVERIFY(revoke);
+    revoke->click();
+    QCOMPARE(revoked.size(), 0);
+
+    // Without the permission, no codes at all.
+    section.setPermissions(false, false);
+    QCOMPARE(codes(), QStringList());
 }
 
 QTEST_MAIN(TestPages)
@@ -1653,10 +1669,13 @@ void TestPages::invitesShowCodesAsText() {
 
     const QString soon = QDateTime::currentDateTimeUtc().addDays(1).toString(Qt::ISODate);
     const QString markup = QStringLiteral("<img src=\"//host/x\">");
-    section.onInviteCreated(markup, soon);
-    section.onInviteCreated("BBBB-2222", soon);
+    section.setMemberNames([&](quint64) { return markup; });
+    section.setInvites(QJsonArray{ QJsonObject{ {"code", markup}, {"expiresAt", soon}, {"by", "5"} },
+                                   QJsonObject{ {"code", "BBBB-2222"}, {"expiresAt", soon} } });
 
-    // Every code, the newest and the earlier one, is plain text.
+    // Every code, and who made it, is plain text.
+    for (auto* hint : section.findChildren<QLabel*>("settingsRowHint"))
+        if (hint->parentWidget()->property("code").isValid()) QCOMPARE(hint->textFormat(), Qt::PlainText);
     bool sawMarkup = false;
     for (auto* code : section.findChildren<QLabel*>("inviteRowCode")) {
         QCOMPARE(code->textFormat(), Qt::PlainText);

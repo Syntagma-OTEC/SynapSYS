@@ -1734,6 +1734,16 @@ void SocketManager::sendInvitePauseGet() {
     sendSecureRequest(MAGIC_INVITE_PAUSE_GET, QJsonDocument(QJsonObject()).toJson(QJsonDocument::Compact));
 }
 
+void SocketManager::sendInviteList() {
+    if (!isConnected()) return;
+    sendSecureRequest(MAGIC_INVITE_LIST, QJsonDocument(QJsonObject()).toJson(QJsonDocument::Compact));
+}
+
+void SocketManager::sendInviteRevoke(const QString& code) {
+    if (!isConnected()) return;
+    sendSecureRequest(MAGIC_INVITE_REVOKE, QJsonDocument(QJsonObject{ {"code", code} }).toJson(QJsonDocument::Compact));
+}
+
 void SocketManager::sendRoleManage(const QJsonObject& body) {
     if (!isConnected()) return;
     sendSecureRequest(MAGIC_ROLE_MANAGE, QJsonDocument(body).toJson(QJsonDocument::Compact));
@@ -1801,7 +1811,7 @@ void SocketManager::uploadDmIdentityKeys(const QString& dhPublicKeyHex, const QB
 }
 
 void SocketManager::uploadPrekeys(const PrekeyService::SignedPrekey& spk,
-                                   const QVector<PrekeyService::OneTimePrekey>& opks) {
+                                   const QVector<PrekeyService::OneTimePrekey>& opks, bool replace) {
     if (!isConnected() || !sessionReady) return;
 
     if (!loggedIn_) {
@@ -1826,6 +1836,7 @@ void SocketManager::uploadPrekeys(const PrekeyService::SignedPrekey& spk,
     QJsonObject obj;
     obj["spk"]  = spkObj;
     obj["opks"] = opkArr;
+    if (replace) obj["replace"] = true;
     sendSecureRequest(MAGIC_PREKEY_UPLOAD, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
@@ -1912,10 +1923,11 @@ void SocketManager::sendDmRequestAccept(const QString& toUserId) {
     sendSecureRequest(MAGIC_DM_REQUEST_ACCEPT, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
-void SocketManager::sendDmRequestReject(const QString& toUserId) {
+void SocketManager::sendDmRequestReject(const QString& toUserId, const QString& reason) {
     if (!isConnected()) return;
     QJsonObject obj;
     obj["toUserId"] = toUserId;
+    if (!reason.isEmpty()) obj["reason"] = reason;
     sendSecureRequest(MAGIC_DM_REQUEST_REJECT, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 

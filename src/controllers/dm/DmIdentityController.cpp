@@ -491,7 +491,9 @@ void DmIdentityController::installIdentity(const QString& accountId, const QByte
 
 void DmIdentityController::ensurePrekeys(const QString& accountId, const QByteArray& masterKey, bool isFirstTimeIdentity) {
     try {
-        if (isFirstTimeIdentity || !PrekeyService::exists(accountId)) {
+        // Made anew, the keys the server had for this account are ones this device does not hold.
+        const bool fresh = isFirstTimeIdentity || !PrekeyService::exists(accountId);
+        if (fresh) {
             prekeyBundle_.currentSpk     = PrekeyService::generateSignedPrekey(session_->dmIdentity().signPrivateKey);
             prekeyBundle_.oneTimePrekeys = PrekeyService::generateOneTimePrekeys();
         } else {
@@ -504,7 +506,7 @@ void DmIdentityController::ensurePrekeys(const QString& accountId, const QByteAr
 
         PrekeyService::store(accountId, masterKey, prekeyBundle_);
         if (!messageController_->passwordChangeRequired())
-            socketManager_->uploadPrekeys(prekeyBundle_.currentSpk, prekeyBundle_.oneTimePrekeys);
+            socketManager_->uploadPrekeys(prekeyBundle_.currentSpk, prekeyBundle_.oneTimePrekeys, fresh);
     } catch (const std::exception& e) {
         qWarning() << "Prekey setup failed:" << e.what();
         // Not rethrown: identity is already installed and usable, and the next prekey
@@ -541,6 +543,12 @@ bool DmIdentityController::claimHandshake(qint64 spkKeyId, const QByteArray& eph
     // a crash would be answered again.
     PrekeyService::store(session_->dmAccountId(), session_->dmMasterKey(), prekeyBundle_);
     return true;
+}
+
+void DmIdentityController::republishPrekeys() {
+    if (messageController_->passwordChangeRequired() || session_->dmAccountId().isEmpty()
+        || prekeyBundle_.currentSpk.privateKey.isEmpty()) return;
+    socketManager_->uploadPrekeys(prekeyBundle_.currentSpk, prekeyBundle_.oneTimePrekeys, true);
 }
 
 void DmIdentityController::consumeOneTimePrekey(qint64 opkKeyId) {
@@ -581,14 +589,25 @@ void DmIdentityController::clearLocalPrekeys() {
 void DmIdentityController::onPrekeyCountReceived(int count) {
     static constexpr int kReplenishThreshold = 20;
 
-    // A count from the server: below zero it would ask for more keys than a batch holds.
-    count = std::clamp(count, 0, PrekeyService::kOpkBatchSize);
-    if (count >= kReplenishThreshold
-        || messageController_->passwordChangeRequired()
+    if (messageController_->passwordChangeRequired()
         || session_->dmAccountId().isEmpty()
         || session_->dmMasterKey().isEmpty()) {
         return;
     }
+
+    // More on file than this device holds: keys it let go, or made on
+    // another install, which it could never answer. A request is only ever
+    // made with one the server still has, so fewer is normal; more is not.
+    if (count > prekeyBundle_.oneTimePrekeys.size()) {
+        qInfo() << "The server holds" << count << "one-time prekeys, this device" << prekeyBundle_.oneTimePrekeys.size()
+                << "- publishing them in place of the others";
+        republishPrekeys();
+        return;
+    }
+
+    // A count from the server: below zero it would ask for more keys than a batch holds.
+    count = std::clamp(count, 0, PrekeyService::kOpkBatchSize);
+    if (count >= kReplenishThreshold) return;
 
     // The same low count again, or one counted before the last upload landed:
     // what that upload brought is all it needs.
@@ -601,8 +620,8 @@ void DmIdentityController::onPrekeyCountReceived(int count) {
     // Newest last: whatever is over the cap is the oldest, the keys most
     // likely taken long ago by a peer who never wrote.
     auto& kept = prekeyBundle_.oneTimePrekeys;
-    if (kept.size() > kMaxLocalOneTimePrekeys) {
-        const qsizetype drop = kept.size() - kMaxLocalOneTimePrekeys;
+    const qsizetype drop = std::max<qsizetype>(0, kept.size() - kMaxLocalOneTimePrekeys);
+    if (drop > 0) {
         for (qsizetype i = 0; i < drop; ++i)
             if (!kept[i].privateKey.isEmpty())
                 sodium_memzero(kept[i].privateKey.data(), static_cast<size_t>(kept[i].privateKey.size()));
@@ -610,7 +629,10 @@ void DmIdentityController::onPrekeyCountReceived(int count) {
     }
 
     PrekeyService::store(session_->dmAccountId(), session_->dmMasterKey(), prekeyBundle_);
-    socketManager_->uploadPrekeys(prekeyBundle_.currentSpk, fresh);
+
+    // Keys let go here go from the server too, or it would hand them out first, being the oldest.
+    if (drop > 0) socketManager_->uploadPrekeys(prekeyBundle_.currentSpk, kept, true);
+    else socketManager_->uploadPrekeys(prekeyBundle_.currentSpk, fresh);
 }
 
 } // namespace synapsys::controller

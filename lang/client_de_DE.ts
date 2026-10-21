@@ -717,6 +717,22 @@ Wenn du annimmst, endet die bestehende, und Nachrichten, die darin noch unterweg
 
 Es ist ein anderes Konto, mit eigenen Schlüsseln. Fahre nur fort, wenn du weißt, warum diese Person ein neues Konto hat.</translation>
         </message>
+        <message>
+            <source>messageBox.dmRequestUnanswerable.title</source>
+            <translation>Anfrage konnte nicht angenommen werden</translation>
+        </message>
+        <message>
+            <source>messageBox.dmRequestUnanswerable.body</source>
+            <translation>%1 hat diese Anfrage mit Schlüsseln gesendet, die dieses Gerät nicht mehr hat, deshalb konnte sie nicht angenommen werden. Deine Schlüssel wurden erneuert: Bitte %1, die Anfrage noch einmal zu senden.</translation>
+        </message>
+        <message>
+            <source>messageBox.dmRequestRetry.title</source>
+            <translation>Anfrage erneut senden</translation>
+        </message>
+        <message>
+            <source>messageBox.dmRequestRetry.body</source>
+            <translation>%1 konnte deine Direktnachrichten-Anfrage nicht annehmen, weil sie mit veralteten Schlüsseln erstellt wurde. Die Schlüssel wurden erneuert; sende die Anfrage noch einmal.</translation>
+        </message>
     </context>
     <context>
         <name>DynQTextEdit</name>
@@ -2197,6 +2213,10 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         <message>
             <source>messageBox.forwardInvalid.error</source>
             <translation>Diese Nachricht kann von hier nicht weitergeleitet werden: Sie hat sich geändert, oder du siehst sie nicht mehr.</translation>
+        </message>
+        <message>
+            <source>messageBox.tooManyInvites.error</source>
+            <translation>Es warten bereits 200 unbenutzte Einladungen. Widerrufe einige, bevor du neue erstellst.</translation>
         </message>
     </context>
     <context>
@@ -4147,6 +4167,34 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>messageBox.invitePauseFailed.title</source>
             <translation>Einladungen nicht geändert</translation>
+        </message>
+        <message>
+            <source>label.inviteInfoBy</source>
+            <translation>Von %1 · endet am %2 um %3</translation>
+        </message>
+        <message>
+            <source>label.inviteInfoConsole</source>
+            <translation>Von der Serverkonsole · endet am %1 um %2</translation>
+        </message>
+        <message>
+            <source>label.inviteByFormerMember</source>
+            <translation>einem ehemaligen Mitglied</translation>
+        </message>
+        <message>
+            <source>button.revokeInvite</source>
+            <translation>Widerrufen</translation>
+        </message>
+        <message>
+            <source>messageBox.revokeInvite.title</source>
+            <translation>Diese Einladung widerrufen?</translation>
+        </message>
+        <message>
+            <source>messageBox.revokeInvite.body</source>
+            <translation>%1 funktioniert ab sofort nicht mehr. Niemand kann sich mehr damit registrieren.</translation>
+        </message>
+        <message>
+            <source>messageBox.inviteRevokeFailed.title</source>
+            <translation>Einladung konnte nicht widerrufen werden</translation>
         </message>
     </context>
     <context>

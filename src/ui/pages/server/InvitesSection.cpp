@@ -15,6 +15,7 @@
 #include <QDateTime>
 #include <QFontDatabase>
 #include <QHBoxLayout>
+#include <QJsonArray>
 #include <QJsonObject>
 #include <QLabel>
 #include <QPainter>
@@ -30,8 +31,8 @@ namespace {
     /** @brief The id of the Custom length in the group; the others are their hours. */
     constexpr int kCustom = 0;
 
-    /** @brief How many invites stay listed. */
-    constexpr int kInvitesKept = 10;
+    /** @brief Most invites shown: as many as the server lets wait at once. */
+    constexpr int kInvitesShown = 200;
 
     /** @brief Edge of the empty state's icon. */
     constexpr int kEmptyIcon = 28;
@@ -233,9 +234,15 @@ void InvitesSection::create() {
 }
 
 void InvitesSection::setPermissions(bool mayCreate, bool mayPause) {
+    const bool gained = mayCreate && !mayCreate_;
     mayCreate_ = mayCreate;
     mayPause_ = mayPause;
     createCard_->setVisible(mayCreate);
+
+    // The codes are only for whoever may make them: gone with the permission, asked for when it comes.
+    if (!mayCreate) setInvites(QJsonArray());
+    else if (gained && isVisible()) emit requestInviteList();
+
     refreshList();
     refreshPause();
 }
@@ -258,6 +265,7 @@ void InvitesSection::onPauseFailed(const QString& error) {
 void InvitesSection::showEvent(QShowEvent* event) {
     QWidget::showEvent(event);
     emit requestInvitePauseState();
+    if (mayCreate_) emit requestInviteList();
 }
 
 void InvitesSection::refreshPause() {
@@ -287,8 +295,44 @@ int InvitesSection::hours() const {
 }
 
 void InvitesSection::onInviteCreated(const QString& code, const QString& expiresAt) {
+    Q_UNUSED(expiresAt)
     create_->setEnabled(true);
-    addInvite(code, QDateTime::fromString(expiresAt, Qt::ISODate));
+
+    // The list with it follows this answer from the server, to everyone who may make invites.
+    latest_ = code;
+    focusLatest_ = true;
+}
+
+void InvitesSection::setInvites(const QJsonArray& invites) {
+    while (QLayoutItem* item = listLayout_->takeAt(0)) {
+        delete item->widget();
+        delete item;
+    }
+
+    // Newest first; one that has run out since is not shown, though the server has not said so yet.
+    const QDateTime now = QDateTime::currentDateTimeUtc();
+    for (qsizetype i = invites.size() - 1; i >= 0 && listLayout_->count() < kInvitesShown; --i) {
+        const QJsonObject invite = invites.at(i).toObject();
+        const QString code = invite["code"].toString();
+        const QDateTime expires = QDateTime::fromString(invite["expiresAt"].toString(), Qt::ISODate);
+        if (code.isEmpty() || !expires.isValid() || expires < now) continue;
+        addInvite(code, expires, invite["by"].toString());
+    }
+
+    refreshList();
+    focusLatest_ = false;
+}
+
+void InvitesSection::onRevokeFailed(const QString& error) {
+    synapsys::ui::showNotice(this, QMessageBox::Warning, tr("messageBox.inviteRevokeFailed.title"), error);
+
+    // Used or revoked by someone else meanwhile, most likely: the list says which.
+    if (mayCreate_) emit requestInviteList();
+}
+
+void InvitesSection::revoke(const QString& code) {
+    synapsys::ui::askToConfirm(this, tr("messageBox.revokeInvite.title"), tr("messageBox.revokeInvite.body").arg(code),
+                               [this, code] { emit requestInviteRevoke(code); });
 }
 
 void InvitesSection::onInviteFailed(const QString& error) {
@@ -302,12 +346,14 @@ void InvitesSection::copy(QPushButton* button, const QString& code) {
     QTimer::singleShot(1500, button, [button] { button->setText(tr("button.copy")); });
 }
 
-void InvitesSection::addInvite(const QString& code, const QDateTime& expires) {
+void InvitesSection::addInvite(const QString& code, const QDateTime& expires, const QString& by) {
     auto* row = new QWidget(list_);
     row->setObjectName("settingsRow");
     row->setAttribute(Qt::WA_StyledBackground, true);
     row->setMinimumHeight(52);
+    row->setProperty("code", code);
     row->setProperty("expires", expires);
+    row->setProperty("by", by);
 
     auto* h = new QHBoxLayout(row);
     h->setContentsMargins(16, 8, 16, 8);
@@ -332,18 +378,18 @@ void InvitesSection::addInvite(const QString& code, const QDateTime& expires) {
     copyButton->setMinimumWidth(std::max(copiedWidth, copyButton->sizeHint().width()));
     connect(copyButton, &QPushButton::clicked, this, [this, copyButton, code] { copy(copyButton, code); });
 
+    // Anyone who may make invites may withdraw one, whoever made it: the server records who did.
+    auto* revokeButton = synapsys::ui::settingsButton("destructive", row);
+    revokeButton->setText(tr("button.revokeInvite"));
+    connect(revokeButton, &QPushButton::clicked, this, [this, code] { revoke(code); });
+
     h->addWidget(codeLabel, 0, Qt::AlignVCenter);
     h->addWidget(info, 1, Qt::AlignVCenter);
     h->addWidget(copyButton, 0, Qt::AlignVCenter);
+    h->addWidget(revokeButton, 0, Qt::AlignVCenter);
 
-    listLayout_->insertWidget(0, row);
-    while (listLayout_->count() > kInvitesKept) {
-        QLayoutItem* last = listLayout_->takeAt(listLayout_->count() - 1);
-        delete last->widget();
-        delete last;
-    }
-    refreshList();
-    copyButton->setFocus();
+    listLayout_->addWidget(row);
+    if (focusLatest_ && code == latest_) copyButton->setFocus();
 }
 
 void InvitesSection::refreshList() {
@@ -358,19 +404,24 @@ void InvitesSection::refreshList() {
     const DateTimeFormat& format = DateTimeFormat::instance();
     for (int i = 0; i < count; ++i) {
         QWidget* row = listLayout_->itemAt(i)->widget();
-        const bool newest = i == 0;
+        const QString by = row->property("by").toString();
+        const bool mine = ownId_ != 0 && by == QString::number(ownId_);
 
-        // The newest stands out; the top row draws the heading's stronger line.
+        // The one made here last stands out; the top row draws the heading's stronger line.
+        const bool newest = mine && !latest_.isEmpty() && row->property("code").toString() == latest_;
         setStyleProperty(row, "newest", newest);
-        setStyleProperty(row, "first", newest);
+        setStyleProperty(row, "first", i == 0);
 
+        // Who made it: a name is a member's own text, put in as it is, never as markup.
         const QDateTime when = row->property("expires").toDateTime().toLocalTime();
+        const QString date = format.formatDate(when.date());
+        const QString time = format.formatTime(when.time());
         QString text;
-        if (when.isValid()) {
-            text = (newest ? tr("label.inviteInfoNew") : tr("label.inviteInfo"))
-                       .arg(format.formatDate(when.date()), format.formatTime(when.time()));
-        } else if (newest) {
-            text = tr("label.inviteNew");
+        if (mine)               text = (newest ? tr("label.inviteInfoNew") : tr("label.inviteInfo")).arg(date, time);
+        else if (by.isEmpty())  text = tr("label.inviteInfoConsole").arg(date, time);
+        else {
+            const QString name = memberName_ ? memberName_(by.toULongLong()) : QString();
+            text = tr("label.inviteInfoBy").arg(name.isEmpty() ? tr("label.inviteByFormerMember") : name, date, time);
         }
         row->findChild<QLabel*>("settingsRowHint")->setText(text);
     }

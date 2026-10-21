@@ -327,6 +327,12 @@ namespace synapsys::network {
         /** @brief Asks whether invites are paused. */
         void sendInvitePauseGet();
 
+        /** @brief Asks for the invite codes still waiting. */
+        void sendInviteList();
+
+        /** @brief Withdraws an invite code nobody has used. */
+        void sendInviteRevoke(const QString& code);
+
         /**
          * @brief Sends a role change: create, update, delete or reorder.
          * @param body The request as the server reads it: action plus the fields it takes.
@@ -400,8 +406,10 @@ namespace synapsys::network {
          * @brief Publishes this account's prekeys.
          * @param spk The signed prekey.
          * @param opks The one-time prekeys to add to the pool.
+         * @param replace They are every one this device holds: the server drops the ones it had first.
          */
-        void uploadPrekeys(const PrekeyService::SignedPrekey& spk, const QVector<PrekeyService::OneTimePrekey>& opks);
+        void uploadPrekeys(const PrekeyService::SignedPrekey& spk, const QVector<PrekeyService::OneTimePrekey>& opks,
+                           bool replace = false);
 
         /**
          * @brief Asks for another user's prekey bundle.
@@ -477,8 +485,9 @@ namespace synapsys::network {
         /**
          * @brief Rejects an incoming DM request.
          * @param toUserId The user who asked.
+         * @param reason "KEYS" when it could not be answered rather than was declined; empty otherwise.
          */
-        void sendDmRequestReject(const QString& toUserId);
+        void sendDmRequestReject(const QString& toUserId, const QString& reason = QString());
 
         /**
          * @brief Closes a DM session.

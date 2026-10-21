@@ -6179,6 +6179,70 @@ private slots:
         QVERIFY(qAbs(expires.secsTo(QDateTime::currentDateTimeUtc().addSecs(2 * 3600))) < 120);
     }
 
+    void invitesAreListedToInvitersAndRevoked() {
+        REQUIRE_SERVER();
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+
+        ProtocolClient owner, other, b;
+        Frame ignored;
+        QVERIFY(loginOwner(owner, &ignored));
+        QVERIFY(loginOwner(other, &ignored));
+        QVERIFY(login(b, userB_, passB_, &ignored));
+        owner.collect(400); owner.forget();
+        other.collect(400); other.forget();
+        b.collect(400); b.forget();
+
+        const auto lists = [](const QJsonArray& invites, const QString& code) {
+            for (const QJsonValue& v : invites)
+                if (v.toObject().value("code").toString() == code) return v.toObject();
+            return QJsonObject();
+        };
+
+        // A new code reaches every inviter's list at once, with who made it.
+        owner.send(MAGIC_INVITE_CREATE, { {"hours", 3} });
+        Frame f;
+        QVERIFY(owner.await(MAGIC_INVITE_CREATE_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+        const QString code = f.payload.value("code").toString();
+        QVERIFY2(owner.await(MAGIC_INVITES_CHANGED, &f), "the maker's own list did not follow");
+
+        QVERIFY2(other.await(MAGIC_INVITES_CHANGED, &f), "another inviter was not told of the new code");
+        const QJsonObject shown = lists(f.payload.value("invites").toArray(), code);
+        QCOMPARE(shown.value("by").toString(), ownerId_);
+        QVERIFY(QDateTime::fromString(shown.value("expiresAt").toString(), Qt::ISODate).isValid());
+
+        other.send(MAGIC_INVITE_LIST, {});
+        QVERIFY(other.await(MAGIC_INVITE_LIST_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+        QVERIFY(!lists(f.payload.value("invites").toArray(), code).isEmpty());
+
+        // A member who may not make codes neither sees nor revokes them.
+        for (const Frame& seen : b.collect(800))
+            QVERIFY2(seen.magic != MAGIC_INVITES_CHANGED, "a member without Create Invites was sent the codes");
+        b.send(MAGIC_INVITE_LIST, {});
+        QVERIFY(b.await(MAGIC_INVITE_LIST_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        b.send(MAGIC_INVITE_REVOKE, { {"code", code} });
+        QVERIFY(b.await(MAGIC_INVITE_REVOKE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+
+        // Revoked by another inviter: gone from the list, and only once.
+        other.send(MAGIC_INVITE_REVOKE, { {"code", QStringLiteral("not a code")} });
+        QVERIFY(other.await(MAGIC_INVITE_REVOKE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+
+        owner.forget();
+        other.send(MAGIC_INVITE_REVOKE, { {"code", code} });
+        QVERIFY(other.await(MAGIC_INVITE_REVOKE_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+        QVERIFY2(owner.await(MAGIC_INVITES_CHANGED, &f), "the maker was not told the code was revoked");
+        QVERIFY(lists(f.payload.value("invites").toArray(), code).isEmpty());
+
+        other.send(MAGIC_INVITE_REVOKE, { {"code", code} });
+        QVERIFY(other.await(MAGIC_INVITE_REVOKE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVITE_INVALID"));
+    }
+
     // -----------------------------------------------------------------------
     // DM key material: MAGIC_DM_KEY_UPLOAD, MAGIC_PREKEY_UPLOAD,
     // MAGIC_PREKEY_COUNT, MAGIC_DM_IDENTITY_REQUEST, MAGIC_PREKEY_BUNDLE_REQUEST
@@ -6288,6 +6352,49 @@ private slots:
         QVERIFY2(!spk.isEmpty(), "the bundle carried no signed prekey");
         QVERIFY(!spk.value("publicKey").toString().isEmpty());
         QVERIFY(!spk.value("signature").toString().isEmpty());
+    }
+
+    void replacedPrekeysLeaveNoneBehind() {
+        REQUIRE_SERVER();
+
+        ProtocolClient a, b;
+        Frame ignored;
+        QVERIFY(login(a, userA_, passA_, &ignored));
+        QVERIFY(login(b, userB_, passB_, &ignored));
+        a.collect(500); a.forget();
+        b.collect(500); b.forget();
+
+        const QJsonObject spk{ {"keyId", QStringLiteral("43")},
+                               {"publicKey", randomB64Key(crypto_scalarmult_BYTES)},
+                               {"signature", randomB64Key(crypto_sign_BYTES)},
+                               {"createdAtMs", QString::number(QDateTime::currentMSecsSinceEpoch())} };
+        const auto upload = [&](int from, int count, bool replace) {
+            QJsonArray opks;
+            for (int i = 0; i < count; ++i)
+                opks.append(QJsonObject{ {"keyId", QString::number(from + i)}, {"publicKey", randomB64Key(crypto_scalarmult_BYTES)} });
+            QJsonObject body{ {"spk", spk}, {"opks", opks} };
+            if (replace) body["replace"] = true;
+            a.send(MAGIC_PREKEY_UPLOAD, body);
+        };
+
+        // A device's keys made anew: the ones on file before are dropped, never handed out.
+        upload(3001, 3, false);
+        upload(4001, 2, true);
+
+        // A's frames are handled in order: once this is answered, both uploads are in.
+        a.send(MAGIC_INVITE_PAUSE_GET, {});
+        Frame f;
+        QVERIFY(a.await(MAGIC_INVITE_PAUSE_GET_RESPONSE, &f));
+
+        QSet<QString> handedOut;
+        for (int i = 0; i < 3; ++i) {
+            b.send(MAGIC_PREKEY_BUNDLE_REQUEST, { {"userId", idA_} });
+            QVERIFY(b.await(MAGIC_PREKEY_BUNDLE_RESPONSE, &f));
+            QCOMPARE(f.status, quint8(0));
+            const QString opk = f.payload.value("opk").toObject().value("keyId").toString();
+            if (!opk.isEmpty()) handedOut.insert(opk);
+        }
+        QCOMPARE(handedOut, (QSet<QString>{ QStringLiteral("4001"), QStringLiteral("4002") }));
     }
 
     // -----------------------------------------------------------------------

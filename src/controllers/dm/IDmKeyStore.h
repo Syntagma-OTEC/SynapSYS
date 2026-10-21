@@ -66,6 +66,14 @@ namespace synapsys::controller {
          * @return false if this request was answered before; nothing changes then.
          */
         virtual bool claimHandshake(qint64 spkKeyId, const QByteArray& ephemeralPublicKey) = 0;
+
+        /**
+         * @brief Publishes every prekey this device holds in place of what the server has.
+         *
+         * After a request made with a key this device no longer holds: the
+         * server still hands such keys out, and the next request would fail the same way.
+         */
+        virtual void republishPrekeys() = 0;
     };
 
 } // namespace synapsys::controller

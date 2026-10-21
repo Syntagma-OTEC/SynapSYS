@@ -4,17 +4,19 @@
  * @author SashexSRB
  *
  * Three cards: pausing invites against a raid, a new invite with how long it
- * lasts (a row of common lengths, or typed in hours), and the invites made
- * here. The server keeps no list of the codes it has handed out, so the list
- * holds the ones minted while the page is open, newest first, to be copied
- * again.
+ * lasts (a row of common lengths, or typed in hours), and the invites still
+ * waiting, newest first, as the server sends them to everyone who may make
+ * them: copied again, or revoked.
  */
 
 #pragma once
 
 #include <QWidget>
 
+#include <functional>
+
 class QButtonGroup;
+class QJsonArray;
 class QDateTime;
 class QJsonObject;
 class QLabel;
@@ -38,11 +40,23 @@ public:
     explicit InvitesSection(QWidget* parent = nullptr);
 
     /**
-     * @brief Puts a code the server minted at the top of the list, marked as the newest.
+     * @brief The server minted a code for this viewer: marked as the newest once the list comes with it.
      * @param code The code.
      * @param expiresAt When it stops working, ISO 8601.
      */
     void onInviteCreated(const QString& code, const QString& expiresAt);
+
+    /** @brief The codes still waiting, as the server sent them: [{code, createdAt, expiresAt, by}], oldest first. */
+    void setInvites(const QJsonArray& invites);
+
+    /** @brief Withdrawing a code was refused; says why and asks for the list again. */
+    void onRevokeFailed(const QString& error);
+
+    /** @brief How a member is named, for who made each code. */
+    void setMemberNames(std::function<QString(quint64)> nameOf) { memberName_ = std::move(nameOf); }
+
+    /** @brief The viewer's own id: their codes say "By you". */
+    void setOwnUserId(quint64 id) { ownId_ = id; }
 
     /**
      * @brief Shows why no code came.
@@ -82,6 +96,12 @@ signals:
     /** @brief Ask whether invites are paused; sent whenever the page is shown. */
     void requestInvitePauseState();
 
+    /** @brief Ask for the codes still waiting; sent whenever the page is shown to someone who may make them. */
+    void requestInviteList();
+
+    /** @brief Withdraw a code nobody has used. */
+    void requestInviteRevoke(const QString& code);
+
 protected:
     void showEvent(QShowEvent* event) override;
 
@@ -94,13 +114,17 @@ private:
     void copy(QPushButton* button, const QString& code);
 
     /**
-     * @brief Adds a code to the top of the list, and drops the oldest past the ones kept.
+     * @brief Adds a code under the others.
      * @param code The code.
-     * @param expires When it stops working; invalid when the server did not say.
+     * @param expires When it stops working.
+     * @param by Who made it: a user id, empty for the server console.
      */
-    void addInvite(const QString& code, const QDateTime& expires);
+    void addInvite(const QString& code, const QDateTime& expires, const QString& by);
 
-    /** @brief Marks the top row as the newest, says how many there are, and shows the list or the empty state. */
+    /** @brief Asks whether to withdraw a code, and asks the server to if so. */
+    void revoke(const QString& code);
+
+    /** @brief Marks the one made here last as the newest, says how many there are, and shows the list or the empty state. */
     void refreshList();
 
     /** @brief Shows the pause card for what is set and who is looking. */
@@ -137,4 +161,13 @@ private:
     QWidget*     list_       = nullptr;
     QVBoxLayout* listLayout_ = nullptr;
     QWidget*     empty_      = nullptr;
+
+    /** @brief The code this viewer made last, marked as the newest while it waits. */
+    QString latest_;
+
+    /** @brief Its Copy button takes the focus when the list next comes, as it did when the code was made. */
+    bool focusLatest_ = false;
+
+    std::function<QString(quint64)> memberName_;
+    quint64 ownId_ = 0;
 };

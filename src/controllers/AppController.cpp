@@ -283,6 +283,10 @@ void AppController::connectSignals() {
     });
     connect(uiController, &UiController::requestInvitePauseState,
             socketManager, &SocketManager::sendInvitePauseGet);
+    connect(uiController, &UiController::requestInviteList,
+            socketManager, &SocketManager::sendInviteList);
+    connect(uiController, &UiController::requestInviteRevoke,
+            socketManager, &SocketManager::sendInviteRevoke);
     connect(uiController, &UiController::requestAuditLog,
             socketManager, &SocketManager::sendAuditLogRequest);
 

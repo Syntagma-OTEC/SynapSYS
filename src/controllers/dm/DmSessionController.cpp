@@ -426,9 +426,20 @@ void DmSessionController::onDmIdentityReceived(
 
     PendingIncomingDmRequest p = pendingIncomingDmRequests_.take(userId);
 
+    // Made with a key this device no longer holds: it can never be answered.
+    // Said so, to both, rather than left waiting; the server gets this
+    // device's keys in place of the old ones, so asking again works.
+    const auto unanswerable = [&] {
+        keyStore_->republishPrekeys();
+        socketManager_->sendDmRequestReject(userId, QStringLiteral("KEYS"));
+        prompts_->warn(QCoreApplication::translate("DmSessionController", "messageBox.dmRequestUnanswerable.title"),
+            QCoreApplication::translate("DmSessionController", "messageBox.dmRequestUnanswerable.body").arg(usernameForUserId(userId)));
+    };
+
     const QByteArray spkPriv = keyStore_->signedPrekeyPrivateKey(p.spkKeyId);
     if (spkPriv.isEmpty()) {
         qWarning() << "DM request from" << userId << "references unknown SPK id" << p.spkKeyId;
+        unanswerable();
         return;
     }
 
@@ -444,6 +455,7 @@ void DmSessionController::onDmIdentityReceived(
         opkPriv = keyStore_->oneTimePrekeyPrivateKey(p.opkKeyId);
         if (opkPriv.isEmpty()) {
             qWarning() << "DM request from" << userId << "references unknown/consumed OPK id" << p.opkKeyId;
+            unanswerable();
             return;
         }
     }
@@ -503,11 +515,19 @@ void DmSessionController::onDmRequestAccepted(const QString& fromUserId) {
     }
 }
 
-void DmSessionController::onDmRequestRejected(const QString& fromUserId) {
+void DmSessionController::onDmRequestRejected(const QString& fromUserId, const QString& reason) {
     pendingOutgoingDmRequests_.remove(fromUserId);
     emit conversationDismissed(fromUserId);
 
     QString displayName = usernameForUserId(fromUserId);
+
+    // Not declined: their device could not answer a request made with keys it no longer had.
+    if (reason == QLatin1String("KEYS")) {
+        prompts_->info(QCoreApplication::translate("DmSessionController", "messageBox.dmRequestRetry.title"),
+            QCoreApplication::translate("DmSessionController", "messageBox.dmRequestRetry.body").arg(displayName));
+        return;
+    }
+
     prompts_->info(QCoreApplication::translate("DmSessionController", "messageBox.dmRequestDeclined.title"),
         QCoreApplication::translate("DmSessionController", "messageBox.dmRequestDeclined.body").arg(displayName));
 }

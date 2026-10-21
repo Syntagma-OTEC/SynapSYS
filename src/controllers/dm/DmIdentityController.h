@@ -99,6 +99,9 @@ public slots:
     /** @copydoc IDmKeyStore::claimHandshake */
     bool claimHandshake(qint64 spkKeyId, const QByteArray& ephemeralPublicKey) override;
 
+    /** @copydoc IDmKeyStore::republishPrekeys */
+    void republishPrekeys() override;
+
     /**
      * @brief The private half of one one-time prekey, without consuming it.
      * @param opkKeyId Which one-time prekey is wanted.

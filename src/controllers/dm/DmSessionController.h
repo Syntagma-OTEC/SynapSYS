@@ -276,8 +276,9 @@ private slots:
     /**
      * @brief Drops a request the peer refused.
      * @param fromUserId The peer who refused.
+     * @param reason "KEYS" when their device could not answer it; empty when they declined.
      */
-    void onDmRequestRejected(const QString& fromUserId);
+    void onDmRequestRejected(const QString& fromUserId, const QString& reason);
 
 private:
     /** @brief The per-login session state. */

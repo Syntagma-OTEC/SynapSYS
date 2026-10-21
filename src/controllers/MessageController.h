@@ -18,6 +18,7 @@
 #include "src/network/SecureProtocol.h"
 #include <QObject>
 #include <functional>
+#include <QJsonArray>
 #include <QJsonObject>
 #include <QHash>
 #include <QMap>
@@ -279,6 +280,18 @@ namespace synapsys::controller {
          * @param error The translated reason.
          */
         void inviteCreateFailed(const QString& error);
+
+        /**
+         * @brief The invite codes still waiting, as the server last said: asked, or after any change.
+         * @param invites [{code, createdAt, expiresAt, by}], oldest first.
+         */
+        void invitesReceived(const QJsonArray& invites);
+
+        /**
+         * @brief Withdrawing an invite was refused.
+         * @param error The translated reason.
+         */
+        void inviteRevokeFailed(const QString& error);
 
         /**
          * @brief Whether invites are paused, as the server last said: asked, changed or told.
@@ -904,8 +917,9 @@ namespace synapsys::controller {
         /**
          * @brief A peer refused our DM request.
          * @param fromUserId The peer who refused.
+         * @param reason "KEYS" when their device could not answer it; empty when they declined.
          */
-        void dmRequestRejected(const QString& fromUserId);
+        void dmRequestRejected(const QString& fromUserId, const QString& reason);
 
         /**
          * @brief A peer ended a DM session.

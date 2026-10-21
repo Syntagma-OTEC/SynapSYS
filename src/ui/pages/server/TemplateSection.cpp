@@ -26,6 +26,8 @@
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QRadioButton>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QStackedWidget>
 #include <QStandardItemModel>
 #include <QVBoxLayout>
@@ -179,6 +181,19 @@ TemplateSection::TemplateSection(synapsys::session::ClientSession* session, QSta
     steps_->addWidget(buildPreview());
     steps_->addWidget(buildDone());
     v->addWidget(steps_);
+
+    // Each step starts at its top: the import is started at the preview's
+    // foot, and what it made is said at the top of the next. Once the page
+    // has its new height, or the scroll would be clamped to the old one.
+    connect(steps_, &QStackedWidget::currentChanged, this, [this] {
+        QMetaObject::invokeMethod(this, [this] {
+            for (QWidget* up = parentWidget(); up; up = up->parentWidget())
+                if (auto* scroll = qobject_cast<QScrollArea*>(up)) {
+                    scroll->verticalScrollBar()->setValue(0);
+                    return;
+                }
+        }, Qt::QueuedConnection);
+    });
 
     retranslate();
 }

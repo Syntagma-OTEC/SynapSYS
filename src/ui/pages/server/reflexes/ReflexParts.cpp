@@ -816,7 +816,8 @@ namespace synapsys::ui::reflexes {
                 flow->addWidget(glyphLabel(Glyph::Message, line));
                 flow->addWidget(word(text("step.postIn"), line));
                 channel_ = picker(line);
-                fillChannels(channel_, ctx_->postChannels, step.value("channel").toString().toULongLong());
+                channelsOf_ = &ctx_->postChannels;
+                fillChannels(channel_, *channelsOf_, step.value("channel").toString().toULongLong());
                 flow->addWidget(channel_);
             } else {
                 flow->addWidget(glyphLabel(Glyph::Reply, line));
@@ -1166,6 +1167,10 @@ namespace synapsys::ui::reflexes {
     }
 
     void StepCard::refreshContext() {
+        // Roles and channels made since it was built are offered too; what was chosen stays chosen.
+        if (role_) fillRoles(role_, *ctx_, role_->currentData().toString().toULongLong());
+        if (channel_ && channelsOf_) fillChannels(channel_, *channelsOf_, channel_->currentData().toString().toULongLong());
+
         // Whom it is about, and where it answers, follow what sets the reflex off.
         if (target_) fillSubjects(target_, *ctx_, target_->currentData().toString());
         if (to_) {

@@ -18,6 +18,7 @@
 #include "src/ui/components/models/ChannelTreeRoles.h"
 #include "src/ui/components/elements/DynQTextEdit/DynQTextEdit.h"
 #include "src/ui/pages/ServerSettingsPage.h"
+#include <QJsonArray>
 #include <QJsonObject>
 #include <functional>
 #include <QMainWindow>
@@ -276,6 +277,12 @@ namespace synapsys::controller {
         /** @brief A pause or resume was refused, for the Invites page. */
         void onInvitePauseFailed(const QString& error);
 
+        /** @brief The invite codes still waiting, for the Invites page. */
+        void onInvitesReceived(const QJsonArray& invites);
+
+        /** @brief Withdrawing an invite was refused, for the Invites page. */
+        void onInviteRevokeFailed(const QString& error);
+
         /**
          * @brief A page of the audit log arrived; shown in the server settings if open.
          * @param response As the server sent it.
@@ -452,6 +459,12 @@ namespace synapsys::controller {
 
         /** @brief The Invites page asks whether invites are paused. */
         void requestInvitePauseState();
+
+        /** @brief The Invites page asks for the codes still waiting. */
+        void requestInviteList();
+
+        /** @brief The user asked to withdraw an invite code. */
+        void requestInviteRevoke(const QString& code);
 
         /**
          * @brief The user asked for a role change.

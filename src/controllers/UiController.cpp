@@ -558,6 +558,9 @@ void UiController::openServerSettings() {
     connect(page, &ServerSettingsPage::requestInvitePause, this, &UiController::requestInvitePause);
     connect(page, &ServerSettingsPage::requestInviteResume, this, &UiController::requestInviteResume);
     connect(page, &ServerSettingsPage::requestInvitePauseState, this, &UiController::requestInvitePauseState);
+    connect(page, &ServerSettingsPage::requestInviteList, this, &UiController::requestInviteList);
+    connect(page, &ServerSettingsPage::requestInviteRevoke, this, &UiController::requestInviteRevoke);
+    page->invites()->setMemberNames([this](quint64 id) { return messageModel->nameForUserId(id); });
     connect(page, &ServerSettingsPage::requestAuditLog, this, &UiController::requestAuditLog);
     connect(page, &ServerSettingsPage::requestSettings, this, &UiController::requestServerSettings);
     connect(page, &ServerSettingsPage::requestSettingUpdate, this, &UiController::requestServerSettingUpdate);
@@ -696,6 +699,16 @@ void UiController::onInvitePauseReceived(const QJsonObject& state) {
 
 void UiController::onInvitePauseFailed(const QString& error) {
     if (serverSettings_) serverSettings_->invites()->onPauseFailed(error);
+}
+
+void UiController::onInvitesReceived(const QJsonArray& invites) {
+    if (!serverSettings_) return;
+    serverSettings_->invites()->setOwnUserId(static_cast<quint64>(session_->user().userId()));
+    serverSettings_->invites()->setInvites(invites);
+}
+
+void UiController::onInviteRevokeFailed(const QString& error) {
+    if (serverSettings_) serverSettings_->invites()->onRevokeFailed(error);
 }
 
 void UiController::onInviteCreateFailed(const QString& error) {

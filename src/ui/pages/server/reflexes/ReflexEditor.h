@@ -60,6 +60,9 @@ public:
     /** @brief How channels, roles and members are named. */
     void setNames(const synapsys::ui::reflexes::Names& names) { ctx_.names = names; }
 
+    /** @brief Roles and channels changed while it was open: every picker offers them now, keeping what it had. */
+    void refreshLists();
+
     /** @brief Where a post's pictures and videos are uploaded; without it, none are offered. */
     void setController(synapsys::controller::ReflexController* controller);
 

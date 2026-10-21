@@ -1,6 +1,8 @@
 #include "App.h"
 #include "src/theme/DisplayPrefs.h"
 
+#include <QLoggingCategory>
+
 #if !defined(_WIN32)
 #include <sys/resource.h>
 #endif
@@ -48,6 +50,10 @@ int main(int argc, char *argv[]) {
 
     // First, before anything secret is in memory.
     disableCoreDumps();
+
+    // Falling back for a character, Qt reports every installed font it passes
+    // over; nothing is wrong. QT_LOGGING_RULES still turns it back on.
+    QLoggingCategory::setFilterRules(QStringLiteral("qt.text.font.db.warning=false"));
 
     // Qt reads its scale only as the application starts.
     synapsys::theme::DisplayPrefs::applyAppScaleBeforeStart();

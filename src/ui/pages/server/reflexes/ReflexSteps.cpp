@@ -327,7 +327,8 @@ namespace synapsys::ui::reflexes {
             flow->addWidget(glyphLabel(Glyph::Check, line));
             flow->addWidget(word(text("step.startPoll"), line));
             channel_ = picker(line);
-            fillChannels(channel_, ctx_->chatChannels, step.value("channel").toString().toULongLong());
+            channelsOf_ = &ctx_->chatChannels;
+            fillChannels(channel_, *channelsOf_, step.value("channel").toString().toULongLong());
             flow->addWidget(channel_);
             middle->addWidget(line);
             middle->addWidget(word(text("look.question"), this));
@@ -386,7 +387,8 @@ namespace synapsys::ui::reflexes {
             flow->addWidget(glyphLabel(Glyph::Calendar, line));
             flow->addWidget(word(text("step.addEvent"), line));
             channel_ = picker(line);
-            fillChannels(channel_, ctx_->calendars, step.value("channel").toString().toULongLong());
+            channelsOf_ = &ctx_->calendars;
+            fillChannels(channel_, *channelsOf_, step.value("channel").toString().toULongLong());
             flow->addWidget(channel_);
 
             flow->addWidget(word(text("step.starting"), line));
@@ -415,7 +417,8 @@ namespace synapsys::ui::reflexes {
             flow->addWidget(glyphLabel(forum ? Glyph::Thread : Glyph::List, line));
             flow->addWidget(word(text(forum ? "step.postInForum" : "step.addListItem"), line));
             channel_ = picker(line);
-            fillChannels(channel_, forum ? ctx_->forums : ctx_->lists, step.value("channel").toString().toULongLong());
+            channelsOf_ = forum ? &ctx_->forums : &ctx_->lists;
+            fillChannels(channel_, *channelsOf_, step.value("channel").toString().toULongLong());
             flow->addWidget(channel_);
             middle->addWidget(line);
 

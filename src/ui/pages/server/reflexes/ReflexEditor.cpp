@@ -1010,6 +1010,13 @@ void ReflexEditor::setChannels(const QVector<QPair<QString, quint64>>& post, con
     ctx_.chatChannels = chat;
 }
 
+void ReflexEditor::refreshLists() {
+    rx::fillRoles(triggerRole_, ctx_, triggerRole_->currentData().toString().toULongLong());
+
+    steps_->refreshContext();
+    for (const auto& [row, condition] : conditions_) condition->refreshContext();
+}
+
 void ReflexEditor::setOtherChannels(const QVector<QPair<QString, quint64>>& calendars, const QVector<QPair<QString, quint64>>& lists,
                                     const QVector<QPair<QString, quint64>>& forums) {
     ctx_.calendars = calendars;

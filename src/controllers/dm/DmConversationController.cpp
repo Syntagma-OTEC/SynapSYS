@@ -265,7 +265,14 @@ void DmConversationController::switchToDmConversation(const QString& peerUserId)
     uiController_->chatPage()->clearComposerNotice();
     uiController_->chatPage()->showMessages();
 
+    // Nor as the tree's current row: clicked again, the channel open before must count as a change and open.
+    // Quietly, since a change of row is what opens a channel and ends a conversation.
+    {
+        const QSignalBlocker hold(ui_->channelTree->selectionModel());
+        ui_->channelTree->selectionModel()->clearCurrentIndex();
+    }
     ui_->channelTree->clearSelection();
+    ui_->channelTree->viewport()->update();
 
     session_->setCurrentChannelId(0);
     session_->setCurrentDmPeerId(peerUserId);

@@ -444,6 +444,10 @@ void ReflexesSection::showEvent(QShowEvent* event) {
     QWidget::showEvent(event);
     emit requestList();
     if (controller_) controller_->requestValues();
+
+    // Back from another page, where roles or channels may have been made: the editor offers them too.
+    prepareEditor();
+    editor_->refreshLists();
 }
 
 void ReflexesSection::onList(const QJsonArray& reflexes, bool pausedAll, int limit) {

@@ -717,6 +717,22 @@ Accepting ends the current one, and messages still on their way in it can no lon
 
 It is a different account, with keys of its own. Continue only if you know why this person has a new account.</translation>
         </message>
+        <message>
+            <source>messageBox.dmRequestUnanswerable.title</source>
+            <translation>Request Could Not Be Accepted</translation>
+        </message>
+        <message>
+            <source>messageBox.dmRequestUnanswerable.body</source>
+            <translation>%1 sent this request with keys this device no longer has, so it could not be accepted. Your keys have been renewed: ask %1 to send the request again.</translation>
+        </message>
+        <message>
+            <source>messageBox.dmRequestRetry.title</source>
+            <translation>Send the Request Again</translation>
+        </message>
+        <message>
+            <source>messageBox.dmRequestRetry.body</source>
+            <translation>%1 could not accept your direct message request because it was made with out-of-date keys. Their keys have been renewed; send the request again.</translation>
+        </message>
     </context>
     <context>
         <name>DynQTextEdit</name>
@@ -2197,6 +2213,10 @@ You will be shown the new codes once. Continue?</translation>
         <message>
             <source>messageBox.forwardInvalid.error</source>
             <translation>That message can&apos;t be forwarded from here: it changed, or you can no longer see it.</translation>
+        </message>
+        <message>
+            <source>messageBox.tooManyInvites.error</source>
+            <translation>200 invites are already waiting to be used. Revoke some before you make more.</translation>
         </message>
     </context>
     <context>
@@ -4147,6 +4167,34 @@ Open it in your mail app?</translation>
         <message>
             <source>messageBox.invitePauseFailed.title</source>
             <translation>Invites not changed</translation>
+        </message>
+        <message>
+            <source>label.inviteInfoBy</source>
+            <translation>By %1 · ends on %2 at %3</translation>
+        </message>
+        <message>
+            <source>label.inviteInfoConsole</source>
+            <translation>By the server console · ends on %1 at %2</translation>
+        </message>
+        <message>
+            <source>label.inviteByFormerMember</source>
+            <translation>a former member</translation>
+        </message>
+        <message>
+            <source>button.revokeInvite</source>
+            <translation>Revoke</translation>
+        </message>
+        <message>
+            <source>messageBox.revokeInvite.title</source>
+            <translation>Revoke this invite?</translation>
+        </message>
+        <message>
+            <source>messageBox.revokeInvite.body</source>
+            <translation>%1 stops working at once. Nobody can register with it any more.</translation>
+        </message>
+        <message>
+            <source>messageBox.inviteRevokeFailed.title</source>
+            <translation>Could not revoke the invite</translation>
         </message>
     </context>
     <context>

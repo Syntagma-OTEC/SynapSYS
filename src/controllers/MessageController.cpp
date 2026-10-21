@@ -293,6 +293,7 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
         {"INVITE_EXPIRED",     "messageBox.inviteExpired.error"},
         {"INVITE_ALREADY_USED","messageBox.inviteAlreadyUsed.error"},
         {"INVITE_INVALID",     "messageBox.inviteInvalid.error"},
+        {"TOO_MANY_INVITES",   "messageBox.tooManyInvites.error"},
         {"TOO_MANY_ATTEMPTS",  "messageBox.tooManyAttempts.error"},
         {"ACTION_FAILED",      "messageBox.actionFailed.error"},
         {"WRONG_PASSWORD",     "messageBox.invalidCredentials.error"},
@@ -1196,7 +1197,7 @@ void MessageController::handleDmRequestAccept(const QJsonObject& obj) {
 void MessageController::handleDmRequestReject(const QJsonObject& obj) {
     QString fromUserId = obj["fromUserId"].toString();
     if (!isServerUserId(fromUserId)) return;
-    emit dmRequestRejected(fromUserId);
+    emit dmRequestRejected(fromUserId, obj["reason"].toString() == QLatin1String("KEYS") ? QStringLiteral("KEYS") : QString());
 }
 
 void MessageController::handleDmSessionEnd(const QJsonObject& obj) {
@@ -1640,6 +1641,13 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
         else emit invitePauseFailed(getErrorMessage(obj["error"].toString("ACTION_FAILED")));
         break;
     case MAGIC_INVITE_PAUSE_CHANGED:        emit invitePauseReceived(obj); break;
+    case MAGIC_INVITE_LIST_RESPONSE:
+        if (isSuccessStatus(obj)) emit invitesReceived(obj["invites"].toArray());
+        break;
+    case MAGIC_INVITES_CHANGED:             emit invitesReceived(obj["invites"].toArray()); break;
+    case MAGIC_INVITE_REVOKE_RESPONSE:
+        if (!isSuccessStatus(obj)) emit inviteRevokeFailed(getErrorMessage(obj["error"].toString("ACTION_FAILED")));
+        break;
     case MAGIC_AUDIT_LOG_RESPONSE:          emit auditLogReceived(obj); break;
     case MAGIC_PRESENCE_CHOICE:             emit presenceChoiceReceived(obj["choice"].toString()); break;
     default:                                handleUnhandledMagic(magic, obj); break;

@@ -75,6 +75,8 @@ ServerSettingsPage::ServerSettingsPage(const QString& serverName, QStandardItemM
     connect(invites_, &InvitesSection::requestInvitePause, this, &ServerSettingsPage::requestInvitePause);
     connect(invites_, &InvitesSection::requestInviteResume, this, &ServerSettingsPage::requestInviteResume);
     connect(invites_, &InvitesSection::requestInvitePauseState, this, &ServerSettingsPage::requestInvitePauseState);
+    connect(invites_, &InvitesSection::requestInviteList, this, &ServerSettingsPage::requestInviteList);
+    connect(invites_, &InvitesSection::requestInviteRevoke, this, &ServerSettingsPage::requestInviteRevoke);
     connect(auditLog_, &AuditLogSection::requestAuditLog, this, &ServerSettingsPage::requestAuditLog);
     connect(limits_, &LimitsSection::requestSettings, this, &ServerSettingsPage::requestSettings);
     connect(limits_, &LimitsSection::requestSettingUpdate, this, &ServerSettingsPage::requestSettingUpdate);
