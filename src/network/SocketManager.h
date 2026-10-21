@@ -273,6 +273,14 @@ namespace synapsys::network {
         bool isConnected() const;
 
         /**
+         * @brief Whether the server's Apoptosis Codes are armed, as it said before anyone logs in.
+         *
+         * Shown on the register screen and in About this server, so members
+         * know what typing a code does there. False until a handshake says otherwise.
+         */
+        bool apoptosisArmed() const { return apoptosisArmed_; }
+
+        /**
          * @brief Sends a backup-code recovery request.
          *
          * The server is sent the code's verifier, not the code.
@@ -1117,6 +1125,9 @@ namespace synapsys::network {
 
         /** @brief The icon the server announced during the handshake. */
         QByteArray pendingIconBytes;
+
+        /** @brief Whether the server said its Apoptosis Codes are armed, in this connection's handshake. */
+        bool apoptosisArmed_ = false;
 
         /** @brief The socket itself, null when disconnected. */
         QTcpSocket* socket;

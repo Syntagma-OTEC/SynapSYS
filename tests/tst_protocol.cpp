@@ -677,6 +677,111 @@ private slots:
         QVERIFY(!f.payload.value("error").toString().isEmpty());
     }
 
+    // ---- The server key and its passphrase (13a) -------------------------
+
+    void theServerSaysItsCodesAreOffByDefault() {
+        REQUIRE_SERVER();
+
+        ProtocolClient client;
+        QString error;
+        QVERIFY2(client.open(server_.port(), &error), qPrintable(error));
+        QVERIFY(!client.codesArmed());
+
+        // The data key is in the key file, never in the .env, and only the server can read it.
+        const QString key = server_.workingDirectory() + "/server.key";
+        QVERIFY(QFileInfo::exists(key));
+        QCOMPARE(QFileInfo(key).size(), 112);
+        QCOMPARE(QFile::permissions(key) & ~(QFile::ReadOwner | QFile::WriteOwner | QFile::ReadUser | QFile::WriteUser),
+                 QFile::Permissions());
+    }
+
+    void theServerSaysWhenItsCodesAreArmed() {
+        if (!usable_) QSKIP(qPrintable(skipReason_));
+
+        ServerFixture armed;
+        armed.setExtraEnv({ {"SYNAPSYS_APOPTOSIS", "on"} });
+        QString why;
+        QVERIFY2(armed.start(&why), qPrintable(why));
+
+        ProtocolClient client;
+        QVERIFY2(client.open(armed.port(), &why), qPrintable(why));
+        QVERIFY(client.codesArmed());
+        QVERIFY(armed.serverOutput().contains("Apoptosis Codes: armed"));
+    }
+
+    void anUnknownSwitchValueStopsTheServer() {
+        if (!usable_) QSKIP(qPrintable(skipReason_));
+
+        ServerFixture odd;
+        odd.setExtraEnv({ {"SYNAPSYS_APOPTOSIS", "maybe"} });
+        QString why;
+        QVERIFY(!odd.start(&why));
+        QVERIFY2(odd.serverOutput().contains("SYNAPSYS_APOPTOSIS must be on or off"), qPrintable(odd.serverOutput()));
+    }
+
+    void aWrongPassphraseKeepsTheServerShut() {
+        if (!usable_) QSKIP(qPrintable(skipReason_));
+
+        ServerFixture fx;
+        QString why;
+        QVERIFY2(fx.start(&why), qPrintable(why));
+        const QByteArray right = fx.passphrase();
+
+        fx.setPassphrase(right + "x");
+        QVERIFY(!fx.restart(&why));
+        QVERIFY2(fx.serverOutput().contains("Wrong passphrase"), qPrintable(fx.serverOutput()));
+        // Nothing listened: the passphrase is checked before the port is opened.
+        QVERIFY(!fx.serverOutput().contains("Server listening"));
+
+        fx.setPassphrase(QByteArray());
+        QVERIFY(!fx.restart(&why));
+
+        fx.setPassphrase(right);
+        QVERIFY2(fx.restart(&why), qPrintable(why));
+    }
+
+    void aDataKeyInTheEnvMovesIntoTheKeyFile() {
+        if (!usable_) QSKIP(qPrintable(skipReason_));
+
+        ServerFixture fx;
+        fx.useLegacyDataKey();
+        QString why;
+        QVERIFY2(fx.start(&why), qPrintable(why));
+
+        // The key went into the key file and its line out of the .env.
+        QFile env(fx.workingDirectory() + "/.env");
+        QVERIFY(env.open(QIODevice::ReadOnly));
+        const QByteArray envText = env.readAll();
+        QVERIFY(!envText.contains("DATA_KEY_B64"));
+        QVERIFY(envText.contains("USR_DB_NAME"));
+        QVERIFY(QFileInfo::exists(fx.workingDirectory() + "/server.key"));
+        QVERIFY(fx.serverOutput().contains("taken out of the .env"));
+
+        // A name sealed under the moved key still opens after a restart under the key file.
+        const QString name = QStringLiteral("moved%1").arg(QRandomGenerator::global()->bounded(100000));
+        const QString pass = sha256Hex(QStringLiteral("moved key passphrase"));
+        {
+            ProtocolClient client;
+            QVERIFY2(client.open(fx.port(), &why), qPrintable(why));
+            QJsonObject request = registration(name, pass, fx.inviteCode(0));
+            request["recoveryKey"] = QString::fromLatin1(QByteArray(32, '\x07').toHex());
+            client.send(MAGIC_REGISTER, request);
+            Frame f;
+            QVERIFY(client.await(MAGIC_REGISTER_RESPONSE, &f));
+            QCOMPARE(f.status, quint8(0));
+        }
+
+        QVERIFY2(fx.restart(&why), qPrintable(why));
+
+        ProtocolClient client;
+        QVERIFY2(client.open(fx.port(), &why), qPrintable(why));
+        client.send(MAGIC_LOGIN, { {"username", name}, {"password", pass} });
+        Frame f;
+        QVERIFY(client.await(MAGIC_LOGIN_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+        QCOMPARE(f.payload.value("user").toObject().value("username").toString(), name);
+    }
+
     void registerCreatesAnAccount() {
         REQUIRE_SERVER();
 

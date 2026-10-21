@@ -56,6 +56,28 @@ namespace synapsys::test {
         void setExtraEnv(const QHash<QString, QString>& env) { extraEnv_ = env; }
 
         /**
+         * @brief Starts it as a server from before the key file: a DATA_KEY_B64 in its .env. Call before start().
+         *
+         * The server moves that key into its key file under the passphrase,
+         * and takes the line out of the .env, on its first start.
+         */
+        void useLegacyDataKey() { legacyDataKey_ = true; }
+
+        /**
+         * @brief The passphrase given on the next start or restart, as the first line of standard input.
+         *
+         * A fresh random one is chosen for every fixture; a test sets another
+         * to see a wrong one turned away.
+         */
+        void setPassphrase(const QByteArray& passphrase) { passphrase_ = passphrase; }
+
+        /** @return The passphrase the server's key file opens with, as chosen at the first start. */
+        QByteArray passphrase() const { return passphrase_; }
+
+        /** @return The server's working directory: its .env, key file and log. */
+        QString workingDirectory() const { return workDir_.path(); }
+
+        /**
          * @brief Brings up databases and a server.
          * @param skipReason Set to a human-readable reason when this returns false.
          * @return false if the test cannot run here, which is not a failure.
@@ -318,9 +340,12 @@ namespace synapsys::test {
             out.insert("LOG_FILE", "");
             out.insert("MOTD", "Welcome to the test server!");
             out.insert("SERVER_NAME", "TestServer");
-            // The key usernames and bios are sealed under. The server will not
-            // start without one, so a .env that has none is given a fresh one.
-            if (out.value("DATA_KEY_B64").isEmpty()) {
+            // The data key is the server's own, made on its first start and kept
+            // in its key file under the passphrase; never one from the .env the
+            // credentials come from. Only a test of the move from the old
+            // DATA_KEY_B64 gives it one.
+            out.remove("DATA_KEY_B64");
+            if (legacyDataKey_) {
                 QByteArray key(32, Qt::Uninitialized);
                 QRandomGenerator::system()->fillRange(reinterpret_cast<quint32*>(key.data()), key.size() / 4);
                 out.insert("DATA_KEY_B64", QString::fromLatin1(key.toBase64()));
@@ -403,6 +428,12 @@ namespace synapsys::test {
                 return false;
             }
 
+            // Without a terminal the server reads its passphrase as the first
+            // line of standard input, and nothing listens until it has.
+            process_.write(passphrase_ + '\n');
+            process_.waitForBytesWritten(2000);
+            process_.closeWriteChannel();
+
             // Migrations run at startup, so first contact can take a moment.
             QElapsedTimer clock;
             clock.start();
@@ -434,6 +465,9 @@ namespace synapsys::test {
         QString binary_;
         QHash<QString, QString> env_;
         QHash<QString, QString> extraEnv_;
+        bool legacyDataKey_ = false;
+        QByteArray passphrase_ = QByteArrayLiteral("test passphrase ")
+                                 + QByteArray::number(QRandomGenerator::system()->generate64(), 16);
         QString dbName_;
         QString mongoName_;
         bool    created_ = false;

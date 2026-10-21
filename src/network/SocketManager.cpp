@@ -206,6 +206,7 @@ void SocketManager::beginConnection(
     sessionReady = false;
     keyAgreed_ = false;
     handshakeCompleted = false;
+    apoptosisArmed_ = false;
     rxBuffer.clear();
     clientNonce.clear();
 
@@ -633,6 +634,7 @@ void SocketManager::onServerInfo(const QByteArray& plain) {
     }
 
     pendingIconBytes = iconBytes;
+    apoptosisArmed_ = info.value("apoptosis").toObject().value("armed").toBool(false);
 
     // Checked as signed, shown cleaned: one line, nothing invisible, short
     // enough that it cannot pose as the fingerprint or the question around it.

@@ -150,6 +150,7 @@ namespace synapsys::test {
             }
             identityKey_ = QByteArray::fromBase64(info.payload.value("identityKey").toString().toLatin1());
             serverName_  = info.payload.value("serverName").toString();
+            codesArmed_  = info.payload.value("apoptosis").toObject().value("armed").toBool(false);
             iconB64_     = info.payload.value("icon").toString();
             lastSignature_ = QByteArray::fromBase64(info.payload.value("signature").toString().toLatin1());
 
@@ -321,6 +322,7 @@ namespace synapsys::test {
 
         QByteArray serverIdentityKey() const { return identityKey_; }
         QString    serverName()        const { return serverName_; }
+        bool       codesArmed()        const { return codesArmed_; }
         QByteArray serverSignature()   const { return lastSignature_; }
         QString    serverIconBase64()  const { return iconB64_; }
 
@@ -416,6 +418,7 @@ namespace synapsys::test {
         QByteArray identityKey_;
         QByteArray lastSignature_;
         QString    serverName_;
+        bool       codesArmed_ = false;
         QString    iconB64_;
         QByteArray rx_;
         QByteArray lastSent_;
