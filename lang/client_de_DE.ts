@@ -4185,14 +4185,6 @@ In deiner E-Mail-App öffnen?</translation>
             <translation>Widerrufen</translation>
         </message>
         <message>
-            <source>messageBox.revokeInvite.title</source>
-            <translation>Diese Einladung widerrufen?</translation>
-        </message>
-        <message>
-            <source>messageBox.revokeInvite.body</source>
-            <translation>%1 funktioniert ab sofort nicht mehr. Niemand kann sich mehr damit registrieren.</translation>
-        </message>
-        <message>
             <source>messageBox.inviteRevokeFailed.title</source>
             <translation>Einladung konnte nicht widerrufen werden</translation>
         </message>

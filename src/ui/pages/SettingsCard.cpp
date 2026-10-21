@@ -345,6 +345,14 @@ synapsys::ui::SettingsColumn::SettingsColumn(QWidget* parent)
     layout_->addStretch(1);
 }
 
+int synapsys::ui::SettingsColumn::heightForWidth(int width) const {
+    return isHidden() ? 0 : QWidget::heightForWidth(width);
+}
+
+QSize synapsys::ui::SettingsColumn::minimumSizeHint() const {
+    return isHidden() ? QSize(0, 0) : QWidget::minimumSizeHint();
+}
+
 void synapsys::ui::SettingsColumn::addCard(QWidget* card) {
     // Above the stretch that keeps the cards at the top.
     layout_->insertWidget(layout_->count() - 1, card);

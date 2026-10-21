@@ -234,6 +234,18 @@ namespace synapsys::ui {
          */
         void addCard(QWidget* card);
 
+        /**
+         * @return The height its cards need at @p width; none while it is hidden.
+         *
+         * A stacked layout asks every page, the hidden ones too, for this and
+         * for the least room it needs: a long page behind a short one would
+         * keep the short one as tall as itself.
+         */
+        int heightForWidth(int width) const override;
+
+        /** @return The least room its cards need; none while it is hidden, as heightForWidth(). */
+        QSize minimumSizeHint() const override;
+
     private:
         QVBoxLayout* layout_ = nullptr;
     };

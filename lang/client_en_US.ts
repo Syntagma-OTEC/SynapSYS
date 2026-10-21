@@ -4185,14 +4185,6 @@ Open it in your mail app?</translation>
             <translation>Revoke</translation>
         </message>
         <message>
-            <source>messageBox.revokeInvite.title</source>
-            <translation>Revoke this invite?</translation>
-        </message>
-        <message>
-            <source>messageBox.revokeInvite.body</source>
-            <translation>%1 stops working at once. Nobody can register with it any more.</translation>
-        </message>
-        <message>
             <source>messageBox.inviteRevokeFailed.title</source>
             <translation>Could not revoke the invite</translation>
         </message>

@@ -105,6 +105,9 @@ signals:
 protected:
     void showEvent(QShowEvent* event) override;
 
+    /** @brief The list's width: each row's words beside its code, or under it when narrow. */
+    bool eventFilter(QObject* watched, QEvent* event) override;
+
 private:
     /**
      * @brief Copies a code and says so on the button for a moment.
@@ -121,8 +124,11 @@ private:
      */
     void addInvite(const QString& code, const QDateTime& expires, const QString& by);
 
-    /** @brief Asks whether to withdraw a code, and asks the server to if so. */
+    /** @brief Asks the server to withdraw a code; the list follows from its answer. */
     void revoke(const QString& code);
+
+    /** @brief Puts each row's words beside its code while the list is wide enough, else under it. */
+    void fitRows();
 
     /** @brief Marks the one made here last as the newest, says how many there are, and shows the list or the empty state. */
     void refreshList();

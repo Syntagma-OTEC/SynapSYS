@@ -14,6 +14,7 @@
 #include <QClipboard>
 #include <QDateTime>
 #include <QFontDatabase>
+#include <QEvent>
 #include <QHBoxLayout>
 #include <QJsonArray>
 #include <QJsonObject>
@@ -30,6 +31,9 @@ using synapsys::ui::SettingsCard;
 namespace {
     /** @brief The id of the Custom length in the group; the others are their hours. */
     constexpr int kCustom = 0;
+
+    /** @brief Narrower than this, a row's words go under its code: beside it, with two buttons, they would not fit. */
+    constexpr int kRowWordsUnderBelow = 600;
 
     /** @brief Most invites shown: as many as the server lets wait at once. */
     constexpr int kInvitesShown = 200;
@@ -202,6 +206,7 @@ InvitesSection::InvitesSection(QWidget* parent) : QWidget(parent) {
     listLayout_ = new QVBoxLayout(list_);
     listLayout_->setContentsMargins(0, 0, 0, 0);
     listLayout_->setSpacing(0);
+    list_->installEventFilter(this);
     listCard_->addBlock(list_, false);
 
     empty_ = new QWidget(listCard_);
@@ -319,8 +324,22 @@ void InvitesSection::setInvites(const QJsonArray& invites) {
         addInvite(code, expires, invite["by"].toString());
     }
 
+    fitRows();
     refreshList();
     focusLatest_ = false;
+}
+
+bool InvitesSection::eventFilter(QObject* watched, QEvent* event) {
+    if (watched == list_ && event->type() == QEvent::Resize) fitRows();
+    return QWidget::eventFilter(watched, event);
+}
+
+void InvitesSection::fitRows() {
+    const bool under = list_->width() < kRowWordsUnderBelow;
+    for (auto* words : list_->findChildren<QBoxLayout*>("inviteRowWords")) {
+        words->setDirection(under ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
+        words->setSpacing(under ? 2 : 14);
+    }
 }
 
 void InvitesSection::onRevokeFailed(const QString& error) {
@@ -331,8 +350,7 @@ void InvitesSection::onRevokeFailed(const QString& error) {
 }
 
 void InvitesSection::revoke(const QString& code) {
-    synapsys::ui::askToConfirm(this, tr("messageBox.revokeInvite.title"), tr("messageBox.revokeInvite.body").arg(code),
-                               [this, code] { emit requestInviteRevoke(code); });
+    emit requestInviteRevoke(code);
 }
 
 void InvitesSection::onInviteFailed(const QString& error) {
@@ -383,8 +401,13 @@ void InvitesSection::addInvite(const QString& code, const QDateTime& expires, co
     revokeButton->setText(tr("button.revokeInvite"));
     connect(revokeButton, &QPushButton::clicked, this, [this, code] { revoke(code); });
 
-    h->addWidget(codeLabel, 0, Qt::AlignVCenter);
-    h->addWidget(info, 1, Qt::AlignVCenter);
+    // The code and what it says about it: one line, or two when the list is narrow; see fitRows().
+    auto* words = new QBoxLayout(QBoxLayout::LeftToRight);
+    words->setObjectName("inviteRowWords");
+    words->addWidget(codeLabel, 0, Qt::AlignVCenter);
+    words->addWidget(info, 1, Qt::AlignVCenter);
+
+    h->addLayout(words, 1);
     h->addWidget(copyButton, 0, Qt::AlignVCenter);
     h->addWidget(revokeButton, 0, Qt::AlignVCenter);
 

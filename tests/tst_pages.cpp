@@ -1645,14 +1645,15 @@ void TestPages::invitesPickTheLengthAndKeepEarlierCodes() {
     QCOMPARE(copy->text(), QString("button.copied"));
     QTRY_COMPARE_WITH_TIMEOUT(copy->text(), QString("button.copy"), 3000);
 
-    // Revoking asks first, then asks the server; the list follows from it.
+    // Revoking asks the server at once; the list follows from its answer.
     QSignalSpy revoked(&section, &InvitesSection::requestInviteRevoke);
     QPushButton* revoke = nullptr;
     for (auto* b : newest->parentWidget()->findChildren<QPushButton*>())
         if (b->text() == QLatin1String("button.revokeInvite")) revoke = b;
     QVERIFY(revoke);
     revoke->click();
-    QCOMPARE(revoked.size(), 0);
+    QCOMPARE(revoked.size(), 1);
+    QCOMPARE(revoked.first().at(0).toString(), QString("BBBB-2222"));
 
     // Without the permission, no codes at all.
     section.setPermissions(false, false);
