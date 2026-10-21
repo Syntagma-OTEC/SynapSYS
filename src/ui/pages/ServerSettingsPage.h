@@ -10,6 +10,8 @@
 
 #pragma once
 
+class QLabel;
+
 #include "src/ui/pages/SettingsPage.h"
 
 #include <QHash>
@@ -58,10 +60,16 @@ public:
     bool updatePermissions();
 
     /**
-     * @brief Renames the list's heading.
+     * @brief Renames the header over the list.
      * @param serverName The server's name.
      */
     void setServerName(const QString& serverName);
+
+    /**
+     * @brief Shows the server's picture in the header over the list.
+     * @param iconBase64 The picture as the server sent it; empty for its initials.
+     */
+    void setServerIcon(const QString& iconBase64);
 
     /** @brief The sections, which the server's answers are passed on to. */
     ChannelsSection* channels() const { return channels_; }
@@ -151,8 +159,15 @@ private:
     ExpressionsSection* expressions_ = nullptr;
     TemplateSection* templates_ = nullptr;
 
-    /** @brief The heading and sections of the list, by number. */
-    int heading_         = -1;
+    /** @brief Over the search field: the server's badge, its name and "Server settings". */
+    QLabel* badge_    = nullptr;
+    QLabel* name_     = nullptr;
+    QLabel* subtitle_ = nullptr;
+    QString serverName_;
+    QString serverIcon_;
+
+    /** @brief Draws the badge again, for a new name, picture or screen. */
+    void refreshBadge();
 
     /** @brief The headings the sections are grouped under. */
     int peopleHeading_     = -1;

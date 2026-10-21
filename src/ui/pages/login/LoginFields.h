@@ -19,6 +19,9 @@
 
 namespace synapsys::ui::login {
 
+    /** @brief How many steps making an account takes: the form, then the recovery details. */
+    inline constexpr int kRegistrationSteps = 2;
+
     /**
      * @brief A label over the field it names.
      * @param text What the field is, already translated.

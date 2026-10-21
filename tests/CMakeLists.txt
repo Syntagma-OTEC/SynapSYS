@@ -140,6 +140,8 @@ synapsys_add_test(tst_pages
         ${CMAKE_SOURCE_DIR}/src/ui/components/elements/Sidebar/PanelButton.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/login/RegisterForm.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/login/RegisterForm.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/login/RecoveryForm.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/login/RecoveryForm.h
+        # The recovery details as a step of making an account, in the login page.
+        ${CMAKE_SOURCE_DIR}/src/ui/pages/login/RecoveryStep.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/login/RecoveryStep.h
         ${CMAKE_SOURCE_DIR}/src/ui/components/elements/PasswordChecklist/PasswordChecklist.cpp
         ${CMAKE_SOURCE_DIR}/src/ui/components/elements/PasswordChecklist/PasswordChecklist.h
         ${CMAKE_SOURCE_DIR}/src/utils/PasswordPolicy.cpp ${CMAKE_SOURCE_DIR}/src/utils/PasswordPolicy.h

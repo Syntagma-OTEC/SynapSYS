@@ -7,6 +7,8 @@
 #include "src/ui/pages/OverlayMessages.h"
 #include "src/ui/pages/server/AuditLogSection.h"
 #include "src/ui/pages/server/ChannelsSection.h"
+#include "src/ui/components/elements/ServerBadge/ServerBadge.h"
+#include "src/ui/PlainText.h"
 #include "src/ui/pages/server/ExpressionsSection.h"
 #include "src/ui/pages/server/InvitesSection.h"
 #include "src/ui/pages/server/LimitsSection.h"
@@ -16,6 +18,9 @@
 #include "src/ui/pages/server/reflexes/ReflexesSection.h"
 
 #include <QBoxLayout>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QVBoxLayout>
 
 using namespace synapsys::model;
 
@@ -39,7 +44,29 @@ ServerSettingsPage::ServerSettingsPage(const QString& serverName, QStandardItemM
     templates_ = new TemplateSection(session_, channels);
     templates_->setServerName(serverName);
 
-    heading_         = addHeading(serverName, true);
+    // Whose settings these are, over the search field: as the board draws it.
+    auto* header = new QWidget;
+    header->setObjectName("navServerHeader");
+    auto* headerRow = new QHBoxLayout(header);
+    headerRow->setContentsMargins(6, 4, 6, 8);
+    headerRow->setSpacing(10);
+    badge_ = new QLabel(header);
+    badge_->setFixedSize(32, 32);
+    auto* names = new QVBoxLayout;
+    names->setContentsMargins(0, 0, 0, 0);
+    names->setSpacing(0);
+    // The server's own name: shown as it is, never as markup.
+    name_ = synapsys::ui::plainLabel(new QLabel(header));
+    name_->setObjectName("navServerName");
+    subtitle_ = new QLabel(tr("label.serverSettingsSubtitle"), header);
+    subtitle_->setObjectName("navServerSubtitle");
+    names->addWidget(name_);
+    names->addWidget(subtitle_);
+    headerRow->addWidget(badge_, 0, Qt::AlignVCenter);
+    headerRow->addLayout(names, 1);
+    names->setAlignment(Qt::AlignVCenter);
+    setNavHeader(header);
+    setServerName(serverName);
     // A list beside its editor: one under the other once the window is narrow.
     stackWhenNarrow(channels_->panes(), kPanesSideBySide);
     stackWhenNarrow(static_cast<QBoxLayout*>(roles_->layout()), kPanesSideBySide);
@@ -107,8 +134,19 @@ bool ServerSettingsPage::updatePermissions() {
 }
 
 void ServerSettingsPage::setServerName(const QString& serverName) {
-    setHeadingText(heading_, serverName);
+    serverName_ = serverName;
+    name_->setText(serverName);
     templates_->setServerName(serverName);
+    refreshBadge();
+}
+
+void ServerSettingsPage::setServerIcon(const QString& iconBase64) {
+    serverIcon_ = iconBase64;
+    refreshBadge();
+}
+
+void ServerSettingsPage::refreshBadge() {
+    badge_->setPixmap(synapsys::ui::serverBadge(serverName_, serverIcon_, badge_->width(), devicePixelRatioF()));
 }
 
 void ServerSettingsPage::showSection(Section section) {
@@ -155,6 +193,7 @@ void ServerSettingsPage::retranslate() {
     setHeadingText(automationHeading_, tr("label.navGroupAutomation"));
     setHeadingText(safetyHeading_, tr("label.navGroupSafety"));
     setHeadingText(serverHeading_, tr("label.navGroupServer"));
+    subtitle_->setText(tr("label.serverSettingsSubtitle"));
     refreshIntros();
     retranslateSearch();
 }

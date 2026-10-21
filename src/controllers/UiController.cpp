@@ -532,7 +532,10 @@ void UiController::updateAdminAccess() {
 
 void UiController::setServerIdentity(const QString& name, const QString& iconBase64) {
     serverHeader_->setServer(name, iconBase64);
-    if (serverSettings_) serverSettings_->setServerName(name);
+    if (serverSettings_) {
+        serverSettings_->setServerName(name);
+        serverSettings_->setServerIcon(iconBase64);
+    }
     emit serverIdentityChanged(name, iconBase64);
 }
 
@@ -545,6 +548,7 @@ void UiController::openServerSettings() {
     if (pages_->raise(ServerSettingsPage::pageKey())) return;
 
     auto* page = new ServerSettingsPage(serverHeader_->name(), channelModel, adminUserModel, session_);
+    page->setServerIcon(serverHeader_->iconBase64());
     if (!page->hasVisibleSection()) {
         delete page;
         return;

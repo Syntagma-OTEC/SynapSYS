@@ -49,6 +49,17 @@ public:
     RecoveryDetailsPage(Occasion occasion, const QString& accountId, const QStringList& backupCodes,
                         const QStringList& mnemonic, QWidget* parent = nullptr);
 
+    /**
+     * @brief Asks for a path and writes recovery details to it, owner-only and whole or not at all.
+     * @param parent What the file dialog and notices open over.
+     * @param codesOnly Only a new set of backup codes, without the ID and the phrase.
+     * @param accountId The account ID; empty to leave it out.
+     * @param backupCodes The backup codes.
+     * @param mnemonic The phrase's words; empty to leave it out.
+     */
+    static void saveDetails(QWidget* parent, bool codesOnly, const QString& accountId,
+                            const QStringList& backupCodes, const QStringList& mnemonic);
+
 protected:
     /** @brief Re-reads every string after a language switch. */
     void retranslate() override;

@@ -153,6 +153,13 @@ private:
     /** @brief Shows a new server's owner what there is to set up, and the way to each. */
     void showOwnerWelcome();
 
+    /**
+     * @brief Opens About this server for the chosen one.
+     * @param signedIn From the server header: what the session knows. Otherwise from the register screen,
+     *        with what was saved of the server at its last handshake.
+     */
+    void showAboutServer(bool signedIn);
+
     /** @brief The chat page's Designer form, for its widgets. */
     Ui::ChatPage*      ui;
 

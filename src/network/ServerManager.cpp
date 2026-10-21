@@ -63,6 +63,18 @@ void ServerManager::setIcon(const QString& id, const QString& iconBase64) {
     }
 }
 
+bool ServerManager::setApoptosisArmed(const QString& id, bool armed) {
+    for (auto& s : servers_) {
+        if (s.id != id) continue;
+        const int now = armed ? 1 : 0;
+        if (s.apoptosis == now) return false;
+        s.apoptosis = now;
+        save();
+        return true;
+    }
+    return false;
+}
+
 // --- Persistence ---
 
 QString ServerManager::defaultPath() {
@@ -85,6 +97,8 @@ void ServerManager::load() {
         const int port = o["port"].toInt();
         s.port = port > 0 && port <= 65535 ? static_cast<quint16>(port) : 0;
         s.iconBase64 = o["icon"].toString();
+        // Not known until a handshake says, for a server saved before it was asked.
+        s.apoptosis = o.contains("apoptosis") ? (o["apoptosis"].toBool() ? 1 : 0) : -1;
         servers_.push_back(s);
     }
 }
@@ -98,6 +112,7 @@ void ServerManager::save() const {
         o["host"] = s.host;
         o["port"] = s.port;
         o["icon"] = s.iconBase64;
+        if (s.apoptosis >= 0) o["apoptosis"] = s.apoptosis == 1;
         arr.append(o);
     }
 

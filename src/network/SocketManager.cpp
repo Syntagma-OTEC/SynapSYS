@@ -233,6 +233,7 @@ void SocketManager::beginConnection(
 
     handshakeCompleted  = false;
     pendingAction       = action;
+    quietProbe_         = action == PostHandshakeAction::Probe;
     pendingUsername     = username;
     wipe(pendingPassword_);
     wipe(pendingCredential_);
@@ -587,6 +588,12 @@ void SocketManager::connectionFailed(const QString& detail) {
     // The server ending the session closes it too; that was said already, and is no unreachable server.
     if (endedByServer_) return;
 
+    // A look at a server nobody asked to reach is not worth a warning when it is away.
+    if (quietProbe_) {
+        quietProbe_ = false;
+        return;
+    }
+
     emit serverUnreachable("Failed to connect. Server is unreachable.");
     messageController->processMessage(
         ("Failed to connect. Server unreachable: " + detail).toUtf8(),
@@ -681,6 +688,7 @@ void SocketManager::finishHandshake() {
     if (!pendingIconBytes.isEmpty())
         emit serverIconUpdated(currentServerId, QString::fromLatin1(pendingIconBytes.toBase64()));
     pendingIconBytes.clear();
+    emit serverDetailsUpdated(currentServerId, apoptosisArmed_);
 
     handshakeCompleted = true;
     rxBuffer.clear();
@@ -723,6 +731,15 @@ void SocketManager::finishHandshake() {
             awaitedAnswers_.insert(MAGIC_RECOVERY_RESPONSE);
             sendSecureRequest(MAGIC_RECOVERY_REQUEST,
                 QJsonDocument(obj).toJson(QJsonDocument::Compact));
+            break;
+        }
+
+        case PostHandshakeAction::Probe: {
+            // Learned what was wanted: hung up after this read, unless another connection came meanwhile.
+            const quint64 generation = connectionGeneration_;
+            QMetaObject::invokeMethod(this, [this, generation] {
+                if (generation == connectionGeneration_) disconnectFromServer();
+            }, Qt::QueuedConnection);
             break;
         }
 

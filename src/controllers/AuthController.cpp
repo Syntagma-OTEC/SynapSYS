@@ -314,22 +314,34 @@ void AuthController::handleRegister(const QString& username, const QString& pass
     clearPendingSecrets();
     pendingStorageSecret_ = storageSecretFor(password);
 
-    startWaiting(QCoreApplication::translate("AuthController", "label.creatingAccount"));
+    // What takes the time: the keys and the recovery details are made on this device.
+    startWaiting(QCoreApplication::translate("AuthController", "label.creatingAccount") + QLatin1Char('\n')
+                 + QCoreApplication::translate("AuthController", "label.creatingAccountDetail"));
 }
 
 void AuthController::startWaiting(const QString& label) {
     // After the connection is asked for: asking ends any connection before
     // this one, which stops the wait.
-    if (!waiting_) waiting_ = new BusyOverlay(page_);
+    // Over the cards, not the servers: those stay in sight, held still until it is over.
+    if (!waiting_) waiting_ = new BusyOverlay(page_->stage());
+    page_->setBusy(true);
     waiting_->start(label, 0, true);
 }
 
 void AuthController::stopWaiting() {
     if (waiting_) waiting_->stop();
+    page_->setBusy(false);
 }
 
 void AuthController::openRegistration() {
     page_->showRegister();
+
+    // What the server says of its codes now, for the notice over the form: a
+    // quick look, nothing sent but the handshake, and no warning if it is away.
+    const QString serverId = serverListController_->selectedServerId();
+    model::SavedServer server;
+    if (!serverId.isEmpty() && serverListController_->serverManager().find(serverId, server) && !socketManager_->isConnected())
+        socketManager_->connectAndAuthenticate(server.id, server.host, server.port, network::PostHandshakeAction::Probe);
 }
 
 bool AuthController::selectedServer(model::SavedServer& server) {

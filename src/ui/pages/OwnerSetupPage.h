@@ -1,0 +1,45 @@
+/**
+ * @file OwnerSetupPage.h
+ * @brief The owner's first sign-in, after the password: the recovery details as a setup step.
+ * @author SashexSRB
+ *
+ * The same card a new account gets in the login page, on the same glow, for
+ * the owner, whose setup goes on after signing in. Like the login page's step
+ * it cannot be closed by Esc or a click, only by Next once everything is
+ * saved, and it outlasts the login, so a dropped connection cannot take the
+ * codes away.
+ */
+
+#pragma once
+
+#include "src/ui/pages/Page.h"
+
+#include <QStringList>
+
+class QScrollArea;
+class RecoveryStep;
+
+/**
+ * @class OwnerSetupPage
+ * @brief Owner setup, step 2: what recovers the owner's account.
+ */
+class OwnerSetupPage : public synapsys::ui::Page {
+    Q_OBJECT
+
+public:
+    static QString pageKey() { return QStringLiteral("ownerSetup"); }
+
+    /** @brief How many steps the owner's setup takes: the password, then the recovery details. */
+    static constexpr int kSteps = 2;
+
+    OwnerSetupPage(const QString& accountId, const QStringList& backupCodes, const QStringList& mnemonic,
+                   QWidget* parent = nullptr);
+
+protected:
+    void paintEvent(QPaintEvent* event) override;
+    void resizeEvent(QResizeEvent* event) override;
+
+private:
+    RecoveryStep* step_ = nullptr;
+    QScrollArea* scroll_ = nullptr;
+};

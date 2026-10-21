@@ -1537,6 +1537,18 @@ You will be shown the new codes once. Continue?</translation>
             <source>tooltip.showServers</source>
             <translation>Servers</translation>
         </message>
+        <message>
+            <source>label.codesArmed</source>
+            <translation>&lt;b&gt;Apoptosis Codes are armed on this server.&lt;/b&gt; So is the owner’s Second Apoptosis: the owner can erase the whole server, and every account and message on it, with one code.</translation>
+        </message>
+        <message>
+            <source>label.codesOff</source>
+            <translation>Apoptosis Codes are off on this server. Your account still gets one; it does nothing unless the owner turns them on.</translation>
+        </message>
+        <message>
+            <source>link.whatThisMeans</source>
+            <translation>What this means</translation>
+        </message>
     </context>
     <context>
         <name>MembersSection</name>
@@ -2453,6 +2465,10 @@ Accept?</translation>
         <message>
             <source>label.confirmPasswordInput</source>
             <translation>Confirm password</translation>
+        </message>
+        <message>
+            <source>label.registerOnStep</source>
+            <translation>A new account on %1 · step %2 of %3</translation>
         </message>
     </context>
     <context>
@@ -4632,6 +4648,10 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
             <source>label.navReflexes</source>
             <translation>Reflexes</translation>
         </message>
+        <message>
+            <source>label.serverSettingsSubtitle</source>
+            <translation>Server settings</translation>
+        </message>
     </context>
     <context>
         <name>ServerHeader</name>
@@ -5747,6 +5767,10 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>label.signingIn</source>
             <translation>Signing in…</translation>
+        </message>
+        <message>
+            <source>label.creatingAccountDetail</source>
+            <translation>Making your keys and recovery details. This takes a few seconds.</translation>
         </message>
     </context>
     <context>
@@ -13902,6 +13926,10 @@ Reached at %2</translation>
             <source>hint.shiftEsc</source>
             <translation>Shift+Esc</translation>
         </message>
+        <message>
+            <source>menu.aboutServer</source>
+            <translation>About this server</translation>
+        </message>
     </context>
     <context>
         <name>ShortcutsSheet</name>
@@ -14700,6 +14728,128 @@ Reached at %2</translation>
         <message>
             <source>button.saveChanges</source>
             <translation>Save changes</translation>
+        </message>
+    </context>
+    <context>
+        <name>RecoveryStep</name>
+        <message>
+            <source>label.title</source>
+            <translation>Your recovery details</translation>
+        </message>
+        <message>
+            <source>label.step</source>
+            <translation>Step %1 of %2 · shown only now</translation>
+        </message>
+        <message>
+            <source>label.ownerStep</source>
+            <translation>Owner setup · step %1 of %2 · shown only now</translation>
+        </message>
+        <message>
+            <source>label.warning</source>
+            <translation>&lt;b&gt;Save these now. They are never shown again.&lt;/b&gt; The server never has them; it keeps only what checks them.</translation>
+        </message>
+        <message>
+            <source>label.accountId</source>
+            <translation>ACCOUNT ID</translation>
+        </message>
+        <message>
+            <source>button.copy</source>
+            <translation>Copy</translation>
+        </message>
+        <message>
+            <source>label.codesHeading</source>
+            <translation>BACKUP CODES</translation>
+        </message>
+        <message>
+            <source>label.codesInfo</source>
+            <translation>Eight codes for everyday recovery. Each works once.</translation>
+        </message>
+        <message>
+            <source>label.phraseHeading</source>
+            <translation>RECOVERY PHRASE</translation>
+        </message>
+        <message>
+            <source>label.phraseInfo</source>
+            <translation>Ten words, for when every backup code is gone. Write it down and keep it offline. Recovering with it keeps the account but not your direct messages.</translation>
+        </message>
+        <message>
+            <source>button.save</source>
+            <translation>Save as .txt</translation>
+        </message>
+        <message>
+            <source>label.saved</source>
+            <translation>I’ve saved everything</translation>
+        </message>
+        <message>
+            <source>button.next</source>
+            <translation>Next</translation>
+        </message>
+    </context>
+    <context>
+        <name>AboutServerDialog</name>
+        <message>
+            <source>label.title</source>
+            <translation>About this server</translation>
+        </message>
+        <message>
+            <source>label.members</source>
+            <translation>%1 members</translation>
+        </message>
+        <message>
+            <source>label.apoptosisHeading</source>
+            <translation>APOPTOSIS</translation>
+        </message>
+        <message>
+            <source>label.codes</source>
+            <translation>Apoptosis Codes</translation>
+        </message>
+        <message>
+            <source>label.codesArmed</source>
+            <translation>Armed. Each member has a code that, typed at sign-in, erases their account and their device’s copy.</translation>
+        </message>
+        <message>
+            <source>label.second</source>
+            <translation>Second Apoptosis</translation>
+        </message>
+        <message>
+            <source>label.secondArmed</source>
+            <translation>Armed. The owner can erase the whole server, every account and message on it, with one code.</translation>
+        </message>
+        <message>
+            <source>label.unreached</source>
+            <translation>What no code reaches</translation>
+        </message>
+        <message>
+            <source>label.unreachedHint</source>
+            <translation>Messages already delivered to other people’s devices, and copies they saved.</translation>
+        </message>
+        <message>
+            <source>label.off</source>
+            <translation>Off on this server</translation>
+        </message>
+        <message>
+            <source>label.offHint</source>
+            <translation>Every account has its code, but none does anything until the owner turns them on.</translation>
+        </message>
+        <message>
+            <source>label.unknown</source>
+            <translation>Not known yet</translation>
+        </message>
+        <message>
+            <source>label.unknownHint</source>
+            <translation>This server has not been reached since the app could ask. It is asked at the next connection.</translation>
+        </message>
+        <message>
+            <source>chip.armed</source>
+            <translation>Armed</translation>
+        </message>
+        <message>
+            <source>chip.off</source>
+            <translation>Off</translation>
+        </message>
+        <message>
+            <source>button.close</source>
+            <translation>Close</translation>
         </message>
     </context>
 </TS>

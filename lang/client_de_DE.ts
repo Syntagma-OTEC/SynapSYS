@@ -1537,6 +1537,18 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
             <source>tooltip.showServers</source>
             <translation>Server</translation>
         </message>
+        <message>
+            <source>label.codesArmed</source>
+            <translation>&lt;b&gt;Apoptosis-Codes sind auf diesem Server scharf geschaltet.&lt;/b&gt; Ebenso die Second Apoptosis des Eigentümers: Der Eigentümer kann den ganzen Server mit allen Konten und Nachrichten mit einem einzigen Code löschen.</translation>
+        </message>
+        <message>
+            <source>label.codesOff</source>
+            <translation>Apoptosis-Codes sind auf diesem Server ausgeschaltet. Dein Konto bekommt trotzdem einen; er wirkt erst, wenn der Eigentümer sie einschaltet.</translation>
+        </message>
+        <message>
+            <source>link.whatThisMeans</source>
+            <translation>Was das bedeutet</translation>
+        </message>
     </context>
     <context>
         <name>MembersSection</name>
@@ -2453,6 +2465,10 @@ Annehmen?</translation>
         <message>
             <source>label.confirmPasswordInput</source>
             <translation>Passwort bestätigen</translation>
+        </message>
+        <message>
+            <source>label.registerOnStep</source>
+            <translation>Ein neues Konto auf %1 · Schritt %2 von %3</translation>
         </message>
     </context>
     <context>
@@ -4632,6 +4648,10 @@ In deiner E-Mail-App öffnen?</translation>
             <source>label.navReflexes</source>
             <translation>Reflexe</translation>
         </message>
+        <message>
+            <source>label.serverSettingsSubtitle</source>
+            <translation>Servereinstellungen</translation>
+        </message>
     </context>
     <context>
         <name>ServerHeader</name>
@@ -5747,6 +5767,10 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>label.signingIn</source>
             <translation>Anmeldung läuft …</translation>
+        </message>
+        <message>
+            <source>label.creatingAccountDetail</source>
+            <translation>Deine Schlüssel und Wiederherstellungsdaten werden erstellt. Das dauert ein paar Sekunden.</translation>
         </message>
     </context>
     <context>
@@ -13902,6 +13926,10 @@ Erreicht unter %2</translation>
             <source>hint.shiftEsc</source>
             <translation>Umschalt+Esc</translation>
         </message>
+        <message>
+            <source>menu.aboutServer</source>
+            <translation>Über diesen Server</translation>
+        </message>
     </context>
     <context>
         <name>ShortcutsSheet</name>
@@ -14700,6 +14728,128 @@ Erreicht unter %2</translation>
         <message>
             <source>button.saveChanges</source>
             <translation>Änderungen speichern</translation>
+        </message>
+    </context>
+    <context>
+        <name>RecoveryStep</name>
+        <message>
+            <source>label.title</source>
+            <translation>Deine Wiederherstellungsdaten</translation>
+        </message>
+        <message>
+            <source>label.step</source>
+            <translation>Schritt %1 von %2 · nur jetzt angezeigt</translation>
+        </message>
+        <message>
+            <source>label.ownerStep</source>
+            <translation>Einrichtung als Eigentümer · Schritt %1 von %2 · nur jetzt angezeigt</translation>
+        </message>
+        <message>
+            <source>label.warning</source>
+            <translation>&lt;b&gt;Speichere sie jetzt. Sie werden nie wieder angezeigt.&lt;/b&gt; Der Server hat sie nie; er speichert nur, womit er sie prüft.</translation>
+        </message>
+        <message>
+            <source>label.accountId</source>
+            <translation>KONTO-ID</translation>
+        </message>
+        <message>
+            <source>button.copy</source>
+            <translation>Kopieren</translation>
+        </message>
+        <message>
+            <source>label.codesHeading</source>
+            <translation>BACKUP-CODES</translation>
+        </message>
+        <message>
+            <source>label.codesInfo</source>
+            <translation>Acht Codes für die alltägliche Wiederherstellung. Jeder funktioniert einmal.</translation>
+        </message>
+        <message>
+            <source>label.phraseHeading</source>
+            <translation>WIEDERHERSTELLUNGSPHRASE</translation>
+        </message>
+        <message>
+            <source>label.phraseInfo</source>
+            <translation>Zehn Wörter, für den Fall, dass alle Backup-Codes aufgebraucht sind. Schreib sie auf und bewahre sie offline auf. Eine Wiederherstellung damit behält das Konto, aber nicht deine Direktnachrichten.</translation>
+        </message>
+        <message>
+            <source>button.save</source>
+            <translation>Als .txt speichern</translation>
+        </message>
+        <message>
+            <source>label.saved</source>
+            <translation>Ich habe alles gespeichert</translation>
+        </message>
+        <message>
+            <source>button.next</source>
+            <translation>Weiter</translation>
+        </message>
+    </context>
+    <context>
+        <name>AboutServerDialog</name>
+        <message>
+            <source>label.title</source>
+            <translation>Über diesen Server</translation>
+        </message>
+        <message>
+            <source>label.members</source>
+            <translation>%1 Mitglieder</translation>
+        </message>
+        <message>
+            <source>label.apoptosisHeading</source>
+            <translation>APOPTOSIS</translation>
+        </message>
+        <message>
+            <source>label.codes</source>
+            <translation>Apoptosis-Codes</translation>
+        </message>
+        <message>
+            <source>label.codesArmed</source>
+            <translation>Scharf geschaltet. Jedes Mitglied hat einen Code, der, bei der Anmeldung eingegeben, sein Konto und die Kopie auf seinem Gerät löscht.</translation>
+        </message>
+        <message>
+            <source>label.second</source>
+            <translation>Second Apoptosis</translation>
+        </message>
+        <message>
+            <source>label.secondArmed</source>
+            <translation>Scharf geschaltet. Der Eigentümer kann den ganzen Server mit allen Konten und Nachrichten mit einem einzigen Code löschen.</translation>
+        </message>
+        <message>
+            <source>label.unreached</source>
+            <translation>Was kein Code erreicht</translation>
+        </message>
+        <message>
+            <source>label.unreachedHint</source>
+            <translation>Nachrichten, die schon auf den Geräten anderer angekommen sind, und Kopien, die sie gespeichert haben.</translation>
+        </message>
+        <message>
+            <source>label.off</source>
+            <translation>Auf diesem Server ausgeschaltet</translation>
+        </message>
+        <message>
+            <source>label.offHint</source>
+            <translation>Jedes Konto hat seinen Code, aber keiner wirkt, bis der Eigentümer sie einschaltet.</translation>
+        </message>
+        <message>
+            <source>label.unknown</source>
+            <translation>Noch nicht bekannt</translation>
+        </message>
+        <message>
+            <source>label.unknownHint</source>
+            <translation>Dieser Server wurde noch nicht erreicht, seit die App danach fragen kann. Bei der nächsten Verbindung wird gefragt.</translation>
+        </message>
+        <message>
+            <source>chip.armed</source>
+            <translation>Scharf</translation>
+        </message>
+        <message>
+            <source>chip.off</source>
+            <translation>Aus</translation>
+        </message>
+        <message>
+            <source>button.close</source>
+            <translation>Schließen</translation>
         </message>
     </context>
 </TS>

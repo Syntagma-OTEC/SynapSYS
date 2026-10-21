@@ -15,6 +15,10 @@
 #include "src/ui/pages/OwnerWelcomePage.h"
 #include "src/ui/pages/PageStack.h"
 #include "src/ui/pages/RecoveryDetailsPage.h"
+#include "src/ui/pages/OwnerSetupPage.h"
+#include "src/ui/components/dialogs/AboutServerDialog.h"
+#include "src/ui/components/elements/Sidebar/ServerHeader.h"
+#include "src/network/ServerAddress.h"
 #include "src/ui/components/elements/NoticeBar/NoticeBar.h"
 #include "src/ui/pages/ServerSettingsPage.h"
 #include "src/ui/pages/UserSettingsPage.h"
@@ -461,6 +465,9 @@ void AppController::connectSignals() {
     // The login card names the server it signs in to.
     connect(serverListController_, &ServerListController::serverSelected,
             uiController->loginPage(), &LoginPage::setServerName);
+    connect(serverListController_, &ServerListController::codesStateChanged,
+            uiController->loginPage(), &LoginPage::setCodesState);
+    connect(uiController->loginPage(), &LoginPage::aboutServerRequested, this, [this] { showAboutServer(false); });
 
     channelController_->connectSignals();
     typingController_->connectSignals();
@@ -597,6 +604,7 @@ void AppController::connectSignals() {
 
     composerController_->connectSignals();
     readingController_->connectSignals(composerController_);
+    connect(readingController_, &ReadingController::aboutServerRequested, this, [this] { showAboutServer(true); });
     notifyController_->connectSignals();
     connect(uiController, &UiController::shortcutsRequested, readingController_, &ReadingController::openShortcuts);
     threadComposer_->connectSignals();
@@ -817,7 +825,10 @@ void AppController::onRecoveryProvisioned(const QStringList& backupCodes, const 
                                                   : RecoveryDetailsPage::Occasion::NewRecovery;
     recoveryReplacementDue_ = false;
 
-    auto* details = new RecoveryDetailsPage(occasion, accountId, backupCodes, mnemonic);
+    // The owner's first sign-in goes on as a setup: the details as its next step, on the login page's glow.
+    synapsys::ui::Page* details = ownerWelcomeDue_
+        ? static_cast<synapsys::ui::Page*>(new OwnerSetupPage(accountId, backupCodes, mnemonic))
+        : new RecoveryDetailsPage(occasion, accountId, backupCodes, mnemonic);
     if (ownerWelcomeDue_) {
         ownerWelcomeDue_ = false;
         // Once they are saved, and only if the session they were for is
@@ -829,6 +840,31 @@ void AppController::onRecoveryProvisioned(const QStringList& backupCodes, const 
     }
 
     uiController->showRecoveryDetails(details);
+}
+
+void AppController::showAboutServer(bool signedIn) {
+    AboutServerDialog::Info info;
+    model::SavedServer saved;
+    if (serverListController_->serverManager().find(serverListController_->selectedServerId(), saved)) {
+        info.name = saved.name;
+        info.iconBase64 = saved.iconBase64;
+        info.address = network::ServerAddress{ saved.host, saved.port }.text();
+        info.codes = saved.apoptosis;
+    }
+
+    // Signed in, what this session was told outranks what was saved before it.
+    if (signedIn) {
+        ServerHeader* header = uiController->chatPage()->serverHeader();
+        info.name = header->name();
+        info.iconBase64 = header->iconBase64();
+        info.motd = header->message();
+        info.members = uiController->getAdminUserModel()->rowCount();
+        info.codes = socketManager->apoptosisArmed() ? 1 : 0;
+    }
+
+    ui::OverlayOptions options;
+    options.scope = signedIn ? ui::Scope::Session : ui::Scope::App;
+    ui::Overlay::open(new AboutServerDialog(info), mainWindow, options);
 }
 
 void AppController::showOwnerWelcome() {

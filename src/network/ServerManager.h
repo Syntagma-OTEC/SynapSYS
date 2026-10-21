@@ -74,6 +74,14 @@ namespace synapsys::network {
          */
         void setIcon(const QString& id, const QString& iconBase64);
 
+        /**
+         * @brief Stores whether a server said its Apoptosis Codes are armed.
+         * @param id The entry's identifier.
+         * @param armed What its last handshake said.
+         * @return true if that changed what was stored.
+         */
+        bool setApoptosisArmed(const QString& id, bool armed);
+
     private:
         /** @brief File the list is read from and written to. */
         QString path;

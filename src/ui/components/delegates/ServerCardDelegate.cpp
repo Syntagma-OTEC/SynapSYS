@@ -1,5 +1,7 @@
 #include "ServerCardDelegate.h"
 #include "src/theme/DisplayPrefs.h"
+#include "src/theme/ThemeColors.h"
+#include "src/ui/ChosenRow.h"
 #include "src/ui/components/models/ServerListModel.h"
 #include "src/utils/AvatarCache.h"
 #include <QPainter>
@@ -45,11 +47,9 @@ void ServerCardDelegate::paint(QPainter* painter, const QStyleOptionViewItem& op
 
     QRect r = option.rect;
 
-    // Selection/hover
+    // The chosen server as every list shows its chosen row: a quiet fill, the accent down its edge.
     if (option.state & QStyle::State_Selected) {
-        painter->setPen(Qt::NoPen);
-        painter->setBrush(option.palette.highlight());
-        painter->drawRoundedRect(r.adjusted(4, 2, -4, -2), 6, 6);
+        synapsys::ui::paintChosenRow(painter, QRectF(r.adjusted(4, 2, -4, -2)));
     } else if (option.state & QStyle::State_MouseOver) {
         painter->setPen(Qt::NoPen);
         painter->setBrush(QColor(255, 255, 255, 20));
@@ -96,10 +96,9 @@ void ServerCardDelegate::paint(QPainter* painter, const QStyleOptionViewItem& op
     int textX = iconX + iconSize + iconSpacing;
     QRect textRect(textX, r.top(), r.width() - textX - padding, r.height());
 
-    painter->setPen(option.state & QStyle::State_Selected
-        ? option.palette.highlightedText().color()
-        : option.palette.text().color()
-    );
+    // Brighter on the chosen row, as the channel list's name is.
+    const QColor bright = synapsys::theme::ThemeColors::instance().color(QStringLiteral("text-bright"));
+    painter->setPen((option.state & QStyle::State_Selected) && bright.isValid() ? bright : option.palette.text().color());
 
     QFont font = option.font;
     font.setBold(true);

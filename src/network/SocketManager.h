@@ -40,7 +40,8 @@ namespace synapsys::network {
         Login,              ///< Log in with the credentials supplied.
         Register,           ///< Register a new account.
         BackupCodeRecovery, ///< Recover the account with a backup code.
-        SeedPhraseRecovery  ///< Recover the account with the seed phrase.
+        SeedPhraseRecovery, ///< Recover the account with the seed phrase.
+        Probe               ///< Only learn what the server says of itself, then hang up, quietly.
     };
 
     /**
@@ -669,6 +670,13 @@ namespace synapsys::network {
         void serverIconUpdated(const QString& serverId, const QString& iconBase64);
 
         /**
+         * @brief What a server said of itself in a handshake, for its saved entry.
+         * @param serverId The saved-server entry's identifier.
+         * @param apoptosisArmed Whether its Apoptosis Codes are armed.
+         */
+        void serverDetailsUpdated(const QString& serverId, bool apoptosisArmed);
+
+        /**
          * @brief The server reported how many one-time prekeys are left.
          * @param count Prekeys remaining in the pool.
          */
@@ -1128,6 +1136,9 @@ namespace synapsys::network {
 
         /** @brief Whether the server said its Apoptosis Codes are armed, in this connection's handshake. */
         bool apoptosisArmed_ = false;
+
+        /** @brief The connection is a Probe: a server that cannot be reached is not worth a warning. */
+        bool quietProbe_ = false;
 
         /** @brief The socket itself, null when disconnected. */
         QTcpSocket* socket;

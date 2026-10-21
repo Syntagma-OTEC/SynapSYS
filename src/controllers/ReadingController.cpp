@@ -279,6 +279,7 @@ void ReadingController::showServerMenu(const QPoint& pos) {
     synapsys::ui::Menu menu;
     menu.addAction(synapsys::ui::menuIcon(u"read"), synapsys::ui::withHint(text("menu.markServerRead"), text("hint.shiftEsc")),
                    this, [this] { markRead(true); });
+    menu.addAction(synapsys::ui::menuIcon(u"info"), text("menu.aboutServer"), this, [this] { emit aboutServerRequested(); });
     menu.exec(page_->serverHeader()->mapToGlobal(pos));
 }
 

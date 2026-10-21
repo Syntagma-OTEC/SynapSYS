@@ -109,7 +109,11 @@ void RegisterForm::submit() {
 
 void RegisterForm::retranslate() {
     heading_->setText(tr("label.dialogTitle"));
-    subtitle_->setText(serverName_.isEmpty() ? tr("label.noServerChosen") : tr("label.registerOn").arg(serverName_));
+    // One call: a server named "%2" must not take a number's place.
+    subtitle_->setText(serverName_.isEmpty()
+                           ? tr("label.noServerChosen")
+                           : tr("label.registerOnStep").arg(serverName_, QStringLiteral("1"),
+                                                            QString::number(synapsys::ui::login::kRegistrationSteps)));
     usernameLabel_->setText(tr("label.usernameInput"));
     passwordLabel_->setText(tr("label.passwordInput"));
     confirmLabel_->setText(tr("label.confirmPasswordInput"));

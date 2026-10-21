@@ -2835,6 +2835,25 @@ QWidget#page[panelFrame="true"] QLabel#pageTitle {
     font-weight: 600;
 }
 
+/* Whose settings these are, over the search field of Server Settings. */
+QWidget#navServerHeader,
+QWidget#navServerHeader QLabel {
+    background: transparent;
+}
+
+QLabel#navServerName,
+QWidget#page[panelFrame="true"] QLabel#navServerName {
+    color: @text-bright@;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+QLabel#navServerSubtitle,
+QWidget#page[panelFrame="true"] QLabel#navServerSubtitle {
+    color: @text-faint@;
+    font-size: 12px;
+}
+
 QLabel#navTitle {
     color: @text-bright@;
     font-size: 14px;
@@ -3485,6 +3504,178 @@ QLabel#auditSummary {
    ===================== */
 /* Shown once: the warning in the danger colour, each kind of secret on a
    card of its own, the values in a fixed-width font. */
+/* Over the register form: what the chosen server said of its Apoptosis Codes, before anyone joins. */
+QWidget#loginColumn {
+    background: transparent;
+}
+
+QFrame#loginCodesNote {
+    background-color: @bg-panel@;
+    border: 1px solid @border-hover@;
+    border-radius: 10px;
+}
+
+QFrame#loginCodesNote[armed="true"] {
+    border: 1px solid @danger-border@;
+}
+
+QFrame#loginCodesNote QLabel {
+    background: transparent;
+}
+
+QLabel#loginCodesText {
+    color: @text-primary@;
+    font-size: 13px;
+}
+
+QLabel#loginCodesLink {
+    color: @text-muted@;
+    font-size: 13px;
+}
+
+/* The recovery details as a step of making an account, or of the owner's setup. */
+QFrame#loginStepCard {
+    background-color: @bg-panel@;
+    border: 1px solid @border@;
+    border-radius: 14px;
+}
+
+QFrame#loginStepCard QLabel,
+QFrame#loginStepCard QCheckBox {
+    background: transparent;
+}
+
+QLabel#loginStepTitle {
+    color: @text-bright@;
+    font-size: 24px;
+    font-weight: 600;
+}
+
+QLabel#loginStepSubtitle {
+    color: @text-muted@;
+    font-size: 14px;
+}
+
+QFrame#stepWarning {
+    background-color: @warning-surface@;
+    border: 1px solid @warning-border@;
+    border-radius: 8px;
+}
+
+QLabel#stepWarningText {
+    color: @warning-text@;
+    font-size: 13px;
+}
+
+QFrame#stepIdBox,
+QFrame#stepSecretBox {
+    background-color: @bg-elevated@;
+    border: 1px solid @border@;
+    border-radius: 10px;
+}
+
+QLabel#stepBoxHeading {
+    color: @text-muted@;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+QLabel#stepBoxInfo {
+    color: @text-muted@;
+    font-size: 12px;
+}
+
+QFrame#stepCell {
+    background-color: @bg-base@;
+    border: 1px solid @border-hover@;
+    border-radius: 7px;
+}
+
+QLabel#stepCellNumber {
+    color: @text-faint@;
+    font-size: 11px;
+}
+
+QLabel#stepIdValue,
+QLabel#stepCellValue {
+    color: @text-bright@;
+}
+
+/* About this server: who it is, and what its owner can do with Apoptosis Codes. */
+QDialog#aboutServerDialog QLabel {
+    background: transparent;
+}
+
+QLabel#aboutName {
+    color: @text-bright@;
+    font-size: 18px;
+    font-weight: 600;
+}
+
+QLabel#aboutMeta {
+    color: @text-muted@;
+    font-size: 13px;
+}
+
+QLabel#aboutMotd {
+    color: @text-primary@;
+    font-size: 14px;
+}
+
+QFrame#aboutCard {
+    background-color: @bg-elevated@;
+    border: 1px solid @border@;
+    border-radius: 10px;
+}
+
+QLabel#aboutCardHeading {
+    color: @text-muted@;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 12px 16px 4px 16px;
+}
+
+QFrame#aboutRow {
+    background: transparent;
+    border: none;
+    border-top: 1px solid @border@;
+}
+
+QLabel#aboutRowTitle {
+    color: @text-bright@;
+    font-size: 14px;
+}
+
+QLabel#aboutRowHint {
+    color: @text-muted@;
+    font-size: 12px;
+}
+
+QLabel#codesChip {
+    border-radius: 11px;
+    padding: 2px 9px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+QLabel#codesChip[kind="on"] {
+    background-color: @chip-on-surface@;
+    color: @chip-on-text@;
+    border: 1px solid @chip-on-border@;
+}
+
+QLabel#codesChip[kind="off"] {
+    background-color: @hover-surface@;
+    color: @text-primary@;
+    border: 1px solid @border-hover@;
+}
+
+QLabel#codesChip[kind="danger"] {
+    background-color: @chip-danger-surface@;
+    color: @chip-danger-text@;
+    border: 1px solid @chip-danger-border@;
+}
+
 QWidget#recoveryDetails {
     background: transparent;
 }

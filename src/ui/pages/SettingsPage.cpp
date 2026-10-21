@@ -184,6 +184,7 @@ SettingsPage::SettingsPage(const QString& key, Scope scope, QWidget* parent)
     auto* side = new QWidget;
     side->setObjectName("pageNavSide");
     auto* sideLayout = new QVBoxLayout(side);
+    navSideLayout_ = sideLayout;
     sideLayout->setContentsMargins(0, 0, 0, 0);
     sideLayout->setSpacing(10);
     sideLayout->addWidget(search_);
@@ -215,6 +216,10 @@ SettingsPage::SettingsPage(const QString& key, Scope scope, QWidget* parent)
 
     // Fitted to the sections' own width, which a page opened just now gets only after the page has its size.
     stack_->installEventFilter(this);
+}
+
+void SettingsPage::setNavHeader(QWidget* header) {
+    navSideLayout_->insertWidget(0, header);
 }
 
 int SettingsPage::addHeading(const QString& text, bool title) {
