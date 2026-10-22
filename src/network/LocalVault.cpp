@@ -492,6 +492,24 @@ int LocalVault::eraseLocked(const QString& accountId) {
     return removed;
 }
 
+bool LocalVault::holdsAnythingFor(const QString& accountId) {
+    if (!isAccountId(accountId)) return false;
+
+    const QMutexLocker locked(&vaultFileLock());
+    if (QFile::exists(vaultPathFor(accountId))) return true;
+    for (const QString& f : storeFilesFor(accountId))
+        if (QFile::exists(f)) return true;
+
+    const QDir dir(dataDir());
+    const QStringList patterns = {
+        QStringLiteral("*_%1.json").arg(accountId),
+        QStringLiteral("*_%1.json.*").arg(accountId),
+        QStringLiteral("*_%1_*.json").arg(accountId),
+        QStringLiteral("*_%1_*.json.*").arg(accountId),
+    };
+    return dir.exists() && !dir.entryList(patterns, QDir::Files).isEmpty();
+}
+
 bool LocalVault::insideDataDir(const QDir& dir) {
     // Resolved, links and all, before anything recursive is done there.
     const QString root = QDir(dataDir()).canonicalPath();

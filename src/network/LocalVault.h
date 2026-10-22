@@ -314,6 +314,14 @@ namespace synapsys::network {
          */
         static int eraseAccount(const QString& accountId);
 
+        /**
+         * @brief Whether anything eraseAccount() removes is still there for the account.
+         *
+         * For telling an erase that ran to its end from one cut short, so the
+         * second is tried again at the next sign-in.
+         */
+        static bool holdsAnythingFor(const QString& accountId);
+
     private:
         /** @brief purge(), with the vault files' lock already held. */
         static int purgeLocked(const QString& accountId);

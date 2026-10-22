@@ -1103,7 +1103,12 @@ bool SocketManager::refuseLoginAccount(const QString& code) {
 
 void SocketManager::onLoginApoptosis(const QJsonObject& login) {
     apoptosisState_ = login.value("apoptosis").toObject();
-    accountErased_ = login.value("erased").toInt() == 1;
+
+    // Only a sign-in typed on this device can have been made with the code:
+    // on a resumed one these would be a server's word for something that
+    // cannot have happened, and they erase, so they are not taken.
+    const bool typed = pendingByPassword_;
+    accountErased_ = typed && login.value("erased").toInt() == 1;
 
     const QJsonObject user = login.value("user").toObject();
     const QString accountId = user.value("accountId").toString();
@@ -1119,13 +1124,19 @@ void SocketManager::onLoginApoptosis(const QJsonObject& login) {
     const QString key = QStringLiteral("apoptosis/marks/%1/%2").arg(serverTag, accountId);
     QSettings settings;
     const QString seen = settings.value(key).toString();
-    const bool erase = login.value("localPurge").toInt() == 1 || (shaped && !seen.isEmpty() && seen != mark);
+    const bool erase = (typed && login.value("localPurge").toInt() == 1) || (shaped && !seen.isEmpty() && seen != mark);
 
     // Not in the middle of a session, whose stores are open: a retry
     // resumes a chain, and erasing the account ends every one.
-    if (erase && !reconnecting_ && LocalVault::isAccountId(accountId) && userId != 0)
+    bool erased = true;
+    if (erase && !reconnecting_ && LocalVault::isAccountId(accountId) && userId != 0) {
         emit accountErasureDue(accountId, userId, serverTag, user.value("username").toString());
-    if (shaped && LocalVault::isAccountId(accountId)) settings.setValue(key, mark);
+
+        // Erased there and then (a direct connection): an erase cut short is
+        // not marked as seen, so the next sign-in tries it again.
+        erased = !LocalVault::holdsAnythingFor(accountId);
+    }
+    if (shaped && erased && LocalVault::isAccountId(accountId)) settings.setValue(key, mark);
 
     emit apoptosisStateChanged(apoptosisState_);
 }

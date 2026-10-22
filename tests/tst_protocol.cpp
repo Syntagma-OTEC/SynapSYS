@@ -1127,6 +1127,21 @@ private slots:
         QVERIFY2(fx.restart(&why), qPrintable(why));
     }
 
+    void aPassphraseThatIsAlsoTheCodeStillOpensTheKey() {
+        if (!usable_) QSKIP(qPrintable(skipReason_));
+
+        ServerFixture fx;
+        fx.setExtraEnv({{QStringLiteral("SYNAPSYS_APOPTOSIS"), QStringLiteral("on")}});
+        QString why;
+        QVERIFY2(fx.start(&why), qPrintable(why));
+
+        // The console refuses this pairing; a hash file written by hand must not destroy the key either.
+        QVERIFY(setSecondApoptosis(fx, fx.passphrase()));
+        QVERIFY2(fx.restart(&why), qPrintable(why));
+        QVERIFY(QFile::exists(fx.workingDirectory() + "/server.key"));
+        QVERIFY(QFile::exists(fx.workingDirectory() + "/second-apoptosis"));
+    }
+
     void secondApoptosisNeedsAPrivateFile() {
         if (!usable_) QSKIP(qPrintable(skipReason_));
 
