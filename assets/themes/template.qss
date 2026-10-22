@@ -3220,6 +3220,14 @@ QFrame#settingsCard QSpinBox {
     font-size: 14px;
 }
 
+/* A number typed like any other field, 32 px tall like the buttons. */
+QFrame#settingsCard QLineEdit[number="true"],
+QFrame#settingsCard QLineEdit[number="true"]:focus {
+    min-height: 30px;
+    max-height: 30px;
+    padding: 0 10px;
+}
+
 QFrame#settingsCard QLabel#templateChip[tone="muted"] {
     background-color: @hover-surface@;
 }
@@ -3719,9 +3727,13 @@ QLabel#aboutRowHint {
     font-size: 12px;
 }
 
+/* Held at 22 px whatever the font, so the 11 px radius is always half of
+   it: Qt draws square corners when a radius is more than half the height. */
 QLabel#codesChip {
     border-radius: 11px;
-    padding: 2px 9px;
+    padding: 0 9px;
+    min-height: 20px;
+    max-height: 20px;
     font-size: 12px;
     font-weight: 600;
 }

@@ -34,8 +34,15 @@ namespace {
     constexpr int kIntroAbove = 6;
     constexpr int kContentBelow = 24;
 
-    /** @brief How wide a form section's column is at most. */
+    /** @brief How wide a form section's column is at least, before it takes its share of a wide window. */
     constexpr int kColumnWidth = 760;
+
+    /** @brief A form section's column takes two thirds of the room beside the list, when that is wider. */
+    constexpr int kColumnShareNum = 2;
+    constexpr int kColumnShareDen = 3;
+
+    /** @brief Marks a column that setSectionColumn() holds to a width. */
+    constexpr const char* kHeldColumnProperty = "heldColumn";
 
     /** @brief The column's share of the room against the stretch beside it: all of it, up to its width. */
     constexpr int kColumnStretch = 1000;
@@ -365,8 +372,9 @@ void SettingsPage::setSectionIntro(int section, const QString& text) {
 void SettingsPage::setSectionColumn(int section) {
     if (section < 0 || section >= columns_.size()) return;
 
-    // As wide as a line reads well, against the left.
-    columns_[section]->setMaximumWidth(kColumnWidth);
+    // Against the left: two thirds of the room, never narrower than a line reads well.
+    columns_[section]->setProperty(kHeldColumnProperty, true);
+    columns_[section]->setMaximumWidth(std::max(kColumnWidth, stack_->width() * kColumnShareNum / kColumnShareDen));
 }
 
 void SettingsPage::retranslateSearch() {
@@ -516,6 +524,11 @@ void SettingsPage::stackWhenNarrow(QBoxLayout* row, int below, int paneHeight) {
 
 void SettingsPage::fitSections() {
     const int room = stack_->width();
+
+    // Held columns follow the room: two thirds of it, at least a line's width.
+    const int columnWidth = std::max(kColumnWidth, room * kColumnShareNum / kColumnShareDen);
+    for (QWidget* column : std::as_const(columns_))
+        if (column->property(kHeldColumnProperty).toBool()) column->setMaximumWidth(columnWidth);
 
     // Labels over their fields when a field beside its label would be squeezed.
     const bool wrap = room < kWrapFormsBelow;

@@ -83,7 +83,7 @@ namespace synapsys::ui {
         void setSectionIntro(int section, const QString& text);
 
         /**
-         * @brief Makes a section one column of cards, as wide as a line reads well, against the left.
+         * @brief Makes a section one column of cards against the left: two thirds of the room, at least a line's width.
          *
          * For a form; a list beside its editor keeps the whole width.
          *

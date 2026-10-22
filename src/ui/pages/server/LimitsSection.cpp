@@ -2,16 +2,33 @@
 #include "src/ui/PlainText.h"
 #include "src/ui/pages/SettingsCard.h"
 
+#include <optional>
 #include <utility>
 #include <QLabel>
 #include <QSet>
-#include <QSpinBox>
+#include <QIntValidator>
+#include <QLineEdit>
 #include <QVBoxLayout>
 
 using synapsys::ui::SettingsCard;
 using synapsys::ui::SettingsRow;
 
 namespace {
+    /** @brief How wide a limit's field is: room for four digits. */
+    constexpr int kNumberWidth = 88;
+
+    /** @return The whole number in a field, or nothing while it is empty or outside its range. */
+    std::optional<int> valueOf(const QLineEdit* box) {
+        if (!box->hasAcceptableInput()) return std::nullopt;
+        return box->text().toInt();
+    }
+
+    /** @brief The range a field takes, from the server's own bounds. */
+    void setRange(QLineEdit* box, const QJsonObject& s) {
+        auto* validator = static_cast<QIntValidator*>(const_cast<QValidator*>(box->validator()));
+        validator->setRange(s["min"].toInt(1), s["max"].toInt(1));
+    }
+
     /** @return A setting's name as the reader sees it; empty for one this client does not know. */
     QString titleOf(const QString& name) {
         if (name == QLatin1String("maxEmoji")) return LimitsSection::tr("label.limitMaxEmoji");
@@ -81,14 +98,14 @@ void LimitsSection::onSettings(const QJsonObject& settings) {
     for (const QString& name : names) {
         const QJsonObject s = settings.value(name).toObject();
         const int value = s["value"].toInt();
-        QSpinBox* box = boxes_.value(name);
-        const bool untouched = box->value() == saved_.value(name);
+        QLineEdit* box = boxes_.value(name);
+        const bool untouched = valueOf(box) == saved_.value(name);
 
         // A value sent is confirmed once the server says it; a field nobody touched follows the server.
         if (pending_.contains(name) && pending_.value(name) == value) pending_.remove(name);
-        box->setRange(s["min"].toInt(1), s["max"].toInt(1));
+        setRange(box, s);
         saved_.insert(name, value);
-        if (untouched && !pending_.contains(name)) box->setValue(value);
+        if (untouched && !pending_.contains(name)) box->setText(QString::number(value));
     }
     if (std::exchange(settleOnNextAnswer_, false)) pending_.clear();
     refreshDirty();
@@ -109,11 +126,15 @@ void LimitsSection::rebuild(const QJsonObject& settings) {
 
     for (const QString& name : knownNames(settings)) {
         const QJsonObject s = settings.value(name).toObject();
-        auto* box = new QSpinBox(rows_);
-        box->setRange(s["min"].toInt(1), s["max"].toInt(1));
-        box->setValue(s["value"].toInt());
+        // A plain field that takes only a whole number in the server's range.
+        auto* box = new QLineEdit(rows_);
+        box->setValidator(new QIntValidator(box));
+        setRange(box, s);
+        box->setText(QString::number(s["value"].toInt()));
         box->setObjectName(QStringLiteral("limit_") + name);
         box->setAccessibleName(titleOf(name));
+        box->setProperty("number", true);
+        box->setFixedWidth(kNumberWidth);
 
         // Name and default on the left, the number at the right end.
         auto* row = new SettingsRow(box, rows_);
@@ -124,14 +145,20 @@ void LimitsSection::rebuild(const QJsonObject& settings) {
 
         boxes_.insert(name, box);
         saved_.insert(name, s["value"].toInt());
-        connect(box, &QSpinBox::valueChanged, this, &LimitsSection::refreshDirty);
+        connect(box, &QLineEdit::textChanged, this, &LimitsSection::refreshDirty);
     }
 }
 
 void LimitsSection::save() {
     setStatus(QString());
     for (auto it = boxes_.cbegin(); it != boxes_.cend(); ++it) {
-        const int value = it.value()->value();
+        // Save is held back while any field is outside its range; this is only a guard.
+        const std::optional<int> typed = valueOf(it.value());
+        if (!typed) return;
+    }
+
+    for (auto it = boxes_.cbegin(); it != boxes_.cend(); ++it) {
+        const int value = *valueOf(it.value());
         if (value == saved_.value(it.key())) continue;
 
         pending_.insert(it.key(), value);
@@ -141,19 +168,23 @@ void LimitsSection::save() {
 }
 
 void LimitsSection::discard() {
-    for (auto it = boxes_.cbegin(); it != boxes_.cend(); ++it) it.value()->setValue(saved_.value(it.key()));
+    for (auto it = boxes_.cbegin(); it != boxes_.cend(); ++it) it.value()->setText(QString::number(saved_.value(it.key())));
     setStatus(QString());
     refreshDirty();
 }
 
 void LimitsSection::refreshDirty() {
     bool dirty = false;
-    for (auto it = boxes_.cbegin(); it != boxes_.cend() && !dirty; ++it)
-        dirty = it.value()->value() != saved_.value(it.key());
+    bool allValid = true;
+    for (auto it = boxes_.cbegin(); it != boxes_.cend(); ++it) {
+        const std::optional<int> typed = valueOf(it.value());
+        allValid = allValid && typed.has_value();
+        dirty = dirty || typed != saved_.value(it.key());
+    }
 
-    // Not again while a save is on its way.
+    // Not again while a save is on its way, nor while a field is empty or outside its range.
     bar_->setDirty(dirty);
-    bar_->setSaveEnabled(pending_.isEmpty());
+    bar_->setSaveEnabled(pending_.isEmpty() && allValid);
 }
 
 bool LimitsSection::hasUnsavedChanges() const {

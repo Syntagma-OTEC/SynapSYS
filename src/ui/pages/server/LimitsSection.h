@@ -16,7 +16,7 @@
 #include <QWidget>
 
 class QLabel;
-class QSpinBox;
+class QLineEdit;
 class QVBoxLayout;
 
 namespace synapsys::ui {
@@ -96,7 +96,7 @@ private:
     synapsys::ui::SaveBar* bar_ = nullptr;
 
     /** @brief Each setting's field, the value the server last said, and the values sent and not yet confirmed. */
-    QHash<QString, QSpinBox*> boxes_;
+    QHash<QString, QLineEdit*> boxes_;
     QHash<QString, int> saved_;
     QHash<QString, int> pending_;
 
