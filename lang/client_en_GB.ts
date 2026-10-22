@@ -1551,7 +1551,7 @@ You will be shown the new codes once. Continue?</translation>
         </message>
         <message>
             <source>label.codesArmed</source>
-            <translation>&lt;b&gt;Apoptosis Codes are armed on this server.&lt;/b&gt; So is the owner’s Second Apoptosis: the owner can erase the whole server, and every account and message on it, with one code.</translation>
+            <translation>&lt;b&gt;Apoptosis is armed on this server.&lt;/b&gt;</translation>
         </message>
         <message>
             <source>label.codesOff</source>

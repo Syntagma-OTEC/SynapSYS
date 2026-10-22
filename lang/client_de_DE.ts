@@ -1551,7 +1551,7 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         </message>
         <message>
             <source>label.codesArmed</source>
-            <translation>&lt;b&gt;Apoptosis-Codes sind auf diesem Server scharf geschaltet.&lt;/b&gt; Ebenso die Second Apoptosis des Eigentümers: Der Eigentümer kann den ganzen Server mit allen Konten und Nachrichten mit einem einzigen Code löschen.</translation>
+            <translation>&lt;b&gt;Apoptosis ist auf diesem Server scharf geschaltet.&lt;/b&gt;</translation>
         </message>
         <message>
             <source>label.codesOff</source>

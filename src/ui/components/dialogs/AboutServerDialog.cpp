@@ -96,7 +96,6 @@ AboutServerDialog::AboutServerDialog(const Info& info, QWidget* parent) : QDialo
     c->addWidget(heading);
     if (info.codes == 1) {
         c->addWidget(row(text("label.codes"), text("label.codesArmed"), text("chip.armed"), "on", true, card));
-        c->addWidget(row(text("label.second"), text("label.secondArmed"), text("chip.armed"), "danger", false, card));
         c->addWidget(row(text("label.unreached"), text("label.unreachedHint"), QString(), "", false, card));
     } else if (info.codes == 0) {
         c->addWidget(row(text("label.off"), text("label.offHint"), text("chip.off"), "off", true, card));

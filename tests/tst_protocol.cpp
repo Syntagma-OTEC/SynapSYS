@@ -1061,6 +1061,86 @@ private slots:
         QVERIFY2(fx.restart(&why), qPrintable(why));
     }
 
+    /** @brief Sets Second Apoptosis as the console's /second-apoptosis does: its Argon2id hash beside the key file. */
+    static bool setSecondApoptosis(const ServerFixture& fx, const QByteArray& code) {
+        char hash[crypto_pwhash_STRBYTES] = {};
+        if (crypto_pwhash_str(hash, code.constData(), static_cast<unsigned long long>(code.size()),
+                              crypto_pwhash_OPSLIMIT_INTERACTIVE, crypto_pwhash_MEMLIMIT_INTERACTIVE) != 0)
+            return false;
+        QFile f(fx.workingDirectory() + "/second-apoptosis");
+        if (!f.open(QIODevice::WriteOnly)) return false;
+        f.write(hash);
+        f.close();
+        return f.setPermissions(QFile::ReadOwner | QFile::WriteOwner);
+    }
+
+    void secondApoptosisAtTheStartPromptDestroysTheKey() {
+        if (!usable_) QSKIP(qPrintable(skipReason_));
+
+        ServerFixture fx;
+        fx.setExtraEnv({{QStringLiteral("SYNAPSYS_APOPTOSIS"), QStringLiteral("on")}});
+        QString why;
+        QVERIFY2(fx.start(&why), qPrintable(why));
+
+        const QByteArray code = QByteArrayLiteral("a console code for this test");
+        QVERIFY(setSecondApoptosis(fx, code));
+        const QString keyFile = fx.workingDirectory() + "/server.key";
+        QVERIFY(QFile::exists(keyFile));
+
+        // Typed at the start prompt: the start ends as a last wrong passphrase
+        // ends it, and the key file and the code are gone.
+        fx.setPassphrase(code);
+        QVERIFY(!fx.restart(&why));
+        QVERIFY2(fx.serverOutput().contains("Wrong passphrase"), qPrintable(fx.serverOutput()));
+        QVERIFY(!fx.serverOutput().contains("Server listening"));
+        QVERIFY(!QFile::exists(keyFile));
+        QVERIFY(!QFile::exists(fx.workingDirectory() + "/second-apoptosis"));
+
+        // The next start makes a new key, under which the accounts do not
+        // open: it refuses, and leaves no key file to hide that next time.
+        fx.setPassphrase(QByteArrayLiteral("a brand new passphrase"));
+        QVERIFY(!fx.restart(&why));
+        QVERIFY2(fx.serverOutput().contains("sealed under a server key this server does not have"),
+                 qPrintable(fx.serverOutput()));
+        QVERIFY(!fx.serverOutput().contains("Server listening"));
+        QVERIFY(!QFile::exists(keyFile));
+    }
+
+    void secondApoptosisDoesNothingWhileOff() {
+        if (!usable_) QSKIP(qPrintable(skipReason_));
+
+        ServerFixture fx;
+        QString why;
+        QVERIFY2(fx.start(&why), qPrintable(why));
+        const QByteArray right = fx.passphrase();
+
+        const QByteArray code = QByteArrayLiteral("a console code for this test");
+        QVERIFY(setSecondApoptosis(fx, code));
+
+        // Off, the code is only a wrong passphrase.
+        fx.setPassphrase(code);
+        QVERIFY(!fx.restart(&why));
+        QVERIFY2(fx.serverOutput().contains("Wrong passphrase"), qPrintable(fx.serverOutput()));
+        QVERIFY(QFile::exists(fx.workingDirectory() + "/server.key"));
+
+        fx.setPassphrase(right);
+        QVERIFY2(fx.restart(&why), qPrintable(why));
+    }
+
+    void secondApoptosisNeedsAPrivateFile() {
+        if (!usable_) QSKIP(qPrintable(skipReason_));
+
+        ServerFixture fx;
+        QString why;
+        QVERIFY2(fx.start(&why), qPrintable(why));
+
+        QVERIFY(setSecondApoptosis(fx, QByteArrayLiteral("a console code for this test")));
+        QVERIFY(QFile::setPermissions(fx.workingDirectory() + "/second-apoptosis",
+                                      QFile::ReadOwner | QFile::WriteOwner | QFile::ReadOther));
+        QVERIFY(!fx.restart(&why));
+        QVERIFY2(fx.serverOutput().contains("readable by other users"), qPrintable(fx.serverOutput()));
+    }
+
     void aDataKeyInTheEnvMovesIntoTheKeyFile() {
         if (!usable_) QSKIP(qPrintable(skipReason_));
 
