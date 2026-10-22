@@ -223,11 +223,6 @@ UserSettingsPage::UserSettingsPage(const User& user, SocketManager& socketManage
     notificationsSection_ = addSection(notifications_, tr("label.tabNotifications"), QStringLiteral("bell"));
     aboutSection_    = addSection(aboutContent_, tr("label.tabAbout"), QStringLiteral("info"));
 
-    // Every page is one column of cards, as wide as a line reads well, in the middle of the panel.
-    for (int section : { profileSection_, securitySection_, privacySection_, displaySection_,
-                         chatSection_, notificationsSection_, aboutSection_ })
-        setSectionColumn(section);
-
     // The password rules follow the width Security's scroll area has.
     for (QObject* up = ui->securitySection->parent(); up; up = up->parent()) {
         if (auto* area = qobject_cast<QScrollArea*>(up)) {

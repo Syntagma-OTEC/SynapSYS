@@ -27,7 +27,7 @@ namespace synapsys::session { class ClientSession; }
 namespace synapsys::ui { class SaveBar; class SettingsCard; class SettingsRow; }
 
 class AdminUserModel;
-class QCheckBox;
+class QAbstractButton;
 class QFrame;
 class QGridLayout;
 class QLabel;
@@ -89,7 +89,7 @@ private:
     struct PermissionEntry {
         quint64 bit = 0;
         QWidget* widget = nullptr;
-        QCheckBox* box = nullptr;
+        QAbstractButton* box = nullptr;
         QLabel* name = nullptr;
         QLabel* hint = nullptr;
 
@@ -150,16 +150,13 @@ private:
     synapsys::ui::SettingsRow* mentionableRow_ = nullptr;
 
     /** @brief Each permission's box, by its bit. */
-    QHash<quint64, QCheckBox*> permissionBoxes_;
+    QHash<quint64, QAbstractButton*> permissionBoxes_;
 
     /** @brief The permission cards, in order. */
     QVector<PermissionGroup> permissionGroups_;
 
-    /** @brief A permission's name or hint, to the box a click on it ticks. */
-    QHash<QObject*, QCheckBox*> permissionWords_;
-
-    /** @brief How many permissions to a row now. */
-    int permissionColumns_ = 0;
+    /** @brief A permission's name or hint, to the switch a click on it flips. */
+    QHash<QObject*, QAbstractButton*> permissionWords_;
 
     /** @brief Said when Find a permission matches none, with Clear search. */
     synapsys::ui::SettingsCard* noMatchCard_ = nullptr;
@@ -209,8 +206,8 @@ private:
      */
     PermissionEntry buildPermissionEntry(synapsys::model::Permission p, QWidget* parent);
 
-    /** @brief Lays each group's matching permissions out, @p columns to a row. */
-    void placePermissions(int columns);
+    /** @brief Lays each group's matching permissions out, one under another. */
+    void placePermissions();
 
     /** @brief Shows only the permissions that match Find a permission, and the cards that hold any. */
     void filterPermissions();

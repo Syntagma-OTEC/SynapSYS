@@ -82,21 +82,6 @@ namespace synapsys::ui {
          */
         void setSectionIntro(int section, const QString& text);
 
-        /**
-         * @brief Makes a section one column of cards against the left: two thirds of the room, at least a line's width.
-         *
-         * For a form; a list beside its editor keeps the whole width.
-         *
-         * @param section Its number, from addSection().
-         */
-        void setSectionColumn(int section);
-
-        /**
-         * @brief Holds a list beside its editor to the same two thirds, but at least 960 px or the whole room.
-         * @param section Its number, from addSection().
-         */
-        void setSectionWideColumn(int section);
-
         /** @brief Says the search field's words again in the current language. */
         void retranslateSearch();
 

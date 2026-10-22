@@ -34,23 +34,16 @@ namespace {
     constexpr int kIntroAbove = 6;
     constexpr int kContentBelow = 24;
 
-    /** @brief How wide a form section's column is at least, before it takes its share of a wide window. */
-    constexpr int kColumnWidth = 760;
-
-    /** @brief A form section's column takes two thirds of the room beside the list, when that is wider. */
+    /** @brief Every section's column takes two thirds of the room beside the list... */
     constexpr int kColumnShareNum = 2;
     constexpr int kColumnShareDen = 3;
 
-    /** @brief Marks a column that setSectionColumn() holds to a width. */
-    constexpr const char* kHeldColumnProperty = "heldColumn";
+    /** @brief ...but never less than this, nor more than the room when the window is narrower. */
+    constexpr int kColumnWidth = 760;
 
-    /** @brief A list beside its editor, held by setSectionWideColumn(): its share, never narrower than this or the room. */
-    constexpr int kWideColumnWidth = 960;
-    constexpr const char* kWideColumnProperty = "wideColumn";
-
-    /** @return How wide a held column may be in @p room: two thirds of it, at least @p floor while it fits. */
-    int heldWidth(int room, int floor) {
-        return std::max(std::min(room, floor), room * kColumnShareNum / kColumnShareDen);
+    /** @return How wide a section's column may be in @p room. */
+    int columnWidth(int room) {
+        return std::max(std::min(room, kColumnWidth), room * kColumnShareNum / kColumnShareDen);
     }
 
     /** @brief The column's share of the room against the stretch beside it: all of it, up to its width. */
@@ -273,7 +266,7 @@ int SettingsPage::addSection(QWidget* content, const QString& title, const QStri
     holderLayout->setSpacing(0);
 
     // The section's column: its title, the line that says what it is for, then its content.
-    // Against the left; a column held to a width leaves the room to its right empty.
+    // Against the left, two thirds of the room (see columnWidth()); the rest to its right stays empty.
     auto* column = new QWidget(holder);
     column->setObjectName("settingsColumn");
     auto* columnLayout = new QVBoxLayout(column);
@@ -298,6 +291,7 @@ int SettingsPage::addSection(QWidget* content, const QString& title, const QStri
     row->addWidget(column, kColumnStretch);
     row->addStretch(1);
     holderLayout->addLayout(row, 1);
+    column->setMaximumWidth(columnWidth(stack_->width()));
     columns_.append(column);
     sectionHeadings_.append(heading);
     scroll->setWidget(holder);
@@ -376,22 +370,6 @@ void SettingsPage::setSectionIntro(int section, const QString& text) {
 
     intros_[section]->setText(text);
     intros_[section]->setVisible(!text.isEmpty());
-}
-
-void SettingsPage::setSectionColumn(int section) {
-    if (section < 0 || section >= columns_.size()) return;
-
-    // Against the left: two thirds of the room, never narrower than a line reads well.
-    columns_[section]->setProperty(kHeldColumnProperty, true);
-    columns_[section]->setMaximumWidth(std::max(kColumnWidth, stack_->width() * kColumnShareNum / kColumnShareDen));
-}
-
-void SettingsPage::setSectionWideColumn(int section) {
-    if (section < 0 || section >= columns_.size()) return;
-
-    // The same share, with room enough for a list and its editor side by side.
-    columns_[section]->setProperty(kWideColumnProperty, true);
-    columns_[section]->setMaximumWidth(heldWidth(stack_->width(), kWideColumnWidth));
 }
 
 void SettingsPage::retranslateSearch() {
@@ -542,13 +520,8 @@ void SettingsPage::stackWhenNarrow(QBoxLayout* row, int below, int paneHeight) {
 void SettingsPage::fitSections() {
     const int room = stack_->width();
 
-    // Held columns follow the room: two thirds of it, at least a line's width.
-    const int columnWidth = std::max(kColumnWidth, room * kColumnShareNum / kColumnShareDen);
-    const int wideWidth = heldWidth(room, kWideColumnWidth);
-    for (QWidget* column : std::as_const(columns_)) {
-        if (column->property(kHeldColumnProperty).toBool()) column->setMaximumWidth(columnWidth);
-        else if (column->property(kWideColumnProperty).toBool()) column->setMaximumWidth(wideWidth);
-    }
+    // Every section's column follows the room: two thirds of it, at least a line's width.
+    for (QWidget* column : std::as_const(columns_)) column->setMaximumWidth(columnWidth(room));
 
     // Labels over their fields when a field beside its label would be squeezed.
     const bool wrap = room < kWrapFormsBelow;

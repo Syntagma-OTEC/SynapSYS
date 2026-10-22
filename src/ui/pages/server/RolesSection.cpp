@@ -14,7 +14,6 @@
 #include "src/ui/pages/OverlayMessages.h"
 #include "src/ui/pages/SettingsCard.h"
 
-#include <QCheckBox>
 #include <QApplication>
 #include <QCoreApplication>
 #include <QJsonArray>
@@ -57,9 +56,6 @@ namespace {
     /** @brief Find a permission: as tall as a field, and no wider than this. */
     constexpr int kSearchHeight = 36;
     constexpr int kSearchWidth = 320;
-
-    /** @brief From this width of the editor, two permissions to a row. */
-    constexpr int kTwoColumnsFrom = 560;
 
     /** @brief The colour button's swatch. */
     constexpr int kSwatch = 14;
@@ -283,11 +279,8 @@ QWidget* RolesSection::buildListPane() {
 }
 
 bool RolesSection::eventFilter(QObject* watched, QEvent* event) {
-    if (editorScroll_ && watched == editorScroll_->viewport() && event->type() == QEvent::Resize) {
-        const int columns = editorScroll_->viewport()->width() < kTwoColumnsFrom ? 1 : 2;
-        if (columns != permissionColumns_) placePermissions(columns);
-    } else if (event->type() == QEvent::MouseButtonRelease) {
-        // A click on a permission's name or hint ticks its box, as one on the box does.
+    if (event->type() == QEvent::MouseButtonRelease) {
+        // A click on a permission's name or hint flips its switch, as one on the switch does.
         const auto words = permissionWords_.constFind(watched);
         if (words != permissionWords_.constEnd() && static_cast<QMouseEvent*>(event)->button() == Qt::LeftButton) {
             if ((*words)->isEnabled()) (*words)->click();
@@ -297,9 +290,7 @@ bool RolesSection::eventFilter(QObject* watched, QEvent* event) {
     return QWidget::eventFilter(watched, event);
 }
 
-void RolesSection::placePermissions(int columns) {
-    permissionColumns_ = columns;
-
+void RolesSection::placePermissions() {
     // Only what matches Find a permission, closed up, so a search leaves no holes.
     for (const PermissionGroup& group : std::as_const(permissionGroups_)) {
         for (const PermissionEntry& entry : group.entries) group.grid->removeWidget(entry.widget);
@@ -307,11 +298,9 @@ void RolesSection::placePermissions(int columns) {
         int n = 0;
         for (const PermissionEntry& entry : group.entries) {
             if (!entry.matches) continue;
-            group.grid->addWidget(entry.widget, n / columns, n % columns);
-            ++n;
+            group.grid->addWidget(entry.widget, n++, 0);
         }
         group.grid->setColumnStretch(0, 1);
-        group.grid->setColumnStretch(1, columns == 2 ? 1 : 0);
     }
 }
 
@@ -337,7 +326,7 @@ void RolesSection::filterPermissions() {
 
     noMatchRow_->setText(tr("label.noPermissionMatch").arg(query));
     noMatchCard_->setVisible(permissions && shown == 0);
-    placePermissions(permissionColumns_ > 0 ? permissionColumns_ : 2);
+    placePermissions();
 }
 
 QWidget* RolesSection::buildEditorPane() {
@@ -441,11 +430,10 @@ QWidget* RolesSection::buildEditorPane() {
     connect(btnDelete_, &QPushButton::clicked, this, &RolesSection::removeSelected);
     column->addCard(dangerCard_);
 
-    // Two to a row, one in an editor too narrow for two.
-    placePermissions(2);
+    // One under another, each switch at the row's right end.
+    placePermissions();
 
     editorScroll_->setWidget(column);
-    editorScroll_->viewport()->installEventFilter(this);
     v->addWidget(editorScroll_, 1);
 
     // Saving: one bar under the editor, shown while the role differs from what is saved.
@@ -535,19 +523,9 @@ RolesSection::PermissionEntry RolesSection::buildPermissionEntry(Permission p, Q
 
     auto* row = new QHBoxLayout(entry.widget);
     row->setContentsMargins(0, 0, 0, 0);
-    row->setSpacing(10);
+    row->setSpacing(16);
 
-    // The box level with the name's first line.
-    entry.box = new QCheckBox(entry.widget);
-    entry.box->setAccessibleName(synapsys::ui::permissionLabel(p));
-    entry.box->setAccessibleDescription(synapsys::ui::permissionHint(p));
-    auto* boxColumn = new QVBoxLayout;
-    boxColumn->setContentsMargins(0, 2, 0, 0);
-    boxColumn->addWidget(entry.box);
-    boxColumn->addStretch(1);
-    row->addLayout(boxColumn);
-
-    // Its name over one line on what it allows; a click on either ticks the box.
+    // Its name over one line on what it allows; a click on either flips the switch.
     auto* words = new QVBoxLayout;
     words->setSpacing(2);
     entry.name = new QLabel(synapsys::ui::permissionLabel(p), entry.widget);
@@ -560,11 +538,17 @@ RolesSection::PermissionEntry RolesSection::buildPermissionEntry(Permission p, Q
     words->addWidget(entry.hint);
     row->addLayout(words, 1);
 
+    // The switch at the right end, as on a reflex.
+    entry.box = new ToggleSwitch(entry.widget);
+    entry.box->setAccessibleName(synapsys::ui::permissionLabel(p));
+    entry.box->setAccessibleDescription(synapsys::ui::permissionHint(p));
+    row->addWidget(entry.box, 0, Qt::AlignVCenter);
+
     for (QLabel* label : { entry.name, entry.hint }) {
         permissionWords_.insert(label, entry.box);
         label->installEventFilter(this);
     }
-    connect(entry.box, &QCheckBox::toggled, this, &RolesSection::refreshDirty);
+    connect(entry.box, &QAbstractButton::toggled, this, &RolesSection::refreshDirty);
     return entry;
 }
 

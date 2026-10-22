@@ -73,8 +73,6 @@ ServerSettingsPage::ServerSettingsPage(const QString& serverName, QStandardItemM
     stackWhenNarrow(channels_->panes(), kPanesSideBySide);
     stackWhenNarrow(static_cast<QBoxLayout*>(roles_->layout()), kPanesSideBySide);
     stackWhenNarrow(static_cast<QBoxLayout*>(members_->layout()), kPanesSideBySide);
-    stackWhenNarrow(reflexes_->panes(), kPanesSideBySide);
-    stackWhenNarrow(reflexes_->topRow(), kPanesSideBySide, 0);
 
     // Grouped by what they are about: people, channels, automation, safety, the server as a whole.
     peopleHeading_   = addHeading(tr("label.navGroupPeople"));
@@ -92,11 +90,6 @@ ServerSettingsPage::ServerSettingsPage(const QString& serverName, QStandardItemM
     limitsSection_   = addSection(limits_, tr("label.navLimits"), QStringLiteral("database"));
     serverHeading_   = addHeading(tr("label.navGroupServer"));
     templateSection_ = addSection(templates_, tr("label.navTemplate"), QStringLiteral("export"));
-    // Every page is one column, as user settings are; the channel tree beside its editor gets a wider one.
-    for (int section : { membersSection_, invitesSection_, expressionsSection_, securitySection_, auditLogSection_, limitsSection_,
-                         templateSection_ })
-        setSectionColumn(section);
-    setSectionWideColumn(channelsSection_);
     refreshIntros();
 
     connect(channels_, &ChannelsSection::requestChannelUpdate, this, &ServerSettingsPage::requestChannelUpdate);
@@ -217,6 +210,7 @@ void ServerSettingsPage::refreshIntros() {
     setSectionIntro(rolesSection_, tr("label.introRoles"));
     setSectionIntro(channelsSection_, tr("label.introChannels"));
     setSectionIntro(auditLogSection_, tr("label.introAuditLog"));
+    setSectionIntro(reflexesSection_, ReflexesSection::introText());
     setSectionIntro(securitySection_, tr("label.introSecurity"));
 
     // Pages that said what they are for in a line of their own say it here, in their own words.

@@ -44,9 +44,6 @@ namespace {
     constexpr int kTreeCardWidth = 260;
     constexpr int kTreeCardMaxWidth = 320;
 
-    /** @brief How wide the editor's cards grow, as wide as a settings column. */
-    constexpr int kEditorMaxWidth = 760;
-
     /** @brief The longest name the server takes for a category or channel. */
     constexpr int kMaxName = 100;
 
@@ -191,9 +188,8 @@ void ChannelsSection::buildTreeCard() {
 void ChannelsSection::buildEditor() {
     using synapsys::ui::SettingsCard;
 
-    // The rest of the width; what it shows no wider than a settings column, against the tree. See eventFilter().
+    // The rest of the section's column, which is held to two thirds of the page.
     ui->body->setStretchFactor(ui->itemPane, 1);
-    ui->itemPane->installEventFilter(this);
 
     // The title row: a channel's kind, the name, and the tabs as one switch on the right.
     itemGlyph_ = new QLabel(ui->itemPane);
@@ -503,13 +499,6 @@ ChannelsSection::ChannelsSection(QStandardItemModel *sourceModelPtr, synapsys::s
     }
 
     onCurrentChanged({}, {});
-}
-
-bool ChannelsSection::eventFilter(QObject* watched, QEvent* event) {
-    // Room the editor does not use is left empty on its right.
-    if (watched == ui->itemPane && event->type() == QEvent::Resize)
-        ui->itemPaneLayout->setContentsMargins(0, 0, std::max(0, ui->itemPane->width() - kEditorMaxWidth), 0);
-    return QWidget::eventFilter(watched, event);
 }
 
 void ChannelsSection::showEvent(QShowEvent* event) {
