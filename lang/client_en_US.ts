@@ -4676,6 +4676,14 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
             <source>label.serverSettingsSubtitle</source>
             <translation>Server settings</translation>
         </message>
+        <message>
+            <source>label.navSecurity</source>
+            <translation>Security</translation>
+        </message>
+        <message>
+            <source>label.introSecurity</source>
+            <translation>The server’s Apoptosis Codes and how its data is stored. Only the owner sees this page.</translation>
+        </message>
     </context>
     <context>
         <name>ServerHeader</name>
@@ -15166,6 +15174,77 @@ Reached at %2</translation>
         <message>
             <source>label.wrongPassword</source>
             <translation>Wrong password. If you changed it on another device, sign out instead and sign in with the new one.</translation>
+        </message>
+    </context>
+    <context>
+        <name>SecuritySection</name>
+        <message>
+            <source>label.codesHeading</source>
+            <translation>Apoptosis Codes</translation>
+        </message>
+        <message>
+            <source>label.codesNote</source>
+            <translation>set in the server’s settings file, never from here</translation>
+        </message>
+        <message>
+            <source>label.status</source>
+            <translation>Status</translation>
+        </message>
+        <message>
+            <source>label.statusOff</source>
+            <translation>Off. Every account has its code, but none of them does anything. To arm them: SYNAPSYS_APOPTOSIS=on in the .env, then restart.</translation>
+        </message>
+        <message>
+            <source>label.statusArmed</source>
+            <translation>Armed. Each member’s code, typed at sign-in, erases their account and their device’s copy. To disarm them: SYNAPSYS_APOPTOSIS=off in the .env, then restart.</translation>
+        </message>
+        <message>
+            <source>chip.armed</source>
+            <translation>Armed</translation>
+        </message>
+        <message>
+            <source>chip.off</source>
+            <translation>Off</translation>
+        </message>
+        <message>
+            <source>label.told</source>
+            <translation>Members are told</translation>
+        </message>
+        <message>
+            <source>label.toldHint</source>
+            <translation>While codes are armed: on the register screen and in About this server.</translation>
+        </message>
+        <message>
+            <source>label.unreached</source>
+            <translation>What no code reaches</translation>
+        </message>
+        <message>
+            <source>label.unreachedHint</source>
+            <translation>Messages already delivered to other people’s devices, and copies they saved.</translation>
+        </message>
+        <message>
+            <source>label.restHeading</source>
+            <translation>Data at rest</translation>
+        </message>
+        <message>
+            <source>label.encrypted</source>
+            <translation>Encrypted</translation>
+        </message>
+        <message>
+            <source>label.encryptedHint</source>
+            <translation>Messages, files and profiles are stored encrypted with the server key. The key opens with the server passphrase, typed at the console at every start.</translation>
+        </message>
+        <message>
+            <source>chip.on</source>
+            <translation>On</translation>
+        </message>
+        <message>
+            <source>label.passphrase</source>
+            <translation>Server passphrase</translation>
+        </message>
+        <message>
+            <source>label.passphraseHint</source>
+            <translation>Changed at the console with /passphrase. The server cannot restart on its own: after a crash or reboot it waits for it.</translation>
         </message>
     </context>
 </TS>

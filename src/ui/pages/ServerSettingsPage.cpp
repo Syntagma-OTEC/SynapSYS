@@ -14,6 +14,7 @@
 #include "src/ui/pages/server/LimitsSection.h"
 #include "src/ui/pages/server/MembersSection.h"
 #include "src/ui/pages/server/RolesSection.h"
+#include "src/ui/pages/server/SecuritySection.h"
 #include "src/ui/pages/server/TemplateSection.h"
 #include "src/ui/pages/server/reflexes/ReflexesSection.h"
 
@@ -40,6 +41,7 @@ ServerSettingsPage::ServerSettingsPage(const QString& serverName, QStandardItemM
     reflexes_ = new ReflexesSection(channels, session_);
     auditLog_ = new AuditLogSection(members);
     limits_   = new LimitsSection;
+    security_ = new SecuritySection;
     expressions_ = new ExpressionsSection(session_);
     templates_ = new TemplateSection(session_, channels);
     templates_->setServerName(serverName);
@@ -85,13 +87,16 @@ ServerSettingsPage::ServerSettingsPage(const QString& serverName, QStandardItemM
     automationHeading_ = addHeading(tr("label.navGroupAutomation"));
     reflexesSection_ = addSection(reflexes_, tr("label.navReflexes"), QStringLiteral("bolt"));
     safetyHeading_   = addHeading(tr("label.navGroupSafety"));
+    securitySection_ = addSection(security_, tr("label.navSecurity"), QStringLiteral("lock"));
     auditLogSection_ = addSection(auditLog_, tr("label.navAuditLog"), QStringLiteral("history"));
     limitsSection_   = addSection(limits_, tr("label.navLimits"), QStringLiteral("database"));
     serverHeading_   = addHeading(tr("label.navGroupServer"));
     templateSection_ = addSection(templates_, tr("label.navTemplate"), QStringLiteral("export"));
-    // Lists beside their editors take the whole width; every other page is one column, as user settings are.
-    for (int section : { membersSection_, invitesSection_, expressionsSection_, auditLogSection_, limitsSection_, templateSection_ })
+    // Every page is one column, as user settings are; the channel tree beside its editor gets a wider one.
+    for (int section : { membersSection_, invitesSection_, expressionsSection_, securitySection_, auditLogSection_, limitsSection_,
+                         templateSection_ })
         setSectionColumn(section);
+    setSectionWideColumn(channelsSection_);
     refreshIntros();
 
     connect(channels_, &ChannelsSection::requestChannelUpdate, this, &ServerSettingsPage::requestChannelUpdate);
@@ -128,6 +133,8 @@ bool ServerSettingsPage::updatePermissions() {
     setSectionVisible(auditLogSection_, in && session_->can(ViewAuditLog));
     setSectionVisible(expressionsSection_, in && session_->can(ManageExpressions));
     setSectionVisible(limitsSection_, in && session_->can(Administrator));
+    // How the server protects what it holds: its owner's alone, Administrators included out.
+    setSectionVisible(securitySection_, in && session_->isOwner());
     // The whole shape of the server at once: its owner's alone, as the server holds it.
     setSectionVisible(templateSection_, in && session_->isOwner());
     return hasVisibleSection();
@@ -145,6 +152,10 @@ void ServerSettingsPage::setServerIcon(const QString& iconBase64) {
     refreshBadge();
 }
 
+void ServerSettingsPage::setCodesArmed(bool armed) {
+    security_->setCodesArmed(armed);
+}
+
 void ServerSettingsPage::refreshBadge() {
     badge_->setPixmap(synapsys::ui::serverBadge(serverName_, serverIcon_, badge_->width(), devicePixelRatioF()));
 }
@@ -157,6 +168,7 @@ void ServerSettingsPage::showSection(Section section) {
         case Section::Members:  index = membersSection_;  break;
         case Section::Invites:  index = invitesSection_;  break;
         case Section::Reflexes: index = reflexesSection_; break;
+        case Section::Security: index = securitySection_; break;
         case Section::AuditLog: index = auditLogSection_; break;
         case Section::Limits:   index = limitsSection_;   break;
         case Section::Expressions: index = expressionsSection_; break;
@@ -186,6 +198,7 @@ void ServerSettingsPage::retranslate() {
     setSectionTitle(auditLogSection_, tr("label.navAuditLog"));
     setSectionTitle(expressionsSection_, tr("label.navExpressions"));
     setSectionTitle(limitsSection_, tr("label.navLimits"));
+    setSectionTitle(securitySection_, tr("label.navSecurity"));
     setSectionTitle(templateSection_, tr("label.navTemplate"));
 
     setHeadingText(peopleHeading_, tr("label.navGroupPeople"));
@@ -204,6 +217,7 @@ void ServerSettingsPage::refreshIntros() {
     setSectionIntro(rolesSection_, tr("label.introRoles"));
     setSectionIntro(channelsSection_, tr("label.introChannels"));
     setSectionIntro(auditLogSection_, tr("label.introAuditLog"));
+    setSectionIntro(securitySection_, tr("label.introSecurity"));
 
     // Pages that said what they are for in a line of their own say it here, in their own words.
     setSectionIntro(invitesSection_, QCoreApplication::translate("InvitesSection", "label.inviteSingleUse"));

@@ -539,6 +539,11 @@ void UiController::setServerIdentity(const QString& name, const QString& iconBas
     emit serverIdentityChanged(name, iconBase64);
 }
 
+void UiController::setCodesArmed(bool armed) {
+    codesArmed_ = armed;
+    if (serverSettings_) serverSettings_->setCodesArmed(armed);
+}
+
 void UiController::followServerIdentity(EmojiPicker* picker) {
     picker->setServer(serverHeader_->name(), serverHeader_->iconBase64());
     connect(this, &UiController::serverIdentityChanged, picker, &EmojiPicker::setServer);
@@ -549,6 +554,7 @@ void UiController::openServerSettings() {
 
     auto* page = new ServerSettingsPage(serverHeader_->name(), channelModel, adminUserModel, session_);
     page->setServerIcon(serverHeader_->iconBase64());
+    page->setCodesArmed(codesArmed_);
     if (!page->hasVisibleSection()) {
         delete page;
         return;

@@ -177,6 +177,9 @@ namespace synapsys::controller {
          */
         void setServerIdentity(const QString& name, const QString& iconBase64);
 
+        /** @brief Whether the connected server's Apoptosis Codes are armed, for Server Settings › Security. */
+        void setCodesArmed(bool armed);
+
         /** @brief Heads @p picker's server emoji with the connected server, now and whenever it changes. */
         void followServerIdentity(EmojiPicker* picker);
 
@@ -615,6 +618,9 @@ namespace synapsys::controller {
 
         /** @brief The server settings page while it is open. */
         QPointer<ServerSettingsPage> serverSettings_;
+
+        /** @brief What the connected server said about its Apoptosis Codes, for a settings page opened later. */
+        bool codesArmed_ = false;
 
         /** @brief Imports server templates for the Template section; null until set. */
         TemplateImportController* templateImporter_ = nullptr;

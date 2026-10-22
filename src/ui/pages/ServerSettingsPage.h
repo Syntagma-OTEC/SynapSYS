@@ -21,6 +21,7 @@ namespace synapsys::session { class ClientSession; }
 class AdminUserModel;
 class AuditLogSection;
 class LimitsSection;
+class SecuritySection;
 class ExpressionsSection;
 class ChannelsSection;
 class InvitesSection;
@@ -71,6 +72,9 @@ public:
      */
     void setServerIcon(const QString& iconBase64);
 
+    /** @brief Whether the server said at connect that its Apoptosis Codes are armed, for Security. */
+    void setCodesArmed(bool armed);
+
     /** @brief The sections, which the server's answers are passed on to. */
     ChannelsSection* channels() const { return channels_; }
     RolesSection*    roles()    const { return roles_; }
@@ -79,11 +83,12 @@ public:
     ReflexesSection* reflexes() const { return reflexes_; }
     AuditLogSection* auditLog() const { return auditLog_; }
     LimitsSection*   limits()   const { return limits_; }
+    SecuritySection* security() const { return security_; }
     ExpressionsSection* expressions() const { return expressions_; }
     TemplateSection* templates() const { return templates_; }
 
     /** @brief The sections, for opening the page at one. */
-    enum class Section { Channels, Roles, Members, Invites, Reflexes, AuditLog, Limits, Expressions, Template };
+    enum class Section { Channels, Roles, Members, Invites, Reflexes, Security, AuditLog, Limits, Expressions, Template };
 
     /**
      * @brief Shows a section, if this account may see it.
@@ -156,6 +161,7 @@ private:
     ReflexesSection* reflexes_ = nullptr;
     AuditLogSection* auditLog_ = nullptr;
     LimitsSection*   limits_   = nullptr;
+    SecuritySection* security_ = nullptr;
     ExpressionsSection* expressions_ = nullptr;
     TemplateSection* templates_ = nullptr;
 
@@ -185,6 +191,7 @@ private:
     int reflexesSection_ = -1;
     int auditLogSection_ = -1;
     int limitsSection_ = -1;
+    int securitySection_ = -1;
     int expressionsSection_ = -1;
     int templateSection_ = -1;
 

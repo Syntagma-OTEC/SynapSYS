@@ -4676,6 +4676,14 @@ In deiner E-Mail-App öffnen?</translation>
             <source>label.serverSettingsSubtitle</source>
             <translation>Servereinstellungen</translation>
         </message>
+        <message>
+            <source>label.navSecurity</source>
+            <translation>Sicherheit</translation>
+        </message>
+        <message>
+            <source>label.introSecurity</source>
+            <translation>Die Apoptosis-Codes des Servers und wie seine Daten gespeichert werden. Nur der Eigentümer sieht diese Seite.</translation>
+        </message>
     </context>
     <context>
         <name>ServerHeader</name>
@@ -15166,6 +15174,77 @@ Erreicht unter %2</translation>
         <message>
             <source>label.wrongPassword</source>
             <translation>Falsches Passwort. Hast du es auf einem anderen Gerät geändert, melde dich stattdessen ab und mit dem neuen wieder an.</translation>
+        </message>
+    </context>
+    <context>
+        <name>SecuritySection</name>
+        <message>
+            <source>label.codesHeading</source>
+            <translation>Apoptosis-Codes</translation>
+        </message>
+        <message>
+            <source>label.codesNote</source>
+            <translation>in der Einstellungsdatei des Servers festgelegt, nie von hier</translation>
+        </message>
+        <message>
+            <source>label.status</source>
+            <translation>Status</translation>
+        </message>
+        <message>
+            <source>label.statusOff</source>
+            <translation>Aus. Jedes Konto hat seinen Code, aber keiner bewirkt etwas. Zum Scharfschalten: SYNAPSYS_APOPTOSIS=on in der .env, dann neu starten.</translation>
+        </message>
+        <message>
+            <source>label.statusArmed</source>
+            <translation>Scharf geschaltet. Der Code eines Mitglieds löscht, bei der Anmeldung eingegeben, sein Konto und die Kopie auf seinem Gerät. Zum Abschalten: SYNAPSYS_APOPTOSIS=off in der .env, dann neu starten.</translation>
+        </message>
+        <message>
+            <source>chip.armed</source>
+            <translation>Scharf</translation>
+        </message>
+        <message>
+            <source>chip.off</source>
+            <translation>Aus</translation>
+        </message>
+        <message>
+            <source>label.told</source>
+            <translation>Mitglieder erfahren es</translation>
+        </message>
+        <message>
+            <source>label.toldHint</source>
+            <translation>Solange die Codes scharf sind: auf dem Registrierungsbildschirm und unter „Über diesen Server“.</translation>
+        </message>
+        <message>
+            <source>label.unreached</source>
+            <translation>Was kein Code erreicht</translation>
+        </message>
+        <message>
+            <source>label.unreachedHint</source>
+            <translation>Nachrichten, die schon auf den Geräten anderer angekommen sind, und Kopien, die sie gespeichert haben.</translation>
+        </message>
+        <message>
+            <source>label.restHeading</source>
+            <translation>Gespeicherte Daten</translation>
+        </message>
+        <message>
+            <source>label.encrypted</source>
+            <translation>Verschlüsselt</translation>
+        </message>
+        <message>
+            <source>label.encryptedHint</source>
+            <translation>Nachrichten, Dateien und Profile werden mit dem Serverschlüssel verschlüsselt gespeichert. Der Schlüssel öffnet sich mit der Server-Passphrase, die bei jedem Start an der Konsole eingegeben wird.</translation>
+        </message>
+        <message>
+            <source>chip.on</source>
+            <translation>An</translation>
+        </message>
+        <message>
+            <source>label.passphrase</source>
+            <translation>Server-Passphrase</translation>
+        </message>
+        <message>
+            <source>label.passphraseHint</source>
+            <translation>Wird an der Konsole mit /passphrase geändert. Der Server kann nicht von selbst neu starten: Nach einem Absturz oder Neustart wartet er darauf.</translation>
         </message>
     </context>
 </TS>

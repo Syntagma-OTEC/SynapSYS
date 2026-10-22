@@ -44,6 +44,15 @@ namespace {
     /** @brief Marks a column that setSectionColumn() holds to a width. */
     constexpr const char* kHeldColumnProperty = "heldColumn";
 
+    /** @brief A list beside its editor, held by setSectionWideColumn(): its share, never narrower than this or the room. */
+    constexpr int kWideColumnWidth = 960;
+    constexpr const char* kWideColumnProperty = "wideColumn";
+
+    /** @return How wide a held column may be in @p room: two thirds of it, at least @p floor while it fits. */
+    int heldWidth(int room, int floor) {
+        return std::max(std::min(room, floor), room * kColumnShareNum / kColumnShareDen);
+    }
+
     /** @brief The column's share of the room against the stretch beside it: all of it, up to its width. */
     constexpr int kColumnStretch = 1000;
 
@@ -377,6 +386,14 @@ void SettingsPage::setSectionColumn(int section) {
     columns_[section]->setMaximumWidth(std::max(kColumnWidth, stack_->width() * kColumnShareNum / kColumnShareDen));
 }
 
+void SettingsPage::setSectionWideColumn(int section) {
+    if (section < 0 || section >= columns_.size()) return;
+
+    // The same share, with room enough for a list and its editor side by side.
+    columns_[section]->setProperty(kWideColumnProperty, true);
+    columns_[section]->setMaximumWidth(heldWidth(stack_->width(), kWideColumnWidth));
+}
+
 void SettingsPage::retranslateSearch() {
     searchTexts_.clear();
     search_->setPlaceholderText(QCoreApplication::translate("SettingsPage", "placeholder.searchSettings"));
@@ -527,8 +544,11 @@ void SettingsPage::fitSections() {
 
     // Held columns follow the room: two thirds of it, at least a line's width.
     const int columnWidth = std::max(kColumnWidth, room * kColumnShareNum / kColumnShareDen);
-    for (QWidget* column : std::as_const(columns_))
+    const int wideWidth = heldWidth(room, kWideColumnWidth);
+    for (QWidget* column : std::as_const(columns_)) {
         if (column->property(kHeldColumnProperty).toBool()) column->setMaximumWidth(columnWidth);
+        else if (column->property(kWideColumnProperty).toBool()) column->setMaximumWidth(wideWidth);
+    }
 
     // Labels over their fields when a field beside its label would be squeezed.
     const bool wrap = room < kWrapFormsBelow;

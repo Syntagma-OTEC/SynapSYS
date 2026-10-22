@@ -216,6 +216,9 @@ void AppController::connectSignals() {
         model::SavedServer server;
         if (serverListController_->serverManager().find(socketManager->connectedServerId(), server))
             uiController->setServerIdentity(server.name.isEmpty() ? server.host : server.name, server.iconBase64);
+
+        // Said by the server at connect, before anyone signs in.
+        uiController->setCodesArmed(socketManager->apoptosisArmed());
     });
     connect(socketManager, &SocketManager::serverIconUpdated, this, [this](const QString& serverId, const QString& iconBase64) {
         model::SavedServer server;
