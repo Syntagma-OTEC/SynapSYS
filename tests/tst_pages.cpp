@@ -146,6 +146,7 @@ private slots:
     void cleanup();
 
     void openShowsThePageAndCloseGoesBack();
+    void aPinnedPageStaysOnTopUntilItCloses();
     void closeRestoresTheFocus();
     void escAndTheCloseButtonClose();
     void canCloseCanRefuse();
@@ -285,6 +286,28 @@ void TestPages::openShowsThePageAndCloseGoesBack() {
     QCOMPARE(host->indexOf(page), -1);
     QCOMPARE(top.count(), 2);
     QCOMPARE(top.last().first().value<Page*>(), nullptr);
+}
+
+void TestPages::aPinnedPageStaysOnTopUntilItCloses() {
+    auto* lock = new TestPage("lock");
+    pages->openPinned(lock);
+    QCOMPARE(shown(), lock);
+
+    // What opens, or is raised, meanwhile goes in under it, out of sight.
+    auto* settings = new TestPage("settings");
+    pages->open(settings);
+    QCOMPARE(shown(), lock);
+    QCOMPARE(pages->top(), lock);
+    QVERIFY(pages->raise("settings"));
+    QCOMPARE(shown(), lock);
+    QTRY_COMPARE(QApplication::focusWidget(), lock->field);
+
+    // Once it closes, what opened under it shows, and opening is as before.
+    QVERIFY(pages->close(lock, true));
+    QCOMPARE(shown(), settings);
+    auto* profile = new TestPage("profile");
+    pages->open(profile);
+    QCOMPARE(shown(), profile);
 }
 
 void TestPages::closeRestoresTheFocus() {

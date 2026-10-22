@@ -100,6 +100,19 @@ namespace synapsys::network {
                                const QString& serverTag, bool eraseUnreadable = false);
 
         /**
+         * @brief Opens the master key with a password, and changes nothing.
+         *
+         * For the app lock: unlike unlock(), a secret that does not open the
+         * vault sets nothing aside and starts nothing, it only fails. Slow
+         * (Argon2id); call it off the UI thread.
+         *
+         * @param accountId The account whose vault to open.
+         * @param storageSecret The storage secret of the password typed.
+         * @return The master key, or empty if there is no vault or the password does not open it.
+         */
+        static QByteArray openWithPassword(const QString& accountId, const QString& storageSecret);
+
+        /**
          * @brief Re-wraps the master key under @p newSecret.
          *
          * The master key does not change, so nothing else on disk is touched.

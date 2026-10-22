@@ -275,6 +275,7 @@ synapsys_add_test(tst_dmhistorystore   ${CMAKE_SOURCE_DIR}/src/network/DmHistory
         ${CMAKE_SOURCE_DIR}/src/utils/DmRatchet.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
 synapsys_add_test(tst_localvault       ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp
+        ${CMAKE_SOURCE_DIR}/src/utils/AppLockSettings.cpp
         ${CMAKE_SOURCE_DIR}/src/network/KnownAccounts.cpp
         ${CMAKE_SOURCE_DIR}/src/network/DmIdentityService.cpp
         ${CMAKE_SOURCE_DIR}/src/network/DmSessionStore.cpp

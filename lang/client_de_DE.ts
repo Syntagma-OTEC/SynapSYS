@@ -14248,6 +14248,50 @@ Erreicht unter %2</translation>
             <source>label.apoptosisAdvice</source>
             <translation>&lt;b&gt;Dringend empfohlen: wähle deinen eigenen Code.&lt;/b&gt; Einen selbst ausgedachten tippst du unter Druck viel leichter aus dem Gedächtnis. Halte ihn deinem Passwort unähnlich. Du verwendest noch den bei der Registrierung generierten.</translation>
         </message>
+        <message>
+            <source>label.groupAppLock</source>
+            <translation>App-Sperre</translation>
+        </message>
+        <message>
+            <source>label.groupAppLockHint</source>
+            <translation>damit eine gespeicherte Anmeldung trotzdem nach deinem Passwort fragt</translation>
+        </message>
+        <message>
+            <source>label.lockApp</source>
+            <translation>SynapSYS sperren</translation>
+        </message>
+        <message>
+            <source>label.lockAppHint</source>
+            <translation>Fragt beim Start der App und nach der Leerlaufzeit nach deinem Passwort. Nur auf diesem Gerät.</translation>
+        </message>
+        <message>
+            <source>label.lockAfter</source>
+            <translation>Sperren nach</translation>
+        </message>
+        <message>
+            <source>label.lockAfterHint</source>
+            <translation>Aus, 1, 5, 15 oder 60 Minuten ohne Eingabe. Beim Start der App sperrt sie sofort.</translation>
+        </message>
+        <message>
+            <source>label.lockAfterOff</source>
+            <translation>Aus</translation>
+        </message>
+        <message>
+            <source>label.lockAfter1</source>
+            <translation>1 Minute ohne Eingabe</translation>
+        </message>
+        <message>
+            <source>label.lockAfter5</source>
+            <translation>5 Minuten ohne Eingabe</translation>
+        </message>
+        <message>
+            <source>label.lockAfter15</source>
+            <translation>15 Minuten ohne Eingabe</translation>
+        </message>
+        <message>
+            <source>label.lockAfter60</source>
+            <translation>60 Minuten ohne Eingabe</translation>
+        </message>
     </context>
     <context>
         <name>NotifyMenus</name>
@@ -15095,6 +15139,33 @@ Erreicht unter %2</translation>
         <message>
             <source>label.connectionEnded</source>
             <translation>Die Verbindung wurde getrennt, bevor der Server antwortete. Versuche es erneut, sobald sie wieder steht.</translation>
+        </message>
+    </context>
+    <context>
+        <name>LockPage</name>
+        <message>
+            <source>label.welcomeBack</source>
+            <translation>Willkommen zurück</translation>
+        </message>
+        <message>
+            <source>label.accountOn</source>
+            <translation>@%1 auf %2</translation>
+        </message>
+        <message>
+            <source>label.password</source>
+            <translation>Passwort</translation>
+        </message>
+        <message>
+            <source>button.unlock</source>
+            <translation>Entsperren</translation>
+        </message>
+        <message>
+            <source>button.signOutInstead</source>
+            <translation>Stattdessen abmelden</translation>
+        </message>
+        <message>
+            <source>label.wrongPassword</source>
+            <translation>Falsches Passwort. Hast du es auf einem anderen Gerät geändert, melde dich stattdessen ab und mit dem neuen wieder an.</translation>
         </message>
     </context>
 </TS>

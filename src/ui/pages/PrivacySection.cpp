@@ -10,9 +10,12 @@
 #include "src/utils/AvatarCache.h"
 #include "src/utils/DateTimeFormat.h"
 #include "src/ui/Icons.h"
+#include "src/ui/components/elements/ToggleSwitch/ToggleSwitch.h"
+#include "src/utils/AppLockSettings.h"
 
 #include <QTimer>
 #include <QButtonGroup>
+#include <QComboBox>
 #include <QDateTime>
 #include <QGroupBox>
 #include <QHBoxLayout>
@@ -97,6 +100,26 @@ PrivacySection::PrivacySection(QWidget* parent) : QWidget(parent), shownLimit_(k
     connect(removeExtra_, &QPushButton::clicked, this, &PrivacySection::removeExtraRequested);
     apoptosisGroup_->hide();
     outer->addWidget(apoptosisGroup_);
+
+    // The app lock: this device's, so a remembered sign-in still asks for the password.
+    lockGroup_ = new SettingsCard(this);
+    lockSwitch_ = new ToggleSwitch(lockGroup_);
+    lockRow_ = lockGroup_->addRow(lockSwitch_);
+    lockAfter_ = new QComboBox(lockGroup_);
+    lockAfter_->setMinimumWidth(180);
+    for (int minutes : utils::appLock::kIdleChoices) lockAfter_->addItem(QString(), minutes);
+    lockAfter_->setCurrentIndex(lockAfter_->findData(utils::appLock::kDefaultIdleMinutes));
+    lockAfterRow_ = lockGroup_->addRow(lockAfter_);
+    lockAfterRow_->setEnabled(false);
+    connect(lockSwitch_, &QAbstractButton::toggled, this, [this](bool on) {
+        lockAfterRow_->setEnabled(on);
+        emit appLockChanged(on, lockAfter_->currentData().toInt());
+    });
+    connect(lockAfter_, &QComboBox::activated, this, [this](int) {
+        emit appLockChanged(lockSwitch_->isChecked(), lockAfter_->currentData().toInt());
+    });
+    retranslateLock();
+    outer->addWidget(lockGroup_);
 
     // Who is blocked: searched, each with Unblock.
     blockedGroup_ = new SettingsCard(this);
@@ -197,7 +220,38 @@ PrivacySection::PrivacySection(QWidget* parent) : QWidget(parent), shownLimit_(k
 
 void PrivacySection::insertCard(QWidget* card) {
     auto* outer = qobject_cast<QVBoxLayout*>(layout());
-    if (outer) outer->insertWidget(outer->indexOf(apoptosisGroup_) + 1, card);
+    if (outer) outer->insertWidget(outer->indexOf(lockGroup_) + 1, card);
+}
+
+void PrivacySection::setAppLock(bool on, int minutes) {
+    // Shown as saved, without saying it was changed.
+    const QSignalBlocker quietSwitch(lockSwitch_);
+    const QSignalBlocker quietChoice(lockAfter_);
+    lockSwitch_->setChecked(on);
+    const int at = lockAfter_->findData(minutes);
+    lockAfter_->setCurrentIndex(at >= 0 ? at : lockAfter_->findData(utils::appLock::kDefaultIdleMinutes));
+    lockAfterRow_->setEnabled(on);
+}
+
+void PrivacySection::retranslateLock() {
+    lockGroup_->setTitle(tr("label.groupAppLock"), tr("label.groupAppLockHint"));
+    lockRow_->setText(tr("label.lockApp"), tr("label.lockAppHint"));
+    lockAfterRow_->setText(tr("label.lockAfter"), tr("label.lockAfterHint"));
+    lockSwitch_->setAccessibleName(tr("label.lockApp"));
+    lockAfter_->setAccessibleName(tr("label.lockAfter"));
+
+    for (int i = 0; i < lockAfter_->count(); ++i) {
+        const int minutes = lockAfter_->itemData(i).toInt();
+        QString text;
+        switch (minutes) {
+        case 0:  text = tr("label.lockAfterOff"); break;
+        case 1:  text = tr("label.lockAfter1"); break;
+        case 5:  text = tr("label.lockAfter5"); break;
+        case 15: text = tr("label.lockAfter15"); break;
+        default: text = tr("label.lockAfter60"); break;
+        }
+        lockAfter_->setItemText(i, text);
+    }
 }
 
 void PrivacySection::setApoptosis(const QJsonObject& state, bool armed) {
@@ -256,6 +310,7 @@ void PrivacySection::setLookup(Lookup lookup) {
 }
 
 void PrivacySection::retranslate() {
+    retranslateLock();
     blockedNote_->setText(tr("label.blockedEverywhere"));
     search_->setPlaceholderText(tr("placeholder.searchBlocked"));
     search_->setAccessibleName(tr("placeholder.searchBlocked"));

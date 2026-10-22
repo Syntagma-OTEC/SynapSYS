@@ -11,6 +11,8 @@
 #include <functional>
 
 class QButtonGroup;
+class QComboBox;
+class ToggleSwitch;
 class QFrame;
 class QGroupBox;
 class QLabel;
@@ -58,7 +60,14 @@ namespace synapsys::ui {
          */
         void setApoptosis(const QJsonObject& state, bool armed);
 
-        /** @brief Puts a card after the Apoptosis Code's, before the blocked list. */
+        /**
+         * @brief Shows the app lock's settings for this account on this device.
+         * @param on Whether the lock is on.
+         * @param minutes Its idle time; 0 for only when the app starts.
+         */
+        void setAppLock(bool on, int minutes);
+
+        /** @brief Puts a card after the app lock's, before the blocked list. */
         void insertCard(QWidget* card);
 
     signals:
@@ -74,6 +83,13 @@ namespace synapsys::ui {
         /** @brief "Remove" on the extra sign-in a used code left. */
         void removeExtraRequested();
 
+        /**
+         * @brief The app lock was switched, or its idle time chosen.
+         * @param on Whether the lock is on.
+         * @param minutes Its idle time.
+         */
+        void appLockChanged(bool on, int minutes);
+
     private:
         /** @brief Lists the blocked people the search matches, the first page of them. */
         void rebuildList();
@@ -83,6 +99,9 @@ namespace synapsys::ui {
 
         /** @brief The Apoptosis Code's rows, for the state last set. */
         void refreshApoptosis();
+
+        /** @brief The app lock's card, in the current language. */
+        void retranslateLock();
 
         Lookup lookup_;
         int shownLimit_;
@@ -100,6 +119,12 @@ namespace synapsys::ui {
         QPushButton* chooseOwn_ = nullptr;
         QPushButton* getNew_ = nullptr;
         QPushButton* removeExtra_ = nullptr;
+
+        SettingsCard* lockGroup_ = nullptr;
+        SettingsRow* lockRow_ = nullptr;
+        SettingsRow* lockAfterRow_ = nullptr;
+        ToggleSwitch* lockSwitch_ = nullptr;
+        QComboBox* lockAfter_ = nullptr;
 
         SettingsCard* blockedGroup_ = nullptr;
         QLabel* blockedNote_ = nullptr;

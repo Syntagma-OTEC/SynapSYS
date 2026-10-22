@@ -653,6 +653,13 @@ QLabel#loginHeading {
     color: @text-bright@;
 }
 
+/* The app lock's "Welcome back". */
+QLabel#lockTitle {
+    font-size: 22px;
+    font-weight: 600;
+    color: @text-bright@;
+}
+
 QLabel.username {
     font-weight: 600;
     color: @text-bright@;

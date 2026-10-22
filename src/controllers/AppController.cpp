@@ -38,6 +38,7 @@
 #include "src/network/SavedMessages.h"
 #include "src/network/KnownAccounts.h"
 #include "src/network/LocalVault.h"
+#include "src/utils/AppLockSettings.h"
 #include "src/network/ReadStateStore.h"
 #include "src/ui/components/views/DmConversationsView.h"
 #include "src/ui/components/dialogs/VideoPlayerDialog.h"
@@ -93,6 +94,8 @@ AppController::AppController(
     serverListController_ = new ServerListController(uiController->loginPage()->form(), socketManager, prompts, mainWindow, this);
     authController_       = new AuthController(uiController->loginPage(), messageController, socketManager, session_,
                                                 serverListController_, prompts, mainWindow, this);
+    appLock_              = new AppLockController(uiController, authController_, socketManager, serverListController_,
+                                                  session_, this);
     channelController_    = new ChannelController(ui, uiController, messageController, socketManager, session_, this);
     typingController_     = new TypingController(ui, messageController, socketManager, session_, this);
     loadingController_    = new LoadingController(uiController, messageController, socketManager, session_, this);
@@ -479,6 +482,11 @@ void AppController::connectSignals() {
     authController_->connectSignals();
     serverListController_->connectSignals();
 
+    // The app lock: its idle time counts from each sign-in, and its "Sign out instead" signs out.
+    appLock_->connectSignals();
+    connect(messageController, &MessageController::loginSuccessful, appLock_, [this](const User& user) { appLock_->startSession(user.accountId()); });
+    connect(appLock_, &AppLockController::signOutRequested, this, &AppController::signOut);
+
     // The login card names the server it signs in to.
     connect(serverListController_, &ServerListController::serverSelected,
             uiController->loginPage(), &LoginPage::setServerName);
@@ -638,6 +646,7 @@ void AppController::connectSignals() {
 // --- Session teardown, the one operation that has to reach every controller ---
 
 void AppController::disconnectFromServer() {
+    appLock_->endSession();
     composerController_->resetComposerMode();
     threadComposer_->resetComposerMode();
 
@@ -722,6 +731,10 @@ void AppController::onChangeProfileTriggered() {
     connect(page, &UserSettingsPage::disconnectRequested,
             this, &AppController::signOut);
 
+    // The app lock is this device's, for this account.
+    page->privacy()->setAppLock(appLock_->enabled(), appLock_->idleMinutes());
+    connect(page->privacy(), &ui::PrivacySection::appLockChanged, appLock_, &AppLockController::apply);
+
     // The blocked list by the names the member list knows; Unblock goes where every other unblock goes.
     page->privacy()->setLookup([members = QPointer<UsersTreeModel>(uiController->getUsersTreeModel())](quint64 userId) {
         ui::PrivacySection::Person person;
@@ -789,6 +802,7 @@ void AppController::onAccountDeleted() {
 
     // Gone, so its name may be somebody's new account.
     synapsys::network::KnownAccounts::forgetAccount(serverTag, accountId);
+    synapsys::utils::appLock::forget(accountId);
 
     // And what the settings file kept for it on this server: the channel it
     // had open and its event reminders.
@@ -841,6 +855,7 @@ void AppController::eraseAccountHere(const QString& accountId, quint64 userId, c
         settings.remove(QStringLiteral("calendar/reminders/") + who);
     }
     settings.remove(QStringLiteral("inbox/seen/") + accountId);
+    synapsys::utils::appLock::forget(accountId);
 
     authController_->forgetRememberedLoginFor(socketManager->connectedServerId(), username);
 }

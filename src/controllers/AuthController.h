@@ -67,8 +67,33 @@ public:
     /** @brief Connects MessageController's and SocketManager's auth signals. Call once. */
     void connectSignals();
 
-    /** @brief Attempts a saved-credentials login. No-op after the first call or if none are saved. */
+    /**
+     * @brief Attempts a saved-credentials login. No-op after the first call or if none are saved.
+     *
+     * With the app lock on, or a remembered login that keeps no device key,
+     * nothing is sent yet: launchLocked() asks for the password first, and
+     * resumeUnlocked() goes on with it.
+     */
     void tryAutoLogin();
+
+    /**
+     * @brief Goes on with the remembered login launchLocked() held back, now that the password has opened the vault.
+     * @param storageSecret The password's storage secret, which opens the vault once the login is through.
+     */
+    void resumeUnlocked(const QString& storageSecret);
+
+    /**
+     * @brief Turns the remembered login's device key off or on, as the app lock asks.
+     *
+     * Locked, the vault keeps no wrap a remembered start opens without the
+     * password; unlocked, it gets a new one. Does nothing unless the session
+     * that is up is the remembered one of this account.
+     *
+     * @param accountId The account signed in.
+     * @param locked Whether the app lock is now on.
+     * @param masterKey The session's master key, for a new device wrap.
+     */
+    void setRememberedLoginLocked(const QString& accountId, bool locked, const QByteArray& masterKey);
 
     /** @return Whether the session that is up is a remembered one, whose newest token is saved. */
     bool isRememberedSession() const { return rememberedSession_; }
@@ -175,6 +200,14 @@ signals:
      */
     void seedPhraseRecoverySubmitted(const QString& accountId);
 
+    /**
+     * @brief The remembered login waits for the app lock's password before it signs in.
+     * @param accountId The remembered account.
+     * @param username Its name.
+     * @param serverName The server it is on, as the server list names it.
+     */
+    void launchLocked(const QString& accountId, const QString& username, const QString& serverName);
+
 private:
     /**
      * @brief Saves the login that just went through, if it was asked to be remembered, or forgets the one saved.
@@ -186,7 +219,7 @@ private:
     /** @brief What the credential store holds for a remembered login. */
     struct RememberedLogin {
         QString    token;      ///< The resume token; empty when there is nothing usable.
-        QByteArray deviceKey;  ///< The key of the vault's device wrap.
+        QByteArray deviceKey;  ///< The key of the vault's device wrap; empty while the app lock is on.
         QString    accountId;  ///< The account whose vault holds that wrap.
     };
 
@@ -278,6 +311,9 @@ private:
 
     /** @brief True once tryAutoLogin() has run, so it runs only once. */
     bool autoLoginAttempted_ = false;
+
+    /** @brief The saved server a locked start signs in to, once resumeUnlocked() says. */
+    QString lockedServerId_;
 
     /** @brief Whether the user ticked "remember me" on the pending login. */
     bool pendingRememberFlag_ = false;

@@ -24,6 +24,7 @@
 #include "src/controllers/dm/DmMessageController.h"
 #include "src/controllers/dm/DmConversationController.h"
 #include "src/controllers/AuthController.h"
+#include "src/controllers/AppLockController.h"
 #include "src/controllers/ServerListController.h"
 #include "src/controllers/ChannelController.h"
 #include "src/controllers/TypingController.h"
@@ -232,6 +233,7 @@ private:
 
     /** @brief Drives login, registration and recovery. */
     AuthController*       authController_       = nullptr;
+    AppLockController*    appLock_              = nullptr;
 
     /** @brief Owns the saved-server list and trust decisions. */
     ServerListController* serverListController_ = nullptr;

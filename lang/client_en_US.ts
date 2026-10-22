@@ -14248,6 +14248,50 @@ Reached at %2</translation>
             <source>label.apoptosisAdvice</source>
             <translation>&lt;b&gt;Strongly recommended: choose your own code.&lt;/b&gt; One you made up yourself is far easier to type from memory when you are under pressure. Keep it unlike your password. You are still on the generated one from when you registered.</translation>
         </message>
+        <message>
+            <source>label.groupAppLock</source>
+            <translation>App lock</translation>
+        </message>
+        <message>
+            <source>label.groupAppLockHint</source>
+            <translation>so a remembered sign-in still asks for your password</translation>
+        </message>
+        <message>
+            <source>label.lockApp</source>
+            <translation>Lock SynapSYS</translation>
+        </message>
+        <message>
+            <source>label.lockAppHint</source>
+            <translation>Asks for your password when the app starts and after the idle time. On this device only.</translation>
+        </message>
+        <message>
+            <source>label.lockAfter</source>
+            <translation>Lock after</translation>
+        </message>
+        <message>
+            <source>label.lockAfterHint</source>
+            <translation>Off, 1, 5, 15 or 60 minutes without input. Locks at once when the app starts.</translation>
+        </message>
+        <message>
+            <source>label.lockAfterOff</source>
+            <translation>Off</translation>
+        </message>
+        <message>
+            <source>label.lockAfter1</source>
+            <translation>1 minute idle</translation>
+        </message>
+        <message>
+            <source>label.lockAfter5</source>
+            <translation>5 minutes idle</translation>
+        </message>
+        <message>
+            <source>label.lockAfter15</source>
+            <translation>15 minutes idle</translation>
+        </message>
+        <message>
+            <source>label.lockAfter60</source>
+            <translation>60 minutes idle</translation>
+        </message>
     </context>
     <context>
         <name>NotifyMenus</name>
@@ -15095,6 +15139,33 @@ Reached at %2</translation>
         <message>
             <source>label.connectionEnded</source>
             <translation>The connection ended before the server answered. Try again once it is back.</translation>
+        </message>
+    </context>
+    <context>
+        <name>LockPage</name>
+        <message>
+            <source>label.welcomeBack</source>
+            <translation>Welcome back</translation>
+        </message>
+        <message>
+            <source>label.accountOn</source>
+            <translation>@%1 on %2</translation>
+        </message>
+        <message>
+            <source>label.password</source>
+            <translation>Password</translation>
+        </message>
+        <message>
+            <source>button.unlock</source>
+            <translation>Unlock</translation>
+        </message>
+        <message>
+            <source>button.signOutInstead</source>
+            <translation>Sign out instead</translation>
+        </message>
+        <message>
+            <source>label.wrongPassword</source>
+            <translation>Wrong password. If you changed it on another device, sign out instead and sign in with the new one.</translation>
         </message>
     </context>
 </TS>

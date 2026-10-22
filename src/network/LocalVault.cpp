@@ -229,6 +229,25 @@ void LocalVault::settlePasswordWrap(const QString& accountId, const QString& wra
     writeJsonAtomically(path, vault);
 }
 
+QByteArray LocalVault::openWithPassword(const QString& accountId, const QString& storageSecret) {
+    if (!isAccountId(accountId) || storageSecret.isEmpty()) return {};
+
+    QJsonObject vault;
+    {
+        const QMutexLocker locked(&vaultFileLock());
+        const QString path = vaultPathFor(accountId);
+        if (!QFile::exists(path)) return {};
+        vault = readJson(path);
+    }
+
+    // Read and left as it is: a wrong password here is only a wrong password.
+    QByteArray masterKey = openWrapOfType(vault, kWrapPassword, storageSecret, nullptr, nullptr);
+    if (masterKey.size() == crypto_secretbox_KEYBYTES) return masterKey;
+
+    if (!masterKey.isEmpty()) sodium_memzero(masterKey.data(), static_cast<size_t>(masterKey.size()));
+    return {};
+}
+
 // --- The device wrap ---
 
 QByteArray LocalVault::unlockWithDeviceKey(const QString& accountId, const QByteArray& deviceKey) {
