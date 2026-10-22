@@ -1205,6 +1205,8 @@ private slots:
         QString why;
         QVERIFY2(fx.start(&why), qPrintable(why));
         if (fx.mongoEval("print(1)") != "1") QSKIP("mongosh is not available to look");
+        // The first start has finished its own sealing before anything is changed under it.
+        QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(fx.workingDirectory() + "/sealed-text-v2"), 20000);
 
         // As a server before 13a-2 left them: plain strings, a nested one, a list item's history.
         const QString coll = fx.messageCollection();
@@ -1214,12 +1216,14 @@ private slots:
             "d.getCollection('%1').insertOne({_id: NumberLong('900002'), content: '', deleted: true});"
             "d.list_items.insertOne({_id: NumberLong('900003'), title: 'Buy milk', column: 'todo', "
             "activity: [{kind: 'move', from: 'Todo', to: 'Done', by: NumberLong('7')}, {kind: 'check', by: NumberLong('7')}]});"
-            "d.meta.deleteOne({_id: 'sealed-text-v1'}); print('ok')").arg(coll)), QStringLiteral("ok"));
+            "d.meta.deleteMany({_id: /^sealed-text-v2/}); print('ok')").arg(coll)), QStringLiteral("ok"));
+        // And without the server's own note that it is done, as before the update.
+        QVERIFY(QFile::remove(fx.workingDirectory() + "/sealed-text-v2"));
 
         QVERIFY2(fx.restart(&why), qPrintable(why));
         // The port opens before the sealing runs, so wait for it to say it is done.
-        QTRY_VERIFY_WITH_TIMEOUT(fx.mongoCount("meta", "{_id: 'sealed-text-v1'}") == 1, 20000);
-        QVERIFY2(fx.serverOutput().contains("Stored text sealed"), qPrintable(fx.serverOutput()));
+        QTRY_VERIFY_WITH_TIMEOUT(fx.mongoCount("meta", "{_id: 'sealed-text-v2'}") == 1, 20000);
+        QVERIFY2(fx.serverOutput().contains("Stored text sealed to its documents"), qPrintable(fx.serverOutput()));
 
         const auto count = [&](const QString& c, const QString& filter) { return fx.mongoCount(c, filter); };
         QCOMPARE(count(coll, "{_id: NumberLong('900001'), content: {$type: 'binData'}, "
@@ -1234,7 +1238,70 @@ private slots:
         QCOMPARE(fx.mongoEval(QStringLiteral(
             "print(JSON.stringify(d.getCollection('%1').find({}).toArray()).includes('old plain') "
             "|| JSON.stringify(d.list_items.find({}).toArray()).includes('Buy milk'))").arg(coll)), QStringLiteral("false"));
-        QCOMPARE(count("meta", "{_id: 'sealed-text-v1'}"), qint64(1));
+
+        // Sealed straight into the format bound to each document.
+        QCOMPARE(fx.mongoEval(QStringLiteral(
+            "const m = d.getCollection('%1').findOne({_id: NumberLong('900001')}); "
+            "const l = d.list_items.findOne({_id: NumberLong('900003')}); "
+            "print([m.content.buffer[0], m.invocation.args.buffer[0], l.title.buffer[0], l.activity[0].from.buffer[0]].join(','))")
+            .arg(coll)), QStringLiteral("2,2,2,2"));
+    }
+
+    void aFieldLeftUnsealedIsDoneAgainAtTheNextStart() {
+        if (!usable_) QSKIP(qPrintable(skipReason_));
+
+        ServerFixture fx;
+        QString why;
+        QVERIFY2(fx.start(&why), qPrintable(why));
+        if (fx.mongoEval("print(1)") != "1") QSKIP("mongosh is not available to look");
+        // The first start has finished its own sealing before anything is changed under it.
+        QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(fx.workingDirectory() + "/sealed-text-v2"), 20000);
+
+        // As a start killed between sealing a field and noticing a value it missed: the field
+        // is marked done, a plain value is still in it, and the whole is not marked done.
+        const QString coll = fx.messageCollection();
+        QCOMPARE(fx.mongoEval(QStringLiteral(
+            "d.getCollection('%1').insertOne({_id: NumberLong('900011'), content: 'missed words', deleted: false});"
+            "d.meta.deleteMany({_id: /^sealed-text-v2/});"
+            "d.meta.insertOne({_id: 'sealed-text-v2:%1.content'}); print('ok')").arg(coll)), QStringLiteral("ok"));
+        QVERIFY(QFile::remove(fx.workingDirectory() + "/sealed-text-v2"));
+
+        QVERIFY2(fx.restart(&why), qPrintable(why));
+        QTRY_VERIFY_WITH_TIMEOUT(fx.serverOutput().contains("not sealed to their documents yet"), 20000);
+        QCOMPARE(fx.mongoCount("meta", "{_id: 'sealed-text-v2'}"), qint64(0));
+        QCOMPARE(fx.mongoCount("meta", QStringLiteral("{_id: 'sealed-text-v2:%1.content'}").arg(coll)), qint64(0));
+
+        // The next start does that field again, and only then is the whole done.
+        QVERIFY2(fx.restart(&why), qPrintable(why));
+        QTRY_VERIFY_WITH_TIMEOUT(fx.mongoCount("meta", "{_id: 'sealed-text-v2'}") == 1, 20000);
+        QCOMPARE(fx.mongoEval(QStringLiteral(
+            "print(d.getCollection('%1').findOne({_id: NumberLong('900011')}).content.buffer[0])").arg(coll)),
+                 QStringLiteral("2"));
+        QVERIFY(QFile::exists(fx.workingDirectory() + "/sealed-text-v2"));
+    }
+
+    void aDeletedMarkerDoesNotGetPlainTextSealed() {
+        if (!usable_) QSKIP(qPrintable(skipReason_));
+
+        ServerFixture fx;
+        QString why;
+        QVERIFY2(fx.start(&why), qPrintable(why));
+        if (fx.mongoEval("print(1)") != "1") QSKIP("mongosh is not available to look");
+        QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(fx.workingDirectory() + "/sealed-text-v2"), 20000);
+
+        // Someone with the database but not the server's files: the marker deleted, and
+        // plain words written where sealed ones belong, hoping the next start seals them.
+        const QString coll = fx.messageCollection();
+        QCOMPARE(fx.mongoEval(QStringLiteral(
+            "d.meta.deleteMany({_id: /^sealed-text-v2/});"
+            "d.getCollection('%1').insertOne({_id: NumberLong('900021'), content: 'forged words', deleted: false});"
+            "print('ok')").arg(coll)), QStringLiteral("ok"));
+
+        QVERIFY2(fx.restart(&why), qPrintable(why));
+        QTRY_VERIFY_WITH_TIMEOUT(fx.serverOutput().contains("changed from outside the server"), 20000);
+        QVERIFY(!fx.serverOutput().contains("Stored text sealed to its documents"));
+        QCOMPARE(fx.mongoCount(coll, "{_id: NumberLong('900021'), content: 'forged words'}"), qint64(1));
+        QCOMPARE(fx.mongoCount("meta", "{_id: 'sealed-text-v2'}"), qint64(1));
     }
 
     void registerCreatesAnAccount() {
@@ -4587,7 +4654,48 @@ private slots:
         QVERIFY(server_.mongoCount(server_.messageCollection(),
                                    QStringLiteral("{_id: NumberLong('%1'), content: {$type: 'binData'}}").arg(messageId_)) == 1);
         // The sealing at start found nothing to do on a new database, and said so once.
-        QCOMPARE(server_.mongoCount("meta", "{_id: 'sealed-text-v1'}"), qint64(1));
+        QCOMPARE(server_.mongoCount("meta", "{_id: 'sealed-text-v2'}"), qint64(1));
+        QCOMPARE(server_.mongoEval(QStringLiteral("print(d.getCollection('%1').findOne({_id: NumberLong('%2')}).content.buffer[0])")
+                                       .arg(server_.messageCollection(), messageId_)), QStringLiteral("2"));
+    }
+
+    void aSealedValueMovedToAnotherDocumentReadsEmpty() {
+        REQUIRE_SERVER();
+        QVERIFY2(!messageId_.isEmpty(), "the chat case must run first");
+        if (server_.mongoEval("print(1)") != "1") QSKIP("mongosh is not available to look");
+
+        // Someone with the database but not the key: the sealed words of one message copied
+        // into another, and plain words written where sealed ones belong.
+        const QString coll = server_.messageCollection();
+        const qint64 moved = messageId_.toLongLong() + 1000003;
+        const qint64 forged = messageId_.toLongLong() + 1000004;
+        QCOMPARE(server_.mongoEval(QStringLiteral(
+            "const c = d.getCollection('%1'); const m = c.findOne({_id: NumberLong('%2')});"
+            "const a = Object.assign({}, m, {_id: NumberLong('%3'), timestamp: new Date()});"
+            "const b = Object.assign({}, m, {_id: NumberLong('%4'), timestamp: new Date(), content: 'forged plain words'});"
+            "c.insertMany([a, b]); print('ok')").arg(coll, messageId_).arg(moved).arg(forged)), QStringLiteral("ok"));
+
+        ProtocolClient a;
+        Frame f;
+        QVERIFY(login(a, userA_, passA_, &f));
+        a.collect(400); a.forget();
+        a.send(MAGIC_CHANNEL_HISTORY, { {"channelId", channelId_} });
+        QVERIFY(a.await(MAGIC_CHANNEL_HISTORY, &f));
+
+        QString original, movedText = QStringLiteral("absent"), forgedText = QStringLiteral("absent");
+        for (const QJsonValue& v : f.payload.value("messages").toArray()) {
+            const QJsonObject m = v.toObject();
+            const QString id = m.value("id").toString();
+            if (id == messageId_) original = m.value("content").toString();
+            else if (id == QString::number(moved)) movedText = m.value("content").toString();
+            else if (id == QString::number(forged)) forgedText = m.value("content").toString();
+        }
+        server_.mongoEval(QStringLiteral("d.getCollection('%1').deleteMany({_id: {$in: [NumberLong('%2'), NumberLong('%3')]}}); print('ok')")
+                              .arg(coll).arg(moved).arg(forged));
+
+        QVERIFY2(!original.isEmpty(), "the original message lost its words");
+        QVERIFY2(movedText.isEmpty(), qPrintable(QStringLiteral("a moved value opened: ") + movedText));
+        QVERIFY2(forgedText.isEmpty(), qPrintable(QStringLiteral("plain words were served: ") + forgedText));
     }
     void pinsAreKeptOnTheMessageForEveryoneWhoMayPin() {
         REQUIRE_SERVER();
