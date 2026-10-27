@@ -53,6 +53,7 @@ void ExpressionCatalog::setAll(const QJsonArray& expressions) {
 
     all_ = fresh;
     ++generation_;
+    reindex();
 
     // Pictures nobody names any more are let go.
     for (auto it = stills_.begin(); it != stills_.end();) it = hashes.contains(it.key()) ? std::next(it) : stills_.erase(it);
@@ -73,6 +74,7 @@ void ExpressionCatalog::setAll(const QJsonArray& expressions) {
 
 void ExpressionCatalog::clear() {
     all_.clear();
+    reindex();
     ++generation_;
     stills_.clear();
     visible_.clear();
@@ -90,16 +92,25 @@ QVector<ExpressionCatalog::Expression> ExpressionCatalog::ofKind(Kind kind) cons
     return out;
 }
 
-std::optional<ExpressionCatalog::Expression> ExpressionCatalog::byId(quint64 id) const {
-    for (const Expression& e : all_)
-        if (e.id == id) return e;
-    return std::nullopt;
+void ExpressionCatalog::reindex() {
+    indexById_.clear();
+    emojiByName_.clear();
+    indexById_.reserve(all_.size());
+    for (int i = 0; i < all_.size(); ++i) {
+        indexById_.insert(all_[i].id, i);
+        // The first of a name wins, as a walk from the oldest would find it.
+        if (all_[i].kind == Kind::Emoji && !emojiByName_.contains(all_[i].name.toLower())) emojiByName_.insert(all_[i].name.toLower(), i);
+    }
 }
 
-std::optional<ExpressionCatalog::Expression> ExpressionCatalog::emojiNamed(const QString& name) const {
-    for (const Expression& e : all_)
-        if (e.kind == Kind::Emoji && e.name.compare(name, Qt::CaseInsensitive) == 0) return e;
-    return std::nullopt;
+const ExpressionCatalog::Expression* ExpressionCatalog::byId(quint64 id) const {
+    const auto it = indexById_.constFind(id);
+    return it == indexById_.constEnd() ? nullptr : &all_.at(*it);
+}
+
+const ExpressionCatalog::Expression* ExpressionCatalog::emojiNamed(const QString& name) const {
+    const auto it = emojiByName_.constFind(name.toLower());
+    return it == emojiByName_.constEnd() ? nullptr : &all_.at(*it);
 }
 
 QString ExpressionCatalog::withTokens(const QString& typed) const {

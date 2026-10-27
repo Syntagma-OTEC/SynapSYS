@@ -15,6 +15,7 @@
 
 #include <QTcpSocket>
 #include <QObject>
+#include <QElapsedTimer>
 #include <QList>
 #include <QSet>
 #include <QTimer>
@@ -146,6 +147,25 @@ namespace synapsys::network {
          * @param hold true to hold, false to drain what waits.
          */
         void holdFrames(bool hold);
+
+        /**
+         * @brief Keeps the frame being handled from being acknowledged until it is let go.
+         *
+         * Frames that came from the server's mailbox are acknowledged once they
+         * are handled, and the server then deletes them. One whose handling
+         * waits for the user (a request to talk) is not handled until the
+         * user has answered, and a crash before that must not lose it. Called
+         * from inside the handler of the frame, before anything is waited for.
+         *
+         * @return A token for releaseMailboxFrame(); 0 if the frame came from no mailbox.
+         */
+        quint64 holdMailboxFrame();
+
+        /**
+         * @brief The frame held by holdMailboxFrame() is handled now: it may be acknowledged.
+         * @param token What holdMailboxFrame() returned; 0 does nothing.
+         */
+        void releaseMailboxFrame(quint64 token);
 
         /**
          * @brief Encrypts a body and writes it as one frame.
@@ -1177,6 +1197,46 @@ namespace synapsys::network {
 
         /** @brief Frames wait in the queue, undrained; see holdFrames(). */
         bool framesHeld_ = false;
+
+        /** @brief Which mailbox table a frame's row was in. */
+        enum class MailboxTable { Messages = 0, Controls = 1 };
+
+        /** @brief The mailbox row a frame came from; id 0 for a frame that came from none. */
+        struct MailboxMark {
+            MailboxTable table = MailboxTable::Messages;
+            quint64 id = 0;
+        };
+
+        /** @brief What of one mailbox table is handled and acknowledged on this connection. */
+        struct MailboxAck {
+            quint64 handled = 0;      ///< The highest id handled.
+            quint64 acked = 0;        ///< The highest id the server was told of.
+            QSet<quint64> held;       ///< Ids not yet handled for good; see holdMailboxFrame().
+        };
+
+        /** @return The row a frame came from, read from its body; id 0 if it came from none or says so wrongly. */
+        static MailboxMark mailboxMarkOf(quint32 magic, const QByteArray& body);
+
+        /** @brief The frame being handled has been; it counts towards the next acknowledgement. */
+        void noteMailboxHandled(const MailboxMark& mark);
+
+        /** @return The highest id of a table that may be acknowledged: handled, and below every one held. */
+        quint64 mailboxLevel(MailboxTable table) const;
+
+        /** @brief Acknowledges what is handled, now or at most every kMailboxAckMs. */
+        void kickMailboxAck();
+
+        /** @brief Waits until what the handled frames changed is on disk, then tells the server. */
+        void sendMailboxAck();
+
+        /** @brief Forgets what was handled on the connection that ended. */
+        void resetMailboxAck();
+
+        MailboxAck mailboxAck_[2];
+        MailboxMark currentMailbox_;
+        bool mailboxAckInFlight_ = false;
+        QElapsedTimer mailboxAckSince_;
+        QTimer* mailboxAckTimer_ = nullptr;
 
         /**
          * @brief Queues a decoded frame and schedules a drain if needed.

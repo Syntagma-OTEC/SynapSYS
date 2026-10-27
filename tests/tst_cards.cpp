@@ -9,6 +9,7 @@
 
 #include <QtTest>
 #include "src/model/Card.h"
+#include "src/utils/CardText.h"
 
 using namespace synapsys::model::cards;
 
@@ -136,6 +137,31 @@ private slots:
 
         QVERIFY(closingChoices().contains(0));
         QVERIFY(!closingChoices().contains(5));
+    }
+
+    void whatTheAuthorSealedIsOneCleanLineWhereShown() {
+        // Bidi controls, zero-width characters and line breaks, sealed where the server cannot clean them.
+        const QString evil = QStringLiteral("A\u202EB\u200BC\nD");
+        const QJsonObject poll{ {"question", evil}, {"options", QJsonArray{ evil, "plain" }} };
+
+        const PollText p = synapsys::utils::cards::pollTextOf(poll);
+        for (const QString& text : { p.question, p.options.at(0) }) {
+            QVERIFY(!text.contains(QChar(0x202E)));
+            QVERIFY(!text.contains(QChar(0x200B)));
+            QVERIFY(!text.contains(QLatin1Char('\n')));
+        }
+        QCOMPARE(p.options.at(1), QStringLiteral("plain"));
+
+        const QJsonObject form{ {"title", evil}, {"description", QStringLiteral("one\ntwo\u202E")},
+                                {"questions", QJsonArray{ QJsonObject{ {"label", evil}, {"choices", QJsonArray{ evil }} } }} };
+        const FormText f = synapsys::utils::cards::formTextOf(form);
+        QVERIFY(!f.title.contains(QChar(0x202E)));
+        QVERIFY(!f.questions.at(0).label.contains(QLatin1Char('\n')));
+        QVERIFY(!f.questions.at(0).choices.at(0).contains(QChar(0x202E)));
+
+        // A description keeps its own line breaks, nothing else.
+        QVERIFY(f.description.contains(QLatin1Char('\n')));
+        QVERIFY(!f.description.contains(QChar(0x202E)));
     }
 };
 

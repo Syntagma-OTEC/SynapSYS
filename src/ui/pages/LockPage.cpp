@@ -2,6 +2,7 @@
 
 #include "src/theme/ThemeColors.h"
 #include "src/ui/PlainText.h"
+#include "src/ui/SecretWipe.h"
 #include "src/ui/pages/ApoptosisCodePage.h"
 #include "src/utils/PasswordPolicy.h"
 
@@ -159,7 +160,7 @@ void LockPage::submit() {
     password_->clear();
     setBusy(true);
     emit unlockRequested(password);
-    password.fill(QChar(u' '));
+    synapsys::ui::wipeInPlace(password);
 }
 
 void LockPage::refit() {

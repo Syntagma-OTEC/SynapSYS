@@ -2,6 +2,7 @@
 
 #include "src/ui/Icons.h"
 #include "src/ui/PlainText.h"
+#include "src/ui/SecretWipe.h"
 #include "src/ui/pages/RecoveryDetailsPage.h"
 
 #include <QApplication>
@@ -193,9 +194,13 @@ void RecoveryStep::fillGrid(QGridLayout* grid, const QStringList& values, QWidge
 
 void RecoveryStep::setDetails(const QString& accountId, const QStringList& backupCodes, const QStringList& mnemonic,
                               int step, int steps, bool ownerSetup) {
-    accountId_ = accountId;
-    backupCodes_ = backupCodes;
-    mnemonic_ = mnemonic;
+    // Copies of their own, so clearDetails() overwrites buffers no one else holds.
+    const auto own = [](const QString& value) { return QString(value.constData(), value.size()); };
+    accountId_ = own(accountId);
+    backupCodes_.clear();
+    mnemonic_.clear();
+    for (const QString& value : backupCodes) backupCodes_ << own(value);
+    for (const QString& value : mnemonic) mnemonic_ << own(value);
     step_ = step;
     steps_ = steps;
     ownerSetup_ = ownerSetup;
@@ -209,17 +214,18 @@ void RecoveryStep::setDetails(const QString& accountId, const QStringList& backu
 }
 
 void RecoveryStep::clearDetails() {
-    // Overwritten before they go: as far as Qt lets a string be, never left as they were.
-    for (QStringList* list : { &backupCodes_, &mnemonic_ })
-        for (QString& value : *list) value.fill(QChar(u' '));
-    accountId_.fill(QChar(u' '));
-    backupCodes_.clear();
-    mnemonic_.clear();
-    accountId_.clear();
+    // The widgets first, so nothing on screen still holds the text; then the
+    // buffers themselves are overwritten, not a copy of them.
     id_->clear();
     fillGrid(codesGrid_, {}, this);
     fillGrid(phraseGrid_, {}, this);
     saved_->setChecked(false);
+
+    for (QStringList* list : { &backupCodes_, &mnemonic_ })
+        for (QString& value : *list) synapsys::ui::wipeInPlace(value);
+    synapsys::ui::wipeInPlace(accountId_);
+    backupCodes_.clear();
+    mnemonic_.clear();
 }
 
 void RecoveryStep::retranslate() {

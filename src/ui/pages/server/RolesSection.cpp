@@ -29,6 +29,7 @@
 #include <QPixmap>
 #include <QPushButton>
 #include <QStyledItemDelegate>
+#include <QTimer>
 #include <QToolButton>
 #include <QVBoxLayout>
 
@@ -594,15 +595,25 @@ void RolesSection::reload() {
 
 void RolesSection::setMembers(const AdminUserModel* members) {
     if (members_) disconnect(members_, nullptr, this, nullptr);
+    if (members_ && recountTimer_) disconnect(members_, nullptr, recountTimer_, nullptr);
     members_ = members;
 
-    // Counted again whenever someone joins, leaves, or gets or loses a role.
+    // Counted again whenever someone joins, leaves, or gets or loses a role:
+    // once for all of a burst, as every changed member is a signal of its own.
     if (members_) {
-        connect(members_, &QAbstractItemModel::modelReset, this, &RolesSection::recountMembers);
-        connect(members_, &QAbstractItemModel::layoutChanged, this, &RolesSection::recountMembers);
-        connect(members_, &QAbstractItemModel::rowsInserted, this, &RolesSection::recountMembers);
-        connect(members_, &QAbstractItemModel::rowsRemoved, this, &RolesSection::recountMembers);
-        connect(members_, &QAbstractItemModel::dataChanged, this, &RolesSection::recountMembers);
+        if (!recountTimer_) {
+            recountTimer_ = new QTimer(this);
+            recountTimer_->setSingleShot(true);
+            recountTimer_->setInterval(0);
+            connect(recountTimer_, &QTimer::timeout, this, &RolesSection::recountMembers);
+        }
+
+        const auto later = [timer = recountTimer_] { timer->start(); };
+        connect(members_, &QAbstractItemModel::modelReset, recountTimer_, later);
+        connect(members_, &QAbstractItemModel::layoutChanged, recountTimer_, later);
+        connect(members_, &QAbstractItemModel::rowsInserted, recountTimer_, later);
+        connect(members_, &QAbstractItemModel::rowsRemoved, recountTimer_, later);
+        connect(members_, &QAbstractItemModel::dataChanged, recountTimer_, later);
     }
     recountMembers();
 }

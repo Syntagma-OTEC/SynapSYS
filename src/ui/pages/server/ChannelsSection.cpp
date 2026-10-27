@@ -1522,8 +1522,13 @@ QByteArray ChannelsSection::buildBatchUpdatePayload() const {
         ordered.push_back(placed);
     }
 
-    for (const auto &op : operations)
-        if (op.type != Operation::Type::CreateCategory && op.type != Operation::Type::CreateChannel) ordered.push_back(op);
+    // Deletes wait until the layout is in: a channel moved out of a category
+    // that is deleted must be somewhere else by then, or it goes with it.
+    std::vector<Operation> deletes;
+    for (const auto &op : operations) {
+        if (op.type == Operation::Type::DeleteCategory || op.type == Operation::Type::DeleteChannel) deletes.push_back(op);
+        else if (op.type != Operation::Type::CreateCategory && op.type != Operation::Type::CreateChannel) ordered.push_back(op);
+    }
 
     const auto toJson = [](const Operation& op) {
         QJsonObject obj;
@@ -1581,7 +1586,7 @@ QByteArray ChannelsSection::buildBatchUpdatePayload() const {
 
     // The order, once anything was moved: every category and its channels as
     // they stand, made ones by the ids they were made under. Before any
-    // permission changes, so the server checks the moves against the sets the
+    // delete and any permission changes, so the server checks the moves against the sets the
     // user saw them in; a moved channel listed under "sync" follows where it went.
     if (layoutChanged_) {
         QJsonArray layout;
@@ -1597,6 +1602,8 @@ QByteArray ChannelsSection::buildBatchUpdatePayload() const {
         if (!sync.isEmpty()) op["sync"] = QJsonArray::fromStringList(sync);
         opsArray.append(op);
     }
+
+    for (const auto &op : deletes) opsArray.append(toJson(op));
 
     for (const auto &op : permissionOps()) opsArray.append(toJson(op));
 

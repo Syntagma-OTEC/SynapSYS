@@ -147,8 +147,8 @@ void ServerListController::connectSignals() {
     });
 
     connect(socketManager_, &network::SocketManager::serverIconUpdated, this, [this](const QString& serverId, const QString& iconBase64) {
-        serverManager_.setIcon(serverId, iconBase64);
-        populateServerList();
+        // Every handshake says it; the list is rebuilt only for one that changed.
+        if (serverManager_.setIcon(serverId, iconBase64)) populateServerList();
     });
 }
 

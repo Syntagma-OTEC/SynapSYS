@@ -164,6 +164,13 @@ UserSettingsPage::UserSettingsPage(const User& user, SocketManager& socketManage
     connect(ui->savePasswordButton, &QPushButton::clicked,
             this, &UserSettingsPage::onSavePasswordButtonClicked);
 
+    // A save whose connection ended gets no answer: not left waiting for one.
+    connect(&socketManager, &SocketManager::connectionEnded, this, [this] {
+        pendingSave_ = PendingSave::None;
+        bannerLater_.clear();
+        updateSaveButtons();
+    });
+
     // Said where it was asked, beside the button: a dialog for every save
     // is one more thing to dismiss.
     auto savedNote = [this](QHBoxLayout* row) {
@@ -880,6 +887,7 @@ UserSettingsPage::~UserSettingsPage() {
 void UserSettingsPage::onUpdateSucceeded() {
     const PendingSave saved = pendingSave_;
     pendingSave_ = PendingSave::None;
+    updateSaveButtons();
     if (saved == PendingSave::None) return;
 
     if (saved == PendingSave::Profile) {
@@ -888,6 +896,7 @@ void UserSettingsPage::onUpdateSucceeded() {
             const QString banner = bannerLater_;
             bannerLater_.clear();
             pendingSave_ = PendingSave::Profile;
+            updateSaveButtons();
             socketManager.sendUpdateProfile(QString::number(currentUser.userId()), QString(), QString(), QString(),
                                             QString(), QString(), std::nullopt, banner, false, std::nullopt);
             return;
@@ -917,6 +926,14 @@ void UserSettingsPage::onUpdateSucceeded() {
 void UserSettingsPage::onUpdateFailed() {
     pendingSave_ = PendingSave::None;
     bannerLater_.clear();
+    updateSaveButtons();
+}
+
+void UserSettingsPage::updateSaveButtons() {
+    const bool free = pendingSave_ == PendingSave::None && !passwordDeriving_;
+    ui->savePasswordButton->setEnabled(free);
+    ui->saveProfileButton->setEnabled(free);
+    if (profileBar_) profileBar_->setSaveEnabled(free);
 }
 
 void UserSettingsPage::onChangePictureButtonClicked() {
@@ -952,6 +969,9 @@ QString UserSettingsPage::pixmapToBase64(const QPixmap& pixmap) const {
 }
 
 void UserSettingsPage::onSaveProfileButtonClicked() {
+    // One save at a time; see updateSaveButtons().
+    if (pendingSave_ != PendingSave::None || passwordDeriving_ || !socketManager.isConnected()) return;
+
     QString username = ui->usernameLineEdit->text();
     if (username.isEmpty()) {
         username = currentUser.username();
@@ -999,6 +1019,7 @@ void UserSettingsPage::onSaveProfileButtonClicked() {
         displayName != currentUser.displayName() ? std::optional<QString>(displayName) : std::nullopt;
 
     pendingSave_ = PendingSave::Profile;
+    updateSaveButtons();
     socketManager.sendUpdateProfile(
         userId,
         username,
@@ -1013,6 +1034,8 @@ void UserSettingsPage::onSaveProfileButtonClicked() {
 }
 
 void UserSettingsPage::onSavePasswordButtonClicked() {
+    if (pendingSave_ != PendingSave::None || passwordDeriving_) return;
+
     // Exactly as typed, as the login takes it: a password is not trimmed
     // in one place and not in another.
     const QString current = ui->currentPasswordLineEdit->text();
@@ -1038,16 +1061,22 @@ void UserSettingsPage::onSavePasswordButtonClicked() {
     // credential the server sees, which is derived on a worker (Argon2id).
     const QString oldSecret = storageSecretFor(current);
     const QString newSecret = storageSecretFor(next);
-    ui->savePasswordButton->setEnabled(false);
+    passwordDeriving_ = true;
+    updateSaveButtons();
 
     socketManager.credentialsFor({ current, next }, this, [this, oldSecret, newSecret](const QStringList& hashes) {
-        ui->savePasswordButton->setEnabled(true);
+        passwordDeriving_ = false;
+        updateSaveButtons();
         if (hashes.size() != 2 || hashes.at(0).isEmpty() || hashes.at(1).isEmpty()) {
             showNotice(this, QMessageBox::Warning, tr("label.validationFailedTitle"), tr("errorMsg.credentialUnavailable"));
             return;
         }
 
+        // Not sent on a connection that is gone: nothing would answer.
+        if (!socketManager.isConnected()) return;
+
         pendingSave_ = PendingSave::Password;
+        updateSaveButtons();
         socketManager.sendUpdateProfile(QString::number(currentUser.userId()), "", hashes.at(0), hashes.at(1), "", "");
         emit passwordChangeSubmitted(oldSecret, newSecret);
     });

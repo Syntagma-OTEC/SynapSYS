@@ -53,14 +53,19 @@ bool ServerManager::find(const QString& id, model::SavedServer& out) const {
     return false;
 }
 
-void ServerManager::setIcon(const QString& id, const QString& iconBase64) {
+bool ServerManager::setIcon(const QString& id, const QString& iconBase64) {
+    // Signed by the server, but its to choose: not kept at any size.
+    if (iconBase64.size() > kMaxIconBase64) return false;
+
     for (auto& s : servers_) {
-        if (s.id == id) {
-            s.iconBase64 = iconBase64;
-            save();
-            return;
-        }
+        if (s.id != id) continue;
+        if (s.iconBase64 == iconBase64) return false;
+
+        s.iconBase64 = iconBase64;
+        save();
+        return true;
     }
+    return false;
 }
 
 bool ServerManager::setApoptosisArmed(const QString& id, bool armed) {

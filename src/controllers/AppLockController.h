@@ -13,7 +13,9 @@
 
 #pragma once
 
+#include <QDeadlineTimer>
 #include <QElapsedTimer>
+#include <QHash>
 #include <QObject>
 #include <QPointer>
 #include <QVector>
@@ -34,6 +36,21 @@ namespace synapsys::controller {
     class UiController;
 
     /**
+     * @class AppLockGate
+     * @brief Says when the lock has closed, to whatever was held back while it was up.
+     */
+    class AppLockGate : public QObject {
+        Q_OBJECT
+
+    public:
+        static AppLockGate& instance();
+
+    signals:
+        /** @brief The lock page is gone; asked again from the event loop, not from inside its teardown. */
+        void unlocked();
+    };
+
+    /**
      * @class AppLockController
      * @brief Shows the lock when it is due, checks the password off the UI thread, and keeps the lock's settings.
      */
@@ -50,6 +67,19 @@ namespace synapsys::controller {
 
         /** @return Whether the lock is showing, so nothing behind it is told of elsewhere. */
         static bool isLocked();
+
+        /**
+         * @brief Runs something once the lock is not up: at once if it is not.
+         *
+         * For what must not be asked of nobody: while the lock covers the
+         * window, a question is closed by it and would count as an answer.
+         * The callback is not run if the lock is up again by then (it asks
+         * again), nor after the context is gone.
+         *
+         * @param context Whose lifetime the wait belongs to.
+         * @param fn What to run.
+         */
+        static void whenUnlocked(QObject* context, std::function<void()> fn);
 
         /** @return Whether the lock is on for the account signed in. */
         bool enabled() const;
@@ -119,5 +149,14 @@ namespace synapsys::controller {
 
         /** @brief Windows of the app's own hidden while locked, shown again once unlocked. */
         QVector<QPointer<QWidget>> hidden_;
+
+        /** @brief Wrong passwords in a row for an account, and when its next try may be made. */
+        struct Attempts {
+            int wrong = 0;
+            QDeadlineTimer notBefore;
+        };
+
+        /** @brief Kept for the run, across locking and unlocking, never written down. */
+        QHash<QString, Attempts> attempts_;
     };
 }

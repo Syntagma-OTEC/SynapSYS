@@ -1,5 +1,6 @@
 #include "DmHistoryStore.h"
 
+#include "DmSessionStore.h"
 #include "LocalVault.h"
 
 #include <sodium.h>
@@ -15,7 +16,11 @@
 #include <QMutex>
 #include <QMutexLocker>
 #include <QSet>
+#include <QPointer>
+#include <QThread>
 #include <QThreadPool>
+#include <QTimer>
+#include <atomic>
 #include <algorithm>
 #include <stdexcept>
 
@@ -36,6 +41,8 @@ namespace {
         QSet<QString> ids;                            ///< The messages' ids, for containsId().
         qint64 chars = 0;                             ///< Characters of text, against kMaxChars.
         quint64 used = 0;                             ///< For dropping the least recently used.
+        QByteArray masterKey;                         ///< To seal it with when it is written; wiped when dropped.
+        bool dirty = false;                           ///< Changed here, not yet handed to the writer.
     };
 
     /** @brief Most conversations kept open at once; the rest are read again when wanted. */
@@ -82,9 +89,53 @@ namespace {
             auto* p = new QThreadPool();
             p->setMaxThreadCount(1);
 
-            // Whatever waits is on disk before the process goes.
+            // Whatever waits, changed and not yet handed over too, is on disk before the process goes.
             if (QCoreApplication* app = QCoreApplication::instance())
-                QObject::connect(app, &QCoreApplication::aboutToQuit, app, [p] { p->waitForDone(); });
+                QObject::connect(app, &QCoreApplication::aboutToQuit, app, [p] {
+                    DmHistoryStore::flushWrites();
+                    p->waitForDone();
+                });
+            return p;
+        }();
+        return *pool;
+    }
+
+    /** @brief Set when a write on the writer thread failed; read and cleared by whenDurable(). */
+    std::atomic<bool> g_writeFailed{ false };
+
+    /** @brief How long a changed conversation waits for others before it is written: a burst is one write. */
+    constexpr int kWriteDelayMs = 500;
+
+    bool onGuiThread() {
+        QCoreApplication* app = QCoreApplication::instance();
+        return app && QThread::currentThread() == app->thread();
+    }
+
+    void wipeOpen(Open& open) {
+        if (!open.masterKey.isEmpty()) sodium_memzero(open.masterKey.data(), static_cast<size_t>(open.masterKey.size()));
+    }
+
+    /** @brief What a prefetch read: the records, or that it could not. */
+    struct Staged {
+        QByteArray keyTag;
+        QVector<DmHistoryStore::MessageRecord> records;
+    };
+
+    QMutex& stagedLock() {
+        static QMutex lock;
+        return lock;
+    }
+
+    QHash<QString, Staged>& stagedReads() {
+        static QHash<QString, Staged> map;
+        return map;
+    }
+
+    /** @brief Two threads that read and parse files nobody is waiting on yet. */
+    QThreadPool& reader() {
+        static QThreadPool* pool = [] {
+            auto* p = new QThreadPool();
+            p->setMaxThreadCount(2);
             return p;
         }();
         return *pool;
@@ -126,9 +177,59 @@ QVector<DmHistoryStore::MessageRecord> DmHistoryStore::load(const QString& ownAc
     // Not open, or opened with another key: from the file, once what waits
     // to be written to it is there.
     flushWrites();
+
+    // Read ahead of time, on another thread, when it was asked for (prefetch()).
+    reader().waitForDone();
+    {
+        const QMutexLocker locked(&stagedLock());
+        if (auto staged = stagedReads().find(path); staged != stagedReads().end()) {
+            Staged taken = std::move(*staged);
+            stagedReads().erase(staged);
+            if (taken.keyTag == tag) {
+                keepOpen(path, masterKey, taken.records);
+                return taken.records;
+            }
+        }
+    }
+
     QVector<MessageRecord> result = readFile(path, masterKey);
-    keepOpen(path, tag, result);
+    keepOpen(path, masterKey, result);
     return result;
+}
+
+void DmHistoryStore::prefetch(const QString& ownAccountId, const QString& peerUserId, const QByteArray& masterKey) {
+    const QString path = pathFor(ownAccountId, peerUserId);
+    if (path.isEmpty() || !QFile::exists(path)) return;
+
+    // Already open, or already read ahead, or too much already: nothing.
+    const QByteArray tag = keyTagOf(masterKey);
+    if (auto it = opened().constFind(path); it != opened().constEnd() && it->keyTag == tag) return;
+    {
+        const QMutexLocker locked(&stagedLock());
+        if (stagedReads().contains(path) || stagedReads().size() >= kMaxOpen) return;
+        stagedReads().insert(path, Staged{ tag, {} });
+    }
+
+    // The file is not written to while it is neither open nor pending: only
+    // an open conversation is ever written, and load() waits for this.
+    QByteArray key(masterKey.constData(), masterKey.size());
+    reader().start([path, key, tag]() mutable {
+        QVector<MessageRecord> records;
+        bool ok = true;
+        try {
+            records = readFile(path, key);
+        } catch (const std::exception& e) {
+            // Left for load() to meet again, and throw as it always did.
+            qWarning() << "DM history could not be read ahead:" << e.what();
+            ok = false;
+        }
+        sodium_memzero(key.data(), static_cast<size_t>(key.size()));
+
+        const QMutexLocker locked(&stagedLock());
+        if (!stagedReads().contains(path)) return;
+        if (ok) stagedReads()[path].records = std::move(records);
+        else stagedReads().remove(path);
+    });
 }
 
 QVector<DmHistoryStore::MessageRecord> DmHistoryStore::readFile(const QString& path, const QByteArray& masterKey) {
@@ -188,7 +289,7 @@ void DmHistoryStore::appendMessage(const QString& ownAccountId, const QString& p
     open.records.push_back(record);
     trimOldest(open);
 
-    scheduleWrite(path, masterKey, open.records);
+    markDirty(path);
 }
 
 bool DmHistoryStore::containsId(const QString& ownAccountId, const QString& peerUserId,
@@ -212,13 +313,41 @@ void DmHistoryStore::remove(const QString& ownAccountId, const QString& peerUser
         pendingWrites().remove(path);
     }
     writer().waitForDone();
+    reader().waitForDone();
+    {
+        const QMutexLocker locked(&stagedLock());
+        stagedReads().remove(path);
+    }
 
-    opened().remove(path);
+    if (auto it = opened().find(path); it != opened().end()) {
+        wipeOpen(*it);
+        opened().erase(it);
+    }
     QFile::remove(path);
 }
 
 void DmHistoryStore::flushWrites() {
+    if (onGuiThread()) {
+        writeTimer()->stop();
+        handOverDirty();
+    }
     writer().waitForDone();
+}
+
+void DmHistoryStore::whenDurable(QObject* context, std::function<void(bool ok)> done) {
+    if (!context || !done) return;
+
+    if (onGuiThread()) {
+        writeTimer()->stop();
+        handOverDirty();
+    }
+
+    // Behind everything handed over so far: the writer thread runs it in order.
+    writer().start([context = QPointer<QObject>(context), done = std::move(done)]() mutable {
+        const bool ok = !g_writeFailed.exchange(false);
+        if (!context) return;
+        QMetaObject::invokeMethod(context.data(), [done = std::move(done), ok] { done(ok); }, Qt::QueuedConnection);
+    });
 }
 
 void DmHistoryStore::closeAll() {
@@ -226,19 +355,40 @@ void DmHistoryStore::closeAll() {
     // wiped: the strings are shared with what the views held, and wiping a
     // copy made to wipe it would only double the memory for nothing.
     flushWrites();
+    reader().waitForDone();
+    {
+        const QMutexLocker locked(&stagedLock());
+        stagedReads().clear();
+    }
+
+    for (Open& open : opened()) wipeOpen(open);
     opened().clear();
+
+    // The ratchet states are kept the same way and go the same way: one call, for every place that closes the stores.
+    DmSessionStore::closeAll();
 }
 
-void DmHistoryStore::keepOpen(const QString& path, const QByteArray& keyTag, const QVector<MessageRecord>& records) {
+void DmHistoryStore::keepOpen(const QString& path, const QByteArray& masterKey, const QVector<MessageRecord>& records) {
     if (!opened().contains(path) && opened().size() >= kMaxOpen) {
-        auto oldest = opened().begin();
+        // One waiting to be written is not let go: it is written first.
+        auto oldest = opened().end();
         for (auto it = opened().begin(); it != opened().end(); ++it)
-            if (it->used < oldest->used) oldest = it;
+            if (!it->dirty && (oldest == opened().end() || it->used < oldest->used)) oldest = it;
+        if (oldest == opened().end()) {
+            flushWrites();
+            oldest = opened().begin();
+            for (auto it = opened().begin(); it != opened().end(); ++it)
+                if (it->used < oldest->used) oldest = it;
+        }
+        wipeOpen(*oldest);
         opened().erase(oldest);
     }
 
     Open& open = opened()[path];
-    open.keyTag = keyTag;
+    wipeOpen(open);
+    open.keyTag = keyTagOf(masterKey);
+    open.masterKey = QByteArray(masterKey.constData(), masterKey.size());
+    open.dirty = false;
     open.records = records;
     open.ids.clear();
     open.chars = 0;
@@ -261,20 +411,24 @@ bool DmHistoryStore::editMessage(const QString& ownAccountId, const QString& pee
                          const QByteArray& masterKey, const QString& authorUserId,
                          const QString& id, const QString& newPlaintext)
 {
-    QVector<MessageRecord> existing = load(ownAccountId, peerUserId, masterKey);
-    bool found = false;
-    for (auto& m : existing) {
-        if (isMessage(m, authorUserId, id)) {
-            m.plaintext = newPlaintext;
-            m.edited = true;
-            found = true;
-            break;
-        }
+    // Changed in the open conversation itself, not in a copy of all of it.
+    const QString path = pathFor(ownAccountId, peerUserId);
+    if (path.isEmpty()) return false;
+    load(ownAccountId, peerUserId, masterKey);
+    Open& open = opened()[path];
+
+    for (auto& m : open.records) {
+        if (!isMessage(m, authorUserId, id)) continue;
+
+        open.chars += newPlaintext.size() - m.plaintext.size();
+        m.plaintext = newPlaintext;
+        m.edited = true;
+        trimOldest(open);
+        markDirty(path);
+        return true;
     }
 
-    if (!found) return false;
-    save(ownAccountId, peerUserId, masterKey, existing);
-    return true;
+    return false;
 }
 
 bool DmHistoryStore::setPinned(const QString& ownAccountId, const QString& peerUserId, const QByteArray& masterKey,
@@ -282,13 +436,17 @@ bool DmHistoryStore::setPinned(const QString& ownAccountId, const QString& peerU
 {
     if (id.isEmpty()) return false;
 
-    QVector<MessageRecord> existing = load(ownAccountId, peerUserId, masterKey);
-    for (auto& m : existing) {
+    const QString path = pathFor(ownAccountId, peerUserId);
+    if (path.isEmpty()) return false;
+    load(ownAccountId, peerUserId, masterKey);
+    Open& open = opened()[path];
+
+    for (auto& m : open.records) {
         if (!m.event.isEmpty() || m.id != id) continue;
         if ((m.pinnedAtMs != 0) == (pinnedAtMs != 0)) return false;
         m.pinnedAtMs = pinnedAtMs;
         m.pinnedBy = pinnedAtMs != 0 ? pinnedBy : QString();
-        save(ownAccountId, peerUserId, masterKey, existing);
+        markDirty(path);
         return true;
     }
 
@@ -301,8 +459,12 @@ bool DmHistoryStore::setReaction(const QString& ownAccountId, const QString& pee
     if (found) *found = false;
     if (id.isEmpty() || key.isEmpty() || user == 0) return false;
 
-    QVector<MessageRecord> existing = load(ownAccountId, peerUserId, masterKey);
-    for (auto& m : existing) {
+    const QString path = pathFor(ownAccountId, peerUserId);
+    if (path.isEmpty()) return false;
+    load(ownAccountId, peerUserId, masterKey);
+    Open& open = opened()[path];
+
+    for (auto& m : open.records) {
         if (!m.event.isEmpty() || m.id != id) continue;
         if (found) *found = true;
         synapsys::model::Message probe;
@@ -312,7 +474,7 @@ bool DmHistoryStore::setReaction(const QString& ownAccountId, const QString& pee
         if (on && !known && m.reactions.size() >= maxKinds) return false;
         if (!probe.setReaction(key, user, on)) return false;
         m.reactions = probe.reactions();
-        save(ownAccountId, peerUserId, masterKey, existing);
+        markDirty(path);
         return true;
     }
 
@@ -323,25 +485,62 @@ bool DmHistoryStore::deleteMessageRecord(const QString& ownAccountId, const QStr
                                  const QByteArray& masterKey, const QString& authorUserId,
                                  const QString& id)
 {
-    QVector<MessageRecord> existing = load(ownAccountId, peerUserId, masterKey);
-    int before = existing.size();
-    existing.erase(std::remove_if(existing.begin(), existing.end(),
-        [&](const MessageRecord& m) { return isMessage(m, authorUserId, id); }), existing.end());
-    if (existing.size() == before) return false;
-    save(ownAccountId, peerUserId, masterKey, existing);
-    return true;
+    const QString path = pathFor(ownAccountId, peerUserId);
+    if (path.isEmpty()) return false;
+    load(ownAccountId, peerUserId, masterKey);
+    Open& open = opened()[path];
+
+    bool removed = false;
+    for (qsizetype i = 0; i < open.records.size(); ++i) {
+        const MessageRecord& m = open.records.at(i);
+        if (!isMessage(m, authorUserId, id)) continue;
+
+        // Every record under that id and author goes, as it always has.
+        open.chars -= m.plaintext.size();
+        open.ids.remove(m.id);
+        open.records.removeAt(i);
+        --i;
+        removed = true;
+    }
+
+    if (removed) markDirty(path);
+    return removed;
 }
 
 // --- Persistence and paths ---
 
-void DmHistoryStore::save(const QString& ownAccountId, const QString& peerUserId,
-                  const QByteArray& masterKey, const QVector<MessageRecord>& messages)
-{
-    const QString path = pathFor(ownAccountId, peerUserId);
-    if (path.isEmpty()) return;
+QTimer* DmHistoryStore::writeTimer() {
+    static QTimer* timer = [] {
+        auto* t = new QTimer();
+        t->setSingleShot(true);
+        t->setInterval(kWriteDelayMs);
+        QObject::connect(t, &QTimer::timeout, t, [] { handOverDirty(); });
 
-    keepOpen(path, keyTagOf(masterKey), messages);
-    scheduleWrite(path, masterKey, opened()[path].records);
+        return t;
+    }();
+    return timer;
+}
+
+void DmHistoryStore::markDirty(const QString& path) {
+    auto it = opened().find(path);
+    if (it == opened().end()) return;
+    it->dirty = true;
+
+    // A burst of changes is one write, a moment after the first. Without an
+    // event loop to wait on, written at once.
+    if (!onGuiThread()) {
+        handOverDirty();
+        return;
+    }
+    if (!writeTimer()->isActive()) writeTimer()->start();
+}
+
+void DmHistoryStore::handOverDirty() {
+    for (auto it = opened().begin(); it != opened().end(); ++it) {
+        if (!it->dirty) continue;
+        it->dirty = false;
+        scheduleWrite(it.key(), it->masterKey, it->records);
+    }
 }
 
 void DmHistoryStore::scheduleWrite(const QString& path, const QByteArray& masterKey,
@@ -370,6 +569,7 @@ void DmHistoryStore::scheduleWrite(const QString& path, const QByteArray& master
             writeFile(path, pending.masterKey, pending.records);
         } catch (const std::exception& e) {
             qWarning() << "DM history could not be written:" << e.what();
+            g_writeFailed = true;
         }
         sodium_memzero(pending.masterKey.data(), static_cast<size_t>(pending.masterKey.size()));
     });

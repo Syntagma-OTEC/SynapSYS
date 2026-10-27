@@ -69,10 +69,19 @@ namespace synapsys::network {
 
         /**
          * @brief Stores the icon a server announced.
+         *
+         * Not rewritten when it is the one already kept, and not kept when it
+         * is larger than kMaxIconBase64: every handshake announces it, and
+         * the whole file is written each time it changes.
+         *
          * @param id The entry's identifier.
          * @param iconBase64 The icon as base64.
+         * @return Whether what is kept changed.
          */
-        void setIcon(const QString& id, const QString& iconBase64);
+        bool setIcon(const QString& id, const QString& iconBase64);
+
+        /** @brief Longest icon kept, as base64 (a little over 512 KB of picture). */
+        static constexpr qsizetype kMaxIconBase64 = 700 * 1024;
 
         /**
          * @brief Stores whether a server said its Apoptosis Codes are armed.

@@ -19,9 +19,14 @@
 #include "src/model/Message.h"
 
 #include <QByteArray>
+#include <QObject>
 #include <QString>
 #include <QVector>
 #include <QtGlobal>
+
+#include <functional>
+
+class QTimer;
 
 namespace synapsys::network {
 
@@ -133,14 +138,36 @@ namespace synapsys::network {
         static bool containsId(const QString& ownAccountId, const QString& peerUserId,
                                const QByteArray& masterKey, const QString& id);
 
+        /**
+         * @brief Starts reading a conversation on another thread, for load() to find it open.
+         *
+         * Reading, unsealing and parsing a long history is the slow part of
+         * its first use; asked for at sign-in for the conversations there
+         * are, it is done by the time one is touched. A conversation not
+         * read ahead is read by load() as before.
+         *
+         * @param ownAccountId The local account.
+         * @param peerUserId The other participant.
+         * @param masterKey The local account's master key.
+         */
+        static void prefetch(const QString& ownAccountId, const QString& peerUserId, const QByteArray& masterKey);
+
         /** @brief Waits until every change asked for is on disk. */
         static void flushWrites();
+
+        /**
+         * @brief Calls @p done, from the event loop of @p context, once every change so far is on disk.
+         * @param context Whose thread @p done runs on; not called if it is gone.
+         * @param done Told whether every write since the last such call worked.
+         */
+        static void whenDurable(QObject* context, std::function<void(bool ok)> done);
 
         /**
          * @brief Writes everything out, then drops the open conversations from memory.
          *
          * Call on logout, and before anything removes the account's files:
-         * a write still waiting would otherwise bring one back.
+         * a write still waiting would otherwise bring one back. Closes
+         * DmSessionStore's open sessions the same way.
          */
         static void closeAll();
 
@@ -206,20 +233,23 @@ namespace synapsys::network {
 
     private:
         /**
-         * @brief Keeps the conversation open as given and has it written on the writer thread.
+         * @brief Notes that an open conversation changed, to be written a moment later.
          *
          * The conversation stays open in memory for the session, so a message
-         * that comes costs no read; the whole file is sealed and written on a
-         * thread of its own, only the newest state of it if several wait. The
-         * oldest records go past kMaxRecords or kMaxChars.
+         * that comes costs no read, and is changed in place. The whole file is
+         * sealed and written on a thread of its own, once for a burst of changes
+         * and only the newest state of it. The oldest records go past
+         * kMaxRecords or kMaxChars.
          *
-         * @param ownAccountId The local account.
-         * @param peerUserId The other participant.
-         * @param masterKey The local account's master key.
-         * @param messages The full contents to write.
+         * @param path The conversation's file.
          */
-        static void save(const QString& ownAccountId, const QString& peerUserId,
-                          const QByteArray& masterKey, const QVector<MessageRecord>& messages);
+        static void markDirty(const QString& path);
+
+        /** @brief Hands every changed conversation to the writer thread. */
+        static void handOverDirty();
+
+        /** @brief The timer that does it, a moment after the first change; GUI thread only. */
+        static QTimer* writeTimer();
 
         /** @brief Has the newest state of a file written on the writer thread. */
         static void scheduleWrite(const QString& path, const QByteArray& masterKey,
@@ -232,7 +262,7 @@ namespace synapsys::network {
         static void writeFile(const QString& path, const QByteArray& masterKey, const QVector<MessageRecord>& messages);
 
         /** @brief Remembers a conversation as open, dropping the least recently used past the limit. */
-        static void keepOpen(const QString& path, const QByteArray& keyTag, const QVector<MessageRecord>& records);
+        static void keepOpen(const QString& path, const QByteArray& masterKey, const QVector<MessageRecord>& records);
 
         /**
          * @brief Where this conversation's history file lives.

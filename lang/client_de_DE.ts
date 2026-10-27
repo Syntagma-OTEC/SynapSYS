@@ -640,6 +640,14 @@ Nicht mehr speichern?</translation>
             <source>label.pinnedByPeer</source>
             <translation>%1 hat eine Nachricht angeheftet.</translation>
         </message>
+        <message>
+            <source>messageBox.dmHistoryUnreadable.title</source>
+            <translation>Gespeicherter Verlauf nicht lesbar</translation>
+        </message>
+        <message>
+            <source>messageBox.dmHistoryUnreadable.body</source>
+            <translation>Der gespeicherte Verlauf deiner Unterhaltung mit %1 konnte nicht gelesen werden. Neue Nachrichten von dieser Person werden bis zur Abmeldung angezeigt und nicht gespeichert.</translation>
+        </message>
     </context>
     <context>
         <name>DmSessionController</name>
@@ -15174,6 +15182,10 @@ Erreicht unter %2</translation>
         <message>
             <source>label.wrongPassword</source>
             <translation>Falsches Passwort. Hast du es auf einem anderen Gerät geändert, melde dich stattdessen ab und mit dem neuen wieder an.</translation>
+        </message>
+        <message>
+            <source>label.lockedOut</source>
+            <translation>Zu viele falsche Passwörter. Versuche es in %1 s erneut.</translation>
         </message>
     </context>
     <context>

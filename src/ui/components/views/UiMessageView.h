@@ -82,6 +82,9 @@ public:
     /** @return Whether a stretch of the past is shown. */
     bool isDetached() const { return detached_; }
 
+    /** @return Whether the view sits at its newest message and follows it, rather than being read further up. */
+    bool followsNewest() const { return pinned_ && !detached_; }
+
     /** @brief Lays the rows out again once control returns to the event loop, however often it is asked for before then. */
     void scheduleRelayout() { scheduleDelayedItemsLayout(); }
 

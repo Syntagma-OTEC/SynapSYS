@@ -246,8 +246,14 @@ void LoginPage::refreshCodesNote() {
                             .arg(linkColour, tr("link.whatThisMeans").toHtmlEscaped()));
     codesLink_->setVisible(armed);
 
-    // As wide as the cards under it, never wider.
-    codesNote_->setMaximumWidth(cards_->sizeHint().width());
+    // As wide as the cards under it, never wider; and as tall as its words are
+    // wrapped at that width, kept up front: the stage is sized by size hints,
+    // which do not know a label wraps, and the cards below were squeezed by
+    // the line it did not count.
+    const int width = cards_->sizeHint().width();
+    codesNote_->setMaximumWidth(width);
+    QLayout* layout = codesNote_->layout();
+    codesNote_->setMinimumHeight(layout->hasHeightForWidth() ? layout->totalHeightForWidth(width) : 0);
 }
 
 void LoginPage::showRecoveryStep(const QString& username, const QString& accountId,

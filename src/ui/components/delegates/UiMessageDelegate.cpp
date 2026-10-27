@@ -14,6 +14,7 @@
 #include "src/network/GifFavorites.h"
 #include "src/ui/components/models/UiMessageModel.h"
 #include "src/model/Card.h"
+#include "src/utils/CardText.h"
 #include "src/model/Post.h"
 #include "src/ui/Icons.h"
 #include <QJsonDocument>
@@ -3586,7 +3587,7 @@ UiMessageDelegate::CardGeometry UiMessageDelegate::cardGeometry(const QModelInde
     int y = ASK_PAD;
 
     if (kind == cards::kPoll) {
-        const cards::PollText t = cards::PollText::fromJson(words);
+        const cards::PollText t = synapsys::utils::cards::pollTextOf(words);
         g.title = wrapped(t.question.isEmpty() ? tr("label.pollUntitled") : t.question, title, inner, 4);
         g.titleTop = y;
         y += static_cast<int>(g.title.size()) * tfm.lineSpacing() + 10;
@@ -3601,7 +3602,7 @@ UiMessageDelegate::CardGeometry UiMessageDelegate::cardGeometry(const QModelInde
         g.footer = QRect(ASK_PAD, y, inner, sfm.height());
         y += sfm.height() + ASK_PAD;
     } else {
-        const cards::FormText t = cards::FormText::fromJson(words);
+        const cards::FormText t = synapsys::utils::cards::formTextOf(words);
         g.title = wrapped(t.title.isEmpty() ? tr("label.formUntitled") : t.title, title, inner, 3);
         g.titleTop = y;
         y += static_cast<int>(g.title.size()) * tfm.lineSpacing();
@@ -4059,7 +4060,7 @@ void UiMessageDelegate::paintCard(QPainter* painter, const QStyleOptionViewItem&
 
     QStringList footer;
     if (card["kind"].toString() == cards::kPoll) {
-        const cards::PollText words = cards::PollText::fromJson(card["words"].toObject());
+        const cards::PollText words = synapsys::utils::cards::pollTextOf(card["words"].toObject());
         const QJsonArray counts = state["counts"].toArray();
         const int voters = std::max(0, state["voters"].toInt());
 
@@ -4218,9 +4219,12 @@ QSize UiMessageDelegate::sizeHint(const QStyleOptionViewItem& option,
     if (option.rect.width() > 0) lastRowWidth_ = option.rect.width();
 
     // Room for every row the list holds, so a pass over all of them never pushes out the ones it needs;
-    // given back once the list holds far fewer, as after a channel switch.
+    // given back once the list holds far fewer, as after a channel switch. Capped, as each entry is a
+    // laid-out document: well above what a list kept to MessageController::kMaxLoadedRows needs, since
+    // a cache smaller than the list is passed over in full by every layout, and misses every time.
     if (const QAbstractItemModel* model = index.model()) {
-        const int wanted = std::max(300, model->rowCount() + model->rowCount() / 4 + 64);
+        constexpr int kMostLayouts = 4000;
+        const int wanted = std::clamp(model->rowCount() + model->rowCount() / 4 + 64, 300, kMostLayouts);
         if (m_layoutCache.maxCost() < wanted || m_layoutCache.maxCost() > 3 * wanted) m_layoutCache.setMaxCost(wanted);
     }
 

@@ -203,6 +203,9 @@ void ChannelUnreadController::onUnreadStateReceived(const QJsonArray& channels) 
         for (const QJsonValue& m : entry["messages"].toArray()) {
             const Message msg = Message::fromJsonObject(m.toObject());
             if (msg.deleted() || msg.userId() == me) continue;
+
+            // Someone blocked does not light the channel, as no mention of theirs counts.
+            if (synapsys::network::BlockedUsers::instance().contains(QString::number(msg.userId()))) continue;
             u.unread = true;
             if (mentionsMe(msg, false)) ++u.mentions;
         }
@@ -236,6 +239,7 @@ void ChannelUnreadController::onChannelMessageArrived(const Message& message) {
     }
 
     if (message.deleted()) return;
+    if (synapsys::network::BlockedUsers::instance().contains(QString::number(message.userId()))) return;
 
     // Open behind another window: the line goes above the first that came meanwhile.
     UiMessageModel* model = uiController_->getMessageModel();

@@ -63,8 +63,29 @@ void AppLockController::connectSignals() {
     connect(idleCheck_, &QTimer::timeout, this, &AppLockController::checkIdle);
 }
 
+AppLockGate& AppLockGate::instance() {
+    static AppLockGate gate;
+    return gate;
+}
+
 bool AppLockController::isLocked() {
     return s_locked;
+}
+
+void AppLockController::whenUnlocked(QObject* context, std::function<void()> fn) {
+    if (!s_locked) {
+        fn();
+        return;
+    }
+
+    auto connection = std::make_shared<QMetaObject::Connection>();
+    *connection = connect(&AppLockGate::instance(), &AppLockGate::unlocked, context, [connection, fn = std::move(fn)] {
+        // Locked again before this ran: waits for the next time.
+        if (s_locked) return;
+
+        QObject::disconnect(*connection);
+        fn();
+    });
 }
 
 bool AppLockController::enabled() const {
@@ -126,6 +147,8 @@ void AppLockController::lockNow() {
         for (const QPointer<QWidget>& w : std::as_const(hidden_))
             if (w) w->show();
         hidden_.clear();
+
+        QMetaObject::invokeMethod(&AppLockGate::instance(), &AppLockGate::unlocked, Qt::QueuedConnection);
     });
 
     const QString accountId = accountId_;
@@ -148,7 +171,10 @@ void AppLockController::showLaunchLock(const QString& accountId, const QString& 
     auto* page = new LockPage(ui::Scope::App, username, serverName);
     page_ = page;
     s_locked = true;
-    connect(page, &QObject::destroyed, this, [] { s_locked = false; });
+    connect(page, &QObject::destroyed, this, [] {
+        s_locked = false;
+        QMetaObject::invokeMethod(&AppLockGate::instance(), &AppLockGate::unlocked, Qt::QueuedConnection);
+    });
 
     // Once the password opens the vault, the remembered sign-in goes on
     // with it, as a sign-in with the password does.
@@ -169,14 +195,35 @@ void AppLockController::showLaunchLock(const QString& accountId, const QString& 
 
 void AppLockController::check(LockPage* page, const QString& accountId, const QString& password,
                               std::function<void(const QString& storageSecret)> opened) {
+    // After a few wrong ones in a row each try waits twice as long as the
+    // one before, and a try made too soon is not checked at all: guessing at
+    // an unattended window costs time, not just one derivation each.
+    const Attempts& before = attempts_.value(accountId);
+    if (!before.notBefore.hasExpired() && before.wrong > utils::appLock::kFreeTries) {
+        const int left = int((before.notBefore.remainingTime() + 999) / 1000);
+        page->setBusy(false, LockPage::tr("label.lockedOut").arg(left));
+        return;
+    }
+
     // Derived here, so the password itself goes no further.
     auto secret = std::make_shared<QString>(storageSecretFor(password));
     QPointer<LockPage> guard(page);
 
     auto* watcher = new QFutureWatcher<bool>(this);
-    connect(watcher, &QFutureWatcher<bool>::finished, this, [this, watcher, guard, secret, opened] {
+    connect(watcher, &QFutureWatcher<bool>::finished, this, [this, watcher, guard, secret, opened, accountId] {
         watcher->deleteLater();
         const bool ok = watcher->result();
+
+        // Counted whether or not the page is still there: a sign-out and a
+        // new lock must not give the guesses back.
+        if (ok) {
+            attempts_.remove(accountId);
+        } else {
+            Attempts& a = attempts_[accountId];
+            ++a.wrong;
+            const int wait = utils::appLock::waitSeconds(a.wrong);
+            if (wait > 0) a.notBefore.setRemainingTime(qint64(wait) * 1000);
+        }
 
         // Gone meanwhile: signed out, or the session ended.
         if (!guard) {
@@ -184,8 +231,12 @@ void AppLockController::check(LockPage* page, const QString& accountId, const QS
             return;
         }
 
-        if (ok) opened(*secret);
-        else guard->setBusy(false, LockPage::tr("label.wrongPassword"));
+        if (ok) {
+            opened(*secret);
+        } else {
+            const int wait = utils::appLock::waitSeconds(attempts_.value(accountId).wrong);
+            guard->setBusy(false, wait > 0 ? LockPage::tr("label.lockedOut").arg(wait) : LockPage::tr("label.wrongPassword"));
+        }
         wipeString(*secret);
     });
 

@@ -640,6 +640,14 @@ Stop saving?</translation>
             <source>label.pinnedByPeer</source>
             <translation>%1 pinned a message.</translation>
         </message>
+        <message>
+            <source>messageBox.dmHistoryUnreadable.title</source>
+            <translation>Saved history unreadable</translation>
+        </message>
+        <message>
+            <source>messageBox.dmHistoryUnreadable.body</source>
+            <translation>The saved history of your conversation with %1 could not be read. New messages from them are shown until you sign out, and are not saved.</translation>
+        </message>
     </context>
     <context>
         <name>DmSessionController</name>
@@ -15174,6 +15182,10 @@ Reached at %2</translation>
         <message>
             <source>label.wrongPassword</source>
             <translation>Wrong password. If you changed it on another device, sign out instead and sign in with the new one.</translation>
+        </message>
+        <message>
+            <source>label.lockedOut</source>
+            <translation>Too many wrong passwords. Try again in %1 s.</translation>
         </message>
     </context>
     <context>

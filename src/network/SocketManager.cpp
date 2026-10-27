@@ -17,6 +17,8 @@
 #include "src/utils/LoginCredential.h"
 #include "src/network/KnownAccounts.h"
 #include "src/network/LocalVault.h"
+#include "src/network/DmSessionStore.h"
+#include "src/network/DmHistoryStore.h"
 #include "src/utils/TextSanitize.h"
 #include <QDebug>
 #include <memory>
@@ -419,6 +421,15 @@ void SocketManager::beginConnection(
                 }
 
                 if (req.header.magic == MAGIC_LOGIN_RESPONSE) {
+                    // Only the one answer to a sign-in this connection sent.
+                    // Unasked, it could carry a wipe mark or an account for a
+                    // connection that never signed in (the one that only shows
+                    // the registration form, say) and be acted on all the same.
+                    if (!awaitedAnswers_.remove(MAGIC_LOGIN_RESPONSE)) {
+                        qWarning() << "Ignoring a sign-in answer to a request this client did not make";
+                        continue;
+                    }
+
                     const QJsonObject login = QJsonDocument::fromJson(plain).object();
                     // Read as MessageController reads it, so no status it takes
                     // for a success can pass by the account check below.
@@ -734,6 +745,7 @@ void SocketManager::finishHandshake() {
             if (!pendingResumeToken_.isEmpty()) {
                 // Remembered, or a retry, on a server that hands out tokens:
                 // no password and no credential, and nothing to derive.
+                awaitedAnswers_.insert(MAGIC_LOGIN_RESPONSE);
                 sendSecureRequest(MAGIC_LOGIN_RESUME,
                                   QJsonDocument(QJsonObject{{"token", pendingResumeToken_}}).toJson(QJsonDocument::Compact));
                 wipe(pendingResumeToken_);
@@ -845,6 +857,7 @@ void SocketManager::onLoginSalt(const QByteArray& plain) {
             login["apoptosisOwn"] = firstLoginCode_.own;
         }
         pendingByPassword_ = true;
+        awaitedAnswers_.insert(MAGIC_LOGIN_RESPONSE);
         sendSecureRequest(MAGIC_LOGIN, QJsonDocument(login).toJson(QJsonDocument::Compact));
     });
     watcher->setFuture(QtConcurrent::run([secret, salt, identity] {
@@ -1124,11 +1137,15 @@ void SocketManager::onLoginApoptosis(const QJsonObject& login) {
     const QString key = QStringLiteral("apoptosis/marks/%1/%2").arg(serverTag, accountId);
     QSettings settings;
     const QString seen = settings.value(key).toString();
-    const bool erase = (typed && login.value("localPurge").toInt() == 1) || (shaped && !seen.isEmpty() && seen != mark);
+    const bool markChanged = shaped && !seen.isEmpty() && seen != mark;
+
+    // Only on a sign-in typed here, whose password the server had to check:
+    // a resumed one, or a retry, never erases on the server's word.
+    const bool erase = typed && ((login.value("localPurge").toInt() == 1) || markChanged);
 
     // Not in the middle of a session, whose stores are open: a retry
     // resumes a chain, and erasing the account ends every one.
-    bool erased = true;
+    bool erased = !erase;
     if (erase && !reconnecting_ && LocalVault::isAccountId(accountId) && userId != 0) {
         emit accountErasureDue(accountId, userId, serverTag, user.value("username").toString());
 
@@ -1136,7 +1153,11 @@ void SocketManager::onLoginApoptosis(const QJsonObject& login) {
         // not marked as seen, so the next sign-in tries it again.
         erased = !LocalVault::holdsAnythingFor(accountId);
     }
-    if (shaped && erased && LocalVault::isAccountId(accountId)) settings.setValue(key, mark);
+
+    // A changed mark is kept only once the erase it asks for has been done;
+    // otherwise the next typed sign-in would see it as the one already seen.
+    const bool mayRecord = markChanged ? (erase && erased) : erased;
+    if (shaped && mayRecord && LocalVault::isAccountId(accountId)) settings.setValue(key, mark);
 
     emit apoptosisStateChanged(apoptosisState_);
 }
@@ -1506,6 +1527,7 @@ void SocketManager::teardownSocket() {
     pendingFrameBytes_ = 0;
     framesHeld_ = false;
     awaitedAnswers_.clear();
+    resetMailboxAck();
 
     if (socket) {
         emit connectionEnded();
@@ -1558,6 +1580,7 @@ void SocketManager::sendLogin(const QString& username, const QString& credential
     obj["username"] = username;
     obj["password"] = credential;
     obj["resume"]   = true;
+    awaitedAnswers_.insert(MAGIC_LOGIN_RESPONSE);
     sendSecureRequest(MAGIC_LOGIN, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
@@ -1867,8 +1890,137 @@ void SocketManager::drainPendingFrames() {
 
         // Left from a connection that has ended while a handler waited.
         if (frame.generation != connectionGeneration_) continue;
+
+        // A frame from the server's mailbox is told of once it is handled,
+        // dropped as bad or as one seen already included; its row goes then.
+        const MailboxMark mark = mailboxMarkOf(frame.magic, frame.body);
+        currentMailbox_ = mark;
         messageController->processMessage(frame.body, frame.magic);
+        currentMailbox_ = MailboxMark();
+        if (mark.id != 0 && frame.generation == connectionGeneration_) noteMailboxHandled(mark);
     }
+
+    // A page of the mailbox is through: its acknowledgement does not wait for more.
+    kickMailboxAck();
+}
+
+SocketManager::MailboxMark SocketManager::mailboxMarkOf(quint32 magic, const QByteArray& body) {
+    MailboxMark mark;
+    if (magic != MAGIC_DM_MESSAGE_RECEIVE && magic != MAGIC_DM_MESSAGE_EDIT_RECEIVE && magic != MAGIC_DM_REQUEST
+        && magic != MAGIC_DM_REQUEST_ACCEPT && magic != MAGIC_DM_REQUEST_REJECT && magic != MAGIC_DM_SESSION_END)
+        return mark;
+
+    const QJsonObject obj = QJsonDocument::fromJson(body).object();
+    const QString idText = obj.value("mailboxId").toString();
+    const QString table = obj.value("mailbox").toString();
+
+    // Decimal and plausible, or the frame is treated as one from no mailbox.
+    static const QRegularExpression decimal(QStringLiteral("\\A[1-9][0-9]{0,17}\\z"));
+    if (!decimal.match(idText).hasMatch()) return mark;
+    if (table == QLatin1String("messages")) mark.table = MailboxTable::Messages;
+    else if (table == QLatin1String("controls")) mark.table = MailboxTable::Controls;
+    else return mark;
+
+    mark.id = idText.toULongLong();
+    return mark;
+}
+
+quint64 SocketManager::holdMailboxFrame() {
+    if (currentMailbox_.id == 0) return 0;
+
+    mailboxAck_[int(currentMailbox_.table)].held.insert(currentMailbox_.id);
+    return currentMailbox_.id | (currentMailbox_.table == MailboxTable::Controls ? (quint64(1) << 63) : 0);
+}
+
+void SocketManager::releaseMailboxFrame(quint64 token) {
+    if (token == 0) return;
+
+    const MailboxTable table = (token >> 63) ? MailboxTable::Controls : MailboxTable::Messages;
+    const quint64 id = token & ~(quint64(1) << 63);
+    if (mailboxAck_[int(table)].held.remove(id)) kickMailboxAck();
+}
+
+void SocketManager::noteMailboxHandled(const MailboxMark& mark) {
+    MailboxAck& a = mailboxAck_[int(mark.table)];
+    if (mark.id > a.handled) a.handled = mark.id;
+}
+
+quint64 SocketManager::mailboxLevel(MailboxTable table) const {
+    const MailboxAck& a = mailboxAck_[int(table)];
+    quint64 level = a.handled;
+    for (quint64 id : a.held)
+        if (id - 1 < level) level = id - 1;
+    return level;
+}
+
+void SocketManager::kickMailboxAck() {
+    constexpr int kMailboxAckMs = 300;
+    if (mailboxAckInFlight_ || !sessionReady) return;
+
+    bool due = false;
+    for (MailboxTable t : { MailboxTable::Messages, MailboxTable::Controls })
+        if (mailboxLevel(t) > mailboxAck_[int(t)].acked) due = true;
+    if (!due) return;
+
+    // At most every kMailboxAckMs, the rest waiting for the one after it.
+    const qint64 since = mailboxAckSince_.isValid() ? mailboxAckSince_.elapsed() : kMailboxAckMs;
+    if (since >= kMailboxAckMs) {
+        sendMailboxAck();
+        return;
+    }
+
+    if (!mailboxAckTimer_) {
+        mailboxAckTimer_ = new QTimer(this);
+        mailboxAckTimer_->setSingleShot(true);
+        connect(mailboxAckTimer_, &QTimer::timeout, this, &SocketManager::kickMailboxAck);
+    }
+    if (!mailboxAckTimer_->isActive()) mailboxAckTimer_->start(int(kMailboxAckMs - since));
+}
+
+void SocketManager::sendMailboxAck() {
+    const quint64 messages = mailboxLevel(MailboxTable::Messages);
+    const quint64 controls = mailboxLevel(MailboxTable::Controls);
+    const quint64 generation = connectionGeneration_;
+    mailboxAckInFlight_ = true;
+
+    // Told only once what the handled frames changed is on disk: a row the
+    // server has deleted is not sent again, and a ratchet step, or a message,
+    // still in memory when the app ends would be lost with it. The session
+    // files go first, then the histories, each on the thread that writes them.
+    DmSessionStore::whenDurable(this, [this, generation, messages, controls](bool sessionsOk) {
+        DmHistoryStore::whenDurable(this, [this, generation, messages, controls, sessionsOk](bool historyOk) {
+            // The connection it was for has gone: its rows stay, and come again at the next sign-in.
+            if (generation != connectionGeneration_) return;
+            mailboxAckInFlight_ = false;
+
+            // Nothing is told of what could not be written: it is handled again from the server's copy next time.
+            if (!sessionsOk || !historyOk) {
+                qWarning() << "Not acknowledging the mailbox: what it held could not be written";
+                return;
+            }
+
+            QJsonObject ack;
+            if (messages > mailboxAck_[int(MailboxTable::Messages)].acked) ack["messages"] = QString::number(messages);
+            if (controls > mailboxAck_[int(MailboxTable::Controls)].acked) ack["controls"] = QString::number(controls);
+            if (!ack.isEmpty() && sendRequest(MAGIC_DM_MAILBOX_ACK, ack)) {
+                mailboxAck_[int(MailboxTable::Messages)].acked = std::max(mailboxAck_[int(MailboxTable::Messages)].acked, messages);
+                mailboxAck_[int(MailboxTable::Controls)].acked = std::max(mailboxAck_[int(MailboxTable::Controls)].acked, controls);
+                mailboxAckSince_.restart();
+            }
+
+            // More came while this waited.
+            kickMailboxAck();
+        });
+    });
+}
+
+void SocketManager::resetMailboxAck() {
+    mailboxAck_[0] = MailboxAck();
+    mailboxAck_[1] = MailboxAck();
+    currentMailbox_ = MailboxMark();
+    mailboxAckInFlight_ = false;
+    mailboxAckSince_.invalidate();
+    if (mailboxAckTimer_) mailboxAckTimer_->stop();
 }
 
 bool SocketManager::isConnected() const {

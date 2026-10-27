@@ -74,7 +74,7 @@ namespace synapsys::controller {
          * @brief Sets the channel incoming messages are filtered against.
          * @param id The channel's identifier.
          */
-        void setCurrentChannelId(const QString& id) { currentChannelId = id; detached_ = false; held_.clear(); }
+        void setCurrentChannelId(const QString& id) { currentChannelId = id; detached_ = false; held_.clear(); heldGap_ = false; }
 
         /**
          * @brief Whether the open channel shows a stretch of the past rather than its newest messages.
@@ -83,13 +83,35 @@ namespace synapsys::controller {
          * messages it does not follow, and handed over with takeHeld() once
          * the view has caught up.
          */
-        void setDetached(bool detached) { detached_ = detached; if (!detached) held_.clear(); }
+        void setDetached(bool detached) { detached_ = detached; if (!detached) { held_.clear(); heldGap_ = false; } }
 
         /** @return Whether the open channel shows a stretch of the past. */
         bool isDetached() const { return detached_; }
 
-        /** @return What arrived live while detached, in order, and forgets it. */
-        QVector<Message> takeHeld() { QVector<Message> out; out.swap(held_); return out; }
+        /**
+         * @return What arrived live while detached, in order, and forgets it.
+         * @param gap Set to whether the oldest of it was dropped for room (see kMaxHeld): then it does
+         *            not follow what is loaded, and the present is to be loaded again instead.
+         */
+        QVector<Message> takeHeld(bool* gap = nullptr) {
+            if (gap) *gap = heldGap_;
+            heldGap_ = false;
+            QVector<Message> out;
+            out.swap(held_);
+            return out;
+        }
+
+        /**
+         * @brief Most rows the open channel keeps loaded while its view follows the newest message.
+         *
+         * A channel left open for days would otherwise hold, and lay out,
+         * every message it ever saw. Older ones are paged in again as
+         * they are scrolled to.
+         */
+        static constexpr int kMaxLoadedRows = 2000;
+
+        /** @brief How many rows are left when the cap is reached, so it is not met again by the next message. */
+        static constexpr int kTrimmedRows = 1900;
 
         /**
          * @brief Whether this login has to choose a password before anything else.
@@ -1288,8 +1310,17 @@ namespace synapsys::controller {
          */
         void noteForHistoryCache(quint32 magic, const QJsonObject& obj);
 
-        /** @brief What arrived live for the open channel while detached. */
+        /** @brief What arrived live for the open channel while detached; at most kMaxHeld. */
         QVector<Message> held_;
+
+        /** @brief Most kept in held_: a view left in the past for long does not hold the present in memory. */
+        static constexpr int kMaxHeld = 500;
+
+        /** @brief Whether held_ lost its oldest messages to kMaxHeld. */
+        bool heldGap_ = false;
+
+        /** @brief Drops the oldest rows once the open channel holds more than kMaxLoadedRows and its view follows the newest. */
+        void trimLoadedRows();
 
         /** @brief Per-channel obfuscation keys, received at login. */
         QHash<QString, uint32_t> channelKeys;

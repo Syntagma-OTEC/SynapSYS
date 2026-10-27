@@ -20,8 +20,6 @@
 #include <QPixmap>
 #include <QVector>
 
-#include <optional>
-
 class PictureMovie;
 class QTimer;
 
@@ -57,11 +55,16 @@ namespace synapsys::utils {
         /** @return The emoji only, or the stickers only, oldest first. */
         QVector<Expression> ofKind(Kind kind) const;
 
-        /** @return The one with @p id, if the server has it. */
-        std::optional<Expression> byId(quint64 id) const;
+        /**
+         * @return The one with @p id, if the server has it, else nullptr.
+         *
+         * Looked up in a hash, as it is asked for per chip per paint; the
+         * pointer holds until the list changes.
+         */
+        const Expression* byId(quint64 id) const;
 
-        /** @return The emoji called @p name, without regard to case. */
-        std::optional<Expression> emojiNamed(const QString& name) const;
+        /** @return The emoji called @p name, without regard to case, else nullptr; valid as byId(). */
+        const Expression* emojiNamed(const QString& name) const;
 
         /**
          * @brief What is typed, with each :name: of the server's emoji as the token that names it by id.
@@ -121,7 +124,12 @@ namespace synapsys::utils {
         QImage frameOf(const Expression& e);
         void sweep();
 
+        /** @brief Builds the two lookups from all_; after every change to it. */
+        void reindex();
+
         QVector<Expression> all_;
+        QHash<quint64, int> indexById_;      ///< Into all_.
+        QHash<QString, int> emojiByName_;    ///< Lower-cased name to the first emoji of it, into all_.
         QHash<QString, QImage> stills_;  ///< By hash.
         QHash<QString, Movie> movies_;   ///< By hash.
         QHash<QString, QPixmap> scaled_; ///< By hash|edge|ratio|frame.

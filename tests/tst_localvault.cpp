@@ -116,6 +116,7 @@ private slots:
 
     void thePasswordCheckOpensAndChangesNothing();
     void appLockSettingsAreKeptPerAccount();
+    void theAppLockWaitsLongerAfterEachWrongPassword();
 
 private:
     static void wipeAccountFiles();
@@ -763,6 +764,26 @@ void TestLocalVault::appLockSettingsAreKeptPerAccount() {
 
     appLock::forget(kAccount);
     QVERIFY(!appLock::enabled(kAccount));
+}
+
+void TestLocalVault::theAppLockWaitsLongerAfterEachWrongPassword() {
+    namespace appLock = synapsys::utils::appLock;
+
+    // A few tries cost nothing; then the wait starts at 5 seconds and doubles.
+    for (int wrong = 0; wrong <= appLock::kFreeTries; ++wrong) QCOMPARE(appLock::waitSeconds(wrong), 0);
+    QCOMPARE(appLock::waitSeconds(appLock::kFreeTries + 1), 5);
+    QCOMPARE(appLock::waitSeconds(appLock::kFreeTries + 2), 10);
+    QCOMPARE(appLock::waitSeconds(appLock::kFreeTries + 3), 20);
+
+    // Never past the ceiling, however many, and no overflow for absurd counts.
+    QCOMPARE(appLock::waitSeconds(appLock::kFreeTries + 20), appLock::kMaxWaitSeconds);
+    QCOMPARE(appLock::waitSeconds(1000000), appLock::kMaxWaitSeconds);
+    QCOMPARE(appLock::waitSeconds(-5), 0);
+    int last = 0;
+    for (int wrong = 0; wrong < 200; ++wrong) {
+        QVERIFY(appLock::waitSeconds(wrong) >= last);
+        last = appLock::waitSeconds(wrong);
+    }
 }
 
 QTEST_APPLESS_MAIN(TestLocalVault)

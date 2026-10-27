@@ -1,6 +1,7 @@
 #include "ServerBadge.h"
 
 #include "src/theme/ThemeColors.h"
+#include "src/utils/ImagePrep.h"
 
 #include <QFont>
 #include <QImage>
@@ -10,6 +11,11 @@
 #include <algorithm>
 
 namespace synapsys::ui {
+
+namespace {
+    /** @brief The largest a server's icon is decoded at: well above any badge's pixels at any ratio. */
+    constexpr int kIconDecodeEdge = 512;
+}
 
 QString serverInitials(const QString& name) {
     const QStringList words = name.simplified().split(QLatin1Char(' '), Qt::SkipEmptyParts);
@@ -36,8 +42,13 @@ QPixmap serverBadge(const QString& name, const QString& iconBase64, int size, qr
     p.setClipPath(shape);
 
     // The server's own picture when it decodes; its initials on the accent otherwise.
+    // Read as every picture a peer chose is: the type its bytes say, within the
+    // limits received images have, and decoded no larger than a badge needs.
     QImage picture;
-    if (!iconBase64.isEmpty()) picture.loadFromData(QByteArray::fromBase64(iconBase64.toLatin1()));
+    if (!iconBase64.isEmpty()) {
+        const QByteArray bytes = QByteArray::fromBase64(iconBase64.toLatin1());
+        picture = synapsys::utils::ImagePrep::decode(bytes, synapsys::utils::ImagePrep::sniff(bytes), QSize(kIconDecodeEdge, kIconDecodeEdge));
+    }
     if (!picture.isNull()) {
         p.drawImage(QRectF(0, 0, size, size), picture);
         return out;

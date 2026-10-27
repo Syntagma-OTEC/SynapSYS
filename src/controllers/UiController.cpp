@@ -950,6 +950,13 @@ void UiController::onMessageContextMenu(UiMessageView* view, const QPoint& pos) 
     QList<QAction*> dangerous;
 
     if (index.isValid()) {
+        // The menu runs its own event loop, and the list changes under it: a
+        // row number may name another message when an action fires. A
+        // persistent index follows its message, and goes invalid with it
+        // or with a reset, which the handlers take as nothing to act on.
+        const QPersistentModelIndex held(index);
+        const QString heldId = index.data(UiMessageModel::MessageIdRole).toString();
+
         bool isOwn    = index.data(UiMessageModel::UsernameRole).toString() == currentUsername_;
         // Other people's messages go only where the server lets this account manage them;
         // a post, where it may manage its kind of content.
@@ -974,14 +981,14 @@ void UiController::onMessageContextMenu(UiMessageView* view, const QPoint& pos) 
         if (!deleted && !divider && list->composer && list->composer->isEnabled() && list->composer->isVisible())
             menu.addAction(menuIcon(u"reply"),
                 QCoreApplication::translate("UiController", "contextAction.replyMessage.text"),
-                [=]{ emit replyMessageRequested(index); }
+                [=]{ emit replyMessageRequested(QModelIndex(held)); }
             );
 
         if (!deleted && !divider) {
             const QPoint at = view->viewport()->mapToGlobal(pos);
             menu.addAction(menuIcon(u"react"),
                 QCoreApplication::translate("UiController", "contextAction.addReaction.text"),
-                [=]{ emit reactionPickerRequested(index, QRect(at, QSize(1, 1))); }
+                [=]{ emit reactionPickerRequested(QModelIndex(held), QRect(at, QSize(1, 1))); }
             );
         }
 
@@ -996,13 +1003,13 @@ void UiController::onMessageContextMenu(UiMessageView* view, const QPoint& pos) 
             else if (session_ && session_->canIn(channel, model::SendMessages)
                      && model::holdsMessages(session_->channelType(channel)))
                 menu.addAction(menuIcon(u"thread"), QCoreApplication::translate("UiController", "contextAction.createThread.text"),
-                               [=]{ emit threadCreateRequested(index); });
+                               [=]{ emit threadCreateRequested(QModelIndex(held)); });
         }
 
         // Passed on somewhere else, or kept to read again; a pin's notice is neither.
         if (!deleted && !divider && !notice && !event && mayForward_ && mayForward_(index))
             menu.addAction(menuIcon(u"fwd"), QCoreApplication::translate("UiController", "contextAction.forwardMessage.text"),
-                           [=]{ emit forwardMessageRequested(index); });
+                           [=]{ emit forwardMessageRequested(QModelIndex(held)); });
 
         if (!deleted && !divider && !notice && !event && synapsys::network::SavedMessages::instance().isOpen()) {
             const bool saved = synapsys::network::SavedMessages::instance().containsMessage(
@@ -1011,7 +1018,7 @@ void UiController::onMessageContextMenu(UiMessageView* view, const QPoint& pos) 
                 synapsys::ui::withHint(QCoreApplication::translate("UiController", saved ? "contextAction.unsaveMessage.text"
                                                                                          : "contextAction.saveMessage.text"),
                                        QCoreApplication::translate("UiController", "contextAction.saveMessage.hint")),
-                [=]{ emit saveMessageRequested(index); });
+                [=]{ emit saveMessageRequested(QModelIndex(held)); });
         }
 
         // Both people in a conversation may pin; in a channel, those it allows. A
@@ -1022,7 +1029,7 @@ void UiController::onMessageContextMenu(UiMessageView* view, const QPoint& pos) 
             menu.addAction(menuIcon(u"pin"),
                 QCoreApplication::translate("UiController", pinned ? "contextAction.unpinMessage.text"
                                                                    : "contextAction.pinMessage.text"),
-                [=]{ emit pinMessageRequested(index.data(UiMessageModel::MessageIdRole).toString(), !pinned); }
+                [=]{ emit pinMessageRequested(heldId, !pinned); }
             );
         }
 
@@ -1034,23 +1041,23 @@ void UiController::onMessageContextMenu(UiMessageView* view, const QPoint& pos) 
         if (!deleted && !divider && isOwn && card.isEmpty() && !post && !forward)
             menu.addAction(menuIcon(u"edit"),
                 QCoreApplication::translate("UiController", "contextAction.editMessage.text"),
-                [=]{ emit editMessageRequested(index); }
+                [=]{ emit editMessageRequested(QModelIndex(held)); }
             );
 
         // A post is changed in the dialog it was written in.
         if (!deleted && isOwn && post)
             menu.addAction(menuIcon(u"edit"), QCoreApplication::translate("UiController", "contextAction.editPost.text"),
-                           [=]{ emit postEditRequested(index); });
+                           [=]{ emit postEditRequested(QModelIndex(held)); });
 
         if (!card.isEmpty() && (isOwn || manages)) {
             const bool poll = card["kind"].toString() == synapsys::model::cards::kPoll;
             if (poll == false)
                 menu.addAction(menuIcon(u"list"), QCoreApplication::translate("UiController", "contextAction.formAnswers.text"),
-                               [=]{ emit cardAnswersRequested(index); });
+                               [=]{ emit cardAnswersRequested(QModelIndex(held)); });
             if (!synapsys::model::cards::isClosed(card["state"].toObject(), QDateTime::currentDateTimeUtc()))
                 menu.addAction(menuIcon(u"close"), QCoreApplication::translate("UiController", poll ? "contextAction.closePoll.text"
                                                                                                     : "contextAction.closeForm.text"),
-                               [=]{ emit cardCloseRequested(index); });
+                               [=]{ emit cardCloseRequested(QModelIndex(held)); });
         }
 
         // On a reaction's chip, those who manage a channel's messages may take
@@ -1122,7 +1129,7 @@ void UiController::onMessageContextMenu(UiMessageView* view, const QPoint& pos) 
         if (!deleted && !event && (isOwn || manages))
             dangerous << synapsys::ui::Menu::markDanger(menu.addAction(
                 QCoreApplication::translate("UiController", "contextAction.deleteMessage.text"),
-                [=]{ emit deleteMessageRequested(index); }), u"del");
+                [=]{ emit deleteMessageRequested(QModelIndex(held)); }), u"del");
     }
 
     const bool manages = session_ && session_->canIn(channel, model::ManageMessages);

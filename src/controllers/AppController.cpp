@@ -621,7 +621,7 @@ void AppController::connectSignals() {
     // fetched by hash like avatars and kept the same way.
     auto& expressions = synapsys::utils::ExpressionCatalog::instance();
     MessageDocument::setCustomEmoji({
-        [](quint64 id) { return synapsys::utils::ExpressionCatalog::instance().byId(id).has_value(); },
+        [](quint64 id) { return synapsys::utils::ExpressionCatalog::instance().byId(id) != nullptr; },
         [](quint64 id, int edge, qreal ratio) { return synapsys::utils::ExpressionCatalog::instance().picture(id, edge, ratio); },
     });
     connect(messageController, &MessageController::expressionsReceived, &expressions, &synapsys::utils::ExpressionCatalog::setAll);
@@ -836,6 +836,8 @@ void AppController::eraseAccountHere(const QString& accountId, quint64 userId, c
     // read positions, what the settings file holds for it, and the
     // remembered sign-in. Files saved elsewhere are the user's and stay.
     // The login goes on from here as a first one on a new device.
+    // Nothing still waiting to be written may bring a file of it back.
+    synapsys::network::DmHistoryStore::closeAll();
     synapsys::network::LocalVault::eraseAccount(accountId);
 
     // And what every account here shares, which held this one's too: the

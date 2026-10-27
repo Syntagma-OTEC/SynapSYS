@@ -212,6 +212,9 @@ void DmIdentityController::onPasswordChangeSubmitted(const QString& oldSecret, c
 void DmIdentityController::onProfileUpdateSucceeded() {
     // updateSuccessful also fires for username and avatar changes, which have
     // nothing to re-wrap: only the answer to a password change still waiting.
+    // The answer names no request, so it is the password's only because
+    // nothing else is out: the settings page lets one save run at a time and
+    // the forced change sends nothing else.
     if (!passwordChangePending_) return;
 
     passwordAnswer_ = PasswordAnswer::Accepted;

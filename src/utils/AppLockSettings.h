@@ -20,6 +20,27 @@ namespace synapsys::utils::appLock {
     /** @brief The idle time a lock just turned on starts with. */
     inline constexpr int kDefaultIdleMinutes = 5;
 
+    /** @brief Wrong passwords the lock page takes before it makes the next try wait. */
+    inline constexpr int kFreeTries = 3;
+
+    /** @brief The longest wait between two tries, in seconds. */
+    inline constexpr int kMaxWaitSeconds = 15 * 60;
+
+    /**
+     * @brief How long the next try has to wait after some wrong passwords in a row.
+     * @param wrongTries Wrong passwords since the last right one.
+     * @return 0 up to kFreeTries, then 5 seconds, doubling with each wrong one, at most kMaxWaitSeconds.
+     */
+    inline int waitSeconds(int wrongTries) {
+        if (wrongTries <= kFreeTries) return 0;
+
+        // Past the point where doubling reaches the ceiling, so the shift stays small.
+        const int doublings = wrongTries - kFreeTries - 1;
+        if (doublings >= 10) return kMaxWaitSeconds;
+        const int seconds = 5 << doublings;
+        return seconds > kMaxWaitSeconds ? kMaxWaitSeconds : seconds;
+    }
+
     /**
      * @brief Whether the lock is on for an account.
      * @param accountId The account.

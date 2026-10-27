@@ -9,6 +9,7 @@
 #include "src/utils/TextSanitize.h"
 #include "src/utils/UsernamePolicy.h"
 #include "src/ui/components/models/UiMessageModel.h"
+#include "src/ui/components/views/UiMessageView.h"
 #include "src/model/ThreadFromServer.h"
 #include <QJsonArray>
 #include <QRegularExpression>
@@ -243,8 +244,22 @@ void MessageController::displayChatMessage(const Message& msg) {
 
     Message displayMsg = decryptForDisplay(msg);
     messageModel->addMessage(displayMsg);
+    trimLoadedRows();
     QModelIndex lastIndex = messageModel->index(messageModel->rowCount() - 1, 0);
     listMessages->scrollTo(lastIndex);
+}
+
+void MessageController::trimLoadedRows() {
+    if (messageModel->rowCount() <= kMaxLoadedRows) return;
+
+    // Only while the view sits at the newest message: someone reading further up keeps what is there.
+    auto* view = qobject_cast<UiMessageView*>(listMessages);
+    if (!view || !view->followsNewest()) return;
+
+    messageModel->trimToNewest(kTrimmedRows);
+
+    // What is above is not known to be the start any more.
+    view->historyStartUnknown();
 }
 
 void MessageController::displayChatHistory(const QString& channelId, const QVector<Message>& messages) {
@@ -596,6 +611,10 @@ void MessageController::handleChatMessage(const QJsonObject& obj) {
         if (shown && detached_) {
             // Shown once the view has caught up with the present, not under the past.
             held_.append(msg);
+            if (held_.size() > kMaxHeld) {
+                held_.removeFirst();
+                heldGap_ = true;
+            }
         } else if (shown) {
             emit chatMessageReceived(msg);
         }

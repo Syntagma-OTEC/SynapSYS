@@ -162,6 +162,14 @@ namespace synapsys::test {
         }
 
     public:
+        /**
+         * @brief Whether mailbox rows are acknowledged as they arrive, as the app does.
+         *
+         * On by default, so rows do not pile up for the test accounts from one
+         * case to the next; off for a case about what is not acknowledged.
+         */
+        void setMailboxAcks(bool on) { mailboxAcks_ = on; }
+
         /** @brief Encrypts and sends one request. */
         void send(quint32 magic, const QJsonObject& payload) {
             const QByteArray plain = QJsonDocument(payload).toJson(QJsonDocument::Compact);
@@ -384,6 +392,7 @@ namespace synapsys::test {
             rx_.append(socket_.readAll());
 
             bool gotAny = false;
+            quint64 messagesRow = 0, controlsRow = 0;
             network::SecureRequest req;
             int offset = 0, consumed = 0;
             while (network::SecureRequest::deserializeAt(rx_, offset, req, consumed)) {
@@ -401,10 +410,22 @@ namespace synapsys::test {
                     // that will not decrypt is itself worth failing a test on.
                 }
                 foldRoster(frame);
+                if (const quint64 row = frame.payload.value("mailboxId").toString().toULongLong(); row != 0) {
+                    quint64& highest = frame.payload.value("mailbox").toString() == QLatin1String("controls") ? controlsRow : messagesRow;
+                    highest = qMax(highest, row);
+                }
                 received_.append(frame);
                 gotAny = true;
             }
             if (offset > 0) rx_.remove(0, offset);
+
+            // One acknowledgement for all a read brought, as the app coalesces them.
+            if (mailboxAcks_ && (messagesRow != 0 || controlsRow != 0)) {
+                QJsonObject ack;
+                if (messagesRow != 0) ack["messages"] = QString::number(messagesRow);
+                if (controlsRow != 0) ack["controls"] = QString::number(controlsRow);
+                socket_.write(layer_.sealFrame(MAGIC_DM_MAILBOX_ACK, 0, QJsonDocument(ack).toJson(QJsonDocument::Compact)));
+            }
             return gotAny;
         }
 
@@ -423,6 +444,7 @@ namespace synapsys::test {
         QByteArray rx_;
         QByteArray lastSent_;
         QVector<Frame> received_;
+        bool       mailboxAcks_ = true;
     };
 
 }

@@ -2,6 +2,7 @@
 
 #include "src/ui/Icons.h"
 #include "src/ui/PlainText.h"
+#include "src/ui/SecretWipe.h"
 #include "src/ui/components/dialogs/OwnCodeDialog.h"
 #include "src/utils/ApoptosisCode.h"
 
@@ -140,7 +141,10 @@ ApoptosisStep::ApoptosisStep(QWidget* parent) : QFrame(parent) {
     connect(finish_, &QPushButton::clicked, this, [this] {
         if (!finish_->isEnabled()) return;
         const QString password = own_ ? ownPassword_ : (askPassword_ ? password_->text() : QString());
-        emit finished(code_, own_, password);
+
+        // Handed on as copies of their own: what is kept past this step must
+        // survive clearCode() overwriting the buffers held here.
+        emit finished(QString(code_.constData(), code_.size()), own_, QString(password.constData(), password.size()));
     });
 
     retranslate();
@@ -170,14 +174,12 @@ void ApoptosisStep::clearCode() {
     QClipboard* clipboard = QApplication::clipboard();
     if (!code_.isEmpty() && clipboard->text() == code_) clipboard->clear();
 
-    // Overwritten before they go: as far as Qt lets a string be, never left as they were.
-    for (QString* secret : { &code_, &ownPassword_ }) {
-        secret->fill(QChar(u' '));
-        secret->clear();
-    }
-    own_ = false;
+    // The widgets first, so nothing on screen still holds the text; then the
+    // buffers themselves are overwritten, not a copy of them.
     codeBox_->clear();
     password_->clear();
+    for (QString* secret : { &code_, &ownPassword_ }) synapsys::ui::wipeInPlace(*secret);
+    own_ = false;
     written_->setChecked(false);
     error_->hide();
 }
@@ -205,14 +207,17 @@ void ApoptosisStep::chooseOwn() {
     // The generated one is never used now: forgotten, and off the clipboard.
     QClipboard* clipboard = QApplication::clipboard();
     if (!own_ && clipboard->text() == code_) clipboard->clear();
-    code_.fill(QChar(u' '));
-    ownPassword_.fill(QChar(u' '));
-    code_ = dialog.code();
-    ownPassword_ = dialog.password();
+    // Copies of their own, so wiping them later reaches no one else's buffer.
+    const QString chosenCode = dialog.code();
+    const QString chosenPassword = dialog.password();
+    codeBox_->setText(tr("label.ownChosen"));
+    synapsys::ui::wipeInPlace(code_);
+    synapsys::ui::wipeInPlace(ownPassword_);
+    code_ = QString(chosenCode.constData(), chosenCode.size());
+    ownPassword_ = QString(chosenPassword.constData(), chosenPassword.size());
     own_ = true;
 
     // Never shown: whoever chose it knows it.
-    codeBox_->setText(tr("label.ownChosen"));
     copy_->setEnabled(false);
     passwordLabel_->hide();
     password_->hide();

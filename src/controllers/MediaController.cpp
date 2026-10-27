@@ -10,6 +10,7 @@
 #include "src/model/Media.h"
 #include "src/model/Role.h"
 #include "src/model/Thread.h"
+#include "src/network/BlockedUsers.h"
 #include "src/network/LinkPreviewFetcher.h"
 #include "src/network/SecureProtocol.h"
 #include "src/network/SocketManager.h"
@@ -113,6 +114,9 @@ void MediaController::connectSignals() {
         fetcher_->cancel();
         if (page_) page_->mediaView()->clear();
     });
+
+    // Whose uploads show follows who is blocked.
+    connect(&network::BlockedUsers::instance(), &network::BlockedUsers::changed, this, [this] { refreshView(); });
 
     // The bar: "Upload", and "Add link" beside it.
     connect(bar->actionButton(), &QPushButton::clicked, this, [this, bar] {
@@ -395,7 +399,15 @@ MediaView::Item MediaController::itemFrom(const model::Message& sealed) const {
     MediaView::Item item;
     item.id = sealed.id();
     item.title = words.title.isEmpty() ? text("label.mediaUntitled") : words.title;
-    item.reactions = sealed.reactions();
+
+    // What someone blocked reacted with is not counted.
+    const auto& blocks = network::BlockedUsers::instance();
+    for (model::Reaction r : sealed.reactions()) {
+        r.users.erase(std::remove_if(r.users.begin(), r.users.end(),
+                                     [&blocks](quint64 id) { return blocks.contains(QString::number(id)); }),
+                      r.users.end());
+        if (!r.users.isEmpty()) item.reactions.append(r);
+    }
     item.threadId = sealed.threadId();
     item.comments = comments_.value(sealed.id());
 
@@ -446,7 +458,9 @@ void MediaController::refreshView() {
     QVector<MediaView::Item> items;
     items.reserve(order_.size());
     for (const QString& id : std::as_const(order_))
-        if (const auto it = sealed_.constFind(id); it != sealed_.constEnd()) items.append(itemFrom(*it));
+        if (const auto it = sealed_.constFind(id);
+            it != sealed_.constEnd() && !network::BlockedUsers::instance().contains(QString::number(it->userId())))
+            items.append(itemFrom(*it));
 
     MediaView* view = page_->mediaView();
     view->setItems(items, more_);

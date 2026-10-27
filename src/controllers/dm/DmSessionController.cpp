@@ -1,6 +1,8 @@
 #include "DmSessionController.h"
 
 #include <QDebug>
+#include <QPointer>
+#include <QScopeGuard>
 #include <QStandardItem>
 #include <sodium.h>
 
@@ -11,7 +13,9 @@
 #include "src/network/DmPeerIdentityStore.h"
 #include "src/ui/components/dialogs/SafetyNumberDialog.h"
 #include "src/ui/pages/Overlay.h"
+#include "src/network/DmHistoryStore.h"
 #include "src/network/DmSessionStore.h"
+#include "src/controllers/AppLockController.h"
 #include "src/controllers/MessageController.h"
 #include "src/controllers/UiController.h"
 #include "src/controllers/dm/IDmKeyStore.h"
@@ -66,6 +70,10 @@ void DmSessionController::restoreConversations() {
 
         emit conversationUpsertRequested(peer, shownNameForUserId(peer), DmConversationsModel::SessionState::Active, ephemeral);
         refreshVerifiedBadge(peer);
+
+        // Read ahead on another thread, so the first message or the first
+        // open of a long history is not read, unsealed and parsed here.
+        network::DmHistoryStore::prefetch(session_->dmAccountId(), peer, session_->dmMasterKey());
     }
 }
 
@@ -137,17 +145,9 @@ void DmSessionController::refreshVerifiedBadge(const QString& userId) {
 }
 
 QString DmSessionController::usernameForUserId(const QString& userId) const {
-    auto* model = uiController_->getUsersTreeModel();
-    for (int cat = 0; cat < model->rowCount(); ++cat) {
-        QStandardItem* category = model->item(cat);
-        for (int row = 0; row < category->rowCount(); ++row) {
-            QStandardItem* userItem = category->child(row);
-            if (userItem->data(UsersTreeModel::UserIdRole).toString() == userId)
-                return userItem->data(UsersTreeModel::UsernameRole).toString();
-        }
-    }
-
-    return userId;
+    // The roster keeps its members by id: a lookup, not a walk over every row.
+    const QString name = uiController_->getUsersTreeModel()->usernameOf(userId.toULongLong());
+    return name.isEmpty() ? userId : name;
 }
 
 QString DmSessionController::shownNameForUserId(const QString& userId) const {
@@ -340,9 +340,37 @@ void DmSessionController::onDmRequestReceived(
         return;
     }
 
-    pendingIncomingDmRequests_[fromUserId] = { ephemeralPublicKey, spkKeyId, hasOpk, opkKeyId, ephemeral };
-    const QString accountId = session_->dmAccountId();
+    // The same request again (the server sends what was not acknowledged once
+    // more, after a drop): the one already held or answered is not asked
+    // about twice. Its frame is still held, if the first one is.
+    if (const auto held = pendingIncomingDmRequests_.find(fromUserId);
+        held != pendingIncomingDmRequests_.end() && held->ephemeralPublicKey == ephemeralPublicKey) {
+        const quint64 again = socketManager_->holdMailboxFrame();
+        if (again != 0) {
+            socketManager_->releaseMailboxFrame(held->mailboxToken == again ? 0 : held->mailboxToken);
+            held->mailboxToken = again;
+        }
+        qInfo() << "DM request from" << fromUserId << "came again while held; not asked twice";
+        return;
+    }
+    if (answeredRequests_.contains(ephemeralPublicKey)) {
+        qInfo() << "DM request from" << fromUserId << "came again after it was answered; dropped";
+        return;
+    }
 
+    // One from the same person that this one replaces is dealt with: its frame is let go.
+    finishRequest(fromUserId);
+
+    // Not acknowledged to the server until it is answered: a request lost to a crash while it waits is lost for good.
+    PendingIncomingDmRequest pending = { ephemeralPublicKey, spkKeyId, hasOpk, opkKeyId, ephemeral, false };
+    pending.mailboxToken = socketManager_->holdMailboxFrame();
+    pendingIncomingDmRequests_[fromUserId] = pending;
+    askAboutRequest(fromUserId, ephemeralPublicKey, session_->dmAccountId());
+}
+
+void DmSessionController::askAboutRequest(const QString& fromUserId, const QByteArray& ephemeralPublicKey,
+                                          const QString& accountId)
+{
     // Answered later than asked: the answer is for this request, on this
     // account, or for nothing. The login may have ended meanwhile, or a
     // newer request from the same person taken this one's place; that one
@@ -355,6 +383,29 @@ void DmSessionController::onDmRequestReceived(
         return false;
     };
 
+    // Held while the lock is up, and asked when it closes. Still pending then
+    // is checked above, so a login that ended meanwhile asks nothing.
+    auto waitForUnlock = [&]() {
+        if (!stillPending()) return;
+        pendingIncomingDmRequests_[fromUserId].waitingForUnlock = true;
+
+        QPointer<DmSessionController> self(this);
+        AppLockController::whenUnlocked(this, [self, fromUserId, ephemeralPublicKey, accountId] {
+            if (!self) return;
+            const auto held = self->pendingIncomingDmRequests_.constFind(fromUserId);
+            if (held == self->pendingIncomingDmRequests_.constEnd() || !held->waitingForUnlock
+                || held->ephemeralPublicKey != ephemeralPublicKey) return;
+            self->pendingIncomingDmRequests_[fromUserId].waitingForUnlock = false;
+            self->askAboutRequest(fromUserId, ephemeralPublicKey, accountId);
+        });
+    };
+
+    if (AppLockController::isLocked()) {
+        qInfo() << "DM request from" << fromUserId << "held until the app lock is closed";
+        waitForUnlock();
+        return;
+    }
+
     QString displayName = usernameForUserId(fromUserId);
 
     // One conversation per person. Accepting a request while one is live
@@ -365,21 +416,33 @@ void DmSessionController::onDmRequestReceived(
         const bool replace = prompts_->confirm(
             QCoreApplication::translate("DmSessionController", "messageBox.dmRequestReplacesSession.title"),
             QCoreApplication::translate("DmSessionController", "messageBox.dmRequestReplacesSession.body").arg(displayName));
+
+        // Closed by the lock coming up, not answered.
+        if (AppLockController::isLocked()) {
+            waitForUnlock();
+            return;
+        }
+
         if (!stillPending()) return;
         if (!replace) {
-            pendingIncomingDmRequests_.remove(fromUserId);
+            finishRequest(fromUserId);
             socketManager_->sendDmRequestReject(fromUserId);
             return;
         }
     }
 
     const bool accepted = prompts_->askAcceptDmRequest(displayName);
+    if (AppLockController::isLocked()) {
+        waitForUnlock();
+        return;
+    }
+
     if (!stillPending()) return;
 
     if (accepted) {
         socketManager_->requestDmIdentity(fromUserId);
     } else {
-        pendingIncomingDmRequests_.remove(fromUserId);
+        finishRequest(fromUserId);
         socketManager_->sendDmRequestReject(fromUserId);
     }
 }
@@ -393,7 +456,7 @@ void DmSessionController::onDmIdentityReceived(
     QByteArray serverKey = socketManager_->currentServerIdentityKey();
     if (serverKey.isEmpty()) {
         qWarning() << "No pinned server key, refusing identity response for" << userId;
-        pendingIncomingDmRequests_.remove(userId);
+        finishRequest(userId);
         return;
     }
 
@@ -404,7 +467,7 @@ void DmSessionController::onDmIdentityReceived(
             reinterpret_cast<const unsigned char*>(serverKey.constData())
         ) != 0) {
         qWarning() << "Server signature invalid on identity response for" << userId;
-        pendingIncomingDmRequests_.remove(userId);
+        finishRequest(userId);
         return;
     }
 
@@ -413,7 +476,7 @@ void DmSessionController::onDmIdentityReceived(
     if (!trustPeerIdentity(userId, dhPublicKey, signPublicKey)) {
         // Only if it is still the one this was for.
         if (pendingIncomingDmRequests_.value(userId).ephemeralPublicKey == requestKey)
-            pendingIncomingDmRequests_.remove(userId);
+            finishRequest(userId);
         return;
     }
 
@@ -425,6 +488,10 @@ void DmSessionController::onDmIdentityReceived(
     }
 
     PendingIncomingDmRequest p = pendingIncomingDmRequests_.take(userId);
+
+    // Answered from here on, whichever way it goes: its frame may be acknowledged.
+    rememberAnswered(p.ephemeralPublicKey);
+    const QScopeGuard letGo([this, token = p.mailboxToken] { socketManager_->releaseMailboxFrame(token); });
 
     // Made with a key this device no longer holds: it can never be answered.
     // Said so, to both, rather than left waiting; the server gets this
@@ -493,9 +560,29 @@ void DmSessionController::onDmIdentityReceived(
     }
 }
 
+void DmSessionController::finishRequest(const QString& userId) {
+    const auto it = pendingIncomingDmRequests_.find(userId);
+    if (it == pendingIncomingDmRequests_.end()) return;
+
+    const quint64 token = it->mailboxToken;
+    rememberAnswered(it->ephemeralPublicKey);
+    pendingIncomingDmRequests_.erase(it);
+    socketManager_->releaseMailboxFrame(token);
+}
+
+void DmSessionController::rememberAnswered(const QByteArray& ephemeralPublicKey) {
+    // Bounded; the oldest is forgotten, and a request that old does not come again.
+    constexpr int kRemembered = 256;
+    if (answeredRequests_.contains(ephemeralPublicKey)) return;
+
+    answeredRequests_.insert(ephemeralPublicKey);
+    answeredOrder_.append(ephemeralPublicKey);
+    while (answeredOrder_.size() > kRemembered) answeredRequests_.remove(answeredOrder_.takeFirst());
+}
+
 void DmSessionController::onDmIdentityFailed(const QString& userId, const QString& error) {
     qWarning() << "DM identity fetch failed for" << userId << ":" << error;
-    pendingIncomingDmRequests_.remove(userId);
+    finishRequest(userId);
 }
 
 void DmSessionController::onDmRequestAccepted(const QString& fromUserId) {

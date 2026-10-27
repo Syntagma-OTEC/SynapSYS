@@ -2,6 +2,7 @@
 
 #include "src/network/SocketManager.h"
 #include "src/ui/PlainText.h"
+#include "src/ui/SecretWipe.h"
 #include "src/utils/ApoptosisCode.h"
 #include "src/utils/PasswordPolicy.h"
 
@@ -124,8 +125,8 @@ CodePasswordDialog::~CodePasswordDialog() {
     // Off the clipboard too, if it is still there.
     QClipboard* clipboard = QApplication::clipboard();
     if (!code_.isEmpty() && clipboard->text() == code_) clipboard->clear();
-    code_.fill(QChar(u' '));
     password_->clear();
+    synapsys::ui::wipeInPlace(code_);
 }
 
 void CodePasswordDialog::submit() {
@@ -137,6 +138,9 @@ void CodePasswordDialog::submit() {
     confirm_->setEnabled(false);
     error_->hide();
 
-    if (change_ == Change::NewCode) socketManager_.sendApoptosisSet(password_->text(), code_, false);
+    // A copy of its own: the derivation may still run when this dialog goes
+    // and overwrites its code.
+    if (change_ == Change::NewCode)
+        socketManager_.sendApoptosisSet(password_->text(), QString(code_.constData(), code_.size()), false);
     else socketManager_.sendApoptosisRemove(password_->text());
 }

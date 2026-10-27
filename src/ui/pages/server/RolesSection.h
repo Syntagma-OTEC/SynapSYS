@@ -35,6 +35,7 @@ class QLineEdit;
 class QListWidget;
 class QPushButton;
 class QScrollArea;
+class QTimer;
 class QToolButton;
 class ToggleSwitch;
 
@@ -112,6 +113,9 @@ private:
 
     /** @brief How many members hold each role, by id; @everyone's is everyone. */
     QHash<quint64, int> memberCounts_;
+
+    /** @brief Counts once for a burst of roster changes; see setMembers(). */
+    QTimer* recountTimer_ = nullptr;
 
     /** @brief The role being edited, by id; 0 for none. */
     quint64 selectedId_ = 0;
