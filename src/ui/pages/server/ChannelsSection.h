@@ -145,9 +145,6 @@ protected:
     /** @brief Takes in a tree that changed while the page was not on screen. */
     void showEvent(QShowEvent* event) override;
 
-    /** @brief Keeps the editor's cards no wider than a settings column as the editor grows. */
-    bool eventFilter(QObject* watched, QEvent* event) override;
-
 private:
     /**
      * @struct Operation

@@ -44,9 +44,6 @@ namespace {
     constexpr int kTreeCardWidth = 260;
     constexpr int kTreeCardMaxWidth = 320;
 
-    /** @brief How wide the editor's cards grow, as wide as a settings column. */
-    constexpr int kEditorMaxWidth = 760;
-
     /** @brief The longest name the server takes for a category or channel. */
     constexpr int kMaxName = 100;
 
@@ -191,9 +188,8 @@ void ChannelsSection::buildTreeCard() {
 void ChannelsSection::buildEditor() {
     using synapsys::ui::SettingsCard;
 
-    // The rest of the width; what it shows no wider than a settings column, against the tree. See eventFilter().
+    // The rest of the section's column, which is held to two thirds of the page.
     ui->body->setStretchFactor(ui->itemPane, 1);
-    ui->itemPane->installEventFilter(this);
 
     // The title row: a channel's kind, the name, and the tabs as one switch on the right.
     itemGlyph_ = new QLabel(ui->itemPane);
@@ -503,13 +499,6 @@ ChannelsSection::ChannelsSection(QStandardItemModel *sourceModelPtr, synapsys::s
     }
 
     onCurrentChanged({}, {});
-}
-
-bool ChannelsSection::eventFilter(QObject* watched, QEvent* event) {
-    // Room the editor does not use is left empty on its right.
-    if (watched == ui->itemPane && event->type() == QEvent::Resize)
-        ui->itemPaneLayout->setContentsMargins(0, 0, std::max(0, ui->itemPane->width() - kEditorMaxWidth), 0);
-    return QWidget::eventFilter(watched, event);
 }
 
 void ChannelsSection::showEvent(QShowEvent* event) {
@@ -1533,8 +1522,13 @@ QByteArray ChannelsSection::buildBatchUpdatePayload() const {
         ordered.push_back(placed);
     }
 
-    for (const auto &op : operations)
-        if (op.type != Operation::Type::CreateCategory && op.type != Operation::Type::CreateChannel) ordered.push_back(op);
+    // Deletes wait until the layout is in: a channel moved out of a category
+    // that is deleted must be somewhere else by then, or it goes with it.
+    std::vector<Operation> deletes;
+    for (const auto &op : operations) {
+        if (op.type == Operation::Type::DeleteCategory || op.type == Operation::Type::DeleteChannel) deletes.push_back(op);
+        else if (op.type != Operation::Type::CreateCategory && op.type != Operation::Type::CreateChannel) ordered.push_back(op);
+    }
 
     const auto toJson = [](const Operation& op) {
         QJsonObject obj;
@@ -1592,7 +1586,7 @@ QByteArray ChannelsSection::buildBatchUpdatePayload() const {
 
     // The order, once anything was moved: every category and its channels as
     // they stand, made ones by the ids they were made under. Before any
-    // permission changes, so the server checks the moves against the sets the
+    // delete and any permission changes, so the server checks the moves against the sets the
     // user saw them in; a moved channel listed under "sync" follows where it went.
     if (layoutChanged_) {
         QJsonArray layout;
@@ -1608,6 +1602,8 @@ QByteArray ChannelsSection::buildBatchUpdatePayload() const {
         if (!sync.isEmpty()) op["sync"] = QJsonArray::fromStringList(sync);
         opsArray.append(op);
     }
+
+    for (const auto &op : deletes) opsArray.append(toJson(op));
 
     for (const auto &op : permissionOps()) opsArray.append(toJson(op));
 

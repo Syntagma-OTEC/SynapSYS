@@ -640,6 +640,14 @@ Nicht mehr speichern?</translation>
             <source>label.pinnedByPeer</source>
             <translation>%1 hat eine Nachricht angeheftet.</translation>
         </message>
+        <message>
+            <source>messageBox.dmHistoryUnreadable.title</source>
+            <translation>Gespeicherter Verlauf nicht lesbar</translation>
+        </message>
+        <message>
+            <source>messageBox.dmHistoryUnreadable.body</source>
+            <translation>Der gespeicherte Verlauf deiner Unterhaltung mit %1 konnte nicht gelesen werden. Neue Nachrichten von dieser Person werden bis zur Abmeldung angezeigt und nicht gespeichert.</translation>
+        </message>
     </context>
     <context>
         <name>DmSessionController</name>
@@ -889,7 +897,7 @@ Es ist ein anderes Konto, mit eigenen Schlüsseln. Fahre nur fort, wenn du weiß
         </message>
         <message>
             <source>label.introPrivacy</source>
-            <translation>Wer dich erreichen kann, und wen du blockiert hast.</translation>
+            <translation>Wer dich erreichen kann, und was mit deinen Daten geschieht, wenn du zur Anmeldung gezwungen wirst.</translation>
         </message>
         <message>
             <source>label.introDisplay</source>
@@ -1297,6 +1305,18 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
             <source>label.tabNotifications</source>
             <translation>Benachrichtigungen</translation>
         </message>
+        <message>
+            <source>label.apoptosisSetTitle</source>
+            <translation>Apoptosis-Code gespeichert</translation>
+        </message>
+        <message>
+            <source>label.apoptosisSetBody</source>
+            <translation>Dein neuer Apoptosis-Code ist festgelegt. Der alte funktioniert nicht mehr.</translation>
+        </message>
+        <message>
+            <source>label.apoptosisFailedTitle</source>
+            <translation>Apoptosis-Code nicht gespeichert</translation>
+        </message>
     </context>
     <context>
         <name>EmojiPicker</name>
@@ -1536,6 +1556,18 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         <message>
             <source>tooltip.showServers</source>
             <translation>Server</translation>
+        </message>
+        <message>
+            <source>label.codesArmed</source>
+            <translation>&lt;b&gt;Apoptosis ist auf diesem Server scharf geschaltet.&lt;/b&gt;</translation>
+        </message>
+        <message>
+            <source>label.codesOff</source>
+            <translation>Apoptosis-Codes sind auf diesem Server ausgeschaltet. Dein Konto bekommt trotzdem einen; er wirkt erst, wenn der Eigentümer sie einschaltet.</translation>
+        </message>
+        <message>
+            <source>link.whatThisMeans</source>
+            <translation>Was das bedeutet</translation>
         </message>
     </context>
     <context>
@@ -2218,6 +2250,18 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
             <source>messageBox.tooManyInvites.error</source>
             <translation>Es warten bereits 200 unbenutzte Einladungen. Widerrufe einige, bevor du neue erstellst.</translation>
         </message>
+        <message>
+            <source>messageBox.codeIsPassword.error</source>
+            <translation>Dein Apoptosis-Code darf nicht dein Passwort sein.</translation>
+        </message>
+        <message>
+            <source>messageBox.passwordIsCode.error</source>
+            <translation>Dein Passwort darf nicht dein Apoptosis-Code sein.</translation>
+        </message>
+        <message>
+            <source>messageBox.nothingToRemove.error</source>
+            <translation>Es gibt keine zusätzliche Anmeldung zum Entfernen.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -2453,6 +2497,10 @@ Annehmen?</translation>
         <message>
             <source>label.confirmPasswordInput</source>
             <translation>Passwort bestätigen</translation>
+        </message>
+        <message>
+            <source>label.registerOnStep</source>
+            <translation>Ein neues Konto auf %1 · Schritt %2 von %3</translation>
         </message>
     </context>
     <context>
@@ -4632,6 +4680,18 @@ In deiner E-Mail-App öffnen?</translation>
             <source>label.navReflexes</source>
             <translation>Reflexe</translation>
         </message>
+        <message>
+            <source>label.serverSettingsSubtitle</source>
+            <translation>Servereinstellungen</translation>
+        </message>
+        <message>
+            <source>label.navSecurity</source>
+            <translation>Sicherheit</translation>
+        </message>
+        <message>
+            <source>label.introSecurity</source>
+            <translation>Die Apoptosis-Codes des Servers und wie seine Daten gespeichert werden. Nur der Eigentümer sieht diese Seite.</translation>
+        </message>
     </context>
     <context>
         <name>ServerHeader</name>
@@ -5747,6 +5807,10 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>label.signingIn</source>
             <translation>Anmeldung läuft …</translation>
+        </message>
+        <message>
+            <source>label.creatingAccountDetail</source>
+            <translation>Deine Schlüssel und Wiederherstellungsdaten werden erstellt. Das dauert ein paar Sekunden.</translation>
         </message>
     </context>
     <context>
@@ -13902,6 +13966,10 @@ Erreicht unter %2</translation>
             <source>hint.shiftEsc</source>
             <translation>Umschalt+Esc</translation>
         </message>
+        <message>
+            <source>menu.aboutServer</source>
+            <translation>Über diesen Server</translation>
+        </message>
     </context>
     <context>
         <name>ShortcutsSheet</name>
@@ -14127,6 +14195,118 @@ Erreicht unter %2</translation>
         <message>
             <source>button.unblock</source>
             <translation>Entblocken</translation>
+        </message>
+        <message>
+            <source>label.groupApoptosis</source>
+            <translation>Apoptosis-Code</translation>
+        </message>
+        <message>
+            <source>label.groupApoptosisHint</source>
+            <translation>ein zweites Passwort, das löscht statt zu öffnen</translation>
+        </message>
+        <message>
+            <source>chip.armed</source>
+            <translation>Scharf</translation>
+        </message>
+        <message>
+            <source>chip.notArmed</source>
+            <translation>Nicht scharf</translation>
+        </message>
+        <message>
+            <source>label.apoptosisHere</source>
+            <translation>Auf diesem Server</translation>
+        </message>
+        <message>
+            <source>label.apoptosisArmedHint</source>
+            <translation>Scharf geschaltet. Bei der Anmeldung eingegeben, löscht dein Code dein Konto hier und die Kopie auf diesem Gerät. Nachrichten, die schon auf den Geräten anderer sind, bleiben dort.</translation>
+        </message>
+        <message>
+            <source>label.apoptosisOffHint</source>
+            <translation>Nicht scharf geschaltet. Dein Code wirkt auf diesem Server erst, wenn der Eigentümer Apoptosis-Codes einschaltet.</translation>
+        </message>
+        <message>
+            <source>label.ownCode</source>
+            <translation>Dein eigener Code</translation>
+        </message>
+        <message>
+            <source>label.ownCodeHint</source>
+            <translation>Empfohlen. Einen selbst gewählten Code tippst du unter Druck leichter aus dem Gedächtnis. Er darf weder dein Passwort sein noch ihm ähneln.</translation>
+        </message>
+        <message>
+            <source>button.chooseOwnCode</source>
+            <translation>Wählen…</translation>
+        </message>
+        <message>
+            <source>label.generatedCode</source>
+            <translation>Generierter Code</translation>
+        </message>
+        <message>
+            <source>label.generatedCodeHint</source>
+            <translation>Ein neuer zufälliger Code, einmal angezeigt. Dein bisheriger Code funktioniert dann nicht mehr.</translation>
+        </message>
+        <message>
+            <source>button.newCode</source>
+            <translation>Neuen Code erhalten</translation>
+        </message>
+        <message>
+            <source>label.extraSignIn</source>
+            <translation>Zusätzliche Anmeldung durch einen benutzten Code</translation>
+        </message>
+        <message>
+            <source>label.extraSignInHint</source>
+            <translation>Dein Code wurde am %1 benutzt. Er meldet dich weiterhin bei diesem Konto an, löscht aber nichts.</translation>
+        </message>
+        <message>
+            <source>button.removeExtra</source>
+            <translation>Entfernen</translation>
+        </message>
+        <message>
+            <source>label.apoptosisAdvice</source>
+            <translation>&lt;b&gt;Dringend empfohlen: wähle deinen eigenen Code.&lt;/b&gt; Einen selbst ausgedachten tippst du unter Druck viel leichter aus dem Gedächtnis. Halte ihn deinem Passwort unähnlich. Du verwendest noch den bei der Registrierung generierten.</translation>
+        </message>
+        <message>
+            <source>label.groupAppLock</source>
+            <translation>App-Sperre</translation>
+        </message>
+        <message>
+            <source>label.groupAppLockHint</source>
+            <translation>damit eine gespeicherte Anmeldung trotzdem nach deinem Passwort fragt</translation>
+        </message>
+        <message>
+            <source>label.lockApp</source>
+            <translation>SynapSYS sperren</translation>
+        </message>
+        <message>
+            <source>label.lockAppHint</source>
+            <translation>Fragt beim Start der App und nach der Leerlaufzeit nach deinem Passwort. Nur auf diesem Gerät.</translation>
+        </message>
+        <message>
+            <source>label.lockAfter</source>
+            <translation>Sperren nach</translation>
+        </message>
+        <message>
+            <source>label.lockAfterHint</source>
+            <translation>Aus, 1, 5, 15 oder 60 Minuten ohne Eingabe. Beim Start der App sperrt sie sofort.</translation>
+        </message>
+        <message>
+            <source>label.lockAfterOff</source>
+            <translation>Aus</translation>
+        </message>
+        <message>
+            <source>label.lockAfter1</source>
+            <translation>1 Minute ohne Eingabe</translation>
+        </message>
+        <message>
+            <source>label.lockAfter5</source>
+            <translation>5 Minuten ohne Eingabe</translation>
+        </message>
+        <message>
+            <source>label.lockAfter15</source>
+            <translation>15 Minuten ohne Eingabe</translation>
+        </message>
+        <message>
+            <source>label.lockAfter60</source>
+            <translation>60 Minuten ohne Eingabe</translation>
         </message>
     </context>
     <context>
@@ -14700,6 +14880,383 @@ Erreicht unter %2</translation>
         <message>
             <source>button.saveChanges</source>
             <translation>Änderungen speichern</translation>
+        </message>
+    </context>
+    <context>
+        <name>RecoveryStep</name>
+        <message>
+            <source>label.title</source>
+            <translation>Deine Wiederherstellungsdaten</translation>
+        </message>
+        <message>
+            <source>label.step</source>
+            <translation>Schritt %1 von %2 · nur jetzt angezeigt</translation>
+        </message>
+        <message>
+            <source>label.ownerStep</source>
+            <translation>Einrichtung als Eigentümer · Schritt %1 von %2 · nur jetzt angezeigt</translation>
+        </message>
+        <message>
+            <source>label.warning</source>
+            <translation>&lt;b&gt;Speichere sie jetzt. Sie werden nie wieder angezeigt.&lt;/b&gt; Der Server hat sie nie; er speichert nur, womit er sie prüft.</translation>
+        </message>
+        <message>
+            <source>label.accountId</source>
+            <translation>KONTO-ID</translation>
+        </message>
+        <message>
+            <source>button.copy</source>
+            <translation>Kopieren</translation>
+        </message>
+        <message>
+            <source>label.codesHeading</source>
+            <translation>BACKUP-CODES</translation>
+        </message>
+        <message>
+            <source>label.codesInfo</source>
+            <translation>Acht Codes für die alltägliche Wiederherstellung. Jeder funktioniert einmal.</translation>
+        </message>
+        <message>
+            <source>label.phraseHeading</source>
+            <translation>WIEDERHERSTELLUNGSPHRASE</translation>
+        </message>
+        <message>
+            <source>label.phraseInfo</source>
+            <translation>Zehn Wörter, für den Fall, dass alle Backup-Codes aufgebraucht sind. Schreib sie auf und bewahre sie offline auf. Eine Wiederherstellung damit behält das Konto, aber nicht deine Direktnachrichten.</translation>
+        </message>
+        <message>
+            <source>button.save</source>
+            <translation>Als .txt speichern</translation>
+        </message>
+        <message>
+            <source>label.saved</source>
+            <translation>Ich habe alles gespeichert</translation>
+        </message>
+        <message>
+            <source>button.next</source>
+            <translation>Weiter</translation>
+        </message>
+    </context>
+    <context>
+        <name>AboutServerDialog</name>
+        <message>
+            <source>label.title</source>
+            <translation>Über diesen Server</translation>
+        </message>
+        <message>
+            <source>label.members</source>
+            <translation>%1 Mitglieder</translation>
+        </message>
+        <message>
+            <source>label.apoptosisHeading</source>
+            <translation>APOPTOSIS</translation>
+        </message>
+        <message>
+            <source>label.codes</source>
+            <translation>Apoptosis-Codes</translation>
+        </message>
+        <message>
+            <source>label.codesArmed</source>
+            <translation>Scharf geschaltet. Jedes Mitglied hat einen Code, der, bei der Anmeldung eingegeben, sein Konto und die Kopie auf seinem Gerät löscht.</translation>
+        </message>
+        <message>
+            <source>label.second</source>
+            <translation>Second Apoptosis</translation>
+        </message>
+        <message>
+            <source>label.secondArmed</source>
+            <translation>Scharf geschaltet. Der Eigentümer kann den ganzen Server mit allen Konten und Nachrichten mit einem einzigen Code löschen.</translation>
+        </message>
+        <message>
+            <source>label.unreached</source>
+            <translation>Was kein Code erreicht</translation>
+        </message>
+        <message>
+            <source>label.unreachedHint</source>
+            <translation>Nachrichten, die schon auf den Geräten anderer angekommen sind, und Kopien, die sie gespeichert haben.</translation>
+        </message>
+        <message>
+            <source>label.off</source>
+            <translation>Auf diesem Server ausgeschaltet</translation>
+        </message>
+        <message>
+            <source>label.offHint</source>
+            <translation>Jedes Konto hat seinen Code, aber keiner wirkt, bis der Eigentümer sie einschaltet.</translation>
+        </message>
+        <message>
+            <source>label.unknown</source>
+            <translation>Noch nicht bekannt</translation>
+        </message>
+        <message>
+            <source>label.unknownHint</source>
+            <translation>Dieser Server wurde noch nicht erreicht, seit die App danach fragen kann. Bei der nächsten Verbindung wird gefragt.</translation>
+        </message>
+        <message>
+            <source>chip.armed</source>
+            <translation>Scharf</translation>
+        </message>
+        <message>
+            <source>chip.off</source>
+            <translation>Aus</translation>
+        </message>
+        <message>
+            <source>button.close</source>
+            <translation>Schließen</translation>
+        </message>
+    </context>
+    <context>
+        <name>ApoptosisStep</name>
+        <message>
+            <source>label.title</source>
+            <translation>Dein Apoptosis-Code</translation>
+        </message>
+        <message>
+            <source>label.oneMoreTitle</source>
+            <translation>Noch ein Schritt: dein Apoptosis-Code</translation>
+        </message>
+        <message>
+            <source>label.step</source>
+            <translation>Schritt %1 von %2 · nur jetzt angezeigt</translation>
+        </message>
+        <message>
+            <source>label.ownerStep</source>
+            <translation>Einrichtung als Eigentümer · Schritt %1 von %2 · nur jetzt angezeigt</translation>
+        </message>
+        <message>
+            <source>label.explain</source>
+            <translation>Wenn dich jemand zwingt, dich anzumelden, gib diesen Code dort ein, wo dein Passwort hingehört. SynapSYS löscht dann dein Konto auf diesem Server und alles auf diesem Gerät und öffnet sich, als hättest du dich normal angemeldet. Danach meldet der Code dich bei dem leeren Konto an.</translation>
+        </message>
+        <message>
+            <source>label.advice</source>
+            <translation>&lt;b&gt;Dringend empfohlen: wähle deinen eigenen Code.&lt;/b&gt; Einen selbst ausgedachten tippst du unter Druck viel leichter aus dem Gedächtnis. Halte ihn deinem Passwort unähnlich.</translation>
+        </message>
+        <message>
+            <source>button.useOwn</source>
+            <translation>Eigenen Code verwenden…</translation>
+        </message>
+        <message>
+            <source>button.copy</source>
+            <translation>Kopieren</translation>
+        </message>
+        <message>
+            <source>label.notArmed</source>
+            <translation>Auf diesem Server noch nicht scharf geschaltet. Der Code wirkt erst, wenn der Eigentümer Apoptosis-Codes einschaltet. Bewahre ihn trotzdem auf.</translation>
+        </message>
+        <message>
+            <source>label.password</source>
+            <translation>DEIN PASSWORT</translation>
+        </message>
+        <message>
+            <source>label.written</source>
+            <translation>Ich habe ihn aufgeschrieben oder einen eigenen gewählt</translation>
+        </message>
+        <message>
+            <source>button.finish</source>
+            <translation>Fertig</translation>
+        </message>
+        <message>
+            <source>label.ownChosen</source>
+            <translation>Dein eigener Code ist bereit</translation>
+        </message>
+        <message>
+            <source>label.connectionEnded</source>
+            <translation>Die Verbindung wurde getrennt, bevor der Server antwortete. Versuche es erneut, sobald sie wieder steht.</translation>
+        </message>
+    </context>
+    <context>
+        <name>OwnCodeDialog</name>
+        <message>
+            <source>label.title</source>
+            <translation>Eigenen Apoptosis-Code verwenden</translation>
+        </message>
+        <message>
+            <source>label.intro</source>
+            <translation>Wähle etwas, das du unter Stress tippen kannst und das niemand für dein Passwort halten würde. Dein bisheriger Code funktioniert nach dem Speichern nicht mehr.</translation>
+        </message>
+        <message>
+            <source>label.password</source>
+            <translation>Aktuelles Passwort</translation>
+        </message>
+        <message>
+            <source>label.code</source>
+            <translation>Neuer Code</translation>
+        </message>
+        <message>
+            <source>label.confirm</source>
+            <translation>Neuen Code bestätigen</translation>
+        </message>
+        <message>
+            <source>label.ruleRules</source>
+            <translation>Erfüllt die Passwortregeln</translation>
+        </message>
+        <message>
+            <source>label.ruleNotPassword</source>
+            <translation>Ist nicht dein Passwort</translation>
+        </message>
+        <message>
+            <source>label.ruleFarEnough</source>
+            <translation>Mindestens %1 Änderungen von deinem Passwort entfernt</translation>
+        </message>
+        <message>
+            <source>label.ruleNotOther</source>
+            <translation>Ist nicht dein anderer Code</translation>
+        </message>
+        <message>
+            <source>label.ruleMatch</source>
+            <translation>Beide Codes stimmen überein</translation>
+        </message>
+        <message>
+            <source>button.cancel</source>
+            <translation>Abbrechen</translation>
+        </message>
+        <message>
+            <source>button.save</source>
+            <translation>Code speichern</translation>
+        </message>
+    </context>
+    <context>
+        <name>CodePasswordDialog</name>
+        <message>
+            <source>label.newCodeTitle</source>
+            <translation>Neuen Code erhalten</translation>
+        </message>
+        <message>
+            <source>label.newCodeIntro</source>
+            <translation>Ein neuer zufälliger Code, nur jetzt angezeigt. Sobald du mit deinem Passwort bestätigst, ersetzt er deinen bisherigen Code, der dann nicht mehr funktioniert.</translation>
+        </message>
+        <message>
+            <source>label.removeExtraTitle</source>
+            <translation>Zusätzliche Anmeldung entfernen</translation>
+        </message>
+        <message>
+            <source>label.removeExtraIntro</source>
+            <translation>Dein benutzter Code meldet dich nicht mehr bei diesem Konto an. Bis du einen neuen Code festlegst, fragt SynapSYS bei deiner nächsten Anmeldung danach.</translation>
+        </message>
+        <message>
+            <source>button.copy</source>
+            <translation>Kopieren</translation>
+        </message>
+        <message>
+            <source>label.password</source>
+            <translation>Passwort</translation>
+        </message>
+        <message>
+            <source>button.cancel</source>
+            <translation>Abbrechen</translation>
+        </message>
+        <message>
+            <source>button.useThisCode</source>
+            <translation>Diesen Code verwenden</translation>
+        </message>
+        <message>
+            <source>button.removeExtra</source>
+            <translation>Entfernen</translation>
+        </message>
+        <message>
+            <source>label.connectionEnded</source>
+            <translation>Die Verbindung wurde getrennt, bevor der Server antwortete. Versuche es erneut, sobald sie wieder steht.</translation>
+        </message>
+    </context>
+    <context>
+        <name>LockPage</name>
+        <message>
+            <source>label.welcomeBack</source>
+            <translation>Willkommen zurück</translation>
+        </message>
+        <message>
+            <source>label.accountOn</source>
+            <translation>@%1 auf %2</translation>
+        </message>
+        <message>
+            <source>label.password</source>
+            <translation>Passwort</translation>
+        </message>
+        <message>
+            <source>button.unlock</source>
+            <translation>Entsperren</translation>
+        </message>
+        <message>
+            <source>button.signOutInstead</source>
+            <translation>Stattdessen abmelden</translation>
+        </message>
+        <message>
+            <source>label.wrongPassword</source>
+            <translation>Falsches Passwort. Hast du es auf einem anderen Gerät geändert, melde dich stattdessen ab und mit dem neuen wieder an.</translation>
+        </message>
+        <message>
+            <source>label.lockedOut</source>
+            <translation>Zu viele falsche Passwörter. Versuche es in %1 s erneut.</translation>
+        </message>
+    </context>
+    <context>
+        <name>SecuritySection</name>
+        <message>
+            <source>label.codesHeading</source>
+            <translation>Apoptosis-Codes</translation>
+        </message>
+        <message>
+            <source>label.codesNote</source>
+            <translation>in der Einstellungsdatei des Servers festgelegt, nie von hier</translation>
+        </message>
+        <message>
+            <source>label.status</source>
+            <translation>Status</translation>
+        </message>
+        <message>
+            <source>label.statusOff</source>
+            <translation>Aus. Jedes Konto hat seinen Code, aber keiner bewirkt etwas. Zum Scharfschalten: SYNAPSYS_APOPTOSIS=on in der .env, dann neu starten.</translation>
+        </message>
+        <message>
+            <source>label.statusArmed</source>
+            <translation>Scharf geschaltet. Der Code eines Mitglieds löscht, bei der Anmeldung eingegeben, sein Konto und die Kopie auf seinem Gerät. Zum Abschalten: SYNAPSYS_APOPTOSIS=off in der .env, dann neu starten.</translation>
+        </message>
+        <message>
+            <source>chip.armed</source>
+            <translation>Scharf</translation>
+        </message>
+        <message>
+            <source>chip.off</source>
+            <translation>Aus</translation>
+        </message>
+        <message>
+            <source>label.told</source>
+            <translation>Mitglieder erfahren es</translation>
+        </message>
+        <message>
+            <source>label.toldHint</source>
+            <translation>Solange die Codes scharf sind: auf dem Registrierungsbildschirm und unter „Über diesen Server“.</translation>
+        </message>
+        <message>
+            <source>label.unreached</source>
+            <translation>Was kein Code erreicht</translation>
+        </message>
+        <message>
+            <source>label.unreachedHint</source>
+            <translation>Nachrichten, die schon auf den Geräten anderer angekommen sind, und Kopien, die sie gespeichert haben.</translation>
+        </message>
+        <message>
+            <source>label.restHeading</source>
+            <translation>Gespeicherte Daten</translation>
+        </message>
+        <message>
+            <source>label.encrypted</source>
+            <translation>Verschlüsselt</translation>
+        </message>
+        <message>
+            <source>label.encryptedHint</source>
+            <translation>Nachrichten, Dateien und Profile werden mit dem Serverschlüssel verschlüsselt gespeichert. Der Schlüssel öffnet sich mit der Server-Passphrase, die bei jedem Start an der Konsole eingegeben wird.</translation>
+        </message>
+        <message>
+            <source>chip.on</source>
+            <translation>An</translation>
+        </message>
+        <message>
+            <source>label.passphrase</source>
+            <translation>Server-Passphrase</translation>
+        </message>
+        <message>
+            <source>label.passphraseHint</source>
+            <translation>Wird an der Konsole mit /passphrase geändert. Der Server kann nicht von selbst neu starten: Nach einem Absturz oder Neustart wartet er darauf.</translation>
         </message>
     </context>
 </TS>

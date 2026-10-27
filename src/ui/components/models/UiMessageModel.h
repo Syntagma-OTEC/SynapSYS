@@ -429,6 +429,18 @@ public:
     void appendMessages(const QList<Message>& messages);
 
     /**
+     * @brief Drops the oldest rows so that @p keep remain.
+     *
+     * For a channel left open while it fills, which would otherwise hold
+     * every message it ever saw. A "new messages" line whose row goes is
+     * left as one above what is loaded; replies whose parent went are
+     * looked up again, as the parents of any reply not loaded are.
+     *
+     * @param keep How many of the newest rows to keep; at least 1.
+     */
+    void trimToNewest(int keep);
+
+    /**
      * @brief Draws the "new messages" line above one message: the first that arrived unread.
      *
      * Kept by id, so a page of older history loading above it leaves it

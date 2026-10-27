@@ -15,6 +15,11 @@
 #include "src/ui/pages/OwnerWelcomePage.h"
 #include "src/ui/pages/PageStack.h"
 #include "src/ui/pages/RecoveryDetailsPage.h"
+#include "src/ui/pages/OwnerSetupPage.h"
+#include "src/ui/pages/ApoptosisCodePage.h"
+#include "src/ui/components/dialogs/AboutServerDialog.h"
+#include "src/ui/components/elements/Sidebar/ServerHeader.h"
+#include "src/network/ServerAddress.h"
 #include "src/ui/components/elements/NoticeBar/NoticeBar.h"
 #include "src/ui/pages/ServerSettingsPage.h"
 #include "src/ui/pages/UserSettingsPage.h"
@@ -22,6 +27,8 @@
 #include "src/ui/components/elements/Markdown/MessageDocument.h"
 #include "src/utils/AttachmentFiles.h"
 #include "src/utils/AttachmentImages.h"
+#include "src/utils/AppPaths.h"
+#include "src/utils/AvatarStore.h"
 #include "src/network/DmHistoryStore.h"
 #include "src/network/GifFavorites.h"
 #include "src/network/FavouriteChannels.h"
@@ -31,6 +38,7 @@
 #include "src/network/SavedMessages.h"
 #include "src/network/KnownAccounts.h"
 #include "src/network/LocalVault.h"
+#include "src/utils/AppLockSettings.h"
 #include "src/network/ReadStateStore.h"
 #include "src/ui/components/views/DmConversationsView.h"
 #include "src/ui/components/dialogs/VideoPlayerDialog.h"
@@ -41,6 +49,7 @@
 #include "src/ui/pages/Overlay.h"
 
 #include <QCoreApplication>
+#include <QDir>
 #include <QFile>
 #include <QSettings>
 #include "src/network/SecureProtocol.h"
@@ -85,6 +94,8 @@ AppController::AppController(
     serverListController_ = new ServerListController(uiController->loginPage()->form(), socketManager, prompts, mainWindow, this);
     authController_       = new AuthController(uiController->loginPage(), messageController, socketManager, session_,
                                                 serverListController_, prompts, mainWindow, this);
+    appLock_              = new AppLockController(uiController, authController_, socketManager, serverListController_,
+                                                  session_, this);
     channelController_    = new ChannelController(ui, uiController, messageController, socketManager, session_, this);
     typingController_     = new TypingController(ui, messageController, socketManager, session_, this);
     loadingController_    = new LoadingController(uiController, messageController, socketManager, session_, this);
@@ -184,7 +195,20 @@ void AppController::connectSignals() {
     connect(messageController, &MessageController::loginSuccessful, this, [this](const User& user) {
         if (user.mustChangePassword())
             QMetaObject::invokeMethod(this, [this, user] { showForcedPasswordChange(user); }, Qt::QueuedConnection);
+
+        // An account with no Apoptosis Code yet gets one now, once; one that
+        // must choose a password first, once it has.
+        else if (socketManager->apoptosisState().value("state").toString() == QLatin1String("none"))
+            QMetaObject::invokeMethod(this, [this] { showApoptosisCodeStep(); }, Qt::QueuedConnection);
     });
+
+    // A new account's code, from the last step of making it, for its first sign-in.
+    connect(uiController->loginPage(), &LoginPage::apoptosisStepFinished,
+            socketManager, &SocketManager::holdFirstLoginCode);
+
+    // The login came with the account's Apoptosis Code, or the account was
+    // erased from another device: this device's copy goes before any of it opens.
+    connect(socketManager, &SocketManager::accountErasureDue, this, &AppController::eraseAccountHere);
 
     // Which server this is, at the top of the left column: its name and icon
     // as the server list keeps them, the icon again whenever the server sends one.
@@ -192,6 +216,9 @@ void AppController::connectSignals() {
         model::SavedServer server;
         if (serverListController_->serverManager().find(socketManager->connectedServerId(), server))
             uiController->setServerIdentity(server.name.isEmpty() ? server.host : server.name, server.iconBase64);
+
+        // Said by the server at connect, before anyone signs in.
+        uiController->setCodesArmed(socketManager->apoptosisArmed());
     });
     connect(socketManager, &SocketManager::serverIconUpdated, this, [this](const QString& serverId, const QString& iconBase64) {
         model::SavedServer server;
@@ -458,9 +485,17 @@ void AppController::connectSignals() {
     authController_->connectSignals();
     serverListController_->connectSignals();
 
+    // The app lock: its idle time counts from each sign-in, and its "Sign out instead" signs out.
+    appLock_->connectSignals();
+    connect(messageController, &MessageController::loginSuccessful, appLock_, [this](const User& user) { appLock_->startSession(user.accountId()); });
+    connect(appLock_, &AppLockController::signOutRequested, this, &AppController::signOut);
+
     // The login card names the server it signs in to.
     connect(serverListController_, &ServerListController::serverSelected,
             uiController->loginPage(), &LoginPage::setServerName);
+    connect(serverListController_, &ServerListController::codesStateChanged,
+            uiController->loginPage(), &LoginPage::setCodesState);
+    connect(uiController->loginPage(), &LoginPage::aboutServerRequested, this, [this] { showAboutServer(false); });
 
     channelController_->connectSignals();
     typingController_->connectSignals();
@@ -586,7 +621,7 @@ void AppController::connectSignals() {
     // fetched by hash like avatars and kept the same way.
     auto& expressions = synapsys::utils::ExpressionCatalog::instance();
     MessageDocument::setCustomEmoji({
-        [](quint64 id) { return synapsys::utils::ExpressionCatalog::instance().byId(id).has_value(); },
+        [](quint64 id) { return synapsys::utils::ExpressionCatalog::instance().byId(id) != nullptr; },
         [](quint64 id, int edge, qreal ratio) { return synapsys::utils::ExpressionCatalog::instance().picture(id, edge, ratio); },
     });
     connect(messageController, &MessageController::expressionsReceived, &expressions, &synapsys::utils::ExpressionCatalog::setAll);
@@ -597,6 +632,7 @@ void AppController::connectSignals() {
 
     composerController_->connectSignals();
     readingController_->connectSignals(composerController_);
+    connect(readingController_, &ReadingController::aboutServerRequested, this, [this] { showAboutServer(true); });
     notifyController_->connectSignals();
     connect(uiController, &UiController::shortcutsRequested, readingController_, &ReadingController::openShortcuts);
     threadComposer_->connectSignals();
@@ -613,6 +649,7 @@ void AppController::connectSignals() {
 // --- Session teardown, the one operation that has to reach every controller ---
 
 void AppController::disconnectFromServer() {
+    appLock_->endSession();
     composerController_->resetComposerMode();
     threadComposer_->resetComposerMode();
 
@@ -697,6 +734,10 @@ void AppController::onChangeProfileTriggered() {
     connect(page, &UserSettingsPage::disconnectRequested,
             this, &AppController::signOut);
 
+    // The app lock is this device's, for this account.
+    page->privacy()->setAppLock(appLock_->enabled(), appLock_->idleMinutes());
+    connect(page->privacy(), &ui::PrivacySection::appLockChanged, appLock_, &AppLockController::apply);
+
     // The blocked list by the names the member list knows; Unblock goes where every other unblock goes.
     page->privacy()->setLookup([members = QPointer<UsersTreeModel>(uiController->getUsersTreeModel())](quint64 userId) {
         ui::PrivacySection::Person person;
@@ -764,6 +805,7 @@ void AppController::onAccountDeleted() {
 
     // Gone, so its name may be somebody's new account.
     synapsys::network::KnownAccounts::forgetAccount(serverTag, accountId);
+    synapsys::utils::appLock::forget(accountId);
 
     // And what the settings file kept for it on this server: the channel it
     // had open and its event reminders.
@@ -777,6 +819,50 @@ void AppController::onAccountDeleted() {
     authController_->forgetRememberedLoginFor(serverId, account.username());
 
     prompts_->info(text("messageBox.accountDeleted.title"), text("messageBox.accountDeleted.text"));
+}
+
+void AppController::showApoptosisCodeStep() {
+    // Once per sign-in, and only while the account still has none.
+    if (!socketManager->isConnected() || uiController->pages()->find(ApoptosisCodePage::pageKey())) return;
+    if (socketManager->apoptosisState().value("state").toString() != QLatin1String("none")) return;
+
+    uiController->pages()->open(new ApoptosisCodePage(*socketManager, session_->user().username()));
+}
+
+void AppController::eraseAccountHere(const QString& accountId, quint64 userId, const QString& serverTag,
+                                     const QString& username) {
+    // Everything this device keeps for the account, as if it had never been
+    // here: the vault and every store, the DM images and GIF favourites, its
+    // read positions, what the settings file holds for it, and the
+    // remembered sign-in. Files saved elsewhere are the user's and stay.
+    // The login goes on from here as a first one on a new device.
+    // Nothing still waiting to be written may bring a file of it back.
+    synapsys::network::DmHistoryStore::closeAll();
+    synapsys::network::LocalVault::eraseAccount(accountId);
+
+    // And what every account here shares, which held this one's too: the
+    // channel files and pictures seen, files on their way out, members'
+    // pictures, and this server's cached names and pictures. All of it is
+    // fetched again as it is wanted.
+    synapsys::utils::AttachmentImages::instance().clear();
+    synapsys::utils::AttachmentFiles::instance().clear();
+    const QString data = synapsys::utils::appDataDir();
+    for (const QString& sub : { QStringLiteral("/attachments/cache"), QStringLiteral("/attachments/files"),
+                                QStringLiteral("/attachments/outgoing"), QStringLiteral("/attachments/ephemeral") })
+        QDir(data + sub).removeRecursively();
+    synapsys::utils::AvatarStore::instance().eraseAll();
+    QFile::remove(UiMessageModel::profilePictureCachePath(serverTag));
+
+    QSettings settings;
+    if (!serverTag.isEmpty() && userId != 0) {
+        const QString who = serverTag + QLatin1Char('/') + QString::number(userId);
+        settings.remove(QStringLiteral("chat/lastChannel/") + who);
+        settings.remove(QStringLiteral("calendar/reminders/") + who);
+    }
+    settings.remove(QStringLiteral("inbox/seen/") + accountId);
+    synapsys::utils::appLock::forget(accountId);
+
+    authController_->forgetRememberedLoginFor(socketManager->connectedServerId(), username);
 }
 
 void AppController::showForcedPasswordChange(const User& user) {
@@ -794,6 +880,14 @@ void AppController::showForcedPasswordChange(const User& user) {
     // A bootstrapped owner has a server to set up; any other account a
     // console made to change its password has not.
     connect(page, &ForcePasswordPage::passwordSet, this, [this] { ownerWelcomeDue_ = session_->isOwner(); });
+
+    // Its Apoptosis Code is set under the password just chosen: in the
+    // owner's setup, or after the recovery details for anyone else.
+    connect(page, &ForcePasswordPage::passwordSet, this, [this](const QString& newHash) {
+        if (socketManager->apoptosisState().value("state").toString() != QLatin1String("none")) return;
+        socketManager->holdApoptosisCredential(newHash);
+        apoptosisStepDue_ = !session_->isOwner();
+    });
 
     connect(messageController, &MessageController::updateSuccessful,
             page, [page](const User&) { page->onUpdateSucceeded(); });
@@ -817,7 +911,20 @@ void AppController::onRecoveryProvisioned(const QStringList& backupCodes, const 
                                                   : RecoveryDetailsPage::Occasion::NewRecovery;
     recoveryReplacementDue_ = false;
 
-    auto* details = new RecoveryDetailsPage(occasion, accountId, backupCodes, mnemonic);
+    // The owner's first sign-in goes on as a setup: the details as its next step, on the login page's glow.
+    synapsys::ui::Page* details = ownerWelcomeDue_
+        ? static_cast<synapsys::ui::Page*>(new OwnerSetupPage(*socketManager, session_->user().username(),
+                                                              accountId, backupCodes, mnemonic))
+        : new RecoveryDetailsPage(occasion, accountId, backupCodes, mnemonic);
+
+    // A console-made account's code comes after its details.
+    if (apoptosisStepDue_ && !ownerWelcomeDue_) {
+        apoptosisStepDue_ = false;
+        const qint64 account = session_->user().userId();
+        connect(details, &QObject::destroyed, this, [this, account] {
+            if (account != 0 && session_->user().userId() == account) showApoptosisCodeStep();
+        });
+    }
     if (ownerWelcomeDue_) {
         ownerWelcomeDue_ = false;
         // Once they are saved, and only if the session they were for is
@@ -829,6 +936,31 @@ void AppController::onRecoveryProvisioned(const QStringList& backupCodes, const 
     }
 
     uiController->showRecoveryDetails(details);
+}
+
+void AppController::showAboutServer(bool signedIn) {
+    AboutServerDialog::Info info;
+    model::SavedServer saved;
+    if (serverListController_->serverManager().find(serverListController_->selectedServerId(), saved)) {
+        info.name = saved.name;
+        info.iconBase64 = saved.iconBase64;
+        info.address = network::ServerAddress{ saved.host, saved.port }.text();
+        info.codes = saved.apoptosis;
+    }
+
+    // Signed in, what this session was told outranks what was saved before it.
+    if (signedIn) {
+        ServerHeader* header = uiController->chatPage()->serverHeader();
+        info.name = header->name();
+        info.iconBase64 = header->iconBase64();
+        info.motd = header->message();
+        info.members = uiController->getAdminUserModel()->rowCount();
+        info.codes = socketManager->apoptosisArmed() ? 1 : 0;
+    }
+
+    ui::OverlayOptions options;
+    options.scope = signedIn ? ui::Scope::Session : ui::Scope::App;
+    ui::Overlay::open(new AboutServerDialog(info), mainWindow, options);
 }
 
 void AppController::showOwnerWelcome() {

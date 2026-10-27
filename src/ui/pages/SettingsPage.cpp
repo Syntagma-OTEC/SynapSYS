@@ -34,8 +34,17 @@ namespace {
     constexpr int kIntroAbove = 6;
     constexpr int kContentBelow = 24;
 
-    /** @brief How wide a form section's column is at most. */
+    /** @brief Every section's column takes two thirds of the room beside the list... */
+    constexpr int kColumnShareNum = 2;
+    constexpr int kColumnShareDen = 3;
+
+    /** @brief ...but never less than this, nor more than the room when the window is narrower. */
     constexpr int kColumnWidth = 760;
+
+    /** @return How wide a section's column may be in @p room. */
+    int columnWidth(int room) {
+        return std::max(std::min(room, kColumnWidth), room * kColumnShareNum / kColumnShareDen);
+    }
 
     /** @brief The column's share of the room against the stretch beside it: all of it, up to its width. */
     constexpr int kColumnStretch = 1000;
@@ -184,6 +193,7 @@ SettingsPage::SettingsPage(const QString& key, Scope scope, QWidget* parent)
     auto* side = new QWidget;
     side->setObjectName("pageNavSide");
     auto* sideLayout = new QVBoxLayout(side);
+    navSideLayout_ = sideLayout;
     sideLayout->setContentsMargins(0, 0, 0, 0);
     sideLayout->setSpacing(10);
     sideLayout->addWidget(search_);
@@ -215,6 +225,10 @@ SettingsPage::SettingsPage(const QString& key, Scope scope, QWidget* parent)
 
     // Fitted to the sections' own width, which a page opened just now gets only after the page has its size.
     stack_->installEventFilter(this);
+}
+
+void SettingsPage::setNavHeader(QWidget* header) {
+    navSideLayout_->insertWidget(0, header);
 }
 
 int SettingsPage::addHeading(const QString& text, bool title) {
@@ -252,7 +266,7 @@ int SettingsPage::addSection(QWidget* content, const QString& title, const QStri
     holderLayout->setSpacing(0);
 
     // The section's column: its title, the line that says what it is for, then its content.
-    // Against the left; a column held to a width leaves the room to its right empty.
+    // Against the left, two thirds of the room (see columnWidth()); the rest to its right stays empty.
     auto* column = new QWidget(holder);
     column->setObjectName("settingsColumn");
     auto* columnLayout = new QVBoxLayout(column);
@@ -277,6 +291,7 @@ int SettingsPage::addSection(QWidget* content, const QString& title, const QStri
     row->addWidget(column, kColumnStretch);
     row->addStretch(1);
     holderLayout->addLayout(row, 1);
+    column->setMaximumWidth(columnWidth(stack_->width()));
     columns_.append(column);
     sectionHeadings_.append(heading);
     scroll->setWidget(holder);
@@ -355,13 +370,6 @@ void SettingsPage::setSectionIntro(int section, const QString& text) {
 
     intros_[section]->setText(text);
     intros_[section]->setVisible(!text.isEmpty());
-}
-
-void SettingsPage::setSectionColumn(int section) {
-    if (section < 0 || section >= columns_.size()) return;
-
-    // As wide as a line reads well, against the left.
-    columns_[section]->setMaximumWidth(kColumnWidth);
 }
 
 void SettingsPage::retranslateSearch() {
@@ -511,6 +519,9 @@ void SettingsPage::stackWhenNarrow(QBoxLayout* row, int below, int paneHeight) {
 
 void SettingsPage::fitSections() {
     const int room = stack_->width();
+
+    // Every section's column follows the room: two thirds of it, at least a line's width.
+    for (QWidget* column : std::as_const(columns_)) column->setMaximumWidth(columnWidth(room));
 
     // Labels over their fields when a field beside its label would be squeezed.
     const bool wrap = room < kWrapFormsBelow;

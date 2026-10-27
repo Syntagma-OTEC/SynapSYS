@@ -142,7 +142,6 @@ utils::SearchNames SearchController::names() const {
 
 QVector<SearchPanel::Hint> SearchController::hintsFor(const utils::TypedFilter& typed) const {
     QVector<SearchPanel::Hint> hints;
-    const utils::SearchNames n = names();
 
     if (typed.key.isEmpty()) {
         const bool conversation = inConversation();
@@ -171,22 +170,30 @@ QVector<SearchPanel::Hint> SearchController::hintsFor(const utils::TypedFilter& 
     };
 
     if (typed.key == QLatin1String("from") || typed.key == QLatin1String("mentions")) {
-        QVector<QPair<quint64, QString>> members = n.members;
-        std::sort(members.begin(), members.end(), [](const auto& a, const auto& b) {
-            return a.second.compare(b.second, Qt::CaseInsensitive) < 0;
-        });
-        for (const auto& [id, name] : members)
-            if (name.startsWith(typed.value, Qt::CaseInsensitive)) offer(name, QString());
-    } else if (typed.key == QLatin1String("in")) {
-        QVector<QPair<QString, QString>> channels = n.channels;
-        std::sort(channels.begin(), channels.end(), [](const auto& a, const auto& b) {
-            return a.second.compare(b.second, Qt::CaseInsensitive) < 0;
-        });
+        // Those matching the prefix first, then only the few shown put in
+        // order: this runs per keystroke over a roster that may be thousands.
+        QVector<QPair<quint64, QString>> members;
+        for (const auto& member : names().members)
+            if (member.second.startsWith(typed.value, Qt::CaseInsensitive)) members.append(member);
 
+        const auto shown = members.begin() + std::min<qsizetype>(members.size(), kMaxHints);
+        std::partial_sort(members.begin(), shown, members.end(), [](const auto& a, const auto& b) {
+            return a.second.compare(b.second, Qt::CaseInsensitive) < 0;
+        });
+        for (auto it = members.begin(); it != shown; ++it) offer(it->second, QString());
+    } else if (typed.key == QLatin1String("in")) {
         QString wanted = typed.value;
         if (wanted.startsWith(QLatin1Char('#'))) wanted.remove(0, 1);
-        for (const auto& [id, name] : channels)
-            if (name.startsWith(wanted, Qt::CaseInsensitive)) offer(name, QStringLiteral("#"));
+
+        QVector<QPair<QString, QString>> channels;
+        for (const auto& channel : names().channels)
+            if (channel.second.startsWith(wanted, Qt::CaseInsensitive)) channels.append(channel);
+
+        const auto shown = channels.begin() + std::min<qsizetype>(channels.size(), kMaxHints);
+        std::partial_sort(channels.begin(), shown, channels.end(), [](const auto& a, const auto& b) {
+            return a.second.compare(b.second, Qt::CaseInsensitive) < 0;
+        });
+        for (auto it = channels.begin(); it != shown; ++it) offer(it->second, QStringLiteral("#"));
     } else if (typed.key == QLatin1String("has")) {
         const QVector<QPair<QString, const char*>> kinds = {
             { QStringLiteral("link"), "hint.hasLink" }, { QStringLiteral("image"), "hint.hasImage" },
@@ -314,7 +321,7 @@ void SearchController::onAnswer(const QJsonObject& answer) {
     }
 
     if (error == QLatin1String("RATE_LIMITED")) {
-        const int seconds = std::max(1, answer.value("retryAfterSeconds").toInt(5));
+        const int seconds = std::clamp(answer.value("retryAfterSeconds").toInt(5), 1, 60);
         panel_->setMessage(text("label.searchTooFast").arg(seconds));
         retry_->start(seconds * 1000);
         return;

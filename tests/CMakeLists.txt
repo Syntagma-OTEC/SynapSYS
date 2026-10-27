@@ -51,6 +51,7 @@ synapsys_add_test(tst_messagemarkup    ${CMAKE_SOURCE_DIR}/src/utils/MessageMark
 synapsys_add_test(tst_messagebounds)    # header-only
 synapsys_add_test(tst_searchquery     ${CMAKE_SOURCE_DIR}/src/utils/SearchQuery.cpp)
 synapsys_add_test(tst_passwordpolicy  ${CMAKE_SOURCE_DIR}/src/utils/PasswordPolicy.cpp)
+synapsys_add_test(tst_apoptosiscode   ${CMAKE_SOURCE_DIR}/src/utils/ApoptosisCode.cpp ${CMAKE_SOURCE_DIR}/src/utils/PasswordPolicy.cpp)
 synapsys_add_test(tst_templateimport  ${CMAKE_SOURCE_DIR}/src/utils/TemplateImport.cpp)
 synapsys_add_test(tst_templatefetch   ${CMAKE_SOURCE_DIR}/src/network/TemplateFetcher.cpp)
 target_link_libraries(tst_templatefetch PRIVATE Qt6::Network)
@@ -140,6 +141,12 @@ synapsys_add_test(tst_pages
         ${CMAKE_SOURCE_DIR}/src/ui/components/elements/Sidebar/PanelButton.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/login/RegisterForm.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/login/RegisterForm.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/login/RecoveryForm.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/login/RecoveryForm.h
+        # The recovery details as a step of making an account, in the login page.
+        ${CMAKE_SOURCE_DIR}/src/ui/pages/login/RecoveryStep.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/login/RecoveryStep.h
+        # Step 3: the Apoptosis Code, a generated one or the holder's own.
+        ${CMAKE_SOURCE_DIR}/src/ui/pages/login/ApoptosisStep.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/login/ApoptosisStep.h
+        ${CMAKE_SOURCE_DIR}/src/ui/components/dialogs/OwnCodeDialog.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/dialogs/OwnCodeDialog.h
+        ${CMAKE_SOURCE_DIR}/src/utils/ApoptosisCode.cpp ${CMAKE_SOURCE_DIR}/src/utils/ApoptosisCode.h
         ${CMAKE_SOURCE_DIR}/src/ui/components/elements/PasswordChecklist/PasswordChecklist.cpp
         ${CMAKE_SOURCE_DIR}/src/ui/components/elements/PasswordChecklist/PasswordChecklist.h
         ${CMAKE_SOURCE_DIR}/src/utils/PasswordPolicy.cpp ${CMAKE_SOURCE_DIR}/src/utils/PasswordPolicy.h
@@ -268,6 +275,7 @@ synapsys_add_test(tst_dmhistorystore   ${CMAKE_SOURCE_DIR}/src/network/DmHistory
         ${CMAKE_SOURCE_DIR}/src/utils/DmRatchet.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
 synapsys_add_test(tst_localvault       ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp
+        ${CMAKE_SOURCE_DIR}/src/utils/AppLockSettings.cpp
         ${CMAKE_SOURCE_DIR}/src/network/KnownAccounts.cpp
         ${CMAKE_SOURCE_DIR}/src/network/DmIdentityService.cpp
         ${CMAKE_SOURCE_DIR}/src/network/DmSessionStore.cpp
@@ -299,6 +307,10 @@ synapsys_add_test(tst_savedmessages ${CMAKE_SOURCE_DIR}/src/network/SavedMessage
 synapsys_add_test(tst_blockedusers ${CMAKE_SOURCE_DIR}/src/network/BlockedUsers.cpp ${CMAKE_SOURCE_DIR}/src/network/BlockedUsers.h
         ${CMAKE_SOURCE_DIR}/src/network/MemberNotes.cpp ${CMAKE_SOURCE_DIR}/src/network/MemberNotes.h
         ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp
+        ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
+synapsys_add_test(tst_dmsessioncache   ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/DmSessionStore.cpp
+        ${CMAKE_SOURCE_DIR}/src/utils/DmRatchet.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
 synapsys_add_test(tst_dmunreadstore    ${CMAKE_SOURCE_DIR}/src/network/DmUnreadStore.cpp
         ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp

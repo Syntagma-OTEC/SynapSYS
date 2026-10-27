@@ -10,7 +10,9 @@
 #include "src/ui/components/elements/PasswordChecklist/PasswordChecklist.h"
 #include "src/ui/pages/login/LoginFields.h"
 #include "src/ui/components/dialogs/ImageCropDialog.h"
+#include "src/ui/components/dialogs/CodePasswordDialog.h"
 #include "src/ui/components/dialogs/DeleteAccountDialog.h"
+#include "src/ui/components/dialogs/OwnCodeDialog.h"
 #include "src/ui/pages/Overlay.h"
 #include "src/ui/pages/OverlayMessages.h"
 #include "src/session/ClientSession.h"
@@ -28,6 +30,7 @@
 #include "src/i18n/TranslationManager.h"
 
 #include <QApplication>
+#include <memory>
 #include <QClipboard>
 #include <QIcon>
 #include <QPainter>
@@ -161,6 +164,13 @@ UserSettingsPage::UserSettingsPage(const User& user, SocketManager& socketManage
     connect(ui->savePasswordButton, &QPushButton::clicked,
             this, &UserSettingsPage::onSavePasswordButtonClicked);
 
+    // A save whose connection ended gets no answer: not left waiting for one.
+    connect(&socketManager, &SocketManager::connectionEnded, this, [this] {
+        pendingSave_ = PendingSave::None;
+        bannerLater_.clear();
+        updateSaveButtons();
+    });
+
     // Said where it was asked, beside the button: a dialog for every save
     // is one more thing to dismiss.
     auto savedNote = [this](QHBoxLayout* row) {
@@ -220,11 +230,6 @@ UserSettingsPage::UserSettingsPage(const User& user, SocketManager& socketManage
     notificationsSection_ = addSection(notifications_, tr("label.tabNotifications"), QStringLiteral("bell"));
     aboutSection_    = addSection(aboutContent_, tr("label.tabAbout"), QStringLiteral("info"));
 
-    // Every page is one column of cards, as wide as a line reads well, in the middle of the panel.
-    for (int section : { profileSection_, securitySection_, privacySection_, displaySection_,
-                         chatSection_, notificationsSection_, aboutSection_ })
-        setSectionColumn(section);
-
     // The password rules follow the width Security's scroll area has.
     for (QObject* up = ui->securitySection->parent(); up; up = up->parent()) {
         if (auto* area = qobject_cast<QScrollArea*>(up)) {
@@ -236,8 +241,23 @@ UserSettingsPage::UserSettingsPage(const User& user, SocketManager& socketManage
     fitPasswordRules();
 
     // Whether direct messages wait for you while you are away belongs with who can reach you.
-    auto* privacyLayout = qobject_cast<QBoxLayout*>(privacy_->layout());
-    if (privacyLayout) privacyLayout->insertWidget(0, dmCard_);
+    privacy_->insertCard(dmCard_);
+
+    // The account's Apoptosis Code, as the server last said, and the ways to change it.
+    privacy_->setApoptosis(socketManager.apoptosisState(), socketManager.apoptosisArmed());
+    connect(&socketManager, &SocketManager::apoptosisStateChanged, this, [this](const QJsonObject& state) {
+        privacy_->setApoptosis(state, this->socketManager.apoptosisArmed());
+    });
+    connect(privacy_, &synapsys::ui::PrivacySection::ownCodeRequested, this, &UserSettingsPage::chooseOwnApoptosisCode);
+    connect(privacy_, &synapsys::ui::PrivacySection::newCodeRequested, this, [this] {
+        CodePasswordDialog dialog(CodePasswordDialog::Change::NewCode, this->socketManager, this);
+        if (dialog.exec() == QDialog::Accepted)
+            showNotice(this, QMessageBox::Information, tr("label.apoptosisSetTitle"), tr("label.apoptosisSetBody"));
+    });
+    connect(privacy_, &synapsys::ui::PrivacySection::removeExtraRequested, this, [this] {
+        CodePasswordDialog dialog(CodePasswordDialog::Change::RemoveExtra, this->socketManager, this);
+        dialog.exec();
+    });
     refreshIntros();
 
 
@@ -867,6 +887,7 @@ UserSettingsPage::~UserSettingsPage() {
 void UserSettingsPage::onUpdateSucceeded() {
     const PendingSave saved = pendingSave_;
     pendingSave_ = PendingSave::None;
+    updateSaveButtons();
     if (saved == PendingSave::None) return;
 
     if (saved == PendingSave::Profile) {
@@ -875,6 +896,7 @@ void UserSettingsPage::onUpdateSucceeded() {
             const QString banner = bannerLater_;
             bannerLater_.clear();
             pendingSave_ = PendingSave::Profile;
+            updateSaveButtons();
             socketManager.sendUpdateProfile(QString::number(currentUser.userId()), QString(), QString(), QString(),
                                             QString(), QString(), std::nullopt, banner, false, std::nullopt);
             return;
@@ -904,6 +926,14 @@ void UserSettingsPage::onUpdateSucceeded() {
 void UserSettingsPage::onUpdateFailed() {
     pendingSave_ = PendingSave::None;
     bannerLater_.clear();
+    updateSaveButtons();
+}
+
+void UserSettingsPage::updateSaveButtons() {
+    const bool free = pendingSave_ == PendingSave::None && !passwordDeriving_;
+    ui->savePasswordButton->setEnabled(free);
+    ui->saveProfileButton->setEnabled(free);
+    if (profileBar_) profileBar_->setSaveEnabled(free);
 }
 
 void UserSettingsPage::onChangePictureButtonClicked() {
@@ -939,6 +969,9 @@ QString UserSettingsPage::pixmapToBase64(const QPixmap& pixmap) const {
 }
 
 void UserSettingsPage::onSaveProfileButtonClicked() {
+    // One save at a time; see updateSaveButtons().
+    if (pendingSave_ != PendingSave::None || passwordDeriving_ || !socketManager.isConnected()) return;
+
     QString username = ui->usernameLineEdit->text();
     if (username.isEmpty()) {
         username = currentUser.username();
@@ -986,6 +1019,7 @@ void UserSettingsPage::onSaveProfileButtonClicked() {
         displayName != currentUser.displayName() ? std::optional<QString>(displayName) : std::nullopt;
 
     pendingSave_ = PendingSave::Profile;
+    updateSaveButtons();
     socketManager.sendUpdateProfile(
         userId,
         username,
@@ -1000,6 +1034,8 @@ void UserSettingsPage::onSaveProfileButtonClicked() {
 }
 
 void UserSettingsPage::onSavePasswordButtonClicked() {
+    if (pendingSave_ != PendingSave::None || passwordDeriving_) return;
+
     // Exactly as typed, as the login takes it: a password is not trimmed
     // in one place and not in another.
     const QString current = ui->currentPasswordLineEdit->text();
@@ -1025,19 +1061,39 @@ void UserSettingsPage::onSavePasswordButtonClicked() {
     // credential the server sees, which is derived on a worker (Argon2id).
     const QString oldSecret = storageSecretFor(current);
     const QString newSecret = storageSecretFor(next);
-    ui->savePasswordButton->setEnabled(false);
+    passwordDeriving_ = true;
+    updateSaveButtons();
 
     socketManager.credentialsFor({ current, next }, this, [this, oldSecret, newSecret](const QStringList& hashes) {
-        ui->savePasswordButton->setEnabled(true);
+        passwordDeriving_ = false;
+        updateSaveButtons();
         if (hashes.size() != 2 || hashes.at(0).isEmpty() || hashes.at(1).isEmpty()) {
             showNotice(this, QMessageBox::Warning, tr("label.validationFailedTitle"), tr("errorMsg.credentialUnavailable"));
             return;
         }
 
+        // Not sent on a connection that is gone: nothing would answer.
+        if (!socketManager.isConnected()) return;
+
         pendingSave_ = PendingSave::Password;
+        updateSaveButtons();
         socketManager.sendUpdateProfile(QString::number(currentUser.userId()), "", hashes.at(0), hashes.at(1), "", "");
         emit passwordChangeSubmitted(oldSecret, newSecret);
     });
+}
+
+void UserSettingsPage::chooseOwnApoptosisCode() {
+    OwnCodeDialog dialog(currentUser.username(), this);
+    if (dialog.exec() != QDialog::Accepted) return;
+
+    // Answered once: the notice says how it went.
+    auto answered = std::make_shared<QMetaObject::Connection>();
+    *answered = connect(&socketManager, &SocketManager::apoptosisAnswered, this, [this, answered](bool ok, const QString& error) {
+        disconnect(*answered);
+        if (ok) showNotice(this, QMessageBox::Information, tr("label.apoptosisSetTitle"), tr("label.apoptosisSetBody"));
+        else showNotice(this, QMessageBox::Warning, tr("label.apoptosisFailedTitle"), error);
+    });
+    socketManager.sendApoptosisSet(dialog.password(), dialog.code(), true);
 }
 
 void UserSettingsPage::onRegenerateBackupCodesClicked() {

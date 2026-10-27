@@ -17,6 +17,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QSettings>
 #include <QStandardPaths>
 #include <stdexcept>
 #include <sodium.h>
@@ -27,6 +28,7 @@
 #include "src/network/DmIdentityService.h"
 #include "src/network/DmSessionStore.h"
 #include "src/utils/DmRatchet.h"
+#include "src/utils/AppLockSettings.h"
 
 using synapsys::network::LocalVault;
 using synapsys::network::KnownAccounts;
@@ -111,6 +113,10 @@ private slots:
     void aPasswordChangeKeepsBothWrapsUntilItIsSettled();
     void purgeTakesWhatWasSetAsideToo();
     void anIdentityFileWithForeignPublicKeysIsRefused();
+
+    void thePasswordCheckOpensAndChangesNothing();
+    void appLockSettingsAreKeptPerAccount();
+    void theAppLockWaitsLongerAfterEachWrongPassword();
 
 private:
     static void wipeAccountFiles();
@@ -699,6 +705,85 @@ void TestLocalVault::anIdentityFileWithForeignPublicKeysIsRefused() {
     LocalVault::writeJsonAtomically(path, obj);
 
     QVERIFY_THROWS_EXCEPTION(std::runtime_error, DmIdentityService::load(kAccount, masterKey));
+}
+
+void TestLocalVault::thePasswordCheckOpensAndChangesNothing() {
+    // No vault: nothing opens, and none is made.
+    QVERIFY(LocalVault::openWithPassword(kAccount, kSecret).isEmpty());
+    QVERIFY(!LocalVault::exists(kAccount));
+
+    const QByteArray masterKey = LocalVault::unlock(kAccount, kSecret, kServer).masterKey;
+    const QString path = LocalVault::dataDir() + "/dm_vault_" + kAccount + ".json";
+    QFile file(path);
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    const QByteArray before = file.readAll();
+    file.close();
+
+    // The password opens it, another opens nothing, and neither touches the file.
+    QCOMPARE(LocalVault::openWithPassword(kAccount, kSecret), masterKey);
+    QVERIFY(LocalVault::openWithPassword(kAccount, kSecret2).isEmpty());
+    QVERIFY(LocalVault::openWithPassword(kAccount, QString()).isEmpty());
+    QVERIFY(LocalVault::openWithPassword(QStringLiteral("../x"), kSecret).isEmpty());
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    QCOMPARE(file.readAll(), before);
+    file.close();
+
+    // Nothing was set aside for the wrong one.
+    const QStringList aside = QDir(LocalVault::dataDir()).entryList({QStringLiteral("*unreadable*")});
+    QVERIFY2(aside.isEmpty(), qPrintable(aside.join(", ")));
+    QCOMPARE(LocalVault::unlock(kAccount, kSecret, kServer).masterKey, masterKey);
+}
+
+void TestLocalVault::appLockSettingsAreKeptPerAccount() {
+    namespace appLock = synapsys::utils::appLock;
+    const QString other = QStringLiteral("0F1E2D3C4B5A69788796A5B4C3D2E1F0");
+    appLock::forget(kAccount);
+    appLock::forget(other);
+
+    // Off until turned on, with the default idle time.
+    QVERIFY(!appLock::enabled(kAccount));
+    QCOMPARE(appLock::idleMinutes(kAccount), appLock::kDefaultIdleMinutes);
+
+    appLock::store(kAccount, true, 15);
+    QVERIFY(appLock::enabled(kAccount));
+    QCOMPARE(appLock::idleMinutes(kAccount), 15);
+    QVERIFY(!appLock::enabled(other));
+
+    // Only the times offered; anything else is the default.
+    appLock::store(kAccount, true, 0);
+    QCOMPARE(appLock::idleMinutes(kAccount), 0);
+    appLock::store(kAccount, true, 7);
+    QCOMPARE(appLock::idleMinutes(kAccount), appLock::kDefaultIdleMinutes);
+    QSettings().setValue(QStringLiteral("appLock/") + kAccount + QStringLiteral("/idleMinutes"), -3);
+    QCOMPARE(appLock::idleMinutes(kAccount), appLock::kDefaultIdleMinutes);
+
+    // An id that is not one is never on, and nothing is kept for it.
+    appLock::store(QStringLiteral("../x"), true, 5);
+    QVERIFY(!appLock::enabled(QStringLiteral("../x")));
+    QVERIFY(!QSettings().childGroups().contains(QStringLiteral("..")));
+
+    appLock::forget(kAccount);
+    QVERIFY(!appLock::enabled(kAccount));
+}
+
+void TestLocalVault::theAppLockWaitsLongerAfterEachWrongPassword() {
+    namespace appLock = synapsys::utils::appLock;
+
+    // A few tries cost nothing; then the wait starts at 5 seconds and doubles.
+    for (int wrong = 0; wrong <= appLock::kFreeTries; ++wrong) QCOMPARE(appLock::waitSeconds(wrong), 0);
+    QCOMPARE(appLock::waitSeconds(appLock::kFreeTries + 1), 5);
+    QCOMPARE(appLock::waitSeconds(appLock::kFreeTries + 2), 10);
+    QCOMPARE(appLock::waitSeconds(appLock::kFreeTries + 3), 20);
+
+    // Never past the ceiling, however many, and no overflow for absurd counts.
+    QCOMPARE(appLock::waitSeconds(appLock::kFreeTries + 20), appLock::kMaxWaitSeconds);
+    QCOMPARE(appLock::waitSeconds(1000000), appLock::kMaxWaitSeconds);
+    QCOMPARE(appLock::waitSeconds(-5), 0);
+    int last = 0;
+    for (int wrong = 0; wrong < 200; ++wrong) {
+        QVERIFY(appLock::waitSeconds(wrong) >= last);
+        last = appLock::waitSeconds(wrong);
+    }
 }
 
 QTEST_APPLESS_MAIN(TestLocalVault)

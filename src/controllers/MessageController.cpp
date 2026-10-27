@@ -9,6 +9,7 @@
 #include "src/utils/TextSanitize.h"
 #include "src/utils/UsernamePolicy.h"
 #include "src/ui/components/models/UiMessageModel.h"
+#include "src/ui/components/views/UiMessageView.h"
 #include "src/model/ThreadFromServer.h"
 #include <QJsonArray>
 #include <QRegularExpression>
@@ -243,8 +244,22 @@ void MessageController::displayChatMessage(const Message& msg) {
 
     Message displayMsg = decryptForDisplay(msg);
     messageModel->addMessage(displayMsg);
+    trimLoadedRows();
     QModelIndex lastIndex = messageModel->index(messageModel->rowCount() - 1, 0);
     listMessages->scrollTo(lastIndex);
+}
+
+void MessageController::trimLoadedRows() {
+    if (messageModel->rowCount() <= kMaxLoadedRows) return;
+
+    // Only while the view sits at the newest message: someone reading further up keeps what is there.
+    auto* view = qobject_cast<UiMessageView*>(listMessages);
+    if (!view || !view->followsNewest()) return;
+
+    messageModel->trimToNewest(kTrimmedRows);
+
+    // What is above is not known to be the start any more.
+    view->historyStartUnknown();
 }
 
 void MessageController::displayChatHistory(const QString& channelId, const QVector<Message>& messages) {
@@ -314,6 +329,9 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
         {"FORBIDDEN",          "messageBox.forbidden.error"},
         {"NO_DM_SESSION",      "messageBox.noDmSession.error"},
         {"PASSWORD_CHANGE_REQUIRED", "messageBox.passwordChangeRequired.error"},
+        {"CODE_IS_PASSWORD",   "messageBox.codeIsPassword.error"},
+        {"PASSWORD_IS_CODE",   "messageBox.passwordIsCode.error"},
+        {"NOTHING_TO_REMOVE",  "messageBox.nothingToRemove.error"},
         {"RATE_LIMITED",       "messageBox.rateLimited.error"},
         {"CHANNEL_NOT_FOUND",  "messageBox.channelNotFound.error"},
         {"INSUFFICIENT_RANK",  "messageBox.insufficientRank.error"},
@@ -593,6 +611,10 @@ void MessageController::handleChatMessage(const QJsonObject& obj) {
         if (shown && detached_) {
             // Shown once the view has caught up with the present, not under the past.
             held_.append(msg);
+            if (held_.size() > kMaxHeld) {
+                held_.removeFirst();
+                heldGap_ = true;
+            }
         } else if (shown) {
             emit chatMessageReceived(msg);
         }
@@ -1287,6 +1309,14 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
                                                           obj["at"].toString().toLongLong());
         break;
     case MAGIC_RECOVERY_PROVISION_RESPONSE: handleRecoveryProvisionResponse(obj); break;
+    case MAGIC_APOPTOSIS_SET_RESPONSE:
+    case MAGIC_APOPTOSIS_REMOVE_RESPONSE: {
+        const bool ok = isSuccessStatus(obj) && obj["apoptosis"].isObject();
+        emit apoptosisAnswered(ok, ok ? obj["apoptosis"].toObject() : QJsonObject(),
+                               ok ? QString() : appendRetryInfo(getErrorMessage(obj["error"].toString("SERVER_ERROR")),
+                                                                obj["error"].toString("SERVER_ERROR"), obj));
+        break;
+    }
     case MAGIC_CHAT_MESSAGE:
     case MAGIC_CHAT_HISTORY:                handleChatMessage(obj); break;
     case MAGIC_MSG_EDIT_BROADCAST:          handleMessageEditBroadcast(obj); break;

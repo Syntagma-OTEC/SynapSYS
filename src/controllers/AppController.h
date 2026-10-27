@@ -24,6 +24,7 @@
 #include "src/controllers/dm/DmMessageController.h"
 #include "src/controllers/dm/DmConversationController.h"
 #include "src/controllers/AuthController.h"
+#include "src/controllers/AppLockController.h"
 #include "src/controllers/ServerListController.h"
 #include "src/controllers/ChannelController.h"
 #include "src/controllers/TypingController.h"
@@ -150,8 +151,30 @@ private:
      */
     bool recoveryReplacementDue_ = false;
 
+    /** @brief True from a console-made account's first password until its recovery details are shown, after which its code is. */
+    bool apoptosisStepDue_ = false;
+
+    /** @brief Shows the Apoptosis Code step to an account that has no code yet. */
+    void showApoptosisCodeStep();
+
+    /**
+     * @brief Erases what this device keeps for an account; see SocketManager::accountErasureDue().
+     * @param accountId The account.
+     * @param userId Its user id on this server.
+     * @param serverTag The server, as LocalVault names it.
+     * @param username The name the login was made with, for the remembered sign-in.
+     */
+    void eraseAccountHere(const QString& accountId, quint64 userId, const QString& serverTag, const QString& username);
+
     /** @brief Shows a new server's owner what there is to set up, and the way to each. */
     void showOwnerWelcome();
+
+    /**
+     * @brief Opens About this server for the chosen one.
+     * @param signedIn From the server header: what the session knows. Otherwise from the register screen,
+     *        with what was saved of the server at its last handshake.
+     */
+    void showAboutServer(bool signedIn);
 
     /** @brief The chat page's Designer form, for its widgets. */
     Ui::ChatPage*      ui;
@@ -210,6 +233,7 @@ private:
 
     /** @brief Drives login, registration and recovery. */
     AuthController*       authController_       = nullptr;
+    AppLockController*    appLock_              = nullptr;
 
     /** @brief Owns the saved-server list and trust decisions. */
     ServerListController* serverListController_ = nullptr;

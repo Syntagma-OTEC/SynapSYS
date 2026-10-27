@@ -32,6 +32,34 @@ namespace synapsys::utils::cards {
         return doc.isObject() ? doc.object() : QJsonObject();
     }
 
+    /**
+     * @return A poll's words as they may be shown.
+     *
+     * The author sealed them where the server cannot clean them: each is one
+     * line, nothing invisible or reordering, so an option cannot reorder the
+     * line it is drawn in or look like another.
+     */
+    inline synapsys::model::cards::PollText pollTextOf(const QJsonObject& words) {
+        namespace c = synapsys::model::cards;
+        c::PollText t = c::PollText::fromJson(words);
+        t.question = synapsys::text::displayName(t.question, c::kMaxQuestionChars);
+        for (QString& option : t.options) option = synapsys::text::displayName(option, c::kMaxOptionChars);
+        return t;
+    }
+
+    /** @return A form's words as they may be shown; as pollTextOf(), the description keeping its own line breaks. */
+    inline synapsys::model::cards::FormText formTextOf(const QJsonObject& words) {
+        namespace c = synapsys::model::cards;
+        c::FormText t = c::FormText::fromJson(words);
+        t.title = synapsys::text::displayName(t.title, c::kMaxTitleChars);
+        t.description = synapsys::text::withoutControlsKeepingLines(t.description, c::kMaxDescriptionChars);
+        for (c::FormText::Item& item : t.questions) {
+            item.label = synapsys::text::displayName(item.label, c::kMaxQuestionChars);
+            for (QString& choice : item.choices) choice = synapsys::text::displayName(choice, c::kMaxOptionChars);
+        }
+        return t;
+    }
+
     /** @return A post's words, as its decrypted content holds them; empty for anything else. */
     inline synapsys::model::posts::PostText postOf(const synapsys::model::Message& m) {
         // An announcement's and a forum post's words are the same shape.
@@ -73,12 +101,12 @@ namespace synapsys::utils::cards {
         }
 
         if (m.kind() == c::kPoll) {
-            const c::PollText t = c::PollText::fromJson(wordsOf(m));
+            const c::PollText t = pollTextOf(wordsOf(m));
             return QCoreApplication::translate("CardText", "label.pollSummary").arg(t.question);
         }
 
         if (m.kind() == c::kForm) {
-            const c::FormText t = c::FormText::fromJson(wordsOf(m));
+            const c::FormText t = formTextOf(wordsOf(m));
             return QCoreApplication::translate("CardText", "label.formSummary").arg(t.title);
         }
 

@@ -5,9 +5,13 @@
 #include "src/ui/PageShade.h"
 #include "src/ui/components/elements/PasswordChecklist/PasswordChecklist.h"
 #include "src/ui/components/elements/Sidebar/PanelButton.h"
+#include "src/ui/pages/login/ApoptosisStep.h"
 #include "src/ui/pages/login/RecoveryForm.h"
+#include "src/ui/pages/login/LoginFields.h"
+#include "src/ui/pages/login/RecoveryStep.h"
 #include "src/ui/pages/login/RegisterForm.h"
 #include "src/ui/PlainText.h"
+#include "src/ui/Icons.h"
 
 #include <QEvent>
 #include <QFrame>
@@ -18,6 +22,8 @@
 #include <QRadialGradient>
 #include <QScrollArea>
 #include <QScrollBar>
+#include <QStyle>
+#include <QVBoxLayout>
 
 namespace {
     /** @brief How large the icon over the heading is. */
@@ -89,9 +95,74 @@ LoginPage::LoginPage(QWidget* parent) : QWidget(parent), ui_(new Ui::LoginPage) 
     ui_->stageLayout->removeWidget(ui_->loginCard);
     row->addWidget(ui_->loginCard);
     row->addWidget(sideCard_);
+    cards_ = cards;
+
+    // Over the register form: what the chosen server said of its Apoptosis Codes, before anyone joins.
+    codesNote_ = new QFrame(ui_->loginStage);
+    codesNote_->setObjectName("loginCodesNote");
+    auto* noteRow = new QHBoxLayout(codesNote_);
+    noteRow->setContentsMargins(16, 12, 16, 12);
+    noteRow->setSpacing(12);
+    codesIcon_ = new QLabel(codesNote_);
+    codesText_ = new QLabel(codesNote_);
+    codesText_->setObjectName("loginCodesText");
+    codesText_->setWordWrap(true);
+    codesText_->setTextFormat(Qt::RichText);
+    codesLink_ = new QLabel(codesNote_);
+    codesLink_->setObjectName("loginCodesLink");
+    codesLink_->setTextFormat(Qt::RichText);
+    codesLink_->setTextInteractionFlags(Qt::LinksAccessibleByMouse | Qt::LinksAccessibleByKeyboard);
+    connect(codesLink_, &QLabel::linkActivated, this, [this] { emit aboutServerRequested(); });
+    noteRow->addWidget(codesIcon_, 0, Qt::AlignTop);
+    noteRow->addWidget(codesText_, 1);
+    noteRow->addWidget(codesLink_, 0, Qt::AlignVCenter);
+    codesNote_->hide();
+
+    // The recovery details after a new account, in place of the forms until Next.
+    step_ = new RecoveryStep(ui_->loginStage);
+    step_->hide();
+    connect(step_, &RecoveryStep::finished, this, [this] {
+        step_->clearDetails();
+        step_->hide();
+        emit recoveryStepFinished();
+
+        // Step 3, in the same place: the new account's Apoptosis Code.
+        codeStep_->setUp(ApoptosisStep::Occasion::Registration, 3, synapsys::ui::login::kRegistrationSteps,
+                         codesState_ == 1, stepUsername_, false);
+        codeStep_->show();
+        fitToWidth();
+        stageScroll_->verticalScrollBar()->setValue(0);
+        update();
+    });
+
+    // The code after the recovery details, until Finish; then signing in under the new name.
+    codeStep_ = new ApoptosisStep(ui_->loginStage);
+    codeStep_->hide();
+    connect(codeStep_, &ApoptosisStep::finished, this, [this](const QString& code, bool own, const QString&) {
+        emit apoptosisStepFinished(code, own);
+        stepShown_ = false;
+        codeStep_->clearCode();
+        codeStep_->hide();
+        cards_->show();
+        refreshServersEnabled();
+        showSignIn(stepUsername_);
+        stepUsername_.clear();
+    });
+
+    // The notice, the cards and the step, one under the other.
+    column_ = new QWidget(ui_->loginStage);
+    column_->setObjectName("loginColumn");
+    auto* columnLayout = new QVBoxLayout(column_);
+    columnLayout->setContentsMargins(0, 0, 0, 0);
+    columnLayout->setSpacing(16);
+    columnLayout->addWidget(codesNote_);
+    columnLayout->addWidget(cards, 0, Qt::AlignHCenter);
+    columnLayout->addWidget(step_);
+    columnLayout->addWidget(codeStep_, 0, Qt::AlignHCenter);
+
     // Centred across by the columns stretching either side, not by alignment: an aligned widget is asked
     // how tall it is for the whole cell's width, and the cards, narrower than that, got too little height.
-    ui_->stageLayout->addWidget(cards, 0, 1, Qt::AlignVCenter);
+    ui_->stageLayout->addWidget(column_, 0, 1, Qt::AlignVCenter);
     ui_->stageLayout->setColumnStretch(0, 1);
     ui_->stageLayout->setColumnStretch(2, 1);
     ui_->stageLayout->setContentsMargins(kStageMargin, kStageMargin, kStageMargin, kStageMargin);
@@ -151,7 +222,80 @@ void LoginPage::setServerName(const QString& serverName) {
     retranslate();
 }
 
+void LoginPage::setCodesState(int state) {
+    codesState_ = state;
+    refreshCodesNote();
+}
+
+void LoginPage::refreshCodesNote() {
+    // Only over the form that makes an account, and only once the server has said.
+    const bool shown = codesState_ >= 0 && !register_->isHidden() && !stepShown_;
+    codesNote_->setVisible(shown);
+    if (!shown) return;
+
+    const bool armed = codesState_ == 1;
+    codesNote_->setProperty("armed", armed);
+    codesNote_->style()->unpolish(codesNote_);
+    codesNote_->style()->polish(codesNote_);
+    codesIcon_->setPixmap(synapsys::ui::tintedIcon(u"shield", armed ? QStringLiteral("danger") : QStringLiteral("text-muted"))
+                              .pixmap(20, 20));
+    codesText_->setText(armed ? tr("label.codesArmed") : tr("label.codesOff"));
+    // In the page's quiet link colour, underlined, as the board draws it.
+    const QString linkColour = synapsys::theme::ThemeColors::instance().color(QStringLiteral("text-muted")).name();
+    codesLink_->setText(QStringLiteral("<a href=\"about\" style=\"color: %1;\">%2</a>")
+                            .arg(linkColour, tr("link.whatThisMeans").toHtmlEscaped()));
+    codesLink_->setVisible(armed);
+
+    // As wide as the cards under it, never wider; and as tall as its words are
+    // wrapped at that width, kept up front: the stage is sized by size hints,
+    // which do not know a label wraps, and the cards below were squeezed by
+    // the line it did not count.
+    const int width = cards_->sizeHint().width();
+    codesNote_->setMaximumWidth(width);
+    QLayout* layout = codesNote_->layout();
+    codesNote_->setMinimumHeight(layout->hasHeightForWidth() ? layout->totalHeightForWidth(width) : 0);
+}
+
+void LoginPage::showRecoveryStep(const QString& username, const QString& accountId,
+                                 const QStringList& backupCodes, const QStringList& mnemonic) {
+    stepUsername_ = username;
+    stepShown_ = true;
+    fitToWidth();
+    step_->setDetails(accountId, backupCodes, mnemonic, 2, synapsys::ui::login::kRegistrationSteps, false);
+
+    // The forms go, and with them anything typed into them.
+    register_->clear();
+    recovery_->clear();
+    cards_->hide();
+    codesNote_->hide();
+    step_->show();
+    openServers(false);
+    refreshServersEnabled();
+    stageScroll_->verticalScrollBar()->setValue(0);
+    update();
+}
+
+void LoginPage::setBusy(bool busy) {
+    busy_ = busy;
+    refreshServersEnabled();
+}
+
+void LoginPage::refreshServersEnabled() {
+    // Another server chosen now would take the step or the wait away from under it.
+    const bool free = !busy_ && !stepShown_;
+    ui_->serverListView->setEnabled(free);
+    ui_->btnAddServer->setEnabled(free);
+    serversButton_->setEnabled(free);
+}
+
+QWidget* LoginPage::stage() const {
+    return stageScroll_;
+}
+
 void LoginPage::showView(QWidget* view) {
+    // The recovery step holds the page: no form replaces it before Next.
+    if (stepShown_) return;
+
     // One shown, the others hidden rather than stacked: a stacked widget is
     // as tall as its tallest page, and would stretch the others to match.
     for (QWidget* each : std::initializer_list<QWidget*>{ ui_->signInView, register_, recovery_ })
@@ -161,6 +305,7 @@ void LoginPage::showView(QWidget* view) {
     register_->checklist()->setVisible(view == register_);
     recovery_->checklist()->setVisible(view == recovery_);
     sideCard_->setVisible(view == register_ || view == recovery_);
+    refreshCodesNote();
 
     // A form left behind keeps nothing: not a password, a backup code or a
     // seed phrase for whoever opens it next.
@@ -205,6 +350,7 @@ void LoginPage::retranslate() {
     whyHeading_->setText(tr("label.passwordWhyHeading"));
     whyText_->setText(tr("label.passwordWhyText"));
     serversButton_->setToolTip(tr("tooltip.showServers"));
+    refreshCodesNote();
     serversButton_->setAccessibleName(tr("tooltip.showServers"));
 }
 
@@ -240,6 +386,13 @@ void LoginPage::fitToWidth() {
     const bool sideBySide = width() - (fold ? 0 : ui_->serverRail->width()) >= kSideBySideFrom;
     cardsRow_->setDirection(sideBySide ? QBoxLayout::LeftToRight : QBoxLayout::TopToBottom);
     sideCard_->setFixedWidth(sideBySide ? kSideCardWidth : ui_->loginCard->minimumWidth());
+
+    // The step as wide as the board draws it, within the stage's room, a scrollbar's width kept free:
+    // the step is often taller than the window, and its scrollbar must not push it into scrolling across.
+    const int scrollbar = style()->pixelMetric(QStyle::PM_ScrollBarExtent);
+    const int room = width() - (fold ? 0 : ui_->serverRail->width()) - 2 * margin - scrollbar;
+    step_->fitTo(room);
+    codeStep_->fitTo(room);
 
     if (serversOpen_) openServers(true);
 }
@@ -277,9 +430,13 @@ void LoginPage::paintEvent(QPaintEvent*) {
     QPainter p(this);
     p.fillRect(rect(), colors.color("bg-base"));
 
-    // A soft light behind the card, or both cards, in the accent, fading out well before the edges.
+    // A soft light behind the card, or both cards, or the step, in the accent, fading out well before the edges.
     QRect card(ui_->loginCard->mapTo(this, QPoint(0, 0)), ui_->loginCard->size());
     if (sideCard_->isVisible()) card = card.united(QRect(sideCard_->mapTo(this, QPoint(0, 0)), sideCard_->size()));
+    if (stepShown_) {
+        QWidget* shown = codeStep_->isVisible() ? static_cast<QWidget*>(codeStep_) : static_cast<QWidget*>(step_);
+        card = QRect(shown->mapTo(this, QPoint(0, 0)), shown->size());
+    }
     const QPointF centre = card.center();
     const qreal radius = std::max(card.width(), card.height()) * 1.1;
 

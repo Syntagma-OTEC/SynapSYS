@@ -72,7 +72,7 @@ namespace {
 // --- Unlocking ---
 
 LocalVault::Unlocked LocalVault::unlock(const QString& accountId, const QString& storageSecret,
-                                        const QString& serverTag) {
+                                        const QString& serverTag, bool eraseUnreadable) {
     if (!isAccountId(accountId)) throw std::invalid_argument("LocalVault: account id is not shaped like one");
 
     const QMutexLocker locked(&vaultFileLock());
@@ -126,11 +126,20 @@ LocalVault::Unlocked LocalVault::unlock(const QString& accountId, const QString&
         qWarning() << "LocalVault: vault for account" << accountId
                    << "cannot be opened with the current password; setting local DM material aside.";
 
-        // Counted before the move and excluding the vault, since this number is
-        // shown to the user as conversations lost.
-        result.discarded = static_cast<int>(storeFilesFor(accountId).size());
-        setAside(accountId);
-        result.reset = true;
+        // The account was erased by its Apoptosis Code: the vault was made
+        // since under the other of the two that sign in to it, and holds
+        // nothing worth keeping. Erased, so nothing is left lying about.
+        if (eraseUnreadable) {
+            eraseLocked(accountId);
+            result.reset = true;
+            result.erased = true;
+        } else {
+            // Counted before the move and excluding the vault, since this number is
+            // shown to the user as conversations lost.
+            result.discarded = static_cast<int>(storeFilesFor(accountId).size());
+            setAside(accountId);
+            result.reset = true;
+        }
     }
 
     // Fresh vault - either first use on this device, or the reset above.
@@ -218,6 +227,25 @@ void LocalVault::settlePasswordWrap(const QString& accountId, const QString& wra
 
     vault["wraps"] = kept;
     writeJsonAtomically(path, vault);
+}
+
+QByteArray LocalVault::openWithPassword(const QString& accountId, const QString& storageSecret) {
+    if (!isAccountId(accountId) || storageSecret.isEmpty()) return {};
+
+    QJsonObject vault;
+    {
+        const QMutexLocker locked(&vaultFileLock());
+        const QString path = vaultPathFor(accountId);
+        if (!QFile::exists(path)) return {};
+        vault = readJson(path);
+    }
+
+    // Read and left as it is: a wrong password here is only a wrong password.
+    QByteArray masterKey = openWrapOfType(vault, kWrapPassword, storageSecret, nullptr, nullptr);
+    if (masterKey.size() == crypto_secretbox_KEYBYTES) return masterKey;
+
+    if (!masterKey.isEmpty()) sodium_memzero(masterKey.data(), static_cast<size_t>(masterKey.size()));
+    return {};
 }
 
 // --- The device wrap ---
@@ -402,6 +430,10 @@ int LocalVault::purge(const QString& accountId) {
     if (!isAccountId(accountId)) return 0;
 
     const QMutexLocker locked(&vaultFileLock());
+    return purgeLocked(accountId);
+}
+
+int LocalVault::purgeLocked(const QString& accountId) {
     int removed = 0;
     for (const QString& f : storeFilesFor(accountId)) {
         if (QFile::remove(f)) ++removed;
@@ -433,6 +465,49 @@ int LocalVault::purge(const QString& accountId) {
     }
 
     return removed;
+}
+
+int LocalVault::eraseAccount(const QString& accountId) {
+    if (!isAccountId(accountId)) return 0;
+
+    const QMutexLocker locked(&vaultFileLock());
+    return eraseLocked(accountId);
+}
+
+int LocalVault::eraseLocked(const QString& accountId) {
+    int removed = purgeLocked(accountId);
+
+    // Every store is a file named "<what>_<account>.json", or with a peer
+    // after the account; set-aside copies carry a suffix after that.
+    QDir dir(dataDir());
+    if (!dir.exists()) return removed;
+    const QStringList patterns = {
+        QStringLiteral("*_%1.json").arg(accountId),
+        QStringLiteral("*_%1.json.*").arg(accountId),
+        QStringLiteral("*_%1_*.json").arg(accountId),
+        QStringLiteral("*_%1_*.json.*").arg(accountId),
+    };
+    for (const QString& name : dir.entryList(patterns, QDir::Files))
+        if (QFile::remove(dir.absoluteFilePath(name))) ++removed;
+    return removed;
+}
+
+bool LocalVault::holdsAnythingFor(const QString& accountId) {
+    if (!isAccountId(accountId)) return false;
+
+    const QMutexLocker locked(&vaultFileLock());
+    if (QFile::exists(vaultPathFor(accountId))) return true;
+    for (const QString& f : storeFilesFor(accountId))
+        if (QFile::exists(f)) return true;
+
+    const QDir dir(dataDir());
+    const QStringList patterns = {
+        QStringLiteral("*_%1.json").arg(accountId),
+        QStringLiteral("*_%1.json.*").arg(accountId),
+        QStringLiteral("*_%1_*.json").arg(accountId),
+        QStringLiteral("*_%1_*.json.*").arg(accountId),
+    };
+    return dir.exists() && !dir.entryList(patterns, QDir::Files).isEmpty();
 }
 
 bool LocalVault::insideDataDir(const QDir& dir) {

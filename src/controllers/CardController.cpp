@@ -8,6 +8,7 @@
 #include "src/session/ClientSession.h"
 #include "src/ui/components/delegates/UiMessageDelegate.h"
 #include "src/ui/components/elements/Cards/CardDialogs.h"
+#include "src/utils/CardText.h"
 #include "src/ui/components/models/UiMessageModel.h"
 #include "src/ui/pages/Overlay.h"
 #include "src/ui/pages/OverlayMessages.h"
@@ -81,7 +82,7 @@ void CardController::connectSignals() {
             opened.append(a);
         }
 
-        auto* dialog = new FormFillDialog(cards::FormText::fromJson(card.words), spec, opened);
+        auto* dialog = new FormFillDialog(synapsys::utils::cards::formTextOf(card.words), spec, opened);
         connect(dialog, &QDialog::accepted, this, [this, dialog, card] {
             QJsonArray answers;
             for (const QJsonValue& v : dialog->answers()) {
@@ -246,7 +247,7 @@ void CardController::readAnswers(const QModelIndex& index) {
     answersMore_ = false;
     answersAsked_ = false;
 
-    auto* dialog = new FormAnswersDialog(cards::FormText::fromJson(card.words), spec);
+    auto* dialog = new FormAnswersDialog(synapsys::utils::cards::formTextOf(card.words), spec);
     answers_ = dialog;
     connect(dialog, &FormAnswersDialog::moreWanted, this, [this] { if (answersMore_) requestAnswers(); });
     synapsys::ui::Overlay::open(dialog, window_);

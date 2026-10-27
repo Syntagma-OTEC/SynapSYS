@@ -20,6 +20,7 @@
 #include <QByteArray>
 #include <QDateTime>
 #include <QHash>
+#include <QSet>
 
 #include <functional>
 
@@ -312,8 +313,17 @@ private:
      *
      * A message that arrives under an id already used is dropped: it could
      * only be meant to make an edit or a deletion land on the other one.
+     *
+     * @param unreadable Set to whether the conversation's saved history could not be read, so the
+     *                   answer is "no" only for lack of anything to compare with.
      */
-    bool idTaken(const QString& peerUserId, const QString& messageId) const;
+    bool idTaken(const QString& peerUserId, const QString& messageId, bool* unreadable = nullptr) const;
+
+    /**
+     * @brief Says, once a login per person, that a conversation's saved history cannot be read.
+     * @param peerUserId The conversation.
+     */
+    void noteUnreadableHistory(const QString& peerUserId);
 
     /**
      * @brief Notes, once, a peer whose keep bit says other than this side expects.
@@ -371,6 +381,17 @@ private:
     bool applyStep(const QString& peerUserId, const utils::DmHistoryMode::Step& step);
 
     /**
+     * @brief Asks whether to switch a conversation's history as the peer asked, once the app lock is not up.
+     *
+     * A question put while the lock covers the window is closed by it, and
+     * that is no answer: the question is held and asked when the lock closes.
+     *
+     * @param peerUserId The conversation.
+     * @param keep Whether the peer asked to keep history (else to stop keeping it).
+     */
+    void askHistoryQuestion(const QString& peerUserId, bool keep);
+
+    /**
      * @brief Records an event in the timeline and shows it if the conversation is open.
      * @param peerUserId The conversation.
      * @param event What happened.
@@ -402,6 +423,18 @@ private:
      * nothing although this side would. For this login only.
      */
     QHash<QString, int> keepNotices_;
+
+    /** @brief Peers whose unreadable history has been said so, this run. */
+    QSet<QString> unreadableNoticed_;
+
+    /** @brief A history question held back by the app lock. */
+    struct HeldQuestion {
+        QString accountId;  ///< The account it came to.
+        bool keep = false;  ///< Whether the peer asked to keep history.
+    };
+
+    /** @brief Per peer, the question waiting for the lock to close (the last one asked wins). */
+    QHash<QString, HeldQuestion> heldQuestions_;
 
     /**
      * @brief The display name for a user id.

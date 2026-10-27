@@ -26,6 +26,7 @@
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
+#include <QRegularExpression>
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -54,6 +55,28 @@ namespace synapsys::test {
          * @param env Names and values.
          */
         void setExtraEnv(const QHash<QString, QString>& env) { extraEnv_ = env; }
+
+        /**
+         * @brief Starts it as a server from before the key file: a DATA_KEY_B64 in its .env. Call before start().
+         *
+         * The server moves that key into its key file under the passphrase,
+         * and takes the line out of the .env, on its first start.
+         */
+        void useLegacyDataKey() { legacyDataKey_ = true; }
+
+        /**
+         * @brief The passphrase given on the next start or restart, as the first line of standard input.
+         *
+         * A fresh random one is chosen for every fixture; a test sets another
+         * to see a wrong one turned away.
+         */
+        void setPassphrase(const QByteArray& passphrase) { passphrase_ = passphrase; }
+
+        /** @return The passphrase the server's key file opens with, as chosen at the first start. */
+        QByteArray passphrase() const { return passphrase_; }
+
+        /** @return The server's working directory: its .env, key file and log. */
+        QString workingDirectory() const { return workDir_.path(); }
 
         /**
          * @brief Brings up databases and a server.
@@ -131,10 +154,24 @@ namespace synapsys::test {
             mongo.start("mongosh", { env_.value("MSG_DB_HOST", "mongodb://localhost:27017"), "--quiet", "--eval",
                                       QStringLiteral("print(db.getSiblingDB('%1').getCollection('%2').countDocuments(%3))")
                                           .arg(mongoName_, collection, filter) });
-            if (!mongo.waitForFinished(10000) || mongo.exitCode() != 0) return -1;
+            if (!mongo.waitForFinished(30000) || mongo.exitCode() != 0) return -1;
             bool ok = false;
             const qint64 n = QString::fromUtf8(mongo.readAllStandardOutput()).trimmed().toLongLong(&ok);
             return ok ? n : -1;
+        }
+
+        /**
+         * @brief Runs a mongosh script against this run's MongoDB database, as `d`.
+         * @param script What to run; what it prints is returned.
+         * @return Its output, trimmed, or a null string if mongosh could not be run.
+         */
+        QString mongoEval(const QString& script) {
+            QProcess mongo;
+            mongo.start("mongosh", { env_.value("MSG_DB_HOST", "mongodb://localhost:27017"), "--quiet", "--eval",
+                                      QStringLiteral("const d = db.getSiblingDB('%1'); %2").arg(mongoName_, script) });
+            // mongosh is slow to start while several runs share the machine.
+            if (!mongo.waitForFinished(30000) || mongo.exitCode() != 0) return QString();
+            return QString::fromUtf8(mongo.readAllStandardOutput()).trimmed();
         }
 
         /** @return The collection channel messages are stored in. */
@@ -318,9 +355,12 @@ namespace synapsys::test {
             out.insert("LOG_FILE", "");
             out.insert("MOTD", "Welcome to the test server!");
             out.insert("SERVER_NAME", "TestServer");
-            // The key usernames and bios are sealed under. The server will not
-            // start without one, so a .env that has none is given a fresh one.
-            if (out.value("DATA_KEY_B64").isEmpty()) {
+            // The data key is the server's own, made on its first start and kept
+            // in its key file under the passphrase; never one from the .env the
+            // credentials come from. Only a test of the move from the old
+            // DATA_KEY_B64 gives it one.
+            out.remove("DATA_KEY_B64");
+            if (legacyDataKey_) {
                 QByteArray key(32, Qt::Uninitialized);
                 QRandomGenerator::system()->fillRange(reinterpret_cast<quint32*>(key.data()), key.size() / 4);
                 out.insert("DATA_KEY_B64", QString::fromLatin1(key.toBase64()));
@@ -388,6 +428,33 @@ namespace synapsys::test {
         QString logPath() const { return workDir_.path() + "/server.log"; }
 
         bool launch(QString* why) {
+            // A port taken by another run in the moment between asking the
+            // kernel for it and the server binding it: another, a few times.
+            for (int attempt = 0; ; ++attempt) {
+                if (launchOnce(why)) return true;
+                if (attempt == 2 || !serverOutput().contains(QStringLiteral("Error binding socket"))) return false;
+                if (!movePort(why)) return false;
+            }
+        }
+
+        /** @brief Gives the server another free port, in its .env too. */
+        bool movePort(QString* why) {
+            const quint16 port = freePort();
+            QFile envFile(workDir_.path() + "/.env");
+            if (port == 0 || !envFile.open(QIODevice::ReadWrite)) {
+                *why = QStringLiteral("cannot move the server to another port");
+                return false;
+            }
+            QString text = QString::fromUtf8(envFile.readAll());
+            static const QRegularExpression portLine(QStringLiteral("^PORT=.*$"), QRegularExpression::MultilineOption);
+            text.replace(portLine, QStringLiteral("PORT=%1").arg(port));
+            envFile.resize(0);
+            envFile.write(text.toUtf8());
+            port_ = port;
+            return true;
+        }
+
+        bool launchOnce(QString* why) {
             // To a file, not a pipe. A pipe holds 64 KiB and QProcess only
             // drains it from the event loop, which a QtTest barely enters - so
             // the server would block in write() partway through the run and
@@ -403,6 +470,12 @@ namespace synapsys::test {
                 return false;
             }
 
+            // Without a terminal the server reads its passphrase as the first
+            // line of standard input, and nothing listens until it has.
+            process_.write(passphrase_ + '\n');
+            process_.waitForBytesWritten(2000);
+            process_.closeWriteChannel();
+
             // Migrations run at startup, so first contact can take a moment.
             QElapsedTimer clock;
             clock.start();
@@ -411,9 +484,15 @@ namespace synapsys::test {
                     *why = QStringLiteral("server exited during startup:\n%1").arg(serverOutput());
                     return false;
                 }
+                // Its own line too: with runs side by side, another run's server
+                // can take the port this one was meant to have between our
+                // asking the kernel for it and this server binding it.
                 QTcpSocket probe;
                 probe.connectToHost(QHostAddress::LocalHost, port_);
-                if (probe.waitForConnected(250)) { probe.disconnectFromHost(); return true; }
+                if (probe.waitForConnected(250)) {
+                    probe.disconnectFromHost();
+                    if (serverOutput().contains(QStringLiteral("listening on port %1").arg(port_))) return true;
+                }
                 QThread::msleep(100);
             }
 
@@ -434,6 +513,9 @@ namespace synapsys::test {
         QString binary_;
         QHash<QString, QString> env_;
         QHash<QString, QString> extraEnv_;
+        bool legacyDataKey_ = false;
+        QByteArray passphrase_ = QByteArrayLiteral("test passphrase ")
+                                 + QByteArray::number(QRandomGenerator::system()->generate64(), 16);
         QString dbName_;
         QString mongoName_;
         bool    created_ = false;

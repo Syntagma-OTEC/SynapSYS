@@ -149,7 +149,7 @@ RecoveryDetailsPage::RecoveryDetailsPage(Occasion occasion, const QString& accou
     save_ = new QPushButton(content);
     save_->setProperty("class", "secondary");
     done_ = new QPushButton(content);
-    done_->setObjectName("loginPrimary");
+    done_->setObjectName("stepNext");
 
     actions->addWidget(save_);
     actions->addStretch(1);
@@ -188,9 +188,13 @@ void RecoveryDetailsPage::retranslate() {
 }
 
 void RecoveryDetailsPage::saveToFile() {
-    const bool codesOnly = occasion_ == Occasion::NewBackupCodes;
+    saveDetails(this, occasion_ == Occasion::NewBackupCodes, accountId_, backupCodes_, mnemonic_);
+}
+
+void RecoveryDetailsPage::saveDetails(QWidget* parent, bool codesOnly, const QString& accountId,
+                                      const QStringList& backupCodes, const QStringList& mnemonic) {
     const QString path = QFileDialog::getSaveFileName(
-        this,
+        parent,
         codesOnly ? tr("label.saveBackupCodesDialogTitle") : tr("label.saveCredentialsDialogTitle"),
         QDir::homePath() + (codesOnly ? QStringLiteral("/synapsys_backup_codes.txt") : QStringLiteral("/synapsys_credentials.txt")),
         tr("label.textFilesFilter"));
@@ -205,7 +209,7 @@ void RecoveryDetailsPage::saveToFile() {
     if (!file.open(QIODevice::WriteOnly | QIODevice::Text)
         || !file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner)) {
         file.cancelWriting();
-        synapsys::ui::showNotice(this, QMessageBox::Warning, tr("label.errorTitle"), tr("errorMsg.fileWriteFailed"), options);
+        synapsys::ui::showNotice(parent, QMessageBox::Warning, tr("label.errorTitle"), tr("errorMsg.fileWriteFailed"), options);
         return;
     }
 
@@ -214,13 +218,13 @@ void RecoveryDetailsPage::saveToFile() {
     out << tr("fileExport.generated") << " " << QDateTime::currentDateTime().toString(Qt::ISODate) << "\n";
     out << "========================================\n\n";
 
-    if (!accountId_.isEmpty()) out << tr("fileExport.accountIdLabel") << "\n" << accountId_ << "\n\n";
+    if (!accountId.isEmpty()) out << tr("fileExport.accountIdLabel") << "\n" << accountId << "\n\n";
     out << tr("fileExport.backupCodesLabel") << "\n";
-    for (const QString& code : backupCodes_)
+    for (const QString& code : backupCodes)
         out << code << "\n";
-    if (!mnemonic_.isEmpty()) {
+    if (!mnemonic.isEmpty()) {
         out << "\n" << tr("fileExport.seedPhraseLabel") << "\n";
-        out << mnemonic_.join(" ") << "\n";
+        out << mnemonic.join(" ") << "\n";
     }
 
     out << "\n========================================\n";
@@ -228,10 +232,10 @@ void RecoveryDetailsPage::saveToFile() {
     out << tr("fileExport.securityWarning2") << "\n";
     out.flush();
     if (!file.commit()) {
-        synapsys::ui::showNotice(this, QMessageBox::Warning, tr("label.errorTitle"), tr("errorMsg.fileWriteFailed"), options);
+        synapsys::ui::showNotice(parent, QMessageBox::Warning, tr("label.errorTitle"), tr("errorMsg.fileWriteFailed"), options);
         return;
     }
 
-    synapsys::ui::showNotice(this, QMessageBox::Information, tr("label.savedTitle"),
+    synapsys::ui::showNotice(parent, QMessageBox::Information, tr("label.savedTitle"),
                              codesOnly ? tr("label.backupCodesSavedBody") : tr("label.savedBody"), options);
 }

@@ -266,7 +266,7 @@ private:
      */
     void installIdentity(const QString& accountId, const QByteArray& masterKey,
                          const network::DmIdentityService::Identity& identity, bool isFirstTimeIdentity,
-                         bool reset, int discarded);
+                         bool reset, int discarded, bool quiet = false);
 
     /**
      * @brief A fresh set of codes arrived; rewrite the wraps for this account.

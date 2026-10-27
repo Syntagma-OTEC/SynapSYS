@@ -7,6 +7,8 @@
 #include <QScopeGuard>
 #include <QtConcurrent/QtConcurrentRun>
 #include <QApplication>
+#include <QRegularExpression>
+#include <QSettings>
 
 #include "src/model/Message.h"
 #include "src/utils/NCCrypt.h"
@@ -15,6 +17,8 @@
 #include "src/utils/LoginCredential.h"
 #include "src/network/KnownAccounts.h"
 #include "src/network/LocalVault.h"
+#include "src/network/DmSessionStore.h"
+#include "src/network/DmHistoryStore.h"
 #include "src/utils/TextSanitize.h"
 #include <QDebug>
 #include <memory>
@@ -80,6 +84,9 @@ SocketManager::SocketManager(MessageController* messageController, QObject* pare
     // handed on once the server has taken their verifiers.
     connect(messageController, &MessageController::registerSuccessful, this,
         [this](const User& user, const QString& accountId) {
+            registeredSalt_ = pendingRegisterSalt_;
+            registeredUsername_ = user.username();
+            pendingRegisterSalt_.clear();
             emit registrationComplete(user, accountId, pendingBackupCodes_, pendingMnemonic);
             wipePendingBackupCodes();
             pendingMnemonic.clear();
@@ -87,6 +94,18 @@ SocketManager::SocketManager(MessageController* messageController, QObject* pare
     );
     connect(messageController, &MessageController::registerFailed, this,
             [this](const QString&) { wipePendingBackupCodes(); pendingMnemonic.clear(); });
+
+    // What the server says of the account's code after it was set or its extra sign-in removed.
+    connect(messageController, &MessageController::apoptosisAnswered, this,
+        [this](bool ok, const QJsonObject& state, const QString& error) {
+            if (ok) {
+                wipe(apoptosisCredential_);
+                apoptosisState_ = state;
+                emit apoptosisStateChanged(apoptosisState_);
+            }
+            emit apoptosisAnswered(ok, error);
+        }
+    );
 
     connect(messageController, &MessageController::recoveryProvisionAccepted, this,
         [this]() {
@@ -206,6 +225,7 @@ void SocketManager::beginConnection(
     sessionReady = false;
     keyAgreed_ = false;
     handshakeCompleted = false;
+    apoptosisArmed_ = false;
     rxBuffer.clear();
     clientNonce.clear();
 
@@ -232,6 +252,7 @@ void SocketManager::beginConnection(
 
     handshakeCompleted  = false;
     pendingAction       = action;
+    quietProbe_         = action == PostHandshakeAction::Probe;
     pendingUsername     = username;
     wipe(pendingPassword_);
     wipe(pendingCredential_);
@@ -400,6 +421,15 @@ void SocketManager::beginConnection(
                 }
 
                 if (req.header.magic == MAGIC_LOGIN_RESPONSE) {
+                    // Only the one answer to a sign-in this connection sent.
+                    // Unasked, it could carry a wipe mark or an account for a
+                    // connection that never signed in (the one that only shows
+                    // the registration form, say) and be acted on all the same.
+                    if (!awaitedAnswers_.remove(MAGIC_LOGIN_RESPONSE)) {
+                        qWarning() << "Ignoring a sign-in answer to a request this client did not make";
+                        continue;
+                    }
+
                     const QJsonObject login = QJsonDocument::fromJson(plain).object();
                     // Read as MessageController reads it, so no status it takes
                     // for a success can pass by the account check below.
@@ -424,6 +454,24 @@ void SocketManager::beginConnection(
                     if (success && pendingByPassword_ && login.value("recoveryUnset").toBool()
                         && !User::fromJsonObject(login.value("user").toObject()).mustChangePassword()) {
                         recoveryCredential_ = pendingCredential_;
+                    }
+
+                    // Whether this device erases its copy of the account, now,
+                    // before any of it is opened; and the account's code. An
+                    // account with no code, logged in to with the password, has
+                    // one set up under the credential just sent.
+                    if (success) {
+                        onLoginApoptosis(login);
+                        wipe(firstLoginCode_.credential);
+                        firstLoginCode_ = FirstLoginCode();
+
+                        // A retry resumes the session it belongs to, and keeps what that session held.
+                        if (!reconnecting_) {
+                            wipe(apoptosisCredential_);
+                            if (pendingByPassword_ && apoptosisState_.value("state").toString() == QLatin1String("none")
+                                && !User::fromJsonObject(login.value("user").toObject()).mustChangePassword())
+                                apoptosisCredential_ = pendingCredential_;
+                        }
                     }
 
                     // The salt the session derives its credential with, for
@@ -586,6 +634,12 @@ void SocketManager::connectionFailed(const QString& detail) {
     // The server ending the session closes it too; that was said already, and is no unreachable server.
     if (endedByServer_) return;
 
+    // A look at a server nobody asked to reach is not worth a warning when it is away.
+    if (quietProbe_) {
+        quietProbe_ = false;
+        return;
+    }
+
     emit serverUnreachable("Failed to connect. Server is unreachable.");
     messageController->processMessage(
         ("Failed to connect. Server unreachable: " + detail).toUtf8(),
@@ -633,6 +687,7 @@ void SocketManager::onServerInfo(const QByteArray& plain) {
     }
 
     pendingIconBytes = iconBytes;
+    apoptosisArmed_ = info.value("apoptosis").toObject().value("armed").toBool(false);
 
     // Checked as signed, shown cleaned: one line, nothing invisible, short
     // enough that it cannot pose as the fingerprint or the question around it.
@@ -679,6 +734,7 @@ void SocketManager::finishHandshake() {
     if (!pendingIconBytes.isEmpty())
         emit serverIconUpdated(currentServerId, QString::fromLatin1(pendingIconBytes.toBase64()));
     pendingIconBytes.clear();
+    emit serverDetailsUpdated(currentServerId, apoptosisArmed_);
 
     handshakeCompleted = true;
     rxBuffer.clear();
@@ -689,6 +745,7 @@ void SocketManager::finishHandshake() {
             if (!pendingResumeToken_.isEmpty()) {
                 // Remembered, or a retry, on a server that hands out tokens:
                 // no password and no credential, and nothing to derive.
+                awaitedAnswers_.insert(MAGIC_LOGIN_RESPONSE);
                 sendSecureRequest(MAGIC_LOGIN_RESUME,
                                   QJsonDocument(QJsonObject{{"token", pendingResumeToken_}}).toJson(QJsonDocument::Compact));
                 wipe(pendingResumeToken_);
@@ -721,6 +778,15 @@ void SocketManager::finishHandshake() {
             awaitedAnswers_.insert(MAGIC_RECOVERY_RESPONSE);
             sendSecureRequest(MAGIC_RECOVERY_REQUEST,
                 QJsonDocument(obj).toJson(QJsonDocument::Compact));
+            break;
+        }
+
+        case PostHandshakeAction::Probe: {
+            // Learned what was wanted: hung up after this read, unless another connection came meanwhile.
+            const quint64 generation = connectionGeneration_;
+            QMetaObject::invokeMethod(this, [this, generation] {
+                if (generation == connectionGeneration_) disconnectFromServer();
+            }, Qt::QueuedConnection);
             break;
         }
 
@@ -783,7 +849,15 @@ void SocketManager::onLoginSalt(const QByteArray& plain) {
         login["password"] = pendingCredential_;
         // A token to log back in with, instead of keeping the credential for it.
         login["resume"] = true;
+
+        // A new account's code, chosen before it could sign in, goes with its first login.
+        if (!firstLoginCode_.credential.isEmpty() && firstLoginCode_.server == currentServerIdentityKey()
+            && firstLoginCode_.username == pendingUsername.trimmed().toCaseFolded()) {
+            login["apoptosis"] = firstLoginCode_.credential;
+            login["apoptosisOwn"] = firstLoginCode_.own;
+        }
         pendingByPassword_ = true;
+        awaitedAnswers_.insert(MAGIC_LOGIN_RESPONSE);
         sendSecureRequest(MAGIC_LOGIN, QJsonDocument(login).toJson(QJsonDocument::Compact));
     });
     watcher->setFuture(QtConcurrent::run([secret, salt, identity] {
@@ -1040,6 +1114,140 @@ bool SocketManager::refuseLoginAccount(const QString& code) {
     return false;
 }
 
+void SocketManager::onLoginApoptosis(const QJsonObject& login) {
+    apoptosisState_ = login.value("apoptosis").toObject();
+
+    // Only a sign-in typed on this device can have been made with the code:
+    // on a resumed one these would be a server's word for something that
+    // cannot have happened, and they erase, so they are not taken.
+    const bool typed = pendingByPassword_;
+    accountErased_ = typed && login.value("erased").toInt() == 1;
+
+    const QJsonObject user = login.value("user").toObject();
+    const QString accountId = user.value("accountId").toString();
+    const quint64 userId = user.value("userId").toString().toULongLong();
+    const QString serverTag = LocalVault::serverTag(currentServerIdentityKey());
+    const QString mark = login.value("wipeMark").toString();
+
+    // The mark changes each time the account is erased: one that is not the
+    // one this device last saw means it was, from somewhere else. Kept per
+    // account and server, and random, so it tells nobody anything.
+    static const QRegularExpression markShape(QStringLiteral("\\A[0-9a-f]{32}\\z"));
+    const bool shaped = markShape.match(mark).hasMatch();
+    const QString key = QStringLiteral("apoptosis/marks/%1/%2").arg(serverTag, accountId);
+    QSettings settings;
+    const QString seen = settings.value(key).toString();
+    const bool markChanged = shaped && !seen.isEmpty() && seen != mark;
+
+    // Only on a sign-in typed here, whose password the server had to check:
+    // a resumed one, or a retry, never erases on the server's word.
+    const bool erase = typed && ((login.value("localPurge").toInt() == 1) || markChanged);
+
+    // Not in the middle of a session, whose stores are open: a retry
+    // resumes a chain, and erasing the account ends every one.
+    bool erased = !erase;
+    if (erase && !reconnecting_ && LocalVault::isAccountId(accountId) && userId != 0) {
+        emit accountErasureDue(accountId, userId, serverTag, user.value("username").toString());
+
+        // Erased there and then (a direct connection): an erase cut short is
+        // not marked as seen, so the next sign-in tries it again.
+        erased = !LocalVault::holdsAnythingFor(accountId);
+    }
+
+    // A changed mark is kept only once the erase it asks for has been done;
+    // otherwise the next typed sign-in would see it as the one already seen.
+    const bool mayRecord = markChanged ? (erase && erased) : erased;
+    if (shaped && mayRecord && LocalVault::isAccountId(accountId)) settings.setValue(key, mark);
+
+    emit apoptosisStateChanged(apoptosisState_);
+}
+
+void SocketManager::holdApoptosisCredential(const QString& credential) {
+    wipe(apoptosisCredential_);
+    apoptosisCredential_ = credential;
+}
+
+void SocketManager::holdFirstLoginCode(const QString& code, bool own) {
+    wipe(firstLoginCode_.credential);
+    firstLoginCode_ = FirstLoginCode();
+    if (!synapsys::auth::isLoginSalt(registeredSalt_) || registeredUsername_.isEmpty() || code.isEmpty()) return;
+
+    // Derived on a worker, as every credential is; what is kept is only that.
+    FirstLoginCode pending;
+    pending.server = currentServerIdentityKey();
+    pending.username = registeredUsername_.trimmed().toCaseFolded();
+    pending.own = own;
+    const QString salt = registeredSalt_;
+    const QByteArray identity = pending.server;
+    auto secret = std::make_shared<QString>(code.constData(), code.size());
+
+    auto* watcher = new QFutureWatcher<QString>(this);
+    connect(watcher, &QFutureWatcher<QString>::finished, this, [this, watcher, pending]() mutable {
+        pending.credential = watcher->future().takeResult();
+        watcher->deleteLater();
+        wipe(firstLoginCode_.credential);
+        firstLoginCode_ = pending;
+        wipe(pending.credential);
+    });
+    watcher->setFuture(QtConcurrent::run([secret, salt, identity] {
+        QString credential;
+        try {
+            credential = synapsys::auth::loginCredential(*secret, salt, identity);
+        } catch (const std::exception& e) {
+            qWarning() << "The code's credential could not be derived:" << e.what();
+        }
+        wipe(*secret);
+        return credential;
+    }));
+
+    // Kept for this one account's first sign-in, and nothing else.
+    registeredSalt_.clear();
+    registeredUsername_.clear();
+}
+
+void SocketManager::sendApoptosisSet(const QString& password, const QString& code, bool own) {
+    if (!isConnected() || !sessionReady) {
+        emit apoptosisAnswered(false, messageController->getErrorMessage(QStringLiteral("NOT_CONNECTED")));
+        return;
+    }
+
+    // The password typed, or the credential of the login or new password that is held for this.
+    const bool typed = !password.isEmpty();
+    const QStringList secrets = typed ? QStringList{ code, password } : QStringList{ code };
+    credentialsFor(secrets, this, [this, typed, own](const QStringList& credentials) {
+        const QString current = typed ? credentials.value(1) : apoptosisCredential_;
+        if (credentials.value(0).isEmpty() || current.isEmpty() || !isConnected()) {
+            emit apoptosisAnswered(false, messageController->getErrorMessage(QStringLiteral("SERVER_ERROR")));
+            return;
+        }
+
+        QJsonObject obj;
+        obj["current"] = current;
+        obj["code"]    = credentials.value(0);
+        obj["own"]     = own;
+        awaitedAnswers_.insert(MAGIC_APOPTOSIS_SET_RESPONSE);
+        sendSecureRequest(MAGIC_APOPTOSIS_SET, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+    });
+}
+
+void SocketManager::sendApoptosisRemove(const QString& password) {
+    if (!isConnected() || !sessionReady) {
+        emit apoptosisAnswered(false, messageController->getErrorMessage(QStringLiteral("NOT_CONNECTED")));
+        return;
+    }
+
+    credentialsFor({ password }, this, [this](const QStringList& credentials) {
+        if (credentials.value(0).isEmpty() || !isConnected()) {
+            emit apoptosisAnswered(false, messageController->getErrorMessage(QStringLiteral("SERVER_ERROR")));
+            return;
+        }
+
+        awaitedAnswers_.insert(MAGIC_APOPTOSIS_REMOVE_RESPONSE);
+        sendSecureRequest(MAGIC_APOPTOSIS_REMOVE,
+                          QJsonDocument(QJsonObject{{"current", credentials.value(0)}}).toJson(QJsonDocument::Compact));
+    });
+}
+
 bool SocketManager::provisionRecoveryIfDue() {
     if (recoveryCredential_.isEmpty()) return false;
 
@@ -1226,6 +1434,11 @@ void SocketManager::disarmReconnect() {
     wipe(sessionResumeToken_);
     sessionUsername_.clear();
     sessionLoginSalt_.clear();
+
+    // What the session held for its account's code: a retry keeps it, the end of the session does not.
+    wipe(apoptosisCredential_);
+    apoptosisState_ = QJsonObject();
+    accountErased_ = false;
     wipePendingSecrets();
 }
 
@@ -1252,7 +1465,8 @@ bool SocketManager::confirmNewServerIdentity(const QString& serverId, bool trust
 bool SocketManager::answersAskedOnly(quint32 magic) {
     return magic == MAGIC_REGISTER_RESPONSE || magic == MAGIC_RECOVERY_RESPONSE
         || magic == MAGIC_BACKUP_RECOVERY_RESPONSE || magic == MAGIC_BACKUP_REGENERATE_RESPONSE
-        || magic == MAGIC_RECOVERY_PROVISION_RESPONSE;
+        || magic == MAGIC_RECOVERY_PROVISION_RESPONSE || magic == MAGIC_APOPTOSIS_SET_RESPONSE
+        || magic == MAGIC_APOPTOSIS_REMOVE_RESPONSE;
 }
 
 void SocketManager::endBeforeSession(const QString& why, bool permanent) {
@@ -1313,6 +1527,7 @@ void SocketManager::teardownSocket() {
     pendingFrameBytes_ = 0;
     framesHeld_ = false;
     awaitedAnswers_.clear();
+    resetMailboxAck();
 
     if (socket) {
         emit connectionEnded();
@@ -1365,6 +1580,7 @@ void SocketManager::sendLogin(const QString& username, const QString& credential
     obj["username"] = username;
     obj["password"] = credential;
     obj["resume"]   = true;
+    awaitedAnswers_.insert(MAGIC_LOGIN_RESPONSE);
     sendSecureRequest(MAGIC_LOGIN, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
@@ -1413,6 +1629,9 @@ void SocketManager::sendRegister(const QString& username, const QString& passwor
         wipePendingBackupCodes();
         pendingBackupCodes_ = p.codes;
         pendingMnemonic = p.mnemonic;
+
+        // The code shown after the account is made is derived under the same salt.
+        pendingRegisterSalt_ = p.loginSalt;
 
         QJsonObject obj;
         obj["username"]    = username;
@@ -1671,8 +1890,137 @@ void SocketManager::drainPendingFrames() {
 
         // Left from a connection that has ended while a handler waited.
         if (frame.generation != connectionGeneration_) continue;
+
+        // A frame from the server's mailbox is told of once it is handled,
+        // dropped as bad or as one seen already included; its row goes then.
+        const MailboxMark mark = mailboxMarkOf(frame.magic, frame.body);
+        currentMailbox_ = mark;
         messageController->processMessage(frame.body, frame.magic);
+        currentMailbox_ = MailboxMark();
+        if (mark.id != 0 && frame.generation == connectionGeneration_) noteMailboxHandled(mark);
     }
+
+    // A page of the mailbox is through: its acknowledgement does not wait for more.
+    kickMailboxAck();
+}
+
+SocketManager::MailboxMark SocketManager::mailboxMarkOf(quint32 magic, const QByteArray& body) {
+    MailboxMark mark;
+    if (magic != MAGIC_DM_MESSAGE_RECEIVE && magic != MAGIC_DM_MESSAGE_EDIT_RECEIVE && magic != MAGIC_DM_REQUEST
+        && magic != MAGIC_DM_REQUEST_ACCEPT && magic != MAGIC_DM_REQUEST_REJECT && magic != MAGIC_DM_SESSION_END)
+        return mark;
+
+    const QJsonObject obj = QJsonDocument::fromJson(body).object();
+    const QString idText = obj.value("mailboxId").toString();
+    const QString table = obj.value("mailbox").toString();
+
+    // Decimal and plausible, or the frame is treated as one from no mailbox.
+    static const QRegularExpression decimal(QStringLiteral("\\A[1-9][0-9]{0,17}\\z"));
+    if (!decimal.match(idText).hasMatch()) return mark;
+    if (table == QLatin1String("messages")) mark.table = MailboxTable::Messages;
+    else if (table == QLatin1String("controls")) mark.table = MailboxTable::Controls;
+    else return mark;
+
+    mark.id = idText.toULongLong();
+    return mark;
+}
+
+quint64 SocketManager::holdMailboxFrame() {
+    if (currentMailbox_.id == 0) return 0;
+
+    mailboxAck_[int(currentMailbox_.table)].held.insert(currentMailbox_.id);
+    return currentMailbox_.id | (currentMailbox_.table == MailboxTable::Controls ? (quint64(1) << 63) : 0);
+}
+
+void SocketManager::releaseMailboxFrame(quint64 token) {
+    if (token == 0) return;
+
+    const MailboxTable table = (token >> 63) ? MailboxTable::Controls : MailboxTable::Messages;
+    const quint64 id = token & ~(quint64(1) << 63);
+    if (mailboxAck_[int(table)].held.remove(id)) kickMailboxAck();
+}
+
+void SocketManager::noteMailboxHandled(const MailboxMark& mark) {
+    MailboxAck& a = mailboxAck_[int(mark.table)];
+    if (mark.id > a.handled) a.handled = mark.id;
+}
+
+quint64 SocketManager::mailboxLevel(MailboxTable table) const {
+    const MailboxAck& a = mailboxAck_[int(table)];
+    quint64 level = a.handled;
+    for (quint64 id : a.held)
+        if (id - 1 < level) level = id - 1;
+    return level;
+}
+
+void SocketManager::kickMailboxAck() {
+    constexpr int kMailboxAckMs = 300;
+    if (mailboxAckInFlight_ || !sessionReady) return;
+
+    bool due = false;
+    for (MailboxTable t : { MailboxTable::Messages, MailboxTable::Controls })
+        if (mailboxLevel(t) > mailboxAck_[int(t)].acked) due = true;
+    if (!due) return;
+
+    // At most every kMailboxAckMs, the rest waiting for the one after it.
+    const qint64 since = mailboxAckSince_.isValid() ? mailboxAckSince_.elapsed() : kMailboxAckMs;
+    if (since >= kMailboxAckMs) {
+        sendMailboxAck();
+        return;
+    }
+
+    if (!mailboxAckTimer_) {
+        mailboxAckTimer_ = new QTimer(this);
+        mailboxAckTimer_->setSingleShot(true);
+        connect(mailboxAckTimer_, &QTimer::timeout, this, &SocketManager::kickMailboxAck);
+    }
+    if (!mailboxAckTimer_->isActive()) mailboxAckTimer_->start(int(kMailboxAckMs - since));
+}
+
+void SocketManager::sendMailboxAck() {
+    const quint64 messages = mailboxLevel(MailboxTable::Messages);
+    const quint64 controls = mailboxLevel(MailboxTable::Controls);
+    const quint64 generation = connectionGeneration_;
+    mailboxAckInFlight_ = true;
+
+    // Told only once what the handled frames changed is on disk: a row the
+    // server has deleted is not sent again, and a ratchet step, or a message,
+    // still in memory when the app ends would be lost with it. The session
+    // files go first, then the histories, each on the thread that writes them.
+    DmSessionStore::whenDurable(this, [this, generation, messages, controls](bool sessionsOk) {
+        DmHistoryStore::whenDurable(this, [this, generation, messages, controls, sessionsOk](bool historyOk) {
+            // The connection it was for has gone: its rows stay, and come again at the next sign-in.
+            if (generation != connectionGeneration_) return;
+            mailboxAckInFlight_ = false;
+
+            // Nothing is told of what could not be written: it is handled again from the server's copy next time.
+            if (!sessionsOk || !historyOk) {
+                qWarning() << "Not acknowledging the mailbox: what it held could not be written";
+                return;
+            }
+
+            QJsonObject ack;
+            if (messages > mailboxAck_[int(MailboxTable::Messages)].acked) ack["messages"] = QString::number(messages);
+            if (controls > mailboxAck_[int(MailboxTable::Controls)].acked) ack["controls"] = QString::number(controls);
+            if (!ack.isEmpty() && sendRequest(MAGIC_DM_MAILBOX_ACK, ack)) {
+                mailboxAck_[int(MailboxTable::Messages)].acked = std::max(mailboxAck_[int(MailboxTable::Messages)].acked, messages);
+                mailboxAck_[int(MailboxTable::Controls)].acked = std::max(mailboxAck_[int(MailboxTable::Controls)].acked, controls);
+                mailboxAckSince_.restart();
+            }
+
+            // More came while this waited.
+            kickMailboxAck();
+        });
+    });
+}
+
+void SocketManager::resetMailboxAck() {
+    mailboxAck_[0] = MailboxAck();
+    mailboxAck_[1] = MailboxAck();
+    currentMailbox_ = MailboxMark();
+    mailboxAckInFlight_ = false;
+    mailboxAckSince_.invalidate();
+    if (mailboxAckTimer_) mailboxAckTimer_->stop();
 }
 
 bool SocketManager::isConnected() const {

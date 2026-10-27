@@ -1,4 +1,5 @@
 #include "NotificationController.h"
+#include "src/controllers/AppLockController.h"
 
 #include "src/network/BlockedUsers.h"
 #include "src/network/NotifySettings.h"
@@ -79,6 +80,12 @@ NotificationController::Reason NotificationController::reasonFor(const model::Me
     }
 }
 
+void NotificationController::showOnDesktop(const QString& key, const QString& title, const QString& body) {
+    // Behind the app lock, nothing of what it covers is told on the desktop.
+    if (AppLockController::isLocked()) return;
+    notifier_->notify(key, title, body);
+}
+
 bool NotificationController::held() const {
     return session_->presenceChoice() == model::Presence::DoNotDisturb;
 }
@@ -142,7 +149,7 @@ void NotificationController::onChannelMessageArrived(const model::Message& messa
     if (post) {
         const QString shown = Prefs::showText() ? synapsys::utils::cards::postOf(messageController_->decryptForDisplay(message)).title
                                                 : QString();
-        notifier_->notify(kChannelKey + message.channelId(),
+        showOnDesktop(kChannelKey + message.channelId(),
                           QCoreApplication::translate("NotificationController", "label.notificationNewPost").arg(channel),
                           shown.isEmpty() ? QCoreApplication::translate("NotificationController", "label.notificationPostBody") : shown);
         return;
@@ -160,7 +167,7 @@ void NotificationController::onChannelMessageArrived(const model::Message& messa
                                              [model](quint64 id) { return model->nameForRoleId(id); });
 
     if (reason == Reason::None && !followed.isEmpty()) {
-        notifier_->notify(kChannelKey + place,
+        showOnDesktop(kChannelKey + place,
                           QCoreApplication::translate("NotificationController", "label.notificationForumReply").arg(message.username(), followed),
                           body.trimmed().isEmpty() ? QCoreApplication::translate("NotificationController", "label.notificationForumReplyBody") : body);
         return;
@@ -180,7 +187,7 @@ void NotificationController::onChannelMessageArrived(const model::Message& messa
         }
     }
 
-    notifier_->notify(kChannelKey + place, title, body);
+    showOnDesktop(kChannelKey + place, title, body);
 }
 
 void NotificationController::onDirectMessageArrived(const QString& fromUserId, const QString& displayName) {
@@ -192,7 +199,7 @@ void NotificationController::onDirectMessageArrived(const QString& fromUserId, c
     if (!Prefs::enabled() || !Prefs::directMessages() || inFront()) return;
 
     // Never the text: a notification leaves the encryption and the desktop may keep it.
-    notifier_->notify(kDmKey + fromUserId, displayName,
+    showOnDesktop(kDmKey + fromUserId, displayName,
                       QCoreApplication::translate("NotificationController", "label.notificationDirectMessage"));
 }
 
@@ -203,7 +210,7 @@ void NotificationController::onItemAssigned(const QString& channelId, const QStr
     if (held() || silenced(channelId)) return;
     ui::NotificationSound::shared().play(SoundKind::Assigned);
     if (!Prefs::enabled()) return;
-    notifier_->notify(kChannelKey + channelId, QCoreApplication::translate("NotificationController", "label.notificationAssigned"),
+    showOnDesktop(kChannelKey + channelId, QCoreApplication::translate("NotificationController", "label.notificationAssigned"),
                       Prefs::showText() ? itemTitle
                                         : QCoreApplication::translate("NotificationController", "label.notificationAssignedBody"));
 }
@@ -212,7 +219,7 @@ void NotificationController::onEventStarting(const QString& channelId, const QSt
     if (held() || silenced(channelId)) return;
     ui::NotificationSound::shared().play(SoundKind::Reminder);
     if (!Prefs::enabled()) return;
-    notifier_->notify(kChannelKey + channelId,
+    showOnDesktop(kChannelKey + channelId,
                       Prefs::showText() ? QCoreApplication::translate("NotificationController", "label.notificationEventStarting").arg(title)
                                         : QCoreApplication::translate("NotificationController", "label.notificationEventStartingHidden"),
                       when);
@@ -222,7 +229,7 @@ void NotificationController::onPollReminder(const QString& channelId, const QStr
     if (held() || silenced(channelId)) return;
     ui::NotificationSound::shared().play(SoundKind::Reminder);
     if (!Prefs::enabled()) return;
-    notifier_->notify(kChannelKey + channelId,
+    showOnDesktop(kChannelKey + channelId,
                       QCoreApplication::translate("NotificationController", "label.notificationPollReminder").arg(askedBy),
                       Prefs::showText() ? title
                                         : QCoreApplication::translate("NotificationController", "label.notificationPollReminderBody"));
@@ -232,7 +239,7 @@ void NotificationController::onSavedReminder(const QString& author, const QStrin
     if (held()) return;
     ui::NotificationSound::shared().play(SoundKind::Reminder);
     if (!Prefs::enabled()) return;
-    notifier_->notify(kSavedKey,
+    showOnDesktop(kSavedKey,
                       QCoreApplication::translate("NotificationController", "label.notificationSavedReminder").arg(author),
                       Prefs::showText() ? words
                                         : QCoreApplication::translate("NotificationController", "label.notificationSavedReminderBody"));

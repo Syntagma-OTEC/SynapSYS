@@ -67,6 +67,16 @@ namespace synapsys::ui {
         bool raise(const QString& key);
 
         /**
+         * @brief Opens a page that stays on top until it closes.
+         *
+         * For the app lock: whatever opens or is raised meanwhile goes in
+         * under it, out of sight, and shows once it has closed.
+         *
+         * @param page The page, which the stack takes ownership of.
+         */
+        void openPinned(Page* page);
+
+        /**
          * @brief Finds an open page.
          * @param key The page's key.
          * @return The page, or nullptr.
@@ -132,6 +142,9 @@ namespace synapsys::ui {
 
         /** @brief The open pages, topmost last. */
         QVector<Entry> entries_;
+
+        /** @brief See openPinned(). */
+        QPointer<Page> pinned_;
     };
 
 }

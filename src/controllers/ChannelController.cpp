@@ -835,7 +835,15 @@ void ChannelController::onNewerMessages(const QString& channelId, const QVector<
 
 void ChannelController::attachToPresent() {
     // What came live meanwhile, after what is loaded and not already in it.
-    const QVector<synapsys::model::Message> held = messageController_->takeHeld();
+    bool gap = false;
+    const QVector<synapsys::model::Message> held = messageController_->takeHeld(&gap);
+
+    // The oldest of them was dropped for room: they do not follow what is loaded, so the present is loaded again.
+    if (gap) {
+        jumpToPresent();
+        return;
+    }
+
     messageController_->setDetached(false);
     ui_->listMessages->setDetached(false);
     uiController_->getMessageModel()->appendMessages(forDisplay(held));

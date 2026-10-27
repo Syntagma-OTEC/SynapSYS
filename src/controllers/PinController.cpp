@@ -7,6 +7,7 @@
 #include "src/controllers/dm/DmMessageController.h"
 #include "src/model/Role.h"
 #include "src/model/SearchText.h"
+#include "src/network/BlockedUsers.h"
 #include "src/network/SecureProtocol.h"
 #include "src/network/SocketManager.h"
 #include "src/session/ClientSession.h"
@@ -286,6 +287,9 @@ QVector<PinsPanel::Entry> PinController::entriesFor(const QList<Message>& messag
     QVector<PinsPanel::Entry> pins;
     pins.reserve(messages.size());
     for (const Message& m : messages) {
+        // What someone blocked pinned or wrote is not shown here either.
+        if (synapsys::network::BlockedUsers::instance().contains(QString::number(m.userId()))) continue;
+
         const QString text = MessageDocument::plainExcerpt(synapsys::utils::cards::summary(m),
             [model](quint64 id) { return model->nameForUserId(id); }, kExcerptLength,
             [model](quint64 id) { return model->nameForChannelId(id); },

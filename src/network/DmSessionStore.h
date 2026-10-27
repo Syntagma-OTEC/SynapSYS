@@ -14,7 +14,10 @@
 #include "src/utils/DmRatchet.h"
 
 #include <QByteArray>
+#include <QObject>
 #include <QString>
+
+#include <functional>
 
 namespace synapsys::network {
 
@@ -86,6 +89,7 @@ namespace synapsys::network {
          *
          * Must be called after every message in either direction: a chain step
          * taken in memory and not written back is taken again, reusing a key.
+         * On disk when it returns; a message received may use storeLater().
          *
          * @param ownAccountId The local account.
          * @param peerUserId The other participant.
@@ -109,6 +113,40 @@ namespace synapsys::network {
          */
         static void store(const QString& ownAccountId, const QString& peerUserId,
                            const QByteArray& masterKey, const Session& session);
+
+        /**
+         * @brief Records a session that came of a message received, written a moment later.
+         *
+         * Kept in memory at once, where load() finds it, and written on a
+         * thread of its own after a short wait, so a backlog of messages is a
+         * write, not one each. Not for what is sent: a chain step taken for a
+         * message that goes out must be on disk before it does, which store()
+         * does. A conversation not open here is written now.
+         *
+         * @param ownAccountId The local account.
+         * @param peerUserId The other participant.
+         * @param masterKey The local account's master key.
+         * @param session The session to keep.
+         */
+        static void storeLater(const QString& ownAccountId, const QString& peerUserId,
+                                const QByteArray& masterKey, const Session& session);
+
+        /** @brief Hands everything changed to the writer thread now, without waiting for it. */
+        static void flush();
+
+        /**
+         * @brief Calls @p done, from the event loop of @p context, once everything changed so far is on disk.
+         * @param context Whose thread @p done runs on; not called if it is gone.
+         * @param done Told whether every write since the last such call worked.
+         */
+        static void whenDurable(QObject* context, std::function<void(bool ok)> done);
+
+        /**
+         * @brief Writes everything out, then drops the open sessions and their key from memory.
+         *
+         * Call on logout, and before anything removes the account's files.
+         */
+        static void closeAll();
 
         /**
          * @brief Deletes the stored session, ending the conversation's ability to decrypt.

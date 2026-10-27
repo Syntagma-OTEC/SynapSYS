@@ -241,6 +241,31 @@ private slots:
         QCOMPARE(model.data(model.index(0), UiMessageModel::ReplyPreviewRole).toMap().value("state").toString(), QStringLiteral("deleted"));
     }
 
+    void trimmingKeepsTheNewestRowsAndTheirLookups() {
+        UiMessageModel model;
+        QList<Message> all;
+        for (int i = 1; i <= 10; ++i) all.append(message(QString::number(i), 10, "a"));
+        model.setMessages(all);
+        model.setNewMessagesLine("2");
+        QSignalSpy removed(&model, &QAbstractItemModel::rowsRemoved);
+
+        model.trimToNewest(4);
+        QCOMPARE(removed.count(), 1);
+        QCOMPARE(model.rowCount(), 4);
+        QCOMPARE(model.oldestMessageId(), QStringLiteral("7"));
+        QCOMPARE(model.rowForMessageId("10"), 3);
+        QCOMPARE(model.rowForMessageId("3"), -1);
+
+        // The line's row went with the rows: it is above what is loaded.
+        QVERIFY(model.hasNewMessages());
+        QVERIFY(model.newMessagesAbove());
+        QCOMPARE(model.newMessagesRow(), -1);
+
+        // Nothing to drop, nothing signalled.
+        model.trimToNewest(4);
+        QCOMPARE(removed.count(), 1);
+    }
+
     void aMessageFollowsOnFromTheSameSendersLastFewMinutes() {
         // Noon, so a few minutes either way stay on the same day.
         const QDateTime noon(QDate::currentDate(), QTime(12, 0));

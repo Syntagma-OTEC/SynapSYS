@@ -122,7 +122,10 @@ void ThreadController::connectSignals() {
         // Started here: opened, to write the first message.
         open(QString::number(t.id));
     });
-    connect(messageController_, &MessageController::threadChanged, this, [this](const Thread& t, const QString& op) {
+    connect(messageController_, &MessageController::threadChanged, this, [this](const Thread& changed, const QString& op) {
+        // News of activity leaves the followers out, as the list grows with the thread: they stay as known.
+        Thread t = changed;
+        if (op == QLatin1String("activity")) t.followers = threads_.value(t.id).followers;
         if (!remember(t)) return;
 
         if (op == QLatin1String("created") && t.starterMessageId != 0)

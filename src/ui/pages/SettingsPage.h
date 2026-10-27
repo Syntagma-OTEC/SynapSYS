@@ -50,6 +50,12 @@ namespace synapsys::ui {
         explicit SettingsPage(const QString& key, Scope scope = Scope::Session, QWidget* parent = nullptr);
 
         /**
+         * @brief Puts a header over the search field, such as whose settings these are.
+         * @param header Taken over by the page.
+         */
+        void setNavHeader(QWidget* header);
+
+        /**
          * @brief Adds a heading over the sections added after it.
          * @param text The heading, already translated.
          * @param title true for the name the whole list is about, as a server's, drawn larger and as it is written.
@@ -75,15 +81,6 @@ namespace synapsys::ui {
          * @param text The line, already translated; empty for none.
          */
         void setSectionIntro(int section, const QString& text);
-
-        /**
-         * @brief Makes a section one column of cards, as wide as a line reads well, against the left.
-         *
-         * For a form; a list beside its editor keeps the whole width.
-         *
-         * @param section Its number, from addSection().
-         */
-        void setSectionColumn(int section);
 
         /** @brief Says the search field's words again in the current language. */
         void retranslateSearch();
@@ -249,6 +246,9 @@ namespace synapsys::ui {
 
         /** @brief The field at the top of the list that finds a setting by its words. */
         QLineEdit* search_ = nullptr;
+
+        /** @brief The column the search field and the list are in, for setNavHeader(). */
+        QVBoxLayout* navSideLayout_ = nullptr;
 
         /** @brief The words searched for, lower case; empty when the whole list shows. */
         QStringList searchWords_;

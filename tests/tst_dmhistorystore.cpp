@@ -200,6 +200,48 @@ private slots:
         QCOMPARE(saved.size(), 1);
         QCOMPARE(saved.first().arrivedAtMs, qint64(0));
     }
+
+    void aConversationReadAheadIsOpenWhenItIsWanted() {
+        for (int i = 0; i < 5; ++i)
+            DmHistoryStore::appendMessage(kAccount, kPeer, key_, record(kPeer, QStringLiteral("p%1").arg(i), i));
+        DmHistoryStore::closeAll();
+
+        // Read on another thread; load() finds it there and returns it whole.
+        DmHistoryStore::prefetch(kAccount, kPeer, key_);
+        const auto saved = DmHistoryStore::load(kAccount, kPeer, key_);
+        QCOMPARE(saved.size(), 5);
+        QVERIFY(DmHistoryStore::containsId(kAccount, kPeer, key_, QStringLiteral("p3")));
+
+        // Read ahead with the wrong key it is not handed out: the file does not open.
+        DmHistoryStore::closeAll();
+        DmHistoryStore::prefetch(kAccount, kPeer, QByteArray(crypto_secretbox_KEYBYTES, '\x22'));
+        QVERIFY_THROWS_EXCEPTION(std::exception, DmHistoryStore::load(kAccount, kPeer, QByteArray(crypto_secretbox_KEYBYTES, '\x22')));
+        QCOMPARE(DmHistoryStore::load(kAccount, kPeer, key_).size(), 5);
+    }
+
+    void changesAreMadeInPlaceAndReachTheDisk() {
+        for (int i = 0; i < 4; ++i)
+            DmHistoryStore::appendMessage(kAccount, kPeer, key_, record(kPeer, QStringLiteral("c%1").arg(i), i));
+
+        QVERIFY(DmHistoryStore::editMessage(kAccount, kPeer, key_, kPeer, QStringLiteral("c1"), QStringLiteral("changed")));
+        QVERIFY(DmHistoryStore::setPinned(kAccount, kPeer, key_, QStringLiteral("c2"), 99, kPeer));
+        QVERIFY(DmHistoryStore::deleteMessageRecord(kAccount, kPeer, key_, kPeer, QStringLiteral("c0")));
+        QVERIFY(!DmHistoryStore::deleteMessageRecord(kAccount, kPeer, key_, kPeer, QStringLiteral("c0")));
+        QVERIFY(!DmHistoryStore::containsId(kAccount, kPeer, key_, QStringLiteral("c0")));
+
+        // The wait is for a burst, not for ever: once asked, it is on disk.
+        bool called = false, ok = false;
+        DmHistoryStore::whenDurable(this, [&](bool good) { called = true; ok = good; });
+        QTRY_VERIFY_WITH_TIMEOUT(called, 5000);
+        QVERIFY(ok);
+
+        DmHistoryStore::closeAll();
+        const auto saved = DmHistoryStore::load(kAccount, kPeer, key_);
+        QCOMPARE(saved.size(), 3);
+        QCOMPARE(saved.at(0).plaintext, QStringLiteral("changed"));
+        QVERIFY(saved.at(0).edited);
+        QCOMPARE(saved.at(1).pinnedAtMs, qint64(99));
+    }
 };
 
 QTEST_MAIN(TestDmHistoryStore)

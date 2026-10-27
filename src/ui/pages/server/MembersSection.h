@@ -28,6 +28,7 @@ class QLineEdit;
 class QListView;
 class QPushButton;
 class QStackedWidget;
+class QTimer;
 class QWidget;
 class MemberFilterProxy;
 class RolePicker;
@@ -95,6 +96,9 @@ private:
 
     /** @brief True while the selection is being put back after a roster update. */
     bool restoringSelection_ = false;
+
+    /** @brief Counts the chips once for a burst of roster changes. */
+    QTimer* chipTimer_ = nullptr;
 
     /** @brief What the role chips were last built from; the same again builds nothing. */
     QString rolesShown_;

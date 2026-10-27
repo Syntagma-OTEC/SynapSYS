@@ -47,6 +47,9 @@ public:
     /** @return The server's icon as base64; empty when it has none. */
     QString iconBase64() const { return icon_; }
 
+    /** @brief The welcome message shown under the name; empty for none. */
+    QString message() const { return message_; }
+
     /**
      * @brief Shows or hides the gear.
      * @param visible true while the account may administer something.

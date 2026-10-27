@@ -85,6 +85,10 @@ namespace synapsys::controller {
         /** @brief What follows marking as read and favourites on a channel's or a category's menu. */
         void setChannelMenuTail(std::function<void(synapsys::ui::Menu&, const QModelIndex&)> tail) { channelMenuTail_ = std::move(tail); }
 
+    signals:
+        /** @brief "About this server" in the server header's menu. */
+        void aboutServerRequested();
+
     protected:
         /** @brief Takes Escape that nothing in the chat page used: it marks the channel read. */
         bool eventFilter(QObject* watched, QEvent* event) override;

@@ -28,6 +28,18 @@ void PageStack::open(Page* page) {
         return;
     }
 
+    // Under a pinned page, out of sight until it has gone.
+    if (pinned_) {
+        int under = entries_.size();
+        for (int i = 0; i < entries_.size(); ++i)
+            if (entries_[i].page == pinned_) { under = i; break; }
+        entries_.insert(under, { page, page, nullptr });
+        host_->addWidget(page);
+        connect(page, &Page::closeRequested, this, [this, page] { close(page); });
+        connect(page, &QObject::destroyed, this, &PageStack::forget);
+        return;
+    }
+
     entries_.append({ page, page, QApplication::focusWidget() });
     host_->addWidget(page);
     connect(page, &Page::closeRequested, this, [this, page] { close(page); });
@@ -43,6 +55,9 @@ bool PageStack::raise(const QString& key) {
     Page* page = find(key);
     if (!page) return false;
 
+    // Under a pinned page it stays where it is, out of sight.
+    if (pinned_ && page != pinned_) return true;
+
     if (page != top()) {
         for (int i = 0; i < entries_.size(); ++i) {
             if (entries_[i].page == page) {
@@ -56,6 +71,15 @@ bool PageStack::raise(const QString& key) {
         emit topChanged(page);
     }
     return true;
+}
+
+void PageStack::openPinned(Page* page) {
+    if (!page) return;
+
+    // Opened first, then pinned: open() puts it on top like any other.
+    pinned_ = nullptr;
+    open(page);
+    if (find(page->key()) == page) pinned_ = page;
 }
 
 Page* PageStack::find(const QString& key) const {
@@ -81,6 +105,7 @@ bool PageStack::close(Page* page, bool force) {
     const bool wasTop = page == top();
     const Entry entry = entries_.takeAt(index);
     disconnect(page, nullptr, this, nullptr);
+    if (page == pinned_) pinned_ = nullptr;
 
     // What was under it first, so the stacked widget never passes through
     // whichever page it would pick by itself.
@@ -120,6 +145,7 @@ void PageStack::forget(QObject* gone) {
     const auto isGone = [gone](const Entry& e) { return e.page.isNull() || e.identity == gone; };
     const bool wasTop = !entries_.isEmpty() && isGone(entries_.last());
     entries_.removeIf(isGone);
+    if (static_cast<QObject*>(pinned_.data()) == gone) pinned_ = nullptr;
 
     showTop();
     if (wasTop) {

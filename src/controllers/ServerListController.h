@@ -87,6 +87,12 @@ signals:
      */
     void serverSelected(const QString& name);
 
+    /**
+     * @brief What is known of the chosen server's Apoptosis Codes changed, or another server was chosen.
+     * @param state 1 armed, 0 off, -1 not known yet (never reached since it was asked).
+     */
+    void codesStateChanged(int state);
+
 private:
     /** @brief Qt Designer UI pointer for direct widget access. */
     Ui::LoginPage*         ui_;

@@ -355,6 +355,28 @@ private slots:
         QVERIFY(!section_->hasUnsavedChanges());
     }
 
+    void movedChannelsAreInTheirNewCategoryBeforeTheOldOneIsDeleted() {
+        // Both channels of Text go to Other, then Text is deleted: the server
+        // deletes a category with the channels it still holds, so the moves
+        // must be in by then.
+        QVERIFY(section_->moveItem(channel(0, 0), category(1), 0));
+        QVERIFY(section_->moveItem(channel(0, 0), category(1), 0));
+        QCOMPARE(layout(), (QStringList{ "Text:", "Other:random,general,memes" }));
+
+        tree()->setCurrentIndex(category(0));
+        section_->findChild<QPushButton*>("btnDelete")->click();
+        auto* box = section_->window()->findChild<QMessageBox*>();
+        QVERIFY(box);
+        box->button(QMessageBox::Yes)->click();
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+
+        const QJsonArray ops = save();
+        QCOMPARE(ops.size(), 2);
+        QCOMPARE(ops.at(0).toObject().value("type").toString(), QString("set_layout"));
+        QCOMPARE(ops.at(1).toObject().value("type").toString(), QString("delete_category"));
+        QCOMPARE(ops.at(1).toObject().value("id").toString(), QString("100"));
+    }
+
     void anAnswerNobodyWaitedForChangesNothing() {
         // Edited here, not saved; then another admin's batch is answered.
         QVERIFY(section_->moveItem(channel(0, 0), category(0), 2));

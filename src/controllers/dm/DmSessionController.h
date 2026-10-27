@@ -15,6 +15,8 @@
 #include <QString>
 #include <QByteArray>
 #include <QHash>
+#include <QList>
+#include <QSet>
 
 #include "src/ui/prompts/IUserPrompts.h"
 #include "src/ui/components/models/DmConversationsModel.h"
@@ -49,6 +51,8 @@ public:
         bool hasOpk = false;           ///< Whether they used a one-time prekey.
         qint64 opkKeyId = 0;           ///< Which one-time prekey, if any.
         bool ephemeral = false;        ///< Whether they asked for no history.
+        bool waitingForUnlock = false; ///< Not asked yet: the app lock was up when it came.
+        quint64 mailboxToken = 0;      ///< Keeps its frame from being acknowledged until it is answered.
     };
 
     /**
@@ -281,6 +285,28 @@ private slots:
     void onDmRequestRejected(const QString& fromUserId, const QString& reason);
 
 private:
+    /**
+     * @brief Asks the user about a held request, once the app lock is not up.
+     *
+     * A question put while the lock covers the window is closed by it, and a
+     * closed question is not a "no": the request stays held and is asked
+     * again when the lock closes, never answered for the user.
+     *
+     * @param fromUserId Who sent it.
+     * @param ephemeralPublicKey Which of their requests this is; a newer one takes its place.
+     * @param accountId The account it came to.
+     */
+    void askAboutRequest(const QString& fromUserId, const QByteArray& ephemeralPublicKey, const QString& accountId);
+
+    /**
+     * @brief Ends a held request without an answer being sent for it, or after one was, and lets its frame go.
+     * @param userId The sender.
+     */
+    void finishRequest(const QString& userId);
+
+    /** @brief Notes a request as dealt with, so the same one sent again is not asked about. */
+    void rememberAnswered(const QByteArray& ephemeralPublicKey);
+
     /** @brief The per-login session state. */
     session::ClientSession* session_;
 
@@ -304,6 +330,10 @@ private:
 
     /** @brief Requests from peers, awaiting the user's answer. */
     QHash<QString, PendingIncomingDmRequest> pendingIncomingDmRequests_;
+
+    /** @brief Ephemeral keys of requests dealt with lately, newest last. */
+    QList<QByteArray> answeredOrder_;
+    QSet<QByteArray> answeredRequests_;
 
     /** @brief Requests we sent, awaiting the peer's answer. */
     QHash<QString, PendingOutgoingDmRequest> pendingOutgoingDmRequests_;

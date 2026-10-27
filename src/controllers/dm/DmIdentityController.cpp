@@ -48,6 +48,7 @@ namespace {
         QByteArray masterKey;
         bool reset = false;          ///< See LocalVault::Unlocked::reset.
         int discarded = 0;           ///< See LocalVault::Unlocked::discarded.
+        bool erased = false;         ///< See LocalVault::Unlocked::erased.
         bool deviceRejected = false; ///< The remembered login's key opened nothing.
         bool firstTime = false;      ///< The identity was made just now.
         DmIdentityService::Identity identity;
@@ -62,7 +63,7 @@ namespace {
      * make an identity for the same account.
      */
     OpenedVault openVault(const QString& accountId, const QString& serverTag,
-                          const QString& storageSecret, const QByteArray& deviceKey)
+                          const QString& storageSecret, const QByteArray& deviceKey, bool eraseUnreadable)
     {
         static QMutex oneAtATime;
         const QMutexLocker locked(&oneAtATime);
@@ -70,10 +71,11 @@ namespace {
         OpenedVault out;
         try {
             if (!storageSecret.isEmpty()) {
-                const LocalVault::Unlocked vault = LocalVault::unlock(accountId, storageSecret, serverTag);
+                const LocalVault::Unlocked vault = LocalVault::unlock(accountId, storageSecret, serverTag, eraseUnreadable);
                 out.masterKey = vault.masterKey;
                 out.reset = vault.reset;
                 out.discarded = vault.discarded;
+                out.erased = vault.erased;
 
                 // Remembered on this device: from now on its key opens the vault
                 // without the password. Not fatal if it cannot be written; the
@@ -210,6 +212,9 @@ void DmIdentityController::onPasswordChangeSubmitted(const QString& oldSecret, c
 void DmIdentityController::onProfileUpdateSucceeded() {
     // updateSuccessful also fires for username and avatar changes, which have
     // nothing to re-wrap: only the answer to a password change still waiting.
+    // The answer names no request, so it is the password's only because
+    // nothing else is out: the settings page lets one save run at a time and
+    // the forced change sends nothing else.
     if (!passwordChangePending_) return;
 
     passwordAnswer_ = PasswordAnswer::Accepted;
@@ -440,10 +445,16 @@ void DmIdentityController::ensureDmIdentity(const QString& accountId, QString st
             return;
         }
 
-        installIdentity(accountId, opened.masterKey, opened.identity, opened.firstTime, opened.reset, opened.discarded);
+        installIdentity(accountId, opened.masterKey, opened.identity, opened.firstTime, opened.reset, opened.discarded,
+                        opened.erased);
     });
-    watcher->setFuture(QtConcurrent::run([accountId, serverTag, secret, device] {
-        OpenedVault opened = openVault(accountId, serverTag, *secret, *device);
+
+    // An account its Apoptosis Code erased signs in with two secrets, and
+    // this device's vault is under whichever was typed last: one that does
+    // not open now holds nothing worth keeping.
+    const bool eraseUnreadable = socketManager_->accountErased();
+    watcher->setFuture(QtConcurrent::run([accountId, serverTag, secret, device, eraseUnreadable] {
+        OpenedVault opened = openVault(accountId, serverTag, *secret, *device, eraseUnreadable);
         wipeString(*secret);
         wipeBytes(*device);
         return opened;
@@ -452,10 +463,10 @@ void DmIdentityController::ensureDmIdentity(const QString& accountId, QString st
 
 void DmIdentityController::installIdentity(const QString& accountId, const QByteArray& masterKey,
                                            const DmIdentityService::Identity& identity, bool isFirstTimeIdentity,
-                                           bool reset, int discarded)
+                                           bool reset, int discarded, bool quiet)
 {
     try {
-        if (reset) {
+        if (reset && !quiet) {
             qWarning() << "DM: local key material for this account could not be unlocked and was"
                        << "set aside (" << discarded << "files). A new identity follows;"
                        << "peers will see a changed fingerprint.";
@@ -482,7 +493,8 @@ void DmIdentityController::installIdentity(const QString& accountId, const QByte
 
         // Said once everything is up: what this device had for the account
         // was set aside, and the people it talked to will see a new key.
-        if (reset) emit identityReplaced(discarded);
+        // Not after an erase by the Apoptosis Code: that sign-in must look like any other.
+        if (reset && !quiet) emit identityReplaced(discarded);
     } catch (const std::exception& e) {
         qWarning() << "DM identity setup failed:" << e.what();
         emit identityFailed(QString::fromUtf8(e.what()));

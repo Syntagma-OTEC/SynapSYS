@@ -9,15 +9,20 @@
 #include "src/network/BlockedUsers.h"
 #include "src/utils/AvatarCache.h"
 #include "src/utils/DateTimeFormat.h"
+#include "src/ui/Icons.h"
+#include "src/ui/components/elements/ToggleSwitch/ToggleSwitch.h"
+#include "src/utils/AppLockSettings.h"
 
 #include <QTimer>
 #include <QButtonGroup>
+#include <QComboBox>
 #include <QDateTime>
 #include <QGroupBox>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
+#include <QStyle>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -60,6 +65,61 @@ PrivacySection::PrivacySection(QWidget* parent) : QWidget(parent), shownLimit_(k
     auto* outer = new QVBoxLayout(this);
     outer->setContentsMargins(0, 0, 0, 0);
     outer->setSpacing(12);
+
+    // Said first while the code is still the one generated at registration.
+    apoptosisAdvice_ = new QFrame(this);
+    apoptosisAdvice_->setObjectName(QStringLiteral("stepWarning"));
+    auto* adviceRow = new QHBoxLayout(apoptosisAdvice_);
+    adviceRow->setContentsMargins(12, 10, 12, 10);
+    adviceRow->setSpacing(10);
+    auto* adviceIcon = new QLabel(apoptosisAdvice_);
+    adviceIcon->setPixmap(tintedIcon(u"warning", QStringLiteral("warning-icon")).pixmap(16, 16));
+    apoptosisAdviceText_ = new QLabel(apoptosisAdvice_);
+    apoptosisAdviceText_->setObjectName(QStringLiteral("stepWarningText"));
+    apoptosisAdviceText_->setWordWrap(true);
+    apoptosisAdviceText_->setTextFormat(Qt::RichText);
+    adviceRow->addWidget(adviceIcon, 0, Qt::AlignTop);
+    adviceRow->addWidget(apoptosisAdviceText_, 1);
+    apoptosisAdvice_->hide();
+    outer->addWidget(apoptosisAdvice_);
+
+    // The account's Apoptosis Code: whether it is armed here, and the ways to change it.
+    apoptosisGroup_ = new SettingsCard(this);
+    armedChip_ = new QLabel(apoptosisGroup_);
+    armedChip_->setObjectName(QStringLiteral("codesChip"));
+    armedRow_ = apoptosisGroup_->addRow(armedChip_);
+    chooseOwn_ = settingsButton("primary", apoptosisGroup_);
+    ownRow_ = apoptosisGroup_->addRow(chooseOwn_);
+    getNew_ = settingsButton("secondary", apoptosisGroup_);
+    newRow_ = apoptosisGroup_->addRow(getNew_);
+    removeExtra_ = settingsButton("destructive", apoptosisGroup_);
+    extraRow_ = apoptosisGroup_->addRow(removeExtra_);
+    extraRow_->hide();
+    connect(chooseOwn_, &QPushButton::clicked, this, &PrivacySection::ownCodeRequested);
+    connect(getNew_, &QPushButton::clicked, this, &PrivacySection::newCodeRequested);
+    connect(removeExtra_, &QPushButton::clicked, this, &PrivacySection::removeExtraRequested);
+    apoptosisGroup_->hide();
+    outer->addWidget(apoptosisGroup_);
+
+    // The app lock: this device's, so a remembered sign-in still asks for the password.
+    lockGroup_ = new SettingsCard(this);
+    lockSwitch_ = new ToggleSwitch(lockGroup_);
+    lockRow_ = lockGroup_->addRow(lockSwitch_);
+    lockAfter_ = new QComboBox(lockGroup_);
+    lockAfter_->setMinimumWidth(180);
+    for (int minutes : utils::appLock::kIdleChoices) lockAfter_->addItem(QString(), minutes);
+    lockAfter_->setCurrentIndex(lockAfter_->findData(utils::appLock::kDefaultIdleMinutes));
+    lockAfterRow_ = lockGroup_->addRow(lockAfter_);
+    lockAfterRow_->setEnabled(false);
+    connect(lockSwitch_, &QAbstractButton::toggled, this, [this](bool on) {
+        lockAfterRow_->setEnabled(on);
+        emit appLockChanged(on, lockAfter_->currentData().toInt());
+    });
+    connect(lockAfter_, &QComboBox::activated, this, [this](int) {
+        emit appLockChanged(lockSwitch_->isChecked(), lockAfter_->currentData().toInt());
+    });
+    retranslateLock();
+    outer->addWidget(lockGroup_);
 
     // Who is blocked: searched, each with Unblock.
     blockedGroup_ = new SettingsCard(this);
@@ -158,12 +218,99 @@ PrivacySection::PrivacySection(QWidget* parent) : QWidget(parent), shownLimit_(k
     retranslate();
 }
 
+void PrivacySection::insertCard(QWidget* card) {
+    auto* outer = qobject_cast<QVBoxLayout*>(layout());
+    if (outer) outer->insertWidget(outer->indexOf(lockGroup_) + 1, card);
+}
+
+void PrivacySection::setAppLock(bool on, int minutes) {
+    // Shown as saved, without saying it was changed.
+    const QSignalBlocker quietSwitch(lockSwitch_);
+    const QSignalBlocker quietChoice(lockAfter_);
+    lockSwitch_->setChecked(on);
+    const int at = lockAfter_->findData(minutes);
+    lockAfter_->setCurrentIndex(at >= 0 ? at : lockAfter_->findData(utils::appLock::kDefaultIdleMinutes));
+    lockAfterRow_->setEnabled(on);
+}
+
+void PrivacySection::retranslateLock() {
+    lockGroup_->setTitle(tr("label.groupAppLock"), tr("label.groupAppLockHint"));
+    lockRow_->setText(tr("label.lockApp"), tr("label.lockAppHint"));
+    lockAfterRow_->setText(tr("label.lockAfter"), tr("label.lockAfterHint"));
+    lockSwitch_->setAccessibleName(tr("label.lockApp"));
+    lockAfter_->setAccessibleName(tr("label.lockAfter"));
+
+    for (int i = 0; i < lockAfter_->count(); ++i) {
+        const int minutes = lockAfter_->itemData(i).toInt();
+        QString text;
+        switch (minutes) {
+        case 0:  text = tr("label.lockAfterOff"); break;
+        case 1:  text = tr("label.lockAfter1"); break;
+        case 5:  text = tr("label.lockAfter5"); break;
+        case 15: text = tr("label.lockAfter15"); break;
+        default: text = tr("label.lockAfter60"); break;
+        }
+        lockAfter_->setItemText(i, text);
+    }
+}
+
+void PrivacySection::setApoptosis(const QJsonObject& state, bool armed) {
+    apoptosis_ = state;
+    armed_ = armed;
+    refreshApoptosis();
+}
+
+void PrivacySection::refreshApoptosis() {
+    // Nothing to show before a login has said.
+    const QString state = apoptosis_.value("state").toString();
+    apoptosisGroup_->setVisible(!state.isEmpty());
+    if (state.isEmpty()) {
+        apoptosisAdvice_->hide();
+        return;
+    }
+
+    apoptosisGroup_->setTitle(tr("label.groupApoptosis"), tr("label.groupApoptosisHint"));
+
+    armedChip_->setText(armed_ ? tr("chip.armed") : tr("chip.notArmed"));
+    armedChip_->setProperty("kind", armed_ ? QStringLiteral("on") : QStringLiteral("off"));
+    armedChip_->style()->unpolish(armedChip_);
+    armedChip_->style()->polish(armedChip_);
+    armedRow_->setText(tr("label.apoptosisHere"),
+                                                  armed_ ? tr("label.apoptosisArmedHint") : tr("label.apoptosisOffHint"));
+
+    chooseOwn_->setText(tr("button.chooseOwnCode"));
+    fitButton(chooseOwn_);
+    ownRow_->setText(tr("label.ownCode"), tr("label.ownCodeHint"));
+    getNew_->setText(tr("button.newCode"));
+    fitButton(getNew_);
+    newRow_->setText(tr("label.generatedCode"), tr("label.generatedCodeHint"));
+
+    // The row a used code leaves, with the day it was used.
+    const bool extra = state == QLatin1String("extra");
+    extraRow_->setVisible(extra);
+    if (extra) {
+        const qint64 usedMs = apoptosis_.value("usedMs").toString().toLongLong();
+        const QString day = usedMs > 0
+            ? DateTimeFormat::instance().formatDate(QDateTime::fromMSecsSinceEpoch(usedMs).toLocalTime().date())
+            : QString();
+        extraRow_->setText(tr("label.extraSignIn"), tr("label.extraSignInHint").arg(day));
+        removeExtra_->setText(tr("button.removeExtra"));
+        fitButton(removeExtra_);
+    }
+
+    // Still the code generated at registration: choosing one's own is strongly recommended.
+    const bool generated = state == QLatin1String("code") && !apoptosis_.value("own").toBool();
+    apoptosisAdvice_->setVisible(generated);
+    if (generated) apoptosisAdviceText_->setText(tr("label.apoptosisAdvice"));
+}
+
 void PrivacySection::setLookup(Lookup lookup) {
     lookup_ = std::move(lookup);
     rebuildList();
 }
 
 void PrivacySection::retranslate() {
+    retranslateLock();
     blockedNote_->setText(tr("label.blockedEverywhere"));
     search_->setPlaceholderText(tr("placeholder.searchBlocked"));
     search_->setAccessibleName(tr("placeholder.searchBlocked"));
@@ -178,6 +325,8 @@ void PrivacySection::retranslate() {
 
     aboutGroup_->setTitle(tr("label.groupWhatABlockDoes"));
     about_->setText(tr("label.whatABlockDoes"));
+
+    refreshApoptosis();
 
     rebuildList();
 }

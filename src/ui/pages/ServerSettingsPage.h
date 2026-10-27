@@ -10,6 +10,8 @@
 
 #pragma once
 
+class QLabel;
+
 #include "src/ui/pages/SettingsPage.h"
 
 #include <QHash>
@@ -19,6 +21,7 @@ namespace synapsys::session { class ClientSession; }
 class AdminUserModel;
 class AuditLogSection;
 class LimitsSection;
+class SecuritySection;
 class ExpressionsSection;
 class ChannelsSection;
 class InvitesSection;
@@ -58,10 +61,19 @@ public:
     bool updatePermissions();
 
     /**
-     * @brief Renames the list's heading.
+     * @brief Renames the header over the list.
      * @param serverName The server's name.
      */
     void setServerName(const QString& serverName);
+
+    /**
+     * @brief Shows the server's picture in the header over the list.
+     * @param iconBase64 The picture as the server sent it; empty for its initials.
+     */
+    void setServerIcon(const QString& iconBase64);
+
+    /** @brief Whether the server said at connect that its Apoptosis Codes are armed, for Security. */
+    void setCodesArmed(bool armed);
 
     /** @brief The sections, which the server's answers are passed on to. */
     ChannelsSection* channels() const { return channels_; }
@@ -71,11 +83,12 @@ public:
     ReflexesSection* reflexes() const { return reflexes_; }
     AuditLogSection* auditLog() const { return auditLog_; }
     LimitsSection*   limits()   const { return limits_; }
+    SecuritySection* security() const { return security_; }
     ExpressionsSection* expressions() const { return expressions_; }
     TemplateSection* templates() const { return templates_; }
 
     /** @brief The sections, for opening the page at one. */
-    enum class Section { Channels, Roles, Members, Invites, Reflexes, AuditLog, Limits, Expressions, Template };
+    enum class Section { Channels, Roles, Members, Invites, Reflexes, Security, AuditLog, Limits, Expressions, Template };
 
     /**
      * @brief Shows a section, if this account may see it.
@@ -148,11 +161,19 @@ private:
     ReflexesSection* reflexes_ = nullptr;
     AuditLogSection* auditLog_ = nullptr;
     LimitsSection*   limits_   = nullptr;
+    SecuritySection* security_ = nullptr;
     ExpressionsSection* expressions_ = nullptr;
     TemplateSection* templates_ = nullptr;
 
-    /** @brief The heading and sections of the list, by number. */
-    int heading_         = -1;
+    /** @brief Over the search field: the server's badge, its name and "Server settings". */
+    QLabel* badge_    = nullptr;
+    QLabel* name_     = nullptr;
+    QLabel* subtitle_ = nullptr;
+    QString serverName_;
+    QString serverIcon_;
+
+    /** @brief Draws the badge again, for a new name, picture or screen. */
+    void refreshBadge();
 
     /** @brief The headings the sections are grouped under. */
     int peopleHeading_     = -1;
@@ -170,6 +191,7 @@ private:
     int reflexesSection_ = -1;
     int auditLogSection_ = -1;
     int limitsSection_ = -1;
+    int securitySection_ = -1;
     int expressionsSection_ = -1;
     int templateSection_ = -1;
 

@@ -118,6 +118,9 @@ namespace synapsys::controller {
         /** @return Whether the account chose Do Not Disturb, which holds every notification. */
         bool held() const;
 
+        /** @brief Shows a desktop notification, unless the app lock is up. */
+        void showOnDesktop(const QString& key, const QString& title, const QString& body);
+
         /** @brief What a channel message is to the user. */
         enum class Reason { None, Mention, Reply, Role, Everyone };
 

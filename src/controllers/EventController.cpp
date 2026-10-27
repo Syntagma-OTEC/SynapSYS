@@ -242,17 +242,12 @@ void EventController::onRegisterSuccessful(
     const QStringList& backupCodes,
     const QStringList& mnemonic)
 {
-    // The form is done with; signing in is next, under the new name.
-    LoginPage* login = uiController->loginPage();
-    login->registerForm()->clear();
-    login->showSignIn(user.username());
-
-    // A page, which waits for nobody: the slots wired after this one run at
-    // once, and the socket goes on being read. It outlasts the login, so the
-    // codes stay up over the login page until they are saved.
-    uiController->showRecoveryDetails(new RecoveryDetailsPage(
-        RecoveryDetailsPage::Occasion::NewAccount, accountId, backupCodes, mnemonic));
+    // Step 2, in the login page itself: the recovery details in place of the
+    // form, until Next, which goes on to signing in under the new name. It
+    // waits for nobody, so the socket goes on being read meanwhile, and a
+    // connection that ends does not take it away.
     uiController->showAuthUI();
+    uiController->loginPage()->showRecoveryStep(user.username(), accountId, backupCodes, mnemonic);
 }
 
 void EventController::onBackupCodesRegenerated(const QStringList& backupCodes) {

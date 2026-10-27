@@ -640,6 +640,14 @@ Stop saving?</translation>
             <source>label.pinnedByPeer</source>
             <translation>%1 pinned a message.</translation>
         </message>
+        <message>
+            <source>messageBox.dmHistoryUnreadable.title</source>
+            <translation>Saved history unreadable</translation>
+        </message>
+        <message>
+            <source>messageBox.dmHistoryUnreadable.body</source>
+            <translation>The saved history of your conversation with %1 could not be read. New messages from them are shown until you sign out, and are not saved.</translation>
+        </message>
     </context>
     <context>
         <name>DmSessionController</name>
@@ -889,7 +897,7 @@ It is a different account, with keys of its own. Continue only if you know why t
         </message>
         <message>
             <source>label.introPrivacy</source>
-            <translation>Who can reach you, and the people you have blocked.</translation>
+            <translation>Who can reach you, and what happens to your data if you are forced to sign in.</translation>
         </message>
         <message>
             <source>label.introDisplay</source>
@@ -1297,6 +1305,18 @@ You will be shown the new codes once. Continue?</translation>
             <source>label.tabNotifications</source>
             <translation>Notifications</translation>
         </message>
+        <message>
+            <source>label.apoptosisSetTitle</source>
+            <translation>Apoptosis Code saved</translation>
+        </message>
+        <message>
+            <source>label.apoptosisSetBody</source>
+            <translation>Your new Apoptosis Code is set. The old one no longer works.</translation>
+        </message>
+        <message>
+            <source>label.apoptosisFailedTitle</source>
+            <translation>Apoptosis Code not saved</translation>
+        </message>
     </context>
     <context>
         <name>EmojiPicker</name>
@@ -1536,6 +1556,18 @@ You will be shown the new codes once. Continue?</translation>
         <message>
             <source>tooltip.showServers</source>
             <translation>Servers</translation>
+        </message>
+        <message>
+            <source>label.codesArmed</source>
+            <translation>&lt;b&gt;Apoptosis is armed on this server.&lt;/b&gt;</translation>
+        </message>
+        <message>
+            <source>label.codesOff</source>
+            <translation>Apoptosis Codes are off on this server. Your account still gets one; it does nothing unless the owner turns them on.</translation>
+        </message>
+        <message>
+            <source>link.whatThisMeans</source>
+            <translation>What this means</translation>
         </message>
     </context>
     <context>
@@ -2218,6 +2250,18 @@ You will be shown the new codes once. Continue?</translation>
             <source>messageBox.tooManyInvites.error</source>
             <translation>200 invites are already waiting to be used. Revoke some before you make more.</translation>
         </message>
+        <message>
+            <source>messageBox.codeIsPassword.error</source>
+            <translation>Your Apoptosis Code can’t be your password.</translation>
+        </message>
+        <message>
+            <source>messageBox.passwordIsCode.error</source>
+            <translation>Your password can’t be your Apoptosis Code.</translation>
+        </message>
+        <message>
+            <source>messageBox.nothingToRemove.error</source>
+            <translation>There is no extra sign-in to remove.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -2453,6 +2497,10 @@ Accept?</translation>
         <message>
             <source>label.confirmPasswordInput</source>
             <translation>Confirm password</translation>
+        </message>
+        <message>
+            <source>label.registerOnStep</source>
+            <translation>A new account on %1 · step %2 of %3</translation>
         </message>
     </context>
     <context>
@@ -4632,6 +4680,18 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
             <source>label.navReflexes</source>
             <translation>Reflexes</translation>
         </message>
+        <message>
+            <source>label.serverSettingsSubtitle</source>
+            <translation>Server settings</translation>
+        </message>
+        <message>
+            <source>label.navSecurity</source>
+            <translation>Security</translation>
+        </message>
+        <message>
+            <source>label.introSecurity</source>
+            <translation>The server’s Apoptosis Codes and how its data is stored. Only the owner sees this page.</translation>
+        </message>
     </context>
     <context>
         <name>ServerHeader</name>
@@ -5747,6 +5807,10 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>label.signingIn</source>
             <translation>Signing in…</translation>
+        </message>
+        <message>
+            <source>label.creatingAccountDetail</source>
+            <translation>Making your keys and recovery details. This takes a few seconds.</translation>
         </message>
     </context>
     <context>
@@ -13902,6 +13966,10 @@ Reached at %2</translation>
             <source>hint.shiftEsc</source>
             <translation>Shift+Esc</translation>
         </message>
+        <message>
+            <source>menu.aboutServer</source>
+            <translation>About this server</translation>
+        </message>
     </context>
     <context>
         <name>ShortcutsSheet</name>
@@ -14127,6 +14195,118 @@ Reached at %2</translation>
         <message>
             <source>button.unblock</source>
             <translation>Unblock</translation>
+        </message>
+        <message>
+            <source>label.groupApoptosis</source>
+            <translation>Apoptosis Code</translation>
+        </message>
+        <message>
+            <source>label.groupApoptosisHint</source>
+            <translation>a second password that erases instead of opening</translation>
+        </message>
+        <message>
+            <source>chip.armed</source>
+            <translation>Armed</translation>
+        </message>
+        <message>
+            <source>chip.notArmed</source>
+            <translation>Not armed</translation>
+        </message>
+        <message>
+            <source>label.apoptosisHere</source>
+            <translation>On this server</translation>
+        </message>
+        <message>
+            <source>label.apoptosisArmedHint</source>
+            <translation>Armed. Typed at sign-in, your code erases your account here and this device’s copy. Messages already on other people’s devices stay there.</translation>
+        </message>
+        <message>
+            <source>label.apoptosisOffHint</source>
+            <translation>Not armed. Your code does nothing on this server until the owner turns Apoptosis Codes on.</translation>
+        </message>
+        <message>
+            <source>label.ownCode</source>
+            <translation>Your own code</translation>
+        </message>
+        <message>
+            <source>label.ownCodeHint</source>
+            <translation>Recommended. A code you choose is easier to type from memory under pressure. It can’t be your password or close to it.</translation>
+        </message>
+        <message>
+            <source>button.chooseOwnCode</source>
+            <translation>Choose…</translation>
+        </message>
+        <message>
+            <source>label.generatedCode</source>
+            <translation>Generated code</translation>
+        </message>
+        <message>
+            <source>label.generatedCodeHint</source>
+            <translation>A new random code, shown once. Your current code stops working.</translation>
+        </message>
+        <message>
+            <source>button.newCode</source>
+            <translation>Get a new code</translation>
+        </message>
+        <message>
+            <source>label.extraSignIn</source>
+            <translation>Extra sign-in from a used code</translation>
+        </message>
+        <message>
+            <source>label.extraSignInHint</source>
+            <translation>Your code was used on %1. It still signs in to this account but erases nothing.</translation>
+        </message>
+        <message>
+            <source>button.removeExtra</source>
+            <translation>Remove</translation>
+        </message>
+        <message>
+            <source>label.apoptosisAdvice</source>
+            <translation>&lt;b&gt;Strongly recommended: choose your own code.&lt;/b&gt; One you made up yourself is far easier to type from memory when you are under pressure. Keep it unlike your password. You are still on the generated one from when you registered.</translation>
+        </message>
+        <message>
+            <source>label.groupAppLock</source>
+            <translation>App lock</translation>
+        </message>
+        <message>
+            <source>label.groupAppLockHint</source>
+            <translation>so a remembered sign-in still asks for your password</translation>
+        </message>
+        <message>
+            <source>label.lockApp</source>
+            <translation>Lock SynapSYS</translation>
+        </message>
+        <message>
+            <source>label.lockAppHint</source>
+            <translation>Asks for your password when the app starts and after the idle time. On this device only.</translation>
+        </message>
+        <message>
+            <source>label.lockAfter</source>
+            <translation>Lock after</translation>
+        </message>
+        <message>
+            <source>label.lockAfterHint</source>
+            <translation>Off, 1, 5, 15 or 60 minutes without input. Locks at once when the app starts.</translation>
+        </message>
+        <message>
+            <source>label.lockAfterOff</source>
+            <translation>Off</translation>
+        </message>
+        <message>
+            <source>label.lockAfter1</source>
+            <translation>1 minute idle</translation>
+        </message>
+        <message>
+            <source>label.lockAfter5</source>
+            <translation>5 minutes idle</translation>
+        </message>
+        <message>
+            <source>label.lockAfter15</source>
+            <translation>15 minutes idle</translation>
+        </message>
+        <message>
+            <source>label.lockAfter60</source>
+            <translation>60 minutes idle</translation>
         </message>
     </context>
     <context>
@@ -14700,6 +14880,383 @@ Reached at %2</translation>
         <message>
             <source>button.saveChanges</source>
             <translation>Save changes</translation>
+        </message>
+    </context>
+    <context>
+        <name>RecoveryStep</name>
+        <message>
+            <source>label.title</source>
+            <translation>Your recovery details</translation>
+        </message>
+        <message>
+            <source>label.step</source>
+            <translation>Step %1 of %2 · shown only now</translation>
+        </message>
+        <message>
+            <source>label.ownerStep</source>
+            <translation>Owner setup · step %1 of %2 · shown only now</translation>
+        </message>
+        <message>
+            <source>label.warning</source>
+            <translation>&lt;b&gt;Save these now. They are never shown again.&lt;/b&gt; The server never has them; it keeps only what checks them.</translation>
+        </message>
+        <message>
+            <source>label.accountId</source>
+            <translation>ACCOUNT ID</translation>
+        </message>
+        <message>
+            <source>button.copy</source>
+            <translation>Copy</translation>
+        </message>
+        <message>
+            <source>label.codesHeading</source>
+            <translation>BACKUP CODES</translation>
+        </message>
+        <message>
+            <source>label.codesInfo</source>
+            <translation>Eight codes for everyday recovery. Each works once.</translation>
+        </message>
+        <message>
+            <source>label.phraseHeading</source>
+            <translation>RECOVERY PHRASE</translation>
+        </message>
+        <message>
+            <source>label.phraseInfo</source>
+            <translation>Ten words, for when every backup code is gone. Write it down and keep it offline. Recovering with it keeps the account but not your direct messages.</translation>
+        </message>
+        <message>
+            <source>button.save</source>
+            <translation>Save as .txt</translation>
+        </message>
+        <message>
+            <source>label.saved</source>
+            <translation>I’ve saved everything</translation>
+        </message>
+        <message>
+            <source>button.next</source>
+            <translation>Next</translation>
+        </message>
+    </context>
+    <context>
+        <name>AboutServerDialog</name>
+        <message>
+            <source>label.title</source>
+            <translation>About this server</translation>
+        </message>
+        <message>
+            <source>label.members</source>
+            <translation>%1 members</translation>
+        </message>
+        <message>
+            <source>label.apoptosisHeading</source>
+            <translation>APOPTOSIS</translation>
+        </message>
+        <message>
+            <source>label.codes</source>
+            <translation>Apoptosis Codes</translation>
+        </message>
+        <message>
+            <source>label.codesArmed</source>
+            <translation>Armed. Each member has a code that, typed at sign-in, erases their account and their device’s copy.</translation>
+        </message>
+        <message>
+            <source>label.second</source>
+            <translation>Second Apoptosis</translation>
+        </message>
+        <message>
+            <source>label.secondArmed</source>
+            <translation>Armed. The owner can erase the whole server, every account and message on it, with one code.</translation>
+        </message>
+        <message>
+            <source>label.unreached</source>
+            <translation>What no code reaches</translation>
+        </message>
+        <message>
+            <source>label.unreachedHint</source>
+            <translation>Messages already delivered to other people’s devices, and copies they saved.</translation>
+        </message>
+        <message>
+            <source>label.off</source>
+            <translation>Off on this server</translation>
+        </message>
+        <message>
+            <source>label.offHint</source>
+            <translation>Every account has its code, but none does anything until the owner turns them on.</translation>
+        </message>
+        <message>
+            <source>label.unknown</source>
+            <translation>Not known yet</translation>
+        </message>
+        <message>
+            <source>label.unknownHint</source>
+            <translation>This server has not been reached since the app could ask. It is asked at the next connection.</translation>
+        </message>
+        <message>
+            <source>chip.armed</source>
+            <translation>Armed</translation>
+        </message>
+        <message>
+            <source>chip.off</source>
+            <translation>Off</translation>
+        </message>
+        <message>
+            <source>button.close</source>
+            <translation>Close</translation>
+        </message>
+    </context>
+    <context>
+        <name>ApoptosisStep</name>
+        <message>
+            <source>label.title</source>
+            <translation>Your Apoptosis Code</translation>
+        </message>
+        <message>
+            <source>label.oneMoreTitle</source>
+            <translation>One more step: your Apoptosis Code</translation>
+        </message>
+        <message>
+            <source>label.step</source>
+            <translation>Step %1 of %2 · shown only now</translation>
+        </message>
+        <message>
+            <source>label.ownerStep</source>
+            <translation>Owner setup · step %1 of %2 · shown only now</translation>
+        </message>
+        <message>
+            <source>label.explain</source>
+            <translation>If someone forces you to sign in, type this code where your password goes. SynapSYS then erases your account on this server and everything on this device, and opens as if you had signed in normally. Afterwards the code signs in to the empty account.</translation>
+        </message>
+        <message>
+            <source>label.advice</source>
+            <translation>&lt;b&gt;Strongly recommended: choose your own code.&lt;/b&gt; One you made up yourself is far easier to type from memory when you are under pressure. Keep it unlike your password.</translation>
+        </message>
+        <message>
+            <source>button.useOwn</source>
+            <translation>Use my own code…</translation>
+        </message>
+        <message>
+            <source>button.copy</source>
+            <translation>Copy</translation>
+        </message>
+        <message>
+            <source>label.notArmed</source>
+            <translation>Not armed on this server yet. The code does nothing until the owner turns Apoptosis Codes on. Keep it anyway.</translation>
+        </message>
+        <message>
+            <source>label.password</source>
+            <translation>YOUR PASSWORD</translation>
+        </message>
+        <message>
+            <source>label.written</source>
+            <translation>I’ve written it down, or chosen my own</translation>
+        </message>
+        <message>
+            <source>button.finish</source>
+            <translation>Finish</translation>
+        </message>
+        <message>
+            <source>label.ownChosen</source>
+            <translation>Your own code is ready</translation>
+        </message>
+        <message>
+            <source>label.connectionEnded</source>
+            <translation>The connection ended before the server answered. Try again once it is back.</translation>
+        </message>
+    </context>
+    <context>
+        <name>OwnCodeDialog</name>
+        <message>
+            <source>label.title</source>
+            <translation>Use your own Apoptosis Code</translation>
+        </message>
+        <message>
+            <source>label.intro</source>
+            <translation>Pick something you can type under stress that nobody would take for your password. Your current code stops working when you save.</translation>
+        </message>
+        <message>
+            <source>label.password</source>
+            <translation>Current password</translation>
+        </message>
+        <message>
+            <source>label.code</source>
+            <translation>New code</translation>
+        </message>
+        <message>
+            <source>label.confirm</source>
+            <translation>Confirm new code</translation>
+        </message>
+        <message>
+            <source>label.ruleRules</source>
+            <translation>Meets the password rules</translation>
+        </message>
+        <message>
+            <source>label.ruleNotPassword</source>
+            <translation>Isn’t your password</translation>
+        </message>
+        <message>
+            <source>label.ruleFarEnough</source>
+            <translation>At least %1 changes away from your password</translation>
+        </message>
+        <message>
+            <source>label.ruleNotOther</source>
+            <translation>Isn’t your other code</translation>
+        </message>
+        <message>
+            <source>label.ruleMatch</source>
+            <translation>Both codes match</translation>
+        </message>
+        <message>
+            <source>button.cancel</source>
+            <translation>Cancel</translation>
+        </message>
+        <message>
+            <source>button.save</source>
+            <translation>Save code</translation>
+        </message>
+    </context>
+    <context>
+        <name>CodePasswordDialog</name>
+        <message>
+            <source>label.newCodeTitle</source>
+            <translation>Get a new code</translation>
+        </message>
+        <message>
+            <source>label.newCodeIntro</source>
+            <translation>A new random code, shown only now. Once you confirm with your password, it replaces your current code, which stops working.</translation>
+        </message>
+        <message>
+            <source>label.removeExtraTitle</source>
+            <translation>Remove the extra sign-in</translation>
+        </message>
+        <message>
+            <source>label.removeExtraIntro</source>
+            <translation>Your used code stops signing in to this account. Until you set a new code, SynapSYS asks for one at your next sign-in.</translation>
+        </message>
+        <message>
+            <source>button.copy</source>
+            <translation>Copy</translation>
+        </message>
+        <message>
+            <source>label.password</source>
+            <translation>Password</translation>
+        </message>
+        <message>
+            <source>button.cancel</source>
+            <translation>Cancel</translation>
+        </message>
+        <message>
+            <source>button.useThisCode</source>
+            <translation>Use this code</translation>
+        </message>
+        <message>
+            <source>button.removeExtra</source>
+            <translation>Remove</translation>
+        </message>
+        <message>
+            <source>label.connectionEnded</source>
+            <translation>The connection ended before the server answered. Try again once it is back.</translation>
+        </message>
+    </context>
+    <context>
+        <name>LockPage</name>
+        <message>
+            <source>label.welcomeBack</source>
+            <translation>Welcome back</translation>
+        </message>
+        <message>
+            <source>label.accountOn</source>
+            <translation>@%1 on %2</translation>
+        </message>
+        <message>
+            <source>label.password</source>
+            <translation>Password</translation>
+        </message>
+        <message>
+            <source>button.unlock</source>
+            <translation>Unlock</translation>
+        </message>
+        <message>
+            <source>button.signOutInstead</source>
+            <translation>Sign out instead</translation>
+        </message>
+        <message>
+            <source>label.wrongPassword</source>
+            <translation>Wrong password. If you changed it on another device, sign out instead and sign in with the new one.</translation>
+        </message>
+        <message>
+            <source>label.lockedOut</source>
+            <translation>Too many wrong passwords. Try again in %1 s.</translation>
+        </message>
+    </context>
+    <context>
+        <name>SecuritySection</name>
+        <message>
+            <source>label.codesHeading</source>
+            <translation>Apoptosis Codes</translation>
+        </message>
+        <message>
+            <source>label.codesNote</source>
+            <translation>set in the server’s settings file, never from here</translation>
+        </message>
+        <message>
+            <source>label.status</source>
+            <translation>Status</translation>
+        </message>
+        <message>
+            <source>label.statusOff</source>
+            <translation>Off. Every account has its code, but none of them does anything. To arm them: SYNAPSYS_APOPTOSIS=on in the .env, then restart.</translation>
+        </message>
+        <message>
+            <source>label.statusArmed</source>
+            <translation>Armed. Each member’s code, typed at sign-in, erases their account and their device’s copy. To disarm them: SYNAPSYS_APOPTOSIS=off in the .env, then restart.</translation>
+        </message>
+        <message>
+            <source>chip.armed</source>
+            <translation>Armed</translation>
+        </message>
+        <message>
+            <source>chip.off</source>
+            <translation>Off</translation>
+        </message>
+        <message>
+            <source>label.told</source>
+            <translation>Members are told</translation>
+        </message>
+        <message>
+            <source>label.toldHint</source>
+            <translation>While codes are armed: on the register screen and in About this server.</translation>
+        </message>
+        <message>
+            <source>label.unreached</source>
+            <translation>What no code reaches</translation>
+        </message>
+        <message>
+            <source>label.unreachedHint</source>
+            <translation>Messages already delivered to other people’s devices, and copies they saved.</translation>
+        </message>
+        <message>
+            <source>label.restHeading</source>
+            <translation>Data at rest</translation>
+        </message>
+        <message>
+            <source>label.encrypted</source>
+            <translation>Encrypted</translation>
+        </message>
+        <message>
+            <source>label.encryptedHint</source>
+            <translation>Messages, files and profiles are stored encrypted with the server key. The key opens with the server passphrase, typed at the console at every start.</translation>
+        </message>
+        <message>
+            <source>chip.on</source>
+            <translation>On</translation>
+        </message>
+        <message>
+            <source>label.passphrase</source>
+            <translation>Server passphrase</translation>
+        </message>
+        <message>
+            <source>label.passphraseHint</source>
+            <translation>Changed at the console with /passphrase. The server cannot restart on its own: after a crash or reboot it waits for it.</translation>
         </message>
     </context>
 </TS>

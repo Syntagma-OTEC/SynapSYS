@@ -15,6 +15,7 @@
 
 #include <QTcpSocket>
 #include <QObject>
+#include <QElapsedTimer>
 #include <QList>
 #include <QSet>
 #include <QTimer>
@@ -40,7 +41,8 @@ namespace synapsys::network {
         Login,              ///< Log in with the credentials supplied.
         Register,           ///< Register a new account.
         BackupCodeRecovery, ///< Recover the account with a backup code.
-        SeedPhraseRecovery  ///< Recover the account with the seed phrase.
+        SeedPhraseRecovery, ///< Recover the account with the seed phrase.
+        Probe               ///< Only learn what the server says of itself, then hang up, quietly.
     };
 
     /**
@@ -145,6 +147,25 @@ namespace synapsys::network {
          * @param hold true to hold, false to drain what waits.
          */
         void holdFrames(bool hold);
+
+        /**
+         * @brief Keeps the frame being handled from being acknowledged until it is let go.
+         *
+         * Frames that came from the server's mailbox are acknowledged once they
+         * are handled, and the server then deletes them. One whose handling
+         * waits for the user (a request to talk) is not handled until the
+         * user has answered, and a crash before that must not lose it. Called
+         * from inside the handler of the frame, before anything is waited for.
+         *
+         * @return A token for releaseMailboxFrame(); 0 if the frame came from no mailbox.
+         */
+        quint64 holdMailboxFrame();
+
+        /**
+         * @brief The frame held by holdMailboxFrame() is handled now: it may be acknowledged.
+         * @param token What holdMailboxFrame() returned; 0 does nothing.
+         */
+        void releaseMailboxFrame(quint64 token);
 
         /**
          * @brief Encrypts a body and writes it as one frame.
@@ -271,6 +292,72 @@ namespace synapsys::network {
          * @return true if connected.
          */
         bool isConnected() const;
+
+        /**
+         * @brief Whether the server's Apoptosis Codes are armed, as it said before anyone logs in.
+         *
+         * Shown on the register screen and in About this server, so members
+         * know what typing a code does there. False until a handshake says otherwise.
+         */
+        bool apoptosisArmed() const { return apoptosisArmed_; }
+
+        /**
+         * @brief The signed-in account's Apoptosis Code, as the server last said.
+         *
+         * {state: "code", "extra" or "none", own, usedMs}; empty before a login.
+         */
+        QJsonObject apoptosisState() const { return apoptosisState_; }
+
+        /**
+         * @brief Whether a credential is held for setting the account's first code.
+         *
+         * Held from a password login to an account with no code, or from the
+         * owner's first password, until the code is set; see sendApoptosisSet().
+         */
+        bool holdsApoptosisCredential() const { return !apoptosisCredential_.isEmpty(); }
+
+        /**
+         * @brief Whether the signed-in account was ever erased by its Apoptosis Code.
+         *
+         * It then signs in with the password and the used code alike, and this
+         * device's vault is under whichever was typed last; see LocalVault::unlock().
+         * Never shown: a session that came in with the code is told nothing else of it.
+         */
+        bool accountErased() const { return accountErased_; }
+
+        /** @brief Holds @p credential for setting the account's first code, as a new password's. */
+        void holdApoptosisCredential(const QString& credential);
+
+        /**
+         * @brief Keeps a new account's Apoptosis Code for its first sign-in.
+         *
+         * Registration shows the code after the account is made, before
+         * anyone has signed in to it, so the code goes with the first login
+         * by password under the same name on this server. Only its
+         * credential is kept, in memory: closed before then, the app asks
+         * for a code again at that sign-in.
+         *
+         * @param code The code, generated or chosen.
+         * @param own Whether it was chosen.
+         */
+        void holdFirstLoginCode(const QString& code, bool own);
+
+        /**
+         * @brief Sets the signed-in account's Apoptosis Code.
+         *
+         * Both credentials are derived here, on a worker; answered by apoptosisAnswered().
+         *
+         * @param password The password as typed, or empty for the credential held; see holdsApoptosisCredential().
+         * @param code The code, as typed or generated.
+         * @param own Whether it was chosen.
+         */
+        void sendApoptosisSet(const QString& password, const QString& code, bool own);
+
+        /**
+         * @brief Removes the extra sign-in a used code left; answered by apoptosisAnswered().
+         * @param password The password as typed.
+         */
+        void sendApoptosisRemove(const QString& password);
 
         /**
          * @brief Sends a backup-code recovery request.
@@ -659,6 +746,39 @@ namespace synapsys::network {
          * @param iconBase64 The icon as base64.
          */
         void serverIconUpdated(const QString& serverId, const QString& iconBase64);
+
+        /**
+         * @brief What a server said of itself in a handshake, for its saved entry.
+         * @param serverId The saved-server entry's identifier.
+         * @param apoptosisArmed Whether its Apoptosis Codes are armed.
+         */
+        void serverDetailsUpdated(const QString& serverId, bool apoptosisArmed);
+
+        /** @brief The signed-in account's Apoptosis Code changed, or was read at login; see apoptosisState(). */
+        void apoptosisStateChanged(const QJsonObject& state);
+
+        /**
+         * @brief This device is to erase what it keeps for an account, before anything of it opens.
+         *
+         * The login just made was with the account's Apoptosis Code, or the
+         * account was erased from another device since this one last saw it.
+         * Emitted while the login's answer is still being read: whoever
+         * handles it erases there and then, and the login goes on as a
+         * first one on a new device.
+         *
+         * @param accountId The account.
+         * @param userId Its user id on this server.
+         * @param serverTag This server, as LocalVault names it.
+         * @param username The name the login was made with.
+         */
+        void accountErasureDue(const QString& accountId, quint64 userId, const QString& serverTag, const QString& username);
+
+        /**
+         * @brief A request about the Apoptosis Code was answered.
+         * @param ok Whether it was done.
+         * @param error What went wrong, translated; empty when ok.
+         */
+        void apoptosisAnswered(bool ok, const QString& error);
 
         /**
          * @brief The server reported how many one-time prekeys are left.
@@ -1078,6 +1198,46 @@ namespace synapsys::network {
         /** @brief Frames wait in the queue, undrained; see holdFrames(). */
         bool framesHeld_ = false;
 
+        /** @brief Which mailbox table a frame's row was in. */
+        enum class MailboxTable { Messages = 0, Controls = 1 };
+
+        /** @brief The mailbox row a frame came from; id 0 for a frame that came from none. */
+        struct MailboxMark {
+            MailboxTable table = MailboxTable::Messages;
+            quint64 id = 0;
+        };
+
+        /** @brief What of one mailbox table is handled and acknowledged on this connection. */
+        struct MailboxAck {
+            quint64 handled = 0;      ///< The highest id handled.
+            quint64 acked = 0;        ///< The highest id the server was told of.
+            QSet<quint64> held;       ///< Ids not yet handled for good; see holdMailboxFrame().
+        };
+
+        /** @return The row a frame came from, read from its body; id 0 if it came from none or says so wrongly. */
+        static MailboxMark mailboxMarkOf(quint32 magic, const QByteArray& body);
+
+        /** @brief The frame being handled has been; it counts towards the next acknowledgement. */
+        void noteMailboxHandled(const MailboxMark& mark);
+
+        /** @return The highest id of a table that may be acknowledged: handled, and below every one held. */
+        quint64 mailboxLevel(MailboxTable table) const;
+
+        /** @brief Acknowledges what is handled, now or at most every kMailboxAckMs. */
+        void kickMailboxAck();
+
+        /** @brief Waits until what the handled frames changed is on disk, then tells the server. */
+        void sendMailboxAck();
+
+        /** @brief Forgets what was handled on the connection that ended. */
+        void resetMailboxAck();
+
+        MailboxAck mailboxAck_[2];
+        MailboxMark currentMailbox_;
+        bool mailboxAckInFlight_ = false;
+        QElapsedTimer mailboxAckSince_;
+        QTimer* mailboxAckTimer_ = nullptr;
+
         /**
          * @brief Queues a decoded frame and schedules a drain if needed.
          * @param magic The frame's protocol identifier.
@@ -1117,6 +1277,40 @@ namespace synapsys::network {
 
         /** @brief The icon the server announced during the handshake. */
         QByteArray pendingIconBytes;
+
+        /** @brief Whether the server said its Apoptosis Codes are armed, in this connection's handshake. */
+        bool apoptosisArmed_ = false;
+
+        /** @brief See apoptosisState(). */
+        QJsonObject apoptosisState_;
+
+        /** @brief See holdsApoptosisCredential(). */
+        QString apoptosisCredential_;
+
+        /** @brief See accountErased(). */
+        bool accountErased_ = false;
+
+        /** @brief The salt and name of the account just registered, for holdFirstLoginCode(). */
+        QString registeredSalt_;
+        QString registeredUsername_;
+        QString pendingRegisterSalt_;
+
+        /** @brief A new account's first code, for its first login by password; see holdFirstLoginCode(). */
+        struct FirstLoginCode {
+            QByteArray server;   ///< The server's identity key.
+            QString username;    ///< Case-folded.
+            QString credential;  ///< The code's login credential.
+            bool own = false;
+        } firstLoginCode_;
+
+        /**
+         * @brief Reads the code's state, and whether to erase this device's copy, from a login's answer.
+         * @param login The answer, already known to be a success for the expected account.
+         */
+        void onLoginApoptosis(const QJsonObject& login);
+
+        /** @brief The connection is a Probe: a server that cannot be reached is not worth a warning. */
+        bool quietProbe_ = false;
 
         /** @brief The socket itself, null when disconnected. */
         QTcpSocket* socket;

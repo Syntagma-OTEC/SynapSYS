@@ -163,6 +163,9 @@ private slots:
      * Confirmation matters: regenerating invalidates every existing code,
      * including ones already written down.
      */
+    /** @brief "Choose…" on Privacy: the holder's own Apoptosis Code, set once the dialog is done. */
+    void chooseOwnApoptosisCode();
+
     void onRegenerateBackupCodesClicked();
 
     /** @brief Confirms, then asks for a new seed phrase. */
@@ -265,6 +268,18 @@ private:
     /** @brief Which button's save the server is yet to answer. */
     enum class PendingSave { None, Profile, Password };
     PendingSave pendingSave_ = PendingSave::None;
+
+    /** @brief The password's credentials are being derived; its request is not sent yet. */
+    bool passwordDeriving_ = false;
+
+    /**
+     * @brief Greys out both Save buttons while a save is under way or about to be.
+     *
+     * The server's answer to an update does not say which request it is
+     * for, so only one may be outstanding: a profile answer taken for the
+     * password's would show "Saved" for a password that was refused.
+     */
+    void updateSaveButtons();
 
     /** @brief "Saved", beside the profile and the password buttons. */
     QLabel* profileSaved_  = nullptr;

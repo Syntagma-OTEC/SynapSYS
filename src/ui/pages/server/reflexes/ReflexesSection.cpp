@@ -57,13 +57,6 @@ namespace {
         std::function<void()> open_;
     };
 
-    QLabel* note(const QString& text, QWidget* parent) {
-        auto* l = new QLabel(text, parent);
-        l->setObjectName(QStringLiteral("memberNote"));
-        l->setWordWrap(true);
-        return l;
-    }
-
     /** @brief A chip of the list, its tone setting its colours. */
     QLabel* chip(const QString& text, const QString& tone, QWidget* parent) {
         auto* l = new QLabel(text, parent);
@@ -92,13 +85,12 @@ ReflexesSection::ReflexesSection(QStandardItemModel* channels, synapsys::session
     bv->setContentsMargins(0, 0, 0, 0);
     bv->setSpacing(10);
 
-    // What they are, and the two things done from here, over the tabs.
+    // The two things done from here, over the tabs, at the column's right end. What reflexes
+    // are is the page's intro line, under its title, as on every other page (introText()).
     auto* top = new QHBoxLayout;
     top->setSpacing(12);
-    top->addWidget(note(rx::text("label.sectionIntro"), browse_), 1);
-    topRow_ = top;
+    top->addStretch(1);
 
-    // The two buttons stay together, beside the words or under them.
     auto* actions = new QWidget(browse_);
     actions->setObjectName(QStringLiteral("reflexTopActions"));
     auto* actionRow = new QHBoxLayout(actions);
@@ -147,7 +139,7 @@ ReflexesSection::ReflexesSection(QStandardItemModel* channels, synapsys::session
         synapsys::ui::Overlay::open(dialog, this);
     });
     actionRow->addWidget(create);
-    top->addWidget(actions, 0, Qt::AlignTop | Qt::AlignLeft);
+    top->addWidget(actions);
     bv->addLayout(top);
 
     pausedBanner_ = new QLabel(rx::text("label.pausedAllBanner"), browse_);
@@ -325,19 +317,18 @@ bool ReflexesSection::hasUnsavedChanges() const {
     return pages_->currentWidget() != browse_ && editor_->dirty();
 }
 
+QString ReflexesSection::introText() {
+    return rx::text("label.sectionIntro");
+}
+
 QWidget* ReflexesSection::buildList() {
     auto* page = new QWidget(pages_);
     page->setObjectName(QStringLiteral("reflexListPage"));
     auto* v = new QVBoxLayout(page);
     v->setContentsMargins(0, 0, 0, 0);
-    v->setSpacing(12);
 
-    // The list beside the notes on how reflexes act.
-    auto* body = new QHBoxLayout;
-    body->setSpacing(12);
-    panes_ = body;
-    auto* left = new QVBoxLayout;
-    left->setSpacing(8);
+    // The list, and under it the notes on how reflexes act.
+    v->setSpacing(8);
 
     // The chips, on as many lines as the width needs.
     auto* filters = new FlowRow(page, 6);
@@ -353,7 +344,7 @@ QWidget* ReflexesSection::buildList() {
     }
     allChip_->setChecked(true);
 
-    left->addWidget(filters);
+    v->addWidget(filters);
 
     auto* table = new QFrame(page);
     table->setObjectName(QStringLiteral("reflexTable"));
@@ -391,18 +382,15 @@ QWidget* ReflexesSection::buildList() {
     empty_->setAlignment(Qt::AlignCenter);
     empty_->setWordWrap(true);
     tv->addWidget(empty_);
-    left->addWidget(table);
+    v->addWidget(table);
 
     count_ = new QLabel(page);
     count_->setObjectName(QStringLiteral("reflexHint"));
-    left->addWidget(count_);
-    left->addStretch(1);
-    body->addLayout(left, 1);
+    v->addWidget(count_);
 
-    // How they act: what anyone making one should know first.
+    // How they act: what anyone making one should know first, across the column under the table.
     auto* notes = new QFrame(page);
     notes->setObjectName(QStringLiteral("reflexNotes"));
-    notes->setFixedWidth(240);
     auto* nv = new QVBoxLayout(notes);
     nv->setContentsMargins(14, 12, 14, 14);
     nv->setSpacing(8);
@@ -431,8 +419,9 @@ QWidget* ReflexesSection::buildList() {
         row->addWidget(text, 1);
         nv->addLayout(row);
     }
-    body->addWidget(notes, 0, Qt::AlignTop);
-    v->addLayout(body, 1);
+    v->addSpacing(4);
+    v->addWidget(notes);
+    v->addStretch(1);
 
     onList({}, false, limit_);
     return page;

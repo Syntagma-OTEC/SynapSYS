@@ -14,6 +14,7 @@
 #include "src/network/SocketManager.h"
 #include "src/network/DmSessionStore.h"
 #include "src/network/DmHistoryStore.h"
+#include "src/controllers/AppLockController.h"
 #include "src/controllers/MessageController.h"
 #include "src/controllers/UiController.h"
 #include "src/ui/components/models/UiMessageModel.h"
@@ -67,17 +68,9 @@ void DmMessageController::connectSignals() {
 }
 
 QString DmMessageController::usernameForUserId(const QString& userId) const {
-    auto* model = uiController_->getUsersTreeModel();
-    for (int cat = 0; cat < model->rowCount(); ++cat) {
-        QStandardItem* category = model->item(cat);
-        for (int row = 0; row < category->rowCount(); ++row) {
-            QStandardItem* userItem = category->child(row);
-            if (userItem->data(UsersTreeModel::UserIdRole).toString() == userId)
-                return userItem->data(UsersTreeModel::UsernameRole).toString();
-        }
-    }
-
-    return userId;
+    // The roster keeps its members by id: a lookup, not a walk over every row.
+    const QString name = uiController_->getUsersTreeModel()->usernameOf(userId.toULongLong());
+    return name.isEmpty() ? userId : name;
 }
 
 QString DmMessageController::shownNameForUserId(const QString& userId) const {
@@ -452,7 +445,7 @@ void DmMessageController::onControl(const QString& fromUserId, DmControl::Kind k
     const bool wasEphemeral = s.ephemeral();
     const Mode::Step step = Mode::received(state, kind);
     assign(s, state);
-    DmSessionStore::store(session_->dmAccountId(), fromUserId, session_->dmMasterKey(), s);
+    DmSessionStore::storeLater(session_->dmAccountId(), fromUserId, session_->dmMasterKey(), s);
 
     const QString peerName = shownNameForUserId(fromUserId);
     if (step.event == Event::RequestedOn || step.event == Event::RequestedOff || step.event == Event::Exported)
@@ -468,25 +461,58 @@ void DmMessageController::onControl(const QString& fromUserId, DmControl::Kind k
     recordEvent(fromUserId, step.event, false, false);
 
     // Asked after this returns: the prompt runs its own event loop, and more
-    // of this conversation may arrive while it is open. A question names the
-    // person by username, which nobody else can wear.
+    // of this conversation may arrive while it is open.
     const bool keep = step.askKeep;
-    const QString askedBy = usernameForUserId(fromUserId);
     QPointer<DmMessageController> self(this);
-    QTimer::singleShot(0, this, [self, fromUserId, keep, askedBy] {
-        if (!self) return;
-
-        const bool yes = self->prompts_->confirm(
-            QCoreApplication::translate("DmMessageController", keep ? "messageBox.historyOnRequest.title"
-                                                                     : "messageBox.historyOffRequest.title"),
-            QCoreApplication::translate("DmMessageController", keep ? "messageBox.historyOnRequest.body"
-                                                                     : "messageBox.historyOffRequest.body").arg(askedBy));
-
-        DmSessionStore::Session now;
-        try { now = DmSessionStore::load(self->session_->dmAccountId(), fromUserId, self->session_->dmMasterKey()); }
-        catch (const std::exception&) { return; }
-        self->applyStep(fromUserId, yes ? Mode::agree(stateOf(now), keep) : Mode::decline(keep));
+    QTimer::singleShot(0, this, [self, fromUserId, keep] {
+        if (self) self->askHistoryQuestion(fromUserId, keep);
     });
+}
+
+void DmMessageController::askHistoryQuestion(const QString& peerUserId, bool keep) {
+    const QString accountId = session_->dmAccountId();
+    if (accountId.isEmpty()) return;
+
+    // Held while the lock is up, once per person: a second marker from the
+    // same peer meanwhile only changes what is asked.
+    auto hold = [&] {
+        const bool queued = heldQuestions_.contains(peerUserId);
+        heldQuestions_[peerUserId] = { accountId, keep };
+        if (queued) return;
+
+        qInfo() << "DM history question from" << peerUserId << "held until the app lock is closed";
+        QPointer<DmMessageController> self(this);
+        AppLockController::whenUnlocked(this, [self, peerUserId] {
+            if (!self) return;
+            const auto held = self->heldQuestions_.take(peerUserId);
+            if (held.accountId.isEmpty() || held.accountId != self->session_->dmAccountId()) return;
+            self->askHistoryQuestion(peerUserId, held.keep);
+        });
+    };
+
+    if (AppLockController::isLocked()) {
+        hold();
+        return;
+    }
+
+    // A question names the person by username, which nobody else can wear.
+    const QString askedBy = usernameForUserId(peerUserId);
+    const bool yes = prompts_->confirm(
+        QCoreApplication::translate("DmMessageController", keep ? "messageBox.historyOnRequest.title"
+                                                                 : "messageBox.historyOffRequest.title"),
+        QCoreApplication::translate("DmMessageController", keep ? "messageBox.historyOnRequest.body"
+                                                                 : "messageBox.historyOffRequest.body").arg(askedBy));
+
+    // Closed by the lock coming up: not a "no", and not sent as one.
+    if (AppLockController::isLocked()) {
+        hold();
+        return;
+    }
+
+    DmSessionStore::Session now;
+    try { now = DmSessionStore::load(session_->dmAccountId(), peerUserId, session_->dmMasterKey()); }
+    catch (const std::exception&) { return; }
+    applyStep(peerUserId, yes ? Mode::agree(stateOf(now), keep) : Mode::decline(keep));
 }
 
 // --- Receiving ---
@@ -516,7 +542,7 @@ void DmMessageController::onDmMessageReceived(
         if (!opened) {
             // The ratchet step was real and is kept; the message, which says
             // neither whether its sender keeps it nor which it is, is not.
-            DmSessionStore::store(session_->dmAccountId(), fromUserId, session_->dmMasterKey(), dmSession);
+            DmSessionStore::storeLater(session_->dmAccountId(), fromUserId, session_->dmMasterKey(), dmSession);
             qWarning() << "Dropping a DM from" << fromUserId << "that has no envelope";
             return;
         }
@@ -526,21 +552,21 @@ void DmMessageController::onDmMessageReceived(
         if (DmControl::isMarker(plaintext)) {
             const DmControl::Kind kind = DmControl::parse(plaintext);
             if (kind == DmControl::Kind::Delete) {
-                DmSessionStore::store(session_->dmAccountId(), fromUserId, session_->dmMasterKey(), dmSession);
+                DmSessionStore::storeLater(session_->dmAccountId(), fromUserId, session_->dmMasterKey(), dmSession);
                 applyPeerDelete(fromUserId, DmControl::deleteTarget(plaintext));
                 return;
             }
 
             // Either side may pin either side's message; the one named has to be in the conversation.
             if (kind == DmControl::Kind::Pin || kind == DmControl::Kind::Unpin) {
-                DmSessionStore::store(session_->dmAccountId(), fromUserId, session_->dmMasterKey(), dmSession);
+                DmSessionStore::storeLater(session_->dmAccountId(), fromUserId, session_->dmMasterKey(), dmSession);
                 applyPin(fromUserId, DmControl::pinTarget(plaintext), kind == DmControl::Kind::Pin, fromUserId);
                 return;
             }
 
             // Either side may react to either side's message, as the sender, never as anyone else.
             if (kind == DmControl::Kind::React || kind == DmControl::Kind::Unreact) {
-                DmSessionStore::store(session_->dmAccountId(), fromUserId, session_->dmMasterKey(), dmSession);
+                DmSessionStore::storeLater(session_->dmAccountId(), fromUserId, session_->dmMasterKey(), dmSession);
                 QString id, key;
                 bool on = false;
                 if (DmControl::parseReaction(plaintext, id, key, on))
@@ -558,19 +584,26 @@ void DmMessageController::onDmMessageReceived(
             return;
         }
 
-        DmSessionStore::store(session_->dmAccountId(), fromUserId, session_->dmMasterKey(), dmSession);
+        DmSessionStore::storeLater(session_->dmAccountId(), fromUserId, session_->dmMasterKey(), dmSession);
 
         // An id already in the conversation, either side's, can only be
         // there to aim an edit or a deletion at the other message.
-        if (idTaken(fromUserId, opened->id)) {
+        bool historyUnreadable = false;
+        if (idTaken(fromUserId, opened->id, &historyUnreadable)) {
             qWarning() << "Dropping a DM from" << fromUserId << "under an id already used";
             return;
         }
 
+        // The ratchet step is real and kept; the saved history it would be
+        // added to cannot be read. Dropping the message would lose it for
+        // good (its copy on the server goes once delivered), so it is shown
+        // for this session, as one that is not kept, and the user is told.
+        if (historyUnreadable) noteUnreadableHistory(fromUserId);
+
         // Kept only if the sender keeps it and this side agreed to keep
         // what it sends: neither the server nor the peer alone can make
         // this side keep what the other did not.
-        const bool keep = opened->keep && dmSession.keepIncoming;
+        const bool keep = opened->keep && dmSession.keepIncoming && !historyUnreadable;
         noteKeepBit(fromUserId, opened->keep, dmSession.keepIncoming);
 
         QString displayName = usernameForUserId(fromUserId);
@@ -739,17 +772,36 @@ bool DmMessageController::peerAuthored(const QString& peerUserId, const QString&
     return false;
 }
 
-bool DmMessageController::idTaken(const QString& peerUserId, const QString& messageId) const {
+bool DmMessageController::idTaken(const QString& peerUserId, const QString& messageId, bool* unreadable) const {
+    if (unreadable) *unreadable = false;
+
     for (const Message& m : session_->ephemeralMessages(peerUserId))
         if (m.id() == messageId) return true;
 
     try {
         return DmHistoryStore::containsId(session_->dmAccountId(), peerUserId, session_->dmMasterKey(), messageId);
     } catch (const std::exception& e) {
-        // Unreadable history: refused, rather than let an id through unchecked.
+        // Nothing to compare with: the message is not written to that history
+        // (the caller shows it as one that is not kept), and what it says is
+        // not taken for an edit or a deletion either, since it names none.
         qWarning() << "Could not read DM history to check a message's id:" << e.what();
-        return true;
+        if (unreadable) *unreadable = true;
+        return unreadable == nullptr;
     }
+}
+
+void DmMessageController::noteUnreadableHistory(const QString& peerUserId) {
+    if (unreadableNoticed_.contains(peerUserId)) return;
+    unreadableNoticed_.insert(peerUserId);
+
+    // Said after this returns: the notice runs its own event loop, and the message is not shown until it is over.
+    const QString name = usernameForUserId(peerUserId);
+    QPointer<DmMessageController> self(this);
+    QTimer::singleShot(0, this, [self, name] {
+        if (!self) return;
+        self->prompts_->warn(QCoreApplication::translate("DmMessageController", "messageBox.dmHistoryUnreadable.title"),
+                             QCoreApplication::translate("DmMessageController", "messageBox.dmHistoryUnreadable.body").arg(name));
+    });
 }
 
 void DmMessageController::noteKeepBit(const QString& peerUserId, bool peerKeeps, bool keepIncoming) {
@@ -782,7 +834,7 @@ void DmMessageController::onDmMessageEditReceived(const QString& fromUserId, con
         sodium_memzero(messageKey.data(), messageKey.size());
 
         crypto::DmRatchet::consumeSkipped(dmSession.ratchet, header);
-        DmSessionStore::store(session_->dmAccountId(), fromUserId, session_->dmMasterKey(), dmSession);
+        DmSessionStore::storeLater(session_->dmAccountId(), fromUserId, session_->dmMasterKey(), dmSession);
 
         // The sealed id is the one that counts; the frame's has to agree
         // with it. A new text that is itself a marker would smuggle one

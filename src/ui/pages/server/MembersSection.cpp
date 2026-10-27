@@ -29,6 +29,7 @@
 #include <QPushButton>
 #include <QStackedWidget>
 #include <QStyle>
+#include <QTimer>
 #include <QVBoxLayout>
 
 using namespace synapsys::model;
@@ -166,8 +167,14 @@ MembersSection::MembersSection(AdminUserModel* model, synapsys::session::ClientS
     });
     connect(proxy_, &QAbstractItemModel::rowsAboutToBeRemoved, this, [this] { restoringSelection_ = true; });
     connect(proxy_, &QAbstractItemModel::rowsRemoved, this, &MembersSection::restoreSelection);
-    connect(model_, &QAbstractItemModel::rowsInserted, this, &MembersSection::updateChipCounts);
-    connect(model_, &QAbstractItemModel::rowsRemoved, this, &MembersSection::updateChipCounts);
+
+    // Every changed member is a signal of its own: the chips are counted once for all of a burst.
+    chipTimer_ = new QTimer(this);
+    chipTimer_->setSingleShot(true);
+    chipTimer_->setInterval(0);
+    connect(chipTimer_, &QTimer::timeout, this, &MembersSection::updateChipCounts);
+    connect(model_, &QAbstractItemModel::rowsInserted, chipTimer_, qOverload<>(&QTimer::start));
+    connect(model_, &QAbstractItemModel::rowsRemoved, chipTimer_, qOverload<>(&QTimer::start));
     connect(model_, &QAbstractItemModel::dataChanged, this, [this](const QModelIndex& from, const QModelIndex& to, const QList<int>& roles) {
         if (roles.size() == 1 && roles.first() == AdminUserModel::AvatarRole) {
             const QModelIndex at = model_->indexOf(selectedUserId_);
@@ -175,7 +182,7 @@ MembersSection::MembersSection(AdminUserModel* model, synapsys::session::ClientS
             return;
         }
 
-        updateChipCounts();
+        chipTimer_->start();
         const QModelIndex at = model_->indexOf(selectedUserId_);
         if (at.isValid() && at.row() >= from.row() && at.row() <= to.row()) refreshDetail();
     });

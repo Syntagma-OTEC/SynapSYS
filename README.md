@@ -41,6 +41,12 @@ either.
   of whoever saved them (see [SECURITY.md](SECURITY.md#reflexes))
 - Account recovery by BIP39 seed phrase or single-use backup codes, and
   deleting your own account, with or without your messages and their metadata
+- **Apoptosis Codes** against theft and coercion: typed in place of your
+  password on a server that arms them, your code erases your account there and
+  this device's copy, and the sign-in looks like any other (see
+  [SECURITY.md](SECURITY.md#apoptosis-codes))
+- An app lock that asks for your password when the app starts and after it has
+  been idle, so a remembered sign-in no longer opens it on its own
 - Light/dark themes plus user-defined palettes; an optional wallpaper behind
   the chat, with adjustable panel opacity and blur; English and German; date
   and time formats — all under Settings → Profile & Settings → Display

@@ -140,9 +140,15 @@ void ServerListController::connectSignals() {
             serverListModel_->setReachedAt(serverId, network::ServerAddress{ host, port }.text());
         });
 
+    // What each handshake says of the server's codes is kept with it, for the register screen.
+    connect(socketManager_, &network::SocketManager::serverDetailsUpdated, this, [this](const QString& serverId, bool armed) {
+        serverManager_.setApoptosisArmed(serverId, armed);
+        if (serverId == selectedServerId()) emit codesStateChanged(armed ? 1 : 0);
+    });
+
     connect(socketManager_, &network::SocketManager::serverIconUpdated, this, [this](const QString& serverId, const QString& iconBase64) {
-        serverManager_.setIcon(serverId, iconBase64);
-        populateServerList();
+        // Every handshake says it; the list is rebuilt only for one that changed.
+        if (serverManager_.setIcon(serverId, iconBase64)) populateServerList();
     });
 }
 
@@ -218,6 +224,9 @@ void ServerListController::onServerSelectionChanged(const QModelIndex& current, 
 
     lastSelectedServerId_ = current.data(ui::ServerListModel::IdRole).toString();
     emit serverSelected(current.data(ui::ServerListModel::NameRole).toString());
+
+    model::SavedServer saved;
+    emit codesStateChanged(serverManager_.find(lastSelectedServerId_, saved) ? saved.apoptosis : -1);
 
     QSettings settings;
     settings.setValue(kLastServerSettingsKey, lastSelectedServerId_);

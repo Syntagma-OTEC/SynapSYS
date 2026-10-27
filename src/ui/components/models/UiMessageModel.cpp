@@ -1184,6 +1184,40 @@ void UiMessageModel::appendMessages(const QList<Message>& messages) {
     endInsertRows();
 }
 
+void UiMessageModel::trimToNewest(int keep) {
+    const int drop = static_cast<int>(m_messages.size()) - std::max(keep, 1);
+    if (drop <= 0) return;
+
+    // The line goes with its row: it is above what is loaded now.
+    const int line = hasNewMessages() ? newMessagesRow() : -1;
+    if (line >= 0 && line < drop) newMessagesAbove_ = true;
+
+    beginRemoveRows(QModelIndex(), 0, drop - 1);
+    m_messages.remove(0, drop);
+    stamps_.remove(0, drop);
+    rowIndexDirty_ = true;
+    endRemoveRows();
+
+    // The first row opens the list now: its separator and its name.
+    const QModelIndex first = index(0);
+    emit dataChanged(first, first, {DaySeparatorRole, ContinuationRole});
+
+    // Parents fetched for replies are kept for the replies still here only.
+    constexpr int kPruneAbove = 500;
+    if (referenced_.size() > kPruneAbove || missingRefs_.size() > kPruneAbove) {
+        QSet<QString> used;
+        for (int row = 0; row < m_messages.size(); ++row) {
+            const QString ref = markupAt(row).replyRef;
+            if (!ref.isEmpty()) used.insert(ref);
+        }
+
+        for (auto it = referenced_.begin(); it != referenced_.end();) it = used.contains(it.key()) ? std::next(it) : referenced_.erase(it);
+        for (auto it = missingRefs_.begin(); it != missingRefs_.end();) it = used.contains(*it) ? std::next(it) : missingRefs_.erase(it);
+    }
+
+    if (line >= 0 && line < drop) emit newMessagesLineChanged();
+}
+
 void UiMessageModel::setNewMessagesLine(const QString& messageId) {
     if (messageId == newMessagesId_ && !newMessagesAbove_) return;
 
