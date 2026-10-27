@@ -1142,6 +1142,54 @@ private slots:
         QVERIFY(QFile::exists(fx.workingDirectory() + "/second-apoptosis"));
     }
 
+    void secondApoptosisAtTheStartPromptAlsoDropsBothDatabases() {
+        if (!usable_) QSKIP(qPrintable(skipReason_));
+
+        ServerFixture fx;
+        fx.setExtraEnv({{QStringLiteral("SYNAPSYS_APOPTOSIS"), QStringLiteral("on")},
+                        {QStringLiteral("SECOND_APOPTOSIS_DROP"), QStringLiteral("on")}});
+        QString why;
+        QVERIFY2(fx.start(&why), qPrintable(why));
+        if (fx.mongoEval("print(1)") != "1") QSKIP("mongosh is not available to look");
+
+        // The first start has finished setting up both databases before anything fires.
+        QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(fx.workingDirectory() + "/sealed-text-v2"), 20000);
+        QVERIFY(!fx.query(QStringLiteral("SHOW TABLES")).isEmpty());
+        const QString mongoThere = QStringLiteral(
+            "print(db.adminCommand({listDatabases: 1, nameOnly: true}).databases.some(x => x.name === d.getName()))");
+        QCOMPARE(fx.mongoEval(mongoThere), QStringLiteral("true"));
+
+        // Typed at the start prompt: the key, then both databases, and nothing on
+        // screen but what a last wrong passphrase says.
+        const QByteArray code = QByteArrayLiteral("a console code for this test");
+        QVERIFY(setSecondApoptosis(fx, code));
+        fx.setPassphrase(code);
+        QVERIFY(!fx.restart(&why));
+        QVERIFY2(fx.serverOutput().contains("Wrong passphrase"), qPrintable(fx.serverOutput()));
+        QVERIFY2(!fx.serverOutput().contains("dropped", Qt::CaseInsensitive), qPrintable(fx.serverOutput()));
+        QVERIFY(!QFile::exists(fx.workingDirectory() + "/server.key"));
+
+        QString queryError;
+        QVERIFY(fx.query(QStringLiteral("SHOW TABLES"), &queryError).isEmpty());
+        QVERIFY2(queryError.isEmpty(), qPrintable(queryError));
+        QCOMPARE(fx.mongoEval(mongoThere), QStringLiteral("false"));
+
+        // The schema is kept, so the next start comes up as a new server.
+        fx.setPassphrase(QByteArrayLiteral("a brand new passphrase"));
+        QVERIFY2(fx.restart(&why), qPrintable(why));
+        QVERIFY(!fx.query(QStringLiteral("SHOW TABLES")).isEmpty());
+    }
+
+    void anUnknownDropValueStopsTheServer() {
+        if (!usable_) QSKIP(qPrintable(skipReason_));
+
+        ServerFixture odd;
+        odd.setExtraEnv({ {"SECOND_APOPTOSIS_DROP", "maybe"} });
+        QString why;
+        QVERIFY(!odd.start(&why));
+        QVERIFY2(odd.serverOutput().contains("SECOND_APOPTOSIS_DROP must be on or off"), qPrintable(odd.serverOutput()));
+    }
+
     void secondApoptosisNeedsAPrivateFile() {
         if (!usable_) QSKIP(qPrintable(skipReason_));
 
