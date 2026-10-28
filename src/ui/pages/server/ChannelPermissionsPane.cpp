@@ -701,19 +701,28 @@ QWidget* ChannelPermissionsPane::buildAdvanced(QWidget* parent) {
         r->addWidget(note);
     }
 
-    // What a channel's kind offers; for a category, every one, the content under a heading of its own.
-    const bool sections = (view_.shown & kContentPermissions) != 0;
+    // What a channel's kind offers; for a category, every one. Content and
+    // calls each come under a heading of their own.
+    const bool sections = (view_.shown & (kContentPermissions | kCallPermissions)) != 0;
     bool contentHeading = false;
+    bool callHeading = false;
     if (sections) r->addWidget(label(tr("label.generalPermissions"), "permissionSubjectHeading", right));
+    const auto addHeading = [&](const QString& text) {
+        auto* title = label(text, "permissionSubjectHeading", right);
+        title->setContentsMargins(0, 12, 0, 0);
+        r->addWidget(title);
+    };
 
     for (Permission p : allPermissions()) {
         if (!(kChannelPermissions & p) || !(view_.shown & p)) continue;
 
         if ((kContentPermissions & p) && !contentHeading) {
-            auto* contentTitle = label(tr("label.contentPermissions"), "permissionSubjectHeading", right);
-            contentTitle->setContentsMargins(0, 12, 0, 0);
-            r->addWidget(contentTitle);
+            addHeading(tr("label.contentPermissions"));
             contentHeading = true;
+        }
+        if ((kCallPermissions & p) && !callHeading) {
+            addHeading(tr("label.callPermissions"));
+            callHeading = true;
         }
 
         auto* row = new QFrame(right);

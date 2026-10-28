@@ -2262,6 +2262,22 @@ You will be shown the new codes once. Continue?</translation>
             <source>messageBox.nothingToRemove.error</source>
             <translation>There is no extra sign-in to remove.</translation>
         </message>
+        <message>
+            <source>messageBox.voiceUnavailable.error</source>
+            <translation>Voice isn&apos;t available on this server right now.</translation>
+        </message>
+        <message>
+            <source>messageBox.callFull.error</source>
+            <translation>That call is full.</translation>
+        </message>
+        <message>
+            <source>messageBox.noTicket.error</source>
+            <translation>Joining took too long. Try again.</translation>
+        </message>
+        <message>
+            <source>messageBox.notInCall.error</source>
+            <translation>You&apos;re not in that call.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -4081,6 +4097,110 @@ Open it in your mail app?</translation>
             <source>tooltip.permissionManageReflexes</source>
             <translation>Make, change and switch the server&apos;s reflexes. A reflex acts with the permissions of whoever saved it last.</translation>
         </message>
+        <message>
+            <source>label.permissionConnect</source>
+            <translation>Connect</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionConnect</source>
+            <translation>Join voice and streaming channels: listen, and watch streams.</translation>
+        </message>
+        <message>
+            <source>label.permissionSpeak</source>
+            <translation>Speak</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionSpeak</source>
+            <translation>Talk in voice and streaming channels.</translation>
+        </message>
+        <message>
+            <source>label.permissionUseVoiceActivity</source>
+            <translation>Use voice activity</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionUseVoiceActivity</source>
+            <translation>Talk without holding a key. Without it, push to talk only.</translation>
+        </message>
+        <message>
+            <source>label.permissionWhisper</source>
+            <translation>Whisper</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionWhisper</source>
+            <translation>Talk to one person or one room of the same voice channel.</translation>
+        </message>
+        <message>
+            <source>label.permissionBroadcast</source>
+            <translation>Broadcast</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionBroadcast</source>
+            <translation>Talk to every room of a voice channel at once.</translation>
+        </message>
+        <message>
+            <source>label.permissionPrioritySpeaker</source>
+            <translation>Priority speaker</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionPrioritySpeaker</source>
+            <translation>Turn the rest of one&apos;s room down while talking.</translation>
+        </message>
+        <message>
+            <source>label.permissionCreateRooms</source>
+            <translation>Create rooms</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionCreateRooms</source>
+            <translation>Add temporary rooms to a voice channel.</translation>
+        </message>
+        <message>
+            <source>label.permissionMoveMembers</source>
+            <translation>Move members</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionMoveMembers</source>
+            <translation>Move members below their own rank between rooms, or take them out of a call.</translation>
+        </message>
+        <message>
+            <source>label.permissionMuteMembers</source>
+            <translation>Mute members</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionMuteMembers</source>
+            <translation>Mute members below their own rank for everyone, in every call. Also stops their streams.</translation>
+        </message>
+        <message>
+            <source>label.permissionDeafenMembers</source>
+            <translation>Deafen members</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionDeafenMembers</source>
+            <translation>Stop members below their own rank from hearing anything in calls.</translation>
+        </message>
+        <message>
+            <source>label.permissionShareScreen</source>
+            <translation>Share screen</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionShareScreen</source>
+            <translation>Show a screen or a window in a streaming channel.</translation>
+        </message>
+        <message>
+            <source>label.permissionCamera</source>
+            <translation>Camera</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionCamera</source>
+            <translation>Show one&apos;s camera in a streaming channel.</translation>
+        </message>
+        <message>
+            <source>label.callPermissions</source>
+            <translation>Voice and streaming permissions</translation>
+        </message>
+        <message>
+            <source>label.callPermissionsNote</source>
+            <translation>joining, talking and showing in calls; channels can override it</translation>
+        </message>
     </context>
     <context>
         <name>InvitesSection</name>
@@ -5529,6 +5649,26 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>audit.reflex.run_now</source>
             <translation>%1 ran the reflex %2 now</translation>
+        </message>
+        <message>
+            <source>audit.member.call_mute</source>
+            <translation>%1 muted %2 in calls</translation>
+        </message>
+        <message>
+            <source>audit.member.call_unmute</source>
+            <translation>%1 unmuted %2 in calls</translation>
+        </message>
+        <message>
+            <source>audit.member.call_deafen</source>
+            <translation>%1 deafened %2 in calls</translation>
+        </message>
+        <message>
+            <source>audit.member.call_undeafen</source>
+            <translation>%1 undeafened %2 in calls</translation>
+        </message>
+        <message>
+            <source>audit.member.call_disconnect</source>
+            <translation>%1 disconnected %2 from a call</translation>
         </message>
     </context>
     <context>
@@ -9489,6 +9629,10 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>label.contentPermissions</source>
             <translation>CONTENT</translation>
+        </message>
+        <message>
+            <source>label.callPermissions</source>
+            <translation>VOICE AND STREAMING</translation>
         </message>
     </context>
     <context>

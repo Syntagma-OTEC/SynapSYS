@@ -700,6 +700,7 @@ QString AuditLogSection::summary(const QJsonObject& entry) {
         "member.register", "member.kick", "member.ban", "member.unban", "member.delete", "member.self_delete",
         "member.recover",
         "member.owner", "member.force_password", "member.timeout", "member.timeout_end",
+        "member.call_mute", "member.call_unmute", "member.call_deafen", "member.call_undeafen", "member.call_disconnect",
         "role.create", "role.update", "role.delete", "role.reorder",
         "category.create", "category.rename", "category.delete",
         "channel.create", "channel.rename", "channel.delete", "channel.default", "channel.move", "channel.reorder",
@@ -827,7 +828,7 @@ QStringList AuditLogSection::detailLines(const QJsonObject& entry) {
         if (!open.isEmpty()) lines << tr("audit.detail.stillOpenTo").arg(open.join(QStringLiteral(", ")));
     } else if (action == QLatin1String("invite.pause")) {
         lines << (d["minutes"].toInt() == 0 ? tr("audit.detail.untilResumed") : tr("audit.detail.until").arg(moment(d["until"])));
-    } else if (action == QLatin1String("message.delete")) {
+    } else if (action == QLatin1String("message.delete") || action.startsWith(QLatin1String("member.call_"))) {
         if (d.contains("inChannel")) lines << tr("audit.detail.channel").arg(bare(d["inChannel"].toObject(), false));
     } else if (action == QLatin1String("message.reaction_clear")) {
         // Which reaction: an emoji as itself; one of the server's own as just that.

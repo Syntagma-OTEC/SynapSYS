@@ -40,6 +40,7 @@
 #include "support/ProtocolClient.h"
 #include "support/ServerFixture.h"
 #include "support/FakeKlipy.h"
+#include "support/FakeLiveKit.h"
 
 #include "src/network/SecureProtocol.h"
 #include "src/model/Role.h"
@@ -55,6 +56,7 @@
 using synapsys::test::ProtocolClient;
 using synapsys::test::ServerFixture;
 using synapsys::test::FakeKlipy;
+using synapsys::test::FakeLiveKit;
 using Frame = ProtocolClient::Frame;
 
 namespace {
@@ -119,6 +121,7 @@ class TestProtocol : public QObject {
 
 private:
     FakeKlipy klipy_;       ///< Before the server, which is pointed at it.
+    FakeLiveKit liveKit_;   ///< Likewise.
     ServerFixture server_;
     bool usable_ = false;
     QString skipReason_;
@@ -531,6 +534,82 @@ private:
         return false;
     }
 
+    // --- Calls ---
+
+    /** @brief A voice channel, a streaming channel and a text channel in a category of their own, deleted at the end. */
+    struct CallPlace {
+        ProtocolClient& owner;
+        QString category, voice, streaming, text;
+        ~CallPlace() {
+            owner.send(MAGIC_CHANNEL_UPDATE, { {"ops", QJsonArray{ QJsonObject{ {"type", "delete_category"}, {"id", category} } }} });
+            Frame done;
+            owner.await(MAGIC_CHANNEL_RESPONSE, &done);
+            owner.collect(500);
+        }
+    };
+
+    std::unique_ptr<CallPlace> makeCallPlace(ProtocolClient& owner, const QString& tag) {
+        Frame f;
+        const bool made = channelBatch(owner, {
+            QJsonObject{ {"type", "create_category"}, {"name", "Calls " + tag}, {"client_id", "temp-cc"} },
+            QJsonObject{ {"type", "create_channel"}, {"name", "talk"}, {"client_id", "temp-cv"}, {"category_id", "temp-cc"},
+                         {"channel_type", "voice"} },
+            QJsonObject{ {"type", "create_channel"}, {"name", "shows"}, {"client_id", "temp-cs"}, {"category_id", "temp-cc"},
+                         {"channel_type", "streaming"} },
+            QJsonObject{ {"type", "create_channel"}, {"name", "words"}, {"client_id", "temp-ct"}, {"category_id", "temp-cc"} } }, &f);
+        if (!made || !f.payload.value("success").toBool()) return nullptr;
+
+        const QJsonObject ids = f.payload.value("mappings").toObject();
+        // Made in place: a temporary's destructor would delete the category at once.
+        std::unique_ptr<CallPlace> place(new CallPlace{ owner, ids.value("temp-cc").toString(), ids.value("temp-cv").toString(),
+                                                        ids.value("temp-cs").toString(), ids.value("temp-ct").toString() });
+        owner.collect(400); owner.forget();
+        return place;
+    }
+
+    /** @brief Asks for a ticket. @return The answer's payload; "error" set on a refusal. */
+    static QJsonObject callTicket(ProtocolClient& c, const QString& channel) {
+        c.send(MAGIC_CALL_TICKET, { {"channelId", channel} });
+        Frame f;
+        if (!c.await(MAGIC_CALL_TICKET_RESPONSE, &f)) return { {"error", "no answer"} };
+        return f.payload;
+    }
+
+    /** @brief Says it joined. @return The answer's payload. */
+    static QJsonObject callJoined(ProtocolClient& c, const QString& channel, const QJsonObject& extra = {}) {
+        QJsonObject body = extra;
+        body["channelId"] = channel;
+        c.send(MAGIC_CALL_JOINED, body);
+        Frame f;
+        if (!c.await(MAGIC_CALL_JOINED_RESPONSE, &f)) return { {"error", "no answer"} };
+        return f.payload;
+    }
+
+    /** @brief Ticket, in at LiveKit, joined. @return The join's payload. */
+    QJsonObject joinCall(ProtocolClient& c, const QString& channel, const QString& userId) {
+        const QJsonObject ticket = callTicket(c, channel);
+        if (ticket.contains("error")) return ticket;
+        liveKit_.admit("c" + channel, "u" + userId);
+        return callJoined(c, channel);
+    }
+
+    static QStringList memberIds(const QJsonArray& members) {
+        QStringList out;
+        for (const QJsonValue& m : members) out << m.toObject().value("id").toString();
+        return out;
+    }
+
+    /** @brief Waits for what LiveKit is asked about someone. */
+    bool awaitLiveKitCall(const QString& method, const QString& identity, int timeoutMs = 6000) {
+        QElapsedTimer t;
+        t.start();
+        while (t.elapsed() < timeoutMs) {
+            if (!liveKit_.callsOf(method, identity).isEmpty()) return true;
+            QTest::qWait(50);
+        }
+        return false;
+    }
+
 private slots:
 
     // --- Fixture ---
@@ -540,6 +619,8 @@ private slots:
 
         server_.setExtraEnv({
             {"KLIPY_API_KEY", QLatin1String(FakeKlipy::kKey)}, {"KLIPY_API_BASE", klipy_.base()},
+            {"LIVEKIT_URL", liveKit_.url()}, {"LIVEKIT_API_KEY", QLatin1String(FakeLiveKit::kKey)},
+            {"LIVEKIT_API_SECRET", QLatin1String(FakeLiveKit::kSecret)},
             // The budgets the connection cases exercise, short enough to wait
             // out. The chat limit is high because several cases send bursts.
             {"CHAT_RATE_LIMIT", "200"},
@@ -4474,6 +4555,288 @@ private slots:
         owner.send(MAGIC_TEMPLATE_STATE, QJsonObject());
         QVERIFY(owner.await(MAGIC_TEMPLATE_STATE_RESPONSE, &f));
         QVERIFY(!f.payload.value("replaceAllowed").toBool());
+    }
+
+    // --- Calls (0x19), against FakeLiveKit -----------------------------------
+
+    void aCallTicketIsForACallChannelAndSaysWhatItAllows() {
+        REQUIRE_SERVER();
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+
+        ProtocolClient owner, a;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        QVERIFY(login(a, userA_, passA_, &f));
+        const auto place = makeCallPlace(owner, "tickets");
+        QVERIFY(place);
+        a.collect(400); a.forget();
+
+        // Not a call channel, no channel at all, not an id: one answer each way.
+        QCOMPARE(callTicket(a, place->text).value("error").toString(), QStringLiteral("CHANNEL_NOT_FOUND"));
+        QCOMPARE(callTicket(a, "99999999999").value("error").toString(), QStringLiteral("CHANNEL_NOT_FOUND"));
+        QCOMPARE(callTicket(a, "x").value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+
+        // A voice channel's ticket: signed, for this room and account, the microphone only, no name.
+        const QJsonObject ticket = callTicket(a, place->voice);
+        QVERIFY2(!ticket.contains("error"), qPrintable(ticket.value("error").toString()));
+        QCOMPARE(ticket.value("url").toString(), liveKit_.url());
+        QVERIFY(ticket.value("expiresAt").toInteger() > QDateTime::currentMSecsSinceEpoch());
+
+        const QJsonObject claims = FakeLiveKit::verified(ticket.value("token").toString());
+        QVERIFY(!claims.isEmpty());
+        QCOMPARE(claims.value("sub").toString(), "u" + idA_);
+        QVERIFY(!claims.contains("name"));
+        const QJsonObject video = claims.value("video").toObject();
+        QCOMPARE(video.value("room").toString(), "c" + place->voice);
+        QCOMPARE(video.value("canPublishSources").toArray(), QJsonArray{ "microphone" });
+        QVERIFY(!video.value("canPublishData").toBool());
+        QVERIFY(!video.value("roomAdmin").toBool());
+
+        // A streaming channel's: screens and cameras only for whom a role gives them.
+        QCOMPARE(FakeLiveKit::verified(callTicket(a, place->streaming).value("token").toString())
+                     .value("video").toObject().value("canPublishSources").toArray(), QJsonArray{ "microphone" });
+        {
+            EveryoneBack back{ *this, owner };
+            QVERIFY(everyoneAlso(owner, synapsys::model::ShareScreen | synapsys::model::Camera));
+            a.collect(300); a.forget();
+            const QJsonArray sources = FakeLiveKit::verified(callTicket(a, place->streaming).value("token").toString())
+                                           .value("video").toObject().value("canPublishSources").toArray();
+            QVERIFY(sources.contains("screen_share") && sources.contains("screen_share_audio") && sources.contains("camera"));
+
+            // Never in a voice channel, which is sound only.
+            QCOMPARE(FakeLiveKit::verified(callTicket(a, place->voice).value("token").toString())
+                         .value("video").toObject().value("canPublishSources").toArray(), QJsonArray{ "microphone" });
+        }
+
+        // Without Connect there, no ticket.
+        QVERIFY(channelBatch(owner, { QJsonObject{ {"type", "set_permissions"}, {"id", place->voice}, {"kind", "channel"},
+            {"roleId", QString::number(synapsys::model::kEveryoneRoleId)}, {"allow", "0"},
+            {"deny", QString::number(synapsys::model::Connect)} } }, &f));
+        a.collect(400); a.forget();
+        QCOMPARE(callTicket(a, place->voice).value("error").toString(), QStringLiteral("FORBIDDEN"));
+    }
+
+    void joiningTakesATicketAndLiveKitsWord() {
+        REQUIRE_SERVER();
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+
+        ProtocolClient owner, a, b;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        QVERIFY(login(a, userA_, passA_, &f));
+        QVERIFY(login(b, userB_, passB_, &f));
+        const auto place = makeCallPlace(owner, "joins");
+        QVERIFY(place);
+        for (ProtocolClient* c : { &a, &b }) { c->collect(400); c->forget(); }
+
+        // No ticket; a ticket but not in at LiveKit; then that ticket is spent.
+        QCOMPARE(callJoined(a, place->voice).value("error").toString(), QStringLiteral("NO_TICKET"));
+        QVERIFY(!callTicket(a, place->voice).contains("error"));
+        QCOMPARE(callJoined(a, place->voice).value("error").toString(), QStringLiteral("NOT_IN_CALL"));
+        QCOMPARE(callJoined(a, place->voice).value("error").toString(), QStringLiteral("NO_TICKET"));
+
+        // A ticket for one channel does not open another.
+        QVERIFY(!callTicket(a, place->streaming).contains("error"));
+        liveKit_.admit("c" + place->voice, "u" + idA_);
+        QCOMPARE(callJoined(a, place->voice).value("error").toString(), QStringLiteral("NO_TICKET"));
+
+        // In: the call's key, and who is there.
+        const QJsonObject joinedA = joinCall(a, place->voice, idA_);
+        QVERIFY2(!joinedA.contains("error"), qPrintable(joinedA.value("error").toString()));
+        const QByteArray key = QByteArray::fromBase64(joinedA.value("key").toString().toLatin1());
+        QCOMPARE(key.size(), 32);
+        QCOMPARE(joinedA.value("keyIndex").toInt(), 0);
+        QCOMPARE(memberIds(joinedA.value("members").toArray()), QStringList{ idA_ });
+
+        // Whoever sees the channel learns who is in its call.
+        QVERIFY(owner.await(MAGIC_CALL_UPDATE, &f));
+        QCOMPARE(f.payload.value("channelId").toString(), place->voice);
+        QCOMPARE(memberIds(f.payload.value("members").toArray()), QStringList{ idA_ });
+
+        // A second member gets the same key; nobody's key changes when someone comes.
+        const QJsonObject joinedB = joinCall(b, place->voice, idB_);
+        QVERIFY2(!joinedB.contains("error"), qPrintable(joinedB.value("error").toString()));
+        QCOMPARE(QByteArray::fromBase64(joinedB.value("key").toString().toLatin1()), key);
+        QCOMPARE(memberIds(joinedB.value("members").toArray()), (QStringList{ idA_, idB_ }));
+
+        owner.send(MAGIC_CALL_LIST, {});
+        QVERIFY(owner.await(MAGIC_CALL_LIST_RESPONSE, &f));
+        bool listed = false;
+        for (const QJsonValue& c : f.payload.value("calls").toArray())
+            if (c.toObject().value("channelId").toString() == place->voice) listed = memberIds(c.toObject().value("members").toArray()).size() == 2;
+        QVERIFY(listed);
+
+        // Their own mute is shown to the rest; it must be two booleans.
+        a.send(MAGIC_CALL_SELF, { {"muted", "yes"}, {"deafened", false} });
+        QVERIFY(a.await(MAGIC_CALL_SELF_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+        b.collect(300); b.forget();
+        a.send(MAGIC_CALL_SELF, { {"muted", true}, {"deafened", false} });
+        QVERIFY(a.await(MAGIC_CALL_SELF_RESPONSE, &f));
+        QCOMPARE(f.payload.value("status").toString(), QStringLiteral("success"));
+        QVERIFY(b.await(MAGIC_CALL_UPDATE, &f));
+        QVERIFY(f.payload.value("members").toArray().at(0).toObject().value("muted").toBool());
+
+        // Leaving: out at LiveKit, and the one left gets a new key at the next index.
+        liveKit_.forget();
+        b.forget();
+        a.send(MAGIC_CALL_LEAVE, {});
+        QVERIFY(a.await(MAGIC_CALL_LEAVE_RESPONSE, &f));
+        QVERIFY(b.await(MAGIC_CALL_KEY, &f));
+        QCOMPARE(f.payload.value("keyIndex").toInt(), 1);
+        const QByteArray next = QByteArray::fromBase64(f.payload.value("key").toString().toLatin1());
+        QVERIFY(next.size() == 32 && next != key);
+        const auto removed = liveKit_.callsOf("RemoveParticipant", "u" + idA_);
+        QCOMPARE(removed.size(), 1);
+        QVERIFY(removed.first().authorized);
+        QVERIFY(!liveKit_.isIn("c" + place->voice, "u" + idA_));
+
+        // A dropped connection leaves too.
+        b.close();
+        QVERIFY(awaitLiveKitCall("RemoveParticipant", "u" + idB_));
+        owner.send(MAGIC_CALL_LIST, {});
+        QVERIFY(owner.await(MAGIC_CALL_LIST_RESPONSE, &f));
+        for (const QJsonValue& c : f.payload.value("calls").toArray())
+            QVERIFY(c.toObject().value("channelId").toString() != place->voice);
+    }
+
+    void oneCallAtATimeAndLosingConnectEndsIt() {
+        REQUIRE_SERVER();
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+
+        ProtocolClient owner, a, b;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        QVERIFY(login(a, userA_, passA_, &f));
+        QVERIFY(login(b, userB_, passB_, &f));
+        const auto place = makeCallPlace(owner, "moves");
+        QVERIFY(place);
+        for (ProtocolClient* c : { &a, &b }) { c->collect(400); c->forget(); }
+
+        QVERIFY(!joinCall(a, place->voice, idA_).contains("error"));
+        QVERIFY(!joinCall(b, place->voice, idB_).contains("error"));
+        b.collect(300); b.forget();
+
+        // Joining the streaming channel takes a out of the voice channel's call.
+        liveKit_.forget();
+        QVERIFY(!joinCall(a, place->streaming, idA_).contains("error"));
+        QVERIFY(b.await(MAGIC_CALL_KEY, &f));
+        QCOMPARE(f.payload.value("channelId").toString(), place->voice);
+        QCOMPARE(liveKit_.callsOf("RemoveParticipant", "u" + idA_).size(), 1);
+        QCOMPARE(liveKit_.callsOf("RemoveParticipant", "u" + idA_).first().room, "c" + place->voice);
+
+        // Connect taken away where b is: the sweep takes b out within moments.
+        b.forget();
+        QVERIFY(channelBatch(owner, { QJsonObject{ {"type", "set_permissions"}, {"id", place->voice}, {"kind", "channel"},
+            {"roleId", QString::number(synapsys::model::kEveryoneRoleId)}, {"allow", "0"},
+            {"deny", QString::number(synapsys::model::Connect)} } }, &f));
+        QVERIFY(b.await(MAGIC_CALL_ENDED, &f, 8000));
+        QCOMPARE(f.payload.value("channelId").toString(), place->voice);
+        QCOMPARE(f.payload.value("reason").toString(), QStringLiteral("permissions"));
+        QVERIFY(!liveKit_.isIn("c" + place->voice, "u" + idB_));
+
+        // Speak taken away: LiveKit is told a may send nothing more.
+        liveKit_.forget();
+        QVERIFY(channelBatch(owner, { QJsonObject{ {"type", "set_permissions"}, {"id", place->streaming}, {"kind", "channel"},
+            {"roleId", QString::number(synapsys::model::kEveryoneRoleId)}, {"allow", "0"},
+            {"deny", QString::number(synapsys::model::Speak)} } }, &f));
+        QVERIFY(awaitLiveKitCall("UpdateParticipant", "u" + idA_, 8000));
+        const QJsonObject permission = liveKit_.callsOf("UpdateParticipant", "u" + idA_).first().body.value("permission").toObject();
+        QVERIFY(!permission.value("canPublish").toBool());
+        QVERIFY(permission.value("canSubscribe").toBool());
+
+        a.send(MAGIC_CALL_LEAVE, {});
+        QVERIFY(a.await(MAGIC_CALL_LEAVE_RESPONSE, &f));
+    }
+
+    void moderatorsMuteDeafenAndDisconnectBelowThem() {
+        REQUIRE_SERVER();
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+        using namespace synapsys::model;
+
+        ProtocolClient owner, a, b;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        QVERIFY(login(a, userA_, passA_, &f));
+        QVERIFY(login(b, userB_, passB_, &f));
+        const auto place = makeCallPlace(owner, "moderation");
+        QVERIFY(place);
+        for (ProtocolClient* c : { &a, &b }) { c->collect(400); c->forget(); }
+
+        QVERIFY(!joinCall(a, place->voice, idA_).contains("error"));
+        QVERIFY(!joinCall(b, place->voice, idB_).contains("error"));
+
+        auto moderate = [&f](ProtocolClient& c, const QString& channel, const QString& target, const QString& action) {
+            c.send(MAGIC_CALL_MODERATE, { {"channelId", channel}, {"userId", target}, {"action", action} });
+            if (!c.await(MAGIC_CALL_MODERATE_RESPONSE, &f)) return QStringLiteral("no answer");
+            return f.payload.contains("error") ? f.payload.value("error").toString() : f.payload.value("status").toString();
+        };
+
+        // Without Mute Members, nothing; nor oneself, nor an unknown action.
+        QCOMPARE(moderate(b, place->voice, idA_, "mute"), QStringLiteral("FORBIDDEN"));
+        QCOMPARE(moderate(owner, place->voice, ownerId_, "mute"), QStringLiteral("CANNOT_TARGET_SELF"));
+        QCOMPARE(moderate(owner, place->voice, idA_, "silence"), QStringLiteral("INVALID_FORMAT"));
+
+        // A role that may mute still cannot reach the owner above it.
+        const QString role = makeRole(owner, "Call moderators", MuteMembers);
+        QVERIFY(!role.isEmpty());
+        QVERIFY(changeRole(idB_, "Call moderators", true));
+        b.collect(400); b.forget();
+        QCOMPARE(moderate(b, place->voice, ownerId_, "mute"), QStringLiteral("INSUFFICIENT_RANK"));
+
+        // The owner mutes a: LiveKit stops a's microphone, everyone sees it, and it holds for later tickets.
+        liveKit_.forget();
+        a.forget();
+        QCOMPARE(moderate(owner, place->voice, idA_, "mute"), QStringLiteral("success"));
+        QVERIFY(awaitLiveKitCall("UpdateParticipant", "u" + idA_));
+        QVERIFY(!liveKit_.callsOf("UpdateParticipant", "u" + idA_).first().body.value("permission").toObject().value("canPublish").toBool());
+        bool shown = false;
+        for (const Frame& update : a.collect(800)) {
+            if (update.magic != MAGIC_CALL_UPDATE) continue;
+            for (const QJsonValue& m : update.payload.value("members").toArray())
+                if (m.toObject().value("id").toString() == idA_) shown = shown || m.toObject().value("serverMuted").toBool();
+        }
+        QVERIFY(shown);
+        QVERIFY(!FakeLiveKit::verified(callTicket(a, place->streaming).value("token").toString())
+                     .value("video").toObject().value("canPublish").toBool());
+
+        // Deafened: nothing to hear either.
+        QCOMPARE(moderate(owner, place->voice, idA_, "deafen"), QStringLiteral("success"));
+        QVERIFY(!FakeLiveKit::verified(callTicket(a, place->streaming).value("token").toString())
+                     .value("video").toObject().value("canSubscribe").toBool());
+
+        // Lifted, both, from anywhere; asking again changes nothing.
+        QCOMPARE(moderate(owner, place->streaming, idA_, "unmute"), QStringLiteral("success"));
+        QCOMPARE(moderate(owner, place->streaming, idA_, "undeafen"), QStringLiteral("success"));
+        QCOMPARE(moderate(owner, place->streaming, idA_, "undeafen"), QStringLiteral("success"));
+        const QJsonObject video = FakeLiveKit::verified(callTicket(a, place->streaming).value("token").toString()).value("video").toObject();
+        QVERIFY(video.value("canPublish").toBool() && video.value("canSubscribe").toBool());
+
+        // Disconnecting needs Move Members, and ends the call for them.
+        QCOMPARE(moderate(b, place->voice, idA_, "disconnect"), QStringLiteral("FORBIDDEN"));
+        a.forget();
+        QCOMPARE(moderate(owner, place->voice, idA_, "disconnect"), QStringLiteral("success"));
+        QVERIFY(a.await(MAGIC_CALL_ENDED, &f));
+        QCOMPARE(f.payload.value("reason").toString(), QStringLiteral("disconnected"));
+        QCOMPARE(moderate(owner, place->voice, idA_, "disconnect"), QStringLiteral("NOT_IN_CALL"));
+
+        // Each change is in the audit log, against the member.
+        for (const char* action : { "member.call_mute", "member.call_deafen", "member.call_unmute", "member.call_undeafen",
+                                    "member.call_disconnect" }) {
+            QVERIFY(auditPage(owner, { {"action", action} }, &f));
+            const QList<QJsonObject> entries = aboutTarget(f, idA_);
+            QVERIFY2(!entries.isEmpty(), action);
+        }
+        QVERIFY(auditPage(owner, { {"action", "member.call_disconnect"} }, &f));
+        QCOMPARE(aboutTarget(f, idA_).first().value("details").toObject().value("inChannel").toObject().value("name").toString(),
+                 QStringLiteral("talk"));
+        // Asked twice, recorded once.
+        QVERIFY(auditPage(owner, { {"action", "member.call_undeafen"} }, &f));
+        QCOMPARE(aboutTarget(f, idA_).size(), 1);
+
+        b.send(MAGIC_CALL_LEAVE, {});
+        QVERIFY(b.await(MAGIC_CALL_LEAVE_RESPONSE, &f));
+        dropRoles(owner, { role });
     }
 
     void mediaItemsFillAGalleryByKindAndTakeTheirCommentsWithThem() {

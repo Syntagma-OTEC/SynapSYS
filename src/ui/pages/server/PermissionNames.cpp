@@ -39,6 +39,18 @@ QString synapsys::ui::permissionLabel(Permission p) {
         case ManageMedia: return QCoreApplication::translate("RolesSection", "label.permissionManageMedia");
         case CreateEvents: return QCoreApplication::translate("RolesSection", "label.permissionCreateEvents");
         case ManageEvents: return QCoreApplication::translate("RolesSection", "label.permissionManageEvents");
+        case Connect: return QCoreApplication::translate("RolesSection", "label.permissionConnect");
+        case Speak: return QCoreApplication::translate("RolesSection", "label.permissionSpeak");
+        case UseVoiceActivity: return QCoreApplication::translate("RolesSection", "label.permissionUseVoiceActivity");
+        case Whisper: return QCoreApplication::translate("RolesSection", "label.permissionWhisper");
+        case Broadcast: return QCoreApplication::translate("RolesSection", "label.permissionBroadcast");
+        case PrioritySpeaker: return QCoreApplication::translate("RolesSection", "label.permissionPrioritySpeaker");
+        case CreateRooms: return QCoreApplication::translate("RolesSection", "label.permissionCreateRooms");
+        case MoveMembers: return QCoreApplication::translate("RolesSection", "label.permissionMoveMembers");
+        case MuteMembers: return QCoreApplication::translate("RolesSection", "label.permissionMuteMembers");
+        case DeafenMembers: return QCoreApplication::translate("RolesSection", "label.permissionDeafenMembers");
+        case ShareScreen: return QCoreApplication::translate("RolesSection", "label.permissionShareScreen");
+        case Camera: return QCoreApplication::translate("RolesSection", "label.permissionCamera");
     }
     return QString();
 }
@@ -76,6 +88,18 @@ QString synapsys::ui::permissionHint(Permission p) {
         case ManageMedia: return QCoreApplication::translate("RolesSection", "tooltip.permissionManageMedia");
         case CreateEvents: return QCoreApplication::translate("RolesSection", "tooltip.permissionCreateEvents");
         case ManageEvents: return QCoreApplication::translate("RolesSection", "tooltip.permissionManageEvents");
+        case Connect: return QCoreApplication::translate("RolesSection", "tooltip.permissionConnect");
+        case Speak: return QCoreApplication::translate("RolesSection", "tooltip.permissionSpeak");
+        case UseVoiceActivity: return QCoreApplication::translate("RolesSection", "tooltip.permissionUseVoiceActivity");
+        case Whisper: return QCoreApplication::translate("RolesSection", "tooltip.permissionWhisper");
+        case Broadcast: return QCoreApplication::translate("RolesSection", "tooltip.permissionBroadcast");
+        case PrioritySpeaker: return QCoreApplication::translate("RolesSection", "tooltip.permissionPrioritySpeaker");
+        case CreateRooms: return QCoreApplication::translate("RolesSection", "tooltip.permissionCreateRooms");
+        case MoveMembers: return QCoreApplication::translate("RolesSection", "tooltip.permissionMoveMembers");
+        case MuteMembers: return QCoreApplication::translate("RolesSection", "tooltip.permissionMuteMembers");
+        case DeafenMembers: return QCoreApplication::translate("RolesSection", "tooltip.permissionDeafenMembers");
+        case ShareScreen: return QCoreApplication::translate("RolesSection", "tooltip.permissionShareScreen");
+        case Camera: return QCoreApplication::translate("RolesSection", "tooltip.permissionCamera");
     }
     return QString();
 }

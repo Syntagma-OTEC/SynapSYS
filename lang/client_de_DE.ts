@@ -2262,6 +2262,22 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
             <source>messageBox.nothingToRemove.error</source>
             <translation>Es gibt keine zusätzliche Anmeldung zum Entfernen.</translation>
         </message>
+        <message>
+            <source>messageBox.voiceUnavailable.error</source>
+            <translation>Sprache ist auf diesem Server gerade nicht verfügbar.</translation>
+        </message>
+        <message>
+            <source>messageBox.callFull.error</source>
+            <translation>Dieses Gespräch ist voll.</translation>
+        </message>
+        <message>
+            <source>messageBox.noTicket.error</source>
+            <translation>Das Beitreten hat zu lange gedauert. Versuch es noch einmal.</translation>
+        </message>
+        <message>
+            <source>messageBox.notInCall.error</source>
+            <translation>Du bist nicht in diesem Gespräch.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -4081,6 +4097,110 @@ In deiner E-Mail-App öffnen?</translation>
             <source>tooltip.permissionManageReflexes</source>
             <translation>Die Reflexe des Servers erstellen, ändern und ein- oder ausschalten. Ein Reflex handelt mit den Berechtigungen dessen, der ihn zuletzt gespeichert hat.</translation>
         </message>
+        <message>
+            <source>label.permissionConnect</source>
+            <translation>Verbinden</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionConnect</source>
+            <translation>Sprach- und Streamingkanälen beitreten: zuhören und Streams ansehen.</translation>
+        </message>
+        <message>
+            <source>label.permissionSpeak</source>
+            <translation>Sprechen</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionSpeak</source>
+            <translation>In Sprach- und Streamingkanälen sprechen.</translation>
+        </message>
+        <message>
+            <source>label.permissionUseVoiceActivity</source>
+            <translation>Sprachaktivierung verwenden</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionUseVoiceActivity</source>
+            <translation>Sprechen, ohne eine Taste zu halten. Ohne diese Berechtigung nur Push-to-Talk.</translation>
+        </message>
+        <message>
+            <source>label.permissionWhisper</source>
+            <translation>Flüstern</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionWhisper</source>
+            <translation>Mit einer Person oder einem Raum desselben Sprachkanals sprechen, ohne dass andere es hören.</translation>
+        </message>
+        <message>
+            <source>label.permissionBroadcast</source>
+            <translation>Rundruf</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionBroadcast</source>
+            <translation>Zu allen Räumen eines Sprachkanals zugleich sprechen.</translation>
+        </message>
+        <message>
+            <source>label.permissionPrioritySpeaker</source>
+            <translation>Vorrangsprecher</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionPrioritySpeaker</source>
+            <translation>Den Rest des eigenen Raums beim Sprechen leiser stellen.</translation>
+        </message>
+        <message>
+            <source>label.permissionCreateRooms</source>
+            <translation>Räume erstellen</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionCreateRooms</source>
+            <translation>Einem Sprachkanal vorübergehende Räume hinzufügen.</translation>
+        </message>
+        <message>
+            <source>label.permissionMoveMembers</source>
+            <translation>Mitglieder verschieben</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionMoveMembers</source>
+            <translation>Mitglieder unterhalb des eigenen Rangs zwischen Räumen verschieben oder aus einem Gespräch nehmen.</translation>
+        </message>
+        <message>
+            <source>label.permissionMuteMembers</source>
+            <translation>Mitglieder stummschalten</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionMuteMembers</source>
+            <translation>Mitglieder unterhalb des eigenen Rangs für alle und in jedem Gespräch stummschalten. Beendet auch ihre Streams.</translation>
+        </message>
+        <message>
+            <source>label.permissionDeafenMembers</source>
+            <translation>Mitglieder taubschalten</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionDeafenMembers</source>
+            <translation>Mitglieder unterhalb des eigenen Rangs in Gesprächen nichts mehr hören lassen.</translation>
+        </message>
+        <message>
+            <source>label.permissionShareScreen</source>
+            <translation>Bildschirm teilen</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionShareScreen</source>
+            <translation>In einem Streamingkanal einen Bildschirm oder ein Fenster zeigen.</translation>
+        </message>
+        <message>
+            <source>label.permissionCamera</source>
+            <translation>Kamera</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionCamera</source>
+            <translation>In einem Streamingkanal die eigene Kamera zeigen.</translation>
+        </message>
+        <message>
+            <source>label.callPermissions</source>
+            <translation>Sprach- und Streamingberechtigungen</translation>
+        </message>
+        <message>
+            <source>label.callPermissionsNote</source>
+            <translation>Beitreten, Sprechen und Zeigen in Gesprächen; Kanäle können sie überschreiben</translation>
+        </message>
     </context>
     <context>
         <name>InvitesSection</name>
@@ -5529,6 +5649,26 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>audit.reflex.run_now</source>
             <translation>%1 hat den Reflex %2 sofort laufen lassen</translation>
+        </message>
+        <message>
+            <source>audit.member.call_mute</source>
+            <translation>%1 hat %2 in Gesprächen stummgeschaltet</translation>
+        </message>
+        <message>
+            <source>audit.member.call_unmute</source>
+            <translation>%1 hat die Stummschaltung von %2 aufgehoben</translation>
+        </message>
+        <message>
+            <source>audit.member.call_deafen</source>
+            <translation>%1 hat %2 in Gesprächen taubgeschaltet</translation>
+        </message>
+        <message>
+            <source>audit.member.call_undeafen</source>
+            <translation>%1 hat die Taubschaltung von %2 aufgehoben</translation>
+        </message>
+        <message>
+            <source>audit.member.call_disconnect</source>
+            <translation>%1 hat %2 aus einem Gespräch genommen</translation>
         </message>
     </context>
     <context>
@@ -9489,6 +9629,10 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>label.contentPermissions</source>
             <translation>INHALTE</translation>
+        </message>
+        <message>
+            <source>label.callPermissions</source>
+            <translation>SPRACHE UND STREAMING</translation>
         </message>
     </context>
     <context>
