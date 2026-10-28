@@ -1509,6 +1509,8 @@ QPushButton[class="sidebarTab"]:checked {
 }
 
 QWidget#selfPanel,
+QWidget#voiceConnected,
+QWidget#voiceRooms,
 QWidget#serverHeader,
 QWidget#sidebarSwitch,
 QWidget#chatControls,
@@ -1520,6 +1522,29 @@ QWidget#threadPanelHeader {
     background-color: @bg-panel@;
     border: 1px solid @border@;
     border-radius: 8px;
+}
+
+/* A voice channel's rooms list scrolls on the panel itself; its header lies on it too. */
+QWidget#voiceRoomsHeader,
+QWidget#voiceMeterRow,
+QWidget#voiceMenuHeader,
+QWidget#voiceMenuVolume,
+QWidget#voiceMenuVolume QLabel,
+QScrollArea#voiceRoomsScroll,
+QScrollArea#voiceRoomsScroll > QWidget > QWidget {
+    background: transparent;
+    border: none;
+}
+
+/* Leave, in the connected panel: a quiet red square that fills on hover. */
+QToolButton#voiceLeave {
+    background-color: @chip-danger-surface@;
+    border: none;
+    border-radius: 6px;
+}
+
+QToolButton#voiceLeave:hover {
+    background-color: @chip-danger-border@;
 }
 
 /* The inbox: its cards are drawn on the panel itself, on both its pages. */

@@ -23,6 +23,7 @@
 #include "src/ui/components/elements/NoticeBar/NoticeBar.h"
 #include "src/ui/pages/ServerSettingsPage.h"
 #include "src/ui/pages/UserSettingsPage.h"
+#include "src/ui/pages/VoiceSection.h"
 #include "src/ui/components/models/UiMessageModel.h"
 #include "src/ui/components/elements/Markdown/MessageDocument.h"
 #include "src/utils/AttachmentFiles.h"
@@ -577,6 +578,17 @@ void AppController::connectSignals() {
     mediaController_->connectSignals();
     connect(messageController, &MessageController::attachmentLimitReceived, mediaController_, &MediaController::setMaxFileBytes);
 
+    // Calls in voice channels, and how they are shown.
+    voiceController_ = new synapsys::controller::VoiceController(messageController, socketManager, session_, prompts_, this);
+    voiceController_->connectSignals();
+    voiceViewController_ = new synapsys::controller::VoiceViewController(voiceController_, uiController->chatPage(), ui->channelTree,
+                                                                         uiController->getChannelModel(),
+                                                                         uiController->getUsersTreeModel(), session_, this);
+    voiceViewController_->connectSignals();
+    connect(voiceViewController_, &synapsys::controller::VoiceViewController::profileRequested, uiController, &UiController::showMemberCard);
+    connect(voiceViewController_, &synapsys::controller::VoiceViewController::messageRequested, uiController, &UiController::requestStartDm);
+    connect(voiceViewController_, &synapsys::controller::VoiceViewController::openChannelRequested, this, &AppController::openChannel);
+
     calendarController_ = new CalendarController(uiController->chatPage(), uiController, messageController, socketManager, session_,
                                                  notificationController_, prompts_, this);
     calendarController_->connectSignals();
@@ -715,6 +727,7 @@ void AppController::onChangeProfileTriggered() {
     // would show the profile as it was then.
     auto* page = new UserSettingsPage(session_->user(), *socketManager, session_,
                                       uiController->getThemeManager(), uiController->getTranslationManager());
+    page->voice()->attach(voiceController_->engine(), [this] { voiceController_->reloadSettings(); });
 
     connect(page, &UserSettingsPage::passwordChangeSubmitted,
             dmIdentityController_, &DmIdentityController::onPasswordChangeSubmitted);

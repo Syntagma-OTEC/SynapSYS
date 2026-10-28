@@ -12,6 +12,8 @@
 #include "src/ui/components/elements/Inbox/InboxPanel.h"
 #include "src/ui/components/elements/Sidebar/PanelButton.h"
 #include "src/ui/components/elements/Sidebar/SelfPanel.h"
+#include "src/ui/components/elements/Voice/VoiceConnectedPanel.h"
+#include "src/ui/components/elements/Voice/VoiceRoomsPanel.h"
 #include "src/ui/components/elements/Sidebar/ServerHeader.h"
 #include "src/ui/components/elements/Sidebar/SidebarSwitch.h"
 #include "src/ui/components/elements/Threads/ThreadPanel.h"
@@ -60,6 +62,10 @@ void ChatPage::buildMiddle() {
     auto* messages = new QVBoxLayout(messagesPage_);
     messages->setContentsMargins(0, 0, 0, 0);
     messages->setSpacing(middle->spacing());
+    // A voice channel's rooms come first, over its chat.
+    voiceRooms_ = new VoiceRoomsPanel(messagesPage_);
+    voiceRooms_->hide();
+    messages->addWidget(voiceRooms_);
     for (QWidget* w : std::initializer_list<QWidget*>{ ui_->listMessages, ui_->lblTypingIndicator, ui_->inputMessage }) {
         middle->removeWidget(w);
         messages->addWidget(w, w == ui_->listMessages ? 1 : 0);
@@ -108,6 +114,7 @@ void ChatPage::showMessages() {
     // A conversation, or nothing open: the composer is there again, or its notice.
     composerWanted_ = true;
     refreshComposer();
+    voiceRooms_->hide();
     middlePages_->setCurrentWidget(messagesPage_);
 }
 
@@ -156,6 +163,7 @@ void ChatPage::showChannelView(synapsys::model::ChannelType type) {
 
     if (synapsys::model::holdsMessages(type)) {
         showMessages();
+        voiceRooms_->setVisible(type == ChannelType::Voice);
         if (type == ChannelType::Announcements) {
             composerWanted_ = false;
             refreshComposer();
@@ -384,9 +392,11 @@ void ChatPage::buildSidebar() {
     sidebarPages_->addWidget(ui_->dmConversationsView);
 
     selfPanel_ = new SelfPanel(this);
+    voiceConnected_ = new VoiceConnectedPanel(this);
+    voiceConnected_->hide();
 
     // As wide as the column, which has the width; none of them asks for one of its own.
-    for (QWidget* w : std::initializer_list<QWidget*>{ serverHeader_, sidebarSwitch_, sidebarPages_, selfPanel_, channelsPage_,
+    for (QWidget* w : std::initializer_list<QWidget*>{ serverHeader_, sidebarSwitch_, sidebarPages_, voiceConnected_, selfPanel_, channelsPage_,
                                                        favouritesTree_, ui_->channelTree, ui_->dmConversationsView }) {
         w->setMaximumWidth(QWIDGETSIZE_MAX);
         w->setSizePolicy(QSizePolicy::Ignored, w->sizePolicy().verticalPolicy());
@@ -398,6 +408,7 @@ void ChatPage::buildSidebar() {
     column->addWidget(serverHeader_);
     column->addWidget(sidebarSwitch_);
     column->addWidget(sidebarPages_, 1);
+    column->addWidget(voiceConnected_);
     column->addWidget(selfPanel_);
 
     connect(sidebarSwitch_, &SidebarSwitch::pageChanged, this, [this](SidebarSwitch::Page page) {

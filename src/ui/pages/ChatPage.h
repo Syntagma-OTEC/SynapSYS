@@ -32,6 +32,8 @@ class PanelButton;
 class QStackedWidget;
 class QToolButton;
 class SelfPanel;
+class VoiceConnectedPanel;
+class VoiceRoomsPanel;
 class ServerHeader;
 class ChannelTreeView;
 class SidebarSwitch;
@@ -85,6 +87,12 @@ public:
 
     /** @return The logged-in account, at the foot of the left column. */
     SelfPanel* selfPanel() const { return selfPanel_; }
+
+    /** @brief A voice channel's rooms, above its chat; shown only for a voice channel. */
+    VoiceRoomsPanel* voiceRooms() const { return voiceRooms_; }
+
+    /** @brief Above one's own panel while in a call. */
+    VoiceConnectedPanel* voiceConnected() const { return voiceConnected_; }
 
     /** @return The bar naming what the middle shows. */
     ChannelBar* channelBar() const { return channelBar_; }
@@ -276,6 +284,8 @@ private:
     QFrame* channelsPage_ = nullptr;
     ChannelTreeView* favouritesTree_ = nullptr;
     SelfPanel*      selfPanel_     = nullptr;
+    VoiceRoomsPanel*     voiceRooms_     = nullptr;
+    VoiceConnectedPanel* voiceConnected_ = nullptr;
     QWidget*        controls_      = nullptr;
     QHBoxLayout*    controlsRow_   = nullptr;
     QToolButton*    pinsButton_    = nullptr;

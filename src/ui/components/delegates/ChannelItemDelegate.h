@@ -15,8 +15,12 @@
 #include <QHash>
 #include <QPixmap>
 #include <QStyledItemDelegate>
+#include <QVector>
+
+#include <functional>
 
 class QTreeView;
+struct VoiceFace;
 
 /**
  * @class ChannelItemDelegate
@@ -68,6 +72,18 @@ public:
      */
     void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override;
 
+
+    /** @brief Who is in a voice channel's call, by its id, each with their 20 px face drawn; empty for nobody. */
+    using CallFaces = std::function<QVector<VoiceFace>(quint64 channelId)>;
+
+    /**
+     * @brief Where the faces under a voice channel come from (board Sidebar: a stack and "9 in voice").
+     *
+     * A channel with people in its call is that much taller; the view is told
+     * to lay out again when the calls change.
+     */
+    void setCallFaces(CallFaces faces) { callFaces_ = std::move(faces); }
+
 protected:
     void initStyleOption(QStyleOptionViewItem* option, const QModelIndex& index) const override;
 
@@ -84,7 +100,10 @@ private:
     /** @return A channel's spine as its row was last drawn, or worked out from a thread's option. */
     Spine spineOf(const QModelIndex& channel, const QStyleOptionViewItem& threadOption) const;
 
-    /** @brief A category's row is shorter than a channel's, its name centred in it. */
+    /**
+     * @brief A category's row is shorter than a channel's, its name centred in it; a voice
+     *        channel with people in its call is taller, by the row of their faces.
+     */
     QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const override;
 
     /**
@@ -102,4 +121,13 @@ private:
 
     /** @brief Each channel's spine as last drawn, by its id, for its threads' line to meet it. */
     mutable QHash<QString, Spine> spines_;
+
+    /** @brief See setCallFaces(). */
+    CallFaces callFaces_;
+
+    /** @return The faces under @p index's row; none for anything but a voice channel. */
+    QVector<VoiceFace> facesOf(const QModelIndex& index) const;
+
+    /** @brief The faces and "N in voice" under a voice channel, in @p rect. */
+    void paintFaces(QPainter* painter, const QRect& rect, const QVector<VoiceFace>& faces) const;
 };

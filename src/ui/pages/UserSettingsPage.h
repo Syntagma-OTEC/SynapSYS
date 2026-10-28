@@ -20,7 +20,7 @@
 #include "src/ui/components/elements/MemberCard/MemberCardView.h"
 #include "src/ui/pages/SettingsPage.h"
 
-namespace synapsys::ui { class NotificationsSection; class PrivacySection; class SaveBar; class SettingsCard; class SettingsRow; }
+namespace synapsys::ui { class VoiceSection; class NotificationsSection; class PrivacySection; class SaveBar; class SettingsCard; class SettingsRow; }
 class ToggleSwitch;
 
 namespace synapsys::session { class ClientSession; }
@@ -64,6 +64,9 @@ public:
 
     /** @brief The Notifications page, for the names its muted list shows. */
     synapsys::ui::NotificationsSection* notifications() const { return notifications_; }
+
+    /** @brief Voice and video, for the call engine to be attached to. */
+    synapsys::ui::VoiceSection* voice() const { return voice_; }
 
     /** @return The key the page is opened under, so it is brought forward rather than opened twice. */
     static QString pageKey() { return QStringLiteral("userSettings"); }
@@ -394,6 +397,8 @@ private:
     QWidget*   chatContent_       = nullptr;
     synapsys::ui::NotificationsSection* notifications_ = nullptr;
     int notificationsSection_ = -1;
+    synapsys::ui::VoiceSection* voice_ = nullptr;
+    int voiceSection_ = -1;
 
     synapsys::ui::SettingsCard* wallpaperGroup_ = nullptr;
     QPushButton* wallpaperChoose_ = nullptr;

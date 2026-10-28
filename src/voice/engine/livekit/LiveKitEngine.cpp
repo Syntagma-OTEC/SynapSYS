@@ -1,0 +1,545 @@
+#include "LiveKitEngine.h"
+
+#include "AudioPath.h"
+
+#include <livekit/livekit.h>
+
+#include <QDebug>
+#include <QRandomGenerator>
+#include <QTimer>
+
+#include <chrono>
+#include <mutex>
+#include <variant>
+
+namespace synapsys::voice {
+
+bool VoiceEngine::available() {
+    return true;
+}
+
+std::unique_ptr<VoiceEngine> VoiceEngine::create(QObject* parent) {
+    return std::make_unique<lk::LiveKitEngine>(parent);
+}
+
+}
+
+namespace synapsys::voice::lk {
+
+namespace {
+    /** @brief The highest key index LiveKit's key ring holds. */
+    constexpr int kMaxKeyIndex = 15;
+
+    /** @brief What a call's key is long. */
+    constexpr int kKeyBytes = 32;
+
+    /** @brief Voice's ceiling, in bits per second, until the channel's own setting (14d). */
+    constexpr std::uint64_t kVoiceBitrate = 96'000;
+
+    constexpr int kRoundTripEveryMs = 3000;
+
+    /** @return The account behind a LiveKit identity, "u" and digits; 0 for anything else. */
+    quint64 userOf(const std::string& identity) {
+        if (identity.size() < 2 || identity.size() > 21 || identity[0] != 'u') return 0;
+        for (std::size_t i = 1; i < identity.size(); ++i)
+            if (identity[i] < '0' || identity[i] > '9') return 0;
+
+        bool ok = false;
+        const quint64 id = QString::fromStdString(identity.substr(1)).toULongLong(&ok);
+        return ok ? id : 0;
+    }
+
+    QString reasonText(livekit::DisconnectReason reason) {
+        using R = livekit::DisconnectReason;
+        switch (reason) {
+            case R::ClientInitiated:    return QStringLiteral("left");
+            case R::DuplicateIdentity:  return QStringLiteral("elsewhere");
+            case R::ParticipantRemoved: return QStringLiteral("removed");
+            case R::ServerShutdown:
+            case R::RoomDeleted:
+            case R::RoomClosed:         return QStringLiteral("closed");
+            default:                    return QStringLiteral("lost");
+        }
+    }
+
+    std::vector<std::uint8_t> bytesOf(const QByteArray& a) {
+        return std::vector<std::uint8_t>(a.begin(), a.end());
+    }
+
+    /** @brief The SDK is set up once for the process, while any engine lives, and taken down after the last. */
+    std::mutex sdkMutex;
+    int sdkUsers = 0;
+
+    void holdSdk() {
+        std::lock_guard<std::mutex> lock(sdkMutex);
+        if (sdkUsers++ == 0) livekit::initialize(livekit::LogLevel::Warn);
+    }
+
+    void releaseSdk() {
+        std::lock_guard<std::mutex> lock(sdkMutex);
+        if (--sdkUsers == 0) livekit::shutdown();
+    }
+}
+
+// --- SDK threads to the GUI thread --------------------------------------------
+
+/**
+ * @brief Copies what an SDK event carries and replays it on the GUI thread.
+ *
+ * Never touches the engine's state here. If the engine is gone by the time
+ * the call is delivered, Qt drops it.
+ */
+class LiveKitEngine::Delegate final : public livekit::RoomDelegate {
+public:
+    explicit Delegate(LiveKitEngine* engine) : e_(engine) {}
+
+    void onTrackPublished(livekit::Room&, const livekit::TrackPublishedEvent& ev) override {
+        // SDK 1.12.2 reports the publication empty more often than not: who published is
+        // enough, their publications are looked up instead (LiveKitEngine::lookUp()).
+        if (!ev.participant) return;
+        post([identity = ev.participant->identity()](LiveKitEngine* e) { e->lookUp(identity); });
+    }
+
+    void onTrackUnpublished(livekit::Room&, const livekit::TrackUnpublishedEvent& ev) override {
+        if (!ev.publication) return;
+        post([sid = QString::fromStdString(ev.publication->sid())](LiveKitEngine* e) { e->onUnpublished(sid); });
+    }
+
+    void onTrackSubscribed(livekit::Room&, const livekit::TrackSubscribedEvent& ev) override {
+        if (!ev.publication || !ev.participant) return;
+        post([sid = QString::fromStdString(ev.publication->sid()), user = userOf(ev.participant->identity()),
+              track = ev.track](LiveKitEngine* e) { e->onSubscribed(sid, user, track); });
+    }
+
+    void onTrackUnsubscribed(livekit::Room&, const livekit::TrackUnsubscribedEvent& ev) override {
+        if (!ev.publication) return;
+        post([sid = QString::fromStdString(ev.publication->sid())](LiveKitEngine* e) { e->onUnsubscribed(sid); });
+    }
+
+    void onActiveSpeakersChanged(livekit::Room&, const livekit::ActiveSpeakersChangedEvent& ev) override {
+        QStringList ids;
+        for (const livekit::Participant* p : ev.speakers)
+            if (p) ids.append(QString::fromStdString(p->identity()));
+        post([ids](LiveKitEngine* e) { e->onSpeakers(ids); });
+    }
+
+    void onReconnecting(livekit::Room&, const livekit::ReconnectingEvent&) override {
+        post([](LiveKitEngine* e) { if (e->state_ == State::Connected) e->setState(State::Reconnecting); });
+    }
+
+    void onReconnected(livekit::Room&, const livekit::ReconnectedEvent&) override {
+        post([](LiveKitEngine* e) { if (e->state_ == State::Reconnecting) e->setState(State::Connected); });
+    }
+
+    void onDisconnected(livekit::Room&, const livekit::DisconnectedEvent& ev) override {
+        post([reason = reasonText(ev.reason)](LiveKitEngine* e) { e->onDisconnected(reason); });
+    }
+
+    void onE2eeStateChanged(livekit::Room&, const livekit::E2eeStateChangedEvent& ev) override {
+        if (ev.state != livekit::EncryptionState::DecryptionFailed && ev.state != livekit::EncryptionState::MissingKey) return;
+        const quint64 user = ev.participant ? userOf(ev.participant->identity()) : 0;
+        if (user != 0) post([user](LiveKitEngine* e) { emit e->decryptionFailed(user); });
+    }
+
+private:
+    template <typename F>
+    void post(F f) {
+        LiveKitEngine* e = e_;
+        QMetaObject::invokeMethod(e, [e, f = std::move(f)]() mutable { f(e); }, Qt::QueuedConnection);
+    }
+
+    LiveKitEngine* e_;
+};
+
+// --- The engine ---------------------------------------------------------------
+
+LiveKitEngine::LiveKitEngine(QObject* parent) : VoiceEngine(parent) {
+    holdSdk();
+    audio_ = new AudioPath(this);
+
+    sdk_.setMaxThreadCount(1);  // SDK calls stay in order.
+    sdk_.setExpiryTimeout(-1);
+
+    connect(audio_, &AudioPath::level, this, &VoiceEngine::inputLevel);
+    connect(audio_, &AudioPath::speaking, this, &VoiceEngine::localSpeaking);
+
+    roundTripTimer_ = new QTimer(this);
+    roundTripTimer_->setInterval(kRoundTripEveryMs);
+    connect(roundTripTimer_, &QTimer::timeout, this, &LiveKitEngine::pollRoundTrip);
+}
+
+LiveKitEngine::~LiveKitEngine() {
+    roundTripTimer_->stop();
+    sdk_.waitForDone();
+    audio_->clearRemote();
+    if (room_) {
+        try {
+            room_->disconnect();
+        } catch (const std::exception&) {
+        }
+    }
+    room_.reset();
+    micTrack_.reset();
+    audio_->shutdown();
+    delete audio_;
+    audio_ = nullptr;
+    releaseSdk();
+}
+
+void LiveKitEngine::setState(State state) {
+    if (state == state_) return;
+    state_ = state;
+    emit stateChanged(state);
+}
+
+void LiveKitEngine::connectTo(const QString& url, const QString& token) {
+    if (room_) return;
+    setState(State::Connecting);
+
+    delegate_ = std::make_unique<Delegate>(this);
+    room_ = std::make_unique<livekit::Room>();
+    room_->setDelegate(delegate_.get());
+
+    livekit::RoomOptions options;
+    options.auto_subscribe = false;
+    options.dynacast = false;
+    options.adaptive_stream = false;
+    options.join_retries = 2;
+    options.connect_timeout = std::chrono::milliseconds(10'000);
+
+    // Encrypted from the first frame, under a key nobody else has until the
+    // server's arrives: the microphone waits for it anyway (setKey()).
+    livekit::E2EEOptions e2ee;
+    std::vector<std::uint8_t> placeholder(kKeyBytes);
+    QRandomGenerator::system()->generate(placeholder.begin(), placeholder.end());
+    e2ee.key_provider_options.shared_key = placeholder;
+    e2ee.key_provider_options.failure_tolerance = 10;  // The default never reports a failure.
+    e2ee.encryption_type = livekit::EncryptionType::GCM;
+    options.encryption = e2ee;
+
+    livekit::Room* room = room_.get();
+    sdk_.start([this, room, url = url.toStdString(), token = token.toStdString(), options] {
+        bool ok = false;
+        QString error;
+        QList<QPair<QString, Remote>> present;
+        try {
+            ok = room->connect(url, token, options);
+        } catch (const std::exception& e) {
+            qWarning() << "Voice: connect failed:" << e.what();
+        }
+
+        // What was published before this device came: it gets no events of its own.
+        if (ok) {
+            for (const auto& weak : room->remoteParticipants()) {
+                const auto p = weak.lock();
+                if (!p) continue;
+                for (const auto& [sid, pub] : p->trackPublications()) {
+                    if (!pub) continue;
+                    Remote r;
+                    r.userId = userOf(p->identity());
+                    r.audio = pub->kind() == livekit::TrackKind::KIND_AUDIO;
+                    r.publication = pub;
+                    present.append({ QString::fromStdString(sid), r });
+                }
+            }
+        } else {
+            error = QStringLiteral("connect");
+        }
+
+        QMetaObject::invokeMethod(this, [this, ok, error, present] { onConnected(ok, error, present); }, Qt::QueuedConnection);
+    });
+}
+
+void LiveKitEngine::onConnected(bool ok, const QString& error, const QList<QPair<QString, Remote>>& present) {
+    if (!ok) {
+        finish(error, true);
+        return;
+    }
+
+    for (const auto& [sid, remote] : present) remotes_.insert(sid, remote);
+    for (auto it = remotes_.cbegin(); it != remotes_.cend(); ++it) applySubscription(it.key());
+
+    setState(State::Connected);
+    roundTripTimer_->start();
+    applySending();
+    emit connected();
+}
+
+void LiveKitEngine::setKey(const QByteArray& key, int index) {
+    if (!room_ || key.size() != kKeyBytes || index < 0 || index > kMaxKeyIndex) return;
+
+    // SDK 1.12.2 cannot move a cryptor to another key index (E2EEManager::frameCryptors() sends
+    // an empty request), so every track encrypts with index 0: each key replaces the one there.
+    // A change of key may cost the others a moment of sound until theirs arrives too.
+    livekit::Room* room = room_.get();
+    sdk_.start([room, bytes = bytesOf(key)] {
+        try {
+            const auto manager = room->e2eeManager().lock();
+            const auto provider = manager ? manager->keyProvider().lock() : nullptr;
+            if (provider) provider->setSharedKey(bytes, 0);
+        } catch (const std::exception& e) {
+            qWarning() << "Voice: setting the call's key failed:" << e.what();
+        }
+    });
+
+    if (!keyed_) {
+        keyed_ = true;
+        publishMic();
+    }
+}
+
+void LiveKitEngine::publishMic() {
+    if (!room_ || !keyed_ || !mayTalk_ || micTrack_ || state_ == State::Idle || state_ == State::Connecting) return;
+
+    micTrack_ = audio_->createMicTrack();
+    applyPermissions();
+
+    livekit::Room* room = room_.get();
+    sdk_.start([room, mic = micTrack_] {
+        try {
+            livekit::TrackPublishOptions publish;
+            publish.source = livekit::TrackSource::SOURCE_MICROPHONE;
+            publish.dtx = false;  // A steady packet rate whether anyone talks or not.
+            publish.red = true;
+            publish.audio_encoding = livekit::AudioEncodingOptions{ kVoiceBitrate };
+            if (const auto lp = room->localParticipant().lock()) lp->publishTrack(mic, publish);
+        } catch (const std::exception& e) {
+            qWarning() << "Voice: the microphone could not be published:" << e.what();
+        }
+    });
+    applySending();
+}
+
+void LiveKitEngine::applySending() {
+    const bool live = state_ != State::Idle && state_ != State::Connecting && keyed_ && mayTalk_ && micTrack_
+                      && !micMuted_ && !deafened_;
+    audio_->setSending(live);
+    audio_->setPlaying(room_ && state_ != State::Connecting && !deafened_);
+
+    if (!micTrack_ || live == micLive_) return;
+    micLive_ = live;
+    sdk_.start([mic = micTrack_, live] {
+        try {
+            live ? mic->unmute() : mic->mute();
+        } catch (const std::exception&) {
+        }
+    });
+}
+
+void LiveKitEngine::applyPermissions() {
+    if (!room_) return;
+
+    std::vector<livekit::ParticipantTrackPermission> allowed;
+    for (const quint64 id : std::as_const(peers_)) {
+        livekit::ParticipantTrackPermission p;
+        p.participant_identity = "u" + std::to_string(id);
+        p.allow_all = true;
+        allowed.push_back(p);
+    }
+
+    livekit::Room* room = room_.get();
+    sdk_.start([room, allowed] {
+        try {
+            if (const auto lp = room->localParticipant().lock()) lp->setTrackSubscriptionPermissions(false, allowed);
+        } catch (const std::exception& e) {
+            qWarning() << "Voice: setting who may hear failed:" << e.what();
+        }
+    });
+}
+
+void LiveKitEngine::applySubscription(const QString& sid) {
+    auto it = remotes_.find(sid);
+    if (it == remotes_.end() || !it->publication) return;
+
+    const bool want = it->audio && it->userId != 0 && peers_.contains(it->userId) && !deafened_;
+    if (want == it->subscribed) return;
+    it->subscribed = want;
+    if (!want) audio_->remoteUnsubscribed(sid);
+
+    sdk_.start([pub = it->publication, want] {
+        try {
+            pub->setSubscribed(want);
+        } catch (const std::exception&) {
+        }
+    });
+}
+
+void LiveKitEngine::lookUp(const std::string& identity) {
+    if (!room_ || userOf(identity) == 0) return;
+
+    livekit::Room* room = room_.get();
+    sdk_.start([this, room, identity] {
+        QList<QPair<QString, Remote>> found;
+        try {
+            if (const auto p = room->remoteParticipant(identity).lock()) {
+                for (const auto& [sid, pub] : p->trackPublications()) {
+                    if (!pub) continue;
+                    Remote r;
+                    r.userId = userOf(identity);
+                    r.audio = pub->kind() == livekit::TrackKind::KIND_AUDIO;
+                    r.publication = pub;
+                    found.append({ QString::fromStdString(sid), r });
+                }
+            }
+        } catch (const std::exception&) {
+        }
+        QMetaObject::invokeMethod(this, [this, found] {
+            for (const auto& [sid, remote] : found)
+                if (!remotes_.contains(sid)) onPublished(sid, remote);
+        }, Qt::QueuedConnection);
+    });
+}
+
+void LiveKitEngine::onPublished(const QString& sid, const Remote& remote) {
+    if (!room_) return;
+    Remote& r = remotes_[sid];
+    const bool subscribed = r.subscribed;
+    r = remote;
+    r.subscribed = subscribed;
+    applySubscription(sid);
+}
+
+void LiveKitEngine::onUnpublished(const QString& sid) {
+    remotes_.remove(sid);
+    audio_->remoteUnsubscribed(sid);
+}
+
+void LiveKitEngine::onSubscribed(const QString& sid, quint64 userId, const std::shared_ptr<livekit::Track>& track) {
+    const auto it = remotes_.find(sid);
+    if (!room_ || it == remotes_.end() || !it->subscribed || userId == 0 || userId != it->userId) return;
+    it->track = track;
+    if (it->audio) audio_->remoteSubscribed(userId, sid, track);
+}
+
+void LiveKitEngine::onUnsubscribed(const QString& sid) {
+    if (auto it = remotes_.find(sid); it != remotes_.end()) it->track.reset();
+    audio_->remoteUnsubscribed(sid);
+}
+
+void LiveKitEngine::onSpeakers(const QStringList& identities) {
+    QSet<quint64> talking;
+    for (const QString& identity : identities) {
+        const quint64 id = userOf(identity.toStdString());
+        if (id != 0 && peers_.contains(id)) talking.insert(id);
+    }
+    emit speakersChanged(talking);
+}
+
+void LiveKitEngine::disconnectFrom() {
+    if (!room_ || leaving_) return;
+    leaving_ = true;
+    roundTripTimer_->stop();
+
+    livekit::Room* room = room_.get();
+    sdk_.start([this, room] {
+        try {
+            room->disconnect();
+        } catch (const std::exception&) {
+        }
+        QMetaObject::invokeMethod(this, [this] { finish(QStringLiteral("left"), false); }, Qt::QueuedConnection);
+    });
+}
+
+void LiveKitEngine::onDisconnected(const QString& reason) {
+    if (!room_ || leaving_) return;
+    leaving_ = true;
+    finish(reason, false);
+}
+
+void LiveKitEngine::finish(const QString& reason, bool failedToJoin) {
+    sdk_.waitForDone();
+    roundTripTimer_->stop();
+    audio_->clearRemote();
+    audio_->setSending(false);
+    audio_->setPlaying(false);
+    if (micTrack_) audio_->dropMicTrack();
+    micTrack_.reset();
+    room_.reset();
+    delegate_.reset();
+    remotes_.clear();
+    keyed_ = false;
+    micLive_ = false;
+    leaving_ = false;
+    setState(State::Idle);
+
+    if (failedToJoin) emit failed(reason);
+    else emit disconnected(reason);
+}
+
+void LiveKitEngine::setOptions(const VoiceOptions& options) {
+    audio_->setOptions(options);
+}
+
+void LiveKitEngine::setMayTalk(bool mayTalk) {
+    mayTalk_ = mayTalk;
+    publishMic();
+    applySending();
+}
+
+void LiveKitEngine::setMicMuted(bool muted) {
+    micMuted_ = muted;
+    applySending();
+}
+
+void LiveKitEngine::setDeafened(bool deafened) {
+    deafened_ = deafened;
+    for (auto it = remotes_.cbegin(); it != remotes_.cend(); ++it) applySubscription(it.key());
+    applySending();
+}
+
+void LiveKitEngine::setPushToTalkHeld(bool held) {
+    audio_->setPushHeld(held);
+}
+
+void LiveKitEngine::setPeers(const QSet<quint64>& userIds) {
+    if (userIds == peers_) return;
+    peers_ = userIds;
+    for (auto it = remotes_.cbegin(); it != remotes_.cend(); ++it) applySubscription(it.key());
+    if (micTrack_) applyPermissions();
+}
+
+void LiveKitEngine::setPeerGain(quint64 userId, double gain) {
+    audio_->setGain(userId, gain);
+}
+
+void LiveKitEngine::setMicTest(bool on) {
+    audio_->setMicTest(on);
+}
+
+void LiveKitEngine::playTestSound() {
+    audio_->playTestSound();
+}
+
+QList<AudioDevice> LiveKitEngine::inputDevices() const {
+    return audio_->inputDevices();
+}
+
+QList<AudioDevice> LiveKitEngine::outputDevices() const {
+    return audio_->outputDevices();
+}
+
+void LiveKitEngine::pollRoundTrip() {
+    // Any track carries the connection's round trip: one's own microphone, else a voice heard.
+    std::shared_ptr<livekit::Track> track = micTrack_;
+    for (auto it = remotes_.cbegin(); !track && it != remotes_.cend(); ++it) track = it->track;
+    if (!track || sdk_.activeThreadCount() > 0) return;
+
+    sdk_.start([this, track] {
+        double seconds = -1;
+        try {
+            for (const livekit::RtcStats& s : track->getStats().get()) {
+                if (const auto* p = std::get_if<livekit::RtcCandidatePairStats>(&s.stats)) {
+                    const bool active = p->candidate_pair.nominated
+                                        && p->candidate_pair.state == livekit::IceCandidatePairState::Succeeded;
+                    // On the same machine a round trip measures 0: still an answer.
+                    if (active && p->candidate_pair.current_round_trip_time >= 0) seconds = p->candidate_pair.current_round_trip_time;
+                }
+            }
+        } catch (const std::exception&) {
+        }
+        if (seconds >= 0)
+            QMetaObject::invokeMethod(this, [this, ms = int(seconds * 1000.0 + 0.5)] { emit roundTrip(ms); }, Qt::QueuedConnection);
+    });
+}
+
+}

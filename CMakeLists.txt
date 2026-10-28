@@ -27,6 +27,14 @@ option(ENABLE_PACKAGING "Include CPack packaging rules" ON)
 # Release builds keep the client out of core files, which would hold its keys;
 # ON keeps them, for a build that is to be debugged from its crashes.
 option(SYNAPSYS_ALLOW_CORE_DUMPS "Let Release builds of the client write core dumps" OFF)
+# Voice and streaming calls through the LiveKit C++ SDK (cmake/LiveKitSdk.cmake).
+# Off with MinGW for now: the SDK's Windows release is built with MSVC.
+if(MINGW)
+    set(_synapsys_voice_default OFF)
+else()
+    set(_synapsys_voice_default ON)
+endif()
+option(SYNAPSYS_VOICE "Build voice and streaming calls (LiveKit C++ SDK)" ${_synapsys_voice_default})
 
 # ---------------------------------------------------------------------------
 # Compiler warnings & hardening
@@ -83,7 +91,27 @@ qt_standard_project_setup()
 # Sources
 # ---------------------------------------------------------------------------
 file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp")
+# The call engine is a library of its own: LiveKit's, or a stand-in that says
+# this build has no voice. Everything else reaches it through src/voice/VoiceEngine.h.
+list(FILTER SOURCES EXCLUDE REGEX "/src/voice/engine/")
+if(SYNAPSYS_VOICE)
+    include(LiveKitSdk)
+    file(GLOB VOICE_ENGINE_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/voice/engine/livekit/*.cpp"
+                                                     "${CMAKE_CURRENT_SOURCE_DIR}/src/voice/engine/livekit/*.h")
+else()
+    file(GLOB VOICE_ENGINE_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/voice/engine/stub/*.cpp")
+endif()
+list(APPEND VOICE_ENGINE_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/voice/engine/VoiceEngine.h")
+add_library(synapsys_voice_engine STATIC ${VOICE_ENGINE_SOURCES})
+set_target_properties(synapsys_voice_engine PROPERTIES AUTOMOC ON)
+target_include_directories(synapsys_voice_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(synapsys_voice_engine PUBLIC Qt6::Core Qt6::Multimedia)
+if(SYNAPSYS_VOICE)
+    target_link_libraries(synapsys_voice_engine PRIVATE LiveKit::livekit)
+    target_compile_definitions(synapsys_voice_engine PUBLIC SYNAPSYS_HAVE_VOICE=1)
+endif()
 file(GLOB_RECURSE HEADERS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/*.h")
+list(FILTER HEADERS EXCLUDE REGEX "/src/voice/engine/")
 file(GLOB_RECURSE FORMS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/*.ui")
 # Named, not globbed: a recursive glob from the source root also took in
 # tests/math.qrc, embedding the math font twice, and would take in any .qrc
@@ -138,7 +166,12 @@ target_link_libraries(SynapSYS_Client PRIVATE
         Qt6::MultimediaWidgets
         Sodium::sodium
         microtex
+        synapsys_voice_engine
 )
+if(SYNAPSYS_VOICE)
+    livekit_deploy_runtime(SynapSYS_Client)
+    livekit_install_runtime()
+endif()
 
 if(TARGET Qt6::DBus)
     target_link_libraries(SynapSYS_Client PRIVATE Qt6::DBus)

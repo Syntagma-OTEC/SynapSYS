@@ -29,6 +29,13 @@ public:
     /** @brief A count in a red pill over the glyph's top right; 0 for none. */
     void setBadge(int count);
 
+    /**
+     * @brief Another glyph, or the same in another colour at rest: a mute button that turned red.
+     * @param svg The glyph, as a resource path.
+     * @param restRole The palette role it is drawn in when not pointed at.
+     */
+    void setGlyph(const QString& svg, const QString& restRole = QStringLiteral("text-muted"));
+
     int badge() const { return badge_; }
 
 protected:
@@ -43,6 +50,9 @@ private:
 
     /** @brief The glyph. */
     QString svg_;
+
+    /** @brief Its colour at rest; see setGlyph(). */
+    QString restRole_ = QStringLiteral("text-muted");
 
     /** @brief The palette role while pointed at. */
     QString hoverRole_;

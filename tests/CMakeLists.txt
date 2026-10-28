@@ -341,8 +341,11 @@ if(TARGET Qt6::Network AND TARGET Qt6::Sql)
     # of the application but its entry point, built as the application is.
     file(GLOB_RECURSE SYNAPSYS_CLIENT_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/*.cpp")
     list(FILTER SYNAPSYS_CLIENT_SOURCES EXCLUDE REGEX "/src/main\\.cpp$")
+    # The call engine comes as its library, as it does to the application.
+    list(FILTER SYNAPSYS_CLIENT_SOURCES EXCLUDE REGEX "/src/voice/engine/")
     # The headers too, so a class declared and moc'd in a header alone is built.
     file(GLOB_RECURSE SYNAPSYS_CLIENT_HEADERS CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/*.h")
+    list(FILTER SYNAPSYS_CLIENT_HEADERS EXCLUDE REGEX "/src/voice/engine/")
     file(GLOB_RECURSE SYNAPSYS_CLIENT_FORMS CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/*.ui")
     synapsys_add_test(tst_clientflows ${SYNAPSYS_CLIENT_SOURCES} ${SYNAPSYS_CLIENT_HEADERS}
             ${SYNAPSYS_CLIENT_FORMS} ${CMAKE_SOURCE_DIR}/resources.qrc)
@@ -353,7 +356,7 @@ if(TARGET Qt6::Network AND TARGET Qt6::Sql)
             SYNAPSYS_CLIENT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
     target_link_libraries(tst_clientflows PRIVATE
             Qt6::Gui Qt6::Network Qt6::Widgets Qt6::Svg Qt6::Concurrent
-            Qt6::Multimedia Qt6::MultimediaWidgets Qt6::Sql microtex)
+            Qt6::Multimedia Qt6::MultimediaWidgets Qt6::Sql microtex synapsys_voice_engine)
     if(TARGET Qt6::DBus)
         target_link_libraries(tst_clientflows PRIVATE Qt6::DBus)
         target_compile_definitions(tst_clientflows PRIVATE SYNAPSYS_HAVE_QTDBUS=1)
@@ -374,7 +377,7 @@ if(TARGET Qt6::Network AND TARGET Qt6::Sql)
             SYNAPSYS_CLIENT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
     target_link_libraries(tst_messagelist PRIVATE
             Qt6::Gui Qt6::Network Qt6::Widgets Qt6::Svg Qt6::Concurrent
-            Qt6::Multimedia Qt6::MultimediaWidgets Qt6::Sql microtex)
+            Qt6::Multimedia Qt6::MultimediaWidgets Qt6::Sql microtex synapsys_voice_engine)
     if(TARGET Qt6::DBus)
         target_link_libraries(tst_messagelist PRIVATE Qt6::DBus)
         target_compile_definitions(tst_messagelist PRIVATE SYNAPSYS_HAVE_QTDBUS=1)
@@ -383,6 +386,9 @@ if(TARGET Qt6::Network AND TARGET Qt6::Sql)
         target_link_libraries(tst_messagelist PRIVATE "-framework ApplicationServices")
     endif()
     set_tests_properties(tst_messagelist PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+    if(SYNAPSYS_VOICE)
+        livekit_deploy_runtime(tst_clientflows tst_messagelist)
+    endif()
 else()
     message(STATUS "Qt6 Network/Sql not found - skipping the protocol integration test")
 endif()
@@ -407,6 +413,7 @@ set_tests_properties(tst_themefile PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offsc
 synapsys_add_test(tst_secureprotocol)   # header-only
 synapsys_add_test(tst_logincredential)  # header-only
 synapsys_add_test(tst_role)             # header-only
+synapsys_add_test(tst_voicegate)        # header-only
 synapsys_add_test(tst_cards)            # header-only
 synapsys_add_test(tst_dmhistorymode)    # header-only
 synapsys_add_test(tst_dmcontrol)        # header-only

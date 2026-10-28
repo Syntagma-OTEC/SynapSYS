@@ -2269,16 +2269,17 @@ private slots:
         const auto perms = [&seen](const QString& id) { return seen.value(id).value("permissions").toString().toULongLong(); };
         QVERIFY(perms(plain) & SendMessages);
         QVERIFY(!(perms(plain) & kContentPermissions));
-        QVERIFY(perms(talk) & ViewChannel);
-        QVERIFY(!(perms(talk) & (SendMessages | AttachFiles | PinMessages | ManageMessages)));
-        QVERIFY(!(perms(stage) & SendMessages));
+        // A voice channel keeps a chat below its rooms; a streaming channel holds no messages yet.
+        QVERIFY(perms(talk) & (ViewChannel | SendMessages));
+        QVERIFY(perms(stage) & ViewChannel);
+        QVERIFY(!(perms(stage) & (SendMessages | AttachFiles | PinMessages | ManageMessages)));
 
         // Not even the owner, whose Administrator would allow anything.
-        owner.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("anyone there?")}, {"channelId", talk} });
+        owner.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("anyone there?")}, {"channelId", stage} });
         QVERIFY(owner.await(MAGIC_ERROR, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
         owner.collect(300);
-        QCOMPARE(server_.mongoCount(server_.messageCollection(), QStringLiteral("{channelId: '%1'}").arg(talk)), 0);
+        QCOMPARE(server_.mongoCount(server_.messageCollection(), QStringLiteral("{channelId: '%1'}").arg(stage)), 0);
 
         // Nor are messages moved into one.
         owner.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("said in text")}, {"channelId", plain} });
@@ -2287,11 +2288,11 @@ private slots:
         QVERIFY(!said.isEmpty());
 
         owner.collect(300); owner.forget();
-        owner.send(MAGIC_MSG_BULK_MOVE, { {"targetChannelId", talk}, {"items", QJsonArray{
+        owner.send(MAGIC_MSG_BULK_MOVE, { {"targetChannelId", stage}, {"items", QJsonArray{
             QJsonObject{ {"messageId", said}, {"content", QStringLiteral("x")} } }} });
         QVERIFY(owner.await(MAGIC_MSG_BULK_MOVE, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
-        QCOMPARE(server_.mongoCount(server_.messageCollection(), QStringLiteral("{channelId: '%1'}").arg(talk)), 0);
+        QCOMPARE(server_.mongoCount(server_.messageCollection(), QStringLiteral("{channelId: '%1'}").arg(stage)), 0);
 
         owner.send(MAGIC_CHANNEL_UPDATE, { {"ops", QJsonArray{ QJsonObject{ {"type", "delete_category"}, {"id", category} } }} });
         QVERIFY(owner.await(MAGIC_CHANNEL_RESPONSE, &f));
@@ -2317,7 +2318,7 @@ private slots:
         ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "trunk"}, {"client_id", "temp-tr"}, {"category_id", "temp-br"} });
         ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "other"}, {"client_id", "temp-ot"}, {"category_id", "temp-br"} });
         ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "hall"}, {"client_id", "temp-hl"}, {"category_id", "temp-br"},
-                                {"channel_type", "voice"} });
+                                {"channel_type", "streaming"} });
 
         QVERIFY(channelBatch(owner, ops, &f));
         QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
@@ -2663,7 +2664,7 @@ private slots:
         ops.append(QJsonObject{ {"type", "create_category"}, {"name", "Cards"}, {"client_id", "temp-cc"} });
         ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "votes"}, {"client_id", "temp-cv"}, {"category_id", "temp-cc"} });
         ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "talk"}, {"client_id", "temp-ct"}, {"category_id", "temp-cc"},
-                                {"channel_type", "voice"} });
+                                {"channel_type", "streaming"} });
 
         QVERIFY(channelBatch(owner, ops, &f));
         QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
@@ -4747,6 +4748,33 @@ private slots:
 
         a.send(MAGIC_CALL_LEAVE, {});
         QVERIFY(a.await(MAGIC_CALL_LEAVE_RESPONSE, &f));
+    }
+
+    void aVoiceChannelKeepsAChatAndATextChannelNoCall() {
+        REQUIRE_SERVER();
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+
+        ProtocolClient owner, b;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        QVERIFY(login(b, userB_, passB_, &f));
+        const auto place = makeCallPlace(owner, "chat");
+        QVERIFY(place);
+        b.collect(400); b.forget();
+
+        // Written to below the rooms, and read by whoever sees the channel, in a call or not.
+        owner.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("lobby is open")}, {"channelId", place->voice} });
+        QVERIFY(b.await(MAGIC_CHAT_MESSAGE, &f));
+        QCOMPARE(f.payload.value("message").toObject().value("channelId").toString(), place->voice);
+
+        // A streaming channel's chat is its own tab, later; nothing goes in it yet.
+        owner.collect(300); owner.forget();
+        owner.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("not here")}, {"channelId", place->streaming} });
+        bool delivered = false;
+        for (const Frame& seen : b.collect(800))
+            if (seen.magic == MAGIC_CHAT_MESSAGE && seen.payload.value("message").toObject().value("channelId").toString() == place->streaming)
+                delivered = true;
+        QVERIFY(!delivered);
     }
 
     void moderatorsMuteDeafenAndDisconnectBelowThem() {

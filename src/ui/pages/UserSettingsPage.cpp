@@ -1,5 +1,6 @@
 #include "UserSettingsPage.h"
 #include "src/ui/pages/NotificationsSection.h"
+#include "src/ui/pages/VoiceSection.h"
 #include "src/ui/pages/PrivacySection.h"
 #include "DisplayOptions.h"
 #include "SettingsCard.h"
@@ -228,6 +229,8 @@ UserSettingsPage::UserSettingsPage(const User& user, SocketManager& socketManage
     chatSection_     = addSection(chatContent_, tr("label.tabChat"), QStringLiteral("dm"));
     notifications_   = new synapsys::ui::NotificationsSection(this);
     notificationsSection_ = addSection(notifications_, tr("label.tabNotifications"), QStringLiteral("bell"));
+    voice_           = new synapsys::ui::VoiceSection(this);
+    voiceSection_    = addSection(voice_, tr("label.tabVoice"), QStringLiteral("mic"));
     aboutSection_    = addSection(aboutContent_, tr("label.tabAbout"), QStringLiteral("info"));
 
     // The password rules follow the width Security's scroll area has.
@@ -322,6 +325,7 @@ void UserSettingsPage::retranslate() {
     setSectionTitle(displaySection_, tr("label.tabDisplay"));
     setSectionTitle(chatSection_, tr("label.tabChat"));
     setSectionTitle(notificationsSection_, tr("label.tabNotifications"));
+    setSectionTitle(voiceSection_, tr("label.tabVoice"));
     setSectionTitle(aboutSection_, tr("label.tabAbout"));
 
     refreshAboutText();

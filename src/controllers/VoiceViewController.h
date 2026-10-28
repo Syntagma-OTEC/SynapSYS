@@ -1,0 +1,63 @@
+#pragma once
+
+#include <QObject>
+#include <QPointer>
+#include <QVector>
+
+class ChatPage;
+class QStandardItemModel;
+class QTreeView;
+class UsersTreeModel;
+struct VoiceFace;
+
+namespace synapsys::session { class ClientSession; }
+
+namespace synapsys::controller {
+
+    class VoiceController;
+
+    /**
+     * @class VoiceViewController
+     * @brief Shows calls: a voice channel's rooms, the faces under it in the list, the connected panel,
+     *        one's own mute and deafen, and a person's menu.
+     *
+     * Reads VoiceController and draws; what is asked of it goes back there.
+     */
+    class VoiceViewController : public QObject {
+        Q_OBJECT
+
+    public:
+        VoiceViewController(VoiceController* voice, ChatPage* page, QTreeView* channelTree, QStandardItemModel* channels,
+                            UsersTreeModel* members, session::ClientSession* session, QObject* parent = nullptr);
+
+        void connectSignals();
+
+    signals:
+        void profileRequested(quint64 userId, const QRect& anchor);
+        void messageRequested(const QString& userId, const QString& username);
+        void openChannelRequested(const QString& channelId);
+
+    protected:
+        bool eventFilter(QObject* watched, QEvent* event) override;
+
+    private:
+        /** @return Who is in @p channelId's call, as they are shown. */
+        QVector<VoiceFace> facesOf(quint64 channelId) const;
+
+        /** @return @p channelId's name as the list shows it; empty when it is not there. */
+        QString channelName(quint64 channelId) const;
+
+        void refreshRooms();
+        void refreshList();
+        void refreshSelf();
+        void showPersonMenu(quint64 userId, const QPoint& globalPos);
+
+        VoiceController* voice_;
+        QPointer<ChatPage> page_;
+        QPointer<QTreeView> channelTree_;
+        QStandardItemModel* channels_;
+        UsersTreeModel* members_;
+        session::ClientSession* session_;
+    };
+
+}

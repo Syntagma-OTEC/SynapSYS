@@ -4,8 +4,10 @@
 #include "src/ui/Icons.h"
 #include "src/theme/DisplayPrefs.h"
 #include "src/theme/ThemeColors.h"
+#include "src/ui/components/elements/Voice/VoiceRoomsPanel.h"
 #include "src/ui/components/models/ChannelTreeRoles.h"
 
+#include <QCoreApplication>
 #include <QHash>
 #include <QPainter>
 #include <QPainterPath>
@@ -24,6 +26,11 @@ namespace {
     constexpr int kElbowReach = 5;    ///< How far past the turn the line runs before the thread's name.
     constexpr qreal kThreadRowScale = 0.75; ///< A thread's row against its channel's.
     constexpr qreal kLineWidth = 1.6;
+    constexpr int kFacesHeight = 28;   ///< The row of faces under a voice channel (board Sidebar).
+    constexpr int kFacesInset = 32;    ///< From the row's left edge to the first face.
+    constexpr int kFace = 20;
+    constexpr int kFaceStep = 15;      ///< Each face over the one before by 5 px.
+    constexpr int kMaxFaces = 5;
 
     /**
      * @return The line's colour: the text's, a little over a third of the way from the panel behind it.
@@ -146,17 +153,26 @@ void ChannelItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& o
     const bool hasThreads = view_->isExpanded(threadOf) && index.model()->rowCount(threadOf) > 0;
 
     if (!isThreadRow(index)) {
+        // A voice channel with people in its call: its own row on top, their faces under it.
+        const QVector<VoiceFace> faces = facesOf(index);
+        QStyleOptionViewItem row = option;
+        if (!faces.isEmpty()) {
+            const int below = synapsys::theme::DisplayPrefs::textPx(kFacesHeight);
+            row.rect.setHeight(option.rect.height() - below);
+            paintFaces(painter, QRect(option.rect.left(), row.rect.bottom() + 1, option.rect.width(), below), faces);
+        }
+
         // Chosen: the fill and the accent under it, inset as the stylesheet insets an item.
-        if (option.state & QStyle::State_Selected) synapsys::ui::paintChosenRow(painter, QRectF(option.rect).adjusted(2, 1, -2, -1));
-        QStyledItemDelegate::paint(painter, option, index);
+        if (row.state & QStyle::State_Selected) synapsys::ui::paintChosenRow(painter, QRectF(row.rect).adjusted(2, 1, -2, -1));
+        QStyledItemDelegate::paint(painter, row, index);
         if (!hasThreads) return;
 
         // A channel with threads: its line starts under its glyph and runs on into them,
         // from where its threads find it, with the gap between its glyph and its name.
-        QStyleOptionViewItem opt = option;
+        QStyleOptionViewItem opt = row;
         initStyleOption(&opt, index);
         const QRect glyph = view_->style()->subElementRect(QStyle::SE_ItemViewItemDecoration, &opt, view_);
-        const Spine spine = measure(option, index);
+        const Spine spine = measure(row, index);
         const qreal x = spine.x;
         spines_.insert(index.data(PersistentIdRole).toString(), spine);
 
@@ -203,7 +219,11 @@ QSize ChannelItemDelegate::sizeHint(const QStyleOptionViewItem& option, const QM
         size.setHeight(qRound(size.height() * kThreadRowScale));
         return size;
     }
-    if (index.parent().isValid()) return QStyledItemDelegate::sizeHint(option, index);
+    if (index.parent().isValid()) {
+        QSize size = QStyledItemDelegate::sizeHint(option, index);
+        if (!facesOf(index).isEmpty()) size.rheight() += synapsys::theme::DisplayPrefs::textPx(kFacesHeight);
+        return size;
+    }
     return QSize(option.rect.width(), synapsys::theme::DisplayPrefs::textPx(kCategoryHeight));
 }
 
@@ -292,4 +312,37 @@ void ChannelItemDelegate::initStyleOption(QStyleOptionViewItem* option, const QM
     option->icon = QIcon(typeGlyph(type, kChannelGlyph, glyph, ratio));
     option->decorationSize = QSize(kChannelGlyph, kChannelGlyph);
     option->features |= QStyleOptionViewItem::HasDecoration;
+}
+
+QVector<VoiceFace> ChannelItemDelegate::facesOf(const QModelIndex& index) const {
+    if (!callFaces_ || !index.parent().isValid() || isThreadRow(index)) return {};
+    if (static_cast<synapsys::model::ChannelType>(index.data(ChannelTypeRole).toInt()) != synapsys::model::ChannelType::Voice) return {};
+    return callFaces_(index.data(PersistentIdRole).toString().toULongLong());
+}
+
+void ChannelItemDelegate::paintFaces(QPainter* painter, const QRect& rect, const QVector<VoiceFace>& faces) const {
+    const auto& theme = synapsys::theme::ThemeColors::instance();
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing, true);
+
+    // Up to five faces, each over the one before, ringed in the panel's colour or in green while talking.
+    const int shown = std::min<int>(kMaxFaces, int(faces.size()));
+    const qreal top = rect.top() + (rect.height() - kFace) / 2.0;
+    for (int i = shown - 1; i >= 0; --i) {
+        const QRectF at(rect.left() + kFacesInset + i * kFaceStep, top, kFace, kFace);
+        painter->drawPixmap(at.toRect(), faces[i].picture);
+        painter->setBrush(Qt::NoBrush);
+        painter->setPen(QPen(faces[i].speaking ? theme.color(QStringLiteral("status-online")) : theme.surface(QStringLiteral("bg-panel")), 2));
+        painter->drawEllipse(at.adjusted(1, 1, -1, -1));
+    }
+
+    QFont font = painter->font();
+    font.setPixelSize(synapsys::theme::DisplayPrefs::textPx(12));
+    painter->setFont(font);
+    painter->setPen(theme.color(QStringLiteral("text-muted")));
+    const int x = rect.left() + kFacesInset + (shown - 1) * kFaceStep + kFace + 6;
+    const QString words = QCoreApplication::translate("ChannelItemDelegate", "label.voiceInVoice").arg(faces.size());
+    painter->drawText(QRect(x, rect.top(), std::max(0, rect.right() - 8 - x), rect.height()), Qt::AlignVCenter | Qt::AlignLeft,
+                      QFontMetrics(font).elidedText(words, Qt::ElideRight, std::max(0, rect.right() - 8 - x)));
+    painter->restore();
 }

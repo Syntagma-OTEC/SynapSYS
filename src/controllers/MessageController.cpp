@@ -1492,6 +1492,18 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
         emit mediaFrame(magic, obj);
         break;
 
+    case MAGIC_CALL_TICKET_RESPONSE:
+    case MAGIC_CALL_JOINED_RESPONSE:
+    case MAGIC_CALL_LEAVE_RESPONSE:
+    case MAGIC_CALL_SELF_RESPONSE:
+    case MAGIC_CALL_MODERATE_RESPONSE:
+    case MAGIC_CALL_LIST_RESPONSE:
+    case MAGIC_CALL_UPDATE:
+    case MAGIC_CALL_KEY:
+    case MAGIC_CALL_ENDED:
+        emit callFrame(magic, obj);
+        break;
+
     case MAGIC_EVENT_LIST_RESPONSE:
     case MAGIC_EVENT_GET_RESPONSE:
     case MAGIC_EVENT_CREATE_RESPONSE:

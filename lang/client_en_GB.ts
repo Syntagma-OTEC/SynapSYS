@@ -1317,6 +1317,10 @@ You will be shown the new codes once. Continue?</translation>
             <source>label.apoptosisFailedTitle</source>
             <translation>Apoptosis Code not saved</translation>
         </message>
+        <message>
+            <source>label.tabVoice</source>
+            <translation>Voice and video</translation>
+        </message>
     </context>
     <context>
         <name>EmojiPicker</name>
@@ -4643,6 +4647,22 @@ Open it in your mail app?</translation>
         <message>
             <source>tooltip.selfPanelSettings</source>
             <translation>User Settings</translation>
+        </message>
+        <message>
+            <source>tooltip.voiceMute</source>
+            <translation>Mute</translation>
+        </message>
+        <message>
+            <source>tooltip.voiceUnmute</source>
+            <translation>Unmute</translation>
+        </message>
+        <message>
+            <source>tooltip.voiceDeafen</source>
+            <translation>Deafen</translation>
+        </message>
+        <message>
+            <source>tooltip.voiceUndeafen</source>
+            <translation>Undeafen</translation>
         </message>
     </context>
     <context>
@@ -15401,6 +15421,272 @@ Reached at %2</translation>
         <message>
             <source>label.passphraseHint</source>
             <translation>Changed at the console with /passphrase. The server cannot restart on its own: after a crash or reboot it waits for it.</translation>
+        </message>
+    </context>
+    <context>
+        <name>VoiceController</name>
+        <message>
+            <source>messageBox.voice.title</source>
+            <translation>Voice</translation>
+        </message>
+        <message>
+            <source>label.voiceNotBuilt</source>
+            <translation>This version of SynapSYS was built without voice.</translation>
+        </message>
+        <message>
+            <source>label.voiceEndedModerator</source>
+            <translation>A moderator took you out of the call.</translation>
+        </message>
+        <message>
+            <source>label.voiceEndedPermissions</source>
+            <translation>You may no longer be in this call.</translation>
+        </message>
+        <message>
+            <source>label.voiceEndedChannel</source>
+            <translation>The call&apos;s channel is gone.</translation>
+        </message>
+        <message>
+            <source>label.voiceConnectFailed</source>
+            <translation>Could not reach the voice server. Try again in a moment.</translation>
+        </message>
+        <message>
+            <source>label.voiceEndedElsewhere</source>
+            <translation>You joined this call from another device.</translation>
+        </message>
+        <message>
+            <source>label.voiceConnectionLost</source>
+            <translation>The voice connection was lost.</translation>
+        </message>
+    </context>
+    <context>
+        <name>VoiceRoomsPanel</name>
+        <message>
+            <source>label.voiceEncryptedKbps</source>
+            <translation>Encrypted · %1 kbps</translation>
+        </message>
+        <message>
+            <source>label.voiceRooms</source>
+            <translation>ROOMS</translation>
+        </message>
+        <message>
+            <source>label.voiceInVoice</source>
+            <translation>%1 in voice</translation>
+        </message>
+        <message>
+            <source>label.voiceDoubleClickHint</source>
+            <translation>double-click a room to move into it</translation>
+        </message>
+        <message>
+            <source>label.voiceLobby</source>
+            <translation>Lobby</translation>
+        </message>
+        <message>
+            <source>label.voiceYouAreHere</source>
+            <translation>you are here</translation>
+        </message>
+        <message>
+            <source>label.voiceYou</source>
+            <translation>%1 (you)</translation>
+        </message>
+        <message>
+            <source>button.voiceJoin</source>
+            <translation>Join</translation>
+        </message>
+    </context>
+    <context>
+        <name>VoiceConnectedPanel</name>
+        <message>
+            <source>tooltip.voiceLeave</source>
+            <translation>Leave the call</translation>
+        </message>
+        <message>
+            <source>label.voiceConnected</source>
+            <translation>Voice connected</translation>
+        </message>
+        <message>
+            <source>label.voiceReconnecting</source>
+            <translation>Reconnecting…</translation>
+        </message>
+        <message>
+            <source>label.voiceConnecting</source>
+            <translation>Connecting…</translation>
+        </message>
+        <message>
+            <source>label.voiceWherePing</source>
+            <translation>%1 · %2 ms</translation>
+        </message>
+    </context>
+    <context>
+        <name>ChannelItemDelegate</name>
+        <message>
+            <source>label.voiceInVoice</source>
+            <translation>%1 in voice</translation>
+        </message>
+    </context>
+    <context>
+        <name>VoiceViewController</name>
+        <message>
+            <source>label.voiceSomeone</source>
+            <translation>Someone</translation>
+        </message>
+        <message>
+            <source>label.voiceInRoom</source>
+            <translation>in %1</translation>
+        </message>
+        <message>
+            <source>label.voiceVolumeForYou</source>
+            <translation>Volume, for you only</translation>
+        </message>
+        <message>
+            <source>action.voiceMuteForMe</source>
+            <translation>Mute for me</translation>
+        </message>
+        <message>
+            <source>label.voiceModeration</source>
+            <translation>MODERATION</translation>
+        </message>
+        <message>
+            <source>action.voiceMuteForEveryone</source>
+            <translation>Mute for everyone</translation>
+        </message>
+        <message>
+            <source>action.voiceUnmuteForEveryone</source>
+            <translation>Unmute for everyone</translation>
+        </message>
+        <message>
+            <source>action.voiceDeafenForEveryone</source>
+            <translation>Deafen for everyone</translation>
+        </message>
+        <message>
+            <source>action.voiceUndeafenForEveryone</source>
+            <translation>Undeafen for everyone</translation>
+        </message>
+        <message>
+            <source>action.voiceDisconnect</source>
+            <translation>Disconnect from voice</translation>
+        </message>
+        <message>
+            <source>action.voiceProfile</source>
+            <translation>Profile</translation>
+        </message>
+        <message>
+            <source>action.voiceMessage</source>
+            <translation>Message</translation>
+        </message>
+    </context>
+    <context>
+        <name>synapsys::ui::VoiceSection</name>
+        <message>
+            <source>label.voiceSettingsIntro</source>
+            <translation>Kept on this device. Changes apply at once, also during a call.</translation>
+        </message>
+        <message>
+            <source>label.voiceNotBuilt</source>
+            <translation>This version of SynapSYS was built without voice.</translation>
+        </message>
+        <message>
+            <source>label.voiceMicrophone</source>
+            <translation>Microphone</translation>
+        </message>
+        <message>
+            <source>label.voiceInputDevice</source>
+            <translation>Device</translation>
+        </message>
+        <message>
+            <source>label.voiceInputVolume</source>
+            <translation>Volume</translation>
+        </message>
+        <message>
+            <source>label.voiceMeterNote</source>
+            <translation>Talk and watch the bar. The white mark is where voice starts; drag it to move it.</translation>
+        </message>
+        <message>
+            <source>label.voiceSpeakers</source>
+            <translation>Speakers or headphones</translation>
+        </message>
+        <message>
+            <source>label.voiceOutputDevice</source>
+            <translation>Device</translation>
+        </message>
+        <message>
+            <source>button.voiceTestSound</source>
+            <translation>Test sound</translation>
+        </message>
+        <message>
+            <source>label.voiceHowYouTalk</source>
+            <translation>How you talk</translation>
+        </message>
+        <message>
+            <source>label.voiceActivity</source>
+            <translation>Voice activity</translation>
+        </message>
+        <message>
+            <source>label.voiceActivityHint</source>
+            <translation>The microphone opens when you talk, past the white mark above</translation>
+        </message>
+        <message>
+            <source>label.voicePushToTalk</source>
+            <translation>Push to talk</translation>
+        </message>
+        <message>
+            <source>label.voicePushToTalkHint</source>
+            <translation>The microphone opens only while you hold the key; 200 ms release delay</translation>
+        </message>
+        <message>
+            <source>label.voiceCleanup</source>
+            <translation>Sound cleanup</translation>
+        </message>
+        <message>
+            <source>label.voiceCleanupHint</source>
+            <translation>all on by default</translation>
+        </message>
+        <message>
+            <source>label.voiceEcho</source>
+            <translation>Echo cancellation</translation>
+        </message>
+        <message>
+            <source>label.voiceNoise</source>
+            <translation>Noise suppression</translation>
+        </message>
+        <message>
+            <source>label.voiceAutoGain</source>
+            <translation>Automatic volume</translation>
+        </message>
+        <message>
+            <source>label.voiceKeys</source>
+            <translation>Keys</translation>
+        </message>
+        <message>
+            <source>label.voicePushToTalkKey</source>
+            <translation>Push to talk</translation>
+        </message>
+        <message>
+            <source>label.voiceMuteKey</source>
+            <translation>Mute and unmute</translation>
+        </message>
+        <message>
+            <source>label.voiceKeysNote</source>
+            <translation>Keys work while the SynapSYS window has focus.</translation>
+        </message>
+        <message>
+            <source>label.voicePeople</source>
+            <translation>Volumes you set</translation>
+        </message>
+        <message>
+            <source>label.voicePeopleHint</source>
+            <translation>per person, on this device only</translation>
+        </message>
+        <message>
+            <source>label.voicePeopleSet</source>
+            <translation>People with a volume or Mute for me of their own: %1</translation>
+        </message>
+        <message>
+            <source>button.voiceResetAll</source>
+            <translation>Reset all</translation>
+        </message>
+        <message>
+            <source>label.voiceSystemDefault</source>
+            <translation>System default</translation>
         </message>
     </context>
 </TS>
