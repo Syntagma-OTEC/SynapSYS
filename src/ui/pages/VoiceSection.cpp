@@ -179,6 +179,14 @@ VoiceSection::VoiceSection(QWidget* parent) : QWidget(parent) {
     gainCleanRow_ = cleanup_->addRow(gain_);
     column->addCard(cleanup_);
 
+    // Video: the graphics card's encoder, when this computer has one.
+    video_ = new SettingsCard(column);
+    hardwareVideo_ = new ToggleSwitch(video_);
+    hardwareVideo_->setChecked(options.hardwareVideo);
+    hardwareVideoRow_ = video_->addRow(hardwareVideo_);
+    hardwareVideoNote_ = video_->addNote(QString());
+    column->addCard(video_);
+
     // Keys.
     keys_ = new SettingsCard(column);
     pushKey_ = new QKeySequenceEdit(voice::settings::pushToTalkKey(), keys_);
@@ -233,7 +241,7 @@ VoiceSection::VoiceSection(QWidget* parent) : QWidget(parent) {
     });
     connect(meter_, &VoiceMeter::thresholdMoved, this, [this] { store(); });
     connect(activity_, &QAbstractButton::toggled, this, [this] { store(); });
-    for (ToggleSwitch* t : { echo_, noise_, gain_ }) connect(t, &QAbstractButton::toggled, this, [this] { store(); });
+    for (ToggleSwitch* t : { echo_, noise_, gain_, hardwareVideo_ }) connect(t, &QAbstractButton::toggled, this, [this] { store(); });
     connect(pushKey_, &QKeySequenceEdit::editingFinished, this, [this] { voice::settings::setPushToTalkKey(pushKey_->keySequence()); });
     connect(muteKey_, &QKeySequenceEdit::editingFinished, this, [this] { voice::settings::setMuteKey(muteKey_->keySequence()); });
     connect(priorityKey_, &QKeySequenceEdit::editingFinished, this, [this] { voice::settings::setPriorityKey(priorityKey_->keySequence()); });
@@ -259,7 +267,8 @@ VoiceSection::VoiceSection(QWidget* parent) : QWidget(parent) {
 
     // A build without voice says so, and offers nothing to change.
     const bool available = voice::VoiceEngine::available();
-    for (QWidget* card : std::initializer_list<QWidget*>{ mic_, speakers_, talk_, cleanup_, keys_, whisper_, people_ }) card->setEnabled(available);
+    for (QWidget* card : std::initializer_list<QWidget*>{ mic_, speakers_, talk_, cleanup_, video_, keys_, whisper_, people_ }) card->setEnabled(available);
+    hardwareVideo_->setEnabled(available && !voice::VoiceEngine::hardwareVideoEncoder().isEmpty());
 
     retranslate();
 }
@@ -301,6 +310,7 @@ void VoiceSection::store() {
     o.echoCancellation = echo_->isChecked();
     o.noiseSuppression = noise_->isChecked();
     o.autoGain = gain_->isChecked();
+    o.hardwareVideo = hardwareVideo_->isChecked();
 
     voice::settings::storeOptions(o);
     if (apply_) apply_();
@@ -392,6 +402,10 @@ void VoiceSection::retranslate() {
     echoRow_->setText(tr("label.voiceEcho"));
     noiseRow_->setText(tr("label.voiceNoise"));
     gainCleanRow_->setText(tr("label.voiceAutoGain"));
+    video_->setTitle(tr("label.voiceVideo"));
+    hardwareVideoRow_->setText(tr("label.voiceHardwareVideo"), tr("label.voiceHardwareVideoHint"));
+    const QString encoder = voice::VoiceEngine::hardwareVideoEncoder();
+    hardwareVideoNote_->setText(encoder.isEmpty() ? tr("label.voiceHardwareVideoNone") : tr("label.voiceHardwareVideoFound").arg(encoder));
     keys_->setTitle(tr("label.voiceKeys"));
     pushKeyRow_->setText(tr("label.voicePushToTalkKey"));
     muteKeyRow_->setText(tr("label.voiceMuteKey"));

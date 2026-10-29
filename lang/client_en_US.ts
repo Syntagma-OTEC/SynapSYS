@@ -15960,6 +15960,26 @@ Reached at %2</translation>
             <source>label.voiceWhisperKeys</source>
             <translation>Whisper keys · %1 of %2</translation>
         </message>
+        <message>
+            <source>label.voiceVideo</source>
+            <translation>Video</translation>
+        </message>
+        <message>
+            <source>label.voiceHardwareVideo</source>
+            <translation>Encode with the graphics card</translation>
+        </message>
+        <message>
+            <source>label.voiceHardwareVideoHint</source>
+            <translation>Camera and screen go out as H.264 from the graphics card, which spares the processor. Takes effect the next time you share or turn on your camera.</translation>
+        </message>
+        <message>
+            <source>label.voiceHardwareVideoFound</source>
+            <translation>Found on this computer: %1.</translation>
+        </message>
+        <message>
+            <source>label.voiceHardwareVideoNone</source>
+            <translation>No graphics card encoder was found on this computer, so the processor encodes.</translation>
+        </message>
     </context>
     <context>
         <name>VoiceRoomDialog</name>

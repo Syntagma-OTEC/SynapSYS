@@ -32,8 +32,11 @@ namespace synapsys::voice::audio {
     /** @brief A device's samples, any channels and format, as one mono float signal appended to @p out. */
     void deviceToMono(const char* data, qsizetype bytes, const QAudioFormat& format, std::vector<float>& out);
 
-    /** @brief One mono float signal as the device takes it, on every channel. */
-    QByteArray monoToDevice(const float* in, std::size_t n, const QAudioFormat& format);
+    /**
+     * @brief A stereo float signal as the device takes it: left and right on the first two channels,
+     *        their mean on a one-channel device, any further channels silent.
+     */
+    QByteArray stereoToDevice(const float* left, const float* right, std::size_t n, const QAudioFormat& format);
 
     inline std::int16_t toInt16(float v) {
         if (v > 1.0f) v = 1.0f;

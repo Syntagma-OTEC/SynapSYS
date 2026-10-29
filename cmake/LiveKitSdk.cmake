@@ -101,6 +101,8 @@ endif()
 # release library's place wherever that one would be copied. The engine checks
 # at run time that cbr=1 was agreed and sends silence until it was.
 set(LIVEKIT_FFI_LIB "" CACHE FILEPATH "LiveKit FFI library built with livekit-ffi-cbr.patch (empty = build it here with cargo)")
+option(LIVEKIT_FFI_VAAPI "The FFI library given in LIVEKIT_FFI_LIB was built with VA-API (libva's headers found)" OFF)
+option(LIVEKIT_FFI_NVENC "The FFI library given in LIVEKIT_FFI_LIB was built with NVENC (CUDA_HOME set)" OFF)
 set(_lk_ffi_name "${CMAKE_SHARED_LIBRARY_PREFIX}livekit_ffi${CMAKE_SHARED_LIBRARY_SUFFIX}")
 set(LIVEKIT_FFI_TARGET "")
 
@@ -140,6 +142,8 @@ else()
     set(_lk_webrtc_hash "")
     if(_lk_webrtc_triple STREQUAL "linux-x64-release")
         set(_lk_webrtc_hash "b167adad5291cea0e4d66a0454d9d52d2ad714e6b0ed70f4410317d3ebde70c5")
+    elseif(_lk_webrtc_triple STREQUAL "win-x64-release")
+        set(_lk_webrtc_hash "5c2349c960bae4f06f71c102f58552d0d09c912a142811acfcadfb7c883cbf58")
     endif()
     message(STATUS "libwebrtc for the LiveKit FFI: ${_lk_webrtc_url}")
     include(FetchContent)
@@ -151,6 +155,37 @@ else()
     endif()
     FetchContent_MakeAvailable(livekit_webrtc)
 
+    # The graphics card's H.264 encoders go into the library only if their headers are there as it is built,
+    # on Linux only: VA-API with libva's (x86_64), NVENC with CUDA's. Their drivers are loaded at run time,
+    # so the library runs without them. The client is told which went in (HardwareEncoder.cpp).
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64|i686")
+        find_package(PkgConfig QUIET)
+        if(PkgConfig_FOUND)
+            pkg_check_modules(_lk_libva QUIET libva)
+            if(_lk_libva_FOUND)
+                set(LIVEKIT_FFI_VAAPI ON)
+                message(STATUS "LiveKit FFI with VA-API")
+            endif()
+        endif()
+    endif()
+
+    set(LIVEKIT_CUDA_HOME "$ENV{CUDA_HOME}" CACHE PATH "CUDA toolkit for NVENC in the LiveKit FFI library (empty = /opt/cuda or /usr/local/cuda)")
+    set(_lk_cuda "${LIVEKIT_CUDA_HOME}")
+    if(NOT _lk_cuda)
+        foreach(_dir /opt/cuda /usr/local/cuda)
+            if(EXISTS "${_dir}/include/cuda.h")
+                set(_lk_cuda "${_dir}")
+                break()
+            endif()
+        endforeach()
+    endif()
+    set(_lk_cuda_env "")
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND _lk_cuda AND EXISTS "${_lk_cuda}/include/cuda.h")
+        set(_lk_cuda_env "CUDA_HOME=${_lk_cuda}")
+        set(LIVEKIT_FFI_NVENC ON)
+        message(STATUS "LiveKit FFI with NVENC: ${_lk_cuda}")
+    endif()
+
     # The commit pins the sources and its submodules; Cargo.lock (--locked) pins every crate.
     include(ExternalProject)
     set(_lk_ffi_prefix "${CMAKE_BINARY_DIR}/livekit-ffi")
@@ -160,12 +195,14 @@ else()
         GIT_REPOSITORY "https://github.com/livekit/client-sdk-rust.git"
         GIT_TAG "${_lk_rust_commit}"
         GIT_SUBMODULES "livekit-protocol/protocol" "yuv-sys/libyuv"
+        # Git for Windows would check the sources out with CRLF, and the patch would no longer apply.
+        GIT_CONFIG core.autocrlf=false
         UPDATE_DISCONNECTED ON
         PATCH_COMMAND "${GIT_EXECUTABLE}" checkout -q -- .
               COMMAND "${GIT_EXECUTABLE}" apply "${CMAKE_CURRENT_LIST_DIR}/livekit-ffi-cbr.patch"
         CONFIGURE_COMMAND ""
         BUILD_COMMAND "${CMAKE_COMMAND}" -E env "LK_CUSTOM_WEBRTC=${livekit_webrtc_SOURCE_DIR}"
-                      "CARGO_TARGET_DIR=${_lk_ffi_prefix}/target"
+                      "CARGO_TARGET_DIR=${_lk_ffi_prefix}/target" ${_lk_cuda_env}
                       "${CARGO_EXECUTABLE}" build --release --locked -p livekit-ffi
         BUILD_IN_SOURCE ON
         INSTALL_COMMAND ""

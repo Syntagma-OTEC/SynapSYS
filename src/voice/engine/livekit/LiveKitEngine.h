@@ -155,6 +155,7 @@ namespace synapsys::voice::lk {
         bool mayTalk_ = false;
         bool micMuted_ = false;
         bool deafened_ = false;
+        bool hardwareVideo_ = true;  ///< VoiceOptions::hardwareVideo; taken up the next time a picture is published.
         bool micLive_ = false;
         bool callerWithheld_ = false;   ///< setWithheld(): who hears this device is changing.
         bool constantBitrate_ = false;  ///< The published microphone is known to go out at a constant bitrate.

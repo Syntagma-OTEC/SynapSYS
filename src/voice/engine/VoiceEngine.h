@@ -31,6 +31,7 @@ namespace synapsys::voice {
         bool echoCancellation = true;
         bool noiseSuppression = true;
         bool autoGain = true;
+        bool hardwareVideo = true;        ///< Camera and screen through the graphics card's encoder when there is one.
     };
 
     /**
@@ -110,6 +111,9 @@ namespace synapsys::voice {
 
         /** @return Whether a shared screen or window can bring its sound (PipeWire). */
         static bool streamSoundAvailable();
+
+        /** @return The graphics card's video encoder pictures can go through ("VA-API", "NVENC"); empty for none. */
+        static QString hardwareVideoEncoder();
 
         /** @return A new engine; the stand-in in builds without voice. */
         static std::unique_ptr<VoiceEngine> create(QObject* parent = nullptr);

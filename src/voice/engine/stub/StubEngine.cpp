@@ -54,6 +54,10 @@ bool VoiceEngine::streamSoundAvailable() {
     return false;
 }
 
+QString VoiceEngine::hardwareVideoEncoder() {
+    return {};
+}
+
 std::unique_ptr<VoiceEngine> VoiceEngine::create(QObject* parent) {
     return std::make_unique<StubEngine>(parent);
 }

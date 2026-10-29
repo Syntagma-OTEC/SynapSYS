@@ -47,7 +47,6 @@ struct SoundCapture::State {
     spa_hook registryListener{};
     pw_stream* stream = nullptr;
     spa_hook streamListener{};
-    std::vector<float> mono;
 
     /** @brief A port of the graph, as the registry lists it. */
     struct Port {
@@ -215,9 +214,7 @@ struct SoundCapture::State {
         if (buf->datas[0].data && buf->datas[0].chunk) {
             const auto* in = static_cast<const float*>(SPA_PTROFF(buf->datas[0].data, buf->datas[0].chunk->offset, void));
             const std::size_t frames = buf->datas[0].chunk->size / (sizeof(float) * 2);
-            d->mono.resize(frames);
-            for (std::size_t i = 0; i < frames; ++i) d->mono[i] = 0.5f * (in[2 * i] + in[2 * i + 1]);
-            if (frames > 0 && d->owner->sink_) d->owner->sink_(d->mono.data(), frames);
+            if (frames > 0 && d->owner->sink_) d->owner->sink_(in, frames);
         }
         pw_stream_queue_buffer(d->stream, b);
     }

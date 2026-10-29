@@ -18,6 +18,7 @@
 #include <map>
 #include <mutex>
 #include <set>
+#include <vector>
 
 namespace synapsys::voice::lk {
 
@@ -45,6 +46,19 @@ namespace {
         if (device.isFormatSupported(format)) return format;
 
         format.setChannelCount(2);
+        if (device.isFormatSupported(format)) return format;
+        return device.preferredFormat();
+    }
+
+    /** @brief The speakers' format: two channels first, so a stream's stereo stays stereo; one if that is all there is. */
+    QAudioFormat pickOutputFormat(const QAudioDevice& device) {
+        QAudioFormat format;
+        format.setSampleRate(kRate);
+        format.setChannelCount(2);
+        format.setSampleFormat(QAudioFormat::Int16);
+        if (device.isFormatSupported(format)) return format;
+
+        format.setChannelCount(1);
         if (device.isFormatSupported(format)) return format;
         return device.preferredFormat();
     }
@@ -78,15 +92,16 @@ namespace {
 // --- Remote voices -----------------------------------------------------------
 
 /**
- * @brief Every remote voice into one mono 48 kHz signal.
+ * @brief Every remote voice and stream sound into one stereo 48 kHz signal, left and right interleaved.
  *
- * Written from the SDK's reader threads, read from the audio thread.
+ * A voice is heard the same on both sides; a stream's sound keeps its two
+ * channels. Written from the SDK's reader threads, read from the audio thread.
  */
 class RemoteMixer {
 public:
     void push(const QString& key, quint64 userId, const livekit::AudioFrame& frame, bool streamSound) {
-        thread_local std::vector<float> mono;
-        thread_local std::vector<float> resampled;
+        thread_local std::vector<float> left, right;
+        thread_local std::vector<float> leftOut, rightOut;
 
         // Only the voices the server routes here are played, whatever arrives; a stream's sound is
         // received only while it is wanted (LiveKitEngine::setStreamSound).
@@ -95,15 +110,26 @@ public:
             if (sources_.find(userId) == sources_.end()) return;
         }
 
+        // A voice to one channel, said on both sides; a stream's sound as its left and right.
         const int channels = std::max(1, frame.numChannels());
         const auto& data = frame.data();
         const std::size_t perChannel = static_cast<std::size_t>(frame.samplesPerChannel());
-        mono.clear();
-        mono.reserve(perChannel);
+        left.clear();
+        right.clear();
+        left.reserve(perChannel);
+        right.reserve(perChannel);
         for (std::size_t i = 0; i < perChannel; ++i) {
-            float sum = 0.0f;
-            for (int c = 0; c < channels; ++c) sum += float(data[i * std::size_t(channels) + std::size_t(c)]);
-            mono.push_back(sum / float(channels) / 32768.0f);
+            const std::size_t at = i * std::size_t(channels);
+            if (streamSound && channels >= 2) {
+                left.push_back(float(data[at]) / 32768.0f);
+                right.push_back(float(data[at + 1]) / 32768.0f);
+            } else {
+                float sum = 0.0f;
+                for (int c = 0; c < channels; ++c) sum += float(data[at + std::size_t(c)]);
+                const float v = sum / float(channels) / 32768.0f;
+                left.push_back(v);
+                right.push_back(v);
+            }
         }
 
         std::lock_guard lock(mutex_);
@@ -112,21 +138,34 @@ public:
         s.streamSound = streamSound;
         if (s.rate != frame.sampleRate()) {
             s.rate = frame.sampleRate();
-            s.resampler.setRates(s.rate, kRate);
+            s.leftResampler.setRates(s.rate, kRate);
+            s.rightResampler.setRates(s.rate, kRate);
         }
-        resampled.clear();
-        s.resampler.process(mono.data(), mono.size(), resampled);
-        s.fifo.insert(s.fifo.end(), resampled.begin(), resampled.end());
+        leftOut.clear();
+        rightOut.clear();
+        s.leftResampler.process(left.data(), left.size(), leftOut);
+        s.rightResampler.process(right.data(), right.size(), rightOut);
+        const std::size_t n = std::min(leftOut.size(), rightOut.size());
+        for (std::size_t i = 0; i < n; ++i) {
+            s.fifo.push_back(leftOut[i]);
+            s.fifo.push_back(rightOut[i]);
+        }
 
         // A stalled output never builds up seconds of delay.
-        while (s.fifo.size() > kMaxQueued) s.fifo.pop_front();
+        while (s.fifo.size() > 2 * kMaxQueued) {
+            s.fifo.pop_front();
+            s.fifo.pop_front();
+        }
     }
 
-    /** @brief Sound of this device's own, played once: the test sound. */
+    /** @brief Sound of this device's own, played once: the test sound, mono. */
     void pushLocal(const std::vector<float>& samples) {
         std::lock_guard lock(mutex_);
         Stream& s = streams_[QStringLiteral("local")];
-        s.fifo.insert(s.fifo.end(), samples.begin(), samples.end());
+        for (const float v : samples) {
+            s.fifo.push_back(v);
+            s.fifo.push_back(v);
+        }
         s.playing = true;
     }
 
@@ -167,9 +206,12 @@ public:
         return false;
     }
 
-    /** @brief Mixes @p n samples into @p out. A voice starts once it has a cushion, and waits again after it runs dry. */
-    void render(float* out, std::size_t n) {
-        std::fill(out, out + n, 0.0f);
+    /**
+     * @brief Mixes @p frames stereo frames into @p out (left and right interleaved). A sound starts once it
+     *        has a cushion, and waits again after it runs dry.
+     */
+    void render(float* out, std::size_t frames) {
+        std::fill(out, out + 2 * frames, 0.0f);
 
         std::lock_guard lock(mutex_);
 
@@ -179,17 +221,17 @@ public:
             if (s.playing && !s.fifo.empty() && priority_.find(s.userId) != priority_.end()) ducking = true;
 
         for (auto& [key, s] : streams_) {
-            if (!s.playing && s.fifo.size() >= kCushion) s.playing = true;
+            if (!s.playing && s.fifo.size() >= 2 * kCushion) s.playing = true;
             if (!s.playing) continue;
 
             const auto& gains = s.streamSound ? streamGains_ : gains_;
             const auto g = gains.find(s.userId);
             float gain = s.userId == 0 || g == gains.end() ? 1.0f : g->second;
             if (ducking && s.userId != 0 && priority_.find(s.userId) == priority_.end()) gain *= kDucked;
-            const std::size_t take = std::min(n, s.fifo.size());
+            const std::size_t take = std::min(2 * frames, s.fifo.size() & ~std::size_t(1));
             for (std::size_t i = 0; i < take; ++i) out[i] += s.fifo[i] * gain;
             s.fifo.erase(s.fifo.begin(), s.fifo.begin() + std::ptrdiff_t(take));
-            if (take < n) s.playing = false;
+            if (take < 2 * frames) s.playing = false;
         }
     }
 
@@ -197,8 +239,9 @@ private:
     struct Stream {
         quint64 userId = 0;  ///< 0 for this device's own sound.
         bool streamSound = false;
-        std::deque<float> fifo;
-        audio::LinearResampler resampler;
+        std::deque<float> fifo;  ///< Left and right, interleaved.
+        audio::LinearResampler leftResampler;
+        audio::LinearResampler rightResampler;
         int rate = 0;
         bool playing = false;
     };
@@ -328,8 +371,9 @@ private:
     void startOutput() {
         stopOutput();
         const QAudioDevice device = findDevice(QMediaDevices::audioOutputs(), options_.outputDevice, QMediaDevices::defaultAudioOutput());
-        outFormat_ = pickFormat(device);
+        outFormat_ = pickOutputFormat(device);
         outResampler_.setRates(kRate, outFormat_.sampleRate());
+        outRightResampler_.setRates(kRate, outFormat_.sampleRate());
         sink_ = new QAudioSink(device, outFormat_, this);
         sink_->setBufferSize(outFormat_.bytesForDuration(40'000));
         sinkIo_ = sink_->start();
@@ -427,11 +471,18 @@ private:
 
         const qsizetype blockBytes = outFormat_.bytesForDuration(10'000);
         while (sink_->bytesFree() >= blockBytes) {
-            float mixed[kFrameSamples];
+            float mixed[2 * kFrameSamples];
             mixer_->render(mixed, kFrameSamples);
 
+            // The echo canceller hears what the speakers play, as one channel.
+            float left[kFrameSamples];
+            float right[kFrameSamples];
             std::vector<std::int16_t> pcm(static_cast<std::size_t>(kFrameSamples));
-            for (int i = 0; i < kFrameSamples; ++i) pcm[std::size_t(i)] = audio::toInt16(mixed[i]);
+            for (int i = 0; i < kFrameSamples; ++i) {
+                left[i] = mixed[2 * i];
+                right[i] = mixed[2 * i + 1];
+                pcm[std::size_t(i)] = audio::toInt16(0.5f * (left[i] + right[i]));
+            }
             livekit::AudioFrame reverse(std::move(pcm), kRate, 1, kFrameSamples);
             try {
                 if (apm_) apm_->processReverseStream(reverse);
@@ -439,8 +490,11 @@ private:
             }
 
             outScratch_.clear();
-            outResampler_.process(mixed, kFrameSamples, outScratch_);
-            sinkIo_->write(audio::monoToDevice(outScratch_.data(), outScratch_.size(), outFormat_));
+            outRightScratch_.clear();
+            outResampler_.process(left, kFrameSamples, outScratch_);
+            outRightResampler_.process(right, kFrameSamples, outRightScratch_);
+            const std::size_t n = std::min(outScratch_.size(), outRightScratch_.size());
+            sinkIo_->write(audio::stereoToDevice(outScratch_.data(), outRightScratch_.data(), n, outFormat_));
         }
 
         // Only the test sound was playing, and it is over.
@@ -463,9 +517,11 @@ private:
     QAudioFormat outFormat_;
     audio::LinearResampler inResampler_;
     audio::LinearResampler outResampler_;
+    audio::LinearResampler outRightResampler_;
     std::vector<float> scratch_;
     std::vector<float> micPending_;
     std::vector<float> outScratch_;
+    std::vector<float> outRightScratch_;
     bool sending_ = false;
     bool speaking_ = false;
     bool outputWanted_ = false;

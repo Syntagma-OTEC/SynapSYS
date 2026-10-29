@@ -75,40 +75,51 @@ namespace synapsys::voice::audio {
         }
     }
 
-    QByteArray monoToDevice(const float* in, std::size_t n, const QAudioFormat& format) {
+    namespace {
+
+        void writeSample(char* p, float v, const QAudioFormat& format) {
+            v = std::clamp(v, -1.0f, 1.0f);
+            switch (format.sampleFormat()) {
+            case QAudioFormat::Int16: {
+                const auto s = static_cast<std::int16_t>(v * 32767.0f);
+                std::memcpy(p, &s, sizeof s);
+                break;
+            }
+            case QAudioFormat::Int32: {
+                const auto s = static_cast<std::int32_t>(static_cast<double>(v) * 2147483647.0);
+                std::memcpy(p, &s, sizeof s);
+                break;
+            }
+            case QAudioFormat::Float:
+                std::memcpy(p, &v, sizeof v);
+                break;
+            case QAudioFormat::UInt8:
+                *p = static_cast<char>(static_cast<unsigned char>(std::lround(v * 127.0f + 128.0f)));
+                break;
+            default:
+                std::memset(p, 0, static_cast<std::size_t>(format.bytesPerSample()));
+                break;
+            }
+        }
+
+    }
+
+    QByteArray stereoToDevice(const float* left, const float* right, std::size_t n, const QAudioFormat& format) {
         const int channels = std::max(1, format.channelCount());
         const int bytesPerSample = format.bytesPerSample();
         QByteArray out(static_cast<qsizetype>(n) * channels * bytesPerSample, Qt::Uninitialized);
         char* p = out.data();
 
         for (std::size_t i = 0; i < n; ++i) {
-            float v = in[i];
-            if (v > 1.0f)
-                v = 1.0f;
-            else if (v < -1.0f)
-                v = -1.0f;
             for (int c = 0; c < channels; ++c) {
-                switch (format.sampleFormat()) {
-                case QAudioFormat::Int16: {
-                    const auto s = static_cast<std::int16_t>(v * 32767.0f);
-                    std::memcpy(p, &s, sizeof s);
-                    break;
-                }
-                case QAudioFormat::Int32: {
-                    const auto s = static_cast<std::int32_t>(static_cast<double>(v) * 2147483647.0);
-                    std::memcpy(p, &s, sizeof s);
-                    break;
-                }
-                case QAudioFormat::Float:
-                    std::memcpy(p, &v, sizeof v);
-                    break;
-                case QAudioFormat::UInt8:
-                    *p = static_cast<char>(static_cast<unsigned char>(std::lround(v * 127.0f + 128.0f)));
-                    break;
-                default:
-                    std::memset(p, 0, static_cast<std::size_t>(bytesPerSample));
-                    break;
-                }
+                float v = 0.0f;
+                if (channels == 1)
+                    v = 0.5f * (left[i] + right[i]);
+                else if (c == 0)
+                    v = left[i];
+                else if (c == 1)
+                    v = right[i];
+                writeSample(p, v, format);
                 p += bytesPerSample;
             }
         }

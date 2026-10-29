@@ -94,6 +94,11 @@ namespace synapsys::ui {
         SettingsRow* noiseRow_ = nullptr;
         SettingsRow* gainCleanRow_ = nullptr;
 
+        SettingsCard* video_ = nullptr;
+        ToggleSwitch* hardwareVideo_ = nullptr;
+        SettingsRow* hardwareVideoRow_ = nullptr;
+        QLabel* hardwareVideoNote_ = nullptr;
+
         SettingsCard* keys_ = nullptr;
         QKeySequenceEdit* pushKey_ = nullptr;
         QKeySequenceEdit* muteKey_ = nullptr;

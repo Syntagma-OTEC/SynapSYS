@@ -28,7 +28,8 @@ option(ENABLE_PACKAGING "Include CPack packaging rules" ON)
 # ON keeps them, for a build that is to be debugged from its crashes.
 option(SYNAPSYS_ALLOW_CORE_DUMPS "Let Release builds of the client write core dumps" OFF)
 # Voice and streaming calls through the LiveKit C++ SDK (cmake/LiveKitSdk.cmake).
-# Off with MinGW for now: the SDK's Windows release is built with MSVC.
+# Off with MinGW: the SDK's Windows release is built with MSVC, so calls on
+# Windows take the MSVC build (the windows-msvc-release preset).
 if(MINGW)
     set(_synapsys_voice_default OFF)
 else()
@@ -43,7 +44,14 @@ option(SYNAPSYS_VOICE "Build voice and streaming calls (LiveKit C++ SDK)" ${_syn
 # are in cmake/Hardening.cmake; each one is checked against the toolchain, so
 # GCC and Clang, glibc and musl, ELF and PE all get what they support.
 # ---------------------------------------------------------------------------
-add_compile_options(-Wall -Wextra -Wpedantic)
+if(MSVC)
+    # Sources are UTF-8; standard C++ (and/or/not, two-phase lookup); no min/max macros from windows.h;
+    # M_PI from <cmath>. Narrowing conversions are left unwarned, as GCC and Clang leave them here.
+    add_compile_options(/W3 /utf-8 /permissive- /Zc:__cplusplus /bigobj /wd4244 /wd4267 /wd4305)
+    add_compile_definitions(NOMINMAX _USE_MATH_DEFINES _CRT_SECURE_NO_WARNINGS)
+else()
+    add_compile_options(-Wall -Wextra -Wpedantic)
+endif()
 include(Hardening)
 
 # A library installed outside the system's own directories (a self-built
@@ -136,6 +144,12 @@ target_link_libraries(synapsys_voice_engine PUBLIC Qt6::Core Qt6::Multimedia)
 if(SYNAPSYS_VOICE)
     target_link_libraries(synapsys_voice_engine PRIVATE LiveKit::livekit)
     target_compile_definitions(synapsys_voice_engine PUBLIC SYNAPSYS_HAVE_VOICE=1)
+    if(LIVEKIT_FFI_VAAPI)
+        target_compile_definitions(synapsys_voice_engine PRIVATE SYNAPSYS_LIVEKIT_VAAPI=1)
+    endif()
+    if(LIVEKIT_FFI_NVENC)
+        target_compile_definitions(synapsys_voice_engine PRIVATE SYNAPSYS_LIVEKIT_NVENC=1)
+    endif()
 endif()
 file(GLOB_RECURSE HEADERS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/*.h")
 list(FILTER HEADERS EXCLUDE REGEX "/src/voice/engine/")
@@ -394,13 +408,22 @@ if(WIN32)
                 PATTERN "third_party" EXCLUDE
                 PATTERN "Testing" EXCLUDE
                 PATTERN "*_autogen" EXCLUDE
+                PATTERN "_deps" EXCLUDE
+                PATTERN "livekit-ffi" EXCLUDE
                 PATTERN "*.dll"
         )
+
+        # MSVC's runtime (msvcp140.dll, vcruntime140*.dll) goes beside the exe, so no
+        # redistributable has to be installed first.
+        if(MSVC)
+            set(CMAKE_INSTALL_SYSTEM_RUNTIME_DESTINATION .)
+            include(InstallRequiredSystemLibraries)
+        endif()
 
         # Fail loudly if the deploy targets were not run before cpack.
         install(CODE "
             if(NOT EXISTS \"${CMAKE_CURRENT_BINARY_DIR}/platforms/qwindows.dll\")
-                message(FATAL_ERROR \"Deployment missing: build the ntldd-deploy target before running cpack\")
+                message(FATAL_ERROR \"Deployment missing: build the windeployqt target (MSYS2: ntldd-deploy) before running cpack\")
             endif()
         ")
     else()

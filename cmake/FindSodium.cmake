@@ -40,7 +40,8 @@ find_path(Sodium_INCLUDE_DIR
 find_library(Sodium_LIBRARY
         NAMES sodium libsodium sodium.dll libsodium.dll.a
         HINTS ${_sodium_hints}
-        PATH_SUFFIXES lib bin
+        # The last two: libsodium's own MSVC release (libsodium-*-msvc.zip), unpacked into SODIUM_ROOT_DIR.
+        PATH_SUFFIXES lib bin x64/Release/v143/dynamic x64/Release/v142/dynamic
 )
 
 # On Windows, Sodium_LIBRARY above resolves to the *import* library

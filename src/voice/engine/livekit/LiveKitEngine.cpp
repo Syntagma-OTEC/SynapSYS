@@ -1,6 +1,7 @@
 #include "LiveKitEngine.h"
 
 #include "AudioPath.h"
+#include "HardwareEncoder.h"
 #include "StreamReader.h"
 #include "VideoPublisher.h"
 
@@ -15,8 +16,10 @@
 #include <condition_variable>
 #include <deque>
 #include <mutex>
+#include <string>
 #include <thread>
 #include <variant>
+#include <vector>
 
 namespace synapsys::voice {
 
@@ -26,6 +29,10 @@ bool VoiceEngine::available() {
 
 bool VoiceEngine::streamSoundAvailable() {
     return lk::SoundCapture::available();
+}
+
+QString VoiceEngine::hardwareVideoEncoder() {
+    return lk::hardwareEncoder();
 }
 
 std::unique_ptr<VoiceEngine> VoiceEngine::create(QObject* parent) {
@@ -45,7 +52,7 @@ public:
     /** @brief The stream sound's bitrate: well above a voice's, for music and games. */
     static constexpr int kKbps = 128;
 
-    SoundFeed() : source_(std::make_shared<livekit::AudioSource>(kRate, 1, 50)), thread_([this] { run(); }) {}
+    SoundFeed() : source_(std::make_shared<livekit::AudioSource>(kRate, 2, 50)), thread_([this] { run(); }) {}
 
     ~SoundFeed() {
         {
@@ -58,12 +65,12 @@ public:
 
     std::shared_ptr<livekit::AudioSource> source() const { return source_; }
 
-    /** @brief Mono floats at 48 kHz, from any thread; never waits long. At most a second queues. */
-    void push(const float* mono, std::size_t n) {
+    /** @brief @p frames stereo frames at 48 kHz, left and right interleaved, from any thread; never waits long. At most a second queues. */
+    void push(const float* stereo, std::size_t frames) {
         {
             std::lock_guard lock(mutex_);
-            queue_.insert(queue_.end(), mono, mono + n);
-            while (queue_.size() > std::size_t(kRate)) queue_.pop_front();
+            queue_.insert(queue_.end(), stereo, stereo + 2 * frames);
+            while (queue_.size() > 2 * std::size_t(kRate)) queue_.pop_front();
         }
         wake_.notify_one();
     }
@@ -73,20 +80,20 @@ private:
     static constexpr std::size_t kFrame = kRate / 100;
 
     void run() {
-        std::vector<std::int16_t> pcm(kFrame);
+        std::vector<std::int16_t> pcm(2 * kFrame);
         for (;;) {
             {
                 std::unique_lock lock(mutex_);
-                wake_.wait(lock, [this] { return stop_ || queue_.size() >= kFrame; });
+                wake_.wait(lock, [this] { return stop_ || queue_.size() >= 2 * kFrame; });
                 if (stop_) return;
-                for (std::size_t i = 0; i < kFrame; ++i) {
+                for (std::size_t i = 0; i < 2 * kFrame; ++i) {
                     const float v = std::clamp(queue_.front(), -1.0f, 1.0f);
                     pcm[i] = std::int16_t(v * 32767.0f);
                     queue_.pop_front();
                 }
             }
             try {
-                source_->captureFrame(livekit::AudioFrame(std::vector<std::int16_t>(pcm), kRate, 1, int(kFrame)));
+                source_->captureFrame(livekit::AudioFrame(std::vector<std::int16_t>(pcm), kRate, 2, int(kFrame)));
             } catch (const std::exception&) {
             }
         }
@@ -250,6 +257,9 @@ LiveKitEngine::LiveKitEngine(QObject* parent) : VoiceEngine(parent) {
 
     sdk_.setMaxThreadCount(1);  // SDK calls stay in order.
     sdk_.setExpiryTimeout(-1);
+
+    // The graphics card is asked once, here, so neither publishing nor the settings wait on its driver.
+    sdk_.start([] { hardwareEncoder(); });
 
     connect(audio_, &AudioPath::level, this, &VoiceEngine::inputLevel);
     connect(audio_, &AudioPath::speaking, this, &VoiceEngine::localSpeaking);
@@ -741,6 +751,7 @@ void LiveKitEngine::finish(const QString& reason, bool failedToJoin) {
 
 void LiveKitEngine::setOptions(const VoiceOptions& options) {
     audio_->setOptions(options);
+    hardwareVideo_ = options.hardwareVideo;
 }
 
 void LiveKitEngine::setMayTalk(bool mayTalk) {
@@ -983,7 +994,14 @@ void LiveKitEngine::publishVideo(VideoKind kind) {
     const VideoQuality q = v.publisher->quality();
     livekit::TrackPublishOptions options;
     options.source = kind == VideoKind::Camera ? livekit::TrackSource::SOURCE_CAMERA : livekit::TrackSource::SOURCE_SCREENSHARE;
-    options.video_codec = livekit::VideoCodec::VP8;
+    // H.264 through the graphics card when it has an encoder (and it may be used); VP8 in software otherwise,
+    // which does better than software H.264. Every app decodes both.
+    if (hardwareVideo_ && !hardwareEncoder().isEmpty()) {
+        options.video_codec = livekit::VideoCodec::H264;
+        options.video_encoder = livekit::VideoEncoderBackend::Hardware;
+    } else {
+        options.video_codec = livekit::VideoCodec::VP8;
+    }
     options.video_encoding = livekit::VideoEncodingOptions{ std::uint64_t(q.maxKbps) * 1000, double(q.fps) };
     options.simulcast = true;
     options.degradation_preference = kind == VideoKind::Camera ? livekit::DegradationPreference::Balanced
@@ -1127,7 +1145,7 @@ void LiveKitEngine::publishSound() {
             sound_.sid = sid;
 
             // Reading starts only now: nothing is captured that would not go out.
-            sound_.capture = std::make_unique<SoundCapture>([feed = sound_.feed](const float* mono, std::size_t n) { feed->push(mono, n); });
+            sound_.capture = std::make_unique<SoundCapture>([feed = sound_.feed](const float* stereo, std::size_t frames) { feed->push(stereo, frames); });
             QString why;
             if (!sound_.capture->start(sound_.target, &why)) {
                 stopSound();

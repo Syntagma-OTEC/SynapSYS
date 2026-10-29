@@ -15960,6 +15960,26 @@ Erreicht unter %2</translation>
             <source>label.voiceWhisperKeys</source>
             <translation>Flüstertasten · %1 von %2</translation>
         </message>
+        <message>
+            <source>label.voiceVideo</source>
+            <translation>Video</translation>
+        </message>
+        <message>
+            <source>label.voiceHardwareVideo</source>
+            <translation>Mit der Grafikkarte kodieren</translation>
+        </message>
+        <message>
+            <source>label.voiceHardwareVideoHint</source>
+            <translation>Kamera und Bildschirm gehen als H.264 von der Grafikkarte raus; das entlastet den Prozessor. Gilt ab dem nächsten Teilen oder Einschalten der Kamera.</translation>
+        </message>
+        <message>
+            <source>label.voiceHardwareVideoFound</source>
+            <translation>Auf diesem Computer gefunden: %1.</translation>
+        </message>
+        <message>
+            <source>label.voiceHardwareVideoNone</source>
+            <translation>Auf diesem Computer wurde kein Grafikkarten-Encoder gefunden, deshalb kodiert der Prozessor.</translation>
+        </message>
     </context>
     <context>
         <name>VoiceRoomDialog</name>

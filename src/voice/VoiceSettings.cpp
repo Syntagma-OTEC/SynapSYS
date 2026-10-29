@@ -96,6 +96,7 @@ VoiceOptions options() {
     o.echoCancellation = s.value(kGroup + QStringLiteral("echoCancellation"), true).toBool();
     o.noiseSuppression = s.value(kGroup + QStringLiteral("noiseSuppression"), true).toBool();
     o.autoGain = s.value(kGroup + QStringLiteral("autoGain"), true).toBool();
+    o.hardwareVideo = s.value(kGroup + QStringLiteral("hardwareVideo"), true).toBool();
     return o;
 }
 
@@ -109,6 +110,7 @@ void storeOptions(const VoiceOptions& o) {
     s.setValue(kGroup + QStringLiteral("echoCancellation"), o.echoCancellation);
     s.setValue(kGroup + QStringLiteral("noiseSuppression"), o.noiseSuppression);
     s.setValue(kGroup + QStringLiteral("autoGain"), o.autoGain);
+    s.setValue(kGroup + QStringLiteral("hardwareVideo"), o.hardwareVideo);
 }
 
 QKeySequence pushToTalkKey() {

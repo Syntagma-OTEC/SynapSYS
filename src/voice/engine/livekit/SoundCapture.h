@@ -17,7 +17,8 @@ namespace synapsys::voice::lk {
      * shared with its sound never sends the call back into the call. Nothing
      * is changed on the system: the links go with the node.
      *
-     * Frames arrive on PipeWire's own thread, as mono floats at 48 kHz.
+     * Frames arrive on PipeWire's own thread, as stereo floats at 48 kHz, left
+     * and right interleaved.
      */
     class SoundCapture {
     public:
@@ -27,7 +28,8 @@ namespace synapsys::voice::lk {
             QString binary;  ///< The program's file name, as PipeWire lists it; empty to match by process alone.
         };
 
-        using Sink = std::function<void(const float* mono, std::size_t samples)>;
+        /** @brief @p frames stereo frames, left and right interleaved. */
+        using Sink = std::function<void(const float* stereo, std::size_t frames)>;
 
         /** @return Whether this build reads sound from PipeWire at all. */
         static bool available();

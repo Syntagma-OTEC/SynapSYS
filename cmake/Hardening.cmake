@@ -14,7 +14,18 @@ builds with what it can do instead of failing on what it cannot.
                  protection (CET on x86, BTI/PAC on AArch64),
                  _FORTIFY_SOURCE=3, libstdc++ / libc++ assertions,
                  full RELRO, non-executable stack; on Windows ASLR + DEP
+  MSVC           Control Flow Guard and CET shadow stack in optimized
+                 builds (/GS, ASLR and DEP are on by default)
 #]=======================================================================]
+
+# MSVC: buffer checks (/GS), ASLR with high entropy and DEP are its defaults; Control Flow Guard and
+# CET shadow stacks are added, in optimized builds as with the others.
+if(MSVC)
+    set(_synapsys_optimized "$<CONFIG:Release,RelWithDebInfo,MinSizeRel>")
+    add_compile_options("$<${_synapsys_optimized}:/guard:cf>")
+    add_link_options("$<${_synapsys_optimized}:/guard:cf>" "$<${_synapsys_optimized}:/CETCOMPAT>")
+    return()
+endif()
 
 if(NOT CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     return()
