@@ -365,6 +365,12 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
         {"CALL_FULL",          "messageBox.callFull.error"},
         {"NO_TICKET",          "messageBox.noTicket.error"},
         {"NOT_IN_CALL",        "messageBox.notInCall.error"},
+        {"ROOM_NOT_FOUND",     "messageBox.roomNotFound.error"},
+        {"ROOM_FULL",          "messageBox.roomFull.error"},
+        {"TOO_MANY_ROOMS",     "messageBox.tooManyRooms.error"},
+        {"TEMPORARY_ROOMS_OFF","messageBox.temporaryRoomsOff.error"},
+        {"INVALID_LIMIT",      "messageBox.invalidLimit.error"},
+        {"INVALID_SETTINGS",   "messageBox.invalidSettings.error"},
         {"BLOCKED",            "messageBox.blocked.error"},
         {"BLOCKED_BY_YOU",     "messageBox.blockedByYou.error"},
         {"CANNOT_BLOCK_SELF",  "messageBox.cannotBlockSelf.error"},
@@ -1501,6 +1507,14 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_CALL_UPDATE:
     case MAGIC_CALL_KEY:
     case MAGIC_CALL_ENDED:
+    case MAGIC_CALL_ROOMS_RESPONSE:
+    case MAGIC_CALL_ROOM_SAVE_RESPONSE:
+    case MAGIC_CALL_ROOM_DELETE_RESPONSE:
+    case MAGIC_CALL_MOVE_RESPONSE:
+    case MAGIC_CALL_TALK_RESPONSE:
+    case MAGIC_CALL_VOICE_SETTINGS_RESPONSE:
+    case MAGIC_CALL_ROOMS_UPDATE:
+    case MAGIC_CALL_ROUTE:
         emit callFrame(magic, obj);
         break;
 

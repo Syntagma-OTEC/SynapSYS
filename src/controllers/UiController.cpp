@@ -643,6 +643,7 @@ void UiController::openServerSettings() {
         }
     });
 
+    emit serverSettingsOpened(page);
     serverSettings_ = page;
     pages_->open(page);
 }

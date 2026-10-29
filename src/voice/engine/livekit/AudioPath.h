@@ -4,6 +4,7 @@
 
 #include <QMediaDevices>
 #include <QObject>
+#include <QSet>
 #include <QString>
 #include <QThread>
 
@@ -52,6 +53,9 @@ namespace synapsys::voice::lk {
         void setPlaying(bool playing);
 
         void setPushHeld(bool held);
+
+        /** @brief While true the microphone sends silence, open or not. */
+        void setWithheld(bool withheld);
         void setMicTest(bool on);
         void playTestSound();
 
@@ -65,6 +69,9 @@ namespace synapsys::voice::lk {
         void remoteUnsubscribed(const QString& trackSid);
         void clearRemote();
         void setGain(quint64 userId, double gain);
+
+        /** @brief Whom to play, and the priority speakers who turn the rest down while they talk. */
+        void setRoute(const QSet<quint64>& sources, const QSet<quint64>& priority);
 
         QList<AudioDevice> inputDevices() const;
         QList<AudioDevice> outputDevices() const;

@@ -2,6 +2,7 @@
 #include "src/ui/Icons.h"
 #include "ui_channelsSection.h"
 #include "ChannelPermissionsPane.h"
+#include "VoiceChannelEditor.h"
 #include "ChannelModerationEditor.h"
 #include "src/ui/ModerationGlyphs.h"
 #include "src/theme/ThemeColors.h"
@@ -26,6 +27,7 @@
 #include <QMessageBox>
 #include <QPainter>
 #include <QPushButton>
+#include <QScrollArea>
 #include <QStackedWidget>
 #include <QTimer>
 #include <QToolButton>
@@ -207,8 +209,9 @@ void ChannelsSection::buildEditor() {
 
     tabOverview_ = new QPushButton(tr("tab.overview"), tabs_);
     tabPermissions_ = new QPushButton(tr("tab.permissions"), tabs_);
+    tabVoice_ = new QPushButton(tr("tab.voice"), tabs_);
     auto* tabs = new QButtonGroup(this);
-    for (QPushButton* tab : { tabOverview_, tabPermissions_ }) {
+    for (QPushButton* tab : { tabOverview_, tabPermissions_, tabVoice_ }) {
         tab->setObjectName(QStringLiteral("channelItemTab"));
         tab->setCheckable(true);
         tab->setCursor(Qt::PointingHandCursor);
@@ -221,8 +224,19 @@ void ChannelsSection::buildEditor() {
     ui->itemHeader->addWidget(itemTitle_, 1, Qt::AlignVCenter);
     ui->itemHeader->addWidget(tabs_, 0, Qt::AlignVCenter);
 
-    connect(tabOverview_, &QPushButton::clicked, this, [this] { onPermissionsTab_ = false; refreshPane(); });
-    connect(tabPermissions_, &QPushButton::clicked, this, [this] { onPermissionsTab_ = true; refreshPane(); });
+    connect(tabOverview_, &QPushButton::clicked, this, [this] { onPermissionsTab_ = false; onVoiceTab_ = false; refreshPane(); });
+    connect(tabPermissions_, &QPushButton::clicked, this, [this] { onPermissionsTab_ = true; onVoiceTab_ = false; refreshPane(); });
+    connect(tabVoice_, &QPushButton::clicked, this, [this] { onPermissionsTab_ = false; onVoiceTab_ = true; refreshPane(); });
+
+    // A voice channel's Voice tab: its sound and its rooms, kept apart from the tree's changes.
+    auto* voiceScroll = new QScrollArea(ui->itemPages);
+    voiceScroll->setObjectName(QStringLiteral("voiceChannelScroll"));
+    voiceScroll->setFrameShape(QFrame::NoFrame);
+    voiceScroll->setWidgetResizable(true);
+    voice_ = new VoiceChannelEditor(voiceScroll);
+    voiceScroll->setWidget(voice_);
+    ui->itemPages->addWidget(voiceScroll);
+    voicePage_ = voiceScroll;
 
     // Nothing picked: what the pane is for.
     ui->emptyIcon->setPixmap(synapsys::ui::themedIcon(u"channel-types/text").pixmap(kEmptyIconSize, kEmptyIconSize));
@@ -1273,8 +1287,19 @@ void ChannelsSection::refreshPane() {
     const quint64 channelId = category || persistent.startsWith(QLatin1String("temp-")) ? 0 : persistent.toULongLong();
     if (!(moderation_->channel() == channelId && moderation_->dirty())) moderation_->showFor(channelId);
 
-    tabOverview_->setChecked(!onPermissionsTab_);
+    // The Voice tab: a saved voice channel's, for Manage Channels.
+    const bool voiceTab = channelId != 0 && type == ChannelType::Voice && session_ && session_->canIn(channelId, ManageChannels);
+    tabVoice_->setVisible(voiceTab);
+    if (!voiceTab) onVoiceTab_ = false;
+
+    tabOverview_->setChecked(!onPermissionsTab_ && !onVoiceTab_);
     tabPermissions_->setChecked(onPermissionsTab_);
+    tabVoice_->setChecked(onVoiceTab_);
+    if (onVoiceTab_) {
+        ui->itemPages->setCurrentWidget(voicePage_);
+        emit voiceTabShown(channelId);
+        return;
+    }
     if (!onPermissionsTab_) {
         ui->itemPages->setCurrentWidget(ui->overviewScroll);
         return;

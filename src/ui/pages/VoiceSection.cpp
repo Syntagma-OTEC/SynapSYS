@@ -1,6 +1,7 @@
 #include "VoiceSection.h"
 
 #include "src/theme/ThemeColors.h"
+#include "src/ui/Icons.h"
 #include "src/ui/components/elements/ToggleSwitch/ToggleSwitch.h"
 #include "src/ui/pages/SettingsCard.h"
 #include "src/voice/VoiceSettings.h"
@@ -187,10 +188,32 @@ VoiceSection::VoiceSection(QWidget* parent) : QWidget(parent) {
         edit->setClearButtonEnabled(true);
         edit->setMinimumWidth(160);
     }
+    priorityKey_ = new QKeySequenceEdit(voice::settings::priorityKey(), keys_);
+    broadcastKey_ = new QKeySequenceEdit(voice::settings::broadcastKey(), keys_);
+    for (QKeySequenceEdit* edit : { priorityKey_, broadcastKey_ }) {
+        edit->setMaximumSequenceLength(1);
+        edit->setClearButtonEnabled(true);
+        edit->setMinimumWidth(160);
+    }
     pushKeyRow_ = keys_->addRow(pushKey_);
     muteKeyRow_ = keys_->addRow(muteKey_);
+    priorityKeyRow_ = keys_->addRow(priorityKey_);
+    broadcastKeyRow_ = keys_->addRow(broadcastKey_);
     keysNote_ = keys_->addNote(QString());
     column->addCard(keys_);
+
+    // Whisper keys: up to five, each to a person or a room picked in each channel.
+    whisper_ = new SettingsCard(column);
+    whisperRows_ = new QWidget(whisper_);
+    whisperRows_->setObjectName(QStringLiteral("voiceWhisperRows"));
+    auto* rows = new QVBoxLayout(whisperRows_);
+    rows->setContentsMargins(16, 0, 16, 0);  // Level with the card's title.
+    rows->setSpacing(6);
+    whisper_->addBlock(whisperRows_, false);
+    addWhisper_ = settingsButton("secondary", whisper_);
+    whisper_->addHeaderWidget(addWhisper_);
+    whisperNote_ = whisper_->addNote(QString());
+    column->addCard(whisper_);
 
     // Volumes set per person.
     people_ = new SettingsCard(column);
@@ -213,6 +236,20 @@ VoiceSection::VoiceSection(QWidget* parent) : QWidget(parent) {
     for (ToggleSwitch* t : { echo_, noise_, gain_ }) connect(t, &QAbstractButton::toggled, this, [this] { store(); });
     connect(pushKey_, &QKeySequenceEdit::editingFinished, this, [this] { voice::settings::setPushToTalkKey(pushKey_->keySequence()); });
     connect(muteKey_, &QKeySequenceEdit::editingFinished, this, [this] { voice::settings::setMuteKey(muteKey_->keySequence()); });
+    connect(priorityKey_, &QKeySequenceEdit::editingFinished, this, [this] { voice::settings::setPriorityKey(priorityKey_->keySequence()); });
+    connect(broadcastKey_, &QKeySequenceEdit::editingFinished, this, [this] { voice::settings::setBroadcastKey(broadcastKey_->keySequence()); });
+    connect(addWhisper_, &QPushButton::clicked, this, [this] {
+        QVector<voice::settings::WhisperKey> keys = voice::settings::whisperKeys();
+        if (keys.size() >= voice::settings::kMaxWhisperKeys) return;
+
+        // A fresh id, so no target of a key gone before comes back with it.
+        int id = 1;
+        for (const auto& k : keys) id = std::max(id, k.id + 1);
+        keys.append({ id, QKeySequence(), false });
+        voice::settings::setWhisperKeys(keys);
+        rebuildWhisperKeys();
+        if (!whisperKeys_.isEmpty()) whisperKeys_.last().key->setFocus();
+    });
     connect(testSound_, &QPushButton::clicked, this, [this] { if (engine_) engine_->playTestSound(); });
     connect(resetPeople_, &QPushButton::clicked, this, [this] {
         voice::settings::resetPeople();
@@ -222,7 +259,7 @@ VoiceSection::VoiceSection(QWidget* parent) : QWidget(parent) {
 
     // A build without voice says so, and offers nothing to change.
     const bool available = voice::VoiceEngine::available();
-    for (QWidget* card : std::initializer_list<QWidget*>{ mic_, speakers_, talk_, cleanup_, keys_, people_ }) card->setEnabled(available);
+    for (QWidget* card : std::initializer_list<QWidget*>{ mic_, speakers_, talk_, cleanup_, keys_, whisper_, people_ }) card->setEnabled(available);
 
     retranslate();
 }
@@ -269,6 +306,71 @@ void VoiceSection::store() {
     if (apply_) apply_();
 }
 
+void VoiceSection::rebuildWhisperKeys() {
+    QLayout* rows = whisperRows_->layout();
+    while (QLayoutItem* item = rows->takeAt(0)) {
+        if (QWidget* w = item->widget()) {
+            w->hide();
+            w->deleteLater();
+        }
+        delete item;
+    }
+    whisperKeys_.clear();
+
+    // A key with no key yet is kept until it gets one; whisperKeys() leaves it out when read back.
+    for (const voice::settings::WhisperKey& k : voice::settings::whisperKeys()) {
+        auto* row = new QWidget(whisperRows_);
+        row->setObjectName(QStringLiteral("voiceWhisperRow"));
+        auto* line = new QHBoxLayout(row);
+        line->setContentsMargins(0, 0, 0, 0);
+        line->setSpacing(8);
+
+        auto* kind = new QComboBox(row);
+        kind->addItem(tr("label.voiceWhisperPerson"), false);
+        kind->addItem(tr("label.voiceWhisperRoom"), true);
+        kind->setCurrentIndex(k.room ? 1 : 0);
+        kind->setAccessibleName(tr("label.voiceWhisperKind"));
+        kind->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+        kind->setMinimumContentsLength(10);  // Narrow windows cut the words, never widen the card.
+        line->addWidget(kind, 1);
+
+        auto* key = new QKeySequenceEdit(k.key, row);
+        key->setMaximumSequenceLength(1);
+        key->setMinimumWidth(110);
+        key->setAccessibleName(tr("label.voiceWhisperKey"));
+        line->addWidget(key);
+
+        auto* remove = new QPushButton(row);
+        remove->setObjectName(QStringLiteral("voiceWhisperRemove"));
+        remove->setIcon(synapsys::ui::themedIcon(u"close"));
+        remove->setToolTip(tr("tooltip.voiceWhisperRemove"));
+        remove->setAccessibleName(tr("tooltip.voiceWhisperRemove"));
+        remove->setCursor(Qt::PointingHandCursor);
+        line->addWidget(remove);
+        rows->addWidget(row);
+
+        whisperKeys_.append({ k.id, kind, key });
+        connect(kind, &QComboBox::currentIndexChanged, this, &VoiceSection::storeWhisperKeys);
+        connect(key, &QKeySequenceEdit::editingFinished, this, &VoiceSection::storeWhisperKeys);
+        connect(remove, &QPushButton::clicked, this, [this, id = k.id] {
+            QVector<voice::settings::WhisperKey> keys = voice::settings::whisperKeys();
+            keys.removeIf([id](const voice::settings::WhisperKey& w) { return w.id == id; });
+            voice::settings::setWhisperKeys(keys);
+            rebuildWhisperKeys();
+        });
+    }
+
+    whisper_->setTitle(tr("label.voiceWhisperKeys").arg(whisperKeys_.size()).arg(voice::settings::kMaxWhisperKeys));
+    addWhisper_->setEnabled(whisperKeys_.size() < voice::settings::kMaxWhisperKeys);
+}
+
+void VoiceSection::storeWhisperKeys() {
+    QVector<voice::settings::WhisperKey> keys;
+    for (const WhisperRow& row : std::as_const(whisperKeys_))
+        keys.append({ row.id, row.key->keySequence(), row.kind->currentData().toBool() });
+    voice::settings::setWhisperKeys(keys);
+}
+
 void VoiceSection::refreshPeople() {
     peopleNote_->setText(tr("label.voicePeopleSet").arg(voice::settings::peopleSet()));
     resetPeople_->setEnabled(voice::settings::peopleSet() > 0);
@@ -293,7 +395,12 @@ void VoiceSection::retranslate() {
     keys_->setTitle(tr("label.voiceKeys"));
     pushKeyRow_->setText(tr("label.voicePushToTalkKey"));
     muteKeyRow_->setText(tr("label.voiceMuteKey"));
+    priorityKeyRow_->setText(tr("label.voicePriorityKey"), tr("label.voiceHoldNeedsPermission"));
+    broadcastKeyRow_->setText(tr("label.voiceBroadcastKey"), tr("label.voiceHoldNeedsPermission"));
     keysNote_->setText(tr("label.voiceKeysNote"));
+    addWhisper_->setText(tr("button.voiceAddWhisperKey"));
+    whisperNote_->setText(tr("label.voiceWhisperNote"));
+    rebuildWhisperKeys();
     people_->setTitle(tr("label.voicePeople"), tr("label.voicePeopleHint"));
     resetPeople_->setText(tr("button.voiceResetAll"));
     refreshPeople();

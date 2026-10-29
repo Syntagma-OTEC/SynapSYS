@@ -1530,10 +1530,49 @@ QWidget#voiceMeterRow,
 QWidget#voiceMenuHeader,
 QWidget#voiceMenuVolume,
 QWidget#voiceMenuVolume QLabel,
+QWidget#voiceBroadcastBanner,
+QWidget#voiceRoomRoles,
+QWidget#voiceWhisperRows,
+QWidget#voiceWhisperRow,
+QWidget#voiceBitrateChips,
+QWidget#voiceChannelEditor,
+QScrollArea#voiceChannelScroll,
+QScrollArea#voiceChannelScroll > QWidget > QWidget,
 QScrollArea#voiceRoomsScroll,
 QScrollArea#voiceRoomsScroll > QWidget > QWidget {
     background: transparent;
     border: none;
+}
+
+/* The room form: the limit's value and the push-to-talk line as the board has them. */
+QLabel#voiceRoomLimitValue,
+QLabel#voiceRoomPttTitle {
+    color: @text-bright@;
+    font-size: 14px;
+}
+
+/* Delete room: words in the danger color, no box, at the form's foot. */
+QPushButton#voiceRoomDelete {
+    background: transparent;
+    border: none;
+    color: @danger@;
+    padding: 0 4px;
+}
+
+QPushButton#voiceRoomDelete:hover {
+    text-decoration: underline;
+}
+
+/* A whisper key's X. */
+QPushButton#voiceWhisperRemove {
+    background: transparent;
+    border: none;
+    min-width: 32px;
+    max-width: 32px;
+}
+
+QPushButton#voiceWhisperRemove:hover {
+    background-color: @hover-surface@;
 }
 
 /* Leave, in the connected panel: a quiet red square that fills on hover. */

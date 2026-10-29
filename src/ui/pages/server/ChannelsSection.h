@@ -42,6 +42,7 @@ namespace synapsys::ui { class SaveBar; class SettingsCard; class SettingsRow; }
 class AdminUserModel;
 class ChannelPermissionsPane;
 class ChannelModerationEditor;
+class VoiceChannelEditor;
 class ChannelTreeView;
 class ElidedLabel;
 class QBoxLayout;
@@ -76,6 +77,9 @@ public:
 
     /** @brief Releases the working model and the generated UI. */
     ~ChannelsSection();
+
+    /** @return The Voice tab's form, for whoever carries its settings to and from the server. */
+    VoiceChannelEditor* voiceEditor() const { return voice_; }
 
     /** @return Whether there are changes not yet sent: in the tree, its permissions, or the Overview's moderation. */
     bool hasUnsavedChanges() const;
@@ -140,6 +144,9 @@ signals:
      * @param payload JSON-encoded batch update.
      */
     void requestChannelUpdate(const QByteArray &payload);
+
+    /** @brief The Voice tab opened on @p channelId: its settings are wanted. */
+    void voiceTabShown(quint64 channelId);
 
 protected:
     /** @brief Takes in a tree that changed while the page was not on screen. */
@@ -226,6 +233,8 @@ private:
     QWidget* tabs_ = nullptr;
     QPushButton* tabOverview_ = nullptr;
     QPushButton* tabPermissions_ = nullptr;
+    QPushButton* tabVoice_ = nullptr;
+    QWidget* voicePage_ = nullptr;
 
     /** @brief The Overview's General card: the name, which renames as it is typed, and the kind. */
     QLineEdit* nameEdit_ = nullptr;
@@ -243,6 +252,7 @@ private:
 
     /** @brief The Overview's slow mode and lock, sent as a batch of their own; see moderationSaving_. */
     ChannelModerationEditor* moderation_ = nullptr;
+    VoiceChannelEditor* voice_ = nullptr;
 
     /** @brief Under the editor while anything differs from the server: saves the tree's batch and the moderation. */
     synapsys::ui::SaveBar* saveBar_ = nullptr;
@@ -252,6 +262,7 @@ private:
 
     /** @brief Whether the Permissions tab is the one shown, kept from one item to the next. */
     bool onPermissionsTab_ = false;
+    bool onVoiceTab_ = false;
 
     /** @brief What the open picker is for: to allow View Channel, or to list; and on which item, by targetKey(). */
     bool pickerForAccess_ = false;

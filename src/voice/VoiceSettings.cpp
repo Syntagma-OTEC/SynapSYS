@@ -9,6 +9,8 @@ namespace synapsys::voice::settings {
 namespace {
     const QString kGroup = QStringLiteral("voice/");
     const QString kPeople = QStringLiteral("voice/people/");
+    const QString kWhisper = QStringLiteral("voice/whisper");
+    const QString kTargets = QStringLiteral("voice/whisperTargets/");
 
     /** @brief A key from the settings file, as long as it is one key, or the default. */
     QKeySequence keyOr(const QString& name, const QKeySequence& fallback) {
@@ -96,6 +98,81 @@ QKeySequence muteKey() {
 
 void setMuteKey(const QKeySequence& key) {
     QSettings().setValue(kGroup + QStringLiteral("muteKey"), key.toString(QKeySequence::PortableText));
+}
+
+QKeySequence priorityKey() {
+    return keyOr(QStringLiteral("priorityKey"), QKeySequence(Qt::Key_P));
+}
+
+void setPriorityKey(const QKeySequence& key) {
+    QSettings().setValue(kGroup + QStringLiteral("priorityKey"), key.toString(QKeySequence::PortableText));
+}
+
+QKeySequence broadcastKey() {
+    return keyOr(QStringLiteral("broadcastKey"), QKeySequence(Qt::Key_B));
+}
+
+void setBroadcastKey(const QKeySequence& key) {
+    QSettings().setValue(kGroup + QStringLiteral("broadcastKey"), key.toString(QKeySequence::PortableText));
+}
+
+QVector<WhisperKey> whisperKeys() {
+    QSettings s;
+    if (!s.contains(kWhisper + QStringLiteral("/size"))) return { WhisperKey{ 1, QKeySequence(Qt::Key_F), false } };
+
+    QVector<WhisperKey> out;
+    const int n = std::min(s.beginReadArray(kWhisper), kMaxWhisperKeys);
+    for (int i = 0; i < n; ++i) {
+        s.setArrayIndex(i);
+        WhisperKey k;
+        k.id = s.value(QStringLiteral("id")).toInt();
+        const QString stored = s.value(QStringLiteral("key")).toString();
+        k.key = stored.size() <= 64 ? QKeySequence::fromString(stored, QKeySequence::PortableText) : QKeySequence();
+        k.room = s.value(QStringLiteral("room")).toBool();
+        if (k.id > 0 && k.key.count() <= 1) out.append(k);  // Without a key yet while it is being set.
+    }
+    s.endArray();
+    return out;
+}
+
+void setWhisperKeys(const QVector<WhisperKey>& keys) {
+    QSettings s;
+    const QVector<WhisperKey> before = whisperKeys();
+
+    s.beginWriteArray(kWhisper, std::min<int>(int(keys.size()), kMaxWhisperKeys));
+    for (int i = 0; i < keys.size() && i < kMaxWhisperKeys; ++i) {
+        s.setArrayIndex(i);
+        s.setValue(QStringLiteral("id"), keys[i].id);
+        s.setValue(QStringLiteral("key"), keys[i].key.toString(QKeySequence::PortableText));
+        s.setValue(QStringLiteral("room"), keys[i].room);
+    }
+    s.endArray();
+
+    // A key gone, or turned from person to room or back, forgets what it reached.
+    for (const WhisperKey& old : before) {
+        const auto now = std::find_if(keys.cbegin(), keys.cend(), [&old](const WhisperKey& k) { return k.id == old.id; });
+        if (now == keys.cend() || now->room != old.room) s.remove(kTargets + QString::number(old.id));
+    }
+}
+
+quint64 whisperTarget(int keyId, quint64 channelId) {
+    bool ok = false;
+    const quint64 id = QSettings().value(kTargets + QString::number(keyId) + QLatin1Char('/') + QString::number(channelId)).toString().toULongLong(&ok);
+    return ok ? id : 0;
+}
+
+void setWhisperTarget(int keyId, quint64 channelId, quint64 target) {
+    if (keyId <= 0 || channelId == 0) return;
+
+    QSettings s;
+    const QString name = kTargets + QString::number(keyId) + QLatin1Char('/') + QString::number(channelId);
+    s.beginGroup(kTargets + QString::number(keyId));
+    const bool full = !s.contains(QString::number(channelId)) && s.childKeys().size() >= kMaxWhisperChannels;
+    s.endGroup();
+    if (full) return;
+
+    // The id goes in as text: a QSettings number may not hold all 64 bits.
+    s.setValue(name, QString::number(target));
 }
 
 double volumeFor(quint64 userId) {

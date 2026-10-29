@@ -22,6 +22,8 @@
 #include "src/network/ServerAddress.h"
 #include "src/ui/components/elements/NoticeBar/NoticeBar.h"
 #include "src/ui/pages/ServerSettingsPage.h"
+#include "src/ui/pages/server/ChannelsSection.h"
+#include "src/ui/pages/server/VoiceChannelEditor.h"
 #include "src/ui/pages/UserSettingsPage.h"
 #include "src/ui/pages/VoiceSection.h"
 #include "src/ui/components/models/UiMessageModel.h"
@@ -588,6 +590,32 @@ void AppController::connectSignals() {
     connect(voiceViewController_, &synapsys::controller::VoiceViewController::profileRequested, uiController, &UiController::showMemberCard);
     connect(voiceViewController_, &synapsys::controller::VoiceViewController::messageRequested, uiController, &UiController::requestStartDm);
     connect(voiceViewController_, &synapsys::controller::VoiceViewController::openChannelRequested, this, &AppController::openChannel);
+
+    // A voice channel's Voice tab in Channels settings: its settings come from the call side, and go back there.
+    connect(uiController, &UiController::serverSettingsOpened, this, [this](ServerSettingsPage* page) {
+        using synapsys::controller::VoiceChannelSetup;
+        VoiceChannelEditor* editor = page->channels()->voiceEditor();
+        auto fill = [this, editor](quint64 channelId) {
+            const VoiceChannelSetup setup = voiceController_->setup(channelId);
+            if (!setup.known) return;
+            editor->setValues(channelId, { setup.bitrate, setup.tempRooms, setup.maxRooms, setup.defaultLimit });
+        };
+        connect(page->channels(), &ChannelsSection::voiceTabShown, editor, [this, fill](quint64 channelId) {
+            voiceController_->requestRooms(channelId);
+            fill(channelId);
+        });
+        connect(voiceController_, &synapsys::controller::VoiceController::roomsChanged, editor, [editor, fill](quint64 channelId) {
+            if (channelId == editor->channel()) fill(channelId);
+        });
+        connect(editor, &VoiceChannelEditor::saveRequested, voiceController_, [this](quint64 channelId, const VoiceChannelEditor::Values& v) {
+            VoiceChannelSetup setup = voiceController_->setup(channelId);
+            setup.bitrate = v.bitrate;
+            setup.tempRooms = v.tempRooms;
+            setup.maxRooms = v.maxRooms;
+            setup.defaultLimit = v.defaultLimit;
+            voiceController_->saveVoiceSettings(channelId, setup);
+        });
+    });
 
     calendarController_ = new CalendarController(uiController->chatPage(), uiController, messageController, socketManager, session_,
                                                  notificationController_, prompts_, this);

@@ -10,11 +10,15 @@
 #include "src/voice/VoiceSettings.h"
 #include "src/voice/engine/VoiceEngine.h"
 
+#include <QApplication>
 #include <QCoreApplication>
-#include <QGuiApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QKeyEvent>
+#include <QTimer>
+#include <QWidget>
+
+#include <algorithm>
 
 namespace synapsys::controller {
 
@@ -26,6 +30,21 @@ namespace {
         bool ok = false;
         const quint64 id = v.toString().toULongLong(&ok);
         return ok ? id : 0;
+    }
+
+    /** @return Most rooms a channel lists that are taken in; the server's cap is 25. */
+    constexpr int kMaxRoomsRead = 50;
+
+    /** @return Whether a text field has the keyboard: a bare letter there is typing. */
+    bool typing() {
+        const QWidget* focus = QApplication::focusWidget();
+        return focus && focus->testAttribute(Qt::WA_InputMethodEnabled);
+    }
+
+    /** @return Whether @p key is one letter or sign without Ctrl, Alt or Meta. */
+    bool bare(const QKeySequence& key) {
+        return !key.isEmpty()
+            && (key[0].keyboardModifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier)) == 0;
     }
 
     /** @return Whether @p event is @p key: the same key with at least its modifiers. */
@@ -42,6 +61,12 @@ VoiceController::VoiceController(MessageController* messageController, network::
       prompts_(prompts), engine_(VoiceEngine::create()) {
     Q_ASSERT(messageController_ && socketManager_ && session_ && prompts_);
     engine_->setOptions(voice::settings::options());
+
+    // A talk key let go: its last words still go where it sent them, then the route changes.
+    talkRelease_ = new QTimer(this);
+    talkRelease_->setSingleShot(true);
+    talkRelease_->setInterval(230);
+    connect(talkRelease_, &QTimer::timeout, this, &VoiceController::sendTalk);
 }
 
 VoiceController::~VoiceController() {
@@ -55,6 +80,8 @@ void VoiceController::connectSignals() {
     connect(messageController_, &MessageController::loginSuccessful, this, [this] {
         reset();
         calls_.clear();
+        setups_.clear();
+        roomsAsked_.clear();
         emit callsChanged(0);
         send(MAGIC_CALL_LIST, {});
     });
@@ -63,6 +90,8 @@ void VoiceController::connectSignals() {
     connect(session_, &session::ClientSession::cleared, this, [this] {
         reset();
         calls_.clear();
+        setups_.clear();
+        roomsAsked_.clear();
         emit callsChanged(0);
     });
 
@@ -147,6 +176,7 @@ void VoiceController::join(quint64 channelId) {
 
 void VoiceController::leave() {
     pendingJoin_ = 0;
+    pendingRoom_ = 0;
     if (phase_ == Phase::Out) return;
     send(MAGIC_CALL_LEAVE, {});
     engine_->disconnectFrom();
@@ -194,6 +224,55 @@ void VoiceController::reloadSettings() {
     applyToEngine();
 }
 
+void VoiceController::requestRooms(quint64 channelId) {
+    if (channelId == 0 || roomsAsked_.contains(channelId)) return;
+    roomsAsked_.insert(channelId);
+    send(MAGIC_CALL_ROOMS, { {"channelId", QString::number(channelId)} });
+}
+
+void VoiceController::moveTo(quint64 channelId, quint64 roomId, quint64 userId) {
+    if (channelId == 0) return;
+
+    // Into a room of a call this device is not in: join, then move.
+    if (userId == 0 && (channel_ != channelId || phase_ == Phase::Out)) {
+        join(channelId);
+        if (channel_ == channelId || pendingJoin_ == channelId) pendingRoom_ = roomId;
+        return;
+    }
+    if (userId == 0 && phase_ != Phase::In) {
+        pendingRoom_ = roomId;
+        return;
+    }
+
+    send(MAGIC_CALL_MOVE, { {"channelId", QString::number(channelId)}, {"roomId", QString::number(roomId)},
+                            {"userId", QString::number(userId)} });
+}
+
+void VoiceController::saveRoom(quint64 channelId, const VoiceRoomInfo& room, bool temporary) {
+    QJsonArray roles;
+    for (const quint64 role : room.roles) roles.append(QString::number(role));
+    send(MAGIC_CALL_ROOM_SAVE, { {"channelId", QString::number(channelId)}, {"roomId", QString::number(room.id)},
+                                 {"name", room.name}, {"limit", room.limit}, {"roles", roles},
+                                 {"pttOnly", room.pttOnly}, {"temporary", temporary} });
+}
+
+void VoiceController::deleteRoom(quint64 channelId, quint64 roomId) {
+    send(MAGIC_CALL_ROOM_DELETE, { {"channelId", QString::number(channelId)}, {"roomId", QString::number(roomId)} });
+}
+
+void VoiceController::saveVoiceSettings(quint64 channelId, const VoiceChannelSetup& setup) {
+    send(MAGIC_CALL_VOICE_SETTINGS, { {"channelId", QString::number(channelId)}, {"bitrate", setup.bitrate},
+                                      {"tempRooms", setup.tempRooms}, {"maxRooms", setup.maxRooms},
+                                      {"defaultLimit", setup.defaultLimit} });
+}
+
+void VoiceController::pickWhisperTarget(int keyId, quint64 channelId, quint64 target) {
+    voice::settings::setWhisperTarget(keyId, channelId, target);
+
+    // Picked while the key is held: it reaches the new target at once.
+    if (whisperHeld_.contains(keyId)) talkKeysChanged(false);
+}
+
 // --- Frames -------------------------------------------------------------------------
 
 void VoiceController::handleFrame(quint32 magic, const QJsonObject& obj) {
@@ -204,8 +283,16 @@ void VoiceController::handleFrame(quint32 magic, const QJsonObject& obj) {
         case MAGIC_CALL_LIST_RESPONSE:     onList(obj); break;
         case MAGIC_CALL_KEY:               onKey(obj); break;
         case MAGIC_CALL_ENDED:             onEnded(obj); break;
+        case MAGIC_CALL_ROOMS_RESPONSE:
+        case MAGIC_CALL_ROOMS_UPDATE:      onRooms(obj); break;
+        case MAGIC_CALL_ROUTE:             onRoute(obj); break;
+        case MAGIC_CALL_TALK_RESPONSE:     onTalk(obj); break;
         case MAGIC_CALL_SELF_RESPONSE:
-        case MAGIC_CALL_MODERATE_RESPONSE: onRefused(magic, obj); break;
+        case MAGIC_CALL_MODERATE_RESPONSE:
+        case MAGIC_CALL_ROOM_SAVE_RESPONSE:
+        case MAGIC_CALL_ROOM_DELETE_RESPONSE:
+        case MAGIC_CALL_MOVE_RESPONSE:
+        case MAGIC_CALL_VOICE_SETTINGS_RESPONSE: onRefused(magic, obj); break;
         default: break;
     }
 }
@@ -250,6 +337,13 @@ void VoiceController::onJoined(const QJsonObject& obj) {
     onUpdate(obj);
     onKey(obj);
     setPhase(Phase::In);
+    requestRooms(channel_);
+
+    if (pendingRoom_ != 0) {
+        const quint64 room = pendingRoom_;
+        pendingRoom_ = 0;
+        moveTo(channel_, room);
+    }
 }
 
 void VoiceController::onKey(const QJsonObject& obj) {
@@ -276,6 +370,9 @@ void VoiceController::onUpdate(const QJsonObject& obj) {
         member.deafened = m["deafened"].toBool();
         member.serverMuted = m["serverMuted"].toBool();
         member.serverDeafened = m["serverDeafened"].toBool();
+        member.roomId = idFrom(m["room"]);
+        member.broadcasting = m["broadcasting"].toBool();
+        member.priority = m["priority"].toBool();
         members.append(member);
     }
 
@@ -301,6 +398,73 @@ void VoiceController::onEnded(const QJsonObject& obj) {
     if (reason == QLatin1String("disconnected")) prompts_->info(text("messageBox.voice.title"), text("label.voiceEndedModerator"));
     else if (reason == QLatin1String("permissions")) prompts_->info(text("messageBox.voice.title"), text("label.voiceEndedPermissions"));
     else prompts_->info(text("messageBox.voice.title"), text("label.voiceEndedChannel"));
+}
+
+void VoiceController::onRooms(const QJsonObject& obj) {
+    const quint64 channelId = idFrom(obj["channelId"]);
+    if (channelId == 0) return;
+    if (obj.contains("error")) {
+        roomsAsked_.remove(channelId);
+        return;
+    }
+
+    VoiceChannelSetup setup;
+    const QJsonObject settings = obj["settings"].toObject();
+    setup.bitrate = std::clamp(settings["bitrate"].toInt(96), 8, 512);
+    setup.tempRooms = settings["tempRooms"].toBool(true);
+    setup.maxRooms = std::clamp(settings["maxRooms"].toInt(25), 1, kMaxRoomsRead);
+    setup.defaultLimit = std::clamp(settings["defaultLimit"].toInt(0), 0, 99);
+    for (const QJsonValue& v : obj["rooms"].toArray()) {
+        if (setup.rooms.size() >= kMaxRoomsRead) break;
+        const QJsonObject r = v.toObject();
+        VoiceRoomInfo room;
+        room.id = idFrom(r["id"]);
+        room.name = r["name"].toString().left(96);
+        if (room.id == 0 || room.name.isEmpty()) continue;
+        room.limit = std::clamp(r["limit"].toInt(), 0, 99);
+        for (const QJsonValue& role : r["roles"].toArray())
+            if (const quint64 id = idFrom(role); id != 0 && room.roles.size() < 10) room.roles.append(id);
+        room.pttOnly = r["pttOnly"].toBool();
+        room.temporary = r["temporary"].toBool();
+        room.createdBy = idFrom(r["createdBy"]);
+        setup.rooms.append(room);
+    }
+    setup.known = true;
+
+    setups_.insert(channelId, setup);
+    if (channelId == channel_) applyToEngine();
+    emit roomsChanged(channelId);
+}
+
+void VoiceController::onRoute(const QJsonObject& obj) {
+    if (phase_ == Phase::Out || idFrom(obj["channelId"]) != channel_) return;
+
+    auto ids = [](const QJsonValue& v) {
+        QSet<quint64> out;
+        for (const QJsonValue& id : v.toArray()) {
+            if (out.size() >= kMaxMembersRead) break;
+            if (const quint64 n = idFrom(id); n != 0) out.insert(n);
+        }
+        return out;
+    };
+    audience_ = ids(obj["audience"]);
+    sources_ = ids(obj["sources"]);
+    priority_ = ids(obj["priority"]);
+    const QSet<quint64> whisperers = ids(obj["whisperers"]);
+    applyToEngine();
+
+    if (whisperers != whisperers_) {
+        whisperers_ = whisperers;
+        emit routeChanged();
+    }
+}
+
+void VoiceController::onTalk(const QJsonObject& obj) {
+    if (talkInFlight_ > 0) --talkInFlight_;
+
+    // Refused: the server kept whatever it had, which is taken to be talking normally.
+    if (obj.contains("error")) sentTalk_ = TalkRequest{};
+    if (talkInFlight_ == 0) engine_->setWithheld(false);
 }
 
 void VoiceController::onRefused(quint32 magic, const QJsonObject& obj) {
@@ -341,8 +505,23 @@ void VoiceController::reset() {
     speaking_.clear();
     remoteSpeaking_.clear();
     roundTripMs_ = -1;
-    engine_->setPeers({});
+    audience_.clear();
+    sources_.clear();
+    priority_.clear();
+    const bool whispered = !whisperers_.isEmpty();
+    whisperers_.clear();
+    priorityHeld_ = false;
+    broadcastHeld_ = false;
+    whisperHeld_.clear();
+    sentTalk_ = TalkRequest{};
+    talkInFlight_ = 0;
+    pendingRoom_ = 0;
+    talkRelease_->stop();
+    engine_->setRoute({});
+    engine_->setWithheld(false);
+    engine_->setPushToTalkHeld(false);
     setPhase(Phase::Out);
+    if (whispered) emit routeChanged();
     if (wasIn) {
         emit speakingChanged();
         emit stateChanged();
@@ -352,28 +531,106 @@ void VoiceController::reset() {
 void VoiceController::applyToEngine() {
     voice::VoiceOptions options = voice::settings::options();
 
-    // Without Use voice activity in this channel, push to talk it is.
-    if (channel_ != 0 && !session_->canIn(channel_, model::UseVoiceActivity)) options.voiceActivity = false;
+    // Without Use voice activity in this channel, or in a push-to-talk room, push to talk it is.
+    const quint64 me = quint64(session_->user().userId());
+    const VoiceChannelSetup setup = setups_.value(channel_);
+    bool serverMuted = false;
+    voice::VoiceRoute route;
+    const VoiceRoomInfo* room = nullptr;
+    for (const CallMember& m : calls_.value(channel_)) {
+        if (m.userId == me) {
+            serverMuted = m.serverMuted;
+            room = setup.room(m.roomId);
+        } else {
+            route.members.insert(m.userId);
+        }
+    }
+    if (channel_ != 0 && (!session_->canIn(channel_, model::UseVoiceActivity) || (room && room->pttOnly)))
+        options.voiceActivity = false;
     engine_->setOptions(options);
     if (channel_ == 0) return;
 
-    const quint64 me = quint64(session_->user().userId());
-    bool serverMuted = false;
-    QSet<quint64> peers;
-    for (const CallMember& m : calls_.value(channel_)) {
-        if (m.userId == me) serverMuted = m.serverMuted;
-        else peers.insert(m.userId);
-    }
+    // Only people still in the call, whatever the route says.
+    route.audience = audience_ & route.members;
+    route.sources = sources_ & route.members;
+    route.priority = priority_ & route.members;
 
-    for (const quint64 id : std::as_const(peers))
+    for (const quint64 id : std::as_const(route.members))
         engine_->setPeerGain(id, voice::settings::mutedForMe(id) ? 0.0 : voice::settings::volumeFor(id));
-    engine_->setPeers(peers);
+    engine_->setRoute(route);
+    if (setup.known) engine_->setBitrate(setup.bitrate);
     engine_->setMayTalk(session_->canIn(channel_, model::Speak) && !serverMuted);
     engine_->setMicMuted(muted_);
     engine_->setDeafened(deafened_);
 }
 
 // --- Keys ---------------------------------------------------------------------------
+
+bool VoiceController::trackHold(const QKeyEvent* key, const QKeySequence& sequence, bool& held) {
+    if (sequence.isEmpty() || key->key() != sequence[0].key()) return false;
+    if (!held && bare(sequence) && typing()) return false;
+
+    const bool wasHeld = held;
+    held = key->type() == QEvent::KeyPress ? isKey(key, sequence) : false;
+
+    // Only the key's own presses and releases are kept from the window; typed, it is a letter as ever.
+    return held || (key->type() == QEvent::KeyRelease && wasHeld);
+}
+
+VoiceController::TalkRequest VoiceController::wantedTalk() const {
+    TalkRequest want;
+    if (phase_ != Phase::In || channel_ == 0) return want;
+
+    if (broadcastHeld_ && session_->canIn(channel_, model::Broadcast)) {
+        want.mode = QStringLiteral("broadcast");
+        return want;
+    }
+
+    if (!whisperHeld_.isEmpty() && session_->canIn(channel_, model::Whisper)) {
+        const VoiceChannelSetup setup = setups_.value(channel_);
+        for (const voice::settings::WhisperKey& k : voice::settings::whisperKeys()) {
+            if (!whisperHeld_.contains(k.id)) continue;
+            const quint64 target = voice::settings::whisperTarget(k.id, channel_);
+            if (target == 0) continue;  // Nothing picked for it in this channel yet.
+            if (k.room && setup.room(target) && !want.rooms.contains(QString::number(target)))
+                want.rooms.append(QString::number(target));
+            else if (!k.room && !want.users.contains(QString::number(target)))
+                want.users.append(QString::number(target));
+        }
+        if (!want.users.isEmpty() || !want.rooms.isEmpty()) {
+            want.mode = QStringLiteral("whisper");
+            want.users.sort();
+            want.rooms.sort();
+            return want;
+        }
+    }
+
+    if (priorityHeld_ && session_->canIn(channel_, model::PrioritySpeaker)) want.mode = QStringLiteral("priority");
+    return want;
+}
+
+void VoiceController::talkKeysChanged(bool released) {
+    const bool anyTalkKey = priorityHeld_ || broadcastHeld_ || !whisperHeld_.isEmpty();
+    engine_->setPushToTalkHeld(pushHeld_ || anyTalkKey);
+
+    if (released) {
+        talkRelease_->start();
+        return;
+    }
+    talkRelease_->stop();
+    sendTalk();
+}
+
+void VoiceController::sendTalk() {
+    const TalkRequest want = wantedTalk();
+    if (want == sentTalk_ || phase_ != Phase::In) return;
+
+    sentTalk_ = want;
+    ++talkInFlight_;
+    engine_->setWithheld(true);
+    send(MAGIC_CALL_TALK, { {"mode", want.mode}, {"users", QJsonArray::fromStringList(want.users)},
+                            {"rooms", QJsonArray::fromStringList(want.rooms)} });
+}
 
 bool VoiceController::eventFilter(QObject* watched, QEvent* event) {
     if (phase_ == Phase::Out || (event->type() != QEvent::KeyPress && event->type() != QEvent::KeyRelease))
@@ -383,21 +640,43 @@ bool VoiceController::eventFilter(QObject* watched, QEvent* event) {
     auto* key = static_cast<QKeyEvent*>(event);
     if (key->isAutoRepeat() || !watched->isWindowType()) return QObject::eventFilter(watched, event);
 
-    if (event->type() == QEvent::KeyPress && isKey(key, voice::settings::muteKey())) {
+    const QKeySequence mute = voice::settings::muteKey();
+    if (event->type() == QEvent::KeyPress && isKey(key, mute) && !(bare(mute) && typing())) {
         setMuted(!muted_);
         return true;
     }
 
-    const QKeySequence push = voice::settings::pushToTalkKey();
-    if (!push.isEmpty() && key->key() == push[0].key()) {
-        const bool wasHeld = pushHeld_;
-        const bool held = event->type() == QEvent::KeyPress ? isKey(key, push) : false;
+    bool held = pushHeld_;
+    if (trackHold(key, voice::settings::pushToTalkKey(), held)) {
         if (held != pushHeld_) {
             pushHeld_ = held;
-            engine_->setPushToTalkHeld(held);
+            engine_->setPushToTalkHeld(pushHeld_ || priorityHeld_ || broadcastHeld_ || !whisperHeld_.isEmpty());
         }
-        // Only the key's own presses and releases are kept from the window; typed, it is a letter as ever.
-        if (held || (event->type() == QEvent::KeyRelease && wasHeld)) return true;
+        return true;
+    }
+
+    // Talk keys: each changes whom this device reaches while it is held.
+    bool consumed = false;
+    bool released = false;
+    auto follow = [&](const QKeySequence& sequence, bool& state) {
+        const bool before = state;
+        if (!consumed && trackHold(key, sequence, state)) {
+            consumed = true;
+            released = released || (before && !state);
+        }
+    };
+    follow(voice::settings::broadcastKey(), broadcastHeld_);
+    follow(voice::settings::priorityKey(), priorityHeld_);
+    for (const voice::settings::WhisperKey& k : voice::settings::whisperKeys()) {
+        bool on = whisperHeld_.contains(k.id);
+        follow(k.key, on);
+        if (on) whisperHeld_.insert(k.id);
+        else whisperHeld_.remove(k.id);
+    }
+
+    if (consumed) {
+        talkKeysChanged(released);
+        return true;
     }
     return QObject::eventFilter(watched, event);
 }

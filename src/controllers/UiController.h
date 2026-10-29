@@ -344,6 +344,9 @@ namespace synapsys::controller {
         bool bulkSelectModeActive() const { return bulkModeActive_; }
 
     signals:
+        /** @brief Server Settings was opened afresh: whoever feeds a part of it connects to @p page now. */
+        void serverSettingsOpened(ServerSettingsPage* page);
+
         /** @brief Pictures by hash that a list shows and has not got: reflexes' pictures. */
         void picturesNeeded(const QStringList& hashes);
 

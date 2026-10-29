@@ -10,6 +10,7 @@
 
 #include <chrono>
 #include <mutex>
+#include <thread>
 #include <variant>
 
 namespace synapsys::voice {
@@ -27,6 +28,10 @@ std::unique_ptr<VoiceEngine> VoiceEngine::create(QObject* parent) {
 namespace synapsys::voice::lk {
 
 namespace {
+    /** @brief After a voice is allowed again: the wait before asking for it once more, and the longest wait for LiveKit's own subscription. */
+    constexpr int kReaskDelayMs = 100;
+    constexpr int kReaskFallbackMs = 1500;
+
     /** @brief The highest key index LiveKit's key ring holds. */
     constexpr int kMaxKeyIndex = 15;
 
@@ -34,7 +39,6 @@ namespace {
     constexpr int kKeyBytes = 32;
 
     /** @brief Voice's ceiling, in bits per second, until the channel's own setting (14d). */
-    constexpr std::uint64_t kVoiceBitrate = 96'000;
 
     constexpr int kRoundTripEveryMs = 3000;
 
@@ -295,19 +299,38 @@ void LiveKitEngine::publishMic() {
     applyPermissions();
 
     livekit::Room* room = room_.get();
-    sdk_.start([room, mic = micTrack_] {
+    sdk_.start([room, mic = micTrack_, kbps = bitrateKbps_] {
         try {
             livekit::TrackPublishOptions publish;
             publish.source = livekit::TrackSource::SOURCE_MICROPHONE;
             publish.dtx = false;  // A steady packet rate whether anyone talks or not.
             publish.red = true;
-            publish.audio_encoding = livekit::AudioEncodingOptions{ kVoiceBitrate };
+            publish.audio_encoding = livekit::AudioEncodingOptions{ std::uint64_t(kbps) * 1000 };
             if (const auto lp = room->localParticipant().lock()) lp->publishTrack(mic, publish);
         } catch (const std::exception& e) {
             qWarning() << "Voice: the microphone could not be published:" << e.what();
         }
     });
     applySending();
+}
+
+void LiveKitEngine::unpublishMic() {
+    if (!micTrack_) return;
+
+    livekit::Room* room = room_.get();
+    sdk_.start([room] {
+        try {
+            const auto lp = room->localParticipant().lock();
+            if (!lp) return;
+            for (const auto& [sid, pub] : lp->trackPublications())
+                if (pub && pub->source() == livekit::TrackSource::SOURCE_MICROPHONE) lp->unpublishTrack(sid);
+        } catch (const std::exception& e) {
+            qWarning() << "Voice: the microphone could not be taken back:" << e.what();
+        }
+    });
+    audio_->dropMicTrack();
+    micTrack_.reset();
+    micLive_ = false;
 }
 
 void LiveKitEngine::applySending() {
@@ -330,7 +353,7 @@ void LiveKitEngine::applyPermissions() {
     if (!room_) return;
 
     std::vector<livekit::ParticipantTrackPermission> allowed;
-    for (const quint64 id : std::as_const(peers_)) {
+    for (const quint64 id : std::as_const(route_.audience)) {
         livekit::ParticipantTrackPermission p;
         p.participant_identity = "u" + std::to_string(id);
         p.allow_all = true;
@@ -351,7 +374,7 @@ void LiveKitEngine::applySubscription(const QString& sid) {
     auto it = remotes_.find(sid);
     if (it == remotes_.end() || !it->publication) return;
 
-    const bool want = it->audio && it->userId != 0 && peers_.contains(it->userId) && !deafened_;
+    const bool want = it->audio && it->userId != 0 && route_.members.contains(it->userId) && !deafened_;
     if (want == it->subscribed) return;
     it->subscribed = want;
     if (!want) audio_->remoteUnsubscribed(sid);
@@ -409,6 +432,7 @@ void LiveKitEngine::onSubscribed(const QString& sid, quint64 userId, const std::
     if (!room_ || it == remotes_.end() || !it->subscribed || userId == 0 || userId != it->userId) return;
     it->track = track;
     if (it->audio) audio_->remoteSubscribed(userId, sid, track);
+    if (it->reask) askAgain(sid, kReaskDelayMs);
 }
 
 void LiveKitEngine::onUnsubscribed(const QString& sid) {
@@ -420,7 +444,7 @@ void LiveKitEngine::onSpeakers(const QStringList& identities) {
     QSet<quint64> talking;
     for (const QString& identity : identities) {
         const quint64 id = userOf(identity.toStdString());
-        if (id != 0 && peers_.contains(id)) talking.insert(id);
+        if (id != 0 && route_.sources.contains(id)) talking.insert(id);
     }
     emit speakersChanged(talking);
 }
@@ -491,11 +515,59 @@ void LiveKitEngine::setPushToTalkHeld(bool held) {
     audio_->setPushHeld(held);
 }
 
-void LiveKitEngine::setPeers(const QSet<quint64>& userIds) {
-    if (userIds == peers_) return;
-    peers_ = userIds;
+void LiveKitEngine::setWithheld(bool withheld) {
+    audio_->setWithheld(withheld);
+}
+
+void LiveKitEngine::setRoute(const VoiceRoute& route) {
+    if (route == route_) return;
+    const bool audienceChanged = route.audience != route_.audience;
+    const QSet<quint64> regained = route.sources - route_.sources;
+    route_ = route;
+
+    audio_->setRoute(route_.sources, route_.priority);
     for (auto it = remotes_.cbegin(); it != remotes_.cend(); ++it) applySubscription(it.key());
-    if (micTrack_) applyPermissions();
+    if (micTrack_ && audienceChanged) applyPermissions();
+
+    // Someone whose voice was kept from this device and is allowed again:
+    // LiveKit subscribes again by itself, but with the 1.12 SDK that new
+    // subscription carries no sound until it is asked for once more. So it is
+    // asked for right after that subscription comes (onSubscribed()), or
+    // after a moment if none does.
+    for (auto it = remotes_.begin(); it != remotes_.end(); ++it) {
+        if (!it->subscribed || !it->audio || !regained.contains(it->userId)) continue;
+        it->reask = true;
+        const QString sid = it.key();
+        QTimer::singleShot(kReaskFallbackMs, this, [this, sid] {
+            const auto r = remotes_.find(sid);
+            if (r != remotes_.end() && r->reask) askAgain(sid, 0);
+        });
+    }
+}
+
+void LiveKitEngine::askAgain(const QString& sid, int delayMs) {
+    const auto it = remotes_.find(sid);
+    if (it == remotes_.end() || !it->publication || !it->subscribed) return;
+    it->reask = false;
+
+    sdk_.start([pub = it->publication, delayMs] {
+        if (delayMs > 0) std::this_thread::sleep_for(std::chrono::milliseconds(delayMs));
+        try {
+            pub->setSubscribed(true);
+        } catch (const std::exception&) {
+        }
+    });
+}
+
+void LiveKitEngine::setBitrate(int kbps) {
+    if (kbps == bitrateKbps_ || kbps < 8 || kbps > 512) return;
+    bitrateKbps_ = kbps;
+
+    // The bitrate goes with the publication: the microphone goes out again with the new one.
+    if (micTrack_) {
+        unpublishMic();
+        publishMic();
+    }
 }
 
 void LiveKitEngine::setPeerGain(quint64 userId, double gain) {

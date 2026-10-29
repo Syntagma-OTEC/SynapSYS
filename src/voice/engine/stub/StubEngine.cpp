@@ -21,7 +21,9 @@ namespace {
         void setMicMuted(bool) override {}
         void setDeafened(bool) override {}
         void setPushToTalkHeld(bool) override {}
-        void setPeers(const QSet<quint64>&) override {}
+        void setRoute(const VoiceRoute&) override {}
+        void setWithheld(bool) override {}
+        void setBitrate(int) override {}
         void setPeerGain(quint64, double) override {}
         void setMicTest(bool) override {}
         void playTestSound() override {}

@@ -29,6 +29,25 @@ namespace synapsys::voice {
     };
 
     /**
+     * @brief Who this device hears and is heard by in its call, as the server routes it.
+     *
+     * The server works the route out from rooms and held talk keys; the engine
+     * enforces both ends of it: the microphone is allowed only to the audience,
+     * and only the sources are played, whatever else arrives.
+     */
+    struct VoiceRoute {
+        QSet<quint64> members;   ///< Everyone else in the call: their voices are asked for.
+        QSet<quint64> audience;  ///< May hear this device.
+        QSet<quint64> sources;   ///< Played.
+        QSet<quint64> priority;  ///< Priority speakers of this room: everyone else is turned down while they talk.
+
+        bool operator==(const VoiceRoute& o) const {
+            return members == o.members && audience == o.audience && sources == o.sources && priority == o.priority;
+        }
+        bool operator!=(const VoiceRoute& o) const { return !(*this == o); }
+    };
+
+    /**
      * @class VoiceEngine
      * @brief One call's sound: the connection to the media server, the microphone, the speakers.
      *
@@ -83,11 +102,16 @@ namespace synapsys::voice {
         virtual void setPushToTalkHeld(bool held) = 0;
 
         /**
-         * @brief Who else is in the call, as the server says.
-         *
-         * Only their sound is received, and only they may receive this device's.
+         * @brief While who hears this device is changing (a talk key went down or up): silence goes out,
+         *        so nothing meant for some reaches the others.
          */
-        virtual void setPeers(const QSet<quint64>& userIds) = 0;
+        virtual void setWithheld(bool withheld) = 0;
+
+        /** @brief Who is heard and who may hear; see VoiceRoute. Before the first one, nobody either way. */
+        virtual void setRoute(const VoiceRoute& route) = 0;
+
+        /** @brief The call's voice bitrate, in kbps; a change sends the microphone again. */
+        virtual void setBitrate(int kbps) = 0;
 
         /** @brief How loud someone is for this device: 0 is muted for me, 1 as they come, up to 2. */
         virtual void setPeerGain(quint64 userId, double gain) = 0;

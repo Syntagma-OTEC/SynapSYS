@@ -439,6 +439,10 @@ New Identity: %3</translation>
             <source>label.unknownMember</source>
             <translation>Unknown member</translation>
         </message>
+        <message>
+            <source>tab.voice</source>
+            <translation>Voice</translation>
+        </message>
     </context>
     <context>
         <name>DmConversationController</name>
@@ -2281,6 +2285,30 @@ You will be shown the new codes once. Continue?</translation>
         <message>
             <source>messageBox.notInCall.error</source>
             <translation>You&apos;re not in that call.</translation>
+        </message>
+        <message>
+            <source>messageBox.roomNotFound.error</source>
+            <translation>That room is gone.</translation>
+        </message>
+        <message>
+            <source>messageBox.roomFull.error</source>
+            <translation>That room is full.</translation>
+        </message>
+        <message>
+            <source>messageBox.tooManyRooms.error</source>
+            <translation>No room can be added: the channel has as many as it may, or you already have a temporary room there.</translation>
+        </message>
+        <message>
+            <source>messageBox.temporaryRoomsOff.error</source>
+            <translation>Temporary rooms are turned off in this channel.</translation>
+        </message>
+        <message>
+            <source>messageBox.invalidLimit.error</source>
+            <translation>A people limit goes from 0 to 99.</translation>
+        </message>
+        <message>
+            <source>messageBox.invalidSettings.error</source>
+            <translation>Those voice settings are not possible.</translation>
         </message>
     </context>
     <context>
@@ -5689,6 +5717,42 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>audit.member.call_disconnect</source>
             <translation>%1 disconnected %2 from a call</translation>
+        </message>
+        <message>
+            <source>audit.member.call_move</source>
+            <translation>%1 moved %2 to another room</translation>
+        </message>
+        <message>
+            <source>audit.channel.voice_settings</source>
+            <translation>%1 changed the voice settings of %2</translation>
+        </message>
+        <message>
+            <source>audit.channel.room_create</source>
+            <translation>%1 added a room to %2</translation>
+        </message>
+        <message>
+            <source>audit.channel.room_update</source>
+            <translation>%1 changed a room in %2</translation>
+        </message>
+        <message>
+            <source>audit.channel.room_delete</source>
+            <translation>%1 deleted a room in %2</translation>
+        </message>
+        <message>
+            <source>audit.detail.room</source>
+            <translation>Room: %1</translation>
+        </message>
+        <message>
+            <source>audit.detail.voiceSettings</source>
+            <translation>%1 kbps · up to %2 rooms · default limit %3</translation>
+        </message>
+        <message>
+            <source>audit.detail.tempRoomsOn</source>
+            <translation>Temporary rooms on</translation>
+        </message>
+        <message>
+            <source>audit.detail.tempRoomsOff</source>
+            <translation>Temporary rooms off</translation>
         </message>
     </context>
     <context>
@@ -15492,6 +15556,22 @@ Reached at %2</translation>
             <source>button.voiceJoin</source>
             <translation>Join</translation>
         </message>
+        <message>
+            <source>label.voiceBroadcasting</source>
+            <translation>%1 is broadcasting to every room in %2</translation>
+        </message>
+        <message>
+            <source>label.voiceHeardOverRoom</source>
+            <translation>heard over your room&apos;s talk</translation>
+        </message>
+        <message>
+            <source>label.voiceWhisperingToYou</source>
+            <translation>WHISPERING TO YOU</translation>
+        </message>
+        <message>
+            <source>button.voiceAddRoom</source>
+            <translation>Add a room</translation>
+        </message>
     </context>
     <context>
         <name>VoiceConnectedPanel</name>
@@ -15572,6 +15652,50 @@ Reached at %2</translation>
         <message>
             <source>action.voiceMessage</source>
             <translation>Message</translation>
+        </message>
+        <message>
+            <source>label.voiceTagTemporary</source>
+            <translation>TEMPORARY</translation>
+        </message>
+        <message>
+            <source>label.voiceTagOnly</source>
+            <translation>%1 only</translation>
+        </message>
+        <message>
+            <source>label.voiceTagRoles</source>
+            <translation>%1 ROLES</translation>
+        </message>
+        <message>
+            <source>action.voiceMoveHere</source>
+            <translation>Move here</translation>
+        </message>
+        <message>
+            <source>action.voiceJoinRoom</source>
+            <translation>Join this room</translation>
+        </message>
+        <message>
+            <source>action.voiceWhisperRoomKey</source>
+            <translation>Whisper key %1 reaches this room</translation>
+        </message>
+        <message>
+            <source>action.voiceRoomSettings</source>
+            <translation>Room settings</translation>
+        </message>
+        <message>
+            <source>action.voiceRoomDelete</source>
+            <translation>Delete room</translation>
+        </message>
+        <message>
+            <source>action.voiceWhisperTo</source>
+            <translation>Whisper to %1</translation>
+        </message>
+        <message>
+            <source>label.voiceHoldKey</source>
+            <translation>Hold %1</translation>
+        </message>
+        <message>
+            <source>action.voiceMoveTo</source>
+            <translation>Move to</translation>
         </message>
     </context>
     <context>
@@ -15666,7 +15790,7 @@ Reached at %2</translation>
         </message>
         <message>
             <source>label.voiceKeysNote</source>
-            <translation>Keys work while the SynapSYS window has focus.</translation>
+            <translation>Keys work while the SynapSYS window has focus. A key without Ctrl, Alt or Meta does nothing while you type.</translation>
         </message>
         <message>
             <source>label.voicePeople</source>
@@ -15687,6 +15811,172 @@ Reached at %2</translation>
         <message>
             <source>label.voiceSystemDefault</source>
             <translation>System default</translation>
+        </message>
+        <message>
+            <source>label.voicePriorityKey</source>
+            <translation>Priority speaker</translation>
+        </message>
+        <message>
+            <source>label.voiceBroadcastKey</source>
+            <translation>Broadcast to every room</translation>
+        </message>
+        <message>
+            <source>label.voiceHoldNeedsPermission</source>
+            <translation>Hold; needs the permission</translation>
+        </message>
+        <message>
+            <source>button.voiceAddWhisperKey</source>
+            <translation>Add a whisper key</translation>
+        </message>
+        <message>
+            <source>label.voiceWhisperNote</source>
+            <translation>Several can be held at once to whisper to more than one target. A person or room is remembered per channel.</translation>
+        </message>
+        <message>
+            <source>label.voiceWhisperPerson</source>
+            <translation>Person · the last one picked</translation>
+        </message>
+        <message>
+            <source>label.voiceWhisperRoom</source>
+            <translation>Room · picked from its menu</translation>
+        </message>
+        <message>
+            <source>label.voiceWhisperKind</source>
+            <translation>What it reaches</translation>
+        </message>
+        <message>
+            <source>label.voiceWhisperKey</source>
+            <translation>Whisper key</translation>
+        </message>
+        <message>
+            <source>tooltip.voiceWhisperRemove</source>
+            <translation>Remove this whisper key</translation>
+        </message>
+        <message>
+            <source>label.voiceWhisperKeys</source>
+            <translation>Whisper keys · %1 of %2</translation>
+        </message>
+    </context>
+    <context>
+        <name>VoiceRoomDialog</name>
+        <message>
+            <source>dialog.voiceRoom.title</source>
+            <translation>Room settings</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomNewIn</source>
+            <translation>New room in %1</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomIn</source>
+            <translation>%1, in %2</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomTemporaryNote</source>
+            <translation>Temporary: it goes 5 minutes after the last person leaves.</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomName</source>
+            <translation>Name</translation>
+        </message>
+        <message>
+            <source>placeholder.voiceRoomName</source>
+            <translation>Room name</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomLimit</source>
+            <translation>People limit</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomNoLimit</source>
+            <translation>No limit</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomWho</source>
+            <translation>Who can join</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomEveryone</source>
+            <translation>Everyone who can join %1</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomEveryoneNote</source>
+            <translation>Follows the channel permissions</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomSomeRoles</source>
+            <translation>Only some roles</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomSomeRolesNote</source>
+            <translation>Pick roles; shown as a tag on the room</translation>
+        </message>
+        <message>
+            <source>tooltip.voiceRoomAddRole</source>
+            <translation>Add a role</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomPtt</source>
+            <translation>Push to talk only</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomPttNote</source>
+            <translation>Voice activity is turned off for everyone in this room.</translation>
+        </message>
+        <message>
+            <source>button.voiceRoomDelete</source>
+            <translation>Delete room</translation>
+        </message>
+        <message>
+            <source>button.cancel</source>
+            <translation>Cancel</translation>
+        </message>
+        <message>
+            <source>button.voiceRoomSave</source>
+            <translation>Save</translation>
+        </message>
+    </context>
+    <context>
+        <name>VoiceChannelEditor</name>
+        <message>
+            <source>label.voiceSoundQuality</source>
+            <translation>Sound quality</translation>
+        </message>
+        <message>
+            <source>label.voiceKbps</source>
+            <translation>%1 kbps</translation>
+        </message>
+        <message>
+            <source>label.voiceSoundQualityNote</source>
+            <translation>96 kbps by default. Lower helps people on weak connections.</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomsCard</source>
+            <translation>Rooms</translation>
+        </message>
+        <message>
+            <source>label.voiceTempRooms</source>
+            <translation>Temporary rooms</translation>
+        </message>
+        <message>
+            <source>label.voiceTempRoomsHint</source>
+            <translation>Made by Create rooms, gone 5 min after the last one leaves</translation>
+        </message>
+        <message>
+            <source>label.voiceMaxRooms</source>
+            <translation>Most rooms in this channel</translation>
+        </message>
+        <message>
+            <source>label.voiceMaxRoomsHint</source>
+            <translation>Permanent and temporary together</translation>
+        </message>
+        <message>
+            <source>label.voiceDefaultLimit</source>
+            <translation>Default people limit for new rooms</translation>
+        </message>
+        <message>
+            <source>label.voiceDefaultLimitHint</source>
+            <translation>0 means no limit</translation>
         </message>
     </context>
 </TS>

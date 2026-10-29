@@ -31,9 +31,10 @@ namespace synapsys::voice::lk {
      * pool of one thread.
      *
      * Nothing is subscribed by itself: only the voices of people the server
-     * lists in the call (setPeers()), and the microphone is published for them
-     * alone. A participant LiveKit shows that the server does not list is
-     * neither heard nor allowed to hear.
+     * lists in the call (setRoute()), and the microphone is published for its
+     * audience alone; of what arrives, only the sources are played. A
+     * participant LiveKit shows that the server does not list is neither heard
+     * nor allowed to hear.
      */
     class LiveKitEngine final : public VoiceEngine {
         Q_OBJECT
@@ -52,7 +53,9 @@ namespace synapsys::voice::lk {
         void setMicMuted(bool muted) override;
         void setDeafened(bool deafened) override;
         void setPushToTalkHeld(bool held) override;
-        void setPeers(const QSet<quint64>& userIds) override;
+        void setWithheld(bool withheld) override;
+        void setRoute(const VoiceRoute& route) override;
+        void setBitrate(int kbps) override;
         void setPeerGain(quint64 userId, double gain) override;
         void setMicTest(bool on) override;
         void playTestSound() override;
@@ -69,6 +72,7 @@ namespace synapsys::voice::lk {
             quint64 userId = 0;
             bool audio = false;
             bool subscribed = false;
+            bool reask = false;   ///< Allowed again: ask once more after LiveKit's own new subscription (see setRoute()).
             std::shared_ptr<livekit::RemoteTrackPublication> publication;
             std::shared_ptr<livekit::Track> track;  ///< While subscribed.
         };
@@ -76,9 +80,11 @@ namespace synapsys::voice::lk {
         void setState(State state);
         void finish(const QString& reason, bool failedToJoin);
         void publishMic();
+        void unpublishMic();
         void applySending();
         void applyPermissions();
         void applySubscription(const QString& sid);
+        void askAgain(const QString& sid, int delayMs);
         void pollRoundTrip();
 
         // Replayed on the GUI thread.
@@ -106,7 +112,8 @@ namespace synapsys::voice::lk {
         bool micMuted_ = false;
         bool deafened_ = false;
         bool micLive_ = false;
-        QSet<quint64> peers_;
+        VoiceRoute route_;
+        int bitrateKbps_ = 96;
         QHash<QString, Remote> remotes_;  ///< By track sid.
     };
 

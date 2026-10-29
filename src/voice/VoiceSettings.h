@@ -3,6 +3,7 @@
 #include "src/voice/engine/VoiceEngine.h"
 
 #include <QKeySequence>
+#include <QVector>
 
 namespace synapsys::voice::settings {
 
@@ -24,6 +25,42 @@ namespace synapsys::voice::settings {
     /** @return The key that mutes and unmutes; Ctrl+M unless changed. */
     QKeySequence muteKey();
     void setMuteKey(const QKeySequence& key);
+
+    /** @return The key held to be heard over the rest of one's room; P unless changed. */
+    QKeySequence priorityKey();
+    void setPriorityKey(const QKeySequence& key);
+
+    /** @return The key held to talk to every room at once; B unless changed. */
+    QKeySequence broadcastKey();
+    void setBroadcastKey(const QKeySequence& key);
+
+    /** @brief Most whisper keys. */
+    inline constexpr int kMaxWhisperKeys = 5;
+
+    /** @brief Most channels a whisper key remembers a target for. */
+    inline constexpr int kMaxWhisperChannels = 100;
+
+    /**
+     * @brief A key held to whisper: to a person or to a room, picked in each channel.
+     *
+     * A person key whispers to whoever was last picked from a person's menu
+     * (Whisper to …); a room key to the room picked from that room's menu.
+     */
+    struct WhisperKey {
+        int id = 0;           ///< Stays with the key while others come and go; its targets are kept under it.
+        QKeySequence key;
+        bool room = false;    ///< Else a person.
+    };
+
+    /** @return The whisper keys; one person key on F until changed. A key just added may have no key yet. */
+    QVector<WhisperKey> whisperKeys();
+
+    /** @brief Keeps @p keys, at most kMaxWhisperKeys; the targets of keys no longer there go. */
+    void setWhisperKeys(const QVector<WhisperKey>& keys);
+
+    /** @return Whom or which room whisper key @p keyId reaches in @p channelId; 0 when none was picked. */
+    quint64 whisperTarget(int keyId, quint64 channelId);
+    void setWhisperTarget(int keyId, quint64 channelId, quint64 target);
 
     /** @return How loud @p userId is for this device: 1 unless set, 0 to kMaxPeerGain. */
     double volumeFor(quint64 userId);

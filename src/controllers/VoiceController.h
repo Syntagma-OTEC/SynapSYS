@@ -4,6 +4,7 @@
 #include <QJsonObject>
 #include <QObject>
 #include <QSet>
+#include <QStringList>
 #include <QVector>
 
 #include <memory>
@@ -12,6 +13,10 @@ namespace synapsys::session { class ClientSession; }
 namespace synapsys::network { class SocketManager; }
 namespace synapsys::ui { class IUserPrompts; }
 namespace synapsys::voice { class VoiceEngine; }
+
+class QKeyEvent;
+class QKeySequence;
+class QTimer;
 
 namespace synapsys::controller {
 
@@ -24,6 +29,37 @@ namespace synapsys::controller {
         bool deafened = false;        ///< By themselves.
         bool serverMuted = false;     ///< By a moderator, in every call.
         bool serverDeafened = false;  ///< Likewise.
+        quint64 roomId = 0;           ///< 0: the lobby.
+        bool broadcasting = false;    ///< Talking to every room now.
+        bool priority = false;        ///< Holding the priority speaker key now.
+    };
+
+    /** @brief A room of a voice channel, as the server lists it. */
+    struct VoiceRoomInfo {
+        quint64 id = 0;
+        QString name;
+        int limit = 0;               ///< 0: no limit.
+        QVector<quint64> roles;      ///< Empty: everyone who may connect.
+        bool pttOnly = false;
+        bool temporary = false;
+        quint64 createdBy = 0;
+    };
+
+    /** @brief A voice channel's settings and rooms. */
+    struct VoiceChannelSetup {
+        int bitrate = 96;            ///< kbps.
+        bool tempRooms = true;
+        int maxRooms = 25;
+        int defaultLimit = 0;
+        QVector<VoiceRoomInfo> rooms;
+        bool known = false;          ///< Whether the server has said yet.
+
+        /** @return Room @p id, or nullptr; the lobby is never in the list. */
+        const VoiceRoomInfo* room(quint64 id) const {
+            for (const VoiceRoomInfo& r : rooms)
+                if (r.id == id) return &r;
+            return nullptr;
+        }
     };
 
     /**
@@ -33,10 +69,16 @@ namespace synapsys::controller {
      * Joining goes ticket (MAGIC_CALL_TICKET) → the media server
      * (VoiceEngine::connectTo) → MAGIC_CALL_JOINED, whose answer carries the
      * call's key; only then does the microphone go out. Who is in each call
-     * comes from MAGIC_CALL_LIST after login and MAGIC_CALL_UPDATE after that;
-     * the engine hears and is heard by those people only.
+     * comes from MAGIC_CALL_LIST after login and MAGIC_CALL_UPDATE after that.
+     * Whom this device hears and is heard by comes from MAGIC_CALL_ROUTE: the
+     * server works it out from rooms and held talk keys, the engine keeps to it.
      *
-     * The push-to-talk and mute keys work while the window has focus.
+     * Talk keys (priority speaker, broadcast, whisper) change the route while
+     * held. The change asks the server first; until it answers, the microphone
+     * sends silence, so the first words of a whisper never reach the room.
+     *
+     * The keys work while the window has focus; a key without Ctrl, Alt or
+     * Meta does nothing while a text field has it, so typing stays typing.
      */
     class VoiceController : public QObject {
         Q_OBJECT
@@ -93,6 +135,32 @@ namespace synapsys::controller {
         /** @brief The Voice and video settings changed: applied at once. */
         void reloadSettings();
 
+        /** @return @p channelId's rooms and voice settings, as last heard; ask with requestRooms(). */
+        VoiceChannelSetup setup(quint64 channelId) const { return setups_.value(channelId); }
+
+        /** @brief Asks for @p channelId's rooms, once; later changes come by themselves. */
+        void requestRooms(quint64 channelId);
+
+        /**
+         * @brief Moves @p userId (0: this device) into room @p roomId (0: the lobby) of @p channelId.
+         *
+         * Moving oneself into a call one is not in joins it first.
+         */
+        void moveTo(quint64 channelId, quint64 roomId, quint64 userId = 0);
+
+        /** @brief Adds (id 0) or changes a room; a new one is temporary when @p temporary. */
+        void saveRoom(quint64 channelId, const VoiceRoomInfo& room, bool temporary);
+        void deleteRoom(quint64 channelId, quint64 roomId);
+
+        /** @brief Changes @p channelId's bitrate and room settings. */
+        void saveVoiceSettings(quint64 channelId, const VoiceChannelSetup& setup);
+
+        /** @return Whether @p userId is whispering to this device now. */
+        bool whisperingToMe(quint64 userId) const { return whisperers_.contains(userId); }
+
+        /** @brief Makes @p target whom (or which room) whisper key @p keyId reaches in @p channelId. */
+        void pickWhisperTarget(int keyId, quint64 channelId, quint64 target);
+
     signals:
         /** @brief Who is in @p channelId's call changed; 0 for every call at once. */
         void callsChanged(quint64 channelId);
@@ -101,6 +169,12 @@ namespace synapsys::controller {
         void stateChanged();
 
         void speakingChanged();
+
+        /** @brief @p channelId's rooms or voice settings changed. */
+        void roomsChanged(quint64 channelId);
+
+        /** @brief Who whispers to this device changed. */
+        void routeChanged();
 
     protected:
         bool eventFilter(QObject* watched, QEvent* event) override;
@@ -114,6 +188,30 @@ namespace synapsys::controller {
         void onKey(const QJsonObject& obj);
         void onEnded(const QJsonObject& obj);
         void onRefused(quint32 magic, const QJsonObject& obj);
+        void onRooms(const QJsonObject& obj);
+        void onRoute(const QJsonObject& obj);
+        void onTalk(const QJsonObject& obj);
+
+        /** @brief What the held talk keys ask for now, as CALL_TALK sends it. */
+        struct TalkRequest {
+            QString mode = QStringLiteral("normal");
+            QStringList users;
+            QStringList rooms;
+
+            bool operator==(const TalkRequest& o) const { return mode == o.mode && users == o.users && rooms == o.rooms; }
+            bool operator!=(const TalkRequest& o) const { return !(*this == o); }
+        };
+        TalkRequest wantedTalk() const;
+
+        /**
+         * @brief The held talk keys changed: a press asks the server at once, a let-go once its
+         *        last words are out (the push-to-talk release time).
+         */
+        void talkKeysChanged(bool released);
+        void sendTalk();
+
+        /** @return Whether @p key, held or let go, is consumed here; @p held follows it. */
+        bool trackHold(const QKeyEvent* key, const QKeySequence& sequence, bool& held);
 
         void engineConnected();
         void engineGone(const QString& reason, bool failed);
@@ -143,6 +241,21 @@ namespace synapsys::controller {
         bool pushHeld_ = false;
         int roundTripMs_ = -1;
         QHash<quint64, QVector<CallMember>> calls_;
+        QHash<quint64, VoiceChannelSetup> setups_;
+        QSet<quint64> roomsAsked_;
+        quint64 pendingRoom_ = 0;     ///< A room to move into once the call is joined.
+
+        // The route the server sent, and talking.
+        QSet<quint64> audience_;
+        QSet<quint64> sources_;
+        QSet<quint64> priority_;
+        QSet<quint64> whisperers_;
+        bool priorityHeld_ = false;
+        bool broadcastHeld_ = false;
+        QSet<int> whisperHeld_;       ///< By whisper key id.
+        TalkRequest sentTalk_;
+        int talkInFlight_ = 0;        ///< CALL_TALK requests not answered yet.
+        QTimer* talkRelease_ = nullptr;
         QSet<quint64> speaking_;
         QSet<quint64> remoteSpeaking_;
     };

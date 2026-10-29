@@ -593,6 +593,36 @@ private:
         return callJoined(c, channel);
     }
 
+    /** @brief Sends a call request and waits for its answer. @return Its payload; "error" set on a refusal. */
+    static QJsonObject callAsk(ProtocolClient& c, quint32 magic, quint32 answer, const QJsonObject& body) {
+        c.send(magic, body);
+        Frame f;
+        if (!c.await(answer, &f)) return { {"error", "no answer"} };
+        return f.payload;
+    }
+
+    /** @return The last route @p c was sent by now, after waiting a moment for more; empty when none came. */
+    static QJsonObject lastRoute(ProtocolClient& c) {
+        QJsonObject route;
+        for (const Frame& f : c.collect(600))
+            if (f.magic == MAGIC_CALL_ROUTE) route = f.payload;
+        return route;
+    }
+
+    static QStringList idsIn(const QJsonObject& route, const char* list) {
+        QStringList out;
+        for (const QJsonValue& v : route.value(QLatin1String(list)).toArray()) out << v.toString();
+        out.sort();
+        return out;
+    }
+
+    /** @return The room @p userId is in, as @p members lists it. */
+    static QString roomOf(const QJsonArray& members, const QString& userId) {
+        for (const QJsonValue& m : members)
+            if (m.toObject().value("id").toString() == userId) return m.toObject().value("room").toString();
+        return {};
+    }
+
     static QStringList memberIds(const QJsonArray& members) {
         QStringList out;
         for (const QJsonValue& m : members) out << m.toObject().value("id").toString();
@@ -4865,6 +4895,206 @@ private slots:
         b.send(MAGIC_CALL_LEAVE, {});
         QVERIFY(b.await(MAGIC_CALL_LEAVE_RESPONSE, &f));
         dropRoles(owner, { role });
+    }
+
+    void voiceRoomsAreTheChannelsAndKeptToWhoMayChangeThem() {
+        REQUIRE_SERVER();
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+        using namespace synapsys::model;
+
+        ProtocolClient owner, a;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        QVERIFY(login(a, userA_, passA_, &f));
+        const auto place = makeCallPlace(owner, "rooms");
+        QVERIFY(place);
+        EveryoneBack restore{ *this, owner };
+        a.collect(400); a.forget();
+
+        auto rooms = [](ProtocolClient& c, const QString& channel) {
+            return callAsk(c, MAGIC_CALL_ROOMS, MAGIC_CALL_ROOMS_RESPONSE, { {"channelId", channel} });
+        };
+        auto save = [](ProtocolClient& c, const QString& channel, const QJsonObject& room) {
+            QJsonObject body = room;
+            body["channelId"] = channel;
+            return callAsk(c, MAGIC_CALL_ROOM_SAVE, MAGIC_CALL_ROOM_SAVE_RESPONSE, body);
+        };
+        auto room = [](const QString& id, const QString& name, int limit, bool temporary = false) {
+            return QJsonObject{ {"roomId", id}, {"name", name}, {"limit", limit}, {"roles", QJsonArray{}},
+                                {"pttOnly", false}, {"temporary", temporary} };
+        };
+
+        // Readable by whoever sees a voice channel; only a voice channel has rooms.
+        QJsonObject got = rooms(a, place->voice);
+        QCOMPARE(got.value("status").toString(), QStringLiteral("success"));
+        QVERIFY(got.value("rooms").toArray().isEmpty());
+        QCOMPARE(got.value("settings").toObject().value("bitrate").toInt(), 96);
+        QCOMPARE(rooms(a, place->text).value("error").toString(), QStringLiteral("CHANNEL_NOT_FOUND"));
+        QCOMPARE(rooms(a, place->streaming).value("error").toString(), QStringLiteral("CHANNEL_NOT_FOUND"));
+
+        // A permanent room is Manage Channels'; what is wrong is refused.
+        QCOMPARE(save(a, place->voice, room("0", "Mine", 0)).value("error").toString(), QStringLiteral("FORBIDDEN"));
+        QCOMPARE(save(owner, place->voice, room("0", "Too many", 100)).value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+        QCOMPARE(save(owner, place->voice, room("0", "  ​ ", 2)).value("error").toString(), QStringLiteral("INVALID_NAME"));
+        QJsonObject everyone = room("0", "Everyone", 2);
+        everyone["roles"] = QJsonArray{ QString::number(kEveryoneRoleId) };
+        QCOMPARE(save(owner, place->voice, everyone).value("error").toString(), QStringLiteral("ROLE_NOT_FOUND"));
+
+        a.forget();
+        const QJsonObject made = save(owner, place->voice, room("0", "Raid team", 2));
+        QVERIFY2(!made.contains("error"), qPrintable(made.value("error").toString()));
+        const QString raid = made.value("roomId").toString();
+        QVERIFY(a.await(MAGIC_CALL_ROOMS_UPDATE, &f));
+        QCOMPARE(f.payload.value("rooms").toArray().size(), 1);
+        QCOMPARE(f.payload.value("rooms").toArray().at(0).toObject().value("name").toString(), QStringLiteral("Raid team"));
+        QVERIFY(!f.payload.value("rooms").toArray().at(0).toObject().value("temporary").toBool());
+
+        // Temporary rooms: Create rooms, one each, and only while the channel allows them.
+        QCOMPARE(save(a, place->voice, room("0", "pop-up", 0, true)).value("error").toString(), QStringLiteral("FORBIDDEN"));
+        QVERIFY(everyoneAlso(owner, CreateRooms));
+        const QJsonObject temp = save(a, place->voice, room("0", "pop-up", 0, true));
+        QVERIFY2(!temp.contains("error"), qPrintable(temp.value("error").toString()));
+        QCOMPARE(save(a, place->voice, room("0", "another", 0, true)).value("error").toString(), QStringLiteral("TOO_MANY_ROOMS"));
+        QCOMPARE(save(a, place->voice, room(raid, "Taken over", 9)).value("error").toString(), QStringLiteral("FORBIDDEN"));
+        QVERIFY(!save(a, place->voice, room(temp.value("roomId").toString(), "renamed", 3)).contains("error"));
+
+        // The channel's settings: Manage Channels, and only what may be.
+        auto settings = [&place](ProtocolClient& c, int bitrate, bool tempRooms, int maxRooms) {
+            return callAsk(c, MAGIC_CALL_VOICE_SETTINGS, MAGIC_CALL_VOICE_SETTINGS_RESPONSE,
+                           { {"channelId", place->voice}, {"bitrate", bitrate}, {"tempRooms", tempRooms},
+                             {"maxRooms", maxRooms}, {"defaultLimit", 0} });
+        };
+        QCOMPARE(settings(a, 128, true, 25).value("error").toString(), QStringLiteral("FORBIDDEN"));
+        QCOMPARE(settings(owner, 100, true, 25).value("error").toString(), QStringLiteral("INVALID_SETTINGS"));
+        QCOMPARE(settings(owner, 128, true, 26).value("error").toString(), QStringLiteral("INVALID_SETTINGS"));
+        a.forget();
+        QCOMPARE(settings(owner, 128, false, 2).value("status").toString(), QStringLiteral("success"));
+        QVERIFY(a.await(MAGIC_CALL_ROOMS_UPDATE, &f));
+        QCOMPARE(f.payload.value("settings").toObject().value("bitrate").toInt(), 128);
+        QCOMPARE(save(owner, place->voice, room("0", "Third", 0)).value("error").toString(), QStringLiteral("TOO_MANY_ROOMS"));
+
+        // Deleting: one's own temporary room, or with Manage Channels any.
+        auto drop = [&place](ProtocolClient& c, const QString& id) {
+            return callAsk(c, MAGIC_CALL_ROOM_DELETE, MAGIC_CALL_ROOM_DELETE_RESPONSE, { {"channelId", place->voice}, {"roomId", id} });
+        };
+        QCOMPARE(drop(a, raid).value("error").toString(), QStringLiteral("FORBIDDEN"));
+        QCOMPARE(drop(a, temp.value("roomId").toString()).value("status").toString(), QStringLiteral("success"));
+        QCOMPARE(save(a, place->voice, room("0", "again", 0, true)).value("error").toString(), QStringLiteral("TEMPORARY_ROOMS_OFF"));
+        QCOMPARE(drop(owner, raid).value("status").toString(), QStringLiteral("success"));
+        QCOMPARE(drop(owner, raid).value("error").toString(), QStringLiteral("ROOM_NOT_FOUND"));
+        QVERIFY(rooms(a, place->voice).value("rooms").toArray().isEmpty());
+
+        // Permanent rooms and the settings are in the audit log, under the channel; temporary ones are not.
+        QVERIFY(auditPage(owner, { {"limit", 50} }, &f));
+        QStringList actions;
+        for (const QJsonObject& e : aboutTarget(f, place->voice)) actions << e.value("action").toString();
+        QVERIFY(actions.contains("channel.room_create"));
+        QVERIFY(actions.contains("channel.room_delete"));
+        QVERIFY(actions.contains("channel.voice_settings"));
+        QCOMPARE(actions.count("channel.room_update"), 0);
+    }
+
+    void roomsSplitACallAndAWhisperReachesOnlyItsTargets() {
+        REQUIRE_SERVER();
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+        using namespace synapsys::model;
+
+        ProtocolClient owner, a, b;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        QVERIFY(login(a, userA_, passA_, &f));
+        QVERIFY(login(b, userB_, passB_, &f));
+        const auto place = makeCallPlace(owner, "whispers");
+        QVERIFY(place);
+        EveryoneBack restore{ *this, owner };
+        for (ProtocolClient* c : { &a, &b }) { c->collect(400); c->forget(); }
+
+        const QJsonObject made = callAsk(owner, MAGIC_CALL_ROOM_SAVE, MAGIC_CALL_ROOM_SAVE_RESPONSE, {
+            {"channelId", place->voice}, {"roomId", "0"}, {"name", "Two of us"}, {"limit", 1}, {"roles", QJsonArray{}},
+            {"pttOnly", false} });
+        const QString room = made.value("roomId").toString();
+        QVERIFY(!room.isEmpty());
+
+        QVERIFY(!joinCall(owner, place->voice, ownerId_).contains("error"));
+        QVERIFY(!joinCall(a, place->voice, idA_).contains("error"));
+        QVERIFY(!joinCall(b, place->voice, idB_).contains("error"));
+
+        // All in the lobby: each hears the other two.
+        QStringList others{ idB_, ownerId_ };
+        others.sort();
+        QCOMPARE(idsIn(lastRoute(a), "sources"), others);
+        lastRoute(b);
+        lastRoute(owner);
+
+        auto move = [&place](ProtocolClient& c, const QString& roomId, const QString& who = QStringLiteral("0")) {
+            const QJsonObject answer = callAsk(c, MAGIC_CALL_MOVE, MAGIC_CALL_MOVE_RESPONSE,
+                                               { {"channelId", place->voice}, {"roomId", roomId}, {"userId", who} });
+            return answer.contains("error") ? answer.value("error").toString() : answer.value("status").toString();
+        };
+
+        // a goes into the room: a and the lobby no longer hear each other, and everyone sees where a is.
+        QCOMPARE(move(a, "424242"), QStringLiteral("ROOM_NOT_FOUND"));
+        QCOMPARE(move(a, room), QStringLiteral("success"));
+        QVERIFY(owner.await(MAGIC_CALL_UPDATE, &f));
+        QCOMPARE(roomOf(f.payload.value("members").toArray(), idA_), room);
+        QVERIFY(idsIn(lastRoute(a), "sources").isEmpty());
+        QCOMPARE(idsIn(lastRoute(b), "sources"), QStringList{ ownerId_ });
+
+        // Full for b by themselves; a moderator moves past the limit, and b hears a again.
+        QCOMPARE(move(b, room), QStringLiteral("ROOM_FULL"));
+        QCOMPARE(move(a, "0", idB_), QStringLiteral("FORBIDDEN"));
+        QCOMPARE(move(owner, room, idB_), QStringLiteral("success"));
+        QCOMPARE(idsIn(lastRoute(b), "sources"), QStringList{ idA_ });
+        lastRoute(a);
+        lastRoute(owner);
+
+        auto talk = [](ProtocolClient& c, const QString& mode, const QStringList& users = {}, const QStringList& rooms = {}) {
+            const QJsonObject answer = callAsk(c, MAGIC_CALL_TALK, MAGIC_CALL_TALK_RESPONSE,
+                                               { {"mode", mode}, {"users", QJsonArray::fromStringList(users)},
+                                                 {"rooms", QJsonArray::fromStringList(rooms)} });
+            return answer.contains("error") ? answer.value("error").toString() : answer.value("status").toString();
+        };
+
+        // A whisper needs Whisper, and reaches its target alone: not the whisperer's own room.
+        QCOMPARE(talk(a, "whisper", { ownerId_ }), QStringLiteral("FORBIDDEN"));
+        QCOMPARE(talk(a, "whisper"), QStringLiteral("INVALID_FORMAT"));
+        QVERIFY(everyoneAlso(owner, Whisper | Broadcast | PrioritySpeaker));
+        for (ProtocolClient* c : { &owner, &a, &b }) { c->collect(300); c->forget(); }
+        QCOMPARE(talk(a, "whisper", { ownerId_ }), QStringLiteral("success"));
+        const QJsonObject heard = lastRoute(owner);
+        QVERIFY(idsIn(heard, "sources").contains(idA_));
+        QCOMPARE(idsIn(heard, "whisperers"), QStringList{ idA_ });
+        QVERIFY(!idsIn(lastRoute(b), "sources").contains(idA_));
+        QCOMPARE(idsIn(lastRoute(a), "audience"), QStringList{ ownerId_ });
+
+        // Letting go: back to the room.
+        QCOMPARE(talk(a, "normal"), QStringLiteral("success"));
+        QVERIFY(idsIn(lastRoute(owner), "whisperers").isEmpty());
+        QCOMPARE(idsIn(lastRoute(b), "sources"), QStringList{ idA_ });
+
+        // A broadcast reaches every room, and shows to everyone.
+        QCOMPARE(talk(owner, "broadcast"), QStringLiteral("success"));
+        QVERIFY(idsIn(lastRoute(a), "sources").contains(ownerId_));
+        bool shown = false;
+        for (const Frame& u : b.collect(400))
+            if (u.magic == MAGIC_CALL_UPDATE)
+                for (const QJsonValue& m : u.payload.value("members").toArray())
+                    shown = shown || (m.toObject().value("id").toString() == ownerId_ && m.toObject().value("broadcasting").toBool());
+        QVERIFY(shown || idsIn(lastRoute(b), "sources").contains(ownerId_));
+        QCOMPARE(talk(owner, "normal"), QStringLiteral("success"));
+
+        // The room goes: its people are back in the lobby.
+        owner.forget();
+        QCOMPARE(callAsk(owner, MAGIC_CALL_ROOM_DELETE, MAGIC_CALL_ROOM_DELETE_RESPONSE,
+                         { {"channelId", place->voice}, {"roomId", room} }).value("status").toString(), QStringLiteral("success"));
+        QVERIFY(owner.await(MAGIC_CALL_UPDATE, &f));
+        QCOMPARE(roomOf(f.payload.value("members").toArray(), idA_), QStringLiteral("0"));
+        QCOMPARE(roomOf(f.payload.value("members").toArray(), idB_), QStringLiteral("0"));
+
+        for (ProtocolClient* c : { &owner, &a, &b }) {
+            c->send(MAGIC_CALL_LEAVE, {});
+            c->await(MAGIC_CALL_LEAVE_RESPONSE, &f);
+        }
     }
 
     void mediaItemsFillAGalleryByKindAndTakeTheirCommentsWithThem() {

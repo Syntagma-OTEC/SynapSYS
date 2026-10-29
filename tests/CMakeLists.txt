@@ -208,6 +208,7 @@ synapsys_add_test(tst_channellayout
         ${CMAKE_SOURCE_DIR}/src/ui/pages/SettingsCard.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/SettingsCard.h ${CMAKE_SOURCE_DIR}/src/theme/DisplayPrefs.cpp ${CMAKE_SOURCE_DIR}/src/theme/DisplayPrefs.h
         ${CMAKE_SOURCE_DIR}/src/ui/Icons.cpp ${CMAKE_SOURCE_DIR}/src/ui/Icons.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelsSection.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelsSection.h
+        ${CMAKE_SOURCE_DIR}/src/ui/pages/server/VoiceChannelEditor.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/VoiceChannelEditor.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/server/channelsSection.ui
         ${CMAKE_SOURCE_DIR}/src/ui/components/views/ChannelTreeView.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/views/ChannelTreeView.h
         ${CMAKE_SOURCE_DIR}/src/ui/components/delegates/ChannelItemDelegate.cpp
@@ -236,6 +237,7 @@ synapsys_add_test(tst_channelpermissions
         ${CMAKE_SOURCE_DIR}/src/ui/pages/SettingsCard.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/SettingsCard.h ${CMAKE_SOURCE_DIR}/src/theme/DisplayPrefs.cpp ${CMAKE_SOURCE_DIR}/src/theme/DisplayPrefs.h
         ${CMAKE_SOURCE_DIR}/src/ui/Icons.cpp ${CMAKE_SOURCE_DIR}/src/ui/Icons.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelsSection.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelsSection.h
+        ${CMAKE_SOURCE_DIR}/src/ui/pages/server/VoiceChannelEditor.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/VoiceChannelEditor.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/server/channelsSection.ui
         ${CMAKE_SOURCE_DIR}/src/ui/components/views/ChannelTreeView.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/views/ChannelTreeView.h
         ${CMAKE_SOURCE_DIR}/src/ui/components/delegates/ChannelItemDelegate.cpp

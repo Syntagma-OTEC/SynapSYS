@@ -1,5 +1,7 @@
 #pragma once
 
+#include <QVector>
+
 #include <QWidget>
 
 #include <functional>
@@ -54,6 +56,12 @@ namespace synapsys::ui {
         void store();
         void refreshPeople();
 
+        /** @brief The whisper keys' rows, made again from what is kept. */
+        void rebuildWhisperKeys();
+
+        /** @brief Keeps the whisper keys as their rows say. */
+        void storeWhisperKeys();
+
         voice::VoiceEngine* engine_ = nullptr;
         std::function<void()> apply_;
 
@@ -91,7 +99,23 @@ namespace synapsys::ui {
         QKeySequenceEdit* muteKey_ = nullptr;
         SettingsRow* pushKeyRow_ = nullptr;
         SettingsRow* muteKeyRow_ = nullptr;
+        QKeySequenceEdit* priorityKey_ = nullptr;
+        QKeySequenceEdit* broadcastKey_ = nullptr;
+        SettingsRow* priorityKeyRow_ = nullptr;
+        SettingsRow* broadcastKeyRow_ = nullptr;
         QLabel* keysNote_ = nullptr;
+
+        /** @brief One whisper key's row: what it reaches, its key, and its X. */
+        struct WhisperRow {
+            int id = 0;
+            QComboBox* kind = nullptr;
+            QKeySequenceEdit* key = nullptr;
+        };
+        SettingsCard* whisper_ = nullptr;
+        QWidget* whisperRows_ = nullptr;
+        QVector<WhisperRow> whisperKeys_;
+        QPushButton* addWhisper_ = nullptr;
+        QLabel* whisperNote_ = nullptr;
 
         SettingsCard* people_ = nullptr;
         QPushButton* resetPeople_ = nullptr;

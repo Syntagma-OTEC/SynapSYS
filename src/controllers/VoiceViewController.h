@@ -47,10 +47,20 @@ namespace synapsys::controller {
         /** @return @p channelId's name as the list shows it; empty when it is not there. */
         QString channelName(quint64 channelId) const;
 
+        /** @return The name a room goes by: the lobby's, or its own. */
+        QString roomName(quint64 channelId, quint64 roomId) const;
+
         void refreshRooms();
         void refreshList();
         void refreshSelf();
         void showPersonMenu(quint64 userId, const QPoint& globalPos);
+        void showRoomMenu(quint64 roomId, const QPoint& globalPos);
+
+        /** @brief The room form: for room @p roomId, or a new one when 0. */
+        void editRoom(quint64 roomId);
+
+        /** @return Whether this device may change room @p room of @p channelId: Manage Channels, or its maker for a temporary one. */
+        bool mayEdit(quint64 channelId, const struct VoiceRoomInfo& room) const;
 
         VoiceController* voice_;
         QPointer<ChatPage> page_;

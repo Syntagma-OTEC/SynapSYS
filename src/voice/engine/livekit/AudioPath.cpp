@@ -15,7 +15,9 @@
 #include <atomic>
 #include <cmath>
 #include <deque>
+#include <map>
 #include <mutex>
+#include <set>
 
 namespace synapsys::voice::lk {
 
@@ -25,6 +27,9 @@ using audio::kRate;
 namespace {
     /** @brief The longest a remote voice may queue before its oldest sound is dropped: 300 ms. */
     constexpr std::size_t kMaxQueued = kRate * 3 / 10;
+
+    /** @brief How loud the rest of a room is while a priority speaker talks. */
+    constexpr float kDucked = 0.3f;
 
     /** @brief What a voice queues before it starts playing, against jitter: 60 ms. */
     constexpr std::size_t kCushion = kRate * 6 / 100;
@@ -83,6 +88,12 @@ public:
         thread_local std::vector<float> mono;
         thread_local std::vector<float> resampled;
 
+        // Only the voices the server routes here are played, whatever arrives.
+        {
+            std::lock_guard lock(mutex_);
+            if (sources_.find(userId) == sources_.end()) return;
+        }
+
         const int channels = std::max(1, frame.numChannels());
         const auto& data = frame.data();
         const std::size_t perChannel = static_cast<std::size_t>(frame.samplesPerChannel());
@@ -132,6 +143,15 @@ public:
         gains_[userId] = float(std::clamp(gain, 0.0, 2.0));
     }
 
+    /** @brief Whom to play, and whose talking turns everyone else down. A voice no longer routed here stops at once. */
+    void setRoute(const QSet<quint64>& sources, const QSet<quint64>& priority) {
+        std::lock_guard lock(mutex_);
+        sources_ = std::set<quint64>(sources.cbegin(), sources.cend());
+        priority_ = std::set<quint64>(priority.cbegin(), priority.cend());
+        for (auto& [key, s] : streams_)
+            if (s.userId != 0 && sources_.find(s.userId) == sources_.end()) s.fifo.clear();
+    }
+
     /** @return Whether anything is left to play. */
     bool busy() {
         std::lock_guard lock(mutex_);
@@ -145,12 +165,19 @@ public:
         std::fill(out, out + n, 0.0f);
 
         std::lock_guard lock(mutex_);
+
+        // A priority speaker talking turns the rest of their room down.
+        bool ducking = false;
+        for (const auto& [key, s] : streams_)
+            if (s.playing && !s.fifo.empty() && priority_.find(s.userId) != priority_.end()) ducking = true;
+
         for (auto& [key, s] : streams_) {
             if (!s.playing && s.fifo.size() >= kCushion) s.playing = true;
             if (!s.playing) continue;
 
             const auto g = gains_.find(s.userId);
-            const float gain = s.userId == 0 || g == gains_.end() ? 1.0f : g->second;
+            float gain = s.userId == 0 || g == gains_.end() ? 1.0f : g->second;
+            if (ducking && s.userId != 0 && priority_.find(s.userId) == priority_.end()) gain *= kDucked;
             const std::size_t take = std::min(n, s.fifo.size());
             for (std::size_t i = 0; i < take; ++i) out[i] += s.fifo[i] * gain;
             s.fifo.erase(s.fifo.begin(), s.fifo.begin() + std::ptrdiff_t(take));
@@ -170,6 +197,8 @@ private:
     std::mutex mutex_;
     std::map<QString, Stream> streams_;
     std::map<quint64, float> gains_;
+    std::set<quint64> sources_;
+    std::set<quint64> priority_;
 };
 
 /** @brief One remote voice being read. */
@@ -247,6 +276,8 @@ public slots:
     }
 
     void setPushHeld(bool held) { gate_.setPushHeld(held); }
+
+    void setWithheld(bool withheld) { withheld_ = withheld; }
 
     void setMicSource(std::shared_ptr<livekit::AudioSource> source) { micSource_ = std::move(source); }
 
@@ -363,7 +394,7 @@ private:
             const auto& processed = frame.data();
             for (int i = 0; i < kFrameSamples; ++i) levels[i] = float(processed[std::size_t(i)]) / 32768.0f;
             const double db = VoiceGate::levelDb(levels, std::size_t(kFrameSamples));
-            const bool open = gate_.frame(db);
+            const bool open = gate_.frame(db) && !withheld_;
             if (++levelFrames_ % kLevelEvery == 0) emit level(db);
 
             if (sending_ && micSource_) {
@@ -411,6 +442,7 @@ private:
     std::shared_ptr<livekit::AudioSource> micSource_;
     synapsys::voice::VoiceOptions options_;
     VoiceGate gate_;
+    bool withheld_ = false;  ///< While who hears this device is changing: silence, whatever the gate says.
 
     QTimer* pump_ = nullptr;
     QAudioSource* source_ = nullptr;
@@ -474,6 +506,10 @@ void AudioPath::setPlaying(bool playing) {
     QMetaObject::invokeMethod(worker_, [w = worker_, playing] { w->setOutput(playing); });
 }
 
+void AudioPath::setWithheld(bool withheld) {
+    QMetaObject::invokeMethod(worker_, [w = worker_, withheld] { w->setWithheld(withheld); });
+}
+
 void AudioPath::setPushHeld(bool held) {
     QMetaObject::invokeMethod(worker_, [w = worker_, held] { w->setPushHeld(held); });
 }
@@ -520,6 +556,10 @@ void AudioPath::clearRemote() {
 
 void AudioPath::setGain(quint64 userId, double gain) {
     mixer_->setGain(userId, gain);
+}
+
+void AudioPath::setRoute(const QSet<quint64>& sources, const QSet<quint64>& priority) {
+    mixer_->setRoute(sources, priority);
 }
 
 QList<AudioDevice> AudioPath::inputDevices() const {
