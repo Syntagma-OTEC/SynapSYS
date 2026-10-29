@@ -112,7 +112,7 @@ private slots:
     void textsAreCleanedAndCut() {
         saved().open(kAccount, key('a'));
         Entry e = channelEntry(QStringLiteral("100"), QString(SavedMessages::kMaxText + 50, QLatin1Char('x')));
-        e.author = QStringLiteral("jo‮evil\nname");
+        e.author = QStringLiteral("jo\u202Eevil\nname");
         QVERIFY(saved().add(e));
         const Entry& kept = saved().entries().first();
         QVERIFY(kept.text.size() <= SavedMessages::kMaxText);

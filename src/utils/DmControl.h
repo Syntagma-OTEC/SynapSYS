@@ -64,7 +64,8 @@ namespace synapsys::utils::DmControl {
             case Kind::Pin:
             case Kind::Unpin:
             case Kind::React:
-            case Kind::Unreact:     return {};   // carry a payload: see encodeDelete(), encodeEdit(), encodePin() and encodeReaction()
+            case Kind::Unreact:
+            case Kind::Call:        return {};   // carry a payload: see encodeDelete(), encodeEdit(), encodePin(), encodeReaction() and encodeCall()
             case Kind::None:        return {};
         }
         return QString(kLead) + QLatin1String(name);

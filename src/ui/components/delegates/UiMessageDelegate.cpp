@@ -2296,7 +2296,6 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
 
     constexpr int padding              = 8;
     constexpr int avatarSize           = 40;
-    constexpr int avatarSpacing        = 12;
     constexpr int usernameTimestampGap = 10;
 
     QFont boldFont = option.font; boldFont.setBold(true);

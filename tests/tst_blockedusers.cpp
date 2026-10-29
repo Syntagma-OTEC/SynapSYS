@@ -134,7 +134,7 @@ private slots:
 
     void notesAreCleanedAndCut() {
         QCOMPARE(MemberNotes::cleaned(QStringLiteral("  met at the meetup \n")), QStringLiteral("met at the meetup"));
-        QCOMPARE(MemberNotes::cleaned(QStringLiteral("a‮b\u0007c\nd")), QStringLiteral("abc\nd"));
+        QCOMPARE(MemberNotes::cleaned(QStringLiteral("a\u202Eb\u0007c\nd")), QStringLiteral("abc\nd"));
         QCOMPARE(MemberNotes::cleaned(QString(400, QLatin1Char('x'))).size(), MemberNotes::kMaxLength);
 
         // A cut never leaves half of a character behind.
