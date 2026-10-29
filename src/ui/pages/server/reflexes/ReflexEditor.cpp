@@ -1519,3 +1519,10 @@ void ReflexEditor::saveFailed(const QString& reason) {
     save_->setEnabled(true);
     error_->setText(reason);
 }
+
+void ReflexEditor::onConnectionEnded() {
+    if (!busy_) return;
+
+    // What was typed stays; saving it again sends it again.
+    saveFailed(rx::text("label.connectionEnded"));
+}

@@ -4,7 +4,10 @@
 
 #include "src/theme/ThemeColors.h"
 #include "src/ui/components/delegates/MemberItemDelegate.h"
+#include "src/utils/AvatarCache.h"
 
+#include <QCoreApplication>
+#include <QHash>
 #include <QPainter>
 #include <QPixmap>
 #include <QStringView>
@@ -15,9 +18,54 @@
  */
 namespace voicepaint {
 
+    /**
+     * @brief The faces drawn so far, by who and how large, so a repaint does not draw them again.
+     *
+     * Emptied whenever a decoded picture lands or an animated one moves on, and when it grows past kMaxFaces.
+     */
+    class FaceCache : public QObject {
+    public:
+        static constexpr int kMaxFaces = 256;
+
+        static FaceCache& instance() {
+            static FaceCache* cache = new FaceCache(QCoreApplication::instance());
+            return *cache;
+        }
+
+        QPixmap get(const QString& who, const QString& avatar, int size) {
+            const QString key = who + QLatin1Char('|') + QString::number(size);
+            const auto it = faces_.constFind(key);
+            if (it != faces_.cend() && sameAvatar(it->avatar, avatar)) return it->pixmap;
+
+            const QPixmap made = MemberItemDelegate::avatarFor(who, avatar, size, QColor(), QColor());
+            if (faces_.size() >= kMaxFaces) faces_.clear();
+            faces_.insert(key, { avatar, made });
+            return made;
+        }
+
+    private:
+        struct Face {
+            QString avatar;  ///< What it was drawn from: a changed picture is a new face.
+            QPixmap pixmap;
+        };
+
+        explicit FaceCache(QObject* parent) : QObject(parent) {
+            auto forget = [this] { faces_.clear(); };
+            connect(&AvatarCache::instance(), &AvatarCache::avatarReady, this, forget);
+            connect(&AvatarCache::instance(), &AvatarCache::framesAdvanced, this, forget);
+        }
+
+        /** @brief Whether @p held is @p now, by its data first: it is nearly always the very same string. */
+        static bool sameAvatar(const QString& held, const QString& now) {
+            return (held.constData() == now.constData() && held.size() == now.size()) || held == now;
+        }
+
+        QHash<QString, Face> faces_;
+    };
+
     /** @return Their picture, or their initial on their colour, round. */
     inline QPixmap face(const VoiceFace& f, int size, qreal) {
-        return MemberItemDelegate::avatarFor(f.username.isEmpty() ? f.name : f.username, f.avatar, size, QColor(), QColor());
+        return FaceCache::instance().get(f.username.isEmpty() ? f.name : f.username, f.avatar, size);
     }
 
     /** @brief The green ring of someone talking: two pixels of green right around the face. */

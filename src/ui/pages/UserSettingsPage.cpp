@@ -31,6 +31,7 @@
 #include "src/i18n/TranslationManager.h"
 
 #include <QApplication>
+#include <functional>
 #include <memory>
 #include <QClipboard>
 #include <QIcon>
@@ -1107,14 +1108,10 @@ void UserSettingsPage::onRegenerateBackupCodesClicked() {
         return;
     }
 
-    const QString hash = socketManager.credentialFor(current);
-    if (hash.isEmpty()) {
-        showNotice(this, QMessageBox::Warning, tr("label.validationFailedTitle"), tr("errorMsg.credentialUnavailable"));
-        return;
-    }
-
-    askToConfirm(this, tr("label.regenerateBackupCodesConfirmTitle"), tr("label.regenerateBackupCodesConfirmBody"),
-                 [this, hash] { emit backupCodeRegenerationRequested(hash); });
+    // Asked first; the credential is derived once it is confirmed.
+    askToConfirm(this, tr("label.regenerateBackupCodesConfirmTitle"), tr("label.regenerateBackupCodesConfirmBody"), [this, current] {
+        sendWithCredential(current, [this](const QString& hash) { emit backupCodeRegenerationRequested(hash); });
+    });
 }
 
 void UserSettingsPage::onRegenerateRecoveryPhraseClicked() {
@@ -1124,14 +1121,9 @@ void UserSettingsPage::onRegenerateRecoveryPhraseClicked() {
         return;
     }
 
-    const QString hash = socketManager.credentialFor(current);
-    if (hash.isEmpty()) {
-        showNotice(this, QMessageBox::Warning, tr("label.validationFailedTitle"), tr("errorMsg.credentialUnavailable"));
-        return;
-    }
-
-    askToConfirm(this, tr("label.regenerateRecoveryPhraseConfirmTitle"), tr("label.regenerateRecoveryPhraseConfirmBody"),
-                 [this, hash] { emit recoveryProvisionRequested(hash); });
+    askToConfirm(this, tr("label.regenerateRecoveryPhraseConfirmTitle"), tr("label.regenerateRecoveryPhraseConfirmBody"), [this, current] {
+        sendWithCredential(current, [this](const QString& hash) { emit recoveryProvisionRequested(hash); });
+    });
 }
 
 void UserSettingsPage::onDeleteAccountClicked() {
@@ -1140,14 +1132,32 @@ void UserSettingsPage::onDeleteAccountClicked() {
         const QString current = confirm->password();
         if (current.trimmed().isEmpty()) return;
 
-        const QString hash = socketManager.credentialFor(current);
-        if (hash.isEmpty()) {
+        // Taken now: the dialog is gone by the time the credential is.
+        const bool messages = confirm->removeMessages();
+        const bool metadata = confirm->removeMetadata();
+        sendWithCredential(current, [this, messages, metadata](const QString& hash) {
+            emit accountDeletionRequested(hash, messages, metadata);
+        });
+    });
+    Overlay::open(confirm, this);
+}
+
+void UserSettingsPage::sendWithCredential(const QString& password, std::function<void(const QString&)> send) {
+    if (credentialDeriving_) return;
+    credentialDeriving_ = true;
+
+    socketManager.credentialsFor({ password }, this, [this, send = std::move(send)](const QStringList& hashes) {
+        credentialDeriving_ = false;
+        if (hashes.size() != 1 || hashes.at(0).isEmpty()) {
             showNotice(this, QMessageBox::Warning, tr("label.validationFailedTitle"), tr("errorMsg.credentialUnavailable"));
             return;
         }
-        emit accountDeletionRequested(hash, confirm->removeMessages(), confirm->removeMetadata());
+
+        // Not sent on a connection that is gone: nothing would answer.
+        if (!socketManager.isConnected()) return;
+
+        send(hashes.at(0));
     });
-    Overlay::open(confirm, this);
 }
 
 void UserSettingsPage::addFormCards() {

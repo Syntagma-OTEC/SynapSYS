@@ -2,6 +2,7 @@
 
 #include <QObject>
 #include <QPointer>
+#include <QSet>
 #include <QVector>
 
 class ChatPage;
@@ -51,7 +52,8 @@ namespace synapsys::controller {
         QString roomName(quint64 channelId, quint64 roomId) const;
 
         void refreshRooms();
-        void refreshList();
+        /** @brief The list after calls changed: @p channelId's, or any of them when 0. */
+        void refreshList(quint64 channelId = 0);
         void refreshSelf();
         void showPersonMenu(quint64 userId, const QPoint& globalPos);
         void showRoomMenu(quint64 roomId, const QPoint& globalPos);
@@ -68,6 +70,7 @@ namespace synapsys::controller {
         QStandardItemModel* channels_;
         UsersTreeModel* members_;
         session::ClientSession* session_;
+        QSet<quint64> tall_;  ///< The channels whose rows were last laid out taller, for someone in their call.
     };
 
 }

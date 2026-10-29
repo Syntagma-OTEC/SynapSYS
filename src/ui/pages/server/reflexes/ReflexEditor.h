@@ -108,6 +108,9 @@ public:
     /** @brief The save was refused; says why. */
     void saveFailed(const QString& reason);
 
+    /** @brief The connection ended: a save on its way gets no answer, so Save is let go again. */
+    void onConnectionEnded();
+
 signals:
     void backRequested();
 

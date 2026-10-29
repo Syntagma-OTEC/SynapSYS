@@ -32,6 +32,7 @@
 #include <QStyle>
 #include <QVBoxLayout>
 
+#include <algorithm>
 #include <functional>
 #include <memory>
 
@@ -312,6 +313,10 @@ void ReflexesSection::setMemberNames(std::function<QString(quint64)> nameOf) {
     memberName_ = std::move(nameOf);
 }
 
+void ReflexesSection::onConnectionEnded() {
+    editor_->onConnectionEnded();
+}
+
 bool ReflexesSection::hasUnsavedChanges() const {
     // The editor stays open behind its test and versions pages: what it holds is unsaved there too.
     return pages_->currentWidget() != browse_ && editor_->dirty();
@@ -440,9 +445,9 @@ void ReflexesSection::showEvent(QShowEvent* event) {
 }
 
 void ReflexesSection::onList(const QJsonArray& reflexes, bool pausedAll, int limit) {
-    reflexes_ = reflexes;
+    reflexes_ = rx::firstOf(reflexes);
     pausedAll_ = pausedAll;
-    limit_ = limit > 0 ? limit : 50;
+    limit_ = limit > 0 ? std::min(limit, rx::kMaxRows) : 50;
 
     pauseAll_->setText(pausedAll_ ? rx::text("button.resumeAll") : rx::text("button.pauseAll"));
     pauseAll_->setProperty("tone", pausedAll_ ? QStringLiteral("on") : QStringLiteral("off"));

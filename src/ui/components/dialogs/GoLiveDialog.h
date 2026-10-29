@@ -3,6 +3,9 @@
 #include "src/voice/engine/VoiceEngine.h"
 
 #include <QDialog>
+#include <QHash>
+#include <QPixmap>
+#include <QSet>
 
 #include <optional>
 
@@ -19,8 +22,9 @@ class ToggleSwitch;
  * A whole screen, one window, or a camera, as cards with a small picture
  * each; the quality, never above what the channel allows; the camera beside
  * a screen; its sound, where it can be read; an optional title. Nothing is captured here: the screens' and
- * windows' small pictures are taken once, when their tab opens, and stay on
- * this device. A camera's card shows no picture: looking would turn it on.
+ * windows' small pictures are taken when their tab opens, a window's off the GUI thread, each shown as it is
+ * ready, and kept for as long as the dialog is open; they stay on this device. A camera's card shows no
+ * picture: looking would turn it on.
  */
 class GoLiveDialog : public QDialog {
     Q_OBJECT
@@ -57,6 +61,12 @@ private:
     void showTab(Tab tab);
     void refreshGoLive();
 
+    /** @brief Takes the screens' pictures that are not kept yet, one at a time so the dialog is drawn between. */
+    void captureScreens();
+
+    /** @brief Starts a worker for each of @p windows whose picture is not kept or on its way. */
+    void captureWindows(const QList<quint64>& windows);
+
     Tab tab_ = Tab::Screens;
     QButtonGroup* tabs_ = nullptr;
     QScrollArea* scroll_ = nullptr;
@@ -69,4 +79,9 @@ private:
     QLineEdit* title_ = nullptr;
     QPushButton* goLive_ = nullptr;
     bool full_ = false;  ///< As many are live as may be.
+
+    /** @brief The pictures taken, kept so a tab clicked again takes none; a window that gave none is kept as null. */
+    QHash<int, QPixmap> screenPictures_;
+    QHash<quint64, QPixmap> windowPictures_;
+    QSet<quint64> capturing_;
 };

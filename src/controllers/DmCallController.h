@@ -110,6 +110,12 @@ namespace synapsys::controller {
         void finish();
         void dismissOffer();
 
+        /** @brief The ring in as it is seen and heard: the card and the ring tone; neither while the app lock is up. */
+        void presentOffer();
+
+        /** @brief Notes @p id as handled, so a ring that comes again with it is dropped. */
+        void remember(const QString& id);
+
         /** @brief The voice controller let go of the DM call: left from elsewhere (the left panel), or lost. */
         void onVoiceLeft(quint64 peer, bool lost);
 
@@ -148,7 +154,7 @@ namespace synapsys::controller {
         bool switching_ = false;        ///< Joining a room: the voice controller leaving the last one ends nothing.
         int lastLevel_ = 1;
         std::function<QString(quint64)> channelNames_;
-        QStringList handled_;           ///< Call ids whose line is written, so none is written twice.
+        QStringList handled_;           ///< Call ids already dealt with, so a ring that repeats one is dropped.
     };
 
 }

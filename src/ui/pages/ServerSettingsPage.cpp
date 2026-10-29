@@ -133,6 +133,13 @@ bool ServerSettingsPage::updatePermissions() {
     return hasVisibleSection();
 }
 
+void ServerSettingsPage::onConnectionEnded() {
+    channels_->onConnectionEnded();
+    invites_->onConnectionEnded();
+    limits_->onConnectionEnded();
+    reflexes_->onConnectionEnded();
+}
+
 void ServerSettingsPage::setServerName(const QString& serverName) {
     serverName_ = serverName;
     name_->setText(serverName);

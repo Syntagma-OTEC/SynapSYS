@@ -85,6 +85,10 @@ public:
      */
     void setCallFaces(CallFaces faces) { callFaces_ = std::move(faces); }
 
+    /** @brief How many are in a voice channel's call, by its id: all a row's height needs, so no face is drawn for it. */
+    using CallCount = std::function<int(quint64 channelId)>;
+    void setCallCount(CallCount count) { callCount_ = std::move(count); }
+
 protected:
     void initStyleOption(QStyleOptionViewItem* option, const QModelIndex& index) const override;
 
@@ -125,6 +129,10 @@ private:
 
     /** @brief See setCallFaces(). */
     CallFaces callFaces_;
+    CallCount callCount_;
+
+    /** @return The id of the voice or streaming channel @p index is; 0 for anything else. */
+    quint64 callChannelOf(const QModelIndex& index) const;
 
     /** @return The faces under @p index's row; none for anything but a voice or streaming channel. */
     QVector<VoiceFace> facesOf(const QModelIndex& index) const;

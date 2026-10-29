@@ -47,6 +47,18 @@ public:
     /** @brief Shows @p channelId's settings as last heard; what is being changed for the same channel stays. */
     void setValues(quint64 channelId, const Values& saved);
 
+    /**
+     * @brief Shows @p channelId with nothing of any other channel's, and nothing to change yet.
+     *
+     * For a channel whose settings have not come: the form is greyed out and
+     * holds the defaults until setValues() brings the real ones, so a Save can
+     * never send one channel's numbers under another's name.
+     */
+    void clear(quint64 channelId);
+
+    /** @brief Puts back what was last saved, dropping what was changed here. */
+    void discard();
+
     /** @brief A streaming channel shows its video settings instead of rooms. */
     void setStreaming(bool streaming);
 
@@ -62,6 +74,7 @@ private:
     void refreshDirty();
 
     quint64 channel_ = 0;
+    bool known_ = false;
     Values saved_;
     QButtonGroup* bitrate_ = nullptr;
     ToggleSwitch* tempRooms_ = nullptr;

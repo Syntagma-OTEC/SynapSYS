@@ -140,7 +140,8 @@ namespace synapsys::ui::reflexes {
     }
 
     void HistoryList::setRuns(const QJsonArray& runs) {
-        runs_ = runs;
+        // A frame per run: the most the server keeps is shown, however many it says.
+        runs_ = firstOf(runs, 100);
         rebuild();
     }
 
@@ -413,7 +414,8 @@ namespace synapsys::ui::reflexes {
         controller_->test(id_, definition_, pretend);
     }
 
-    void TestPage::showResults(const QJsonArray& results) {
+    void TestPage::showResults(const QJsonArray& allResults) {
+        const QJsonArray results = firstOf(allResults, 300);
         clear(results_);
         int steps = 0, problems = 0;
         QString waits;
@@ -604,7 +606,8 @@ namespace synapsys::ui::reflexes {
         return notes_->toPlainText();
     }
 
-    void VersionsPage::showVersions(const QJsonArray& versions) {
+    void VersionsPage::showVersions(const QJsonArray& allVersions) {
+        const QJsonArray versions = firstOf(allVersions, 100);
         list_ = versions;
         clear(versions_);
         for (const QJsonValue& v : versions) {
@@ -930,7 +933,8 @@ namespace synapsys::ui::reflexes {
         return out;
     }
 
-    void ValuesPage::showValues(const QJsonArray& values, int limit) {
+    void ValuesPage::showValues(const QJsonArray& allValues, int limit) {
+        const QJsonArray values = firstOf(allValues, kMaxSavedValues);
         values_ = values;
         clear(cards_);
         if (picked_.isEmpty() && !values.isEmpty()) picked_ = values.first().toObject().value("id").toString();

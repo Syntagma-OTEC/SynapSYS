@@ -31,12 +31,19 @@ namespace synapsys::voice {
      * its Host line set to the real address, so a TLS front that routes by host
      * name finds LiveKit; after that bytes pass both ways untouched. At most
      * kMaxConnections at once, kMaxPendingBytes waiting either way.
+     *
+     * Another program on this machine can reach the port, so the address given
+     * to the SDK has a random token as the first part of its path, which the
+     * SDK keeps on its requests (/token/rtc). A request without it is dropped
+     * unanswered and never counts against kMaxConnections; with it, the token
+     * is taken off again before the request goes upstream.
      */
     class VoiceTunnel : public QObject {
         Q_OBJECT
 
     public:
         static constexpr int kMaxConnections = 4;
+        static constexpr int kMaxUnchecked = 8;  ///< Connections whose head was not read yet: the oldest goes for a new one.
         static constexpr int kMaxHeadBytes = 16 * 1024;
         static constexpr qint64 kMaxPendingBytes = 4 * 1024 * 1024;
         static constexpr int kSetupTimeoutMs = 10'000;
@@ -47,7 +54,7 @@ namespace synapsys::voice {
         /**
          * @brief Starts a tunnel to @p upstream (wss://host[:port]) that trusts only @p pins.
          * @param pins SHA-256 of each certificate (DER) to accept; must not be empty.
-         * @return The ws:// address to give the SDK in its place; empty when it could not start.
+         * @return The ws://127.0.0.1:port/token address to give the SDK in its place; empty when it could not start.
          */
         QString open(const QUrl& upstream, const QList<QByteArray>& pins);
 
@@ -61,9 +68,10 @@ namespace synapsys::voice {
 
         /**
          * @brief @p head (a request head, up to and including its blank line) with its Host line set to @p host.
-         * @return Empty when @p head is not a GET request head.
+         * @param token When not empty, the request's path must start with "/" and it, and loses it.
+         * @return Empty when @p head is not a GET request head, or its path lacks @p token.
          */
-        static QByteArray rewriteHost(const QByteArray& head, const QByteArray& host);
+        static QByteArray rewriteHost(const QByteArray& head, const QByteArray& host, const QByteArray& token = {});
 
     signals:
         /** @brief The media server showed a certificate that is not pinned; nothing was sent to it. */
@@ -90,6 +98,7 @@ namespace synapsys::voice {
         QTcpServer* server_ = nullptr;
         QUrl upstream_;
         QList<QByteArray> pins_;
+        QByteArray token_;      ///< The first path segment of the address the SDK was given.
         QList<Link*> links_;
     };
 

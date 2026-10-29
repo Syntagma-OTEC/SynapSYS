@@ -5,6 +5,7 @@
 
 #include <QMouseEvent>
 #include <QPainterPath>
+#include <QTimer>
 
 #include <array>
 #include <cmath>
@@ -47,6 +48,12 @@ StreamGrid::StreamGrid(QWidget* parent) : QWidget(parent) {
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     setMouseTracking(true);
     fpsClock_.start();
+
+    // Sixteen pictures at sixty frames a second are one repaint of what changed every 16 ms, not one of everything per frame.
+    repaint_ = new QTimer(this);
+    repaint_->setSingleShot(true);
+    repaint_->setInterval(16);
+    connect(repaint_, &QTimer::timeout, this, &StreamGrid::repaintChanged);
 }
 
 void StreamGrid::setFrames(synapsys::voice::VideoFrames* frames) {
@@ -118,10 +125,12 @@ QVector<StreamGrid::Place> StreamGrid::layoutTiles() const {
     return out;
 }
 
-void StreamGrid::paintEvent(QPaintEvent*) {
+void StreamGrid::paintEvent(QPaintEvent* e) {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing, true);
     hits_.clear();
+    exposed_ = e->rect();
+    shown_.resize(tiles_.size());
     const QVector<Place> places = layoutTiles();
     for (const Place& place : places) paintTile(p, place);
 
@@ -203,7 +212,29 @@ void StreamGrid::framesCame() {
             frameCount_ = 0;
         }
     }
-    update();
+    if (!repaint_->isActive()) repaint_->start();
+}
+
+StreamGrid::Shown StreamGrid::shownFor(const StreamView& s) const {
+    Shown out;
+    if (!frames_ || s.paused || s.poppedOut) return out;
+
+    const quint64 who = s.you ? 0 : s.userId;
+    out.main = frames_->latest(who, mainKind(s)).cacheKey();
+    if (s.screen && s.camera && s.show == StreamShow::Both) out.corner = frames_->latest(who, VideoKind::Camera).cacheKey();
+    return out;
+}
+
+void StreamGrid::repaintChanged() {
+    // What a paint did not see is painted again; a size or a tile that changed painted everything already.
+    if (shown_.size() != tiles_.size()) {
+        update();
+        return;
+    }
+    for (const Place& place : layoutTiles()) {
+        const bool captionMoved = place.kind == Kind::Big && fps_ != paintedFps_;
+        if (captionMoved || !(shownFor(tiles_[place.index]) == shown_[place.index])) update(place.rect);
+    }
 }
 
 void StreamGrid::notice(QPainter& p, const QRectF& box, int index, const QString& words, const QString& button, Hit::What what) {
@@ -242,19 +273,26 @@ void StreamGrid::paintTile(QPainter& p, const Place& place) {
     // The picture: their screen, else their camera; a camera beside a screen sits in a corner.
     const quint64 who = s.you ? 0 : s.userId;
     const QImage main = frames_ && !away ? frames_->latest(who, mainKind(s)) : QImage();
-    if (!main.isNull()) {
+
+    // A tile outside what this paint covers draws no pictures (its buttons are still noted, the painter clips the rest).
+    const bool exposed = place.rect.intersects(exposed_);
+    if (exposed) {
+        shown_[place.index] = shownFor(s);
+        if (big) paintedFps_ = fps_;
+    }
+    if (exposed && !main.isNull()) {
         const QSizeF fitted = QSizeF(main.size()).scaled(box.size(), Qt::KeepAspectRatio);
         const QRectF target(box.center().x() - fitted.width() / 2, box.center().y() - fitted.height() / 2,
                             fitted.width(), fitted.height());
         p.setRenderHint(QPainter::SmoothPixmapTransform, fitted.toSize() != main.size());
         p.drawImage(target, main);
-    } else if (!away || strip || box.height() < 120) {
+    } else if (exposed && (!away || strip || box.height() < 120)) {
         const int size = strip ? 36 : 64;
         p.setOpacity(away ? 0.4 : 1.0);
         p.drawPixmap(QPointF(box.center().x() - size / 2.0, box.center().y() - size / 2.0), voicepaint::face(faceOf(s), size, ratio));
         p.setOpacity(1.0);
     }
-    if (s.screen && s.camera && s.show == StreamShow::Both && !away && !strip && frames_) {
+    if (exposed && s.screen && s.camera && s.show == StreamShow::Both && !away && !strip && frames_) {
         const QImage corner = frames_->latest(who, VideoKind::Camera);
         if (!corner.isNull()) {
             const QSizeF size = QSizeF(corner.size()).scaled(QSizeF(box.width() / 4, box.height() / 4), Qt::KeepAspectRatio);

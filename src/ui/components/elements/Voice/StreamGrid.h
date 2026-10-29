@@ -3,8 +3,11 @@
 #include "StreamPanel.h"
 
 #include <QElapsedTimer>
+#include <QRect>
 #include <QVector>
 #include <QWidget>
+
+class QTimer;
 
 namespace synapsys::voice { class VideoFrames; }
 
@@ -14,7 +17,8 @@ namespace synapsys::voice { class VideoFrames; }
  *
  * Each tile paints the newest frame VideoFrames holds for it; buttons on the
  * tiles (⋯, the stream's sound, Resume, Bring back, Screen/Camera/Both) are
- * painted too and only reported by signal. StreamPanel shows one under its
+ * painted too and only reported by signal. Frames repaint at most every 16 ms
+ * and only the tiles whose picture changed. StreamPanel shows one under its
  * controls; a stream in a window of its own (full screen, popped out) shows
  * one with a single tile.
  */
@@ -77,6 +81,18 @@ private:
     const Hit* hitAt(const QPointF& at) const;
     int focusedIndex() const;
     void framesCame();
+
+    /** @brief The coalesced repaint: only the tiles whose picture is not the one painted. */
+    void repaintChanged();
+
+    /** @brief Which frames a tile shows (their QImage::cacheKey), to tell whether it has a new one. */
+    struct Shown {
+        qint64 main = 0;
+        qint64 corner = 0;
+        bool operator==(const Shown& o) const { return main == o.main && corner == o.corner; }
+    };
+    Shown shownFor(const StreamView& s) const;
+
     void paintTile(QPainter& p, const Place& place);
     void showSwitch(QPainter& p, const StreamView& s, int index, const QPointF& topRight);
 
@@ -89,6 +105,12 @@ private:
     quint64 focused_ = 0;
     bool callMode_ = false;
     QVector<Hit> hits_;
+
+    // The frames as last painted, per tile; what comes between is repainted every 16 ms at most.
+    QTimer* repaint_ = nullptr;
+    QVector<Shown> shown_;
+    int paintedFps_ = 0;
+    QRect exposed_;  ///< What the paint in progress covers; tiles outside it draw no pictures.
 
     // The focused picture's frame rate, counted over a second.
     QElapsedTimer fpsClock_;

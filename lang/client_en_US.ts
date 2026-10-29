@@ -207,7 +207,7 @@ New Identity: %3</translation>
         </message>
         <message>
             <source>messageBox.dmIdentityReplaced.body</source>
-            <translation>This device could not open what it kept for this account&apos;s direct messages, usually because the password was changed or the account recovered elsewhere. The old history and your verified contacts were set aside, not deleted, and a new key was made for you. Everyone you write to will see a new safety number for you; compare it with them again.</translation>
+            <translation>This device could not open what it kept for this account&apos;s direct messages, usually because the password was changed or the account recovered elsewhere. The old history, your verified contacts, saved messages, member notes, favorites and notification choices were set aside, not deleted, and a new key was made for you. Everyone you write to will see a new safety number for you; compare it with them again.</translation>
         </message>
         <message>
             <source>messageBox.rememberedLoginRejected.title</source>
@@ -442,6 +442,14 @@ New Identity: %3</translation>
         <message>
             <source>tab.voice</source>
             <translation>Voice</translation>
+        </message>
+        <message>
+            <source>messageBox.voiceUnsaved.title</source>
+            <translation>Discard Changes?</translation>
+        </message>
+        <message>
+            <source>messageBox.voiceUnsaved.body</source>
+            <translation>The voice settings of this channel have not been saved. Switch channels anyway and lose them?</translation>
         </message>
     </context>
     <context>
@@ -772,6 +780,14 @@ It is a different account, with keys of its own. Continue only if you know why t
         <message>
             <source>messageBox.dmRequestRetry.body</source>
             <translation>%1 could not accept your direct message request because it was made with out-of-date keys. Their keys have been renewed; send the request again.</translation>
+        </message>
+        <message>
+            <source>messageBox.dmPeersDamaged.title</source>
+            <translation>Saved Contacts Damaged</translation>
+        </message>
+        <message>
+            <source>messageBox.dmPeersDamaged.body</source>
+            <translation>The file that holds the keys of the people you write to could not be opened, so it was set aside, not deleted. Everyone will look like a new contact until you talk again, and the safety numbers you confirmed are no longer marked. Compare them with your contacts again.</translation>
         </message>
     </context>
     <context>
@@ -3482,6 +3498,10 @@ Open it in your mail app?</translation>
             <source>errorMsg.passwordWeak</source>
             <translation>The new password doesn&apos;t meet every requirement listed above yet.</translation>
         </message>
+        <message>
+            <source>label.connectionEnded</source>
+            <translation>The connection ended before the server answered. Try again once it is back.</translation>
+        </message>
     </context>
     <context>
         <name>AttachmentTray</name>
@@ -6080,6 +6100,10 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>label.limitMaxStickers</source>
             <translation>Stickers</translation>
+        </message>
+        <message>
+            <source>label.connectionEnded</source>
+            <translation>The connection ended before the server answered. Try again once it is back.</translation>
         </message>
     </context>
     <context>
@@ -14077,6 +14101,10 @@ Top 5:
         <message>
             <source>icon.gear</source>
             <translation>Gear</translation>
+        </message>
+        <message>
+            <source>label.connectionEnded</source>
+            <translation>The connection ended before the server answered. Try again once it is back.</translation>
         </message>
     </context>
     <context>

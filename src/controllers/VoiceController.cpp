@@ -7,6 +7,7 @@
 #include "src/network/SocketManager.h"
 #include "src/session/ClientSession.h"
 #include "src/ui/prompts/IUserPrompts.h"
+#include "src/voice/KeyWipe.h"
 #include "src/voice/VoiceSettings.h"
 #include "src/voice/VoiceTunnel.h"
 #include "src/voice/engine/VoiceEngine.h"
@@ -63,7 +64,8 @@ VoiceController::VoiceController(MessageController* messageController, network::
     : QObject(parent), messageController_(messageController), socketManager_(socketManager), session_(session),
       prompts_(prompts), engine_(VoiceEngine::create()) {
     Q_ASSERT(messageController_ && socketManager_ && session_ && prompts_);
-    engine_->setOptions(voice::settings::options());
+    pushedOptions_ = voice::settings::options();
+    engine_->setOptions(*pushedOptions_);
 
     // A talk key let go: its last words still go where it sent them, then the route changes.
     talkRelease_ = new QTimer(this);
@@ -74,6 +76,12 @@ VoiceController::VoiceController(MessageController* messageController, network::
 
 VoiceController::~VoiceController() {
     if (qApp) qApp->removeEventFilter(this);
+
+    // The engine's destructor waits for the SDK's threads, one of which may be waiting on a reply through the tunnel,
+    // which only this thread serves: the tunnel goes first, and that connect fails at once.
+    if (tunnel_) tunnel_->close();
+    voice::wipeKey(dmKey_);
+    voice::wipeKey(pendingDmKey_);
 }
 
 void VoiceController::connectSignals() {
@@ -96,7 +104,7 @@ void VoiceController::connectSignals() {
             return;
         }
         pendingDm_ = 0;
-        pendingDmKey_.clear();
+        voice::wipeKey(pendingDmKey_);
         engine_->disconnectFrom();
         reset();
         emit dmDropped(dm);
@@ -294,13 +302,15 @@ void VoiceController::joinDm(quint64 peer, const QByteArray& key) {
     if (phase_ != Phase::Out) leave();
     if (engine_->state() != VoiceEngine::State::Idle) {
         pendingDm_ = peer;
-        pendingDmKey_ = key;
+        voice::wipeKey(pendingDmKey_);
+        pendingDmKey_ = voice::ownedKey(key);
         engine_->disconnectFrom();
         return;
     }
 
     dmPeer_ = peer;
-    dmKey_ = key;
+    voice::wipeKey(dmKey_);
+    dmKey_ = voice::ownedKey(key);
     setPhase(Phase::Ticket);
     send(MAGIC_CALL_DM_TICKET, { {"peerId", QString::number(peer)} });
 }
@@ -355,7 +365,7 @@ void VoiceController::leave() {
     pendingJoin_ = 0;
     pendingRoom_ = 0;
     pendingDm_ = 0;
-    pendingDmKey_.clear();
+    voice::wipeKey(pendingDmKey_);
     if (phase_ == Phase::Out) return;
 
     // The server keeps no DM call: only the media server is left.
@@ -389,12 +399,18 @@ void VoiceController::sendSelf() {
 
 void VoiceController::setVolume(quint64 userId, double gain) {
     voice::settings::setVolumeFor(userId, gain);
-    if (!voice::settings::mutedForMe(userId)) engine_->setPeerGain(userId, voice::settings::volumeFor(userId));
+    if (!voice::settings::mutedForMe(userId)) {
+        const double now = voice::settings::volumeFor(userId);
+        pushedGains_.insert(userId, now);
+        engine_->setPeerGain(userId, now);
+    }
 }
 
 void VoiceController::setMutedForMe(quint64 userId, bool muted) {
     voice::settings::setMutedForMe(userId, muted);
-    engine_->setPeerGain(userId, muted ? 0.0 : voice::settings::volumeFor(userId));
+    const double now = muted ? 0.0 : voice::settings::volumeFor(userId);
+    pushedGains_.insert(userId, now);
+    engine_->setPeerGain(userId, now);
     emit callsChanged(channel_);
 }
 
@@ -525,6 +541,7 @@ bool VoiceController::connectWithTicket(const QJsonObject& obj) {
         if (decoded.size() == 32 && decoded.toHex() == hex) pins.append(decoded);
     }
     QString connectTo = address;
+    certificateRefused_ = false;
     if (secure && !pins.isEmpty()) {
         connectTo = tunnel_->open(url, pins);
         if (connectTo.isEmpty()) {
@@ -590,12 +607,15 @@ void VoiceController::onJoined(const QJsonObject& obj) {
 }
 
 void VoiceController::onKey(const QJsonObject& obj) {
-    if (phase_ == Phase::Out || idFrom(obj["channelId"]) != channel_) return;
+    // A DM call's key is the caller's, sent sealed in the conversation: the server never gives one.
+    if (phase_ == Phase::Out || dmPeer_ != 0 || channel_ == 0 || idFrom(obj["channelId"]) != channel_) return;
 
     const auto decoded = QByteArray::fromBase64Encoding(obj["key"].toString().toLatin1(), QByteArray::AbortOnBase64DecodingErrors);
     const int index = obj["keyIndex"].toInt(-1);
     if (!decoded || decoded.decoded.size() != 32 || index < 0 || index > 15) return;
-    engine_->setKey(decoded.decoded, index);
+    QByteArray key = decoded.decoded;
+    engine_->setKey(key, index);
+    voice::wipeKey(key);
 }
 
 void VoiceController::onUpdate(const QJsonObject& obj) {
@@ -647,7 +667,8 @@ void VoiceController::onList(const QJsonObject& obj) {
 }
 
 void VoiceController::onEnded(const QJsonObject& obj) {
-    if (phase_ == Phase::Out || idFrom(obj["channelId"]) != channel_) return;
+    // The server keeps no DM call, so it has no word to end one.
+    if (phase_ == Phase::Out || dmPeer_ != 0 || channel_ == 0 || idFrom(obj["channelId"]) != channel_) return;
 
     const QString reason = obj["reason"].toString();
     engine_->disconnectFrom();
@@ -697,7 +718,7 @@ void VoiceController::onRooms(const QJsonObject& obj) {
 }
 
 void VoiceController::onRoute(const QJsonObject& obj) {
-    if (phase_ == Phase::Out || idFrom(obj["channelId"]) != channel_) return;
+    if (phase_ == Phase::Out || dmPeer_ != 0 || channel_ == 0 || idFrom(obj["channelId"]) != channel_) return;
 
     auto ids = [](const QJsonValue& v) {
         QSet<quint64> out;
@@ -735,13 +756,17 @@ void VoiceController::onRefused(quint32 magic, const QJsonObject& obj) {
 }
 
 void VoiceController::engineGone(const QString& reason, bool failed) {
+    // Its leave message has gone through the tunnel by now, if it was to: only then does the tunnel close.
+    tunnel_->close();
+
     // The old call let go for a new one: on to it, with nothing to say.
     if (pendingDm_ != 0) {
         const quint64 peer = pendingDm_;
-        const QByteArray key = pendingDmKey_;
-        pendingDm_ = 0;
+        QByteArray key = std::move(pendingDmKey_);
         pendingDmKey_.clear();
+        pendingDm_ = 0;
         joinDm(peer, key);
+        voice::wipeKey(key);
         return;
     }
     if (pendingJoin_ != 0) {
@@ -775,8 +800,8 @@ void VoiceController::reset() {
     const bool wasIn = phase_ != Phase::Out;
     channel_ = 0;
     dmPeer_ = 0;
-    dmKey_.fill('\0');
-    dmKey_.clear();
+    voice::wipeKey(dmKey_);
+    pushedGains_.clear();
     pushHeld_ = false;
     speaking_.clear();
     remoteSpeaking_.clear();
@@ -797,7 +822,9 @@ void VoiceController::reset() {
     pendingCamera_.reset();
     streamAsked_ = false;
     goLiveAfterJoin_ = 0;
-    tunnel_->close();
+
+    // The tunnel stays for the engine's leave message while it still goes on (engineGone()).
+    if (engine_->state() == VoiceEngine::State::Idle) tunnel_->close();
     certificateRefused_ = false;
     engine_->setRoute({});
     engine_->setWithheld(false);
@@ -815,7 +842,9 @@ void VoiceController::applyToEngine() {
 
     // Without Use voice activity in this channel, or in a push-to-talk room, push to talk it is.
     const quint64 me = quint64(session_->user().userId());
-    const VoiceChannelSetup setup = setups_.value(channel_);
+    static const VoiceChannelSetup kNoSetup;
+    const auto setupAt = setups_.constFind(channel_);
+    const VoiceChannelSetup& setup = setupAt != setups_.cend() ? *setupAt : kNoSetup;
     bool serverMuted = false;
     voice::VoiceRoute route;
     const VoiceRoomInfo* room = nullptr;
@@ -829,12 +858,24 @@ void VoiceController::applyToEngine() {
     }
     if (channel_ != 0 && (!session_->canIn(channel_, model::UseVoiceActivity) || (room && room->pttOnly)))
         options.voiceActivity = false;
-    engine_->setOptions(options);
+
+    // What the engine already has is not said again: each word reaches the audio thread.
+    if (!pushedOptions_ || *pushedOptions_ != options) {
+        pushedOptions_ = options;
+        engine_->setOptions(options);
+    }
+    auto pushGain = [this](quint64 id) {
+        const double gain = voice::settings::mutedForMe(id) ? 0.0 : voice::settings::volumeFor(id);
+        const auto pushed = pushedGains_.constFind(id);
+        if (pushed != pushedGains_.cend() && *pushed == gain) return;
+        pushedGains_.insert(id, gain);
+        engine_->setPeerGain(id, gain);
+    };
 
     // A DM call: the two of them hear each other, nobody else.
     if (dmPeer_ != 0) {
         route.members = route.audience = route.sources = { dmPeer_ };
-        engine_->setPeerGain(dmPeer_, voice::settings::mutedForMe(dmPeer_) ? 0.0 : voice::settings::volumeFor(dmPeer_));
+        pushGain(dmPeer_);
         engine_->setRoute(route);
         engine_->setMayTalk(true);
         engine_->setMicMuted(muted_);
@@ -848,8 +889,7 @@ void VoiceController::applyToEngine() {
     route.sources = sources_ & route.members;
     route.priority = priority_ & route.members;
 
-    for (const quint64 id : std::as_const(route.members))
-        engine_->setPeerGain(id, voice::settings::mutedForMe(id) ? 0.0 : voice::settings::volumeFor(id));
+    for (const quint64 id : std::as_const(route.members)) pushGain(id);
     engine_->setRoute(route);
     if (setup.known) engine_->setBitrate(setup.bitrate);
     engine_->setMayTalk(session_->canIn(channel_, model::Speak) && !serverMuted && inVoice());

@@ -7,6 +7,7 @@
  * on a public host.
  */
 
+#include <QElapsedTimer>
 #include <QtTest>
 #include "src/network/LinkPreviewFetcher.h"
 
@@ -72,6 +73,25 @@ private slots:
 
         QCOMPARE(p.title, QStringLiteral("abcd"));
         QCOMPARE(p.description.size(), synapsys::utils::MessageMarkup::kPreviewDescriptionMax);
+    }
+
+    void aPageOfTagsIsReadOnlyToItsHeadAndItsFirstBytes() {
+        const QUrl page(QStringLiteral("https://example.org"));
+
+        // What comes after the head is not read.
+        const QByteArray late = "<head><title>Head title</title></head><body><meta property=\"og:title\" content=\"Body title\"></body>";
+        QCOMPARE(LinkPreviewFetcher::parse(late, page, nullptr).title, QStringLiteral("Head title"));
+
+        // Nor is anything past the first bytes.
+        const QByteArray far = QByteArray(LinkPreviewFetcher::kMaxParseBytes + 10, ' ') + "<title>Far title</title>";
+        QVERIFY(LinkPreviewFetcher::parse(far, page, nullptr).title.isEmpty());
+
+        // Openers that never close, in the most a page may be, cost next to nothing.
+        QElapsedTimer clock;
+        clock.start();
+        const QByteArray hostile = QByteArray("<meta ").repeated(60000) + QByteArray("<title ").repeated(60000);
+        LinkPreviewFetcher::parse(hostile, page, nullptr);
+        QVERIFY2(clock.elapsed() < 2000, "parsing a page of unclosed tags took too long");
     }
 
     void localHostsAreNeverAsked() {

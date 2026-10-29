@@ -59,6 +59,10 @@ DmSessionController::DmSessionController(
 void DmSessionController::restoreConversations() {
     if (session_->dmAccountId().isEmpty() || session_->dmMasterKey().isEmpty()) return;
 
+    // One read of the pinned peers for every row, not one per conversation.
+    const QSet<QString> verified = network::DmPeerIdentityStore::verifiedPeers(session_->dmAccountId(), session_->dmMasterKey());
+    reportDamagedPeers();
+
     for (const QString& peer : DmSessionStore::peers(session_->dmAccountId())) {
         bool ephemeral = false;
         try {
@@ -69,7 +73,7 @@ void DmSessionController::restoreConversations() {
         }
 
         emit conversationUpsertRequested(peer, shownNameForUserId(peer), DmConversationsModel::SessionState::Active, ephemeral);
-        refreshVerifiedBadge(peer);
+        emit conversationVerifiedChanged(peer, verified.contains(peer));
 
         // Read ahead on another thread, so the first message or the first
         // open of a long history is not read, unsealed and parsed here.
@@ -107,6 +111,7 @@ void DmSessionController::showSafetyNumber(const QString& userId) {
     if (accountId.isEmpty() || masterKey.isEmpty()) return;
 
     const auto peer = network::DmPeerIdentityStore::load(accountId, userId, masterKey);
+    reportDamagedPeers();
     if (!peer.isValid()) {
         // Nothing pinned yet: no keys have been exchanged with this person, so
         // there is no number for the two of you to compare.
@@ -128,7 +133,12 @@ void DmSessionController::showSafetyNumber(const QString& userId) {
     // again when the answer comes, so it is not held while the number is up.
     connect(dialog, &QDialog::accepted, this, [this, dialog, accountId, userId] {
         if (session_->dmAccountId() != accountId) return;
-        network::DmPeerIdentityStore::setVerified(accountId, userId, session_->dmMasterKey(), dialog->verified());
+        try {
+            network::DmPeerIdentityStore::setVerified(accountId, userId, session_->dmMasterKey(), dialog->verified());
+        } catch (const std::exception& e) {
+            qWarning() << "DM: could not record the verified state of" << userId << "-" << e.what();
+            return;
+        }
         emit conversationVerifiedChanged(userId, dialog->verified());
     });
 
@@ -142,6 +152,17 @@ void DmSessionController::refreshVerifiedBadge(const QString& userId) {
 
     const auto peer = network::DmPeerIdentityStore::load(accountId, userId, masterKey);
     emit conversationVerifiedChanged(userId, peer.isValid() && peer.verified);
+    reportDamagedPeers();
+}
+
+void DmSessionController::reportDamagedPeers() {
+    if (!network::DmPeerIdentityStore::takeDamaged()) return;
+
+    QMetaObject::invokeMethod(this, [this] {
+        prompts_->warn(
+            QCoreApplication::translate("DmSessionController", "messageBox.dmPeersDamaged.title"),
+            QCoreApplication::translate("DmSessionController", "messageBox.dmPeersDamaged.body"));
+    }, Qt::QueuedConnection);
 }
 
 QString DmSessionController::usernameForUserId(const QString& userId) const {
@@ -206,8 +227,27 @@ bool DmSessionController::trustPeerIdentity(const QString& userId,
     const QString knownAs = usernameForUserId(userId);
     const QString name = knownAs == userId ? QString() : knownAs;
 
+    reportDamagedPeers();
+
+    // A key is agreed on only once it is pinned: one that cannot be written
+    // (a full disk, a read-only folder) ends the handshake, not the app.
+    const auto pinKeys = [&]() {
+        try {
+            network::DmPeerIdentityStore::pin(accountId, userId, masterKey, dhPublicKey, signPublicKey, name);
+            return true;
+        } catch (const std::exception& e) {
+            qWarning() << "DM: could not pin the identity of" << userId << "-" << e.what();
+            return false;
+        }
+    };
+
+    // A name that could not be written is no reason to refuse a key that matches.
     if (trust == Trust::Match) {
-        network::DmPeerIdentityStore::noteName(accountId, userId, masterKey, name);
+        try {
+            network::DmPeerIdentityStore::noteName(accountId, userId, masterKey, name);
+        } catch (const std::exception& e) {
+            qWarning() << "DM: could not note the name of" << userId << "-" << e.what();
+        }
         return true;
     }
 
@@ -223,7 +263,7 @@ bool DmSessionController::trustPeerIdentity(const QString& userId,
             if (session_->dmAccountId() != accountId || session_->dmMasterKey() != masterKey) return false;
         }
 
-        network::DmPeerIdentityStore::pin(accountId, userId, masterKey, dhPublicKey, signPublicKey, name);
+        if (!pinKeys()) return false;
         qInfo() << "Pinned DM identity for" << userId
                 << "- safety number"
                 << network::DmPeerIdentityStore::safetyNumber(
@@ -255,7 +295,7 @@ bool DmSessionController::trustPeerIdentity(const QString& userId,
         return false;
     }
 
-    network::DmPeerIdentityStore::pin(accountId, userId, masterKey, dhPublicKey, signPublicKey, name);
+    if (!pinKeys()) return false;
     qWarning() << "DM identity change accepted for" << userId << "- new safety number"
                << network::DmPeerIdentityStore::safetyNumber(
                       session_->dmIdentity().dhPublicKey,
@@ -440,6 +480,8 @@ void DmSessionController::askAboutRequest(const QString& fromUserId, const QByte
     if (!stillPending()) return;
 
     if (accepted) {
+        // Only now is an identity answer for this person one that was asked for.
+        pendingIncomingDmRequests_[fromUserId].accepted = true;
         socketManager_->requestDmIdentity(fromUserId);
     } else {
         finishRequest(fromUserId);
@@ -451,7 +493,14 @@ void DmSessionController::onDmIdentityReceived(
     const QString& userId, const QByteArray& dhPublicKey,
     const QByteArray& signPublicKey, qint64 timestampMs, const QByteArray& serverSignature)
 {
-    if (!pendingIncomingDmRequests_.contains(userId)) return;
+    // Only for a request the user accepted: while the question is still up (or
+    // held behind the app lock) an answer is the server's own doing, and
+    // would settle a conversation nobody agreed to.
+    const auto asked = pendingIncomingDmRequests_.constFind(userId);
+    if (asked == pendingIncomingDmRequests_.constEnd() || !asked->accepted) {
+        qWarning() << "Ignoring an identity answer for" << userId << "that was not asked for";
+        return;
+    }
 
     QByteArray serverKey = socketManager_->currentServerIdentityKey();
     if (serverKey.isEmpty()) {

@@ -207,7 +207,7 @@ Neue Identität: %3</translation>
         </message>
         <message>
             <source>messageBox.dmIdentityReplaced.body</source>
-            <translation>Dieses Gerät konnte nicht öffnen, was es für die Direktnachrichten dieses Kontos aufbewahrt hat, meist weil das Passwort anderswo geändert oder das Konto wiederhergestellt wurde. Der alte Verlauf und deine verifizierten Kontakte wurden beiseitegelegt, nicht gelöscht, und für dich wurde ein neuer Schlüssel erzeugt. Alle, denen du schreibst, sehen eine neue Sicherheitsnummer für dich; vergleicht sie erneut.</translation>
+            <translation>Dieses Gerät konnte nicht öffnen, was es für die Direktnachrichten dieses Kontos aufbewahrt hat, meist weil das Passwort anderswo geändert oder das Konto wiederhergestellt wurde. Der alte Verlauf, deine verifizierten Kontakte, gespeicherte Nachrichten, Mitgliedsnotizen, Favoriten und Benachrichtigungseinstellungen wurden beiseitegelegt, nicht gelöscht, und für dich wurde ein neuer Schlüssel erzeugt. Alle, denen du schreibst, sehen eine neue Sicherheitsnummer für dich; vergleicht sie erneut.</translation>
         </message>
         <message>
             <source>messageBox.rememberedLoginRejected.title</source>
@@ -442,6 +442,14 @@ Neue Identität: %3</translation>
         <message>
             <source>tab.voice</source>
             <translation>Sprache</translation>
+        </message>
+        <message>
+            <source>messageBox.voiceUnsaved.title</source>
+            <translation>Änderungen verwerfen?</translation>
+        </message>
+        <message>
+            <source>messageBox.voiceUnsaved.body</source>
+            <translation>Die Spracheinstellungen dieses Kanals sind noch nicht gespeichert. Trotzdem den Kanal wechseln und sie verlieren?</translation>
         </message>
     </context>
     <context>
@@ -772,6 +780,14 @@ Es ist ein anderes Konto, mit eigenen Schlüsseln. Fahre nur fort, wenn du weiß
         <message>
             <source>messageBox.dmRequestRetry.body</source>
             <translation>%1 konnte deine Direktnachrichten-Anfrage nicht annehmen, weil sie mit veralteten Schlüsseln erstellt wurde. Die Schlüssel wurden erneuert; sende die Anfrage noch einmal.</translation>
+        </message>
+        <message>
+            <source>messageBox.dmPeersDamaged.title</source>
+            <translation>Gespeicherte Kontakte beschädigt</translation>
+        </message>
+        <message>
+            <source>messageBox.dmPeersDamaged.body</source>
+            <translation>Die Datei mit den Schlüsseln der Personen, denen du schreibst, ließ sich nicht öffnen und wurde beiseitegelegt, nicht gelöscht. Alle erscheinen als neue Kontakte, bis ihr wieder schreibt, und die bestätigten Sicherheitsnummern sind nicht mehr markiert. Vergleiche sie erneut mit deinen Kontakten.</translation>
         </message>
     </context>
     <context>
@@ -3482,6 +3498,10 @@ In deiner E-Mail-App öffnen?</translation>
             <source>errorMsg.passwordWeak</source>
             <translation>Das neue Passwort erfüllt noch nicht alle oben genannten Anforderungen.</translation>
         </message>
+        <message>
+            <source>label.connectionEnded</source>
+            <translation>Die Verbindung wurde getrennt, bevor der Server antwortete. Versuche es erneut, sobald sie wieder steht.</translation>
+        </message>
     </context>
     <context>
         <name>AttachmentTray</name>
@@ -6080,6 +6100,10 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>label.limitMaxStickers</source>
             <translation>Sticker</translation>
+        </message>
+        <message>
+            <source>label.connectionEnded</source>
+            <translation>Die Verbindung wurde getrennt, bevor der Server antwortete. Versuche es erneut, sobald sie wieder steht.</translation>
         </message>
     </context>
     <context>
@@ -14077,6 +14101,10 @@ Die besten 5:
         <message>
             <source>icon.gear</source>
             <translation>Zahnrad</translation>
+        </message>
+        <message>
+            <source>label.connectionEnded</source>
+            <translation>Die Verbindung wurde getrennt, bevor der Server antwortete. Versuche es erneut, sobald sie wieder steht.</translation>
         </message>
     </context>
     <context>

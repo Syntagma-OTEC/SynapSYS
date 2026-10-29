@@ -19,6 +19,7 @@
 #include "src/model/User.h"
 #include "src/ui/components/elements/MemberCard/MemberCardView.h"
 #include "src/ui/pages/SettingsPage.h"
+#include <functional>
 
 namespace synapsys::ui { class VoiceSection; class NotificationsSection; class PrivacySection; class SaveBar; class SettingsCard; class SettingsRow; }
 class ToggleSwitch;
@@ -277,6 +278,18 @@ private:
 
     /** @brief The password's credentials are being derived; its request is not sent yet. */
     bool passwordDeriving_ = false;
+
+    /** @brief The credential for a confirmed request (new codes, new phrase, deleting the account) is being derived. */
+    bool credentialDeriving_ = false;
+
+    /**
+     * @brief Derives the credential of @p password on a worker, then calls @p send with it.
+     *
+     * Asked of the user first, derived after: the window is not held for the Argon2id derivation, and the
+     * credential is not kept while a question is on screen. Only one at a time; nothing is sent once the
+     * connection is gone.
+     */
+    void sendWithCredential(const QString& password, std::function<void(const QString&)> send);
 
     /**
      * @brief Greys out both Save buttons while a save is under way or about to be.

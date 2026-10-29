@@ -308,6 +308,18 @@ private slots:
         QCOMPARE(b.inlineCode.size(), 1);
     }
 
+    void aMessageSetsOnlyTheFirstFormulas() {
+        // Far more than one message may set: the first ones are drawn, the rest stay as the code they were.
+        QString text;
+        for (int i = 0; i < 200; ++i) text += QStringLiteral("$`x^%1`$ ").arg(i + 1);
+        const auto b = build(text);
+
+        QCOMPARE(objects(b.doc.get()), 64);
+        QVERIFY(!b.doc->toPlainText().contains(QLatin1String("x^64$")));
+        QVERIFY(b.doc->toPlainText().contains(QLatin1String("x^65$")));
+        QVERIFY(b.doc->toPlainText().contains(QLatin1String("x^200$")));
+    }
+
     void anOtherLanguagesBlockIsNotMath() {
         const auto b = build(QStringLiteral("```latex\n\\frac{a}{b}\n```"));
         QCOMPARE(objects(b.doc.get()), 0);

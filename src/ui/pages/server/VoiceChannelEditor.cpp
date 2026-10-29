@@ -87,9 +87,9 @@ VoiceChannelEditor::VoiceChannelEditor(QWidget* parent) : QWidget(parent) {
 
     bar_ = new synapsys::ui::SaveBar(column);
     connect(bar_, &synapsys::ui::SaveBar::saveRequested, this, [this] {
-        if (channel_ != 0 && dirty()) emit saveRequested(channel_, current());
+        if (channel_ != 0 && known_ && dirty()) emit saveRequested(channel_, current());
     });
-    connect(bar_, &synapsys::ui::SaveBar::discardRequested, this, [this] { fill(saved_); });
+    connect(bar_, &synapsys::ui::SaveBar::discardRequested, this, &VoiceChannelEditor::discard);
     column->addCard(bar_);
 
     connect(bitrate_, &QButtonGroup::idClicked, this, &VoiceChannelEditor::refreshDirty);
@@ -105,9 +105,23 @@ void VoiceChannelEditor::setValues(quint64 channelId, const Values& saved) {
     const bool sameChannel = channelId == channel_;
     const bool keepEdits = sameChannel && dirty();
     channel_ = channelId;
+    known_ = true;
     saved_ = saved;
+    setEnabled(true);
     if (!keepEdits) fill(saved_);
     refreshDirty();
+}
+
+void VoiceChannelEditor::clear(quint64 channelId) {
+    channel_ = channelId;
+    known_ = false;
+    saved_ = Values();
+    fill(saved_);
+    setEnabled(false);
+}
+
+void VoiceChannelEditor::discard() {
+    fill(saved_);
 }
 
 void VoiceChannelEditor::setStreaming(bool streaming) {

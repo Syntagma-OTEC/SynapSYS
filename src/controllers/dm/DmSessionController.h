@@ -53,6 +53,7 @@ public:
         bool ephemeral = false;        ///< Whether they asked for no history.
         bool waitingForUnlock = false; ///< Not asked yet: the app lock was up when it came.
         quint64 mailboxToken = 0;      ///< Keeps its frame from being acknowledged until it is answered.
+        bool accepted = false;         ///< The user said yes, and the sender's identity was asked for.
     };
 
     /**
@@ -385,6 +386,13 @@ private:
      * @param userId The conversation to refresh.
      */
     void refreshVerifiedBadge(const QString& userId);
+
+    /**
+     * @brief Tells the user, once, that the pinned contacts' file was damaged and set aside.
+     *
+     * Asked after the call that found it, from the event loop, never from inside it.
+     */
+    void reportDamagedPeers();
 };
 
 } // namespace synapsys::controller

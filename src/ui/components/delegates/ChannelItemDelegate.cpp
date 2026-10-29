@@ -251,7 +251,11 @@ QSize ChannelItemDelegate::sizeHint(const QStyleOptionViewItem& option, const QM
     }
     if (index.parent().isValid()) {
         QSize size = QStyledItemDelegate::sizeHint(option, index);
-        if (!facesOf(index).isEmpty()) size.rheight() += synapsys::theme::DisplayPrefs::textPx(kFacesHeight);
+
+        // Only whether anyone is there matters to the height: not their faces, which cost a picture each.
+        const quint64 call = callChannelOf(index);
+        const bool anyone = call != 0 && (callCount_ ? callCount_(call) > 0 : !facesOf(index).isEmpty());
+        if (anyone) size.rheight() += synapsys::theme::DisplayPrefs::textPx(kFacesHeight);
         return size;
     }
     return QSize(option.rect.width(), synapsys::theme::DisplayPrefs::textPx(kCategoryHeight));
@@ -352,11 +356,17 @@ void ChannelItemDelegate::initStyleOption(QStyleOptionViewItem* option, const QM
     }
 }
 
-QVector<VoiceFace> ChannelItemDelegate::facesOf(const QModelIndex& index) const {
-    if (!callFaces_ || !index.parent().isValid() || isThreadRow(index)) return {};
+quint64 ChannelItemDelegate::callChannelOf(const QModelIndex& index) const {
+    if (!index.parent().isValid() || isThreadRow(index)) return 0;
     const auto type = static_cast<synapsys::model::ChannelType>(index.data(ChannelTypeRole).toInt());
-    if (type != synapsys::model::ChannelType::Voice && type != synapsys::model::ChannelType::Streaming) return {};
-    return callFaces_(index.data(PersistentIdRole).toString().toULongLong());
+    if (type != synapsys::model::ChannelType::Voice && type != synapsys::model::ChannelType::Streaming) return 0;
+    return index.data(PersistentIdRole).toString().toULongLong();
+}
+
+QVector<VoiceFace> ChannelItemDelegate::facesOf(const QModelIndex& index) const {
+    if (!callFaces_) return {};
+    const quint64 call = callChannelOf(index);
+    return call != 0 ? callFaces_(call) : QVector<VoiceFace>();
 }
 
 bool ChannelItemDelegate::showsLive(const QModelIndex& index) const {

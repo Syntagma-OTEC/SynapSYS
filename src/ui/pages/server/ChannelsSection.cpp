@@ -55,6 +55,14 @@ namespace {
     /** @brief Marks a category or channel whose set keeps @everyone out, for the lock in the tree. */
     constexpr int kPrivateRole = Qt::UserRole + 40;
 
+    /** @return The id the server gave a saved channel; 0 for a category, one not yet saved, or none. */
+    quint64 savedChannelId(const QStandardItem* item) {
+        if (!item || !item->parent()) return 0;
+
+        const QString persistent = item->data(PersistentIdRole).toString();
+        return persistent.startsWith(QLatin1String("temp-")) ? 0 : persistent.toULongLong();
+    }
+
     /** @return @everyone, as a subject. */
     Overwrite everyone() {
         Overwrite w;
@@ -636,10 +644,35 @@ bool ChannelsSection::selectItem(quint64 id, bool category) {
     return true;
 }
 
+void ChannelsSection::onConnectionEnded() {
+    // A save of the moderation alone: the answer will not come.
+    if (moderationSaving_ && !saving_) {
+        moderationSaving_ = false;
+        moderation_->saved(false);
+        updateSaveButtons();
+        return;
+    }
+
+    if (!saving_) return;
+
+    // As after a refused batch: the server may have applied part of it, or none,
+    // so what it has is shown once it is back, and the operations are let go.
+    moderationAfterBatch_ = false;
+    operations.clear();
+    tempIdToItem.clear();
+    layoutChanged_ = false;
+    permissions_ = serverPermissions_;
+    listed_.clear();
+    saving_ = false;
+    setEnabled(true);
+    reloadIfUnchanged();
+    updateSaveButtons();
+}
+
 bool ChannelsSection::hasUnsavedChanges() const {
     // The moderation on its way is not unsaved; what is changed in the tree meanwhile is.
     if (saving_) return false;
-    return hasMeaningfulChanges() || (!moderationSaving_ && moderation_->dirty());
+    return hasMeaningfulChanges() || (!moderationSaving_ && moderation_->dirty()) || voice_->dirty();
 }
 
 void ChannelsSection::updateSaveButtons() {
@@ -911,8 +944,26 @@ void ChannelsSection::addDeleteOp(QStandardItem *item) {
     }
 }
 
-void ChannelsSection::onCurrentChanged(const QModelIndex &current, const QModelIndex &) {
+void ChannelsSection::onCurrentChanged(const QModelIndex &current, const QModelIndex &previous) {
     using namespace synapsys::model;
+
+    // The Voice tab's edits belong to their channel: moving to another asks
+    // first, the selection staying where it was until the answer is yes.
+    if (!revertingSelection_ && current.isValid() && previous.isValid() && voice_->dirty()
+        && savedChannelId(workingModel->itemFromIndex(current)) != voice_->channel()) {
+        const QPersistentModelIndex target(current);
+        const QModelIndex back = previous;
+        revertingSelection_ = true;
+        tree_->setCurrentIndex(back);
+        revertingSelection_ = false;
+
+        synapsys::ui::askToConfirm(this, tr("messageBox.voiceUnsaved.title"), tr("messageBox.voiceUnsaved.body"), [this, target] {
+            voice_->discard();
+            if (target.isValid()) tree_->setCurrentIndex(QModelIndex(target));
+        });
+        return;
+    }
+
     bool hasSel = current.isValid();
     bool isCat  = hasSel && !current.parent().isValid();
     const bool structure = session_ && session_->can(ManageChannels);
@@ -1283,8 +1334,7 @@ void ChannelsSection::refreshPane() {
 
     // A saved channel's slow mode and lock; not a category's, nor one not yet saved. Edits on
     // the same channel are kept while the tree comes again.
-    const QString persistent = item->data(PersistentIdRole).toString();
-    const quint64 channelId = category || persistent.startsWith(QLatin1String("temp-")) ? 0 : persistent.toULongLong();
+    const quint64 channelId = savedChannelId(item);
     if (!(moderation_->channel() == channelId && moderation_->dirty())) moderation_->showFor(channelId);
 
     // The Voice tab: a saved voice channel's, for Manage Channels.

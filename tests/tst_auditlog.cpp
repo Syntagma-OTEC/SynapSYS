@@ -292,9 +292,34 @@ private slots:
 
     void aRenamedMemberIsRenamedInTheActorList() {
         auto* actor = section_->findChild<QComboBox*>("auditActor");
+        section_->show();
         members_->item(1)->setText("anna");
         QTRY_COMPARE(actor->itemText(2), QString("anna"));
         QCOMPARE(actor->itemData(2).toString(), QString("100"));
+    }
+
+    void theActorListIsFilledWhenTheSectionComesIntoView() {
+        auto* actor = section_->findChild<QComboBox*>("auditActor");
+
+        // Not on screen: nothing is done for a rename.
+        members_->item(1)->setText("anna");
+        QTest::qWait(20);
+        QCOMPARE(actor->itemText(2), QString("alice"));
+
+        // On screen: it is up to date.
+        section_->show();
+        QCOMPARE(actor->itemText(2), QString("anna"));
+    }
+
+    void aChangeThatIsNotANameLeavesTheActorListAlone() {
+        auto* actor = section_->findChild<QComboBox*>("auditActor");
+        section_->show();
+
+        // A mark only a refill would remove.
+        actor->setItemText(2, "marked");
+        members_->item(1)->setData(true, AdminUserModel::OnlineRole);
+        QTest::qWait(20);
+        QCOMPARE(actor->itemText(2), QString("marked"));
     }
 
     void anOldAnswerIsDropped() {

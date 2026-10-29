@@ -115,7 +115,7 @@ void VoiceConnectedPanel::paintEvent(QPaintEvent* event) {
     p.drawText(QRect(x, top, room, titleMetrics.height()), Qt::AlignLeft | Qt::AlignVCenter,
                titleMetrics.elidedText(words, Qt::ElideRight, room));
 
-    const QString where = roundTripMs_ >= 0 && up ? tr("label.voiceWherePing").arg(where_).arg(roundTripMs_) : where_;
+    const QString where = roundTripMs_ >= 0 && up ? tr("label.voiceWherePing").arg(where_, QString::number(roundTripMs_)) : where_;
     p.setFont(line);
     p.setPen(token("text-muted"));
     p.drawText(QRect(x, top + titleMetrics.height(), room, lineMetrics.height()), Qt::AlignLeft | Qt::AlignVCenter,

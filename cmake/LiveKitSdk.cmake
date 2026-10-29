@@ -12,6 +12,8 @@ set(LIVEKIT_SDK_DIR "" CACHE PATH "Unpacked LiveKit C++ SDK release (empty = dow
 # Release flavour to download, e.g. "ubuntu-22.04-x64" for an AppImage that
 # must run on older glibc. Empty = pick from the host.
 set(LIVEKIT_SDK_PLATFORM "" CACHE STRING "LiveKit SDK release flavour (empty = host)")
+# What is downloaded runs inside the client: an archive without a known SHA-256 is refused unless this is on.
+option(LIVEKIT_ALLOW_UNVERIFIED "Accept LiveKit downloads that have no known SHA-256 (builds that are not for release)" OFF)
 
 if(NOT LIVEKIT_SDK_DIR)
     set(_lk_hash "")
@@ -64,6 +66,13 @@ if(NOT LIVEKIT_SDK_DIR)
 
     set(_lk_url "https://github.com/livekit/client-sdk-cpp/releases/download/v${LIVEKIT_SDK_VERSION}/livekit-sdk-${_lk_platform}-${LIVEKIT_SDK_VERSION}.${_lk_ext}")
     message(STATUS "LiveKit SDK: ${_lk_url}")
+    if(NOT _lk_hash)
+        if(NOT LIVEKIT_ALLOW_UNVERIFIED)
+            message(FATAL_ERROR "No known SHA-256 for ${_lk_url}. Add it to cmake/LiveKitSdk.cmake after checking the "
+                                "archive, or pass -DLIVEKIT_ALLOW_UNVERIFIED=ON for a build that is not for release.")
+        endif()
+        message(WARNING "LiveKit SDK: ${_lk_url} is not checked against a hash (LIVEKIT_ALLOW_UNVERIFIED)")
+    endif()
 
     include(FetchContent)
     if(_lk_hash)
@@ -146,6 +155,13 @@ else()
         set(_lk_webrtc_hash "5c2349c960bae4f06f71c102f58552d0d09c912a142811acfcadfb7c883cbf58")
     endif()
     message(STATUS "libwebrtc for the LiveKit FFI: ${_lk_webrtc_url}")
+    if(NOT _lk_webrtc_hash)
+        if(NOT LIVEKIT_ALLOW_UNVERIFIED)
+            message(FATAL_ERROR "No known SHA-256 for ${_lk_webrtc_url}. Add it to cmake/LiveKitSdk.cmake after checking "
+                                "the archive, or pass -DLIVEKIT_ALLOW_UNVERIFIED=ON for a build that is not for release.")
+        endif()
+        message(WARNING "libwebrtc: ${_lk_webrtc_url} is not checked against a hash (LIVEKIT_ALLOW_UNVERIFIED)")
+    endif()
     include(FetchContent)
     if(_lk_webrtc_hash)
         FetchContent_Declare(livekit_webrtc URL "${_lk_webrtc_url}" URL_HASH "SHA256=${_lk_webrtc_hash}"
@@ -238,10 +254,14 @@ function(livekit_deploy_runtime)
     endforeach()
 endfunction()
 
+# Windows: beside the exe, where the loader looks. Elsewhere: in a directory
+# of the app's own (lib/<project>), as a distribution keeps a program's
+# private libraries, never among the system's; the app finds them through
+# its RUNPATH, liblivekit.so its FFI library through its own ($ORIGIN).
 function(livekit_install_runtime)
     if(WIN32)
-        install(FILES ${LIVEKIT_RUNTIME_LIBS} DESTINATION bin)
+        install(FILES ${LIVEKIT_RUNTIME_LIBS} DESTINATION .)
     else()
-        install(FILES ${LIVEKIT_RUNTIME_LIBS} DESTINATION lib)
+        install(FILES ${LIVEKIT_RUNTIME_LIBS} DESTINATION lib/${PROJECT_NAME})
     endif()
 endfunction()

@@ -1,5 +1,7 @@
 #include "UiMessageModel.h"
 
+#include <QLocale>
+
 #include "src/utils/AnimatedPicture.h"
 #include "src/utils/AppPaths.h"
 #include "src/utils/UsernamePolicy.h"
@@ -677,10 +679,23 @@ QVariantMap UiMessageModel::replyPreviewFor(const QString& ref, const QString& r
     const QString author = shownNameFor(*parent);
     preview["state"]   = QStringLiteral("ready");
     preview["author"]  = author;
-    preview["excerpt"] = MessageDocument::plainExcerpt(synapsys::utils::cards::summary(*parent),
+
+    // Worked out once per parent, not at every paint of the strip.
+    const QString source = synapsys::utils::cards::summary(*parent);
+    const QString language = QLocale().name();
+    if (!excerpts_.contains(ref) && excerpts_.size() >= kMaxCachedExcerpts) excerpts_.clear();
+    Excerpt& excerpt = excerpts_[ref];
+    if (!excerpt.made || excerpt.generation != textGeneration_ || excerpt.language != language || excerpt.source != source) {
+        excerpt.text = MessageDocument::plainExcerpt(source,
                                                 [this](quint64 id) { return nameForUserId(id); }, 120,
                                                 [this](quint64 id) { return nameForChannelId(id); },
                                                 [this](quint64 id) { return nameForRoleId(id); });
+        excerpt.source = source;
+        excerpt.generation = textGeneration_;
+        excerpt.language = language;
+        excerpt.made = true;
+    }
+    preview["excerpt"] = excerpt.text;
     preview["avatar"]  = isFromDeletedAccount(*parent) ? deletedAccountAvatar() : profilePictureCache.value(usernameFor(*parent));
 
     // Moved apart, by a bulk move of either one: say where the parent is now.

@@ -1,8 +1,12 @@
 #include "VoiceSettings.h"
 
+#include <QHash>
+#include <QMutex>
+#include <QMutexLocker>
 #include <QSettings>
 
 #include <algorithm>
+#include <optional>
 
 namespace synapsys::voice::settings {
 
@@ -59,33 +63,101 @@ namespace {
         return kPeople + QString::number(userId);
     }
 
+    struct Person {
+        double gain = 1.0;
+        bool muted = false;
+    };
+
+    /** @return @p stored ("gain,muted") as it reads; as they come when it is not one. */
+    Person parsePerson(const QString& stored) {
+        Person out;
+        const QStringList parts = stored.split(QLatin1Char(','));
+        if (parts.size() != 2) return out;
+
+        bool ok = false;
+        const double g = parts[0].toDouble(&ok);
+        if (ok && g >= 0.0 && g <= kMaxPeerGain) out.gain = g;
+        out.muted = parts[1] == QLatin1String("1");
+        return out;
+    }
+
+    /**
+     * @brief Every person's entry, read once and kept in step by the setters: a call asks for each person's volume
+     *        and Mute on every update, and a QSettings per question takes the settings lock and checks the file.
+     */
+    struct PeopleCache {
+        QMutex mutex;
+        bool loaded = false;
+        QHash<quint64, Person> people;  ///< Only those with something other than the defaults.
+    };
+
+    PeopleCache& peopleCache() {
+        static PeopleCache cache;
+        return cache;
+    }
+
+    /** @brief Reads the entries from the file the first time; the caller holds the cache's lock. */
+    void loadPeople(PeopleCache& cache) {
+        if (cache.loaded) return;
+        cache.loaded = true;
+
+        QSettings s;
+        s.beginGroup(kPeople.chopped(1));
+        for (const QString& name : s.childKeys()) {
+            bool ok = false;
+            const quint64 id = name.toULongLong(&ok);
+            if (ok) cache.people.insert(id, parsePerson(s.value(name).toString()));
+        }
+    }
+
     void storePerson(quint64 userId, double gain, bool muted) {
+        PeopleCache& cache = peopleCache();
+        QMutexLocker lock(&cache.mutex);
+        loadPeople(cache);
+
         QSettings s;
         const QString key = personKey(userId);
         if (gain == 1.0 && !muted) {
             s.remove(key);
+            cache.people.remove(userId);
             return;
         }
 
         // A new person past the cap is not kept; those already kept still change.
-        if (!s.contains(key) && peopleSet() >= kMaxPeopleKept) return;
+        if (!s.contains(key) && cache.people.size() >= kMaxPeopleKept) return;
         s.setValue(key, QStringLiteral("%1,%2").arg(gain, 0, 'f', 2).arg(muted ? 1 : 0));
+
+        // As it will read back: the text keeps two decimals.
+        cache.people.insert(userId, parsePerson(QStringLiteral("%1,%2").arg(gain, 0, 'f', 2).arg(muted ? 1 : 0)));
     }
 
     void readPerson(quint64 userId, double& gain, bool& muted) {
-        gain = 1.0;
-        muted = false;
-        const QStringList parts = QSettings().value(personKey(userId)).toString().split(QLatin1Char(','));
-        if (parts.size() != 2) return;
+        PeopleCache& cache = peopleCache();
+        QMutexLocker lock(&cache.mutex);
+        loadPeople(cache);
 
-        bool ok = false;
-        const double g = parts[0].toDouble(&ok);
-        if (ok && g >= 0.0 && g <= kMaxPeerGain) gain = g;
-        muted = parts[1] == QLatin1String("1");
+        const Person p = cache.people.value(userId);
+        gain = p.gain;
+        muted = p.muted;
+    }
+
+    /** @brief The options as last read or stored; the settings file is asked once. */
+    struct OptionsCache {
+        QMutex mutex;
+        std::optional<VoiceOptions> options;
+    };
+
+    OptionsCache& optionsCache() {
+        static OptionsCache cache;
+        return cache;
     }
 }
 
 VoiceOptions options() {
+    OptionsCache& cache = optionsCache();
+    QMutexLocker lock(&cache.mutex);
+    if (cache.options) return *cache.options;
+
     const QSettings s;
     VoiceOptions o;
     o.inputDevice = s.value(kGroup + QStringLiteral("inputDevice")).toString().left(512);
@@ -97,10 +169,15 @@ VoiceOptions options() {
     o.noiseSuppression = s.value(kGroup + QStringLiteral("noiseSuppression"), true).toBool();
     o.autoGain = s.value(kGroup + QStringLiteral("autoGain"), true).toBool();
     o.hardwareVideo = s.value(kGroup + QStringLiteral("hardwareVideo"), true).toBool();
+    cache.options = o;
     return o;
 }
 
 void storeOptions(const VoiceOptions& o) {
+    OptionsCache& cache = optionsCache();
+    QMutexLocker lock(&cache.mutex);
+    cache.options.reset();  // Read back as stored (clamped, cut) the next time it is asked for.
+
     QSettings s;
     s.setValue(kGroup + QStringLiteral("inputDevice"), o.inputDevice.left(512));
     s.setValue(kGroup + QStringLiteral("outputDevice"), o.outputDevice.left(512));
@@ -229,12 +306,19 @@ void setMutedForMe(quint64 userId, bool muted) {
 }
 
 int peopleSet() {
-    QSettings s;
-    s.beginGroup(kPeople.chopped(1));
-    return int(s.childKeys().size());
+    PeopleCache& cache = peopleCache();
+    QMutexLocker lock(&cache.mutex);
+    loadPeople(cache);
+    return int(cache.people.size());
 }
 
 void resetPeople() {
+    {
+        PeopleCache& cache = peopleCache();
+        QMutexLocker lock(&cache.mutex);
+        cache.people.clear();
+        cache.loaded = true;
+    }
     QSettings().remove(kPeople.chopped(1));
     QSettings().remove(kStreamShow.chopped(1));
     QSettings().remove(kStreamSound.chopped(1));

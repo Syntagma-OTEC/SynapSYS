@@ -39,6 +39,11 @@ namespace {
     "-----END PRIVATE KEY-----\n";
 
     const QByteArray kRequest = "GET /rtc?access_token=t HTTP/1.1\r\nHost: 127.0.0.1:1\r\nUpgrade: websocket\r\n\r\n";
+
+    /** @return kRequest as the SDK sends it to @p local, the tunnel's address with its token path. */
+    QByteArray requestTo(const QUrl& local) {
+        return "GET " + local.path().toLatin1() + "/rtc?access_token=t HTTP/1.1\r\nHost: 127.0.0.1:1\r\nUpgrade: websocket\r\n\r\n";
+    }
 }
 
 class TestVoiceTunnel : public QObject {
@@ -51,6 +56,9 @@ private slots:
     void opensOnlyForPinnedTls();
     void pinnedCertificatePasses();
     void otherCertificateGetsNothing();
+    void theTokenIsTakenOffAndRequiredFirst();
+    void requestsWithoutTheTokenAreDroppedUncounted();
+    void closingWithAConnectionOpenIsSafe();
 
 private:
     /** @brief A TLS server with the test certificate; what it reads lands in @p got. */
@@ -136,10 +144,12 @@ void TestVoiceTunnel::pinnedCertificatePasses() {
     QTcpSocket client;
     client.connectToHost(QHostAddress::LocalHost, quint16(local.port()));
     QVERIFY(client.waitForConnected(3000));
-    client.write(kRequest + "hello");
+    client.write(requestTo(local) + "hello");
     QByteArray back;
     QTRY_VERIFY_WITH_TIMEOUT((back += client.readAll()).contains("world"), 5000);
 
+    // The token stays on this side: upstream sees the path the SDK meant.
+    QVERIFY(got.startsWith("GET /rtc?access_token=t HTTP/1.1\r\n"));
     const QByteArray expected = "Host: 127.0.0.1:" + QByteArray::number(server->serverPort()) + "\r\n";
     QVERIFY(got.contains(expected));
     QVERIFY(!got.contains("Host: 127.0.0.1:1\r\n"));
@@ -162,13 +172,91 @@ void TestVoiceTunnel::otherCertificateGetsNothing() {
     QTcpSocket client;
     client.connectToHost(QHostAddress::LocalHost, quint16(local.port()));
     QVERIFY(client.waitForConnected(3000));
-    client.write(kRequest + "hello");
+    client.write(requestTo(local) + "hello");
 
     // Refused after the handshake, before a byte of the request: the server never reads the token.
     QTRY_COMPARE_WITH_TIMEOUT(refused.size(), 1, 5000);
     QTRY_COMPARE_WITH_TIMEOUT(client.state(), QAbstractSocket::UnconnectedState, 5000);
     QTest::qWait(200);
     QVERIFY(got.isEmpty());
+    delete server;
+}
+
+void TestVoiceTunnel::theTokenIsTakenOffAndRequiredFirst() {
+    const QByteArray out = VoiceTunnel::rewriteHost("GET /abc123/rtc?x=1 HTTP/1.1\r\nHost: a\r\n\r\n", "h", "abc123");
+    QCOMPARE(out, QByteArray("GET /rtc?x=1 HTTP/1.1\r\nHost: h\r\n\r\n"));
+    QCOMPARE(VoiceTunnel::rewriteHost("GET /abc123 HTTP/1.1\r\n\r\n", "h", "abc123"), QByteArray("GET / HTTP/1.1\r\nHost: h\r\n\r\n"));
+    QCOMPARE(VoiceTunnel::rewriteHost("GET /abc123?x HTTP/1.1\r\n\r\n", "h", "abc123"), QByteArray("GET /?x HTTP/1.1\r\nHost: h\r\n\r\n"));
+
+    // Not the first segment, not whole, not there.
+    QVERIFY(VoiceTunnel::rewriteHost("GET /rtc/abc123 HTTP/1.1\r\n\r\n", "h", "abc123").isEmpty());
+    QVERIFY(VoiceTunnel::rewriteHost("GET /abc1234/rtc HTTP/1.1\r\n\r\n", "h", "abc123").isEmpty());
+    QVERIFY(VoiceTunnel::rewriteHost("GET /abc12 HTTP/1.1\r\n\r\n", "h", "abc123").isEmpty());
+    QVERIFY(VoiceTunnel::rewriteHost("GET /rtc HTTP/1.1\r\n\r\n", "h", "abc123").isEmpty());
+}
+
+void TestVoiceTunnel::requestsWithoutTheTokenAreDroppedUncounted() {
+    QByteArray got;
+    QSslServer* server = tlsServer(&got, "world");
+    QVERIFY(server->isListening());
+
+    VoiceTunnel tunnel;
+    const QUrl upstream(QStringLiteral("wss://127.0.0.1:%1").arg(server->serverPort()));
+    const QUrl local(tunnel.open(upstream, { certificate_.digest(QCryptographicHash::Sha256) }));
+    QVERIFY(local.isValid());
+    QVERIFY(local.path().size() > 8);
+
+    // More strangers than the tunnel serves, each without the token: all gone, none answered.
+    QList<QTcpSocket*> strangers;
+    for (int i = 0; i < VoiceTunnel::kMaxConnections * 2; ++i) {
+        auto* s = new QTcpSocket(this);
+        s->connectToHost(QHostAddress::LocalHost, quint16(local.port()));
+        QVERIFY(s->waitForConnected(3000));
+        s->write(kRequest + "hello");
+        strangers.append(s);
+    }
+    for (QTcpSocket* s : std::as_const(strangers)) {
+        QTRY_COMPARE_WITH_TIMEOUT(s->state(), QAbstractSocket::UnconnectedState, 5000);
+        QVERIFY(s->readAll().isEmpty());
+    }
+    qDeleteAll(strangers);
+    QVERIFY(got.isEmpty());
+
+    // The SDK's own request still goes through.
+    QTcpSocket client;
+    client.connectToHost(QHostAddress::LocalHost, quint16(local.port()));
+    QVERIFY(client.waitForConnected(3000));
+    client.write(requestTo(local) + "hello");
+    QByteArray back;
+    QTRY_VERIFY_WITH_TIMEOUT((back += client.readAll()).contains("world"), 5000);
+    delete server;
+}
+
+void TestVoiceTunnel::closingWithAConnectionOpenIsSafe() {
+    QByteArray got;
+    QSslServer* server = tlsServer(&got, "world");
+    QVERIFY(server->isListening());
+
+    VoiceTunnel tunnel;
+    const QUrl upstream(QStringLiteral("wss://127.0.0.1:%1").arg(server->serverPort()));
+    const QUrl local(tunnel.open(upstream, { certificate_.digest(QCryptographicHash::Sha256) }));
+    QVERIFY(local.isValid());
+
+    QTcpSocket client;
+    client.connectToHost(QHostAddress::LocalHost, quint16(local.port()));
+    QVERIFY(client.waitForConnected(3000));
+    client.write(requestTo(local) + "hello");
+    QTRY_VERIFY_WITH_TIMEOUT(got.contains("hello"), 5000);
+
+    // Both ends are connected: closing must neither touch a freed link nor leave anything open.
+    tunnel.close();
+    QVERIFY(!tunnel.isOpen());
+    QTRY_COMPARE_WITH_TIMEOUT(client.state(), QAbstractSocket::UnconnectedState, 5000);
+
+    // And a tunnel that closed opens again, with a token of its own.
+    const QUrl again(tunnel.open(upstream, { certificate_.digest(QCryptographicHash::Sha256) }));
+    QVERIFY(again.isValid());
+    QVERIFY(again.path() != local.path());
     delete server;
 }
 

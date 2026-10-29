@@ -21,6 +21,7 @@
 #include <QString>
 #include <QByteArray>
 #include <QDateTime>
+#include <QElapsedTimer>
 #include <QHash>
 #include <QSet>
 
@@ -464,6 +465,23 @@ private:
 
     /** @brief Per peer, the question waiting for the lock to close (the last one asked wins). */
     QHash<QString, HeldQuestion> heldQuestions_;
+
+    /**
+     * @brief Peers (by account and id) whose history question is queued, open or held.
+     *
+     * One at a time: a peer that sends one request marker after another
+     * gets one question, not a stack of app-modal boxes.
+     */
+    QSet<QString> historyAsked_;
+
+    /** @brief Per peer and mode (account, id, "on" or "off"), when the user last said no; see kDeclinedAskedAgainMs. */
+    QHash<QString, QElapsedTimer> historyDeclined_;
+
+    /** @brief How long a "no" to a history request is remembered, in milliseconds. */
+    static constexpr qint64 kDeclinedAskedAgainMs = 10 * 60 * 1000;
+
+    /** @return The key of historyAsked_ and historyDeclined_ for a peer, and a mode when it is about one. */
+    static QString historyKey(const QString& accountId, const QString& peerUserId, const QString& mode = QString());
 
     /**
      * @brief The display name for a user id.

@@ -125,6 +125,14 @@ public:
     void onSaveFailed();
 
     /**
+     * @brief The connection ended: a save on its way gets no answer, so the page is let go.
+     *
+     * What the server holds is shown again, as after a refused batch, and the
+     * changes kept here for the tree are dropped; nothing is told it failed.
+     */
+    void onConnectionEnded();
+
+    /**
      * @brief Selects a category or channel, as if it had been clicked.
      *
      * For opening the section at one, from the channel list's menu.
@@ -515,6 +523,9 @@ private:
 
     /** @brief The tree changed while this page was not on screen; see showEvent(). */
     bool reloadWhenShown_ = false;
+
+    /** @brief The selection is being put back by onCurrentChanged(), which asks nothing then. */
+    bool revertingSelection_ = false;
 
     /** @brief Shows the save bar while there is something to save, its Save enabled while nothing is being sent. */
     void updateSaveButtons();

@@ -352,6 +352,10 @@ namespace synapsys::controller {
         QTimer* talkRelease_ = nullptr;
         QSet<quint64> speaking_;
         QSet<quint64> remoteSpeaking_;
+
+        // What the engine was last told, so an update that changes nothing of it says nothing (applyToEngine()).
+        std::optional<voice::VoiceOptions> pushedOptions_;
+        QHash<quint64, double> pushedGains_;
     };
 
 }

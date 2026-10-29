@@ -2,6 +2,7 @@
 
 #include <QCryptographicHash>
 #include <QHostAddress>
+#include <QRandomGenerator>
 #include <QSslCertificate>
 #include <QSslConfiguration>
 #include <QSslSocket>
@@ -29,6 +30,11 @@ QString VoiceTunnel::open(const QUrl& upstream, const QList<QByteArray>& pins) {
     upstream_ = upstream;
     pins_ = pins;
 
+    // 16 random bytes, in the path the SDK is given.
+    QByteArray secret(16, Qt::Uninitialized);
+    QRandomGenerator::system()->generate(secret.begin(), secret.end());
+    token_ = secret.toHex();
+
     // Only this machine can reach it; the SDK is the one meant to.
     server_ = new QTcpServer(this);
     server_->setMaxPendingConnections(kMaxConnections);
@@ -37,14 +43,21 @@ QString VoiceTunnel::open(const QUrl& upstream, const QList<QByteArray>& pins) {
         close();
         return {};
     }
-    return QStringLiteral("ws://127.0.0.1:%1").arg(server_->serverPort());
+    return QStringLiteral("ws://127.0.0.1:%1/%2").arg(server_->serverPort()).arg(QString::fromLatin1(token_));
 }
 
 void VoiceTunnel::close() {
     while (!links_.isEmpty()) {
         Link* link = links_.first();
-        if (link->local) link->local->abort();
-        if (link->remote) link->remote->abort();
+
+        // Aborting a socket says "disconnected" at once, which would drop (and free) the link under this loop:
+        // what listens is cut off first.
+        for (QAbstractSocket* socket : { static_cast<QAbstractSocket*>(link->local.data()),
+                                         static_cast<QAbstractSocket*>(link->remote.data()) }) {
+            if (!socket) continue;
+            disconnect(socket, nullptr, this, nullptr);
+            socket->abort();
+        }
         drop(link);
     }
     if (server_) {
@@ -53,6 +66,7 @@ void VoiceTunnel::close() {
         server_ = nullptr;
     }
     pins_.clear();
+    token_.clear();
 }
 
 bool VoiceTunnel::isOpen() const {
@@ -67,8 +81,19 @@ QByteArray VoiceTunnel::hostHeader(const QUrl& url) {
     return host;
 }
 
-QByteArray VoiceTunnel::rewriteHost(const QByteArray& head, const QByteArray& host) {
+QByteArray VoiceTunnel::rewriteHost(const QByteArray& head, const QByteArray& host, const QByteArray& token) {
     if (!head.startsWith("GET ") || !head.endsWith("\r\n\r\n")) return {};
+
+    // The token is the path's first segment: "GET /token/rtc?x HTTP/1.1" goes on as "GET /rtc?x HTTP/1.1".
+    qsizetype cut = -1;
+    if (!token.isEmpty()) {
+        const QByteArray prefix = '/' + token;
+        const qsizetype after = 4 + prefix.size();
+        if (!head.mid(4).startsWith(prefix) || after >= head.size()) return {};
+        const char next = head[after];
+        if (next != '/' && next != '?' && next != ' ') return {};
+        cut = after;
+    }
 
     // Every Host line goes; one with the real address follows the request line.
     QList<QByteArray> lines = head.left(head.size() - 4).split('\n');
@@ -77,6 +102,11 @@ QByteArray VoiceTunnel::rewriteHost(const QByteArray& head, const QByteArray& ho
         QByteArray line = lines[i];
         if (line.endsWith('\r')) line.chop(1);
         if (i == 0) {
+            if (cut >= 0) {
+                // What follows the token; a path that ends there is "/".
+                const QByteArray rest = line.mid(cut);
+                line = "GET " + (rest.startsWith('/') ? rest : '/' + rest);
+            }
             out += line + "\r\nHost: " + host + "\r\n";
             continue;
         }
@@ -88,11 +118,22 @@ QByteArray VoiceTunnel::rewriteHost(const QByteArray& head, const QByteArray& ho
 
 void VoiceTunnel::accept() {
     while (QTcpSocket* socket = server_->nextPendingConnection()) {
-        if (links_.size() >= kMaxConnections || !socket->peerAddress().isLoopback()) {
+        if (!socket->peerAddress().isLoopback()) {
             socket->abort();
             socket->deleteLater();
             continue;
         }
+
+        // Whoever has not shown the token yet does not count against kMaxConnections (fromLocal() counts those that
+        // have); of the ones that have not, the oldest makes room, so the SDK is never kept out by others.
+        int unchecked = 0;
+        Link* oldest = nullptr;
+        for (Link* other : std::as_const(links_)) {
+            if (other->headDone) continue;
+            ++unchecked;
+            if (!oldest) oldest = other;
+        }
+        if (unchecked >= kMaxUnchecked && oldest) drop(oldest);
 
         auto* link = new Link;
         link->local = socket;
@@ -149,8 +190,12 @@ void VoiceTunnel::fromLocal(Link* link) {
             return;
         }
 
-        const QByteArray head = rewriteHost(link->head.left(end + 4), hostHeader(upstream_));
-        if (head.isEmpty()) {
+        // Not a request with the token, or one too many: gone without an answer.
+        const QByteArray head = rewriteHost(link->head.left(end + 4), hostHeader(upstream_), token_);
+        int open = 0;
+        for (const Link* other : std::as_const(links_))
+            if (other != link && other->headDone) ++open;
+        if (head.isEmpty() || open >= kMaxConnections) {
             drop(link);
             return;
         }

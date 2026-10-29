@@ -1048,10 +1048,16 @@ private slots:
         ended = ended || !member.connected();
         QVERIFY2(ended, "the account's other session outlived the code");
 
-        // What it wrote is gone outright; what others wrote stays.
-        QCOMPARE(armed.mongoCount(armed.messageCollection(), byMember), qint64(0));
+        // What it wrote is gone outright; what others wrote stays. The answer
+        // comes before the erase, which then runs: so waited for.
+        QTRY_COMPARE_WITH_TIMEOUT(armed.mongoCount(armed.messageCollection(), byMember), qint64(0), 15000);
         QCOMPARE(armed.mongoCount(armed.messageCollection(), "{}"), everything - 2);
-        QList<QVariantList> after = armed.query(row);
+        QList<QVariantList> after;
+        for (int i = 0; i < 150; ++i) {
+            after = armed.query(row);
+            if (after.size() == 1 && after[0][0].toInt() == 1 && after[0][1].toInt() == 1) break;
+            QTest::qWait(100);
+        }
         QCOMPARE(after.size(), 1);
         QCOMPARE(after[0][0].toInt(), 1);
         QCOMPARE(after[0][1].toInt(), 1);
@@ -1101,7 +1107,7 @@ private slots:
         QCOMPARE(f.payload.value("localPurge").toInt(-1), 1);
         QCOMPARE(f.payload.value("user").toObject().value("role").toString(), QStringLiteral("Owner"));
         QCOMPARE(f.payload.value("permissions").toString(), QString::number(synapsys::model::kAllPermissions));
-        QCOMPARE(armed.mongoCount(armed.messageCollection(), "{}"), everything - 3);
+        QTRY_COMPARE_WITH_TIMEOUT(armed.mongoCount(armed.messageCollection(), "{}"), everything - 3, 15000);
         QVERIFY(armed.serverStillRunning());
     }
 
@@ -14763,6 +14769,85 @@ private slots:
         QVERIFY(!fx.serverOutput().contains("written from outside the server"));
         QVERIFY(!fx.serverOutput().contains("Stored text sealed to its documents"));
         QCOMPARE(fx.mongoCount("meta", "{_id: 'sealed-text-v2'}"), qint64(1));
+    }
+
+    void aGuardScopedToAChannelAlsoHoldsItsThreads() {
+        REQUIRE_SERVER();
+        using namespace synapsys::model;
+        if (ownerPass_.isEmpty()) QSKIP("owner case did not run");
+
+        ProtocolClient owner;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        owner.collect(300); owner.forget();
+        ReflexesGone gone{ *this, owner };
+
+        QString category;
+        uint32_t key = 0;
+        const QString room = makeKeyedRoom(owner, QStringLiteral("thread-guard-room"), &category, &key);
+        QVERIFY(!room.isEmpty());
+
+        const QJsonObject mentions{
+            {"name", "Thread mentions"}, {"persona", "Guard"},
+            {"trigger", QJsonObject{ {"kind", "mentions"}, {"count", 3}, {"channels", QJsonArray{ room }} }},
+            {"steps", QJsonArray{ QJsonObject{ {"kind", "delete"}, {"what", "message"} } }} };
+        QVERIFY(!saveReflex(owner, mentions).value("id").toString().isEmpty());
+
+        QString mName, mPass, mId;
+        QVERIFY(registerThrowaway(QStringLiteral("threader"), &mName, &mPass, &mId));
+        ProtocolClient m;
+        QVERIFY(loginAs(m, mName, mPass));
+        m.collect(300); m.forget();
+
+        // A thread of the room: what is said there is the room's, for the guard too.
+        m.send(MAGIC_THREAD_CREATE, { {"channelId", room}, {"name", "side talk"} });
+        Frame made;
+        QVERIFY(m.await(MAGIC_THREAD_CREATE_RESPONSE, &made));
+        const QString thread = made.payload.value("thread").toObject().value("id").toString();
+        QVERIFY2(!thread.isEmpty(), qPrintable(made.payload.value("error").toString()));
+        m.collect(300); m.forget();
+
+        m.send(MAGIC_CHAT_SEND, { {"content", QString::fromStdString(NCCrypt(key).msgEncrypt(
+                                       QStringLiteral("<@1> <@2> <@3> <@%1> look").arg(mId).toStdString()))},
+                                  {"channelId", thread} });
+        Frame sent;
+        QVERIFY(m.await(MAGIC_CHAT_MESSAGE, &sent));
+        const QString pinged = sent.payload.value("message").toObject().value("id").toString();
+        QVERIFY(!pinged.isEmpty());
+        Frame gone1;
+        QVERIFY2(m.await(MAGIC_MSG_DELETE_BROADCAST, &gone1), "four mentions in a thread stayed");
+        QCOMPARE(gone1.payload.value("messageId").toString(), pinged);
+    }
+
+    void theIdentitySeedMovesIntoItsSealedFile() {
+        if (!usable_) QSKIP(qPrintable(skipReason_));
+
+        // The fixture's .env carries the seed in the clear, as an older server's did.
+        ServerFixture fx;
+        fx.setExtraEnv({ {"SERVER_IDENTITY_SEED_B64", QString::fromLatin1(QByteArray(32, '\x2a').toBase64())} });
+        QString why;
+        QVERIFY2(fx.start(&why), qPrintable(why));
+        QVERIFY2(fx.serverOutput().contains("moved from the .env into"), qPrintable(fx.serverOutput()));
+
+        // Sealed beside the key file, and out of the .env once the server was up.
+        const QFileInfo sealed(fx.workingDirectory() + "/server.identity");
+        QVERIFY(sealed.exists());
+        QCOMPARE(sealed.size(), qint64(80));
+        QVERIFY(!(sealed.permissions() & (QFileDevice::ReadGroup | QFileDevice::ReadOther)));
+        QFile env(fx.workingDirectory() + "/.env");
+        QVERIFY(env.open(QIODevice::ReadOnly));
+        QVERIFY(!env.readAll().contains("SERVER_IDENTITY_SEED_B64"));
+        env.close();
+
+        // The same identity from the sealed file on the next start.
+        static const QRegularExpression fingerprint(QStringLiteral("identity fingerprint: (\\S+)"));
+        QVERIFY2(fx.restart(&why), qPrintable(why));
+        QVERIFY(!fx.serverOutput().contains("made and sealed in"));
+        QStringList seen;
+        for (auto it = fingerprint.globalMatch(fx.serverOutput()); it.hasNext();) seen << it.next().captured(1);
+        QVERIFY(!seen.isEmpty());
+        seen.removeDuplicates();
+        QCOMPARE(seen.size(), 1);
     }
 
     void protectionCountsAndModerationEnds() {

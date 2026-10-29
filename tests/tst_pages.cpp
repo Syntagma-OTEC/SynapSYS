@@ -22,6 +22,7 @@
 #include "src/ui/pages/login/RecoveryForm.h"
 #include "src/ui/pages/login/RegisterForm.h"
 #include "src/ui/pages/server/InvitesSection.h"
+#include "src/ui/pages/server/VoiceChannelEditor.h"
 #include "src/ui/pages/server/MembersSection.h"
 #include "src/ui/components/elements/MemberCard/MemberCard.h"
 #include "src/ui/components/elements/MemberCard/RolePicker.h"
@@ -219,6 +220,8 @@ private slots:
     void recoveryDetailsShowWhatTheyHave();
 
     void invitesPickTheLengthAndKeepEarlierCodes();
+    void invitesAreLetGoWhenTheConnectionEnds();
+    void aVoiceEditorWithoutSettingsHoldsNothingOfAnotherChannel();
     void invitesShowCodesAsText();
     void settingsHeadingsAreText();
 
@@ -1595,6 +1598,57 @@ void TestPages::recoveryDetailsShowWhatTheyHave() {
     QVERIFY(!codesOnly->findChild<QLabel*>("recoveryAccountId"));
     QCOMPARE(codesOnly->findChildren<QFrame*>("recoveryCard").size(), 1);
     delete codesOnly;
+}
+
+void TestPages::aVoiceEditorWithoutSettingsHoldsNothingOfAnotherChannel() {
+    VoiceChannelEditor editor;
+    editor.show();
+    QSignalSpy saves(&editor, &VoiceChannelEditor::saveRequested);
+
+    // Channel 5's settings, changed.
+    VoiceChannelEditor::Values five;
+    five.bitrate = 128;
+    five.maxRooms = 7;
+    editor.setValues(5, five);
+    QVERIFY(editor.isEnabled());
+    editor.findChild<QSpinBox*>()->setValue(3);
+    QVERIFY(editor.dirty());
+
+    // Channel 6 is picked and its settings have not come: nothing of 5's is shown under it, and nothing is changed.
+    editor.clear(6);
+    QCOMPARE(editor.channel(), quint64(6));
+    QVERIFY(!editor.isEnabled());
+    QVERIFY(!editor.dirty());
+    for (auto* b : editor.findChildren<QPushButton*>())
+        if (b->isVisibleTo(&editor) && b->property("class").toString() == "primary") b->click();
+    QCOMPARE(saves.size(), 0);
+
+    // Once they come, it is theirs.
+    VoiceChannelEditor::Values six;
+    six.maxRooms = 11;
+    editor.setValues(6, six);
+    QVERIFY(editor.isEnabled());
+    QVERIFY(!editor.dirty());
+    QCOMPARE(editor.findChild<QSpinBox*>()->value(), 11);
+}
+
+void TestPages::invitesAreLetGoWhenTheConnectionEnds() {
+    InvitesSection section;
+    section.resize(600, 600);
+    section.show();
+
+    QPushButton* create = nullptr;
+    for (auto* b : section.findChildren<QPushButton*>())
+        if (!create && b->text() == "dialog.invite.create.button") create = b;
+    QVERIFY(create);
+
+    // Waiting for an answer: no second click.
+    create->click();
+    QVERIFY(!create->isEnabled());
+
+    // The connection ended: the answer never comes, so the button is back.
+    section.onConnectionEnded();
+    QVERIFY(create->isEnabled());
 }
 
 void TestPages::invitesPickTheLengthAndKeepEarlierCodes() {

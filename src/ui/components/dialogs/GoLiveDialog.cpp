@@ -9,6 +9,7 @@
 
 #include <QButtonGroup>
 #include <QCameraDevice>
+#include <QFutureWatcher>
 #include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QKeyEvent>
@@ -24,10 +25,13 @@
 #include <QSettings>
 #include <QScrollArea>
 #include <QScrollBar>
+#include <QTimer>
 #include <QVBoxLayout>
 #include <QWindowCapture>
+#include <QtConcurrent/QtConcurrentRun>
 
 #include <algorithm>
+#include <functional>
 
 using synapsys::theme::DisplayPrefs;
 using synapsys::voice::VideoSource;
@@ -43,7 +47,7 @@ namespace {
     constexpr int kPicture = 108;
     constexpr int kWords = 40;
 
-    /** @brief The most windows shown; their pictures are taken when the tab opens. */
+    /** @brief The most windows shown; their pictures are taken as the tab opens. */
     constexpr int kMaxWindowCards = 40;
 
     QColor token(const char* name) {
@@ -94,6 +98,13 @@ public:
         for (int i = 0; i < cards_.size() && current_ < 0; ++i)
             if (cards_[i].enabled) current_ = i;
         updateGeometry();
+        update();
+    }
+
+    /** @brief Gives the card that @p matches its picture; the rest stay as they are. */
+    void setPicture(const std::function<bool(const Card&)>& matches, const QPixmap& picture) {
+        for (Card& c : cards_)
+            if (matches(c)) c.picture = picture;
         update();
     }
 
@@ -355,6 +366,7 @@ void GoLiveDialog::showTab(Tab tab) {
     alsoCameraRow_->setVisible(tab != Tab::Camera);
     soundRow_->setVisible(tab != Tab::Camera && synapsys::voice::VoiceEngine::streamSoundAvailable());
     QVector<SourceGrid::Card> cards;
+    QList<quint64> pendingWindows;
 
     switch (tab) {
         case Tab::Screens: {
@@ -370,14 +382,14 @@ void GoLiveDialog::showTab(Tab tab) {
                 break;
             }
 
-            // A small picture of each, taken once, here and now; the first named "main" when it is.
+            // A card for each at once, its small picture following; the first named "main" when it is.
             const QList<QScreen*> screens = QGuiApplication::screens();
             for (int i = 0; i < screens.size(); ++i) {
                 QScreen* s = screens[i];
                 const QSize px = s->size() * s->devicePixelRatio();
                 SourceGrid::Card c;
-                c.picture = s->grabWindow(0).scaled(QSize(320, 180) * devicePixelRatioF(), Qt::KeepAspectRatio, Qt::SmoothTransformation);
-                c.picture.setDevicePixelRatio(devicePixelRatioF());
+                c.picture = screenPictures_.value(i);
+                c.icon = QStringLiteral("screen");
                 c.name = tr("label.goLiveScreenName").arg(i + 1);
                 c.detail = s == QGuiApplication::primaryScreen() ? tr("label.goLiveScreenMain").arg(px.width()).arg(px.height())
                                                                  : tr("label.goLiveScreenSize").arg(px.width()).arg(px.height());
@@ -391,13 +403,15 @@ void GoLiveDialog::showTab(Tab tab) {
             // On X11 the window manager's list, with a picture of each; elsewhere Qt's
             // (on Wayland the system's own picker opens on Go live instead).
             if (synapsys::voice::x11::available()) {
-                // Each window's own picture, also where others cover it; none for one not drawn now.
+                // Each window's own picture, also where others cover it; none for one not drawn now. The
+                // pictures come after the cards, from workers: a 4K window is tens of milliseconds to take.
+                QList<quint64> wanted;
                 for (const auto& w : synapsys::voice::x11::shareableWindows()) {
                     if (cards.size() >= kMaxWindowCards) break;
                     SourceGrid::Card c;
                     if (w.shown) {
-                        c.picture = QPixmap::fromImage(synapsys::voice::X11WindowGrabber::snapshot(w.id, QSize(320, 180) * devicePixelRatioF()));
-                        c.picture.setDevicePixelRatio(devicePixelRatioF());
+                        c.picture = windowPictures_.value(w.id);
+                        wanted.append(w.id);
                     }
                     c.icon = QStringLiteral("screen");
                     c.name = w.title;
@@ -408,6 +422,7 @@ void GoLiveDialog::showTab(Tab tab) {
                     c.source.soundPid = w.pid;
                     cards.append(c);
                 }
+                pendingWindows = wanted;
                 break;
             }
             for (const QCapturableWindow& w : QWindowCapture::capturableWindows()) {
@@ -445,6 +460,54 @@ void GoLiveDialog::showTab(Tab tab) {
     sources_->setCards(cards);
     scroll_->verticalScrollBar()->setValue(0);
     refreshGoLive();
+
+    if (tab == Tab::Screens && !onWayland()) captureScreens();
+    if (!pendingWindows.isEmpty()) captureWindows(pendingWindows);
+}
+
+void GoLiveDialog::captureScreens() {
+    const int count = int(QGuiApplication::screens().size());
+
+    // One screen a turn of the event loop: the dialog is on screen, with its placeholders, before the first.
+    for (int i = 0; i < count; ++i) {
+        if (screenPictures_.contains(i)) continue;
+
+        QTimer::singleShot(0, this, [this, i] {
+            const QList<QScreen*> screens = QGuiApplication::screens();
+            if (i >= screens.size() || screenPictures_.contains(i)) return;
+
+            QPixmap picture = screens[i]->grabWindow(0).scaled(QSize(320, 180) * devicePixelRatioF(), Qt::KeepAspectRatio,
+                                                               Qt::SmoothTransformation);
+            picture.setDevicePixelRatio(devicePixelRatioF());
+            screenPictures_.insert(i, picture);
+            if (tab_ == Tab::Screens)
+                sources_->setPicture([i](const SourceGrid::Card& c) { return c.source.kind == VideoSource::Kind::Screen && c.source.screen == i; }, picture);
+        });
+    }
+}
+
+void GoLiveDialog::captureWindows(const QList<quint64>& windows) {
+    const QSize box = QSize(320, 180) * devicePixelRatioF();
+
+    for (const quint64 id : windows) {
+        if (windowPictures_.contains(id) || capturing_.contains(id)) continue;
+
+        capturing_.insert(id);
+        auto* watcher = new QFutureWatcher<QImage>(this);
+        connect(watcher, &QFutureWatcher<QImage>::finished, this, [this, watcher, id] {
+            const QImage image = watcher->result();
+            watcher->deleteLater();
+            capturing_.remove(id);
+
+            // Kept even when empty: a window that gave nothing is not asked again.
+            QPixmap picture = QPixmap::fromImage(image);
+            picture.setDevicePixelRatio(devicePixelRatioF());
+            windowPictures_.insert(id, picture);
+            if (tab_ == Tab::Windows && !picture.isNull())
+                sources_->setPicture([id](const SourceGrid::Card& c) { return c.source.kind == VideoSource::Kind::Window && c.source.nativeWindow == id; }, picture);
+        });
+        watcher->setFuture(QtConcurrent::run([id, box] { return synapsys::voice::X11WindowGrabber::snapshot(id, box); }));
+    }
 }
 
 void GoLiveDialog::refreshGoLive() {

@@ -33,6 +33,14 @@
 namespace synapsys::ui::reflexes {
 
     namespace {
+        /**
+         * @brief The steps built by the load going on, in every list under it, so one budget covers them all.
+         *
+         * Loads run on the GUI thread, one at a time; a list built inside a step card is part of its parent's.
+         */
+        int gLoadDepth = 0;
+        int gLoaded = 0;
+
         /** @brief How long an account must be, or may be, as the menu offers it. */
         const QVector<int> kAges = { 3600, 86400, 7 * 86400, 30 * 86400, 90 * 86400, 365 * 86400 };
 
@@ -1203,7 +1211,22 @@ namespace synapsys::ui::reflexes {
             card->deleteLater();
         }
         cards_.clear();
-        for (const QJsonValue& v : steps) addCard(v.toObject());
+
+        // What the server sends is not trusted to fit: as many steps as an editor may hold, no deeper than it
+        // nests, however many it says. The server keeps to the same limits, so a real reflex is never cut.
+        if (depth_ > kMaxDepth) return;
+
+        struct Load {
+            explicit Load(int existing) { if (gLoadDepth++ == 0) gLoaded = existing; }
+            ~Load() { --gLoadDepth; }
+        } load(ctx_->stepCount ? ctx_->stepCount() : 0);
+
+        for (const QJsonValue& v : steps) {
+            if (gLoaded >= kMaxSteps) break;
+
+            ++gLoaded;
+            addCard(v.toObject());
+        }
         renumber();
     }
 

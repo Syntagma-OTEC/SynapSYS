@@ -1,5 +1,6 @@
 #include "DmCallController.h"
 
+#include "AppLockController.h"
 #include "VoiceController.h"
 
 #include "src/controllers/dm/DmConversationController.h"
@@ -22,6 +23,7 @@
 #include "src/ui/pages/ChatColumns.h"
 #include "src/ui/pages/ChatPage.h"
 #include "src/ui/pages/Overlay.h"
+#include "src/voice/KeyWipe.h"
 #include "src/voice/VoiceSettings.h"
 
 #include <QCoreApplication>
@@ -47,6 +49,9 @@ namespace {
 
     /** @return A ring older or newer than this, by the sender's clock, never rings: a missed call. */
     constexpr qint64 kFreshMs = DmCallController::kRingMs + 15'000;
+
+    /** @brief How many call ids are kept to drop a ring that repeats one. */
+    constexpr int kHandledMax = 256;
 
     QString newCallId() {
         QByteArray bytes(16, Qt::Uninitialized);
@@ -76,8 +81,8 @@ DmCallController::DmCallController(VoiceController* voice, DmMessageController* 
       session_(session), prompts_(prompts) {}
 
 DmCallController::~DmCallController() {
-    call_.key.fill('\0');
-    offer_.key.fill('\0');
+    voice::wipeKey(call_.key);
+    voice::wipeKey(offer_.key);
 }
 
 void DmCallController::connectSignals() {
@@ -99,6 +104,10 @@ void DmCallController::connectSignals() {
     connect(card_, &IncomingCallCard::declined, this, &DmCallController::decline);
 
     connect(messages_, &DmMessageController::callSignalReceived, this, &DmCallController::onSignal);
+
+    // The lock covers the window: no card and no ring over it, and a ring still live shows again once it opens.
+    connect(&AppLockGate::instance(), &AppLockGate::locked, this, &DmCallController::presentOffer);
+    connect(&AppLockGate::instance(), &AppLockGate::unlocked, this, &DmCallController::presentOffer);
 
     // Nobody answered this side's ring: it is cancelled at the other end, and so missed there.
     connect(ringTimer_, &QTimer::timeout, this, [this] {
@@ -229,6 +238,7 @@ void DmCallController::connectSignals() {
     // Signed out or gone: nothing of a call survives it.
     connect(session_, &session::ClientSession::cleared, this, [this] {
         dismissOffer();
+        voice::wipeKey(call_.key);
         call_ = Call{};
         cameraPending_ = false;
         ringTimer_->stop();
@@ -242,7 +252,7 @@ void DmCallController::connectSignals() {
 // --- Actions ---------------------------------------------------------------------
 
 void DmCallController::call(quint64 peer, bool video) {
-    if (peer == 0 || peer == quint64(session_->user().userId())) return;
+    if (peer == 0 || peer == quint64(session_->user().userId()) || AppLockController::isLocked()) return;
     if (!voice_->available()) {
         prompts_->warn(text("messageBox.call.title"), text("label.callNotBuilt"));
         return;
@@ -265,9 +275,12 @@ void DmCallController::call(quint64 peer, bool video) {
     c.outgoing = true;
 
     // The ring carries the key, sealed in the conversation; nobody else ever has it.
-    const QJsonObject ring{ {"t", QStringLiteral("ring")}, {"id", c.id}, {"key", QString::fromLatin1(c.key.toBase64())},
+    QByteArray encoded = c.key.toBase64();
+    const QJsonObject ring{ {"t", QStringLiteral("ring")}, {"id", c.id}, {"key", QString::fromLatin1(encoded)},
                             {"video", video}, {"at", QString::number(QDateTime::currentMSecsSinceEpoch())} };
+    voice::wipeKey(encoded);
     if (!messages_->sendCallSignal(QString::number(peer), ring)) {
+        voice::wipeKey(c.key);
         prompts_->warn(text("messageBox.call.title"), text("label.callNotSent"));
         return;
     }
@@ -283,15 +296,19 @@ void DmCallController::call(quint64 peer, bool video) {
 }
 
 void DmCallController::accept(bool withCamera) {
-    if (!offer_.peer) return;
-    const Offer o = offer_;
+    if (!offer_.peer || AppLockController::isLocked()) return;
+
+    // The offer's key moves out with it: the call gets a buffer of its own, and the offer's is wiped.
+    Offer o = std::move(offer_);
+    offer_ = Offer{};
     dismissOffer();
     if (call_.peer) hangUp();
 
     Call c;
     c.peer = o.peer;
     c.id = o.id;
-    c.key = o.key;
+    c.key = voice::ownedKey(o.key);
+    voice::wipeKey(o.key);
     c.video = withCamera;
     c.answered = true;
     c.since.start();
@@ -309,7 +326,7 @@ void DmCallController::accept(bool withCamera) {
 }
 
 void DmCallController::decline() {
-    if (!offer_.peer) return;
+    if (!offer_.peer || AppLockController::isLocked()) return;
     send(offer_.peer, QStringLiteral("decline"), offer_.id);
     line(offer_.peer, QStringLiteral("declined"), true);
     dismissOffer();
@@ -322,7 +339,7 @@ void DmCallController::hangUp() {
     // Cancelled before an answer: missed at the other end, nothing here. Ended after one: a line on both sides.
     if (c.outgoing && !c.answered) {
         send(c.peer, QStringLiteral("cancel"), c.id);
-        handled_.append(c.id);
+        remember(c.id);
     } else {
         send(c.peer, QStringLiteral("end"), c.id);
         line(c.peer, QStringLiteral("ended:%1").arg(c.since.isValid() ? c.since.elapsed() / 1000 : 0), c.outgoing);
@@ -340,9 +357,16 @@ void DmCallController::onSignal(const QString& from, const QJsonObject& signal, 
     if (peer == 0 || !validId(id)) return;
 
     if (type == QLatin1String("ring")) {
-        const QByteArray key = QByteArray::fromBase64(signal["key"].toString().toLatin1(), QByteArray::AbortOnBase64DecodingErrors);
-        if (key.size() != 32) return;
-        onRing(peer, id, key, signal["video"].toBool(), signal["at"].toString().toLongLong());
+        QByteArray key = QByteArray::fromBase64(signal["key"].toString().toLatin1(), QByteArray::AbortOnBase64DecodingErrors);
+        if (key.size() != 32) {
+            voice::wipeKey(key);
+            return;
+        }
+
+        // A ring that comes again with an id already dealt with, or in hand, is dropped: no line, no card.
+        if (!handled_.contains(id) && offer_.id != id && call_.id != id)
+            onRing(peer, id, key, signal["video"].toBool(), signal["at"].toString().toLongLong());
+        voice::wipeKey(key);
         return;
     }
 
@@ -368,18 +392,38 @@ void DmCallController::onRing(quint64 from, const QString& id, const QByteArray&
     // Late (from the mailbox, after a while offline): it never rings, it was missed.
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     if (atMs <= 0 || now - atMs > kFreshMs || atMs - now > kFreshMs) {
+        remember(id);
+        line(from, QStringLiteral("missed"), false);
+        return;
+    }
+
+    // A build without voice cannot answer: missed, and the caller is told it was declined.
+    if (!voice_->available()) {
+        remember(id);
+        send(from, QStringLiteral("decline"), id);
+        line(from, QStringLiteral("missed"), false);
+        return;
+    }
+
+    // Behind the app lock nothing shows or rings, and nobody can answer: a missed call, as it is for any ring not taken.
+    if (AppLockController::isLocked()) {
+        remember(id);
         line(from, QStringLiteral("missed"), false);
         return;
     }
 
     // Both called each other at once: the call with the smaller id goes on, the other is dropped without a line.
     if (call_.peer == from && call_.outgoing && !call_.answered) {
-        if (call_.id < id) return;
+        if (call_.id < id) {
+            remember(id);
+            return;
+        }
         const bool withCamera = call_.video;
-        handled_.append(call_.id);
+        remember(call_.id);
+        voice::wipeKey(call_.key);
         call_ = Call{};
         ringTimer_->stop();
-        offer_ = { from, id, key, video, {} };
+        offer_ = { from, id, voice::ownedKey(key), video, {} };
         offer_.since.start();
         accept(withCamera);
         return;
@@ -388,26 +432,41 @@ void DmCallController::onRing(quint64 from, const QString& id, const QByteArray&
 
     // One ring at a time: another one meanwhile is simply missed.
     if (offer_.peer && offer_.peer != from) {
+        remember(id);
         line(from, QStringLiteral("missed"), false);
         return;
     }
 
-    offer_ = { from, id, key, video, {} };
+    voice::wipeKey(offer_.key);
+    offer_ = { from, id, voice::ownedKey(key), video, {} };
     offer_.since.start();
     offerTimer_->start();
     tick_->start();
+    presentOffer();
+    refresh();
+}
+
+void DmCallController::presentOffer() {
+    if (!offer_.peer || AppLockController::isLocked()) {
+        ring_->stop();
+        card_->hide();
+        return;
+    }
 
     // What accepting would end, if anything.
     QString note;
     if (call_.peer) note = text("label.callAcceptEnds").arg(nameOf(call_.peer));
     else if (voice_->channel() != 0 && channelNames_) note = text("label.callAcceptLeaves").arg(channelNames_(voice_->channel()));
-    card_->setCall(faceOf(from), video, note);
+    card_->setCall(faceOf(offer_.peer), offer_.video, note);
+    card_->setRingingFor(int(offer_.since.elapsed() / 1000));
     card_->show();
     card_->raise();
 
-    // A muted conversation shows the card without the ring.
-    if (!network::NotifySettings::instance().isMuted(network::NotifySettings::Kind::Dm, QString::number(from))) ring_->start();
-    refresh();
+    // A muted conversation, or Do Not Disturb, shows the card without the ring.
+    const bool silent = session_->presenceChoice() == model::Presence::DoNotDisturb
+        || network::NotifySettings::instance().isMuted(network::NotifySettings::Kind::Dm, QString::number(offer_.peer));
+    if (silent) ring_->stop();
+    else ring_->start();
 }
 
 // --- Ends -----------------------------------------------------------------------------
@@ -423,11 +482,16 @@ void DmCallController::line(quint64 peer, const QString& outcome, bool byMe) {
     messages_->recordCall(QString::number(peer), outcome, byMe);
 }
 
+void DmCallController::remember(const QString& id) {
+    if (id.isEmpty() || handled_.contains(id)) return;
+    handled_.append(id);
+    while (handled_.size() > kHandledMax) handled_.removeFirst();
+}
+
 void DmCallController::finish() {
     const quint64 peer = call_.peer;
-    if (!call_.id.isEmpty()) handled_.append(call_.id);
-    while (handled_.size() > 64) handled_.removeFirst();
-    call_.key.fill('\0');
+    remember(call_.id);
+    voice::wipeKey(call_.key);
     call_ = Call{};
     cameraPending_ = false;
     ringTimer_->stop();
@@ -442,7 +506,8 @@ void DmCallController::finish() {
 }
 
 void DmCallController::dismissOffer() {
-    offer_.key.fill('\0');
+    remember(offer_.id);
+    voice::wipeKey(offer_.key);
     offer_ = Offer{};
     offerTimer_->stop();
     ring_->stop();

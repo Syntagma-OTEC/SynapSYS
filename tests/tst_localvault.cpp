@@ -103,6 +103,7 @@ private slots:
 
     void sessionHistoryFlagsRoundTrip();
     void unopenableVaultResetsAndReportsIt();
+    void theOtherSealedStoresAreSetAsideAndPurgedToo();
     void anAccountIdThatCouldBeAPathIsRefused();
     void purgeTouchesNothingOutsideTheDataDirectory();
 
@@ -142,7 +143,9 @@ void TestLocalVault::wipeAccountFiles() {
     QDir dir(LocalVault::dataDir());
     if (!dir.exists()) return;
 
-    for (const QString& name : dir.entryList({QStringLiteral("dm_*")}, QDir::Files))
+    for (const QString& name : dir.entryList({QStringLiteral("dm_*"), QStringLiteral("saved_messages_*"),
+                                              QStringLiteral("member_notes_*"), QStringLiteral("favourite_channels_*"),
+                                              QStringLiteral("notify_settings_*")}, QDir::Files))
         QFile::remove(dir.absoluteFilePath(name));
 }
 
@@ -479,6 +482,38 @@ void TestLocalVault::purgeRemovesTheVaultAndEveryStoreFile() {
     QCOMPARE(fresh.reset, false);
     QCOMPARE(fresh.discarded, 0);
     QVERIFY(fresh.masterKey != masterKey);
+}
+
+void TestLocalVault::theOtherSealedStoresAreSetAsideAndPurgedToo() {
+    const QStringList prefixes = { QStringLiteral("saved_messages_"), QStringLiteral("member_notes_"),
+                                   QStringLiteral("favourite_channels_"), QStringLiteral("notify_settings_") };
+    const auto writeStores = [&prefixes] {
+        for (const QString& prefix : prefixes) {
+            QFile f(LocalVault::dataDir() + "/" + prefix + kAccount + ".json");
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write("{}");
+        }
+    };
+
+    LocalVault::unlock(kAccount, kSecret, kServer);
+    writeStores();
+
+    // A secret that opens nothing: the stores go aside with the rest, so an
+    // empty one made under the new key cannot overwrite them.
+    const auto unlocked = LocalVault::unlock(kAccount, kSecret2, kServer);
+    QCOMPARE(unlocked.reset, true);
+    for (const QString& prefix : prefixes) {
+        QVERIFY(!QFile::exists(LocalVault::dataDir() + "/" + prefix + kAccount + ".json"));
+        QCOMPARE(QDir(LocalVault::dataDir()).entryList({ prefix + kAccount + ".json.unreadable-*" }, QDir::Files).size(), 1);
+    }
+
+    // Purged, the set-aside copies go as well.
+    writeStores();
+    LocalVault::purge(kAccount);
+    for (const QString& prefix : prefixes) {
+        QVERIFY(!QFile::exists(LocalVault::dataDir() + "/" + prefix + kAccount + ".json"));
+        QCOMPARE(QDir(LocalVault::dataDir()).entryList({ prefix + kAccount + ".json*" }, QDir::Files).size(), 0);
+    }
 }
 
 void TestLocalVault::unopenableVaultResetsAndReportsIt() {

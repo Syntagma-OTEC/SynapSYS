@@ -7,6 +7,7 @@
 #pragma once
 
 #include "Forward.h"
+#include "src/utils/TextSanitize.h"
 
 #include <QSet>
 #include <QJsonArray>
@@ -187,7 +188,7 @@ namespace synapsys::model {
          */
         void setReflex(const QString& id, const QString& name, const QString& picture) {
             reflexId_ = id;
-            personaName_ = name;
+            personaName_ = shownName(name);
             personaPicture_ = picture;
         }
 
@@ -207,7 +208,7 @@ namespace synapsys::model {
         void setInvocation(quint64 invoker, const QString& kind, const QString& name, const QString& sealedArgs) {
             invokerId_ = invoker;
             invocationKind_ = kind;
-            invocationName_ = name;
+            invocationName_ = shownName(name);
             invocationArgs_ = sealedArgs;
         }
 
@@ -242,7 +243,7 @@ namespace synapsys::model {
         void setUserId(const uint64_t id)       { userId_ = id; }
 
         /** @param username The author's name. */
-        void setUsername(const QString& username) { username_ = username; }
+        void setUsername(const QString& username) { username_ = shownName(username); }
 
         /** @param id The channel the message belongs to. */
         void setChannelId(const QString& id)    { channelId_ = id; }
@@ -394,7 +395,7 @@ namespace synapsys::model {
             Message msg;
             msg.id_ = obj["id"].toString();
             msg.userId_ = obj["userId"].toString().toULongLong();
-            msg.username_ = obj["username"].toString();
+            msg.username_ = shownName(obj["username"].toString());
             msg.content_ = obj["content"].toString();
             msg.timestamp_ = QDateTime::fromString(obj["timestamp"].toString(), Qt::ISODate);
             msg.authorRole_ = obj["authorRole"].toString();
@@ -438,7 +439,7 @@ namespace synapsys::model {
                 const QJsonObject reflex = obj["reflex"].toObject();
                 if (const quint64 id = reflex["id"].toString().toULongLong(); id != 0) {
                     msg.reflexId_ = QString::number(id);
-                    msg.personaName_ = reflex["name"].toString();
+                    msg.personaName_ = shownName(reflex["name"].toString());
                     msg.personaPicture_ = reflex["picture"].toString();
                 }
                 const QJsonObject invocation = obj["invocation"].toObject();
@@ -446,7 +447,7 @@ namespace synapsys::model {
                     msg.invokerId_ = invoker;
                     msg.invocationKind_ = invocation["kind"].toString() == QLatin1String("action") ? QStringLiteral("action")
                                                                                                     : QStringLiteral("command");
-                    msg.invocationName_ = invocation["name"].toString();
+                    msg.invocationName_ = shownName(invocation["name"].toString());
                     msg.invocationArgs_ = invocation["args"].toString();
                 }
             }
@@ -485,6 +486,12 @@ namespace synapsys::model {
 
         /** @brief The author's user id. */
         uint64_t userId_ = 0;
+
+        /** @brief The longest author, persona or command name kept, in code points. */
+        static constexpr qsizetype kMaxNameChars = 100;
+
+        /** @return A name a server sent, as it may be drawn: one line, nothing invisible, capped. */
+        static QString shownName(const QString& name) { return synapsys::text::displayName(name, kMaxNameChars); }
 
         /** @brief The author's name at the time of sending. */
         QString username_;

@@ -212,6 +212,9 @@ target_link_libraries(SynapSYS_Client PRIVATE
 if(SYNAPSYS_VOICE)
     livekit_deploy_runtime(SynapSYS_Client)
     livekit_install_runtime()
+    if(UNIX AND NOT APPLE)
+        set_property(TARGET SynapSYS_Client APPEND PROPERTY INSTALL_RPATH "$ORIGIN/../lib/${PROJECT_NAME}")
+    endif()
 endif()
 
 if(TARGET Qt6::DBus)
@@ -219,7 +222,7 @@ if(TARGET Qt6::DBus)
     target_compile_definitions(SynapSYS_Client PRIVATE SYNAPSYS_HAVE_QTDBUS=1)
 endif()
 if(WIN32)
-    target_link_libraries(SynapSYS_Client PRIVATE crypt32)
+    target_link_libraries(SynapSYS_Client PRIVATE crypt32 ws2_32)
 endif()
 # How long the computer has gone untouched, for presence; see SystemIdle.cpp.
 if(APPLE)
@@ -336,6 +339,8 @@ set(SYNAPSYS_LICENSE_FILES
         ${CMAKE_SOURCE_DIR}/ADDITIONAL_TERMS.md
         ${CMAKE_SOURCE_DIR}/TRADEMARKS.md
         ${CMAKE_SOURCE_DIR}/THIRD_PARTY_LICENSES.md
+        ${CMAKE_SOURCE_DIR}/PRIVACY.md
+        ${CMAKE_SOURCE_DIR}/SECURITY-USERS.md
 )
 
 if(WIN32)

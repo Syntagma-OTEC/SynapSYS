@@ -73,6 +73,9 @@ namespace {
     QString text(const char* key) { return QCoreApplication::translate("AppController", key); }
 }
 
+// Found from the member functions before synapsys::text, the sanitizers' namespace, which Message.h brings in.
+namespace synapsys::controller { using ::text; }
+
 AppController::AppController(
     UiController*      uiController,
     MessageController* messageController,
@@ -616,9 +619,16 @@ void AppController::connectSignals() {
     connect(uiController, &UiController::serverSettingsOpened, this, [this](ServerSettingsPage* page) {
         using synapsys::controller::VoiceChannelSetup;
         VoiceChannelEditor* editor = page->channels()->voiceEditor();
+
+        // Saves and requests on their way when the connection ends get no answer: the sections are let go again.
+        connect(socketManager, &synapsys::network::SocketManager::connectionEnded, page, &ServerSettingsPage::onConnectionEnded);
         auto fill = [this, editor](quint64 channelId) {
             const VoiceChannelSetup setup = voiceController_->setup(channelId);
-            if (!setup.known) return;
+            if (!setup.known) {
+                // Not heard yet, or never: nothing of the channel shown before stays under this one's name.
+                if (editor->channel() != channelId) editor->clear(channelId);
+                return;
+            }
             editor->setValues(channelId, { setup.bitrate, setup.tempRooms, setup.maxRooms, setup.defaultLimit, setup.videoCap,
                                            setup.maxStreams });
         };

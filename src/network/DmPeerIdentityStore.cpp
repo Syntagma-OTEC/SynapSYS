@@ -7,13 +7,20 @@
 #include <sodium.h>
 
 #include <QDateTime>
+#include <QDebug>
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
 
+#include <atomic>
+#include <exception>
+
 namespace synapsys::network {
 
 namespace {
+    /** @brief A peers file was found that no longer opens, and was set aside; see takeDamaged(). */
+    std::atomic<bool> g_peersDamaged{false};
+
     QByteArray b64(const QJsonObject& obj, const char* key) {
         return QByteArray::fromBase64(obj[QLatin1String(key)].toString().toLatin1());
     }
@@ -29,7 +36,20 @@ namespace {
         const QJsonObject envelope = LocalVault::readJson(path);
         if (!envelope.contains("cipher")) return QJsonObject();
 
-        QByteArray plain = LocalVault::open(masterKey, envelope);
+        QByteArray plain;
+        try {
+            plain = LocalVault::open(masterKey, envelope);
+        } catch (const std::exception& e) {
+            // Bit rot, or somebody's hand: kept apart, as set-aside stores are,
+            // rather than lost, and not a reason for every sign-in to fail.
+            qWarning() << "DM: the pinned peers could not be opened and were set aside:" << e.what();
+            const QString aside = path + QStringLiteral(".unreadable-")
+                                + QDateTime::currentDateTimeUtc().toString(QStringLiteral("yyyyMMddhhmmss"));
+            if (!QFile::rename(path, aside)) qWarning() << "DM: could not set the damaged peers file aside";
+            g_peersDamaged = true;
+            return QJsonObject();
+        }
+
         QJsonObject peers = QJsonDocument::fromJson(plain).object();
         sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
         return peers;
@@ -168,6 +188,24 @@ QString DmPeerIdentityStore::safetyNumber(const QByteArray& ownDhPublicKey,
     const QByteArray combined = (ours < theirs) ? (ours + theirs) : (theirs + ours);
 
     return identityFingerprint(combined);
+}
+
+QSet<QString> DmPeerIdentityStore::verifiedPeers(const QString& ownAccountId, const QByteArray& masterKey) {
+    QSet<QString> out;
+
+    const QJsonObject peers = readPeers(pathFor(ownAccountId), masterKey);
+    for (auto it = peers.constBegin(); it != peers.constEnd(); ++it) {
+        const QJsonObject entry = it.value().toObject();
+
+        // As load() reads it: pinned keys, and confirmed.
+        if (b64(entry, "dhPublicKey").isEmpty() || b64(entry, "signPublicKey").isEmpty()) continue;
+        if (entry["verified"].toBool(false)) out.insert(it.key());
+    }
+    return out;
+}
+
+bool DmPeerIdentityStore::takeDamaged() {
+    return g_peersDamaged.exchange(false);
 }
 
 QString DmPeerIdentityStore::pathFor(const QString& ownAccountId) {

@@ -253,8 +253,8 @@ namespace synapsys::test {
                 env_.insert(line.left(eq).trimmed(), line.mid(eq + 1));
             }
 
-            if (env_.value("USR_DB_USER").isEmpty() || env_.value("SERVER_IDENTITY_SEED_B64").isEmpty()) {
-                *why = QStringLiteral("%1 has no database user or identity seed; the server could not start from it either")
+            if (env_.value("USR_DB_USER").isEmpty()) {
+                *why = QStringLiteral("%1 has no database user; the server could not start from it either")
                            .arg(envPath);
                 return false;
             }

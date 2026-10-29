@@ -454,6 +454,29 @@ private slots:
         QCOMPARE(reached.first().at(2).value<quint16>(), server_.port());
     }
 
+    void aServerThatConnectsAndSaysNothingIsUnreachable() {
+        // Needs no real server: one that takes the connection and never answers.
+        QStandardPaths::setTestModeEnabled(true);
+        UiMessageModel model;
+        QListView view;
+        MessageController messages(&model, &view);
+        SocketManager socket(&messages, nullptr);
+        socket.setSetupSilenceMs(400);
+
+        QTcpServer mute;
+        QVERIFY(mute.listen(QHostAddress::LocalHost, 0));
+
+        QSignalSpy unreachable(&socket, &SocketManager::serverUnreachable);
+        QSignalSpy reached(&socket, &SocketManager::endpointReached);
+        socket.connectAndAuthenticate(QStringLiteral("tst_mute"), QStringLiteral("127.0.0.1"), mute.serverPort(),
+                                      PostHandshakeAction::Login, QStringLiteral("someone"), QStringLiteral("a password"));
+
+        // The sign-in is not left waiting for ever: it ends, as an unreachable server does.
+        QTRY_VERIFY_WITH_TIMEOUT(!unreachable.isEmpty(), 5000);
+        QCOMPARE(reached.size(), 1);
+        QVERIFY(!socket.isConnected());
+    }
+
     void aDomainSayingItHasNoServiceIsUnreachable() {
         REQUIRE_SERVER();
 

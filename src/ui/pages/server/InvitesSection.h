@@ -80,6 +80,9 @@ public:
     /** @brief A pause or resume was refused. */
     void onPauseFailed(const QString& error);
 
+    /** @brief The connection ended: a request on its way gets no answer, so its button is let go again. */
+    void onConnectionEnded();
+
 signals:
     /**
      * @brief The user asked for a code.

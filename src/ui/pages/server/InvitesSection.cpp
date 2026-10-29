@@ -267,6 +267,12 @@ void InvitesSection::onPauseFailed(const QString& error) {
     synapsys::ui::showNotice(this, QMessageBox::Warning, tr("messageBox.invitePauseFailed.title"), error);
 }
 
+void InvitesSection::onConnectionEnded() {
+    create_->setEnabled(true);
+    pause_->setEnabled(true);
+    resume_->setEnabled(true);
+}
+
 void InvitesSection::showEvent(QShowEvent* event) {
     QWidget::showEvent(event);
     emit requestInvitePauseState();

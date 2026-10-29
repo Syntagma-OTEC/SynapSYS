@@ -1,0 +1,1073 @@
+# Security, for the people who use SynapSYS
+
+This is SECURITY.md without what only the operator of a server needs (its settings, console and
+files). Everything here holds for the app as shipped; the full text is in the source code
+repositories named below. How the app handles your personal data is summed up in PRIVACY.md.
+
+## Reporting a vulnerability
+
+Email **security@syntagma.site** with a description, affected version, and
+reproduction steps if you have them. Please do not open a public issue for
+anything that could affect running instances.
+
+Expect an acknowledgement within 72 hours. If a fix is warranted, you will be
+told when it ships. Credit is offered unless you'd rather stay anonymous.
+
+## Supported versions
+
+Security fixes go to the **latest release** and to the previous minor release
+for **90 days** after it is superseded. Older releases get nothing. Before 1.0
+that window is the intention rather than a commitment — SynapSYS is pre-1.0 and
+maintained by one person, which is worth knowing before you deploy it somewhere
+that matters.
+
+If you run a server, watch the repository for releases. Nothing phones home to
+tell you an update exists.
+
+## The source is the specification
+
+SynapSYS is AGPL-3.0. Everything claimed below is checkable against the code at
+<https://git.syntagma.site/sashex/SynapSYS-Client> and
+<https://git.syntagma.site/sashex/SynapSYS-Server>, and you are encouraged to
+check rather than take it on trust. That is most of the reason the project is
+open.
+
+---
+
+## What the server can and cannot see
+
+This is the part worth reading carefully. SynapSYS is **not uniformly
+end-to-end encrypted**, and the difference matters.
+
+### Direct messages — the server cannot read them
+
+DMs are end-to-end encrypted between the two clients. The server relays
+ciphertext and has no key material capable of decrypting it.
+
+- Session keys are agreed with an X3DH-style handshake (X25519 identity key,
+  signed prekey, and a one-time prekey where available), run entirely between
+  the two clients. The derived key never crosses the wire. Both identity keys
+  and the mode the conversation was asked for are mixed into it, so a request
+  relayed with another mode than it was sent with leaves the two sides with
+  keys that read nothing. A request answered once is not answered again, and
+  one that would replace a conversation already under way is put to you first.
+- That agreed key is not used to encrypt anything. It seeds a Double Ratchet,
+  which gives every single message its own key. The per-message step is
+  one-way, so a key taken off a device today does not decrypt yesterday's
+  messages — that is forward secrecy. Each change of direction also mixes in a
+  fresh Diffie-Hellman exchange, so an attacker holding a complete copy of the
+  state loses the conversation again once the other side replies twice — that
+  is post-compromise recovery.
+- Message content is sealed with XChaCha20-Poly1305 under that per-message key.
+  Sender, recipient, timestamp and the ratchet header are bound in as
+  associated data, so the server cannot replay a message into a different
+  conversation, alter its timestamp, or renumber it within its chain without
+  the recipient's client rejecting it.
+- Sealed with every message are its sender's random id for it and whether the
+  sender keeps it. An edit or a deletion names that id and is applied only to
+  a message by the same author, so the other side of a conversation cannot
+  reach yours whatever it sends.
+- Messages that arrive out of order — the mailbox delivers a backlog alongside
+  live traffic — are handled by keeping the keys they skipped past. That store
+  is bounded, so a peer cannot make a client derive unlimited keys on demand;
+  once it is full the oldest key goes, and with it any chance of reading the
+  message it was kept for.
+- What is said *about* a conversation travels inside it too. Whether a side
+  keeps history, an edit and the message it replaces, a deletion, and the end
+  of the conversation are all sealed under the ratchet like any text, so the
+  server can neither make one up nor aim one at a different message. The
+  plain notices it also relays are for its own mailbox; a client acts on the
+  sealed word alone.
+- When the recipient is offline and has mailbox delivery enabled, the
+  ciphertext is queued server-side and deleted once delivered. It is a queue,
+  not a log — it drains to empty.
+- The server does learn **metadata**: who is messaging whom, when, and how
+  large each message is. What it keeps of that, and for how long, is listed
+  under [What the server keeps](#what-the-server-keeps).
+
+### Channel messages — the server CAN read them
+
+Messages in channels are **not** end-to-end encrypted.
+
+- They are encrypted in transit: every connection runs X25519 key agreement
+  and XChaCha20-Poly1305. What kind of request or answer each frame is travels
+  inside it, frames are padded to a few fixed sizes, and the server's name,
+  icon and identity key are sent only once the connection is encrypted. A
+  network observer sees that a client connected, when, and roughly how much
+  went each way.
+- Message content is additionally obfuscated with an internal transform keyed
+  per channel — but **the server issues that key**, so the server can reverse
+  it. That transform is obfuscation, not a security boundary, and is not
+  intended as one.
+- Channel messages are stored server-side in MongoDB, sealed at rest with
+  XChaCha20-Poly1305 under a key derived from the server's data key, which
+  exists on disk only wrapped under the operator's passphrase. The same goes
+  for forum posts, docs and their versions, list items, events, rules, cards
+  and their answers, scheduling answers, thread names and reflexes. What the
+  database uses to find and order things stays readable to it: ids, times,
+  kinds, channel and category names. Attachments were encrypted on the
+  sender's device already, under keys that travel inside the sealed message.
+  Each sealed value is bound to its collection, its field and the document it
+  belongs to, so a value copied into another document does not open there, and
+  plain text written where sealed text belongs is not served. This protects the
+  database's files, dumps, backups and a copy of the disk;
+  the running server reads everything, as it must to search and to send it.
+
+A forward into a channel is a copy of another message, and the server checks
+it before keeping it: the forwarder must be able to see the source, and the
+copy must be the source word for word, its files sealed again under new keys
+and uploaded again by the forwarder. Only then is it stamped with where it
+came from, which is what readers are shown. A forward out of a direct message
+cannot be checked by anyone but the two people in it, so it only ever says it
+came "from a direct message"; the client warns before one goes into a channel,
+since that copies it out of the end-to-end encrypted conversation and the
+server can read it from then on. A forward pings nobody.
+
+**In plain terms: the operator of a SynapSYS server can read every channel
+message on it, and cannot read any direct message.** If you are self-hosting,
+you are that operator. If you are joining someone else's server, you are
+trusting them with your channel messages.
+
+### Private channels are private from members, not from the operator
+
+Roles decide who sees which channel, and the server enforces it: a channel an
+account may not view is left out of its channel tree, key included, and its
+messages, history, unread counts, typing and files are never sent to that
+account. The client hides what a role does not allow as well, but that is
+convenience; the server's check is the one that counts.
+
+None of this changes the encryption. A private channel is exactly as readable
+to the operator as a public one, and so it is to anyone holding the
+Administrator permission, to which overwrites do not apply.
+
+**Manage Roles and Manage Permissions together amount to access to every
+channel.** A holder of both can allow a role below their own into a private
+channel and then give themselves that role. Give that pair only to people you
+would let read everything.
+
+**The audit log shows only what its reader may see.** Reading it needs
+View Audit Log, checked by the server for every page. A channel or category
+the reader cannot see is shown as hidden, with nothing of what changed in
+it, and the name a deleted one had is shown to administrators only.
+People are named as they are called now, looked up when the log is read, so
+the log holds no usernames of its own.
+
+**Moving a channel to another category is a permission change.** A channel
+takes on its category's permissions, so moving it out of a private category
+can open it to everyone. The server treats such a move like editing those
+permissions by hand: it needs Manage Permissions as well as Manage Channels,
+sight of the channel and of where it goes, and the mover must hold every
+permission the move changes. Putting channels in order within a category
+needs Manage Channels only.
+
+**Moving messages needs sight of both channels.** Manage Messages alone does
+not let a moderator move messages out of, or into, a channel they cannot see.
+Likewise the rules channel and the place of an event are named only to those
+who can see that channel, and a role that a lock lets through is given only by
+someone who could lift that lock themselves.
+
+### Calls go through LiveKit, which sees who talks with whom, not what is said
+
+Sound, screens and cameras go through LiveKit, a media server the
+operator runs beside this server. This server never carries them: it decides
+who may join and send, in a ticket valid for 60 seconds and one join, and hands
+out the call's key.
+
+**The operator can listen to channel calls**, as they can read channel text.
+The server makes a key for each call and gives it to members over the
+encrypted connection, only once LiveKit confirms they joined. Every frame is
+encrypted with it (AES-GCM) inside WebRTC's own encryption, so LiveKit forwards
+frames it cannot decode. Every leave brings a new key: someone who left stops
+hearing.
+
+**DM calls are end to end; the operator cannot listen.** The caller's device
+makes the call's key and sends it inside the conversation, sealed by its
+Double Ratchet together with the ring, as a message is; the answer, a refusal
+and the end go the same way. This server only gives each of the two a ticket
+for their room, and only for a conversation both accepted with no block
+either way; it never has the key, and keeps nothing of the call. A ticket it
+makes for itself, or for anyone else, joins the room and hears nothing: the
+frames do not decrypt. Each call leaves one line in the conversation, kept or
+not with its history.
+
+**What LiveKit sees and keeps.** Each participant's IP address and port; who is
+in which call and when they join and leave, as account and channel numbers
+(`u12`, `c34`) and never a name; who sends and who listens, and when a
+microphone is muted; the size and timing of every packet. Nothing is recorded.
+Its log, at the default level, holds joins and leaves with those numbers and
+addresses. Someone who runs both LiveKit and this server can put names to the
+numbers.
+
+**Packet sizes do not show when someone speaks.** Voice goes out at a constant
+bitrate: every voice packet has the same size whether someone speaks or
+pauses, and packets keep their pace while the microphone is open (between
+words, and while push to talk is let go, it sends silence). The client checks
+that LiveKit agreed to the constant bitrate and keeps the microphone off
+otherwise. What still shows is whether a microphone is open at all (muting
+stops its packets; mute is shown to the channel anyway) and how much traffic a
+call makes. A modified client can send at a variable bitrate; that exposes
+only its own user.
+
+**Streams are encrypted as voice is.** A shared screen, window or camera, and
+a stream's sound, are encrypted on the sending device under the call's key;
+each viewer receives only the pictures it shows (none it paused) and a
+stream's sound only while it has not muted it.
+A shared window brings only its own program's sound; a whole screen brings
+what the device plays except this app's own, so the call's voices never go
+back into the call. The client reads that sound only while it is being sent.
+LiveKit sees that a stream exists, its sizes and its traffic, not the picture.
+
+**Signalling is encrypted, and pinned when asked.** The client reaches LiveKit
+over `wss://`; plain `ws://` is used only on the same machine or the local
+network, and both sides refuse it otherwise. When the operator pins LiveKit's
+certificate, this server names the certificate's SHA-256 fingerprint over its own trusted
+connection, and the client accepts that certificate and no other, whoever
+signed it; that is how a self-signed certificate works for a LiveKit reached
+by IP address. Nothing, not even the ticket, is sent before the check.
+Without a pin, the system's certificate authorities decide.
+
+**Media goes straight between each device and LiveKit**, over UDP or TCP. On
+the way, anyone sees the addresses and the traffic described above, not the
+sound.
+
+**Networks that let only port 443 through** are reached by TURN over TLS,
+when the operator sets it up: the media then goes
+inside a TLS connection to LiveKit on port 443, under a certificate from a
+certificate authority that the call engine checks. It changes what is seen on
+the way, not what is protected: inside it, the media is encrypted as always,
+end to end.
+
+**Moderation in calls follows rank and blocks.** A whisper never reaches
+someone who blocked its sender or whom the sender blocked, whether it names
+them or their room. Lifting a server mute or deafen needs rank over whoever
+set it (the owner and Administrators excepted), and someone ranked lower
+adding to it does not take it over. A room kept to roles stays closed to all
+but those who manage rooms once every one of its roles is deleted, also after a
+restart, until a manager saves it again.
+
+**The device guards a call's keys and pictures.** The keys of a call are
+wiped from memory when it ends; a DM call's key is only ever the caller's,
+and a key the server sends during a DM call is ignored. The pinned tunnel to
+LiveKit listens on this device's loopback only and serves only connections
+that carry the current call's random token. A picture larger than 4K
+(3840 × 2160) is dropped unseen, and one that keeps coming that large is no
+longer received. While the app is locked, an incoming DM call neither rings
+nor shows: it becomes a missed call.
+
+### What is stored on your own device
+
+Under your user data directory, sealed at rest with XSalsa20-Poly1305 under a
+random 32-byte master key, except where the table says otherwise:
+
+| File | Contents |
+|---|---|
+| `dm_vault_<accountId>.json` | The master key, wrapped with Argon2id (once from your password, at the moderate setting, and once per unused backup code), wrapped once more under a random device key while the login is remembered, and which server the account is on |
+| `dm_identity_<accountId>.json` | Your long-term DM keypairs |
+| `dm_prekeys_<accountId>.json` | Signed and one-time prekeys |
+| `dm_peers_<accountId>.json` | Pinned DM identity keys of people you have messaged |
+| `dm_session_<accountId>_<peer>.json` | Ratchet state per conversation |
+| `dm_history_<accountId>_<peer>.json` | Message history while history is on, when it was switched on or off, and which messages are pinned; at most 50,000 messages or 32 million characters per conversation, the oldest dropped first |
+| `dm_unread_<accountId>.json` | How many messages each conversation has waiting |
+| `known_servers.json` | Pinned server identity keys (not secret, not sealed) |
+| `known_accounts.json` | Which account id each user you logged in as had on each server, by user id and by name: your usernames per server (not secret, not sealed) |
+| `saved_servers.json` | Saved connections (not secret, not sealed) |
+| `read_state_<accountId>.json` | Where you stopped reading in each channel (not sealed) |
+| `wallpaper.jpg` | Your wallpaper, re-encoded when you chose it (not secret, not sealed) |
+| `gifs/<accountId>/` | Your favourite GIFs and their list |
+| `saved_messages_<accountId>.json` | The messages you saved, each with a copy of its words, where and by whom it was, and its reminder |
+| `attachments/files/`, `attachments/cache/` | Channel files and pictures you opened, kept as the sealed blobs the server holds; each opens only under the key its message carries (sealed per file, not under the master key) |
+| `attachments/dm/<accountId>/` | Files and pictures of your direct messages, kept the same way; their keys are in the sealed DM history. They are fetched without a click up to 16 MB each and 1 GB in all; past that one waits on the server until you open it |
+| `attachments/ephemeral/`, `attachments/outgoing/` | Files of ephemeral conversations, kept for one login only, and sealed files on their way out, emptied at every start (sealed per file) |
+| `avatars/` | Avatars, banners, emoji and stickers of the servers you use, named by the hash of their contents (not secret, not sealed) |
+| `profilePictures/<server>.cch` | Which avatar each username in your message history had, one file per server, for showing history offline (not secret, not sealed) |
+| `themes/` | Themes you added (not secret, not sealed) |
+| `<name>.unreadable-<time>` | A vault, DM file or folder that no longer opened and was set aside rather than deleted; removed by a seed-phrase recovery or the account's deletion like the rest |
+| `client.lock` | Keeps a second copy of the app from running for the same user (not secret) |
+
+Settings are kept apart from these, by Qt's settings store: on Linux a file
+under your configuration directory, on macOS a property list, on Windows the
+registry under HKEY_CURRENT_USER. They hold the theme and language, whether
+link previews and notifications are on, the folders you last saved to and
+attached from, the player's volume, and which channel was last open on each
+server. They also hold the username you last logged in with, which server it
+was on and whether to log in by itself, the reminders you set on events and
+which channels notify you. Nothing else in them is secret, and they are not
+sealed. On Windows the remembered login is kept there too, sealed by the
+system (DPAPI) so that only your Windows account on this machine can open it.
+Deleting the account removes its last channel and its reminders from them.
+
+Outside your data directory the app keeps its notification icon in your cache
+directory and the theme's drawings in your temporary directory, neither of
+them secret. The credentials page offers to save your backup codes and seed
+phrase to a file of your choosing, readable by you alone; that file is plain
+text and yours to keep safe.
+
+What you have written but not sent is kept for each channel and conversation
+in memory only, until you log out, and is never written to disk.
+
+A remembered login is kept in your operating system's credential store, not in
+these files: the resume token that logs this device back in (see
+[Your password](#your-password)) and a random device key, made when you tick
+"remember me", that opens a wrap of the vault's own. Nothing derived from your
+password is kept, so the store holds nothing to guess the password from.
+Whoever can read that store can use the account and open its direct messages
+on this device until the token is used up or ended, so leave "remember me"
+unticked on a machine you share. Forgetting the login, or the server ending
+it, removes the device wrap; a device key that no longer opens the vault signs
+you out and asks for the password once.
+
+The indirection matters: the password wraps the master key, and the master key
+seals everything else. Changing your password rewrites only the password's
+wrap; a remembered login keeps working. The password's wrap stores the Argon2id
+setting it was made with, so the setting can be raised later; a wrap from an
+older version is made again under today's setting at the next login with the
+password. While a password change waits for the server's answer, the vault
+holds a wrap for both passwords; the answer, or the next login, settles which
+one stays, so a dropped connection never leaves the vault under a password the
+server does not know.
+
+The account id in these names is the server's to choose. A vault records the
+server it belongs to, by its identity key, when it is made, and is
+opened, set aside or deleted only for that server: a server cannot reach the
+direct messages this device keeps for an account on another.
+
+Nor can a server quietly make you somebody else. The device remembers which
+account id each user had on each server the first time it logged in as them,
+and refuses a login where the server now names another one, names no user,
+names an account id it already holds for someone else, or answers for another
+name than the one typed; a new registration is checked the same way: that would start
+a fresh vault, a new DM identity and an empty list of verified contacts, and
+any key the server then handed out for a peer would look like a first contact.
+Only removing the server from the list, or clearing its trust, forgets what was
+remembered for it. Whenever a vault does not open and is set aside, and a new
+DM identity is made, the app says so, rather than leaving it to the log. Saved
+messages, member notes, favourites and notification settings are set aside
+with it, as everything sealed under the same key. A pinned-contacts file
+that no longer opens is set aside too, and said so: those contacts then look
+like first contacts until they are verified again. Messages waiting in the
+mailbox are only acknowledged once this device could open them; until then
+they stay on the server. A DM identity the server hands out is only taken for
+a request you accepted.
+
+**The app lock** covers what is on this device: at a start it keeps the
+local vault (direct messages, the remembered login's wrap) closed until the
+password is typed, and while you are away it covers the window. It is not a
+sign-out: behind it the connection stays open, the master key stays in memory,
+channels keep arriving, and the remembered login stays valid. After three
+wrong passwords each further try waits, from 5 seconds doubling up to 15
+minutes; this is counted in memory, so a restart starts it again. DM requests
+and questions that arrive while it is up wait until it is unlocked; none is
+answered for you.
+
+On Linux and macOS the client keeps itself out of core files in release builds;
+on Windows, the system's error reporting can still write a dump of it. Release
+builds print no debug output. The client runs once per user at a time, so two
+copies never write the same files.
+
+### The two recovery paths do different things, on purpose
+
+**Backup codes keep your messages.** Each unused code wraps the same master key,
+so recovering with one reopens it and everything sealed under it stays readable.
+The code's wrap is deleted as it is used, in step with the server consuming it —
+a spent code stops working locally too.
+
+The codes are made on your device and never sent. The server is given a
+verifier for each, Argon2id over the code, and keeps a hash of that; what
+wraps the master key is derived from the code under another domain, so
+nothing the server holds or is sent opens your vault. Codes are twelve
+characters, shown as XXXX-XXXX-XXXX; case, spaces and dashes do not matter,
+and O, I and L read as 0, 1 and 1.
+
+**The seed phrase signs for one recovery only.** What it signs names the
+server, the account, the server's challenge and the new password's
+credential, so a signature is good for that recovery and nothing else.
+
+**The seed phrase destroys them.** It is the nuclear option, and that is what the
+word means: it always works and it always costs you the history. On a successful
+seed-phrase recovery the client deletes the vault and every DM file for that
+account, copies set aside earlier included, and a new DM identity is generated at next login. Your peers will see a
+changed fingerprint.
+
+**Either one spends the other.** A recovery of either kind leaves the account
+with no seed phrase and no backup codes on the server. The next login with the
+password makes a new set of both and shows it once, saying that the old ones no
+longer work.
+
+Use a backup code if you have one. Use the seed phrase when you do not.
+
+**Either recovery ends the old ones.** Whoever forced a recovery may have set
+up a seed phrase or backup codes of their own first, so a recovery voids the
+account's seed phrase and every backup code it had. At the next login with the
+new password, the app makes a new phrase and new codes and shows them once;
+until then, the account has no way back in but its password.
+
+**Formulas** in messages are LaTeX from whoever wrote them, laid out on your
+device by MicroTeX; nothing is fetched to draw them. Commands that would
+define macros, change settings for every other formula, or read files are
+refused before the parser sees them, as are formulas past a length, nesting
+or size limit; a refused formula shows as the code it was written as.
+
+**Link previews** are fetched by the sender's client when a link is pasted,
+and travel inside the message: title, description and a picture, the picture as
+an ordinary encrypted attachment. Readers never contact the site, so a link
+cannot be used to learn who read a message, and in a DM the preview is as
+end-to-end encrypted as the rest. The site does see the sender's address,
+which is the one person who chose to share it; previews are never fetched in
+ephemeral conversations, or when the client cannot tell whether a
+conversation is ephemeral, or for local and non-https addresses, and can be
+turned off under Chat → Link previews, which covers links added to a media
+channel too. Before the site is asked, its name has to be a public one and
+every address it resolves to a public address, and so for each redirect and
+for the picture; the connection then makes a lookup of its own, so a name
+that gives a public answer to the first and a local one to the second is not
+caught. A preview is only the sender's word for what the page is, so the card
+shows the link's real host first, in ASCII, is shown only for a link the
+message itself carries, and opening it asks first.
+
+**Template import** by code asks the service the template was made with for
+it, from your own computer, when you import one that way: that service sees
+your address and the code, and nothing else. The SynapSYS server is not
+involved. Pasting the template's JSON or opening it from a file contacts
+nobody.
+
+**Files and videos** are encrypted on your device like images, each under a
+key of its own that only the message carries, and sealed in 64 KiB segments,
+so a file of any size is never held in memory whole, by the client or by the
+server, which stores the sealed chunks and cannot open them. How large a file
+may be is the server operator's setting, 25 MB unless they change it. The app
+never opens a file it received: it is decrypted only to where you choose with
+Save As, and the card then offers to show it in its folder, nothing more. A
+file or picture saved this way gets the extension of what it is and the
+system's mark for downloaded files (on Windows its zone, on macOS
+quarantine), and a name that would run when opened is warned about first. A
+video shows a poster, a still frame the sender's client took, decoded like any
+other image. The video itself is decoded, by Qt Multimedia's FFmpeg backend,
+only when you press play, and it plays straight from the sealed file, so
+nothing decrypted is written to disk. Files in an ephemeral conversation are
+kept sealed in a folder emptied at every login and logout, their keys only in
+memory.
+
+**Profile pictures and banners** are public to the server, like the rest of a
+profile, and every member's client draws them. A still one is decoded by the
+server, PNG only and under strict limits, and stored as a PNG the server made
+itself. An animated one is never decoded by the server: it is read block by
+block, its comments and any other application's data are dropped, and it is
+written out again from the frames, their timing and the loop count, within a
+fixed size, frame count and picture size (256 by 256 for an avatar, 600 by 240
+for a banner). Every client then decodes it under the same limits as an
+animated image in a message, and plays it only while it is on screen. In a
+conversation, a picture moves only up to 1024 pixels a side and one megapixel;
+a larger one is shown still.
+
+**Desktop notifications** are handed to your desktop's notification service,
+outside the encryption, and it may keep a history. A notification for a direct
+message therefore only ever says who wrote, never what; channel notifications,
+reminders and assignments show an excerpt or a title unless you turn that off
+under Chat → Notifications.
+
+Messages in **ephemeral mode** are never written to disk — they exist only in
+memory for the lifetime of the session, at most the newest 5,000 per
+conversation. That means "not persisted", not
+"cryptographically unrecoverable from RAM".
+
+A direct conversation starts with its history saved, on both sides. **Switching
+history on or off mid-conversation takes both people.** One asks,
+the other agrees or declines; neither can change it alone. The request, the
+answer and the switch itself travel as messages inside the conversation's own
+end-to-end encryption, so the server can neither read nor forge them, nor tell
+whether a conversation keeps its history. Each direction switches at a
+marker in its own stream of messages. Whatever happens to those markers, every
+message carries its sender's word on whether it is kept, sealed with it, and
+is kept by the other side only if the sender keeps it and that side agreed:
+nothing is kept on one side that the other treated as ephemeral, and a side
+that has not agreed keeps nothing of the other's. If the two disagree, the
+conversation says so. What was
+already saved stays when history is turned off, and turning it back on does
+not bring back what was said while it was off. The history file records that
+a switch happened, and when, so the gap still shows after a restart.
+
+**Exporting** saves a conversation's saved history as one HTML file wherever
+you choose, images included; files and videos are named, not included. That
+file is **not encrypted** — anyone who can open it can read it, and the page
+says so. Only what is saved can be exported: not while any of the conversation
+is ephemeral, and never the messages of an ephemeral stretch, even after
+history has been turned back on. The other person is always told, with a line
+in the conversation, and an export is only possible while they can be told:
+if telling them fails, the file is deleted again and you are told.
+Nothing prevents a screenshot or a modified client from keeping a copy
+silently: the notice is honesty between people who use the app as it is, not a
+guarantee.
+
+---
+
+## Reflexes
+
+Reflexes are the server's own automations: a welcome when someone joins, a
+command anyone may use, a button that hands out a role, a guard against
+floods and raids. They are made in the client under Server Settings →
+Reflexes by anyone holding **Manage Reflexes**, and the server runs them.
+
+**A reflex acts with the permissions of whoever saved it last, as they are
+now.** It cannot do anything that person could not do by hand: every step is
+checked again against their permissions at the moment it runs, in the channel
+it acts in, and against their place in the role hierarchy. If they lose a
+permission a step needs, leave the server or are banned, the reflex pauses
+itself and tells everyone who manages reflexes why. Saving it again makes the
+new saver the one it acts as. **Manage Reflexes is therefore as strong as the
+other permissions of the people who hold it**: give it only to people you
+would trust with what their own roles allow, done automatically.
+
+**Letting anyone hand out roles needs saying so.** A reflex anyone may use,
+press or pick from that gives or takes a role, or moderates, is refused unless
+its saver confirms it, and so is switching such a reflex on. A dropdown of
+roles offers only roles its saver may give and take, checked when it is saved
+and again at every pick, which runs as the saver's own role steps. Reflexes that come with a
+template arrive switched off, and switching one on asks the same question,
+checked by the server.
+
+**Administrator goes past a reflex's roles.** A command, a menu action, a
+button or a dropdown limited to roles is for those roles, the server's owner
+and anyone holding Administrator, as Administrator allows everything else.
+
+**Old posts answer to the saver of today.** A button or a dropdown runs the
+steps it was posted with, but every press and pick checks them again against
+the permissions of whoever saved the reflex last, as a save would, and only
+that press is refused if they fall short. A press or a pick never pauses the
+reflex, and a role deleted since can no longer be picked.
+
+**What a reflex is sent is what its saver could read.** A reflex listening to
+messages hears only channels its saver can see, and quotes nothing from any
+other. A test run names only channels the tester can see.
+
+**Nothing in what a reflex writes becomes markup of its own.** Names, words
+quoted from a message and answers to its forms are escaped, and stripped of
+characters that reorder or hide text, before they go into a post; the same
+goes for the labels, placeholders and questions a reflex is saved with; only the mentions and channel links its author wrote in the
+template are kept, and a link only to a channel its saver can see.
+
+**A reflex is bounded.** At most 50 per server; each at most 40 steps, three
+levels deep, and 64 KB as a whole. One that runs more than 30 times a minute
+by itself, from messages, joins or a schedule, pauses for ten minutes. A
+command or an action runs at most 120 times a minute; past that, members are
+asked to try again shortly and it does not pause. Buttons and dropdowns are
+limited per member instead: one press on a post every three seconds and 20 a
+minute. One member sets off one reflex at most 8 times a minute through messages,
+reactions, mentions or links, and all reflexes together at most 40 times a
+minute; past that, their runs are dropped and nothing pauses, so no single
+member can pause a reflex meant to protect the server. A member may have three
+runs of one reflex waiting at once, and one open form. An event made by a
+reflex that an event soon set off sets no reflex off in turn, so reflexes
+cannot keep each other running through a calendar. The whole server runs at most 600 a minute, of which what members
+set off may use 450, so protection and schedules always have room; at most 256
+wait at any moment, and past that, runs are dropped.
+
+**A reflex's pictures and videos are files like any other.** Its editor
+prepares, seals and uploads them as the composer does, and their keys are kept
+in the definition, sealed with it. A reflex takes only uploads its saver made
+and sent nowhere, and its saver must be allowed to attach files where it shows
+them. They are kept while the reflex, or one of its kept versions, shows them,
+and after that while a post still does; then they are deleted. Anyone who
+manages reflexes may fetch them, and so may anyone who can see a channel where
+a post showed them, or who was answered with them in words only they saw.
+Templates never carry them.
+
+**The operator sees reflexes as they see channels.** Definitions, their
+versions, what set each run off and the answers given to a reflex's forms are
+sealed in the database with the server's data key, like usernames, so a
+database copy without the key file and its passphrase does not show them; the running server opens
+them to run them. Rows that name members carry keyed tags of their accounts,
+under a key kept sealed among the server's settings, so that the rows naming
+someone can be found without opening every row. Every change to a reflex, switching it on or off, pressing a
+button on one of its posts, stopping a run and running one again is in the
+audit log.
+
+**What decides what a reflex may do is sealed with it.** Whether it is on,
+who saved it and whether it was deleted, and for a waiting run or a posted
+button which reflex and version it belongs to, are sealed into a note bound to
+the document, so someone who can write to the database but has no key cannot
+switch a reflex on or make it run as somebody else: a reflex whose fields no
+longer match its note is served switched off with no saver, and such a run or
+post is ignored. The note was added to existing reflexes at the first start of
+this version, from their fields as they stood then; a file `reflex-control-v1`
+beside the key file records that it is done. Keep it with the key file, as
+`sealed-text-v2`. A pause, the members a run names and whether a post was
+answered are not sealed this way.
+
+**Protection keeps working under load.** Flood, mention and new-link guards
+are never paused by the reflexes' run limit: runs past it are dropped
+instead. A reflex kept to channels also watches their threads, and its
+commands work there. The key the tagged rows are made with is held in
+locked memory and wiped when the server stops. When an account is erased,
+the text it gave reflex commands goes from the replies, and its pending
+timed steps go too.
+
+## What the server keeps
+
+Encryption covers what is said, not the facts around it: to deliver a message
+at all, a server has to know who sent it, who it is for and when. This is the
+complete list of what a SynapSYS server stores, how long it keeps it, and what
+it is for.
+
+It describes the server as shipped. An operator runs their own copy and can
+change it, keep database backups for as long as they like, or record traffic
+at the network level, and none of that is visible from outside. What follows
+is what the software does, not a promise about any particular server.
+
+### Kept until deleted
+
+| What | How long | What for |
+|---|---|---|
+| Your account: user id, account id, username (encrypted, see below), an Argon2 hash of your login credential and the salt it is derived with (see [Your password](#your-password)), hashes of your unused backup codes' verifiers, your recovery public key and the salt it was derived with (encrypted, see below), when the account was created, whether it is banned, and whether direct messages may wait for you | Until the account is deleted | Logging in, recovery and moderation. A ban marks the account, pauses the reflexes it saved last and starts the 30-day forgetting of its saved values; nothing else is removed |
+| Your profile: display name, avatar, banner, bio and status (display name, bio and status encrypted, see below) | Until you change it, or the account is deleted | Shown to every account on the server |
+| The roles you hold | Until they are changed | Deciding what you may do. Visible to every account |
+| Server settings changed from the app, such as how many pins a channel may hold | Until changed again | Limits that outlast a restart. Every account is told the values |
+| The presence you chose: online, idle, do not disturb or invisible | Until you change it, or the account is deleted | The same presence on every device and at every login. Nobody else is told the choice, only what it shows |
+| Your public DM keys: identity key, signed prekey (the current one and the one before) and a stock of one-time prekeys | Until replaced. A one-time prekey is deleted as soon as it is handed out | Letting someone start an encrypted conversation with you while you are offline. These are public keys, nothing secret |
+| Direct conversation pairs: that two accounts have one, which of them asked, whether it was accepted, and when that last changed | Until the request is declined or the conversation is ended | The server relays direct messages only between accepted pairs, which is what stops a stranger filling your mailbox. It is also the server's record of who talks to whom |
+| Channel messages: text, author, channel, time sent, whether and when it was edited, whom it mentions, whether, when and by whom it was pinned, and who reacted to it with what. A pin also leaves a notice in the channel saying who pinned which message | Until the message is deleted; its notices and reactions go with it. Reactions with a server emoji go when the emoji is removed | Channel history, pins and reactions |
+| The server's emoji and stickers: each picture, its name, whether it moves, who uploaded it (by user id) and when | Until removed; the uploader is forgotten when that account is deleted | Shown to every account on the server, which fetches the pictures by hash |
+| Channel attachments: the encrypted file, who uploaded it, when, its size and the message it belongs to | Until the message is deleted | Channel history. The file's key travels in the message text, so the server can open a channel attachment just as it can read the message |
+| A reflex's pictures and videos: the encrypted file, who uploaded it, when, its size, the reflex, and which messages show it in which channels (and whom it answered in words only they saw) | While the reflex or one of its last 20 versions shows it, then until the last message showing it is deleted | Reflex posts. The key is in the reflex's sealed definition and in the posts' text, so the server can open it as it can a channel attachment |
+| Channels, categories, roles and their permissions | Until deleted | The server's structure |
+| The audit log: what was done to the server, when, by which account (by user id) and to what: registrations, kicks, bans, role changes, channel and permission changes, invites made, moderators deleting or moving other people's messages, pins and unpins (which message, by id), the server's emoji and stickers added, renamed or removed (by name), and changes to the server's limits. Channel, category and role names as they were, and words people chose for what they did: the reason given for a time-out, thread and forum titles, template names, reflex button labels and saved-value names; never a username, an invite code, a password, an address or what a message said | 90 days, or as AUDIT_LOG_DAYS sets, swept every hour; an account deleted without its metadata is taken out of every entry at once | Letting those with View Audit Log see who changed what. Nothing in the protocol edits or removes an entry |
+| Resume tokens: for each device that stays logged in, a random id, the account it belongs to, digests of its current token and of the next one handed out, and when it logged in with its password and last came back | Until it goes unused for 30 days (RESUME_DAYS), 90 days after the password was typed, or until it is ended (expired ones are swept every hour): by a password change on another device, a recovery, a kick, a ban, the account's deletion, or a used-up token presented again | Logging a device back in without its password |
+| Reflexes: each one's definition, whether it is switched on, who saved it last, its name and picture, and its last 20 versions | Until the reflex is deleted; its name and picture stay after that, for the posts it made | Running it, and showing how it changed. Sealed with the server's data key |
+| A reflex's last 50 runs: when, what set it off (who, where, the words it quoted, up to 300 characters) and how it ended | Until newer runs replace them, or the reflex is deleted; a member who deletes their account without its metadata has their names, ids and words taken out of every one at once | The reflex's history, for those who manage reflexes. Sealed with the server's data key |
+| A run that waits, for a while or for an answer to a form: what set it off, where it got to, and the answers once given | Until it goes on, or is stopped; a form not answered within an hour ends it | Carrying it on, also across a restart. Sealed with the server's data key |
+| A reflex post with buttons or a dropdown of roles: what its buttons run and which roles it offers, as it was posted (each version of a reflex stored once for all its posts), what set it off, and who decided it | Until the post or the reflex is deleted | Running a press as the post was made. Sealed with the server's data key |
+| Saved values: numbers and lists reflexes keep, per member or for the server, and who last changed each | Until changed or reset; a member's are forgotten 30 days after they leave, and who changed one by hand when that person deletes their account without its metadata | What reflexes count and remember, such as points or warnings |
+| Invite codes, in `invite_codes.json` beside the server: the code, when it was made and when it expires, and the user id of the account that used it | 30 days after it expires, swept every hour; the user id is forgotten as soon as that account is deleted | So that a code works once. Who made a code is in the audit log, by user id |
+| Usernames given up, by a rename or an account's deletion: a keyed hash of the name's look-alike form, the account that gave it up (none once deleted) and when | 30 days | Nobody else takes a name people know for that long; the account that gave it up may take it back |
+| Time-outs, slow mode, channel locks and a pause on invites: whom or where, until when, why, and which moderator | Until they end; the moderator's id is forgotten when that account is deleted without its metadata | Enforcing them, also across a restart |
+| Who agreed to the server's rules, to which version and when | Until the account is deleted or the rules are removed | Letting in only those who agreed |
+| Docs pages: every page's text, title and its last 200 versions, by whom and when | Until the page or its channel is deleted; files a page used go with the page | Shared pages and their history. A member may write at most about 32 million characters an hour |
+
+Pins and reactions in a direct conversation travel inside its encryption like
+edits do: the server never learns that anything was pinned or reacted to, or
+which message, or with what.
+
+Editing a message replaces its text; the earlier version is not kept. Deleting
+one wipes its text and its attachments, and it disappears from the
+conversation for everyone. In the default soft-delete mode the server keeps a
+marker of it, holding only the author's id, the channel, the thread it was in
+and the time, which no client is ever sent. If the operator has turned on hard delete, there is no
+marker either.
+
+**Usernames, display names, bios, statuses and recovery salts are encrypted in the database**, with
+XChaCha20-Poly1305 under the server's data key, each
+value bound to its own column and row so it cannot be moved to another
+account. The data key is on disk only in the server's key file, wrapped under
+a passphrase the operator types at every start (Argon2id), and never stored.
+Finding an account by name at login goes through a keyed hash of the
+lower-cased name, which reveals nothing without the key. This protects the
+database whenever it travels without the key file and its passphrase: a dump,
+a backup, a database host run apart from the server, a copy of the server's
+disk. It does not hide anything from the server
+itself, which holds the key and has to read names to show them, nor from the
+operator.
+
+While it runs, the server keeps every account's name, display name, bio and
+status opened in memory, with its avatar and banner hashes, to list members and
+to name the authors of messages without reading the database for each.
+Passwords, keys and recovery data are not among them. A copy of the running
+server's memory holds these in the clear, as it already held the key that opens
+them.
+
+**A display name can be anything, so it is never what decides who someone
+is.** The server refuses one that would pass for another account's username,
+compared after folding case, spacing, punctuation, accents and the letters of
+other scripts that look like Latin ones; and one that would read as a mention
+of everyone. Your username stays under your display name on your card and shows
+when the pointer rests on your name in a conversation. Questions about who
+someone is, such as a safety number, a changed identity or a direct message
+request, name them by username, which nobody else can take: a username given
+up stays reserved for its old holder for 30 days, look-alikes included.
+
+### Kept until delivered
+
+| What | How long | What for |
+|---|---|---|
+| A direct message sent while you were offline: the ciphertext, sender, recipient, time sent, and the ratchet header needed to decrypt it | Until your client has handled it and says so, then deleted; one it has not acknowledged when a connection drops comes again at the next sign-in. It does not otherwise expire | Delivering it when you are back. At most 1,000 wait per account, 200 of them from any one person |
+| Conversation requests, acceptances, declines, edits, deletions and endings sent while you were offline | Until delivered. A new request from the same person replaces the old one | The same. At most 2,000 or 32 MB wait per account, and at most 200 edits from any one person |
+| A direct-message attachment: the encrypted file, who sent it, who may fetch it, and its size | Until the recipient's client releases it after fetching it, or 30 days if it never does | The same. The server has no key for it. At most 200 wait per account, 40 of them from any one person |
+| An upload that never made it into a message | One hour; one cut off by a restart, a day | Files are uploaded before the message that carries them is sent |
+
+The mailbox is handed over a page at a time, and a row goes only once your
+client has stored what it held and acknowledged it, never one another
+account's client names. With mailbox delivery on, a message sent while you are
+online waits there too until your client acknowledges it, so one written into
+a connection that is just dropping is not lost; your client knows one it has
+already handled and drops the copy.
+
+With mailbox delivery turned off, no direct message waits for you: one sent
+while you are offline is refused, and the sender is told, and an edit to one
+is not held either. Ephemeral
+conversations use the mailbox like any other; ephemeral means your client
+never writes them to disk, and a waiting message is ciphertext either way.
+
+### Held in memory only
+
+Gone when you disconnect or, at the latest, when the server restarts. None of
+it is written to disk or to the log.
+
+- **Your IP address.** It is used to cap connections per address, how fast
+  one address may open them and how many password logins it may make, and to
+  slow down guessing at passwords, invite codes and recovery. Wrong passwords
+  lock a username out only for the address they came from, so a stranger can
+  never keep the name's holder out; each such lockout is twice as long as the
+  one before, up to an hour, and the count is forgotten a day after the last.
+  A username guessed at from many addresses is never locked: past ten wrong
+  passwords in five minutes, each further try waits a second before it is
+  checked. A lockout lasts until it runs out, a recovery of the account
+  succeeds or the server restarts; a crowd of other names never pushes one out.
+- **Presence and typing.** Who is online, idle or not to be disturbed is shown
+  to every account, and who is typing to everyone who has that channel open and
+  may see it. For that, each session tells the server which channel it has
+  open, and the server holds only the latest, until the session ends.
+  Your client tells the server when nobody has touched your computer for five
+  minutes, and again when somebody does; that is all it says of what you do.
+  None of it is recorded: there is no "last seen" time and no login history.
+- **Invisible** shows you to everyone else exactly as an account that is not
+  connected, and your logins and logouts are not announced. The server still
+  knows you are connected, and what you do still shows as always: a message
+  you send, or your typing in a channel. With direct messages not held for
+  you while you are away, someone you have a conversation with can tell you
+  are connected: their message reaches you instead of being refused.
+- **Direct messages to someone who is online** pass straight through as
+  ciphertext and are not stored.
+- **GIF searches.** The server asks KLIPY on your behalf, so KLIPY sees the
+  server's address and the search words, never yours. Results are cached for
+  ten minutes, without a record of who searched.
+
+### Never on the server
+
+- **What you have read.** Your client keeps its place in each channel on your
+  own device and asks the server only for what is newer, so the server does
+  not know what you have read. There are no read receipts.
+- **Link previews.** The sender's client fetches them; the server never
+  contacts the linked site.
+- **Your direct-message history and private keys.** They stay on your device,
+  as listed under [What is stored on your own device](#what-is-stored-on-your-own-device).
+
+### The log
+
+The server prints a log for its operator, and writes it to a file only if the
+operator chooses to; by default it does not. The file is rotated by
+size (16 MB, keeping five older files, unless configured otherwise), so how
+far back it reaches depends on how busy the server is. It records:
+
+- each login, by username;
+- moderation actions, role changes and new invite codes, with who made them;
+- that an account deleted itself, without naming it;
+- each command the operator gives the server, by its name only, and its
+  outcome, never its arguments (names, addresses, invite codes);
+- errors, which can name the account ids involved, such as the two sides of
+  a direct message that could not be held.
+
+It never records message text, direct-message ciphertext, passwords or IP
+addresses. The log is not in the database and not encrypted with it: a name
+written to it before an account was deleted stays there until the file is
+rotated away. The file is made readable by the server's own user alone from the
+moment it is created, in a folder only that user may enter.
+
+
+### When things are deleted
+
+- **Your account** is yours to delete, under Settings → Profile & Settings →
+  Security, with your password. Every row the users database holds about it
+  goes: the account, profile, roles, public keys, conversation pairs, and
+  anything waiting in its mailboxes in either direction, with their files.
+  Invite codes forget that it used them. Two choices decide what happens to
+  what you wrote:
+
+  | Delete my messages | Delete my metadata | Your channel messages |
+  |---|---|---|
+  | no | no | Stay under your account's id, shown as Deleted User |
+  | no | yes | Stay with no author at all, shown as Deleted User; markers of messages you deleted earlier go, and nothing else names you either: who pinned a message, started or followed a thread, marked a forum answer, changed the rules, timed someone out, locked a channel, paused invites, or set off, pressed or was named by a reflex |
+  | yes | no | Go, with their files. In soft-delete mode a marker of each stays: your account's id, the channel and the time. A forum post or media item someone else replied under stays, with its replies, shown as Deleted User |
+  | yes | yes | Go entirely, markers included |
+
+  The device you delete from then forgets the account too: its DM vault, keys,
+  history and images, its read positions, its last channels and reminders, and a
+  remembered login. Your other
+  devices are logged out but keep what they hold until you remove it: a server
+  able to wipe a device's end-to-end history by saying so would be a server
+  able to destroy it at will. The people you wrote to keep their own copies of
+  your direct messages.
+
+  The server's owner cannot delete their account until the Owner role has
+  been moved to someone else by the operator, so a server is never left
+  without one.
+- **Someone else's account** can be deleted by anyone holding Delete Accounts
+  who outranks it. The account goes as above; its messages stay under its id.
+- **Your own forum post, media item or list item** you may delete alone only
+  while every reply or comment under it is yours. Once someone else has
+  answered, it takes the channel's Manage permission for its kind, and the
+  deletion is in the audit log. Someone assigned an item may not delete it.
+  The same holds for a docs page others have edited.
+- **A channel** takes every message in it along when it is deleted, markers
+  and files included, and a category takes all of its channels. The default
+  channel, and the category holding it, cannot be deleted.
+
+---
+
+## Your password
+
+The password never leaves your device. What the server is sent, and keeps an
+Argon2 hash of, is a credential derived from it with Argon2id, salted with a
+salt of the account's own mixed with the server's identity key. The salt is
+chosen by your client when the account is made or recovered, and the server
+tells it to a login before the password is checked; for a name nobody has, it
+answers with a salt too, so the answer does not say whether an account exists.
+
+Because the server's key is in it, what one server is sent logs in nowhere
+else, not even to an account with the same name and password on another
+server, and a server that has it still has to pay an Argon2 for every guess at
+the password behind it.
+
+**What a new password has to be.** At least 8 characters, an upper-case and a
+lower-case letter, a digit, a character that is neither (a space counts), not
+the username inside it, and not a commonly used password, however it is
+dressed up: capitals, digits and symbols around a common word, letters written
+as digits ("P@ssw0rd"), rows of keys and passwords of few different characters
+all count as common. The app holds every new password to this, at
+registration, in the settings, for a new owner's first password and in both
+kinds of recovery, and tells you after signing in when an older password falls
+short. Only the app can: the server never sees the password, only the
+credential made from it, so it cannot tell how long or varied it was. A
+modified app could skip the rules, which weakens only its own user's account.
+
+**Actions that ask for your password again** (a new password, new backup
+codes, setting or removing your Apoptosis Code, a recovery key, deleting the
+account) are limited to 6 per 10 minutes per account (PASSWORD_OP_RATE_LIMIT),
+correct passwords included, and hash on a slot of their own, so one account
+cannot keep the server busy enough to hold up everyone else's sign-in.
+
+**Staying logged in.** A login is handed a resume token: 48 random bytes that
+log the device back in once, without the password, after a dropped connection
+or at the next start when the login is remembered. The device keeps the token
+instead of the credential, so it holds nothing that is worth the password.
+Each use hands out the next token, and once that one is used every token
+before it is used up. A used-up token presented again ends the device's whole
+chain of tokens and every session it opened: either the device or someone
+holding a copy used it, and the server cannot tell which. The server keeps
+only digests of the tokens. Changing the password ends every other device's
+chain; a recovery, a kick, a ban or deleting the account ends all of them.
+Disconnecting a login that is not remembered ends its chain on the server
+too, so a token copied from that device is worth nothing afterwards. A
+device is asked for the password again after 30 days unused (RESUME_DAYS) and
+90 days after it was last typed in any case.
+
+## Apoptosis Codes
+
+Apoptosis Codes protect against theft, robbery and coercion: someone who takes
+your device, or forces you to sign in, gets an empty account instead of your
+history. They are never meant to defeat a lawful seizure, a preservation order
+or an investigation. Destroying data once you know of one is a crime in most
+countries, and nothing here is offered for that.
+
+**Every account has one.** A new account gets a random 16-character code at
+registration, shown once, and an older account gets one at its next sign-in.
+You can replace it with a code of your own, or a new random one, at any time
+under Settings → Privacy. Choosing your own is recommended, because a code
+you made up is easier to type from memory under pressure. It can't be your
+password or close to it. Like the password, the code never leaves your device.
+The server is sent a credential derived from it in the same way, and keeps only
+an Argon2 hash of that.
+
+**They do nothing until the operator arms them** in the server's settings.
+That setting is read once at start, so arming or
+disarming them takes a restart and can never be done from a client, not even
+the owner's. While codes are off, a code is a wrong password like any other.
+The register screen says whether codes are armed before anyone joins, and so
+does About this server in the server menu. The owner sees the same under
+Server Settings → Security.
+
+**Typed in place of your password while armed**, your code:
+
+- ends your other sessions;
+- deletes for good what you wrote in channels, and your files, whatever the
+  server's delete setting otherwise keeps;
+- deletes your direct-message keys and the messages waiting for you, your
+  remembered sign-ins and your blocks, and resets your profile (display name,
+  bio, status and pictures);
+- takes your name out of the audit log's entries;
+- erases this device's copy: the sealed local store and everything in it
+  (your direct-message history among it), cached files and pictures, your
+  settings and the remembered sign-in.
+
+Then you are signed in to the now-empty account, as after any sign-in. Someone
+watching the screen sees an ordinary sign-in. The server does the same
+password-hashing work for every sign-in, whichever of the two matched or
+neither, and its answer has the same shape either way. It answers before it
+erases, so the erase does not show in how long the sign-in takes either;
+other members' apps reload the channels you wrote in at a random moment a
+few seconds later. Should the erase fail, the sign-in is withdrawn and the
+code stays armed for the next one. After that, the code
+is only a second password for the empty account, and it erases nothing more:
+get a new code under Privacy if you want one again. Your account id, backup
+codes and recovery phrase stay, so you can still recover the account. An
+owner stays the owner.
+
+**What no code can reach:**
+
+- copies other people hold: direct messages already delivered to their devices,
+  their caches, files they saved and screenshots;
+- backups of the server made before;
+- other devices of yours. Each one erases its own copy the next time it signs
+  in, because the server tells it the account was erased.
+
+**Your device takes the server's word that the account was erased.** It
+erases its copy when the server says the account was erased since it last
+looked, or when its own sign-in with the code is answered that way. A hostile
+server could say so falsely and make the device erase its copy of that
+server's account, your direct-message history with its members included. It
+can't reach what the device keeps for other servers, and a resumed sign-in
+never erases anything on the server's word about that sign-in.
+
+Rows deleted from the database can linger in its files until they are
+overwritten. What people write is sealed there under the server's data key
+(see What the server keeps), so those leftovers can't be read without it.
+
+### Second Apoptosis, for the operator
+
+The operator has a code of their own, for when the server itself is taken.
+Typed at the server, it destroys the server's key and its identity, wipes
+them from memory and stops the server: from then on nothing it stored can
+be read on that machine again. Only an operator who kept a copy of the key
+elsewhere, and its passphrase, could still open a backup. It is for theft and
+coercion, like every Apoptosis Code. It does not
+reach your devices: what they hold, your direct messages among it, stays
+there until you remove it. The next time you connect, the server is a new
+one (see "Server identity and trust").
+
+## Server identity and trust
+
+Each server has a long-term Ed25519 identity key and signs a client-supplied
+nonce during the handshake, so the connection cannot be silently
+man-in-the-middled by someone who does not hold that key. The signature, the
+key and the server's name come inside the encrypted connection, and the
+client sends nothing but the question for them until it has checked them.
+
+Every login credential is bound to that key. **A server whose identity key is
+replaced cannot check any password made under the old one**: its users get
+back in with a backup code or their recovery phrase, which set a new password
+under the new key.
+
+**The identity key is sealed like the data.** It is kept encrypted under the
+same passphrase as everything the server stores, and in locked memory while
+the server runs, so a copy of the server's disk or settings does not give it
+away. Second Apoptosis destroys it.
+
+**A new identity is a new server to every device.** There is no rotation:
+with its identity lost or replaced, the server makes a new identity at
+its next start, every device warns that the server changed, and every
+password stops working until its holder recovers with a backup code or the
+recovery phrase. An operator who has to do this should tell their users some
+other way than SynapSYS first, with the new fingerprint, so they know the warning is expected.
+
+Trust is **trust-on-first-use**: the first time you connect, the client shows
+the server's fingerprint and asks you to confirm it. It is pinned from then on,
+and the client refuses to connect and warns loudly if it ever changes. Compare
+that fingerprint out-of-band with the operator the first time if you can.
+
+---
+
+## Known limitations
+
+These are real and currently unaddressed. They are listed because you should
+be able to make an informed decision, not because they are acceptable forever.
+
+**Someone who can write to the database can still change what is not sealed.**
+Sealing keeps the words unreadable and stops them being moved or forged, but
+it does not cover ids, times, authors, channels or permissions, which the
+database has to read. With write access but no key, someone could delete
+things, put back an older version of a document (with its older words), move
+a whole document to another channel, or reorder the entries of one list
+inside a single document (a rule's or a list item's history). Keep the
+database where only the server can write to it.
+
+**DM identities are pinned, but first contact is unverified.** The client
+remembers each peer's DM identity key the first time it sees it and refuses
+to agree a new session key if it ever changes without you approving the change —
+the same trust-on-first-use rule it applies to the server's own identity. A server that substitutes a key after you have talked to someone is
+caught.
+
+What pinning cannot catch is a substitution present from the very first
+exchange — there is nothing to compare the first key against. Every conversation
+therefore has a **safety number**, reachable from the conversation's context
+menu. Read it to the other person over something the server does not control; if
+you both see the same number, no key was substituted, and you can mark the
+conversation verified. Verified conversations show a tick in the list, and
+accepting a key change clears it.
+
+**Channel messages are readable by the operator.** Covered above. This is a
+design property, not a bug, but it is easy to assume otherwise.
+
+**One password guards two things.** What unwraps your local master key is
+derived from your password separately from what is sent to the server, so the
+server never holds the value that opens your device files. But it is still the
+one password: somebody who learns it and has your device files has everything.
+
+**The local master key never changes.** A password change or a recovery
+rewraps it, so they do not help against someone who copied your vault once and
+learns an old password, or an old backup code, later. If you think that has
+happened, start again from the seed phrase, which replaces everything.
+
+**Seed-phrase recovery destroys your direct messages.** By design — see above.
+It is documented here rather than under a heading that implies it will be fixed,
+because it will not be.
+
+**Regenerating backup codes only rewraps this device.** The vault lives on the
+device you were logged in on when you generated them, so the new codes can only
+restore direct messages there. On any other device a recovery still starts from
+an empty vault - there is no cross-device sync of DM history.
+
+**Usernames are only encrypted at rest.** The server decrypts them to use them,
+sends every account's name to every other account, and writes names to its log
+at login. The encryption is for the database's copies, not a way to be
+anonymous on a server.
+
+**A password reset by the operator trusts the old password.** It makes an
+account choose a new password at its next login, which takes the old one. If
+the old password is what was stolen, whoever stole it chooses the new one:
+reset such an account by recovery instead, or delete and recreate it.
+
+**Many addresses can still crowd out logins.** Each address may open only so
+many connections, so fast, and try only so many passwords, and every password
+check waits its turn. Someone with hundreds of addresses can still keep those
+turns busy for a while, making logins slow or busy; logged-in members and
+remembered logins, which check no password, are not held up.
+
+**A signed prekey's signature carries no domain tag.** The identity key signs
+the raw prekey. It signs nothing else, so this is a matter of hygiene rather
+than a hole, and changing it needs a new protocol version.
+
+**A docs page's files are freed only with the page.** The server cannot tell
+which files an older version of a page used without reading it, so they stay,
+counted against their uploader, until the page is deleted.
+
+**Search sees a bounded part of each message.** The server indexes at most 200
+different words and 20 mentions of a message, takes at most 5,000 words it has
+never seen from one author a day, and stops adding new words once it knows two
+million; a search with no words looks through the newest 400,000 messages. Past those, older or longer content is not found by search, though
+it is still there.
+
+**Metadata is not protected.** Encryption hides what is said, not who says it
+to whom. The server knows every account, who has a direct conversation with
+whom, when each message is sent and how large it is, who is online, and who
+holds which role. Presence and roles are visible to every other account as
+well. What is kept, for how long and why is listed in full under
+[What the server keeps](#what-the-server-keeps).
+
+---
+
+## Out of scope
+
+- A compromised or malicious **device**. If someone controls your machine, they
+  have your keys.
+- A **malicious server operator reading channel messages** — that is documented
+  behaviour, not a vulnerability.
+- Denial of service through resource exhaustion by an authenticated user on an
+  instance you control. Report it anyway if it is trivial to trigger.
+- Anything requiring physical access to the server host.

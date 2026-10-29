@@ -23,6 +23,9 @@
 #include <QJsonObject>
 #include <QSettings>
 #include <QCoreApplication>
+#include <QFutureWatcher>
+#include <QThreadPool>
+#include <QtConcurrent/QtConcurrentRun>
 
 #include <sodium.h>
 
@@ -47,6 +50,20 @@ namespace {
         bytes.detach();
         sodium_memzero(bytes.data(), static_cast<size_t>(bytes.size()));
         bytes.clear();
+    }
+
+    /**
+     * @brief Where the credential store is worked off the UI thread.
+     *
+     * One thread, so what is queued runs in the order it was: a token
+     * refresh and the removal that follows a sign-out cannot swap. Whoever
+     * reads or removes waits for it first (see loadRememberedLogin()).
+     */
+    QThreadPool& credentialPool() {
+        static QThreadPool pool;
+        static const bool once = [] { pool.setMaxThreadCount(1); return true; }();
+        Q_UNUSED(once);
+        return pool;
     }
 
     QByteArray packRememberedLogin(const QString& resumeToken, const QByteArray& deviceKey, const QString& accountId) {
@@ -205,6 +222,12 @@ void AuthController::clearPendingSecrets() {
 }
 
 AuthController::RememberedLogin AuthController::loadRememberedLogin() {
+    // A refresh still being stored is not read past, nor removed under.
+    credentialPool().waitForDone();
+    return readRememberedLogin();
+}
+
+AuthController::RememberedLogin AuthController::readRememberedLogin() {
     RememberedLogin out;
     QByteArray packed;
     if (!utils::CredentialStore::load(QLatin1String(kRememberedLoginKey), packed)) return out;
@@ -442,21 +465,35 @@ void AuthController::refreshRememberedToken() {
     const QString token = socketManager_->sessionResumeToken();
     if (!synapsys::auth::isResumeToken(token)) return;
 
-    RememberedLogin remembered = loadRememberedLogin();
-    if (remembered.token.isEmpty()) return;
+    // Off the UI thread: the store is a string of calls to the system's secret
+    // service, and a locked keyring waits for the user, in the middle of the
+    // login's frames. The answer comes back here; if this is gone by then the
+    // watcher, its child, goes with it.
+    auto* watcher = new QFutureWatcher<int>(this);
+    connect(watcher, &QFutureWatcher<int>::finished, this, [this, watcher] {
+        const int result = watcher->future().result();
+        watcher->deleteLater();
 
-    QByteArray packed = packRememberedLogin(token, remembered.deviceKey, remembered.accountId);
-    wipeBytes(remembered.deviceKey);
-    const bool stored = utils::CredentialStore::store(QLatin1String(kRememberedLoginKey), packed,
-                                                      QStringLiteral("SynapSYS remembered login"));
-    wipeBytes(packed);
+        // The one saved is used up once this one is: kept, it would only end the
+        // chain at the next start, as a token used again.
+        if (result < 0) {
+            qWarning() << "Could not save the remembered login's next token; not remembering it.";
+            clearRememberedCredentials();
+        }
+    });
 
-    // The one saved is used up once this one is: kept, it would only end the
-    // chain at the next start, as a token used again.
-    if (!stored) {
-        qWarning() << "Could not save the remembered login's next token; not remembering it.";
-        clearRememberedCredentials();
-    }
+    // 0 nothing to refresh, 1 stored, -1 could not be.
+    watcher->setFuture(QtConcurrent::run(&credentialPool(), [token] {
+        RememberedLogin remembered = readRememberedLogin();
+        if (remembered.token.isEmpty()) return 0;
+
+        QByteArray packed = packRememberedLogin(token, remembered.deviceKey, remembered.accountId);
+        wipeBytes(remembered.deviceKey);
+        const bool stored = utils::CredentialStore::store(QLatin1String(kRememberedLoginKey), packed,
+                                                          QStringLiteral("SynapSYS remembered login"));
+        wipeBytes(packed);
+        return stored ? 1 : -1;
+    }));
 }
 
 void AuthController::clearRememberedCredentials() {

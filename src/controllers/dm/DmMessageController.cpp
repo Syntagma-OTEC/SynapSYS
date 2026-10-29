@@ -507,15 +507,39 @@ void DmMessageController::onControl(const QString& fromUserId, DmControl::Kind k
         return;
     }
 
+    const bool keep = step.askKeep;
+    const QString accountId = session_->dmAccountId();
+
+    // One question at a time per person: a request that comes while one is
+    // queued, open or held is not recorded or asked again.
+    if (historyAsked_.contains(historyKey(accountId, fromUserId))) {
+        qInfo() << "DM history request from" << fromUserId << "while one is still being asked; dropped";
+        return;
+    }
+
+    // Turned down a moment ago: answered the same way, without a question
+    // and without another line in the conversation.
+    const auto declined = historyDeclined_.constFind(historyKey(accountId, fromUserId, Mode::modeName(keep)));
+    if (declined != historyDeclined_.constEnd() && !declined->hasExpired(kDeclinedAskedAgainMs)) {
+        Mode::Step quiet;
+        quiet.send = keep ? DmControl::Kind::DeclinedOn : DmControl::Kind::DeclinedOff;
+        applyStep(fromUserId, quiet);
+        return;
+    }
+
     recordEvent(fromUserId, step.event, false, false);
+    historyAsked_.insert(historyKey(accountId, fromUserId));
 
     // Asked after this returns: the prompt runs its own event loop, and more
     // of this conversation may arrive while it is open.
-    const bool keep = step.askKeep;
     QPointer<DmMessageController> self(this);
     QTimer::singleShot(0, this, [self, fromUserId, keep] {
         if (self) self->askHistoryQuestion(fromUserId, keep);
     });
+}
+
+QString DmMessageController::historyKey(const QString& accountId, const QString& peerUserId, const QString& mode) {
+    return accountId + QLatin1Char('|') + peerUserId + QLatin1Char('|') + mode;
 }
 
 void DmMessageController::askHistoryQuestion(const QString& peerUserId, bool keep) {
@@ -534,7 +558,10 @@ void DmMessageController::askHistoryQuestion(const QString& peerUserId, bool kee
         AppLockController::whenUnlocked(this, [self, peerUserId] {
             if (!self) return;
             const auto held = self->heldQuestions_.take(peerUserId);
-            if (held.accountId.isEmpty() || held.accountId != self->session_->dmAccountId()) return;
+            if (held.accountId.isEmpty() || held.accountId != self->session_->dmAccountId()) {
+                self->historyAsked_.remove(historyKey(held.accountId, peerUserId));
+                return;
+            }
             self->askHistoryQuestion(peerUserId, held.keep);
         });
     };
@@ -557,6 +584,10 @@ void DmMessageController::askHistoryQuestion(const QString& peerUserId, bool kee
         hold();
         return;
     }
+
+    // Answered: the next request from this person is a new question, unless this was a no.
+    historyAsked_.remove(historyKey(accountId, peerUserId));
+    if (!yes) historyDeclined_[historyKey(accountId, peerUserId, Mode::modeName(keep))].start();
 
     DmSessionStore::Session now;
     try { now = DmSessionStore::load(session_->dmAccountId(), peerUserId, session_->dmMasterKey()); }
@@ -586,7 +617,7 @@ void DmMessageController::onDmMessageReceived(
         // of that should survive a message that turned out to be forged.
         crypto::DmRatchet::consumeSkipped(dmSession.ratchet, header);
 
-        const std::optional<DmEnvelope::Opened> opened = DmEnvelope::open(plaintext);
+        std::optional<DmEnvelope::Opened> opened = DmEnvelope::open(plaintext);
         sodium_memzero(plaintext.data(), static_cast<size_t>(plaintext.size()) * sizeof(QChar));
         if (!opened) {
             // The ratchet step was real and is kept; the message, which says
@@ -628,6 +659,15 @@ void DmMessageController::onDmMessageReceived(
                 DmSessionStore::storeLater(session_->dmAccountId(), fromUserId, session_->dmMasterKey(), dmSession);
                 QJsonObject signal;
                 if (DmControl::parseCall(plaintext, signal)) emit callSignalReceived(fromUserId, signal, timestampMs);
+
+                // A ring carries the call's key: both copies of its text are
+                // overwritten, the second once it is the only holder.
+                for (QString* text : { &plaintext, &opened->body }) {
+                    if (text->isEmpty()) continue;
+                    text->detach();
+                    sodium_memzero(text->data(), static_cast<size_t>(text->size()) * sizeof(QChar));
+                    text->clear();
+                }
                 return;
             }
 

@@ -86,6 +86,17 @@ ForcePasswordPage::ForcePasswordPage(const QString& userId, synapsys::network::S
         if (!pending_) emit abandoned();
     });
 
+    // A change whose connection ended gets no answer: the page is let go
+    // again, or it would sit there with both buttons dead.
+    connect(&socketManager_, &synapsys::network::SocketManager::connectionEnded, this, [this] {
+        if (!pending_) return;
+        pending_ = false;
+        pendingNewHash_.clear();
+        submit_->setEnabled(true);
+        disconnect_->setEnabled(true);
+        status_->setText(tr("label.connectionEnded"));
+    });
+
     retranslate();
 }
 
@@ -129,6 +140,9 @@ void ForcePasswordPage::submit() {
     status_->setText(tr("label.submitting"));
 
     socketManager_.credentialsFor({ current, next }, this, [this, oldSecret, newSecret](const QStringList& hashes) {
+        // The connection ended while the worker was at it: nothing to send on.
+        if (!pending_) return;
+
         if (hashes.size() != 2 || hashes.at(0).isEmpty() || hashes.at(1).isEmpty()) {
             pending_ = false;
             submit_->setEnabled(true);

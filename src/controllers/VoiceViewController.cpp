@@ -96,10 +96,12 @@ void VoiceViewController::connectSignals() {
             for (VoiceFace& f : faces) f.picture = voicepaint::face(f, 20, 1.0);
             return faces;
         });
+    if (auto* delegate = dynamic_cast<ChannelItemDelegate*>(channelTree_->itemDelegate()))
+        delegate->setCallCount([this](quint64 channelId) { return int(voice_->members(channelId).size()); });
 
-    connect(voice_, &VoiceController::callsChanged, this, [this] {
+    connect(voice_, &VoiceController::callsChanged, this, [this](quint64 channelId) {
         refreshRooms();
-        refreshList();
+        refreshList(channelId);
     });
     // Who talks changes often: only the rings are drawn again, so a drag in the rooms goes on.
     connect(voice_, &VoiceController::speakingChanged, this, [this] {
@@ -119,7 +121,9 @@ void VoiceViewController::connectSignals() {
     connect(session_, &session::ClientSession::currentChannelChanged, this, &VoiceViewController::refreshRooms);
     connect(members_, &UsersTreeModel::membersChanged, this, [this] {
         refreshRooms();
-        refreshList();
+
+        // Names and pictures change what is drawn, not how tall a row is.
+        if (channelTree_) channelTree_->viewport()->update();
     });
 
     connect(voice_, &VoiceController::roomsChanged, this, [this](quint64 channelId) {
@@ -351,10 +355,22 @@ void VoiceViewController::showRoomMenu(quint64 roomId, const QPoint& globalPos) 
     if (!menu.actions().isEmpty()) menu.exec(globalPos);
 }
 
-void VoiceViewController::refreshList() {
+void VoiceViewController::refreshList(quint64 channelId) {
     if (!channelTree_) return;
-    // Taller or shorter rows: laid out again, not only painted.
-    channelTree_->doItemsLayout();
+
+    // A row is taller with anyone in its call and not otherwise: laid out again only when a channel crossed that line.
+    bool relayout = channelId == 0;
+    if (channelId == 0) {
+        tall_.clear();
+    } else {
+        const bool anyone = !voice_->members(channelId).isEmpty();
+        if (anyone != tall_.contains(channelId)) {
+            relayout = true;
+            if (anyone) tall_.insert(channelId);
+            else tall_.remove(channelId);
+        }
+    }
+    if (relayout) channelTree_->doItemsLayout();
     channelTree_->viewport()->update();
 }
 

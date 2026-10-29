@@ -32,6 +32,14 @@ namespace synapsys::voice {
         bool noiseSuppression = true;
         bool autoGain = true;
         bool hardwareVideo = true;        ///< Camera and screen through the graphics card's encoder when there is one.
+
+        bool operator==(const VoiceOptions& o) const {
+            return inputDevice == o.inputDevice && outputDevice == o.outputDevice && inputGain == o.inputGain
+                && voiceActivity == o.voiceActivity && activityThresholdDb == o.activityThresholdDb
+                && echoCancellation == o.echoCancellation && noiseSuppression == o.noiseSuppression
+                && autoGain == o.autoGain && hardwareVideo == o.hardwareVideo;
+        }
+        bool operator!=(const VoiceOptions& o) const { return !(*this == o); }
     };
 
     /**

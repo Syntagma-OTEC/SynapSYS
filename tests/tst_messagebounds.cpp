@@ -48,6 +48,26 @@ private slots:
         QCOMPARE(m.reactions().at(1).users, (QVector<quint64>{ 7 }));
     }
 
+    void namesAreShownAsOneLineAndCapped() {
+        // A server's own words for who wrote, and which command: no line breaks, no bidi marks, no length.
+        const QString messy = QStringLiteral("ali\nce\u202Eevil") + QString(500, QLatin1Char('x'));
+        const Message m = Message::fromJsonObject(QJsonObject{
+            {"id", "1"}, {"userId", QString::number(Message::kReflexAuthorId)}, {"username", messy}, {"content", "x"},
+            {"reflex", QJsonObject{ {"id", "5"}, {"name", messy} }},
+            {"invocation", QJsonObject{ {"userId", "9"}, {"kind", "command"}, {"name", messy} }} });
+
+        for (const QString& name : { m.username(), m.personaName(), m.invocationName() }) {
+            QVERIFY(!name.contains(QLatin1Char('\n')));
+            QVERIFY(!name.contains(QChar(0x202E)));
+            QVERIFY(name.size() <= 100);
+            QVERIFY(name.startsWith(QLatin1String("ali ce")) || name.startsWith(QLatin1String("alice")));
+        }
+
+        Message own;
+        own.setReflex(QStringLiteral("5"), messy, QString());
+        QVERIFY(own.personaName().size() <= 100);
+    }
+
     void aReflexCardKeepsItsState() {
         // How a reflex's post with buttons was decided comes with it, and is kept.
         const QJsonObject decided{ {"decided", QJsonObject{ {"by", "5"} }} };

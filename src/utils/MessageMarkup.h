@@ -125,6 +125,16 @@ namespace synapsys::utils::MessageMarkup {
     inline constexpr int kFileNameMax = 128;
 
     /**
+     * @brief Most images, and most files, a message is taken to carry.
+     *
+     * What the composer lets one message hold (a video counts twice, for its
+     * poster). Receivers act on no more than this many of each, however many
+     * tokens a crafted message strings together; the rest are not shown or
+     * fetched, and are left out of the body as the others are.
+     */
+    inline constexpr int kMaxPerMessage = 10;
+
+    /**
      * @struct LinkPreview
      * @brief The card a message shows for a link, as its sender's client fetched it.
      *
@@ -193,14 +203,14 @@ namespace synapsys::utils::MessageMarkup {
     /**
      * @brief The images a message carries.
      * @param text The message text, markup included.
-     * @return The images, in order; tokens that do not parse are left out.
+     * @return The images, in order; tokens that do not parse, or come after kMaxPerMessage, are left out.
      */
     QVector<Attachment> attachments(const QString& text);
 
     /**
      * @brief The files and videos a message carries.
      * @param text The message text, markup included.
-     * @return Them, in order; tokens that do not parse are left out.
+     * @return Them, in order; tokens that do not parse, or come after kMaxPerMessage, are left out.
      */
     QVector<FileAttachment> files(const QString& text);
 

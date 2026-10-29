@@ -669,6 +669,26 @@ private:
     /** @brief Reply parents supplied from outside the loaded page, by id. */
     QHash<QString, Message> referenced_;
 
+    /**
+     * @brief What a reply's strip says of its parent, kept per parent id.
+     *
+     * The excerpt takes a document and a markdown parse of the parent's whole
+     * text, and the strip is painted again at every scroll step and mouse
+     * move. Valid while the parent's words, the names they mention and the
+     * language are the ones it was made from, so an edit or a rename redoes it.
+     */
+    struct Excerpt {
+        bool    made = false;     ///< Whether text was worked out.
+        QString source;           ///< The words it was made from.
+        quint64 generation = 0;   ///< textGeneration() it was made at.
+        QString language;         ///< The locale it was made in.
+        QString text;             ///< The excerpt.
+    };
+    mutable QHash<QString, Excerpt> excerpts_;
+
+    /** @brief Most excerpts kept: a list holds a few thousand rows, and only the replies' parents are among them. */
+    static constexpr int kMaxCachedExcerpts = 1000;
+
     /** @brief Reply parents known not to exist any more. */
     QSet<QString> missingRefs_;
 

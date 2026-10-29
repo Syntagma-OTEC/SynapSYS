@@ -41,6 +41,9 @@ namespace synapsys::network {
         /** @brief Most of a page that is read, enough for its head. */
         static constexpr qint64 kMaxPageBytes = 768 * 1024;
 
+        /** @brief How much of a page is read for its tags: what a head needs, not what an attacker sends. */
+        static constexpr qsizetype kMaxParseBytes = 64 * 1024;
+
         /** @brief Largest picture taken. */
         static constexpr qint64 kMaxImageBytes = 5 * 1024 * 1024;
 
@@ -90,7 +93,7 @@ namespace synapsys::network {
 
         /**
          * @brief Reads the preview out of a page's HTML.
-         * @param html The page, or the start of it.
+         * @param html The page, or the start of it; only the first kMaxParseBytes, up to its head's end, are read.
          * @param pageUrl Where it came from, for the site's host and relative image links.
          * @param imageUrl Receives the picture's https address, empty for none.
          * @return The preview, without an image id.

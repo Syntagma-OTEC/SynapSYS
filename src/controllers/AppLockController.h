@@ -46,6 +46,9 @@ namespace synapsys::controller {
         static AppLockGate& instance();
 
     signals:
+        /** @brief The lock is up over a session: whatever shows on top of the window must not. */
+        void locked();
+
         /** @brief The lock page is gone; asked again from the event loop, not from inside its teardown. */
         void unlocked();
     };

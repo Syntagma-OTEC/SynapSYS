@@ -228,6 +228,12 @@ private:
      * @return It, or one with an empty token when there is none of this version.
      */
     static RememberedLogin loadRememberedLogin();
+
+    /**
+     * @brief loadRememberedLogin() without waiting for the credential jobs; for those jobs themselves.
+     * @return It, or one with an empty token when there is none of this version.
+     */
+    static RememberedLogin readRememberedLogin();
     /**
      * @brief The wait from confirming a registration or a login until it is through; made on first use.
      *

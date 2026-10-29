@@ -15,6 +15,7 @@
 #include <QRegularExpression>
 #include <QAbstractItemModel>
 #include <QComboBox>
+#include <QCollator>
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QEvent>
@@ -321,26 +322,39 @@ AuditLogSection::AuditLogSection(QAbstractItemModel* members, QWidget* parent)
     });
 
     // Members joining, leaving or renamed: the list of who did it is filled
-    // again once for all of a burst; a new picture changes nothing in it.
+    // again once for all of a burst, and only while this section is on
+    // screen, else when it next is. A presence change, a new picture or a role
+    // changes nothing in it.
     if (members_) {
         auto* refill = new QTimer(this);
         refill->setSingleShot(true);
         refill->setInterval(0);
         connect(refill, &QTimer::timeout, this, &AuditLogSection::fillActors);
-        const auto later = [refill] { refill->start(); };
+        const auto later = [this, refill] {
+            actorsStale_ = true;
+            if (isVisible()) refill->start();
+        };
         connect(members_, &QAbstractItemModel::modelReset, refill, later);
         connect(members_, &QAbstractItemModel::rowsInserted, refill, later);
         connect(members_, &QAbstractItemModel::rowsRemoved, refill, later);
         connect(members_, &QAbstractItemModel::dataChanged, refill,
-                [refill](const QModelIndex&, const QModelIndex&, const QList<int>& roles) {
-            if (roles.size() == 1 && roles.first() == AdminUserModel::AvatarRole) return;
-            refill->start();
+                [this, later](const QModelIndex& first, const QModelIndex& last) {
+            // Only a member whose shown name is not the one in the filter.
+            for (int r = first.row(); r <= last.row(); ++r) {
+                const QModelIndex i = members_->index(r, 0);
+                const qint64 id = i.data(AdminUserModel::UserIdRole).toLongLong();
+                if (clean(i.data(Qt::DisplayRole).toString()) != actorNames_.value(id)) {
+                    later();
+                    return;
+                }
+            }
         });
     }
 }
 
 void AuditLogSection::showEvent(QShowEvent* event) {
     QWidget::showEvent(event);
+    if (actorsStale_) fillActors();
     if (!loaded_) reload();
 }
 
@@ -576,27 +590,36 @@ void AuditLogSection::updateStatus() {
 }
 
 void AuditLogSection::fillActors() {
+    actorsStale_ = false;
+    actorNames_.clear();
+
     const QString chosen = actor_->currentData().toString();
-    QList<QPair<QString, QString>> people;
+
+    // Sorted for the user's language, by a key made once per name rather than a comparison of two each time.
+    struct Person { QCollatorSortKey key; QString name; QString id; };
+    QList<Person> people;
+    const QCollator collator;
 
     if (members_) {
-        for (int r = 0; r < members_->rowCount(); ++r) {
+        const int rows = members_->rowCount();
+        people.reserve(rows);
+        actorNames_.reserve(rows);
+        for (int r = 0; r < rows; ++r) {
             const QModelIndex i = members_->index(r, 0);
-            const QString id = QString::number(i.data(AdminUserModel::UserIdRole).toLongLong());
+            const qint64 userId = i.data(AdminUserModel::UserIdRole).toLongLong();
             const QString name = clean(i.data(Qt::DisplayRole).toString());
-            if (!name.isEmpty() && id != QStringLiteral("0")) people.append({ name, id });
+            actorNames_.insert(userId, name);
+            if (!name.isEmpty() && userId != 0) people.append({ collator.sortKey(name), name, QString::number(userId) });
         }
     }
-    std::sort(people.begin(), people.end(), [](const auto& a, const auto& b) {
-        return QString::localeAwareCompare(a.first, b.first) < 0;
-    });
+    std::sort(people.begin(), people.end(), [](const Person& a, const Person& b) { return a.key.compare(b.key) < 0; });
 
     // Rebuilt without asking for the log again: the choice stays what it was.
     const QSignalBlocker block(actor_);
     actor_->clear();
     actor_->addItem(tr("label.auditAnyone"), QString());
     actor_->addItem(tr("label.auditConsole"), kConsoleId);
-    for (const auto& [name, id] : people) actor_->addItem(name, id);
+    for (const Person& person : std::as_const(people)) actor_->addItem(person.name, person.id);
     const int index = actor_->findData(chosen);
     actor_->setCurrentIndex(index >= 0 ? index : 0);
 }

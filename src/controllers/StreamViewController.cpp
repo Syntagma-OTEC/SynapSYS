@@ -403,7 +403,7 @@ void StreamViewController::refreshSide(const QVector<CallMember>& members, quint
             const QString what = !m.title.isEmpty() ? m.title
                                : p.you ? (m.screen ? text("label.streamYourScreen") : text("label.streamYourCamera"))
                                : (m.screen ? text("label.streamScreen") : text("label.streamCamera"));
-            p.detail = text("label.streamWatchingCount").arg(what).arg(others);
+            p.detail = text("label.streamWatchingCount").arg(what, QString::number(others));
             live.append(p);
         } else if (m.voice) {
             inVoice.append(p);
@@ -612,6 +612,9 @@ void StreamViewController::refreshWindows() {
 }
 
 void StreamViewController::applyStreamSound() {
+    // A DM call's stream sound is DmCallController's: one owner per kind of call.
+    if (voice_->dmPeer() != 0) return;
+
     // Wherever this device looks: the call's sound goes on while another channel is open, as its voices do.
     QHash<quint64, double> gains;
     if (voice_->phase() == VoiceController::Phase::In) {

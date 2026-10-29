@@ -12,6 +12,7 @@
 #include <QTimer>
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <deque>
@@ -119,6 +120,17 @@ namespace {
     /** @brief What a call's key is long. */
     constexpr int kKeyBytes = 32;
 
+    /**
+     * @brief The largest remote picture taken in: the senders here never exceed 1920 x 1080, so anything beyond
+     * 4K is hostile, and a frame costs 4 bytes a pixel to copy. After kOversizedFrames such frames the picture is let go.
+     */
+    constexpr int kMaxFrameSide = 4096;
+    constexpr qint64 kMaxFramePixels = qint64(3840) * 2160;
+    constexpr int kOversizedFrames = 5;
+
+    /** @brief How often finish() looks again for the SDK's threads to be done. */
+    constexpr int kFinishPollMs = 50;
+
     /** @brief How often the round trip is measured. */
     constexpr int kRoundTripEveryMs = 3000;
 
@@ -152,6 +164,12 @@ namespace {
 
     std::vector<std::uint8_t> bytesOf(const QByteArray& a) {
         return std::vector<std::uint8_t>(a.begin(), a.end());
+    }
+
+    /** @brief Zeroes @p bytes in a way the compiler may not leave out. */
+    void wipe(std::vector<std::uint8_t>& bytes) {
+        volatile std::uint8_t* p = bytes.data();
+        for (std::size_t i = 0; i < bytes.size(); ++i) p[i] = 0;
     }
 
     /** @brief The SDK is set up once for the process, while any engine lives, and taken down after the last. */
@@ -399,7 +417,7 @@ void LiveKitEngine::setKey(const QByteArray& key, int index) {
     // an empty request), so every track encrypts with index 0: each key replaces the one there.
     // A change of key may cost the others a moment of sound until theirs arrives too.
     livekit::Room* room = room_.get();
-    sdk_.start([room, bytes = bytesOf(key)] {
+    sdk_.start([room, bytes = bytesOf(key)]() mutable {
         try {
             const auto manager = room->e2eeManager().lock();
             const auto provider = manager ? manager->keyProvider().lock() : nullptr;
@@ -407,6 +425,9 @@ void LiveKitEngine::setKey(const QByteArray& key, int index) {
         } catch (const std::exception& e) {
             qWarning() << "Voice: setting the call's key failed:" << e.what();
         }
+
+        // This copy of the key goes no further than the SDK's own.
+        wipe(bytes);
     });
 
     if (!keyed_) {
@@ -514,7 +535,7 @@ void LiveKitEngine::applySubscription(const QString& sid) {
     if (!it->audio) {
         // A picture: only as wanted, at the size wanted; LiveKit sends the layer closest to it.
         const VideoWant* wanted = member ? wantFor(*it) : nullptr;
-        const bool want = wanted != nullptr;
+        const bool want = wanted != nullptr && !it->oversized;
         const livekit::VideoQuality quality = !wanted ? livekit::VideoQuality::LOW
             : wanted->size == VideoSize::Full ? livekit::VideoQuality::HIGH
             : wanted->size == VideoSize::Medium ? livekit::VideoQuality::MEDIUM : livekit::VideoQuality::LOW;
@@ -590,15 +611,34 @@ void LiveKitEngine::startReader(const QString& sid, quint64 userId, VideoKind ki
     options.capacity = 2;
     options.format = livekit::VideoBufferType::RGBA;
     VideoFrames* store = &frames();
+    auto oversized = std::make_shared<std::atomic<int>>(0);
     readers_.insert(sid, std::make_shared<VideoReader>(livekit::VideoStream::fromTrack(track, options),
-        [store, userId, kind](const livekit::VideoFrameEvent& ev) {
+        [this, store, userId, kind, sid, oversized](const livekit::VideoFrameEvent& ev) {
             const livekit::VideoFrame& f = ev.frame;
-            if (f.width() <= 0 || f.height() <= 0 || f.width() > 8192 || f.height() > 8192) return;
+            if (f.width() <= 0 || f.height() <= 0) return;
+
+            // Never copied: a hostile sender could make every frame hundreds of megabytes.
+            if (f.width() > kMaxFrameSide || f.height() > kMaxFrameSide || qint64(f.width()) * f.height() > kMaxFramePixels) {
+                if (oversized->fetch_add(1) + 1 == kOversizedFrames)
+                    QMetaObject::invokeMethod(this, [this, sid] { onOversized(sid); }, Qt::QueuedConnection);
+                return;
+            }
             const auto planes = f.planeInfos();
             const int stride = planes.empty() ? f.width() * 4 : int(planes.front().stride);
             if (stride < f.width() * 4) return;
             store->offer(userId, kind, QImage(f.data(), f.width(), f.height(), stride, QImage::Format_RGBA8888).copy());
         }));
+}
+
+void LiveKitEngine::onOversized(const QString& sid) {
+    const auto it = remotes_.find(sid);
+    if (!room_ || it == remotes_.end() || it->oversized) return;
+
+    // Let go of the picture for the rest of the call: it is not asked for again.
+    qWarning() << "Voice: a picture beyond the size limit was dropped and is no longer received";
+    it->oversized = true;
+    applySubscription(sid);
+    emit videosChanged();
 }
 
 void LiveKitEngine::lookUp(const std::string& identity) {
@@ -632,8 +672,10 @@ void LiveKitEngine::onPublished(const QString& sid, const Remote& remote) {
     if (!room_) return;
     Remote& r = remotes_[sid];
     const bool subscribed = r.subscribed;
+    const bool oversized = r.oversized;
     r = remote;
     r.subscribed = subscribed;
+    r.oversized = oversized;
     applySubscription(sid);
     if (!remote.audio || remote.source == int(livekit::TrackSource::SOURCE_SCREENSHARE_AUDIO)) emit videosChanged();
 }
@@ -707,6 +749,14 @@ void LiveKitEngine::onDisconnected(const QString& reason) {
 }
 
 void LiveKitEngine::finish(const QString& reason, bool failedToJoin) {
+    // A connect, a publish or a subscription still on the SDK's threads may be waiting for a reply that can only come
+    // through the pinned tunnel, which this thread serves: waiting for it here would stall both until the SDK gave up.
+    // So the wait is a look every so often, and this thread goes on with the event loop in between.
+    if (!sdk_.waitForDone(0)) {
+        QTimer::singleShot(kFinishPollMs, this, [this, reason, failedToJoin] { finish(reason, failedToJoin); });
+        return;
+    }
+
     for (VideoKind kind : { VideoKind::Screen, VideoKind::Camera }) {
         OwnVideo& v = video_[int(kind)];
         if (v.publisher && v.publisher->active()) {

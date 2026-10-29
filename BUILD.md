@@ -27,7 +27,9 @@ List them any time with `cmake --list-presets`.
   against known hashes, and builds the SDK's FFI library from source with
   `cmake/livekit-ffi-cbr.patch`, so voice goes out at a constant bitrate
   (about 3 minutes, once). `-DLIVEKIT_FFI_LIB=<file>` uses one built that way
-  elsewhere; `-DSYNAPSYS_VOICE=OFF` builds without calls.
+  elsewhere; `-DSYNAPSYS_VOICE=OFF` builds without calls. A platform or SDK
+  version with no known hash stops the configure;
+  `-DLIVEKIT_ALLOW_UNVERIFIED=ON` takes the download unchecked, with a warning.
 
 Configure stops early if Qt is older than 6.8. Debian 13, Ubuntu 25.04,
 Fedora 42, Alpine 3.22 and later, and Chimera Linux all have it. Ubuntu 24.04 LTS and Debian 12

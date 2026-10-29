@@ -6,7 +6,8 @@ communities. C++17 and Qt 6.
 Direct messages are end-to-end encrypted. Channel messages are encrypted in
 transit but readable by the server operator. That distinction is deliberate and
 is documented in [SECURITY.md](SECURITY.md) — please read it before relying on
-either.
+either. Which personal data the app handles, and where it goes, is summed up in
+plain words in [PRIVACY.md](PRIVACY.md).
 
 **Status:** pre-1.0. Free software under the [AGPL-3.0](LICENSE).
 

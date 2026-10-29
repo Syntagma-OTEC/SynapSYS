@@ -332,7 +332,7 @@ QVector<Attachment> attachments(const QString& text) {
         a.height = m.captured(5).toInt();
         a.bytes  = m.captured(6).toLongLong();
         a.name   = safeFileName(QUrl::fromPercentEncoding(m.captured(7).toLatin1()));
-        if (a.key.size() == 32 && plausibleDimensions(a.width, a.height)) out.append(a);
+        if (a.key.size() == 32 && plausibleDimensions(a.width, a.height) && out.size() < kMaxPerMessage) out.append(a);
     });
     return out;
 }
@@ -371,7 +371,7 @@ QVector<FileAttachment> files(const QString& text) {
             f.bytes = m.captured(3).toLongLong();
             f.name  = safeFileName(QUrl::fromPercentEncoding(m.captured(4).toLatin1()), kFileNameMax);
         }
-        if (f.key.size() == 32 && f.bytes >= 0) out.append(f);
+        if (f.key.size() == 32 && f.bytes >= 0 && out.size() < kMaxPerMessage) out.append(f);
     });
     return out;
 }

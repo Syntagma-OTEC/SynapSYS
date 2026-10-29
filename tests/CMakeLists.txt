@@ -180,7 +180,10 @@ synapsys_add_test(tst_pages
         ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/DateTimeFormat.cpp
         ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.cpp ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.h
-        ${CMAKE_SOURCE_DIR}/src/ui/PopupArea.cpp ${CMAKE_SOURCE_DIR}/src/ui/PopupArea.h)
+        ${CMAKE_SOURCE_DIR}/src/ui/PopupArea.cpp ${CMAKE_SOURCE_DIR}/src/ui/PopupArea.h
+        # A voice channel's Voice tab, held until its settings are known.
+        ${CMAKE_SOURCE_DIR}/src/ui/pages/server/VoiceChannelEditor.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/VoiceChannelEditor.h
+        ${CMAKE_SOURCE_DIR}/src/ui/components/elements/ToggleSwitch/ToggleSwitch.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/elements/ToggleSwitch/ToggleSwitch.h)
 target_link_libraries(tst_pages PRIVATE Qt6::Widgets Qt6::Concurrent Qt6::Svg)
 set_tests_properties(tst_pages PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 # The built translations, for the tests that read a sentence with a name in it.
@@ -419,6 +422,8 @@ synapsys_add_test(tst_voicegate)        # header-only
 synapsys_add_test(tst_screencrop)       # header-only
 synapsys_add_test(tst_voicetunnel       ${CMAKE_SOURCE_DIR}/src/voice/VoiceTunnel.cpp)
 target_link_libraries(tst_voicetunnel PRIVATE Qt6::Network)
+synapsys_add_test(tst_voicesettings     ${CMAKE_SOURCE_DIR}/src/voice/VoiceSettings.cpp)
+target_link_libraries(tst_voicesettings PRIVATE Qt6::Multimedia)
 synapsys_add_test(tst_cards)            # header-only
 synapsys_add_test(tst_dmhistorymode)    # header-only
 synapsys_add_test(tst_dmcontrol)        # header-only

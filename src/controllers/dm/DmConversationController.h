@@ -197,6 +197,23 @@ private slots:
     void onUsersRosterChanged();
 
 private:
+    /** @brief Most rows a conversation opens on, to reach back to its new-messages line: its layouts stay cached. */
+    static constexpr int kMostShownRows = 3000;
+
+    /** @brief How many older rows one scroll to the top brings in. */
+    static constexpr int kOlderPageRows = 500;
+
+    /**
+     * @brief Brings in the next stretch of saved messages above the oldest shown, as a channel's older pages come.
+     *
+     * The conversation opens on its newest rows only; a history of tens of
+     * thousands laid out whole made every new message a pass over all of them.
+     */
+    void showOlderRows();
+
+    /** @brief Drops the oldest rows once the open conversation follows the newest and holds more than a channel would. */
+    void trimShownRows();
+
     /** @brief Connects the composer notice's Unblock, once. */
     void wireBlockNotice();
 

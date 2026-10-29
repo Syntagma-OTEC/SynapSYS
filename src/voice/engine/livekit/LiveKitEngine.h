@@ -91,6 +91,7 @@ namespace synapsys::voice::lk {
             int source = 0;       ///< livekit::TrackSource.
             int quality = -1;     ///< A picture's livekit::VideoQuality as last asked; -1: not yet.
             bool subscribed = false;
+            bool oversized = false;  ///< A picture whose frames were beyond the size limit: no longer received.
             bool reask = false;   ///< Allowed again: ask once more after LiveKit's own new subscription (see setRoute()).
             std::shared_ptr<livekit::RemoteTrackPublication> publication;
             std::shared_ptr<livekit::Track> track;  ///< While subscribed.
@@ -138,6 +139,7 @@ namespace synapsys::voice::lk {
         void onUnpublished(const QString& sid);
         void onSubscribed(const QString& sid, quint64 userId, const std::shared_ptr<livekit::Track>& track);
         void onUnsubscribed(const QString& sid);
+        void onOversized(const QString& sid);
         void onSpeakers(const QStringList& identities);
         void onDisconnected(const QString& reason);
 
