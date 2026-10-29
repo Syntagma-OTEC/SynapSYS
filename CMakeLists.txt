@@ -102,8 +102,24 @@ else()
     file(GLOB VOICE_ENGINE_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/voice/engine/stub/*.cpp")
 endif()
 list(APPEND VOICE_ENGINE_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/voice/engine/VoiceEngine.h"
-                                 "${CMAKE_CURRENT_SOURCE_DIR}/src/voice/engine/VideoFrames.h")
+                                 "${CMAKE_CURRENT_SOURCE_DIR}/src/voice/engine/VideoFrames.h"
+                                 "${CMAKE_CURRENT_SOURCE_DIR}/src/voice/engine/X11WindowGrabber.cpp"
+                                 "${CMAKE_CURRENT_SOURCE_DIR}/src/voice/engine/X11WindowGrabber.h")
 add_library(synapsys_voice_engine STATIC ${VOICE_ENGINE_SOURCES})
+
+# On X11, windows are listed from the window manager (src/voice/X11Windows.cpp: Qt's own list shows
+# panels and desktops, and many windows without their titles) and read through Composite and shared
+# memory (X11WindowGrabber: Qt's capture reads the screen, so a covered window shows what covers it).
+if(UNIX AND NOT APPLE)
+    find_package(PkgConfig QUIET)
+    if(PkgConfig_FOUND)
+        pkg_check_modules(XCB QUIET IMPORTED_TARGET xcb xcb-composite xcb-shm)
+    endif()
+    if(XCB_FOUND)
+        target_link_libraries(synapsys_voice_engine PUBLIC PkgConfig::XCB)
+        target_compile_definitions(synapsys_voice_engine PUBLIC SYNAPSYS_HAVE_XCB=1)
+    endif()
+endif()
 set_target_properties(synapsys_voice_engine PROPERTIES AUTOMOC ON)
 target_include_directories(synapsys_voice_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(synapsys_voice_engine PUBLIC Qt6::Core Qt6::Multimedia)
@@ -180,18 +196,6 @@ if(TARGET Qt6::DBus)
 endif()
 if(WIN32)
     target_link_libraries(SynapSYS_Client PRIVATE crypt32)
-endif()
-# On X11, the windows one may share are read from the window manager (src/voice/X11Windows.cpp):
-# Qt's own list shows panels and desktops, and many windows without their titles.
-if(UNIX AND NOT APPLE)
-    find_package(PkgConfig QUIET)
-    if(PkgConfig_FOUND)
-        pkg_check_modules(XCB QUIET IMPORTED_TARGET xcb)
-    endif()
-    if(XCB_FOUND)
-        target_link_libraries(SynapSYS_Client PRIVATE PkgConfig::XCB)
-        target_compile_definitions(SynapSYS_Client PRIVATE SYNAPSYS_HAVE_XCB=1)
-    endif()
 endif()
 # How long the computer has gone untouched, for presence; see SystemIdle.cpp.
 if(APPLE)

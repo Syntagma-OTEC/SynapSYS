@@ -10,6 +10,7 @@ namespace synapsys::voice::x11 {
         quint64 id = 0;
         QString title;  ///< Its own title, as the window gives it; untrusted text.
         QString app;    ///< The program it belongs to (its class); may be empty.
+        bool shown = true;  ///< Drawn now; false on another workspace or minimized, where nothing can be read.
     };
 
     /** @brief The most windows listed; a desktop with more is not usual. */
@@ -20,7 +21,7 @@ namespace synapsys::voice::x11 {
 
     /**
      * @return The windows the window manager lists, in its order: not panels, docks or the
-     *         desktop, not this app's own, not untitled ones. Empty when not on X11.
+     *         desktop, not this app's own, not untitled ones; those shown first. Empty when not on X11.
      *
      * Qt's own list on X11 shows panels and desktops and, for many windows,
      * no title at all ("Window 0x…"), as it reads only the old Latin-1 name;

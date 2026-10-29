@@ -9,6 +9,7 @@
 
 #include <unistd.h>
 
+#include <algorithm>
 #include <cstdlib>
 #include <cstring>
 #include <memory>
@@ -104,8 +105,13 @@ QList<Window> shareableWindows() {
                                                        xcb_get_property_value_length(cls.get())).split('\0');
             win.app = QString::fromLatin1(parts.value(1).isEmpty() ? parts.value(0) : parts.value(1)).simplified().left(60);
         }
+        const Reply<xcb_get_window_attributes_reply_t> attrs(xcb_get_window_attributes_reply(c, xcb_get_window_attributes(c, w), nullptr));
+        win.shown = attrs && attrs->map_state == XCB_MAP_STATE_VIEWABLE;
         out.append(win);
     }
+
+    // What can be shared now first; the rest after, as the window manager has them.
+    std::stable_partition(out.begin(), out.end(), [](const Window& w) { return w.shown; });
     return out;
 }
 

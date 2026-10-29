@@ -1,6 +1,7 @@
 #include "VideoPublisher.h"
 
 #include "src/voice/engine/ScreenCrop.h"
+#include "src/voice/engine/X11WindowGrabber.h"
 
 #include <livekit/livekit.h>
 
@@ -14,7 +15,6 @@
 #include <QScreenCapture>
 #include <QVideoFrameFormat>
 #include <QVideoSink>
-#include <QWindow>
 #include <QWindowCapture>
 
 #include <algorithm>
@@ -25,8 +25,7 @@
 using synapsys::voice::lk::VideoPublisher;
 
 namespace {
-    /** @brief How often this device's own tile gets a new picture, and how wide it is at most: as sharp as what goes out. */
-    constexpr int kPreviewEveryMs = 100;
+    /** @brief How wide this device's own tile's picture is at most: every frame that goes out, as sharp. */
     constexpr int kPreviewWidth = 1920;
 
     struct Packed {
@@ -128,12 +127,28 @@ namespace {
         return true;
     }
 
-    /** @return This device's own small picture of a packed frame; null for YUV, which goes through Qt instead. */
+    /** @brief Packs a window's picture as X11 gives it (32-bit B, G, R, X in memory); scaled only to fit @p box. */
+    bool packImage(const QImage& view, const QSize& box, Packed& out) {
+        const QSize size = targetSize(view.size(), box);
+        if (size.isEmpty()) return false;
+
+        if (size == QSize(view.width() & ~1, view.height() & ~1)) {
+            out = { size.width(), size.height(), livekit::VideoBufferType::BGRA, {} };
+            copyRows(out.data, view.constBits(), int(view.bytesPerLine()), size.width() * 4, size.height());
+            return true;
+        }
+        const QImage scaled = view.scaled(size, Qt::IgnoreAspectRatio, Qt::SmoothTransformation).convertToFormat(QImage::Format_RGBA8888);
+        out = { size.width(), size.height(), livekit::VideoBufferType::RGBA, {} };
+        copyRows(out.data, scaled.constBits(), int(scaled.bytesPerLine()), size.width() * 4, size.height());
+        return true;
+    }
+
+    /** @return This device's own picture of a packed frame; null for YUV, which goes through Qt instead. */
     QImage previewOf(const Packed& p) {
         QImage::Format format = QImage::Format_Invalid;
         switch (p.type) {
             case livekit::VideoBufferType::RGBA: format = QImage::Format_RGBA8888; break;
-            case livekit::VideoBufferType::BGRA: format = QImage::Format_ARGB32; break;
+            case livekit::VideoBufferType::BGRA: format = QImage::Format_RGB32; break;  // X11 leaves the fourth byte unset.
             default: return {};
         }
         const QImage view(p.data.data(), p.width, p.height, p.width * 4, format);
@@ -205,15 +220,15 @@ void VideoPublisher::start(const VideoSource& source, const VideoQuality& qualit
             break;
         }
         case VideoSource::Kind::Window:
+            // An X11 window from the window manager's list is read by the pump itself: Qt's capture
+            // reads the screen, so a covered window would show whatever covers it.
+            if (source.nativeWindow != 0 && X11WindowGrabber::supported()) {
+                nativeWindow_ = source.nativeWindow;
+                break;
+            }
             windowCapture_ = new QWindowCapture(this);
             connect(windowCapture_, &QWindowCapture::errorOccurred, this, [onError](QWindowCapture::Error, const QString& t) { onError(t); });
-            if (source.nativeWindow != 0) {
-                // A window from the X11 list, by its id: wrapped, never changed.
-                foreign_ = QWindow::fromWinId(WId(source.nativeWindow));
-                windowCapture_->setWindow(QCapturableWindow(foreign_));
-            } else {
-                windowCapture_->setWindow(source.window);
-            }
+            windowCapture_->setWindow(source.window);
             session_.setWindowCapture(windowCapture_);
             windowCapture_->setActive(true);
             break;
@@ -257,8 +272,7 @@ void VideoPublisher::stop() {
         delete windowCapture_;
         windowCapture_ = nullptr;
     }
-    delete foreign_;
-    foreign_ = nullptr;
+    nativeWindow_ = 0;
     cropScreen_ = false;
     if (camera_) {
         camera_->stop();
@@ -290,11 +304,42 @@ void VideoPublisher::pumpLoop() {
     auto nextDue = Clock::now();
     QElapsedTimer clock;
     clock.start();
-    qint64 lastPreview = -kPreviewEveryMs;
+    auto fail = [this](const QString& reason) {
+        QMetaObject::invokeMethod(this, [this, reason] {
+            if (!active_) return;
+            stop();
+            emit failed(reason);
+        }, Qt::QueuedConnection);
+    };
+
+    // An X11 window is read here, at the chosen rate, on a connection of the pump's own.
+    std::unique_ptr<X11WindowGrabber> grabber;
+    if (nativeWindow_ != 0) {
+        grabber = std::make_unique<X11WindowGrabber>(nativeWindow_);
+        QString why;
+        if (!grabber->open(&why)) {
+            fail(why);
+            return;
+        }
+    }
 
     for (;;) {
         QVideoFrame frame;
-        {
+        QImage still;
+        if (grabber) {
+            // A window not shown for now (another workspace) sends nothing until it is shown again.
+            {
+                std::unique_lock<std::mutex> lock(mutex_);
+                if (wake_.wait_until(lock, nextDue, [this] { return stopping_; })) break;
+            }
+            nextDue = std::max(nextDue + interval, Clock::now());
+            still = grabber->grab();
+            if (still.isNull()) {
+                if (!grabber->gone()) continue;
+                fail(QStringLiteral("the window was closed"));
+                break;
+            }
+        } else {
             // Too early for the next frame: wait, then take whatever is newest.
             std::unique_lock<std::mutex> lock(mutex_);
             wake_.wait(lock, [this] { return hasFrame_ || stopping_; });
@@ -302,18 +347,23 @@ void VideoPublisher::pumpLoop() {
             if (Clock::now() < nextDue && wake_.wait_until(lock, nextDue, [this] { return stopping_; })) break;
             frame = latest_;
             hasFrame_ = false;
+            lock.unlock();
+            nextDue = std::max(nextDue + interval, Clock::now());
         }
-        nextDue = std::max(nextDue + interval, Clock::now());
 
         Packed packed;
-        const QRect crop = cropScreen_ ? synapsys::voice::screenCrop(frame.size(), screenGeometry_, desktopGeometry_, screenRatio_) : QRect();
-        if (!pack(frame, quality_.box, crop, packed)) continue;
+        QRect crop;
+        if (grabber) {
+            if (!packImage(still, quality_.box, packed)) continue;
+        } else {
+            crop = cropScreen_ ? synapsys::voice::screenCrop(frame.size(), screenGeometry_, desktopGeometry_, screenRatio_) : QRect();
+            if (!pack(frame, quality_.box, crop, packed)) continue;
+        }
 
-        // This device's own tile, now and then.
-        if (frames_ && clock.elapsed() - lastPreview >= kPreviewEveryMs) {
-            lastPreview = clock.elapsed();
+        // This device's own tile: every frame that goes out.
+        if (frames_) {
             QImage preview = previewOf(packed);
-            if (preview.isNull()) {
+            if (preview.isNull() && !grabber) {
                 preview = frame.toImage();
                 if (!crop.isEmpty()) preview = preview.copy(crop);
                 if (preview.width() > kPreviewWidth) preview = preview.scaledToWidth(kPreviewWidth, Qt::SmoothTransformation);
@@ -332,12 +382,7 @@ void VideoPublisher::pumpLoop() {
             const livekit::VideoFrame out(packed.width, packed.height, packed.type, std::move(packed.data));
             source_->captureFrame(out, clock.nsecsElapsed() / 1000);
         } catch (const std::exception& e) {
-            const QString reason = QString::fromUtf8(e.what());
-            QMetaObject::invokeMethod(this, [this, reason] {
-                if (!active_) return;
-                stop();
-                emit failed(reason);
-            }, Qt::QueuedConnection);
+            fail(QString::fromUtf8(e.what()));
             break;
         }
     }

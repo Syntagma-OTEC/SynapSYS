@@ -16291,5 +16291,9 @@ Erreicht unter %2</translation>
             <source>label.goLiveCameraDefault</source>
             <translation>Standard</translation>
         </message>
+        <message>
+            <source>label.goLiveOtherWorkspace</source>
+            <translation>Auf einer anderen Arbeitsfläche: wechsle dorthin, um es zu teilen</translation>
+        </message>
     </context>
 </TS>

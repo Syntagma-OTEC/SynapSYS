@@ -16291,5 +16291,9 @@ Reached at %2</translation>
             <source>label.goLiveCameraDefault</source>
             <translation>Default</translation>
         </message>
+        <message>
+            <source>label.goLiveOtherWorkspace</source>
+            <translation>On another workspace: switch to it to share it</translation>
+        </message>
     </context>
 </TS>

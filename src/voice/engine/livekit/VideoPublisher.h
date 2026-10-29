@@ -13,7 +13,6 @@
 #include <thread>
 
 class QCamera;
-class QWindow;
 class QScreenCapture;
 class QVideoSink;
 class QWindowCapture;
@@ -77,7 +76,7 @@ namespace synapsys::voice::lk {
         QScreenCapture* screenCapture_ = nullptr;
         QWindowCapture* windowCapture_ = nullptr;
         QCamera* camera_ = nullptr;
-        QWindow* foreign_ = nullptr;   ///< An X11 window shared by its id.
+        quint64 nativeWindow_ = 0;     ///< An X11 window shared by its id, read on the pump (X11WindowGrabber).
 
         // A screen on X11: the capture is the whole desktop, cut to this screen (screenCrop()).
         QRect screenGeometry_;

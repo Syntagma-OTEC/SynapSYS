@@ -5,6 +5,7 @@
 #include "src/ui/Icons.h"
 #include "src/ui/components/elements/ToggleSwitch/ToggleSwitch.h"
 #include "src/voice/X11Windows.h"
+#include "src/voice/engine/X11WindowGrabber.h"
 
 #include <QButtonGroup>
 #include <QCameraDevice>
@@ -77,6 +78,7 @@ public:
         QString name;
         QString detail;
         VideoSource source;
+        bool enabled = true;  ///< false: shown, dimmed, not pickable (a window on another workspace).
     };
 
     explicit SourceGrid(QWidget* parent) : QWidget(parent) {
@@ -87,7 +89,9 @@ public:
 
     void setCards(const QVector<Card>& cards) {
         cards_ = cards;
-        current_ = cards_.isEmpty() ? -1 : 0;
+        current_ = -1;
+        for (int i = 0; i < cards_.size() && current_ < 0; ++i)
+            if (cards_[i].enabled) current_ = i;
         updateGeometry();
         update();
     }
@@ -118,6 +122,7 @@ protected:
             const Card& c = cards_[i];
             const QRectF box = QRectF(place(i)).adjusted(0.5, 0.5, -0.5, -0.5);
             const bool on = i == current_;
+            p.setOpacity(c.enabled ? 1.0 : 0.45);
 
             // The card: the picked one in the accent, with its fill.
             p.setPen(on ? QPen(token("accent"), 2) : QPen(token("border"), 1));
@@ -152,6 +157,7 @@ protected:
             p.drawText(QRectF(box.left() + kPad, picture.bottom() + 26, textWidth, 16), Qt::AlignLeft | Qt::AlignVCenter,
                        QFontMetrics(detail).elidedText(c.detail, Qt::ElideRight, textWidth));
         }
+        p.setOpacity(1.0);
 
         if (hasFocus() && current_ >= 0) {
             p.setPen(QPen(token("text-bright"), 1, Qt::DotLine));
@@ -162,7 +168,7 @@ protected:
 
     void mousePressEvent(QMouseEvent* e) override {
         for (int i = 0; i < cards_.size(); ++i)
-            if (place(i).contains(e->position().toPoint())) pick(i);
+            if (cards_[i].enabled && place(i).contains(e->position().toPoint())) pick(i);
     }
 
     void keyPressEvent(QKeyEvent* e) override {
@@ -172,7 +178,12 @@ protected:
             QWidget::keyPressEvent(e);
             return;
         }
-        pick(std::clamp(current_ + step, 0, int(cards_.size()) - 1));
+        // The next card that can be picked that way, skipping the dimmed ones.
+        for (int i = current_ + step; i >= 0 && i < cards_.size(); i += step) {
+            if (!cards_[i].enabled) continue;
+            pick(i);
+            return;
+        }
     }
 
 private:
@@ -231,7 +242,7 @@ GoLiveDialog::GoLiveDialog(const QString& channelName, int videoCap, int liveNow
     scroll_->setWidgetResizable(true);
     scroll_->setFrameShape(QFrame::NoFrame);
     scroll_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    scroll_->setMinimumHeight(kPad + kPicture + 8 + kWords);
+    scroll_->setMinimumHeight(2 * (kPad + kPicture + 8 + kWords) + kGap);  // Two rows show; more scroll.
     sources_ = new SourceGrid(scroll_);
     sources_->setAccessibleName(tr("label.goLiveSource"));
     sources_->changed = [this] { refreshGoLive(); };
@@ -337,17 +348,18 @@ void GoLiveDialog::showTab(Tab tab) {
             // On X11 the window manager's list, with a picture of each; elsewhere Qt's
             // (on Wayland the system's own picker opens on Go live instead).
             if (synapsys::voice::x11::available()) {
-                QScreen* screen = QGuiApplication::primaryScreen();
+                // Each window's own picture, also where others cover it; none for one not drawn now.
                 for (const auto& w : synapsys::voice::x11::shareableWindows()) {
                     if (cards.size() >= kMaxWindowCards) break;
                     SourceGrid::Card c;
-                    c.picture = screen ? screen->grabWindow(WId(w.id)).scaled(QSize(320, 180) * devicePixelRatioF(), Qt::KeepAspectRatio,
-                                                                              Qt::SmoothTransformation)
-                                       : QPixmap();
-                    c.picture.setDevicePixelRatio(devicePixelRatioF());
+                    if (w.shown) {
+                        c.picture = QPixmap::fromImage(synapsys::voice::X11WindowGrabber::snapshot(w.id, QSize(320, 180) * devicePixelRatioF()));
+                        c.picture.setDevicePixelRatio(devicePixelRatioF());
+                    }
                     c.icon = QStringLiteral("screen");
                     c.name = w.title;
-                    c.detail = w.app;
+                    c.detail = w.shown ? w.app : tr("label.goLiveOtherWorkspace");
+                    c.enabled = w.shown;
                     c.source.kind = VideoSource::Kind::Window;
                     c.source.nativeWindow = w.id;
                     cards.append(c);
