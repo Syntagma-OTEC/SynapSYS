@@ -1,9 +1,13 @@
 #pragma once
 
+#include "src/voice/engine/VideoFrames.h"
+
 #include <QByteArray>
+#include <QCapturableWindow>
 #include <QList>
 #include <QObject>
 #include <QSet>
+#include <QSize>
 #include <QString>
 
 #include <memory>
@@ -45,6 +49,34 @@ namespace synapsys::voice {
             return members == o.members && audience == o.audience && sources == o.sources && priority == o.priority;
         }
         bool operator!=(const VoiceRoute& o) const { return !(*this == o); }
+    };
+
+    /** @brief How large a picture goes out at most: the channel's cap, or less if the sender picked less. */
+    struct VideoQuality {
+        QSize box{ 1920, 1080 };  ///< The picture is scaled down into it, never up.
+        int fps = 30;
+        int maxKbps = 3500;       ///< The top layer's bitrate.
+    };
+
+    /** @brief What to show: a whole screen, one window, or a camera. */
+    struct VideoSource {
+        enum class Kind : quint8 { Screen, Window, Camera };
+        Kind kind = Kind::Screen;
+        int screen = 0;               ///< Index into QGuiApplication::screens().
+        QCapturableWindow window;
+        QByteArray camera;            ///< A QCameraDevice id; empty: the default camera.
+    };
+
+    /** @brief How large to receive someone's picture: the size the sender sends closest to it. */
+    enum class VideoSize : quint8 { Small, Medium, Full };
+
+    /** @brief One picture to receive. */
+    struct VideoWant {
+        quint64 userId = 0;
+        VideoKind kind = VideoKind::Screen;
+        VideoSize size = VideoSize::Medium;
+
+        bool operator==(const VideoWant& o) const { return userId == o.userId && kind == o.kind && size == o.size; }
     };
 
     /**
@@ -125,6 +157,27 @@ namespace synapsys::voice {
         virtual QList<AudioDevice> inputDevices() const = 0;
         virtual QList<AudioDevice> outputDevices() const = 0;
 
+        // --- Pictures (streaming channels) ---------------------------------
+        //
+        // A picture goes out only once the server granted it (CALL_STREAM)
+        // and the call's key is known, encrypted like the voice. Several
+        // sizes go out (simulcast) with the full one on top; each viewer
+        // receives the size it asks for in setWatched().
+
+        /** @brief Shows @p source (a screen or a window), replacing what was shown; ends in videoStarted() or videoStopped(). */
+        virtual void startScreen(const VideoSource& source, const VideoQuality& quality) = 0;
+        virtual void stopScreen() = 0;
+
+        /** @brief Shows a camera; likewise. */
+        virtual void startCamera(const VideoSource& source, const VideoQuality& quality) = 0;
+        virtual void stopCamera() = 0;
+
+        /** @brief The pictures to receive, and how large; every other is not received at all. */
+        virtual void setWatched(const QList<VideoWant>& wants) = 0;
+
+        /** @brief The newest frame of each picture received, and of this device's own (account 0). */
+        VideoFrames& frames() { return frames_; }
+
     signals:
         void connected();
         void failed(const QString& reason);
@@ -146,11 +199,23 @@ namespace synapsys::voice {
         /** @brief How long a round trip to the media server takes, every few seconds. */
         void roundTrip(int ms);
 
+        /** @brief A picture of this device goes out now. */
+        void videoStarted(synapsys::voice::VideoKind kind);
+
+        /** @brief One stopped going out: asked to, or the capture ended (@p reason empty when asked to). */
+        void videoStopped(synapsys::voice::VideoKind kind, const QString& reason);
+
+        /** @brief Who sends which picture now, as LiveKit announces them. */
+        void videosChanged();
+
         /**
          * @brief The microphone was taken back for the rest of the call: voice could not be sent at a
          *        constant bitrate, which would show anyone on the way when this device speaks.
          */
         void constantBitrateMissing();
+
+    private:
+        VideoFrames frames_;
     };
 
 }

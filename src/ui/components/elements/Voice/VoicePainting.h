@@ -20,13 +20,13 @@ namespace voicepaint {
         return MemberItemDelegate::avatarFor(f.username.isEmpty() ? f.name : f.username, f.avatar, size, QColor(), QColor());
     }
 
-    /** @brief The green ring of someone talking: two pixels of the panel, then two of green (board VCRooms). */
+    /** @brief The green ring of someone talking: two pixels of green right around the face. */
     inline void speakingRing(QPainter& p, const QRectF& faceRect) {
         p.save();
         p.setRenderHint(QPainter::Antialiasing, true);
         p.setBrush(Qt::NoBrush);
         p.setPen(QPen(synapsys::theme::ThemeColors::instance().color(QStringLiteral("status-online")), 2));
-        p.drawEllipse(faceRect.adjusted(-3, -3, 3, 3));
+        p.drawEllipse(faceRect.adjusted(-1, -1, 1, 1));
         p.restore();
     }
 

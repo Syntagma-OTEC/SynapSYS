@@ -12,6 +12,9 @@ class QTimer;
 
 namespace livekit {
     class LocalAudioTrack;
+    class LocalVideoTrack;
+    class VideoStream;
+    struct VideoFrameEvent;
     class RemoteTrackPublication;
     class Room;
     class Track;
@@ -20,6 +23,8 @@ namespace livekit {
 namespace synapsys::voice::lk {
 
     class AudioPath;
+    class VideoPublisher;
+    template <class Stream, class Event> class StreamReader;
 
     /**
      * @class LiveKitEngine
@@ -63,6 +68,12 @@ namespace synapsys::voice::lk {
         QList<AudioDevice> inputDevices() const override;
         QList<AudioDevice> outputDevices() const override;
 
+        void startScreen(const VideoSource& source, const VideoQuality& quality) override;
+        void stopScreen() override;
+        void startCamera(const VideoSource& source, const VideoQuality& quality) override;
+        void stopCamera() override;
+        void setWatched(const QList<VideoWant>& wants) override;
+
     private:
         class Delegate;
         friend class Delegate;
@@ -71,6 +82,8 @@ namespace synapsys::voice::lk {
         struct Remote {
             quint64 userId = 0;
             bool audio = false;
+            int source = 0;       ///< livekit::TrackSource.
+            int quality = -1;     ///< A picture's livekit::VideoQuality as last asked; -1: not yet.
             bool subscribed = false;
             bool reask = false;   ///< Allowed again: ask once more after LiveKit's own new subscription (see setRoute()).
             std::shared_ptr<livekit::RemoteTrackPublication> publication;
@@ -88,6 +101,19 @@ namespace synapsys::voice::lk {
         void pollRoundTrip();
         void checkConstantBitrate();
         void applyWithheld();
+
+        /** @brief This device's picture of @p kind: its publisher, made on first use. */
+        VideoPublisher* publisher(VideoKind kind);
+        void startVideo(VideoKind kind, const VideoSource& source, const VideoQuality& quality);
+        void stopVideo(VideoKind kind, const QString& reason);
+        /** @brief Publishes the picture of @p kind once there is a track, a key and a connection. */
+        void publishVideo(VideoKind kind);
+        void unpublishVideo(VideoKind kind);
+        /** @brief The wanted entry for a remote picture, if it is wanted. */
+        const VideoWant* wantFor(const Remote& r) const;
+        void startReader(const QString& sid, quint64 userId, VideoKind kind, const std::shared_ptr<livekit::Track>& track);
+        /** @brief Asks for a subscribed picture's size; LiveKit ignores it before the subscription stands. */
+        void askQuality(const QString& sid);
 
         // Replayed on the GUI thread.
         void onConnected(bool ok, const QString& error, const QList<QPair<QString, Remote>>& present);
@@ -122,6 +148,18 @@ namespace synapsys::voice::lk {
         VoiceRoute route_;
         int bitrateKbps_ = 96;
         QHash<QString, Remote> remotes_;  ///< By track sid.
+
+        /** @brief This device's pictures: Screen at 0, Camera at 1. */
+        struct OwnVideo {
+            VideoPublisher* publisher = nullptr;
+            std::shared_ptr<livekit::LocalVideoTrack> track;  ///< Once the first frame came.
+            QString sid;                                      ///< Once published.
+            bool publishing = false;
+        };
+        OwnVideo video_[2];
+        QList<VideoWant> wants_;
+        using VideoReader = StreamReader<livekit::VideoStream, livekit::VideoFrameEvent>;
+        QHash<QString, std::shared_ptr<VideoReader>> readers_;  ///< By track sid, while subscribed.
     };
 
 }

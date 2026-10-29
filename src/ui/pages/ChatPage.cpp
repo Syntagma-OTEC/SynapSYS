@@ -13,6 +13,7 @@
 #include "src/ui/components/elements/Sidebar/PanelButton.h"
 #include "src/ui/components/elements/Sidebar/SelfPanel.h"
 #include "src/ui/components/elements/Voice/VoiceConnectedPanel.h"
+#include "src/ui/components/elements/Voice/StreamPanel.h"
 #include "src/ui/components/elements/Voice/VoiceRoomsPanel.h"
 #include "src/ui/components/elements/Sidebar/ServerHeader.h"
 #include "src/ui/components/elements/Sidebar/SidebarSwitch.h"
@@ -66,6 +67,10 @@ void ChatPage::buildMiddle() {
     voiceRooms_ = new VoiceRoomsPanel(messagesPage_);
     voiceRooms_->hide();
     messages->addWidget(voiceRooms_);
+    // A streaming channel's streams likewise, taking most of the height.
+    streamPanel_ = new StreamPanel(messagesPage_);
+    streamPanel_->hide();
+    messages->addWidget(streamPanel_, 3);
     for (QWidget* w : std::initializer_list<QWidget*>{ ui_->listMessages, ui_->lblTypingIndicator, ui_->inputMessage }) {
         middle->removeWidget(w);
         messages->addWidget(w, w == ui_->listMessages ? 1 : 0);
@@ -115,6 +120,7 @@ void ChatPage::showMessages() {
     composerWanted_ = true;
     refreshComposer();
     voiceRooms_->hide();
+    streamPanel_->hide();
     middlePages_->setCurrentWidget(messagesPage_);
 }
 
@@ -164,6 +170,7 @@ void ChatPage::showChannelView(synapsys::model::ChannelType type) {
     if (synapsys::model::holdsMessages(type)) {
         showMessages();
         voiceRooms_->setVisible(type == ChannelType::Voice);
+        streamPanel_->setVisible(type == ChannelType::Streaming);
         if (type == ChannelType::Announcements) {
             composerWanted_ = false;
             refreshComposer();

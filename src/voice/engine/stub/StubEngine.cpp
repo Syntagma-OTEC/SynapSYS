@@ -29,6 +29,16 @@ namespace {
         void playTestSound() override {}
         QList<AudioDevice> inputDevices() const override { return {}; }
         QList<AudioDevice> outputDevices() const override { return {}; }
+        void startScreen(const VideoSource&, const VideoQuality&) override { refuse(VideoKind::Screen); }
+        void stopScreen() override {}
+        void startCamera(const VideoSource&, const VideoQuality&) override { refuse(VideoKind::Camera); }
+        void stopCamera() override {}
+        void setWatched(const QList<VideoWant>&) override {}
+
+    private:
+        void refuse(VideoKind kind) {
+            QMetaObject::invokeMethod(this, [this, kind] { emit videoStopped(kind, QStringLiteral("unsupported")); }, Qt::QueuedConnection);
+        }
     };
 }
 

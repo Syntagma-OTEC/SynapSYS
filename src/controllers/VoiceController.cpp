@@ -125,6 +125,19 @@ void VoiceController::connectSignals() {
         roundTripMs_ = ms;
         emit stateChanged();
     });
+    connect(engine_.get(), &VoiceEngine::videoStarted, this, [this](voice::VideoKind kind) {
+        (kind == voice::VideoKind::Camera ? cameraOn_ : screenOn_) = true;
+        emit liveChanged();
+    });
+    connect(engine_.get(), &VoiceEngine::videoStopped, this, [this](voice::VideoKind kind, const QString& reason) {
+        (kind == voice::VideoKind::Camera ? cameraOn_ : screenOn_) = false;
+        emit liveChanged();
+
+        // A capture that ended by itself (a closed window, a lost camera): the stream goes on without it.
+        if (reason.isEmpty() || phase_ != Phase::In) return;
+        sendStream(screenOn_, cameraOn_);
+        prompts_->warn(text("messageBox.voice.title"), text("label.streamCaptureEnded"));
+    });
     connect(engine_.get(), &VoiceEngine::constantBitrateMissing, this, [this] {
         prompts_->warn(text("messageBox.voice.title"), text("label.voiceVariableBitrate"));
     });
@@ -160,17 +173,23 @@ void VoiceController::setPhase(Phase phase) {
 
 // --- Actions ---------------------------------------------------------------------
 
-void VoiceController::join(quint64 channelId) {
+void VoiceController::join(quint64 channelId, bool voice) {
     if (channelId == 0 || !session_->isAuthenticated()) return;
     if (!available()) {
         prompts_->warn(text("messageBox.voice.title"), text("label.voiceNotBuilt"));
         return;
     }
-    if (channelId == channel_ && phase_ != Phase::Out) return;
+
+    // Already in it: only whether to talk along can change.
+    if (channelId == channel_ && phase_ != Phase::Out) {
+        if (phase_ == Phase::In && voice != inVoice()) setVoiceJoined(voice);
+        return;
+    }
 
     // One call at a time: the server takes us out of the other when this one is joined.
     // The engine lets go of the old one first; the new one starts once it has.
     if (phase_ != Phase::Out) reset();
+    joinVoice_ = voice;
     if (engine_->state() != VoiceEngine::State::Idle) {
         pendingJoin_ = channelId;
         engine_->disconnectFrom();
@@ -179,7 +198,90 @@ void VoiceController::join(quint64 channelId) {
 
     channel_ = channelId;
     setPhase(Phase::Ticket);
-    send(MAGIC_CALL_TICKET, { {"channelId", QString::number(channelId)} });
+    send(MAGIC_CALL_TICKET, { {"channelId", QString::number(channelId)}, {"voice", voice} });
+}
+
+bool VoiceController::inVoice() const {
+    const quint64 me = quint64(session_->user().userId());
+    for (const CallMember& m : calls_.value(channel_))
+        if (m.userId == me) return m.voice;
+    return joinVoice_;
+}
+
+void VoiceController::setVoiceJoined(bool on) {
+    if (phase_ != Phase::In) return;
+    joinVoice_ = on;
+    send(MAGIC_CALL_VOICE, { {"on", on} });
+}
+
+voice::VideoQuality VoiceController::videoQuality(int level) {
+    voice::VideoQuality q;
+    switch (std::clamp(level, 0, 2)) {
+        case 0: q.box = QSize(1280, 720); q.fps = 30; q.maxKbps = 2000; break;
+        case 1: q.box = QSize(1920, 1080); q.fps = 30; q.maxKbps = 3500; break;
+        default: q.box = QSize(1920, 1080); q.fps = 60; q.maxKbps = 6000; break;
+    }
+    return q;
+}
+
+void VoiceController::goLive(quint64 channelId, const std::optional<voice::VideoSource>& screen,
+                             const std::optional<voice::VideoSource>& camera, int level, const QString& title) {
+    if (channelId == 0 || (!screen && !camera)) return;
+
+    // Streaming from outside the call joins it to watch first (which resets what was pending);
+    // the stream follows the join.
+    const bool joining = channelId != channel_ || phase_ == Phase::Out;
+    if (joining) join(channelId, false);
+    if (channel_ != channelId && pendingJoin_ != channelId) return;  // The join did not start.
+
+    // Never above what the channel allows.
+    const VoiceChannelSetup setup = setups_.value(channelId);
+    pendingQuality_ = videoQuality(std::min(level, setup.videoCap));
+    if (screen) pendingScreen_ = screen;
+    if (camera) pendingCamera_ = camera;
+    streamTitle_ = title.trimmed().left(64);
+
+    if (phase_ != Phase::In || channel_ != channelId) {
+        goLiveAfterJoin_ = channelId;
+        return;
+    }
+    sendStream(screenOn_ || pendingScreen_.has_value(), cameraOn_ || pendingCamera_.has_value());
+}
+
+void VoiceController::stopLive(voice::VideoKind kind) {
+    if (kind == voice::VideoKind::Camera) {
+        pendingCamera_.reset();
+        engine_->stopCamera();
+    } else {
+        pendingScreen_.reset();
+        engine_->stopScreen();
+    }
+    if (phase_ == Phase::In) sendStream(kind != voice::VideoKind::Screen && screenOn_, kind != voice::VideoKind::Camera && cameraOn_);
+}
+
+void VoiceController::sendStream(bool screen, bool camera) {
+    streamAsked_ = true;
+    send(MAGIC_CALL_STREAM, { {"screen", screen}, {"camera", camera}, {"title", streamTitle_} });
+}
+
+void VoiceController::onStream(const QJsonObject& obj) {
+    streamAsked_ = false;
+    if (obj.contains("error")) {
+        pendingScreen_.reset();
+        pendingCamera_.reset();
+        prompts_->warn(text("messageBox.voice.title"), messageController_->getErrorMessage(obj["error"].toString()));
+        return;
+    }
+
+    // Granted: what was asked for goes out, what is no longer shown stops.
+    const bool screen = obj["screen"].toBool();
+    const bool camera = obj["camera"].toBool();
+    if (screen && pendingScreen_) engine_->startScreen(*pendingScreen_, pendingQuality_);
+    if (camera && pendingCamera_) engine_->startCamera(*pendingCamera_, pendingQuality_);
+    if (!screen && screenOn_) engine_->stopScreen();
+    if (!camera && cameraOn_) engine_->stopCamera();
+    pendingScreen_.reset();
+    pendingCamera_.reset();
 }
 
 void VoiceController::leave() {
@@ -271,7 +373,8 @@ void VoiceController::deleteRoom(quint64 channelId, quint64 roomId) {
 void VoiceController::saveVoiceSettings(quint64 channelId, const VoiceChannelSetup& setup) {
     send(MAGIC_CALL_VOICE_SETTINGS, { {"channelId", QString::number(channelId)}, {"bitrate", setup.bitrate},
                                       {"tempRooms", setup.tempRooms}, {"maxRooms", setup.maxRooms},
-                                      {"defaultLimit", setup.defaultLimit} });
+                                      {"defaultLimit", setup.defaultLimit}, {"videoCap", setup.videoCap},
+                                      {"maxStreams", setup.maxStreams} });
 }
 
 void VoiceController::pickWhisperTarget(int keyId, quint64 channelId, quint64 target) {
@@ -300,7 +403,9 @@ void VoiceController::handleFrame(quint32 magic, const QJsonObject& obj) {
         case MAGIC_CALL_ROOM_SAVE_RESPONSE:
         case MAGIC_CALL_ROOM_DELETE_RESPONSE:
         case MAGIC_CALL_MOVE_RESPONSE:
-        case MAGIC_CALL_VOICE_SETTINGS_RESPONSE: onRefused(magic, obj); break;
+        case MAGIC_CALL_VOICE_SETTINGS_RESPONSE:
+        case MAGIC_CALL_VOICE_RESPONSE:    onRefused(magic, obj); break;
+        case MAGIC_CALL_STREAM_RESPONSE:   onStream(obj); break;
         default: break;
     }
 }
@@ -383,6 +488,12 @@ void VoiceController::onJoined(const QJsonObject& obj) {
     setPhase(Phase::In);
     requestRooms(channel_);
 
+    // Go live, asked for before the join.
+    if (goLiveAfterJoin_ == channel_) {
+        goLiveAfterJoin_ = 0;
+        sendStream(pendingScreen_.has_value(), pendingCamera_.has_value());
+    }
+
     if (pendingRoom_ != 0) {
         const quint64 room = pendingRoom_;
         pendingRoom_ = 0;
@@ -417,11 +528,26 @@ void VoiceController::onUpdate(const QJsonObject& obj) {
         member.roomId = idFrom(m["room"]);
         member.broadcasting = m["broadcasting"].toBool();
         member.priority = m["priority"].toBool();
+        member.voice = m["voice"].toBool(true);
+        member.screen = m["screen"].toBool();
+        member.camera = m["camera"].toBool();
+        member.title = m["title"].toString().left(64);
+        member.liveSinceMs = m["liveSince"].toInteger(0);
         members.append(member);
     }
 
     if (members.isEmpty()) calls_.remove(channelId);
     else calls_.insert(channelId, members);
+
+    // A stream the server ended (a moderator, a lost permission) stops going out here too.
+    if (channelId == channel_ && !streamAsked_) {
+        const quint64 me = quint64(session_->user().userId());
+        for (const CallMember& m : std::as_const(members)) {
+            if (m.userId != me) continue;
+            if (!m.screen && screenOn_) engine_->stopScreen();
+            if (!m.camera && cameraOn_) engine_->stopCamera();
+        }
+    }
     if (channelId == channel_) applyToEngine();
     emit callsChanged(channelId);
 }
@@ -458,6 +584,8 @@ void VoiceController::onRooms(const QJsonObject& obj) {
     setup.tempRooms = settings["tempRooms"].toBool(true);
     setup.maxRooms = std::clamp(settings["maxRooms"].toInt(25), 1, kMaxRoomsRead);
     setup.defaultLimit = std::clamp(settings["defaultLimit"].toInt(0), 0, 99);
+    setup.videoCap = std::clamp(settings["videoCap"].toInt(2), 0, 2);
+    setup.maxStreams = std::clamp(settings["maxStreams"].toInt(16), 1, 16);
     for (const QJsonValue& v : obj["rooms"].toArray()) {
         if (setup.rooms.size() >= kMaxRoomsRead) break;
         const QJsonObject r = v.toObject();
@@ -523,7 +651,7 @@ void VoiceController::engineGone(const QString& reason, bool failed) {
     if (pendingJoin_ != 0) {
         const quint64 next = pendingJoin_;
         pendingJoin_ = 0;
-        join(next);
+        join(next, joinVoice_);
         return;
     }
     if (phase_ == Phase::Out) return;
@@ -564,6 +692,10 @@ void VoiceController::reset() {
     talkInFlight_ = 0;
     pendingRoom_ = 0;
     talkRelease_->stop();
+    pendingScreen_.reset();
+    pendingCamera_.reset();
+    streamAsked_ = false;
+    goLiveAfterJoin_ = 0;
     tunnel_->close();
     certificateRefused_ = false;
     engine_->setRoute({});
@@ -608,7 +740,7 @@ void VoiceController::applyToEngine() {
         engine_->setPeerGain(id, voice::settings::mutedForMe(id) ? 0.0 : voice::settings::volumeFor(id));
     engine_->setRoute(route);
     if (setup.known) engine_->setBitrate(setup.bitrate);
-    engine_->setMayTalk(session_->canIn(channel_, model::Speak) && !serverMuted);
+    engine_->setMayTalk(session_->canIn(channel_, model::Speak) && !serverMuted && inVoice());
     engine_->setMicMuted(muted_);
     engine_->setDeafened(deafened_);
 }

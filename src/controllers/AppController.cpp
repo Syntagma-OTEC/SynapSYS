@@ -590,6 +590,9 @@ void AppController::connectSignals() {
     connect(voiceViewController_, &synapsys::controller::VoiceViewController::profileRequested, uiController, &UiController::showMemberCard);
     connect(voiceViewController_, &synapsys::controller::VoiceViewController::messageRequested, uiController, &UiController::requestStartDm);
     connect(voiceViewController_, &synapsys::controller::VoiceViewController::openChannelRequested, this, &AppController::openChannel);
+    streamViewController_ = new synapsys::controller::StreamViewController(voiceController_, uiController->chatPage(),
+                                                                           uiController->getUsersTreeModel(), session_, this);
+    streamViewController_->connectSignals();
 
     // A voice channel's Voice tab in Channels settings: its settings come from the call side, and go back there.
     connect(uiController, &UiController::serverSettingsOpened, this, [this](ServerSettingsPage* page) {
@@ -598,7 +601,8 @@ void AppController::connectSignals() {
         auto fill = [this, editor](quint64 channelId) {
             const VoiceChannelSetup setup = voiceController_->setup(channelId);
             if (!setup.known) return;
-            editor->setValues(channelId, { setup.bitrate, setup.tempRooms, setup.maxRooms, setup.defaultLimit });
+            editor->setValues(channelId, { setup.bitrate, setup.tempRooms, setup.maxRooms, setup.defaultLimit, setup.videoCap,
+                                           setup.maxStreams });
         };
         connect(page->channels(), &ChannelsSection::voiceTabShown, editor, [this, fill](quint64 channelId) {
             voiceController_->requestRooms(channelId);
@@ -613,6 +617,8 @@ void AppController::connectSignals() {
             setup.tempRooms = v.tempRooms;
             setup.maxRooms = v.maxRooms;
             setup.defaultLimit = v.defaultLimit;
+            setup.videoCap = v.videoCap;
+            setup.maxStreams = v.maxStreams;
             voiceController_->saveVoiceSettings(channelId, setup);
         });
     });

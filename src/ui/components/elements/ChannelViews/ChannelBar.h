@@ -39,6 +39,9 @@ public:
     /** @brief Shows a channel. */
     void setChannel(synapsys::model::ChannelType type, const QString& name);
 
+    /** @return The open channel's name, as the bar shows it. */
+    QString name() const { return name_; }
+
     /** @brief Shows a conversation with @p peerName. */
     void setConversation(const QString& peerName);
 

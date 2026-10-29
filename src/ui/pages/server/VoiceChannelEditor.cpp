@@ -56,6 +56,34 @@ VoiceChannelEditor::VoiceChannelEditor(QWidget* parent) : QWidget(parent) {
     defaultLimit_->setRange(0, 99);
     rooms->addRow(defaultLimit_, tr("label.voiceDefaultLimit"), tr("label.voiceDefaultLimitHint"));
     column->addCard(rooms);
+    roomsCard_ = rooms;
+
+    // A streaming channel's pictures: the highest quality, and how many may be live at once.
+    auto* video = new SettingsCard(column);
+    video->setTitle(tr("label.streamVideoCard"));
+    auto* caps = new QWidget(video);
+    caps->setObjectName(QStringLiteral("voiceBitrateChips"));
+    auto* capFlow = new FlowLayout(caps, 6);
+    capFlow->setContentsMargins(16, 0, 16, 0);
+    videoCap_ = new QButtonGroup(this);
+    videoCap_->setExclusive(true);
+    const QString capNames[] = { tr("label.streamCap720p30"), tr("label.streamCap1080p30"), tr("label.streamCap1080p60") };
+    for (int i = 0; i < 3; ++i) {
+        auto* chip = new QPushButton(capNames[i], caps);
+        chip->setProperty("class", "chip");
+        chip->setCheckable(true);
+        chip->setCursor(Qt::PointingHandCursor);
+        videoCap_->addButton(chip, i);
+        capFlow->addWidget(chip);
+    }
+    video->addBlock(caps, false);
+    video->addNote(tr("label.streamVideoCapNote"));
+    maxStreams_ = new QSpinBox(video);
+    maxStreams_->setRange(1, 16);
+    video->addRow(maxStreams_, tr("label.streamMaxStreams"), tr("label.streamMaxStreamsHint"));
+    column->addCard(video);
+    videoCard_ = video;
+    video->hide();
 
     bar_ = new synapsys::ui::SaveBar(column);
     connect(bar_, &synapsys::ui::SaveBar::saveRequested, this, [this] {
@@ -68,6 +96,8 @@ VoiceChannelEditor::VoiceChannelEditor(QWidget* parent) : QWidget(parent) {
     connect(tempRooms_, &QAbstractButton::toggled, this, &VoiceChannelEditor::refreshDirty);
     connect(maxRooms_, &QSpinBox::valueChanged, this, &VoiceChannelEditor::refreshDirty);
     connect(defaultLimit_, &QSpinBox::valueChanged, this, &VoiceChannelEditor::refreshDirty);
+    connect(videoCap_, &QButtonGroup::idClicked, this, &VoiceChannelEditor::refreshDirty);
+    connect(maxStreams_, &QSpinBox::valueChanged, this, &VoiceChannelEditor::refreshDirty);
     fill(saved_);
 }
 
@@ -80,6 +110,11 @@ void VoiceChannelEditor::setValues(quint64 channelId, const Values& saved) {
     refreshDirty();
 }
 
+void VoiceChannelEditor::setStreaming(bool streaming) {
+    roomsCard_->setVisible(!streaming);
+    videoCard_->setVisible(streaming);
+}
+
 bool VoiceChannelEditor::dirty() const {
     return current() != saved_;
 }
@@ -90,6 +125,8 @@ VoiceChannelEditor::Values VoiceChannelEditor::current() const {
     v.tempRooms = tempRooms_->isChecked();
     v.maxRooms = maxRooms_->value();
     v.defaultLimit = defaultLimit_->value();
+    v.videoCap = videoCap_->checkedId() >= 0 ? videoCap_->checkedId() : saved_.videoCap;
+    v.maxStreams = maxStreams_->value();
     return v;
 }
 
@@ -98,6 +135,8 @@ void VoiceChannelEditor::fill(const Values& v) {
     tempRooms_->setChecked(v.tempRooms);
     maxRooms_->setValue(v.maxRooms);
     defaultLimit_->setValue(v.defaultLimit);
+    if (QAbstractButton* chip = videoCap_->button(v.videoCap)) chip->setChecked(true);
+    maxStreams_->setValue(v.maxStreams);
     refreshDirty();
 }
 

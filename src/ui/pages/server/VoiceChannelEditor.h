@@ -29,9 +29,12 @@ public:
         bool tempRooms = true;
         int maxRooms = 25;
         int defaultLimit = 0;
+        int videoCap = 2;          ///< Streaming: 0 720p30, 1 1080p30, 2 1080p60.
+        int maxStreams = 16;       ///< Streaming: 1 to 16 people live at once.
 
         bool operator==(const Values& o) const {
-            return bitrate == o.bitrate && tempRooms == o.tempRooms && maxRooms == o.maxRooms && defaultLimit == o.defaultLimit;
+            return bitrate == o.bitrate && tempRooms == o.tempRooms && maxRooms == o.maxRooms && defaultLimit == o.defaultLimit
+                && videoCap == o.videoCap && maxStreams == o.maxStreams;
         }
         bool operator!=(const Values& o) const { return !(*this == o); }
     };
@@ -43,6 +46,9 @@ public:
 
     /** @brief Shows @p channelId's settings as last heard; what is being changed for the same channel stays. */
     void setValues(quint64 channelId, const Values& saved);
+
+    /** @brief A streaming channel shows its video settings instead of rooms. */
+    void setStreaming(bool streaming);
 
     /** @return Whether something differs from what is saved. */
     bool dirty() const;
@@ -61,5 +67,9 @@ private:
     ToggleSwitch* tempRooms_ = nullptr;
     QSpinBox* maxRooms_ = nullptr;
     QSpinBox* defaultLimit_ = nullptr;
+    QWidget* roomsCard_ = nullptr;
+    QWidget* videoCard_ = nullptr;
+    QButtonGroup* videoCap_ = nullptr;
+    QSpinBox* maxStreams_ = nullptr;
     synapsys::ui::SaveBar* bar_ = nullptr;
 };

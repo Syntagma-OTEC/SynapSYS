@@ -701,6 +701,7 @@ QString AuditLogSection::summary(const QJsonObject& entry) {
         "member.recover",
         "member.owner", "member.force_password", "member.timeout", "member.timeout_end",
         "member.call_mute", "member.call_unmute", "member.call_deafen", "member.call_undeafen", "member.call_disconnect",
+        "member.call_stop_stream",
         "member.call_move",
         "role.create", "role.update", "role.delete", "role.reorder",
         "category.create", "category.rename", "category.delete",

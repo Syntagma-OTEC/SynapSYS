@@ -2262,6 +2262,8 @@ private slots:
                                 {"channel_type", "voice"} });
         ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "stage"}, {"client_id", "temp-ks"}, {"category_id", "temp-k"},
                                 {"channel_type", "streaming"} });
+        ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "pages"}, {"client_id", "temp-kd"}, {"category_id", "temp-k"},
+                                {"channel_type", "docs"} });
 
         QVERIFY(channelBatch(owner, ops, &f));
         QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
@@ -2269,7 +2271,7 @@ private slots:
         const QJsonObject ids = f.payload.value("mappings").toObject();
         const QString category = ids.value("temp-k").toString();
         const QString plain = ids.value("temp-kt").toString(), talk = ids.value("temp-kv").toString(),
-                      stage = ids.value("temp-ks").toString();
+                      stage = ids.value("temp-ks").toString(), pages = ids.value("temp-kd").toString();
         owner.collect(400); owner.forget();
 
         // Kept with the channel, text when none was named.
@@ -2299,17 +2301,17 @@ private slots:
         const auto perms = [&seen](const QString& id) { return seen.value(id).value("permissions").toString().toULongLong(); };
         QVERIFY(perms(plain) & SendMessages);
         QVERIFY(!(perms(plain) & kContentPermissions));
-        // A voice channel keeps a chat below its rooms; a streaming channel holds no messages yet.
+        // A voice channel keeps a chat below its rooms, a streaming channel one beside its streams; docs hold pages, no messages.
         QVERIFY(perms(talk) & (ViewChannel | SendMessages));
-        QVERIFY(perms(stage) & ViewChannel);
-        QVERIFY(!(perms(stage) & (SendMessages | AttachFiles | PinMessages | ManageMessages)));
+        QVERIFY(perms(stage) & (ViewChannel | SendMessages));
+        QVERIFY(perms(pages) & ViewChannel);
 
         // Not even the owner, whose Administrator would allow anything.
-        owner.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("anyone there?")}, {"channelId", stage} });
+        owner.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("anyone there?")}, {"channelId", pages} });
         QVERIFY(owner.await(MAGIC_ERROR, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
         owner.collect(300);
-        QCOMPARE(server_.mongoCount(server_.messageCollection(), QStringLiteral("{channelId: '%1'}").arg(stage)), 0);
+        QCOMPARE(server_.mongoCount(server_.messageCollection(), QStringLiteral("{channelId: '%1'}").arg(pages)), 0);
 
         // Nor are messages moved into one.
         owner.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("said in text")}, {"channelId", plain} });
@@ -2318,11 +2320,11 @@ private slots:
         QVERIFY(!said.isEmpty());
 
         owner.collect(300); owner.forget();
-        owner.send(MAGIC_MSG_BULK_MOVE, { {"targetChannelId", stage}, {"items", QJsonArray{
+        owner.send(MAGIC_MSG_BULK_MOVE, { {"targetChannelId", pages}, {"items", QJsonArray{
             QJsonObject{ {"messageId", said}, {"content", QStringLiteral("x")} } }} });
         QVERIFY(owner.await(MAGIC_MSG_BULK_MOVE, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
-        QCOMPARE(server_.mongoCount(server_.messageCollection(), QStringLiteral("{channelId: '%1'}").arg(stage)), 0);
+        QCOMPARE(server_.mongoCount(server_.messageCollection(), QStringLiteral("{channelId: '%1'}").arg(pages)), 0);
 
         owner.send(MAGIC_CHANNEL_UPDATE, { {"ops", QJsonArray{ QJsonObject{ {"type", "delete_category"}, {"id", category} } }} });
         QVERIFY(owner.await(MAGIC_CHANNEL_RESPONSE, &f));
@@ -2348,7 +2350,7 @@ private slots:
         ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "trunk"}, {"client_id", "temp-tr"}, {"category_id", "temp-br"} });
         ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "other"}, {"client_id", "temp-ot"}, {"category_id", "temp-br"} });
         ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "hall"}, {"client_id", "temp-hl"}, {"category_id", "temp-br"},
-                                {"channel_type", "streaming"} });
+                                {"channel_type", "docs"} });
 
         QVERIFY(channelBatch(owner, ops, &f));
         QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
@@ -2694,7 +2696,7 @@ private slots:
         ops.append(QJsonObject{ {"type", "create_category"}, {"name", "Cards"}, {"client_id", "temp-cc"} });
         ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "votes"}, {"client_id", "temp-cv"}, {"category_id", "temp-cc"} });
         ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "talk"}, {"client_id", "temp-ct"}, {"category_id", "temp-cc"},
-                                {"channel_type", "streaming"} });
+                                {"channel_type", "docs"} });
 
         QVERIFY(channelBatch(owner, ops, &f));
         QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
@@ -4631,9 +4633,16 @@ private slots:
             EveryoneBack back{ *this, owner };
             QVERIFY(everyoneAlso(owner, synapsys::model::ShareScreen | synapsys::model::Camera));
             a.collect(300); a.forget();
-            const QJsonArray sources = FakeLiveKit::verified(callTicket(a, place->streaming).value("token").toString())
-                                           .value("video").toObject().value("canPublishSources").toArray();
-            QVERIFY(sources.contains("screen_share") && sources.contains("screen_share_audio") && sources.contains("camera"));
+            // Even then the ticket carries the voice only: a stream is granted when it starts (CALL_STREAM).
+            QCOMPARE(FakeLiveKit::verified(callTicket(a, place->streaming).value("token").toString())
+                         .value("video").toObject().value("canPublishSources").toArray(), QJsonArray{ "microphone" });
+
+            // Only watching: nothing to send at all.
+            a.send(MAGIC_CALL_TICKET, { {"channelId", place->streaming}, {"voice", false} });
+            Frame watch;
+            QVERIFY(a.await(MAGIC_CALL_TICKET_RESPONSE, &watch));
+            QCOMPARE(FakeLiveKit::verified(watch.payload.value("token").toString()).value("video").toObject().value("canPublish").toBool(true),
+                     false);
 
             // Never in a voice channel, which is sound only.
             QCOMPARE(FakeLiveKit::verified(callTicket(a, place->voice).value("token").toString())
@@ -4781,6 +4790,89 @@ private slots:
         QVERIFY(a.await(MAGIC_CALL_LEAVE_RESPONSE, &f));
     }
 
+    void aStreamingChannelIsWatchedAndStreamedAsAllowed() {
+        ProtocolClient owner, a, b;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        QVERIFY(login(a, userA_, passA_, &f));
+        QVERIFY(login(b, userB_, passB_, &f));
+        auto place = makeCallPlace(owner, QStringLiteral("stream"));
+        QVERIFY(place);
+        EveryoneBack back{ *this, owner };
+
+        // The last members list a's call was shown with.
+        auto lastMembers = [&](ProtocolClient& c) {
+            QJsonArray members;
+            for (const Frame& fr : c.collect(600))
+                if (fr.magic == MAGIC_CALL_UPDATE && fr.payload.value("channelId").toString() == place->streaming)
+                    members = fr.payload.value("members").toArray();
+            return members;
+        };
+        auto memberOf = [](const QJsonArray& members, const QString& id) {
+            for (const QJsonValue& m : members)
+                if (m.toObject().value("id").toString() == id) return m.toObject();
+            return QJsonObject();
+        };
+
+        // a only watches: in the call, not in its talk.
+        a.send(MAGIC_CALL_TICKET, { {"channelId", place->streaming}, {"voice", false} });
+        QVERIFY(a.await(MAGIC_CALL_TICKET_RESPONSE, &f));
+        liveKit_.admit("c" + place->streaming, "u" + idA_);
+        const QJsonObject joined = callJoined(a, place->streaming);
+        QVERIFY2(!joined.contains("error"), qPrintable(joined.value("error").toString()));
+        QCOMPARE(memberOf(joined.value("members").toArray(), idA_).value("voice").toBool(true), false);
+
+        // Going live needs Share screen (or Camera) in the channel.
+        QCOMPARE(callAsk(a, MAGIC_CALL_STREAM, MAGIC_CALL_STREAM_RESPONSE, { {"screen", true}, {"camera", false} })
+                     .value("error").toString(), QStringLiteral("FORBIDDEN"));
+        QVERIFY(everyoneAlso(owner, synapsys::model::ShareScreen | synapsys::model::Camera));
+        a.collect(300); a.forget();
+
+        // A title too long is refused; a fitting one is shown with the stream.
+        QCOMPARE(callAsk(a, MAGIC_CALL_STREAM, MAGIC_CALL_STREAM_RESPONSE, { {"screen", true}, {"camera", false}, {"title", QString(65, 'x')} })
+                     .value("error").toString(), QStringLiteral("INVALID_NAME"));
+        const QJsonObject live = callAsk(a, MAGIC_CALL_STREAM, MAGIC_CALL_STREAM_RESPONSE,
+                                         { {"screen", true}, {"camera", false}, {"title", "Patch review"} });
+        QVERIFY2(!live.contains("error"), qPrintable(live.value("error").toString()));
+        QVERIFY(awaitLiveKitCall(QStringLiteral("UpdateParticipant"), "u" + idA_));
+        const QJsonObject aLive = memberOf(lastMembers(a), idA_);
+        QVERIFY(aLive.value("screen").toBool());
+        QCOMPARE(aLive.value("title").toString(), QStringLiteral("Patch review"));
+        QVERIFY(aLive.value("liveSince").toInteger() > 0);
+
+        // One live at a time in this channel: b is refused until a stops.
+        QVERIFY(callAsk(owner, MAGIC_CALL_VOICE_SETTINGS, MAGIC_CALL_VOICE_SETTINGS_RESPONSE,
+                        { {"channelId", place->streaming}, {"bitrate", 96}, {"tempRooms", true}, {"maxRooms", 25},
+                          {"defaultLimit", 0}, {"videoCap", 1}, {"maxStreams", 1} }).value("status").toString() == "success");
+        QCOMPARE(callAsk(owner, MAGIC_CALL_VOICE_SETTINGS, MAGIC_CALL_VOICE_SETTINGS_RESPONSE,
+                         { {"channelId", place->streaming}, {"bitrate", 96}, {"tempRooms", true}, {"maxRooms", 25},
+                           {"defaultLimit", 0}, {"videoCap", 3}, {"maxStreams", 1} }).value("error").toString(),
+                 QStringLiteral("INVALID_SETTINGS"));
+        const QJsonObject bIn = joinCall(b, place->streaming, idB_);
+        QVERIFY2(!bIn.contains("error"), qPrintable(bIn.value("error").toString()));
+        QCOMPARE(callAsk(b, MAGIC_CALL_STREAM, MAGIC_CALL_STREAM_RESPONSE, { {"screen", false}, {"camera", true} })
+                     .value("error").toString(), QStringLiteral("STREAMS_FULL"));
+
+        // A moderator stops a's stream; then b may go live.
+        const QJsonObject stopped = callAsk(owner, MAGIC_CALL_MODERATE, MAGIC_CALL_MODERATE_RESPONSE,
+                                            { {"channelId", place->streaming}, {"userId", idA_}, {"action", "stopstream"} });
+        QVERIFY2(!stopped.contains("error"), qPrintable(stopped.value("error").toString()));
+        QVERIFY(!memberOf(lastMembers(a), idA_).value("screen").toBool(true));
+        QVERIFY(!callAsk(b, MAGIC_CALL_STREAM, MAGIC_CALL_STREAM_RESPONSE, { {"screen", false}, {"camera", true} }).contains("error"));
+
+        // a joins the talk after all; a voice channel's call has no watching.
+        QVERIFY(!callAsk(a, MAGIC_CALL_VOICE, MAGIC_CALL_VOICE_RESPONSE, { {"on", true} }).contains("error"));
+        QVERIFY(memberOf(lastMembers(a), idA_).value("voice").toBool());
+        QVERIFY(!joinCall(a, place->voice, idA_).contains("error"));
+        QCOMPARE(callAsk(a, MAGIC_CALL_VOICE, MAGIC_CALL_VOICE_RESPONSE, { {"on", false} }).value("error").toString(),
+                 QStringLiteral("FORBIDDEN"));
+        QCOMPARE(callAsk(a, MAGIC_CALL_STREAM, MAGIC_CALL_STREAM_RESPONSE, { {"screen", true}, {"camera", false} })
+                     .value("error").toString(), QStringLiteral("FORBIDDEN"));
+
+        callAsk(a, MAGIC_CALL_LEAVE, MAGIC_CALL_LEAVE_RESPONSE, {});
+        callAsk(b, MAGIC_CALL_LEAVE, MAGIC_CALL_LEAVE_RESPONSE, {});
+    }
+
     void aVoiceChannelKeepsAChatAndATextChannelNoCall() {
         REQUIRE_SERVER();
         if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
@@ -4798,14 +4890,14 @@ private slots:
         QVERIFY(b.await(MAGIC_CHAT_MESSAGE, &f));
         QCOMPARE(f.payload.value("message").toObject().value("channelId").toString(), place->voice);
 
-        // A streaming channel's chat is its own tab, later; nothing goes in it yet.
+        // A streaming channel keeps one too, beside its streams.
         owner.collect(300); owner.forget();
-        owner.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("not here")}, {"channelId", place->streaming} });
+        owner.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("stream is up")}, {"channelId", place->streaming} });
         bool delivered = false;
         for (const Frame& seen : b.collect(800))
             if (seen.magic == MAGIC_CHAT_MESSAGE && seen.payload.value("message").toObject().value("channelId").toString() == place->streaming)
                 delivered = true;
-        QVERIFY(!delivered);
+        QVERIFY(delivered);
     }
 
     void moderatorsMuteDeafenAndDisconnectBelowThem() {
@@ -4925,13 +5017,16 @@ private slots:
                                 {"pttOnly", false}, {"temporary", temporary} };
         };
 
-        // Readable by whoever sees a voice channel; only a voice channel has rooms.
+        // Readable by whoever sees a voice or streaming channel; only a voice channel has rooms.
         QJsonObject got = rooms(a, place->voice);
         QCOMPARE(got.value("status").toString(), QStringLiteral("success"));
         QVERIFY(got.value("rooms").toArray().isEmpty());
         QCOMPARE(got.value("settings").toObject().value("bitrate").toInt(), 96);
         QCOMPARE(rooms(a, place->text).value("error").toString(), QStringLiteral("CHANNEL_NOT_FOUND"));
-        QCOMPARE(rooms(a, place->streaming).value("error").toString(), QStringLiteral("CHANNEL_NOT_FOUND"));
+        got = rooms(a, place->streaming);
+        QCOMPARE(got.value("status").toString(), QStringLiteral("success"));
+        QVERIFY(got.value("rooms").toArray().isEmpty());
+        QCOMPARE(got.value("settings").toObject().value("maxStreams").toInt(), 16);
 
         // A permanent room is Manage Channels'; what is wrong is refused.
         QCOMPARE(save(a, place->voice, room("0", "Mine", 0)).value("error").toString(), QStringLiteral("FORBIDDEN"));

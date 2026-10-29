@@ -1,5 +1,7 @@
 #pragma once
 
+#include "src/voice/engine/VoiceEngine.h"
+
 #include <QHash>
 #include <QJsonObject>
 #include <QObject>
@@ -9,11 +11,12 @@
 #include <QVector>
 
 #include <memory>
+#include <optional>
 
 namespace synapsys::session { class ClientSession; }
 namespace synapsys::network { class SocketManager; }
 namespace synapsys::ui { class IUserPrompts; }
-namespace synapsys::voice { class VoiceEngine; class VoiceTunnel; }
+namespace synapsys::voice { class VoiceTunnel; }
 
 class QKeyEvent;
 class QKeySequence;
@@ -33,6 +36,13 @@ namespace synapsys::controller {
         quint64 roomId = 0;           ///< 0: the lobby.
         bool broadcasting = false;    ///< Talking to every room now.
         bool priority = false;        ///< Holding the priority speaker key now.
+        bool voice = true;            ///< Talking along; false: only watching (streaming channels).
+        bool screen = false;          ///< Showing a screen or a window.
+        bool camera = false;          ///< Showing their camera.
+        QString title;                ///< Their stream's title; may be empty.
+        qint64 liveSinceMs = 0;       ///< When they went live; 0 while not.
+
+        bool live() const { return screen || camera; }
     };
 
     /** @brief A room of a voice channel, as the server lists it. */
@@ -52,6 +62,8 @@ namespace synapsys::controller {
         bool tempRooms = true;
         int maxRooms = 25;
         int defaultLimit = 0;
+        int videoCap = 2;            ///< Streaming: 0 720p30, 1 1080p30, 2 1080p60.
+        int maxStreams = 16;         ///< Streaming: most people live at once.
         QVector<VoiceRoomInfo> rooms;
         bool known = false;          ///< Whether the server has said yet.
 
@@ -123,8 +135,34 @@ namespace synapsys::controller {
 
         voice::VoiceEngine* engine() const { return engine_.get(); }
 
-        /** @brief Joins @p channelId's call, leaving any other first. */
-        void join(quint64 channelId);
+        /**
+         * @brief Joins @p channelId's call, leaving any other first.
+         * @param voice false: only watch a streaming channel, the microphone stays off.
+         */
+        void join(quint64 channelId, bool voice = true);
+
+        /** @return Whether this device talks in its call (false: only watching). */
+        bool inVoice() const;
+
+        /** @brief Joins the talk of the streaming channel this device watches, or leaves it watching. */
+        void setVoiceJoined(bool on);
+
+        /** @return The picture each streaming quality (0 720p30, 1 1080p30, 2 1080p60) sends at most. */
+        static voice::VideoQuality videoQuality(int level);
+
+        /**
+         * @brief Goes live in the streaming channel this device is in (joining it to watch first if needed).
+         * @param screen What to share, if anything; @param camera likewise.
+         * @param level 0 to 2, kept under the channel's cap.
+         */
+        void goLive(quint64 channelId, const std::optional<voice::VideoSource>& screen,
+                    const std::optional<voice::VideoSource>& camera, int level, const QString& title);
+
+        /** @brief Stops one picture this device shows; the stream ends with the last. */
+        void stopLive(voice::VideoKind kind);
+
+        /** @return Whether this device's picture of @p kind goes out now. */
+        bool showing(voice::VideoKind kind) const { return kind == voice::VideoKind::Camera ? cameraOn_ : screenOn_; }
         void leave();
         void setMuted(bool muted);
         void setDeafened(bool deafened);
@@ -180,6 +218,9 @@ namespace synapsys::controller {
         /** @brief Who whispers to this device changed. */
         void routeChanged();
 
+        /** @brief What this device shows changed. */
+        void liveChanged();
+
     protected:
         bool eventFilter(QObject* watched, QEvent* event) override;
 
@@ -195,6 +236,9 @@ namespace synapsys::controller {
         void onRooms(const QJsonObject& obj);
         void onRoute(const QJsonObject& obj);
         void onTalk(const QJsonObject& obj);
+        void onStream(const QJsonObject& obj);
+        /** @brief Asks the server for what this device should show: the pending request, or what still goes out. */
+        void sendStream(bool screen, bool camera);
 
         /** @brief What the held talk keys ask for now, as CALL_TALK sends it. */
         struct TalkRequest {
@@ -246,6 +290,15 @@ namespace synapsys::controller {
         quint64 pendingJoin_ = 0;  ///< A call to join once the engine has let go of the last one.
         bool muted_ = false;
         bool deafened_ = false;
+        bool joinVoice_ = true;                       ///< What the last join asked for.
+        std::optional<voice::VideoSource> pendingScreen_;  ///< Shown once the server grants the stream.
+        std::optional<voice::VideoSource> pendingCamera_;
+        voice::VideoQuality pendingQuality_;
+        QString streamTitle_;
+        bool streamAsked_ = false;                    ///< A CALL_STREAM is on its way.
+        quint64 goLiveAfterJoin_ = 0;                 ///< A goLive() waits for this channel's join.
+        bool screenOn_ = false;
+        bool cameraOn_ = false;
         bool pushHeld_ = false;
         bool certificateRefused_ = false;  ///< The tunnel met a certificate that was not pinned.
         int roundTripMs_ = -1;

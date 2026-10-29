@@ -34,6 +34,7 @@ class QToolButton;
 class SelfPanel;
 class VoiceConnectedPanel;
 class VoiceRoomsPanel;
+class StreamPanel;
 class ServerHeader;
 class ChannelTreeView;
 class SidebarSwitch;
@@ -90,6 +91,8 @@ public:
 
     /** @brief A voice channel's rooms, above its chat; shown only for a voice channel. */
     VoiceRoomsPanel* voiceRooms() const { return voiceRooms_; }
+    /** @brief A streaming channel's streams, over its chat. */
+    StreamPanel* streamPanel() const { return streamPanel_; }
 
     /** @brief Above one's own panel while in a call. */
     VoiceConnectedPanel* voiceConnected() const { return voiceConnected_; }
@@ -285,6 +288,7 @@ private:
     ChannelTreeView* favouritesTree_ = nullptr;
     SelfPanel*      selfPanel_     = nullptr;
     VoiceRoomsPanel*     voiceRooms_     = nullptr;
+    StreamPanel*    streamPanel_   = nullptr;
     VoiceConnectedPanel* voiceConnected_ = nullptr;
     QWidget*        controls_      = nullptr;
     QHBoxLayout*    controlsRow_   = nullptr;

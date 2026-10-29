@@ -2310,6 +2310,10 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
             <source>messageBox.invalidSettings.error</source>
             <translation>Diese Spracheinstellungen sind nicht möglich.</translation>
         </message>
+        <message>
+            <source>messageBox.streamsFull.error</source>
+            <translation>In diesem Kanal sind so viele Leute live, wie er zulässt. Versuch es wieder, wenn jemand aufhört.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -5773,6 +5777,10 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>audit.detail.tempRoomsOff</source>
             <translation>Vorübergehende Räume aus</translation>
+        </message>
+        <message>
+            <source>audit.member.call_stop_stream</source>
+            <translation>%1 hat den Stream von %2 beendet</translation>
         </message>
     </context>
     <context>
@@ -15561,6 +15569,10 @@ Erreicht unter %2</translation>
             <source>label.voiceCertificateRefused</source>
             <translation>Der Sprachdienst hat ein Zertifikat gezeigt, das dieser Server nicht angekündigt hat, deshalb wurde ihm nichts gesendet. Vielleicht hört jemand dazwischen mit; sag dem Betreiber des Servers Bescheid.</translation>
         </message>
+        <message>
+            <source>label.streamCaptureEnded</source>
+            <translation>Was du gezeigt hast, ist beendet und wird nicht mehr geteilt.</translation>
+        </message>
     </context>
     <context>
         <name>VoiceRoomsPanel</name>
@@ -16013,6 +16025,283 @@ Erreicht unter %2</translation>
         <message>
             <source>label.voiceDefaultLimitHint</source>
             <translation>0 heißt kein Limit</translation>
+        </message>
+        <message>
+            <source>label.streamVideoCard</source>
+            <translation>Video</translation>
+        </message>
+        <message>
+            <source>label.streamCap720p30</source>
+            <translation>720p · 30 fps</translation>
+        </message>
+        <message>
+            <source>label.streamCap1080p30</source>
+            <translation>1080p · 30 fps</translation>
+        </message>
+        <message>
+            <source>label.streamCap1080p60</source>
+            <translation>1080p · 60 fps</translation>
+        </message>
+        <message>
+            <source>label.streamVideoCapNote</source>
+            <translation>Die höchste Qualität, mit der jemand in diesem Kanal streamen darf. Zuschauer bekommen trotzdem eine kleinere Größe, wenn ihre Kachel oder Verbindung das braucht.</translation>
+        </message>
+        <message>
+            <source>label.streamMaxStreams</source>
+            <translation>Höchstens gleichzeitige Streams</translation>
+        </message>
+        <message>
+            <source>label.streamMaxStreamsHint</source>
+            <translation>Wie viele Leute gleichzeitig live sein dürfen, bis zu 16.</translation>
+        </message>
+    </context>
+    <context>
+        <name>StreamPanel</name>
+        <message>
+            <source>label.streamLiveMinutes</source>
+            <translation>%1 Min.</translation>
+        </message>
+        <message>
+            <source>label.streamLiveHours</source>
+            <translation>%1 Std. %2 Min.</translation>
+        </message>
+        <message>
+            <source>label.streamLive</source>
+            <translation>LIVE</translation>
+        </message>
+        <message>
+            <source>label.streamLiveNow</source>
+            <translation>JETZT LIVE · %1</translation>
+        </message>
+        <message>
+            <source>label.streamPicturesWhenWatching</source>
+            <translation> · Bilder kommen, sobald du zuschaust</translation>
+        </message>
+        <message>
+            <source>label.streamScreen</source>
+            <translation>Bildschirm</translation>
+        </message>
+        <message>
+            <source>label.streamCamera</source>
+            <translation>Kamera</translation>
+        </message>
+        <message>
+            <source>label.streamLiveSince</source>
+            <translation>live seit %1</translation>
+        </message>
+        <message>
+            <source>label.streamTitleLiveSince</source>
+            <translation>%1 · live seit %2</translation>
+        </message>
+        <message>
+            <source>label.streamYourScreen</source>
+            <translation>Dein Bildschirm</translation>
+        </message>
+        <message>
+            <source>label.streamYourCamera</source>
+            <translation>Deine Kamera</translation>
+        </message>
+        <message>
+            <source>label.streamNameTitle</source>
+            <translation>%1 · %2</translation>
+        </message>
+        <message>
+            <source>label.streamInVoice</source>
+            <translation>%1 im Sprachchat</translation>
+        </message>
+        <message>
+            <source>button.streamWatch</source>
+            <translation>Zuschauen</translation>
+        </message>
+        <message>
+            <source>button.streamJoinVoice</source>
+            <translation>Sprachchat beitreten</translation>
+        </message>
+        <message>
+            <source>label.streamWatchOrJoin</source>
+            <translation>&lt;b&gt;Zuschauen&lt;/b&gt; zeigt die Streams und spielt ihren Ton und das Gespräch ab; dein Mikrofon bleibt aus. Mit &lt;b&gt;Sprachchat beitreten&lt;/b&gt; sprichst du auch mit; das geht später auch über die Leiste.</translation>
+        </message>
+        <message>
+            <source>label.streamNothingBeforeChoosing</source>
+            <translation>Bevor du eins wählst, wird nichts gesendet oder empfangen. Wer hier beitritt, verlässt jeden anderen Sprach- oder Streamingkanal.</translation>
+        </message>
+        <message>
+            <source>tooltip.streamShareScreen</source>
+            <translation>Bildschirm teilen</translation>
+        </message>
+        <message>
+            <source>tooltip.streamCamera</source>
+            <translation>Kamera</translation>
+        </message>
+        <message>
+            <source>tooltip.streamMicrophone</source>
+            <translation>Mikrofon</translation>
+        </message>
+        <message>
+            <source>tooltip.streamJoinVoice</source>
+            <translation>Dem Sprachchat beitreten, um mitzureden</translation>
+        </message>
+        <message>
+            <source>tooltip.streamDeafen</source>
+            <translation>Taub schalten</translation>
+        </message>
+        <message>
+            <source>tooltip.streamLeave</source>
+            <translation>Verlassen</translation>
+        </message>
+    </context>
+    <context>
+        <name>StreamViewController</name>
+        <message>
+            <source>label.streamSomeone</source>
+            <translation>Jemand</translation>
+        </message>
+        <message>
+            <source>button.streamJoinVoice</source>
+            <translation>Sprachchat beitreten</translation>
+        </message>
+        <message>
+            <source>button.streamStart</source>
+            <translation>Stream starten</translation>
+        </message>
+        <message>
+            <source>action.streamShareScreen</source>
+            <translation>Bildschirm teilen</translation>
+        </message>
+        <message>
+            <source>action.streamStopScreen</source>
+            <translation>Bildschirm nicht mehr teilen</translation>
+        </message>
+        <message>
+            <source>action.streamTurnOnCamera</source>
+            <translation>Kamera einschalten</translation>
+        </message>
+        <message>
+            <source>action.streamStopCamera</source>
+            <translation>Kamera ausschalten</translation>
+        </message>
+    </context>
+    <context>
+        <name>GoLiveDialog</name>
+        <message>
+            <source>dialog.goLive.title</source>
+            <translation>Bildschirm teilen</translation>
+        </message>
+        <message>
+            <source>dialog.goLiveCamera.title</source>
+            <translation>Kamera einschalten</translation>
+        </message>
+        <message>
+            <source>label.goLiveWhere</source>
+            <translation>in %1. Wähle, was alle im Kanal sehen werden.</translation>
+        </message>
+        <message>
+            <source>label.goLiveScreens</source>
+            <translation>Bildschirme</translation>
+        </message>
+        <message>
+            <source>label.goLiveWindows</source>
+            <translation>Fenster</translation>
+        </message>
+        <message>
+            <source>label.goLiveCamera</source>
+            <translation>Kamera</translation>
+        </message>
+        <message>
+            <source>label.goLiveSource</source>
+            <translation>Was gezeigt wird</translation>
+        </message>
+        <message>
+            <source>label.goLiveQuality</source>
+            <translation>Qualität</translation>
+        </message>
+        <message>
+            <source>label.goLiveCap720p30</source>
+            <translation>· dieser Kanal erlaubt bis zu 720p mit 30 fps</translation>
+        </message>
+        <message>
+            <source>label.goLiveCap1080p30</source>
+            <translation>· dieser Kanal erlaubt bis zu 1080p mit 30 fps</translation>
+        </message>
+        <message>
+            <source>label.goLiveCap1080p60</source>
+            <translation>· dieser Kanal erlaubt bis zu 1080p mit 60 fps</translation>
+        </message>
+        <message>
+            <source>label.goLive720p30</source>
+            <translation>720p · 30 fps</translation>
+        </message>
+        <message>
+            <source>label.goLive1080p30</source>
+            <translation>1080p · 30 fps</translation>
+        </message>
+        <message>
+            <source>label.goLive1080p60</source>
+            <translation>1080p · 60 fps</translation>
+        </message>
+        <message>
+            <source>label.goLiveAlsoCamera</source>
+            <translation>Auch meine Kamera einschalten</translation>
+        </message>
+        <message>
+            <source>label.goLiveAlsoCameraNote</source>
+            <translation>Erscheint in einer Ecke deines Bildschirms.</translation>
+        </message>
+        <message>
+            <source>label.goLiveTitle</source>
+            <translation>Titel</translation>
+        </message>
+        <message>
+            <source>label.goLiveOptional</source>
+            <translation>· optional</translation>
+        </message>
+        <message>
+            <source>placeholder.goLiveTitle</source>
+            <translation>Was zeigst du?</translation>
+        </message>
+        <message>
+            <source>label.goLiveCount</source>
+            <translation>%1 von %2 live in %3</translation>
+        </message>
+        <message>
+            <source>button.cancel</source>
+            <translation>Abbrechen</translation>
+        </message>
+        <message>
+            <source>button.goLive</source>
+            <translation>Live gehen</translation>
+        </message>
+        <message>
+            <source>label.goLiveNoteWaylandHead</source>
+            <translation>Unter Wayland</translation>
+        </message>
+        <message>
+            <source>label.goLiveNoteWayland</source>
+            <translation>Statt dieser Liste öffnet sich die Auswahl des Systems, sodass die App keine Fenster sieht, die du nicht auswählst.</translation>
+        </message>
+        <message>
+            <source>label.goLiveNoteLiveHead</source>
+            <translation>Solange du live bist</translation>
+        </message>
+        <message>
+            <source>label.goLiveNoteLive</source>
+            <translation>LIVE steht auf deiner Kachel und neben dem Kanal in der Liste.</translation>
+        </message>
+        <message>
+            <source>label.goLiveNoteWhoHead</source>
+            <translation>Wer es sieht</translation>
+        </message>
+        <message>
+            <source>label.goLiveNoteWho</source>
+            <translation>Nur wer %1 zuschaut. Das Bild wird auf deinem Gerät verschlüsselt; der Relay-Server leitet es weiter, ohne es sehen zu können. Nichts wird aufgezeichnet.</translation>
+        </message>
+        <message>
+            <source>label.goLiveScreenItem</source>
+            <translation>Bildschirm %1 · %2 × %3</translation>
+        </message>
+        <message>
+            <source>label.goLiveSystemPicker</source>
+            <translation>Ein Fenster in der Auswahl des Systems wählen</translation>
         </message>
     </context>
 </TS>

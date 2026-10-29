@@ -1288,8 +1288,10 @@ void ChannelsSection::refreshPane() {
     if (!(moderation_->channel() == channelId && moderation_->dirty())) moderation_->showFor(channelId);
 
     // The Voice tab: a saved voice channel's, for Manage Channels.
-    const bool voiceTab = channelId != 0 && type == ChannelType::Voice && session_ && session_->canIn(channelId, ManageChannels);
+    const bool voiceTab = channelId != 0 && (type == ChannelType::Voice || type == ChannelType::Streaming) && session_
+                          && session_->canIn(channelId, ManageChannels);
     tabVoice_->setVisible(voiceTab);
+    if (voiceTab) voiceEditor()->setStreaming(type == ChannelType::Streaming);
     if (!voiceTab) onVoiceTab_ = false;
 
     tabOverview_->setChecked(!onPermissionsTab_ && !onVoiceTab_);

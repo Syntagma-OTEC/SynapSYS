@@ -1511,6 +1511,7 @@ QPushButton[class="sidebarTab"]:checked {
 QWidget#selfPanel,
 QWidget#voiceConnected,
 QWidget#voiceRooms,
+QWidget#streamPanel,
 QWidget#serverHeader,
 QWidget#sidebarSwitch,
 QWidget#chatControls,
@@ -1522,6 +1523,52 @@ QWidget#threadPanelHeader {
     background-color: @bg-panel@;
     border: 1px solid @border@;
     border-radius: 8px;
+}
+
+/* A streaming channel's panel: its pages and what is painted on them lie on it. */
+QStackedWidget#streamPages,
+QScrollArea#streamOutsideScroll,
+QScrollArea#streamOutsideScroll > QWidget > QWidget,
+QWidget#streamOutside,
+QWidget#streamInside,
+QWidget#streamCards,
+QWidget#streamGrid,
+QWidget#streamVoiceStack,
+QLabel#streamExplain {
+    background: transparent;
+    border: none;
+}
+
+QLabel#streamExplain {
+    color: @text-muted@;
+    background: transparent;
+}
+
+/* The round controls under the streams (board VCStream): on is the light fill, Leave the accent. */
+QToolButton#streamControl {
+    background-color: @bg-elevated@;
+    border: none;
+    border-radius: 23px;
+}
+
+QToolButton#streamControl:hover {
+    background-color: @hover-surface@;
+}
+
+QToolButton#streamControl[on="true"] {
+    background-color: @text-bright@;
+}
+
+QToolButton#streamControl[danger="true"] {
+    background-color: @accent@;
+}
+
+QToolButton#streamControl[danger="true"]:hover {
+    background-color: @accent-hover@;
+}
+
+QToolButton#streamControl:disabled {
+    background-color: @bg-elevated@;
 }
 
 /* A voice channel's rooms list scrolls on the panel itself; its header lies on it too. */

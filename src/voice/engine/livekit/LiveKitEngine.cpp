@@ -1,6 +1,8 @@
 #include "LiveKitEngine.h"
 
 #include "AudioPath.h"
+#include "StreamReader.h"
+#include "VideoPublisher.h"
 
 #include <livekit/livekit.h>
 
@@ -180,6 +182,14 @@ LiveKitEngine::LiveKitEngine(QObject* parent) : VoiceEngine(parent) {
 }
 
 LiveKitEngine::~LiveKitEngine() {
+    // The publishers write into the base class's frames, gone before Qt would delete them.
+    for (OwnVideo& v : video_) {
+        delete v.publisher;
+        v.publisher = nullptr;
+        v.track.reset();
+    }
+    readers_.clear();
+
     roundTripTimer_->stop();
     bitrateTimer_->stop();
     sdk_.waitForDone();
@@ -250,6 +260,7 @@ void LiveKitEngine::connectTo(const QString& url, const QString& token) {
                     Remote r;
                     r.userId = userOf(p->identity());
                     r.audio = pub->kind() == livekit::TrackKind::KIND_AUDIO;
+                    r.source = int(pub->source());
                     r.publication = pub;
                     present.append({ QString::fromStdString(sid), r });
                 }
@@ -297,6 +308,8 @@ void LiveKitEngine::setKey(const QByteArray& key, int index) {
     if (!keyed_) {
         keyed_ = true;
         publishMic();
+        publishVideo(VideoKind::Screen);
+        publishVideo(VideoKind::Camera);
     }
 }
 
@@ -392,7 +405,38 @@ void LiveKitEngine::applySubscription(const QString& sid) {
     auto it = remotes_.find(sid);
     if (it == remotes_.end() || !it->publication) return;
 
-    const bool want = it->audio && it->userId != 0 && route_.members.contains(it->userId) && !deafened_;
+    const bool member = it->userId != 0 && route_.members.contains(it->userId);
+    if (!it->audio) {
+        // A picture: only as wanted, at the size wanted; LiveKit sends the layer closest to it.
+        const VideoWant* wanted = member ? wantFor(*it) : nullptr;
+        const bool want = wanted != nullptr;
+        const livekit::VideoQuality quality = !wanted ? livekit::VideoQuality::LOW
+            : wanted->size == VideoSize::Full ? livekit::VideoQuality::HIGH
+            : wanted->size == VideoSize::Medium ? livekit::VideoQuality::MEDIUM : livekit::VideoQuality::LOW;
+        const bool changed = want != it->subscribed;
+        it->subscribed = want;
+        if (!want) {
+            readers_.remove(sid);
+            it->quality = -1;
+            frames().drop(it->userId, it->source == int(livekit::TrackSource::SOURCE_CAMERA) ? VideoKind::Camera : VideoKind::Screen);
+        }
+        if (changed) {
+            sdk_.start([pub = it->publication, want] {
+                try {
+                    pub->setSubscribed(want);
+                } catch (const std::exception&) {
+                }
+            });
+        }
+        if (want && it->quality != int(quality)) {
+            it->quality = int(quality);
+            if (it->track) askQuality(sid);
+        }
+        return;
+    }
+
+    // A voice: microphones only (a stream's own sound comes with 14f-3).
+    const bool want = it->source == int(livekit::TrackSource::SOURCE_MICROPHONE) && member && !deafened_;
     if (want == it->subscribed) return;
     it->subscribed = want;
     if (!want) audio_->remoteUnsubscribed(sid);
@@ -403,6 +447,51 @@ void LiveKitEngine::applySubscription(const QString& sid) {
         } catch (const std::exception&) {
         }
     });
+}
+
+const synapsys::voice::VideoWant* LiveKitEngine::wantFor(const Remote& r) const {
+    const VideoKind kind = r.source == int(livekit::TrackSource::SOURCE_CAMERA) ? VideoKind::Camera
+                         : r.source == int(livekit::TrackSource::SOURCE_SCREENSHARE) ? VideoKind::Screen
+                         : VideoKind(255);
+    for (const VideoWant& w : wants_)
+        if (w.userId == r.userId && w.kind == kind) return &w;
+    return nullptr;
+}
+
+void LiveKitEngine::askQuality(const QString& sid) {
+    const auto it = remotes_.constFind(sid);
+    if (it == remotes_.cend() || it->audio || it->quality < 0 || !it->publication) return;
+
+    sdk_.start([pub = it->publication, quality = livekit::VideoQuality(it->quality)] {
+        try {
+            pub->setVideoQuality(quality);
+        } catch (const std::exception&) {
+        }
+    });
+}
+
+void LiveKitEngine::setWatched(const QList<VideoWant>& wants) {
+    if (wants == wants_) return;
+    wants_ = wants;
+    for (auto it = remotes_.cbegin(); it != remotes_.cend(); ++it)
+        if (!it->audio) applySubscription(it.key());
+}
+
+void LiveKitEngine::startReader(const QString& sid, quint64 userId, VideoKind kind, const std::shared_ptr<livekit::Track>& track) {
+    // The newest frames only; each becomes a picture on the reader's own thread.
+    livekit::VideoStream::Options options;
+    options.capacity = 2;
+    options.format = livekit::VideoBufferType::RGBA;
+    VideoFrames* store = &frames();
+    readers_.insert(sid, std::make_shared<VideoReader>(livekit::VideoStream::fromTrack(track, options),
+        [store, userId, kind](const livekit::VideoFrameEvent& ev) {
+            const livekit::VideoFrame& f = ev.frame;
+            if (f.width() <= 0 || f.height() <= 0 || f.width() > 8192 || f.height() > 8192) return;
+            const auto planes = f.planeInfos();
+            const int stride = planes.empty() ? f.width() * 4 : int(planes.front().stride);
+            if (stride < f.width() * 4) return;
+            store->offer(userId, kind, QImage(f.data(), f.width(), f.height(), stride, QImage::Format_RGBA8888).copy());
+        }));
 }
 
 void LiveKitEngine::lookUp(const std::string& identity) {
@@ -418,6 +507,7 @@ void LiveKitEngine::lookUp(const std::string& identity) {
                     Remote r;
                     r.userId = userOf(identity);
                     r.audio = pub->kind() == livekit::TrackKind::KIND_AUDIO;
+                    r.source = int(pub->source());
                     r.publication = pub;
                     found.append({ QString::fromStdString(sid), r });
                 }
@@ -438,11 +528,18 @@ void LiveKitEngine::onPublished(const QString& sid, const Remote& remote) {
     r = remote;
     r.subscribed = subscribed;
     applySubscription(sid);
+    if (!remote.audio) emit videosChanged();
 }
 
 void LiveKitEngine::onUnpublished(const QString& sid) {
+    const auto it = remotes_.constFind(sid);
+    if (it != remotes_.cend() && !it->audio) {
+        frames().drop(it->userId, it->source == int(livekit::TrackSource::SOURCE_CAMERA) ? VideoKind::Camera : VideoKind::Screen);
+        emit videosChanged();
+    }
     remotes_.remove(sid);
     audio_->remoteUnsubscribed(sid);
+    readers_.remove(sid);
 }
 
 void LiveKitEngine::onSubscribed(const QString& sid, quint64 userId, const std::shared_ptr<livekit::Track>& track) {
@@ -450,12 +547,17 @@ void LiveKitEngine::onSubscribed(const QString& sid, quint64 userId, const std::
     if (!room_ || it == remotes_.end() || !it->subscribed || userId == 0 || userId != it->userId) return;
     it->track = track;
     if (it->audio) audio_->remoteSubscribed(userId, sid, track);
+    else if (track) {
+        startReader(sid, userId, it->source == int(livekit::TrackSource::SOURCE_CAMERA) ? VideoKind::Camera : VideoKind::Screen, track);
+        askQuality(sid);
+    }
     if (it->reask) askAgain(sid, kReaskDelayMs);
 }
 
 void LiveKitEngine::onUnsubscribed(const QString& sid) {
     if (auto it = remotes_.find(sid); it != remotes_.end()) it->track.reset();
     audio_->remoteUnsubscribed(sid);
+    readers_.remove(sid);
 }
 
 void LiveKitEngine::onSpeakers(const QStringList& identities) {
@@ -489,9 +591,21 @@ void LiveKitEngine::onDisconnected(const QString& reason) {
 }
 
 void LiveKitEngine::finish(const QString& reason, bool failedToJoin) {
+    for (VideoKind kind : { VideoKind::Screen, VideoKind::Camera }) {
+        OwnVideo& v = video_[int(kind)];
+        if (v.publisher && v.publisher->active()) {
+            v.publisher->stop();
+            emit videoStopped(kind, QString());
+        }
+        v.track.reset();
+        v.sid.clear();
+        v.publishing = false;
+    }
+    readers_.clear();
     sdk_.waitForDone();
     roundTripTimer_->stop();
     bitrateTimer_->stop();
+    frames().clear();
     audio_->clearRemote();
     audio_->setSending(false);
     audio_->setPlaying(false);
@@ -680,6 +794,119 @@ void LiveKitEngine::checkConstantBitrate() {
             emit constantBitrateMissing();
         }, Qt::QueuedConnection);
     });
+}
+
+
+synapsys::voice::lk::VideoPublisher* LiveKitEngine::publisher(VideoKind kind) {
+    OwnVideo& v = video_[int(kind)];
+    if (v.publisher) return v.publisher;
+
+    v.publisher = new VideoPublisher(kind, &frames(), this);
+    connect(v.publisher, &VideoPublisher::trackReady, this, [this, kind](std::shared_ptr<livekit::LocalVideoTrack> track) {
+        video_[int(kind)].track = std::move(track);
+        publishVideo(kind);
+    });
+    connect(v.publisher, &VideoPublisher::failed, this, [this, kind](const QString& reason) { stopVideo(kind, reason); });
+    return v.publisher;
+}
+
+void LiveKitEngine::startScreen(const VideoSource& source, const VideoQuality& quality) {
+    startVideo(VideoKind::Screen, source, quality);
+}
+
+void LiveKitEngine::stopScreen() {
+    stopVideo(VideoKind::Screen, QString());
+}
+
+void LiveKitEngine::startCamera(const VideoSource& source, const VideoQuality& quality) {
+    startVideo(VideoKind::Camera, source, quality);
+}
+
+void LiveKitEngine::stopCamera() {
+    stopVideo(VideoKind::Camera, QString());
+}
+
+void LiveKitEngine::startVideo(VideoKind kind, const VideoSource& source, const VideoQuality& quality) {
+    if (!room_ || state_ == State::Idle) {
+        emit videoStopped(kind, QStringLiteral("not connected"));
+        return;
+    }
+
+    // Something else shown before goes first; the new capture brings its own track.
+    unpublishVideo(kind);
+    video_[int(kind)].track.reset();
+    publisher(kind)->start(source, quality);
+}
+
+void LiveKitEngine::stopVideo(VideoKind kind, const QString& reason) {
+    OwnVideo& v = video_[int(kind)];
+    const bool was = v.publisher && (v.publisher->active() || v.track);
+    unpublishVideo(kind);
+    if (v.publisher) v.publisher->stop();
+    v.track.reset();
+    if (was) emit videoStopped(kind, reason);
+}
+
+void LiveKitEngine::publishVideo(VideoKind kind) {
+    OwnVideo& v = video_[int(kind)];
+    if (!room_ || !keyed_ || !v.track || v.publishing || !v.sid.isEmpty() || !v.publisher
+        || state_ == State::Idle || state_ == State::Connecting)
+        return;
+
+    // Several sizes, the full one on top: viewers of small tiles get a small one, text stays sharp in a big one.
+    // A screen keeps its resolution when the connection tightens, a camera its smoothness.
+    const VideoQuality q = v.publisher->quality();
+    livekit::TrackPublishOptions options;
+    options.source = kind == VideoKind::Camera ? livekit::TrackSource::SOURCE_CAMERA : livekit::TrackSource::SOURCE_SCREENSHARE;
+    options.video_codec = livekit::VideoCodec::VP8;
+    options.video_encoding = livekit::VideoEncodingOptions{ std::uint64_t(q.maxKbps) * 1000, double(q.fps) };
+    options.simulcast = true;
+    options.degradation_preference = kind == VideoKind::Camera ? livekit::DegradationPreference::Balanced
+                                   : q.fps >= 60 ? livekit::DegradationPreference::MaintainFramerate
+                                                 : livekit::DegradationPreference::MaintainResolution;
+
+    v.publishing = true;
+    livekit::Room* room = room_.get();
+    sdk_.start([this, room, track = v.track, options, kind] {
+        QString sid;
+        try {
+            if (const auto lp = room->localParticipant().lock()) {
+                lp->publishTrack(track, options);
+                sid = QString::fromStdString(track->sid());
+            }
+        } catch (const std::exception& e) {
+            qWarning() << "Voice: a picture could not be published:" << e.what();
+        }
+        QMetaObject::invokeMethod(this, [this, kind, track, sid] {
+            OwnVideo& own = video_[int(kind)];
+            own.publishing = false;
+            if (own.track != track) return;  // Replaced or stopped meanwhile.
+            if (sid.isEmpty()) {
+                stopVideo(kind, QStringLiteral("publish"));
+                return;
+            }
+            own.sid = sid;
+            emit videoStarted(kind);
+        }, Qt::QueuedConnection);
+    });
+}
+
+void LiveKitEngine::unpublishVideo(VideoKind kind) {
+    OwnVideo& v = video_[int(kind)];
+    if (v.sid.isEmpty() || !room_) {
+        v.sid.clear();
+        return;
+    }
+
+    livekit::Room* room = room_.get();
+    sdk_.start([room, sid = v.sid.toStdString()] {
+        try {
+            if (const auto lp = room->localParticipant().lock()) lp->unpublishTrack(sid);
+        } catch (const std::exception& e) {
+            qWarning() << "Voice: a picture could not be taken back:" << e.what();
+        }
+    });
+    v.sid.clear();
 }
 
 }
