@@ -12,6 +12,9 @@ class QToolButton;
 
 namespace synapsys::voice { class VideoFrames; }
 
+/** @brief Which of someone's pictures a tile shows while they share a screen and their camera. */
+enum class StreamShow : quint8 { Both = 0, Screen = 1, Camera = 2 };
+
 /** @brief Someone live in a streaming channel, as the panel shows them. */
 struct StreamView {
     quint64 userId = 0;
@@ -25,6 +28,9 @@ struct StreamView {
     bool you = false;
     bool speaking = false;
     int watching = 0;  ///< How many others are in the call.
+    bool paused = false;                ///< Not received, for this device only.
+    StreamShow show = StreamShow::Both; ///< With a screen and a camera: which to show.
+    QString quality;   ///< How it is received, as the focused tile's caption ends: "Auto quality".
 };
 
 /**
@@ -37,6 +43,11 @@ struct StreamView {
  * frame VideoFrames holds for them (a screen with their camera in a corner
  * when they show both), and the round controls under them. Tiles are painted,
  * not widgets: sixteen of them cost one paint per batch of frames.
+ *
+ * Focus (board VCStreamFocus) makes one tile large with the others in a strip
+ * under it. Each tile's ⋯ asks for its menu, which the controller fills; a
+ * paused tile offers Resume, one showing a screen and a camera offers Screen,
+ * Camera or Both.
  */
 class StreamPanel : public QFrame {
     Q_OBJECT
@@ -75,6 +86,12 @@ public:
     /** @brief Who is talking changed; nothing else did. */
     void setSpeaking(const QSet<quint64>& userIds);
 
+    /** @brief How the tiles are laid out in the call. */
+    enum class Layout { Grid, Focus };
+
+    /** @brief Lays the tiles out as @p layout; in Focus @p focused is the large one (the first if not live). */
+    void setLayout(Layout layout, quint64 focused);
+
     /** @brief One tile as it is on screen now, for asking the right picture size. */
     struct TileSize {
         quint64 userId = 0;
@@ -101,6 +118,18 @@ signals:
 
     /** @brief The tiles changed size or number: the sizes asked for may need to follow. */
     void tilesResized();
+
+    /** @brief A tile was clicked: it is to be focused. */
+    void tileClicked(quint64 userId);
+
+    /** @brief A tile's ⋯ was clicked, or the tile right-clicked: its menu, at @p globalPos. */
+    void optionsRequested(quint64 userId, const QPoint& globalPos);
+
+    /** @brief Resume on a paused tile. */
+    void resumeClicked(quint64 userId);
+
+    /** @brief Screen, Camera or Both was picked on a tile. */
+    void showPicked(quint64 userId, StreamShow show);
 
 private:
     void refreshControls();

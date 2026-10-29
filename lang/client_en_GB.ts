@@ -15650,6 +15650,18 @@ Reached at %2</translation>
             <source>label.voiceInVoice</source>
             <translation>%1 in voice</translation>
         </message>
+        <message>
+            <source>label.streamLive</source>
+            <translation>LIVE</translation>
+        </message>
+        <message>
+            <source>label.streamLiveHere</source>
+            <translation>%1 live · %2 here</translation>
+        </message>
+        <message>
+            <source>label.streamHere</source>
+            <translation>%1 here</translation>
+        </message>
     </context>
     <context>
         <name>VoiceViewController</name>
@@ -16149,6 +16161,38 @@ Reached at %2</translation>
             <source>tooltip.streamLeave</source>
             <translation>Leave</translation>
         </message>
+        <message>
+            <source>label.streamFocusHint</source>
+            <translation>Click a tile to focus it. Others keep playing small.</translation>
+        </message>
+        <message>
+            <source>label.streamNamePaused</source>
+            <translation>%1 · paused</translation>
+        </message>
+        <message>
+            <source>label.streamPausedForYou</source>
+            <translation>Paused for you</translation>
+        </message>
+        <message>
+            <source>button.streamResume</source>
+            <translation>Resume</translation>
+        </message>
+        <message>
+            <source>label.streamCaption</source>
+            <translation>%1 × %2 · %3 fps · %4</translation>
+        </message>
+        <message>
+            <source>label.streamShowScreen</source>
+            <translation>Screen</translation>
+        </message>
+        <message>
+            <source>label.streamShowCamera</source>
+            <translation>Camera</translation>
+        </message>
+        <message>
+            <source>label.streamShowBoth</source>
+            <translation>Both</translation>
+        </message>
     </context>
     <context>
         <name>StreamViewController</name>
@@ -16187,6 +16231,86 @@ Reached at %2</translation>
         <message>
             <source>action.streamSwitchCamera</source>
             <translation>Switch camera</translation>
+        </message>
+        <message>
+            <source>tab.streamGrid</source>
+            <translation>Grid</translation>
+        </message>
+        <message>
+            <source>tab.streamFocus</source>
+            <translation>Focus</translation>
+        </message>
+        <message>
+            <source>label.streamForYouOnly</source>
+            <translation>FOR YOU ONLY</translation>
+        </message>
+        <message>
+            <source>label.streamVoiceOf</source>
+            <translation>%1&apos;s voice</translation>
+        </message>
+        <message>
+            <source>action.streamPauseVideo</source>
+            <translation>Pause video</translation>
+        </message>
+        <message>
+            <source>action.streamResumeVideo</source>
+            <translation>Resume video</translation>
+        </message>
+        <message>
+            <source>action.streamMuteVoice</source>
+            <translation>Mute %1&apos;s voice</translation>
+        </message>
+        <message>
+            <source>action.streamQuality</source>
+            <translation>Quality</translation>
+        </message>
+        <message>
+            <source>label.streamQualityAuto</source>
+            <translation>Auto quality</translation>
+        </message>
+        <message>
+            <source>label.streamQualityFull</source>
+            <translation>Full quality</translation>
+        </message>
+        <message>
+            <source>label.streamQualityLow</source>
+            <translation>Data saver</translation>
+        </message>
+        <message>
+            <source>label.streamQualityNote</source>
+            <translation>Auto follows the tile size; your connection lowers any of them when it must.</translation>
+        </message>
+        <message>
+            <source>action.streamStopTheirs</source>
+            <translation>Stop %1&apos;s stream</translation>
+        </message>
+        <message>
+            <source>label.streamWatchingCount</source>
+            <translation>%1 · %2 watching</translation>
+        </message>
+        <message>
+            <source>label.streamScreen</source>
+            <translation>Screen</translation>
+        </message>
+        <message>
+            <source>label.streamCamera</source>
+            <translation>Camera</translation>
+        </message>
+        <message>
+            <source>label.streamYourScreen</source>
+            <translation>Your screen</translation>
+        </message>
+        <message>
+            <source>label.streamYourCamera</source>
+            <translation>Your camera</translation>
+        </message>
+        <message>
+            <source>label.streamQualityAutoBrief</source>
+            <translation>Auto</translation>
+        </message>
+        <message>
+            <source>label.streamQualityFullBrief</source>
+            <translation>Full</translation>
         </message>
     </context>
     <context>
@@ -16314,6 +16438,37 @@ Reached at %2</translation>
         <message>
             <source>dialog.goLiveCameraSwitch.title</source>
             <translation>Switch camera</translation>
+        </message>
+    </context>
+    <context>
+        <name>StreamSide</name>
+        <message>
+            <source>tab.streamSidePeople</source>
+            <translation>People · %1</translation>
+        </message>
+        <message>
+            <source>tab.streamSideChat</source>
+            <translation>Chat</translation>
+        </message>
+        <message>
+            <source>label.streamSideLive</source>
+            <translation>LIVE · %1</translation>
+        </message>
+        <message>
+            <source>label.streamSideInVoice</source>
+            <translation>IN VOICE · %1</translation>
+        </message>
+        <message>
+            <source>label.streamSideWatching</source>
+            <translation>WATCHING · %1</translation>
+        </message>
+        <message>
+            <source>label.streamSideYou</source>
+            <translation>%1 (you)</translation>
+        </message>
+        <message>
+            <source>label.streamSideEmpty</source>
+            <translation>Nobody is in the call yet.</translation>
         </message>
     </context>
 </TS>

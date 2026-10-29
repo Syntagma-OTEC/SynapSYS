@@ -17,6 +17,19 @@
 #include <cmath>
 
 namespace {
+    /** @return The words of the LIVE mark on a streaming channel's row: small, bold, spaced. */
+    QFont liveMarkFont() {
+        QFont f;
+        f.setPixelSize(synapsys::theme::DisplayPrefs::textPx(10));
+        f.setWeight(QFont::Bold);
+        f.setLetterSpacing(QFont::PercentageSpacing, 104);
+        return f;
+    }
+
+    QSize liveMarkSize() {
+        return { QFontMetrics(liveMarkFont()).horizontalAdvance(QCoreApplication::translate("ChannelItemDelegate", "label.streamLive")) + 12, 18 };
+    }
+
     constexpr int kGlyph = 14;        ///< A category's chevron.
     constexpr int kCategoryText = 13; ///< A category's name, in pixels at 100 % text.
     constexpr int kCategoryInset = 8; ///< From the row's left edge to a category's name.
@@ -159,12 +172,29 @@ void ChannelItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& o
         if (!faces.isEmpty()) {
             const int below = synapsys::theme::DisplayPrefs::textPx(kFacesHeight);
             row.rect.setHeight(option.rect.height() - below);
-            paintFaces(painter, QRect(option.rect.left(), row.rect.bottom() + 1, option.rect.width(), below), faces);
+            paintFaces(painter, QRect(option.rect.left(), row.rect.bottom() + 1, option.rect.width(), below), faces,
+                       static_cast<synapsys::model::ChannelType>(index.data(ChannelTypeRole).toInt()) == synapsys::model::ChannelType::Streaming);
         }
 
         // Chosen: the fill and the accent under it, inset as the stylesheet insets an item.
         if (row.state & QStyle::State_Selected) synapsys::ui::paintChosenRow(painter, QRectF(row.rect).adjusted(2, 1, -2, -1));
         QStyledItemDelegate::paint(painter, row, index);
+
+        // Someone live in a streaming channel: the red LIVE at the row's end, its name cut short before it.
+        if (showsLive(index)) {
+            const QSize mark = liveMarkSize();
+            const QRectF box(row.rect.right() - 8 - mark.width(), row.rect.top() + (row.rect.height() - mark.height()) / 2.0,
+                             mark.width(), mark.height());
+            painter->save();
+            painter->setRenderHint(QPainter::Antialiasing, true);
+            painter->setPen(Qt::NoPen);
+            painter->setBrush(synapsys::theme::ThemeColors::instance().color(QStringLiteral("accent")));
+            painter->drawRoundedRect(box, 4, 4);
+            painter->setFont(liveMarkFont());
+            painter->setPen(Qt::white);
+            painter->drawText(box, Qt::AlignCenter, QCoreApplication::translate("ChannelItemDelegate", "label.streamLive"));
+            painter->restore();
+        }
         if (!hasThreads) return;
 
         // A channel with threads: its line starts under its glyph and runs on into them,
@@ -312,18 +342,41 @@ void ChannelItemDelegate::initStyleOption(QStyleOptionViewItem* option, const QM
     option->icon = QIcon(typeGlyph(type, kChannelGlyph, glyph, ratio));
     option->decorationSize = QSize(kChannelGlyph, kChannelGlyph);
     option->features |= QStyleOptionViewItem::HasDecoration;
+
+    // Room for LIVE at the end: the name is cut short before it.
+    if (type == synapsys::model::ChannelType::Streaming && view_ && showsLive(index)) {
+        QStyleOptionViewItem measured = *option;
+        const QRect text = view_->style()->subElementRect(QStyle::SE_ItemViewItemText, &measured, view_);
+        const int room = option->rect.right() - 8 - liveMarkSize().width() - 6 - text.left();
+        option->text = option->fontMetrics.elidedText(option->text, Qt::ElideRight, std::max(0, room));
+    }
 }
 
 QVector<VoiceFace> ChannelItemDelegate::facesOf(const QModelIndex& index) const {
     if (!callFaces_ || !index.parent().isValid() || isThreadRow(index)) return {};
-    if (static_cast<synapsys::model::ChannelType>(index.data(ChannelTypeRole).toInt()) != synapsys::model::ChannelType::Voice) return {};
+    const auto type = static_cast<synapsys::model::ChannelType>(index.data(ChannelTypeRole).toInt());
+    if (type != synapsys::model::ChannelType::Voice && type != synapsys::model::ChannelType::Streaming) return {};
     return callFaces_(index.data(PersistentIdRole).toString().toULongLong());
 }
 
-void ChannelItemDelegate::paintFaces(QPainter* painter, const QRect& rect, const QVector<VoiceFace>& faces) const {
+bool ChannelItemDelegate::showsLive(const QModelIndex& index) const {
+    if (static_cast<synapsys::model::ChannelType>(index.data(ChannelTypeRole).toInt()) != synapsys::model::ChannelType::Streaming) return false;
+    for (const VoiceFace& f : facesOf(index))
+        if (f.live) return true;
+    return false;
+}
+
+void ChannelItemDelegate::paintFaces(QPainter* painter, const QRect& rect, const QVector<VoiceFace>& all, bool streaming) const {
     const auto& theme = synapsys::theme::ThemeColors::instance();
     painter->save();
     painter->setRenderHint(QPainter::Antialiasing, true);
+
+    // A streaming channel shows who is live while anyone is; everyone in it otherwise.
+    QVector<VoiceFace> faces;
+    for (const VoiceFace& f : all)
+        if (f.live) faces.append(f);
+    const int live = int(faces.size());
+    if (!streaming || faces.isEmpty()) faces = all;
 
     // Up to five faces, each over the one before, ringed in the panel's colour or in green while talking.
     const int shown = std::min<int>(kMaxFaces, int(faces.size()));
@@ -341,7 +394,9 @@ void ChannelItemDelegate::paintFaces(QPainter* painter, const QRect& rect, const
     painter->setFont(font);
     painter->setPen(theme.color(QStringLiteral("text-muted")));
     const int x = rect.left() + kFacesInset + (shown - 1) * kFaceStep + kFace + 6;
-    const QString words = QCoreApplication::translate("ChannelItemDelegate", "label.voiceInVoice").arg(faces.size());
+    const QString words = !streaming ? QCoreApplication::translate("ChannelItemDelegate", "label.voiceInVoice").arg(all.size())
+                        : live > 0 ? QCoreApplication::translate("ChannelItemDelegate", "label.streamLiveHere").arg(live).arg(all.size())
+                                   : QCoreApplication::translate("ChannelItemDelegate", "label.streamHere").arg(all.size());
     painter->drawText(QRect(x, rect.top(), std::max(0, rect.right() - 8 - x), rect.height()), Qt::AlignVCenter | Qt::AlignLeft,
                       QFontMetrics(font).elidedText(words, Qt::ElideRight, std::max(0, rect.right() - 8 - x)));
     painter->restore();

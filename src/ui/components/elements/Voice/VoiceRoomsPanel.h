@@ -20,6 +20,7 @@ struct VoiceFace {
     bool serverMuted = false;
     bool serverDeafened = false;
     bool whispering = false;  ///< Whispering to this device now.
+    bool live = false;        ///< Showing a screen or a camera (streaming channels).
     QPixmap picture;   ///< Their face, already drawn, where a list needs it ready (ChannelItemDelegate).
 };
 

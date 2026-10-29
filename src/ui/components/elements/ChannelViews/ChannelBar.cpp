@@ -3,6 +3,7 @@
 #include "src/theme/ThemeColors.h"
 #include "src/theme/WallpaperSurface.h"
 #include "src/ui/PlainText.h"
+#include "src/ui/Icons.h"
 #include "src/ui/components/delegates/ChannelItemDelegate.h"
 #include "src/ui/components/elements/ModerationNotice/ModerationNotice.h"
 #include "src/ui/components/elements/Sidebar/PanelButton.h"
@@ -390,9 +391,10 @@ void ChannelBar::setTrail(const QString& place) {
     update();
 }
 
-void ChannelBar::setTabs(const QStringList& names, int current) {
-    if (names != tabNames_) {
+void ChannelBar::setTabs(const QStringList& names, int current, const QStringList& icons) {
+    if (names != tabNames_ || icons != tabIcons_) {
         tabNames_ = names;
+        tabIcons_ = icons;
         for (QAbstractButton* b : tabGroup_->buttons()) {
             tabGroup_->removeButton(b);
             b->deleteLater();
@@ -401,6 +403,14 @@ void ChannelBar::setTabs(const QStringList& names, int current) {
         for (int i = 0; i < names.size(); ++i) {
             auto* tab = new QPushButton(names[i], tabs_);
             tab->setObjectName(QStringLiteral("channelBarTab"));
+            if (i < icons.size()) {
+                tab->setText(QString());
+                tab->setIcon(synapsys::ui::themedIcon(icons[i]));
+                tab->setIconSize(QSize(15, 15));
+                tab->setToolTip(names[i]);
+                tab->setAccessibleName(names[i]);
+                tab->setProperty("iconOnly", true);
+            }
             tab->setCheckable(true);
             tab->setCursor(Qt::PointingHandCursor);
             tab->setFocusPolicy(Qt::NoFocus);

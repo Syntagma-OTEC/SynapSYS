@@ -11,6 +11,7 @@ namespace {
     const QString kPeople = QStringLiteral("voice/people/");
     const QString kWhisper = QStringLiteral("voice/whisper");
     const QString kTargets = QStringLiteral("voice/whisperTargets/");
+    const QString kStreamShow = QStringLiteral("voice/streamShow/");
 
     /** @brief A key from the settings file, as long as it is one key, or the default. */
     QKeySequence keyOr(const QString& name, const QKeySequence& fallback) {
@@ -207,6 +208,27 @@ int peopleSet() {
 
 void resetPeople() {
     QSettings().remove(kPeople.chopped(1));
+    QSettings().remove(kStreamShow.chopped(1));
+}
+
+StreamShow streamShowFor(quint64 userId) {
+    const int v = QSettings().value(kStreamShow + QString::number(userId), 0).toInt();
+    return v == 1 ? StreamShow::Screen : v == 2 ? StreamShow::Camera : StreamShow::Both;
+}
+
+void setStreamShowFor(quint64 userId, StreamShow show) {
+    QSettings s;
+    const QString key = kStreamShow + QString::number(userId);
+    if (show == StreamShow::Both) {
+        s.remove(key);
+        return;
+    }
+
+    // A new person past the cap is not kept, as with volumes.
+    s.beginGroup(kStreamShow.chopped(1));
+    const bool full = !s.contains(QString::number(userId)) && s.childKeys().size() >= kMaxPeopleKept;
+    s.endGroup();
+    if (!full) s.setValue(key, int(show));
 }
 
 }

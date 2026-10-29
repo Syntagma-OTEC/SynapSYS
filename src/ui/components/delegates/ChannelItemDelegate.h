@@ -77,7 +77,8 @@ public:
     using CallFaces = std::function<QVector<VoiceFace>(quint64 channelId)>;
 
     /**
-     * @brief Where the faces under a voice channel come from (board Sidebar: a stack and "9 in voice").
+     * @brief Where the faces under a voice or streaming channel come from (board Sidebar: a stack and
+     *        "9 in voice"; under a streaming one those live and "3 live · 9 here", with LIVE on its row).
      *
      * A channel with people in its call is that much taller; the view is told
      * to lay out again when the calls change.
@@ -125,9 +126,12 @@ private:
     /** @brief See setCallFaces(). */
     CallFaces callFaces_;
 
-    /** @return The faces under @p index's row; none for anything but a voice channel. */
+    /** @return The faces under @p index's row; none for anything but a voice or streaming channel. */
     QVector<VoiceFace> facesOf(const QModelIndex& index) const;
 
-    /** @brief The faces and "N in voice" under a voice channel, in @p rect. */
-    void paintFaces(QPainter* painter, const QRect& rect, const QVector<VoiceFace>& faces) const;
+    /** @brief The faces and "N in voice" under a voice channel, or those live and "3 live · 9 here" under a streaming one. */
+    void paintFaces(QPainter* painter, const QRect& rect, const QVector<VoiceFace>& faces, bool streaming) const;
+
+    /** @return Whether @p index is a streaming channel with someone live: LIVE at its row's right end. */
+    bool showsLive(const QModelIndex& index) const;
 };

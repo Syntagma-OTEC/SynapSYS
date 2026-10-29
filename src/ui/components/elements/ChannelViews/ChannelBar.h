@@ -81,8 +81,9 @@ public:
     /**
      * @brief Offers views of the open channel to switch between, as "Board, Table, Checklist", @p current picked.
      *        Empty for none.
+     * @param icons Icons shown instead of the names, one per tab; the names are then their tooltips. Empty for text.
      */
-    void setTabs(const QStringList& names, int current);
+    void setTabs(const QStringList& names, int current, const QStringList& icons = {});
 
     /** @return Which view is picked; -1 with none offered. */
     int currentTab() const;
@@ -155,6 +156,7 @@ private:
     /** @brief Where each place on the path that leads somewhere is, as last painted. */
     QVector<QRect> pathBoxes_;
     QWidget* tabs_ = nullptr;
+    QStringList tabIcons_;
     class QButtonGroup* tabGroup_ = nullptr;
     QStringList tabNames_;
     QPushButton* secondary_ = nullptr;

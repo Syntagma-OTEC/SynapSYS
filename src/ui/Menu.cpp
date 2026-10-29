@@ -118,7 +118,8 @@ void Menu::paintEvent(QPaintEvent* event) {
                                                  : colours.color(QStringLiteral("text-faint"));
         if (action == activeAction()) colour.setAlphaF(0.75);
         painter.setPen(colour);
-        painter.drawText(row.adjusted(0, 0, -12, 0), Qt::AlignRight | Qt::AlignVCenter, text.mid(tab + 1));
+        // Clear of a submenu's arrow, where there is one.
+        painter.drawText(row.adjusted(0, 0, action->menu() ? -28 : -12, 0), Qt::AlignRight | Qt::AlignVCenter, text.mid(tab + 1));
     }
 }
 

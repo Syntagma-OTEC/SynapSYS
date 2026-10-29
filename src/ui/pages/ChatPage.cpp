@@ -14,6 +14,7 @@
 #include "src/ui/components/elements/Sidebar/SelfPanel.h"
 #include "src/ui/components/elements/Voice/VoiceConnectedPanel.h"
 #include "src/ui/components/elements/Voice/StreamPanel.h"
+#include "src/ui/components/elements/Voice/StreamSide.h"
 #include "src/ui/components/elements/Voice/VoiceRoomsPanel.h"
 #include "src/ui/components/elements/Sidebar/ServerHeader.h"
 #include "src/ui/components/elements/Sidebar/SidebarSwitch.h"
@@ -117,11 +118,35 @@ void ChatPage::showMessages() {
     if (columns_ && columns_->isOpen(synapsys::ui::ChatColumns::Side::Left)) columns_->close();
 
     // A conversation, or nothing open: the composer is there again, or its notice.
+    showMessagesPage();
+    setChatBeside(false);
+}
+
+void ChatPage::showMessagesPage() {
     composerWanted_ = true;
     refreshComposer();
     voiceRooms_->hide();
     streamPanel_->hide();
     middlePages_->setCurrentWidget(messagesPage_);
+}
+
+void ChatPage::setChatBeside(bool beside) {
+    if (beside == chatBeside_) return;
+    chatBeside_ = beside;
+
+    // In the same order either way; the messages take the height.
+    auto* from = static_cast<QBoxLayout*>(beside ? messagesPage_->layout() : streamSide_->chatHost()->layout());
+    auto* to = static_cast<QBoxLayout*>(beside ? streamSide_->chatHost()->layout() : messagesPage_->layout());
+    for (QWidget* w : std::initializer_list<QWidget*>{ ui_->listMessages, ui_->lblTypingIndicator, ui_->inputMessage,
+                                                       composerNotice_, commandForm_ }) {
+        const bool shown = !w->isHidden();
+        from->removeWidget(w);
+        to->addWidget(w, w == ui_->listMessages ? 1 : 0);
+        w->setVisible(shown);
+    }
+
+    if (beside) setSidePanel(streamSide_);
+    else if (sidePanel_ == streamSide_) setSidePanel(nullptr);
 }
 
 void ChatPage::setComposerNotice(synapsys::ui::ModerationTone tone, const QString& text, const QString& action) {
@@ -153,6 +178,9 @@ void ChatPage::showChannelView(synapsys::model::ChannelType type) {
     // Picked from the folded channels, as a conversation is in showMessages().
     if (columns_ && columns_->isOpen(synapsys::ui::ChatColumns::Side::Left)) columns_->close();
 
+    // A streaming channel keeps its chat beside the streams; nothing else does.
+    if (type != ChannelType::Streaming) setChatBeside(false);
+
     // An announcements channel is read here and written in from "New post": no composer.
     // A forum lists its posts; one opened shows its replies there instead.
     if (type == ChannelType::Forum) {
@@ -168,9 +196,10 @@ void ChatPage::showChannelView(synapsys::model::ChannelType type) {
     }
 
     if (synapsys::model::holdsMessages(type)) {
-        showMessages();
+        showMessagesPage();
         voiceRooms_->setVisible(type == ChannelType::Voice);
         streamPanel_->setVisible(type == ChannelType::Streaming);
+        setChatBeside(type == ChannelType::Streaming);
         if (type == ChannelType::Announcements) {
             composerWanted_ = false;
             refreshComposer();
@@ -227,6 +256,8 @@ void ChatPage::buildSearch() {
     rightPages_->addWidget(searchPanel_);
     rightPages_->addWidget(inboxPanel_);
     rightPages_->addWidget(threadPanel_);
+    streamSide_ = new StreamSide(rightPages_);
+    rightPages_->addWidget(streamSide_);
     rightColumn_->column()->addWidget(rightPages_, 1);
 }
 

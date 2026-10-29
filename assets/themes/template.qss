@@ -967,6 +967,14 @@ QLabel#menuHeading, QLabel#menuHeading:disabled {
     padding: 6px 10px 3px 10px;
 }
 
+/* A line of explanation under a menu's entries, as under Quality. */
+QLabel#menuNote {
+    background-color: transparent;
+    color: @text-faint@;
+    font-size: 11px;
+    padding: 4px 10px 4px 10px;
+}
+
 QMenu::item:selected {
     background-color: @accent@;
     color: @selected-text@;
@@ -1514,6 +1522,8 @@ QWidget#voiceRooms,
 QWidget#streamPanel,
 QWidget#serverHeader,
 QWidget#sidebarSwitch,
+QWidget#streamSideTabs,
+QScrollArea#streamPeopleScroll,
 QWidget#chatControls,
 QWidget#channelBar,
 QWidget#channelPlaceholder,
@@ -1534,6 +1544,12 @@ QWidget#streamInside,
 QWidget#streamCards,
 QWidget#streamGrid,
 QWidget#streamVoiceStack,
+QWidget#streamSide,
+QStackedWidget#streamSidePages,
+QScrollArea#streamPeopleScroll > QWidget > QWidget,
+QWidget#streamPeopleInner,
+QWidget#streamPeople,
+QWidget#streamChat,
 QLabel#streamExplain {
     background: transparent;
     border: none;
@@ -2116,6 +2132,10 @@ QPushButton#channelBarTab {
     color: @text-muted@;
     padding: 3px 10px;
     min-height: 0;
+}
+
+QPushButton#channelBarTab[iconOnly="true"] {
+    padding: 3px 7px;
 }
 
 QPushButton#channelBarTab:hover {

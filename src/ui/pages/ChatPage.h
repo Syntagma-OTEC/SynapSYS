@@ -35,6 +35,7 @@ class SelfPanel;
 class VoiceConnectedPanel;
 class VoiceRoomsPanel;
 class StreamPanel;
+class StreamSide;
 class ServerHeader;
 class ChannelTreeView;
 class SidebarSwitch;
@@ -93,6 +94,9 @@ public:
     VoiceRoomsPanel* voiceRooms() const { return voiceRooms_; }
     /** @brief A streaming channel's streams, over its chat. */
     StreamPanel* streamPanel() const { return streamPanel_; }
+
+    /** @return A streaming channel's People and Chat, in the members list's place while one is open. */
+    StreamSide* streamSide() const { return streamSide_; }
 
     /** @brief Above one's own panel while in a call. */
     VoiceConnectedPanel* voiceConnected() const { return voiceConnected_; }
@@ -289,6 +293,7 @@ private:
     SelfPanel*      selfPanel_     = nullptr;
     VoiceRoomsPanel*     voiceRooms_     = nullptr;
     StreamPanel*    streamPanel_   = nullptr;
+    StreamSide*     streamSide_    = nullptr;
     VoiceConnectedPanel* voiceConnected_ = nullptr;
     QWidget*        controls_      = nullptr;
     QHBoxLayout*    controlsRow_   = nullptr;
@@ -320,6 +325,16 @@ private:
 
     /** @brief The composer or its notice, whichever applies, when the channel has a composer. */
     void refreshComposer();
+
+    /**
+     * @brief Moves the chat (the messages, the typing line, the composer and what takes its place) onto the
+     *        streaming column's Chat tab, or back under what the middle shows; the column comes and goes with it.
+     */
+    void setChatBeside(bool beside);
+
+    /** @brief The messages' page in the middle, its composer wanted; showMessages() without moving the chat. */
+    void showMessagesPage();
+    bool chatBeside_ = false;
     ChannelPlaceholder* placeholder_ = nullptr;
     RulesView*      rulesView_     = nullptr;
     QWidget*        sidePanel_     = nullptr;   ///< In the members list's place; nullptr for the list.

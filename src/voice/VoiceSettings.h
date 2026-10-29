@@ -76,4 +76,13 @@ namespace synapsys::voice::settings {
     /** @brief Back to everyone as they come. */
     void resetPeople();
 
+    /** @brief Which of someone's pictures to show while they share a screen and their camera. */
+    enum class StreamShow : quint8 { Both = 0, Screen = 1, Camera = 2 };
+
+    /** @return What this device shows of @p userId's stream: both unless picked otherwise. */
+    StreamShow streamShowFor(quint64 userId);
+
+    /** @brief Keeps the pick for @p userId; at most kMaxPeopleKept people have one. */
+    void setStreamShowFor(quint64 userId, StreamShow show);
+
 }

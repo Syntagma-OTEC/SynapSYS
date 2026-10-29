@@ -177,6 +177,7 @@ QVector<VoiceFace> VoiceViewController::facesOf(quint64 channelId) const {
         f.serverMuted = m.serverMuted;
         f.serverDeafened = m.serverDeafened;
         f.whispering = channelId == voice_->channel() && voice_->whisperingToMe(m.userId);
+        f.live = m.live();
         out.append(f);
     }
     return out;

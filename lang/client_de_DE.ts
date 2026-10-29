@@ -15650,6 +15650,18 @@ Erreicht unter %2</translation>
             <source>label.voiceInVoice</source>
             <translation>%1 im Gespräch</translation>
         </message>
+        <message>
+            <source>label.streamLive</source>
+            <translation>LIVE</translation>
+        </message>
+        <message>
+            <source>label.streamLiveHere</source>
+            <translation>%1 live · %2 da</translation>
+        </message>
+        <message>
+            <source>label.streamHere</source>
+            <translation>%1 da</translation>
+        </message>
     </context>
     <context>
         <name>VoiceViewController</name>
@@ -16149,6 +16161,38 @@ Erreicht unter %2</translation>
             <source>tooltip.streamLeave</source>
             <translation>Verlassen</translation>
         </message>
+        <message>
+            <source>label.streamFocusHint</source>
+            <translation>Klicke auf eine Kachel, um sie groß zu zeigen. Die anderen laufen klein weiter.</translation>
+        </message>
+        <message>
+            <source>label.streamNamePaused</source>
+            <translation>%1 · pausiert</translation>
+        </message>
+        <message>
+            <source>label.streamPausedForYou</source>
+            <translation>Für dich pausiert</translation>
+        </message>
+        <message>
+            <source>button.streamResume</source>
+            <translation>Fortsetzen</translation>
+        </message>
+        <message>
+            <source>label.streamCaption</source>
+            <translation>%1 × %2 · %3 fps · %4</translation>
+        </message>
+        <message>
+            <source>label.streamShowScreen</source>
+            <translation>Bildschirm</translation>
+        </message>
+        <message>
+            <source>label.streamShowCamera</source>
+            <translation>Kamera</translation>
+        </message>
+        <message>
+            <source>label.streamShowBoth</source>
+            <translation>Beides</translation>
+        </message>
     </context>
     <context>
         <name>StreamViewController</name>
@@ -16187,6 +16231,86 @@ Erreicht unter %2</translation>
         <message>
             <source>action.streamSwitchCamera</source>
             <translation>Kamera wechseln</translation>
+        </message>
+        <message>
+            <source>tab.streamGrid</source>
+            <translation>Raster</translation>
+        </message>
+        <message>
+            <source>tab.streamFocus</source>
+            <translation>Fokus</translation>
+        </message>
+        <message>
+            <source>label.streamForYouOnly</source>
+            <translation>NUR FÜR DICH</translation>
+        </message>
+        <message>
+            <source>label.streamVoiceOf</source>
+            <translation>Stimme von %1</translation>
+        </message>
+        <message>
+            <source>action.streamPauseVideo</source>
+            <translation>Video pausieren</translation>
+        </message>
+        <message>
+            <source>action.streamResumeVideo</source>
+            <translation>Video fortsetzen</translation>
+        </message>
+        <message>
+            <source>action.streamMuteVoice</source>
+            <translation>Stimme von %1 stummschalten</translation>
+        </message>
+        <message>
+            <source>action.streamQuality</source>
+            <translation>Qualität</translation>
+        </message>
+        <message>
+            <source>label.streamQualityAuto</source>
+            <translation>Automatische Qualität</translation>
+        </message>
+        <message>
+            <source>label.streamQualityFull</source>
+            <translation>Volle Qualität</translation>
+        </message>
+        <message>
+            <source>label.streamQualityLow</source>
+            <translation>Datensparmodus</translation>
+        </message>
+        <message>
+            <source>label.streamQualityNote</source>
+            <translation>Automatisch folgt der Kachelgröße; deine Verbindung senkt jede Stufe, wenn sie muss.</translation>
+        </message>
+        <message>
+            <source>action.streamStopTheirs</source>
+            <translation>Stream von %1 beenden</translation>
+        </message>
+        <message>
+            <source>label.streamWatchingCount</source>
+            <translation>%1 · %2 schauen zu</translation>
+        </message>
+        <message>
+            <source>label.streamScreen</source>
+            <translation>Bildschirm</translation>
+        </message>
+        <message>
+            <source>label.streamCamera</source>
+            <translation>Kamera</translation>
+        </message>
+        <message>
+            <source>label.streamYourScreen</source>
+            <translation>Dein Bildschirm</translation>
+        </message>
+        <message>
+            <source>label.streamYourCamera</source>
+            <translation>Deine Kamera</translation>
+        </message>
+        <message>
+            <source>label.streamQualityAutoBrief</source>
+            <translation>Auto</translation>
+        </message>
+        <message>
+            <source>label.streamQualityFullBrief</source>
+            <translation>Voll</translation>
         </message>
     </context>
     <context>
@@ -16314,6 +16438,37 @@ Erreicht unter %2</translation>
         <message>
             <source>dialog.goLiveCameraSwitch.title</source>
             <translation>Kamera wechseln</translation>
+        </message>
+    </context>
+    <context>
+        <name>StreamSide</name>
+        <message>
+            <source>tab.streamSidePeople</source>
+            <translation>Leute · %1</translation>
+        </message>
+        <message>
+            <source>tab.streamSideChat</source>
+            <translation>Chat</translation>
+        </message>
+        <message>
+            <source>label.streamSideLive</source>
+            <translation>LIVE · %1</translation>
+        </message>
+        <message>
+            <source>label.streamSideInVoice</source>
+            <translation>IM SPRACHCHAT · %1</translation>
+        </message>
+        <message>
+            <source>label.streamSideWatching</source>
+            <translation>SCHAUEN ZU · %1</translation>
+        </message>
+        <message>
+            <source>label.streamSideYou</source>
+            <translation>%1 (du)</translation>
+        </message>
+        <message>
+            <source>label.streamSideEmpty</source>
+            <translation>Noch niemand ist im Anruf.</translation>
         </message>
     </context>
 </TS>
