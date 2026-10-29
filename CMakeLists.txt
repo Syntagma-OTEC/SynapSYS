@@ -181,6 +181,18 @@ endif()
 if(WIN32)
     target_link_libraries(SynapSYS_Client PRIVATE crypt32)
 endif()
+# On X11, the windows one may share are read from the window manager (src/voice/X11Windows.cpp):
+# Qt's own list shows panels and desktops, and many windows without their titles.
+if(UNIX AND NOT APPLE)
+    find_package(PkgConfig QUIET)
+    if(PkgConfig_FOUND)
+        pkg_check_modules(XCB QUIET IMPORTED_TARGET xcb)
+    endif()
+    if(XCB_FOUND)
+        target_link_libraries(SynapSYS_Client PRIVATE PkgConfig::XCB)
+        target_compile_definitions(SynapSYS_Client PRIVATE SYNAPSYS_HAVE_XCB=1)
+    endif()
+endif()
 # How long the computer has gone untouched, for presence; see SystemIdle.cpp.
 if(APPLE)
     target_link_libraries(SynapSYS_Client PRIVATE "-framework ApplicationServices")

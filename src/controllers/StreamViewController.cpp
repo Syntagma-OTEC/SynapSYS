@@ -11,6 +11,7 @@
 #include "src/ui/components/elements/Voice/StreamPanel.h"
 #include "src/ui/components/models/UsersTreeModel.h"
 #include "src/ui/pages/ChatPage.h"
+#include "src/ui/pages/Overlay.h"
 
 #include <QCoreApplication>
 #include <QPushButton>
@@ -25,11 +26,12 @@ namespace {
     /** @brief Which buttons of the channel bar are this controller's, by their "owner" property. */
     constexpr const char* kOwner = "stream";
 
-    /** @return The picture size a tile of @p height needs: LiveKit sends the layer closest to it. */
+    /**
+     * @return The picture size a tile of @p height needs. The small layer is a quarter of the
+     *         pixels at a low bitrate, too soft for text: only tiles too small to read are given it.
+     */
     voice::VideoSize sizeFor(int height) {
-        if (height < 300) return voice::VideoSize::Small;
-        if (height < 600) return voice::VideoSize::Medium;
-        return voice::VideoSize::Full;
+        return height < 180 ? voice::VideoSize::Small : voice::VideoSize::Full;
     }
 }
 
@@ -241,14 +243,17 @@ void StreamViewController::openGoLive(bool camera) {
     for (const CallMember& m : voice_->members(open))
         if (m.live() && m.userId != me) ++liveNow;
 
+    // A pop-up over the window, as the other forms are; it shows its own heading.
     auto* dialog = new GoLiveDialog(page_->channelBar()->name(), setup.videoCap, liveNow, setup.maxStreams,
-                                    camera ? GoLiveDialog::Tab::Camera : GoLiveDialog::Tab::Screens, page_);
-    dialog->setAttribute(Qt::WA_DeleteOnClose);
-    connect(dialog, &QDialog::accepted, this, [this, dialog, open] {
+                                    camera ? GoLiveDialog::Tab::Camera : GoLiveDialog::Tab::Screens);
+    connect(dialog, &QDialog::finished, this, [this, dialog, open](int result) {
+        if (result != QDialog::Accepted) return;
         lastLevel_ = dialog->level();
         voice_->goLive(open, dialog->screenSource(), dialog->cameraSource(), dialog->level(), dialog->title());
     });
-    dialog->open();
+    synapsys::ui::OverlayOptions options;
+    options.heading = false;
+    synapsys::ui::Overlay::open(dialog, page_->window(), options);
 }
 
 }

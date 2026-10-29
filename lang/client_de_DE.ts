@@ -16272,36 +16272,24 @@ Erreicht unter %2</translation>
             <translation>Live gehen</translation>
         </message>
         <message>
-            <source>label.goLiveNoteWaylandHead</source>
-            <translation>Unter Wayland</translation>
-        </message>
-        <message>
-            <source>label.goLiveNoteWayland</source>
-            <translation>Statt dieser Liste öffnet sich die Auswahl des Systems, sodass die App keine Fenster sieht, die du nicht auswählst.</translation>
-        </message>
-        <message>
-            <source>label.goLiveNoteLiveHead</source>
-            <translation>Solange du live bist</translation>
-        </message>
-        <message>
-            <source>label.goLiveNoteLive</source>
-            <translation>LIVE steht auf deiner Kachel und neben dem Kanal in der Liste.</translation>
-        </message>
-        <message>
-            <source>label.goLiveNoteWhoHead</source>
-            <translation>Wer es sieht</translation>
-        </message>
-        <message>
-            <source>label.goLiveNoteWho</source>
-            <translation>Nur wer %1 zuschaut. Das Bild wird auf deinem Gerät verschlüsselt; der Relay-Server leitet es weiter, ohne es sehen zu können. Nichts wird aufgezeichnet.</translation>
-        </message>
-        <message>
-            <source>label.goLiveScreenItem</source>
-            <translation>Bildschirm %1 · %2 × %3</translation>
-        </message>
-        <message>
             <source>label.goLiveSystemPicker</source>
             <translation>Ein Fenster in der Auswahl des Systems wählen</translation>
+        </message>
+        <message>
+            <source>label.goLiveScreenName</source>
+            <translation>Bildschirm %1</translation>
+        </message>
+        <message>
+            <source>label.goLiveScreenMain</source>
+            <translation>%1 × %2 · Hauptbildschirm</translation>
+        </message>
+        <message>
+            <source>label.goLiveScreenSize</source>
+            <translation>%1 × %2</translation>
+        </message>
+        <message>
+            <source>label.goLiveCameraDefault</source>
+            <translation>Standard</translation>
         </message>
     </context>
 </TS>

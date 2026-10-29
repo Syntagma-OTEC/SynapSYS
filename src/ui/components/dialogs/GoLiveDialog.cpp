@@ -1,35 +1,52 @@
 #include "GoLiveDialog.h"
 
+#include "src/theme/DisplayPrefs.h"
+#include "src/theme/ThemeColors.h"
+#include "src/ui/Icons.h"
 #include "src/ui/components/elements/ToggleSwitch/ToggleSwitch.h"
+#include "src/voice/X11Windows.h"
 
 #include <QButtonGroup>
 #include <QCameraDevice>
 #include <QGuiApplication>
 #include <QHBoxLayout>
+#include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
-#include <QListWidget>
 #include <QMediaDevices>
-#include <QPixmap>
+#include <QMouseEvent>
+#include <QPainter>
+#include <QPainterPath>
 #include <QPushButton>
 #include <QRadioButton>
 #include <QScreen>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QVBoxLayout>
 #include <QWindowCapture>
 
 #include <algorithm>
 
+using synapsys::theme::DisplayPrefs;
 using synapsys::voice::VideoSource;
 
 namespace {
     /** @brief The longest title, as the server takes it. */
     constexpr int kMaxTitle = 64;
 
-    /** @brief How large a screen's small picture is. */
-    constexpr QSize kThumbnail{ 160, 90 };
+    // Board VCGoLive: two cards a row, each its picture over its name and what it is.
+    constexpr int kColumns = 2;
+    constexpr int kGap = 10;
+    constexpr int kPad = 8;
+    constexpr int kPicture = 108;
+    constexpr int kWords = 40;
 
-    /** @brief Where an item's source is kept: a screen's index, or the window's place in the list. */
-    constexpr int kIndexRole = Qt::UserRole + 1;
+    /** @brief The most windows shown; their pictures are taken when the tab opens. */
+    constexpr int kMaxWindowCards = 40;
+
+    QColor token(const char* name) {
+        return synapsys::theme::ThemeColors::instance().color(QString::fromLatin1(name));
+    }
 
     QLabel* plain(const QString& words, const char* name, QWidget* parent) {
         auto* l = new QLabel(words, parent);
@@ -48,26 +65,144 @@ namespace {
         l->setFont(f);
         return l;
     }
-
-    /** @brief A note in the column at the right: its heading, then what it says. */
-    void note(QVBoxLayout* column, const QString& heading, const QString& words, QWidget* parent) {
-        column->addWidget(section(heading, parent));
-        column->addWidget(plain(words, "createChannelWhere", parent));
-        column->addSpacing(10);
-    }
 }
 
+// --- The cards to pick from --------------------------------------------------------
+
+class SourceGrid : public QWidget {
+public:
+    struct Card {
+        QPixmap picture;    ///< Empty: the icon instead.
+        QString icon;
+        QString name;
+        QString detail;
+        VideoSource source;
+    };
+
+    explicit SourceGrid(QWidget* parent) : QWidget(parent) {
+        setObjectName(QStringLiteral("goLiveSources"));
+        setFocusPolicy(Qt::StrongFocus);
+        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+    }
+
+    void setCards(const QVector<Card>& cards) {
+        cards_ = cards;
+        current_ = cards_.isEmpty() ? -1 : 0;
+        updateGeometry();
+        update();
+    }
+
+    const Card* current() const { return current_ >= 0 && current_ < cards_.size() ? &cards_[current_] : nullptr; }
+
+    bool hasHeightForWidth() const override { return true; }
+    int heightForWidth(int) const override {
+        const int rows = (int(cards_.size()) + kColumns - 1) / kColumns;
+        return std::max(1, rows) * (cardHeight() + kGap) - kGap;
+    }
+    QSize sizeHint() const override { return { 460, heightForWidth(460) }; }
+
+    std::function<void()> changed;
+
+protected:
+    void paintEvent(QPaintEvent*) override {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing, true);
+        p.setRenderHint(QPainter::SmoothPixmapTransform, true);
+        QFont name = font();
+        name.setPixelSize(DisplayPrefs::textPx(13));
+        name.setWeight(QFont::DemiBold);
+        QFont detail = font();
+        detail.setPixelSize(DisplayPrefs::textPx(12));
+
+        for (int i = 0; i < cards_.size(); ++i) {
+            const Card& c = cards_[i];
+            const QRectF box = QRectF(place(i)).adjusted(0.5, 0.5, -0.5, -0.5);
+            const bool on = i == current_;
+
+            // The card: the picked one in the accent, with its fill.
+            p.setPen(on ? QPen(token("accent"), 2) : QPen(token("border"), 1));
+            p.setBrush(on ? token("chip-danger-surface") : token("bg-elevated"));
+            p.drawRoundedRect(on ? box.adjusted(0.5, 0.5, -0.5, -0.5) : box, 8, 8);
+
+            // Its picture, whole, on the dark of a screen.
+            const QRectF picture(box.left() + kPad, box.top() + kPad, box.width() - 2 * kPad, kPicture);
+            QPainterPath clip;
+            clip.addRoundedRect(picture, 5, 5);
+            p.save();
+            p.setClipPath(clip);
+            p.fillRect(picture, token("bg-base"));
+            if (!c.picture.isNull()) {
+                const QSizeF size = QSizeF(c.picture.deviceIndependentSize()).scaled(picture.size(), Qt::KeepAspectRatio);
+                p.drawPixmap(QRectF(picture.center().x() - size.width() / 2, picture.center().y() - size.height() / 2,
+                                    size.width(), size.height()), c.picture, c.picture.rect());
+            } else if (!c.icon.isEmpty()) {
+                p.drawPixmap(QPointF(picture.center().x() - 16, picture.center().y() - 16),
+                             synapsys::ui::iconPixmap(c.icon, 32, token("text-muted"), devicePixelRatioF()));
+            }
+            p.restore();
+
+            // Its name and what it is.
+            const int textWidth = int(box.width()) - 2 * kPad;
+            p.setFont(name);
+            p.setPen(token("text-bright"));
+            p.drawText(QRectF(box.left() + kPad, picture.bottom() + 8, textWidth, 18), Qt::AlignLeft | Qt::AlignVCenter,
+                       QFontMetrics(name).elidedText(c.name, Qt::ElideRight, textWidth));
+            p.setFont(detail);
+            p.setPen(token("text-muted"));
+            p.drawText(QRectF(box.left() + kPad, picture.bottom() + 26, textWidth, 16), Qt::AlignLeft | Qt::AlignVCenter,
+                       QFontMetrics(detail).elidedText(c.detail, Qt::ElideRight, textWidth));
+        }
+
+        if (hasFocus() && current_ >= 0) {
+            p.setPen(QPen(token("text-bright"), 1, Qt::DotLine));
+            p.setBrush(Qt::NoBrush);
+            p.drawRoundedRect(QRectF(place(current_)).adjusted(3, 3, -3, -3), 6, 6);
+        }
+    }
+
+    void mousePressEvent(QMouseEvent* e) override {
+        for (int i = 0; i < cards_.size(); ++i)
+            if (place(i).contains(e->position().toPoint())) pick(i);
+    }
+
+    void keyPressEvent(QKeyEvent* e) override {
+        const int step = e->key() == Qt::Key_Left ? -1 : e->key() == Qt::Key_Right ? 1
+                       : e->key() == Qt::Key_Up ? -kColumns : e->key() == Qt::Key_Down ? kColumns : 0;
+        if (step == 0 || cards_.isEmpty()) {
+            QWidget::keyPressEvent(e);
+            return;
+        }
+        pick(std::clamp(current_ + step, 0, int(cards_.size()) - 1));
+    }
+
+private:
+    int cardHeight() const { return kPad + kPicture + 8 + kWords; }
+
+    QRect place(int i) const {
+        const int w = (width() - (kColumns - 1) * kGap) / kColumns;
+        return QRect((i % kColumns) * (w + kGap), (i / kColumns) * (cardHeight() + kGap), w, cardHeight());
+    }
+
+    void pick(int i) {
+        current_ = i;
+        update();
+        if (changed) changed();
+    }
+
+    QVector<Card> cards_;
+    int current_ = -1;
+};
+
+// --- The pop-up ---------------------------------------------------------------------
+
 GoLiveDialog::GoLiveDialog(const QString& channelName, int videoCap, int liveNow, int maxStreams, Tab tab, QWidget* parent)
-    : QDialog(parent), channelName_(channelName) {
+    : QDialog(parent) {
     setObjectName(QStringLiteral("goLiveDialog"));
     setWindowTitle(tr("dialog.goLive.title"));
-    setMinimumWidth(720);
+    setMinimumWidth(520);
 
-    auto* columns = new QHBoxLayout(this);
-    columns->setSpacing(24);
-    auto* root = new QVBoxLayout;
+    auto* root = new QVBoxLayout(this);
     root->setSpacing(6);
-    columns->addLayout(root, 1);
 
     // Heading: what this is, and where.
     root->addWidget(plain(windowTitle(), "createChannelTitle", this));
@@ -88,13 +223,20 @@ GoLiveDialog::GoLiveDialog(const QString& channelName, int videoCap, int liveNow
     }
     tabRow->addStretch(1);
     root->addLayout(tabRow);
+    root->addSpacing(4);
 
-    sources_ = new QListWidget(this);
-    sources_->setObjectName(QStringLiteral("goLiveSources"));
-    sources_->setIconSize(kThumbnail);
-    sources_->setMinimumHeight(200);
+    // The cards, in their own scrolling room when there are many.
+    scroll_ = new QScrollArea(this);
+    scroll_->setObjectName(QStringLiteral("goLiveScroll"));
+    scroll_->setWidgetResizable(true);
+    scroll_->setFrameShape(QFrame::NoFrame);
+    scroll_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    scroll_->setMinimumHeight(kPad + kPicture + 8 + kWords);
+    sources_ = new SourceGrid(scroll_);
     sources_->setAccessibleName(tr("label.goLiveSource"));
-    root->addWidget(sources_, 1);
+    sources_->changed = [this] { refreshGoLive(); };
+    scroll_->setWidget(sources_);
+    root->addWidget(scroll_, 1);
     root->addSpacing(8);
 
     // Quality, never above the channel's.
@@ -159,106 +301,116 @@ GoLiveDialog::GoLiveDialog(const QString& channelName, int videoCap, int liveNow
     buttons->addWidget(goLive_);
     root->addLayout(buttons);
 
-    // What to know, at the right.
-    auto* notes = new QVBoxLayout;
-    notes->setSpacing(4);
-    note(notes, tr("label.goLiveNoteWaylandHead"), tr("label.goLiveNoteWayland"), this);
-    note(notes, tr("label.goLiveNoteLiveHead"), tr("label.goLiveNoteLive"), this);
-    note(notes, tr("label.goLiveNoteWhoHead"), tr("label.goLiveNoteWho").arg(channelName), this);
-    notes->addStretch(1);
-    auto* notesBox = new QWidget(this);
-    notesBox->setObjectName(QStringLiteral("goLiveNotes"));
-    notesBox->setFixedWidth(220);
-    notesBox->setLayout(notes);
-    columns->addWidget(notesBox);
-
     // A full channel takes nobody new.
     full_ = liveNow >= maxStreams;
 
     connect(tabs_, &QButtonGroup::idClicked, this, [this](int id) { showTab(Tab(id)); });
-    connect(sources_, &QListWidget::currentRowChanged, this, &GoLiveDialog::refreshGoLive);
     tabs_->button(int(tab))->setChecked(true);
     showTab(tab);
 }
 
 void GoLiveDialog::showTab(Tab tab) {
     tab_ = tab;
-    sources_->clear();
-    setWindowTitle(tab == Tab::Camera ? tr("dialog.goLiveCamera.title") : tr("dialog.goLive.title"));
     alsoCameraRow_->setVisible(tab != Tab::Camera);
+    QVector<SourceGrid::Card> cards;
 
     switch (tab) {
         case Tab::Screens: {
-            // A small picture of each, taken once, here and now.
+            // A small picture of each, taken once, here and now; the first named "main" when it is.
             const QList<QScreen*> screens = QGuiApplication::screens();
             for (int i = 0; i < screens.size(); ++i) {
                 QScreen* s = screens[i];
                 const QSize px = s->size() * s->devicePixelRatio();
-                const QPixmap shot = s->grabWindow(0).scaled(kThumbnail, Qt::KeepAspectRatio, Qt::SmoothTransformation);
-                auto* item = new QListWidgetItem(QIcon(shot), tr("label.goLiveScreenItem").arg(i + 1).arg(px.width()).arg(px.height()), sources_);
-                item->setData(kIndexRole, i);
+                SourceGrid::Card c;
+                c.picture = s->grabWindow(0).scaled(QSize(320, 180) * devicePixelRatioF(), Qt::KeepAspectRatio, Qt::SmoothTransformation);
+                c.picture.setDevicePixelRatio(devicePixelRatioF());
+                c.name = tr("label.goLiveScreenName").arg(i + 1);
+                c.detail = s == QGuiApplication::primaryScreen() ? tr("label.goLiveScreenMain").arg(px.width()).arg(px.height())
+                                                                 : tr("label.goLiveScreenSize").arg(px.width()).arg(px.height());
+                c.source.kind = VideoSource::Kind::Screen;
+                c.source.screen = i;
+                cards.append(c);
             }
             break;
         }
         case Tab::Windows: {
-            // Empty on Wayland: the system's own picker opens on Go live instead.
-            const QList<QCapturableWindow> windows = QWindowCapture::capturableWindows();
-            for (int i = 0; i < windows.size(); ++i) {
-                if (!windows[i].isValid() || windows[i].description().trimmed().isEmpty()) continue;
-                auto* item = new QListWidgetItem(windows[i].description().simplified().left(120), sources_);
-                item->setData(kIndexRole, i);
+            // On X11 the window manager's list, with a picture of each; elsewhere Qt's
+            // (on Wayland the system's own picker opens on Go live instead).
+            if (synapsys::voice::x11::available()) {
+                QScreen* screen = QGuiApplication::primaryScreen();
+                for (const auto& w : synapsys::voice::x11::shareableWindows()) {
+                    if (cards.size() >= kMaxWindowCards) break;
+                    SourceGrid::Card c;
+                    c.picture = screen ? screen->grabWindow(WId(w.id)).scaled(QSize(320, 180) * devicePixelRatioF(), Qt::KeepAspectRatio,
+                                                                              Qt::SmoothTransformation)
+                                       : QPixmap();
+                    c.picture.setDevicePixelRatio(devicePixelRatioF());
+                    c.icon = QStringLiteral("screen");
+                    c.name = w.title;
+                    c.detail = w.app;
+                    c.source.kind = VideoSource::Kind::Window;
+                    c.source.nativeWindow = w.id;
+                    cards.append(c);
+                }
+                break;
             }
-            if (sources_->count() == 0) {
-                auto* item = new QListWidgetItem(tr("label.goLiveSystemPicker"), sources_);
-                item->setData(kIndexRole, -1);
+            for (const QCapturableWindow& w : QWindowCapture::capturableWindows()) {
+                if (cards.size() >= kMaxWindowCards) break;
+                if (!w.isValid() || w.description().trimmed().isEmpty()) continue;
+                SourceGrid::Card c;
+                c.icon = QStringLiteral("screen");
+                c.name = w.description().simplified().left(200);
+                c.source.kind = VideoSource::Kind::Window;
+                c.source.window = w;
+                cards.append(c);
+            }
+            if (cards.isEmpty()) {
+                SourceGrid::Card c;
+                c.icon = QStringLiteral("screen");
+                c.name = tr("label.goLiveSystemPicker");
+                c.source.kind = VideoSource::Kind::Window;
+                cards.append(c);
             }
             break;
         }
         case Tab::Camera:
             for (const QCameraDevice& d : QMediaDevices::videoInputs()) {
-                auto* item = new QListWidgetItem(d.description(), sources_);
-                item->setData(Qt::UserRole, d.id());
+                SourceGrid::Card c;
+                c.icon = QStringLiteral("camera");
+                c.name = d.description();
+                c.detail = d == QMediaDevices::defaultVideoInput() ? tr("label.goLiveCameraDefault") : QString();
+                c.source.kind = VideoSource::Kind::Camera;
+                c.source.camera = d.id();
+                cards.append(c);
             }
             break;
     }
-    if (sources_->count() > 0) sources_->setCurrentRow(0);
+
+    sources_->setCards(cards);
+    scroll_->verticalScrollBar()->setValue(0);
     refreshGoLive();
 }
 
 void GoLiveDialog::refreshGoLive() {
-    goLive_->setEnabled(!full_ && sources_->currentItem());
+    goLive_->setEnabled(!full_ && sources_->current());
 }
 
 std::optional<VideoSource> GoLiveDialog::screenSource() const {
-    const QListWidgetItem* item = sources_->currentItem();
-    if (tab_ == Tab::Camera || !item) return std::nullopt;
-
-    VideoSource s;
-    if (tab_ == Tab::Screens) {
-        s.kind = VideoSource::Kind::Screen;
-        s.screen = item->data(kIndexRole).toInt();
-        return s;
-    }
-
-    // A window as listed now; on Wayland the portal's picker chooses.
-    s.kind = VideoSource::Kind::Window;
-    const int index = item->data(kIndexRole).toInt();
-    const QList<QCapturableWindow> windows = QWindowCapture::capturableWindows();
-    if (index >= 0 && index < windows.size()) s.window = windows[index];
-    return s;
+    const SourceGrid::Card* c = sources_->current();
+    if (tab_ == Tab::Camera || !c) return std::nullopt;
+    return c->source;
 }
 
 std::optional<VideoSource> GoLiveDialog::cameraSource() const {
+    if (tab_ == Tab::Camera) {
+        const SourceGrid::Card* c = sources_->current();
+        if (!c) return std::nullopt;
+        return c->source;
+    }
+    if (!alsoCamera_->isChecked()) return std::nullopt;
     VideoSource s;
     s.kind = VideoSource::Kind::Camera;
-    if (tab_ == Tab::Camera) {
-        const QListWidgetItem* item = sources_->currentItem();
-        if (!item) return std::nullopt;
-        s.camera = item->data(Qt::UserRole).toByteArray();
-        return s;
-    }
-    if (alsoCamera_->isChecked()) return s;
-    return std::nullopt;
+    return s;
 }
 
 int GoLiveDialog::level() const {

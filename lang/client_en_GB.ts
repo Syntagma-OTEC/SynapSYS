@@ -16272,36 +16272,24 @@ Reached at %2</translation>
             <translation>Go live</translation>
         </message>
         <message>
-            <source>label.goLiveNoteWaylandHead</source>
-            <translation>On Wayland</translation>
-        </message>
-        <message>
-            <source>label.goLiveNoteWayland</source>
-            <translation>The system&apos;s own picker opens instead of this list, so the app never sees windows you don&apos;t pick.</translation>
-        </message>
-        <message>
-            <source>label.goLiveNoteLiveHead</source>
-            <translation>While you are live</translation>
-        </message>
-        <message>
-            <source>label.goLiveNoteLive</source>
-            <translation>LIVE shows on your tile and beside the channel in the list.</translation>
-        </message>
-        <message>
-            <source>label.goLiveNoteWhoHead</source>
-            <translation>Who sees it</translation>
-        </message>
-        <message>
-            <source>label.goLiveNoteWho</source>
-            <translation>Only people watching %1. The picture is encrypted on your device; the relay passes it on without being able to see it. Nothing is recorded.</translation>
-        </message>
-        <message>
-            <source>label.goLiveScreenItem</source>
-            <translation>Screen %1 · %2 × %3</translation>
-        </message>
-        <message>
             <source>label.goLiveSystemPicker</source>
             <translation>Pick a window in the system&apos;s own picker</translation>
+        </message>
+        <message>
+            <source>label.goLiveScreenName</source>
+            <translation>Screen %1</translation>
+        </message>
+        <message>
+            <source>label.goLiveScreenMain</source>
+            <translation>%1 × %2 · main</translation>
+        </message>
+        <message>
+            <source>label.goLiveScreenSize</source>
+            <translation>%1 × %2</translation>
+        </message>
+        <message>
+            <source>label.goLiveCameraDefault</source>
+            <translation>Default</translation>
         </message>
     </context>
 </TS>

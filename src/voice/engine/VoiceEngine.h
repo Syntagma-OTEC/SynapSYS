@@ -64,6 +64,7 @@ namespace synapsys::voice {
         Kind kind = Kind::Screen;
         int screen = 0;               ///< Index into QGuiApplication::screens().
         QCapturableWindow window;
+        quint64 nativeWindow = 0;     ///< On X11, the window's own id (x11::shareableWindows()); then window is unused.
         QByteArray camera;            ///< A QCameraDevice id; empty: the default camera.
     };
 

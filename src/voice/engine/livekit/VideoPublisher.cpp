@@ -1,5 +1,7 @@
 #include "VideoPublisher.h"
 
+#include "src/voice/engine/ScreenCrop.h"
+
 #include <livekit/livekit.h>
 
 #include <QCamera>
@@ -12,6 +14,7 @@
 #include <QScreenCapture>
 #include <QVideoFrameFormat>
 #include <QVideoSink>
+#include <QWindow>
 #include <QWindowCapture>
 
 #include <algorithm>
@@ -22,9 +25,9 @@
 using synapsys::voice::lk::VideoPublisher;
 
 namespace {
-    /** @brief How often this device's own tile gets a new picture, and how wide it is at most. */
-    constexpr int kPreviewEveryMs = 200;
-    constexpr int kPreviewWidth = 480;
+    /** @brief How often this device's own tile gets a new picture, and how wide it is at most: as sharp as what goes out. */
+    constexpr int kPreviewEveryMs = 100;
+    constexpr int kPreviewWidth = 1920;
 
     struct Packed {
         int width = 0;
@@ -53,16 +56,17 @@ namespace {
      * them itself); only frames that must shrink are scaled. toImage() is the
      * last resort: it goes through Qt's rendering and costs a lot without a GPU.
      */
-    bool pack(QVideoFrame frame, const QSize& box, Packed& out) {
+    bool pack(QVideoFrame frame, const QSize& box, const QRect& crop, Packed& out) {
         using PF = QVideoFrameFormat::PixelFormat;
-        const QSize size = targetSize(frame.size(), box);
+        const QRect part = crop.isEmpty() ? QRect(QPoint(0, 0), frame.size()) : crop;
+        const QSize size = targetSize(part.size(), box);
         if (size.isEmpty()) return false;
 
         if (frame.map(QVideoFrame::ReadOnly)) {
             const PF pf = frame.pixelFormat();
-            const bool needsScale = size != QSize(frame.width() & ~1, frame.height() & ~1);
-            const uchar* bits = frame.bits(0);
+            const bool needsScale = size != QSize(part.width() & ~1, part.height() & ~1);
             const int stride = frame.bytesPerLine(0);
+            const uchar* bits = frame.bits(0) + qsizetype(part.y()) * stride + qsizetype(part.x()) * 4;
 
             std::optional<livekit::VideoBufferType> rgb;
             QImage::Format view = QImage::Format_Invalid;
@@ -87,7 +91,7 @@ namespace {
                 return true;
             }
             if (rgb && view != QImage::Format_Invalid) {
-                const QImage scaled = QImage(bits, frame.width(), frame.height(), stride, view)
+                const QImage scaled = QImage(bits, part.width(), part.height(), stride, view)
                                           .scaled(size, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
                                           .convertToFormat(QImage::Format_RGBA8888);
                 frame.unmap();
@@ -95,7 +99,7 @@ namespace {
                 copyRows(out.data, scaled.constBits(), int(scaled.bytesPerLine()), size.width() * 4, size.height());
                 return true;
             }
-            if ((pf == PF::Format_NV12 || pf == PF::Format_YUV420P) && !needsScale) {
+            if ((pf == PF::Format_NV12 || pf == PF::Format_YUV420P) && !needsScale && crop.isEmpty()) {
                 const int w = size.width();
                 const int h = size.height();
                 if (pf == PF::Format_NV12) {
@@ -116,6 +120,7 @@ namespace {
 
         QImage image = frame.toImage();
         if (image.isNull()) return false;
+        if (!crop.isEmpty()) image = image.copy(part);
         if (image.size() != size) image = image.scaled(size, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
         image.convertTo(QImage::Format_RGBA8888);
         out = { size.width(), size.height(), livekit::VideoBufferType::RGBA, {} };
@@ -181,10 +186,20 @@ void VideoPublisher::start(const VideoSource& source, const VideoQuality& qualit
 
     switch (source.kind) {
         case VideoSource::Kind::Screen: {
+            // On X11 the capture is the whole desktop whichever screen is asked for (and fails for any
+            // but the first): the first is asked for, and each frame cut to the chosen one.
             const QList<QScreen*> screens = QGuiApplication::screens();
+            QScreen* chosen = screens.value(source.screen, QGuiApplication::primaryScreen());
+            const bool x11 = QGuiApplication::platformName() == QLatin1String("xcb");
+            cropScreen_ = x11 && chosen && screens.size() > 1;
+            if (cropScreen_) {
+                screenGeometry_ = chosen->geometry();
+                desktopGeometry_ = chosen->virtualGeometry();
+                screenRatio_ = chosen->devicePixelRatio();
+            }
             screenCapture_ = new QScreenCapture(this);
             connect(screenCapture_, &QScreenCapture::errorOccurred, this, [onError](QScreenCapture::Error, const QString& t) { onError(t); });
-            if (source.screen >= 0 && source.screen < screens.size()) screenCapture_->setScreen(screens[source.screen]);
+            if (chosen) screenCapture_->setScreen(x11 ? screens.first() : chosen);
             session_.setScreenCapture(screenCapture_);
             screenCapture_->setActive(true);
             break;
@@ -192,7 +207,13 @@ void VideoPublisher::start(const VideoSource& source, const VideoQuality& qualit
         case VideoSource::Kind::Window:
             windowCapture_ = new QWindowCapture(this);
             connect(windowCapture_, &QWindowCapture::errorOccurred, this, [onError](QWindowCapture::Error, const QString& t) { onError(t); });
-            windowCapture_->setWindow(source.window);
+            if (source.nativeWindow != 0) {
+                // A window from the X11 list, by its id: wrapped, never changed.
+                foreign_ = QWindow::fromWinId(WId(source.nativeWindow));
+                windowCapture_->setWindow(QCapturableWindow(foreign_));
+            } else {
+                windowCapture_->setWindow(source.window);
+            }
             session_.setWindowCapture(windowCapture_);
             windowCapture_->setActive(true);
             break;
@@ -236,6 +257,9 @@ void VideoPublisher::stop() {
         delete windowCapture_;
         windowCapture_ = nullptr;
     }
+    delete foreign_;
+    foreign_ = nullptr;
+    cropScreen_ = false;
     if (camera_) {
         camera_->stop();
         session_.setCamera(nullptr);
@@ -282,7 +306,8 @@ void VideoPublisher::pumpLoop() {
         nextDue = std::max(nextDue + interval, Clock::now());
 
         Packed packed;
-        if (!pack(frame, quality_.box, packed)) continue;
+        const QRect crop = cropScreen_ ? synapsys::voice::screenCrop(frame.size(), screenGeometry_, desktopGeometry_, screenRatio_) : QRect();
+        if (!pack(frame, quality_.box, crop, packed)) continue;
 
         // This device's own tile, now and then.
         if (frames_ && clock.elapsed() - lastPreview >= kPreviewEveryMs) {
@@ -290,6 +315,7 @@ void VideoPublisher::pumpLoop() {
             QImage preview = previewOf(packed);
             if (preview.isNull()) {
                 preview = frame.toImage();
+                if (!crop.isEmpty()) preview = preview.copy(crop);
                 if (preview.width() > kPreviewWidth) preview = preview.scaledToWidth(kPreviewWidth, Qt::SmoothTransformation);
             }
             if (!preview.isNull()) frames_->offer(0, kind_, std::move(preview));

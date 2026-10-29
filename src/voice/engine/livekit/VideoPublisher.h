@@ -4,6 +4,7 @@
 
 #include <QMediaCaptureSession>
 #include <QObject>
+#include <QRect>
 #include <QVideoFrame>
 
 #include <condition_variable>
@@ -12,6 +13,7 @@
 #include <thread>
 
 class QCamera;
+class QWindow;
 class QScreenCapture;
 class QVideoSink;
 class QWindowCapture;
@@ -75,6 +77,13 @@ namespace synapsys::voice::lk {
         QScreenCapture* screenCapture_ = nullptr;
         QWindowCapture* windowCapture_ = nullptr;
         QCamera* camera_ = nullptr;
+        QWindow* foreign_ = nullptr;   ///< An X11 window shared by its id.
+
+        // A screen on X11: the capture is the whole desktop, cut to this screen (screenCrop()).
+        QRect screenGeometry_;
+        QRect desktopGeometry_;
+        double screenRatio_ = 1.0;
+        bool cropScreen_ = false;
         QVideoSink* sink_ = nullptr;
 
         std::shared_ptr<livekit::VideoSource> source_;      ///< The pump's only.
