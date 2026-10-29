@@ -15,6 +15,8 @@
 
 #pragma once
 
+#include <QJsonObject>
+
 #include <QObject>
 #include <QString>
 #include <QByteArray>
@@ -184,6 +186,25 @@ public slots:
     bool sendDmPin(const QString& peerUserId, const QString& messageId, bool pin);
 
     /**
+     * @brief Sends a call signal (ring, answer, refusal, end) inside the conversation's encryption.
+     * @param peerUserId The other participant.
+     * @param signal Its fields; DmCallController says which.
+     * @return false if it could not be sealed or sent; nothing is shown for it.
+     */
+    bool sendCallSignal(const QString& peerUserId, const QJsonObject& signal);
+
+    /**
+     * @brief Writes a call's line into the conversation: kept with its history when both sides keep it.
+     * @param peerUserId The other participant.
+     * @param outcome "ended:<seconds>", "missed", "declined" or "noanswer".
+     * @param byMe Whether this side did it (declined) or started the call.
+     */
+    void recordCall(const QString& peerUserId, const QString& outcome, bool byMe);
+
+    /** @return The words of a call's line; see recordCall(). */
+    static QString callLineText(const QString& outcome, bool byMe, const QString& peerName);
+
+    /**
      * @brief Reacts to a message of the conversation, or takes the reaction back, on both sides.
      * @param key What with; see expressions::isReactionKey().
      * @return false if it could not be sent, or would be one kind too many.
@@ -202,6 +223,14 @@ signals:
      * @param peerUserId The other participant.
      */
     void sessionEndedByPeer(const QString& peerUserId);
+
+    /**
+     * @brief A call signal arrived, sealed in the conversation.
+     * @param peerUserId Who sent it.
+     * @param signal Its fields.
+     * @param sentAtMs When it was sent, by the sender's clock.
+     */
+    void callSignalReceived(const QString& peerUserId, const QJsonObject& signal, qint64 sentAtMs);
 
     /**
      * @brief The conversation list's preview for this peer should update.

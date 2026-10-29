@@ -1,0 +1,154 @@
+#pragma once
+
+#include "src/voice/engine/VoiceEngine.h"
+
+#include <QElapsedTimer>
+#include <QJsonObject>
+#include <QStringList>
+#include <QObject>
+#include <QPointer>
+
+#include <functional>
+
+class ChatPage;
+class IncomingCallCard;
+class QTimer;
+class StreamWindow;
+class UsersTreeModel;
+struct VoiceFace;
+struct StreamView;
+
+namespace synapsys::session { class ClientSession; }
+namespace synapsys::ui { class IUserPrompts; class RingSound; }
+
+namespace synapsys::controller {
+
+    class VoiceController;
+    class DmConversationController;
+    class DmMessageController;
+
+    /**
+     * @class DmCallController
+     * @brief Calls in direct messages (boards DMCallIncoming, DMCallVoice, DMCallVideo, DMCallRules).
+     *
+     * The caller's device makes the call's id and its 32-byte key and sends
+     * them in a ring, sealed in the conversation (DmMessageController::
+     * sendCallSignal); the answer, a refusal, a cancel and the end go the same
+     * way. The server only gives each of the two a ticket for their room
+     * (VoiceController::joinDm) and never has the key.
+     *
+     * A ring rings for 45 seconds. One that arrives later than that (from the
+     * mailbox, say) never rings: it becomes a missed call. Each call leaves one
+     * line in the conversation when it is over (DmMessageController::recordCall).
+     * One call at a time: accepting or starting one leaves any other.
+     */
+    class DmCallController : public QObject {
+        Q_OBJECT
+
+    public:
+        /** @brief How long a ring lasts before it counts as missed, or not answered. */
+        static constexpr int kRingMs = 45'000;
+
+        /** @brief How long the other side may be gone from the room before the call counts as over. */
+        static constexpr int kGoneMs = 20'000;
+
+        DmCallController(VoiceController* voice, DmMessageController* messages, DmConversationController* conversations,
+                         ChatPage* page, UsersTreeModel* members, session::ClientSession* session,
+                         ui::IUserPrompts* prompts, QObject* parent = nullptr);
+        ~DmCallController() override;
+
+        void connectSignals();
+
+        /** @brief Calls @p peer; @p video starts with the camera on. Calling the one who rings answers them. */
+        void call(quint64 peer, bool video);
+
+        /** @brief Answers the call that rings; @p withCamera turns the camera on. */
+        void accept(bool withCamera);
+        void decline();
+
+        /** @brief Ends the call, or cancels it while it rings at the other end. */
+        void hangUp();
+
+        /** @brief Where a channel's name comes from, for "Accepting leaves Lounge". */
+        void setChannelNames(std::function<QString(quint64)> names) { channelNames_ = std::move(names); }
+
+        /** @return The person of the call going on or ringing out; 0 for none. */
+        quint64 peer() const { return call_.peer; }
+
+    signals:
+        /** @brief The settings button: Voice and video. */
+        void voiceSettingsRequested();
+
+    private:
+        /** @brief A call this device is in, or rings out. */
+        struct Call {
+            quint64 peer = 0;
+            QString id;           ///< 32 hex digits, the caller's.
+            QByteArray key;       ///< 32 bytes, the caller's.
+            bool video = false;   ///< This side starts with its camera on.
+            bool outgoing = false;
+            bool answered = false;
+            bool seenPeer = false;  ///< The other side was in the room at some point.
+            QElapsedTimer since;    ///< From the answer.
+        };
+
+        /** @brief A ring this device has not answered yet. */
+        struct Offer {
+            quint64 peer = 0;
+            QString id;
+            QByteArray key;
+            bool video = false;
+            QElapsedTimer since;
+        };
+
+        void onSignal(const QString& from, const QJsonObject& signal, qint64 sentAtMs);
+        void onRing(quint64 from, const QString& id, const QByteArray& key, bool video, qint64 atMs);
+        void send(quint64 peer, const QString& type, const QString& id, const QJsonObject& more = {});
+        void line(quint64 peer, const QString& outcome, bool byMe);
+
+        /** @brief This side's end of the call, said or not: timers, the room, the window, the panel. */
+        void finish();
+        void dismissOffer();
+
+        /** @brief The voice controller let go of the DM call: left from elsewhere (the left panel), or lost. */
+        void onVoiceLeft(quint64 peer, bool lost);
+
+        void refresh();
+        void refreshBar();
+        void refreshPanel();
+        void refreshLeftPanel();
+        void updateWatched();
+
+        VoiceFace faceOf(quint64 userId) const;
+        QString nameOf(quint64 userId) const;
+        QVector<StreamView> tiles() const;
+
+        void openGoLive();
+        void showPeerMenu(quint64 userId, const QPoint& globalPos);
+        void openWindow(bool fullScreen);
+
+        VoiceController* voice_;
+        DmMessageController* messages_;
+        DmConversationController* conversations_;
+        QPointer<ChatPage> page_;
+        UsersTreeModel* members_;
+        session::ClientSession* session_;
+        ui::IUserPrompts* prompts_;
+
+        Call call_;
+        Offer offer_;
+        QTimer* ringTimer_ = nullptr;   ///< This side's ring out.
+        QTimer* offerTimer_ = nullptr;  ///< The ring in.
+        QTimer* goneTimer_ = nullptr;   ///< The other side out of the room.
+        QTimer* tick_ = nullptr;        ///< Clocks on the card, the panel, the left panel.
+        IncomingCallCard* card_ = nullptr;
+        ui::RingSound* ring_ = nullptr;
+        QPointer<StreamWindow> window_;
+        bool cameraPending_ = false;    ///< The camera goes on once the room is joined.
+        bool switching_ = false;        ///< Joining a room: the voice controller leaving the last one ends nothing.
+        int lastLevel_ = 1;
+        std::function<QString(quint64)> channelNames_;
+        QStringList handled_;           ///< Call ids whose line is written, so none is written twice.
+    };
+
+}

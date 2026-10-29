@@ -161,6 +161,21 @@ namespace synapsys::controller {
         /** @brief Stops one picture this device shows; the stream ends with the last. */
         void stopLive(voice::VideoKind kind);
 
+        // --- DM calls ----------------------------------------------------------------
+        //
+        // A DM call has no channel: the server gives a ticket for the room of the two
+        // of them (CALL_DM_TICKET) and nothing else; the key comes from the caller,
+        // sealed in the conversation (DmCallController), and the room holds only them.
+
+        /** @brief Joins the call with @p peer under @p key (32 bytes), leaving any other call first. */
+        void joinDm(quint64 peer, const QByteArray& key);
+
+        /** @return The other person of the DM call this device is in or joining; 0 for none. */
+        quint64 dmPeer() const { return dmPeer_; }
+
+        /** @brief Shows a screen or a camera in the DM call; the room allows both, nobody grants them. */
+        void showInDm(const std::optional<voice::VideoSource>& screen, const std::optional<voice::VideoSource>& camera, int level);
+
         /** @return Whether this device's picture of @p kind goes out now. */
         bool showing(voice::VideoKind kind) const { return kind == voice::VideoKind::Camera ? cameraOn_ : screenOn_; }
         void leave();
@@ -221,6 +236,15 @@ namespace synapsys::controller {
         /** @brief What this device shows changed. */
         void liveChanged();
 
+        /** @brief The DM call with @p peer is over for this device: left, refused, or lost (@p lost). */
+        void dmLeft(quint64 peer, bool lost);
+
+        /**
+         * @brief The DM call with @p peer was dropped with the connection to the server (or the app closing).
+         *        Meant for queued connections: when the app closes, nothing is left to tell.
+         */
+        void dmDropped(quint64 peer);
+
     protected:
         bool eventFilter(QObject* watched, QEvent* event) override;
 
@@ -237,6 +261,10 @@ namespace synapsys::controller {
         void onRoute(const QJsonObject& obj);
         void onTalk(const QJsonObject& obj);
         void onStream(const QJsonObject& obj);
+        void onDmTicket(const QJsonObject& obj);
+
+        /** @brief Connects to the media server a ticket names, through the pinned tunnel when it asks; false if refused. */
+        bool connectWithTicket(const QJsonObject& obj);
         /** @brief Asks the server for what this device should show: the pending request, or what still goes out. */
         void sendStream(bool screen, bool camera);
 
@@ -306,6 +334,10 @@ namespace synapsys::controller {
         QHash<quint64, VoiceChannelSetup> setups_;
         QSet<quint64> roomsAsked_;
         quint64 pendingRoom_ = 0;     ///< A room to move into once the call is joined.
+        quint64 dmPeer_ = 0;          ///< The DM call's other person; 0 in a channel's call or none.
+        QByteArray dmKey_;
+        quint64 pendingDm_ = 0;       ///< A DM call to join once the engine has let go of the last call.
+        QByteArray pendingDmKey_;
 
         // The route the server sent, and talking.
         QSet<quint64> audience_;

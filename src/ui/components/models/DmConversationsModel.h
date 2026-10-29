@@ -26,7 +26,8 @@ public:
         VerifiedRole,                      ///< Whether the safety number was confirmed.
         PeerAvatarRole,                    ///< The peer's avatar as base64, empty until the roster has it.
         PeerPresenceRole,                  ///< The peer's presence, as a UsersTreeModel::UserStatus.
-        PeerCustomStatusRole               ///< The peer's custom status, empty for none.
+        PeerCustomStatusRole,              ///< The peer's custom status, empty for none.
+        CallStateRole                      ///< A call with them, as the row says it ("Calling you…"); empty for none.
     };
 
     /** @brief How far along a conversation's handshake is. */
@@ -71,6 +72,9 @@ public:
      * @param markUnread true to count the message as unseen; false, for one you
      *        sent or are looking at, clears the count.
      */
+    /** @brief What the row says of a call with @p peerUserId, in place of their status; empty when there is none. */
+    void setCallState(const QString& peerUserId, const QString& state);
+
     void setLastMessagePreview(const QString& peerUserId, const QString& preview, bool markUnread);
 
     /**

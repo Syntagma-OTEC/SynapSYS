@@ -1516,6 +1516,7 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_CALL_VOICE_SETTINGS_RESPONSE:
     case MAGIC_CALL_VOICE_RESPONSE:
     case MAGIC_CALL_STREAM_RESPONSE:
+    case MAGIC_CALL_DM_TICKET_RESPONSE:
     case MAGIC_CALL_ROOMS_UPDATE:
     case MAGIC_CALL_ROUTE:
         emit callFrame(magic, obj);

@@ -24,6 +24,9 @@ public:
      */
     void setCall(Status status, const QString& where, int roundTripMs);
 
+    /** @brief The words in place of the call's state, as a DM call has them ("In a call", "Calling"); empty for the state's. */
+    void setTitle(const QString& title);
+
     QSize sizeHint() const override;
 
 signals:
@@ -44,5 +47,6 @@ private:
     QToolButton* leave_ = nullptr;
     Status status_ = Status::Connecting;
     QString where_;
+    QString title_;
     int roundTripMs_ = -1;
 };

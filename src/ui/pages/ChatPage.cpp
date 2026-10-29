@@ -13,6 +13,7 @@
 #include "src/ui/components/elements/Sidebar/PanelButton.h"
 #include "src/ui/components/elements/Sidebar/SelfPanel.h"
 #include "src/ui/components/elements/Voice/VoiceConnectedPanel.h"
+#include "src/ui/components/elements/Voice/DmCallPanel.h"
 #include "src/ui/components/elements/Voice/StreamPanel.h"
 #include "src/ui/components/elements/Voice/StreamSide.h"
 #include "src/ui/components/elements/Voice/VoiceRoomsPanel.h"
@@ -72,6 +73,10 @@ void ChatPage::buildMiddle() {
     streamPanel_ = new StreamPanel(messagesPage_);
     streamPanel_->hide();
     messages->addWidget(streamPanel_, 3);
+    // A DM call over its conversation: the faces at their height, pictures taking most of it.
+    dmCallPanel_ = new DmCallPanel(messagesPage_);
+    dmCallPanel_->hide();
+    messages->addWidget(dmCallPanel_, 3);
     for (QWidget* w : std::initializer_list<QWidget*>{ ui_->listMessages, ui_->lblTypingIndicator, ui_->inputMessage }) {
         middle->removeWidget(w);
         messages->addWidget(w, w == ui_->listMessages ? 1 : 0);

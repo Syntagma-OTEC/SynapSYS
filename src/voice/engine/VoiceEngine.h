@@ -188,6 +188,12 @@ namespace synapsys::voice {
         /** @return Whether @p userId's stream carries sound now, as LiveKit announces it. */
         virtual bool hasStreamSound(quint64 userId) const = 0;
 
+        /** @return Whether @p userId sends a picture of @p kind now, as LiveKit announces it (DM calls have no server list). */
+        virtual bool sends(quint64 userId, VideoKind kind) const = 0;
+
+        /** @return Who else is in the media server's room now, whatever they send. */
+        virtual QSet<quint64> peers() const = 0;
+
         /** @brief The newest frame of each picture received, and of this device's own (account 0). */
         VideoFrames& frames() { return frames_; }
 
@@ -220,6 +226,9 @@ namespace synapsys::voice {
 
         /** @brief Who sends which picture, or a stream's sound, now, as LiveKit announces them. */
         void videosChanged();
+
+        /** @brief Someone came into the media server's room or left it; see peers(). */
+        void peersChanged();
 
         /** @brief This device's stream sound could not be read; the picture goes on without it. */
         void streamSoundFailed(const QString& reason);

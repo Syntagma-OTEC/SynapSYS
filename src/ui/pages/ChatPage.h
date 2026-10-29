@@ -35,6 +35,7 @@ class SelfPanel;
 class VoiceConnectedPanel;
 class VoiceRoomsPanel;
 class StreamPanel;
+class DmCallPanel;
 class StreamSide;
 class ServerHeader;
 class ChannelTreeView;
@@ -94,6 +95,9 @@ public:
     VoiceRoomsPanel* voiceRooms() const { return voiceRooms_; }
     /** @brief A streaming channel's streams, over its chat. */
     StreamPanel* streamPanel() const { return streamPanel_; }
+
+    /** @return A DM call over its conversation; DmCallController shows it. */
+    DmCallPanel* dmCallPanel() const { return dmCallPanel_; }
 
     /** @return A streaming channel's People and Chat, in the members list's place while one is open. */
     StreamSide* streamSide() const { return streamSide_; }
@@ -293,6 +297,7 @@ private:
     SelfPanel*      selfPanel_     = nullptr;
     VoiceRoomsPanel*     voiceRooms_     = nullptr;
     StreamPanel*    streamPanel_   = nullptr;
+    DmCallPanel*    dmCallPanel_   = nullptr;
     StreamSide*     streamSide_    = nullptr;
     VoiceConnectedPanel* voiceConnected_ = nullptr;
     QWidget*        controls_      = nullptr;

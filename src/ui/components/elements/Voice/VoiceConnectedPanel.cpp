@@ -61,6 +61,12 @@ void VoiceConnectedPanel::setCall(Status status, const QString& where, int round
     update();
 }
 
+void VoiceConnectedPanel::setTitle(const QString& title) {
+    if (title == title_) return;
+    title_ = title;
+    update();
+}
+
 QSize VoiceConnectedPanel::sizeHint() const {
     return QSize(200, kHeight);
 }
@@ -101,7 +107,8 @@ void VoiceConnectedPanel::paintEvent(QPaintEvent* event) {
     const QFontMetrics titleMetrics(title), lineMetrics(line);
     const int top = (height() - titleMetrics.height() - lineMetrics.height()) / 2;
 
-    const QString words = status_ == Status::Connected ? tr("label.voiceConnected")
+    const QString words = !title_.isEmpty() ? title_
+                        : status_ == Status::Connected ? tr("label.voiceConnected")
                         : status_ == Status::Reconnecting ? tr("label.voiceReconnecting") : tr("label.voiceConnecting");
     p.setFont(title);
     p.setPen(tone);

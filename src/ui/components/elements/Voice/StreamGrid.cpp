@@ -126,7 +126,7 @@ void StreamGrid::paintEvent(QPaintEvent*) {
     for (const Place& place : places) paintTile(p, place);
 
     // A free cell of the strip says what it is for.
-    if (layout_ == StreamPanel::Layout::Focus && places.size() > 1 && places.size() - 1 < kStripCells) {
+    if (!callMode_ && layout_ == StreamPanel::Layout::Focus && places.size() > 1 && places.size() - 1 < kStripCells) {
         const QRect last = places.last().rect;
         const QRectF hint = QRectF(last.translated(last.width() + kStripGap, 0)).adjusted(0.5, 0.5, -0.5, -0.5);
         p.setPen(QPen(token("border-hover"), 1, Qt::DashLine));
@@ -301,7 +301,7 @@ void StreamGrid::paintTile(QPainter& p, const Place& place) {
 
     // A small tile shows LIVE alone; the rest would not fit it.
     if (box.width() < 220) {
-        liveMark(p, QPointF(box.left() + 6, box.top() + 6));
+        if (!callMode_) liveMark(p, QPointF(box.left() + 6, box.top() + 6));
         edge(p, box, s.speaking, radius);
         return;
     }
@@ -326,14 +326,16 @@ void StreamGrid::paintTile(QPainter& p, const Place& place) {
     lf.setWeight(QFont::Bold);
     const int liveWidth = QFontMetrics(lf).horizontalAdvance(t("label.streamLive")) + 12;
     qreal right = box.right() - (big ? 10 : 8);
-    if (!big) {
+    if (!big && !callMode_) {
         const QString watching = QString::number(s.watching);
         const int ww = 12 + 12 + 4 + QFontMetrics(small).horizontalAdvance(watching);
         pill(p, QPointF(right - ww, box.top() + 8), watching, u"eye", small, ratio, glass());
         right -= ww + 4;
     }
-    liveMark(p, QPointF(right - liveWidth, box.top() + (big ? 14 : 9)));
-    right -= liveWidth + 6;
+    if (!callMode_) {
+        liveMark(p, QPointF(right - liveWidth, box.top() + (big ? 14 : 9)));
+        right -= liveWidth + 6;
+    }
     if (s.screen && s.camera && (big || box.width() >= 480)) showSwitch(p, s, place.index, QPointF(right, box.top() + (big ? 10 : 8)));
 
     // Bottom: the stream's sound, what is received on the large tile, the menu's button; none on one's own tile.

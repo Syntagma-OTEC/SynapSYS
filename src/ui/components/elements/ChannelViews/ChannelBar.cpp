@@ -17,6 +17,7 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPushButton>
+#include <QToolButton>
 
 #include <algorithm>
 
@@ -198,6 +199,23 @@ ChannelBar::ChannelBar(QWidget* parent) : QWidget(parent) {
     action_->hide();
     row->addWidget(action_, 0, Qt::AlignVCenter);
 
+    // A conversation's Call and Video call (board DMCallIncoming), shown by DmCallController.
+    auto callButton = [&](QStringView icon, const char* tip) {
+        auto* b = new QToolButton(this);
+        b->setObjectName(QStringLiteral("channelBarCall"));
+        b->setFixedSize(32, 32);
+        b->setIconSize(QSize(18, 18));
+        b->setIcon(synapsys::ui::themedIcon(icon));
+        b->setToolTip(QCoreApplication::translate("ChannelBar", tip));
+        b->setAccessibleName(b->toolTip());
+        b->setCursor(Qt::PointingHandCursor);
+        b->hide();
+        row->addWidget(b, 0, Qt::AlignVCenter);
+        return b;
+    };
+    call_ = callButton(u"phone", "tooltip.call");
+    videoCall_ = callButton(u"camera", "tooltip.videoCall");
+
     // Last of all, the members, folded away for the same reason.
     membersButton_ = new FoldButton(QStringLiteral(":/icons/assets/icons/members.svg"), this);
     membersButton_->setObjectName(QStringLiteral("channelBarMembers"));
@@ -205,6 +223,15 @@ ChannelBar::ChannelBar(QWidget* parent) : QWidget(parent) {
     membersButton_->setAccessibleName(membersButton_->toolTip());
     membersButton_->hide();
     row->addWidget(membersButton_, 0, Qt::AlignVCenter);
+}
+
+void ChannelBar::setCallButtons(bool shown, bool enabled) {
+    if (shown == call_->isVisible() && enabled == call_->isEnabled()) return;
+    call_->setVisible(shown);
+    videoCall_->setVisible(shown);
+    call_->setEnabled(enabled);
+    videoCall_->setEnabled(enabled);
+    refit();
 }
 
 void ChannelBar::setUnreadMark(bool unread) {
@@ -302,6 +329,8 @@ int ChannelBar::widthFor(bool compact) const {
     if ((!tabNames_.isEmpty() || navigator_->isVisible()) && compact) add(more_, 0);
     if (secondary_->isVisible()) add(secondary_, kGroupGap);
     if (action_->isVisible()) add(action_, 0);
+    if (call_->isVisible()) add(call_, 0);
+    if (videoCall_->isVisible()) add(videoCall_, 0);
     if (membersButton_->isVisible()) add(membersButton_, 0);
     return need;
 }

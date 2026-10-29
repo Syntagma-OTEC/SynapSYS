@@ -4657,6 +4657,70 @@ private slots:
         QCOMPARE(callTicket(a, place->voice).value("error").toString(), QStringLiteral("FORBIDDEN"));
     }
 
+    // Protocol 29: a DM call's ticket, for the two of an accepted conversation only.
+    void aDmCallTicketIsForTheTwoOfAnAcceptedConversation() {
+        REQUIRE_SERVER();
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+
+        ProtocolClient owner, a, b;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        const QString ownerId = f.payload.value("user").toObject().value("userId").toString();
+        QVERIFY(login(a, userA_, passA_, &f));
+        QVERIFY(login(b, userB_, passB_, &f));
+        QVERIFY(establishDmSession(a, b, idA_, idB_));
+        a.collect(400); a.forget();
+        b.collect(300); b.forget();
+
+        auto ticket = [](ProtocolClient& c, const QString& peer) {
+            c.send(MAGIC_CALL_DM_TICKET, { {"peerId", peer} });
+            Frame g;
+            return c.await(MAGIC_CALL_DM_TICKET_RESPONSE, &g) ? g.payload : QJsonObject{ {"error", "NO_ANSWER"} };
+        };
+
+        // Nonsense, oneself, and someone without an accepted conversation: refused.
+        QCOMPARE(ticket(a, "x").value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+        QCOMPARE(ticket(a, idA_).value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+        if (!ownerId.isEmpty()) QCOMPARE(ticket(a, ownerId).value("error").toString(), QStringLiteral("NO_DM_SESSION"));
+
+        // The two of them: one room for both, whoever asks, with the microphone, screen and camera; no name.
+        const QJsonObject mine = ticket(a, idB_);
+        QVERIFY2(!mine.contains("error"), qPrintable(mine.value("error").toString()));
+        QCOMPARE(mine.value("peerId").toString(), idB_);
+        QCOMPARE(mine.value("url").toString(), liveKit_.url());
+        const QJsonObject claims = FakeLiveKit::verified(mine.value("token").toString());
+        QCOMPARE(claims.value("sub").toString(), "u" + idA_);
+        QVERIFY(!claims.contains("name"));
+        const QJsonObject video = claims.value("video").toObject();
+        const quint64 lo = std::min(idA_.toULongLong(), idB_.toULongLong());
+        const quint64 hi = std::max(idA_.toULongLong(), idB_.toULongLong());
+        const QString room = QStringLiteral("d%1_%2").arg(lo).arg(hi);
+        QCOMPARE(video.value("room").toString(), room);
+        QCOMPARE(video.value("canPublishSources").toArray(),
+                 (QJsonArray{ "microphone", "screen_share", "screen_share_audio", "camera" }));
+        QVERIFY(!video.value("roomAdmin").toBool());
+        const QJsonObject theirs = ticket(b, idA_);
+        QCOMPARE(FakeLiveKit::verified(theirs.value("token").toString()).value("video").toObject().value("room").toString(), room);
+
+        // A block, either way, refuses both.
+        struct Unblock {
+            TestProtocol& t;
+            ~Unblock() {
+                ProtocolClient c;
+                Frame g;
+                if (!t.login(c, t.userA_, t.passA_, &g)) return;
+                c.send(MAGIC_BLOCK_SET, { {"userId", t.idB_}, {"blocked", false} });
+                c.await(MAGIC_BLOCK_SET_RESPONSE, &g);
+            }
+        } unblock{ *this };
+        a.send(MAGIC_BLOCK_SET, { {"userId", idB_}, {"blocked", true} });
+        QVERIFY(a.await(MAGIC_BLOCK_SET_RESPONSE, &f));
+        a.collect(200); a.forget();
+        b.collect(200); b.forget();
+        QCOMPARE(ticket(a, idB_).value("error").toString(), QStringLiteral("BLOCKED_BY_YOU"));
+        QCOMPARE(ticket(b, idA_).value("error").toString(), QStringLiteral("BLOCKED"));
+    }
+
     void joiningTakesATicketAndLiveKitsWord() {
         REQUIRE_SERVER();
         if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");

@@ -66,6 +66,13 @@ public:
     /** @return A quieter button before it, as "History"; hidden until a controller gives it words. */
     QPushButton* secondaryButton() const { return secondary_; }
 
+    /** @return A conversation's Call and Video call buttons; hidden until setCallButtons() shows them. */
+    QToolButton* callButton() const { return call_; }
+    QToolButton* videoCallButton() const { return videoCall_; }
+
+    /** @brief Shows a conversation's call buttons, or hides them; @p enabled false while a call with them goes on. */
+    void setCallButtons(bool shown, bool enabled);
+
     /** @return The button at the left end that opens the folded channels; hidden while they are beside the chat. */
     QToolButton* channelsButton() const { return channelsButton_; }
 
@@ -161,6 +168,8 @@ private:
     QStringList tabNames_;
     QPushButton* secondary_ = nullptr;
     QPushButton* action_ = nullptr;
+    QToolButton* call_ = nullptr;
+    QToolButton* videoCall_ = nullptr;
     QWidget* chips_ = nullptr;      ///< The slow mode and lock chips; see setModeration().
     synapsys::ui::ModerationChip* slowChip_ = nullptr;
     synapsys::ui::ModerationChip* lockChip_ = nullptr;

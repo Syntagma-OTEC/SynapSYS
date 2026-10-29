@@ -58,7 +58,8 @@ namespace synapsys::utils::DmHistoryMode {
         Exported,         ///< Someone saved a copy of the conversation.
         PeerKeeps,        ///< The other side keeps what it sends, though this side does not keep it.
         PeerKeepsNothing, ///< The other side keeps nothing it sends, though this side would.
-        Pinned            ///< Someone pinned a message.
+        Pinned,           ///< Someone pinned a message.
+        Call              ///< A call ended, was missed, declined or not answered; the line says which.
     };
 
     /** @brief What to do in answer to one input. */
@@ -187,6 +188,7 @@ namespace synapsys::utils::DmHistoryMode {
             case Kind::Unpin:
             case Kind::React:
             case Kind::Unreact:
+            case Kind::Call:
             case Kind::None:
                 return step;
         }

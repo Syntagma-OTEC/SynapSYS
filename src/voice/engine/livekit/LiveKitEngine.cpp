@@ -197,6 +197,16 @@ public:
         post([sid = QString::fromStdString(ev.publication->sid())](LiveKitEngine* e) { e->onUnsubscribed(sid); });
     }
 
+    void onParticipantConnected(livekit::Room&, const livekit::ParticipantConnectedEvent& ev) override {
+        if (!ev.participant) return;
+        post([user = userOf(ev.participant->identity())](LiveKitEngine* e) { e->onPeer(user, true); });
+    }
+
+    void onParticipantDisconnected(livekit::Room&, const livekit::ParticipantDisconnectedEvent& ev) override {
+        if (!ev.participant) return;
+        post([user = userOf(ev.participant->identity())](LiveKitEngine* e) { e->onPeer(user, false); });
+    }
+
     void onActiveSpeakersChanged(livekit::Room&, const livekit::ActiveSpeakersChangedEvent& ev) override {
         QStringList ids;
         for (const livekit::Participant* p : ev.speakers)
@@ -321,6 +331,7 @@ void LiveKitEngine::connectTo(const QString& url, const QString& token) {
         bool ok = false;
         QString error;
         QList<QPair<QString, Remote>> present;
+        QSet<quint64> people;
         try {
             ok = room->connect(url, token, options);
         } catch (const std::exception& e) {
@@ -332,6 +343,7 @@ void LiveKitEngine::connectTo(const QString& url, const QString& token) {
             for (const auto& weak : room->remoteParticipants()) {
                 const auto p = weak.lock();
                 if (!p) continue;
+                if (const quint64 user = userOf(p->identity())) people.insert(user);
                 for (const auto& [sid, pub] : p->trackPublications()) {
                     if (!pub) continue;
                     Remote r;
@@ -346,15 +358,20 @@ void LiveKitEngine::connectTo(const QString& url, const QString& token) {
             error = QStringLiteral("connect");
         }
 
-        QMetaObject::invokeMethod(this, [this, ok, error, present] { onConnected(ok, error, present); }, Qt::QueuedConnection);
+        QMetaObject::invokeMethod(this, [this, ok, error, present, people] { onConnected(ok, error, present, people); },
+                                  Qt::QueuedConnection);
     });
 }
 
-void LiveKitEngine::onConnected(bool ok, const QString& error, const QList<QPair<QString, Remote>>& present) {
+void LiveKitEngine::onConnected(bool ok, const QString& error, const QList<QPair<QString, Remote>>& present,
+                                const QSet<quint64>& people) {
     if (!ok) {
         finish(error, true);
         return;
     }
+
+    peers_ = people;
+    if (!peers_.isEmpty()) emit peersChanged();
 
     for (const auto& [sid, remote] : present) remotes_.insert(sid, remote);
     for (auto it = remotes_.cbegin(); it != remotes_.cend(); ++it) applySubscription(it.key());
@@ -611,6 +628,13 @@ void LiveKitEngine::onPublished(const QString& sid, const Remote& remote) {
     if (!remote.audio || remote.source == int(livekit::TrackSource::SOURCE_SCREENSHARE_AUDIO)) emit videosChanged();
 }
 
+void LiveKitEngine::onPeer(quint64 userId, bool here) {
+    if (!room_ || userId == 0 || here == peers_.contains(userId)) return;
+    if (here) peers_.insert(userId);
+    else peers_.remove(userId);
+    emit peersChanged();
+}
+
 void LiveKitEngine::onUnpublished(const QString& sid) {
     const auto it = remotes_.constFind(sid);
     if (it != remotes_.cend() && !it->audio) {
@@ -701,6 +725,9 @@ void LiveKitEngine::finish(const QString& reason, bool failedToJoin) {
     room_.reset();
     delegate_.reset();
     remotes_.clear();
+    const bool hadPeers = !peers_.isEmpty();
+    peers_.clear();
+    if (hadPeers) emit peersChanged();
     keyed_ = false;
     micLive_ = false;
     leaving_ = false;
@@ -1013,6 +1040,13 @@ void LiveKitEngine::setStreamSound(const QHash<quint64, double>& gains) {
     for (auto it = gains.cbegin(); it != gains.cend(); ++it) audio_->setStreamGain(it.key(), it.value());
     for (auto it = remotes_.cbegin(); it != remotes_.cend(); ++it)
         if (it->source == int(livekit::TrackSource::SOURCE_SCREENSHARE_AUDIO)) applySubscription(it.key());
+}
+
+bool LiveKitEngine::sends(quint64 userId, VideoKind kind) const {
+    const int source = int(kind == VideoKind::Camera ? livekit::TrackSource::SOURCE_CAMERA : livekit::TrackSource::SOURCE_SCREENSHARE);
+    for (const Remote& r : remotes_)
+        if (r.userId == userId && !r.audio && r.source == source) return true;
+    return false;
 }
 
 bool LiveKitEngine::hasStreamSound(quint64 userId) const {

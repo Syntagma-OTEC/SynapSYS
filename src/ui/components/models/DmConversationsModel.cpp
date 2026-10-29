@@ -60,6 +60,14 @@ void DmConversationsModel::setLastMessagePreview(const QString &peerUserId, cons
     }
 }
 
+void DmConversationsModel::setCallState(const QString& peerUserId, const QString& state) {
+    for (int i = 0; i < rowCount(); ++i) {
+        auto* row = item(i);
+        if (row->data(PeerUserIdRole).toString() == peerUserId) row->setData(state, CallStateRole);
+        else if (!row->data(CallStateRole).toString().isEmpty()) row->setData(QString(), CallStateRole);
+    }
+}
+
 void DmConversationsModel::clearUnread(const QString &peerUserId) {
     for (int i = 0; i < rowCount(); ++i) {
         auto* row = item(i);

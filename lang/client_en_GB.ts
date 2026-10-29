@@ -652,6 +652,34 @@ Stop saving?</translation>
             <source>messageBox.dmHistoryUnreadable.body</source>
             <translation>The saved history of your conversation with %1 could not be read. New messages from them are shown until you sign out, and are not saved.</translation>
         </message>
+        <message>
+            <source>label.callLineShort</source>
+            <translation>Call · under a minute</translation>
+        </message>
+        <message>
+            <source>label.callLineMinutes</source>
+            <translation>Call · %1 min</translation>
+        </message>
+        <message>
+            <source>label.callLineMissed</source>
+            <translation>Missed call from %1</translation>
+        </message>
+        <message>
+            <source>label.callLineDeclinedByMe</source>
+            <translation>You declined a call from %1</translation>
+        </message>
+        <message>
+            <source>label.callLineDeclinedByPeer</source>
+            <translation>%1 declined the call</translation>
+        </message>
+        <message>
+            <source>label.callLineNoAnswer</source>
+            <translation>%1 did not answer</translation>
+        </message>
+        <message>
+            <source>label.callLine</source>
+            <translation>Call</translation>
+        </message>
     </context>
     <context>
         <name>DmSessionController</name>
@@ -3352,6 +3380,10 @@ Open it in your mail app?</translation>
         <message>
             <source>label.forwardNotOpen</source>
             <translation>The original is in a channel you can&apos;t open.</translation>
+        </message>
+        <message>
+            <source>action.callBack</source>
+            <translation>Call back</translation>
         </message>
     </context>
     <context>
@@ -8481,6 +8513,14 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>tooltip.moreViews</source>
             <translation>More</translation>
+        </message>
+        <message>
+            <source>tooltip.call</source>
+            <translation>Call</translation>
+        </message>
+        <message>
+            <source>tooltip.videoCall</source>
+            <translation>Video call</translation>
         </message>
     </context>
     <context>
@@ -16561,6 +16601,159 @@ Reached at %2</translation>
         <message>
             <source>label.streamSideEmpty</source>
             <translation>Nobody is in the call yet.</translation>
+        </message>
+    </context>
+    <context>
+        <name>DmCallController</name>
+        <message>
+            <source>messageBox.call.title</source>
+            <translation>Call</translation>
+        </message>
+        <message>
+            <source>label.callNotBuilt</source>
+            <translation>This build of SynapSYS cannot make calls.</translation>
+        </message>
+        <message>
+            <source>label.callNotSent</source>
+            <translation>The call could not be started: the conversation could not be reached.</translation>
+        </message>
+        <message>
+            <source>action.callShareOther</source>
+            <translation>Share something else</translation>
+        </message>
+        <message>
+            <source>action.callStopSharing</source>
+            <translation>Stop sharing</translation>
+        </message>
+        <message>
+            <source>label.callAcceptEnds</source>
+            <translation>Accepting ends your call with %1</translation>
+        </message>
+        <message>
+            <source>label.callAcceptLeaves</source>
+            <translation>Accepting leaves %1</translation>
+        </message>
+        <message>
+            <source>label.callSomeone</source>
+            <translation>Someone</translation>
+        </message>
+        <message>
+            <source>label.callQualityAuto</source>
+            <translation>Auto quality</translation>
+        </message>
+        <message>
+            <source>label.callRingingFor</source>
+            <translation>Ringing… %1</translation>
+        </message>
+        <message>
+            <source>label.callEncryptedFor</source>
+            <translation>Encrypted end to end · %1</translation>
+        </message>
+        <message>
+            <source>label.callConnecting</source>
+            <translation>Connecting…</translation>
+        </message>
+        <message>
+            <source>label.callRinging</source>
+            <translation>Ringing…</translation>
+        </message>
+        <message>
+            <source>label.callTalking</source>
+            <translation>Talking</translation>
+        </message>
+        <message>
+            <source>label.callTitleCalling</source>
+            <translation>Calling</translation>
+        </message>
+        <message>
+            <source>label.callTitleInCall</source>
+            <translation>In a call</translation>
+        </message>
+        <message>
+            <source>label.callWhereRinging</source>
+            <translation>%1 · ringing</translation>
+        </message>
+        <message>
+            <source>label.callWhere</source>
+            <translation>%1 · %2</translation>
+        </message>
+        <message>
+            <source>label.callForYouOnly</source>
+            <translation>FOR YOU ONLY</translation>
+        </message>
+        <message>
+            <source>label.callStreamSound</source>
+            <translation>Stream sound</translation>
+        </message>
+        <message>
+            <source>label.callVoiceOf</source>
+            <translation>%1&apos;s voice</translation>
+        </message>
+        <message>
+            <source>action.callMuteSound</source>
+            <translation>Mute stream sound</translation>
+        </message>
+        <message>
+            <source>action.callPopOut</source>
+            <translation>Pop out</translation>
+        </message>
+        <message>
+            <source>action.callFullScreen</source>
+            <translation>Full screen</translation>
+        </message>
+        <message>
+            <source>label.callRowRinging</source>
+            <translation>Calling you…</translation>
+        </message>
+        <message>
+            <source>label.callRowCalling</source>
+            <translation>Calling…</translation>
+        </message>
+        <message>
+            <source>label.callRowInCall</source>
+            <translation>In a call</translation>
+        </message>
+    </context>
+    <context>
+        <name>DmCallPanel</name>
+        <message>
+            <source>label.callYou</source>
+            <translation>You</translation>
+        </message>
+        <message>
+            <source>tooltip.callCancel</source>
+            <translation>Cancel call</translation>
+        </message>
+        <message>
+            <source>tooltip.callEnd</source>
+            <translation>End call</translation>
+        </message>
+    </context>
+    <context>
+        <name>IncomingCallCard</name>
+        <message>
+            <source>button.callDecline</source>
+            <translation>Decline</translation>
+        </message>
+        <message>
+            <source>button.callAcceptCamera</source>
+            <translation>Camera</translation>
+        </message>
+        <message>
+            <source>button.callAccept</source>
+            <translation>Accept</translation>
+        </message>
+        <message>
+            <source>label.callIncomingVoice</source>
+            <translation>Voice call</translation>
+        </message>
+        <message>
+            <source>label.callIncomingVideo</source>
+            <translation>Video call</translation>
+        </message>
+        <message>
+            <source>label.callIncomingFor</source>
+            <translation>%1 · %2:%3</translation>
         </message>
     </context>
 </TS>

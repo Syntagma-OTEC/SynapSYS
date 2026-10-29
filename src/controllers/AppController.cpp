@@ -593,11 +593,24 @@ void AppController::connectSignals() {
     streamViewController_ = new synapsys::controller::StreamViewController(voiceController_, uiController->chatPage(),
                                                                            uiController->getUsersTreeModel(), session_, this);
     streamViewController_->connectSignals();
-    connect(streamViewController_, &synapsys::controller::StreamViewController::voiceSettingsRequested, this, [this] {
+    auto openVoiceSettings = [this] {
         onChangeProfileTriggered();
         if (auto* page = qobject_cast<UserSettingsPage*>(uiController->pages()->find(UserSettingsPage::pageKey())))
             page->showVoice();
-    });
+    };
+    connect(streamViewController_, &synapsys::controller::StreamViewController::voiceSettingsRequested, this, openVoiceSettings);
+
+    // Calls in direct messages: their signals sealed in the conversation, their room through the voice controller.
+    dmCallController_ = new synapsys::controller::DmCallController(voiceController_, dmMessageController_, dmConversationController_,
+                                                                   uiController->chatPage(), uiController->getUsersTreeModel(),
+                                                                   session_, prompts_, this);
+    dmCallController_->setChannelNames([this](quint64 id) { return voiceViewController_->channelName(id); });
+    dmCallController_->connectSignals();
+    connect(dmCallController_, &synapsys::controller::DmCallController::voiceSettingsRequested, this, openVoiceSettings);
+    connect(static_cast<UiMessageDelegate*>(uiController->chatPage()->form()->listMessages->itemDelegate()),
+            &UiMessageDelegate::callBackRequested, this, [this] {
+                if (session_->isInDmConversation()) dmCallController_->call(session_->currentDmPeerId().toULongLong(), false);
+            });
 
     // A voice channel's Voice tab in Channels settings: its settings come from the call side, and go back there.
     connect(uiController, &UiController::serverSettingsOpened, this, [this](ServerSettingsPage* page) {

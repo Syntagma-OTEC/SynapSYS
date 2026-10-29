@@ -88,10 +88,23 @@ void VoiceController::connectSignals() {
         emit callsChanged(0);
         send(MAGIC_CALL_LIST, {});
     });
-    connect(socketManager_, &network::SocketManager::reconnecting, this, [this] { reset(); });
-    connect(socketManager_, &network::SocketManager::connectionEnded, this, [this] { reset(); });
-    connect(session_, &session::ClientSession::cleared, this, [this] {
+    // A DM call's room is the media server's alone: without the connection it is left, not only forgotten.
+    auto drop = [this] {
+        const quint64 dm = dmPeer_;
+        if (dm == 0) {
+            reset();
+            return;
+        }
+        pendingDm_ = 0;
+        pendingDmKey_.clear();
+        engine_->disconnectFrom();
         reset();
+        emit dmDropped(dm);
+    };
+    connect(socketManager_, &network::SocketManager::reconnecting, this, drop);
+    connect(socketManager_, &network::SocketManager::connectionEnded, this, drop);
+    connect(session_, &session::ClientSession::cleared, this, [this, drop] {
+        drop();
         calls_.clear();
         setups_.clear();
         roomsAsked_.clear();
@@ -136,7 +149,7 @@ void VoiceController::connectSignals() {
 
         // A capture that ended by itself (a closed window, a lost camera): the stream goes on without it.
         if (reason.isEmpty() || phase_ != Phase::In) return;
-        sendStream(screenOn_, cameraOn_);
+        if (dmPeer_ == 0) sendStream(screenOn_, cameraOn_);
         prompts_->warn(text("messageBox.voice.title"), text("label.streamCaptureEnded"));
     });
     // The picture goes on without its sound.
@@ -185,6 +198,9 @@ void VoiceController::join(quint64 channelId, bool voice) {
         prompts_->warn(text("messageBox.voice.title"), text("label.voiceNotBuilt"));
         return;
     }
+
+    // A DM call ends for a channel's: one call at a time.
+    if (dmPeer_ != 0) leave();
 
     // Already in it: only whether to talk along can change.
     if (channelId == channel_ && phase_ != Phase::Out) {
@@ -262,7 +278,52 @@ void VoiceController::stopLive(voice::VideoKind kind) {
         pendingScreen_.reset();
         engine_->stopScreen();
     }
-    if (phase_ == Phase::In) sendStream(kind != voice::VideoKind::Screen && screenOn_, kind != voice::VideoKind::Camera && cameraOn_);
+    if (phase_ == Phase::In && dmPeer_ == 0)
+        sendStream(kind != voice::VideoKind::Screen && screenOn_, kind != voice::VideoKind::Camera && cameraOn_);
+}
+
+void VoiceController::joinDm(quint64 peer, const QByteArray& key) {
+    if (peer == 0 || key.size() != 32 || !session_->isAuthenticated()) return;
+    if (!available()) {
+        prompts_->warn(text("messageBox.voice.title"), text("label.voiceNotBuilt"));
+        return;
+    }
+    if (peer == dmPeer_ && key == dmKey_ && phase_ != Phase::Out) return;
+
+    // Out of any other call first; the new one starts once the engine has let go.
+    if (phase_ != Phase::Out) leave();
+    if (engine_->state() != VoiceEngine::State::Idle) {
+        pendingDm_ = peer;
+        pendingDmKey_ = key;
+        engine_->disconnectFrom();
+        return;
+    }
+
+    dmPeer_ = peer;
+    dmKey_ = key;
+    setPhase(Phase::Ticket);
+    send(MAGIC_CALL_DM_TICKET, { {"peerId", QString::number(peer)} });
+}
+
+void VoiceController::showInDm(const std::optional<voice::VideoSource>& screen, const std::optional<voice::VideoSource>& camera,
+                               int level) {
+    if (dmPeer_ == 0 || phase_ != Phase::In) return;
+    const voice::VideoQuality quality = videoQuality(level);
+    if (screen) engine_->startScreen(*screen, quality);
+    if (camera) engine_->startCamera(*camera, quality);
+}
+
+void VoiceController::onDmTicket(const QJsonObject& obj) {
+    if (phase_ != Phase::Ticket || dmPeer_ == 0 || idFrom(obj["peerId"]) != dmPeer_) return;
+
+    const quint64 peer = dmPeer_;
+    if (obj.contains("error")) {
+        prompts_->warn(text("messageBox.voice.title"), messageController_->getErrorMessage(obj["error"].toString()));
+        reset();
+        emit dmLeft(peer, false);
+        return;
+    }
+    if (!connectWithTicket(obj)) emit dmLeft(peer, false);
 }
 
 void VoiceController::sendStream(bool screen, bool camera) {
@@ -293,10 +354,16 @@ void VoiceController::onStream(const QJsonObject& obj) {
 void VoiceController::leave() {
     pendingJoin_ = 0;
     pendingRoom_ = 0;
+    pendingDm_ = 0;
+    pendingDmKey_.clear();
     if (phase_ == Phase::Out) return;
-    send(MAGIC_CALL_LEAVE, {});
+
+    // The server keeps no DM call: only the media server is left.
+    const quint64 dm = dmPeer_;
+    if (dm == 0) send(MAGIC_CALL_LEAVE, {});
     engine_->disconnectFrom();
     reset();
+    if (dm != 0) emit dmLeft(dm, false);
 }
 
 void VoiceController::setMuted(bool muted) {
@@ -317,7 +384,7 @@ void VoiceController::setDeafened(bool deafened) {
 }
 
 void VoiceController::sendSelf() {
-    if (phase_ == Phase::In) send(MAGIC_CALL_SELF, { {"muted", muted_ || deafened_}, {"deafened", deafened_} });
+    if (phase_ == Phase::In && dmPeer_ == 0) send(MAGIC_CALL_SELF, { {"muted", muted_ || deafened_}, {"deafened", deafened_} });
 }
 
 void VoiceController::setVolume(quint64 userId, double gain) {
@@ -412,12 +479,13 @@ void VoiceController::handleFrame(quint32 magic, const QJsonObject& obj) {
         case MAGIC_CALL_VOICE_SETTINGS_RESPONSE:
         case MAGIC_CALL_VOICE_RESPONSE:    onRefused(magic, obj); break;
         case MAGIC_CALL_STREAM_RESPONSE:   onStream(obj); break;
+        case MAGIC_CALL_DM_TICKET_RESPONSE: onDmTicket(obj); break;
         default: break;
     }
 }
 
 void VoiceController::onTicket(const QJsonObject& obj) {
-    if (phase_ != Phase::Ticket || idFrom(obj["channelId"]) != channel_) return;
+    if (phase_ != Phase::Ticket || dmPeer_ != 0 || idFrom(obj["channelId"]) != channel_) return;
 
     if (obj.contains("error")) {
         prompts_->warn(text("messageBox.voice.title"), messageController_->getErrorMessage(obj["error"].toString()));
@@ -425,6 +493,10 @@ void VoiceController::onTicket(const QJsonObject& obj) {
         return;
     }
 
+    connectWithTicket(obj);
+}
+
+bool VoiceController::connectWithTicket(const QJsonObject& obj) {
     const QString address = obj["url"].toString();
     const QString token = obj["token"].toString();
     const QUrl url(address, QUrl::StrictMode);
@@ -434,14 +506,14 @@ void VoiceController::onTicket(const QJsonObject& obj) {
     if (address.size() > 512 || !bare || (!secure && url.scheme() != QLatin1String("ws")) || token.isEmpty()
         || token.size() > 8192) {
         reset();
-        return;
+        return false;
     }
 
     // Plain ws:// shows the ticket and who joins to anyone on the way: only here or on the local network.
     if (!secure && !nearby(url)) {
         prompts_->warn(text("messageBox.voice.title"), text("label.voiceNotEncrypted"));
         reset();
-        return;
+        return false;
     }
 
     // Pinned: the tunnel makes the TLS connection, to that certificate only.
@@ -458,13 +530,14 @@ void VoiceController::onTicket(const QJsonObject& obj) {
         if (connectTo.isEmpty()) {
             prompts_->warn(text("messageBox.voice.title"), text("label.voiceConnectFailed"));
             reset();
-            return;
+            return false;
         }
     }
 
     applyToEngine();
     setPhase(Phase::Connecting);
     engine_->connectTo(connectTo, token);
+    return true;
 }
 
 bool VoiceController::nearby(const QUrl& url) {
@@ -475,6 +548,15 @@ bool VoiceController::nearby(const QUrl& url) {
 
 void VoiceController::engineConnected() {
     if (phase_ != Phase::Connecting) return;
+
+    // A DM call: the key is the caller's, and only the two of them are in the room.
+    if (dmPeer_ != 0) {
+        engine_->setKey(dmKey_, 0);
+        setPhase(Phase::In);
+        applyToEngine();
+        return;
+    }
+
     setPhase(Phase::Joining);
     send(MAGIC_CALL_JOINED, { {"channelId", QString::number(channel_)}, {"muted", muted_ || deafened_}, {"deafened", deafened_} });
 }
@@ -654,6 +736,14 @@ void VoiceController::onRefused(quint32 magic, const QJsonObject& obj) {
 
 void VoiceController::engineGone(const QString& reason, bool failed) {
     // The old call let go for a new one: on to it, with nothing to say.
+    if (pendingDm_ != 0) {
+        const quint64 peer = pendingDm_;
+        const QByteArray key = pendingDmKey_;
+        pendingDm_ = 0;
+        pendingDmKey_.clear();
+        joinDm(peer, key);
+        return;
+    }
     if (pendingJoin_ != 0) {
         const quint64 next = pendingJoin_;
         pendingJoin_ = 0;
@@ -664,8 +754,10 @@ void VoiceController::engineGone(const QString& reason, bool failed) {
 
     // The media server let go of us: the call is over for this device, also at the server.
     const bool refused = certificateRefused_;
-    send(MAGIC_CALL_LEAVE, {});
+    const quint64 dm = dmPeer_;
+    if (dm == 0) send(MAGIC_CALL_LEAVE, {});
     reset();
+    if (dm != 0) emit dmLeft(dm, true);
 
     if (refused) {
         prompts_->warn(text("messageBox.voice.title"), text("label.voiceCertificateRefused"));
@@ -682,6 +774,9 @@ void VoiceController::engineGone(const QString& reason, bool failed) {
 void VoiceController::reset() {
     const bool wasIn = phase_ != Phase::Out;
     channel_ = 0;
+    dmPeer_ = 0;
+    dmKey_.fill('\0');
+    dmKey_.clear();
     pushHeld_ = false;
     speaking_.clear();
     remoteSpeaking_.clear();
@@ -735,6 +830,17 @@ void VoiceController::applyToEngine() {
     if (channel_ != 0 && (!session_->canIn(channel_, model::UseVoiceActivity) || (room && room->pttOnly)))
         options.voiceActivity = false;
     engine_->setOptions(options);
+
+    // A DM call: the two of them hear each other, nobody else.
+    if (dmPeer_ != 0) {
+        route.members = route.audience = route.sources = { dmPeer_ };
+        engine_->setPeerGain(dmPeer_, voice::settings::mutedForMe(dmPeer_) ? 0.0 : voice::settings::volumeFor(dmPeer_));
+        engine_->setRoute(route);
+        engine_->setMayTalk(true);
+        engine_->setMicMuted(muted_);
+        engine_->setDeafened(deafened_);
+        return;
+    }
     if (channel_ == 0) return;
 
     // Only people still in the call, whatever the route says.

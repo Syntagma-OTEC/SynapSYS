@@ -200,10 +200,13 @@ QList<Message> DmConversationController::timelineFor(const QString& peerUserId, 
 
             if (!m.event.isEmpty()) {
                 const Event event = DmMessageController::eventFromName(m.event);
+                const bool byMe = m.fromUserId == ownUserId;
                 Message divider = DmMessageController::divider(
-                    DmMessageController::eventText(event, m.fromUserId == ownUserId, peerName), when
+                    event == Event::Call ? DmMessageController::callLineText(m.plaintext, byMe, peerName)
+                                         : DmMessageController::eventText(event, byMe, peerName), when
                 );
                 if (event == Event::Pinned) divider.setKind(QStringLiteral("pin"), m.plaintext);
+                if (event == Event::Call) divider.setKind(QStringLiteral("call"), m.plaintext);
                 divider.setArrivedAtMs(arrived);
                 timeline.push_back(divider);
                 endsWithHistoryOff = event == Event::HistoryOff;

@@ -1520,6 +1520,7 @@ QWidget#selfPanel,
 QWidget#voiceConnected,
 QWidget#voiceRooms,
 QWidget#streamPanel,
+QWidget#dmCallPanel,
 QWidget#serverHeader,
 QWidget#sidebarSwitch,
 QWidget#streamSideTabs,
@@ -1597,6 +1598,89 @@ QToolButton#streamExtra {
 QToolButton#streamExtra:hover,
 QToolButton#streamExtra[on="true"] {
     background-color: @bg-elevated@;
+}
+
+/* A DM call over its conversation (boards DMCallVoice, DMCallVideo): the stage and the bar lie on the panel. */
+QStackedWidget#dmCallStage,
+QWidget#dmCallFaces,
+QWidget#dmCallExtras {
+    background: transparent;
+    border: none;
+}
+
+QLabel#dmCallStatus {
+    background: transparent;
+    color: @text-muted@;
+    font-size: 12px;
+}
+
+/* A conversation's Call and Video call in its bar. */
+QToolButton#channelBarCall {
+    background: transparent;
+    border: none;
+    border-radius: 8px;
+}
+
+QToolButton#channelBarCall:hover {
+    background-color: @bg-elevated@;
+}
+
+/* An incoming call (board DMCallIncoming): a card over the window's corner, round buttons. */
+QFrame#incomingCall {
+    background-color: @bg-elevated@;
+    border: 1px solid @border-hover@;
+    border-radius: 12px;
+}
+
+QFrame#incomingCall QLabel {
+    background: transparent;
+}
+
+QLabel#incomingCallName {
+    color: @text-bright@;
+    font-size: 17px;
+    font-weight: 600;
+}
+
+QLabel#incomingCallKind,
+QLabel#incomingCallCaption {
+    color: @text-muted@;
+    font-size: 13px;
+}
+
+QLabel#incomingCallCaption {
+    font-size: 11px;
+}
+
+QLabel#incomingCallNote {
+    background-color: @hover-surface@;
+    border-radius: 6px;
+    padding: 6px 10px;
+    color: @text-primary@;
+    font-size: 12px;
+}
+
+QToolButton#incomingDecline,
+QToolButton#incomingCamera,
+QToolButton#incomingAccept {
+    border: none;
+    border-radius: 26px;
+}
+
+QToolButton#incomingDecline {
+    background-color: @accent@;
+}
+
+QToolButton#incomingDecline:hover {
+    background-color: @accent-hover@;
+}
+
+QToolButton#incomingCamera {
+    background-color: @hover-surface@;
+}
+
+QToolButton#incomingAccept {
+    background-color: @status-online@;
 }
 
 /* A stream in a window of its own: nothing around the picture. */

@@ -15,6 +15,8 @@
 
 #pragma once
 
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QString>
 
 namespace synapsys::utils::DmControl {
@@ -35,7 +37,8 @@ namespace synapsys::utils::DmControl {
         Pin,           ///< The sender pins a message, either side's; pinTarget() says which.
         Unpin,         ///< The sender unpins one; pinTarget() says which.
         React,         ///< The sender reacts to a message, either side's; parseReaction() says which and with what.
-        Unreact        ///< The sender takes a reaction back; parseReaction() says which and with what.
+        Unreact,       ///< The sender takes a reaction back; parseReaction() says which and with what.
+        Call           ///< A call's ring, answer or end; parseCall() says which.
     };
 
     /** @brief Starts every marker, and nothing typed. */
@@ -136,6 +139,31 @@ namespace synapsys::utils::DmControl {
         return !key.isEmpty();
     }
 
+    /** @brief Starts a call signal: a ring, an answer, a refusal, an end (DmCallController). */
+    inline QString callPrefix() { return QString(kLead) + QLatin1String("call:"); }
+
+    /** @brief The longest call signal read; a ring with its key is about 150 characters. */
+    inline constexpr int kMaxCallSignal = 1024;
+
+    /** @return A call signal as a marker: its fields as compact JSON. */
+    inline QString encodeCall(const QJsonObject& signal) {
+        return callPrefix() + QString::fromUtf8(QJsonDocument(signal).toJson(QJsonDocument::Compact));
+    }
+
+    /**
+     * @brief Reads a call signal.
+     * @param plaintext What arrived.
+     * @param signal Its fields, when it is one.
+     * @return Whether it is a call signal of a sane size with a JSON object in it.
+     */
+    inline bool parseCall(const QString& plaintext, QJsonObject& signal) {
+        if (!plaintext.startsWith(callPrefix()) || plaintext.size() > kMaxCallSignal) return false;
+        const QJsonDocument doc = QJsonDocument::fromJson(plaintext.mid(callPrefix().size()).toUtf8());
+        if (!doc.isObject()) return false;
+        signal = doc.object();
+        return true;
+    }
+
     inline QString encodeDelete(const QString& messageId) { return deletePrefix() + messageId; }
 
     /**
@@ -196,6 +224,11 @@ namespace synapsys::utils::DmControl {
             QString id, key;
             bool on = false;
             if (parseReaction(plaintext, id, key, on)) return on ? Kind::React : Kind::Unreact;
+        }
+
+        {
+            QJsonObject signal;
+            if (parseCall(plaintext, signal)) return Kind::Call;
         }
 
         QString id, text;

@@ -1,0 +1,690 @@
+#include "DmCallController.h"
+
+#include "VoiceController.h"
+
+#include "src/controllers/dm/DmConversationController.h"
+#include "src/controllers/dm/DmMessageController.h"
+#include "src/network/NotifySettings.h"
+#include "src/session/ClientSession.h"
+#include "src/ui/prompts/IUserPrompts.h"
+#include "src/ui/Menu.h"
+#include "src/ui/PlainText.h"
+#include "src/ui/components/dialogs/GoLiveDialog.h"
+#include "src/ui/components/elements/ChannelViews/ChannelBar.h"
+#include "src/ui/components/elements/Voice/DmCallPanel.h"
+#include "src/ui/components/elements/Voice/IncomingCallCard.h"
+#include "src/ui/components/elements/Voice/StreamGrid.h"
+#include "src/ui/components/elements/Voice/StreamWindow.h"
+#include "src/ui/components/elements/Voice/VoiceConnectedPanel.h"
+#include "src/ui/components/models/DmConversationsModel.h"
+#include "src/ui/components/models/UsersTreeModel.h"
+#include "src/ui/notify/RingSound.h"
+#include "src/ui/pages/ChatColumns.h"
+#include "src/ui/pages/ChatPage.h"
+#include "src/ui/pages/Overlay.h"
+#include "src/voice/VoiceSettings.h"
+
+#include <QCoreApplication>
+#include <QDateTime>
+#include <QHBoxLayout>
+#include <QJsonObject>
+#include <QLabel>
+#include <QRandomGenerator>
+#include <QSlider>
+#include <QTimer>
+#include <QToolButton>
+#include <QVBoxLayout>
+#include <QWidgetAction>
+
+#include <sodium.h>
+
+namespace synapsys::controller {
+
+namespace {
+    QString text(const char* key) {
+        return QCoreApplication::translate("DmCallController", key);
+    }
+
+    /** @return A ring older or newer than this, by the sender's clock, never rings: a missed call. */
+    constexpr qint64 kFreshMs = DmCallController::kRingMs + 15'000;
+
+    QString newCallId() {
+        QByteArray bytes(16, Qt::Uninitialized);
+        randombytes_buf(bytes.data(), size_t(bytes.size()));
+        return QString::fromLatin1(bytes.toHex());
+    }
+
+    bool validId(const QString& id) {
+        if (id.size() != 32) return false;
+        for (const QChar c : id)
+            if (!((c >= QLatin1Char('0') && c <= QLatin1Char('9')) || (c >= QLatin1Char('a') && c <= QLatin1Char('f')))) return false;
+        return true;
+    }
+
+    /** @return "4:12" or "1:02:05". */
+    QString clock(qint64 ms) {
+        const qint64 s = std::max<qint64>(0, ms / 1000);
+        if (s < 3600) return QStringLiteral("%1:%2").arg(s / 60).arg(s % 60, 2, 10, QLatin1Char('0'));
+        return QStringLiteral("%1:%2:%3").arg(s / 3600).arg((s / 60) % 60, 2, 10, QLatin1Char('0')).arg(s % 60, 2, 10, QLatin1Char('0'));
+    }
+}
+
+DmCallController::DmCallController(VoiceController* voice, DmMessageController* messages, DmConversationController* conversations,
+                                   ChatPage* page, UsersTreeModel* members, session::ClientSession* session,
+                                   ui::IUserPrompts* prompts, QObject* parent)
+    : QObject(parent), voice_(voice), messages_(messages), conversations_(conversations), page_(page), members_(members),
+      session_(session), prompts_(prompts) {}
+
+DmCallController::~DmCallController() {
+    call_.key.fill('\0');
+    offer_.key.fill('\0');
+}
+
+void DmCallController::connectSignals() {
+    ringTimer_ = new QTimer(this);
+    ringTimer_->setSingleShot(true);
+    ringTimer_->setInterval(kRingMs);
+    offerTimer_ = new QTimer(this);
+    offerTimer_->setSingleShot(true);
+    offerTimer_->setInterval(kRingMs);
+    goneTimer_ = new QTimer(this);
+    goneTimer_->setSingleShot(true);
+    goneTimer_->setInterval(kGoneMs);
+    tick_ = new QTimer(this);
+    tick_->setInterval(1000);
+    ring_ = new ui::RingSound(this);
+
+    card_ = new IncomingCallCard(page_->window());
+    connect(card_, &IncomingCallCard::accepted, this, &DmCallController::accept);
+    connect(card_, &IncomingCallCard::declined, this, &DmCallController::decline);
+
+    connect(messages_, &DmMessageController::callSignalReceived, this, &DmCallController::onSignal);
+
+    // Nobody answered this side's ring: it is cancelled at the other end, and so missed there.
+    connect(ringTimer_, &QTimer::timeout, this, [this] {
+        if (!call_.peer || !call_.outgoing || call_.answered) return;
+        const quint64 peer = call_.peer;
+        send(peer, QStringLiteral("cancel"), call_.id);
+        line(peer, QStringLiteral("noanswer"), true);
+        finish();
+    });
+    connect(offerTimer_, &QTimer::timeout, this, [this] {
+        if (!offer_.peer) return;
+        line(offer_.peer, QStringLiteral("missed"), false);
+        dismissOffer();
+    });
+
+    // The other side gone from the room for good, without a word: a crash, a lost connection.
+    connect(goneTimer_, &QTimer::timeout, this, [this] {
+        if (!call_.peer || !call_.answered) return;
+        send(call_.peer, QStringLiteral("end"), call_.id);
+        line(call_.peer, QStringLiteral("ended:%1").arg(call_.since.elapsed() / 1000), true);
+        finish();
+    });
+    connect(voice_->engine(), &voice::VoiceEngine::peersChanged, this, [this] {
+        if (!call_.peer || voice_->dmPeer() != call_.peer) return;
+        if (voice_->engine()->peers().contains(call_.peer)) {
+            call_.seenPeer = true;
+            goneTimer_->stop();
+        } else if (call_.seenPeer && call_.answered) {
+            goneTimer_->start();
+        }
+    });
+
+    connect(tick_, &QTimer::timeout, this, [this] {
+        if (offer_.peer) card_->setRingingFor(int(offer_.since.elapsed() / 1000));
+        refreshPanel();
+        refreshLeftPanel();
+    });
+
+    connect(voice_, &VoiceController::dmLeft, this, &DmCallController::onVoiceLeft);
+
+    // Dropped with the connection: over here, said to them when it can be. Queued, so an app that is
+    // closing has nothing left to do.
+    connect(voice_, &VoiceController::dmDropped, this, [this](quint64 peer) {
+        if (!call_.peer || call_.peer != peer) return;
+        if (call_.answered) line(peer, QStringLiteral("ended:%1").arg(call_.since.isValid() ? call_.since.elapsed() / 1000 : 0), call_.outgoing);
+        finish();
+    }, Qt::QueuedConnection);
+    connect(voice_, &VoiceController::stateChanged, this, [this] {
+        // In the room: the camera asked for goes on now.
+        if (cameraPending_ && call_.peer && voice_->dmPeer() == call_.peer && voice_->phase() == VoiceController::Phase::In) {
+            cameraPending_ = false;
+            voice::VideoSource camera;
+            camera.kind = voice::VideoSource::Kind::Camera;
+            voice_->showInDm(std::nullopt, camera, lastLevel_);
+        }
+        refresh();
+    });
+    connect(voice_, &VoiceController::liveChanged, this, &DmCallController::refresh);
+    connect(voice_, &VoiceController::speakingChanged, this, [this] {
+        if (!page_ || !call_.peer) return;
+        QSet<quint64> talking;
+        for (const quint64 id : { call_.peer, quint64(session_->user().userId()) })
+            if (voice_->speaking(id)) talking.insert(id);
+        page_->dmCallPanel()->setSpeaking(talking);
+        if (window_) window_->grid()->setSpeaking(talking);
+    });
+    connect(voice_->engine(), &voice::VoiceEngine::videosChanged, this, &DmCallController::refresh);
+
+    // The bar's buttons, and the panel's.
+    ChannelBar* bar = page_->channelBar();
+    connect(bar->callButton(), &QToolButton::clicked, this, [this] { call(session_->currentDmPeerId().toULongLong(), false); });
+    connect(bar->videoCallButton(), &QToolButton::clicked, this, [this] { call(session_->currentDmPeerId().toULongLong(), true); });
+    auto later = [this] { QMetaObject::invokeMethod(this, &DmCallController::refresh, Qt::QueuedConnection); };
+    connect(session_, &session::ClientSession::currentDmPeerChanged, this, later);
+    connect(session_, &session::ClientSession::currentChannelChanged, this, later);
+    connect(members_, &UsersTreeModel::membersChanged, this, &DmCallController::refresh);
+
+    DmCallPanel* panel = page_->dmCallPanel();
+    panel->setFrames(&voice_->engine()->frames());
+    connect(panel, &DmCallPanel::endClicked, this, &DmCallController::hangUp);
+    connect(panel, &DmCallPanel::microphoneClicked, this, [this] { voice_->setMuted(!(voice_->muted() || voice_->deafened())); });
+    connect(panel, &DmCallPanel::deafenClicked, this, [this] { voice_->setDeafened(!voice_->deafened()); });
+    connect(panel, &DmCallPanel::cameraClicked, this, [this] {
+        if (voice_->showing(voice::VideoKind::Camera)) {
+            voice_->stopLive(voice::VideoKind::Camera);
+            return;
+        }
+        voice::VideoSource camera;
+        camera.kind = voice::VideoSource::Kind::Camera;
+        voice_->showInDm(std::nullopt, camera, lastLevel_);
+    });
+    connect(panel, &DmCallPanel::shareScreenClicked, this, [this] {
+        if (!voice_->showing(voice::VideoKind::Screen)) {
+            openGoLive();
+            return;
+        }
+        ui::Menu menu;
+        menu.addAction(ui::menuIcon(u"screen-share"), text("action.callShareOther"), this, [this] { openGoLive(); });
+        menu.addAction(ui::menuIcon(u"screen"), text("action.callStopSharing"), this, [this] { voice_->stopLive(voice::VideoKind::Screen); });
+        QWidget* anchor = page_->dmCallPanel()->shareButton();
+        menu.exec(anchor->mapToGlobal(QPoint(0, -menu.sizeHint().height() - 4)));
+    });
+    connect(panel, &DmCallPanel::popOutClicked, this, [this] { openWindow(false); });
+    connect(panel, &DmCallPanel::fullScreenClicked, this, [this] { openWindow(true); });
+    connect(panel, &DmCallPanel::theatreClicked, this, [this] {
+        page_->columns()->setTheatre(!page_->columns()->theatre());
+        refresh();
+    });
+    connect(panel, &DmCallPanel::settingsClicked, this, &DmCallController::voiceSettingsRequested);
+    StreamGrid* grid = panel->grid();
+    connect(grid, &StreamGrid::resized, this, &DmCallController::updateWatched);
+    connect(grid, &StreamGrid::optionsRequested, this, &DmCallController::showPeerMenu);
+    connect(grid, &StreamGrid::tileDoubleClicked, this, [this](quint64 userId) { if (userId == call_.peer) openWindow(true); });
+    connect(grid, &StreamGrid::soundClicked, this, [this](quint64 userId) {
+        voice::settings::setStreamMutedFor(userId, !voice::settings::streamMutedFor(userId));
+        refresh();
+    });
+    connect(grid, &StreamGrid::showPicked, this, [this](quint64 userId, StreamShow show) {
+        voice::settings::setStreamShowFor(userId, voice::settings::StreamShow(int(show)));
+        refresh();
+    });
+
+    // The left panel's own click goes to the conversation.
+    connect(page_->voiceConnected(), &VoiceConnectedPanel::openRequested, this, [this] {
+        if (call_.peer && voice_->dmPeer() == call_.peer) conversations_->switchToDmConversation(QString::number(call_.peer));
+    });
+
+    // Signed out or gone: nothing of a call survives it.
+    connect(session_, &session::ClientSession::cleared, this, [this] {
+        dismissOffer();
+        call_ = Call{};
+        cameraPending_ = false;
+        ringTimer_->stop();
+        goneTimer_->stop();
+        tick_->stop();
+        if (window_) window_->close();
+        refresh();
+    });
+}
+
+// --- Actions ---------------------------------------------------------------------
+
+void DmCallController::call(quint64 peer, bool video) {
+    if (peer == 0 || peer == quint64(session_->user().userId())) return;
+    if (!voice_->available()) {
+        prompts_->warn(text("messageBox.call.title"), text("label.callNotBuilt"));
+        return;
+    }
+    if (call_.peer == peer) return;
+
+    // They ring this side already: calling them answers them.
+    if (offer_.peer == peer) {
+        accept(video);
+        return;
+    }
+    if (call_.peer) hangUp();
+
+    Call c;
+    c.peer = peer;
+    c.id = newCallId();
+    c.key = QByteArray(32, Qt::Uninitialized);
+    randombytes_buf(c.key.data(), size_t(c.key.size()));
+    c.video = video;
+    c.outgoing = true;
+
+    // The ring carries the key, sealed in the conversation; nobody else ever has it.
+    const QJsonObject ring{ {"t", QStringLiteral("ring")}, {"id", c.id}, {"key", QString::fromLatin1(c.key.toBase64())},
+                            {"video", video}, {"at", QString::number(QDateTime::currentMSecsSinceEpoch())} };
+    if (!messages_->sendCallSignal(QString::number(peer), ring)) {
+        prompts_->warn(text("messageBox.call.title"), text("label.callNotSent"));
+        return;
+    }
+
+    call_ = c;
+    cameraPending_ = video;
+    ringTimer_->start();
+    tick_->start();
+    switching_ = true;
+    voice_->joinDm(peer, c.key);
+    switching_ = false;
+    refresh();
+}
+
+void DmCallController::accept(bool withCamera) {
+    if (!offer_.peer) return;
+    const Offer o = offer_;
+    dismissOffer();
+    if (call_.peer) hangUp();
+
+    Call c;
+    c.peer = o.peer;
+    c.id = o.id;
+    c.key = o.key;
+    c.video = withCamera;
+    c.answered = true;
+    c.since.start();
+    call_ = c;
+    cameraPending_ = withCamera;
+    send(c.peer, QStringLiteral("accept"), c.id);
+    tick_->start();
+    switching_ = true;
+    voice_->joinDm(c.peer, c.key);
+    switching_ = false;
+
+    // To the conversation, where the call is.
+    conversations_->switchToDmConversation(QString::number(c.peer));
+    refresh();
+}
+
+void DmCallController::decline() {
+    if (!offer_.peer) return;
+    send(offer_.peer, QStringLiteral("decline"), offer_.id);
+    line(offer_.peer, QStringLiteral("declined"), true);
+    dismissOffer();
+}
+
+void DmCallController::hangUp() {
+    if (!call_.peer) return;
+    const Call c = call_;
+
+    // Cancelled before an answer: missed at the other end, nothing here. Ended after one: a line on both sides.
+    if (c.outgoing && !c.answered) {
+        send(c.peer, QStringLiteral("cancel"), c.id);
+        handled_.append(c.id);
+    } else {
+        send(c.peer, QStringLiteral("end"), c.id);
+        line(c.peer, QStringLiteral("ended:%1").arg(c.since.isValid() ? c.since.elapsed() / 1000 : 0), c.outgoing);
+    }
+    finish();
+}
+
+// --- Signals from the other side ----------------------------------------------------
+
+void DmCallController::onSignal(const QString& from, const QJsonObject& signal, qint64 sentAtMs) {
+    Q_UNUSED(sentAtMs);
+    const quint64 peer = from.toULongLong();
+    const QString type = signal["t"].toString();
+    const QString id = signal["id"].toString();
+    if (peer == 0 || !validId(id)) return;
+
+    if (type == QLatin1String("ring")) {
+        const QByteArray key = QByteArray::fromBase64(signal["key"].toString().toLatin1(), QByteArray::AbortOnBase64DecodingErrors);
+        if (key.size() != 32) return;
+        onRing(peer, id, key, signal["video"].toBool(), signal["at"].toString().toLongLong());
+        return;
+    }
+
+    const bool ours = call_.peer == peer && call_.id == id;
+    if (type == QLatin1String("accept") && ours && call_.outgoing && !call_.answered) {
+        call_.answered = true;
+        call_.since.start();
+        ringTimer_->stop();
+        refresh();
+    } else if (type == QLatin1String("decline") && ours && !call_.answered) {
+        line(peer, QStringLiteral("declined"), false);
+        finish();
+    } else if (type == QLatin1String("end") && ours) {
+        line(peer, QStringLiteral("ended:%1").arg(call_.since.isValid() ? call_.since.elapsed() / 1000 : 0), call_.outgoing);
+        finish();
+    } else if (type == QLatin1String("cancel") && offer_.peer == peer && offer_.id == id) {
+        line(peer, QStringLiteral("missed"), false);
+        dismissOffer();
+    }
+}
+
+void DmCallController::onRing(quint64 from, const QString& id, const QByteArray& key, bool video, qint64 atMs) {
+    // Late (from the mailbox, after a while offline): it never rings, it was missed.
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    if (atMs <= 0 || now - atMs > kFreshMs || atMs - now > kFreshMs) {
+        line(from, QStringLiteral("missed"), false);
+        return;
+    }
+
+    // Both called each other at once: the call with the smaller id goes on, the other is dropped without a line.
+    if (call_.peer == from && call_.outgoing && !call_.answered) {
+        if (call_.id < id) return;
+        const bool withCamera = call_.video;
+        handled_.append(call_.id);
+        call_ = Call{};
+        ringTimer_->stop();
+        offer_ = { from, id, key, video, {} };
+        offer_.since.start();
+        accept(withCamera);
+        return;
+    }
+    if (call_.peer == from) return;
+
+    // One ring at a time: another one meanwhile is simply missed.
+    if (offer_.peer && offer_.peer != from) {
+        line(from, QStringLiteral("missed"), false);
+        return;
+    }
+
+    offer_ = { from, id, key, video, {} };
+    offer_.since.start();
+    offerTimer_->start();
+    tick_->start();
+
+    // What accepting would end, if anything.
+    QString note;
+    if (call_.peer) note = text("label.callAcceptEnds").arg(nameOf(call_.peer));
+    else if (voice_->channel() != 0 && channelNames_) note = text("label.callAcceptLeaves").arg(channelNames_(voice_->channel()));
+    card_->setCall(faceOf(from), video, note);
+    card_->show();
+    card_->raise();
+
+    // A muted conversation shows the card without the ring.
+    if (!network::NotifySettings::instance().isMuted(network::NotifySettings::Kind::Dm, QString::number(from))) ring_->start();
+    refresh();
+}
+
+// --- Ends -----------------------------------------------------------------------------
+
+void DmCallController::send(quint64 peer, const QString& type, const QString& id, const QJsonObject& more) {
+    QJsonObject signal = more;
+    signal["t"] = type;
+    signal["id"] = id;
+    messages_->sendCallSignal(QString::number(peer), signal);
+}
+
+void DmCallController::line(quint64 peer, const QString& outcome, bool byMe) {
+    messages_->recordCall(QString::number(peer), outcome, byMe);
+}
+
+void DmCallController::finish() {
+    const quint64 peer = call_.peer;
+    if (!call_.id.isEmpty()) handled_.append(call_.id);
+    while (handled_.size() > 64) handled_.removeFirst();
+    call_.key.fill('\0');
+    call_ = Call{};
+    cameraPending_ = false;
+    ringTimer_->stop();
+    goneTimer_->stop();
+    if (!offer_.peer) tick_->stop();
+    if (window_) window_->close();
+    if (page_ && page_->columns()->theatre()) page_->columns()->setTheatre(false);
+
+    // Out of the room; the voice controller's word of it finds nothing left to end.
+    if (peer != 0 && voice_->dmPeer() == peer) voice_->leave();
+    refresh();
+}
+
+void DmCallController::dismissOffer() {
+    offer_.key.fill('\0');
+    offer_ = Offer{};
+    offerTimer_->stop();
+    ring_->stop();
+    card_->hide();
+    if (!call_.peer) tick_->stop();
+    refresh();
+}
+
+void DmCallController::onVoiceLeft(quint64 peer, bool lost) {
+    Q_UNUSED(lost);
+    if (switching_ || !call_.peer || call_.peer != peer) return;
+
+    // Left from the left panel, or the room lost: the call is over for both.
+    hangUp();
+}
+
+// --- What is shown ------------------------------------------------------------------
+
+QString DmCallController::nameOf(quint64 userId) const {
+    const QString shown = members_->shownNameOf(userId);
+    return shown.isEmpty() ? text("label.callSomeone") : shown;
+}
+
+VoiceFace DmCallController::faceOf(quint64 userId) const {
+    VoiceFace f;
+    f.userId = userId;
+    f.name = nameOf(userId);
+    f.username = members_->usernameOf(userId);
+    f.avatar = members_->avatarOf(userId);
+    f.you = userId == quint64(session_->user().userId());
+    f.speaking = voice_->speaking(userId);
+    return f;
+}
+
+QVector<StreamView> DmCallController::tiles() const {
+    QVector<StreamView> out;
+    if (!call_.peer || voice_->dmPeer() != call_.peer || voice_->phase() != VoiceController::Phase::In) return out;
+
+    // Theirs first and large, one's own in the strip.
+    auto add = [&](quint64 userId, bool you, bool screen, bool camera) {
+        if (!screen && !camera) return;
+        const VoiceFace f = faceOf(userId);
+        StreamView v;
+        v.userId = userId;
+        v.name = f.name;
+        v.username = f.username;
+        v.avatar = f.avatar;
+        v.screen = screen;
+        v.camera = camera;
+        v.you = you;
+        v.speaking = f.speaking;
+        v.show = StreamShow(int(voice::settings::streamShowFor(userId)));
+        v.quality = text("label.callQualityAuto");
+        v.sound = !you && voice_->engine()->hasStreamSound(userId);
+        v.soundMuted = voice::settings::streamMutedFor(userId);
+        v.poppedOut = !you && window_ && window_->mode() == StreamWindow::Mode::PopOut;
+        out.append(v);
+    };
+    voice::VoiceEngine* engine = voice_->engine();
+    add(call_.peer, false, engine->sends(call_.peer, voice::VideoKind::Screen), engine->sends(call_.peer, voice::VideoKind::Camera));
+    add(quint64(session_->user().userId()), true, voice_->showing(voice::VideoKind::Screen), voice_->showing(voice::VideoKind::Camera));
+    return out;
+}
+
+void DmCallController::refresh() {
+    if (!page_) return;
+    refreshBar();
+
+    // The conversation's row in the list: ringing in, ringing out, or in a call.
+    DmConversationsModel* list = conversations_->model();
+    if (offer_.peer) list->setCallState(QString::number(offer_.peer), text("label.callRowRinging"));
+    else if (call_.peer) list->setCallState(QString::number(call_.peer), call_.outgoing && !call_.answered ? text("label.callRowCalling")
+                                                                                                          : text("label.callRowInCall"));
+    else list->setCallState(QString(), QString());
+    refreshPanel();
+    refreshLeftPanel();
+    updateWatched();
+
+    // The other side's stream sound, as their tile has it.
+    QHash<quint64, double> gains;
+    if (call_.peer && voice_->dmPeer() == call_.peer && !voice::settings::streamMutedFor(call_.peer))
+        gains.insert(call_.peer, voice::settings::streamVolumeFor(call_.peer));
+    if (voice_->dmPeer() != 0 || call_.peer) voice_->engine()->setStreamSound(gains);
+}
+
+void DmCallController::refreshBar() {
+    // Call and Video call in a conversation; not while a call with them goes on or rings.
+    const QString open = session_->currentDmPeerId();
+    const bool conversation = session_->isInDmConversation() && !open.isEmpty();
+    const bool busyWithThem = call_.peer == open.toULongLong();
+    page_->channelBar()->setCallButtons(conversation && voice_->available(), !busyWithThem);
+}
+
+void DmCallController::refreshPanel() {
+    DmCallPanel* panel = page_->dmCallPanel();
+    const bool here = call_.peer && session_->isInDmConversation() && session_->currentDmPeerId().toULongLong() == call_.peer;
+    panel->setVisible(here);
+    if (!here) return;
+
+    const bool ringing = call_.outgoing && !call_.answered;
+    const bool joined = voice_->dmPeer() == call_.peer && voice_->phase() == VoiceController::Phase::In;
+    const QString status = ringing ? text("label.callRingingFor").arg(clock(ringTimer_->interval() - ringTimer_->remainingTime()))
+                         : joined ? text("label.callEncryptedFor").arg(clock(call_.since.isValid() ? call_.since.elapsed() : 0))
+                                  : text("label.callConnecting");
+    const QString peerNote = ringing ? text("label.callRinging") : voice_->speaking(call_.peer) ? text("label.callTalking") : QString();
+    panel->setPeople(faceOf(quint64(session_->user().userId())), faceOf(call_.peer), ringing, peerNote, status);
+
+    const QVector<StreamView> t = tiles();
+    panel->setTiles(t, call_.peer);
+    StreamPanel::Controls c;
+    c.sharing = voice_->showing(voice::VideoKind::Screen);
+    c.camera = voice_->showing(voice::VideoKind::Camera);
+    c.muted = voice_->muted();
+    c.deafened = voice_->deafened();
+    c.theatre = page_->columns()->theatre();
+    panel->setControls(c, !joined);
+
+    if (window_) {
+        for (const StreamView& v : t)
+            if (v.userId == call_.peer) {
+                StreamView w = v;
+                w.poppedOut = false;
+                window_->setStream(w, nameOf(call_.peer));
+            }
+    }
+}
+
+void DmCallController::refreshLeftPanel() {
+    if (!call_.peer || voice_->dmPeer() != call_.peer) return;
+    VoiceConnectedPanel* panel = page_->voiceConnected();
+    const bool ringing = call_.outgoing && !call_.answered;
+    const auto status = voice_->reconnecting() ? VoiceConnectedPanel::Status::Reconnecting
+                      : voice_->phase() == VoiceController::Phase::In ? VoiceConnectedPanel::Status::Connected
+                                                                      : VoiceConnectedPanel::Status::Connecting;
+    panel->setTitle(ringing ? text("label.callTitleCalling") : text("label.callTitleInCall"));
+    panel->setCall(status, ringing ? text("label.callWhereRinging").arg(nameOf(call_.peer))
+                                   : text("label.callWhere").arg(nameOf(call_.peer), clock(call_.since.isValid() ? call_.since.elapsed() : 0)),
+                   voice_->roundTripMs());
+}
+
+void DmCallController::updateWatched() {
+    if (!call_.peer || voice_->dmPeer() != call_.peer || voice_->phase() != VoiceController::Phase::In) return;
+
+    // Theirs at the size it is shown: the large tile, or its own window.
+    QList<voice::VideoWant> wants;
+    voice::VoiceEngine* engine = voice_->engine();
+    const bool screen = engine->sends(call_.peer, voice::VideoKind::Screen);
+    const bool camera = engine->sends(call_.peer, voice::VideoKind::Camera);
+    const auto show = screen && camera ? voice::settings::streamShowFor(call_.peer) : voice::settings::StreamShow::Both;
+    const bool wantScreen = screen && show != voice::settings::StreamShow::Camera;
+    const bool wantCamera = camera && show != voice::settings::StreamShow::Screen;
+    if (wantScreen) wants.append({ call_.peer, voice::VideoKind::Screen, voice::VideoSize::Full });
+    if (wantCamera) wants.append({ call_.peer, voice::VideoKind::Camera, wantScreen ? voice::VideoSize::Small : voice::VideoSize::Full });
+    engine->setWatched(wants);
+}
+
+// --- Pictures -------------------------------------------------------------------------
+
+void DmCallController::openGoLive() {
+    if (!call_.peer || voice_->phase() != VoiceController::Phase::In) return;
+    auto* dialog = new GoLiveDialog(nameOf(call_.peer), 2, 0, 2, GoLiveDialog::Tab::Screens,
+                                    voice_->showing(voice::VideoKind::Screen), lastLevel_);
+    connect(dialog, &QDialog::finished, this, [this, dialog](int result) {
+        if (result != QDialog::Accepted) return;
+        lastLevel_ = dialog->level();
+        voice_->showInDm(dialog->screenSource(), dialog->cameraSource(), dialog->level());
+    });
+    ui::OverlayOptions options;
+    options.heading = false;
+    ui::Overlay::open(dialog, page_->window(), options);
+}
+
+void DmCallController::openWindow(bool fullScreen) {
+    if (!call_.peer || voice_->phase() != VoiceController::Phase::In) return;
+    if (window_) window_->close();
+    window_ = new StreamWindow(fullScreen ? StreamWindow::Mode::FullScreen : StreamWindow::Mode::PopOut, call_.peer,
+                               &voice_->engine()->frames(), page_->window());
+    window_->grid()->setCallMode(true);
+    connect(window_->grid(), &StreamGrid::optionsRequested, this, &DmCallController::showPeerMenu);
+    connect(window_->grid(), &StreamGrid::resized, this, &DmCallController::updateWatched);
+    connect(window_, &StreamWindow::closed, this, [this] { QMetaObject::invokeMethod(this, &DmCallController::refresh, Qt::QueuedConnection); });
+    refresh();
+    window_->present();
+}
+
+void DmCallController::showPeerMenu(quint64 userId, const QPoint& globalPos) {
+    if (userId != call_.peer) return;
+    using ui::Menu;
+    Menu menu;
+    Menu::addHeading(menu, text("label.callForYouOnly"));
+
+    // Their stream's sound and their voice, each its own volume (board VCStreamFocus).
+    auto addVolume = [&](const QString& what, double now, auto apply) {
+        auto* box = new QWidget(&menu);
+        box->setObjectName(QStringLiteral("voiceMenuVolume"));
+        auto* column = new QVBoxLayout(box);
+        column->setContentsMargins(10, 4, 10, 4);
+        column->setSpacing(6);
+        auto* row = new QHBoxLayout;
+        auto* label = ui::plainLabel(new QLabel(box));
+        label->setText(Menu::fitted(menu, what));
+        auto* value = new QLabel(box);
+        row->addWidget(label, 1);
+        row->addWidget(value);
+        column->addLayout(row);
+        auto* slider = new QSlider(Qt::Horizontal, box);
+        slider->setRange(0, int(voice::settings::kMaxPeerGain * 100));
+        slider->setSingleStep(5);
+        slider->setPageStep(25);
+        slider->setValue(int(now * 100 + 0.5));
+        slider->setAccessibleName(what);
+        value->setText(QStringLiteral("%1 %").arg(slider->value()));
+        connect(slider, &QSlider::valueChanged, this, [value, apply](int v) {
+            value->setText(QStringLiteral("%1 %").arg(v));
+            apply(v / 100.0);
+        });
+        column->addWidget(slider);
+        auto* volume = new QWidgetAction(&menu);
+        volume->setDefaultWidget(box);
+        menu.addAction(volume);
+    };
+    const bool sound = voice_->engine()->hasStreamSound(userId);
+    if (sound)
+        addVolume(text("label.callStreamSound"), voice::settings::streamVolumeFor(userId), [this, userId](double gain) {
+            voice::settings::setStreamVolumeFor(userId, gain);
+            refresh();
+        });
+    addVolume(text("label.callVoiceOf").arg(nameOf(userId)), voice::settings::volumeFor(userId),
+              [this, userId](double gain) { voice_->setVolume(userId, gain); });
+    if (sound) {
+        QAction* mute = menu.addAction(ui::menuIcon(u"sound-off"), text("action.callMuteSound"));
+        mute->setCheckable(true);
+        mute->setChecked(voice::settings::streamMutedFor(userId));
+        connect(mute, &QAction::toggled, this, [this, userId](bool on) {
+            voice::settings::setStreamMutedFor(userId, on);
+            refresh();
+        });
+    }
+    menu.addAction(ui::menuIcon(u"pop-out"), text("action.callPopOut"), this, [this] { openWindow(false); });
+    menu.addAction(ui::menuIcon(u"fullscreen"), ui::withHint(text("action.callFullScreen"), QStringLiteral("F11")), this,
+                   [this] { openWindow(true); });
+    menu.exec(globalPos);
+}
+
+}

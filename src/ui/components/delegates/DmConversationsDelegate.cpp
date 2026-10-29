@@ -5,6 +5,7 @@
 #include "src/ui/components/models/DmConversationsModel.h"
 #include "src/ui/components/models/UsersTreeModel.h"
 #include "src/ui/components/views/UnreadBadge.h"
+#include "src/theme/ThemeColors.h"
 #include "src/ui/Icons.h"
 
 #include <QApplication>
@@ -16,6 +17,7 @@ namespace {
     constexpr int kAvatar    = 32;
     constexpr int kTick      = 14;
     constexpr int kBell      = 13;
+    constexpr int kPhone     = 16;  ///< The phone of a call with them, at the row's end.
 
     /** @brief How strong a muted conversation's row is drawn. */
     constexpr qreal kMutedOpacity = 0.5;
@@ -47,7 +49,9 @@ void DmConversationsDelegate::paint(QPainter* painter, const QStyleOptionViewIte
     if (muted) painter->setOpacity(kMutedOpacity);
 
     const QString name = index.data(DmConversationsModel::PeerUsernameRole).toString();
-    const QString custom = index.data(DmConversationsModel::PeerCustomStatusRole).toString();
+    // A call with them says so instead of their status, in green, with the phone at the end (board DMCallIncoming).
+    const QString call = index.data(DmConversationsModel::CallStateRole).toString();
+    const QString custom = call.isEmpty() ? index.data(DmConversationsModel::PeerCustomStatusRole).toString() : call;
     const int unread = index.data(DmConversationsModel::UnreadCountRole).toInt();
     const bool verified = index.data(DmConversationsModel::VerifiedRole).toBool();
     const auto presence = static_cast<UsersTreeModel::UserStatus>(index.data(DmConversationsModel::PeerPresenceRole).toInt());
@@ -69,7 +73,8 @@ void DmConversationsDelegate::paint(QPainter* painter, const QStyleOptionViewIte
     const QString badge = unread > 99 ? QStringLiteral("99+") : QString::number(unread);
     const int badgeW = (unread > 0 ? QFontMetrics(option.font).horizontalAdvance(badge) + 26 : 0) + (muted ? kBell + 6 : 0);
     const int textX = avatarRect.right() + 11;
-    const int textW = std::max(0, rect.right() - 8 - badgeW - textX);
+    const int phoneW = call.isEmpty() ? 0 : kPhone + 8;
+    const int textW = std::max(0, rect.right() - 8 - badgeW - phoneW - textX);
     const int nameW = std::max(0, textW - (verified ? kTick + 4 : 0));
 
     const int blockH = custom.isEmpty() ? nfm.height() : nfm.height() + sfm.height();
@@ -88,9 +93,17 @@ void DmConversationsDelegate::paint(QPainter* painter, const QStyleOptionViewIte
         tick.paint(painter, tickRect);
     }
 
+    if (!call.isEmpty()) {
+        const QColor green = synapsys::theme::ThemeColors::instance().color(QStringLiteral("status-online"));
+        const qreal ratio = host ? host->devicePixelRatioF() : qApp->devicePixelRatio();
+        painter->drawPixmap(QPoint(rect.right() - 8 - badgeW - kPhone, rect.top() + (rect.height() - kPhone) / 2),
+                            synapsys::ui::iconPixmap(u"phone", kPhone, green, ratio));
+    }
+
     if (!custom.isEmpty()) {
         QColor muted = text;
         muted.setAlphaF(0.62);
+        if (!call.isEmpty()) muted = synapsys::theme::ThemeColors::instance().color(QStringLiteral("status-online"));
         painter->setFont(statusFont);
         painter->setPen(muted);
         painter->drawText(QRect(textX, top + nfm.height(), textW, sfm.height()), Qt::AlignLeft | Qt::AlignVCenter,

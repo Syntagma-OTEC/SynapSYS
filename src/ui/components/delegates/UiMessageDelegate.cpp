@@ -2208,6 +2208,46 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
 
     const QString messageId   = index.data(UiMessageModel::MessageIdRole).toString();
 
+    // A DM call's line: the phone in the avatars' column, how it went where names and messages start, when;
+    // a call that happened in green, a missed one in red with Call back.
+    if (const QString outcome = index.data(UiMessageModel::CallOutcomeRole).toString(); !outcome.isEmpty()) {
+        const auto& theme = synapsys::theme::ThemeColors::instance();
+        const bool missed = outcome == QLatin1String("missed");
+        const bool happened = outcome.startsWith(QLatin1String("ended:"));
+        const QColor tone = missed ? theme.color(QStringLiteral("danger"))
+                          : happened ? theme.color(QStringLiteral("status-online")) : theme.color(QStringLiteral("text-muted"));
+        QFont font = option.font;
+        font.setPixelSize(synapsys::theme::DisplayPrefs::textPx(13));
+        QFont small = option.font;
+        small.setPixelSize(synapsys::theme::DisplayPrefs::textPx(12));
+        const QFontMetrics fm(font);
+        constexpr int kPadding = 8, kAvatar = 40, kPhone = 18;
+        const int phoneX = compact_ ? option.rect.left() + kMessageInset + kPadding
+                                    : option.rect.left() + kMessageInset + kPadding + (kAvatar - kPhone) / 2;
+        const int top = option.rect.top() + (option.rect.height() - kPhone) / 2;
+        painter->drawPixmap(QPoint(phoneX, top), synapsys::ui::iconPixmap(u"phone", kPhone, tone, painter->device()->devicePixelRatioF()));
+        int x = compact_ ? phoneX + kPhone + 8 : textColumnX(option.rect);
+        const QString label = fm.elidedText(index.data(UiMessageModel::ContentRole).toString(), Qt::ElideRight,
+                                            std::max(0, option.rect.right() - x - 160));
+        painter->setFont(font);
+        painter->setPen(missed ? tone : theme.color(QStringLiteral("text-primary")));
+        painter->drawText(QRect(x, option.rect.top(), fm.horizontalAdvance(label) + 2, option.rect.height()), Qt::AlignVCenter, label);
+        x += fm.horizontalAdvance(label) + 8;
+        const QString when = index.data(UiMessageModel::ShortTimeRole).toString();
+        painter->setFont(small);
+        painter->setPen(theme.color(QStringLiteral("text-faint")));
+        painter->drawText(QRect(x, option.rect.top(), QFontMetrics(small).horizontalAdvance(when) + 2, option.rect.height()), Qt::AlignVCenter, when);
+        x += QFontMetrics(small).horizontalAdvance(when) + 10;
+        if (missed) {
+            painter->setFont(font);
+            painter->setPen(theme.color(QStringLiteral("link")));
+            painter->drawText(QRect(x, option.rect.top(), fm.horizontalAdvance(tr("action.callBack")) + 2, option.rect.height()),
+                              Qt::AlignVCenter, tr("action.callBack"));
+        }
+        painter->restore();
+        return;
+    }
+
     if (index.data(UiMessageModel::DividerRole).toBool()) {
         const QString label = index.data(UiMessageModel::ContentRole).toString();
 
@@ -4433,6 +4473,12 @@ bool UiMessageDelegate::editorEvent(QEvent* event, QAbstractItemModel* /*model*/
             // The whole row toggles while selecting.
             if (bulkModeActive_) {
                 emit checkToggled(index);
+                return true;
+            }
+
+            // A missed call's line calls back.
+            if (index.data(UiMessageModel::CallOutcomeRole).toString() == QLatin1String("missed")) {
+                emit callBackRequested();
                 return true;
             }
 

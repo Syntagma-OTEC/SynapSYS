@@ -77,6 +77,8 @@ namespace synapsys::voice::lk {
         void setWatched(const QList<VideoWant>& wants) override;
         void setStreamSound(const QHash<quint64, double>& gains) override;
         bool hasStreamSound(quint64 userId) const override;
+        QSet<quint64> peers() const override { return peers_; }
+        bool sends(quint64 userId, VideoKind kind) const override;
 
     private:
         class Delegate;
@@ -128,7 +130,8 @@ namespace synapsys::voice::lk {
         void unpublishSound();
 
         // Replayed on the GUI thread.
-        void onConnected(bool ok, const QString& error, const QList<QPair<QString, Remote>>& present);
+        void onConnected(bool ok, const QString& error, const QList<QPair<QString, Remote>>& present, const QSet<quint64>& people);
+        void onPeer(quint64 userId, bool here);
         /** @brief Finds what @p identity publishes; its own event may not say. */
         void lookUp(const std::string& identity);
         void onPublished(const QString& sid, const Remote& remote);
@@ -160,6 +163,7 @@ namespace synapsys::voice::lk {
         VoiceRoute route_;
         int bitrateKbps_ = 96;
         QHash<QString, Remote> remotes_;  ///< By track sid.
+        QSet<quint64> peers_;             ///< Who else is in the room.
 
         /** @brief This device's pictures: Screen at 0, Camera at 1. */
         struct OwnVideo {

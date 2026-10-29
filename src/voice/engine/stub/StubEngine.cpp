@@ -36,6 +36,8 @@ namespace {
         void setWatched(const QList<VideoWant>&) override {}
         void setStreamSound(const QHash<quint64, double>&) override {}
         bool hasStreamSound(quint64) const override { return false; }
+        QSet<quint64> peers() const override { return {}; }
+        bool sends(quint64, VideoKind) const override { return false; }
 
     private:
         void refuse(VideoKind kind) {

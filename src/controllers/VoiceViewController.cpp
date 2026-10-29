@@ -367,6 +367,10 @@ void VoiceViewController::refreshSelf() {
     panel->setVisible(inCall);
     if (!inCall) return;
 
+    // A DM call's panel says whom it is with and for how long: DmCallController's.
+    if (voice_->dmPeer() != 0) return;
+    panel->setTitle(QString());
+
     const auto status = voice_->reconnecting() ? VoiceConnectedPanel::Status::Reconnecting
                       : voice_->phase() == VoiceController::Phase::In ? VoiceConnectedPanel::Status::Connected
                                                                       : VoiceConnectedPanel::Status::Connecting;

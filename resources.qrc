@@ -124,6 +124,7 @@
         <file>assets/icons/layout-focus.svg</file>
         <file>assets/icons/quality.svg</file>
         <file>assets/icons/stop.svg</file>
+        <file>assets/icons/phone.svg</file>
         <file>assets/icons/sound.svg</file>
         <file>assets/icons/sound-off.svg</file>
         <file>assets/icons/pop-out.svg</file>
@@ -162,5 +163,6 @@
     </qresource>
     <qresource prefix="/sounds">
         <file>assets/beep.mp3</file>
+        <file>assets/ringtone.mp3</file>
     </qresource>
 </RCC>

@@ -29,6 +29,9 @@ public:
     void setSpeaking(const QSet<quint64>& ids);
     void setLayout(StreamPanel::Layout layout, quint64 focused);
 
+    /** @brief A DM call's tiles (board DMCallVideo): no LIVE, no count of who watches, no hint in the strip. */
+    void setCallMode(bool on) { callMode_ = on; update(); }
+
     /** @brief Where a tile goes, and how it is drawn there. */
     enum class Kind { Grid, Big, Strip };
     struct Place {
@@ -84,6 +87,7 @@ private:
     QVector<StreamView> tiles_;
     StreamPanel::Layout layout_ = StreamPanel::Layout::Grid;
     quint64 focused_ = 0;
+    bool callMode_ = false;
     QVector<Hit> hits_;
 
     // The focused picture's frame rate, counted over a second.
