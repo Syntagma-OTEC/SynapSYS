@@ -416,6 +416,8 @@ synapsys_add_test(tst_secureprotocol)   # header-only
 synapsys_add_test(tst_logincredential)  # header-only
 synapsys_add_test(tst_role)             # header-only
 synapsys_add_test(tst_voicegate)        # header-only
+synapsys_add_test(tst_voicetunnel       ${CMAKE_SOURCE_DIR}/src/voice/VoiceTunnel.cpp)
+target_link_libraries(tst_voicetunnel PRIVATE Qt6::Network)
 synapsys_add_test(tst_cards)            # header-only
 synapsys_add_test(tst_dmhistorymode)    # header-only
 synapsys_add_test(tst_dmcontrol)        # header-only

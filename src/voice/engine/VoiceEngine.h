@@ -145,6 +145,12 @@ namespace synapsys::voice {
 
         /** @brief How long a round trip to the media server takes, every few seconds. */
         void roundTrip(int ms);
+
+        /**
+         * @brief The microphone was taken back for the rest of the call: voice could not be sent at a
+         *        constant bitrate, which would show anyone on the way when this device speaks.
+         */
+        void constantBitrateMissing();
     };
 
 }

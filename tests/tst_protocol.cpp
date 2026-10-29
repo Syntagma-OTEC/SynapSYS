@@ -4611,6 +4611,7 @@ private slots:
         const QJsonObject ticket = callTicket(a, place->voice);
         QVERIFY2(!ticket.contains("error"), qPrintable(ticket.value("error").toString()));
         QCOMPARE(ticket.value("url").toString(), liveKit_.url());
+        QVERIFY(!ticket.contains("tlsPins"));  // Only with LIVEKIT_TLS_PIN.
         QVERIFY(ticket.value("expiresAt").toInteger() > QDateTime::currentMSecsSinceEpoch());
 
         const QJsonObject claims = FakeLiveKit::verified(ticket.value("token").toString());

@@ -21,6 +21,12 @@ List them any time with `cmake --list-presets`.
 - Qt 6.8 or newer: Core, Gui, Network, Widgets, Svg, Concurrent, Multimedia,
   MultimediaWidgets and LinguistTools; DBus optionally (see below)
 - libsodium
+- For voice (`SYNAPSYS_VOICE`, on by default): Rust's `cargo` (https://rustup.rs)
+  and git. The build downloads the LiveKit C++ SDK and libwebrtc, both checked
+  against known hashes, and builds the SDK's FFI library from source with
+  `cmake/livekit-ffi-cbr.patch`, so voice goes out at a constant bitrate
+  (about 3 minutes, once). `-DLIVEKIT_FFI_LIB=<file>` uses one built that way
+  elsewhere; `-DSYNAPSYS_VOICE=OFF` builds without calls.
 
 Configure stops early if Qt is older than 6.8. Debian 13, Ubuntu 25.04,
 Fedora 42, Alpine 3.22 and later, and Chimera Linux all have it. Ubuntu 24.04 LTS and Debian 12

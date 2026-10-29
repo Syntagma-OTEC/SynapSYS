@@ -8,10 +8,12 @@
 #include "src/session/ClientSession.h"
 #include "src/ui/prompts/IUserPrompts.h"
 #include "src/voice/VoiceSettings.h"
+#include "src/voice/VoiceTunnel.h"
 #include "src/voice/engine/VoiceEngine.h"
 
 #include <QApplication>
 #include <QCoreApplication>
+#include <QHostAddress>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QKeyEvent>
@@ -123,6 +125,12 @@ void VoiceController::connectSignals() {
         roundTripMs_ = ms;
         emit stateChanged();
     });
+    connect(engine_.get(), &VoiceEngine::constantBitrateMissing, this, [this] {
+        prompts_->warn(text("messageBox.voice.title"), text("label.voiceVariableBitrate"));
+    });
+
+    tunnel_ = new voice::VoiceTunnel(this);
+    connect(tunnel_, &voice::VoiceTunnel::certificateRefused, this, [this] { certificateRefused_ = true; });
 
     qApp->installEventFilter(this);
 }
@@ -306,16 +314,52 @@ void VoiceController::onTicket(const QJsonObject& obj) {
         return;
     }
 
-    const QString url = obj["url"].toString();
+    const QString address = obj["url"].toString();
     const QString token = obj["token"].toString();
-    if (url.isEmpty() || url.size() > 512 || token.isEmpty() || token.size() > 8192) {
+    const QUrl url(address, QUrl::StrictMode);
+    const bool bare = url.isValid() && !url.host().isEmpty() && url.userInfo().isEmpty() && !url.hasQuery()
+                      && !url.hasFragment() && (url.path().isEmpty() || url.path() == QLatin1String("/"));
+    const bool secure = url.scheme() == QLatin1String("wss");
+    if (address.size() > 512 || !bare || (!secure && url.scheme() != QLatin1String("ws")) || token.isEmpty()
+        || token.size() > 8192) {
         reset();
         return;
     }
 
+    // Plain ws:// shows the ticket and who joins to anyone on the way: only here or on the local network.
+    if (!secure && !nearby(url)) {
+        prompts_->warn(text("messageBox.voice.title"), text("label.voiceNotEncrypted"));
+        reset();
+        return;
+    }
+
+    // Pinned: the tunnel makes the TLS connection, to that certificate only.
+    QList<QByteArray> pins;
+    for (const QJsonValue& v : obj["tlsPins"].toArray()) {
+        const QByteArray hex = v.toString().toLatin1();
+        if (pins.size() >= kMaxTlsPins || hex.size() != 64) break;
+        const auto decoded = QByteArray::fromHex(hex);
+        if (decoded.size() == 32 && decoded.toHex() == hex) pins.append(decoded);
+    }
+    QString connectTo = address;
+    if (secure && !pins.isEmpty()) {
+        connectTo = tunnel_->open(url, pins);
+        if (connectTo.isEmpty()) {
+            prompts_->warn(text("messageBox.voice.title"), text("label.voiceConnectFailed"));
+            reset();
+            return;
+        }
+    }
+
     applyToEngine();
     setPhase(Phase::Connecting);
-    engine_->connectTo(url, token);
+    engine_->connectTo(connectTo, token);
+}
+
+bool VoiceController::nearby(const QUrl& url) {
+    if (url.host() == QLatin1String("localhost")) return true;
+    const QHostAddress address(url.host());
+    return !address.isNull() && (address.isLoopback() || address.isPrivateUse() || address.isLinkLocal());
 }
 
 void VoiceController::engineConnected() {
@@ -485,10 +529,13 @@ void VoiceController::engineGone(const QString& reason, bool failed) {
     if (phase_ == Phase::Out) return;
 
     // The media server let go of us: the call is over for this device, also at the server.
+    const bool refused = certificateRefused_;
     send(MAGIC_CALL_LEAVE, {});
     reset();
 
-    if (failed) {
+    if (refused) {
+        prompts_->warn(text("messageBox.voice.title"), text("label.voiceCertificateRefused"));
+    } else if (failed) {
         prompts_->warn(text("messageBox.voice.title"),
                        reason == QLatin1String("unsupported") ? text("label.voiceNotBuilt") : text("label.voiceConnectFailed"));
     } else if (reason == QLatin1String("elsewhere")) {
@@ -517,6 +564,8 @@ void VoiceController::reset() {
     talkInFlight_ = 0;
     pendingRoom_ = 0;
     talkRelease_->stop();
+    tunnel_->close();
+    certificateRefused_ = false;
     engine_->setRoute({});
     engine_->setWithheld(false);
     engine_->setPushToTalkHeld(false);

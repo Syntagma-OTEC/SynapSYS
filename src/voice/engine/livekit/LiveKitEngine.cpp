@@ -38,9 +38,12 @@ namespace {
     /** @brief What a call's key is long. */
     constexpr int kKeyBytes = 32;
 
-    /** @brief Voice's ceiling, in bits per second, until the channel's own setting (14d). */
-
+    /** @brief How often the round trip is measured. */
     constexpr int kRoundTripEveryMs = 3000;
+
+    /** @brief How often, and how many times, the stats are asked whether voice goes out at a constant bitrate. */
+    constexpr int kBitrateCheckEveryMs = 250;
+    constexpr int kBitrateChecks = 40;
 
     /** @return The account behind a LiveKit identity, "u" and digits; 0 for anything else. */
     quint64 userOf(const std::string& identity) {
@@ -170,10 +173,15 @@ LiveKitEngine::LiveKitEngine(QObject* parent) : VoiceEngine(parent) {
     roundTripTimer_ = new QTimer(this);
     roundTripTimer_->setInterval(kRoundTripEveryMs);
     connect(roundTripTimer_, &QTimer::timeout, this, &LiveKitEngine::pollRoundTrip);
+
+    bitrateTimer_ = new QTimer(this);
+    bitrateTimer_->setInterval(kBitrateCheckEveryMs);
+    connect(bitrateTimer_, &QTimer::timeout, this, &LiveKitEngine::checkConstantBitrate);
 }
 
 LiveKitEngine::~LiveKitEngine() {
     roundTripTimer_->stop();
+    bitrateTimer_->stop();
     sdk_.waitForDone();
     audio_->clearRemote();
     if (room_) {
@@ -293,10 +301,18 @@ void LiveKitEngine::setKey(const QByteArray& key, int index) {
 }
 
 void LiveKitEngine::publishMic() {
-    if (!room_ || !keyed_ || !mayTalk_ || micTrack_ || state_ == State::Idle || state_ == State::Connecting) return;
+    if (!room_ || !keyed_ || !mayTalk_ || micTrack_ || bitrateRefused_ || state_ == State::Idle
+        || state_ == State::Connecting)
+        return;
 
     micTrack_ = audio_->createMicTrack();
     applyPermissions();
+
+    // Silence until the stats show the constant bitrate was agreed: silence says nothing either way.
+    constantBitrate_ = false;
+    bitrateChecks_ = 0;
+    applyWithheld();
+    bitrateTimer_->start();
 
     livekit::Room* room = room_.get();
     sdk_.start([room, mic = micTrack_, kbps = bitrateKbps_] {
@@ -331,6 +347,8 @@ void LiveKitEngine::unpublishMic() {
     audio_->dropMicTrack();
     micTrack_.reset();
     micLive_ = false;
+    bitrateTimer_->stop();
+    constantBitrate_ = false;
 }
 
 void LiveKitEngine::applySending() {
@@ -473,6 +491,7 @@ void LiveKitEngine::onDisconnected(const QString& reason) {
 void LiveKitEngine::finish(const QString& reason, bool failedToJoin) {
     sdk_.waitForDone();
     roundTripTimer_->stop();
+    bitrateTimer_->stop();
     audio_->clearRemote();
     audio_->setSending(false);
     audio_->setPlaying(false);
@@ -484,6 +503,8 @@ void LiveKitEngine::finish(const QString& reason, bool failedToJoin) {
     keyed_ = false;
     micLive_ = false;
     leaving_ = false;
+    constantBitrate_ = false;
+    bitrateRefused_ = false;
     setState(State::Idle);
 
     if (failedToJoin) emit failed(reason);
@@ -516,7 +537,12 @@ void LiveKitEngine::setPushToTalkHeld(bool held) {
 }
 
 void LiveKitEngine::setWithheld(bool withheld) {
-    audio_->setWithheld(withheld);
+    callerWithheld_ = withheld;
+    applyWithheld();
+}
+
+void LiveKitEngine::applyWithheld() {
+    audio_->setWithheld(callerWithheld_ || !constantBitrate_);
 }
 
 void LiveKitEngine::setRoute(const VoiceRoute& route) {
@@ -611,6 +637,48 @@ void LiveKitEngine::pollRoundTrip() {
         }
         if (seconds >= 0)
             QMetaObject::invokeMethod(this, [this, ms = int(seconds * 1000.0 + 0.5)] { emit roundTrip(ms); }, Qt::QueuedConnection);
+    });
+}
+
+void LiveKitEngine::checkConstantBitrate() {
+    if (!micTrack_ || constantBitrate_) {
+        bitrateTimer_->stop();
+        return;
+    }
+    if (sdk_.activeThreadCount() > 0) return;
+
+    // Voice goes out with constant-size packets only when the build asks for it (cmake/LiveKitSdk.cmake):
+    // the codec the stats show for this track says whether it was agreed.
+    sdk_.start([this, track = micTrack_] {
+        bool constant = false;
+        try {
+            for (const livekit::RtcStats& s : track->getStats().get()) {
+                const auto* c = std::get_if<livekit::RtcCodecStats>(&s.stats);
+                if (!c || QString::fromStdString(c->codec.mime_type).compare(QLatin1String("audio/opus"), Qt::CaseInsensitive) != 0)
+                    continue;
+                const QStringList params = QString::fromStdString(c->codec.sdp_fmtp_line).split(QLatin1Char(';'));
+                for (const QString& param : params)
+                    if (param.trimmed() == QLatin1String("cbr=1")) constant = true;
+            }
+        } catch (const std::exception&) {
+        }
+        QMetaObject::invokeMethod(this, [this, track, constant] {
+            if (track != micTrack_ || constantBitrate_) return;
+
+            if (constant) {
+                constantBitrate_ = true;
+                bitrateTimer_->stop();
+                applyWithheld();
+                return;
+            }
+
+            if (++bitrateChecks_ < kBitrateChecks) return;
+            qWarning() << "Voice: the microphone goes out at a variable bitrate; it is taken back";
+            bitrateRefused_ = true;
+            unpublishMic();
+            applySending();
+            emit constantBitrateMissing();
+        }, Qt::QueuedConnection);
     });
 }
 

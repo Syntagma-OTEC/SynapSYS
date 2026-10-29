@@ -15549,6 +15549,18 @@ Erreicht unter %2</translation>
             <source>label.voiceConnectionLost</source>
             <translation>Die Sprachverbindung wurde unterbrochen.</translation>
         </message>
+        <message>
+            <source>label.voiceVariableBitrate</source>
+            <translation>Dein Mikrofon bleibt in diesem Gespräch aus: Dieser Build kann Sprache nicht mit konstanter Bitrate senden, die verbirgt, wann du sprichst. Zuhören geht weiterhin.</translation>
+        </message>
+        <message>
+            <source>label.voiceNotEncrypted</source>
+            <translation>Der Sprachdienst dieses Servers hat keine verschlüsselte Verbindung, deshalb bist du nicht beigetreten. Der Betreiber kann TLS dafür einrichten.</translation>
+        </message>
+        <message>
+            <source>label.voiceCertificateRefused</source>
+            <translation>Der Sprachdienst hat ein Zertifikat gezeigt, das dieser Server nicht angekündigt hat, deshalb wurde ihm nichts gesendet. Vielleicht hört jemand dazwischen mit; sag dem Betreiber des Servers Bescheid.</translation>
+        </message>
     </context>
     <context>
         <name>VoiceRoomsPanel</name>

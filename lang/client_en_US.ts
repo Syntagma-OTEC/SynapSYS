@@ -15549,6 +15549,18 @@ Reached at %2</translation>
             <source>label.voiceConnectionLost</source>
             <translation>The voice connection was lost.</translation>
         </message>
+        <message>
+            <source>label.voiceVariableBitrate</source>
+            <translation>Your microphone stays off in this call: this build cannot send voice at a constant bitrate, which keeps others from telling when you speak. You can still listen.</translation>
+        </message>
+        <message>
+            <source>label.voiceNotEncrypted</source>
+            <translation>This server's voice service has no encrypted connection, so the call was not joined. Its operator can set it up with TLS.</translation>
+        </message>
+        <message>
+            <source>label.voiceCertificateRefused</source>
+            <translation>The voice service showed a certificate this server did not announce, so nothing was sent to it. Someone may be listening in between; tell the server's operator.</translation>
+        </message>
     </context>
     <context>
         <name>VoiceRoomsPanel</name>

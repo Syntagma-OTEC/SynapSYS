@@ -1,5 +1,6 @@
 # Locates the prebuilt LiveKit C++ SDK, downloading the official release
-# archive when LIVEKIT_SDK_DIR is not given. Nothing here builds WebRTC.
+# archive when LIVEKIT_SDK_DIR is not given, and builds the SDK's FFI library
+# from source with constant-bitrate voice (see below). Nothing here builds WebRTC.
 #
 # Provides:
 #   LiveKit::livekit            imported target
@@ -92,6 +93,90 @@ else()
     file(GLOB LIVEKIT_RUNTIME_LIBS "${LIVEKIT_SDK_DIR}/lib/*.so*" "${LIVEKIT_SDK_DIR}/lib/*.dylib")
 endif()
 
+# Constant bitrate. The release's FFI library lets Opus follow speech (small
+# packets in pauses, large ones while someone talks), which shows anyone on the
+# way who speaks when. Ours is built from the same source, the client-sdk-rust
+# commit the release was built from, with one change (livekit-ffi-cbr.patch):
+# it asks for cbr=1, so every voice packet has the same size. It takes the
+# release library's place wherever that one would be copied. The engine checks
+# at run time that cbr=1 was agreed and sends silence until it was.
+set(LIVEKIT_FFI_LIB "" CACHE FILEPATH "LiveKit FFI library built with livekit-ffi-cbr.patch (empty = build it here with cargo)")
+set(_lk_ffi_name "${CMAKE_SHARED_LIBRARY_PREFIX}livekit_ffi${CMAKE_SHARED_LIBRARY_SUFFIX}")
+set(LIVEKIT_FFI_TARGET "")
+
+if(LIVEKIT_FFI_LIB)
+    set(_lk_ffi "${LIVEKIT_FFI_LIB}")
+else()
+    if(NOT LIVEKIT_SDK_VERSION STREQUAL "1.12.2")
+        message(FATAL_ERROR "No client-sdk-rust commit is known for LiveKit SDK ${LIVEKIT_SDK_VERSION}; "
+                            "build the FFI library with livekit-ffi-cbr.patch and pass LIVEKIT_FFI_LIB")
+    endif()
+    set(_lk_rust_commit "a6f93a16fa71fe811d040de175e070e233d9b1fe")
+    set(_lk_webrtc_tag "webrtc-89d790b")
+
+    find_program(CARGO_EXECUTABLE cargo HINTS "$ENV{HOME}/.cargo/bin")
+    find_package(Git REQUIRED)
+    if(NOT CARGO_EXECUTABLE)
+        message(FATAL_ERROR "Voice needs Rust's cargo (https://rustup.rs) to build the LiveKit FFI library with "
+                            "constant bitrate; or pass LIVEKIT_FFI_LIB, or set SYNAPSYS_VOICE=OFF")
+    endif()
+
+    # libwebrtc as the SDK's build would download it, but checked against a
+    # known hash; cargo is pointed at it through LK_CUSTOM_WEBRTC.
+    if(WIN32)
+        set(_lk_webrtc_os "win")
+    elseif(APPLE)
+        set(_lk_webrtc_os "mac")
+    else()
+        set(_lk_webrtc_os "linux")
+    endif()
+    if(CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64|arm64|ARM64")
+        set(_lk_webrtc_arch "arm64")
+    else()
+        set(_lk_webrtc_arch "x64")
+    endif()
+    set(_lk_webrtc_triple "${_lk_webrtc_os}-${_lk_webrtc_arch}-release")
+    set(_lk_webrtc_url "https://github.com/livekit/rust-sdks/releases/download/${_lk_webrtc_tag}/webrtc-${_lk_webrtc_triple}.zip")
+    set(_lk_webrtc_hash "")
+    if(_lk_webrtc_triple STREQUAL "linux-x64-release")
+        set(_lk_webrtc_hash "b167adad5291cea0e4d66a0454d9d52d2ad714e6b0ed70f4410317d3ebde70c5")
+    endif()
+    message(STATUS "libwebrtc for the LiveKit FFI: ${_lk_webrtc_url}")
+    include(FetchContent)
+    if(_lk_webrtc_hash)
+        FetchContent_Declare(livekit_webrtc URL "${_lk_webrtc_url}" URL_HASH "SHA256=${_lk_webrtc_hash}"
+                             DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+    else()
+        FetchContent_Declare(livekit_webrtc URL "${_lk_webrtc_url}" DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+    endif()
+    FetchContent_MakeAvailable(livekit_webrtc)
+
+    # The commit pins the sources and its submodules; Cargo.lock (--locked) pins every crate.
+    include(ExternalProject)
+    set(_lk_ffi_prefix "${CMAKE_BINARY_DIR}/livekit-ffi")
+    set(_lk_ffi "${_lk_ffi_prefix}/target/release/${_lk_ffi_name}")
+    ExternalProject_Add(livekit_ffi_cbr
+        PREFIX "${_lk_ffi_prefix}"
+        GIT_REPOSITORY "https://github.com/livekit/client-sdk-rust.git"
+        GIT_TAG "${_lk_rust_commit}"
+        GIT_SUBMODULES "livekit-protocol/protocol" "yuv-sys/libyuv"
+        UPDATE_DISCONNECTED ON
+        PATCH_COMMAND "${GIT_EXECUTABLE}" checkout -q -- .
+              COMMAND "${GIT_EXECUTABLE}" apply "${CMAKE_CURRENT_LIST_DIR}/livekit-ffi-cbr.patch"
+        CONFIGURE_COMMAND ""
+        BUILD_COMMAND "${CMAKE_COMMAND}" -E env "LK_CUSTOM_WEBRTC=${livekit_webrtc_SOURCE_DIR}"
+                      "CARGO_TARGET_DIR=${_lk_ffi_prefix}/target"
+                      "${CARGO_EXECUTABLE}" build --release --locked -p livekit-ffi
+        BUILD_IN_SOURCE ON
+        INSTALL_COMMAND ""
+        BUILD_BYPRODUCTS "${_lk_ffi}"
+        USES_TERMINAL_BUILD ON)
+    set(LIVEKIT_FFI_TARGET livekit_ffi_cbr)
+endif()
+
+list(FILTER LIVEKIT_RUNTIME_LIBS EXCLUDE REGEX "livekit_ffi")
+list(APPEND LIVEKIT_RUNTIME_LIBS "${_lk_ffi}")
+
 # One copy per build folder, which every target built there depends on: a
 # POST_BUILD copy per target would have several write the same file at once.
 # The targets find the copies through the $ORIGIN entry of their RUNPATH, and
@@ -105,7 +190,7 @@ function(livekit_deploy_runtime)
             get_filename_component(_name "${_lib}" NAME)
             add_custom_command(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/${_name}"
                 COMMAND ${CMAKE_COMMAND} -E copy_if_different "${_lib}" "${CMAKE_CURRENT_BINARY_DIR}/${_name}"
-                DEPENDS "${_lib}"
+                DEPENDS "${_lib}" ${LIVEKIT_FFI_TARGET}
                 VERBATIM)
             list(APPEND _copies "${CMAKE_CURRENT_BINARY_DIR}/${_name}")
         endforeach()

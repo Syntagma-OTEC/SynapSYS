@@ -5,6 +5,7 @@
 #include <QObject>
 #include <QSet>
 #include <QStringList>
+#include <QUrl>
 #include <QVector>
 
 #include <memory>
@@ -12,7 +13,7 @@
 namespace synapsys::session { class ClientSession; }
 namespace synapsys::network { class SocketManager; }
 namespace synapsys::ui { class IUserPrompts; }
-namespace synapsys::voice { class VoiceEngine; }
+namespace synapsys::voice { class VoiceEngine; class VoiceTunnel; }
 
 class QKeyEvent;
 class QKeySequence;
@@ -89,6 +90,9 @@ namespace synapsys::controller {
 
         /** @brief Most people a call lists that are taken in; the server's cap is 99. */
         static constexpr int kMaxMembersRead = 200;
+
+        /** @brief The most certificate fingerprints read from a ticket. */
+        static constexpr int kMaxTlsPins = 4;
 
         VoiceController(MessageController* messageController, network::SocketManager* socketManager,
                         session::ClientSession* session, ui::IUserPrompts* prompts, QObject* parent = nullptr);
@@ -216,6 +220,9 @@ namespace synapsys::controller {
         void engineConnected();
         void engineGone(const QString& reason, bool failed);
 
+        /** @return Whether @p url is this machine or the local network: close enough for plain ws://. */
+        static bool nearby(const QUrl& url);
+
         /** @brief Back to out of any call, here only. */
         void reset();
 
@@ -232,6 +239,7 @@ namespace synapsys::controller {
         session::ClientSession* session_;
         ui::IUserPrompts* prompts_;
         std::unique_ptr<voice::VoiceEngine> engine_;
+        voice::VoiceTunnel* tunnel_ = nullptr;
 
         Phase phase_ = Phase::Out;
         quint64 channel_ = 0;
@@ -239,6 +247,7 @@ namespace synapsys::controller {
         bool muted_ = false;
         bool deafened_ = false;
         bool pushHeld_ = false;
+        bool certificateRefused_ = false;  ///< The tunnel met a certificate that was not pinned.
         int roundTripMs_ = -1;
         QHash<quint64, QVector<CallMember>> calls_;
         QHash<quint64, VoiceChannelSetup> setups_;

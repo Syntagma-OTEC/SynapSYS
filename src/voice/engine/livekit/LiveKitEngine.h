@@ -86,6 +86,8 @@ namespace synapsys::voice::lk {
         void applySubscription(const QString& sid);
         void askAgain(const QString& sid, int delayMs);
         void pollRoundTrip();
+        void checkConstantBitrate();
+        void applyWithheld();
 
         // Replayed on the GUI thread.
         void onConnected(bool ok, const QString& error, const QList<QPair<QString, Remote>>& present);
@@ -104,6 +106,7 @@ namespace synapsys::voice::lk {
         std::shared_ptr<livekit::LocalAudioTrack> micTrack_;
         QThreadPool sdk_;
         QTimer* roundTripTimer_ = nullptr;
+        QTimer* bitrateTimer_ = nullptr;
 
         State state_ = State::Idle;
         bool keyed_ = false;
@@ -112,6 +115,10 @@ namespace synapsys::voice::lk {
         bool micMuted_ = false;
         bool deafened_ = false;
         bool micLive_ = false;
+        bool callerWithheld_ = false;   ///< setWithheld(): who hears this device is changing.
+        bool constantBitrate_ = false;  ///< The published microphone is known to go out at a constant bitrate.
+        bool bitrateRefused_ = false;   ///< It could not: no microphone for the rest of the call.
+        int bitrateChecks_ = 0;
         VoiceRoute route_;
         int bitrateKbps_ = 96;
         QHash<QString, Remote> remotes_;  ///< By track sid.
