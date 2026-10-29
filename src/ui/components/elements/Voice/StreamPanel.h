@@ -83,6 +83,10 @@ public:
         QSize size;
     };
 
+    /** @return The round share and camera buttons, what their menus hang from. */
+    QWidget* shareButton() const;
+    QWidget* cameraButton() const;
+
     /** @return Every tile shown now, with its size; empty outside the call or while hidden. */
     QVector<TileSize> tileSizes() const;
 

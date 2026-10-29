@@ -249,12 +249,16 @@ endforeach()
 add_custom_target(Translations ALL DEPENDS ${QM_FILES})
 add_dependencies(SynapSYS_Client Translations)
 
-foreach(QM_FILE ${QM_FILES})
-    add_custom_command(TARGET SynapSYS_Client POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy ${QM_FILE} $<TARGET_FILE_DIR:SynapSYS_Client>
-            COMMENT "\nCopying ${QM_FILE} to output directory"
-    )
-endforeach()
+# The .qm files are made where a single-configuration generator (Ninja, Make) puts the
+# executable; only a multi-configuration one (Visual Studio, Xcode) puts it in a folder per
+# configuration, where they are copied. No COMMENT: Ninja folds a POST_BUILD comment into the
+# link step's one status line.
+if(CMAKE_CONFIGURATION_TYPES)
+    foreach(QM_FILE ${QM_FILES})
+        add_custom_command(TARGET SynapSYS_Client POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different ${QM_FILE} $<TARGET_FILE_DIR:SynapSYS_Client>)
+    endforeach()
+endif()
 
 # libsodium's runtime DLL isn't a Qt library, so windeployqt won't bundle
 # it - copy it next to the exe explicitly (see FindSodium.cmake).
@@ -263,7 +267,6 @@ if(WIN32 AND Sodium_RUNTIME_LIBRARY)
             COMMAND ${CMAKE_COMMAND} -E copy_if_different
             "${Sodium_RUNTIME_LIBRARY}"
             $<TARGET_FILE_DIR:SynapSYS_Client>
-            COMMENT "\nCopying libsodium runtime DLL"
     )
 endif()
 

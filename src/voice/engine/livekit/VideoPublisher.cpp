@@ -179,6 +179,18 @@ VideoPublisher::~VideoPublisher() {
 void VideoPublisher::start(const VideoSource& source, const VideoQuality& quality) {
     stop();
     quality_ = quality;
+    begin(source);
+}
+
+void VideoPublisher::switchTo(const VideoSource& source) {
+    if (!active_) return;
+
+    // The track and its source stay: only what feeds them changes, so viewers see no gap.
+    stopCapture();
+    begin(source);
+}
+
+void VideoPublisher::begin(const VideoSource& source) {
     {
         std::lock_guard<std::mutex> lock(mutex_);
         stopping_ = false;
@@ -238,7 +250,7 @@ void VideoPublisher::start(const VideoSource& source, const VideoQuality& qualit
                 if (!source.camera.isEmpty() && d.id() == source.camera) device = d;
             camera_ = new QCamera(device, this);
             connect(camera_, &QCamera::errorOccurred, this, [onError](QCamera::Error, const QString& t) { onError(t); });
-            if (const QCameraFormat f = bestFormat(device, quality); !f.isNull()) camera_->setCameraFormat(f);
+            if (const QCameraFormat f = bestFormat(device, quality_); !f.isNull()) camera_->setCameraFormat(f);
             session_.setCamera(camera_);
             camera_->start();
             break;
@@ -251,6 +263,13 @@ void VideoPublisher::start(const VideoSource& source, const VideoQuality& qualit
 
 void VideoPublisher::stop() {
     if (!active_) return;
+    stopCapture();
+    source_.reset();
+    track_.reset();
+    if (frames_) frames_->drop(0, kind_);
+}
+
+void VideoPublisher::stopCapture() {
     active_ = false;
 
     {
@@ -283,10 +302,6 @@ void VideoPublisher::stop() {
     session_.setVideoSink(nullptr);
     delete sink_;
     sink_ = nullptr;
-
-    source_.reset();
-    track_.reset();
-    if (frames_) frames_->drop(0, kind_);
 }
 
 void VideoPublisher::onFrame(const QVideoFrame& frame) {

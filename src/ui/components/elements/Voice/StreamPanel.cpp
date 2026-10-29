@@ -494,6 +494,14 @@ void StreamPanel::setSpeaking(const QSet<quint64>& userIds) {
     grid_->setSpeaking(userIds);
 }
 
+QWidget* StreamPanel::shareButton() const {
+    return share_;
+}
+
+QWidget* StreamPanel::cameraButton() const {
+    return camera_;
+}
+
 QVector<StreamPanel::TileSize> StreamPanel::tileSizes() const {
     QVector<TileSize> out;
     if (pages_->currentIndex() != 1 || !isVisible()) return out;

@@ -64,12 +64,12 @@ void StreamViewController::connectSignals() {
     connect(panel, &StreamPanel::joinVoiceRequested, this, [this] { voice_->join(session_->currentChannelId(), true); });
     connect(panel, &StreamPanel::tilesResized, this, &StreamViewController::updateWatched);
     connect(panel, &StreamPanel::shareScreenClicked, this, [this] {
-        if (voice_->showing(voice::VideoKind::Screen)) voice_->stopLive(voice::VideoKind::Screen);
+        if (voice_->showing(voice::VideoKind::Screen)) showLiveMenu(voice::VideoKind::Screen, page_->streamPanel()->shareButton());
         else openGoLive(false);
     });
     connect(panel, &StreamPanel::cameraClicked, this, [this] {
         if (voice_->showing(voice::VideoKind::Camera)) {
-            voice_->stopLive(voice::VideoKind::Camera);
+            showLiveMenu(voice::VideoKind::Camera, page_->streamPanel()->cameraButton());
             return;
         }
         voice::VideoSource camera;
@@ -218,20 +218,39 @@ void StreamViewController::showStartMenu() {
     Menu menu;
 
     if (session_->canIn(open, model::ShareScreen)) {
-        if (voice_->showing(voice::VideoKind::Screen))
+        if (voice_->showing(voice::VideoKind::Screen)) {
+            // Live already: something else goes out on the same stream, without stopping it first.
+            menu.addAction(menuIcon(u"screen-share"), text("action.streamShareOther"), this, [this] { openGoLive(false); });
             menu.addAction(menuIcon(u"screen"), text("action.streamStopScreen"), this, [this] { voice_->stopLive(voice::VideoKind::Screen); });
-        else
+        } else {
             menu.addAction(menuIcon(u"screen-share"), text("action.streamShareScreen"), this, [this] { openGoLive(false); });
+        }
     }
     if (session_->canIn(open, model::Camera)) {
-        if (voice_->showing(voice::VideoKind::Camera))
+        if (voice_->showing(voice::VideoKind::Camera)) {
+            menu.addAction(menuIcon(u"camera"), text("action.streamSwitchCamera"), this, [this] { openGoLive(true); });
             menu.addAction(menuIcon(u"camera-off"), text("action.streamStopCamera"), this, [this] { voice_->stopLive(voice::VideoKind::Camera); });
-        else
+        } else {
             menu.addAction(menuIcon(u"camera"), text("action.streamTurnOnCamera"), this, [this] { openGoLive(true); });
+        }
     }
 
     QPushButton* action = page_->channelBar()->actionButton();
     if (!menu.actions().isEmpty()) menu.exec(action->mapToGlobal(QPoint(0, action->height() + 4)));
+}
+
+void StreamViewController::showLiveMenu(voice::VideoKind kind, QWidget* anchor) {
+    using synapsys::ui::Menu;
+    using synapsys::ui::menuIcon;
+    Menu menu;
+    if (kind == voice::VideoKind::Camera) {
+        menu.addAction(menuIcon(u"camera"), text("action.streamSwitchCamera"), this, [this] { openGoLive(true); });
+        menu.addAction(menuIcon(u"camera-off"), text("action.streamStopCamera"), this, [this] { voice_->stopLive(voice::VideoKind::Camera); });
+    } else {
+        menu.addAction(menuIcon(u"screen-share"), text("action.streamShareOther"), this, [this] { openGoLive(false); });
+        menu.addAction(menuIcon(u"screen"), text("action.streamStopScreen"), this, [this] { voice_->stopLive(voice::VideoKind::Screen); });
+    }
+    menu.exec(anchor->mapToGlobal(QPoint(0, -menu.sizeHint().height() - 4)));
 }
 
 void StreamViewController::openGoLive(bool camera) {
@@ -245,7 +264,8 @@ void StreamViewController::openGoLive(bool camera) {
 
     // A pop-up over the window, as the other forms are; it shows its own heading.
     auto* dialog = new GoLiveDialog(page_->channelBar()->name(), setup.videoCap, liveNow, setup.maxStreams,
-                                    camera ? GoLiveDialog::Tab::Camera : GoLiveDialog::Tab::Screens);
+                                    camera ? GoLiveDialog::Tab::Camera : GoLiveDialog::Tab::Screens,
+                                    voice_->showing(camera ? voice::VideoKind::Camera : voice::VideoKind::Screen), lastLevel_);
     connect(dialog, &QDialog::finished, this, [this, dialog, open](int result) {
         if (result != QDialog::Accepted) return;
         lastLevel_ = dialog->level();

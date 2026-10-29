@@ -107,8 +107,8 @@ cmake --preset linux-release
 cmake --build --preset linux-release -j$(nproc)
 ```
 
-Run the unit tests with `./runtest.sh` (debug preset) or
-`./runtest.sh linux-release`.
+Run the unit tests with `./runtest.sh` (debug preset), or
+`./runtest.sh linux-clang-debug`. The release presets build no tests.
 
 ### With Clang
 

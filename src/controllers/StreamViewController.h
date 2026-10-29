@@ -1,5 +1,7 @@
 #pragma once
 
+#include "src/voice/engine/VoiceEngine.h"
+
 #include <QObject>
 #include <QPointer>
 
@@ -52,11 +54,14 @@ namespace synapsys::controller {
         /** @brief The Start streaming menu, under the bar's button. */
         void showStartMenu();
 
+        /** @brief While @p kind goes out, its round button's menu: switch to something else, or stop; above @p anchor. */
+        void showLiveMenu(voice::VideoKind kind, QWidget* anchor);
+
         VoiceController* voice_;
         QPointer<ChatPage> page_;
         UsersTreeModel* members_;
         session::ClientSession* session_;
-        int lastLevel_ = 1;  ///< The quality last picked, for the camera button.
+        int lastLevel_ = 1;  ///< The quality last picked: the camera button uses it, and a switch keeps it.
     };
 
 }

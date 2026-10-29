@@ -206,10 +206,12 @@ private:
 
 // --- The pop-up ---------------------------------------------------------------------
 
-GoLiveDialog::GoLiveDialog(const QString& channelName, int videoCap, int liveNow, int maxStreams, Tab tab, QWidget* parent)
+GoLiveDialog::GoLiveDialog(const QString& channelName, int videoCap, int liveNow, int maxStreams, Tab tab, bool switching,
+                           int level, QWidget* parent)
     : QDialog(parent) {
     setObjectName(QStringLiteral("goLiveDialog"));
-    setWindowTitle(tr("dialog.goLive.title"));
+    if (tab == Tab::Camera) setWindowTitle(switching ? tr("dialog.goLiveCameraSwitch.title") : tr("dialog.goLiveCamera.title"));
+    else setWindowTitle(switching ? tr("dialog.goLiveSwitch.title") : tr("dialog.goLive.title"));
     setMinimumWidth(520);
 
     auto* root = new QVBoxLayout(this);
@@ -266,7 +268,7 @@ GoLiveDialog::GoLiveDialog(const QString& channelName, int videoCap, int liveNow
         qualityRow->addWidget(r);
     }
     qualityRow->addStretch(1);
-    quality_->button(std::min(1, std::clamp(videoCap, 0, 2)))->setChecked(true);
+    quality_->button(std::min(std::clamp(level, 0, 2), std::clamp(videoCap, 0, 2)))->setChecked(true);
     root->addLayout(qualityRow);
     root->addSpacing(8);
 
@@ -305,15 +307,15 @@ GoLiveDialog::GoLiveDialog(const QString& channelName, int videoCap, int liveNow
     cancel->setProperty("class", "secondary");
     connect(cancel, &QPushButton::clicked, this, &QDialog::reject);
     buttons->addWidget(cancel);
-    goLive_ = new QPushButton(tr("button.goLive"), this);
+    goLive_ = new QPushButton(switching ? tr("button.goLiveSwitch") : tr("button.goLive"), this);
     goLive_->setProperty("class", "primary");
     goLive_->setDefault(true);
     connect(goLive_, &QPushButton::clicked, this, &QDialog::accept);
     buttons->addWidget(goLive_);
     root->addLayout(buttons);
 
-    // A full channel takes nobody new.
-    full_ = liveNow >= maxStreams;
+    // A full channel takes nobody new; someone live already only changes what they show.
+    full_ = !switching && liveNow >= maxStreams;
 
     connect(tabs_, &QButtonGroup::idClicked, this, [this](int id) { showTab(Tab(id)); });
     tabs_->button(int(tab))->setChecked(true);

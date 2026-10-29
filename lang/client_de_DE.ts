@@ -16180,6 +16180,14 @@ Erreicht unter %2</translation>
             <source>action.streamStopCamera</source>
             <translation>Kamera ausschalten</translation>
         </message>
+        <message>
+            <source>action.streamShareOther</source>
+            <translation>Etwas anderes teilen</translation>
+        </message>
+        <message>
+            <source>action.streamSwitchCamera</source>
+            <translation>Kamera wechseln</translation>
+        </message>
     </context>
     <context>
         <name>GoLiveDialog</name>
@@ -16294,6 +16302,18 @@ Erreicht unter %2</translation>
         <message>
             <source>label.goLiveOtherWorkspace</source>
             <translation>Auf einer anderen Arbeitsfläche: wechsle dorthin, um es zu teilen</translation>
+        </message>
+        <message>
+            <source>dialog.goLiveSwitch.title</source>
+            <translation>Etwas anderes teilen</translation>
+        </message>
+        <message>
+            <source>button.goLiveSwitch</source>
+            <translation>Wechseln</translation>
+        </message>
+        <message>
+            <source>dialog.goLiveCameraSwitch.title</source>
+            <translation>Kamera wechseln</translation>
         </message>
     </context>
 </TS>

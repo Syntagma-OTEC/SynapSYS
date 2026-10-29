@@ -832,9 +832,18 @@ void LiveKitEngine::startVideo(VideoKind kind, const VideoSource& source, const 
         return;
     }
 
-    // Something else shown before goes first; the new capture brings its own track.
+    // Already out at the same quality: only what is shown changes, on the same track.
+    OwnVideo& v = video_[int(kind)];
+    const bool sameQuality = v.publisher && v.publisher->quality().box == quality.box && v.publisher->quality().fps == quality.fps
+                             && v.publisher->quality().maxKbps == quality.maxKbps;
+    if (v.publisher && v.publisher->active() && !v.sid.isEmpty() && sameQuality) {
+        v.publisher->switchTo(source);
+        return;
+    }
+
+    // Otherwise what was shown goes first; the new capture brings its own track.
     unpublishVideo(kind);
-    video_[int(kind)].track.reset();
+    v.track.reset();
     publisher(kind)->start(source, quality);
 }
 

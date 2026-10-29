@@ -49,6 +49,9 @@ namespace synapsys::voice::lk {
         /** @brief Starts capturing @p source, replacing anything captured before. */
         void start(const VideoSource& source, const VideoQuality& quality);
 
+        /** @brief Shows @p source instead, on the same track at the same quality; nothing when not capturing. */
+        void switchTo(const VideoSource& source);
+
         /** @brief Stops capturing; the track (if any) is the engine's to take down. */
         void stop();
 
@@ -64,6 +67,10 @@ namespace synapsys::voice::lk {
         void failed(const QString& reason);
 
     private:
+        /** @brief Starts capturing @p source and the pump. */
+        void begin(const VideoSource& source);
+        /** @brief Stops the capture and the pump; the track and its source stay. */
+        void stopCapture();
         void onFrame(const QVideoFrame& frame);
         void pumpLoop();
 
