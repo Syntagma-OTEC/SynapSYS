@@ -12,6 +12,32 @@ namespace {
     const QString kWhisper = QStringLiteral("voice/whisper");
     const QString kTargets = QStringLiteral("voice/whisperTargets/");
     const QString kStreamShow = QStringLiteral("voice/streamShow/");
+    const QString kStreamSound = QStringLiteral("voice/streamSound/");
+
+    /** @brief One person's stream sound, as "gain,muted"; as they come unless set. */
+    void readStreamSound(quint64 userId, double& gain, bool& muted) {
+        gain = 1.0;
+        muted = false;
+        const QStringList parts = QSettings().value(kStreamSound + QString::number(userId)).toString().split(QLatin1Char(','));
+        if (parts.size() != 2) return;
+        bool ok = false;
+        const double g = parts[0].toDouble(&ok);
+        if (ok && g >= 0.0 && g <= kMaxPeerGain) gain = g;
+        muted = parts[1] == QLatin1String("1");
+    }
+
+    void storeStreamSound(quint64 userId, double gain, bool muted) {
+        QSettings s;
+        const QString key = kStreamSound + QString::number(userId);
+        if (gain == 1.0 && !muted) {
+            s.remove(key);
+            return;
+        }
+        s.beginGroup(kStreamSound.chopped(1));
+        const bool full = !s.contains(QString::number(userId)) && s.childKeys().size() >= kMaxPeopleKept;
+        s.endGroup();
+        if (!full) s.setValue(key, QStringLiteral("%1,%2").arg(gain, 0, 'f', 2).arg(muted ? 1 : 0));
+    }
 
     /** @brief A key from the settings file, as long as it is one key, or the default. */
     QKeySequence keyOr(const QString& name, const QKeySequence& fallback) {
@@ -209,6 +235,31 @@ int peopleSet() {
 void resetPeople() {
     QSettings().remove(kPeople.chopped(1));
     QSettings().remove(kStreamShow.chopped(1));
+    QSettings().remove(kStreamSound.chopped(1));
+}
+
+double streamVolumeFor(quint64 userId) {
+    double gain;
+    bool muted;
+    readStreamSound(userId, gain, muted);
+    return gain;
+}
+
+void setStreamVolumeFor(quint64 userId, double gain) {
+    if (userId == 0) return;
+    storeStreamSound(userId, std::clamp(gain, 0.0, kMaxPeerGain), streamMutedFor(userId));
+}
+
+bool streamMutedFor(quint64 userId) {
+    double gain;
+    bool muted;
+    readStreamSound(userId, gain, muted);
+    return muted;
+}
+
+void setStreamMutedFor(quint64 userId, bool muted) {
+    if (userId == 0) return;
+    storeStreamSound(userId, streamVolumeFor(userId), muted);
 }
 
 StreamShow streamShowFor(quint64 userId) {

@@ -31,6 +31,9 @@ struct StreamView {
     bool paused = false;                ///< Not received, for this device only.
     StreamShow show = StreamShow::Both; ///< With a screen and a camera: which to show.
     QString quality;   ///< How it is received, as the focused tile's caption ends: "Auto quality".
+    bool sound = false;       ///< Their stream carries sound.
+    bool soundMuted = false;  ///< Its sound is muted for this device.
+    bool poppedOut = false;   ///< Shown in a window of its own instead.
 };
 
 /**
@@ -78,6 +81,8 @@ public:
         bool canSpeak = false;
         bool muted = false;
         bool deafened = false;
+        bool theatre = false;     ///< The side columns are hidden.
+        bool canPopOut = false;   ///< Someone else's stream is there to pop out or show full screen.
     };
 
     /** @brief Inside the call: a tile per person live, who talks along, and the controls. */
@@ -99,6 +104,9 @@ public:
         bool camera = false;  ///< Shows their camera, alone or in the corner.
         QSize size;
     };
+
+    /** @return The tiles, for what a stream's own window shows the same way. */
+    class StreamGrid* grid() const { return grid_; }
 
     /** @return The round share and camera buttons, what their menus hang from. */
     QWidget* shareButton() const;
@@ -131,6 +139,21 @@ signals:
     /** @brief Screen, Camera or Both was picked on a tile. */
     void showPicked(quint64 userId, StreamShow show);
 
+    /** @brief A tile's sound button: its stream's sound muted or back, for this device. */
+    void soundClicked(quint64 userId);
+
+    /** @brief A tile double-clicked: full screen. */
+    void tileDoubleClicked(quint64 userId);
+
+    /** @brief Bring back on the tile of a stream in its own window. */
+    void bringBackClicked(quint64 userId);
+
+    // The buttons right of the round controls (board VCStream).
+    void popOutClicked();
+    void theatreClicked();
+    void fullScreenClicked();
+    void settingsClicked();
+
 private:
     void refreshControls();
 
@@ -146,5 +169,8 @@ private:
     QToolButton* mic_ = nullptr;
     QToolButton* deafen_ = nullptr;
     QToolButton* leave_ = nullptr;
+    QToolButton* theatre_ = nullptr;
+    QToolButton* popOut_ = nullptr;
+    QToolButton* fullScreen_ = nullptr;
     Controls controls_;
 };

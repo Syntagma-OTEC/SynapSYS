@@ -3,6 +3,7 @@
 #include "src/voice/engine/VideoFrames.h"
 
 #include <QByteArray>
+#include <QHash>
 #include <QCapturableWindow>
 #include <QList>
 #include <QObject>
@@ -66,6 +67,8 @@ namespace synapsys::voice {
         QCapturableWindow window;
         quint64 nativeWindow = 0;     ///< On X11, the window's own id (x11::shareableWindows()); then window is unused.
         QByteArray camera;            ///< A QCameraDevice id; empty: the default camera.
+        bool sound = false;           ///< A screen or window: its sound goes with it (streamSoundAvailable()).
+        qint64 soundPid = 0;          ///< A window: its program's process, whose sound it brings; 0 for a screen's.
     };
 
     /** @brief How large to receive someone's picture: the size the sender sends closest to it. */
@@ -104,6 +107,9 @@ namespace synapsys::voice {
 
         /** @return Whether this build can make calls at all. */
         static bool available();
+
+        /** @return Whether a shared screen or window can bring its sound (PipeWire). */
+        static bool streamSoundAvailable();
 
         /** @return A new engine; the stand-in in builds without voice. */
         static std::unique_ptr<VoiceEngine> create(QObject* parent = nullptr);
@@ -176,6 +182,12 @@ namespace synapsys::voice {
         /** @brief The pictures to receive, and how large; every other is not received at all. */
         virtual void setWatched(const QList<VideoWant>& wants) = 0;
 
+        /** @brief Whose stream sound to receive, each at its volume (0 to 2); every other is not received at all. */
+        virtual void setStreamSound(const QHash<quint64, double>& gains) = 0;
+
+        /** @return Whether @p userId's stream carries sound now, as LiveKit announces it. */
+        virtual bool hasStreamSound(quint64 userId) const = 0;
+
         /** @brief The newest frame of each picture received, and of this device's own (account 0). */
         VideoFrames& frames() { return frames_; }
 
@@ -206,8 +218,11 @@ namespace synapsys::voice {
         /** @brief One stopped going out: asked to, or the capture ended (@p reason empty when asked to). */
         void videoStopped(synapsys::voice::VideoKind kind, const QString& reason);
 
-        /** @brief Who sends which picture now, as LiveKit announces them. */
+        /** @brief Who sends which picture, or a stream's sound, now, as LiveKit announces them. */
         void videosChanged();
+
+        /** @brief This device's stream sound could not be read; the picture goes on without it. */
+        void streamSoundFailed(const QString& reason);
 
         /**
          * @brief The microphone was taken back for the rest of the call: voice could not be sent at a

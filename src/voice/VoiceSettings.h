@@ -76,6 +76,14 @@ namespace synapsys::voice::settings {
     /** @brief Back to everyone as they come. */
     void resetPeople();
 
+    /** @return How loud @p userId's stream sound is for this device: 1 unless set, 0 to kMaxPeerGain. */
+    double streamVolumeFor(quint64 userId);
+    void setStreamVolumeFor(quint64 userId, double gain);
+
+    /** @return Whether @p userId's stream sound is muted for this device. */
+    bool streamMutedFor(quint64 userId);
+    void setStreamMutedFor(quint64 userId, bool muted);
+
     /** @brief Which of someone's pictures to show while they share a screen and their camera. */
     enum class StreamShow : quint8 { Both = 0, Screen = 1, Camera = 2 };
 

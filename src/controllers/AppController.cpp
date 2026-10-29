@@ -593,6 +593,11 @@ void AppController::connectSignals() {
     streamViewController_ = new synapsys::controller::StreamViewController(voiceController_, uiController->chatPage(),
                                                                            uiController->getUsersTreeModel(), session_, this);
     streamViewController_->connectSignals();
+    connect(streamViewController_, &synapsys::controller::StreamViewController::voiceSettingsRequested, this, [this] {
+        onChangeProfileTriggered();
+        if (auto* page = qobject_cast<UserSettingsPage*>(uiController->pages()->find(UserSettingsPage::pageKey())))
+            page->showVoice();
+    });
 
     // A voice channel's Voice tab in Channels settings: its settings come from the call side, and go back there.
     connect(uiController, &UiController::serverSettingsOpened, this, [this](ServerSettingsPage* page) {

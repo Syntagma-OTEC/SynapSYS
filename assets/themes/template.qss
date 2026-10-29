@@ -1587,6 +1587,23 @@ QToolButton#streamControl:disabled {
     background-color: @bg-elevated@;
 }
 
+/* Pop out, theater, full screen and the settings beside the round controls: plain until pointed at. */
+QToolButton#streamExtra {
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+}
+
+QToolButton#streamExtra:hover,
+QToolButton#streamExtra[on="true"] {
+    background-color: @bg-elevated@;
+}
+
+/* A stream in a window of its own: nothing around the picture. */
+QWidget#streamWindow {
+    background-color: @bg-base@;
+}
+
 /* A voice channel's rooms list scrolls on the panel itself; its header lies on it too. */
 QWidget#voiceRoomsHeader,
 QWidget#voiceMeterRow,

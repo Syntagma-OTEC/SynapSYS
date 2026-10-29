@@ -34,6 +34,8 @@ namespace {
         void startCamera(const VideoSource&, const VideoQuality&) override { refuse(VideoKind::Camera); }
         void stopCamera() override {}
         void setWatched(const QList<VideoWant>&) override {}
+        void setStreamSound(const QHash<quint64, double>&) override {}
+        bool hasStreamSound(quint64) const override { return false; }
 
     private:
         void refuse(VideoKind kind) {
@@ -43,6 +45,10 @@ namespace {
 }
 
 bool VoiceEngine::available() {
+    return false;
+}
+
+bool VoiceEngine::streamSoundAvailable() {
     return false;
 }
 

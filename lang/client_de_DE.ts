@@ -15573,6 +15573,10 @@ Erreicht unter %2</translation>
             <source>label.streamCaptureEnded</source>
             <translation>Was du gezeigt hast, ist beendet und wird nicht mehr geteilt.</translation>
         </message>
+        <message>
+            <source>label.streamSoundFailed</source>
+            <translation>Der Ton deines Streams konnte nicht gelesen werden. Das Bild läuft ohne ihn weiter.</translation>
+        </message>
     </context>
     <context>
         <name>VoiceRoomsPanel</name>
@@ -16193,6 +16197,46 @@ Erreicht unter %2</translation>
             <source>label.streamShowBoth</source>
             <translation>Beides</translation>
         </message>
+        <message>
+            <source>label.streamNamePoppedOut</source>
+            <translation>%1 · eigenes Fenster</translation>
+        </message>
+        <message>
+            <source>label.streamInOwnWindow</source>
+            <translation>Läuft in einem eigenen Fenster</translation>
+        </message>
+        <message>
+            <source>button.streamBringBack</source>
+            <translation>Zurückholen</translation>
+        </message>
+        <message>
+            <source>label.streamWindowTitle</source>
+            <translation>%1 · %2</translation>
+        </message>
+        <message>
+            <source>tooltip.streamPopOut</source>
+            <translation>In eigenem Fenster</translation>
+        </message>
+        <message>
+            <source>tooltip.streamTheatre</source>
+            <translation>Kinomodus (T)</translation>
+        </message>
+        <message>
+            <source>tooltip.streamTheatreOff</source>
+            <translation>Kinomodus verlassen (T)</translation>
+        </message>
+        <message>
+            <source>tooltip.streamFullScreen</source>
+            <translation>Vollbild (F11)</translation>
+        </message>
+        <message>
+            <source>tooltip.streamSettings</source>
+            <translation>Sprach- und Videoeinstellungen</translation>
+        </message>
+        <message>
+            <source>label.streamCaptionSize</source>
+            <translation>%1 × %2 · %3</translation>
+        </message>
     </context>
     <context>
         <name>StreamViewController</name>
@@ -16312,6 +16356,42 @@ Erreicht unter %2</translation>
             <source>label.streamQualityFullBrief</source>
             <translation>Voll</translation>
         </message>
+        <message>
+            <source>label.streamSoundVolume</source>
+            <translation>Stream-Ton</translation>
+        </message>
+        <message>
+            <source>action.streamMuteSound</source>
+            <translation>Stream-Ton stummschalten</translation>
+        </message>
+        <message>
+            <source>action.streamPopOut</source>
+            <translation>In eigenem Fenster</translation>
+        </message>
+        <message>
+            <source>action.streamTheatre</source>
+            <translation>Kinomodus</translation>
+        </message>
+        <message>
+            <source>action.streamTheatreOff</source>
+            <translation>Kinomodus verlassen</translation>
+        </message>
+        <message>
+            <source>action.streamFullScreen</source>
+            <translation>Vollbild</translation>
+        </message>
+        <message>
+            <source>label.streamFullScreenWhose</source>
+            <translation>WELCHER STREAM IM VOLLBILD</translation>
+        </message>
+        <message>
+            <source>label.streamPopOutWhose</source>
+            <translation>WELCHER STREAM IN EIGENEM FENSTER</translation>
+        </message>
+        <message>
+            <source>label.streamNameTitle</source>
+            <translation>%1 · %2</translation>
+        </message>
     </context>
     <context>
         <name>GoLiveDialog</name>
@@ -16405,7 +16485,7 @@ Erreicht unter %2</translation>
         </message>
         <message>
             <source>label.goLiveSystemPicker</source>
-            <translation>Ein Fenster in der Auswahl des Systems wählen</translation>
+            <translation>Bildschirm oder Fenster</translation>
         </message>
         <message>
             <source>label.goLiveScreenName</source>
@@ -16438,6 +16518,18 @@ Erreicht unter %2</translation>
         <message>
             <source>dialog.goLiveCameraSwitch.title</source>
             <translation>Kamera wechseln</translation>
+        </message>
+        <message>
+            <source>label.goLiveSound</source>
+            <translation>Ton mitsenden</translation>
+        </message>
+        <message>
+            <source>label.goLiveSoundNote</source>
+            <translation>Ein Fenster bringt seinen eigenen Ton mit; ein ganzer Bildschirm teilt, was du hörst, ohne diese App</translation>
+        </message>
+        <message>
+            <source>label.goLiveSystemPickerNote</source>
+            <translation>Dein System fragt beim Livegehen, welches</translation>
         </message>
     </context>
     <context>

@@ -15573,6 +15573,10 @@ Reached at %2</translation>
             <source>label.streamCaptureEnded</source>
             <translation>What you were showing ended, so it is no longer shared.</translation>
         </message>
+        <message>
+            <source>label.streamSoundFailed</source>
+            <translation>Your stream&apos;s sound could not be read. The picture goes on without it.</translation>
+        </message>
     </context>
     <context>
         <name>VoiceRoomsPanel</name>
@@ -16193,6 +16197,46 @@ Reached at %2</translation>
             <source>label.streamShowBoth</source>
             <translation>Both</translation>
         </message>
+        <message>
+            <source>label.streamNamePoppedOut</source>
+            <translation>%1 · own window</translation>
+        </message>
+        <message>
+            <source>label.streamInOwnWindow</source>
+            <translation>Playing in its own window</translation>
+        </message>
+        <message>
+            <source>button.streamBringBack</source>
+            <translation>Bring it back</translation>
+        </message>
+        <message>
+            <source>label.streamWindowTitle</source>
+            <translation>%1 · %2</translation>
+        </message>
+        <message>
+            <source>tooltip.streamPopOut</source>
+            <translation>Pop out</translation>
+        </message>
+        <message>
+            <source>tooltip.streamTheatre</source>
+            <translation>Theatre mode (T)</translation>
+        </message>
+        <message>
+            <source>tooltip.streamTheatreOff</source>
+            <translation>Leave theatre mode (T)</translation>
+        </message>
+        <message>
+            <source>tooltip.streamFullScreen</source>
+            <translation>Full screen (F11)</translation>
+        </message>
+        <message>
+            <source>tooltip.streamSettings</source>
+            <translation>Voice and video settings</translation>
+        </message>
+        <message>
+            <source>label.streamCaptionSize</source>
+            <translation>%1 × %2 · %3</translation>
+        </message>
     </context>
     <context>
         <name>StreamViewController</name>
@@ -16312,6 +16356,42 @@ Reached at %2</translation>
             <source>label.streamQualityFullBrief</source>
             <translation>Full</translation>
         </message>
+        <message>
+            <source>label.streamSoundVolume</source>
+            <translation>Stream sound</translation>
+        </message>
+        <message>
+            <source>action.streamMuteSound</source>
+            <translation>Mute stream sound</translation>
+        </message>
+        <message>
+            <source>action.streamPopOut</source>
+            <translation>Pop out</translation>
+        </message>
+        <message>
+            <source>action.streamTheatre</source>
+            <translation>Theatre mode</translation>
+        </message>
+        <message>
+            <source>action.streamTheatreOff</source>
+            <translation>Leave theatre mode</translation>
+        </message>
+        <message>
+            <source>action.streamFullScreen</source>
+            <translation>Full screen</translation>
+        </message>
+        <message>
+            <source>label.streamFullScreenWhose</source>
+            <translation>WHOSE STREAM, FULL SCREEN</translation>
+        </message>
+        <message>
+            <source>label.streamPopOutWhose</source>
+            <translation>WHOSE STREAM TO POP OUT</translation>
+        </message>
+        <message>
+            <source>label.streamNameTitle</source>
+            <translation>%1 · %2</translation>
+        </message>
     </context>
     <context>
         <name>GoLiveDialog</name>
@@ -16405,7 +16485,7 @@ Reached at %2</translation>
         </message>
         <message>
             <source>label.goLiveSystemPicker</source>
-            <translation>Pick a window in the system&apos;s own picker</translation>
+            <translation>Screen or window</translation>
         </message>
         <message>
             <source>label.goLiveScreenName</source>
@@ -16438,6 +16518,18 @@ Reached at %2</translation>
         <message>
             <source>dialog.goLiveCameraSwitch.title</source>
             <translation>Switch camera</translation>
+        </message>
+        <message>
+            <source>label.goLiveSound</source>
+            <translation>Include sound</translation>
+        </message>
+        <message>
+            <source>label.goLiveSoundNote</source>
+            <translation>A window brings its own sound; a whole screen shares what you hear, minus this app</translation>
+        </message>
+        <message>
+            <source>label.goLiveSystemPickerNote</source>
+            <translation>Your system asks which when you go live</translation>
         </message>
     </context>
     <context>

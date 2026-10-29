@@ -18,6 +18,8 @@ namespace {
     constexpr int kLeft = 12;
     constexpr int kRight = 8;
     constexpr int kLeave = 30;
+    constexpr int kLeaveIcon = 20;
+    constexpr int kLock = 18;
 
     QColor token(const char* name) {
         return synapsys::theme::ThemeColors::instance().color(QString::fromLatin1(name));
@@ -34,7 +36,7 @@ VoiceConnectedPanel::VoiceConnectedPanel(QWidget* parent) : QFrame(parent) {
     leave_->setObjectName(QStringLiteral("voiceLeave"));
     leave_->setFixedSize(kLeave, kLeave);
     leave_->setIcon(synapsys::ui::tintedIcon(u"hangup", QStringLiteral("danger")));
-    leave_->setIconSize(QSize(16, 16));
+    leave_->setIconSize(QSize(kLeaveIcon, kLeaveIcon));
     leave_->setCursor(Qt::PointingHandCursor);
     connect(leave_, &QToolButton::clicked, this, &VoiceConnectedPanel::leaveRequested);
 
@@ -87,8 +89,8 @@ void VoiceConnectedPanel::paintEvent(QPaintEvent* event) {
     x += 16 + 8;
 
     // The lock, then Leave, at the right.
-    const int lockX = width() - kRight - kLeave - 8 - 14;
-    p.drawPixmap(QPointF(lockX, (height() - 14) / 2.0), synapsys::ui::iconPixmap(u"lock", 14, token("text-muted"), ratio));
+    const int lockX = width() - kRight - kLeave - 8 - kLock;
+    p.drawPixmap(QPointF(lockX, (height() - kLock) / 2.0), synapsys::ui::iconPixmap(u"lock", kLock, token("text-muted"), ratio));
     const int room = std::max(0, lockX - 8 - x);
 
     QFont title = font();

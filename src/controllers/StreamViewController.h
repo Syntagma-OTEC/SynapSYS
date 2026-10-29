@@ -9,6 +9,10 @@
 #include <QVector>
 
 class ChatPage;
+class QShortcut;
+class StreamGrid;
+class StreamWindow;
+struct StreamView;
 class UsersTreeModel;
 
 namespace synapsys::session { class ClientSession; }
@@ -43,6 +47,10 @@ namespace synapsys::controller {
 
         void connectSignals();
 
+    signals:
+        /** @brief The settings button beside the round controls: Voice and video. */
+        void voiceSettingsRequested();
+
     private:
         /** @return Whether the open channel is a streaming channel. */
         bool streamingOpen() const;
@@ -70,6 +78,28 @@ namespace synapsys::controller {
         /** @brief Someone's menu, from their tile or their row: volumes, pause, quality, and a moderator's stop. */
         void showStreamMenu(quint64 userId, const QPoint& globalPos);
 
+        /** @return Who is live in @p channelId's call, as their tiles show them on this device. */
+        QVector<StreamView> liveIn(quint64 channelId) const;
+
+        /** @brief The streams in windows of their own follow the call; one whose stream ended closes. */
+        void refreshWindows();
+
+        /** @brief Whose stream sound is received, at what volume: everyone live in the call, but those muted here. */
+        void applyStreamSound();
+
+        /** @brief @p userId's stream in a window of its own: full screen, or popped out. */
+        void openWindow(bool fullScreen, quint64 userId);
+        void closeWindows();
+
+        /** @brief Theatre: the side columns folded away, as long as a streaming channel is open in the call. */
+        void setTheatre(bool on);
+
+        /** @brief Pop out or full screen from the bar: the focused stream, the only one, or one picked from a menu. */
+        void openFromBar(bool fullScreen, QWidget* anchor);
+
+        /** @brief The menu, the sound and the Screen/Camera/Both buttons of a stream's own window. */
+        void connectWindow(StreamWindow* window);
+
         /** @brief The People tab: who is live, who talks along, who only watches. */
         void refreshSide(const QVector<CallMember>& members, quint64 me);
 
@@ -91,6 +121,12 @@ namespace synapsys::controller {
         QSet<quint64> paused_;            ///< Not received.
         QHash<quint64, Quality> quality_; ///< Fixed by the menu; Auto otherwise.
         quint64 call_ = 0;                ///< The call the above belongs to.
+        bool theatre_ = false;
+        QString callName_;                ///< The call's channel, as its windows' titles name it.
+        QHash<quint64, QPointer<StreamWindow>> popped_;  ///< Popped out, by whose stream.
+        QPointer<StreamWindow> fullScreen_;
+        QShortcut* theatreKey_ = nullptr;     ///< T
+        QShortcut* fullScreenKey_ = nullptr;  ///< F11
     };
 
 }

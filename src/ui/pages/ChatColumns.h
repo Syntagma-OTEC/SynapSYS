@@ -121,6 +121,10 @@ namespace synapsys::ui {
          */
         void setRightWide(bool wide);
 
+        /** @brief Theatre: both columns folded whatever the width, as the streams want the room. */
+        void setTheatre(bool on);
+        bool theatre() const { return theatre_; }
+
     signals:
         /**
          * @brief A column folded or came back.
@@ -183,6 +187,7 @@ namespace synapsys::ui {
         int sideWidth_;
         int threadWidth_;
         bool rightWide_ = false;
+        bool theatre_ = false;
 
         bool leftFolded_ = false;
         bool rightFolded_ = false;

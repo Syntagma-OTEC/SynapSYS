@@ -84,12 +84,13 @@ namespace {
  */
 class RemoteMixer {
 public:
-    void push(const QString& key, quint64 userId, const livekit::AudioFrame& frame) {
+    void push(const QString& key, quint64 userId, const livekit::AudioFrame& frame, bool streamSound) {
         thread_local std::vector<float> mono;
         thread_local std::vector<float> resampled;
 
-        // Only the voices the server routes here are played, whatever arrives.
-        {
+        // Only the voices the server routes here are played, whatever arrives; a stream's sound is
+        // received only while it is wanted (LiveKitEngine::setStreamSound).
+        if (!streamSound) {
             std::lock_guard lock(mutex_);
             if (sources_.find(userId) == sources_.end()) return;
         }
@@ -108,6 +109,7 @@ public:
         std::lock_guard lock(mutex_);
         Stream& s = streams_[key];
         s.userId = userId;
+        s.streamSound = streamSound;
         if (s.rate != frame.sampleRate()) {
             s.rate = frame.sampleRate();
             s.resampler.setRates(s.rate, kRate);
@@ -143,13 +145,18 @@ public:
         gains_[userId] = float(std::clamp(gain, 0.0, 2.0));
     }
 
+    void setStreamGain(quint64 userId, double gain) {
+        std::lock_guard lock(mutex_);
+        streamGains_[userId] = float(std::clamp(gain, 0.0, 2.0));
+    }
+
     /** @brief Whom to play, and whose talking turns everyone else down. A voice no longer routed here stops at once. */
     void setRoute(const QSet<quint64>& sources, const QSet<quint64>& priority) {
         std::lock_guard lock(mutex_);
         sources_ = std::set<quint64>(sources.cbegin(), sources.cend());
         priority_ = std::set<quint64>(priority.cbegin(), priority.cend());
         for (auto& [key, s] : streams_)
-            if (s.userId != 0 && sources_.find(s.userId) == sources_.end()) s.fifo.clear();
+            if (s.userId != 0 && !s.streamSound && sources_.find(s.userId) == sources_.end()) s.fifo.clear();
     }
 
     /** @return Whether anything is left to play. */
@@ -175,8 +182,9 @@ public:
             if (!s.playing && s.fifo.size() >= kCushion) s.playing = true;
             if (!s.playing) continue;
 
-            const auto g = gains_.find(s.userId);
-            float gain = s.userId == 0 || g == gains_.end() ? 1.0f : g->second;
+            const auto& gains = s.streamSound ? streamGains_ : gains_;
+            const auto g = gains.find(s.userId);
+            float gain = s.userId == 0 || g == gains.end() ? 1.0f : g->second;
             if (ducking && s.userId != 0 && priority_.find(s.userId) == priority_.end()) gain *= kDucked;
             const std::size_t take = std::min(n, s.fifo.size());
             for (std::size_t i = 0; i < take; ++i) out[i] += s.fifo[i] * gain;
@@ -188,6 +196,7 @@ public:
 private:
     struct Stream {
         quint64 userId = 0;  ///< 0 for this device's own sound.
+        bool streamSound = false;
         std::deque<float> fifo;
         audio::LinearResampler resampler;
         int rate = 0;
@@ -197,6 +206,7 @@ private:
     std::mutex mutex_;
     std::map<QString, Stream> streams_;
     std::map<quint64, float> gains_;
+    std::map<quint64, float> streamGains_;
     std::set<quint64> sources_;
     std::set<quint64> priority_;
 };
@@ -534,14 +544,17 @@ void AudioPath::dropMicTrack() {
     QMetaObject::invokeMethod(worker_, [w = worker_] { w->setMicSource(nullptr); }, Qt::BlockingQueuedConnection);
 }
 
-void AudioPath::remoteSubscribed(quint64 userId, const QString& trackSid, const std::shared_ptr<livekit::Track>& track) {
+void AudioPath::remoteSubscribed(quint64 userId, const QString& trackSid, const std::shared_ptr<livekit::Track>& track,
+                                 bool streamSound) {
     if (!track) return;
 
     livekit::AudioStream::Options options;
     options.capacity = 50;  // 500 ms; older frames go if the mixer stalls.
     auto stream = livekit::AudioStream::fromTrack(track, options);
     readers_[trackSid] = std::unique_ptr<RemoteReader>(new RemoteReader{ { stream,
-        [mixer = mixer_, trackSid, userId](const livekit::AudioFrameEvent& ev) { mixer->push(trackSid, userId, ev.frame); } } });
+        [mixer = mixer_, trackSid, userId, streamSound](const livekit::AudioFrameEvent& ev) {
+            mixer->push(trackSid, userId, ev.frame, streamSound);
+        } } });
 }
 
 void AudioPath::remoteUnsubscribed(const QString& trackSid) {
@@ -556,6 +569,10 @@ void AudioPath::clearRemote() {
 
 void AudioPath::setGain(quint64 userId, double gain) {
     mixer_->setGain(userId, gain);
+}
+
+void AudioPath::setStreamGain(quint64 userId, double gain) {
+    mixer_->setStreamGain(userId, gain);
 }
 
 void AudioPath::setRoute(const QSet<quint64>& sources, const QSet<quint64>& priority) {

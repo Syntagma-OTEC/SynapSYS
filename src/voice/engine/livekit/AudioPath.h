@@ -29,9 +29,10 @@ namespace synapsys::voice::lk {
      *
      * Microphone: QAudioSource, the input volume, echo cancellation, noise
      * suppression and automatic volume (LiveKit's AudioProcessingModule), the
-     * voice gate, then the call's AudioSource. Speakers: every remote voice as
-     * PCM, mixed with a gain per person, given to the echo canceller as what
-     * the speakers play, then QAudioSink.
+     * voice gate, then the call's AudioSource. Speakers: every remote voice and
+     * stream sound as PCM, mixed with a gain per person (one for the voice, one
+     * for the stream), given to the echo canceller as what the speakers play,
+     * then QAudioSink.
      *
      * The devices live on a thread of their own. Capture runs only while it is
      * needed: in a call with the microphone open to talking, or while the
@@ -65,10 +66,15 @@ namespace synapsys::voice::lk {
         /** @brief Drops the call's microphone source; capture for the meter may go on. */
         void dropMicTrack();
 
-        void remoteSubscribed(quint64 userId, const QString& trackSid, const std::shared_ptr<livekit::Track>& track);
+        /** @param streamSound A stream's own sound: its own volume, and played whatever the voice route says. */
+        void remoteSubscribed(quint64 userId, const QString& trackSid, const std::shared_ptr<livekit::Track>& track,
+                              bool streamSound = false);
         void remoteUnsubscribed(const QString& trackSid);
         void clearRemote();
         void setGain(quint64 userId, double gain);
+
+        /** @brief How loud @p userId's stream sound is; apart from their voice. */
+        void setStreamGain(quint64 userId, double gain);
 
         /** @brief Whom to play, and the priority speakers who turn the rest down while they talk. */
         void setRoute(const QSet<quint64>& sources, const QSet<quint64>& priority);

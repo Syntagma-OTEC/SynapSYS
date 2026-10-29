@@ -21,6 +21,7 @@
 #include <QPushButton>
 #include <QRadioButton>
 #include <QScreen>
+#include <QSettings>
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QVBoxLayout>
@@ -244,7 +245,8 @@ GoLiveDialog::GoLiveDialog(const QString& channelName, int videoCap, int liveNow
     scroll_->setWidgetResizable(true);
     scroll_->setFrameShape(QFrame::NoFrame);
     scroll_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    scroll_->setMinimumHeight(2 * (kPad + kPicture + 8 + kWords) + kGap);  // Two rows show; more scroll.
+    // A row and a half show: the second peeks out, so more below is never missed; the rest scroll.
+    scroll_->setMinimumHeight(3 * (kPad + kPicture + 8 + kWords) / 2 + kGap);
     sources_ = new SourceGrid(scroll_);
     sources_->setAccessibleName(tr("label.goLiveSource"));
     sources_->changed = [this] { refreshGoLive(); };
@@ -271,6 +273,25 @@ GoLiveDialog::GoLiveDialog(const QString& channelName, int videoCap, int liveNow
     quality_->button(std::min(std::clamp(level, 0, 2), std::clamp(videoCap, 0, 2)))->setChecked(true);
     root->addLayout(qualityRow);
     root->addSpacing(8);
+
+    // The sound beside a screen or window, where this build can read it; as picked last time.
+    soundRow_ = new QWidget(this);
+    soundRow_->setObjectName(QStringLiteral("goLiveToggleRow"));
+    auto* soundLine = new QHBoxLayout(soundRow_);
+    soundLine->setContentsMargins(0, 0, 0, 0);
+    auto* soundText = new QVBoxLayout;
+    soundText->setSpacing(2);
+    soundText->addWidget(plain(tr("label.goLiveSound"), "voiceRoomPttTitle", soundRow_));
+    soundText->addWidget(plain(tr("label.goLiveSoundNote"), "createChannelWhere", soundRow_));
+    soundLine->addLayout(soundText, 1);
+    sound_ = new ToggleSwitch(soundRow_);
+    sound_->setAccessibleName(tr("label.goLiveSound"));
+    sound_->setChecked(QSettings().value(QStringLiteral("voice/streamIncludeSound"), true).toBool());
+    soundLine->addWidget(sound_, 0, Qt::AlignVCenter);
+    root->addWidget(soundRow_);
+    connect(this, &QDialog::accepted, this, [this] {
+        if (soundRow_->isVisible()) QSettings().setValue(QStringLiteral("voice/streamIncludeSound"), sound_->isChecked());
+    });
 
     // The camera beside a screen.
     alsoCameraRow_ = new QWidget(this);
@@ -317,18 +338,38 @@ GoLiveDialog::GoLiveDialog(const QString& channelName, int videoCap, int liveNow
     // A full channel takes nobody new; someone live already only changes what they show.
     full_ = !switching && liveNow >= maxStreams;
 
+    // Windows are picked in the system's picker on Wayland, with screens.
+    tabs_->button(int(Tab::Windows))->setVisible(!onWayland());
+    if (onWayland() && tab == Tab::Windows) tab = Tab::Screens;
     connect(tabs_, &QButtonGroup::idClicked, this, [this](int id) { showTab(Tab(id)); });
     tabs_->button(int(tab))->setChecked(true);
     showTab(tab);
 }
 
+bool GoLiveDialog::onWayland() {
+    return QGuiApplication::platformName().startsWith(QLatin1String("wayland"));
+}
+
 void GoLiveDialog::showTab(Tab tab) {
     tab_ = tab;
     alsoCameraRow_->setVisible(tab != Tab::Camera);
+    soundRow_->setVisible(tab != Tab::Camera && synapsys::voice::VoiceEngine::streamSoundAvailable());
     QVector<SourceGrid::Card> cards;
 
     switch (tab) {
         case Tab::Screens: {
+            // On Wayland the app sees no screen and no window: the system's own picker asks on Go live,
+            // and only what is picked there reaches the app (board VCGoLive).
+            if (onWayland()) {
+                SourceGrid::Card c;
+                c.icon = QStringLiteral("screen-share");
+                c.name = tr("label.goLiveSystemPicker");
+                c.detail = tr("label.goLiveSystemPickerNote");
+                c.source.kind = VideoSource::Kind::Screen;
+                cards.append(c);
+                break;
+            }
+
             // A small picture of each, taken once, here and now; the first named "main" when it is.
             const QList<QScreen*> screens = QGuiApplication::screens();
             for (int i = 0; i < screens.size(); ++i) {
@@ -364,6 +405,7 @@ void GoLiveDialog::showTab(Tab tab) {
                     c.enabled = w.shown;
                     c.source.kind = VideoSource::Kind::Window;
                     c.source.nativeWindow = w.id;
+                    c.source.soundPid = w.pid;
                     cards.append(c);
                 }
                 break;
@@ -412,7 +454,9 @@ void GoLiveDialog::refreshGoLive() {
 std::optional<VideoSource> GoLiveDialog::screenSource() const {
     const SourceGrid::Card* c = sources_->current();
     if (tab_ == Tab::Camera || !c) return std::nullopt;
-    return c->source;
+    VideoSource source = c->source;
+    source.sound = soundRow_->isVisible() && sound_->isChecked();
+    return source;
 }
 
 std::optional<VideoSource> GoLiveDialog::cameraSource() const {

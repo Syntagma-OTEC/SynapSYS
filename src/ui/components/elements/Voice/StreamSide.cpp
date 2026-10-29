@@ -24,7 +24,7 @@ namespace {
     constexpr int kRow = 38;
     constexpr int kFace = 28;
     constexpr int kHeading = 32;
-    constexpr int kIcon = 14;
+    constexpr int kIcon = 16;
 
     QColor token(const char* name) {
         return synapsys::theme::ThemeColors::instance().color(QString::fromLatin1(name));

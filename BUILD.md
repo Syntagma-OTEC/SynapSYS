@@ -100,6 +100,20 @@ listed above so that what you build also works.
 - **Wayland** (`qt6-wayland`, `qt6-qtwayland`) lets the client run as a native
   Wayland window. Without it, it runs through XWayland.
 
+### What is used when found at build time
+
+The client builds without these; a feature is left out when its library is
+missing.
+
+- **xcb** with its Composite and shared-memory parts (`libxcb1-dev
+  libxcb-composite0-dev libxcb-shm0-dev`, `libxcb`, `libxcb-devel`,
+  `libxcb-dev`) lists the windows on X11 by their real titles and shares a
+  window even where others cover it. Without it, Qt's own window list and
+  capture are used.
+- **PipeWire** (`libpipewire-0.3-dev`, `libpipewire`, `pipewire-devel`,
+  `pipewire-dev`) reads a shared screen's or window's sound. Without it, Go
+  live offers no sound.
+
 ### Build
 
 ```bash

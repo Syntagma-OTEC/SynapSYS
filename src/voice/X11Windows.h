@@ -11,6 +11,7 @@ namespace synapsys::voice::x11 {
         QString title;  ///< Its own title, as the window gives it; untrusted text.
         QString app;    ///< The program it belongs to (its class); may be empty.
         bool shown = true;  ///< Drawn now; false on another workspace or minimized, where nothing can be read.
+        qint64 pid = 0;     ///< Its program's process, as the window says (_NET_WM_PID); 0 when it does not.
     };
 
     /** @brief The most windows listed; a desktop with more is not usual. */

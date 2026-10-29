@@ -18,7 +18,7 @@ class ToggleSwitch;
  *
  * A whole screen, one window, or a camera, as cards with a small picture
  * each; the quality, never above what the channel allows; the camera beside
- * a screen; an optional title. Nothing is captured here: the screens' and
+ * a screen; its sound, where it can be read; an optional title. Nothing is captured here: the screens' and
  * windows' small pictures are taken once, when their tab opens, and stay on
  * this device. A camera's card shows no picture: looking would turn it on.
  */
@@ -51,6 +51,9 @@ public:
     QString title() const;
 
 private:
+    /** @return Whether the app runs on Wayland, where the system's picker chooses what is shared. */
+    static bool onWayland();
+
     void showTab(Tab tab);
     void refreshGoLive();
 
@@ -59,6 +62,8 @@ private:
     QScrollArea* scroll_ = nullptr;
     class SourceGrid* sources_ = nullptr;
     QButtonGroup* quality_ = nullptr;
+    ToggleSwitch* sound_ = nullptr;
+    QWidget* soundRow_ = nullptr;
     ToggleSwitch* alsoCamera_ = nullptr;
     QWidget* alsoCameraRow_ = nullptr;
     QLineEdit* title_ = nullptr;

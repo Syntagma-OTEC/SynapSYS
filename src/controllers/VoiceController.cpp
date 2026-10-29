@@ -14,6 +14,7 @@
 #include <QApplication>
 #include <QCoreApplication>
 #include <QHostAddress>
+#include <QDebug>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QKeyEvent>
@@ -137,6 +138,11 @@ void VoiceController::connectSignals() {
         if (reason.isEmpty() || phase_ != Phase::In) return;
         sendStream(screenOn_, cameraOn_);
         prompts_->warn(text("messageBox.voice.title"), text("label.streamCaptureEnded"));
+    });
+    // The picture goes on without its sound.
+    connect(engine_.get(), &VoiceEngine::streamSoundFailed, this, [this](const QString& reason) {
+        qWarning() << "Voice: the stream's sound could not be read:" << reason;
+        prompts_->warn(text("messageBox.voice.title"), text("label.streamSoundFailed"));
     });
     connect(engine_.get(), &VoiceEngine::constantBitrateMissing, this, [this] {
         prompts_->warn(text("messageBox.voice.title"), text("label.voiceVariableBitrate"));

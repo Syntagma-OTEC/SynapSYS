@@ -1,6 +1,7 @@
 #pragma once
 
 #include "src/voice/engine/VoiceEngine.h"
+#include "SoundCapture.h"
 
 #include <QHash>
 #include <QThreadPool>
@@ -25,6 +26,7 @@ namespace synapsys::voice::lk {
     class AudioPath;
     class VideoPublisher;
     template <class Stream, class Event> class StreamReader;
+    class SoundFeed;
 
     /**
      * @class LiveKitEngine
@@ -73,6 +75,8 @@ namespace synapsys::voice::lk {
         void startCamera(const VideoSource& source, const VideoQuality& quality) override;
         void stopCamera() override;
         void setWatched(const QList<VideoWant>& wants) override;
+        void setStreamSound(const QHash<quint64, double>& gains) override;
+        bool hasStreamSound(quint64 userId) const override;
 
     private:
         class Delegate;
@@ -114,6 +118,14 @@ namespace synapsys::voice::lk {
         void startReader(const QString& sid, quint64 userId, VideoKind kind, const std::shared_ptr<livekit::Track>& track);
         /** @brief Asks for a subscribed picture's size; LiveKit ignores it before the subscription stands. */
         void askQuality(const QString& sid);
+
+        /** @brief The shared screen's or window's sound, as @p source asks: started, retargeted, or stopped. */
+        void startSound(const VideoSource& source);
+        void stopSound();
+
+        /** @brief Publishes the stream sound once there is a track, a key and a connection; reading starts then. */
+        void publishSound();
+        void unpublishSound();
 
         // Replayed on the GUI thread.
         void onConnected(bool ok, const QString& error, const QList<QPair<QString, Remote>>& present);
@@ -157,6 +169,18 @@ namespace synapsys::voice::lk {
             bool publishing = false;
         };
         OwnVideo video_[2];
+
+        /** @brief This device's stream sound: read from PipeWire, sent beside its screen. */
+        struct OwnSound {
+            std::unique_ptr<SoundCapture> capture;
+            std::shared_ptr<SoundFeed> feed;
+            std::shared_ptr<livekit::LocalAudioTrack> track;
+            SoundCapture::Target target;
+            QString sid;           ///< Once published.
+            bool publishing = false;
+        };
+        OwnSound sound_;
+        QHash<quint64, double> streamGains_;  ///< Whose stream sound is received, at what volume.
         QList<VideoWant> wants_;
         using VideoReader = StreamReader<livekit::VideoStream, livekit::VideoFrameEvent>;
         QHash<QString, std::shared_ptr<VideoReader>> readers_;  ///< By track sid, while subscribed.

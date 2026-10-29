@@ -86,14 +86,16 @@ QList<Window> shareableWindows() {
                 for (xcb_atom_t no : notShared)
                     if (no != XCB_ATOM_NONE && types[k] == no) skip = true;
         }
-        if (const auto p = property(c, w, pidAtom, XCB_ATOM_CARDINAL);
-            p && xcb_get_property_value_length(p.get()) >= 4 && *static_cast<const uint32_t*>(xcb_get_property_value(p.get())) == own)
-            skip = true;
+        quint32 pid = 0;
+        if (const auto p = property(c, w, pidAtom, XCB_ATOM_CARDINAL); p && xcb_get_property_value_length(p.get()) >= 4)
+            pid = *static_cast<const uint32_t*>(xcb_get_property_value(p.get()));
+        if (pid != 0 && pid == own) skip = true;
         if (skip) continue;
 
         // The UTF-8 title first, the old one only without it.
         Window win;
         win.id = w;
+        win.pid = pid;
         if (const auto n = property(c, w, netName, utf8)) win.title = text(n.get(), true);
         else if (const auto old = property(c, w, XCB_ATOM_WM_NAME, XCB_ATOM_STRING)) win.title = text(old.get(), false);
         win.title = win.title.simplified().left(200);

@@ -74,6 +74,9 @@ public:
     /** @brief Turns to the security section, where the password is changed. */
     void showSecurity() { setCurrentSection(securitySection_); }
 
+    /** @brief Turns to Voice and video. */
+    void showVoice() { setCurrentSection(voiceSection_); }
+
     /**
      * @brief Builds the page from the account's current profile.
      * @param user The logged-in account, held by reference.

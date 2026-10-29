@@ -10,7 +10,10 @@
 #include <QRandomGenerator>
 #include <QTimer>
 
+#include <algorithm>
 #include <chrono>
+#include <condition_variable>
+#include <deque>
 #include <mutex>
 #include <thread>
 #include <variant>
@@ -21,6 +24,10 @@ bool VoiceEngine::available() {
     return true;
 }
 
+bool VoiceEngine::streamSoundAvailable() {
+    return lk::SoundCapture::available();
+}
+
 std::unique_ptr<VoiceEngine> VoiceEngine::create(QObject* parent) {
     return std::make_unique<lk::LiveKitEngine>(parent);
 }
@@ -28,6 +35,71 @@ std::unique_ptr<VoiceEngine> VoiceEngine::create(QObject* parent) {
 }
 
 namespace synapsys::voice::lk {
+
+/**
+ * @brief Takes the stream sound from PipeWire's thread and hands it to LiveKit from a thread of its own,
+ *        in 10 ms frames: PipeWire's graph never waits on the call.
+ */
+class SoundFeed {
+public:
+    /** @brief The stream sound's bitrate: well above a voice's, for music and games. */
+    static constexpr int kKbps = 128;
+
+    SoundFeed() : source_(std::make_shared<livekit::AudioSource>(kRate, 1, 50)), thread_([this] { run(); }) {}
+
+    ~SoundFeed() {
+        {
+            std::lock_guard lock(mutex_);
+            stop_ = true;
+        }
+        wake_.notify_all();
+        thread_.join();
+    }
+
+    std::shared_ptr<livekit::AudioSource> source() const { return source_; }
+
+    /** @brief Mono floats at 48 kHz, from any thread; never waits long. At most a second queues. */
+    void push(const float* mono, std::size_t n) {
+        {
+            std::lock_guard lock(mutex_);
+            queue_.insert(queue_.end(), mono, mono + n);
+            while (queue_.size() > std::size_t(kRate)) queue_.pop_front();
+        }
+        wake_.notify_one();
+    }
+
+private:
+    static constexpr int kRate = 48000;
+    static constexpr std::size_t kFrame = kRate / 100;
+
+    void run() {
+        std::vector<std::int16_t> pcm(kFrame);
+        for (;;) {
+            {
+                std::unique_lock lock(mutex_);
+                wake_.wait(lock, [this] { return stop_ || queue_.size() >= kFrame; });
+                if (stop_) return;
+                for (std::size_t i = 0; i < kFrame; ++i) {
+                    const float v = std::clamp(queue_.front(), -1.0f, 1.0f);
+                    pcm[i] = std::int16_t(v * 32767.0f);
+                    queue_.pop_front();
+                }
+            }
+            try {
+                source_->captureFrame(livekit::AudioFrame(std::vector<std::int16_t>(pcm), kRate, 1, int(kFrame)));
+            } catch (const std::exception&) {
+            }
+        }
+    }
+
+    std::shared_ptr<livekit::AudioSource> source_;
+    std::mutex mutex_;
+    std::condition_variable wake_;
+    std::deque<float> queue_;
+    bool stop_ = false;
+    std::thread thread_;
+};
+
 
 namespace {
     /** @brief After a voice is allowed again: the wait before asking for it once more, and the longest wait for LiveKit's own subscription. */
@@ -182,6 +254,11 @@ LiveKitEngine::LiveKitEngine(QObject* parent) : VoiceEngine(parent) {
 }
 
 LiveKitEngine::~LiveKitEngine() {
+    // PipeWire's thread writes into the feed: it stops first.
+    sound_.capture.reset();
+    sound_.feed.reset();
+    sound_.track.reset();
+
     // The publishers write into the base class's frames, gone before Qt would delete them.
     for (OwnVideo& v : video_) {
         delete v.publisher;
@@ -310,6 +387,7 @@ void LiveKitEngine::setKey(const QByteArray& key, int index) {
         publishMic();
         publishVideo(VideoKind::Screen);
         publishVideo(VideoKind::Camera);
+        publishSound();
     }
 }
 
@@ -435,8 +513,10 @@ void LiveKitEngine::applySubscription(const QString& sid) {
         return;
     }
 
-    // A voice: microphones only (a stream's own sound comes with 14f-3).
-    const bool want = it->source == int(livekit::TrackSource::SOURCE_MICROPHONE) && member && !deafened_;
+    // A voice, or a stream's sound while it is wanted (setStreamSound()).
+    const bool streamSound = it->source == int(livekit::TrackSource::SOURCE_SCREENSHARE_AUDIO);
+    const bool want = member && !deafened_
+                      && (it->source == int(livekit::TrackSource::SOURCE_MICROPHONE) || (streamSound && streamGains_.contains(it->userId)));
     if (want == it->subscribed) return;
     it->subscribed = want;
     if (!want) audio_->remoteUnsubscribed(sid);
@@ -528,7 +608,7 @@ void LiveKitEngine::onPublished(const QString& sid, const Remote& remote) {
     r = remote;
     r.subscribed = subscribed;
     applySubscription(sid);
-    if (!remote.audio) emit videosChanged();
+    if (!remote.audio || remote.source == int(livekit::TrackSource::SOURCE_SCREENSHARE_AUDIO)) emit videosChanged();
 }
 
 void LiveKitEngine::onUnpublished(const QString& sid) {
@@ -537,16 +617,18 @@ void LiveKitEngine::onUnpublished(const QString& sid) {
         frames().drop(it->userId, it->source == int(livekit::TrackSource::SOURCE_CAMERA) ? VideoKind::Camera : VideoKind::Screen);
         emit videosChanged();
     }
+    const bool streamSound = it != remotes_.cend() && it->source == int(livekit::TrackSource::SOURCE_SCREENSHARE_AUDIO);
     remotes_.remove(sid);
     audio_->remoteUnsubscribed(sid);
     readers_.remove(sid);
+    if (streamSound) emit videosChanged();
 }
 
 void LiveKitEngine::onSubscribed(const QString& sid, quint64 userId, const std::shared_ptr<livekit::Track>& track) {
     const auto it = remotes_.find(sid);
     if (!room_ || it == remotes_.end() || !it->subscribed || userId == 0 || userId != it->userId) return;
     it->track = track;
-    if (it->audio) audio_->remoteSubscribed(userId, sid, track);
+    if (it->audio) audio_->remoteSubscribed(userId, sid, track, it->source == int(livekit::TrackSource::SOURCE_SCREENSHARE_AUDIO));
     else if (track) {
         startReader(sid, userId, it->source == int(livekit::TrackSource::SOURCE_CAMERA) ? VideoKind::Camera : VideoKind::Screen, track);
         askQuality(sid);
@@ -601,6 +683,11 @@ void LiveKitEngine::finish(const QString& reason, bool failedToJoin) {
         v.sid.clear();
         v.publishing = false;
     }
+    sound_.capture.reset();
+    sound_.feed.reset();
+    sound_.track.reset();
+    sound_.sid.clear();
+    sound_.publishing = false;
     readers_.clear();
     sdk_.waitForDone();
     roundTripTimer_->stop();
@@ -812,6 +899,7 @@ synapsys::voice::lk::VideoPublisher* LiveKitEngine::publisher(VideoKind kind) {
 
 void LiveKitEngine::startScreen(const VideoSource& source, const VideoQuality& quality) {
     startVideo(VideoKind::Screen, source, quality);
+    if (room_ && state_ != State::Idle) startSound(source);
 }
 
 void LiveKitEngine::stopScreen() {
@@ -848,6 +936,7 @@ void LiveKitEngine::startVideo(VideoKind kind, const VideoSource& source, const 
 }
 
 void LiveKitEngine::stopVideo(VideoKind kind, const QString& reason) {
+    if (kind == VideoKind::Screen) stopSound();
     OwnVideo& v = video_[int(kind)];
     const bool was = v.publisher && (v.publisher->active() || v.track);
     unpublishVideo(kind);
@@ -916,6 +1005,119 @@ void LiveKitEngine::unpublishVideo(VideoKind kind) {
         }
     });
     v.sid.clear();
+}
+
+void LiveKitEngine::setStreamSound(const QHash<quint64, double>& gains) {
+    if (gains == streamGains_) return;
+    streamGains_ = gains;
+    for (auto it = gains.cbegin(); it != gains.cend(); ++it) audio_->setStreamGain(it.key(), it.value());
+    for (auto it = remotes_.cbegin(); it != remotes_.cend(); ++it)
+        if (it->source == int(livekit::TrackSource::SOURCE_SCREENSHARE_AUDIO)) applySubscription(it.key());
+}
+
+bool LiveKitEngine::hasStreamSound(quint64 userId) const {
+    for (const Remote& r : remotes_)
+        if (r.userId == userId && r.source == int(livekit::TrackSource::SOURCE_SCREENSHARE_AUDIO)) return true;
+    return false;
+}
+
+void LiveKitEngine::startSound(const VideoSource& source) {
+    if (!source.sound || source.kind == VideoSource::Kind::Camera || !SoundCapture::available()) {
+        stopSound();
+        return;
+    }
+
+    // A window brings its program's sound; a whole screen everything but this app's.
+    SoundCapture::Target target;
+    if (source.kind == VideoSource::Kind::Window && source.soundPid > 0) {
+        target.pid = source.soundPid;
+        target.binary = SoundCapture::binaryOf(source.soundPid);
+    }
+    sound_.target = target;
+
+    // Out already: only whose sound it is changes, on the same track.
+    if (sound_.track) {
+        if (sound_.capture && !sound_.sid.isEmpty()) {
+            QString why;
+            if (!sound_.capture->start(target, &why)) {
+                stopSound();
+                emit streamSoundFailed(why);
+            }
+        }
+        return;
+    }
+
+    sound_.feed = std::make_shared<SoundFeed>();
+    sound_.track = livekit::LocalAudioTrack::createLocalAudioTrack("stream-sound", sound_.feed->source());
+    publishSound();
+}
+
+void LiveKitEngine::stopSound() {
+    sound_.capture.reset();
+    unpublishSound();
+    sound_.feed.reset();
+    sound_.track.reset();
+}
+
+void LiveKitEngine::publishSound() {
+    if (!room_ || !keyed_ || !sound_.track || sound_.publishing || !sound_.sid.isEmpty() || state_ == State::Idle
+        || state_ == State::Connecting)
+        return;
+
+    livekit::TrackPublishOptions options;
+    options.source = livekit::TrackSource::SOURCE_SCREENSHARE_AUDIO;
+    options.dtx = false;
+    options.red = false;
+    options.audio_encoding = livekit::AudioEncodingOptions{ std::uint64_t(SoundFeed::kKbps) * 1000 };
+
+    sound_.publishing = true;
+    livekit::Room* room = room_.get();
+    sdk_.start([this, room, track = sound_.track, options] {
+        QString sid;
+        try {
+            if (const auto lp = room->localParticipant().lock()) {
+                lp->publishTrack(track, options);
+                sid = QString::fromStdString(track->sid());
+            }
+        } catch (const std::exception& e) {
+            qWarning() << "Voice: the stream's sound could not be published:" << e.what();
+        }
+        QMetaObject::invokeMethod(this, [this, track, sid] {
+            sound_.publishing = false;
+            if (sound_.track != track) return;  // Stopped meanwhile.
+            if (sid.isEmpty()) {
+                stopSound();
+                emit streamSoundFailed(QStringLiteral("publish"));
+                return;
+            }
+            sound_.sid = sid;
+
+            // Reading starts only now: nothing is captured that would not go out.
+            sound_.capture = std::make_unique<SoundCapture>([feed = sound_.feed](const float* mono, std::size_t n) { feed->push(mono, n); });
+            QString why;
+            if (!sound_.capture->start(sound_.target, &why)) {
+                stopSound();
+                emit streamSoundFailed(why);
+            }
+        }, Qt::QueuedConnection);
+    });
+}
+
+void LiveKitEngine::unpublishSound() {
+    if (sound_.sid.isEmpty() || !room_) {
+        sound_.sid.clear();
+        return;
+    }
+
+    livekit::Room* room = room_.get();
+    sdk_.start([room, sid = sound_.sid.toStdString()] {
+        try {
+            if (const auto lp = room->localParticipant().lock()) lp->unpublishTrack(sid);
+        } catch (const std::exception& e) {
+            qWarning() << "Voice: the stream's sound could not be taken back:" << e.what();
+        }
+    });
+    sound_.sid.clear();
 }
 
 }

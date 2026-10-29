@@ -120,6 +120,16 @@ if(UNIX AND NOT APPLE)
         target_compile_definitions(synapsys_voice_engine PUBLIC SYNAPSYS_HAVE_XCB=1)
     endif()
 endif()
+
+# A stream's own sound is read from PipeWire (src/voice/engine/livekit/SoundCapture.cpp): one program's,
+# or every program's but this app's. Without it, Go live offers no sound.
+if(SYNAPSYS_VOICE AND UNIX AND NOT APPLE AND PkgConfig_FOUND)
+    pkg_check_modules(PIPEWIRE QUIET IMPORTED_TARGET libpipewire-0.3)
+    if(PIPEWIRE_FOUND)
+        target_link_libraries(synapsys_voice_engine PRIVATE PkgConfig::PIPEWIRE)
+        target_compile_definitions(synapsys_voice_engine PUBLIC SYNAPSYS_HAVE_PIPEWIRE=1)
+    endif()
+endif()
 set_target_properties(synapsys_voice_engine PROPERTIES AUTOMOC ON)
 target_include_directories(synapsys_voice_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(synapsys_voice_engine PUBLIC Qt6::Core Qt6::Multimedia)
