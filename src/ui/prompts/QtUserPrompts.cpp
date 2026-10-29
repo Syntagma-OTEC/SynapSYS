@@ -1,13 +1,17 @@
 #include "QtUserPrompts.h"
 
+#include "src/ui/Icons.h"
 #include "src/ui/pages/Overlay.h"
 #include "src/ui/pages/OverlayMessages.h"
 
 #include <QApplication>
+#include <QClipboard>
 #include <QDialog>
-#include <QDialogButtonBox>
 #include <QEventLoop>
 #include <QFontDatabase>
+#include <QFrame>
+#include <QGuiApplication>
+#include <QHBoxLayout>
 #include <QLabel>
 #include <QMessageBox>
 #include <QPushButton>
@@ -76,46 +80,90 @@ bool QtUserPrompts::confirm(const QString& title, const QString& body) {
 
 bool QtUserPrompts::confirmNewServerIdentity(const QString& serverName,
                                              const QString& fingerprint) {
-    // The fingerprint comes first and stands alone, in a label of its own that
+    // The fingerprint comes first and stands alone, in a box of its own that
     // the name never reaches: whatever the server calls itself, it cannot
     // push a fingerprint of its choosing in front of the real one.
     auto* dialog = new QDialog;
     dialog->setObjectName("serverIdentityQuestion");
     dialog->setWindowTitle(QCoreApplication::translate("AppController", "messageBox.newServerIdentity.title"));
+    dialog->setMinimumWidth(480);
     auto* v = new QVBoxLayout(dialog);
-    v->setSpacing(10);
+    v->setContentsMargins(10, 4, 10, 6);
+    v->setSpacing(12);
 
     auto* intro = new QLabel(tr("label.newServerFingerprint"), dialog);
     intro->setTextFormat(Qt::PlainText);
     intro->setWordWrap(true);
     v->addWidget(intro);
 
-    auto* print = new QLabel(fingerprint, dialog);
+    // In groups, eight to a line, so it can be read against the administrator's copy;
+    // Copy takes it as it is, in one line.
+    auto* box = new QFrame(dialog);
+    box->setObjectName("stepIdBox");
+    auto* boxLine = new QHBoxLayout(box);
+    boxLine->setContentsMargins(14, 10, 10, 10);
+    boxLine->setSpacing(12);
+    const QStringList groups = fingerprint.split(QLatin1Char(':'));
+    QStringList lines;
+    for (qsizetype at = 0; at < groups.size(); at += 8) lines << groups.mid(at, 8).join(QLatin1Char(':'));
+    auto* print = new QLabel(lines.join(QStringLiteral(":\n")), box);
     print->setObjectName("serverFingerprint");
     print->setTextFormat(Qt::PlainText);
-    print->setWordWrap(true);
     print->setTextInteractionFlags(Qt::TextSelectableByMouse);
     print->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
-    v->addWidget(print);
+    print->setAccessibleName(tr("label.fingerprint"));
+    print->setAccessibleDescription(fingerprint);
+    boxLine->addWidget(print, 1);
+    auto* copy = new QPushButton(tr("button.copyFingerprint"), box);
+    copy->setProperty("class", "secondary");
+    copy->setCursor(Qt::PointingHandCursor);
+    QObject::connect(copy, &QPushButton::clicked, copy, [copy, fingerprint] {
+        QGuiApplication::clipboard()->setText(fingerprint);
+        copy->setText(tr("button.copiedFingerprint"));
+    });
+    boxLine->addWidget(copy, 0, Qt::AlignVCenter);
+    v->addWidget(box);
 
-    auto* named = new QLabel(tr("label.newServerNamed").arg(serverName), dialog);
+    // What it calls itself, and why that proves nothing: a warning.
+    auto* warning = new QFrame(dialog);
+    warning->setObjectName("stepWarning");
+    auto* warningLine = new QHBoxLayout(warning);
+    warningLine->setContentsMargins(12, 10, 12, 10);
+    warningLine->setSpacing(10);
+    auto* shield = new QLabel(warning);
+    shield->setTextFormat(Qt::PlainText);  // Every label here is plain, the picture's too.
+    shield->setPixmap(themedIcon(u"shield-alert").pixmap(18, 18));
+    warningLine->addWidget(shield, 0, Qt::AlignTop);
+    auto* named = new QLabel(tr("label.newServerNamed").arg(serverName), warning);
     named->setObjectName("serverClaimedName");
     named->setTextFormat(Qt::PlainText);
     named->setWordWrap(true);
-    v->addWidget(named);
+    warningLine->addWidget(named, 1);
+    v->addWidget(warning);
 
     auto* question = new QLabel(tr("label.newServerTrustQuestion"), dialog);
     question->setTextFormat(Qt::PlainText);
     question->setWordWrap(true);
     v->addWidget(question);
 
-    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Yes | QDialogButtonBox::No, dialog);
-    // No is where Enter lands: trusting has to be chosen.
-    buttons->button(QDialogButtonBox::No)->setDefault(true);
-    buttons->button(QDialogButtonBox::No)->setFocus();
-    QObject::connect(buttons, &QDialogButtonBox::accepted, dialog, &QDialog::accept);
-    QObject::connect(buttons, &QDialogButtonBox::rejected, dialog, &QDialog::reject);
-    v->addWidget(buttons);
+    // Not trusting is where Enter lands: trusting has to be chosen.
+    auto* buttons = new QHBoxLayout;
+    buttons->setSpacing(8);
+    buttons->addStretch(1);
+    auto* no = new QPushButton(tr("button.dontTrustServer"), dialog);
+    no->setObjectName("serverTrustNo");
+    no->setProperty("class", "secondary");
+    no->setDefault(true);
+    auto* yes = new QPushButton(tr("button.trustServer"), dialog);
+    yes->setObjectName("serverTrustYes");
+    yes->setProperty("class", "primary");
+    yes->setAutoDefault(false);
+    QObject::connect(no, &QPushButton::clicked, dialog, &QDialog::reject);
+    QObject::connect(yes, &QPushButton::clicked, dialog, &QDialog::accept);
+    buttons->addWidget(no);
+    buttons->addWidget(yes);
+    v->addLayout(buttons);
+    no->setFocus();
 
     identityQuestion_ = dialog;
     const bool trusted = ask(dialog) == QDialog::Accepted;

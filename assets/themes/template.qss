@@ -3352,7 +3352,7 @@ QLabel#overlayTitle {
     color: @text-bright@;
     font-size: 16px;
     font-weight: 700;
-    padding: 8px 10px 2px 10px;
+    padding: 0;  /* Its space around is set by the overlay, its sides at the content's left margin. */
 }
 
 
@@ -3702,7 +3702,8 @@ QFrame#stepWarning {
     border-radius: 8px;
 }
 
-QLabel#stepWarningText {
+QLabel#stepWarningText,
+QLabel#serverClaimedName {
     color: @warning-text@;
     font-size: 13px;
 }
@@ -4943,6 +4944,41 @@ QLabel#keyCap {
 QLabel#shortcutsHint {
     color: @text-faint@;
     font-size: 12px;
+}
+
+QLabel#shortcutsTitle {
+    color: @text-bright@;
+    font-size: 20px;
+    font-weight: 600;
+}
+
+QLineEdit#shortcutsFilter {
+    font-size: 13px;
+    padding-top: 0;
+    padding-bottom: 0;
+}
+
+/* A new server's fingerprint, on its box. */
+QLabel#serverFingerprint {
+    background: transparent;
+    color: @text-bright@;
+}
+
+QPushButton#shortcutsClose {
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    min-width: 32px;
+    max-width: 32px;
+}
+
+QPushButton#shortcutsClose:hover {
+    background-color: @hover-surface@;
+}
+
+QWidget#shortcutsFoot {
+    background: transparent;
+    border-top: 1px solid @border@;
 }
 
 /* The kinds and size a profile picture or banner may have: once, in fine print, under both. */

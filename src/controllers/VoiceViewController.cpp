@@ -17,6 +17,7 @@
 #include "src/ui/components/models/ChannelTreeRoles.h"
 #include "src/ui/components/models/UsersTreeModel.h"
 #include "src/ui/pages/ChatPage.h"
+#include "src/ui/pages/Overlay.h"
 #include "src/voice/VoiceSettings.h"
 
 #include <QCoreApplication>
@@ -127,7 +128,6 @@ void VoiceViewController::connectSignals() {
     connect(voice_, &VoiceController::routeChanged, this, &VoiceViewController::refreshRooms);
 
     VoiceRoomsPanel* rooms = page_->voiceRooms();
-    connect(rooms, &VoiceRoomsPanel::joinRequested, this, [this] { voice_->join(session_->currentChannelId()); });
     connect(rooms, &VoiceRoomsPanel::roomActivated, this, [this](quint64 roomId) { voice_->moveTo(session_->currentChannelId(), roomId); });
     connect(rooms, &VoiceRoomsPanel::personMenuRequested, this, &VoiceViewController::showPersonMenu);
     connect(rooms, &VoiceRoomsPanel::roomMenuRequested, this, &VoiceViewController::showRoomMenu);
@@ -290,20 +290,26 @@ void VoiceViewController::editRoom(quint64 roomId) {
         temporary = room.temporary;
     }
 
-    VoiceRoomDialog dialog(session_, channelName(channel), values, roomId == 0, temporary, true, page_);
-    const int result = dialog.exec();
-    if (result == VoiceRoomDialog::kDeleted) {
-        voice_->deleteRoom(channel, roomId);
-        return;
-    }
-    if (result != QDialog::Accepted) return;
+    // Over the window, as the other forms are; it shows its own heading (board VCVoiceRoom).
+    auto* dialog = new VoiceRoomDialog(session_, channelName(channel), values, roomId == 0, temporary, true);
+    connect(dialog, &QDialog::finished, this, [this, dialog, channel, roomId, room, temporary](int result) mutable {
+        if (result == VoiceRoomDialog::kDeleted) {
+            voice_->deleteRoom(channel, roomId);
+            return;
+        }
+        if (result != QDialog::Accepted) return;
 
-    const VoiceRoomDialog::Values picked = dialog.values();
-    room.name = picked.name;
-    room.limit = picked.limit;
-    room.roles = picked.roles;
-    room.pttOnly = picked.pttOnly;
-    voice_->saveRoom(channel, room, temporary);
+        const VoiceRoomDialog::Values picked = dialog->values();
+        room.name = picked.name;
+        room.limit = picked.limit;
+        room.roles = picked.roles;
+        room.pttOnly = picked.pttOnly;
+        voice_->saveRoom(channel, room, temporary);
+    });
+
+    synapsys::ui::OverlayOptions options;
+    options.heading = false;
+    synapsys::ui::Overlay::open(dialog, page_->window(), options);
 }
 
 void VoiceViewController::showRoomMenu(quint64 roomId, const QPoint& globalPos) {

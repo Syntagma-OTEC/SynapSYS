@@ -1188,8 +1188,10 @@ void TestPages::serverIdentityShowsTheFingerprintFirstAndAlone() {
             seenPrint = printLabel->text();
             seenName = nameLabel->text();
             printFamily = printLabel->font().family();
-            printAt = dialog->layout()->indexOf(printLabel);
-            nameAt = dialog->layout()->indexOf(nameLabel);
+            // Each in a box of its own: their boxes' places in the dialog.
+            printAt = dialog->layout()->indexOf(printLabel->parentWidget());
+            nameAt = dialog->layout()->indexOf(nameLabel->parentWidget());
+            found = printLabel->parentWidget() != nameLabel->parentWidget() && printLabel->accessibleDescription() == print;
         }
 
         for (QLabel* l : dialog->findChildren<QLabel*>()) allPlain &= l->textFormat() == Qt::PlainText;
@@ -1208,7 +1210,7 @@ void TestPages::serverIdentityShowsTheFingerprintFirstAndAlone() {
     QVERIFY(printAt >= 0 && nameAt > printAt);
 
     withDialogLater(window, "serverIdentityQuestion", [](QDialog* dialog) {
-        if (auto* buttons = dialog->findChild<QDialogButtonBox*>()) buttons->button(QDialogButtonBox::Yes)->click();
+        if (auto* yes = dialog->findChild<QPushButton*>("serverTrustYes")) yes->click();
         else dialog->reject();
     });
     QVERIFY(prompts.confirmNewServerIdentity("Syntagma HQ", print));

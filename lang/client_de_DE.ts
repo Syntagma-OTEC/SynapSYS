@@ -2392,6 +2392,26 @@ Annehmen?</translation>
             <source>label.newServerTrustQuestion</source>
             <translation>Diesem Server vertrauen?</translation>
         </message>
+        <message>
+            <source>label.fingerprint</source>
+            <translation>Server-Fingerabdruck</translation>
+        </message>
+        <message>
+            <source>button.copyFingerprint</source>
+            <translation>Kopieren</translation>
+        </message>
+        <message>
+            <source>button.copiedFingerprint</source>
+            <translation>Kopiert</translation>
+        </message>
+        <message>
+            <source>button.dontTrustServer</source>
+            <translation>Nicht vertrauen</translation>
+        </message>
+        <message>
+            <source>button.trustServer</source>
+            <translation>Diesem Server vertrauen</translation>
+        </message>
     </context>
     <context>
         <name>RecoveryForm</name>
@@ -14315,11 +14335,19 @@ Erreicht unter %2</translation>
         </message>
         <message>
             <source>label.shortcutsFooter</source>
-            <translation>Öffnet sich mit Strg+/ im Chat und über das Menü auf deinem Namen unten in der Kanalliste. Die Tastenkürzel sind vorerst fest.</translation>
+            <translation>Öffnet sich mit Strg+/ im Chat und über das Menü auf deinem Namen unten in der Kanalliste.</translation>
         </message>
         <message>
             <source>row.saveMessage</source>
             <translation>Die Nachricht unter dem Zeiger speichern</translation>
+        </message>
+        <message>
+            <source>label.shortcutsFixed</source>
+            <translation>Die Tastenkürzel sind vorerst fest.</translation>
+        </message>
+        <message>
+            <source>button.close</source>
+            <translation>Schließen</translation>
         </message>
     </context>
     <context>
@@ -15537,10 +15565,6 @@ Erreicht unter %2</translation>
             <translation>%1 im Gespräch</translation>
         </message>
         <message>
-            <source>label.voiceDoubleClickHint</source>
-            <translation>Doppelklick auf einen Raum, um hineinzugehen</translation>
-        </message>
-        <message>
             <source>label.voiceLobby</source>
             <translation>Lobby</translation>
         </message>
@@ -15551,10 +15575,6 @@ Erreicht unter %2</translation>
         <message>
             <source>label.voiceYou</source>
             <translation>%1 (du)</translation>
-        </message>
-        <message>
-            <source>button.voiceJoin</source>
-            <translation>Beitreten</translation>
         </message>
         <message>
             <source>label.voiceBroadcasting</source>
@@ -15571,6 +15591,10 @@ Erreicht unter %2</translation>
         <message>
             <source>button.voiceAddRoom</source>
             <translation>Raum hinzufügen</translation>
+        </message>
+        <message>
+            <source>label.voiceClickHint</source>
+            <translation>klicke auf einen Raum, um beizutreten oder hinzuwechseln</translation>
         </message>
     </context>
     <context>

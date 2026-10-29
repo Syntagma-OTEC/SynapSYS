@@ -5,7 +5,6 @@
 #include <QSet>
 #include <QVector>
 
-class QPushButton;
 class QScrollArea;
 
 /** @brief One person in a call, as the rooms panel and the channel list show them. */
@@ -39,8 +38,8 @@ struct VoiceRoomView {
  * @brief A voice channel's rooms and who is in them, above its chat (board VCRooms).
  *
  * Everyone who sees the channel sees every room and who is in it, without
- * joining. Double-clicking a room goes into it (joining the call first if
- * need be); its chevron folds it; dragging a person onto a room moves them.
+ * joining. A click on a room goes into it (joining the call first if need
+ * be); its chevron folds it; dragging a person onto a room moves them.
  * Right-clicking a room or a person asks for their menu.
  */
 class VoiceRoomsPanel : public QFrame {
@@ -73,7 +72,6 @@ public:
     QSize sizeHint() const override;
 
 signals:
-    void joinRequested();
     void roomActivated(quint64 roomId);
     void roomMenuRequested(quint64 roomId, const QPoint& globalPos);
     void roomSettingsRequested(quint64 roomId);
@@ -87,12 +85,10 @@ protected:
 private:
     class List;
 
-    void retranslate();
     void refit();
 
     List* list_ = nullptr;
     QScrollArea* scroll_ = nullptr;
-    QPushButton* join_ = nullptr;
     QWidget* header_ = nullptr;
     QWidget* banner_ = nullptr;
     int maxListHeight_ = 400;

@@ -14,7 +14,6 @@
 #include <QHBoxLayout>
 #include <QMouseEvent>
 #include <QPainter>
-#include <QPushButton>
 #include <QScrollArea>
 #include <QVBoxLayout>
 
@@ -98,7 +97,7 @@ namespace {
             p.setFont(note);
             p.setPen(token("text-faint"));
             const QString rest = QStringLiteral(" · ") + t("label.voiceInVoice").arg(people_) + QStringLiteral(" · ")
-                               + t("label.voiceDoubleClickHint");
+                               + t("label.voiceClickHint");
             const int room = int(pill.left()) - 10 - titleRect.right();
             p.drawText(QRect(titleRect.right() + 1, 0, std::max(0, room), height()), Qt::AlignVCenter | Qt::AlignLeft,
                        QFontMetrics(note).elidedText(rest, Qt::ElideRight, std::max(0, room)));
@@ -218,9 +217,6 @@ public:
 
     int contentHeight() const { return rows_.isEmpty() ? 0 : rows_.last().top + rows_.last().height + 4; }
 
-    /** @brief Where the Join button goes: the lobby row's right end, before the count. */
-    QRect joinSlot() const { return QRect(width() - 8 - 40 - 8 - 72, 0, 72, kRoomHeight); }
-
 protected:
     void paintEvent(QPaintEvent*) override {
         QPainter p(this);
@@ -284,7 +280,6 @@ protected:
             p.drawPixmap(QPointF(right, top + (kRoomHeight - 16) / 2.0), synapsys::ui::iconPixmap(u"gear", 16, token("text-muted"), ratio));
             right -= 8;
         }
-        if (room.id == 0 && joinable_) right = std::min(right, joinSlot().left() - 8);
 
         // The name, its tag, and where one is.
         QFont name = font();
@@ -412,10 +407,13 @@ protected:
         const int i = rowAt(int(e->position().y()));
         pressRow_ = i;
         pressAt_ = e->position().toPoint();
+        pressOnControl_ = false;
         if (e->button() != Qt::LeftButton || i < 0) return;
 
+        // The chevron folds, the cog opens the settings; anywhere else on a room is a click into it, on release.
         const Row& row = rows_[i];
         if (row.kind == Row::Add) {
+            pressOnControl_ = true;
             emit panel_->addRoomRequested();
             return;
         }
@@ -424,9 +422,13 @@ protected:
             if (e->position().x() < 4 + 14 + 4) {
                 if (!folded_.remove(room.id)) folded_.insert(room.id);
                 layoutRows();
+                pressOnControl_ = true;
                 return;
             }
-            if (room.editable && cogRect(row).contains(e->position().toPoint())) emit panel_->roomSettingsRequested(room.id);
+            if (room.editable && cogRect(row).contains(e->position().toPoint())) {
+                pressOnControl_ = true;
+                emit panel_->roomSettingsRequested(room.id);
+            }
         }
     }
 
@@ -456,12 +458,20 @@ protected:
             hoveredRow_ = row;
             update();
         }
-        const bool clickable = row >= 0 && (rows_[row].kind == Row::Add
-            || (rows_[row].kind == Row::Room && ((rooms_[rows_[row].room].id == 0 && joinable_) || inCall_ || joinable_)));
+        const bool clickable = row >= 0 && (rows_[row].kind == Row::Add || (rows_[row].kind == Row::Room && (inCall_ || joinable_)));
         setCursor(clickable ? Qt::PointingHandCursor : Qt::ArrowCursor);
     }
 
     void mouseReleaseEvent(QMouseEvent* e) override {
+        // One click on a room joins the call there, or moves into it.
+        const int released = rowAt(int(e->position().y()));
+        if (!dragging_ && !pressOnControl_ && e->button() == Qt::LeftButton && released >= 0 && released == pressRow_
+            && rows_[released].kind == Row::Room && (inCall_ || joinable_)) {
+            const VoiceRoomView& room = rooms_[rows_[released].room];
+            pressRow_ = -1;
+            if (!(inCall_ && room.id == here_)) emit panel_->roomActivated(room.id);
+            return;
+        }
         if (dragging_) {
             dragging_ = false;
             unsetCursor();
@@ -486,17 +496,6 @@ protected:
     void resizeEvent(QResizeEvent* e) override {
         QWidget::resizeEvent(e);
         panel_->refit();
-    }
-
-    void mouseDoubleClickEvent(QMouseEvent* e) override {
-        const int i = rowAt(int(e->position().y()));
-        if (i < 0 || rows_[i].kind != Row::Room || e->position().x() < 4 + 14 + 4) return;
-        const VoiceRoomView& room = rooms_[rows_[i].room];
-        if (room.id == 0 && !inCall_) {
-            if (joinable_) emit panel_->joinRequested();
-            return;
-        }
-        if (inCall_ || joinable_) emit panel_->roomActivated(room.id);
     }
 
     void contextMenuEvent(QContextMenuEvent* e) override {
@@ -574,6 +573,7 @@ private:
     int hoveredRow_ = -1;
     int menuRow_ = -1;
     int pressRow_ = -1;
+    bool pressOnControl_ = false;  ///< The press was on the chevron, the cog or Add a room.
     QPoint pressAt_;
     bool dragging_ = false;
     int dropRow_ = -1;
@@ -605,20 +605,10 @@ VoiceRoomsPanel::VoiceRoomsPanel(QWidget* parent) : QFrame(parent) {
     scroll_->setWidget(list_);
     column->addWidget(scroll_);
 
-    join_ = new QPushButton(list_);
-    join_->setProperty("class", "secondary");
-    join_->setCursor(Qt::PointingHandCursor);
-    connect(join_, &QPushButton::clicked, this, &VoiceRoomsPanel::joinRequested);
-
-    retranslate();
-}
-
-void VoiceRoomsPanel::retranslate() {
-    join_->setText(tr("button.voiceJoin"));
 }
 
 void VoiceRoomsPanel::changeEvent(QEvent* event) {
-    if (event->type() == QEvent::LanguageChange) retranslate();
+    if (event->type() == QEvent::LanguageChange) header_->update();
     QFrame::changeEvent(event);
 }
 
@@ -628,9 +618,6 @@ void VoiceRoomsPanel::setRooms(const QVector<VoiceRoomView>& rooms, quint64 here
     for (const VoiceRoomView& r : rooms) people += int(r.people.size());
     static_cast<Header*>(header_)->setFacts(people, kbps);
     list_->setRooms(rooms, hereRoom, inCall, joinable, canAdd, movable);
-
-    join_->setVisible(joinable);
-    join_->adjustSize();
     refit();
 }
 
@@ -649,10 +636,8 @@ void VoiceRoomsPanel::setMaxListHeight(int px) {
 }
 
 void VoiceRoomsPanel::refit() {
-    if (!list_ || !scroll_ || !join_) return;
+    if (!list_ || !scroll_) return;
     scroll_->setFixedHeight(std::min(list_->contentHeight(), maxListHeight_));
-    const QRect slot = list_->joinSlot();
-    join_->move(slot.right() - join_->width() + 1, (kRoomHeight - join_->height()) / 2);
     updateGeometry();
 }
 

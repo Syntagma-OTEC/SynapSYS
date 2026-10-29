@@ -230,5 +230,5 @@ void VoiceRoomDialog::refreshState() {
 
     // Some roles with none picked would let nobody in by themselves.
     save_->setEnabled(!name_->text().simplified().isEmpty() && (!someRoles || !roles_.isEmpty()));
-    adjustSize();
+    updateGeometry();  // The overlay fits its card to the roles row coming and going.
 }

@@ -116,6 +116,7 @@ void ReadingController::openShortcuts() {
 
     synapsys::ui::OverlayOptions options;
     options.scope = synapsys::ui::Scope::App;
+    options.heading = false;  // It has its own, with the filter and a close button beside it.
     auto* sheet = new ShortcutsSheet;
     synapsys::ui::Overlay::open(sheet, page_->window(), options);
     sheet->setFocus();
