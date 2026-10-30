@@ -459,7 +459,11 @@ namespace synapsys::test {
             // drains it from the event loop, which a QtTest barely enters - so
             // the server would block in write() partway through the run and
             // stop answering, which is a very confusing way to discover this.
-            process_.setStandardOutputFile(logPath(), QIODevice::Truncate);
+            // Both appending: a descriptor that writes at its own offset would
+            // write over what the other appended, whenever its buffer is
+            // flushed (sooner on musl, whose stdio buffer is smaller).
+            QFile(logPath()).resize(0);
+            process_.setStandardOutputFile(logPath(), QIODevice::Append);
             process_.setStandardErrorFile(logPath(), QIODevice::Append);
             process_.setWorkingDirectory(workDir_.path());
             process_.setProgram(binary_);
