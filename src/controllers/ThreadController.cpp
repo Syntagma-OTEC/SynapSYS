@@ -16,7 +16,7 @@
 #include "src/ui/components/delegates/UiMessageDelegate.h"
 #include "src/ui/components/elements/DynQTextEdit/DynQTextEdit.h"
 #include "src/ui/components/elements/Markdown/MessageDocument.h"
-#include "src/ui/components/elements/Threads/ThreadListPopup.h"
+#include "src/ui/components/elements/Threads/ThreadListPanel.h"
 #include "src/ui/components/elements/Threads/ThreadPanel.h"
 #include "src/ui/components/models/ChannelTreeRoles.h"
 #include "src/ui/components/models/UiMessageModel.h"
@@ -75,6 +75,7 @@ ThreadController::ThreadController(ChatPage* page, UiController* uiController, M
     Q_ASSERT(page_ && uiController_ && messageController_ && socketManager_ && session_ && channelController_ && prompts_);
 
     panel_ = page_->threadPanel();
+    list_ = page_->threadListPanel();
     model_ = new UiMessageModel(this);
 
     // Names, pictures and roles are the channel list's: the same people.
@@ -132,7 +133,7 @@ void ThreadController::connectSignals() {
             uiController_->getMessageModel()->setThreadOf(QString::number(t.starterMessageId), QString::number(t.id));
         uiController_->getMessageModel()->refreshThreadChips();
         if (t.id == open_) refreshHeader();
-        if (list_ && list_->isVisible() && listChannel_ == QString::number(t.channelId) && op == QLatin1String("created"))
+        if (page_->isThreadListShown() && listChannel_ == QString::number(t.channelId) && op == QLatin1String("created"))
             showList();
     });
     connect(messageController_, &MessageController::threadDeleted, this, [this](const QString& threadId, const QString&) {
@@ -159,7 +160,7 @@ void ThreadController::connectSignals() {
             askedById_.clear();
             lookUpUnknownThreads();
 
-            if (!list_ || !list_->isVisible() || channelId != listChannel_) return;
+            if (!page_->isThreadListShown() || channelId != listChannel_) return;
             if (listPageAsked_) send(MAGIC_THREAD_LIST, QJsonObject{ {"channelId", listChannel_}, {"offset", list_->shownCount()} });
             else if (list_->shownCount() == 0) send(MAGIC_THREAD_LIST, QJsonObject{ {"channelId", listChannel_}, {"offset", 0} });
         });
@@ -181,7 +182,7 @@ void ThreadController::connectSignals() {
 
     connect(messageController_, &MessageController::threadsListed, this,
             [this](const QString& channelId, int offset, const QVector<Thread>& threads, bool more) {
-        QVector<ThreadListPopup::Entry> entries;
+        QVector<ThreadListPanel::Entry> entries;
         const quint64 me = static_cast<quint64>(session_->user().userId());
         for (const Thread& t : threads) {
             if (QString::number(t.channelId) != channelId || !remember(t)) continue;
@@ -198,7 +199,7 @@ void ThreadController::connectSignals() {
             return;
         }
 
-        if (!list_ || !list_->isVisible() || channelId != listChannel_) return;
+        if (!page_->isThreadListShown() || channelId != listChannel_) return;
 
         if (offset == 0) {
             list_->setThreads(entries, more, session_->canIn(channelId.toULongLong(), model::SendMessages)
@@ -333,7 +334,19 @@ void ThreadController::connectSignals() {
     connect(channelModel, &QAbstractItemModel::modelReset, this, scheduleLookup);
     connect(channelModel, &QAbstractItemModel::rowsInserted, this, scheduleLookup);
 
-    connect(page_->threadsButton(), &QToolButton::clicked, this, &ThreadController::showList);
+    connect(page_->threadsButton(), &QToolButton::clicked, this, [this] {
+        if (page_->isThreadListShown()) page_->showThreadList(false);
+        else showList();
+    });
+    connect(list_, &ThreadListPanel::closeRequested, this, [this] { page_->showThreadList(false); });
+    connect(list_, &ThreadListPanel::openRequested, this, &ThreadController::open);
+    connect(list_, &ThreadListPanel::startRequested, this, &ThreadController::startNew);
+    connect(list_, &ThreadListPanel::moreWanted, this, [this] {
+        if (listPageAsked_ || listChannel_.isEmpty()) return;
+
+        listPageAsked_ = true;
+        send(MAGIC_THREAD_LIST, QJsonObject{ {"channelId", listChannel_}, {"offset", list_->shownCount()} });
+    });
     connect(panel_, &ThreadPanel::closeRequested, this, &ThreadController::close);
     connect(panel_, &ThreadPanel::menuRequested, this, &ThreadController::showMenu);
 
@@ -377,7 +390,7 @@ void ThreadController::connectSignals() {
         page_->threadsButton()->setEnabled(inChannel && model::holdsMessages(type) && type != model::ChannelType::Forum
                                            && type != model::ChannelType::Media);
 
-        if (list_) list_->hide();
+        page_->showThreadList(false);
 
         // A thread stays open only beside its own channel.
         if (open_ != 0 && (!inChannel || channel != openParentId())) close();
@@ -862,25 +875,12 @@ void ThreadController::showList() {
     const quint64 channel = session_->currentChannelId();
     if (channel == 0 || !session_->currentDmPeerId().isEmpty() || !model::holdsMessages(session_->channelType(channel))) return;
 
-    if (!list_) {
-        list_ = new ThreadListPopup(page_->window());
-        connect(list_, &ThreadListPopup::openRequested, this, &ThreadController::open);
-        connect(list_, &ThreadListPopup::startRequested, this, &ThreadController::startNew);
-        connect(list_, &ThreadListPopup::moreWanted, this, [this] {
-            if (!list_ || listPageAsked_ || listChannel_.isEmpty()) return;
-
-            listPageAsked_ = true;
-            send(MAGIC_THREAD_LIST, QJsonObject{ {"channelId", listChannel_}, {"offset", list_->shownCount()} });
-        });
-    }
-
     listChannel_ = QString::number(channel);
     listPageAsked_ = false;
 
-    if (!list_->isVisible()) {
+    if (!page_->isThreadListShown()) {
         list_->setLoading();
-        QWidget* card = page_->controls();
-        list_->popUp(QRect(card->mapToGlobal(QPoint(0, 0)), card->size()));
+        page_->showThreadList(true);
     }
 
     send(MAGIC_THREAD_LIST, QJsonObject{ {"channelId", listChannel_}, {"offset", 0} });

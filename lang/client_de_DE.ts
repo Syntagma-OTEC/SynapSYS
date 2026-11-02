@@ -6051,6 +6051,10 @@ In deiner E-Mail-App öffnen?</translation>
             <source>label.pinsNoMatchHint</source>
             <translation>Versuche es mit anderen Wörtern.</translation>
         </message>
+        <message>
+            <source>tooltip.closePins</source>
+            <translation>Angeheftete Nachrichten schließen</translation>
+        </message>
     </context>
     <context>
         <name>ChatPage</name>
@@ -6551,7 +6555,7 @@ In deiner E-Mail-App öffnen?</translation>
         </message>
     </context>
     <context>
-        <name>ThreadListPopup</name>
+        <name>ThreadListPanel</name>
         <message>
             <source>label.threads</source>
             <translation>Threads</translation>
@@ -6579,6 +6583,10 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>label.noThreadsHint</source>
             <translation>Starte einen mit „Neuer Thread“ oder aus einer Nachricht: Klicke sie mit rechts an.</translation>
+        </message>
+        <message>
+            <source>tooltip.closeThreads</source>
+            <translation>Threads schließen</translation>
         </message>
     </context>
     <context>
@@ -14968,10 +14976,6 @@ Erreicht unter %2</translation>
             <translation>Hier hat dich in den letzten 30 Tagen nichts erwähnt.</translation>
         </message>
         <message>
-            <source>label.inboxFootnote</source>
-            <translation>Neueste zuerst, die letzten 30 Tage, aus den Kanälen, die du sehen kannst. Blockierte Personen sind immer ausgenommen, stummgeschaltete Kanäle außer bei „Alle“.</translation>
-        </message>
-        <message>
             <source>tab.saved</source>
             <translation>Gespeichert</translation>
         </message>
@@ -15193,10 +15197,6 @@ Erreicht unter %2</translation>
         <message>
             <source>label.savedEmpty</source>
             <translation>Noch nichts gespeichert. Rechtsklick auf eine Nachricht › Nachricht speichern, oder Strg+S mit dem Zeiger darüber.</translation>
-        </message>
-        <message>
-            <source>label.savedFootnote</source>
-            <translation>Bis zu 500, auf diesem Gerät gespeichert und versiegelt wie Lieblings-GIFs. Eine Kopie des Textes bleibt erhalten, sodass eine gespeicherte Direktnachricht auch dann lesbar ist, wenn ihr Verlauf weg ist. Eine Erinnerung, die fällig wurde, während die App geschlossen war, erscheint einmal beim nächsten Start.</translation>
         </message>
     </context>
     <context>

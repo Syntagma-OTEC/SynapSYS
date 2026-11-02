@@ -1530,6 +1530,8 @@ QWidget#channelBar,
 QWidget#channelPlaceholder,
 QWidget#searchPanel,
 QWidget#inboxPanel,
+QWidget#pinsPanel,
+QWidget#threadListPanel,
 QWidget#threadPanelHeader {
     background-color: @bg-panel@;
     border: 1px solid @border@;
@@ -1765,7 +1767,8 @@ QWidget#inboxPanel QLabel {
     border: none;
 }
 
-QLabel#inboxTitle {
+QLabel#inboxTitle,
+QLabel#panelTitle {
     color: @text-bright@;
     font-size: 16px;
     font-weight: 600;
@@ -1773,6 +1776,33 @@ QLabel#inboxTitle {
 
 QLabel#inboxMessage {
     color: @text-muted@;
+}
+
+/* Mentions and Saved: words over a hairline, the one shown underscored. */
+QWidget#inboxTabs {
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid @border@;
+}
+
+QPushButton#inboxTab {
+    background: transparent;
+    color: @text-muted@;
+    border: none;
+    border-bottom: 2px solid transparent;
+    border-radius: 0px;
+    min-height: 28px;
+    padding: 0px 2px;
+}
+
+QPushButton#inboxTab:hover {
+    color: @text-primary@;
+}
+
+QPushButton#inboxTab:checked {
+    color: @text-bright@;
+    border-bottom-color: @accent@;
+    font-weight: 600;
 }
 
 /* Forwarding: the places to tick, what goes, and the warning out of a direct message. */
@@ -4895,6 +4925,17 @@ QSpinBox#reflexSpin {
     border-radius: 6px;
     min-height: 26px;
     padding: 0px 6px;
+}
+
+/* In a settings card the number fields keep the editor's own look: the card's spin box rule is the more specific. */
+QFrame#settingsCard QSpinBox#reflexSpin {
+    background-color: @bg-panel@;
+    color: @text-primary@;
+    border: 1px solid @border@;
+    border-radius: 6px;
+    min-height: 26px;
+    padding: 0px 6px;
+    font-size: 13px;
 }
 
 /* Finding a reflex, at the end of the tabs: a short field with the magnifier in it. */

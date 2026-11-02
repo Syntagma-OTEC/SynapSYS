@@ -13,6 +13,7 @@
 
 class BusyOverlay;
 class QButtonGroup;
+class QComboBox;
 class QLabel;
 class QListWidget;
 class QPushButton;
@@ -105,11 +106,10 @@ private:
     QButtonGroup*   tabs_ = nullptr;
     QStackedWidget* pages_ = nullptr;
     SavedPanel*     saved_ = nullptr;
-    QButtonGroup*   chips_ = nullptr;
+    QComboBox*      filter_ = nullptr;
     QStackedWidget* stack_ = nullptr;
     QListWidget*    list_ = nullptr;
     QLabel*         message_ = nullptr;
-    QLabel*         footnote_ = nullptr;
     BusyOverlay*    spinner_ = nullptr;
 
     QVector<Item> items_;

@@ -1,6 +1,6 @@
 /**
  * @file PinsPanel.h
- * @brief The pinned messages of the open channel or conversation, in a popup under the pin button.
+ * @brief The pinned messages of the open channel or conversation, in the right-hand column.
  * @author SashexSRB
  *
  * Newest pin first, each with its author, when it was sent and a line or two
@@ -13,20 +13,21 @@
 #pragma once
 
 #include <QDateTime>
-#include <QFrame>
 #include <QString>
 #include <QVector>
+#include <QWidget>
 
 class QLabel;
 class QLineEdit;
 class QListWidget;
 class QTimer;
+class QToolButton;
 
 /**
  * @class PinsPanel
- * @brief A list of pinned messages that closes when anything else is clicked.
+ * @brief A list of pinned messages, a page of the right-hand column like the search and the inbox.
  */
-class PinsPanel : public QFrame {
+class PinsPanel : public QWidget {
     Q_OBJECT
 public:
     /**
@@ -41,8 +42,8 @@ public:
     };
 
     /**
-     * @brief Builds the panel, hidden.
-     * @param parent The window it opens over.
+     * @brief Builds the panel.
+     * @param parent The column it is a page of.
      */
     explicit PinsPanel(QWidget* parent);
 
@@ -74,12 +75,6 @@ public:
     /** @return The pins shown, in order. */
     const QVector<Entry>& pins() const { return pins_; }
 
-    /**
-     * @brief Opens under a button, its right edge to the button's.
-     * @param anchor The button's rectangle, in global coordinates.
-     */
-    void popUp(const QRect& anchor);
-
 signals:
     /**
      * @brief A pin was clicked: go to the message.
@@ -96,22 +91,22 @@ signals:
     /** @brief The list was scrolled to its end, and there is more. */
     void moreWanted();
 
+    /** @brief The cross at the top was clicked. */
+    void closeRequested();
+
     /**
      * @brief What is typed in the field changed, and the typing paused.
      * @param text The words; empty for all the pins again.
      */
     void searchChanged(const QString& text);
 
-protected:
-    /** @brief Paints the rounded card. */
-    void paintEvent(QPaintEvent* event) override;
-
 private:
-    /** @brief Fits the list to its rows, up to eight of them, and says what is empty. */
+    /** @brief Shows the count and the rows, or says what is empty. */
     void refresh();
 
     QLabel*      title_ = nullptr;
     QLabel*      count_ = nullptr;
+    QToolButton* close_ = nullptr;
     QLineEdit*   search_ = nullptr;
     QTimer*      searchPause_ = nullptr;
     QWidget*     empty_ = nullptr;      ///< What shows instead of the list: loading, or nothing pinned.

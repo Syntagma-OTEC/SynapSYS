@@ -4,11 +4,13 @@
 #include "src/utils/AppPaths.h"
 #include "src/utils/TextSanitize.h"
 
+#include <QAbstractSpinBox>
 #include <QApplication>
 #include <QFont>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QLineEdit>
 #include <QRegularExpression>
 #include <QSettings>
 #include <QTemporaryDir>
@@ -30,6 +32,9 @@ namespace {
     constexpr auto kFallBackPaletteResource = ":/style/assets/themes/fallback-palette.ini";
     constexpr auto kLightPaletteResource    = ":/style/assets/themes/light-palette.ini";
     constexpr auto kTemplateResource        = ":/style/assets/themes/template.qss";
+
+    /** @brief How far in from the left edge of a spin box its number starts, in pixels. */
+    constexpr int kSpinTextInset = 8;
 
     /** @brief The longest theme name shown in the menu. */
     constexpr qsizetype kThemeNameMax = 48;
@@ -56,7 +61,19 @@ ThemeManager::ThemeManager(QObject* parent) : QObject(parent) {}
 
 ThemeManager::~ThemeManager() = default;
 
+bool ThemeManager::eventFilter(QObject* watched, QEvent* event) {
+    if (event->type() == QEvent::Polish) {
+        if (auto* spin = qobject_cast<QAbstractSpinBox*>(watched)) {
+            if (QLineEdit* edit = spin->findChild<QLineEdit*>(QString(), Qt::FindDirectChildrenOnly)) edit->setTextMargins(kSpinTextInset, 0, 0, 0);
+        }
+    }
+
+    return QObject::eventFilter(watched, event);
+}
+
 void ThemeManager::initialize() {
+    qApp->installEventFilter(this);
+
     // A new text size resizes everything at once.
     textScale_ = DisplayPrefs::instance().textScale();
     connect(&DisplayPrefs::instance(), &DisplayPrefs::textScaleChanged, this, &ThemeManager::applyTextScale);

@@ -46,7 +46,7 @@ PinController::PinController(ChatPage* page, UiController* uiController, Message
                              DmConversationController* dmConversations, ui::IUserPrompts* prompts, QObject* parent)
     : QObject(parent), page_(page), uiController_(uiController), messageController_(messageController),
       socketManager_(socketManager), session_(session), channelController_(channelController),
-      dmMessages_(dmMessages), dmConversations_(dmConversations), prompts_(prompts)
+      dmMessages_(dmMessages), dmConversations_(dmConversations), prompts_(prompts), panel_(page->pinsPanel())
 {
     Q_ASSERT(page_ && uiController_ && messageController_ && socketManager_ && session_
              && channelController_ && dmMessages_ && dmConversations_ && prompts_);
@@ -59,13 +59,21 @@ PinController::PinController(ChatPage* page, UiController* uiController, Message
 }
 
 void PinController::connectSignals() {
-    connect(page_->pinsButton(), &QToolButton::clicked, this, &PinController::openPanel);
+    connect(page_->pinsButton(), &QToolButton::clicked, this, [this] { page_->isPinsShown() ? closePanel() : openPanel(); });
+    connect(panel_, &PinsPanel::closeRequested, this, &PinController::closePanel);
+    connect(panel_, &PinsPanel::jumpRequested, channelController_, &ChannelController::jumpToMessage);
+    connect(panel_, &PinsPanel::unpinRequested, this, [this](const QString& id) { setPinned(id, false); });
+    connect(panel_, &PinsPanel::moreWanted, this, &PinController::requestNextPage);
+    connect(panel_, &PinsPanel::searchChanged, this, [this] {
+        if (!session_->currentDmPeerId().isEmpty()) showConversationPins();
+        else requestFirstPage();
+    });
     connect(uiController_, &UiController::pinMessageRequested, this, &PinController::setPinned);
 
     // The button is for whatever is open; a change of place closes the list.
     auto placeChanged = [this] {
         page_->pinsButton()->setEnabled(!openChannel().isEmpty() || !session_->currentDmPeerId().isEmpty());
-        if (panel_) panel_->hide();
+        closePanel();
     };
     connect(session_, &session::ClientSession::currentChannelChanged, this, placeChanged);
     connect(session_, &session::ClientSession::currentDmPeerChanged, this, placeChanged);
@@ -90,7 +98,7 @@ void PinController::connectSignals() {
         uiController_->getMessageModel()->setPinned(messageId, pinned ? at.toLocalTime() : QDateTime(), by);
 
         // An open list follows, from its first page.
-        if (panel_ && panel_->isVisible()) requestFirstPage();
+        if (page_->isPinsShown()) requestFirstPage();
     });
 
     // Asked too often for the moment: the open list asks for the page it waits for, once it may.
@@ -99,7 +107,7 @@ void PinController::connectSignals() {
         if (responseMagic != MAGIC_PIN_LIST_RESPONSE) return;
 
         QTimer::singleShot(std::clamp(retryAfterSeconds, 1, 60) * 1000, this, [this, channelId] {
-            if (!panel_ || !panel_->isVisible() || channelId != listing_ || listing_ != openChannel()) return;
+            if (!page_->isPinsShown() || channelId != listing_ || listing_ != openChannel()) return;
             if (pageAsked_) {
                 pageAsked_ = false;
                 requestNextPage();
@@ -111,7 +119,7 @@ void PinController::connectSignals() {
 
     connect(messageController_, &MessageController::pinsReceived, this,
             [this](const QString& channelId, const QList<Message>& messages, bool more, int total, bool first) {
-        if (!panel_ || !panel_->isVisible() || channelId.isEmpty() || channelId != listing_ || channelId != openChannel()) return;
+        if (!page_->isPinsShown() || channelId.isEmpty() || channelId != listing_ || channelId != openChannel()) return;
 
         // While words are typed, the list is what the search found.
         if (!panel_->searchText().isEmpty()) return;
@@ -132,7 +140,7 @@ void PinController::connectSignals() {
     connect(messageController_, &MessageController::searchAnswered, this, &PinController::onSearchAnswer);
 
     connect(dmMessages_, &DmMessageController::pinsChanged, this, [this](const QString& peer) {
-        if (panel_ && panel_->isVisible() && peer == session_->currentDmPeerId()) showConversationPins();
+        if (page_->isPinsShown() && peer == session_->currentDmPeerId()) showConversationPins();
     });
 
     // A notice of a pin leads to what was pinned.
@@ -160,18 +168,7 @@ void PinController::setPinned(const QString& messageId, bool pin) {
 }
 
 void PinController::openPanel() {
-    if (!panel_) {
-        panel_ = new PinsPanel(page_->window());
-        connect(panel_, &PinsPanel::jumpRequested, channelController_, &ChannelController::jumpToMessage);
-        connect(panel_, &PinsPanel::unpinRequested, this, [this](const QString& id) { setPinned(id, false); });
-        connect(panel_, &PinsPanel::moreWanted, this, &PinController::requestNextPage);
-        connect(panel_, &PinsPanel::searchChanged, this, [this] {
-            if (!session_->currentDmPeerId().isEmpty()) showConversationPins();
-            else requestFirstPage();
-        });
-    }
-
-    const bool opening = !panel_->isVisible();
+    const bool opening = !page_->isPinsShown();
     // Opened afresh, the list is all the pins again.
     if (opening) panel_->clearSearch();
 
@@ -185,11 +182,11 @@ void PinController::openPanel() {
         return;
     }
 
-    if (opening) {
-        // Under the whole card, flush with its right edge, as it was under the old wide button.
-        QWidget* card = page_->controls();
-        panel_->popUp(QRect(card->mapToGlobal(QPoint(0, 0)), card->size()));
-    }
+    if (opening) page_->showPins(true);
+}
+
+void PinController::closePanel() {
+    page_->showPins(false);
 }
 
 void PinController::requestFirstPage() {
@@ -214,7 +211,7 @@ void PinController::requestFirstPage() {
 }
 
 void PinController::requestNextPage() {
-    if (!panel_ || listing_.isEmpty() || listing_ != openChannel() || !socketManager_->isConnected()) return;
+    if (listing_.isEmpty() || listing_ != openChannel() || !socketManager_->isConnected()) return;
     if (!panel_->searchText().isEmpty()) {
         if (!panel_->pins().isEmpty()) requestSearch(panel_->pins().last().messageId);
         return;
@@ -230,7 +227,7 @@ void PinController::requestNextPage() {
 }
 
 void PinController::requestSearch(const QString& olderThan) {
-    if (!panel_ || listing_.isEmpty() || !socketManager_->isConnected()) return;
+    if (listing_.isEmpty() || !socketManager_->isConnected()) return;
 
     const QString text = panel_->searchText().left(search::kMaxQueryChars);
     if (text.isEmpty()) return;
@@ -252,7 +249,7 @@ void PinController::requestSearch(const QString& olderThan) {
 void PinController::onSearchAnswer(const QJsonObject& answer) {
     // Only answers to this panel's latest search.
     if (answer.value("requestId").toInt() != searchRequest_ || searchRequest_ < kFirstSearchRequest) return;
-    if (!panel_ || !panel_->isVisible() || listing_ != openChannel() || panel_->searchText().isEmpty()) return;
+    if (!page_->isPinsShown() || listing_ != openChannel() || panel_->searchText().isEmpty()) return;
 
     const QString error = answer.value("error").toString();
     if (error == QLatin1String("INDEXING")) {

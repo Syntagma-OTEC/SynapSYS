@@ -6051,6 +6051,10 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
             <source>label.pinsNoMatchHint</source>
             <translation>Try other words.</translation>
         </message>
+        <message>
+            <source>tooltip.closePins</source>
+            <translation>Close the pinned messages</translation>
+        </message>
     </context>
     <context>
         <name>ChatPage</name>
@@ -6551,7 +6555,7 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         </message>
     </context>
     <context>
-        <name>ThreadListPopup</name>
+        <name>ThreadListPanel</name>
         <message>
             <source>label.threads</source>
             <translation>Threads</translation>
@@ -6579,6 +6583,10 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>label.noThreadsHint</source>
             <translation>Start one with New thread, or from a message: right-click it.</translation>
+        </message>
+        <message>
+            <source>tooltip.closeThreads</source>
+            <translation>Close the threads</translation>
         </message>
     </context>
     <context>
@@ -14968,10 +14976,6 @@ Reached at %2</translation>
             <translation>Nothing pinged you here in the last 30 days.</translation>
         </message>
         <message>
-            <source>label.inboxFootnote</source>
-            <translation>Newest first, the last 30 days, from the channels you can see. Blocked people are always left out; muted channels unless you pick All.</translation>
-        </message>
-        <message>
             <source>tab.saved</source>
             <translation>Saved</translation>
         </message>
@@ -15193,10 +15197,6 @@ Reached at %2</translation>
         <message>
             <source>label.savedEmpty</source>
             <translation>Nothing saved yet. Right-click a message › Save message, or press Ctrl+S with the pointer over it.</translation>
-        </message>
-        <message>
-            <source>label.savedFootnote</source>
-            <translation>Up to 500, kept on this device and sealed like favorite GIFs. A copy of the words is kept, so a saved direct message can be read even after its history is gone. A reminder that came due while the app was closed shows once at the next start.</translation>
         </message>
     </context>
     <context>

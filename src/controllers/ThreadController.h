@@ -31,7 +31,7 @@ class ChatPage;
 class QModelIndex;
 class QStandardItem;
 class QTimer;
-class ThreadListPopup;
+class ThreadListPanel;
 class ThreadPanel;
 class UiMessageDelegate;
 class UiMessageModel;
@@ -251,7 +251,7 @@ namespace synapsys::controller {
         bool refsScheduled_ = false;
 
         /** @brief The threads list, and the channel it lists. */
-        QPointer<ThreadListPopup> list_;
+        ThreadListPanel* list_ = nullptr;
         QString listChannel_;
         bool    listPageAsked_ = false;
 

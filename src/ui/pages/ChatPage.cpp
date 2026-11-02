@@ -10,6 +10,7 @@
 #include "src/ui/components/elements/ChannelViews/ChannelPlaceholder.h"
 #include "src/ui/components/elements/Search/SearchPanel.h"
 #include "src/ui/components/elements/Inbox/InboxPanel.h"
+#include "src/ui/components/elements/Pins/PinsPanel.h"
 #include "src/ui/components/elements/Sidebar/PanelButton.h"
 #include "src/ui/components/elements/Sidebar/SelfPanel.h"
 #include "src/ui/components/elements/Voice/VoiceConnectedPanel.h"
@@ -19,6 +20,7 @@
 #include "src/ui/components/elements/Voice/VoiceRoomsPanel.h"
 #include "src/ui/components/elements/Sidebar/ServerHeader.h"
 #include "src/ui/components/elements/Sidebar/SidebarSwitch.h"
+#include "src/ui/components/elements/Threads/ThreadListPanel.h"
 #include "src/ui/components/elements/Threads/ThreadPanel.h"
 #include "src/ui/components/elements/Docs/DocsView.h"
 #include "src/ui/components/elements/Lists/ListView.h"
@@ -257,9 +259,17 @@ void ChatPage::buildSearch() {
     inboxPanel_ = new InboxPanel(rightPages_);
     inboxPanel_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Expanding);
 
+    pinsPanel_ = new PinsPanel(rightPages_);
+    pinsPanel_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Expanding);
+
+    threadListPanel_ = new ThreadListPanel(rightPages_);
+    threadListPanel_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Expanding);
+
     rightPages_->addWidget(ui_->usrTreeView);
     rightPages_->addWidget(searchPanel_);
     rightPages_->addWidget(inboxPanel_);
+    rightPages_->addWidget(pinsPanel_);
+    rightPages_->addWidget(threadListPanel_);
     rightPages_->addWidget(threadPanel_);
     streamSide_ = new StreamSide(rightPages_);
     rightPages_->addWidget(streamSide_);
@@ -273,28 +283,51 @@ void ChatPage::showRight(QWidget* page) {
     rightPages_->setCurrentWidget(page);
 }
 
-void ChatPage::showSearch(bool shown) {
+QWidget* ChatPage::restingPage() const {
+    return threadShown_ && !threadInMiddle_ ? static_cast<QWidget*>(threadPanel_)
+         : sidePanel_ ? sidePanel_ : ui_->usrTreeView;
+}
+
+bool ChatPage::isListShown() const {
+    QWidget* current = rightPages_->currentWidget();
+    return current == searchPanel_ || current == inboxPanel_ || current == pinsPanel_ || current == threadListPanel_;
+}
+
+void ChatPage::showList(QWidget* panel, bool shown) {
     // Closing what is not up leaves what is: the inbox stays when the search is put away behind it.
-    if (!shown && !isSearchShown()) return;
-    showRight(shown ? static_cast<QWidget*>(searchPanel_)
-                    : threadShown_ && !threadInMiddle_ ? static_cast<QWidget*>(threadPanel_)
-                    : sidePanel_ ? sidePanel_ : ui_->usrTreeView);
+    if (!shown && rightPages_->currentWidget() != panel) return;
+    showRight(shown ? panel : restingPage());
 
     // Asked for: with the column folded away, it opens over the middle to show it.
     if (shown && columns_) columns_->open(synapsys::ui::ChatColumns::Side::Right);
 }
 
-void ChatPage::showInbox(bool shown) {
-    if (!shown && !isInboxShown()) return;
-    showRight(shown ? static_cast<QWidget*>(inboxPanel_)
-                    : threadShown_ && !threadInMiddle_ ? static_cast<QWidget*>(threadPanel_)
-                    : sidePanel_ ? sidePanel_ : ui_->usrTreeView);
+void ChatPage::showSearch(bool shown) {
+    showList(searchPanel_, shown);
+}
 
-    if (shown && columns_) columns_->open(synapsys::ui::ChatColumns::Side::Right);
+void ChatPage::showInbox(bool shown) {
+    showList(inboxPanel_, shown);
 }
 
 bool ChatPage::isInboxShown() const {
     return rightPages_->currentWidget() == inboxPanel_;
+}
+
+void ChatPage::showPins(bool shown) {
+    showList(pinsPanel_, shown);
+}
+
+bool ChatPage::isPinsShown() const {
+    return rightPages_->currentWidget() == pinsPanel_;
+}
+
+void ChatPage::showThreadList(bool shown) {
+    showList(threadListPanel_, shown);
+}
+
+bool ChatPage::isThreadListShown() const {
+    return rightPages_->currentWidget() == threadListPanel_;
 }
 
 void ChatPage::showThread(bool shown) {
@@ -308,9 +341,9 @@ void ChatPage::showThread(bool shown) {
         return;
     }
 
-    // Opened, it comes over the search or the inbox; closed, either stays if it is up.
+    // Opened, it comes over the search, the inbox, the pins or the threads; closed, any of them stays if it is up.
     if (shown) showRight(threadPanel_);
-    else if (!isSearchShown() && !isInboxShown()) showRight(sidePanel_ ? sidePanel_ : ui_->usrTreeView);
+    else if (!isListShown()) showRight(sidePanel_ ? sidePanel_ : ui_->usrTreeView);
 
     // Opened with the column folded away, it is shown over the middle.
     if (shown && columns_) columns_->open(synapsys::ui::ChatColumns::Side::Right);
@@ -343,8 +376,8 @@ void ChatPage::addSidePanel(QWidget* panel) {
 void ChatPage::setSidePanel(QWidget* panel) {
     if (panel == sidePanel_) return;
     sidePanel_ = panel;
-    // Under the search, the inbox and a thread beside the channel, when any is up.
-    if (!isSearchShown() && !isInboxShown() && !(threadShown_ && !threadInMiddle_))
+    // Under the search, the inbox, the pins, the threads and a thread beside the channel, when any is up.
+    if (!isListShown() && !(threadShown_ && !threadInMiddle_))
         showRight(sidePanel_ ? sidePanel_ : ui_->usrTreeView);
 }
 

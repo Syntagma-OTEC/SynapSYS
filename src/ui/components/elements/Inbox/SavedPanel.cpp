@@ -29,8 +29,8 @@
 namespace {
     QString text(const char* key) { return QCoreApplication::translate("SavedPanel", key); }
 
-    constexpr int kPad = 10;        ///< Inside a card.
-    constexpr int kGap = 8;         ///< Between cards.
+    constexpr int kPad = 10;        ///< Inside a row.
+    constexpr int kGap = 0;         ///< Over a row.
     constexpr int kMaxLines = 2;    ///< Of a message's words.
     constexpr int kButtonH = 24;
     constexpr int kButtonGap = 6;
@@ -102,7 +102,7 @@ namespace {
 
 /**
  * @class SavedCardDelegate
- * @brief A card: where and when, with its reminder; who and what they said; Jump, Remind me, Done.
+ * @brief A row: where and when, with its reminder; who and what they said; Jump, Remind me, Done.
  */
 class SavedCardDelegate : public QStyledItemDelegate {
 public:
@@ -130,13 +130,24 @@ public:
         p->save();
         p->setRenderHint(QPainter::Antialiasing, true);
 
-        // The card, its edge red while its reminder is due.
-        const QRectF card = QRectF(option.rect).adjusted(0.5, kGap + 0.5, -0.5, -0.5);
-        p->setBrush(colors.surface(QStringLiteral("bg-elevated")));
-        p->setPen(QPen(colors.color(item.due ? QStringLiteral("danger") : QStringLiteral("border")), 1));
-        p->drawRoundedRect(card, 8, 8);
+        // Lit while pointed at; otherwise a hairline under it.
+        if (hover) {
+            p->setPen(Qt::NoPen);
+            p->setBrush(colors.color(QStringLiteral("hover-surface")));
+            p->drawRoundedRect(QRectF(option.rect).adjusted(0, 1, 0, -1), 8, 8);
+        } else {
+            p->setPen(colors.color(QStringLiteral("border-subtle")));
+            p->drawLine(option.rect.left() + kPad, option.rect.bottom(), option.rect.right() - kPad, option.rect.bottom());
+        }
 
         const QRect area = option.rect.adjusted(kPad, kGap + kPad, -kPad, -kPad);
+
+        // A red dot in the gutter while its reminder is due.
+        if (item.due) {
+            p->setPen(Qt::NoPen);
+            p->setBrush(colors.color(QStringLiteral("danger")));
+            p->drawEllipse(QPointF(option.rect.left() + kPad / 2.0, area.top() + headHeight(option.font) / 2.0), 3, 3);
+        }
         const QFont small = smallOf(option.font);
         const QFontMetrics smallMetrics(small);
         const int head = headHeight(option.font);
@@ -149,7 +160,7 @@ public:
         const QRectF chip(area.right() + 1 - chipWidth, area.top() + (head - kChipH) / 2.0, chipWidth, kChipH);
         const QColor chipInk = item.due ? colors.color(QStringLiteral("danger")) : colors.color(QStringLiteral("text-muted"));
         p->setPen(Qt::NoPen);
-        p->setBrush(colors.surface(QStringLiteral("hover-surface")));
+        p->setBrush(colors.surface(QStringLiteral("bg-elevated")));
         p->drawRoundedRect(chip, kChipH / 2.0, kChipH / 2.0);
         const QPixmap clock = synapsys::ui::iconPixmap(u"timeout", kClock, chipInk, p->device()->devicePixelRatioF());
         p->drawPixmap(QRect(int(chip.left()) + 7, int(chip.top() + (kChipH - kClock) / 2.0), kClock, kClock), clock);
@@ -230,17 +241,12 @@ SavedPanel::SavedPanel(QWidget* parent) : QWidget(parent) {
     empty_ = synapsys::ui::plainLabel(new QLabel(stack_));
     empty_->setObjectName(QStringLiteral("inboxMessage"));
     empty_->setWordWrap(true);
-    empty_->setAlignment(Qt::AlignLeft | Qt::AlignTop);
-    empty_->setContentsMargins(2, 6, 2, 6);
+    empty_->setAlignment(Qt::AlignCenter);
+    empty_->setContentsMargins(16, 24, 16, 24);
 
     stack_->addWidget(list_);
     stack_->addWidget(empty_);
     column->addWidget(stack_, 1);
-
-    footnote_ = synapsys::ui::plainLabel(new QLabel(this));
-    footnote_->setObjectName(QStringLiteral("memberNote"));
-    footnote_->setWordWrap(true);
-    column->addWidget(footnote_);
 
     retranslate();
     setItems({});
@@ -301,7 +307,6 @@ bool SavedPanel::eventFilter(QObject* watched, QEvent* event) {
 
 void SavedPanel::retranslate() {
     empty_->setText(text("label.savedEmpty"));
-    footnote_->setText(text("label.savedFootnote"));
     list_->viewport()->update();
 }
 

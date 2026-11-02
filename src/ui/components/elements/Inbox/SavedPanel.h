@@ -64,6 +64,5 @@ private:
     QStackedWidget* stack_ = nullptr;
     QListWidget*    list_ = nullptr;
     QLabel*         empty_ = nullptr;
-    QLabel*         footnote_ = nullptr;
     QVector<Item>   items_;
 };

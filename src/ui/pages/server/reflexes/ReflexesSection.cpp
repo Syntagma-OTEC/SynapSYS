@@ -86,12 +86,8 @@ ReflexesSection::ReflexesSection(QStandardItemModel* channels, synapsys::session
     bv->setContentsMargins(0, 0, 0, 0);
     bv->setSpacing(10);
 
-    // The two things done from here, over the tabs, at the column's right end. What reflexes
+    // The two things done from here, in the tabs' row, left of the search. What reflexes
     // are is the page's intro line, under its title, as on every other page (introText()).
-    auto* top = new QHBoxLayout;
-    top->setSpacing(12);
-    top->addStretch(1);
-
     auto* actions = new QWidget(browse_);
     actions->setObjectName(QStringLiteral("reflexTopActions"));
     auto* actionRow = new QHBoxLayout(actions);
@@ -140,8 +136,6 @@ ReflexesSection::ReflexesSection(QStandardItemModel* channels, synapsys::session
         synapsys::ui::Overlay::open(dialog, this);
     });
     actionRow->addWidget(create);
-    top->addWidget(actions);
-    bv->addLayout(top);
 
     pausedBanner_ = new QLabel(rx::text("label.pausedAllBanner"), browse_);
     pausedBanner_->setObjectName(QStringLiteral("reflexPausedBanner"));
@@ -171,8 +165,9 @@ ReflexesSection::ReflexesSection(QStandardItemModel* channels, synapsys::session
     tabButtons_[0]->setChecked(true);
     tabButtons_[2]->setText(rx::text("tab.history"));
     tabRow->addStretch(1);
+    tabRow->addWidget(actions, 0, Qt::AlignVCenter);
 
-    // Finding a reflex, at the tabs' far end; it searches the Reflexes tab, so it shows with it.
+    // Finding a reflex, at the row's far end; it searches the Reflexes tab, so it shows with it.
     search_ = new QLineEdit(browse_);
     search_->setObjectName(QStringLiteral("reflexSearch"));
     search_->setPlaceholderText(rx::text("placeholder.findReflex"));

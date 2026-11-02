@@ -28,6 +28,8 @@ class QFrame;
 class QHBoxLayout;
 class SearchPanel;
 class InboxPanel;
+class PinsPanel;
+class ThreadListPanel;
 class PanelButton;
 class QStackedWidget;
 class QToolButton;
@@ -188,6 +190,15 @@ public:
     /** @return The control over the members list that opens the pinned messages. */
     QToolButton* pinsButton() const { return pinsButton_; }
 
+    /** @return The pinned messages, in the members list's place while they are open. */
+    PinsPanel* pinsPanel() const { return pinsPanel_; }
+
+    /** @brief Shows the pinned messages where the members list is, or what was there again. */
+    void showPins(bool shown);
+
+    /** @return Whether the pinned messages are shown instead of the members list. */
+    bool isPinsShown() const;
+
     /** @return The control over the members list that opens the search. */
     QToolButton* searchButton() const { return searchButton_; }
 
@@ -214,6 +225,15 @@ public:
 
     /** @return The control over the members list that lists the open channel's threads. */
     QToolButton* threadsButton() const { return threadsButton_; }
+
+    /** @return The channel's threads, in the members list's place while they are open. */
+    ThreadListPanel* threadListPanel() const { return threadListPanel_; }
+
+    /** @brief Shows the channel's threads where the members list is, or what was there again. */
+    void showThreadList(bool shown);
+
+    /** @return Whether the list of threads is shown instead of the members list. */
+    bool isThreadListShown() const;
 
     /** @return The open thread, in the members list's place while it is open. */
     ThreadPanel* threadPanel() const { return threadPanel_; }
@@ -266,6 +286,15 @@ private:
     /** @brief Shows a page of the right-hand column, the column as wide as that page wants. */
     void showRight(QWidget* page);
 
+    /** @brief Shows the search, the inbox, the pins or the threads, or what they came over again. */
+    void showList(QWidget* panel, bool shown);
+
+    /** @return Whether the search, the inbox, the pins or the threads are shown. */
+    bool isListShown() const;
+
+    /** @return What the right-hand column shows when none of those is up. */
+    QWidget* restingPage() const;
+
     /** @brief Puts the bar naming what is open over the middle, and the middle's kinds on pages under it. */
     void buildMiddle();
 
@@ -309,6 +338,8 @@ private:
     SearchPanel*    searchPanel_   = nullptr;
     PanelButton*    inboxButton_   = nullptr;
     InboxPanel*     inboxPanel_    = nullptr;
+    PinsPanel*      pinsPanel_     = nullptr;
+    ThreadListPanel* threadListPanel_ = nullptr;
     ThreadPanel*    threadPanel_   = nullptr;
     bool            threadShown_   = false;
     bool            threadInMiddle_ = false;
