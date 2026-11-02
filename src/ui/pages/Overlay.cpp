@@ -1,14 +1,17 @@
 #include "Overlay.h"
 
+#include <QAbstractButton>
 #include <QAction>
 #include <QApplication>
 #include <QColorDialog>
 #include <QDialog>
+#include <QDialogButtonBox>
 #include <QFileDialog>
 #include <QMessageBox>
 #include <QEvent>
 #include <QFrame>
 #include <QGridLayout>
+#include <QIcon>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLayout>
@@ -39,6 +42,13 @@ namespace {
     /** @brief Space between the card's edge and its content, and the stylesheet's border round it. */
     constexpr int kCardPadding = 8;
     constexpr int kCardBorder = 1;
+
+    /** @brief How far in the heading starts over content without a layout of its own. */
+    constexpr int kTitleInset = 10;
+
+    /** @brief Space above the heading, from the card's edge, and between it and the content. */
+    constexpr int kTitleAbove = 12;
+    constexpr int kTitleBelow = 6;
 
     /** @brief How dark the dimming is, out of 255. */
     constexpr int kDimAlpha = 150;
@@ -278,6 +288,17 @@ Overlay::Overlay(QWidget* window, QWidget* content, const OverlayOptions& option
     initialFocus_ = content->focusWidget();
     // A dialog stops being a window here; everything QDialog does besides stays.
     content->setParent(card_, Qt::Widget);
+
+    // Words alone on a dialog's standard buttons, as on every other button here:
+    // the platform's theme can hand them icons whatever the style says.
+    for (QDialogButtonBox* box : content->findChildren<QDialogButtonBox*>())
+        for (QAbstractButton* button : box->buttons()) button->setIcon(QIcon());
+
+    // The heading starts where the content does: at its layout's own left margin.
+    const int inset = content->layout() ? content->layout()->contentsMargins().left() : kTitleInset;
+    title_->setContentsMargins(inset, kTitleAbove, inset, kTitleBelow);
+    title_->setIndent(0);
+    title_->setMargin(0);
 
     // In a scroll area, which shows nothing of its own until the content is larger than the window allows.
     contentMinimum_ = content->minimumSize();

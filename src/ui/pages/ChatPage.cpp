@@ -10,10 +10,17 @@
 #include "src/ui/components/elements/ChannelViews/ChannelPlaceholder.h"
 #include "src/ui/components/elements/Search/SearchPanel.h"
 #include "src/ui/components/elements/Inbox/InboxPanel.h"
+#include "src/ui/components/elements/Pins/PinsPanel.h"
 #include "src/ui/components/elements/Sidebar/PanelButton.h"
 #include "src/ui/components/elements/Sidebar/SelfPanel.h"
+#include "src/ui/components/elements/Voice/VoiceConnectedPanel.h"
+#include "src/ui/components/elements/Voice/DmCallPanel.h"
+#include "src/ui/components/elements/Voice/StreamPanel.h"
+#include "src/ui/components/elements/Voice/StreamSide.h"
+#include "src/ui/components/elements/Voice/VoiceRoomsPanel.h"
 #include "src/ui/components/elements/Sidebar/ServerHeader.h"
 #include "src/ui/components/elements/Sidebar/SidebarSwitch.h"
+#include "src/ui/components/elements/Threads/ThreadListPanel.h"
 #include "src/ui/components/elements/Threads/ThreadPanel.h"
 #include "src/ui/components/elements/Docs/DocsView.h"
 #include "src/ui/components/elements/Lists/ListView.h"
@@ -60,6 +67,18 @@ void ChatPage::buildMiddle() {
     auto* messages = new QVBoxLayout(messagesPage_);
     messages->setContentsMargins(0, 0, 0, 0);
     messages->setSpacing(middle->spacing());
+    // A voice channel's rooms come first, over its chat.
+    voiceRooms_ = new VoiceRoomsPanel(messagesPage_);
+    voiceRooms_->hide();
+    messages->addWidget(voiceRooms_);
+    // A streaming channel's streams likewise, taking most of the height.
+    streamPanel_ = new StreamPanel(messagesPage_);
+    streamPanel_->hide();
+    messages->addWidget(streamPanel_, 3);
+    // A DM call over its conversation: the faces at their height, pictures taking most of it.
+    dmCallPanel_ = new DmCallPanel(messagesPage_);
+    dmCallPanel_->hide();
+    messages->addWidget(dmCallPanel_, 3);
     for (QWidget* w : std::initializer_list<QWidget*>{ ui_->listMessages, ui_->lblTypingIndicator, ui_->inputMessage }) {
         middle->removeWidget(w);
         messages->addWidget(w, w == ui_->listMessages ? 1 : 0);
@@ -106,9 +125,35 @@ void ChatPage::showMessages() {
     if (columns_ && columns_->isOpen(synapsys::ui::ChatColumns::Side::Left)) columns_->close();
 
     // A conversation, or nothing open: the composer is there again, or its notice.
+    showMessagesPage();
+    setChatBeside(false);
+}
+
+void ChatPage::showMessagesPage() {
     composerWanted_ = true;
     refreshComposer();
+    voiceRooms_->hide();
+    streamPanel_->hide();
     middlePages_->setCurrentWidget(messagesPage_);
+}
+
+void ChatPage::setChatBeside(bool beside) {
+    if (beside == chatBeside_) return;
+    chatBeside_ = beside;
+
+    // In the same order either way; the messages take the height.
+    auto* from = static_cast<QBoxLayout*>(beside ? messagesPage_->layout() : streamSide_->chatHost()->layout());
+    auto* to = static_cast<QBoxLayout*>(beside ? streamSide_->chatHost()->layout() : messagesPage_->layout());
+    for (QWidget* w : std::initializer_list<QWidget*>{ ui_->listMessages, ui_->lblTypingIndicator, ui_->inputMessage,
+                                                       composerNotice_, commandForm_ }) {
+        const bool shown = !w->isHidden();
+        from->removeWidget(w);
+        to->addWidget(w, w == ui_->listMessages ? 1 : 0);
+        w->setVisible(shown);
+    }
+
+    if (beside) setSidePanel(streamSide_);
+    else if (sidePanel_ == streamSide_) setSidePanel(nullptr);
 }
 
 void ChatPage::setComposerNotice(synapsys::ui::ModerationTone tone, const QString& text, const QString& action) {
@@ -140,6 +185,9 @@ void ChatPage::showChannelView(synapsys::model::ChannelType type) {
     // Picked from the folded channels, as a conversation is in showMessages().
     if (columns_ && columns_->isOpen(synapsys::ui::ChatColumns::Side::Left)) columns_->close();
 
+    // A streaming channel keeps its chat beside the streams; nothing else does.
+    if (type != ChannelType::Streaming) setChatBeside(false);
+
     // An announcements channel is read here and written in from "New post": no composer.
     // A forum lists its posts; one opened shows its replies there instead.
     if (type == ChannelType::Forum) {
@@ -155,7 +203,10 @@ void ChatPage::showChannelView(synapsys::model::ChannelType type) {
     }
 
     if (synapsys::model::holdsMessages(type)) {
-        showMessages();
+        showMessagesPage();
+        voiceRooms_->setVisible(type == ChannelType::Voice);
+        streamPanel_->setVisible(type == ChannelType::Streaming);
+        setChatBeside(type == ChannelType::Streaming);
         if (type == ChannelType::Announcements) {
             composerWanted_ = false;
             refreshComposer();
@@ -208,10 +259,20 @@ void ChatPage::buildSearch() {
     inboxPanel_ = new InboxPanel(rightPages_);
     inboxPanel_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Expanding);
 
+    pinsPanel_ = new PinsPanel(rightPages_);
+    pinsPanel_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Expanding);
+
+    threadListPanel_ = new ThreadListPanel(rightPages_);
+    threadListPanel_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Expanding);
+
     rightPages_->addWidget(ui_->usrTreeView);
     rightPages_->addWidget(searchPanel_);
     rightPages_->addWidget(inboxPanel_);
+    rightPages_->addWidget(pinsPanel_);
+    rightPages_->addWidget(threadListPanel_);
     rightPages_->addWidget(threadPanel_);
+    streamSide_ = new StreamSide(rightPages_);
+    rightPages_->addWidget(streamSide_);
     rightColumn_->column()->addWidget(rightPages_, 1);
 }
 
@@ -222,28 +283,51 @@ void ChatPage::showRight(QWidget* page) {
     rightPages_->setCurrentWidget(page);
 }
 
-void ChatPage::showSearch(bool shown) {
+QWidget* ChatPage::restingPage() const {
+    return threadShown_ && !threadInMiddle_ ? static_cast<QWidget*>(threadPanel_)
+         : sidePanel_ ? sidePanel_ : ui_->usrTreeView;
+}
+
+bool ChatPage::isListShown() const {
+    QWidget* current = rightPages_->currentWidget();
+    return current == searchPanel_ || current == inboxPanel_ || current == pinsPanel_ || current == threadListPanel_;
+}
+
+void ChatPage::showList(QWidget* panel, bool shown) {
     // Closing what is not up leaves what is: the inbox stays when the search is put away behind it.
-    if (!shown && !isSearchShown()) return;
-    showRight(shown ? static_cast<QWidget*>(searchPanel_)
-                    : threadShown_ && !threadInMiddle_ ? static_cast<QWidget*>(threadPanel_)
-                    : sidePanel_ ? sidePanel_ : ui_->usrTreeView);
+    if (!shown && rightPages_->currentWidget() != panel) return;
+    showRight(shown ? panel : restingPage());
 
     // Asked for: with the column folded away, it opens over the middle to show it.
     if (shown && columns_) columns_->open(synapsys::ui::ChatColumns::Side::Right);
 }
 
-void ChatPage::showInbox(bool shown) {
-    if (!shown && !isInboxShown()) return;
-    showRight(shown ? static_cast<QWidget*>(inboxPanel_)
-                    : threadShown_ && !threadInMiddle_ ? static_cast<QWidget*>(threadPanel_)
-                    : sidePanel_ ? sidePanel_ : ui_->usrTreeView);
+void ChatPage::showSearch(bool shown) {
+    showList(searchPanel_, shown);
+}
 
-    if (shown && columns_) columns_->open(synapsys::ui::ChatColumns::Side::Right);
+void ChatPage::showInbox(bool shown) {
+    showList(inboxPanel_, shown);
 }
 
 bool ChatPage::isInboxShown() const {
     return rightPages_->currentWidget() == inboxPanel_;
+}
+
+void ChatPage::showPins(bool shown) {
+    showList(pinsPanel_, shown);
+}
+
+bool ChatPage::isPinsShown() const {
+    return rightPages_->currentWidget() == pinsPanel_;
+}
+
+void ChatPage::showThreadList(bool shown) {
+    showList(threadListPanel_, shown);
+}
+
+bool ChatPage::isThreadListShown() const {
+    return rightPages_->currentWidget() == threadListPanel_;
 }
 
 void ChatPage::showThread(bool shown) {
@@ -257,9 +341,9 @@ void ChatPage::showThread(bool shown) {
         return;
     }
 
-    // Opened, it comes over the search or the inbox; closed, either stays if it is up.
+    // Opened, it comes over the search, the inbox, the pins or the threads; closed, any of them stays if it is up.
     if (shown) showRight(threadPanel_);
-    else if (!isSearchShown() && !isInboxShown()) showRight(sidePanel_ ? sidePanel_ : ui_->usrTreeView);
+    else if (!isListShown()) showRight(sidePanel_ ? sidePanel_ : ui_->usrTreeView);
 
     // Opened with the column folded away, it is shown over the middle.
     if (shown && columns_) columns_->open(synapsys::ui::ChatColumns::Side::Right);
@@ -292,8 +376,8 @@ void ChatPage::addSidePanel(QWidget* panel) {
 void ChatPage::setSidePanel(QWidget* panel) {
     if (panel == sidePanel_) return;
     sidePanel_ = panel;
-    // Under the search, the inbox and a thread beside the channel, when any is up.
-    if (!isSearchShown() && !isInboxShown() && !(threadShown_ && !threadInMiddle_))
+    // Under the search, the inbox, the pins, the threads and a thread beside the channel, when any is up.
+    if (!isListShown() && !(threadShown_ && !threadInMiddle_))
         showRight(sidePanel_ ? sidePanel_ : ui_->usrTreeView);
 }
 
@@ -384,9 +468,11 @@ void ChatPage::buildSidebar() {
     sidebarPages_->addWidget(ui_->dmConversationsView);
 
     selfPanel_ = new SelfPanel(this);
+    voiceConnected_ = new VoiceConnectedPanel(this);
+    voiceConnected_->hide();
 
     // As wide as the column, which has the width; none of them asks for one of its own.
-    for (QWidget* w : std::initializer_list<QWidget*>{ serverHeader_, sidebarSwitch_, sidebarPages_, selfPanel_, channelsPage_,
+    for (QWidget* w : std::initializer_list<QWidget*>{ serverHeader_, sidebarSwitch_, sidebarPages_, voiceConnected_, selfPanel_, channelsPage_,
                                                        favouritesTree_, ui_->channelTree, ui_->dmConversationsView }) {
         w->setMaximumWidth(QWIDGETSIZE_MAX);
         w->setSizePolicy(QSizePolicy::Ignored, w->sizePolicy().verticalPolicy());
@@ -398,6 +484,7 @@ void ChatPage::buildSidebar() {
     column->addWidget(serverHeader_);
     column->addWidget(sidebarSwitch_);
     column->addWidget(sidebarPages_, 1);
+    column->addWidget(voiceConnected_);
     column->addWidget(selfPanel_);
 
     connect(sidebarSwitch_, &SidebarSwitch::pageChanged, this, [this](SidebarSwitch::Page page) {

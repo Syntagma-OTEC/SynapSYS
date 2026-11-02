@@ -168,6 +168,23 @@ namespace synapsys::network {
         void releaseMailboxFrame(quint64 token);
 
         /**
+         * @brief Says whether the DM identity is open, which decides if mailbox frames count as handled.
+         *
+         * Without it a message, request or control frame is a no-op, and
+         * acknowledging it would have the server delete what was never
+         * read. Cleared with the connection.
+         *
+         * @param open true once the identity is installed.
+         */
+        void setDmIdentityOpen(bool open) { dmIdentityOpen_ = open; }
+
+        /**
+         * @brief Shortens how long a connected server may stay silent before the sign-in is through.
+         * @param milliseconds The new wait; for tests, which cannot sit out the real one.
+         */
+        void setSetupSilenceMs(int milliseconds) { setupTimer_->setInterval(milliseconds); }
+
+        /**
          * @brief Encrypts a body and writes it as one frame.
          * @param magic The protocol identifier for the frame.
          * @param plainBody The body to encrypt.
@@ -892,6 +909,9 @@ namespace synapsys::network {
          */
         void connectionFailed(const QString& detail);
 
+        /** @brief The server went quiet during setup: ends the attempt like an unreachable one. */
+        void onSetupSilent();
+
         /** @brief Called when a login succeeds; starts, or completes, a retry cycle. */
         void onLoginSucceeded();
 
@@ -964,6 +984,14 @@ namespace synapsys::network {
          * Alone, an endpoint has the system's own time, as it always had.
          */
         static constexpr int kEndpointConnectTimeoutMs = 8000;
+
+        /**
+         * @brief How long a connected server may stay silent before the sign-in is through.
+         *
+         * Long enough for the server's own password hashing; counted again
+         * from every read, and not while the user is asked about a new server.
+         */
+        static constexpr int kSetupSilenceMs = 30000;
 
         /** @brief Account being recovered, held until the handshake completes. */
         QString pendingBackupAccountId;
@@ -1144,6 +1172,9 @@ namespace synapsys::network {
         /** @brief Gives up on an endpoint that does not answer, when another waits. */
         QTimer* endpointTimer_ = nullptr;
 
+        /** @brief Gives up on a connected server that stops answering before the sign-in is through. */
+        QTimer* setupTimer_ = nullptr;
+
         /** @brief Session crypto for this connection, null when there is none. */
         SecureLayer* secureLayer = nullptr;
 
@@ -1233,6 +1264,12 @@ namespace synapsys::network {
         void resetMailboxAck();
 
         MailboxAck mailboxAck_[2];
+
+        /** @brief The DM identity is installed on this connection; see setDmIdentityOpen(). */
+        bool dmIdentityOpen_ = false;
+
+        /** @brief A mailbox frame came with no identity: nothing more is acknowledged on this connection. */
+        bool mailboxAckBlocked_ = false;
         MailboxMark currentMailbox_;
         bool mailboxAckInFlight_ = false;
         QElapsedTimer mailboxAckSince_;

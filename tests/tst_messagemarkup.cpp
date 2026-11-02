@@ -419,6 +419,21 @@ private slots:
         QCOMPARE(MessageMarkup::body(shortKey), shortKey);
     }
 
+    void aCraftedMessageCarriesNoMoreThanTheComposerAllows() {
+        const QString key(43, QLatin1Char('A'));
+        QString images, files;
+        for (int i = 0; i < 700; ++i) {
+            images += QStringLiteral("<img:%1:%2:png:10x20:300:x.png>").arg(QString::number(i, 16).rightJustified(32, QLatin1Char('0')), key);
+            files += QStringLiteral("<file:%1:%2:300:x.bin>").arg(QString::number(i, 16).rightJustified(32, QLatin1Char('0')), key);
+        }
+
+        QCOMPARE(MessageMarkup::attachments(images + files + QStringLiteral("hi")).size(), MessageMarkup::kMaxPerMessage);
+        QCOMPARE(MessageMarkup::files(images + files + QStringLiteral("hi")).size(), MessageMarkup::kMaxPerMessage);
+
+        // All the tokens are still the markup, not the words.
+        QCOMPARE(MessageMarkup::body(images + files + QStringLiteral("hi")), QStringLiteral("hi"));
+    }
+
     void onlyWellFormedLeadingImagesCount() {
         const QString key(43, QLatin1Char('A'));
         const QString good = QStringLiteral("<img:0123456789abcdef0123456789abcdef:%1:png:10x20:300:x.png>").arg(key);

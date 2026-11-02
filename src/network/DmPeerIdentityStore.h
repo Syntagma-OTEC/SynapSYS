@@ -25,6 +25,7 @@
 #pragma once
 
 #include <QByteArray>
+#include <QSet>
 #include <QString>
 #include <QtGlobal>
 
@@ -171,6 +172,28 @@ namespace synapsys::network {
                                     const QByteArray& ownSignPublicKey,
                                     const QByteArray& peerDhPublicKey,
                                     const QByteArray& peerSignPublicKey);
+
+        /**
+         * @brief Which peers are pinned and verified, from one read of the file.
+         *
+         * For a list that shows every conversation's badge at once, instead of
+         * opening and decrypting the whole file again for each.
+         *
+         * @param ownAccountId The local account.
+         * @param masterKey The local account's master key.
+         * @return The ids of the peers whose safety number was confirmed.
+         */
+        static QSet<QString> verifiedPeers(const QString& ownAccountId, const QByteArray& masterKey);
+
+        /**
+         * @brief Whether a pinned-peers file that no longer opened was set aside since the last call.
+         *
+         * Every peer then looks like a first contact again, and the user is
+         * told so once, by the caller.
+         *
+         * @return true once per damaged file found.
+         */
+        static bool takeDamaged();
 
     private:
         /**

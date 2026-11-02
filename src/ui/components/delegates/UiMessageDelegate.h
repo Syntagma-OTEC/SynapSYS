@@ -446,6 +446,9 @@ public:
      * @brief The notice of a pin was clicked.
      * @param messageId The message it says was pinned.
      */
+    /** @brief A missed DM call's line was clicked: call back. */
+    void callBackRequested();
+
     void noticeClicked(const QString& messageId);
 
     /**

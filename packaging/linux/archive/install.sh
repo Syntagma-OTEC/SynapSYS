@@ -41,6 +41,16 @@ echo "Installing SynapSYS Client to $PREFIX..."
 
 put "bin/$NAME" "$PREFIX/bin/$NAME" 755
 
+# The call engine's libraries, the app's own: found through the binary's
+# RUNPATH ($ORIGIN/../lib/$NAME), never on the system's library path.
+# Replaced, not merged, as the files below.
+if [ -d "lib/$NAME" ]; then
+    rm -rf "$PREFIX/lib/$NAME"
+    mkdir -p "$PREFIX/lib/$NAME"
+    cp -R "lib/$NAME/." "$PREFIX/lib/$NAME/"
+    chmod -R u=rwX,go=rX "$PREFIX/lib/$NAME"
+fi
+
 # Translations, licences and assets, which the binary finds relative to
 # itself. Replaced, not merged, so nothing an older version shipped lingers.
 # Copied rather than archived, so the files belong to whoever installs them

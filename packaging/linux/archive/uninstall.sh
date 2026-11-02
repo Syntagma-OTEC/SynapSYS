@@ -25,6 +25,7 @@ fi
 echo "Removing SynapSYS Client from $PREFIX..."
 
 rm -f "$PREFIX/bin/$NAME"
+rm -rf "$PREFIX/lib/$NAME"
 rm -rf "$PREFIX/share/$NAME"
 rm -f "$PREFIX/share/applications/synapsys.desktop"
 rm -f "$PREFIX"/share/icons/hicolor/*/apps/synapsys.png

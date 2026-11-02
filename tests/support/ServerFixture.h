@@ -253,8 +253,8 @@ namespace synapsys::test {
                 env_.insert(line.left(eq).trimmed(), line.mid(eq + 1));
             }
 
-            if (env_.value("USR_DB_USER").isEmpty() || env_.value("SERVER_IDENTITY_SEED_B64").isEmpty()) {
-                *why = QStringLiteral("%1 has no database user or identity seed; the server could not start from it either")
+            if (env_.value("USR_DB_USER").isEmpty()) {
+                *why = QStringLiteral("%1 has no database user; the server could not start from it either")
                            .arg(envPath);
                 return false;
             }
@@ -459,7 +459,11 @@ namespace synapsys::test {
             // drains it from the event loop, which a QtTest barely enters - so
             // the server would block in write() partway through the run and
             // stop answering, which is a very confusing way to discover this.
-            process_.setStandardOutputFile(logPath(), QIODevice::Truncate);
+            // Both appending: a descriptor that writes at its own offset would
+            // write over what the other appended, whenever its buffer is
+            // flushed (sooner on musl, whose stdio buffer is smaller).
+            QFile(logPath()).resize(0);
+            process_.setStandardOutputFile(logPath(), QIODevice::Append);
             process_.setStandardErrorFile(logPath(), QIODevice::Append);
             process_.setWorkingDirectory(workDir_.path());
             process_.setProgram(binary_);

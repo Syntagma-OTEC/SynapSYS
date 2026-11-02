@@ -6,6 +6,7 @@
 #include "src/utils/MessageMarkup.h"
 #include "src/model/Expressions.h"
 
+#include <algorithm>
 #include <QAbstractTextDocumentLayout>
 #include "src/ui/components/elements/EmojiPicker/EmojiFont.h"
 #include <QFontInfo>
@@ -805,11 +806,16 @@ namespace {
         return QFontInfo(style.font).pixelSize() * kMathScale;
     }
 
+    // Most formulas one message sets: each is a parse and a layout, and a message
+    // of nothing else would make every build of its row a stall. The first ones
+    // count; the rest stay as the code they were written as.
+    constexpr int kMaxFormulas = 64;
+
     // ```math blocks, as GitHub writes display math: a run of code blocks in
     // that language becomes one formula of its own, set at the left edge like
     // the rest of the message, if it renders; if it does not, it stays the
-    // code it was written as.
-    void renderMathBlocks(QTextDocument* doc, const Style& style) {
+    // code it was written as. Each one tried takes one of @p budget.
+    void renderMathBlocks(QTextDocument* doc, const Style& style, int& budget) {
         struct Run { int first, last; };
         QVector<Run> runs;
         for (QTextBlock b = doc->begin(); b.isValid(); b = b.next()) {
@@ -821,8 +827,12 @@ namespace {
             else runs.append({ b.blockNumber(), b.blockNumber() });
         }
 
+        // The first of them are the ones tried.
+        const int tried = std::min<int>(runs.size(), std::max(budget, 0));
+        budget -= tried;
+
         // Back to front: collapsing a run renumbers the blocks after it.
-        for (int r = runs.size() - 1; r >= 0; --r) {
+        for (int r = tried - 1; r >= 0; --r) {
             const QTextBlock first = doc->findBlockByNumber(runs[r].first);
             const QTextBlock last = doc->findBlockByNumber(runs[r].last);
             QStringList lines;
@@ -853,8 +863,8 @@ namespace {
     }
 
     // $`...`$, GitHub's inline math: code between two dollar signs. The three
-    // become one formula on the line, if it renders.
-    void renderInlineMath(QTextDocument* doc, const Style& style) {
+    // become one formula on the line, if it renders. Each one tried takes one of @p budget.
+    void renderInlineMath(QTextDocument* doc, const Style& style, int& budget) {
         struct Range { int start, end; };
         QVector<Range> ranges;
         const auto spans = fragments(doc, [](const QTextBlock& b, QTextCharFormat& cf) { return isCode(cf) && !isCodeBlock(b); });
@@ -863,10 +873,19 @@ namespace {
             else ranges.append({ sp.pos, sp.pos + sp.len });
         }
 
-        for (int i = ranges.size() - 1; i >= 0; --i) {
-            const Range r = ranges[i];
+        // Only the ones between two dollar signs on one line are formulas; the first of those are tried.
+        QVector<Range> formulas;
+        for (const Range& r : std::as_const(ranges)) {
             if (r.start < 1 || doc->characterAt(r.start - 1) != QLatin1Char('$') || doc->characterAt(r.end) != QLatin1Char('$')) continue;
             if (doc->findBlock(r.start - 1) != doc->findBlock(r.end)) continue;
+            formulas.append(r);
+        }
+        const int tried = std::min<int>(formulas.size(), std::max(budget, 0));
+        budget -= tried;
+
+        // Back to front: setting one changes the positions after it.
+        for (int i = tried - 1; i >= 0; --i) {
+            const Range r = formulas[i];
 
             QTextCursor c(doc);
             c.setPosition(r.start);
@@ -1148,8 +1167,9 @@ Built build(const QString& body, const NameForId& nameForId, bool allowEveryone,
     shrinkQuoteSeparators(built.doc.get());
 
     // Before code is measured and pilled: a formula is neither.
-    renderMathBlocks(built.doc.get(), style);
-    renderInlineMath(built.doc.get(), style);
+    int formulaBudget = kMaxFormulas;
+    renderMathBlocks(built.doc.get(), style, formulaBudget);
+    renderInlineMath(built.doc.get(), style, formulaBudget);
 
     styleMentions(built.doc.get(), nameForId, allowEveryone, style, nameForChannel, roles);
 
@@ -1347,7 +1367,15 @@ QString plainExcerpt(const QString& text, const NameForId& nameForId, int maxCha
     SafeDocument doc;
 
     // A sticker is said by its name; the server's emoji by theirs.
-    const QString body = MessageMarkup::body(text);
+    QString body = MessageMarkup::body(text);
+
+    // A line is wanted, not the message: parsing all of a 96 KB text to keep a
+    // hundred characters of it is what a long parent made every strip pay.
+    if (const qsizetype most = qsizetype(maxChars) * 16; maxChars > 0 && body.size() > most) {
+        body.truncate(most);
+        if (body.back().isHighSurrogate()) body.chop(1);
+    }
+
     if (const auto sticker = synapsys::model::expressions::stickerTokenPattern().match(body); sticker.hasMatch()) {
         const QString said = QCoreApplication::translate("MessageDocument", "label.stickerExcerpt").arg(sticker.captured(2));
         return maxChars > 0 && said.size() > maxChars ? said.left(maxChars) + QChar(0x2026) : said;

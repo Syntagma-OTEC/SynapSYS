@@ -61,6 +61,9 @@ public slots:
     void onRemoved(const QString& id);
     void onActionFailed(const QString& error);
 
+    /** @brief The connection ended: a save on its way gets no answer, so the editor is let go again. */
+    void onConnectionEnded();
+
 signals:
     void requestList();
     void requestReflex(const QString& id);

@@ -554,8 +554,8 @@ private slots:
         QVERIFY(tmpl::Plan::fromJson(plan.toJson()));
     }
 
-    void aDifferenceOnlyInWhatItsKindIgnoresStillSyncs() {
-        // A voice channel has no messages: sending, said or not, means nothing there.
+    void aVoiceChannelsChatCountsAsATextChannelsDoes() {
+        // A voice channel keeps a chat below its rooms: sending, said or not, counts there as in text.
         const QVector<templates::SourceOverwrite> category{ { 0, 0, kView }, { 7, kView | kSend, 0 } };
         Source s;
         s.roles = { { 7, "Staff", 0 } };
@@ -563,10 +563,10 @@ private slots:
                        { 3, 0, 1, 1, "text", { { 0, 0, kView | kSend }, { 7, kView, 0 } } } };
         const tmpl::Plan plan = templates::plan(draftOf(s.json()), { tmpl::Mode::Add, true, 0 });
 
-        QVERIFY(channelNamed(plan, "talk")->synced);
-        QVERIFY(channelNamed(plan, "talk")->overwrites.isEmpty());
+        QVERIFY(!channelNamed(plan, "talk")->synced);
+        QVERIFY(!channelNamed(plan, "talk")->overwrites.isEmpty());
 
-        // In a text channel the same difference counts.
+        // And in a text channel, as ever.
         QVERIFY(!channelNamed(plan, "text")->synced);
         QCOMPARE(channelNamed(plan, "text")->overwrites.size(), 2);
     }

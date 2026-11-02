@@ -53,6 +53,7 @@ synapsys_add_test(tst_searchquery     ${CMAKE_SOURCE_DIR}/src/utils/SearchQuery.
 synapsys_add_test(tst_passwordpolicy  ${CMAKE_SOURCE_DIR}/src/utils/PasswordPolicy.cpp)
 synapsys_add_test(tst_apoptosiscode   ${CMAKE_SOURCE_DIR}/src/utils/ApoptosisCode.cpp ${CMAKE_SOURCE_DIR}/src/utils/PasswordPolicy.cpp)
 synapsys_add_test(tst_templateimport  ${CMAKE_SOURCE_DIR}/src/utils/TemplateImport.cpp)
+synapsys_add_test(tst_icsimport       ${CMAKE_SOURCE_DIR}/src/utils/IcsImport.cpp ${CMAKE_SOURCE_DIR}/src/utils/IcsExport.cpp)
 synapsys_add_test(tst_templatefetch   ${CMAKE_SOURCE_DIR}/src/network/TemplateFetcher.cpp)
 target_link_libraries(tst_templatefetch PRIVATE Qt6::Network)
 synapsys_add_test(tst_serveraddress   ${CMAKE_SOURCE_DIR}/src/network/ServerAddress.cpp
@@ -180,7 +181,10 @@ synapsys_add_test(tst_pages
         ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/DateTimeFormat.cpp
         ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.cpp ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.h
-        ${CMAKE_SOURCE_DIR}/src/ui/PopupArea.cpp ${CMAKE_SOURCE_DIR}/src/ui/PopupArea.h)
+        ${CMAKE_SOURCE_DIR}/src/ui/PopupArea.cpp ${CMAKE_SOURCE_DIR}/src/ui/PopupArea.h
+        # A voice channel's Voice tab, held until its settings are known.
+        ${CMAKE_SOURCE_DIR}/src/ui/pages/server/VoiceChannelEditor.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/VoiceChannelEditor.h
+        ${CMAKE_SOURCE_DIR}/src/ui/components/elements/ToggleSwitch/ToggleSwitch.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/elements/ToggleSwitch/ToggleSwitch.h)
 target_link_libraries(tst_pages PRIVATE Qt6::Widgets Qt6::Concurrent Qt6::Svg)
 set_tests_properties(tst_pages PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 # The built translations, for the tests that read a sentence with a name in it.
@@ -208,6 +212,7 @@ synapsys_add_test(tst_channellayout
         ${CMAKE_SOURCE_DIR}/src/ui/pages/SettingsCard.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/SettingsCard.h ${CMAKE_SOURCE_DIR}/src/theme/DisplayPrefs.cpp ${CMAKE_SOURCE_DIR}/src/theme/DisplayPrefs.h
         ${CMAKE_SOURCE_DIR}/src/ui/Icons.cpp ${CMAKE_SOURCE_DIR}/src/ui/Icons.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelsSection.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelsSection.h
+        ${CMAKE_SOURCE_DIR}/src/ui/pages/server/VoiceChannelEditor.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/VoiceChannelEditor.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/server/channelsSection.ui
         ${CMAKE_SOURCE_DIR}/src/ui/components/views/ChannelTreeView.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/views/ChannelTreeView.h
         ${CMAKE_SOURCE_DIR}/src/ui/components/delegates/ChannelItemDelegate.cpp
@@ -236,6 +241,7 @@ synapsys_add_test(tst_channelpermissions
         ${CMAKE_SOURCE_DIR}/src/ui/pages/SettingsCard.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/SettingsCard.h ${CMAKE_SOURCE_DIR}/src/theme/DisplayPrefs.cpp ${CMAKE_SOURCE_DIR}/src/theme/DisplayPrefs.h
         ${CMAKE_SOURCE_DIR}/src/ui/Icons.cpp ${CMAKE_SOURCE_DIR}/src/ui/Icons.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelsSection.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelsSection.h
+        ${CMAKE_SOURCE_DIR}/src/ui/pages/server/VoiceChannelEditor.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/VoiceChannelEditor.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/server/channelsSection.ui
         ${CMAKE_SOURCE_DIR}/src/ui/components/views/ChannelTreeView.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/views/ChannelTreeView.h
         ${CMAKE_SOURCE_DIR}/src/ui/components/delegates/ChannelItemDelegate.cpp
@@ -341,8 +347,11 @@ if(TARGET Qt6::Network AND TARGET Qt6::Sql)
     # of the application but its entry point, built as the application is.
     file(GLOB_RECURSE SYNAPSYS_CLIENT_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/*.cpp")
     list(FILTER SYNAPSYS_CLIENT_SOURCES EXCLUDE REGEX "/src/main\\.cpp$")
+    # The call engine comes as its library, as it does to the application.
+    list(FILTER SYNAPSYS_CLIENT_SOURCES EXCLUDE REGEX "/src/voice/engine/")
     # The headers too, so a class declared and moc'd in a header alone is built.
     file(GLOB_RECURSE SYNAPSYS_CLIENT_HEADERS CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/*.h")
+    list(FILTER SYNAPSYS_CLIENT_HEADERS EXCLUDE REGEX "/src/voice/engine/")
     file(GLOB_RECURSE SYNAPSYS_CLIENT_FORMS CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/*.ui")
     synapsys_add_test(tst_clientflows ${SYNAPSYS_CLIENT_SOURCES} ${SYNAPSYS_CLIENT_HEADERS}
             ${SYNAPSYS_CLIENT_FORMS} ${CMAKE_SOURCE_DIR}/resources.qrc)
@@ -353,7 +362,7 @@ if(TARGET Qt6::Network AND TARGET Qt6::Sql)
             SYNAPSYS_CLIENT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
     target_link_libraries(tst_clientflows PRIVATE
             Qt6::Gui Qt6::Network Qt6::Widgets Qt6::Svg Qt6::Concurrent
-            Qt6::Multimedia Qt6::MultimediaWidgets Qt6::Sql microtex)
+            Qt6::Multimedia Qt6::MultimediaWidgets Qt6::Sql microtex synapsys_voice_engine)
     if(TARGET Qt6::DBus)
         target_link_libraries(tst_clientflows PRIVATE Qt6::DBus)
         target_compile_definitions(tst_clientflows PRIVATE SYNAPSYS_HAVE_QTDBUS=1)
@@ -374,7 +383,7 @@ if(TARGET Qt6::Network AND TARGET Qt6::Sql)
             SYNAPSYS_CLIENT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
     target_link_libraries(tst_messagelist PRIVATE
             Qt6::Gui Qt6::Network Qt6::Widgets Qt6::Svg Qt6::Concurrent
-            Qt6::Multimedia Qt6::MultimediaWidgets Qt6::Sql microtex)
+            Qt6::Multimedia Qt6::MultimediaWidgets Qt6::Sql microtex synapsys_voice_engine)
     if(TARGET Qt6::DBus)
         target_link_libraries(tst_messagelist PRIVATE Qt6::DBus)
         target_compile_definitions(tst_messagelist PRIVATE SYNAPSYS_HAVE_QTDBUS=1)
@@ -383,6 +392,9 @@ if(TARGET Qt6::Network AND TARGET Qt6::Sql)
         target_link_libraries(tst_messagelist PRIVATE "-framework ApplicationServices")
     endif()
     set_tests_properties(tst_messagelist PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+    if(SYNAPSYS_VOICE)
+        livekit_deploy_runtime(tst_clientflows tst_messagelist)
+    endif()
 else()
     message(STATUS "Qt6 Network/Sql not found - skipping the protocol integration test")
 endif()
@@ -407,6 +419,12 @@ set_tests_properties(tst_themefile PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offsc
 synapsys_add_test(tst_secureprotocol)   # header-only
 synapsys_add_test(tst_logincredential)  # header-only
 synapsys_add_test(tst_role)             # header-only
+synapsys_add_test(tst_voicegate)        # header-only
+synapsys_add_test(tst_screencrop)       # header-only
+synapsys_add_test(tst_voicetunnel       ${CMAKE_SOURCE_DIR}/src/voice/VoiceTunnel.cpp)
+target_link_libraries(tst_voicetunnel PRIVATE Qt6::Network)
+synapsys_add_test(tst_voicesettings     ${CMAKE_SOURCE_DIR}/src/voice/VoiceSettings.cpp)
+target_link_libraries(tst_voicesettings PRIVATE Qt6::Multimedia)
 synapsys_add_test(tst_cards)            # header-only
 synapsys_add_test(tst_dmhistorymode)    # header-only
 synapsys_add_test(tst_dmcontrol)        # header-only

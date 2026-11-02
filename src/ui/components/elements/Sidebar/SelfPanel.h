@@ -17,6 +17,7 @@
 #include "src/model/Presence.h"
 
 class QToolButton;
+class PanelButton;
 
 namespace synapsys::model { class User; }
 
@@ -45,6 +46,14 @@ public:
      */
     void setPresence(synapsys::model::Presence presence);
 
+    /**
+     * @brief The microphone and headphones buttons, shown while in a call.
+     * @param inCall Whether to show them.
+     * @param muted Whether one's microphone is off.
+     * @param deafened Whether one hears nothing.
+     */
+    void setVoiceControls(bool inCall, bool muted, bool deafened);
+
     /** @return The height one line of name and one of status need, at the column's width. */
     QSize sizeHint() const override;
 
@@ -63,6 +72,8 @@ signals:
      * @param globalPos Where, for the menu to open at.
      */
     void presenceMenuRequested(const QPoint& globalPos);
+    void muteToggled();
+    void deafenToggled();
 
 protected:
     /** @brief Paints the picture, the name and the status. */
@@ -95,6 +106,9 @@ private:
 
     /** @brief Opens the user settings. */
     QToolButton* settings_ = nullptr;
+    PanelButton* mic_ = nullptr;
+    PanelButton* deafen_ = nullptr;
+    bool inCall_ = false;
 
     /** @brief The account's username, which its picture is found by. */
     QString name_;

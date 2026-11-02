@@ -141,6 +141,12 @@ namespace synapsys::controller {
         void requestValues();
         void requestValueEntries(const QString& id);
 
+        /**
+         * @brief Asks for a calendar's events to pick from, or with @p ids for the names of those picked;
+         *        eventsReceived() answers.
+         */
+        void requestEvents(quint64 calendarId, const QVector<quint64>& ids = {}, bool byIds = false);
+
         /** @brief Makes a saved value (no id) or changes its range; valueAnswered() carries @p ref in its details. */
         void saveValue(const QJsonObject& value, const QString& ref);
         void deleteValue(const QString& id);
@@ -202,6 +208,16 @@ namespace synapsys::controller {
         void runAnswered(const QString& what, const QString& error);
 
         void valuesReceived(const QJsonArray& values, int limit);
+
+        /**
+         * @brief A calendar's events came: each {id, title (plain; empty when it cannot be read), start, end, allDay, repeat, until}.
+         * @param byIds Whether they were asked for by id: @p missing then lists the ids that are gone.
+         * @param more Whether the calendar holds more than were listed.
+         */
+        void eventsReceived(quint64 calendarId, bool byIds, const QJsonArray& events, bool more, const QVector<quint64>& missing);
+
+        /** @brief The events could not be listed: @p error is the server's code. */
+        void eventsFailed(quint64 calendarId, const QString& error);
         void valueEntriesReceived(const QString& id, const QJsonArray& entries);
 
         /** @brief A saved value was made, changed, deleted or set by hand: @p error empty when it was. */

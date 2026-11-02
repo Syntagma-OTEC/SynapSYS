@@ -79,6 +79,11 @@
         <file>assets/icons/gear.svg</file>
         <file>assets/icons/gif.svg</file>
         <file>assets/icons/gift.svg</file>
+        <file>assets/icons/hangup.svg</file>
+        <file>assets/icons/whisper.svg</file>
+        <file>assets/icons/broadcast.svg</file>
+        <file>assets/icons/headphones-off.svg</file>
+        <file>assets/icons/headphones.svg</file>
         <file>assets/icons/heart.svg</file>
         <file>assets/icons/help.svg</file>
         <file>assets/icons/history.svg</file>
@@ -101,6 +106,13 @@
         <file>assets/icons/media/play.svg</file>
         <file>assets/icons/members.svg</file>
         <file>assets/icons/menu.svg</file>
+        <file>assets/icons/mic-off.svg</file>
+        <file>assets/icons/mic.svg</file>
+        <file>assets/icons/camera.svg</file>
+        <file>assets/icons/camera-off.svg</file>
+        <file>assets/icons/eye.svg</file>
+        <file>assets/icons/screen.svg</file>
+        <file>assets/icons/screen-share.svg</file>
         <file>assets/icons/more-vertical.svg</file>
         <file>assets/icons/more.svg</file>
         <file>assets/icons/move.svg</file>
@@ -108,6 +120,16 @@
         <file>assets/icons/note.svg</file>
         <file>assets/icons/open.svg</file>
         <file>assets/icons/pause.svg</file>
+        <file>assets/icons/layout-grid.svg</file>
+        <file>assets/icons/layout-focus.svg</file>
+        <file>assets/icons/quality.svg</file>
+        <file>assets/icons/stop.svg</file>
+        <file>assets/icons/phone.svg</file>
+        <file>assets/icons/sound.svg</file>
+        <file>assets/icons/sound-off.svg</file>
+        <file>assets/icons/pop-out.svg</file>
+        <file>assets/icons/theatre.svg</file>
+        <file>assets/icons/fullscreen.svg</file>
         <file>assets/icons/pin.svg</file>
         <file>assets/icons/play.svg</file>
         <file>assets/icons/plus.svg</file>
@@ -126,6 +148,7 @@
         <file>assets/icons/select.svg</file>
         <file>assets/icons/shield-alert.svg</file>
         <file>assets/icons/shield.svg</file>
+        <file>assets/icons/signal.svg</file>
         <file>assets/icons/star.svg</file>
         <file>assets/icons/tag.svg</file>
         <file>assets/icons/thread.svg</file>
@@ -140,5 +163,6 @@
     </qresource>
     <qresource prefix="/sounds">
         <file>assets/beep.mp3</file>
+        <file>assets/ringtone.mp3</file>
     </qresource>
 </RCC>

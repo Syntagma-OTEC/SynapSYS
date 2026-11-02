@@ -2,13 +2,14 @@
 
 Configurations are selected via CMake presets.
 
-| Preset                | What it does                                      | Where you run it |
-|-----------------------|---------------------------------------------------|------------------|
-| `linux-release`       | Native Linux build with the default C++ compiler  | Linux host       |
-| `linux-debug`         | Same, unoptimized, for debugging                  | Linux host       |
-| `linux-clang-release` | Native Linux build with Clang                     | Linux host       |
-| `linux-clang-debug`   | Same, unoptimized                                 | Linux host       |
-| `msys2-release`       | Native Windows build via MSYS2's MinGW toolchain  | Windows VM       |
+| Preset                 | What it does                                           | Where you run it |
+|------------------------|--------------------------------------------------------|------------------|
+| `linux-release`        | Native Linux build with the default C++ compiler       | Linux host       |
+| `linux-debug`          | Same, unoptimized, for debugging                       | Linux host       |
+| `linux-clang-release`  | Native Linux build with Clang                          | Linux host       |
+| `linux-clang-debug`    | Same, unoptimized                                      | Linux host       |
+| `windows-msvc-release` | Native Windows build with MSVC, with calls             | Windows VM       |
+| `msys2-release`        | Native Windows build with MSYS2's MinGW, without calls | Windows VM       |
 
 List them any time with `cmake --list-presets`.
 
@@ -21,6 +22,14 @@ List them any time with `cmake --list-presets`.
 - Qt 6.8 or newer: Core, Gui, Network, Widgets, Svg, Concurrent, Multimedia,
   MultimediaWidgets and LinguistTools; DBus optionally (see below)
 - libsodium
+- For voice (`SYNAPSYS_VOICE`, on by default): Rust's `cargo` (https://rustup.rs)
+  and git. The build downloads the LiveKit C++ SDK and libwebrtc, both checked
+  against known hashes, and builds the SDK's FFI library from source with
+  `cmake/livekit-ffi-cbr.patch`, so voice goes out at a constant bitrate
+  (about 3 minutes, once). `-DLIVEKIT_FFI_LIB=<file>` uses one built that way
+  elsewhere; `-DSYNAPSYS_VOICE=OFF` builds without calls. A platform or SDK
+  version with no known hash stops the configure;
+  `-DLIVEKIT_ALLOW_UNVERIFIED=ON` takes the download unchecked, with a warning.
 
 Configure stops early if Qt is older than 6.8. Debian 13, Ubuntu 25.04,
 Fedora 42, Alpine 3.22 and later, and Chimera Linux all have it. Ubuntu 24.04 LTS and Debian 12
@@ -94,6 +103,31 @@ listed above so that what you build also works.
 - **Wayland** (`qt6-wayland`, `qt6-qtwayland`) lets the client run as a native
   Wayland window. Without it, it runs through XWayland.
 
+### What is used when found at build time
+
+The client builds without these; a feature is left out when its library is
+missing.
+
+- **xcb** with its Composite and shared-memory parts (`libxcb1-dev
+  libxcb-composite0-dev libxcb-shm0-dev`, `libxcb`, `libxcb-devel`,
+  `libxcb-dev`) lists the windows on X11 by their real titles and shares a
+  window even where others cover it. Without it, Qt's own window list and
+  capture are used.
+- **PipeWire** (`libpipewire-0.3-dev`, `libpipewire`, `pipewire-devel`,
+  `pipewire-dev`) reads a shared screen's or window's sound. Without it, Go
+  live offers no sound.
+- **libva** (`libva-dev`, `libva`, `libva-devel`, `libva-dev`) and the **CUDA
+  toolkit** (found through `CUDA_HOME`, `/opt/cuda` or `/usr/local/cuda`; set
+  `LIVEKIT_CUDA_HOME` to point elsewhere) let a camera or shared screen be
+  encoded by the graphics card, as H.264: VA-API on Intel and AMD (x86_64),
+  NVENC on NVIDIA. Only their headers are needed to build; their drivers are
+  loaded when the app runs, so one package works with and without them
+  (Intel needs `intel-media-driver`, AMD Mesa's VA-API driver, NVIDIA its
+  proprietary driver). Without a usable encoder, pictures are encoded by the
+  processor, as VP8. Settings > Voice and video says which one was found.
+  An FFI library passed in `LIVEKIT_FFI_LIB` says what it was built with
+  through `LIVEKIT_FFI_VAAPI` and `LIVEKIT_FFI_NVENC`.
+
 ### Build
 
 ```bash
@@ -101,8 +135,8 @@ cmake --preset linux-release
 cmake --build --preset linux-release -j$(nproc)
 ```
 
-Run the unit tests with `./runtest.sh` (debug preset) or
-`./runtest.sh linux-release`.
+Run the unit tests with `./runtest.sh` (debug preset), or
+`./runtest.sh linux-clang-debug`. The release presets build no tests.
 
 ### With Clang
 
@@ -177,7 +211,59 @@ Both scripts are plain POSIX `sh`, so they run the same with GNU, BusyBox
 (Alpine) and BSD (Chimera) tools. On Chimera, `tar` comes from
 `libarchive-progs`.
 
-## 2. Windows, native build via MSYS2
+## 2. Windows, native build with MSVC
+
+This is the Windows build with voice, video and streaming calls: LiveKit's
+SDK for Windows is built with MSVC, so calls need the client built with it
+too. (The MSYS2 build below has everything else.)
+
+### Requirements
+
+- **Visual Studio 2022** or its Build Tools, with the "Desktop development
+  with C++" workload (MSVC v143, a Windows SDK, CMake and Ninja).
+- **Qt 6.8 or later for MSVC 2022 64-bit** (`msvc2022_64` in Qt's installer),
+  with Qt Multimedia and Qt Image Formats.
+- **libsodium**, either from vcpkg (`vcpkg install libsodium:x64-windows`;
+  `SODIUM_ROOT_DIR` is then `<vcpkg>\installed\x64-windows`) or libsodium's
+  own `libsodium-<version>-stable-msvc.zip` unpacked (`SODIUM_ROOT_DIR` is the
+  folder holding `include` and `x64`).
+- **Rust** through rustup, with its default `stable-x86_64-pc-windows-msvc`
+  toolchain, and **Git for Windows**: the LiveKit FFI library is built from
+  source, as on Linux.
+- **Long paths**: the FFI build goes deep. Keep the checkout near the root
+  (say `C:\src\SynapSYS`) and turn long paths on, in Git
+  (`git config --global core.longpaths true`) and in Windows (the
+  "Enable Win32 long paths" policy).
+
+### Build
+
+From an "x64 Native Tools Command Prompt for VS 2022", in the project
+directory:
+
+```bat
+set CMAKE_PREFIX_PATH=C:\Qt\<version>\msvc2022_64
+set SODIUM_ROOT_DIR=C:\vcpkg\installed\x64-windows
+cmake --preset windows-msvc-release
+cmake --build --preset windows-msvc-release
+cmake --build --preset windows-msvc-release --target windeployqt
+```
+
+The first build downloads LiveKit's SDK and libwebrtc (both checked against
+known hashes) and builds the FFI library with cargo, which takes a while;
+later builds reuse them. `build\windows-msvc-release\SynapSYS.exe` then runs
+in place. `cpack --preset windows-msvc-release` packs it as a zip, and as an
+installer when NSIS is on `PATH`. MSVC's runtime DLLs go into the package, so
+nothing has to be installed first.
+
+Only Debug builds are not possible: the LiveKit SDK comes in Release only,
+and MSVC cannot mix the two across a library boundary.
+
+**Not on Windows yet:** a stream's own sound (Include sound in Go live reads
+it from PipeWire, which is Linux only), and the graphics card's encoder
+(LiveKit has none for Windows): cameras and screens are encoded by the
+processor, as VP8.
+
+## 3. Windows, native build via MSYS2
 
 **Open the "MSYS2 MINGW64" shell specifically** (Start menu shortcut, or
 `mingw64.exe` in the MSYS2 install dir), not the plain "MSYS2" shell. The
@@ -228,6 +314,8 @@ no need to statically link the compiler runtime.
 
 ## Notes
 
+- MSVC builds get Control Flow Guard and the CET shadow stack in optimized
+  builds, on top of MSVC's own buffer checks, ASLR and DEP.
 - Release, RelWithDebInfo and MinSizeRel builds get stack protector, stack
   clash protection, control-flow protection (CET on x86, BTI/PAC on
   AArch64), `_FORTIFY_SOURCE=3` and standard library assertions; on Linux

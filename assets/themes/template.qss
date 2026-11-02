@@ -967,6 +967,14 @@ QLabel#menuHeading, QLabel#menuHeading:disabled {
     padding: 6px 10px 3px 10px;
 }
 
+/* A line of explanation under a menu's entries, as under Quality. */
+QLabel#menuNote {
+    background-color: transparent;
+    color: @text-faint@;
+    font-size: 11px;
+    padding: 4px 10px 4px 10px;
+}
+
 QMenu::item:selected {
     background-color: @accent@;
     color: @selected-text@;
@@ -1053,6 +1061,7 @@ QWidget#gifPicker {
 QLineEdit#emojiSearchEdit,
 QLineEdit#gifSearchEdit,
 QLineEdit#searchPanelField,
+QLineEdit#eventPickerSearch,
 QLineEdit#pinsPanelSearch {
     background-color: @bg-elevated@;
     border: 1px solid @border@;
@@ -1063,6 +1072,7 @@ QLineEdit#pinsPanelSearch {
 QLineEdit#emojiSearchEdit:focus,
 QLineEdit#gifSearchEdit:focus,
 QLineEdit#searchPanelField:focus,
+QLineEdit#eventPickerSearch:focus,
 QLineEdit#pinsPanelSearch:focus {
     border: 2px solid @accent@;
     background-color: @bg-elevated@;
@@ -1509,17 +1519,243 @@ QPushButton[class="sidebarTab"]:checked {
 }
 
 QWidget#selfPanel,
+QWidget#voiceConnected,
+QWidget#voiceRooms,
+QWidget#streamPanel,
+QWidget#dmCallPanel,
 QWidget#serverHeader,
 QWidget#sidebarSwitch,
+QWidget#streamSideTabs,
+QScrollArea#streamPeopleScroll,
 QWidget#chatControls,
 QWidget#channelBar,
 QWidget#channelPlaceholder,
 QWidget#searchPanel,
 QWidget#inboxPanel,
+QWidget#pinsPanel,
+QWidget#threadListPanel,
 QWidget#threadPanelHeader {
     background-color: @bg-panel@;
     border: 1px solid @border@;
     border-radius: 8px;
+}
+
+/* A streaming channel's panel: its pages and what is painted on them lie on it. */
+QStackedWidget#streamPages,
+QScrollArea#streamOutsideScroll,
+QScrollArea#streamOutsideScroll > QWidget > QWidget,
+QWidget#streamOutside,
+QWidget#streamInside,
+QWidget#streamCards,
+QWidget#streamGrid,
+QWidget#streamVoiceStack,
+QWidget#streamSide,
+QStackedWidget#streamSidePages,
+QScrollArea#streamPeopleScroll > QWidget > QWidget,
+QWidget#streamPeopleInner,
+QWidget#streamPeople,
+QWidget#streamChat,
+QLabel#streamExplain {
+    background: transparent;
+    border: none;
+}
+
+QLabel#streamExplain {
+    color: @text-muted@;
+    background: transparent;
+}
+
+/* The round controls under the streams (board VCStream): on is the light fill, Leave the accent. */
+QToolButton#streamControl {
+    background-color: @bg-elevated@;
+    border: none;
+    border-radius: 23px;
+}
+
+QToolButton#streamControl:hover {
+    background-color: @hover-surface@;
+}
+
+QToolButton#streamControl[on="true"] {
+    background-color: @text-bright@;
+}
+
+QToolButton#streamControl[danger="true"] {
+    background-color: @accent@;
+}
+
+QToolButton#streamControl[danger="true"]:hover {
+    background-color: @accent-hover@;
+}
+
+QToolButton#streamControl:disabled {
+    background-color: @bg-elevated@;
+}
+
+/* Pop out, theater, full screen and the settings beside the round controls: plain until pointed at. */
+QToolButton#streamExtra {
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+}
+
+QToolButton#streamExtra:hover,
+QToolButton#streamExtra[on="true"] {
+    background-color: @bg-elevated@;
+}
+
+/* A DM call over its conversation (boards DMCallVoice, DMCallVideo): the stage and the bar lie on the panel. */
+QStackedWidget#dmCallStage,
+QWidget#dmCallFaces,
+QWidget#dmCallExtras {
+    background: transparent;
+    border: none;
+}
+
+QLabel#dmCallStatus {
+    background: transparent;
+    color: @text-muted@;
+    font-size: 12px;
+}
+
+/* A conversation's Call and Video call in its bar. */
+QToolButton#channelBarCall {
+    background: transparent;
+    border: none;
+    border-radius: 8px;
+}
+
+QToolButton#channelBarCall:hover {
+    background-color: @bg-elevated@;
+}
+
+/* An incoming call (board DMCallIncoming): a card over the window's corner, round buttons. */
+QFrame#incomingCall {
+    background-color: @bg-elevated@;
+    border: 1px solid @border-hover@;
+    border-radius: 12px;
+}
+
+QFrame#incomingCall QLabel {
+    background: transparent;
+}
+
+QLabel#incomingCallName {
+    color: @text-bright@;
+    font-size: 17px;
+    font-weight: 600;
+}
+
+QLabel#incomingCallKind,
+QLabel#incomingCallCaption {
+    color: @text-muted@;
+    font-size: 13px;
+}
+
+QLabel#incomingCallCaption {
+    font-size: 11px;
+}
+
+QLabel#incomingCallNote {
+    background-color: @hover-surface@;
+    border-radius: 6px;
+    padding: 6px 10px;
+    color: @text-primary@;
+    font-size: 12px;
+}
+
+QToolButton#incomingDecline,
+QToolButton#incomingCamera,
+QToolButton#incomingAccept {
+    border: none;
+    border-radius: 26px;
+}
+
+QToolButton#incomingDecline {
+    background-color: @accent@;
+}
+
+QToolButton#incomingDecline:hover {
+    background-color: @accent-hover@;
+}
+
+QToolButton#incomingCamera {
+    background-color: @hover-surface@;
+}
+
+QToolButton#incomingAccept {
+    background-color: @status-online@;
+}
+
+/* A stream in a window of its own: nothing around the picture. */
+QWidget#streamWindow {
+    background-color: @bg-base@;
+}
+
+/* A voice channel's rooms list scrolls on the panel itself; its header lies on it too. */
+QWidget#voiceRoomsHeader,
+QWidget#voiceMeterRow,
+QWidget#voiceMenuHeader,
+QWidget#voiceMenuVolume,
+QWidget#voiceMenuVolume QLabel,
+QWidget#voiceBroadcastBanner,
+QWidget#voiceRoomRoles,
+QScrollArea#goLiveScroll,
+QScrollArea#goLiveScroll > QWidget > QWidget,
+QWidget#goLiveSources,
+QWidget#goLiveToggleRow,
+QWidget#voiceWhisperRows,
+QWidget#voiceWhisperRow,
+QWidget#voiceBitrateChips,
+QWidget#voiceChannelEditor,
+QScrollArea#voiceChannelScroll,
+QScrollArea#voiceChannelScroll > QWidget > QWidget,
+QScrollArea#voiceRoomsScroll,
+QScrollArea#voiceRoomsScroll > QWidget > QWidget {
+    background: transparent;
+    border: none;
+}
+
+/* The room form: the limit's value and the push-to-talk line as the board has them. */
+QLabel#voiceRoomLimitValue,
+QLabel#voiceRoomPttTitle {
+    color: @text-bright@;
+    font-size: 14px;
+}
+
+/* Delete room: words in the danger color, no box, at the form's foot. */
+QPushButton#voiceRoomDelete {
+    background: transparent;
+    border: none;
+    color: @danger@;
+    padding: 0 4px;
+}
+
+QPushButton#voiceRoomDelete:hover {
+    text-decoration: underline;
+}
+
+/* A whisper key's X. */
+QPushButton#voiceWhisperRemove {
+    background: transparent;
+    border: none;
+    min-width: 32px;
+    max-width: 32px;
+}
+
+QPushButton#voiceWhisperRemove:hover {
+    background-color: @hover-surface@;
+}
+
+/* Leave, in the connected panel: a quiet red square that fills on hover. */
+QToolButton#voiceLeave {
+    background-color: @chip-danger-surface@;
+    border: none;
+    border-radius: 6px;
+}
+
+QToolButton#voiceLeave:hover {
+    background-color: @chip-danger-border@;
 }
 
 /* The inbox: its cards are drawn on the panel itself, on both its pages. */
@@ -1533,7 +1769,8 @@ QWidget#inboxPanel QLabel {
     border: none;
 }
 
-QLabel#inboxTitle {
+QLabel#inboxTitle,
+QLabel#panelTitle {
     color: @text-bright@;
     font-size: 16px;
     font-weight: 600;
@@ -1543,7 +1780,40 @@ QLabel#inboxMessage {
     color: @text-muted@;
 }
 
+QLabel#eventPickerNote {
+    color: @text-faint@;
+    font-size: 12px;
+}
+
+/* Mentions and Saved: words over a hairline, the one shown underscored. */
+QWidget#inboxTabs {
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid @border@;
+}
+
+QPushButton#inboxTab {
+    background: transparent;
+    color: @text-muted@;
+    border: none;
+    border-bottom: 2px solid transparent;
+    border-radius: 0px;
+    min-height: 28px;
+    padding: 0px 2px;
+}
+
+QPushButton#inboxTab:hover {
+    color: @text-primary@;
+}
+
+QPushButton#inboxTab:checked {
+    color: @text-bright@;
+    border-bottom-color: @accent@;
+    font-weight: 600;
+}
+
 /* Forwarding: the places to tick, what goes, and the warning out of a direct message. */
+QListWidget#icsImportEvents,
 QListWidget#forwardTargets {
     background: transparent;
     border: none;
@@ -2001,6 +2271,10 @@ QPushButton#channelBarTab {
     color: @text-muted@;
     padding: 3px 10px;
     min-height: 0;
+}
+
+QPushButton#channelBarTab[iconOnly="true"] {
+    padding: 3px 7px;
 }
 
 QPushButton#channelBarTab:hover {
@@ -3288,7 +3562,7 @@ QLabel#overlayTitle {
     color: @text-bright@;
     font-size: 16px;
     font-weight: 700;
-    padding: 8px 10px 2px 10px;
+    padding: 0;  /* Its space around is set by the overlay, its sides at the content's left margin. */
 }
 
 
@@ -3638,7 +3912,8 @@ QFrame#stepWarning {
     border-radius: 8px;
 }
 
-QLabel#stepWarningText {
+QLabel#stepWarningText,
+QLabel#serverClaimedName {
     color: @warning-text@;
     font-size: 13px;
 }
@@ -4660,6 +4935,17 @@ QSpinBox#reflexSpin {
     padding: 0px 6px;
 }
 
+/* In a settings card the number fields keep the editor's own look: the card's spin box rule is the more specific. */
+QFrame#settingsCard QSpinBox#reflexSpin {
+    background-color: @bg-panel@;
+    color: @text-primary@;
+    border: 1px solid @border@;
+    border-radius: 6px;
+    min-height: 26px;
+    padding: 0px 6px;
+    font-size: 13px;
+}
+
 /* Finding a reflex, at the end of the tabs: a short field with the magnifier in it. */
 QLineEdit#reflexSearch {
     background-color: @bg-elevated@;
@@ -4879,6 +5165,41 @@ QLabel#keyCap {
 QLabel#shortcutsHint {
     color: @text-faint@;
     font-size: 12px;
+}
+
+QLabel#shortcutsTitle {
+    color: @text-bright@;
+    font-size: 20px;
+    font-weight: 600;
+}
+
+QLineEdit#shortcutsFilter {
+    font-size: 13px;
+    padding-top: 0;
+    padding-bottom: 0;
+}
+
+/* A new server's fingerprint, on its box. */
+QLabel#serverFingerprint {
+    background: transparent;
+    color: @text-bright@;
+}
+
+QPushButton#shortcutsClose {
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    min-width: 32px;
+    max-width: 32px;
+}
+
+QPushButton#shortcutsClose:hover {
+    background-color: @hover-surface@;
+}
+
+QWidget#shortcutsFoot {
+    background: transparent;
+    border-top: 1px solid @border@;
 }
 
 /* The kinds and size a profile picture or banner may have: once, in fine print, under both. */

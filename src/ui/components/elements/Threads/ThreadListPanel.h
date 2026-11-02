@@ -1,6 +1,6 @@
 /**
- * @file ThreadListPopup.h
- * @brief A channel's threads, in a popup under the controls: the most recently active first.
+ * @file ThreadListPanel.h
+ * @brief A channel's threads, in the right-hand column: the most recently active first.
  * @author SashexSRB
  *
  * Each with its name, how much has been said in it and when last, and a mark
@@ -11,19 +11,20 @@
 #pragma once
 
 #include <QDateTime>
-#include <QFrame>
 #include <QString>
 #include <QVector>
+#include <QWidget>
 
 class QLabel;
 class QListWidget;
 class QPushButton;
+class QToolButton;
 
 /**
- * @class ThreadListPopup
- * @brief A list of threads that closes when anything else is clicked.
+ * @class ThreadListPanel
+ * @brief A list of threads, a page of the right-hand column like the search and the inbox.
  */
-class ThreadListPopup : public QFrame {
+class ThreadListPanel : public QWidget {
     Q_OBJECT
 public:
     /** @brief One thread, as the list shows it. */
@@ -35,8 +36,8 @@ public:
         bool      following = false;
     };
 
-    /** @param parent The window it opens over. */
-    explicit ThreadListPopup(QWidget* parent);
+    /** @param parent The column it is a page of. */
+    explicit ThreadListPanel(QWidget* parent);
 
     /** @brief Shows that the list is on its way. */
     void setLoading();
@@ -55,12 +56,6 @@ public:
     /** @return How many are shown: where the next page starts. */
     int shownCount() const { return int(threads_.size()); }
 
-    /**
-     * @brief Opens under the controls, its right edge to theirs.
-     * @param anchor Their rectangle, in global coordinates.
-     */
-    void popUp(const QRect& anchor);
-
 signals:
     /** @brief A thread was clicked. */
     void openRequested(const QString& threadId);
@@ -71,16 +66,16 @@ signals:
     /** @brief The list was scrolled to its end, and there is more. */
     void moreWanted();
 
-protected:
-    /** @brief Paints the rounded card. */
-    void paintEvent(QPaintEvent* event) override;
+    /** @brief The cross at the top was clicked. */
+    void closeRequested();
 
 private:
-    /** @brief Fits the list to its rows, up to eight of them, and says what is empty. */
+    /** @brief Shows the rows, or says what is empty. */
     void refresh();
 
     QLabel*      title_ = nullptr;
     QPushButton* start_ = nullptr;
+    QToolButton* close_ = nullptr;
     QWidget*     empty_ = nullptr;
     QLabel*      emptyTitle_ = nullptr;
     QLabel*      emptyHint_ = nullptr;

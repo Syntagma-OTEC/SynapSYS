@@ -39,6 +39,9 @@ public:
     /** @brief Shows a channel. */
     void setChannel(synapsys::model::ChannelType type, const QString& name);
 
+    /** @return The open channel's name, as the bar shows it. */
+    QString name() const { return name_; }
+
     /** @brief Shows a conversation with @p peerName. */
     void setConversation(const QString& peerName);
 
@@ -63,6 +66,13 @@ public:
     /** @return A quieter button before it, as "History"; hidden until a controller gives it words. */
     QPushButton* secondaryButton() const { return secondary_; }
 
+    /** @return A conversation's Call and Video call buttons; hidden until setCallButtons() shows them. */
+    QToolButton* callButton() const { return call_; }
+    QToolButton* videoCallButton() const { return videoCall_; }
+
+    /** @brief Shows a conversation's call buttons, or hides them; @p enabled false while a call with them goes on. */
+    void setCallButtons(bool shown, bool enabled);
+
     /** @return The button at the left end that opens the folded channels; hidden while they are beside the chat. */
     QToolButton* channelsButton() const { return channelsButton_; }
 
@@ -78,8 +88,9 @@ public:
     /**
      * @brief Offers views of the open channel to switch between, as "Board, Table, Checklist", @p current picked.
      *        Empty for none.
+     * @param icons Icons shown instead of the names, one per tab; the names are then their tooltips. Empty for text.
      */
-    void setTabs(const QStringList& names, int current);
+    void setTabs(const QStringList& names, int current, const QStringList& icons = {});
 
     /** @return Which view is picked; -1 with none offered. */
     int currentTab() const;
@@ -152,10 +163,13 @@ private:
     /** @brief Where each place on the path that leads somewhere is, as last painted. */
     QVector<QRect> pathBoxes_;
     QWidget* tabs_ = nullptr;
+    QStringList tabIcons_;
     class QButtonGroup* tabGroup_ = nullptr;
     QStringList tabNames_;
     QPushButton* secondary_ = nullptr;
     QPushButton* action_ = nullptr;
+    QToolButton* call_ = nullptr;
+    QToolButton* videoCall_ = nullptr;
     QWidget* chips_ = nullptr;      ///< The slow mode and lock chips; see setModeration().
     synapsys::ui::ModerationChip* slowChip_ = nullptr;
     synapsys::ui::ModerationChip* lockChip_ = nullptr;

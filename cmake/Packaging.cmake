@@ -75,6 +75,9 @@ else()
         set(CPACK_DEBIAN_PACKAGE_MAINTAINER "SynapSYS")
         set(CPACK_DEBIAN_PACKAGE_SECTION "net")
         set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
+        # LiveKit's libraries are the app's own (lib/<project>, see LiveKitSdk.cmake):
+        # dpkg-shlibdeps reads what they need without asking for a package of them.
+        set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS_PRIVATE_DIRS "/usr/lib/${PROJECT_NAME}")
         # Plugins Qt loads at runtime, which dpkg-shlibdeps cannot see in the
         # binary: the X11 and Wayland platforms, and the WebP format images in
         # messages are sent in.

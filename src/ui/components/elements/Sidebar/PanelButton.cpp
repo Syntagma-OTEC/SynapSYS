@@ -53,9 +53,16 @@ void PanelButton::refreshIcon() {
     const auto& colors = synapsys::theme::ThemeColors::instance();
     QIcon icon;
     // Active is what a raised tool button shows while pointed at.
-    icon.addPixmap(glyph(svg_, colors.color("text-muted"), devicePixelRatioF()), QIcon::Normal);
+    icon.addPixmap(glyph(svg_, colors.color(restRole_), devicePixelRatioF()), QIcon::Normal);
     icon.addPixmap(glyph(svg_, colors.color(hoverRole_), devicePixelRatioF()), QIcon::Active);
     setIcon(icon);
+}
+
+void PanelButton::setGlyph(const QString& svg, const QString& restRole) {
+    if (svg == svg_ && restRole == restRole_) return;
+    svg_ = svg;
+    restRole_ = restRole;
+    refreshIcon();
 }
 
 void PanelButton::setBadge(int count) {

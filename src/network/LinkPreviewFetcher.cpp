@@ -7,6 +7,8 @@
 #include <QNetworkRequest>
 #include <QRegularExpression>
 #include <QSslSocket>
+#include <QFutureWatcher>
+#include <QtConcurrent/QtConcurrentRun>
 
 namespace synapsys::network {
 
@@ -44,12 +46,45 @@ namespace {
         return out.simplified();
     }
 
+    // The pattern for one attribute, built once: a page has a meta tag for every
+    // line of its head, and a pattern made per call is a compile per tag.
+    const QRegularExpression& attributePattern(const QString& name) {
+        const auto make = [](const char* attributeName) {
+            return QRegularExpression(QStringLiteral("\\b%1\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s>]+))").arg(QLatin1String(attributeName)),
+                                      QRegularExpression::CaseInsensitiveOption);
+        };
+        static const QRegularExpression property = make("property");
+        static const QRegularExpression nameAttribute = make("name");
+        static const QRegularExpression content = make("content");
+
+        if (name == QLatin1String("property")) return property;
+        if (name == QLatin1String("name")) return nameAttribute;
+        return content;
+    }
+
+    // The text of the first <title>, found by search rather than by a pattern
+    // that rescans the page for every opener left without a closer.
+    QString titleOf(const QString& page) {
+        const QLatin1String opener("<title");
+        for (qsizetype open = page.indexOf(opener, 0, Qt::CaseInsensitive); open >= 0;
+             open = page.indexOf(opener, open + opener.size(), Qt::CaseInsensitive)) {
+            // "<title" has to be the whole tag name, as \b made it.
+            const qsizetype after = open + opener.size();
+            if (after < page.size() && (page.at(after).isLetterOrNumber() || page.at(after) == QLatin1Char('_'))) continue;
+
+            const qsizetype tagEnd = page.indexOf(QLatin1Char('>'), after);
+            if (tagEnd < 0) return {};
+
+            const qsizetype close = page.indexOf(QLatin1String("</title"), tagEnd + 1, Qt::CaseInsensitive);
+            if (close < 0) return {};
+            return page.mid(tagEnd + 1, close - tagEnd - 1);
+        }
+        return {};
+    }
+
     // One attribute of one tag, quoted either way or not at all.
     QString attribute(const QString& tag, const QString& name) {
-        const QRegularExpression re(QStringLiteral("\\b%1\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s>]+))")
-                                        .arg(QRegularExpression::escape(name)),
-                                    QRegularExpression::CaseInsensitiveOption);
-        const QRegularExpressionMatch m = re.match(tag);
+        const QRegularExpressionMatch m = attributePattern(name).match(tag);
         if (!m.hasMatch()) return {};
         for (int i = 1; i <= 3; ++i) if (m.capturedLength(i) > 0) return m.captured(i);
         return {};
@@ -232,17 +267,36 @@ void LinkPreviewFetcher::onPage(QNetworkReply* reply, int redirectsLeft) {
         return;
     }
 
-    QUrl imageUrl;
-    pending_ = parse(html, reply->url(), &imageUrl);
-    pending_.url = link_;
+    // Read on a worker: the page is the server of a link someone else chose.
+    // A fetch dropped meanwhile is told apart by its generation.
+    struct Parsed {
+        MessageMarkup::LinkPreview preview;
+        QUrl image;
+    };
+    const quint64 generation = generation_;
+    const QUrl pageUrl = reply->url();
+    auto* watcher = new QFutureWatcher<Parsed>(this);
+    connect(watcher, &QFutureWatcher<Parsed>::finished, this, [this, watcher, generation] {
+        const Parsed parsed = watcher->future().result();
+        watcher->deleteLater();
+        if (generation != generation_) return;
 
-    if (!pending_.isValid()) {
-        fail();
-        return;
-    }
+        pending_ = parsed.preview;
+        pending_.url = link_;
 
-    if (imageUrl.isEmpty()) finish(QByteArray());
-    else requestImage(imageUrl, kMaxRedirects);
+        if (!pending_.isValid()) {
+            fail();
+            return;
+        }
+
+        if (parsed.image.isEmpty()) finish(QByteArray());
+        else requestImage(parsed.image, kMaxRedirects);
+    });
+    watcher->setFuture(QtConcurrent::run([html, pageUrl] {
+        Parsed parsed;
+        parsed.preview = parse(html, pageUrl, &parsed.image);
+        return parsed;
+    }));
 }
 
 void LinkPreviewFetcher::requestImage(const QUrl& url, int redirectsLeft) {
@@ -280,11 +334,16 @@ void LinkPreviewFetcher::onImage(QNetworkReply* reply, int redirectsLeft) {
 MessageMarkup::LinkPreview LinkPreviewFetcher::parse(const QByteArray& html, const QUrl& pageUrl, QUrl* imageUrl) {
     // Read as UTF-8, which is what nearly every page is and what the tags
     // that matter are written in; a stray byte only spoils its own character.
-    const QString page = QString::fromUtf8(html);
+    // Only the start, and only the head: what is wanted is there, and a page
+    // that is all tags is not read to its end.
+    QString page = QString::fromUtf8(html.left(kMaxParseBytes));
+    if (const qsizetype headEnd = page.indexOf(QLatin1String("</head"), 0, Qt::CaseInsensitive); headEnd >= 0)
+        page.truncate(headEnd);
+
     MessageMarkup::LinkPreview p;
     QString ogTitle, ogDescription, ogSite, ogImage, twitterTitle, twitterDescription, twitterImage, description;
 
-    static const QRegularExpression metaTag(QStringLiteral("<meta\\b[^>]*>"), QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression metaTag(QStringLiteral("<meta\\b[^>]{0,8000}>"), QRegularExpression::CaseInsensitiveOption);
     auto it = metaTag.globalMatch(page);
     while (it.hasNext()) {
         const QString tag = it.next().captured(0);
@@ -302,9 +361,7 @@ MessageMarkup::LinkPreview LinkPreviewFetcher::parse(const QByteArray& html, con
         else if (key == QLatin1String("description") && description.isEmpty()) description = content;
     }
 
-    static const QRegularExpression titleTag(QStringLiteral("<title\\b[^>]*>(.*?)</title>"),
-                                             QRegularExpression::CaseInsensitiveOption | QRegularExpression::DotMatchesEverythingOption);
-    const QString pageTitle = titleTag.match(page).captured(1);
+    const QString pageTitle = titleOf(page);
 
     auto pick = [](std::initializer_list<QString> options) {
         for (const QString& o : options) if (!o.trimmed().isEmpty()) return o;

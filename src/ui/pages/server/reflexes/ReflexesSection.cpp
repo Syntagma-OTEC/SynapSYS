@@ -32,6 +32,7 @@
 #include <QStyle>
 #include <QVBoxLayout>
 
+#include <algorithm>
 #include <functional>
 #include <memory>
 
@@ -85,12 +86,8 @@ ReflexesSection::ReflexesSection(QStandardItemModel* channels, synapsys::session
     bv->setContentsMargins(0, 0, 0, 0);
     bv->setSpacing(10);
 
-    // The two things done from here, over the tabs, at the column's right end. What reflexes
+    // The two things done from here, in the tabs' row, left of the search. What reflexes
     // are is the page's intro line, under its title, as on every other page (introText()).
-    auto* top = new QHBoxLayout;
-    top->setSpacing(12);
-    top->addStretch(1);
-
     auto* actions = new QWidget(browse_);
     actions->setObjectName(QStringLiteral("reflexTopActions"));
     auto* actionRow = new QHBoxLayout(actions);
@@ -139,8 +136,6 @@ ReflexesSection::ReflexesSection(QStandardItemModel* channels, synapsys::session
         synapsys::ui::Overlay::open(dialog, this);
     });
     actionRow->addWidget(create);
-    top->addWidget(actions);
-    bv->addLayout(top);
 
     pausedBanner_ = new QLabel(rx::text("label.pausedAllBanner"), browse_);
     pausedBanner_->setObjectName(QStringLiteral("reflexPausedBanner"));
@@ -170,8 +165,9 @@ ReflexesSection::ReflexesSection(QStandardItemModel* channels, synapsys::session
     tabButtons_[0]->setChecked(true);
     tabButtons_[2]->setText(rx::text("tab.history"));
     tabRow->addStretch(1);
+    tabRow->addWidget(actions, 0, Qt::AlignVCenter);
 
-    // Finding a reflex, at the tabs' far end; it searches the Reflexes tab, so it shows with it.
+    // Finding a reflex, at the row's far end; it searches the Reflexes tab, so it shows with it.
     search_ = new QLineEdit(browse_);
     search_->setObjectName(QStringLiteral("reflexSearch"));
     search_->setPlaceholderText(rx::text("placeholder.findReflex"));
@@ -312,6 +308,10 @@ void ReflexesSection::setMemberNames(std::function<QString(quint64)> nameOf) {
     memberName_ = std::move(nameOf);
 }
 
+void ReflexesSection::onConnectionEnded() {
+    editor_->onConnectionEnded();
+}
+
 bool ReflexesSection::hasUnsavedChanges() const {
     // The editor stays open behind its test and versions pages: what it holds is unsaved there too.
     return pages_->currentWidget() != browse_ && editor_->dirty();
@@ -440,9 +440,9 @@ void ReflexesSection::showEvent(QShowEvent* event) {
 }
 
 void ReflexesSection::onList(const QJsonArray& reflexes, bool pausedAll, int limit) {
-    reflexes_ = reflexes;
+    reflexes_ = rx::firstOf(reflexes);
     pausedAll_ = pausedAll;
-    limit_ = limit > 0 ? limit : 50;
+    limit_ = limit > 0 ? std::min(limit, rx::kMaxRows) : 50;
 
     pauseAll_->setText(pausedAll_ ? rx::text("button.resumeAll") : rx::text("button.pauseAll"));
     pauseAll_->setProperty("tone", pausedAll_ ? QStringLiteral("on") : QStringLiteral("off"));

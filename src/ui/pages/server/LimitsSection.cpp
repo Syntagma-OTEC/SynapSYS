@@ -201,6 +201,16 @@ void LimitsSection::onRefused(const QString& error) {
     refreshDirty();
 }
 
+void LimitsSection::onConnectionEnded() {
+    if (pending_.isEmpty() && !settleOnNextAnswer_) return;
+
+    // What was sent got no answer, and a settings answer waited for will not come.
+    pending_.clear();
+    settleOnNextAnswer_ = false;
+    setStatus(tr("label.connectionEnded"));
+    refreshDirty();
+}
+
 void LimitsSection::setStatus(const QString& text) {
     status_->setText(text);
     status_->setVisible(!text.isEmpty());

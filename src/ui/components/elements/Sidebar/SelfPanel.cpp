@@ -40,6 +40,16 @@ SelfPanel::SelfPanel(QWidget* parent) : QWidget(parent) {
     settings_->setObjectName("selfPanelSettings");
     connect(settings_, &QToolButton::clicked, this, &SelfPanel::settingsRequested);
 
+    // While in a call: the microphone and the headphones, left of the gear (board Sidebar).
+    mic_ = new PanelButton(QStringLiteral(":/icons/assets/icons/mic.svg"), QStringLiteral("text-bright"), this);
+    mic_->setObjectName("selfPanelMic");
+    mic_->hide();
+    connect(mic_, &QToolButton::clicked, this, &SelfPanel::muteToggled);
+    deafen_ = new PanelButton(QStringLiteral(":/icons/assets/icons/headphones.svg"), QStringLiteral("text-bright"), this);
+    deafen_->setObjectName("selfPanelDeafen");
+    deafen_->hide();
+    connect(deafen_, &QToolButton::clicked, this, &SelfPanel::deafenToggled);
+
     retranslate();
 }
 
@@ -50,7 +60,28 @@ void SelfPanel::retranslate() {
 
 void SelfPanel::resizeEvent(QResizeEvent* event) {
     settings_->move(width() - kPad + 4 - settings_->width(), (height() - settings_->height()) / 2);
+    deafen_->move(settings_->x() - deafen_->width(), settings_->y());
+    mic_->move(deafen_->x() - mic_->width(), settings_->y());
     QWidget::resizeEvent(event);
+}
+
+void SelfPanel::setVoiceControls(bool inCall, bool muted, bool deafened) {
+    inCall_ = inCall;
+    mic_->setVisible(inCall);
+    deafen_->setVisible(inCall);
+
+    // Off in the danger colour, so one sees at a glance that nobody hears one.
+    const bool micOff = muted || deafened;
+    mic_->setGlyph(micOff ? QStringLiteral(":/icons/assets/icons/mic-off.svg") : QStringLiteral(":/icons/assets/icons/mic.svg"),
+                   micOff ? QStringLiteral("danger") : QStringLiteral("text-muted"));
+    deafen_->setGlyph(deafened ? QStringLiteral(":/icons/assets/icons/headphones-off.svg")
+                               : QStringLiteral(":/icons/assets/icons/headphones.svg"),
+                      deafened ? QStringLiteral("danger") : QStringLiteral("text-muted"));
+    mic_->setToolTip(micOff ? tr("tooltip.voiceUnmute") : tr("tooltip.voiceMute"));
+    deafen_->setToolTip(deafened ? tr("tooltip.voiceUndeafen") : tr("tooltip.voiceDeafen"));
+    mic_->setAccessibleName(mic_->toolTip());
+    deafen_->setAccessibleName(deafen_->toolTip());
+    update();
 }
 
 void SelfPanel::setUser(const synapsys::model::User& user) {
@@ -113,7 +144,7 @@ void SelfPanel::paintEvent(QPaintEvent* event) {
     const QString second = status_.isEmpty() ? PresenceMenu::label(presence_) : status_;
     const int textX = avatarRect.right() + 10;
     // Up to the button, not under it.
-    const int textW = std::max(0, settings_->x() - 6 - textX);
+    const int textW = std::max(0, (inCall_ ? mic_->x() : settings_->x()) - 6 - textX);
     const int top = (height() - nfm.height() - sfm.height()) / 2;
 
     p.setFont(nameFont);

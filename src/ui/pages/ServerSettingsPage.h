@@ -61,6 +61,13 @@ public:
     bool updatePermissions();
 
     /**
+     * @brief The connection ended: what the sections sent and waited on gets no answer, so each is let go again.
+     *
+     * Their pages are kept open across a reconnect.
+     */
+    void onConnectionEnded();
+
+    /**
      * @brief Renames the header over the list.
      * @param serverName The server's name.
      */

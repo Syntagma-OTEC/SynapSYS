@@ -22,7 +22,10 @@
 #include "src/network/ServerAddress.h"
 #include "src/ui/components/elements/NoticeBar/NoticeBar.h"
 #include "src/ui/pages/ServerSettingsPage.h"
+#include "src/ui/pages/server/ChannelsSection.h"
+#include "src/ui/pages/server/VoiceChannelEditor.h"
 #include "src/ui/pages/UserSettingsPage.h"
+#include "src/ui/pages/VoiceSection.h"
 #include "src/ui/components/models/UiMessageModel.h"
 #include "src/ui/components/elements/Markdown/MessageDocument.h"
 #include "src/utils/AttachmentFiles.h"
@@ -69,6 +72,9 @@ namespace {
      */
     QString text(const char* key) { return QCoreApplication::translate("AppController", key); }
 }
+
+// Found from the member functions before synapsys::text, the sanitizers' namespace, which Message.h brings in.
+namespace synapsys::controller { using ::text; }
 
 AppController::AppController(
     UiController*      uiController,
@@ -577,6 +583,74 @@ void AppController::connectSignals() {
     mediaController_->connectSignals();
     connect(messageController, &MessageController::attachmentLimitReceived, mediaController_, &MediaController::setMaxFileBytes);
 
+    // Calls in voice channels, and how they are shown.
+    voiceController_ = new synapsys::controller::VoiceController(messageController, socketManager, session_, prompts_, this);
+    voiceController_->connectSignals();
+    voiceViewController_ = new synapsys::controller::VoiceViewController(voiceController_, uiController->chatPage(), ui->channelTree,
+                                                                         uiController->getChannelModel(),
+                                                                         uiController->getUsersTreeModel(), session_, this);
+    voiceViewController_->connectSignals();
+    connect(voiceViewController_, &synapsys::controller::VoiceViewController::profileRequested, uiController, &UiController::showMemberCard);
+    connect(voiceViewController_, &synapsys::controller::VoiceViewController::messageRequested, uiController, &UiController::requestStartDm);
+    connect(voiceViewController_, &synapsys::controller::VoiceViewController::openChannelRequested, this, &AppController::openChannel);
+    streamViewController_ = new synapsys::controller::StreamViewController(voiceController_, uiController->chatPage(),
+                                                                           uiController->getUsersTreeModel(), session_, this);
+    streamViewController_->connectSignals();
+    auto openVoiceSettings = [this] {
+        onChangeProfileTriggered();
+        if (auto* page = qobject_cast<UserSettingsPage*>(uiController->pages()->find(UserSettingsPage::pageKey())))
+            page->showVoice();
+    };
+    connect(streamViewController_, &synapsys::controller::StreamViewController::voiceSettingsRequested, this, openVoiceSettings);
+
+    // Calls in direct messages: their signals sealed in the conversation, their room through the voice controller.
+    dmCallController_ = new synapsys::controller::DmCallController(voiceController_, dmMessageController_, dmConversationController_,
+                                                                   uiController->chatPage(), uiController->getUsersTreeModel(),
+                                                                   session_, prompts_, this);
+    dmCallController_->setChannelNames([this](quint64 id) { return voiceViewController_->channelName(id); });
+    dmCallController_->connectSignals();
+    connect(dmCallController_, &synapsys::controller::DmCallController::voiceSettingsRequested, this, openVoiceSettings);
+    connect(static_cast<UiMessageDelegate*>(uiController->chatPage()->form()->listMessages->itemDelegate()),
+            &UiMessageDelegate::callBackRequested, this, [this] {
+                if (session_->isInDmConversation()) dmCallController_->call(session_->currentDmPeerId().toULongLong(), false);
+            });
+
+    // A voice channel's Voice tab in Channels settings: its settings come from the call side, and go back there.
+    connect(uiController, &UiController::serverSettingsOpened, this, [this](ServerSettingsPage* page) {
+        using synapsys::controller::VoiceChannelSetup;
+        VoiceChannelEditor* editor = page->channels()->voiceEditor();
+
+        // Saves and requests on their way when the connection ends get no answer: the sections are let go again.
+        connect(socketManager, &synapsys::network::SocketManager::connectionEnded, page, &ServerSettingsPage::onConnectionEnded);
+        auto fill = [this, editor](quint64 channelId) {
+            const VoiceChannelSetup setup = voiceController_->setup(channelId);
+            if (!setup.known) {
+                // Not heard yet, or never: nothing of the channel shown before stays under this one's name.
+                if (editor->channel() != channelId) editor->clear(channelId);
+                return;
+            }
+            editor->setValues(channelId, { setup.bitrate, setup.tempRooms, setup.maxRooms, setup.defaultLimit, setup.videoCap,
+                                           setup.maxStreams });
+        };
+        connect(page->channels(), &ChannelsSection::voiceTabShown, editor, [this, fill](quint64 channelId) {
+            voiceController_->requestRooms(channelId);
+            fill(channelId);
+        });
+        connect(voiceController_, &synapsys::controller::VoiceController::roomsChanged, editor, [editor, fill](quint64 channelId) {
+            if (channelId == editor->channel()) fill(channelId);
+        });
+        connect(editor, &VoiceChannelEditor::saveRequested, voiceController_, [this](quint64 channelId, const VoiceChannelEditor::Values& v) {
+            VoiceChannelSetup setup = voiceController_->setup(channelId);
+            setup.bitrate = v.bitrate;
+            setup.tempRooms = v.tempRooms;
+            setup.maxRooms = v.maxRooms;
+            setup.defaultLimit = v.defaultLimit;
+            setup.videoCap = v.videoCap;
+            setup.maxStreams = v.maxStreams;
+            voiceController_->saveVoiceSettings(channelId, setup);
+        });
+    });
+
     calendarController_ = new CalendarController(uiController->chatPage(), uiController, messageController, socketManager, session_,
                                                  notificationController_, prompts_, this);
     calendarController_->connectSignals();
@@ -715,6 +789,7 @@ void AppController::onChangeProfileTriggered() {
     // would show the profile as it was then.
     auto* page = new UserSettingsPage(session_->user(), *socketManager, session_,
                                       uiController->getThemeManager(), uiController->getTranslationManager());
+    page->voice()->attach(voiceController_->engine(), [this] { voiceController_->reloadSettings(); });
 
     connect(page, &UserSettingsPage::passwordChangeSubmitted,
             dmIdentityController_, &DmIdentityController::onPasswordChangeSubmitted);

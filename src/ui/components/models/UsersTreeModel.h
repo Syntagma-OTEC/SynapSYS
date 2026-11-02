@@ -178,6 +178,16 @@ public:
     QString usernameOf(quint64 userId) const { return members_.value(userId).username; }
 
     /**
+     * @brief A member's picture.
+     * @param userId The member.
+     * @return Their avatar, base64; empty for none or someone not in the roster.
+     */
+    QString avatarOf(quint64 userId) const {
+        const QString hash = members_.value(userId).avatarHash;
+        return hash.isEmpty() || !pictureSource_ ? QString() : pictureSource_(hash);
+    }
+
+    /**
      * @brief How a member is shown.
      * @param m The member.
      * @return Their status in the tree.

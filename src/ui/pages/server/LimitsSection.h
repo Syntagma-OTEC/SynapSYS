@@ -49,6 +49,13 @@ public:
      */
     void onRefused(const QString& error);
 
+    /**
+     * @brief The connection ended: values sent get no answer, so Save is let go again.
+     *
+     * What was typed stays in its fields; saving it again sends it again.
+     */
+    void onConnectionEnded();
+
     /** @return Whether a value differs from the saved one, for leaving the page. */
     bool hasUnsavedChanges() const;
 

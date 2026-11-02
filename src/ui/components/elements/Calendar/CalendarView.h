@@ -80,6 +80,12 @@ signals:
     /** @brief An occurrence was clicked. */
     void occurrenceActivated(const QString& eventId, qint64 occurrence);
 
+    /** @brief An occurrence was right-clicked, at @p globalPos. */
+    void occurrenceContextRequested(const QString& eventId, qint64 occurrence, const QPoint& globalPos);
+
+    /** @brief An empty part of a day was right-clicked: @p time is the hour in the week's grid, invalid elsewhere. */
+    void dayContextRequested(const QDate& day, const QTime& time, const QPoint& globalPos);
+
     /** @brief An empty part of a day was double-clicked: an event on it, if one may be added. */
     void dayActivated(const QDate& day);
 

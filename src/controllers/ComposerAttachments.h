@@ -55,7 +55,7 @@ namespace synapsys::controller {
         using FileAttachment = utils::MessageMarkup::FileAttachment;
 
         /** @brief Most uploads one message may carry; a video counts twice, for its poster. */
-        static constexpr int kMaxPerMessage = 10;
+        static constexpr int kMaxPerMessage = utils::MessageMarkup::kMaxPerMessage;
 
         /** @brief The largest file the server takes until it has said, as it does at login. */
         static constexpr qint64 kDefaultMaxFileBytes = 25ll * 1024 * 1024;

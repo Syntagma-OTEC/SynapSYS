@@ -94,6 +94,26 @@ private slots:
         QCOMPARE(C::parse(C::stripTyped(on)), C::Kind::None);
     }
 
+    void aCallSignalCarriesItsFieldsAndNothingTooLarge() {
+        const QJsonObject ring{ {"t", "ring"}, {"id", "0123456789abcdef0123456789abcdef"},
+                                {"key", QString::fromLatin1(QByteArray(32, 'k').toBase64())}, {"video", true}, {"at", "1793290000000"} };
+        const QString text = DmControl::encodeCall(ring);
+        QVERIFY(DmControl::isMarker(text));
+        QCOMPARE(DmControl::parse(text), Kind::Call);
+        QJsonObject back;
+        QVERIFY(DmControl::parseCall(text, back));
+        QCOMPARE(back, ring);
+
+        // Not an object, or larger than any ring: not a call signal at all.
+        QVERIFY(!DmControl::parseCall(DmControl::callPrefix() + QStringLiteral("[1,2]"), back));
+        QCOMPARE(DmControl::parse(DmControl::callPrefix() + QStringLiteral("not json")), Kind::None);
+        const QString huge = DmControl::encodeCall(QJsonObject{ {"t", QString(DmControl::kMaxCallSignal, QLatin1Char('x'))} });
+        QVERIFY(!DmControl::parseCall(huge, back));
+
+        // Typed, it is only text.
+        QCOMPARE(DmControl::parse(DmControl::stripTyped(text)), Kind::None);
+    }
+
     void typedTextCanNeverBeAMarker() {
         const QString sneaky = QString(DmControl::kLead) + QStringLiteral("delete:1");
         QVERIFY(DmControl::isMarker(sneaky));

@@ -19,8 +19,9 @@
 #include "src/model/User.h"
 #include "src/ui/components/elements/MemberCard/MemberCardView.h"
 #include "src/ui/pages/SettingsPage.h"
+#include <functional>
 
-namespace synapsys::ui { class NotificationsSection; class PrivacySection; class SaveBar; class SettingsCard; class SettingsRow; }
+namespace synapsys::ui { class VoiceSection; class NotificationsSection; class PrivacySection; class SaveBar; class SettingsCard; class SettingsRow; }
 class ToggleSwitch;
 
 namespace synapsys::session { class ClientSession; }
@@ -65,11 +66,17 @@ public:
     /** @brief The Notifications page, for the names its muted list shows. */
     synapsys::ui::NotificationsSection* notifications() const { return notifications_; }
 
+    /** @brief Voice and video, for the call engine to be attached to. */
+    synapsys::ui::VoiceSection* voice() const { return voice_; }
+
     /** @return The key the page is opened under, so it is brought forward rather than opened twice. */
     static QString pageKey() { return QStringLiteral("userSettings"); }
 
     /** @brief Turns to the security section, where the password is changed. */
     void showSecurity() { setCurrentSection(securitySection_); }
+
+    /** @brief Turns to Voice and video. */
+    void showVoice() { setCurrentSection(voiceSection_); }
 
     /**
      * @brief Builds the page from the account's current profile.
@@ -272,6 +279,18 @@ private:
     /** @brief The password's credentials are being derived; its request is not sent yet. */
     bool passwordDeriving_ = false;
 
+    /** @brief The credential for a confirmed request (new codes, new phrase, deleting the account) is being derived. */
+    bool credentialDeriving_ = false;
+
+    /**
+     * @brief Derives the credential of @p password on a worker, then calls @p send with it.
+     *
+     * Asked of the user first, derived after: the window is not held for the Argon2id derivation, and the
+     * credential is not kept while a question is on screen. Only one at a time; nothing is sent once the
+     * connection is gone.
+     */
+    void sendWithCredential(const QString& password, std::function<void(const QString&)> send);
+
     /**
      * @brief Greys out both Save buttons while a save is under way or about to be.
      *
@@ -394,6 +413,8 @@ private:
     QWidget*   chatContent_       = nullptr;
     synapsys::ui::NotificationsSection* notifications_ = nullptr;
     int notificationsSection_ = -1;
+    synapsys::ui::VoiceSection* voice_ = nullptr;
+    int voiceSection_ = -1;
 
     synapsys::ui::SettingsCard* wallpaperGroup_ = nullptr;
     QPushButton* wallpaperChoose_ = nullptr;

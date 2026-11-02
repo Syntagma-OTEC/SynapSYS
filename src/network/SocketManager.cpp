@@ -24,11 +24,59 @@
 #include <memory>
 #include <sodium.h>
 
+#if defined(_WIN32)
+#include <mstcpip.h>
+#elif defined(Q_OS_UNIX)
+#include <netinet/in.h>
+#include <netinet/tcp.h>
+#include <sys/socket.h>
+#endif
+
 using synapsys::model::Message;
 using synapsys::network::SocketManager;
 using namespace synapsys::crypto;
 
 namespace {
+    /**
+     * @brief Has the kernel probe an idle connection, so a link that died silently is noticed.
+     *
+     * A dropped wifi, an expired NAT mapping or a host that went away sends
+     * no FIN, and what is written meanwhile only lands in the send buffer.
+     * Idle 30 s, then a probe every 10 s: gone after about a minute, which
+     * ends in errorOccurred and so in the reconnect.
+     */
+    void tuneKeepAlive(QTcpSocket* socket) {
+        socket->setSocketOption(QAbstractSocket::KeepAliveOption, 1);
+
+        const qintptr descriptor = socket->socketDescriptor();
+        if (descriptor < 0) return;
+
+#if defined(_WIN32)
+        // The probe count is fixed by the system there.
+        tcp_keepalive alive{};
+        alive.onoff             = 1;
+        alive.keepalivetime     = 30000;
+        alive.keepaliveinterval = 10000;
+        DWORD returned = 0;
+        WSAIoctl(static_cast<SOCKET>(descriptor), SIO_KEEPALIVE_VALS, &alive, sizeof(alive),
+                 nullptr, 0, &returned, nullptr, nullptr);
+#elif defined(Q_OS_UNIX)
+        const int fd = static_cast<int>(descriptor);
+        const int idle = 30, interval = 10, count = 3;
+#if defined(TCP_KEEPIDLE)
+        setsockopt(fd, IPPROTO_TCP, TCP_KEEPIDLE, &idle, sizeof(idle));
+#elif defined(TCP_KEEPALIVE)
+        setsockopt(fd, IPPROTO_TCP, TCP_KEEPALIVE, &idle, sizeof(idle));
+#endif
+#if defined(TCP_KEEPINTVL)
+        setsockopt(fd, IPPROTO_TCP, TCP_KEEPINTVL, &interval, sizeof(interval));
+#endif
+#if defined(TCP_KEEPCNT)
+        setsockopt(fd, IPPROTO_TCP, TCP_KEEPCNT, &count, sizeof(count));
+#endif
+#endif
+    }
+
     /** @brief Overwrites a string that held a secret, then empties it. */
     void wipe(QString& secret) {
         if (!secret.isEmpty()) {
@@ -36,6 +84,12 @@ namespace {
             sodium_memzero(secret.data(), static_cast<size_t>(secret.size()) * sizeof(QChar));
         }
         secret.clear();
+    }
+
+    /** @brief Overwrites every word of a list that held a secret (a recovery phrase), then empties it. */
+    void wipe(QStringList& words) {
+        for (QString& word : words) wipe(word);
+        words.clear();
     }
 
     /** @brief The verifiers the server is given for @p codes. */
@@ -89,11 +143,10 @@ SocketManager::SocketManager(MessageController* messageController, QObject* pare
             pendingRegisterSalt_.clear();
             emit registrationComplete(user, accountId, pendingBackupCodes_, pendingMnemonic);
             wipePendingBackupCodes();
-            pendingMnemonic.clear();
         }
     );
     connect(messageController, &MessageController::registerFailed, this,
-            [this](const QString&) { wipePendingBackupCodes(); pendingMnemonic.clear(); });
+            [this](const QString&) { wipePendingBackupCodes(); });
 
     // What the server says of the account's code after it was set or its extra sign-in removed.
     connect(messageController, &MessageController::apoptosisAnswered, this,
@@ -111,11 +164,10 @@ SocketManager::SocketManager(MessageController* messageController, QObject* pare
         [this]() {
             emit recoveryProvisioned(pendingBackupCodes_, pendingMnemonic);
             wipePendingBackupCodes();
-            pendingMnemonic.clear();
         }
     );
     connect(messageController, &MessageController::recoveryProvisionFailed, this,
-            [this](const QString&) { wipePendingBackupCodes(); pendingMnemonic.clear(); });
+            [this](const QString&) { wipePendingBackupCodes(); });
 
     connect(messageController, &MessageController::backupCodeRegenerationAccepted, this,
         [this]() {
@@ -171,6 +223,11 @@ SocketManager::SocketManager(MessageController* messageController, QObject* pare
 
         socket->abort();
     });
+
+    setupTimer_ = new QTimer(this);
+    setupTimer_->setSingleShot(true);
+    setupTimer_->setInterval(kSetupSilenceMs);
+    connect(setupTimer_, &QTimer::timeout, this, &SocketManager::onSetupSilent);
 }
 
 void SocketManager::setEndpointResolver(EndpointResolver* resolver) {
@@ -269,6 +326,12 @@ void SocketManager::beginConnection(
         // other endpoint is tried for it.
         reachedServer_ = true;
         endpointTimer_->stop();
+        tuneKeepAlive(socket);
+
+        // From here the server has to keep answering until the sign-in is
+        // through; one that completes the handshake and then says nothing
+        // would otherwise hold the login page (or a reconnect) for ever.
+        setupTimer_->start();
         const Endpoint& reached = endpoints_.at(endpointIndex_);
         emit endpointReached(currentServerId, reached.host, reached.port);
 
@@ -289,6 +352,9 @@ void SocketManager::beginConnection(
 
     connect(socket, &QTcpSocket::readyRead, this, [this]() {
         rxBuffer.append(socket->readAll());
+
+        // Heard from: the silence starts over (only while it is being watched).
+        if (setupTimer_->isActive()) setupTimer_->start();
 
         if (!keyAgreed_) {
             // Before the identity is checked the peer is nobody in particular,
@@ -430,6 +496,9 @@ void SocketManager::beginConnection(
                         continue;
                     }
 
+                    // Answered, whatever it says: nothing more is waited for.
+                    setupTimer_->stop();
+
                     const QJsonObject login = QJsonDocument::fromJson(plain).object();
                     // Read as MessageController reads it, so no status it takes
                     // for a success can pass by the account check below.
@@ -500,6 +569,8 @@ void SocketManager::beginConnection(
                     continue;
                 }
 
+                if (answersAskedOnly(req.header.magic)) setupTimer_->stop();
+
                 if (req.header.magic == MAGIC_REGISTER_RESPONSE && !acceptRegisteredAccount(plain)) return;
 
                 if (req.header.magic == MAGIC_RECOVERY_CHALLENGE) {
@@ -556,6 +627,7 @@ void SocketManager::beginConnection(
 
     connect(socket, &QTcpSocket::disconnected, this, [this]() {
         qDebug() << "Socket disconnected";
+        setupTimer_->stop();
         abandonIdentityQuestion();
         emit connectionEnded();
 
@@ -623,6 +695,7 @@ bool SocketManager::tryNextEndpoint() {
 }
 
 void SocketManager::connectionFailed(const QString& detail) {
+    setupTimer_->stop();
     abandonIdentityQuestion();
 
     if (reconnectArmed_) {
@@ -697,6 +770,9 @@ void SocketManager::onServerInfo(const QByteArray& plain) {
         pendingServerIdentityKey  = identityKey;
         pendingServerName         = shownName;
 
+        // The user's time, not the server's: nothing is waited for meanwhile.
+        setupTimer_->stop();
+
         // Asked after this read is over: the question waits for the user in
         // a nested loop, and asked from in here the socket would not be read
         // meanwhile, its buffer unchecked, but grow.
@@ -739,9 +815,15 @@ void SocketManager::finishHandshake() {
     handshakeCompleted = true;
     rxBuffer.clear();
 
+    // Whether a question went out that the server has to answer.
+    bool asked = true;
+
     switch (pendingAction) {
         case PostHandshakeAction::Login:
-            if (pendingUsername.isEmpty()) break;
+            if (pendingUsername.isEmpty()) {
+                asked = false;
+                break;
+            }
             if (!pendingResumeToken_.isEmpty()) {
                 // Remembered, or a retry, on a server that hands out tokens:
                 // no password and no credential, and nothing to derive.
@@ -758,6 +840,8 @@ void SocketManager::finishHandshake() {
                 QJsonObject ask;
                 ask["username"] = pendingUsername;
                 sendSecureRequest(MAGIC_LOGIN_SALT, QJsonDocument(ask).toJson(QJsonDocument::Compact));
+            } else {
+                asked = false;
             }
             break;
 
@@ -793,8 +877,12 @@ void SocketManager::finishHandshake() {
         case PostHandshakeAction::None:
         default:
             qWarning() << "Handshake OK but no pending action.";
+            asked = false;
             break;
     }
+
+    // A connection that only shows a form has nothing to wait for.
+    if (!asked) setupTimer_->stop();
 
     pendingAction = PostHandshakeAction::None;
 
@@ -1007,7 +1095,7 @@ void SocketManager::answerRecoveryChallenge(const QJsonObject& challengeObj) {
             wipe(out.newCredential);
         }
         wipe(*newPassword);
-        phrase->clear();
+        wipe(*phrase);
         return out;
     }));
 }
@@ -1015,6 +1103,9 @@ void SocketManager::answerRecoveryChallenge(const QJsonObject& challengeObj) {
 void SocketManager::wipePendingBackupCodes() {
     for (QString& code : pendingBackupCodes_) wipe(code);
     pendingBackupCodes_.clear();
+
+    // The recovery phrase is made and shown with the codes, and goes with them.
+    wipe(pendingMnemonic);
 }
 
 void SocketManager::wipePendingSecrets() {
@@ -1027,7 +1118,7 @@ void SocketManager::wipePendingSecrets() {
     wipe(pendingBackupNewPassword);
     wipe(pendingRecoveryNewPassword);
     wipe(recoveryCredential_);
-    pendingRecoveryPhrase.clear();
+    wipe(pendingRecoveryPhrase);
     wipePendingBackupCodes();
 }
 
@@ -1458,6 +1549,7 @@ bool SocketManager::confirmNewServerIdentity(const QString& serverId, bool trust
     trustStore.trust(currentServerId, pendingServerIdentityKey);
     pendingServerIdentityKey.clear();
     pendingServerName.clear();
+    setupTimer_->start();
     finishHandshake();
     return true;
 }
@@ -1490,6 +1582,16 @@ void SocketManager::endBeforeSession(const QString& why, bool permanent) {
     if (!why.isEmpty()) emit serverUnreachable(why);
 }
 
+void SocketManager::onSetupSilent() {
+    if (!socket || loggedIn_) return;
+
+    // Connected, and then nothing for too long: the same as a server that
+    // cannot be reached, and a reconnect tries again.
+    qWarning() << "The server stopped answering before the sign-in was through";
+    teardownSocket();
+    connectionFailed(QStringLiteral("The server is not answering."));
+}
+
 void SocketManager::abandonIdentityQuestion() {
     if (pendingServerIdentityKey.isEmpty()) return;
 
@@ -1511,6 +1613,7 @@ void SocketManager::teardownSocket() {
     // connection that is over.
     if (resolver_) resolver_->cancel();
     if (endpointTimer_) endpointTimer_->stop();
+    if (setupTimer_) setupTimer_->stop();
     endpoints_.clear();
     endpointIndex_ = 0;
     reachedServer_ = false;
@@ -1611,7 +1714,7 @@ void SocketManager::sendRegister(const QString& username, const QString& passwor
             wipe(p.credential);
             for (QString& code : p.codes) wipe(code);
             p.codes.clear();
-            p.mnemonic.clear();
+            wipe(p.mnemonic);
         };
 
         if (!p.ok) {
@@ -1812,7 +1915,7 @@ void SocketManager::sendRecoveryProvision(const QString& currentHash) {
 
         if (generation != connectionGeneration_ || !isConnected()) {
             for (QString& code : made.codes) wipe(code);
-            made.mnemonic.clear();
+            wipe(made.mnemonic);
             return;
         }
         if (!made.ok) {
@@ -1848,7 +1951,7 @@ void SocketManager::sendRecoveryProvision(const QString& currentHash) {
             qWarning() << "Keypair generation failed:" << e.what();
             for (QString& code : made.codes) wipe(code);
             made.codes.clear();
-            made.mnemonic.clear();
+            wipe(made.mnemonic);
         }
         if (!privKey.isEmpty()) sodium_memzero(privKey.data(), static_cast<size_t>(privKey.size()));
         return made;
@@ -1941,6 +2044,14 @@ void SocketManager::releaseMailboxFrame(quint64 token) {
 }
 
 void SocketManager::noteMailboxHandled(const MailboxMark& mark) {
+    // Nothing was done with it: the row stays for the next sign-in. The
+    // acknowledgement counts everything up to an id, so one such frame also
+    // keeps the later ones from being told of.
+    if (!dmIdentityOpen_) {
+        mailboxAckBlocked_ = true;
+        return;
+    }
+
     MailboxAck& a = mailboxAck_[int(mark.table)];
     if (mark.id > a.handled) a.handled = mark.id;
 }
@@ -1955,7 +2066,7 @@ quint64 SocketManager::mailboxLevel(MailboxTable table) const {
 
 void SocketManager::kickMailboxAck() {
     constexpr int kMailboxAckMs = 300;
-    if (mailboxAckInFlight_ || !sessionReady) return;
+    if (mailboxAckInFlight_ || !sessionReady || mailboxAckBlocked_) return;
 
     bool due = false;
     for (MailboxTable t : { MailboxTable::Messages, MailboxTable::Controls })
@@ -2019,6 +2130,8 @@ void SocketManager::resetMailboxAck() {
     mailboxAck_[1] = MailboxAck();
     currentMailbox_ = MailboxMark();
     mailboxAckInFlight_ = false;
+    dmIdentityOpen_ = false;
+    mailboxAckBlocked_ = false;
     mailboxAckSince_.invalidate();
     if (mailboxAckTimer_) mailboxAckTimer_->stop();
 }

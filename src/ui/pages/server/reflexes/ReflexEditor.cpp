@@ -1,5 +1,6 @@
 #include "ReflexEditor.h"
 
+#include "EventPicker.h"
 #include "ReflexMedia.h"
 #include "src/controllers/ReflexController.h"
 #include "src/theme/DisplayPrefs.h"
@@ -16,6 +17,7 @@
 #include "src/ui/pages/OverlayMessages.h"
 #include "src/utils/AvatarStore.h"
 #include "src/ui/Menu.h"
+#include "src/utils/DateTimeFormat.h"
 
 #include <QBoxLayout>
 #include <QComboBox>
@@ -806,8 +808,18 @@ QWidget* ReflexEditor::buildSoon(QWidget* parent) {
     soonIn_->setEmptyText(rx::text("label.everyCalendar"));
     v->addWidget(labelled(rx::text("label.inCalendars"), soonIn_, box));
 
+    // Which events of those calendars: every one, or the ones picked from a list.
+    soonEvents_ = new rx::IdPills([] { return QVector<QPair<QString, quint64>>(); }, [this](quint64 id) { return eventName(id); },
+                                  rx::text("tooltip.addEvent"), box);
+    soonEvents_->setEmptyText(rx::text("label.everyEvent"));
+    soonEvents_->setCustomPicker([this](const QRect& anchor, const QVector<quint64>& already) { openEventPicker(anchor, already); });
+    v->addWidget(labelled(rx::text("label.whichEvents"), soonEvents_, box));
+    eventPicker_ = new rx::EventPicker(this);
+    connect(eventPicker_, &rx::EventPicker::picked, soonEvents_, &rx::IdPills::addId);
+
     connect(soonLead_, qOverload<int>(&QComboBox::currentIndexChanged), this, &ReflexEditor::edited);
     connect(soonIn_, &rx::IdPills::changed, this, &ReflexEditor::edited);
+    connect(soonEvents_, &rx::IdPills::changed, this, &ReflexEditor::edited);
     return box;
 }
 
@@ -1003,6 +1015,131 @@ void ReflexEditor::buildFooter(QVBoxLayout* page) {
 
 void ReflexEditor::setController(synapsys::controller::ReflexController* controller) {
     ctx_.reflexes = controller;
+    if (!controller) return;
+
+    connect(controller, &synapsys::controller::ReflexController::eventsReceived, this, &ReflexEditor::onEventsReceived);
+
+    // A refused listing ends the wait: what was asked for stays unknown, and the picker has what came.
+    connect(controller, &synapsys::controller::ReflexController::eventsFailed, this, [this](quint64 calendar, const QString&) {
+        if (calendar == eventsPending_) onEventsReceived(calendar, eventsByIds_, QJsonArray(), false, {});
+    });
+}
+
+QString ReflexEditor::eventName(quint64 id) const {
+    const auto known = events_.constFind(id);
+    if (known == events_.constEnd()) return eventsNamed_ ? rx::text("label.eventGone") : QStringLiteral("…");
+
+    const QString title = known->title.isEmpty() ? rx::text("label.eventUntitled") : known->title;
+    return known->shortWhen.isEmpty() ? title : title + QStringLiteral(" · ") + known->shortWhen;
+}
+
+void ReflexEditor::askEvents(bool byIds, const QVector<quint64>& ids) {
+    // The calendars the trigger watches, or every one; only so many, a few at a time.
+    QVector<quint64> calendars = soonIn_->ids();
+    if (calendars.isEmpty())
+        for (const auto& [name, id] : ctx_.calendars) calendars.append(id);
+    if (calendars.size() > 8) calendars.resize(8);
+
+    // What was awaited is let go: its answer, if it comes, is for nothing now.
+    eventsQueue_ = calendars;
+    eventsAsking_ = ids;
+    eventsByIds_ = byIds;
+    eventsPending_ = 0;
+    askNextEvents();
+}
+
+void ReflexEditor::askNextEvents() {
+    if (eventsQueue_.isEmpty() || !ctx_.reflexes) {
+        // Done: the names asked after are known, or gone; a waiting picker opens.
+        eventsPending_ = 0;
+        eventsQueue_.clear();
+        if (eventsByIds_) {
+            eventsNamed_ = true;
+            soonEvents_->refresh();
+        }
+        if (eventPickWanted_) {
+            eventPickWanted_ = false;
+            showEventPicker(eventPickAnchor_, soonEvents_->ids());
+        }
+        return;
+    }
+
+    eventsPending_ = eventsQueue_.takeFirst();
+    ctx_.reflexes->requestEvents(eventsPending_, eventsAsking_, eventsByIds_);
+}
+
+void ReflexEditor::onEventsReceived(quint64 calendar, bool byIds, const QJsonArray& events, bool more, const QVector<quint64>&) {
+    // Only the answer awaited: another is for something asked before.
+    if (calendar == 0 || calendar != eventsPending_) return;
+
+    QVector<quint64> order;
+    for (const QJsonValue& v : events) {
+        const QJsonObject e = v.toObject();
+        const quint64 id = e.value("id").toString().toULongLong();
+        if (id == 0) continue;
+
+        const QDateTime start = QDateTime::fromMSecsSinceEpoch(e.value("start").toInteger()).toLocalTime();
+        const QString day = DateTimeFormat::instance().formatDate(start.date());
+        const QString repeat = e.value("repeat").toString();
+
+        KnownEvent known;
+        known.calendar = calendar;
+        known.title = e.value("title").toString();
+        known.when = e.value("allDay").toBool() ? day : day + QStringLiteral(", ") + DateTimeFormat::instance().formatTime(start.time());
+        known.shortWhen = day;
+        if (repeat != QLatin1String("none") && !repeat.isEmpty()) {
+            const QString every = repeat == QLatin1String("daily")      ? rx::text("label.repeatDaily")
+                                : repeat == QLatin1String("weekly")     ? rx::text("label.repeatWeekly")
+                                : repeat == QLatin1String("biweekly")   ? rx::text("label.repeatBiweekly")
+                                :                                         rx::text("label.repeatMonthly");
+            known.when = rx::text("label.repeatFrom").arg(every, known.when);
+            known.shortWhen = every;
+        }
+
+        events_.insert(id, known);
+        order.append(id);
+    }
+
+    // A listing replaces the calendar's last; a look-up only names.
+    if (!byIds) {
+        listed_.insert(calendar, order);
+        if (more) listedMore_.insert(calendar);
+        else listedMore_.remove(calendar);
+    }
+
+    askNextEvents();
+}
+
+void ReflexEditor::openEventPicker(const QRect& anchor, const QVector<quint64>&) {
+    // Listed afresh each time it opens: events come and go. It opens when the last calendar has answered.
+    if (!ctx_.reflexes) return;
+
+    eventPickWanted_ = true;
+    eventPickAnchor_ = anchor;
+    listed_.clear();
+    listedMore_.clear();
+    askEvents(false, {});
+}
+
+void ReflexEditor::showEventPicker(const QRect& anchor, const QVector<quint64>& already) {
+    QVector<rx::EventPicker::Choice> choices;
+    bool more = false;
+    const bool several = listed_.size() > 1;
+    QList<quint64> calendars = listed_.keys();
+    std::sort(calendars.begin(), calendars.end());
+    for (quint64 calendar : calendars) {
+        more = more || listedMore_.contains(calendar);
+        for (quint64 id : listed_.value(calendar)) {
+            const auto known = events_.constFind(id);
+            if (known == events_.constEnd() || already.contains(id)) continue;
+
+            QString detail = known->when;
+            if (several && ctx_.names.channel) detail = ctx_.names.channel(known->calendar) + QStringLiteral(" · ") + detail;
+            choices.append({ id, known->title.isEmpty() ? rx::text("label.eventUntitled") : known->title, detail });
+        }
+    }
+
+    eventPicker_->popUp(choices, more ? rx::text("label.eventsMore") : QString(), anchor);
 }
 
 void ReflexEditor::setChannels(const QVector<QPair<QString, quint64>>& post, const QVector<QPair<QString, quint64>>& chat) {
@@ -1141,6 +1278,19 @@ void ReflexEditor::load(const QJsonObject& definition, bool enabled, const QStri
     const bool listening = kind == QLatin1String("message") || kind == QLatin1String("reaction") || rx::countsMessages(kind);
     listenIn_->setIds(listening ? where : QVector<quint64>());
     soonIn_->setIds(kind == QLatin1String("event_soon") ? where : QVector<quint64>());
+
+    // The events it names are looked up by id, for their names; those already known are not asked after again.
+    QVector<quint64> picked;
+    if (kind == QLatin1String("event_soon"))
+        for (const QJsonValue& e : trigger.value("events").toArray())
+            if (const quint64 id = e.toString().toULongLong(); id != 0 && picked.size() < rx::kMaxListed) picked.append(id);
+    soonEvents_->setIds(picked);
+
+    QVector<quint64> unknown;
+    for (quint64 id : picked)
+        if (!events_.contains(id)) unknown.append(id);
+    eventsNamed_ = unknown.isEmpty();
+    if (!unknown.isEmpty()) askEvents(true, unknown);
 
     // What a protection trigger counts, and how long before an event.
     {
@@ -1449,6 +1599,9 @@ QJsonObject ReflexEditor::definition() const {
             QJsonArray in;
             for (quint64 id : soonIn_->ids()) in.append(QString::number(id));
             if (!in.isEmpty()) trigger["channels"] = in;
+            QJsonArray picked;
+            for (quint64 id : soonEvents_->ids()) picked.append(QString::number(id));
+            if (!picked.isEmpty()) trigger["events"] = picked;
             trigger["minutes"] = soonLead_->currentData().toInt();
         }
         if (kind == QLatin1String("message")) {
@@ -1518,4 +1671,11 @@ void ReflexEditor::saveFailed(const QString& reason) {
     busy_ = false;
     save_->setEnabled(true);
     error_->setText(reason);
+}
+
+void ReflexEditor::onConnectionEnded() {
+    if (!busy_) return;
+
+    // What was typed stays; saving it again sends it again.
+    saveFailed(rx::text("label.connectionEnded"));
 }

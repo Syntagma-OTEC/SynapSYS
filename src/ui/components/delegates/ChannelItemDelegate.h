@@ -15,8 +15,12 @@
 #include <QHash>
 #include <QPixmap>
 #include <QStyledItemDelegate>
+#include <QVector>
+
+#include <functional>
 
 class QTreeView;
+struct VoiceFace;
 
 /**
  * @class ChannelItemDelegate
@@ -68,6 +72,23 @@ public:
      */
     void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override;
 
+
+    /** @brief Who is in a voice channel's call, by its id, each with their 20 px face drawn; empty for nobody. */
+    using CallFaces = std::function<QVector<VoiceFace>(quint64 channelId)>;
+
+    /**
+     * @brief Where the faces under a voice or streaming channel come from (board Sidebar: a stack and
+     *        "9 in voice"; under a streaming one those live and "3 live · 9 here", with LIVE on its row).
+     *
+     * A channel with people in its call is that much taller; the view is told
+     * to lay out again when the calls change.
+     */
+    void setCallFaces(CallFaces faces) { callFaces_ = std::move(faces); }
+
+    /** @brief How many are in a voice channel's call, by its id: all a row's height needs, so no face is drawn for it. */
+    using CallCount = std::function<int(quint64 channelId)>;
+    void setCallCount(CallCount count) { callCount_ = std::move(count); }
+
 protected:
     void initStyleOption(QStyleOptionViewItem* option, const QModelIndex& index) const override;
 
@@ -84,7 +105,10 @@ private:
     /** @return A channel's spine as its row was last drawn, or worked out from a thread's option. */
     Spine spineOf(const QModelIndex& channel, const QStyleOptionViewItem& threadOption) const;
 
-    /** @brief A category's row is shorter than a channel's, its name centred in it. */
+    /**
+     * @brief A category's row is shorter than a channel's, its name centred in it; a voice
+     *        channel with people in its call is taller, by the row of their faces.
+     */
     QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const override;
 
     /**
@@ -102,4 +126,20 @@ private:
 
     /** @brief Each channel's spine as last drawn, by its id, for its threads' line to meet it. */
     mutable QHash<QString, Spine> spines_;
+
+    /** @brief See setCallFaces(). */
+    CallFaces callFaces_;
+    CallCount callCount_;
+
+    /** @return The id of the voice or streaming channel @p index is; 0 for anything else. */
+    quint64 callChannelOf(const QModelIndex& index) const;
+
+    /** @return The faces under @p index's row; none for anything but a voice or streaming channel. */
+    QVector<VoiceFace> facesOf(const QModelIndex& index) const;
+
+    /** @brief The faces and "N in voice" under a voice channel, or those live and "3 live · 9 here" under a streaming one. */
+    void paintFaces(QPainter* painter, const QRect& rect, const QVector<VoiceFace>& faces, bool streaming) const;
+
+    /** @return Whether @p index is a streaming channel with someone live: LIVE at its row's right end. */
+    bool showsLive(const QModelIndex& index) const;
 };

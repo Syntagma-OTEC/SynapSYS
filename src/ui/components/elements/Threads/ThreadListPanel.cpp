@@ -1,32 +1,29 @@
-#include "ThreadListPopup.h"
+#include "ThreadListPanel.h"
 #include "src/theme/DisplayPrefs.h"
 
-#include "src/ui/PopupArea.h"
 #include "src/theme/ThemeColors.h"
+#include "src/theme/WallpaperSurface.h"
+#include "src/ui/Icons.h"
 #include "src/ui/components/delegates/ChannelItemDelegate.h"
 #include "src/utils/DateTimeFormat.h"
 
 #include <QCoreApplication>
-#include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QListWidget>
 #include <QMouseEvent>
 #include <QPainter>
-#include <QPainterPath>
 #include <QPushButton>
-#include <QScreen>
 #include <QScrollBar>
 #include <QSet>
 #include <QStyledItemDelegate>
+#include <QToolButton>
 #include <QVBoxLayout>
 
 #include <algorithm>
 
 namespace {
-    constexpr int kWidth = 380;
     constexpr int kRowHeight = 52;
-    constexpr int kRadius = 10;
     constexpr int kGlyph = 16;
 }
 
@@ -36,7 +33,7 @@ namespace {
  */
 class ThreadRowDelegate : public QStyledItemDelegate {
 public:
-    explicit ThreadRowDelegate(ThreadListPopup* popup) : QStyledItemDelegate(popup), popup_(popup) {}
+    explicit ThreadRowDelegate(ThreadListPanel* panel) : QStyledItemDelegate(panel), panel_(panel) {}
 
     QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex&) const override {
         return QSize(option.rect.width(), synapsys::theme::DisplayPrefs::textPx(kRowHeight));
@@ -44,9 +41,9 @@ public:
 
     void paint(QPainter* p, const QStyleOptionViewItem& option, const QModelIndex& index) const override {
         const int i = index.row();
-        if (i < 0 || i >= popup_->threads_.size()) return;
+        if (i < 0 || i >= panel_->threads_.size()) return;
 
-        const ThreadListPopup::Entry& e = popup_->threads_.at(i);
+        const ThreadListPanel::Entry& e = panel_->threads_.at(i);
         const auto& colors = synapsys::theme::ThemeColors::instance();
 
         p->save();
@@ -66,7 +63,7 @@ public:
         QFont small = option.font;
         small.setPointSizeF(std::max(7.0, option.font.pointSizeF() - 1.5));
         const QFontMetrics sfm(small);
-        const QString following = e.following ? QCoreApplication::translate("ThreadListPopup", "label.threadFollowing") : QString();
+        const QString following = e.following ? QCoreApplication::translate("ThreadListPanel", "label.threadFollowing") : QString();
         const int followingWidth = following.isEmpty() ? 0 : sfm.horizontalAdvance(following) + 8;
 
         QFont name = option.font;
@@ -85,7 +82,7 @@ public:
         }
 
         p->setPen(colors.color(QStringLiteral("text-faint")));
-        const QString under = QCoreApplication::translate("ThreadListPopup", "label.threadSummary")
+        const QString under = QCoreApplication::translate("ThreadListPanel", "label.threadSummary")
             .arg(e.messages).arg(DateTimeFormat::instance().messageTimestamp(e.lastActivity.toLocalTime()));
         p->drawText(QRect(x, r.top() + nfm.height() + 2, std::max(0, r.right() - x), sfm.height()), Qt::AlignLeft | Qt::AlignVCenter,
                     sfm.elidedText(under, Qt::ElideRight, std::max(0, r.right() - x)));
@@ -96,58 +93,68 @@ public:
         if (event->type() != QEvent::MouseButtonRelease) return false;
 
         const auto* me = static_cast<QMouseEvent*>(event);
-        if (me->button() != Qt::LeftButton || index.row() < 0 || index.row() >= popup_->threads_.size()) return false;
+        if (me->button() != Qt::LeftButton || index.row() < 0 || index.row() >= panel_->threads_.size()) return false;
 
-        const QString id = popup_->threads_.at(index.row()).threadId;
-        popup_->hide();
-        emit popup_->openRequested(id);
+        emit panel_->openRequested(panel_->threads_.at(index.row()).threadId);
         return true;
     }
 
 private:
-    ThreadListPopup* popup_;
+    ThreadListPanel* panel_;
 };
 
-ThreadListPopup::ThreadListPopup(QWidget* parent) : QFrame(parent) {
-    setObjectName(QStringLiteral("threadListPopup"));
-    setWindowFlags(Qt::Popup | Qt::FramelessWindowHint | Qt::NoDropShadowWindowHint);
-    setAttribute(Qt::WA_TranslucentBackground);
-    setFixedWidth(kWidth);
+ThreadListPanel::ThreadListPanel(QWidget* parent) : QWidget(parent) {
+    setObjectName(QStringLiteral("threadListPanel"));
+    setAttribute(Qt::WA_StyledBackground, true);
+    setProperty(synapsys::theme::WallpaperSurface::kPanelProperty, true);
 
     auto* column = new QVBoxLayout(this);
-    column->setContentsMargins(6, 12, 6, 8);
-    column->setSpacing(6);
+    column->setContentsMargins(12, 10, 12, 10);
+    column->setSpacing(8);
 
+    // Threads, New thread, close.
     auto* head = new QHBoxLayout;
-    head->setContentsMargins(10, 0, 10, 0);
+    head->setSpacing(6);
 
-    title_ = new QLabel(QCoreApplication::translate("ThreadListPopup", "label.threads"), this);
-    QFont bold = title_->font();
-    bold.setBold(true);
-    title_->setFont(bold);
+    title_ = new QLabel(QCoreApplication::translate("ThreadListPanel", "label.threads"), this);
+    title_->setObjectName(QStringLiteral("panelTitle"));
 
-    start_ = new QPushButton(QCoreApplication::translate("ThreadListPopup", "button.newThread"), this);
+    close_ = new QToolButton(this);
+    close_->setObjectName(QStringLiteral("searchPanelClose"));
+    close_->setIcon(synapsys::ui::themedIcon(u"close"));
+    close_->setAutoRaise(true);
+    close_->setCursor(Qt::PointingHandCursor);
+    close_->setToolTip(QCoreApplication::translate("ThreadListPanel", "tooltip.closeThreads"));
+    close_->setAccessibleName(close_->toolTip());
+    connect(close_, &QToolButton::clicked, this, &ThreadListPanel::closeRequested);
+
+    start_ = new QPushButton(QCoreApplication::translate("ThreadListPanel", "button.newThread"), this);
     start_->setObjectName(QStringLiteral("threadListNew"));
     start_->setCursor(Qt::PointingHandCursor);
-    connect(start_, &QPushButton::clicked, this, [this] { hide(); emit startRequested(); });
+    connect(start_, &QPushButton::clicked, this, &ThreadListPanel::startRequested);
 
     head->addWidget(title_);
     head->addStretch(1);
     head->addWidget(start_, 0, Qt::AlignVCenter);
+    head->addWidget(close_);
     column->addLayout(head);
 
     empty_ = new QWidget(this);
     empty_->setObjectName(QStringLiteral("threadListEmpty"));
     auto* emptyColumn = new QVBoxLayout(empty_);
-    emptyColumn->setContentsMargins(10, 10, 10, 12);
+    emptyColumn->setContentsMargins(16, 24, 16, 24);
     emptyColumn->setSpacing(3);
     emptyTitle_ = new QLabel(empty_);
     emptyTitle_->setWordWrap(true);
     emptyHint_ = new QLabel(empty_);
     emptyHint_->setWordWrap(true);
+    // Centred in the panel, as the inbox's words are.
+    for (QLabel* l : { emptyTitle_, emptyHint_ }) l->setAlignment(Qt::AlignHCenter | Qt::AlignTop);
+    emptyColumn->addStretch(1);
     emptyColumn->addWidget(emptyTitle_);
     emptyColumn->addWidget(emptyHint_);
-    column->addWidget(empty_);
+    emptyColumn->addStretch(1);
+    column->addWidget(empty_, 1);
 
     auto restyle = [this] {
         const auto& colors = synapsys::theme::ThemeColors::instance();
@@ -169,7 +176,7 @@ ThreadListPopup::ThreadListPopup(QWidget* parent) : QFrame(parent) {
     list_->setCursor(Qt::PointingHandCursor);
     list_->setItemDelegate(new ThreadRowDelegate(this));
 
-    setStyleSheet(QStringLiteral("#threadListPopup QLabel, #threadListEmpty { background: transparent; border: none; }"
+    setStyleSheet(QStringLiteral("#threadListPanel QLabel, #threadListEmpty { background: transparent; border: none; }"
                                  "#threadListList { background: transparent; border: none; }"));
     column->addWidget(list_, 1);
 
@@ -182,7 +189,7 @@ ThreadListPopup::ThreadListPopup(QWidget* parent) : QFrame(parent) {
     setLoading();
 }
 
-void ThreadListPopup::setLoading() {
+void ThreadListPanel::setLoading() {
     threads_.clear();
     more_ = false;
     loadingMore_ = false;
@@ -190,20 +197,19 @@ void ThreadListPopup::setLoading() {
     list_->clear();
     list_->hide();
 
-    emptyTitle_->setText(QCoreApplication::translate("ThreadListPopup", "label.threadsLoading"));
+    emptyTitle_->setText(QCoreApplication::translate("ThreadListPanel", "label.threadsLoading"));
     emptyHint_->hide();
     empty_->show();
-    adjustSize();
 }
 
-void ThreadListPopup::setThreads(const QVector<Entry>& threads, bool more, bool mayStart) {
+void ThreadListPanel::setThreads(const QVector<Entry>& threads, bool more, bool mayStart) {
     threads_.clear();
     list_->clear();
     start_->setVisible(mayStart);
     appendThreads(threads, more);
 }
 
-void ThreadListPopup::appendThreads(const QVector<Entry>& threads, bool more) {
+void ThreadListPanel::appendThreads(const QVector<Entry>& threads, bool more) {
     more_ = more;
     loadingMore_ = false;
 
@@ -221,42 +227,10 @@ void ThreadListPopup::appendThreads(const QVector<Entry>& threads, bool more) {
     refresh();
 }
 
-void ThreadListPopup::refresh() {
-    emptyTitle_->setText(QCoreApplication::translate("ThreadListPopup", "label.noThreadsTitle"));
-    emptyHint_->setText(QCoreApplication::translate("ThreadListPopup", "label.noThreadsHint"));
+void ThreadListPanel::refresh() {
+    emptyTitle_->setText(QCoreApplication::translate("ThreadListPanel", "label.noThreadsTitle"));
+    emptyHint_->setText(QCoreApplication::translate("ThreadListPanel", "label.noThreadsHint"));
     emptyHint_->show();
     empty_->setVisible(threads_.isEmpty());
     list_->setVisible(!threads_.isEmpty());
-    list_->setFixedHeight(std::min<int>(int(threads_.size()), 8) * synapsys::theme::DisplayPrefs::textPx(kRowHeight) + 2);
-    adjustSize();
-}
-
-void ThreadListPopup::popUp(const QRect& anchor) {
-    adjustSize();
-    QPoint pos(anchor.right() - width(), anchor.bottom() + 6);
-
-    {
-        // Inside the window it opens over, and no larger than it.
-        const QRect avail = synapsys::ui::popupArea(this, anchor.center());
-        synapsys::ui::fitInto(this, avail);
-        pos.setX(std::clamp(pos.x(), avail.left(), std::max(avail.left(), avail.right() - width())));
-        pos.setY(std::clamp(pos.y(), avail.top(), std::max(avail.top(), avail.bottom() - height())));
-    }
-
-    move(pos);
-    show();
-    raise();
-}
-
-void ThreadListPopup::paintEvent(QPaintEvent* event) {
-    QPainter p(this);
-    p.setRenderHint(QPainter::Antialiasing, true);
-    const auto& colors = synapsys::theme::ThemeColors::instance();
-
-    QPainterPath card;
-    card.addRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), kRadius, kRadius);
-    p.fillPath(card, colors.color(QStringLiteral("bg-panel")));
-    p.setPen(QPen(colors.color(QStringLiteral("border"))));
-    p.drawPath(card);
-    QFrame::paintEvent(event);
 }

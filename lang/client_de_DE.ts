@@ -207,7 +207,7 @@ Neue Identität: %3</translation>
         </message>
         <message>
             <source>messageBox.dmIdentityReplaced.body</source>
-            <translation>Dieses Gerät konnte nicht öffnen, was es für die Direktnachrichten dieses Kontos aufbewahrt hat, meist weil das Passwort anderswo geändert oder das Konto wiederhergestellt wurde. Der alte Verlauf und deine verifizierten Kontakte wurden beiseitegelegt, nicht gelöscht, und für dich wurde ein neuer Schlüssel erzeugt. Alle, denen du schreibst, sehen eine neue Sicherheitsnummer für dich; vergleicht sie erneut.</translation>
+            <translation>Dieses Gerät konnte nicht öffnen, was es für die Direktnachrichten dieses Kontos aufbewahrt hat, meist weil das Passwort anderswo geändert oder das Konto wiederhergestellt wurde. Der alte Verlauf, deine verifizierten Kontakte, gespeicherte Nachrichten, Mitgliedsnotizen, Favoriten und Benachrichtigungseinstellungen wurden beiseitegelegt, nicht gelöscht, und für dich wurde ein neuer Schlüssel erzeugt. Alle, denen du schreibst, sehen eine neue Sicherheitsnummer für dich; vergleicht sie erneut.</translation>
         </message>
         <message>
             <source>messageBox.rememberedLoginRejected.title</source>
@@ -439,6 +439,18 @@ Neue Identität: %3</translation>
             <source>label.unknownMember</source>
             <translation>Unbekanntes Mitglied</translation>
         </message>
+        <message>
+            <source>tab.voice</source>
+            <translation>Sprache</translation>
+        </message>
+        <message>
+            <source>messageBox.voiceUnsaved.title</source>
+            <translation>Änderungen verwerfen?</translation>
+        </message>
+        <message>
+            <source>messageBox.voiceUnsaved.body</source>
+            <translation>Die Spracheinstellungen dieses Kanals sind noch nicht gespeichert. Trotzdem den Kanal wechseln und sie verlieren?</translation>
+        </message>
     </context>
     <context>
         <name>DmConversationController</name>
@@ -648,6 +660,34 @@ Nicht mehr speichern?</translation>
             <source>messageBox.dmHistoryUnreadable.body</source>
             <translation>Der gespeicherte Verlauf deiner Unterhaltung mit %1 konnte nicht gelesen werden. Neue Nachrichten von dieser Person werden bis zur Abmeldung angezeigt und nicht gespeichert.</translation>
         </message>
+        <message>
+            <source>label.callLineShort</source>
+            <translation>Anruf · unter einer Minute</translation>
+        </message>
+        <message>
+            <source>label.callLineMinutes</source>
+            <translation>Anruf · %1 Min.</translation>
+        </message>
+        <message>
+            <source>label.callLineMissed</source>
+            <translation>Verpasster Anruf von %1</translation>
+        </message>
+        <message>
+            <source>label.callLineDeclinedByMe</source>
+            <translation>Du hast einen Anruf von %1 abgelehnt</translation>
+        </message>
+        <message>
+            <source>label.callLineDeclinedByPeer</source>
+            <translation>%1 hat den Anruf abgelehnt</translation>
+        </message>
+        <message>
+            <source>label.callLineNoAnswer</source>
+            <translation>%1 hat nicht geantwortet</translation>
+        </message>
+        <message>
+            <source>label.callLine</source>
+            <translation>Anruf</translation>
+        </message>
     </context>
     <context>
         <name>DmSessionController</name>
@@ -740,6 +780,14 @@ Es ist ein anderes Konto, mit eigenen Schlüsseln. Fahre nur fort, wenn du weiß
         <message>
             <source>messageBox.dmRequestRetry.body</source>
             <translation>%1 konnte deine Direktnachrichten-Anfrage nicht annehmen, weil sie mit veralteten Schlüsseln erstellt wurde. Die Schlüssel wurden erneuert; sende die Anfrage noch einmal.</translation>
+        </message>
+        <message>
+            <source>messageBox.dmPeersDamaged.title</source>
+            <translation>Gespeicherte Kontakte beschädigt</translation>
+        </message>
+        <message>
+            <source>messageBox.dmPeersDamaged.body</source>
+            <translation>Die Datei mit den Schlüsseln der Personen, denen du schreibst, ließ sich nicht öffnen und wurde beiseitegelegt, nicht gelöscht. Alle erscheinen als neue Kontakte, bis ihr wieder schreibt, und die bestätigten Sicherheitsnummern sind nicht mehr markiert. Vergleiche sie erneut mit deinen Kontakten.</translation>
         </message>
     </context>
     <context>
@@ -1316,6 +1364,10 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         <message>
             <source>label.apoptosisFailedTitle</source>
             <translation>Apoptosis-Code nicht gespeichert</translation>
+        </message>
+        <message>
+            <source>label.tabVoice</source>
+            <translation>Sprache und Video</translation>
         </message>
     </context>
     <context>
@@ -2262,6 +2314,50 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
             <source>messageBox.nothingToRemove.error</source>
             <translation>Es gibt keine zusätzliche Anmeldung zum Entfernen.</translation>
         </message>
+        <message>
+            <source>messageBox.voiceUnavailable.error</source>
+            <translation>Sprache ist auf diesem Server gerade nicht verfügbar.</translation>
+        </message>
+        <message>
+            <source>messageBox.callFull.error</source>
+            <translation>Dieses Gespräch ist voll.</translation>
+        </message>
+        <message>
+            <source>messageBox.noTicket.error</source>
+            <translation>Das Beitreten hat zu lange gedauert. Versuch es noch einmal.</translation>
+        </message>
+        <message>
+            <source>messageBox.notInCall.error</source>
+            <translation>Du bist nicht in diesem Gespräch.</translation>
+        </message>
+        <message>
+            <source>messageBox.roomNotFound.error</source>
+            <translation>Diesen Raum gibt es nicht mehr.</translation>
+        </message>
+        <message>
+            <source>messageBox.roomFull.error</source>
+            <translation>Dieser Raum ist voll.</translation>
+        </message>
+        <message>
+            <source>messageBox.tooManyRooms.error</source>
+            <translation>Kein Raum möglich: Der Kanal hat schon so viele wie erlaubt, oder du hast dort bereits einen vorübergehenden Raum.</translation>
+        </message>
+        <message>
+            <source>messageBox.temporaryRoomsOff.error</source>
+            <translation>Vorübergehende Räume sind in diesem Kanal ausgeschaltet.</translation>
+        </message>
+        <message>
+            <source>messageBox.invalidLimit.error</source>
+            <translation>Ein Personenlimit reicht von 0 bis 99.</translation>
+        </message>
+        <message>
+            <source>messageBox.invalidSettings.error</source>
+            <translation>Diese Spracheinstellungen sind nicht möglich.</translation>
+        </message>
+        <message>
+            <source>messageBox.streamsFull.error</source>
+            <translation>In diesem Kanal sind so viele Leute live, wie er zulässt. Versuch es wieder, wenn jemand aufhört.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -2343,6 +2439,26 @@ Annehmen?</translation>
         <message>
             <source>label.newServerTrustQuestion</source>
             <translation>Diesem Server vertrauen?</translation>
+        </message>
+        <message>
+            <source>label.fingerprint</source>
+            <translation>Server-Fingerabdruck</translation>
+        </message>
+        <message>
+            <source>button.copyFingerprint</source>
+            <translation>Kopieren</translation>
+        </message>
+        <message>
+            <source>button.copiedFingerprint</source>
+            <translation>Kopiert</translation>
+        </message>
+        <message>
+            <source>button.dontTrustServer</source>
+            <translation>Nicht vertrauen</translation>
+        </message>
+        <message>
+            <source>button.trustServer</source>
+            <translation>Diesem Server vertrauen</translation>
         </message>
     </context>
     <context>
@@ -3281,6 +3397,10 @@ In deiner E-Mail-App öffnen?</translation>
             <source>label.forwardNotOpen</source>
             <translation>Das Original liegt in einem Kanal, den du nicht öffnen kannst.</translation>
         </message>
+        <message>
+            <source>action.callBack</source>
+            <translation>Zurückrufen</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageModel</name>
@@ -3377,6 +3497,10 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>errorMsg.passwordWeak</source>
             <translation>Das neue Passwort erfüllt noch nicht alle oben genannten Anforderungen.</translation>
+        </message>
+        <message>
+            <source>label.connectionEnded</source>
+            <translation>Die Verbindung wurde getrennt, bevor der Server antwortete. Versuche es erneut, sobald sie wieder steht.</translation>
         </message>
     </context>
     <context>
@@ -4081,6 +4205,110 @@ In deiner E-Mail-App öffnen?</translation>
             <source>tooltip.permissionManageReflexes</source>
             <translation>Die Reflexe des Servers erstellen, ändern und ein- oder ausschalten. Ein Reflex handelt mit den Berechtigungen dessen, der ihn zuletzt gespeichert hat.</translation>
         </message>
+        <message>
+            <source>label.permissionConnect</source>
+            <translation>Verbinden</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionConnect</source>
+            <translation>Sprach- und Streamingkanälen beitreten: zuhören und Streams ansehen.</translation>
+        </message>
+        <message>
+            <source>label.permissionSpeak</source>
+            <translation>Sprechen</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionSpeak</source>
+            <translation>In Sprach- und Streamingkanälen sprechen.</translation>
+        </message>
+        <message>
+            <source>label.permissionUseVoiceActivity</source>
+            <translation>Sprachaktivierung verwenden</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionUseVoiceActivity</source>
+            <translation>Sprechen, ohne eine Taste zu halten. Ohne diese Berechtigung nur Push-to-Talk.</translation>
+        </message>
+        <message>
+            <source>label.permissionWhisper</source>
+            <translation>Flüstern</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionWhisper</source>
+            <translation>Mit einer Person oder einem Raum desselben Sprachkanals sprechen, ohne dass andere es hören.</translation>
+        </message>
+        <message>
+            <source>label.permissionBroadcast</source>
+            <translation>Rundruf</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionBroadcast</source>
+            <translation>Zu allen Räumen eines Sprachkanals zugleich sprechen.</translation>
+        </message>
+        <message>
+            <source>label.permissionPrioritySpeaker</source>
+            <translation>Vorrangsprecher</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionPrioritySpeaker</source>
+            <translation>Den Rest des eigenen Raums beim Sprechen leiser stellen.</translation>
+        </message>
+        <message>
+            <source>label.permissionCreateRooms</source>
+            <translation>Räume erstellen</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionCreateRooms</source>
+            <translation>Einem Sprachkanal vorübergehende Räume hinzufügen.</translation>
+        </message>
+        <message>
+            <source>label.permissionMoveMembers</source>
+            <translation>Mitglieder verschieben</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionMoveMembers</source>
+            <translation>Mitglieder unterhalb des eigenen Rangs zwischen Räumen verschieben oder aus einem Gespräch nehmen.</translation>
+        </message>
+        <message>
+            <source>label.permissionMuteMembers</source>
+            <translation>Mitglieder stummschalten</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionMuteMembers</source>
+            <translation>Mitglieder unterhalb des eigenen Rangs für alle und in jedem Gespräch stummschalten. Beendet auch ihre Streams.</translation>
+        </message>
+        <message>
+            <source>label.permissionDeafenMembers</source>
+            <translation>Mitglieder taubschalten</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionDeafenMembers</source>
+            <translation>Mitglieder unterhalb des eigenen Rangs in Gesprächen nichts mehr hören lassen.</translation>
+        </message>
+        <message>
+            <source>label.permissionShareScreen</source>
+            <translation>Bildschirm teilen</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionShareScreen</source>
+            <translation>In einem Streamingkanal einen Bildschirm oder ein Fenster zeigen.</translation>
+        </message>
+        <message>
+            <source>label.permissionCamera</source>
+            <translation>Kamera</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionCamera</source>
+            <translation>In einem Streamingkanal die eigene Kamera zeigen.</translation>
+        </message>
+        <message>
+            <source>label.callPermissions</source>
+            <translation>Sprach- und Streamingberechtigungen</translation>
+        </message>
+        <message>
+            <source>label.callPermissionsNote</source>
+            <translation>Beitreten, Sprechen und Zeigen in Gesprächen; Kanäle können sie überschreiben</translation>
+        </message>
     </context>
     <context>
         <name>InvitesSection</name>
@@ -4523,6 +4751,22 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>tooltip.selfPanelSettings</source>
             <translation>Benutzereinstellungen</translation>
+        </message>
+        <message>
+            <source>tooltip.voiceMute</source>
+            <translation>Stummschalten</translation>
+        </message>
+        <message>
+            <source>tooltip.voiceUnmute</source>
+            <translation>Stummschaltung aufheben</translation>
+        </message>
+        <message>
+            <source>tooltip.voiceDeafen</source>
+            <translation>Taubschalten</translation>
+        </message>
+        <message>
+            <source>tooltip.voiceUndeafen</source>
+            <translation>Taubschaltung aufheben</translation>
         </message>
     </context>
     <context>
@@ -5530,6 +5774,66 @@ In deiner E-Mail-App öffnen?</translation>
             <source>audit.reflex.run_now</source>
             <translation>%1 hat den Reflex %2 sofort laufen lassen</translation>
         </message>
+        <message>
+            <source>audit.member.call_mute</source>
+            <translation>%1 hat %2 in Gesprächen stummgeschaltet</translation>
+        </message>
+        <message>
+            <source>audit.member.call_unmute</source>
+            <translation>%1 hat die Stummschaltung von %2 aufgehoben</translation>
+        </message>
+        <message>
+            <source>audit.member.call_deafen</source>
+            <translation>%1 hat %2 in Gesprächen taubgeschaltet</translation>
+        </message>
+        <message>
+            <source>audit.member.call_undeafen</source>
+            <translation>%1 hat die Taubschaltung von %2 aufgehoben</translation>
+        </message>
+        <message>
+            <source>audit.member.call_disconnect</source>
+            <translation>%1 hat %2 aus einem Gespräch genommen</translation>
+        </message>
+        <message>
+            <source>audit.member.call_move</source>
+            <translation>%1 hat %2 in einen anderen Raum verschoben</translation>
+        </message>
+        <message>
+            <source>audit.channel.voice_settings</source>
+            <translation>%1 hat die Spracheinstellungen von %2 geändert</translation>
+        </message>
+        <message>
+            <source>audit.channel.room_create</source>
+            <translation>%1 hat %2 einen Raum hinzugefügt</translation>
+        </message>
+        <message>
+            <source>audit.channel.room_update</source>
+            <translation>%1 hat einen Raum in %2 geändert</translation>
+        </message>
+        <message>
+            <source>audit.channel.room_delete</source>
+            <translation>%1 hat einen Raum in %2 gelöscht</translation>
+        </message>
+        <message>
+            <source>audit.detail.room</source>
+            <translation>Raum: %1</translation>
+        </message>
+        <message>
+            <source>audit.detail.voiceSettings</source>
+            <translation>%1 kbit/s · bis zu %2 Räume · Standardlimit %3</translation>
+        </message>
+        <message>
+            <source>audit.detail.tempRoomsOn</source>
+            <translation>Vorübergehende Räume an</translation>
+        </message>
+        <message>
+            <source>audit.detail.tempRoomsOff</source>
+            <translation>Vorübergehende Räume aus</translation>
+        </message>
+        <message>
+            <source>audit.member.call_stop_stream</source>
+            <translation>%1 hat den Stream von %2 beendet</translation>
+        </message>
     </context>
     <context>
         <name>OwnerWelcomePage</name>
@@ -5747,6 +6051,10 @@ In deiner E-Mail-App öffnen?</translation>
             <source>label.pinsNoMatchHint</source>
             <translation>Versuche es mit anderen Wörtern.</translation>
         </message>
+        <message>
+            <source>tooltip.closePins</source>
+            <translation>Angeheftete Nachrichten schließen</translation>
+        </message>
     </context>
     <context>
         <name>ChatPage</name>
@@ -5796,6 +6104,10 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>label.limitMaxStickers</source>
             <translation>Sticker</translation>
+        </message>
+        <message>
+            <source>label.connectionEnded</source>
+            <translation>Die Verbindung wurde getrennt, bevor der Server antwortete. Versuche es erneut, sobald sie wieder steht.</translation>
         </message>
     </context>
     <context>
@@ -6243,7 +6555,7 @@ In deiner E-Mail-App öffnen?</translation>
         </message>
     </context>
     <context>
-        <name>ThreadListPopup</name>
+        <name>ThreadListPanel</name>
         <message>
             <source>label.threads</source>
             <translation>Threads</translation>
@@ -6271,6 +6583,10 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>label.noThreadsHint</source>
             <translation>Starte einen mit „Neuer Thread“ oder aus einer Nachricht: Klicke sie mit rechts an.</translation>
+        </message>
+        <message>
+            <source>tooltip.closeThreads</source>
+            <translation>Threads schließen</translation>
         </message>
     </context>
     <context>
@@ -8230,6 +8546,14 @@ In deiner E-Mail-App öffnen?</translation>
             <source>tooltip.moreViews</source>
             <translation>Mehr</translation>
         </message>
+        <message>
+            <source>tooltip.call</source>
+            <translation>Anrufen</translation>
+        </message>
+        <message>
+            <source>tooltip.videoCall</source>
+            <translation>Videoanruf</translation>
+        </message>
     </context>
     <context>
         <name>CalendarView</name>
@@ -8545,6 +8869,122 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>label.calendarUnreadable</source>
             <translation>(nicht lesbar)</translation>
+        </message>
+        <message>
+            <source>button.calendarImport</source>
+            <translation>Importieren</translation>
+        </message>
+        <message>
+            <source>dialog.calendarImport.title</source>
+            <translation>Kalenderdatei importieren</translation>
+        </message>
+        <message>
+            <source>dialog.calendarImport.allFiles</source>
+            <translation>Alle Dateien</translation>
+        </message>
+        <message>
+            <source>label.icsTooLarge</source>
+            <translation>Die Datei ist größer als %1 KB, mehr als eine Kalenderdatei braucht.</translation>
+        </message>
+        <message>
+            <source>label.icsUnreadable</source>
+            <translation>Die Datei konnte nicht gelesen werden: %1</translation>
+        </message>
+        <message>
+            <source>label.icsNotACalendar</source>
+            <translation>Das ist keine Kalenderdatei.</translation>
+        </message>
+        <message>
+            <source>label.icsCancelled</source>
+            <translation>%1 abgesagt</translation>
+        </message>
+        <message>
+            <source>label.icsChanged</source>
+            <translation>%1 geänderte(r) Einzeltermin(e) von Wiederholungen</translation>
+        </message>
+        <message>
+            <source>label.icsInvalid</source>
+            <translation>%1 nicht lesbar oder zu lang</translation>
+        </message>
+        <message>
+            <source>label.icsBeyondLimit</source>
+            <translation>%2 über dem Limit von %1</translation>
+        </message>
+        <message>
+            <source>label.icsNothing</source>
+            <translation>Die Datei enthält keine Termine zum Importieren.</translation>
+        </message>
+        <message>
+            <source>label.icsNothingLeftOut</source>
+            <translation>Die Datei enthält keine Termine zum Importieren. Ausgelassen: %1.</translation>
+        </message>
+        <message>
+            <source>label.icsLeftOut</source>
+            <translation>Ausgelassen: %1.</translation>
+        </message>
+        <message>
+            <source>label.icsUntitled</source>
+            <translation>Termin ohne Titel</translation>
+        </message>
+        <message>
+            <source>label.icsUntil</source>
+            <translation>bis %1</translation>
+        </message>
+        <message>
+            <source>label.icsAlready</source>
+            <translation>Schon in diesem Kalender</translation>
+        </message>
+        <message>
+            <source>label.icsNoteRepeat</source>
+            <translation>Die Wiederholung lässt sich nicht übernehmen: einmalig</translation>
+        </message>
+        <message>
+            <source>label.icsNoteDates</source>
+            <translation>Ausgenommene Wiederholungstermine werden nicht übernommen</translation>
+        </message>
+        <message>
+            <source>label.icsNoteZone</source>
+            <translation>Unbekannte Zeitzone: in deiner Zeit gelesen</translation>
+        </message>
+        <message>
+            <source>label.icsNoteCut</source>
+            <translation>Einiges wurde gekürzt</translation>
+        </message>
+        <message>
+            <source>label.icsNoteNoEnd</source>
+            <translation>Kein Ende angegeben</translation>
+        </message>
+        <message>
+            <source>label.icsConnectionLost</source>
+            <translation>Die Verbindung wurde unterbrochen.</translation>
+        </message>
+        <message>
+            <source>label.icsNotMade</source>
+            <translation>Konnte nicht angelegt werden.</translation>
+        </message>
+        <message>
+            <source>label.icsProgress</source>
+            <translation>Import %1 von %2…</translation>
+        </message>
+        <message>
+            <source>label.icsImported</source>
+            <translation>Importierte Termine: %1</translation>
+        </message>
+        <message>
+            <source>label.icsReport</source>
+            <translation>Importierte Termine: %1 von %2.</translation>
+        </message>
+        <message>
+            <source>action.calendarEdit</source>
+            <translation>Bearbeiten</translation>
+        </message>
+        <message>
+            <source>action.calendarDelete</source>
+            <translation>Löschen</translation>
+        </message>
+        <message>
+            <source>action.calendarNewEvent</source>
+            <translation>Neuer Termin</translation>
         </message>
     </context>
     <context>
@@ -9489,6 +9929,10 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>label.contentPermissions</source>
             <translation>INHALTE</translation>
+        </message>
+        <message>
+            <source>label.callPermissions</source>
+            <translation>SPRACHE UND STREAMING</translation>
         </message>
     </context>
     <context>
@@ -13782,6 +14226,58 @@ Die besten 5:
             <source>icon.gear</source>
             <translation>Zahnrad</translation>
         </message>
+        <message>
+            <source>label.connectionEnded</source>
+            <translation>Die Verbindung wurde getrennt, bevor der Server antwortete. Versuche es erneut, sobald sie wieder steht.</translation>
+        </message>
+        <message>
+            <source>label.whichEvents</source>
+            <translation>Termine</translation>
+        </message>
+        <message>
+            <source>label.everyEvent</source>
+            <translation>Jeder Termin</translation>
+        </message>
+        <message>
+            <source>tooltip.addEvent</source>
+            <translation>Termin hinzufügen</translation>
+        </message>
+        <message>
+            <source>label.eventGone</source>
+            <translation>Gelöschter Termin</translation>
+        </message>
+        <message>
+            <source>label.eventUntitled</source>
+            <translation>Termin ohne Titel</translation>
+        </message>
+        <message>
+            <source>label.repeatDaily</source>
+            <translation>Täglich</translation>
+        </message>
+        <message>
+            <source>label.repeatWeekly</source>
+            <translation>Wöchentlich</translation>
+        </message>
+        <message>
+            <source>label.repeatBiweekly</source>
+            <translation>Alle zwei Wochen</translation>
+        </message>
+        <message>
+            <source>label.repeatMonthly</source>
+            <translation>Monatlich</translation>
+        </message>
+        <message>
+            <source>label.repeatFrom</source>
+            <translation>%1 ab %2</translation>
+        </message>
+        <message>
+            <source>label.eventsMore</source>
+            <translation>Es werden nur die ersten 200 Termine aufgelistet.</translation>
+        </message>
+        <message>
+            <source>error.invalidEvent</source>
+            <translation>Einer der gewählten Termine ist ungültig.</translation>
+        </message>
     </context>
     <context>
         <name>CommandPopup</name>
@@ -14087,11 +14583,19 @@ Erreicht unter %2</translation>
         </message>
         <message>
             <source>label.shortcutsFooter</source>
-            <translation>Öffnet sich mit Strg+/ im Chat und über das Menü auf deinem Namen unten in der Kanalliste. Die Tastenkürzel sind vorerst fest.</translation>
+            <translation>Öffnet sich mit Strg+/ im Chat und über das Menü auf deinem Namen unten in der Kanalliste.</translation>
         </message>
         <message>
             <source>row.saveMessage</source>
             <translation>Die Nachricht unter dem Zeiger speichern</translation>
+        </message>
+        <message>
+            <source>label.shortcutsFixed</source>
+            <translation>Die Tastenkürzel sind vorerst fest.</translation>
+        </message>
+        <message>
+            <source>button.close</source>
+            <translation>Schließen</translation>
         </message>
     </context>
     <context>
@@ -14636,10 +15140,6 @@ Erreicht unter %2</translation>
             <translation>Hier hat dich in den letzten 30 Tagen nichts erwähnt.</translation>
         </message>
         <message>
-            <source>label.inboxFootnote</source>
-            <translation>Neueste zuerst, die letzten 30 Tage, aus den Kanälen, die du sehen kannst. Blockierte Personen sind immer ausgenommen, stummgeschaltete Kanäle außer bei „Alle“.</translation>
-        </message>
-        <message>
             <source>tab.saved</source>
             <translation>Gespeichert</translation>
         </message>
@@ -14861,10 +15361,6 @@ Erreicht unter %2</translation>
         <message>
             <source>label.savedEmpty</source>
             <translation>Noch nichts gespeichert. Rechtsklick auf eine Nachricht › Nachricht speichern, oder Strg+S mit dem Zeiger darüber.</translation>
-        </message>
-        <message>
-            <source>label.savedFootnote</source>
-            <translation>Bis zu 500, auf diesem Gerät gespeichert und versiegelt wie Lieblings-GIFs. Eine Kopie des Textes bleibt erhalten, sodass eine gespeicherte Direktnachricht auch dann lesbar ist, wenn ihr Verlauf weg ist. Eine Erinnerung, die fällig wurde, während die App geschlossen war, erscheint einmal beim nächsten Start.</translation>
         </message>
     </context>
     <context>
@@ -15257,6 +15753,1269 @@ Erreicht unter %2</translation>
         <message>
             <source>label.passphraseHint</source>
             <translation>Wird an der Konsole mit /passphrase geändert. Der Server kann nicht von selbst neu starten: Nach einem Absturz oder Neustart wartet er darauf.</translation>
+        </message>
+    </context>
+    <context>
+        <name>VoiceController</name>
+        <message>
+            <source>messageBox.voice.title</source>
+            <translation>Sprache</translation>
+        </message>
+        <message>
+            <source>label.voiceNotBuilt</source>
+            <translation>Diese Version von SynapSYS wurde ohne Sprache gebaut.</translation>
+        </message>
+        <message>
+            <source>label.voiceEndedModerator</source>
+            <translation>Ein Moderator hat dich aus dem Gespräch genommen.</translation>
+        </message>
+        <message>
+            <source>label.voiceEndedPermissions</source>
+            <translation>Du darfst nicht mehr in diesem Gespräch sein.</translation>
+        </message>
+        <message>
+            <source>label.voiceEndedChannel</source>
+            <translation>Der Kanal dieses Gesprächs ist weg.</translation>
+        </message>
+        <message>
+            <source>label.voiceConnectFailed</source>
+            <translation>Der Sprachserver war nicht erreichbar. Versuch es gleich noch einmal.</translation>
+        </message>
+        <message>
+            <source>label.voiceEndedElsewhere</source>
+            <translation>Du bist diesem Gespräch auf einem anderen Gerät beigetreten.</translation>
+        </message>
+        <message>
+            <source>label.voiceConnectionLost</source>
+            <translation>Die Sprachverbindung wurde unterbrochen.</translation>
+        </message>
+        <message>
+            <source>label.voiceVariableBitrate</source>
+            <translation>Dein Mikrofon bleibt in diesem Gespräch aus: Dieser Build kann Sprache nicht mit konstanter Bitrate senden, die verbirgt, wann du sprichst. Zuhören geht weiterhin.</translation>
+        </message>
+        <message>
+            <source>label.voiceNotEncrypted</source>
+            <translation>Der Sprachdienst dieses Servers hat keine verschlüsselte Verbindung, deshalb bist du nicht beigetreten. Der Betreiber kann TLS dafür einrichten.</translation>
+        </message>
+        <message>
+            <source>label.voiceCertificateRefused</source>
+            <translation>Der Sprachdienst hat ein Zertifikat gezeigt, das dieser Server nicht angekündigt hat, deshalb wurde ihm nichts gesendet. Vielleicht hört jemand dazwischen mit; sag dem Betreiber des Servers Bescheid.</translation>
+        </message>
+        <message>
+            <source>label.streamCaptureEnded</source>
+            <translation>Was du gezeigt hast, ist beendet und wird nicht mehr geteilt.</translation>
+        </message>
+        <message>
+            <source>label.streamSoundFailed</source>
+            <translation>Der Ton deines Streams konnte nicht gelesen werden. Das Bild läuft ohne ihn weiter.</translation>
+        </message>
+    </context>
+    <context>
+        <name>VoiceRoomsPanel</name>
+        <message>
+            <source>label.voiceEncryptedKbps</source>
+            <translation>Verschlüsselt · %1 kbit/s</translation>
+        </message>
+        <message>
+            <source>label.voiceRooms</source>
+            <translation>RÄUME</translation>
+        </message>
+        <message>
+            <source>label.voiceInVoice</source>
+            <translation>%1 im Gespräch</translation>
+        </message>
+        <message>
+            <source>label.voiceLobby</source>
+            <translation>Lobby</translation>
+        </message>
+        <message>
+            <source>label.voiceYouAreHere</source>
+            <translation>du bist hier</translation>
+        </message>
+        <message>
+            <source>label.voiceYou</source>
+            <translation>%1 (du)</translation>
+        </message>
+        <message>
+            <source>label.voiceBroadcasting</source>
+            <translation>%1 spricht gerade zu allen Räumen in %2</translation>
+        </message>
+        <message>
+            <source>label.voiceHeardOverRoom</source>
+            <translation>über dem Gespräch deines Raums zu hören</translation>
+        </message>
+        <message>
+            <source>label.voiceWhisperingToYou</source>
+            <translation>FLÜSTERT DIR ZU</translation>
+        </message>
+        <message>
+            <source>button.voiceAddRoom</source>
+            <translation>Raum hinzufügen</translation>
+        </message>
+        <message>
+            <source>label.voiceClickHint</source>
+            <translation>klicke auf einen Raum, um beizutreten oder hinzuwechseln</translation>
+        </message>
+    </context>
+    <context>
+        <name>VoiceConnectedPanel</name>
+        <message>
+            <source>tooltip.voiceLeave</source>
+            <translation>Gespräch verlassen</translation>
+        </message>
+        <message>
+            <source>label.voiceConnected</source>
+            <translation>Sprache verbunden</translation>
+        </message>
+        <message>
+            <source>label.voiceReconnecting</source>
+            <translation>Verbindet erneut…</translation>
+        </message>
+        <message>
+            <source>label.voiceConnecting</source>
+            <translation>Verbindet…</translation>
+        </message>
+        <message>
+            <source>label.voiceWherePing</source>
+            <translation>%1 · %2 ms</translation>
+        </message>
+    </context>
+    <context>
+        <name>ChannelItemDelegate</name>
+        <message>
+            <source>label.voiceInVoice</source>
+            <translation>%1 im Gespräch</translation>
+        </message>
+        <message>
+            <source>label.streamLive</source>
+            <translation>LIVE</translation>
+        </message>
+        <message>
+            <source>label.streamLiveHere</source>
+            <translation>%1 live · %2 da</translation>
+        </message>
+        <message>
+            <source>label.streamHere</source>
+            <translation>%1 da</translation>
+        </message>
+    </context>
+    <context>
+        <name>VoiceViewController</name>
+        <message>
+            <source>label.voiceSomeone</source>
+            <translation>Jemand</translation>
+        </message>
+        <message>
+            <source>label.voiceInRoom</source>
+            <translation>in %1</translation>
+        </message>
+        <message>
+            <source>label.voiceVolumeForYou</source>
+            <translation>Lautstärke, nur für dich</translation>
+        </message>
+        <message>
+            <source>action.voiceMuteForMe</source>
+            <translation>Für mich stummschalten</translation>
+        </message>
+        <message>
+            <source>label.voiceModeration</source>
+            <translation>MODERATION</translation>
+        </message>
+        <message>
+            <source>action.voiceMuteForEveryone</source>
+            <translation>Für alle stummschalten</translation>
+        </message>
+        <message>
+            <source>action.voiceUnmuteForEveryone</source>
+            <translation>Für alle Stummschaltung aufheben</translation>
+        </message>
+        <message>
+            <source>action.voiceDeafenForEveryone</source>
+            <translation>Für alle taubschalten</translation>
+        </message>
+        <message>
+            <source>action.voiceUndeafenForEveryone</source>
+            <translation>Für alle Taubschaltung aufheben</translation>
+        </message>
+        <message>
+            <source>action.voiceDisconnect</source>
+            <translation>Aus dem Gespräch nehmen</translation>
+        </message>
+        <message>
+            <source>action.voiceProfile</source>
+            <translation>Profil</translation>
+        </message>
+        <message>
+            <source>action.voiceMessage</source>
+            <translation>Nachricht</translation>
+        </message>
+        <message>
+            <source>label.voiceTagTemporary</source>
+            <translation>VORÜBERGEHEND</translation>
+        </message>
+        <message>
+            <source>label.voiceTagOnly</source>
+            <translation>nur %1</translation>
+        </message>
+        <message>
+            <source>label.voiceTagRoles</source>
+            <translation>%1 ROLLEN</translation>
+        </message>
+        <message>
+            <source>action.voiceMoveHere</source>
+            <translation>Hierher wechseln</translation>
+        </message>
+        <message>
+            <source>action.voiceJoinRoom</source>
+            <translation>Diesem Raum beitreten</translation>
+        </message>
+        <message>
+            <source>action.voiceWhisperRoomKey</source>
+            <translation>Flüstertaste %1 erreicht diesen Raum</translation>
+        </message>
+        <message>
+            <source>action.voiceRoomSettings</source>
+            <translation>Raumeinstellungen</translation>
+        </message>
+        <message>
+            <source>action.voiceRoomDelete</source>
+            <translation>Raum löschen</translation>
+        </message>
+        <message>
+            <source>action.voiceWhisperTo</source>
+            <translation>%1 zuflüstern</translation>
+        </message>
+        <message>
+            <source>label.voiceHoldKey</source>
+            <translation>%1 halten</translation>
+        </message>
+        <message>
+            <source>action.voiceMoveTo</source>
+            <translation>Verschieben nach</translation>
+        </message>
+    </context>
+    <context>
+        <name>synapsys::ui::VoiceSection</name>
+        <message>
+            <source>label.voiceSettingsIntro</source>
+            <translation>Wird auf diesem Gerät gespeichert. Änderungen gelten sofort, auch während eines Gesprächs.</translation>
+        </message>
+        <message>
+            <source>label.voiceNotBuilt</source>
+            <translation>Diese Version von SynapSYS wurde ohne Sprache gebaut.</translation>
+        </message>
+        <message>
+            <source>label.voiceMicrophone</source>
+            <translation>Mikrofon</translation>
+        </message>
+        <message>
+            <source>label.voiceInputDevice</source>
+            <translation>Gerät</translation>
+        </message>
+        <message>
+            <source>label.voiceInputVolume</source>
+            <translation>Lautstärke</translation>
+        </message>
+        <message>
+            <source>label.voiceMeterNote</source>
+            <translation>Sprich und beobachte den Balken. Die weiße Marke zeigt, ab wann Sprache erkannt wird; zieh sie zum Verschieben.</translation>
+        </message>
+        <message>
+            <source>label.voiceSpeakers</source>
+            <translation>Lautsprecher oder Kopfhörer</translation>
+        </message>
+        <message>
+            <source>label.voiceOutputDevice</source>
+            <translation>Gerät</translation>
+        </message>
+        <message>
+            <source>button.voiceTestSound</source>
+            <translation>Testton</translation>
+        </message>
+        <message>
+            <source>label.voiceHowYouTalk</source>
+            <translation>Wie du sprichst</translation>
+        </message>
+        <message>
+            <source>label.voiceActivity</source>
+            <translation>Sprachaktivierung</translation>
+        </message>
+        <message>
+            <source>label.voiceActivityHint</source>
+            <translation>Das Mikrofon öffnet sich, wenn du sprichst, ab der weißen Marke oben</translation>
+        </message>
+        <message>
+            <source>label.voicePushToTalk</source>
+            <translation>Push-to-Talk</translation>
+        </message>
+        <message>
+            <source>label.voicePushToTalkHint</source>
+            <translation>Das Mikrofon ist nur offen, solange du die Taste hältst; 200 ms Nachlauf</translation>
+        </message>
+        <message>
+            <source>label.voiceCleanup</source>
+            <translation>Klangbereinigung</translation>
+        </message>
+        <message>
+            <source>label.voiceCleanupHint</source>
+            <translation>standardmäßig alles an</translation>
+        </message>
+        <message>
+            <source>label.voiceEcho</source>
+            <translation>Echounterdrückung</translation>
+        </message>
+        <message>
+            <source>label.voiceNoise</source>
+            <translation>Rauschunterdrückung</translation>
+        </message>
+        <message>
+            <source>label.voiceAutoGain</source>
+            <translation>Automatische Lautstärke</translation>
+        </message>
+        <message>
+            <source>label.voiceKeys</source>
+            <translation>Tasten</translation>
+        </message>
+        <message>
+            <source>label.voicePushToTalkKey</source>
+            <translation>Push-to-Talk</translation>
+        </message>
+        <message>
+            <source>label.voiceMuteKey</source>
+            <translation>Stummschalten und aufheben</translation>
+        </message>
+        <message>
+            <source>label.voiceKeysNote</source>
+            <translation>Tasten wirken, solange das SynapSYS-Fenster den Fokus hat. Eine Taste ohne Strg, Alt oder Meta tut beim Tippen nichts.</translation>
+        </message>
+        <message>
+            <source>label.voicePeople</source>
+            <translation>Lautstärken, die du gesetzt hast</translation>
+        </message>
+        <message>
+            <source>label.voicePeopleHint</source>
+            <translation>pro Person, nur auf diesem Gerät</translation>
+        </message>
+        <message>
+            <source>label.voicePeopleSet</source>
+            <translation>Personen mit eigener Lautstärke oder „Für mich stummschalten“: %1</translation>
+        </message>
+        <message>
+            <source>button.voiceResetAll</source>
+            <translation>Alle zurücksetzen</translation>
+        </message>
+        <message>
+            <source>label.voiceSystemDefault</source>
+            <translation>Systemstandard</translation>
+        </message>
+        <message>
+            <source>label.voicePriorityKey</source>
+            <translation>Vorrangiger Sprecher</translation>
+        </message>
+        <message>
+            <source>label.voiceBroadcastKey</source>
+            <translation>An alle Räume sprechen</translation>
+        </message>
+        <message>
+            <source>label.voiceHoldNeedsPermission</source>
+            <translation>Halten; braucht die Berechtigung</translation>
+        </message>
+        <message>
+            <source>button.voiceAddWhisperKey</source>
+            <translation>Flüstertaste hinzufügen</translation>
+        </message>
+        <message>
+            <source>label.voiceWhisperNote</source>
+            <translation>Mehrere lassen sich gleichzeitig halten, um mehreren zuzuflüstern. Person oder Raum wird je Kanal gemerkt.</translation>
+        </message>
+        <message>
+            <source>label.voiceWhisperPerson</source>
+            <translation>Person · die zuletzt gewählte</translation>
+        </message>
+        <message>
+            <source>label.voiceWhisperRoom</source>
+            <translation>Raum · über sein Menü gewählt</translation>
+        </message>
+        <message>
+            <source>label.voiceWhisperKind</source>
+            <translation>Was sie erreicht</translation>
+        </message>
+        <message>
+            <source>label.voiceWhisperKey</source>
+            <translation>Flüstertaste</translation>
+        </message>
+        <message>
+            <source>tooltip.voiceWhisperRemove</source>
+            <translation>Diese Flüstertaste entfernen</translation>
+        </message>
+        <message>
+            <source>label.voiceWhisperKeys</source>
+            <translation>Flüstertasten · %1 von %2</translation>
+        </message>
+        <message>
+            <source>label.voiceVideo</source>
+            <translation>Video</translation>
+        </message>
+        <message>
+            <source>label.voiceHardwareVideo</source>
+            <translation>Mit der Grafikkarte kodieren</translation>
+        </message>
+        <message>
+            <source>label.voiceHardwareVideoHint</source>
+            <translation>Kamera und Bildschirm gehen als H.264 von der Grafikkarte raus; das entlastet den Prozessor. Gilt ab dem nächsten Teilen oder Einschalten der Kamera.</translation>
+        </message>
+        <message>
+            <source>label.voiceHardwareVideoFound</source>
+            <translation>Auf diesem Computer gefunden: %1.</translation>
+        </message>
+        <message>
+            <source>label.voiceHardwareVideoNone</source>
+            <translation>Auf diesem Computer wurde kein Grafikkarten-Encoder gefunden, deshalb kodiert der Prozessor.</translation>
+        </message>
+    </context>
+    <context>
+        <name>VoiceRoomDialog</name>
+        <message>
+            <source>dialog.voiceRoom.title</source>
+            <translation>Raumeinstellungen</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomNewIn</source>
+            <translation>Neuer Raum in %1</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomIn</source>
+            <translation>%1, in %2</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomTemporaryNote</source>
+            <translation>Vorübergehend: er verschwindet 5 Minuten, nachdem die letzte Person gegangen ist.</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomName</source>
+            <translation>Name</translation>
+        </message>
+        <message>
+            <source>placeholder.voiceRoomName</source>
+            <translation>Raumname</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomLimit</source>
+            <translation>Personenlimit</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomNoLimit</source>
+            <translation>Kein Limit</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomWho</source>
+            <translation>Wer beitreten kann</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomEveryone</source>
+            <translation>Alle, die %1 beitreten können</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomEveryoneNote</source>
+            <translation>Folgt den Kanalberechtigungen</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomSomeRoles</source>
+            <translation>Nur bestimmte Rollen</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomSomeRolesNote</source>
+            <translation>Rollen wählen; als Etikett am Raum angezeigt</translation>
+        </message>
+        <message>
+            <source>tooltip.voiceRoomAddRole</source>
+            <translation>Rolle hinzufügen</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomPtt</source>
+            <translation>Nur Push-to-Talk</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomPttNote</source>
+            <translation>Sprachaktivierung ist für alle in diesem Raum aus.</translation>
+        </message>
+        <message>
+            <source>button.voiceRoomDelete</source>
+            <translation>Raum löschen</translation>
+        </message>
+        <message>
+            <source>button.cancel</source>
+            <translation>Abbrechen</translation>
+        </message>
+        <message>
+            <source>button.voiceRoomSave</source>
+            <translation>Speichern</translation>
+        </message>
+    </context>
+    <context>
+        <name>VoiceChannelEditor</name>
+        <message>
+            <source>label.voiceSoundQuality</source>
+            <translation>Tonqualität</translation>
+        </message>
+        <message>
+            <source>label.voiceKbps</source>
+            <translation>%1 kbit/s</translation>
+        </message>
+        <message>
+            <source>label.voiceSoundQualityNote</source>
+            <translation>Standard sind 96 kbit/s. Weniger hilft Leuten mit schwacher Verbindung.</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomsCard</source>
+            <translation>Räume</translation>
+        </message>
+        <message>
+            <source>label.voiceTempRooms</source>
+            <translation>Vorübergehende Räume</translation>
+        </message>
+        <message>
+            <source>label.voiceTempRoomsHint</source>
+            <translation>Mit „Räume erstellen“ angelegt, 5 Min. nach dem letzten Gehen weg</translation>
+        </message>
+        <message>
+            <source>label.voiceMaxRooms</source>
+            <translation>Höchstzahl Räume in diesem Kanal</translation>
+        </message>
+        <message>
+            <source>label.voiceMaxRoomsHint</source>
+            <translation>Dauerhafte und vorübergehende zusammen</translation>
+        </message>
+        <message>
+            <source>label.voiceDefaultLimit</source>
+            <translation>Standard-Personenlimit für neue Räume</translation>
+        </message>
+        <message>
+            <source>label.voiceDefaultLimitHint</source>
+            <translation>0 heißt kein Limit</translation>
+        </message>
+        <message>
+            <source>label.streamVideoCard</source>
+            <translation>Video</translation>
+        </message>
+        <message>
+            <source>label.streamCap720p30</source>
+            <translation>720p · 30 fps</translation>
+        </message>
+        <message>
+            <source>label.streamCap1080p30</source>
+            <translation>1080p · 30 fps</translation>
+        </message>
+        <message>
+            <source>label.streamCap1080p60</source>
+            <translation>1080p · 60 fps</translation>
+        </message>
+        <message>
+            <source>label.streamVideoCapNote</source>
+            <translation>Die höchste Qualität, mit der jemand in diesem Kanal streamen darf. Zuschauer bekommen trotzdem eine kleinere Größe, wenn ihre Kachel oder Verbindung das braucht.</translation>
+        </message>
+        <message>
+            <source>label.streamMaxStreams</source>
+            <translation>Höchstens gleichzeitige Streams</translation>
+        </message>
+        <message>
+            <source>label.streamMaxStreamsHint</source>
+            <translation>Wie viele Leute gleichzeitig live sein dürfen, bis zu 16.</translation>
+        </message>
+    </context>
+    <context>
+        <name>StreamPanel</name>
+        <message>
+            <source>label.streamLiveMinutes</source>
+            <translation>%1 Min.</translation>
+        </message>
+        <message>
+            <source>label.streamLiveHours</source>
+            <translation>%1 Std. %2 Min.</translation>
+        </message>
+        <message>
+            <source>label.streamLive</source>
+            <translation>LIVE</translation>
+        </message>
+        <message>
+            <source>label.streamLiveNow</source>
+            <translation>JETZT LIVE · %1</translation>
+        </message>
+        <message>
+            <source>label.streamPicturesWhenWatching</source>
+            <translation> · Bilder kommen, sobald du zuschaust</translation>
+        </message>
+        <message>
+            <source>label.streamScreen</source>
+            <translation>Bildschirm</translation>
+        </message>
+        <message>
+            <source>label.streamCamera</source>
+            <translation>Kamera</translation>
+        </message>
+        <message>
+            <source>label.streamLiveSince</source>
+            <translation>live seit %1</translation>
+        </message>
+        <message>
+            <source>label.streamTitleLiveSince</source>
+            <translation>%1 · live seit %2</translation>
+        </message>
+        <message>
+            <source>label.streamYourScreen</source>
+            <translation>Dein Bildschirm</translation>
+        </message>
+        <message>
+            <source>label.streamYourCamera</source>
+            <translation>Deine Kamera</translation>
+        </message>
+        <message>
+            <source>label.streamNameTitle</source>
+            <translation>%1 · %2</translation>
+        </message>
+        <message>
+            <source>label.streamInVoice</source>
+            <translation>%1 im Sprachchat</translation>
+        </message>
+        <message>
+            <source>button.streamWatch</source>
+            <translation>Zuschauen</translation>
+        </message>
+        <message>
+            <source>button.streamJoinVoice</source>
+            <translation>Sprachchat beitreten</translation>
+        </message>
+        <message>
+            <source>label.streamWatchOrJoin</source>
+            <translation>&lt;b&gt;Zuschauen&lt;/b&gt; zeigt die Streams und spielt ihren Ton und das Gespräch ab; dein Mikrofon bleibt aus. Mit &lt;b&gt;Sprachchat beitreten&lt;/b&gt; sprichst du auch mit; das geht später auch über die Leiste.</translation>
+        </message>
+        <message>
+            <source>label.streamNothingBeforeChoosing</source>
+            <translation>Bevor du eins wählst, wird nichts gesendet oder empfangen. Wer hier beitritt, verlässt jeden anderen Sprach- oder Streamingkanal.</translation>
+        </message>
+        <message>
+            <source>tooltip.streamShareScreen</source>
+            <translation>Bildschirm teilen</translation>
+        </message>
+        <message>
+            <source>tooltip.streamCamera</source>
+            <translation>Kamera</translation>
+        </message>
+        <message>
+            <source>tooltip.streamMicrophone</source>
+            <translation>Mikrofon</translation>
+        </message>
+        <message>
+            <source>tooltip.streamJoinVoice</source>
+            <translation>Dem Sprachchat beitreten, um mitzureden</translation>
+        </message>
+        <message>
+            <source>tooltip.streamDeafen</source>
+            <translation>Taub schalten</translation>
+        </message>
+        <message>
+            <source>tooltip.streamLeave</source>
+            <translation>Verlassen</translation>
+        </message>
+        <message>
+            <source>label.streamFocusHint</source>
+            <translation>Klicke auf eine Kachel, um sie groß zu zeigen. Die anderen laufen klein weiter.</translation>
+        </message>
+        <message>
+            <source>label.streamNamePaused</source>
+            <translation>%1 · pausiert</translation>
+        </message>
+        <message>
+            <source>label.streamPausedForYou</source>
+            <translation>Für dich pausiert</translation>
+        </message>
+        <message>
+            <source>button.streamResume</source>
+            <translation>Fortsetzen</translation>
+        </message>
+        <message>
+            <source>label.streamCaption</source>
+            <translation>%1 × %2 · %3 fps · %4</translation>
+        </message>
+        <message>
+            <source>label.streamShowScreen</source>
+            <translation>Bildschirm</translation>
+        </message>
+        <message>
+            <source>label.streamShowCamera</source>
+            <translation>Kamera</translation>
+        </message>
+        <message>
+            <source>label.streamShowBoth</source>
+            <translation>Beides</translation>
+        </message>
+        <message>
+            <source>label.streamNamePoppedOut</source>
+            <translation>%1 · eigenes Fenster</translation>
+        </message>
+        <message>
+            <source>label.streamInOwnWindow</source>
+            <translation>Läuft in einem eigenen Fenster</translation>
+        </message>
+        <message>
+            <source>button.streamBringBack</source>
+            <translation>Zurückholen</translation>
+        </message>
+        <message>
+            <source>label.streamWindowTitle</source>
+            <translation>%1 · %2</translation>
+        </message>
+        <message>
+            <source>tooltip.streamPopOut</source>
+            <translation>In eigenem Fenster</translation>
+        </message>
+        <message>
+            <source>tooltip.streamTheatre</source>
+            <translation>Kinomodus (T)</translation>
+        </message>
+        <message>
+            <source>tooltip.streamTheatreOff</source>
+            <translation>Kinomodus verlassen (T)</translation>
+        </message>
+        <message>
+            <source>tooltip.streamFullScreen</source>
+            <translation>Vollbild (F11)</translation>
+        </message>
+        <message>
+            <source>tooltip.streamSettings</source>
+            <translation>Sprach- und Videoeinstellungen</translation>
+        </message>
+        <message>
+            <source>label.streamCaptionSize</source>
+            <translation>%1 × %2 · %3</translation>
+        </message>
+    </context>
+    <context>
+        <name>StreamViewController</name>
+        <message>
+            <source>label.streamSomeone</source>
+            <translation>Jemand</translation>
+        </message>
+        <message>
+            <source>button.streamJoinVoice</source>
+            <translation>Sprachchat beitreten</translation>
+        </message>
+        <message>
+            <source>button.streamStart</source>
+            <translation>Stream starten</translation>
+        </message>
+        <message>
+            <source>action.streamShareScreen</source>
+            <translation>Bildschirm teilen</translation>
+        </message>
+        <message>
+            <source>action.streamStopScreen</source>
+            <translation>Bildschirm nicht mehr teilen</translation>
+        </message>
+        <message>
+            <source>action.streamTurnOnCamera</source>
+            <translation>Kamera einschalten</translation>
+        </message>
+        <message>
+            <source>action.streamStopCamera</source>
+            <translation>Kamera ausschalten</translation>
+        </message>
+        <message>
+            <source>action.streamShareOther</source>
+            <translation>Etwas anderes teilen</translation>
+        </message>
+        <message>
+            <source>action.streamSwitchCamera</source>
+            <translation>Kamera wechseln</translation>
+        </message>
+        <message>
+            <source>tab.streamGrid</source>
+            <translation>Raster</translation>
+        </message>
+        <message>
+            <source>tab.streamFocus</source>
+            <translation>Fokus</translation>
+        </message>
+        <message>
+            <source>label.streamForYouOnly</source>
+            <translation>NUR FÜR DICH</translation>
+        </message>
+        <message>
+            <source>label.streamVoiceOf</source>
+            <translation>Stimme von %1</translation>
+        </message>
+        <message>
+            <source>action.streamPauseVideo</source>
+            <translation>Video pausieren</translation>
+        </message>
+        <message>
+            <source>action.streamResumeVideo</source>
+            <translation>Video fortsetzen</translation>
+        </message>
+        <message>
+            <source>action.streamMuteVoice</source>
+            <translation>Stimme von %1 stummschalten</translation>
+        </message>
+        <message>
+            <source>action.streamQuality</source>
+            <translation>Qualität</translation>
+        </message>
+        <message>
+            <source>label.streamQualityAuto</source>
+            <translation>Automatische Qualität</translation>
+        </message>
+        <message>
+            <source>label.streamQualityFull</source>
+            <translation>Volle Qualität</translation>
+        </message>
+        <message>
+            <source>label.streamQualityLow</source>
+            <translation>Datensparmodus</translation>
+        </message>
+        <message>
+            <source>label.streamQualityNote</source>
+            <translation>Automatisch folgt der Kachelgröße; deine Verbindung senkt jede Stufe, wenn sie muss.</translation>
+        </message>
+        <message>
+            <source>action.streamStopTheirs</source>
+            <translation>Stream von %1 beenden</translation>
+        </message>
+        <message>
+            <source>label.streamWatchingCount</source>
+            <translation>%1 · %2 schauen zu</translation>
+        </message>
+        <message>
+            <source>label.streamScreen</source>
+            <translation>Bildschirm</translation>
+        </message>
+        <message>
+            <source>label.streamCamera</source>
+            <translation>Kamera</translation>
+        </message>
+        <message>
+            <source>label.streamYourScreen</source>
+            <translation>Dein Bildschirm</translation>
+        </message>
+        <message>
+            <source>label.streamYourCamera</source>
+            <translation>Deine Kamera</translation>
+        </message>
+        <message>
+            <source>label.streamQualityAutoBrief</source>
+            <translation>Auto</translation>
+        </message>
+        <message>
+            <source>label.streamQualityFullBrief</source>
+            <translation>Voll</translation>
+        </message>
+        <message>
+            <source>label.streamSoundVolume</source>
+            <translation>Stream-Ton</translation>
+        </message>
+        <message>
+            <source>action.streamMuteSound</source>
+            <translation>Stream-Ton stummschalten</translation>
+        </message>
+        <message>
+            <source>action.streamPopOut</source>
+            <translation>In eigenem Fenster</translation>
+        </message>
+        <message>
+            <source>action.streamTheatre</source>
+            <translation>Kinomodus</translation>
+        </message>
+        <message>
+            <source>action.streamTheatreOff</source>
+            <translation>Kinomodus verlassen</translation>
+        </message>
+        <message>
+            <source>action.streamFullScreen</source>
+            <translation>Vollbild</translation>
+        </message>
+        <message>
+            <source>label.streamFullScreenWhose</source>
+            <translation>WELCHER STREAM IM VOLLBILD</translation>
+        </message>
+        <message>
+            <source>label.streamPopOutWhose</source>
+            <translation>WELCHER STREAM IN EIGENEM FENSTER</translation>
+        </message>
+        <message>
+            <source>label.streamNameTitle</source>
+            <translation>%1 · %2</translation>
+        </message>
+    </context>
+    <context>
+        <name>GoLiveDialog</name>
+        <message>
+            <source>dialog.goLive.title</source>
+            <translation>Bildschirm teilen</translation>
+        </message>
+        <message>
+            <source>dialog.goLiveCamera.title</source>
+            <translation>Kamera einschalten</translation>
+        </message>
+        <message>
+            <source>label.goLiveWhere</source>
+            <translation>in %1. Wähle, was alle im Kanal sehen werden.</translation>
+        </message>
+        <message>
+            <source>label.goLiveScreens</source>
+            <translation>Bildschirme</translation>
+        </message>
+        <message>
+            <source>label.goLiveWindows</source>
+            <translation>Fenster</translation>
+        </message>
+        <message>
+            <source>label.goLiveCamera</source>
+            <translation>Kamera</translation>
+        </message>
+        <message>
+            <source>label.goLiveSource</source>
+            <translation>Was gezeigt wird</translation>
+        </message>
+        <message>
+            <source>label.goLiveQuality</source>
+            <translation>Qualität</translation>
+        </message>
+        <message>
+            <source>label.goLiveCap720p30</source>
+            <translation>· dieser Kanal erlaubt bis zu 720p mit 30 fps</translation>
+        </message>
+        <message>
+            <source>label.goLiveCap1080p30</source>
+            <translation>· dieser Kanal erlaubt bis zu 1080p mit 30 fps</translation>
+        </message>
+        <message>
+            <source>label.goLiveCap1080p60</source>
+            <translation>· dieser Kanal erlaubt bis zu 1080p mit 60 fps</translation>
+        </message>
+        <message>
+            <source>label.goLive720p30</source>
+            <translation>720p · 30 fps</translation>
+        </message>
+        <message>
+            <source>label.goLive1080p30</source>
+            <translation>1080p · 30 fps</translation>
+        </message>
+        <message>
+            <source>label.goLive1080p60</source>
+            <translation>1080p · 60 fps</translation>
+        </message>
+        <message>
+            <source>label.goLiveAlsoCamera</source>
+            <translation>Auch meine Kamera einschalten</translation>
+        </message>
+        <message>
+            <source>label.goLiveAlsoCameraNote</source>
+            <translation>Erscheint in einer Ecke deines Bildschirms.</translation>
+        </message>
+        <message>
+            <source>label.goLiveTitle</source>
+            <translation>Titel</translation>
+        </message>
+        <message>
+            <source>label.goLiveOptional</source>
+            <translation>· optional</translation>
+        </message>
+        <message>
+            <source>placeholder.goLiveTitle</source>
+            <translation>Was zeigst du?</translation>
+        </message>
+        <message>
+            <source>label.goLiveCount</source>
+            <translation>%1 von %2 live in %3</translation>
+        </message>
+        <message>
+            <source>button.cancel</source>
+            <translation>Abbrechen</translation>
+        </message>
+        <message>
+            <source>button.goLive</source>
+            <translation>Live gehen</translation>
+        </message>
+        <message>
+            <source>label.goLiveSystemPicker</source>
+            <translation>Bildschirm oder Fenster</translation>
+        </message>
+        <message>
+            <source>label.goLiveScreenName</source>
+            <translation>Bildschirm %1</translation>
+        </message>
+        <message>
+            <source>label.goLiveScreenMain</source>
+            <translation>%1 × %2 · Hauptbildschirm</translation>
+        </message>
+        <message>
+            <source>label.goLiveScreenSize</source>
+            <translation>%1 × %2</translation>
+        </message>
+        <message>
+            <source>label.goLiveCameraDefault</source>
+            <translation>Standard</translation>
+        </message>
+        <message>
+            <source>label.goLiveOtherWorkspace</source>
+            <translation>Auf einer anderen Arbeitsfläche: wechsle dorthin, um es zu teilen</translation>
+        </message>
+        <message>
+            <source>dialog.goLiveSwitch.title</source>
+            <translation>Etwas anderes teilen</translation>
+        </message>
+        <message>
+            <source>button.goLiveSwitch</source>
+            <translation>Wechseln</translation>
+        </message>
+        <message>
+            <source>dialog.goLiveCameraSwitch.title</source>
+            <translation>Kamera wechseln</translation>
+        </message>
+        <message>
+            <source>label.goLiveSound</source>
+            <translation>Ton mitsenden</translation>
+        </message>
+        <message>
+            <source>label.goLiveSoundNote</source>
+            <translation>Ein Fenster bringt seinen eigenen Ton mit; ein ganzer Bildschirm teilt, was du hörst, ohne diese App</translation>
+        </message>
+        <message>
+            <source>label.goLiveSystemPickerNote</source>
+            <translation>Dein System fragt beim Livegehen, welches</translation>
+        </message>
+    </context>
+    <context>
+        <name>StreamSide</name>
+        <message>
+            <source>tab.streamSidePeople</source>
+            <translation>Leute · %1</translation>
+        </message>
+        <message>
+            <source>tab.streamSideChat</source>
+            <translation>Chat</translation>
+        </message>
+        <message>
+            <source>label.streamSideLive</source>
+            <translation>LIVE · %1</translation>
+        </message>
+        <message>
+            <source>label.streamSideInVoice</source>
+            <translation>IM SPRACHCHAT · %1</translation>
+        </message>
+        <message>
+            <source>label.streamSideWatching</source>
+            <translation>SCHAUEN ZU · %1</translation>
+        </message>
+        <message>
+            <source>label.streamSideYou</source>
+            <translation>%1 (du)</translation>
+        </message>
+        <message>
+            <source>label.streamSideEmpty</source>
+            <translation>Noch niemand ist im Anruf.</translation>
+        </message>
+    </context>
+    <context>
+        <name>DmCallController</name>
+        <message>
+            <source>messageBox.call.title</source>
+            <translation>Anruf</translation>
+        </message>
+        <message>
+            <source>label.callNotBuilt</source>
+            <translation>Dieser Build von SynapSYS kann keine Anrufe tätigen.</translation>
+        </message>
+        <message>
+            <source>label.callNotSent</source>
+            <translation>Der Anruf konnte nicht gestartet werden: Die Unterhaltung war nicht erreichbar.</translation>
+        </message>
+        <message>
+            <source>action.callShareOther</source>
+            <translation>Etwas anderes teilen</translation>
+        </message>
+        <message>
+            <source>action.callStopSharing</source>
+            <translation>Teilen beenden</translation>
+        </message>
+        <message>
+            <source>label.callAcceptEnds</source>
+            <translation>Annehmen beendet deinen Anruf mit %1</translation>
+        </message>
+        <message>
+            <source>label.callAcceptLeaves</source>
+            <translation>Annehmen verlässt %1</translation>
+        </message>
+        <message>
+            <source>label.callSomeone</source>
+            <translation>Jemand</translation>
+        </message>
+        <message>
+            <source>label.callQualityAuto</source>
+            <translation>Automatische Qualität</translation>
+        </message>
+        <message>
+            <source>label.callRingingFor</source>
+            <translation>Klingelt… %1</translation>
+        </message>
+        <message>
+            <source>label.callEncryptedFor</source>
+            <translation>Ende-zu-Ende-verschlüsselt · %1</translation>
+        </message>
+        <message>
+            <source>label.callConnecting</source>
+            <translation>Verbinde…</translation>
+        </message>
+        <message>
+            <source>label.callRinging</source>
+            <translation>Klingelt…</translation>
+        </message>
+        <message>
+            <source>label.callTalking</source>
+            <translation>Spricht</translation>
+        </message>
+        <message>
+            <source>label.callTitleCalling</source>
+            <translation>Anruf läuft</translation>
+        </message>
+        <message>
+            <source>label.callTitleInCall</source>
+            <translation>Im Anruf</translation>
+        </message>
+        <message>
+            <source>label.callWhereRinging</source>
+            <translation>%1 · klingelt</translation>
+        </message>
+        <message>
+            <source>label.callWhere</source>
+            <translation>%1 · %2</translation>
+        </message>
+        <message>
+            <source>label.callForYouOnly</source>
+            <translation>NUR FÜR DICH</translation>
+        </message>
+        <message>
+            <source>label.callStreamSound</source>
+            <translation>Stream-Ton</translation>
+        </message>
+        <message>
+            <source>label.callVoiceOf</source>
+            <translation>Stimme von %1</translation>
+        </message>
+        <message>
+            <source>action.callMuteSound</source>
+            <translation>Stream-Ton stummschalten</translation>
+        </message>
+        <message>
+            <source>action.callPopOut</source>
+            <translation>In eigenem Fenster</translation>
+        </message>
+        <message>
+            <source>action.callFullScreen</source>
+            <translation>Vollbild</translation>
+        </message>
+        <message>
+            <source>label.callRowRinging</source>
+            <translation>Ruft dich an…</translation>
+        </message>
+        <message>
+            <source>label.callRowCalling</source>
+            <translation>Ruft an…</translation>
+        </message>
+        <message>
+            <source>label.callRowInCall</source>
+            <translation>Im Anruf</translation>
+        </message>
+    </context>
+    <context>
+        <name>DmCallPanel</name>
+        <message>
+            <source>label.callYou</source>
+            <translation>Du</translation>
+        </message>
+        <message>
+            <source>tooltip.callCancel</source>
+            <translation>Anruf abbrechen</translation>
+        </message>
+        <message>
+            <source>tooltip.callEnd</source>
+            <translation>Anruf beenden</translation>
+        </message>
+    </context>
+    <context>
+        <name>IncomingCallCard</name>
+        <message>
+            <source>button.callDecline</source>
+            <translation>Ablehnen</translation>
+        </message>
+        <message>
+            <source>button.callAcceptCamera</source>
+            <translation>Kamera</translation>
+        </message>
+        <message>
+            <source>button.callAccept</source>
+            <translation>Annehmen</translation>
+        </message>
+        <message>
+            <source>label.callIncomingVoice</source>
+            <translation>Sprachanruf</translation>
+        </message>
+        <message>
+            <source>label.callIncomingVideo</source>
+            <translation>Videoanruf</translation>
+        </message>
+        <message>
+            <source>label.callIncomingFor</source>
+            <translation>%1 · %2:%3</translation>
+        </message>
+    </context>
+    <context>
+        <name>EventPicker</name>
+        <message>
+            <source>placeholder.searchEvents</source>
+            <translation>Termine suchen</translation>
+        </message>
+        <message>
+            <source>label.noEventsMatch</source>
+            <translation>Keine Termine, oder keiner passt.</translation>
+        </message>
+    </context>
+    <context>
+        <name>IcsImportDialog</name>
+        <message>
+            <source>dialog.icsImport.title</source>
+            <translation>Termine importieren</translation>
+        </message>
+        <message>
+            <source>label.icsFound</source>
+            <translation>Termine in dieser Datei: %1</translation>
+        </message>
+        <message>
+            <source>label.icsPicked</source>
+            <translation>%1 von %2 ausgewählt</translation>
+        </message>
+        <message>
+            <source>button.icsSelectAll</source>
+            <translation>Alle auswählen</translation>
+        </message>
+        <message>
+            <source>button.icsSelectNone</source>
+            <translation>Keine auswählen</translation>
+        </message>
+        <message>
+            <source>button.icsImportOne</source>
+            <translation>1 Termin importieren</translation>
+        </message>
+        <message>
+            <source>button.icsImportMany</source>
+            <translation>%1 Termine importieren</translation>
+        </message>
+        <message>
+            <source>label.cancelButton</source>
+            <translation>Abbrechen</translation>
+        </message>
+        <message>
+            <source>label.icsColour</source>
+            <translation>Farbe für alle</translation>
         </message>
     </context>
 </TS>

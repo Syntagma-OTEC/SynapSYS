@@ -312,6 +312,13 @@ namespace synapsys::controller {
 
     public slots:
         /**
+         * @brief Opens a member's card beside what was clicked elsewhere, as a call's person menu.
+         * @param userId The member.
+         * @param anchor What was clicked, on screen.
+         */
+        void showMemberCard(quint64 userId, const QRect& anchor) { showCardFor(userId, anchor); }
+
+        /**
          * @brief Opens a link from a message, asking first when it is not what it says.
          * @param href Where it goes.
          * @param text What the message showed.
@@ -337,6 +344,9 @@ namespace synapsys::controller {
         bool bulkSelectModeActive() const { return bulkModeActive_; }
 
     signals:
+        /** @brief Server Settings was opened afresh: whoever feeds a part of it connects to @p page now. */
+        void serverSettingsOpened(ServerSettingsPage* page);
+
         /** @brief Pictures by hash that a list shows and has not got: reflexes' pictures. */
         void picturesNeeded(const QStringList& hashes);
 

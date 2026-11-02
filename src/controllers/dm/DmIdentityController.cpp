@@ -381,6 +381,11 @@ void DmIdentityController::ensureDmIdentity(const QString& accountId, QString st
         wipeBytes(deviceKey);
     });
 
+    // A session that is retried still holds the identity it opened, and
+    // handles what arrives with it, whether or not it is opened again.
+    if (!accountId.isEmpty() && session_->dmAccountId() == accountId && !session_->dmMasterKey().isEmpty())
+        socketManager_->setDmIdentityOpen(true);
+
     if (accountId.isEmpty() || (storageSecret.isEmpty() && deviceKey.isEmpty())) return;
 
     // The account id is the server's to name, and names this device's files
@@ -479,6 +484,9 @@ void DmIdentityController::installIdentity(const QString& accountId, const QByte
             identity.signPrivateKey
         });
 
+        // What arrives from here on is handled with it, and may be acknowledged.
+        socketManager_->setDmIdentityOpen(true);
+
         // Held back while the password has to change; see onPasswordChangeCompleted().
         if (!messageController_->passwordChangeRequired())
             socketManager_->uploadDmIdentityKeys(
@@ -552,8 +560,14 @@ bool DmIdentityController::claimHandshake(qint64 spkKeyId, const QByteArray& eph
     while (spk->answered.size() > PrekeyService::kMaxAnsweredRequests) spk->answered.removeFirst();
 
     // Written before the request is answered: one answered and then lost to
-    // a crash would be answered again.
-    PrekeyService::store(session_->dmAccountId(), session_->dmMasterKey(), prekeyBundle_);
+    // a crash would be answered again. One that cannot be written is not
+    // answered at all; a full disk is no reason to end the app.
+    try {
+        PrekeyService::store(session_->dmAccountId(), session_->dmMasterKey(), prekeyBundle_);
+    } catch (const std::exception& e) {
+        qWarning() << "DM: could not record the answered request:" << e.what();
+        return false;
+    }
     return true;
 }
 

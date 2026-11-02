@@ -139,6 +139,7 @@ void AppLockController::lockNow() {
     auto* page = new LockPage(ui::Scope::Session, session_->user().username(), serverName);
     page_ = page;
     s_locked = true;
+    emit AppLockGate::instance().locked();
     connect(page, &QObject::destroyed, this, [this] {
         s_locked = false;
         lastInput_.restart();

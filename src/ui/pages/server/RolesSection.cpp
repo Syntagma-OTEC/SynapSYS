@@ -404,9 +404,10 @@ QWidget* RolesSection::buildEditorPane() {
     // One card per kind of permission. Content: what a channel holds besides messages, Create beside Manage.
     permissionGroups_ = { buildPermissionGroup(tr("label.serverPermissions"), tr("label.serverPermissionsNote")),
                           buildPermissionGroup(tr("label.channelPermissions"), tr("label.channelPermissionsNote")),
-                          buildPermissionGroup(tr("label.contentPermissions"), tr("label.contentPermissionsNote")) };
+                          buildPermissionGroup(tr("label.contentPermissions"), tr("label.contentPermissionsNote")),
+                          buildPermissionGroup(tr("label.callPermissions"), tr("label.callPermissionsNote")) };
     for (Permission p : allPermissions()) {
-        const int group = (kContentPermissions & p) ? 2 : (kChannelPermissions & p) ? 1 : 0;
+        const int group = (kCallPermissions & p) ? 3 : (kContentPermissions & p) ? 2 : (kChannelPermissions & p) ? 1 : 0;
         PermissionEntry entry = buildPermissionEntry(p, permissionGroups_[group].card);
         permissionBoxes_.insert(p, entry.box);
         permissionGroups_[group].entries.append(entry);

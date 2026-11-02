@@ -28,10 +28,17 @@ class QFrame;
 class QHBoxLayout;
 class SearchPanel;
 class InboxPanel;
+class PinsPanel;
+class ThreadListPanel;
 class PanelButton;
 class QStackedWidget;
 class QToolButton;
 class SelfPanel;
+class VoiceConnectedPanel;
+class VoiceRoomsPanel;
+class StreamPanel;
+class DmCallPanel;
+class StreamSide;
 class ServerHeader;
 class ChannelTreeView;
 class SidebarSwitch;
@@ -85,6 +92,20 @@ public:
 
     /** @return The logged-in account, at the foot of the left column. */
     SelfPanel* selfPanel() const { return selfPanel_; }
+
+    /** @brief A voice channel's rooms, above its chat; shown only for a voice channel. */
+    VoiceRoomsPanel* voiceRooms() const { return voiceRooms_; }
+    /** @brief A streaming channel's streams, over its chat. */
+    StreamPanel* streamPanel() const { return streamPanel_; }
+
+    /** @return A DM call over its conversation; DmCallController shows it. */
+    DmCallPanel* dmCallPanel() const { return dmCallPanel_; }
+
+    /** @return A streaming channel's People and Chat, in the members list's place while one is open. */
+    StreamSide* streamSide() const { return streamSide_; }
+
+    /** @brief Above one's own panel while in a call. */
+    VoiceConnectedPanel* voiceConnected() const { return voiceConnected_; }
 
     /** @return The bar naming what the middle shows. */
     ChannelBar* channelBar() const { return channelBar_; }
@@ -169,6 +190,15 @@ public:
     /** @return The control over the members list that opens the pinned messages. */
     QToolButton* pinsButton() const { return pinsButton_; }
 
+    /** @return The pinned messages, in the members list's place while they are open. */
+    PinsPanel* pinsPanel() const { return pinsPanel_; }
+
+    /** @brief Shows the pinned messages where the members list is, or what was there again. */
+    void showPins(bool shown);
+
+    /** @return Whether the pinned messages are shown instead of the members list. */
+    bool isPinsShown() const;
+
     /** @return The control over the members list that opens the search. */
     QToolButton* searchButton() const { return searchButton_; }
 
@@ -195,6 +225,15 @@ public:
 
     /** @return The control over the members list that lists the open channel's threads. */
     QToolButton* threadsButton() const { return threadsButton_; }
+
+    /** @return The channel's threads, in the members list's place while they are open. */
+    ThreadListPanel* threadListPanel() const { return threadListPanel_; }
+
+    /** @brief Shows the channel's threads where the members list is, or what was there again. */
+    void showThreadList(bool shown);
+
+    /** @return Whether the list of threads is shown instead of the members list. */
+    bool isThreadListShown() const;
 
     /** @return The open thread, in the members list's place while it is open. */
     ThreadPanel* threadPanel() const { return threadPanel_; }
@@ -247,6 +286,15 @@ private:
     /** @brief Shows a page of the right-hand column, the column as wide as that page wants. */
     void showRight(QWidget* page);
 
+    /** @brief Shows the search, the inbox, the pins or the threads, or what they came over again. */
+    void showList(QWidget* panel, bool shown);
+
+    /** @return Whether the search, the inbox, the pins or the threads are shown. */
+    bool isListShown() const;
+
+    /** @return What the right-hand column shows when none of those is up. */
+    QWidget* restingPage() const;
+
     /** @brief Puts the bar naming what is open over the middle, and the middle's kinds on pages under it. */
     void buildMiddle();
 
@@ -276,6 +324,11 @@ private:
     QFrame* channelsPage_ = nullptr;
     ChannelTreeView* favouritesTree_ = nullptr;
     SelfPanel*      selfPanel_     = nullptr;
+    VoiceRoomsPanel*     voiceRooms_     = nullptr;
+    StreamPanel*    streamPanel_   = nullptr;
+    DmCallPanel*    dmCallPanel_   = nullptr;
+    StreamSide*     streamSide_    = nullptr;
+    VoiceConnectedPanel* voiceConnected_ = nullptr;
     QWidget*        controls_      = nullptr;
     QHBoxLayout*    controlsRow_   = nullptr;
     QToolButton*    pinsButton_    = nullptr;
@@ -285,6 +338,8 @@ private:
     SearchPanel*    searchPanel_   = nullptr;
     PanelButton*    inboxButton_   = nullptr;
     InboxPanel*     inboxPanel_    = nullptr;
+    PinsPanel*      pinsPanel_     = nullptr;
+    ThreadListPanel* threadListPanel_ = nullptr;
     ThreadPanel*    threadPanel_   = nullptr;
     bool            threadShown_   = false;
     bool            threadInMiddle_ = false;
@@ -306,6 +361,16 @@ private:
 
     /** @brief The composer or its notice, whichever applies, when the channel has a composer. */
     void refreshComposer();
+
+    /**
+     * @brief Moves the chat (the messages, the typing line, the composer and what takes its place) onto the
+     *        streaming column's Chat tab, or back under what the middle shows; the column comes and goes with it.
+     */
+    void setChatBeside(bool beside);
+
+    /** @brief The messages' page in the middle, its composer wanted; showMessages() without moving the chat. */
+    void showMessagesPage();
+    bool chatBeside_ = false;
     ChannelPlaceholder* placeholder_ = nullptr;
     RulesView*      rulesView_     = nullptr;
     QWidget*        sidePanel_     = nullptr;   ///< In the members list's place; nullptr for the list.

@@ -12,10 +12,10 @@
 #include "src/ui/Icons.h"
 #include "src/ui/PlainText.h"
 #include "src/ui/components/elements/BusyOverlay/BusyOverlay.h"
-#include "src/ui/components/elements/FlowLayout/FlowLayout.h"
 #include "src/utils/DateTimeFormat.h"
 
 #include <QButtonGroup>
+#include <QComboBox>
 #include <QCoreApplication>
 #include <QEvent>
 #include <QHBoxLayout>
@@ -35,10 +35,9 @@
 namespace {
     QString text(const char* key) { return QCoreApplication::translate("InboxPanel", key); }
 
-    constexpr int kPad = 10;       ///< Inside a card.
-    constexpr int kGap = 8;        ///< Between cards.
+    constexpr int kPadX = 10;      ///< Either side of a row's words, where the dot for new sits.
+    constexpr int kPadY = 10;      ///< Over and under them.
     constexpr int kMaxLines = 2;   ///< Of a message's text.
-    constexpr int kJumpHeight = 22;
 
     /** @brief When, short: the time today, "Yesterday", else the date. */
     QString whenOf(const QDateTime& sent) {
@@ -87,7 +86,7 @@ namespace {
 
 /**
  * @class InboxCardDelegate
- * @brief A card: where and when, with what kind of ping; who and what they said; Jump.
+ * @brief A row: where and when, and what kind of ping; who and what they said. A hairline between rows.
  */
 class InboxCardDelegate : public QStyledItemDelegate {
 public:
@@ -99,10 +98,9 @@ public:
         const int width = std::max(80, option.rect.width() > 0 ? option.rect.width() : panel_->list_->viewport()->width());
 
         QTextLayout layout(lineOf(panel_->items_.at(i)), option.font);
-        layOut(layout, width - 2 * kPad, QFontMetrics(option.font).horizontalAdvance(QStringLiteral("…")));
+        layOut(layout, width - 2 * kPadX, QFontMetrics(option.font).horizontalAdvance(QStringLiteral("…")));
         const int lines = std::max(1, layout.lineCount());
-        return QSize(width, kGap + kPad + headHeight(option.font) + 6 + lines * QFontMetrics(option.font).lineSpacing()
-                            + 6 + kJumpHeight + kPad);
+        return QSize(width, kPadY + headHeight(option.font) + 4 + lines * QFontMetrics(option.font).lineSpacing() + kPadY + 1);
     }
 
     void paint(QPainter* p, const QStyleOptionViewItem& option, const QModelIndex& index) const override {
@@ -115,50 +113,48 @@ public:
         p->save();
         p->setRenderHint(QPainter::Antialiasing, true);
 
-        // The card, its edge warmer while it is new.
-        const QRectF card = QRectF(option.rect).adjusted(0.5, kGap + 0.5, -0.5, -0.5);
-        p->setBrush(colors.color(hover ? QStringLiteral("hover-surface") : QStringLiteral("bg-elevated")));
-        p->setPen(QPen(colors.color(item.fresh ? QStringLiteral("accent") : QStringLiteral("border")), 1));
-        p->drawRoundedRect(card, 8, 8);
+        // Lit while pointed at; otherwise a hairline under it.
+        if (hover) {
+            p->setPen(Qt::NoPen);
+            p->setBrush(colors.color(QStringLiteral("hover-surface")));
+            p->drawRoundedRect(QRectF(option.rect).adjusted(0, 1, 0, -1), 8, 8);
+        } else {
+            p->setPen(colors.color(QStringLiteral("border-subtle")));
+            p->drawLine(option.rect.left() + kPadX, option.rect.bottom(), option.rect.right() - kPadX, option.rect.bottom());
+        }
 
-        const QRect area = option.rect.adjusted(kPad, kGap + kPad, -kPad, -kPad);
+        const QRect area = option.rect.adjusted(kPadX, kPadY, -kPadX, -kPadY - 1);
         QFont small = option.font;
         small.setPointSizeF(std::max(7.0, option.font.pointSizeF() - 1.5));
         const QFontMetrics smallMetrics(small);
         const int head = headHeight(option.font);
-        int x = area.left();
 
-        // A dot for new, where and when; the kind of ping at the right.
+        // A dot for new, in the gutter beside the words.
         if (item.fresh) {
             p->setPen(Qt::NoPen);
-            p->setBrush(colors.color(QStringLiteral("danger")));
-            p->drawEllipse(QPointF(x + 3.5, area.top() + head / 2.0), 3.5, 3.5);
-            x += 13;
+            p->setBrush(colors.color(QStringLiteral("accent")));
+            p->drawEllipse(QPointF(option.rect.left() + kPadX / 2.0, area.top() + head / 2.0), 3, 3);
         }
 
-        QFont tagFont = small;
-        tagFont.setBold(true);
+        // The kind of ping at the right, as plain words.
         const QString tag = kindText(item.kind);
-        const int tagWidth = QFontMetrics(tagFont).horizontalAdvance(tag) + 12;
-        const QRectF tagRect(area.right() - tagWidth, area.top() + (head - 18) / 2.0, tagWidth, 18);
-        p->setPen(Qt::NoPen);
-        p->setBrush(colors.surface(QStringLiteral("hover-surface")));
-        p->drawRoundedRect(tagRect, 4, 4);
-        p->setFont(tagFont);
-        p->setPen(colors.color(QStringLiteral("text-muted")));
-        p->drawText(tagRect, Qt::AlignCenter, tag);
+        const int tagWidth = smallMetrics.horizontalAdvance(tag);
+        p->setFont(small);
+        p->setPen(colors.color(QStringLiteral("text-faint")));
+        p->drawText(QRect(area.right() - tagWidth + 1, area.top(), tagWidth, head), Qt::AlignRight | Qt::AlignVCenter, tag);
 
+        // Where and when, cut to what is left of the line.
         QFont where = small;
         where.setBold(true);
         const QString when = QStringLiteral(" · ") + whenOf(item.sent);
-        const int room = std::max(0, int(tagRect.left()) - 8 - x - smallMetrics.horizontalAdvance(when));
+        const int room = std::max(0, area.width() - tagWidth - 8 - smallMetrics.horizontalAdvance(when));
         const QString place = QFontMetrics(where).elidedText(item.where, Qt::ElideRight, room);
         p->setFont(where);
         p->setPen(colors.color(QStringLiteral("text-primary")));
-        p->drawText(QRect(x, area.top(), room, head), Qt::AlignLeft | Qt::AlignVCenter, place);
+        p->drawText(QRect(area.left(), area.top(), room, head), Qt::AlignLeft | Qt::AlignVCenter, place);
         p->setFont(small);
         p->setPen(colors.color(QStringLiteral("text-muted")));
-        p->drawText(QRect(x + QFontMetrics(where).horizontalAdvance(place), area.top(), area.width(), head),
+        p->drawText(QRect(area.left() + QFontMetrics(where).horizontalAdvance(place), area.top(), area.width(), head),
                     Qt::AlignLeft | Qt::AlignVCenter, when);
 
         // Who and what: the name bold, then the words, two lines at most.
@@ -169,7 +165,7 @@ public:
         layout.setFormats({ QTextLayout::FormatRange{ 0, static_cast<int>(item.author.size()), bold } });
         const bool cut = layOut(layout, area.width(), QFontMetrics(option.font).horizontalAdvance(QStringLiteral("…")));
         p->setPen(colors.color(QStringLiteral("text-primary")));
-        const QPointF origin(area.left(), area.top() + head + 6);
+        const QPointF origin(area.left(), area.top() + head + 4);
         layout.draw(p, origin);
         if (cut && layout.lineCount() > 0) {
             const QTextLine last = layout.lineAt(layout.lineCount() - 1);
@@ -177,17 +173,6 @@ public:
             p->drawText(QPointF(origin.x() + last.naturalTextWidth(), origin.y() + last.y() + last.ascent()),
                         QStringLiteral("…"));
         }
-
-        // Jump, drawn: the whole card is what a click takes.
-        p->setFont(small);
-        const QString jump = text("button.jump");
-        const int jumpWidth = smallMetrics.horizontalAdvance(jump) + 20;
-        const QRectF jumpRect(area.right() - jumpWidth, area.bottom() - kJumpHeight + 1, jumpWidth, kJumpHeight);
-        p->setBrush(Qt::NoBrush);
-        p->setPen(QPen(colors.color(hover ? QStringLiteral("accent") : QStringLiteral("border")), 1));
-        p->drawRoundedRect(jumpRect.adjusted(0.5, 0.5, -0.5, -0.5), 6, 6);
-        p->setPen(colors.color(QStringLiteral("text-bright")));
-        p->drawText(jumpRect, Qt::AlignCenter, jump);
         p->restore();
     }
 
@@ -195,7 +180,7 @@ private:
     static int headHeight(const QFont& font) {
         QFont small = font;
         small.setPointSizeF(std::max(7.0, font.pointSizeF() - 1.5));
-        return std::max(18, QFontMetrics(small).height());
+        return std::max(16, QFontMetrics(small).height());
     }
 
     static QString lineOf(const InboxPanel::Item& item) { return item.author + QLatin1Char(' ') + item.text; }
@@ -219,7 +204,7 @@ InboxPanel::InboxPanel(QWidget* parent) : QWidget(parent) {
     title_->setObjectName(QStringLiteral("inboxTitle"));
     markRead_ = new QPushButton(this);
     markRead_->setObjectName(QStringLiteral("inboxMarkRead"));
-    markRead_->setProperty("class", "secondary");
+    markRead_->setProperty("class", "link");
     markRead_->setCursor(Qt::PointingHandCursor);
     close_ = new QToolButton(this);
     close_->setObjectName(QStringLiteral("searchPanelClose"));
@@ -231,22 +216,24 @@ InboxPanel::InboxPanel(QWidget* parent) : QWidget(parent) {
     top->addWidget(close_);
     column->addLayout(top);
 
-    // Mentions and Saved, one page at a time.
-    auto* tabs = new QHBoxLayout;
-    tabs->setSpacing(4);
+    // Mentions and Saved, one page at a time: words over a line, the one shown underscored.
+    auto* tabBar = new QWidget(this);
+    tabBar->setObjectName(QStringLiteral("inboxTabs"));
+    auto* tabs = new QHBoxLayout(tabBar);
+    tabs->setContentsMargins(0, 0, 0, 0);
+    tabs->setSpacing(18);
     tabs_ = new QButtonGroup(this);
     tabs_->setExclusive(true);
     for (Tab t : { Tab::Mentions, Tab::Saved }) {
-        auto* tab = new QPushButton(this);
+        auto* tab = new QPushButton(tabBar);
         tab->setObjectName(QStringLiteral("inboxTab"));
-        tab->setProperty("class", "chip");
         tab->setCheckable(true);
         tab->setCursor(Qt::PointingHandCursor);
         tabs_->addButton(tab, static_cast<int>(t));
         tabs->addWidget(tab);
     }
     tabs->addStretch(1);
-    column->addLayout(tabs);
+    column->addWidget(tabBar);
 
     pages_ = new QStackedWidget(this);
     pages_->setObjectName(QStringLiteral("inboxPages"));
@@ -267,21 +254,13 @@ InboxPanel::InboxPanel(QWidget* parent) : QWidget(parent) {
         emit tabChanged();
     });
 
-    // Which pings: one at a time.
-    // Wrapping onto a second line in a narrow column rather than cut off.
-    auto* chips = new FlowLayout(nullptr, 6);
-    chips_ = new QButtonGroup(this);
-    chips_->setExclusive(true);
-    for (Filter f : { Filter::All, Filter::You, Filter::Roles, Filter::Everyone }) {
-        auto* chip = new QPushButton(mentions);
-        chip->setProperty("class", "chip");
-        chip->setCheckable(true);
-        chip->setCursor(Qt::PointingHandCursor);
-        chips_->addButton(chip, static_cast<int>(f));
-        chips->addWidget(chip);
-    }
-    mentionsColumn->addLayout(chips);
-    connect(chips_, &QButtonGroup::idToggled, this, [this](int, bool on) { if (on) emit filterChanged(); });
+    // Which pings: one at a time, picked from a list that takes the width of the column.
+    filter_ = new QComboBox(mentions);
+    filter_->setObjectName(QStringLiteral("inboxFilter"));
+    filter_->setCursor(Qt::PointingHandCursor);
+    for (Filter f : { Filter::All, Filter::You, Filter::Roles, Filter::Everyone }) filter_->addItem(QString(), static_cast<int>(f));
+    mentionsColumn->addWidget(filter_);
+    connect(filter_, &QComboBox::activated, this, [this] { emit filterChanged(); });
 
     stack_ = new QStackedWidget(mentions);
     stack_->setObjectName(QStringLiteral("inboxPages"));
@@ -299,17 +278,12 @@ InboxPanel::InboxPanel(QWidget* parent) : QWidget(parent) {
     message_ = synapsys::ui::plainLabel(new QLabel(stack_));
     message_->setObjectName(QStringLiteral("inboxMessage"));
     message_->setWordWrap(true);
-    message_->setAlignment(Qt::AlignLeft | Qt::AlignTop);
-    message_->setContentsMargins(2, 6, 2, 6);
+    message_->setAlignment(Qt::AlignCenter);
+    message_->setContentsMargins(16, 24, 16, 24);
 
     stack_->addWidget(list_);
     stack_->addWidget(message_);
     mentionsColumn->addWidget(stack_, 1);
-
-    footnote_ = synapsys::ui::plainLabel(new QLabel(mentions));
-    footnote_->setObjectName(QStringLiteral("memberNote"));
-    footnote_->setWordWrap(true);
-    mentionsColumn->addWidget(footnote_);
 
     spinner_ = new BusyOverlay(stack_, BusyOverlay::Backdrop::Panel);
 
@@ -322,7 +296,7 @@ InboxPanel::InboxPanel(QWidget* parent) : QWidget(parent) {
         emit moreWanted();
     });
 
-    chips_->button(static_cast<int>(Filter::You))->setChecked(true);
+    setFilter(Filter::You);
     tabs_->button(static_cast<int>(Tab::Mentions))->setChecked(true);
     retranslate();
 }
@@ -342,14 +316,12 @@ void InboxPanel::setSavedCount(int count) {
 }
 
 InboxPanel::Filter InboxPanel::filter() const {
-    return static_cast<Filter>(std::max(0, chips_->checkedId()));
+    return static_cast<Filter>(std::max(0, filter_->currentData().toInt()));
 }
 
 void InboxPanel::setFilter(Filter filter) {
-    if (QAbstractButton* chip = chips_->button(static_cast<int>(filter))) {
-        const QSignalBlocker quiet(chips_);
-        chip->setChecked(true);
-    }
+    const int row = filter_->findData(static_cast<int>(filter));
+    if (row >= 0) filter_->setCurrentIndex(row);
 }
 
 void InboxPanel::setNewCount(int count) {
@@ -406,9 +378,8 @@ void InboxPanel::retranslate() {
     markRead_->setText(text("button.markAllRead"));
     close_->setToolTip(text("tooltip.closeInbox"));
     close_->setAccessibleName(text("tooltip.closeInbox"));
-    const char* chips[] = { "chip.all", "chip.you", "chip.roles", "chip.everyone" };
-    for (int i = 0; i < 4; ++i) chips_->button(i)->setText(text(chips[i]));
-    footnote_->setText(text("label.inboxFootnote"));
+    const char* filters[] = { "chip.all", "chip.you", "chip.roles", "chip.everyone" };
+    for (int i = 0; i < 4; ++i) filter_->setItemText(i, text(filters[i]));
     setNewCount(newCount_);
     setSavedCount(savedCount_);
 }

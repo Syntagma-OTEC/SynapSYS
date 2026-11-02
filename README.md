@@ -6,7 +6,8 @@ communities. C++17 and Qt 6.
 Direct messages are end-to-end encrypted. Channel messages are encrypted in
 transit but readable by the server operator. That distinction is deliberate and
 is documented in [SECURITY.md](SECURITY.md) — please read it before relying on
-either.
+either. Which personal data the app handles, and where it goes, is summed up in
+plain words in [PRIVACY.md](PRIVACY.md).
 
 **Status:** pre-1.0. Free software under the [AGPL-3.0](LICENSE).
 
@@ -59,7 +60,7 @@ See [BUILD.md](BUILD.md). Short version, on Linux:
 cmake --preset linux-release && cmake --build --preset linux-release
 ```
 
-Requires Qt 6, libsodium and CMake 3.21+. Windows builds go through MSYS2.
+Requires Qt 6, libsodium and CMake 3.21+. On Windows, the MSVC build has calls and the MSYS2 build does not; see BUILD.md.
 
 ## Tests
 

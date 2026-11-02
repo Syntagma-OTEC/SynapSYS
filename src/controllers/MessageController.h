@@ -486,6 +486,9 @@ namespace synapsys::controller {
         /** @brief A media channel's gallery, as the server sent a page of it (MAGIC_MEDIA_*). */
         void mediaFrame(quint32 magic, const QJsonObject& obj);
 
+        /** @brief A call, as the server answered or told (MAGIC_CALL_*). */
+        void callFrame(quint32 magic, const QJsonObject& obj);
+
         /** @brief Anything about calendars: an answer or a change, as the server sent it (MAGIC_EVENT_*). */
         void eventFrame(quint32 magic, const QJsonObject& obj);
 

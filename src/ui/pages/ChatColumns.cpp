@@ -276,8 +276,8 @@ void ChatColumns::relayout() {
     // The right column folds first, then the left one, each when the middle would be left too little room.
     const int room = rowWidth();
     const int gap = leftEdge_->width();
-    const bool foldRight = room < leftWidth_ + gap + kMiddleRoom + gap + rightWidth();
-    const bool foldLeft = foldRight && room < leftWidth_ + gap + kMiddleRoom;
+    const bool foldRight = theatre_ || room < leftWidth_ + gap + kMiddleRoom + gap + rightWidth();
+    const bool foldLeft = theatre_ || (foldRight && room < leftWidth_ + gap + kMiddleRoom);
 
     if (foldLeft != leftFolded_ || foldRight != rightFolded_) {
         // A column open over the middle that is about to sit beside it again is closed first.
@@ -290,6 +290,12 @@ void ChatColumns::relayout() {
     }
 
     if (openColumn_) placeOpen();
+}
+
+void ChatColumns::setTheatre(bool on) {
+    if (on == theatre_) return;
+    theatre_ = on;
+    relayout();
 }
 
 void ChatColumns::dock(Side side, bool docked) {

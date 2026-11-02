@@ -122,6 +122,7 @@ QString DmMessageController::eventText(Event event, bool byMe, const QString& pe
         case Event::PeerKeeps:        return tr("label.peerKeepsHistory").arg(peerName);
         case Event::PeerKeepsNothing: return tr("label.peerKeepsNothing").arg(peerName);
         case Event::Pinned:           return byMe ? tr("label.pinnedByMe") : tr("label.pinnedByPeer").arg(peerName);
+        case Event::Call:             return callLineText(QString(), byMe, peerName);
         case Event::None:             break;
     }
     return {};
@@ -133,6 +134,7 @@ QString DmMessageController::eventName(Event event) {
         case Event::HistoryOn:  return QStringLiteral("historyOn");
         case Event::Exported:   return QStringLiteral("exported");
         case Event::Pinned:     return QStringLiteral("pinned");
+        case Event::Call:       return QStringLiteral("call");
         default:                return {};
     }
 }
@@ -142,6 +144,7 @@ DmMessageController::Event DmMessageController::eventFromName(const QString& nam
     if (name == QLatin1String("historyOn"))  return Event::HistoryOn;
     if (name == QLatin1String("exported"))   return Event::Exported;
     if (name == QLatin1String("pinned"))     return Event::Pinned;
+    if (name == QLatin1String("call"))       return Event::Call;
     return Event::SessionEphemeral;
 }
 
@@ -156,12 +159,13 @@ Message DmMessageController::divider(const QString& text, const QDateTime& when)
 void DmMessageController::recordEvent(const QString& peerUserId, Event event, bool byMe, bool toDisk, const QString& target) {
     const QDateTime now = QDateTime::currentDateTime();
     const QString ownUserId = QString::number(session_->user().userId());
-    const QString text = eventText(event, byMe, shownNameForUserId(peerUserId));
+    const QString text = event == Event::Call ? callLineText(target, byMe, shownNameForUserId(peerUserId))
+                                              : eventText(event, byMe, shownNameForUserId(peerUserId));
 
-    // A notice of a pin leads to what was pinned.
+    // A notice of a pin leads to what was pinned; a call's line carries how it went.
     auto shown = [&] {
         Message m = divider(text, now);
-        if (!target.isEmpty()) m.setKind(QStringLiteral("pin"), target);
+        if (!target.isEmpty()) m.setKind(event == Event::Call ? QStringLiteral("call") : QStringLiteral("pin"), target);
         return m;
     };
 
@@ -282,6 +286,51 @@ bool DmMessageController::sendDmReaction(const QString& peerUserId, const QStrin
     }
 
     return true;
+}
+
+// --- Calls ---
+
+QString DmMessageController::callLineText(const QString& outcome, bool byMe, const QString& peerName) {
+    auto tr = [](const char* key) { return QCoreApplication::translate("DmMessageController", key); };
+    if (outcome.startsWith(QLatin1String("ended:"))) {
+        const qint64 seconds = outcome.mid(6).toLongLong();
+        return seconds < 60 ? tr("label.callLineShort") : tr("label.callLineMinutes").arg(seconds / 60);
+    }
+    if (outcome == QLatin1String("missed")) return tr("label.callLineMissed").arg(peerName);
+    if (outcome == QLatin1String("declined")) return byMe ? tr("label.callLineDeclinedByMe").arg(peerName)
+                                                          : tr("label.callLineDeclinedByPeer").arg(peerName);
+    if (outcome == QLatin1String("noanswer")) return tr("label.callLineNoAnswer").arg(peerName);
+    return tr("label.callLine");
+}
+
+bool DmMessageController::sendCallSignal(const QString& peerUserId, const QJsonObject& signal) {
+    if (peerUserId.isEmpty() || session_->dmAccountId().isEmpty()) return false;
+
+    try {
+        DmSessionStore::Session dmSession = DmSessionStore::load(session_->dmAccountId(), peerUserId, session_->dmMasterKey());
+        sealAndSend(peerUserId, DmControl::encodeCall(signal), QDateTime::currentMSecsSinceEpoch(), dmSession);
+        return true;
+    } catch (const std::exception& e) {
+        qWarning() << "Failed to send a call signal to" << peerUserId << ":" << e.what();
+        return false;
+    }
+}
+
+void DmMessageController::recordCall(const QString& peerUserId, const QString& outcome, bool byMe) {
+    if (peerUserId.isEmpty() || session_->dmAccountId().isEmpty()) return;
+
+    // Kept as the conversation keeps its messages: only when both sides keep them.
+    bool keep = false;
+    try {
+        const DmSessionStore::Session dmSession = DmSessionStore::load(session_->dmAccountId(), peerUserId, session_->dmMasterKey());
+        keep = dmSession.keepOutgoing && dmSession.keepIncoming;
+    } catch (const std::exception&) {
+    }
+    recordEvent(peerUserId, Event::Call, byMe, keep, outcome);
+
+    // A missed call shows in the list as anything new does.
+    const QString line = callLineText(outcome, byMe, shownNameForUserId(peerUserId));
+    emit lastMessagePreviewChanged(peerUserId, line, outcome == QLatin1String("missed") && peerUserId != session_->currentDmPeerId());
 }
 
 // --- Sending ---
@@ -458,15 +507,39 @@ void DmMessageController::onControl(const QString& fromUserId, DmControl::Kind k
         return;
     }
 
+    const bool keep = step.askKeep;
+    const QString accountId = session_->dmAccountId();
+
+    // One question at a time per person: a request that comes while one is
+    // queued, open or held is not recorded or asked again.
+    if (historyAsked_.contains(historyKey(accountId, fromUserId))) {
+        qInfo() << "DM history request from" << fromUserId << "while one is still being asked; dropped";
+        return;
+    }
+
+    // Turned down a moment ago: answered the same way, without a question
+    // and without another line in the conversation.
+    const auto declined = historyDeclined_.constFind(historyKey(accountId, fromUserId, Mode::modeName(keep)));
+    if (declined != historyDeclined_.constEnd() && !declined->hasExpired(kDeclinedAskedAgainMs)) {
+        Mode::Step quiet;
+        quiet.send = keep ? DmControl::Kind::DeclinedOn : DmControl::Kind::DeclinedOff;
+        applyStep(fromUserId, quiet);
+        return;
+    }
+
     recordEvent(fromUserId, step.event, false, false);
+    historyAsked_.insert(historyKey(accountId, fromUserId));
 
     // Asked after this returns: the prompt runs its own event loop, and more
     // of this conversation may arrive while it is open.
-    const bool keep = step.askKeep;
     QPointer<DmMessageController> self(this);
     QTimer::singleShot(0, this, [self, fromUserId, keep] {
         if (self) self->askHistoryQuestion(fromUserId, keep);
     });
+}
+
+QString DmMessageController::historyKey(const QString& accountId, const QString& peerUserId, const QString& mode) {
+    return accountId + QLatin1Char('|') + peerUserId + QLatin1Char('|') + mode;
 }
 
 void DmMessageController::askHistoryQuestion(const QString& peerUserId, bool keep) {
@@ -485,7 +558,10 @@ void DmMessageController::askHistoryQuestion(const QString& peerUserId, bool kee
         AppLockController::whenUnlocked(this, [self, peerUserId] {
             if (!self) return;
             const auto held = self->heldQuestions_.take(peerUserId);
-            if (held.accountId.isEmpty() || held.accountId != self->session_->dmAccountId()) return;
+            if (held.accountId.isEmpty() || held.accountId != self->session_->dmAccountId()) {
+                self->historyAsked_.remove(historyKey(held.accountId, peerUserId));
+                return;
+            }
             self->askHistoryQuestion(peerUserId, held.keep);
         });
     };
@@ -508,6 +584,10 @@ void DmMessageController::askHistoryQuestion(const QString& peerUserId, bool kee
         hold();
         return;
     }
+
+    // Answered: the next request from this person is a new question, unless this was a no.
+    historyAsked_.remove(historyKey(accountId, peerUserId));
+    if (!yes) historyDeclined_[historyKey(accountId, peerUserId, Mode::modeName(keep))].start();
 
     DmSessionStore::Session now;
     try { now = DmSessionStore::load(session_->dmAccountId(), peerUserId, session_->dmMasterKey()); }
@@ -537,7 +617,7 @@ void DmMessageController::onDmMessageReceived(
         // of that should survive a message that turned out to be forged.
         crypto::DmRatchet::consumeSkipped(dmSession.ratchet, header);
 
-        const std::optional<DmEnvelope::Opened> opened = DmEnvelope::open(plaintext);
+        std::optional<DmEnvelope::Opened> opened = DmEnvelope::open(plaintext);
         sodium_memzero(plaintext.data(), static_cast<size_t>(plaintext.size()) * sizeof(QChar));
         if (!opened) {
             // The ratchet step was real and is kept; the message, which says
@@ -571,6 +651,23 @@ void DmMessageController::onDmMessageReceived(
                 bool on = false;
                 if (DmControl::parseReaction(plaintext, id, key, on))
                     applyReaction(fromUserId, id, key, on, fromUserId.toULongLong());
+                return;
+            }
+
+            // A ring, an answer, a refusal or an end: DmCallController's.
+            if (kind == DmControl::Kind::Call) {
+                DmSessionStore::storeLater(session_->dmAccountId(), fromUserId, session_->dmMasterKey(), dmSession);
+                QJsonObject signal;
+                if (DmControl::parseCall(plaintext, signal)) emit callSignalReceived(fromUserId, signal, timestampMs);
+
+                // A ring carries the call's key: both copies of its text are
+                // overwritten, the second once it is the only holder.
+                for (QString* text : { &plaintext, &opened->body }) {
+                    if (text->isEmpty()) continue;
+                    text->detach();
+                    sodium_memzero(text->data(), static_cast<size_t>(text->size()) * sizeof(QChar));
+                    text->clear();
+                }
                 return;
             }
 

@@ -73,8 +73,11 @@ namespace synapsys::controller {
          */
         void setPinned(const QString& messageId, bool pin);
 
-        /** @brief Opens the pinned messages of what is open, under the pin button. */
+        /** @brief Opens the pinned messages of what is open, in the right-hand column. */
         void openPanel();
+
+        /** @brief Puts the pinned messages away. */
+        void closePanel();
 
     private:
         /** @brief Fills the panel with a conversation's pins, which are all on this device, or those of them with the words typed. */
@@ -108,8 +111,8 @@ namespace synapsys::controller {
         DmConversationController* dmConversations_;
         ui::IUserPrompts*         prompts_;
 
-        /** @brief Made on first use. */
-        PinsPanel* panel_ = nullptr;
+        /** @brief The page's pinned messages. */
+        PinsPanel* panel_;
 
         /** @brief The channel the panel lists; empty for a conversation's pins. */
         QString listing_;

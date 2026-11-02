@@ -52,6 +52,18 @@ namespace synapsys::ui::reflexes {
     inline constexpr int kMaxWords = 25;
     inline constexpr int kMaxWaitSeconds = 30 * 24 * 3600;
 
+    /** @brief The most a list of what the server sent shows: a row is a dozen widgets, and the server's word is not trusted to be short. */
+    inline constexpr int kMaxRows = 500;
+
+    /** @return The first @p max elements of @p array, all of it when it is not longer. */
+    inline QJsonArray firstOf(const QJsonArray& array, int max = kMaxRows) {
+        if (array.size() <= max) return array;
+
+        QJsonArray out;
+        for (int i = 0; i < max; ++i) out.append(array.at(i));
+        return out;
+    }
+
     /** @return Whether a reflex is set off by a person using it: a command or an action. */
     inline bool isUsed(const QString& triggerKind) {
         return triggerKind == QLatin1String("command") || triggerKind == QLatin1String("message_action")

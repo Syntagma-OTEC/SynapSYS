@@ -361,6 +361,17 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
         {"CARD_CLOSED",        "messageBox.cardClosed.error"},
         {"RULES_NOT_AGREED",   "messageBox.rulesNotAgreed.error"},
         {"TIMED_OUT",          "messageBox.timedOut.error"},
+        {"VOICE_UNAVAILABLE",  "messageBox.voiceUnavailable.error"},
+        {"CALL_FULL",          "messageBox.callFull.error"},
+        {"NO_TICKET",          "messageBox.noTicket.error"},
+        {"NOT_IN_CALL",        "messageBox.notInCall.error"},
+        {"ROOM_NOT_FOUND",     "messageBox.roomNotFound.error"},
+        {"ROOM_FULL",          "messageBox.roomFull.error"},
+        {"STREAMS_FULL",       "messageBox.streamsFull.error"},
+        {"TOO_MANY_ROOMS",     "messageBox.tooManyRooms.error"},
+        {"TEMPORARY_ROOMS_OFF","messageBox.temporaryRoomsOff.error"},
+        {"INVALID_LIMIT",      "messageBox.invalidLimit.error"},
+        {"INVALID_SETTINGS",   "messageBox.invalidSettings.error"},
         {"BLOCKED",            "messageBox.blocked.error"},
         {"BLOCKED_BY_YOU",     "messageBox.blockedByYou.error"},
         {"CANNOT_BLOCK_SELF",  "messageBox.cannotBlockSelf.error"},
@@ -1488,6 +1499,29 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
         emit mediaFrame(magic, obj);
         break;
 
+    case MAGIC_CALL_TICKET_RESPONSE:
+    case MAGIC_CALL_JOINED_RESPONSE:
+    case MAGIC_CALL_LEAVE_RESPONSE:
+    case MAGIC_CALL_SELF_RESPONSE:
+    case MAGIC_CALL_MODERATE_RESPONSE:
+    case MAGIC_CALL_LIST_RESPONSE:
+    case MAGIC_CALL_UPDATE:
+    case MAGIC_CALL_KEY:
+    case MAGIC_CALL_ENDED:
+    case MAGIC_CALL_ROOMS_RESPONSE:
+    case MAGIC_CALL_ROOM_SAVE_RESPONSE:
+    case MAGIC_CALL_ROOM_DELETE_RESPONSE:
+    case MAGIC_CALL_MOVE_RESPONSE:
+    case MAGIC_CALL_TALK_RESPONSE:
+    case MAGIC_CALL_VOICE_SETTINGS_RESPONSE:
+    case MAGIC_CALL_VOICE_RESPONSE:
+    case MAGIC_CALL_STREAM_RESPONSE:
+    case MAGIC_CALL_DM_TICKET_RESPONSE:
+    case MAGIC_CALL_ROOMS_UPDATE:
+    case MAGIC_CALL_ROUTE:
+        emit callFrame(magic, obj);
+        break;
+
     case MAGIC_EVENT_LIST_RESPONSE:
     case MAGIC_EVENT_GET_RESPONSE:
     case MAGIC_EVENT_CREATE_RESPONSE:
@@ -1535,6 +1569,7 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_REFLEX_VERSION_RESPONSE:
     case MAGIC_REFLEX_RESTORE_RESPONSE:
     case MAGIC_REFLEX_VALUES_RESPONSE:
+    case MAGIC_REFLEX_EVENTS_RESPONSE:
     case MAGIC_REFLEX_VALUE_ENTRIES_RESPONSE:
     case MAGIC_REFLEX_VALUE_SAVE_RESPONSE:
     case MAGIC_REFLEX_VALUE_DELETE_RESPONSE:

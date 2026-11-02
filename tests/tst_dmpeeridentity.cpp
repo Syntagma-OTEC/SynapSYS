@@ -47,6 +47,8 @@ private slots:
     void safetyNumberChangesWithEitherKey();
 
     void purgeRemovesThePeerStore();
+    void aDamagedPeersFileIsSetAsideNotFatal();
+    void verifiedPeersComeFromOneRead();
 
 private:
     QByteArray master_;
@@ -182,6 +184,40 @@ void TestDmPeerIdentity::purgeRemovesThePeerStore() {
     // otherwise it survives sealed under a key nothing can reach.
     LocalVault::purge(kAccount);
     QVERIFY(!QFile::exists(path));
+}
+
+void TestDmPeerIdentity::aDamagedPeersFileIsSetAsideNotFatal() {
+    DmPeerIdentityStore::pin(kAccount, kPeer, master_, key('a'), key('b'));
+    QVERIFY(!DmPeerIdentityStore::takeDamaged());
+
+    // Opened under a key that is not the file's: what bit rot, or a hand, leaves behind.
+    const QByteArray other = LocalVault::unlock(QStringLiteral("B1B2C3D4E5F60718293A4B5C6D7E8F90"), kSecret,
+                                                QStringLiteral("0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a")).masterKey;
+    QVERIFY(other != master_);
+
+    // Nothing is thrown out of it; every peer is a first contact again, and the file is kept apart.
+    QVERIFY(!DmPeerIdentityStore::load(kAccount, kPeer, other).isValid());
+    QVERIFY(DmPeerIdentityStore::takeDamaged());
+    QVERIFY(!DmPeerIdentityStore::takeDamaged());      // said once
+
+    const QString path = LocalVault::dataDir() + "/dm_peers_" + kAccount + ".json";
+    QVERIFY(!QFile::exists(path));
+    QCOMPARE(QDir(LocalVault::dataDir()).entryList({ QStringLiteral("dm_peers_%1.json.unreadable-*").arg(kAccount) },
+                                                   QDir::Files).size(), 1);
+
+    // And a new one can be written and read.
+    DmPeerIdentityStore::pin(kAccount, kPeer, other, key('c'), key('d'));
+    QCOMPARE(DmPeerIdentityStore::check(kAccount, kPeer, other, key('c'), key('d')), Trust::Match);
+}
+
+void TestDmPeerIdentity::verifiedPeersComeFromOneRead() {
+    DmPeerIdentityStore::pin(kAccount, QStringLiteral("1"), master_, key('a'), key('b'));
+    DmPeerIdentityStore::pin(kAccount, QStringLiteral("2"), master_, key('c'), key('d'));
+    DmPeerIdentityStore::setVerified(kAccount, QStringLiteral("2"), master_, true);
+
+    const QSet<QString> verified = DmPeerIdentityStore::verifiedPeers(kAccount, master_);
+    QCOMPARE(verified, QSet<QString>{ QStringLiteral("2") });
+    QVERIFY(DmPeerIdentityStore::verifiedPeers(QStringLiteral("C1B2C3D4E5F60718293A4B5C6D7E8F90"), master_).isEmpty());
 }
 
 QTEST_APPLESS_MAIN(TestDmPeerIdentity)

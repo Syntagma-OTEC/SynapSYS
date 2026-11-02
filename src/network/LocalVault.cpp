@@ -696,6 +696,13 @@ QStringList LocalVault::storeFilesFor(const QString& accountId, bool setAsideCop
         QStringLiteral("dm_unread_%1.json").arg(accountId),
         QStringLiteral("dm_session_%1_*.json").arg(accountId),
         QStringLiteral("dm_history_%1_*.json").arg(accountId),
+
+        // Sealed under the same master key, so what it no longer opens
+        // goes aside with the rest and is not written over by an empty one.
+        QStringLiteral("saved_messages_%1.json").arg(accountId),
+        QStringLiteral("member_notes_%1.json").arg(accountId),
+        QStringLiteral("favourite_channels_%1.json").arg(accountId),
+        QStringLiteral("notify_settings_%1.json").arg(accountId),
     };
 
     // What setAside() renamed, the vault among it.

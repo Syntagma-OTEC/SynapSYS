@@ -40,6 +40,9 @@ public:
     /** @return How many rows show now. */
     int visibleRows() const;
 
+    /** @brief As wide as the board has it; the overlay narrows it for a small window. */
+    QSize sizeHint() const override;
+
 private:
     /** @brief One row: the widget, and the words and keys it is found by. */
     struct Row {

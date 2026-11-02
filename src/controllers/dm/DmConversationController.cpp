@@ -1,6 +1,7 @@
 #include "DmConversationController.h"
 
 #include <QGuiApplication>
+#include <QScrollBar>
 #include <QTimer>
 #include "src/network/DmUnreadStore.h"
 #include "src/network/BlockedUsers.h"
@@ -78,6 +79,56 @@ DmConversationController::DmConversationController(
     };
     connect(&BlockedUsers::instance(), &BlockedUsers::changed, this, refreshFor);
     connect(&BlockedUsers::instance(), &BlockedUsers::blockedByChanged, this, refreshFor);
+
+    // Only the newest rows of a long history are shown; the rest come in on scroll-up.
+    connect(ui_->listMessages->verticalScrollBar(), &QScrollBar::valueChanged, this, [this](int value) {
+        if (value == ui_->listMessages->verticalScrollBar()->minimum()) showOlderRows();
+    });
+
+    // Queued: the rows are removed once the insertion that grew the list is through.
+    connect(uiController_->getMessageModel(), &QAbstractItemModel::rowsInserted, this, [this] { trimShownRows(); },
+            Qt::QueuedConnection);
+}
+
+void DmConversationController::showOlderRows() {
+    const QString peer = session_->currentDmPeerId();
+    if (peer.isEmpty() || session_->dmAccountId().isEmpty()) return;
+
+    UiMessageModel* messages = uiController_->getMessageModel();
+    const QString oldest = messages->oldestMessageId();
+    if (oldest.isEmpty()) return;
+
+    // Lines (events, notices) above the oldest message are shown already; the saved
+    // records before the message are the same ones, and are not brought in twice.
+    int linesAbove = 0;
+    while (linesAbove < messages->rowCount()
+           && messages->index(linesAbove, 0).data(UiMessageModel::MessageIdRole).toString() != oldest)
+        ++linesAbove;
+
+    const QList<Message> saved = timelineFor(peer, false);
+    qsizetype anchor = -1;
+    for (qsizetype i = 0; i < saved.size(); ++i) {
+        if (saved.at(i).id() != oldest) continue;
+        anchor = i;
+        break;
+    }
+
+    // Not among the saved ones (held for this session only): nothing older to show.
+    anchor -= linesAbove;
+    if (anchor <= 0) return;
+
+    // As far back as the history goes: the view is trimmed again once it follows the newest.
+    const qsizetype take = std::min<qsizetype>(anchor, kOlderPageRows);
+    messages->prependMessages(saved.mid(anchor - take, take));
+}
+
+void DmConversationController::trimShownRows() {
+    if (session_->currentDmPeerId().isEmpty()) return;
+
+    UiMessageModel* messages = uiController_->getMessageModel();
+    if (messages->rowCount() <= MessageController::kMaxLoadedRows || !ui_->listMessages->followsNewest()) return;
+
+    messages->trimToNewest(MessageController::kTrimmedRows);
 }
 
 void DmConversationController::ensureUnreadLoaded() {
@@ -200,10 +251,13 @@ QList<Message> DmConversationController::timelineFor(const QString& peerUserId, 
 
             if (!m.event.isEmpty()) {
                 const Event event = DmMessageController::eventFromName(m.event);
+                const bool byMe = m.fromUserId == ownUserId;
                 Message divider = DmMessageController::divider(
-                    DmMessageController::eventText(event, m.fromUserId == ownUserId, peerName), when
+                    event == Event::Call ? DmMessageController::callLineText(m.plaintext, byMe, peerName)
+                                         : DmMessageController::eventText(event, byMe, peerName), when
                 );
                 if (event == Event::Pinned) divider.setKind(QStringLiteral("pin"), m.plaintext);
+                if (event == Event::Call) divider.setKind(QStringLiteral("call"), m.plaintext);
                 divider.setArrivedAtMs(arrived);
                 timeline.push_back(divider);
                 endsWithHistoryOff = event == Event::HistoryOff;
@@ -298,16 +352,25 @@ void DmConversationController::switchToDmConversation(const QString& peerUserId)
 
     // What is stored and what this session holds, in the order it happened.
     const QList<Message> timeline = timelineFor(peerUserId);
-    messages->setMessages(timeline);
 
     // The line above the oldest of the messages that were waiting, counted from the newest.
-    if (waiting <= 0) return;
-
+    QString lineId;
+    qsizetype lineRow = -1;
     int left = waiting;
-    for (auto it = timeline.crbegin(); it != timeline.crend(); ++it) {
-        if (it->id().startsWith(QStringLiteral("divider-")) || QString::number(it->userId()) != peerUserId) continue;
-        if (--left == 0) { messages->setNewMessagesLine(it->id()); break; }
+    for (qsizetype i = timeline.size() - 1; i >= 0 && waiting > 0; --i) {
+        const Message& m = timeline.at(i);
+        if (m.id().startsWith(QStringLiteral("divider-")) || QString::number(m.userId()) != peerUserId) continue;
+        if (--left == 0) { lineId = m.id(); lineRow = i; break; }
     }
+
+    // Only the newest rows are shown, as in a channel: a history of tens of thousands, laid
+    // out whole, would make every new message a pass over all of them. The line's own row
+    // is shown too, up to what the view keeps cached; older rows come in on scroll-up.
+    qsizetype first = std::max<qsizetype>(0, timeline.size() - MessageController::kMaxLoadedRows);
+    if (lineRow >= 0 && lineRow < first) first = std::max<qsizetype>(lineRow, timeline.size() - kMostShownRows);
+    messages->setMessages(first > 0 ? timeline.mid(first) : timeline);
+
+    if (!lineId.isEmpty() && lineRow >= first) messages->setNewMessagesLine(lineId);
 }
 
 void DmConversationController::refreshDmComposerState() {

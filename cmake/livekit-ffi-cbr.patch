@@ -1,0 +1,123 @@
+SynapSYS: Opus at a constant bitrate (cbr=1 on every remote description), so voice
+packet sizes do not show when someone speaks; and in two channels (stereo=1;sprop-stereo=1,
+and received audio streams in two channels unless asked otherwise), so a stream's sound
+keeps its stereo. Applied to client-sdk-rust a6f93a16fa71fe811d040de175e070e233d9b1fe by
+cmake/LiveKitSdk.cmake.
+
+diff --git a/livekit-ffi/src/server/audio_stream.rs b/livekit-ffi/src/server/audio_stream.rs
+index 1bcb21f6..f84174b8 100644
+--- a/livekit-ffi/src/server/audio_stream.rs
++++ b/livekit-ffi/src/server/audio_stream.rs
+@@ -99,7 +99,9 @@ impl FfiAudioStream {
+             proto::AudioStreamType::AudioStreamNative => {
+                 let audio_stream = Self { handle_id, stream_type, self_dropped_tx };
+                 let output_sample_rate = new_stream.sample_rate.unwrap_or(48000);
+-                let num_channels = new_stream.num_channels.unwrap_or(1);
++                // SynapSYS: two channels unless asked otherwise, so a stream's stereo sound arrives as
++                // stereo; a mono voice comes as two equal channels.
++                let num_channels = new_stream.num_channels.unwrap_or(2);
+                 let options = NativeAudioStreamOptions {
+                     queue_size_frames: new_stream
+                         .queue_size_frames
+@@ -275,7 +277,8 @@ impl FfiAudioStream {
+                 let (handle_dropped_tx, handle_dropped_rx) = oneshot::channel::<()>();
+                 let (done_tx, mut done_rx) = oneshot::channel::<()>();
+                 let output_sample_rate = request.sample_rate.unwrap_or(48000) as i32;
+-                let num_channels = request.num_channels.unwrap_or(1) as i32;
++                // SynapSYS: two channels unless asked otherwise, as above.
++                let num_channels = request.num_channels.unwrap_or(2) as i32;
+                 let track_sid = track.sid();
+                 let options = NativeAudioStreamOptions {
+                     queue_size_frames: request.queue_size_frames.map(|capacity| capacity as usize),
+diff --git a/livekit/src/rtc_engine/peer_transport.rs b/livekit/src/rtc_engine/peer_transport.rs
+index 7c64cbe6..397c6e0f 100644
+--- a/livekit/src/rtc_engine/peer_transport.rs
++++ b/livekit/src/rtc_engine/peer_transport.rs
+@@ -166,6 +166,9 @@ impl PeerTransport {
+             self.peer_connection.set_local_description(pending_offer).await?;
+         }
+
++        // SynapSYS: Opus takes its send parameters from the remote description, so asking for
++        // cbr=1 there makes every audio packet the same size whether someone speaks or not.
++        let remote_description = Self::with_opus_cbr(remote_description);
+         self.peer_connection.set_remote_description(remote_description).await?;
+
+         // Apply every queued candidate, even if one fails. A candidate can be rejected on its
+@@ -382,6 +385,77 @@ impl PeerTransport {
+         munged
+     }
+
++    /// SynapSYS: adds cbr=1 to every Opus fmtp line (constant bitrate, so packet sizes do not
++    /// follow speech), and stereo=1;sprop-stereo=1 (two channels, for a stream's sound). Leaves
++    /// the description as it was when it cannot be parsed back.
++    fn with_opus_cbr(description: SessionDescription) -> SessionDescription {
++        let sdp = description.to_string();
++        let munged = Self::munge_opus_cbr(&sdp);
++        if munged == sdp {
++            return description;
++        }
++        match SessionDescription::parse(&munged, description.sdp_type()) {
++            Ok(parsed) => parsed,
++            Err(err) => {
++                log::warn!("could not apply opus cbr=1: {:?}", err);
++                description
++            }
++        }
++    }
++
++    fn munge_opus_cbr(sdp: &str) -> String {
++        let uses_crlf = sdp.contains("\r\n");
++        let eol = if uses_crlf { "\r\n" } else { "\n" };
++        let lines: Vec<&str> =
++            if uses_crlf { sdp.split("\r\n").collect() } else { sdp.split('\n').collect() };
++
++        let mut opus_pts: Vec<&str> = Vec::new();
++        for line in &lines {
++            if let Some(rest) = line.trim().strip_prefix("a=rtpmap:") {
++                let mut it = rest.split_whitespace();
++                let pt = it.next().unwrap_or("");
++                let codec = it.next().unwrap_or("");
++                if codec.to_ascii_lowercase().starts_with("opus/48000") && !pt.is_empty() {
++                    opus_pts.push(pt);
++                }
++            }
++        }
++        if opus_pts.is_empty() {
++            return sdp.to_string();
++        }
++
++        let mut out: Vec<String> = Vec::with_capacity(lines.len());
++        for line in lines {
++            let mut rewritten = line.to_string();
++            for pt in &opus_pts {
++                let prefix = format!("a=fmtp:{pt} ");
++                if rewritten.starts_with(&prefix) {
++                    if rewritten.contains("cbr=0") {
++                        rewritten = rewritten.replace("cbr=0", "cbr=1");
++                    } else if !rewritten.contains("cbr=1") {
++                        rewritten.push_str(";cbr=1");
++                    }
++                    // SynapSYS: two channels both ways, so a stream's sound keeps its stereo; a mono
++                    // microphone is sent as two equal channels, which Opus codes at almost no cost.
++                    if !rewritten.contains(" stereo=") && !rewritten.contains(";stereo=") {
++                        rewritten.push_str(";stereo=1");
++                    }
++                    if !rewritten.contains("sprop-stereo=") {
++                        rewritten.push_str(";sprop-stereo=1");
++                    }
++                    break;
++                }
++            }
++            out.push(rewritten);
++        }
++
++        let mut munged = out.join(eol);
++        if !munged.ends_with(eol) {
++            munged.push_str(eol);
++        }
++        munged
++    }
++
+     /// Munge SDP to add stereo=1 to opus audio fmtp lines for single PC mode
+     /// As per the doc: "In single peer connection mode, the receiver sends the offer,
+     /// hence does not know if the sender will send stereo. Therefore, stereo=1 is not set

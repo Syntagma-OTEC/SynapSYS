@@ -170,6 +170,14 @@ namespace synapsys::theme {
          */
         void themeChanged(const QString& id);
 
+    protected:
+        /**
+         * @brief Gives every spin box's typed number a margin on its left.
+         *
+         * The style sheet's padding does not reach the number: it would sit on the box's edge.
+         */
+        bool eventFilter(QObject* watched, QEvent* event) override;
+
     private:
         /** @brief Where the theme choice is persisted. */
         static constexpr auto kSettingsKey = "ui/selectedTheme";

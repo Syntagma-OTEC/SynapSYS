@@ -30,6 +30,7 @@
       "displayName": "Linux (Release, native)",
       "inherits": "base",
       "cacheVariables": {
+        "SYNAPSYS_BUILD_TESTS": "OFF",
         "CMAKE_BUILD_TYPE": "Release"
       },
       "condition": {
@@ -57,6 +58,7 @@
       "displayName": "Linux (Release, Clang)",
       "inherits": "base",
       "cacheVariables": {
+        "SYNAPSYS_BUILD_TESTS": "OFF",
         "CMAKE_BUILD_TYPE": "Release",
         "CMAKE_CXX_COMPILER": "clang++"
       },
@@ -67,10 +69,28 @@
       }
     },
     {
+      "name": "windows-msvc-release",
+      "displayName": "Windows x64 (Release, MSVC, with calls)",
+      "inherits": "base",
+      "architecture": { "value": "x64", "strategy": "external" },
+      "cacheVariables": {
+        "SYNAPSYS_BUILD_TESTS": "OFF",
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_C_COMPILER": "cl",
+        "CMAKE_CXX_COMPILER": "cl"
+      },
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Windows"
+      }
+    },
+    {
       "name": "msys2-release",
       "displayName": "Windows x64 (Release, native build inside MSYS2 MINGW64)",
       "inherits": "base",
       "cacheVariables": {
+        "SYNAPSYS_BUILD_TESTS": "OFF",
         "CMAKE_BUILD_TYPE": "Release"
       },
       "condition": {
@@ -98,6 +118,10 @@
       "configurePreset": "linux-clang-release"
     },
     {
+      "name": "windows-msvc-release",
+      "configurePreset": "windows-msvc-release"
+    },
+    {
       "name": "msys2-release",
       "configurePreset": "msys2-release"
     }
@@ -112,6 +136,10 @@
       "configurePreset": "linux-clang-release"
     },
     {
+      "name": "windows-msvc-release",
+      "configurePreset": "windows-msvc-release"
+    },
+    {
       "name": "msys2-release",
       "configurePreset": "msys2-release"
     }
@@ -124,20 +152,8 @@
       "execution": { "noTestsAction": "error", "stopOnFailure": false }
     },
     {
-      "name": "linux-release",
-      "configurePreset": "linux-release",
-      "output": { "outputOnFailure": true },
-      "execution": { "noTestsAction": "error", "stopOnFailure": false }
-    },
-    {
       "name": "linux-clang-debug",
       "configurePreset": "linux-clang-debug",
-      "output": { "outputOnFailure": true },
-      "execution": { "noTestsAction": "error", "stopOnFailure": false }
-    },
-    {
-      "name": "linux-clang-release",
-      "configurePreset": "linux-clang-release",
       "output": { "outputOnFailure": true },
       "execution": { "noTestsAction": "error", "stopOnFailure": false }
     }

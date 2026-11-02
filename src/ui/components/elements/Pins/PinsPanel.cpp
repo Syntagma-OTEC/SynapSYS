@@ -1,12 +1,12 @@
 #include "PinsPanel.h"
 #include "src/theme/DisplayPrefs.h"
 
-#include "src/ui/PopupArea.h"
 #include "src/theme/ThemeColors.h"
+#include "src/theme/WallpaperSurface.h"
+#include "src/ui/Icons.h"
 #include "src/utils/DateTimeFormat.h"
 
 #include <QCoreApplication>
-#include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
@@ -15,18 +15,15 @@
 #include <QTimer>
 #include <QMouseEvent>
 #include <QPainter>
-#include <QPainterPath>
-#include <QScreen>
 #include <QStyledItemDelegate>
 #include <QTextLayout>
+#include <QToolButton>
 #include <QVBoxLayout>
 
 #include <algorithm>
 
 namespace {
-    constexpr int kWidth = 420;
-    constexpr int kRowHeight = 64;
-    constexpr int kRadius = 10;
+    constexpr int kRowHeight = 72;
     constexpr int kCross = 18;
 
     /** @return Where a row's cross is drawn. */
@@ -61,6 +58,9 @@ public:
             p->setPen(Qt::NoPen);
             p->setBrush(colors.surface(QStringLiteral("hover-surface")));
             p->drawRoundedRect(QRectF(option.rect).adjusted(4, 2, -4, -2), 6, 6);
+        } else {
+            p->setPen(colors.color(QStringLiteral("border-subtle")));
+            p->drawLine(option.rect.left() + 14, option.rect.bottom(), option.rect.right() - 14, option.rect.bottom());
         }
 
         const QRect r = option.rect.adjusted(14, 8, -14 - (panel_->mayUnpin_ ? kCross + 4 : 0), -8);
@@ -132,7 +132,6 @@ public:
         }
 
         emit panel_->jumpRequested(id);
-        panel_->hide();
         return true;
     }
 
@@ -140,23 +139,30 @@ private:
     PinsPanel* panel_;
 };
 
-PinsPanel::PinsPanel(QWidget* parent) : QFrame(parent) {
+PinsPanel::PinsPanel(QWidget* parent) : QWidget(parent) {
     setObjectName(QStringLiteral("pinsPanel"));
-    setWindowFlags(Qt::Popup | Qt::FramelessWindowHint | Qt::NoDropShadowWindowHint);
-    setAttribute(Qt::WA_TranslucentBackground);
-    setFixedWidth(kWidth);
+    setAttribute(Qt::WA_StyledBackground, true);
+    setProperty(synapsys::theme::WallpaperSurface::kPanelProperty, true);
 
     auto* column = new QVBoxLayout(this);
-    column->setContentsMargins(6, 12, 6, 8);
-    column->setSpacing(6);
+    column->setContentsMargins(12, 10, 12, 10);
+    column->setSpacing(8);
 
+    // Pinned messages, how many, close.
     auto* head = new QHBoxLayout;
-    head->setContentsMargins(10, 0, 10, 0);
+    head->setSpacing(6);
 
     title_ = new QLabel(QCoreApplication::translate("PinsPanel", "label.pinnedMessages"), this);
-    QFont bold = title_->font();
-    bold.setBold(true);
-    title_->setFont(bold);
+    title_->setObjectName(QStringLiteral("panelTitle"));
+
+    close_ = new QToolButton(this);
+    close_->setObjectName(QStringLiteral("searchPanelClose"));
+    close_->setIcon(synapsys::ui::themedIcon(u"close"));
+    close_->setAutoRaise(true);
+    close_->setCursor(Qt::PointingHandCursor);
+    close_->setToolTip(QCoreApplication::translate("PinsPanel", "tooltip.closePins"));
+    close_->setAccessibleName(close_->toolTip());
+    connect(close_, &QToolButton::clicked, this, &PinsPanel::closeRequested);
 
     count_ = new QLabel(this);
     count_->setObjectName(QStringLiteral("pinsPanelCount"));
@@ -167,6 +173,7 @@ PinsPanel::PinsPanel(QWidget* parent) : QFrame(parent) {
     head->addWidget(title_);
     head->addStretch(1);
     head->addWidget(count_, 0, Qt::AlignVCenter);
+    head->addWidget(close_);
     column->addLayout(head);
 
     // Words among the pins, looked for once the typing pauses.
@@ -176,10 +183,7 @@ PinsPanel::PinsPanel(QWidget* parent) : QFrame(parent) {
     search_->setClearButtonEnabled(true);
     search_->setMaxLength(200);
 
-    auto* searchRow = new QHBoxLayout;
-    searchRow->setContentsMargins(8, 0, 8, 0);
-    searchRow->addWidget(search_);
-    column->addLayout(searchRow);
+    column->addWidget(search_);
 
     searchPause_ = new QTimer(this);
     searchPause_->setSingleShot(true);
@@ -194,16 +198,19 @@ PinsPanel::PinsPanel(QWidget* parent) : QFrame(parent) {
     empty_ = new QWidget(this);
     empty_->setObjectName(QStringLiteral("pinsPanelEmpty"));
     auto* emptyColumn = new QVBoxLayout(empty_);
-    emptyColumn->setContentsMargins(10, 10, 10, 12);
+    emptyColumn->setContentsMargins(16, 24, 16, 24);
     emptyColumn->setSpacing(3);
     emptyTitle_ = new QLabel(empty_);
     emptyTitle_->setWordWrap(true);
     emptyHint_ = new QLabel(empty_);
     emptyHint_->setWordWrap(true);
-    for (QLabel* l : { emptyTitle_, emptyHint_ }) l->setAlignment(Qt::AlignLeft | Qt::AlignTop);
+    // Centred in the panel, as the inbox's words are.
+    for (QLabel* l : { emptyTitle_, emptyHint_ }) l->setAlignment(Qt::AlignHCenter | Qt::AlignTop);
+    emptyColumn->addStretch(1);
     emptyColumn->addWidget(emptyTitle_);
     emptyColumn->addWidget(emptyHint_);
-    column->addWidget(empty_);
+    emptyColumn->addStretch(1);
+    column->addWidget(empty_, 1);
 
     auto restyle = [this] {
         const auto& colors = synapsys::theme::ThemeColors::instance();
@@ -225,7 +232,7 @@ PinsPanel::PinsPanel(QWidget* parent) : QFrame(parent) {
     list_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     list_->setItemDelegate(new PinRowDelegate(this));
 
-    // On the card, not in boxes of their own: the theme frames lists and some labels.
+    // On the panel, not in boxes of their own: the theme frames lists and some labels.
     setStyleSheet(QStringLiteral("#pinsPanel QLabel, #pinsPanelEmpty { background: transparent; border: none; }"
                                  "#pinsPanelList { background: transparent; border: none; }"));
     column->addWidget(list_, 1);
@@ -262,7 +269,6 @@ void PinsPanel::setLoading() {
     emptyTitle_->setText(QCoreApplication::translate("PinsPanel", "label.pinsLoading"));
     emptyHint_->hide();
     empty_->show();
-    adjustSize();
 }
 
 void PinsPanel::setPins(const QVector<Entry>& pins, int total, bool more, bool mayUnpin) {
@@ -305,39 +311,4 @@ void PinsPanel::refresh() {
     emptyHint_->show();
     empty_->setVisible(pins_.isEmpty());
     list_->setVisible(!pins_.isEmpty());
-
-    // As tall as its rows, up to eight of them; the rest scroll.
-    list_->setFixedHeight(std::min<int>(int(pins_.size()), 8) * synapsys::theme::DisplayPrefs::textPx(kRowHeight) + 2);
-    adjustSize();
-}
-
-void PinsPanel::popUp(const QRect& anchor) {
-    adjustSize();
-    QPoint pos(anchor.right() - width(), anchor.bottom() + 6);
-
-    {
-        // Inside the window it opens over, and no larger than it.
-        const QRect avail = synapsys::ui::popupArea(this, anchor.center());
-        synapsys::ui::fitInto(this, avail);
-        pos.setX(std::clamp(pos.x(), avail.left(), std::max(avail.left(), avail.right() - width())));
-        pos.setY(std::clamp(pos.y(), avail.top(), std::max(avail.top(), avail.bottom() - height())));
-    }
-
-    move(pos);
-    show();
-    raise();
-}
-
-void PinsPanel::paintEvent(QPaintEvent* event) {
-    QPainter p(this);
-    p.setRenderHint(QPainter::Antialiasing, true);
-    const auto& colors = synapsys::theme::ThemeColors::instance();
-
-    QPainterPath card;
-    card.addRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), kRadius, kRadius);
-    p.fillPath(card, colors.surface(QStringLiteral("bg-panel")));
-    p.setPen(QPen(colors.color(QStringLiteral("border"))));
-    p.drawPath(card);
-
-    QFrame::paintEvent(event);
 }

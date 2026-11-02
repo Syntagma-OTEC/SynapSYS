@@ -308,6 +308,7 @@ namespace synapsys::ui::reflexes {
         if (error == QLatin1String("TOO_DEEP")) return text("error.tooDeep");
         if (error == QLatin1String("INVALID_STEP")) return text("error.invalidStep");
         if (error == QLatin1String("INVALID_DURATION") || error == QLatin1String("INVALID_COOLDOWN")) return text("error.invalidDuration");
+        if (error == QLatin1String("INVALID_EVENT")) return text("error.invalidEvent");
         if (error == QLatin1String("NEEDS_CONFIRM")) return text("error.needsConfirm");
         if (error == QLatin1String("INVALID_SCHEDULE")) return text("error.invalidSchedule");
         if (error == QLatin1String("INVALID_WORDS")) return text("error.invalidWords");

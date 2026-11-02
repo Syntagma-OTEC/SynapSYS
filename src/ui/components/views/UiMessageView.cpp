@@ -309,6 +309,8 @@ void UiMessageView::historyStartReached() {
     if (startReached_ || channelName_.isEmpty()) return;
 
     startReached_ = true;
+    // A streaming channel's chat sits beside its streams, too narrow for a welcome: none there.
+    if (!isWelcomeShown()) return;
     if (auto* delegate = qobject_cast<UiMessageDelegate*>(itemDelegate())) delegate->setWelcome(channelName_, welcomeLine_, channelType_);
     // The first message is taller now, by the welcome above it.
     scheduleDelayedItemsLayout();
@@ -325,7 +327,7 @@ void UiMessageView::historyStartUnknown() {
 }
 
 bool UiMessageView::isWelcomeShown() const {
-    return startReached_ && !channelName_.isEmpty();
+    return startReached_ && !channelName_.isEmpty() && channelType_ != synapsys::model::ChannelType::Streaming;
 }
 
 void UiMessageView::mousePressEvent(QMouseEvent* event) {

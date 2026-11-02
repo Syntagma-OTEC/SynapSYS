@@ -33,6 +33,14 @@
 namespace synapsys::ui::reflexes {
 
     namespace {
+        /**
+         * @brief The steps built by the load going on, in every list under it, so one budget covers them all.
+         *
+         * Loads run on the GUI thread, one at a time; a list built inside a step card is part of its parent's.
+         */
+        int gLoadDepth = 0;
+        int gLoaded = 0;
+
         /** @brief How long an account must be, or may be, as the menu offers it. */
         const QVector<int> kAges = { 3600, 86400, 7 * 86400, 30 * 86400, 90 * 86400, 365 * 86400 };
 
@@ -219,6 +227,22 @@ namespace synapsys::ui::reflexes {
         scheduleRebuild();
     }
 
+    void IdPills::setCustomPicker(std::function<void(const QRect&, const QVector<quint64>&)> open) {
+        customPicker_ = std::move(open);
+    }
+
+    void IdPills::addId(quint64 id) {
+        if (id == 0 || ids_.contains(id) || ids_.size() >= kMaxListed) return;
+
+        ids_.append(id);
+        rebuild();
+        emit changed();
+    }
+
+    void IdPills::refresh() {
+        scheduleRebuild();
+    }
+
     void IdPills::scheduleRebuild() {
         // A new editor sets ids, roles and its empty text one after another:
         // the pills are built once, when it is done.
@@ -290,6 +314,12 @@ namespace synapsys::ui::reflexes {
         plus->setEnabled(ids_.size() < kMaxListed);
 
         connect(plus, &QPushButton::clicked, this, [this, plus] {
+            // Something else to pick from, with a popup of its own.
+            if (customPicker_) {
+                customPicker_(QRect(plus->mapToGlobal(QPoint(0, 0)), plus->size()), ids_);
+                return;
+            }
+
             // Roles in the picker, grouped under their dividers, several at a time; @everyone heads the list.
             if (picker_ && everyRole_) {
                 QVector<quint64> offered;
@@ -1203,7 +1233,22 @@ namespace synapsys::ui::reflexes {
             card->deleteLater();
         }
         cards_.clear();
-        for (const QJsonValue& v : steps) addCard(v.toObject());
+
+        // What the server sends is not trusted to fit: as many steps as an editor may hold, no deeper than it
+        // nests, however many it says. The server keeps to the same limits, so a real reflex is never cut.
+        if (depth_ > kMaxDepth) return;
+
+        struct Load {
+            explicit Load(int existing) { if (gLoadDepth++ == 0) gLoaded = existing; }
+            ~Load() { --gLoadDepth; }
+        } load(ctx_->stepCount ? ctx_->stepCount() : 0);
+
+        for (const QJsonValue& v : steps) {
+            if (gLoaded >= kMaxSteps) break;
+
+            ++gLoaded;
+            addCard(v.toObject());
+        }
         renumber();
     }
 
