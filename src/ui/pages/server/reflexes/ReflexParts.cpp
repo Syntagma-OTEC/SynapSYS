@@ -227,6 +227,22 @@ namespace synapsys::ui::reflexes {
         scheduleRebuild();
     }
 
+    void IdPills::setCustomPicker(std::function<void(const QRect&, const QVector<quint64>&)> open) {
+        customPicker_ = std::move(open);
+    }
+
+    void IdPills::addId(quint64 id) {
+        if (id == 0 || ids_.contains(id) || ids_.size() >= kMaxListed) return;
+
+        ids_.append(id);
+        rebuild();
+        emit changed();
+    }
+
+    void IdPills::refresh() {
+        scheduleRebuild();
+    }
+
     void IdPills::scheduleRebuild() {
         // A new editor sets ids, roles and its empty text one after another:
         // the pills are built once, when it is done.
@@ -298,6 +314,12 @@ namespace synapsys::ui::reflexes {
         plus->setEnabled(ids_.size() < kMaxListed);
 
         connect(plus, &QPushButton::clicked, this, [this, plus] {
+            // Something else to pick from, with a popup of its own.
+            if (customPicker_) {
+                customPicker_(QRect(plus->mapToGlobal(QPoint(0, 0)), plus->size()), ids_);
+                return;
+            }
+
             // Roles in the picker, grouped under their dividers, several at a time; @everyone heads the list.
             if (picker_ && everyRole_) {
                 QVector<quint64> offered;

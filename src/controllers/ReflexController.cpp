@@ -1,10 +1,13 @@
 #include "ReflexController.h"
 
 #include "src/controllers/MessageController.h"
+#include "src/model/Events.h"
 #include "src/network/AttachmentTransfer.h"
 #include "src/network/SecureProtocol.h"
 #include "src/network/SocketManager.h"
 #include "src/session/ClientSession.h"
+#include "src/utils/NCCrypt.h"
+#include "src/utils/TextSanitize.h"
 
 #include "src/ui/pages/server/reflexes/ReflexUi.h"
 
@@ -15,6 +18,7 @@ namespace synapsys::controller {
 
 namespace {
     constexpr int kMostChannelsKept = 1000;   ///< Channels whose commands and private answers are remembered at once.
+    constexpr int kMostEventsKept = 200;      ///< Events one answer may hold: what the server lists at most.
 }
 
 ReflexController::ReflexController(MessageController* messageController, synapsys::network::SocketManager* socketManager,
@@ -156,6 +160,18 @@ void ReflexController::restore(const QString& id, int n, bool confirmEveryone) {
 
 void ReflexController::requestValues() {
     send(MAGIC_REFLEX_VALUES, QJsonObject());
+}
+
+void ReflexController::requestEvents(quint64 calendarId, const QVector<quint64>& ids, bool byIds) {
+    if (calendarId == 0) return;
+
+    QJsonObject body{ {"channelId", QString::number(calendarId)} };
+    if (byIds) {
+        QJsonArray list;
+        for (quint64 id : ids) list.append(QString::number(id));
+        body["ids"] = list;
+    }
+    send(MAGIC_REFLEX_EVENTS, body);
 }
 
 void ReflexController::requestValueEntries(const QString& id) {
@@ -321,6 +337,47 @@ void ReflexController::handleFrame(quint32 magic, const QJsonObject& obj) {
         case MAGIC_REFLEX_VALUES_RESPONSE:
             if (ok) emit valuesReceived(obj.value("values").toArray(), obj.value("limit").toInt(20));
             break;
+        case MAGIC_REFLEX_EVENTS_RESPONSE: {
+            const quint64 calendar = obj.value("channelId").toString().toULongLong();
+            if (!ok) {
+                emit eventsFailed(calendar, obj.value("error").toString());
+                break;
+            }
+
+            // Titles are sealed with the calendar's key; one that cannot be opened is left empty. At most as many as
+            // the server may list: more is not believed.
+            const QString channel = QString::number(calendar);
+            const bool keyed = messageController_->hasChannelKey(channel);
+            QJsonArray events;
+            for (const QJsonValue& v : obj.value("events").toArray()) {
+                const QJsonObject e = v.toObject();
+                const quint64 id = e.value("id").toString().toULongLong();
+                if (id == 0 || events.size() >= kMostEventsKept) continue;
+
+                QString title;
+                if (keyed && e.value("title").isString() && !e.value("title").toString().isEmpty()) {
+                    try {
+                        title = synapsys::text::displayName(
+                            QString::fromStdString(NCCrypt(messageController_->getChannelKey(channel))
+                                                       .msgDecrypt(e.value("title").toString().toStdString())),
+                            synapsys::model::events::kMaxTitleChars);
+                    } catch (const std::exception&) {
+                        title.clear();
+                    }
+                }
+
+                QJsonObject kept = e;
+                kept["title"] = title;
+                events.append(kept);
+            }
+
+            QVector<quint64> missing;
+            for (const QJsonValue& v : obj.value("missing").toArray())
+                if (const quint64 id = v.toString().toULongLong(); id != 0 && missing.size() < kMostEventsKept) missing.append(id);
+
+            emit eventsReceived(calendar, obj.contains("missing"), events, obj.value("more").toBool(), missing);
+            break;
+        }
         case MAGIC_REFLEX_VALUE_ENTRIES_RESPONSE:
             if (ok) emit valueEntriesReceived(obj.value("id").toString(), obj.value("entries").toArray());
             break;

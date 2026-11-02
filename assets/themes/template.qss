@@ -1061,6 +1061,7 @@ QWidget#gifPicker {
 QLineEdit#emojiSearchEdit,
 QLineEdit#gifSearchEdit,
 QLineEdit#searchPanelField,
+QLineEdit#eventPickerSearch,
 QLineEdit#pinsPanelSearch {
     background-color: @bg-elevated@;
     border: 1px solid @border@;
@@ -1071,6 +1072,7 @@ QLineEdit#pinsPanelSearch {
 QLineEdit#emojiSearchEdit:focus,
 QLineEdit#gifSearchEdit:focus,
 QLineEdit#searchPanelField:focus,
+QLineEdit#eventPickerSearch:focus,
 QLineEdit#pinsPanelSearch:focus {
     border: 2px solid @accent@;
     background-color: @bg-elevated@;
@@ -1776,6 +1778,11 @@ QLabel#panelTitle {
 
 QLabel#inboxMessage {
     color: @text-muted@;
+}
+
+QLabel#eventPickerNote {
+    color: @text-faint@;
+    font-size: 12px;
 }
 
 /* Mentions and Saved: words over a hairline, the one shown underscored. */

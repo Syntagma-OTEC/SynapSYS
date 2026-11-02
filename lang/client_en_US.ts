@@ -14114,6 +14114,54 @@ Top 5:
             <source>label.connectionEnded</source>
             <translation>The connection ended before the server answered. Try again once it is back.</translation>
         </message>
+        <message>
+            <source>label.whichEvents</source>
+            <translation>Events</translation>
+        </message>
+        <message>
+            <source>label.everyEvent</source>
+            <translation>Every event</translation>
+        </message>
+        <message>
+            <source>tooltip.addEvent</source>
+            <translation>Add an event</translation>
+        </message>
+        <message>
+            <source>label.eventGone</source>
+            <translation>Deleted event</translation>
+        </message>
+        <message>
+            <source>label.eventUntitled</source>
+            <translation>Untitled event</translation>
+        </message>
+        <message>
+            <source>label.repeatDaily</source>
+            <translation>Daily</translation>
+        </message>
+        <message>
+            <source>label.repeatWeekly</source>
+            <translation>Weekly</translation>
+        </message>
+        <message>
+            <source>label.repeatBiweekly</source>
+            <translation>Every two weeks</translation>
+        </message>
+        <message>
+            <source>label.repeatMonthly</source>
+            <translation>Monthly</translation>
+        </message>
+        <message>
+            <source>label.repeatFrom</source>
+            <translation>%1 from %2</translation>
+        </message>
+        <message>
+            <source>label.eventsMore</source>
+            <translation>Only the first 200 events are listed.</translation>
+        </message>
+        <message>
+            <source>error.invalidEvent</source>
+            <translation>One of the chosen events is not valid.</translation>
+        </message>
     </context>
     <context>
         <name>CommandPopup</name>
@@ -16802,6 +16850,17 @@ Reached at %2</translation>
         <message>
             <source>label.callIncomingFor</source>
             <translation>%1 · %2:%3</translation>
+        </message>
+    </context>
+    <context>
+        <name>EventPicker</name>
+        <message>
+            <source>placeholder.searchEvents</source>
+            <translation>Search events</translation>
+        </message>
+        <message>
+            <source>label.noEventsMatch</source>
+            <translation>No events here, or none match.</translation>
         </message>
     </context>
 </TS>

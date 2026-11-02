@@ -15085,6 +15085,159 @@ private slots:
         QCOMPARE(countdown, QStringLiteral("Soon: Movie night"));
     }
 
+
+    void reflexEventPicker() {
+        REQUIRE_SERVER();
+        using namespace synapsys::model;
+        if (ownerPass_.isEmpty()) QSKIP("owner case did not run");
+
+        ProtocolClient owner;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        owner.collect(300); owner.forget();
+        ReflexesGone gone{ *this, owner };
+
+        QString category;
+        uint32_t key = 0;
+        const QString room = makeKeyedRoom(owner, QStringLiteral("pick-room"), &category, &key);
+        QVERIFY(channelBatch(owner, { QJsonObject{ {"type", "create_channel"}, {"name", "picks"}, {"client_id", "temp-cal"},
+                                                   {"category_id", category}, {"channel_type", "calendar"} } }, &f));
+        const QString calendar = f.payload.value("mappings").toObject().value("temp-cal").toString();
+        QVERIFY(!room.isEmpty() && !calendar.isEmpty());
+        owner.collect(500); owner.forget();
+
+        // Two events, one repeating, both a day or more away so that no reminder is due.
+        const qint64 day = 24ll * 3600 * 1000;
+        const qint64 start = QDateTime::currentMSecsSinceEpoch() + 3 * day;
+        QStringList eventIds;
+        for (const char* repeat : { "weekly", "none" }) {
+            owner.send(MAGIC_EVENT_CREATE, QJsonObject{ {"channelId", calendar}, {"title", "sealed-title"}, {"content", "sealed-words"},
+                                                        {"start", start}, {"end", start + 3600 * 1000}, {"allDay", false},
+                                                        {"repeat", repeat}, {"zone", "Europe/Berlin"}, {"colour", 1} });
+            QVERIFY(owner.await(MAGIC_EVENT_CREATE_RESPONSE, &f));
+            QCOMPARE(f.status, quint8(0));
+            eventIds << f.payload.value("eventId").toString();
+        }
+        owner.collect(300); owner.forget();
+
+        // Listed: both, nothing else, no more to come.
+        quint8 status = 1;
+        QJsonObject answer = reflexAsk(owner, MAGIC_REFLEX_EVENTS, MAGIC_REFLEX_EVENTS_RESPONSE, { {"channelId", calendar} }, &status);
+        QCOMPARE(status, quint8(0));
+        QCOMPARE(answer.value("events").toArray().size(), 2);
+        QVERIFY(!answer.value("more").toBool());
+        QVERIFY(!answer.value("events").toArray().at(0).toObject().contains("spec"));
+
+        // By id: the one asked after, and the ones that are not here as missing.
+        answer = reflexAsk(owner, MAGIC_REFLEX_EVENTS, MAGIC_REFLEX_EVENTS_RESPONSE,
+                           { {"channelId", calendar}, {"ids", QJsonArray{ eventIds.at(1), "4242424242" }} }, &status);
+        QCOMPARE(status, quint8(0));
+        QCOMPARE(answer.value("events").toArray().size(), 1);
+        QCOMPARE(answer.value("events").toArray().at(0).toObject().value("id").toString(), eventIds.at(1));
+        QCOMPARE(answer.value("missing").toArray().size(), 1);
+
+        // Refused: a channel that is no calendar, ids that are not ids, too many of them.
+        answer = reflexAsk(owner, MAGIC_REFLEX_EVENTS, MAGIC_REFLEX_EVENTS_RESPONSE, { {"channelId", room} }, &status);
+        QCOMPARE(status, quint8(1));
+        QCOMPARE(answer.value("error").toString(), QStringLiteral("CHANNEL_NOT_FOUND"));
+        answer = reflexAsk(owner, MAGIC_REFLEX_EVENTS, MAGIC_REFLEX_EVENTS_RESPONSE,
+                           { {"channelId", calendar}, {"ids", QJsonArray{ "abc" }} }, &status);
+        QCOMPARE(answer.value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+        QJsonArray many;
+        for (int i = 1; i <= 26; ++i) many.append(QString::number(i));
+        answer = reflexAsk(owner, MAGIC_REFLEX_EVENTS, MAGIC_REFLEX_EVENTS_RESPONSE, { {"channelId", calendar}, {"ids", many} }, &status);
+        QCOMPARE(answer.value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+        answer = reflexAsk(owner, MAGIC_REFLEX_EVENTS, MAGIC_REFLEX_EVENTS_RESPONSE, { {"channelId", calendar}, {"ids", "7"} }, &status);
+        QCOMPARE(answer.value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+
+        // A reflex may name events; it keeps them, and is refused on bad ones.
+        auto countdown = [&](const QJsonValue& events) {
+            QJsonObject trigger{ {"kind", "event_soon"}, {"channels", QJsonArray{ calendar }}, {"minutes", 60} };
+            if (!events.isUndefined()) trigger["events"] = events;
+            return QJsonObject{ {"name", "Picked countdown"}, {"persona", "Calendar"}, {"trigger", trigger},
+                                {"steps", QJsonArray{ QJsonObject{ {"kind", "post"}, {"channel", room}, {"pings", "none"},
+                                                                    {"text", "Soon: {event.title}"} } }} };
+        };
+        const QJsonObject saved = saveReflex(owner, countdown(QJsonArray{ eventIds.at(0) }));
+        QVERIFY2(!saved.value("id").toString().isEmpty(), qPrintable(QString::fromUtf8(QJsonDocument(saved).toJson())));
+        answer = reflexAsk(owner, MAGIC_REFLEX_GET, MAGIC_REFLEX_GET_RESPONSE, { {"id", saved.value("id").toString()} });
+        QCOMPARE(answer.value("definition").toObject().value("trigger").toObject().value("events").toArray(), QJsonArray{ eventIds.at(0) });
+
+        for (const QJsonValue& bad : { QJsonValue(QJsonArray{ "abc" }), QJsonValue(QJsonArray{ "0" }), QJsonValue(many), QJsonValue("5") }) {
+            answer = saveReflex(owner, countdown(bad), true, saved.value("id").toString());
+            QCOMPARE(answer.value("error").toString(), QStringLiteral("INVALID_EVENT"));
+        }
+
+        // A member who may not manage reflexes is told no.
+        QString name, pass, id;
+        QVERIFY(registerThrowaway(QStringLiteral("picker"), &name, &pass, &id));
+        ProtocolClient plain;
+        QVERIFY(loginAs(plain, name, pass));
+        plain.collect(300); plain.forget();
+        answer = reflexAsk(plain, MAGIC_REFLEX_EVENTS, MAGIC_REFLEX_EVENTS_RESPONSE, { {"channelId", calendar} }, &status);
+        QCOMPARE(status, quint8(1));
+        QCOMPARE(answer.value("error").toString(), QStringLiteral("FORBIDDEN"));
+    }
+
+
+    void reflexEventPickerFires() {
+        REQUIRE_SERVER();
+        using namespace synapsys::model;
+        if (ownerPass_.isEmpty()) QSKIP("owner case did not run");
+
+        ProtocolClient owner;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        owner.collect(300); owner.forget();
+        ReflexesGone gone{ *this, owner };
+
+        QString category;
+        uint32_t key = 0;
+        const QString room = makeKeyedRoom(owner, QStringLiteral("fire-room"), &category, &key);
+        QVERIFY(channelBatch(owner, { QJsonObject{ {"type", "create_channel"}, {"name", "fires"}, {"client_id", "temp-cal"},
+                                                   {"category_id", category}, {"channel_type", "calendar"} } }, &f));
+        const QString calendar = f.payload.value("mappings").toObject().value("temp-cal").toString();
+        QVERIFY(!room.isEmpty() && !calendar.isEmpty());
+        Frame tree;
+        QVERIFY(owner.await(MAGIC_CHANNEL_STRUCTURE, &tree));
+        const uint32_t calendarKey = keyIn(tree, calendar);
+        QVERIFY(calendarKey != 0);
+        auto seal = [calendarKey](const QString& text) { return QString::fromStdString(NCCrypt(calendarKey).msgEncrypt(text.toStdString())); };
+        owner.collect(500); owner.forget();
+
+        // Two events half an hour away; the reminder, an hour ahead, names only the first.
+        const qint64 start = QDateTime::currentMSecsSinceEpoch() + 30 * 60 * 1000;
+        auto make = [&](const char* title) {
+            owner.send(MAGIC_EVENT_CREATE, QJsonObject{ {"channelId", calendar}, {"title", seal(QString::fromLatin1(title))},
+                                                        {"content", seal(QStringLiteral("{}"))},
+                                                        {"start", start}, {"end", start + 3600 * 1000}, {"allDay", false},
+                                                        {"repeat", "none"}, {"zone", "Europe/Berlin"}, {"colour", 1} });
+            Frame made;
+            return owner.await(MAGIC_EVENT_CREATE_RESPONSE, &made) && made.status == 0 ? made.payload.value("eventId").toString() : QString();
+        };
+        const QString first = make("first"), second = make("second");
+        QVERIFY(!first.isEmpty() && !second.isEmpty());
+
+        const QJsonObject reminder{
+            {"name", "Picked reminder"}, {"persona", "Calendar"},
+            {"trigger", QJsonObject{ {"kind", "event_soon"}, {"channels", QJsonArray{ calendar }}, {"minutes", 60},
+                                     {"events", QJsonArray{ first }} }},
+            {"steps", QJsonArray{ QJsonObject{ {"kind", "post"}, {"channel", room}, {"pings", "none"}, {"text", "Soon!"} } }} };
+        QVERIFY(!saveReflex(owner, reminder).value("id").toString().isEmpty());
+
+        // Exactly one reminder comes, though two events are due.
+        int posts = 0;
+        QElapsedTimer clock;
+        clock.start();
+        while (clock.elapsed() < 9000) {
+            for (const Frame& fr : owner.collect(200)) {
+                const QJsonObject msg = fr.payload.value("message").toObject();
+                if (fr.magic == MAGIC_CHAT_MESSAGE && msg.value("channelId").toString() == room && msg.contains("reflex")) ++posts;
+            }
+        }
+        QCOMPARE(posts, 1);
+    }
+
 };
 
 QTEST_MAIN(TestProtocol)

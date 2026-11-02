@@ -14114,6 +14114,54 @@ Die besten 5:
             <source>label.connectionEnded</source>
             <translation>Die Verbindung wurde getrennt, bevor der Server antwortete. Versuche es erneut, sobald sie wieder steht.</translation>
         </message>
+        <message>
+            <source>label.whichEvents</source>
+            <translation>Termine</translation>
+        </message>
+        <message>
+            <source>label.everyEvent</source>
+            <translation>Jeder Termin</translation>
+        </message>
+        <message>
+            <source>tooltip.addEvent</source>
+            <translation>Termin hinzufügen</translation>
+        </message>
+        <message>
+            <source>label.eventGone</source>
+            <translation>Gelöschter Termin</translation>
+        </message>
+        <message>
+            <source>label.eventUntitled</source>
+            <translation>Termin ohne Titel</translation>
+        </message>
+        <message>
+            <source>label.repeatDaily</source>
+            <translation>Täglich</translation>
+        </message>
+        <message>
+            <source>label.repeatWeekly</source>
+            <translation>Wöchentlich</translation>
+        </message>
+        <message>
+            <source>label.repeatBiweekly</source>
+            <translation>Alle zwei Wochen</translation>
+        </message>
+        <message>
+            <source>label.repeatMonthly</source>
+            <translation>Monatlich</translation>
+        </message>
+        <message>
+            <source>label.repeatFrom</source>
+            <translation>%1 ab %2</translation>
+        </message>
+        <message>
+            <source>label.eventsMore</source>
+            <translation>Es werden nur die ersten 200 Termine aufgelistet.</translation>
+        </message>
+        <message>
+            <source>error.invalidEvent</source>
+            <translation>Einer der gewählten Termine ist ungültig.</translation>
+        </message>
     </context>
     <context>
         <name>CommandPopup</name>
@@ -16802,6 +16850,17 @@ Erreicht unter %2</translation>
         <message>
             <source>label.callIncomingFor</source>
             <translation>%1 · %2:%3</translation>
+        </message>
+    </context>
+    <context>
+        <name>EventPicker</name>
+        <message>
+            <source>placeholder.searchEvents</source>
+            <translation>Termine suchen</translation>
+        </message>
+        <message>
+            <source>label.noEventsMatch</source>
+            <translation>Keine Termine, oder keiner passt.</translation>
         </message>
     </context>
 </TS>

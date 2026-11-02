@@ -116,6 +116,18 @@ namespace synapsys::ui::reflexes {
         /** @brief Roles, not channels: + opens the role picker over every role there is, several at a time. */
         void pickRolesFrom(std::function<QVector<synapsys::model::RoleDef>()> everyRole);
 
+        /**
+         * @brief What + does in place of its menu: @p open gets the button's rectangle (global) and what is listed
+         *        already; whatever it picks goes in with addId().
+         */
+        void setCustomPicker(std::function<void(const QRect&, const QVector<quint64>&)> open);
+
+        /** @brief Adds one id, unless it is listed or the list is full. */
+        void addId(quint64 id);
+
+        /** @brief Draws the pills again: a name is known now that was not. */
+        void refresh();
+
     signals:
         void changed();
 
@@ -131,6 +143,7 @@ namespace synapsys::ui::reflexes {
         std::function<QVector<QPair<QString, quint64>>()> offer_;
         std::function<QString(quint64)> nameOf_;
         std::function<QVector<synapsys::model::RoleDef>()> everyRole_;
+        std::function<void(const QRect&, const QVector<quint64>&)> customPicker_;
         RolePicker* picker_ = nullptr;
         QString addLabel_;
         QString emptyText_;

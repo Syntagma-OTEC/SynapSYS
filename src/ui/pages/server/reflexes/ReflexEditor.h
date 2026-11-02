@@ -13,9 +13,12 @@
 
 #include "ReflexParts.h"
 
+#include <QHash>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QPointer>
+#include <QRect>
+#include <QSet>
 #include <QVector>
 #include <QWidget>
 
@@ -39,6 +42,7 @@ class ToggleSwitch;
 class FlowRow;
 
 namespace synapsys::controller { class ReflexController; }
+namespace synapsys::ui::reflexes { class EventPicker; }
 namespace synapsys::session { class ClientSession; }
 
 class ReflexEditor : public QWidget {
@@ -286,6 +290,36 @@ private:
     QWidget* soonBox_ = nullptr;
     QComboBox* soonLead_ = nullptr;
     synapsys::ui::reflexes::IdPills* soonIn_ = nullptr;
+    synapsys::ui::reflexes::IdPills* soonEvents_ = nullptr;
+    synapsys::ui::reflexes::EventPicker* eventPicker_ = nullptr;
+
+    /** @brief An event as the editor knows it, from the lists and look-ups the server answered. */
+    struct KnownEvent {
+        QString title;      ///< Plain; empty when it could not be read.
+        QString when;       ///< "Mon 4 Nov, 18:00", or "Weekly from Mon 4 Nov".
+        QString shortWhen;  ///< For its pill: the day, or how often.
+        quint64 calendar = 0;
+    };
+
+    /** @brief Asks the calendars the trigger watches for their events, one after the other; @p ids only for names. */
+    void askEvents(bool byIds, const QVector<quint64>& ids);
+    void askNextEvents();
+    void onEventsReceived(quint64 calendar, bool byIds, const QJsonArray& events, bool more, const QVector<quint64>& missing);
+    /** @brief Lists the calendars' events afresh, and shows the picker when the last has answered. */
+    void openEventPicker(const QRect& anchor, const QVector<quint64>& already);
+    void showEventPicker(const QRect& anchor, const QVector<quint64>& already);
+    QString eventName(quint64 id) const;
+
+    QHash<quint64, KnownEvent> events_;            ///< Every event named so far, by id.
+    QHash<quint64, QVector<quint64>> listed_;      ///< Each calendar's events as last listed, in order.
+    QSet<quint64> listedMore_;                     ///< Calendars that hold more than were listed.
+    QVector<quint64> eventsQueue_;                 ///< Calendars still to ask.
+    QVector<quint64> eventsAsking_;                ///< The ids a look-up asks after.
+    quint64 eventsPending_ = 0;                    ///< The calendar whose answer is awaited; 0 for none.
+    bool eventsByIds_ = false;
+    bool eventsNamed_ = false;                     ///< A look-up by id has come to its end: an id still unknown is gone.
+    bool eventPickWanted_ = false;                 ///< The picker opens when the listing is done.
+    QRect eventPickAnchor_;
 
     QWidget* listenBox_ = nullptr;
     synapsys::ui::reflexes::IdPills* listenIn_ = nullptr;
