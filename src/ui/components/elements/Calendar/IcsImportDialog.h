@@ -10,6 +10,7 @@
 #include <QString>
 #include <QVector>
 
+class QComboBox;
 class QLabel;
 class QListWidget;
 class QListWidgetItem;
@@ -35,9 +36,13 @@ public:
      * @param fileName The file's name, as the person knows it.
      * @param rows The events, in the file's order.
      * @param leftOut What the file held that is not listed, in words; empty for nothing.
+     * @param colour The colour the events are made in to begin with: an index of model::lists::colourOf().
      * @param parent The window it opens over.
      */
-    IcsImportDialog(const QString& fileName, const QVector<Row>& rows, const QString& leftOut, QWidget* parent = nullptr);
+    IcsImportDialog(const QString& fileName, const QVector<Row>& rows, const QString& leftOut, int colour, QWidget* parent = nullptr);
+
+    /** @return The colour picked, for every event made: an index of model::lists::colourOf(). */
+    int colour() const;
 
     /** @return The rows ticked, as indexes into the rows given. */
     QVector<int> picked() const;
@@ -49,6 +54,7 @@ private:
 
     QVector<Row>  rows_;
     QListWidget*  list_ = nullptr;
+    QComboBox*    colour_ = nullptr;
     QLabel*       count_ = nullptr;
     QPushButton*  import_ = nullptr;
 

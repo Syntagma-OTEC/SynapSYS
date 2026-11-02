@@ -17013,5 +17013,9 @@ Erreicht unter %2</translation>
             <source>label.cancelButton</source>
             <translation>Abbrechen</translation>
         </message>
+        <message>
+            <source>label.icsColour</source>
+            <translation>Farbe für alle</translation>
+        </message>
     </context>
 </TS>

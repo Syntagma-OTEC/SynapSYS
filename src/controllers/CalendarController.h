@@ -266,6 +266,7 @@ namespace synapsys::controller {
             int failed = 0;
             int rateRetries = 0;                ///< In a row, for the event now being sent.
             QStringList failures;               ///< The first few that failed, with why.
+            int colour = 1;                     ///< Every event is made in it: an index of model::lists::colourOf().
         };
         Import import_;
         QTimer* importTimer_ = nullptr;         ///< The pace between events, and how long the looks at the calendar are waited for.

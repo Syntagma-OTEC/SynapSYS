@@ -17013,5 +17013,9 @@ Reached at %2</translation>
             <source>label.cancelButton</source>
             <translation>Cancel</translation>
         </message>
+        <message>
+            <source>label.icsColour</source>
+            <translation>Color for all of them</translation>
+        </message>
     </context>
 </TS>

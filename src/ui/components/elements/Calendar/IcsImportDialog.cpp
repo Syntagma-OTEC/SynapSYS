@@ -1,8 +1,11 @@
 #include "IcsImportDialog.h"
 
+#include "src/model/Lists.h"
 #include "src/theme/ThemeColors.h"
 
+#include <QComboBox>
 #include <QCoreApplication>
+#include <QFormLayout>
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -23,6 +26,18 @@ namespace {
 
     /** @brief Where a list item keeps the index of its row. */
     constexpr int kIndexRole = Qt::UserRole + 1;
+
+    /** @return A swatch of colour @p index. */
+    QIcon swatch(int index) {
+        QPixmap pm(14, 14);
+        pm.fill(Qt::transparent);
+        QPainter p(&pm);
+        p.setRenderHint(QPainter::Antialiasing, true);
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(synapsys::model::lists::colourOf(index)));
+        p.drawEllipse(QRectF(1, 1, 12, 12));
+        return QIcon(pm);
+    }
 
     QLabel* plain(const QString& words, const char* objectName, QWidget* parent) {
         auto* l = new QLabel(words, parent);
@@ -114,7 +129,7 @@ private:
     IcsImportDialog* dialog_;
 };
 
-IcsImportDialog::IcsImportDialog(const QString& fileName, const QVector<Row>& rows, const QString& leftOut, QWidget* parent)
+IcsImportDialog::IcsImportDialog(const QString& fileName, const QVector<Row>& rows, const QString& leftOut, int colour, QWidget* parent)
     : QDialog(parent), rows_(rows) {
     setObjectName(QStringLiteral("icsImportDialog"));
     setWindowTitle(text("dialog.icsImport.title"));
@@ -126,6 +141,21 @@ IcsImportDialog::IcsImportDialog(const QString& fileName, const QVector<Row>& ro
     v->addWidget(plain(fileName, "createChannelSection", this));
     v->addWidget(plain(text("label.icsFound").arg(rows_.size()), "createChannelWhere", this));
     if (!leftOut.isEmpty()) v->addWidget(plain(leftOut, "memberNote", this));
+
+    // One colour for all of them: the file names none.
+    auto* colourRow = new QHBoxLayout;
+    colourRow->setSpacing(12);
+    colourRow->addWidget(plain(text("label.icsColour"), "memberNote", this));
+    colour_ = new QComboBox(this);
+    static const char* const colourNames[synapsys::model::lists::kColours] = {
+        "label.colourGrey", "label.colourBlue", "label.colourAmber", "label.colourGreen",
+        "label.colourRed", "label.colourViolet", "label.colourTeal", "label.colourOrange" };
+    for (int i = 0; i < synapsys::model::lists::kColours; ++i)
+        colour_->addItem(swatch(i), QCoreApplication::translate("ListDialogs", colourNames[i]), i);
+    colour_->setCurrentIndex(std::clamp(colour, 0, synapsys::model::lists::kColours - 1));
+    colourRow->addWidget(colour_);
+    colourRow->addStretch(1);
+    v->addLayout(colourRow);
 
     // All at once, or none: the file may be long.
     auto* all = new QHBoxLayout;
@@ -178,6 +208,10 @@ IcsImportDialog::IcsImportDialog(const QString& fileName, const QVector<Row>& ro
     connect(list_, &QListWidget::itemClicked, this, &IcsImportDialog::toggle);
 
     refresh();
+}
+
+int IcsImportDialog::colour() const {
+    return std::clamp(colour_->currentData().toInt(), 0, synapsys::model::lists::kColours - 1);
 }
 
 QVector<int> IcsImportDialog::picked() const {

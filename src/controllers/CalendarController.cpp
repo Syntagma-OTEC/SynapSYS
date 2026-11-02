@@ -1122,7 +1122,7 @@ EventDialog::Values CalendarController::valuesOf(const utils::ics::Imported& e) 
     v.allDay = e.allDay;
     v.repeat = e.repeat;
     v.until = e.until;
-    v.colour = 1;
+    v.colour = import_.colour;
     return v;
 }
 
@@ -1183,6 +1183,9 @@ void CalendarController::importPath(const QString& path) {
 
     import_ = Import();
     import_.channel = channel_;
+
+    // The colour picked last time, on this device.
+    import_.colour = std::clamp(QSettings().value(QStringLiteral("calendar/importColour"), 1).toInt(), 0, model::lists::kColours - 1);
     import_.fileName = info.fileName();
     import_.events = parsed.events;
     import_.leftOut = left.isEmpty() ? QString() : text("label.icsLeftOut").arg(left.join(QStringLiteral(", ")));
@@ -1276,7 +1279,7 @@ void CalendarController::showImport() {
         rows.append(row);
     }
 
-    auto* dialog = new IcsImportDialog(import_.fileName, rows, import_.leftOut);
+    auto* dialog = new IcsImportDialog(import_.fileName, rows, import_.leftOut, import_.colour);
     connect(dialog, &QDialog::accepted, this, [this, dialog] {
         const QVector<int> picked = dialog->picked();
         if (picked.isEmpty() || import_.running || !calendarOpen() || import_.channel != channel_) {
@@ -1285,6 +1288,8 @@ void CalendarController::showImport() {
             return;
         }
 
+        import_.colour = dialog->colour();
+        QSettings().setValue(QStringLiteral("calendar/importColour"), import_.colour);
         import_.queue = picked;
         import_.next = 0;
         import_.running = true;
