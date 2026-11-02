@@ -10,6 +10,7 @@
 #include <QLabel>
 #include <QLocale>
 #include <QMouseEvent>
+#include <QContextMenuEvent>
 #include <QPainter>
 #include <QPainterPath>
 #include <QScrollArea>
@@ -31,7 +32,7 @@ namespace {
     /** @brief The board's measures: the gap between days, a pill's height and the space a day's label takes. */
     constexpr int kGap = 4;
     constexpr int kHeader = 26;
-    constexpr int kPill = 20;
+    constexpr int kPill = 24;
     constexpr int kDayLabel = 22;
 
     /** @brief The week: the column of hours, an hour's height, and the all-day row's pills. */
@@ -118,7 +119,7 @@ protected:
         const QLocale locale;
 
         // The weekdays, as the locale names them, shortened and in capitals.
-        const QFont head = sized(font(), 11, QFont::DemiBold);
+        const QFont head = sized(font(), 12, QFont::DemiBold);
         p.setFont(head);
         p.setPen(themed("text-muted"));
         for (int d = 0; d < 7; ++d) {
@@ -126,8 +127,8 @@ protected:
             p.drawText(QRect(d * (cellW + kGap) + 6, 0, cellW - 6, kHeader), Qt::AlignLeft | Qt::AlignVCenter, name);
         }
 
-        const QFont label = sized(font(), 12);
-        const QFont pill = sized(font(), 11);
+        const QFont label = sized(font(), 13);
+        const QFont pill = sized(font(), 13);
         for (int w = 0; w < weeks; ++w) {
             for (int d = 0; d < 7; ++d) {
                 const QDate day = first.addDays(w * 7 + d);
@@ -205,6 +206,15 @@ protected:
         if (hit && hit->occurrence < 0) emit view_->dayActivated(hit->day);
     }
 
+    void contextMenuEvent(QContextMenuEvent* event) override {
+        const Hit* hit = at(event->pos());
+        if (!hit) return;
+
+        // A pill, or the day under the pointer; a day's "+ more" is neither.
+        if (hit->occurrence >= 0 && !hit->eventId.isEmpty()) emit view_->occurrenceContextRequested(hit->eventId, hit->occurrence, event->globalPos());
+        else if (hit->occurrence < 0 && hit->day.isValid()) emit view_->dayContextRequested(hit->day, QTime(), event->globalPos());
+    }
+
 private:
     /** @brief Something clicked: a pill, a day's "+ more" (no id, 0), or a day itself (no id, -1). */
     struct Hit {
@@ -269,7 +279,7 @@ protected:
         const int colW = (width() - kHourColumn - inset_) / 7;
         const QDate today = QDate::currentDate();
         const QLocale locale;
-        const QFont pill = sized(font(), 11);
+        const QFont pill = sized(font(), 13);
 
         for (int d = 0; d < 7; ++d) {
             const QDate day = first.addDays(d);
@@ -308,6 +318,20 @@ protected:
                 emit view_->occurrenceActivated(h.eventId, h.occurrence);
                 return;
             }
+    }
+
+    void contextMenuEvent(QContextMenuEvent* event) override {
+        for (const Hit& h : std::as_const(hits_))
+            if (h.rect.contains(event->pos())) {
+                emit view_->occurrenceContextRequested(h.eventId, h.occurrence, event->globalPos());
+                return;
+            }
+
+        // The empty part of a day's column.
+        const int colW = (width() - kHourColumn - inset_) / 7;
+        const int x = event->pos().x() - kHourColumn;
+        if (x >= 0 && colW > 0 && x < 7 * colW)
+            emit view_->dayContextRequested(CalendarView::weekStart(view_->anchor_).addDays(std::min(6, x / colW)), QTime(), event->globalPos());
     }
 
 private:
@@ -352,7 +376,7 @@ protected:
         const int colW = (width() - kHourColumn) / 7;
         const QDate today = QDate::currentDate();
         const QLocale locale;
-        const QFont small = sized(font(), 11);
+        const QFont small = sized(font(), 12);
 
         // The hours, a line each, and today a shade lighter.
         p.setFont(small);
@@ -454,6 +478,22 @@ protected:
                 emit view_->occurrenceActivated(h.eventId, h.occurrence);
                 return;
             }
+    }
+
+    void contextMenuEvent(QContextMenuEvent* event) override {
+        for (const Hit& h : std::as_const(hits_))
+            if (h.rect.contains(event->pos())) {
+                emit view_->occurrenceContextRequested(h.eventId, h.occurrence, event->globalPos());
+                return;
+            }
+
+        // The empty part of a day's column, at the hour under the pointer.
+        const int colW = (width() - kHourColumn) / 7;
+        const int x = event->pos().x() - kHourColumn;
+        if (x < 0 || colW <= 0 || x >= 7 * colW) return;
+
+        const int hour = std::clamp((event->pos().y() - 4) / kHour, 0, 23);
+        emit view_->dayContextRequested(CalendarView::weekStart(view_->anchor_).addDays(std::min(6, x / colW)), QTime(hour, 0), event->globalPos());
     }
 
     void mouseDoubleClickEvent(QMouseEvent* event) override {
@@ -564,6 +604,14 @@ protected:
         for (const Hit& h : std::as_const(hits_))
             if (h.rect.contains(event->position().toPoint())) {
                 emit view_->occurrenceActivated(h.eventId, h.occurrence);
+                return;
+            }
+    }
+
+    void contextMenuEvent(QContextMenuEvent* event) override {
+        for (const Hit& h : std::as_const(hits_))
+            if (h.rect.contains(event->pos())) {
+                emit view_->occurrenceContextRequested(h.eventId, h.occurrence, event->globalPos());
                 return;
             }
     }

@@ -13,6 +13,7 @@
 #include "src/session/ClientSession.h"
 #include "src/ui/components/elements/Calendar/EventDialog.h"
 #include "src/ui/components/elements/Calendar/EventPanel.h"
+#include "src/ui/components/elements/Calendar/IcsImportDialog.h"
 #include "src/ui/components/elements/Cards/CardDialogs.h"
 #include "src/ui/components/elements/ChannelViews/ChannelBar.h"
 #include "src/ui/components/models/UiMessageModel.h"
@@ -29,7 +30,9 @@
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
+#include <QFile>
 #include <QFileDialog>
+#include <QFileInfo>
 #include <QJsonDocument>
 #include <QLocale>
 #include <QMenu>
@@ -117,6 +120,9 @@ CalendarController::CalendarController(ChatPage* page, UiController* uiControlle
     checkSoon_ = new QTimer(this);
     checkSoon_->setSingleShot(true);
     checkSoon_->setInterval(kReminderSoonMs);
+
+    importTimer_ = new QTimer(this);
+    importTimer_->setSingleShot(true);
 }
 
 bool CalendarController::calendarOpen() const {
@@ -147,6 +153,9 @@ void CalendarController::connectSignals() {
         remindersAsked_.clear();
         checkTimer_->stop();
         checkSoon_->stop();
+        importTimer_->stop();
+        import_ = Import();
+        editWhenLoaded_.clear();
         if (answersDialog_) answersDialog_->close();
         if (page_ && page_->sidePanel() == panel_) page_->setSidePanel(nullptr);
     });
@@ -184,6 +193,14 @@ void CalendarController::connectSignals() {
     connect(bar, &ChannelBar::navigatePrevious, this, [step] { step(-1); });
     connect(bar, &ChannelBar::navigateNext, this, [step] { step(1); });
     connect(bar, &ChannelBar::navigateToday, this, [step] { step(0); });
+    connect(bar->secondaryButton(), &QPushButton::clicked, this, [this, bar] {
+        if (bar->secondaryButton()->property("owner").toString() == QLatin1String(kOwner)) importFile();
+    });
+    connect(importTimer_, &QTimer::timeout, this, [this] {
+        // The looks at the calendar not answered in time: what came is what is checked against.
+        if (import_.probing) showImport();
+        else importStep();
+    });
     connect(bar->actionButton(), &QPushButton::clicked, this, [this, bar] {
         if (bar->actionButton()->property("owner").toString() != QLatin1String(kOwner)) return;
 
@@ -195,6 +212,8 @@ void CalendarController::connectSignals() {
 
     // The view.
     connect(view, &CalendarView::occurrenceActivated, this, &CalendarController::openOccurrence);
+    connect(view, &CalendarView::occurrenceContextRequested, this, &CalendarController::showEventMenu);
+    connect(view, &CalendarView::dayContextRequested, this, &CalendarController::showDayMenu);
     connect(view, &CalendarView::dayActivated, this, [this](const QDate& day) {
         if (calendarOpen() && session_->canIn(channel_.toULongLong(), model::CreateEvents)) newEvent(day);
     });
@@ -243,12 +262,14 @@ void CalendarController::placeChanged() {
     if (!page_) return;
     ChannelBar* bar = page_->channelBar();
     QPushButton* action = bar->actionButton();
+    QPushButton* secondary = bar->secondaryButton();
 
     if (!calendarOpen()) {
-        if (action->property("owner").toString() == QLatin1String(kOwner)) {
-            action->hide();
-            action->setProperty("owner", QVariant());
-        }
+        for (QPushButton* b : { action, secondary })
+            if (b->property("owner").toString() == QLatin1String(kOwner)) {
+                b->hide();
+                b->setProperty("owner", QVariant());
+            }
         if (page_->sidePanel() == panel_) page_->setSidePanel(nullptr);
         channel_.clear();
         asked_.clear();
@@ -260,6 +281,13 @@ void CalendarController::placeChanged() {
     action->setProperty("owner", QString::fromLatin1(kOwner));
     action->setText(text("button.calendarNewEvent"));
     action->setVisible(session_->canIn(channel, model::CreateEvents));
+
+    // Next to it, a quieter one: events from a calendar file.
+    secondary->setProperty("owner", QString::fromLatin1(kOwner));
+    secondary->setText(text("button.calendarImport"));
+    secondary->setVisible(session_->canIn(channel, model::CreateEvents));
+    secondary->setEnabled(!import_.probing && !import_.running);
+    action->setEnabled(!import_.running);
 
     const QString id = QString::number(channel);
     mode_ = static_cast<CalendarView::Mode>(std::clamp(modes_.value(id, 0), 0, 2));
@@ -327,6 +355,7 @@ void CalendarController::handleFrame(quint32 magic, const QJsonObject& obj) {
         case MAGIC_EVENT_LIST_RESPONSE: {
             const QString answered = obj["channelId"].toString() + QLatin1Char('|') + QString::number(obj["from"].toInteger())
                                    + QLatin1Char('|') + QString::number(obj["to"].toInteger());
+            if (ok && import_.probing && import_.pending.contains(answered)) probeAnswered(obj);
             if (ok && remindersAsked_.remove(answered)) scheduleReminders(obj);
             if (ok && answered == asked_) showSpan(obj);
             if (!ok && obj["channelId"].toString() == channel_ && calendarOpen()) page_->calendarView()->showMessage(error);
@@ -373,10 +402,26 @@ void CalendarController::handleFrame(quint32 magic, const QJsonObject& obj) {
             else mine_.insert(key, open_.mine);
             refreshView();
             refreshPanel();
+
+            // Edit chosen from the menu while this was on its way.
+            if (editWhenLoaded_ == id) {
+                editWhenLoaded_.clear();
+                editOpen();
+            }
             break;
         }
 
         case MAGIC_EVENT_CREATE_RESPONSE:
+            // An event of an import being made is answered to it, not to the person.
+            // (A refusal for asking too often names no channel.)
+            if (import_.running && import_.waiting
+                && (obj["channelId"].toString() == import_.channel || obj["error"].toString() == QLatin1String("RATE_LIMITED"))) {
+                importAnswered(obj);
+                break;
+            }
+            if (!ok) prompts_->warn(text("messageBox.calendarFailed.title"), error);
+            break;
+
         case MAGIC_EVENT_EDIT_RESPONSE:
         case MAGIC_EVENT_DELETE_RESPONSE:
             if (!ok) prompts_->warn(text("messageBox.calendarFailed.title"), error);
@@ -841,13 +886,15 @@ namespace {
     }
 }
 
-void CalendarController::newEvent(const QDate& day) {
-    if (!calendarOpen() || !session_->canIn(channel_.toULongLong(), model::CreateEvents)) return;
+void CalendarController::newEvent(const QDate& day, const QTime& time) {
+    if (!calendarOpen() || !session_->canIn(channel_.toULongLong(), model::CreateEvents) || import_.running) return;
 
-    // The next whole hour today; seven in the evening on another day; an hour long.
+    // The hour that was pointed at; else the next whole hour today, or seven in the evening on another day; an hour long.
     EventDialog::Values start;
     const QDateTime now = QDateTime::currentDateTime();
-    if (day == now.date() && now.time().hour() < 23)
+    if (time.isValid())
+        start.start = QDateTime(day, time);
+    else if (day == now.date() && now.time().hour() < 23)
         start.start = QDateTime(day, QTime(now.time().hour() + 1, 0));
     else
         start.start = QDateTime(day, QTime(19, 0));
@@ -857,7 +904,7 @@ void CalendarController::newEvent(const QDate& day) {
 
 void CalendarController::newEventIn(quint64 channelId, const QString& title, const QDateTime& start, const QDateTime& end) {
     if (!page_ || session_->channelType(channelId) != model::ChannelType::Calendar || session_->threadParent(channelId) != 0
-        || !session_->canIn(channelId, model::CreateEvents))
+        || !session_->canIn(channelId, model::CreateEvents) || import_.running)
         return;
 
     EventDialog::Values values;
@@ -942,6 +989,48 @@ void CalendarController::editOpen() {
     synapsys::ui::Overlay::open(dialog, page_->window());
 }
 
+void CalendarController::showDayMenu(const QDate& day, const QTime& time, const QPoint& at) {
+    if (!calendarOpen() || !page_ || !day.isValid() || !session_->canIn(channel_.toULongLong(), model::CreateEvents) || import_.running) return;
+
+    QMenu menu(page_);
+    QAction* create = menu.addAction(text("action.calendarNewEvent"));
+    const QString channelId = channel_;
+
+    // For the calendar it was opened in: another may be open by the time it closes.
+    if (menu.exec(at) == create && calendarOpen() && channel_ == channelId) newEvent(day, time);
+}
+
+void CalendarController::showEventMenu(const QString& eventId, qint64 occurrence, const QPoint& at) {
+    if (!calendarOpen() || !page_) return;
+
+    const auto it = events_.constFind(eventId);
+    if (it == events_.constEnd()) return;
+
+    // Only for whoever may change it: a menu of what cannot be done is none.
+    const quint64 channel = channel_.toULongLong();
+    const bool mayChange = (it->info.organizerId == static_cast<quint64>(session_->user().userId()) && session_->canIn(channel, model::CreateEvents))
+                        || session_->canIn(channel, model::ManageEvents);
+    if (!mayChange) return;
+
+    // What is pointed at is what the panel shows, and what the two are for.
+    openOccurrence(eventId, occurrence);
+
+    QMenu menu(page_);
+    QAction* edit = menu.addAction(text("action.calendarEdit"));
+    QAction* remove = menu.addAction(text("action.calendarDelete"));
+    QAction* picked = menu.exec(at);
+
+    // For the one it was opened for: another may be open by the time it closes.
+    if (!picked || !calendarOpen() || open_.eventId != eventId) return;
+
+    if (picked == remove) {
+        deleteOpen();
+    } else if (picked == edit) {
+        if (open_.loaded) editOpen();
+        else editWhenLoaded_ = eventId;
+    }
+}
+
 void CalendarController::deleteOpen() {
     if (!calendarOpen() || open_.eventId.isEmpty()) return;
     const auto it = events_.constFind(open_.eventId);
@@ -986,6 +1075,335 @@ void CalendarController::exportOpen() {
     QSaveFile out(path);
     if (!out.open(QIODevice::WriteOnly) || out.write(utils::ics::write(file)) < 0 || !out.commit())
         prompts_->warn(text("messageBox.calendarFailed.title"), text("label.calendarExportFailed").arg(out.errorString()));
+}
+
+// --- Importing a calendar file -----------------------------------------------------
+
+namespace {
+    /** @brief The longest a look at the events already in the calendar is waited for. */
+    constexpr int kProbeWaitMs = 6000;
+
+    /** @brief The pause between one event made and the next: the server holds writes to a few a second. */
+    constexpr int kImportPaceMs = 400;
+
+    /** @brief Looks at the calendar for the file's dates: windows under the longest one listing takes, so many at most. */
+    constexpr int kMostProbes = 8;
+    constexpr qint64 kProbeSpanMs = 60ll * 24 * 3600 * 1000;
+
+    /** @brief Failed events named in the report, and refusals for asking too often waited out for one event. */
+    constexpr int kMostFailuresShown = 5;
+    constexpr int kMostRateRetries = 5;
+
+    /** @return The zone events are written in when the file named none: this device's. */
+    QString deviceZone() {
+        const QString zone = QString::fromUtf8(QTimeZone::systemTimeZoneId());
+        return events::isZone(zone) ? zone : QStringLiteral("UTC");
+    }
+
+    /** @return How an event is told apart from another: its title, whatever the case, and when it starts. */
+    QString sameness(const QString& title, qint64 startMs) {
+        return title.simplified().toLower() + QLatin1Char('|') + QString::number(startMs);
+    }
+
+    /** @return The instant an imported event starts, as it is written when made. */
+    qint64 startOf(const utils::ics::Imported& e) {
+        if (e.allDay) return QDateTime(e.start.date(), QTime(0, 0), QTimeZone(deviceZone().toUtf8())).toMSecsSinceEpoch();
+        return e.start.toMSecsSinceEpoch();
+    }
+}
+
+EventDialog::Values CalendarController::valuesOf(const utils::ics::Imported& e) const {
+    EventDialog::Values v;
+    v.title = e.title.isEmpty() ? text("label.icsUntitled") : e.title;
+    v.description = e.description;
+    v.place = e.location;
+    v.start = e.start;
+    v.end = e.end;
+    v.allDay = e.allDay;
+    v.repeat = e.repeat;
+    v.until = e.until;
+    v.colour = 1;
+    return v;
+}
+
+void CalendarController::importFile() {
+    if (!calendarOpen() || !session_->canIn(channel_.toULongLong(), model::CreateEvents) || import_.probing || import_.running) return;
+
+    const QString start = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
+    const QString path = QFileDialog::getOpenFileName(page_->window(), text("dialog.calendarImport.title"), start,
+                                                      text("dialog.calendarExport.filter") + QStringLiteral(" (*.ics *.ical);;")
+                                                      + text("dialog.calendarImport.allFiles") + QStringLiteral(" (*)"));
+    if (!path.isEmpty()) importPath(path);
+}
+
+void CalendarController::importPath(const QString& path) {
+    if (!calendarOpen() || !session_->canIn(channel_.toULongLong(), model::CreateEvents) || import_.probing || import_.running) return;
+    if (!socketManager_->isConnected()) {
+        prompts_->warn(text("messageBox.calendarFailed.title"), messageController_->getErrorMessage(QStringLiteral("ACTION_FAILED")));
+        return;
+    }
+
+    // Looked at before it is read: a file past the limit is never taken into memory.
+    const QFileInfo info(path);
+    if (!info.isFile() || info.size() > utils::ics::kMaxFileBytes) {
+        prompts_->warn(text("messageBox.calendarFailed.title"), text("label.icsTooLarge").arg(utils::ics::kMaxFileBytes / 1024));
+        return;
+    }
+
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly)) {
+        prompts_->warn(text("messageBox.calendarFailed.title"), text("label.icsUnreadable").arg(file.errorString()));
+        return;
+    }
+    const QByteArray bytes = file.read(utils::ics::kMaxFileBytes + 1);
+    file.close();
+
+    const utils::ics::Parsed parsed = utils::ics::read(bytes);
+    if (parsed.problem == utils::ics::Parsed::Problem::TooLarge) {
+        prompts_->warn(text("messageBox.calendarFailed.title"), text("label.icsTooLarge").arg(utils::ics::kMaxFileBytes / 1024));
+        return;
+    }
+    if (parsed.problem == utils::ics::Parsed::Problem::NotACalendar) {
+        prompts_->warn(text("messageBox.calendarFailed.title"), text("label.icsNotACalendar"));
+        return;
+    }
+
+    // What is not offered, in words.
+    QStringList left;
+    if (parsed.cancelled > 0) left << text("label.icsCancelled").arg(parsed.cancelled);
+    if (parsed.changedOccurrences > 0) left << text("label.icsChanged").arg(parsed.changedOccurrences);
+    if (parsed.invalid > 0) left << text("label.icsInvalid").arg(parsed.invalid);
+    if (parsed.beyondLimit > 0) left << text("label.icsBeyondLimit").arg(utils::ics::kMaxImported).arg(parsed.beyondLimit);
+
+    if (parsed.events.isEmpty()) {
+        prompts_->warn(text("messageBox.calendarFailed.title"),
+                       left.isEmpty() ? text("label.icsNothing") : text("label.icsNothingLeftOut").arg(left.join(QStringLiteral(", "))));
+        return;
+    }
+
+    import_ = Import();
+    import_.channel = channel_;
+    import_.fileName = info.fileName();
+    import_.events = parsed.events;
+    import_.leftOut = left.isEmpty() ? QString() : text("label.icsLeftOut").arg(left.join(QStringLiteral(", ")));
+
+    // The events already in the calendar on the days the file has, so none is made twice: a look at each stretch of two months.
+    QVector<qint64> starts;
+    for (const utils::ics::Imported& e : std::as_const(import_.events)) starts.append(startOf(e));
+    std::sort(starts.begin(), starts.end());
+
+    qint64 reaches = -1;
+    for (qint64 at : std::as_const(starts)) {
+        if (at < reaches || import_.pending.size() >= kMostProbes) continue;
+
+        const qint64 from = std::max<qint64>(0, at - 24ll * 3600 * 1000);
+        const qint64 to = from + kProbeSpanMs;
+        reaches = to;
+
+        const QString key = import_.channel + QLatin1Char('|') + QString::number(from) + QLatin1Char('|') + QString::number(to);
+        import_.pending.insert(key);
+        send(MAGIC_EVENT_LIST, QJsonObject{ {"channelId", import_.channel}, {"from", from}, {"to", to} });
+    }
+
+    import_.probing = true;
+    page_->channelBar()->secondaryButton()->setEnabled(false);
+    importTimer_->start(kProbeWaitMs);
+}
+
+void CalendarController::probeAnswered(const QJsonObject& answer) {
+    const QString key = answer["channelId"].toString() + QLatin1Char('|') + QString::number(answer["from"].toInteger())
+                      + QLatin1Char('|') + QString::number(answer["to"].toInteger());
+    if (!import_.pending.remove(key)) return;
+
+    // Each by its title and its start: a repeating event is where it first starts.
+    for (const QJsonValue& v : answer["events"].toArray()) {
+        const events::EventInfo info = events::EventInfo::fromJson(v.toObject());
+        const QString title = synapsys::text::displayName(unseal(info.title, import_.channel), events::kMaxTitleChars);
+        if (!title.isEmpty() && import_.existing.size() < 20000) import_.existing.insert(sameness(title, info.startMs));
+    }
+
+    if (import_.pending.isEmpty()) showImport();
+}
+
+void CalendarController::showImport() {
+    if (!import_.probing) return;
+    import_.probing = false;
+    importTimer_->stop();
+    import_.pending.clear();
+
+    // The calendar moved away from while the file was looked at: nothing is made anywhere else.
+    if (!page_ || !calendarOpen() || import_.channel != channel_) {
+        import_ = Import();
+        placeChanged();
+        return;
+    }
+
+    QVector<IcsImportDialog::Row> rows;
+    for (const utils::ics::Imported& e : std::as_const(import_.events)) {
+        const EventDialog::Values v = valuesOf(e);
+        IcsImportDialog::Row row;
+        row.title = v.title;
+
+        // When, as an event's panel says it, and how it repeats.
+        events::EventInfo shown;
+        shown.startMs = startOf(e);
+        shown.endMs = e.allDay ? QDateTime(e.end.date(), QTime(0, 0), QTimeZone(deviceZone().toUtf8())).toMSecsSinceEpoch()
+                               : e.end.toMSecsSinceEpoch();
+        shown.allDay = e.allDay;
+        shown.zone = deviceZone();
+        row.when = whenText(shown, shown.startMs);
+        switch (e.repeat) {
+            case events::Repeat::Daily:    row.when += QStringLiteral(" · ") + text("label.calendarRepeatsDaily"); break;
+            case events::Repeat::Weekly:   row.when += QStringLiteral(" · ") + text("label.calendarRepeatsWeekly"); break;
+            case events::Repeat::Biweekly: row.when += QStringLiteral(" · ") + text("label.calendarRepeatsBiweekly"); break;
+            case events::Repeat::Monthly:  row.when += QStringLiteral(" · ") + text("label.calendarRepeatsMonthly"); break;
+            case events::Repeat::None:     break;
+        }
+        if (e.repeat != events::Repeat::None && e.until.isValid())
+            row.when += QLatin1Char(' ') + text("label.icsUntil").arg(DateTimeFormat::instance().formatDate(e.until));
+
+        // What is amiss: already there, or something the file had that is not kept.
+        QStringList notes;
+        const bool already = import_.existing.contains(sameness(v.title, startOf(e)));
+        if (already) notes << text("label.icsAlready");
+        if (e.notes & utils::ics::NoteRepeatDropped) notes << text("label.icsNoteRepeat");
+        if (e.notes & utils::ics::NoteDatesLeftOut) notes << text("label.icsNoteDates");
+        if (e.notes & utils::ics::NoteZoneUnknown) notes << text("label.icsNoteZone");
+        if (e.notes & utils::ics::NoteTextCut) notes << text("label.icsNoteCut");
+        if (e.notes & utils::ics::NoteNoEnd) notes << text("label.icsNoteNoEnd");
+        row.note = notes.join(QStringLiteral(" · "));
+        row.checked = !already;
+        rows.append(row);
+    }
+
+    auto* dialog = new IcsImportDialog(import_.fileName, rows, import_.leftOut);
+    connect(dialog, &QDialog::accepted, this, [this, dialog] {
+        const QVector<int> picked = dialog->picked();
+        if (picked.isEmpty() || import_.running || !calendarOpen() || import_.channel != channel_) {
+            import_ = Import();
+            placeChanged();
+            return;
+        }
+
+        import_.queue = picked;
+        import_.next = 0;
+        import_.running = true;
+        importStep();
+        placeChanged();
+    });
+    connect(dialog, &QDialog::rejected, this, [this] {
+        if (import_.running) return;
+        import_ = Import();
+        placeChanged();
+    });
+    synapsys::ui::Overlay::open(dialog, page_->window());
+}
+
+void CalendarController::importStep() {
+    if (!import_.running) return;
+    import_.waiting = false;
+
+    if (import_.next >= import_.queue.size()) {
+        finishImport(QString());
+        return;
+    }
+    if (!socketManager_->isConnected()) {
+        finishImport(text("label.icsConnectionLost"));
+        return;
+    }
+
+    const int index = import_.queue.at(import_.next);
+    if (index < 0 || index >= import_.events.size()) {
+        ++import_.next;
+        ++import_.failed;
+        importStep();
+        return;
+    }
+
+    // Sealed for the calendar the file was read for, whichever is open now.
+    const utils::ics::Imported& e = import_.events.at(index);
+    const QString zone = events::isZone(e.zone) ? e.zone : deviceZone();
+    QJsonObject request{ {"channelId", import_.channel} };
+    if (!fillRequest(request, valuesOf(e), zone, [this](const QString& plain) { return seal(plain, import_.channel); })) {
+        import_.failures.append(valuesOf(e).title + QStringLiteral(": ") + text("label.icsNotMade"));
+        ++import_.failed;
+        ++import_.next;
+        importTimer_->start(kImportPaceMs);
+        return;
+    }
+
+    import_.waiting = true;
+    if (calendarOpen() && import_.channel == channel_)
+        page_->channelBar()->setNote(text("label.icsProgress").arg(import_.next + 1).arg(import_.queue.size()));
+    send(MAGIC_EVENT_CREATE, request);
+}
+
+void CalendarController::importAnswered(const QJsonObject& answer) {
+    import_.waiting = false;
+    const bool ok = answer["status"].toString() == QLatin1String("success");
+    const QString code = answer["error"].toString();
+
+    if (ok) {
+        ++import_.done;
+        ++import_.next;
+        import_.rateRetries = 0;
+        importTimer_->start(kImportPaceMs);
+        return;
+    }
+
+    // Asked too often: waited out, the same event sent again; not for ever.
+    if (code == QLatin1String("RATE_LIMITED")) {
+        if (++import_.rateRetries > kMostRateRetries) {
+            finishImport(messageController_->getErrorMessage(code));
+            return;
+        }
+        importTimer_->start(std::clamp(answer["retryAfterSeconds"].toInt(), 1, 60) * 1000);
+        return;
+    }
+
+    // What no later event could do better: the import ends.
+    if (code == QLatin1String("FORBIDDEN") || code == QLatin1String("CHANNEL_NOT_FOUND") || code == QLatin1String("EVENT_LIMIT")) {
+        finishImport(messageController_->getErrorMessage(code));
+        return;
+    }
+
+    // This one, and on to the next.
+    const int index = import_.next < import_.queue.size() ? import_.queue.at(import_.next) : -1;
+    if (import_.failures.size() < kMostFailuresShown && index >= 0 && index < import_.events.size())
+        import_.failures.append(valuesOf(import_.events.at(index)).title + QStringLiteral(": ") + messageController_->getErrorMessage(code));
+    ++import_.failed;
+    ++import_.next;
+    import_.rateRetries = 0;
+    importTimer_->start(kImportPaceMs);
+}
+
+void CalendarController::finishImport(const QString& stoppedBecause) {
+    importTimer_->stop();
+    const int done = import_.done;
+    const int asked = import_.queue.size();
+    const QStringList failures = import_.failures;
+    const bool problem = import_.failed > 0 || !stoppedBecause.isEmpty();
+    const QString channel = import_.channel;
+    import_ = Import();
+
+    if (page_ && calendarOpen() && channel == channel_) page_->channelBar()->setNote(QString());
+    placeChanged();
+
+    if (!problem) {
+        // Said where it was done, for a while.
+        if (page_ && calendarOpen() && channel == channel_) {
+            page_->channelBar()->setNote(text("label.icsImported").arg(done));
+            QTimer::singleShot(6000, this, [this, channel] {
+                if (page_ && calendarOpen() && channel == channel_) page_->channelBar()->setNote(QString());
+            });
+        }
+        return;
+    }
+
+    QStringList lines{ text("label.icsReport").arg(done).arg(asked) };
+    if (!stoppedBecause.isEmpty()) lines << stoppedBecause;
+    lines << failures;
+    prompts_->warn(text("messageBox.calendarFailed.title"), lines.join(QLatin1Char('\n')));
 }
 
 // --- Reminders ---------------------------------------------------------------------

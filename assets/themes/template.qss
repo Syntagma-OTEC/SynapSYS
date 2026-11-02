@@ -1813,6 +1813,7 @@ QPushButton#inboxTab:checked {
 }
 
 /* Forwarding: the places to tick, what goes, and the warning out of a direct message. */
+QListWidget#icsImportEvents,
 QListWidget#forwardTargets {
     background: transparent;
     border: none;

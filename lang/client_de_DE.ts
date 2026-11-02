@@ -8870,6 +8870,122 @@ In deiner E-Mail-App öffnen?</translation>
             <source>label.calendarUnreadable</source>
             <translation>(nicht lesbar)</translation>
         </message>
+        <message>
+            <source>button.calendarImport</source>
+            <translation>Importieren</translation>
+        </message>
+        <message>
+            <source>dialog.calendarImport.title</source>
+            <translation>Kalenderdatei importieren</translation>
+        </message>
+        <message>
+            <source>dialog.calendarImport.allFiles</source>
+            <translation>Alle Dateien</translation>
+        </message>
+        <message>
+            <source>label.icsTooLarge</source>
+            <translation>Die Datei ist größer als %1 KB, mehr als eine Kalenderdatei braucht.</translation>
+        </message>
+        <message>
+            <source>label.icsUnreadable</source>
+            <translation>Die Datei konnte nicht gelesen werden: %1</translation>
+        </message>
+        <message>
+            <source>label.icsNotACalendar</source>
+            <translation>Das ist keine Kalenderdatei.</translation>
+        </message>
+        <message>
+            <source>label.icsCancelled</source>
+            <translation>%1 abgesagt</translation>
+        </message>
+        <message>
+            <source>label.icsChanged</source>
+            <translation>%1 geänderte(r) Einzeltermin(e) von Wiederholungen</translation>
+        </message>
+        <message>
+            <source>label.icsInvalid</source>
+            <translation>%1 nicht lesbar oder zu lang</translation>
+        </message>
+        <message>
+            <source>label.icsBeyondLimit</source>
+            <translation>%2 über dem Limit von %1</translation>
+        </message>
+        <message>
+            <source>label.icsNothing</source>
+            <translation>Die Datei enthält keine Termine zum Importieren.</translation>
+        </message>
+        <message>
+            <source>label.icsNothingLeftOut</source>
+            <translation>Die Datei enthält keine Termine zum Importieren. Ausgelassen: %1.</translation>
+        </message>
+        <message>
+            <source>label.icsLeftOut</source>
+            <translation>Ausgelassen: %1.</translation>
+        </message>
+        <message>
+            <source>label.icsUntitled</source>
+            <translation>Termin ohne Titel</translation>
+        </message>
+        <message>
+            <source>label.icsUntil</source>
+            <translation>bis %1</translation>
+        </message>
+        <message>
+            <source>label.icsAlready</source>
+            <translation>Schon in diesem Kalender</translation>
+        </message>
+        <message>
+            <source>label.icsNoteRepeat</source>
+            <translation>Die Wiederholung lässt sich nicht übernehmen: einmalig</translation>
+        </message>
+        <message>
+            <source>label.icsNoteDates</source>
+            <translation>Ausgenommene Wiederholungstermine werden nicht übernommen</translation>
+        </message>
+        <message>
+            <source>label.icsNoteZone</source>
+            <translation>Unbekannte Zeitzone: in deiner Zeit gelesen</translation>
+        </message>
+        <message>
+            <source>label.icsNoteCut</source>
+            <translation>Einiges wurde gekürzt</translation>
+        </message>
+        <message>
+            <source>label.icsNoteNoEnd</source>
+            <translation>Kein Ende angegeben</translation>
+        </message>
+        <message>
+            <source>label.icsConnectionLost</source>
+            <translation>Die Verbindung wurde unterbrochen.</translation>
+        </message>
+        <message>
+            <source>label.icsNotMade</source>
+            <translation>Konnte nicht angelegt werden.</translation>
+        </message>
+        <message>
+            <source>label.icsProgress</source>
+            <translation>Import %1 von %2…</translation>
+        </message>
+        <message>
+            <source>label.icsImported</source>
+            <translation>Importierte Termine: %1</translation>
+        </message>
+        <message>
+            <source>label.icsReport</source>
+            <translation>Importierte Termine: %1 von %2.</translation>
+        </message>
+        <message>
+            <source>action.calendarEdit</source>
+            <translation>Bearbeiten</translation>
+        </message>
+        <message>
+            <source>action.calendarDelete</source>
+            <translation>Löschen</translation>
+        </message>
+        <message>
+            <source>action.calendarNewEvent</source>
+            <translation>Neuer Termin</translation>
+        </message>
     </context>
     <context>
         <name>SchedulingView</name>
@@ -16861,6 +16977,41 @@ Erreicht unter %2</translation>
         <message>
             <source>label.noEventsMatch</source>
             <translation>Keine Termine, oder keiner passt.</translation>
+        </message>
+    </context>
+    <context>
+        <name>IcsImportDialog</name>
+        <message>
+            <source>dialog.icsImport.title</source>
+            <translation>Termine importieren</translation>
+        </message>
+        <message>
+            <source>label.icsFound</source>
+            <translation>Termine in dieser Datei: %1</translation>
+        </message>
+        <message>
+            <source>label.icsPicked</source>
+            <translation>%1 von %2 ausgewählt</translation>
+        </message>
+        <message>
+            <source>button.icsSelectAll</source>
+            <translation>Alle auswählen</translation>
+        </message>
+        <message>
+            <source>button.icsSelectNone</source>
+            <translation>Keine auswählen</translation>
+        </message>
+        <message>
+            <source>button.icsImportOne</source>
+            <translation>1 Termin importieren</translation>
+        </message>
+        <message>
+            <source>button.icsImportMany</source>
+            <translation>%1 Termine importieren</translation>
+        </message>
+        <message>
+            <source>label.cancelButton</source>
+            <translation>Abbrechen</translation>
         </message>
     </context>
 </TS>

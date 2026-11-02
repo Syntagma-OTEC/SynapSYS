@@ -8870,6 +8870,122 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
             <source>label.calendarUnreadable</source>
             <translation>(unreadable)</translation>
         </message>
+        <message>
+            <source>button.calendarImport</source>
+            <translation>Import</translation>
+        </message>
+        <message>
+            <source>dialog.calendarImport.title</source>
+            <translation>Import a calendar file</translation>
+        </message>
+        <message>
+            <source>dialog.calendarImport.allFiles</source>
+            <translation>All files</translation>
+        </message>
+        <message>
+            <source>label.icsTooLarge</source>
+            <translation>That file is larger than %1 KB, more than a calendar file needs.</translation>
+        </message>
+        <message>
+            <source>label.icsUnreadable</source>
+            <translation>The file could not be read: %1</translation>
+        </message>
+        <message>
+            <source>label.icsNotACalendar</source>
+            <translation>That is not a calendar file.</translation>
+        </message>
+        <message>
+            <source>label.icsCancelled</source>
+            <translation>%1 cancelled</translation>
+        </message>
+        <message>
+            <source>label.icsChanged</source>
+            <translation>%1 changed occurrence(s) of repeating events</translation>
+        </message>
+        <message>
+            <source>label.icsInvalid</source>
+            <translation>%1 unreadable or too long</translation>
+        </message>
+        <message>
+            <source>label.icsBeyondLimit</source>
+            <translation>%2 past the limit of %1</translation>
+        </message>
+        <message>
+            <source>label.icsNothing</source>
+            <translation>The file holds no events to import.</translation>
+        </message>
+        <message>
+            <source>label.icsNothingLeftOut</source>
+            <translation>The file holds no events to import. Left out: %1.</translation>
+        </message>
+        <message>
+            <source>label.icsLeftOut</source>
+            <translation>Left out: %1.</translation>
+        </message>
+        <message>
+            <source>label.icsUntitled</source>
+            <translation>Untitled event</translation>
+        </message>
+        <message>
+            <source>label.icsUntil</source>
+            <translation>until %1</translation>
+        </message>
+        <message>
+            <source>label.icsAlready</source>
+            <translation>Already in this calendar</translation>
+        </message>
+        <message>
+            <source>label.icsNoteRepeat</source>
+            <translation>Its repeat cannot be kept: it comes once</translation>
+        </message>
+        <message>
+            <source>label.icsNoteDates</source>
+            <translation>Dates taken out of its repeats are not kept</translation>
+        </message>
+        <message>
+            <source>label.icsNoteZone</source>
+            <translation>Unknown time zone: read in your time</translation>
+        </message>
+        <message>
+            <source>label.icsNoteCut</source>
+            <translation>Some words were cut to fit</translation>
+        </message>
+        <message>
+            <source>label.icsNoteNoEnd</source>
+            <translation>No end given</translation>
+        </message>
+        <message>
+            <source>label.icsConnectionLost</source>
+            <translation>The connection was lost.</translation>
+        </message>
+        <message>
+            <source>label.icsNotMade</source>
+            <translation>Could not be written.</translation>
+        </message>
+        <message>
+            <source>label.icsProgress</source>
+            <translation>Importing %1 of %2…</translation>
+        </message>
+        <message>
+            <source>label.icsImported</source>
+            <translation>Events imported: %1</translation>
+        </message>
+        <message>
+            <source>label.icsReport</source>
+            <translation>Events imported: %1 of %2.</translation>
+        </message>
+        <message>
+            <source>action.calendarEdit</source>
+            <translation>Edit</translation>
+        </message>
+        <message>
+            <source>action.calendarDelete</source>
+            <translation>Delete</translation>
+        </message>
+        <message>
+            <source>action.calendarNewEvent</source>
+            <translation>New event</translation>
+        </message>
     </context>
     <context>
         <name>SchedulingView</name>
@@ -16861,6 +16977,41 @@ Reached at %2</translation>
         <message>
             <source>label.noEventsMatch</source>
             <translation>No events here, or none match.</translation>
+        </message>
+    </context>
+    <context>
+        <name>IcsImportDialog</name>
+        <message>
+            <source>dialog.icsImport.title</source>
+            <translation>Import events</translation>
+        </message>
+        <message>
+            <source>label.icsFound</source>
+            <translation>Events in this file: %1</translation>
+        </message>
+        <message>
+            <source>label.icsPicked</source>
+            <translation>%1 of %2 selected</translation>
+        </message>
+        <message>
+            <source>button.icsSelectAll</source>
+            <translation>Select all</translation>
+        </message>
+        <message>
+            <source>button.icsSelectNone</source>
+            <translation>Select none</translation>
+        </message>
+        <message>
+            <source>button.icsImportOne</source>
+            <translation>Import 1 event</translation>
+        </message>
+        <message>
+            <source>button.icsImportMany</source>
+            <translation>Import %1 events</translation>
+        </message>
+        <message>
+            <source>label.cancelButton</source>
+            <translation>Cancel</translation>
         </message>
     </context>
 </TS>

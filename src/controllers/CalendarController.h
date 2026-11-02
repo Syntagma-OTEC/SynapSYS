@@ -19,6 +19,7 @@
 #include "src/model/Events.h"
 #include "src/ui/components/elements/Calendar/CalendarView.h"
 #include "src/ui/components/elements/Calendar/EventDialog.h"
+#include "src/utils/IcsImport.h"
 
 #include <QDate>
 #include <QHash>
@@ -114,8 +115,8 @@ namespace synapsys::controller {
         /** @brief Says whether this account is going: asking first what the event asks, if it asks. */
         void answer(const QString& status, bool askAgain);
 
-        /** @brief Asks for a new event, on @p day; or for changes to the open one. */
-        void newEvent(const QDate& day);
+        /** @brief Asks for a new event, on @p day (at @p time, when one is given); or for changes to the open one. */
+        void newEvent(const QDate& day, const QTime& time = QTime());
         void editOpen();
 
         /** @brief Asks for a new event in @p channelId, as @p start has it. */
@@ -123,6 +124,12 @@ namespace synapsys::controller {
 
         /** @return The channels an event may be in. */
         EventDialog::Choices placeChoices() const;
+
+        /** @brief Right-clicked on a day: New event, written in for that day (and hour). */
+        void showDayMenu(const QDate& day, const QTime& time, const QPoint& at);
+
+        /** @brief Right-clicked: Edit and Delete for an event this account may change; the event is opened first. */
+        void showEventMenu(const QString& eventId, qint64 occurrence, const QPoint& at);
 
         /** @brief Cancels the open event, once that is confirmed. */
         void deleteOpen();
@@ -132,6 +139,30 @@ namespace synapsys::controller {
 
         /** @brief Saves the open event as a calendar file. */
         void exportOpen();
+
+        /** @brief Asks for a calendar file and reads it. */
+        void importFile();
+
+        /** @brief Reads the calendar file at @p path; its events are offered to be made here. */
+        void importPath(const QString& path);
+
+        /** @brief An answer to a look at the events already in the calendar, for those the file holds twice. */
+        void probeAnswered(const QJsonObject& answer);
+
+        /** @brief Shows what the file holds, with those already here unticked. */
+        void showImport();
+
+        /** @brief Makes the next ticked event; the one after it when this one is answered. */
+        void importStep();
+
+        /** @brief The server's answer to the event just sent. */
+        void importAnswered(const QJsonObject& answer);
+
+        /** @brief Ends the import: what was made, what was not, and why it stopped if it did. */
+        void finishImport(const QString& stoppedBecause);
+
+        /** @return An imported event as the event dialog writes one. */
+        EventDialog::Values valuesOf(const utils::ics::Imported& e) const;
 
         /** @brief This device's reminder for the open event: picked from a menu at @p at. */
         void pickReminder(const QPoint& at);
@@ -203,6 +234,9 @@ namespace synapsys::controller {
 
         Open open_;
 
+        /** @brief An event to edit as soon as its words are here: asked for from the menu before they were. */
+        QString editWhenLoaded_;
+
         /** @brief Everyone's answers, being read, and how far. */
         QPointer<FormAnswersDialog> answersDialog_;
         int answersOffset_ = 0;
@@ -214,6 +248,27 @@ namespace synapsys::controller {
         QSet<QString> remindersAsked_;
         QTimer* checkTimer_ = nullptr;
         QTimer* checkSoon_ = nullptr;
+
+        /** @brief A file being imported: read, looked at against the calendar, then made one event at a time. */
+        struct Import {
+            bool probing = false;               ///< Waiting for the events already in the calendar.
+            bool running = false;               ///< Making events.
+            bool waiting = false;               ///< An event is sent and not answered.
+            QString channel;
+            QString fileName;
+            QString leftOut;                    ///< What the file held that is not offered, in words.
+            QVector<utils::ics::Imported> events;
+            QSet<QString> pending;              ///< Looks at the calendar still to be answered.
+            QSet<QString> existing;             ///< "title|start" of the events already there.
+            QVector<int> queue;                 ///< The events to make, as indexes into events.
+            int next = 0;
+            int done = 0;
+            int failed = 0;
+            int rateRetries = 0;                ///< In a row, for the event now being sent.
+            QStringList failures;               ///< The first few that failed, with why.
+        };
+        Import import_;
+        QTimer* importTimer_ = nullptr;         ///< The pace between events, and how long the looks at the calendar are waited for.
     };
 
 }
