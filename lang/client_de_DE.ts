@@ -8718,10 +8718,6 @@ In deiner E-Mail-App öffnen?</translation>
             <source>tooltip.videoCall</source>
             <translation>Videoanruf</translation>
         </message>
-        <message>
-            <source>label.rolesChip</source>
-            <translation>ROLLEN</translation>
-        </message>
     </context>
     <context>
         <name>CalendarView</name>

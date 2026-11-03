@@ -8718,10 +8718,6 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
             <source>tooltip.videoCall</source>
             <translation>Video call</translation>
         </message>
-        <message>
-            <source>label.rolesChip</source>
-            <translation>ROLES</translation>
-        </message>
     </context>
     <context>
         <name>CalendarView</name>
