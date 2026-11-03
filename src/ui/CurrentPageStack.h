@@ -39,8 +39,28 @@ namespace synapsys::ui {
          */
         void setFloor(const QSize& floor);
 
+        /**
+         * @brief Asks for the height the page on top needs at the stack's width, for a stack inside a scrolling page.
+         *
+         * A layout asks a QStackedWidget's own layout what height a width takes, and that asks every page, shown or
+         * not: a long page nobody has open left the short one on top with empty room under it. With this on, the
+         * stack answers for its page alone, and asks again when its width changes.
+         */
+        void setHeightByWidth(bool on);
+
+        /** @return Whether a layout may ask a width's height; never with setHeightByWidth(), which answers itself. */
+        bool hasHeightForWidth() const override;
+
+    protected:
+        /** @brief Asks again for the page's height when the width changes, with setHeightByWidth(). */
+        void resizeEvent(QResizeEvent* event) override;
+
     private:
+        /** @return The height the page on top needs at the stack's width; -1 when it does not depend on the width. */
+        int pageHeightForWidth() const;
+
         QSize floor_;
+        bool byWidth_ = false;
     };
 
 }

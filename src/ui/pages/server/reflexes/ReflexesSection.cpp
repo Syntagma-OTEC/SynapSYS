@@ -74,8 +74,10 @@ ReflexesSection::ReflexesSection(QStandardItemModel* channels, synapsys::session
 
     auto* v = new QVBoxLayout(this);
     v->setContentsMargins(0, 0, 0, 0);
-    // As large as the page it shows: the editor nobody has open keeps the list no wider.
-    pages_ = new synapsys::ui::CurrentPageStack(this);
+    // As large as the page it shows: the editor nobody has open keeps the list no wider, and no taller.
+    auto* pages = new synapsys::ui::CurrentPageStack(this);
+    pages->setHeightByWidth(true);
+    pages_ = pages;
     pages_->setObjectName(QStringLiteral("reflexPages"));
     v->addWidget(pages_);
 
@@ -183,7 +185,9 @@ ReflexesSection::ReflexesSection(QStandardItemModel* channels, synapsys::session
     bv->addLayout(tabRow);
 
     // As large as the page it shows.
-    tabs_ = new synapsys::ui::CurrentPageStack(browse_);
+    auto* tabs = new synapsys::ui::CurrentPageStack(browse_);
+    tabs->setHeightByWidth(true);
+    tabs_ = tabs;
     tabs_->setObjectName(QStringLiteral("reflexPages"));
     bv->addWidget(tabs_, 1);
     pages_->addWidget(browse_);

@@ -243,10 +243,11 @@ private:
     QScrollArea* stepsScroll_ = nullptr;
     bool cardsStacked_ = false;   ///< What is used says more: its card over ONLY IF, at any width.
 
-    /** @brief Rows that stack when the editor is narrow, and the values panel that then spans it. */
+    /** @brief Rows that stack when the editor is narrow, and the values panel that then follows the steps. */
     QBoxLayout* headerRow_ = nullptr;
     FlowRow* carried_ = nullptr; ///< What its posts carry and the two buttons: at the right beside the name, at the left under it.
     QBoxLayout* bodyRow_ = nullptr;
+    QVBoxLayout* stepsColumn_ = nullptr; ///< The cards and steps in the scroll; the values panel at its end when narrow.
     QBoxLayout* footerRow_ = nullptr;
     QWidget* valuesPanel_ = nullptr;
     bool narrow_ = false;

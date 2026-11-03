@@ -103,6 +103,9 @@ namespace {
         head->addWidget(hint);
         return head;
     }
+
+    /** @brief The least height of the scrolling steps, however short the window. */
+    constexpr int kStepsLeast = 200;
 }
 
 ReflexEditor::ReflexEditor(synapsys::session::ClientSession* session, QWidget* parent) : QWidget(parent) {
@@ -133,12 +136,16 @@ ReflexEditor::ReflexEditor(synapsys::session::ClientSession* session, QWidget* p
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
     scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    // As tall as the room left, never asking for more: what it holds scrolls, so the page around it does not.
+    scroll->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Ignored);
+    scroll->setMinimumHeight(kStepsLeast);
 
     auto* column = new QWidget(scroll);
     column->setObjectName(QStringLiteral("reflexColumn"));
     auto* columnLayout = new QVBoxLayout(column);
     columnLayout->setContentsMargins(0, 0, 4, 0);
     columnLayout->setSpacing(8);
+    stepsColumn_ = columnLayout;
 
     // WHEN and ONLY IF side by side for what happens; one over the other for what is used, which says more.
     topCards_ = new QBoxLayout(QBoxLayout::LeftToRight);
@@ -206,13 +213,20 @@ void ReflexEditor::fitToWidth() {
     bodyRow_->setDirection(direction);
     fitTopCards();
 
-    // Under the steps, the values are as wide as they are.
+    // Narrow, the values follow the last step in the same scroll, as wide as the steps; otherwise they stand beside.
     if (narrow) {
+        bodyRow_->removeWidget(valuesPanel_);
+        valuesPanel_->setParent(stepsScroll_->widget());
+        stepsColumn_->insertWidget(stepsColumn_->indexOf(addStep_) + 1, valuesPanel_);
         valuesPanel_->setMinimumWidth(0);
         valuesPanel_->setMaximumWidth(QWIDGETSIZE_MAX);
     } else {
+        stepsColumn_->removeWidget(valuesPanel_);
+        valuesPanel_->setParent(this);
+        bodyRow_->addWidget(valuesPanel_, 0, Qt::AlignTop);
         valuesPanel_->setFixedWidth(kValuesWidth);
     }
+    valuesPanel_->show();
 }
 
 bool ReflexEditor::eventFilter(QObject* watched, QEvent* event) {

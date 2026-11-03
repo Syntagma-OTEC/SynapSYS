@@ -170,7 +170,9 @@ namespace synapsys::ui::reflexes {
     FieldGrid::FieldGrid(QWidget* parent, bool compact) : QWidget(parent) {
         setObjectName(QStringLiteral("reflexSentence"));
         grid_ = new FieldGridLayout(this, compact ? 8 : 12, compact ? 6 : 10);
-        QSizePolicy policy(QSizePolicy::Preferred, QSizePolicy::Minimum);
+        // Its height follows its width. Not Minimum: that makes the size hint, which is the height of one narrow
+        // column, the least it takes, and every card under it grew by the rows it does not have.
+        QSizePolicy policy(QSizePolicy::Preferred, QSizePolicy::Preferred);
         policy.setHeightForWidth(true);
         setSizePolicy(policy);
     }
