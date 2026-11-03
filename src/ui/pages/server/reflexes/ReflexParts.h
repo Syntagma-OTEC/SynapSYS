@@ -127,6 +127,9 @@ namespace synapsys::ui::reflexes {
         /** @brief The most that can be ticked; the rest are left unticked once it is reached. */
         void setMaxIds(int most);
 
+        /** @brief What the list says when there is nothing to pick from: "No roles yet". */
+        void setNothingToPickText(const QString& text) { nothing_ = text; }
+
         void showPopup() override;
         void hidePopup() override {}
 
@@ -140,6 +143,7 @@ namespace synapsys::ui::reflexes {
         std::function<QVector<QPair<QString, quint64>>()> offer_;
         std::function<QString(quint64)> nameOf_;
         QString emptyText_;
+        QString nothing_;
         QVector<quint64> ids_;
         int most_ = 25;
     };
@@ -219,14 +223,14 @@ namespace synapsys::ui::reflexes {
         void rebuild(const QJsonObject& condition);
 
         EditorContext* ctx_;
-        QWidget* line_ = nullptr;
+        QWidget* line_ = nullptr;           ///< A FieldGrid, built again when the shape changes.
         QComboBox* about_ = nullptr;        ///< A subject, "a value", or "the channel".
         QComboBox* verb_ = nullptr;
         QComboBox* role_ = nullptr;
         QComboBox* age_ = nullptr;
         QComboBox* value_ = nullptr;
         QLineEdit* operand_ = nullptr;
-        IdPills* channels_ = nullptr;
+        RoleSelect* channels_ = nullptr;
         bool building_ = false;
     };
 
@@ -244,6 +248,15 @@ namespace synapsys::ui::reflexes {
 
         /** @brief The first of its boxes, for the values panel. */
         ReflexValueEdit* firstBox() const;
+
+        /** @brief The choice between one text and several; a field of the card, put beside the box. */
+        QComboBox* modeBox() const { return mode_; }
+
+        /** @brief Who the words ping; a field of the card too. */
+        QComboBox* pingsBox() const { return pings_; }
+
+        /** @brief The small note at the right of the box's name, where its length is said. */
+        void setCounter(QLabel* counter);
 
     signals:
         void changed();
@@ -284,10 +297,11 @@ namespace synapsys::ui::reflexes {
             QWidget* row = nullptr;
             QLineEdit* name = nullptr;
             QComboBox* type = nullptr;
-            QWidget* rule = nullptr;
+            class FieldGrid* grid = nullptr;   ///< The card's fields.
+            QVector<QWidget*> ruleItems;       ///< What the type asks for, taken out and made again when it changes.
             QLineEdit* first = nullptr;     ///< Text: the longest; number: the least.
             QLineEdit* second = nullptr;    ///< Number: the most.
-            QPushButton* flag = nullptr;    ///< Member: not themselves.
+            QCheckBox* flag = nullptr;      ///< Member: not themselves.
             QCheckBox* required = nullptr;
         };
 
@@ -331,7 +345,14 @@ namespace synapsys::ui::reflexes {
         void buildBranches(const QJsonObject& step, QVBoxLayout* middle);
 
         /** @brief The steps added with buttons and forms: moderation, the other kinds of channel, a form, a mark (ReflexSteps.cpp). */
-        void buildMore(const QJsonObject& step, QVBoxLayout* middle, QWidget* line);
+        void buildMore(const QJsonObject& step, QVBoxLayout* middle);
+
+        /** @brief Sets the header's glyph and title. */
+        void setHead(Glyph g, const QString& title);
+
+        QLabel* glyph_ = nullptr;
+        QLabel* title_ = nullptr;
+        class FieldGrid* grid_ = nullptr;           ///< The card's fields.
 
         class LookEditor* look_ = nullptr;          ///< A post's or a reply's card and buttons.
         std::function<QJsonObject()> reader_;       ///< The steps buildMore() makes read themselves back.
@@ -355,8 +376,6 @@ namespace synapsys::ui::reflexes {
         QComboBox* unit_ = nullptr;
         QComboBox* op_ = nullptr;
         QComboBox* value_ = nullptr;
-        QWidget* line_ = nullptr;
-        QVector<QWidget*> order_;          ///< A value step's pieces, put in the order its op reads.
         ReflexValueEdit* lineText_ = nullptr;
 
         /** @brief A value step's words in the order its op reads: "Add 1 to points of …", "Set points of … to 0". */

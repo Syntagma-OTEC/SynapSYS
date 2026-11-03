@@ -4165,6 +4165,7 @@ QLabel#reflexWord,
 QLabel#reflexHint,
 QLabel#reflexHeading,
 QLabel#reflexGlyph,
+QLabel#reflexStepTitle,
 QLabel#reflexCardLabel,
 QLabel#reflexPanelHeading,
 QLabel#reflexColumnHead,
@@ -4517,9 +4518,27 @@ QLabel#reflexChoiceName {
 }
 
 /* Phase 11c: commands, actions, conditions and branches */
-QFrame#reflexStep[nested="true"] {
-    background: transparent;
-    border: none;
+/* A card inside a card (a step in a branch or under a button, a button, a dropdown, a condition): one level, a shade down. */
+QFrame#reflexStep[nested="true"],
+QFrame#reflexSub {
+    background-color: @bg-panel@;
+    border: 1px solid @border@;
+    border-radius: 8px;
+}
+
+QFrame#reflexStep[nested="true"] QComboBox#reflexPicker,
+QFrame#reflexStep[nested="true"] QLineEdit#reflexField,
+QFrame#reflexStep[nested="true"] QSpinBox#reflexSpin,
+QFrame#reflexSub QComboBox#reflexPicker,
+QFrame#reflexSub QLineEdit#reflexField,
+QFrame#reflexSub QSpinBox#reflexSpin {
+    background-color: @bg-elevated@;
+}
+
+QLabel#reflexStepTitle {
+    color: @text-bright@;
+    font-size: 13px;
+    font-weight: 600;
 }
 
 QFrame#reflexCard[tone="onlyIf"] {
@@ -4619,45 +4638,6 @@ QLabel#reflexBranchLabel[tone="otherwise"] {
 }
 
 /* The options a command asks for: a table of rows, a line between them. */
-QFrame#reflexOptions {
-    border: 1px solid @border@;
-    border-radius: 8px;
-}
-
-QWidget#reflexOptionRow {
-    border-bottom: 1px solid @border-subtle@;
-}
-
-QPushButton#reflexOptionAdd {
-    background: transparent;
-    border: none;
-    color: @text-muted@;
-    text-align: left;
-    padding: 7px 10px;
-    font-size: 12px;
-    min-height: 0;
-}
-
-QPushButton#reflexOptionAdd:hover {
-    color: @text-primary@;
-}
-
-/* "required" and "optional", and a member option's "not themselves": chips that switch. */
-QPushButton#reflexRequired {
-    background-color: @hover-surface@;
-    color: @text-muted@;
-    border: 1px solid transparent;
-    border-radius: 9px;
-    padding: 1px 8px;
-    font-size: 11px;
-    min-height: 0;
-}
-
-QPushButton#reflexRequired:checked {
-    color: @danger@;
-    border-color: @danger@;
-}
-
 /* Messages or members, as one switch in two halves. */
 QFrame#reflexSegments {
     border: 1px solid @border-hover@;

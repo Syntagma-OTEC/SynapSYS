@@ -285,17 +285,14 @@ private:
     QComboBox* zone_ = nullptr;
 
     QWidget* protectBox_ = nullptr;
-    QLabel* protectBefore_ = nullptr;
     QSpinBox* protectCount_ = nullptr;
-    QLabel* protectMiddle_ = nullptr;
     QSpinBox* protectSeconds_ = nullptr;
-    QLabel* protectAfter_ = nullptr;
     QComboBox* protectScope_ = nullptr;
     QComboBox* protectAge_ = nullptr;
 
     QWidget* soonBox_ = nullptr;
     QComboBox* soonLead_ = nullptr;
-    synapsys::ui::reflexes::IdPills* soonIn_ = nullptr;
+    synapsys::ui::reflexes::RoleSelect* soonIn_ = nullptr;
     synapsys::ui::reflexes::IdPills* soonEvents_ = nullptr;
     synapsys::ui::reflexes::EventPicker* eventPicker_ = nullptr;
 
@@ -328,8 +325,9 @@ private:
     QRect eventPickAnchor_;
 
     QWidget* listenBox_ = nullptr;
-    synapsys::ui::reflexes::IdPills* listenIn_ = nullptr;
+    synapsys::ui::reflexes::RoleSelect* listenIn_ = nullptr;
     QWidget* wordsRow_ = nullptr;
+    QWidget* matchRow_ = nullptr;
     QLineEdit* words_ = nullptr;
     QComboBox* match_ = nullptr;
     QWidget* emojiRow_ = nullptr;
@@ -339,10 +337,10 @@ private:
     QPushButton* versionsButton_ = nullptr;
 
     QWidget* useBox_ = nullptr;
-    synapsys::ui::reflexes::IdPills* roles_ = nullptr;
+    synapsys::ui::reflexes::RoleSelect* roles_ = nullptr;
     QLabel* rolesHint_ = nullptr;
     QWidget* whereRow_ = nullptr;
-    synapsys::ui::reflexes::IdPills* where_ = nullptr;
+    synapsys::ui::reflexes::RoleSelect* where_ = nullptr;
     QComboBox* useCooldown_ = nullptr;
     QLabel* warning_ = nullptr;
 

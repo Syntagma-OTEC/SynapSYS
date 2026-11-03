@@ -13204,7 +13204,7 @@ Top 5:
         </message>
         <message>
             <source>look.progress</source>
-            <translation>Bar</translation>
+            <translation>Progress bar</translation>
         </message>
         <message>
             <source>look.noProgress</source>
@@ -13212,7 +13212,7 @@ Top 5:
         </message>
         <message>
             <source>look.outOf</source>
-            <translation>out of</translation>
+            <translation>Out of</translation>
         </message>
         <message>
             <source>look.footer</source>
@@ -13428,11 +13428,11 @@ Top 5:
         </message>
         <message>
             <source>look.threadName</source>
-            <translation>Its name</translation>
+            <translation>Name</translation>
         </message>
         <message>
             <source>look.firstMessage</source>
-            <translation>Its first message (optional)</translation>
+            <translation>First message (optional)</translation>
         </message>
         <message>
             <source>step.startPoll</source>
@@ -13440,7 +13440,7 @@ Top 5:
         </message>
         <message>
             <source>look.question</source>
-            <translation>The question</translation>
+            <translation>Question</translation>
         </message>
         <message>
             <source>placeholder.pollOption</source>
@@ -13452,7 +13452,7 @@ Top 5:
         </message>
         <message>
             <source>look.closes</source>
-            <translation>Closes</translation>
+            <translation>Closes in</translation>
         </message>
         <message>
             <source>look.never</source>
@@ -13480,7 +13480,7 @@ Top 5:
         </message>
         <message>
             <source>look.eventTitle</source>
-            <translation>Its title</translation>
+            <translation>Title</translation>
         </message>
         <message>
             <source>step.addListItem</source>
@@ -13492,7 +13492,7 @@ Top 5:
         </message>
         <message>
             <source>look.itemTitle</source>
-            <translation>Its title</translation>
+            <translation>Title</translation>
         </message>
         <message>
             <source>step.unknown</source>
@@ -14120,7 +14120,7 @@ Top 5:
         </message>
         <message>
             <source>look.dropdownSays</source>
-            <translation>says</translation>
+            <translation>Says</translation>
         </message>
         <message>
             <source>look.dropdownPlaceholder</source>
@@ -14136,7 +14136,7 @@ Top 5:
         </message>
         <message>
             <source>look.dropdownRoles</source>
-            <translation>Roles in it</translation>
+            <translation>Roles it offers</translation>
         </message>
         <message>
             <source>look.dropdownNoRoles</source>
@@ -14509,6 +14509,342 @@ Top 5:
         <message>
             <source>label.requiredBox</source>
             <translation>Required</translation>
+        </message>
+        <message>
+            <source>title.post</source>
+            <translation>Post a message</translation>
+        </message>
+        <message>
+            <source>title.reply</source>
+            <translation>Reply</translation>
+        </message>
+        <message>
+            <source>title.if</source>
+            <translation>If</translation>
+        </message>
+        <message>
+            <source>title.wait</source>
+            <translation>Wait</translation>
+        </message>
+        <message>
+            <source>title.changeValue</source>
+            <translation>Change a saved value</translation>
+        </message>
+        <message>
+            <source>title.addLine</source>
+            <translation>Add a line to a saved value</translation>
+        </message>
+        <message>
+            <source>title.timeout</source>
+            <translation>Time someone out</translation>
+        </message>
+        <message>
+            <source>title.give</source>
+            <translation>Give a role</translation>
+        </message>
+        <message>
+            <source>title.take</source>
+            <translation>Take a role</translation>
+        </message>
+        <message>
+            <source>title.mark</source>
+            <translation>Mark the post as decided</translation>
+        </message>
+        <message>
+            <source>title.askForm</source>
+            <translation>Ask with a form</translation>
+        </message>
+        <message>
+            <source>title.slowMode</source>
+            <translation>Slow mode</translation>
+        </message>
+        <message>
+            <source>title.lock</source>
+            <translation>Lock or unlock a channel</translation>
+        </message>
+        <message>
+            <source>title.pauseInvites</source>
+            <translation>Pause invites</translation>
+        </message>
+        <message>
+            <source>title.deleteMessage</source>
+            <translation>Delete the message</translation>
+        </message>
+        <message>
+            <source>title.deleteRecent</source>
+            <translation>Delete recent messages</translation>
+        </message>
+        <message>
+            <source>title.createThread</source>
+            <translation>Start a thread</translation>
+        </message>
+        <message>
+            <source>title.createPoll</source>
+            <translation>Start a poll</translation>
+        </message>
+        <message>
+            <source>title.createEvent</source>
+            <translation>Add an event</translation>
+        </message>
+        <message>
+            <source>title.createListItem</source>
+            <translation>Add a list item</translation>
+        </message>
+        <message>
+            <source>title.createForumPost</source>
+            <translation>Post in a forum</translation>
+        </message>
+        <message>
+            <source>title.createChannel</source>
+            <translation>Create a channel</translation>
+        </message>
+        <message>
+            <source>title.deleteChannel</source>
+            <translation>Close a channel</translation>
+        </message>
+        <message>
+            <source>field.in</source>
+            <translation>In</translation>
+        </message>
+        <message>
+            <source>field.to</source>
+            <translation>To</translation>
+        </message>
+        <message>
+            <source>field.from</source>
+            <translation>From</translation>
+        </message>
+        <message>
+            <source>field.role</source>
+            <translation>Role</translation>
+        </message>
+        <message>
+            <source>field.for</source>
+            <translation>For</translation>
+        </message>
+        <message>
+            <source>field.wait</source>
+            <translation>Wait</translation>
+        </message>
+        <message>
+            <source>field.value</source>
+            <translation>Saved value</translation>
+        </message>
+        <message>
+            <source>field.whose</source>
+            <translation>Of</translation>
+        </message>
+        <message>
+            <source>field.do</source>
+            <translation>Do</translation>
+        </message>
+        <message>
+            <source>field.amount</source>
+            <translation>Amount</translation>
+        </message>
+        <message>
+            <source>field.line</source>
+            <translation>Line</translation>
+        </message>
+        <message>
+            <source>field.who</source>
+            <translation>Who</translation>
+        </message>
+        <message>
+            <source>field.message</source>
+            <translation>Message</translation>
+        </message>
+        <message>
+            <source>field.words</source>
+            <translation>Words</translation>
+        </message>
+        <message>
+            <source>field.pings</source>
+            <translation>Pings</translation>
+        </message>
+        <message>
+            <source>field.is</source>
+            <translation>Is</translation>
+        </message>
+        <message>
+            <source>field.age</source>
+            <translation>Age</translation>
+        </message>
+        <message>
+            <source>field.comparedWith</source>
+            <translation>Compared with</translation>
+        </message>
+        <message>
+            <source>field.inOneOf</source>
+            <translation>In one of</translation>
+        </message>
+        <message>
+            <source>field.note</source>
+            <translation>Note</translation>
+        </message>
+        <message>
+            <source>field.formTitle</source>
+            <translation>Form title</translation>
+        </message>
+        <message>
+            <source>field.questions</source>
+            <translation>Questions</translation>
+        </message>
+        <message>
+            <source>field.slowMode</source>
+            <translation>Slow mode</translation>
+        </message>
+        <message>
+            <source>field.action</source>
+            <translation>Action</translation>
+        </message>
+        <message>
+            <source>field.where</source>
+            <translation>Where</translation>
+        </message>
+        <message>
+            <source>field.channels</source>
+            <translation>Channels</translation>
+        </message>
+        <message>
+            <source>field.channel</source>
+            <translation>Channel</translation>
+        </message>
+        <message>
+            <source>field.stillOpenTo</source>
+            <translation>Still open to</translation>
+        </message>
+        <message>
+            <source>field.invites</source>
+            <translation>Invites</translation>
+        </message>
+        <message>
+            <source>field.last</source>
+            <translation>Delete the last</translation>
+        </message>
+        <message>
+            <source>field.byWhom</source>
+            <translation>Messages by</translation>
+        </message>
+        <message>
+            <source>field.option</source>
+            <translation>Option %1</translation>
+        </message>
+        <message>
+            <source>field.starts</source>
+            <translation>Starts</translation>
+        </message>
+        <message>
+            <source>field.lasting</source>
+            <translation>Lasting</translation>
+        </message>
+        <message>
+            <source>field.after</source>
+            <translation>After</translation>
+        </message>
+        <message>
+            <source>label.noChannels</source>
+            <translation>No channels yet</translation>
+        </message>
+        <message>
+            <source>look.buttonLabel</source>
+            <translation>Label</translation>
+        </message>
+        <message>
+            <source>look.buttonStyle</source>
+            <translation>Look</translation>
+        </message>
+        <message>
+            <source>look.dropdownPicks</source>
+            <translation>Picks</translation>
+        </message>
+        <message>
+            <source>option.title</source>
+            <translation>Option</translation>
+        </message>
+        <message>
+            <source>option.name</source>
+            <translation>Name</translation>
+        </message>
+        <message>
+            <source>option.type</source>
+            <translation>Type</translation>
+        </message>
+        <message>
+            <source>rule.fieldLongest</source>
+            <translation>Longest, in characters</translation>
+        </message>
+        <message>
+            <source>rule.fieldLeast</source>
+            <translation>Smallest</translation>
+        </message>
+        <message>
+            <source>rule.fieldMost</source>
+            <translation>Largest</translation>
+        </message>
+        <message>
+            <source>rule.fieldChoices</source>
+            <translation>Choices, separated by commas</translation>
+        </message>
+        <message>
+            <source>field.startsWhen</source>
+            <translation>Starts when</translation>
+        </message>
+        <message>
+            <source>field.cooldown</source>
+            <translation>Cooldown</translation>
+        </message>
+        <message>
+            <source>field.cooldownLength</source>
+            <translation>Length</translation>
+        </message>
+        <message>
+            <source>field.every</source>
+            <translation>Every</translation>
+        </message>
+        <message>
+            <source>field.date</source>
+            <translation>Date</translation>
+        </message>
+        <message>
+            <source>field.dayOfMonth</source>
+            <translation>Day of the month</translation>
+        </message>
+        <message>
+            <source>field.days</source>
+            <translation>Days</translation>
+        </message>
+        <message>
+            <source>field.matches</source>
+            <translation>Matches</translation>
+        </message>
+        <message>
+            <source>condition.title</source>
+            <translation>Condition</translation>
+        </message>
+        <message>
+            <source>protect.fieldWithin</source>
+            <translation>Within, in seconds</translation>
+        </message>
+        <message>
+            <source>protect.fieldScope</source>
+            <translation>Counted</translation>
+        </message>
+        <message>
+            <source>protect.fieldAge</source>
+            <translation>Link from an account younger than</translation>
+        </message>
+        <message>
+            <source>protect.fieldMessages</source>
+            <translation>Messages</translation>
+        </message>
+        <message>
+            <source>protect.fieldMentions</source>
+            <translation>More than, mentions in one message</translation>
+        </message>
+        <message>
+            <source>protect.fieldJoins</source>
+            <translation>Joins</translation>
         </message>
     </context>
     <context>

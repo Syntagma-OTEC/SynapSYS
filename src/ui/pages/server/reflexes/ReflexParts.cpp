@@ -1,4 +1,5 @@
 #include "ReflexParts.h"
+#include "FieldGrid.h"
 
 #include "ReflexMedia.h"
 #include "src/theme/DisplayPrefs.h"
@@ -253,8 +254,23 @@ namespace synapsys::ui::reflexes {
                 emit changed();
             });
         }
-        if (listed.isEmpty()) menu.addAction(text("look.dropdownNoRoles"))->setEnabled(false);
+        if (listed.isEmpty()) menu.addAction(nothing_.isEmpty() ? text("look.dropdownNoRoles") : nothing_)->setEnabled(false);
         menu.exec(mapToGlobal(QPoint(0, height())));
+    }
+
+    QWidget* numberWithUnit(QLineEdit* number, QComboBox* unit, QWidget* parent) {
+        auto* box = new QWidget(parent);
+        box->setObjectName(QStringLiteral("reflexSentence"));
+        auto* row = new QHBoxLayout(box);
+        row->setContentsMargins(0, 0, 0, 0);
+        row->setSpacing(8);
+        number->setParent(box);
+        number->setFixedWidth(88);
+        unit->setParent(box);
+        FieldGrid::fit(unit);
+        row->addWidget(number);
+        row->addWidget(unit, 1);
+        return box;
     }
 
     void fillPostChannels(QComboBox* combo, const EditorContext& ctx, const QVector<QPair<QString, quint64>>& channels, const QString& chosen) {
@@ -483,61 +499,60 @@ namespace synapsys::ui::reflexes {
             line_->hide();
             line_->deleteLater();
         }
-        line_ = sentence(this);
+        auto* grid = new FieldGrid(this, true);
+        line_ = grid;
         layout()->addWidget(line_);
-        auto* flow = line_->layout();
         about_ = verb_ = role_ = age_ = value_ = nullptr;
         operand_ = nullptr;
         channels_ = nullptr;
 
         // What it is about: a member, a value, or where it was used.
         const QString kind = condition.value("kind").toString(QStringLiteral("has_role"));
-        about_ = picker(line_);
+        about_ = picker(this);
         fillSubjects(about_, *ctx_, condition.value("subject").toString(QStringLiteral("member")));
         about_->addItem(text("condition.aValue"), QStringLiteral("value"));
         if (hasPlace(ctx_->trigger)) about_->addItem(text("condition.theChannel"), QStringLiteral("channel"));
         if (kind == QLatin1String("compare")) choose(about_, QStringLiteral("value"));
         if (kind == QLatin1String("in_channel")) choose(about_, QStringLiteral("channel"));
-        flow->addWidget(about_);
+        grid->addField(text("field.who"), about_);
 
         const QString about = about_->currentData().toString();
         if (about == QLatin1String("value")) {
-            value_ = picker(line_);
+            value_ = picker(this);
             for (const auto& group : valueGroups(ctx_->trigger, ctx_->options, ctx_->saved, -1, false, ctx_->madeChannel))
                 for (const ValueInfo& info : group.second)
                     if (info.key != QLatin1String("channel:")) value_->addItem(info.label, info.key);
             choose(value_, condition.value("value").toString());
-            flow->addWidget(value_);
+            grid->addField(text("field.value"), value_);
 
-            verb_ = picker(line_);
+            verb_ = picker(this);
             for (const char* op : { "is", "is_not", "contains", "at_least", "at_most" })
                 verb_->addItem(text(QStringLiteral("op.%1").arg(QLatin1String(op)).toLatin1().constData()), QString::fromLatin1(op));
             choose(verb_, condition.value("op").toString(QStringLiteral("is")));
-            flow->addWidget(verb_);
+            grid->addField(text("field.is"), verb_);
 
-            operand_ = new QLineEdit(condition.value("operand").toString(), line_);
+            operand_ = new QLineEdit(condition.value("operand").toString(), this);
             operand_->setObjectName(QStringLiteral("reflexField"));
             operand_->setMaxLength(kMaxOperand);
             operand_->setPlaceholderText(text("placeholder.operand"));
-            operand_->setAccessibleName(text("placeholder.operand"));
-            operand_->setFixedWidth(150);
-            flow->addWidget(operand_);
+            operand_->setAccessibleName(text("field.comparedWith"));
+            grid->addField(text("field.comparedWith"), operand_);
             connect(operand_, &QLineEdit::textEdited, this, &ConditionRow::changed);
         } else if (about == QLatin1String("channel")) {
-            flow->addWidget(word(text("condition.isOneOf"), line_));
             const auto channels = ctx_->trigger == QLatin1String("message_action") ? ctx_->postChannels : ctx_->chatChannels;
             const Names names = ctx_->names;
-            channels_ = new IdPills([channels] { return channels; },
-                                    [names](quint64 id) { return names.channel ? names.channel(id) : QString(); },
-                                    text("tooltip.addChannel"), line_);
+            channels_ = new RoleSelect([channels] { return channels; },
+                                       [names](quint64 id) { return names.channel ? names.channel(id) : QString(); }, this);
+            channels_->setNothingToPickText(text("label.noChannels"));
+            channels_->setEmptyText(text("label.everyChatChannel"));
 
             QVector<quint64> ids;
             for (const QJsonValue& id : condition.value("channels").toArray()) ids.append(id.toString().toULongLong());
             channels_->setIds(ids);
-            flow->addWidget(channels_);
-            connect(channels_, &IdPills::changed, this, &ConditionRow::changed);
+            grid->addField(text("field.inOneOf"), channels_, true);
+            connect(channels_, &RoleSelect::changed, this, &ConditionRow::changed);
         } else {
-            verb_ = picker(line_);
+            verb_ = picker(this);
             verb_->addItem(text("condition.hasRole"), QStringLiteral("has_role"));
             verb_->addItem(text("condition.lacksRole"), QStringLiteral("lacks_role"));
             verb_->addItem(text("condition.olderThan"), QStringLiteral("age_at_least"));
@@ -547,21 +562,21 @@ namespace synapsys::ui::reflexes {
                 ? (condition.value("op").toString() == QLatin1String("at_most") ? QStringLiteral("age_at_most") : QStringLiteral("age_at_least"))
                 : kind;
             choose(verb_, verb);
-            flow->addWidget(verb_);
+            grid->addField(text("field.is"), verb_);
 
             if (verb_->currentData().toString().startsWith(QLatin1String("age_"))) {
-                age_ = picker(line_);
+                age_ = picker(this);
                 for (int seconds : kAges) age_->addItem(lengthText(seconds), seconds);
                 choose(age_, condition.value("seconds").toInt(86400));
-                flow->addWidget(age_);
+                grid->addField(text("field.age"), age_);
             } else {
-                role_ = picker(line_);
+                role_ = picker(this);
                 fillRoles(role_, *ctx_, condition.value("role").toString().toULongLong());
-                flow->addWidget(role_);
+                grid->addField(text("field.role"), role_);
             }
         }
 
-        // A choice that changes the sentence's shape builds it again; any other is only a change.
+        // A choice that changes the shape builds it again; any other is only a change.
         for (QComboBox* c : { about_, verb_ }) {
             if (!c) continue;
             connect(c, qOverload<int>(&QComboBox::currentIndexChanged), this, [this] {
@@ -622,23 +637,15 @@ namespace synapsys::ui::reflexes {
             emit changed();
         });
 
-        QWidget* under = sentence(this);
-        mode_ = picker(under);
+        // How the words are chosen and who they ping are fields of the card, set beside this box.
+        mode_ = picker(this);
         mode_->addItem(text("words.one"), QStringLiteral("one"));
         mode_->addItem(text("words.random"), QStringLiteral("random"));
         choose(mode_, choices.isEmpty() ? QStringLiteral("one") : QStringLiteral("random"));
-        under->layout()->addWidget(mode_);
-        pings_ = picker(under);
+        pings_ = picker(this);
         pings_->addItem(text("pings.member"), QStringLiteral("member"));
         pings_->addItem(text("pings.none"), QStringLiteral("none"));
         choose(pings_, step.value("pings").toString(QStringLiteral("member")));
-        under->layout()->addWidget(pings_);
-        counter_ = new QLabel(under);
-        counter_->setObjectName(QStringLiteral("reflexHint"));
-        counter_->setMinimumHeight(kLineHeight);
-        counter_->setAlignment(Qt::AlignVCenter);
-        under->layout()->addWidget(counter_);
-        v->addWidget(under);
 
         connect(mode_, qOverload<int>(&QComboBox::currentIndexChanged), this, [this] {
             // Back to one: the first text stays, the others go.
@@ -652,6 +659,11 @@ namespace synapsys::ui::reflexes {
             emit changed();
         });
         connect(pings_, qOverload<int>(&QComboBox::currentIndexChanged), this, &WordsBox::changed);
+        refresh();
+    }
+
+    void WordsBox::setCounter(QLabel* counter) {
+        counter_ = counter;
         refresh();
     }
 
@@ -741,15 +753,13 @@ namespace synapsys::ui::reflexes {
         setObjectName(QStringLiteral("reflexOptions"));
         auto* v = new QVBoxLayout(this);
         v->setContentsMargins(0, 0, 0, 0);
-        v->setSpacing(0);
+        v->setSpacing(8);
         rows_ = new QVBoxLayout;
-        rows_->setSpacing(0);
+        rows_->setSpacing(8);
         v->addLayout(rows_);
 
-        add_ = new QPushButton(text("button.addOption"), this);
-        add_->setObjectName(QStringLiteral("reflexOptionAdd"));
-        add_->setCursor(Qt::PointingHandCursor);
-        v->addWidget(add_);
+        add_ = linkButton(text("button.addOption"), this);
+        v->addWidget(add_, 0, Qt::AlignLeft);
         connect(add_, &QPushButton::clicked, this, [this] {
             addRow(QJsonObject{ {"type", "text"} });
             list_.last().name->setFocus();
@@ -768,54 +778,50 @@ namespace synapsys::ui::reflexes {
     }
 
     void OptionsTable::addRow(const QJsonObject& option) {
+        // A sub-card: its title and remove button, then its fields, as every part of the editor has them.
         Row r;
-        r.row = new QWidget(this);
-        r.row->setObjectName(QStringLiteral("reflexOptionRow"));
-        // The parts wrap onto a second line when the room is narrow, as a sentence's do.
-        // The remove button stays at the row's end; the fields before it wrap, level with each other.
-        auto* outer = new QHBoxLayout(r.row);
-        outer->setContentsMargins(10, 4, 6, 4);
-        outer->setSpacing(8);
-        auto* parts = new QWidget(r.row);
-        parts->setObjectName(QStringLiteral("reflexSentence"));
-        auto* h = new FlowLayout(parts, 8);
-        h->setLineAlignment(Qt::AlignLeft | Qt::AlignVCenter);
-        outer->addWidget(parts, 1);
+        auto* card = new QFrame(this);
+        card->setObjectName(QStringLiteral("reflexSub"));
+        r.row = card;
+        auto* v = new QVBoxLayout(card);
+        v->setContentsMargins(10, 6, 6, 8);
+        v->setSpacing(6);
 
-        // A name as the command list shows it: lower case, no spaces.
-        r.name = new QLineEdit(option.value("name").toString(), parts);
-        r.name->setObjectName(QStringLiteral("reflexField"));
-        r.name->setMaxLength(kMaxCommandName);
-        r.name->setPlaceholderText(text("placeholder.optionName"));
-        r.name->setAccessibleName(text("placeholder.optionName"));
-        r.name->setFixedWidth(96);
-        r.name->setValidator(new QRegularExpressionValidator(QRegularExpression(QStringLiteral("[a-z0-9_-]{0,32}")), r.name));
-        h->addWidget(r.name);
-
-        r.type = picker(parts);
-        for (const char* type : { "text", "number", "member", "role", "channel", "choice", "yesno" })
-            r.type->addItem(text(QStringLiteral("optionType.%1").arg(QLatin1String(type)).toLatin1().constData()), QString::fromLatin1(type));
-        choose(r.type, option.value("type").toString(QStringLiteral("text")));
-        h->addWidget(r.type);
-
-        r.rule = new QWidget(parts);
-        r.rule->setObjectName(QStringLiteral("reflexSentence"));
-        auto* rule = new QHBoxLayout(r.rule);
-        rule->setContentsMargins(0, 0, 0, 0);
-        rule->setSpacing(6);
-        h->addWidget(r.rule);
-
-        // A box to tick: the person must fill it in.
-        r.required = new QCheckBox(text("label.requiredBox"), parts);
-        r.required->setChecked(option.value("required").toBool());
-        h->addWidget(r.required);
-
-        auto* remove = new QToolButton(r.row);
+        auto* head = new QHBoxLayout;
+        head->setSpacing(8);
+        auto* title = new QLabel(text("option.title"), card);
+        title->setObjectName(QStringLiteral("reflexStepTitle"));
+        head->addWidget(title, 1);
+        auto* remove = new QToolButton(card);
         remove->setObjectName(QStringLiteral("reflexStepMenu"));
         remove->setIcon(QIcon(glyph(Glyph::Close, 14, muted(), devicePixelRatioF())));
         remove->setToolTip(text("tooltip.removeOption"));
         remove->setAccessibleName(text("tooltip.removeOption"));
-        outer->addWidget(remove, 0, Qt::AlignTop);
+        head->addWidget(remove, 0, Qt::AlignTop);
+        v->addLayout(head);
+
+        auto* grid = new FieldGrid(card, true);
+        r.grid = grid;
+        v->addWidget(grid);
+
+        // A name as the command list shows it: lower case, no spaces.
+        r.name = new QLineEdit(option.value("name").toString(), card);
+        r.name->setObjectName(QStringLiteral("reflexField"));
+        r.name->setMaxLength(kMaxCommandName);
+        r.name->setPlaceholderText(text("placeholder.optionName"));
+        r.name->setAccessibleName(text("placeholder.optionName"));
+        r.name->setValidator(new QRegularExpressionValidator(QRegularExpression(QStringLiteral("[a-z0-9_-]{0,32}")), r.name));
+        grid->addField(text("option.name"), r.name);
+
+        r.type = picker(card);
+        for (const char* type : { "text", "number", "member", "role", "channel", "choice", "yesno" })
+            r.type->addItem(text(QStringLiteral("optionType.%1").arg(QLatin1String(type)).toLatin1().constData()), QString::fromLatin1(type));
+        choose(r.type, option.value("type").toString(QStringLiteral("text")));
+        grid->addField(text("option.type"), r.type);
+
+        // A box to tick: the person must fill it in. Set after what the type asks for, in buildRule().
+        r.required = new QCheckBox(text("label.requiredBox"), card);
+        r.required->setChecked(option.value("required").toBool());
 
         rows_->addWidget(r.row);
         list_.append(r);
@@ -841,59 +847,63 @@ namespace synapsys::ui::reflexes {
     }
 
     void OptionsTable::buildRule(Row& r, const QJsonObject& option) {
-        QLayout* rule = r.rule->layout();
-        while (QLayoutItem* item = rule->takeAt(0)) {
-            if (QWidget* w = item->widget()) {
-                w->hide();
-                w->deleteLater();
-            }
-            delete item;
+        // What the type asks for, in the card's own grid: the old fields go, then the new ones, then the ticks.
+        FieldGrid* grid = r.grid;
+        for (QWidget* w : std::as_const(r.ruleItems)) {
+            w->hide();
+            w->deleteLater();
+        }
+        r.ruleItems.clear();
+        grid->release(r.required);
+        if (r.flag) {
+            r.flag->hide();
+            r.flag->deleteLater();
         }
         r.first = r.second = nullptr;
         r.flag = nullptr;
 
-        const auto field = [&](const QString& value, int width, const QString& hint) {
-            auto* f = new QLineEdit(value, r.rule);
+        const auto box = [&](const QString& value, const QString& label, bool full = false) {
+            auto* f = new QLineEdit(value, r.row);
             f->setObjectName(QStringLiteral("reflexField"));
-            f->setPlaceholderText(hint);
-            f->setAccessibleName(hint);
-            if (width > 0) f->setFixedWidth(width);
+            f->setAccessibleName(label);
             connect(f, &QLineEdit::textEdited, this, &OptionsTable::changed);
-            rule->addWidget(f);
+            r.ruleItems.append(grid->addField(label, f, full));
             return f;
         };
         const auto number = [](const QJsonValue& v) { return v.isDouble() ? QString::number(v.toInteger()) : QString(); };
 
         const QString type = r.type->currentData().toString();
         if (type == QLatin1String("text")) {
-            rule->addWidget(word(text("rule.upTo"), r.rule));
-            r.first = field(QString::number(option.value("maxLength").toInt(kDefaultOptionText)), 52, text("rule.characters"));
+            r.first = box(QString::number(option.value("maxLength").toInt(kDefaultOptionText)), text("rule.fieldLongest"));
             r.first->setValidator(new QIntValidator(1, kMaxOptionText, r.first));
-            rule->addWidget(word(text("rule.characters"), r.rule));
         } else if (type == QLatin1String("number")) {
-            rule->addWidget(word(text("rule.from"), r.rule));
-            r.first = field(number(option.value("min")), 72, text("rule.any"));
-            rule->addWidget(word(text("rule.to"), r.rule));
-            r.second = field(number(option.value("max")), 72, text("rule.any"));
+            r.first = box(number(option.value("min")), text("rule.fieldLeast"));
+            r.first->setPlaceholderText(text("rule.any"));
+            r.second = box(number(option.value("max")), text("rule.fieldMost"));
+            r.second->setPlaceholderText(text("rule.any"));
             for (QLineEdit* f : { r.first, r.second })
                 f->setValidator(new QRegularExpressionValidator(QRegularExpression(QStringLiteral("-?[0-9]{0,10}")), f));
-        } else if (type == QLatin1String("member")) {
-            r.flag = new QPushButton(text("rule.notSelf"), r.rule);
-            r.flag->setObjectName(QStringLiteral("reflexRequired"));
-            r.flag->setCheckable(true);
-            r.flag->setCursor(Qt::PointingHandCursor);
-            r.flag->setChecked(option.value("notSelf").toBool());
-            connect(r.flag, &QPushButton::toggled, this, &OptionsTable::changed);
-            rule->addWidget(r.flag);
         } else if (type == QLatin1String("choice")) {
             QStringList choices;
             for (const QJsonValue& c : option.value("choices").toArray()) choices << c.toString();
-            r.first = field(choices.join(QStringLiteral(", ")), 0, text("rule.choices"));
+            r.first = box(choices.join(QStringLiteral(", ")), text("rule.fieldChoices"), true);
             r.first->setToolTip(text("rule.choicesTip"));
-        } else {
-            rule->addWidget(word(text(QStringLiteral("rule.%1").arg(type).toLatin1().constData()), r.rule));
+        } else if (type != QLatin1String("member")) {
+            auto* note = new QLabel(text(QStringLiteral("rule.%1").arg(type).toLatin1().constData()), r.row);
+            note->setObjectName(QStringLiteral("reflexHint"));
+            note->setWordWrap(true);
+            grid->addWidget(note, true);
+            r.ruleItems.append(note);
         }
-        if (type != QLatin1String("choice")) static_cast<QHBoxLayout*>(rule)->addStretch(1);
+
+        // Required, and for a member whether they may pick themselves: level with the boxes beside them, or side by side.
+        grid->addField(QString(), r.required);
+        if (type == QLatin1String("member")) {
+            r.flag = new QCheckBox(text("rule.notSelf"), r.row);
+            r.flag->setChecked(option.value("notSelf").toBool());
+            connect(r.flag, &QCheckBox::toggled, this, &OptionsTable::changed);
+            grid->addField(QString(), r.flag);
+        }
     }
 
     QJsonObject OptionsTable::optionOf(const Row& r) const {
@@ -931,52 +941,67 @@ namespace synapsys::ui::reflexes {
 
     // --- Step cards ---
 
+    void StepCard::setHead(Glyph g, const QString& title) {
+        glyph_->setPixmap(glyph(g, 16, muted(), devicePixelRatioF()));
+        title_->setText(title);
+    }
+
     StepCard::StepCard(EditorContext* ctx, const QJsonObject& step, int depth, StepList* list)
         : QFrame(list), ctx_(ctx), kind_(step.value("kind").toString()), depth_(depth) {
         setObjectName(QStringLiteral("reflexStep"));
         setProperty("nested", depth > 0);
-        auto* row = new QHBoxLayout(this);
-        row->setContentsMargins(depth > 0 ? 0 : 10, depth > 0 ? 2 : 9, depth > 0 ? 0 : 8, depth > 0 ? 2 : 9);
-        row->setSpacing(10);
 
+        // A card: its header (number, glyph, title, and the menu at the far right), then its fields, then what is more.
+        auto* middle = new QVBoxLayout(this);
+        middle->setContentsMargins(depth > 0 ? 12 : 14, 10, depth > 0 ? 8 : 10, depth > 0 ? 10 : 12);
+        middle->setSpacing(10);
+
+        auto* head = new QHBoxLayout;
+        head->setSpacing(8);
         number_ = new QLabel(this);
         number_->setObjectName(QStringLiteral("reflexStepNumber"));
         number_->setAlignment(Qt::AlignCenter);
         number_->setFixedSize(22, 22);
         number_->setVisible(depth == 0);
-        row->addWidget(number_, 0, Qt::AlignTop);
+        head->addWidget(number_);
+        glyph_ = new QLabel(this);
+        glyph_->setObjectName(QStringLiteral("reflexGlyph"));
+        head->addWidget(glyph_);
+        title_ = new QLabel(this);
+        title_->setObjectName(QStringLiteral("reflexStepTitle"));
+        head->addWidget(title_, 1);
+        middle->addLayout(head);
 
-        auto* middle = new QVBoxLayout;
-        middle->setSpacing(8);
-        QWidget* line = sentence(this);
-        auto* flow = line->layout();
+        grid_ = new FieldGrid(this);
+        middle->addWidget(grid_);
         const auto changed = [this] { if (ctx_->changed) ctx_->changed(); };
 
         if (kind_ == QLatin1String("post") || kind_ == QLatin1String("reply")) {
             if (kind_ == QLatin1String("post")) {
-                flow->addWidget(glyphLabel(Glyph::Message, line));
-                flow->addWidget(word(text("step.postIn"), line));
-                channel_ = picker(line);
+                setHead(Glyph::Message, text("title.post"));
+                channel_ = picker(this);
                 channelsOf_ = &ctx_->postChannels;
                 fillPostChannels(channel_, *ctx_, *channelsOf_,
                                  step.contains("into") ? QStringLiteral("@") + step.value("into").toString() : step.value("channel").toString());
-                flow->addWidget(channel_);
+                grid_->addField(text("field.in"), channel_);
             } else {
-                flow->addWidget(glyphLabel(Glyph::Reply, line));
-                flow->addWidget(word(text("step.reply"), line));
-                to_ = picker(line);
+                setHead(Glyph::Reply, text("title.reply"));
+                to_ = picker(this);
                 to_->addItem(text("reply.toUser"), QStringLiteral("user"));
                 if (ctx_->trigger != QLatin1String("member_action")) to_->addItem(text("reply.inChannel"), QStringLiteral("channel"));
                 choose(to_, step.value("to").toString(QStringLiteral("user")));
-                flow->addWidget(to_);
+                grid_->addField(text("field.to"), to_);
             }
-            middle->addWidget(line);
 
+            // Its words, with how they are chosen and who they ping, then how it looks, with its buttons.
             words_ = new WordsBox(ctx_, step, this);
-            middle->addWidget(words_);
+            QLabel* counter = nullptr;
+            grid_->addField(text("field.message"), words_, true, &counter);
+            words_->setCounter(counter);
+            grid_->addField(text("field.words"), words_->modeBox());
+            grid_->addField(text("field.pings"), words_->pingsBox());
             connect(words_, &WordsBox::changed, this, changed);
 
-            // Plain or a card, and buttons where there can be some: not in an answer only one person sees.
             look_ = new LookEditor(ctx_, step, depth_, this);
             middle->addWidget(look_);
             connect(look_, &LookEditor::changed, this, changed);
@@ -988,133 +1013,112 @@ namespace synapsys::ui::reflexes {
                 look_->setButtonsAllowed(true);
             }
         } else if (kind_ == QLatin1String("if")) {
-            // "If" beside the condition, whose own words wrap in the room left: not a sentence in a sentence.
-            line->deleteLater();
-            auto* head = new QWidget(this);
-            head->setObjectName(QStringLiteral("reflexSentence"));
-            auto* row = new QHBoxLayout(head);
-            row->setContentsMargins(0, 0, 0, 0);
-            row->setSpacing(6);
-            row->addWidget(glyphLabel(Glyph::Branch, head), 0, Qt::AlignTop);
-            row->addWidget(word(text("step.if"), head), 0, Qt::AlignTop);
-            condition_ = new ConditionRow(ctx_, step.value("condition").toObject(), head);
-            row->addWidget(condition_, 1);
-            middle->addWidget(head);
+            setHead(Glyph::Branch, text("title.if"));
+            condition_ = new ConditionRow(ctx_, step.value("condition").toObject(), this);
+            grid_->addWidget(condition_, true);
             connect(condition_, &ConditionRow::changed, this, changed);
             buildBranches(step, middle);
         } else if (kind_ == QLatin1String("wait")) {
             // As long as the step says, or as a number option of the command says, in minutes, hours or days.
-            flow->addWidget(glyphLabel(Glyph::Clock, line));
-            flow->addWidget(word(text("step.wait"), line));
-            waitFrom_ = picker(line);
+            setHead(Glyph::Clock, text("title.wait"));
+            waitFrom_ = picker(this);
             waitFrom_->addItem(text("wait.for"), QString());
             for (const OptionInfo& o : ctx_->options)
                 if (o.type == QLatin1String("number") && !o.name.isEmpty())
                     waitFrom_->addItem(text("wait.asOption").arg(o.name), o.name);
             choose(waitFrom_, step.value("option").toString());
-            flow->addWidget(waitFrom_);
+            grid_->addField(text("field.wait"), waitFrom_);
 
             const int seconds = step.value("seconds").toInt(86400);
             const int unit = step.contains("option")
                 ? (step.value("unit").toString() == QLatin1String("days") ? 86400
                    : step.value("unit").toString() == QLatin1String("hours") ? 3600 : 60)
                 : seconds % 86400 == 0 ? 86400 : seconds % 3600 == 0 ? 3600 : 60;
-            amount_ = new QLineEdit(QString::number(std::max(1, seconds / unit)), line);
+            amount_ = new QLineEdit(QString::number(std::max(1, seconds / unit)), this);
             amount_->setObjectName(QStringLiteral("reflexField"));
-            amount_->setFixedWidth(56);
             amount_->setValidator(new QIntValidator(1, 43200, amount_));
-            amount_->setAccessibleName(text("step.wait"));
-            flow->addWidget(amount_);
+            amount_->setAccessibleName(text("field.for"));
 
-            unit_ = picker(line);
+            unit_ = picker(this);
             unit_->addItem(text("unit.minutes"), 60);
             unit_->addItem(text("unit.hours"), 3600);
             unit_->addItem(text("unit.days"), 86400);
             choose(unit_, unit);
-            flow->addWidget(unit_);
+            grid_->addField(text("field.for"), numberWithUnit(amount_, unit_, this));
 
             const auto shown = [this] { amount_->setVisible(waitFrom_->currentData().toString().isEmpty()); };
             shown();
             connect(waitFrom_, qOverload<int>(&QComboBox::currentIndexChanged), this, shown);
             connect(amount_, &QLineEdit::textEdited, this, changed);
-            middle->addWidget(line);
         } else if (kind_ == QLatin1String("change_value") || kind_ == QLatin1String("add_line")) {
             const bool change = kind_ == QLatin1String("change_value");
-            flow->addWidget(glyphLabel(Glyph::Database, line));
-            line_ = line;
-            value_ = picker(line);
+            setHead(Glyph::Database, text(change ? "title.changeValue" : "title.addLine"));
+            value_ = picker(this);
             for (const SavedValueInfo& v : ctx_->saved)
                 if (v.number == change) value_->addItem(v.key, v.key);
             choose(value_, step.value("value").toString());
-            target_ = picker(line);
+            grid_->addField(text("field.value"), value_);
+            target_ = picker(this);
             fillSubjects(target_, *ctx_, step.value("target").toString(QStringLiteral("member")));
+            grid_->addField(text("field.whose"), target_);
 
             if (change) {
-                op_ = picker(line);
+                op_ = picker(this);
                 op_->addItem(text("op.add"), QStringLiteral("add"));
                 op_->addItem(text("op.set"), QStringLiteral("set"));
                 choose(op_, step.value("op").toString(QStringLiteral("add")));
-                amount_ = new QLineEdit(QString::number(static_cast<qint64>(step.value("amount").toDouble(1))), line);
+                grid_->addField(text("field.do"), op_);
+                amount_ = new QLineEdit(QString::number(static_cast<qint64>(step.value("amount").toDouble(1))), this);
                 amount_->setObjectName(QStringLiteral("reflexField"));
-                amount_->setFixedWidth(80);
                 amount_->setValidator(new QRegularExpressionValidator(QRegularExpression(QStringLiteral("-?[0-9]{0,10}")), amount_));
-                amount_->setAccessibleName(text("op.add"));
-                connect(op_, qOverload<int>(&QComboBox::currentIndexChanged), this, [this] { arrangeValueStep(); });
+                amount_->setAccessibleName(text("field.amount"));
+                grid_->addField(text("field.amount"), amount_);
                 connect(amount_, &QLineEdit::textEdited, this, changed);
             }
             connect(value_, qOverload<int>(&QComboBox::currentIndexChanged), this, [this] { arrangeValueStep(); });
             arrangeValueStep();
-            middle->addWidget(line);
 
             if (!change) {
                 lineText_ = new ReflexValueEdit(this);
                 lineText_->setNames(ctx_->names);
                 lineText_->setTemplate(step.value("text").toString());
-                lineText_->setAccessibleName(text("label.line"));
-                middle->addWidget(lineText_);
+                lineText_->setAccessibleName(text("field.line"));
+                grid_->addField(text("field.line"), lineText_, true);
                 connect(lineText_, &QTextEdit::textChanged, this, changed);
                 connect(lineText_, &ReflexValueEdit::focused, this, [this] { if (ctx_->textFocused) ctx_->textFocused(lineText_); });
             }
         } else if (kind_ == QLatin1String("timeout")) {
-            flow->addWidget(glyphLabel(Glyph::Mute, line));
-            flow->addWidget(word(text("step.timeout"), line));
-            target_ = picker(line);
+            setHead(Glyph::Mute, text("title.timeout"));
+            target_ = picker(this);
             fillSubjects(target_, *ctx_, step.value("target").toString(QStringLiteral("member")));
-            flow->addWidget(target_);
-
-            flow->addWidget(word(text("step.for"), line));
-            duration_ = picker(line);
+            grid_->addField(text("field.who"), target_);
+            duration_ = picker(this);
             for (int seconds : { 60, 300, 600, 3600, 2 * 3600, 86400, 7 * 86400, 28 * 86400 }) duration_->addItem(lengthText(seconds), seconds);
             choose(duration_, step.value("seconds").toInt(3600));
-            flow->addWidget(duration_);
-            middle->addWidget(line);
+            grid_->addField(text("field.for"), duration_);
         } else if (kind_ != QLatin1String("give_role") && kind_ != QLatin1String("take_role")) {
-            buildMore(step, middle, line);
+            buildMore(step, middle);
         } else {
             const bool give = kind_ == QLatin1String("give_role");
-            flow->addWidget(glyphLabel(Glyph::Role, line));
-            flow->addWidget(word(text(give ? "step.give" : "step.take"), line));
-            role_ = picker(line);
+            setHead(Glyph::Role, text(give ? "title.give" : "title.take"));
+            role_ = picker(this);
             fillRoles(role_, *ctx_, step.value("role").toString().toULongLong());
-            flow->addWidget(role_);
+            grid_->addField(text("field.role"), role_);
 
-            flow->addWidget(word(text(give ? "step.to" : "step.from"), line));
-            target_ = picker(line);
+            target_ = picker(this);
             fillSubjects(target_, *ctx_, step.value("target").toString(QStringLiteral("member")));
-            flow->addWidget(target_);
+            grid_->addField(text(give ? "field.to" : "field.from"), target_);
 
             if (give) {
-                duration_ = picker(line);
+                duration_ = picker(this);
                 for (int seconds : kRoleLengths)
                     duration_->addItem(seconds == 0 ? text("duration.untilTaken") : text("duration.for").arg(lengthText(seconds)), seconds);
                 choose(duration_, step.value("seconds").toInt());
-                flow->addWidget(duration_);
+                grid_->addField(text("field.for"), duration_);
             }
-            middle->addWidget(line);
         }
-        row->addLayout(middle, 1);
 
-        // Moved, copied or taken out from its menu.
+        // Moved, copied or taken out from its menu: at the far right of the header.
         auto* more = new QToolButton(this);
         more->setObjectName(QStringLiteral("reflexStepMenu"));
         more->setIcon(QIcon(glyph(Glyph::More, 16, muted(), devicePixelRatioF())));
@@ -1128,62 +1132,20 @@ namespace synapsys::ui::reflexes {
         menu->addSeparator();
         menu->addAction(text("menu.deleteStep"), this, [list, this] { list->removeCard(this); });
         more->setMenu(menu);
-        row->addWidget(more, 0, Qt::AlignTop);
+        head->addWidget(more, 0, Qt::AlignTop);
 
         for (QComboBox* c : { channel_, to_, role_, target_, duration_, waitFrom_, unit_, op_, value_ })
             if (c) connect(c, qOverload<int>(&QComboBox::currentIndexChanged), this, changed);
     }
 
     void StepCard::arrangeValueStep() {
-        if (!line_ || !value_) return;
-        QLayout* flow = line_->layout();
-
-        // Taken out, words dropped, then put back in the order the op reads.
-        QWidget* glyphWidget = flow->itemAt(0) ? flow->itemAt(0)->widget() : nullptr;
-        while (QLayoutItem* item = flow->takeAt(0)) {
-            QWidget* w = item->widget();
-            if (w && w->objectName() == QLatin1String("reflexWord")) {
-                w->hide();
-                w->deleteLater();
-            }
-            delete item;
-        }
+        if (!value_) return;
 
         // A value for the server is nobody's: no "of whom".
         bool perMember = true;
         for (const SavedValueInfo& v : ctx_->saved)
             if (v.key == value_->currentData().toString()) perMember = v.perMember;
-        target_->setVisible(perMember && target_->count() > 0);
-
-        const auto put = [&](QWidget* w) {
-            flow->addWidget(w);
-            w->setVisible(w != target_ || (perMember && target_->count() > 0));
-        };
-        const auto say = [&](const char* key) { flow->addWidget(word(text(key), line_)); };
-        if (glyphWidget) flow->addWidget(glyphWidget);
-
-        if (!op_) {
-            say("step.addLine");
-            put(value_);
-            if (perMember) say("step.of");
-            put(target_);
-            return;
-        }
-
-        put(op_);
-        if (op_->currentData().toString() == QLatin1String("add")) {
-            put(amount_);
-            say("step.to");
-            put(value_);
-            if (perMember) say("step.of");
-            put(target_);
-        } else {
-            put(value_);
-            if (perMember) say("step.of");
-            put(target_);
-            say("step.to");
-            put(amount_);
-        }
+        FieldGrid::setFieldVisible(target_, perMember && target_->count() > 0);
     }
 
     void StepCard::buildBranches(const QJsonObject& step, QVBoxLayout* middle) {
