@@ -110,6 +110,9 @@ public:
     /** @brief Says something about the open channel after its name and a line, muted, as "When are you free? · asked by mira"; empty for none. */
     void setNote(const QString& note);
 
+    /** @brief A small chip after the name saying what kind of channel it is, as "ROLES"; empty for none. */
+    void setKindChip(const QString& chip);
+
     /**
      * @brief Shows a channel's slow mode and lock as chips before the buttons.
      *
@@ -157,6 +160,7 @@ private:
     QString name_;
     QString trail_;
     QString note_;
+    QString kindChip_;
     QStringList path_;
     /** @brief Where the way back is, as last painted. */
     QRect back_;

@@ -303,7 +303,7 @@ AuditLogSection::AuditLogSection(QAbstractItemModel* members, QWidget* parent)
     foot_->setProperty("first", true);
     foot_->hide();
 
-    for (const char* group : { "", "members", "roles", "channels", "invites", "messages", "settings", "expressions", "reflexes" })
+    for (const char* group : { "", "members", "roles", "picks", "channels", "invites", "messages", "settings", "expressions", "reflexes" })
         group_->addItem(QString(), QString::fromLatin1(group));
 
     retranslate();
@@ -633,10 +633,10 @@ void AuditLogSection::retranslate() {
     byHead_->setText(tr("label.auditColumnBy"));
     whatHead_->setText(tr("label.auditColumnWhat"));
 
-    const char* groups[] = { "label.auditAllActions", "label.auditGroupMembers", "label.auditGroupRoles",
+    const char* groups[] = { "label.auditAllActions", "label.auditGroupMembers", "label.auditGroupRoles", "label.auditGroupPicks",
                              "label.auditGroupChannels", "label.auditGroupInvites", "label.auditGroupMessages",
                              "label.auditGroupSettings", "label.auditGroupExpressions", "label.auditGroupReflexes" };
-    for (int i = 0; i < group_->count() && i < 9; ++i) group_->setItemText(i, tr(groups[i]));
+    for (int i = 0; i < group_->count() && i < 10; ++i) group_->setItemText(i, tr(groups[i]));
 
     if (actor_->count() >= 2) {
         actor_->setItemText(0, tr("label.auditAnyone"));
@@ -680,6 +680,12 @@ QString AuditLogSection::summary(const QJsonObject& entry) {
     if (action == QLatin1String("member.role_add") || action == QLatin1String("member.role_remove")) {
         const QString key = QStringLiteral("audit.") + action;
         return tr(key.toLatin1().constData()).arg(actor, target(entry), roleName(d["role"].toObject()));
+    }
+
+    // A member's own pick in a Roles channel: they are the one who did it, and the one it was done to.
+    if (action == QLatin1String("pick.add") || action == QLatin1String("pick.drop")) {
+        const QString key = QStringLiteral("audit.") + action;
+        return tr(key.toLatin1().constData()).arg(actor, roleName(d["role"].toObject()));
     }
 
     // Reflexes, by the name they had: changed by someone, or acting for whoever saved them last.
@@ -730,7 +736,7 @@ QString AuditLogSection::summary(const QJsonObject& entry) {
         "category.create", "category.rename", "category.delete",
         "channel.create", "channel.rename", "channel.delete", "channel.default", "channel.move", "channel.reorder",
         "channel.rules", "channel.forum", "channel.list", "channel.slowmode", "channel.lock", "channel.unlock", "channel.takeover",
-        "channel.voice_settings", "channel.room_create", "channel.room_update", "channel.room_delete",
+        "channel.roles_page", "channel.voice_settings", "channel.room_create", "channel.room_update", "channel.room_delete",
         "thread.rename", "thread.delete",
         "overwrite.set", "overwrite.clear", "overwrite.sync", "overwrite.detach",
         "invite.create", "invite.revoke", "invite.pause", "invite.resume",
@@ -763,6 +769,14 @@ QStringList AuditLogSection::detailLines(const QJsonObject& entry) {
         if (d["reason"].toString() == QLatin1String("idle")) lines << tr("audit.detail.quiet");
     }
 
+    // A Roles channel's page: how many groups and roles it has now, and how many came on and went off it.
+    if (action == QLatin1String("channel.roles_page")) {
+        lines << tr("audit.detail.rolesPage").arg(d["groups"].toInt()).arg(d["roles"].toInt());
+        if (const auto added = d["added"].toArray().size(); added > 0) lines << tr("audit.detail.rolesPageAdded").arg(added);
+        if (const auto removed = d["removed"].toArray().size(); removed > 0) lines << tr("audit.detail.rolesPageRemoved").arg(removed);
+        return lines;
+    }
+
     if (action == QLatin1String("category.rename") || action == QLatin1String("channel.rename")
         || action == QLatin1String("thread.rename")) {
         if (d.contains("from") && d.contains("to"))
@@ -776,6 +790,7 @@ QStringList AuditLogSection::detailLines(const QJsonObject& entry) {
         else if (type == QLatin1String("streaming")) lines << tr("audit.detail.channelType").arg(tr("audit.type.streaming"));
         else if (type == QLatin1String("announcements")) lines << tr("audit.detail.channelType").arg(tr("audit.type.announcements"));
         else if (type == QLatin1String("rules"))     lines << tr("audit.detail.channelType").arg(tr("audit.type.rules"));
+        else if (type == QLatin1String("roles"))     lines << tr("audit.detail.channelType").arg(tr("audit.type.roles"));
         else if (type == QLatin1String("forum"))     lines << tr("audit.detail.channelType").arg(tr("audit.type.forum"));
         else if (type == QLatin1String("docs"))      lines << tr("audit.detail.channelType").arg(tr("audit.type.docs"));
         else if (type == QLatin1String("list"))      lines << tr("audit.detail.channelType").arg(tr("audit.type.list"));
@@ -813,6 +828,7 @@ QStringList AuditLogSection::detailLines(const QJsonObject& entry) {
         if (d.contains("role")) lines << tr("audit.detail.role").arg(roleName(d["role"].toObject()));
         else if (d["member"].isObject()) lines << tr("audit.detail.member").arg(who(d["member"].toObject(), true));
         if (d["detached"].toBool()) lines << tr("audit.detail.detached");
+        if (d["pickDropped"].toBool()) lines << tr("audit.detail.noLongerPickable");
 
         const quint64 wasAllow = bits(d["allowBefore"]), wasDeny = bits(d["denyBefore"]);
         if (action == QLatin1String("overwrite.set")) {
@@ -841,6 +857,8 @@ QStringList AuditLogSection::detailLines(const QJsonObject& entry) {
         if (d.contains("hoist")) lines << tr(d["hoist"].toBool() ? "audit.detail.nowHoisted" : "audit.detail.noLongerHoisted");
         if (d.contains("mentionable"))
             lines << tr(d["mentionable"].toBool() ? "audit.detail.nowMentionable" : "audit.detail.noLongerMentionable");
+        if (d.contains("selfAssignable"))
+            lines << tr(d["selfAssignable"].toBool() ? "audit.detail.nowPickable" : "audit.detail.noLongerPickable");
     } else if (action == QLatin1String("member.recover")) {
         const QString by = d["by"].toString();
         if (by == QLatin1String("seed")) lines << tr("audit.detail.bySeed");

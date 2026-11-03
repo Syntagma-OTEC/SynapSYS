@@ -29,6 +29,7 @@
 #include "src/ui/components/elements/Scheduling/SchedulingView.h"
 #include "src/ui/components/elements/Forum/ForumView.h"
 #include "src/ui/components/elements/Rules/RulesView.h"
+#include "src/ui/components/elements/Roles/RolesView.h"
 #include "src/ui/components/views/DmConversationsView.h"
 #include "src/theme/WallpaperSurface.h"
 
@@ -92,6 +93,7 @@ void ChatPage::buildMiddle() {
 
     placeholder_ = new ChannelPlaceholder(this);
     rulesView_ = new RulesView(this);
+    rolesView_ = new RolesView(this);
     forumView_ = new ForumView(this);
     docsView_ = new DocsView(this);
     listView_ = new ListView(this);
@@ -105,6 +107,7 @@ void ChatPage::buildMiddle() {
     middlePages_->addWidget(messagesPage_);
     middlePages_->addWidget(placeholder_);
     middlePages_->addWidget(rulesView_);
+    middlePages_->addWidget(rolesView_);
     middlePages_->addWidget(forumView_);
     middlePages_->addWidget(docsView_);
     middlePages_->addWidget(listView_);
@@ -216,6 +219,7 @@ void ChatPage::showChannelView(synapsys::model::ChannelType type) {
     }
 
     if (type == ChannelType::Rules) { middlePages_->setCurrentWidget(rulesView_); return; }
+    if (type == ChannelType::Roles) { middlePages_->setCurrentWidget(rolesView_); return; }
     if (type == ChannelType::Docs) { middlePages_->setCurrentWidget(docsView_); return; }
     if (type == ChannelType::List) { middlePages_->setCurrentWidget(listView_); return; }
     if (type == ChannelType::Calendar) { middlePages_->setCurrentWidget(calendarView_); return; }

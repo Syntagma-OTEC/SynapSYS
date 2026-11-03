@@ -10,6 +10,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QPainter>
+#include <QTextLayout>
 #include <QPainterPath>
 #include <QPushButton>
 #include <QVBoxLayout>
@@ -53,6 +54,7 @@ namespace {
             case ChannelType::Calendar:  return CreateChannelDialog::tr("label.typeCalendar");
             case ChannelType::Scheduling: return CreateChannelDialog::tr("label.typeScheduling");
             case ChannelType::Rules:     return CreateChannelDialog::tr("label.typeRules");
+            case ChannelType::Roles:     return CreateChannelDialog::tr("label.typeRoles");
             default:                     return CreateChannelDialog::tr("label.typeText");
         }
     }
@@ -69,6 +71,7 @@ namespace {
             case ChannelType::Calendar:  return CreateChannelDialog::tr("label.typeCalendarDescription");
             case ChannelType::Scheduling: return CreateChannelDialog::tr("label.typeSchedulingDescription");
             case ChannelType::Rules:     return CreateChannelDialog::tr("label.typeRulesDescription");
+            case ChannelType::Roles:     return CreateChannelDialog::tr("label.typeRolesDescription");
             default:                     return CreateChannelDialog::tr("label.typeTextDescription");
         }
     }
@@ -125,10 +128,28 @@ namespace {
             const QFontMetrics tm(title);
             p.drawText(QRect(x, 10, w, tm.height()), Qt::AlignLeft | Qt::AlignVCenter, tm.elidedText(text(), Qt::ElideRight, w));
 
-            p.setFont(smallFont());
+            // The description in the lines there are room for; a longer one ends in an ellipsis, whole in the tooltip.
+            const QFont small = smallFont();
+            p.setFont(small);
             p.setPen(muted);
-            p.drawText(QRect(x, 10 + tm.height() + 2, w, height() - tm.height() - 14),
-                       Qt::AlignLeft | Qt::AlignTop | Qt::TextWordWrap, typeDescription(type_));
+            const QFontMetrics sm(small);
+            const int top = 10 + tm.height() + 2;
+            const int lines = std::max(1, (height() - top - 10) / sm.lineSpacing());
+            QTextLayout layout(typeDescription(type_), small);
+            layout.beginLayout();
+            QStringList shown;
+            for (QTextLine line = layout.createLine(); line.isValid(); line = layout.createLine()) {
+                line.setLineWidth(w);
+                const QString part = typeDescription(type_).mid(line.textStart());
+                if (shown.size() == lines - 1) {
+                    shown << sm.elidedText(part.simplified(), Qt::ElideRight, w);
+                    break;
+                }
+                shown << part.left(line.textLength()).trimmed();
+            }
+            layout.endLayout();
+            for (int i = 0; i < shown.size(); ++i)
+                p.drawText(QRect(x, top + i * sm.lineSpacing(), w, sm.lineSpacing()), Qt::AlignLeft | Qt::AlignVCenter, shown.at(i));
         }
 
         void enterEvent(QEnterEvent* e) override { QAbstractButton::enterEvent(e); update(); }

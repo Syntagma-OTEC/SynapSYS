@@ -15182,6 +15182,182 @@ private slots:
 
     // --- Phase 15a: channels reflexes make ---
 
+    // --- MAGIC_ROLEMENU_*: Roles channels, where members pick roles for themselves ---
+
+    void aRolesChannelHandsOutOnlyEverydayRolesWithinEachGroupsLimit() {
+        REQUIRE_SERVER();
+        using namespace synapsys::model;
+        if (ownerPass_.isEmpty()) QSKIP("owner case did not run");
+
+        ProtocolClient owner;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        owner.collect(300); owner.forget();
+
+        QJsonArray ops;
+        ops.append(QJsonObject{ {"type", "create_category"}, {"name", "Picks"}, {"client_id", "temp-pc"} });
+        ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "pick-your-roles"}, {"client_id", "temp-pr"}, {"category_id", "temp-pc"},
+                                {"channel_type", "roles"} });
+        ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "chat"}, {"client_id", "temp-pt"}, {"category_id", "temp-pc"} });
+        QVERIFY(channelBatch(owner, ops, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        const QJsonObject ids = f.payload.value("mappings").toObject();
+        const QString category = ids.value("temp-pc").toString(), page = ids.value("temp-pr").toString(), chat = ids.value("temp-pt").toString();
+
+        QStringList made;
+        struct Cleanup {
+            TestProtocol& test; ProtocolClient& owner; QString category; QStringList& roles;
+            ~Cleanup() {
+                owner.send(MAGIC_CHANNEL_UPDATE, { {"ops", QJsonArray{ QJsonObject{ {"type", "delete_category"}, {"id", category} } }} });
+                Frame done;
+                owner.await(MAGIC_CHANNEL_RESPONSE, &done);
+                test.dropRoles(owner, roles);
+            }
+        } cleanup{ *this, owner, category, made };
+
+        const auto role = [&](const QString& name, quint64 permissions) {
+            const QString id = makeRole(owner, name + QStringLiteral(" ") + QString::number(QDateTime::currentMSecsSinceEpoch() % 100000), permissions);
+            made << id;
+            return id;
+        };
+        const QString she = role(QStringLiteral("she"), 0), he = role(QStringLiteral("he"), 0);
+        const QString gaming = role(QStringLiteral("Gaming"), 0), music = role(QStringLiteral("Music"), 0), art = role(QStringLiteral("Art"), 0);
+        const QString mod = role(QStringLiteral("Helper"), KickMembers);
+        for (const QString& id : made) QVERIFY(!id.isEmpty());
+
+        const auto flag = [&](const QString& id, bool on) {
+            owner.forget();
+            owner.send(MAGIC_ROLE_MANAGE, { {"action", "update"}, {"roleId", id}, {"selfAssignable", on} });
+            Frame r;
+            if (!owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &r)) return QStringLiteral("NO_ANSWER");
+            owner.collect(200); owner.forget();
+            return r.status == 0 ? QString() : r.payload.value("error").toString();
+        };
+        const auto group = [](const QString& name, const QString& mode, const QStringList& roles, int max = 0) {
+            QJsonArray list;
+            for (const QString& id : roles) list.append(QJsonObject{ {"id", id}, {"about", "A line"} });
+            QJsonObject g{ {"name", name}, {"mode", mode}, {"roles", list} };
+            if (max > 0) g["max"] = max;
+            return g;
+        };
+        const auto save = [&](ProtocolClient& c, const QJsonArray& groups) {
+            c.forget();
+            c.send(MAGIC_ROLEMENU_SAVE, { {"channelId", page}, {"title", "Choose your colours"}, {"description", "Pick roles"}, {"groups", groups} });
+            Frame r;
+            if (!c.await(MAGIC_ROLEMENU_SAVE_RESPONSE, &r)) return QStringLiteral("NO_ANSWER");
+            return r.status == 0 ? QString() : r.payload.value("error").toString();
+        };
+        const auto pick = [&](ProtocolClient& c, const QString& id, bool on, const QString& where = QString()) {
+            c.forget();
+            c.send(MAGIC_ROLEMENU_PICK, { {"channelId", where.isEmpty() ? page : where}, {"roleId", id}, {"on", on} });
+            Frame r;
+            if (!c.await(MAGIC_ROLEMENU_PICK_RESPONSE, &r)) return QJsonObject{ {"error", "NO_ANSWER"} };
+            return r.payload;
+        };
+        const auto get = [&](ProtocolClient& c) {
+            c.forget();
+            c.send(MAGIC_ROLEMENU_GET, { {"channelId", page} });
+            Frame r;
+            c.await(MAGIC_ROLEMENU_GET_RESPONSE, &r);
+            return r.payload;
+        };
+
+        // Only a role that allows everyday things may be one members pick; a page names only those.
+        QCOMPARE(flag(mod, true), QStringLiteral("NOT_EVERYDAY"));
+        const QJsonArray groups{ group("Pronouns", "one", { she, he }), group("Interests", "upto", { gaming, music, art }, 2) };
+        QCOMPARE(save(owner, groups), QStringLiteral("NOT_SELF_ASSIGNABLE"));
+        for (const QString& id : { she, he, gaming, music, art }) QCOMPARE(flag(id, true), QString());
+        QCOMPARE(save(owner, QJsonArray{ group("Staff", "many", { mod }) }), QStringLiteral("NOT_SELF_ASSIGNABLE"));
+        QCOMPARE(save(owner, groups), QString());
+
+        // Not a page for a text channel.
+        owner.forget();
+        owner.send(MAGIC_ROLEMENU_SAVE, { {"channelId", chat}, {"description", ""}, {"groups", QJsonArray()} });
+        QVERIFY(owner.await(MAGIC_ROLEMENU_SAVE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("CHANNEL_NOT_FOUND"));
+
+        QString aName, aPass, aId, bName, bPass, bId;
+        QVERIFY(registerThrowaway(QStringLiteral("picka"), &aName, &aPass, &aId));
+        QVERIFY(registerThrowaway(QStringLiteral("pickb"), &bName, &bPass, &bId));
+        ProtocolClient a, b;
+        QVERIFY(loginAs(a, aName, aPass) && loginAs(b, bName, bPass));
+        a.collect(300); a.forget(); b.collect(300); b.forget();
+
+        // A member sees the page and may pick; edits are for Manage Channels and Manage Roles together.
+        QJsonObject seen = get(a);
+        QCOMPARE(seen.value("status").toString(), QStringLiteral("success"));
+        QVERIFY(seen.value("mayPick").toBool());
+        QVERIFY(!seen.value("canEdit").toBool());
+        QCOMPARE(seen.value("groups").toArray().size(), 2);
+        QCOMPARE(seen.value("title").toString(), QStringLiteral("Choose your colours"));
+        QCOMPARE(seen.value("counts").toObject().value(she).toInt(), 0);
+        QCOMPARE(save(a, groups), QStringLiteral("FORBIDDEN"));
+        QVERIFY(get(owner).value("canEdit").toBool());
+
+        // Pick one: the second replaces the first.
+        QJsonObject r = pick(a, she, true);
+        QCOMPARE(r.value("status").toString(), QStringLiteral("success"));
+        r = pick(a, he, true);
+        QCOMPARE(r.value("status").toString(), QStringLiteral("success"));
+        QCOMPARE(r.value("dropped").toArray(), (QJsonArray{ she }));
+        seen = get(a);
+        QCOMPARE(seen.value("counts").toObject().value(she).toInt(), 0);
+        QCOMPARE(seen.value("counts").toObject().value(he).toInt(), 1);
+
+        // Up to two: a third is refused until one goes.
+        QCOMPARE(pick(a, gaming, true).value("status").toString(), QStringLiteral("success"));
+        QCOMPARE(pick(a, music, true).value("status").toString(), QStringLiteral("success"));
+        QCOMPARE(pick(a, art, true).value("error").toString(), QStringLiteral("GROUP_FULL"));
+        QCOMPARE(pick(a, music, false).value("status").toString(), QStringLiteral("success"));
+        QCOMPARE(pick(a, art, true).value("status").toString(), QStringLiteral("success"));
+        QCOMPARE(pick(a, art, true).value("error").toString(), QStringLiteral("ALREADY_HELD"));
+        QCOMPARE(pick(a, music, false).value("error").toString(), QStringLiteral("NOT_HELD"));
+
+        // Nothing off the page, and not through another channel.
+        QCOMPARE(pick(a, mod, true).value("error").toString(), QStringLiteral("ROLE_NOT_FOUND"));
+        QCOMPARE(pick(a, gaming, true, chat).value("error").toString(), QStringLiteral("CHANNEL_NOT_FOUND"));
+
+        // Given more than everyday things in an overwrite, a role stops being one to pick, whatever the page says.
+        QVERIFY(channelBatch(owner, QJsonArray{ QJsonObject{ {"type", "set_permissions"}, {"id", chat}, {"kind", "channel"},
+                                                             {"roleId", music}, {"allow", QString::number(ManageMessages)}, {"deny", "0"} } }, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        QCOMPARE(pick(b, music, true).value("error").toString(), QStringLiteral("NOT_SELF_ASSIGNABLE"));
+        bool locked = false;
+        for (const QJsonValue& g : get(b).value("groups").toArray())
+            for (const QJsonValue& entry : g.toObject().value("roles").toArray())
+                if (entry.toObject().value("id").toString() == music) locked = entry.toObject().value("locked").toBool();
+        QVERIFY(locked);
+        QCOMPARE(flag(music, true), QStringLiteral("NOT_EVERYDAY"));
+
+        // Likewise given a stronger permission on the role itself: the flag goes, and the page can't be saved with it.
+        owner.forget();
+        owner.send(MAGIC_ROLE_MANAGE, { {"action", "update"}, {"roleId", gaming}, {"permissions", QString::number(MentionEveryone)} });
+        QVERIFY(owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+        QCOMPARE(pick(b, gaming, true).value("error").toString(), QStringLiteral("NOT_SELF_ASSIGNABLE"));
+        QCOMPARE(save(owner, groups), QStringLiteral("NOT_SELF_ASSIGNABLE"));
+
+        // A role a lock leaves its channel open to is not one to pick while the lock holds.
+        QVERIFY(channelBatch(owner, QJsonArray{ QJsonObject{ {"type", "set_lock"}, {"id", chat}, {"locked", true}, {"minutes", 10},
+                                                             {"exempt", QJsonArray{ she }} } }, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        QCOMPARE(pick(b, she, true).value("error").toString(), QStringLiteral("LOCK_EXEMPT"));
+        QVERIFY(channelBatch(owner, QJsonArray{ QJsonObject{ {"type", "set_lock"}, {"id", chat}, {"locked", false}, {"minutes", 0},
+                                                             {"exempt", QJsonArray()} } }, &f));
+        QCOMPARE(pick(b, she, true).value("status").toString(), QStringLiteral("success"));
+
+        // In the log under picks, and not in the whole log.
+        owner.forget();
+        QVERIFY(auditPage(owner, { {"group", "picks"} }, &f));
+        int picks = 0;
+        for (const QJsonValue& v : f.payload.value("entries").toArray())
+            if (v.toObject().value("actor").toObject().value("id").toString() == aId) ++picks;
+        QVERIFY2(picks >= 6, qPrintable(QString::number(picks)));
+        QVERIFY(auditPage(owner, QJsonObject{}, &f));
+        for (const QJsonValue& v : f.payload.value("entries").toArray())
+            QVERIFY(!v.toObject().value("action").toString().startsWith(QLatin1String("pick.")));
+    }
+
     void reflexesMakeChannelsOnlyWhenTheOwnerSaysSoAndCloseOnlyTheirOwn() {
         REQUIRE_SERVER();
         using namespace synapsys::model;

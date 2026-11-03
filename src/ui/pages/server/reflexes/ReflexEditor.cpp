@@ -370,6 +370,8 @@ QWidget* ReflexEditor::buildWhen() {
     trigger_->addItem(rx::text("trigger.memberLeaves"), QStringLiteral("member_leave"));
     trigger_->addItem(rx::text("trigger.roleGiven"), QStringLiteral("role_given"));
     trigger_->addItem(rx::text("trigger.roleTaken"), QStringLiteral("role_taken"));
+    trigger_->addItem(rx::text("trigger.rolePicked"), QStringLiteral("role_picked"));
+    trigger_->addItem(rx::text("trigger.roleDropped"), QStringLiteral("role_dropped"));
     trigger_->addItem(rx::text("trigger.command"), QStringLiteral("command"));
     trigger_->addItem(rx::text("trigger.action"), QStringLiteral("action"));
     trigger_->addItem(rx::text("trigger.schedule"), QStringLiteral("schedule"));
@@ -384,6 +386,14 @@ QWidget* ReflexEditor::buildWhen() {
 
     triggerRole_ = rx::picker(card);
     top->addField(rx::text("field.role"), triggerRole_);
+
+    // A pick: in which Roles channels, or in any.
+    pickIn_ = new rx::RoleSelect([this] { return ctx_.rolesPages; },
+                                 [this](quint64 id) { return ctx_.names.channel ? ctx_.names.channel(id) : QString(); }, card);
+    pickIn_->setNothingToPickText(rx::text("label.noRolesChannels"));
+    pickIn_->setEmptyText(rx::text("label.everyRolesChannel"));
+    top->addField(rx::text("field.inRolesChannels"), pickIn_);
+    connect(pickIn_, &rx::RoleSelect::changed, this, &ReflexEditor::edited);
 
     cooldown_ = rx::picker(card);
     cooldown_->addItem(rx::text("cooldown.none"), QStringLiteral("none"));
@@ -1145,10 +1155,11 @@ void ReflexEditor::refreshLists() {
 }
 
 void ReflexEditor::setOtherChannels(const QVector<QPair<QString, quint64>>& calendars, const QVector<QPair<QString, quint64>>& lists,
-                                    const QVector<QPair<QString, quint64>>& forums) {
+                                    const QVector<QPair<QString, quint64>>& forums, const QVector<QPair<QString, quint64>>& rolesPages) {
     ctx_.calendars = calendars;
     ctx_.lists = lists;
     ctx_.forums = forums;
+    ctx_.rolesPages = rolesPages;
 }
 
 void ReflexEditor::openReflex(const QString& id, const QJsonObject& definition, const QJsonObject& summary) {
@@ -1268,6 +1279,7 @@ void ReflexEditor::load(const QJsonObject& definition, bool enabled, const QStri
     const bool listening = kind == QLatin1String("message") || kind == QLatin1String("reaction") || rx::countsMessages(kind);
     listenIn_->setIds(listening ? where : QVector<quint64>());
     soonIn_->setIds(kind == QLatin1String("event_soon") ? where : QVector<quint64>());
+    pickIn_->setIds(rx::isPick(kind) ? where : QVector<quint64>());
 
     // The events it names are looked up by id, for their names; those already known are not asked after again.
     QVector<quint64> picked;
@@ -1324,7 +1336,10 @@ void ReflexEditor::refreshWhen() {
     const bool schedule = kind == QLatin1String("schedule");
     const bool soon = kind == QLatin1String("event_soon");
     const bool listens = kind == QLatin1String("message") || kind == QLatin1String("reaction") || rx::countsMessages(kind);
-    rx::FieldGrid::setFieldVisible(triggerRole_, kind == QLatin1String("role_given") || kind == QLatin1String("role_taken"));
+    rx::FieldGrid::setFieldVisible(triggerRole_, kind == QLatin1String("role_given") || kind == QLatin1String("role_taken") || rx::isPick(kind));
+    rx::FieldGrid::setFieldVisible(pickIn_, rx::isPick(kind));
+    // A pick may listen for any role; a role given or taken names one.
+    triggerRole_->setItemText(0, rx::isPick(kind) ? rx::text("label.anyRole") : rx::text("placeholder.chooseRole"));
     rx::FieldGrid::setFieldVisible(cooldown_, !used && !schedule && !soon);
     rx::FieldGrid::setFieldVisible(cooldownLength_, !used && !schedule && !soon && cooldown_->currentData().toString() != QLatin1String("none"));
     scheduleBox_->setVisible(schedule);
@@ -1585,6 +1600,12 @@ QJsonObject ReflexEditor::definition() const {
         if (every == QLatin1String("once")) trigger["date"] = date_->date().toString(Qt::ISODate);
     } else {
         if (kind == QLatin1String("role_given") || kind == QLatin1String("role_taken")) trigger["role"] = triggerRole_->currentData().toString();
+        if (rx::isPick(kind)) {
+            if (!triggerRole_->currentData().toString().isEmpty()) trigger["role"] = triggerRole_->currentData().toString();
+            QJsonArray in;
+            for (quint64 id : pickIn_->ids()) in.append(QString::number(id));
+            if (!in.isEmpty()) trigger["channels"] = in;
+        }
 
         if (kind == QLatin1String("message") || kind == QLatin1String("reaction") || rx::countsMessages(kind)) {
             QJsonArray in;

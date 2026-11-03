@@ -82,6 +82,7 @@ namespace {
             case ChannelType::Calendar:      key = "label.typeCalendar";      break;
             case ChannelType::Scheduling:    key = "label.typeScheduling";    break;
             case ChannelType::Rules:         key = "label.typeRules";         break;
+            case ChannelType::Roles:         key = "label.typeRoles";         break;
             case ChannelType::Voice:         key = "label.typeVoice";         break;
             case ChannelType::Streaming:     key = "label.typeStreaming";     break;
             case ChannelType::Text:          break;

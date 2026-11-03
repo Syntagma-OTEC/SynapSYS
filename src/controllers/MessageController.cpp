@@ -391,6 +391,20 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
         {"RULES_CHANGED",      "messageBox.rulesChanged.error"},
         {"RULES_EXISTS",       "messageBox.rulesExists.error"},
         {"NO_RULES",           "messageBox.noRules.error"},
+        {"NOT_SELF_ASSIGNABLE","messageBox.notSelfAssignable.error"},
+        {"NOT_EVERYDAY",       "messageBox.notEveryday.error"},
+        {"GROUP_FULL",         "messageBox.groupFull.error"},
+        {"LOCK_EXEMPT",        "messageBox.lockExempt.error"},
+        {"ALREADY_HELD",       "messageBox.alreadyHeld.error"},
+        {"NOT_HELD",           "messageBox.notHeld.error"},
+        {"ROLE_TWICE",         "messageBox.roleTwice.error"},
+        {"TOO_MANY_GROUPS",    "messageBox.tooManyGroups.error"},
+        {"TOO_MANY_PAGE_ROLES","messageBox.tooManyPageRoles.error"},
+        {"INVALID_GROUP_NAME", "messageBox.invalidGroupName.error"},
+        {"INVALID_MODE",       "messageBox.invalidMode.error"},
+        {"DESCRIPTION_TOO_LONG","messageBox.descriptionTooLong.error"},
+        {"TITLE_TOO_LONG",     "messageBox.titleTooLong.error"},
+        {"ABOUT_TOO_LONG",     "messageBox.aboutTooLong.error"},
         {"TAGS_REQUIRED",      "messageBox.tagsRequired.error"},
         {"TAG_UNKNOWN",        "messageBox.tagUnknown.error"},
         {"POST_NOT_FOUND",     "messageBox.postNotFound.error"},
@@ -1425,6 +1439,24 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
 
     case MAGIC_RULES_UPDATE:
         emit rulesStateReceived(obj);
+        break;
+
+    case MAGIC_ROLEMENU_GET_RESPONSE:
+        emit rolesPageReceived(isSuccessStatus(obj), obj);
+        break;
+
+    case MAGIC_ROLEMENU_SAVE_RESPONSE:
+        emit rolesPageSaved(isSuccessStatus(obj), isSuccessStatus(obj) ? QString()
+                            : getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
+        break;
+
+    case MAGIC_ROLEMENU_PICK_RESPONSE:
+        emit rolePicked(isSuccessStatus(obj), obj, isSuccessStatus(obj) ? QString()
+                        : getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
+        break;
+
+    case MAGIC_ROLEMENU_UPDATE:
+        emit rolesPageChanged(obj);
         break;
 
     case MAGIC_POST_ARCHIVE_RESPONSE:

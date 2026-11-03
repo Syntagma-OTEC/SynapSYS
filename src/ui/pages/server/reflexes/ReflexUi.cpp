@@ -107,7 +107,7 @@ namespace synapsys::ui::reflexes {
 
     Glyph triggerGlyph(const QString& kind) {
         if (kind == QLatin1String("member_leave")) return Glyph::Leave;
-        if (kind == QLatin1String("role_given") || kind == QLatin1String("role_taken")) return Glyph::Role;
+        if (kind == QLatin1String("role_given") || kind == QLatin1String("role_taken") || isPick(kind)) return Glyph::Role;
         if (kind == QLatin1String("command")) return Glyph::Command;
         if (kind == QLatin1String("message_action")) return Glyph::Flag;
         if (kind == QLatin1String("member_action")) return Glyph::Person;
@@ -158,6 +158,10 @@ namespace synapsys::ui::reflexes {
         if (kind == QLatin1String("member_leave"))        when = text("summary.whenLeaves");
         else if (kind == QLatin1String("role_given"))     when = text("summary.whenGiven").arg(names.role ? names.role(role) : QString());
         else if (kind == QLatin1String("role_taken"))     when = text("summary.whenTaken").arg(names.role ? names.role(role) : QString());
+        else if (isPick(kind)) {
+            const QString which = role && names.role ? names.role(role) : text("label.anyRole");
+            when = text(kind == QLatin1String("role_picked") ? "summary.whenPicked" : "summary.whenDropped").arg(which);
+        }
         else if (kind == QLatin1String("command"))        when = text("summary.whenCommand").arg(trigger.value("name").toString());
         else if (kind == QLatin1String("message_action")) when = text("summary.whenMessageAction").arg(trigger.value("label").toString());
         else if (kind == QLatin1String("member_action"))  when = text("summary.whenMemberAction").arg(trigger.value("label").toString());
@@ -437,6 +441,10 @@ namespace synapsys::ui::reflexes {
                 { QStringLiteral("new.channel"), text("value.newChannel"), text("example.channel") },
                 { QStringLiteral("new.name"), text("value.newChannelName"), text("example.channelName") } } });
 
+        // The role picked or dropped.
+        if (isPick(triggerKind))
+            groups.append({ text("values.role"), { { QStringLiteral("role.name"), text("value.roleName"), text("example.roleName") } } });
+
         // A calendar event about to start.
         if (triggerKind == QLatin1String("event_soon"))
             groups.append({ text("values.event"), {
@@ -661,6 +669,11 @@ namespace synapsys::ui::reflexes {
                 return text("test.given").arg(who, names.role ? names.role(args.value("role").toString().toULongLong()) : QString());
             if (what == QLatin1String("role_taken"))
                 return text("test.taken").arg(who, names.role ? names.role(args.value("role").toString().toULongLong()) : QString());
+            if (isPick(what)) {
+                const quint64 role = args.value("role").toString().toULongLong();
+                const QString which = role && names.role ? names.role(role) : text("label.anyRole");
+                return text(what == QLatin1String("role_picked") ? "test.picked" : "test.dropped").arg(who, which);
+            }
             if (what == QLatin1String("schedule")) return text("test.schedule");
             if (what == QLatin1String("message") || what == QLatin1String("flood") || what == QLatin1String("mentions")
                 || what == QLatin1String("new_links"))

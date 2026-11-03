@@ -2370,6 +2370,62 @@ You will be shown the new codes once. Continue?</translation>
             <source>messageBox.reflexChannel.error</source>
             <translation>A reflex made this channel and sets its permissions. Take it over first.</translation>
         </message>
+        <message>
+            <source>messageBox.notSelfAssignable.error</source>
+            <translation>Members can&apos;t pick that role: it isn&apos;t flagged for it, or it allows more than everyday things.</translation>
+        </message>
+        <message>
+            <source>messageBox.notEveryday.error</source>
+            <translation>Only a role with everyday permissions (view, send, attach, connect, speak, share), here and in every channel, can be one members pick.</translation>
+        </message>
+        <message>
+            <source>messageBox.groupFull.error</source>
+            <translation>That group is full. Drop one of its roles first.</translation>
+        </message>
+        <message>
+            <source>messageBox.lockExempt.error</source>
+            <translation>A channel lock is open to that role, so it can&apos;t be picked while the lock holds.</translation>
+        </message>
+        <message>
+            <source>messageBox.alreadyHeld.error</source>
+            <translation>You already have that role.</translation>
+        </message>
+        <message>
+            <source>messageBox.notHeld.error</source>
+            <translation>You don&apos;t have that role.</translation>
+        </message>
+        <message>
+            <source>messageBox.roleTwice.error</source>
+            <translation>A role can be in only one group of the page.</translation>
+        </message>
+        <message>
+            <source>messageBox.tooManyGroups.error</source>
+            <translation>A page can have 20 groups at most.</translation>
+        </message>
+        <message>
+            <source>messageBox.tooManyPageRoles.error</source>
+            <translation>A page can hold 100 roles at most.</translation>
+        </message>
+        <message>
+            <source>messageBox.invalidGroupName.error</source>
+            <translation>Every group needs a name of up to 64 characters.</translation>
+        </message>
+        <message>
+            <source>messageBox.invalidMode.error</source>
+            <translation>Up to how many must be between 2 and 100.</translation>
+        </message>
+        <message>
+            <source>messageBox.descriptionTooLong.error</source>
+            <translation>The description can be 300 characters at most.</translation>
+        </message>
+        <message>
+            <source>messageBox.aboutTooLong.error</source>
+            <translation>A role&apos;s line can be 100 characters at most.</translation>
+        </message>
+        <message>
+            <source>messageBox.titleTooLong.error</source>
+            <translation>The title can be 64 characters at most.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -4321,6 +4377,18 @@ Open it in your mail app?</translation>
             <source>label.callPermissionsNote</source>
             <translation>joining, talking and showing in calls; channels can override it</translation>
         </message>
+        <message>
+            <source>label.rolePickable</source>
+            <translation>Members can pick this role</translation>
+        </message>
+        <message>
+            <source>label.rolePickableHint</source>
+            <translation>In a Roles channel. Only roles with everyday permissions qualify.</translation>
+        </message>
+        <message>
+            <source>label.rolePickableWhyNot</source>
+            <translation>Can&apos;t be self-assignable: it holds %1. Only roles with everyday permissions (view, send, attach, connect, speak, share) qualify.</translation>
+        </message>
     </context>
     <context>
         <name>InvitesSection</name>
@@ -5854,6 +5922,46 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
             <source>audit.detail.quiet</source>
             <translation>It had been quiet too long</translation>
         </message>
+        <message>
+            <source>label.auditGroupPicks</source>
+            <translation>Picked roles</translation>
+        </message>
+        <message>
+            <source>audit.pick.add</source>
+            <translation>%1 picked %2</translation>
+        </message>
+        <message>
+            <source>audit.pick.drop</source>
+            <translation>%1 dropped %2</translation>
+        </message>
+        <message>
+            <source>audit.channel.roles_page</source>
+            <translation>%1 changed the roles page in %2</translation>
+        </message>
+        <message>
+            <source>audit.type.roles</source>
+            <translation>Roles</translation>
+        </message>
+        <message>
+            <source>audit.detail.nowPickable</source>
+            <translation>Members can now pick it</translation>
+        </message>
+        <message>
+            <source>audit.detail.noLongerPickable</source>
+            <translation>Members can no longer pick it</translation>
+        </message>
+        <message>
+            <source>audit.detail.rolesPage</source>
+            <translation>%1 groups, %2 roles</translation>
+        </message>
+        <message>
+            <source>audit.detail.rolesPageAdded</source>
+            <translation>%1 added</translation>
+        </message>
+        <message>
+            <source>audit.detail.rolesPageRemoved</source>
+            <translation>%1 taken off</translation>
+        </message>
     </context>
     <context>
         <name>OwnerWelcomePage</name>
@@ -6581,6 +6689,14 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>label.typeSchedulingDescription</source>
             <translation>Find a time that suits everyone</translation>
+        </message>
+        <message>
+            <source>label.typeRoles</source>
+            <translation>Roles</translation>
+        </message>
+        <message>
+            <source>label.typeRolesDescription</source>
+            <translation>Members pick roles for themselves</translation>
         </message>
     </context>
     <context>
@@ -8601,6 +8717,10 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>tooltip.videoCall</source>
             <translation>Video call</translation>
+        </message>
+        <message>
+            <source>label.rolesChip</source>
+            <translation>ROLES</translation>
         </message>
     </context>
     <context>
@@ -14846,6 +14966,62 @@ Top 5:
             <source>protect.fieldJoins</source>
             <translation>Joins</translation>
         </message>
+        <message>
+            <source>trigger.rolePicked</source>
+            <translation>A member picks</translation>
+        </message>
+        <message>
+            <source>trigger.roleDropped</source>
+            <translation>A member drops</translation>
+        </message>
+        <message>
+            <source>field.inRolesChannels</source>
+            <translation>In Roles channels</translation>
+        </message>
+        <message>
+            <source>label.noRolesChannels</source>
+            <translation>No Roles channels yet</translation>
+        </message>
+        <message>
+            <source>label.everyRolesChannel</source>
+            <translation>Every Roles channel</translation>
+        </message>
+        <message>
+            <source>label.anyRole</source>
+            <translation>Any role</translation>
+        </message>
+        <message>
+            <source>summary.whenPicked</source>
+            <translation>When someone picks %1</translation>
+        </message>
+        <message>
+            <source>summary.whenDropped</source>
+            <translation>When someone drops %1</translation>
+        </message>
+        <message>
+            <source>test.picked</source>
+            <translation>%1 picks %2</translation>
+        </message>
+        <message>
+            <source>test.dropped</source>
+            <translation>%1 drops %2</translation>
+        </message>
+        <message>
+            <source>values.role</source>
+            <translation>THE ROLE</translation>
+        </message>
+        <message>
+            <source>value.roleName</source>
+            <translation>Role · name</translation>
+        </message>
+        <message>
+            <source>who.role_picked</source>
+            <translation>%1 picked a role</translation>
+        </message>
+        <message>
+            <source>who.role_dropped</source>
+            <translation>%1 dropped a role</translation>
+        </message>
     </context>
     <context>
         <name>CommandPopup</name>
@@ -17611,6 +17787,175 @@ Reached at %2</translation>
         <message>
             <source>notice.noChain</source>
             <translation>That can’t be done from here.</translation>
+        </message>
+    </context>
+    <context>
+        <name>RolesView</name>
+        <message>
+            <source>label.rolesTitle</source>
+            <translation>Pick your roles</translation>
+        </message>
+        <message>
+            <source>label.rolesAgreeFirst</source>
+            <translation>Agree to the server&apos;s rules to pick roles here.</translation>
+        </message>
+        <message>
+            <source>label.rolesTimedOut</source>
+            <translation>You can&apos;t change your roles while you&apos;re timed out.</translation>
+        </message>
+        <message>
+            <source>label.rolesLoading</source>
+            <translation>Loading…</translation>
+        </message>
+        <message>
+            <source>label.rolesEmpty</source>
+            <translation>Nothing to pick here yet.</translation>
+        </message>
+        <message>
+            <source>label.rolesEmptyEditor</source>
+            <translation>No groups yet. Add some with Edit channel.</translation>
+        </message>
+        <message>
+            <source>label.rolesModeOne</source>
+            <translation>PICK ONE</translation>
+        </message>
+        <message>
+            <source>label.rolesModeMany</source>
+            <translation>PICK MANY</translation>
+        </message>
+        <message>
+            <source>label.rolesModeUpTo</source>
+            <translation>PICK UP TO %1</translation>
+        </message>
+        <message>
+            <source>label.rolesChosen</source>
+            <translation>%1 chosen</translation>
+        </message>
+        <message>
+            <source>label.rolesChosenOf</source>
+            <translation>%1 of %2 chosen</translation>
+        </message>
+        <message>
+            <source>label.rolesTileOneMember</source>
+            <translation>1 member</translation>
+        </message>
+        <message>
+            <source>label.rolesTileMembers</source>
+            <translation>%1 members</translation>
+        </message>
+        <message>
+            <source>label.rolesTileLocked</source>
+            <translation>Can&apos;t be picked now</translation>
+        </message>
+    </context>
+    <context>
+        <name>RolesEditorDialog</name>
+        <message>
+            <source>dialog.rolesEditor.title</source>
+            <translation>Edit roles channel</translation>
+        </message>
+        <message>
+            <source>label.rolesEditorSub</source>
+            <translation>Groups of roles members can pick for themselves. Needs Manage Channels and Manage Roles.</translation>
+        </message>
+        <message>
+            <source>label.description</source>
+            <translation>Description</translation>
+        </message>
+        <message>
+            <source>placeholder.description</source>
+            <translation>What members read above the groups</translation>
+        </message>
+        <message>
+            <source>label.groupsCount</source>
+            <translation>Groups · %1 of %2</translation>
+        </message>
+        <message>
+            <source>button.addGroup</source>
+            <translation>Add a group</translation>
+        </message>
+        <message>
+            <source>label.onlyPickable</source>
+            <translation>The Add a role list only shows roles flagged self-assignable.</translation>
+        </message>
+        <message>
+            <source>button.save</source>
+            <translation>Save</translation>
+        </message>
+        <message>
+            <source>tooltip.dragGroup</source>
+            <translation>Drag to reorder</translation>
+        </message>
+        <message>
+            <source>tooltip.removeGroup</source>
+            <translation>Remove group</translation>
+        </message>
+        <message>
+            <source>placeholder.groupName</source>
+            <translation>Group name</translation>
+        </message>
+        <message>
+            <source>label.upToHowMany</source>
+            <translation>Up to how many</translation>
+        </message>
+        <message>
+            <source>label.modeOne</source>
+            <translation>Pick one</translation>
+        </message>
+        <message>
+            <source>label.modeMany</source>
+            <translation>Pick many</translation>
+        </message>
+        <message>
+            <source>label.modeUpTo</source>
+            <translation>Up to</translation>
+        </message>
+        <message>
+            <source>button.addRole</source>
+            <translation>+ Add a role</translation>
+        </message>
+        <message>
+            <source>label.roleGone</source>
+            <translation>Deleted role</translation>
+        </message>
+        <message>
+            <source>tooltip.removeFromGroup</source>
+            <translation>Remove from the group</translation>
+        </message>
+        <message>
+            <source>tooltip.addLine</source>
+            <translation>Click to add a line under its name</translation>
+        </message>
+        <message>
+            <source>label.noRolesToAdd</source>
+            <translation>No more roles members can pick</translation>
+        </message>
+        <message>
+            <source>label.aboutLine</source>
+            <translation>Line under its name</translation>
+        </message>
+        <message>
+            <source>placeholder.aboutLine</source>
+            <translation>Shown on its tile</translation>
+        </message>
+        <message>
+            <source>label.pageTitle</source>
+            <translation>Title</translation>
+        </message>
+    </context>
+    <context>
+        <name>RolesChannelController</name>
+        <message>
+            <source>button.editChannel</source>
+            <translation>Edit channel</translation>
+        </message>
+        <message>
+            <source>messageBox.rolesFailed.title</source>
+            <translation>Couldn&apos;t save the page</translation>
+        </message>
+        <message>
+            <source>messageBox.pickFailed.title</source>
+            <translation>Couldn&apos;t change your roles</translation>
         </message>
     </context>
 </TS>

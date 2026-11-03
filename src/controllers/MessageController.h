@@ -440,6 +440,18 @@ namespace synapsys::controller {
         /** @brief Agreeing to the rules was answered; @p error says why not, translated. */
         void rulesAgreed(bool ok, int version, const QString& error);
 
+        /** @brief A Roles channel's page, as MAGIC_ROLEMENU_GET_RESPONSE has it; not @p ok when it can't be read. */
+        void rolesPageReceived(bool ok, const QJsonObject& page);
+
+        /** @brief A save of a Roles channel's page was answered; @p error says why not, translated. */
+        void rolesPageSaved(bool ok, const QString& error);
+
+        /** @brief A pick or a drop was answered: {channelId, roleId, on, dropped}; @p error says why not, translated. */
+        void rolePicked(bool ok, const QJsonObject& answer, const QString& error);
+
+        /** @brief A Roles channel's page changed: {channelId, counts?}; without counts, ask for it again. */
+        void rolesPageChanged(const QJsonObject& change);
+
         /**
          * @brief An announcements channel's posts per month, and who may post there.
          * @param months [{month, count, firstId}], the newest first.

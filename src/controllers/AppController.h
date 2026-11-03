@@ -60,6 +60,7 @@
 #include "src/controllers/ReflexController.h"
 #include "src/controllers/ReflexChatController.h"
 #include "src/controllers/RulesController.h"
+#include "src/controllers/RolesChannelController.h"
 #include "src/network/AttachmentTransfer.h"
 #include "src/network/GifService.h"
 
@@ -299,6 +300,7 @@ private:
     CalendarController*     calendarController_     = nullptr;
     SchedulingController*   schedulingController_   = nullptr;
     RulesController*        rulesController_        = nullptr;
+    RolesChannelController* rolesChannelController_ = nullptr;
 
     /** @brief Server templates, imported from Server Settings by the owner. */
     TemplateImportController* templateImportController_ = nullptr;

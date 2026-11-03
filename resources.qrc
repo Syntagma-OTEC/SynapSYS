@@ -38,6 +38,7 @@
         <file>assets/icons/channel-types/list.svg</file>
         <file>assets/icons/channel-types/media.svg</file>
         <file>assets/icons/channel-types/rules.svg</file>
+        <file>assets/icons/channel-types/roles.svg</file>
         <file>assets/icons/channel-types/scheduling.svg</file>
         <file>assets/icons/channel-types/streaming.svg</file>
         <file>assets/icons/channel-types/text.svg</file>
@@ -51,6 +52,7 @@
         <file>assets/icons/copy.svg</file>
         <file>assets/icons/database.svg</file>
         <file>assets/icons/del.svg</file>
+        <file>assets/icons/drag.svg</file>
         <file>assets/icons/dice.svg</file>
         <file>assets/icons/dm.svg</file>
         <file>assets/icons/docs-tools/attach.svg</file>

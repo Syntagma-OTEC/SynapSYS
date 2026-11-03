@@ -1,7 +1,10 @@
 #include "ElidedLabel.h"
 
+#include <QFontMetricsF>
 #include <QPainter>
 #include <QStyle>
+
+#include <cmath>
 
 void ElidedLabel::setFullText(const QString& text) {
     full_ = text;
@@ -11,8 +14,10 @@ void ElidedLabel::setFullText(const QString& text) {
 }
 
 QSize ElidedLabel::sizeHint() const {
+    // Rounded up from the text's true width: rounded down, the paint cuts what was given exactly its room.
     const QMargins m = contentsMargins();
-    return QSize(fontMetrics().horizontalAdvance(full_) + m.left() + m.right(), QLabel::sizeHint().height());
+    const int text = static_cast<int>(std::ceil(QFontMetricsF(font()).horizontalAdvance(full_)));
+    return QSize(text + 1 + m.left() + m.right(), QLabel::sizeHint().height());
 }
 
 QSize ElidedLabel::minimumSizeHint() const {

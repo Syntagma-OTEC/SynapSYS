@@ -356,12 +356,20 @@ void ChannelBar::setChannel(synapsys::model::ChannelType type, const QString& na
 
     trail_.clear();
     note_.clear();
+    // A Roles channel says what it is beside its name: it has no messages to show it.
+    kindChip_ = type == synapsys::model::ChannelType::Roles ? tr("label.rolesChip") : QString();
     path_.clear();
     pathBoxes_.clear();
 
     setTabs({}, -1);
     setNavigator(QString());
     setToolTip(synapsys::ui::plainToolTip(name_));
+    update();
+}
+
+void ChannelBar::setKindChip(const QString& chip) {
+    if (chip == kindChip_) return;
+    kindChip_ = chip;
     update();
 }
 
@@ -610,9 +618,33 @@ void ChannelBar::paintEvent(QPaintEvent* event) {
     const int width = std::max(0, right - x);
     const bool navigated = navigator_->isVisible();
     const bool noted = !note_.isEmpty() && !navigated && path_.isEmpty() && shows_ == Shows::Channel;
+
+    // The kind's chip after the name, when it has room beside it; the name gives way first.
+    QFont chipFont = font();
+    chipFont.setPixelSize(10);
+    chipFont.setWeight(QFont::DemiBold);
+    chipFont.setLetterSpacing(QFont::PercentageSpacing, 104);
+    const QFontMetrics cm(chipFont);
+    const bool chipped = !kindChip_.isEmpty() && !navigated && !noted && path_.isEmpty() && shows_ == Shows::Channel;
+    const int chipWidth = chipped ? cm.horizontalAdvance(kindChip_) + 12 : 0;
+    const int nameRoom = chipped ? std::max(0, width - chipWidth - 10) : width;
+
     const QString name = compact_ && navigated ? QString()
-                       : fm.elidedText(name_, Qt::ElideRight, path_.isEmpty() && !navigated && !noted ? width : std::min(width, kNavigatedName));
+                       : fm.elidedText(name_, Qt::ElideRight, path_.isEmpty() && !navigated && !noted ? nameRoom : std::min(width, kNavigatedName));
     p.drawText(QRect(x, 0, width, height()), Qt::AlignLeft | Qt::AlignVCenter, name);
+
+    if (chipped && nameRoom > 0) {
+        const QRectF chip(x + fm.horizontalAdvance(name) + 10, (height() - 18) / 2.0, chipWidth, 18);
+        QColor edge = muted;
+        edge.setAlpha(90);
+        p.setPen(QPen(edge, 1));
+        p.setBrush(Qt::NoBrush);
+        p.drawRoundedRect(chip.adjusted(0.5, 0.5, -0.5, -0.5), 4, 4);
+        p.setFont(chipFont);
+        p.setPen(muted);
+        p.drawText(chip, Qt::AlignCenter, kindChip_);
+        p.setFont(nameFont);
+    }
 
     // A line between the name and the navigator or the note.
     if (navigated || noted) {

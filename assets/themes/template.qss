@@ -2819,6 +2819,110 @@ QLabel#rulesIntro {
     background: transparent;
 }
 
+/* A Roles channel: its groups of roles on a panel, each role a tile drawn by itself. */
+QWidget#rolesView,
+QWidget#rolesPage,
+QWidget#rolesGroup,
+QWidget#rolesEditPills,
+QLabel#rolesEditHandle {
+    background: transparent;
+    border: none;
+}
+
+QScrollArea#rolesScroll {
+    background-color: @bg-panel@;
+    border: 1px solid @border@;
+    border-radius: 10px;
+}
+
+QLabel#rolesTitle {
+    color: @text-bright@;
+    font-size: 20px;
+    font-weight: 600;
+    background: transparent;
+}
+
+QLabel#rolesIntro,
+QLabel#rolesEmpty {
+    color: @text-muted@;
+    font-size: 13px;
+    background: transparent;
+}
+
+QLabel#rolesGroupName {
+    color: @text-muted@;
+    font-size: 12px;
+    font-weight: 600;
+    background: transparent;
+}
+
+QLabel#rolesModeChip {
+    background-color: @hover-surface@;
+    color: @text-primary@;
+    border: 1px solid @border-hover@;
+    border-radius: 10px;
+    padding: 0px 8px;
+    min-height: 18px;
+    max-height: 18px;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+QLabel#rolesGroupStatus {
+    color: @text-muted@;
+    font-size: 12px;
+    background: transparent;
+}
+
+QLabel#rolesNote {
+    background-color: @warning-surface@;
+    color: @warning-text@;
+    border: 1px solid @warning-border@;
+    border-radius: 8px;
+    padding: 8px 10px;
+}
+
+/* Its editor: a group to a card, its roles as chips, the way to add one dashed. */
+QFrame#rolesEditGroup {
+    background-color: @bg-elevated@;
+    border: 1px solid @border@;
+    border-radius: 10px;
+}
+
+QPushButton#rolesAddRole {
+    background: transparent;
+    color: @text-primary@;
+    border: 1px dashed @border-hover@;
+    border-radius: 13px;
+    min-height: 24px;
+    max-height: 24px;
+    padding: 0px 10px;
+    font-size: 12px;
+}
+
+QPushButton#rolesAddRole:hover {
+    border-color: @text-muted@;
+}
+
+QPushButton#rolesAddRole:disabled {
+    color: @text-disabled@;
+}
+
+/* Why a role can't be one members pick, under its switch. */
+QFrame#settingsCard QLabel#rolePickableWhy {
+    margin: 0px 16px 12px 16px;
+    font-size: 12px;
+    background-color: @chip-danger-surface@;
+    color: @chip-danger-text@;
+    border: 1px solid @danger-border@;
+    border-radius: 7px;
+    padding: 8px 10px;
+}
+
+QWidget#rolesAboutEditor {
+    background-color: @bg-elevated@;
+}
+
 QFrame#rulesCard {
     background-color: @bg-panel@;
     border: 1px solid @border@;

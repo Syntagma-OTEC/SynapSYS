@@ -664,6 +664,10 @@ void AppController::connectSignals() {
                                            prompts_, this);
     rulesController_->connectSignals();
 
+    rolesChannelController_ = new RolesChannelController(uiController->chatPage(), messageController, socketManager, session_,
+                                                         prompts_, this);
+    rolesChannelController_->connectSignals();
+
     templateImportController_ = new TemplateImportController(messageController, socketManager, session_, this);
     uiController->setTemplateImporter(templateImportController_);
 

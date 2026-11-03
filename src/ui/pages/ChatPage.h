@@ -50,6 +50,7 @@ class CalendarView;
 class SchedulingView;
 class ForumView;
 class RulesView;
+class RolesView;
 
 namespace synapsys::ui {
     class ChatColumn;
@@ -144,6 +145,7 @@ public:
 
     /** @return The rules channel's page, in the middle while it is open. */
     RulesView* rulesView() const { return rulesView_; }
+    RolesView* rolesView() const { return rolesView_; }
 
     /** @return A forum's list of posts, in the middle while it is open. */
     ForumView* forumView() const { return forumView_; }
@@ -373,5 +375,6 @@ private:
     bool chatBeside_ = false;
     ChannelPlaceholder* placeholder_ = nullptr;
     RulesView*      rulesView_     = nullptr;
+    RolesView*      rolesView_     = nullptr;
     QWidget*        sidePanel_     = nullptr;   ///< In the members list's place; nullptr for the list.
 };

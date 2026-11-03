@@ -61,7 +61,7 @@ public:
     void setCategories(const QVector<QPair<QString, quint64>>& categories) { ctx_.categories = categories; }
 
     void setOtherChannels(const QVector<QPair<QString, quint64>>& calendars, const QVector<QPair<QString, quint64>>& lists,
-                          const QVector<QPair<QString, quint64>>& forums);
+                          const QVector<QPair<QString, quint64>>& forums, const QVector<QPair<QString, quint64>>& rolesPages = {});
 
     /** @brief How channels, roles and members are named. */
     void setNames(const synapsys::ui::reflexes::Names& names) { ctx_.names = names; }
@@ -294,6 +294,7 @@ private:
     QWidget* soonBox_ = nullptr;
     QComboBox* soonLead_ = nullptr;
     synapsys::ui::reflexes::RoleSelect* soonIn_ = nullptr;
+    synapsys::ui::reflexes::RoleSelect* pickIn_ = nullptr;   ///< A pick's Roles channels; none for every one.
     synapsys::ui::reflexes::IdPills* soonEvents_ = nullptr;
     synapsys::ui::reflexes::EventPicker* eventPicker_ = nullptr;
 

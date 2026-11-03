@@ -2370,6 +2370,62 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
             <source>messageBox.reflexChannel.error</source>
             <translation>Ein Reflex hat diesen Kanal erstellt und legt seine Berechtigungen fest. Übernimm ihn zuerst.</translation>
         </message>
+        <message>
+            <source>messageBox.notSelfAssignable.error</source>
+            <translation>Diese Rolle können Mitglieder nicht wählen: Sie ist nicht dafür markiert oder erlaubt mehr als Alltägliches.</translation>
+        </message>
+        <message>
+            <source>messageBox.notEveryday.error</source>
+            <translation>Nur eine Rolle mit alltäglichen Berechtigungen (ansehen, senden, anhängen, verbinden, sprechen, teilen), hier und in jedem Kanal, kann selbst wählbar sein.</translation>
+        </message>
+        <message>
+            <source>messageBox.groupFull.error</source>
+            <translation>Diese Gruppe ist voll. Lege zuerst eine ihrer Rollen ab.</translation>
+        </message>
+        <message>
+            <source>messageBox.lockExempt.error</source>
+            <translation>Eine Kanalsperre lässt diese Rolle durch, darum kann sie nicht gewählt werden, solange die Sperre gilt.</translation>
+        </message>
+        <message>
+            <source>messageBox.alreadyHeld.error</source>
+            <translation>Du hast diese Rolle schon.</translation>
+        </message>
+        <message>
+            <source>messageBox.notHeld.error</source>
+            <translation>Du hast diese Rolle nicht.</translation>
+        </message>
+        <message>
+            <source>messageBox.roleTwice.error</source>
+            <translation>Eine Rolle kann nur in einer Gruppe der Seite sein.</translation>
+        </message>
+        <message>
+            <source>messageBox.tooManyGroups.error</source>
+            <translation>Eine Seite kann höchstens 20 Gruppen haben.</translation>
+        </message>
+        <message>
+            <source>messageBox.tooManyPageRoles.error</source>
+            <translation>Eine Seite kann höchstens 100 Rollen haben.</translation>
+        </message>
+        <message>
+            <source>messageBox.invalidGroupName.error</source>
+            <translation>Jede Gruppe braucht einen Namen mit bis zu 64 Zeichen.</translation>
+        </message>
+        <message>
+            <source>messageBox.invalidMode.error</source>
+            <translation>„Bis zu“ muss zwischen 2 und 100 liegen.</translation>
+        </message>
+        <message>
+            <source>messageBox.descriptionTooLong.error</source>
+            <translation>Die Beschreibung darf höchstens 300 Zeichen haben.</translation>
+        </message>
+        <message>
+            <source>messageBox.aboutTooLong.error</source>
+            <translation>Die Zeile einer Rolle darf höchstens 100 Zeichen haben.</translation>
+        </message>
+        <message>
+            <source>messageBox.titleTooLong.error</source>
+            <translation>Der Titel darf höchstens 64 Zeichen haben.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -4321,6 +4377,18 @@ In deiner E-Mail-App öffnen?</translation>
             <source>label.callPermissionsNote</source>
             <translation>Beitreten, Sprechen und Zeigen in Gesprächen; Kanäle können sie überschreiben</translation>
         </message>
+        <message>
+            <source>label.rolePickable</source>
+            <translation>Mitglieder können diese Rolle wählen</translation>
+        </message>
+        <message>
+            <source>label.rolePickableHint</source>
+            <translation>In einem Rollenkanal. Nur Rollen mit alltäglichen Berechtigungen sind möglich.</translation>
+        </message>
+        <message>
+            <source>label.rolePickableWhyNot</source>
+            <translation>Kann nicht selbst wählbar sein: Sie hat %1. Nur Rollen mit alltäglichen Berechtigungen (ansehen, senden, anhängen, verbinden, sprechen, teilen) sind möglich.</translation>
+        </message>
     </context>
     <context>
         <name>InvitesSection</name>
@@ -5854,6 +5922,46 @@ In deiner E-Mail-App öffnen?</translation>
             <source>audit.detail.quiet</source>
             <translation>Er war zu lange still</translation>
         </message>
+        <message>
+            <source>label.auditGroupPicks</source>
+            <translation>Gewählte Rollen</translation>
+        </message>
+        <message>
+            <source>audit.pick.add</source>
+            <translation>%1 hat %2 gewählt</translation>
+        </message>
+        <message>
+            <source>audit.pick.drop</source>
+            <translation>%1 hat %2 abgelegt</translation>
+        </message>
+        <message>
+            <source>audit.channel.roles_page</source>
+            <translation>%1 hat die Rollenseite in %2 geändert</translation>
+        </message>
+        <message>
+            <source>audit.type.roles</source>
+            <translation>Rollen</translation>
+        </message>
+        <message>
+            <source>audit.detail.nowPickable</source>
+            <translation>Mitglieder können sie jetzt wählen</translation>
+        </message>
+        <message>
+            <source>audit.detail.noLongerPickable</source>
+            <translation>Mitglieder können sie nicht mehr wählen</translation>
+        </message>
+        <message>
+            <source>audit.detail.rolesPage</source>
+            <translation>%1 Gruppen, %2 Rollen</translation>
+        </message>
+        <message>
+            <source>audit.detail.rolesPageAdded</source>
+            <translation>%1 hinzugefügt</translation>
+        </message>
+        <message>
+            <source>audit.detail.rolesPageRemoved</source>
+            <translation>%1 entfernt</translation>
+        </message>
     </context>
     <context>
         <name>OwnerWelcomePage</name>
@@ -6581,6 +6689,14 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>label.typeSchedulingDescription</source>
             <translation>Eine Zeit finden, die allen passt</translation>
+        </message>
+        <message>
+            <source>label.typeRoles</source>
+            <translation>Rollen</translation>
+        </message>
+        <message>
+            <source>label.typeRolesDescription</source>
+            <translation>Mitglieder wählen ihre Rollen selbst</translation>
         </message>
     </context>
     <context>
@@ -8601,6 +8717,10 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>tooltip.videoCall</source>
             <translation>Videoanruf</translation>
+        </message>
+        <message>
+            <source>label.rolesChip</source>
+            <translation>ROLLEN</translation>
         </message>
     </context>
     <context>
@@ -14846,6 +14966,62 @@ Die besten 5:
             <source>protect.fieldJoins</source>
             <translation>Beitritte</translation>
         </message>
+        <message>
+            <source>trigger.rolePicked</source>
+            <translation>Ein Mitglied wählt</translation>
+        </message>
+        <message>
+            <source>trigger.roleDropped</source>
+            <translation>Ein Mitglied legt ab</translation>
+        </message>
+        <message>
+            <source>field.inRolesChannels</source>
+            <translation>In Rollenkanälen</translation>
+        </message>
+        <message>
+            <source>label.noRolesChannels</source>
+            <translation>Noch keine Rollenkanäle</translation>
+        </message>
+        <message>
+            <source>label.everyRolesChannel</source>
+            <translation>Jedem Rollenkanal</translation>
+        </message>
+        <message>
+            <source>label.anyRole</source>
+            <translation>Eine beliebige Rolle</translation>
+        </message>
+        <message>
+            <source>summary.whenPicked</source>
+            <translation>Wenn jemand %1 wählt</translation>
+        </message>
+        <message>
+            <source>summary.whenDropped</source>
+            <translation>Wenn jemand %1 ablegt</translation>
+        </message>
+        <message>
+            <source>test.picked</source>
+            <translation>%1 wählt %2</translation>
+        </message>
+        <message>
+            <source>test.dropped</source>
+            <translation>%1 legt %2 ab</translation>
+        </message>
+        <message>
+            <source>values.role</source>
+            <translation>DIE ROLLE</translation>
+        </message>
+        <message>
+            <source>value.roleName</source>
+            <translation>Rolle · Name</translation>
+        </message>
+        <message>
+            <source>who.role_picked</source>
+            <translation>%1 hat eine Rolle gewählt</translation>
+        </message>
+        <message>
+            <source>who.role_dropped</source>
+            <translation>%1 hat eine Rolle abgelegt</translation>
+        </message>
     </context>
     <context>
         <name>CommandPopup</name>
@@ -17611,6 +17787,175 @@ Erreicht unter %2</translation>
         <message>
             <source>notice.noChain</source>
             <translation>Das geht von hier aus nicht.</translation>
+        </message>
+    </context>
+    <context>
+        <name>RolesView</name>
+        <message>
+            <source>label.rolesTitle</source>
+            <translation>Wähle deine Rollen</translation>
+        </message>
+        <message>
+            <source>label.rolesAgreeFirst</source>
+            <translation>Stimme den Serverregeln zu, um hier Rollen zu wählen.</translation>
+        </message>
+        <message>
+            <source>label.rolesTimedOut</source>
+            <translation>Während deiner Auszeit kannst du deine Rollen nicht ändern.</translation>
+        </message>
+        <message>
+            <source>label.rolesLoading</source>
+            <translation>Wird geladen …</translation>
+        </message>
+        <message>
+            <source>label.rolesEmpty</source>
+            <translation>Hier gibt es noch nichts zu wählen.</translation>
+        </message>
+        <message>
+            <source>label.rolesEmptyEditor</source>
+            <translation>Noch keine Gruppen. Füge welche über „Kanal bearbeiten“ hinzu.</translation>
+        </message>
+        <message>
+            <source>label.rolesModeOne</source>
+            <translation>EINE WÄHLEN</translation>
+        </message>
+        <message>
+            <source>label.rolesModeMany</source>
+            <translation>MEHRERE WÄHLEN</translation>
+        </message>
+        <message>
+            <source>label.rolesModeUpTo</source>
+            <translation>BIS ZU %1 WÄHLEN</translation>
+        </message>
+        <message>
+            <source>label.rolesChosen</source>
+            <translation>%1 gewählt</translation>
+        </message>
+        <message>
+            <source>label.rolesChosenOf</source>
+            <translation>%1 von %2 gewählt</translation>
+        </message>
+        <message>
+            <source>label.rolesTileOneMember</source>
+            <translation>1 Mitglied</translation>
+        </message>
+        <message>
+            <source>label.rolesTileMembers</source>
+            <translation>%1 Mitglieder</translation>
+        </message>
+        <message>
+            <source>label.rolesTileLocked</source>
+            <translation>Kann gerade nicht gewählt werden</translation>
+        </message>
+    </context>
+    <context>
+        <name>RolesEditorDialog</name>
+        <message>
+            <source>dialog.rolesEditor.title</source>
+            <translation>Rollenkanal bearbeiten</translation>
+        </message>
+        <message>
+            <source>label.rolesEditorSub</source>
+            <translation>Gruppen von Rollen, die Mitglieder selbst wählen können. Braucht „Kanäle verwalten“ und „Rollen verwalten“.</translation>
+        </message>
+        <message>
+            <source>label.description</source>
+            <translation>Beschreibung</translation>
+        </message>
+        <message>
+            <source>placeholder.description</source>
+            <translation>Was Mitglieder über den Gruppen lesen</translation>
+        </message>
+        <message>
+            <source>label.groupsCount</source>
+            <translation>Gruppen · %1 von %2</translation>
+        </message>
+        <message>
+            <source>button.addGroup</source>
+            <translation>Gruppe hinzufügen</translation>
+        </message>
+        <message>
+            <source>label.onlyPickable</source>
+            <translation>Die Liste „Rolle hinzufügen“ zeigt nur Rollen, die als selbst wählbar markiert sind.</translation>
+        </message>
+        <message>
+            <source>button.save</source>
+            <translation>Speichern</translation>
+        </message>
+        <message>
+            <source>tooltip.dragGroup</source>
+            <translation>Zum Umsortieren ziehen</translation>
+        </message>
+        <message>
+            <source>tooltip.removeGroup</source>
+            <translation>Gruppe entfernen</translation>
+        </message>
+        <message>
+            <source>placeholder.groupName</source>
+            <translation>Gruppenname</translation>
+        </message>
+        <message>
+            <source>label.upToHowMany</source>
+            <translation>Bis zu wie vielen</translation>
+        </message>
+        <message>
+            <source>label.modeOne</source>
+            <translation>Eine</translation>
+        </message>
+        <message>
+            <source>label.modeMany</source>
+            <translation>Mehrere</translation>
+        </message>
+        <message>
+            <source>label.modeUpTo</source>
+            <translation>Bis zu</translation>
+        </message>
+        <message>
+            <source>button.addRole</source>
+            <translation>+ Rolle hinzufügen</translation>
+        </message>
+        <message>
+            <source>label.roleGone</source>
+            <translation>Gelöschte Rolle</translation>
+        </message>
+        <message>
+            <source>tooltip.removeFromGroup</source>
+            <translation>Aus der Gruppe entfernen</translation>
+        </message>
+        <message>
+            <source>tooltip.addLine</source>
+            <translation>Klicken, um eine Zeile unter dem Namen hinzuzufügen</translation>
+        </message>
+        <message>
+            <source>label.noRolesToAdd</source>
+            <translation>Keine weiteren wählbaren Rollen</translation>
+        </message>
+        <message>
+            <source>label.aboutLine</source>
+            <translation>Zeile unter dem Namen</translation>
+        </message>
+        <message>
+            <source>placeholder.aboutLine</source>
+            <translation>Wird auf der Kachel gezeigt</translation>
+        </message>
+        <message>
+            <source>label.pageTitle</source>
+            <translation>Titel</translation>
+        </message>
+    </context>
+    <context>
+        <name>RolesChannelController</name>
+        <message>
+            <source>button.editChannel</source>
+            <translation>Kanal bearbeiten</translation>
+        </message>
+        <message>
+            <source>messageBox.rolesFailed.title</source>
+            <translation>Seite konnte nicht gespeichert werden</translation>
+        </message>
+        <message>
+            <source>messageBox.pickFailed.title</source>
+            <translation>Rollen konnten nicht geändert werden</translation>
         </message>
     </context>
 </TS>
