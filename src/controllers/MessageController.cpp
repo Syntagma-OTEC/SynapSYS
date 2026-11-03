@@ -334,6 +334,7 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
         {"NOTHING_TO_REMOVE",  "messageBox.nothingToRemove.error"},
         {"RATE_LIMITED",       "messageBox.rateLimited.error"},
         {"CHANNEL_NOT_FOUND",  "messageBox.channelNotFound.error"},
+        {"REFLEX_CHANNEL",     "messageBox.reflexChannel.error"},
         {"INSUFFICIENT_RANK",  "messageBox.insufficientRank.error"},
         {"BIO_TOO_LONG",       "messageBox.bioTooLong.error"},
         {"STATUS_TOO_LONG",    "messageBox.statusTooLong.error"},
@@ -1577,6 +1578,7 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_REFLEX_EPHEMERAL:
     case MAGIC_REFLEX_BUTTON_RESPONSE:
     case MAGIC_REFLEX_PICK_RESPONSE:
+    case MAGIC_REFLEX_CHANNEL_TAKEOVER_RESPONSE:
     case MAGIC_REFLEX_FORM_ANSWER_RESPONSE:
     case MAGIC_REFLEX_FORM_CANCEL_RESPONSE:
     case MAGIC_REFLEX_FORM:

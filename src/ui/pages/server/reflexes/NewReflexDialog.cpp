@@ -357,7 +357,16 @@ QJsonObject NewReflexDialog::chosen() const {
                     button(rx::text("template.roleButtonsButton"), "primary", true, QJsonArray{ toggle }, false) }) }} };
         }
         case Tickets: {
+            // A private channel for the member and the staff: made in a category and for roles the author chooses, and
+            // closed from its own button, which locks it and deletes it after three days.
             const QString about = QStringLiteral("option.") + rx::text("template.optionAbout");
+            const QJsonArray closing{
+                QJsonObject{ {"kind", "post"}, {"into", "here"}, {"pings", "none"}, {"text", rx::text("template.ticketsClosed")} },
+                QJsonObject{ {"kind", "lock"}, {"into", "here"}, {"roles", QJsonArray()}, {"minutes", 0} },
+                QJsonObject{ {"kind", "delete_channel"}, {"into", "here"}, {"minutes", 3 * 24 * 60} } };
+            QJsonObject welcome = post(rx::text("template.ticketsFirst").arg(about), QStringLiteral("none"));
+            welcome.remove("channel");
+            welcome["into"] = QStringLiteral("new");
             return QJsonObject{ {"name", rx::text("template.tickets")}, {"persona", rx::text("template.ticketsPersona")},
                 {"trigger", QJsonObject{ {"kind", "command"}, {"name", "ticket"}, {"description", rx::text("template.ticketsDescription")},
                                          {"roles", QJsonArray{ kEveryone }},
@@ -365,8 +374,9 @@ QJsonObject NewReflexDialog::chosen() const {
                                                                               {"required", true}, {"maxLength", 200} } }},
                                          {"cooldown", QJsonObject{ {"per", "member"}, {"seconds", 300} }} }},
                 {"steps", QJsonArray{
-                    QJsonObject{ {"kind", "create_thread"}, {"channel", QString()}, {"title", rx::text("template.ticketsName")},
-                                 {"text", rx::text("template.ticketsFirst").arg(about)} },
+                    QJsonObject{ {"kind", "create_channel"}, {"name", rx::text("template.ticketsName")}, {"category", QString()}, {"type", "text"},
+                                 {"target", "member"}, {"roles", QJsonArray()}, {"perMember", 1}, {"idleDays", 7} },
+                    withButtons(welcome, QJsonArray{ button(rx::text("template.ticketsClose"), "danger", false, closing) }),
                     QJsonObject{ {"kind", "reply"}, {"to", "user"}, {"pings", "none"}, {"text", rx::text("template.ticketsReply")} } }} };
         }
         case Applications: {

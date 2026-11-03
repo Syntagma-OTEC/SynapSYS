@@ -12,6 +12,7 @@
 #include "src/ui/pages/Overlay.h"
 
 #include <QCheckBox>
+#include <QCoreApplication>
 #include <QComboBox>
 #include <QHBoxLayout>
 #include <QJsonArray>
@@ -35,6 +36,16 @@ namespace synapsys::ui::reflexes {
         /** @brief When an event a step makes starts, and how long it lasts, in minutes. */
         const QVector<int> kEventStarts = { 0, 15, 60, 24 * 60, 7 * 24 * 60 };
         const QVector<int> kEventLengths = { 15, 30, 60, 120, 24 * 60 };
+
+        /** @brief How long a channel waits before a Delete channel step closes it, in minutes; 0 at once. */
+        const QVector<int> kCloseDelays = { 0, 60, 24 * 60, 3 * 24 * 60, 7 * 24 * 60 };
+
+        /** @brief The kinds a Create channel step may make, as the Create dialog names them: never the rules. */
+        struct MadeKind { const char* key; const char* name; };
+        const MadeKind kMadeKinds[] = { { "text", "label.typeText" }, { "announcements", "label.typeAnnouncements" }, { "forum", "label.typeForum" },
+                                        { "list", "label.typeList" }, { "docs", "label.typeDocs" }, { "media", "label.typeMedia" },
+                                        { "calendar", "label.typeCalendar" }, { "scheduling", "label.typeScheduling" },
+                                        { "voice", "label.typeVoice" }, { "streaming", "label.typeStreaming" } };
 
         /** @brief When a poll a step makes closes, in seconds; 0 never. */
         const QVector<int> kPollCloses = { 0, 3600, 86400, 3 * 86400, 7 * 86400 };
@@ -211,38 +222,53 @@ namespace synapsys::ui::reflexes {
             chooseData(action, step.value("locked").toBool(true));
             flow->addWidget(action);
 
+            // Channels chosen, or the one the run is in, or the one an earlier step made: by place, never by a value.
+            QComboBox* where = picker(line);
+            where->addItem(text("step.lockChosen"), QString());
+            if (hasPlace(ctx_->trigger) || ctx_->inButton) where->addItem(text("step.channelHere"), QStringLiteral("here"));
+            if (!ctx_->inButton) where->addItem(text("step.channelNew"), QStringLiteral("new"));
+            chooseData(where, step.value("into").toString());
+            flow->addWidget(where);
+
             IdPills* channels = channelPills(&ctx_->postChannels, step.value("channels"), text("placeholder.chooseChannel"));
             flow->addWidget(channels);
             QLabel* forWord = word(text("step.for"), line);
             flow->addWidget(forWord);
             QComboBox* minutes = minutesPicker(kModerationMinutes, step.value("minutes").toInt(15));
+
+            // Until lifted, for a channel named by place: the delete step or a person ends it.
+            minutes->insertItem(0, text("step.untilLifted"), 0);
+            chooseData(minutes, step.value("minutes").toInt(15));
             flow->addWidget(minutes);
 
             QLabel* openTo = word(text("step.stillOpenTo"), line);
             flow->addWidget(openTo);
             EditorContext* ctx = ctx_;
-            auto* roles = new IdPills([ctx] { return holdableRoles(*ctx); },
-                                      [ctx](quint64 id) { return ctx->names.role ? ctx->names.role(id) : QString(); },
-                                      text("tooltip.addRole"), line);
-            roles->pickRolesFrom([ctx] { return ctx->session ? ctx->session->roles() : QVector<synapsys::model::RoleDef>(); });
+            auto* roles = new RoleSelect([ctx] { return holdableRoles(*ctx); },
+                                         [ctx](quint64 id) { return ctx->names.role ? ctx->names.role(id) : QString(); }, line);
+            roles->setMaxIds(synapsys::model::kLockMaxExempt);
             roles->setIds(idsFrom(step.value("roles")));
             roles->setEmptyText(text("label.nobodyElse"));
             flow->addWidget(roles);
 
-            const auto shown = [action, forWord, minutes, openTo, roles] {
+            const auto shown = [action, where, channels, forWord, minutes, openTo, roles] {
                 const bool locking = action->currentData().toBool();
+                channels->setVisible(where->currentData().toString().isEmpty());
                 for (QWidget* w : { static_cast<QWidget*>(forWord), static_cast<QWidget*>(minutes), static_cast<QWidget*>(openTo),
                                     static_cast<QWidget*>(roles) })
                     w->setVisible(locking);
             };
             shown();
             connect(action, qOverload<int>(&QComboBox::currentIndexChanged), this, [shown, changed] { shown(); changed(); });
-            connect(roles, &IdPills::changed, this, changed);
+            connect(where, qOverload<int>(&QComboBox::currentIndexChanged), this, [shown, changed] { shown(); changed(); });
+            connect(roles, &RoleSelect::changed, this, changed);
             middle->addWidget(line);
 
-            reader_ = [action, channels, minutes, roles] {
+            reader_ = [action, where, channels, minutes, roles] {
                 const bool locking = action->currentData().toBool();
-                QJsonObject o{ {"kind", "lock"}, {"locked", locking}, {"channels", idsJson(channels->ids())} };
+                QJsonObject o{ {"kind", "lock"}, {"locked", locking} };
+                if (where->currentData().toString().isEmpty()) o["channels"] = idsJson(channels->ids());
+                else o["into"] = where->currentData().toString();
                 if (locking) {
                     o["minutes"] = minutes->currentData().toInt();
                     o["roles"] = idsJson(roles->ids());
@@ -435,6 +461,123 @@ namespace synapsys::ui::reflexes {
                 QJsonObject o{ {"kind", kind}, {"channel", channel_->currentData().toString()}, {"title", title->templateText()} };
                 if (body) o["text"] = body->templateText();
                 return o;
+            };
+            return;
+        }
+
+        if (kind == QLatin1String("create_channel")) {
+            flow->addWidget(glyphLabel(Glyph::Thread, line));
+            flow->addWidget(word(text("step.createChannel"), line));
+            middle->addWidget(line);
+
+            // Each field under a small name of its own, as the trigger's are.
+            const auto labelled = [this](const QString& label, QWidget* field) {
+                auto* box = new QWidget(this);
+                box->setObjectName(QStringLiteral("reflexSentence"));
+                auto* v = new QVBoxLayout(box);
+                v->setContentsMargins(0, 0, 0, 0);
+                v->setSpacing(4);
+                auto* hint = new QLabel(label, box);
+                hint->setObjectName(QStringLiteral("reflexHint"));
+                hint->setWordWrap(true);
+                v->addWidget(hint);
+                field->setParent(box);
+                v->addWidget(field);
+                return box;
+            };
+            const auto note = [this](const QString& words) {
+                auto* hint = new QLabel(words, this);
+                hint->setObjectName(QStringLiteral("reflexHint"));
+                hint->setWordWrap(true);
+                return hint;
+            };
+
+            ReflexValueEdit* name = valueBox(step.value("name").toString(), text("step.fieldName"), 40);
+            middle->addWidget(labelled(text("step.fieldName"), name));
+
+            // Where and what kind: fixed here, never from anything a member typed.
+            QComboBox* category = picker(this);
+            fillChannels(category, ctx_->categories, step.value("category").toString().toULongLong());
+            category->setItemText(0, text("placeholder.chooseCategory"));
+            QComboBox* type = picker(this);
+            for (const MadeKind& k : kMadeKinds) type->addItem(QCoreApplication::translate("CreateChannelDialog", k.name), QString::fromLatin1(k.key));
+            chooseData(type, step.value("type").toString(QStringLiteral("text")));
+            auto* where = new QHBoxLayout;
+            where->setSpacing(12);
+            where->addWidget(labelled(text("step.fieldCategory"), category), 1);
+            where->addWidget(labelled(text("step.fieldKind"), type), 1);
+            middle->addLayout(where);
+
+            // For whom, and who else is let in: the short list of rights, and nothing else.
+            QComboBox* target = picker(this);
+            fillSubjects(target, *ctx_, step.value("target").toString());
+            for (int i = target->count() - 1; i >= 0; --i)
+                if (target->itemData(i).toString().startsWith(QLatin1String("option."))) target->removeItem(i);
+            middle->addWidget(labelled(text("step.fieldFor"), target));
+
+            EditorContext* ctx = ctx_;
+            auto* roles = new RoleSelect([ctx] { return holdableRoles(*ctx); },
+                                         [ctx](quint64 id) { return ctx->names.role ? ctx->names.role(id) : QString(); }, this);
+            roles->setMaxIds(5);
+            roles->setIds(idsFrom(step.value("roles")));
+            roles->setEmptyText(text("label.nobodyElse"));
+            middle->addWidget(labelled(text("step.fieldAlso"), roles));
+            middle->addWidget(note(text("step.channelRights")));
+
+            // How many, and how long it lives.
+            auto* each = new QSpinBox(this);
+            each->setObjectName(QStringLiteral("reflexSpin"));
+            each->setRange(1, 5);
+            each->setValue(step.value("perMember").toInt(1));
+            each->setAccessibleName(text("step.fieldOpen"));
+            auto* idle = new QSpinBox(this);
+            idle->setObjectName(QStringLiteral("reflexSpin"));
+            idle->setRange(0, 90);
+            idle->setSpecialValueText(text("step.never"));
+            idle->setValue(step.value("idleDays").toInt(0));
+            idle->setAccessibleName(text("step.fieldQuiet"));
+            auto* limits = new QHBoxLayout;
+            limits->setSpacing(12);
+            limits->addWidget(labelled(text("step.fieldOpen"), each), 1);
+            limits->addWidget(labelled(text("step.fieldQuiet"), idle), 1);
+            middle->addLayout(limits);
+
+            connect(category, qOverload<int>(&QComboBox::currentIndexChanged), this, changed);
+            connect(type, qOverload<int>(&QComboBox::currentIndexChanged), this, changed);
+            connect(target, qOverload<int>(&QComboBox::currentIndexChanged), this, changed);
+            connect(roles, &RoleSelect::changed, this, changed);
+            connect(each, qOverload<int>(&QSpinBox::valueChanged), this, changed);
+            connect(idle, qOverload<int>(&QSpinBox::valueChanged), this, changed);
+            reader_ = [name, category, type, target, roles, each, idle] {
+                return QJsonObject{ {"kind", "create_channel"}, {"name", name->templateText()}, {"category", category->currentData().toString()},
+                                    {"type", type->currentData().toString()}, {"target", target->currentData().toString()},
+                                    {"roles", idsJson(roles->ids())}, {"perMember", each->value()}, {"idleDays", idle->value()} };
+            };
+            return;
+        }
+
+        if (kind == QLatin1String("delete_channel")) {
+            flow->addWidget(glyphLabel(Glyph::Trash, line));
+            flow->addWidget(word(text("step.deleteChannel"), line));
+            QComboBox* where = picker(line);
+            if (hasPlace(ctx_->trigger) || ctx_->inButton) where->addItem(text("step.channelHere"), QStringLiteral("here"));
+            if (!ctx_->inButton) where->addItem(text("step.channelNew"), QStringLiteral("new"));
+            chooseData(where, step.value("into").toString());
+            flow->addWidget(where);
+            flow->addWidget(word(text("step.after"), line));
+            QComboBox* delay = picker(line);
+            for (int m : kCloseDelays) delay->addItem(m == 0 ? text("step.rightAway") : lengthText(m * 60), m);
+            chooseData(delay, step.value("minutes").toInt(0));
+            flow->addWidget(delay);
+            middle->addWidget(line);
+            auto* only = new QLabel(text("step.onlyItsOwn"), this);
+            only->setObjectName(QStringLiteral("reflexHint"));
+            only->setWordWrap(true);
+            middle->addWidget(only);
+            connect(where, qOverload<int>(&QComboBox::currentIndexChanged), this, changed);
+            connect(delay, qOverload<int>(&QComboBox::currentIndexChanged), this, changed);
+            reader_ = [where, delay] {
+                return QJsonObject{ {"kind", "delete_channel"}, {"into", where->currentData().toString()}, {"minutes", delay->currentData().toInt()} };
             };
             return;
         }

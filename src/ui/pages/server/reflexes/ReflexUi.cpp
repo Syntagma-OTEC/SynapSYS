@@ -225,6 +225,10 @@ namespace synapsys::ui::reflexes {
                 steps << text("summary.createListItem");
             } else if (step == QLatin1String("create_forum_post")) {
                 steps << text("summary.createForumPost");
+            } else if (step == QLatin1String("create_channel")) {
+                steps << text("summary.createChannel");
+            } else if (step == QLatin1String("delete_channel")) {
+                steps << text("summary.deleteChannel");
             }
         }
         return when + QStringLiteral(" → ") + steps.join(QStringLiteral(", "));
@@ -275,6 +279,7 @@ namespace synapsys::ui::reflexes {
         if (error == QLatin1String("TEMPLATE_VALUE")) return text("error.templateValue");
         if (error == QLatin1String("TEMPLATE_BRACE")) return text("error.templateBrace");
         if (error == QLatin1String("CHANNEL_NOT_FOUND")) return text("error.channelNotFound");
+        if (error == QLatin1String("INVALID_CHANNEL")) return text("error.invalidChannel");
         if (error == QLatin1String("ROLE_NOT_FOUND")) return text("error.roleNotFound");
         if (error == QLatin1String("CANNOT_GRANT")) return text("error.cannotGrant").arg(names.role ? names.role(role) : QString());
         if (error == QLatin1String("FORBIDDEN") && details.value("permission").toString() == QLatin1String("attach_files"))
@@ -361,7 +366,8 @@ namespace synapsys::ui::reflexes {
     }
 
     QVector<QPair<QString, QVector<ValueInfo>>> valueGroups(const QString& triggerKind, const QVector<OptionInfo>& options,
-                                                            const QVector<SavedValueInfo>& saved, int formQuestions, bool presser) {
+                                                            const QVector<SavedValueInfo>& saved, int formQuestions, bool presser,
+                                                            bool madeChannel) {
         QVector<QPair<QString, QVector<ValueInfo>>> groups;
         const bool used = isUsed(triggerKind);
 
@@ -424,6 +430,12 @@ namespace synapsys::ui::reflexes {
         if (triggerKind == QLatin1String("join_wave"))
             run.append({ QStringLiteral("trigger.joined"), text("value.joined"), text("example.joined") });
         groups.append({ text("values.thisRun"), run });
+
+        // The channel an earlier step made.
+        if (madeChannel)
+            groups.append({ text("values.newChannel"), {
+                { QStringLiteral("new.channel"), text("value.newChannel"), text("example.channel") },
+                { QStringLiteral("new.name"), text("value.newChannelName"), text("example.channelName") } } });
 
         // A calendar event about to start.
         if (triggerKind == QLatin1String("event_soon"))
@@ -521,7 +533,7 @@ namespace synapsys::ui::reflexes {
         }
         for (const QString& kind : { QStringLiteral("command"), QStringLiteral("message_action"), QStringLiteral("member_join"),
                                      QStringLiteral("join_wave"), QStringLiteral("event_soon") })
-            for (const auto& group : valueGroups(kind, {}, {}, 20))
+            for (const auto& group : valueGroups(kind, {}, {}, 20, false, true))
                 for (const ValueInfo& v : group.second)
                     if (v.key == key) return v.label;
         return key;
@@ -622,6 +634,14 @@ namespace synapsys::ui::reflexes {
         if (reason == QLatin1String("THREAD_LIMIT") || reason == QLatin1String("EVENT_LIMIT")) return text("reason.limitReached");
         if (reason == QLatin1String("FORBIDDEN")) return text("reason.forbiddenThere").arg(channel());
         if (reason == QLatin1String("SERVER_BUSY")) return text("reason.serverBusy");
+        if (reason == QLatin1String("CHANNELS_OFF")) return text("reason.channelsOff");
+        if (reason == QLatin1String("ALREADY_OPEN")) return text("reason.alreadyOpen");
+        if (reason == QLatin1String("TOO_FAST")) return text("reason.tooFast");
+        if (reason == QLatin1String("CHANNEL_LIMIT")) return text("reason.channelLimit");
+        if (reason == QLatin1String("NO_CHAIN")) return text("reason.noChain");
+        if (reason == QLatin1String("NOT_MINE")) return text("reason.notMine");
+        if (reason == QLatin1String("CREATE_FAILED")) return text("reason.createFailed");
+        if (reason == QLatin1String("ROLE_NOT_FOUND")) return text("reason.roleNotFound");
         return text("reason.other").arg(reason);
     }
 
@@ -653,6 +673,7 @@ namespace synapsys::ui::reflexes {
         if (where == QLatin1String("only_if"))
             return text(line.value("ok").toBool() ? "test.conditionYes" : "test.conditionNo").arg(line.value("index").toInt() + 1);
 
+        if (what == QLatin1String("post") && args.value("into").toString() == QLatin1String("new")) return text("test.postIntoNew");
         if (what == QLatin1String("post")) {
             const QString channel = names.channel ? names.channel(args.value("channel").toString().toULongLong()) : QString();
             return args.value("buttons").toInt() > 0 ? text("test.postButtons").arg(channel, QString::number(args.value("buttons").toInt()))
@@ -676,6 +697,9 @@ namespace synapsys::ui::reflexes {
         if (what == QLatin1String("create_event")) return text("test.createEvent").arg(channelArg());
         if (what == QLatin1String("create_list_item")) return text("test.createListItem").arg(channelArg());
         if (what == QLatin1String("create_forum_post")) return text("test.createForumPost").arg(channelArg());
+        if (what == QLatin1String("create_channel")) return text("test.createChannel").arg(args.value("category").toString());
+        if (what == QLatin1String("delete_channel")) return args.value("minutes").toInt() > 0 ? text("test.deleteChannelLater").arg(lengthText(args.value("minutes").toInt() * 60)) : text("test.deleteChannel");
+        if (what == QLatin1String("refused")) return runReasonText(args.value("reason").toString(), args, names);
         if (what == QLatin1String("reply_user")) return text("test.replyUser");
         if (what == QLatin1String("reply_channel")) return text("test.replyChannel");
         if (what == QLatin1String("give_role") || what == QLatin1String("take_role"))

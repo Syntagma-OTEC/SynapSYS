@@ -58,6 +58,8 @@ public:
     void setChannels(const QVector<QPair<QString, quint64>>& post, const QVector<QPair<QString, quint64>>& chat);
 
     /** @brief Calendars, lists and forums: where its steps can make an event, an item or a post. */
+    void setCategories(const QVector<QPair<QString, quint64>>& categories) { ctx_.categories = categories; }
+
     void setOtherChannels(const QVector<QPair<QString, quint64>>& calendars, const QVector<QPair<QString, quint64>>& lists,
                           const QVector<QPair<QString, quint64>>& forums);
 
@@ -183,9 +185,13 @@ private:
     /** @return The most questions its forms ask (-1 for none), and whether it has buttons. */
     QPair<int, bool> stepsAsk() const;
 
+    /** @return Whether a Create channel step is among the steps: what it makes then has values. */
+    bool stepsMake() const;
+
     /** @return Whether a button anyone may press gives or takes roles, or moderates: asked before saving. */
     bool anyonePresses() const;
     QPair<int, bool> valuesShown_{ -1, false };
+    bool valuesMade_ = false;
 
     /** @brief Runs the check edited() asks for once typing pauses; made on first use. */
     QTimer* valuesCheck_ = nullptr;

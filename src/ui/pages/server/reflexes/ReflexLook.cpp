@@ -109,7 +109,7 @@ namespace synapsys::ui::reflexes {
         tone->layout()->addWidget(word(text("look.progress"), tone));
         progress_ = picker(tone);
         progress_->addItem(text("look.noProgress"), QString());
-        for (const auto& [heading, values] : valueGroups(ctx_->trigger, ctx_->options, ctx_->saved))
+        for (const auto& [heading, values] : valueGroups(ctx_->trigger, ctx_->options, ctx_->saved, -1, false, ctx_->madeChannel))
             for (const ValueInfo& info : values)
                 if (info.key.contains(QLatin1String(".value.")) || info.key.contains(QLatin1String(".rank."))
                     || info.key == QLatin1String("trigger.count"))
@@ -292,10 +292,8 @@ namespace synapsys::ui::reflexes {
         whoLabel->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
         whoRow->addWidget(whoLabel, 0, Qt::AlignTop);
         EditorContext* ctx = ctx_;
-        b.roles = new IdPills([ctx] { return whoRoles(*ctx, false); },
-                              [ctx](quint64 id) { return ctx->names.role ? ctx->names.role(id) : QString(); },
-                              text("tooltip.addRole"), who);
-        b.roles->pickRolesFrom([ctx] { return ctx->session ? ctx->session->roles() : QVector<synapsys::model::RoleDef>(); });
+        b.roles = new RoleSelect([ctx] { return whoRoles(*ctx, false); },
+                                 [ctx](quint64 id) { return ctx->names.role ? ctx->names.role(id) : QString(); }, who);
         QVector<quint64> roles;
         for (const QJsonValue& r : button.value("roles").toArray()) roles.append(r.toString().toULongLong());
         b.roles->setIds(roles);
@@ -350,7 +348,7 @@ namespace synapsys::ui::reflexes {
         });
         connect(b.label, &QLineEdit::textEdited, this, &LookEditor::changed);
         connect(b.style, qOverload<int>(&QComboBox::currentIndexChanged), this, &LookEditor::changed);
-        connect(b.roles, &IdPills::changed, this, &LookEditor::changed);
+        connect(b.roles, &RoleSelect::changed, this, &LookEditor::changed);
         connect(b.again, &QAbstractButton::toggled, this, [this, ctx = b.ctx, steps = b.steps](bool on) {
             ctx->again = on;
             steps->refreshContext();
@@ -436,8 +434,8 @@ namespace synapsys::ui::reflexes {
 
         auto [roles, rolesRow] = row(menuBox_);
         rolesRow->addWidget(hint(text("look.dropdownRoles"), roles), 0, Qt::AlignTop);
-        menuRoles_ = new IdPills([ctx] { return holdableRoles(*ctx); }, roleName, text("tooltip.addRole"), roles);
-        menuRoles_->pickRolesFrom(everyRole);
+        menuRoles_ = new RoleSelect([ctx] { return holdableRoles(*ctx); }, roleName, roles);
+        menuRoles_->setMaxIds(25);   // as many as a dropdown of roles may offer
         menuRoles_->setIds(ids(menu.value("roles")));
         menuRoles_->setEmptyText(text("look.dropdownNoRoles"));
         rolesRow->addWidget(menuRoles_, 1);
@@ -445,8 +443,7 @@ namespace synapsys::ui::reflexes {
 
         auto [who, whoRow] = row(menuBox_);
         whoRow->addWidget(hint(text("look.whoMayPick"), who), 0, Qt::AlignTop);
-        menuWho_ = new IdPills([ctx] { return whoRoles(*ctx, false); }, roleName, text("tooltip.addRole"), who);
-        menuWho_->pickRolesFrom(everyRole);
+        menuWho_ = new RoleSelect([ctx] { return whoRoles(*ctx, false); }, roleName, who);
         menuWho_->setIds(ids(menu.value("who")));
         menuWho_->setEmptyText(text("look.anyone"));
         whoRow->addWidget(menuWho_, 1);
@@ -461,8 +458,8 @@ namespace synapsys::ui::reflexes {
         });
         connect(menuPlaceholder_, &QLineEdit::textEdited, this, &LookEditor::changed);
         connect(group, &QButtonGroup::idClicked, this, &LookEditor::changed);
-        connect(menuRoles_, &IdPills::changed, this, &LookEditor::changed);
-        connect(menuWho_, &IdPills::changed, this, &LookEditor::changed);
+        connect(menuRoles_, &RoleSelect::changed, this, &LookEditor::changed);
+        connect(menuWho_, &RoleSelect::changed, this, &LookEditor::changed);
         menuRow_->addWidget(menuBox_);
     }
 

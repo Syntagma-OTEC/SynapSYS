@@ -300,6 +300,7 @@ void ReflexesSection::prepareEditor() {
     editor_->setChannels(textChannels(), textChannels(true));
     editor_->setOtherChannels(channelsOf(synapsys::model::ChannelType::Calendar), channelsOf(synapsys::model::ChannelType::List),
                               channelsOf(synapsys::model::ChannelType::Forum));
+    editor_->setCategories(categories());
     editor_->setNames(names());
     if (valuesPage_) editor_->setSavedValues(valuesPage_->infos());
 }
@@ -676,6 +677,16 @@ QVector<QPair<QString, quint64>> ReflexesSection::textChannels(bool chat) const 
     for (int c = 0; c < channels_->rowCount(); ++c) {
         QStandardItem* category = channels_->item(c);
         for (int r = 0; r < category->rowCount(); ++r) take(category->child(r));
+    }
+    return out;
+}
+
+QVector<QPair<QString, quint64>> ReflexesSection::categories() const {
+    QVector<QPair<QString, quint64>> out;
+    if (!channels_) return out;
+    for (int c = 0; c < channels_->rowCount(); ++c) {
+        const quint64 id = channels_->item(c)->data(PersistentIdRole).toULongLong();
+        if (id != 0) out.append({ channels_->item(c)->text(), id });
     }
     return out;
 }

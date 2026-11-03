@@ -205,7 +205,7 @@ namespace synapsys::ui::reflexes {
      */
     QVector<QPair<QString, QVector<ValueInfo>>> valueGroups(const QString& triggerKind, const QVector<OptionInfo>& options = {},
                                                             const QVector<SavedValueInfo>& saved = {}, int formQuestions = -1,
-                                                            bool presser = false);
+                                                            bool presser = false, bool madeChannel = false);
 
     /** @return A value's chip label, its format after it; a channel by its name. */
     QString valueLabel(const QString& key, const Names& names);

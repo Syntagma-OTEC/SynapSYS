@@ -460,7 +460,25 @@ void ChannelPermissionsPane::rebuild() {
     v->setContentsMargins(0, 0, 8, 0);
     v->setSpacing(16);
 
-    v->addWidget(buildSyncBox(page));
+    // A channel a reflex made: whose permissions these are, and the way to make them the administrators'.
+    if (view_.madeByReflex) {
+        auto* frame = box(page);
+        auto* made = new QVBoxLayout(frame);
+        made->setContentsMargins(14, 12, 14, 12);
+        made->setSpacing(8);
+        made->addWidget(label(tr("label.reflexChannelTitle"), "permissionBoxTitle", frame));
+        made->addWidget(label(tr("label.reflexChannelAbout"), "permissionHint", frame, true));
+        auto* take = new QPushButton(tr("button.reflexChannelTakeOver"), frame);
+        take->setObjectName(QStringLiteral("reflexTakeOver"));
+        take->setEnabled(view_.canTakeOver);
+        take->setToolTip(tr("tooltip.reflexChannelTakeOver"));
+        connect(take, &QPushButton::clicked, this, &ChannelPermissionsPane::takeOverRequested);
+        made->addWidget(take, 0, Qt::AlignLeft);
+        v->addWidget(frame);
+    }
+
+    // Whether it follows its category is no question while the reflex decides.
+    if (!view_.madeByReflex) v->addWidget(buildSyncBox(page));
     v->addWidget(buildPrivateBox(page));
     v->addWidget(label(tr("label.advancedPermissions"), "permissionSectionTitle", page));
     v->addWidget(buildAdvanced(page));
@@ -693,7 +711,7 @@ QWidget* ChannelPermissionsPane::buildAdvanced(QWidget* parent) {
 
     // Why nothing can be changed, when nothing can.
     QString readOnly;
-    if (!view_.canEdit) readOnly = tr("label.needManagePermissions");
+    if (!view_.canEdit) readOnly = view_.madeByReflex ? tr("label.reflexChannelReadOnly") : tr("label.needManagePermissions");
     else if (!picked.editable) readOnly = picked.who.member ? tr("label.memberAboveYou") : tr("label.roleAboveYou");
     if (!readOnly.isEmpty()) {
         auto* note = label(readOnly, "memberNote", right, true);

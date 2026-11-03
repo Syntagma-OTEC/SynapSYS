@@ -408,6 +408,11 @@ void ReflexController::handleFrame(quint32 magic, const QJsonObject& obj) {
             if (!ok) emit buttonRefused(obj.value("error").toString(), obj.value("retryAfterSeconds").toInt());
             break;
 
+        // The tree that follows says it was done; only a refusal needs saying.
+        case MAGIC_REFLEX_CHANNEL_TAKEOVER_RESPONSE:
+            if (!ok) emit takeOverRefused(obj.value("error").toString());
+            break;
+
         case MAGIC_REFLEX_FORM_ANSWER_RESPONSE:
             emit formAnswered(obj.value("runId").toString(), ok ? QString() : obj.value("error").toString());
             break;
@@ -425,6 +430,16 @@ void ReflexController::handleFrame(quint32 magic, const QJsonObject& obj) {
             if (!answers_.contains(channel) && answers_.size() >= kMostChannelsKept) break;
             QJsonObject answer = obj;
             answer["channelId"] = QString::number(channel);
+
+            // A refused run says why by a code: worded here, in the reader's language. The server's own words stay for a code unknown.
+            if (const QString notice = obj.value("notice").toString(); !notice.isEmpty()) {
+                const quint64 open = obj.value("channel").toString().toULongLong();
+                if (notice == QLatin1String("CHANNELS_OFF")) answer["text"] = tr("notice.channelsOff");
+                else if (notice == QLatin1String("ALREADY_OPEN")) answer["text"] = open != 0 ? tr("notice.alreadyOpenAt").arg(QStringLiteral("<#%1>").arg(open)) : tr("notice.alreadyOpen");
+                else if (notice == QLatin1String("TOO_FAST")) answer["text"] = tr("notice.tooFast");
+                else if (notice == QLatin1String("CHANNEL_LIMIT")) answer["text"] = tr("notice.channelLimit");
+                else if (notice == QLatin1String("NO_CHAIN")) answer["text"] = tr("notice.noChain");
+            }
             answer["localId"] = QStringLiteral("local-%1").arg(++nextAnswer_);
             QVector<QJsonObject>& kept = answers_[channel];
             kept.append(answer);
@@ -439,6 +454,10 @@ void ReflexController::handleFrame(quint32 magic, const QJsonObject& obj) {
         default:
             break;
     }
+}
+
+void ReflexController::takeOverChannel(quint64 channelId) {
+    if (channelId != 0) send(MAGIC_REFLEX_CHANNEL_TAKEOVER, QJsonObject{ {"channelId", QString::number(channelId)} });
 }
 
 void ReflexController::send(quint32 magic, const QJsonObject& request) {

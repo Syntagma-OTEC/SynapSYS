@@ -451,6 +451,14 @@ Neue Identität: %3</translation>
             <source>messageBox.voiceUnsaved.body</source>
             <translation>Die Spracheinstellungen dieses Kanals sind noch nicht gespeichert. Trotzdem den Kanal wechseln und sie verlieren?</translation>
         </message>
+        <message>
+            <source>messageBox.reflexTakeOver.body</source>
+            <translation>%1 übernehmen? Der Reflex kann ihn dann nicht mehr löschen oder sperren. Das lässt sich nicht rückgängig machen.</translation>
+        </message>
+        <message>
+            <source>label.reflexTag</source>
+            <translation>Reflex</translation>
+        </message>
     </context>
     <context>
         <name>DmConversationController</name>
@@ -2357,6 +2365,10 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         <message>
             <source>messageBox.streamsFull.error</source>
             <translation>In diesem Kanal sind so viele Leute live, wie er zulässt. Versuch es wieder, wenn jemand aufhört.</translation>
+        </message>
+        <message>
+            <source>messageBox.reflexChannel.error</source>
+            <translation>Ein Reflex hat diesen Kanal erstellt und legt seine Berechtigungen fest. Übernimm ihn zuerst.</translation>
         </message>
     </context>
     <context>
@@ -5834,6 +5846,14 @@ In deiner E-Mail-App öffnen?</translation>
             <source>audit.member.call_stop_stream</source>
             <translation>%1 hat den Stream von %2 beendet</translation>
         </message>
+        <message>
+            <source>audit.channel.takeover</source>
+            <translation>%1 hat %2 von einem Reflex übernommen</translation>
+        </message>
+        <message>
+            <source>audit.detail.quiet</source>
+            <translation>Er war zu lange still</translation>
+        </message>
     </context>
     <context>
         <name>OwnerWelcomePage</name>
@@ -6108,6 +6128,34 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>label.connectionEnded</source>
             <translation>Die Verbindung wurde getrennt, bevor der Server antwortete. Versuche es erneut, sobald sie wieder steht.</translation>
+        </message>
+        <message>
+            <source>label.limitsReflexHeading</source>
+            <translation>Von Reflexen erstellte Kanäle</translation>
+        </message>
+        <message>
+            <source>label.limitsReflexNote</source>
+            <translation>Nur der Besitzer kann diese ändern.</translation>
+        </message>
+        <message>
+            <source>label.limitReflexChannels</source>
+            <translation>Reflexen erlauben, Kanäle zu erstellen</translation>
+        </message>
+        <message>
+            <source>label.limitReflexChannelsHint</source>
+            <translation>Standardmäßig aus. Ausschalten stoppt neue Kanäle; bestehende bleiben.</translation>
+        </message>
+        <message>
+            <source>label.limitReflexChannelsServer</source>
+            <translation>Höchstens so viele Reflex-Kanäle gleichzeitig, ganzer Server</translation>
+        </message>
+        <message>
+            <source>label.limitReflexChannelsPerReflex</source>
+            <translation>Höchstens pro Reflex</translation>
+        </message>
+        <message>
+            <source>label.limitReflexChannelWait</source>
+            <translation>Sekunden zwischen zwei Kanälen für ein Mitglied</translation>
         </message>
     </context>
     <context>
@@ -6460,7 +6508,7 @@ In deiner E-Mail-App öffnen?</translation>
         </message>
         <message>
             <source>label.typeVoiceDescription</source>
-            <translation>Platzhalter, bis Sprache kommt</translation>
+            <translation>In Räumen sprechen, mit Chat daneben</translation>
         </message>
         <message>
             <source>label.typeStreaming</source>
@@ -6468,7 +6516,7 @@ In deiner E-Mail-App öffnen?</translation>
         </message>
         <message>
             <source>label.typeStreamingDescription</source>
-            <translation>Platzhalter, bis Streaming kommt</translation>
+            <translation>Bildschirm oder Kamera teilen, mit Chat daneben</translation>
         </message>
         <message>
             <source>label.typeAnnouncements</source>
@@ -9358,10 +9406,6 @@ In deiner E-Mail-App öffnen?</translation>
             <translation>war Bühne</translation>
         </message>
         <message>
-            <source>label.templateChipPlaceholder</source>
-            <translation>Platzhalter</translation>
-        </message>
-        <message>
             <source>label.templateChipWas</source>
             <translation>war %1</translation>
         </message>
@@ -9933,6 +9977,26 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>label.callPermissions</source>
             <translation>SPRACHE UND STREAMING</translation>
+        </message>
+        <message>
+            <source>label.reflexChannelTitle</source>
+            <translation>VON EINEM REFLEX ERSTELLT</translation>
+        </message>
+        <message>
+            <source>label.reflexChannelAbout</source>
+            <translation>Die Berechtigungen legt der Reflex fest; sie lassen sich hier nicht bearbeiten. Nur dieser Reflex kann ihn schließen. Übernehmen gibt ihn für immer an die Administratoren: Der Reflex darf ihn dann nicht mehr löschen oder sperren, und die Berechtigungen lassen sich wie bei jedem Kanal bearbeiten.</translation>
+        </message>
+        <message>
+            <source>button.reflexChannelTakeOver</source>
+            <translation>Übernehmen</translation>
+        </message>
+        <message>
+            <source>tooltip.reflexChannelTakeOver</source>
+            <translation>Diesen Kanal an die Administratoren übergeben</translation>
+        </message>
+        <message>
+            <source>label.reflexChannelReadOnly</source>
+            <translation>Übernimm den Kanal, um diese zu ändern.</translation>
         </message>
     </context>
     <context>
@@ -10987,11 +11051,11 @@ In deiner E-Mail-App öffnen?</translation>
         </message>
         <message>
             <source>label.borrowed</source>
-            <translation>Seine Schritte ändern Rollen oder schalten Mitglieder stumm. Wer ihn nutzt, braucht diese Berechtigung nicht: Der Reflex handelt mit der von %1.</translation>
+            <translation>Seine Schritte ändern Rollen, moderieren oder erstellen und schließen Kanäle. Wer ihn nutzt, braucht diese Berechtigung nicht: Der Reflex handelt mit der von %1.</translation>
         </message>
         <message>
             <source>label.borrowedEveryone</source>
-            <translation>Seine Schritte ändern Rollen oder schalten Mitglieder stumm, und @everyone darf ihn nutzen: Jeder könnte das mit den Berechtigungen von %1. Speichern fragt vorher nach.</translation>
+            <translation>Seine Schritte ändern Rollen, moderieren oder erstellen und schließen Kanäle, und @everyone darf ihn nutzen: Jeder könnte das mit den Berechtigungen von %1. Speichern fragt vorher nach.</translation>
         </message>
         <message>
             <source>label.you</source>
@@ -11707,7 +11771,7 @@ Sehr zweifelhaft.</translation>
         </message>
         <message>
             <source>label.borrowedYours</source>
-            <translation>Seine Schritte ändern Rollen oder schalten Mitglieder stumm. Wer ihn nutzt, braucht diese Berechtigung nicht: Der Reflex handelt mit deiner.</translation>
+            <translation>Seine Schritte ändern Rollen, moderieren oder erstellen und schließen Kanäle. Wer ihn nutzt, braucht diese Berechtigung nicht: Der Reflex handelt mit deiner.</translation>
         </message>
         <message>
             <source>label.borrowedEveryoneYours</source>
@@ -13796,7 +13860,7 @@ Die besten 5:
         </message>
         <message>
             <source>template.ticketsLine</source>
-            <translation>/ticket öffnet einen Thread für das Mitglied und das Team.</translation>
+            <translation>/ticket erstellt einen privaten Kanal für das Mitglied und das Team.</translation>
         </message>
         <message>
             <source>template.ticketsPersona</source>
@@ -13812,7 +13876,7 @@ Die besten 5:
         </message>
         <message>
             <source>template.ticketsName</source>
-            <translation>Ticket · {user.name}</translation>
+            <translation>ticket-{user.name}</translation>
         </message>
         <message>
             <source>template.ticketsFirst</source>
@@ -13820,11 +13884,11 @@ Die besten 5:
         </message>
         <message>
             <source>template.ticketsReply</source>
-            <translation>Dein Ticket ist offen: Du findest es bei den Threads.</translation>
+            <translation>Dein Ticket ist offen: {new.channel}</translation>
         </message>
         <message>
             <source>label.aboutTickets</source>
-            <translation>Wähle den Kanal, den dein Team liest. Jeder darf /ticket nutzen. Er ist anfangs ausgeschaltet.</translation>
+            <translation>Wähle die Kategorie für die Tickets und die Rollen, die sie sehen. Jeder darf /ticket nutzen. Braucht Kanäle verwalten. Er ist anfangs ausgeschaltet.</translation>
         </message>
         <message>
             <source>template.applications</source>
@@ -14277,6 +14341,174 @@ Die besten 5:
         <message>
             <source>error.invalidEvent</source>
             <translation>Einer der gewählten Termine ist ungültig.</translation>
+        </message>
+        <message>
+            <source>menu.stepCreateChannel</source>
+            <translation>Einen Kanal für jemanden erstellen</translation>
+        </message>
+        <message>
+            <source>menu.stepDeleteChannel</source>
+            <translation>Einen Kanal schließen, den dieser Reflex erstellt hat</translation>
+        </message>
+        <message>
+            <source>step.createChannel</source>
+            <translation>Einen Kanal erstellen</translation>
+        </message>
+        <message>
+            <source>step.channelRights</source>
+            <translation>Sie bekommen Ansehen, Senden, Anhängen und was die Art braucht, sonst nichts. Alle anderen bleiben draußen. Wird beim Speichern festgelegt.</translation>
+        </message>
+        <message>
+            <source>step.never</source>
+            <translation>nie</translation>
+        </message>
+        <message>
+            <source>step.deleteChannel</source>
+            <translation>Schließe</translation>
+        </message>
+        <message>
+            <source>step.after</source>
+            <translation>nach</translation>
+        </message>
+        <message>
+            <source>step.rightAway</source>
+            <translation>sofort</translation>
+        </message>
+        <message>
+            <source>step.onlyItsOwn</source>
+            <translation>Nur ein Kanal, den dieser Reflex erstellt hat. Der Server lehnt jeden anderen ab, auch wenn der Reflex von Hand bearbeitet wird.</translation>
+        </message>
+        <message>
+            <source>step.channelHere</source>
+            <translation>Dieser Kanal</translation>
+        </message>
+        <message>
+            <source>step.channelNew</source>
+            <translation>Der oben erstellte Kanal</translation>
+        </message>
+        <message>
+            <source>step.lockChosen</source>
+            <translation>gewählte Kanäle</translation>
+        </message>
+        <message>
+            <source>step.untilLifted</source>
+            <translation>bis aufgehoben</translation>
+        </message>
+        <message>
+            <source>placeholder.chooseCategory</source>
+            <translation>Kategorie wählen</translation>
+        </message>
+        <message>
+            <source>values.newChannel</source>
+            <translation>DER NEUE KANAL</translation>
+        </message>
+        <message>
+            <source>value.newChannel</source>
+            <translation>Neuer Kanal · Link</translation>
+        </message>
+        <message>
+            <source>value.newChannelName</source>
+            <translation>Neuer Kanal · Name</translation>
+        </message>
+        <message>
+            <source>summary.createChannel</source>
+            <translation>einen Kanal erstellen</translation>
+        </message>
+        <message>
+            <source>summary.deleteChannel</source>
+            <translation>einen Kanal schließen</translation>
+        </message>
+        <message>
+            <source>test.createChannel</source>
+            <translation>Würde einen Kanal in der Kategorie %1 erstellen</translation>
+        </message>
+        <message>
+            <source>test.deleteChannel</source>
+            <translation>Würde den Kanal schließen</translation>
+        </message>
+        <message>
+            <source>test.deleteChannelLater</source>
+            <translation>Würde den Kanal in %1 schließen</translation>
+        </message>
+        <message>
+            <source>reason.channelsOff</source>
+            <translation>Von Reflexen erstellte Kanäle sind ausgeschaltet: Der Besitzer schaltet sie unter Limits ein</translation>
+        </message>
+        <message>
+            <source>reason.alreadyOpen</source>
+            <translation>Das Mitglied hat schon einen offen</translation>
+        </message>
+        <message>
+            <source>reason.tooFast</source>
+            <translation>Das Mitglied hat zu schnell noch einmal gefragt</translation>
+        </message>
+        <message>
+            <source>reason.channelLimit</source>
+            <translation>Die Grenze für Kanäle von Reflexen ist erreicht</translation>
+        </message>
+        <message>
+            <source>reason.noChain</source>
+            <translation>In einem Kanal benutzt, den ein Reflex erstellt hat: Er erstellt keine weiteren</translation>
+        </message>
+        <message>
+            <source>reason.notMine</source>
+            <translation>Dieser Kanal wurde nicht von diesem Reflex erstellt</translation>
+        </message>
+        <message>
+            <source>reason.createFailed</source>
+            <translation>Der Kanal konnte nicht erstellt werden</translation>
+        </message>
+        <message>
+            <source>reason.roleNotFound</source>
+            <translation>Eine Rolle des Schritts gibt es nicht mehr</translation>
+        </message>
+        <message>
+            <source>error.invalidChannel</source>
+            <translation>Ein Schritt nennt einen Kanal oder Ort, der hier nicht passt</translation>
+        </message>
+        <message>
+            <source>template.ticketsClose</source>
+            <translation>Ticket schließen</translation>
+        </message>
+        <message>
+            <source>template.ticketsClosed</source>
+            <translation>Ticket geschlossen. Dieser Kanal wird in 3 Tagen gelöscht.</translation>
+        </message>
+        <message>
+            <source>step.fieldName</source>
+            <translation>Name</translation>
+        </message>
+        <message>
+            <source>step.fieldCategory</source>
+            <translation>Kategorie</translation>
+        </message>
+        <message>
+            <source>step.fieldKind</source>
+            <translation>Art</translation>
+        </message>
+        <message>
+            <source>step.fieldFor</source>
+            <translation>Erstellt für</translation>
+        </message>
+        <message>
+            <source>step.fieldAlso</source>
+            <translation>Lässt außerdem herein</translation>
+        </message>
+        <message>
+            <source>step.fieldOpen</source>
+            <translation>Höchstens offen, pro Mitglied</translation>
+        </message>
+        <message>
+            <source>step.fieldQuiet</source>
+            <translation>Schließt von selbst nach so vielen Tagen ohne Nachrichten</translation>
+        </message>
+        <message>
+            <source>test.postIntoNew</source>
+            <translation>Würde im oben erstellten Kanal schreiben</translation>
+        </message>
+        <message>
+            <source>label.requiredBox</source>
+            <translation>Pflichtfeld</translation>
         </message>
     </context>
     <context>
@@ -17016,6 +17248,33 @@ Erreicht unter %2</translation>
         <message>
             <source>label.icsColour</source>
             <translation>Farbe für alle</translation>
+        </message>
+    </context>
+    <context>
+        <name>synapsys::controller::ReflexController</name>
+        <message>
+            <source>notice.channelsOff</source>
+            <translation>Kanäle können gerade nicht so erstellt werden.</translation>
+        </message>
+        <message>
+            <source>notice.alreadyOpen</source>
+            <translation>Du hast schon einen offen.</translation>
+        </message>
+        <message>
+            <source>notice.alreadyOpenAt</source>
+            <translation>Du hast schon einen offen: %1</translation>
+        </message>
+        <message>
+            <source>notice.tooFast</source>
+            <translation>Bitte warte einen Moment, bevor du einen weiteren öffnest.</translation>
+        </message>
+        <message>
+            <source>notice.channelLimit</source>
+            <translation>Gerade sind zu viele offen. Versuche es später noch einmal.</translation>
+        </message>
+        <message>
+            <source>notice.noChain</source>
+            <translation>Das geht von hier aus nicht.</translation>
         </message>
     </context>
 </TS>

@@ -451,6 +451,14 @@ New Identity: %3</translation>
             <source>messageBox.voiceUnsaved.body</source>
             <translation>The voice settings of this channel have not been saved. Switch channels anyway and lose them?</translation>
         </message>
+        <message>
+            <source>messageBox.reflexTakeOver.body</source>
+            <translation>Take over %1? The reflex will no longer be able to delete or lock it. This cannot be undone.</translation>
+        </message>
+        <message>
+            <source>label.reflexTag</source>
+            <translation>Reflex</translation>
+        </message>
     </context>
     <context>
         <name>DmConversationController</name>
@@ -2357,6 +2365,10 @@ You will be shown the new codes once. Continue?</translation>
         <message>
             <source>messageBox.streamsFull.error</source>
             <translation>As many people are live in this channel as it allows. Try again when someone stops.</translation>
+        </message>
+        <message>
+            <source>messageBox.reflexChannel.error</source>
+            <translation>A reflex made this channel and sets its permissions. Take it over first.</translation>
         </message>
     </context>
     <context>
@@ -5834,6 +5846,14 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
             <source>audit.member.call_stop_stream</source>
             <translation>%1 stopped %2&apos;s stream</translation>
         </message>
+        <message>
+            <source>audit.channel.takeover</source>
+            <translation>%1 took over %2 from a reflex</translation>
+        </message>
+        <message>
+            <source>audit.detail.quiet</source>
+            <translation>It had been quiet too long</translation>
+        </message>
     </context>
     <context>
         <name>OwnerWelcomePage</name>
@@ -6108,6 +6128,34 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>label.connectionEnded</source>
             <translation>The connection ended before the server answered. Try again once it is back.</translation>
+        </message>
+        <message>
+            <source>label.limitsReflexHeading</source>
+            <translation>Channels made by reflexes</translation>
+        </message>
+        <message>
+            <source>label.limitsReflexNote</source>
+            <translation>Only the owner can change these.</translation>
+        </message>
+        <message>
+            <source>label.limitReflexChannels</source>
+            <translation>Let reflexes create channels</translation>
+        </message>
+        <message>
+            <source>label.limitReflexChannelsHint</source>
+            <translation>Off by default. Turning it off stops new ones; existing channels stay.</translation>
+        </message>
+        <message>
+            <source>label.limitReflexChannelsServer</source>
+            <translation>Most reflex-made channels at once, whole server</translation>
+        </message>
+        <message>
+            <source>label.limitReflexChannelsPerReflex</source>
+            <translation>Most per reflex</translation>
+        </message>
+        <message>
+            <source>label.limitReflexChannelWait</source>
+            <translation>Seconds between two made for one member</translation>
         </message>
     </context>
     <context>
@@ -6460,7 +6508,7 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         </message>
         <message>
             <source>label.typeVoiceDescription</source>
-            <translation>A placeholder until voice arrives</translation>
+            <translation>Talk in rooms, with a chat alongside</translation>
         </message>
         <message>
             <source>label.typeStreaming</source>
@@ -6468,7 +6516,7 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         </message>
         <message>
             <source>label.typeStreamingDescription</source>
-            <translation>A placeholder until streaming arrives</translation>
+            <translation>Share a screen or camera, with a chat alongside</translation>
         </message>
         <message>
             <source>label.typeAnnouncements</source>
@@ -9358,10 +9406,6 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
             <translation>was stage</translation>
         </message>
         <message>
-            <source>label.templateChipPlaceholder</source>
-            <translation>placeholder</translation>
-        </message>
-        <message>
             <source>label.templateChipWas</source>
             <translation>was %1</translation>
         </message>
@@ -9933,6 +9977,26 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>label.callPermissions</source>
             <translation>VOICE AND STREAMING</translation>
+        </message>
+        <message>
+            <source>label.reflexChannelTitle</source>
+            <translation>MADE BY A REFLEX</translation>
+        </message>
+        <message>
+            <source>label.reflexChannelAbout</source>
+            <translation>Its permissions are set by the reflex and can’t be edited here. Only that reflex can close it. Taking it over hands it to the administrators for good: the reflex then loses the right to delete or lock it, and its permissions can be edited like any channel’s.</translation>
+        </message>
+        <message>
+            <source>button.reflexChannelTakeOver</source>
+            <translation>Take over</translation>
+        </message>
+        <message>
+            <source>tooltip.reflexChannelTakeOver</source>
+            <translation>Hand this channel to the administrators</translation>
+        </message>
+        <message>
+            <source>label.reflexChannelReadOnly</source>
+            <translation>Take the channel over to change these.</translation>
         </message>
     </context>
     <context>
@@ -10987,11 +11051,11 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         </message>
         <message>
             <source>label.borrowed</source>
-            <translation>Its steps change roles or time members out. Whoever uses it doesn&apos;t need that permission: the reflex acts with %1&apos;s.</translation>
+            <translation>Its steps change roles, moderate, or make and close channels. Whoever uses it doesn&apos;t need that permission: the reflex acts with %1&apos;s.</translation>
         </message>
         <message>
             <source>label.borrowedEveryone</source>
-            <translation>Its steps change roles or time members out, and @everyone may use it: anyone could do that with %1&apos;s permissions. Save asks first.</translation>
+            <translation>Its steps change roles, moderate, or make and close channels, and @everyone may use it: anyone could do that with %1&apos;s permissions. Save asks first.</translation>
         </message>
         <message>
             <source>label.you</source>
@@ -11707,7 +11771,7 @@ Very doubtful.</translation>
         </message>
         <message>
             <source>label.borrowedYours</source>
-            <translation>Its steps change roles or time members out. Whoever uses it doesn&apos;t need that permission: the reflex acts with yours.</translation>
+            <translation>Its steps change roles, moderate, or make and close channels. Whoever uses it doesn&apos;t need that permission: the reflex acts with yours.</translation>
         </message>
         <message>
             <source>label.borrowedEveryoneYours</source>
@@ -13796,7 +13860,7 @@ Top 5:
         </message>
         <message>
             <source>template.ticketsLine</source>
-            <translation>/ticket opens a thread for the member and the staff.</translation>
+            <translation>/ticket makes a private channel for the member and the staff.</translation>
         </message>
         <message>
             <source>template.ticketsPersona</source>
@@ -13812,7 +13876,7 @@ Top 5:
         </message>
         <message>
             <source>template.ticketsName</source>
-            <translation>Ticket · {user.name}</translation>
+            <translation>ticket-{user.name}</translation>
         </message>
         <message>
             <source>template.ticketsFirst</source>
@@ -13820,11 +13884,11 @@ Top 5:
         </message>
         <message>
             <source>template.ticketsReply</source>
-            <translation>Your ticket is open: you&apos;ll find it among the threads.</translation>
+            <translation>Your ticket is open: {new.channel}</translation>
         </message>
         <message>
             <source>label.aboutTickets</source>
-            <translation>Choose the channel your staff reads. Anyone may use /ticket. It starts switched off.</translation>
+            <translation>Choose the category the tickets are made in and the roles that see them. Anyone may use /ticket. Needs Manage Channels. It starts switched off.</translation>
         </message>
         <message>
             <source>template.applications</source>
@@ -14277,6 +14341,174 @@ Top 5:
         <message>
             <source>error.invalidEvent</source>
             <translation>One of the chosen events is not valid.</translation>
+        </message>
+        <message>
+            <source>menu.stepCreateChannel</source>
+            <translation>Create a channel for someone</translation>
+        </message>
+        <message>
+            <source>menu.stepDeleteChannel</source>
+            <translation>Close a channel this reflex made</translation>
+        </message>
+        <message>
+            <source>step.createChannel</source>
+            <translation>Create a channel</translation>
+        </message>
+        <message>
+            <source>step.channelRights</source>
+            <translation>They get View, Send, Attach and what the kind needs, and nothing else. Everyone else stays out of the channel. Fixed when saved.</translation>
+        </message>
+        <message>
+            <source>step.never</source>
+            <translation>never</translation>
+        </message>
+        <message>
+            <source>step.deleteChannel</source>
+            <translation>Close</translation>
+        </message>
+        <message>
+            <source>step.after</source>
+            <translation>after</translation>
+        </message>
+        <message>
+            <source>step.rightAway</source>
+            <translation>right away</translation>
+        </message>
+        <message>
+            <source>step.onlyItsOwn</source>
+            <translation>Only a channel this reflex made. The server refuses any other, even if the reflex is edited by hand.</translation>
+        </message>
+        <message>
+            <source>step.channelHere</source>
+            <translation>This channel</translation>
+        </message>
+        <message>
+            <source>step.channelNew</source>
+            <translation>The channel made above</translation>
+        </message>
+        <message>
+            <source>step.lockChosen</source>
+            <translation>chosen channels</translation>
+        </message>
+        <message>
+            <source>step.untilLifted</source>
+            <translation>until lifted</translation>
+        </message>
+        <message>
+            <source>placeholder.chooseCategory</source>
+            <translation>Choose a category</translation>
+        </message>
+        <message>
+            <source>values.newChannel</source>
+            <translation>THE NEW CHANNEL</translation>
+        </message>
+        <message>
+            <source>value.newChannel</source>
+            <translation>New channel · link</translation>
+        </message>
+        <message>
+            <source>value.newChannelName</source>
+            <translation>New channel · name</translation>
+        </message>
+        <message>
+            <source>summary.createChannel</source>
+            <translation>create a channel</translation>
+        </message>
+        <message>
+            <source>summary.deleteChannel</source>
+            <translation>close a channel</translation>
+        </message>
+        <message>
+            <source>test.createChannel</source>
+            <translation>Would create a channel in the category %1</translation>
+        </message>
+        <message>
+            <source>test.deleteChannel</source>
+            <translation>Would close the channel</translation>
+        </message>
+        <message>
+            <source>test.deleteChannelLater</source>
+            <translation>Would close the channel in %1</translation>
+        </message>
+        <message>
+            <source>reason.channelsOff</source>
+            <translation>Channels made by reflexes are switched off: the owner turns them on under Limits</translation>
+        </message>
+        <message>
+            <source>reason.alreadyOpen</source>
+            <translation>The member already has one open</translation>
+        </message>
+        <message>
+            <source>reason.tooFast</source>
+            <translation>The member asked again too soon</translation>
+        </message>
+        <message>
+            <source>reason.channelLimit</source>
+            <translation>The limit of channels reflexes may make is reached</translation>
+        </message>
+        <message>
+            <source>reason.noChain</source>
+            <translation>Used in a channel a reflex made: it makes no more</translation>
+        </message>
+        <message>
+            <source>reason.notMine</source>
+            <translation>That channel was not made by this reflex</translation>
+        </message>
+        <message>
+            <source>reason.createFailed</source>
+            <translation>The channel could not be made</translation>
+        </message>
+        <message>
+            <source>reason.roleNotFound</source>
+            <translation>A role of the step is gone</translation>
+        </message>
+        <message>
+            <source>error.invalidChannel</source>
+            <translation>A step names a channel, or a place, that does not fit here</translation>
+        </message>
+        <message>
+            <source>template.ticketsClose</source>
+            <translation>Close ticket</translation>
+        </message>
+        <message>
+            <source>template.ticketsClosed</source>
+            <translation>Ticket closed. This channel is deleted in 3 days.</translation>
+        </message>
+        <message>
+            <source>step.fieldName</source>
+            <translation>Name</translation>
+        </message>
+        <message>
+            <source>step.fieldCategory</source>
+            <translation>Category</translation>
+        </message>
+        <message>
+            <source>step.fieldKind</source>
+            <translation>Kind</translation>
+        </message>
+        <message>
+            <source>step.fieldFor</source>
+            <translation>Made for</translation>
+        </message>
+        <message>
+            <source>step.fieldAlso</source>
+            <translation>Also lets in</translation>
+        </message>
+        <message>
+            <source>step.fieldOpen</source>
+            <translation>Open at most, per member</translation>
+        </message>
+        <message>
+            <source>step.fieldQuiet</source>
+            <translation>Closes by itself after this many days without messages</translation>
+        </message>
+        <message>
+            <source>test.postIntoNew</source>
+            <translation>Would post in the channel made above</translation>
+        </message>
+        <message>
+            <source>label.requiredBox</source>
+            <translation>Required</translation>
         </message>
     </context>
     <context>
@@ -17016,6 +17248,33 @@ Reached at %2</translation>
         <message>
             <source>label.icsColour</source>
             <translation>Color for all of them</translation>
+        </message>
+    </context>
+    <context>
+        <name>synapsys::controller::ReflexController</name>
+        <message>
+            <source>notice.channelsOff</source>
+            <translation>Channels can’t be made this way right now.</translation>
+        </message>
+        <message>
+            <source>notice.alreadyOpen</source>
+            <translation>You already have one open.</translation>
+        </message>
+        <message>
+            <source>notice.alreadyOpenAt</source>
+            <translation>You already have one open: %1</translation>
+        </message>
+        <message>
+            <source>notice.tooFast</source>
+            <translation>Please wait a moment before opening another.</translation>
+        </message>
+        <message>
+            <source>notice.channelLimit</source>
+            <translation>There are too many open right now. Try again later.</translation>
+        </message>
+        <message>
+            <source>notice.noChain</source>
+            <translation>That can’t be done from here.</translation>
         </message>
     </context>
 </TS>

@@ -632,6 +632,7 @@ void AppController::connectSignals() {
             editor->setValues(channelId, { setup.bitrate, setup.tempRooms, setup.maxRooms, setup.defaultLimit, setup.videoCap,
                                            setup.maxStreams });
         };
+        connect(page->channels(), &ChannelsSection::takeOverRequested, reflexController_, &synapsys::controller::ReflexController::takeOverChannel);
         connect(page->channels(), &ChannelsSection::voiceTabShown, editor, [this, fill](quint64 channelId) {
             voiceController_->requestRooms(channelId);
             fill(channelId);

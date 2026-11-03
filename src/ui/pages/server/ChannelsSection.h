@@ -156,6 +156,9 @@ signals:
     /** @brief The Voice tab opened on @p channelId: its settings are wanted. */
     void voiceTabShown(quint64 channelId);
 
+    /** @brief A reflex-made channel is to be taken over, once confirmed. */
+    void takeOverRequested(quint64 channelId);
+
 protected:
     /** @brief Takes in a tree that changed while the page was not on screen. */
     void showEvent(QShowEvent* event) override;

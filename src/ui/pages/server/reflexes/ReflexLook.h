@@ -70,7 +70,7 @@ namespace synapsys::ui::reflexes {
             QFrame* box = nullptr;
             QLineEdit* label = nullptr;
             QComboBox* style = nullptr;
-            IdPills* roles = nullptr;
+            RoleSelect* roles = nullptr;
             QAbstractButton* again = nullptr;   ///< A switch: may be pressed again.
             StepList* steps = nullptr;
             EditorContext* ctx = nullptr;   ///< What its steps see; lives as long as its box.
@@ -111,8 +111,8 @@ namespace synapsys::ui::reflexes {
         QPointer<QFrame> menuBox_;
         QLineEdit* menuPlaceholder_ = nullptr;
         QPushButton* menuSeveral_ = nullptr;
-        IdPills* menuRoles_ = nullptr;
-        IdPills* menuWho_ = nullptr;
+        RoleSelect* menuRoles_ = nullptr;
+        RoleSelect* menuWho_ = nullptr;
         QPushButton* addMenu_ = nullptr;
     };
 }

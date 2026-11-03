@@ -1,5 +1,6 @@
 #include "LimitsSection.h"
 #include "src/ui/PlainText.h"
+#include "src/ui/components/elements/ToggleSwitch/ToggleSwitch.h"
 #include "src/ui/pages/SettingsCard.h"
 
 #include <optional>
@@ -34,11 +35,19 @@ namespace {
         if (name == QLatin1String("maxEmoji")) return LimitsSection::tr("label.limitMaxEmoji");
         if (name == QLatin1String("maxAnimatedEmoji")) return LimitsSection::tr("label.limitMaxAnimatedEmoji");
         if (name == QLatin1String("maxStickers")) return LimitsSection::tr("label.limitMaxStickers");
+        if (name == QLatin1String("reflexChannels")) return LimitsSection::tr("label.limitReflexChannels");
+        if (name == QLatin1String("reflexChannelsServer")) return LimitsSection::tr("label.limitReflexChannelsServer");
+        if (name == QLatin1String("reflexChannelsPerReflex")) return LimitsSection::tr("label.limitReflexChannelsPerReflex");
+        if (name == QLatin1String("reflexChannelWait")) return LimitsSection::tr("label.limitReflexChannelWait");
         return {};
     }
 
     /** @brief The settings this client knows, in the order they are listed. */
-    constexpr const char* kKnown[] = { "maxEmoji", "maxAnimatedEmoji", "maxStickers" };
+    constexpr const char* kKnown[] = { "maxEmoji", "maxAnimatedEmoji", "maxStickers", "reflexChannels", "reflexChannelsServer",
+                                       "reflexChannelsPerReflex", "reflexChannelWait" };
+
+    /** @return Whether a setting belongs to the card of channels reflexes make. */
+    bool isReflexSetting(const QString& name) { return name.startsWith(QLatin1String("reflexChannel")); }
 
     /** @return The known settings the server sent, in the order they are listed. */
     QStringList knownNames(const QJsonObject& settings) {
@@ -70,6 +79,17 @@ LimitsSection::LimitsSection(QWidget* parent) : QWidget(parent) {
     status_->hide();
     column->addCard(card_);
 
+    // Channels reflexes make: off until the owner turns it on.
+    reflexCard_ = new SettingsCard(column);
+    reflexCard_->setTitle(tr("label.limitsReflexHeading"), tr("label.limitsReflexNote"));
+    reflexRows_ = new QWidget(reflexCard_);
+    reflexRowsLayout_ = new QVBoxLayout(reflexRows_);
+    reflexRowsLayout_->setContentsMargins(0, 0, 0, 0);
+    reflexRowsLayout_->setSpacing(0);
+    reflexCard_->addBlock(reflexRows_, false);
+    column->addCard(reflexCard_);
+    reflexCard_->hide();
+
     // One save for all of them, shown while something differs.
     bar_ = new synapsys::ui::SaveBar(column);
     connect(bar_, &synapsys::ui::SaveBar::saveRequested, this, &LimitsSection::save);
@@ -88,7 +108,9 @@ void LimitsSection::onSettings(const QJsonObject& settings) {
     // would show the server's own words for it, and could not be told apart
     // from a real setting by anyone reading.
     const QStringList names = knownNames(settings);
-    if (QSet<QString>(names.cbegin(), names.cend()) != QSet<QString>(boxes_.keyBegin(), boxes_.keyEnd())) {
+    QSet<QString> shown(boxes_.keyBegin(), boxes_.keyEnd());
+    if (reflexSwitch_) shown.insert(QStringLiteral("reflexChannels"));
+    if (QSet<QString>(names.cbegin(), names.cend()) != shown) {
         rebuild(settings);
         refreshDirty();
         return;
@@ -98,6 +120,13 @@ void LimitsSection::onSettings(const QJsonObject& settings) {
     for (const QString& name : names) {
         const QJsonObject s = settings.value(name).toObject();
         const int value = s["value"].toInt();
+        if (name == QLatin1String("reflexChannels")) {
+            const bool untouchedSwitch = reflexSwitch_->isChecked() == (saved_.value(name) != 0);
+            if (pending_.contains(name) && pending_.value(name) == value) pending_.remove(name);
+            saved_.insert(name, value);
+            if (untouchedSwitch && !pending_.contains(name)) reflexSwitch_->setChecked(value != 0);
+            continue;
+        }
         QLineEdit* box = boxes_.value(name);
         const bool untouched = valueOf(box) == saved_.value(name);
 
@@ -119,13 +148,38 @@ void LimitsSection::rebuild(const QJsonObject& settings) {
         }
         delete item;
     }
+    while (QLayoutItem* item = reflexRowsLayout_->takeAt(0)) {
+        if (QWidget* w = item->widget()) {
+            w->hide();
+            w->deleteLater();
+        }
+        delete item;
+    }
     boxes_.clear();
+    reflexSwitch_ = nullptr;
     saved_.clear();
     pending_.clear();
     settleOnNextAnswer_ = false;
 
     for (const QString& name : knownNames(settings)) {
         const QJsonObject s = settings.value(name).toObject();
+
+        // The switch: on or off, the owner's.
+        if (name == QLatin1String("reflexChannels")) {
+            reflexSwitch_ = new ToggleSwitch(reflexRows_);
+            reflexSwitch_->setObjectName(QStringLiteral("limit_") + name);
+            reflexSwitch_->setAccessibleName(titleOf(name));
+            reflexSwitch_->setChecked(s["value"].toInt() != 0);
+            reflexSwitch_->setEnabled(owner_);
+            auto* row = new SettingsRow(reflexSwitch_, reflexRows_);
+            row->setText(titleOf(name), tr("label.limitReflexChannelsHint"));
+            row->setProperty("first", reflexRowsLayout_->isEmpty());
+            reflexRowsLayout_->insertWidget(0, row);
+            saved_.insert(name, s["value"].toInt());
+            connect(reflexSwitch_, &QAbstractButton::toggled, this, &LimitsSection::refreshDirty);
+            continue;
+        }
+
         // A plain field that takes only a whole number in the server's range.
         auto* box = new QLineEdit(rows_);
         box->setValidator(new QIntValidator(box));
@@ -137,16 +191,20 @@ void LimitsSection::rebuild(const QJsonObject& settings) {
         box->setFixedWidth(kNumberWidth);
 
         // Name and default on the left, the number at the right end.
-        auto* row = new SettingsRow(box, rows_);
+        const bool reflex = isReflexSetting(name);
+        box->setEnabled(!reflex || owner_);
+        auto* row = new SettingsRow(box, reflex ? reflexRows_ : rows_);
         row->setText(titleOf(name), tr("label.limitDefault").arg(s["default"].toInt()));
         row->nameLabel()->setBuddy(box);
-        row->setProperty("first", rowsLayout_->isEmpty());
-        rowsLayout_->addWidget(row);
+        QVBoxLayout* into = reflex ? reflexRowsLayout_ : rowsLayout_;
+        row->setProperty("first", into->isEmpty());
+        into->addWidget(row);
 
         boxes_.insert(name, box);
         saved_.insert(name, s["value"].toInt());
         connect(box, &QLineEdit::textChanged, this, &LimitsSection::refreshDirty);
     }
+    reflexCard_->setVisible(reflexSwitch_ != nullptr);
 }
 
 void LimitsSection::save() {
@@ -164,11 +222,19 @@ void LimitsSection::save() {
         pending_.insert(it.key(), value);
         emit requestSettingUpdate(it.key(), value);
     }
+    if (reflexSwitch_) {
+        const int value = reflexSwitch_->isChecked() ? 1 : 0;
+        if (value != saved_.value(QStringLiteral("reflexChannels"))) {
+            pending_.insert(QStringLiteral("reflexChannels"), value);
+            emit requestSettingUpdate(QStringLiteral("reflexChannels"), value);
+        }
+    }
     refreshDirty();
 }
 
 void LimitsSection::discard() {
     for (auto it = boxes_.cbegin(); it != boxes_.cend(); ++it) it.value()->setText(QString::number(saved_.value(it.key())));
+    if (reflexSwitch_) reflexSwitch_->setChecked(saved_.value(QStringLiteral("reflexChannels")) != 0);
     setStatus(QString());
     refreshDirty();
 }
@@ -181,6 +247,7 @@ void LimitsSection::refreshDirty() {
         allValid = allValid && typed.has_value();
         dirty = dirty || typed != saved_.value(it.key());
     }
+    if (reflexSwitch_) dirty = dirty || (reflexSwitch_->isChecked() ? 1 : 0) != saved_.value(QStringLiteral("reflexChannels"));
 
     // Not again while a save is on its way, nor while a field is empty or outside its range.
     bar_->setDirty(dirty);
@@ -189,6 +256,13 @@ void LimitsSection::refreshDirty() {
 
 bool LimitsSection::hasUnsavedChanges() const {
     return bar_->isDirty();
+}
+
+void LimitsSection::setOwner(bool owner) {
+    owner_ = owner;
+    if (reflexSwitch_) reflexSwitch_->setEnabled(owner_);
+    for (auto it = boxes_.cbegin(); it != boxes_.cend(); ++it)
+        if (isReflexSetting(it.key())) it.value()->setEnabled(owner_);
 }
 
 void LimitsSection::onRefused(const QString& error) {

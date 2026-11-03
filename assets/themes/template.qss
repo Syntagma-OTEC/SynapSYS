@@ -4932,7 +4932,9 @@ QSpinBox#reflexSpin {
     border: 1px solid @border@;
     border-radius: 6px;
     min-height: 26px;
+    max-height: 26px;
     padding: 0px 6px;
+    font-size: 13px;
 }
 
 /* In a settings card the number fields keep the editor's own look: the card's spin box rule is the more specific. */
@@ -4942,8 +4944,16 @@ QFrame#settingsCard QSpinBox#reflexSpin {
     border: 1px solid @border@;
     border-radius: 6px;
     min-height: 26px;
+    max-height: 26px;
     padding: 0px 6px;
     font-size: 13px;
+}
+
+/* Focused, the same size as every other input of the editor: no thicker border, no padding that grows the box. */
+QSpinBox#reflexSpin:focus,
+QFrame#settingsCard QSpinBox#reflexSpin:focus {
+    border: 1px solid @accent@;
+    padding: 0px 6px;
 }
 
 /* Finding a reflex, at the end of the tabs: a short field with the magnifier in it. */

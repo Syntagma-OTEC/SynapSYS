@@ -116,6 +116,9 @@ namespace synapsys::controller {
         /** @brief Picks from a post's dropdown of roles: what they want of its roles now; refusals as buttonRefused(). */
         void pick(const QString& messageId, const QVector<quint64>& roles);
 
+        /** @brief Hands a channel a reflex made to the administrators for good; a refusal comes as takeOverRefused(). */
+        void takeOverChannel(quint64 channelId);
+
         /** @brief Answers a form a reflex asked with, the text answers plain; formAnswered() answers. */
         void answerForm(const QString& runId, const QJsonArray& answers);
 
@@ -225,6 +228,9 @@ namespace synapsys::controller {
 
         /** @brief A press was refused: @p retryAfterSeconds for a press too soon. */
         void buttonRefused(const QString& error, int retryAfterSeconds);
+
+        /** @brief Taking a channel over was refused: FORBIDDEN, NOT_FOUND or a busy server. */
+        void takeOverRefused(const QString& error);
 
         /** @brief A reflex asks the user something: {title, description, questions}, answered by @p until (ms). */
         void formAsked(const QString& runId, const QJsonObject& reflex, const QJsonObject& form, qint64 until);

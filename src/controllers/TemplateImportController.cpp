@@ -141,6 +141,7 @@ void TemplateImportController::onImported(const QJsonObject& obj) {
     const QJsonObject channels = obj["channels"].toObject();
     importedRoles_ = obj["roles"].toObject();
     importedChannels_ = channels;
+    importedCategories_ = obj["categories"].toObject();
     emit imported(obj["roles"].toObject().size(), obj["categories"].toObject().size(), channels.size());
 
     // The forums that have something to set, by the ids their references were given.
@@ -230,7 +231,9 @@ bool TemplateImportController::importReflexes() {
     }
     QHash<QString, QString> channels;
     for (int i = 0; i < draft_.items.size(); ++i) {
-        const QString id = importedChannels_.value(templates::itemRef(draft_, i)).toString();
+        // A category too: a Create channel step names where it makes its channels.
+        const QString ref = templates::itemRef(draft_, i);
+        const QString id = (draft_.items[i].isCategory() ? importedCategories_ : importedChannels_).value(ref).toString();
         if (!id.isEmpty() && !draft_.items[i].nativeRef.isEmpty()) channels.insert(draft_.items[i].nativeRef, id);
     }
 

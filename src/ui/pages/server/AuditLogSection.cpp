@@ -729,7 +729,7 @@ QString AuditLogSection::summary(const QJsonObject& entry) {
         "role.create", "role.update", "role.delete", "role.reorder",
         "category.create", "category.rename", "category.delete",
         "channel.create", "channel.rename", "channel.delete", "channel.default", "channel.move", "channel.reorder",
-        "channel.rules", "channel.forum", "channel.list", "channel.slowmode", "channel.lock", "channel.unlock",
+        "channel.rules", "channel.forum", "channel.list", "channel.slowmode", "channel.lock", "channel.unlock", "channel.takeover",
         "channel.voice_settings", "channel.room_create", "channel.room_update", "channel.room_delete",
         "thread.rename", "thread.delete",
         "overwrite.set", "overwrite.clear", "overwrite.sync", "overwrite.detach",
@@ -755,6 +755,13 @@ QStringList AuditLogSection::detailLines(const QJsonObject& entry) {
     const QJsonObject d = entry["details"].toObject();
     QStringList lines;
     if (d.isEmpty()) return lines;
+
+    // A channel a reflex made, closed or locked, and why: a reflex's own doing says which.
+    if (action.startsWith(QLatin1String("channel.")) && d.contains("reflex")) {
+        const QString name = clean(d["reflex"].toObject()["name"].toString());
+        if (!name.isEmpty()) lines << tr("audit.detail.byReflex").arg(name);
+        if (d["reason"].toString() == QLatin1String("idle")) lines << tr("audit.detail.quiet");
+    }
 
     if (action == QLatin1String("category.rename") || action == QLatin1String("channel.rename")
         || action == QLatin1String("thread.rename")) {

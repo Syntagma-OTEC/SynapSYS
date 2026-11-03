@@ -359,6 +359,7 @@ namespace {
             category.sourceName = c.name;
             category.name = cleaned(c.name, tmpl::kMaxNameChars, d.shortenedNames);
             category.nativeOverwrites = c.overwrites;
+            category.nativeRef = c.ref;
             overwrites += c.overwrites.size();
             d.items.append(category);
             const int categoryIndex = d.items.size() - 1;
@@ -997,6 +998,12 @@ std::optional<QJsonObject> remapReflex(const QJsonObject& definition, const std:
             if (it.key() == QLatin1String("role") && it->isString()) out[it.key()] = role(it->toString());
             else if ((it.key() == QLatin1String("roles") || it.key() == QLatin1String("who")) && it->isArray()) out[it.key()] = list(*it, role);
             else if (it.key() == QLatin1String("channel") && it->isString()) out[it.key()] = channel(it->toString());
+            else if (it.key() == QLatin1String("category") && it->isString()) {
+                // Where a Create channel step makes its channels: a category that does not come along leaves the reflex behind.
+                const QString to = channel(it->toString());
+                widened = widened || to.isEmpty();
+                out[it.key()] = to;
+            }
             else if (it.key() == QLatin1String("channels") && it->isArray()) out[it.key()] = list(*it, channel);
             else out[it.key()] = walk(*it);
         }
@@ -1049,6 +1056,7 @@ QByteArray exportTemplate(const ServerShape& shape) {
     for (const ServerShape::Category& c : shape.categories) {
         const QString categoryRef = QLatin1Char('k') + QString::number(n++);
         plan.categories.append({ categoryRef, c.name, byRef(c.overwrites) });
+        refOfChannel.insert(QString::number(c.id), categoryRef);
 
         for (const ServerShape::Channel& ch : c.channels) {
             const QString channelRef = QLatin1Char('c') + QString::number(n++);

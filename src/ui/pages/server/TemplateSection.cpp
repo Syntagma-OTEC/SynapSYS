@@ -540,6 +540,9 @@ templates::ServerShape TemplateSection::currentShape() const {
             const QStandardItem* channelItem = categoryItem->child(c);
             templates::ServerShape::Channel channel;
             channel.id = channelItem->data(PersistentIdRole).toString().toULongLong();
+
+            // What a reflex made for one member is not the server's shape: a template never carries it.
+            if (session_->reflexOfChannel(channel.id) != 0) continue;
             channel.name = channelItem->text();
             channel.type = static_cast<ChannelType>(channelItem->data(ChannelTypeRole).toInt());
             // Following its category, or its own set: the tree tells the owner which.
@@ -770,7 +773,6 @@ void TemplateSection::refresh() {
         if (item.isCategory() && item.renamed) info << tr("label.templateChipRenamed").arg(item.sourceName);
         if (!item.isCategory()) {
             if (item.kind == templates::SourceKind::Stage && item.type == ChannelType::Voice) info << tr("label.templateChipWasStage");
-            else if (item.type == ChannelType::Voice) info << tr("label.templateChipPlaceholder");
             if (item.type != item.firstType) info << tr("label.templateChipWas").arg(kindName(item.firstType).toLower());
             if (item.type == ChannelType::Forum && !item.tags.isEmpty()) info << tr("label.templateChipTags").arg(item.tags.size());
             if (categoryOn && item.include && item.type == ChannelType::Rules) ++rulesChannels;

@@ -13,6 +13,7 @@
 #include "src/ui/components/elements/MemberCard/RolePicker.h"
 #include "src/ui/components/elements/MemberCard/RolePill.h"
 
+#include <QCheckBox>
 #include <QComboBox>
 #include <QPointer>
 #include <QStandardItemModel>
@@ -21,6 +22,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QMenu>
+#include <QMouseEvent>
 #include <QPushButton>
 #include <QRegularExpressionValidator>
 #include <QStyle>
@@ -169,6 +171,117 @@ namespace synapsys::ui::reflexes {
         }
         combo->setModel(model); // the one it had was its own, and goes with this
         choose(combo, chosen ? QString::number(chosen) : QString());
+    }
+
+    namespace {
+        /** @brief A menu of ticks that stays open while one is clicked, so several roles go in at one opening. */
+        class StayOpenMenu : public QMenu {
+        public:
+            using QMenu::QMenu;
+
+        protected:
+            void mouseReleaseEvent(QMouseEvent* event) override {
+                QAction* action = actionAt(event->pos());
+                if (action && action->isCheckable() && action->isEnabled()) {
+                    action->trigger();
+                    return;
+                }
+                QMenu::mouseReleaseEvent(event);
+            }
+        };
+    }
+
+    RoleSelect::RoleSelect(std::function<QVector<QPair<QString, quint64>>()> offer, std::function<QString(quint64)> nameOf, QWidget* parent)
+        : QComboBox(parent), offer_(std::move(offer)), nameOf_(std::move(nameOf)) {
+        setObjectName(QStringLiteral("reflexPicker"));
+
+        // As wide as its words at most, never wider than its row: a long list is cut with an ellipsis.
+        setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+        setMinimumContentsLength(8);
+        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        addItem(QString());
+        summarize();
+    }
+
+    void RoleSelect::setIds(const QVector<quint64>& ids) {
+        ids_ = ids;
+        summarize();
+    }
+
+    void RoleSelect::setEmptyText(const QString& text) {
+        emptyText_ = text;
+        summarize();
+    }
+
+    void RoleSelect::setMaxIds(int most) { most_ = most; }
+
+    void RoleSelect::summarize() {
+        QStringList names;
+        for (quint64 id : std::as_const(ids_)) names << (nameOf_ ? nameOf_(id) : QString::number(id));
+        const QString shown = names.isEmpty() ? emptyText_ : names.join(QStringLiteral(", "));
+        setItemText(0, shown);
+        setToolTip(shown);
+        setAccessibleDescription(shown);
+    }
+
+    void RoleSelect::showPopup() {
+        StayOpenMenu menu(this);
+        menu.setMinimumWidth(width());
+
+        // What is ticked and since gone is listed too, so it can be unticked.
+        QVector<QPair<QString, quint64>> listed = offer_ ? offer_() : QVector<QPair<QString, quint64>>();
+        for (quint64 id : std::as_const(ids_)) {
+            const bool known = std::any_of(listed.cbegin(), listed.cend(), [id](const auto& r) { return r.second == id; });
+            if (!known) listed.prepend({ nameOf_ ? nameOf_(id) : QString::number(id), id });
+        }
+        for (const auto& [name, id] : std::as_const(listed)) {
+            QAction* action = menu.addAction(name);
+            action->setCheckable(true);
+            action->setChecked(ids_.contains(id));
+            connect(action, &QAction::toggled, this, [this, id, action] {
+                if (action->isChecked()) {
+                    if (ids_.size() >= most_ && !ids_.contains(id)) {
+                        const QSignalBlocker hold(action);
+                        action->setChecked(false);
+                        return;
+                    }
+                    if (!ids_.contains(id)) ids_.append(id);
+                } else {
+                    ids_.removeAll(id);
+                }
+                summarize();
+                emit changed();
+            });
+        }
+        if (listed.isEmpty()) menu.addAction(text("look.dropdownNoRoles"))->setEnabled(false);
+        menu.exec(mapToGlobal(QPoint(0, height())));
+    }
+
+    void fillPostChannels(QComboBox* combo, const EditorContext& ctx, const QVector<QPair<QString, quint64>>& channels, const QString& chosen) {
+        const QSignalBlocker hold(combo);
+        auto* model = new QStandardItemModel(combo);
+        auto* none = new QStandardItem(text("placeholder.chooseChannel"));
+        none->setData(QString(), Qt::UserRole);
+        model->appendRow(none);
+
+        // Where the run is, and what an earlier step made: by place, never by a value anyone typed.
+        if (hasPlace(ctx.trigger) || ctx.inButton) {
+            auto* here = new QStandardItem(text("step.channelHere"));
+            here->setData(QStringLiteral("@here"), Qt::UserRole);
+            model->appendRow(here);
+        }
+        if (!ctx.inButton) {
+            auto* made = new QStandardItem(text("step.channelNew"));
+            made->setData(QStringLiteral("@new"), Qt::UserRole);
+            model->appendRow(made);
+        }
+        for (const auto& [name, id] : channels) {
+            auto* item = new QStandardItem(QLatin1Char('#') + name);
+            item->setData(QString::number(id), Qt::UserRole);
+            model->appendRow(item);
+        }
+        combo->setModel(model);
+        choose(combo, chosen);
     }
 
     void fillSubjects(QComboBox* combo, const EditorContext& ctx, const QString& chosen) {
@@ -390,7 +503,7 @@ namespace synapsys::ui::reflexes {
         const QString about = about_->currentData().toString();
         if (about == QLatin1String("value")) {
             value_ = picker(line_);
-            for (const auto& group : valueGroups(ctx_->trigger, ctx_->options, ctx_->saved))
+            for (const auto& group : valueGroups(ctx_->trigger, ctx_->options, ctx_->saved, -1, false, ctx_->madeChannel))
                 for (const ValueInfo& info : group.second)
                     if (info.key != QLatin1String("channel:")) value_->addItem(info.label, info.key);
             choose(value_, condition.value("value").toString());
@@ -658,12 +771,19 @@ namespace synapsys::ui::reflexes {
         Row r;
         r.row = new QWidget(this);
         r.row->setObjectName(QStringLiteral("reflexOptionRow"));
-        auto* h = new QHBoxLayout(r.row);
-        h->setContentsMargins(10, 4, 6, 4);
-        h->setSpacing(8);
+        // The parts wrap onto a second line when the room is narrow, as a sentence's do.
+        // The remove button stays at the row's end; the fields before it wrap, level with each other.
+        auto* outer = new QHBoxLayout(r.row);
+        outer->setContentsMargins(10, 4, 6, 4);
+        outer->setSpacing(8);
+        auto* parts = new QWidget(r.row);
+        parts->setObjectName(QStringLiteral("reflexSentence"));
+        auto* h = new FlowLayout(parts, 8);
+        h->setLineAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+        outer->addWidget(parts, 1);
 
         // A name as the command list shows it: lower case, no spaces.
-        r.name = new QLineEdit(option.value("name").toString(), r.row);
+        r.name = new QLineEdit(option.value("name").toString(), parts);
         r.name->setObjectName(QStringLiteral("reflexField"));
         r.name->setMaxLength(kMaxCommandName);
         r.name->setPlaceholderText(text("placeholder.optionName"));
@@ -672,28 +792,22 @@ namespace synapsys::ui::reflexes {
         r.name->setValidator(new QRegularExpressionValidator(QRegularExpression(QStringLiteral("[a-z0-9_-]{0,32}")), r.name));
         h->addWidget(r.name);
 
-        r.type = picker(r.row);
+        r.type = picker(parts);
         for (const char* type : { "text", "number", "member", "role", "channel", "choice", "yesno" })
             r.type->addItem(text(QStringLiteral("optionType.%1").arg(QLatin1String(type)).toLatin1().constData()), QString::fromLatin1(type));
         choose(r.type, option.value("type").toString(QStringLiteral("text")));
         h->addWidget(r.type);
 
-        r.rule = new QWidget(r.row);
+        r.rule = new QWidget(parts);
         r.rule->setObjectName(QStringLiteral("reflexSentence"));
         auto* rule = new QHBoxLayout(r.rule);
         rule->setContentsMargins(0, 0, 0, 0);
         rule->setSpacing(6);
-        h->addWidget(r.rule, 1);
+        h->addWidget(r.rule);
 
-        r.required = new QPushButton(r.row);
-        r.required->setObjectName(QStringLiteral("reflexRequired"));
-        r.required->setCheckable(true);
-        r.required->setCursor(Qt::PointingHandCursor);
+        // A box to tick: the person must fill it in.
+        r.required = new QCheckBox(text("label.requiredBox"), parts);
         r.required->setChecked(option.value("required").toBool());
-        const auto label = [b = r.required] {
-            b->setText(text(b->isChecked() ? "label.required" : "label.optional"));
-        };
-        label();
         h->addWidget(r.required);
 
         auto* remove = new QToolButton(r.row);
@@ -701,7 +815,7 @@ namespace synapsys::ui::reflexes {
         remove->setIcon(QIcon(glyph(Glyph::Close, 14, muted(), devicePixelRatioF())));
         remove->setToolTip(text("tooltip.removeOption"));
         remove->setAccessibleName(text("tooltip.removeOption"));
-        h->addWidget(remove);
+        outer->addWidget(remove, 0, Qt::AlignTop);
 
         rows_->addWidget(r.row);
         list_.append(r);
@@ -710,10 +824,7 @@ namespace synapsys::ui::reflexes {
 
         QWidget* row = r.row;
         connect(r.name, &QLineEdit::textEdited, this, &OptionsTable::changed);
-        connect(r.required, &QPushButton::toggled, this, [this, label] {
-            label();
-            emit changed();
-        });
+        connect(r.required, &QCheckBox::toggled, this, &OptionsTable::changed);
         connect(r.type, qOverload<int>(&QComboBox::currentIndexChanged), this, [this, row] {
             for (Row& each : list_)
                 if (each.row == row) buildRule(each, QJsonObject{ {"type", each.type->currentData().toString()} });
@@ -847,7 +958,8 @@ namespace synapsys::ui::reflexes {
                 flow->addWidget(word(text("step.postIn"), line));
                 channel_ = picker(line);
                 channelsOf_ = &ctx_->postChannels;
-                fillChannels(channel_, *channelsOf_, step.value("channel").toString().toULongLong());
+                fillPostChannels(channel_, *ctx_, *channelsOf_,
+                                 step.contains("into") ? QStringLiteral("@") + step.value("into").toString() : step.value("channel").toString());
                 flow->addWidget(channel_);
             } else {
                 flow->addWidget(glyphLabel(Glyph::Reply, line));
@@ -1129,7 +1241,9 @@ namespace synapsys::ui::reflexes {
         if (reader_) return reader_();
         QJsonObject o{ {"kind", kind_} };
         if (kind_ == QLatin1String("post")) {
-            o["channel"] = channel_->currentData().toString();
+            const QString where = channel_->currentData().toString();
+            if (where.startsWith(QLatin1Char('@'))) o["into"] = where.mid(1);
+            else o["channel"] = where;
             words_->write(o);
             look_->write(o);
         } else if (kind_ == QLatin1String("reply")) {
@@ -1183,7 +1297,7 @@ namespace synapsys::ui::reflexes {
     bool StepCard::handsOutRoles() const {
         if (kind_ == QLatin1String("give_role") || kind_ == QLatin1String("take_role") || kind_ == QLatin1String("timeout")
             || kind_ == QLatin1String("slow_mode") || kind_ == QLatin1String("lock") || kind_ == QLatin1String("pause_invites")
-            || kind_ == QLatin1String("delete"))
+            || kind_ == QLatin1String("delete") || kind_ == QLatin1String("create_channel") || kind_ == QLatin1String("delete_channel"))
             return true;
         return (then_ && then_->handsOutRoles()) || (otherwise_ && otherwise_->handsOutRoles()) || (look_ && look_->handsOutRoles());
     }
@@ -1199,7 +1313,10 @@ namespace synapsys::ui::reflexes {
     void StepCard::refreshContext() {
         // Roles and channels made since it was built are offered too; what was chosen stays chosen.
         if (role_) fillRoles(role_, *ctx_, role_->currentData().toString().toULongLong());
-        if (channel_ && channelsOf_) fillChannels(channel_, *channelsOf_, channel_->currentData().toString().toULongLong());
+        if (channel_ && channelsOf_ && kind_ == QLatin1String("post"))
+            fillPostChannels(channel_, *ctx_, *channelsOf_, channel_->currentData().toString());
+        else if (channel_ && channelsOf_)
+            fillChannels(channel_, *channelsOf_, channel_->currentData().toString().toULongLong());
 
         // Whom it is about, and where it answers, follow what sets the reflex off.
         if (target_) fillSubjects(target_, *ctx_, target_->currentData().toString());
@@ -1314,6 +1431,11 @@ namespace synapsys::ui::reflexes {
         if (!ctx_->calendars.isEmpty()) add("menu.stepCreateEvent", "create_event");
         if (!ctx_->lists.isEmpty()) add("menu.stepCreateListItem", "create_list_item");
         if (!ctx_->forums.isEmpty()) add("menu.stepCreateForumPost", "create_forum_post");
+
+        // Channels a reflex makes for someone, and closes: only where there is someone, and a place.
+        menu->addSeparator();
+        if (hasUser(ctx_->trigger) || ctx_->inButton) add("menu.stepCreateChannel", "create_channel");
+        if (hasPlace(ctx_->trigger) || ctx_->inButton || ctx_->madeChannel) add("menu.stepDeleteChannel", "delete_channel");
     }
 
     void StepList::addStep(const QString& kind) {
@@ -1329,6 +1451,17 @@ namespace synapsys::ui::reflexes {
         if (kind == QLatin1String("delete_recent")) step = QJsonObject{ {"kind", "delete"}, {"what", "recent"}, {"count", 10} };
         if (kind == QLatin1String("slow_mode")) { step["seconds"] = 30; step["minutes"] = 15; }
         if (kind == QLatin1String("lock")) { step["locked"] = true; step["minutes"] = 15; }
+        if (kind == QLatin1String("create_channel")) {
+            const QString who = ctx_->inButton || !hasMember(ctx_->trigger) ? QStringLiteral("user") : QStringLiteral("member");
+            step["name"] = QStringLiteral("channel-{%1.name}").arg(who);
+            step["category"] = ctx_->categories.isEmpty() ? QString() : QString::number(ctx_->categories.first().second);
+            step["type"] = QStringLiteral("text");
+            step["target"] = who;
+            step["roles"] = QJsonArray();
+            step["perMember"] = 1;
+            step["idleDays"] = 0;
+        }
+        if (kind == QLatin1String("delete_channel")) { step["into"] = hasPlace(ctx_->trigger) || ctx_->inButton ? QStringLiteral("here") : QStringLiteral("new"); step["minutes"] = 0; }
         if (kind == QLatin1String("pause_invites")) step["minutes"] = 15;
         if (kind == QLatin1String("create_poll")) { step["choices"] = QJsonArray{ QString(), QString() }; step["closesIn"] = 86400; }
         if (kind == QLatin1String("create_event")) { step["minutes"] = 60; step["duration"] = 60; }

@@ -433,6 +433,7 @@ void EventController::onChannelsLoaded(const QJsonArray& channelsArray) {
     QHash<quint64, model::ChannelType> types;
     QHash<QString, QVector<model::Overwrite>> overwrites;
     QSet<quint64> ownSets;
+    QHash<quint64, quint64> reflexMade;
     QHash<quint64, quint64> categories;
     QHash<quint64, session::ClientSession::ChannelModeration> moderation;
 
@@ -459,6 +460,7 @@ void EventController::onChannelsLoaded(const QJsonArray& channelsArray) {
 
             // Only managers are told; a channel not said to hold its own follows its category.
             if (ch.contains("synced") && !ch["synced"].toBool()) ownSets.insert(chId);
+            if (const quint64 reflex = ch["reflex"].toString().toULongLong(); reflex != 0) reflexMade.insert(chId, reflex);
 
             // Slow mode and a lock, told to everyone who sees the channel; the lock only while it holds.
             const QJsonObject lock = ch["lock"].toObject();
@@ -478,6 +480,7 @@ void EventController::onChannelsLoaded(const QJsonArray& channelsArray) {
     uiController->getMessageModel()->setChannelNames(channelNames);
     session_->setChannelTypes(types);
     session_->setModeration(moderation);
+    session_->setReflexChannels(reflexMade);
     session_->setChannelPermissions(permissions, overwrites, ownSets, categories);
 
     // A channel deleted while open is left unselected here; ChannelController

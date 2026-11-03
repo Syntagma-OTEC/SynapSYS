@@ -13,6 +13,7 @@
 #include "ReflexUi.h"
 #include "src/model/Role.h"
 
+#include <QComboBox>
 #include <QFrame>
 #include <QJsonArray>
 #include <QJsonObject>
@@ -22,7 +23,7 @@
 
 #include <functional>
 
-class QComboBox;
+class QCheckBox;
 class QLabel;
 class QLineEdit;
 class QPushButton;
@@ -50,6 +51,8 @@ namespace synapsys::ui::reflexes {
         QVector<QPair<QString, quint64>> calendars;      ///< Calendars, lists and forums: where those steps make things.
         QVector<QPair<QString, quint64>> lists;
         QVector<QPair<QString, quint64>> forums;
+        QVector<QPair<QString, quint64>> categories;     ///< Where a Create channel step makes its channels.
+        bool madeChannel = false;                        ///< A Create channel step is among the steps: what it made has values.
         bool inButton = false;                           ///< A button's steps: whoever pressed is the user; no buttons, waits or forms.
         bool again = false;                              ///< That button may be pressed again: nothing under it decides the post.
         int formQuestions = -1;                          ///< Questions of the forms it asks with, the most; -1 for none.
@@ -93,8 +96,53 @@ namespace synapsys::ui::reflexes {
     /** @brief Fills a combo with channels, the current one chosen. */
     void fillChannels(QComboBox* combo, const QVector<QPair<QString, quint64>>& channels, quint64 chosen);
 
+    /**
+     * @brief Fills a combo with channels to post in, and with the places a run has: the channel it is in, and the one an
+     *        earlier step made. A channel is "123"; a place is "@here" or "@new".
+     * @param chosen A channel's id, or a place with its @.
+     */
+    void fillPostChannels(QComboBox* combo, const EditorContext& ctx, const QVector<QPair<QString, quint64>>& channels, const QString& chosen);
+
     /** @brief Fills a combo with whom a step or a condition can be about: the member, who used it, member options. */
     void fillSubjects(QComboBox* combo, const EditorContext& ctx, const QString& chosen);
+
+    /**
+     * @class RoleSelect
+     * @brief Roles chosen from a dropdown: a box that says which, and opens a list of ticks that stays open while
+     *        several are picked. It never makes its row wider than the room there is.
+     */
+    class RoleSelect : public QComboBox {
+        Q_OBJECT
+    public:
+        /** @param offer The roles that can be ticked, by name and id, asked each time the list opens. */
+        RoleSelect(std::function<QVector<QPair<QString, quint64>>()> offer, std::function<QString(quint64)> nameOf,
+                   QWidget* parent = nullptr);
+
+        void setIds(const QVector<quint64>& ids);
+        QVector<quint64> ids() const { return ids_; }
+
+        /** @brief What it says while none is ticked: "Anyone", "Nobody else". */
+        void setEmptyText(const QString& text);
+
+        /** @brief The most that can be ticked; the rest are left unticked once it is reached. */
+        void setMaxIds(int most);
+
+        void showPopup() override;
+        void hidePopup() override {}
+
+    signals:
+        void changed();
+
+    private:
+        /** @brief Says which are ticked, in the box. */
+        void summarize();
+
+        std::function<QVector<QPair<QString, quint64>>()> offer_;
+        std::function<QString(quint64)> nameOf_;
+        QString emptyText_;
+        QVector<quint64> ids_;
+        int most_ = 25;
+    };
 
     /**
      * @class IdPills
@@ -240,7 +288,7 @@ namespace synapsys::ui::reflexes {
             QLineEdit* first = nullptr;     ///< Text: the longest; number: the least.
             QLineEdit* second = nullptr;    ///< Number: the most.
             QPushButton* flag = nullptr;    ///< Member: not themselves.
-            QPushButton* required = nullptr;
+            QCheckBox* required = nullptr;
         };
 
         void addRow(const QJsonObject& option);

@@ -164,7 +164,7 @@ namespace synapsys::controller {
         QStringList exportReflexIds_;                 ///< Asked for, not yet in.
         bool exportListAsked_ = false;
 
-        QJsonObject importedRoles_, importedChannels_;   ///< The server's answer: reference → new id.
+        QJsonObject importedRoles_, importedChannels_, importedCategories_;   ///< The server's answer: reference → new id.
         QVector<QJsonObject> pendingReflexes_;
         int valuesWaiting_ = 0;
         int reflexesSaved_ = 0, reflexesFailed_ = 0;

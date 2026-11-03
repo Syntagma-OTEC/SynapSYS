@@ -15180,6 +15180,296 @@ private slots:
     }
 
 
+    // --- Phase 15a: channels reflexes make ---
+
+    void reflexesMakeChannelsOnlyWhenTheOwnerSaysSoAndCloseOnlyTheirOwn() {
+        REQUIRE_SERVER();
+        using namespace synapsys::model;
+        if (ownerPass_.isEmpty()) QSKIP("owner case did not run");
+
+        ProtocolClient owner;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        owner.collect(300); owner.forget();
+        ReflexesGone gone{ *this, owner };
+
+        const auto setSetting = [&](const QString& name, int value) {
+            owner.forget();
+            owner.send(MAGIC_SETTINGS_UPDATE, { {"name", name}, {"value", value} });
+            Frame r;
+            return owner.await(MAGIC_SETTINGS_UPDATE_RESPONSE, &r) && r.status == 0;
+        };
+        struct Settings {
+            decltype(setSetting)& set;
+            ~Settings() {
+                set(QStringLiteral("reflexChannels"), 0);
+                set(QStringLiteral("reflexChannelsServer"), 200);
+                set(QStringLiteral("reflexChannelsPerReflex"), 50);
+                set(QStringLiteral("reflexChannelWait"), 30);
+            }
+        } settingsBack{ setSetting };
+
+        // Everything a client hears for a while: the last tree, and what was said privately.
+        struct Heard { QJsonArray tree; QList<QJsonObject> notices; };
+        QHash<const ProtocolClient*, QJsonArray> known;   // each one's tree as last told, kept while nothing new comes
+        const auto listen = [&known](ProtocolClient& c, int ms) {
+            Heard heard;
+            QElapsedTimer clock;
+            clock.start();
+            while (clock.elapsed() < ms) {
+                for (const Frame& fr : c.collect(150)) {
+                    if (fr.magic == MAGIC_CHANNEL_STRUCTURE) known[&c] = fr.payload.value("channels").toArray();
+                    if (fr.magic == MAGIC_REFLEX_EPHEMERAL) heard.notices << fr.payload;
+                }
+            }
+            heard.tree = known.value(&c);
+            return heard;
+        };
+        const auto tickets = [](const QJsonArray& tree) {
+            QList<QJsonObject> out;
+            for (const QJsonValue& cat : tree)
+                for (const QJsonValue& ch : cat.toObject().value("channels").toArray())
+                    if (ch.toObject().value("name").toString().startsWith(QStringLiteral("ticket-"))) out << ch.toObject();
+            return out;
+        };
+
+        QString category;
+        uint32_t key = 0;
+        const QString room = makeKeyedRoom(owner, QStringLiteral("help-desk"), &category, &key);
+        const QString staff = makeRole(owner, QStringLiteral("Ticket staff"), 0);
+        QVERIFY(!room.isEmpty() && !staff.isEmpty());
+
+        // A command that makes a private channel for whoever used it, with a button in it that closes it.
+        const QJsonObject ticket{
+            {"name", "Ticket"}, {"persona", "Helpdesk"},
+            {"trigger", QJsonObject{ {"kind", "command"}, {"name", "ticket"}, {"description", "Open a ticket"}, {"roles", QJsonArray{ "1" }} }},
+            {"steps", QJsonArray{
+                QJsonObject{ {"kind", "create_channel"}, {"name", "ticket-{member.name}"}, {"category", category}, {"type", "text"},
+                             {"roles", QJsonArray{ staff }}, {"perMember", 1}, {"idleDays", 7} },
+                QJsonObject{ {"kind", "post"}, {"into", "new"}, {"text", "Hi {member.mention}"}, {"pings", "none"},
+                             {"buttons", QJsonArray{ QJsonObject{ {"label", "Close"}, {"again", true}, {"steps", QJsonArray{
+                                 QJsonObject{ {"kind", "delete_channel"}, {"into", "here"} } }} } }} },
+                QJsonObject{ {"kind", "reply"}, {"text", "Opened: {new.channel}"} } }} };
+
+        // For anyone to use, so whoever saves it confirms what it lets them do.
+        QCOMPARE(saveReflex(owner, ticket).value("error").toString(), QStringLiteral("NEEDS_CONFIRM"));
+        const auto saveConfirmed = [&](const QJsonObject& definition) {
+            return reflexAsk(owner, MAGIC_REFLEX_SAVE, MAGIC_REFLEX_SAVE_RESPONSE,
+                             { {"definition", definition}, {"enabled", true}, {"confirmEveryone", true} });
+        };
+        const QJsonObject saved = saveConfirmed(ticket);
+        QVERIFY2(!saved.value("id").toString().isEmpty(), qPrintable(saved.value("error").toString() + " " + saved.value("where").toString()));
+
+        // Another reflex that tries to close whatever channel it is used in.
+        const QJsonObject sweeper{
+            {"name", "Sweeper"}, {"persona", "Sweeper"},
+            {"trigger", QJsonObject{ {"kind", "command"}, {"name", "sweep"}, {"description", "Close this"}, {"roles", QJsonArray{ "1" }} }},
+            {"steps", QJsonArray{ QJsonObject{ {"kind", "delete_channel"}, {"into", "here"} } }} };
+        const QJsonObject sweeperSaved = saveConfirmed(sweeper);
+        QVERIFY2(!sweeperSaved.value("id").toString().isEmpty(), qPrintable(sweeperSaved.value("error").toString()));
+
+        QString aName, aPass, aId, bName, bPass, bId, cName, cPass, cId;
+        QVERIFY(registerThrowaway(QStringLiteral("tixa"), &aName, &aPass, &aId));
+        QVERIFY(registerThrowaway(QStringLiteral("tixb"), &bName, &bPass, &bId));
+        QVERIFY(registerThrowaway(QStringLiteral("tixc"), &cName, &cPass, &cId));
+        ProtocolClient a, b, c;
+        QVERIFY(loginAs(a, aName, aPass) && loginAs(b, bName, bPass) && loginAs(c, cName, cPass));
+        QVERIFY(setRole(owner, cId, staff, true));
+        a.collect(300); a.forget(); b.collect(300); b.forget(); c.collect(300); c.forget();
+
+        // Off until the owner says so: a private answer, and nothing made.
+        quint8 status = 1;
+        useCommand(a, room, QStringLiteral("ticket"), {}, &status);
+        QCOMPARE(status, quint8(0));
+        Heard heard = listen(a, 1500);
+        QVERIFY2(!heard.notices.isEmpty(), "no answer came");
+        QCOMPARE(heard.notices.first().value("notice").toString(), QStringLiteral("CHANNELS_OFF"));
+        QVERIFY(tickets(listen(owner, 300).tree).isEmpty());
+
+        // The owner's alone, an Administrator's too little.
+        QString why;
+        QVERIFY2(changeRole(bId, QStringLiteral("Administrator"), true, &why), qPrintable(why));
+        b.forget();
+        b.send(MAGIC_SETTINGS_UPDATE, { {"name", "reflexChannels"}, {"value", 1} });
+        QVERIFY(b.await(MAGIC_SETTINGS_UPDATE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        QVERIFY2(changeRole(bId, QStringLiteral("Administrator"), false, &why), qPrintable(why));
+        QVERIFY(setSetting(QStringLiteral("reflexChannels"), 1));
+        QVERIFY(setSetting(QStringLiteral("reflexChannelWait"), 5));
+        owner.collect(300); owner.forget(); a.collect(300); a.forget(); b.collect(300); b.forget(); c.collect(300); c.forget();
+
+        // On: the channel is made, private to them, the staff and the administrators, and the owner's tree names the reflex.
+        useCommand(a, room, QStringLiteral("ticket"), {}, &status);
+        QCOMPARE(status, quint8(0));
+        heard = listen(a, 2500);
+        QList<QJsonObject> mine = tickets(heard.tree);
+        QCOMPARE(mine.size(), 1);
+        const QString made = mine.first().value("id").toString();
+        QVERIFY(mine.first().value("name").toString().startsWith(QStringLiteral("ticket-")));
+        QVERIFY(!mine.first().value("name").toString().contains(QLatin1Char(' ')));
+        QVERIFY(hasPermission(mine.first().value("permissions").toString().toULongLong(), SendMessages));
+        QVERIFY(tickets(listen(b, 300).tree).isEmpty());
+        QCOMPARE(tickets(listen(c, 300).tree).size(), 1);
+        const QList<QJsonObject> seen = tickets(listen(owner, 300).tree);
+        QCOMPARE(seen.size(), 1);
+        QCOMPARE(seen.first().value("reflex").toString(), saved.value("id").toString());
+
+        // One open at a time for a member; told so, with where it is.
+        useCommand(a, room, QStringLiteral("ticket"), {}, &status);
+        heard = listen(a, 1500);
+        QVERIFY(!heard.notices.isEmpty());
+        QCOMPARE(heard.notices.last().value("notice").toString(), QStringLiteral("ALREADY_OPEN"));
+        QCOMPARE(heard.notices.last().value("channel").toString(), made);
+        QCOMPARE(tickets(listen(owner, 300).tree).size(), 1);
+
+        // Made in its own channel, a command never makes another: no chains.
+        owner.forget();
+        c.forget();
+        useCommand(c, made, QStringLiteral("ticket"), {}, &status);
+        heard = listen(c, 1500);
+        QVERIFY2(heard.notices.isEmpty(), "a reflex made a channel from a channel it had made");
+        QCOMPARE(tickets(listen(owner, 300).tree).size(), 1);
+
+        // Only the reflex that made it closes it: another one's step is refused, in this channel and in any other.
+        useCommand(a, made, QStringLiteral("sweep"), {}, &status);
+        QCOMPARE(status, quint8(0));
+        useCommand(a, room, QStringLiteral("sweep"), {}, &status);
+        QTest::qWait(1500);
+        const QJsonArray runs = reflexAsk(owner, MAGIC_REFLEX_HISTORY, MAGIC_REFLEX_HISTORY_RESPONSE, { {"id", sweeperSaved.value("id").toString()} }).value("runs").toArray();
+        QVERIFY(!runs.isEmpty());
+        for (const QJsonValue& run : runs) QCOMPARE(run.toObject().value("reason").toString(), QStringLiteral("NOT_MINE"));
+        QCOMPARE(tickets(listen(owner, 300).tree).size(), 1);
+
+        // Its permissions are the reflex's, until taken over; never by someone without Manage Channels.
+        QVERIFY(channelBatch(owner, { QJsonObject{ {"type", "set_permissions"}, {"kind", "channel"}, {"id", made}, {"roleId", staff},
+                                                   {"allow", "0"}, {"deny", QString::number(SendMessages)} } }, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("REFLEX_CHANNEL"));
+        QCOMPARE(reflexAsk(a, MAGIC_REFLEX_CHANNEL_TAKEOVER, MAGIC_REFLEX_CHANNEL_TAKEOVER_RESPONSE, { {"channelId", made} }).value("error").toString(),
+                 QStringLiteral("FORBIDDEN"));
+        QCOMPARE(reflexAsk(owner, MAGIC_REFLEX_CHANNEL_TAKEOVER, MAGIC_REFLEX_CHANNEL_TAKEOVER_RESPONSE, { {"channelId", "1"} }).value("error").toString(),
+                 QStringLiteral("NOT_FOUND"));
+        const QJsonObject taken = reflexAsk(owner, MAGIC_REFLEX_CHANNEL_TAKEOVER, MAGIC_REFLEX_CHANNEL_TAKEOVER_RESPONSE, { {"channelId", made} });
+        QVERIFY2(!taken.contains("error"), qPrintable(taken.value("error").toString()));
+        QCOMPARE(reflexAsk(owner, MAGIC_REFLEX_CHANNEL_TAKEOVER, MAGIC_REFLEX_CHANNEL_TAKEOVER_RESPONSE, { {"channelId", made} }).value("error").toString(),
+                 QStringLiteral("NOT_FOUND"));
+        QVERIFY(auditPage(owner, { {"action", "channel.takeover"} }, &f));
+        QVERIFY(!aboutTarget(f, made).isEmpty());
+        QVERIFY(channelBatch(owner, { QJsonObject{ {"type", "clear_permissions"}, {"kind", "channel"}, {"id", made}, {"roleId", staff} } }, &f));
+        QVERIFY(f.payload.value("success").toBool());
+
+        // Taken over, it is an ordinary channel: the member can open another one, and the first is left to the administrators.
+        owner.collect(300); owner.forget(); a.collect(300); a.forget();
+        QTest::qWait(5200);   // the wait between two for one member
+        useCommand(a, room, QStringLiteral("ticket"), {}, &status);
+        heard = listen(a, 2500);
+        QCOMPARE(tickets(heard.tree).size(), 2);
+
+        // Closed from its own button: gone with what was said in it, in the log with the reflex.
+        QString second;
+        for (const QJsonObject& ch : tickets(heard.tree))
+            if (ch.value("id").toString() != made) second = ch.value("id").toString();
+        QVERIFY(!second.isEmpty());
+        const QJsonObject post = reflexPostIn(owner, second, 3000);
+        QVERIFY2(!post.isEmpty(), "the post with the button never came");
+        owner.forget();
+        QVERIFY(!reflexAsk(owner, MAGIC_REFLEX_BUTTON, MAGIC_REFLEX_BUTTON_RESPONSE, { {"messageId", post.value("id").toString()}, {"button", 0} }).contains("error"));
+        heard = listen(owner, 2500);
+        QCOMPARE(tickets(heard.tree).size(), 1);
+        QCOMPARE(tickets(heard.tree).first().value("id").toString(), made);
+        QVERIFY(auditPage(owner, { {"action", "channel.delete"} }, &f));
+        const QList<QJsonObject> deleted = aboutTarget(f, second);
+        QVERIFY(!deleted.isEmpty());
+        QCOMPARE(deleted.first().value("details").toObject().value("reflex").toObject().value("id").toString(), saved.value("id").toString());
+
+        // Capped: one for the whole reflex, and the second member is told so.
+        QVERIFY(setSetting(QStringLiteral("reflexChannelsPerReflex"), 1));
+        useCommand(c, room, QStringLiteral("ticket"), {}, &status);
+        QCOMPARE(tickets(listen(c, 2500).tree).size(), 1);   // theirs; the first is no longer theirs to see
+        QCOMPARE(tickets(listen(owner, 300).tree).size(), 2);
+        b.collect(300); b.forget();
+        useCommand(b, room, QStringLiteral("ticket"), {}, &status);
+        heard = listen(b, 1500);
+        QVERIFY(!heard.notices.isEmpty());
+        QCOMPARE(heard.notices.last().value("notice").toString(), QStringLiteral("CHANNEL_LIMIT"));
+
+        // What is left is swept away by the owner, as any channel is.
+        for (const QJsonObject& ch : tickets(listen(owner, 300).tree))
+            channelBatch(owner, { QJsonObject{ {"type", "delete_channel"}, {"id", ch.value("id").toString()} } }, &f);
+        dropRoles(owner, { staff });
+    }
+
+    void aChannelAReflexMadeIsClosedWhenItsTimeComes() {
+        REQUIRE_SERVER();
+        using namespace synapsys::model;
+        if (ownerPass_.isEmpty()) QSKIP("owner case did not run");
+
+        ProtocolClient owner;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        owner.collect(300); owner.forget();
+        ReflexesGone gone{ *this, owner };
+        const auto setSetting = [&](const QString& name, int value) {
+            owner.forget();
+            owner.send(MAGIC_SETTINGS_UPDATE, { {"name", name}, {"value", value} });
+            Frame r;
+            return owner.await(MAGIC_SETTINGS_UPDATE_RESPONSE, &r) && r.status == 0;
+        };
+        struct Off {
+            decltype(setSetting)& set;
+            ~Off() { set(QStringLiteral("reflexChannels"), 0); }
+        } off{ setSetting };
+        QVERIFY(setSetting(QStringLiteral("reflexChannels"), 1));
+
+        QString category;
+        uint32_t key = 0;
+        const QString room = makeKeyedRoom(owner, QStringLiteral("brief-desk"), &category, &key);
+        QVERIFY(!room.isEmpty());
+        const QJsonObject brief{
+            {"name", "Brief"}, {"persona", "Brief"},
+            {"trigger", QJsonObject{ {"kind", "command"}, {"name", "brief"}, {"description", "A short-lived room"}, {"roles", QJsonArray{ "1" }} }},
+            {"steps", QJsonArray{
+                QJsonObject{ {"kind", "create_channel"}, {"name", "brief-{member.name}"}, {"category", category}, {"type", "text"} },
+                QJsonObject{ {"kind", "delete_channel"}, {"into", "new"}, {"minutes", 1} } }} };
+        const QJsonObject saved = reflexAsk(owner, MAGIC_REFLEX_SAVE, MAGIC_REFLEX_SAVE_RESPONSE,
+                                            { {"definition", brief}, {"enabled", true}, {"confirmEveryone", true} });
+        QVERIFY2(!saved.value("id").toString().isEmpty(), qPrintable(saved.value("error").toString() + " " + saved.value("where").toString()));
+
+        owner.collect(300); owner.forget();
+        quint8 status = 1;
+        useCommand(owner, room, QStringLiteral("brief"), {}, &status);
+        QCOMPARE(status, quint8(0));
+
+        // Made now, gone within about two minutes: the sweep runs every minute.
+        const auto briefs = [](const QJsonArray& tree) {
+            int n = 0;
+            for (const QJsonValue& cat : tree)
+                for (const QJsonValue& ch : cat.toObject().value("channels").toArray())
+                    if (ch.toObject().value("name").toString().startsWith(QStringLiteral("brief-")) && ch.toObject().value("name").toString() != QLatin1String("brief-desk")) ++n;
+            return n;
+        };
+        QJsonArray tree;
+        bool appeared = false, gone2 = false;
+        QElapsedTimer clock;
+        clock.start();
+        while (clock.elapsed() < 150000 && !gone2) {
+            for (const Frame& fr : owner.collect(500))
+                if (fr.magic == MAGIC_CHANNEL_STRUCTURE) {
+                    tree = fr.payload.value("channels").toArray();
+                    const int n = briefs(tree);
+                    appeared |= n > 0;
+                    gone2 = appeared && n == 0;
+                }
+        }
+        QVERIFY2(appeared, "the channel was never made");
+        QVERIFY2(gone2, "the channel was not closed when its time came");
+        QVERIFY(auditPage(owner, { {"action", "channel.delete"} }, &f));
+        bool byReflex = false;
+        for (const QJsonValue& e : f.payload.value("entries").toArray())
+            byReflex |= e.toObject().value("details").toObject().value("reason").toString() == QLatin1String("reflex")
+                     && e.toObject().value("details").toObject().value("reflex").toObject().value("id").toString() == saved.value("id").toString();
+        QVERIFY(byReflex);
+    }
+
     void reflexEventPickerFires() {
         REQUIRE_SERVER();
         using namespace synapsys::model;

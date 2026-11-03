@@ -764,6 +764,46 @@ private slots:
                                         [&](const QString& c) { return channels.value(c); }));
     }
 
+    void aCreateChannelStepKeepsItsCategoryAndLosesItWithoutOne() {
+        // A reflex that makes channels names the category it makes them in: by reference in a template, an id when imported.
+        templates::ServerShape shape;
+        shape.name = QStringLiteral("Home");
+        shape.roles = { everyoneRole(), ownerRole() };
+        templates::ServerShape::Category tickets;
+        tickets.id = 77; tickets.name = "Tickets";
+        templates::ServerShape::Channel general;
+        general.id = 8; general.name = "general";
+        templates::ServerShape::Category talk;
+        talk.id = 7; talk.name = "Talk";
+        talk.channels = { general };
+        shape.categories = { talk, tickets };
+        shape.reflexes = { QJsonObject{ {"name", "Ticket"}, {"persona", "Helpdesk"},
+            {"trigger", QJsonObject{ {"kind", "command"}, {"name", "ticket"}, {"roles", QJsonArray{ "1" }} }},
+            {"steps", QJsonArray{ QJsonObject{ {"kind", "create_channel"}, {"name", "ticket-{member.name}"}, {"category", "77"},
+                                               {"type", "text"} } }} } };
+
+        const QByteArray saved = templates::exportTemplate(shape);
+        QVERIFY2(!saved.contains("\"77\""), "a category's id went out in a template");
+        const auto result = templates::read(saved, { "Owner" }, "General");
+        QVERIFY(result.draft);
+        const templates::Draft& d = *result.draft;
+        QCOMPARE(d.reflexes.size(), 1);
+        int tag = -1;
+        for (int i = 0; i < d.items.size(); ++i)
+            if (d.items[i].isCategory() && d.items[i].sourceName == QLatin1String("Tickets")) tag = i;
+        QVERIFY(tag >= 0 && !d.items[tag].nativeRef.isEmpty());
+
+        // Imported, it names the category the server made.
+        QHash<QString, QString> categories{ { d.items[tag].nativeRef, "900" } };
+        const auto everyone = [](const QString& r) { return r == tmpl::everyoneRef() ? QStringLiteral("1") : QString(); };
+        const auto mapped = templates::remapReflex(d.reflexes[0], everyone, [&](const QString& c) { return categories.value(c); });
+        QVERIFY(mapped);
+        QCOMPARE((*mapped)["steps"].toArray()[0].toObject()["category"].toString(), QStringLiteral("900"));
+
+        // Without its category it would make channels nowhere: the reflex stays behind.
+        QVERIFY(!templates::remapReflex(d.reflexes[0], everyone, [](const QString&) { return QString(); }));
+    }
+
     void reflexLinksAreWholeValues() {
         // A link put together from pieces is no link, and braces doubled stay braces.
         const QJsonObject reflex{ {"steps", QJsonArray{ QJsonObject{ {"kind", "post"}, {"channel", "a"},

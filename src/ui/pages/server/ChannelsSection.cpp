@@ -6,6 +6,7 @@
 #include "ChannelModerationEditor.h"
 #include "src/ui/ModerationGlyphs.h"
 #include "src/theme/ThemeColors.h"
+#include "src/theme/DisplayPrefs.h"
 #include "SubjectPicker.h"
 #include "src/ui/components/delegates/ChannelItemDelegate.h"
 #include "src/ui/components/elements/ElidedLabel/ElidedLabel.h"
@@ -54,6 +55,7 @@ namespace {
 
     /** @brief Marks a category or channel whose set keeps @everyone out, for the lock in the tree. */
     constexpr int kPrivateRole = Qt::UserRole + 40;
+    constexpr int kReflexRole = Qt::UserRole + 41;   ///< Whether a reflex made the channel.
 
     /** @return The id the server gave a saved channel; 0 for a category, one not yet saved, or none. */
     quint64 savedChannelId(const QStandardItem* item) {
@@ -106,6 +108,29 @@ namespace {
     public:
         using ChannelItemDelegate::ChannelItemDelegate;
 
+        /** @return The font of the REFLEX tag. */
+        static QFont reflexTagFont(const QFont& base) {
+            QFont tag = base;
+            tag.setPixelSize(synapsys::theme::DisplayPrefs::textPx(9));
+            tag.setBold(true);
+            tag.setLetterSpacing(QFont::PercentageSpacing, 106);
+            return tag;
+        }
+
+        static QString reflexTagWord() { return QCoreApplication::translate("ChannelsSection", "label.reflexTag").toUpper(); }
+
+        void initStyleOption(QStyleOptionViewItem* option, const QModelIndex& index) const override {
+            ChannelItemDelegate::initStyleOption(option, index);
+
+            // Room for the tag and the marks at the row's end: the name is cut short before them.
+            if (!index.parent().isValid() || !index.data(kReflexRole).toBool() || !option->widget) return;
+            const int tag = QFontMetrics(reflexTagFont(option->font)).horizontalAdvance(reflexTagWord()) + 10;
+            QStyleOptionViewItem measured = *option;
+            const QRect text = option->widget->style()->subElementRect(QStyle::SE_ItemViewItemText, &measured, option->widget);
+            const int room = option->rect.right() - 10 - 18 - 18 - tag - 8 - text.left();
+            option->text = option->fontMetrics.elidedText(option->text, Qt::ElideRight, std::max(0, room));
+        }
+
         void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override {
             ChannelItemDelegate::paint(painter, option, index);
 
@@ -113,12 +138,35 @@ namespace {
             const bool priv = index.data(kPrivateRole).toBool();
             const bool slow = index.data(ChannelSlowModeRole).toBool();
             const bool locked = index.data(ChannelLockedRole).toBool();
+            const bool reflex = index.data(kReflexRole).toBool();
+
+            // The REFLEX tag, as the board has it: a small outlined word at the row's end, before the marks.
+            int taken = 0;
+            if (reflex) {
+                const QFont tag = reflexTagFont(option.font);
+                const QString word = reflexTagWord();
+                const QFontMetrics fm(tag);
+                const int width = fm.horizontalAdvance(word) + 10;
+                const int height = fm.height() + 2;
+                QColor ink = option.palette.text().color();
+                ink.setAlpha(150);
+                const QRectF box(option.rect.right() - 10 - (priv ? 18 : 0) - width, option.rect.center().y() - height / 2.0, width, height);
+                painter->save();
+                painter->setRenderHint(QPainter::Antialiasing, true);
+                painter->setPen(QPen(ink, 1));
+                painter->setBrush(Qt::NoBrush);
+                painter->drawRoundedRect(box, 4, 4);
+                painter->setFont(tag);
+                painter->drawText(box, Qt::AlignCenter, word);
+                painter->restore();
+                taken = width + 6;
+            }
             if (slow || locked) {
                 QColor muted = option.palette.text().color();
                 muted.setAlpha(150);
                 const QColor danger = synapsys::theme::ThemeColors::instance().color(QStringLiteral("danger"));
                 const qreal ratio = painter->device() ? painter->device()->devicePixelRatioF() : 1.0;
-                synapsys::ui::paintModerationMarks(painter, option.rect.right() - 10 - (priv ? 18 : 0), option.rect.center().y(),
+                synapsys::ui::paintModerationMarks(painter, option.rect.right() - 10 - (priv ? 18 : 0) - taken, option.rect.center().y(),
                                                    slow, locked, muted, danger.isValid() ? danger : muted, ratio);
             }
             if (!priv) return;
@@ -395,6 +443,17 @@ ChannelsSection::ChannelsSection(QStandardItemModel *sourceModelPtr, synapsys::s
     });
 
     connect(permissionsPane_, &ChannelPermissionsPane::addRequested, this, &ChannelsSection::openPicker);
+
+    // Taken over once confirmed: the reflex then loses every right to the channel, for good.
+    connect(permissionsPane_, &ChannelPermissionsPane::takeOverRequested, this, [this] {
+        QStandardItem* item = currentItem();
+        if (!item) return;
+        const quint64 id = getItemIdString(item).toULongLong();
+        if (id == 0 || !session_ || session_->reflexOfChannel(id) == 0) return;
+        synapsys::ui::askToConfirm(this, tr("label.confirmTitle"), tr("messageBox.reflexTakeOver.body").arg(item->text()), [this, id] {
+            emit takeOverRequested(id);
+        });
+    });
 
     connect(picker_, &SubjectPicker::picked, this, [this](const QVector<Overwrite>& picked) {
         using namespace synapsys::model;
@@ -1364,6 +1423,14 @@ void ChannelsSection::refreshPane() {
     view.type = type;
     view.set = appliedSet(item);
     view.canEdit = session_ && session_->can(ManagePermissions) && !saving_;
+
+    // A channel a reflex made keeps the permissions the reflex gave it: the server refuses edits until it is taken over.
+    const quint64 itemId = getItemIdString(item).toULongLong();
+    if (!category && itemId != 0 && session_ && session_->reflexOfChannel(itemId) != 0) {
+        view.madeByReflex = true;
+        view.canEdit = false;
+        view.canTakeOver = session_->can(ManageChannels) && !saving_;
+    }
     view.isPrivate = isPrivateSet(view.set);
     view.shown = shownIn(item);
     view.grantable = grantableIn(item);
@@ -1420,6 +1487,8 @@ void ChannelsSection::refreshLocks() {
 
         // A channel's slow mode and lock, as the tree has them.
         if (!item->parent() || !session_) return;
+        const bool byReflex = session_->reflexOfChannel(item->data(PersistentIdRole).toString().toULongLong()) != 0;
+        if (item->data(kReflexRole).toBool() != byReflex) item->setData(byReflex, kReflexRole);
         const auto m = session_->moderation(item->data(PersistentIdRole).toString().toULongLong());
         const bool slow = m.slowSeconds > 0, held = m.lockActive(QDateTime::currentMSecsSinceEpoch());
         if (item->data(ChannelSlowModeRole).toBool() != slow) item->setData(slow, ChannelSlowModeRole);

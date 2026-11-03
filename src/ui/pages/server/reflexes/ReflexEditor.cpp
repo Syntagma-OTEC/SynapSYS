@@ -1439,6 +1439,18 @@ QPair<int, bool> ReflexEditor::stepsAsk() const {
     return { forms, presser };
 }
 
+bool ReflexEditor::stepsMake() const {
+    std::function<bool(const QJsonArray&)> walk = [&](const QJsonArray& steps) {
+        for (const QJsonValue& v : steps) {
+            const QJsonObject s = v.toObject();
+            if (s.value("kind").toString() == QLatin1String("create_channel") || walk(s.value("then").toArray()) || walk(s.value("else").toArray()))
+                return true;
+        }
+        return false;
+    };
+    return walk(steps_->steps());
+}
+
 void ReflexEditor::refreshValues() {
     QLayout* list = valuesHolder_->layout();
     while (QLayoutItem* item = list->takeAt(0)) {
@@ -1451,7 +1463,9 @@ void ReflexEditor::refreshValues() {
 
     const auto [forms, presser] = stepsAsk();
     valuesShown_ = qMakePair(forms, presser);
-    for (const auto& [heading, values] : rx::valueGroups(ctx_.trigger, ctx_.options, ctx_.saved, forms, presser)) {
+    valuesMade_ = stepsMake();
+    ctx_.madeChannel = valuesMade_;
+    for (const auto& [heading, values] : rx::valueGroups(ctx_.trigger, ctx_.options, ctx_.saved, forms, presser, valuesMade_)) {
         auto* label = new QLabel(heading, valuesHolder_);
         label->setObjectName(QStringLiteral("reflexValuesGroup"));
         list->addWidget(label);
@@ -1538,7 +1552,7 @@ void ReflexEditor::edited() {
         valuesCheck_->setSingleShot(true);
         valuesCheck_->setInterval(150);
         connect(valuesCheck_, &QTimer::timeout, this, [this] {
-            if (stepsAsk() != valuesShown_) refreshValues();
+            if (stepsAsk() != valuesShown_ || stepsMake() != valuesMade_) refreshValues();
         });
     }
     valuesCheck_->start();
