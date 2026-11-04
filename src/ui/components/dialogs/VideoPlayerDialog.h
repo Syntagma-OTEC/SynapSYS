@@ -50,6 +50,9 @@ public:
      */
     VideoPlayer* takePlayer();
 
+    /** @return Its player; null if it has none any more. */
+    VideoPlayer* player() const;
+
     /**
      * @brief Stops every player, and closes every window playing one.
      *

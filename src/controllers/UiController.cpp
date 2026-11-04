@@ -285,7 +285,7 @@ void UiController::bindMessageList(UiMessageView* view, UiMessageModel* model, D
         const QString path = synapsys::utils::AttachmentFiles::instance().statusFor(files[i], msgDelegate->isDmContext()).savedPath;
         if (!path.isEmpty()) synapsys::utils::revealInFolder(path);
     });
-    connect(msgDelegate, &UiMessageDelegate::videoPlayRequested, this, &UiController::playVideoAttachment);
+    connect(msgDelegate, &UiMessageDelegate::playRequested, this, &UiController::playFileAttachment);
     connect(&synapsys::theme::ThemeColors::instance(), &synapsys::theme::ThemeColors::changed, view, [view] {
         view->viewport()->update();
     });
@@ -1180,7 +1180,7 @@ void UiController::saveFileAttachment(const QModelIndex& index, int fileIndex) {
     SaveAttachment::ask(mainWindow, files[fileIndex], delegate->isDmContext());
 }
 
-void UiController::playVideoAttachment(const QModelIndex& index, int fileIndex) {
+void UiController::playFileAttachment(const QModelIndex& index, int fileIndex) {
     const auto files = index.data(UiMessageModel::FilesRole).value<QVector<synapsys::utils::MessageMarkup::FileAttachment>>();
     const auto posters = index.data(UiMessageModel::PostersRole).value<QVector<synapsys::utils::MessageMarkup::Attachment>>();
     if (fileIndex < 0 || fileIndex >= files.size()) return;
@@ -1191,7 +1191,16 @@ void UiController::playVideoAttachment(const QModelIndex& index, int fileIndex) 
     auto* delegate = static_cast<UiMessageDelegate*>(list->view->itemDelegate());
 
     // Right where it is, in its card; one at a time.
-    if (!inlineVideo_) inlineVideo_ = new InlineVideo(mainWindow, this);
+    if (!inlineVideo_) {
+        inlineVideo_ = new InlineVideo(mainWindow, chatPage_->sounds(), this);
+        connect(inlineVideo_, &InlineVideo::cardShowsSound, chatPage_, &ChatPage::setSoundInCard);
+    }
+    if (files[fileIndex].kind == synapsys::utils::MessageMarkup::FileAttachment::Kind::Audio) {
+        // Where it plays from, for its bar in the sidebar once that is left: the channel open, or none in a conversation.
+        const QString channel = session_ && !delegate->isDmContext() ? QString::number(session_->currentChannelId()) : QString();
+        inlineVideo_->playSound(list->view, index, fileIndex, files[fileIndex], delegate->isDmContext(), channel);
+        return;
+    }
     inlineVideo_->play(list->view, index, fileIndex, files[fileIndex],
                        fileIndex < posters.size() ? posters[fileIndex] : synapsys::utils::MessageMarkup::Attachment(),
                        delegate->isDmContext());

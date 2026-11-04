@@ -2454,6 +2454,18 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
             <source>messageBox.invalidSpeakers.error</source>
             <translation>Eine Bühne hat 1 bis 8 Sprecher.</translation>
         </message>
+        <message>
+            <source>messageBox.albumNotFound.error</source>
+            <translation>Dieses Album gibt es nicht mehr.</translation>
+        </message>
+        <message>
+            <source>messageBox.albumLimit.error</source>
+            <translation>Ein Kanal kann höchstens 100 Alben haben.</translation>
+        </message>
+        <message>
+            <source>messageBox.albumFull.error</source>
+            <translation>Ein Album fasst höchstens 200 Einträge.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -3497,6 +3509,10 @@ In deiner E-Mail-App öffnen?</translation>
             <source>action.callBack</source>
             <translation>Zurückrufen</translation>
         </message>
+        <message>
+            <source>tooltip.playSound</source>
+            <translation>Abspielen</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageModel</name>
@@ -3723,6 +3739,10 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>label.defaultFileName</source>
             <translation>datei</translation>
+        </message>
+        <message>
+            <source>messageBox.soundUnplayable.body</source>
+            <translation>%1 kann hier nicht abgespielt werden und wurde nicht gesendet. Audio geht als Ogg (Opus oder Vorbis), FLAC, MP3, WAV oder M4A.</translation>
         </message>
     </context>
     <context>
@@ -6001,6 +6021,14 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>audit.member.call_lower_hand</source>
             <translation>%1 hat die Meldung von %2 zurückgenommen</translation>
+        </message>
+        <message>
+            <source>audit.message.album_edit</source>
+            <translation>%1 hat ein Album in %2 geändert</translation>
+        </message>
+        <message>
+            <source>audit.message.album_delete</source>
+            <translation>%1 hat ein Album in %2 gelöscht</translation>
         </message>
     </context>
     <context>
@@ -8570,6 +8598,22 @@ In deiner E-Mail-App öffnen?</translation>
             <source>button.mediaCommentOne</source>
             <translation>1 Kommentar</translation>
         </message>
+        <message>
+            <source>tab.mediaSounds</source>
+            <translation>Audio</translation>
+        </message>
+        <message>
+            <source>tab.mediaAlbums</source>
+            <translation>Alben</translation>
+        </message>
+        <message>
+            <source>tooltip.mediaPlaySound</source>
+            <translation>Abspielen</translation>
+        </message>
+        <message>
+            <source>tooltip.mediaPauseSound</source>
+            <translation>Pause</translation>
+        </message>
     </context>
     <context>
         <name>MediaDialogs</name>
@@ -8620,6 +8664,66 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>button.mediaAddLink</source>
             <translation>Link hinzufügen</translation>
+        </message>
+        <message>
+            <source>button.mediaAddCover</source>
+            <translation>Titelbild hinzufügen</translation>
+        </message>
+        <message>
+            <source>button.mediaChangeCover</source>
+            <translation>Titelbild ändern</translation>
+        </message>
+        <message>
+            <source>dialog.mediaCover.title</source>
+            <translation>Titelbild wählen</translation>
+        </message>
+        <message>
+            <source>dialog.albumNew.title</source>
+            <translation>Neues Album</translation>
+        </message>
+        <message>
+            <source>dialog.albumAdd.title</source>
+            <translation>Zum Album hinzufügen</translation>
+        </message>
+        <message>
+            <source>label.albumName</source>
+            <translation>Name</translation>
+        </message>
+        <message>
+            <source>placeholder.albumName</source>
+            <translation>Was es enthält</translation>
+        </message>
+        <message>
+            <source>label.albumPickFirst</source>
+            <translation>Einträge für den Anfang: später können mehr dazukommen</translation>
+        </message>
+        <message>
+            <source>label.albumPick</source>
+            <translation>Einträge zum Hinzufügen</translation>
+        </message>
+        <message>
+            <source>label.albumPickLoading</source>
+            <translation>Wird geladen …</translation>
+        </message>
+        <message>
+            <source>label.albumPickNone</source>
+            <translation>Nichts mehr hinzuzufügen.</translation>
+        </message>
+        <message>
+            <source>button.albumPickMore</source>
+            <translation>Mehr laden</translation>
+        </message>
+        <message>
+            <source>button.albumCreate</source>
+            <translation>Album erstellen</translation>
+        </message>
+        <message>
+            <source>button.albumAddPicked</source>
+            <translation>Hinzufügen</translation>
+        </message>
+        <message>
+            <source>button.albumAddCount</source>
+            <translation>%1 hinzufügen</translation>
         </message>
     </context>
     <context>
@@ -8690,11 +8794,11 @@ In deiner E-Mail-App öffnen?</translation>
         </message>
         <message>
             <source>dialog.mediaPick.filter</source>
-            <translation>Bilder und Videos</translation>
+            <translation>Bilder, Videos und Audio</translation>
         </message>
         <message>
             <source>label.mediaNotMedia</source>
-            <translation>%1 ist kein Bild und kein Video, das die Galerie zeigen kann.</translation>
+            <translation>%1 ist kein Bild, kein Video und kein Audio, das die Galerie zeigen kann.</translation>
         </message>
         <message>
             <source>messageBox.mediaBusy.title</source>
@@ -8711,6 +8815,66 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>label.mediaAddingLink</source>
             <translation>Link wird hinzugefügt …</translation>
+        </message>
+        <message>
+            <source>dialog.mediaPick.filterSounds</source>
+            <translation>Audio</translation>
+        </message>
+        <message>
+            <source>action.mediaAddToAlbum</source>
+            <translation>Zu Album hinzufügen</translation>
+        </message>
+        <message>
+            <source>action.mediaNewAlbum</source>
+            <translation>Neues Album …</translation>
+        </message>
+        <message>
+            <source>messageBox.albumFailed.title</source>
+            <translation>Album konnte nicht geändert werden</translation>
+        </message>
+        <message>
+            <source>label.albumNoPictures</source>
+            <translation>Nichts darin hat ein Bild</translation>
+        </message>
+        <message>
+            <source>dialog.albumRename.title</source>
+            <translation>Album umbenennen</translation>
+        </message>
+        <message>
+            <source>dialog.albumNew.title</source>
+            <translation>Neues Album</translation>
+        </message>
+        <message>
+            <source>label.albumName</source>
+            <translation>Name</translation>
+        </message>
+        <message>
+            <source>dialog.albumDelete.title</source>
+            <translation>Album löschen?</translation>
+        </message>
+        <message>
+            <source>label.albumDeleteBody</source>
+            <translation>Das Album wird gelöscht. Seine Einträge bleiben in der Galerie.</translation>
+        </message>
+        <message>
+            <source>action.albumOpenItem</source>
+            <translation>Öffnen</translation>
+        </message>
+        <message>
+            <source>action.albumMakeCover</source>
+            <translation>Als Titelbild</translation>
+        </message>
+        <message>
+            <source>action.albumMoveUp</source>
+            <translation>Nach oben</translation>
+        </message>
+        <message>
+            <source>action.albumMoveDown</source>
+            <translation>Nach unten</translation>
+        </message>
+        <message>
+            <source>action.albumRemoveItem</source>
+            <translation>Aus dem Album entfernen</translation>
         </message>
     </context>
     <context>
@@ -18132,6 +18296,176 @@ Erreicht unter %2</translation>
         <message>
             <source>messageBox.pickFailed.title</source>
             <translation>Rollen konnten nicht geändert werden</translation>
+        </message>
+    </context>
+    <context>
+        <name>MediaDock</name>
+        <message>
+            <source>tooltip.dockPrevious</source>
+            <translation>Vorheriger</translation>
+        </message>
+        <message>
+            <source>tooltip.dockNext</source>
+            <translation>Nächster</translation>
+        </message>
+        <message>
+            <source>tooltip.dockPosition</source>
+            <translation>Position</translation>
+        </message>
+        <message>
+            <source>tooltip.dockQueue</source>
+            <translation>Warteschlange</translation>
+        </message>
+        <message>
+            <source>tooltip.dockStop</source>
+            <translation>Stopp</translation>
+        </message>
+        <message>
+            <source>tooltip.dockPause</source>
+            <translation>Pause</translation>
+        </message>
+        <message>
+            <source>tooltip.dockPlay</source>
+            <translation>Abspielen</translation>
+        </message>
+        <message>
+            <source>label.dockBy</source>
+            <translation>hochgeladen von %1</translation>
+        </message>
+        <message>
+            <source>label.dockInWindow</source>
+            <translation>Läuft im eigenen Fenster</translation>
+        </message>
+        <message>
+            <source>label.dockCannotPlay</source>
+            <translation>Kann hier nicht abgespielt werden.</translation>
+        </message>
+        <message>
+            <source>label.dockNotASound</source>
+            <translation>Das ist kein Audio, das diese App abspielt.</translation>
+        </message>
+        <message>
+            <source>tooltip.dockShuffle</source>
+            <translation>Zufällige Reihenfolge</translation>
+        </message>
+        <message>
+            <source>tooltip.dockShuffleOff</source>
+            <translation>Zufällige Reihenfolge aus</translation>
+        </message>
+        <message>
+            <source>tooltip.dockGoBack</source>
+            <translation>Dorthin wechseln, woher es spielt</translation>
+        </message>
+        <message>
+            <source>tooltip.dockLoopAll</source>
+            <translation>Alle wiederholen</translation>
+        </message>
+        <message>
+            <source>tooltip.dockLoopOne</source>
+            <translation>Diesen wiederholen</translation>
+        </message>
+        <message>
+            <source>tooltip.dockLoopOff</source>
+            <translation>Nicht wiederholen</translation>
+        </message>
+    </context>
+    <context>
+        <name>MediaAlbums</name>
+        <message>
+            <source>label.albumOneItem</source>
+            <translation>1 Eintrag</translation>
+        </message>
+        <message>
+            <source>label.albumItems</source>
+            <translation>%1 Einträge</translation>
+        </message>
+        <message>
+            <source>label.albumOnePicture</source>
+            <translation>1 Bild</translation>
+        </message>
+        <message>
+            <source>label.albumPictures</source>
+            <translation>%1 Bilder</translation>
+        </message>
+        <message>
+            <source>label.albumOneVideo</source>
+            <translation>1 Video</translation>
+        </message>
+        <message>
+            <source>label.albumVideos</source>
+            <translation>%1 Videos</translation>
+        </message>
+        <message>
+            <source>label.albumOneSound</source>
+            <translation>1 Audio</translation>
+        </message>
+        <message>
+            <source>label.albumSounds</source>
+            <translation>%1 Audios</translation>
+        </message>
+        <message>
+            <source>label.albumOneLink</source>
+            <translation>1 Link</translation>
+        </message>
+        <message>
+            <source>label.albumLinks</source>
+            <translation>%1 Links</translation>
+        </message>
+        <message>
+            <source>label.albumMadeBy</source>
+            <translation>erstellt von %1</translation>
+        </message>
+        <message>
+            <source>label.albumBy</source>
+            <translation>von %1</translation>
+        </message>
+        <message>
+            <source>label.albumNew</source>
+            <translation>+ Neues Album</translation>
+        </message>
+        <message>
+            <source>label.albumNewLine</source>
+            <translation>Gruppiere Einträge deiner Wahl</translation>
+        </message>
+        <message>
+            <source>label.albumEmpty</source>
+            <translation>Noch leer. Füge hier Einträge hinzu oder nutze „Zu Album hinzufügen“ bei einem Eintrag.</translation>
+        </message>
+        <message>
+            <source>label.albumOthers</source>
+            <translation>WEITERE ALBEN</translation>
+        </message>
+        <message>
+            <source>button.albums</source>
+            <translation>Alben</translation>
+        </message>
+        <message>
+            <source>button.albumPlayAll</source>
+            <translation>Alle abspielen</translation>
+        </message>
+        <message>
+            <source>button.albumAdd</source>
+            <translation>Einträge hinzufügen</translation>
+        </message>
+        <message>
+            <source>button.albumCover</source>
+            <translation>Titelbild ändern</translation>
+        </message>
+        <message>
+            <source>button.albumRename</source>
+            <translation>Umbenennen</translation>
+        </message>
+        <message>
+            <source>button.albumDelete</source>
+            <translation>Album löschen</translation>
+        </message>
+        <message>
+            <source>tooltip.albumItemMenu</source>
+            <translation>Eintragsoptionen</translation>
+        </message>
+        <message>
+            <source>button.albumShuffle</source>
+            <translation>Zufällig</translation>
         </message>
     </context>
 </TS>

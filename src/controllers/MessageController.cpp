@@ -398,6 +398,9 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
         {"ALREADY_HELD",       "messageBox.alreadyHeld.error"},
         {"NOT_HELD",           "messageBox.notHeld.error"},
         {"ROLE_TWICE",         "messageBox.roleTwice.error"},
+        {"ALBUM_NOT_FOUND",    "messageBox.albumNotFound.error"},
+        {"ALBUM_LIMIT",        "messageBox.albumLimit.error"},
+        {"ALBUM_FULL",         "messageBox.albumFull.error"},
         {"TOO_MANY_GROUPS",    "messageBox.tooManyGroups.error"},
         {"TOO_MANY_PAGE_ROLES","messageBox.tooManyPageRoles.error"},
         {"INVALID_GROUP_NAME", "messageBox.invalidGroupName.error"},
@@ -1536,6 +1539,10 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
         break;
 
     case MAGIC_MEDIA_LIST_RESPONSE:
+    case MAGIC_MEDIA_ALBUMS_RESPONSE:
+    case MAGIC_MEDIA_ALBUM_RESPONSE:
+    case MAGIC_MEDIA_ALBUM_EDIT_RESPONSE:
+    case MAGIC_MEDIA_ALBUM_UPDATE:
         emit mediaFrame(magic, obj);
         break;
 

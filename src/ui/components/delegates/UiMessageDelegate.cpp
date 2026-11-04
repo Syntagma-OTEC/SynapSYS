@@ -75,6 +75,7 @@ static const int FILE_ACTION   = 30;   // its Save As button
 static const int VIDEO_MAX_H   = 300;
 static const int VIDEO_MIN_W   = 240;
 static const int VIDEO_CAPTION = 36;   // the line under a video's poster
+static const int SOUND_PLAYING_H = 64; // a sound's card while it plays: the player's bar
 static const int CONTINUED_PAD = 3;    // above and below a message that follows on from the one above
 static const int TIGHT_BTN     = 24;   // the least a row that follows on from the one above is high, with TIGHT_PAD
 static const int TIGHT_PAD     = 1;
@@ -1226,7 +1227,7 @@ bool UiMessageDelegate::helpEvent(QHelpEvent* event, QAbstractItemView* view,
                 tip = AttachmentFiles::instance().statusFor(files[i], isDmContext_).savedPath.isEmpty()
                     ? tr("tooltip.saveFile") : tr("tooltip.showInFolder");
             } else if (cards[i].poster.contains(event->pos())) {
-                tip = tr("tooltip.playVideo");
+                tip = files[i].kind == FileAttachment::Kind::Audio ? tr("tooltip.playSound") : tr("tooltip.playVideo");
             }
 
             QToolTip::showText(event->globalPos(), synapsys::ui::plainToolTip(tip), view);
@@ -1729,9 +1730,16 @@ QVector<UiMessageDelegate::FileCard> UiMessageDelegate::fileCards(const QStyleOp
             c.card = QRect(0, y, shown.width(), shown.height() + controls + VIDEO_CAPTION);
             c.action = QRect(c.card.right() - FILE_ACTION - 4, c.poster.bottom() + controls + (VIDEO_CAPTION - FILE_ACTION) / 2 + 1,
                              FILE_ACTION, FILE_ACTION);
+        } else if (f.kind == FileAttachment::Kind::Audio
+                   && i == inlineFile_ && !inlineMessage_.isEmpty() && index.data(UiMessageModel::MessageIdRole).toString() == inlineMessage_) {
+            // Playing here: the card is the player's bar, its own buttons and all.
+            c.card = QRect(0, y, width, SOUND_PLAYING_H);
+            c.player = c.card;
         } else {
             c.card = QRect(0, y, width, FILE_CARD_H);
             c.action = QRect(c.card.right() - FILE_ACTION - 10, y + (FILE_CARD_H - FILE_ACTION) / 2, FILE_ACTION, FILE_ACTION);
+            // A sound: its play button where a file has its glyph.
+            if (f.kind == FileAttachment::Kind::Audio) c.poster = QRect(c.card.left() + 10, y + (FILE_CARD_H - 38) / 2, 38, 38);
         }
 
         cards.append(c);
@@ -1817,10 +1825,14 @@ void UiMessageDelegate::paintFiles(QPainter* painter, const QStyleOptionViewItem
         const bool overCard = here && card.contains(hoveredPos_);
         const bool overAction = here && action.contains(hoveredPos_);
         const AttachmentFiles::Status st = AttachmentFiles::instance().statusFor(f, isDmContext_);
+        const bool sound = f.kind == FileAttachment::Kind::Audio;
+
+        // A sound playing here: its bar lies over the whole card.
+        if (sound && !cards[i].player.isNull()) continue;
 
         painter->setPen(QPen(colors.color(QStringLiteral("border")), 1));
-        painter->setBrush(colors.surface(overCard && cards[i].poster.isNull() ? QStringLiteral("hover-surface")
-                                                                              : QStringLiteral("bg-elevated")));
+        painter->setBrush(colors.surface(overCard && (cards[i].poster.isNull() || sound) ? QStringLiteral("hover-surface")
+                                                                                         : QStringLiteral("bg-elevated")));
         painter->drawRoundedRect(QRectF(card).adjusted(0.5, 0.5, -0.5, -0.5), 6, 6);
 
         // What the second line says: the size, or how far a download or a save has got.
@@ -1830,9 +1842,27 @@ void UiMessageDelegate::paintFiles(QPainter* painter, const QStyleOptionViewItem
             status = tr("label.fileDownloading").arg(int(100 * st.received / st.total));
         else if (st.state == AttachmentFiles::State::Failed) status = tr("label.fileUnavailable");
         else if (!st.savedPath.isEmpty()) status = tr("label.fileSaved").arg(FileGlyph::sizeText(f.bytes));
+        if (sound && f.durationMs > 0) status = FileGlyph::durationText(f.durationMs) + QStringLiteral(" · ") + status;
 
         QRect textArea;
-        if (!cards[i].poster.isNull()) {
+        if (sound) {
+            // Its play button where a file has its glyph.
+            const QRect button = cards[i].poster.translated(origin);
+            const bool overButton = here && button.contains(hoveredPos_);
+            painter->setPen(Qt::NoPen);
+            painter->setBrush(colors.color(overButton ? QStringLiteral("accent-hover") : QStringLiteral("accent")));
+            painter->drawEllipse(QRectF(button));
+            const qreal t = button.width() * 0.16;
+            const QPointF centre = QRectF(button).center() + QPointF(t * 0.25, 0);
+            QPainterPath triangle;
+            triangle.moveTo(centre + QPointF(-t * 0.7, -t));
+            triangle.lineTo(centre + QPointF(t * 1.1, 0));
+            triangle.lineTo(centre + QPointF(-t * 0.7, t));
+            triangle.closeSubpath();
+            painter->setBrush(Qt::white);
+            painter->drawPath(triangle);
+            textArea = QRect(button.right() + 12, card.top(), action.left() - button.right() - 20, card.height());
+        } else if (!cards[i].poster.isNull()) {
             // The poster, clipped to the card's top corners, with the play button on it.
             const QRect poster = cards[i].poster.translated(origin);
             QPainterPath clip;
@@ -1889,7 +1919,7 @@ void UiMessageDelegate::paintFiles(QPainter* painter, const QStyleOptionViewItem
 
         // Name above, size or progress below; in a video's caption, on one line.
         const QFontMetrics bm(bold), sm(small);
-        const bool oneLine = !cards[i].poster.isNull();
+        const bool oneLine = !cards[i].poster.isNull() && !sound;
         const QString name = f.name.isEmpty() ? tr("label.unnamedFile") : f.name;
         if (oneLine) {
             const QString tail = QStringLiteral("  ") + status;
@@ -4611,7 +4641,7 @@ bool UiMessageDelegate::editorEvent(QEvent* event, QAbstractItemModel* /*model*/
                 }
 
                 if (cards[i].poster.contains(me->pos())) {
-                    emit videoPlayRequested(index, i);
+                    emit playRequested(index, i);
                     return true;
                 }
 

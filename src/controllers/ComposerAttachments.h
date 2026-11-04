@@ -84,7 +84,7 @@ namespace synapsys::controller {
                             ui::IUserPrompts* prompts, QObject* parent = nullptr);
 
         /**
-         * @brief Attaches files from disk: images as images, videos as videos, anything else as a file.
+         * @brief Attaches files from disk: images as images, videos as videos, sounds as sounds, anything else as a file.
          * @param paths The files.
          * @param dmPeerId The DM peer they go to, empty for the current channel.
          */
@@ -96,6 +96,14 @@ namespace synapsys::controller {
          * @param only true for pictures and videos only.
          */
         void setPicturesAndVideosOnly(bool only) { picturesAndVideosOnly_ = only; }
+
+        /**
+         * @brief Attaches a sound, for a media channel: checked as receivers will check it, and its length found.
+         * @param path The sound.
+         * @param coverPath A picture to show for it; empty for none.
+         * @param dmPeerId The DM peer it goes to, empty for the current channel.
+         */
+        void addSound(const QString& path, const QString& coverPath, const QString& dmPeerId);
 
         /**
          * @brief How large a file the server takes, as it said at login.
@@ -197,8 +205,12 @@ namespace synapsys::controller {
             Image,  ///< Prepared and sealed in memory, shown in the message.
             File,   ///< Sealed to disk and uploaded from there, shown as a card.
             Video,  ///< A file with a poster.
-            Poster  ///< A video's poster: an image, not in the tray, going with its video.
+            Sound,  ///< A file with a cover, for a media channel.
+            Poster  ///< A video's poster or a sound's cover: an image, not in the tray, going with it.
         };
+
+        /** @return Whether an item of @p kind is sealed to disk and sent as a file. */
+        static bool onDisk(Kind kind) { return kind == Kind::File || kind == Kind::Video || kind == Kind::Sound; }
 
         struct Item {
             QString    key;          ///< Local handle, for the tray.
@@ -211,22 +223,26 @@ namespace synapsys::controller {
             Attachment attachment;   ///< An image, complete once uploaded.
             QString    sourcePath;   ///< Where a file came from on disk, if it did.
             QString    sealedPath;   ///< A file, sealed, as uploaded.
-            FileAttachment fileInfo; ///< A file or video, complete once uploaded.
-            QString    posterKey;    ///< A video's poster item; empty for none.
-            QString    videoKey;     ///< A poster's video item.
+            FileAttachment fileInfo; ///< A file, video or sound, complete once uploaded.
+            QString    posterKey;    ///< A video's poster item, or a sound's cover; empty for none.
+            QString    videoKey;     ///< A poster's video or sound item.
             QString    uploadRef;
             QPixmap    thumb;
             double     progress = 0;
             QString    error;
             bool       disconnected = false; ///< Failed for want of a connection.
+            bool       probed = true;        ///< A sound: whether it is known to play, as it must be before it is sent.
+            bool       mustPlay = false;     ///< A sound for a media channel: refused if it does not play, not sent as a file.
         };
 
         void add(const QByteArray& bytes, const QString& name, const QString& dmPeerId,
                  const QString& sourcePath = QString(), Kind kind = Kind::Image, const QString& videoKey = QString());
-        void addFile(const QString& path, const QString& dmPeerId, bool video);
+        /** @return The new item's key, or empty if it was refused. */
+        QString addFile(const QString& path, const QString& dmPeerId, Kind kind = Kind::File);
         void probeVideo(const QString& key, const QString& path);
+        void probeSound(const QString& key, const QString& path);
 
-        /** @return The places taken of kMaxPerMessage: a video two, for its poster, made or still to come. */
+        /** @return The places taken of kMaxPerMessage: a video or a sound two, for its picture, made or still to come. */
         int slotsUsed() const;
         void upload(Item& item);
         void discardItem(const Item& item);

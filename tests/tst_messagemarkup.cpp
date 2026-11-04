@@ -383,6 +383,35 @@ private slots:
         QCOMPARE(MessageMarkup::files(MessageMarkup::withFiles({ video }, QString())), (QVector<MessageMarkup::FileAttachment>{ video }));
     }
 
+    void aSoundRoundTripsWithOrWithoutItsCover() {
+        MessageMarkup::FileAttachment sound;
+        sound.kind = MessageMarkup::FileAttachment::Kind::Audio;
+        sound.id = QStringLiteral("cccccccccccccccccccccccccccccccc");
+        sound.key = QByteArray(32, '\x44');
+        sound.bytes = 4200000;
+        sound.name = QStringLiteral("Late night mix.ogg");
+        sound.durationMs = 222000;
+        sound.posterId = QStringLiteral("0123456789abcdef0123456789abcdef");
+
+        MessageMarkup::FileAttachment file;
+        file.id = QStringLiteral("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");
+        file.key = QByteArray(32, '\x33');
+        file.bytes = 10;
+        file.name = QStringLiteral("a.txt");
+
+        const QString text = MessageMarkup::withFiles({ sound, file }, QStringLiteral("x"));
+        QVERIFY(text.startsWith(QStringLiteral("<audio:")));
+        QCOMPARE(MessageMarkup::files(text), (QVector<MessageMarkup::FileAttachment>{ sound, file }));
+        QCOMPARE(MessageMarkup::body(text), QStringLiteral("x"));
+
+        sound.posterId.clear();
+        QCOMPARE(MessageMarkup::files(MessageMarkup::withFiles({ sound }, QString())), (QVector<MessageMarkup::FileAttachment>{ sound }));
+
+        // A sound has no picture size to claim.
+        QVERIFY(MessageMarkup::files(QStringLiteral("<audio:cccccccccccccccccccccccccccccccc:%1:1x1:5:5::a.ogg>")
+                                         .arg(QString(43, QLatin1Char('A')))).isEmpty());
+    }
+
     void aFileNameIsSafeAndKeepsItsExtension() {
         MessageMarkup::FileAttachment f;
         f.id = QStringLiteral("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");

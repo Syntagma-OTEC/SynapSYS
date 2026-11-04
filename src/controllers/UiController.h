@@ -760,11 +760,11 @@ namespace synapsys::controller {
         void saveFileAttachment(const QModelIndex& index, int fileIndex);
 
         /**
-         * @brief Opens a video from a message in the player, fetching it first if need be.
+         * @brief Plays a video or a sound from a message in its card, fetching it first if need be.
          * @param index The message.
          * @param fileIndex Which of its files.
          */
-        void playVideoAttachment(const QModelIndex& index, int fileIndex);
+        void playFileAttachment(const QModelIndex& index, int fileIndex);
 
         /**
          * @brief Adds or removes one message from the multi-select set.

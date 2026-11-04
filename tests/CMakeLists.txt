@@ -407,6 +407,8 @@ synapsys_add_test(tst_avatarstore ${CMAKE_SOURCE_DIR}/src/utils/AvatarStore.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
 # Which received videos are handed to the player, and what it is told they are.
 synapsys_add_test(tst_videosniff)       # header-only
+# Which received sounds are handed to the player, what it is told they are, and that tags are cut off; fuzzed.
+synapsys_add_test(tst_audiosniff ${CMAKE_SOURCE_DIR}/src/utils/AudioSource.cpp ${CMAKE_SOURCE_DIR}/src/utils/AudioSource.h)
 # Names on one line: controls, separators and invisible characters, cut by code point.
 synapsys_add_test(tst_textsanitize)     # header-only
 target_link_libraries(tst_textsanitize PRIVATE Qt6::Gui)

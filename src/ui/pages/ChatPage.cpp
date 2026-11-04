@@ -25,7 +25,9 @@
 #include "src/ui/components/elements/Docs/DocsView.h"
 #include "src/ui/components/elements/Lists/ListView.h"
 #include "src/ui/components/elements/Calendar/CalendarView.h"
+#include "src/ui/components/elements/Media/MediaDock.h"
 #include "src/ui/components/elements/Media/MediaView.h"
+#include "src/ui/components/elements/Media/SoundQueue.h"
 #include "src/ui/components/elements/Scheduling/SchedulingView.h"
 #include "src/ui/components/elements/Forum/ForumView.h"
 #include "src/ui/components/elements/Rules/RulesView.h"
@@ -40,6 +42,8 @@
 #include <QToolButton>
 
 ChatPage::ChatPage(QWidget* parent) : QWidget(parent), ui_(new Ui::ChatPage) {
+    // What plays, before the sidebar and the media view that show it.
+    sounds_ = new SoundQueue(this, this);
     setObjectName("chatPage");
     ui_->setupUi(this);
 
@@ -97,7 +101,7 @@ void ChatPage::buildMiddle() {
     forumView_ = new ForumView(this);
     docsView_ = new DocsView(this);
     listView_ = new ListView(this);
-    mediaView_ = new MediaView(this);
+    mediaView_ = new MediaView(sounds_, this);
     calendarView_ = new CalendarView(this);
     schedulingView_ = new SchedulingView(this);
 
@@ -474,9 +478,11 @@ void ChatPage::buildSidebar() {
     selfPanel_ = new SelfPanel(this);
     voiceConnected_ = new VoiceConnectedPanel(this);
     voiceConnected_->hide();
+    sideDock_ = new MediaDock(sounds_, MediaDock::Place::Side, this);
+    sideDock_->hide();
 
     // As wide as the column, which has the width; none of them asks for one of its own.
-    for (QWidget* w : std::initializer_list<QWidget*>{ serverHeader_, sidebarSwitch_, sidebarPages_, voiceConnected_, selfPanel_, channelsPage_,
+    for (QWidget* w : std::initializer_list<QWidget*>{ serverHeader_, sidebarSwitch_, sidebarPages_, sideDock_, voiceConnected_, selfPanel_, channelsPage_,
                                                        favouritesTree_, ui_->channelTree, ui_->dmConversationsView }) {
         w->setMaximumWidth(QWIDGETSIZE_MAX);
         w->setSizePolicy(QSizePolicy::Ignored, w->sizePolicy().verticalPolicy());
@@ -488,6 +494,7 @@ void ChatPage::buildSidebar() {
     column->addWidget(serverHeader_);
     column->addWidget(sidebarSwitch_);
     column->addWidget(sidebarPages_, 1);
+    column->addWidget(sideDock_);
     column->addWidget(voiceConnected_);
     column->addWidget(selfPanel_);
 
@@ -556,4 +563,10 @@ void ChatPage::changeEvent(QEvent* event) {
         retranslateControls();
     }
     QWidget::changeEvent(event);
+}
+
+void ChatPage::setSoundInCard(bool shown) {
+    if (shown == soundInCard_) return;
+    soundInCard_ = shown;
+    emit soundPlacementChanged();
 }

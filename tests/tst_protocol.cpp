@@ -22,6 +22,7 @@
 #include <QtTest>
 #include "src/model/Events.h"
 #include "src/model/Forward.h"
+#include "src/model/Media.h"
 #include "src/model/Scheduling.h"
 #include "src/model/Template.h"
 #include "src/utils/TemplateImport.h"
@@ -5449,6 +5450,176 @@ private slots:
         b.collect(300);
         QVERIFY(gallery({ {"channelId", showcase}, {"filter", "all"} }, &kinds));
         QCOMPARE(kinds, QStringList({ "video" }));
+    }
+
+    void soundsAndAlbumsKeepToTheirChannelAndTheirMakers() {
+        REQUIRE_SERVER();
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+        using namespace synapsys::model;
+
+        ProtocolClient owner, a, b;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        QVERIFY(login(a, userA_, passA_, &f));
+        QVERIFY(login(b, userB_, passB_, &f));
+        for (ProtocolClient* c : { &owner, &a, &b }) { c->collect(400); c->forget(); }
+
+        QJsonArray ops;
+        ops.append(QJsonObject{ {"type", "create_category"}, {"name", "Albums"}, {"client_id", "temp-ac"} });
+        ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "albums"}, {"client_id", "temp-am"}, {"category_id", "temp-ac"},
+                                {"channel_type", "media"} });
+        ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "other-media"}, {"client_id", "temp-ao"}, {"category_id", "temp-ac"},
+                                {"channel_type", "media"} });
+        QVERIFY(channelBatch(owner, ops, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        const QJsonObject ids = f.payload.value("mappings").toObject();
+        const QString category = ids.value("temp-ac").toString(), gallery = ids.value("temp-am").toString(),
+                      other = ids.value("temp-ao").toString();
+
+        struct Cleanup {
+            ProtocolClient& owner; QString category;
+            ~Cleanup() {
+                owner.send(MAGIC_CHANNEL_UPDATE, { {"ops", QJsonArray{ QJsonObject{ {"type", "delete_category"}, {"id", category} } }} });
+                Frame done;
+                owner.await(MAGIC_CHANNEL_RESPONSE, &done);
+                owner.collect(500);
+            }
+        } cleanup{ owner, category };
+
+        Frame tree;
+        QVERIFY(owner.await(MAGIC_CHANNEL_STRUCTURE, &tree));
+        const uint32_t key = keyIn(tree, gallery);
+        auto seal = [key](const QString& words) { return QString::fromStdString(NCCrypt(key).msgEncrypt(words.toStdString())); };
+        QVERIFY(everyoneAlso(owner, CreateMedia));
+        EveryoneBack everyoneBack{ *this, owner };
+        for (ProtocolClient* c : { &owner, &a, &b }) { c->collect(500); c->forget(); }
+
+        QString error;
+        auto upload = [&](const QByteArray& bytes) { return uploadBlob(a, bytes, QString(), &error); };
+        auto post = [&](const QString& channel, const QString& kind, const QStringList& files) {
+            a.send(MAGIC_CHAT_SEND, { {"content", seal(QStringLiteral("{\"title\":\"t\",\"body\":\"\"}"))}, {"channelId", channel},
+                                      {"kind", "media"}, {"media", kind}, {"attachments", QJsonArray::fromStringList(files)} });
+            Frame refused;
+            if (a.await(MAGIC_ERROR, &refused, 1500)) return QStringLiteral("!") + refused.payload.value("error").toString();
+            Frame seen;
+            if (!b.await(MAGIC_CHAT_MESSAGE, &seen)) return QString();
+            return seen.payload.value("message").toObject().value("id").toString();
+        };
+
+        // A sound: itself and a cover at most, and a kind of its own in the gallery.
+        const QString soundFile = upload(QByteArray(800, 's')), cover = upload(QByteArray(200, 'c'));
+        QCOMPARE(post(gallery, QStringLiteral("audio"), {}), QStringLiteral("!ATTACHMENT_INVALID"));
+        QCOMPARE(post(gallery, QStringLiteral("audio"), { soundFile, cover, upload(QByteArray(10, 'z')) }), QStringLiteral("!ATTACHMENT_INVALID"));
+        const QString sound = post(gallery, QStringLiteral("audio"), { soundFile, cover });
+        QVERIFY2(!sound.isEmpty() && !sound.startsWith('!'), qPrintable(sound));
+        const QString picture = post(gallery, QStringLiteral("picture"), { upload(QByteArray(300, 'p')) });
+        const QString link = post(gallery, QStringLiteral("link"), {});
+        const QString elsewhere = post(other, QStringLiteral("link"), {});
+        QVERIFY(!picture.startsWith('!') && !link.startsWith('!') && !elsewhere.startsWith('!'));
+
+        b.send(MAGIC_MEDIA_LIST, { {"channelId", gallery}, {"filter", "audio"}, {"ref", "picker"} });
+        QVERIFY(b.await(MAGIC_MEDIA_LIST_RESPONSE, &f));
+        QCOMPARE(f.payload.value("items").toArray().size(), 1);
+        QCOMPARE(f.payload.value("items").toArray().at(0).toObject().value("id").toString(), sound);
+        QCOMPARE(f.payload.value("ref").toString(), QStringLiteral("picker"));
+
+        // An album: a sealed name, the channel's own items only, by whoever may add items.
+        auto edit = [&](ProtocolClient& c, const QJsonObject& request) {
+            c.send(MAGIC_MEDIA_ALBUM_EDIT, request);
+            return c.await(MAGIC_MEDIA_ALBUM_EDIT_RESPONSE, &f) && f.status == 0 ? QString() : f.payload.value("error").toString(QStringLiteral("?"));
+        };
+        const QString name = seal(QStringLiteral("Launch week"));
+        QCOMPARE(edit(a, { {"op", "create"}, {"channelId", gallery}, {"name", ""} }), QStringLiteral("INVALID_FORMAT"));
+        QCOMPARE(edit(a, { {"op", "create"}, {"channelId", gallery}, {"name", name}, {"itemIds", QJsonArray{ elsewhere }} }),
+                 QStringLiteral("ITEM_NOT_FOUND"));
+        QJsonArray tooMany;
+        for (int i = 0; i <= media::kMaxAlbumItems; ++i) tooMany.append(QString::number(1000 + i));
+        QCOMPARE(edit(a, { {"op", "create"}, {"channelId", gallery}, {"name", name}, {"itemIds", tooMany} }), QStringLiteral("INVALID_FORMAT"));
+        QCOMPARE(edit(a, { {"op", "create"}, {"channelId", gallery}, {"name", QString(media::kMaxSealedAlbumName + 1, QLatin1Char('n'))} }),
+                 QStringLiteral("INVALID_FORMAT"));
+
+        b.collect(200); b.forget();
+        QCOMPARE(edit(a, { {"op", "create"}, {"channelId", gallery}, {"name", name}, {"itemIds", QJsonArray{ picture, sound }} }), QString());
+        const QString album = f.payload.value("albumId").toString();
+        QVERIFY(!album.isEmpty());
+        QVERIFY2(b.await(MAGIC_MEDIA_ALBUM_UPDATE, &f), "a new album was not told");
+        QCOMPARE(f.payload.value("albumId").toString(), album);
+
+        b.send(MAGIC_MEDIA_ALBUMS, { {"channelId", gallery} });
+        QVERIFY(b.await(MAGIC_MEDIA_ALBUMS_RESPONSE, &f));
+        QCOMPARE(f.payload.value("albums").toArray().size(), 1);
+        QJsonObject listed = f.payload.value("albums").toArray().at(0).toObject();
+        QCOMPARE(listed.value("name").toString(), name);
+        QCOMPARE(listed.value("count").toInt(), 2);
+        QCOMPARE(listed.value("counts").toObject().value("audio").toInt(), 1);
+        QCOMPARE(listed.value("counts").toObject().value("picture").toInt(), 1);
+
+        // Its maker orders it and picks its cover, from what is in it.
+        QCOMPARE(edit(a, { {"op", "cover"}, {"albumId", album}, {"itemId", link} }), QStringLiteral("ITEM_NOT_FOUND"));
+        QCOMPARE(edit(a, { {"op", "move"}, {"albumId", album}, {"itemId", sound}, {"to", 2} }), QStringLiteral("INVALID_FORMAT"));
+        QCOMPARE(edit(a, { {"op", "move"}, {"albumId", album}, {"itemId", sound}, {"to", 0} }), QString());
+        QCOMPARE(edit(a, { {"op", "add"}, {"albumId", album}, {"itemIds", QJsonArray{ link, sound }} }), QString());
+        QCOMPARE(edit(a, { {"op", "cover"}, {"albumId", album}, {"itemId", link} }), QString());
+
+        b.send(MAGIC_MEDIA_ALBUM, { {"albumId", album} });
+        QVERIFY(b.await(MAGIC_MEDIA_ALBUM_RESPONSE, &f));
+        QCOMPARE(f.payload.value("album").toObject().value("items").toArray(), (QJsonArray{ sound, picture, link }));
+        QCOMPARE(f.payload.value("album").toObject().value("coverId").toString(), link);
+        QCOMPARE(f.payload.value("items").toArray().size(), 3);
+        QCOMPARE(f.payload.value("mayEdit").toBool(), false);
+
+        // Not hers to change, until she manages media; then it is on the record.
+        QCOMPARE(edit(b, { {"op", "rename"}, {"albumId", album}, {"name", seal(QStringLiteral("Mine now"))} }), QStringLiteral("FORBIDDEN"));
+        QCOMPARE(edit(b, { {"op", "delete"}, {"albumId", album} }), QStringLiteral("FORBIDDEN"));
+        const QString keepers = makeRole(owner, QStringLiteral("Album keepers"), ManageMedia);
+        QString why;
+        QVERIFY(!keepers.isEmpty());
+        QVERIFY2(changeRole(idB_, QStringLiteral("Album keepers"), true, &why), qPrintable(why));
+        b.collect(300); b.forget();
+        QCOMPARE(edit(b, { {"op", "rename"}, {"albumId", album}, {"name", seal(QStringLiteral("Launch week, kept"))} }), QString());
+        QVERIFY(auditPage(owner, { {"action", "message.album_edit"} }, &f));
+        QVERIFY2(!aboutTarget(f, gallery).isEmpty(), "a manager's change to somebody's album was not on the record");
+
+        // A deleted item leaves it, and its cover with it.
+        for (ProtocolClient* c : { &a, &b }) { c->collect(200); c->forget(); }
+        a.send(MAGIC_MSG_DELETE, { {"messageId", link}, {"channelId", gallery} });
+        QVERIFY2(b.await(MAGIC_MEDIA_ALBUM_UPDATE, &f), "an album that lost an item was not told");
+        b.collect(300); b.forget();
+        b.send(MAGIC_MEDIA_ALBUM, { {"albumId", album} });
+        QVERIFY(b.await(MAGIC_MEDIA_ALBUM_RESPONSE, &f));
+        QCOMPARE(f.payload.value("album").toObject().value("items").toArray(), (QJsonArray{ sound, picture }));
+        QCOMPARE(f.payload.value("album").toObject().value("coverId").toString(), QString());
+        QCOMPARE(f.payload.value("mayEdit").toBool(), true);
+
+        // Deleted by the manager; its items stay where they are.
+        QCOMPARE(edit(b, { {"op", "delete"}, {"albumId", album} }), QString());
+        QVERIFY(auditPage(owner, { {"action", "message.album_delete"} }, &f));
+        QVERIFY(!aboutTarget(f, gallery).isEmpty());
+        b.send(MAGIC_MEDIA_ALBUM, { {"albumId", album} });
+        QVERIFY(b.await(MAGIC_MEDIA_ALBUM_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("ALBUM_NOT_FOUND"));
+        b.send(MAGIC_MEDIA_LIST, { {"channelId", gallery}, {"filter", "all"} });
+        QVERIFY(b.await(MAGIC_MEDIA_LIST_RESPONSE, &f));
+        QCOMPARE(f.payload.value("items").toArray().size(), 2);
+
+        QVERIFY2(changeRole(idB_, QStringLiteral("Album keepers"), false, &why), qPrintable(why));
+        dropRoles(owner, { keepers });
+
+        // An album in a channel she cannot see is not there for her.
+        QCOMPARE(edit(a, { {"op", "create"}, {"channelId", other}, {"name", name}, {"itemIds", QJsonArray{ elsewhere }} }), QString());
+        const QString hidden = f.payload.value("albumId").toString();
+        QJsonArray hide;
+        hide.append(QJsonObject{ {"type", "set_permissions"}, {"id", other}, {"kind", "channel"},
+                                 {"roleId", QString::number(kEveryoneRoleId)}, {"allow", "0"}, {"deny", QString::number(ViewChannel)} });
+        QVERIFY(channelBatch(owner, hide, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        b.collect(300); b.forget();
+        b.send(MAGIC_MEDIA_ALBUM, { {"albumId", hidden} });
+        QVERIFY(b.await(MAGIC_MEDIA_ALBUM_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("ALBUM_NOT_FOUND"));
+        b.send(MAGIC_MEDIA_ALBUMS, { {"channelId", other} });
+        QVERIFY(b.await(MAGIC_MEDIA_ALBUMS_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("CHANNEL_NOT_FOUND"));
     }
 
     // --- MAGIC_CHAT_SEND / MAGIC_CHAT_MESSAGE / MAGIC_CHANNEL_HISTORY ---

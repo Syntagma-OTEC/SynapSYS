@@ -33,7 +33,9 @@ class ThreadListPanel;
 class PanelButton;
 class QStackedWidget;
 class QToolButton;
+class MediaDock;
 class SelfPanel;
+class SoundQueue;
 class VoiceConnectedPanel;
 class VoiceRoomsPanel;
 class StreamPanel;
@@ -107,6 +109,16 @@ public:
 
     /** @brief Above one's own panel while in a call. */
     VoiceConnectedPanel* voiceConnected() const { return voiceConnected_; }
+
+    /** @brief What plays, for the whole login: a media channel's dock, a message's card and the sidebar show it. */
+    SoundQueue* sounds() const { return sounds_; }
+
+    /** @brief The sidebar's bar for it, above one's own panel, shown while one is away from where it plays. */
+    MediaDock* sideDock() const { return sideDock_; }
+
+    /** @brief Whether a message's card shows the sound playing, so the sidebar need not. */
+    void setSoundInCard(bool shown);
+    bool soundInCard() const { return soundInCard_; }
 
     /** @return The bar naming what the middle shows. */
     ChannelBar* channelBar() const { return channelBar_; }
@@ -268,6 +280,10 @@ public:
     /** @brief Says whether any channel has something unread, for the dot on the folded channels' button. */
     void setChannelsUnread(bool unread);
 
+signals:
+    /** @brief Whether a card shows the sound changed: where its bar goes may change with it. */
+    void soundPlacementChanged();
+
 protected:
     /** @brief Re-reads the form's text after a language switch. */
     void changeEvent(QEvent* event) override;
@@ -331,6 +347,9 @@ private:
     DmCallPanel*    dmCallPanel_   = nullptr;
     StreamSide*     streamSide_    = nullptr;
     VoiceConnectedPanel* voiceConnected_ = nullptr;
+    SoundQueue*     sounds_        = nullptr;
+    MediaDock*      sideDock_      = nullptr;
+    bool            soundInCard_   = false;
     QWidget*        controls_      = nullptr;
     QHBoxLayout*    controlsRow_   = nullptr;
     QToolButton*    pinsButton_    = nullptr;

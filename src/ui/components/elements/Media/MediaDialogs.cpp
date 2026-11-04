@@ -3,14 +3,20 @@
 #include "src/model/Media.h"
 #include "src/network/LinkPreviewFetcher.h"
 #include "src/ui/PlainText.h"
+#include "src/ui/components/elements/ElidedLabel/ElidedLabel.h"
+#include "src/utils/AudioSniff.h"
 #include "src/utils/MessageMarkup.h"
 
 #include <QCoreApplication>
 #include <QDialogButtonBox>
+#include <QFileDialog>
 #include <QFileInfo>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
+#include <QCheckBox>
+#include <QIcon>
+#include <QMouseEvent>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QToolButton>
@@ -92,6 +98,22 @@ MediaUploadDialog::MediaUploadDialog(const QStringList& paths, QWidget* parent) 
 
         line->addWidget(name);
         line->addWidget(row->title, 1);
+
+        // A sound may have a picture to show for it; nothing is read from the file for one.
+        if (synapsys::utils::AudioSniff::looksLikeAudio(info.fileName())) {
+            row->coverButton = new QPushButton(text("button.mediaAddCover"), row->box);
+            row->coverButton->setProperty("class", "secondary");
+            row->coverButton->setCursor(Qt::PointingHandCursor);
+            line->addWidget(row->coverButton);
+            connect(row->coverButton, &QPushButton::clicked, this, [this, row] {
+                const QString picked = QFileDialog::getOpenFileName(window(), text("dialog.mediaCover.title"), QFileInfo(row->path).absolutePath(),
+                    QCoreApplication::translate("ComposerAttachments", "dialog.attachImage.filter") + QStringLiteral(" (*.png *.jpg *.jpeg *.webp)"));
+                if (picked.isEmpty()) return;
+                row->cover = picked;
+                row->coverButton->setText(text("button.mediaChangeCover"));
+                row->coverButton->setToolTip(synapsys::ui::plainToolTip(QFileInfo(picked).fileName()));
+            });
+        }
         line->addWidget(remove);
         rows_->insertWidget(rows_->count() - 1, row->box);
         files_.append(row);
@@ -136,6 +158,12 @@ QStringList MediaUploadDialog::paths() const {
 QStringList MediaUploadDialog::titles() const {
     QStringList out;
     for (const Row* r : files_) out << r->title->text().simplified().left(media::kMaxTitleChars);
+    return out;
+}
+
+QStringList MediaUploadDialog::covers() const {
+    QStringList out;
+    for (const Row* r : files_) out << r->cover;
     return out;
 }
 
@@ -191,4 +219,137 @@ bool MediaLinkDialog::isAcceptable(const QString& link) {
     return url.isValid() && url.scheme() == QLatin1String("https") && !url.host().isEmpty()
         && link.size() <= synapsys::utils::MessageMarkup::kPreviewUrlMax
         && synapsys::network::LinkPreviewFetcher::isPublicHost(url.host());
+}
+
+// --- Items for an album ---
+
+namespace {
+    /** @brief A row that ticks its box wherever it is clicked: the box, its glyph or its words. */
+    class PickRow : public QWidget {
+    public:
+        PickRow(QCheckBox* box, QWidget* parent) : QWidget(parent), box_(box) { setCursor(Qt::PointingHandCursor); }
+
+    protected:
+        void mouseReleaseEvent(QMouseEvent* event) override {
+            if (event->button() == Qt::LeftButton && rect().contains(event->position().toPoint())) box_->toggle();
+        }
+
+    private:
+        QCheckBox* box_;
+    };
+}
+
+MediaAlbumPickDialog::MediaAlbumPickDialog(bool named, QWidget* parent) : QDialog(parent), named_(named) {
+    setObjectName(QStringLiteral("mediaAlbumPickDialog"));
+    setWindowTitle(text(named ? "dialog.albumNew.title" : "dialog.albumAdd.title"));
+    setMinimumWidth(460);
+
+    auto* root = new QVBoxLayout(this);
+    root->setSpacing(8);
+
+    if (named) {
+        root->addWidget(sectionLabel(text("label.albumName"), this));
+        name_ = new QLineEdit(this);
+        name_->setMaxLength(media::kMaxAlbumNameChars);
+        name_->setPlaceholderText(text("placeholder.albumName"));
+        root->addWidget(name_);
+        connect(name_, &QLineEdit::textChanged, this, &MediaAlbumPickDialog::refresh);
+    }
+
+    root->addWidget(sectionLabel(text(named ? "label.albumPickFirst" : "label.albumPick"), this));
+
+    // A row each, as the upload dialog has them: the app's own boxes to tick.
+    auto* scroll = new QScrollArea(this);
+    scroll->setObjectName(QStringLiteral("formBuilderQuestions"));
+    scroll->setWidgetResizable(true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    auto* inner = new QWidget(scroll);
+    inner->setObjectName(QStringLiteral("formBuilderInner"));
+    rows_ = new QVBoxLayout(inner);
+    rows_->setContentsMargins(0, 0, 0, 0);
+    rows_->setSpacing(2);
+    rows_->addStretch(1);
+    scroll->setWidget(inner);
+    scroll->setMinimumHeight(240);
+    root->addWidget(scroll, 1);
+
+    loading_ = new QLabel(text("label.albumPickLoading"), this);
+    loading_->setObjectName(QStringLiteral("createChannelWhere"));
+    root->addWidget(loading_);
+
+    more_ = new QPushButton(text("button.albumPickMore"), this);
+    more_->setProperty("class", "secondary");
+    more_->hide();
+    root->addWidget(more_, 0, Qt::AlignLeft);
+
+    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Cancel, this);
+    ok_ = buttons->addButton(text(named ? "button.albumCreate" : "button.albumAddPicked"), QDialogButtonBox::AcceptRole);
+    ok_->setDefault(true);
+    root->addWidget(buttons);
+
+    connect(more_, &QPushButton::clicked, this, [this] {
+        more_->setEnabled(false);
+        emit moreWanted();
+    });
+    connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+
+    refresh();
+    if (name_) name_->setFocus();
+}
+
+void MediaAlbumPickDialog::addChoices(const QVector<Choice>& choices, bool more) {
+    QWidget* inner = rows_->parentWidget();
+    for (const Choice& c : choices) {
+        auto* box = new QCheckBox(inner);
+        auto* row = new PickRow(box, inner);
+        row->setObjectName(QStringLiteral("formChoiceRow"));
+        box->setParent(row);
+        auto* line = new QHBoxLayout(row);
+        line->setContentsMargins(4, 4, 4, 4);
+        line->setSpacing(8);
+
+        auto* glyph = new QLabel(row);
+        glyph->setPixmap(QIcon(c.icon).pixmap(16, 16));
+        // Somebody else's words: shown as written, never as markup.
+        auto* words = new ElidedLabel(row);
+        words->setFullText(c.meta.isEmpty() ? c.title : c.title + QStringLiteral(" · ") + c.meta);
+        words->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+        row->setToolTip(synapsys::ui::plainToolTip(c.title));
+
+        line->addWidget(box);
+        line->addWidget(glyph);
+        line->addWidget(words, 1);
+        rows_->insertWidget(rows_->count() - 1, row);
+        picks_.append({ box, c.id });
+        connect(box, &QCheckBox::toggled, this, &MediaAlbumPickDialog::refresh);
+    }
+    loading_->setVisible(false);
+    if (picks_.isEmpty()) {
+        loading_->setText(text("label.albumPickNone"));
+        loading_->show();
+    }
+    more_->setVisible(more);
+    more_->setEnabled(true);
+    refresh();
+}
+
+QString MediaAlbumPickDialog::name() const {
+    return name_ ? name_->text().simplified().left(media::kMaxAlbumNameChars) : QString();
+}
+
+QStringList MediaAlbumPickDialog::picked() const {
+    QStringList out;
+    for (const Pick& p : picks_)
+        if (p.box->isChecked()) out << p.id;
+    return out;
+}
+
+void MediaAlbumPickDialog::refresh() {
+    // A new album needs a name; adding needs something to add. As many as an album holds.
+    const int count = int(picked().size());
+    const bool fits = count <= media::kMaxAlbumItems;
+    ok_->setEnabled(fits && (named_ ? !name().isEmpty() : count > 0));
+    if (!named_) ok_->setText(count > 1 ? text("button.albumAddCount").arg(count) : text("button.albumAddPicked"));
 }

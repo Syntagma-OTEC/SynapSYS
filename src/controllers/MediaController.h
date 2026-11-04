@@ -1,6 +1,6 @@
 /**
  * @file MediaController.h
- * @brief Media channels: their gallery, an item open in the viewer, and adding pictures, videos and links.
+ * @brief Media channels: their gallery, an item open in the viewer, albums, and adding pictures, videos, sounds and links.
  * @author SashexSRB
  *
  * An item is a message of kind "media" (model/Media.h): its title and what
@@ -15,6 +15,10 @@
 #pragma once
 
 #include "src/model/Message.h"
+#include "src/ui/components/elements/Media/MediaAlbums.h"
+#include "src/ui/components/elements/Media/MediaDialogs.h"
+#include "src/ui/components/elements/Media/MediaDock.h"
+#include "src/ui/components/elements/Media/SoundQueue.h"
 #include "src/ui/components/elements/Media/MediaView.h"
 
 #include <QHash>
@@ -56,6 +60,10 @@ namespace synapsys::controller {
         /** @brief Connects everything. Call once. */
         void connectSignals();
 
+    signals:
+        /** @brief The sidebar's bar was clicked: back to the channel what plays is from. */
+        void openChannelRequested(const QString& channelId);
+
     public slots:
         /** @brief How large a file the server takes, as it said at login. */
         void setMaxFileBytes(qint64 bytes);
@@ -66,6 +74,7 @@ namespace synapsys::controller {
             QString channelId;
             QString path;
             QString title;
+            QString cover;   ///< A sound's picture; empty for none.
         };
 
         /** @return Whether a media channel is what is open. */
@@ -98,7 +107,7 @@ namespace synapsys::controller {
         /** @brief Opens the item's menu: its title changed, or it deleted. */
         void showMenu(const QString& itemId, const QPoint& at);
 
-        /** @brief Pictures and videos picked from disk, titled, and queued to go up. */
+        /** @brief Pictures, videos and sounds picked from disk, titled, and queued to go up. */
         void pickFiles();
 
         /** @brief Starts the next file waiting, if nothing is going up. */
@@ -120,7 +129,46 @@ namespace synapsys::controller {
         /** @brief Says how the uploads are going, beside the filters. */
         void refreshStatus();
 
+        // --- Albums ---
+
+        /** @brief Asks for the channel's albums. */
+        void askAlbums();
+
+        /** @brief Asks for one album, to show it. */
+        void openAlbum(const QString& albumId);
+
+        /** @brief The albums as the server listed them, opened, for the cards. */
+        void showAlbums(const QJsonObject& obj);
+
+        /** @brief An album as the server sent it, its items opened. */
+        void showAlbum(const QJsonObject& obj);
+
+        /** @brief Sends a change to an album; @p request has its op. */
+        void editAlbum(const QJsonObject& request);
+
+        /** @brief The items to tick, for a new album (@p albumId empty) or to add to one. */
+        void pickForAlbum(const QString& albumId, const QStringList& first = {});
+
+        /** @brief Asks for the picker's next page of the gallery. */
+        void askPickerPage();
+
+        /** @brief An item's menu in an album: open it, make it the cover, move it, take it out. */
+        void showAlbumItemMenu(const QString& itemId, const QPoint& at);
+
+        /** @return Whether this account may change an album made by @p makerId. */
+        bool mayEditAlbum(quint64 makerId) const;
+
+        /** @return An item, for the sound queue. */
+        SoundQueue::Entry entryOf(const MediaView::Item& item) const;
+
+        /** @brief Plays an album's sounds and videos in order, from @p itemId or its start; or shuffled. */
+        void playAlbum(const QString& itemId, bool shuffle = false);
+
+        /** @brief Where the bar of what plays goes: the dock where it plays from, else the sidebar. Videos stop away from it. */
+        void placeSounds();
+
         QString seal(const QString& channelId, const QString& plain) const;
+        QString unseal(const QString& channelId, const QString& sealed) const;
         void send(quint32 magic, const QJsonObject& request);
 
         QPointer<ChatPage>           page_;
@@ -166,6 +214,19 @@ namespace synapsys::controller {
             utils::MessageMarkup::LinkPreview preview;
         };
         std::optional<PendingLink> link_;
+
+        /** @brief The channel's albums; the one open, its items in order and whether it may be changed. */
+        QVector<MediaAlbum> albums_;
+        bool mayCreateAlbum_ = false;
+        QString openAlbum_;
+        QVector<MediaView::Item> albumItems_;
+        bool albumMayEdit_ = false;
+
+        /** @brief The picker: its dialog, the album it adds to, what it leaves out, and how far it has read. */
+        QPointer<MediaAlbumPickDialog> picker_;
+        QString pickerAlbum_;
+        QSet<QString> pickerSkip_;
+        QString pickerBefore_;
     };
 
 }

@@ -2454,6 +2454,18 @@ You will be shown the new codes once. Continue?</translation>
             <source>messageBox.invalidSpeakers.error</source>
             <translation>A stage takes 1 to 8 speakers.</translation>
         </message>
+        <message>
+            <source>messageBox.albumNotFound.error</source>
+            <translation>That album isn&apos;t there any more.</translation>
+        </message>
+        <message>
+            <source>messageBox.albumLimit.error</source>
+            <translation>A channel can have 100 albums at most.</translation>
+        </message>
+        <message>
+            <source>messageBox.albumFull.error</source>
+            <translation>An album holds 200 items at most.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -3497,6 +3509,10 @@ Open it in your mail app?</translation>
             <source>action.callBack</source>
             <translation>Call back</translation>
         </message>
+        <message>
+            <source>tooltip.playSound</source>
+            <translation>Play</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageModel</name>
@@ -3723,6 +3739,10 @@ Open it in your mail app?</translation>
         <message>
             <source>label.defaultFileName</source>
             <translation>file</translation>
+        </message>
+        <message>
+            <source>messageBox.soundUnplayable.body</source>
+            <translation>%1 can&apos;t be played here, so it wasn&apos;t sent. Sounds go as Ogg (Opus or Vorbis), FLAC, MP3, WAV or M4A.</translation>
         </message>
     </context>
     <context>
@@ -6001,6 +6021,14 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>audit.member.call_lower_hand</source>
             <translation>%1 lowered the hand of %2</translation>
+        </message>
+        <message>
+            <source>audit.message.album_edit</source>
+            <translation>%1 changed an album in %2</translation>
+        </message>
+        <message>
+            <source>audit.message.album_delete</source>
+            <translation>%1 deleted an album in %2</translation>
         </message>
     </context>
     <context>
@@ -8570,6 +8598,22 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
             <source>button.mediaCommentOne</source>
             <translation>1 comment</translation>
         </message>
+        <message>
+            <source>tab.mediaSounds</source>
+            <translation>Audio</translation>
+        </message>
+        <message>
+            <source>tab.mediaAlbums</source>
+            <translation>Albums</translation>
+        </message>
+        <message>
+            <source>tooltip.mediaPlaySound</source>
+            <translation>Play</translation>
+        </message>
+        <message>
+            <source>tooltip.mediaPauseSound</source>
+            <translation>Pause</translation>
+        </message>
     </context>
     <context>
         <name>MediaDialogs</name>
@@ -8620,6 +8664,66 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>button.mediaAddLink</source>
             <translation>Add link</translation>
+        </message>
+        <message>
+            <source>button.mediaAddCover</source>
+            <translation>Add cover</translation>
+        </message>
+        <message>
+            <source>button.mediaChangeCover</source>
+            <translation>Change cover</translation>
+        </message>
+        <message>
+            <source>dialog.mediaCover.title</source>
+            <translation>Pick a cover</translation>
+        </message>
+        <message>
+            <source>dialog.albumNew.title</source>
+            <translation>New album</translation>
+        </message>
+        <message>
+            <source>dialog.albumAdd.title</source>
+            <translation>Add to album</translation>
+        </message>
+        <message>
+            <source>label.albumName</source>
+            <translation>Name</translation>
+        </message>
+        <message>
+            <source>placeholder.albumName</source>
+            <translation>What it holds</translation>
+        </message>
+        <message>
+            <source>label.albumPickFirst</source>
+            <translation>Items to start with: more can be added later</translation>
+        </message>
+        <message>
+            <source>label.albumPick</source>
+            <translation>Items to add</translation>
+        </message>
+        <message>
+            <source>label.albumPickLoading</source>
+            <translation>Loading…</translation>
+        </message>
+        <message>
+            <source>label.albumPickNone</source>
+            <translation>Nothing more to add.</translation>
+        </message>
+        <message>
+            <source>button.albumPickMore</source>
+            <translation>Load more</translation>
+        </message>
+        <message>
+            <source>button.albumCreate</source>
+            <translation>Create album</translation>
+        </message>
+        <message>
+            <source>button.albumAddPicked</source>
+            <translation>Add</translation>
+        </message>
+        <message>
+            <source>button.albumAddCount</source>
+            <translation>Add %1</translation>
         </message>
     </context>
     <context>
@@ -8690,11 +8794,11 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         </message>
         <message>
             <source>dialog.mediaPick.filter</source>
-            <translation>Pictures and videos</translation>
+            <translation>Pictures, videos and sounds</translation>
         </message>
         <message>
             <source>label.mediaNotMedia</source>
-            <translation>%1 is not a picture or a video the gallery can show.</translation>
+            <translation>%1 is not a picture, a video or a sound the gallery can show.</translation>
         </message>
         <message>
             <source>messageBox.mediaBusy.title</source>
@@ -8711,6 +8815,66 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>label.mediaAddingLink</source>
             <translation>Adding the link…</translation>
+        </message>
+        <message>
+            <source>dialog.mediaPick.filterSounds</source>
+            <translation>Sounds</translation>
+        </message>
+        <message>
+            <source>action.mediaAddToAlbum</source>
+            <translation>Add to album</translation>
+        </message>
+        <message>
+            <source>action.mediaNewAlbum</source>
+            <translation>New album…</translation>
+        </message>
+        <message>
+            <source>messageBox.albumFailed.title</source>
+            <translation>Couldn&apos;t change the album</translation>
+        </message>
+        <message>
+            <source>label.albumNoPictures</source>
+            <translation>Nothing in it has a picture</translation>
+        </message>
+        <message>
+            <source>dialog.albumRename.title</source>
+            <translation>Rename album</translation>
+        </message>
+        <message>
+            <source>dialog.albumNew.title</source>
+            <translation>New album</translation>
+        </message>
+        <message>
+            <source>label.albumName</source>
+            <translation>Name</translation>
+        </message>
+        <message>
+            <source>dialog.albumDelete.title</source>
+            <translation>Delete album?</translation>
+        </message>
+        <message>
+            <source>label.albumDeleteBody</source>
+            <translation>The album goes. Its items stay in the gallery.</translation>
+        </message>
+        <message>
+            <source>action.albumOpenItem</source>
+            <translation>Open</translation>
+        </message>
+        <message>
+            <source>action.albumMakeCover</source>
+            <translation>Make cover</translation>
+        </message>
+        <message>
+            <source>action.albumMoveUp</source>
+            <translation>Move up</translation>
+        </message>
+        <message>
+            <source>action.albumMoveDown</source>
+            <translation>Move down</translation>
+        </message>
+        <message>
+            <source>action.albumRemoveItem</source>
+            <translation>Remove from album</translation>
         </message>
     </context>
     <context>
@@ -18132,6 +18296,176 @@ Reached at %2</translation>
         <message>
             <source>messageBox.pickFailed.title</source>
             <translation>Couldn&apos;t change your roles</translation>
+        </message>
+    </context>
+    <context>
+        <name>MediaDock</name>
+        <message>
+            <source>tooltip.dockPrevious</source>
+            <translation>Previous</translation>
+        </message>
+        <message>
+            <source>tooltip.dockNext</source>
+            <translation>Next</translation>
+        </message>
+        <message>
+            <source>tooltip.dockPosition</source>
+            <translation>Position</translation>
+        </message>
+        <message>
+            <source>tooltip.dockQueue</source>
+            <translation>Queue</translation>
+        </message>
+        <message>
+            <source>tooltip.dockStop</source>
+            <translation>Stop</translation>
+        </message>
+        <message>
+            <source>tooltip.dockPause</source>
+            <translation>Pause</translation>
+        </message>
+        <message>
+            <source>tooltip.dockPlay</source>
+            <translation>Play</translation>
+        </message>
+        <message>
+            <source>label.dockBy</source>
+            <translation>uploaded by %1</translation>
+        </message>
+        <message>
+            <source>label.dockInWindow</source>
+            <translation>Playing in its own window</translation>
+        </message>
+        <message>
+            <source>label.dockCannotPlay</source>
+            <translation>Can&apos;t play this here.</translation>
+        </message>
+        <message>
+            <source>label.dockNotASound</source>
+            <translation>This isn&apos;t a sound this app plays.</translation>
+        </message>
+        <message>
+            <source>tooltip.dockShuffle</source>
+            <translation>Shuffle</translation>
+        </message>
+        <message>
+            <source>tooltip.dockShuffleOff</source>
+            <translation>Stop shuffling</translation>
+        </message>
+        <message>
+            <source>tooltip.dockGoBack</source>
+            <translation>Go to where it plays from</translation>
+        </message>
+        <message>
+            <source>tooltip.dockLoopAll</source>
+            <translation>Loop all</translation>
+        </message>
+        <message>
+            <source>tooltip.dockLoopOne</source>
+            <translation>Loop this one</translation>
+        </message>
+        <message>
+            <source>tooltip.dockLoopOff</source>
+            <translation>Stop looping</translation>
+        </message>
+    </context>
+    <context>
+        <name>MediaAlbums</name>
+        <message>
+            <source>label.albumOneItem</source>
+            <translation>1 item</translation>
+        </message>
+        <message>
+            <source>label.albumItems</source>
+            <translation>%1 items</translation>
+        </message>
+        <message>
+            <source>label.albumOnePicture</source>
+            <translation>1 picture</translation>
+        </message>
+        <message>
+            <source>label.albumPictures</source>
+            <translation>%1 pictures</translation>
+        </message>
+        <message>
+            <source>label.albumOneVideo</source>
+            <translation>1 video</translation>
+        </message>
+        <message>
+            <source>label.albumVideos</source>
+            <translation>%1 videos</translation>
+        </message>
+        <message>
+            <source>label.albumOneSound</source>
+            <translation>1 sound</translation>
+        </message>
+        <message>
+            <source>label.albumSounds</source>
+            <translation>%1 sounds</translation>
+        </message>
+        <message>
+            <source>label.albumOneLink</source>
+            <translation>1 link</translation>
+        </message>
+        <message>
+            <source>label.albumLinks</source>
+            <translation>%1 links</translation>
+        </message>
+        <message>
+            <source>label.albumMadeBy</source>
+            <translation>made by %1</translation>
+        </message>
+        <message>
+            <source>label.albumBy</source>
+            <translation>by %1</translation>
+        </message>
+        <message>
+            <source>label.albumNew</source>
+            <translation>+ New album</translation>
+        </message>
+        <message>
+            <source>label.albumNewLine</source>
+            <translation>Group items you choose</translation>
+        </message>
+        <message>
+            <source>label.albumEmpty</source>
+            <translation>Nothing in it yet. Add items here, or use Add to album on an item.</translation>
+        </message>
+        <message>
+            <source>label.albumOthers</source>
+            <translation>OTHER ALBUMS</translation>
+        </message>
+        <message>
+            <source>button.albums</source>
+            <translation>Albums</translation>
+        </message>
+        <message>
+            <source>button.albumPlayAll</source>
+            <translation>Play all</translation>
+        </message>
+        <message>
+            <source>button.albumAdd</source>
+            <translation>Add items</translation>
+        </message>
+        <message>
+            <source>button.albumCover</source>
+            <translation>Change cover</translation>
+        </message>
+        <message>
+            <source>button.albumRename</source>
+            <translation>Rename</translation>
+        </message>
+        <message>
+            <source>button.albumDelete</source>
+            <translation>Delete album</translation>
+        </message>
+        <message>
+            <source>tooltip.albumItemMenu</source>
+            <translation>Item options</translation>
+        </message>
+        <message>
+            <source>button.albumShuffle</source>
+            <translation>Shuffle</translation>
         </message>
     </context>
 </TS>

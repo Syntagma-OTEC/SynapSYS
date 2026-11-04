@@ -2405,6 +2405,139 @@ QLabel#mediaLinkText {
     background: transparent;
 }
 
+/* Albums: their cards, one open with its heading, its rows, and the other albums under it. */
+QPushButton#mediaAlbumCard {
+    background-color: @bg-elevated@;
+    border: 1px solid @border@;
+    border-radius: 8px;
+    padding: 0;
+    min-height: 82px;
+    max-height: 82px;
+    text-align: left;
+}
+
+QPushButton#mediaAlbumCard:hover {
+    border-color: @border-hover@;
+    background-color: @hover-surface@;
+}
+
+QLabel#mediaAlbumName {
+    color: @text-bright@;
+    font-size: 14px;
+    font-weight: 600;
+    background: transparent;
+}
+
+QPushButton#mediaAlbumCard QLabel#mediaMeta {
+    background: transparent;
+}
+
+QLabel#mediaAlbumHeading {
+    color: @text-bright@;
+    font-size: 24px;
+    font-weight: 600;
+    background: transparent;
+}
+
+QLabel#mediaSectionHead {
+    color: @text-muted@;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    background: transparent;
+}
+
+QScrollArea#mediaAlbumScroll,
+QScrollArea#mediaAlbumScroll > QWidget > QWidget {
+    background: transparent;
+    border: none;
+}
+
+QFrame#mediaAlbumRow {
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 8px;
+}
+
+QFrame#mediaAlbumRow:hover {
+    background-color: @hover-surface@;
+}
+
+QFrame#mediaAlbumRow[playing="true"] {
+    background-color: @chip-danger-surface@;
+    border-color: @accent@;
+}
+
+QFrame#mediaAlbumRow QLabel {
+    background: transparent;
+}
+
+QLabel#mediaAlbumRowTitle {
+    color: @text-bright@;
+    font-size: 14px;
+}
+
+/* The dock along a media channel's foot, edge to edge, its corners the panel's. */
+QFrame#mediaDock {
+    background-color: @bg-elevated@;
+    border: none;
+    border-top: 1px solid @border@;
+    border-bottom-left-radius: 8px;
+    border-bottom-right-radius: 8px;
+}
+
+/* In a message's card: the card's own edge. */
+QFrame#mediaDock[inCard="true"] {
+    border: 1px solid @border@;
+    border-radius: 6px;
+}
+
+/* In the sidebar, above one's own panel: a card like it. */
+QFrame#mediaDock[inSidebar="true"] {
+    border: 1px solid @border@;
+    border-radius: 8px;
+}
+
+QFrame#mediaDock[inSidebar="true"] QPushButton#mediaDockPlay {
+    border-radius: 15px;
+    min-height: 30px;
+    max-height: 30px;
+}
+
+QFrame#mediaDock > QLabel,
+QFrame#mediaDock > QSlider {
+    background: transparent;
+}
+
+QLabel#mediaDockCover {
+    background-color: @bg-base@;
+    border-radius: 6px;
+}
+
+QLabel#mediaDockTitle {
+    color: @text-bright@;
+    font-size: 14px;
+    font-weight: 600;
+    background: transparent;
+}
+
+/* Its play button: a light disc, as the board has it. */
+QPushButton#mediaDockPlay {
+    background-color: @text-bright@;
+    border: none;
+    border-radius: 18px;
+    padding: 0;
+    min-height: 0;
+}
+
+QPushButton#mediaDockPlay:hover {
+    background-color: @text-primary@;
+}
+
+QPushButton#mediaDockPlay:disabled {
+    background-color: @text-disabled@;
+}
+
 /* A player lies on whatever it is in: its controls and their words have no ground of their own. */
 QWidget#videoPlayerWidget,
 QWidget#videoPlayerWidget > QLabel,

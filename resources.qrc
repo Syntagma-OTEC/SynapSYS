@@ -107,6 +107,12 @@
         <file>assets/icons/media/fullscreen.svg</file>
         <file>assets/icons/media/picture.svg</file>
         <file>assets/icons/media/play.svg</file>
+        <file>assets/icons/media/wave.svg</file>
+        <file>assets/icons/media/previous.svg</file>
+        <file>assets/icons/media/next.svg</file>
+        <file>assets/icons/media/shuffle.svg</file>
+        <file>assets/icons/media/loop.svg</file>
+        <file>assets/icons/media/loop-one.svg</file>
         <file>assets/icons/members.svg</file>
         <file>assets/icons/menu.svg</file>
         <file>assets/icons/mic-off.svg</file>

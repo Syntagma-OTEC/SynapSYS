@@ -45,6 +45,7 @@
 #include "src/network/ReadStateStore.h"
 #include "src/ui/components/views/DmConversationsView.h"
 #include "src/ui/components/dialogs/VideoPlayerDialog.h"
+#include "src/ui/components/elements/Media/SoundQueue.h"
 #include "src/ui/components/elements/QuickSwitcher/QuickSwitcher.h"
 #include "src/ui/components/models/ChannelTreeRoles.h"
 #include "src/ui/components/models/DmConversationsModel.h"
@@ -581,6 +582,7 @@ void AppController::connectSignals() {
     mediaController_ = new MediaController(uiController->chatPage(), uiController, messageController, socketManager, session_,
                                            attachmentTransfer_, threadController_, reactionController_, prompts_, this);
     mediaController_->connectSignals();
+    connect(mediaController_, &MediaController::openChannelRequested, this, &AppController::openChannel);
     connect(messageController, &MessageController::attachmentLimitReceived, mediaController_, &MediaController::setMaxFileBytes);
 
     // Calls in voice channels, and how they are shown.
@@ -755,6 +757,7 @@ void AppController::disconnectFromServer() {
 
     // Before the files they read from are cleared: they belong to this login.
     VideoPlayerDialog::closeAll();
+    SoundQueue::stopAll();
     attachmentTransfer_->reset();
     gifService_->reset();
     gifService_->setAvailable(false);

@@ -89,6 +89,10 @@ public:
      */
     bool handleKey(int key);
 
+signals:
+    /** @brief It played to its end. */
+    void ended();
+
 protected:
     void keyPressEvent(QKeyEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;

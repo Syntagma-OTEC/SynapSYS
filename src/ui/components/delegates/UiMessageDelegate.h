@@ -536,11 +536,11 @@ public:
     void fileShowRequested(const QModelIndex& index, int fileIndex);
 
     /**
-     * @brief A video's poster was clicked, to play it.
+     * @brief A video's poster or a sound's button was clicked, to play it.
      * @param index The message.
      * @param fileIndex Which of its files.
      */
-    void videoPlayRequested(const QModelIndex& index, int fileIndex);
+    void playRequested(const QModelIndex& index, int fileIndex);
 
     /**
      * @brief A row was clicked while choosing messages.
@@ -829,9 +829,9 @@ private:
      */
     struct FileCard {
         QRect card;    ///< The whole card.
-        QRect poster;  ///< A video's picture, which plays it; null for a file.
-        QRect action;  ///< The Save As or Show in Folder button.
-        QRect player;  ///< A video playing here: its picture and its controls; null otherwise.
+        QRect poster;  ///< A video's picture or a sound's button, which plays it; null for a file.
+        QRect action;  ///< The Save As or Show in Folder button; null while a sound plays in the card.
+        QRect player;  ///< A video or a sound playing here: its picture and its controls, or its bar; null otherwise.
     };
 
     /**

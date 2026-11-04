@@ -6,6 +6,7 @@
 #include <QRegularExpression>
 #include <QUrl>
 #include <algorithm>
+#include <utility>
 
 namespace synapsys::utils::MessageMarkup {
 
@@ -41,9 +42,10 @@ namespace {
         return re;
     }
 
-    // <file:id:key:bytes:name> and <video:id:key:WxH:ms:bytes:posterId:name>,
-    // the same encodings as an image's; a video without a poster leaves its
-    // id empty. They sit after the images.
+    // <file:id:key:bytes:name>, <video:id:key:WxH:ms:bytes:posterId:name> and
+    // <audio:id:key:ms:bytes:coverId:name>, the same encodings as an image's;
+    // a video without a poster, or a sound without a cover, leaves its id
+    // empty. They sit after the images.
     const QRegularExpression& fileToken() {
         static const QRegularExpression re(QStringLiteral(
             "<file:([0-9a-f]{32}):([A-Za-z0-9_-]{43}):([0-9]{1,13}):([A-Za-z0-9%._~-]{0,1600})>"));
@@ -54,6 +56,12 @@ namespace {
         static const QRegularExpression re(QStringLiteral(
             "<video:([0-9a-f]{32}):([A-Za-z0-9_-]{43}):([0-9]{1,5})x([0-9]{1,5}):([0-9]{1,10}):([0-9]{1,13}):"
             "([0-9a-f]{32})?:([A-Za-z0-9%._~-]{0,1600})>"));
+        return re;
+    }
+
+    const QRegularExpression& audioToken() {
+        static const QRegularExpression re(QStringLiteral(
+            "<audio:([0-9a-f]{32}):([A-Za-z0-9_-]{43}):([0-9]{1,10}):([0-9]{1,13}):([0-9a-f]{32})?:([A-Za-z0-9%._~-]{0,1600})>"));
         return re;
     }
 
@@ -96,22 +104,23 @@ namespace {
         return QString::fromLatin1(key.toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals));
     }
 
-    // Every file and video token after the images, in order; returns where they end.
+    // Every file, video and sound token after the images, in order; returns where they end.
     template <typename F>
     int eachFileToken(const QString& text, F&& visit) {
+        using Kind = synapsys::utils::MessageMarkup::FileAttachment::Kind;
         int pos = eachImageToken(text, [](const QRegularExpressionMatch&) {});
         while (true) {
-            QRegularExpressionMatch m = fileToken().match(text, pos, QRegularExpression::NormalMatch,
-                                                          QRegularExpression::AnchorAtOffsetMatchOption);
-            bool video = false;
-            if (!m.hasMatch()) {
-                m = videoToken().match(text, pos, QRegularExpression::NormalMatch,
-                                       QRegularExpression::AnchorAtOffsetMatchOption);
-                video = true;
+            QRegularExpressionMatch m;
+            Kind kind = Kind::File;
+            for (const auto& [re, k] : { std::pair{ &fileToken(), Kind::File }, std::pair{ &videoToken(), Kind::Video },
+                                         std::pair{ &audioToken(), Kind::Audio } }) {
+                m = re->match(text, pos, QRegularExpression::NormalMatch, QRegularExpression::AnchorAtOffsetMatchOption);
+                kind = k;
+                if (m.hasMatch()) break;
             }
 
             if (!m.hasMatch()) return pos;
-            visit(m, video);
+            visit(m, kind);
             pos = static_cast<int>(m.capturedEnd(0));
         }
     }
@@ -159,7 +168,7 @@ quint64 replyPing(const QString& text) {
 namespace {
     // Where the body begins: after the reply header, the images, the files and a preview.
     int bodyStart(const QString& text) {
-        const int pos = eachFileToken(text, [](const QRegularExpressionMatch&, bool) {});
+        const int pos = eachFileToken(text, [](const QRegularExpressionMatch&, FileAttachment::Kind) {});
         const QRegularExpressionMatch m = linkToken().match(text, pos, QRegularExpression::NormalMatch,
                                                             QRegularExpression::AnchorAtOffsetMatchOption);
         return m.hasMatch() ? static_cast<int>(m.capturedEnd(0)) : pos;
@@ -202,7 +211,7 @@ QString withLinkPreview(const LinkPreview& preview, const QString& body) {
 }
 
 LinkPreview linkPreview(const QString& text) {
-    const int pos = eachFileToken(text, [](const QRegularExpressionMatch&, bool) {});
+    const int pos = eachFileToken(text, [](const QRegularExpressionMatch&, FileAttachment::Kind) {});
     const QRegularExpressionMatch m = linkToken().match(text, pos, QRegularExpression::NormalMatch,
                                                         QRegularExpression::AnchorAtOffsetMatchOption);
     if (!m.hasMatch()) return {};
@@ -352,12 +361,18 @@ QString withAttachments(const QVector<Attachment>& attachments, const QString& b
 
 QVector<FileAttachment> files(const QString& text) {
     QVector<FileAttachment> out;
-    eachFileToken(text, [&out](const QRegularExpressionMatch& m, bool video) {
+    eachFileToken(text, [&out](const QRegularExpressionMatch& m, FileAttachment::Kind kind) {
         FileAttachment f;
         f.id  = m.captured(1);
         f.key = keyFrom(m.captured(2));
 
-        if (video) {
+        if (kind == FileAttachment::Kind::Audio) {
+            f.kind       = FileAttachment::Kind::Audio;
+            f.durationMs = m.captured(3).toLongLong();
+            f.bytes      = m.captured(4).toLongLong();
+            f.posterId   = m.captured(5);
+            f.name       = safeFileName(QUrl::fromPercentEncoding(m.captured(6).toLatin1()), kFileNameMax);
+        } else if (kind == FileAttachment::Kind::Video) {
             f.kind       = FileAttachment::Kind::Video;
             f.width      = m.captured(3).toInt();
             f.height     = m.captured(4).toInt();
@@ -381,7 +396,12 @@ QString withFiles(const QVector<FileAttachment>& files, const QString& body) {
     QString tokens;
     for (const FileAttachment& f : files) {
         const QString name = QString::fromLatin1(QUrl::toPercentEncoding(safeFileName(f.name, kFileNameMax)));
-        if (f.kind == FileAttachment::Kind::Video) {
+        if (f.kind == FileAttachment::Kind::Audio) {
+            tokens += QStringLiteral("<audio:%1:%2:%3:%4:%5:%6>")
+                .arg(f.id, keyText(f.key), QString::number(std::clamp<qint64>(f.durationMs, 0, 9999999999ll)),
+                     QString::number(std::max<qint64>(0, f.bytes)),
+                     posterId.match(f.posterId).hasMatch() ? f.posterId : QString(), name);
+        } else if (f.kind == FileAttachment::Kind::Video) {
             tokens += QStringLiteral("<video:%1:%2:%3x%4:%5:%6:%7:%8>")
                 .arg(f.id, keyText(f.key),
                      QString::number(std::clamp(f.width, 0, 99999)), QString::number(std::clamp(f.height, 0, 99999)),
