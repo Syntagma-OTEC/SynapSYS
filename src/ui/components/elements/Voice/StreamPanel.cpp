@@ -235,8 +235,11 @@ StreamPanel::StreamPanel(QWidget* parent) : QFrame(parent) {
     auto* in = new QVBoxLayout(inside);
     in->setContentsMargins(0, 0, 0, 0);
     in->setSpacing(12);
-    grid_ = new StreamGrid(inside);
-    in->addWidget(grid_, 1);
+    middle_ = new QStackedWidget(inside);
+    middle_->setObjectName(QStringLiteral("streamPages"));
+    grid_ = new StreamGrid(middle_);
+    middle_->addWidget(grid_);
+    in->addWidget(middle_, 1);
     connect(grid_, &StreamGrid::resized, this, &StreamPanel::tilesResized);
     connect(grid_, &StreamGrid::tileClicked, this, &StreamPanel::tileClicked);
     connect(grid_, &StreamGrid::tileDoubleClicked, this, &StreamPanel::tileDoubleClicked);
@@ -296,6 +299,21 @@ StreamPanel::StreamPanel(QWidget* parent) : QFrame(parent) {
     pages_->addWidget(inside);
 }
 
+void StreamPanel::setWatchView(QWidget* view) {
+    view->setParent(middle_);
+    middle_->addWidget(view);
+}
+
+void StreamPanel::showWatch(bool on) {
+    if (middle_->count() < 2) return;
+    middle_->setCurrentIndex(on ? 1 : 0);
+    emit tilesResized();
+}
+
+bool StreamPanel::watchShown() const {
+    return middle_->currentIndex() == 1;
+}
+
 void StreamPanel::setFrames(synapsys::voice::VideoFrames* frames) {
     grid_->setFrames(frames);
 }
@@ -337,7 +355,8 @@ QWidget* StreamPanel::cameraButton() const {
 
 QVector<StreamPanel::TileSize> StreamPanel::tileSizes() const {
     QVector<TileSize> out;
-    if (pages_->currentIndex() != 1 || !isVisible()) return out;
+    // Under Watch together the tiles are not on screen: no pictures are asked for them.
+    if (pages_->currentIndex() != 1 || !isVisible() || watchShown()) return out;
 
     for (const StreamGrid::Place& place : grid_->layoutTiles()) {
         const StreamView& s = grid_->tiles()[place.index];

@@ -342,8 +342,20 @@ void StreamViewController::showStartMenu() {
         }
     }
 
+    // A video of a media channel, played here for everyone in the call.
+    if (session_->canIn(open, model::ShareScreen) && inThisCall()) {
+        if (!menu.actions().isEmpty()) menu.addSeparator();
+        menu.addAction(menuIcon(u"play"), text("action.streamWatchTogether"), this, &StreamViewController::watchTogetherRequested);
+    }
+
     QPushButton* action = page_->channelBar()->actionButton();
     if (!menu.actions().isEmpty()) menu.exec(action->mapToGlobal(QPoint(0, action->height() + 4)));
+}
+
+void StreamViewController::setWatchNotes(const QHash<quint64, QString>& notes) {
+    if (notes == watchNotes_) return;
+    watchNotes_ = notes;
+    refresh();
 }
 
 void StreamViewController::showLiveMenu(voice::VideoKind kind, QWidget* anchor) {
@@ -406,9 +418,11 @@ void StreamViewController::refreshSide(const QVector<CallMember>& members, quint
             p.detail = text("label.streamWatchingCount").arg(what, QString::number(others));
             live.append(p);
         } else if (m.voice) {
+            p.detail = watchNotes_.value(m.userId);
             inVoice.append(p);
         } else {
             p.watching = true;
+            p.detail = watchNotes_.value(m.userId);
             watching.append(p);
         }
     }

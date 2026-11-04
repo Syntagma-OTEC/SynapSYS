@@ -2466,6 +2466,14 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
             <source>messageBox.albumFull.error</source>
             <translation>Ein Album fasst höchstens 200 Einträge.</translation>
         </message>
+        <message>
+            <source>messageBox.noWatchSession.error</source>
+            <translation>Hier wird gerade nichts gemeinsam angesehen.</translation>
+        </message>
+        <message>
+            <source>messageBox.watchSessionExists.error</source>
+            <translation>Hier leitet schon jemand „Gemeinsam ansehen“.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -17728,6 +17736,10 @@ Erreicht unter %2</translation>
             <source>label.streamNameTitle</source>
             <translation>%1 · %2</translation>
         </message>
+        <message>
+            <source>action.streamWatchTogether</source>
+            <translation>Gemeinsam ansehen …</translation>
+        </message>
     </context>
     <context>
         <name>GoLiveDialog</name>
@@ -18466,6 +18478,103 @@ Erreicht unter %2</translation>
         <message>
             <source>button.albumShuffle</source>
             <translation>Zufällig</translation>
+        </message>
+    </context>
+    <context>
+        <name>WatchView</name>
+        <message>
+            <source>label.watchTogether</source>
+            <translation>GEMEINSAM ANSEHEN</translation>
+        </message>
+        <message>
+            <source>button.watchPickAnother</source>
+            <translation>Anderes wählen</translation>
+        </message>
+        <message>
+            <source>button.watchStop</source>
+            <translation>Beenden</translation>
+        </message>
+        <message>
+            <source>tooltip.watchPosition</source>
+            <translation>Position für alle</translation>
+        </message>
+        <message>
+            <source>tooltip.watchPauseAll</source>
+            <translation>Für alle pausieren</translation>
+        </message>
+        <message>
+            <source>tooltip.watchPlayAll</source>
+            <translation>Für alle abspielen</translation>
+        </message>
+        <message>
+            <source>label.watchEveryonePause</source>
+            <translation>Alle dürfen pausieren</translation>
+        </message>
+        <message>
+            <source>label.watchCannotView</source>
+            <translation>Du kannst dieses Video nicht sehen: Es liegt in einem Kanal, den du nicht siehst. Den Anruf hörst du weiterhin.</translation>
+        </message>
+    </context>
+    <context>
+        <name>WatchController</name>
+        <message>
+            <source>messageBox.watchFailed.title</source>
+            <translation>Gemeinsam ansehen</translation>
+        </message>
+        <message>
+            <source>label.watchSomeVideo</source>
+            <translation>Ein Video</translation>
+        </message>
+        <message>
+            <source>label.watchSomeone</source>
+            <translation>jemandem</translation>
+        </message>
+        <message>
+            <source>label.watchLine</source>
+            <translation>aus #%1 · gestartet von %2</translation>
+        </message>
+        <message>
+            <source>label.watchInStepCount</source>
+            <translation>%1 von %2 synchron</translation>
+        </message>
+        <message>
+            <source>label.watchInStep</source>
+            <translation>synchron</translation>
+        </message>
+        <message>
+            <source>label.watchLoading</source>
+            <translation>lädt %1 %</translation>
+        </message>
+        <message>
+            <source>label.watchCannotWatch</source>
+            <translation>kann nicht ansehen</translation>
+        </message>
+        <message>
+            <source>label.watchHosting</source>
+            <translation>leitet</translation>
+        </message>
+    </context>
+    <context>
+        <name>WatchPickDialog</name>
+        <message>
+            <source>dialog.watchPick.title</source>
+            <translation>Gemeinsam ansehen</translation>
+        </message>
+        <message>
+            <source>label.watchPickNote</source>
+            <translation>Wähle ein hochgeladenes Video aus einem Medienkanal, den du siehst. Jeder spielt seine eigene Kopie ab, synchron gehalten.</translation>
+        </message>
+        <message>
+            <source>placeholder.watchSearch</source>
+            <translation>Videos suchen</translation>
+        </message>
+        <message>
+            <source>label.watchPickLoading</source>
+            <translation>Wird geladen …</translation>
+        </message>
+        <message>
+            <source>label.watchPickNone</source>
+            <translation>Keine Videos in den Medienkanälen, die du siehst.</translation>
         </message>
     </context>
 </TS>

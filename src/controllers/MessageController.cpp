@@ -366,6 +366,8 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
         {"CALL_FULL",          "messageBox.callFull.error"},
         {"NO_TICKET",          "messageBox.noTicket.error"},
         {"NOT_IN_CALL",        "messageBox.notInCall.error"},
+        {"NO_SESSION",         "messageBox.noWatchSession.error"},
+        {"SESSION_EXISTS",     "messageBox.watchSessionExists.error"},
         {"ROOM_NOT_FOUND",     "messageBox.roomNotFound.error"},
         {"ROOM_FULL",          "messageBox.roomFull.error"},
         {"STREAMS_FULL",       "messageBox.streamsFull.error"},
@@ -1544,6 +1546,16 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_MEDIA_ALBUM_EDIT_RESPONSE:
     case MAGIC_MEDIA_ALBUM_UPDATE:
         emit mediaFrame(magic, obj);
+        break;
+
+    case MAGIC_WATCH_START_RESPONSE:
+    case MAGIC_WATCH_CONTROL_RESPONSE:
+    case MAGIC_WATCH_SETTINGS_RESPONSE:
+    case MAGIC_WATCH_STATUS_RESPONSE:
+    case MAGIC_WATCH_STOP_RESPONSE:
+    case MAGIC_WATCH_GET_RESPONSE:
+    case MAGIC_WATCH_STATE:
+        emit watchFrame(magic, obj);
         break;
 
     case MAGIC_CALL_TICKET_RESPONSE:

@@ -15355,6 +15355,151 @@ private slots:
 
     // --- Stage rooms: speakers are heard, the audience only listens ---
 
+    void watchTogetherKeepsToTheCallTheHostAndWhatEachMaySee() {
+        REQUIRE_SERVER();
+        using namespace synapsys::model;
+        if (ownerPass_.isEmpty()) QSKIP("owner case did not run");
+
+        ProtocolClient owner, a, b;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        QVERIFY(login(a, userA_, passA_, &f));
+        QVERIFY(login(b, userB_, passB_, &f));
+        const auto place = makeCallPlace(owner, "watch");
+        QVERIFY(place);
+
+        // Two media channels: one everyone sees, one kept from everyone but a role the host holds.
+        QVERIFY(channelBatch(owner, {
+            QJsonObject{ {"type", "create_channel"}, {"name", "clips"}, {"client_id", "temp-wm"}, {"category_id", place->category}, {"channel_type", "media"} },
+            QJsonObject{ {"type", "create_channel"}, {"name", "vault"}, {"client_id", "temp-wv"}, {"category_id", place->category}, {"channel_type", "media"} } }, &f));
+        const QString clips = f.payload.value("mappings").toObject().value("temp-wm").toString();
+        const QString vault = f.payload.value("mappings").toObject().value("temp-wv").toString();
+        QVERIFY(!clips.isEmpty() && !vault.isEmpty());
+        const QString keepers = makeRole(owner, QStringLiteral("Vault ") + QString::number(QDateTime::currentMSecsSinceEpoch() % 100000), 0);
+        struct RoleGone { TestProtocol& t; ProtocolClient& o; QString id; ~RoleGone() { t.dropRoles(o, { id }); } } roleGone{ *this, owner, keepers };
+        QVERIFY(setRole(owner, idA_, keepers, true));
+        QVERIFY(channelBatch(owner, {
+            QJsonObject{ {"type", "set_permissions"}, {"id", vault}, {"kind", "channel"}, {"roleId", QString::number(kEveryoneRoleId)},
+                         {"allow", "0"}, {"deny", QString::number(ViewChannel)} },
+            QJsonObject{ {"type", "set_permissions"}, {"id", vault}, {"kind", "channel"}, {"roleId", keepers},
+                         {"allow", QString::number(ViewChannel)}, {"deny", "0"} } }, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        QVERIFY(everyoneAlso(owner, CreateMedia));
+        EveryoneBack everyoneBack{ *this, owner };
+
+        a.collect(800);
+        QString error;
+        auto post = [&](const QString& channel, const QString& kind, const QStringList& files) {
+            a.collect(200); a.forget();
+            a.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("sealed")}, {"channelId", channel}, {"kind", "media"}, {"media", kind},
+                                      {"attachments", QJsonArray::fromStringList(files)} });
+            Frame seen;
+            for (int i = 0; i < 6 && a.await(MAGIC_CHAT_MESSAGE, &seen); ++i)
+                if (seen.payload.value("message").toObject().value("channelId").toString() == channel)
+                    return seen.payload.value("message").toObject().value("id").toString();
+            return QString();
+        };
+        const QString video = post(clips, QStringLiteral("video"), { uploadBlob(a, QByteArray(700, 'v'), QString(), &error) });
+        const QString picture = post(clips, QStringLiteral("picture"), { uploadBlob(a, QByteArray(300, 'p'), QString(), &error) });
+        const QString hidden = post(vault, QStringLiteral("video"), { uploadBlob(a, QByteArray(700, 'h'), QString(), &error) });
+        QVERIFY2(!video.isEmpty() && !picture.isEmpty() && !hidden.isEmpty(), qPrintable(error));
+
+        const auto ask = [&](ProtocolClient& c, quint32 magic, quint32 answer, QJsonObject body) {
+            body["channelId"] = place->streaming;
+            return callAsk(c, magic, answer, body);
+        };
+        const auto start = [&](ProtocolClient& c, const QString& source, const QString& item, double ms = 60000) {
+            return ask(c, MAGIC_WATCH_START, MAGIC_WATCH_START_RESPONSE, { {"sourceChannelId", source}, {"itemId", item}, {"durationMs", ms} });
+        };
+        const auto control = [&](ProtocolClient& c, const char* action, double at = -1) {
+            QJsonObject body{ {"action", action} };
+            if (at >= 0) body["positionMs"] = at;
+            return ask(c, MAGIC_WATCH_CONTROL, MAGIC_WATCH_CONTROL_RESPONSE, body);
+        };
+        // The first state told to @p c that @p wanted holds for: states come in order, so earlier ones are passed over.
+        const auto stateWhere = [&](ProtocolClient& c, const std::function<bool(const QJsonObject&)>& wanted) {
+            Frame fr;
+            for (int i = 0; i < 12 && c.await(MAGIC_WATCH_STATE, &fr, 3000); ++i)
+                if (wanted(fr.payload)) return fr.payload;
+            return QJsonObject{ {"none", true} };
+        };
+
+        // Only from inside the call.
+        QCOMPARE(start(a, clips, video).value("error").toString(), QStringLiteral("NOT_IN_CALL"));
+        QCOMPARE(joinCall(a, place->streaming, idA_).value("status").toString(), QStringLiteral("success"));
+        QCOMPARE(joinCall(b, place->streaming, idB_).value("status").toString(), QStringLiteral("success"));
+        struct Leave { ProtocolClient& a; ProtocolClient& b; ~Leave() { for (ProtocolClient* c : { &a, &b }) callAsk(*c, MAGIC_CALL_LEAVE, MAGIC_CALL_LEAVE_RESPONSE, {}); } } leave{ a, b };
+        QCOMPARE(ask(owner, MAGIC_WATCH_GET, MAGIC_WATCH_GET_RESPONSE, {}).value("error").toString(), QStringLiteral("NOT_IN_CALL"));
+
+        // Only by someone who may show something there.
+        QCOMPARE(start(a, clips, video).value("error").toString(), QStringLiteral("FORBIDDEN"));
+        QVERIFY(everyoneAlso(owner, CreateMedia | ShareScreen));
+
+        // A video of a media channel, nothing else, within a day.
+        QCOMPARE(start(a, clips, picture).value("error").toString(), QStringLiteral("ITEM_NOT_FOUND"));
+        QCOMPARE(start(a, vault, video).value("error").toString(), QStringLiteral("ITEM_NOT_FOUND"));
+        QCOMPARE(start(a, place->text, video).value("error").toString(), QStringLiteral("CHANNEL_NOT_FOUND"));
+        QCOMPARE(start(a, clips, video, 25.0 * 3600 * 1000).value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+        QCOMPARE(start(b, vault, hidden).value("error").toString(), QStringLiteral("CHANNEL_NOT_FOUND"));
+
+        // Started: everyone in the call is told, with the item to fetch.
+        for (ProtocolClient* c : { &a, &b }) { c->collect(200); c->forget(); }
+        QCOMPARE(start(a, clips, video).value("status").toString(), QStringLiteral("success"));
+        QJsonObject state = stateWhere(b, [](const QJsonObject& st) { return st.value("active").toBool(); });
+        QCOMPARE(state.value("active").toBool(), true);
+        QCOMPARE(state.value("hostId").toString(), idA_);
+        QCOMPARE(state.value("itemId").toString(), video);
+        QCOMPARE(state.value("item").toObject().value("id").toString(), video);
+        QCOMPARE(state.value("playing").toBool(), true);
+
+        // Nobody else takes it over; the host steers, and the switch lets others pause and play but not seek.
+        QCOMPARE(start(b, clips, video).value("error").toString(), QStringLiteral("SESSION_EXISTS"));
+        QCOMPARE(control(b, "pause").value("error").toString(), QStringLiteral("FORBIDDEN"));
+        QCOMPARE(ask(b, MAGIC_WATCH_SETTINGS, MAGIC_WATCH_SETTINGS_RESPONSE, { {"everyonePause", true} }).value("error").toString(),
+                 QStringLiteral("FORBIDDEN"));
+        QCOMPARE(ask(a, MAGIC_WATCH_SETTINGS, MAGIC_WATCH_SETTINGS_RESPONSE, { {"everyonePause", true} }).value("status").toString(),
+                 QStringLiteral("success"));
+        QCOMPARE(control(b, "pause").value("status").toString(), QStringLiteral("success"));
+        state = stateWhere(b, [](const QJsonObject& st) { return !st.value("playing").toBool(true); });
+        QCOMPARE(state.value("playing").toBool(), false);
+        QCOMPARE(control(b, "seek", 5000).value("error").toString(), QStringLiteral("FORBIDDEN"));
+        QCOMPARE(control(a, "seek", 5000).value("status").toString(), QStringLiteral("success"));
+        state = stateWhere(b, [](const QJsonObject& st) { return qint64(st.value("positionMs").toDouble()) == 5000; });
+        QCOMPARE(qint64(state.value("positionMs").toDouble()), qint64(5000));
+        QCOMPARE(control(a, "rewind").value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+
+        // How far each copy is.
+        QCOMPARE(ask(b, MAGIC_WATCH_STATUS, MAGIC_WATCH_STATUS_RESPONSE, { {"load", "loading"}, {"percent", 40} }).value("status").toString(),
+                 QStringLiteral("success"));
+        state = stateWhere(a, [this](const QJsonObject& st) { return st.value("viewers").toObject().contains(idB_); });
+        QCOMPARE(state.value("viewers").toObject().value(idB_).toObject().value("percent").toInt(), 40);
+        QCOMPARE(ask(b, MAGIC_WATCH_STATUS, MAGIC_WATCH_STATUS_RESPONSE, { {"load", "done"} }).value("error").toString(),
+                 QStringLiteral("INVALID_FORMAT"));
+
+        // Another pick by the host, from a channel the other may not see: told of it, but not given it.
+        for (ProtocolClient* c : { &a, &b }) { c->collect(200); c->forget(); }
+        QCOMPARE(start(a, vault, hidden).value("status").toString(), QStringLiteral("success"));
+        state = stateWhere(b, [hidden](const QJsonObject& st) { return st.value("itemId").toString() == hidden; });
+        QCOMPARE(state.value("active").toBool(), true);
+        QCOMPARE(state.value("mayView").toBool(), false);
+        QVERIFY2(!state.contains("item"), "a video from a channel they cannot see was sent to them");
+        QCOMPARE(stateWhere(a, [hidden](const QJsonObject& st) { return st.value("itemId").toString() == hidden; }).value("mayView").toBool(), true);
+
+        // Not the other's to stop; the host's leaving ends it.
+        QCOMPARE(ask(b, MAGIC_WATCH_STOP, MAGIC_WATCH_STOP_RESPONSE, {}).value("error").toString(), QStringLiteral("FORBIDDEN"));
+        b.collect(200); b.forget();
+        QCOMPARE(callAsk(a, MAGIC_CALL_LEAVE, MAGIC_CALL_LEAVE_RESPONSE, {}).value("status").toString(), QStringLiteral("success"));
+        QCOMPARE(stateWhere(b, [](const QJsonObject& st) { return !st.value("active").toBool(true); }).value("active").toBool(), false);
+
+        // Back, and a deleted item ends the session showing it.
+        QCOMPARE(joinCall(a, place->streaming, idA_).value("status").toString(), QStringLiteral("success"));
+        QCOMPARE(start(a, clips, video).value("status").toString(), QStringLiteral("success"));
+        b.collect(300); b.forget();
+        a.send(MAGIC_MSG_DELETE, { {"messageId", video}, {"channelId", clips} });
+        QCOMPARE(stateWhere(b, [](const QJsonObject& st) { return !st.value("active").toBool(true); }).value("active").toBool(), false);
+        QCOMPARE(ask(a, MAGIC_WATCH_GET, MAGIC_WATCH_GET_RESPONSE, {}).value("active").toBool(), false);
+    }
+
     void aStageRoomGivesAMicrophoneOnlyToItsSpeakers() {
         REQUIRE_SERVER();
         using namespace synapsys::model;

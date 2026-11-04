@@ -53,6 +53,7 @@
 #include "src/controllers/MediaController.h"
 #include "src/controllers/VoiceController.h"
 #include "src/controllers/StreamViewController.h"
+#include "src/controllers/WatchController.h"
 #include "src/controllers/DmCallController.h"
 #include "src/controllers/VoiceViewController.h"
 #include "src/controllers/SchedulingController.h"
@@ -296,6 +297,7 @@ private:
     synapsys::controller::VoiceController*     voiceController_     = nullptr;
     synapsys::controller::VoiceViewController* voiceViewController_ = nullptr;
     synapsys::controller::StreamViewController* streamViewController_ = nullptr;
+    synapsys::controller::WatchController* watchController_ = nullptr;
     synapsys::controller::DmCallController* dmCallController_ = nullptr;
     CalendarController*     calendarController_     = nullptr;
     SchedulingController*   schedulingController_   = nullptr;

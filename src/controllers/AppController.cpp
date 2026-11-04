@@ -598,6 +598,11 @@ void AppController::connectSignals() {
     streamViewController_ = new synapsys::controller::StreamViewController(voiceController_, uiController->chatPage(),
                                                                            uiController->getUsersTreeModel(), session_, this);
     streamViewController_->connectSignals();
+
+    // Watch together, in a streaming channel's call.
+    watchController_ = new synapsys::controller::WatchController(uiController->chatPage(), uiController, messageController, socketManager,
+                                                                 session_, voiceController_, streamViewController_, prompts_, this);
+    watchController_->connectSignals();
     auto openVoiceSettings = [this] {
         onChangeProfileTriggered();
         if (auto* page = qobject_cast<UserSettingsPage*>(uiController->pages()->find(UserSettingsPage::pageKey())))

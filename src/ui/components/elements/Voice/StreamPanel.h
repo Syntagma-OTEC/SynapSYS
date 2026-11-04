@@ -115,6 +115,11 @@ public:
     /** @return Every tile shown now, with its size; empty outside the call or while hidden. */
     QVector<TileSize> tileSizes() const;
 
+    /** @brief Where Watch together plays, in place of the tiles while a session runs; the round controls stay. */
+    void setWatchView(QWidget* view);
+    void showWatch(bool on);
+    bool watchShown() const;
+
 signals:
     void watchRequested();
     void joinVoiceRequested();
@@ -163,6 +168,7 @@ private:
     QPushButton* joinVoice_ = nullptr;
     QLabel* explain_ = nullptr;
     class StreamGrid* grid_ = nullptr;
+    QStackedWidget* middle_ = nullptr;   ///< The tiles, or Watch together.
     class VoiceStack* voiceStack_ = nullptr;
     QToolButton* share_ = nullptr;
     QToolButton* camera_ = nullptr;
