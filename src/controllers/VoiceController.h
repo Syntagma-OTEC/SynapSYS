@@ -41,6 +41,9 @@ namespace synapsys::controller {
         bool camera = false;          ///< Showing their camera.
         QString title;                ///< Their stream's title; may be empty.
         qint64 liveSinceMs = 0;       ///< When they went live; 0 while not.
+        bool onStage = false;         ///< In a stage room: heard by it. Off it, only listening.
+        bool stageRole = false;       ///< On stage for a speaker role, not brought up by a moderator.
+        qint64 handSinceMs = 0;       ///< When they raised a hand; 0 for none.
 
         bool live() const { return screen || camera; }
     };
@@ -54,6 +57,10 @@ namespace synapsys::controller {
         bool pttOnly = false;
         bool temporary = false;
         quint64 createdBy = 0;
+        bool stage = false;              ///< Speakers and an audience; limit is then the audience's.
+        QVector<quint64> speakerRoles;   ///< Holders go straight on stage.
+        int maxSpeakers = 6;
+        bool hands = true;               ///< Whether the audience may raise a hand.
     };
 
     /** @brief A voice channel's settings and rooms. */
@@ -188,6 +195,9 @@ namespace synapsys::controller {
 
         /** @brief A moderator's action on @p userId in @p channelId's call: mute, unmute, deafen, undeafen, disconnect. */
         void moderate(quint64 channelId, quint64 userId, const QString& action);
+
+        /** @brief In a stage room: raises or lowers one's own hand, or leaves its stage ("raise", "lower", "leave"). */
+        void stageSelf(const QString& action);
 
         /** @brief The Voice and video settings changed: applied at once. */
         void reloadSettings();

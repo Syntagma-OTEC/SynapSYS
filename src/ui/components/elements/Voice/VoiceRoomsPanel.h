@@ -21,6 +21,8 @@ struct VoiceFace {
     bool serverDeafened = false;
     bool whispering = false;  ///< Whispering to this device now.
     bool live = false;        ///< Showing a screen or a camera (streaming channels).
+    bool onStage = false;     ///< In a stage room: one of its speakers.
+    qint64 handSinceMs = 0;   ///< In a stage room's audience: when they raised a hand; 0 for none.
     QPixmap picture;   ///< Their face, already drawn, where a list needs it ready (ChannelItemDelegate).
 };
 
@@ -29,8 +31,10 @@ struct VoiceRoomView {
     quint64 id = 0;
     QString name;
     QString tag;               ///< In a small pill after the name, as given; empty for none.
-    int limit = 0;             ///< 0: no limit, and the count alone is shown.
+    int limit = 0;             ///< 0: no limit, and the count alone is shown. A stage's: its audience's.
     bool editable = false;     ///< Its cog, on hover, opens its settings.
+    bool stage = false;        ///< Speakers above, a raised hand queue and an audience, in a box of their own.
+    int maxSpeakers = 0;
     QVector<VoiceFace> people;
 };
 
@@ -70,6 +74,16 @@ public:
     /** @brief The tallest the panel may grow before its list scrolls. */
     void setMaxListHeight(int px);
 
+    /** @brief What one is in a stage room. */
+    enum class StagePlace { None, Listening, OnStage };
+
+    /**
+     * @brief The bar under the rooms for oneself in a stage room: listening with Raise or Lower hand, or on stage with Leave.
+     * @param inLine Their place among the raised hands, from 1; 0 for none.
+     * @param hands Whether the room takes raised hands.
+     */
+    void setStagePlace(StagePlace place, int inLine, bool hands);
+
     QSize sizeHint() const override;
 
 signals:
@@ -80,8 +94,12 @@ signals:
     void personMenuRequested(quint64 userId, const QPoint& globalPos);
     void personDropped(quint64 userId, quint64 roomId);
 
+    /** @brief Raise hand, Lower hand or Leave the stage, for oneself: "raise", "lower" or "leave". */
+    void stageSelfRequested(const QString& action);
+
 protected:
     void changeEvent(QEvent* event) override;
+    void resizeEvent(QResizeEvent* event) override;
 
 private:
     class List;
@@ -92,5 +110,6 @@ private:
     QScrollArea* scroll_ = nullptr;
     QWidget* header_ = nullptr;
     QWidget* banner_ = nullptr;
+    QWidget* stageBar_ = nullptr;
     int maxListHeight_ = 400;
 };

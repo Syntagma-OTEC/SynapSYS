@@ -731,7 +731,7 @@ QString AuditLogSection::summary(const QJsonObject& entry) {
         "member.owner", "member.force_password", "member.timeout", "member.timeout_end",
         "member.call_mute", "member.call_unmute", "member.call_deafen", "member.call_undeafen", "member.call_disconnect",
         "member.call_stop_stream",
-        "member.call_move",
+        "member.call_move", "member.call_stage_up", "member.call_stage_down", "member.call_lower_hand",
         "role.create", "role.update", "role.delete", "role.reorder",
         "category.create", "category.rename", "category.delete",
         "channel.create", "channel.rename", "channel.delete", "channel.default", "channel.move", "channel.reorder",

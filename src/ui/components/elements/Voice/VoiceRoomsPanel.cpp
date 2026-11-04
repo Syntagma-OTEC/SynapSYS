@@ -12,10 +12,16 @@
 #include <QCoreApplication>
 #include <QEvent>
 #include <QHBoxLayout>
+#include <QDateTime>
+#include <QLabel>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QPushButton>
+#include <QResizeEvent>
 #include <QScrollArea>
 #include <QVBoxLayout>
+
+#include <algorithm>
 
 using synapsys::theme::DisplayPrefs;
 
@@ -29,6 +35,18 @@ namespace {
     constexpr int kStateIcon = 15;
     constexpr int kAddHeight = 34;      ///< 32 and the 2 above it.
     constexpr int kBannerHeight = 48;   ///< 40 and 4 above and below.
+
+    // Board R15cRoom: a stage room's box under it.
+    constexpr int kStageIndent = 26;    ///< Where the box starts, under the room's name.
+    constexpr int kStageHead = 24;      ///< ON STAGE, HANDS UP: a heading row.
+    constexpr int kSpeakerHeight = 44;
+    constexpr int kSpeakerFace = 30;
+    constexpr int kHandHeight = 36;
+    constexpr int kAudienceHeight = 34;
+    constexpr int kStageEnd = 8;        ///< Room under the last row, and the gap after the box.
+    constexpr int kMaxHandsShown = 25;
+    constexpr int kAudienceFaces = 7;
+    constexpr int kStageBarHeight = 64;
 
     QColor token(const char* name) {
         return synapsys::theme::ThemeColors::instance().color(QString::fromLatin1(name));
@@ -192,7 +210,71 @@ namespace {
 
 // --- The list: rooms and people -----------------------------------------------
 
+// --- Oneself in a stage room: listening or on stage, and the button for it ------
+
+namespace {
+    class StageBar : public QFrame {
+    public:
+        StageBar(VoiceRoomsPanel* panel, QWidget* parent) : QFrame(parent), panel_(panel) {
+            setObjectName(QStringLiteral("voiceStageBar"));
+            setMinimumHeight(kStageBarHeight);
+            auto* row = new QHBoxLayout(this);
+            row->setContentsMargins(12, 8, 12, 8);
+            row->setSpacing(10);
+            icon_ = new QLabel(this);
+            icon_->setObjectName(QStringLiteral("voiceStageIcon"));
+            row->addWidget(icon_, 0, Qt::AlignVCenter);
+            auto* text = new QVBoxLayout;
+            text->setSpacing(1);
+            title_ = new QLabel(this);
+            title_->setObjectName(QStringLiteral("voiceStageTitle"));
+            title_->setTextFormat(Qt::PlainText);
+            note_ = new QLabel(this);
+            note_->setObjectName(QStringLiteral("voiceStageNote"));
+            note_->setTextFormat(Qt::PlainText);
+            note_->setWordWrap(true);
+            text->addWidget(title_);
+            text->addWidget(note_);
+            row->addLayout(text, 1);
+            button_ = new QPushButton(this);
+            button_->setProperty("class", QStringLiteral("secondary"));
+            button_->setCursor(Qt::PointingHandCursor);
+            row->addWidget(button_, 0, Qt::AlignVCenter);
+            QObject::connect(button_, &QPushButton::clicked, this, [this] { emit panel_->stageSelfRequested(action_); });
+            hide();
+        }
+
+        void setPlace(VoiceRoomsPanel::StagePlace place, int inLine, bool hands) {
+            setVisible(place != VoiceRoomsPanel::StagePlace::None);
+            if (place == VoiceRoomsPanel::StagePlace::None) return;
+
+            const bool up = place == VoiceRoomsPanel::StagePlace::OnStage;
+            icon_->setPixmap(synapsys::ui::iconPixmap(up ? u"mic" : u"hand", 18, up ? token("text-muted") : token("warning-icon"),
+                                                      devicePixelRatioF()));
+            title_->setText(up ? t("label.stageOnStage") : t("label.stageListening"));
+            QString note = up ? t("label.stageOnStageNote") : t("label.stageListeningNote");
+            if (!up && inLine > 0) note += QLatin1Char(' ') + t("label.stageInLine").arg(inLine);
+            note_->setText(note);
+
+            // On stage: down again. Listening: a hand up or down, while the room takes them.
+            action_ = up ? QStringLiteral("leave") : inLine > 0 ? QStringLiteral("lower") : QStringLiteral("raise");
+            button_->setText(up ? t("button.stageLeave") : inLine > 0 ? t("button.stageLowerHand") : t("button.stageRaiseHand"));
+            button_->setVisible(up || inLine > 0 || hands);
+        }
+
+    private:
+        VoiceRoomsPanel* panel_;
+        QLabel* icon_ = nullptr;
+        QLabel* title_ = nullptr;
+        QLabel* note_ = nullptr;
+        QPushButton* button_ = nullptr;
+        QString action_;
+    };
+}
+
 class VoiceRoomsPanel::List : public QWidget {
+    struct Row;
+
 public:
     explicit List(VoiceRoomsPanel* panel) : QWidget(panel), panel_(panel) {
         setMouseTracking(true);
@@ -223,12 +305,26 @@ protected:
         p.setRenderHint(QPainter::Antialiasing, true);
         const qreal ratio = devicePixelRatioF();
 
+        // A stage room's box first, its rows over it.
+        for (const QPair<int, int>& box : std::as_const(stageBoxes_)) {
+            p.setPen(QPen(token("border"), 1));
+            p.setBrush(surface("bg-base"));
+            p.drawRoundedRect(QRectF(kStageIndent + 0.5, box.first + 0.5, width() - kStageIndent - 1, box.second - box.first - 1), 8, 8);
+        }
+
         for (int i = 0; i < rows_.size(); ++i) {
             const Row& row = rows_[i];
+            const bool hovered = i == hoveredRow_ || personMenuOpen(row);
             switch (row.kind) {
-                case Row::Room:   paintRoom(p, rooms_[row.room], row.top, i, ratio); break;
-                case Row::Person: paintPerson(p, rooms_[row.room].people[row.person], row.top, i == hoveredRow_ || personMenuOpen(row), ratio); break;
-                case Row::Add:    paintAdd(p, row.top, i == hoveredRow_, ratio); break;
+                case Row::Room:      paintRoom(p, rooms_[row.room], row.top, i, ratio); break;
+                case Row::Person:    paintPerson(p, rooms_[row.room].people[row.person], row.top, hovered, rooms_[row.room].stage, ratio); break;
+                case Row::Add:       paintAdd(p, row.top, i == hoveredRow_, ratio); break;
+                case Row::StageHead: paintStageHead(p, rooms_[row.room], row, ratio); break;
+                case Row::Speaker:   paintSpeaker(p, rooms_[row.room].people[row.person], row.top, hovered, ratio); break;
+                case Row::HandsHead: paintHeading(p, row.top, kStageHead, t("label.stageHands").arg(row.count), QString()); break;
+                case Row::Hand:      paintHand(p, rooms_[row.room].people[row.person], row.top, hovered, ratio); break;
+                case Row::Audience:  paintAudience(p, rooms_[row.room], row, i == hoveredRow_, ratio); break;
+                case Row::StageEnd:  break;
             }
         }
     }
@@ -255,7 +351,8 @@ protected:
                      synapsys::ui::iconPixmap(folded ? u"chevron-right" : u"chevron-down", 14, token("text-muted"), ratio));
         x += 14 + 8;
         p.drawPixmap(QPointF(x, top + (kRoomHeight - 16) / 2.0),
-                     synapsys::ui::iconPixmap(u"channel-types/voice", 16, here ? token("text-bright") : token("text-muted"), ratio));
+                     synapsys::ui::iconPixmap(room.stage ? u"channel-types/streaming" : u"channel-types/voice", 16,
+                                              here ? token("text-bright") : token("text-muted"), ratio));
         x += 16 + 8;
 
         // The count at the right, red when the room is full; the cog before it on hover.
@@ -263,7 +360,7 @@ protected:
         count.setPixelSize(DisplayPrefs::textPx(12));
         count.setWeight(QFont::DemiBold);
         const int people = int(room.people.size());
-        const bool full = room.limit > 0 && people >= room.limit;
+        const bool full = room.limit > 0 && people >= room.limit + (room.stage ? room.maxSpeakers : 0);
         const QString n = room.limit > 0 ? QStringLiteral("%1/%2").arg(people).arg(room.limit) : QString::number(people);
         const int pillWidth = std::max(40, QFontMetrics(count).horizontalAdvance(n) + 16);
         const QRectF pill(width() - 8 - pillWidth, top + (kRoomHeight - 22) / 2.0, pillWidth, 22);
@@ -321,11 +418,14 @@ protected:
         }
     }
 
-    void paintPerson(QPainter& p, const VoiceFace& f, int top, bool hovered, qreal ratio) {
+    void paintPerson(QPainter& p, const VoiceFace& f, int top, bool hovered, bool inStage, qreal ratio) {
+        // In a stage's box, the hover stays inside it.
         if (hovered) {
             p.setPen(Qt::NoPen);
             p.setBrush(surface("hover-surface"));
-            p.drawRoundedRect(QRectF(0, top, width(), kPersonHeight), 6, 6);
+            const QRectF band = inStage ? QRectF(kStageIndent + 5, top, width() - kStageIndent - 10, kPersonHeight)
+                                        : QRectF(0, top, width(), kPersonHeight);
+            p.drawRoundedRect(band, 6, 6);
         }
 
         int x = kPersonIndent;
@@ -370,6 +470,158 @@ protected:
             p.setPen(token("chip-on-text"));
             p.drawText(pill, Qt::AlignCenter, pillText);
         }
+    }
+
+    /** @brief A heading in a stage's box, and a muted note at its right when it has room. */
+    void paintHeading(QPainter& p, int top, int height, const QString& heading, const QString& note) {
+        QFont head = font();
+        head.setPixelSize(DisplayPrefs::textPx(12));
+        head.setWeight(QFont::DemiBold);
+        head.setLetterSpacing(QFont::PercentageSpacing, 104);
+        const int x = kStageIndent + 12;
+        const int right = width() - 12;
+        p.setFont(head);
+        p.setPen(token("text-muted"));
+        const int headWidth = QFontMetrics(head).horizontalAdvance(heading);
+        p.drawText(QRect(x, top, right - x, height), Qt::AlignVCenter | Qt::AlignLeft,
+                   QFontMetrics(head).elidedText(heading, Qt::ElideRight, right - x));
+
+        if (note.isEmpty()) return;
+        QFont small = font();
+        small.setPixelSize(DisplayPrefs::textPx(12));
+        const int room = right - (x + headWidth + 12);
+        if (room < 80) return;
+        p.setFont(small);
+        p.drawText(QRect(x + headWidth + 12, top, room, height), Qt::AlignVCenter | Qt::AlignRight,
+                   QFontMetrics(small).elidedText(note, Qt::ElideRight, room));
+    }
+
+    void paintStageHead(QPainter& p, const VoiceRoomView& room, const Row& row, qreal) {
+        paintHeading(p, row.top, kStageHead, t("label.stageHeading").arg(row.count).arg(room.maxSpeakers), t("label.stageHeard"));
+    }
+
+    void paintSpeaker(QPainter& p, const VoiceFace& f, int top, bool hovered, qreal ratio) {
+        const int left = kStageIndent + 1;
+        if (hovered) {
+            p.setPen(Qt::NoPen);
+            p.setBrush(surface("hover-surface"));
+            p.drawRoundedRect(QRectF(left + 4, top, width() - left - 9, kSpeakerHeight), 6, 6);
+        }
+        int x = kStageIndent + 12;
+        const QRectF faceRect(x, top + (kSpeakerHeight - kSpeakerFace) / 2.0, kSpeakerFace, kSpeakerFace);
+        p.drawPixmap(faceRect.topLeft(), voicepaint::face(f, kSpeakerFace, ratio));
+        if (f.speaking) voicepaint::speakingRing(p, faceRect);
+        x += kSpeakerFace + 12;
+
+        // The microphone at the right: red when it is off.
+        const bool off = f.muted || f.serverMuted;
+        int right = width() - 12 - kStateIcon;
+        p.drawPixmap(QPointF(right, top + (kSpeakerHeight - kStateIcon) / 2.0),
+                     synapsys::ui::iconPixmap(off ? u"mic-off" : u"mic", kStateIcon, off ? token("danger") : token("text-muted"), ratio));
+        right -= 10;
+
+        QFont name = font();
+        name.setPixelSize(DisplayPrefs::textPx(14));
+        name.setWeight(QFont::DemiBold);
+        const QString shown = f.you ? t("label.voiceYou").arg(f.name) : f.name;
+        const int room = std::max(0, right - x);
+        p.setFont(name);
+        p.setPen(token("text-bright"));
+        p.drawText(QRect(x, top, room, kSpeakerHeight), Qt::AlignVCenter | Qt::AlignLeft,
+                   QFontMetrics(name).elidedText(shown, Qt::ElideRight, room));
+    }
+
+    /** @return Where one's own Lower hand button is on a hand row. */
+    QRect lowerHandRect(int top) const {
+        QFont f = font();
+        f.setPixelSize(DisplayPrefs::textPx(12));
+        const int w = QFontMetrics(f).horizontalAdvance(t("button.stageLowerHand")) + 20;
+        return QRect(width() - 12 - w, top + (kHandHeight - 26) / 2, w, 26);
+    }
+
+    void paintHand(QPainter& p, const VoiceFace& f, int top, bool hovered, qreal ratio) {
+        const int left = kStageIndent + 5;
+        if (f.you || hovered) {
+            p.setPen(Qt::NoPen);
+            p.setBrush(surface("hover-surface"));
+            p.drawRoundedRect(QRectF(left, top, width() - left - 5, kHandHeight), 6, 6);
+        }
+        int x = kStageIndent + 12;
+        p.drawPixmap(QPointF(x, top + (kHandHeight - 16) / 2.0), synapsys::ui::iconPixmap(u"hand", 16, token("warning-icon"), ratio));
+        x += 16 + 10;
+        p.drawPixmap(QPointF(x, top + (kHandHeight - kFace) / 2.0), voicepaint::face(f, kFace, ratio));
+        x += kFace + 10;
+
+        // How long it has been up; for oneself, the button to lower it.
+        QFont small = font();
+        small.setPixelSize(DisplayPrefs::textPx(12));
+        int right = width() - 12;
+        if (f.you) {
+            const QRect button = lowerHandRect(top);
+            p.setBrush(Qt::NoBrush);
+            p.setPen(QPen(token("border-hover"), 1));
+            p.drawRoundedRect(QRectF(button).adjusted(0.5, 0.5, -0.5, -0.5), 8, 8);
+            p.setFont(small);
+            p.setPen(token("text-primary"));
+            p.drawText(button, Qt::AlignCenter, t("button.stageLowerHand"));
+            right = button.left() - 10;
+        } else {
+            const qint64 minutes = std::max<qint64>(0, (QDateTime::currentMSecsSinceEpoch() - f.handSinceMs) / 60000);
+            const QString ago = minutes < 1 ? t("label.stageJustNow") : t("label.stageMinutes").arg(minutes);
+            const int w = QFontMetrics(small).horizontalAdvance(ago);
+            p.setFont(small);
+            p.setPen(token("text-faint"));
+            p.drawText(QRect(right - w, top, w, kHandHeight), Qt::AlignVCenter | Qt::AlignRight, ago);
+            right -= w + 10;
+        }
+
+        QFont name = font();
+        name.setPixelSize(DisplayPrefs::textPx(14));
+        const QString shown = f.you ? t("label.voiceYou").arg(f.name) : f.name;
+        p.setFont(name);
+        p.setPen(f.you ? token("text-bright") : token("text-primary"));
+        p.drawText(QRect(x, top, std::max(0, right - x), kHandHeight), Qt::AlignVCenter | Qt::AlignLeft,
+                   QFontMetrics(name).elidedText(shown, Qt::ElideRight, std::max(0, right - x)));
+    }
+
+    void paintAudience(QPainter& p, const VoiceRoomView& room, const Row& row, bool hovered, qreal ratio) {
+        if (hovered) {
+            p.setPen(Qt::NoPen);
+            p.setBrush(surface("hover-surface"));
+            p.drawRoundedRect(QRectF(kStageIndent + 5, row.top, width() - kStageIndent - 10, kAudienceHeight), 6, 6);
+        }
+
+        // AUDIENCE and how many, a few faces, and how many more; the chevron opens them all.
+        QFont head = font();
+        head.setPixelSize(DisplayPrefs::textPx(12));
+        head.setWeight(QFont::DemiBold);
+        head.setLetterSpacing(QFont::PercentageSpacing, 104);
+        const QString heading = t("label.stageAudience").arg(row.count);
+        int x = kStageIndent + 12;
+        p.setFont(head);
+        p.setPen(token("text-muted"));
+        p.drawText(QRect(x, row.top, width(), kAudienceHeight), Qt::AlignVCenter | Qt::AlignLeft, heading);
+        x += QFontMetrics(head).horizontalAdvance(heading) + 10;
+
+        const int right = width() - 12 - 14;
+        int shown = 0;
+        for (const VoiceFace& f : room.people) {
+            if (f.onStage || shown >= kAudienceFaces || x + kFace > right - 60) continue;
+            p.drawPixmap(QPointF(x, row.top + (kAudienceHeight - kFace) / 2.0), voicepaint::face(f, kFace, ratio));
+            x += kFace - 6;
+            ++shown;
+        }
+        if (row.count > shown) {
+            QFont small = font();
+            small.setPixelSize(DisplayPrefs::textPx(12));
+            p.setFont(small);
+            p.setPen(token("text-muted"));
+            p.drawText(QRect(x + 12, row.top, std::max(0, right - x - 12), kAudienceHeight), Qt::AlignVCenter | Qt::AlignLeft,
+                       t("label.stageMore").arg(row.count - shown));
+        }
+        const bool open = !audienceFolded_.contains(room.id);
+        p.drawPixmap(QPointF(width() - 12 - 14, row.top + (kAudienceHeight - 14) / 2.0),
+                     synapsys::ui::iconPixmap(open ? u"chevron-down" : u"chevron-right", 14, token("text-muted"), ratio));
     }
 
     void paintAdd(QPainter& p, int top, bool hovered, qreal ratio) {
@@ -417,6 +669,18 @@ protected:
             emit panel_->addRoomRequested();
             return;
         }
+        if (row.kind == Row::Audience) {
+            const quint64 id = rooms_[row.room].id;
+            if (!audienceFolded_.remove(id)) audienceFolded_.insert(id);
+            pressOnControl_ = true;
+            layoutRows();
+            return;
+        }
+        if (row.kind == Row::Hand && rooms_[row.room].people[row.person].you && lowerHandRect(row.top).contains(e->position().toPoint())) {
+            pressOnControl_ = true;
+            emit panel_->stageSelfRequested(QStringLiteral("lower"));
+            return;
+        }
         if (row.kind == Row::Room) {
             const VoiceRoomView& room = rooms_[row.room];
             if (e->position().x() < 4 + 14 + 4) {
@@ -458,7 +722,10 @@ protected:
             hoveredRow_ = row;
             update();
         }
-        const bool clickable = row >= 0 && (rows_[row].kind == Row::Add || (rows_[row].kind == Row::Room && (inCall_ || joinable_)));
+        const bool clickable = row >= 0 && (rows_[row].kind == Row::Add || rows_[row].kind == Row::Audience
+                                            || (rows_[row].kind == Row::Room && (inCall_ || joinable_))
+                                            || (rows_[row].kind == Row::Hand && rooms_[rows_[row].room].people[rows_[row].person].you
+                                                && lowerHandRect(rows_[row].top).contains(e->position().toPoint())));
         setCursor(clickable ? Qt::PointingHandCursor : Qt::ArrowCursor);
     }
 
@@ -502,7 +769,7 @@ protected:
         const int i = rowAt(e->pos().y());
         if (i < 0) return;
         const Row& row = rows_[i];
-        if (row.kind == Row::Person) {
+        if (row.kind == Row::Person || row.kind == Row::Speaker || row.kind == Row::Hand) {
             menuRow_ = i;
             update();
             emit panel_->personMenuRequested(rooms_[row.room].people[row.person].userId, e->globalPos());
@@ -515,15 +782,17 @@ protected:
 
 private:
     struct Row {
-        enum Kind { Room, Person, Add } kind = Room;
+        enum Kind { Room, Person, Add, StageHead, Speaker, HandsHead, Hand, Audience, StageEnd } kind = Room;
         int room = 0;
         int person = 0;
         int top = 0;
         int height = 0;
+        int count = 0;      ///< A heading's or the audience's number.
     };
 
     bool personMenuOpen(const Row& row) const {
-        return menuRow_ >= 0 && rows_[menuRow_].kind == Row::Person && rows_[menuRow_].room == row.room
+        const auto isPerson = [](Row::Kind k) { return k == Row::Person || k == Row::Speaker || k == Row::Hand; };
+        return menuRow_ >= 0 && isPerson(rows_[menuRow_].kind) && isPerson(row.kind) && rows_[menuRow_].room == row.room
             && rows_[menuRow_].person == row.person;
     }
 
@@ -540,11 +809,17 @@ private:
 
     void layoutRows() {
         rows_.clear();
+        stageBoxes_.clear();
         int top = 0;
         for (int r = 0; r < rooms_.size(); ++r) {
             rows_.append(Row{ Row::Room, r, 0, top, kRoomHeight });
             top += kRoomHeight;
             if (folded_.contains(rooms_[r].id)) continue;
+            // A stage with nobody in it has nothing to show under its name.
+            if (rooms_[r].stage) {
+                if (!rooms_[r].people.isEmpty()) top = layoutStage(r, top);
+                continue;
+            }
             for (int i = 0; i < rooms_[r].people.size(); ++i) {
                 rows_.append(Row{ Row::Person, r, i, top, kPersonHeight });
                 top += kPersonHeight;
@@ -561,9 +836,59 @@ private:
         panel_->refit();
     }
 
+    /**
+     * @brief A stage room's box: who is on stage, the hands up oldest first, and the audience, all of it when opened.
+     * @return Where the next row goes.
+     */
+    int layoutStage(int r, int top) {
+        const VoiceRoomView& room = rooms_[r];
+        const int boxTop = top + 2;
+        top = boxTop + 4;
+
+        QVector<int> speakers, hands, audience;
+        for (int i = 0; i < room.people.size(); ++i) {
+            const VoiceFace& f = room.people[i];
+            if (f.onStage) speakers.append(i);
+            else {
+                audience.append(i);
+                if (f.handSinceMs > 0) hands.append(i);
+            }
+        }
+        std::stable_sort(hands.begin(), hands.end(), [&room](int a, int b) { return room.people[a].handSinceMs < room.people[b].handSinceMs; });
+
+        rows_.append(Row{ Row::StageHead, r, 0, top, kStageHead, int(speakers.size()) });
+        top += kStageHead;
+        for (int i : std::as_const(speakers)) {
+            rows_.append(Row{ Row::Speaker, r, i, top, kSpeakerHeight });
+            top += kSpeakerHeight;
+        }
+        if (!hands.isEmpty()) {
+            rows_.append(Row{ Row::HandsHead, r, 0, top + 4, kStageHead, int(hands.size()) });
+            top += 4 + kStageHead;
+            for (int n = 0; n < hands.size() && n < kMaxHandsShown; ++n) {
+                rows_.append(Row{ Row::Hand, r, hands[n], top, kHandHeight });
+                top += kHandHeight;
+            }
+        }
+        rows_.append(Row{ Row::Audience, r, 0, top + 4, kAudienceHeight, int(audience.size()) });
+        top += 4 + kAudienceHeight;
+        if (!audienceFolded_.contains(room.id)) {
+            for (int i : std::as_const(audience)) {
+                rows_.append(Row{ Row::Person, r, i, top, kPersonHeight });
+                top += kPersonHeight;
+            }
+        }
+        rows_.append(Row{ Row::StageEnd, r, 0, top, kStageEnd });
+        top += kStageEnd;
+        stageBoxes_.append({ boxTop, top });
+        return top + 4;
+    }
+
     VoiceRoomsPanel* panel_;
     QVector<VoiceRoomView> rooms_;
     QVector<Row> rows_;
+    QVector<QPair<int, int>> stageBoxes_;   ///< Each stage room's box, top and bottom.
+    QSet<quint64> audienceFolded_;          ///< Stage rooms whose audience is folded to its faces, on this device.
     QSet<quint64> folded_;    ///< Room ids folded on this device, for this run.
     QSet<quint64> movable_;
     quint64 here_ = 0;
@@ -605,6 +930,18 @@ VoiceRoomsPanel::VoiceRoomsPanel(QWidget* parent) : QFrame(parent) {
     scroll_->setWidget(list_);
     column->addWidget(scroll_);
 
+    stageBar_ = new StageBar(this, this);
+    column->addWidget(stageBar_);
+}
+
+void VoiceRoomsPanel::setStagePlace(StagePlace place, int inLine, bool hands) {
+    static_cast<StageBar*>(stageBar_)->setPlace(place, inLine, hands);
+    refit();
+}
+
+void VoiceRoomsPanel::resizeEvent(QResizeEvent* event) {
+    QFrame::resizeEvent(event);
+    if (stageBar_ && stageBar_->isVisible()) updateGeometry();
 }
 
 void VoiceRoomsPanel::changeEvent(QEvent* event) {
@@ -643,5 +980,12 @@ void VoiceRoomsPanel::refit() {
 
 QSize VoiceRoomsPanel::sizeHint() const {
     const int banner = banner_ && banner_->isVisible() ? kBannerHeight + 2 : 0;
-    return QSize(QFrame::sizeHint().width(), 10 + kHeaderHeight + 2 + banner + scroll_->height() + 10);
+    // The bar under the rooms is as tall as its words at its width: a narrow panel wraps them.
+    int stage = 0;
+    if (stageBar_ && stageBar_->isVisible()) {
+        const QLayout* bar = stageBar_->layout();
+        const int high = bar && bar->hasHeightForWidth() ? bar->totalHeightForWidth(stageBar_->width()) : stageBar_->sizeHint().height();
+        stage = std::max(kStageBarHeight, high) + 2;
+    }
+    return QSize(QFrame::sizeHint().width(), 10 + kHeaderHeight + 2 + banner + scroll_->height() + stage + 10);
 }

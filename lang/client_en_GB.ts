@@ -2426,6 +2426,34 @@ You will be shown the new codes once. Continue?</translation>
             <source>messageBox.titleTooLong.error</source>
             <translation>The title can be 64 characters at most.</translation>
         </message>
+        <message>
+            <source>messageBox.stageFull.error</source>
+            <translation>The stage is full. Someone has to come down first.</translation>
+        </message>
+        <message>
+            <source>messageBox.notStage.error</source>
+            <translation>That room is not a stage.</translation>
+        </message>
+        <message>
+            <source>messageBox.notOnStage.error</source>
+            <translation>Only the speakers on stage can do that.</translation>
+        </message>
+        <message>
+            <source>messageBox.onStage.error</source>
+            <translation>You are already on stage.</translation>
+        </message>
+        <message>
+            <source>messageBox.handsOff.error</source>
+            <translation>This room does not take raised hands. A moderator brings people up.</translation>
+        </message>
+        <message>
+            <source>messageBox.cannotSpeak.error</source>
+            <translation>They can&apos;t be brought up: they don&apos;t have Speak here.</translation>
+        </message>
+        <message>
+            <source>messageBox.invalidSpeakers.error</source>
+            <translation>A stage takes 1 to 8 speakers.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -5961,6 +5989,18 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>audit.detail.rolesPageRemoved</source>
             <translation>%1 taken off</translation>
+        </message>
+        <message>
+            <source>audit.member.call_stage_up</source>
+            <translation>%1 brought %2 on stage</translation>
+        </message>
+        <message>
+            <source>audit.member.call_stage_down</source>
+            <translation>%1 moved %2 to the audience</translation>
+        </message>
+        <message>
+            <source>audit.member.call_lower_hand</source>
+            <translation>%1 lowered the hand of %2</translation>
         </message>
     </context>
     <context>
@@ -16596,6 +16636,66 @@ Reached at %2</translation>
             <source>label.voiceClickHint</source>
             <translation>click a room to join or move into it</translation>
         </message>
+        <message>
+            <source>label.stageHeading</source>
+            <translation>ON STAGE · %1 OF %2</translation>
+        </message>
+        <message>
+            <source>label.stageHeard</source>
+            <translation>Speakers can be heard by everyone in the room</translation>
+        </message>
+        <message>
+            <source>label.stageHands</source>
+            <translation>HANDS UP · %1</translation>
+        </message>
+        <message>
+            <source>label.stageAudience</source>
+            <translation>AUDIENCE · %1</translation>
+        </message>
+        <message>
+            <source>label.stageMore</source>
+            <translation>+ %1 more</translation>
+        </message>
+        <message>
+            <source>label.stageJustNow</source>
+            <translation>just now</translation>
+        </message>
+        <message>
+            <source>label.stageMinutes</source>
+            <translation>%1 min</translation>
+        </message>
+        <message>
+            <source>label.stageListening</source>
+            <translation>You are listening</translation>
+        </message>
+        <message>
+            <source>label.stageListeningNote</source>
+            <translation>Your microphone is off until a moderator brings you on stage.</translation>
+        </message>
+        <message>
+            <source>label.stageInLine</source>
+            <translation>You are number %1 in line.</translation>
+        </message>
+        <message>
+            <source>label.stageOnStage</source>
+            <translation>You are on stage</translation>
+        </message>
+        <message>
+            <source>label.stageOnStageNote</source>
+            <translation>Everyone in the room can hear you.</translation>
+        </message>
+        <message>
+            <source>button.stageRaiseHand</source>
+            <translation>Raise hand</translation>
+        </message>
+        <message>
+            <source>button.stageLowerHand</source>
+            <translation>Lower hand</translation>
+        </message>
+        <message>
+            <source>button.stageLeave</source>
+            <translation>Leave stage</translation>
+        </message>
     </context>
     <context>
         <name>VoiceConnectedPanel</name>
@@ -16732,6 +16832,38 @@ Reached at %2</translation>
         <message>
             <source>action.voiceMoveTo</source>
             <translation>Move to</translation>
+        </message>
+        <message>
+            <source>label.stageMenu</source>
+            <translation>Stage</translation>
+        </message>
+        <message>
+            <source>action.stageRaiseHand</source>
+            <translation>Raise hand</translation>
+        </message>
+        <message>
+            <source>action.stageLowerHand</source>
+            <translation>Lower hand</translation>
+        </message>
+        <message>
+            <source>action.stageLeave</source>
+            <translation>Leave the stage</translation>
+        </message>
+        <message>
+            <source>action.stageTake</source>
+            <translation>Take the stage</translation>
+        </message>
+        <message>
+            <source>action.stageUp</source>
+            <translation>Bring on stage</translation>
+        </message>
+        <message>
+            <source>action.stageDown</source>
+            <translation>Move to audience</translation>
+        </message>
+        <message>
+            <source>action.stageLowerTheirHand</source>
+            <translation>Lower hand</translation>
         </message>
     </context>
     <context>
@@ -16990,6 +17122,54 @@ Reached at %2</translation>
         <message>
             <source>button.voiceRoomSave</source>
             <translation>Save</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomMode</source>
+            <translation>Mode</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomOpen</source>
+            <translation>Open room</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomStage</source>
+            <translation>Stage</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomStageNote</source>
+            <translation>A stage has speakers and an audience. The audience can listen and raise a hand, but cannot be heard until brought up.</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomSpeakerRoles</source>
+            <translation>Speaker roles</translation>
+        </message>
+        <message>
+            <source>tooltip.voiceRoomAddSpeakerRole</source>
+            <translation>Add a speaker role</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomSpeakerRolesNote</source>
+            <translation>Anyone with one of these roles goes straight on stage when they join. They still need Speak.</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomMaxSpeakers</source>
+            <translation>Most speakers</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomAudience</source>
+            <translation>Audience limit</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomHands</source>
+            <translation>Audience can raise a hand</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomHandsNote</source>
+            <translation>Off: only moderators bring people up.</translation>
+        </message>
+        <message>
+            <source>tooltip.voiceRoomOwnerSpeaks</source>
+            <translation>The owner is always a speaker on a stage. This can&apos;t be changed.</translation>
         </message>
     </context>
     <context>

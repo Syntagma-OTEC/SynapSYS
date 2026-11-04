@@ -15182,6 +15182,113 @@ private slots:
 
     // --- Phase 15a: channels reflexes make ---
 
+    // --- Stage rooms: speakers are heard, the audience only listens ---
+
+    void aStageRoomGivesAMicrophoneOnlyToItsSpeakers() {
+        REQUIRE_SERVER();
+        using namespace synapsys::model;
+        if (ownerPass_.isEmpty()) QSKIP("owner case did not run");
+
+        ProtocolClient owner, a, b;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        QVERIFY(login(a, userA_, passA_, &f));
+        QVERIFY(login(b, userB_, passB_, &f));
+        const auto place = makeCallPlace(owner, "stage");
+        QVERIFY(place);
+        const QString hosts = makeRole(owner, QStringLiteral("Hosts ") + QString::number(QDateTime::currentMSecsSinceEpoch() % 100000), 0);
+        QVERIFY(!hosts.isEmpty());
+        struct RoleGone { TestProtocol& t; ProtocolClient& o; QString id; ~RoleGone() { t.dropRoles(o, { id }); } } roleGone{ *this, owner, hosts };
+        QVERIFY(setRole(owner, idA_, hosts, true));
+        for (ProtocolClient* c : { &owner, &a, &b }) { c->collect(300); c->forget(); }
+
+        auto save = [&](const QJsonObject& extra) {
+            QJsonObject body{ {"channelId", place->voice}, {"roomId", "0"}, {"name", "Town hall"}, {"limit", 40}, {"roles", QJsonArray{}},
+                              {"pttOnly", false}, {"stage", true}, {"speakerRoles", QJsonArray{ hosts }}, {"maxSpeakers", 1}, {"hands", true} };
+            for (auto it = extra.constBegin(); it != extra.constEnd(); ++it) body[it.key()] = it.value();
+            return callAsk(owner, MAGIC_CALL_ROOM_SAVE, MAGIC_CALL_ROOM_SAVE_RESPONSE, body);
+        };
+
+        // A stage's audience is bounded, up to two hundred, and so is its stage.
+        QCOMPARE(save({ {"limit", 0} }).value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+        QCOMPARE(save({ {"limit", 201} }).value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+        QCOMPARE(save({ {"maxSpeakers", 9} }).value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+        const QJsonObject made = save({});
+        const QString hall = made.value("roomId").toString();
+        QVERIFY2(!hall.isEmpty(), qPrintable(made.value("error").toString()));
+        const QJsonObject listed = callAsk(a, MAGIC_CALL_ROOMS, MAGIC_CALL_ROOMS_RESPONSE, { {"channelId", place->voice} });
+        QCOMPARE(listed.value("rooms").toArray().first().toObject().value("stage").toBool(), true);
+        QCOMPARE(listed.value("rooms").toArray().first().toObject().value("maxSpeakers").toInt(), 1);
+
+        // What LiveKit was told last about someone's microphone.
+        const auto canSpeak = [&](const QString& userId) {
+            const auto told = liveKit_.callsOf("UpdateParticipant", "u" + userId);
+            return told.isEmpty() ? std::optional<bool>() : std::optional<bool>(told.last().body.value("permission").toObject().value("canPublish").toBool());
+        };
+        const auto move = [&](ProtocolClient& c) {
+            return callAsk(c, MAGIC_CALL_MOVE, MAGIC_CALL_MOVE_RESPONSE, { {"channelId", place->voice}, {"roomId", hall} });
+        };
+        const auto hand = [&](ProtocolClient& c, const char* action) {
+            return callAsk(c, MAGIC_CALL_HAND, MAGIC_CALL_HAND_RESPONSE, { {"action", action} });
+        };
+        const auto stage = [&](const QString& userId, const char* action) {
+            return callAsk(owner, MAGIC_CALL_MODERATE, MAGIC_CALL_MODERATE_RESPONSE,
+                           { {"channelId", place->voice}, {"userId", userId}, {"action", action} });
+        };
+
+        QCOMPARE(joinCall(a, place->voice, idA_).value("status").toString(), QStringLiteral("success"));
+        QCOMPARE(joinCall(b, place->voice, idB_).value("status").toString(), QStringLiteral("success"));
+        liveKit_.forget();
+
+        // The host goes on stage for their role and keeps the microphone; the other joins the floor without one.
+        QCOMPARE(move(a).value("status").toString(), QStringLiteral("success"));
+        QCOMPARE(move(b).value("status").toString(), QStringLiteral("success"));
+        QVERIFY(!canSpeak(idA_).has_value() || *canSpeak(idA_));
+        QCOMPARE(canSpeak(idB_), std::optional<bool>(false));
+
+        // From the floor: no whisper, a hand at a time and not too often.
+        QCOMPARE(callAsk(b, MAGIC_CALL_TALK, MAGIC_CALL_TALK_RESPONSE, { {"mode", "broadcast"} }).value("error").toString(),
+                 QStringLiteral("NOT_ON_STAGE"));
+        QCOMPARE(hand(b, "raise").value("status").toString(), QStringLiteral("success"));
+        QCOMPARE(hand(b, "lower").value("status").toString(), QStringLiteral("success"));
+        QCOMPARE(hand(b, "raise").value("error").toString(), QStringLiteral("RATE_LIMITED"));
+        QCOMPARE(hand(a, "raise").value("error").toString(), QStringLiteral("ON_STAGE"));
+        QCOMPARE(hand(b, "leave").value("error").toString(), QStringLiteral("NOT_ON_STAGE"));
+
+        // One seat: full until the host goes down; then the other comes up with a microphone, and the host has none.
+        QCOMPARE(stage(idB_, "stage_up").value("error").toString(), QStringLiteral("STAGE_FULL"));
+        QCOMPARE(stage(idA_, "stage_down").value("status").toString(), QStringLiteral("success"));
+        QCOMPARE(canSpeak(idA_), std::optional<bool>(false));
+        QCOMPARE(stage(idB_, "stage_up").value("status").toString(), QStringLiteral("success"));
+        QCOMPARE(canSpeak(idB_), std::optional<bool>(true));
+
+        // Not for anyone without Mute members, and not done to oneself but taking the stage.
+        QCOMPARE(callAsk(a, MAGIC_CALL_MODERATE, MAGIC_CALL_MODERATE_RESPONSE,
+                         { {"channelId", place->voice}, {"userId", idB_}, {"action", "stage_down"} }).value("error").toString(),
+                 QStringLiteral("FORBIDDEN"));
+
+        // Off the stage of their own accord, and the microphone goes with it.
+        QCOMPARE(hand(b, "leave").value("status").toString(), QStringLiteral("success"));
+        QCOMPARE(canSpeak(idB_), std::optional<bool>(false));
+
+        // The owner is a speaker of every stage, holding no speaker role and with every seat taken; nobody sends them down.
+        QCOMPARE(stage(idA_, "stage_up").value("status").toString(), QStringLiteral("success"));
+        QCOMPARE(joinCall(owner, place->voice, ownerId_).value("status").toString(), QStringLiteral("success"));
+        liveKit_.forget();
+        QCOMPARE(move(owner).value("status").toString(), QStringLiteral("success"));
+        QVERIFY(!canSpeak(ownerId_).has_value() || *canSpeak(ownerId_));
+        QCOMPARE(callAsk(a, MAGIC_CALL_MODERATE, MAGIC_CALL_MODERATE_RESPONSE,
+                         { {"channelId", place->voice}, {"userId", ownerId_}, {"action", "stage_down"} }).value("error").toString(),
+                 QStringLiteral("FORBIDDEN"));
+        callAsk(owner, MAGIC_CALL_LEAVE, MAGIC_CALL_LEAVE_RESPONSE, {});
+
+        // Every stage change by a moderator is in the log.
+        QVERIFY(auditPage(owner, { {"action", "member.call_stage_up"} }, &f));
+        QVERIFY(!f.payload.value("entries").toArray().isEmpty());
+
+        for (ProtocolClient* c : { &a, &b }) callAsk(*c, MAGIC_CALL_LEAVE, MAGIC_CALL_LEAVE_RESPONSE, {});
+    }
+
     // --- MAGIC_ROLEMENU_*: Roles channels, where members pick roles for themselves ---
 
     void aRolesChannelHandsOutOnlyEverydayRolesWithinEachGroupsLimit() {

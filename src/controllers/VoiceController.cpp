@@ -414,6 +414,10 @@ void VoiceController::setMutedForMe(quint64 userId, bool muted) {
     emit callsChanged(channel_);
 }
 
+void VoiceController::stageSelf(const QString& action) {
+    if (phase_ == Phase::In && dmPeer_ == 0) send(MAGIC_CALL_HAND, { {"action", action} });
+}
+
 void VoiceController::moderate(quint64 channelId, quint64 userId, const QString& action) {
     send(MAGIC_CALL_MODERATE, { {"channelId", QString::number(channelId)}, {"userId", QString::number(userId)},
                                 {"action", action} });
@@ -450,9 +454,17 @@ void VoiceController::moveTo(quint64 channelId, quint64 roomId, quint64 userId) 
 void VoiceController::saveRoom(quint64 channelId, const VoiceRoomInfo& room, bool temporary) {
     QJsonArray roles;
     for (const quint64 role : room.roles) roles.append(QString::number(role));
-    send(MAGIC_CALL_ROOM_SAVE, { {"channelId", QString::number(channelId)}, {"roomId", QString::number(room.id)},
-                                 {"name", room.name}, {"limit", room.limit}, {"roles", roles},
-                                 {"pttOnly", room.pttOnly}, {"temporary", temporary} });
+    QJsonObject body{ {"channelId", QString::number(channelId)}, {"roomId", QString::number(room.id)},
+                      {"name", room.name}, {"limit", room.limit}, {"roles", roles},
+                      {"pttOnly", room.pttOnly}, {"temporary", temporary}, {"stage", room.stage} };
+    if (room.stage) {
+        QJsonArray speakers;
+        for (const quint64 role : room.speakerRoles) speakers.append(QString::number(role));
+        body["speakerRoles"] = speakers;
+        body["maxSpeakers"] = room.maxSpeakers;
+        body["hands"] = room.hands;
+    }
+    send(MAGIC_CALL_ROOM_SAVE, body);
 }
 
 void VoiceController::deleteRoom(quint64 channelId, quint64 roomId) {
@@ -493,7 +505,8 @@ void VoiceController::handleFrame(quint32 magic, const QJsonObject& obj) {
         case MAGIC_CALL_ROOM_DELETE_RESPONSE:
         case MAGIC_CALL_MOVE_RESPONSE:
         case MAGIC_CALL_VOICE_SETTINGS_RESPONSE:
-        case MAGIC_CALL_VOICE_RESPONSE:    onRefused(magic, obj); break;
+        case MAGIC_CALL_VOICE_RESPONSE:
+        case MAGIC_CALL_HAND_RESPONSE:     onRefused(magic, obj); break;
         case MAGIC_CALL_STREAM_RESPONSE:   onStream(obj); break;
         case MAGIC_CALL_DM_TICKET_RESPONSE: onDmTicket(obj); break;
         default: break;
@@ -641,7 +654,20 @@ void VoiceController::onUpdate(const QJsonObject& obj) {
         member.camera = m["camera"].toBool();
         member.title = m["title"].toString().left(64);
         member.liveSinceMs = m["liveSince"].toInteger(0);
+        member.onStage = m["stage"].toBool();
+        member.stageRole = m["stageRole"].toBool();
+        member.handSinceMs = m["hand"].toInteger(0);
         members.append(member);
+    }
+
+    // Brought up by a moderator, one starts muted: the microphone opens only when they choose.
+    if (channelId == channel_ && phase_ == Phase::In) {
+        const quint64 me = quint64(session_->user().userId());
+        bool wasOn = false;
+        for (const CallMember& m : calls_.value(channelId))
+            if (m.userId == me) wasOn = m.onStage;
+        for (const CallMember& m : std::as_const(members))
+            if (m.userId == me && m.onStage && !wasOn && !m.stageRole && !muted_) setMuted(true);
     }
 
     if (members.isEmpty()) calls_.remove(channelId);
@@ -708,6 +734,14 @@ void VoiceController::onRooms(const QJsonObject& obj) {
         room.pttOnly = r["pttOnly"].toBool();
         room.temporary = r["temporary"].toBool();
         room.createdBy = idFrom(r["createdBy"]);
+        room.stage = r["stage"].toBool();
+        if (room.stage) {
+            room.limit = std::clamp(r["limit"].toInt(), 1, 200);
+            for (const QJsonValue& role : r["speakerRoles"].toArray())
+                if (const quint64 id = idFrom(role); id != 0 && room.speakerRoles.size() < 10) room.speakerRoles.append(id);
+            room.maxSpeakers = std::clamp(r["maxSpeakers"].toInt(6), 1, 8);
+            room.hands = r["hands"].toBool(true);
+        }
         setup.rooms.append(room);
     }
     setup.known = true;

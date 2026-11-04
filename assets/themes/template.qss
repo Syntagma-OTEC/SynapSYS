@@ -1700,6 +1700,8 @@ QWidget#voiceMenuVolume,
 QWidget#voiceMenuVolume QLabel,
 QWidget#voiceBroadcastBanner,
 QWidget#voiceRoomRoles,
+QWidget#voiceRoomStage,
+QLabel#voiceStageIcon,
 QScrollArea#goLiveScroll,
 QScrollArea#goLiveScroll > QWidget > QWidget,
 QWidget#goLiveSources,
@@ -1714,6 +1716,25 @@ QScrollArea#voiceRoomsScroll,
 QScrollArea#voiceRoomsScroll > QWidget > QWidget {
     background: transparent;
     border: none;
+}
+
+/* Oneself in a stage room, under the rooms: listening, or on stage, and the button for it. */
+QFrame#voiceStageBar {
+    background-color: @bg-elevated@;
+    border: 1px solid @border@;
+    border-radius: 8px;
+}
+
+QLabel#voiceStageTitle {
+    color: @text-bright@;
+    font-size: 14px;
+    background: transparent;
+}
+
+QLabel#voiceStageNote {
+    color: @text-muted@;
+    font-size: 12px;
+    background: transparent;
 }
 
 /* The room form: the limit's value and the push-to-talk line as the board has them. */

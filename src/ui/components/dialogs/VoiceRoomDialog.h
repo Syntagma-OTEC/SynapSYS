@@ -19,8 +19,9 @@ class QLabel;
 class QLineEdit;
 class QPushButton;
 class QSlider;
+class QSpinBox;
 class QWidget;
-class RolePicker;
+class RoleChips;
 class ToggleSwitch;
 
 /**
@@ -42,6 +43,12 @@ public:
         int limit = 0;              ///< 0: no limit.
         QVector<quint64> roles;     ///< Empty: everyone who can join the channel.
         bool pttOnly = false;
+
+        // A stage: speakers and an audience that listens. Its limit is then the audience's, 1 to 200.
+        bool stage = false;
+        QVector<quint64> speakerRoles;  ///< Holders go straight on stage.
+        int maxSpeakers = 6;            ///< 1 to 8.
+        bool hands = true;              ///< Whether the audience may raise a hand.
     };
 
     /**
@@ -57,19 +64,21 @@ public:
     Values values() const;
 
 private:
-    void rebuildPills();
     void refreshState();
 
     synapsys::session::ClientSession* session_;
     QLineEdit* name_ = nullptr;
     QSlider* limit_ = nullptr;
     QLabel* limitValue_ = nullptr;
+    QWidget* limitBox_ = nullptr;     ///< The people limit, for an open room.
+    QButtonGroup* mode_ = nullptr;    ///< 0: open room, 1: stage.
+    QWidget* stageBox_ = nullptr;     ///< What a stage has besides.
+    RoleChips* speakers_ = nullptr;
+    QSpinBox* maxSpeakers_ = nullptr;
+    QSpinBox* audience_ = nullptr;
+    ToggleSwitch* hands_ = nullptr;
     QButtonGroup* who_ = nullptr;
-    QWidget* rolesRow_ = nullptr;
-    QWidget* pills_ = nullptr;
-    QPushButton* addRole_ = nullptr;
-    RolePicker* picker_ = nullptr;
+    RoleChips* roles_ = nullptr;
     ToggleSwitch* ptt_ = nullptr;
     QPushButton* save_ = nullptr;
-    QVector<quint64> roles_;
 };

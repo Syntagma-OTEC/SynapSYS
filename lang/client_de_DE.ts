@@ -2426,6 +2426,34 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
             <source>messageBox.titleTooLong.error</source>
             <translation>Der Titel darf höchstens 64 Zeichen haben.</translation>
         </message>
+        <message>
+            <source>messageBox.stageFull.error</source>
+            <translation>Die Bühne ist voll. Zuerst muss jemand herunter.</translation>
+        </message>
+        <message>
+            <source>messageBox.notStage.error</source>
+            <translation>Dieser Raum ist keine Bühne.</translation>
+        </message>
+        <message>
+            <source>messageBox.notOnStage.error</source>
+            <translation>Das können nur die Sprecher auf der Bühne.</translation>
+        </message>
+        <message>
+            <source>messageBox.onStage.error</source>
+            <translation>Du bist schon auf der Bühne.</translation>
+        </message>
+        <message>
+            <source>messageBox.handsOff.error</source>
+            <translation>In diesem Raum kann man sich nicht melden. Ein Moderator holt Leute auf die Bühne.</translation>
+        </message>
+        <message>
+            <source>messageBox.cannotSpeak.error</source>
+            <translation>Das geht nicht: Diese Person darf hier nicht sprechen.</translation>
+        </message>
+        <message>
+            <source>messageBox.invalidSpeakers.error</source>
+            <translation>Eine Bühne hat 1 bis 8 Sprecher.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -5961,6 +5989,18 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>audit.detail.rolesPageRemoved</source>
             <translation>%1 entfernt</translation>
+        </message>
+        <message>
+            <source>audit.member.call_stage_up</source>
+            <translation>%1 hat %2 auf die Bühne geholt</translation>
+        </message>
+        <message>
+            <source>audit.member.call_stage_down</source>
+            <translation>%1 hat %2 ins Publikum geschickt</translation>
+        </message>
+        <message>
+            <source>audit.member.call_lower_hand</source>
+            <translation>%1 hat die Meldung von %2 zurückgenommen</translation>
         </message>
     </context>
     <context>
@@ -16596,6 +16636,66 @@ Erreicht unter %2</translation>
             <source>label.voiceClickHint</source>
             <translation>klicke auf einen Raum, um beizutreten oder hinzuwechseln</translation>
         </message>
+        <message>
+            <source>label.stageHeading</source>
+            <translation>AUF DER BÜHNE · %1 VON %2</translation>
+        </message>
+        <message>
+            <source>label.stageHeard</source>
+            <translation>Sprecher hört jeder im Raum</translation>
+        </message>
+        <message>
+            <source>label.stageHands</source>
+            <translation>GEMELDET · %1</translation>
+        </message>
+        <message>
+            <source>label.stageAudience</source>
+            <translation>PUBLIKUM · %1</translation>
+        </message>
+        <message>
+            <source>label.stageMore</source>
+            <translation>+ %1 weitere</translation>
+        </message>
+        <message>
+            <source>label.stageJustNow</source>
+            <translation>gerade eben</translation>
+        </message>
+        <message>
+            <source>label.stageMinutes</source>
+            <translation>%1 Min.</translation>
+        </message>
+        <message>
+            <source>label.stageListening</source>
+            <translation>Du hörst zu</translation>
+        </message>
+        <message>
+            <source>label.stageListeningNote</source>
+            <translation>Dein Mikrofon ist aus, bis dich ein Moderator auf die Bühne holt.</translation>
+        </message>
+        <message>
+            <source>label.stageInLine</source>
+            <translation>Du bist Nummer %1 in der Reihe.</translation>
+        </message>
+        <message>
+            <source>label.stageOnStage</source>
+            <translation>Du bist auf der Bühne</translation>
+        </message>
+        <message>
+            <source>label.stageOnStageNote</source>
+            <translation>Jeder im Raum kann dich hören.</translation>
+        </message>
+        <message>
+            <source>button.stageRaiseHand</source>
+            <translation>Melden</translation>
+        </message>
+        <message>
+            <source>button.stageLowerHand</source>
+            <translation>Meldung zurückziehen</translation>
+        </message>
+        <message>
+            <source>button.stageLeave</source>
+            <translation>Bühne verlassen</translation>
+        </message>
     </context>
     <context>
         <name>VoiceConnectedPanel</name>
@@ -16732,6 +16832,38 @@ Erreicht unter %2</translation>
         <message>
             <source>action.voiceMoveTo</source>
             <translation>Verschieben nach</translation>
+        </message>
+        <message>
+            <source>label.stageMenu</source>
+            <translation>Bühne</translation>
+        </message>
+        <message>
+            <source>action.stageRaiseHand</source>
+            <translation>Melden</translation>
+        </message>
+        <message>
+            <source>action.stageLowerHand</source>
+            <translation>Meldung zurückziehen</translation>
+        </message>
+        <message>
+            <source>action.stageLeave</source>
+            <translation>Bühne verlassen</translation>
+        </message>
+        <message>
+            <source>action.stageTake</source>
+            <translation>Auf die Bühne gehen</translation>
+        </message>
+        <message>
+            <source>action.stageUp</source>
+            <translation>Auf die Bühne holen</translation>
+        </message>
+        <message>
+            <source>action.stageDown</source>
+            <translation>Ins Publikum schicken</translation>
+        </message>
+        <message>
+            <source>action.stageLowerTheirHand</source>
+            <translation>Meldung zurücknehmen</translation>
         </message>
     </context>
     <context>
@@ -16990,6 +17122,54 @@ Erreicht unter %2</translation>
         <message>
             <source>button.voiceRoomSave</source>
             <translation>Speichern</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomMode</source>
+            <translation>Modus</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomOpen</source>
+            <translation>Offener Raum</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomStage</source>
+            <translation>Bühne</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomStageNote</source>
+            <translation>Eine Bühne hat Sprecher und Publikum. Das Publikum hört zu und kann sich melden, ist aber erst zu hören, wenn es auf die Bühne geholt wird.</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomSpeakerRoles</source>
+            <translation>Sprecherrollen</translation>
+        </message>
+        <message>
+            <source>tooltip.voiceRoomAddSpeakerRole</source>
+            <translation>Sprecherrolle hinzufügen</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomSpeakerRolesNote</source>
+            <translation>Wer eine dieser Rollen hat, kommt beim Beitreten direkt auf die Bühne. „Sprechen“ braucht man trotzdem.</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomMaxSpeakers</source>
+            <translation>Höchstens Sprecher</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomAudience</source>
+            <translation>Publikumsgrenze</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomHands</source>
+            <translation>Publikum kann sich melden</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomHandsNote</source>
+            <translation>Aus: Nur Moderatoren holen Leute auf die Bühne.</translation>
+        </message>
+        <message>
+            <source>tooltip.voiceRoomOwnerSpeaks</source>
+            <translation>Der Eigentümer ist auf einer Bühne immer Sprecher. Das lässt sich nicht ändern.</translation>
         </message>
     </context>
     <context>

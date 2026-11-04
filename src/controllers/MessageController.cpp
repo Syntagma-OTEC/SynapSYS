@@ -404,6 +404,13 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
         {"INVALID_MODE",       "messageBox.invalidMode.error"},
         {"DESCRIPTION_TOO_LONG","messageBox.descriptionTooLong.error"},
         {"TITLE_TOO_LONG",     "messageBox.titleTooLong.error"},
+        {"STAGE_FULL",         "messageBox.stageFull.error"},
+        {"NOT_STAGE",          "messageBox.notStage.error"},
+        {"NOT_ON_STAGE",       "messageBox.notOnStage.error"},
+        {"ON_STAGE",           "messageBox.onStage.error"},
+        {"HANDS_OFF",          "messageBox.handsOff.error"},
+        {"CANNOT_SPEAK",       "messageBox.cannotSpeak.error"},
+        {"INVALID_SPEAKERS",   "messageBox.invalidSpeakers.error"},
         {"ABOUT_TOO_LONG",     "messageBox.aboutTooLong.error"},
         {"TAGS_REQUIRED",      "messageBox.tagsRequired.error"},
         {"TAG_UNKNOWN",        "messageBox.tagUnknown.error"},
@@ -1550,6 +1557,7 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_CALL_VOICE_RESPONSE:
     case MAGIC_CALL_STREAM_RESPONSE:
     case MAGIC_CALL_DM_TICKET_RESPONSE:
+    case MAGIC_CALL_HAND_RESPONSE:
     case MAGIC_CALL_ROOMS_UPDATE:
     case MAGIC_CALL_ROUTE:
         emit callFrame(magic, obj);
