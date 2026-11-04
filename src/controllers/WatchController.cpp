@@ -67,6 +67,7 @@ void WatchController::connectSignals() {
     });
 
     connect(streamView_, &StreamViewController::watchTogetherRequested, this, &WatchController::pick);
+    connect(streamView_, &StreamViewController::watchWindowRequested, view_, &WatchView::openWindow);
 
     // What the view asks; the server says what happened.
     connect(view_, &WatchView::playRequested, this, [this](bool play) {

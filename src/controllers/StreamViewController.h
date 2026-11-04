@@ -57,6 +57,9 @@ namespace synapsys::controller {
         /** @brief Watch together was picked from Start streaming. */
         void watchTogetherRequested();
 
+        /** @brief Pop out or full screen while Watch together shows: its picture, not a stream's. */
+        void watchWindowRequested(bool fullScreen);
+
     private:
         /** @return Whether the open channel is a streaming channel. */
         bool streamingOpen() const;

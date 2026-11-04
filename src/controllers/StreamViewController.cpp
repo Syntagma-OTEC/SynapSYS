@@ -21,6 +21,7 @@
 
 #include <QCoreApplication>
 #include <QCursor>
+#include <QToolTip>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPushButton>
@@ -706,6 +707,12 @@ void StreamViewController::setTheatre(bool on) {
 }
 
 void StreamViewController::openFromBar(bool fullScreen, QWidget* anchor) {
+    // Under Watch together, its picture.
+    if (page_->streamPanel()->watchShown()) {
+        emit watchWindowRequested(fullScreen);
+        return;
+    }
+
     // The focused stream, or the only other one there is; with several, a menu to pick from.
     const quint64 me = quint64(session_->user().userId());
     const quint64 focused = focus_ ? page_->streamPanel()->grid()->focusedUser() : 0;
@@ -720,7 +727,12 @@ void StreamViewController::openFromBar(bool fullScreen, QWidget* anchor) {
         openWindow(fullScreen, others.first().userId);
         return;
     }
-    if (others.isEmpty() || !anchor) return;
+    // Nobody else's to open: one's own is not received back, only its preview is shown.
+    if (others.isEmpty()) {
+        QToolTip::showText(QCursor::pos(), text("label.streamNothingToOpen"), anchor);
+        return;
+    }
+    if (!anchor) return;
 
     using synapsys::ui::Menu;
     Menu menu;

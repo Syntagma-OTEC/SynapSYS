@@ -17581,6 +17581,14 @@ Reached at %2</translation>
             <source>label.streamCaptionSize</source>
             <translation>%1 × %2 · %3</translation>
         </message>
+        <message>
+            <source>tooltip.streamPopOutNone</source>
+            <translation>Pop out: only other people&apos;s streams</translation>
+        </message>
+        <message>
+            <source>tooltip.streamFullScreenNone</source>
+            <translation>Full screen: only other people&apos;s streams</translation>
+        </message>
     </context>
     <context>
         <name>StreamViewController</name>
@@ -17739,6 +17747,10 @@ Reached at %2</translation>
         <message>
             <source>action.streamWatchTogether</source>
             <translation>Watch together…</translation>
+        </message>
+        <message>
+            <source>label.streamNothingToOpen</source>
+            <translation>Only other people&apos;s streams can be popped out or shown full screen. Yours isn&apos;t sent back to you, only previewed.</translation>
         </message>
     </context>
     <context>
@@ -18513,6 +18525,14 @@ Reached at %2</translation>
         <message>
             <source>label.watchCannotView</source>
             <translation>You can&apos;t view this video: it is in a channel you don&apos;t see. You still hear the call.</translation>
+        </message>
+        <message>
+            <source>label.watchInWindow</source>
+            <translation>Playing in a window of its own</translation>
+        </message>
+        <message>
+            <source>button.watchBringBack</source>
+            <translation>Bring back</translation>
         </message>
     </context>
     <context>

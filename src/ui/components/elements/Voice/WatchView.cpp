@@ -14,6 +14,7 @@
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QHBoxLayout>
+#include <QKeyEvent>
 #include <QIODevice>
 #include <QLabel>
 #include <QMediaPlayer>
@@ -80,6 +81,8 @@ WatchView::WatchView(QWidget* parent) : QFrame(parent) {
     screen_->setObjectName(QStringLiteral("watchScreen"));
     video_ = new QVideoWidget(screen_);
     video_->setAspectRatioMode(Qt::KeepAspectRatio);
+    // The video's own size is no hint: put back from its window, a large one would push the side columns away.
+    video_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
     screen_->addWidget(video_);
     auto* waiting = new QWidget(screen_);
     waiting->setObjectName(QStringLiteral("watchWaiting"));
@@ -98,7 +101,25 @@ WatchView::WatchView(QWidget* parent) : QFrame(parent) {
     waitColumn->addWidget(progress_, 0, Qt::AlignHCenter);
     waitColumn->addStretch(1);
     screen_->addWidget(waiting);
+
+    // While the picture is in a window of its own: that it is, and the way back.
+    away_ = new QWidget(screen_);
+    away_->setObjectName(QStringLiteral("watchWaiting"));
+    auto* awayColumn = new QVBoxLayout(away_);
+    awayColumn->addStretch(1);
+    auto* awayWords = new QLabel(text("label.watchInWindow"), away_);
+    awayWords->setObjectName(QStringLiteral("watchMessage"));
+    awayWords->setAlignment(Qt::AlignCenter);
+    auto* back = new QPushButton(text("button.watchBringBack"), away_);
+    back->setProperty("class", "secondary");
+    back->setCursor(Qt::PointingHandCursor);
+    awayColumn->addWidget(awayWords);
+    awayColumn->addWidget(back, 0, Qt::AlignHCenter);
+    awayColumn->addStretch(1);
+    screen_->addWidget(away_);
+    connect(back, &QPushButton::clicked, this, &WatchView::bringBack);
     column->addWidget(screen_, 1);
+    video_->installEventFilter(this);
 
     // Play or pause for everyone, where it is, the volume here, and the host's switch.
     auto* controls = new QHBoxLayout;
@@ -178,6 +199,67 @@ WatchView::WatchView(QWidget* parent) : QFrame(parent) {
 
 WatchView::~WatchView() {
     release();
+    // The window has no parent to take it along.
+    delete window_;
+}
+
+void WatchView::openWindow(bool fullScreen) {
+    if (!started_) return;
+
+    // Already out: only full screen or not changes.
+    if (!window_) {
+        window_ = new QWidget(nullptr, Qt::Window);
+        window_->setAttribute(Qt::WA_DeleteOnClose, false);
+        window_->setStyleSheet(QStringLiteral("background: black;"));
+        auto* l = new QVBoxLayout(window_);
+        l->setContentsMargins(0, 0, 0, 0);
+        screen_->removeWidget(video_);
+        l->addWidget(video_);
+        video_->show();
+        window_->installEventFilter(this);
+        screen_->setCurrentWidget(away_);
+    }
+    window_->setWindowTitle(session_.title);
+    if (fullScreen) {
+        window_->showFullScreen();
+    } else {
+        window_->showNormal();
+        window_->resize(960, 540);
+    }
+    window_->activateWindow();
+}
+
+void WatchView::bringBack() {
+    if (!window_) return;
+
+    // Back here, and the window it was in goes.
+    QWidget* window = window_;
+    window_ = nullptr;
+    window->removeEventFilter(this);
+    screen_->insertWidget(0, video_);
+    screen_->setCurrentWidget(started_ ? static_cast<QWidget*>(video_) : static_cast<QWidget*>(screen_->widget(1)));
+    window->hide();
+    window->deleteLater();
+}
+
+bool WatchView::eventFilter(QObject* watched, QEvent* event) {
+    if (watched == video_ && event->type() == QEvent::MouseButtonDblClick) {
+        // Double click: full screen, or back from it.
+        if (window_ && window_->isFullScreen()) bringBack();
+        else openWindow(true);
+        return true;
+    }
+    if (watched == window_ && event->type() == QEvent::KeyPress && static_cast<QKeyEvent*>(event)->key() == Qt::Key_Escape) {
+        bringBack();
+        return true;
+    }
+    // Closing it, as a window manager may offer, is bringing it back.
+    if (watched == window_ && event->type() == QEvent::Close) {
+        event->ignore();
+        bringBack();
+        return true;
+    }
+    return QFrame::eventFilter(watched, event);
 }
 
 void WatchView::setSession(const Session& session) {
@@ -206,6 +288,7 @@ void WatchView::setSession(const Session& session) {
 
     // Another video: let go of the last, fetch this one. The same one: follow where it is now.
     if (another) {
+        bringBack();
         release();
         lastLoad_.clear();
         lastPercent_ = -1;
@@ -222,6 +305,7 @@ void WatchView::setSession(const Session& session) {
 }
 
 void WatchView::clear() {
+    bringBack();
     release();
     session_ = Session{};
     lastLoad_.clear();
@@ -267,7 +351,7 @@ void WatchView::start() {
     }
 
     started_ = true;
-    screen_->setCurrentWidget(video_);
+    if (!window_) screen_->setCurrentWidget(video_);
     player_->setSourceDevice(reader_, QUrl(Sniff::formatHint(container)));
     player_->setPosition(expected());
     if (session_.playing) player_->play();
@@ -310,6 +394,8 @@ void WatchView::showTime() {
 }
 
 void WatchView::showMessage(const QString& words, bool progress) {
+    // Words are said here, on the panel: a picture out in its window comes back first.
+    bringBack();
     message_->setText(words);
     progress_->setVisible(progress);
     screen_->setCurrentIndex(1);

@@ -17581,6 +17581,14 @@ Erreicht unter %2</translation>
             <source>label.streamCaptionSize</source>
             <translation>%1 × %2 · %3</translation>
         </message>
+        <message>
+            <source>tooltip.streamPopOutNone</source>
+            <translation>Herauslösen: nur Streams anderer</translation>
+        </message>
+        <message>
+            <source>tooltip.streamFullScreenNone</source>
+            <translation>Vollbild: nur Streams anderer</translation>
+        </message>
     </context>
     <context>
         <name>StreamViewController</name>
@@ -17739,6 +17747,10 @@ Erreicht unter %2</translation>
         <message>
             <source>action.streamWatchTogether</source>
             <translation>Gemeinsam ansehen …</translation>
+        </message>
+        <message>
+            <source>label.streamNothingToOpen</source>
+            <translation>Nur Streams anderer lassen sich herauslösen oder im Vollbild zeigen. Deiner kommt nicht zu dir zurück, er wird nur als Vorschau gezeigt.</translation>
         </message>
     </context>
     <context>
@@ -18513,6 +18525,14 @@ Erreicht unter %2</translation>
         <message>
             <source>label.watchCannotView</source>
             <translation>Du kannst dieses Video nicht sehen: Es liegt in einem Kanal, den du nicht siehst. Den Anruf hörst du weiterhin.</translation>
+        </message>
+        <message>
+            <source>label.watchInWindow</source>
+            <translation>Läuft in einem eigenen Fenster</translation>
+        </message>
+        <message>
+            <source>button.watchBringBack</source>
+            <translation>Zurückholen</translation>
         </message>
     </context>
     <context>

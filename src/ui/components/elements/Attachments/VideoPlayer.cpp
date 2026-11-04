@@ -81,6 +81,8 @@ VideoPlayer::VideoPlayer(const synapsys::utils::MessageMarkup::FileAttachment& v
     pages_->addWidget(wait);
 
     screen_ = new QVideoWidget(pages_);
+    // The video's own size is no hint: put back from its window, a large one would push the side columns away.
+    screen_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
     pages_->addWidget(screen_);
     v->addWidget(pages_, 1);
 

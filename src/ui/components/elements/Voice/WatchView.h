@@ -69,6 +69,20 @@ public:
     /** @return The player, for tests. */
     QMediaPlayer* player() const { return player_; }
 
+    /**
+     * @brief The picture in a window of its own: full screen, or popped out beside the app. It keeps playing as
+     *        it goes; Escape, closing the window or Bring back puts it back here.
+     */
+    void openWindow(bool fullScreen);
+    void bringBack();
+
+    /** @return Whether the picture is in a window of its own. */
+    bool inWindow() const { return window_ != nullptr; }
+
+protected:
+    /** @brief The window's keys, its closing, and a double click on the picture switching full screen. */
+    bool eventFilter(QObject* watched, QEvent* event) override;
+
 signals:
     /** @brief Play or pause for everyone was clicked. */
     void playRequested(bool play);
@@ -119,6 +133,8 @@ private:
     QStackedWidget* screen_ = nullptr;
     QVideoWidget* video_ = nullptr;
     QLabel* message_ = nullptr;
+    QWidget* away_ = nullptr;      ///< Where the picture was, while it is in its window.
+    QWidget* window_ = nullptr;    ///< That window; null while the picture is here.
     QProgressBar* progress_ = nullptr;
     QPushButton* play_ = nullptr;
     QSlider* position_ = nullptr;

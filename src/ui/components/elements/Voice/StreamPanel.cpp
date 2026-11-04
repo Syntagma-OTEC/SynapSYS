@@ -307,6 +307,7 @@ void StreamPanel::setWatchView(QWidget* view) {
 void StreamPanel::showWatch(bool on) {
     if (middle_->count() < 2) return;
     middle_->setCurrentIndex(on ? 1 : 0);
+    refreshControls();
     emit tilesResized();
 }
 
@@ -385,6 +386,8 @@ void StreamPanel::refreshControls() {
     theatre_->setToolTip(controls_.theatre ? t("tooltip.streamTheatreOff") : t("tooltip.streamTheatre"));
     theatre_->style()->unpolish(theatre_);
     theatre_->style()->polish(theatre_);
-    popOut_->setEnabled(controls_.canPopOut);
-    fullScreen_->setEnabled(controls_.canPopOut);
+    // Always clickable: with nothing to open, a click says why rather than a grey button saying nothing.
+    const bool something = controls_.canPopOut || watchShown();
+    popOut_->setToolTip(something ? t("tooltip.streamPopOut") : t("tooltip.streamPopOutNone"));
+    fullScreen_->setToolTip(something ? t("tooltip.streamFullScreen") : t("tooltip.streamFullScreenNone"));
 }
