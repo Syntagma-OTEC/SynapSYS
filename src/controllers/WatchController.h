@@ -83,6 +83,19 @@ namespace synapsys::controller {
         QJsonObject state_;           ///< As last told; empty for no session.
         qint64 offsetMs_ = 0;         ///< The server's clock minus this one's, when last told.
 
+        /** @brief A video picked from outside the call: started once this device is in it. */
+        struct Pending {
+            quint64 channel = 0;
+            QString sourceChannelId;
+            QString itemId;
+            qint64 durationMs = 0;
+            qint64 sinceMs = 0;
+        };
+        Pending pending_;
+
+        /** @brief Sends the start of a session in @p channel's call. */
+        void startIn(quint64 channel, const QString& sourceChannelId, const QString& itemId, qint64 durationMs);
+
         QPointer<WatchPickDialog> picker_;
         QSet<QString> pickerWaiting_; ///< The channels whose videos the picker still waits for.
     };

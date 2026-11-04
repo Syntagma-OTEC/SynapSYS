@@ -342,8 +342,8 @@ void StreamViewController::showStartMenu() {
         }
     }
 
-    // A video of a media channel, played here for everyone in the call.
-    if (session_->canIn(open, model::ShareScreen) && inThisCall()) {
+    // A video of a media channel, played here for everyone in the call; from outside it, picking one joins it to watch.
+    if (session_->canIn(open, model::ShareScreen) && (inThisCall() || session_->canIn(open, model::Connect))) {
         if (!menu.actions().isEmpty()) menu.addSeparator();
         menu.addAction(menuIcon(u"play"), text("action.streamWatchTogether"), this, &StreamViewController::watchTogetherRequested);
     }

@@ -132,6 +132,11 @@ void WatchController::callChanged() {
     view_->clear();
     streamView_->setWatchNotes({});
     if (call_ != 0) send(MAGIC_WATCH_GET, { {"channelId", QString::number(call_)} });
+
+    // In the call a video was picked for from outside it: now it starts, if it was picked not long ago.
+    if (pending_.channel != 0 && pending_.channel == call_ && QDateTime::currentMSecsSinceEpoch() - pending_.sinceMs < 60000)
+        startIn(call_, pending_.sourceChannelId, pending_.itemId, pending_.durationMs);
+    if (call_ != 0 || voice_->phase() == VoiceController::Phase::Out) pending_ = {};
     refreshPlace();
 }
 
@@ -212,7 +217,11 @@ void WatchController::refreshPlace() {
 }
 
 void WatchController::pick() {
-    if (!page_ || call_ == 0 || !session_->canIn(call_, model::ShareScreen)) return;
+    // In the call, for it; outside, for the streaming channel open, whose call picking joins.
+    const quint64 open = session_->currentDmPeerId().isEmpty() ? session_->currentChannelId() : 0;
+    const quint64 target = call_ != 0 ? call_ : open;
+    if (!page_ || target == 0 || session_->channelType(target) != model::ChannelType::Streaming) return;
+    if (!session_->canIn(target, model::ShareScreen) || (call_ == 0 && !session_->canIn(target, model::Connect))) return;
     if (picker_) picker_->reject();
 
     auto* dialog = new WatchPickDialog;
@@ -227,15 +236,25 @@ void WatchController::pick() {
         send(MAGIC_MEDIA_LIST, { {"channelId", QString::number(channel)}, {"filter", "video"}, {"ref", kPickerRef} });
     }
 
-    const quint64 call = call_;
-    connect(dialog, &QDialog::accepted, this, [this, dialog, call] {
+    connect(dialog, &QDialog::accepted, this, [this, dialog, target] {
         const WatchPickDialog::Choice c = dialog->picked();
-        if (c.itemId.isEmpty() || call != call_) return;
-        send(MAGIC_WATCH_START, { {"channelId", QString::number(call)}, {"sourceChannelId", c.channelId}, {"itemId", c.itemId},
-                                  {"durationMs", double(c.durationMs)} });
+        if (c.itemId.isEmpty()) return;
+        if (call_ == target) {
+            startIn(target, c.channelId, c.itemId, c.durationMs);
+            return;
+        }
+
+        // Not in the call yet: in it to watch, microphone off, as Watch does; it starts once joined.
+        pending_ = { target, c.channelId, c.itemId, c.durationMs, QDateTime::currentMSecsSinceEpoch() };
+        voice_->join(target, false);
     });
     synapsys::ui::Overlay::open(dialog, page_->window());
     if (pickerWaiting_.isEmpty()) dialog->finish();
+}
+
+void WatchController::startIn(quint64 channel, const QString& sourceChannelId, const QString& itemId, qint64 durationMs) {
+    send(MAGIC_WATCH_START, { {"channelId", QString::number(channel)}, {"sourceChannelId", sourceChannelId}, {"itemId", itemId},
+                              {"durationMs", double(durationMs)} });
 }
 
 void WatchController::pickerPage(const QJsonObject& obj) {
