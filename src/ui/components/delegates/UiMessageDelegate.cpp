@@ -91,6 +91,7 @@ static const int THREAD_CHIP_W   = 360;
 static const int THREAD_CHIP_GAP = 6;  // above it
 static const int FORUM_TAG_H    = 20;  // a forum post's tags, and SOLVED, over its title
 static const int FORUM_REPLIES  = 34;  // the line under its opening post that says how many replies
+static const int kBodyTuck      = 1;   // a message's words, up under its name: the name's descent and the words' ascent leave more than a gap
 static const int kVoteInset     = 12;  // an answer's vote button, in from its card's edge
 static const int kVoteColumn    = 36;  // an answer's votes, between its card's edge and its message: the message's own inset adds the rest
 static const int kAnswerGap     = 6;   // above and below an answer, its card within it
@@ -623,7 +624,7 @@ QPoint UiMessageDelegate::contentOrigin(const QStyleOptionViewItem& option, cons
         const int top = option.rect.top() + CONTINUED_PAD + replyHeight;
         return QPoint(x, leadsInline(index) ? top : top + QFontMetrics(boldFont).height()) + inset;
     }
-    return QPoint(x, option.rect.top() + padding + replyHeight + headShift(option, index) + QFontMetrics(boldFont).height())
+    return QPoint(x, option.rect.top() + padding + replyHeight + headShift(option, index) + QFontMetrics(boldFont).height() - kBodyTuck)
          + inset;
 }
 
@@ -4601,14 +4602,14 @@ QSize UiMessageDelegate::messageSizeHint(const QStyleOptionViewItem& option,
     }
 
     // As much room under it as over it: the content starts right under the name, as contentOrigin() puts it.
-    int contentHeight = replyHeight + boldMetrics.height() + bodyHeight + imagesHeight + filesHeight + previewHeight;
+    int contentHeight = replyHeight + boldMetrics.height() - kBodyTuck + bodyHeight + imagesHeight + filesHeight + previewHeight;
     int messageHeight = std::max(avatarSize + replyHeight, contentHeight) + 2 * padding;
 
     // Followed on by the next one: no more room under it than between the
     // ones that follow, as long as the picture still fits.
     if (continues(index.sibling(index.row() + 1, 0))) {
         // Where the content ends: below the name, as contentOrigin() puts it.
-        const int bodyEnd = padding + replyHeight + boldMetrics.height()
+        const int bodyEnd = padding + replyHeight + boldMetrics.height() - kBodyTuck
                           + bodyHeight + imagesHeight + filesHeight + previewHeight;
         messageHeight = std::max(bodyEnd + CONTINUED_PAD, padding + replyHeight + avatarSize + CONTINUED_PAD);
     }
@@ -4616,7 +4617,8 @@ QSize UiMessageDelegate::messageSizeHint(const QStyleOptionViewItem& option,
     // As much room over the name's capitals as under the last line's baseline: what the row has
     // to spare beyond its content, and the text's descent, split between above and below.
     const bool followed = continues(index.sibling(index.row() + 1, 0));
-    const int spare = messageHeight - padding - (followed ? CONTINUED_PAD : padding) - contentHeight;
+    // Counted untucked, so tucking the words up moves them, not the name over them.
+    const int spare = messageHeight - padding - (followed ? CONTINUED_PAD : padding) - (contentHeight + kBodyTuck);
     const int shift = std::max(0, (spare + QFontMetrics(option.font).descent()) / 2);
     const QSize size(option.rect.width(), messageHeight);
     if (measure) {
