@@ -9029,6 +9029,18 @@ In deiner E-Mail-App öffnen?</translation>
             <source>button.albumAddCount</source>
             <translation>%1 hinzufügen</translation>
         </message>
+        <message>
+            <source>dialog.albumCover.title</source>
+            <translation>Album-Cover</translation>
+        </message>
+        <message>
+            <source>label.albumPickCover</source>
+            <translation>Ein Bild aus diesem Kanal</translation>
+        </message>
+        <message>
+            <source>button.albumUseCover</source>
+            <translation>Als Cover verwenden</translation>
+        </message>
     </context>
     <context>
         <name>MediaController</name>
@@ -9179,6 +9191,46 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>action.albumRemoveItem</source>
             <translation>Aus dem Album entfernen</translation>
+        </message>
+        <message>
+            <source>action.mediaSoundCover</source>
+            <translation>Cover ändern …</translation>
+        </message>
+        <message>
+            <source>action.mediaSoundCoverNone</source>
+            <translation>Cover entfernen</translation>
+        </message>
+        <message>
+            <source>action.albumCoverFromAlbum</source>
+            <translation>Aus diesem Album</translation>
+        </message>
+        <message>
+            <source>action.albumCoverFromChannel</source>
+            <translation>Ein Bild aus diesem Kanal …</translation>
+        </message>
+        <message>
+            <source>action.albumCoverFromDevice</source>
+            <translation>Ein Bild von diesem Gerät …</translation>
+        </message>
+        <message>
+            <source>action.albumCoverNone</source>
+            <translation>Kein Cover, eigene Farben</translation>
+        </message>
+        <message>
+            <source>label.mediaCoverBusy</source>
+            <translation>Ein Cover wird noch hochgeladen. Versuch es erneut, wenn es fertig ist.</translation>
+        </message>
+        <message>
+            <source>dialog.coverFile.title</source>
+            <translation>Cover wählen</translation>
+        </message>
+        <message>
+            <source>label.coverFileFilter</source>
+            <translation>Bilder</translation>
+        </message>
+        <message>
+            <source>label.coverNotPicture</source>
+            <translation>Diese Datei ist kein Bild, das ein Cover sein kann.</translation>
         </message>
     </context>
     <context>

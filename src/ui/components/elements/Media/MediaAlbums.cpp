@@ -1,6 +1,7 @@
 #include "MediaAlbums.h"
 
 #include "src/theme/ThemeColors.h"
+#include "src/ui/components/elements/Media/CoverArt.h"
 #include "src/ui/PlainText.h"
 #include "src/ui/components/delegates/UiMessageDelegate.h"
 #include "src/ui/components/elements/Attachments/FileGlyph.h"
@@ -32,6 +33,7 @@ namespace {
 
     constexpr int kCardMinWidth = 170;
     constexpr int kCardHeight = 84;
+    constexpr int kCardCoverInset = 10;   ///< Around a card's cover: a 64 px square in its 84 px.
     constexpr int kGap = 10;
     constexpr int kMosaic = 150;
     constexpr int kThumb = 34;
@@ -64,8 +66,11 @@ namespace {
         return l;
     }
 
-    /** @brief A picture cut to fill @p box, at its middle, on the ground it is given; the glyph for what it is while it cannot. */
-    void paintPicture(QPainter& p, const QRect& box, const Attachment& picture, MediaView::Kind kind, int glyph) {
+    /**
+     * @brief A picture cut to fill @p box, at its middle, on the ground it is given; a sound without one, its gradient by
+     *        @p seed; the glyph for what it is while it cannot.
+     */
+    void paintPicture(QPainter& p, const QRect& box, const Attachment& picture, MediaView::Kind kind, int glyph, const QString& seed = {}) {
         p.fillRect(box, themed("bg-elevated"));
         if (!picture.id.isEmpty()) {
             const QSize natural(std::max(1, picture.width), std::max(1, picture.height));
@@ -79,6 +84,10 @@ namespace {
                 return;
             }
         }
+        if (kind == MediaView::Kind::Audio && !seed.isEmpty()) {
+            synapsys::ui::cover::paint(p, QRectF(box), seed);
+            return;
+        }
         const QColor ink = kind == MediaView::Kind::Audio ? themed("accent") : themed("text-faint");
         p.drawPixmap(QRect(box.center() - QPoint(glyph / 2, glyph / 2), QSize(glyph, glyph)),
                      UiMessageDelegate::tintedIcon(glyphOf(kind), glyph, ink));
@@ -87,7 +96,7 @@ namespace {
     /** @brief An item's small picture in its row, drawn again when its picture arrives. */
     class Thumb : public QWidget {
     public:
-        Thumb(const MediaView::Item& item, QWidget* parent) : QWidget(parent), picture_(item.picture), kind_(item.kind) {
+        Thumb(const MediaView::Item& item, QWidget* parent) : QWidget(parent), picture_(item.picture), kind_(item.kind), seed_(item.sound.id) {
             setFixedSize(kThumb, kThumb);
             QObject::connect(&AttachmentImages::instance(), &AttachmentImages::changed, this, [this](const QString& id) {
                 if (id == picture_.id) update();
@@ -102,12 +111,13 @@ namespace {
             QPainterPath shape;
             shape.addRoundedRect(QRectF(rect()), 5, 5);
             p.setClipPath(shape);
-            paintPicture(p, rect(), picture_, kind_, 16);
+            paintPicture(p, rect(), picture_, kind_, 16, seed_);
         }
 
     private:
         Attachment picture_;
         MediaView::Kind kind_;
+        QString seed_;
     };
 
     /** @brief One item's row: its place or the playing mark, its picture, title, who added it, how long, and its menu. */
@@ -124,21 +134,22 @@ namespace {
 }
 
 /**
- * @class MediaAlbumMosaic
- * @brief An album's picture: its cover whole, or its first four pictures two by two.
+ * @class MediaAlbumCover
+ * @brief An album's picture: its cover, cut to fill a rounded square; without one, its own gradient.
  */
-class MediaAlbumMosaic : public QWidget {
+class MediaAlbumCover : public QWidget {
 public:
-    explicit MediaAlbumMosaic(QWidget* parent) : QWidget(parent) {
-        setFixedSize(kMosaic, kMosaic);
+    MediaAlbumCover(int side, int radius, QWidget* parent) : QWidget(parent), radius_(radius) {
+        setFixedSize(side, side);
+        setAttribute(Qt::WA_TransparentForMouseEvents);
         QObject::connect(&AttachmentImages::instance(), &AttachmentImages::changed, this, [this](const QString& id) {
-            for (const MediaView::Item& i : std::as_const(items_))
-                if (i.picture.id == id) update();
+            if (id == cover_.id) update();
         });
     }
 
-    void setItems(const QVector<MediaView::Item>& items) {
-        items_ = items;
+    void setAlbum(const MediaAlbum& album) {
+        cover_ = album.cover;
+        seed_ = album.id;
         update();
     }
 
@@ -148,23 +159,23 @@ protected:
         p.setRenderHint(QPainter::Antialiasing, true);
         p.setRenderHint(QPainter::SmoothPixmapTransform, true);
         QPainterPath shape;
-        shape.addRoundedRect(QRectF(rect()), 10, 10);
+        shape.addRoundedRect(QRectF(rect()), radius_, radius_);
         p.setClipPath(shape);
 
-        if (items_.size() == 1) {
-            paintPicture(p, rect(), items_.first().picture, items_.first().kind, 40);
-            return;
-        }
-        const int half = (width() - 3) / 2;
-        for (int i = 0; i < 4; ++i) {
-            const QRect box((i % 2) * (half + 3), (i / 2) * (half + 3), half, half);
-            if (i < items_.size()) paintPicture(p, box, items_.at(i).picture, items_.at(i).kind, 20);
-            else p.fillRect(box, themed("bg-elevated"));
-        }
+        // The cover once it is here; its gradient until then, and for good without one.
+        synapsys::ui::cover::paint(p, QRectF(rect()), seed_);
+        if (cover_.id.isEmpty()) return;
+        const QSize natural(std::max(1, cover_.width), std::max(1, cover_.height));
+        const QSize shown = natural.scaled(size(), Qt::KeepAspectRatioByExpanding).expandedTo(QSize(1, 1));
+        const auto frame = AttachmentImages::instance().frameFor(cover_, shown, false);
+        if (frame.state == AttachmentImages::State::Ready && !frame.pixmap.isNull())
+            p.drawPixmap(QRect(rect().center() - QPoint(shown.width() / 2, shown.height() / 2), shown), frame.pixmap);
     }
 
 private:
-    QVector<MediaView::Item> items_;
+    Attachment cover_;
+    QString seed_;
+    int radius_ = 10;
 };
 
 // --- The cards ---
@@ -196,20 +207,35 @@ void MediaAlbumGrid::rebuild() {
         delete item;
     }
 
-    auto card = [this](const QString& name, const QString& line) {
+    // An album's with its cover on the left; the new one's, words alone.
+    auto card = [this](const QString& name, const QString& line, const MediaAlbum* album) {
         auto* b = new QPushButton(this);
         b->setObjectName(QStringLiteral("mediaAlbumCard"));
         b->setCursor(Qt::PointingHandCursor);
         b->setFixedHeight(kCardHeight);
         b->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
         b->setToolTip(synapsys::ui::plainToolTip(name));
-        auto* column = new QVBoxLayout(b);
-        column->setContentsMargins(12, 10, 12, 10);
+        auto* row = new QHBoxLayout(b);
+        row->setContentsMargins(album ? kCardCoverInset : 12, album ? kCardCoverInset : 10, 12, album ? kCardCoverInset : 10);
+        row->setSpacing(12);
+        if (album) {
+            auto* cover = new MediaAlbumCover(kCardHeight - 2 * kCardCoverInset, 6, b);
+            cover->setAlbum(*album);
+            row->addWidget(cover, 0, Qt::AlignVCenter);
+        }
+        auto* column = new QVBoxLayout;
+        column->setContentsMargins(0, 0, 0, 0);
         column->setSpacing(2);
         column->addStretch(1);
-        QLabel* title = plainLabel(name, "mediaAlbumName", b);
-        QLabel* meta = plainLabel(line, "mediaMeta", b);
-        for (QLabel* l : { title, meta }) {
+        row->addLayout(column, 1);
+        // Cut with an ellipsis where the cover leaves too little room.
+        auto* title = new ElidedLabel(b);
+        title->setObjectName(QStringLiteral("mediaAlbumName"));
+        title->setFullText(name);
+        auto* meta = new ElidedLabel(b);
+        meta->setObjectName(QStringLiteral("mediaMeta"));
+        meta->setFullText(line);
+        for (QLabel* l : { static_cast<QLabel*>(title), static_cast<QLabel*>(meta) }) {
             l->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
             l->setAttribute(Qt::WA_TransparentForMouseEvents);
             column->addWidget(l);
@@ -222,14 +248,14 @@ void MediaAlbumGrid::rebuild() {
     int placed = 0;
     for (const MediaAlbum& a : std::as_const(albums_)) {
         if (placed >= room) break;
-        QPushButton* b = card(a.name, a.count == 1 ? text("label.albumOneItem") : text("label.albumItems").arg(a.count));
+        QPushButton* b = card(a.name, a.count == 1 ? text("label.albumOneItem") : text("label.albumItems").arg(a.count), &a);
         const QString id = a.id;
         connect(b, &QPushButton::clicked, this, [this, id] { emit albumActivated(id); });
         grid_->addWidget(b, placed / columns_, placed % columns_);
         ++placed;
     }
     if (mayCreate_) {
-        QPushButton* b = card(text("label.albumNew"), text("label.albumNewLine"));
+        QPushButton* b = card(text("label.albumNew"), text("label.albumNewLine"), nullptr);
         connect(b, &QPushButton::clicked, this, &MediaAlbumGrid::newRequested);
         grid_->addWidget(b, placed / columns_, placed % columns_);
         ++placed;
@@ -258,7 +284,7 @@ MediaAlbumPage::MediaAlbumPage(QWidget* parent) : QWidget(parent) {
     // Its picture, its name and what it holds, and what may be done with it.
     auto* head = new QHBoxLayout;
     head->setSpacing(18);
-    mosaic_ = new MediaAlbumMosaic(this);
+    mosaic_ = new MediaAlbumCover(kMosaic, 10, this);
     head->addWidget(mosaic_, 0, Qt::AlignBottom);
 
     auto* words = new QVBoxLayout;
@@ -336,17 +362,8 @@ void MediaAlbumPage::setAlbum(const MediaAlbum& album, const QVector<MediaView::
     items_ = items;
     mayEdit_ = mayEdit;
 
-    // The cover whole; without one, the first four with pictures, then the first four.
-    QVector<MediaView::Item> shown;
-    for (const MediaView::Item& i : items)
-        if (i.id == album.coverId) shown = { i };
-    if (shown.isEmpty()) {
-        for (const MediaView::Item& i : items)
-            if (!i.picture.id.isEmpty() && shown.size() < 4) shown.append(i);
-        for (const MediaView::Item& i : items)
-            if (i.picture.id.isEmpty() && shown.size() < 4) shown.append(i);
-    }
-    mosaic_->setItems(shown);
+    // Its cover, or its gradient.
+    mosaic_->setAlbum(album);
 
     name_->setFullText(album.name);
     name_->setToolTip(synapsys::ui::plainToolTip(album.name));
@@ -371,7 +388,7 @@ void MediaAlbumPage::setAlbum(const MediaAlbum& album, const QVector<MediaView::
         return i.kind == MediaView::Kind::Audio || i.kind == MediaView::Kind::Video;
     }) > 1);
     add_->setVisible(mayEdit && mayAdd);
-    cover_->setVisible(mayEdit && !items.isEmpty());
+    cover_->setVisible(mayEdit);
     rename_->setVisible(mayEdit);
     delete_->setVisible(mayEdit);
     rebuildRows();

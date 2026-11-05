@@ -96,8 +96,11 @@ public:
         QString icon;   ///< Its kind's glyph.
     };
 
-    /** @param named Whether it makes a new album, and so asks its name. */
-    explicit MediaAlbumPickDialog(bool named, QWidget* parent = nullptr);
+    /**
+     * @param named Whether it makes a new album, and so asks its name.
+     * @param one Whether one item is picked, as an album's cover, rather than any number.
+     */
+    explicit MediaAlbumPickDialog(bool named, bool one = false, QWidget* parent = nullptr);
 
     /** @brief More items, after those there are, and whether there are more still. */
     void addChoices(const QVector<Choice>& choices, bool more);
@@ -122,6 +125,7 @@ private:
     };
 
     bool named_;
+    bool one_ = false;
     QLineEdit*   name_ = nullptr;
     QVBoxLayout* rows_ = nullptr;
     QVector<Pick> picks_;

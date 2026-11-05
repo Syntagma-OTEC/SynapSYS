@@ -1,4 +1,5 @@
 #include "MediaDock.h"
+#include "CoverArt.h"
 
 #include "SoundQueue.h"
 
@@ -209,6 +210,9 @@ void MediaDock::showCurrent() {
         const auto frame = AttachmentImages::instance().frameFor(e.picture, QSize(cover, cover), e.dm);
         if (frame.state == AttachmentImages::State::Ready) shown = frame.pixmap;
     }
+    // A sound without one: its gradient, as in its gallery; nothing playing, or a video without a poster: the glyph.
+    if (shown.isNull() && !e.video && !e.file.id.isEmpty())
+        shown = synapsys::ui::cover::pixmap(e.file.id, QSize(cover, cover), devicePixelRatioF());
     if (shown.isNull())
         shown = UiMessageDelegate::tintedIcon(e.video ? QStringLiteral(":/icons/assets/icons/media/play.svg")
                                                       : QStringLiteral(":/icons/assets/icons/media/wave.svg"),

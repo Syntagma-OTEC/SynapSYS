@@ -9029,6 +9029,18 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
             <source>button.albumAddCount</source>
             <translation>Add %1</translation>
         </message>
+        <message>
+            <source>dialog.albumCover.title</source>
+            <translation>Album cover</translation>
+        </message>
+        <message>
+            <source>label.albumPickCover</source>
+            <translation>A picture from this channel</translation>
+        </message>
+        <message>
+            <source>button.albumUseCover</source>
+            <translation>Use as cover</translation>
+        </message>
     </context>
     <context>
         <name>MediaController</name>
@@ -9179,6 +9191,46 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>action.albumRemoveItem</source>
             <translation>Remove from album</translation>
+        </message>
+        <message>
+            <source>action.mediaSoundCover</source>
+            <translation>Change cover…</translation>
+        </message>
+        <message>
+            <source>action.mediaSoundCoverNone</source>
+            <translation>Remove cover</translation>
+        </message>
+        <message>
+            <source>action.albumCoverFromAlbum</source>
+            <translation>From this album</translation>
+        </message>
+        <message>
+            <source>action.albumCoverFromChannel</source>
+            <translation>A picture from this channel…</translation>
+        </message>
+        <message>
+            <source>action.albumCoverFromDevice</source>
+            <translation>A picture from this device…</translation>
+        </message>
+        <message>
+            <source>action.albumCoverNone</source>
+            <translation>No cover, its own colors</translation>
+        </message>
+        <message>
+            <source>label.mediaCoverBusy</source>
+            <translation>A cover is still going up. Try again once it is done.</translation>
+        </message>
+        <message>
+            <source>dialog.coverFile.title</source>
+            <translation>Pick a cover</translation>
+        </message>
+        <message>
+            <source>label.coverFileFilter</source>
+            <translation>Pictures</translation>
+        </message>
+        <message>
+            <source>label.coverNotPicture</source>
+            <translation>That file is not a picture that can be a cover.</translation>
         </message>
     </context>
     <context>

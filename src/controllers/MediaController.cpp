@@ -95,6 +95,7 @@ MediaController::MediaController(ChatPage* page, UiController* uiController, Mes
     files_ = new ComposerAttachments(nullptr, transfer_, prompts_, this);
     // A link's picture that cannot be taken is left out, said nothing about.
     linkPicture_ = new ComposerAttachments(nullptr, transfer_, nullptr, this);
+    coverPicture_ = new ComposerAttachments(nullptr, transfer_, prompts_, this);
     fetcher_ = new network::LinkPreviewFetcher(this);
 }
 
@@ -102,6 +103,7 @@ void MediaController::setMaxFileBytes(qint64 bytes) {
     maxFileBytes_ = bytes;
     files_->setMaxFileBytes(bytes);
     linkPicture_->setMaxFileBytes(bytes);
+    coverPicture_->setMaxFileBytes(bytes);
 }
 
 bool MediaController::mediaOpen() const {
@@ -199,18 +201,7 @@ void MediaController::connectSignals() {
     });
     connect(album, &MediaAlbumPage::itemMenuRequested, this, &MediaController::showAlbumItemMenu);
     connect(album, &MediaAlbumPage::addRequested, this, [this] { pickForAlbum(openAlbum_); });
-    connect(album, &MediaAlbumPage::coverRequested, this, [this](const QPoint& at) {
-        synapsys::ui::Menu menu(page_);
-        for (const MediaView::Item& i : std::as_const(albumItems_)) {
-            if (i.picture.id.isEmpty()) continue;
-            const QString id = i.id;
-            menu.addAction(QIcon(kindIcon(i.kind)), i.title, this, [this, id] {
-                editAlbum({ {"op", "cover"}, {"albumId", openAlbum_}, {"itemId", id} });
-            });
-        }
-        if (menu.isEmpty()) menu.addAction(text("label.albumNoPictures"))->setEnabled(false);
-        menu.exec(at);
-    });
+    connect(album, &MediaAlbumPage::coverRequested, this, &MediaController::showCoverMenu);
     connect(album, &MediaAlbumPage::renameRequested, this, [this] {
         const auto it = std::find_if(albums_.cbegin(), albums_.cend(), [this](const MediaAlbum& a) { return a.id == openAlbum_; });
         if (it == albums_.cend()) return;
@@ -327,6 +318,14 @@ void MediaController::connectSignals() {
             comments_.remove(it.key());
             page_->mediaView()->updateItem(itemFrom(*it));
         }
+    });
+
+    // A cover, once it is up.
+    connect(coverPicture_, &ComposerAttachments::allUploaded, this, &MediaController::finishCover);
+    connect(coverPicture_, &ComposerAttachments::uploadFailed, this, [this](const QString& error) {
+        coverPicture_->clear();
+        coverJob_.reset();
+        prompts_->warn(text("messageBox.mediaFailed.title"), error);
     });
 
     // Uploads, one after another.
@@ -714,6 +713,15 @@ void MediaController::showMenu(const QString& itemId, const QPoint& at) {
         });
     }
 
+    // A sound of one's own: another cover, from the device, or none and its gradient.
+    if (own && sealed.target() == QLatin1String("audio")) {
+        menu.addAction(synapsys::ui::menuIcon(u"image"), text("action.mediaSoundCover"), this, [this, itemId] {
+            pickCoverFile(CoverJob{ channel_, QString(), itemId });
+        });
+        if (!itemFrom(sealed).picture.id.isEmpty())
+            menu.addAction(text("action.mediaSoundCoverNone"), this, [this, itemId] { setSoundCover(itemId, Attachment(), QString()); });
+    }
+
     if (own || manage) {
         menu.addSeparator();
         synapsys::ui::Menu::markDanger(menu.addAction(text("action.mediaDelete"), this, [this, itemId] {
@@ -903,6 +911,7 @@ void MediaController::showAlbums(const QJsonObject& obj) {
         a.makerId = o["makerId"].toString().toULongLong();
         a.maker = uiController_->getMessageModel()->nameForUserId(a.makerId);
         a.coverId = o["coverId"].toString();
+        a.cover = albumCover(o);
         a.count = o["count"].toInt();
         const QJsonObject counts = o["counts"].toObject();
         a.pictures = counts["picture"].toInt();
@@ -953,6 +962,7 @@ void MediaController::showAlbum(const QJsonObject& obj) {
     shown.makerId = album["makerId"].toString().toULongLong();
     shown.maker = uiController_->getMessageModel()->nameForUserId(shown.makerId);
     shown.coverId = album["coverId"].toString();
+    shown.cover = albumCover(album);
     shown.count = int(albumItems_.size());
     for (const MediaView::Item& i : std::as_const(albumItems_)) {
         if (i.kind == MediaView::Kind::Picture) ++shown.pictures;
@@ -994,6 +1004,7 @@ void MediaController::pickForAlbum(const QString& albumId, const QStringList& fi
 
     if (picker_) picker_->reject();
     pickerAlbum_ = albumId;
+    pickerFilter_ = QStringLiteral("all");
     pickerBefore_.clear();
     pickerSkip_.clear();
     for (const MediaView::Item& i : std::as_const(albumItems_))
@@ -1016,9 +1027,155 @@ void MediaController::pickForAlbum(const QString& albumId, const QStringList& fi
     askPickerPage();
 }
 
+void MediaController::showCoverMenu(const QPoint& at) {
+    if (!mediaOpen() || openAlbum_.isEmpty() || !page_) return;
+
+    // One of its own with a picture, as before; any picture of the channel; one from the device; or its gradient.
+    synapsys::ui::Menu menu(page_);
+    QMenu* own = menu.addMenu(text("action.albumCoverFromAlbum"));
+    for (const MediaView::Item& i : std::as_const(albumItems_)) {
+        if (i.picture.id.isEmpty()) continue;
+        const QString id = i.id;
+        own->addAction(QIcon(kindIcon(i.kind)), i.title, this, [this, id] {
+            editAlbum({ {"op", "cover"}, {"albumId", openAlbum_}, {"itemId", id} });
+        });
+    }
+    if (own->isEmpty()) own->addAction(text("label.albumNoPictures"))->setEnabled(false);
+    menu.addAction(synapsys::ui::menuIcon(u"image"), text("action.albumCoverFromChannel"), this, &MediaController::pickCoverPicture);
+    if (session_->canIn(channel_.toULongLong(), model::AttachFiles))
+        menu.addAction(synapsys::ui::menuIcon(u"upload"), text("action.albumCoverFromDevice"), this, [this] {
+            pickCoverFile(CoverJob{ channel_, openAlbum_, QString() });
+        });
+    menu.addSeparator();
+    menu.addAction(text("action.albumCoverNone"), this, [this] {
+        editAlbum({ {"op", "cover"}, {"albumId", openAlbum_}, {"itemId", "0"} });
+    });
+    menu.exec(at);
+}
+
+void MediaController::pickCoverPicture() {
+    if (!mediaOpen() || openAlbum_.isEmpty()) return;
+    if (picker_) picker_->reject();
+
+    // The channel's pictures, a page at a time, one to tick.
+    pickerAlbum_ = openAlbum_;
+    pickerFilter_ = QStringLiteral("picture");
+    pickerBefore_.clear();
+    pickerSkip_.clear();
+    auto* dialog = new MediaAlbumPickDialog(false, true);
+    picker_ = dialog;
+    const QString albumId = openAlbum_;
+    connect(dialog, &MediaAlbumPickDialog::moreWanted, this, &MediaController::askPickerPage);
+    connect(dialog, &QDialog::accepted, this, [this, dialog, albumId] {
+        const QStringList picked = dialog->picked();
+        if (picked.size() == 1) editAlbum({ {"op", "cover"}, {"albumId", albumId}, {"itemId", picked.first()} });
+    });
+    synapsys::ui::Overlay::open(dialog, page_->window());
+    askPickerPage();
+}
+
+void MediaController::pickCoverFile(const CoverJob& job) {
+    if (!mediaOpen() || coverJob_) {
+        if (coverJob_) prompts_->info(text("messageBox.mediaBusy.title"), text("label.mediaCoverBusy"));
+        return;
+    }
+
+    // Remembered with the other pictures picked.
+    QSettings settings;
+    const QString start = settings.value(QStringLiteral("composer/attachDir"),
+                                         QStandardPaths::writableLocation(QStandardPaths::PicturesLocation)).toString();
+    const QString path = QFileDialog::getOpenFileName(page_, text("dialog.coverFile.title"), start,
+                                                      text("label.coverFileFilter") + QStringLiteral(" (*.png *.jpg *.jpeg *.webp *.gif *.bmp)"));
+    if (path.isEmpty()) return;
+    settings.setValue(QStringLiteral("composer/attachDir"), QFileInfo(path).absolutePath());
+
+    coverJob_ = job;
+    coverPicture_->clear();
+    coverPicture_->addFiles({ path }, QString());
+
+    // Not a picture it takes, or none taken: it said why.
+    if (coverPicture_->isEmpty() || coverPicture_->attachmentIds().size() > 1 || !coverPicture_->files().isEmpty()) {
+        coverPicture_->clear();
+        coverJob_.reset();
+    }
+}
+
+void MediaController::finishCover() {
+    if (!coverJob_) return;
+    const CoverJob job = *coverJob_;
+    coverJob_.reset();
+
+    const QVector<Attachment> pictures = coverPicture_->attachments();
+    const QStringList ids = coverPicture_->attachmentIds();
+    if (pictures.size() != 1 || ids.size() != 1 || job.channelId != channel_) {
+        coverPicture_->clear();
+        prompts_->warn(text("messageBox.mediaFailed.title"), text("label.coverNotPicture"));
+        return;
+    }
+
+    if (!job.albumId.isEmpty()) {
+        // An album's own: its picture's token sealed, its file named for the server to give the album.
+        const QString sealed = seal(job.channelId, markup::withAttachments(pictures, QString()));
+        if (sealed.isEmpty() || sealed.size() > media::kMaxSealedAlbumCover) {
+            coverPicture_->clear();
+            prompts_->warn(text("messageBox.mediaFailed.title"), messageController_->getErrorMessage(QStringLiteral("ACTION_FAILED")));
+            return;
+        }
+        editAlbum({ {"op", "cover"}, {"albumId", job.albumId}, {"attachmentId", ids.first()}, {"picture", sealed} });
+    } else {
+        setSoundCover(job.itemId, pictures.first(), ids.first());
+    }
+    coverPicture_->commitSent(false, true);
+}
+
+void MediaController::setSoundCover(const QString& itemId, const Attachment& cover, const QString& blob) {
+    const auto it = sealed_.constFind(itemId);
+    if (it == sealed_.constEnd()) return;
+
+    // Its words again: the sound's cover now this picture, or none; the one it had let go of.
+    const media::MediaText was = utils::cards::mediaOf(messageController_->decryptForDisplay(*it));
+    QVector<FileAttachment> files = markup::files(was.body);
+    QVector<Attachment> pictures = markup::attachments(was.body);
+    QString old;
+    for (FileAttachment& f : files) {
+        if (f.kind != FileAttachment::Kind::Audio) continue;
+        old = f.posterId;
+        f.posterId = cover.id;
+    }
+    if (!old.isEmpty())
+        pictures.erase(std::remove_if(pictures.begin(), pictures.end(), [&old](const Attachment& a) { return a.id == old; }), pictures.end());
+    if (!cover.id.isEmpty()) pictures.append(cover);
+
+    media::MediaText now = was;
+    now.body = markup::withAttachments(pictures, markup::withFiles(files, markup::body(was.body)));
+    const QString sealed = seal(it->channelId(), QString::fromUtf8(QJsonDocument(now.toJson()).toJson(QJsonDocument::Compact)));
+    if (sealed.isEmpty()) return;
+
+    QJsonObject request{ {"messageId", itemId}, {"channelId", it->channelId()}, {"content", sealed} };
+    if (!blob.isEmpty()) request["attachments"] = QJsonArray{ blob };
+    if (!old.isEmpty() && old != cover.id) request["dropAttachments"] = QJsonArray{ old };
+    send(MAGIC_MSG_EDIT, request);
+}
+
+Attachment MediaController::albumCover(const QJsonObject& summary) const {
+    // A picture uploaded for it, sealed with its key: opened whole, not cut as a name is.
+    if (const QString sealed = summary["coverPicture"].toString(); !sealed.isEmpty()) {
+        model::Message m;
+        m.setChannelId(channel_);
+        m.setContent(sealed);
+        const QVector<Attachment> found = markup::attachments(messageController_->decryptForDisplay(m).content());
+        if (!found.isEmpty()) return found.first();
+    }
+
+    // Or an item's: one of its own, or a picture of the channel.
+    const model::Message item = model::Message::fromJsonObject(summary["cover"].toObject());
+    if (item.kind() == media::kMedia && item.channelId() == channel_) return itemFrom(item).picture;
+    return {};
+}
+
 void MediaController::askPickerPage() {
     if (!picker_ || channel_.isEmpty()) return;
-    QJsonObject request{ {"channelId", channel_}, {"filter", "all"}, {"ref", kPickerRef} };
+    QJsonObject request{ {"channelId", channel_}, {"filter", pickerFilter_}, {"ref", kPickerRef} };
     if (!pickerBefore_.isEmpty()) request["before"] = pickerBefore_;
     send(MAGIC_MEDIA_LIST, request);
 }

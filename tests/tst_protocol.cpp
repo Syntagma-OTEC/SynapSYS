@@ -5873,6 +5873,151 @@ private slots:
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("CHANNEL_NOT_FOUND"));
     }
 
+    // --- Covers: an album's from its items, the channel's pictures or its own file; a sound's, changed after it went up ---
+
+    void albumAndSoundCoversComeFromAnywhereAndGoWithThem() {
+        REQUIRE_SERVER();
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+        using namespace synapsys::model;
+
+        ProtocolClient owner, a, b;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        QVERIFY(login(a, userA_, passA_, &f));
+        QVERIFY(login(b, userB_, passB_, &f));
+        for (ProtocolClient* c : { &owner, &a, &b }) { c->collect(400); c->forget(); }
+
+        QJsonArray ops;
+        ops.append(QJsonObject{ {"type", "create_category"}, {"name", "Covers"}, {"client_id", "temp-cc"} });
+        ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "covers"}, {"client_id", "temp-cm"}, {"category_id", "temp-cc"},
+                                {"channel_type", "media"} });
+        ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "talk"}, {"client_id", "temp-ct"}, {"category_id", "temp-cc"} });
+        QVERIFY(channelBatch(owner, ops, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        const QJsonObject ids = f.payload.value("mappings").toObject();
+        const QString category = ids.value("temp-cc").toString(), gallery = ids.value("temp-cm").toString(),
+                      talk = ids.value("temp-ct").toString();
+
+        struct Cleanup {
+            ProtocolClient& owner; QString category;
+            ~Cleanup() {
+                owner.send(MAGIC_CHANNEL_UPDATE, { {"ops", QJsonArray{ QJsonObject{ {"type", "delete_category"}, {"id", category} } }} });
+                Frame done;
+                owner.await(MAGIC_CHANNEL_RESPONSE, &done);
+                owner.collect(500);
+            }
+        } cleanup{ owner, category };
+
+        Frame tree;
+        QVERIFY(owner.await(MAGIC_CHANNEL_STRUCTURE, &tree));
+        const uint32_t key = keyIn(tree, gallery);
+        auto seal = [key](const QString& words) { return QString::fromStdString(NCCrypt(key).msgEncrypt(words.toStdString())); };
+        QVERIFY(everyoneAlso(owner, CreateMedia));
+        EveryoneBack everyoneBack{ *this, owner };
+        for (ProtocolClient* c : { &owner, &a, &b }) { c->collect(500); c->forget(); }
+
+        QString error;
+        auto upload = [&](const QByteArray& bytes) { return uploadBlob(a, bytes, QString(), &error); };
+        auto post = [&](const QString& kind, const QStringList& files) {
+            a.send(MAGIC_CHAT_SEND, { {"content", seal(QStringLiteral("{\"title\":\"t\",\"body\":\"\"}"))}, {"channelId", gallery},
+                                      {"kind", "media"}, {"media", kind}, {"attachments", QJsonArray::fromStringList(files)} });
+            Frame seen;
+            if (!b.await(MAGIC_CHAT_MESSAGE, &seen)) return QString();
+            return seen.payload.value("message").toObject().value("id").toString();
+        };
+        auto edit = [&](ProtocolClient& c, const QJsonObject& request) {
+            c.send(MAGIC_MEDIA_ALBUM_EDIT, request);
+            return c.await(MAGIC_MEDIA_ALBUM_EDIT_RESPONSE, &f) && f.status == 0 ? QString() : f.payload.value("error").toString(QStringLiteral("?"));
+        };
+        auto fetches = [&](ProtocolClient& c, const QString& id) {
+            QString why;
+            return !fetchBlob(c, id, &why).isEmpty();
+        };
+        auto summary = [&]() {
+            b.send(MAGIC_MEDIA_ALBUMS, { {"channelId", gallery} });
+            return b.await(MAGIC_MEDIA_ALBUMS_RESPONSE, &f) ? f.payload.value("albums").toArray().at(0).toObject() : QJsonObject();
+        };
+
+        const QString soundFile = upload(QByteArray(800, 's')), soundCover = upload(QByteArray(200, 'c'));
+        const QString sound = post(QStringLiteral("audio"), { soundFile, soundCover });
+        const QString picture = post(QStringLiteral("picture"), { upload(QByteArray(300, 'p')) });
+        QVERIFY(!sound.isEmpty() && !picture.isEmpty());
+        QCOMPARE(edit(a, { {"op", "create"}, {"channelId", gallery}, {"name", seal(QStringLiteral("Mixes"))}, {"itemIds", QJsonArray{ sound }} }),
+                 QString());
+        const QString album = f.payload.value("albumId").toString();
+        for (ProtocolClient* c : { &owner, &a, &b }) { c->collect(300); c->forget(); }
+
+        // A picture of the channel, not in the album: its item comes with the album, to draw it from.
+        QCOMPARE(edit(a, { {"op", "cover"}, {"albumId", album}, {"itemId", picture} }), QString());
+        QJsonObject listed = summary();
+        QCOMPARE(listed.value("coverId").toString(), picture);
+        QCOMPARE(listed.value("cover").toObject().value("id").toString(), picture);
+
+        // A picture of its own: the uploader's file, the album's from then on, fetched by whoever sees the channel.
+        const QString own = upload(QByteArray(500, 'o'));
+        const QString token = seal(QStringLiteral("<img:%1:key:10:10>").arg(own));
+        QCOMPARE(edit(a, { {"op", "cover"}, {"albumId", album}, {"attachmentId", "nothex"}, {"picture", token} }), QStringLiteral("INVALID_FORMAT"));
+        QCOMPARE(edit(a, { {"op", "cover"}, {"albumId", album}, {"attachmentId", own},
+                           {"picture", QString(media::kMaxSealedAlbumCover + 1, QLatin1Char('x'))} }), QStringLiteral("INVALID_FORMAT"));
+        QCOMPARE(edit(a, { {"op", "cover"}, {"albumId", album}, {"attachmentId", soundFile}, {"picture", token} }),
+                 QStringLiteral("ATTACHMENT_INVALID"));
+        QCOMPARE(edit(a, { {"op", "cover"}, {"albumId", album}, {"attachmentId", own}, {"picture", token} }), QString());
+        listed = summary();
+        QCOMPARE(listed.value("coverPicture").toString(), token);
+        QCOMPARE(listed.value("coverId").toString(), QString());
+        QVERIFY2(fetches(b, own), "an album's own cover could not be fetched by someone who sees the channel");
+        QCOMPARE(edit(a, { {"op", "cover"}, {"albumId", album}, {"attachmentId", own}, {"picture", token} }), QStringLiteral("ATTACHMENT_INVALID"));
+
+        // Let go of, for none: its file goes.
+        QCOMPARE(edit(a, { {"op", "cover"}, {"albumId", album}, {"itemId", "0"} }), QString());
+        listed = summary();
+        QVERIFY(listed.value("coverPicture").toString().isEmpty() && listed.value("coverId").toString().isEmpty());
+        QVERIFY2(!fetches(b, own), "a cover the album let go of was still there");
+
+        // A picture of the channel as its cover, deleted: the album has none.
+        QCOMPARE(edit(a, { {"op", "cover"}, {"albumId", album}, {"itemId", picture} }), QString());
+        for (ProtocolClient* c : { &a, &b }) { c->collect(200); c->forget(); }
+        a.send(MAGIC_MSG_DELETE, { {"messageId", picture}, {"channelId", gallery} });
+        QVERIFY2(b.await(MAGIC_MEDIA_ALBUM_UPDATE, &f), "an album whose cover went was not told");
+        b.collect(300); b.forget();
+        QCOMPARE(summary().value("coverId").toString(), QString());
+
+        // Deleted with its own cover: the file goes too.
+        const QString second = upload(QByteArray(400, 'q'));
+        QCOMPARE(edit(a, { {"op", "cover"}, {"albumId", album}, {"attachmentId", second}, {"picture", token} }), QString());
+        QVERIFY(fetches(b, second));
+        QCOMPARE(edit(a, { {"op", "delete"}, {"albumId", album} }), QString());
+        QVERIFY2(!fetches(b, second), "a deleted album's cover was still there");
+        for (ProtocolClient* c : { &owner, &a, &b }) { c->collect(300); c->forget(); }
+
+        // A sound's cover, changed by its author after it went up: the new picture its file, the old one gone.
+        const QString fresh = upload(QByteArray(250, 'f'));
+        b.send(MAGIC_MSG_EDIT, { {"messageId", sound}, {"channelId", gallery}, {"content", seal("{\"title\":\"t\",\"body\":\"\"}")},
+                                 {"attachments", QJsonArray{ fresh }} });
+        QVERIFY(b.await(MAGIC_MSG_EDIT, &f));
+        QVERIFY(f.status != 0);
+        a.send(MAGIC_MSG_EDIT, { {"messageId", sound}, {"channelId", gallery}, {"content", seal("{\"title\":\"t\",\"body\":\"\"}")},
+                                 {"attachments", QJsonArray{ "nothex" }} });
+        QVERIFY(a.await(MAGIC_MSG_EDIT, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+        a.send(MAGIC_MSG_EDIT, { {"messageId", sound}, {"channelId", gallery}, {"content", seal("{\"title\":\"t\",\"body\":\"\"}")},
+                                 {"attachments", QJsonArray{ fresh }}, {"dropAttachments", QJsonArray{ soundCover }} });
+        QVERIFY2(b.await(MAGIC_MSG_EDIT_BROADCAST, &f), "a sound's new cover was refused");
+        QVERIFY2(fetches(b, fresh), "a sound's new cover could not be fetched");
+        QVERIFY2(!fetches(b, soundCover), "a sound's old cover was kept");
+        QVERIFY2(fetches(b, soundFile), "the sound itself went with its old cover");
+
+        // Only a media item's own pictures: never with a plain message.
+        a.send(MAGIC_CHAT_SEND, { {"content", seal("hello")}, {"channelId", talk} });
+        QVERIFY(b.await(MAGIC_CHAT_MESSAGE, &f));
+        const QString said = f.payload.value("message").toObject().value("id").toString();
+        a.collect(300); a.forget();
+        a.send(MAGIC_MSG_EDIT, { {"messageId", said}, {"channelId", talk}, {"content", seal("hello again")},
+                                 {"attachments", QJsonArray{ upload(QByteArray(100, 'h')) }} });
+        QVERIFY(a.await(MAGIC_MSG_EDIT, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+    }
+
     // --- MAGIC_CHAT_SEND / MAGIC_CHAT_MESSAGE / MAGIC_CHANNEL_HISTORY ---
 
     void chatMessageReachesTheOtherClient() {

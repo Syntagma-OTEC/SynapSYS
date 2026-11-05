@@ -239,15 +239,15 @@ namespace {
     };
 }
 
-MediaAlbumPickDialog::MediaAlbumPickDialog(bool named, QWidget* parent) : QDialog(parent), named_(named) {
+MediaAlbumPickDialog::MediaAlbumPickDialog(bool named, bool one, QWidget* parent) : QDialog(parent), named_(named && !one), one_(one) {
     setObjectName(QStringLiteral("mediaAlbumPickDialog"));
-    setWindowTitle(text(named ? "dialog.albumNew.title" : "dialog.albumAdd.title"));
+    setWindowTitle(text(one ? "dialog.albumCover.title" : named ? "dialog.albumNew.title" : "dialog.albumAdd.title"));
     setMinimumWidth(460);
 
     auto* root = new QVBoxLayout(this);
     root->setSpacing(8);
 
-    if (named) {
+    if (named_) {
         root->addWidget(sectionLabel(text("label.albumName"), this));
         name_ = new QLineEdit(this);
         name_->setMaxLength(media::kMaxAlbumNameChars);
@@ -256,7 +256,7 @@ MediaAlbumPickDialog::MediaAlbumPickDialog(bool named, QWidget* parent) : QDialo
         connect(name_, &QLineEdit::textChanged, this, &MediaAlbumPickDialog::refresh);
     }
 
-    root->addWidget(sectionLabel(text(named ? "label.albumPickFirst" : "label.albumPick"), this));
+    root->addWidget(sectionLabel(text(one ? "label.albumPickCover" : named_ ? "label.albumPickFirst" : "label.albumPick"), this));
 
     // A row each, as the upload dialog has them: the app's own boxes to tick.
     auto* scroll = new QScrollArea(this);
@@ -284,7 +284,7 @@ MediaAlbumPickDialog::MediaAlbumPickDialog(bool named, QWidget* parent) : QDialo
     root->addWidget(more_, 0, Qt::AlignLeft);
 
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Cancel, this);
-    ok_ = buttons->addButton(text(named ? "button.albumCreate" : "button.albumAddPicked"), QDialogButtonBox::AcceptRole);
+    ok_ = buttons->addButton(text(one ? "button.albumUseCover" : named_ ? "button.albumCreate" : "button.albumAddPicked"), QDialogButtonBox::AcceptRole);
     ok_->setDefault(true);
     root->addWidget(buttons);
 
@@ -323,7 +323,16 @@ void MediaAlbumPickDialog::addChoices(const QVector<Choice>& choices, bool more)
         line->addWidget(words, 1);
         rows_->insertWidget(rows_->count() - 1, row);
         picks_.append({ box, c.id });
-        connect(box, &QCheckBox::toggled, this, &MediaAlbumPickDialog::refresh);
+        connect(box, &QCheckBox::toggled, this, [this, box](bool on) {
+            // One for a cover: ticking it lets go of the one ticked before.
+            if (one_ && on)
+                for (const Pick& p : std::as_const(picks_))
+                    if (p.box != box && p.box->isChecked()) {
+                        const QSignalBlocker hold(p.box);
+                        p.box->setChecked(false);
+                    }
+            refresh();
+        });
     }
     loading_->setVisible(false);
     if (picks_.isEmpty()) {
@@ -350,6 +359,10 @@ void MediaAlbumPickDialog::refresh() {
     // A new album needs a name; adding needs something to add. As many as an album holds.
     const int count = int(picked().size());
     const bool fits = count <= media::kMaxAlbumItems;
+    if (one_) {
+        ok_->setEnabled(count == 1);
+        return;
+    }
     ok_->setEnabled(fits && (named_ ? !name().isEmpty() : count > 0));
     if (!named_) ok_->setText(count > 1 ? text("button.albumAddCount").arg(count) : text("button.albumAddPicked"));
 }

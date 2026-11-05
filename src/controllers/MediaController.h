@@ -129,6 +129,34 @@ namespace synapsys::controller {
         /** @brief Says how the uploads are going, beside the filters. */
         void refreshStatus();
 
+        /** @brief A picture going up to be a cover: an album's, or a sound's of this account's. */
+        struct CoverJob {
+            QString channelId;
+            QString albumId;   ///< The album it is for; empty for a sound.
+            QString itemId;    ///< The sound it is for; empty for an album.
+        };
+
+        /** @brief The open album's cover menu: one of its items, a picture of the channel, one from the device, or none. */
+        void showCoverMenu(const QPoint& at);
+
+        /** @brief The channel's pictures to pick one from, as the open album's cover. */
+        void pickCoverPicture();
+
+        /** @brief Asks for a picture on the device, and sends it up as a cover. */
+        void pickCoverFile(const CoverJob& job);
+
+        /** @brief The cover uploaded: given to its album, or to its sound. */
+        void finishCover();
+
+        /**
+         * @brief A sound of this account's given another cover, or none: its item's words again, with it.
+         * @param blob The new cover's upload, for the server to give the item; empty for none.
+         */
+        void setSoundCover(const QString& itemId, const utils::MessageMarkup::Attachment& cover, const QString& blob);
+
+        /** @return An album's cover as its summary names it: a picture uploaded for it, or its cover item's picture. */
+        utils::MessageMarkup::Attachment albumCover(const QJsonObject& summary) const;
+
         // --- Albums ---
 
         /** @brief Asks for the channel's albums. */
@@ -227,6 +255,11 @@ namespace synapsys::controller {
         QString pickerAlbum_;
         QSet<QString> pickerSkip_;
         QString pickerBefore_;
+        QString pickerFilter_ = QStringLiteral("all");   ///< "picture" while it picks a cover.
+
+        /** @brief A cover going up, and what it is for. */
+        ComposerAttachments* coverPicture_ = nullptr;
+        std::optional<CoverJob> coverJob_;
     };
 
 }

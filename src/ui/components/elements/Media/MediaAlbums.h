@@ -22,7 +22,7 @@ class QLabel;
 class QPushButton;
 class QScrollArea;
 class QVBoxLayout;
-class MediaAlbumMosaic;
+class MediaAlbumCover;
 
 /** @brief An album as its card and its page show it. */
 struct MediaAlbum {
@@ -30,7 +30,8 @@ struct MediaAlbum {
     QString name;           ///< Opened; a stand-in where it cannot be.
     QString maker;          ///< Who made it, by name.
     quint64 makerId = 0;
-    QString coverId;        ///< An item in it; empty for its first ones.
+    QString coverId;        ///< An item in it, or a picture of the channel; empty for none.
+    synapsys::utils::MessageMarkup::Attachment cover;   ///< The picture it is shown by; an empty id for its gradient.
     int count = 0;
     int pictures = 0;
     int videos = 0;
@@ -124,7 +125,7 @@ private:
     bool mayEdit_ = false;
     bool anyOthers_ = false;
 
-    MediaAlbumMosaic* mosaic_ = nullptr;
+    MediaAlbumCover* mosaic_ = nullptr;
     ElidedLabel* name_ = nullptr;
     ElidedLabel* meta_ = nullptr;
     QPushButton* playAll_ = nullptr;

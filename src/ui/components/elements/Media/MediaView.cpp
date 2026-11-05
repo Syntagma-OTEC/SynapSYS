@@ -4,6 +4,7 @@
 #include "src/theme/ThemeColors.h"
 #include "src/theme/WallpaperSurface.h"
 #include "src/ui/CurrentPageStack.h"
+#include "src/ui/components/elements/Media/CoverArt.h"
 #include "src/ui/PlainText.h"
 #include "src/ui/components/delegates/UiMessageDelegate.h"
 #include "src/ui/components/dialogs/ImageViewerDialog.h"
@@ -129,6 +130,9 @@ public:
     /** @brief The glyph shown with no picture: a picture's, or a sound's. */
     void setGlyph(const QString& icon) { glyph_ = icon; update(); }
 
+    /** @brief With no picture, its gradient instead of the glyph: a sound's own, by its file. */
+    void setGradientSeed(const QString& seed) { seed_ = seed; update(); }
+
     /** @brief A sound's stage: whether it is the one in the dock, and whether it plays, for its glyph and its mark. */
     void setSoundState(bool current, bool playing) {
         current_ = current;
@@ -162,6 +166,19 @@ protected:
                 p.drawPixmap(at, frame.pixmap);
                 drawn = true;
             }
+        }
+
+        // No picture: its gradient, as a square cover would be.
+        if (!drawn && !seed_.isEmpty()) {
+            const int side = std::min(width(), height());
+            const QRectF square((width() - side) / 2.0, (height() - side) / 2.0, side, side);
+            QPainterPath round;
+            round.addRoundedRect(square, 8, 8);
+            p.save();
+            p.setClipPath(round, Qt::IntersectClip);
+            synapsys::ui::cover::paint(p, square, seed_);
+            p.restore();
+            drawn = true;
         }
 
         const bool sound = glyph_ != kPictureIcon;
@@ -212,6 +229,7 @@ private:
     Attachment picture_;
     bool playMark_ = false;
     QString glyph_ = kPictureIcon;
+    QString seed_;
     bool current_ = false;
     bool playing_ = false;
 };
@@ -245,7 +263,7 @@ public:
         painter->fillPath(shape, themed("bg-elevated"));
         painter->setClipPath(shape);
 
-        // Its picture, filling the tile and cut to it.
+        // Its picture, filling the tile and cut to it; a sound without one, its gradient.
         bool drawn = false;
         if (!item->picture.id.isEmpty()) {
             const QSize cover = pictureSize(item->picture, tile.size(), true);
@@ -254,6 +272,10 @@ public:
                 painter->drawPixmap(QRect(tile.center() - QPoint(cover.width() / 2, cover.height() / 2), cover), frame.pixmap);
                 drawn = true;
             }
+        }
+        if (!drawn && item->kind == MediaView::Kind::Audio) {
+            synapsys::ui::cover::paint(*painter, QRectF(tile), item->sound.id);
+            drawn = true;
         }
 
         // What it is: a video's play mark always; a picture's or a link's glyph where it has no picture to show.
@@ -268,14 +290,12 @@ public:
                 painter->drawEllipse(QRectF(middle).adjusted(-9, -9, 9, 9));
             }
             painter->drawPixmap(middle.translated(1, 0), UiMessageDelegate::tintedIcon(kPlayIcon, glyph, themed(drawn ? "text-bright" : "text-faint")));
-        } else if (item->kind == MediaView::Kind::Audio && !drawn) {
-            painter->drawPixmap(middle.adjusted(-8, -8, 8, 8), UiMessageDelegate::tintedIcon(kWaveIcon, glyph + 16, themed("accent")));
         } else if (!drawn) {
             painter->drawPixmap(middle, UiMessageDelegate::tintedIcon(item->kind == MediaView::Kind::Link ? kExternalIcon : kPictureIcon,
                                                                      glyph, themed("text-faint")));
         }
 
-        // A sound with a cover: its mark in a corner, so it is not taken for a picture.
+        // A sound, on its cover or its gradient: its mark in a corner, so it is not taken for a picture.
         if (item->kind == MediaView::Kind::Audio && drawn) {
             const QRect badge(tile.left() + 6, tile.top() + 6, 20, 20);
             QColor shade = themed("bg-base");
@@ -971,6 +991,7 @@ void MediaView::showOpen() {
 
         case Kind::Audio:
             soundPicture_->setPicture(item->picture);
+            soundPicture_->setGradientSeed(item->sound.id);
             refreshSoundStage();
             stage_->setCurrentWidget(soundStage_);
             break;
