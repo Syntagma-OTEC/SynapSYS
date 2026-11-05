@@ -53,8 +53,10 @@ Used for all cryptographic primitives. Used unmodified.
 
 Copyright (c) 2017 IBM Corp.
 
-Bundled as `IBMPlexSans-Regular.ttf`, `IBMPlexSans-Bold.ttf`, `IBMPlexSansCondensed-Regular.ttf`, `IBMPlexSansCondensed-SemiBold.ttf` and `IBMPlexSansCondensed-Bold.ttf`, embedded in
-the application resources. Used unmodified and not renamed.
+Bundled as `IBMPlexSans-Regular.ttf`, `IBMPlexSans-Bold.ttf`, `IBMPlexSansCondensed-Regular.ttf`, `IBMPlexSansCondensed-SemiBold.ttf` and `IBMPlexSansCondensed-Bold.ttf`
+(version 3.0, with Cyrillic and Greek), and IBM Plex Sans Arabic, Devanagari, Hebrew and Thai, each as
+`IBMPlexSans<Script>-Regular.ttf`, `-SemiBold.ttf` and `-Bold.ttf`, embedded in the application resources.
+Used unmodified and not renamed.
 
 - Homepage: https://github.com/IBM/plex
 - License text: `licenses/OFL-IBM-Plex.txt`

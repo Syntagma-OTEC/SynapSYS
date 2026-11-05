@@ -9,6 +9,18 @@
         <file>assets/fonts/IBMPlexSansCondensed-Bold.ttf</file>
         <file>assets/fonts/IBMPlexSansCondensed-Regular.ttf</file>
         <file>assets/fonts/IBMPlexSansCondensed-SemiBold.ttf</file>
+        <file>assets/fonts/IBMPlexSansArabic-Regular.ttf</file>
+        <file>assets/fonts/IBMPlexSansArabic-SemiBold.ttf</file>
+        <file>assets/fonts/IBMPlexSansArabic-Bold.ttf</file>
+        <file>assets/fonts/IBMPlexSansDevanagari-Regular.ttf</file>
+        <file>assets/fonts/IBMPlexSansDevanagari-SemiBold.ttf</file>
+        <file>assets/fonts/IBMPlexSansDevanagari-Bold.ttf</file>
+        <file>assets/fonts/IBMPlexSansHebrew-Regular.ttf</file>
+        <file>assets/fonts/IBMPlexSansHebrew-SemiBold.ttf</file>
+        <file>assets/fonts/IBMPlexSansHebrew-Bold.ttf</file>
+        <file>assets/fonts/IBMPlexSansThai-Regular.ttf</file>
+        <file>assets/fonts/IBMPlexSansThai-SemiBold.ttf</file>
+        <file>assets/fonts/IBMPlexSansThai-Bold.ttf</file>
     </qresource>
     <qresource prefix="/math">
         <file alias="latinmodern-math.clm2">assets/math/latinmodern-math.clm2</file>
