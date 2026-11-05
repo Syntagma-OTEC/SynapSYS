@@ -2506,6 +2506,10 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
             <source>messageBox.mergeTooLarge.error</source>
             <translation>Dieser Beitrag hat zu viele Antworten zum Zusammenführen (höchstens 1.000).</translation>
         </message>
+        <message>
+            <source>messageBox.albumAudioOnly.error</source>
+            <translation>Alben enthalten nur Audio.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -8999,11 +9003,11 @@ In deiner E-Mail-App öffnen?</translation>
         </message>
         <message>
             <source>label.albumPickFirst</source>
-            <translation>Einträge für den Anfang: später können mehr dazukommen</translation>
+            <translation>Titel für den Anfang: Weitere kommen später dazu</translation>
         </message>
         <message>
             <source>label.albumPick</source>
-            <translation>Einträge zum Hinzufügen</translation>
+            <translation>Titel zum Hinzufügen</translation>
         </message>
         <message>
             <source>label.albumPickLoading</source>
@@ -9011,7 +9015,7 @@ In deiner E-Mail-App öffnen?</translation>
         </message>
         <message>
             <source>label.albumPickNone</source>
-            <translation>Nichts mehr hinzuzufügen.</translation>
+            <translation>Keine weiteren Titel zum Hinzufügen.</translation>
         </message>
         <message>
             <source>button.albumPickMore</source>
@@ -18745,11 +18749,11 @@ Erreicht unter %2</translation>
         <name>MediaAlbums</name>
         <message>
             <source>label.albumOneItem</source>
-            <translation>1 Eintrag</translation>
+            <translation>1 Titel</translation>
         </message>
         <message>
             <source>label.albumItems</source>
-            <translation>%1 Einträge</translation>
+            <translation>%1 Titel</translation>
         </message>
         <message>
             <source>label.albumOnePicture</source>
@@ -18797,7 +18801,7 @@ Erreicht unter %2</translation>
         </message>
         <message>
             <source>label.albumNewLine</source>
-            <translation>Gruppiere Einträge deiner Wahl</translation>
+            <translation>Titel deiner Wahl bündeln</translation>
         </message>
         <message>
             <source>label.albumEmpty</source>
@@ -18817,7 +18821,7 @@ Erreicht unter %2</translation>
         </message>
         <message>
             <source>button.albumAdd</source>
-            <translation>Einträge hinzufügen</translation>
+            <translation>Titel hinzufügen</translation>
         </message>
         <message>
             <source>button.albumCover</source>

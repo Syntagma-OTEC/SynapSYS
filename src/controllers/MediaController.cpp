@@ -677,8 +677,8 @@ void MediaController::showMenu(const QString& itemId, const QPoint& at) {
 
     synapsys::ui::Menu menu(page_);
 
-    // Into an album this account may change, or a new one with it.
-    if (session_->canIn(channel_.toULongLong(), model::CreateMedia)) {
+    // A sound into an album this account may change, or a new one with it: albums hold tracks only.
+    if (sealed.target() == QLatin1String("audio") && session_->canIn(channel_.toULongLong(), model::CreateMedia)) {
         QMenu* into = menu.addMenu(text("action.mediaAddToAlbum"));
         for (const MediaAlbum& a : std::as_const(albums_)) {
             if (!mayEditAlbum(a.makerId)) continue;
@@ -1004,7 +1004,7 @@ void MediaController::pickForAlbum(const QString& albumId, const QStringList& fi
 
     if (picker_) picker_->reject();
     pickerAlbum_ = albumId;
-    pickerFilter_ = QStringLiteral("all");
+    pickerFilter_ = QStringLiteral("audio");   // an album holds tracks only
     pickerBefore_.clear();
     pickerSkip_.clear();
     for (const MediaView::Item& i : std::as_const(albumItems_))

@@ -5765,16 +5765,17 @@ private slots:
         QVERIFY2(!sound.isEmpty() && !sound.startsWith('!'), qPrintable(sound));
         const QString picture = post(gallery, QStringLiteral("picture"), { upload(QByteArray(300, 'p')) });
         const QString link = post(gallery, QStringLiteral("link"), {});
-        const QString elsewhere = post(other, QStringLiteral("link"), {});
-        QVERIFY(!picture.startsWith('!') && !link.startsWith('!') && !elsewhere.startsWith('!'));
+        const QString elsewhere = post(other, QStringLiteral("audio"), { upload(QByteArray(700, 'e')) });
+        const QString second = post(gallery, QStringLiteral("audio"), { upload(QByteArray(600, 'd')) });
+        const QString third = post(gallery, QStringLiteral("audio"), { upload(QByteArray(500, 't')) });
+        QVERIFY(!picture.startsWith('!') && !link.startsWith('!') && !elsewhere.startsWith('!') && !second.startsWith('!') && !third.startsWith('!'));
 
         b.send(MAGIC_MEDIA_LIST, { {"channelId", gallery}, {"filter", "audio"}, {"ref", "picker"} });
         QVERIFY(b.await(MAGIC_MEDIA_LIST_RESPONSE, &f));
-        QCOMPARE(f.payload.value("items").toArray().size(), 1);
-        QCOMPARE(f.payload.value("items").toArray().at(0).toObject().value("id").toString(), sound);
+        QCOMPARE(f.payload.value("items").toArray().size(), 3);
         QCOMPARE(f.payload.value("ref").toString(), QStringLiteral("picker"));
 
-        // An album: a sealed name, the channel's own items only, by whoever may add items.
+        // An album: a sealed name, the channel's own sounds only, by whoever may add items.
         auto edit = [&](ProtocolClient& c, const QJsonObject& request) {
             c.send(MAGIC_MEDIA_ALBUM_EDIT, request);
             return c.await(MAGIC_MEDIA_ALBUM_EDIT_RESPONSE, &f) && f.status == 0 ? QString() : f.payload.value("error").toString(QStringLiteral("?"));
@@ -5789,8 +5790,11 @@ private slots:
         QCOMPARE(edit(a, { {"op", "create"}, {"channelId", gallery}, {"name", QString(media::kMaxSealedAlbumName + 1, QLatin1Char('n'))} }),
                  QStringLiteral("INVALID_FORMAT"));
 
+        QCOMPARE(edit(a, { {"op", "create"}, {"channelId", gallery}, {"name", name}, {"itemIds", QJsonArray{ picture, sound }} }),
+                 QStringLiteral("AUDIO_ONLY"));
+
         b.collect(200); b.forget();
-        QCOMPARE(edit(a, { {"op", "create"}, {"channelId", gallery}, {"name", name}, {"itemIds", QJsonArray{ picture, sound }} }), QString());
+        QCOMPARE(edit(a, { {"op", "create"}, {"channelId", gallery}, {"name", name}, {"itemIds", QJsonArray{ second, sound }} }), QString());
         const QString album = f.payload.value("albumId").toString();
         QVERIFY(!album.isEmpty());
         QVERIFY2(b.await(MAGIC_MEDIA_ALBUM_UPDATE, &f), "a new album was not told");
@@ -5802,20 +5806,21 @@ private slots:
         QJsonObject listed = f.payload.value("albums").toArray().at(0).toObject();
         QCOMPARE(listed.value("name").toString(), name);
         QCOMPARE(listed.value("count").toInt(), 2);
-        QCOMPARE(listed.value("counts").toObject().value("audio").toInt(), 1);
-        QCOMPARE(listed.value("counts").toObject().value("picture").toInt(), 1);
+        QCOMPARE(listed.value("counts").toObject().value("audio").toInt(), 2);
+        QCOMPARE(listed.value("counts").toObject().value("picture").toInt(), 0);
 
-        // Its maker orders it and picks its cover, from what is in it.
+        // Its maker orders it and picks its cover, from what is in it; only sounds go in.
         QCOMPARE(edit(a, { {"op", "cover"}, {"albumId", album}, {"itemId", link} }), QStringLiteral("ITEM_NOT_FOUND"));
         QCOMPARE(edit(a, { {"op", "move"}, {"albumId", album}, {"itemId", sound}, {"to", 2} }), QStringLiteral("INVALID_FORMAT"));
         QCOMPARE(edit(a, { {"op", "move"}, {"albumId", album}, {"itemId", sound}, {"to", 0} }), QString());
-        QCOMPARE(edit(a, { {"op", "add"}, {"albumId", album}, {"itemIds", QJsonArray{ link, sound }} }), QString());
-        QCOMPARE(edit(a, { {"op", "cover"}, {"albumId", album}, {"itemId", link} }), QString());
+        QCOMPARE(edit(a, { {"op", "add"}, {"albumId", album}, {"itemIds", QJsonArray{ link }} }), QStringLiteral("AUDIO_ONLY"));
+        QCOMPARE(edit(a, { {"op", "add"}, {"albumId", album}, {"itemIds", QJsonArray{ third, sound }} }), QString());
+        QCOMPARE(edit(a, { {"op", "cover"}, {"albumId", album}, {"itemId", third} }), QString());
 
         b.send(MAGIC_MEDIA_ALBUM, { {"albumId", album} });
         QVERIFY(b.await(MAGIC_MEDIA_ALBUM_RESPONSE, &f));
-        QCOMPARE(f.payload.value("album").toObject().value("items").toArray(), (QJsonArray{ sound, picture, link }));
-        QCOMPARE(f.payload.value("album").toObject().value("coverId").toString(), link);
+        QCOMPARE(f.payload.value("album").toObject().value("items").toArray(), (QJsonArray{ sound, second, third }));
+        QCOMPARE(f.payload.value("album").toObject().value("coverId").toString(), third);
         QCOMPARE(f.payload.value("items").toArray().size(), 3);
         QCOMPARE(f.payload.value("mayEdit").toBool(), false);
 
@@ -5833,12 +5838,12 @@ private slots:
 
         // A deleted item leaves it, and its cover with it.
         for (ProtocolClient* c : { &a, &b }) { c->collect(200); c->forget(); }
-        a.send(MAGIC_MSG_DELETE, { {"messageId", link}, {"channelId", gallery} });
+        a.send(MAGIC_MSG_DELETE, { {"messageId", third}, {"channelId", gallery} });
         QVERIFY2(b.await(MAGIC_MEDIA_ALBUM_UPDATE, &f), "an album that lost an item was not told");
         b.collect(300); b.forget();
         b.send(MAGIC_MEDIA_ALBUM, { {"albumId", album} });
         QVERIFY(b.await(MAGIC_MEDIA_ALBUM_RESPONSE, &f));
-        QCOMPARE(f.payload.value("album").toObject().value("items").toArray(), (QJsonArray{ sound, picture }));
+        QCOMPARE(f.payload.value("album").toObject().value("items").toArray(), (QJsonArray{ sound, second }));
         QCOMPARE(f.payload.value("album").toObject().value("coverId").toString(), QString());
         QCOMPARE(f.payload.value("mayEdit").toBool(), true);
 
@@ -5851,7 +5856,7 @@ private slots:
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("ALBUM_NOT_FOUND"));
         b.send(MAGIC_MEDIA_LIST, { {"channelId", gallery}, {"filter", "all"} });
         QVERIFY(b.await(MAGIC_MEDIA_LIST_RESPONSE, &f));
-        QCOMPARE(f.payload.value("items").toArray().size(), 2);
+        QCOMPARE(f.payload.value("items").toArray().size(), 4);
 
         QVERIFY2(changeRole(idB_, QStringLiteral("Album keepers"), false, &why), qPrintable(why));
         dropRoles(owner, { keepers });

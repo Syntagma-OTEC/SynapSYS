@@ -94,6 +94,28 @@ private slots:
         QVERIFY2(clock.elapsed() < 2000, "parsing a page of unclosed tags took too long");
     }
 
+    void tagsDeepInALargeHeadAreFound() {
+        const QUrl page(QStringLiteral("https://example.org/watch"));
+
+        // A head of a megabyte of script before its preview's tags, as some sites send.
+        const QByteArray script = "<script>" + QByteArray(1024 * 1024, 'x') + "</script>";
+        const QByteArray html = "<html><head><title>Plain</title>" + script
+                              + "<meta property=\"og:title\" content=\"Deep title\">"
+                                "<meta property=\"og:image\" content=\"https://example.org/thumb.jpg\"></head><body></body></html>";
+        QUrl image;
+        const auto preview = LinkPreviewFetcher::parse(html, page, &image);
+        QCOMPARE(preview.title, QStringLiteral("Deep title"));
+        QCOMPARE(image, QUrl(QStringLiteral("https://example.org/thumb.jpg")));
+
+        // A head of nothing but tags is read only so far, and quickly.
+        QElapsedTimer clock;
+        clock.start();
+        const QByteArray crowded = "<head>" + QByteArray("<meta name=\"x\" content=\"y\">").repeated(60000)
+                                 + "<meta property=\"og:title\" content=\"Too late\"></head>";
+        QVERIFY(LinkPreviewFetcher::parse(crowded, page, nullptr).title != QStringLiteral("Too late"));
+        QVERIFY2(clock.elapsed() < 2000, "parsing a head of many tags took too long");
+    }
+
     void localHostsAreNeverAsked() {
         for (const char* host : { "localhost", "127.0.0.1", "10.1.2.3", "172.20.0.1", "192.168.0.10", "169.254.1.1",
                                   "100.64.0.1", "0.0.0.0", "[::1]", "fe80::1", "fd00::1", "router", "nas.local",

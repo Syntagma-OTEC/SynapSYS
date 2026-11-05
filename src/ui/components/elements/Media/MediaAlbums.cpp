@@ -369,14 +369,6 @@ void MediaAlbumPage::setAlbum(const MediaAlbum& album, const QVector<MediaView::
     name_->setToolTip(synapsys::ui::plainToolTip(album.name));
     QStringList meta;
     meta << (album.count == 1 ? text("label.albumOneItem") : text("label.albumItems").arg(album.count));
-    auto counted = [&meta](int n, const char* one, const char* many) {
-        if (n == 1) meta << text(one);
-        else if (n > 1) meta << text(many).arg(n);
-    };
-    counted(album.pictures, "label.albumOnePicture", "label.albumPictures");
-    counted(album.videos, "label.albumOneVideo", "label.albumVideos");
-    counted(album.sounds, "label.albumOneSound", "label.albumSounds");
-    counted(album.links, "label.albumOneLink", "label.albumLinks");
     if (!album.maker.isEmpty()) meta << text("label.albumMadeBy").arg(album.maker);
     meta_->setFullText(meta.join(QStringLiteral(" · ")));
 

@@ -403,6 +403,7 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
         {"ALBUM_NOT_FOUND",    "messageBox.albumNotFound.error"},
         {"ALBUM_LIMIT",        "messageBox.albumLimit.error"},
         {"ALBUM_FULL",         "messageBox.albumFull.error"},
+        {"AUDIO_ONLY",         "messageBox.albumAudioOnly.error"},
         {"TOO_MANY_GROUPS",    "messageBox.tooManyGroups.error"},
         {"TOO_MANY_PAGE_ROLES","messageBox.tooManyPageRoles.error"},
         {"INVALID_GROUP_NAME", "messageBox.invalidGroupName.error"},

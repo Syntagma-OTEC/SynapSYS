@@ -228,11 +228,13 @@ void LinkPreviewFetcher::requestPage(const QUrl& url, int redirectsLeft) {
         page_.clear();
         pageCut_ = false;
 
-        // Stopped once a page has said more than its head could need.
+        // Stopped once its head has ended, or it has said more than a head could need.
         connect(reply, &QNetworkReply::readyRead, this, [this, reply] {
             if (reply != reply_ || pageCut_) return;
+            const qsizetype from = std::max<qsizetype>(0, page_.size() - 6);
             page_ += reply->read(kMaxPageBytes - page_.size());
-            if (page_.size() >= kMaxPageBytes) {
+            const bool headDone = page_.indexOf("</head", from) >= 0 || page_.indexOf("</HEAD", from) >= 0;
+            if (headDone || page_.size() >= kMaxPageBytes) {
                 pageCut_ = true;
                 reply->abort();
             }
@@ -334,7 +336,7 @@ void LinkPreviewFetcher::onImage(QNetworkReply* reply, int redirectsLeft) {
 MessageMarkup::LinkPreview LinkPreviewFetcher::parse(const QByteArray& html, const QUrl& pageUrl, QUrl* imageUrl) {
     // Read as UTF-8, which is what nearly every page is and what the tags
     // that matter are written in; a stray byte only spoils its own character.
-    // Only the start, and only the head: what is wanted is there, and a page
+    // Only the head, as far as it was read: what is wanted is there, and a page
     // that is all tags is not read to its end.
     QString page = QString::fromUtf8(html.left(kMaxParseBytes));
     if (const qsizetype headEnd = page.indexOf(QLatin1String("</head"), 0, Qt::CaseInsensitive); headEnd >= 0)
@@ -343,10 +345,23 @@ MessageMarkup::LinkPreview LinkPreviewFetcher::parse(const QByteArray& html, con
     MessageMarkup::LinkPreview p;
     QString ogTitle, ogDescription, ogSite, ogImage, twitterTitle, twitterDescription, twitterImage, description;
 
-    static const QRegularExpression metaTag(QStringLiteral("<meta\\b[^>]{0,8000}>"), QRegularExpression::CaseInsensitiveOption);
-    auto it = metaTag.globalMatch(page);
-    while (it.hasNext()) {
-        const QString tag = it.next().captured(0);
+    // Each tag once, from its opener to the next '>': one pass over the head whatever it holds,
+    // a tag longer than any real one passed over, and no more of them than a real head has.
+    constexpr qsizetype kMaxTagChars = 8000;
+    const QLatin1String opener("<meta");
+    int tags = 0;
+    for (qsizetype at = page.indexOf(opener, 0, Qt::CaseInsensitive); at >= 0 && tags < kMaxMetaTags;
+         at = page.indexOf(opener, at, Qt::CaseInsensitive)) {
+        const qsizetype after = at + opener.size();
+        const qsizetype end = page.indexOf(QLatin1Char('>'), after);
+        if (end < 0) break;
+        const bool whole = after < page.size() && !page.at(after).isLetterOrNumber() && page.at(after) != QLatin1Char('_');
+        const qsizetype from = at;
+        at = end + 1;
+        if (!whole || end - from > kMaxTagChars) continue;
+        ++tags;
+
+        const QString tag = page.mid(from, end - from + 1);
         const QString key = (attribute(tag, QStringLiteral("property")) + attribute(tag, QStringLiteral("name"))).toLower().trimmed();
         const QString content = attribute(tag, QStringLiteral("content"));
         if (content.isEmpty()) continue;

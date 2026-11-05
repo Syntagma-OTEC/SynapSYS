@@ -2506,6 +2506,10 @@ You will be shown the new codes once. Continue?</translation>
             <source>messageBox.mergeTooLarge.error</source>
             <translation>That post has too many replies to merge (at most 1,000).</translation>
         </message>
+        <message>
+            <source>messageBox.albumAudioOnly.error</source>
+            <translation>Albums hold sounds only.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -8999,11 +9003,11 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         </message>
         <message>
             <source>label.albumPickFirst</source>
-            <translation>Items to start with: more can be added later</translation>
+            <translation>Tracks to start with: more can be added later</translation>
         </message>
         <message>
             <source>label.albumPick</source>
-            <translation>Items to add</translation>
+            <translation>Tracks to add</translation>
         </message>
         <message>
             <source>label.albumPickLoading</source>
@@ -9011,7 +9015,7 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         </message>
         <message>
             <source>label.albumPickNone</source>
-            <translation>Nothing more to add.</translation>
+            <translation>No more tracks to add.</translation>
         </message>
         <message>
             <source>button.albumPickMore</source>
@@ -18745,11 +18749,11 @@ Reached at %2</translation>
         <name>MediaAlbums</name>
         <message>
             <source>label.albumOneItem</source>
-            <translation>1 item</translation>
+            <translation>1 track</translation>
         </message>
         <message>
             <source>label.albumItems</source>
-            <translation>%1 items</translation>
+            <translation>%1 tracks</translation>
         </message>
         <message>
             <source>label.albumOnePicture</source>
@@ -18797,7 +18801,7 @@ Reached at %2</translation>
         </message>
         <message>
             <source>label.albumNewLine</source>
-            <translation>Group items you choose</translation>
+            <translation>Group tracks you choose</translation>
         </message>
         <message>
             <source>label.albumEmpty</source>
@@ -18817,7 +18821,7 @@ Reached at %2</translation>
         </message>
         <message>
             <source>button.albumAdd</source>
-            <translation>Add items</translation>
+            <translation>Add tracks</translation>
         </message>
         <message>
             <source>button.albumCover</source>
