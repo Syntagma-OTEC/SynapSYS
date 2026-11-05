@@ -1,4 +1,5 @@
 #include "UiMessageDelegate.h"
+#include "src/ui/Avatars.h"
 #include "src/theme/Typography.h"
 #include "src/ui/components/elements/MemberCard/RolePill.h"
 #include "src/theme/DisplayPrefs.h"
@@ -1388,12 +1389,12 @@ void UiMessageDelegate::paintReplyStrip(QPainter* painter, const QStyleOptionVie
     constexpr int miniAvatar = 16;
     const QString author = preview.value(QStringLiteral("author")).toString();
     const QString avatarB64 = preview.value(QStringLiteral("avatar")).toString();
-    if (!avatarB64.isEmpty()) {
-        const QPixmap pm = AvatarCache::instance().get(author, avatarB64, miniAvatar);
-        if (!pm.isNull()) {
-            painter->drawPixmap(QRect(x, midY - miniAvatar / 2, miniAvatar, miniAvatar), pm);
-            noteAvatar(QRect(x, midY - miniAvatar / 2, miniAvatar, miniAvatar), avatarB64);
-        }
+    const QString authorName = preview.value(QStringLiteral("username")).toString();
+    {
+        // Their picture, or the one made for them.
+        const QRect mini(x, midY - miniAvatar / 2, miniAvatar, miniAvatar);
+        painter->drawPixmap(mini, synapsys::ui::avatar::of(authorName.isEmpty() ? author : authorName, avatarB64, miniAvatar));
+        if (!avatarB64.isEmpty()) noteAvatar(mini, avatarB64);
     }
 
     x += miniAvatar + 6;
@@ -2482,15 +2483,13 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
             }
             painter->drawText(column, Qt::AlignRight | Qt::AlignVCenter, side);
         }
-    } else if (!profileB64.isEmpty() && !compact_) {
-        // A reflex's picture under a key no member's name can be.
+    } else if (!compact_ && (!profileB64.isEmpty() || index.data(UiMessageModel::UserIdRole).toULongLong() != 0)) {
+        // Their picture, or the one made for them; a reflex's under a key no member's name can be.
         const QString reflex = index.data(UiMessageModel::ReflexRole).toString();
-        QPixmap avatar = AvatarCache::instance().get(reflex.isEmpty() ? username : QStringLiteral("reflex:") + reflex,
-                                                     profileB64, avatarSize);
-        if (!avatar.isNull()) {
-            painter->drawPixmap(QRect(avatarX, avatarY, avatarSize, avatarSize), avatar);
-            noteAvatar(QRect(avatarX, avatarY, avatarSize, avatarSize), profileB64);
-        }
+        const QRect picture(avatarX, avatarY, avatarSize, avatarSize);
+        painter->drawPixmap(picture, synapsys::ui::avatar::of(username, profileB64, avatarSize, false,
+                                                              reflex.isEmpty() ? QString() : QStringLiteral("reflex:") + reflex));
+        if (!profileB64.isEmpty()) noteAvatar(picture, profileB64);
     }
 
     if (!replyStrip.isNull() && index.data(UiMessageModel::InvocationRole).isValid())
@@ -3655,13 +3654,9 @@ void UiMessageDelegate::paintPost(QPainter* painter, const QStyleOptionViewItem&
     const QString username = index.data(UiMessageModel::UsernameRole).toString();
     const QString shownName = index.data(UiMessageModel::ShownNameRole).toString();
     const QString picture = index.data(UiMessageModel::ProfilePictureRole).toString();
-    if (!picture.isEmpty()) {
-        const QPixmap avatar = AvatarCache::instance().get(username, picture, POST_AVATAR);
-        if (!avatar.isNull()) {
-            painter->drawPixmap(g.avatar, avatar);
-            noteAvatar(g.avatar, picture);
-        }
-    }
+    // Their picture, or the one made for them.
+    painter->drawPixmap(g.avatar, synapsys::ui::avatar::of(username, picture, POST_AVATAR));
+    if (!picture.isEmpty()) noteAvatar(g.avatar, picture);
 
     QFont bold = option.font;
     bold.setBold(true);

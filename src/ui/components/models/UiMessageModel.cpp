@@ -335,14 +335,6 @@ bool UiMessageModel::isFromDeletedAccount(const Message& msg) const {
     return msg.username().isEmpty();
 }
 
-const QString& UiMessageModel::deletedAccountAvatar() {
-    static const QString avatar = [] {
-        QFile f(QStringLiteral(":/style/assets/user.png"));
-        return f.open(QIODevice::ReadOnly) ? QString::fromLatin1(f.readAll().toBase64()) : QString();
-    }();
-    return avatar;
-}
-
 QString UiMessageModel::usernameFor(const Message& msg) const {
     // A reflex goes by the name it posts under, which can never pass for a member's.
     if (isReflexPost(msg)) return msg.personaName().isEmpty() ? tr("label.unnamedReflex") : msg.personaName();
@@ -696,7 +688,9 @@ QVariantMap UiMessageModel::replyPreviewFor(const QString& ref, const QString& r
         excerpt.made = true;
     }
     preview["excerpt"] = excerpt.text;
-    preview["avatar"]  = isFromDeletedAccount(*parent) ? deletedAccountAvatar() : profilePictureCache.value(usernameFor(*parent));
+    // No picture for a deleted account: the one made for its name stands for it, as for anyone without one.
+    preview["avatar"]  = isFromDeletedAccount(*parent) ? QString() : profilePictureCache.value(usernameFor(*parent));
+    preview["username"] = usernameFor(*parent);
 
     // Moved apart, by a bulk move of either one: say where the parent is now.
     if (!parent->channelId().isEmpty() && !replyChannelId.isEmpty() && parent->channelId() != replyChannelId) {
@@ -913,7 +907,7 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
             const QString own = msg.personaPicture().isEmpty() ? QString() : synapsys::utils::AvatarStore::instance().get(msg.personaPicture());
             return own.isEmpty() ? reflexAvatar() : own;
         }
-        return isFromDeletedAccount(msg) ? deletedAccountAvatar() : profilePictureCache.value(usernameFor(msg), QString());
+        return isFromDeletedAccount(msg) ? QString() : profilePictureCache.value(usernameFor(msg), QString());
 
     case MessageIdRole:  return msg.id();
     case EditedRole:     return msg.edited();

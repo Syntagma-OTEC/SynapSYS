@@ -29,10 +29,10 @@ class EventPeople;
 class EventPanel : public SidePanel {
     Q_OBJECT
 public:
-    /** @brief Someone going, as a circle: their picture, or their initial on their colour. */
+    /** @brief Someone going: their name, and their picture or the one made for them. */
     struct Person {
         QString name;
-        QColor  colour;
+        QString username;   ///< Whose picture, or whose made one, stands for them.
         QString picture;   ///< Base64; empty for the initial.
     };
 

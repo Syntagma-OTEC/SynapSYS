@@ -169,7 +169,7 @@ synapsys_add_test(tst_pages
         ${CMAKE_SOURCE_DIR}/src/ui/components/elements/Sidebar/PresenceMenu.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/AvatarStore.cpp
         ${CMAKE_SOURCE_DIR}/src/ui/components/models/AdminUserModel.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/models/AdminUserModel.h
-        ${CMAKE_SOURCE_DIR}/src/utils/AvatarCache.cpp ${CMAKE_SOURCE_DIR}/src/utils/AvatarCache.h
+        ${CMAKE_SOURCE_DIR}/src/utils/AvatarCache.cpp ${CMAKE_SOURCE_DIR}/src/ui/Avatars.cpp ${CMAKE_SOURCE_DIR}/src/utils/AvatarCache.h
         ${CMAKE_SOURCE_DIR}/src/utils/PictureMovie.cpp ${CMAKE_SOURCE_DIR}/src/utils/PictureMovie.h
         ${CMAKE_SOURCE_DIR}/src/utils/ImagePrep.cpp
         ${CMAKE_SOURCE_DIR}/src/ui/Transitions.cpp

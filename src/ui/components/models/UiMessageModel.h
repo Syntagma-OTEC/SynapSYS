@@ -772,9 +772,6 @@ private:
      */
     bool isFromDeletedAccount(const Message& msg) const;
 
-    /** @brief The default picture, base64, shown for a deleted account. */
-    static const QString& deletedAccountAvatar();
-
     /** @return Whether a reflex posted it: the author no account has, and a reflex named. */
     static bool isReflexPost(const Message& msg);
 

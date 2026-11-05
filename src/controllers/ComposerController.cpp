@@ -1,4 +1,5 @@
 #include "ComposerController.h"
+#include "src/ui/Avatars.h"
 #include "src/model/Card.h"
 #include "src/utils/ExpressionCatalog.h"
 #include "ComposerAttachments.h"
@@ -24,7 +25,6 @@
 #include "src/ui/components/models/UsersTreeModel.h"
 #include "src/model/Message.h"
 #include "src/utils/MessageMarkup.h"
-#include "src/utils/AvatarCache.h"
 #include <QStandardItemModel>
 #include "ui_chatPage.h"
 
@@ -220,7 +220,8 @@ void ComposerController::connectSignals() {
         const quint64 id = mentionIndex().idByName.value(name.toLower());
         const QModelIndex row = id ? uiController_->getUsersTreeModel()->indexOfUser(id) : QModelIndex();
         const QString avatar = row.isValid() ? row.data(UsersTreeModel::AvatarBase64Role).toString() : QString();
-        return avatar.isEmpty() ? QPixmap() : AvatarCache::instance().get(name, avatar, 20);
+        const QString username = row.isValid() ? row.data(UsersTreeModel::UsernameRole).toString() : name;
+        return synapsys::ui::avatar::of(username, avatar, 20);
     });
 
     // A member is offered under the name they are shown by, as well as their username.

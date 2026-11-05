@@ -126,7 +126,8 @@ void CardController::connectSignals() {
             const QString name = names->nameForUserId(userId);
 
             // Pictures are found by username: a display name is anyone's to choose.
-            rows.append({ name, names->avatarForName(names->usernameForUserId(userId)),
+            const QString username = names->usernameForUserId(userId);
+            rows.append({ name, username, names->avatarForName(username),
                           DateTimeFormat::instance().messageTimestamp(at.toLocalTime()), opened });
         }
 

@@ -290,6 +290,7 @@ namespace synapsys::network {
          * @param clearBanner true to remove the banner.
          * @param customStatus The new custom status, or nothing to leave it; empty clears it.
          * @param displayName The new display name, or nothing to leave it; empty clears it.
+         * @param clearAvatar true to remove the picture: one made of the initial stands for it.
          */
         void sendUpdateProfile(
             const QString& userId,
@@ -302,7 +303,8 @@ namespace synapsys::network {
             const QString& bannerBase64 = {},
             bool clearBanner = false,
             const std::optional<QString>& customStatus = std::nullopt,
-            const std::optional<QString>& displayName = std::nullopt);
+            const std::optional<QString>& displayName = std::nullopt,
+            bool clearAvatar = false);
 
         /**
          * @brief Whether the socket is open.

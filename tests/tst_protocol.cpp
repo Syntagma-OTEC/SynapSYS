@@ -1683,8 +1683,14 @@ private slots:
         Frame session;
         QVERIFY(login(client, userA_, passA_, &session));
 
+        // Nobody is given a picture but the owner, whose crown is made with the account.
+        QVERIFY(session.payload.value("user").toObject().value("avatarHash").toString().isEmpty());
+        client.collect(200); client.forget();
+
+        ProtocolClient owner;
+        QVERIFY(loginOwner(owner, &session));
         const QString hash = session.payload.value("user").toObject().value("avatarHash").toString();
-        if (hash.isEmpty()) QSKIP("this server has no default avatar, so there is no hash to fetch");
+        QVERIFY2(!hash.isEmpty(), "the owner was not given the crown");
 
         client.send(MAGIC_AVATAR_REQUEST, { {"hashes", QJsonArray{ hash }} });
 
@@ -1700,6 +1706,31 @@ private slots:
         QCOMPARE(QString::fromLatin1(
                      QCryptographicHash::hash(image.toUtf8(), QCryptographicHash::Sha256).toHex()),
                  hash);
+    }
+
+    void aPictureRemovedLeavesNone() {
+        REQUIRE_SERVER();
+
+        ProtocolClient a;
+        Frame updated;
+        QVERIFY(login(a, userA_, passA_, &updated));
+        a.collect(200); a.forget();
+
+        // A picture of their own, a one-pixel PNG, then none: the client makes one of the initial.
+        const QString png = QStringLiteral(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==");
+
+        a.send(MAGIC_UPDATE, { {"avatar", png} });
+        QVERIFY(a.await(MAGIC_UPDATE_RESPONSE, &updated));
+        QCOMPARE(updated.status, quint8(0));
+        QVERIFY(!updated.payload.value("user").toObject().value("avatarHash").toString().isEmpty());
+        a.collect(200); a.forget();
+
+        a.send(MAGIC_UPDATE, { {"clearAvatar", true} });
+        QVERIFY(a.await(MAGIC_UPDATE_RESPONSE, &updated));
+        QCOMPARE(updated.status, quint8(0));
+        QVERIFY(updated.payload.value("user").toObject().value("avatarHash").toString().isEmpty());
+        QVERIFY(updated.payload.value("user").toObject().value("profilePicture").toString().isEmpty());
     }
 
     void unknownAvatarHashesAreSimplyAbsent() {

@@ -1377,6 +1377,10 @@ You will be shown the new codes once. Continue?</translation>
             <source>label.tabVoice</source>
             <translation>Voice and video</translation>
         </message>
+        <message>
+            <source>label.removePictureButton</source>
+            <translation>Remove</translation>
+        </message>
     </context>
     <context>
         <name>EmojiPicker</name>

@@ -67,10 +67,6 @@ namespace {
         return QLocale().toString(QDateTime::fromMSecsSinceEpoch(ms).date(), QStringLiteral("d MMM"));
     }
 
-    /** @return The colour an assignee's initial sits on: one of the list colours, never grey, the same for them always. */
-    QColor personColour(quint64 userId) {
-        return QColor(lists::colourOf(1 + int(userId % (lists::kColours - 1))));
-    }
 }
 
 ListController::ListController(ChatPage* page, UiController* uiController, MessageController* messageController,
@@ -481,7 +477,7 @@ void ListController::refreshView() {
         c.voted = i.voted;
         if (i.assignee != 0) {
             c.assignee = nameOf(i.assignee);
-            c.assigneeColour = personColour(i.assignee);
+            c.assigneeUsername = uiController_->getMessageModel()->usernameForUserId(i.assignee);
         }
         const QDate due = QDate::fromString(i.due, Qt::ISODate);
         c.due = due.isValid() ? locale.toString(due, QStringLiteral("d MMM")) : QString();

@@ -87,10 +87,6 @@ namespace {
         return zone.isValid() ? zone : QTimeZone::systemTimeZone();
     }
 
-    /** @return The colour someone's initial sits on: one of the list colours, never grey, the same for them always. */
-    QColor personColour(quint64 userId) {
-        return QColor(lists::colourOf(1 + int(userId % (lists::kColours - 1))));
-    }
 
     /** @return "17 – 23 October 2026", "28 September – 4 October 2026", "28 December 2026 – 3 January 2027". */
     QString rangeText(const QDate& first, const QDate& last) {
@@ -468,7 +464,8 @@ void CalendarController::handleFrame(quint32 magic, const QJsonObject& obj) {
                 const char* key = status == QLatin1String("going") ? "label.calendarSaidGoing"
                                 : status == QLatin1String("maybe") ? "label.calendarSaidMaybe" : "label.calendarSaidCant";
                 // Pictures are found by username: a display name is anyone's to choose.
-                rows.append({ name, names->avatarForName(names->usernameForUserId(userId)),
+                const QString username = names->usernameForUserId(userId);
+                rows.append({ name, username, names->avatarForName(username),
                               text(key) + QStringLiteral(" · ") + DateTimeFormat::instance().messageTimestamp(at.toLocalTime()), opened });
             }
 
@@ -721,7 +718,8 @@ void CalendarController::refreshPanel() {
         if (d.people.size() == kPeopleShown) break;
         const quint64 userId = id.toULongLong();
         const QString name = nameOf(userId);
-        d.people.append({ name, personColour(userId), names->avatarForName(names->usernameForUserId(userId)) });
+        const QString username = names->usernameForUserId(userId);
+        d.people.append({ name, username, names->avatarForName(username) });
     }
     d.moreGoing = std::max(0, open_.counts[0] - int(d.people.size()));
 

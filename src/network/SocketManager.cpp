@@ -1808,7 +1808,7 @@ void SocketManager::sendUpdateProfile(
     const QString& currentHash, const QString& newHash,
     const QString& email, const QString& base64Image,
     const std::optional<QString>& bio, const QString& bannerBase64, bool clearBanner,
-    const std::optional<QString>& customStatus, const std::optional<QString>& displayName)
+    const std::optional<QString>& customStatus, const std::optional<QString>& displayName, bool clearAvatar)
 {
     if (!isConnected()) return;
 
@@ -1832,6 +1832,7 @@ void SocketManager::sendUpdateProfile(
     if (displayName) obj["displayName"] = *displayName;
     if (!bannerBase64.isEmpty()) obj["banner"] = bannerBase64;
     if (clearBanner) obj["clearBanner"] = true;
+    if (clearAvatar) obj["clearAvatar"] = true;
     sendSecureRequest(MAGIC_UPDATE, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 

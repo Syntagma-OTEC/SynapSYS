@@ -1,8 +1,8 @@
 #include "CardDialogs.h"
+#include "src/ui/Avatars.h"
 #include "src/theme/Typography.h"
 
 #include "src/ui/PlainText.h"
-#include "src/theme/ThemeColors.h"
 #include "src/utils/AvatarCache.h"
 
 #include <QButtonGroup>
@@ -755,28 +755,6 @@ QJsonArray FormFillDialog::answers() const {
 namespace {
     constexpr int kAvatar = 22;
 
-    /** @brief Someone's initial in a circle: the picture of whoever has none, or until theirs is ready. */
-    QPixmap initialAvatar(const QString& name, qreal ratio) {
-        QPixmap pm(QSize(kAvatar, kAvatar) * ratio);
-        pm.setDevicePixelRatio(ratio);
-        pm.fill(Qt::transparent);
-
-        QPainter p(&pm);
-        p.setRenderHint(QPainter::Antialiasing, true);
-
-        const auto& colors = synapsys::theme::ThemeColors::instance();
-        p.setPen(Qt::NoPen);
-        p.setBrush(colors.color(QStringLiteral("hover-surface")));
-        p.drawEllipse(QRectF(0, 0, kAvatar, kAvatar));
-
-        QFont f = p.font();
-        f = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, f);
-        f.setBold(true);
-        p.setFont(f);
-        p.setPen(colors.color(QStringLiteral("text-bright")));
-        p.drawText(QRectF(0, 0, kAvatar, kAvatar), Qt::AlignCenter, name.left(1).toUpper());
-        return pm;
-    }
 }
 
 FormAnswersDialog::FormAnswersDialog(const c::FormText& words, const c::FormSpec& spec, QWidget* parent)
@@ -875,10 +853,9 @@ QWidget* FormAnswersDialog::cardFor(const Response& r) {
     auto* picture = new QLabel(card);
     picture->setFixedSize(kAvatar, kAvatar);
 
-    const qreal ratio = devicePixelRatioF();
-    auto paintPicture = [picture, r, ratio] {
-        const QPixmap pm = r.avatar.isEmpty() ? QPixmap() : AvatarCache::instance().get(r.name, r.avatar, kAvatar);
-        picture->setPixmap(pm.isNull() ? initialAvatar(r.name, ratio) : pm);
+    // Their picture, or the one made for them.
+    auto paintPicture = [picture, r] {
+        picture->setPixmap(synapsys::ui::avatar::of(r.username.isEmpty() ? r.name : r.username, r.avatar, kAvatar, false, r.name));
     };
 
     paintPicture();

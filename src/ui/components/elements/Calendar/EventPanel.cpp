@@ -1,4 +1,5 @@
 #include "EventPanel.h"
+#include "src/ui/Avatars.h"
 #include "src/theme/Typography.h"
 
 #include "src/theme/WallpaperSurface.h"
@@ -67,8 +68,6 @@ protected:
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing, true);
 
-        QFont initial = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, font());
-        initial.setWeight(QFont::DemiBold);
         const QFont name = synapsys::theme::textFont(synapsys::theme::Text::Body, font());
         const QColor ink = synapsys::theme::textColor(synapsys::theme::Text::Body);
 
@@ -76,19 +75,9 @@ protected:
             const EventPanel::Person& person = people_[i];
             const QRect circle(0, i * kRow + (kRow - kSize) / 2, kSize, kSize);
 
-            // Their picture, still; their initial on their color otherwise.
-            const QPixmap picture = person.picture.isEmpty() ? QPixmap()
-                                  : AvatarCache::instance().get(person.name, person.picture, kSize, true);
-            if (!picture.isNull()) {
-                p.drawPixmap(circle, picture);
-            } else {
-                p.setPen(Qt::NoPen);
-                p.setBrush(person.colour);
-                p.drawEllipse(circle);
-                p.setFont(initial);
-                p.setPen(Qt::white);
-                p.drawText(circle, Qt::AlignCenter, person.name.left(1).toUpper());
-            }
+            // Their picture, still, or the one made for them.
+            p.drawPixmap(circle, synapsys::ui::avatar::of(person.username.isEmpty() ? person.name : person.username,
+                                                          person.picture, kSize, true));
 
             const QRect line(kSize + 10, i * kRow, std::max(0, width() - kSize - 10), kRow);
             p.setFont(name);

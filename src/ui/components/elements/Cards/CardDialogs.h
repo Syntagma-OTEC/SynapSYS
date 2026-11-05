@@ -193,7 +193,8 @@ class FormAnswersDialog : public QDialog {
 public:
     /** @brief One member's response, written answers already opened. */
     struct Response {
-        QString    name;     ///< Who answered.
+        QString    name;     ///< Who answered, as shown.
+        QString    username; ///< Whose picture, or whose made one, stands for them.
         QString    avatar;   ///< Their picture as base64; empty for none.
         QString    at;       ///< When, as shown.
         QJsonArray answers;

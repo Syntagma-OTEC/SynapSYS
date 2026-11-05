@@ -54,7 +54,7 @@ public:
         int votes = 0;
         bool voted = false;
         QString assignee;       ///< Their name; empty for nobody.
-        QColor assigneeColour;
+        QString assigneeUsername;   ///< Whose picture, or whose made one, stands for the assignee.
         QString due;            ///< As shown, short; empty for none.
         QString dueSort;        ///< yyyy-MM-dd, for sorting.
         int checksDone = 0;

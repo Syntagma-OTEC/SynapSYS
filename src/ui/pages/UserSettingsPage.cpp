@@ -1,4 +1,5 @@
 #include "UserSettingsPage.h"
+#include "src/ui/Avatars.h"
 #include "src/ui/pages/NotificationsSection.h"
 #include "src/ui/pages/VoiceSection.h"
 #include "src/ui/pages/PrivacySection.h"
@@ -309,6 +310,7 @@ void UserSettingsPage::retranslate() {
 
     changeBannerButton_->setText(tr("label.changeBannerButton"));
     removeBannerButton_->setText(tr("label.removeBannerButton"));
+    removePictureButton_->setText(tr("label.removePictureButton"));
     bioEdit_->setPlaceholderText(tr("placeholder.bio"));
     bioCounter_->setText(tr("label.bioCounter").arg(bioEdit_->toPlainText().size()).arg(User::kBioMaxLength));
     statusLabel_->setText(tr("label.customStatus"));
@@ -447,6 +449,18 @@ void UserSettingsPage::addMemberCardRows() {
     ui->bannerButtonsLayout->addWidget(changeBannerButton_);
     ui->bannerButtonsLayout->addWidget(removeBannerButton_);
     ui->bannerButtonsLayout->addStretch(1);
+
+    // The picture goes as the banner does: the one made of the initial stands for it, here and everywhere.
+    removePictureButton_ = new QPushButton(tr("label.removePictureButton"), this);
+    removePictureButton_->setProperty("class", "destructive");
+    connect(removePictureButton_, &QPushButton::clicked, this, [this] {
+        profilePicture = QPixmap();
+        avatarGif_.clear();
+        avatarCleared_ = true;
+        avatarChanged_ = false;
+        updateProfilePicturePreview();
+        refreshProfileDirty();
+    });
 
     connect(changeBannerButton_, &QPushButton::clicked, this, &UserSettingsPage::onChangeBannerClicked);
     connect(removeBannerButton_, &QPushButton::clicked, this, [this] {
@@ -601,6 +615,7 @@ void UserSettingsPage::setPicture(bool banner, const QPixmap& still, const QByte
         profilePicture = still;
         avatarGif_ = gif;
         avatarChanged_ = true;
+        avatarCleared_ = false;
         updateProfilePicturePreview();
     }
 
@@ -908,6 +923,7 @@ void UserSettingsPage::onUpdateSucceeded() {
         }
 
         avatarChanged_ = false;
+        avatarCleared_ = false;
         bannerChanged_ = false;
         bannerCleared_ = false;
         takeProfileBaseline();
@@ -947,8 +963,19 @@ void UserSettingsPage::onChangePictureButtonClicked() {
 }
 
 void UserSettingsPage::updateProfilePicturePreview() {
+    // Removed: the card drops back to the one made of the initial, not to the old picture.
+    if (preview_ && avatarCleared_) {
+        MemberCardView::Info info = preview_->info();
+        info.avatarBase64.clear();
+        preview_->setInfo(info);
+    }
+
     if (preview_) preview_->setAvatarOverride(profilePicture, avatarGif_);
-    if (avatarThumb_) avatarThumb_->setPixmap(thumbnail(profilePicture, avatarThumb_->size(), kThumbHeight / 2.0));
+    if (avatarThumb_)
+        avatarThumb_->setPixmap(profilePicture.isNull()
+            ? synapsys::ui::avatar::initials(currentUser.username(), kThumbHeight, avatarThumb_->devicePixelRatioF())
+            : thumbnail(profilePicture, avatarThumb_->size(), kThumbHeight / 2.0));
+    if (removePictureButton_) removePictureButton_->setEnabled(!profilePicture.isNull());
 }
 
 QString UserSettingsPage::pixmapToBase64(const QPixmap& pixmap) const {
@@ -1034,7 +1061,8 @@ void UserSettingsPage::onSaveProfileButtonClicked() {
         bannerBase64,
         bannerCleared_,
         statusChange,
-        displayNameChange
+        displayNameChange,
+        avatarCleared_
     );
 }
 
@@ -1215,7 +1243,7 @@ void UserSettingsPage::addFormCards() {
         return line;
     };
     picturesCard_->addField(ui->labelProfilePic,
-                            pictureLine(avatarThumb_, QSize(kThumbHeight, kThumbHeight), { ui->changePicButton }));
+                            pictureLine(avatarThumb_, QSize(kThumbHeight, kThumbHeight), { ui->changePicButton, removePictureButton_ }));
     picturesCard_->addField(ui->labelBanner,
                             pictureLine(bannerThumb_, QSize(kBannerThumbWidth, kThumbHeight),
                                         { changeBannerButton_, removeBannerButton_ }));
@@ -1338,7 +1366,7 @@ void UserSettingsPage::takeProfileBaseline() {
 void UserSettingsPage::refreshProfileDirty() {
     if (!profileBar_) return;
 
-    const bool dirty = avatarChanged_ || bannerChanged_ || bannerCleared_
+    const bool dirty = avatarChanged_ || avatarCleared_ || bannerChanged_ || bannerCleared_
         || displayNameEdit_->text() != profileBaseline_.displayName
         || ui->usernameLineEdit->text() != profileBaseline_.username
         || statusEdit_->text() != profileBaseline_.status
@@ -1370,6 +1398,7 @@ void UserSettingsPage::discardProfile() {
     banner_ = profileBaseline_.banner;
     bannerGif_ = profileBaseline_.bannerGif;
     avatarChanged_ = false;
+    avatarCleared_ = false;
     bannerChanged_ = false;
     bannerCleared_ = false;
 

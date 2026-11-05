@@ -1,4 +1,5 @@
 #include "ListView.h"
+#include "src/ui/Avatars.h"
 #include "src/theme/Typography.h"
 
 #include "src/theme/ThemeColors.h"
@@ -54,13 +55,6 @@ namespace {
         painter->setBrush(colour);
         painter->drawPath(mark);
         painter->restore();
-    }
-
-    QFont scaled(const QFont& base, qreal factor) {
-        QFont f = base;
-        if (base.pixelSize() > 0) f.setPixelSize(std::max(1, int(std::lround(base.pixelSize() * factor))));
-        else f.setPointSizeF(std::max<qreal>(1, base.pointSizeF() * factor));
-        return f;
     }
 
     /** @brief Draws the cards of one column, each as the board has them. */
@@ -147,22 +141,9 @@ namespace {
             if (!c.assignee.isEmpty()) {
                 const QRect dot(right - kAvatar + 1, rowTop, kAvatar, kAvatar);
 
-                // Their picture, still: an animated one shows its first frame and never plays here.
-                const QString source = pictures_->value(c.assignee);
-                const QPixmap picture = source.isEmpty() ? QPixmap() : AvatarCache::instance().get(c.assignee, source, kAvatar, true);
-                if (!picture.isNull()) {
-                    painter->drawPixmap(dot, picture);
-                } else {
-                    painter->setPen(Qt::NoPen);
-                    painter->setBrush(c.assigneeColour);
-                    painter->drawEllipse(QRectF(dot));
-                    QFont initial = scaled(option.font, 0.78);
-                    initial.setWeight(QFont::DemiBold);
-                    painter->setFont(initial);
-                    painter->setPen(Qt::white);
-                    painter->drawText(dot, Qt::AlignCenter, c.assignee.left(1).toUpper());
-                    painter->setFont(small);
-                }
+                // Their picture, still, or the one made for them: an animated one shows its first frame and never plays here.
+                const QString username = c.assigneeUsername.isEmpty() ? c.assignee : c.assigneeUsername;
+                painter->drawPixmap(dot, synapsys::ui::avatar::of(username, pictures_->value(c.assignee), kAvatar, true, c.assignee));
                 right = dot.left() - 8;
             }
 
