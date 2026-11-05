@@ -1,4 +1,5 @@
 #include "DynQTextEdit.h"
+#include "src/ui/BoldSafe.h"
 #include "src/ui/components/elements/CommandPopup/CommandPopup.h"
 #include <QVBoxLayout>
 #include <QHBoxLayout>
@@ -207,7 +208,7 @@ DynQTextEdit::DynQTextEdit(QWidget* parent)
     previewBar_->hide();
     connect(previewClose_, &QToolButton::clicked, this, &DynQTextEdit::linkPreviewDismissed);
 
-    replyMentionToggle = new QToolButton(this);
+    replyMentionToggle = new synapsys::ui::BoldSafe<QToolButton>(this);
     replyMentionToggle->setObjectName("replyMentionToggle");
     replyMentionToggle->setCheckable(true);
     replyMentionToggle->setChecked(true);

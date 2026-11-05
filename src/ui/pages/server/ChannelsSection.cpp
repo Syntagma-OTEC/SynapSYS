@@ -1,4 +1,5 @@
 #include "ChannelsSection.h"
+#include "src/ui/BoldSafe.h"
 #include "src/theme/Typography.h"
 #include "src/ui/Icons.h"
 #include "ui_channelsSection.h"
@@ -264,9 +265,10 @@ void ChannelsSection::buildEditor() {
     tabRow->setContentsMargins(3, 3, 3, 3);
     tabRow->setSpacing(2);
 
-    tabOverview_ = new QPushButton(tr("tab.overview"), tabs_);
-    tabPermissions_ = new QPushButton(tr("tab.permissions"), tabs_);
-    tabVoice_ = new QPushButton(tr("tab.voice"), tabs_);
+    // Each as wide as its words are semibold, which they are once picked.
+    tabOverview_ = new synapsys::ui::BoldSafe<QPushButton>(tr("tab.overview"), tabs_);
+    tabPermissions_ = new synapsys::ui::BoldSafe<QPushButton>(tr("tab.permissions"), tabs_);
+    tabVoice_ = new synapsys::ui::BoldSafe<QPushButton>(tr("tab.voice"), tabs_);
     auto* tabs = new QButtonGroup(this);
     for (QPushButton* tab : { tabOverview_, tabPermissions_, tabVoice_ }) {
         tab->setObjectName(QStringLiteral("channelItemTab"));

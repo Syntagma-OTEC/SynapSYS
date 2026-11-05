@@ -1,4 +1,5 @@
 #include "SidePanel.h"
+#include "src/ui/BoldSafe.h"
 
 #include "src/theme/WallpaperSurface.h"
 #include "src/ui/Icons.h"
@@ -156,7 +157,7 @@ int SidePanel::addTab(const QString& name) {
     pages_->addWidget(scroll);
 
     const int index = static_cast<int>(parts_.size());
-    auto* tab = new QPushButton(name, tabBar_);
+    auto* tab = new synapsys::ui::BoldSafe<QPushButton>(name, tabBar_);
     tab->setObjectName(QStringLiteral("sidePanelTab"));
     tab->setCheckable(true);
     tab->setCursor(Qt::PointingHandCursor);

@@ -1,4 +1,5 @@
 #include "SidebarSwitch.h"
+#include "src/ui/BoldSafe.h"
 #include "src/theme/WallpaperSurface.h"
 #include "src/ui/components/views/UnreadBadge.h"
 
@@ -12,9 +13,9 @@ namespace {
      * @class TabButton
      * @brief A tab that can carry the red count pill at its end.
      */
-    class TabButton : public QPushButton {
+    class TabButton : public synapsys::ui::BoldSafe<QPushButton> {
     public:
-        explicit TabButton(QWidget* parent) : QPushButton(parent) {
+        explicit TabButton(QWidget* parent) : synapsys::ui::BoldSafe<QPushButton>(parent) {
             setProperty("class", "sidebarTab");
             setCheckable(true);
             setFocusPolicy(Qt::NoFocus);

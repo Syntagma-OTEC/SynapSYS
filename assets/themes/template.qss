@@ -1177,7 +1177,7 @@ QToolButton#replyMentionToggle {
 }
 
 QToolButton#replyMentionToggle:checked {
-    font-weight: bold;
+    font-weight: 600;
 }
 
 QToolButton#bannerClose:hover,

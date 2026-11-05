@@ -1,4 +1,5 @@
 #include "ChannelBar.h"
+#include "src/ui/BoldSafe.h"
 #include "src/theme/Typography.h"
 
 #include "src/theme/ThemeColors.h"
@@ -431,7 +432,7 @@ void ChannelBar::setTabs(const QStringList& names, int current, const QStringLis
         }
 
         for (int i = 0; i < names.size(); ++i) {
-            auto* tab = new QPushButton(names[i], tabs_);
+            auto* tab = new synapsys::ui::BoldSafe<QPushButton>(names[i], tabs_);
             tab->setObjectName(QStringLiteral("channelBarTab"));
             if (i < icons.size()) {
                 tab->setText(QString());

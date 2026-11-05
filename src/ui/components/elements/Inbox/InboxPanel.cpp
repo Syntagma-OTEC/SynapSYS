@@ -5,6 +5,7 @@
  */
 
 #include "InboxPanel.h"
+#include "src/ui/BoldSafe.h"
 #include "src/theme/Typography.h"
 #include "SavedPanel.h"
 
@@ -226,7 +227,7 @@ InboxPanel::InboxPanel(QWidget* parent) : QWidget(parent) {
     tabs_ = new QButtonGroup(this);
     tabs_->setExclusive(true);
     for (Tab t : { Tab::Mentions, Tab::Saved }) {
-        auto* tab = new QPushButton(tabBar);
+        auto* tab = new synapsys::ui::BoldSafe<QPushButton>(tabBar);
         tab->setObjectName(QStringLiteral("inboxTab"));
         tab->setCheckable(true);
         tab->setCursor(Qt::PointingHandCursor);

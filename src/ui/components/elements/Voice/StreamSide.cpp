@@ -1,4 +1,5 @@
 #include "StreamSide.h"
+#include "src/ui/BoldSafe.h"
 #include "src/theme/Typography.h"
 
 #include "VoicePainting.h"
@@ -193,7 +194,7 @@ StreamSide::StreamSide(QWidget* parent) : QWidget(parent) {
     row->setSpacing(3);
     auto* group = new QButtonGroup(this);
     for (QPushButton** b : { &peopleTab_, &chatTab_ }) {
-        *b = new QPushButton(tabs);
+        *b = new synapsys::ui::BoldSafe<QPushButton>(tabs);
         (*b)->setProperty("class", "sidebarTab");
         (*b)->setCheckable(true);
         (*b)->setFocusPolicy(Qt::NoFocus);

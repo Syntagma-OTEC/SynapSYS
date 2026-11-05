@@ -1,4 +1,5 @@
 #include "ReflexesSection.h"
+#include "src/ui/BoldSafe.h"
 
 #include "NewReflexDialog.h"
 #include "src/controllers/ReflexController.h"
@@ -155,7 +156,7 @@ ReflexesSection::ReflexesSection(QStandardItemModel* channels, synapsys::session
     auto* tabRow = new QHBoxLayout;
     tabRow->setSpacing(18);
     for (int i = 0; i < 3; ++i) {
-        auto* b = new QPushButton(browse_);
+        auto* b = new synapsys::ui::BoldSafe<QPushButton>(browse_);
         b->setObjectName(QStringLiteral("reflexTab"));
         b->setCheckable(true);
         b->setAutoExclusive(true);

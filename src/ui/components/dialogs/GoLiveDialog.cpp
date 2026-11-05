@@ -1,4 +1,5 @@
 #include "GoLiveDialog.h"
+#include "src/ui/BoldSafe.h"
 #include "src/theme/Typography.h"
 
 #include "src/theme/DisplayPrefs.h"
@@ -241,7 +242,7 @@ GoLiveDialog::GoLiveDialog(const QString& channelName, int videoCap, int liveNow
     tabs_ = new QButtonGroup(this);
     const QString tabNames[] = { tr("label.goLiveScreens"), tr("label.goLiveWindows"), tr("label.goLiveCamera") };
     for (int i = 0; i < 3; ++i) {
-        auto* b = new QPushButton(tabNames[i], this);
+        auto* b = new synapsys::ui::BoldSafe<QPushButton>(tabNames[i], this);
         b->setCheckable(true);
         b->setProperty("class", "sidebarTab");
         tabs_->addButton(b, i);

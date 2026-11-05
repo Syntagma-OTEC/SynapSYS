@@ -1,4 +1,5 @@
 #include "MediaView.h"
+#include "src/ui/BoldSafe.h"
 #include "src/theme/Typography.h"
 #include "src/theme/DisplayPrefs.h"
 
@@ -626,7 +627,7 @@ MediaView::MediaView(SoundQueue* sounds, QWidget* parent) : QWidget(parent), sou
     filters_->setExclusive(true);
     const char* names[] = { "tab.mediaAll", "tab.mediaPictures", "tab.mediaVideos", "tab.mediaSounds", "tab.mediaLinks", "tab.mediaAlbums" };
     for (int i = 0; i < 6; ++i) {
-        auto* tab = new QPushButton(text(names[i]), tabs);
+        auto* tab = new synapsys::ui::BoldSafe<QPushButton>(text(names[i]), tabs);
         tab->setObjectName(QStringLiteral("channelBarTab"));
         tab->setCheckable(true);
         tab->setCursor(Qt::PointingHandCursor);
