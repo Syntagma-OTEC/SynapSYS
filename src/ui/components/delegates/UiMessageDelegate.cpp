@@ -91,7 +91,7 @@ static const int FORUM_TAG_H    = 20;  // a forum post's tags, and SOLVED, over 
 static const int FORUM_REPLIES  = 34;  // the line under its opening post that says how many replies
 static const int kVoteColumn    = 52;  // an answer's votes, between its card's edge and its message
 static const int kAnswerGap     = 6;   // above and below an answer, its card within it
-static const int kAnswerSide    = 6;   // an answer's card, in from the list's sides
+static const int kAnswerSide    = 16;  // an answer's card, in from the list's sides: where the post's head ends too
 static const int kForumMenu     = 30;  // the menu button in a forum post's head
 static const int POST_FOLD      = 280; // a post's body, shown up to here until opened
 static const int POST_FOLD_SLACK = 48; // folded only when that much more would be hidden
@@ -290,7 +290,8 @@ QRect UiMessageDelegate::authorNameRect(const QRect& body, const QModelIndex& in
 }
 
 QRect UiMessageDelegate::barAnchor(const QRect& r, const QModelIndex& index) const {
-    // A post's, inside its card's top corner; anything else's, on the row's.
+    // A post's, inside its card's top corner; an answer's, on its card's top line, as a message's is on its row; anything else's, on the row's.
+    if (isAnswer(index)) return r.adjusted(0, -(kAnswerGap - kAnswerGap / 2), 0, 0);
     if (!isPostCard(index)) return r;
     return postCard(r).adjusted(0, 6, -6, 0);
 }
@@ -2428,7 +2429,8 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
 
     // The theme's own hover surface under the row being pointed at, so the
     // hover actions do not float over nothing; as see-through as the panels.
-    if (index == hoveredIndex_ && !bulkModeActive_) {
+    // An answer's card takes it, edge to edge, itself.
+    if (index == hoveredIndex_ && !bulkModeActive_ && !isAnswer(index)) {
         const QColor wash = synapsys::theme::ThemeColors::instance().surface(QStringLiteral("hover-surface"));
         painter->setRenderHint(QPainter::Antialiasing, true);
         painter->setPen(Qt::NoPen);
@@ -3330,10 +3332,10 @@ bool UiMessageDelegate::isAnswer(const QModelIndex& index) const {
 QStyleOptionViewItem UiMessageDelegate::answerOption(const QStyleOptionViewItem& row, const QModelIndex& index) const {
     if (!isAnswer(index)) return row;
 
-    // Beside its votes, inside its card; the right edge stays, where the row's actions are.
+    // Beside its votes, inside its card, its actions with it.
     QStyleOptionViewItem inside = row;
     inside.rect = QRect(row.rect.left() + kAnswerSide + kVoteColumn, row.rect.top() + kAnswerGap,
-                        std::max(0, row.rect.width() - kAnswerSide - kVoteColumn), std::max(0, row.rect.height() - 2 * kAnswerGap));
+                        std::max(0, row.rect.width() - 2 * kAnswerSide - kVoteColumn - 4), std::max(0, row.rect.height() - 2 * kAnswerGap));
     return inside;
 }
 
@@ -3370,7 +3372,15 @@ void UiMessageDelegate::paintAnswerCard(QPainter* painter, const QRect& row, con
     painter->setPen(QPen(accepted ? green : colors.color(QStringLiteral("border")), accepted ? 2 : 1));
     painter->setBrush(fill);
     const qreal half = accepted ? 1.0 : 0.5;
-    painter->drawRoundedRect(QRectF(card).adjusted(half, half, -half, -half), 10, 10);
+    const QRectF edge = QRectF(card).adjusted(half, half, -half, -half);
+    painter->drawRoundedRect(edge, 10, 10);
+
+    // Pointed at: the theme's hover surface, inside the line.
+    if (index == hoveredIndex_ && !bulkModeActive_) {
+        painter->setPen(Qt::NoPen);
+        painter->setBrush(colors.surface(QStringLiteral("hover-surface")));
+        painter->drawRoundedRect(edge.adjusted(half, half, -half, -half), 10 - half, 10 - half);
+    }
 
     // Its votes: the button, lit when this account's is among them, and how many there are.
     const int votes = index.data(UiMessageModel::AnswerVotesRole).toInt();
@@ -3397,8 +3407,9 @@ void UiMessageDelegate::paintAnswerCard(QPainter* painter, const QRect& row, con
     count.setPixelSize(synapsys::theme::DisplayPrefs::textPx(14));
     painter->setFont(count);
     painter->setPen(colors.color(QStringLiteral("text-bright")));
-    painter->drawText(QRect(card.left(), button.bottom() + 3, kVoteColumn, QFontMetrics(count).height()), Qt::AlignHCenter | Qt::AlignTop,
-                      QString::number(votes));
+    // Under the button, on its middle.
+    painter->drawText(QRectF(button.left(), button.bottom() + 4, button.width(), QFontMetrics(count).height()),
+                      Qt::AlignHCenter | Qt::AlignTop, QString::number(votes));
     painter->restore();
 }
 
