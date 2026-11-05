@@ -236,6 +236,12 @@ void ThreadController::connectSignals() {
         // A forum post is read from its question down; a conversation from its newest.
         if (forum_) panel_->view()->scrollToTop();
         else panel_->view()->scrollToBottom();
+
+        // A question's answers, all of them, before they are put in order.
+        if (answering()) {
+            ordered_ = false;
+            continueAnswers();
+        }
         continueJump();
     });
     connect(messageController_, &MessageController::olderMessagesReceived, this,
@@ -247,6 +253,7 @@ void ThreadController::connectSignals() {
         model_->prependMessages(forDisplay(messages));
         startReached_ = !hasMore;
         showLead();
+        if (answering() && !ordered_) continueAnswers();
         continueJump();
     });
     connect(messageController_, &MessageController::channelMessageArrived, this, [this](const synapsys::model::Message& m) {
@@ -256,6 +263,12 @@ void ThreadController::connectSignals() {
         QScrollBar* bar = panel_->view()->verticalScrollBar();
         const bool atEnd = bar->value() >= bar->maximum() - 4;
         model_->addMessage(messageController_->decryptForDisplay(m));
+
+        // A new answer, newest first: at the top of them, where the reader is left.
+        if (answering() && ordered_ && order_ == AnswerOrder::Newest) {
+            orderAnswers(true);
+            return;
+        }
 
         // Written here, or read at its end: the newest stays in view.
         if (atEnd || m.userId() == static_cast<quint64>(session_->user().userId())) panel_->view()->scrollToBottom();
@@ -600,6 +613,10 @@ void ThreadController::open(const QString& threadId) {
     page_->setThreadInMiddle(forum_);
     panel_->view()->setTopAligned(forum_);
     delegate_->setForumThread(forum_);
+    ordered_ = false;
+    model_->setAnswers(answering());
+    delegate_->setForumAnswers(answering());
+    showAnswerOrder();
     const quint64 solution = forum_ ? synapsys::model::forum::PostState::fromJson(lead_.card()).solutionId : 0;
     delegate_->setForumSolution(solution != 0 ? QString::number(solution) : QString());
 
@@ -633,12 +650,97 @@ void ThreadController::updateForumPost(const synapsys::model::Message& post) {
     if (!forumOpen() || threadOfPost(post) != QString::number(open_)) return;
 
     const bool first = lead_.id().isEmpty();
+    const quint64 before = synapsys::model::forum::PostState::fromJson(lead_.card()).solutionId;
     lead_ = post;
     const auto state = synapsys::model::forum::PostState::fromJson(post.card());
     delegate_->setForumSolution(state.solutionId != 0 ? QString::number(state.solutionId) : QString());
     if (first) showLead();
     else model_->setForumState(post.id(), post.card());
+
+    // Another answer accepted: it goes first.
+    if (answering() && ordered_ && (first || before != state.solutionId)) orderAnswers(true);
+
+    // Locked or unlocked: whether a reply may be written.
+    applyPermissions();
     panel_->view()->viewport()->update();
+}
+
+void ThreadController::setForumAnswers(bool on) {
+    if (on == answers_) return;
+    answers_ = on;
+
+    const bool here = forumOpen();
+    model_->setAnswers(here && answers_);
+    delegate_->setForumAnswers(here && answers_);
+    showAnswerOrder();
+
+    // The post open, again from its start, in the order it goes now.
+    if (here) {
+        ordered_ = false;
+        hasOlder_ = false;
+        requestHistory(false);
+    }
+}
+
+void ThreadController::setAnswerOrder(AnswerOrder order) {
+    if (order == order_) return;
+    order_ = order;
+    showAnswerOrder();
+    if (answering() && ordered_) orderAnswers(false);
+}
+
+void ThreadController::setAnswerVotes(const QString& replyId, int votes, std::optional<bool> voted) {
+    if (!answering()) return;
+    model_->setAnswerVotes(replyId, votes, voted);
+}
+
+void ThreadController::showAnswerOrder() {
+    delegate_->setAnswerOrderText(!answering() ? QString()
+                                  : order_ == AnswerOrder::Votes ? text("label.answersByVotes") : text("label.answersNewest"));
+    panel_->view()->viewport()->update();
+}
+
+void ThreadController::continueAnswers() {
+    if (!answering() || ordered_) return;
+
+    // Every page of them, up to as many as are put in order; the rest are not shown.
+    if (hasOlder_ && model_->rowCount() < synapsys::model::forum::kMaxOrderedAnswers) {
+        requestHistory(true);
+        return;
+    }
+    orderAnswers(false);
+}
+
+void ThreadController::orderAnswers(bool keepScroll) {
+    using synapsys::model::Message;
+    const QString solution = [this] {
+        const quint64 id = synapsys::model::forum::PostState::fromJson(lead_.card()).solutionId;
+        return id != 0 ? QString::number(id) : QString();
+    }();
+
+    // The question, the accepted answer, then the rest.
+    QList<Message> head, rest;
+    for (const Message& m : model_->messages()) {
+        if (m.id() == lead_.id()) head.prepend(m);
+        else if (!solution.isEmpty() && m.id() == solution) head.append(m);
+        else rest.append(m);
+    }
+    auto votes = [](const Message& m) { return m.kind().isEmpty() ? m.answer().value(QStringLiteral("votes")).toInt() : -1; };
+    auto older = [](const Message& a, const Message& b) { return a.id().toULongLong() < b.id().toULongLong(); };
+    if (order_ == AnswerOrder::Votes)
+        std::stable_sort(rest.begin(), rest.end(), [&](const Message& a, const Message& b) {
+            const int va = votes(a), vb = votes(b);
+            return va != vb ? va > vb : older(a, b);
+        });
+    else
+        std::stable_sort(rest.begin(), rest.end(), [&](const Message& a, const Message& b) { return older(b, a); });
+
+    QScrollBar* bar = panel_->view()->verticalScrollBar();
+    const int at = bar->value();
+    model_->setMessages(head + rest);
+    ordered_ = true;
+    if (keepScroll) bar->setValue(at);
+    else panel_->view()->scrollToTop();
 }
 
 void ThreadController::showLead() {
@@ -700,9 +802,14 @@ void ThreadController::applyPermissions() {
         return;
     }
 
-    const bool write = session_->canIn(channel, model::SendMessages);
+    // A forum post locked, or closed as a duplicate: no new replies, but from whoever manages its posts.
+    const bool locked = forum_ && synapsys::model::forum::PostState::fromJson(lead_.card()).locked
+                     && !session_->canIn(channel, model::ManageForumPosts);
+    const bool write = session_->canIn(channel, model::SendMessages) && !locked;
     panel_->input()->setEnabled(write);
-    if (!write && session_->mustAgreeToRules())
+    if (locked)
+        panel_->input()->setPlaceholderText(text("placeholder.postLocked"));
+    else if (!write && session_->mustAgreeToRules())
         panel_->input()->setPlaceholderText(QCoreApplication::translate("AppController", "placeholder.rulesFirst.text")
             .arg(uiController_->getMessageModel()->nameForChannelId(session_->rules().channel)));
     else
@@ -726,12 +833,13 @@ void ThreadController::requestHistory(bool older) {
 
     QJsonObject req{ {"channelId", QString::number(open_)} };
     if (older) {
-        if (!hasOlder_ || loadingOlder_) return;
+        // Answers in order are all there are to show.
+        if (!hasOlder_ || loadingOlder_ || (answering() && ordered_)) return;
         const QString oldest = model_->oldestMessageId();
         if (oldest.isEmpty()) return;
         loadingOlder_ = true;
         req["before"] = oldest;
-        req["limit"] = 50;
+        req["limit"] = answering() ? 100 : 50;
     }
 
     socketManager_->sendSecureRequest(MAGIC_CHANNEL_HISTORY, QJsonDocument(req).toJson(QJsonDocument::Compact));

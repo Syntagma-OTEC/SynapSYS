@@ -725,6 +725,14 @@ QString AuditLogSection::summary(const QJsonObject& entry) {
     if (action == QLatin1String("message.forum_solve"))
         return tr(d["solved"].toBool() ? "audit.message.forum_solve.on" : "audit.message.forum_solve.off").arg(actor, target(entry));
 
+    // A forum post locked or unlocked, closed as a duplicate or reopened, merged into another.
+    if (action == QLatin1String("message.forum_lock"))
+        return tr(d["locked"].toBool() ? "audit.message.forum_lock.on" : "audit.message.forum_lock.off").arg(actor, target(entry));
+    if (action == QLatin1String("message.forum_duplicate"))
+        return tr(d["duplicate"].toBool() ? "audit.message.forum_duplicate.on" : "audit.message.forum_duplicate.off").arg(actor, target(entry));
+    if (action == QLatin1String("message.forum_merge"))
+        return tr("audit.message.forum_merge").arg(actor, target(entry), QString::number(d["count"].toInt()));
+
     static const QStringList known = {
         "member.register", "member.kick", "member.ban", "member.unban", "member.delete", "member.self_delete",
         "member.recover",
@@ -801,6 +809,7 @@ QStringList AuditLogSection::detailLines(const QJsonObject& entry) {
         else if (!type.isEmpty() && type != QLatin1String("text")) lines << tr("audit.detail.channelType").arg(clean(type));
     } else if (action == QLatin1String("channel.forum")) {
         lines << tr("audit.detail.forumTags").arg(d["tags"].toInt());
+        if (d.contains(QStringLiteral("qa"))) lines << (d["qa"].toBool() ? tr("audit.detail.forumQaOn") : tr("audit.detail.forumQaOff"));
     } else if (action == QLatin1String("channel.list")) {
         lines << tr("audit.detail.listShape").arg(d["columns"].toInt()).arg(d["labels"].toInt());
     } else if (action == QLatin1String("message.page_delete")) {

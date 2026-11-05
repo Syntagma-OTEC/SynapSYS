@@ -89,6 +89,10 @@ static const int THREAD_CHIP_W   = 360;
 static const int THREAD_CHIP_GAP = 6;  // above it
 static const int FORUM_TAG_H    = 20;  // a forum post's tags, and SOLVED, over its title
 static const int FORUM_REPLIES  = 34;  // the line under its opening post that says how many replies
+static const int kVoteColumn    = 52;  // an answer's votes, between its card's edge and its message
+static const int kAnswerGap     = 6;   // above and below an answer, its card within it
+static const int kAnswerSide    = 6;   // an answer's card, in from the list's sides
+static const int kForumMenu     = 30;  // the menu button in a forum post's head
 static const int POST_FOLD      = 280; // a post's body, shown up to here until opened
 static const int POST_FOLD_SLACK = 48; // folded only when that much more would be hidden
 static const int POST_MARGIN_X  = 16;  // a post's card, in from the list's sides
@@ -315,12 +319,12 @@ QRect UiMessageDelegate::hoverBarRect(const QRect& row, const QModelIndex& index
 
     QStyleOptionViewItem option;
     option.rect = row;
-    return actionBarRect(bodyOption(option, index).rect, index);
+    return actionBarRect(bodyOption(answerOption(option, index), index).rect, index);
 }
 
 void UiMessageDelegate::paintHoverBar(QPainter* painter, const QStyleOptionViewItem& row, const QModelIndex& index) const {
     if (hoverBarRect(row.rect, index).isEmpty()) return;
-    paintActionBar(painter, bodyOption(row, index), index);
+    paintActionBar(painter, bodyOption(answerOption(row, index), index), index);
 }
 
 QPixmap UiMessageDelegate::tintedIcon(const QString& path, int size, const QColor& colour) {
@@ -684,7 +688,7 @@ int UiMessageDelegate::compactLead(const QModelIndex& index, const QFont& font) 
     if (isForumSolution(index)) {
         QFont mark = smallFontFor(font);
         mark.setBold(true);
-        lead += QFontMetrics(mark).horizontalAdvance(tr("label.markedSolution")) + gap;
+        lead += QFontMetrics(mark).horizontalAdvance(forumAnswers_ ? tr("label.acceptedAnswer") : tr("label.markedSolution")) + gap;
     }
     return lead;
 }
@@ -1131,8 +1135,25 @@ namespace {
 }
 
 bool UiMessageDelegate::helpEvent(QHelpEvent* event, QAbstractItemView* view,
-                                  const QStyleOptionViewItem& rowOption, const QModelIndex& index)
+                                  const QStyleOptionViewItem& row, const QModelIndex& index)
 {
+    // An answer's vote button says what it does; one's own, that it is.
+    if (event->type() == QEvent::ToolTip && isAnswer(index)) {
+        const QRect card = answerCardRect(row.rect, index);
+        const QRect column(card.left(), card.top(), kVoteColumn, card.height());
+        if (column.contains(event->pos())) {
+            const bool own = voteButtonRect(row.rect, index).isNull();
+            const QString words = own ? tr("tooltip.ownAnswer")
+                                : index.data(UiMessageModel::AnswerVotedRole).toBool() ? tr("tooltip.unvoteAnswer") : tr("tooltip.voteAnswer");
+            QToolTip::showText(event->globalPos(), words, view);
+            return true;
+        }
+    }
+    if (event->type() == QEvent::ToolTip && forumMenuRect(row.rect, index).contains(event->pos())) {
+        QToolTip::showText(event->globalPos(), tr("tooltip.moderatePost"), view);
+        return true;
+    }
+    const QStyleOptionViewItem rowOption = answerOption(row, index);
     const QStyleOptionViewItem option = bodyOption(rowOption, index);
     const int blocked = blockedState(index);
     if (blocked == static_cast<int>(UiMessageModel::Blocked::Gone) || blocked == static_cast<int>(UiMessageModel::Blocked::Folded))
@@ -1791,7 +1812,9 @@ QVector<UiMessageDelegate::FileCard> UiMessageDelegate::fileCardsOnScreen(const 
 
 QRect UiMessageDelegate::inlineVideoRect(const QRect& itemRect, const QModelIndex& index) const {
     if (inlineMessage_.isEmpty() || index.data(UiMessageModel::MessageIdRole).toString() != inlineMessage_) return {};
-    const QVector<FileCard> cards = fileCardsOnScreen(itemRect, index);
+    QStyleOptionViewItem row;
+    row.rect = itemRect;
+    const QVector<FileCard> cards = fileCardsOnScreen(answerOption(row, index).rect, index);
     return inlineFile_ >= 0 && inlineFile_ < cards.size() ? cards[inlineFile_].player : QRect();
 }
 
@@ -2166,9 +2189,13 @@ void UiMessageDelegate::paintPreviewCard(QPainter* painter, const QStyleOptionVi
 
 // --- Paint ---
 
-void UiMessageDelegate::paint(QPainter* painter, const QStyleOptionViewItem& option,
+void UiMessageDelegate::paint(QPainter* painter, const QStyleOptionViewItem& row,
                                const QModelIndex& index) const
 {
+    // An answer: its card, and its votes beside where the message goes.
+    if (isAnswer(index) && (exposed_.isEmpty() || exposed_.intersects(row.rect))) paintAnswerCard(painter, row.rect, index, row.font);
+    const QStyleOptionViewItem option = answerOption(row, index);
+
     // With reduce motion on, only the message under the pointer moves.
     const synapsys::theme::DisplayPrefs::Play play(index == hoveredIndex_);
 
@@ -2386,8 +2413,8 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
         painter->setRenderHint(QPainter::Antialiasing, false);
     }
 
-    // The reply that solved a forum post, marked out from the rest.
-    if (isForumSolution(index)) {
+    // The reply that solved a forum post, marked out from the rest; an accepted answer's card says so itself.
+    if (isForumSolution(index) && !isAnswer(index)) {
         QColor green = synapsys::theme::ThemeColors::instance().color(QStringLiteral("status-online"));
         QColor fill = green;
         fill.setAlpha(26);
@@ -2541,7 +2568,7 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
             mark.setBold(true);
             painter->setFont(mark);
             painter->setPen(synapsys::theme::ThemeColors::instance().color(QStringLiteral("status-online")));
-            painter->drawText(afterX, headerBaselineY, tr("label.markedSolution"));
+            painter->drawText(afterX, headerBaselineY, forumAnswers_ ? tr("label.acceptedAnswer") : tr("label.markedSolution"));
         }
 
         // Only this user sees it, and it goes when they say so.
@@ -3114,6 +3141,21 @@ namespace {
 
     /** @brief A forum's side of the content, as message rows are inset. */
     constexpr int kForumInset = 16;
+
+    QFont answerOrderFont(const QFont& font) {
+        QFont f = font;
+        f.setPointSizeF(std::max(7.0, font.pointSizeF() - 1.0));
+        return f;
+    }
+
+    /** @return Where the line under a question says how its answers are ordered, and the arrow after it. */
+    QRect answerOrderBox(const QRect& band, const QFont& small, const QString& words) {
+        const QFontMetrics fm(small);
+        constexpr int kChevron = 12;
+        const QRect r = band.adjusted(kForumInset, 0, -kForumInset, 0);
+        const int width = fm.horizontalAdvance(words) + kChevron + 4;
+        return QRect(r.right() - width + 1, r.center().y() - fm.height() / 2, width, fm.height());
+    }
 }
 
 bool UiMessageDelegate::isForumOpening(const QModelIndex& index) const {
@@ -3131,7 +3173,8 @@ int UiMessageDelegate::forumHeadHeight(const QModelIndex& index, const QFont& fo
     if (!isForumOpening(index)) return 0;
 
     const QJsonObject state = index.data(UiMessageModel::ForumStateRole).toJsonObject();
-    const bool chips = !state["tags"].toArray().isEmpty() || state.contains(QStringLiteral("solutionId"));
+    const bool chips = !state["tags"].toArray().isEmpty() || state.contains(QStringLiteral("solutionId")) || state["locked"].toBool()
+                    || state.contains(QStringLiteral("duplicateOf")) || forumMenu_;
     const int across = std::max(80, width - 2 * kForumInset);
     const QString title = index.data(UiMessageModel::PostTitleRole).toString();
     const int titleHeight = title.isEmpty() ? 0
@@ -3154,7 +3197,9 @@ void UiMessageDelegate::paintForumHead(QPainter* painter, const QRect& band, con
     const QFontMetrics tm(tagFont);
     const QJsonArray tags = state["tags"].toArray();
     const bool solved = state.contains(QStringLiteral("solutionId"));
-    if (!tags.isEmpty() || solved) {
+    const bool duplicate = state.contains(QStringLiteral("duplicateOf"));
+    const bool locked = state["locked"].toBool() && !duplicate;
+    if (!tags.isEmpty() || solved || locked || duplicate || forumMenu_) {
         int x = left;
         painter->setFont(tagFont);
         for (const QJsonValue& v : tags) {
@@ -3170,20 +3215,34 @@ void UiMessageDelegate::paintForumHead(QPainter* painter, const QRect& band, con
             x = chip.right() + 7;
         }
 
-        if (solved) {
-            QFont badgeFont = tagFont;
-            badgeFont.setBold(true);
-            const QString words = tr("label.forumSolved");
-            const QRect badge(x, y, QFontMetrics(badgeFont).horizontalAdvance(words) + 14, FORUM_TAG_H);
-            QColor green = colors.color(QStringLiteral("status-online"));
-            QColor fill = green;
+        // How it stands: solved or answered, locked, a duplicate.
+        QFont badgeFont = tagFont;
+        badgeFont.setBold(true);
+        auto badge = [&](const QString& words, const QColor& tone) {
+            const QRect box(x, y, QFontMetrics(badgeFont).horizontalAdvance(words) + 14, FORUM_TAG_H);
+            QColor fill = tone;
             fill.setAlpha(40);
             painter->setPen(Qt::NoPen);
             painter->setBrush(fill);
-            painter->drawRoundedRect(badge, 4, 4);
+            painter->drawRoundedRect(box, 4, 4);
             painter->setFont(badgeFont);
-            painter->setPen(green);
-            painter->drawText(badge, Qt::AlignCenter, words);
+            painter->setPen(tone);
+            painter->drawText(box, Qt::AlignCenter, words);
+            x = box.right() + 7;
+        };
+        if (solved) badge(forumAnswers_ ? tr("label.forumAnswered") : tr("label.forumSolved"), colors.color(QStringLiteral("status-online")));
+        if (locked) badge(tr("label.forumLocked"), colors.color(QStringLiteral("text-muted")));
+        if (duplicate) badge(tr("label.forumDuplicate"), colors.color(QStringLiteral("status-idle")));
+
+        // What may be done to it, behind a button at the end of the row.
+        if (forumMenu_) {
+            const QRect button(band.right() - kForumInset - kForumMenu + 1, y + FORUM_TAG_H / 2 - kForumMenu / 2, kForumMenu, kForumMenu);
+            painter->setPen(Qt::NoPen);
+            painter->setBrush(colors.surface(QStringLiteral("bg-elevated")));
+            painter->drawRoundedRect(button, 8, 8);
+            const qreal ratio = painter->device() ? painter->device()->devicePixelRatioF() : 1.0;
+            painter->drawPixmap(button.center() - QPoint(8, 8) + QPoint(1, 1),
+                                synapsys::ui::iconPixmap(u"more", 16, colors.color(QStringLiteral("text-primary")), ratio));
         }
 
         y += FORUM_TAG_H + 8;
@@ -3207,6 +3266,38 @@ int UiMessageDelegate::bandsBelowHeight(const QModelIndex& index) const {
 
 void UiMessageDelegate::paintRepliesBand(QPainter* painter, const QRect& band, const QModelIndex& index, const QFont& font) const {
     const int replies = index.data(UiMessageModel::ForumStateRole).toJsonObject()["replies"].toInt();
+
+    // A question's answers: how many on the left, in what order on the right.
+    if (forumAnswers_) {
+        const auto& colors = synapsys::theme::ThemeColors::instance();
+        QFont head = font;
+        head.setBold(true);
+        head.setPointSizeF(std::max(7.0, font.pointSizeF() - 2.0));
+        head.setCapitalization(QFont::AllUppercase);
+        head.setLetterSpacing(QFont::AbsoluteSpacing, 0.6);
+        const QString count = replies == 0 ? tr("label.forumNoAnswers")
+                            : replies == 1 ? tr("label.forumOneAnswer") : tr("label.forumAnswers").arg(replies);
+        const QRect r = band.adjusted(kForumInset, 0, -kForumInset, 0);
+
+        painter->save();
+        painter->setFont(head);
+        painter->setPen(colors.color(QStringLiteral("text-muted")));
+        painter->drawText(r, Qt::AlignLeft | Qt::AlignVCenter, count);
+
+        const QFont small = answerOrderFont(font);
+        const QRect at = answerOrderBox(band, small, answerOrder_);
+        const int chevron = 12;
+        const int words = at.width() - chevron - 4;
+        painter->setFont(small);
+        painter->setPen(colors.color(QStringLiteral("text-muted")));
+        painter->drawText(QRect(at.left(), at.top(), words, at.height()), Qt::AlignLeft | Qt::AlignVCenter, answerOrder_);
+        const qreal ratio = painter->device() ? painter->device()->devicePixelRatioF() : 1.0;
+        painter->drawPixmap(QPoint(at.right() - chevron + 1, at.center().y() - chevron / 2),
+                            synapsys::ui::iconPixmap(u"chevron-down", chevron, colors.color(QStringLiteral("text-muted")), ratio));
+        painter->restore();
+        return;
+    }
+
     const QString words = replies == 0 ? tr("label.forumNoReplies")
                         : replies == 1 ? tr("label.forumOneReply") : tr("label.forumReplies").arg(replies);
 
@@ -3227,6 +3318,101 @@ void UiMessageDelegate::paintRepliesBand(QPainter* painter, const QRect& band, c
     painter->setPen(colors.color(QStringLiteral("text-muted")));
     painter->drawText(r, Qt::AlignCenter, words);
     painter->restore();
+}
+
+// --- Answers of a question and answer post ---
+
+bool UiMessageDelegate::isAnswer(const QModelIndex& index) const {
+    return forumMode_ && forumAnswers_ && index.isValid() && index.data(UiMessageModel::AnswerVotesRole).toInt() >= 0
+        && !index.data(UiMessageModel::DividerRole).toBool() && blockedState(index) == static_cast<int>(UiMessageModel::Blocked::None);
+}
+
+QStyleOptionViewItem UiMessageDelegate::answerOption(const QStyleOptionViewItem& row, const QModelIndex& index) const {
+    if (!isAnswer(index)) return row;
+
+    // Beside its votes, inside its card; the right edge stays, where the row's actions are.
+    QStyleOptionViewItem inside = row;
+    inside.rect = QRect(row.rect.left() + kAnswerSide + kVoteColumn, row.rect.top() + kAnswerGap,
+                        std::max(0, row.rect.width() - kAnswerSide - kVoteColumn), std::max(0, row.rect.height() - 2 * kAnswerGap));
+    return inside;
+}
+
+QRect UiMessageDelegate::answerCardRect(const QRect& row, const QModelIndex& index) const {
+    if (!isAnswer(index)) return {};
+    const int top = row.top() + bandsAboveHeight(index) + kAnswerGap / 2;
+    const int bottom = row.bottom() - bandsBelowHeight(index) - kAnswerGap / 2;
+    return QRect(row.left() + kAnswerSide, top, std::max(0, row.width() - 2 * kAnswerSide), std::max(0, bottom - top + 1));
+}
+
+QRect UiMessageDelegate::voteButtonRect(const QRect& row, const QModelIndex& index) const {
+    const QRect card = answerCardRect(row, index);
+    if (card.isNull()) return {};
+
+    // Not on one's own.
+    const auto* model = qobject_cast<const UiMessageModel*>(index.model());
+    if (model && index.data(UiMessageModel::UserIdRole).toULongLong() == model->ownUserId()) return {};
+    return QRect(card.left() + (kVoteColumn - 32) / 2, card.top() + 10, 32, 28);
+}
+
+void UiMessageDelegate::paintAnswerCard(QPainter* painter, const QRect& row, const QModelIndex& index, const QFont& font) const {
+    const auto& colors = synapsys::theme::ThemeColors::instance();
+    const QRect card = answerCardRect(row, index);
+    if (card.isNull()) return;
+
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing, true);
+
+    // The card; the accepted answer's green, and lined in it.
+    const bool accepted = isForumSolution(index);
+    const QColor green = colors.color(QStringLiteral("status-online"));
+    QColor fill = accepted ? green : colors.surface(QStringLiteral("bg-elevated"));
+    if (accepted) fill.setAlpha(26);
+    painter->setPen(QPen(accepted ? green : colors.color(QStringLiteral("border")), accepted ? 2 : 1));
+    painter->setBrush(fill);
+    const qreal half = accepted ? 1.0 : 0.5;
+    painter->drawRoundedRect(QRectF(card).adjusted(half, half, -half, -half), 10, 10);
+
+    // Its votes: the button, lit when this account's is among them, and how many there are.
+    const int votes = index.data(UiMessageModel::AnswerVotesRole).toInt();
+    const bool voted = index.data(UiMessageModel::AnswerVotedRole).toBool();
+    QRect button = voteButtonRect(row, index);
+    const bool own = button.isNull();
+    if (own) button = QRect(card.left() + (kVoteColumn - 32) / 2, card.top() + 10, 32, 28);
+
+    QColor ring = voted ? colors.color(QStringLiteral("accent")) : colors.color(QStringLiteral("border"));
+    QColor wash = colors.color(QStringLiteral("accent"));
+    wash.setAlpha(voted ? 50 : 0);
+    if (own) ring.setAlpha(90);
+    painter->setPen(QPen(ring, 1));
+    painter->setBrush(wash);
+    painter->drawRoundedRect(QRectF(button).adjusted(0.5, 0.5, -0.5, -0.5), 6, 6);
+
+    const QColor glyph = own ? colors.color(QStringLiteral("text-faint"))
+                       : voted ? colors.color(QStringLiteral("text-bright")) : colors.color(QStringLiteral("text-muted"));
+    const qreal ratio = painter->device() ? painter->device()->devicePixelRatioF() : 1.0;
+    painter->drawPixmap(button.center() - QPoint(8, 8) + QPoint(1, 1), synapsys::ui::iconPixmap(u"vote-up", 16, glyph, ratio));
+
+    QFont count = font;
+    count.setBold(true);
+    count.setPixelSize(synapsys::theme::DisplayPrefs::textPx(14));
+    painter->setFont(count);
+    painter->setPen(colors.color(QStringLiteral("text-bright")));
+    painter->drawText(QRect(card.left(), button.bottom() + 3, kVoteColumn, QFontMetrics(count).height()), Qt::AlignHCenter | Qt::AlignTop,
+                      QString::number(votes));
+    painter->restore();
+}
+
+QRect UiMessageDelegate::forumMenuRect(const QRect& row, const QModelIndex& index) const {
+    if (!forumMenu_ || !isForumOpening(index)) return {};
+    const int head = forumHeadHeight(index, lastFont_, row.width());
+    const int top = row.top() + bandsAboveHeight(index) - head + 14;
+    return QRect(row.right() - kForumInset - kForumMenu + 1, top + FORUM_TAG_H / 2 - kForumMenu / 2, kForumMenu, kForumMenu);
+}
+
+QRect UiMessageDelegate::answerOrderRect(const QRect& row, const QModelIndex& index) const {
+    if (!forumAnswers_ || !isForumOpening(index) || answerOrder_.isEmpty()) return {};
+    const QRect band(row.left(), row.bottom() + 1 - FORUM_REPLIES, row.width(), FORUM_REPLIES);
+    return answerOrderBox(band, answerOrderFont(lastFont_), answerOrder_).adjusted(-4, -4, 4, 4);
 }
 
 namespace {
@@ -4280,12 +4466,16 @@ void UiMessageDelegate::paintSticker(QPainter* painter, const QStyleOptionViewIt
 
 // --- Size hint ---
 
-QSize UiMessageDelegate::sizeHint(const QStyleOptionViewItem& option,
+QSize UiMessageDelegate::sizeHint(const QStyleOptionViewItem& row,
                                    const QModelIndex& index) const
 {
     // The bands above it are measured in the list's font, at its width.
-    lastFont_ = option.font;
-    if (option.rect.width() > 0) lastRowWidth_ = option.rect.width();
+    lastFont_ = row.font;
+    if (row.rect.width() > 0) lastRowWidth_ = row.rect.width();
+
+    // An answer is laid out beside its votes, in a card with room around it.
+    const QStyleOptionViewItem option = answerOption(row, index);
+    const int around = isAnswer(index) ? 2 * kAnswerGap : 0;
 
     // Room for every row the list holds, so a pass over all of them never pushes out the ones it needs;
     // given back once the list holds far fewer, as after a channel switch. Capped, as each entry is a
@@ -4306,7 +4496,7 @@ QSize UiMessageDelegate::sizeHint(const QStyleOptionViewItem& option,
     sizing_ = true;
     const QSize body = messageSizeHint(option, index);
     sizing_ = false;
-    return QSize(body.width(), body.height() + bandsAboveHeight(index) + bandsBelowHeight(index));
+    return QSize(row.rect.width(), body.height() + bandsAboveHeight(index) + bandsBelowHeight(index) + around);
 }
 
 QSize UiMessageDelegate::messageSizeHint(const QStyleOptionViewItem& option,
@@ -4476,9 +4666,32 @@ bool UiMessageDelegate::documentStands(const CachedLayout* layout, const QModelI
 // --- Mouse events ---
 
 bool UiMessageDelegate::editorEvent(QEvent* event, QAbstractItemModel* /*model*/,
-                                     const QStyleOptionViewItem& rowOption,
+                                     const QStyleOptionViewItem& row,
                                      const QModelIndex& index)
 {
+    // A forum post's menu and its answers' order, in its head and under it; an answer's vote, beside it.
+    if (event->type() == QEvent::MouseButtonRelease || event->type() == QEvent::MouseButtonPress) {
+        const auto* me = static_cast<QMouseEvent*>(event);
+        auto* view = qobject_cast<const QAbstractItemView*>(row.widget);
+        auto onScreen = [view](const QRect& r) { return view ? QRect(view->viewport()->mapToGlobal(r.topLeft()), r.size()) : r; };
+        const bool release = event->type() == QEvent::MouseButtonRelease;
+        if (me->button() == Qt::LeftButton && !bulkModeActive_) {
+            if (const QRect menu = forumMenuRect(row.rect, index); menu.contains(me->pos())) {
+                if (release) emit forumMenuRequested(onScreen(menu));
+                return true;
+            }
+            if (const QRect order = answerOrderRect(row.rect, index); order.contains(me->pos())) {
+                if (release) emit answerOrderRequested(onScreen(order));
+                return true;
+            }
+            if (voteButtonRect(row.rect, index).contains(me->pos())) {
+                if (release) emit answerVoteClicked(index);
+                return true;
+            }
+        }
+    }
+    const QStyleOptionViewItem rowOption = answerOption(row, index);
+
     // Everything below the day separator, which itself does nothing on a click.
     const QStyleOptionViewItem option = bodyOption(rowOption, index);
 

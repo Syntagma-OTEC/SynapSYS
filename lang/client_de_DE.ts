@@ -2474,6 +2474,38 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
             <source>messageBox.watchSessionExists.error</source>
             <translation>Hier leitet schon jemand „Gemeinsam ansehen“.</translation>
         </message>
+        <message>
+            <source>messageBox.postLocked.error</source>
+            <translation>Dieser Beitrag ist gesperrt: Er nimmt keine neuen Antworten an.</translation>
+        </message>
+        <message>
+            <source>messageBox.notQa.error</source>
+            <translation>Abstimmen gibt es nur in Frage-und-Antwort-Foren.</translation>
+        </message>
+        <message>
+            <source>messageBox.ownAnswer.error</source>
+            <translation>Für die eigene Antwort kannst du nicht stimmen.</translation>
+        </message>
+        <message>
+            <source>messageBox.postDuplicate.error</source>
+            <translation>Dieser Beitrag ist ein Duplikat: Öffne ihn als eigenen Beitrag, um ihn zu entsperren.</translation>
+        </message>
+        <message>
+            <source>messageBox.originalNotFound.error</source>
+            <translation>Das Original muss ein anderer Beitrag desselben Forums sein.</translation>
+        </message>
+        <message>
+            <source>messageBox.originalDuplicate.error</source>
+            <translation>Dieser Beitrag ist selbst ein Duplikat: Wähle stattdessen sein Original.</translation>
+        </message>
+        <message>
+            <source>messageBox.mergeTargetNotFound.error</source>
+            <translation>Ein Beitrag lässt sich nur mit einem anderen Beitrag desselben Forums zusammenführen.</translation>
+        </message>
+        <message>
+            <source>messageBox.mergeTooLarge.error</source>
+            <translation>Dieser Beitrag hat zu viele Antworten zum Zusammenführen (höchstens 1.000).</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -3520,6 +3552,50 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>tooltip.playSound</source>
             <translation>Abspielen</translation>
+        </message>
+        <message>
+            <source>label.acceptedAnswer</source>
+            <translation>AKZEPTIERTE ANTWORT</translation>
+        </message>
+        <message>
+            <source>label.forumAnswered</source>
+            <translation>BEANTWORTET</translation>
+        </message>
+        <message>
+            <source>label.forumLocked</source>
+            <translation>GESPERRT</translation>
+        </message>
+        <message>
+            <source>label.forumDuplicate</source>
+            <translation>DUPLIKAT</translation>
+        </message>
+        <message>
+            <source>label.forumNoAnswers</source>
+            <translation>Noch keine Antworten</translation>
+        </message>
+        <message>
+            <source>label.forumOneAnswer</source>
+            <translation>1 Antwort</translation>
+        </message>
+        <message>
+            <source>label.forumAnswers</source>
+            <translation>%1 Antworten</translation>
+        </message>
+        <message>
+            <source>tooltip.ownAnswer</source>
+            <translation>Deine eigene Antwort: Andere stimmen darüber ab</translation>
+        </message>
+        <message>
+            <source>tooltip.voteAnswer</source>
+            <translation>Für diese Antwort stimmen</translation>
+        </message>
+        <message>
+            <source>tooltip.unvoteAnswer</source>
+            <translation>Stimme zurücknehmen</translation>
+        </message>
+        <message>
+            <source>tooltip.moderatePost</source>
+            <translation>Mehr zu diesem Beitrag</translation>
         </message>
     </context>
     <context>
@@ -6038,6 +6114,34 @@ In deiner E-Mail-App öffnen?</translation>
             <source>audit.message.album_delete</source>
             <translation>%1 hat ein Album in %2 gelöscht</translation>
         </message>
+        <message>
+            <source>audit.message.forum_lock.on</source>
+            <translation>%1 hat einen Beitrag in %2 gesperrt</translation>
+        </message>
+        <message>
+            <source>audit.message.forum_lock.off</source>
+            <translation>%1 hat einen Beitrag in %2 entsperrt</translation>
+        </message>
+        <message>
+            <source>audit.message.forum_duplicate.on</source>
+            <translation>%1 hat einen Beitrag in %2 als Duplikat geschlossen</translation>
+        </message>
+        <message>
+            <source>audit.message.forum_duplicate.off</source>
+            <translation>%1 hat ein Duplikat in %2 wieder geöffnet</translation>
+        </message>
+        <message>
+            <source>audit.message.forum_merge</source>
+            <translation>%1 hat einen Beitrag in %2 mit %3 Antworten in einen anderen zusammengeführt</translation>
+        </message>
+        <message>
+            <source>audit.detail.forumQaOn</source>
+            <translation>Fragen und Antworten: an</translation>
+        </message>
+        <message>
+            <source>audit.detail.forumQaOff</source>
+            <translation>Fragen und Antworten: aus</translation>
+        </message>
     </context>
     <context>
         <name>OwnerWelcomePage</name>
@@ -6879,6 +6983,18 @@ In deiner E-Mail-App öffnen?</translation>
             <source>placeholder.replyToPost</source>
             <translation>Auf diesen Beitrag antworten</translation>
         </message>
+        <message>
+            <source>label.answersByVotes</source>
+            <translation>Nach Stimmen sortiert</translation>
+        </message>
+        <message>
+            <source>label.answersNewest</source>
+            <translation>Neueste zuerst</translation>
+        </message>
+        <message>
+            <source>placeholder.postLocked</source>
+            <translation>Dieser Beitrag ist gesperrt: keine neuen Antworten.</translation>
+        </message>
     </context>
     <context>
         <name>CardText</name>
@@ -7526,6 +7642,26 @@ In deiner E-Mail-App öffnen?</translation>
             <source>label.loadingPosts</source>
             <translation>Beiträge werden geladen …</translation>
         </message>
+        <message>
+            <source>label.answered</source>
+            <translation>BEANTWORTET</translation>
+        </message>
+        <message>
+            <source>label.locked</source>
+            <translation>GESPERRT</translation>
+        </message>
+        <message>
+            <source>label.duplicate</source>
+            <translation>DUPLIKAT</translation>
+        </message>
+        <message>
+            <source>label.answerWord</source>
+            <translation>Antwort</translation>
+        </message>
+        <message>
+            <source>label.answersWord</source>
+            <translation>Antworten</translation>
+        </message>
     </context>
     <context>
         <name>ForumDialogs</name>
@@ -7628,6 +7764,70 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>button.saveForumSettings</source>
             <translation>Speichern</translation>
+        </message>
+        <message>
+            <source>dialog.newQuestion.title</source>
+            <translation>Neue Frage</translation>
+        </message>
+        <message>
+            <source>label.similarQuestions</source>
+            <translation>Ähnliche Fragen · %1</translation>
+        </message>
+        <message>
+            <source>label.similarPosts</source>
+            <translation>Ähnliche Beiträge · %1</translation>
+        </message>
+        <message>
+            <source>label.similarNote</source>
+            <translation>Beim Tippen anhand des Titels gefunden. Nichts davon wird gespeichert, bis du es veröffentlichst.</translation>
+        </message>
+        <message>
+            <source>button.postAnyway</source>
+            <translation>Trotzdem veröffentlichen</translation>
+        </message>
+        <message>
+            <source>button.openSimilar</source>
+            <translation>Öffnen</translation>
+        </message>
+        <message>
+            <source>label.foundAnswered</source>
+            <translation>BEANTWORTET</translation>
+        </message>
+        <message>
+            <source>label.foundSolved</source>
+            <translation>GELÖST</translation>
+        </message>
+        <message>
+            <source>label.foundOneReply</source>
+            <translation>1 Antwort</translation>
+        </message>
+        <message>
+            <source>label.foundReplies</source>
+            <translation>%1 Antworten</translation>
+        </message>
+        <message>
+            <source>label.forumMode</source>
+            <translation>Modus</translation>
+        </message>
+        <message>
+            <source>checkbox.forumQa</source>
+            <translation>Fragen und Antworten</translation>
+        </message>
+        <message>
+            <source>label.forumQaNote</source>
+            <translation>Antworten werden zu Lösungsvorschlägen. Wer hier schreiben darf, stimmt für sie, nie für die eigene; die akzeptierte Antwort steht oben.</translation>
+        </message>
+        <message>
+            <source>placeholder.findPost</source>
+            <translation>Beiträge in diesem Forum suchen</translation>
+        </message>
+        <message>
+            <source>label.findPostLoading</source>
+            <translation>Wird geladen …</translation>
+        </message>
+        <message>
+            <source>label.findPostNone</source>
+            <translation>Kein anderer Beitrag gefunden.</translation>
         </message>
     </context>
     <context>
@@ -7747,6 +7947,102 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>menu.unmarkSolution</source>
             <translation>Nicht mehr die Lösung</translation>
+        </message>
+        <message>
+            <source>button.newQuestion</source>
+            <translation>Neue Frage</translation>
+        </message>
+        <message>
+            <source>label.closedAsDuplicate</source>
+            <translation>Als Duplikat geschlossen: Antworten gehören zum Original.</translation>
+        </message>
+        <message>
+            <source>button.openOriginal</source>
+            <translation>Original öffnen</translation>
+        </message>
+        <message>
+            <source>label.postLockedStatus</source>
+            <translation>Gesperrt: keine neuen Antworten. Reaktionen und Stimmen zählen weiter.</translation>
+        </message>
+        <message>
+            <source>label.acceptedBy</source>
+            <translation>Antwort von %1 akzeptiert</translation>
+        </message>
+        <message>
+            <source>button.unacceptAnswer</source>
+            <translation>Nicht mehr akzeptieren</translation>
+        </message>
+        <message>
+            <source>label.questionOpen</source>
+            <translation>Noch keine Antwort akzeptiert</translation>
+        </message>
+        <message>
+            <source>label.acceptAnswerHint</source>
+            <translation>Akzeptiere eine Antwort über ihr Menü.</translation>
+        </message>
+        <message>
+            <source>menu.reopenDuplicate</source>
+            <translation>Als eigenen Beitrag wieder öffnen</translation>
+        </message>
+        <message>
+            <source>menu.lockPost</source>
+            <translation>Beitrag sperren</translation>
+        </message>
+        <message>
+            <source>menu.unlockPost</source>
+            <translation>Beitrag entsperren</translation>
+        </message>
+        <message>
+            <source>menu.closeDuplicate</source>
+            <translation>Als Duplikat schließen …</translation>
+        </message>
+        <message>
+            <source>menu.mergePost</source>
+            <translation>In anderen Beitrag zusammenführen …</translation>
+        </message>
+        <message>
+            <source>dialog.closeDuplicate.title</source>
+            <translation>Als Duplikat schließen</translation>
+        </message>
+        <message>
+            <source>label.closeDuplicateNote</source>
+            <translation>„%1“ wird gesperrt und verweist auf den Beitrag, den du aus diesem Forum wählst.</translation>
+        </message>
+        <message>
+            <source>button.closeDuplicate</source>
+            <translation>Als Duplikat schließen</translation>
+        </message>
+        <message>
+            <source>dialog.mergePost.title</source>
+            <translation>In anderen Beitrag zusammenführen</translation>
+        </message>
+        <message>
+            <source>label.mergePostNote</source>
+            <translation>Die Antworten von „%1“ wandern mit ihren Verfassern und Zeiten in den gewählten Beitrag, seine Folgenden ebenso. Nur innerhalb dieses Forums. „%1“ wird danach gelöscht.</translation>
+        </message>
+        <message>
+            <source>button.mergeOneReply</source>
+            <translation>1 Antwort zusammenführen</translation>
+        </message>
+        <message>
+            <source>button.mergeReplies</source>
+            <translation>%1 Antworten zusammenführen</translation>
+        </message>
+        <message>
+            <source>menu.answersByVotes</source>
+            <translation>Nach Stimmen</translation>
+        </message>
+        <message>
+            <source>menu.answersNewest</source>
+            <translation>Neueste zuerst</translation>
+        </message>
+        <message>
+            <source>menu.acceptAnswer</source>
+            <translation>Antwort akzeptieren</translation>
+        </message>
+        <message>
+            <source>menu.unacceptAnswer</source>
+            <translation>Antwort nicht mehr akzeptieren</translation>
         </message>
     </context>
     <context>

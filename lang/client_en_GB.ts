@@ -2474,6 +2474,38 @@ You will be shown the new codes once. Continue?</translation>
             <source>messageBox.watchSessionExists.error</source>
             <translation>Someone is already hosting Watch together here.</translation>
         </message>
+        <message>
+            <source>messageBox.postLocked.error</source>
+            <translation>That post is locked: it takes no new replies.</translation>
+        </message>
+        <message>
+            <source>messageBox.notQa.error</source>
+            <translation>Votes are only for questions and answers forums.</translation>
+        </message>
+        <message>
+            <source>messageBox.ownAnswer.error</source>
+            <translation>You can&apos;t vote for your own answer.</translation>
+        </message>
+        <message>
+            <source>messageBox.postDuplicate.error</source>
+            <translation>That post is a duplicate: reopen it as its own post to unlock it.</translation>
+        </message>
+        <message>
+            <source>messageBox.originalNotFound.error</source>
+            <translation>The original has to be another post of the same forum.</translation>
+        </message>
+        <message>
+            <source>messageBox.originalDuplicate.error</source>
+            <translation>That post is a duplicate itself: pick its original instead.</translation>
+        </message>
+        <message>
+            <source>messageBox.mergeTargetNotFound.error</source>
+            <translation>A post merges only into another post of the same forum.</translation>
+        </message>
+        <message>
+            <source>messageBox.mergeTooLarge.error</source>
+            <translation>That post has too many replies to merge (at most 1,000).</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -3520,6 +3552,50 @@ Open it in your mail app?</translation>
         <message>
             <source>tooltip.playSound</source>
             <translation>Play</translation>
+        </message>
+        <message>
+            <source>label.acceptedAnswer</source>
+            <translation>ACCEPTED ANSWER</translation>
+        </message>
+        <message>
+            <source>label.forumAnswered</source>
+            <translation>ANSWERED</translation>
+        </message>
+        <message>
+            <source>label.forumLocked</source>
+            <translation>LOCKED</translation>
+        </message>
+        <message>
+            <source>label.forumDuplicate</source>
+            <translation>DUPLICATE</translation>
+        </message>
+        <message>
+            <source>label.forumNoAnswers</source>
+            <translation>No answers yet</translation>
+        </message>
+        <message>
+            <source>label.forumOneAnswer</source>
+            <translation>1 answer</translation>
+        </message>
+        <message>
+            <source>label.forumAnswers</source>
+            <translation>%1 answers</translation>
+        </message>
+        <message>
+            <source>tooltip.ownAnswer</source>
+            <translation>Your own answer: others vote on it</translation>
+        </message>
+        <message>
+            <source>tooltip.voteAnswer</source>
+            <translation>Vote this answer up</translation>
+        </message>
+        <message>
+            <source>tooltip.unvoteAnswer</source>
+            <translation>Take your vote back</translation>
+        </message>
+        <message>
+            <source>tooltip.moderatePost</source>
+            <translation>More for this post</translation>
         </message>
     </context>
     <context>
@@ -6038,6 +6114,34 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
             <source>audit.message.album_delete</source>
             <translation>%1 deleted an album in %2</translation>
         </message>
+        <message>
+            <source>audit.message.forum_lock.on</source>
+            <translation>%1 locked a post in %2</translation>
+        </message>
+        <message>
+            <source>audit.message.forum_lock.off</source>
+            <translation>%1 unlocked a post in %2</translation>
+        </message>
+        <message>
+            <source>audit.message.forum_duplicate.on</source>
+            <translation>%1 closed a post in %2 as a duplicate</translation>
+        </message>
+        <message>
+            <source>audit.message.forum_duplicate.off</source>
+            <translation>%1 reopened a duplicate in %2</translation>
+        </message>
+        <message>
+            <source>audit.message.forum_merge</source>
+            <translation>%1 merged a post in %2 into another, with %3 replies</translation>
+        </message>
+        <message>
+            <source>audit.detail.forumQaOn</source>
+            <translation>Questions and answers: on</translation>
+        </message>
+        <message>
+            <source>audit.detail.forumQaOff</source>
+            <translation>Questions and answers: off</translation>
+        </message>
     </context>
     <context>
         <name>OwnerWelcomePage</name>
@@ -6879,6 +6983,18 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
             <source>placeholder.replyToPost</source>
             <translation>Reply to this post</translation>
         </message>
+        <message>
+            <source>label.answersByVotes</source>
+            <translation>Sorted by votes</translation>
+        </message>
+        <message>
+            <source>label.answersNewest</source>
+            <translation>Newest first</translation>
+        </message>
+        <message>
+            <source>placeholder.postLocked</source>
+            <translation>This post is locked: no new replies.</translation>
+        </message>
     </context>
     <context>
         <name>CardText</name>
@@ -7526,6 +7642,26 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
             <source>label.loadingPosts</source>
             <translation>Loading posts…</translation>
         </message>
+        <message>
+            <source>label.answered</source>
+            <translation>ANSWERED</translation>
+        </message>
+        <message>
+            <source>label.locked</source>
+            <translation>LOCKED</translation>
+        </message>
+        <message>
+            <source>label.duplicate</source>
+            <translation>DUPLICATE</translation>
+        </message>
+        <message>
+            <source>label.answerWord</source>
+            <translation>answer</translation>
+        </message>
+        <message>
+            <source>label.answersWord</source>
+            <translation>answers</translation>
+        </message>
     </context>
     <context>
         <name>ForumDialogs</name>
@@ -7628,6 +7764,70 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>button.saveForumSettings</source>
             <translation>Save</translation>
+        </message>
+        <message>
+            <source>dialog.newQuestion.title</source>
+            <translation>New question</translation>
+        </message>
+        <message>
+            <source>label.similarQuestions</source>
+            <translation>Similar questions · %1</translation>
+        </message>
+        <message>
+            <source>label.similarPosts</source>
+            <translation>Similar posts · %1</translation>
+        </message>
+        <message>
+            <source>label.similarNote</source>
+            <translation>Found by the title while you type. Nothing you type is kept until you post.</translation>
+        </message>
+        <message>
+            <source>button.postAnyway</source>
+            <translation>Post anyway</translation>
+        </message>
+        <message>
+            <source>button.openSimilar</source>
+            <translation>Open</translation>
+        </message>
+        <message>
+            <source>label.foundAnswered</source>
+            <translation>ANSWERED</translation>
+        </message>
+        <message>
+            <source>label.foundSolved</source>
+            <translation>SOLVED</translation>
+        </message>
+        <message>
+            <source>label.foundOneReply</source>
+            <translation>1 reply</translation>
+        </message>
+        <message>
+            <source>label.foundReplies</source>
+            <translation>%1 replies</translation>
+        </message>
+        <message>
+            <source>label.forumMode</source>
+            <translation>Mode</translation>
+        </message>
+        <message>
+            <source>checkbox.forumQa</source>
+            <translation>Questions and answers</translation>
+        </message>
+        <message>
+            <source>label.forumQaNote</source>
+            <translation>Replies become answers. Anyone who can write here votes them up, never their own; the accepted answer comes first.</translation>
+        </message>
+        <message>
+            <source>placeholder.findPost</source>
+            <translation>Search posts in this forum</translation>
+        </message>
+        <message>
+            <source>label.findPostLoading</source>
+            <translation>Loading…</translation>
+        </message>
+        <message>
+            <source>label.findPostNone</source>
+            <translation>No other post found.</translation>
         </message>
     </context>
     <context>
@@ -7747,6 +7947,102 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>menu.unmarkSolution</source>
             <translation>No longer the solution</translation>
+        </message>
+        <message>
+            <source>button.newQuestion</source>
+            <translation>New question</translation>
+        </message>
+        <message>
+            <source>label.closedAsDuplicate</source>
+            <translation>Closed as a duplicate: replies go to the original.</translation>
+        </message>
+        <message>
+            <source>button.openOriginal</source>
+            <translation>Open the original</translation>
+        </message>
+        <message>
+            <source>label.postLockedStatus</source>
+            <translation>Locked: no new replies. Reactions and votes still count.</translation>
+        </message>
+        <message>
+            <source>label.acceptedBy</source>
+            <translation>Answer by %1 accepted</translation>
+        </message>
+        <message>
+            <source>button.unacceptAnswer</source>
+            <translation>Unaccept</translation>
+        </message>
+        <message>
+            <source>label.questionOpen</source>
+            <translation>No answer accepted yet</translation>
+        </message>
+        <message>
+            <source>label.acceptAnswerHint</source>
+            <translation>Accept an answer from its menu.</translation>
+        </message>
+        <message>
+            <source>menu.reopenDuplicate</source>
+            <translation>Reopen as its own post</translation>
+        </message>
+        <message>
+            <source>menu.lockPost</source>
+            <translation>Lock post</translation>
+        </message>
+        <message>
+            <source>menu.unlockPost</source>
+            <translation>Unlock post</translation>
+        </message>
+        <message>
+            <source>menu.closeDuplicate</source>
+            <translation>Close as duplicate…</translation>
+        </message>
+        <message>
+            <source>menu.mergePost</source>
+            <translation>Merge into another post…</translation>
+        </message>
+        <message>
+            <source>dialog.closeDuplicate.title</source>
+            <translation>Close as duplicate</translation>
+        </message>
+        <message>
+            <source>label.closeDuplicateNote</source>
+            <translation>“%1” is locked and points to the post you pick, from this forum.</translation>
+        </message>
+        <message>
+            <source>button.closeDuplicate</source>
+            <translation>Close as duplicate</translation>
+        </message>
+        <message>
+            <source>dialog.mergePost.title</source>
+            <translation>Merge into another post</translation>
+        </message>
+        <message>
+            <source>label.mergePostNote</source>
+            <translation>The replies of “%1” move into the post you pick, with their authors and times, and so do its followers. Works inside this forum only. “%1” is then deleted.</translation>
+        </message>
+        <message>
+            <source>button.mergeOneReply</source>
+            <translation>Merge 1 reply</translation>
+        </message>
+        <message>
+            <source>button.mergeReplies</source>
+            <translation>Merge %1 replies</translation>
+        </message>
+        <message>
+            <source>menu.answersByVotes</source>
+            <translation>By votes</translation>
+        </message>
+        <message>
+            <source>menu.answersNewest</source>
+            <translation>Newest first</translation>
+        </message>
+        <message>
+            <source>menu.acceptAnswer</source>
+            <translation>Accept answer</translation>
+        </message>
+        <message>
+            <source>menu.unacceptAnswer</source>
+            <translation>Unaccept answer</translation>
         </message>
     </context>
     <context>

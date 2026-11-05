@@ -200,7 +200,8 @@ void TemplateImportController::settleNext() {
     for (const auto& tag : std::as_const(settings.tags)) ids.append(tag.id);
 
     awaitingSave_ = true;
-    send(MAGIC_FORUM_SETTINGS_SAVE, QJsonObject{ {"channelId", next.channelId}, {"content", sealed}, {"tagIds", ids} });
+    // Templates carry no question and answer mode: a forum starts as a plain one.
+    send(MAGIC_FORUM_SETTINGS_SAVE, QJsonObject{ {"channelId", next.channelId}, {"content", sealed}, {"tagIds", ids}, {"qa", false} });
 }
 
 void TemplateImportController::onForumSaved(bool ok) {

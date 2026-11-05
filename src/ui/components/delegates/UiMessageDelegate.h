@@ -145,6 +145,23 @@ public:
     void setForumTagNames(std::function<QString(const QString&)> names) { forumTagName_ = std::move(names); }
 
     /**
+     * @brief A question and answer forum's post: each reply an answer in a card of its own, its
+     *        votes in a column beside it, the accepted one marked as such.
+     */
+    void setForumAnswers(bool on) {
+        if (on == forumAnswers_) return;
+        forumAnswers_ = on;
+        ++settingsGeneration_;
+        m_layoutCache.clear();   // answers are narrower by the votes' column
+    }
+
+    /** @brief Whether the post open has a menu of what may be done to it, behind a button in its head. */
+    void setForumMenu(bool shown) { forumMenu_ = shown; }
+
+    /** @brief How its answers are ordered, said at the end of the line under the post. */
+    void setAnswerOrderText(const QString& words) { answerOrder_ = words; }
+
+    /**
      * @brief Records which row the cursor is over.
      * @param index The row being hovered.
      */
@@ -541,6 +558,15 @@ public:
      * @param fileIndex Which of its files.
      */
     void playRequested(const QModelIndex& index, int fileIndex);
+
+    /** @brief An answer's vote button was clicked. */
+    void answerVoteClicked(const QModelIndex& index);
+
+    /** @brief The menu button in a forum post's head was clicked; @p globalRect is the button. */
+    void forumMenuRequested(const QRect& globalRect);
+
+    /** @brief How the answers are ordered was clicked; @p globalRect is where it says so. */
+    void answerOrderRequested(const QRect& globalRect);
 
     /**
      * @brief A row was clicked while choosing messages.
@@ -1103,6 +1129,32 @@ private:
     bool forumMode_ = false;
     QString forumSolutionId_;
     std::function<QString(const QString&)> forumTagName_;
+
+    /** @brief See setForumAnswers(), setForumMenu(), setAnswerOrderText(). */
+    bool forumAnswers_ = false;
+    bool forumMenu_ = false;
+    QString answerOrder_;
+
+    /** @return Whether @p index is an answer of a question and answer post, drawn in a card with its votes. */
+    bool isAnswer(const QModelIndex& index) const;
+
+    /** @return A row as the message in it is laid out: an answer's beside its votes, inside its card; others as they are. */
+    QStyleOptionViewItem answerOption(const QStyleOptionViewItem& row, const QModelIndex& index) const;
+
+    /** @return An answer's card in its row; null for anything else. */
+    QRect answerCardRect(const QRect& row, const QModelIndex& index) const;
+
+    /** @return An answer's vote button in its row; null for anything else, or one's own. */
+    QRect voteButtonRect(const QRect& row, const QModelIndex& index) const;
+
+    /** @brief Paints an answer's card and its votes beside where the message goes. */
+    void paintAnswerCard(QPainter* painter, const QRect& row, const QModelIndex& index, const QFont& font) const;
+
+    /** @return The menu button in a forum post's head, in its row; null when it has none. */
+    QRect forumMenuRect(const QRect& row, const QModelIndex& index) const;
+
+    /** @return Where the line under a question says how its answers are ordered, in its row; null for none. */
+    QRect answerOrderRect(const QRect& row, const QModelIndex& index) const;
 
     /** @brief The width the rows were last laid out at, for what wraps in the bands over a message. */
     mutable int lastRowWidth_ = 0;

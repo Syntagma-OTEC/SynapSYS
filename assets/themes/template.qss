@@ -2534,6 +2534,50 @@ QPushButton#watchPickRow QLabel {
     background: transparent;
 }
 
+/* A post like the one being written, under its title: a card with Open at its end. */
+QFrame#forumSimilarRow {
+    background-color: @bg-elevated@;
+    border: 1px solid @border@;
+    border-radius: 8px;
+}
+
+QFrame#forumSimilarRow QWidget,
+QFrame#forumSimilarRow QLabel {
+    background: transparent;
+}
+
+/* Another post to pick: the whole row is the button, the one picked lined in the accent. */
+QPushButton#forumPickRow {
+    background-color: @bg-elevated@;
+    border: 1px solid @border@;
+    border-radius: 8px;
+    min-height: 40px;
+    max-height: 40px;
+    padding: 0;
+    text-align: left;
+}
+
+QPushButton#forumPickRow:hover {
+    background-color: @hover-surface@;
+}
+
+QPushButton#forumPickRow:checked {
+    border: 1px solid @accent@;
+}
+
+QPushButton#forumPickRow QWidget,
+QPushButton#forumPickRow QLabel {
+    background: transparent;
+}
+
+QLabel#forumFoundTitle {
+    color: @text-primary@;
+}
+
+QLabel#forumFoundCount {
+    color: @text-muted@;
+}
+
 /* The dock along a media channel's foot, edge to edge, its corners the panel's. */
 QFrame#mediaDock {
     background-color: @bg-elevated@;

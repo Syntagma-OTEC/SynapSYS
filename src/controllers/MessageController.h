@@ -489,6 +489,18 @@ namespace synapsys::controller {
         /** @brief A forum's guidelines or tags changed: ask again. */
         void forumSettingsChanged(const QString& channelId);
 
+        /** @brief How voting on a reply went: its votes after, and whether this account's is among them. */
+        void forumVoteAnswered(const QString& replyId, bool ok, int votes, bool voted, const QString& error);
+
+        /** @brief A reply of a question and answer post has this many votes now. */
+        void forumVotesChanged(const QString& channelId, const QString& postId, const QString& replyId, int votes);
+
+        /** @brief How locking, closing as a duplicate or merging a post went: @p magic says which. */
+        void forumModerationAnswered(quint32 magic, const QString& postId, bool ok, const QString& error);
+
+        /** @brief The posts like a title being typed: the whole answer, its posts as messages. */
+        void forumSimilarReceived(const QJsonObject& answer);
+
         /** @brief Anything about docs channels: an answer or a change, as the server sent it (MAGIC_DOCS_*). */
         void docsFrame(quint32 magic, const QJsonObject& obj);
 

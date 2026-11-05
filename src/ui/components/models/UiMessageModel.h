@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include <optional>
 #include <QAbstractListModel>
 #include <QFile>
 #include <QDir>
@@ -83,6 +84,8 @@ public:
         PostCoverRole,                      ///< A post's cover picture, as a QVariant of Attachment; invalid for none.
         PostLayoutRole,                     ///< Where a post's cover goes, as an int of model::posts::Layout; invalid for anything else.
         ForumStateRole,                     ///< A forum post's state as the server keeps it (model::forum::PostState), as a QJsonObject; invalid for anything else.
+        AnswerVotesRole,                    ///< In answers mode, a reply's votes as an int; -1 for anything that is no answer. See setAnswers().
+        AnswerVotedRole,                    ///< In answers mode, whether this account voted for the reply.
         ShownNameRole,                      ///< What the sender is shown as: their display name, or their username without one.
         ReflexRole,                         ///< The reflex that posted it; empty for anything a person wrote.
         InvocationRole,                     ///< For a reflex's answer, who used what: a QVariantMap {name, used, args}; empty for none.
@@ -512,6 +515,21 @@ public:
      */
     bool setForumState(const QString& messageId, const QJsonObject& state);
 
+    /**
+     * @brief Answers mode, for a question and answer forum's post: every reply is an answer that
+     *        stands on its own, under no day, and says its votes (AnswerVotesRole).
+     */
+    void setAnswers(bool on);
+
+    /** @return Whether it is in answers mode. */
+    bool answers() const { return answers_; }
+
+    /**
+     * @brief A reply's votes as they stand now, and, when known, whether this account's is among them.
+     * @return Whether the reply is here.
+     */
+    bool setAnswerVotes(const QString& messageId, int votes, std::optional<bool> voted);
+
     /** @return The message the line runs above, empty for none or none loaded yet. */
     QString newMessagesLineId() const { return newMessagesId_; }
 
@@ -777,6 +795,7 @@ private:
 
     /** @brief See setNewMessagesLine(). */
     QString newMessagesId_;
+    bool answers_ = false;
 
     /** @brief See setNewMessagesAbove(). */
     bool newMessagesAbove_ = false;

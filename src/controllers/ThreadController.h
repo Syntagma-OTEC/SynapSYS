@@ -19,6 +19,7 @@
 #include "src/model/Message.h"
 #include "src/model/Thread.h"
 
+#include <optional>
 #include <QHash>
 #include <QJsonArray>
 #include <QJsonObject>
@@ -146,6 +147,26 @@ namespace synapsys::controller {
         /** @brief The forum post open, as it stands now: its words, its tags, its solution. */
         void updateForumPost(const synapsys::model::Message& post);
 
+    public:
+        /**
+         * @brief Whether the forum open is in question and answer mode: a post's replies are then
+         *        answers, all of them loaded (up to model::forum::kMaxOrderedAnswers) and put in order,
+         *        the accepted one first. Changed while a post is open, its replies come again.
+         */
+        void setForumAnswers(bool on);
+
+        /** @brief How a question's answers are ordered. */
+        enum class AnswerOrder { Votes, Newest };
+
+        /** @brief Orders the answers of the post open, and those of the next. */
+        void setAnswerOrder(AnswerOrder order);
+
+        /** @return How answers are ordered. */
+        AnswerOrder answerOrder() const { return order_; }
+
+        /** @brief A reply's votes as they stand now; whether this account's is among them, when known. */
+        void setAnswerVotes(const QString& replyId, int votes, std::optional<bool> voted);
+
     signals:
         /** @brief A thread opened, or the one open closed. */
         void openChanged();
@@ -232,6 +253,23 @@ namespace synapsys::controller {
         /** @brief Whether older history may be left, and whether a page of it is on its way. */
         bool hasOlder_ = false;
         bool loadingOlder_ = false;
+
+        /** @brief Question and answer mode, how its answers go, and whether those of the post open are all in, in order. */
+        bool answers_ = false;
+        AnswerOrder order_ = AnswerOrder::Votes;
+        bool ordered_ = false;
+
+        /** @return Whether the post open is a question whose answers are put in order. */
+        bool answering() const { return forum_ && answers_; }
+
+        /** @brief Loads the next older page of a question's answers, or, with all of them in, puts them in order. */
+        void continueAnswers();
+
+        /** @brief Puts the answers in order under the post: the accepted one, then by votes or newest first. */
+        void orderAnswers(bool keepScroll);
+
+        /** @brief What the line under the post says of the order. */
+        void showAnswerOrder();
 
         /** @brief A thread to open once the server has said what it is; 0 for none. */
         quint64 pendingOpen_ = 0;

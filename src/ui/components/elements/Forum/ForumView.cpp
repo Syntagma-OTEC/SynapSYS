@@ -99,6 +99,9 @@ public:
 
     const ForumView::Row& row(int at) const { return rows_[at]; }
 
+    /** @brief See ForumView::setAnswers(). */
+    bool answers = false;
+
     void set(const QVector<ForumView::Row>& rows) {
         beginResetModel();
         rows_ = rows;
@@ -132,8 +135,9 @@ class ForumRowDelegate : public QStyledItemDelegate {
 public:
     ForumRowDelegate(ForumListModel* model, QObject* parent) : QStyledItemDelegate(parent), model_(model) {}
 
-    QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex&) const override {
-        return QSize(option.rect.width(), synapsys::theme::DisplayPrefs::textPx(kRowHeight));
+    // No width of its own: a row is as wide as the list, which a width kept from a wider window would outgrow.
+    QSize sizeHint(const QStyleOptionViewItem&, const QModelIndex&) const override {
+        return QSize(0, synapsys::theme::DisplayPrefs::textPx(kRowHeight));
     }
 
     void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override {
@@ -171,7 +175,36 @@ public:
 
         const QFontMetrics tm(titleFont), bm(base), sm(small), cm(chipFont);
 
-        const int left = card.left() + kPadX;
+        // A question: how many answers, in a box that turns green once one is accepted.
+        int boxRight = card.left();
+        if (model_->answers) {
+            constexpr int kBoxW = 58, kBoxH = 52;
+            const QRect box(card.left() + kPadX, card.center().y() - kBoxH / 2, kBoxW, kBoxH);
+            const QColor green = colors.color(QStringLiteral("status-online"));
+            QColor fill = row.solved ? green : colors.surface(QStringLiteral("bg-panel"));
+            if (row.solved) fill.setAlpha(40);
+            painter->setPen(QPen(row.solved ? green : colors.color(QStringLiteral("border")), 1));
+            painter->setBrush(fill);
+            painter->drawRoundedRect(QRectF(box).adjusted(0.5, 0.5, -0.5, -0.5), 8, 8);
+
+            QFont number = base;
+            number.setBold(true);
+            number.setPixelSize(synapsys::theme::DisplayPrefs::textPx(17));
+            const QFontMetrics nm(number);
+            const QString word = row.replies == 1 ? text("label.answerWord") : text("label.answersWord");
+            const int stack = nm.height() + QFontMetrics(chipFont).height();
+            const int top = box.center().y() - stack / 2;
+            painter->setFont(number);
+            painter->setPen(row.solved ? green : colors.color(QStringLiteral("text-bright")));
+            painter->drawText(QRect(box.left(), top, box.width(), nm.height()), Qt::AlignCenter, QString::number(row.replies));
+            painter->setFont(chipFont);
+            painter->setPen(row.solved ? green : colors.color(QStringLiteral("text-muted")));
+            painter->drawText(QRect(box.left(), top + nm.height(), box.width(), QFontMetrics(chipFont).height()), Qt::AlignCenter,
+                              QFontMetrics(chipFont).elidedText(word, Qt::ElideRight, box.width() - 4));
+            boxRight = box.right() + 14 - kPadX;
+        }
+
+        const int left = boxRight + kPadX;
         const int right = card.right() - kPadX - kRightColumn - 8;
         int y = card.top() + kPadY;
 
@@ -189,19 +222,26 @@ public:
         QFont badgeFont = chipFont;
         badgeFont.setBold(true);
 
-        const QString solvedWords = text("label.solved");
-        const int badgeWidth = row.solved ? QFontMetrics(badgeFont).horizontalAdvance(solvedWords) + 14 : 0;
-        const int titleRoom = std::max(0, right - x - (row.solved ? badgeWidth + 8 : 0));
+        // After the title, how it stands: solved or answered, locked, a duplicate.
+        QVector<QPair<QString, QColor>> badges;
+        if (row.solved)
+            badges.append({ model_->answers ? text("label.answered") : text("label.solved"), colors.color(QStringLiteral("status-online")) });
+        if (row.locked && !row.duplicate) badges.append({ text("label.locked"), colors.color(QStringLiteral("text-muted")) });
+        if (row.duplicate) badges.append({ text("label.duplicate"), colors.color(QStringLiteral("status-idle")) });
+        int badgesWidth = 0;
+        for (const auto& b : std::as_const(badges)) badgesWidth += QFontMetrics(badgeFont).horizontalAdvance(b.first) + 14 + 8;
+
+        const int titleRoom = std::max(0, right - x - badgesWidth);
         const QString title = tm.elidedText(row.title, Qt::ElideRight, titleRoom);
 
         painter->setFont(titleFont);
         painter->setPen(colors.color(QStringLiteral("text-bright")));
         painter->drawText(QRect(x, y, titleRoom, titleHeight), Qt::AlignLeft | Qt::AlignVCenter, title);
 
-        if (row.solved) {
-            const QRect badge(x + tm.horizontalAdvance(title) + 8, y + (titleHeight - 18) / 2, badgeWidth, 18);
-            QColor green = colors.color(QStringLiteral("status-online"));
-            QColor fill = green;
+        int bx = x + tm.horizontalAdvance(title) + 8;
+        for (const auto& [words, tone] : std::as_const(badges)) {
+            const QRect badge(bx, y + (titleHeight - 18) / 2, QFontMetrics(badgeFont).horizontalAdvance(words) + 14, 18);
+            QColor fill = tone;
             fill.setAlpha(40);
 
             painter->setPen(Qt::NoPen);
@@ -209,8 +249,9 @@ public:
             painter->drawRoundedRect(badge, 4, 4);
 
             painter->setFont(badgeFont);
-            painter->setPen(green);
-            painter->drawText(badge, Qt::AlignCenter, solvedWords);
+            painter->setPen(tone);
+            painter->drawText(badge, Qt::AlignCenter, words);
+            bx = badge.right() + 9;
         }
         y += titleHeight + 6;
 
@@ -247,7 +288,9 @@ public:
         QFont count = base;
         count.setBold(true);
 
-        const QString replies = row.pinned && row.replies == 0 ? QStringLiteral("—")
+        // A question says its answers in its box.
+        const QString replies = model_->answers ? QString()
+                              : row.pinned && row.replies == 0 ? QStringLiteral("—")
                               : row.replies == 0 ? text("label.noReplies")
                               : row.replies == 1 ? text("label.oneReply") : text("label.replies").arg(row.replies);
 
@@ -336,6 +379,7 @@ ForumView::ForumView(QWidget* parent) : QFrame(parent) {
     list_->setModel(model_);
     list_->setItemDelegate(new ForumRowDelegate(model_, list_));
     list_->setUniformItemSizes(true);
+    list_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     list_->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
     list_->verticalScrollBar()->setSingleStep(24);
     list_->setSelectionMode(QAbstractItemView::NoSelection);
@@ -430,6 +474,12 @@ void ForumView::resetFilters() {
 
     sort_ = forum::Sort::Activity;
     showSortText();
+}
+
+void ForumView::setAnswers(bool on) {
+    if (on == model_->answers) return;
+    model_->answers = on;
+    list_->viewport()->update();
 }
 
 void ForumView::setRows(const QVector<Row>& rows, bool more) {

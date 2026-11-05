@@ -48,6 +48,8 @@ public:
         QDateTime lastActivity;
         bool solved = false;
         bool pinned = false;
+        bool locked = false;    ///< No new replies.
+        bool duplicate = false; ///< Closed as a duplicate of another post.
     };
 
     explicit ForumView(QWidget* parent = nullptr);
@@ -69,6 +71,9 @@ public:
 
     /** @brief Back to every post, latest activity first, nothing searched: as a forum opens. */
     void resetFilters();
+
+    /** @brief Question and answer mode: each row leads with a box of how many answers, green once one is accepted. */
+    void setAnswers(bool on);
 
     /** @brief A first page of posts, in place of what was shown. */
     void setRows(const QVector<Row>& rows, bool more);

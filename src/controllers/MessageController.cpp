@@ -420,6 +420,14 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
         {"TAGS_REQUIRED",      "messageBox.tagsRequired.error"},
         {"TAG_UNKNOWN",        "messageBox.tagUnknown.error"},
         {"POST_NOT_FOUND",     "messageBox.postNotFound.error"},
+        {"POST_LOCKED",        "messageBox.postLocked.error"},
+        {"NOT_QA",             "messageBox.notQa.error"},
+        {"OWN_ANSWER",         "messageBox.ownAnswer.error"},
+        {"DUPLICATE",          "messageBox.postDuplicate.error"},
+        {"ORIGINAL_NOT_FOUND", "messageBox.originalNotFound.error"},
+        {"ORIGINAL_DUPLICATE", "messageBox.originalDuplicate.error"},
+        {"TARGET_NOT_FOUND",   "messageBox.mergeTargetNotFound.error"},
+        {"TOO_LARGE",          "messageBox.mergeTooLarge.error"},
         {"PAGE_NOT_FOUND",     "messageBox.pageNotFound.error"},
         {"PARENT_NOT_FOUND",   "messageBox.pageParentNotFound.error"},
         {"TOO_DEEP",           "messageBox.pageTooDeep.error"},
@@ -1510,6 +1518,28 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
 
     case MAGIC_FORUM_SETTINGS_UPDATE:
         emit forumSettingsChanged(obj["channelId"].toString());
+        break;
+
+    case MAGIC_FORUM_VOTE_RESPONSE:
+        emit forumVoteAnswered(obj["replyId"].toString(), isSuccessStatus(obj), std::max(0, obj["votes"].toInt()), obj["voted"].toBool(),
+                               isSuccessStatus(obj) ? QString() : getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
+        break;
+
+    case MAGIC_FORUM_VOTES:
+        emit forumVotesChanged(obj["channelId"].toString(), obj["postId"].toString(), obj["replyId"].toString(),
+                               std::max(0, obj["votes"].toInt()));
+        break;
+
+    case MAGIC_FORUM_LOCK_RESPONSE:
+    case MAGIC_FORUM_DUPLICATE_RESPONSE:
+    case MAGIC_FORUM_MERGE_RESPONSE:
+        emit forumModerationAnswered(magic, obj["postId"].toString(), isSuccessStatus(obj), isSuccessStatus(obj) ? QString()
+                                     : getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
+        break;
+
+    case MAGIC_FORUM_SIMILAR_RESPONSE:
+        // Nothing found, or the index still being built: no list, and nothing said.
+        if (isSuccessStatus(obj)) emit forumSimilarReceived(obj);
         break;
 
     case MAGIC_DOCS_LIST_RESPONSE:
