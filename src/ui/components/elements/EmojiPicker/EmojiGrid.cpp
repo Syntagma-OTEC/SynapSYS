@@ -1,4 +1,5 @@
 #include "EmojiGrid.h"
+#include "src/theme/Typography.h"
 #include "src/theme/DisplayPrefs.h"
 #include "EmojiFont.h"
 #include "src/theme/ThemeColors.h"
@@ -157,7 +158,7 @@ void EmojiGrid::paintEvent(QPaintEvent* event) {
     auto& catalog = synapsys::utils::ExpressionCatalog::instance();
 
     QFont headingFont = font();
-    headingFont.setPixelSize(synapsys::theme::DisplayPrefs::textPx(11));
+    headingFont = synapsys::theme::textFont(synapsys::theme::Text::Label, headingFont);
     headingFont.setWeight(QFont::DemiBold);
     headingFont.setLetterSpacing(QFont::AbsoluteSpacing, 0.4);
 

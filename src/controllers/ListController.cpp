@@ -589,6 +589,7 @@ void ListController::refreshPanel() {
 
     // Nothing open: the list's columns and labels, and who sets them.
     summary_->clear();
+    summary_->setTitle(text("label.panelListTitle"));
     QVBoxLayout* columnsSection = summary_->addSection(text("label.listColumnsHeading"));
     QStringList names;
     for (const auto& c : columns()) {
@@ -603,12 +604,11 @@ void ListController::refreshPanel() {
     for (const auto& l : settings_.labels) labelNames << l.name;
     labelsSection->addWidget(plainLabel(labelNames.isEmpty() ? text("label.listNoLabels") : labelNames.join(QStringLiteral(" · ")),
                                         labelNames.isEmpty() ? "sidePanelMuted" : "sidePanelText", summary_));
+    // Beside the title, as the inbox has Mark all read.
     if (session_->canIn(channel, model::ManageChannels)) {
-        auto* edit = new QPushButton(text("button.listEditSettings"), summary_);
-        edit->setObjectName(QStringLiteral("sidePanelLink"));
-        edit->setCursor(Qt::PointingHandCursor);
+        QPushButton* edit = summary_->addAction(text("button.panelEdit"));
+        edit->setToolTip(text("button.listEditSettings"));
         connect(edit, &QPushButton::clicked, this, &ListController::editSettings);
-        labelsSection->addWidget(edit, 0, Qt::AlignLeft);
     }
     labelsSection->addWidget(plainLabel(text("label.listPickHint"), "sidePanelMuted", summary_));
     page_->setSidePanel(summary_);

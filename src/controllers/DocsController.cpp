@@ -699,6 +699,7 @@ void DocsController::refreshBar() {
 void DocsController::fillPanel() {
     if (!docsOpen()) return;
     panel_->clear();
+    panel_->setTitle(text("label.panelPageTitle"));
     DocsView* view = page_->docsView();
 
     // The open page's headings, each leading to itself.
@@ -706,7 +707,8 @@ void DocsController::fillPanel() {
     if (pageOpen) {
         const auto& headings = view->page()->headings();
         if (!headings.isEmpty()) {
-            QVBoxLayout* outline = panel_->addSection(text("label.docsOnThisPage"));
+            panel_->addTab(text("tab.docsOutline"));
+            QVBoxLayout* outline = panel_->addSection(QString());
             for (int i = 0; i < headings.size(); ++i) {
                 const DocsPageView::Heading& h = headings[i];
                 QPushButton* go = linkButton(QString(std::max(0, h.level - 2) * 3, QLatin1Char(' ')) + h.text, panel_);
@@ -721,7 +723,8 @@ void DocsController::fillPanel() {
         }
 
         // The newest versions, the current one first and brightest.
-        QVBoxLayout* versions = panel_->addSection(text("label.docsVersions"));
+        panel_->addTab(text("tab.docsVersions"));
+        QVBoxLayout* versions = panel_->addSection(QString());
         for (int i = 0; i < versions_.size() && i < kPanelVersions; ++i) {
             const docs::VersionInfo& v = versions_[i];
             QPushButton* go = linkButton(QStringLiteral("%1 · %2 · %3").arg(v.version).arg(nameOf(v.editedBy), agoText(v.editedAtMs)), panel_);
@@ -737,6 +740,7 @@ void DocsController::fillPanel() {
     }
 
     // Who writes here, as the server reckons it.
+    panel_->addTab(text("tab.docsAccess"));
     QVBoxLayout* who = panel_->addSection(text("label.docsWhoCanEdit"));
     if (editors_.contains(QString::number(model::kEveryoneRoleId))) {
         who->addWidget(plainLabel(text("label.docsEveryoneEdits"), "sidePanelText", panel_));

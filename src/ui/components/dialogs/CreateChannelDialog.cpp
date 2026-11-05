@@ -1,4 +1,5 @@
 #include "CreateChannelDialog.h"
+#include "src/theme/Typography.h"
 
 #include "src/theme/ThemeColors.h"
 #include "src/ui/components/delegates/ChannelItemDelegate.h"
@@ -164,7 +165,7 @@ namespace {
 
         QFont smallFont() const {
             QFont f = font();
-            f.setPointSizeF(std::max(7.0, font().pointSizeF() - 1.0));
+            f = synapsys::theme::textFont(synapsys::theme::Text::Meta, f);
             return f;
         }
 

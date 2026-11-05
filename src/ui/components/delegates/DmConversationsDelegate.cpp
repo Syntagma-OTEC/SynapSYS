@@ -1,4 +1,5 @@
 #include "DmConversationsDelegate.h"
+#include "src/theme/Typography.h"
 #include "src/theme/DisplayPrefs.h"
 #include "MemberItemDelegate.h"
 #include "PresenceAvatar.h"
@@ -66,7 +67,7 @@ void DmConversationsDelegate::paint(QPainter* painter, const QStyleOptionViewIte
     nameFont.setWeight(unread > 0 ? QFont::Bold : QFont::Medium);
     const QFontMetrics nfm(nameFont);
     QFont statusFont = option.font;
-    statusFont.setPointSizeF(std::max(7.0, option.font.pointSizeF() * 0.85));
+    statusFont = synapsys::theme::textFont(synapsys::theme::Text::Meta, statusFont);
     const QFontMetrics sfm(statusFont);
 
     // Room for the count at the end of the row, and for the tick after the name.

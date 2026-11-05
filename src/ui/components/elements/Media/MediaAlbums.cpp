@@ -293,7 +293,7 @@ MediaAlbumPage::MediaAlbumPage(QWidget* parent) : QWidget(parent) {
     name_ = new ElidedLabel(this);
     name_->setObjectName(QStringLiteral("mediaAlbumHeading"));
     meta_ = new ElidedLabel(this);
-    meta_->setObjectName(QStringLiteral("mediaMeta"));
+    meta_->setObjectName(QStringLiteral("mediaAlbumMeta"));
     for (ElidedLabel* l : { name_, meta_ }) {
         l->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
         words->addWidget(l);
@@ -425,14 +425,14 @@ void MediaAlbumPage::rebuildRows() {
         row->setObjectName(QStringLiteral("mediaAlbumRow"));
         row->setProperty("playing", item.id == playing_);
         row->setCursor(Qt::PointingHandCursor);
-        row->setFixedHeight(48);
+        row->setFixedHeight(52);
         auto* line = new QHBoxLayout(row);
         line->setContentsMargins(12, 0, 8, 0);
         line->setSpacing(14);
 
         auto* place = new QLabel(row);
         place->setObjectName(QStringLiteral("mediaMeta"));
-        place->setFixedWidth(24);
+        place->setFixedWidth(28);
         place->setAlignment(Qt::AlignCenter);
         if (item.id == playing_) place->setPixmap(UiMessageDelegate::tintedIcon(QStringLiteral(":/icons/assets/icons/media/wave.svg"), 14, themed("accent")));
         else place->setText(QString::number(n + 1));
@@ -444,10 +444,10 @@ void MediaAlbumPage::rebuildRows() {
         auto* by = new ElidedLabel(row);
         by->setObjectName(QStringLiteral("mediaMeta"));
         by->setFullText(text("label.albumBy").arg(item.by));
-        by->setFixedWidth(90);
+        by->setFixedWidth(120);
         const qint64 ms = item.kind == MediaView::Kind::Audio ? item.sound.durationMs : item.kind == MediaView::Kind::Video ? item.video.durationMs : 0;
         QLabel* length = plainLabel(ms > 0 ? FileGlyph::durationText(ms) : QString(), "mediaMeta", row);
-        length->setFixedWidth(44);
+        length->setFixedWidth(50);
         length->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
 
         auto* more = new QPushButton(row);

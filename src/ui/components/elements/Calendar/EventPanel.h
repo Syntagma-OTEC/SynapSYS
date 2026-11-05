@@ -15,7 +15,7 @@
 #include <QPair>
 #include <QString>
 #include <QVector>
-#include <QWidget>
+#include "src/ui/components/elements/ChannelViews/SidePanel.h"
 
 class QLabel;
 class QPushButton;
@@ -26,7 +26,7 @@ class EventPeople;
  * @class EventPanel
  * @brief An occurrence of an event, and answering it.
  */
-class EventPanel : public QWidget {
+class EventPanel : public SidePanel {
     Q_OBJECT
 public:
     /** @brief Someone going, as a circle: their picture, or their initial on their colour. */
@@ -62,8 +62,6 @@ public:
     void setData(const Data& data);
 
 signals:
-    void closeRequested();
-
     /** @brief One of the three answers was clicked: @p status, or "" when it was this account's and is taken back. */
     void rsvpRequested(const QString& status);
 
@@ -76,7 +74,6 @@ signals:
 
 private:
     QLabel*      when_ = nullptr;
-    QLabel*      title_ = nullptr;
     QLabel*      byline_ = nullptr;
     QLabel*      description_ = nullptr;
     QPushButton* going_ = nullptr;
@@ -84,8 +81,8 @@ private:
     QPushButton* cant_ = nullptr;
     QWidget*     answersBox_ = nullptr;
     QVBoxLayout* answerRows_ = nullptr;
-    QWidget*     goingBox_ = nullptr;
-    QLabel*      goingHeading_ = nullptr;
+    QLabel*      moreGoing_ = nullptr;
+    QLabel*      nobodyGoing_ = nullptr;
     EventPeople* people_ = nullptr;
     QPushButton* reminder_ = nullptr;
     QPushButton* export_ = nullptr;

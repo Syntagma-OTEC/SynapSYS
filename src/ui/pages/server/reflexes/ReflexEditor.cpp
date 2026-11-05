@@ -1,4 +1,5 @@
 #include "ReflexEditor.h"
+#include "src/theme/Typography.h"
 #include "FieldGrid.h"
 
 #include "EventPicker.h"
@@ -1475,7 +1476,7 @@ void ReflexEditor::refreshValues() {
 
         // The panel's chips a size below the message's, as the board has them.
         QFont small = font();
-        small.setPixelSize(synapsys::theme::DisplayPrefs::textPx(12));
+        small = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, small);
         for (const rx::ValueInfo& value : values) {
             const QPixmap chip = rx::valueChip(value.label, small, devicePixelRatioF());
             auto* button = new QPushButton(value.example, valuesHolder_);

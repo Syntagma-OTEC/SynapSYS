@@ -1,4 +1,5 @@
 #include "UsersItemDelegate.h"
+#include "src/theme/Typography.h"
 #include "src/ui/components/views/UsersTreeView.h"
 #include "src/ui/ChosenRow.h"
 #include "src/theme/DisplayPrefs.h"
@@ -101,7 +102,7 @@ void UsersItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
     const QFontMetrics nfm(nameFont);
 
     QFont statusFont = option.font;
-    statusFont.setPointSizeF(std::max(7.0, option.font.pointSizeF() * 0.85));
+    statusFont = synapsys::theme::textFont(synapsys::theme::Text::Meta, statusFont);
     const QFontMetrics sfm(statusFont);
 
     const int blockH = custom.isEmpty() ? nfm.height() : nfm.height() + sfm.height();

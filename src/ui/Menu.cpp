@@ -5,6 +5,7 @@
  */
 
 #include "Menu.h"
+#include "src/theme/Typography.h"
 
 #include "src/theme/ThemeColors.h"
 
@@ -96,8 +97,7 @@ void Menu::paintEvent(QPaintEvent* event) {
 
     // A step smaller than the words and faded: something to know, not something to read first.
     QFont small = font();
-    if (small.pointSizeF() > 0) small.setPointSizeF(small.pointSizeF() * 0.85);
-    else small.setPixelSize(std::max(9, small.pixelSize() * 85 / 100));
+    small = synapsys::theme::textFont(synapsys::theme::Text::Meta, small);
 
     const auto& colours = synapsys::theme::ThemeColors::instance();
     QPainter painter(this);

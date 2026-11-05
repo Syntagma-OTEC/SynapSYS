@@ -1,4 +1,5 @@
 #include "StreamPanel.h"
+#include "src/theme/Typography.h"
 
 #include "StreamGrid.h"
 #include "StreamPaint.h"
@@ -58,11 +59,11 @@ protected:
 
         // LIVE NOW · 3 · pictures start when you watch
         QFont caps = font();
-        caps.setPixelSize(DisplayPrefs::textPx(12));
+        caps = synapsys::theme::textFont(synapsys::theme::Text::Label, caps);
         caps.setWeight(QFont::DemiBold);
         caps.setLetterSpacing(QFont::PercentageSpacing, 104);
         QFont note = font();
-        note.setPixelSize(DisplayPrefs::textPx(12));
+        note = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, note);
         const QString head = t("label.streamLiveNow").arg(live_.size());
         p.setFont(caps);
         p.setPen(token("text-muted"));
@@ -77,10 +78,10 @@ protected:
         const int columns = 3;
         const int cardWidth = (width() - (columns - 1) * 12) / columns;
         QFont name = font();
-        name.setPixelSize(DisplayPrefs::textPx(14));
+        name = synapsys::theme::textFont(synapsys::theme::Text::Body, name);
         name.setWeight(QFont::DemiBold);
         QFont small = font();
-        small.setPixelSize(DisplayPrefs::textPx(11));
+        small = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, small);
         for (int i = 0; i < live_.size(); ++i) {
             const StreamView& s = live_[i];
             const int x = (i % columns) * (cardWidth + 12);
@@ -172,7 +173,7 @@ private:
 
     QFont textFont() const {
         QFont f = font();
-        f.setPixelSize(DisplayPrefs::textPx(14));
+        f = synapsys::theme::textFont(synapsys::theme::Text::Meta, f);
         return f;
     }
 

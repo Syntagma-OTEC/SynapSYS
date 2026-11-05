@@ -1,4 +1,5 @@
 #include "ChannelsSection.h"
+#include "src/theme/Typography.h"
 #include "src/ui/Icons.h"
 #include "ui_channelsSection.h"
 #include "ChannelPermissionsPane.h"
@@ -111,7 +112,7 @@ namespace {
         /** @return The font of the REFLEX tag. */
         static QFont reflexTagFont(const QFont& base) {
             QFont tag = base;
-            tag.setPixelSize(synapsys::theme::DisplayPrefs::textPx(9));
+            tag = synapsys::theme::textFont(synapsys::theme::Text::Badge, tag);
             tag.setBold(true);
             tag.setLetterSpacing(QFont::PercentageSpacing, 106);
             return tag;

@@ -1,6 +1,6 @@
 #include "EventPanel.h"
+#include "src/theme/Typography.h"
 
-#include "src/theme/ThemeColors.h"
 #include "src/theme/WallpaperSurface.h"
 #include "src/utils/AvatarCache.h"
 
@@ -9,9 +9,7 @@
 #include <QLabel>
 #include <QPainter>
 #include <QPushButton>
-#include <QScrollArea>
 #include <QStyle>
-#include <QToolButton>
 #include <QVBoxLayout>
 
 namespace {
@@ -46,21 +44,21 @@ namespace {
 
 /**
  * @class EventPeople
- * @brief The first few going, as the board's circles, and how many more.
+ * @brief The first few going, a row each: their picture, or their initial on their color, and their name.
  */
 class EventPeople : public QWidget {
 public:
     explicit EventPeople(QWidget* parent) : QWidget(parent) {
         setObjectName(QStringLiteral("eventPeople"));
-        setFixedHeight(kSize);
         setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+        setFixedHeight(0);
 
         QObject::connect(&AvatarCache::instance(), &AvatarCache::avatarReady, this, [this](const QString&) { update(); });
     }
 
-    void setPeople(const QVector<EventPanel::Person>& people, int more) {
+    void setPeople(const QVector<EventPanel::Person>& people) {
         people_ = people;
-        more_ = more;
+        setFixedHeight(static_cast<int>(people_.size()) * kRow);
         update();
     }
 
@@ -69,101 +67,71 @@ protected:
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing, true);
 
-        int x = 0;
-        auto circle = [&](const QColor& fill, const QString& words, const QColor& ink) {
-            const QRectF r(x, 0, kSize, kSize);
-            p.setPen(Qt::NoPen);
-            p.setBrush(fill);
-            p.drawEllipse(r);
+        QFont initial = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, font());
+        initial.setWeight(QFont::DemiBold);
+        const QFont name = synapsys::theme::textFont(synapsys::theme::Text::Body, font());
+        const QColor ink = synapsys::theme::textColor(synapsys::theme::Text::Body);
 
-            QFont f = font();
-            f.setPixelSize(11);
-            f.setWeight(QFont::DemiBold);
-            p.setFont(f);
-            p.setPen(ink);
-            p.drawText(r, Qt::AlignCenter, words);
-        };
+        for (int i = 0; i < people_.size(); ++i) {
+            const EventPanel::Person& person = people_[i];
+            const QRect circle(0, i * kRow + (kRow - kSize) / 2, kSize, kSize);
 
-        for (const EventPanel::Person& person : std::as_const(people_)) {
-            // Their picture, still; their initial on their colour otherwise.
+            // Their picture, still; their initial on their color otherwise.
             const QPixmap picture = person.picture.isEmpty() ? QPixmap()
                                   : AvatarCache::instance().get(person.name, person.picture, kSize, true);
-            if (!picture.isNull()) p.drawPixmap(QRect(x, 0, kSize, kSize), picture);
-            else circle(person.colour, person.name.left(1).toUpper(), Qt::white);
-            x += kSize + 4;
-        }
+            if (!picture.isNull()) {
+                p.drawPixmap(circle, picture);
+            } else {
+                p.setPen(Qt::NoPen);
+                p.setBrush(person.colour);
+                p.drawEllipse(circle);
+                p.setFont(initial);
+                p.setPen(Qt::white);
+                p.drawText(circle, Qt::AlignCenter, person.name.left(1).toUpper());
+            }
 
-        if (more_ > 0) {
-            const QColor muted = synapsys::theme::ThemeColors::instance().color(QStringLiteral("text-muted"));
-            circle(synapsys::theme::ThemeColors::instance().surface(QStringLiteral("hover-surface")),
-                   QStringLiteral("+%1").arg(more_), muted);
+            const QRect line(kSize + 10, i * kRow, std::max(0, width() - kSize - 10), kRow);
+            p.setFont(name);
+            p.setPen(ink);
+            p.drawText(line, Qt::AlignLeft | Qt::AlignVCenter, QFontMetrics(name).elidedText(person.name, Qt::ElideRight, line.width()));
         }
     }
 
 private:
     static constexpr int kSize = 26;
+    static constexpr int kRow = 34;
     QVector<EventPanel::Person> people_;
-    int more_ = 0;
 };
 
-EventPanel::EventPanel(QWidget* parent) : QWidget(parent) {
-    setObjectName(QStringLiteral("sidePanel"));
-    setAttribute(Qt::WA_StyledBackground, true);
+EventPanel::EventPanel(QWidget* parent) : SidePanel(parent) {
+    // Its title over it, the way out beside; what it is, and who is going, a tab each.
+    setClosable(true, text("tooltip.eventClose"));
+    edit_ = addAction(text("button.eventEdit"));
 
-    // A panel: with a wallpaper, it lets it through at the chosen opacity.
-    setProperty(synapsys::theme::WallpaperSurface::kPanelProperty, true);
+    const int about = addTab(text("tab.eventAbout"));
+    const int going = addTab(text("tab.eventGoing"));
+    QWidget* aboutPage = page(about);
 
-    auto* outer = new QVBoxLayout(this);
-    outer->setContentsMargins(0, 0, 0, 0);
-
-    auto* scroll = new QScrollArea(this);
-    scroll->setObjectName(QStringLiteral("sidePanelScroll"));
-    scroll->setWidgetResizable(true);
-    scroll->setFrameShape(QFrame::NoFrame);
-    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    scroll->viewport()->setAutoFillBackground(false);
-
-    auto* inner = new QWidget(scroll);
-    inner->setObjectName(QStringLiteral("sidePanelInner"));
-    auto* column = new QVBoxLayout(inner);
-    column->setContentsMargins(16, 16, 16, 16);
-    column->setSpacing(14);
-
-    scroll->setWidget(inner);
-    outer->addWidget(scroll);
-
-    // When, what, and by whom; the way out beside them.
-    auto* head = new QHBoxLayout;
-    auto* heading = new QVBoxLayout;
+    // When, by whom, and what it is.
+    QVBoxLayout* heading = addSection(QString(), about);
     heading->setSpacing(4);
-    when_ = plainLabel(QString(), "eventWhen", inner);
-    title_ = plainLabel(QString(), "eventTitle", inner);
-    byline_ = plainLabel(QString(), "sidePanelMuted", inner);
-
+    when_ = plainLabel(QString(), "eventWhen", aboutPage);
+    byline_ = plainLabel(QString(), "sidePanelMuted", aboutPage);
     heading->addWidget(when_);
-    heading->addWidget(title_);
     heading->addWidget(byline_);
 
-    auto* close = new QToolButton(inner);
-    close->setObjectName(QStringLiteral("listItemClose"));
-    close->setText(QStringLiteral("✕"));
-    close->setToolTip(text("tooltip.eventClose"));
-    close->setCursor(Qt::PointingHandCursor);
-
-    head->addLayout(heading, 1);
-    head->addWidget(close, 0, Qt::AlignTop);
-    column->addLayout(head);
-
-    description_ = plainLabel(QString(), "sidePanelText", inner);
+    description_ = plainLabel(QString(), "sidePanelText", aboutPage);
     description_->setTextInteractionFlags(Qt::TextSelectableByMouse);
-    column->addWidget(description_);
+    heading->addSpacing(8);
+    heading->addWidget(description_);
 
     // Going, maybe, can't: how many said each, this account's outlined.
+    QVBoxLayout* answering = addSection(QString(), about);
     auto* answers = new QHBoxLayout;
     answers->setSpacing(6);
 
     auto rsvpButton = [&](const char* key) {
-        auto* b = new QPushButton(inner);
+        auto* b = new QPushButton(aboutPage);
         b->setObjectName(QStringLiteral("eventRsvp"));
         b->setProperty("answer", QString::fromLatin1(key));
         b->setCursor(Qt::PointingHandCursor);
@@ -176,10 +144,10 @@ EventPanel::EventPanel(QWidget* parent) : QWidget(parent) {
     going_ = rsvpButton("going");
     maybe_ = rsvpButton("maybe");
     cant_ = rsvpButton("cant");
-    column->addLayout(answers);
+    answering->addLayout(answers);
 
     // This account's answers to what it asks.
-    answersBox_ = new QWidget(inner);
+    answersBox_ = new QWidget(aboutPage);
     answersBox_->setObjectName(QStringLiteral("eventAnswers"));
     answersBox_->setProperty(synapsys::theme::WallpaperSurface::kPanelProperty, true);
     answersBox_->setAttribute(Qt::WA_StyledBackground, true);
@@ -195,48 +163,35 @@ EventPanel::EventPanel(QWidget* parent) : QWidget(parent) {
 
     auto* change = linkButton(text("button.eventChangeAnswers"), answersBox_);
     answersColumn->addWidget(change, 0, Qt::AlignLeft);
-    column->addWidget(answersBox_);
-
-    // Who is going.
-    goingBox_ = new QWidget(inner);
-    goingBox_->setObjectName(QStringLiteral("sidePanelSection"));
-    auto* goingColumn = new QVBoxLayout(goingBox_);
-    goingColumn->setContentsMargins(0, 0, 0, 0);
-    goingColumn->setSpacing(8);
-
-    goingHeading_ = plainLabel(text("label.eventGoingHeading"), "sidePanelHeading", goingBox_);
-    goingColumn->addWidget(goingHeading_);
-    people_ = new EventPeople(goingBox_);
-    goingColumn->addWidget(people_);
-    column->addWidget(goingBox_);
+    answering->addSpacing(6);
+    answering->addWidget(answersBox_);
 
     // Its reminder, and taking it along: a line each, the panel being narrow.
-    auto* foot = new QVBoxLayout;
-    foot->setSpacing(2);
-    reminder_ = linkButton(QString(), inner);
+    QVBoxLayout* along = addSection(QString(), about);
+    along->setSpacing(2);
+    reminder_ = linkButton(QString(), aboutPage);
     reminder_->setObjectName(QStringLiteral("eventFootLink"));
-    export_ = linkButton(text("button.eventExport"), inner);
+    export_ = linkButton(text("button.eventExport"), aboutPage);
     export_->setObjectName(QStringLiteral("eventFootLink"));
-    foot->addWidget(reminder_, 0, Qt::AlignLeft);
-    foot->addWidget(export_, 0, Qt::AlignLeft);
-    column->addLayout(foot);
+    along->addWidget(reminder_, 0, Qt::AlignLeft);
+    along->addWidget(export_, 0, Qt::AlignLeft);
 
-    column->addStretch(1);
-    // Reading everyone's answers on a line of its own; changing and cancelling under it.
-    readAnswers_ = linkButton(text("button.eventReadAnswers"), inner);
-    column->addWidget(readAnswers_, 0, Qt::AlignLeft);
-
-    auto* actions = new QHBoxLayout;
-    edit_ = linkButton(text("button.eventEdit"), inner);
-    delete_ = linkButton(text("button.eventDelete"), inner);
+    delete_ = linkButton(text("button.eventDelete"), aboutPage);
     delete_->setProperty("danger", true);
+    foot(about)->addWidget(delete_, 0, Qt::AlignLeft);
 
-    actions->addWidget(edit_);
-    actions->addStretch(1);
-    actions->addWidget(delete_);
-    column->addLayout(actions);
+    // Who is going, the first few by name; everyone's answers under them.
+    QVBoxLayout* goingColumn = addSection(QString(), going);
+    people_ = new EventPeople(page(going));
+    goingColumn->addWidget(people_);
+    moreGoing_ = plainLabel(QString(), "sidePanelMuted", page(going));
+    goingColumn->addWidget(moreGoing_);
+    nobodyGoing_ = plainLabel(text("label.eventNobodyGoing"), "sidePanelMuted", page(going));
+    goingColumn->addWidget(nobodyGoing_);
 
-    connect(close, &QToolButton::clicked, this, &EventPanel::closeRequested);
+    readAnswers_ = linkButton(text("button.eventReadAnswers"), page(going));
+    foot(going)->addWidget(readAnswers_, 0, Qt::AlignLeft);
+
     for (QPushButton* b : { going_, maybe_, cant_ })
         connect(b, &QPushButton::clicked, this, [this, b] {
             const QString answer = b->property("answer").toString();
@@ -257,7 +212,7 @@ void EventPanel::setData(const Data& data) {
     data_ = data;
 
     when_->setText(data.when);
-    title_->setText(data.title);
+    setTitle(data.title);
     byline_->setText(data.byline);
     byline_->setVisible(!data.byline.isEmpty());
 
@@ -286,8 +241,10 @@ void EventPanel::setData(const Data& data) {
     const bool coming = data.mine == QLatin1String("going") || data.mine == QLatin1String("maybe");
     answersBox_->setVisible(data.asks && coming && !data.loading);
 
-    people_->setPeople(data.people, data.moreGoing);
-    goingBox_->setVisible(!data.people.isEmpty());
+    people_->setPeople(data.people);
+    moreGoing_->setText(text("label.eventMoreGoing").arg(data.moreGoing));
+    moreGoing_->setVisible(data.moreGoing > 0);
+    nobodyGoing_->setVisible(data.people.isEmpty());
 
     reminder_->setText(data.reminder);
     readAnswers_->setVisible(data.mayReadAnswers && data.asks);

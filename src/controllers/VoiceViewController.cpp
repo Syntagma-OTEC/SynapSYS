@@ -1,4 +1,5 @@
 #include "VoiceViewController.h"
+#include "src/theme/Typography.h"
 
 #include "VoiceController.h"
 
@@ -59,10 +60,10 @@ namespace {
             p.drawPixmap(QPointF(8, (height() - 28) / 2.0), voicepaint::face(face_, 28, devicePixelRatioF()));
 
             QFont name = font();
-            name.setPixelSize(synapsys::theme::DisplayPrefs::textPx(14));
+            name = synapsys::theme::textFont(synapsys::theme::Text::Body, name);
             name.setWeight(QFont::DemiBold);
             QFont line = font();
-            line.setPixelSize(synapsys::theme::DisplayPrefs::textPx(12));
+            line = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, line);
             const QFontMetrics nm(name), lm(line);
             const int x = 8 + 28 + 10;
             const int room = width() - x - 8;

@@ -1,4 +1,5 @@
 #include "PanelButton.h"
+#include "src/theme/Typography.h"
 
 #include "src/theme/ThemeColors.h"
 
@@ -78,7 +79,7 @@ void PanelButton::paintEvent(QPaintEvent* event) {
 
     // Over the glyph's top right, inside the button: nothing outside it is painted.
     QFont font = this->font();
-    font.setPixelSize(9);
+    font = synapsys::theme::textFont(synapsys::theme::Text::Badge, font);
     font.setBold(true);
     const QString text = badge_ > 99 ? QStringLiteral("99+") : QString::number(badge_);
     const int h = 13;

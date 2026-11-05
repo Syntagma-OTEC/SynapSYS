@@ -184,9 +184,13 @@ void AnnouncementController::requestArchive() {
 void AnnouncementController::fillPanel(const QJsonArray& months, const QJsonArray& posters) {
     const quint64 channel = session_->currentChannelId();
     panel_->clear();
+    panel_->setTitle(text("label.panelAnnouncementsTitle"));
 
     // Who may post, as the server reckons it: only those who manage permissions see the overwrites that decide it.
-    QVBoxLayout* section = panel_->addSection(text("label.whoCanPost"));
+    // Who posts and how this device tells of it; the months there are posts in, a tab of their own.
+    const int aboutTab = panel_->addTab(text("tab.announcementsAbout"));
+    const int archiveTab = panel_->addTab(text("tab.announcementsArchive"));
+    QVBoxLayout* section = panel_->addSection(text("label.whoCanPost"), aboutTab);
     QSet<quint64> ids;
     for (const QJsonValue& id : posters) ids.insert(id.toString().toULongLong());
 
@@ -203,7 +207,7 @@ void AnnouncementController::fillPanel(const QJsonArray& months, const QJsonArra
     }
 
     // How this device tells of new posts here.
-    QVBoxLayout* notify = panel_->addSection(text("label.postNotifications"));
+    QVBoxLayout* notify = panel_->addSection(text("label.postNotifications"), aboutTab);
     // The channel's own level, as its Notifications dialog sets it; the same as the category's leaves it following.
     using Settings = network::NotifySettings;
     const QString id = QString::number(channel);
@@ -226,7 +230,7 @@ void AnnouncementController::fillPanel(const QJsonArray& months, const QJsonArra
     notify->addWidget(plainLabel(text("label.notifyHint"), "sidePanelMuted", panel_));
 
     // The months there are posts in, the newest first; each opens at its first post.
-    QVBoxLayout* archive = panel_->addSection(text("label.postArchive"));
+    QVBoxLayout* archive = panel_->addSection(QString(), archiveTab);
     if (months.isEmpty()) archive->addWidget(plainLabel(text("label.noPostsYet"), "sidePanelMuted", panel_));
 
     // A button per month, so no more than fifty years of them, and each month once.

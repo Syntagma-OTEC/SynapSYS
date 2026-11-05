@@ -1,4 +1,5 @@
 #include "ForumView.h"
+#include "src/theme/Typography.h"
 #include "src/theme/DisplayPrefs.h"
 
 #include "src/theme/ThemeColors.h"
@@ -165,13 +166,13 @@ public:
         const QFont base = option.font;
         QFont titleFont = base;
         titleFont.setBold(true);
-        titleFont.setPointSizeF(base.pointSizeF() + 1.0);
+        titleFont = synapsys::theme::textFont(synapsys::theme::Text::Heading, titleFont);
 
         QFont small = base;
-        small.setPointSizeF(std::max(7.0, base.pointSizeF() - 1.5));
+        small = synapsys::theme::textFont(synapsys::theme::Text::Meta, small);
 
         QFont chipFont = base;
-        chipFont.setPointSizeF(std::max(7.0, base.pointSizeF() - 2.5));
+        chipFont = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, chipFont);
 
         const QFontMetrics tm(titleFont), bm(base), sm(small), cm(chipFont);
 
@@ -189,7 +190,7 @@ public:
 
             QFont number = base;
             number.setBold(true);
-            number.setPixelSize(synapsys::theme::DisplayPrefs::textPx(17));
+            number = synapsys::theme::textFont(synapsys::theme::Text::Heading, number);
             const QFontMetrics nm(number);
             const QString word = row.replies == 1 ? text("label.answerWord") : text("label.answersWord");
             const int stack = nm.height() + QFontMetrics(chipFont).height();

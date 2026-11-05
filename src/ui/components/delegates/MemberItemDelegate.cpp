@@ -1,4 +1,5 @@
 #include "MemberItemDelegate.h"
+#include "src/theme/Typography.h"
 #include "src/ui/components/elements/MemberCard/RolePill.h"
 #include "src/theme/DisplayPrefs.h"
 
@@ -116,14 +117,14 @@ void MemberItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& op
     const QFontMetrics nfm(nameFont);
 
     QFont small = option.font;
-    small.setPointSizeF(std::max(7.0, option.font.pointSizeF() - 1.5));
+    small = synapsys::theme::textFont(synapsys::theme::Text::Meta, small);
     const QFontMetrics sfm(small);
     const int youWidth = self ? sfm.horizontalAdvance(tr("label.you")) + 6 : 0;
 
     // The role as a member card shows it: a dot of its colour and its name on a quiet chip.
     QFont pillFont = option.font;
     pillFont.setBold(false);
-    pillFont.setPixelSize(synapsys::theme::DisplayPrefs::textPx(12));
+    pillFont = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, pillFont);
     pillFont.setWeight(QFont::Medium);
     QString pillText = index.data(AdminUserModel::TopRoleNameRole).toString();
     if (pillText == QLatin1String("@everyone")) pillText = QCoreApplication::translate("MemberItemDelegate", "label.roleMember");

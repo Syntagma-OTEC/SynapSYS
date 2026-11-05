@@ -212,6 +212,11 @@ protected:
     /** @brief Plays the card's animations while it is on screen, and only then. */
     void showEvent(QShowEvent* event) override;
 
+    /** @brief On one's own card, the presence dot is a button: its menu on a click, its cursor and its tip. */
+    void mouseReleaseEvent(QMouseEvent* event) override;
+    void mouseMoveEvent(QMouseEvent* event) override;
+    bool event(QEvent* event) override;
+
     /** @brief Pauses them, and folds the roles for the next time. */
     void hideEvent(QHideEvent* event) override;
 
@@ -292,8 +297,9 @@ private:
     void refreshTimeout();
     QPushButton* edit_      = nullptr;
 
-    /** @brief On one's own card: the presence shown, and a click to choose another. */
-    QPushButton* presence_  = nullptr;
+    /** @return Where the presence dot is drawn, with its ring; and whether a click on it chooses a presence: one's own card. */
+    QRectF presenceDot() const;
+    bool presenceClickable() const;
 
     /** @brief The rows of the name and of the username, so the copy button can follow the username. */
     QHBoxLayout* nameRow_   = nullptr;

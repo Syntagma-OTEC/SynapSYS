@@ -1,4 +1,5 @@
 #include "ChannelPermissionsPane.h"
+#include "src/theme/Typography.h"
 #include "src/theme/DisplayPrefs.h"
 
 #include "PermissionNames.h"
@@ -237,7 +238,7 @@ namespace {
                 else if (part == Allow) paintGlyph(&p, mark, kTickPath, ink, 3.0);
                 else {
                     QFont f = font();
-                    f.setPixelSize(15);
+                    f = synapsys::theme::textFont(synapsys::theme::Text::Body, f);
                     p.setFont(f);
                     p.setPen(ink);
                     p.drawText(cell, Qt::AlignCenter, QStringLiteral("⁄"));
@@ -351,7 +352,7 @@ namespace {
             int right = width() - 8;
             if (!kind_.isEmpty()) {
                 QFont small = font();
-                small.setPixelSize(synapsys::theme::DisplayPrefs::textPx(11));
+                small = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, small);
                 const QFontMetrics fm(small);
                 const int w = fm.horizontalAdvance(kind_);
                 p.setFont(small);

@@ -1,4 +1,5 @@
 #include "ServerHeader.h"
+#include "src/theme/Typography.h"
 
 #include "PanelButton.h"
 #include "src/ui/PlainText.h"
@@ -112,7 +113,7 @@ void ServerHeader::paintEvent(QPaintEvent* event) {
 
     // The name over the message, the pair centred together.
     QFont messageFont = font();
-    messageFont.setPointSizeF(std::max(7.0, font().pointSizeF() - 1.5));
+    messageFont = synapsys::theme::textFont(synapsys::theme::Text::Meta, messageFont);
     const QFontMetrics mfm(messageFont);
     const int gap = 1;
     const int top = (height() - fm.height() - gap - mfm.height()) / 2;

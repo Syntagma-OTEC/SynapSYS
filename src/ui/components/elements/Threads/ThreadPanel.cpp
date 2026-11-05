@@ -1,4 +1,5 @@
 #include "ThreadPanel.h"
+#include "src/theme/Typography.h"
 
 #include "src/theme/ThemeColors.h"
 #include "src/theme/WallpaperSurface.h"
@@ -71,7 +72,7 @@ protected:
         const QFontMetrics nfm(nameFont);
 
         QFont small = font();
-        small.setPointSizeF(std::max(7.0, small.pointSizeF() - 1.5));
+        small = synapsys::theme::textFont(synapsys::theme::Text::Meta, small);
         const QFontMetrics sfm(small);
         const int top = (height() - nfm.height() - 1 - sfm.height()) / 2;
 

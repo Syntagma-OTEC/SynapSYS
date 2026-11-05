@@ -1,4 +1,5 @@
 #include "GoLiveDialog.h"
+#include "src/theme/Typography.h"
 
 #include "src/theme/DisplayPrefs.h"
 #include "src/theme/ThemeColors.h"
@@ -125,10 +126,10 @@ protected:
         p.setRenderHint(QPainter::Antialiasing, true);
         p.setRenderHint(QPainter::SmoothPixmapTransform, true);
         QFont name = font();
-        name.setPixelSize(DisplayPrefs::textPx(13));
+        name = synapsys::theme::textFont(synapsys::theme::Text::Body, name);
         name.setWeight(QFont::DemiBold);
         QFont detail = font();
-        detail.setPixelSize(DisplayPrefs::textPx(12));
+        detail = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, detail);
 
         for (int i = 0; i < cards_.size(); ++i) {
             const Card& c = cards_[i];

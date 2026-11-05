@@ -1,4 +1,5 @@
 #include "ValueEntryDelegate.h"
+#include "src/theme/Typography.h"
 #include "src/theme/DisplayPrefs.h"
 
 #include "ReflexUi.h"
@@ -109,20 +110,20 @@ void ValueEntryDelegate::paint(QPainter* painter, const QStyleOptionViewItem& op
         painter->drawPixmap(QRect(name.left(), name.top() + (name.height() - kInitial) / 2, kInitial, kInitial), initial);
         name.setLeft(name.left() + kInitial + 10);
     }
-    font.setPixelSize(synapsys::theme::DisplayPrefs::textPx(13));
+    font = synapsys::theme::textFont(synapsys::theme::Text::Meta, font);
     font.setWeight(QFont::Normal);
     painter->setFont(font);
     painter->setPen(colour("text-bright"));
     painter->drawText(name, Qt::AlignLeft | Qt::AlignVCenter,
                       QFontMetrics(font).elidedText(index.data(Qt::DisplayRole).toString(), Qt::ElideRight, std::max(0, name.width())));
 
-    font.setPixelSize(synapsys::theme::DisplayPrefs::textPx(14));
+    font = synapsys::theme::textFont(synapsys::theme::Text::Meta, font);
     font.setWeight(QFont::DemiBold);
     painter->setFont(font);
     painter->drawText(value, Qt::AlignLeft | Qt::AlignVCenter,
                       QFontMetrics(font).elidedText(index.data(ValueTextRole).toString(), Qt::ElideRight, value.width()));
 
-    font.setPixelSize(synapsys::theme::DisplayPrefs::textPx(12));
+    font = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, font);
     font.setWeight(QFont::Normal);
     painter->setFont(font);
     painter->setPen(colour("text-muted"));

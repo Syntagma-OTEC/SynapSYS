@@ -1,4 +1,5 @@
 #include "CardDialogs.h"
+#include "src/theme/Typography.h"
 
 #include "src/ui/PlainText.h"
 #include "src/theme/ThemeColors.h"
@@ -769,7 +770,7 @@ namespace {
         p.drawEllipse(QRectF(0, 0, kAvatar, kAvatar));
 
         QFont f = p.font();
-        f.setPixelSize(11);
+        f = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, f);
         f.setBold(true);
         p.setFont(f);
         p.setPen(colors.color(QStringLiteral("text-bright")));

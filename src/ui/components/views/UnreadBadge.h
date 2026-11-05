@@ -6,6 +6,8 @@
 
 #pragma once
 
+#include "src/theme/Typography.h"
+
 #include <QFont>
 #include <QPainter>
 #include <QRect>
@@ -33,7 +35,7 @@ namespace UnreadBadge {
         if (count <= 0) return 0;
         QFont f = baseFont;
         f.setBold(true);
-        f.setPointSizeF(std::max(7.0, baseFont.pointSizeF() - 1.5));
+        f = synapsys::theme::textFont(synapsys::theme::Text::Badge, f);
         const int h = std::min(row.height() - 4, 16);
         return std::max(h, QFontMetrics(f).horizontalAdvance(count > 99 ? QStringLiteral("99+") : QString::number(count)) + 10) + 8;
     }
@@ -45,7 +47,7 @@ namespace UnreadBadge {
 
         QFont f = baseFont;
         f.setBold(true);
-        f.setPointSizeF(std::max(7.0, baseFont.pointSizeF() - 1.5));
+        f = synapsys::theme::textFont(synapsys::theme::Text::Badge, f);
         const QFontMetrics fm(f);
 
         const int h = std::min(row.height() - 4, 16);

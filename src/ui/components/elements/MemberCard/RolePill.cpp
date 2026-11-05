@@ -1,4 +1,5 @@
 #include "RolePill.h"
+#include "src/theme/Typography.h"
 #include "src/theme/DisplayPrefs.h"
 
 #include "src/theme/ThemeColors.h"
@@ -29,7 +30,7 @@ RolePill::RolePill(const QString& name, const QColor& colour, std::function<void
     setMouseTracking(remove_ != nullptr);
 
     QFont f = font();
-    f.setPixelSize(synapsys::theme::DisplayPrefs::textPx(12));
+    f = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, f);
     f.setWeight(QFont::Medium);
     setFont(f);
 }
@@ -89,7 +90,7 @@ QWidget* RolePill::dividerHeading(const QString& name, QWidget* parent) {
     label->setTextFormat(Qt::PlainText);
 
     QFont small = label->font();
-    small.setPixelSize(synapsys::theme::DisplayPrefs::textPx(11));
+    small = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, small);
     small.setWeight(QFont::DemiBold);
     small.setLetterSpacing(QFont::PercentageSpacing, 106);
     label->setFont(small);

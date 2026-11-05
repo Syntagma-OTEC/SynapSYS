@@ -1,6 +1,7 @@
 #pragma once
 
 #include "StreamPanel.h"
+#include "src/theme/Typography.h"
 #include "VoicePainting.h"
 #include "src/theme/DisplayPrefs.h"
 #include "src/theme/ThemeColors.h"
@@ -71,7 +72,7 @@ namespace streampaint {
     /** @brief The red LIVE mark. */
     inline void liveMark(QPainter& p, const QPointF& at) {
         QFont f = QFont();
-        f.setPixelSize(synapsys::theme::DisplayPrefs::textPx(10));
+        f = synapsys::theme::textFont(synapsys::theme::Text::Badge, f);
         f.setWeight(QFont::Bold);
         f.setLetterSpacing(QFont::PercentageSpacing, 104);
         const QString text = t("label.streamLive");

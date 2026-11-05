@@ -5,6 +5,7 @@
  */
 
 #include "ForwardDialog.h"
+#include "src/theme/Typography.h"
 
 #include "src/theme/ThemeColors.h"
 #include "src/ui/Icons.h"
@@ -114,7 +115,7 @@ public:
         const int x = badge.right() + 11;
         const QRect words(x, row.top(), box.left() - 10 - x, row.height());
         QFont small = option.font;
-        small.setPointSizeF(std::max(7.0, option.font.pointSizeF() - 2));
+        small = synapsys::theme::textFont(synapsys::theme::Text::Meta, small);
         const QFontMetrics fm(option.font), sm(small);
         const int top = words.top() + (words.height() - fm.height() - sm.height()) / 2;
         p->setFont(option.font);

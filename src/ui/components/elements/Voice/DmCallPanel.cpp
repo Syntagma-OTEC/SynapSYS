@@ -1,4 +1,5 @@
 #include "DmCallPanel.h"
+#include "src/theme/Typography.h"
 
 #include "StreamGrid.h"
 #include "StreamPaint.h"
@@ -58,9 +59,9 @@ protected:
         const qreal ratio = devicePixelRatioF();
 
         QFont name = font();
-        name.setPixelSize(synapsys::theme::DisplayPrefs::textPx(14));
+        name = synapsys::theme::textFont(synapsys::theme::Text::Body, name);
         QFont note = font();
-        note.setPixelSize(synapsys::theme::DisplayPrefs::textPx(12));
+        note = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, note);
         const int block = kFace + 10 + 20 + 18;
         const int top = (height() - block) / 2;
         const int left = width() / 2 - kFace - kFaceGap / 2;

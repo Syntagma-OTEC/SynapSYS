@@ -14,7 +14,7 @@
 
 #include <QString>
 #include <QVector>
-#include <QWidget>
+#include "src/ui/components/elements/ChannelViews/SidePanel.h"
 
 class QLabel;
 class QPushButton;
@@ -22,9 +22,9 @@ class QVBoxLayout;
 
 /**
  * @class SchedulingPanel
- * @brief The best times of a poll, and who has said.
+ * @brief The best times of a poll and who has said, and the polls before it: a tab each.
  */
-class SchedulingPanel : public QWidget {
+class SchedulingPanel : public SidePanel {
     Q_OBJECT
 public:
     /** @brief One best time: when, and how many are free in it. */
@@ -63,9 +63,11 @@ signals:
     void createEventRequested();
 
     void remindRequested();
-    void closeRequested();
+    void closePollRequested();
 
 private:
+    int          results_ = 0;
+    int          earlier_ = 1;
     QWidget*     bestBox_ = nullptr;
     QVBoxLayout* bestRows_ = nullptr;
     QLabel*      noBest_ = nullptr;

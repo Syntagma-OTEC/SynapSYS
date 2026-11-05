@@ -1,4 +1,5 @@
 #include "RolesSection.h"
+#include "src/theme/Typography.h"
 #include "src/theme/DisplayPrefs.h"
 #include "PermissionNames.h"
 
@@ -100,7 +101,7 @@ namespace {
 
             if (role->divider) {
                 QFont small = option.font;
-                small.setPixelSize(synapsys::theme::DisplayPrefs::textPx(11));
+                small = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, small);
                 small.setWeight(QFont::DemiBold);
                 small.setLetterSpacing(QFont::PercentageSpacing, 106);
                 const QFontMetrics fm(small);
@@ -128,7 +129,7 @@ namespace {
             QRect text(r.left() + kDot + 8, r.top(), r.width() - kDot - 8, r.height());
             if (!counts_->isEmpty()) {
                 QFont small = option.font;
-                small.setPixelSize(synapsys::theme::DisplayPrefs::textPx(12));
+                small = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, small);
                 const QFontMetrics fm(small);
                 const QString count = role->isEveryone() ? QCoreApplication::translate("RolesSection", "label.everyoneCount")
                                                          : QString::number(counts_->value(role->id, 0));
@@ -144,7 +145,7 @@ namespace {
             // A role that looks like a divider says so, in a small tag before the count.
             if (looksLikeDivider(*role)) {
                 QFont small = option.font;
-                small.setPixelSize(synapsys::theme::DisplayPrefs::textPx(11));
+                small = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, small);
                 const QFontMetrics fm(small);
                 const QString tag = QCoreApplication::translate("RolesSection", "label.looksLikeDivider");
                 const int width = fm.horizontalAdvance(tag) + 12;

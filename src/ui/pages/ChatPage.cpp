@@ -289,6 +289,18 @@ void ChatPage::showRight(QWidget* page) {
     if (columns_) columns_->setRightWide(page == threadPanel_);
 
     rightPages_->setCurrentWidget(page);
+
+    // The button of the list that is up stays lit.
+    const std::pair<QToolButton*, QWidget*> lists[] = {
+        { searchButton_, searchPanel_ }, { pinsButton_, pinsPanel_ }, { threadsButton_, threadListPanel_ }, { inboxButton_, inboxPanel_ } };
+    for (const auto& [button, panel] : lists) {
+        if (!button) continue;
+        const bool open = panel && page == panel;
+        if (button->property("open").toBool() == open) continue;
+        button->setProperty("open", open);
+        button->style()->unpolish(button);
+        button->style()->polish(button);
+    }
 }
 
 QWidget* ChatPage::restingPage() const {
@@ -406,10 +418,9 @@ void ChatPage::buildControls() {
 
     controlsRow_ = new QHBoxLayout(card);
     controlsRow_->setContentsMargins(8, 0, 8, 0);
-    controlsRow_->setSpacing(4);
+    controlsRow_->setSpacing(6);
 
-    // Aligned, not pushed by a stretch: a stretch makes the card expand, and
-    // the members column with it.
+    // Together at the start, a hand's width apart: not spread over the card.
     controlsRow_->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
     controls_ = card;
 
@@ -427,8 +438,10 @@ void ChatPage::buildControls() {
 QToolButton* ChatPage::addControl(const QString& svg, const QString& objectName) {
     auto* button = new PanelButton(svg, QStringLiteral("text-bright"), controlsRow_->parentWidget());
     button->setObjectName(objectName);
+    // As tall as every other button.
+    button->setFixedSize(32, 32);
     // In the order they were added, from the left.
-    controlsRow_->addWidget(button);
+    controlsRow_->addWidget(button, 0, Qt::AlignVCenter);
     return button;
 }
 

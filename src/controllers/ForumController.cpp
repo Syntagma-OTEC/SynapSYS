@@ -451,6 +451,7 @@ void ForumController::fillPanel() {
     if (!forumOpen()) return;
 
     panel_->clear();
+    panel_->setTitle(threadController_->forumOpen() ? text("label.panelPostTitle") : text("label.panelForumTitle"));
     const quint64 channel = session_->currentChannelId();
 
     if (threadController_->forumOpen()) {
@@ -459,7 +460,10 @@ void ForumController::fillPanel() {
         const forum::PostState state = forum::PostState::fromJson(post.card());
         UiMessageModel* names = uiController_->getMessageModel();
 
-        QVBoxLayout* status = panel_->addSection(text("label.forumStatus"));
+        // Where it stands, and who is in it: a tab each.
+        const int statusTab = panel_->addTab(text("tab.postStatus"));
+        const int peopleTab = panel_->addTab(text("tab.postPeople"));
+        QVBoxLayout* status = panel_->addSection(QString(), statusTab);
 
         // Closed as a duplicate, and the way to the original; or locked.
         if (state.duplicateOf != 0) {
@@ -495,7 +499,7 @@ void ForumController::fillPanel() {
         const quint64 me = static_cast<quint64>(session_->user().userId());
         const bool following = thread.followers.contains(me);
 
-        QVBoxLayout* follow = panel_->addSection(text("label.followingCount").arg(thread.followers.size()));
+        QVBoxLayout* follow = panel_->addSection(text("label.followingCount").arg(thread.followers.size()), peopleTab);
         auto* toggle = new QPushButton(following ? text("button.following") : text("button.follow"), panel_);
         toggle->setObjectName(QStringLiteral("sidePanelButton"));
         toggle->setProperty("on", following);
@@ -507,7 +511,7 @@ void ForumController::fillPanel() {
         follow->addWidget(plainLabel(text("label.followersHint"), "sidePanelMuted", panel_));
 
         if (!participants_.isEmpty()) {
-            QVBoxLayout* who = panel_->addSection(text("label.inThisPost"));
+            QVBoxLayout* who = panel_->addSection(text("label.inThisPost"), peopleTab);
             QStringList named;
             for (const QString& id : std::as_const(participants_)) {
                 const QString name = names->nameForUserId(id.toULongLong());
@@ -531,10 +535,10 @@ void ForumController::fillPanel() {
                                    names.isEmpty() ? "sidePanelMuted" : "sidePanelText", panel_));
         if (!names.isEmpty()) tags->addWidget(plainLabel(text("label.tagsHint"), "sidePanelMuted", panel_));
 
+        // Beside the title, as the inbox has Mark all read.
         if (session_->canIn(channel, model::ManageChannels)) {
-            auto* edit = new QPushButton(text("button.editForumSettings"), panel_);
-            edit->setObjectName(QStringLiteral("sidePanelLink"));
-            edit->setCursor(Qt::PointingHandCursor);
+            QPushButton* edit = panel_->addAction(text("button.panelEdit"));
+            edit->setToolTip(text("button.editForumSettings"));
             connect(edit, &QPushButton::clicked, this, [this] {
                 const QString channel = channel_;
                 auto* dialog = new ForumSettingsDialog(settings_, qa_);
@@ -558,8 +562,6 @@ void ForumController::fillPanel() {
 
                 synapsys::ui::Overlay::open(dialog, page_->window());
             });
-
-            tags->addWidget(edit, 0, Qt::AlignLeft);
         }
     }
 

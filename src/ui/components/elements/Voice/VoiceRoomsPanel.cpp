@@ -1,4 +1,5 @@
 #include "VoiceRoomsPanel.h"
+#include "src/theme/Typography.h"
 
 #include "VoicePainting.h"
 
@@ -86,7 +87,7 @@ namespace {
 
             // The pill at the right: encrypted, and at what quality.
             QFont small = font();
-            small.setPixelSize(DisplayPrefs::textPx(11));
+            small = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, small);
             const QString lockText = t("label.voiceEncryptedKbps").arg(kbps_);
             const int pillWidth = QFontMetrics(small).horizontalAdvance(lockText) + 16 + 12 + 6;
             const QRectF pill(width() - 4 - pillWidth, (height() - 22) / 2.0, pillWidth, 22);
@@ -100,7 +101,7 @@ namespace {
 
             // ROOMS, then how many are in voice and how to move.
             QFont caps = font();
-            caps.setPixelSize(DisplayPrefs::textPx(12));
+            caps = synapsys::theme::textFont(synapsys::theme::Text::Label, caps);
             caps.setWeight(QFont::DemiBold);
             caps.setLetterSpacing(QFont::PercentageSpacing, 104);
             const QString title = t("label.voiceRooms");
@@ -111,7 +112,7 @@ namespace {
             p.drawText(titleRect, Qt::AlignVCenter | Qt::AlignLeft, title);
 
             QFont note = font();
-            note.setPixelSize(DisplayPrefs::textPx(12));
+            note = synapsys::theme::textFont(synapsys::theme::Text::Meta, note);
             p.setFont(note);
             p.setPen(token("text-faint"));
             const QString rest = QStringLiteral(" · ") + t("label.voiceInVoice").arg(people_) + QStringLiteral(" · ")
@@ -164,7 +165,7 @@ namespace {
 
             // Right: what it means for one's own room.
             QFont note = font();
-            note.setPixelSize(DisplayPrefs::textPx(12));
+            note = synapsys::theme::textFont(synapsys::theme::Text::Meta, note);
             const QString heard = t("label.voiceHeardOverRoom");
             const int heardWidth = QFontMetrics(note).horizontalAdvance(heard);
             const int right = width() - 12;
@@ -181,7 +182,7 @@ namespace {
             const QString before = line.left(at);
             const QString after = line.mid(at + 2).replace(QStringLiteral("%2"), channel_);
             QFont plain = font();
-            plain.setPixelSize(DisplayPrefs::textPx(13));
+            plain = synapsys::theme::textFont(synapsys::theme::Text::Body, plain);
             QFont bold = plain;
             bold.setWeight(QFont::Bold);
             const int limit = (roomForNote ? right - heardWidth - 16 : right) - x;
@@ -357,7 +358,7 @@ protected:
 
         // The count at the right, red when the room is full; the cog before it on hover.
         QFont count = font();
-        count.setPixelSize(DisplayPrefs::textPx(12));
+        count = synapsys::theme::textFont(synapsys::theme::Text::Meta, count);
         count.setWeight(QFont::DemiBold);
         const int people = int(room.people.size());
         const bool full = room.limit > 0 && people >= room.limit + (room.stage ? room.maxSpeakers : 0);
@@ -380,14 +381,13 @@ protected:
 
         // The name, its tag, and where one is.
         QFont name = font();
-        name.setPixelSize(DisplayPrefs::textPx(14));
         name.setWeight(here ? QFont::DemiBold : QFont::Medium);
         QFont tagFont = font();
-        tagFont.setPixelSize(DisplayPrefs::textPx(10));
+        tagFont = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, tagFont);
         tagFont.setWeight(QFont::DemiBold);
         tagFont.setLetterSpacing(QFont::PercentageSpacing, 104);
         QFont note = font();
-        note.setPixelSize(DisplayPrefs::textPx(12));
+        note = synapsys::theme::textFont(synapsys::theme::Text::Meta, note);
 
         const QString shown = room.id == 0 ? t("label.voiceLobby") : room.name;
         const int tagWidth = room.tag.isEmpty() ? 0 : QFontMetrics(tagFont).horizontalAdvance(room.tag) + 12 + 8;
@@ -445,14 +445,13 @@ protected:
 
         // WHISPERING TO YOU, after the name, for the one they whisper to.
         QFont pillFont = font();
-        pillFont.setPixelSize(DisplayPrefs::textPx(10));
+        pillFont = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, pillFont);
         pillFont.setWeight(QFont::DemiBold);
         pillFont.setLetterSpacing(QFont::PercentageSpacing, 104);
         const QString pillText = t("label.voiceWhisperingToYou");
         const int pillWidth = f.whispering ? QFontMetrics(pillFont).horizontalAdvance(pillText) + 14 : 0;
 
         QFont name = font();
-        name.setPixelSize(DisplayPrefs::textPx(14));
         const QString shown = f.you ? t("label.voiceYou").arg(f.name) : f.name;
         const int room = std::max(0, right - 8 - x - (pillWidth > 0 ? pillWidth + 10 : 0));
         const QString nameText = QFontMetrics(name).elidedText(shown, Qt::ElideRight, room);
@@ -475,7 +474,7 @@ protected:
     /** @brief A heading in a stage's box, and a muted note at its right when it has room. */
     void paintHeading(QPainter& p, int top, int height, const QString& heading, const QString& note) {
         QFont head = font();
-        head.setPixelSize(DisplayPrefs::textPx(12));
+        head = synapsys::theme::textFont(synapsys::theme::Text::Label, head);
         head.setWeight(QFont::DemiBold);
         head.setLetterSpacing(QFont::PercentageSpacing, 104);
         const int x = kStageIndent + 12;
@@ -488,7 +487,7 @@ protected:
 
         if (note.isEmpty()) return;
         QFont small = font();
-        small.setPixelSize(DisplayPrefs::textPx(12));
+        small = synapsys::theme::textFont(synapsys::theme::Text::Meta, small);
         const int room = right - (x + headWidth + 12);
         if (room < 80) return;
         p.setFont(small);
@@ -521,7 +520,6 @@ protected:
         right -= 10;
 
         QFont name = font();
-        name.setPixelSize(DisplayPrefs::textPx(14));
         name.setWeight(QFont::DemiBold);
         const QString shown = f.you ? t("label.voiceYou").arg(f.name) : f.name;
         const int room = std::max(0, right - x);
@@ -534,7 +532,7 @@ protected:
     /** @return Where one's own Lower hand button is on a hand row. */
     QRect lowerHandRect(int top) const {
         QFont f = font();
-        f.setPixelSize(DisplayPrefs::textPx(12));
+        f = synapsys::theme::textFont(synapsys::theme::Text::Meta, f);
         const int w = QFontMetrics(f).horizontalAdvance(t("button.stageLowerHand")) + 20;
         return QRect(width() - 12 - w, top + (kHandHeight - 26) / 2, w, 26);
     }
@@ -554,7 +552,7 @@ protected:
 
         // How long it has been up; for oneself, the button to lower it.
         QFont small = font();
-        small.setPixelSize(DisplayPrefs::textPx(12));
+        small = synapsys::theme::textFont(synapsys::theme::Text::Meta, small);
         int right = width() - 12;
         if (f.you) {
             const QRect button = lowerHandRect(top);
@@ -576,7 +574,6 @@ protected:
         }
 
         QFont name = font();
-        name.setPixelSize(DisplayPrefs::textPx(14));
         const QString shown = f.you ? t("label.voiceYou").arg(f.name) : f.name;
         p.setFont(name);
         p.setPen(f.you ? token("text-bright") : token("text-primary"));
@@ -593,7 +590,7 @@ protected:
 
         // AUDIENCE and how many, a few faces, and how many more; the chevron opens them all.
         QFont head = font();
-        head.setPixelSize(DisplayPrefs::textPx(12));
+        head = synapsys::theme::textFont(synapsys::theme::Text::Label, head);
         head.setWeight(QFont::DemiBold);
         head.setLetterSpacing(QFont::PercentageSpacing, 104);
         const QString heading = t("label.stageAudience").arg(row.count);
@@ -613,7 +610,7 @@ protected:
         }
         if (row.count > shown) {
             QFont small = font();
-            small.setPixelSize(DisplayPrefs::textPx(12));
+            small = synapsys::theme::textFont(synapsys::theme::Text::Meta, small);
             p.setFont(small);
             p.setPen(token("text-muted"));
             p.drawText(QRect(x + 12, row.top, std::max(0, right - x - 12), kAudienceHeight), Qt::AlignVCenter | Qt::AlignLeft,
@@ -634,7 +631,6 @@ protected:
         const QColor ink = hovered ? token("text-primary") : token("text-muted");
         p.drawPixmap(QPointF(26, box.center().y() - 7.5), synapsys::ui::iconPixmap(u"plus", 15, ink, ratio));
         QFont f = font();
-        f.setPixelSize(DisplayPrefs::textPx(14));
         p.setFont(f);
         p.setPen(ink);
         p.drawText(box.adjusted(26 + 15 + 8, 0, -8, 0), Qt::AlignVCenter | Qt::AlignLeft, t("button.voiceAddRoom"));
@@ -799,7 +795,7 @@ private:
     QRect cogRect(const Row& row) const {
         const VoiceRoomView& room = rooms_[row.room];
         QFont count = font();
-        count.setPixelSize(DisplayPrefs::textPx(12));
+        count = synapsys::theme::textFont(synapsys::theme::Text::Meta, count);
         count.setWeight(QFont::DemiBold);
         const QString n = room.limit > 0 ? QStringLiteral("%1/%2").arg(room.people.size()).arg(room.limit) : QString::number(room.people.size());
         const int pillWidth = std::max(40, QFontMetrics(count).horizontalAdvance(n) + 16);

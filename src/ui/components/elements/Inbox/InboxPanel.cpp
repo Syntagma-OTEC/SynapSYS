@@ -5,6 +5,7 @@
  */
 
 #include "InboxPanel.h"
+#include "src/theme/Typography.h"
 #include "SavedPanel.h"
 
 #include "src/theme/ThemeColors.h"
@@ -125,7 +126,7 @@ public:
 
         const QRect area = option.rect.adjusted(kPadX, kPadY, -kPadX, -kPadY - 1);
         QFont small = option.font;
-        small.setPointSizeF(std::max(7.0, option.font.pointSizeF() - 1.5));
+        small = synapsys::theme::textFont(synapsys::theme::Text::Meta, small);
         const QFontMetrics smallMetrics(small);
         const int head = headHeight(option.font);
 
@@ -179,7 +180,7 @@ public:
 private:
     static int headHeight(const QFont& font) {
         QFont small = font;
-        small.setPointSizeF(std::max(7.0, font.pointSizeF() - 1.5));
+        small = synapsys::theme::textFont(synapsys::theme::Text::Meta, small);
         return std::max(16, QFontMetrics(small).height());
     }
 

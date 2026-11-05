@@ -1,4 +1,5 @@
 #include "MemberCardView.h"
+#include "src/theme/Typography.h"
 #include "src/ui/Menu.h"
 #include "src/theme/DisplayPrefs.h"
 #include "src/theme/ThemeColors.h"
@@ -27,6 +28,7 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QMenu>
+#include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
 #include <QAbstractTextDocumentLayout>
@@ -35,6 +37,7 @@
 #include <QPushButton>
 #include <QTextLayout>
 #include <QToolButton>
+#include <QToolTip>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -160,7 +163,7 @@ MemberCardView::MemberCardView(synapsys::session::ClientSession* session, QWidge
 
     // Set here, not in the theme: the bubble is measured with it before it is shown.
     QFont statusFont = status_->font();
-    statusFont.setPixelSize(synapsys::theme::DisplayPrefs::textPx(13));
+    statusFont = synapsys::theme::textFont(synapsys::theme::Text::Meta, statusFont);
     status_->setFont(statusFont);
     status_->hide();
 
@@ -174,7 +177,7 @@ MemberCardView::MemberCardView(synapsys::session::ClientSession* session, QWidge
     name_->setWordWrap(true);
     name_->setTextInteractionFlags(Qt::TextSelectableByMouse);
     QFont nameFont = name_->font();
-    nameFont.setPointSizeF(nameFont.pointSizeF() * 1.4);
+    nameFont = synapsys::theme::textFont(synapsys::theme::Text::Title, nameFont);
     nameFont.setBold(true);
     name_->setFont(nameFont);
 
@@ -315,9 +318,6 @@ MemberCardView::MemberCardView(synapsys::session::ClientSession* session, QWidge
     edit_->setProperty("class", "primary");
     edit_->setCursor(Qt::PointingHandCursor);
 
-    presence_ = new QPushButton(this);
-    presence_->setObjectName("memberCardPresence");
-    presence_->setCursor(Qt::PointingHandCursor);
 
     block_ = new QPushButton(this);
     block_->setCursor(Qt::PointingHandCursor);
@@ -333,13 +333,8 @@ MemberCardView::MemberCardView(synapsys::session::ClientSession* session, QWidge
 
     v->addSpacing(2);
     v->addWidget(actions);
-    v->addWidget(presence_);
     v->addWidget(edit_);
-
-    connect(presence_, &QPushButton::clicked, this, [this] {
-        PresenceMenu::popUp(this, presence_->mapToGlobal(QPoint(0, presence_->height())), session_->presenceChoice(),
-                            [this](synapsys::model::Presence p) { emit presenceChosen(p); });
-    });
+    setMouseTracking(true);
     connect(session_, &synapsys::session::ClientSession::presenceChanged, this, &MemberCardView::refreshOwnPresence);
 
     connect(message_, &QPushButton::clicked, this, [this] {
@@ -635,15 +630,52 @@ void MemberCardView::refreshTimeout() {
     if (!timeoutTick_->isActive() && isVisible()) timeoutTick_->start();
 }
 
+QRectF MemberCardView::presenceDot() const {
+    // Set into the avatar's corner, where a 45 degree line leaves the circle; with the ring around it.
+    const QRect avatarRect(kPad, kBannerHeight - kAvatar / 2, kAvatar, kAvatar);
+    const qreal corner = kAvatar * 0.853;
+    return QRectF(avatarRect.left() + corner - kDot / 2.0 - 4, avatarRect.top() + corner - kDot / 2.0 - 4, kDot + 8, kDot + 8);
+}
+
+bool MemberCardView::presenceClickable() const {
+    return actionsEnabled_ && info_.userId != 0 && static_cast<qint64>(info_.userId) == session_->user().userId();
+}
+
+void MemberCardView::mouseReleaseEvent(QMouseEvent* event) {
+    // One's own dot: the menu the sidebar gives on a right click, under it.
+    if (event->button() == Qt::LeftButton && presenceClickable() && presenceDot().contains(event->position())) {
+        const QPoint under = mapToGlobal(presenceDot().bottomLeft().toPoint());
+        PresenceMenu::popUp(this, under, session_->presenceChoice(), [this](synapsys::model::Presence p) { emit presenceChosen(p); });
+        return;
+    }
+    QFrame::mouseReleaseEvent(event);
+}
+
+void MemberCardView::mouseMoveEvent(QMouseEvent* event) {
+    const bool over = presenceClickable() && presenceDot().contains(event->position());
+    if (over) setCursor(Qt::PointingHandCursor);
+    else unsetCursor();
+    QFrame::mouseMoveEvent(event);
+}
+
+bool MemberCardView::event(QEvent* event) {
+    if (event->type() == QEvent::ToolTip && presenceClickable()) {
+        auto* help = static_cast<QHelpEvent*>(event);
+        if (presenceDot().contains(help->pos())) {
+            QToolTip::showText(help->globalPos(), PresenceMenu::description(session_->presenceChoice()) + QStringLiteral("\n")
+                                                      + tr("tooltip.changePresence"), this);
+            return true;
+        }
+    }
+    return QFrame::event(event);
+}
+
 void MemberCardView::refreshOwnPresence() {
     const bool self = info_.userId != 0 && static_cast<qint64>(info_.userId) == session_->user().userId();
     if (!self) return;
 
     const synapsys::model::Presence shown = session_->shownPresence();
     info_.mark = PresenceMenu::markFor(shown);
-    presence_->setIcon(PresenceMenu::icon(shown, 14, devicePixelRatioF()));
-    presence_->setText(PresenceMenu::label(shown));
-    presence_->setToolTip(PresenceMenu::description(session_->presenceChoice()));
     update();
 }
 
@@ -755,7 +787,6 @@ void MemberCardView::updateButtons() {
     noteHeading_->setVisible(notes);
     note_->setVisible(notes);
     edit_->setVisible(actionsEnabled_ && self && info_.userId != 0);
-    presence_->setVisible(actionsEnabled_ && self && info_.userId != 0);
 
     copyId_->setVisible(mayCopyId());
 }
@@ -860,8 +891,7 @@ void MemberCardView::paintEvent(QPaintEvent* event) {
     // Presence, set into the avatar's corner on a ring of the card colour;
     // grey for someone not connected.
     const PresenceAvatar::Mark mark = info_.banned ? PresenceAvatar::Mark::Banned : info_.mark;
-    const qreal corner = kAvatar * 0.853;   // where a 45 degree line leaves the circle
-    const QRectF dot(avatarRect.left() + corner - kDot / 2.0, avatarRect.top() + corner - kDot / 2.0, kDot, kDot);
+    const QRectF dot = presenceDot().adjusted(4, 4, -4, -4);
     p.setBrush(cardColour);
     p.drawEllipse(dot.adjusted(-4, -4, 4, 4));
 

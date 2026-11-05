@@ -138,7 +138,7 @@ void SchedulingController::connectSignals() {
     connect(panel_, &SchedulingPanel::remindRequested, this, [this] {
         if (poll_ && mayChange_) send(MAGIC_SCHED_REMIND, QJsonObject{ {"pollId", QString::number(poll_->id)} });
     });
-    connect(panel_, &SchedulingPanel::closeRequested, this, [this] {
+    connect(panel_, &SchedulingPanel::closePollRequested, this, [this] {
         if (!poll_ || !page_) return;
         synapsys::ui::askToConfirm(page_->window(), text("dialog.schedulingClose.title"), text("label.schedulingCloseBody"),
                                    [this, id = poll_->id] { send(MAGIC_SCHED_CLOSE, QJsonObject{ {"pollId", QString::number(id)} }); });

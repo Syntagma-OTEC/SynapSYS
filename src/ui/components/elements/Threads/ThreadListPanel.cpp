@@ -1,4 +1,5 @@
 #include "ThreadListPanel.h"
+#include "src/theme/Typography.h"
 #include "src/theme/DisplayPrefs.h"
 
 #include "src/theme/ThemeColors.h"
@@ -61,7 +62,7 @@ public:
         const int x = r.left() + kGlyph + 8;
 
         QFont small = option.font;
-        small.setPointSizeF(std::max(7.0, option.font.pointSizeF() - 1.5));
+        small = synapsys::theme::textFont(synapsys::theme::Text::Meta, small);
         const QFontMetrics sfm(small);
         const QString following = e.following ? QCoreApplication::translate("ThreadListPanel", "label.threadFollowing") : QString();
         const int followingWidth = following.isEmpty() ? 0 : sfm.horizontalAdvance(following) + 8;

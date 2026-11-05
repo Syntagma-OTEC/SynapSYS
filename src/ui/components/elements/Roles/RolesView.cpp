@@ -1,4 +1,5 @@
 #include "RolesView.h"
+#include "src/theme/Typography.h"
 
 #include "src/theme/ThemeColors.h"
 #include "src/theme/WallpaperSurface.h"
@@ -120,12 +121,12 @@ protected:
         const int x = left + 14 + 12;
         const int room = std::max(0, static_cast<int>(check.left()) - 12 - x);
         QFont nameFont = font();
-        nameFont.setPixelSize(14);
+        nameFont = synapsys::theme::textFont(synapsys::theme::Text::Body, nameFont);
         nameFont.setWeight(QFont::DemiBold);
         QFont aboutFont = font();
-        aboutFont.setPixelSize(12);
+        aboutFont = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, aboutFont);
         QFont countFont = font();
-        countFont.setPixelSize(11);
+        countFont = synapsys::theme::textFont(synapsys::theme::Text::Badge, countFont);
 
         const QFontMetrics nm(nameFont), am(aboutFont), cm(countFont);
         const bool hasAbout = !role_.about.isEmpty();

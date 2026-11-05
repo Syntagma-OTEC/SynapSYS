@@ -13,7 +13,7 @@
 #include <QPair>
 #include <QStringList>
 #include <QVector>
-#include <QWidget>
+#include "src/ui/components/elements/ChannelViews/SidePanel.h"
 
 class QComboBox;
 class QLabel;
@@ -23,9 +23,9 @@ class QVBoxLayout;
 
 /**
  * @class ListItemPanel
- * @brief The open item, in the column beside the middle.
+ * @brief The open item, in the column beside the middle: what it is, and its details, a tab each.
  */
-class ListItemPanel : public QWidget {
+class ListItemPanel : public SidePanel {
     Q_OBJECT
 public:
     /** @brief What it shows, already opened and named. */
@@ -58,7 +58,6 @@ public:
     void setData(const Data& data);
 
 signals:
-    void closeRequested();
     void columnPicked(const QString& columnId);
     void assigneePicked(quint64 userId);
     void duePicked(const QString& due);
@@ -73,7 +72,6 @@ private:
     /** @brief The due date's menu: a calendar, and none. */
     void pickDue();
 
-    QLabel*      title_ = nullptr;
     QComboBox*   status_ = nullptr;
     QComboBox*   assignee_ = nullptr;
     QPushButton* due_ = nullptr;

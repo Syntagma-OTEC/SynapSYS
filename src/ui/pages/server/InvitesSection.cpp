@@ -1,4 +1,5 @@
 #include "InvitesSection.h"
+#include "src/theme/Typography.h"
 
 #include "src/utils/DateTimeFormat.h"
 #include "src/ui/Icons.h"
@@ -44,7 +45,7 @@ namespace {
     /** @return The system's fixed-width font, for what has to be copied letter for letter. */
     QFont monospace() {
         QFont font = QFontDatabase::systemFont(QFontDatabase::FixedFont);
-        font.setPointSizeF(font.pointSizeF() * 1.15);
+        font = synapsys::theme::textFont(synapsys::theme::Text::Heading, font);
         return font;
     }
 

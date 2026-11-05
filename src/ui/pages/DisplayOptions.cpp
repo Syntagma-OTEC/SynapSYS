@@ -1,4 +1,5 @@
 #include "DisplayOptions.h"
+#include "src/theme/Typography.h"
 #include "src/ui/pages/SettingsCard.h"
 
 #include "src/theme/DisplayPrefs.h"
@@ -51,7 +52,7 @@ namespace synapsys::ui {
             QFont bold = font();
             bold.setBold(true);
             QFont small = font();
-            small.setPointSizeF(small.pointSizeF() * 10.0 / 12.0);
+            small = synapsys::theme::textFont(synapsys::theme::Text::Meta, small);
             const QFontMetrics fm(font());
             const QFontMetrics bm(bold);
             const QFontMetrics sm(small);

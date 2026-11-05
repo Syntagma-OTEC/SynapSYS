@@ -1,4 +1,5 @@
 #include "CommandPopup.h"
+#include "src/theme/Typography.h"
 #include "src/theme/DisplayPrefs.h"
 
 #include "src/theme/ThemeColors.h"
@@ -49,7 +50,7 @@ namespace {
             bold.setBold(true);
             const QFontMetrics bm(bold), fm(option.font);
             QFont small = option.font;
-            small.setPixelSize(synapsys::theme::DisplayPrefs::textPx(12));
+            small = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, small);
             const QFontMetrics sm(small);
 
             int x = mark.right() + 11;

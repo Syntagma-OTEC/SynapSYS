@@ -1,4 +1,5 @@
 #include "ChannelBar.h"
+#include "src/theme/Typography.h"
 
 #include "src/theme/ThemeColors.h"
 #include "src/theme/WallpaperSurface.h"
@@ -552,7 +553,7 @@ void ChannelBar::paintEvent(QPaintEvent* event) {
         x += 16;
 
         QFont small = font();
-        small.setPointSizeF(std::max(7.0, font().pointSizeF() - 1.0));
+        small = synapsys::theme::textFont(synapsys::theme::Text::Meta, small);
         const QFontMetrics sm(small);
         const QString name = sm.elidedText(name_, Qt::ElideRight, 160);
         p.setFont(small);
@@ -637,7 +638,7 @@ void ChannelBar::paintEvent(QPaintEvent* event) {
     // Where in the channel: each place smaller, the ones before the last leading back to them.
     x += fm.horizontalAdvance(name) + 10;
     QFont small = font();
-    small.setPointSizeF(std::max(7.0, font().pointSizeF() - 1.0));
+    small = synapsys::theme::textFont(synapsys::theme::Text::Meta, small);
     const QFontMetrics sm(small);
     p.setFont(small);
     QColor faint = muted;

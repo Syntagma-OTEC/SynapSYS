@@ -2,7 +2,6 @@
 #include "src/ui/PlainText.h"
 
 #include "src/theme/ThemeColors.h"
-#include "src/theme/WallpaperSurface.h"
 
 #include <QCalendarWidget>
 #include <QCheckBox>
@@ -145,105 +144,33 @@ namespace {
     }
 }
 
-ListItemPanel::ListItemPanel(QWidget* parent) : QWidget(parent) {
-    setObjectName(QStringLiteral("sidePanel"));
-    setAttribute(Qt::WA_StyledBackground, true);
-    // A panel: with a wallpaper, it lets it through at the chosen opacity.
-    setProperty(synapsys::theme::WallpaperSurface::kPanelProperty, true);
+ListItemPanel::ListItemPanel(QWidget* parent) : SidePanel(parent) {
+    // Its title over it, the way out beside; what it is, and its fields, a tab each.
+    setClosable(true, text("tooltip.listCloseItem"));
+    edit_ = addAction(text("button.listEditItem"));
 
-    auto* outer = new QVBoxLayout(this);
-    outer->setContentsMargins(0, 0, 0, 0);
+    const int about = addTab(text("tab.listItemAbout"));
+    const int details = addTab(text("tab.listItemDetails"));
 
-    auto* scroll = new QScrollArea(this);
-    scroll->setObjectName(QStringLiteral("sidePanelScroll"));
-    scroll->setWidgetResizable(true);
-    scroll->setFrameShape(QFrame::NoFrame);
-    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    scroll->viewport()->setAutoFillBackground(false);
-
-    auto* inner = new QWidget(scroll);
-    inner->setObjectName(QStringLiteral("sidePanelInner"));
-    auto* column = new QVBoxLayout(inner);
-    column->setContentsMargins(16, 16, 16, 16);
-    column->setSpacing(14);
-    scroll->setWidget(inner);
-    outer->addWidget(scroll);
-
-    // Its title, and the way out.
-    auto* head = new QHBoxLayout;
-    head->setSpacing(8);
-    title_ = plainLabel(QString(), "listItemTitle", inner);
-    auto* close = new QToolButton(inner);
-    close->setObjectName(QStringLiteral("listItemClose"));
-    close->setText(QStringLiteral("✕"));
-    close->setToolTip(text("tooltip.listCloseItem"));
-    close->setCursor(Qt::PointingHandCursor);
-
-    head->addWidget(title_, 1, Qt::AlignTop);
-    head->addWidget(close, 0, Qt::AlignTop);
-    column->addLayout(head);
-
-    // Its fields, each changed where it is.
-    auto* fields = new QGridLayout;
-    fields->setHorizontalSpacing(10);
-    fields->setVerticalSpacing(8);
-    fields->setColumnMinimumWidth(0, 64);
-    fields->setColumnStretch(1, 1);
-    auto addField = [&](const char* key, QWidget* field) {
-        const int row = fields->rowCount();
-        fields->addWidget(plainLabel(text(key), "sidePanelMuted", inner), row, 0, Qt::AlignVCenter);
-        fields->addWidget(field, row, 1);
-    };
-
-    status_ = new QComboBox(inner);
-    assignee_ = new QComboBox(inner);
-    due_ = new QPushButton(inner);
-    due_->setObjectName(QStringLiteral("listField"));
-    due_->setCursor(Qt::PointingHandCursor);
-    label_ = new QComboBox(inner);
-    votes_ = new QPushButton(inner);
-    votes_->setObjectName(QStringLiteral("listField"));
-    votes_->setCursor(Qt::PointingHandCursor);
-
-    // As wide as the panel lets them be, a long name shortened rather than the panel widened.
-    for (QComboBox* combo : { status_, assignee_, label_ }) {
-        combo->setObjectName(QStringLiteral("listFieldCombo"));
-        combo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
-        combo->setMinimumContentsLength(6);
-        combo->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-    }
-
-    addField("label.listStatus", status_);
-    addField("label.listAssignee", assignee_);
-    addField("label.listDue", due_);
-    addField("label.listLabel", label_);
-    addField("label.listVotes", votes_);
-    column->addLayout(fields);
-
-    body_ = plainLabel(QString(), "sidePanelText", inner);
+    // Its words.
+    QVBoxLayout* words = addSection(QString(), about);
+    body_ = plainLabel(QString(), "sidePanelText", page(about));
     body_->setTextInteractionFlags(Qt::TextSelectableByMouse);
-    column->addWidget(body_);
+    words->addWidget(body_);
 
     // Its checklist, ticked where it is.
-    checklist_ = new QWidget(inner);
-    checklist_->setObjectName(QStringLiteral("sidePanelSection"));
-    auto* checklistColumn = new QVBoxLayout(checklist_);
-    checklistColumn->setContentsMargins(0, 0, 0, 0);
+    QVBoxLayout* checklistColumn = addSection(QString(), about);
+    checklist_ = checklistColumn->parentWidget();
     checklistColumn->setSpacing(8);
     checklistHeading_ = plainLabel(QString(), "sidePanelHeading", checklist_);
     checklistColumn->addWidget(checklistHeading_);
     checklistRows_ = new QVBoxLayout;
     checklistRows_->setSpacing(6);
     checklistColumn->addLayout(checklistRows_);
-    column->addWidget(checklist_);
 
     // What happened to it, and its comments.
-    activity_ = new QWidget(inner);
-    activity_->setObjectName(QStringLiteral("sidePanelSection"));
-    auto* activityColumn = new QVBoxLayout(activity_);
-    activityColumn->setContentsMargins(0, 0, 0, 0);
-    activityColumn->setSpacing(6);
-    activityColumn->addWidget(plainLabel(text("label.listActivity"), "sidePanelHeading", activity_));
+    QVBoxLayout* activityColumn = addSection(text("label.listActivity"), about);
+    activity_ = activityColumn->parentWidget();
 
     // The newest few, the older ones scrolled to.
     activityScroll_ = new RecentScroll(kRecentActivity, activity_);
@@ -263,19 +190,49 @@ ListItemPanel::ListItemPanel(QWidget* parent) : QWidget(parent) {
 
     comments_ = linkButton(QString(), activity_);
     activityColumn->addWidget(comments_, 0, Qt::AlignLeft);
-    column->addWidget(activity_);
 
-    column->addStretch(1);
-    auto* actions = new QHBoxLayout;
-    edit_ = linkButton(text("button.listEditItem"), inner);
-    delete_ = linkButton(text("button.listDeleteItem"), inner);
+    delete_ = linkButton(text("button.listDeleteItem"), page(about));
     delete_->setProperty("danger", true);
-    actions->addWidget(edit_);
-    actions->addStretch(1);
-    actions->addWidget(delete_);
-    column->addLayout(actions);
+    foot(about)->addWidget(delete_, 0, Qt::AlignLeft);
 
-    connect(close, &QToolButton::clicked, this, &ListItemPanel::closeRequested);
+    // Its fields, each changed where it is.
+    QWidget* fieldsPage = page(details);
+    auto* fields = new QGridLayout;
+    fields->setHorizontalSpacing(10);
+    fields->setVerticalSpacing(8);
+    fields->setColumnMinimumWidth(0, 64);
+    fields->setColumnStretch(1, 1);
+    auto addField = [&](const char* key, QWidget* field) {
+        const int row = fields->rowCount();
+        fields->addWidget(plainLabel(text(key), "sidePanelMuted", fieldsPage), row, 0, Qt::AlignVCenter);
+        fields->addWidget(field, row, 1);
+    };
+
+    status_ = new QComboBox(fieldsPage);
+    assignee_ = new QComboBox(fieldsPage);
+    due_ = new QPushButton(fieldsPage);
+    due_->setObjectName(QStringLiteral("listField"));
+    due_->setCursor(Qt::PointingHandCursor);
+    label_ = new QComboBox(fieldsPage);
+    votes_ = new QPushButton(fieldsPage);
+    votes_->setObjectName(QStringLiteral("listField"));
+    votes_->setCursor(Qt::PointingHandCursor);
+
+    // As wide as the panel lets them be, a long name shortened rather than the panel widened.
+    for (QComboBox* combo : { status_, assignee_, label_ }) {
+        combo->setObjectName(QStringLiteral("listFieldCombo"));
+        combo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+        combo->setMinimumContentsLength(6);
+        combo->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    }
+
+    addField("label.listStatus", status_);
+    addField("label.listAssignee", assignee_);
+    addField("label.listDue", due_);
+    addField("label.listLabel", label_);
+    addField("label.listVotes", votes_);
+    addSection(QString(), details)->addLayout(fields);
+
     connect(status_, &QComboBox::activated, this, [this](int i) { emit columnPicked(status_->itemData(i).toString()); });
     connect(assignee_, &QComboBox::activated, this, [this](int i) { emit assigneePicked(assignee_->itemData(i).toULongLong()); });
     connect(label_, &QComboBox::activated, this, [this](int i) { emit labelPicked(label_->itemData(i).toString()); });
@@ -288,7 +245,7 @@ ListItemPanel::ListItemPanel(QWidget* parent) : QWidget(parent) {
 
 void ListItemPanel::setData(const Data& data) {
     data_ = data;
-    title_->setText(data.title);
+    setTitle(data.title);
 
     // The fields, set without their being taken for a change.
     {

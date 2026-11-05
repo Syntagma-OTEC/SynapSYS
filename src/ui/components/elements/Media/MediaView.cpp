@@ -1,4 +1,5 @@
 #include "MediaView.h"
+#include "src/theme/Typography.h"
 #include "src/theme/DisplayPrefs.h"
 
 #include "src/theme/ThemeColors.h"
@@ -27,6 +28,7 @@
 #include <QPushButton>
 #include <QResizeEvent>
 #include <QScrollBar>
+#include <QStyle>
 #include <QStackedWidget>
 #include <QStyledItemDelegate>
 #include <QVBoxLayout>
@@ -308,7 +310,7 @@ public:
 
         // A video's length, and a link's mark, in a corner.
         QFont small = option.font;
-        small.setPixelSize(synapsys::theme::DisplayPrefs::textPx(11));
+        small = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, small);
         const QFontMetrics sm(small);
         painter->setFont(small);
 
@@ -336,15 +338,19 @@ public:
             painter->drawPixmap(badge.adjusted(3, 3, -3, -3), UiMessageDelegate::tintedIcon(kExternalIcon, 14, themed("text-bright")));
         }
 
-        // Its title, along its foot.
-        const int bar = sm.height() + 8;
+        // Its title, along its foot, as large as a list's words.
+        QFont caption = option.font;
+        caption = synapsys::theme::textFont(synapsys::theme::Text::Meta, caption);
+        const QFontMetrics cm(caption);
+        painter->setFont(caption);
+        const int bar = cm.height() + 10;
         const QRect foot(tile.left(), tile.bottom() - bar + 1, tile.width(), bar);
         QColor shade = themed("bg-base");
         shade.setAlpha(205);
         painter->fillRect(foot, shade);
         painter->setPen(themed("text-primary"));
-        painter->drawText(foot.adjusted(6, 0, -6, 0), Qt::AlignLeft | Qt::AlignVCenter,
-                          sm.elidedText(item->title, Qt::ElideRight, foot.width() - 12));
+        painter->drawText(foot.adjusted(8, 0, -8, 0), Qt::AlignLeft | Qt::AlignVCenter,
+                          cm.elidedText(item->title, Qt::ElideRight, foot.width() - 16));
 
         // Its edge: the accent for the one open, lighter for the one pointed at.
         painter->setClipping(false);
@@ -411,7 +417,10 @@ public:
             const int width = share >= kStripTileMinWidth ? std::min(share, kStripTileWidth) : kStripTileWidth;
             cell_ = QSize(width, kStripHeight);
         } else {
-            const int across = std::max(1, viewport()->width());
+            // Without the room the view keeps for a scroll bar when it wraps: counted in, the last column never fits.
+            const int bar = verticalScrollBarPolicy() == Qt::ScrollBarAlwaysOff ? 0
+                          : style()->pixelMetric(QStyle::PM_ScrollBarExtent, nullptr, verticalScrollBar());
+            const int across = std::max(1, viewport()->width() - bar);
             const int columns = std::max(1, (across + kTileGap) / (kTileMinWidth + kTileGap));
             const int width = std::max(80, across / columns);
             cell_ = QSize(width, int((width - kTileGap) * 0.75) + kTileGap);

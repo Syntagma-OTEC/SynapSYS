@@ -5,6 +5,7 @@
  */
 
 #include "SavedPanel.h"
+#include "src/theme/Typography.h"
 
 #include "src/theme/ThemeColors.h"
 #include "src/ui/Icons.h"
@@ -39,7 +40,7 @@ namespace {
 
     QFont smallOf(const QFont& font) {
         QFont small = font;
-        small.setPointSizeF(std::max(7.0, font.pointSizeF() - 1.5));
+        small = synapsys::theme::textFont(synapsys::theme::Text::Meta, small);
         return small;
     }
 
@@ -154,7 +155,7 @@ public:
 
         // The reminder's chip at the right: a clock and when.
         QFont chipFont = small;
-        chipFont.setPointSizeF(std::max(7.0, small.pointSizeF() - 0.5));
+        chipFont = synapsys::theme::textFont(synapsys::theme::Text::Meta, chipFont);
         const QFontMetrics chipMetrics(chipFont);
         const int chipWidth = chipMetrics.horizontalAdvance(item.remind) + kClock + 18;
         const QRectF chip(area.right() + 1 - chipWidth, area.top() + (head - kChipH) / 2.0, chipWidth, kChipH);

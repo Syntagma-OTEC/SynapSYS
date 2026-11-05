@@ -4751,6 +4751,10 @@ Open it in your mail app?</translation>
             <source>button.unblockMember</source>
             <translation>Unblock</translation>
         </message>
+        <message>
+            <source>tooltip.changePresence</source>
+            <translation>Click to change it</translation>
+        </message>
     </context>
     <context>
         <name>NotificationController</name>
@@ -7429,6 +7433,18 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
             <source>label.rulesMinorChange</source>
             <translation>Small change, no new agreement</translation>
         </message>
+        <message>
+            <source>label.panelRulesTitle</source>
+            <translation>About the rules</translation>
+        </message>
+        <message>
+            <source>tab.rulesAgreed</source>
+            <translation>Agreed</translation>
+        </message>
+        <message>
+            <source>tab.rulesChanges</source>
+            <translation>Changes</translation>
+        </message>
     </context>
     <context>
         <name>AnnouncementController</name>
@@ -7487,6 +7503,18 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>label.othersReadAndComment</source>
             <translation>Everyone else reads, reacts and comments.</translation>
+        </message>
+        <message>
+            <source>label.panelAnnouncementsTitle</source>
+            <translation>About this channel</translation>
+        </message>
+        <message>
+            <source>tab.announcementsAbout</source>
+            <translation>About</translation>
+        </message>
+        <message>
+            <source>tab.announcementsArchive</source>
+            <translation>Archive</translation>
         </message>
     </context>
     <context>
@@ -8048,6 +8076,26 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
             <source>menu.unacceptAnswer</source>
             <translation>Unaccept answer</translation>
         </message>
+        <message>
+            <source>label.panelForumTitle</source>
+            <translation>About this forum</translation>
+        </message>
+        <message>
+            <source>label.panelPostTitle</source>
+            <translation>About this post</translation>
+        </message>
+        <message>
+            <source>button.panelEdit</source>
+            <translation>Edit</translation>
+        </message>
+        <message>
+            <source>tab.postStatus</source>
+            <translation>Status</translation>
+        </message>
+        <message>
+            <source>tab.postPeople</source>
+            <translation>People</translation>
+        </message>
     </context>
     <context>
         <name>DocsPageView</name>
@@ -8237,15 +8285,15 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         </message>
         <message>
             <source>label.docsOnThisPage</source>
-            <translation>ON THIS PAGE</translation>
+            <translation>On this page</translation>
         </message>
         <message>
             <source>label.docsVersions</source>
-            <translation>VERSIONS</translation>
+            <translation>Versions</translation>
         </message>
         <message>
             <source>label.docsWhoCanEdit</source>
-            <translation>WHO CAN EDIT</translation>
+            <translation>Who can edit</translation>
         </message>
         <message>
             <source>label.docsEveryoneEdits</source>
@@ -8419,6 +8467,22 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
             <source>label.docsUnreadable</source>
             <translation>(unreadable)</translation>
         </message>
+        <message>
+            <source>label.panelPageTitle</source>
+            <translation>About this page</translation>
+        </message>
+        <message>
+            <source>tab.docsOutline</source>
+            <translation>Outline</translation>
+        </message>
+        <message>
+            <source>tab.docsVersions</source>
+            <translation>Versions</translation>
+        </message>
+        <message>
+            <source>tab.docsAccess</source>
+            <translation>Access</translation>
+        </message>
     </context>
     <context>
         <name>ListView</name>
@@ -8507,11 +8571,11 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         </message>
         <message>
             <source>label.listChecklistCount</source>
-            <translation>CHECKLIST · %1 OF %2</translation>
+            <translation>Checklist · %1 of %2</translation>
         </message>
         <message>
             <source>label.listActivity</source>
-            <translation>ACTIVITY</translation>
+            <translation>Activity</translation>
         </message>
         <message>
             <source>button.listComment</source>
@@ -8536,6 +8600,14 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>button.listCommentOne</source>
             <translation>1 comment</translation>
+        </message>
+        <message>
+            <source>tab.listItemAbout</source>
+            <translation>About</translation>
+        </message>
+        <message>
+            <source>tab.listItemDetails</source>
+            <translation>Details</translation>
         </message>
     </context>
     <context>
@@ -8737,11 +8809,11 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         </message>
         <message>
             <source>label.listColumnsHeading</source>
-            <translation>COLUMNS</translation>
+            <translation>Columns</translation>
         </message>
         <message>
             <source>label.listLabelsHeading</source>
-            <translation>LABELS</translation>
+            <translation>Labels</translation>
         </message>
         <message>
             <source>label.listNoLabels</source>
@@ -8846,6 +8918,14 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>label.listUnreadable</source>
             <translation>(unreadable)</translation>
+        </message>
+        <message>
+            <source>label.panelListTitle</source>
+            <translation>About this list</translation>
+        </message>
+        <message>
+            <source>button.panelEdit</source>
+            <translation>Edit</translation>
         </message>
     </context>
     <context>
@@ -9310,7 +9390,7 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         </message>
         <message>
             <source>label.eventYourAnswers</source>
-            <translation>YOUR ANSWERS</translation>
+            <translation>Your answers</translation>
         </message>
         <message>
             <source>button.eventChangeAnswers</source>
@@ -9318,7 +9398,7 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         </message>
         <message>
             <source>label.eventGoingHeading</source>
-            <translation>GOING</translation>
+            <translation>Going</translation>
         </message>
         <message>
             <source>button.eventExport</source>
@@ -9355,6 +9435,22 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>label.eventNoAnswer</source>
             <translation>No answer</translation>
+        </message>
+        <message>
+            <source>tab.eventAbout</source>
+            <translation>About</translation>
+        </message>
+        <message>
+            <source>tab.eventGoing</source>
+            <translation>Going</translation>
+        </message>
+        <message>
+            <source>label.eventNobodyGoing</source>
+            <translation>No one has said they&apos;re going yet.</translation>
+        </message>
+        <message>
+            <source>label.eventMoreGoing</source>
+            <translation>and %1 more</translation>
         </message>
     </context>
     <context>
@@ -9750,7 +9846,7 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <name>SchedulingPanel</name>
         <message>
             <source>label.schedulingBestHeading</source>
-            <translation>BEST TIMES</translation>
+            <translation>Best times</translation>
         </message>
         <message>
             <source>label.schedulingNoBest</source>
@@ -9758,11 +9854,11 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         </message>
         <message>
             <source>label.schedulingAnswered</source>
-            <translation>ANSWERED · %1 OF %2</translation>
+            <translation>Answered · %1 of %2</translation>
         </message>
         <message>
             <source>label.schedulingPastHeading</source>
-            <translation>EARLIER POLLS</translation>
+            <translation>Earlier polls</translation>
         </message>
         <message>
             <source>button.schedulingRemind</source>
@@ -9771,6 +9867,18 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>button.schedulingClose</source>
             <translation>Close poll</translation>
+        </message>
+        <message>
+            <source>label.panelSchedulingTitle</source>
+            <translation>About this poll</translation>
+        </message>
+        <message>
+            <source>tab.schedulingResults</source>
+            <translation>Results</translation>
+        </message>
+        <message>
+            <source>tab.schedulingEarlier</source>
+            <translation>Earlier</translation>
         </message>
     </context>
     <context>

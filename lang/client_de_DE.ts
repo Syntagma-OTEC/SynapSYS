@@ -4751,6 +4751,10 @@ In deiner E-Mail-App öffnen?</translation>
             <source>button.unblockMember</source>
             <translation>Entblocken</translation>
         </message>
+        <message>
+            <source>tooltip.changePresence</source>
+            <translation>Klicken, um ihn zu ändern</translation>
+        </message>
     </context>
     <context>
         <name>NotificationController</name>
@@ -7429,6 +7433,18 @@ In deiner E-Mail-App öffnen?</translation>
             <source>label.rulesMinorChange</source>
             <translation>Kleine Änderung, keine neue Zustimmung</translation>
         </message>
+        <message>
+            <source>label.panelRulesTitle</source>
+            <translation>Über die Regeln</translation>
+        </message>
+        <message>
+            <source>tab.rulesAgreed</source>
+            <translation>Zugestimmt</translation>
+        </message>
+        <message>
+            <source>tab.rulesChanges</source>
+            <translation>Änderungen</translation>
+        </message>
     </context>
     <context>
         <name>AnnouncementController</name>
@@ -7487,6 +7503,18 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>label.othersReadAndComment</source>
             <translation>Alle anderen lesen, reagieren und kommentieren.</translation>
+        </message>
+        <message>
+            <source>label.panelAnnouncementsTitle</source>
+            <translation>Über diesen Kanal</translation>
+        </message>
+        <message>
+            <source>tab.announcementsAbout</source>
+            <translation>Über</translation>
+        </message>
+        <message>
+            <source>tab.announcementsArchive</source>
+            <translation>Archiv</translation>
         </message>
     </context>
     <context>
@@ -8048,6 +8076,26 @@ In deiner E-Mail-App öffnen?</translation>
             <source>menu.unacceptAnswer</source>
             <translation>Antwort nicht mehr akzeptieren</translation>
         </message>
+        <message>
+            <source>label.panelForumTitle</source>
+            <translation>Über dieses Forum</translation>
+        </message>
+        <message>
+            <source>label.panelPostTitle</source>
+            <translation>Über diesen Beitrag</translation>
+        </message>
+        <message>
+            <source>button.panelEdit</source>
+            <translation>Bearbeiten</translation>
+        </message>
+        <message>
+            <source>tab.postStatus</source>
+            <translation>Status</translation>
+        </message>
+        <message>
+            <source>tab.postPeople</source>
+            <translation>Personen</translation>
+        </message>
     </context>
     <context>
         <name>DocsPageView</name>
@@ -8237,15 +8285,15 @@ In deiner E-Mail-App öffnen?</translation>
         </message>
         <message>
             <source>label.docsOnThisPage</source>
-            <translation>AUF DIESER SEITE</translation>
+            <translation>Auf dieser Seite</translation>
         </message>
         <message>
             <source>label.docsVersions</source>
-            <translation>VERSIONEN</translation>
+            <translation>Versionen</translation>
         </message>
         <message>
             <source>label.docsWhoCanEdit</source>
-            <translation>WER BEARBEITEN DARF</translation>
+            <translation>Wer bearbeiten darf</translation>
         </message>
         <message>
             <source>label.docsEveryoneEdits</source>
@@ -8419,6 +8467,22 @@ In deiner E-Mail-App öffnen?</translation>
             <source>label.docsUnreadable</source>
             <translation>(nicht lesbar)</translation>
         </message>
+        <message>
+            <source>label.panelPageTitle</source>
+            <translation>Über diese Seite</translation>
+        </message>
+        <message>
+            <source>tab.docsOutline</source>
+            <translation>Gliederung</translation>
+        </message>
+        <message>
+            <source>tab.docsVersions</source>
+            <translation>Versionen</translation>
+        </message>
+        <message>
+            <source>tab.docsAccess</source>
+            <translation>Zugriff</translation>
+        </message>
     </context>
     <context>
         <name>ListView</name>
@@ -8507,11 +8571,11 @@ In deiner E-Mail-App öffnen?</translation>
         </message>
         <message>
             <source>label.listChecklistCount</source>
-            <translation>CHECKLISTE · %1 VON %2</translation>
+            <translation>Checkliste · %1 von %2</translation>
         </message>
         <message>
             <source>label.listActivity</source>
-            <translation>AKTIVITÄT</translation>
+            <translation>Aktivität</translation>
         </message>
         <message>
             <source>button.listComment</source>
@@ -8536,6 +8600,14 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>button.listCommentOne</source>
             <translation>1 Kommentar</translation>
+        </message>
+        <message>
+            <source>tab.listItemAbout</source>
+            <translation>Über</translation>
+        </message>
+        <message>
+            <source>tab.listItemDetails</source>
+            <translation>Details</translation>
         </message>
     </context>
     <context>
@@ -8737,11 +8809,11 @@ In deiner E-Mail-App öffnen?</translation>
         </message>
         <message>
             <source>label.listColumnsHeading</source>
-            <translation>SPALTEN</translation>
+            <translation>Spalten</translation>
         </message>
         <message>
             <source>label.listLabelsHeading</source>
-            <translation>LABELS</translation>
+            <translation>Labels</translation>
         </message>
         <message>
             <source>label.listNoLabels</source>
@@ -8846,6 +8918,14 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>label.listUnreadable</source>
             <translation>(nicht lesbar)</translation>
+        </message>
+        <message>
+            <source>label.panelListTitle</source>
+            <translation>Über diese Liste</translation>
+        </message>
+        <message>
+            <source>button.panelEdit</source>
+            <translation>Bearbeiten</translation>
         </message>
     </context>
     <context>
@@ -9310,7 +9390,7 @@ In deiner E-Mail-App öffnen?</translation>
         </message>
         <message>
             <source>label.eventYourAnswers</source>
-            <translation>DEINE ANTWORTEN</translation>
+            <translation>Deine Antworten</translation>
         </message>
         <message>
             <source>button.eventChangeAnswers</source>
@@ -9318,7 +9398,7 @@ In deiner E-Mail-App öffnen?</translation>
         </message>
         <message>
             <source>label.eventGoingHeading</source>
-            <translation>DABEI</translation>
+            <translation>Dabei</translation>
         </message>
         <message>
             <source>button.eventExport</source>
@@ -9355,6 +9435,22 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>label.eventNoAnswer</source>
             <translation>Keine Antwort</translation>
+        </message>
+        <message>
+            <source>tab.eventAbout</source>
+            <translation>Über</translation>
+        </message>
+        <message>
+            <source>tab.eventGoing</source>
+            <translation>Zusagen</translation>
+        </message>
+        <message>
+            <source>label.eventNobodyGoing</source>
+            <translation>Noch hat niemand zugesagt.</translation>
+        </message>
+        <message>
+            <source>label.eventMoreGoing</source>
+            <translation>und %1 weitere</translation>
         </message>
     </context>
     <context>
@@ -9750,7 +9846,7 @@ In deiner E-Mail-App öffnen?</translation>
         <name>SchedulingPanel</name>
         <message>
             <source>label.schedulingBestHeading</source>
-            <translation>BESTE ZEITEN</translation>
+            <translation>Beste Zeiten</translation>
         </message>
         <message>
             <source>label.schedulingNoBest</source>
@@ -9758,11 +9854,11 @@ In deiner E-Mail-App öffnen?</translation>
         </message>
         <message>
             <source>label.schedulingAnswered</source>
-            <translation>GEANTWORTET · %1 VON %2</translation>
+            <translation>Geantwortet · %1 von %2</translation>
         </message>
         <message>
             <source>label.schedulingPastHeading</source>
-            <translation>FRÜHERE UMFRAGEN</translation>
+            <translation>Frühere Umfragen</translation>
         </message>
         <message>
             <source>button.schedulingRemind</source>
@@ -9771,6 +9867,18 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>button.schedulingClose</source>
             <translation>Umfrage schließen</translation>
+        </message>
+        <message>
+            <source>label.panelSchedulingTitle</source>
+            <translation>Über diese Umfrage</translation>
+        </message>
+        <message>
+            <source>tab.schedulingResults</source>
+            <translation>Ergebnisse</translation>
+        </message>
+        <message>
+            <source>tab.schedulingEarlier</source>
+            <translation>Frühere</translation>
         </message>
     </context>
     <context>

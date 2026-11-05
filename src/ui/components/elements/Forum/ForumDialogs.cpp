@@ -1,4 +1,5 @@
 #include "ForumDialogs.h"
+#include "src/theme/Typography.h"
 
 #include "src/model/Post.h"
 #include "src/ui/PlainText.h"
@@ -71,7 +72,7 @@ namespace {
     public:
         StatePill(const QString& words, QWidget* parent) : QWidget(parent), words_(words) {
             QFont f = font();
-            f.setPointSizeF(std::max(7.0, f.pointSizeF() - 2.5));
+            f = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, f);
             f.setBold(true);
             setFont(f);
             setFixedSize(QFontMetrics(f).horizontalAdvance(words_) + 14, 18);

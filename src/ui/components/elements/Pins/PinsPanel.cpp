@@ -1,4 +1,5 @@
 #include "PinsPanel.h"
+#include "src/theme/Typography.h"
 #include "src/theme/DisplayPrefs.h"
 
 #include "src/theme/ThemeColors.h"
@@ -74,7 +75,7 @@ public:
         p->drawText(QRect(r.left(), r.top(), r.width(), nfm.height()), Qt::AlignLeft | Qt::AlignVCenter, author);
 
         QFont small = option.font;
-        small.setPointSizeF(std::max(7.0, option.font.pointSizeF() - 1.5));
+        small = synapsys::theme::textFont(synapsys::theme::Text::Meta, small);
         p->setFont(small);
         p->setPen(colors.color(QStringLiteral("text-faint")));
         const int timeX = r.left() + nfm.horizontalAdvance(author) + 8;
@@ -167,7 +168,7 @@ PinsPanel::PinsPanel(QWidget* parent) : QWidget(parent) {
     count_ = new QLabel(this);
     count_->setObjectName(QStringLiteral("pinsPanelCount"));
     QFont small = count_->font();
-    small.setPointSizeF(std::max(7.0, small.pointSizeF() - 1.5));
+    small = synapsys::theme::textFont(synapsys::theme::Text::Meta, small);
     count_->setFont(small);
 
     head->addWidget(title_);

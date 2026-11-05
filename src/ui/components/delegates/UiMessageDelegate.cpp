@@ -1,4 +1,5 @@
 #include "UiMessageDelegate.h"
+#include "src/theme/Typography.h"
 #include "src/ui/components/elements/MemberCard/RolePill.h"
 #include "src/theme/DisplayPrefs.h"
 #include "src/utils/TextSanitize.h"
@@ -651,7 +652,7 @@ int UiMessageDelegate::textColumnX(const QRect& rect) const {
 
 QFont UiMessageDelegate::smallFontFor(const QFont& font) {
     QFont small = font;
-    small.setPointSizeF(small.pointSizeF() * 10.0 / 12.0);
+    small = synapsys::theme::textFont(synapsys::theme::Text::Meta, small);
     return small;
 }
 
@@ -675,7 +676,7 @@ int UiMessageDelegate::compactLead(const QModelIndex& index, const QFont& font) 
     int lead = name + gap;
     if (!index.data(UiMessageModel::ReflexRole).toString().isEmpty()) {
         QFont badgeFont = smallFontFor(font);
-        badgeFont.setPixelSize(synapsys::theme::DisplayPrefs::textPx(10));
+        badgeFont = synapsys::theme::textFont(synapsys::theme::Text::Badge, badgeFont);
         badgeFont.setBold(true);
         badgeFont.setLetterSpacing(QFont::PercentageSpacing, 104);
         lead = name + 8 + QFontMetrics(badgeFont).horizontalAdvance(tr("label.reflexBadge")) + 10 + gap;
@@ -847,7 +848,7 @@ namespace {
 
     QFont welcomeLineFont(const QFont& font) {
         QFont f = font;
-        f.setPointSizeF(font.pointSizeF() * 1.05);
+        f = synapsys::theme::textFont(synapsys::theme::Text::Body, f);
         return f;
     }
 }
@@ -935,7 +936,7 @@ void UiMessageDelegate::paintDaySeparator(QPainter* painter, const QStyleOptionV
 
     QFont f = option.font;
     f.setBold(true);
-    f.setPointSizeF(std::max(7.0, option.font.pointSizeF() - 1.5));
+    f = synapsys::theme::textFont(synapsys::theme::Text::Meta, f);
     const QFontMetrics fm(f);
 
     QColor text = option.palette.text().color();
@@ -965,7 +966,7 @@ void UiMessageDelegate::paintNewMessagesLine(QPainter* painter, const QRect& ban
 
     QFont f = lastFont_;
     f.setBold(true);
-    f.setPointSizeF(std::max(7.0, lastFont_.pointSizeF() - 2.0));
+    f = synapsys::theme::textFont(synapsys::theme::Text::Meta, f);
     const QFontMetrics fm(f);
 
     // A red rule across the list, with a tag at its right-hand end.
@@ -1289,7 +1290,7 @@ void UiMessageDelegate::paintInvocation(QPainter* painter, const QStyleOptionVie
                                         const QVariantMap& invocation) const {
     // "Ada used /8ball · question: …", the names as they are now, quieter than the message.
     QFont smallFont = option.font;
-    smallFont.setPointSize(std::max(7, option.font.pointSize() - 1));
+    smallFont = synapsys::theme::textFont(synapsys::theme::Text::Meta, smallFont);
     const QFontMetrics fm(smallFont);
     const auto& colors = synapsys::theme::ThemeColors::instance();
 
@@ -1329,7 +1330,7 @@ QRect UiMessageDelegate::privateDismissRect(const QStyleOptionViewItem& option, 
     // On the name's line, at its far end, as paintMessage() lays the line out.
     constexpr int padding = 8;
     QFont smallFont = option.font;
-    smallFont.setPointSizeF(smallFont.pointSizeF() * 10.0 / 12.0);   // 10 pt beside the 12 pt text, at any text size
+    smallFont = synapsys::theme::textFont(synapsys::theme::Text::Meta, smallFont);   // 10 pt beside the 12 pt text, at any text size
     const QFontMetrics fm(smallFont);
     QFont boldFont = option.font;
     boldFont.setBold(true);
@@ -1367,7 +1368,7 @@ void UiMessageDelegate::paintReplyStrip(QPainter* painter, const QStyleOptionVie
     painter->restore();
 
     QFont smallFont = option.font;
-    smallFont.setPointSize(std::max(7, option.font.pointSize() - 1));
+    smallFont = synapsys::theme::textFont(synapsys::theme::Text::Meta, smallFont);
     QFont smallBold = smallFont;
     smallBold.setBold(true);
     QFont smallItalic = smallFont;
@@ -1651,7 +1652,7 @@ void UiMessageDelegate::paintImages(QPainter* painter, const QStyleOptionViewIte
 
             if (frame.state == AttachmentImages::State::Failed && box.height() > 70 && box.width() > 120) {
                 QFont small = option.font;
-                small.setPointSizeF(std::max(7.0, option.font.pointSizeF() - 1));
+                small = synapsys::theme::textFont(synapsys::theme::Text::Meta, small);
                 painter->setFont(small);
                 painter->setPen(ink);
                 painter->drawText(QRect(box.left(), box.center().y() + 14, box.width(), 20),
@@ -1837,7 +1838,7 @@ void UiMessageDelegate::paintFiles(QPainter* painter, const QStyleOptionViewItem
     QFont bold = option.font;
     bold.setBold(true);
     QFont small = option.font;
-    small.setPointSizeF(std::max(7.0, option.font.pointSizeF() - 1.5));
+    small = synapsys::theme::textFont(synapsys::theme::Text::Meta, small);
 
     painter->save();
     painter->setRenderHint(QPainter::Antialiasing, true);
@@ -2047,7 +2048,7 @@ UiMessageDelegate::PreviewCard UiMessageDelegate::layPreviewCard(const QStyleOpt
     if (textW < 60) return c;
 
     QFont small = option.font;
-    small.setPointSizeF(std::max(7.0, option.font.pointSizeF() - 1.5));
+    small = synapsys::theme::textFont(synapsys::theme::Text::Meta, small);
     QFont bold = option.font;
     bold.setBold(true);
 
@@ -2128,7 +2129,7 @@ void UiMessageDelegate::paintPreviewCard(QPainter* painter, const QStyleOptionVi
     painter->setClipping(false);
 
     QFont small = option.font;
-    small.setPointSizeF(std::max(7.0, option.font.pointSizeF() - 1.5));
+    small = synapsys::theme::textFont(synapsys::theme::Text::Meta, small);
     QFont bold = option.font;
     bold.setBold(true);
     QColor muted = text;
@@ -2275,9 +2276,9 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
         const QColor tone = missed ? theme.color(QStringLiteral("danger"))
                           : happened ? theme.color(QStringLiteral("status-online")) : theme.color(QStringLiteral("text-muted"));
         QFont font = option.font;
-        font.setPixelSize(synapsys::theme::DisplayPrefs::textPx(13));
+        font = synapsys::theme::textFont(synapsys::theme::Text::Meta, font);
         QFont small = option.font;
-        small.setPixelSize(synapsys::theme::DisplayPrefs::textPx(12));
+        small = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, small);
         const QFontMetrics fm(font);
         constexpr int kPadding = 8, kAvatar = 40, kPhone = 18;
         const int phoneX = compact_ ? option.rect.left() + kMessageInset + kPadding
@@ -2311,7 +2312,7 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
 
         QFont dividerFont = option.font;
         dividerFont.setItalic(true);
-        dividerFont.setPointSize(dividerFont.pointSize() - 1);
+        dividerFont = synapsys::theme::textFont(synapsys::theme::Text::Meta, dividerFont);
         painter->setFont(dividerFont);
 
         // Lines either side, like a day separator, so an event reads as a
@@ -2360,7 +2361,7 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
     QFontMetrics boldMetrics(boldFont);
 
     QFont smallFont = option.font;
-    smallFont.setPointSizeF(smallFont.pointSizeF() * 10.0 / 12.0);   // 10 pt beside the 12 pt text, at any text size
+    smallFont = synapsys::theme::textFont(synapsys::theme::Text::Meta, smallFont);   // 10 pt beside the 12 pt text, at any text size
     QFontMetrics smallMetrics(smallFont);
 
     int textX          = textColumnX(rect);
@@ -2521,7 +2522,7 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
         // A reflex's post says so beside its name, drawn here and never taken from its text.
         if (!index.data(UiMessageModel::ReflexRole).toString().isEmpty()) {
             QFont badgeFont = smallFont;
-            badgeFont.setPixelSize(synapsys::theme::DisplayPrefs::textPx(10));
+            badgeFont = synapsys::theme::textFont(synapsys::theme::Text::Badge, badgeFont);
             badgeFont.setBold(true);
             badgeFont.setLetterSpacing(QFont::PercentageSpacing, 104);
             const QFontMetrics bm(badgeFont);
@@ -2862,7 +2863,7 @@ QVector<UiMessageDelegate::ReactionChip> UiMessageDelegate::placeReactionChips(c
     const auto* model = qobject_cast<const UiMessageModel*>(index.model());
     const quint64 me = model ? model->ownUserId() : 0;
     QFont countFont = font;
-    countFont.setPointSizeF(std::max(7.0, font.pointSizeF() - 1.0));
+    countFont = synapsys::theme::textFont(synapsys::theme::Text::Meta, countFont);
     countFont.setBold(true);
     const QFontMetrics fm(countFont);
 
@@ -2989,7 +2990,7 @@ void UiMessageDelegate::paintReactions(QPainter* painter, const QStyleOptionView
     const bool rowHovered = index == hoveredIndex_ && !bulkModeActive_;
     const qreal ratio = painter->device() ? painter->device()->devicePixelRatioF() : 1.0;
     QFont countFont = option.font;
-    countFont.setPointSizeF(std::max(7.0, option.font.pointSizeF() - 1.0));
+    countFont = synapsys::theme::textFont(synapsys::theme::Text::Meta, countFont);
     countFont.setBold(true);
 
     painter->save();
@@ -3089,7 +3090,7 @@ void UiMessageDelegate::paintThreadChip(QPainter* painter, const QStyleOptionVie
     QFont nameFont = option.font;
     nameFont.setBold(true);
     QFont small = option.font;
-    small.setPointSizeF(std::max(7.0, option.font.pointSizeF() - 1.0));
+    small = synapsys::theme::textFont(synapsys::theme::Text::Meta, small);
     const QFontMetrics nfm(nameFont), sfm(small);
 
     // What it is called, then how much has been said in it, as much of each as fits.
@@ -3131,13 +3132,13 @@ namespace {
     QFont forumTitleFont(const QFont& font) {
         QFont f = font;
         f.setBold(true);
-        f.setPointSizeF(font.pointSizeF() * 1.5);
+        f = synapsys::theme::textFont(synapsys::theme::Text::Display, f);
         return f;
     }
 
     QFont forumTagFont(const QFont& font) {
         QFont f = font;
-        f.setPointSizeF(std::max(7.0, font.pointSizeF() - 2.5));
+        f = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, f);
         return f;
     }
 
@@ -3146,7 +3147,7 @@ namespace {
 
     QFont answerOrderFont(const QFont& font) {
         QFont f = font;
-        f.setPointSizeF(std::max(7.0, font.pointSizeF() - 1.0));
+        f = synapsys::theme::textFont(synapsys::theme::Text::Meta, f);
         return f;
     }
 
@@ -3274,7 +3275,7 @@ void UiMessageDelegate::paintRepliesBand(QPainter* painter, const QRect& band, c
         const auto& colors = synapsys::theme::ThemeColors::instance();
         QFont head = font;
         head.setBold(true);
-        head.setPointSizeF(std::max(7.0, font.pointSizeF() - 2.0));
+        head = synapsys::theme::textFont(synapsys::theme::Text::Meta, head);
         head.setCapitalization(QFont::AllUppercase);
         head.setLetterSpacing(QFont::AbsoluteSpacing, 0.6);
         const QString count = replies == 0 ? tr("label.forumNoAnswers")
@@ -3304,7 +3305,7 @@ void UiMessageDelegate::paintRepliesBand(QPainter* painter, const QRect& band, c
                         : replies == 1 ? tr("label.forumOneReply") : tr("label.forumReplies").arg(replies);
 
     QFont f = font;
-    f.setPointSizeF(std::max(7.0, font.pointSizeF() - 1.5));
+    f = synapsys::theme::textFont(synapsys::theme::Text::Meta, f);
     const QFontMetrics fm(f);
     const auto& colors = synapsys::theme::ThemeColors::instance();
     const QRect r = band.adjusted(kForumInset, 0, -kForumInset, 0);
@@ -3404,7 +3405,7 @@ void UiMessageDelegate::paintAnswerCard(QPainter* painter, const QRect& row, con
 
     QFont count = font;
     count.setBold(true);
-    count.setPixelSize(synapsys::theme::DisplayPrefs::textPx(14));
+    count = synapsys::theme::textFont(synapsys::theme::Text::Meta, count);
     painter->setFont(count);
     painter->setPen(colors.color(QStringLiteral("text-bright")));
     // Under the button, on its middle.
@@ -3430,13 +3431,13 @@ namespace {
     QFont postTitleFont(const QFont& font) {
         QFont f = font;
         f.setBold(true);
-        f.setPointSizeF(font.pointSizeF() * 1.5);
+        f = synapsys::theme::textFont(synapsys::theme::Text::Display, f);
         return f;
     }
 
     QFont postSmallFont(const QFont& font) {
         QFont f = font;
-        f.setPointSizeF(std::max(7.0, font.pointSizeF() - 2.0));
+        f = synapsys::theme::textFont(synapsys::theme::Text::Meta, f);
         return f;
     }
 
@@ -3827,7 +3828,7 @@ namespace {
 
     QFont cardSmallFont(const QFont& font) {
         QFont f = font;
-        f.setPointSizeF(std::max(7.0, font.pointSizeF() - 1.0));
+        f = synapsys::theme::textFont(synapsys::theme::Text::Meta, f);
         return f;
     }
 }

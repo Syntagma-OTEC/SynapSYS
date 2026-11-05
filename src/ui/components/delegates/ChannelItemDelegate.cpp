@@ -1,4 +1,5 @@
 #include "ChannelItemDelegate.h"
+#include "src/theme/Typography.h"
 
 #include "src/ui/ChosenRow.h"
 #include "src/ui/Icons.h"
@@ -20,7 +21,7 @@ namespace {
     /** @return The words of the LIVE mark on a streaming channel's row: small, bold, spaced. */
     QFont liveMarkFont() {
         QFont f;
-        f.setPixelSize(synapsys::theme::DisplayPrefs::textPx(10));
+        f = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, f);
         f.setWeight(QFont::Bold);
         f.setLetterSpacing(QFont::PercentageSpacing, 104);
         return f;
@@ -275,7 +276,7 @@ void ChannelItemDelegate::paintCategory(QPainter* painter, const QStyleOptionVie
     QFont font = option.font;
     font.setBold(false);
     font.setWeight(QFont::DemiBold);
-    font.setPixelSize(synapsys::theme::DisplayPrefs::textPx(kCategoryText));
+    font = synapsys::theme::textFont(synapsys::theme::Text::Label, font);
     const QColor ink = theme.color(chosen ? QStringLiteral("text-bright") : pointed ? QStringLiteral("text-primary")
                                                                                  : QStringLiteral("text-muted"));
     const QColor colour = ink.isValid() ? ink : option.palette.text().color();
@@ -400,7 +401,7 @@ void ChannelItemDelegate::paintFaces(QPainter* painter, const QRect& rect, const
     }
 
     QFont font = painter->font();
-    font.setPixelSize(synapsys::theme::DisplayPrefs::textPx(12));
+    font = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, font);
     painter->setFont(font);
     painter->setPen(theme.color(QStringLiteral("text-muted")));
     const int x = rect.left() + kFacesInset + (shown - 1) * kFaceStep + kFace + 6;
