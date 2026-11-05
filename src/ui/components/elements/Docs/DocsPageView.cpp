@@ -1,4 +1,5 @@
 #include "DocsPageView.h"
+#include "src/theme/Typography.h"
 
 #include "src/ui/components/elements/Attachments/FileGlyph.h"
 #include "src/utils/AttachmentImages.h"
@@ -55,13 +56,6 @@ namespace {
         return 1 << 16;
     }
 
-    /** @return @p base at @p factor its size, however its size was given. */
-    QFont scaled(const QFont& base, qreal factor) {
-        QFont f = base;
-        if (base.pixelSize() > 0) f.setPixelSize(std::max(1, int(std::lround(base.pixelSize() * factor))));
-        else f.setPointSizeF(std::max<qreal>(1, base.pointSizeF() * factor));
-        return f;
-    }
 
     QColor withAlpha(QColor c, int alpha) {
         c.setAlpha(alpha);
@@ -149,12 +143,12 @@ void DocsPageView::relayout() {
     laidOutWidth_ = this->width();
 
     // The title, large, and under it who last edited it.
-    QFont titleFont = scaled(font(), 1.85);
+    QFont titleFont = synapsys::theme::textFont(synapsys::theme::Text::Display, font());
     titleFont.setWeight(QFont::DemiBold);
     const QRect titleRect = QFontMetrics(titleFont).boundingRect(QRect(0, 0, width, 10000), Qt::TextWordWrap, content_.title);
     titleBox_ = QRect(kPadX, kPadY, width, titleRect.height());
 
-    QFont metaFont = scaled(font(), 0.86);
+    QFont metaFont = synapsys::theme::textFont(synapsys::theme::Text::Meta, font());
     const int metaHeight = content_.meta.isEmpty() ? 0 : QFontMetrics(metaFont).height();
     metaBox_ = QRect(kPadX, titleBox_.bottom() + 1 + 6, width, metaHeight);
 
@@ -197,7 +191,7 @@ int DocsPageView::layoutRow(Block& block, int left, int top, int width) const {
     if (n == 0) return 0;
 
     const int cell = (width - kGap * (n - 1)) / n;
-    QFont captionFont = scaled(font(), 0.86);
+    QFont captionFont = synapsys::theme::textFont(synapsys::theme::Text::Meta, font());
     const QFontMetrics cm(captionFont);
 
     // Pictures and videos side by side share a height: the lowest any of them needs, within bounds.
@@ -245,14 +239,14 @@ void DocsPageView::paintEvent(QPaintEvent* event) {
     const QPalette& pal = palette();
 
     // The title, and who edited it last.
-    QFont titleFont = scaled(font(), 1.85);
+    QFont titleFont = synapsys::theme::textFont(synapsys::theme::Text::Display, font());
     titleFont.setWeight(QFont::DemiBold);
     p.setFont(titleFont);
     p.setPen(pal.text().color());
     p.drawText(titleBox_, Qt::TextWordWrap | Qt::AlignLeft | Qt::AlignTop, content_.title);
 
     if (!content_.meta.isEmpty()) {
-        QFont metaFont = scaled(font(), 0.86);
+        QFont metaFont = synapsys::theme::textFont(synapsys::theme::Text::Meta, font());
         p.setFont(metaFont);
         p.setPen(pal.placeholderText().color());
         p.drawText(metaBox_, Qt::AlignLeft | Qt::AlignVCenter,
@@ -376,7 +370,7 @@ void DocsPageView::paintItem(QPainter& p, const Item& item) const {
     }
 
     if (!item.captionBox.isNull()) {
-        QFont captionFont = scaled(font(), 0.86);
+        QFont captionFont = synapsys::theme::textFont(synapsys::theme::Text::Meta, font());
         p.setFont(captionFont);
         p.setPen(pal.placeholderText().color());
         p.drawText(item.captionBox, Qt::AlignHCenter | Qt::AlignTop | Qt::TextWordWrap, item.caption);

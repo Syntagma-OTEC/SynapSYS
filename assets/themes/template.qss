@@ -674,8 +674,8 @@ QLabel.username {
 
 QLabel.timestamp {
     color: @text-faint@;
-    font-size: @type-fine-size@;
-    font-weight: @type-fine-weight@;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
 }
 
 QLabel:disabled {
@@ -1149,8 +1149,8 @@ QFrame#linkPreviewBar QLabel {
 
 QLabel#linkPreviewSite {
     color: @text-faint@;
-    font-size: @type-fine-size@;
-    font-weight: @type-fine-weight@;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
 }
 
 QLabel#linkPreviewTitle {
@@ -1255,8 +1255,8 @@ QLabel#memberCardHandle {
 
 QLabel#memberCardMeta {
     color: @text-faint@;
-    font-size: @type-fine-size@;
-    font-weight: @type-fine-weight@;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
 }
 
 QLabel#memberCardStatus {
@@ -2405,8 +2405,8 @@ QLabel#mediaTitle {
 QLabel#mediaMeta,
 QLabel#mediaStatus {
     color: @text-muted@;
-    font-size: @type-fine-size@;
-    font-weight: @type-fine-weight@;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
     background: transparent;
 }
 
@@ -3069,8 +3069,8 @@ QLabel#schedulingBestWhen[first="true"] {
 
 QLabel#schedulingBestDetail {
     color: @text-muted@;
-    font-size: @type-fine-size@;
-    font-weight: @type-fine-weight@;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
 }
 
 QPushButton#schedulingCreateEvent {
@@ -3189,8 +3189,8 @@ QLabel#rolesModeChip {
 
 QLabel#rolesGroupStatus {
     color: @text-muted@;
-    font-size: @type-fine-size@;
-    font-weight: @type-fine-weight@;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
     background: transparent;
 }
 
@@ -3217,8 +3217,8 @@ QPushButton#rolesAddRole {
     min-height: 24px;
     max-height: 24px;
     padding: 0px 10px;
-    font-size: @type-fine-size@;
-    font-weight: @type-fine-weight@;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
 }
 
 QPushButton#rolesAddRole:hover {
@@ -3346,8 +3346,8 @@ QLabel#formResponseName {
 
 QLabel#formResponseWhen {
     color: @text-faint@;
-    font-size: @type-fine-size@;
-    font-weight: @type-fine-weight@;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
 }
 
 QLabel#formResponseQuestion {
@@ -3421,8 +3421,8 @@ QPushButton[class="chip"] {
     border-radius: 10px;
     padding: 3px 12px;
     min-height: 16px;
-    font-size: @type-fine-size@;
-    font-weight: @type-fine-weight@;
+    font-size: @type-badge-size@;
+    font-weight: @type-badge-weight@;
 }
 
 QPushButton[class="chip"]:hover {
@@ -3593,8 +3593,8 @@ QWidget#page[panelFrame="true"] QLabel#navServerName {
 QLabel#navServerSubtitle,
 QWidget#page[panelFrame="true"] QLabel#navServerSubtitle {
     color: @text-faint@;
-    font-size: @type-fine-size@;
-    font-weight: @type-fine-weight@;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
 }
 
 QLabel#navTitle {
@@ -4006,8 +4006,8 @@ QFrame#overlayCard {
 
 QLabel#overlayTitle {
     color: @text-bright@;
-    font-size: @type-heading-size@;
-    font-weight: @type-heading-weight@;
+    font-size: @type-title-size@;
+    font-weight: @type-title-weight@;
     padding: 0;  /* Its space around is set by the overlay, its sides at the content's left margin. */
 }
 
@@ -4166,8 +4166,8 @@ QPushButton#memberCardTimeoutEnd {
     border: 1px solid @status-idle@;
     border-radius: 8px;
     color: @status-idle@;
-    font-size: @type-fine-size@;
-    font-weight: @type-fine-weight@;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
     padding: 0 8px;
     min-height: 30px;
 }
@@ -4246,8 +4246,8 @@ QLabel#templateChip {
     background-color: @hover-surface@;
     border-radius: 9px;
     padding: 1px 7px;
-    font-size: @type-fine-size@;
-    font-weight: @type-fine-weight@;
+    font-size: @type-badge-size@;
+    font-weight: @type-badge-weight@;
 }
 
 QLabel#templateChip[tone="warn"] {
@@ -4290,8 +4290,8 @@ QLabel#templateDoneMark {
 QComboBox#templateKind {
     padding: 2px 8px;
     min-height: 20px;
-    font-size: @type-fine-size@;
-    font-weight: @type-fine-weight@;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
 }
 
 
@@ -4399,8 +4399,8 @@ QFrame#stepCell {
 
 QLabel#stepCellNumber {
     color: @text-faint@;
-    font-size: @type-fine-size@;
-    font-weight: @type-fine-weight@;
+    font-size: @type-badge-size@;
+    font-weight: @type-badge-weight@;
 }
 
 QLabel#stepIdValue,
@@ -4469,8 +4469,8 @@ QLabel#codesChip {
     padding: 0 9px;
     min-height: 20px;
     max-height: 20px;
-    font-size: @type-label-size@;
-    font-weight: @type-label-weight@;
+    font-size: @type-badge-size@;
+    font-weight: @type-badge-weight@;
 }
 
 QLabel#codesChip[kind="on"] {
@@ -4779,8 +4779,8 @@ QLabel#reflexRowName {
 QLabel#reflexRowWhat,
 QLabel#reflexRowMeta {
     color: @text-muted@;
-    font-size: @type-fine-size@;
-    font-weight: @type-fine-weight@;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
 }
 
 QLabel#reflexRowRuns {
@@ -4794,8 +4794,8 @@ QLabel#reflexKind {
     border: 1px solid transparent;
     border-radius: 9px;
     padding: 1px 7px;
-    font-size: @type-fine-size@;
-    font-weight: @type-fine-weight@;
+    font-size: @type-badge-size@;
+    font-weight: @type-badge-weight@;
 }
 
 QLabel#reflexChip[tone="warn"] {
@@ -4860,8 +4860,8 @@ QPushButton#reflexSmallButton {
     color: @text-primary@;
     border: 1px solid @border@;
     border-radius: 8px;
-    font-size: @type-fine-size@;
-    font-weight: @type-fine-weight@;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
     padding: 0 10px;
     min-height: 30px;
 }
@@ -4890,8 +4890,8 @@ QLabel#reflexStepNumber {
     background-color: @border@;
     color: @text-primary@;
     border-radius: 11px;
-    font-size: @type-label-size@;
-    font-weight: @type-label-weight@;
+    font-size: @type-badge-size@;
+    font-weight: @type-badge-weight@;
 }
 
 QToolButton#reflexStepMenu {
@@ -4945,8 +4945,8 @@ QPushButton#reflexValueButton {
     border-radius: 8px;
     padding: 2px 4px;
     text-align: left;
-    font-size: @type-fine-size@;
-    font-weight: @type-fine-weight@;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
     min-height: 0;
 }
 
@@ -5068,8 +5068,8 @@ QPushButton#reflexLink {
     color: @text-muted@;
     text-align: left;
     padding: 0px 2px;
-    font-size: @type-fine-size@;
-    font-weight: @type-fine-weight@;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
     min-height: 0;
 }
 
@@ -5381,8 +5381,8 @@ QPushButton#reflexDay {
     min-height: 26px;
     min-width: 34px;
     padding: 0px 2px;
-    font-size: @type-fine-size@;
-    font-weight: @type-fine-weight@;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
 }
 
 QPushButton#reflexDay:hover {
@@ -5647,8 +5647,8 @@ QLabel#keyCap {
     border-bottom-width: 2px;
     border-radius: 5px;
     padding: 1px 6px;
-    font-size: @type-fine-size@;
-    font-weight: @type-fine-weight@;
+    font-size: @type-badge-size@;
+    font-weight: @type-badge-weight@;
     min-width: 12px;
 }
 

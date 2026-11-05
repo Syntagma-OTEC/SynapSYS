@@ -53,7 +53,7 @@ Used for all cryptographic primitives. Used unmodified.
 
 Copyright (c) 2017 IBM Corp.
 
-Bundled as `IBMPlexSans-Regular.ttf`, `IBMPlexSans-Bold.ttf`, `IBMPlexSansCondensed-Regular.ttf` and `IBMPlexSansCondensed-Bold.ttf`, embedded in
+Bundled as `IBMPlexSans-Regular.ttf`, `IBMPlexSans-Bold.ttf`, `IBMPlexSansCondensed-Regular.ttf`, `IBMPlexSansCondensed-SemiBold.ttf` and `IBMPlexSansCondensed-Bold.ttf`, embedded in
 the application resources. Used unmodified and not renamed.
 
 - Homepage: https://github.com/IBM/plex

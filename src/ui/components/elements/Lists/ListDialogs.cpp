@@ -13,7 +13,6 @@
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QRandomGenerator>
-#include <QScrollArea>
 #include <QToolButton>
 #include <QVBoxLayout>
 
@@ -77,7 +76,8 @@ namespace {
 ListItemDialog::ListItemDialog(const Choices& choices, const Values& start, bool editing, QWidget* parent) : QDialog(parent) {
     setObjectName(QStringLiteral("listItemDialog"));
     setWindowTitle(editing ? text("dialog.editListItem.title") : text("dialog.newListItem.title"));
-    setMinimumSize(520, 560);
+    // As tall as what it holds: the pop-up scrolls it whole when the window is shorter.
+    setMinimumWidth(520);
 
     auto* root = new QVBoxLayout(this);
     root->setSpacing(8);
@@ -135,28 +135,27 @@ ListItemDialog::ListItemDialog(const Choices& choices, const Values& start, bool
 
     // Its checklist: each entry, done or not.
     root->addWidget(sectionLabel(text("label.listItemChecklist"), this));
-    auto* scroll = new QScrollArea(this);
-    scroll->setObjectName(QStringLiteral("formBuilderQuestions"));
-    scroll->setWidgetResizable(true);
-    scroll->setFrameShape(QFrame::NoFrame);
-
-    auto* inner = new QWidget(scroll);
+    auto* inner = new QWidget(this);
     inner->setObjectName(QStringLiteral("formBuilderInner"));
     rows_ = new QVBoxLayout(inner);
     rows_->setContentsMargins(0, 0, 0, 0);
     rows_->setSpacing(6);
     rows_->addStretch(1);
-    scroll->setWidget(inner);
-    root->addWidget(scroll, 1);
+    root->addWidget(inner);
 
     addRow_ = new QPushButton(text("button.listAddEntry"), this);
     addRow_->setProperty("class", QStringLiteral("link"));
     addRow_->setCursor(Qt::PointingHandCursor);
-
-    auto* addLine = new QHBoxLayout;
+    // On a line that holds its height: a link's style lets it be squeezed, and a short window scrolls the pop-up instead.
+    auto* addHolder = new QWidget(this);
+    addHolder->setObjectName(QStringLiteral("formBuilderInner"));
+    auto* addLine = new QHBoxLayout(addHolder);
+    addLine->setContentsMargins(0, 0, 0, 0);
     addLine->addWidget(addRow_);
     addLine->addStretch(1);
-    root->addLayout(addLine);
+    addRow_->ensurePolished();
+    addHolder->setMinimumHeight(addRow_->sizeHint().height());
+    root->addWidget(addHolder);
 
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Cancel, this);
     save_ = buttons->addButton(editing ? text("button.listSaveItem") : text("button.listAddItem"), QDialogButtonBox::AcceptRole);
@@ -248,7 +247,8 @@ ListItemDialog::Values ListItemDialog::values() const {
 ListSettingsDialog::ListSettingsDialog(const lists::SettingsText& current, QWidget* parent) : QDialog(parent) {
     setObjectName(QStringLiteral("listSettingsDialog"));
     setWindowTitle(text("dialog.listSettings.title"));
-    setMinimumSize(520, 580);
+    // As tall as what it holds: the pop-up scrolls it whole when the window is shorter.
+    setMinimumWidth(520);
 
     auto* root = new QVBoxLayout(this);
     root->setSpacing(8);
@@ -260,30 +260,29 @@ ListSettingsDialog::ListSettingsDialog(const lists::SettingsText& current, QWidg
         hint->setWordWrap(true);
         root->addWidget(hint);
 
-        auto* scroll = new QScrollArea(this);
-        scroll->setObjectName(QStringLiteral("formBuilderQuestions"));
-        scroll->setWidgetResizable(true);
-        scroll->setFrameShape(QFrame::NoFrame);
-
-        auto* inner = new QWidget(scroll);
+        auto* inner = new QWidget(this);
         inner->setObjectName(QStringLiteral("formBuilderInner"));
         *rows = new QVBoxLayout(inner);
         (*rows)->setContentsMargins(0, 0, 0, 0);
         (*rows)->setSpacing(6);
         (*rows)->addStretch(1);
-        scroll->setWidget(inner);
-        root->addWidget(scroll, 1);
+        root->addWidget(inner);
     };
 
     auto addButton = [&](const QString& words) {
         auto* b = new QPushButton(words, this);
         b->setProperty("class", QStringLiteral("link"));
         b->setCursor(Qt::PointingHandCursor);
-
-        auto* line = new QHBoxLayout;
+        // On a line that holds its height: a link's style lets it be squeezed, and a short window scrolls the pop-up instead.
+        auto* holder = new QWidget(this);
+        holder->setObjectName(QStringLiteral("formBuilderInner"));
+        auto* line = new QHBoxLayout(holder);
+        line->setContentsMargins(0, 0, 0, 0);
         line->addWidget(b);
         line->addStretch(1);
-        root->addLayout(line);
+        b->ensurePolished();
+        holder->setMinimumHeight(b->sizeHint().height());
+        root->addWidget(holder);
         return b;
     };
 

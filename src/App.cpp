@@ -60,6 +60,9 @@ int App::run() {
     setWindowIcon(icon);
 
     initializeUiFont(":/style/assets/fonts/IBMPlexSansCondensed-Regular.ttf");
+    // Its heavier cuts, so the text styles' 600 and 700 are drawn as such, not left regular.
+    for (const char* cut : { "SemiBold", "Bold" })
+        QFontDatabase::addApplicationFont(QStringLiteral(":/style/assets/fonts/IBMPlexSansCondensed-%1.ttf").arg(QLatin1String(cut)));
 
     translationManager_.initialize();
 

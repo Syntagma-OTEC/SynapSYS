@@ -1,4 +1,5 @@
 #include "CodePasswordDialog.h"
+#include "src/theme/Typography.h"
 
 #include "src/network/SocketManager.h"
 #include "src/ui/PlainText.h"
@@ -42,9 +43,7 @@ CodePasswordDialog::CodePasswordDialog(Change change, synapsys::network::SocketM
         box->setAlignment(Qt::AlignCenter);
         box->setTextInteractionFlags(Qt::TextSelectableByMouse);
         QFont mono = QFontDatabase::systemFont(QFontDatabase::FixedFont);
-        mono.setPixelSize(22);
-        mono.setWeight(QFont::DemiBold);
-        box->setFont(mono);
+        box->setFont(synapsys::theme::textFont(synapsys::theme::Text::Title, mono));
         box->setMinimumHeight(52);
         v->addWidget(box);
 

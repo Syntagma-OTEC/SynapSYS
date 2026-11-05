@@ -41,8 +41,20 @@ namespace synapsys::theme {
         bool finePrint = false;               ///< Whether it is the smallest kind: notes, hints, footers.
     };
 
-    /** @return The style of @p text. */
-    TextStyle textStyle(Text text);
+    /** @return The style of @p text: plain data, so what only needs the sizes needs nothing else. */
+    inline TextStyle textStyle(Text text) {
+        switch (text) {
+            case Text::Display:   return { 24, QFont::DemiBold, "text-bright", false };
+            case Text::Title:     return { 20, QFont::DemiBold, "text-bright", false };
+            case Text::Heading:   return { 16, QFont::DemiBold, "text-bright", false };
+            case Text::Body:      return { 16, QFont::Normal, "text-primary", false };
+            case Text::Meta:      return { 14, QFont::Normal, "text-muted", false };
+            case Text::Label:     return { 13, QFont::DemiBold, "text-muted", false };
+            case Text::FinePrint: return { 12, QFont::Normal, "text-faint", true };
+            case Text::Badge:     return { 11, QFont::Bold, "text-muted", false };
+        }
+        return {};
+    }
 
     /** @return Its size at the text size set, in pixels. */
     int textSize(Text text);

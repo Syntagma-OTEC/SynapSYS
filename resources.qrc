@@ -9,6 +9,7 @@
         <file>assets/fonts/IBMPlexSans-Regular.ttf</file>
         <file>assets/fonts/IBMPlexSansCondensed-Bold.ttf</file>
         <file>assets/fonts/IBMPlexSansCondensed-Regular.ttf</file>
+        <file>assets/fonts/IBMPlexSansCondensed-SemiBold.ttf</file>
     </qresource>
     <qresource prefix="/math">
         <file alias="latinmodern-math.clm2">assets/math/latinmodern-math.clm2</file>

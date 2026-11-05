@@ -1,4 +1,5 @@
 #include "ListView.h"
+#include "src/theme/Typography.h"
 
 #include "src/theme/ThemeColors.h"
 #include "src/theme/WallpaperSurface.h"
@@ -109,7 +110,7 @@ namespace {
             painter->drawText(QRect(inner.left(), inner.top(), inner.width(), titleBox.height()), Qt::TextWordWrap, c.title);
 
             // Under it: its label, its votes, when it is due or how far its checklist is, who has it.
-            const QFont small = scaled(option.font, 0.86);
+            const QFont small = synapsys::theme::textFont(synapsys::theme::Text::Meta, option.font);
             const QFontMetrics sm(small);
             painter->setFont(small);
             const int rowTop = inner.top() + titleBox.height() + 8;

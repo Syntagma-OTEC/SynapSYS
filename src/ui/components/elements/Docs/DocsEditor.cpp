@@ -1,4 +1,5 @@
 #include "DocsEditor.h"
+#include "src/theme/Typography.h"
 
 #include "DocsPageView.h"
 #include "src/model/Docs.h"
@@ -83,11 +84,7 @@ DocsEditor::DocsEditor(QWidget* parent) : QWidget(parent) {
     title_->setPlaceholderText(text("placeholder.docsTitle"));
     title_->setMaxLength(synapsys::model::docs::kMaxTitleChars);
 
-    QFont big = title_->font();
-    if (big.pixelSize() > 0) big.setPixelSize(int(big.pixelSize() * 1.6));
-    else big.setPointSizeF(big.pointSizeF() * 1.6);
-    big.setWeight(QFont::DemiBold);
-    title_->setFont(big);
+    title_->setFont(synapsys::theme::textFont(synapsys::theme::Text::Display, title_->font()));
     column->addWidget(title_);
 
     // Where a new page goes; a page that exists is moved in the tree.

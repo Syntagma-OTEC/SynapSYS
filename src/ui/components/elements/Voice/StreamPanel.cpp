@@ -221,7 +221,7 @@ StreamPanel::StreamPanel(QWidget* parent) : QFrame(parent) {
     explain_->setWordWrap(true);
     explain_->setAlignment(Qt::AlignHCenter);
     explain_->setTextFormat(Qt::RichText);
-    explain_->setText(t("label.streamWatchOrJoin") + QStringLiteral("<br><span style=\"font-size:small\">")
+    explain_->setText(t("label.streamWatchOrJoin") + QStringLiteral("<br><span style=\"font-size:%1px\">").arg(synapsys::theme::textSize(synapsys::theme::Text::FinePrint))
                       + t("label.streamNothingBeforeChoosing") + QStringLiteral("</span>"));
     out->addWidget(explain_);
     out->addStretch(1);

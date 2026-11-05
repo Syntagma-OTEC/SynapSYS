@@ -1,5 +1,5 @@
 #include "CalendarView.h"
-#include "src/theme/DisplayPrefs.h"
+#include "src/theme/Typography.h"
 
 #include "src/theme/ThemeColors.h"
 #include "src/theme/WallpaperSurface.h"
@@ -42,12 +42,6 @@ namespace {
     /** @brief How many days the agenda lists. */
     constexpr int kAgendaDays = 31;
 
-    QFont sized(const QFont& base, int px, QFont::Weight weight = QFont::Normal) {
-        QFont f = base;
-        f.setPixelSize(synapsys::theme::DisplayPrefs::textPx(px));
-        f.setWeight(weight);
-        return f;
-    }
 
     /** @return "19:00", written as the settings say times are. */
     QString timeText(qint64 ms) {
@@ -119,7 +113,7 @@ protected:
         const QLocale locale;
 
         // The weekdays, as the locale names them, shortened and in capitals.
-        const QFont head = sized(font(), 12, QFont::DemiBold);
+        const QFont head = synapsys::theme::textFont(synapsys::theme::Text::Label, font());
         p.setFont(head);
         p.setPen(themed("text-muted"));
         for (int d = 0; d < 7; ++d) {
@@ -127,8 +121,8 @@ protected:
             p.drawText(QRect(d * (cellW + kGap) + 6, 0, cellW - 6, kHeader), Qt::AlignLeft | Qt::AlignVCenter, name);
         }
 
-        const QFont label = sized(font(), 13);
-        const QFont pill = sized(font(), 13);
+        const QFont label = synapsys::theme::textFont(synapsys::theme::Text::Meta, font());
+        const QFont pill = synapsys::theme::textFont(synapsys::theme::Text::Meta, font());
         for (int w = 0; w < weeks; ++w) {
             for (int d = 0; d < 7; ++d) {
                 const QDate day = first.addDays(w * 7 + d);
@@ -279,12 +273,12 @@ protected:
         const int colW = (width() - kHourColumn - inset_) / 7;
         const QDate today = QDate::currentDate();
         const QLocale locale;
-        const QFont pill = sized(font(), 13);
+        const QFont pill = synapsys::theme::textFont(synapsys::theme::Text::Meta, font());
 
         for (int d = 0; d < 7; ++d) {
             const QDate day = first.addDays(d);
             const int x = kHourColumn + d * colW;
-            p.setFont(sized(font(), 12, QFont::DemiBold));
+            p.setFont(synapsys::theme::textFont(synapsys::theme::Text::Label, font()));
             p.setPen(day == today ? themed("accent") : themed("text-muted"));
             p.drawText(QRect(x, 0, colW, kHeader), Qt::AlignCenter,
                        locale.dayName(day.dayOfWeek(), QLocale::ShortFormat) + QLatin1Char(' ') + QString::number(day.day()));
@@ -376,7 +370,7 @@ protected:
         const int colW = (width() - kHourColumn) / 7;
         const QDate today = QDate::currentDate();
         const QLocale locale;
-        const QFont small = sized(font(), 12);
+        const QFont small = synapsys::theme::textFont(synapsys::theme::Text::Meta, font());
 
         // The hours, a line each, and today a shade lighter.
         p.setFont(small);
@@ -547,9 +541,15 @@ protected:
 
         const QLocale locale;
         const QDate today = QDate::currentDate();
-        const QFont head = sized(font(), 12, QFont::DemiBold);
-        const QFont when = sized(font(), 12);
-        const QFont title = sized(font(), 14, QFont::DemiBold);
+        const QFont head = synapsys::theme::textFont(synapsys::theme::Text::Label, font());
+        const QFont when = synapsys::theme::textFont(synapsys::theme::Text::Meta, font());
+        const QFont title = synapsys::theme::textFont(synapsys::theme::Text::Heading, font());
+
+        // The times' column as wide as the widest a time can be written, the titles all lined up after it.
+        const QFontMetrics whenMetrics(when);
+        const qint64 late = QDateTime(QDate::currentDate(), QTime(23, 58)).toMSecsSinceEpoch();
+        const int spanW = std::max({ 110, whenMetrics.horizontalAdvance(timeText(late) + QStringLiteral("–") + timeText(late)),
+                                     whenMetrics.horizontalAdvance(text("label.calendarAllDay")) });
 
         int y = 0;
         for (const auto& [day, rows] : days()) {
@@ -575,7 +575,7 @@ protected:
                                                : timeText(o->start) + QStringLiteral("–") + timeText(o->end);
                 p.setFont(when);
                 p.setPen(themed("text-muted"));
-                p.drawText(QRect(r.left() + 24, r.top(), 110, r.height()), Qt::AlignLeft | Qt::AlignVCenter, span);
+                p.drawText(QRect(r.left() + 24, r.top(), spanW, r.height()), Qt::AlignLeft | Qt::AlignVCenter, span);
 
                 const QString going = o->going > 0 ? text("label.calendarGoingCount").arg(o->going) : QString();
                 const int goingW = QFontMetrics(when).horizontalAdvance(going) + 16;
@@ -583,7 +583,7 @@ protected:
 
                 p.setFont(title);
                 p.setPen(themed("text-bright"));
-                const QRect words(r.left() + 140, r.top(), r.width() - 150 - goingW, r.height());
+                const QRect words(r.left() + 40 + spanW, r.top(), std::max(0, r.width() - 50 - spanW - goingW), r.height());
                 p.drawText(words, Qt::AlignLeft | Qt::AlignVCenter, QFontMetrics(title).elidedText(o->title, Qt::ElideRight, words.width()));
                 hits_.append({ r, o->eventId, o->start });
                 y += kRow + kRowGap;

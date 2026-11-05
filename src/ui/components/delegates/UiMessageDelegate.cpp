@@ -90,7 +90,8 @@ static const int THREAD_CHIP_W   = 360;
 static const int THREAD_CHIP_GAP = 6;  // above it
 static const int FORUM_TAG_H    = 20;  // a forum post's tags, and SOLVED, over its title
 static const int FORUM_REPLIES  = 34;  // the line under its opening post that says how many replies
-static const int kVoteColumn    = 52;  // an answer's votes, between its card's edge and its message
+static const int kVoteInset     = 12;  // an answer's vote button, in from its card's edge
+static const int kVoteColumn    = 36;  // an answer's votes, between its card's edge and its message: the message's own inset adds the rest
 static const int kAnswerGap     = 6;   // above and below an answer, its card within it
 static const int kAnswerSide    = 16;  // an answer's card, in from the list's sides: where the post's head ends too
 static const int kForumMenu     = 30;  // the menu button in a forum post's head
@@ -840,10 +841,7 @@ namespace {
     constexpr int kWelcomeTop    = 24;
 
     QFont welcomeHeadingFont(const QFont& font) {
-        QFont f = font;
-        f.setPointSizeF(font.pointSizeF() * 1.9);
-        f.setBold(true);
-        return f;
+        return synapsys::theme::textFont(synapsys::theme::Text::Display, font);
     }
 
     QFont welcomeLineFont(const QFont& font) {
@@ -1142,7 +1140,7 @@ bool UiMessageDelegate::helpEvent(QHelpEvent* event, QAbstractItemView* view,
     // An answer's vote button says what it does; one's own, that it is.
     if (event->type() == QEvent::ToolTip && isAnswer(index)) {
         const QRect card = answerCardRect(row.rect, index);
-        const QRect column(card.left(), card.top(), kVoteColumn, card.height());
+        const QRect column(card.left(), card.top(), kVoteInset + 32 + 6, card.height());
         if (column.contains(event->pos())) {
             const bool own = voteButtonRect(row.rect, index).isNull();
             const QString words = own ? tr("tooltip.ownAnswer")
@@ -3354,7 +3352,7 @@ QRect UiMessageDelegate::voteButtonRect(const QRect& row, const QModelIndex& ind
     // Not on one's own.
     const auto* model = qobject_cast<const UiMessageModel*>(index.model());
     if (model && index.data(UiMessageModel::UserIdRole).toULongLong() == model->ownUserId()) return {};
-    return QRect(card.left() + (kVoteColumn - 32) / 2, card.top() + 10, 32, 28);
+    return QRect(card.left() + kVoteInset, card.top() + 10, 32, 28);
 }
 
 void UiMessageDelegate::paintAnswerCard(QPainter* painter, const QRect& row, const QModelIndex& index, const QFont& font) const {
@@ -3388,7 +3386,7 @@ void UiMessageDelegate::paintAnswerCard(QPainter* painter, const QRect& row, con
     const bool voted = index.data(UiMessageModel::AnswerVotedRole).toBool();
     QRect button = voteButtonRect(row, index);
     const bool own = button.isNull();
-    if (own) button = QRect(card.left() + (kVoteColumn - 32) / 2, card.top() + 10, 32, 28);
+    if (own) button = QRect(card.left() + kVoteInset, card.top() + 10, 32, 28);
 
     QColor ring = voted ? colors.color(QStringLiteral("accent")) : colors.color(QStringLiteral("border"));
     QColor wash = colors.color(QStringLiteral("accent"));

@@ -387,7 +387,8 @@ void ForumPostDialog::showFiles() {
 ForumSettingsDialog::ForumSettingsDialog(const f::SettingsText& current, bool qa, QWidget* parent) : QDialog(parent) {
     setObjectName(QStringLiteral("forumSettingsDialog"));
     setWindowTitle(text("dialog.forumSettings.title"));
-    setMinimumSize(520, 560);
+    // As tall as what it holds: the pop-up scrolls it whole when the window is shorter.
+    setMinimumWidth(520);
 
     auto* root = new QVBoxLayout(this);
     root->setSpacing(8);
@@ -410,25 +411,18 @@ ForumSettingsDialog::ForumSettingsDialog(const f::SettingsText& current, bool qa
     root->addWidget(sectionLabel(text("label.forumTags"), this));
     root->addWidget(noteLabel(text("label.forumTagsNote"), this));
 
-    auto* scroll = new QScrollArea(this);
-    scroll->setObjectName(QStringLiteral("formBuilderQuestions"));
-    scroll->setWidgetResizable(true);
-    scroll->setFrameShape(QFrame::NoFrame);
-
-    auto* inner = new QWidget(scroll);
+    auto* inner = new QWidget(this);
     inner->setObjectName(QStringLiteral("formBuilderInner"));
 
     tagRows_ = new QVBoxLayout(inner);
     tagRows_->setContentsMargins(0, 0, 0, 0);
     tagRows_->setSpacing(6);
     tagRows_->addStretch(1);
-    scroll->setWidget(inner);
-    root->addWidget(scroll, 1);
+    root->addWidget(inner);
 
     add_ = new QPushButton(text("button.addTag"), this);
     add_->setProperty("class", QStringLiteral("link"));
     add_->setCursor(Qt::PointingHandCursor);
-
     connect(add_, &QPushButton::clicked, this, [this] {
         QStringList taken;
         for (const TagRow* r : std::as_const(tags_)) taken << r->id;
@@ -436,10 +430,16 @@ ForumSettingsDialog::ForumSettingsDialog(const f::SettingsText& current, bool qa
         tags_.last()->name->setFocus();
     });
 
-    auto* addRow = new QHBoxLayout;
+    // On a line that holds its height: a link's style lets it be squeezed, and a short window scrolls the pop-up instead.
+    auto* addHolder = new QWidget(this);
+    addHolder->setObjectName(QStringLiteral("formBuilderInner"));
+    auto* addRow = new QHBoxLayout(addHolder);
+    addRow->setContentsMargins(0, 0, 0, 0);
     addRow->addWidget(add_);
     addRow->addStretch(1);
-    root->addLayout(addRow);
+    add_->ensurePolished();
+    addHolder->setMinimumHeight(add_->sizeHint().height());
+    root->addWidget(addHolder);
 
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Cancel, this);
     save_ = buttons->addButton(text("button.saveForumSettings"), QDialogButtonBox::AcceptRole);
