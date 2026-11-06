@@ -165,15 +165,22 @@ namespace {
             const int room = right - votesEnd;
             const int mark = sm.height() - 2;
             for (const Try& t : std::as_const(tries)) {
-                const int width = sm.horizontalAdvance(t.words) + (t.marked ? mark + 4 : 0);
+                const int width = sm.horizontalAdvance(t.words) + (t.marked ? mark + 8 : 0);
                 if (width > room) continue;
                 painter->setPen(muted);
-                painter->drawText(QRect(right - room, rowTop, room + 1, kAvatar), Qt::AlignRight | Qt::AlignVCenter, t.words);
-                if (t.marked) {
-                    const int dueLeft = right - sm.horizontalAdvance(c.due);
-                    const QRect at(dueLeft - mark - 4, rowTop + (kAvatar - mark) / 2, mark, mark);
-                    painter->drawPixmap(at, synapsys::ui::iconPixmap(u"repeat", mark, muted, painter->device()->devicePixelRatioF()));
+                if (!t.marked) {
+                    painter->drawText(QRect(right - room, rowTop, room + 1, kAvatar), Qt::AlignRight | Qt::AlignVCenter, t.words);
+                    break;
                 }
+
+                // The due date at the right, the mark before it, and whatever comes first before the mark.
+                const int dueLeft = right - sm.horizontalAdvance(c.due);
+                painter->drawText(QRect(dueLeft, rowTop, right - dueLeft + 1, kAvatar), Qt::AlignRight | Qt::AlignVCenter, c.due);
+                const QRect at(dueLeft - mark - 4, rowTop + (kAvatar - mark) / 2, mark, mark);
+                painter->drawPixmap(at, synapsys::ui::iconPixmap(u"repeat", mark, muted, painter->device()->devicePixelRatioF()));
+                const QString before = t.words.chopped(c.due.size());
+                if (!before.isEmpty())
+                    painter->drawText(QRect(right - room, rowTop, at.left() - 4 - (right - room), kAvatar), Qt::AlignRight | Qt::AlignVCenter, before);
                 break;
             }
 
