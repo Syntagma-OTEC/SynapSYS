@@ -194,6 +194,9 @@ void ListController::connectSignals() {
         send(MAGIC_LIST_EDIT, QJsonObject{ {"itemId", open_}, {"repeat", repeat} });
     });
 
+    connect(panel_, &ListItemPanel::sourceRequested, this, [this] {
+        if (!openText_.sourceChannel.isEmpty()) emit messageRequested(openText_.sourceChannel, openText_.sourceMessage);
+    });
     connect(panel_, &ListItemPanel::commentsRequested, this, &ListController::openComments);
     connect(panel_, &ListItemPanel::editRequested, this, &ListController::editItem);
     connect(panel_, &ListItemPanel::deleteRequested, this, [this] {
@@ -311,11 +314,19 @@ void ListController::handleFrame(quint32 magic, const QJsonObject& obj) {
             else if (!ok) prompts_->warn(text("messageBox.listFailed.title"), error);
             break;
 
-        case MAGIC_LIST_CREATE_RESPONSE:
-            // What changed reaches everyone, this account too; a new one opens once it is here.
-            if (ok) openItem(obj["itemId"].toString());
-            else prompts_->warn(text("messageBox.listFailed.title"), error);
+        case MAGIC_LIST_CREATE_RESPONSE: {
+            // What changed reaches everyone, this account too; a new one opens once it is here, in the list open.
+            // One made from a message is said to be in its list.
+            const QString list = obj["channelId"].toString();
+            const bool fromMessage = addedFromMessage_.value(list) > 0;
+            if (fromMessage && --addedFromMessage_[list] == 0) addedFromMessage_.remove(list);
+            if (!ok) prompts_->warn(text("messageBox.listFailed.title"), error);
+            else if (list == channel_ && listOpen()) openItem(obj["itemId"].toString());
+            else if (fromMessage)
+                prompts_->info(text("messageBox.listAdded.title"),
+                               text("messageBox.listAdded.body").arg(uiController_->getMessageModel()->nameForChannelId(list.toULongLong())));
             break;
+        }
 
         case MAGIC_LIST_VOTE_RESPONSE:
             // Whether this account voted comes back only to it: the count
@@ -591,6 +602,8 @@ void ListController::refreshPanel() {
         d.title = it->title;
         d.loading = !openLoaded_;
         d.body = openText_.body;
+        if (!openText_.sourceChannel.isEmpty())
+            d.source = uiController_->getMessageModel()->nameForChannelId(openText_.sourceChannel.toULongLong());
         d.checklist = openText_.checklist;
         d.checks = info.checks;
         for (const auto& c : columns()) d.columns.append({ c.id, c.name });
@@ -804,6 +817,42 @@ void ListController::editSettings() {
                                                      {"labelIds", QJsonArray::fromStringList(labelIds)} });
     });
     synapsys::ui::Overlay::open(dialog, page_->window());
+}
+
+void ListController::addFromMessage(quint64 listId, const QString& channelId, const QString& messageId, const QString& words) {
+    const QString list = QString::number(listId);
+    if (listId == 0 || !session_->canIn(listId, model::CreateListItems) || !messageController_->hasChannelKey(list)) return;
+
+    // The first line that says something, as the title; the words as the description, and the way back.
+    QString title;
+    for (const QString& line : words.split(QLatin1Char('\n'))) {
+        title = line.simplified();
+        if (!title.isEmpty()) break;
+    }
+    if (title.isEmpty()) return;
+
+    lists::ItemText item;
+    item.body = words.trimmed().left(lists::kMaxBodyChars);
+    item.sourceChannel = channelId;
+    item.sourceMessage = messageId;
+
+    // Sealed under the list's key, which is not the channel's the message is in.
+    QString sealedTitle, sealedContent;
+    try {
+        NCCrypt crypt(messageController_->getChannelKey(list));
+        sealedTitle = QString::fromStdString(crypt.msgEncrypt(title.left(lists::kMaxTitleChars).toStdString()));
+        sealedContent = QString::fromStdString(crypt.msgEncrypt(QJsonDocument(item.toJson()).toJson(QJsonDocument::Compact).toStdString()));
+    } catch (const std::exception&) {
+        return;
+    }
+    if (sealedTitle.size() > lists::kMaxSealedTitleChars || sealedContent.size() > lists::kMaxSealedContentChars) {
+        prompts_->warn(text("messageBox.listFailed.title"), text("label.listMessageTooLong"));
+        return;
+    }
+
+    ++addedFromMessage_[list];
+    send(MAGIC_LIST_CREATE, QJsonObject{ {"channelId", list}, {"column", QString()}, {"title", sealedTitle},
+                                         {"content", sealedContent}, {"checks", QJsonArray()} });
 }
 
 void ListController::requestTemplates() {

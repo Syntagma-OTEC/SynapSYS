@@ -163,6 +163,11 @@ ListItemPanel::ListItemPanel(QWidget* parent) : SidePanel(parent) {
     body_->setTextInteractionFlags(Qt::TextSelectableByMouse);
     words->addWidget(body_);
 
+    // Where it came from, when a message: the way back to it.
+    source_ = linkButton(QString(), page(about));
+    words->addWidget(source_, 0, Qt::AlignLeft);
+    connect(source_, &QPushButton::clicked, this, &ListItemPanel::sourceRequested);
+
     // Its subtasks: how far they are, each ticked where it is, and one more written in.
     QVBoxLayout* checklistColumn = addSection(QString(), about);
     checklist_ = checklistColumn->parentWidget();
@@ -346,6 +351,8 @@ void ListItemPanel::setData(const Data& data) {
 
     body_->setText(data.loading ? text("label.listLoading") : data.body);
     body_->setVisible(data.loading || !data.body.isEmpty());
+    source_->setText(synapsys::ui::literalMnemonic(text("button.listFromMessage").arg(data.source)));
+    source_->setVisible(!data.source.isEmpty());
 
     // Its subtasks, each with a way to remove it for whoever may change the item.
     clearLater(checklistRows_);

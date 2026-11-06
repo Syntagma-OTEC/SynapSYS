@@ -3206,6 +3206,10 @@ Open it in your mail app?</translation>
             <source>contextAction.saveMessage.hint</source>
             <translation>Ctrl+S</translation>
         </message>
+        <message>
+            <source>contextAction.addToList.text</source>
+            <translation>Add to list</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageDelegate</name>
@@ -8962,6 +8966,10 @@ What is being decided, and why now.
             <source>tooltip.listRemoveSubtask</source>
             <translation>Remove subtask</translation>
         </message>
+        <message>
+            <source>button.listFromMessage</source>
+            <translation>From a message in %1</translation>
+        </message>
     </context>
     <context>
         <name>ListDialogs</name>
@@ -9427,6 +9435,18 @@ What is being decided, and why now.
         <message>
             <source>label.listApplyBodyNoItems</source>
             <translation>This list’s columns and labels are replaced. Items stay in the column in the same place; those in columns that go move to the first.</translation>
+        </message>
+        <message>
+            <source>messageBox.listAdded.title</source>
+            <translation>Added to list</translation>
+        </message>
+        <message>
+            <source>messageBox.listAdded.body</source>
+            <translation>It’s in %1 now, in the first column.</translation>
+        </message>
+        <message>
+            <source>label.listMessageTooLong</source>
+            <translation>This message is too long to add to a list.</translation>
         </message>
     </context>
     <context>
@@ -16190,6 +16210,142 @@ Top 5:
         <message>
             <source>who.role_dropped</source>
             <translation>%1 dropped a role</translation>
+        </message>
+        <message>
+            <source>trigger.itemAdded</source>
+            <translation>A list item is added</translation>
+        </message>
+        <message>
+            <source>trigger.itemMoved</source>
+            <translation>A list item moves to a column</translation>
+        </message>
+        <message>
+            <source>trigger.itemDone</source>
+            <translation>A list item is done</translation>
+        </message>
+        <message>
+            <source>label.noLists</source>
+            <translation>There are no lists yet</translation>
+        </message>
+        <message>
+            <source>label.everyList</source>
+            <translation>Every list</translation>
+        </message>
+        <message>
+            <source>field.inLists</source>
+            <translation>In lists</translation>
+        </message>
+        <message>
+            <source>label.anyColumn</source>
+            <translation>Any column</translation>
+        </message>
+        <message>
+            <source>field.intoColumn</source>
+            <translation>Into column</translation>
+        </message>
+        <message>
+            <source>summary.whenItemAdded</source>
+            <translation>When an item is added to %1</translation>
+        </message>
+        <message>
+            <source>summary.whenItemMoved</source>
+            <translation>When an item moves in %1</translation>
+        </message>
+        <message>
+            <source>summary.whenItemDone</source>
+            <translation>When an item is done in %1</translation>
+        </message>
+        <message>
+            <source>label.anyList</source>
+            <translation>any list</translation>
+        </message>
+        <message>
+            <source>summary.moveListItem</source>
+            <translation>move the item</translation>
+        </message>
+        <message>
+            <source>values.item</source>
+            <translation>THE LIST ITEM</translation>
+        </message>
+        <message>
+            <source>value.itemTitle</source>
+            <translation>Its title</translation>
+        </message>
+        <message>
+            <source>value.itemColumn</source>
+            <translation>Its column</translation>
+        </message>
+        <message>
+            <source>value.itemList</source>
+            <translation>Its list</translation>
+        </message>
+        <message>
+            <source>example.itemTitle</source>
+            <translation>Weekly backup check</translation>
+        </message>
+        <message>
+            <source>example.itemColumn</source>
+            <translation>Done</translation>
+        </message>
+        <message>
+            <source>example.itemList</source>
+            <translation>roadmap</translation>
+        </message>
+        <message>
+            <source>test.itemAdded</source>
+            <translation>%1 added a list item</translation>
+        </message>
+        <message>
+            <source>test.itemMoved</source>
+            <translation>%1 moved a list item</translation>
+        </message>
+        <message>
+            <source>test.itemDone</source>
+            <translation>%1 finished a list item</translation>
+        </message>
+        <message>
+            <source>test.moveListItem</source>
+            <translation>Would move the item in %1</translation>
+        </message>
+        <message>
+            <source>menu.stepMoveListItem</source>
+            <translation>Move the list item</translation>
+        </message>
+        <message>
+            <source>title.moveListItem</source>
+            <translation>Move the list item</translation>
+        </message>
+        <message>
+            <source>placeholder.chooseColumn</source>
+            <translation>Choose a column</translation>
+        </message>
+        <message>
+            <source>field.toColumn</source>
+            <translation>To column</translation>
+        </message>
+        <message>
+            <source>tooltip.pickOneList</source>
+            <translation>Pick exactly one list under When first</translation>
+        </message>
+        <message>
+            <source>who.list_item_added</source>
+            <translation>%1 added a list item</translation>
+        </message>
+        <message>
+            <source>who.list_item_moved</source>
+            <translation>%1 moved a list item</translation>
+        </message>
+        <message>
+            <source>who.list_item_done</source>
+            <translation>%1 finished a list item</translation>
+        </message>
+        <message>
+            <source>error.columnNotFound</source>
+            <translation>That list doesn’t have the column chosen any more. Choose another.</translation>
+        </message>
+        <message>
+            <source>reason.columnGone</source>
+            <translation>The column it moves items to is gone from %1</translation>
         </message>
     </context>
     <context>

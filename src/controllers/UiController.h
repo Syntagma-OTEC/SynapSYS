@@ -430,6 +430,11 @@ namespace synapsys::controller {
         void forwardMessageRequested(const QModelIndex& index);
 
         /**
+         * @brief A channel message is to become an item of the list @p listId: its words, and where it is, to go back to.
+         */
+        void addToListRequested(quint64 listId, const QString& channelId, const QString& messageId, const QString& words);
+
+        /**
          * @brief Something to react to a message with is to be chosen, from its context menu.
          * @param index The message.
          * @param anchor Where the menu was opened, in global coordinates.

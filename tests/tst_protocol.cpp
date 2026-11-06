@@ -14844,6 +14844,92 @@ private slots:
         dropRoles(owner, { roleId });
     }
 
+    void listItemReflexesMoveWhatMembersMoveAndMessagesBecomeItems() {
+        REQUIRE_SERVER();
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+        using namespace synapsys::model;
+
+        ProtocolClient owner, a;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        QVERIFY(login(a, userA_, passA_, &f));
+        for (ProtocolClient* c : { &owner, &a }) { c->collect(400); c->forget(); }
+        QVERIFY(everyoneAlso(owner, CreateListItems));
+        EveryoneBack everyoneBack{ *this, owner };
+
+        QJsonArray ops;
+        ops.append(QJsonObject{ {"type", "create_category"}, {"name", "Flow"}, {"client_id", "temp-fc"} });
+        ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "flow"}, {"client_id", "temp-fl"}, {"category_id", "temp-fc"},
+                                {"channel_type", "list"} });
+        QVERIFY(channelBatch(owner, ops, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        const QJsonObject ids = f.payload.value("mappings").toObject();
+        const QString category = ids.value("temp-fc").toString(), list = ids.value("temp-fl").toString();
+
+        struct Cleanup {
+            TestProtocol& test; ProtocolClient& owner; QString category;
+            ~Cleanup() {
+                test.dropReflexes(owner);
+                owner.send(MAGIC_CHANNEL_UPDATE, { {"ops", QJsonArray{ QJsonObject{ {"type", "delete_category"}, {"id", category} } }} });
+                Frame done;
+                owner.await(MAGIC_CHANNEL_RESPONSE, &done);
+                owner.collect(500);
+            }
+        } cleanup{ *this, owner, category };
+
+        Frame tree;
+        QVERIFY(owner.await(MAGIC_CHANNEL_STRUCTURE, &tree));
+        const uint32_t key = keyIn(tree, list);
+        auto seal = [key](const QString& text) { return QString::fromStdString(NCCrypt(key).msgEncrypt(text.toStdString())); };
+        for (ProtocolClient* c : { &owner, &a }) { c->collect(500); c->forget(); }
+
+        // Moved into In progress by hand, it goes on to Done: a column of its one list, as a manager of its items would.
+        auto mover = [&](const QJsonObject& trigger, const QString& column) {
+            return QJsonObject{ {"name", "Mover"}, {"persona", "Mover"}, {"trigger", trigger},
+                                {"steps", QJsonArray{ QJsonObject{ {"kind", "move_list_item"}, {"column", column} } }} };
+        };
+        const QJsonObject into{ {"kind", "list_item_moved"}, {"channels", QJsonArray{ list }}, {"column", "progress"} };
+        QCOMPARE(saveReflex(owner, mover(into, "nope")).value("error").toString(), QStringLiteral("COLUMN_NOT_FOUND"));
+        QCOMPARE(saveReflex(owner, mover(QJsonObject{ {"kind", "list_item_moved"} }, "done")).value("error").toString(), QStringLiteral("INVALID_STEP"));
+        QCOMPARE(saveReflex(owner, mover(QJsonObject{ {"kind", "list_item_moved"}, {"column", "done"} }, "done")).value("error").toString(),
+                 QStringLiteral("INVALID_COLUMN"));
+        QCOMPARE(saveReflex(owner, mover(QJsonObject{ {"kind", "list_item_added"}, {"channels", QJsonArray{ list }}, {"column", "done"} }, "done"))
+                     .value("error").toString(), QStringLiteral("UNKNOWN_FIELD"));
+        const QJsonObject saved = saveReflex(owner, mover(into, "done"));
+        QVERIFY2(saved.value("error").toString().isEmpty(), qPrintable(saved.value("error").toString()));
+
+        // A message's words as a new item, with no column named: the list's first.
+        a.send(MAGIC_LIST_CREATE, { {"channelId", list}, {"column", ""}, {"title", seal("From chat")},
+                                    {"content", seal("{\"body\":\"From chat\",\"checklist\":[],\"source\":{\"channel\":\"1\",\"message\":\"2\"}}")},
+                                    {"checks", QJsonArray()} });
+        QVERIFY(a.await(MAGIC_LIST_CREATE_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+        const QString item = f.payload.value("itemId").toString();
+        auto columnOf = [&] {
+            a.send(MAGIC_LIST_GET, { {"channelId", list} });
+            Frame r;
+            if (a.await(MAGIC_LIST_GET_RESPONSE, &r))
+                for (const QJsonValue& v : r.payload.value("items").toArray())
+                    if (v.toObject().value("id").toString() == item) return v.toObject().value("column").toString();
+            return QString();
+        };
+        QCOMPARE(columnOf(), QStringLiteral("ideas"));
+
+        // Into another column: nothing. Into In progress: on to Done, once, and nothing after its own move.
+        a.send(MAGIC_LIST_MOVE, { {"itemId", item}, {"column", "planned"}, {"index", 0} });
+        QVERIFY(a.await(MAGIC_LIST_MOVE_RESPONSE, &f));
+        a.collect(800);
+        QCOMPARE(columnOf(), QStringLiteral("planned"));
+        a.send(MAGIC_LIST_MOVE, { {"itemId", item}, {"column", "progress"}, {"index", 0} });
+        QVERIFY(a.await(MAGIC_LIST_MOVE_RESPONSE, &f));
+        QString now;
+        for (int i = 0; i < 20 && now != QLatin1String("done"); ++i) {
+            a.collect(250);
+            now = columnOf();
+        }
+        QCOMPARE(now, QStringLiteral("done"));
+    }
+
     void aPickOfAGoneRoleNeverPausesTheReflex() {
         REQUIRE_SERVER();
         using namespace synapsys::model;

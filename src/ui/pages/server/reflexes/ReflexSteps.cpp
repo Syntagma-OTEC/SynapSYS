@@ -7,6 +7,7 @@
 #include "ReflexParts.h"
 #include "FieldGrid.h"
 #include "ReflexValueEdit.h"
+#include "src/controllers/ReflexController.h"
 #include "src/session/ClientSession.h"
 #include "src/model/Card.h"
 #include "src/ui/components/elements/Cards/CardDialogs.h"
@@ -19,7 +20,9 @@
 #include <QJsonArray>
 #include <QLabel>
 #include <QLineEdit>
+#include <QPointer>
 #include <QPushButton>
+#include <QSignalBlocker>
 #include <QSpinBox>
 #include <QVBoxLayout>
 
@@ -400,6 +403,32 @@ namespace synapsys::ui::reflexes {
                 return QJsonObject{ {"kind", "create_event"}, {"channel", channel_->currentData().toString()}, {"title", title->templateText()},
                                     {"minutes", starts->currentData().toInt()}, {"duration", lasts->currentData().toInt()} };
             };
+            return;
+        }
+
+        if (kind == QLatin1String("move_list_item")) {
+            // The item that set it off, to a column of its list: that list's columns, asked for.
+            setHead(Glyph::List, text("title.moveListItem"));
+            auto* column = picker(this);
+            const QString wanted = step.value("column").toString();
+            column->addItem(text("placeholder.chooseColumn"), QString());
+            if (!wanted.isEmpty()) column->addItem(wanted, wanted);
+            column->setCurrentIndex(column->count() - 1);
+            grid->addField(text("field.toColumn"), column);
+            if (ctx_->triggerList == 0) {
+                column->setEnabled(false);
+                column->setToolTip(text("tooltip.pickOneList"));
+            } else if (ctx_->reflexes) {
+                ctx_->reflexes->listColumns(ctx_->triggerList, [column = QPointer<QComboBox>(column), wanted](const QVector<QPair<QString, QString>>& columns) {
+                    if (!column) return;
+                    const QSignalBlocker hold(column);
+                    while (column->count() > 1) column->removeItem(1);
+                    for (const auto& [id, name] : columns) column->addItem(name, id);
+                    column->setCurrentIndex(std::max(0, column->findData(wanted)));
+                });
+            }
+            connect(column, qOverload<int>(&QComboBox::currentIndexChanged), this, changed);
+            reader_ = [column] { return QJsonObject{ {"kind", "move_list_item"}, {"column", column->currentData().toString()} }; };
             return;
         }
 

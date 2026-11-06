@@ -23,6 +23,8 @@
 
 #include <QBoxLayout>
 #include <QComboBox>
+#include <QPointer>
+#include <QSignalBlocker>
 #include <QResizeEvent>
 #include <QDateEdit>
 #include <QSpinBox>
@@ -383,6 +385,9 @@ QWidget* ReflexEditor::buildWhen() {
     trigger_->addItem(rx::text("trigger.newLinks"), QStringLiteral("new_links"));
     trigger_->addItem(rx::text("trigger.joinWave"), QStringLiteral("join_wave"));
     trigger_->addItem(rx::text("trigger.eventSoon"), QStringLiteral("event_soon"));
+    trigger_->addItem(rx::text("trigger.itemAdded"), QStringLiteral("list_item_added"));
+    trigger_->addItem(rx::text("trigger.itemMoved"), QStringLiteral("list_item_moved"));
+    trigger_->addItem(rx::text("trigger.itemDone"), QStringLiteral("list_item_done"));
     top->addField(rx::text("field.startsWhen"), trigger_, true);
 
     triggerRole_ = rx::picker(card);
@@ -395,6 +400,25 @@ QWidget* ReflexEditor::buildWhen() {
     pickIn_->setEmptyText(rx::text("label.everyRolesChannel"));
     top->addField(rx::text("field.inRolesChannels"), pickIn_);
     connect(pickIn_, &rx::RoleSelect::changed, this, &ReflexEditor::edited);
+
+    // A list item: in which lists, or in any; one moved, into which column of its one list, or any.
+    itemIn_ = new rx::RoleSelect([this] { return ctx_.lists; },
+                                 [this](quint64 id) { return ctx_.names.channel ? ctx_.names.channel(id) : QString(); }, card);
+    itemIn_->setNothingToPickText(rx::text("label.noLists"));
+    itemIn_->setEmptyText(rx::text("label.everyList"));
+    top->addField(rx::text("field.inLists"), itemIn_);
+    itemColumn_ = rx::picker(card);
+    itemColumn_->addItem(rx::text("label.anyColumn"), QString());
+    top->addField(rx::text("field.intoColumn"), itemColumn_);
+    connect(itemIn_, &rx::RoleSelect::changed, this, [this] {
+        refreshItemColumns();
+        refreshWhen();
+        edited();
+    });
+    connect(itemColumn_, qOverload<int>(&QComboBox::activated), this, [this] {
+        wantedColumn_ = itemColumn_->currentData().toString();
+        edited();
+    });
 
     cooldown_ = rx::picker(card);
     cooldown_->addItem(rx::text("cooldown.none"), QStringLiteral("none"));
@@ -1281,6 +1305,9 @@ void ReflexEditor::load(const QJsonObject& definition, bool enabled, const QStri
     listenIn_->setIds(listening ? where : QVector<quint64>());
     soonIn_->setIds(kind == QLatin1String("event_soon") ? where : QVector<quint64>());
     pickIn_->setIds(rx::isPick(kind) ? where : QVector<quint64>());
+    itemIn_->setIds(rx::isListItem(kind) ? where : QVector<quint64>());
+    wantedColumn_ = kind == QLatin1String("list_item_moved") ? trigger.value("column").toString() : QString();
+    refreshItemColumns();
 
     // The events it names are looked up by id, for their names; those already known are not asked after again.
     QVector<quint64> picked;
@@ -1329,6 +1356,27 @@ QString ReflexEditor::triggerKind() const {
     return onMembers_->isChecked() ? QStringLiteral("member_action") : QStringLiteral("message_action");
 }
 
+void ReflexEditor::refreshItemColumns() {
+    // The saved column shown by its id until the list's columns, and their names, are here.
+    const QVector<quint64> lists = itemIn_->ids();
+    const quint64 list = lists.size() == 1 ? lists.first() : 0;
+    {
+        const QSignalBlocker hold(itemColumn_);
+        while (itemColumn_->count() > 1) itemColumn_->removeItem(1);
+        if (!wantedColumn_.isEmpty()) itemColumn_->addItem(wantedColumn_, wantedColumn_);
+        itemColumn_->setCurrentIndex(itemColumn_->count() - 1);
+    }
+    if (list == 0 || !ctx_.reflexes) return;
+
+    ctx_.reflexes->listColumns(list, [self = QPointer<ReflexEditor>(this), list](const QVector<QPair<QString, QString>>& columns) {
+        if (!self || self->itemIn_->ids() != QVector<quint64>{ list }) return;
+        const QSignalBlocker hold(self->itemColumn_);
+        while (self->itemColumn_->count() > 1) self->itemColumn_->removeItem(1);
+        for (const auto& [id, name] : columns) self->itemColumn_->addItem(name, id);
+        self->itemColumn_->setCurrentIndex(std::max(0, self->itemColumn_->findData(self->wantedColumn_)));
+    });
+}
+
 void ReflexEditor::refreshWhen() {
     const QString kind = triggerKind();
     const bool used = rx::isUsed(kind);
@@ -1339,6 +1387,9 @@ void ReflexEditor::refreshWhen() {
     const bool listens = kind == QLatin1String("message") || kind == QLatin1String("reaction") || rx::countsMessages(kind);
     rx::FieldGrid::setFieldVisible(triggerRole_, kind == QLatin1String("role_given") || kind == QLatin1String("role_taken") || rx::isPick(kind));
     rx::FieldGrid::setFieldVisible(pickIn_, rx::isPick(kind));
+    rx::FieldGrid::setFieldVisible(itemIn_, rx::isListItem(kind));
+    rx::FieldGrid::setFieldVisible(itemColumn_, kind == QLatin1String("list_item_moved") && itemIn_->ids().size() == 1);
+    ctx_.triggerList = rx::isListItem(kind) && itemIn_->ids().size() == 1 ? itemIn_->ids().first() : 0;
     // A pick may listen for any role; a role given or taken names one.
     triggerRole_->setItemText(0, rx::isPick(kind) ? rx::text("label.anyRole") : rx::text("placeholder.chooseRole"));
     rx::FieldGrid::setFieldVisible(cooldown_, !used && !schedule && !soon);
@@ -1601,6 +1652,12 @@ QJsonObject ReflexEditor::definition() const {
         if (every == QLatin1String("once")) trigger["date"] = date_->date().toString(Qt::ISODate);
     } else {
         if (kind == QLatin1String("role_given") || kind == QLatin1String("role_taken")) trigger["role"] = triggerRole_->currentData().toString();
+        if (rx::isListItem(kind)) {
+            QJsonArray in;
+            for (quint64 id : itemIn_->ids()) in.append(QString::number(id));
+            if (!in.isEmpty()) trigger["channels"] = in;
+            if (kind == QLatin1String("list_item_moved") && in.size() == 1 && !wantedColumn_.isEmpty()) trigger["column"] = wantedColumn_;
+        }
         if (rx::isPick(kind)) {
             if (!triggerRole_->currentData().toString().isEmpty()) trigger["role"] = triggerRole_->currentData().toString();
             QJsonArray in;

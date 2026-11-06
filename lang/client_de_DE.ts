@@ -3206,6 +3206,10 @@ In deiner E-Mail-App öffnen?</translation>
             <source>contextAction.saveMessage.hint</source>
             <translation>Strg+S</translation>
         </message>
+        <message>
+            <source>contextAction.addToList.text</source>
+            <translation>Zur Liste hinzufügen</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageDelegate</name>
@@ -8962,6 +8966,10 @@ Was entschieden wird, und warum jetzt.
             <source>tooltip.listRemoveSubtask</source>
             <translation>Teilaufgabe entfernen</translation>
         </message>
+        <message>
+            <source>button.listFromMessage</source>
+            <translation>Aus einer Nachricht in %1</translation>
+        </message>
     </context>
     <context>
         <name>ListDialogs</name>
@@ -9427,6 +9435,18 @@ Was entschieden wird, und warum jetzt.
         <message>
             <source>label.listApplyBodyNoItems</source>
             <translation>Spalten und Labels dieser Liste werden ersetzt. Einträge bleiben in der Spalte an derselben Stelle; die aus wegfallenden Spalten kommen in die erste.</translation>
+        </message>
+        <message>
+            <source>messageBox.listAdded.title</source>
+            <translation>Zur Liste hinzugefügt</translation>
+        </message>
+        <message>
+            <source>messageBox.listAdded.body</source>
+            <translation>Er ist jetzt in %1, in der ersten Spalte.</translation>
+        </message>
+        <message>
+            <source>label.listMessageTooLong</source>
+            <translation>Diese Nachricht ist zu lang für eine Liste.</translation>
         </message>
     </context>
     <context>
@@ -16190,6 +16210,142 @@ Die besten 5:
         <message>
             <source>who.role_dropped</source>
             <translation>%1 hat eine Rolle abgelegt</translation>
+        </message>
+        <message>
+            <source>trigger.itemAdded</source>
+            <translation>Ein Listeneintrag kommt hinzu</translation>
+        </message>
+        <message>
+            <source>trigger.itemMoved</source>
+            <translation>Ein Listeneintrag wandert in eine Spalte</translation>
+        </message>
+        <message>
+            <source>trigger.itemDone</source>
+            <translation>Ein Listeneintrag ist erledigt</translation>
+        </message>
+        <message>
+            <source>label.noLists</source>
+            <translation>Es gibt noch keine Listen</translation>
+        </message>
+        <message>
+            <source>label.everyList</source>
+            <translation>Jede Liste</translation>
+        </message>
+        <message>
+            <source>field.inLists</source>
+            <translation>In Listen</translation>
+        </message>
+        <message>
+            <source>label.anyColumn</source>
+            <translation>Jede Spalte</translation>
+        </message>
+        <message>
+            <source>field.intoColumn</source>
+            <translation>In Spalte</translation>
+        </message>
+        <message>
+            <source>summary.whenItemAdded</source>
+            <translation>Wenn ein Eintrag zu %1 hinzukommt</translation>
+        </message>
+        <message>
+            <source>summary.whenItemMoved</source>
+            <translation>Wenn ein Eintrag in %1 wandert</translation>
+        </message>
+        <message>
+            <source>summary.whenItemDone</source>
+            <translation>Wenn ein Eintrag in %1 erledigt ist</translation>
+        </message>
+        <message>
+            <source>label.anyList</source>
+            <translation>einer Liste</translation>
+        </message>
+        <message>
+            <source>summary.moveListItem</source>
+            <translation>den Eintrag verschieben</translation>
+        </message>
+        <message>
+            <source>values.item</source>
+            <translation>DER LISTENEINTRAG</translation>
+        </message>
+        <message>
+            <source>value.itemTitle</source>
+            <translation>Sein Titel</translation>
+        </message>
+        <message>
+            <source>value.itemColumn</source>
+            <translation>Seine Spalte</translation>
+        </message>
+        <message>
+            <source>value.itemList</source>
+            <translation>Seine Liste</translation>
+        </message>
+        <message>
+            <source>example.itemTitle</source>
+            <translation>Wöchentliche Sicherung prüfen</translation>
+        </message>
+        <message>
+            <source>example.itemColumn</source>
+            <translation>Erledigt</translation>
+        </message>
+        <message>
+            <source>example.itemList</source>
+            <translation>roadmap</translation>
+        </message>
+        <message>
+            <source>test.itemAdded</source>
+            <translation>%1 hat einen Listeneintrag hinzugefügt</translation>
+        </message>
+        <message>
+            <source>test.itemMoved</source>
+            <translation>%1 hat einen Listeneintrag verschoben</translation>
+        </message>
+        <message>
+            <source>test.itemDone</source>
+            <translation>%1 hat einen Listeneintrag erledigt</translation>
+        </message>
+        <message>
+            <source>test.moveListItem</source>
+            <translation>Würde den Eintrag in %1 verschieben</translation>
+        </message>
+        <message>
+            <source>menu.stepMoveListItem</source>
+            <translation>Listeneintrag verschieben</translation>
+        </message>
+        <message>
+            <source>title.moveListItem</source>
+            <translation>Listeneintrag verschieben</translation>
+        </message>
+        <message>
+            <source>placeholder.chooseColumn</source>
+            <translation>Spalte wählen</translation>
+        </message>
+        <message>
+            <source>field.toColumn</source>
+            <translation>In Spalte</translation>
+        </message>
+        <message>
+            <source>tooltip.pickOneList</source>
+            <translation>Wähle zuerst unter „Wenn“ genau eine Liste</translation>
+        </message>
+        <message>
+            <source>who.list_item_added</source>
+            <translation>%1 hat einen Listeneintrag hinzugefügt</translation>
+        </message>
+        <message>
+            <source>who.list_item_moved</source>
+            <translation>%1 hat einen Listeneintrag verschoben</translation>
+        </message>
+        <message>
+            <source>who.list_item_done</source>
+            <translation>%1 hat einen Listeneintrag erledigt</translation>
+        </message>
+        <message>
+            <source>error.columnNotFound</source>
+            <translation>Diese Liste hat die gewählte Spalte nicht mehr. Wähle eine andere.</translation>
+        </message>
+        <message>
+            <source>reason.columnGone</source>
+            <translation>Die Spalte, in die er Einträge verschiebt, gibt es in %1 nicht mehr</translation>
         </message>
     </context>
     <context>

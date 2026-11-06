@@ -11,6 +11,8 @@
  */
 #pragma once
 
+#include <functional>
+
 #include <QHash>
 #include <QJsonArray>
 #include <QJsonObject>
@@ -57,6 +59,12 @@ namespace synapsys::controller {
 
         /** @brief Pauses every reflex at once, or lets them run again. */
         void setPausedAll(bool paused);
+
+        /**
+         * @brief A list's columns, in order, as ids and names, for picking one in a trigger or a step: asked of the
+         *        server, opened with the list's key, and handed to @p done; nothing if it cannot be read.
+         */
+        void listColumns(quint64 listId, std::function<void(const QVector<QPair<QString, QString>>&)> done);
 
         // --- Pictures and videos a post shows ---
 
@@ -255,6 +263,9 @@ namespace synapsys::controller {
 
         /** @brief Forgets what was kept for the last login. */
         void forget();
+
+        /** @brief Who waits for a list's columns, by list. */
+        QHash<quint64, QVector<std::function<void(const QVector<QPair<QString, QString>>&)>>> columnsWanted_;
 
         QHash<quint64, Commands> commands_;
         QJsonArray messageActions_;

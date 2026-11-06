@@ -34,6 +34,7 @@ public:
     struct Data {
         QString title;
         QString body;
+        QString source;                                 ///< The channel it was made from a message in, named; empty for none.
         QStringList checklist;
         QVector<bool> checks;
         QVector<QPair<QString, QString>> columns;       ///< Ids and names, in order.
@@ -73,6 +74,7 @@ signals:
     void subtaskRemoved(int index);
     void repeatPicked(int repeat);
     void commentsRequested();
+    void sourceRequested();
     void editRequested();
     void deleteRequested();
 
@@ -86,6 +88,7 @@ private:
     QComboBox*   label_ = nullptr;
     QPushButton* votes_ = nullptr;
     QLabel*      body_ = nullptr;
+    QPushButton* source_ = nullptr;
     QComboBox*   repeat_ = nullptr;
     QLabel*      repeatNote_ = nullptr;
     QLabel*      checklistHeading_ = nullptr;

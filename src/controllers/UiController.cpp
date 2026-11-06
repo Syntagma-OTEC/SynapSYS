@@ -1012,6 +1012,24 @@ void UiController::onMessageContextMenu(UiMessageView* view, const QPoint& pos) 
             menu.addAction(menuIcon(u"fwd"), QCoreApplication::translate("UiController", "contextAction.forwardMessage.text"),
                            [=]{ emit forwardMessageRequested(QModelIndex(held)); });
 
+        // Into a list as an item: from a channel, never a conversation, and only lists this account adds items to.
+        const QString words = index.data(UiMessageModel::ContentRole).toString();
+        if (list->main && !inDm && !deleted && !divider && !notice && !event && channel != 0 && session_ && !words.trimmed().isEmpty()) {
+            QVector<QPair<QString, quint64>> lists;
+            for (quint64 id : session_->channelIds())
+                if (session_->channelType(id) == model::ChannelType::List && session_->threadParent(id) == 0
+                    && session_->canIn(id, model::ViewChannel) && session_->canIn(id, model::CreateListItems))
+                    lists.append({ getMessageModel()->nameForChannelId(id), id });
+            std::sort(lists.begin(), lists.end(), [](const auto& a, const auto& b) { return a.first.localeAwareCompare(b.first) < 0; });
+
+            if (!lists.isEmpty()) {
+                QMenu* into = menu.addMenu(menuIcon(u"list"), QCoreApplication::translate("UiController", "contextAction.addToList.text"));
+                const QString where = QString::number(channel);
+                for (const auto& [name, id] : std::as_const(lists))
+                    into->addAction(synapsys::ui::Menu::fitted(*into, name), [=] { emit addToListRequested(id, where, heldId, words); });
+            }
+        }
+
         if (!deleted && !divider && !notice && !event && synapsys::network::SavedMessages::instance().isOpen()) {
             const bool saved = synapsys::network::SavedMessages::instance().containsMessage(
                 index.data(UiMessageModel::MessageIdRole).toString());

@@ -2,6 +2,7 @@
 
 #include "src/controllers/MessageController.h"
 #include "src/model/Events.h"
+#include "src/model/Lists.h"
 #include "src/network/AttachmentTransfer.h"
 #include "src/network/SecureProtocol.h"
 #include "src/network/SocketManager.h"
@@ -11,6 +12,7 @@
 
 #include "src/ui/pages/server/reflexes/ReflexUi.h"
 
+#include <QCoreApplication>
 #include <QDateTime>
 #include <QJsonDocument>
 
@@ -26,6 +28,36 @@ ReflexController::ReflexController(MessageController* messageController, synapsy
     : QObject(parent), messageController_(messageController), socketManager_(socketManager), session_(session) {
     Q_ASSERT(messageController_ && socketManager_ && session_);
     connect(messageController_, &MessageController::reflexFrame, this, &ReflexController::handleFrame);
+
+    // A list's columns, for whoever asked: answered as the board's answer, its channel the one asked about.
+    connect(messageController_, &MessageController::listFrame, this, [this](quint32 magic, const QJsonObject& obj) {
+        if (magic != MAGIC_LIST_GET_RESPONSE) return;
+        const quint64 list = obj["channelId"].toString().toULongLong();
+        const auto waiting = columnsWanted_.take(list);
+        if (waiting.isEmpty()) return;
+
+        QVector<QPair<QString, QString>> columns;
+        if (obj["status"].toString() == QLatin1String("success") && messageController_->hasChannelKey(QString::number(list))) {
+            namespace lists = synapsys::model::lists;
+            lists::SettingsText settings;
+            const QString sealed = obj["settings"].toString();
+            if (!sealed.isEmpty()) {
+                try {
+                    const std::string plain = NCCrypt(messageController_->getChannelKey(QString::number(list))).msgDecrypt(sealed.toStdString());
+                    settings = lists::SettingsText::fromJson(QJsonDocument::fromJson(QByteArray::fromStdString(plain)).object());
+                } catch (const std::exception&) {}
+            }
+            static const char* defaults[] = { "label.listColumnIdeas", "label.listColumnPlanned", "label.listColumnProgress", "label.listColumnDone" };
+            for (const QJsonValue& v : obj["columnIds"].toArray()) {
+                const QString id = v.toString();
+                if (!lists::isId(id) || columns.size() >= lists::kMaxColumns) continue;
+                const auto e = lists::SettingsText::find(settings.columns, id);
+                const int place = int(lists::defaultColumnIds().indexOf(id));
+                columns.append({ id, e ? e->name : place >= 0 ? QCoreApplication::translate("ListController", defaults[place]) : id });
+            }
+        }
+        for (const auto& done : waiting) done(columns);
+    });
 
     // What may be used follows what the user may do; a new login starts with nothing.
     connect(session_, &synapsys::session::ClientSession::permissionsChanged, this, [this] {
@@ -43,6 +75,13 @@ void ReflexController::forget() {
     savesOut_.clear();
     valueSavesOut_.clear();
     emit actionsChanged();
+}
+
+void ReflexController::listColumns(quint64 listId, std::function<void(const QVector<QPair<QString, QString>>&)> done) {
+    if (listId == 0 || !done) return;
+    const bool asked = columnsWanted_.contains(listId);
+    columnsWanted_[listId].append(std::move(done));
+    if (!asked) send(MAGIC_LIST_GET, QJsonObject{ {"channelId", QString::number(listId)} });
 }
 
 void ReflexController::requestList() {

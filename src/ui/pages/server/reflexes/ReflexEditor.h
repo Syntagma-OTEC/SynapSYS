@@ -179,6 +179,9 @@ private:
     /** @brief Shows what fits what sets it off, and tells every part. */
     void refreshWhen();
 
+    /** @brief The columns a list item trigger may name, of its one list; none with no list or several. */
+    void refreshItemColumns();
+
     /** @brief The values panel, for what sets it off and its options. */
     void refreshValues();
 
@@ -295,6 +298,9 @@ private:
     QComboBox* soonLead_ = nullptr;
     synapsys::ui::reflexes::RoleSelect* soonIn_ = nullptr;
     synapsys::ui::reflexes::RoleSelect* pickIn_ = nullptr;   ///< A pick's Roles channels; none for every one.
+    synapsys::ui::reflexes::RoleSelect* itemIn_ = nullptr;   ///< A list item trigger's lists; none for every one.
+    QComboBox* itemColumn_ = nullptr;                        ///< A moved item's column; "" for any.
+    QString wantedColumn_;                                   ///< The column saved, until the list's columns are known.
     synapsys::ui::reflexes::IdPills* soonEvents_ = nullptr;
     synapsys::ui::reflexes::EventPicker* eventPicker_ = nullptr;
 

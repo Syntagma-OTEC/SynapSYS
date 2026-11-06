@@ -578,6 +578,9 @@ void AppController::connectSignals() {
     listController_ = new ListController(uiController->chatPage(), uiController, messageController, socketManager, session_,
                                          threadController_, notificationController_, prompts_, this);
     listController_->connectSignals();
+    // A channel message into a list, and back from the item to the message.
+    connect(uiController, &UiController::addToListRequested, listController_, &ListController::addFromMessage);
+    connect(listController_, &ListController::messageRequested, channelController_, &ChannelController::openMessage);
 
     mediaController_ = new MediaController(uiController->chatPage(), uiController, messageController, socketManager, session_,
                                            attachmentTransfer_, threadController_, reactionController_, prompts_, this);

@@ -1392,6 +1392,7 @@ namespace synapsys::ui::reflexes {
         add("menu.stepCreatePoll", "create_poll");
         if (!ctx_->calendars.isEmpty()) add("menu.stepCreateEvent", "create_event");
         if (!ctx_->lists.isEmpty()) add("menu.stepCreateListItem", "create_list_item");
+        if (isListItem(ctx_->trigger)) add("menu.stepMoveListItem", "move_list_item");
         if (!ctx_->forums.isEmpty()) add("menu.stepCreateForumPost", "create_forum_post");
 
         // Channels a reflex makes for someone, and closes: only where there is someone, and a place.

@@ -51,6 +51,17 @@ namespace synapsys::controller {
         /** @brief Connects everything. Call once. */
         void connectSignals();
 
+    public slots:
+        /**
+         * @brief Makes a channel message an item of list @p listId, in its first column: titled from its first line,
+         *        its words as the description, and where it came from, all sealed under that list's key.
+         */
+        void addFromMessage(quint64 listId, const QString& channelId, const QString& messageId, const QString& words);
+
+    signals:
+        /** @brief The message an item was made from is to be shown, in its channel. */
+        void messageRequested(const QString& channelId, const QString& messageId);
+
     private:
         /** @brief An item as this client knows it: what the server says, its title opened. */
         struct Item {
@@ -156,6 +167,9 @@ namespace synapsys::controller {
 
         /** @brief The board's view, by list. */
         QHash<QString, int> modes_;
+        /** @brief Lists this account just added a message to, by list: said once the item is there. */
+        QHash<QString, int> addedFromMessage_;
+
         /** @brief The templates were asked for, for this list. */
         bool templatesAsked_ = false;
 

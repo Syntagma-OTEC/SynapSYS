@@ -153,6 +153,12 @@ namespace synapsys::ui::reflexes {
         return triggerKind == QLatin1String("role_picked") || triggerKind == QLatin1String("role_dropped");
     }
 
+    /** @return Whether a list item added, moved or done sets it off. */
+    inline bool isListItem(const QString& triggerKind) {
+        return triggerKind == QLatin1String("list_item_added") || triggerKind == QLatin1String("list_item_moved")
+            || triggerKind == QLatin1String("list_item_done");
+    }
+
     /** @return Whether someone did what set it off, who can be answered. */
     inline bool hasUser(const QString& triggerKind) {
         return isUsed(triggerKind) || triggerKind == QLatin1String("message") || triggerKind == QLatin1String("reaction")

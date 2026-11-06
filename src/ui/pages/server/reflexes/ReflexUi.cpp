@@ -114,6 +114,7 @@ namespace synapsys::ui::reflexes {
         if (kind == QLatin1String("schedule")) return Glyph::Clock;
         if (kind == QLatin1String("message")) return Glyph::Message;
         if (kind == QLatin1String("reaction")) return Glyph::Smile;
+        if (isListItem(kind)) return Glyph::List;
         return Glyph::Join;
     }
 
@@ -176,6 +177,12 @@ namespace synapsys::ui::reflexes {
         else if (kind == QLatin1String("join_wave"))
             when = text("summary.whenJoinWave").arg(trigger.value("count").toInt()).arg(trigger.value("seconds").toInt());
         else if (kind == QLatin1String("event_soon"))     when = text("summary.whenEventSoon").arg(lengthText(trigger.value("minutes").toInt() * 60));
+        else if (isListItem(kind)) {
+            const QJsonArray in = trigger.value("channels").toArray();
+            const QString where = in.size() == 1 && names.channel ? names.channel(in.first().toString().toULongLong()) : text("label.anyList");
+            when = text(kind == QLatin1String("list_item_added") ? "summary.whenItemAdded"
+                        : kind == QLatin1String("list_item_moved") ? "summary.whenItemMoved" : "summary.whenItemDone").arg(where);
+        }
         else                                              when = text("summary.whenJoins");
 
         QStringList steps;
@@ -227,6 +234,8 @@ namespace synapsys::ui::reflexes {
                 steps << text("summary.createEvent");
             } else if (step == QLatin1String("create_list_item")) {
                 steps << text("summary.createListItem");
+            } else if (step == QLatin1String("move_list_item")) {
+                steps << text("summary.moveListItem");
             } else if (step == QLatin1String("create_forum_post")) {
                 steps << text("summary.createForumPost");
             } else if (step == QLatin1String("create_channel")) {
@@ -280,6 +289,7 @@ namespace synapsys::ui::reflexes {
             return text("error.invalidCard");
         if (error == QLatin1String("INVALID_FORM")) return text("error.invalidForm");
         if (error == QLatin1String("TAGS_REQUIRED")) return text("error.tagsRequired").arg(names.channel ? names.channel(channel) : QString());
+        if (error == QLatin1String("COLUMN_NOT_FOUND") || error == QLatin1String("INVALID_COLUMN")) return text("error.columnNotFound");
         if (error == QLatin1String("TEMPLATE_VALUE")) return text("error.templateValue");
         if (error == QLatin1String("TEMPLATE_BRACE")) return text("error.templateBrace");
         if (error == QLatin1String("CHANNEL_NOT_FOUND")) return text("error.channelNotFound");
@@ -445,6 +455,13 @@ namespace synapsys::ui::reflexes {
         if (isPick(triggerKind))
             groups.append({ text("values.role"), { { QStringLiteral("role.name"), text("value.roleName"), text("example.roleName") } } });
 
+        // The list item added, moved or done.
+        if (isListItem(triggerKind))
+            groups.append({ text("values.item"), {
+                { QStringLiteral("item.title"), text("value.itemTitle"), text("example.itemTitle") },
+                { QStringLiteral("item.column"), text("value.itemColumn"), text("example.itemColumn") },
+                { QStringLiteral("item.list"), text("value.itemList"), text("example.itemList") } } });
+
         // A calendar event about to start.
         if (triggerKind == QLatin1String("event_soon"))
             groups.append({ text("values.event"), {
@@ -540,7 +557,7 @@ namespace synapsys::ui::reflexes {
             return label;
         }
         for (const QString& kind : { QStringLiteral("command"), QStringLiteral("message_action"), QStringLiteral("member_join"),
-                                     QStringLiteral("join_wave"), QStringLiteral("event_soon") })
+                                     QStringLiteral("join_wave"), QStringLiteral("event_soon"), QStringLiteral("list_item_added") })
             for (const auto& group : valueGroups(kind, {}, {}, 20, false, true))
                 for (const ValueInfo& v : group.second)
                     if (v.key == key) return v.label;
@@ -638,6 +655,7 @@ namespace synapsys::ui::reflexes {
         if (reason == QLatin1String("FORM_UNANSWERED")) return text("reason.formUnanswered");
         if (reason == QLatin1String("MESSAGE_NOT_FOUND")) return text("reason.messageGone");
         if (reason == QLatin1String("TAGS_REQUIRED")) return text("reason.tagsRequired").arg(channel());
+        if (reason == QLatin1String("COLUMN_NOT_FOUND")) return text("reason.columnGone").arg(channel());
         if (reason == QLatin1String("THREAD_EXISTS")) return text("reason.threadExists");
         if (reason == QLatin1String("THREAD_LIMIT") || reason == QLatin1String("EVENT_LIMIT")) return text("reason.limitReached");
         if (reason == QLatin1String("FORBIDDEN")) return text("reason.forbiddenThere").arg(channel());
@@ -681,6 +699,9 @@ namespace synapsys::ui::reflexes {
             if (what == QLatin1String("reaction")) return text("test.reaction").arg(who);
             if (what == QLatin1String("join_wave")) return text("test.joinWave");
             if (what == QLatin1String("event_soon")) return text("test.eventSoon");
+            if (isListItem(what))
+                return text(what == QLatin1String("list_item_added") ? "test.itemAdded"
+                            : what == QLatin1String("list_item_moved") ? "test.itemMoved" : "test.itemDone").arg(who);
             return text("test.used").arg(who);
         }
         if (where == QLatin1String("only_if"))
@@ -709,6 +730,7 @@ namespace synapsys::ui::reflexes {
         if (what == QLatin1String("create_poll")) return text("test.createPoll").arg(channelArg());
         if (what == QLatin1String("create_event")) return text("test.createEvent").arg(channelArg());
         if (what == QLatin1String("create_list_item")) return text("test.createListItem").arg(channelArg());
+        if (what == QLatin1String("move_list_item")) return text("test.moveListItem").arg(channelArg());
         if (what == QLatin1String("create_forum_post")) return text("test.createForumPost").arg(channelArg());
         if (what == QLatin1String("create_channel")) return text("test.createChannel").arg(args.value("category").toString());
         if (what == QLatin1String("delete_channel")) return args.value("minutes").toInt() > 0 ? text("test.deleteChannelLater").arg(lengthText(args.value("minutes").toInt() * 60)) : text("test.deleteChannel");
