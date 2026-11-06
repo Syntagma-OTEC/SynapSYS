@@ -157,6 +157,7 @@ DocsEditor::DocsEditor(QWidget* parent) : QWidget(parent) {
     body_->setPlaceholderText(text("placeholder.docsBody"));
     body_->setTabChangesFocus(false);
     highlighter_ = new MarkdownHighlighter(body_->document());
+    tintSyntax();
     pages_->addWidget(body_);
 
     previewScroll_ = new QScrollArea(this);
@@ -221,9 +222,16 @@ void DocsEditor::tintTools() {
         b->setIcon(toolIcon(b->property("toolIcon").toString(), muted, devicePixelRatioF()));
 }
 
+void DocsEditor::tintSyntax() {
+    const QPalette pal = body_->palette();
+    highlighter_->setColours(pal.text().color(), pal.highlight().color(), pal.base().color().lightness() < 128);
+}
+
 void DocsEditor::changeEvent(QEvent* event) {
     QWidget::changeEvent(event);
-    if (event->type() == QEvent::PaletteChange) tintTools();
+    if (event->type() != QEvent::PaletteChange) return;
+    tintTools();
+    tintSyntax();
 }
 
 void DocsEditor::start(const QString& title, const QString& body, const QStringList& media, bool isNew,

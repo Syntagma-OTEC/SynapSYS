@@ -435,6 +435,10 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
         {"PAGE_LIMIT",         "messageBox.pageLimit.error"},
         {"TEMPLATE_LIMIT",     "messageBox.templateLimit.error"},
         {"TEMPLATE_NOT_FOUND", "messageBox.templateNotFound.error"},
+        {"COMMENT_NOT_FOUND",  "messageBox.commentNotFound.error"},
+        {"COMMENT_LIMIT",      "messageBox.commentLimit.error"},
+        {"REPLY_LIMIT",        "messageBox.replyLimit.error"},
+        {"SUGGESTION_SETTLED", "messageBox.suggestionSettled.error"},
         {"NOT_LOCKED",         "messageBox.pageNotLocked.error"},
         {"LOCKED",             "messageBox.pageLocked.error"},
         {"HOLD_LIMIT",         "messageBox.pageHoldLimit.error"},
@@ -1559,6 +1563,11 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_DOCS_TEMPLATES_RESPONSE:
     case MAGIC_DOCS_TEMPLATE_SAVE_RESPONSE:
     case MAGIC_DOCS_TEMPLATE_DELETE_RESPONSE:
+    case MAGIC_DOCS_COMMENTS_RESPONSE:
+    case MAGIC_DOCS_COMMENT_ADD_RESPONSE:
+    case MAGIC_DOCS_COMMENT_RESOLVE_RESPONSE:
+    case MAGIC_DOCS_COMMENT_DELETE_RESPONSE:
+    case MAGIC_DOCS_SUGGESTION_SETTLE_RESPONSE:
     case MAGIC_DOCS_UPDATE:
         emit docsFrame(magic, obj);
         break;

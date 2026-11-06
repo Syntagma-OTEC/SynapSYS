@@ -4,6 +4,9 @@
 
 #include <QRegularExpression>
 
+#include <algorithm>
+#include <cstdlib>
+
 namespace synapsys::utils::docs {
 
 namespace {
@@ -228,6 +231,77 @@ QString withoutPageLinks(const QString& markdown) {
     static const QRegularExpression link(QStringLiteral("\\[((?:[^\\]\\\\]|\\\\.)*)\\]\\(page:\\d{1,20}\\)"));
     QString out = markdown;
     out.replace(link, QStringLiteral("\\1"));
+    return out;
+}
+
+QJsonObject CommentWords::toJson() const {
+    QJsonObject o{ {"text", text} };
+    if (block >= 0) {
+        o["quote"] = quote;
+        o["block"] = block;
+        o["from"] = from;
+    }
+    if (!replacement.isEmpty()) o["replacement"] = replacement;
+    return o;
+}
+
+CommentWords CommentWords::fromJson(const QJsonObject& o) {
+    // Words someone else sealed: no longer than a comment may be, wherever they came from.
+    CommentWords w;
+    w.text = o["text"].toString().left(model::kMaxCommentChars);
+    w.quote = o["quote"].toString().left(model::kMaxQuoteChars);
+    w.block = std::clamp(o["block"].toInt(-1), -1, model::kMaxBodyChars);
+    w.from = std::clamp(o["from"].toInt(0), 0, model::kMaxBodyChars);
+    w.replacement = o["replacement"].toString().left(model::kMaxCommentChars);
+    if (w.quote.isEmpty()) w.block = -1;
+    return w;
+}
+
+QPair<int, int> findQuote(const QStringList& texts, int block, int from, const QString& quote) {
+    if (quote.isEmpty()) return { -1, 0 };
+
+    // In its own stretch, the occurrence nearest where it was.
+    if (block >= 0 && block < texts.size()) {
+        int best = -1;
+        for (int at = texts[block].indexOf(quote); at >= 0; at = texts[block].indexOf(quote, at + 1))
+            if (best < 0 || std::abs(at - from) < std::abs(best - from)) best = at;
+        if (best >= 0) return { block, best };
+    }
+
+    // Moved to another: the first there is.
+    for (int i = 0; i < texts.size(); ++i)
+        if (const int at = texts[i].indexOf(quote); at >= 0) return { i, at };
+    return { -1, 0 };
+}
+
+std::optional<QString> withSuggestion(const QString& body, int block, const QString& quote, int occurrence,
+                                      const QString& replacement) {
+    if (quote.isEmpty()) return std::nullopt;
+
+    // Where the stretch is in the Markdown: each is a run of its lines, in order.
+    const QVector<Block> all = blocks(body);
+    if (block < 0 || block >= all.size() || all[block].kind != Block::Kind::Markdown) return std::nullopt;
+    int start = 0;
+    for (int i = 0; i <= block; ++i) {
+        if (all[i].kind != Block::Kind::Markdown) continue;
+        const int at = body.indexOf(all[i].markdown, start);
+        if (at < 0) return std::nullopt;
+        if (i == block) {
+            start = at;
+            break;
+        }
+        start = at + int(all[i].markdown.size());
+    }
+    const int end = start + int(all[block].markdown.size());
+
+    // The occurrence it was, counted the same way in the Markdown; its last when there are fewer.
+    QVector<int> found;
+    for (int at = body.indexOf(quote, start); at >= 0 && at + quote.size() <= end; at = body.indexOf(quote, at + 1)) found << at;
+    if (found.isEmpty()) return std::nullopt;
+
+    const int at = found[std::clamp(occurrence, 0, int(found.size()) - 1)];
+    QString out = body;
+    out.replace(at, quote.size(), replacement);
     return out;
 }
 }

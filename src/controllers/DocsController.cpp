@@ -15,6 +15,7 @@
 #include "src/ui/components/elements/Attachments/SaveAttachment.h"
 #include "src/ui/components/elements/ChannelViews/ChannelBar.h"
 #include "src/ui/components/elements/ChannelViews/SidePanel.h"
+#include "src/ui/components/elements/Docs/DocsComments.h"
 #include "src/ui/components/elements/Docs/DocsDialogs.h"
 #include "src/ui/components/elements/Docs/DocsEditor.h"
 #include "src/ui/components/elements/Docs/DocsExport.h"
@@ -22,6 +23,8 @@
 #include "src/ui/components/elements/Docs/DocsPageView.h"
 #include "src/ui/components/elements/Docs/DocsView.h"
 #include "src/ui/components/models/UiMessageModel.h"
+#include "src/ui/components/models/UsersTreeModel.h"
+#include "src/ui/Avatars.h"
 #include "src/ui/PlainText.h"
 #include "src/ui/pages/ChatPage.h"
 #include "src/ui/pages/Overlay.h"
@@ -173,6 +176,10 @@ void DocsController::connectSignals() {
         if (editing_ && draft_.channelId == channel_) save();
         else startEdit();
     });
+    connect(bar, &ChannelBar::tabClicked, this, [this](int index) {
+        if (!docsOpen() || index < 0 || index >= barModes_.size()) return;
+        setMode(barModes_[index]);
+    });
     connect(bar, &ChannelBar::pathClicked, this, [this](int index) {
         if (!docsOpen() || open_.isEmpty()) return;
 
@@ -226,6 +233,15 @@ void DocsController::connectSignals() {
     wirePage(view->editor()->preview());
     connect(view->page(), &DocsPageView::headingsChanged, this, [this] { if (docsOpen()) fillPanel(); });
 
+    // What selected text is said about, and where marked text leads.
+    connect(view->page(), &DocsPageView::commentRequested, this, [this](const DocsPageView::Anchor& a) {
+        writeComment(QString(), a.quote, a.block, a.from, false);
+    });
+    connect(view->page(), &DocsPageView::suggestRequested, this, [this](const DocsPageView::Anchor& a) {
+        writeComment(QString(), a.quote, a.block, a.from, true);
+    });
+    connect(view->page(), &DocsPageView::highlightActivated, this, &DocsController::goToThread);
+
     // The editor.
     DocsEditor* editor = view->editor();
     connect(editor, &DocsEditor::attachRequested, this, &DocsController::attachFiles);
@@ -252,6 +268,7 @@ void DocsController::connectSignals() {
     connect(socketManager_, &network::SocketManager::reconnected, this, [this] {
         // The hold went with the old connection: take it again, and see the tree as it is now.
         if (editing_ && !draft_.pageId.isEmpty()) send(MAGIC_DOCS_LOCK, QJsonObject{ {"pageId", draft_.pageId}, {"on", true} });
+        commentsPage_.clear();
         if (docsOpen()) send(MAGIC_DOCS_LIST, QJsonObject{ {"channelId", channel_} });
     });
 }
@@ -299,9 +316,13 @@ void DocsController::placeChanged() {
     openMedia_.clear();
     versions_.clear();
     versionCount_ = 0;
+    commentsPage_.clear();
+    comments_.clear();
+    mode_ = Mode::Viewing;
 
     DocsView* view = page_->docsView();
     view->setRows({});
+    view->page()->setHighlights({});
     view->setCurrent(QString());
 
     // A page this account was writing here is where it was left.
@@ -373,6 +394,18 @@ void DocsController::handleFrame(quint32 magic, const QJsonObject& obj) {
             applyUpdate(obj);
             break;
 
+        case MAGIC_DOCS_COMMENTS_RESPONSE:
+            if (ok && obj["pageId"].toString() == open_) showComments(obj);
+            break;
+
+        case MAGIC_DOCS_COMMENT_ADD_RESPONSE:
+        case MAGIC_DOCS_COMMENT_RESOLVE_RESPONSE:
+        case MAGIC_DOCS_COMMENT_DELETE_RESPONSE:
+        case MAGIC_DOCS_SUGGESTION_SETTLE_RESPONSE:
+            // What changed reaches every reader as MAGIC_DOCS_UPDATE; only a refusal is said here.
+            if (!ok) prompts_->warn(text("messageBox.docsCommentFailed.title"), error);
+            break;
+
         case MAGIC_DOCS_LOCK_RESPONSE: {
             if (!editing_ || obj["pageId"].toString() != draft_.pageId) break;
 
@@ -382,6 +415,12 @@ void DocsController::handleFrame(quint32 magic, const QJsonObject& obj) {
                     draft_.held = true;
                     editor->setStatus(QString());
                     renew_->start();
+
+                    // A suggestion being accepted: saved with it at once.
+                    if (autoSave_) {
+                        autoSave_ = false;
+                        save();
+                    }
                 }
                 break;
             }
@@ -393,6 +432,8 @@ void DocsController::handleFrame(quint32 magic, const QJsonObject& obj) {
             if (!draft_.held) {
                 editing_ = false;
                 draft_ = Draft{};
+                autoSave_ = false;
+                pendingSettle_.clear();
                 refreshBar();
                 prompts_->warn(text("messageBox.docsEditRefused.title"), why);
             } else {
@@ -414,7 +455,13 @@ void DocsController::handleFrame(quint32 magic, const QJsonObject& obj) {
             if (create && obj.contains("channelId") && obj["channelId"].toString() != draft_.channelId) break;
 
             draft_.saving = false;
+            autoSave_ = false;
             if (ok) {
+                // A suggestion saved into the page: settled now that it is in.
+                if (!create && !pendingSettle_.isEmpty())
+                    send(MAGIC_DOCS_SUGGESTION_SETTLE, QJsonObject{ {"commentId", pendingSettle_}, {"accepted", true} });
+                pendingSettle_.clear();
+
                 // Read back as saved: a new page once the tree has it, a saved one when its new version comes.
                 if (magic == MAGIC_DOCS_CREATE_RESPONSE) wanted_ = obj["pageId"].toString();
                 const QString shown = magic == MAGIC_DOCS_CREATE_RESPONSE ? wanted_ : draft_.pageId;
@@ -540,6 +587,12 @@ void DocsController::showList(const QJsonObject& answer) {
 void DocsController::applyUpdate(const QJsonObject& update) {
     if (update["channelId"].toString() != channel_ || !listKnown_) return;
     const QString change = update["change"].toString();
+
+    // What is said about the page open.
+    if (change == QLatin1String("comments")) {
+        if (update["pageId"].toString() == open_ && open_ == commentsPage_) requestComments();
+        return;
+    }
 
     // Who sees which pages changed: the tree, and the page open, as they are now.
     if (change == QLatin1String("access")) {
@@ -691,16 +744,27 @@ void DocsController::showPage(const QJsonObject& answer) {
     content.body = openBody_;
     content.media = openMedia_;
 
-    // Under its words, the pages that link here: links, so a click follows them as any other.
+    // Under a line below its words, the pages that link here: links, so a click follows them as any other.
     if (!backlinks_.isEmpty()) {
         QStringList links;
         for (const QString& from : std::as_const(backlinks_)) links << text_::pageLinkText(from, pages_.value(from).title);
-        content.body += QStringLiteral("\n\n---\n\n**") + text("label.docsLinkedFrom") + QStringLiteral("**  \n") + links.join(QStringLiteral(" · "));
+        content.footerTitle = text("label.docsLinkedFrom");
+        content.footer = links.join(QStringLiteral(" · "));
     }
     view->page()->setContent(content);
     view->setCurrent(id);
     view->showPage();
     if (!reload) view->scrollPageToTop();
+
+    // What is said about it: asked for when it is another page; marked again on the new words either way.
+    if (id != commentsPage_) {
+        commentsPage_ = id;
+        comments_.clear();
+        currentThread_.clear();
+        showResolved_ = false;
+        requestComments();
+    }
+    refreshHighlights();
 
     refreshTree();
     refreshBar();
@@ -737,6 +801,23 @@ void DocsController::refreshBar() {
     QPushButton* action = bar->actionButton();
     QPushButton* secondary = bar->secondaryButton();
     const bool writingHere = editing_ && draft_.channelId == channel_;
+    const bool pageOpen = !open_.isEmpty() && pages_.contains(open_);
+
+    // The modes this account has on the page: reading it always, writing it and suggesting changes when it may.
+    barModes_.clear();
+    if (pageOpen && !(writingHere && draft_.pageId.isEmpty())) {
+        barModes_ << Mode::Viewing;
+        if (canEditPage(open_)) barModes_ << Mode::Editing;
+        if (canComment()) barModes_ << Mode::Suggesting;
+    }
+    if (!barModes_.contains(mode_)) mode_ = Mode::Viewing;
+
+    const Mode shown = writingHere ? Mode::Editing : mode_;
+    QStringList names;
+    for (Mode m : std::as_const(barModes_))
+        names << text(m == Mode::Editing ? "tab.docsEditing" : m == Mode::Suggesting ? "tab.docsSuggesting" : "tab.docsViewing");
+    bar->setTabs(barModes_.size() > 1 ? names : QStringList(), barModes_.size() > 1 ? int(barModes_.indexOf(shown)) : -1);
+    page_->docsView()->page()->setCommenting(!writingHere && canComment(), mode_ == Mode::Suggesting);
 
     if (writingHere) {
         secondary->setText(text("button.docsCancel"));
@@ -754,18 +835,40 @@ void DocsController::refreshBar() {
         return;
     }
 
-    const bool pageOpen = !open_.isEmpty() && pages_.contains(open_);
-    const quint64 holder = pageOpen ? pages_.value(open_).info.lockedBy : 0;
-    const bool someoneElse = holder != 0 && holder != static_cast<quint64>(session_->user().userId());
-
+    // Reading: Export beside the modes; Editing is one of them.
     secondary->setText(text("button.docsExport"));
     secondary->setEnabled(!export_);
     secondary->setVisible(pageOpen);
-    action->setText(text("button.docsEdit"));
-    action->setVisible(pageOpen && canEditPage(open_));
-    action->setEnabled(!someoneElse);
-    action->setToolTip(someoneElse ? synapsys::ui::plainToolTip(text("label.docsLockedBy").arg(nameOf(holder))) : QString());
+    action->hide();
     bar->setPath(pageOpen ? pathOf(open_) : QStringList());
+}
+
+void DocsController::setMode(Mode mode) {
+    if (!docsOpen()) return;
+    const bool writingHere = editing_ && draft_.channelId == channel_;
+
+    if (mode == Mode::Editing) {
+        // Someone else holding the page: said, and the reader stays where they were.
+        const quint64 holder = pages_.value(open_).info.lockedBy;
+        if (!writingHere && holder != 0 && holder != static_cast<quint64>(session_->user().userId()))
+            prompts_->warn(text("messageBox.docsEditRefused.title"), text("label.docsLockedBy").arg(nameOf(holder)));
+        else if (!writingHere)
+            startEdit();
+        refreshBar();
+        return;
+    }
+
+    // Out of the editor first, asking if anything would be lost; until then it stays the mode.
+    if (writingHere) {
+        leaveEditThen([this, mode] {
+            mode_ = mode;
+            refreshBar();
+        });
+        refreshBar();
+        return;
+    }
+    mode_ = mode;
+    refreshBar();
 }
 
 void DocsController::fillPanel() {
@@ -793,6 +896,12 @@ void DocsController::fillPanel() {
         });
         outline->addWidget(go, 0, Qt::AlignLeft);
     }
+
+    // What is said about it: the open threads counted on the tab.
+    int open = 0;
+    for (const Talk& t : std::as_const(comments_)) open += t.info.isThread() && !t.info.resolved ? 1 : 0;
+    commentsTab_ = panel_->addTab(open > 0 ? text("tab.docsCommentsCount").arg(open) : text("tab.docsComments"), QStringLiteral("comments"));
+    fillComments(panel_->addSection(QString(), commentsTab_));
 
     // The newest versions, the current one first and brightest.
     panel_->addTab(text("tab.docsVersions"));
@@ -834,7 +943,9 @@ void DocsController::startEdit() {
     editing_ = true;
 
     DocsView* view = page_->docsView();
-    view->editor()->start(pages_.value(open_).title, openBody_, openMedia_, false);
+    // A suggestion being accepted starts from the words with it applied.
+    view->editor()->start(pages_.value(open_).title, acceptBody_.isEmpty() ? openBody_ : acceptBody_, openMedia_, false);
+    acceptBody_.clear();
     view->editor()->setStatus(text("label.docsTakingHold"));
     view->showEditor();
     refreshBar();
@@ -1012,6 +1123,8 @@ void DocsController::endEdit() {
     renew_->stop();
     files_->clear();
     uploading_ = false;
+    autoSave_ = false;
+    pendingSettle_.clear();
     const QString channel = draft_.channelId;
     editing_ = false;
     draft_ = Draft{};
@@ -1165,6 +1278,263 @@ void DocsController::followLink(const QString& href, const QString& words) {
 }
 
 // --- Who may see a page, templates, taking a page away ------------------------------
+
+// --- Comments and suggestions -------------------------------------------------------------
+
+bool DocsController::canComment() const {
+    return docsOpen() && !open_.isEmpty() && pages_.contains(open_)
+        && session_->canIn(session_->currentChannelId(), model::SendMessages);
+}
+
+void DocsController::requestComments() {
+    if (!docsOpen() || open_.isEmpty()) return;
+    send(MAGIC_DOCS_COMMENTS, QJsonObject{ {"pageId", open_} });
+}
+
+void DocsController::showComments(const QJsonObject& answer) {
+    // No more than a page keeps, each opened under the channel's key.
+    const qsizetype most = qsizetype(docs::kMaxOpenThreads + docs::kMaxResolvedThreads) * (docs::kMaxReplies + 1);
+    comments_.clear();
+    for (const QJsonValue& v : answer["comments"].toArray()) {
+        if (comments_.size() >= most) break;
+
+        Talk t;
+        t.info = docs::Comment::fromJson(v.toObject());
+        if (t.info.id == 0 || QString::number(t.info.pageId) != open_) continue;
+        t.words = text_::CommentWords::fromJson(QJsonDocument::fromJson(unseal(t.info.content, channel_).toUtf8()).object());
+        if (t.words.text.isEmpty() && t.words.quote.isEmpty()) t.words.text = text("label.docsCommentUnreadable");
+        comments_.append(t);
+    }
+
+    refreshHighlights();
+    fillPanel();
+}
+
+void DocsController::refreshHighlights() {
+    stale_.clear();
+    where_.clear();
+    DocsPageView* view = page_->docsView()->page();
+    if (!docsOpen() || open_.isEmpty() || open_ != commentsPage_) {
+        view->setHighlights({});
+        return;
+    }
+
+    // Each open thread's text where it is now; one no longer there is noted, not marked.
+    const QStringList texts = view->blockTexts();
+    QVector<DocsPageView::Highlight> marks;
+    for (const Talk& t : std::as_const(comments_)) {
+        if (!t.info.isThread() || t.info.resolved || t.words.block < 0) continue;
+
+        const QString id = QString::number(t.info.id);
+        const QPair<int, int> at = text_::findQuote(texts, t.words.block, t.words.from, t.words.quote);
+        if (at.first < 0) {
+            stale_.insert(id);
+            continue;
+        }
+        where_.insert(id, at);
+        marks.append({ id, at.first, at.second, int(t.words.quote.size()), t.info.kind == docs::Comment::Suggestion });
+    }
+    view->setHighlights(marks);
+}
+
+void DocsController::fillComments(QVBoxLayout* into) {
+    const quint64 me = static_cast<quint64>(session_->user().userId());
+    const bool editor = canEditPage(open_);
+    const bool moderator = session_->canIn(session_->currentChannelId(), model::ManagePages);
+    UsersTreeModel* users = uiController_->getUsersTreeModel();
+
+    const auto entryOf = [&](const Talk& t) {
+        DocsThreadCard::Entry e;
+        e.id = QString::number(t.info.id);
+        e.author = nameOf(t.info.authorId);
+        const QString username = users->usernameOf(t.info.authorId);
+        e.avatar = synapsys::ui::avatar::of(username.isEmpty() ? e.author : username, users->avatarOf(t.info.authorId), 22);
+        e.when = agoText(t.info.createdAtMs);
+        e.text = t.words.text;
+        e.deletable = t.info.authorId == me || moderator;
+        return e;
+    };
+
+    // Threads with their replies, in page order: where their text is now, the ones whose text is gone last.
+    QVector<const Talk*> threads;
+    QHash<quint64, QVector<const Talk*>> replies;
+    for (const Talk& t : std::as_const(comments_)) {
+        if (t.info.isThread()) threads.append(&t);
+        else replies[t.info.threadId].append(&t);
+    }
+    std::stable_sort(threads.begin(), threads.end(), [this](const Talk* a, const Talk* b) {
+        const QPair<int, int> none{ INT_MAX, INT_MAX };
+        return where_.value(QString::number(a->info.id), none) < where_.value(QString::number(b->info.id), none);
+    });
+
+    int resolved = 0;
+    const auto addCard = [&](const Talk* t) {
+        DocsThreadCard::Thread c;
+        c.id = QString::number(t->info.id);
+        c.suggestion = t->info.kind == docs::Comment::Suggestion;
+        c.state = t->info.state;
+        c.resolved = t->info.resolved;
+        c.stale = stale_.contains(c.id);
+        c.quote = t->words.quote;
+        c.replacement = t->words.replacement;
+        c.first = entryOf(*t);
+        for (const Talk* r : replies.value(t->info.id)) c.replies.append(entryOf(*r));
+        c.canReply = canComment();
+        c.canResolve = t->info.authorId == me || editor;
+        c.canSettle = editor;
+
+        auto* card = new DocsThreadCard(c, panel_);
+        card->setCurrent(c.id == currentThread_);
+        connect(card, &DocsThreadCard::activated, this, [this](const QString& id) {
+            // The text it is about, on the page.
+            currentThread_ = id;
+            for (DocsThreadCard* other : panel_->findChildren<DocsThreadCard*>()) other->setCurrent(other->threadId() == id);
+            if (where_.contains(id)) {
+                DocsView* view = page_->docsView();
+                const int y = view->page()->yOf(where_.value(id).first, where_.value(id).second);
+                if (y >= 0) view->scrollPageTo(std::max(0, y - 48));
+            }
+        });
+        connect(card, &DocsThreadCard::replyRequested, this, [this, quote = c.quote](const QString& id) {
+            writeComment(id, quote, -1, 0, false);
+        });
+        connect(card, &DocsThreadCard::resolveRequested, this, [this](const QString& id, bool on) {
+            send(MAGIC_DOCS_COMMENT_RESOLVE, QJsonObject{ {"commentId", id}, {"resolved", on} });
+        });
+        connect(card, &DocsThreadCard::settleRequested, this, [this](const QString& id, bool accepted) {
+            if (accepted) acceptSuggestion(id);
+            else send(MAGIC_DOCS_SUGGESTION_SETTLE, QJsonObject{ {"commentId", id}, {"accepted", false} });
+        });
+        connect(card, &DocsThreadCard::deleteRequested, this, [this](const QString& id) {
+            synapsys::ui::askToConfirm(page_->window(), text("label.docsDeleteCommentTitle"), text("label.docsDeleteCommentBody"),
+                                       [this, id] { send(MAGIC_DOCS_COMMENT_DELETE, QJsonObject{ {"commentId", id} }); });
+        });
+        into->addWidget(card);
+    };
+
+    for (const Talk* t : std::as_const(threads)) {
+        if (t->info.resolved) ++resolved;
+        else addCard(t);
+    }
+
+    // The resolved ones, counted, and shown on asking.
+    if (resolved > 0) {
+        QPushButton* toggle = linkButton(text(showResolved_ ? "button.docsHideResolved" : "button.docsShowResolved").arg(resolved), panel_);
+        toggle->setProperty("current", false);
+        connect(toggle, &QPushButton::clicked, this, [this] {
+            showResolved_ = !showResolved_;
+            fillPanel();
+        });
+        into->addWidget(toggle, 0, Qt::AlignLeft);
+        if (showResolved_)
+            for (const Talk* t : std::as_const(threads))
+                if (t->info.resolved) addCard(t);
+    }
+
+    // How to start one, for whoever may.
+    if (threads.isEmpty()) into->addWidget(plainLabel(text("label.docsNoComments"), "sidePanelMuted", panel_));
+    if (canComment()) into->addWidget(plainLabel(text("label.docsCommentHint"), "sidePanelMuted", panel_));
+}
+
+void DocsController::writeComment(const QString& threadId, const QString& quote, int block, int from, bool suggestion) {
+    if (!canComment()) return;
+    if (threadId.isEmpty() && quote.size() > docs::kMaxQuoteChars) {
+        prompts_->warn(text("messageBox.docsCommentFailed.title"), text("label.docsQuoteTooLong").arg(docs::kMaxQuoteChars));
+        return;
+    }
+
+    const auto kind = suggestion ? DocsCommentDialog::Kind::Suggestion
+                    : threadId.isEmpty() ? DocsCommentDialog::Kind::Comment : DocsCommentDialog::Kind::Reply;
+    auto* dialog = new DocsCommentDialog(kind, quote);
+    connect(dialog, &QDialog::accepted, this, [this, dialog, threadId, quote, block, from, suggestion,
+                                               channel = channel_, pageId = open_] {
+        if (channel != channel_ || pageId != open_ || !canComment()) return;
+
+        // Sealed as one: what it says, and for a new thread the text it is about.
+        text_::CommentWords words;
+        words.text = dialog->words();
+        if (threadId.isEmpty()) {
+            words.quote = quote;
+            words.block = block;
+            words.from = from;
+        }
+        if (suggestion) words.replacement = dialog->replacement();
+        const QString sealed = seal(QString::fromUtf8(QJsonDocument(words.toJson()).toJson(QJsonDocument::Compact)), channel_);
+        if (sealed.isEmpty()) return;
+        if (sealed.size() > docs::kMaxSealedCommentChars) {
+            prompts_->warn(text("messageBox.docsCommentFailed.title"), text("label.docsCommentTooLongSealed"));
+            return;
+        }
+
+        send(MAGIC_DOCS_COMMENT_ADD, QJsonObject{ {"pageId", pageId}, {"threadId", threadId.isEmpty() ? QStringLiteral("0") : threadId},
+                                                  {"kind", suggestion ? int(docs::Comment::Suggestion) : int(docs::Comment::Note)},
+                                                  {"content", sealed} });
+    });
+    synapsys::ui::Overlay::open(dialog, page_->window());
+}
+
+void DocsController::acceptSuggestion(const QString& id) {
+    if (!canEditPage(open_) || editing_) return;
+
+    const auto it = std::find_if(comments_.cbegin(), comments_.cend(), [&id](const Talk& t) { return QString::number(t.info.id) == id; });
+    if (it == comments_.cend() || it->info.kind != docs::Comment::Suggestion || it->info.state != docs::Comment::Open) return;
+
+    // Someone else writing the page: nothing to save it into until they are done.
+    const quint64 holder = pages_.value(open_).info.lockedBy;
+    if (holder != 0 && holder != static_cast<quint64>(session_->user().userId())) {
+        prompts_->warn(text("messageBox.docsEditRefused.title"), text("label.docsLockedBy").arg(nameOf(holder)));
+        return;
+    }
+
+    // Its text where it is now, the how-manyth of the same words in that stretch, and the Markdown with the change.
+    const text_::CommentWords& w = it->words;
+    const QStringList texts = page_->docsView()->page()->blockTexts();
+    const QPair<int, int> at = text_::findQuote(texts, w.block, w.from, w.quote);
+    std::optional<QString> body;
+    if (at.first >= 0) {
+        int occurrence = 0;
+        for (int i = texts[at.first].indexOf(w.quote); i >= 0 && i < at.second; i = texts[at.first].indexOf(w.quote, i + 1)) ++occurrence;
+        body = text_::withSuggestion(openBody_, at.first, w.quote, occurrence, w.replacement);
+    }
+    if (!body) {
+        prompts_->warn(text("messageBox.docsCommentFailed.title"), text("label.docsSuggestByHand"));
+        return;
+    }
+    if (body->size() > docs::kMaxBodyChars) {
+        prompts_->warn(text("messageBox.docsCommentFailed.title"), text("label.docsTooLong").arg(docs::kMaxBodyChars));
+        return;
+    }
+
+    // Held, saved with it, then settled: the editor shows it on the way.
+    acceptBody_ = *body;
+    pendingSettle_ = id;
+    autoSave_ = true;
+    startEdit();
+    if (!editing_) {
+        acceptBody_.clear();
+        pendingSettle_.clear();
+        autoSave_ = false;
+    }
+}
+
+void DocsController::goToThread(const QString& id) {
+    if (!docsOpen() || commentsTab_ < 0) return;
+
+    // A resolved one shown, if it is one.
+    const auto it = std::find_if(comments_.cbegin(), comments_.cend(), [&id](const Talk& t) { return QString::number(t.info.id) == id; });
+    if (it == comments_.cend()) return;
+    currentThread_ = id;
+    if (it->info.resolved) showResolved_ = true;
+    fillPanel();
+
+    panel_->showTab(commentsTab_);
+    for (DocsThreadCard* card : panel_->findChildren<DocsThreadCard*>())
+        if (card->threadId() == id) {
+            // After the panel is laid out, so where the card is is known.
+            QTimer::singleShot(0, card, [this, card] { panel_->reveal(card); });
+            break;
+        }
+}
 
 bool DocsController::canEditPage(const QString& pageId) const {
     return canWrite() && pages_.contains(pageId) && !pages_.value(pageId).info.readOnly;

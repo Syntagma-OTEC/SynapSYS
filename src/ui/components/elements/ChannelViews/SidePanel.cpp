@@ -123,9 +123,9 @@ void SidePanel::clear() {
     refreshHeader();
 }
 
-int SidePanel::addTab(const QString& name) {
+int SidePanel::addTab(const QString& name, const QString& key) {
     Part part;
-    part.name = name;
+    part.name = key.isEmpty() ? name : key;
 
     auto* scroll = new QScrollArea(pages_);
     scroll->setObjectName(QStringLiteral("sidePanelScroll"));
@@ -167,9 +167,19 @@ int SidePanel::addTab(const QString& name) {
     parts_.append(part);
 
     // The first part, until the one picked last is back.
-    if (index == 0 || (!picked_.isEmpty() && name == picked_)) showPart(index);
+    if (index == 0 || (!picked_.isEmpty() && part.name == picked_)) showPart(index);
     refreshHeader();
     return index;
+}
+
+void SidePanel::showTab(int tab) {
+    if (tab < 0 || tab >= parts_.size() || !parts_[tab].visible) return;
+    picked_ = parts_[tab].name;
+    showPart(tab);
+}
+
+void SidePanel::reveal(QWidget* widget) {
+    if (auto* scroll = qobject_cast<QScrollArea*>(pages_->currentWidget()); scroll && widget) scroll->ensureWidgetVisible(widget, 0, 24);
 }
 
 void SidePanel::setTabVisible(int tab, bool visible) {

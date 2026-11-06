@@ -15,10 +15,14 @@
 #include "src/utils/MessageMarkup.h"
 
 #include <QHash>
+#include <QJsonObject>
+#include <QPair>
 #include <QSet>
 #include <QString>
 #include <QStringList>
 #include <QVector>
+
+#include <optional>
 
 namespace synapsys::utils::docs {
 
@@ -84,4 +88,33 @@ namespace synapsys::utils::docs {
 
     /** @return @p markdown with every link to a page made its words alone: for a copy that leaves the channel. */
     QString withoutPageLinks(const QString& markdown);
+
+    /**
+     * @brief What a comment says, sealed as one: its words, and for the first of a thread the text it is about,
+     *        as the page showed it (block, where in its text, and the quote), and a suggestion's new text.
+     */
+    struct CommentWords {
+        QString text;
+        QString quote;
+        int block = -1;            ///< Which stretch of the page; -1 for a reply.
+        int from = 0;              ///< Where the quote started in its text.
+        QString replacement;       ///< A suggestion's.
+
+        QJsonObject toJson() const;
+        static CommentWords fromJson(const QJsonObject& o);
+    };
+
+    /**
+     * @return Where @p quote is in @p texts (each stretch's text as shown), as {block, from}: in @p block nearest
+     *         @p from, else the first anywhere; {-1, 0} when it is nowhere.
+     */
+    QPair<int, int> findQuote(const QStringList& texts, int block, int from, const QString& quote);
+
+    /**
+     * @return @p body with @p quote in its @p block replaced by @p replacement: the occurrence that is the
+     *         @p occurrence-th in that stretch's Markdown, or its last; nothing when the Markdown does not hold the
+     *         quote as written (it changed, or formatting runs through it).
+     */
+    std::optional<QString> withSuggestion(const QString& body, int block, const QString& quote, int occurrence,
+                                          const QString& replacement);
 }

@@ -132,6 +132,14 @@ void DocsPageView::rebuild() {
         blocks_.push_back(std::move(block));
     }
 
+    // The footer, a document of its own: whatever the words end in, a list or a quote, it does not run on.
+    if (!content_.footer.isEmpty()) {
+        Block block;
+        block.footer = true;
+        block.built = MessageDocument::build(content_.footer, people_, false, st, 600, channels_);
+        blocks_.push_back(std::move(block));
+    }
+
     laidOutWidth_ = -1;
     relayout();
 }
@@ -155,14 +163,29 @@ void DocsPageView::relayout() {
     int y = metaBox_.bottom() + 1 + 2 * kGap;
     const QVector<Heading> before = headings_;
     headings_.clear();
+    footerRule_ = footerTitleBox_ = QRect();
 
     for (Block& b : blocks_) {
+        // Under the page's words, a line across them, and the footer's title under it.
+        if (b.footer) {
+            footerRule_ = QRect(kPadX, y + kGap, width, 1);
+            y = footerRule_.bottom() + 1 + 2 * kGap;
+            if (!content_.footerTitle.isEmpty()) {
+                footerTitleBox_ = QRect(kPadX, y, width, QFontMetrics(metaFont).height());
+                y = footerTitleBox_.bottom() + 1 + 6;
+            }
+        }
+
         b.top = y;
         if (b.kind == docs::Block::Kind::Markdown) {
             b.built.doc->setTextWidth(width);
             b.height = int(std::ceil(b.built.doc->size().height()));
 
-            // Its headings, for the outline.
+            // Its headings, for the outline: the page's own.
+            if (b.footer) {
+                y += b.height + kGap;
+                continue;
+            }
             QAbstractTextDocumentLayout* layout = b.built.doc->documentLayout();
             for (QTextBlock tb = b.built.doc->begin(); tb.isValid(); tb = tb.next()) {
                 const int level = tb.blockFormat().headingLevel();
@@ -253,6 +276,17 @@ void DocsPageView::paintEvent(QPaintEvent* event) {
                    QFontMetrics(metaFont).elidedText(content_.meta, Qt::ElideRight, metaBox_.width()));
     }
 
+    if (footerRule_.isValid()) {
+        p.fillRect(footerRule_, withAlpha(pal.text().color(), 40));
+        if (footerTitleBox_.isValid()) {
+            QFont metaFont = synapsys::theme::textFont(synapsys::theme::Text::Meta, font());
+            p.setFont(metaFont);
+            p.setPen(pal.placeholderText().color());
+            p.drawText(footerTitleBox_, Qt::AlignLeft | Qt::AlignVCenter,
+                       QFontMetrics(metaFont).elidedText(content_.footerTitle, Qt::ElideRight, footerTitleBox_.width()));
+        }
+    }
+
     const MessageDocument::Style st = style();
     const auto [from, to] = ordered();
     const bool selection = from.block >= 0 && !(from == to);
@@ -266,7 +300,27 @@ void DocsPageView::paintEvent(QPaintEvent* event) {
             continue;
         }
 
+        // What comments are about under the selection: a warm wash and line; a suggestion's old text struck through.
         QVector<QAbstractTextDocumentLayout::Selection> marked;
+        for (const Highlight& h : std::as_const(highlights_)) {
+            if (h.block != i || h.length <= 0) continue;
+            QTextCursor cursor(b.built.doc.get());
+            const int last = b.built.doc->characterCount() - 1;
+            cursor.setPosition(std::clamp(h.from, 0, last));
+            cursor.setPosition(std::clamp(h.from + h.length, 0, last), QTextCursor::KeepAnchor);
+            QTextCharFormat format;
+            if (h.suggestion) {
+                format.setBackground(withAlpha(st.dark ? QColor(255, 138, 143) : QColor(192, 57, 43), st.dark ? 36 : 28));
+                format.setForeground(st.dark ? QColor(255, 138, 143) : QColor(176, 42, 30));
+                format.setFontStrikeOut(true);
+            } else {
+                const QColor amber = st.dark ? QColor(232, 184, 96) : QColor(176, 120, 20);
+                format.setBackground(withAlpha(amber, st.dark ? 48 : 40));
+                format.setFontUnderline(true);
+                format.setUnderlineColor(amber);
+            }
+            marked.append({ cursor, format });
+        }
         if (selection && i >= from.block && i <= to.block) {
             QTextCursor cursor(b.built.doc.get());
             cursor.setPosition(i == from.block ? from.position : 0);
@@ -480,7 +534,16 @@ void DocsPageView::mouseReleaseEvent(QMouseEvent* event) {
     const QPoint pos = event->position().toPoint();
     const bool click = (pos - pressedAt_).manhattanLength() < QApplication::startDragDistance();
     selecting_ = false;
-    if (!click) return;
+
+    // Suggesting: what was just selected is offered at once.
+    if (!click) {
+        if (const auto anchor = selectionAnchor(); anchor && suggesting_ && canComment_) {
+            QMenu menu(this);
+            addCommentActions(&menu, *anchor);
+            menu.exec(event->globalPosition().toPoint());
+        }
+        return;
+    }
 
     // A click, not a drag: what is under it acts, and nothing stays selected.
     anchor_ = focus_ = Mark{};
@@ -507,7 +570,18 @@ void DocsPageView::mouseReleaseEvent(QMouseEvent* event) {
     }
 
     const MessageDocument::Link link = MessageDocument::linkAt(b.built, local);
-    if (!link.href.isEmpty()) emit linkActivated(link.href, link.text);
+    if (!link.href.isEmpty()) {
+        emit linkActivated(link.href, link.text);
+        return;
+    }
+
+    // Marked text: the comment it is for.
+    const int position = markAt(pos).position;
+    for (const Highlight& h : std::as_const(highlights_))
+        if (h.block == block && position >= h.from && position <= h.from + h.length) {
+            emit highlightActivated(h.id);
+            return;
+        }
 }
 
 void DocsPageView::mouseDoubleClickEvent(QMouseEvent* event) {
@@ -608,5 +682,70 @@ void DocsPageView::contextMenuEvent(QContextMenuEvent* event) {
     copy->setEnabled(!selectedText().isEmpty());
     connect(copy, &QAction::triggered, this, [this] { QApplication::clipboard()->setText(selectedText()); });
     connect(menu.addAction(text("action.selectAll")), &QAction::triggered, this, &DocsPageView::selectAll);
+
+    if (const auto anchor = selectionAnchor(); anchor && canComment_) {
+        menu.addSeparator();
+        addCommentActions(&menu, *anchor);
+    }
     menu.exec(event->globalPos());
+}
+
+void DocsPageView::addCommentActions(QMenu* menu, const Anchor& anchor) {
+    connect(menu->addAction(text("action.docsComment")), &QAction::triggered, this, [this, anchor] { emit commentRequested(anchor); });
+    if (suggesting_)
+        connect(menu->addAction(text("action.docsSuggest")), &QAction::triggered, this, [this, anchor] { emit suggestRequested(anchor); });
+}
+
+std::optional<DocsPageView::Anchor> DocsPageView::selectionAnchor() const {
+    const auto [from, to] = ordered();
+    if (from.block < 0 || from == to || from.block != to.block || from.block >= int(blocks_.size())) return std::nullopt;
+
+    // Within one stretch of the page's own words: the footer is not the page's, a row of files has no text.
+    const Block& b = blocks_[from.block];
+    if (b.kind != docs::Block::Kind::Markdown || b.footer) return std::nullopt;
+
+    QTextCursor cursor(b.built.doc.get());
+    cursor.setPosition(from.position);
+    cursor.setPosition(to.position, QTextCursor::KeepAnchor);
+    QString quote = cursor.selectedText();
+    quote.replace(QChar::ParagraphSeparator, QLatin1Char('\n'));
+    quote.replace(QChar::LineSeparator, QLatin1Char('\n'));
+    quote.replace(QChar::Nbsp, QLatin1Char(' '));
+    if (quote.trimmed().isEmpty() || quote.contains(QChar::ObjectReplacementCharacter)) return std::nullopt;
+    return Anchor{ from.block, from.position, quote };
+}
+
+void DocsPageView::setHighlights(const QVector<Highlight>& highlights) {
+    highlights_ = highlights;
+    update();
+}
+
+void DocsPageView::setCommenting(bool comment, bool suggesting) {
+    canComment_ = comment;
+    suggesting_ = comment && suggesting;
+}
+
+int DocsPageView::yOf(int block, int position) const {
+    if (block < 0 || block >= int(blocks_.size()) || blocks_[block].kind != docs::Block::Kind::Markdown) return -1;
+
+    const Block& b = blocks_[block];
+    const QTextBlock text = b.built.doc->findBlock(std::clamp(position, 0, b.built.doc->characterCount() - 1));
+    if (!text.isValid() || !text.layout()) return b.top;
+    const QTextLine line = text.layout()->lineForTextPosition(position - text.position());
+    const qreal top = b.built.doc->documentLayout()->blockBoundingRect(text).top();
+    return b.top + int(top + (line.isValid() ? line.y() : 0));
+}
+
+QStringList DocsPageView::blockTexts() const {
+    QStringList out;
+    for (const Block& b : blocks_) {
+        if (b.kind != docs::Block::Kind::Markdown || b.footer) {
+            out << QString();
+            continue;
+        }
+        QString t = b.built.doc->toPlainText();
+        t.replace(QChar::Nbsp, QLatin1Char(' '));
+        out << t;
+    }
+    return out;
 }

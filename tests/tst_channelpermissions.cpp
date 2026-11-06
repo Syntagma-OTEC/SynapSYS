@@ -399,8 +399,10 @@ private slots:
 
     void aChannelOffersWhatItsKindHas() {
         openPermissions(channel(1, 1));
+        // A docs channel: pages, and sending as commenting on them; no mentions, no events.
         QVERIFY(shown<QWidget>(QStringLiteral("permissionSwitch_%1").arg(quint64(CreatePages))));
-        QVERIFY(!shown<QWidget>(QStringLiteral("permissionSwitch_%1").arg(quint64(SendMessages))));
+        QVERIFY(shown<QWidget>(QStringLiteral("permissionSwitch_%1").arg(quint64(SendMessages))));
+        QVERIFY(!shown<QWidget>(QStringLiteral("permissionSwitch_%1").arg(quint64(MentionEveryone))));
         QVERIFY(!shown<QWidget>(QStringLiteral("permissionSwitch_%1").arg(quint64(CreateEvents))));
     }
 

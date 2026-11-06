@@ -21,6 +21,9 @@
 #include <QVector>
 #include <QWidget>
 
+class QMenu;
+
+#include <optional>
 #include <vector>
 
 /**
@@ -36,6 +39,8 @@ public:
         QString meta;          ///< "Last edited by … · version N"; empty for none.
         QString body;          ///< Markdown.
         QStringList media;     ///< The tokens of its files.
+        QString footerTitle;   ///< Over the footer, quietly.
+        QString footer;        ///< Markdown under a line, apart from the words: the pages linking here.
     };
 
     /** @brief A heading of the page, for its outline. */
@@ -43,6 +48,22 @@ public:
         int level = 1;
         QString text;
         int y = 0;             ///< Where it is, from the page's top.
+    };
+
+    /** @brief Text a comment or a suggestion is about, marked: where in which stretch, and how far. */
+    struct Highlight {
+        QString id;
+        int block = -1;
+        int from = 0;
+        int length = 0;
+        bool suggestion = false;
+    };
+
+    /** @brief Text selected to comment on: its stretch, where it starts, and the text. */
+    struct Anchor {
+        int block = -1;
+        int from = 0;
+        QString quote;
     };
 
     explicit DocsPageView(QWidget* parent = nullptr);
@@ -65,6 +86,21 @@ public:
     /** @brief Selects all of its words. */
     void selectAll();
 
+    /** @brief Marks the text comments and suggestions are about. */
+    void setHighlights(const QVector<Highlight>& highlights);
+
+    /**
+     * @brief What selected text offers besides copying: a comment, if @p comment; and when @p suggesting, a
+     *        suggested change too, offered as soon as text is selected.
+     */
+    void setCommenting(bool comment, bool suggesting);
+
+    /** @return Each stretch's text as shown; empty for rows of files and for the footer. */
+    QStringList blockTexts() const;
+
+    /** @return How far from the page's top @p position of stretch @p block is; -1 for none. */
+    int yOf(int block, int position) const;
+
 signals:
     /** @brief A link was clicked; where it goes, and what it says. */
     void linkActivated(const QString& href, const QString& text);
@@ -81,6 +117,13 @@ signals:
 
     /** @brief The headings changed: others, or other words; not merely moved by a new width. */
     void headingsChanged();
+
+    /** @brief Comment on, or suggest a change to, the text selected. */
+    void commentRequested(const DocsPageView::Anchor& anchor);
+    void suggestRequested(const DocsPageView::Anchor& anchor);
+
+    /** @brief Marked text was clicked: the comment or suggestion it is for. */
+    void highlightActivated(const QString& id);
 
 protected:
     void paintEvent(QPaintEvent* event) override;
@@ -109,6 +152,7 @@ private:
         MessageDocument::Built built;
         QSet<int> revealed;
         QVector<Item> items;
+        bool footer = false;   ///< Under the line, not the page's own words.
         int top = 0;
         int height = 0;
     };
@@ -151,6 +195,12 @@ private:
     /** @return The selection's ends, in order. */
     QPair<Mark, Mark> ordered() const;
 
+    /** @return The selection, when it is text of one stretch of the page's own words; nothing otherwise. */
+    std::optional<Anchor> selectionAnchor() const;
+
+    /** @brief Adds Comment and, when suggesting, Suggest a change to @p menu, for @p anchor. */
+    void addCommentActions(QMenu* menu, const Anchor& anchor);
+
     Content content_;
     MessageDocument::NameForId people_;
     MessageDocument::NameForId channels_;
@@ -161,8 +211,14 @@ private:
 
     QRect titleBox_;
     QRect metaBox_;
+    QRect footerRule_;
+    QRect footerTitleBox_;
     int laidOutWidth_ = -1;
     int contentHeight_ = 0;
+
+    QVector<Highlight> highlights_;
+    bool canComment_ = false;
+    bool suggesting_ = false;
 
     Mark anchor_;
     Mark focus_;

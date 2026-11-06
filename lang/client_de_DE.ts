@@ -2522,6 +2522,22 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
             <source>messageBox.templateNotFound.error</source>
             <translation>Diese Vorlage gibt es nicht mehr.</translation>
         </message>
+        <message>
+            <source>messageBox.commentNotFound.error</source>
+            <translation>Dieser Kommentar ist nicht mehr da.</translation>
+        </message>
+        <message>
+            <source>messageBox.commentLimit.error</source>
+            <translation>Diese Seite hat so viele offene Kommentare, wie sie halten kann. Erledige zuerst einige.</translation>
+        </message>
+        <message>
+            <source>messageBox.replyLimit.error</source>
+            <translation>Dieser Kommentar hat so viele Antworten, wie er halten kann.</translation>
+        </message>
+        <message>
+            <source>messageBox.suggestionSettled.error</source>
+            <translation>Über diesen Vorschlag hat schon jemand entschieden.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -6174,6 +6190,18 @@ In deiner E-Mail-App öffnen?</translation>
             <source>audit.message.page_template_delete</source>
             <translation>%1 hat eine Seitenvorlage in %2 gelöscht</translation>
         </message>
+        <message>
+            <source>audit.message.page_comment_resolve</source>
+            <translation>%1 hat einen fremden Kommentar auf einer Seite in %2 erledigt</translation>
+        </message>
+        <message>
+            <source>audit.message.page_comment_reopen</source>
+            <translation>%1 hat einen fremden Kommentar auf einer Seite in %2 wieder geöffnet</translation>
+        </message>
+        <message>
+            <source>audit.message.page_comment_delete</source>
+            <translation>%1 hat einen fremden Kommentar auf einer Seite in %2 gelöscht</translation>
+        </message>
     </context>
     <context>
         <name>OwnerWelcomePage</name>
@@ -8143,6 +8171,14 @@ In deiner E-Mail-App öffnen?</translation>
             <source>label.docsMediaLoading</source>
             <translation>Wird geladen …</translation>
         </message>
+        <message>
+            <source>action.docsComment</source>
+            <translation>Kommentieren…</translation>
+        </message>
+        <message>
+            <source>action.docsSuggest</source>
+            <translation>Änderung vorschlagen…</translation>
+        </message>
     </context>
     <context>
         <name>DocsEditor</name>
@@ -8687,6 +8723,70 @@ Was entschieden wird, und warum jetzt.
         <message>
             <source>messageBox.docsExported.body</source>
             <translation>Gespeichert unter %1</translation>
+        </message>
+        <message>
+            <source>tab.docsViewing</source>
+            <translation>Lesen</translation>
+        </message>
+        <message>
+            <source>tab.docsEditing</source>
+            <translation>Bearbeiten</translation>
+        </message>
+        <message>
+            <source>tab.docsSuggesting</source>
+            <translation>Vorschlagen</translation>
+        </message>
+        <message>
+            <source>tab.docsComments</source>
+            <translation>Kommentare</translation>
+        </message>
+        <message>
+            <source>tab.docsCommentsCount</source>
+            <translation>Kommentare %1</translation>
+        </message>
+        <message>
+            <source>messageBox.docsCommentFailed.title</source>
+            <translation>Das ging nicht</translation>
+        </message>
+        <message>
+            <source>label.docsCommentUnreadable</source>
+            <translation>Dieser Kommentar kann nicht gelesen werden.</translation>
+        </message>
+        <message>
+            <source>button.docsShowResolved</source>
+            <translation>%1 erledigt</translation>
+        </message>
+        <message>
+            <source>button.docsHideResolved</source>
+            <translation>%1 erledigte ausblenden</translation>
+        </message>
+        <message>
+            <source>label.docsNoComments</source>
+            <translation>Noch keine Kommentare.</translation>
+        </message>
+        <message>
+            <source>label.docsCommentHint</source>
+            <translation>Markiere Text auf der Seite und klicke ihn mit rechts an, um ihn zu kommentieren. Unter „Vorschlagen“ bietet markierter Text eine Änderung an.</translation>
+        </message>
+        <message>
+            <source>label.docsQuoteTooLong</source>
+            <translation>Markiere weniger Text: höchstens %1 Zeichen.</translation>
+        </message>
+        <message>
+            <source>label.docsCommentTooLongSealed</source>
+            <translation>Das ist zu lang zum Senden. Bitte etwas kürzen.</translation>
+        </message>
+        <message>
+            <source>label.docsSuggestByHand</source>
+            <translation>Der Text, den der Vorschlag ändert, steht so nicht mehr auf der Seite, oder Formatierung läuft hindurch. Ändere ihn unter „Bearbeiten“ und lehne den Vorschlag dann ab.</translation>
+        </message>
+        <message>
+            <source>label.docsDeleteCommentTitle</source>
+            <translation>Kommentar löschen?</translation>
+        </message>
+        <message>
+            <source>label.docsDeleteCommentBody</source>
+            <translation>Er wird für alle entfernt, mit seinen Antworten, wenn er einen Faden beginnt.</translation>
         </message>
     </context>
     <context>
@@ -19386,6 +19486,109 @@ Erreicht unter %2</translation>
         <message>
             <source>label.docsExportNotWritten</source>
             <translation>Die Datei konnte nicht geschrieben werden.</translation>
+        </message>
+    </context>
+    <context>
+        <name>DocsComments</name>
+        <message>
+            <source>dialog.docsComment.title</source>
+            <translation>Kommentar</translation>
+        </message>
+        <message>
+            <source>dialog.docsReply.title</source>
+            <translation>Antworten</translation>
+        </message>
+        <message>
+            <source>dialog.docsSuggest.title</source>
+            <translation>Änderung vorschlagen</translation>
+        </message>
+        <message>
+            <source>label.docsSuggestNewText</source>
+            <translation>Neuer Text</translation>
+        </message>
+        <message>
+            <source>label.docsSuggestWhy</source>
+            <translation>Warum (optional)</translation>
+        </message>
+        <message>
+            <source>placeholder.docsSuggestWhy</source>
+            <translation>Sag kurz, warum, wenn es hilft</translation>
+        </message>
+        <message>
+            <source>placeholder.docsReply</source>
+            <translation>Antwort schreiben</translation>
+        </message>
+        <message>
+            <source>placeholder.docsComment</source>
+            <translation>Kommentar schreiben</translation>
+        </message>
+        <message>
+            <source>button.docsSuggest</source>
+            <translation>Vorschlagen</translation>
+        </message>
+        <message>
+            <source>button.docsReply</source>
+            <translation>Antworten</translation>
+        </message>
+        <message>
+            <source>button.docsComment</source>
+            <translation>Kommentieren</translation>
+        </message>
+        <message>
+            <source>label.docsCommentTooLong</source>
+            <translation>Bitte höchstens %1 Zeichen.</translation>
+        </message>
+        <message>
+            <source>label.docsSuggests</source>
+            <translation>%1 schlägt vor</translation>
+        </message>
+        <message>
+            <source>label.docsSuggestRemoved</source>
+            <translation>(entfernt)</translation>
+        </message>
+        <message>
+            <source>label.docsQuoteChanged</source>
+            <translation>Der Text, um den es geht, hat sich geändert.</translation>
+        </message>
+        <message>
+            <source>label.docsSuggestAccepted</source>
+            <translation>Angenommen</translation>
+        </message>
+        <message>
+            <source>label.docsSuggestRejected</source>
+            <translation>Abgelehnt</translation>
+        </message>
+        <message>
+            <source>button.docsAccept</source>
+            <translation>Annehmen</translation>
+        </message>
+        <message>
+            <source>button.docsReject</source>
+            <translation>Ablehnen</translation>
+        </message>
+        <message>
+            <source>button.docsReplyLink</source>
+            <translation>Antworten</translation>
+        </message>
+        <message>
+            <source>button.docsResolve</source>
+            <translation>Erledigt</translation>
+        </message>
+        <message>
+            <source>button.docsReopen</source>
+            <translation>Wieder öffnen</translation>
+        </message>
+        <message>
+            <source>tooltip.docsCommentMenu</source>
+            <translation>Mehr</translation>
+        </message>
+        <message>
+            <source>menu.docsDeleteReply</source>
+            <translation>Antwort löschen</translation>
+        </message>
+        <message>
+            <source>menu.docsDeleteThread</source>
+            <translation>Kommentar löschen</translation>
         </message>
     </context>
 </TS>

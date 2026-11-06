@@ -20,6 +20,7 @@
 #include <QRandomGenerator>
 #include <climits>
 #include <QtTest>
+#include "src/model/Docs.h"
 #include "src/model/Events.h"
 #include "src/model/Forward.h"
 #include "src/model/Media.h"
@@ -4005,6 +4006,134 @@ private slots:
     }
 
     // --- MAGIC_LIST_*: items in columns, changed by their makers, assignees and moderators ---
+
+    void docsCommentsAndSuggestionsKeepToWhoMayReadAndWrite() {
+        REQUIRE_SERVER();
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+        using namespace synapsys::model;
+
+        ProtocolClient owner, a;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        QVERIFY(login(a, userA_, passA_, &f));
+        for (ProtocolClient* c : { &owner, &a }) { c->collect(400); c->forget(); }
+
+        QJsonArray ops;
+        ops.append(QJsonObject{ {"type", "create_category"}, {"name", "Notes"}, {"client_id", "temp-nc"} });
+        ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "notes"}, {"client_id", "temp-nw"}, {"category_id", "temp-nc"},
+                                {"channel_type", "docs"} });
+        QVERIFY(channelBatch(owner, ops, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        const QJsonObject ids = f.payload.value("mappings").toObject();
+        const QString category = ids.value("temp-nc").toString(), wiki = ids.value("temp-nw").toString();
+
+        struct Cleanup {
+            ProtocolClient& owner; QString category;
+            ~Cleanup() {
+                owner.send(MAGIC_CHANNEL_UPDATE, { {"ops", QJsonArray{ QJsonObject{ {"type", "delete_category"}, {"id", category} } }} });
+                Frame done;
+                owner.await(MAGIC_CHANNEL_RESPONSE, &done);
+                owner.collect(500);
+            }
+        } cleanup{ owner, category };
+
+        Frame tree;
+        QVERIFY(owner.await(MAGIC_CHANNEL_STRUCTURE, &tree));
+        const uint32_t key = keyIn(tree, wiki);
+        auto seal = [key](const QString& text) { return QString::fromStdString(NCCrypt(key).msgEncrypt(text.toStdString())); };
+        for (ProtocolClient* c : { &owner, &a }) { c->collect(500); c->forget(); }
+
+        auto create = [&](const QString& title) {
+            owner.send(MAGIC_DOCS_CREATE, { {"channelId", wiki}, {"parentId", "0"}, {"title", seal(title)},
+                                            {"content", seal(QStringLiteral("{\"body\":\"%1\",\"media\":[]}").arg(title))} });
+            Frame made;
+            return owner.await(MAGIC_DOCS_CREATE_RESPONSE, &made) ? made.payload.value("pageId").toString() : QString();
+        };
+        const QString page = create("Open"), hidden = create("Hidden");
+        QVERIFY(!page.isEmpty() && !hidden.isEmpty());
+        owner.send(MAGIC_DOCS_ACCESS, { {"pageId", hidden}, {"rows", QJsonArray{ QJsonObject{
+            {"roleId", QString::number(kEveryoneRoleId)}, {"read", 2}, {"edit", 0} } }} });
+        QVERIFY(owner.await(MAGIC_DOCS_ACCESS_RESPONSE, &f));
+        for (ProtocolClient* c : { &owner, &a }) { c->collect(500); c->forget(); }
+
+        auto add = [&](ProtocolClient& c, const QString& pageId, const QString& thread, int kind, const QString& content) {
+            c.send(MAGIC_DOCS_COMMENT_ADD, { {"pageId", pageId}, {"threadId", thread}, {"kind", kind}, {"content", content} });
+            Frame r;
+            if (!c.await(MAGIC_DOCS_COMMENT_ADD_RESPONSE, &r)) return QStringLiteral("NO_ANSWER");
+            return r.status == 0 ? r.payload.value("commentId").toString() : QStringLiteral("!") + r.payload.value("error").toString();
+        };
+        auto request = [&](ProtocolClient& c, quint32 magic, quint32 answer, const QJsonObject& body) {
+            c.send(magic, body);
+            Frame r;
+            if (!c.await(answer, &r)) return QStringLiteral("NO_ANSWER");
+            return r.status == 0 ? QStringLiteral("ok") : r.payload.value("error").toString();
+        };
+
+        // A reader with Send Messages comments and suggests; readers are told.
+        const QString note = add(a, page, "0", 0, seal("{\"text\":\"Why?\",\"quote\":\"Open\",\"block\":0,\"from\":0}"));
+        QVERIFY2(!note.startsWith('!'), qPrintable(note));
+        QVERIFY(owner.await(MAGIC_DOCS_UPDATE, &f));
+        QCOMPARE(f.payload.value("change").toString(), QStringLiteral("comments"));
+        QCOMPARE(f.payload.value("pageId").toString(), page);
+        const QString suggestion = add(a, page, "0", 1, seal("{\"text\":\"\",\"quote\":\"Open\",\"block\":0,\"from\":0,\"replacement\":\"Opened\"}"));
+        QVERIFY2(!suggestion.startsWith('!'), qPrintable(suggestion));
+
+        // Replies: to a thread of that page, never as a suggestion; nothing malformed or too long.
+        const QString reply = add(owner, page, note, 0, seal("{\"text\":\"Because.\"}"));
+        QVERIFY2(!reply.startsWith('!'), qPrintable(reply));
+        QCOMPARE(add(a, page, note, 1, seal("x")), QStringLiteral("!INVALID_FORMAT"));
+        QCOMPARE(add(a, page, "424242", 0, seal("x")), QStringLiteral("!COMMENT_NOT_FOUND"));
+        QCOMPARE(add(a, hidden, note, 0, seal("x")), QStringLiteral("!PAGE_NOT_FOUND"));
+        QCOMPARE(add(a, page, "0", 2, seal("x")), QStringLiteral("!INVALID_FORMAT"));
+        QCOMPARE(add(a, page, "0", 0, QString(docs::kMaxSealedCommentChars + 1, QLatin1Char('a'))), QStringLiteral("!INVALID_FORMAT"));
+
+        // A page hidden from the member: nothing said about it reaches them, nor can they say anything.
+        QCOMPARE(request(a, MAGIC_DOCS_COMMENTS, MAGIC_DOCS_COMMENTS_RESPONSE, { {"pageId", hidden} }), QStringLiteral("PAGE_NOT_FOUND"));
+        QCOMPARE(add(a, hidden, "0", 0, seal("x")), QStringLiteral("!PAGE_NOT_FOUND"));
+        const QString secret = add(owner, hidden, "0", 0, seal("{\"text\":\"secret\"}"));
+        QVERIFY2(!secret.startsWith('!'), qPrintable(secret));
+        for (const Frame& seen : a.collect(800))
+            if (seen.magic == MAGIC_DOCS_UPDATE) QVERIFY2(seen.payload.value("pageId").toString() != hidden, "a member heard of a hidden page's comments");
+
+        a.send(MAGIC_DOCS_COMMENTS, { {"pageId", page} });
+        QVERIFY(a.await(MAGIC_DOCS_COMMENTS_RESPONSE, &f));
+        QCOMPARE(f.payload.value("comments").toArray().size(), 3);
+
+        // Settling is the page's editors'; once. A suggestion is settled, not resolved.
+        QCOMPARE(request(a, MAGIC_DOCS_SUGGESTION_SETTLE, MAGIC_DOCS_SUGGESTION_SETTLE_RESPONSE, { {"commentId", suggestion}, {"accepted", true} }),
+                 QStringLiteral("FORBIDDEN"));
+        QCOMPARE(request(owner, MAGIC_DOCS_SUGGESTION_SETTLE, MAGIC_DOCS_SUGGESTION_SETTLE_RESPONSE, { {"commentId", note}, {"accepted", true} }),
+                 QStringLiteral("COMMENT_NOT_FOUND"));
+        QCOMPARE(request(owner, MAGIC_DOCS_SUGGESTION_SETTLE, MAGIC_DOCS_SUGGESTION_SETTLE_RESPONSE, { {"commentId", suggestion}, {"accepted", true} }),
+                 QStringLiteral("ok"));
+        QCOMPARE(request(owner, MAGIC_DOCS_SUGGESTION_SETTLE, MAGIC_DOCS_SUGGESTION_SETTLE_RESPONSE, { {"commentId", suggestion}, {"accepted", false} }),
+                 QStringLiteral("SUGGESTION_SETTLED"));
+        QCOMPARE(request(a, MAGIC_DOCS_COMMENT_RESOLVE, MAGIC_DOCS_COMMENT_RESOLVE_RESPONSE, { {"commentId", suggestion}, {"resolved", true} }),
+                 QStringLiteral("INVALID_FORMAT"));
+
+        // Resolving: its author, or an editor; a resolved thread takes no replies.
+        QCOMPARE(request(a, MAGIC_DOCS_COMMENT_RESOLVE, MAGIC_DOCS_COMMENT_RESOLVE_RESPONSE, { {"commentId", secret}, {"resolved", true} }),
+                 QStringLiteral("COMMENT_NOT_FOUND"));
+        QCOMPARE(request(a, MAGIC_DOCS_COMMENT_RESOLVE, MAGIC_DOCS_COMMENT_RESOLVE_RESPONSE, { {"commentId", note}, {"resolved", true} }),
+                 QStringLiteral("ok"));
+        QCOMPARE(add(owner, page, note, 0, seal("x")), QStringLiteral("!COMMENT_NOT_FOUND"));
+        QCOMPARE(request(owner, MAGIC_DOCS_COMMENT_RESOLVE, MAGIC_DOCS_COMMENT_RESOLVE_RESPONSE, { {"commentId", note}, {"resolved", false} }),
+                 QStringLiteral("ok"));
+
+        // Deleting: its author, or whoever manages pages over them; a thread takes its replies with it.
+        QCOMPARE(request(a, MAGIC_DOCS_COMMENT_DELETE, MAGIC_DOCS_COMMENT_DELETE_RESPONSE, { {"commentId", reply} }), QStringLiteral("FORBIDDEN"));
+        QCOMPARE(request(a, MAGIC_DOCS_COMMENT_DELETE, MAGIC_DOCS_COMMENT_DELETE_RESPONSE, { {"commentId", note} }), QStringLiteral("ok"));
+        owner.collect(400); owner.forget();
+        owner.send(MAGIC_DOCS_COMMENTS, { {"pageId", page} });
+        QVERIFY(owner.await(MAGIC_DOCS_COMMENTS_RESPONSE, &f));
+        QCOMPARE(f.payload.value("comments").toArray().size(), 1);
+
+        // A page deleted: what was said about it with it.
+        QCOMPARE(request(owner, MAGIC_DOCS_DELETE, MAGIC_DOCS_DELETE_RESPONSE, { {"pageId", page} }), QStringLiteral("ok"));
+        QCOMPARE(request(owner, MAGIC_DOCS_COMMENTS, MAGIC_DOCS_COMMENTS_RESPONSE, { {"pageId", page} }), QStringLiteral("PAGE_NOT_FOUND"));
+        QCOMPARE(request(owner, MAGIC_DOCS_COMMENT_DELETE, MAGIC_DOCS_COMMENT_DELETE_RESPONSE, { {"commentId", suggestion} }),
+                 QStringLiteral("COMMENT_NOT_FOUND"));
+    }
 
     void docsPagesNarrowWhoSeesThemLinkBackAndKeepTemplates() {
         REQUIRE_SERVER();

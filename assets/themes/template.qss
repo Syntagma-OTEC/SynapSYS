@@ -2009,6 +2009,100 @@ QPushButton#sidePanelLink:hover {
     text-decoration: underline;
 }
 
+/* A docs page's thread in the Comments tab: the text it is about, the comment, its replies. */
+QFrame#docsThread {
+    background-color: @bg-elevated@;
+    border: 1px solid @border@;
+    border-radius: 10px;
+}
+
+QFrame#docsThread[suggestion="true"] {
+    background-color: @chip-on-surface@;
+    border-color: @chip-on-border@;
+}
+
+QFrame#docsThread[current="true"] {
+    border-color: @accent@;
+}
+
+QFrame#docsThread QWidget#docsThreadEntry,
+QFrame#docsThread QWidget#docsThreadReply {
+    background: transparent;
+}
+
+QLabel#docsThreadQuote,
+QLabel#docsCommentQuote {
+    background: transparent;
+    border: none;
+    border-left: 2px solid @warning-border@;
+    padding: 2px 6px;
+    color: @text-muted@;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
+}
+
+QLabel#docsThreadAuthor {
+    background: transparent;
+    color: @text-bright@;
+    font-size: @type-label-size@;
+    font-weight: @type-label-weight@;
+}
+
+QLabel#docsThreadWhen,
+QLabel#docsThreadNote {
+    background: transparent;
+    color: @text-faint@;
+    font-size: @type-fine-size@;
+    font-weight: @type-fine-weight@;
+}
+
+QLabel#docsThreadText,
+QLabel#docsThreadChange {
+    background: transparent;
+    color: @text-primary@;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
+}
+
+QFrame#docsThread[resolved="true"] QLabel#docsThreadText,
+QFrame#docsThread[resolved="true"] QLabel#docsThreadAuthor {
+    color: @text-muted@;
+}
+
+QPushButton#docsCommentAction {
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
+    padding: 2px 0;
+}
+
+QLabel#docsThreadAvatar {
+    background: transparent;
+}
+
+QToolButton#docsThreadMore {
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+}
+
+QToolButton#docsThreadMore:hover {
+    background-color: @hover-surface@;
+}
+
+QLabel#docsCommentLabel {
+    background: transparent;
+    color: @text-muted@;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
+}
+
+QLabel#docsCommentProblem {
+    background: transparent;
+    color: @danger@;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
+}
+
 /* Where a post's cover goes: four pictures of a card, the one picked lit. */
 QToolButton#postLayoutButton {
     background-color: @bg-panel@;

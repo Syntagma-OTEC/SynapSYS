@@ -53,9 +53,16 @@ public:
     /**
      * @brief Adds a part at the end, and its tab.
      * @param name Its tab's words, already translated.
-     * @return Its index. The part picked last, by name, is shown again once it is back; the first otherwise.
+     * @param key What it is remembered by, when its name changes (a count in it); its name when empty.
+     * @return Its index. The part picked last, by key, is shown again once it is back; the first otherwise.
      */
-    int addTab(const QString& name);
+    int addTab(const QString& name, const QString& key = QString());
+
+    /** @brief Shows a part, as if its tab were clicked. */
+    void showTab(int tab);
+
+    /** @brief Scrolls the part shown until @p widget, in it, is in view. */
+    void reveal(QWidget* widget);
 
     /** @brief Shows or hides a part and its tab; a hidden part shown is left for the first one there is. */
     void setTabVisible(int tab, bool visible);
