@@ -4,6 +4,7 @@
 
 #include "src/theme/ThemeColors.h"
 #include "src/theme/WallpaperSurface.h"
+#include "src/ui/Icons.h"
 #include "src/ui/PlainText.h"
 #include "src/utils/AvatarCache.h"
 
@@ -147,20 +148,32 @@ namespace {
                 right = dot.left() - 8;
             }
 
-            QStringList meta;
-            if (c.checksTotal > 0) meta << QStringLiteral("%1/%2").arg(c.checksDone).arg(c.checksTotal);
-            if (!c.due.isEmpty()) meta << c.due;
+            // Only in the room the votes leave it: all of it, else the due date, else the subtasks, shorter and
+            // shorter, else none. A repeating item's due date has the repeat mark before it where there is room.
+            const QString subtasks = c.checksTotal > 0 ? text("label.listSubtasksOf").arg(c.checksDone).arg(c.checksTotal) : QString();
+            const QString subtasksShort = c.checksTotal > 0 ? QStringLiteral("%1/%2").arg(c.checksDone).arg(c.checksTotal) : QString();
+            struct Try { QString words; bool marked; };
+            QVector<Try> tries;
+            const bool repeats = c.repeats && !c.due.isEmpty();
+            if (!subtasks.isEmpty() && !c.due.isEmpty()) tries.append({ subtasks + QStringLiteral(" · ") + c.due, repeats });
+            if (!subtasksShort.isEmpty() && !c.due.isEmpty()) tries.append({ subtasksShort + QStringLiteral(" · ") + c.due, repeats });
+            if (!c.due.isEmpty()) tries.append({ c.due, repeats });
+            if (repeats) tries.append({ c.due, false });
+            if (!subtasks.isEmpty()) tries.append({ subtasks, false });
+            if (!subtasksShort.isEmpty()) tries.append({ subtasksShort, false });
 
-            // Only in the room the votes leave it: all of it, else the due date, else the checklist, else none.
             const int room = right - votesEnd;
-            QStringList tries;
-            if (!meta.isEmpty()) tries << meta.join(QStringLiteral(" · "));
-            if (meta.size() > 1) tries << meta.last() << meta.first();
-
-            for (const QString& m : std::as_const(tries)) {
-                if (sm.horizontalAdvance(m) > room) continue;
+            const int mark = sm.height() - 2;
+            for (const Try& t : std::as_const(tries)) {
+                const int width = sm.horizontalAdvance(t.words) + (t.marked ? mark + 4 : 0);
+                if (width > room) continue;
                 painter->setPen(muted);
-                painter->drawText(QRect(right - room, rowTop, room + 1, kAvatar), Qt::AlignRight | Qt::AlignVCenter, m);
+                painter->drawText(QRect(right - room, rowTop, room + 1, kAvatar), Qt::AlignRight | Qt::AlignVCenter, t.words);
+                if (t.marked) {
+                    const int dueLeft = right - sm.horizontalAdvance(c.due);
+                    const QRect at(dueLeft - mark - 4, rowTop + (kAvatar - mark) / 2, mark, mark);
+                    painter->drawPixmap(at, synapsys::ui::iconPixmap(u"repeat", mark, muted, painter->device()->devicePixelRatioF()));
+                }
                 break;
             }
 

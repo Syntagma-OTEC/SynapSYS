@@ -100,6 +100,18 @@ namespace synapsys::controller {
         /** @brief The open item's comments, made with the first. */
         void openComments();
 
+        /** @brief Asks for the server's templates, to pick one to start this list from. */
+        void requestTemplates();
+
+        /** @brief The built-in templates and the server's, to pick from, as the server sent its own. */
+        void showTemplates(const QJsonObject& answer);
+
+        /** @brief After asking: this list's columns and labels from @p content, and its sample items added. */
+        void applyTemplate(const QJsonObject& content);
+
+        /** @brief Asks for a name, then keeps this list's columns, labels and, if wanted, its items' titles for the server. */
+        void saveTemplate();
+
         /** @return Whether this account may change @p item: its maker, its assignee, or a moderator. */
         bool mayChange(const model::lists::ItemInfo& item) const;
 
@@ -144,6 +156,9 @@ namespace synapsys::controller {
 
         /** @brief The board's view, by list. */
         QHash<QString, int> modes_;
+        /** @brief The templates were asked for, for this list. */
+        bool templatesAsked_ = false;
+
         /** @brief Items this account just assigned to itself: no need to be told. */
         QStringList selfAssigned_;
     };

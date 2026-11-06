@@ -1,6 +1,13 @@
 #include "ListDialogs.h"
+#include "src/ui/PlainText.h"
 
+#include <functional>
+
+#include <QButtonGroup>
 #include <QCheckBox>
+#include <QContextMenuEvent>
+#include <QGridLayout>
+#include <QMenu>
 #include <QComboBox>
 #include <QCoreApplication>
 #include <QDateEdit>
@@ -131,10 +138,18 @@ ListItemDialog::ListItemDialog(const Choices& choices, const Values& start, bool
     dueRow->addWidget(hasDue_);
     dueRow->addWidget(due_, 1);
     form->addRow(text("label.listDue"), dueRow);
+
+    // How it comes back once done: counted from its due date, so only with one.
+    repeat_ = new QComboBox(this);
+    const QStringList repeats = listRepeatNames();
+    for (int i = 0; i < repeats.size(); ++i) repeat_->addItem(repeats[i], i);
+    repeat_->setCurrentIndex(startDue.isValid() ? std::clamp(start.repeat, 0, int(repeats.size()) - 1) : 0);
+    repeat_->setEnabled(startDue.isValid());
+    form->addRow(text("label.listRepeats"), repeat_);
     root->addLayout(form);
 
-    // Its checklist: each entry, done or not.
-    root->addWidget(sectionLabel(text("label.listItemChecklist"), this));
+    // Its subtasks: each, done or not.
+    root->addWidget(sectionLabel(text("label.listItemSubtasks"), this));
     auto* inner = new QWidget(this);
     inner->setObjectName(QStringLiteral("formBuilderInner"));
     rows_ = new QVBoxLayout(inner);
@@ -143,7 +158,7 @@ ListItemDialog::ListItemDialog(const Choices& choices, const Values& start, bool
     rows_->addStretch(1);
     root->addWidget(inner);
 
-    addRow_ = new QPushButton(text("button.listAddEntry"), this);
+    addRow_ = new QPushButton(text("button.listAddSubtask"), this);
     addRow_->setProperty("class", QStringLiteral("link"));
     addRow_->setCursor(Qt::PointingHandCursor);
     // On a line that holds its height: a link's style lets it be squeezed, and a short window scrolls the pop-up instead.
@@ -170,7 +185,11 @@ ListItemDialog::ListItemDialog(const Choices& choices, const Values& start, bool
         checklist_.last()->words->setFocus();
     });
 
-    connect(hasDue_, &QCheckBox::toggled, due_, &QDateEdit::setEnabled);
+    connect(hasDue_, &QCheckBox::toggled, this, [this](bool on) {
+        due_->setEnabled(on);
+        repeat_->setEnabled(on);
+        if (!on) repeat_->setCurrentIndex(0);
+    });
     connect(title_, &QLineEdit::textChanged, this, &ListItemDialog::refresh);
     connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
@@ -239,7 +258,17 @@ ListItemDialog::Values ListItemDialog::values() const {
     v.label = label_->currentData().toString();
     v.assignee = assignee_->currentData().toULongLong();
     v.due = hasDue_->isChecked() ? due_->date().toString(Qt::ISODate) : QString();
+    v.repeat = v.due.isEmpty() ? 0 : repeat_->currentData().toInt();
     return v;
+}
+
+QString listFreshId(const QStringList& taken) {
+    return freshId(taken);
+}
+
+QStringList listRepeatNames() {
+    return { text("label.listRepeatNone"), text("label.listRepeatDaily"), text("label.listRepeatWeekly"),
+             text("label.listRepeatFortnightly"), text("label.listRepeatMonthly"), text("label.listRepeatYearly") };
 }
 
 // --- Columns and labels ---
@@ -285,6 +314,30 @@ ListSettingsDialog::ListSettingsDialog(const lists::SettingsText& current, QWidg
         root->addWidget(holder);
         return b;
     };
+
+    // Starting from a template, or keeping this one as one: each closes this first.
+    {
+        auto* holder = new QWidget(this);
+        holder->setObjectName(QStringLiteral("formBuilderInner"));
+        auto* line = new QHBoxLayout(holder);
+        line->setContentsMargins(0, 0, 0, 0);
+        line->setSpacing(16);
+        for (const auto& [key, wanted] : { std::pair{ "button.listUseTemplate", 0 }, std::pair{ "button.listSaveTemplate", 1 } }) {
+            auto* b = new QPushButton(text(key), holder);
+            b->setProperty("class", QStringLiteral("link"));
+            b->setCursor(Qt::PointingHandCursor);
+            connect(b, &QPushButton::clicked, this, [this, wanted = wanted] {
+                reject();
+                if (wanted == 0) emit templatesRequested();
+                else emit saveTemplateRequested();
+            });
+            line->addWidget(b);
+            b->ensurePolished();
+            holder->setMinimumHeight(std::max(holder->minimumHeight(), b->sizeHint().height()));
+        }
+        line->addStretch(1);
+        root->addWidget(holder);
+    }
 
     section(text("label.listColumns"), text("label.listColumnsNote"), &columnRows_);
     addColumn_ = addButton(text("button.listAddColumn"));
@@ -404,4 +457,141 @@ lists::SettingsText ListSettingsDialog::settings() const {
     for (const Row* r : labels_)
         s.labels.append({ r->id, r->name->text().simplified().left(lists::kMaxNameChars), r->colour->currentData().toInt() });
     return s;
+}
+
+// --- Templates ---
+
+namespace {
+    /**
+     * @class TemplateTile
+     * @brief One template to pick: its name over what it holds; a right click offers to remove one that may be.
+     */
+    class TemplateTile : public QPushButton {
+    public:
+        TemplateTile(const QString& name, const QString& detail, bool deletable, QWidget* parent)
+            : QPushButton(parent), deletable_(deletable) {
+            setObjectName(QStringLiteral("listTemplate"));
+            setCheckable(true);
+            setCursor(Qt::PointingHandCursor);
+            setAccessibleName(name);
+            if (deletable) setToolTip(QCoreApplication::translate("ListDialogs", "tooltip.listTemplateMenu"));
+
+            auto* lines = new QVBoxLayout(this);
+            lines->setContentsMargins(10, 8, 10, 8);
+            lines->setSpacing(2);
+            auto* head = new QLabel(name, this);
+            head->setObjectName(QStringLiteral("listTemplateName"));
+            head->setTextFormat(Qt::PlainText);
+            auto* sub = new QLabel(detail, this);
+            sub->setObjectName(QStringLiteral("listTemplateDetail"));
+            sub->setTextFormat(Qt::PlainText);
+            sub->setWordWrap(true);
+            for (QLabel* l : { head, sub }) l->setAttribute(Qt::WA_TransparentForMouseEvents);
+            lines->addWidget(head);
+            lines->addWidget(sub);
+        }
+
+        std::function<void()> onDelete;
+
+    protected:
+        void contextMenuEvent(QContextMenuEvent* event) override {
+            if (!deletable_ || !onDelete) return;
+            QMenu menu(this);
+            connect(menu.addAction(QCoreApplication::translate("ListDialogs", "menu.listDeleteTemplate")), &QAction::triggered, this, [this] { onDelete(); });
+            menu.exec(event->globalPos());
+        }
+
+    private:
+        bool deletable_;
+    };
+}
+
+ListTemplatesDialog::ListTemplatesDialog(const QVector<Choice>& choices, QWidget* parent) : QDialog(parent), choices_(choices) {
+    setObjectName(QStringLiteral("listTemplatesDialog"));
+    setWindowTitle(text("dialog.listTemplates.title"));
+    setMinimumWidth(560);
+
+    auto* root = new QVBoxLayout(this);
+    root->setSpacing(8);
+    auto* note = new QLabel(text("label.listTemplatesNote"), this);
+    note->setObjectName(QStringLiteral("createChannelWhere"));
+    note->setWordWrap(true);
+    root->addWidget(note);
+
+    // Two to a row, the first picked.
+    auto* grid = new QGridLayout;
+    grid->setSpacing(8);
+    group_ = new QButtonGroup(this);
+    group_->setExclusive(true);
+    for (int i = 0; i < choices_.size(); ++i) {
+        const QJsonObject& c = choices_[i].content;
+        auto count = [](qsizetype n, const char* one, const char* many) { return n == 1 ? text(one) : text(many).arg(n); };
+        QString detail = QStringLiteral("%1 · %2 · %3").arg(count(c["columns"].toArray().size(), "label.listOneColumn", "label.listColumnsN"),
+                                                            count(c["labels"].toArray().size(), "label.listOneLabel", "label.listLabelsN"),
+                                                            count(c["items"].toArray().size(), "label.listOneItem", "label.listItemsN"));
+        if (!choices_[i].by.isEmpty()) detail += QStringLiteral(" · ") + text("label.listTemplateBy").arg(choices_[i].by);
+
+        auto* tile = new TemplateTile(c["name"].toString(), detail, choices_[i].deletable, this);
+        tile->setChecked(i == 0);
+        tile->onDelete = [this, id = choices_[i].id] { emit deleteRequested(id); reject(); };
+        group_->addButton(tile, i);
+        grid->addWidget(tile, i / 2, i % 2);
+    }
+    for (int c = 0; c < 2; ++c) grid->setColumnStretch(c, 1);
+    root->addLayout(grid);
+
+    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Cancel, this);
+    QPushButton* use = buttons->addButton(text("button.listApplyTemplate"), QDialogButtonBox::AcceptRole);
+    use->setDefault(true);
+    use->setEnabled(!choices_.isEmpty());
+    connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+    root->addWidget(buttons);
+}
+
+ListTemplatesDialog::Choice ListTemplatesDialog::chosen() const {
+    return choices_.value(std::max(0, group_->checkedId()));
+}
+
+ListTemplateSaveDialog::ListTemplateSaveDialog(const QString& listName, int items, QWidget* parent) : QDialog(parent) {
+    setObjectName(QStringLiteral("listTemplateSaveDialog"));
+    setWindowTitle(text("dialog.listSaveTemplate.title"));
+    setMinimumWidth(440);
+
+    auto* root = new QVBoxLayout(this);
+    root->setSpacing(8);
+    auto* note = new QLabel(text("label.listSaveTemplateNote"), this);
+    note->setObjectName(QStringLiteral("createChannelWhere"));
+    note->setWordWrap(true);
+    root->addWidget(note);
+
+    root->addWidget(sectionLabel(text("label.listTemplateName"), this));
+    name_ = new QLineEdit(listName.left(lists::kMaxNameChars), this);
+    name_->setMaxLength(lists::kMaxNameChars);
+    root->addWidget(name_);
+
+    items_ = new QCheckBox(text("checkbox.listTemplateItems").arg(std::min(items, lists::kMaxTemplateItems)), this);
+    items_->setChecked(false);
+    items_->setVisible(items > 0);
+    items_->setCursor(Qt::PointingHandCursor);
+    root->addWidget(items_);
+
+    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Cancel, this);
+    QPushButton* save = buttons->addButton(text("button.listKeepTemplate"), QDialogButtonBox::AcceptRole);
+    save->setDefault(true);
+    connect(name_, &QLineEdit::textChanged, this, [this, save] { save->setEnabled(!name().isEmpty()); });
+    save->setEnabled(!name().isEmpty());
+    connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+    root->addWidget(buttons);
+    name_->setFocus();
+    name_->selectAll();
+}
+
+QString ListTemplateSaveDialog::name() const {
+    return name_->text().simplified();
+}
+
+bool ListTemplateSaveDialog::withItems() const {
+    return !items_->isHidden() && items_->isChecked();
 }

@@ -1,10 +1,10 @@
 /**
  * @file ListItemPanel.h
- * @brief An item of a list, open beside the board: its fields, words, checklist and what happened to it.
+ * @brief An item of a list, open beside the board: its fields, words, subtasks and what happened to it.
  * @author SashexSRB
  *
- * Status, assignee, due date and label are changed right here, by whoever may
- * change the item; anyone who may vote votes. The panel only shows and asks:
+ * Status, assignee, due date, repeat and label are changed right here, and
+ * subtasks added, ticked and removed, by whoever may change the item; anyone who may vote votes. The panel only shows and asks:
  * what it is told comes back from the server.
  */
 
@@ -17,6 +17,8 @@
 
 class QComboBox;
 class QLabel;
+class QLineEdit;
+class QProgressBar;
 class QPushButton;
 class QScrollArea;
 class QVBoxLayout;
@@ -42,6 +44,9 @@ public:
         quint64 assignee = 0;
         QString assigneeName;                           ///< Even when they are not among the members.
         QString due;                                    ///< yyyy-MM-dd; empty for none.
+        int repeat = 0;                                 ///< model::lists::Repeat.
+        QString nextColumn;                             ///< Where its next copy starts, named, when it repeats.
+        QString nextDue;                                ///< When that copy is due, as shown.
         int votes = 0;
         bool voted = false;
         int comments = 0;
@@ -64,6 +69,9 @@ signals:
     void labelPicked(const QString& labelId);
     void voteToggled(bool on);
     void checkToggled(int index, bool done);
+    void subtaskAdded(const QString& words);
+    void subtaskRemoved(int index);
+    void repeatPicked(int repeat);
     void commentsRequested();
     void editRequested();
     void deleteRequested();
@@ -78,9 +86,13 @@ private:
     QComboBox*   label_ = nullptr;
     QPushButton* votes_ = nullptr;
     QLabel*      body_ = nullptr;
+    QComboBox*   repeat_ = nullptr;
+    QLabel*      repeatNote_ = nullptr;
     QLabel*      checklistHeading_ = nullptr;
+    QProgressBar* progress_ = nullptr;
     QWidget*     checklist_ = nullptr;
     QVBoxLayout* checklistRows_ = nullptr;
+    QLineEdit*   addSubtask_ = nullptr;
     QWidget*     activity_ = nullptr;
     QScrollArea* activityScroll_ = nullptr;
     QVBoxLayout* activityRows_ = nullptr;

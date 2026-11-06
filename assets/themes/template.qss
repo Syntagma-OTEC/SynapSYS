@@ -2129,6 +2129,7 @@ QToolButton#postLayoutButton:disabled {
 
 /* A docs page's templates and export formats: two lines, picked as a whole. */
 QPushButton#docsTemplate,
+QPushButton#listTemplate,
 QPushButton#docsExportOption {
     background-color: @bg-elevated@;
     border: 1px solid @border@;
@@ -2138,7 +2139,8 @@ QPushButton#docsExportOption {
 }
 
 /* Two lines each: their own height, not a button's one line. */
-QPushButton#docsTemplate {
+QPushButton#docsTemplate,
+QPushButton#listTemplate {
     min-height: 62px;
 }
 
@@ -2147,17 +2149,20 @@ QPushButton#docsExportOption {
 }
 
 QPushButton#docsTemplate:hover,
+QPushButton#listTemplate:hover,
 QPushButton#docsExportOption:hover {
     border-color: @border-hover@;
 }
 
 QPushButton#docsTemplate:checked,
+QPushButton#listTemplate:checked,
 QPushButton#docsExportOption:checked {
     background-color: @hover-surface@;
     border: 2px solid @accent@;
 }
 
 QLabel#docsTemplateTitle,
+QLabel#listTemplateName,
 QLabel#docsExportOptionTitle {
     background: transparent;
     color: @text-bright@;
@@ -2166,11 +2171,39 @@ QLabel#docsExportOptionTitle {
 }
 
 QLabel#docsTemplateDetail,
+QLabel#listTemplateDetail,
 QLabel#docsExportOptionDetail {
     background: transparent;
     color: @text-muted@;
     font-size: @type-meta-size@;
     font-weight: @type-meta-weight@;
+}
+
+/* A list item's subtasks: how far they are, and the way to remove one. */
+QProgressBar#listSubtaskProgress {
+    background-color: @border@;
+    border: none;
+    border-radius: 2px;
+    max-height: 4px;
+}
+
+QProgressBar#listSubtaskProgress::chunk {
+    background-color: @accent@;
+    border-radius: 2px;
+}
+
+QWidget#listSubtaskRow {
+    background: transparent;
+}
+
+QToolButton#listSubtaskRemove {
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+}
+
+QToolButton#listSubtaskRemove:hover {
+    background-color: @hover-surface@;
 }
 
 /* Who may see a page: each role's name, and the way to name another. */

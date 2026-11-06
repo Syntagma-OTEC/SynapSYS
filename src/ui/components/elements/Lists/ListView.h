@@ -59,6 +59,7 @@ public:
         QString dueSort;        ///< yyyy-MM-dd, for sorting.
         int checksDone = 0;
         int checksTotal = 0;
+        bool repeats = false;   ///< It comes back when it is done.
     };
 
     explicit ListView(QWidget* parent = nullptr);

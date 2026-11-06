@@ -1,5 +1,8 @@
 #include "ListItemPanel.h"
 #include "src/ui/PlainText.h"
+#include "src/ui/Icons.h"
+#include "src/ui/components/elements/Lists/ListDialogs.h"
+#include "src/model/Lists.h"
 
 #include "src/theme/ThemeColors.h"
 
@@ -12,10 +15,12 @@
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QLineEdit>
 #include <QLocale>
 #include <QMenu>
 #include <QPainter>
 #include <QPainterPath>
+#include <QProgressBar>
 #include <QPushButton>
 #include <QResizeEvent>
 #include <QScrollArea>
@@ -158,15 +163,29 @@ ListItemPanel::ListItemPanel(QWidget* parent) : SidePanel(parent) {
     body_->setTextInteractionFlags(Qt::TextSelectableByMouse);
     words->addWidget(body_);
 
-    // Its checklist, ticked where it is.
+    // Its subtasks: how far they are, each ticked where it is, and one more written in.
     QVBoxLayout* checklistColumn = addSection(QString(), about);
     checklist_ = checklistColumn->parentWidget();
     checklistColumn->setSpacing(8);
+    auto* heading = new QHBoxLayout;
+    heading->setSpacing(10);
     checklistHeading_ = plainLabel(QString(), "sidePanelHeading", checklist_);
-    checklistColumn->addWidget(checklistHeading_);
+    checklistHeading_->setWordWrap(false);
+    heading->addWidget(checklistHeading_);
+    progress_ = new QProgressBar(checklist_);
+    progress_->setObjectName(QStringLiteral("listSubtaskProgress"));
+    progress_->setTextVisible(false);
+    progress_->setFixedHeight(4);
+    heading->addWidget(progress_, 1, Qt::AlignVCenter);
+    checklistColumn->addLayout(heading);
     checklistRows_ = new QVBoxLayout;
     checklistRows_->setSpacing(6);
     checklistColumn->addLayout(checklistRows_);
+    addSubtask_ = new QLineEdit(checklist_);
+    addSubtask_->setObjectName(QStringLiteral("listAddSubtask"));
+    addSubtask_->setPlaceholderText(text("placeholder.listAddSubtask"));
+    addSubtask_->setMaxLength(synapsys::model::lists::kMaxChecklistChars);
+    checklistColumn->addWidget(addSubtask_);
 
     // What happened to it, and its comments.
     QVBoxLayout* activityColumn = addSection(text("label.listActivity"), about);
@@ -231,11 +250,32 @@ ListItemPanel::ListItemPanel(QWidget* parent) : SidePanel(parent) {
     addField("label.listDue", due_);
     addField("label.listLabel", label_);
     addField("label.listVotes", votes_);
-    addSection(QString(), details)->addLayout(fields);
+
+    // How it comes back: counted from its due date, said in a line under the fields.
+    repeat_ = new QComboBox(fieldsPage);
+    repeat_->setObjectName(QStringLiteral("listFieldCombo"));
+    repeat_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    repeat_->setMinimumContentsLength(6);
+    repeat_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    const QStringList repeats = listRepeatNames();
+    for (int i = 0; i < repeats.size(); ++i) repeat_->addItem(repeats[i], i);
+    addField("label.listRepeats", repeat_);
+
+    QVBoxLayout* detailsColumn = addSection(QString(), details);
+    detailsColumn->addLayout(fields);
+    repeatNote_ = plainLabel(QString(), "sidePanelMuted", fieldsPage);
+    detailsColumn->addWidget(repeatNote_);
 
     connect(status_, &QComboBox::activated, this, [this](int i) { emit columnPicked(status_->itemData(i).toString()); });
     connect(assignee_, &QComboBox::activated, this, [this](int i) { emit assigneePicked(assignee_->itemData(i).toULongLong()); });
     connect(label_, &QComboBox::activated, this, [this](int i) { emit labelPicked(label_->itemData(i).toString()); });
+    connect(repeat_, &QComboBox::activated, this, [this](int i) { emit repeatPicked(repeat_->itemData(i).toInt()); });
+    connect(addSubtask_, &QLineEdit::returnPressed, this, [this] {
+        const QString words = addSubtask_->text().simplified();
+        if (words.isEmpty()) return;
+        addSubtask_->clear();
+        emit subtaskAdded(words);
+    });
     connect(due_, &QPushButton::clicked, this, &ListItemPanel::pickDue);
     connect(votes_, &QPushButton::clicked, this, [this] { emit voteToggled(!data_.voted); });
     connect(comments_, &QPushButton::clicked, this, &ListItemPanel::commentsRequested);
@@ -282,6 +322,15 @@ void ListItemPanel::setData(const Data& data) {
     due_->setText(dueText(data.due));
     due_->setEnabled(data.mayChange);
 
+    {
+        const QSignalBlocker hold(repeat_);
+        repeat_->setCurrentIndex(std::max(0, repeat_->findData(data.repeat)));
+        repeat_->setEnabled(data.mayChange && !data.due.isEmpty());
+        repeat_->setToolTip(data.due.isEmpty() ? text("tooltip.listRepeatNeedsDue") : QString());
+    }
+    repeatNote_->setText(text("label.listRepeatNote").arg(data.nextColumn, data.nextDue));
+    repeatNote_->setVisible(data.repeat != 0 && !data.nextDue.isEmpty());
+
     votes_->setText(data.voted ? text("label.listVotesYou").arg(data.votes) : text("label.listVotesCount").arg(data.votes));
     {
         // In the colour of its words: the accent once this account has voted.
@@ -298,19 +347,45 @@ void ListItemPanel::setData(const Data& data) {
     body_->setText(data.loading ? text("label.listLoading") : data.body);
     body_->setVisible(data.loading || !data.body.isEmpty());
 
-    // Its checklist.
+    // Its subtasks, each with a way to remove it for whoever may change the item.
     clearLater(checklistRows_);
     const int done = int(std::count(data.checks.begin(), data.checks.end(), true));
-    checklistHeading_->setText(text("label.listChecklistCount").arg(done).arg(data.checklist.size()));
+    checklistHeading_->setText(data.checklist.isEmpty() ? text("label.listSubtasks")
+                                                        : text("label.listSubtasksCount").arg(done).arg(data.checklist.size()));
+    progress_->setRange(0, std::max(1, int(data.checklist.size())));
+    progress_->setValue(done);
+    progress_->setVisible(!data.checklist.isEmpty());
     for (int i = 0; i < data.checklist.size(); ++i) {
-        auto* box = new QCheckBox(synapsys::ui::literalMnemonic(data.checklist[i]), checklist_);
+        auto* row = new QWidget(checklist_);
+        row->setObjectName(QStringLiteral("listSubtaskRow"));
+        auto* line = new QHBoxLayout(row);
+        line->setContentsMargins(0, 0, 0, 0);
+        line->setSpacing(6);
+
+        auto* box = new QCheckBox(synapsys::ui::literalMnemonic(data.checklist[i]), row);
         box->setChecked(i < data.checks.size() && data.checks[i]);
         box->setEnabled(data.mayChange);
+        box->setProperty("done", box->isChecked());
         connect(box, &QCheckBox::toggled, this, [this, i](bool on) { emit checkToggled(i, on); });
-        checklistRows_->addWidget(box);
+        line->addWidget(box, 1);
+
+        if (data.mayChange) {
+            auto* remove = new QToolButton(row);
+            remove->setObjectName(QStringLiteral("listSubtaskRemove"));
+            remove->setIcon(synapsys::ui::themedIcon(u"close"));
+            remove->setIconSize(QSize(12, 12));
+            remove->setFixedSize(22, 22);
+            remove->setAutoRaise(true);
+            remove->setCursor(Qt::PointingHandCursor);
+            remove->setToolTip(text("tooltip.listRemoveSubtask"));
+            connect(remove, &QToolButton::clicked, this, [this, i] { emit subtaskRemoved(i); });
+            line->addWidget(remove);
+        }
+        checklistRows_->addWidget(row);
     }
 
-    checklist_->setVisible(!data.checklist.isEmpty());
+    addSubtask_->setVisible(data.mayChange && !data.loading && data.checklist.size() < synapsys::model::lists::kMaxChecklist);
+    checklist_->setVisible(!data.checklist.isEmpty() || addSubtask_->isVisibleTo(checklist_));
 
     // What happened to it.
     clearLater(activityRows_);

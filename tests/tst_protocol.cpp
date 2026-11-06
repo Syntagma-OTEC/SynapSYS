@@ -23,6 +23,7 @@
 #include "src/model/Docs.h"
 #include "src/model/Events.h"
 #include "src/model/Forward.h"
+#include "src/model/Lists.h"
 #include "src/model/Media.h"
 #include "src/model/Scheduling.h"
 #include "src/model/Template.h"
@@ -4270,6 +4271,169 @@ private slots:
         QCOMPARE(f.status, quint8(0));
         owner.send(MAGIC_DOCS_TEMPLATE_DELETE, { {"templateId", templateId} });
         QVERIFY(owner.await(MAGIC_DOCS_TEMPLATE_DELETE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("TEMPLATE_NOT_FOUND"));
+    }
+
+    void listItemsRepeatOnceAndListsStartFromTemplates() {
+        REQUIRE_SERVER();
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+        using namespace synapsys::model;
+
+        ProtocolClient owner, a;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        QVERIFY(login(a, userA_, passA_, &f));
+        for (ProtocolClient* c : { &owner, &a }) { c->collect(400); c->forget(); }
+        QVERIFY(everyoneAlso(owner, CreateListItems));
+        EveryoneBack everyoneBack{ *this, owner };
+
+        QJsonArray ops;
+        ops.append(QJsonObject{ {"type", "create_category"}, {"name", "Chores"}, {"client_id", "temp-rc"} });
+        ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "chores"}, {"client_id", "temp-rl"}, {"category_id", "temp-rc"},
+                                {"channel_type", "list"} });
+        QVERIFY(channelBatch(owner, ops, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        const QJsonObject ids = f.payload.value("mappings").toObject();
+        const QString category = ids.value("temp-rc").toString(), list = ids.value("temp-rl").toString();
+
+        struct Cleanup {
+            ProtocolClient& owner; QString category; QString list; QStringList templates;
+            ~Cleanup() {
+                Frame done;
+                for (const QString& t : templates) {
+                    owner.send(MAGIC_LIST_TEMPLATE_DELETE, { {"channelId", list}, {"templateId", t} });
+                    owner.collect(200);
+                }
+                owner.send(MAGIC_CHANNEL_UPDATE, { {"ops", QJsonArray{ QJsonObject{ {"type", "delete_category"}, {"id", category} } }} });
+                owner.await(MAGIC_CHANNEL_RESPONSE, &done);
+                owner.collect(500);
+            }
+        } cleanup{ owner, category, list, {} };
+
+        Frame tree;
+        QVERIFY(owner.await(MAGIC_CHANNEL_STRUCTURE, &tree));
+        const uint32_t key = keyIn(tree, list);
+        auto seal = [key](const QString& text) { return QString::fromStdString(NCCrypt(key).msgEncrypt(text.toStdString())); };
+        const QString words = seal("{\"body\":\"\",\"checklist\":[\"bins\",\"floor\"]}");
+        for (ProtocolClient* c : { &owner, &a }) { c->collect(500); c->forget(); }
+
+        auto create = [&](const QJsonObject& extra) {
+            QJsonObject request{ {"channelId", list}, {"column", "planned"}, {"title", seal("Clean")}, {"content", words},
+                                 {"checks", QJsonArray{ true, false }} };
+            for (auto it = extra.begin(); it != extra.end(); ++it) request[it.key()] = it.value();
+            a.send(MAGIC_LIST_CREATE, request);
+            Frame r;
+            if (!a.await(MAGIC_LIST_CREATE_RESPONSE, &r)) return QStringLiteral("NO_ANSWER");
+            return r.status == 0 ? r.payload.value("itemId").toString() : QStringLiteral("!") + r.payload.value("error").toString();
+        };
+        auto items = [&] {
+            a.send(MAGIC_LIST_GET, { {"channelId", list} });
+            Frame r;
+            QHash<QString, lists::ItemInfo> out;
+            if (a.await(MAGIC_LIST_GET_RESPONSE, &r))
+                for (const QJsonValue& v : r.payload.value("items").toArray()) {
+                    const auto i = lists::ItemInfo::fromJson(v.toObject());
+                    out.insert(QString::number(i.id), i);
+                }
+            return out;
+        };
+
+        // A repeat counts from a due date: none without one, nothing out of range.
+        QCOMPARE(create({ {"repeat", lists::Weekly} }), QStringLiteral("!DUE_REQUIRED"));
+        QCOMPARE(create({ {"repeat", 9}, {"due", "2026-11-10"} }), QStringLiteral("!INVALID_FORMAT"));
+        const QString weekly = create({ {"repeat", lists::Weekly}, {"due", "2026-11-10"} });
+        QVERIFY2(!weekly.startsWith('!'), qPrintable(weekly));
+        QCOMPARE(items().value(weekly).repeat, int(lists::Weekly));
+
+        // Done: its next copy, in the first column, due again, nothing ticked; the repeat goes with it.
+        a.collect(400); a.forget();
+        a.send(MAGIC_LIST_MOVE, { {"itemId", weekly}, {"column", "done"}, {"index", 0} });
+        QVERIFY(a.await(MAGIC_LIST_MOVE_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+        a.collect(600);
+        auto now = items();
+        QCOMPARE(now.size(), 2);
+        QCOMPARE(now.value(weekly).repeat, 0);
+        lists::ItemInfo next;
+        for (const auto& i : std::as_const(now)) if (QString::number(i.id) != weekly) next = i;
+        QCOMPARE(next.column, QStringLiteral("ideas"));
+        QCOMPARE(next.repeat, int(lists::Weekly));
+        QCOMPARE(next.checks, (QVector<bool>{ false, false }));
+        QCOMPARE(next.due, lists::nextDue("2026-11-10", lists::Weekly, QDateTime::currentDateTimeUtc().date()));
+
+        // Back out and in again: no second copy.
+        for (const char* column : { "progress", "done" }) {
+            a.send(MAGIC_LIST_MOVE, { {"itemId", weekly}, {"column", column}, {"index", 0} });
+            QVERIFY(a.await(MAGIC_LIST_MOVE_RESPONSE, &f));
+        }
+        a.collect(400);
+        QCOMPARE(items().size(), 2);
+
+        // A due date taken away takes the repeat with it.
+        a.send(MAGIC_LIST_EDIT, { {"itemId", QString::number(next.id)}, {"due", ""} });
+        QVERIFY(a.await(MAGIC_LIST_EDIT_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+        QCOMPARE(items().value(QString::number(next.id)).repeat, 0);
+        a.send(MAGIC_LIST_EDIT, { {"itemId", QString::number(next.id)}, {"repeat", lists::Daily} });
+        QVERIFY(a.await(MAGIC_LIST_EDIT_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("DUE_REQUIRED"));
+
+        // Templates: for list managers only, well formed, kept for the server.
+        const QJsonObject chores{ {"name", "Chores"}, {"columns", QJsonArray{ QJsonObject{ {"name", "To do"}, {"colour", 0} },
+                                                                              QJsonObject{ {"name", "Done"}, {"colour", 3} } }},
+                                  {"labels", QJsonArray{}},
+                                  {"items", QJsonArray{ QJsonObject{ {"title", "Bins"}, {"column", 0}, {"label", -1}, {"checklist", QJsonArray()} } }} };
+        a.send(MAGIC_LIST_TEMPLATES, { {"channelId", list} });
+        QVERIFY(a.await(MAGIC_LIST_TEMPLATES_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        a.send(MAGIC_LIST_TEMPLATE_SAVE, { {"channelId", list}, {"template", chores} });
+        QVERIFY(a.await(MAGIC_LIST_TEMPLATE_SAVE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        QJsonObject broken = chores;
+        broken["columns"] = QJsonArray();
+        owner.send(MAGIC_LIST_TEMPLATE_SAVE, { {"channelId", list}, {"template", broken} });
+        QVERIFY(owner.await(MAGIC_LIST_TEMPLATE_SAVE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+        owner.send(MAGIC_LIST_TEMPLATE_SAVE, { {"channelId", list}, {"template", chores} });
+        QVERIFY(owner.await(MAGIC_LIST_TEMPLATE_SAVE_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+        const QString kept = f.payload.value("templateId").toString();
+        cleanup.templates << kept;
+        owner.send(MAGIC_LIST_TEMPLATES, { {"channelId", list} });
+        QVERIFY(owner.await(MAGIC_LIST_TEMPLATES_RESPONSE, &f));
+        bool found = false;
+        for (const QJsonValue& v : f.payload.value("templates").toArray())
+            found = found || (v.toObject().value("id").toString() == kept && v.toObject().value("template").toObject() == *lists::templateFrom(chores));
+        QVERIFY(found);
+
+        // Applied: the columns and samples, all or nothing, and only by a manager who adds items.
+        const QString settings = seal("{\"columns\":[{\"id\":\"ideas\",\"name\":\"To do\",\"colour\":0},{\"id\":\"fin\",\"name\":\"Done\",\"colour\":3}],\"labels\":[]}");
+        const QJsonObject sample{ {"column", "ideas"}, {"title", seal("Bins")}, {"content", seal("{\"body\":\"\",\"checklist\":[]}")}, {"checks", QJsonArray()} };
+        auto apply = [&](ProtocolClient& c, const QJsonArray& samples) {
+            c.send(MAGIC_LIST_TEMPLATE_APPLY, { {"channelId", list}, {"content", settings}, {"columnIds", QJsonArray{ "ideas", "fin" }},
+                                                {"labelIds", QJsonArray()}, {"items", samples} });
+            Frame r;
+            if (!c.await(MAGIC_LIST_TEMPLATE_APPLY_RESPONSE, &r)) return QStringLiteral("NO_ANSWER");
+            return r.status == 0 ? QStringLiteral("ok") : r.payload.value("error").toString();
+        };
+        QCOMPARE(apply(a, QJsonArray{ sample }), QStringLiteral("FORBIDDEN"));
+        QJsonObject stray = sample;
+        stray["column"] = "planned";
+        QCOMPARE(apply(owner, QJsonArray{ stray }), QStringLiteral("COLUMN_NOT_FOUND"));
+        QCOMPARE(items().size(), 2);
+        QCOMPARE(apply(owner, QJsonArray{ sample }), QStringLiteral("ok"));
+        a.collect(600);
+        now = items();
+        QCOMPARE(now.size(), 3);
+        for (const auto& i : std::as_const(now)) QVERIFY2(i.column == "ideas" || i.column == "fin", qPrintable(i.column));
+
+        // Removed by its maker; then gone.
+        owner.send(MAGIC_LIST_TEMPLATE_DELETE, { {"channelId", list}, {"templateId", kept} });
+        QVERIFY(owner.await(MAGIC_LIST_TEMPLATE_DELETE_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+        cleanup.templates.clear();
+        owner.send(MAGIC_LIST_TEMPLATE_DELETE, { {"channelId", list}, {"templateId", kept} });
+        QVERIFY(owner.await(MAGIC_LIST_TEMPLATE_DELETE_RESPONSE, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("TEMPLATE_NOT_FOUND"));
     }
 

@@ -9,10 +9,12 @@
 #include "src/model/Lists.h"
 
 #include <QDialog>
+#include <QJsonObject>
 #include <QPair>
 #include <QStringList>
 #include <QVector>
 
+class QButtonGroup;
 class QCheckBox;
 class QComboBox;
 class QDateEdit;
@@ -44,6 +46,7 @@ public:
         QString label;
         quint64 assignee = 0;
         QString due;                                  ///< yyyy-MM-dd; empty for none.
+        int repeat = 0;                               ///< model::lists::Repeat; only with a due date.
     };
 
     /** @param editing Whether an item is being changed; its column is the board's to change, not this. */
@@ -73,8 +76,15 @@ private:
     QComboBox*      assignee_ = nullptr;
     QCheckBox*      hasDue_ = nullptr;
     QDateEdit*      due_ = nullptr;
+    QComboBox*      repeat_ = nullptr;
     QPushButton*    save_ = nullptr;
 };
+
+/** @return How an item may repeat, in words, in model::lists::Repeat's order: "Does not repeat", "Every day", ... */
+QStringList listRepeatNames();
+
+/** @return A new column or label id, none of @p taken: eight lower-case letters and digits. */
+QString listFreshId(const QStringList& taken);
 
 /**
  * @class ListSettingsDialog
@@ -88,6 +98,11 @@ public:
 
     /** @return The columns and labels as written; new ones with new ids. */
     synapsys::model::lists::SettingsText settings() const;
+
+signals:
+    /** @brief Asked to start from a template, or to keep this list as one; the dialog has closed. */
+    void templatesRequested();
+    void saveTemplateRequested();
 
 private:
     struct Row {
@@ -108,4 +123,51 @@ private:
     QPushButton*  addColumn_ = nullptr;
     QPushButton*  addLabel_ = nullptr;
     QPushButton*  save_ = nullptr;
+};
+
+/**
+ * @class ListTemplatesDialog
+ * @brief The templates a list may start from: the built-in ones, then the server's own.
+ */
+class ListTemplatesDialog : public QDialog {
+    Q_OBJECT
+public:
+    /** @brief One template to pick: its content as model::lists::templateFrom() checks it. */
+    struct Choice {
+        QString id;            ///< A kept template's id; empty for a built-in one.
+        QJsonObject content;
+        QString by;            ///< Who kept it, named; empty for a built-in one.
+        bool deletable = false;
+    };
+
+    explicit ListTemplatesDialog(const QVector<Choice>& choices, QWidget* parent = nullptr);
+
+    /** @return The template picked. */
+    Choice chosen() const;
+
+signals:
+    /** @brief A kept template is to be removed. */
+    void deleteRequested(const QString& id);
+
+private:
+    QVector<Choice> choices_;
+    QButtonGroup* group_ = nullptr;
+};
+
+/**
+ * @class ListTemplateSaveDialog
+ * @brief Keeps a list's columns and labels, and its items' titles if asked, as a template for the whole server.
+ */
+class ListTemplateSaveDialog : public QDialog {
+    Q_OBJECT
+public:
+    /** @param items How many items the list has, of which at most model::lists::kMaxTemplateItems go with it. */
+    ListTemplateSaveDialog(const QString& listName, int items, QWidget* parent = nullptr);
+
+    QString name() const;
+    bool withItems() const;
+
+private:
+    QLineEdit* name_ = nullptr;
+    QCheckBox* items_ = nullptr;
 };

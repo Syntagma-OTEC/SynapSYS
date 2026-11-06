@@ -2538,6 +2538,10 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
             <source>messageBox.suggestionSettled.error</source>
             <translation>Über diesen Vorschlag hat schon jemand entschieden.</translation>
         </message>
+        <message>
+            <source>messageBox.dueRequired.error</source>
+            <translation>Ein wiederkehrender Eintrag braucht ein Fälligkeitsdatum.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -6202,6 +6206,18 @@ In deiner E-Mail-App öffnen?</translation>
             <source>audit.message.page_comment_delete</source>
             <translation>%1 hat einen fremden Kommentar auf einer Seite in %2 gelöscht</translation>
         </message>
+        <message>
+            <source>audit.channel.list_template_apply</source>
+            <translation>%1 hat %2 aus einer Vorlage eingerichtet</translation>
+        </message>
+        <message>
+            <source>audit.channel.list_template_save</source>
+            <translation>%1 hat eine Listenvorlage aus %2 gespeichert</translation>
+        </message>
+        <message>
+            <source>audit.channel.list_template_delete</source>
+            <translation>%1 hat eine Listenvorlage in %2 gelöscht</translation>
+        </message>
     </context>
     <context>
         <name>OwnerWelcomePage</name>
@@ -8823,6 +8839,10 @@ Was entschieden wird, und warum jetzt.
             <source>label.listChecklist</source>
             <translation>Checkliste</translation>
         </message>
+        <message>
+            <source>label.listSubtasksOf</source>
+            <translation>%1 von %2 Teilaufgaben</translation>
+        </message>
     </context>
     <context>
         <name>ListItemPanel</name>
@@ -8913,6 +8933,34 @@ Was entschieden wird, und warum jetzt.
         <message>
             <source>tab.listItemDetails</source>
             <translation>Details</translation>
+        </message>
+        <message>
+            <source>placeholder.listAddSubtask</source>
+            <translation>Teilaufgabe hinzufügen</translation>
+        </message>
+        <message>
+            <source>label.listRepeats</source>
+            <translation>Wiederholen</translation>
+        </message>
+        <message>
+            <source>tooltip.listRepeatNeedsDue</source>
+            <translation>Zuerst ein Fälligkeitsdatum setzen</translation>
+        </message>
+        <message>
+            <source>label.listRepeatNote</source>
+            <translation>Wenn er erledigt ist, erscheint der nächste in %1, fällig am %2.</translation>
+        </message>
+        <message>
+            <source>label.listSubtasks</source>
+            <translation>Teilaufgaben</translation>
+        </message>
+        <message>
+            <source>label.listSubtasksCount</source>
+            <translation>Teilaufgaben · %1 von %2</translation>
+        </message>
+        <message>
+            <source>tooltip.listRemoveSubtask</source>
+            <translation>Teilaufgabe entfernen</translation>
         </message>
     </context>
     <context>
@@ -9077,6 +9125,118 @@ Was entschieden wird, und warum jetzt.
             <source>label.colourOrange</source>
             <translation>Orange</translation>
         </message>
+        <message>
+            <source>label.listRepeats</source>
+            <translation>Wiederholen</translation>
+        </message>
+        <message>
+            <source>label.listRepeatNone</source>
+            <translation>Keine Wiederholung</translation>
+        </message>
+        <message>
+            <source>label.listRepeatDaily</source>
+            <translation>Jeden Tag</translation>
+        </message>
+        <message>
+            <source>label.listRepeatWeekly</source>
+            <translation>Jede Woche</translation>
+        </message>
+        <message>
+            <source>label.listRepeatFortnightly</source>
+            <translation>Alle 2 Wochen</translation>
+        </message>
+        <message>
+            <source>label.listRepeatMonthly</source>
+            <translation>Jeden Monat</translation>
+        </message>
+        <message>
+            <source>label.listRepeatYearly</source>
+            <translation>Jedes Jahr</translation>
+        </message>
+        <message>
+            <source>label.listItemSubtasks</source>
+            <translation>Teilaufgaben</translation>
+        </message>
+        <message>
+            <source>button.listAddSubtask</source>
+            <translation>Teilaufgabe hinzufügen</translation>
+        </message>
+        <message>
+            <source>button.listUseTemplate</source>
+            <translation>Mit einer Vorlage beginnen…</translation>
+        </message>
+        <message>
+            <source>button.listSaveTemplate</source>
+            <translation>Als Vorlage speichern…</translation>
+        </message>
+        <message>
+            <source>tooltip.listTemplateMenu</source>
+            <translation>Rechtsklick, um diese Vorlage zu löschen</translation>
+        </message>
+        <message>
+            <source>menu.listDeleteTemplate</source>
+            <translation>Vorlage löschen</translation>
+        </message>
+        <message>
+            <source>dialog.listTemplates.title</source>
+            <translation>Mit einer Vorlage beginnen</translation>
+        </message>
+        <message>
+            <source>label.listTemplatesNote</source>
+            <translation>Spalten werden der Reihe nach ersetzt, Einträge bleiben also in der Spalte an derselben Stelle. Labels werden ersetzt, Einträge verlieren ihre. Beispieleinträge kommen hinzu.</translation>
+        </message>
+        <message>
+            <source>label.listTemplateBy</source>
+            <translation>von %1</translation>
+        </message>
+        <message>
+            <source>button.listApplyTemplate</source>
+            <translation>Vorlage verwenden</translation>
+        </message>
+        <message>
+            <source>dialog.listSaveTemplate.title</source>
+            <translation>Als Vorlage speichern</translation>
+        </message>
+        <message>
+            <source>label.listSaveTemplateNote</source>
+            <translation>Für den ganzen Server gespeichert: Wer eine Liste verwaltet, kann damit beginnen.</translation>
+        </message>
+        <message>
+            <source>label.listTemplateName</source>
+            <translation>Name</translation>
+        </message>
+        <message>
+            <source>checkbox.listTemplateItems</source>
+            <translation>Titel der Einträge als Beispiele mitnehmen (%1)</translation>
+        </message>
+        <message>
+            <source>button.listKeepTemplate</source>
+            <translation>Vorlage speichern</translation>
+        </message>
+        <message>
+            <source>label.listOneColumn</source>
+            <translation>1 Spalte</translation>
+        </message>
+        <message>
+            <source>label.listColumnsN</source>
+            <translation>%1 Spalten</translation>
+        </message>
+        <message>
+            <source>label.listOneLabel</source>
+            <translation>1 Label</translation>
+        </message>
+        <message>
+            <source>label.listLabelsN</source>
+            <translation>%1 Labels</translation>
+        </message>
+        <message>
+            <source>label.listOneItem</source>
+            <translation>1 Eintrag</translation>
+        </message>
+        <message>
+            <source>label.listItemsN</source>
+            <translation>%1 Einträge</translation>
+        </message>
     </context>
     <context>
         <name>ListController</name>
@@ -9231,6 +9391,42 @@ Was entschieden wird, und warum jetzt.
         <message>
             <source>button.panelEdit</source>
             <translation>Bearbeiten</translation>
+        </message>
+        <message>
+            <source>label.listActRepeatOff</source>
+            <translation>%1 hat die Wiederholung beendet</translation>
+        </message>
+        <message>
+            <source>label.listActRepeat</source>
+            <translation>%1 hat Wiederholen gesetzt: %2</translation>
+        </message>
+        <message>
+            <source>label.listActRepeated</source>
+            <translation>%1 hat ihn erledigt; der nächste ist am %2 fällig</translation>
+        </message>
+        <message>
+            <source>messageBox.listTemplateSaved.title</source>
+            <translation>Vorlage gespeichert</translation>
+        </message>
+        <message>
+            <source>messageBox.listTemplateSaved.body</source>
+            <translation>Wer auf diesem Server eine Liste verwaltet, kann jetzt damit beginnen.</translation>
+        </message>
+        <message>
+            <source>label.listTemplateLimit</source>
+            <translation>Dieser Server behält %1 Listenvorlagen. Lösche zuerst eine.</translation>
+        </message>
+        <message>
+            <source>label.listApplyTitle</source>
+            <translation>„%1“ verwenden?</translation>
+        </message>
+        <message>
+            <source>label.listApplyBody</source>
+            <translation>Spalten und Labels dieser Liste werden ersetzt. Einträge bleiben in der Spalte an derselben Stelle; die aus wegfallenden Spalten kommen in die erste. Beispieleinträge kommen hinzu: %1.</translation>
+        </message>
+        <message>
+            <source>label.listApplyBodyNoItems</source>
+            <translation>Spalten und Labels dieser Liste werden ersetzt. Einträge bleiben in der Spalte an derselben Stelle; die aus wegfallenden Spalten kommen in die erste.</translation>
         </message>
     </context>
     <context>
@@ -19589,6 +19785,205 @@ Erreicht unter %2</translation>
         <message>
             <source>menu.docsDeleteThread</source>
             <translation>Kommentar löschen</translation>
+        </message>
+    </context>
+    <context>
+        <name>ListTemplates</name>
+        <message>
+            <source>roadmap.name</source>
+            <translation>Roadmap</translation>
+        </message>
+        <message>
+            <source>roadmap.ideas</source>
+            <translation>Ideen</translation>
+        </message>
+        <message>
+            <source>roadmap.planned</source>
+            <translation>Geplant</translation>
+        </message>
+        <message>
+            <source>roadmap.progress</source>
+            <translation>In Arbeit</translation>
+        </message>
+        <message>
+            <source>roadmap.done</source>
+            <translation>Erledigt</translation>
+        </message>
+        <message>
+            <source>roadmap.feature</source>
+            <translation>Funktion</translation>
+        </message>
+        <message>
+            <source>roadmap.fix</source>
+            <translation>Fehlerbehebung</translation>
+        </message>
+        <message>
+            <source>roadmap.design</source>
+            <translation>Design</translation>
+        </message>
+        <message>
+            <source>roadmap.sample1</source>
+            <translation>Die erste Idee aufschreiben</translation>
+        </message>
+        <message>
+            <source>roadmap.sample2</source>
+            <translation>Die nächste Version planen</translation>
+        </message>
+        <message>
+            <source>roadmap.sample2a</source>
+            <translation>Auswählen, was hineinkommt</translation>
+        </message>
+        <message>
+            <source>roadmap.sample2b</source>
+            <translation>Ein Datum festlegen</translation>
+        </message>
+        <message>
+            <source>bugs.name</source>
+            <translation>Fehlerliste</translation>
+        </message>
+        <message>
+            <source>bugs.new</source>
+            <translation>Neu</translation>
+        </message>
+        <message>
+            <source>bugs.confirmed</source>
+            <translation>Bestätigt</translation>
+        </message>
+        <message>
+            <source>bugs.fixing</source>
+            <translation>In Behebung</translation>
+        </message>
+        <message>
+            <source>bugs.fixed</source>
+            <translation>Behoben</translation>
+        </message>
+        <message>
+            <source>bugs.wontfix</source>
+            <translation>Wird nicht behoben</translation>
+        </message>
+        <message>
+            <source>bugs.crash</source>
+            <translation>Absturz</translation>
+        </message>
+        <message>
+            <source>bugs.visual</source>
+            <translation>Sieht falsch aus</translation>
+        </message>
+        <message>
+            <source>bugs.slow</source>
+            <translation>Langsam</translation>
+        </message>
+        <message>
+            <source>bugs.sample1</source>
+            <translation>Hier einen Fehler melden</translation>
+        </message>
+        <message>
+            <source>bugs.sample1a</source>
+            <translation>Was passiert ist</translation>
+        </message>
+        <message>
+            <source>bugs.sample1b</source>
+            <translation>Was du erwartet hast</translation>
+        </message>
+        <message>
+            <source>bugs.sample1c</source>
+            <translation>Wie man ihn wieder auslöst</translation>
+        </message>
+        <message>
+            <source>chores.name</source>
+            <translation>Wöchentliche Aufgaben</translation>
+        </message>
+        <message>
+            <source>chores.todo</source>
+            <translation>Zu tun</translation>
+        </message>
+        <message>
+            <source>chores.doing</source>
+            <translation>Dabei</translation>
+        </message>
+        <message>
+            <source>chores.done</source>
+            <translation>Erledigt</translation>
+        </message>
+        <message>
+            <source>chores.kitchen</source>
+            <translation>Küche</translation>
+        </message>
+        <message>
+            <source>chores.shopping</source>
+            <translation>Einkaufen</translation>
+        </message>
+        <message>
+            <source>chores.cleaning</source>
+            <translation>Putzen</translation>
+        </message>
+        <message>
+            <source>chores.sample1</source>
+            <translation>Wohnzimmer saugen</translation>
+        </message>
+        <message>
+            <source>chores.sample2</source>
+            <translation>Lebensmittel einkaufen</translation>
+        </message>
+        <message>
+            <source>chores.sample2a</source>
+            <translation>Milch</translation>
+        </message>
+        <message>
+            <source>chores.sample2b</source>
+            <translation>Brot</translation>
+        </message>
+        <message>
+            <source>hiring.name</source>
+            <translation>Einstellungen</translation>
+        </message>
+        <message>
+            <source>hiring.applied</source>
+            <translation>Beworben</translation>
+        </message>
+        <message>
+            <source>hiring.interview</source>
+            <translation>Gespräch</translation>
+        </message>
+        <message>
+            <source>hiring.offer</source>
+            <translation>Angebot</translation>
+        </message>
+        <message>
+            <source>hiring.hired</source>
+            <translation>Eingestellt</translation>
+        </message>
+        <message>
+            <source>hiring.no</source>
+            <translation>Diesmal nicht</translation>
+        </message>
+        <message>
+            <source>hiring.engineering</source>
+            <translation>Entwicklung</translation>
+        </message>
+        <message>
+            <source>hiring.design</source>
+            <translation>Design</translation>
+        </message>
+        <message>
+            <source>hiring.community</source>
+            <translation>Community</translation>
+        </message>
+        <message>
+            <source>hiring.sample1</source>
+            <translation>Eine Bewerbung</translation>
+        </message>
+        <message>
+            <source>hiring.sample1a</source>
+            <translation>Bewerbung lesen</translation>
+        </message>
+        <message>
+            <source>hiring.sample1b</source>
+            <translation>Erstes Gespräch</translation>
+        </message>
+        <message>
+            <source>hiring.sample1c</source>
+            <translation>Das Team fragen</translation>
         </message>
     </context>
 </TS>

@@ -21,6 +21,7 @@
 #include "src/ui/pages/Overlay.h"
 #include "src/ui/pages/OverlayMessages.h"
 #include "src/ui/prompts/IUserPrompts.h"
+#include "src/utils/ListTemplates.h"
 #include "src/utils/NCCrypt.h"
 #include "src/utils/TextSanitize.h"
 
@@ -160,6 +161,39 @@ void ListController::connectSignals() {
         send(MAGIC_LIST_CHECK, QJsonObject{ {"itemId", open_}, {"index", index}, {"done", done} });
     });
 
+    // Subtasks added or removed where they are: the item's words sealed again with them, the ticks to match.
+    auto saveSubtasks = [this](const QStringList& subtasks, const QVector<bool>& checks) {
+        const auto it = items_.constFind(open_);
+        if (it == items_.constEnd() || !openLoaded_ || !mayChange(it->info)) return;
+
+        lists::ItemText words = openText_;
+        words.checklist = subtasks;
+        QJsonArray ticks;
+        for (bool c : checks) ticks.append(c);
+        send(MAGIC_LIST_EDIT, QJsonObject{ {"itemId", open_}, {"checks", ticks},
+                                           {"content", seal(QString::fromUtf8(QJsonDocument(words.toJson()).toJson(QJsonDocument::Compact)))} });
+    };
+    connect(panel_, &ListItemPanel::subtaskAdded, this, [this, saveSubtasks](const QString& words) {
+        const auto it = items_.constFind(open_);
+        if (it == items_.constEnd() || openText_.checklist.size() >= lists::kMaxChecklist) return;
+        QVector<bool> checks = it->info.checks;
+        checks.resize(openText_.checklist.size());
+        saveSubtasks(openText_.checklist + QStringList{ words.left(lists::kMaxChecklistChars) }, checks << false);
+    });
+    connect(panel_, &ListItemPanel::subtaskRemoved, this, [this, saveSubtasks](int index) {
+        const auto it = items_.constFind(open_);
+        if (it == items_.constEnd() || index < 0 || index >= openText_.checklist.size()) return;
+        QStringList subtasks = openText_.checklist;
+        QVector<bool> checks = it->info.checks;
+        checks.resize(subtasks.size());
+        subtasks.removeAt(index);
+        checks.removeAt(index);
+        saveSubtasks(subtasks, checks);
+    });
+    connect(panel_, &ListItemPanel::repeatPicked, this, [this](int repeat) {
+        send(MAGIC_LIST_EDIT, QJsonObject{ {"itemId", open_}, {"repeat", repeat} });
+    });
+
     connect(panel_, &ListItemPanel::commentsRequested, this, &ListController::openComments);
     connect(panel_, &ListItemPanel::editRequested, this, &ListController::editItem);
     connect(panel_, &ListItemPanel::deleteRequested, this, [this] {
@@ -296,6 +330,25 @@ void ListController::handleFrame(quint32 magic, const QJsonObject& obj) {
                 break;
             }
             [[fallthrough]];
+
+        case MAGIC_LIST_TEMPLATES_RESPONSE:
+            if (!templatesAsked_ || obj["channelId"].toString() != channel_) break;
+            templatesAsked_ = false;
+            if (ok) showTemplates(obj);
+            else prompts_->warn(text("messageBox.listFailed.title"), error);
+            break;
+
+        case MAGIC_LIST_TEMPLATE_SAVE_RESPONSE:
+            if (ok) prompts_->info(text("messageBox.listTemplateSaved.title"), text("messageBox.listTemplateSaved.body"));
+            else prompts_->warn(text("messageBox.listFailed.title"), obj["error"].toString() == QLatin1String("TEMPLATE_LIMIT")
+                                ? text("label.listTemplateLimit").arg(lists::kMaxTemplates) : error);
+            break;
+
+        case MAGIC_LIST_TEMPLATE_DELETE_RESPONSE:
+        case MAGIC_LIST_TEMPLATE_APPLY_RESPONSE:
+            // What changed reaches everyone as MAGIC_LIST_UPDATE; only a refusal is said here.
+            if (!ok) prompts_->warn(text("messageBox.listFailed.title"), error);
+            break;
 
         case MAGIC_LIST_EDIT_RESPONSE:
         case MAGIC_LIST_MOVE_RESPONSE:
@@ -484,6 +537,7 @@ void ListController::refreshView() {
         c.dueSort = i.due;
         c.checksDone = i.done();
         c.checksTotal = int(i.checks.size());
+        c.repeats = i.repeat != lists::NoRepeat && !i.due.isEmpty();
         cards.append(c);
     }
 
@@ -547,6 +601,14 @@ void ListController::refreshPanel() {
         d.assignee = info.assignee;
         d.assigneeName = nameOf(info.assignee);
         d.due = info.due;
+        d.repeat = info.repeat;
+        if (info.repeat != lists::NoRepeat && !columns().isEmpty()) {
+            // Where and when it comes back, as the server will count it.
+            const QDate next = QDate::fromString(lists::nextDue(info.due, info.repeat, QDateTime::currentDateTimeUtc().date()), Qt::ISODate);
+            d.nextColumn = columns().first().name;
+            if (next.isValid())
+                d.nextDue = QLocale().toString(next, next.year() == QDate::currentDate().year() ? QStringLiteral("d MMM") : QStringLiteral("d MMM yyyy"));
+        }
         d.votes = info.votes;
         d.voted = info.voted;
         d.comments = info.comments;
@@ -574,6 +636,9 @@ void ListController::refreshPanel() {
             else if (a.kind == QLatin1String("label"))     line = text("label.listActLabel").arg(who);
             else if (a.kind == QLatin1String("checked"))   line = text("label.listActChecked").arg(who);
             else if (a.kind == QLatin1String("unchecked")) line = text("label.listActUnchecked").arg(who);
+            else if (a.kind == QLatin1String("repeat"))    line = a.to == QLatin1String("0") ? text("label.listActRepeatOff").arg(who)
+                                                                 : text("label.listActRepeat").arg(who, listRepeatNames().value(a.to.toInt()));
+            else if (a.kind == QLatin1String("repeated"))  line = text("label.listActRepeated").arg(who, a.to);
             else                                           line = text("label.listActEdited").arg(who);
             d.activity << (when.isEmpty() ? line : line + QStringLiteral(" · ") + when);
         }
@@ -657,6 +722,7 @@ void ListController::newItem(const QString& columnId) {
             if (v.assignee == static_cast<quint64>(session_->user().userId())) selfAssigned_ << QString();
         }
         if (!v.due.isEmpty()) request["due"] = v.due;
+        if (v.repeat != lists::NoRepeat) request["repeat"] = v.repeat;
         send(MAGIC_LIST_CREATE, request);
     });
     synapsys::ui::Overlay::open(dialog, page_->window());
@@ -679,6 +745,7 @@ void ListController::editItem() {
     start.label = it->info.label;
     start.assignee = it->info.assignee;
     start.due = it->info.due;
+    start.repeat = it->info.repeat;
 
     auto* dialog = new ListItemDialog(choices, start, true);
     const QString id = open_;
@@ -702,6 +769,7 @@ void ListController::editItem() {
             if (v.assignee == static_cast<quint64>(session_->user().userId())) selfAssigned_ << id;
         }
         if (v.due != start.due) request["due"] = v.due;
+        if (v.repeat != start.repeat) request["repeat"] = v.repeat;
         send(MAGIC_LIST_EDIT, request);
     });
     synapsys::ui::Overlay::open(dialog, page_->window());
@@ -716,6 +784,8 @@ void ListController::editSettings() {
 
     auto* dialog = new ListSettingsDialog(current);
     const QString channel = channel_;
+    connect(dialog, &ListSettingsDialog::templatesRequested, this, [this, channel] { if (channel == channel_) requestTemplates(); });
+    connect(dialog, &ListSettingsDialog::saveTemplateRequested, this, [this, channel] { if (channel == channel_) saveTemplate(); });
     connect(dialog, &QDialog::accepted, this, [this, dialog, channel] {
         if (channel != channel_) return;
         const lists::SettingsText next = dialog->settings();
@@ -732,6 +802,140 @@ void ListController::editSettings() {
         send(MAGIC_LIST_SETTINGS_SAVE, QJsonObject{ {"channelId", channel}, {"content", sealed},
                                                      {"columnIds", QJsonArray::fromStringList(columnIds)},
                                                      {"labelIds", QJsonArray::fromStringList(labelIds)} });
+    });
+    synapsys::ui::Overlay::open(dialog, page_->window());
+}
+
+void ListController::requestTemplates() {
+    if (!page_ || !listOpen() || !session_->canIn(session_->currentChannelId(), model::ManageChannels)) return;
+    templatesAsked_ = true;
+    send(MAGIC_LIST_TEMPLATES, QJsonObject{ {"channelId", channel_} });
+}
+
+void ListController::showTemplates(const QJsonObject& answer) {
+    // The built-in ones, then the server's, oldest first; each as it would be kept.
+    const quint64 me = static_cast<quint64>(session_->user().userId());
+    const bool serverWide = session_->can(model::ManageChannels);
+    QVector<ListTemplatesDialog::Choice> choices;
+    for (const QJsonObject& t : utils::builtInListTemplates())
+        if (const auto content = lists::templateFrom(t)) choices.append({ QString(), *content, QString(), false });
+    for (const QJsonValue& v : answer["templates"].toArray()) {
+        if (choices.size() >= 4 + lists::kMaxTemplates) break;
+        const QJsonObject t = v.toObject();
+        const auto content = lists::templateFrom(t["template"].toObject());
+        const quint64 by = t["createdBy"].toString().toULongLong();
+        if (!content || t["id"].toString().isEmpty()) continue;
+        choices.append({ t["id"].toString(), *content, nameOf(by), by == me || serverWide });
+    }
+
+    auto* dialog = new ListTemplatesDialog(choices);
+    const QString channel = channel_;
+    connect(dialog, &ListTemplatesDialog::deleteRequested, this, [this, channel](const QString& id) {
+        send(MAGIC_LIST_TEMPLATE_DELETE, QJsonObject{ {"channelId", channel}, {"templateId", id} });
+    });
+    connect(dialog, &QDialog::accepted, this, [this, dialog, channel] {
+        if (channel != channel_) return;
+        const QJsonObject content = dialog->chosen().content;
+
+        // What it changes, said first: the columns go by place, so what is in them stays where it is.
+        const int samples = int(content["items"].toArray().size());
+        synapsys::ui::askToConfirm(page_->window(), text("label.listApplyTitle").arg(content["name"].toString()),
+                                   samples > 0 ? text("label.listApplyBody").arg(samples == 1
+                                                     ? QCoreApplication::translate("ListDialogs", "label.listOneItem")
+                                                     : QCoreApplication::translate("ListDialogs", "label.listItemsN").arg(samples))
+                                               : text("label.listApplyBodyNoItems"),
+                                   [this, content, channel] { if (channel == channel_) applyTemplate(content); });
+    });
+    synapsys::ui::Overlay::open(dialog, page_->window());
+}
+
+void ListController::applyTemplate(const QJsonObject& content) {
+    const quint64 channel = session_->currentChannelId();
+    if (!listOpen() || !session_->canIn(channel, model::ManageChannels)) return;
+
+    // Each column takes the id of the one in its place, so items stay put; labels are new.
+    lists::SettingsText next;
+    QStringList taken = columnIds_;
+    const QJsonArray columns = content["columns"].toArray();
+    for (int i = 0; i < columns.size(); ++i) {
+        const QString id = i < columnIds_.size() ? columnIds_[i] : listFreshId(taken);
+        taken << id;
+        next.columns.append({ id, columns[i].toObject()["name"].toString(), columns[i].toObject()["colour"].toInt() });
+    }
+    for (const auto& l : settings_.labels) taken << l.id;
+    for (const QJsonValue& v : content["labels"].toArray()) {
+        const QString id = listFreshId(taken);
+        taken << id;
+        next.labels.append({ id, v.toObject()["name"].toString(), v.toObject()["colour"].toInt() });
+    }
+
+    QStringList columnIds, labelIds;
+    for (const auto& c : next.columns) columnIds << c.id;
+    for (const auto& l : next.labels) labelIds << l.id;
+
+    // The samples, sealed like any item, nothing ticked.
+    QJsonArray items;
+    const bool mayAdd = session_->canIn(channel, model::CreateListItems);
+    for (const QJsonValue& v : content["items"].toArray()) {
+        if (!mayAdd) break;
+        const QJsonObject s = v.toObject();
+        lists::ItemText words;
+        for (const QJsonValue& c : s["checklist"].toArray()) words.checklist << c.toString();
+        QJsonArray checks;
+        for (int i = 0; i < words.checklist.size(); ++i) checks.append(false);
+
+        QJsonObject item{ {"column", columnIds.value(s["column"].toInt())}, {"title", seal(s["title"].toString())},
+                          {"content", seal(QString::fromUtf8(QJsonDocument(words.toJson()).toJson(QJsonDocument::Compact)))},
+                          {"checks", checks} };
+        if (s["label"].toInt(-1) >= 0) item["label"] = labelIds.value(s["label"].toInt());
+        items.append(item);
+    }
+
+    const QString sealed = seal(QString::fromUtf8(QJsonDocument(next.toJson()).toJson(QJsonDocument::Compact)));
+    if (sealed.isEmpty() || sealed.size() > lists::kMaxSealedSettingsChars) return;
+    send(MAGIC_LIST_TEMPLATE_APPLY, QJsonObject{ {"channelId", channel_}, {"content", sealed},
+                                                 {"columnIds", QJsonArray::fromStringList(columnIds)},
+                                                 {"labelIds", QJsonArray::fromStringList(labelIds)}, {"items", items} });
+}
+
+void ListController::saveTemplate() {
+    const quint64 channel = session_->currentChannelId();
+    if (!page_ || !listOpen() || !session_->canIn(channel, model::ManageChannels)) return;
+
+    auto* dialog = new ListTemplateSaveDialog(uiController_->getMessageModel()->nameForChannelId(channel), int(items_.size()));
+    const QString channelId = channel_;
+    connect(dialog, &QDialog::accepted, this, [this, dialog, channelId] {
+        if (channelId != channel_) return;
+
+        // Its columns and labels as they read now; its items' titles, by place, in board order.
+        const auto cols = columns();
+        QJsonArray columnsOut, labelsOut, itemsOut;
+        for (const auto& c : cols) columnsOut.append(QJsonObject{ {"name", c.name}, {"colour", c.colour} });
+        for (const auto& l : settings_.labels) labelsOut.append(QJsonObject{ {"name", l.name}, {"colour", l.colour} });
+
+        if (dialog->withItems()) {
+            QVector<const Item*> ordered;
+            for (const Item& i : std::as_const(items_)) ordered.append(&i);
+            const QStringList ids = [&cols] { QStringList out; for (const auto& c : cols) out << c.id; return out; }();
+            std::sort(ordered.begin(), ordered.end(), [&ids](const Item* a, const Item* b) {
+                const int ca = int(ids.indexOf(a->info.column)), cb = int(ids.indexOf(b->info.column));
+                return ca != cb ? ca < cb : a->info.position < b->info.position;
+            });
+            for (const Item* i : std::as_const(ordered)) {
+                if (itemsOut.size() >= lists::kMaxTemplateItems) break;
+                const QString title = i->title.simplified().left(lists::kMaxTitleChars);
+                int label = -1;
+                for (int l = 0; l < settings_.labels.size(); ++l) if (settings_.labels[l].id == i->info.label) label = l;
+                if (title.isEmpty()) continue;
+                itemsOut.append(QJsonObject{ {"title", title}, {"column", std::max(0, int(ids.indexOf(i->info.column)))},
+                                             {"label", label}, {"checklist", QJsonArray()} });
+            }
+        }
+
+        const auto content = lists::templateFrom(QJsonObject{ {"name", dialog->name()}, {"columns", columnsOut},
+                                                              {"labels", labelsOut}, {"items", itemsOut} });
+        if (!content) return;
+        send(MAGIC_LIST_TEMPLATE_SAVE, QJsonObject{ {"channelId", channel_}, {"template", *content} });
     });
     synapsys::ui::Overlay::open(dialog, page_->window());
 }

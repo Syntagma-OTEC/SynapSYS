@@ -435,6 +435,7 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
         {"PAGE_LIMIT",         "messageBox.pageLimit.error"},
         {"TEMPLATE_LIMIT",     "messageBox.templateLimit.error"},
         {"TEMPLATE_NOT_FOUND", "messageBox.templateNotFound.error"},
+        {"DUE_REQUIRED",       "messageBox.dueRequired.error"},
         {"COMMENT_NOT_FOUND",  "messageBox.commentNotFound.error"},
         {"COMMENT_LIMIT",      "messageBox.commentLimit.error"},
         {"REPLY_LIMIT",        "messageBox.replyLimit.error"},
@@ -1582,6 +1583,10 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_LIST_DELETE_RESPONSE:
     case MAGIC_LIST_THREAD_RESPONSE:
     case MAGIC_LIST_SETTINGS_SAVE_RESPONSE:
+    case MAGIC_LIST_TEMPLATES_RESPONSE:
+    case MAGIC_LIST_TEMPLATE_SAVE_RESPONSE:
+    case MAGIC_LIST_TEMPLATE_DELETE_RESPONSE:
+    case MAGIC_LIST_TEMPLATE_APPLY_RESPONSE:
     case MAGIC_LIST_UPDATE:
         emit listFrame(magic, obj);
         break;
