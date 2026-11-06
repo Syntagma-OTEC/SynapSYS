@@ -2514,6 +2514,14 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
             <source>messageBox.albumAudioOnly.error</source>
             <translation>Alben enthalten nur Audio.</translation>
         </message>
+        <message>
+            <source>messageBox.templateLimit.error</source>
+            <translation>Dieser Kanal hat schon so viele Vorlagen, wie er haben kann. Lösche zuerst eine.</translation>
+        </message>
+        <message>
+            <source>messageBox.templateNotFound.error</source>
+            <translation>Diese Vorlage gibt es nicht mehr.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -6154,6 +6162,18 @@ In deiner E-Mail-App öffnen?</translation>
             <source>audit.detail.forumQaOff</source>
             <translation>Fragen und Antworten: aus</translation>
         </message>
+        <message>
+            <source>audit.message.page_access</source>
+            <translation>%1 hat geändert, wer eine Seite in %2 sehen kann</translation>
+        </message>
+        <message>
+            <source>audit.message.page_template</source>
+            <translation>%1 hat eine Seitenvorlage in %2 gespeichert</translation>
+        </message>
+        <message>
+            <source>audit.message.page_template_delete</source>
+            <translation>%1 hat eine Seitenvorlage in %2 gelöscht</translation>
+        </message>
     </context>
     <context>
         <name>OwnerWelcomePage</name>
@@ -8486,6 +8506,187 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>tab.docsAccess</source>
             <translation>Zugriff</translation>
+        </message>
+        <message>
+            <source>button.docsExport</source>
+            <translation>Exportieren</translation>
+        </message>
+        <message>
+            <source>messageBox.docsTemplateSaved.title</source>
+            <translation>Vorlage gespeichert</translation>
+        </message>
+        <message>
+            <source>messageBox.docsTemplateSaved.body</source>
+            <translation>Neue Seiten hier können jetzt damit beginnen.</translation>
+        </message>
+        <message>
+            <source>label.docsLinkedFrom</source>
+            <translation>Verlinkt von</translation>
+        </message>
+        <message>
+            <source>tab.docsContents</source>
+            <translation>Inhalt</translation>
+        </message>
+        <message>
+            <source>label.docsNoHeadings</source>
+            <translation>Keine Überschriften auf dieser Seite.</translation>
+        </message>
+        <message>
+            <source>tab.docsBacklinks</source>
+            <translation>Rückverweise</translation>
+        </message>
+        <message>
+            <source>tab.docsBacklinksCount</source>
+            <translation>Rückverweise %1</translation>
+        </message>
+        <message>
+            <source>label.docsNoBacklinks</source>
+            <translation>Noch verlinkt keine Seite hierher.</translation>
+        </message>
+        <message>
+            <source>template.blank.title</source>
+            <translation>Leer</translation>
+        </message>
+        <message>
+            <source>template.blank.description</source>
+            <translation>Eine leere Seite</translation>
+        </message>
+        <message>
+            <source>template.meeting.title</source>
+            <translation>Besprechungsnotizen</translation>
+        </message>
+        <message>
+            <source>template.meeting.description</source>
+            <translation>Datum, wer da war, Entscheidungen</translation>
+        </message>
+        <message>
+            <source>template.meeting.body</source>
+            <translation>**Datum:**
+
+**Wer da war:**
+
+## Notizen
+
+-
+
+## Entscheidungen
+
+-
+
+## Nächste Schritte
+
+- </translation>
+        </message>
+        <message>
+            <source>template.decision.title</source>
+            <translation>Entscheidungsprotokoll</translation>
+        </message>
+        <message>
+            <source>template.decision.description</source>
+            <translation>Hintergrund, Optionen, Ergebnis</translation>
+        </message>
+        <message>
+            <source>template.decision.body</source>
+            <translation>## Hintergrund
+
+Was entschieden wird, und warum jetzt.
+
+## Optionen
+
+1.
+2.
+
+## Entscheidung
+
+## Was daraus folgt
+
+- </translation>
+        </message>
+        <message>
+            <source>template.howto.title</source>
+            <translation>Anleitung</translation>
+        </message>
+        <message>
+            <source>template.howto.description</source>
+            <translation>Schritte und eine Liste zur Fehlerbehebung</translation>
+        </message>
+        <message>
+            <source>template.howto.body</source>
+            <translation>## Bevor du anfängst
+
+-
+
+## Schritte
+
+1.
+2.
+3.
+
+## Wenn etwas schiefgeht
+
+- </translation>
+        </message>
+        <message>
+            <source>template.weekly.title</source>
+            <translation>Wochenbericht</translation>
+        </message>
+        <message>
+            <source>template.weekly.description</source>
+            <translation>Erledigt, als Nächstes, blockiert</translation>
+        </message>
+        <message>
+            <source>template.weekly.body</source>
+            <translation>## Erledigt
+
+-
+
+## Als Nächstes
+
+-
+
+## Blockiert
+
+- </translation>
+        </message>
+        <message>
+            <source>label.docsOwnTemplate</source>
+            <translation>Eigene: %1</translation>
+        </message>
+        <message>
+            <source>label.docsTemplateBy</source>
+            <translation>Erstellt von %1</translation>
+        </message>
+        <message>
+            <source>menu.docsWhoCanSee</source>
+            <translation>Wer das sehen kann…</translation>
+        </message>
+        <message>
+            <source>menu.docsSaveAsTemplate</source>
+            <translation>Als Vorlage speichern</translation>
+        </message>
+        <message>
+            <source>menu.docsExport</source>
+            <translation>Exportieren…</translation>
+        </message>
+        <message>
+            <source>dialog.docsExportSave.title</source>
+            <translation>Seite exportieren</translation>
+        </message>
+        <message>
+            <source>label.docsExportPdfFilter</source>
+            <translation>PDF-Dateien (*.pdf)</translation>
+        </message>
+        <message>
+            <source>label.docsExportMarkdownFilter</source>
+            <translation>Markdown-Dateien (*.md)</translation>
+        </message>
+        <message>
+            <source>messageBox.docsExported.title</source>
+            <translation>Exportiert</translation>
+        </message>
+        <message>
+            <source>messageBox.docsExported.body</source>
+            <translation>Gespeichert unter %1</translation>
         </message>
     </context>
     <context>
@@ -19059,6 +19260,132 @@ Erreicht unter %2</translation>
         <message>
             <source>label.watchPickNone</source>
             <translation>Keine Videos in den Medienkanälen, die du siehst.</translation>
+        </message>
+    </context>
+    <context>
+        <name>DocsDialogs</name>
+        <message>
+            <source>dialog.docsNewPage.title</source>
+            <translation>Neue Seite</translation>
+        </message>
+        <message>
+            <source>label.docsStartFrom</source>
+            <translation>Mit einer Vorlage beginnen.</translation>
+        </message>
+        <message>
+            <source>menu.docsDeleteTemplate</source>
+            <translation>Vorlage löschen</translation>
+        </message>
+        <message>
+            <source>tooltip.docsTemplateMenu</source>
+            <translation>Rechtsklick, um diese Vorlage zu löschen</translation>
+        </message>
+        <message>
+            <source>label.docsTemplatesNote</source>
+            <translation>Seiten aus einer Vorlage sind ganz normale Seiten. Wer den Kanal verwaltet, kann jede Seite als Vorlage speichern, bis zu %1 pro Kanal.</translation>
+        </message>
+        <message>
+            <source>button.docsCreatePage</source>
+            <translation>Seite erstellen</translation>
+        </message>
+        <message>
+            <source>label.docsInherit</source>
+            <translation>Übernehmen</translation>
+        </message>
+        <message>
+            <source>label.docsGrantNo</source>
+            <translation>Nein</translation>
+        </message>
+        <message>
+            <source>label.docsCanRead</source>
+            <translation>Darf lesen</translation>
+        </message>
+        <message>
+            <source>label.docsCanEdit</source>
+            <translation>Darf bearbeiten</translation>
+        </message>
+        <message>
+            <source>label.docsCanReadHead</source>
+            <translation>Lesen</translation>
+        </message>
+        <message>
+            <source>label.docsCanEditHead</source>
+            <translation>Bearbeiten</translation>
+        </message>
+        <message>
+            <source>dialog.docsAccess.title</source>
+            <translation>Wer diese Seite sehen kann</translation>
+        </message>
+        <message>
+            <source>label.docsAccessFor</source>
+            <translation>%1. Seiten darunter übernehmen das.</translation>
+        </message>
+        <message>
+            <source>label.docsEveryoneWithChannel</source>
+            <translation>Alle mit Zugang zum Kanal</translation>
+        </message>
+        <message>
+            <source>button.docsAddRole</source>
+            <translation>+ Rolle hinzufügen</translation>
+        </message>
+        <message>
+            <source>label.docsAccessNote</source>
+            <translation>Eine Seite kann nur einschränken, was der Kanal erlaubt, nie mehr erlauben. Wer eine Seite nicht lesen darf, sieht sie weder im Baum noch in der Suche.</translation>
+        </message>
+        <message>
+            <source>label.docsChannelEditors</source>
+            <translation>Seiten hier dürfen schreiben: %1</translation>
+        </message>
+        <message>
+            <source>button.docsSaveAccess</source>
+            <translation>Speichern</translation>
+        </message>
+        <message>
+            <source>dialog.docsExport.title</source>
+            <translation>Exportieren</translation>
+        </message>
+        <message>
+            <source>label.docsExportMarkdown</source>
+            <translation>Markdown</translation>
+        </message>
+        <message>
+            <source>label.docsExportMarkdownDetail</source>
+            <translation>Eine .md-Datei, die Bilder in einem Ordner daneben</translation>
+        </message>
+        <message>
+            <source>label.docsExportPdf</source>
+            <translation>PDF</translation>
+        </message>
+        <message>
+            <source>label.docsExportPdfDetail</source>
+            <translation>Druckbar, mit den Bildern der Seite</translation>
+        </message>
+        <message>
+            <source>checkbox.docsExportBelow</source>
+            <translation>Seiten darunter einschließen (%1)</translation>
+        </message>
+        <message>
+            <source>label.docsExportNote</source>
+            <translation>Wird auf deinem Gerät aus der Seite erstellt, die du schon lesen kannst. Der Server ist nicht beteiligt, und Kommentare kommen nicht mit.</translation>
+        </message>
+        <message>
+            <source>button.docsExportSave</source>
+            <translation>Speichern unter…</translation>
+        </message>
+    </context>
+    <context>
+        <name>DocsExport</name>
+        <message>
+            <source>label.docsExportFileNamed</source>
+            <translation>Datei: %1</translation>
+        </message>
+        <message>
+            <source>label.docsExportNoFolder</source>
+            <translation>Der Ordner für die Bilder konnte nicht angelegt werden.</translation>
+        </message>
+        <message>
+            <source>label.docsExportNotWritten</source>
+            <translation>Die Datei konnte nicht geschrieben werden.</translation>
         </message>
     </context>
 </TS>

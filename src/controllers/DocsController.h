@@ -28,8 +28,10 @@
 #include <QVector>
 
 #include <functional>
+#include <optional>
 
 class ChatPage;
+class DocsExport;
 class DocsHistoryDialog;
 class QTimer;
 class SidePanel;
@@ -141,6 +143,27 @@ namespace synapsys::controller {
         /** @brief A link clicked on a page: another page of the channel, or the usual way out. */
         void followLink(const QString& href, const QString& text);
 
+        /** @brief Opens the templates to start a page under @p parentId from, once the channel's own are known. */
+        void showNewPageDialog(const QJsonObject& answer);
+
+        /** @brief Starts writing a new page under @p parentId, with @p body to begin with. */
+        void startNewPage(const QString& parentId, const QString& body);
+
+        /** @brief Who may see the open page, role by role; sent once picked. */
+        void openAccessDialog();
+
+        /** @brief Keeps the open page as one of the channel's templates. */
+        void saveAsTemplate();
+
+        /** @brief Asks how to take the open page away, then gathers it and writes it. */
+        void exportPage();
+
+        /** @brief Writes the export once every page in it has its words. */
+        void exportIfGathered();
+
+        /** @return Whether the page with @p pageId may be edited here: the channel lets this account, and the page does. */
+        bool canEditPage(const QString& pageId) const;
+
         /** @return A page's title and the titles over it, from the top. */
         QStringList pathOf(const QString& pageId) const;
 
@@ -205,6 +228,31 @@ namespace synapsys::controller {
         QPointer<DocsHistoryDialog> history_;
         QString historyPage_;
         int historyOffset_ = 0;
+
+        /** @brief The open page's backlinks, and its own access rows when this account may change them. */
+        QStringList backlinks_;
+        QVector<model::docs::AccessRow> openAccess_;
+        bool accessKnown_ = false;
+
+        /** @brief A dialog to show once its page is open: who may see it. */
+        QString accessWanted_;
+
+        /** @brief Where a new page goes, while the channel's templates are asked for. */
+        QString newPageParent_;
+        bool templatesAsked_ = false;
+
+        /** @brief A page being taken away: what it holds, the words still to come, and where it goes. */
+        struct ExportJob {
+            bool pdf = false;
+            QString path;
+            QStringList order;               ///< The page first, then the pages below it, in tree order.
+            QHash<QString, int> depth;
+            QHash<QString, QString> bodies;
+            QHash<QString, QStringList> media;
+            QStringList waiting;
+        };
+        std::optional<ExportJob> export_;
+        QPointer<DocsExport> exporter_;
     };
 
 }

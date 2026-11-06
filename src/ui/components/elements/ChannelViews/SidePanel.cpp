@@ -62,7 +62,7 @@ SidePanel::SidePanel(QWidget* parent) : QWidget(parent) {
     tabBar_->setObjectName(QStringLiteral("sidePanelTabs"));
     tabRow_ = new QHBoxLayout(tabBar_);
     tabRow_->setContentsMargins(0, 0, 0, 0);
-    tabRow_->setSpacing(18);
+    tabRow_->setSpacing(12);
     tabRow_->addStretch(1);
     top->addWidget(tabBar_);
     tabBar_->hide();

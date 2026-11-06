@@ -15,7 +15,9 @@
 #include "src/ui/components/elements/Attachments/SaveAttachment.h"
 #include "src/ui/components/elements/ChannelViews/ChannelBar.h"
 #include "src/ui/components/elements/ChannelViews/SidePanel.h"
+#include "src/ui/components/elements/Docs/DocsDialogs.h"
 #include "src/ui/components/elements/Docs/DocsEditor.h"
+#include "src/ui/components/elements/Docs/DocsExport.h"
 #include "src/ui/components/elements/Docs/DocsHistoryDialog.h"
 #include "src/ui/components/elements/Docs/DocsPageView.h"
 #include "src/ui/components/elements/Docs/DocsView.h"
@@ -33,7 +35,9 @@
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QFileDialog>
+#include <QDir>
 #include <QFileInfo>
+#include <QRegularExpression>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QLabel>
@@ -158,11 +162,11 @@ void DocsController::connectSignals() {
         if (page_ && page_->sidePanel() == panel_) page_->setSidePanel(nullptr);
     });
 
-    // The bar: History and Edit, or Cancel and Save while writing.
+    // The bar: Export and Edit, or Cancel and Save while writing.
     connect(bar->secondaryButton(), &QPushButton::clicked, this, [this, bar] {
         if (bar->secondaryButton()->property("owner").toString() != QLatin1String(kOwner)) return;
         if (editing_ && draft_.channelId == channel_) leaveEditThen([] {});
-        else openHistory();
+        else exportPage();
     });
     connect(bar->actionButton(), &QPushButton::clicked, this, [this, bar] {
         if (bar->actionButton()->property("owner").toString() != QLatin1String(kOwner)) return;
@@ -326,9 +330,43 @@ void DocsController::handleFrame(quint32 magic, const QJsonObject& obj) {
             else page_->docsView()->showProblem(error);
             break;
 
-        case MAGIC_DOCS_PAGE_RESPONSE:
+        case MAGIC_DOCS_PAGE_RESPONSE: {
+            // A page an export is gathering, one at a time; one refused is left out of it.
+            const QString id = ok ? QString::number(docs::PageInfo::fromJson(obj["page"].toObject()).id) : obj["pageId"].toString();
+            if (export_ && !export_->waiting.isEmpty() && export_->waiting.first() == id) {
+                export_->waiting.removeFirst();
+                if (ok) {
+                    const docs::PageText words = docs::PageText::fromJson(
+                        QJsonDocument::fromJson(unseal(obj["content"].toString(), channel_).toUtf8()).object());
+                    export_->bodies.insert(id, words.body);
+                    export_->media.insert(id, words.media);
+                }
+                if (!export_->waiting.isEmpty()) send(MAGIC_DOCS_PAGE, QJsonObject{ {"pageId", export_->waiting.first()} });
+                else exportIfGathered();
+                if (id != open_) break;
+            }
+
             if (ok) showPage(obj);
             else if (obj["pageId"].toString() == open_ && !editing_) page_->docsView()->showProblem(error);
+            break;
+        }
+
+        case MAGIC_DOCS_TEMPLATES_RESPONSE:
+            if (!templatesAsked_ || obj["channelId"].toString() != channel_) break;
+            templatesAsked_ = false;
+            if (ok) showNewPageDialog(obj);
+            else prompts_->warn(text("messageBox.docsFailed.title"), error);
+            break;
+
+        case MAGIC_DOCS_TEMPLATE_SAVE_RESPONSE:
+            if (ok) prompts_->info(text("messageBox.docsTemplateSaved.title"), text("messageBox.docsTemplateSaved.body"));
+            else prompts_->warn(text("messageBox.docsFailed.title"), error);
+            break;
+
+        case MAGIC_DOCS_ACCESS_RESPONSE:
+        case MAGIC_DOCS_TEMPLATE_DELETE_RESPONSE:
+            // What changed reaches everyone as MAGIC_DOCS_UPDATE; only a refusal is said here.
+            if (!ok) prompts_->warn(text("messageBox.docsFailed.title"), error);
             break;
 
         case MAGIC_DOCS_UPDATE:
@@ -503,10 +541,23 @@ void DocsController::applyUpdate(const QJsonObject& update) {
     if (update["channelId"].toString() != channel_ || !listKnown_) return;
     const QString change = update["change"].toString();
 
+    // Who sees which pages changed: the tree, and the page open, as they are now.
+    if (change == QLatin1String("access")) {
+        send(MAGIC_DOCS_LIST, QJsonObject{ {"channelId", channel_} });
+        return;
+    }
+
     if (change == QLatin1String("created") || change == QLatin1String("saved")) {
         Page p;
         p.info = docs::PageInfo::fromJson(update["page"].toObject());
         if (p.info.id == 0) return;
+
+        // Sent alike to everyone: whether this account may edit it is what the tree knew, or, for a new
+        // page, what it knew of the page above. The server decides either way.
+        const QString known = QString::number(p.info.id);
+        const QString above = QString::number(p.info.parentId);
+        p.info.readOnly = pages_.contains(known) ? pages_.value(known).info.readOnly
+                        : pages_.contains(above) && pages_.value(above).info.readOnly;
         p.title = synapsys::text::displayName(unseal(p.info.title, channel_), docs::kMaxTitleChars);
         const QString id = QString::number(p.info.id);
         pages_.insert(id, p);
@@ -622,6 +673,14 @@ void DocsController::showPage(const QJsonObject& answer) {
     for (const QJsonValue& v : answer["versions"].toArray()) versions_.append(docs::VersionInfo::fromJson(v.toObject()));
     versionCount_ = answer["versionCount"].toInteger();
 
+    // The pages that link here, of those this account sees; its own rows, for whoever may change them.
+    backlinks_.clear();
+    for (const QJsonValue& v : answer["backlinks"].toArray())
+        if (pages_.contains(v.toString()) && backlinks_.size() < docs::kMaxPages) backlinks_ << v.toString();
+    openAccess_.clear();
+    accessKnown_ = answer.contains("access");
+    if (const auto rows = docs::accessFrom(answer["access"]); accessKnown_ && rows) openAccess_ = *rows;
+
     // The same page again, newer, stays where its reader was in it.
     DocsView* view = page_->docsView();
     const bool reload = id == shown_;
@@ -631,6 +690,13 @@ void DocsController::showPage(const QJsonObject& answer) {
     content.meta = metaLine(info);
     content.body = openBody_;
     content.media = openMedia_;
+
+    // Under its words, the pages that link here: links, so a click follows them as any other.
+    if (!backlinks_.isEmpty()) {
+        QStringList links;
+        for (const QString& from : std::as_const(backlinks_)) links << text_::pageLinkText(from, pages_.value(from).title);
+        content.body += QStringLiteral("\n\n---\n\n**") + text("label.docsLinkedFrom") + QStringLiteral("**  \n") + links.join(QStringLiteral(" · "));
+    }
     view->page()->setContent(content);
     view->setCurrent(id);
     view->showPage();
@@ -639,6 +705,12 @@ void DocsController::showPage(const QJsonObject& answer) {
     refreshTree();
     refreshBar();
     fillPanel();
+
+    // Who may see it, asked for before it was open.
+    if (accessWanted_ == id) {
+        accessWanted_.clear();
+        openAccessDialog();
+    }
 }
 
 void DocsController::refreshTree() {
@@ -686,11 +758,11 @@ void DocsController::refreshBar() {
     const quint64 holder = pageOpen ? pages_.value(open_).info.lockedBy : 0;
     const bool someoneElse = holder != 0 && holder != static_cast<quint64>(session_->user().userId());
 
-    secondary->setText(text("button.docsHistory"));
-    secondary->setEnabled(true);
+    secondary->setText(text("button.docsExport"));
+    secondary->setEnabled(!export_);
     secondary->setVisible(pageOpen);
     action->setText(text("button.docsEdit"));
-    action->setVisible(pageOpen && canWrite());
+    action->setVisible(pageOpen && canEditPage(open_));
     action->setEnabled(!someoneElse);
     action->setToolTip(someoneElse ? synapsys::ui::plainToolTip(text("label.docsLockedBy").arg(nameOf(holder))) : QString());
     bar->setPath(pageOpen ? pathOf(open_) : QStringList());
@@ -702,56 +774,39 @@ void DocsController::fillPanel() {
     panel_->setTitle(text("label.panelPageTitle"));
     DocsView* view = page_->docsView();
 
-    // The open page's headings, each leading to itself.
     const bool pageOpen = !open_.isEmpty() && pages_.contains(open_) && !(editing_ && draft_.channelId == channel_);
-    if (pageOpen) {
-        const auto& headings = view->page()->headings();
-        if (!headings.isEmpty()) {
-            panel_->addTab(text("tab.docsOutline"));
-            QVBoxLayout* outline = panel_->addSection(QString());
-            for (int i = 0; i < headings.size(); ++i) {
-                const DocsPageView::Heading& h = headings[i];
-                QPushButton* go = linkButton(QString(std::max(0, h.level - 2) * 3, QLatin1Char(' ')) + h.text, panel_);
-                go->setProperty("level", h.level);
-                // Where it is when clicked, at whatever width the page has by then.
-                connect(go, &QPushButton::clicked, this, [view, i] {
-                    const auto& now = view->page()->headings();
-                    if (i < now.size()) view->scrollPageTo(now[i].y);
-                });
-                outline->addWidget(go, 0, Qt::AlignLeft);
-            }
-        }
+    if (!pageOpen) return;
 
-        // The newest versions, the current one first and brightest.
-        panel_->addTab(text("tab.docsVersions"));
-        QVBoxLayout* versions = panel_->addSection(QString());
-        for (int i = 0; i < versions_.size() && i < kPanelVersions; ++i) {
-            const docs::VersionInfo& v = versions_[i];
-            QPushButton* go = linkButton(QStringLiteral("%1 · %2 · %3").arg(v.version).arg(nameOf(v.editedBy), agoText(v.editedAtMs)), panel_);
-            go->setProperty("current", i == 0);
-            connect(go, &QPushButton::clicked, this, [this, version = v.version] { openHistory(version); });
-            versions->addWidget(go, 0, Qt::AlignLeft);
-        }
-        if (versionCount_ > kPanelVersions) {
-            QPushButton* all = linkButton(text("button.docsAllVersions").arg(versionCount_), panel_);
-            connect(all, &QPushButton::clicked, this, [this] { openHistory(); });
-            versions->addWidget(all, 0, Qt::AlignLeft);
-        }
+    // Its headings, each leading to itself.
+    panel_->addTab(text("tab.docsContents"));
+    QVBoxLayout* outline = panel_->addSection(QString());
+    const auto& headings = view->page()->headings();
+    if (headings.isEmpty()) outline->addWidget(plainLabel(text("label.docsNoHeadings"), "sidePanelMuted", panel_));
+    for (int i = 0; i < headings.size(); ++i) {
+        const DocsPageView::Heading& h = headings[i];
+        QPushButton* go = linkButton(QString(std::max(0, h.level - 2) * 3, QLatin1Char(' ')) + h.text, panel_);
+        go->setProperty("level", h.level);
+        // Where it is when clicked, at whatever width the page has by then.
+        connect(go, &QPushButton::clicked, this, [view, i] {
+            const auto& now = view->page()->headings();
+            if (i < now.size()) view->scrollPageTo(now[i].y);
+        });
+        outline->addWidget(go, 0, Qt::AlignLeft);
     }
 
-    // Who writes here, as the server reckons it.
-    panel_->addTab(text("tab.docsAccess"));
-    QVBoxLayout* who = panel_->addSection(text("label.docsWhoCanEdit"));
-    if (editors_.contains(QString::number(model::kEveryoneRoleId))) {
-        who->addWidget(plainLabel(text("label.docsEveryoneEdits"), "sidePanelText", panel_));
-    } else {
-        QStringList names;
-        for (const model::RoleDef& role : session_->roles())
-            if (editors_.contains(QString::number(role.id))) names << role.name;
-        who->addWidget(names.isEmpty() ? plainLabel(text("label.docsNobodyEdits"), "sidePanelMuted", panel_)
-                                       : plainLabel(names.join(QStringLiteral(", ")), "sidePanelText", panel_));
+    // The newest versions, the current one first and brightest.
+    panel_->addTab(text("tab.docsVersions"));
+    QVBoxLayout* versions = panel_->addSection(QString());
+    for (int i = 0; i < versions_.size() && i < kPanelVersions; ++i) {
+        const docs::VersionInfo& v = versions_[i];
+        QPushButton* go = linkButton(QStringLiteral("%1 · %2 · %3").arg(v.version).arg(nameOf(v.editedBy), agoText(v.editedAtMs)), panel_);
+        go->setProperty("current", i == 0);
+        connect(go, &QPushButton::clicked, this, [this, version = v.version] { openHistory(version); });
+        versions->addWidget(go, 0, Qt::AlignLeft);
     }
-    who->addWidget(plainLabel(text("label.docsOneEditor"), "sidePanelMuted", panel_));
+    QPushButton* all = linkButton(text("button.docsAllVersions").arg(versionCount_), panel_);
+    connect(all, &QPushButton::clicked, this, [this] { openHistory(); });
+    versions->addWidget(all, 0, Qt::AlignLeft);
 }
 
 QString DocsController::metaLine(const docs::PageInfo& info) const {
@@ -764,7 +819,7 @@ QString DocsController::metaLine(const docs::PageInfo& info) const {
 // --- Writing -----------------------------------------------------------------------
 
 void DocsController::startEdit() {
-    if (!canWrite() || open_.isEmpty() || !pages_.contains(open_)) return;
+    if (!canEditPage(open_)) return;
     if (editing_ && draft_.channelId != channel_) {
         // One draft at a time: the one elsewhere is left first.
         leaveEditThen([this] { startEdit(); });
@@ -788,18 +843,56 @@ void DocsController::startEdit() {
 }
 
 void DocsController::newPage(const QString& parentId) {
-    if (!canWrite()) return;
+    if (!canWrite() || (!parentId.isEmpty() && parentId != QLatin1String("0") && !canEditPage(parentId))) return;
     if (editing_) {
         leaveEditThen([this, parentId] { newPage(parentId); });
         return;
     }
+
+    // From a template: the channel's own are asked for first.
+    newPageParent_ = parentId;
+    templatesAsked_ = true;
+    send(MAGIC_DOCS_TEMPLATES, QJsonObject{ {"channelId", channel_} });
+}
+
+void DocsController::showNewPageDialog(const QJsonObject& answer) {
+    // Blank, the built-in ones, then the channel's own, newest last.
+    QVector<DocsNewPageDialog::Choice> choices{ { QString(), text("template.blank.title"), text("template.blank.description"), QString() } };
+    for (const char* name : { "meeting", "decision", "howto", "weekly" }) {
+        const QByteArray key = QByteArray("template.") + name;
+        choices.append({ QString(), text(key + ".title"), text(key + ".description"), text(key + ".body") });
+    }
+    for (const QJsonValue& v : answer["templates"].toArray()) {
+        if (choices.size() >= 5 + docs::kMaxTemplates) break;
+        const docs::Template t = docs::Template::fromJson(v.toObject());
+        const QString title = synapsys::text::displayName(unseal(t.title, channel_), docs::kMaxTitleChars);
+        const docs::PageText words = docs::PageText::fromJson(QJsonDocument::fromJson(unseal(t.content, channel_).toUtf8()).object());
+        if (t.id == 0 || title.isEmpty()) continue;
+        choices.append({ QString::number(t.id), text("label.docsOwnTemplate").arg(title), text("label.docsTemplateBy").arg(nameOf(t.createdBy)),
+                         words.body });
+    }
+
+    const QString parentId = newPageParent_;
+    auto* dialog = new DocsNewPageDialog(choices, session_->canIn(session_->currentChannelId(), model::ManageChannels));
+    connect(dialog, &DocsNewPageDialog::deleteRequested, this, [this](const QString& id) {
+        send(MAGIC_DOCS_TEMPLATE_DELETE, QJsonObject{ {"templateId", id} });
+    });
+    connect(dialog, &QDialog::accepted, this, [this, dialog, parentId, channel = channel_] {
+        if (channel != channel_ || !canWrite()) return;
+        startNewPage(parentId, dialog->chosen().body);
+    });
+    synapsys::ui::Overlay::open(dialog, page_->window());
+}
+
+void DocsController::startNewPage(const QString& parentId, const QString& body) {
+    if (!canWrite() || editing_) return;
 
     draft_ = Draft{};
     draft_.channelId = channel_;
     editing_ = true;
 
     DocsView* view = page_->docsView();
-    view->editor()->start(QString(), QString(), {}, true, placesForNewPage(), parentId);
+    view->editor()->start(QString(), body.left(docs::kMaxBodyChars), {}, true, placesForNewPage(), parentId);
     view->showEditor();
     view->setCurrent(QString());
     refreshBar();
@@ -871,6 +964,9 @@ void DocsController::save() {
 
     QJsonObject request{ {"title", title}, {"content", content} };
     if (!newIds.isEmpty()) request["attachments"] = QJsonArray::fromStringList(newIds);
+
+    // The pages it links to, for their backlinks: ids only, its words stay sealed.
+    request["links"] = QJsonArray::fromStringList(text_::linkedPages(editor->body()));
 
     if (draft_.pageId.isEmpty()) {
         request["channelId"] = draft_.channelId;
@@ -983,8 +1079,22 @@ void DocsController::showPageMenu(const QString& pageId, const QPoint& globalPos
     synapsys::ui::Menu menu(page_);
     menu.addAction(synapsys::ui::menuIcon(u"open"), text("menu.docsOpen"), this, [this, pageId] { openPage(pageId); });
 
-    if (canWrite() && depthOf(pageId) < docs::kMaxDepth)
+    if (canEditPage(pageId) && depthOf(pageId) < docs::kMaxDepth)
         menu.addAction(synapsys::ui::menuIcon(u"plus"), text("menu.docsNewInside"), this, [this, pageId] { newPage(pageId); });
+
+    // Who may see it, for whoever manages the channel: opened first, the dialog then.
+    if (session_->canIn(channel, model::ManageChannels)) {
+        menu.addAction(synapsys::ui::menuIcon(u"lock"), text("menu.docsWhoCanSee"), this, [this, pageId] {
+            if (pageId == open_ && accessKnown_) openAccessDialog();
+            else {
+                accessWanted_ = pageId;
+                openPage(pageId);
+            }
+        });
+        if (pageId == open_)
+            menu.addAction(synapsys::ui::menuIcon(u"save"), text("menu.docsSaveAsTemplate"), this, &DocsController::saveAsTemplate);
+    }
+    if (pageId == open_) menu.addAction(synapsys::ui::menuIcon(u"download"), text("menu.docsExport"), this, &DocsController::exportPage);
 
     const bool creator = p.info.createdBy == static_cast<quint64>(session_->user().userId()) && canWrite();
     if (creator || session_->canIn(channel, model::ManagePages)) {
@@ -1052,6 +1162,125 @@ void DocsController::followLink(const QString& href, const QString& words) {
     }
     if (history_ && sender() == history_->page()) history_->close();
     openPage(pageId);
+}
+
+// --- Who may see a page, templates, taking a page away ------------------------------
+
+bool DocsController::canEditPage(const QString& pageId) const {
+    return canWrite() && pages_.contains(pageId) && !pages_.value(pageId).info.readOnly;
+}
+
+void DocsController::openAccessDialog() {
+    if (!docsOpen() || open_.isEmpty() || !accessKnown_ || !session_->canIn(session_->currentChannelId(), model::ManageChannels)) return;
+
+    // Every role but the owner's, which holds everything wherever it is; @everyone first.
+    QVector<QPair<quint64, QString>> roles{ { model::kEveryoneRoleId, QString() } };
+    for (const model::RoleDef& role : session_->roles())
+        if (!role.isEveryone() && role.id != model::kOwnerRoleId) roles.append({ role.id, role.name });
+
+    // Who may write pages here at all, as the channel says.
+    QStringList editors;
+    if (!editors_.contains(QString::number(model::kEveryoneRoleId)))
+        for (const model::RoleDef& role : session_->roles())
+            if (editors_.contains(QString::number(role.id))) editors << role.name;
+
+    const QString pageId = open_;
+    auto* dialog = new DocsAccessDialog(pages_.value(pageId).title, roles, openAccess_, editors.join(QStringLiteral(", ")));
+    connect(dialog, &QDialog::accepted, this, [this, dialog, pageId] {
+        QJsonArray rows;
+        for (const docs::AccessRow& r : dialog->rows()) rows.append(r.toJson());
+        send(MAGIC_DOCS_ACCESS, QJsonObject{ {"pageId", pageId}, {"rows", rows} });
+    });
+    synapsys::ui::Overlay::open(dialog, page_->window());
+}
+
+void DocsController::saveAsTemplate() {
+    if (!docsOpen() || open_.isEmpty() || !pages_.contains(open_)) return;
+
+    // Its words without its files: a template is text to start from, the files stay with the page.
+    QStringList kept;
+    for (const text_::Block& b : text_::blocks(openBody_))
+        if (b.kind == text_::Block::Kind::Markdown) kept << b.markdown;
+    docs::PageText words;
+    words.body = kept.join(QStringLiteral("\n\n"));
+
+    const QString title = seal(pages_.value(open_).title, channel_);
+    const QString content = seal(QString::fromUtf8(QJsonDocument(words.toJson()).toJson(QJsonDocument::Compact)), channel_);
+    if (title.isEmpty() || content.isEmpty() || title.size() > docs::kMaxSealedTitleChars || content.size() > docs::kMaxSealedContentChars) return;
+    send(MAGIC_DOCS_TEMPLATE_SAVE, QJsonObject{ {"channelId", channel_}, {"title", title}, {"content", content} });
+}
+
+void DocsController::exportPage() {
+    if (!docsOpen() || open_.isEmpty() || !pages_.contains(open_) || export_) return;
+
+    const QString pageId = open_;
+    const QString title = pages_.value(pageId).title;
+    const int below = std::max(0, int(subtreeOf(pageId).size()) - 1);
+    auto* dialog = new DocsExportDialog(title, below);
+    connect(dialog, &QDialog::accepted, this, [this, dialog, pageId, title] {
+        if (pageId != open_ || export_) return;
+        const bool pdf = dialog->format() == DocsExportDialog::Format::Pdf;
+        const bool withBelow = dialog->includeBelow();
+
+        // Named after the page, its characters made safe for a file name.
+        QString name = title;
+        name.replace(QRegularExpression(QStringLiteral("[\\\\/:*?\"<>|\\x00-\\x1f]")), QStringLiteral("_"));
+        name = name.trimmed().left(80);
+        if (name.isEmpty()) name = text("label.docsUntitled");
+        const QString start = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) + QLatin1Char('/') + name
+                            + (pdf ? QStringLiteral(".pdf") : QStringLiteral(".md"));
+        const QString path = QFileDialog::getSaveFileName(page_->window(), text("dialog.docsExportSave.title"), start,
+                                                          pdf ? text("label.docsExportPdfFilter") : text("label.docsExportMarkdownFilter"));
+        if (path.isEmpty() || pageId != open_) return;
+
+        // The page first, then the ones below it in tree order, each with how deep it is.
+        ExportJob job;
+        job.pdf = pdf;
+        job.path = path;
+        std::function<void(const QString&, int)> walk = [&](const QString& id, int depth) {
+            if (job.order.size() >= docs::kMaxPages) return;
+            job.order << id;
+            job.depth.insert(id, depth);
+            if (!withBelow) return;
+            QVector<const Page*> children;
+            for (const Page& p : std::as_const(pages_)) if (QString::number(p.info.parentId) == id) children << &p;
+            std::sort(children.begin(), children.end(), [](const Page* a, const Page* b) { return a->info.position < b->info.position; });
+            for (const Page* child : children) walk(QString::number(child->info.id), depth + 1);
+        };
+        walk(pageId, 0);
+
+        job.bodies.insert(pageId, openBody_);
+        job.media.insert(pageId, openMedia_);
+        for (const QString& id : std::as_const(job.order)) if (id != pageId) job.waiting << id;
+        export_ = job;
+        refreshBar();
+
+        // The words of the pages below, asked for one after another.
+        if (!export_->waiting.isEmpty()) send(MAGIC_DOCS_PAGE, QJsonObject{ {"pageId", export_->waiting.first()} });
+        else exportIfGathered();
+    });
+    synapsys::ui::Overlay::open(dialog, page_->window());
+}
+
+void DocsController::exportIfGathered() {
+    if (!export_ || !export_->waiting.isEmpty()) return;
+
+    QVector<DocsExport::Page> pages;
+    for (const QString& id : std::as_const(export_->order)) {
+        if (!export_->bodies.contains(id)) continue;
+        pages.append({ export_->depth.value(id), pages_.value(id).title, export_->bodies.value(id), export_->media.value(id) });
+    }
+
+    exporter_ = new DocsExport(pages, export_->pdf ? DocsExport::Format::Pdf : DocsExport::Format::Markdown, export_->path, this);
+    connect(exporter_, &DocsExport::finished, this, [this](bool ok, const QString& why) {
+        const QString path = export_ ? export_->path : QString();
+        export_.reset();
+        if (exporter_) exporter_->deleteLater();
+        refreshBar();
+        if (ok) prompts_->info(text("messageBox.docsExported.title"), text("messageBox.docsExported.body").arg(QDir::toNativeSeparators(path)));
+        else prompts_->warn(text("messageBox.docsFailed.title"), why);
+    });
+    exporter_->start();
 }
 
 // --- Helpers -----------------------------------------------------------------------

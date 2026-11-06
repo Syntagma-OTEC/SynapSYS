@@ -1679,23 +1679,26 @@ private slots:
     void avatarsAreFetchedByHash() {
         REQUIRE_SERVER();
 
-        ProtocolClient client;
+        ProtocolClient client, other;
         Frame session;
         QVERIFY(login(client, userA_, passA_, &session));
+        QVERIFY(login(other, userB_, passB_, &session));
 
-        // Nobody is given a picture but the owner, whose crown is made with the account.
-        QVERIFY(session.payload.value("user").toObject().value("avatarHash").toString().isEmpty());
+        // Nobody is given a picture: one of their own, then fetched by its hash.
         client.collect(200); client.forget();
+        const QString png = QStringLiteral(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==");
+        client.send(MAGIC_UPDATE, { {"avatar", png} });
+        Frame updated;
+        QVERIFY(client.await(MAGIC_UPDATE_RESPONSE, &updated));
+        QCOMPARE(updated.status, quint8(0));
+        const QString hash = updated.payload.value("user").toObject().value("avatarHash").toString();
+        QVERIFY(!hash.isEmpty());
 
-        ProtocolClient owner;
-        QVERIFY(loginOwner(owner, &session));
-        const QString hash = session.payload.value("user").toObject().value("avatarHash").toString();
-        QVERIFY2(!hash.isEmpty(), "the owner was not given the crown");
-
-        client.send(MAGIC_AVATAR_REQUEST, { {"hashes", QJsonArray{ hash }} });
-
+        other.collect(300); other.forget();
+        other.send(MAGIC_AVATAR_REQUEST, { {"hashes", QJsonArray{ hash }} });
         Frame f;
-        QVERIFY(client.await(MAGIC_AVATAR_RESPONSE, &f));
+        QVERIFY(other.await(MAGIC_AVATAR_RESPONSE, &f));
         QCOMPARE(f.status, quint8(0));
 
         const QJsonObject avatars = f.payload.value("avatars").toObject();
@@ -1706,6 +1709,12 @@ private slots:
         QCOMPARE(QString::fromLatin1(
                      QCryptographicHash::hash(image.toUtf8(), QCryptographicHash::Sha256).toHex()),
                  hash);
+
+        // As it was: no picture.
+        client.collect(200); client.forget();
+        client.send(MAGIC_UPDATE, { {"clearAvatar", true} });
+        QVERIFY(client.await(MAGIC_UPDATE_RESPONSE, &updated));
+        QCOMPARE(updated.status, quint8(0));
     }
 
     void aPictureRemovedLeavesNone() {
@@ -2078,6 +2087,17 @@ private slots:
 
     // --- MAGIC_CHANNEL_UPDATE / MAGIC_CHANNEL_RESPONSE ---
 
+
+    void theOwnerStartsWithTheCrown() {
+        REQUIRE_SERVER();
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+
+        // The only account given a picture: the owner's, made with it.
+        ProtocolClient owner;
+        Frame session;
+        QVERIFY(loginOwner(owner, &session));
+        QVERIFY2(!session.payload.value("user").toObject().value("avatarHash").toString().isEmpty(), "the owner was not given the crown");
+    }
     void channelBatchIsRefusedForAMember() {
         REQUIRE_SERVER();
 
@@ -3985,6 +4005,144 @@ private slots:
     }
 
     // --- MAGIC_LIST_*: items in columns, changed by their makers, assignees and moderators ---
+
+    void docsPagesNarrowWhoSeesThemLinkBackAndKeepTemplates() {
+        REQUIRE_SERVER();
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+        using namespace synapsys::model;
+
+        ProtocolClient owner, a;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        QVERIFY(login(a, userA_, passA_, &f));
+        for (ProtocolClient* c : { &owner, &a }) { c->collect(400); c->forget(); }
+
+        QJsonArray ops;
+        ops.append(QJsonObject{ {"type", "create_category"}, {"name", "Handbook"}, {"client_id", "temp-hc"} });
+        ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "handbook"}, {"client_id", "temp-hw"}, {"category_id", "temp-hc"},
+                                {"channel_type", "docs"} });
+        QVERIFY(channelBatch(owner, ops, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        const QJsonObject ids = f.payload.value("mappings").toObject();
+        const QString category = ids.value("temp-hc").toString(), wiki = ids.value("temp-hw").toString();
+
+        struct Cleanup {
+            ProtocolClient& owner; QString category;
+            ~Cleanup() {
+                owner.send(MAGIC_CHANNEL_UPDATE, { {"ops", QJsonArray{ QJsonObject{ {"type", "delete_category"}, {"id", category} } }} });
+                Frame done;
+                owner.await(MAGIC_CHANNEL_RESPONSE, &done);
+                owner.collect(500);
+            }
+        } cleanup{ owner, category };
+
+        Frame tree;
+        QVERIFY(owner.await(MAGIC_CHANNEL_STRUCTURE, &tree));
+        const uint32_t key = keyIn(tree, wiki);
+        auto seal = [key](const QString& text) { return QString::fromStdString(NCCrypt(key).msgEncrypt(text.toStdString())); };
+        auto words = [&seal](const QString& body) { return seal(QStringLiteral("{\"body\":\"%1\",\"media\":[]}").arg(body)); };
+        for (ProtocolClient* c : { &owner, &a }) { c->collect(500); c->forget(); }
+
+        auto create = [&](const QString& parent, const QString& title, const QJsonArray& links) {
+            QJsonObject req{ {"channelId", wiki}, {"parentId", parent}, {"title", seal(title)}, {"content", words(title)} };
+            if (!links.isEmpty()) req["links"] = links;
+            owner.send(MAGIC_DOCS_CREATE, req);
+            Frame made;
+            return owner.await(MAGIC_DOCS_CREATE_RESPONSE, &made) ? made.payload.value("pageId").toString() : QString();
+        };
+        const QString staff = create("0", "Staff", {});
+        const QString inside = create(staff, "Pay", {});
+        const QString open = create("0", "Welcome", QJsonArray{ staff, "999999", staff });
+        QVERIFY(!staff.isEmpty() && !inside.isEmpty() && !open.isEmpty());
+        for (ProtocolClient* c : { &owner, &a }) { c->collect(500); c->forget(); }
+
+        auto listed = [&](ProtocolClient& c) {
+            c.send(MAGIC_DOCS_LIST, { {"channelId", wiki} });
+            Frame list;
+            QSet<QString> out;
+            if (c.await(MAGIC_DOCS_LIST_RESPONSE, &list))
+                for (const QJsonValue& v : list.payload.value("pages").toArray()) out.insert(v.toObject().value("id").toString());
+            return out;
+        };
+        QCOMPARE(listed(a), (QSet<QString>{ staff, inside, open }));
+
+        // Backlinks, of real pages, once each; the rows only for whoever may change them.
+        owner.send(MAGIC_DOCS_PAGE, { {"pageId", staff} });
+        QVERIFY(owner.await(MAGIC_DOCS_PAGE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("backlinks").toArray(), (QJsonArray{ open }));
+        QVERIFY(f.payload.contains("access"));
+        a.send(MAGIC_DOCS_PAGE, { {"pageId", staff} });
+        QVERIFY(a.await(MAGIC_DOCS_PAGE_RESPONSE, &f));
+        QVERIFY(!f.payload.contains("access"));
+
+        // Rows: only from a manager, well formed, naming roles there are and never the owner's.
+        a.send(MAGIC_DOCS_ACCESS, { {"pageId", staff}, {"rows", QJsonArray{}} });
+        QVERIFY(a.await(MAGIC_DOCS_ACCESS_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        const QJsonObject hide{ {"roleId", QString::number(kEveryoneRoleId)}, {"read", 2}, {"edit", 0} };
+        owner.send(MAGIC_DOCS_ACCESS, { {"pageId", staff}, {"rows", QJsonArray{ hide, hide }} });
+        QVERIFY(owner.await(MAGIC_DOCS_ACCESS_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+        owner.send(MAGIC_DOCS_ACCESS, { {"pageId", staff}, {"rows", QJsonArray{ QJsonObject{ {"roleId", QString::number(kOwnerRoleId)}, {"read", 1} } }} });
+        QVERIFY(owner.await(MAGIC_DOCS_ACCESS_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("ROLE_NOT_FOUND"));
+
+        // Hidden from everyone: gone for a member, with what is below it, everywhere it could be read.
+        owner.send(MAGIC_DOCS_ACCESS, { {"pageId", staff}, {"rows", QJsonArray{ hide }} });
+        QVERIFY(owner.await(MAGIC_DOCS_ACCESS_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+        QVERIFY(a.await(MAGIC_DOCS_UPDATE, &f));
+        QCOMPARE(f.payload.value("change").toString(), QStringLiteral("access"));
+        a.collect(300); a.forget();
+
+        QCOMPARE(listed(a), (QSet<QString>{ open }));
+        QCOMPARE(listed(owner), (QSet<QString>{ staff, inside, open }));
+        for (const QString& hidden : { staff, inside }) {
+            a.send(MAGIC_DOCS_PAGE, { {"pageId", hidden} });
+            QVERIFY(a.await(MAGIC_DOCS_PAGE_RESPONSE, &f));
+            QCOMPARE(f.payload.value("error").toString(), QStringLiteral("PAGE_NOT_FOUND"));
+            a.send(MAGIC_DOCS_HISTORY, { {"pageId", hidden} });
+            QVERIFY(a.await(MAGIC_DOCS_HISTORY_RESPONSE, &f));
+            QCOMPARE(f.payload.value("error").toString(), QStringLiteral("PAGE_NOT_FOUND"));
+        }
+
+        // A save of a hidden page reaches the manager, not the member.
+        owner.send(MAGIC_DOCS_LOCK, { {"pageId", inside}, {"on", true} });
+        QVERIFY(owner.await(MAGIC_DOCS_LOCK_RESPONSE, &f));
+        owner.send(MAGIC_DOCS_SAVE, { {"pageId", inside}, {"baseVersion", 1}, {"title", seal("Pay")}, {"content", words("Pay, again")} });
+        QVERIFY(owner.await(MAGIC_DOCS_SAVE_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+        for (const Frame& seen : a.collect(800))
+            if (seen.magic == MAGIC_DOCS_UPDATE)
+                QVERIFY2(seen.payload.value("page").toObject().value("id").toString() != inside
+                         && seen.payload.value("pageId").toString() != inside, "a member was told of a page hidden from them");
+        owner.send(MAGIC_DOCS_LOCK, { {"pageId", inside}, {"on", false} });
+        owner.collect(400); owner.forget();
+
+        // Templates: for those who write pages; kept and removed by managers.
+        a.send(MAGIC_DOCS_TEMPLATES, { {"channelId", wiki} });
+        QVERIFY(a.await(MAGIC_DOCS_TEMPLATES_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        a.send(MAGIC_DOCS_TEMPLATE_SAVE, { {"channelId", wiki}, {"title", seal("Mine")}, {"content", words("x")} });
+        QVERIFY(a.await(MAGIC_DOCS_TEMPLATE_SAVE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+
+        owner.send(MAGIC_DOCS_TEMPLATE_SAVE, { {"channelId", wiki}, {"title", seal("Release notes")}, {"content", words("## New")} });
+        QVERIFY(owner.await(MAGIC_DOCS_TEMPLATE_SAVE_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+        const QString templateId = f.payload.value("templateId").toString();
+        owner.send(MAGIC_DOCS_TEMPLATES, { {"channelId", wiki} });
+        QVERIFY(owner.await(MAGIC_DOCS_TEMPLATES_RESPONSE, &f));
+        QCOMPARE(f.payload.value("templates").toArray().size(), 1);
+        QCOMPARE(f.payload.value("templates").toArray().first().toObject().value("id").toString(), templateId);
+
+        owner.send(MAGIC_DOCS_TEMPLATE_DELETE, { {"templateId", templateId} });
+        QVERIFY(owner.await(MAGIC_DOCS_TEMPLATE_DELETE_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+        owner.send(MAGIC_DOCS_TEMPLATE_DELETE, { {"templateId", templateId} });
+        QVERIFY(owner.await(MAGIC_DOCS_TEMPLATE_DELETE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("TEMPLATE_NOT_FOUND"));
+    }
 
     void listItemsMoveBetweenColumnsAndKeepTheirVotesChecksAndComments() {
         REQUIRE_SERVER();

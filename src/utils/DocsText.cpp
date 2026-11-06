@@ -208,4 +208,26 @@ QSet<QString> placedKeys(const QString& body) {
     return keys;
 }
 
+
+QStringList linkedPages(const QString& body) {
+    // In its Markdown stretches, not its rows of files.
+    QStringList out;
+    static const QRegularExpression link(QStringLiteral("\\]\\(page:(\\d{1,20})\\)"));
+    for (const Block& b : blocks(body)) {
+        if (b.kind != Block::Kind::Markdown) continue;
+        auto it = link.globalMatch(b.markdown);
+        while (it.hasNext() && out.size() < model::kMaxLinks) {
+            const QString id = pageOfLink(model::kPageScheme + it.next().captured(1));
+            if (!id.isEmpty() && !out.contains(id)) out << id;
+        }
+    }
+    return out;
+}
+
+QString withoutPageLinks(const QString& markdown) {
+    static const QRegularExpression link(QStringLiteral("\\[((?:[^\\]\\\\]|\\\\.)*)\\]\\(page:\\d{1,20}\\)"));
+    QString out = markdown;
+    out.replace(link, QStringLiteral("\\1"));
+    return out;
+}
 }

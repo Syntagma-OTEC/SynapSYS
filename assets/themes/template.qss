@@ -1865,6 +1865,11 @@ QPushButton#sidePanelTab:checked {
     font-weight: 600;
 }
 
+/* A side panel's parts, three or four in a narrow column: a step smaller than the inbox's two. */
+QPushButton#sidePanelTab {
+    font-size: @type-meta-size@;
+}
+
 /* Forwarding: the places to tick, what goes, and the warning out of a direct message. */
 QListWidget#icsImportEvents,
 QListWidget#forwardTargets {
@@ -2026,6 +2031,69 @@ QToolButton#postLayoutButton:checked {
 
 QToolButton#postLayoutButton:disabled {
     color: @text-disabled@;
+}
+
+/* A docs page's templates and export formats: two lines, picked as a whole. */
+QPushButton#docsTemplate,
+QPushButton#docsExportOption {
+    background-color: @bg-elevated@;
+    border: 1px solid @border@;
+    border-radius: 8px;
+    padding: 0;
+    text-align: left;
+}
+
+/* Two lines each: their own height, not a button's one line. */
+QPushButton#docsTemplate {
+    min-height: 62px;
+}
+
+QPushButton#docsExportOption {
+    min-height: 48px;
+}
+
+QPushButton#docsTemplate:hover,
+QPushButton#docsExportOption:hover {
+    border-color: @border-hover@;
+}
+
+QPushButton#docsTemplate:checked,
+QPushButton#docsExportOption:checked {
+    background-color: @hover-surface@;
+    border: 2px solid @accent@;
+}
+
+QLabel#docsTemplateTitle,
+QLabel#docsExportOptionTitle {
+    background: transparent;
+    color: @text-bright@;
+    font-size: @type-label-size@;
+    font-weight: @type-label-weight@;
+}
+
+QLabel#docsTemplateDetail,
+QLabel#docsExportOptionDetail {
+    background: transparent;
+    color: @text-muted@;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
+}
+
+/* Who may see a page: each role's name, and the way to name another. */
+QLabel#docsAccessRole {
+    color: @text-primary@;
+}
+
+QPushButton#docsAddRole {
+    background: transparent;
+    border: 1px dashed @border-hover@;
+    border-radius: 8px;
+    color: @text-primary@;
+    padding: 0 10px;
+}
+
+QPushButton#docsAddRole:hover {
+    border-color: @text-muted@;
 }
 
 /* A forum: its list of posts on a panel, searched, filtered by tag and ordered. */

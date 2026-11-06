@@ -78,4 +78,10 @@ namespace synapsys::utils::docs {
 
     /** @return The keys @p body places, each once. */
     QSet<QString> placedKeys(const QString& body);
+
+    /** @return The pages @p body links to, each once, in the order it first does; at most model::docs::kMaxLinks. */
+    QStringList linkedPages(const QString& body);
+
+    /** @return @p markdown with every link to a page made its words alone: for a copy that leaves the channel. */
+    QString withoutPageLinks(const QString& markdown);
 }

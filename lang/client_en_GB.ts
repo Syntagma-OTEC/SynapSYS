@@ -2514,6 +2514,14 @@ You will be shown the new codes once. Continue?</translation>
             <source>messageBox.albumAudioOnly.error</source>
             <translation>Albums hold sounds only.</translation>
         </message>
+        <message>
+            <source>messageBox.templateLimit.error</source>
+            <translation>This channel has as many templates as it can keep. Delete one first.</translation>
+        </message>
+        <message>
+            <source>messageBox.templateNotFound.error</source>
+            <translation>That template is gone.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -6154,6 +6162,18 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
             <source>audit.detail.forumQaOff</source>
             <translation>Questions and answers: off</translation>
         </message>
+        <message>
+            <source>audit.message.page_access</source>
+            <translation>%1 changed who can see a page in %2</translation>
+        </message>
+        <message>
+            <source>audit.message.page_template</source>
+            <translation>%1 saved a page template in %2</translation>
+        </message>
+        <message>
+            <source>audit.message.page_template_delete</source>
+            <translation>%1 deleted a page template in %2</translation>
+        </message>
     </context>
     <context>
         <name>OwnerWelcomePage</name>
@@ -8486,6 +8506,187 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>tab.docsAccess</source>
             <translation>Access</translation>
+        </message>
+        <message>
+            <source>button.docsExport</source>
+            <translation>Export</translation>
+        </message>
+        <message>
+            <source>messageBox.docsTemplateSaved.title</source>
+            <translation>Template saved</translation>
+        </message>
+        <message>
+            <source>messageBox.docsTemplateSaved.body</source>
+            <translation>New pages here can start from it now.</translation>
+        </message>
+        <message>
+            <source>label.docsLinkedFrom</source>
+            <translation>Linked from</translation>
+        </message>
+        <message>
+            <source>tab.docsContents</source>
+            <translation>Contents</translation>
+        </message>
+        <message>
+            <source>label.docsNoHeadings</source>
+            <translation>No headings on this page.</translation>
+        </message>
+        <message>
+            <source>tab.docsBacklinks</source>
+            <translation>Backlinks</translation>
+        </message>
+        <message>
+            <source>tab.docsBacklinksCount</source>
+            <translation>Backlinks %1</translation>
+        </message>
+        <message>
+            <source>label.docsNoBacklinks</source>
+            <translation>No page links here yet.</translation>
+        </message>
+        <message>
+            <source>template.blank.title</source>
+            <translation>Blank</translation>
+        </message>
+        <message>
+            <source>template.blank.description</source>
+            <translation>An empty page</translation>
+        </message>
+        <message>
+            <source>template.meeting.title</source>
+            <translation>Meeting notes</translation>
+        </message>
+        <message>
+            <source>template.meeting.description</source>
+            <translation>Date, who came, decisions</translation>
+        </message>
+        <message>
+            <source>template.meeting.body</source>
+            <translation>**Date:**
+
+**Who came:**
+
+## Notes
+
+-
+
+## Decisions
+
+-
+
+## Next steps
+
+- </translation>
+        </message>
+        <message>
+            <source>template.decision.title</source>
+            <translation>Decision record</translation>
+        </message>
+        <message>
+            <source>template.decision.description</source>
+            <translation>Context, options, outcome</translation>
+        </message>
+        <message>
+            <source>template.decision.body</source>
+            <translation>## Context
+
+What is being decided, and why now.
+
+## Options
+
+1.
+2.
+
+## Decision
+
+## What follows
+
+- </translation>
+        </message>
+        <message>
+            <source>template.howto.title</source>
+            <translation>How-to</translation>
+        </message>
+        <message>
+            <source>template.howto.description</source>
+            <translation>Steps and a troubleshooting list</translation>
+        </message>
+        <message>
+            <source>template.howto.body</source>
+            <translation>## Before you start
+
+-
+
+## Steps
+
+1.
+2.
+3.
+
+## If something goes wrong
+
+- </translation>
+        </message>
+        <message>
+            <source>template.weekly.title</source>
+            <translation>Weekly update</translation>
+        </message>
+        <message>
+            <source>template.weekly.description</source>
+            <translation>Done, next, blocked</translation>
+        </message>
+        <message>
+            <source>template.weekly.body</source>
+            <translation>## Done
+
+-
+
+## Next
+
+-
+
+## Blocked
+
+- </translation>
+        </message>
+        <message>
+            <source>label.docsOwnTemplate</source>
+            <translation>Our own: %1</translation>
+        </message>
+        <message>
+            <source>label.docsTemplateBy</source>
+            <translation>Made by %1</translation>
+        </message>
+        <message>
+            <source>menu.docsWhoCanSee</source>
+            <translation>Who can see this…</translation>
+        </message>
+        <message>
+            <source>menu.docsSaveAsTemplate</source>
+            <translation>Save as template</translation>
+        </message>
+        <message>
+            <source>menu.docsExport</source>
+            <translation>Export…</translation>
+        </message>
+        <message>
+            <source>dialog.docsExportSave.title</source>
+            <translation>Export page</translation>
+        </message>
+        <message>
+            <source>label.docsExportPdfFilter</source>
+            <translation>PDF files (*.pdf)</translation>
+        </message>
+        <message>
+            <source>label.docsExportMarkdownFilter</source>
+            <translation>Markdown files (*.md)</translation>
+        </message>
+        <message>
+            <source>messageBox.docsExported.title</source>
+            <translation>Exported</translation>
+        </message>
+        <message>
+            <source>messageBox.docsExported.body</source>
+            <translation>Saved to %1</translation>
         </message>
     </context>
     <context>
@@ -19059,6 +19260,132 @@ Reached at %2</translation>
         <message>
             <source>label.watchPickNone</source>
             <translation>No videos in the media channels you can see.</translation>
+        </message>
+    </context>
+    <context>
+        <name>DocsDialogs</name>
+        <message>
+            <source>dialog.docsNewPage.title</source>
+            <translation>New page</translation>
+        </message>
+        <message>
+            <source>label.docsStartFrom</source>
+            <translation>Start from a template.</translation>
+        </message>
+        <message>
+            <source>menu.docsDeleteTemplate</source>
+            <translation>Delete template</translation>
+        </message>
+        <message>
+            <source>tooltip.docsTemplateMenu</source>
+            <translation>Right-click to delete this template</translation>
+        </message>
+        <message>
+            <source>label.docsTemplatesNote</source>
+            <translation>Pages made from a template are normal pages. Managers can save any page as a template, up to %1 per channel.</translation>
+        </message>
+        <message>
+            <source>button.docsCreatePage</source>
+            <translation>Create page</translation>
+        </message>
+        <message>
+            <source>label.docsInherit</source>
+            <translation>Inherit</translation>
+        </message>
+        <message>
+            <source>label.docsGrantNo</source>
+            <translation>No</translation>
+        </message>
+        <message>
+            <source>label.docsCanRead</source>
+            <translation>Can read</translation>
+        </message>
+        <message>
+            <source>label.docsCanEdit</source>
+            <translation>Can edit</translation>
+        </message>
+        <message>
+            <source>label.docsCanReadHead</source>
+            <translation>Can read</translation>
+        </message>
+        <message>
+            <source>label.docsCanEditHead</source>
+            <translation>Can edit</translation>
+        </message>
+        <message>
+            <source>dialog.docsAccess.title</source>
+            <translation>Who can see this page</translation>
+        </message>
+        <message>
+            <source>label.docsAccessFor</source>
+            <translation>%1. Pages below it inherit this.</translation>
+        </message>
+        <message>
+            <source>label.docsEveryoneWithChannel</source>
+            <translation>Everyone with the channel</translation>
+        </message>
+        <message>
+            <source>button.docsAddRole</source>
+            <translation>+ Add a role</translation>
+        </message>
+        <message>
+            <source>label.docsAccessNote</source>
+            <translation>A page can only narrow what the channel allows, never widen it. Whoever can’t read a page doesn’t see it in the tree or in search.</translation>
+        </message>
+        <message>
+            <source>label.docsChannelEditors</source>
+            <translation>Pages here may be written by: %1</translation>
+        </message>
+        <message>
+            <source>button.docsSaveAccess</source>
+            <translation>Save</translation>
+        </message>
+        <message>
+            <source>dialog.docsExport.title</source>
+            <translation>Export</translation>
+        </message>
+        <message>
+            <source>label.docsExportMarkdown</source>
+            <translation>Markdown</translation>
+        </message>
+        <message>
+            <source>label.docsExportMarkdownDetail</source>
+            <translation>One .md file, pictures in a folder beside it</translation>
+        </message>
+        <message>
+            <source>label.docsExportPdf</source>
+            <translation>PDF</translation>
+        </message>
+        <message>
+            <source>label.docsExportPdfDetail</source>
+            <translation>Printable, with the page’s pictures</translation>
+        </message>
+        <message>
+            <source>checkbox.docsExportBelow</source>
+            <translation>Include pages below this one (%1)</translation>
+        </message>
+        <message>
+            <source>label.docsExportNote</source>
+            <translation>Made on your device from the page you can already read. The server isn’t involved, and comments aren’t included.</translation>
+        </message>
+        <message>
+            <source>button.docsExportSave</source>
+            <translation>Save as…</translation>
+        </message>
+    </context>
+    <context>
+        <name>DocsExport</name>
+        <message>
+            <source>label.docsExportFileNamed</source>
+            <translation>File: %1</translation>
+        </message>
+        <message>
+            <source>label.docsExportNoFolder</source>
+            <translation>The folder for its pictures could not be made.</translation>
+        </message>
+        <message>
+            <source>label.docsExportNotWritten</source>
+            <translation>The file could not be written.</translation>
         </message>
     </context>
 </TS>

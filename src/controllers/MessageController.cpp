@@ -433,6 +433,8 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
         {"PARENT_NOT_FOUND",   "messageBox.pageParentNotFound.error"},
         {"TOO_DEEP",           "messageBox.pageTooDeep.error"},
         {"PAGE_LIMIT",         "messageBox.pageLimit.error"},
+        {"TEMPLATE_LIMIT",     "messageBox.templateLimit.error"},
+        {"TEMPLATE_NOT_FOUND", "messageBox.templateNotFound.error"},
         {"NOT_LOCKED",         "messageBox.pageNotLocked.error"},
         {"LOCKED",             "messageBox.pageLocked.error"},
         {"HOLD_LIMIT",         "messageBox.pageHoldLimit.error"},
@@ -1553,6 +1555,10 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_DOCS_VERSION_RESPONSE:
     case MAGIC_DOCS_RESTORE_RESPONSE:
     case MAGIC_DOCS_DELETE_RESPONSE:
+    case MAGIC_DOCS_ACCESS_RESPONSE:
+    case MAGIC_DOCS_TEMPLATES_RESPONSE:
+    case MAGIC_DOCS_TEMPLATE_SAVE_RESPONSE:
+    case MAGIC_DOCS_TEMPLATE_DELETE_RESPONSE:
     case MAGIC_DOCS_UPDATE:
         emit docsFrame(magic, obj);
         break;
