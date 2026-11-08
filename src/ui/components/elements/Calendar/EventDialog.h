@@ -12,7 +12,9 @@
 #include <QDate>
 #include <QDateTime>
 #include <QDialog>
+#include <QHash>
 #include <QPair>
+#include <QSet>
 #include <QVector>
 
 class QCheckBox;
@@ -34,6 +36,8 @@ public:
     /** @brief What may be picked: the channels it can be in. */
     struct Choices {
         QVector<QPair<quint64, QString>> places;
+        QSet<quint64> voice;                                        ///< Which of them are voice channels, with rooms.
+        QHash<quint64, QVector<QPair<quint64, QString>>> rooms;     ///< Their permanent rooms, as known now.
     };
 
     /** @brief An event as written, its times in this device's time. */
@@ -42,6 +46,7 @@ public:
         QString description;
         QString place;                     ///< Where, in words; empty for none.
         quint64 placeChannelId = 0;        ///< A channel it is in; 0 for none.
+        quint64 placeRoomId = 0;           ///< One of that voice channel's permanent rooms; 0 for its lobby.
         QDateTime start;
         QDateTime end;                     ///< For one all day, the start of the day after its last.
         bool allDay = false;
@@ -57,12 +62,18 @@ public:
     /** @return What was written. */
     Values values() const;
 
+    /** @brief A voice channel's permanent rooms became known, or changed. */
+    void setRooms(quint64 channelId, const QVector<QPair<quint64, QString>>& rooms);
+
 private:
     /** @brief Offers saving once it is an event: named, and ending after it starts, within a fortnight. */
     void refresh();
 
     /** @brief Says how many questions it asks, and offers changing them. */
     void showQuestions();
+
+    /** @brief Offers the chosen voice channel's rooms, keeping the one picked while it is there; none for any other place. */
+    void showRooms();
 
     QLineEdit*      title_ = nullptr;
     QDateEdit*      date_ = nullptr;
@@ -76,6 +87,9 @@ private:
     QComboBox*      colour_ = nullptr;
     QComboBox*      placeChannel_ = nullptr;
     QLineEdit*      place_ = nullptr;
+    QComboBox*      room_ = nullptr;
+    quint64         wantedRoom_ = 0;        ///< The room it had, until its channel's rooms are known.
+    Choices         choices_;
     QPlainTextEdit* description_ = nullptr;
     QLabel*         questions_ = nullptr;
     QPushButton*    editQuestions_ = nullptr;

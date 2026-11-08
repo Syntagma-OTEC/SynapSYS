@@ -10102,6 +10102,22 @@ Was entschieden wird, und warum jetzt.
             <source>label.calendarNothingComing</source>
             <translation>Nichts geplant.</translation>
         </message>
+        <message>
+            <source>button.calendarJoinPlace</source>
+            <translation>%1 beitreten</translation>
+        </message>
+        <message>
+            <source>button.calendarJoinVoice</source>
+            <translation>Sprachkanal beitreten</translation>
+        </message>
+        <message>
+            <source>button.calendarWatch</source>
+            <translation>Zuschauen</translation>
+        </message>
+        <message>
+            <source>tooltip.calendarCantJoin</source>
+            <translation>Du kannst diesem Kanal nicht beitreten.</translation>
+        </message>
     </context>
     <context>
         <name>EventPanel</name>
@@ -10172,6 +10188,34 @@ Was entschieden wird, und warum jetzt.
         <message>
             <source>label.eventMoreGoing</source>
             <translation>und %1 weitere</translation>
+        </message>
+        <message>
+            <source>label.eventWhere</source>
+            <translation>Wo</translation>
+        </message>
+        <message>
+            <source>button.eventJoin</source>
+            <translation>Beitreten</translation>
+        </message>
+        <message>
+            <source>tooltip.eventCantJoin</source>
+            <translation>Du kannst diesem Kanal nicht beitreten.</translation>
+        </message>
+        <message>
+            <source>label.eventDiscussion</source>
+            <translation>Diskussion</translation>
+        </message>
+        <message>
+            <source>button.eventDiscuss</source>
+            <translation>Über diesen Termin sprechen</translation>
+        </message>
+        <message>
+            <source>label.eventOneReply</source>
+            <translation>1 Antwort</translation>
+        </message>
+        <message>
+            <source>label.eventReplies</source>
+            <translation>%1 Antworten</translation>
         </message>
     </context>
     <context>
@@ -10299,6 +10343,14 @@ Was entschieden wird, und warum jetzt.
         <message>
             <source>label.eventUntilFirst</source>
             <translation>Die Wiederholung endet vor dem Beginn.</translation>
+        </message>
+        <message>
+            <source>label.eventRoom</source>
+            <translation>Raum</translation>
+        </message>
+        <message>
+            <source>label.eventLobby</source>
+            <translation>Lobby</translation>
         </message>
     </context>
     <context>
@@ -10530,6 +10582,26 @@ Was entschieden wird, und warum jetzt.
         <message>
             <source>action.calendarNewEvent</source>
             <translation>Neuer Termin</translation>
+        </message>
+        <message>
+            <source>label.calendarRoomIn</source>
+            <translation>%1 › %2</translation>
+        </message>
+        <message>
+            <source>label.calendarUntitled</source>
+            <translation>Termin</translation>
+        </message>
+        <message>
+            <source>label.calendarOnNow</source>
+            <translation>läuft gerade</translation>
+        </message>
+        <message>
+            <source>label.calendarStartsInAMinute</source>
+            <translation>beginnt in einer Minute</translation>
+        </message>
+        <message>
+            <source>label.calendarStartsIn</source>
+            <translation>beginnt in %1 Minuten</translation>
         </message>
     </context>
     <context>

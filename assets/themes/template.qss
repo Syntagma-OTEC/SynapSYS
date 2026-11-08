@@ -173,6 +173,25 @@ QPushButton[class="secondary"]:disabled {
     border-color: @border-subtle@;
 }
 
+/* A way into something happening now, as an event's call: apply via setProperty("class","success") */
+QPushButton[class="success"] {
+    background-color: @success@;
+    color: @selected-text@;
+    border: none;
+    padding: 0 14px;
+    min-height: 32px;
+    font-weight: @type-label-weight@;
+}
+
+QPushButton[class="success"]:hover {
+    background-color: @success-hover@;
+}
+
+QPushButton[class="success"]:disabled {
+    background-color: @hover-surface@;
+    color: @text-disabled@;
+}
+
 /* Destructive button style — apply via setProperty("class","destructive") */
 QPushButton[class="destructive"] {
     background-color: transparent;
@@ -3261,6 +3280,67 @@ QPushButton#eventRsvp[answer="cant"][on="true"] {
     border: 2px solid @danger@;
     color: @text-bright@;
     font-weight: 600;
+}
+
+QFrame#eventPlaceBox {
+    background-color: @bg-elevated@;
+    border: 1px solid @border@;
+    border-radius: 8px;
+}
+
+QLabel#eventPlaceIcon,
+QLabel#eventPlaceName {
+    background: transparent;
+    color: @text-bright@;
+    font-size: @type-body-size@;
+    font-weight: @type-body-weight@;
+}
+
+QPushButton#eventDiscuss {
+    background-color: @bg-elevated@;
+    border: 1px solid @border@;
+    border-radius: 8px;
+    color: @text-bright@;
+    font-size: @type-body-size@;
+    font-weight: @type-body-weight@;
+    text-align: left;
+    padding: 0 10px;
+    min-height: 40px;
+}
+
+QPushButton#eventDiscuss:hover {
+    border-color: @border-hover@;
+}
+
+QLabel#eventReplies {
+    background: transparent;
+    color: @text-muted@;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
+}
+
+QFrame#calendarSoon {
+    background-color: @success-surface@;
+    border: 1px solid @success-border@;
+    border-radius: 10px;
+}
+
+QLabel#calendarSoonIcon {
+    background: transparent;
+}
+
+QLabel#calendarSoonTitle {
+    background: transparent;
+    color: @text-bright@;
+    font-size: @type-heading-size@;
+    font-weight: @type-heading-weight@;
+}
+
+QLabel#calendarSoonWhen {
+    background: transparent;
+    color: @text-bright@;
+    font-size: @type-body-size@;
+    font-weight: @type-body-weight@;
 }
 
 QWidget#eventAnswers {

@@ -6005,6 +6005,104 @@ private slots:
         dropRoles(owner, { role });
     }
 
+    void eventsMeetInARoomAndHaveOneDiscussion() {
+        REQUIRE_SERVER();
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+        using namespace synapsys::model;
+
+        ProtocolClient owner, a;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        QVERIFY(login(a, userA_, passA_, &f));
+        const auto place = makeCallPlace(owner, "meet");
+        QVERIFY(place);
+        a.collect(400); a.forget();
+
+        // A calendar beside the voice channel, which has one permanent room.
+        QVERIFY(channelBatch(owner, { QJsonObject{ {"type", "create_channel"}, {"name", "plans"}, {"client_id", "temp-pc"},
+                                                   {"category_id", place->category}, {"channel_type", "calendar"} } }, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        const QString calendar = f.payload.value("mappings").toObject().value("temp-pc").toString();
+        owner.send(MAGIC_CALL_ROOM_SAVE, { {"channelId", place->voice}, {"roomId", "0"}, {"name", "Raid team"}, {"limit", 0},
+                                           {"roles", QJsonArray{}}, {"pttOnly", false}, {"temporary", false} });
+        QVERIFY(owner.await(MAGIC_CALL_ROOM_SAVE_RESPONSE, &f));
+        const QString raid = f.payload.value("roomId").toString();
+        QVERIFY2(!raid.isEmpty(), qPrintable(f.payload.value("error").toString()));
+        owner.collect(400); owner.forget(); a.collect(400); a.forget();
+
+        const qint64 start = QDateTime::currentMSecsSinceEpoch() + 3600000;
+        auto event = [&](const QJsonObject& extra) {
+            QJsonObject o{ {"channelId", calendar}, {"title", "sealed-title"}, {"content", "sealed-words"}, {"start", start},
+                           {"end", start + 7200000}, {"allDay", false}, {"repeat", "none"}, {"zone", "Europe/Berlin"}, {"colour", 1} };
+            for (auto it = extra.begin(); it != extra.end(); ++it) o[it.key()] = it.value();
+            return o;
+        };
+
+        // A room only of a voice channel named with it, and only one that stays.
+        for (const QJsonObject& bad : { event({ {"placeRoomId", raid} }),
+                                        event({ {"placeChannelId", place->streaming}, {"placeRoomId", raid} }),
+                                        event({ {"placeChannelId", place->voice}, {"placeRoomId", "123456"} }) }) {
+            owner.send(MAGIC_EVENT_CREATE, bad);
+            QVERIFY(owner.await(MAGIC_EVENT_CREATE_RESPONSE, &f));
+            QCOMPARE(f.payload.value("error").toString(), QStringLiteral("PLACE_NOT_FOUND"));
+        }
+        owner.send(MAGIC_EVENT_CREATE, event({ {"placeChannelId", place->voice}, {"placeRoomId", raid} }));
+        QVERIFY(owner.await(MAGIC_EVENT_CREATE_RESPONSE, &f));
+        const QString id = f.payload.value("eventId").toString();
+        QVERIFY2(!id.isEmpty(), qPrintable(f.payload.value("error").toString()));
+
+        auto get = [&](ProtocolClient& c) {
+            c.send(MAGIC_EVENT_GET, { {"eventId", id}, {"occurrence", start} });
+            Frame got;
+            c.await(MAGIC_EVENT_GET_RESPONSE, &got);
+            return got.payload;
+        };
+        QJsonObject got = get(a);
+        QCOMPARE(got.value("event").toObject().value("placeRoomId").toString(), raid);
+        QVERIFY(!got.value("event").toObject().contains("threadId"));
+        QVERIFY(!got.contains("threadReplies"));
+
+        // Its discussion: started by the first to ask, the same thread for everyone after.
+        auto discuss = [&](ProtocolClient& c, const QString& event, const QString& name) {
+            c.send(MAGIC_EVENT_THREAD, { {"eventId", event}, {"name", name} });
+            Frame answer;
+            c.await(MAGIC_EVENT_THREAD_RESPONSE, &answer);
+            return answer.payload;
+        };
+        QCOMPARE(discuss(a, id, QString()).value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+        QCOMPARE(discuss(a, "123456", "Raid night").value("error").toString(), QStringLiteral("EVENT_NOT_FOUND"));
+        owner.forget();
+        const QString thread = discuss(a, id, "Raid night").value("threadId").toString();
+        QVERIFY(!thread.isEmpty());
+        bool told = false;
+        for (int i = 0; i < 4 && !told && owner.await(MAGIC_EVENT_UPDATE, &f); ++i)
+            told = f.payload.value("event").toObject().value("threadId").toString() == thread;
+        QVERIFY(told);
+        QCOMPARE(discuss(owner, id, "Another name").value("threadId").toString(), thread);
+        got = get(owner);
+        QCOMPARE(got.value("event").toObject().value("threadId").toString(), thread);
+        QCOMPARE(got.value("threadReplies").toInt(-1), 0);
+
+        // Changed without a room, it keeps its discussion.
+        QJsonObject edit = event({ {"placeChannelId", place->voice} });
+        edit.remove("channelId");
+        edit["eventId"] = id;
+        owner.send(MAGIC_EVENT_EDIT, edit);
+        QVERIFY(owner.await(MAGIC_EVENT_EDIT_RESPONSE, &f));
+        QCOMPARE(f.status, quint32(0));
+        got = get(owner);
+        QVERIFY(!got.value("event").toObject().contains("placeRoomId"));
+        QCOMPARE(got.value("event").toObject().value("threadId").toString(), thread);
+
+        // Deleted, its discussion goes with it.
+        owner.send(MAGIC_EVENT_DELETE, { {"eventId", id} });
+        QVERIFY(owner.await(MAGIC_EVENT_DELETE_RESPONSE, &f));
+        QCOMPARE(f.status, quint32(0));
+        owner.send(MAGIC_THREAD_LIST, { {"channelId", calendar}, {"ids", QJsonArray{ thread }} });
+        QVERIFY(owner.await(MAGIC_THREAD_LIST_RESPONSE, &f));
+        QVERIFY(f.payload.value("threads").toArray().isEmpty());
+    }
+
     void voiceRoomsAreTheChannelsAndKeptToWhoMayChangeThem() {
         REQUIRE_SERVER();
         if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");

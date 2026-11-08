@@ -1,11 +1,14 @@
 #include "EventPanel.h"
 #include "src/ui/Avatars.h"
+#include "src/ui/Icons.h"
+#include "src/ui/components/elements/ElidedLabel/ElidedLabel.h"
 #include "src/theme/Typography.h"
 
 #include "src/theme/WallpaperSurface.h"
 #include "src/utils/AvatarCache.h"
 
 #include <QCoreApplication>
+#include <QFrame>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPainter>
@@ -155,6 +158,42 @@ EventPanel::EventPanel(QWidget* parent) : SidePanel(parent) {
     answering->addSpacing(6);
     answering->addWidget(answersBox_);
 
+    // Where it happens, when that is a call: its name, and a way in from a little before it starts.
+    QVBoxLayout* whereColumn = addSection(text("label.eventWhere"), about);
+    where_ = whereColumn->parentWidget();
+    auto* placeBox = new QFrame(aboutPage);
+    placeBox->setObjectName(QStringLiteral("eventPlaceBox"));
+    auto* placeRow = new QHBoxLayout(placeBox);
+    placeRow->setContentsMargins(10, 4, 4, 4);
+    placeRow->setSpacing(8);
+    whereIcon_ = new QLabel(placeBox);
+    whereIcon_->setObjectName(QStringLiteral("eventPlaceIcon"));
+    whereIcon_->setFixedSize(16, 16);
+    placeRow->addWidget(whereIcon_);
+    auto* placeName = new ElidedLabel(placeBox);
+    placeName->setObjectName(QStringLiteral("eventPlaceName"));
+    placeName_ = placeName;
+    placeRow->addWidget(placeName_, 1);
+    join_ = new QPushButton(text("button.eventJoin"), placeBox);
+    join_->setObjectName(QStringLiteral("eventJoin"));
+    join_->setProperty("class", "success");
+    join_->setCursor(Qt::PointingHandCursor);
+    placeRow->addWidget(join_);
+    whereColumn->addWidget(placeBox);
+
+    // What is said about it: its own thread, started the first time somebody opens it.
+    QVBoxLayout* talkColumn = addSection(text("label.eventDiscussion"), about);
+    discuss_ = new QPushButton(synapsys::ui::themedIcon(u"thread"), text("button.eventDiscuss"), aboutPage);
+    discuss_->setObjectName(QStringLiteral("eventDiscuss"));
+    discuss_->setCursor(Qt::PointingHandCursor);
+    auto* discussRow = new QHBoxLayout(discuss_);
+    discussRow->setContentsMargins(0, 0, 10, 0);
+    discussRow->addStretch(1);
+    replies_ = plainLabel(QString(), "eventReplies", discuss_, false);
+    replies_->setAttribute(Qt::WA_TransparentForMouseEvents);
+    discussRow->addWidget(replies_);
+    talkColumn->addWidget(discuss_);
+
     // Its reminder, and taking it along: a line each, the panel being narrow.
     QVBoxLayout* along = addSection(QString(), about);
     along->setSpacing(2);
@@ -194,6 +233,8 @@ EventPanel::EventPanel(QWidget* parent) : SidePanel(parent) {
     connect(export_, &QPushButton::clicked, this, &EventPanel::exportRequested);
     connect(readAnswers_, &QPushButton::clicked, this, &EventPanel::answersRequested);
     connect(edit_, &QPushButton::clicked, this, &EventPanel::editRequested);
+    connect(join_, &QPushButton::clicked, this, &EventPanel::joinRequested);
+    connect(discuss_, &QPushButton::clicked, this, &EventPanel::discussRequested);
     connect(delete_, &QPushButton::clicked, this, &EventPanel::deleteRequested);
 }
 
@@ -234,6 +275,19 @@ void EventPanel::setData(const Data& data) {
     moreGoing_->setText(text("label.eventMoreGoing").arg(data.moreGoing));
     moreGoing_->setVisible(data.moreGoing > 0);
     nobodyGoing_->setVisible(data.people.isEmpty());
+
+    // Where, and the way in only while it is near; greyed for one who may not connect there.
+    where_->setVisible(!data.place.isEmpty());
+    whereIcon_->setPixmap(synapsys::ui::iconPixmap(data.placeStreaming ? u"channel-types/streaming" : u"channel-types/voice", 16,
+                                                   synapsys::theme::textColor(synapsys::theme::Text::Meta), devicePixelRatioF()));
+    static_cast<ElidedLabel*>(placeName_)->setFullText(data.place);
+    join_->setVisible(data.joinOpen);
+    join_->setEnabled(data.mayJoin);
+    join_->setToolTip(data.mayJoin ? QString() : text("tooltip.eventCantJoin"));
+
+    discuss_->setEnabled(!data.loading);
+    replies_->setText(data.replies > 0 ? (data.replies == 1 ? text("label.eventOneReply") : text("label.eventReplies").arg(data.replies)) : QString());
+    replies_->setVisible(data.replies > 0);
 
     reminder_->setText(data.reminder);
     readAnswers_->setVisible(data.mayReadAnswers && data.asks);

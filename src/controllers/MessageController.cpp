@@ -1656,6 +1656,7 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_EVENT_DELETE_RESPONSE:
     case MAGIC_EVENT_RSVP_RESPONSE:
     case MAGIC_EVENT_ANSWERS_RESPONSE:
+    case MAGIC_EVENT_THREAD_RESPONSE:
     case MAGIC_EVENT_UPDATE:
         emit eventFrame(magic, obj);
         break;

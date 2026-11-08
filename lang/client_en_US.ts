@@ -10102,6 +10102,22 @@ What is being decided, and why now.
             <source>label.calendarNothingComing</source>
             <translation>Nothing coming up.</translation>
         </message>
+        <message>
+            <source>button.calendarJoinPlace</source>
+            <translation>Join %1</translation>
+        </message>
+        <message>
+            <source>button.calendarJoinVoice</source>
+            <translation>Join voice</translation>
+        </message>
+        <message>
+            <source>button.calendarWatch</source>
+            <translation>Watch</translation>
+        </message>
+        <message>
+            <source>tooltip.calendarCantJoin</source>
+            <translation>You can’t connect to this channel.</translation>
+        </message>
     </context>
     <context>
         <name>EventPanel</name>
@@ -10172,6 +10188,34 @@ What is being decided, and why now.
         <message>
             <source>label.eventMoreGoing</source>
             <translation>and %1 more</translation>
+        </message>
+        <message>
+            <source>label.eventWhere</source>
+            <translation>Where</translation>
+        </message>
+        <message>
+            <source>button.eventJoin</source>
+            <translation>Join</translation>
+        </message>
+        <message>
+            <source>tooltip.eventCantJoin</source>
+            <translation>You can’t connect to this channel.</translation>
+        </message>
+        <message>
+            <source>label.eventDiscussion</source>
+            <translation>Discussion</translation>
+        </message>
+        <message>
+            <source>button.eventDiscuss</source>
+            <translation>Discuss this event</translation>
+        </message>
+        <message>
+            <source>label.eventOneReply</source>
+            <translation>1 reply</translation>
+        </message>
+        <message>
+            <source>label.eventReplies</source>
+            <translation>%1 replies</translation>
         </message>
     </context>
     <context>
@@ -10299,6 +10343,14 @@ What is being decided, and why now.
         <message>
             <source>label.eventUntilFirst</source>
             <translation>It stops repeating before it starts.</translation>
+        </message>
+        <message>
+            <source>label.eventRoom</source>
+            <translation>Room</translation>
+        </message>
+        <message>
+            <source>label.eventLobby</source>
+            <translation>Lobby</translation>
         </message>
     </context>
     <context>
@@ -10530,6 +10582,26 @@ What is being decided, and why now.
         <message>
             <source>action.calendarNewEvent</source>
             <translation>New event</translation>
+        </message>
+        <message>
+            <source>label.calendarRoomIn</source>
+            <translation>%1 › %2</translation>
+        </message>
+        <message>
+            <source>label.calendarUntitled</source>
+            <translation>Event</translation>
+        </message>
+        <message>
+            <source>label.calendarOnNow</source>
+            <translation>is on now</translation>
+        </message>
+        <message>
+            <source>label.calendarStartsInAMinute</source>
+            <translation>starts in a minute</translation>
+        </message>
+        <message>
+            <source>label.calendarStartsIn</source>
+            <translation>starts in %1 minutes</translation>
         </message>
     </context>
     <context>

@@ -2,11 +2,14 @@
 
 #include "src/controllers/MessageController.h"
 #include "src/controllers/NotificationController.h"
+#include "src/controllers/ThreadController.h"
 #include "src/controllers/UiController.h"
+#include "src/controllers/VoiceController.h"
 #include "src/model/Card.h"
 #include "src/model/ChannelType.h"
 #include "src/model/Lists.h"
 #include "src/model/Role.h"
+#include "src/model/Thread.h"
 #include "src/network/LocalVault.h"
 #include "src/network/SecureProtocol.h"
 #include "src/network/SocketManager.h"
@@ -152,6 +155,8 @@ void CalendarController::connectSignals() {
         importTimer_->stop();
         import_ = Import();
         editWhenLoaded_.clear();
+        tick_->stop();
+        if (page_) page_->calendarView()->setSoon({});
         if (answersDialog_) answersDialog_->close();
         if (page_ && page_->sidePanel() == panel_) page_->setSidePanel(nullptr);
     });
@@ -235,6 +240,18 @@ void CalendarController::connectSignals() {
     connect(panel_, &EventPanel::answersRequested, this, &CalendarController::readAnswers);
     connect(panel_, &EventPanel::editRequested, this, &CalendarController::editOpen);
     connect(panel_, &EventPanel::deleteRequested, this, &CalendarController::deleteOpen);
+    connect(panel_, &EventPanel::joinRequested, this, [this] { join(open_.eventId, open_.occurrence); });
+    connect(panel_, &EventPanel::discussRequested, this, &CalendarController::discuss);
+    connect(view, &CalendarView::joinRequested, this, &CalendarController::join);
+
+    // The ways in open a little before an event and close when it ends: looked at again every half minute while a calendar is open.
+    tick_ = new QTimer(this);
+    tick_->setInterval(30 * 1000);
+    connect(tick_, &QTimer::timeout, this, [this] {
+        if (!calendarOpen()) return;
+        refreshView();
+        refreshPanel();
+    });
 
     // A picture fetched for someone going: the panel drawn again.
     if (UsersTreeModel* users = uiController_->getUsersTreeModel()) {
@@ -270,6 +287,8 @@ void CalendarController::placeChanged() {
         channel_.clear();
         asked_.clear();
         open_ = Open();
+        tick_->stop();
+        page_->calendarView()->setSoon({});
         return;
     }
 
@@ -358,6 +377,17 @@ void CalendarController::handleFrame(quint32 magic, const QJsonObject& obj) {
             break;
         }
 
+        case MAGIC_EVENT_THREAD_RESPONSE: {
+            // Its discussion, started or found: opened beside the calendar, if the event is still the one open.
+            if (!ok) {
+                prompts_->warn(text("messageBox.calendarFailed.title"), error);
+                break;
+            }
+            if (obj["eventId"].toString() != open_.eventId || !threads_ || !calendarOpen()) break;
+            threads_->open(obj["threadId"].toString());
+            break;
+        }
+
         case MAGIC_EVENT_GET_RESPONSE: {
             const QJsonObject event = obj["event"].toObject();
             if (!ok) {
@@ -390,6 +420,7 @@ void CalendarController::handleFrame(quint32 magic, const QJsonObject& obj) {
             open_.mine = mine["status"].toString();
             open_.myAnswers = mine["answers"].toArray();
             open_.mayReadAnswers = obj["mayReadAnswers"].toBool();
+            open_.replies = info.threadId != 0 ? std::max(0, obj["threadReplies"].toInt()) : -1;
 
             // What the views show of it follows what is known now.
             const QString key = occurrenceKey(id, open_.occurrence);
@@ -604,6 +635,14 @@ CalendarView::Occurrence CalendarController::occurrenceOf(const Event& e, qint64
     const QString key = occurrenceKey(o.eventId, start);
     o.going = counts_.value(key).value(0);
     o.mine = mine_.value(key);
+
+    // The call it happens in, and the way in while it is near.
+    o.place = callPlaceOf(e.info);
+    if (!o.place.isEmpty()) {
+        o.placeStreaming = session_->channelType(e.info.placeChannelId) == model::ChannelType::Streaming;
+        o.joinOpen = joinOpen(o.start, o.end, QDateTime::currentMSecsSinceEpoch());
+        o.mayJoin = voice_ && session_->canIn(e.info.placeChannelId, model::Connect);
+    }
     return o;
 }
 
@@ -620,6 +659,8 @@ void CalendarController::refreshView() {
     view->setOccurrences(items, anchor_);
     view->setSelected(open_.eventId, open_.occurrence);
     view->showMessage(QString());
+    refreshSoon(items);
+    if (!tick_->isActive()) tick_->start();
 }
 
 void CalendarController::openOccurrence(const QString& eventId, qint64 occurrence) {
@@ -666,7 +707,8 @@ void CalendarController::refreshPanel() {
 
     // By whom, where, and how often.
     QStringList byline{ text("label.calendarBy").arg(nameOf(e.info.organizerId)) };
-    if (e.info.placeChannelId != 0) {
+    const QString call = callPlaceOf(e.info);
+    if (e.info.placeChannelId != 0 && call.isEmpty()) {
         const QString place = uiController_->getMessageModel()->nameForChannelId(e.info.placeChannelId);
         if (!place.isEmpty()) byline << text("label.calendarIn").arg(place);
     }
@@ -727,6 +769,16 @@ void CalendarController::refreshPanel() {
     d.mayChange = (e.info.organizerId == me && session_->canIn(channel, model::CreateEvents))
                || session_->canIn(channel, model::ManageEvents);
     d.mayReadAnswers = open_.mayReadAnswers;
+
+    // Where, as a call with its way in; and how much its discussion has.
+    d.place = call;
+    if (!call.isEmpty()) {
+        const qint64 end = open_.occurrence + std::max<qint64>(0, e.info.endMs - e.info.startMs);
+        d.placeStreaming = session_->channelType(e.info.placeChannelId) == model::ChannelType::Streaming;
+        d.joinOpen = joinOpen(open_.occurrence, end, QDateTime::currentMSecsSinceEpoch());
+        d.mayJoin = voice_ && session_->canIn(e.info.placeChannelId, model::Connect);
+    }
+    d.replies = e.info.threadId != 0 ? std::max(0, open_.replies) : -1;
     panel_->setData(d);
 }
 
@@ -879,6 +931,7 @@ namespace {
         if (v.repeat != events::Repeat::None && v.until.isValid())
             request["until"] = std::max(start, QDateTime(v.until.addDays(1), QTime(0, 0), zone).toMSecsSinceEpoch() - 1);
         if (v.placeChannelId != 0) request["placeChannelId"] = QString::number(v.placeChannelId);
+        if (v.placeChannelId != 0 && v.placeRoomId != 0) request["placeRoomId"] = QString::number(v.placeRoomId);
         if (!v.spec.questions.isEmpty()) request["spec"] = v.spec.toJson();
         return true;
     }
@@ -918,13 +971,24 @@ EventDialog::Choices CalendarController::placeChoices() const {
     for (quint64 id : session_->channelIds()) {
         if (session_->threadParent(id) != 0 || !session_->canIn(id, model::ViewChannel)) continue;
         const QString name = names->nameForChannelId(id);
-        if (!name.isEmpty()) choices.places.append({ id, name });
+        if (name.isEmpty()) continue;
+        choices.places.append({ id, name });
+
+        // A voice channel's permanent rooms, as known; asked for once, the dialog told when they come.
+        if (session_->channelType(id) != model::ChannelType::Voice || !voice_) continue;
+        choices.voice.insert(id);
+        voice_->requestRooms(id);
+        QVector<QPair<quint64, QString>> rooms;
+        for (const VoiceRoomInfo& r : voice_->setup(id).rooms)
+            if (!r.temporary) rooms.append({ r.id, r.name });
+        choices.rooms.insert(id, rooms);
     }
     return choices;
 }
 
 void CalendarController::openNewEvent(const QString& channelId, const EventDialog::Values& start) {
     auto* dialog = new EventDialog(placeChoices(), start, false);
+    dialog_ = dialog;
     connect(dialog, &QDialog::accepted, this, [this, dialog, channelId] {
         QJsonObject request{ {"channelId", channelId} };
         const QString zone = QString::fromUtf8(QTimeZone::systemTimeZoneId());
@@ -953,6 +1017,7 @@ void CalendarController::editOpen() {
     was.description = words.description;
     was.place = words.place;
     was.placeChannelId = info.placeChannelId;
+    was.placeRoomId = info.placeRoomId;
     was.allDay = info.allDay;
     if (info.allDay) {
         was.start = QDateTime(QDateTime::fromMSecsSinceEpoch(info.startMs, zone).date(), QTime(0, 0));
@@ -971,6 +1036,7 @@ void CalendarController::editOpen() {
     was.questions = words.questions;
 
     auto* dialog = new EventDialog(placeChoices(), was, true);
+    dialog_ = dialog;
     const QString eventId = open_.eventId;
     const QString channelId = channel_;
     const QString zoneId = events::isZone(info.zone) ? info.zone : QStringLiteral("UTC");
@@ -1589,6 +1655,100 @@ QString CalendarController::nameOf(quint64 userId) const {
     if (userId == 0) return {};
     const QString name = uiController_->getMessageModel()->nameForUserId(userId);
     return name.isEmpty() ? text("label.calendarSomeone") : name;
+}
+
+void CalendarController::setVoice(VoiceController* voice) {
+    voice_ = voice;
+
+    // Rooms known later: the dialog being written offers them, and the names shown follow.
+    connect(voice_, &VoiceController::roomsChanged, this, [this](quint64 channelId) {
+        if (dialog_) {
+            QVector<QPair<quint64, QString>> rooms;
+            for (const VoiceRoomInfo& r : voice_->setup(channelId).rooms)
+                if (!r.temporary) rooms.append({ r.id, r.name });
+            dialog_->setRooms(channelId, rooms);
+        }
+        if (!calendarOpen()) return;
+        refreshView();
+        refreshPanel();
+    });
+}
+
+QString CalendarController::callPlaceOf(const events::EventInfo& e) const {
+    const quint64 channel = e.placeChannelId;
+    if (channel == 0 || !session_->canIn(channel, model::ViewChannel)) return QString();
+    const model::ChannelType type = session_->channelType(channel);
+    if (type != model::ChannelType::Voice && type != model::ChannelType::Streaming) return QString();
+
+    const QString name = uiController_->getMessageModel()->nameForChannelId(channel);
+    if (name.isEmpty()) return QString();
+    if (e.placeRoomId == 0 || !voice_) return name;
+
+    // Its room by name, once the channel's rooms are known; the channel alone until then, or once the room is gone.
+    voice_->requestRooms(channel);
+    for (const VoiceRoomInfo& r : voice_->setup(channel).rooms)
+        if (r.id == e.placeRoomId) return text("label.calendarRoomIn").arg(name, r.name);
+    return name;
+}
+
+bool CalendarController::joinOpen(qint64 start, qint64 end, qint64 nowMs) {
+    return nowMs >= start - events::kJoinEarlyMs && nowMs < std::max(end, start + 60 * 1000);
+}
+
+void CalendarController::join(const QString& eventId, qint64 occurrence) {
+    const auto it = events_.constFind(eventId);
+    if (it == events_.constEnd() || !voice_ || callPlaceOf(it->info).isEmpty()) return;
+
+    const events::EventInfo& e = it->info;
+    const qint64 end = occurrence + std::max<qint64>(0, e.endMs - e.startMs);
+    if (!joinOpen(occurrence, end, QDateTime::currentMSecsSinceEpoch()) || !session_->canIn(e.placeChannelId, model::Connect)) return;
+
+    // A room it names, while it is still there; else the lobby. A streaming channel is watched, its talk joined from there.
+    if (session_->channelType(e.placeChannelId) == model::ChannelType::Streaming) {
+        voice_->join(e.placeChannelId, false);
+        return;
+    }
+    quint64 room = 0;
+    for (const VoiceRoomInfo& r : voice_->setup(e.placeChannelId).rooms)
+        if (r.id == e.placeRoomId) room = r.id;
+    voice_->moveTo(e.placeChannelId, room);
+}
+
+void CalendarController::discuss() {
+    if (!calendarOpen() || open_.eventId.isEmpty() || !threads_) return;
+    const auto it = events_.constFind(open_.eventId);
+    if (it == events_.constEnd()) return;
+
+    // One it has opens; the first is started, named for it.
+    if (it->info.threadId != 0) {
+        threads_->open(QString::number(it->info.threadId));
+        return;
+    }
+    const QString name = (it->title.isEmpty() ? text("label.calendarUntitled") : it->title).left(model::kThreadNameMax);
+    send(MAGIC_EVENT_THREAD, QJsonObject{ {"eventId", open_.eventId}, {"name", name} });
+}
+
+void CalendarController::refreshSoon(const QVector<CalendarView::Occurrence>& items) {
+    // The nearest one this account said it goes to, or may, that happens in a call and may be joined now.
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    const CalendarView::Occurrence* soonest = nullptr;
+    for (const CalendarView::Occurrence& o : items) {
+        if (!o.joinOpen || o.place.isEmpty() || (o.mine != QLatin1String("going") && o.mine != QLatin1String("maybe"))) continue;
+        if (!soonest || o.start < soonest->start) soonest = &o;
+    }
+
+    CalendarView::Soon soon;
+    if (soonest) {
+        soon.eventId = soonest->eventId;
+        soon.occurrence = soonest->start;
+        soon.title = soonest->title;
+        const int minutes = static_cast<int>((soonest->start - now + 59 * 1000) / (60 * 1000));
+        soon.when = soonest->start <= now ? text("label.calendarOnNow")
+                  : minutes <= 1 ? text("label.calendarStartsInAMinute") : text("label.calendarStartsIn").arg(minutes);
+        soon.streaming = soonest->placeStreaming;
+        soon.mayJoin = soonest->mayJoin;
+    }
+    page_->calendarView()->setSoon(soon);
 }
 
 void CalendarController::send(quint32 magic, const QJsonObject& request) {

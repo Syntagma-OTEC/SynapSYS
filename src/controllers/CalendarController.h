@@ -43,7 +43,9 @@ namespace synapsys::controller {
 
     class MessageController;
     class NotificationController;
+    class ThreadController;
     class UiController;
+    class VoiceController;
 
     /**
      * @class CalendarController
@@ -61,6 +63,10 @@ namespace synapsys::controller {
 
         /** @brief Asks for a new event in calendar @p channelId, written in already: from a scheduling poll's best time. */
         void newEventIn(quint64 channelId, const QString& title, const QDateTime& start, const QDateTime& end);
+
+        /** @brief What joins an event's call and what opens its discussion; both made after this. */
+        void setVoice(VoiceController* voice);
+        void setThreads(ThreadController* threads) { threads_ = threads; }
 
     private:
         /** @brief An event as this client knows it: what the server says, its title opened. */
@@ -80,6 +86,7 @@ namespace synapsys::controller {
             QString mine;
             QJsonArray myAnswers;      ///< Written ones sealed.
             bool mayReadAnswers = false;
+            int replies = -1;          ///< Its discussion's messages; -1 while it has none.
         };
 
         /** @return Whether a calendar is what is open. */
@@ -210,6 +217,21 @@ namespace synapsys::controller {
         QString nameOf(quint64 userId) const;
         void send(quint32 magic, const QJsonObject& request);
 
+        /** @return The call an event happens in, "Lounge › Raid team"; empty when its place is no voice or streaming channel this account sees. */
+        QString callPlaceOf(const model::events::EventInfo& e) const;
+
+        /** @return Whether an occurrence from @p start to @p end may be joined at @p nowMs: from a little before it until it ends. */
+        static bool joinOpen(qint64 start, qint64 end, qint64 nowMs);
+
+        /** @brief Into the call an occurrence happens in: its room of a voice channel, or watching a streaming one. */
+        void join(const QString& eventId, qint64 occurrence);
+
+        /** @brief Opens the open event's discussion, started first if it has none. */
+        void discuss();
+
+        /** @brief The line over the calendar: the nearest occurrence in a call this account is going to, or none. */
+        void refreshSoon(const QVector<CalendarView::Occurrence>& items);
+
         QPointer<ChatPage>      page_;
         UiController*           uiController_;
         MessageController*      messageController_;
@@ -219,6 +241,10 @@ namespace synapsys::controller {
         ui::IUserPrompts*       prompts_;
 
         EventPanel* panel_ = nullptr;
+        VoiceController* voice_ = nullptr;
+        ThreadController* threads_ = nullptr;
+        QPointer<EventDialog> dialog_;   ///< The event being written, told of rooms as they become known.
+        QTimer* tick_ = nullptr;         ///< Keeps the ways in and the line over the calendar up to the minute.
 
         /** @brief The calendar shown, how, and from which day. */
         QString channel_;

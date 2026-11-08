@@ -5,7 +5,8 @@
  *
  * As the board has it: when it is, its title, who organised it and where,
  * what it says, the three answers with how many gave each, this account's
- * answers to what it asks, who is going, and its reminder and export. What
+ * answers to what it asks, where it happens with a way in, its discussion,
+ * who is going, and its reminder and export. What
  * is shown comes from the controller; what is done here is only asked for.
  */
 
@@ -55,6 +56,13 @@ public:
         QString reminder;      ///< "Reminder 1 hour before", or "No reminder".
         bool    mayChange = false;
         bool    mayReadAnswers = false;
+
+        // Where it happens when that is a call: "Lounge › Raid team", and whether it may be joined now.
+        QString place;          ///< Empty when it happens in no voice or streaming channel.
+        bool    placeStreaming = false;
+        bool    joinOpen = false;   ///< From kJoinEarlyMs before it starts until it ends.
+        bool    mayJoin = false;    ///< This account may connect there.
+        int     replies = -1;       ///< Its discussion's messages; -1 while it has none.
     };
 
     explicit EventPanel(QWidget* parent = nullptr);
@@ -71,6 +79,8 @@ signals:
     void answersRequested();
     void editRequested();
     void deleteRequested();
+    void joinRequested();
+    void discussRequested();
 
 private:
     QLabel*      when_ = nullptr;
@@ -89,6 +99,12 @@ private:
     QPushButton* readAnswers_ = nullptr;
     QPushButton* edit_ = nullptr;
     QPushButton* delete_ = nullptr;
+    QWidget*     where_ = nullptr;
+    QLabel*      whereIcon_ = nullptr;
+    QLabel*      placeName_ = nullptr;
+    QPushButton* join_ = nullptr;
+    QPushButton* discuss_ = nullptr;
+    QLabel*      replies_ = nullptr;
 
     Data data_;
 };
