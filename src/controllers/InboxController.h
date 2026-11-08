@@ -53,6 +53,10 @@ namespace synapsys::controller {
         /** @brief A card in a thread was picked: open the thread at the message. */
         void threadMessageRequested(const synapsys::model::Thread& thread, const QString& messageId);
 
+    public slots:
+        /** @brief An author reminded this account of a post: counted on the button, or listed at once while the inbox is open. */
+        void onPostReminded();
+
     private:
         void open();
         void close();

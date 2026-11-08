@@ -751,7 +751,7 @@ QString AuditLogSection::summary(const QJsonObject& entry) {
         "invite.create", "invite.revoke", "invite.pause", "invite.resume",
         "message.delete", "message.bulk_delete", "message.bulk_move", "message.pin", "message.unpin", "message.card_close",
         "message.page_delete", "message.page_access", "message.page_template", "message.page_template_delete",
-        "message.page_comment_resolve", "message.page_comment_reopen", "message.page_comment_delete",
+        "message.page_comment_resolve", "message.page_comment_reopen", "message.page_comment_delete", "message.post_schedule_cancel",
         "message.item_delete", "message.reaction_clear", "message.forum_tags", "message.item_edit",
         "message.album_edit", "message.album_delete",
         "event.edit", "event.delete", "event.poll_close", "event.poll_replace",

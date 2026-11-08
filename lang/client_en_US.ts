@@ -2542,6 +2542,22 @@ You will be shown the new codes once. Continue?</translation>
             <source>messageBox.dueRequired.error</source>
             <translation>A repeating item needs a due date.</translation>
         </message>
+        <message>
+            <source>messageBox.invalidTime.error</source>
+            <translation>That time can’t be used. Pick one between a minute and a year from now.</translation>
+        </message>
+        <message>
+            <source>messageBox.scheduleLimit.error</source>
+            <translation>This channel has as many posts waiting as it can hold. Wait for one to go out, or cancel one.</translation>
+        </message>
+        <message>
+            <source>messageBox.scheduleNotFound.error</source>
+            <translation>That post has already gone out or was cancelled.</translation>
+        </message>
+        <message>
+            <source>messageBox.notAsked.error</source>
+            <translation>This post doesn’t ask to be confirmed.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -3636,6 +3652,38 @@ Open it in your mail app?</translation>
         <message>
             <source>tooltip.moderatePost</source>
             <translation>More for this post</translation>
+        </message>
+        <message>
+            <source>button.gotIt</source>
+            <translation>Got it</translation>
+        </message>
+        <message>
+            <source>button.gotItDone</source>
+            <translation>You got it</translation>
+        </message>
+        <message>
+            <source>label.gotItCount</source>
+            <translation>%1 of %2 got it</translation>
+        </message>
+        <message>
+            <source>label.notYet</source>
+            <translation>%1 not yet</translation>
+        </message>
+        <message>
+            <source>button.seeWho</source>
+            <translation>See who</translation>
+        </message>
+        <message>
+            <source>button.remindThem</source>
+            <translation>Remind them</translation>
+        </message>
+        <message>
+            <source>label.remindedJustNow</source>
+            <translation>Reminded just now</translation>
+        </message>
+        <message>
+            <source>label.remindedHoursAgo</source>
+            <translation>Reminded %1 h ago</translation>
         </message>
     </context>
     <context>
@@ -4869,6 +4917,18 @@ Open it in your mail app?</translation>
         <message>
             <source>label.notificationSavedReminderBody</source>
             <translation>A message you saved is due.</translation>
+        </message>
+        <message>
+            <source>label.notificationPostReminder</source>
+            <translation>%1 asks you to read a post</translation>
+        </message>
+        <message>
+            <source>label.notificationPostReminderBody</source>
+            <translation>Please read: %1</translation>
+        </message>
+        <message>
+            <source>label.notificationPostReminderHidden</source>
+            <translation>A post is waiting for you to press Got it.</translation>
         </message>
     </context>
     <context>
@@ -6221,6 +6281,10 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>audit.channel.list_template_delete</source>
             <translation>%1 deleted a list template in %2</translation>
+        </message>
+        <message>
+            <source>audit.message.post_schedule_cancel</source>
+            <translation>%1 canceled someone’s scheduled post in %2</translation>
         </message>
     </context>
     <context>
@@ -7588,6 +7652,82 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
             <source>tab.announcementsArchive</source>
             <translation>Archive</translation>
         </message>
+        <message>
+            <source>tab.announcementsScheduled</source>
+            <translation>Scheduled</translation>
+        </message>
+        <message>
+            <source>tab.announcementsScheduledCount</source>
+            <translation>Scheduled %1</translation>
+        </message>
+        <message>
+            <source>label.nothingScheduled</source>
+            <translation>Nothing is scheduled here.</translation>
+        </message>
+        <message>
+            <source>label.postUnreadable</source>
+            <translation>A post that can’t be read</translation>
+        </message>
+        <message>
+            <source>label.alsoIn</source>
+            <translation>also in %1</translation>
+        </message>
+        <message>
+            <source>button.editScheduled</source>
+            <translation>Edit</translation>
+        </message>
+        <message>
+            <source>button.cancelScheduled</source>
+            <translation>Cancel</translation>
+        </message>
+        <message>
+            <source>label.cancelScheduledTitle</source>
+            <translation>Cancel this post?</translation>
+        </message>
+        <message>
+            <source>label.cancelScheduledBody</source>
+            <translation>“%1” won’t go out, in this channel or any other it was set for.</translation>
+        </message>
+        <message>
+            <source>messageBox.postScheduled.title</source>
+            <translation>Post scheduled</translation>
+        </message>
+        <message>
+            <source>messageBox.postScheduled.body</source>
+            <translation>It goes out at the time you set. You’ll find it under Scheduled until then.</translation>
+        </message>
+        <message>
+            <source>messageBox.postNotPublished.title</source>
+            <translation>Post not published</translation>
+        </message>
+        <message>
+            <source>messageBox.postNotPublished.body</source>
+            <translation>A post you scheduled in %1 couldn’t go out: %2</translation>
+        </message>
+        <message>
+            <source>label.remindTitle</source>
+            <translation>Remind them?</translation>
+        </message>
+        <message>
+            <source>label.remindBody</source>
+            <translation>Everyone who hasn’t pressed Got it on “%1” gets a notification and an entry in their inbox. You can remind them again in 12 hours.</translation>
+        </message>
+        <message>
+            <source>messageBox.reminded.title</source>
+            <translation>Reminded</translation>
+        </message>
+        <message>
+            <source>messageBox.reminded.body</source>
+            <translation>%1 people were reminded.</translation>
+        </message>
+        <message>
+            <source>messageBox.remindedOne.body</source>
+            <translation>1 person was reminded.</translation>
+        </message>
+        <message>
+            <source>label.remindLater</source>
+            <translation>They were reminded recently. You can remind them again in about %1 h.</translation>
+        </message>
     </context>
     <context>
         <name>PostDialog</name>
@@ -7666,6 +7806,66 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>button.layoutLast</source>
             <translation>Image last</translation>
+        </message>
+        <message>
+            <source>label.postPublish</source>
+            <translation>When</translation>
+        </message>
+        <message>
+            <source>button.postNow</source>
+            <translation>Now</translation>
+        </message>
+        <message>
+            <source>button.postLater</source>
+            <translation>Later</translation>
+        </message>
+        <message>
+            <source>button.schedulePost</source>
+            <translation>Schedule</translation>
+        </message>
+        <message>
+            <source>label.postZone</source>
+            <translation>Your time zone, %1 · %2 UTC</translation>
+        </message>
+        <message>
+            <source>label.postTooSoon</source>
+            <translation>Pick a time at least a minute from now.</translation>
+        </message>
+        <message>
+            <source>label.postTooLate</source>
+            <translation>Pick a time within a year.</translation>
+        </message>
+        <message>
+            <source>label.postAlsoIn</source>
+            <translation>Also post in</translation>
+        </message>
+        <message>
+            <source>label.postAlsoNote</source>
+            <translation>Only announcement channels where you can post. Each gets its own copy, so editing one doesn’t change the others.</translation>
+        </message>
+        <message>
+            <source>label.postAlsoFixed</source>
+            <translation>It goes to these channels too. Changes here apply to every copy.</translation>
+        </message>
+        <message>
+            <source>button.postAlsoAdd</source>
+            <translation>+ Channel</translation>
+        </message>
+        <message>
+            <source>tooltip.postAlsoRemove</source>
+            <translation>Don’t post here</translation>
+        </message>
+        <message>
+            <source>label.postBadTime</source>
+            <translation>Type the time as hours and minutes, like 09:30.</translation>
+        </message>
+        <message>
+            <source>label.postConfirm</source>
+            <translation>Ask readers to confirm</translation>
+        </message>
+        <message>
+            <source>label.postConfirmNote</source>
+            <translation>Adds a Got it button and shows how many have pressed it.</translation>
         </message>
     </context>
     <context>
@@ -16347,6 +16547,58 @@ Top 5:
             <source>reason.columnGone</source>
             <translation>The column it moves items to is gone from %1</translation>
         </message>
+        <message>
+            <source>trigger.postPublished</source>
+            <translation>A scheduled post goes out</translation>
+        </message>
+        <message>
+            <source>label.noAnnouncements</source>
+            <translation>There are no announcement channels yet</translation>
+        </message>
+        <message>
+            <source>label.everyAnnouncements</source>
+            <translation>Every announcement channel</translation>
+        </message>
+        <message>
+            <source>field.inAnnouncements</source>
+            <translation>In</translation>
+        </message>
+        <message>
+            <source>summary.whenPostPublished</source>
+            <translation>When a scheduled post goes out in %1</translation>
+        </message>
+        <message>
+            <source>label.anyAnnouncements</source>
+            <translation>any announcement channel</translation>
+        </message>
+        <message>
+            <source>values.post</source>
+            <translation>THE POST</translation>
+        </message>
+        <message>
+            <source>value.postTitle</source>
+            <translation>Its title</translation>
+        </message>
+        <message>
+            <source>value.postChannel</source>
+            <translation>Its channel</translation>
+        </message>
+        <message>
+            <source>example.postTitle</source>
+            <translation>Maintenance window on Saturday</translation>
+        </message>
+        <message>
+            <source>example.postChannel</source>
+            <translation>announcements</translation>
+        </message>
+        <message>
+            <source>test.postPublished</source>
+            <translation>%1’s scheduled post went out</translation>
+        </message>
+        <message>
+            <source>who.post_published</source>
+            <translation>%1’s scheduled post went out</translation>
+        </message>
     </context>
     <context>
         <name>CommandPopup</name>
@@ -17216,6 +17468,10 @@ Reached at %2</translation>
             <source>tab.savedCount</source>
             <translation>Saved · %1</translation>
         </message>
+        <message>
+            <source>label.kindReminder</source>
+            <translation>Please read</translation>
+        </message>
     </context>
     <context>
         <name>InboxController</name>
@@ -17238,6 +17494,10 @@ Reached at %2</translation>
         <message>
             <source>label.inThread</source>
             <translation>#%1 › %2</translation>
+        </message>
+        <message>
+            <source>label.pleaseRead</source>
+            <translation>Please read: %1</translation>
         </message>
     </context>
     <context>
@@ -20140,6 +20400,17 @@ Reached at %2</translation>
         <message>
             <source>hiring.sample1c</source>
             <translation>Ask the team</translation>
+        </message>
+    </context>
+    <context>
+        <name>PostAcksDialog</name>
+        <message>
+            <source>dialog.postAcks.title</source>
+            <translation>Who hasn’t got it yet</translation>
+        </message>
+        <message>
+            <source>label.everyoneGotIt</source>
+            <translation>Everyone got it.</translation>
         </message>
     </context>
 </TS>

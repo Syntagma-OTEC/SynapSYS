@@ -40,6 +40,9 @@ public:
      */
     explicit UiMessageDelegate(QObject* parent = nullptr);
 
+    /** @return What "Remind them" says: itself, or how long ago they were reminded. */
+    QString remindText(const QModelIndex& index) const;
+
     /**
      * @brief Paints one message row.
      * @param painter The painter to draw with.
@@ -495,6 +498,11 @@ public:
 
     /** @brief A post's "Comment" was clicked, and it has no comments yet: its thread is to be started. */
     void postCommentClicked(const QModelIndex& index);
+
+    /** @brief On a post that asks: Got it, who has not, or remind them. */
+    void postAckClicked(const QModelIndex& index);
+    void postSeeWhoClicked(const QModelIndex& index);
+    void postRemindClicked(const QModelIndex& index);
 
     /**
      * @brief A reaction under a message was clicked: the account's own is added or taken back.
@@ -1175,6 +1183,12 @@ private:
         QRect footer;            ///< Its reactions and links.
         QRect comments;          ///< "N comments", or "Comment".
         QRect readAll;           ///< "Read all"; null when it is not folded.
+        QRect gotIt;             ///< A post that asks: its Got it button; null for any other.
+        QRect ackBar;            ///< How many got it, as a bar.
+        QRect ackText;           ///< "14 of 40 got it".
+        QRect notYet;            ///< "26 haven't", for its author and managers; null for others.
+        QRect seeWho;            ///< "See who".
+        QRect remind;            ///< "Remind them", or when they were last.
         int reactionsRight = 0;  ///< How far its reactions may run before the links.
         int bottom = 0;          ///< Where its row ends.
     };
@@ -1184,6 +1198,9 @@ private:
      * @param layout Its body's layout; without one, only where the body starts is known.
      */
     PostGeometry postGeometry(const QRect& row, const QModelIndex& index, const QFont& font, const CachedLayout* layout) const;
+
+    /** @return Where a post that asks has its parts on screen: Got it, "See who" and "Remind them"; nulls for none. */
+    PostGeometry postAckOnScreen(const QRect& itemRect, const QModelIndex& index) const;
 
     /** @return How wide a post's words run in its card: all of it, or what a cover beside them leaves. */
     int postTextWidth(const QRect& row, const QModelIndex& index) const;

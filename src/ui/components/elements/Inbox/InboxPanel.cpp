@@ -55,6 +55,7 @@ namespace {
             case InboxPanel::Kind::Reply:    return text("label.kindReply");
             case InboxPanel::Kind::Role:     return text("label.kindRole");
             case InboxPanel::Kind::Everyone: return text("label.kindEveryone");
+            case InboxPanel::Kind::Reminder: return text("label.kindReminder");
             default:                         return text("label.kindYou");
         }
     }

@@ -436,6 +436,10 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
         {"TEMPLATE_LIMIT",     "messageBox.templateLimit.error"},
         {"TEMPLATE_NOT_FOUND", "messageBox.templateNotFound.error"},
         {"DUE_REQUIRED",       "messageBox.dueRequired.error"},
+        {"INVALID_TIME",       "messageBox.invalidTime.error"},
+        {"SCHEDULE_LIMIT",     "messageBox.scheduleLimit.error"},
+        {"SCHEDULE_NOT_FOUND", "messageBox.scheduleNotFound.error"},
+        {"NOT_ASKED",          "messageBox.notAsked.error"},
         {"COMMENT_NOT_FOUND",  "messageBox.commentNotFound.error"},
         {"COMMENT_LIMIT",      "messageBox.commentLimit.error"},
         {"REPLY_LIMIT",        "messageBox.replyLimit.error"},
@@ -1489,6 +1493,18 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
 
     case MAGIC_POST_ARCHIVE_RESPONSE:
         if (isSuccessStatus(obj)) emit postArchiveReceived(obj["channelId"].toString(), obj["months"].toArray(), obj["posters"].toArray());
+        break;
+
+    case MAGIC_POST_SCHEDULE_RESPONSE:
+    case MAGIC_POST_SCHEDULED_RESPONSE:
+    case MAGIC_POST_SCHEDULE_CANCEL_RESPONSE:
+    case MAGIC_POST_SCHEDULED_UPDATE:
+    case MAGIC_POST_ACK_RESPONSE:
+    case MAGIC_POST_ACKS_RESPONSE:
+    case MAGIC_POST_REMIND_RESPONSE:
+    case MAGIC_POST_ACK_UPDATE:
+    case MAGIC_POST_REMINDER:
+        emit postScheduleFrame(magic, obj);
         break;
 
     case MAGIC_FORUM_LIST_RESPONSE:

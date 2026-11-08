@@ -553,6 +553,7 @@ const UiMessageModel::Markup& UiMessageModel::markupAt(int row) const {
         const synapsys::model::posts::PostText post = synapsys::utils::cards::postOf(msg);
         m.postTitle = post.title;
         m.postLayout = static_cast<int>(post.layout);
+        m.postConfirm = post.confirm;
         m.body = MessageMarkup::body(post.body);
         const auto pictures = MessageMarkup::attachments(post.body);
         if (!pictures.isEmpty()) m.previewImage = pictures.first();
@@ -846,6 +847,12 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
     case PostLayoutRole:
         if (msg.kind() != synapsys::model::posts::kPost || msg.deleted()) return QVariant();
         return markupAt(row).postLayout;
+
+    case PostConfirmRole:
+        return msg.kind() == synapsys::model::posts::kPost && !msg.deleted() && markupAt(row).postConfirm;
+
+    case PostAcksRole:
+        return postAcks_.value(msg.id());
 
     case CardRole: {
         if (!synapsys::model::cards::isCardKind(msg.kind()) || msg.deleted()) return QVariant();
@@ -1268,6 +1275,17 @@ void UiMessageModel::setPinned(const QString& messageId, const QDateTime& at, qu
     touch(row);
     const QModelIndex at_ = index(row);
     emit dataChanged(at_, at_, {PinnedRole, ContinuationRole});
+}
+
+void UiMessageModel::setPostAcks(const QString& messageId, const QJsonObject& acks) {
+    if (postAcks_.value(messageId) == acks) return;
+    postAcks_.insert(messageId, acks);
+
+    const int row = rowForMessageId(messageId);
+    if (row < 0) return;
+    touch(row);
+    const QModelIndex at = index(row);
+    emit dataChanged(at, at, {PostAcksRole});
 }
 
 void UiMessageModel::setThreadOf(const QString& messageId, const QString& threadId) {

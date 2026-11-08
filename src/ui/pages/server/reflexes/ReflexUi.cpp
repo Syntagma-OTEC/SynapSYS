@@ -115,6 +115,7 @@ namespace synapsys::ui::reflexes {
         if (kind == QLatin1String("message")) return Glyph::Message;
         if (kind == QLatin1String("reaction")) return Glyph::Smile;
         if (isListItem(kind)) return Glyph::List;
+        if (kind == QLatin1String("post_published")) return Glyph::Clock;
         return Glyph::Join;
     }
 
@@ -177,6 +178,11 @@ namespace synapsys::ui::reflexes {
         else if (kind == QLatin1String("join_wave"))
             when = text("summary.whenJoinWave").arg(trigger.value("count").toInt()).arg(trigger.value("seconds").toInt());
         else if (kind == QLatin1String("event_soon"))     when = text("summary.whenEventSoon").arg(lengthText(trigger.value("minutes").toInt() * 60));
+        else if (kind == QLatin1String("post_published")) {
+            const QJsonArray in = trigger.value("channels").toArray();
+            when = text("summary.whenPostPublished").arg(in.size() == 1 && names.channel ? names.channel(in.first().toString().toULongLong())
+                                                                                        : text("label.anyAnnouncements"));
+        }
         else if (isListItem(kind)) {
             const QJsonArray in = trigger.value("channels").toArray();
             const QString where = in.size() == 1 && names.channel ? names.channel(in.first().toString().toULongLong()) : text("label.anyList");
@@ -455,6 +461,12 @@ namespace synapsys::ui::reflexes {
         if (isPick(triggerKind))
             groups.append({ text("values.role"), { { QStringLiteral("role.name"), text("value.roleName"), text("example.roleName") } } });
 
+        // The post that went out.
+        if (triggerKind == QLatin1String("post_published"))
+            groups.append({ text("values.post"), {
+                { QStringLiteral("post.title"), text("value.postTitle"), text("example.postTitle") },
+                { QStringLiteral("post.channel"), text("value.postChannel"), text("example.postChannel") } } });
+
         // The list item added, moved or done.
         if (isListItem(triggerKind))
             groups.append({ text("values.item"), {
@@ -699,6 +711,7 @@ namespace synapsys::ui::reflexes {
             if (what == QLatin1String("reaction")) return text("test.reaction").arg(who);
             if (what == QLatin1String("join_wave")) return text("test.joinWave");
             if (what == QLatin1String("event_soon")) return text("test.eventSoon");
+            if (what == QLatin1String("post_published")) return text("test.postPublished").arg(who);
             if (isListItem(what))
                 return text(what == QLatin1String("list_item_added") ? "test.itemAdded"
                             : what == QLatin1String("list_item_moved") ? "test.itemMoved" : "test.itemDone").arg(who);

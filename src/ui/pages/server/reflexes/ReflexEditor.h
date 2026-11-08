@@ -61,7 +61,8 @@ public:
     void setCategories(const QVector<QPair<QString, quint64>>& categories) { ctx_.categories = categories; }
 
     void setOtherChannels(const QVector<QPair<QString, quint64>>& calendars, const QVector<QPair<QString, quint64>>& lists,
-                          const QVector<QPair<QString, quint64>>& forums, const QVector<QPair<QString, quint64>>& rolesPages = {});
+                          const QVector<QPair<QString, quint64>>& forums, const QVector<QPair<QString, quint64>>& rolesPages = {},
+                          const QVector<QPair<QString, quint64>>& announcements = {});
 
     /** @brief How channels, roles and members are named. */
     void setNames(const synapsys::ui::reflexes::Names& names) { ctx_.names = names; }
@@ -299,6 +300,7 @@ private:
     synapsys::ui::reflexes::RoleSelect* soonIn_ = nullptr;
     synapsys::ui::reflexes::RoleSelect* pickIn_ = nullptr;   ///< A pick's Roles channels; none for every one.
     synapsys::ui::reflexes::RoleSelect* itemIn_ = nullptr;   ///< A list item trigger's lists; none for every one.
+    synapsys::ui::reflexes::RoleSelect* postIn_ = nullptr;   ///< A post's announcement channels; none for every one.
     QComboBox* itemColumn_ = nullptr;                        ///< A moved item's column; "" for any.
     QString wantedColumn_;                                   ///< The column saved, until the list's columns are known.
     synapsys::ui::reflexes::IdPills* soonEvents_ = nullptr;

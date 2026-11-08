@@ -2179,6 +2179,80 @@ QLabel#docsExportOptionDetail {
     font-weight: @type-meta-weight@;
 }
 
+/* A post: now or later, as one switch in two halves; the channels it also goes to; why the time won't do. */
+QFrame#postSegments {
+    background: transparent;
+    border: 1px solid @border-hover@;
+    border-radius: 8px;
+}
+
+QPushButton#postSegment {
+    background-color: @bg-panel@;
+    color: @text-primary@;
+    border: none;
+    border-radius: 8px;
+    min-height: 32px;
+    padding: 0px 18px;
+    font-size: @type-label-size@;
+    font-weight: @type-label-weight@;
+}
+
+QPushButton#postSegment:checked {
+    background-color: @accent@;
+    color: @selected-text@;
+}
+
+QPushButton#postSegment:disabled {
+    color: @text-disabled@;
+}
+
+QPushButton#postAlsoChip {
+    background-color: @chip-on-surface@;
+    color: @chip-on-text@;
+    border: 1px solid @chip-on-border@;
+    border-radius: 8px;
+    min-height: 32px;
+    padding: 0px 10px;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
+}
+
+QPushButton#postAlsoChip:hover {
+    border-color: @border-hover@;
+}
+
+QLabel#postConfirmTitle {
+    background: transparent;
+    color: @text-primary@;
+    font-size: @type-label-size@;
+    font-weight: @type-label-weight@;
+}
+
+QListWidget#postAcksList {
+    background-color: @bg-elevated@;
+    border: 1px solid @border@;
+    border-radius: 6px;
+    color: @text-primary@;
+    font-size: @type-body-size@;
+    font-weight: @type-body-weight@;
+    outline: none;
+}
+
+QListWidget#postAcksList::item {
+    padding: 6px 8px;
+}
+
+QLabel#postProblem {
+    background: transparent;
+    color: @danger@;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
+}
+
+QWidget#scheduledPost {
+    background: transparent;
+}
+
 /* A list item's subtasks: how far they are, and the way to remove one. */
 QProgressBar#listSubtaskProgress {
     background-color: @border@;

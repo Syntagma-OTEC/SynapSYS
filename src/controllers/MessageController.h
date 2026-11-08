@@ -459,6 +459,9 @@ namespace synapsys::controller {
          */
         void postArchiveReceived(const QString& channelId, const QJsonArray& months, const QJsonArray& posters);
 
+        /** @brief A frame about posts waiting to go out or asking to be confirmed: MAGIC_POST_SCHEDULE*, MAGIC_POST_ACK*, MAGIC_POST_REMIND*. */
+        void postScheduleFrame(quint32 magic, const QJsonObject& obj);
+
         /** @brief A page of a forum's posts: the whole answer, its posts as messages with their state. */
         void forumListReceived(const QJsonObject& page);
 

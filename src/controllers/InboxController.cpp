@@ -29,6 +29,7 @@
 #include <QDateTime>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QSet>
 #include <QSettings>
 #include <QStandardItemModel>
 #include <QTimer>
@@ -147,6 +148,15 @@ void InboxController::askCount() {
     socketManager_->sendSecureRequest(MAGIC_INBOX, QJsonDocument(req).toJson(QJsonDocument::Compact));
 }
 
+void InboxController::onPostReminded() {
+    if (page_->isInboxShown()) {
+        appending_ = false;
+        ask();
+    } else if (counted_) {
+        setNewCount(newCount_ + 1);
+    }
+}
+
 void InboxController::open() {
     // New since last time: marked on the cards, and no longer counted on the button.
     freshAfterMs_ = seenMs();
@@ -251,12 +261,32 @@ void InboxController::onAnswer(const QJsonObject& answer) {
     const quint64 me = static_cast<quint64>(session_->user().userId());
     const QVector<quint64> roles = session_->user().roles();
     QVector<InboxPanel::Item> items;
+
+    // Posts their authors asked this account to read, on top: "Please read" and the title, at when it was reminded.
+    QSet<QString> reminded;
+    const QJsonArray reminders = answer.value("reminders").toArray();
+    for (int i = 0; i < reminders.size() && i < search::kPageSize; ++i) {
+        const QJsonObject r = reminders.at(i).toObject();
+        const model::Message found = model::Message::fromJsonObject(r.value("message").toObject());
+        if (found.kind() != model::posts::kPost || !session_->canIn(found.channelId().toULongLong(), model::ViewChannel)) continue;
+        if (network::BlockedUsers::instance().contains(QString::number(found.userId()))) continue;
+
+        const model::Message m = messageController_->decryptForDisplay(found);
+        const QDateTime at = QDateTime::fromMSecsSinceEpoch(static_cast<qint64>(r.value("at").toDouble()));
+        const QString author = m.username().isEmpty() ? model->nameForUserId(m.userId()) : m.username();
+        reminded.insert(m.id());
+        items.append({ m.id(), m.channelId(), QStringLiteral("#") + model->nameForChannelId(m.channelId().toULongLong()), author, at,
+                       text("label.pleaseRead").arg(utils::cards::postOf(m).title.simplified()), InboxPanel::Kind::Reminder,
+                       freshAfterMs_ > 0 && at.toMSecsSinceEpoch() > freshAfterMs_ });
+    }
+
     const QJsonArray messages = answer.value("messages").toArray();
     for (int i = 0; i < messages.size() && i < search::kPageSize; ++i) {
         const model::Message found = model::Message::fromJsonObject(messages.at(i).toObject());
 
         // The server leaves out the blocked, the account's own and what it cannot see; checked again here all the same.
         if (found.userId() == me || network::BlockedUsers::instance().contains(QString::number(found.userId()))) continue;
+        if (reminded.contains(found.id())) continue;
         const auto inThread = threads_.constFind(found.channelId());
         const quint64 place = inThread != threads_.constEnd() ? inThread->channelId : found.channelId().toULongLong();
         if (!session_->canIn(place, model::ViewChannel)) continue;

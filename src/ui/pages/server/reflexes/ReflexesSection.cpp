@@ -304,7 +304,8 @@ void ReflexesSection::showTab(int tab) {
 void ReflexesSection::prepareEditor() {
     editor_->setChannels(textChannels(), textChannels(true));
     editor_->setOtherChannels(channelsOf(synapsys::model::ChannelType::Calendar), channelsOf(synapsys::model::ChannelType::List),
-                              channelsOf(synapsys::model::ChannelType::Forum), channelsOf(synapsys::model::ChannelType::Roles));
+                              channelsOf(synapsys::model::ChannelType::Forum), channelsOf(synapsys::model::ChannelType::Roles),
+                              channelsOf(synapsys::model::ChannelType::Announcements));
     editor_->setCategories(categories());
     editor_->setNames(names());
     if (valuesPage_) editor_->setSavedValues(valuesPage_->infos());

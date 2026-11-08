@@ -2542,6 +2542,22 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
             <source>messageBox.dueRequired.error</source>
             <translation>Ein wiederkehrender Eintrag braucht ein Fälligkeitsdatum.</translation>
         </message>
+        <message>
+            <source>messageBox.invalidTime.error</source>
+            <translation>Diese Zeit geht nicht. Wähle eine zwischen einer Minute und einem Jahr ab jetzt.</translation>
+        </message>
+        <message>
+            <source>messageBox.scheduleLimit.error</source>
+            <translation>In diesem Kanal warten schon so viele Posts, wie er halten kann. Warte, bis einer veröffentlicht ist, oder sage einen ab.</translation>
+        </message>
+        <message>
+            <source>messageBox.scheduleNotFound.error</source>
+            <translation>Dieser Post ist schon veröffentlicht oder wurde abgesagt.</translation>
+        </message>
+        <message>
+            <source>messageBox.notAsked.error</source>
+            <translation>Dieser Post bittet nicht um Bestätigung.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -3636,6 +3652,38 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>tooltip.moderatePost</source>
             <translation>Mehr zu diesem Beitrag</translation>
+        </message>
+        <message>
+            <source>button.gotIt</source>
+            <translation>Verstanden</translation>
+        </message>
+        <message>
+            <source>button.gotItDone</source>
+            <translation>Bestätigt</translation>
+        </message>
+        <message>
+            <source>label.gotItCount</source>
+            <translation>%1 von %2 haben es verstanden</translation>
+        </message>
+        <message>
+            <source>label.notYet</source>
+            <translation>%1 noch nicht</translation>
+        </message>
+        <message>
+            <source>button.seeWho</source>
+            <translation>Wer?</translation>
+        </message>
+        <message>
+            <source>button.remindThem</source>
+            <translation>Erinnern</translation>
+        </message>
+        <message>
+            <source>label.remindedJustNow</source>
+            <translation>Gerade erinnert</translation>
+        </message>
+        <message>
+            <source>label.remindedHoursAgo</source>
+            <translation>Vor %1 Std. erinnert</translation>
         </message>
     </context>
     <context>
@@ -4869,6 +4917,18 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>label.notificationSavedReminderBody</source>
             <translation>Eine gespeicherte Nachricht ist fällig.</translation>
+        </message>
+        <message>
+            <source>label.notificationPostReminder</source>
+            <translation>%1 bittet dich, einen Post zu lesen</translation>
+        </message>
+        <message>
+            <source>label.notificationPostReminderBody</source>
+            <translation>Bitte lesen: %1</translation>
+        </message>
+        <message>
+            <source>label.notificationPostReminderHidden</source>
+            <translation>Ein Post wartet darauf, dass du Verstanden drückst.</translation>
         </message>
     </context>
     <context>
@@ -6221,6 +6281,10 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>audit.channel.list_template_delete</source>
             <translation>%1 hat eine Listenvorlage in %2 gelöscht</translation>
+        </message>
+        <message>
+            <source>audit.message.post_schedule_cancel</source>
+            <translation>%1 hat einen fremden geplanten Post in %2 abgesagt</translation>
         </message>
     </context>
     <context>
@@ -7588,6 +7652,82 @@ In deiner E-Mail-App öffnen?</translation>
             <source>tab.announcementsArchive</source>
             <translation>Archiv</translation>
         </message>
+        <message>
+            <source>tab.announcementsScheduled</source>
+            <translation>Geplant</translation>
+        </message>
+        <message>
+            <source>tab.announcementsScheduledCount</source>
+            <translation>Geplant %1</translation>
+        </message>
+        <message>
+            <source>label.nothingScheduled</source>
+            <translation>Hier ist nichts geplant.</translation>
+        </message>
+        <message>
+            <source>label.postUnreadable</source>
+            <translation>Ein Post, der nicht gelesen werden kann</translation>
+        </message>
+        <message>
+            <source>label.alsoIn</source>
+            <translation>auch in %1</translation>
+        </message>
+        <message>
+            <source>button.editScheduled</source>
+            <translation>Bearbeiten</translation>
+        </message>
+        <message>
+            <source>button.cancelScheduled</source>
+            <translation>Absagen</translation>
+        </message>
+        <message>
+            <source>label.cancelScheduledTitle</source>
+            <translation>Diesen Post absagen?</translation>
+        </message>
+        <message>
+            <source>label.cancelScheduledBody</source>
+            <translation>„%1“ wird nicht veröffentlicht, weder in diesem Kanal noch in anderen, für die er geplant war.</translation>
+        </message>
+        <message>
+            <source>messageBox.postScheduled.title</source>
+            <translation>Post geplant</translation>
+        </message>
+        <message>
+            <source>messageBox.postScheduled.body</source>
+            <translation>Er wird zur gewählten Zeit veröffentlicht. Bis dahin findest du ihn unter „Geplant“.</translation>
+        </message>
+        <message>
+            <source>messageBox.postNotPublished.title</source>
+            <translation>Post nicht veröffentlicht</translation>
+        </message>
+        <message>
+            <source>messageBox.postNotPublished.body</source>
+            <translation>Ein Post, den du in %1 geplant hattest, konnte nicht veröffentlicht werden: %2</translation>
+        </message>
+        <message>
+            <source>label.remindTitle</source>
+            <translation>Erinnern?</translation>
+        </message>
+        <message>
+            <source>label.remindBody</source>
+            <translation>Alle, die bei „%1“ noch nicht Verstanden gedrückt haben, bekommen eine Benachrichtigung und einen Eintrag im Posteingang. Du kannst sie in 12 Stunden erneut erinnern.</translation>
+        </message>
+        <message>
+            <source>messageBox.reminded.title</source>
+            <translation>Erinnert</translation>
+        </message>
+        <message>
+            <source>messageBox.reminded.body</source>
+            <translation>%1 Personen wurden erinnert.</translation>
+        </message>
+        <message>
+            <source>messageBox.remindedOne.body</source>
+            <translation>1 Person wurde erinnert.</translation>
+        </message>
+        <message>
+            <source>label.remindLater</source>
+            <translation>Sie wurden vor Kurzem erinnert. Du kannst sie in etwa %1 Std. erneut erinnern.</translation>
+        </message>
     </context>
     <context>
         <name>PostDialog</name>
@@ -7666,6 +7806,66 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>button.layoutLast</source>
             <translation>Bild unten</translation>
+        </message>
+        <message>
+            <source>label.postPublish</source>
+            <translation>Wann</translation>
+        </message>
+        <message>
+            <source>button.postNow</source>
+            <translation>Jetzt</translation>
+        </message>
+        <message>
+            <source>button.postLater</source>
+            <translation>Später</translation>
+        </message>
+        <message>
+            <source>button.schedulePost</source>
+            <translation>Planen</translation>
+        </message>
+        <message>
+            <source>label.postZone</source>
+            <translation>Deine Zeitzone, %1 · %2 UTC</translation>
+        </message>
+        <message>
+            <source>label.postTooSoon</source>
+            <translation>Wähle eine Zeit mindestens eine Minute ab jetzt.</translation>
+        </message>
+        <message>
+            <source>label.postTooLate</source>
+            <translation>Wähle eine Zeit innerhalb eines Jahres.</translation>
+        </message>
+        <message>
+            <source>label.postAlsoIn</source>
+            <translation>Auch posten in</translation>
+        </message>
+        <message>
+            <source>label.postAlsoNote</source>
+            <translation>Nur Ankündigungskanäle, in denen du posten darfst. Jeder bekommt seine eigene Kopie, eine zu bearbeiten ändert die anderen nicht.</translation>
+        </message>
+        <message>
+            <source>label.postAlsoFixed</source>
+            <translation>Er geht auch in diese Kanäle. Änderungen hier gelten für jede Kopie.</translation>
+        </message>
+        <message>
+            <source>button.postAlsoAdd</source>
+            <translation>+ Kanal</translation>
+        </message>
+        <message>
+            <source>tooltip.postAlsoRemove</source>
+            <translation>Hier nicht posten</translation>
+        </message>
+        <message>
+            <source>label.postBadTime</source>
+            <translation>Gib die Zeit als Stunden und Minuten ein, etwa 09:30.</translation>
+        </message>
+        <message>
+            <source>label.postConfirm</source>
+            <translation>Leser um Bestätigung bitten</translation>
+        </message>
+        <message>
+            <source>label.postConfirmNote</source>
+            <translation>Fügt einen Verstanden-Knopf hinzu und zeigt, wie viele ihn gedrückt haben.</translation>
         </message>
     </context>
     <context>
@@ -16347,6 +16547,58 @@ Die besten 5:
             <source>reason.columnGone</source>
             <translation>Die Spalte, in die er Einträge verschiebt, gibt es in %1 nicht mehr</translation>
         </message>
+        <message>
+            <source>trigger.postPublished</source>
+            <translation>Ein geplanter Post wird veröffentlicht</translation>
+        </message>
+        <message>
+            <source>label.noAnnouncements</source>
+            <translation>Es gibt noch keine Ankündigungskanäle</translation>
+        </message>
+        <message>
+            <source>label.everyAnnouncements</source>
+            <translation>Jeder Ankündigungskanal</translation>
+        </message>
+        <message>
+            <source>field.inAnnouncements</source>
+            <translation>In</translation>
+        </message>
+        <message>
+            <source>summary.whenPostPublished</source>
+            <translation>Wenn ein geplanter Post in %1 veröffentlicht wird</translation>
+        </message>
+        <message>
+            <source>label.anyAnnouncements</source>
+            <translation>einem Ankündigungskanal</translation>
+        </message>
+        <message>
+            <source>values.post</source>
+            <translation>DER POST</translation>
+        </message>
+        <message>
+            <source>value.postTitle</source>
+            <translation>Sein Titel</translation>
+        </message>
+        <message>
+            <source>value.postChannel</source>
+            <translation>Sein Kanal</translation>
+        </message>
+        <message>
+            <source>example.postTitle</source>
+            <translation>Wartung am Samstag</translation>
+        </message>
+        <message>
+            <source>example.postChannel</source>
+            <translation>ankuendigungen</translation>
+        </message>
+        <message>
+            <source>test.postPublished</source>
+            <translation>Der geplante Post von %1 wurde veröffentlicht</translation>
+        </message>
+        <message>
+            <source>who.post_published</source>
+            <translation>Der geplante Post von %1 wurde veröffentlicht</translation>
+        </message>
     </context>
     <context>
         <name>CommandPopup</name>
@@ -17216,6 +17468,10 @@ Erreicht unter %2</translation>
             <source>tab.savedCount</source>
             <translation>Gespeichert · %1</translation>
         </message>
+        <message>
+            <source>label.kindReminder</source>
+            <translation>Bitte lesen</translation>
+        </message>
     </context>
     <context>
         <name>InboxController</name>
@@ -17238,6 +17494,10 @@ Erreicht unter %2</translation>
         <message>
             <source>label.inThread</source>
             <translation>#%1 › %2</translation>
+        </message>
+        <message>
+            <source>label.pleaseRead</source>
+            <translation>Bitte lesen: %1</translation>
         </message>
     </context>
     <context>
@@ -20140,6 +20400,17 @@ Erreicht unter %2</translation>
         <message>
             <source>hiring.sample1c</source>
             <translation>Das Team fragen</translation>
+        </message>
+    </context>
+    <context>
+        <name>PostAcksDialog</name>
+        <message>
+            <source>dialog.postAcks.title</source>
+            <translation>Wer es noch nicht verstanden hat</translation>
+        </message>
+        <message>
+            <source>label.everyoneGotIt</source>
+            <translation>Alle haben es verstanden.</translation>
         </message>
     </context>
 </TS>

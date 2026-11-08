@@ -3201,6 +3201,217 @@ private slots:
     }
 
     // --- Forums (0x11) ---
+    void scheduledPostsWaitGoOutAsTheirAuthorAndCanBeChangedOrCancelled() {
+        REQUIRE_SERVER();
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+        using namespace synapsys::model;
+
+        ProtocolClient owner, a;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        QVERIFY(login(a, userA_, passA_, &f));
+        for (ProtocolClient* c : { &owner, &a }) { c->collect(400); c->forget(); }
+
+        QJsonArray ops;
+        ops.append(QJsonObject{ {"type", "create_category"}, {"name", "Later"}, {"client_id", "temp-lc"} });
+        ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "news"}, {"client_id", "temp-ln"}, {"category_id", "temp-lc"},
+                                {"channel_type", "announcements"} });
+        ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "team-news"}, {"client_id", "temp-lt"}, {"category_id", "temp-lc"},
+                                {"channel_type", "announcements"} });
+        ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "chat"}, {"client_id", "temp-lx"}, {"category_id", "temp-lc"} });
+        QVERIFY(channelBatch(owner, ops, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        const QJsonObject ids = f.payload.value("mappings").toObject();
+        const QString category = ids.value("temp-lc").toString(), news = ids.value("temp-ln").toString(),
+                      team = ids.value("temp-lt").toString(), chat = ids.value("temp-lx").toString();
+
+        struct Cleanup {
+            ProtocolClient& owner; QString category;
+            ~Cleanup() {
+                owner.send(MAGIC_CHANNEL_UPDATE, { {"ops", QJsonArray{ QJsonObject{ {"type", "delete_category"}, {"id", category} } }} });
+                Frame done;
+                owner.await(MAGIC_CHANNEL_RESPONSE, &done);
+                owner.collect(500);
+            }
+        } cleanup{ owner, category };
+
+        Frame tree;
+        QVERIFY(owner.await(MAGIC_CHANNEL_STRUCTURE, &tree));
+        const uint32_t newsKey = keyIn(tree, news), teamKey = keyIn(tree, team);
+        auto seal = [](uint32_t key, const QString& text) { return QString::fromStdString(NCCrypt(key).msgEncrypt(text.toStdString())); };
+        auto copy = [&](const QString& channel, uint32_t key, const QString& title) {
+            return QJsonObject{ {"channelId", channel}, {"content", seal(key, QStringLiteral("{\"title\":\"%1\",\"body\":\"Soon\"}").arg(title))} };
+        };
+        for (ProtocolClient* c : { &owner, &a }) { c->collect(500); c->forget(); }
+
+        auto schedule = [&](ProtocolClient& c, const QJsonArray& posts, qint64 inMs, const QString& group = QString()) {
+            QJsonObject body{ {"publishAt", QDateTime::currentMSecsSinceEpoch() + inMs}, {"posts", posts} };
+            if (!group.isEmpty()) body["groupId"] = group;
+            c.send(MAGIC_POST_SCHEDULE, body);
+            Frame r;
+            if (!c.await(MAGIC_POST_SCHEDULE_RESPONSE, &r)) return QStringLiteral("!NO_ANSWER");
+            return r.status == 0 ? r.payload.value("groupId").toString() : QStringLiteral("!") + r.payload.value("error").toString();
+        };
+        auto waiting = [&](ProtocolClient& c, const QString& channel) {
+            c.send(MAGIC_POST_SCHEDULED, { {"channelId", channel} });
+            Frame r;
+            return c.await(MAGIC_POST_SCHEDULED_RESPONSE, &r) ? r.payload.value("posts").toArray() : QJsonArray();
+        };
+
+        // Within a minute and a year, in announcement channels, by whoever may post there, once per channel.
+        QCOMPARE(schedule(owner, { copy(news, newsKey, "Too soon") }, 10 * 1000), QStringLiteral("!INVALID_TIME"));
+        QCOMPARE(schedule(owner, { copy(news, newsKey, "Too late") }, 400LL * 24 * 3600 * 1000), QStringLiteral("!INVALID_TIME"));
+        QCOMPARE(schedule(a, { copy(news, newsKey, "Not mine") }, 3600 * 1000), QStringLiteral("!FORBIDDEN"));
+        QCOMPARE(schedule(owner, { copy(chat, newsKey, "Not here") }, 3600 * 1000), QStringLiteral("!CHANNEL_NOT_FOUND"));
+        QCOMPARE(schedule(owner, { copy(news, newsKey, "Twice"), copy(news, newsKey, "Twice") }, 3600 * 1000), QStringLiteral("!INVALID_FORMAT"));
+        QCOMPARE(schedule(owner, { QJsonObject{ {"channelId", news}, {"content", seal(newsKey, "x")}, {"attachments", QJsonArray{ "abc" }} } }, 3600 * 1000),
+                 QStringLiteral("!INVALID_FORMAT"));
+
+        // Two copies, one group: each channel lists it with both, to its author; not to a member who neither wrote nor manages it.
+        const QString later = schedule(owner, { copy(news, newsKey, "Later"), copy(team, teamKey, "Later") }, 3600 * 1000);
+        QVERIFY2(!later.startsWith('!'), qPrintable(later));
+        QJsonArray listed = waiting(owner, news);
+        QCOMPARE(listed.size(), 1);
+        QCOMPARE(listed.first().toObject().value("channels").toArray().size(), 2);
+        QCOMPARE(waiting(a, news).size(), 0);
+
+        // Changed by its author only, to the same channels.
+        QCOMPARE(schedule(a, { copy(news, newsKey, "Mine now"), copy(team, teamKey, "Mine now") }, 7200 * 1000, later), QStringLiteral("!FORBIDDEN"));
+        QCOMPARE(schedule(owner, { copy(news, newsKey, "Only one") }, 7200 * 1000, later), QStringLiteral("!INVALID_FORMAT"));
+        QCOMPARE(schedule(owner, { copy(news, newsKey, "Later still"), copy(team, teamKey, "Later still") }, 7200 * 1000, later), later);
+        QCOMPARE(waiting(owner, team).first().toObject().value("publishAt").toInteger() > QDateTime::currentMSecsSinceEpoch() + 3700 * 1000, true);
+
+        // Cancelled by a member who may not: no; by its author: every copy goes.
+        a.send(MAGIC_POST_SCHEDULE_CANCEL, { {"groupId", later} });
+        QVERIFY(a.await(MAGIC_POST_SCHEDULE_CANCEL_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+        owner.send(MAGIC_POST_SCHEDULE_CANCEL, { {"groupId", later} });
+        QVERIFY(owner.await(MAGIC_POST_SCHEDULE_CANCEL_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+        QCOMPARE(waiting(owner, news).size(), 0);
+        QCOMPARE(waiting(owner, team).size(), 0);
+
+        // One a minute away goes out by itself, as a post of its author's, in both channels.
+        const QString soon = schedule(owner, { copy(news, newsKey, "Now it is"), copy(team, teamKey, "Now it is") }, 61 * 1000);
+        QVERIFY2(!soon.startsWith('!'), qPrintable(soon));
+        a.collect(300); a.forget();
+        QSet<QString> arrived;
+        const QDateTime until = QDateTime::currentDateTimeUtc().addSecs(80);
+        while (arrived.size() < 2 && QDateTime::currentDateTimeUtc() < until)
+            for (const Frame& seen : a.collect(1000))
+                if (seen.magic == MAGIC_CHAT_MESSAGE) {
+                    const QJsonObject m = seen.payload.value("message").toObject();
+                    if (m.value("kind").toString() == QLatin1String("post")) arrived.insert(m.value("channelId").toString());
+                }
+        QCOMPARE(arrived, (QSet<QString>{ news, team }));
+        QCOMPARE(waiting(owner, news).size(), 0);
+    }
+
+    void postsThatAskAreConfirmedCountedAndRemindedOf() {
+        REQUIRE_SERVER();
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+        using namespace synapsys::model;
+
+        ProtocolClient owner, a, b;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        QVERIFY(login(a, userA_, passA_, &f));
+        const QString aId = f.payload.value("user").toObject().value("userId").toString();
+        QVERIFY(login(b, userB_, passB_, &f));
+        const QString bId = f.payload.value("user").toObject().value("userId").toString();
+        for (ProtocolClient* c : { &owner, &a, &b }) { c->collect(400); c->forget(); }
+
+        QJsonArray ops;
+        ops.append(QJsonObject{ {"type", "create_category"}, {"name", "Read me"}, {"client_id", "temp-rc"} });
+        ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "notices"}, {"client_id", "temp-rn"}, {"category_id", "temp-rc"},
+                                {"channel_type", "announcements"} });
+        QVERIFY(channelBatch(owner, ops, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        const QJsonObject ids = f.payload.value("mappings").toObject();
+        const QString category = ids.value("temp-rc").toString(), notices = ids.value("temp-rn").toString();
+
+        struct Cleanup {
+            ProtocolClient& owner; QString category;
+            ~Cleanup() {
+                owner.send(MAGIC_CHANNEL_UPDATE, { {"ops", QJsonArray{ QJsonObject{ {"type", "delete_category"}, {"id", category} } }} });
+                Frame done;
+                owner.await(MAGIC_CHANNEL_RESPONSE, &done);
+                owner.collect(500);
+            }
+        } cleanup{ owner, category };
+
+        Frame tree;
+        QVERIFY(owner.await(MAGIC_CHANNEL_STRUCTURE, &tree));
+        const uint32_t key = keyIn(tree, notices);
+        auto seal = [key](const QString& text) { return QString::fromStdString(NCCrypt(key).msgEncrypt(text.toStdString())); };
+        for (ProtocolClient* c : { &owner, &a, &b }) { c->collect(500); c->forget(); }
+
+        auto post = [&](const QString& title, bool confirm) {
+            QJsonObject body{ {"content", seal(QStringLiteral("{\"title\":\"%1\",\"body\":\"Please read\",\"confirm\":true}").arg(title))},
+                              {"channelId", notices}, {"kind", "post"} };
+            if (confirm) body["confirm"] = true;
+            owner.send(MAGIC_CHAT_SEND, body);
+            for (int i = 0; i < 20; ++i)
+                for (const Frame& seen : owner.collect(250))
+                    if (seen.magic == MAGIC_CHAT_MESSAGE && seen.payload.value("message").toObject().value("channelId").toString() == notices)
+                        return seen.payload.value("message").toObject().value("id").toString();
+            return QString();
+        };
+        auto ask = [](ProtocolClient& c, quint32 magic, quint32 answer, const QJsonObject& body) {
+            c.forget();
+            c.send(magic, body);
+            Frame r;
+            return c.await(answer, &r) ? r.payload : QJsonObject{ {"error", "NO_ANSWER"} };
+        };
+        const QString asks = post("House rules changed", true);
+        const QString plain = post("Just news", false);
+        QVERIFY(!asks.isEmpty() && !plain.isEmpty());
+
+        // Only a post that asks takes Got it.
+        QCOMPARE(ask(a, MAGIC_POST_ACK, MAGIC_POST_ACK_RESPONSE, { {"messageId", plain} }).value("error").toString(), QStringLiteral("NOT_ASKED"));
+
+        // The count for everyone; who has not, for its author alone.
+        QJsonObject counts = ask(owner, MAGIC_POST_ACKS, MAGIC_POST_ACKS_RESPONSE, { {"messageId", asks} });
+        QCOMPARE(counts.value("count").toInt(), 0);
+        QVERIFY(counts.value("total").toInt() >= 2);
+        QVERIFY(counts.value("missing").toArray().contains(aId) && counts.value("missing").toArray().contains(bId));
+        counts = ask(a, MAGIC_POST_ACKS, MAGIC_POST_ACKS_RESPONSE, { {"messageId", asks} });
+        QVERIFY(!counts.contains("missing"));
+        QCOMPARE(counts.value("mine").toBool(), false);
+
+        // Got it, once; everyone who sees the channel is told the count.
+        owner.collect(200); owner.forget();
+        QCOMPARE(ask(a, MAGIC_POST_ACK, MAGIC_POST_ACK_RESPONSE, { {"messageId", asks} }).value("count").toInt(), 1);
+        QVERIFY(owner.await(MAGIC_POST_ACK_UPDATE, &f));
+        QCOMPARE(f.payload.value("count").toInt(), 1);
+        QCOMPARE(ask(a, MAGIC_POST_ACK, MAGIC_POST_ACK_RESPONSE, { {"messageId", asks} }).value("count").toInt(), 1);
+        QCOMPARE(ask(a, MAGIC_POST_ACKS, MAGIC_POST_ACKS_RESPONSE, { {"messageId", asks} }).value("mine").toBool(), true);
+
+        // Reminded by its author, not a reader, once in 12 hours: those who have not are told, and find it in their inbox.
+        QCOMPARE(ask(a, MAGIC_POST_REMIND, MAGIC_POST_REMIND_RESPONSE, { {"messageId", asks} }).value("error").toString(), QStringLiteral("FORBIDDEN"));
+        b.collect(200); b.forget();
+        const QJsonObject reminded = ask(owner, MAGIC_POST_REMIND, MAGIC_POST_REMIND_RESPONSE, { {"messageId", asks} });
+        QVERIFY2(reminded.value("reminded").toInt() >= 1, qPrintable(QJsonDocument(reminded).toJson()));
+        QVERIFY(b.await(MAGIC_POST_REMINDER, &f));
+        QCOMPARE(f.payload.value("messageId").toString(), asks);
+        const QJsonObject again = ask(owner, MAGIC_POST_REMIND, MAGIC_POST_REMIND_RESPONSE, { {"messageId", asks} });
+        QCOMPARE(again.value("error").toString(), QStringLiteral("REMIND_TOO_SOON"));
+        QVERIFY(again.value("retryAfterSeconds").toDouble() > 11 * 3600);
+
+        auto inboxReminders = [&](ProtocolClient& c) {
+            const QJsonObject inbox = ask(c, MAGIC_INBOX, MAGIC_INBOX_RESPONSE, { {"requestId", 7}, {"pings", 7} });
+            QStringList out;
+            for (const QJsonValue& v : inbox.value("reminders").toArray()) out << v.toObject().value("message").toObject().value("id").toString();
+            return out;
+        };
+        QCOMPARE(inboxReminders(b), QStringList{ asks });
+        QVERIFY(inboxReminders(a).isEmpty());
+
+        // Pressed: the reminder goes.
+        QCOMPARE(ask(b, MAGIC_POST_ACK, MAGIC_POST_ACK_RESPONSE, { {"messageId", asks} }).value("count").toInt(), 2);
+        QVERIFY(inboxReminders(b).isEmpty());
+    }
+
     void forumPostsAreTaggedSolvedListedAndTakeTheirRepliesWithThem() {
         REQUIRE_SERVER();
         if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");

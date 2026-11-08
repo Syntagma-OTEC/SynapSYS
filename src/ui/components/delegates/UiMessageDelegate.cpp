@@ -108,6 +108,7 @@ static const int POST_SECTION   = 10;  // between the parts of a card
 static const int POST_COVER_MAX = 320; // a cover's height, at most
 static const int POST_COVER_DEF = 180; // a cover's height while its size is not known
 static const int POST_LINK_GAP  = 16;  // between the links at a card's foot
+static const int POST_ACK_H     = 32;  // a post's Got it row: as tall as a button
 static const int POST_SIDE_GAP  = 20;  // between a cover beside the words and the words
 static const int POST_SIDE_MIN  = 460; // the narrowest card that has a cover beside its words; narrower, above them
 static const int FWD_PAD_X      = 12;  // a forward's box, inside its sides
@@ -3571,6 +3572,33 @@ UiMessageDelegate::PostGeometry UiMessageDelegate::postGeometry(const QRect& row
         }
     }
 
+    // A post that asks: Got it, but not for its author; how many did as a bar and in words; who has not, for those it is for.
+    if (index.data(UiMessageModel::PostConfirmRole).toBool()) {
+        const QJsonObject acks = index.data(UiMessageModel::PostAcksRole).toJsonObject();
+        const QFontMetrics fm(font), sm(postSmallFont(font));
+        const auto* model = qobject_cast<const UiMessageModel*>(index.model());
+        const bool own = model && index.data(UiMessageModel::UserIdRole).toULongLong() == model->ownUserId();
+        const QString label = acks.value("mine").toBool() ? tr("button.gotItDone") : tr("button.gotIt");
+        if (!own) g.gotIt = QRect(x, y, fm.horizontalAdvance(label) + 2 * 14, POST_ACK_H);
+        const QString counted = acks.isEmpty() ? QStringLiteral("…")
+                                               : tr("label.gotItCount").arg(acks.value("count").toInt()).arg(acks.value("total").toInt());
+        const int textWidth = sm.horizontalAdvance(counted) + 2;
+        g.ackText = QRect(x + inner - textWidth, y, textWidth, POST_ACK_H);
+        const int barLeft = own ? x : g.gotIt.right() + 1 + 12;
+        g.ackBar = QRect(barLeft, y + (POST_ACK_H - 4) / 2, std::max(0, g.ackText.left() - 12 - barLeft), 4);
+        y += POST_ACK_H + POST_SECTION;
+
+        if (acks.contains("missing")) {
+            const int h = sm.height();
+            const QString notYet = tr("label.notYet").arg(acks.value("missing").toArray().size());
+            g.notYet = QRect(x, y, sm.horizontalAdvance(notYet) + 2, h);
+            g.seeWho = QRect(g.notYet.right() + 1 + POST_LINK_GAP, y, sm.horizontalAdvance(tr("button.seeWho")) + 2, h);
+            g.remind = QRect(g.seeWho.right() + 1 + POST_LINK_GAP, y, sm.horizontalAdvance(remindText(index)) + 2, h);
+            if (acks.value("missing").toArray().isEmpty()) g.seeWho = g.remind = QRect();
+            y += h + POST_SECTION;
+        }
+    }
+
     // Its foot: the reactions from the left; how many have commented, and "Read all", on the right.
     const QFontMetrics fm(font);
     const int linkHeight = fm.height();
@@ -3599,6 +3627,25 @@ UiMessageDelegate::PostGeometry UiMessageDelegate::postGeometry(const QRect& row
     g.card = QRect(card.left(), card.top(), card.width(), y - card.top());
     g.bottom = g.card.bottom() + 1 + POST_GAP;
     return g;
+}
+
+QString UiMessageDelegate::remindText(const QModelIndex& index) const {
+    // Once every 12 hours: until then, when it was.
+    const qint64 at = static_cast<qint64>(index.data(UiMessageModel::PostAcksRole).toJsonObject().value("remindedAt").toDouble());
+    const qint64 since = QDateTime::currentMSecsSinceEpoch() - at;
+    if (at <= 0 || since >= synapsys::model::posts::kRemindEveryMs) return tr("button.remindThem");
+    const qint64 hours = since / (3600 * 1000);
+    return hours < 1 ? tr("label.remindedJustNow") : tr("label.remindedHoursAgo").arg(hours);
+}
+
+UiMessageDelegate::PostGeometry UiMessageDelegate::postAckOnScreen(const QRect& itemRect, const QModelIndex& index) const {
+    if (!isPostCard(index) || !index.data(UiMessageModel::PostConfirmRole).toBool()) return {};
+
+    QRect body = itemRect;
+    body.setTop(itemRect.top() + bandsAboveHeight(index));
+    const CachedLayout* layout = layoutAt(index, availableContentWidth(itemRect, index));
+    if (!layout) return {};
+    return postGeometry(body, index, lastFont_, layout);
 }
 
 bool UiMessageDelegate::isFolded(const QModelIndex& index, const CachedLayout* layout) const {
@@ -3766,6 +3813,53 @@ void UiMessageDelegate::paintPost(QPainter* painter, const QStyleOptionViewItem&
 
     link(g.comments, postCommentsText(index));
     link(g.readAll, tr("button.readAll"));
+
+    // Got it: the accent's button until pressed, then a quiet one; the bar in green; who has not, for those it is for.
+    if (!g.ackBar.isNull()) {
+        const QJsonObject acks = index.data(UiMessageModel::PostAcksRole).toJsonObject();
+        const bool mine = acks.value("mine").toBool();
+        painter->setRenderHint(QPainter::Antialiasing, true);
+        if (!g.gotIt.isNull()) {
+            const bool over = pointed && g.gotIt.contains(hoveredPos_);
+            painter->setPen(mine ? QPen(colors.color(QStringLiteral("border")), 1) : Qt::NoPen);
+            painter->setBrush(mine ? QColor(Qt::transparent) : colors.color(over ? QStringLiteral("accent-hover") : QStringLiteral("accent")));
+            painter->drawRoundedRect(QRectF(g.gotIt).adjusted(0.5, 0.5, -0.5, -0.5), 8, 8);
+            painter->setFont(option.font);
+            painter->setPen(colors.color(mine ? QStringLiteral("text-muted") : QStringLiteral("selected-text")));
+            painter->drawText(g.gotIt, Qt::AlignCenter, mine ? tr("button.gotItDone") : tr("button.gotIt"));
+        }
+
+        const int total = acks.value("total").toInt();
+        painter->setPen(Qt::NoPen);
+        painter->setBrush(colors.color(QStringLiteral("border")));
+        painter->drawRoundedRect(QRectF(g.ackBar), 2, 2);
+        if (total > 0 && g.ackBar.width() > 0) {
+            QRectF done(g.ackBar);
+            done.setWidth(done.width() * std::clamp(acks.value("count").toInt(), 0, total) / total);
+            painter->setBrush(colors.color(QStringLiteral("status-online")));
+            painter->drawRoundedRect(done, 2, 2);
+        }
+
+        const QFont small = postSmallFont(option.font);
+        painter->setFont(small);
+        painter->setPen(colors.color(QStringLiteral("text-muted")));
+        painter->drawText(g.ackText, Qt::AlignRight | Qt::AlignVCenter,
+                          acks.isEmpty() ? QStringLiteral("…") : tr("label.gotItCount").arg(acks.value("count").toInt()).arg(total));
+
+        if (!g.notYet.isNull()) {
+            painter->drawText(g.notYet, Qt::AlignLeft | Qt::AlignVCenter, tr("label.notYet").arg(acks.value("missing").toArray().size()));
+            const auto smallLink = [&](const QRect& r, const QString& words, bool live) {
+                if (r.isNull()) return;
+                QFont f = small;
+                f.setUnderline(live && pointed && r.adjusted(-4, -3, 4, 3).contains(hoveredPos_));
+                painter->setFont(f);
+                painter->setPen(colors.color(live ? QStringLiteral("link") : QStringLiteral("text-faint")));
+                painter->drawText(r, Qt::AlignLeft | Qt::AlignVCenter, words);
+            };
+            smallLink(g.seeWho, tr("button.seeWho"), true);
+            smallLink(g.remind, remindText(index), remindText(index) == tr("button.remindThem"));
+        }
+    }
 }
 
 // --- Polls and forms ---
@@ -4786,6 +4880,21 @@ bool UiMessageDelegate::editorEvent(QEvent* event, QAbstractItemModel* /*model*/
                 if (chip.key.isEmpty()) emit reactionPickerRequested(index, globalRect(chip.rect));
                 else emit reactionToggled(index, chip.key);
                 return true;
+            }
+
+            if (const PostGeometry acks = postAckOnScreen(rowOption.rect, index); !acks.ackBar.isNull()) {
+                if (!acks.gotIt.isNull() && acks.gotIt.contains(me->pos())) {
+                    if (!index.data(UiMessageModel::PostAcksRole).toJsonObject().value("mine").toBool()) emit postAckClicked(index);
+                    return true;
+                }
+                if (!acks.seeWho.isNull() && acks.seeWho.adjusted(-4, -3, 4, 3).contains(me->pos())) {
+                    emit postSeeWhoClicked(index);
+                    return true;
+                }
+                if (!acks.remind.isNull() && acks.remind.adjusted(-4, -3, 4, 3).contains(me->pos())) {
+                    if (remindText(index) == tr("button.remindThem")) emit postRemindClicked(index);
+                    return true;
+                }
             }
 
             if (threadChipOnScreen(rowOption.rect, index).contains(me->pos())) {

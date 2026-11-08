@@ -54,6 +54,7 @@ namespace synapsys::ui::reflexes {
         QVector<QPair<QString, quint64>> categories;     ///< Where a Create channel step makes its channels.
         QVector<QPair<QString, quint64>> rolesPages;     ///< Roles channels: where a pick sets it off.
         quint64 triggerList = 0;                         ///< The one list a list item trigger names; 0 for none or several.
+        QVector<QPair<QString, quint64>> announcements;  ///< Announcement channels: where a post going out sets it off.
         bool madeChannel = false;                        ///< A Create channel step is among the steps: what it made has values.
         bool inButton = false;                           ///< A button's steps: whoever pressed is the user; no buttons, waits or forms.
         bool again = false;                              ///< That button may be pressed again: nothing under it decides the post.

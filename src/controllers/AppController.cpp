@@ -558,6 +558,8 @@ void AppController::connectSignals() {
                                                          session_, channelController_, threadController_, composerController_,
                                                          attachmentTransfer_, prompts_, this);
     announcementController_->connectSignals();
+    connect(announcementController_, &AnnouncementController::postReminded, notificationController_, &NotificationController::onPostReminder);
+    connect(announcementController_, &AnnouncementController::postReminded, inboxController_, &InboxController::onPostReminded);
 
     forumController_ = new ForumController(uiController->chatPage(), uiController, messageController, socketManager,
                                            session_, threadController_, composerController_, attachmentTransfer_, prompts_, this);

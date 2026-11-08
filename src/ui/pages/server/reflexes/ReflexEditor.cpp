@@ -388,6 +388,7 @@ QWidget* ReflexEditor::buildWhen() {
     trigger_->addItem(rx::text("trigger.itemAdded"), QStringLiteral("list_item_added"));
     trigger_->addItem(rx::text("trigger.itemMoved"), QStringLiteral("list_item_moved"));
     trigger_->addItem(rx::text("trigger.itemDone"), QStringLiteral("list_item_done"));
+    trigger_->addItem(rx::text("trigger.postPublished"), QStringLiteral("post_published"));
     top->addField(rx::text("field.startsWhen"), trigger_, true);
 
     triggerRole_ = rx::picker(card);
@@ -407,6 +408,14 @@ QWidget* ReflexEditor::buildWhen() {
     itemIn_->setNothingToPickText(rx::text("label.noLists"));
     itemIn_->setEmptyText(rx::text("label.everyList"));
     top->addField(rx::text("field.inLists"), itemIn_);
+    // A post that waited going out: in which announcement channels, or in any.
+    postIn_ = new rx::RoleSelect([this] { return ctx_.announcements; },
+                                 [this](quint64 id) { return ctx_.names.channel ? ctx_.names.channel(id) : QString(); }, card);
+    postIn_->setNothingToPickText(rx::text("label.noAnnouncements"));
+    postIn_->setEmptyText(rx::text("label.everyAnnouncements"));
+    top->addField(rx::text("field.inAnnouncements"), postIn_);
+    connect(postIn_, &rx::RoleSelect::changed, this, &ReflexEditor::edited);
+
     itemColumn_ = rx::picker(card);
     itemColumn_->addItem(rx::text("label.anyColumn"), QString());
     top->addField(rx::text("field.intoColumn"), itemColumn_);
@@ -1180,11 +1189,13 @@ void ReflexEditor::refreshLists() {
 }
 
 void ReflexEditor::setOtherChannels(const QVector<QPair<QString, quint64>>& calendars, const QVector<QPair<QString, quint64>>& lists,
-                                    const QVector<QPair<QString, quint64>>& forums, const QVector<QPair<QString, quint64>>& rolesPages) {
+                                    const QVector<QPair<QString, quint64>>& forums, const QVector<QPair<QString, quint64>>& rolesPages,
+                                    const QVector<QPair<QString, quint64>>& announcements) {
     ctx_.calendars = calendars;
     ctx_.lists = lists;
     ctx_.forums = forums;
     ctx_.rolesPages = rolesPages;
+    ctx_.announcements = announcements;
 }
 
 void ReflexEditor::openReflex(const QString& id, const QJsonObject& definition, const QJsonObject& summary) {
@@ -1306,6 +1317,7 @@ void ReflexEditor::load(const QJsonObject& definition, bool enabled, const QStri
     soonIn_->setIds(kind == QLatin1String("event_soon") ? where : QVector<quint64>());
     pickIn_->setIds(rx::isPick(kind) ? where : QVector<quint64>());
     itemIn_->setIds(rx::isListItem(kind) ? where : QVector<quint64>());
+    postIn_->setIds(kind == QLatin1String("post_published") ? where : QVector<quint64>());
     wantedColumn_ = kind == QLatin1String("list_item_moved") ? trigger.value("column").toString() : QString();
     refreshItemColumns();
 
@@ -1388,6 +1400,7 @@ void ReflexEditor::refreshWhen() {
     rx::FieldGrid::setFieldVisible(triggerRole_, kind == QLatin1String("role_given") || kind == QLatin1String("role_taken") || rx::isPick(kind));
     rx::FieldGrid::setFieldVisible(pickIn_, rx::isPick(kind));
     rx::FieldGrid::setFieldVisible(itemIn_, rx::isListItem(kind));
+    rx::FieldGrid::setFieldVisible(postIn_, kind == QLatin1String("post_published"));
     rx::FieldGrid::setFieldVisible(itemColumn_, kind == QLatin1String("list_item_moved") && itemIn_->ids().size() == 1);
     ctx_.triggerList = rx::isListItem(kind) && itemIn_->ids().size() == 1 ? itemIn_->ids().first() : 0;
     // A pick may listen for any role; a role given or taken names one.
@@ -1652,6 +1665,11 @@ QJsonObject ReflexEditor::definition() const {
         if (every == QLatin1String("once")) trigger["date"] = date_->date().toString(Qt::ISODate);
     } else {
         if (kind == QLatin1String("role_given") || kind == QLatin1String("role_taken")) trigger["role"] = triggerRole_->currentData().toString();
+        if (kind == QLatin1String("post_published")) {
+            QJsonArray in;
+            for (quint64 id : postIn_->ids()) in.append(QString::number(id));
+            if (!in.isEmpty()) trigger["channels"] = in;
+        }
         if (rx::isListItem(kind)) {
             QJsonArray in;
             for (quint64 id : itemIn_->ids()) in.append(QString::number(id));

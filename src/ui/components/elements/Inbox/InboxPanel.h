@@ -31,7 +31,7 @@ class InboxPanel : public QWidget {
 
 public:
     /** @brief How a card's message pinged the account. */
-    enum class Kind { You, Reply, Role, Everyone };
+    enum class Kind { You, Reply, Role, Everyone, Reminder };
 
     /** @brief Which pings are listed; the protocol's model::search::Pings bits, and whether muted places count. */
     enum class Filter { All, You, Roles, Everyone };

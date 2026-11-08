@@ -15,10 +15,16 @@
 
 #include "src/model/Post.h"
 
+#include <QDateTime>
 #include <QJsonArray>
 #include <QModelIndex>
 #include <QObject>
 #include <QString>
+#include <QSet>
+#include <QStringList>
+#include <QVector>
+
+#include <optional>
 
 class ChatPage;
 class QTimer;
@@ -60,6 +66,10 @@ namespace synapsys::controller {
         /** @brief Asks for the changes to a post of this account's, then saves them. */
         void editPost(const QModelIndex& index);
 
+    signals:
+        /** @brief A post this account has not pressed Got it on, and its author reminded them: its channel, title and author. */
+        void postReminded(const QString& channelId, const QString& title, const QString& author);
+
     private:
         /** @brief What is open changed: "New post" and the panel come or go. */
         void placeChanged();
@@ -70,9 +80,35 @@ namespace synapsys::controller {
         /** @brief Says who may post, how new posts are told of, and the months they were in. */
         void fillPanel(const QJsonArray& months, const QJsonArray& posters);
 
-        /** @brief Seals a post and sends it, its cover named in it once uploaded. */
-        void send(const QString& channelId, const QString& title, const QString& body,
-                  synapsys::model::posts::Layout layout);
+        /** @brief One frame about posts waiting to go out. */
+        void handleScheduleFrame(quint32 magic, const QJsonObject& obj);
+
+        /** @brief Asks for the posts waiting in the open channel, for those who may post or manage posts there. */
+        void requestScheduled();
+
+        /** @brief The next channel's copy of the post going out: its cover uploaded first, then sealed and sent or kept. */
+        void sendNext();
+
+        /** @brief Seals the copy for @p channelId, its cover the one just uploaded if any; sends it, or keeps it to schedule. */
+        void buildCopy(const QString& channelId);
+
+        /** @brief Asks for a waiting post's every copy, then for the changes, then saves them. */
+        void editScheduled(const QString& groupId);
+
+        /** @brief The changes to a waiting post, once its copies are here. */
+        void showScheduledEdit(const QJsonObject& answer);
+
+        /** @brief Asks how many got the posts that ask among rows @p first to @p last of the open channel, each once. */
+        void askAcksIn(int first, int last);
+
+        /** @brief Who has not pressed Got it on a post, with a way to remind them. */
+        void showMissing(const QModelIndex& index);
+
+        /** @brief Reminds those who have not, after asking. */
+        void remind(const QString& messageId, const QString& title);
+
+        /** @return The other announcement channels this account may post in, named, the open one left out. */
+        QVector<QPair<QString, quint64>> otherPostChannels() const;
 
         /** @return Whether an announcements channel is what is open. */
         bool announcementsOpen() const;
@@ -99,11 +135,34 @@ namespace synapsys::controller {
          */
         quint64 archiveFor_ = 0;
 
-        /** @brief The cover being uploaded, and the post waiting for it. */
+        /** @brief The cover being uploaded for the copy waiting for it. */
         ComposerAttachments* cover_ = nullptr;
-        QString pendingChannel_, pendingTitle_, pendingBody_;
-        synapsys::model::posts::Layout pendingLayout_ = synapsys::model::posts::Layout::Banner;
         bool    pending_ = false;
+
+        /** @brief A post going out: its words, its cover, the channels it goes to in order, and when; its copies so far. */
+        struct Outgoing {
+            QString title;
+            QString body;
+            synapsys::model::posts::Layout layout = synapsys::model::posts::Layout::Banner;
+            QString coverPath;
+            QStringList channels;
+            QDateTime at;            ///< Invalid for now.
+            int next = 0;
+            QJsonArray copies;       ///< For later: each copy as the server keeps it.
+            bool confirm = false;    ///< It asks its readers to press Got it.
+        };
+        std::optional<Outgoing> out_;
+
+        /** @brief The posts waiting in the open channel, as the server sent them, and the archive last shown with them. */
+        QJsonArray scheduled_;
+        QJsonArray months_;
+        QJsonArray posters_;
+        QString editAsked_;
+
+        /** @brief Posts of the open channel whose counts were asked for, and those to ask again in a moment. */
+        QSet<QString> acksAsked_;
+        QSet<QString> acksAgain_;
+        QTimer* acksRefresh_ = nullptr;
     };
 
 }
