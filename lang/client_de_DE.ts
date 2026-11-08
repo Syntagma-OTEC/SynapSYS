@@ -2558,6 +2558,38 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
             <source>messageBox.notAsked.error</source>
             <translation>Dieser Post bittet nicht um Bestätigung.</translation>
         </message>
+        <message>
+            <source>label.movedFromThread</source>
+            <translation>Aus einem Thread in %1 verschoben von %2</translation>
+        </message>
+        <message>
+            <source>label.movedOneFile</source>
+            <translation>1 Datei bleibt im ursprünglichen Thread</translation>
+        </message>
+        <message>
+            <source>label.movedFiles</source>
+            <translation>%1 Dateien bleiben im ursprünglichen Thread</translation>
+        </message>
+        <message>
+            <source>messageBox.threadLocked.error</source>
+            <translation>Dieser Thread ist gesperrt.</translation>
+        </message>
+        <message>
+            <source>messageBox.threadArchived.error</source>
+            <translation>Dieser Thread ist archiviert.</translation>
+        </message>
+        <message>
+            <source>messageBox.alreadyMoved.error</source>
+            <translation>Dieser Thread ist bereits ein Forenbeitrag.</translation>
+        </message>
+        <message>
+            <source>messageBox.nothingToMove.error</source>
+            <translation>In diesem Thread gibt es nichts zu kopieren.</translation>
+        </message>
+        <message>
+            <source>messageBox.threadTooLong.error</source>
+            <translation>Dieser Thread hat zu viele Nachrichten, um ein Forenbeitrag zu werden.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -4609,6 +4641,14 @@ In deiner E-Mail-App öffnen?</translation>
             <source>label.rolePickableWhyNot</source>
             <translation>Kann nicht selbst wählbar sein: Sie hat %1. Nur Rollen mit alltäglichen Berechtigungen (ansehen, senden, anhängen, verbinden, sprechen, teilen) sind möglich.</translation>
         </message>
+        <message>
+            <source>label.permissionManagePublicThreads</source>
+            <translation>Threads verwalten</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionManagePublicThreads</source>
+            <translation>Threads anderer Mitglieder sperren, archivieren, umbenennen und löschen, und Threads in Forenbeiträge umwandeln.</translation>
+        </message>
     </context>
     <context>
         <name>InvitesSection</name>
@@ -6286,6 +6326,30 @@ In deiner E-Mail-App öffnen?</translation>
             <source>audit.message.post_schedule_cancel</source>
             <translation>%1 hat einen fremden geplanten Post in %2 abgesagt</translation>
         </message>
+        <message>
+            <source>audit.thread.lock</source>
+            <translation>%1 hat einen Thread in %2 gesperrt</translation>
+        </message>
+        <message>
+            <source>audit.thread.unlock</source>
+            <translation>%1 hat einen Thread in %2 entsperrt</translation>
+        </message>
+        <message>
+            <source>audit.thread.archive</source>
+            <translation>%1 hat einen Thread in %2 archiviert</translation>
+        </message>
+        <message>
+            <source>audit.thread.unarchive</source>
+            <translation>%1 hat die Archivierung eines Threads in %2 aufgehoben</translation>
+        </message>
+        <message>
+            <source>audit.thread.to_forum</source>
+            <translation>%1 hat einen Thread in %2 in einen Forenbeitrag umgewandelt</translation>
+        </message>
+        <message>
+            <source>audit.detail.intoForum</source>
+            <translation>In: #%1</translation>
+        </message>
     </context>
     <context>
         <name>OwnerWelcomePage</name>
@@ -7076,6 +7140,14 @@ In deiner E-Mail-App öffnen?</translation>
             <source>tooltip.closeThreads</source>
             <translation>Threads schließen</translation>
         </message>
+        <message>
+            <source>label.threadsArchived</source>
+            <translation>Archiviert</translation>
+        </message>
+        <message>
+            <source>label.threadLockedSummary</source>
+            <translation>Gesperrt · %1</translation>
+        </message>
     </context>
     <context>
         <name>ThreadController</name>
@@ -7138,6 +7210,58 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>placeholder.postLocked</source>
             <translation>Dieser Beitrag ist gesperrt: keine neuen Antworten.</translation>
+        </message>
+        <message>
+            <source>label.threadStateLocked</source>
+            <translation>Gesperrt</translation>
+        </message>
+        <message>
+            <source>label.threadStateArchived</source>
+            <translation>Archiviert</translation>
+        </message>
+        <message>
+            <source>placeholder.threadLocked</source>
+            <translation>Gesperrt: nur Moderatoren können antworten.</translation>
+        </message>
+        <message>
+            <source>placeholder.threadArchived</source>
+            <translation>Dieser Thread ist archiviert.</translation>
+        </message>
+        <message>
+            <source>placeholder.threadMoved</source>
+            <translation>In einen Forenbeitrag verschoben: öffne ihn über das Menü.</translation>
+        </message>
+        <message>
+            <source>menu.lockThread</source>
+            <translation>Thread sperren</translation>
+        </message>
+        <message>
+            <source>menu.unlockThread</source>
+            <translation>Thread entsperren</translation>
+        </message>
+        <message>
+            <source>menu.archiveThread</source>
+            <translation>Thread archivieren</translation>
+        </message>
+        <message>
+            <source>menu.unarchiveThread</source>
+            <translation>Archivierung aufheben</translation>
+        </message>
+        <message>
+            <source>menu.threadToForum</source>
+            <translation>In einen Forenbeitrag umwandeln …</translation>
+        </message>
+        <message>
+            <source>menu.openForumPost</source>
+            <translation>Forenbeitrag öffnen</translation>
+        </message>
+        <message>
+            <source>messageBox.threadToForum.title</source>
+            <translation>In einen Forenbeitrag umwandeln</translation>
+        </message>
+        <message>
+            <source>label.threadToForumNoForum</source>
+            <translation>Hier gibt es kein Forum, in dem du posten kannst.</translation>
         </message>
     </context>
     <context>
@@ -16671,6 +16795,78 @@ Die besten 5:
             <source>who.post_published</source>
             <translation>Der geplante Post von %1 wurde veröffentlicht</translation>
         </message>
+        <message>
+            <source>menu.stepLockThread</source>
+            <translation>Thread sperren</translation>
+        </message>
+        <message>
+            <source>menu.stepArchiveThread</source>
+            <translation>Thread archivieren</translation>
+        </message>
+        <message>
+            <source>title.lockThread</source>
+            <translation>Thread sperren</translation>
+        </message>
+        <message>
+            <source>title.archiveThread</source>
+            <translation>Thread archivieren</translation>
+        </message>
+        <message>
+            <source>step.lockThread</source>
+            <translation>Sperren</translation>
+        </message>
+        <message>
+            <source>step.unlockThread</source>
+            <translation>Entsperren</translation>
+        </message>
+        <message>
+            <source>step.archiveThread</source>
+            <translation>Archivieren</translation>
+        </message>
+        <message>
+            <source>step.unarchiveThread</source>
+            <translation>Archivierung aufheben</translation>
+        </message>
+        <message>
+            <source>step.threadItHappenedIn</source>
+            <translation>Der Thread, in dem es passiert ist. Außerhalb eines Threads hält dieser Schritt den Lauf an.</translation>
+        </message>
+        <message>
+            <source>summary.lockThread</source>
+            <translation>den Thread sperren</translation>
+        </message>
+        <message>
+            <source>summary.unlockThread</source>
+            <translation>den Thread entsperren</translation>
+        </message>
+        <message>
+            <source>summary.archiveThread</source>
+            <translation>den Thread archivieren</translation>
+        </message>
+        <message>
+            <source>summary.unarchiveThread</source>
+            <translation>die Archivierung des Threads aufheben</translation>
+        </message>
+        <message>
+            <source>test.lockThread</source>
+            <translation>Würde den Thread sperren</translation>
+        </message>
+        <message>
+            <source>test.unlockThread</source>
+            <translation>Würde den Thread entsperren</translation>
+        </message>
+        <message>
+            <source>test.archiveThread</source>
+            <translation>Würde den Thread archivieren</translation>
+        </message>
+        <message>
+            <source>test.unarchiveThread</source>
+            <translation>Würde die Archivierung des Threads aufheben</translation>
+        </message>
+        <message>
+            <source>reason.notAThread</source>
+            <translation>Es ist nicht in einem Thread passiert.</translation>
+        </message>
     </context>
     <context>
         <name>CommandPopup</name>
@@ -20483,6 +20679,41 @@ Erreicht unter %2</translation>
         <message>
             <source>label.everyoneGotIt</source>
             <translation>Alle haben es verstanden.</translation>
+        </message>
+    </context>
+    <context>
+        <name>ThreadToForumDialog</name>
+        <message>
+            <source>dialog.threadToForum.title</source>
+            <translation>In einen Forenbeitrag umwandeln</translation>
+        </message>
+        <message>
+            <source>label.threadToForumOne</source>
+            <translation>Die erste Nachricht und ihre Antwort werden in einen neuen Beitrag kopiert. Bilder und Dateien bleiben im Thread, der ebenfalls bleibt, gesperrt, mit einem Link zum Beitrag.</translation>
+        </message>
+        <message>
+            <source>label.threadToForumMany</source>
+            <translation>Die erste Nachricht und ihre %1 Antworten werden in einen neuen Beitrag kopiert. Bilder und Dateien bleiben im Thread, der ebenfalls bleibt, gesperrt, mit einem Link zum Beitrag.</translation>
+        </message>
+        <message>
+            <source>label.threadToForumForum</source>
+            <translation>Forum</translation>
+        </message>
+        <message>
+            <source>label.threadToForumTags</source>
+            <translation>Tags</translation>
+        </message>
+        <message>
+            <source>label.threadToForumTagsNote</source>
+            <translation>Wähle mindestens einen, bis zu %1.</translation>
+        </message>
+        <message>
+            <source>label.threadToForumLoading</source>
+            <translation>Die Tags des Forums werden geladen …</translation>
+        </message>
+        <message>
+            <source>button.threadToForum</source>
+            <translation>Beitrag erstellen</translation>
         </message>
     </context>
 </TS>

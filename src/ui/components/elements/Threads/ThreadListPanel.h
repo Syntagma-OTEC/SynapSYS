@@ -15,6 +15,8 @@
 #include <QVector>
 #include <QWidget>
 
+#include <algorithm>
+
 class QLabel;
 class QListWidget;
 class QPushButton;
@@ -34,6 +36,8 @@ public:
         int       messages = 0;
         QDateTime lastActivity;
         bool      following = false;
+        bool      locked = false;
+        bool      archived = false;    ///< Listed after the others, under their own heading.
     };
 
     /** @param parent The column it is a page of. */
@@ -54,7 +58,9 @@ public:
     void appendThreads(const QVector<Entry>& threads, bool more);
 
     /** @return How many are shown: where the next page starts. */
-    int shownCount() const { return int(threads_.size()); }
+    int shownCount() const {
+        return int(std::count_if(threads_.cbegin(), threads_.cend(), [](const Entry& e) { return !e.threadId.isEmpty(); }));
+    }
 
 signals:
     /** @brief A thread was clicked. */

@@ -2558,6 +2558,38 @@ You will be shown the new codes once. Continue?</translation>
             <source>messageBox.notAsked.error</source>
             <translation>This post doesn’t ask to be confirmed.</translation>
         </message>
+        <message>
+            <source>label.movedFromThread</source>
+            <translation>Moved from a thread in %1 by %2</translation>
+        </message>
+        <message>
+            <source>label.movedOneFile</source>
+            <translation>1 file stays in the original thread</translation>
+        </message>
+        <message>
+            <source>label.movedFiles</source>
+            <translation>%1 files stay in the original thread</translation>
+        </message>
+        <message>
+            <source>messageBox.threadLocked.error</source>
+            <translation>This thread is locked.</translation>
+        </message>
+        <message>
+            <source>messageBox.threadArchived.error</source>
+            <translation>This thread is archived.</translation>
+        </message>
+        <message>
+            <source>messageBox.alreadyMoved.error</source>
+            <translation>This thread is a forum post already.</translation>
+        </message>
+        <message>
+            <source>messageBox.nothingToMove.error</source>
+            <translation>There’s nothing in this thread to copy.</translation>
+        </message>
+        <message>
+            <source>messageBox.threadTooLong.error</source>
+            <translation>This thread has too many messages to become a forum post.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -4609,6 +4641,14 @@ Open it in your mail app?</translation>
             <source>label.rolePickableWhyNot</source>
             <translation>Can&apos;t be self-assignable: it holds %1. Only roles with everyday permissions (view, send, attach, connect, speak, share) qualify.</translation>
         </message>
+        <message>
+            <source>label.permissionManagePublicThreads</source>
+            <translation>Manage threads</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionManagePublicThreads</source>
+            <translation>Lock, archive, rename and delete other members’ threads, and turn threads into forum posts.</translation>
+        </message>
     </context>
     <context>
         <name>InvitesSection</name>
@@ -6286,6 +6326,30 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
             <source>audit.message.post_schedule_cancel</source>
             <translation>%1 canceled someone’s scheduled post in %2</translation>
         </message>
+        <message>
+            <source>audit.thread.lock</source>
+            <translation>%1 locked a thread in %2</translation>
+        </message>
+        <message>
+            <source>audit.thread.unlock</source>
+            <translation>%1 unlocked a thread in %2</translation>
+        </message>
+        <message>
+            <source>audit.thread.archive</source>
+            <translation>%1 archived a thread in %2</translation>
+        </message>
+        <message>
+            <source>audit.thread.unarchive</source>
+            <translation>%1 unarchived a thread in %2</translation>
+        </message>
+        <message>
+            <source>audit.thread.to_forum</source>
+            <translation>%1 turned a thread in %2 into a forum post</translation>
+        </message>
+        <message>
+            <source>audit.detail.intoForum</source>
+            <translation>Into: #%1</translation>
+        </message>
     </context>
     <context>
         <name>OwnerWelcomePage</name>
@@ -7076,6 +7140,14 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
             <source>tooltip.closeThreads</source>
             <translation>Close the threads</translation>
         </message>
+        <message>
+            <source>label.threadsArchived</source>
+            <translation>Archived</translation>
+        </message>
+        <message>
+            <source>label.threadLockedSummary</source>
+            <translation>Locked · %1</translation>
+        </message>
     </context>
     <context>
         <name>ThreadController</name>
@@ -7138,6 +7210,58 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>placeholder.postLocked</source>
             <translation>This post is locked: no new replies.</translation>
+        </message>
+        <message>
+            <source>label.threadStateLocked</source>
+            <translation>Locked</translation>
+        </message>
+        <message>
+            <source>label.threadStateArchived</source>
+            <translation>Archived</translation>
+        </message>
+        <message>
+            <source>placeholder.threadLocked</source>
+            <translation>Locked: only moderators can reply.</translation>
+        </message>
+        <message>
+            <source>placeholder.threadArchived</source>
+            <translation>This thread is archived.</translation>
+        </message>
+        <message>
+            <source>placeholder.threadMoved</source>
+            <translation>Moved to a forum post: open it from the menu.</translation>
+        </message>
+        <message>
+            <source>menu.lockThread</source>
+            <translation>Lock thread</translation>
+        </message>
+        <message>
+            <source>menu.unlockThread</source>
+            <translation>Unlock thread</translation>
+        </message>
+        <message>
+            <source>menu.archiveThread</source>
+            <translation>Archive thread</translation>
+        </message>
+        <message>
+            <source>menu.unarchiveThread</source>
+            <translation>Unarchive thread</translation>
+        </message>
+        <message>
+            <source>menu.threadToForum</source>
+            <translation>Turn into a forum post…</translation>
+        </message>
+        <message>
+            <source>menu.openForumPost</source>
+            <translation>Open the forum post</translation>
+        </message>
+        <message>
+            <source>messageBox.threadToForum.title</source>
+            <translation>Turn into a forum post</translation>
+        </message>
+        <message>
+            <source>label.threadToForumNoForum</source>
+            <translation>There’s no forum here you can post in.</translation>
         </message>
     </context>
     <context>
@@ -16671,6 +16795,78 @@ Top 5:
             <source>who.post_published</source>
             <translation>%1’s scheduled post went out</translation>
         </message>
+        <message>
+            <source>menu.stepLockThread</source>
+            <translation>Lock the thread</translation>
+        </message>
+        <message>
+            <source>menu.stepArchiveThread</source>
+            <translation>Archive the thread</translation>
+        </message>
+        <message>
+            <source>title.lockThread</source>
+            <translation>Lock the thread</translation>
+        </message>
+        <message>
+            <source>title.archiveThread</source>
+            <translation>Archive the thread</translation>
+        </message>
+        <message>
+            <source>step.lockThread</source>
+            <translation>Lock it</translation>
+        </message>
+        <message>
+            <source>step.unlockThread</source>
+            <translation>Unlock it</translation>
+        </message>
+        <message>
+            <source>step.archiveThread</source>
+            <translation>Archive it</translation>
+        </message>
+        <message>
+            <source>step.unarchiveThread</source>
+            <translation>Unarchive it</translation>
+        </message>
+        <message>
+            <source>step.threadItHappenedIn</source>
+            <translation>The thread it happened in. Outside a thread, this step stops the run.</translation>
+        </message>
+        <message>
+            <source>summary.lockThread</source>
+            <translation>lock the thread</translation>
+        </message>
+        <message>
+            <source>summary.unlockThread</source>
+            <translation>unlock the thread</translation>
+        </message>
+        <message>
+            <source>summary.archiveThread</source>
+            <translation>archive the thread</translation>
+        </message>
+        <message>
+            <source>summary.unarchiveThread</source>
+            <translation>unarchive the thread</translation>
+        </message>
+        <message>
+            <source>test.lockThread</source>
+            <translation>Would lock the thread</translation>
+        </message>
+        <message>
+            <source>test.unlockThread</source>
+            <translation>Would unlock the thread</translation>
+        </message>
+        <message>
+            <source>test.archiveThread</source>
+            <translation>Would archive the thread</translation>
+        </message>
+        <message>
+            <source>test.unarchiveThread</source>
+            <translation>Would unarchive the thread</translation>
+        </message>
+        <message>
+            <source>reason.notAThread</source>
+            <translation>It didn’t happen in a thread.</translation>
+        </message>
     </context>
     <context>
         <name>CommandPopup</name>
@@ -20483,6 +20679,41 @@ Reached at %2</translation>
         <message>
             <source>label.everyoneGotIt</source>
             <translation>Everyone got it.</translation>
+        </message>
+    </context>
+    <context>
+        <name>ThreadToForumDialog</name>
+        <message>
+            <source>dialog.threadToForum.title</source>
+            <translation>Turn into a forum post</translation>
+        </message>
+        <message>
+            <source>label.threadToForumOne</source>
+            <translation>The first message and its reply are copied into a new post. Pictures and files stay in the thread, which stays too, locked, with a link to the post.</translation>
+        </message>
+        <message>
+            <source>label.threadToForumMany</source>
+            <translation>The first message and its %1 replies are copied into a new post. Pictures and files stay in the thread, which stays too, locked, with a link to the post.</translation>
+        </message>
+        <message>
+            <source>label.threadToForumForum</source>
+            <translation>Forum</translation>
+        </message>
+        <message>
+            <source>label.threadToForumTags</source>
+            <translation>Tags</translation>
+        </message>
+        <message>
+            <source>label.threadToForumTagsNote</source>
+            <translation>Pick at least one, up to %1.</translation>
+        </message>
+        <message>
+            <source>label.threadToForumLoading</source>
+            <translation>Loading the forum’s tags…</translation>
+        </message>
+        <message>
+            <source>button.threadToForum</source>
+            <translation>Create post</translation>
         </message>
     </context>
 </TS>

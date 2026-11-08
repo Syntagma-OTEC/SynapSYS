@@ -3,6 +3,7 @@
 
 #include "src/theme/ThemeColors.h"
 #include "src/theme/WallpaperSurface.h"
+#include "src/ui/Icons.h"
 #include "src/ui/PlainText.h"
 #include "src/ui/components/delegates/ChannelItemDelegate.h"
 #include "src/ui/components/elements/DynQTextEdit/DynQTextEdit.h"
@@ -38,10 +39,12 @@ public:
         setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
     }
 
-    void set(const QString& name, const QString& channelName, int followers) {
+    void set(const QString& name, const QString& channelName, int followers, const QString& state, bool archived) {
+        archived_ = archived;
         name_ = name;
         channel_ = channelName;
         followers_ = followers;
+        state_ = state;
         setToolTip(synapsys::ui::plainToolTip(name_));
         update();
     }
@@ -76,10 +79,34 @@ protected:
         const QFontMetrics sfm(small);
         const int top = (height() - nfm.height() - 1 - sfm.height()) / 2;
 
+        // Locked or archived: said in a chip after the name, which gives up room for it.
+        QRect chip;
+        const QFont badge = synapsys::theme::textFont(synapsys::theme::Text::Badge, font());
+        const QFontMetrics bfm(badge);
+        if (!state_.isEmpty()) {
+            const int chipW = kChipIcon + 4 + bfm.horizontalAdvance(state_) + 2 * 6;
+            const int nameW = std::min(nfm.horizontalAdvance(name_), std::max(0, width - chipW - 8));
+            chip = QRect(x + nameW + 8, top + (nfm.height() - kChipH) / 2, chipW, kChipH);
+        }
+        const int nameWidth = chip.isNull() ? width : std::max(0, chip.left() - 8 - x);
+
         p.setFont(nameFont);
         p.setPen(palette().text().color());
-        p.drawText(QRect(x, top, width, nfm.height()), Qt::AlignLeft | Qt::AlignVCenter,
-                   nfm.elidedText(name_, Qt::ElideRight, width));
+        p.drawText(QRect(x, top, nameWidth, nfm.height()), Qt::AlignLeft | Qt::AlignVCenter,
+                   nfm.elidedText(name_, Qt::ElideRight, nameWidth));
+
+        if (!chip.isNull()) {
+            p.setPen(QPen(colors.color(QStringLiteral("border-hover")), 1));
+            p.setBrush(colors.color(QStringLiteral("hover-surface")));
+            p.drawRoundedRect(QRectF(chip).adjusted(0.5, 0.5, -0.5, -0.5), 6, 6);
+            const QColor ink = colors.color(QStringLiteral("text-muted"));
+            p.drawPixmap(chip.left() + 6, chip.top() + (kChipH - kChipIcon) / 2,
+                         synapsys::ui::iconPixmap(archived_ ? u"inbox" : u"lock", kChipIcon, ink, devicePixelRatioF()));
+            p.setFont(badge);
+            p.setPen(ink);
+            p.drawText(QRect(chip.left() + 6 + kChipIcon + 4, chip.top(), chip.width() - 12 - kChipIcon - 4, kChipH),
+                       Qt::AlignLeft | Qt::AlignVCenter, state_);
+        }
 
         const QString under = QCoreApplication::translate("ThreadPanel", "label.threadIn").arg(channel_)
             + QStringLiteral(" · ")
@@ -91,9 +118,14 @@ protected:
     }
 
 private:
+    static constexpr int kChipH = 18;
+    static constexpr int kChipIcon = 11;
+
     QString name_;
     QString channel_;
     int followers_ = 0;
+    QString state_;
+    bool archived_ = false;
 };
 
 ThreadPanel::ThreadPanel(QWidget* parent) : QWidget(parent) {
@@ -138,8 +170,8 @@ ThreadPanel::ThreadPanel(QWidget* parent) : QWidget(parent) {
     changeEvent(nullptr);
 }
 
-void ThreadPanel::setThread(const QString& name, const QString& channelName, int followers) {
-    header_->set(name, channelName, followers);
+void ThreadPanel::setThread(const QString& name, const QString& channelName, int followers, const QString& state, bool archived) {
+    header_->set(name, channelName, followers, state, archived);
 }
 
 void ThreadPanel::setHeaderVisible(bool visible) {

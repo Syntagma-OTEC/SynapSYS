@@ -406,6 +406,25 @@ namespace synapsys::ui::reflexes {
             return;
         }
 
+        if (kind == QLatin1String("lock_thread") || kind == QLatin1String("archive_thread")) {
+            // The thread it happened in: locked or archived, or opened again.
+            const bool archive = kind == QLatin1String("archive_thread");
+            const QString flag = archive ? QStringLiteral("archived") : QStringLiteral("locked");
+            setHead(Glyph::Thread, text(archive ? "title.archiveThread" : "title.lockThread"));
+            QComboBox* action = picker(this);
+            action->addItem(text(archive ? "step.archiveThread" : "step.lockThread"), true);
+            action->addItem(text(archive ? "step.unarchiveThread" : "step.unlockThread"), false);
+            chooseData(action, step.value(flag).toBool(true));
+            grid->addField(text("field.action"), action);
+            auto* note = new QLabel(text("step.threadItHappenedIn"), this);
+            note->setObjectName(QStringLiteral("reflexHint"));
+            note->setWordWrap(true);
+            grid->addWidget(note, true);
+            connect(action, qOverload<int>(&QComboBox::currentIndexChanged), this, changed);
+            reader_ = [action, kind, flag] { return QJsonObject{ {"kind", kind}, {flag, action->currentData().toBool()} }; };
+            return;
+        }
+
         if (kind == QLatin1String("move_list_item")) {
             // The item that set it off, to a column of its list: that list's columns, asked for.
             setHead(Glyph::List, text("title.moveListItem"));

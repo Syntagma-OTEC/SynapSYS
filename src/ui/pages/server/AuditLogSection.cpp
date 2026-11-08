@@ -746,7 +746,7 @@ QString AuditLogSection::summary(const QJsonObject& entry) {
         "channel.rules", "channel.forum", "channel.list", "channel.list_template_apply", "channel.list_template_save",
         "channel.list_template_delete", "channel.slowmode", "channel.lock", "channel.unlock", "channel.takeover",
         "channel.roles_page", "channel.voice_settings", "channel.room_create", "channel.room_update", "channel.room_delete",
-        "thread.rename", "thread.delete",
+        "thread.rename", "thread.delete", "thread.lock", "thread.unlock", "thread.archive", "thread.unarchive", "thread.to_forum",
         "overwrite.set", "overwrite.clear", "overwrite.sync", "overwrite.detach",
         "invite.create", "invite.revoke", "invite.pause", "invite.resume",
         "message.delete", "message.bulk_delete", "message.bulk_move", "message.pin", "message.unpin", "message.card_close",
@@ -820,6 +820,14 @@ QStringList AuditLogSection::detailLines(const QJsonObject& entry) {
     } else if (action == QLatin1String("channel.rules")) {
         if (d["version"].toInt() > 0) lines << tr("audit.detail.rulesVersion").arg(d["version"].toInt());
         if (d["reagree"].toBool()) lines << tr("audit.detail.rulesAskedAgain");
+    } else if (action.startsWith(QLatin1String("thread.")) && action != QLatin1String("thread.delete")
+               && action != QLatin1String("thread.rename")) {
+        if (d.contains("thread")) lines << tr("audit.detail.thread").arg(clean(d["thread"].toString()));
+        if (d.contains("forum")) lines << tr("audit.detail.intoForum").arg(clean(d["forum"].toString()));
+        if (d.contains("reflex")) {
+            const QString name = clean(d["reflex"].toObject()["name"].toString());
+            if (!name.isEmpty()) lines << tr("audit.detail.byReflex").arg(name);
+        }
     } else if (action == QLatin1String("thread.delete")) {
         if (d.contains("thread")) lines << tr("audit.detail.thread").arg(clean(d["thread"].toString()));
         if (d["messages"].toInt() > 0) lines << tr("audit.detail.messages").arg(d["messages"].toInt());

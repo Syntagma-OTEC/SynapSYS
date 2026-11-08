@@ -18,13 +18,16 @@
 #include "src/ui/components/elements/Markdown/MessageDocument.h"
 #include "src/ui/components/elements/Threads/ThreadListPanel.h"
 #include "src/ui/components/elements/Threads/ThreadPanel.h"
+#include "src/ui/components/elements/Threads/ThreadToForumDialog.h"
 #include "src/ui/components/models/ChannelTreeRoles.h"
 #include "src/ui/components/models/UiMessageModel.h"
 #include "src/ui/components/views/ChannelTreeView.h"
 #include "src/ui/components/views/UiMessageView.h"
 #include "src/ui/pages/ChatPage.h"
+#include "src/ui/pages/Overlay.h"
 #include "src/ui/pages/OverlayMessages.h"
 #include "src/ui/prompts/IUserPrompts.h"
+#include "src/utils/NCCrypt.h"
 #include "ui_chatPage.h"
 
 #include <QCoreApplication>
@@ -132,7 +135,10 @@ void ThreadController::connectSignals() {
         if (op == QLatin1String("created") && t.starterMessageId != 0)
             uiController_->getMessageModel()->setThreadOf(QString::number(t.starterMessageId), QString::number(t.id));
         uiController_->getMessageModel()->refreshThreadChips();
-        if (t.id == open_) refreshHeader();
+        if (t.id == open_) {
+            refreshHeader();
+            applyPermissions();
+        }
         if (page_->isThreadListShown() && listChannel_ == QString::number(t.channelId) && op == QLatin1String("created"))
             showList();
     });
@@ -186,7 +192,7 @@ void ThreadController::connectSignals() {
         const quint64 me = static_cast<quint64>(session_->user().userId());
         for (const Thread& t : threads) {
             if (QString::number(t.channelId) != channelId || !remember(t)) continue;
-            entries.append({ QString::number(t.id), t.name, t.messageCount, t.lastActivity, t.followers.contains(me) });
+            entries.append({ QString::number(t.id), t.name, t.messageCount, t.lastActivity, t.followers.contains(me), t.locked, t.archived });
         }
 
         if (offset < 0) {
@@ -210,6 +216,28 @@ void ThreadController::connectSignals() {
 
         listPageAsked_ = false;
     });
+    connect(messageController_, &MessageController::threadMovedToForum, this,
+            [this](const QString&, const QString& forumId, const QString& postId) { emit messageWanted(forumId, postId); });
+
+    // A forum's tags, for the thread being turned into one of its posts.
+    connect(messageController_, &MessageController::forumSettingsReceived, this, [this](const QJsonObject& settings) {
+        const QString forum = settings["channelId"].toString();
+        if (!toForum_ || forum != toForum_->forumId() || !messageController_->hasChannelKey(forum)) return;
+
+        model::forum::SettingsText words;
+        try {
+            const QString sealed = settings["content"].toString();
+            if (!sealed.isEmpty())
+                words = model::forum::SettingsText::fromJson(QJsonDocument::fromJson(QByteArray::fromStdString(
+                    NCCrypt(messageController_->getChannelKey(forum)).msgDecrypt(sealed.toStdString()))).object());
+        } catch (const std::exception&) {}
+        const QJsonArray ids = settings["tagIds"].toArray();
+        QVector<QPair<QString, QString>> tags;
+        for (const auto& t : std::as_const(words.tags))
+            if (ids.contains(t.id)) tags.append({ t.id, t.name });
+        toForum_->setTags(forum, tags);
+    });
+
     connect(messageController_, &MessageController::threadRefused, this, [this](const QString& error) {
         pendingOpen_ = 0;
         prompts_->warn(text("messageBox.threadFailed.title"), error);
@@ -789,8 +817,9 @@ void ThreadController::refreshHeader() {
     const auto it = threads_.constFind(open_);
     if (it == threads_.constEnd()) return;
 
+    const QString state = it->archived ? text("label.threadStateArchived") : it->locked ? text("label.threadStateLocked") : QString();
     panel_->setThread(it->name, uiController_->getMessageModel()->nameForChannelId(it->channelId),
-                      static_cast<int>(it->followers.size()));
+                      static_cast<int>(it->followers.size()), state.toUpper(), it->archived);
 }
 
 void ThreadController::applyPermissions() {
@@ -805,9 +834,20 @@ void ThreadController::applyPermissions() {
     // A forum post locked, or closed as a duplicate: no new replies, but from whoever manages its posts.
     const bool locked = forum_ && synapsys::model::forum::PostState::fromJson(lead_.card()).locked
                      && !session_->canIn(channel, model::ManageForumPosts);
-    const bool write = session_->canIn(channel, model::SendMessages) && !locked;
+
+    // Any other thread archived: nobody writes. Locked: only whoever manages threads here.
+    const Thread here = threads_.value(open_);
+    const bool archived = !forum_ && here.archived;
+    const bool threadLocked = !forum_ && here.locked && !session_->canIn(channel, model::ManagePublicThreads);
+    const bool write = session_->canIn(channel, model::SendMessages) && !locked && !archived && !threadLocked;
     panel_->input()->setEnabled(write);
-    if (locked)
+    if (archived)
+        panel_->input()->setPlaceholderText(text("placeholder.threadArchived"));
+    else if (threadLocked && here.movedToPost != 0)
+        panel_->input()->setPlaceholderText(text("placeholder.threadMoved"));
+    else if (threadLocked)
+        panel_->input()->setPlaceholderText(text("placeholder.threadLocked"));
+    else if (locked)
         panel_->input()->setPlaceholderText(text("placeholder.postLocked"));
     else if (!write && session_->mustAgreeToRules())
         panel_->input()->setPlaceholderText(QCoreApplication::translate("AppController", "placeholder.rulesFirst.text")
@@ -947,7 +987,8 @@ void ThreadController::showMenu() {
     const Thread thread = *it;
     const quint64 me = static_cast<quint64>(session_->user().userId());
     const bool following = thread.followers.contains(me);
-    const bool manage = session_->canIn(thread.channelId, model::ManageMessages);
+    const bool manage = session_->canIn(thread.channelId, model::ManagePublicThreads);
+    const bool forum = session_->channelType(thread.channelId) == model::ChannelType::Forum;
 
     synapsys::ui::Menu menu(panel_);
     menu.addAction(synapsys::ui::menuIcon(following ? u"mute" : u"bell"), following ? text("menu.unfollowThread") : text("menu.followThread"), this, [this, id = thread.id, following] {
@@ -965,8 +1006,36 @@ void ThreadController::showMenu() {
         });
     }
 
+    // Locked or archived, by its starter for their own unless a manager made it so, or by whoever manages threads.
+    // A forum post's replies have the post's own lock.
+    if (!forum && (thread.createdBy == me || manage)) {
+        menu.addSeparator();
+        if (manage || !(thread.locked && thread.lockedByManager)) {
+            if (!thread.locked || thread.movedToPost == 0)
+                menu.addAction(synapsys::ui::menuIcon(u"lock"), thread.locked ? text("menu.unlockThread") : text("menu.lockThread"), this,
+                               [this, id = thread.id, on = !thread.locked] {
+                    send(MAGIC_THREAD_LOCK, QJsonObject{ {"threadId", QString::number(id)}, {"on", on} });
+                });
+        }
+        if (manage || !(thread.archived && thread.archivedByManager))
+            menu.addAction(synapsys::ui::menuIcon(u"inbox"), thread.archived ? text("menu.unarchiveThread") : text("menu.archiveThread"), this,
+                           [this, id = thread.id, on = !thread.archived] {
+                send(MAGIC_THREAD_ARCHIVE, QJsonObject{ {"threadId", QString::number(id)}, {"on", on} });
+            });
+    }
+
+    // Into a forum post, once; and to that post, after.
+    if (!forum && thread.movedToPost != 0) {
+        menu.addAction(synapsys::ui::menuIcon(u"open"), text("menu.openForumPost"), this,
+                       [this, forumId = thread.movedToChannel, postId = thread.movedToPost] {
+            emit messageWanted(QString::number(forumId), QString::number(postId));
+        });
+    } else if (!forum && manage) {
+        menu.addAction(synapsys::ui::menuIcon(u"channel-types/forum"), text("menu.threadToForum"), this, &ThreadController::askToForum);
+    }
+
     // A forum post's replies are deleted with the post, from the forum.
-    if (manage && session_->channelType(thread.channelId) != model::ChannelType::Forum) {
+    if (manage && !forum) {
         menu.addSeparator();
         synapsys::ui::Menu::markDanger(menu.addAction(text("menu.deleteThread"), this, [this, id = thread.id, name = thread.name] {
             synapsys::ui::askToConfirm(page_, text("label.deleteThreadTitle"), text("label.deleteThreadBody").arg(name), [this, id] {
@@ -977,6 +1046,40 @@ void ThreadController::showMenu() {
 
     QWidget* anchor = panel_->menuButton();
     menu.exec(anchor->mapToGlobal(QPoint(0, anchor->height())));
+}
+
+void ThreadController::askToForum() {
+    const auto it = threads_.constFind(open_);
+    if (it == threads_.constEnd()) return;
+    const Thread thread = *it;
+
+    // The forums this account may post in, by name.
+    QVector<QPair<QString, QString>> forums;
+    UiMessageModel* names = uiController_->getMessageModel();
+    for (quint64 id : session_->channelIds())
+        if (session_->channelType(id) == model::ChannelType::Forum && session_->threadParent(id) == 0
+            && session_->canIn(id, model::ViewChannel) && session_->canIn(id, model::CreateForumPosts))
+            forums.append({ QString::number(id), names->nameForChannelId(id) });
+    std::sort(forums.begin(), forums.end(), [](const auto& a, const auto& b) { return a.second.localeAwareCompare(b.second) < 0; });
+    if (forums.isEmpty()) {
+        prompts_->info(text("messageBox.threadToForum.title"), text("label.threadToForumNoForum"));
+        return;
+    }
+
+    // Its first message, and every one after it: the one it started from counts as its first.
+    const int replies = std::max(0, thread.starterMessageId != 0 ? thread.messageCount : thread.messageCount - 1);
+    auto* dialog = new ThreadToForumDialog(replies, forums);
+    toForum_ = dialog;
+    connect(dialog, &ThreadToForumDialog::forumChosen, this, [this](const QString& forumId) {
+        send(MAGIC_FORUM_SETTINGS_GET, QJsonObject{ {"channelId", forumId} });
+    });
+    connect(dialog, &QDialog::accepted, this, [this, dialog, id = thread.id] {
+        QJsonArray tags;
+        for (const QString& t : dialog->tags()) tags.append(t);
+        send(MAGIC_THREAD_TO_FORUM, QJsonObject{ {"threadId", QString::number(id)}, {"forumId", dialog->forumId()}, {"tags", tags} });
+    });
+    synapsys::ui::Overlay::open(dialog, page_->window());
+    send(MAGIC_FORUM_SETTINGS_GET, QJsonObject{ {"channelId", dialog->forumId()} });
 }
 
 void ThreadController::showList() {

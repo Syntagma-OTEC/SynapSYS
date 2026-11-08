@@ -376,6 +376,9 @@ namespace synapsys::controller {
         /** @brief A thread request was refused; @p error says why, translated. */
         void threadRefused(const QString& error);
 
+        /** @brief A thread became forum post @p postId of forum @p forumId. */
+        void threadMovedToForum(const QString& threadId, const QString& forumId, const QString& postId);
+
         /** @brief The server answered a poll or form this account made; @p error says why not, translated. */
         void cardCreateAnswered(bool ok, const QString& error);
 

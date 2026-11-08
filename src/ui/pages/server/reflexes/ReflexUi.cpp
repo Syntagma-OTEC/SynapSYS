@@ -242,6 +242,10 @@ namespace synapsys::ui::reflexes {
                 steps << text("summary.createListItem");
             } else if (step == QLatin1String("move_list_item")) {
                 steps << text("summary.moveListItem");
+            } else if (step == QLatin1String("lock_thread")) {
+                steps << (s.value("locked").toBool(true) ? text("summary.lockThread") : text("summary.unlockThread"));
+            } else if (step == QLatin1String("archive_thread")) {
+                steps << (s.value("archived").toBool(true) ? text("summary.archiveThread") : text("summary.unarchiveThread"));
             } else if (step == QLatin1String("create_forum_post")) {
                 steps << text("summary.createForumPost");
             } else if (step == QLatin1String("create_channel")) {
@@ -669,6 +673,7 @@ namespace synapsys::ui::reflexes {
         if (reason == QLatin1String("TAGS_REQUIRED")) return text("reason.tagsRequired").arg(channel());
         if (reason == QLatin1String("COLUMN_NOT_FOUND")) return text("reason.columnGone").arg(channel());
         if (reason == QLatin1String("THREAD_EXISTS")) return text("reason.threadExists");
+        if (reason == QLatin1String("NOT_A_THREAD")) return text("reason.notAThread");
         if (reason == QLatin1String("THREAD_LIMIT") || reason == QLatin1String("EVENT_LIMIT")) return text("reason.limitReached");
         if (reason == QLatin1String("FORBIDDEN")) return text("reason.forbiddenThere").arg(channel());
         if (reason == QLatin1String("SERVER_BUSY")) return text("reason.serverBusy");
@@ -735,6 +740,10 @@ namespace synapsys::ui::reflexes {
                 : text("test.slowModeOff");
         if (what == QLatin1String("lock")) return text("test.lock").arg(lengthText(args.value("minutes").toInt() * 60));
         if (what == QLatin1String("unlock")) return text("test.unlock");
+        if (what == QLatin1String("lock_thread")) return text("test.lockThread");
+        if (what == QLatin1String("unlock_thread")) return text("test.unlockThread");
+        if (what == QLatin1String("archive_thread")) return text("test.archiveThread");
+        if (what == QLatin1String("unarchive_thread")) return text("test.unarchiveThread");
         if (what == QLatin1String("pause_invites"))
             return args.value("minutes").toInt() > 0 ? text("test.pauseInvites").arg(lengthText(args.value("minutes").toInt() * 60))
                                                      : text("test.resumeInvites");

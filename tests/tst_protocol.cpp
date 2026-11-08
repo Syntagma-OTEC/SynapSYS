@@ -6005,6 +6005,182 @@ private slots:
         dropRoles(owner, { role });
     }
 
+    void threadsLockArchiveAndBecomeForumPosts() {
+        REQUIRE_SERVER();
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+        using namespace synapsys::model;
+
+        ProtocolClient owner, a, b;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        QVERIFY(login(a, userA_, passA_, &f));
+        QVERIFY(login(b, userB_, passB_, &f));
+        for (ProtocolClient* c : { &owner, &a, &b }) { c->collect(400); c->forget(); }
+
+        // Managing threads is a permission of its own, nobody's by default.
+        QVERIFY(!(kEveryoneDefault & ManagePublicThreads));
+        QCOMPARE(permissionKey(ManagePublicThreads), QStringLiteral("manage_public_threads"));
+
+        QJsonArray ops;
+        ops.append(QJsonObject{ {"type", "create_category"}, {"name", "Threads kept"}, {"client_id", "temp-tk"} });
+        ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "chatter"}, {"client_id", "temp-tc"}, {"category_id", "temp-tk"} });
+        ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "help"}, {"client_id", "temp-th"}, {"category_id", "temp-tk"},
+                                {"channel_type", "forum"} });
+        QVERIFY(channelBatch(owner, ops, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        const QJsonObject ids = f.payload.value("mappings").toObject();
+        const QString category = ids.value("temp-tk").toString(), chatter = ids.value("temp-tc").toString(),
+                      help = ids.value("temp-th").toString();
+        struct Cleanup {
+            ProtocolClient& owner; QString category;
+            ~Cleanup() {
+                owner.send(MAGIC_CHANNEL_UPDATE, { {"ops", QJsonArray{ QJsonObject{ {"type", "delete_category"}, {"id", category} } }} });
+                Frame done;
+                owner.await(MAGIC_CHANNEL_RESPONSE, &done);
+                owner.collect(500);
+            }
+        } cleanup{ owner, category };
+
+        Frame tree;
+        QVERIFY(owner.await(MAGIC_CHANNEL_STRUCTURE, &tree));
+        const uint32_t chatterKey = keyIn(tree, chatter), helpKey = keyIn(tree, help);
+        QVERIFY(chatterKey != 0 && helpKey != 0);
+        for (ProtocolClient* c : { &owner, &a, &b }) { c->collect(500); c->forget(); }
+
+        // Said somewhere: its id, or the error it met.
+        auto say = [&](ProtocolClient& who, const QString& channel, const QString& text) {
+            const QString sealed = QString::fromStdString(NCCrypt(chatterKey).msgEncrypt(text.toStdString()));
+            who.forget();
+            who.send(MAGIC_CHAT_SEND, { {"content", sealed}, {"channelId", channel} });
+            for (const Frame& fr : who.collect(1500)) {
+                if (fr.magic == MAGIC_ERROR) return QStringLiteral("error:") + fr.payload.value("error").toString();
+                const QJsonObject m = fr.payload.value("message").toObject();
+                if (fr.magic == MAGIC_CHAT_MESSAGE && m.value("content").toString() == sealed) return m.value("id").toString();
+            }
+            return QString();
+        };
+        auto ask = [&](ProtocolClient& who, quint32 magic, quint32 answer, const QJsonObject& body) {
+            who.send(magic, body);
+            Frame got;
+            who.await(answer, &got);
+            return got.payload;
+        };
+        auto lock = [&](ProtocolClient& who, const QString& thread, bool on) {
+            return ask(who, MAGIC_THREAD_LOCK, MAGIC_THREAD_LOCK_RESPONSE, { {"threadId", thread}, {"on", on} }).value("error").toString();
+        };
+        auto archive = [&](ProtocolClient& who, const QString& thread, bool on) {
+            return ask(who, MAGIC_THREAD_ARCHIVE, MAGIC_THREAD_ARCHIVE_RESPONSE, { {"threadId", thread}, {"on", on} }).value("error").toString();
+        };
+
+        // a's question, its thread, and an answer.
+        const QString question = say(a, chatter, "Can someone explain the new rooms?");
+        QVERIFY(!question.startsWith("error") && !question.isEmpty());
+        const QString tid = ask(a, MAGIC_THREAD_CREATE, MAGIC_THREAD_CREATE_RESPONSE,
+                                { {"channelId", chatter}, {"name", "Rooms question"}, {"messageId", question} })
+                                .value("thread").toObject().value("id").toString();
+        QVERIFY(!tid.isEmpty());
+        QVERIFY(!say(b, tid, "Sure, they live under the voice channel.").startsWith("error"));
+
+        // Locked by its starter: others stop writing, a manager still can, and only the manager undoes their own lock.
+        QCOMPARE(lock(b, tid, true), QStringLiteral("FORBIDDEN"));
+        QCOMPARE(lock(a, tid, true), QString());
+        QCOMPARE(say(b, tid, "One more thing"), QStringLiteral("error:THREAD_LOCKED"));
+        QVERIFY(!say(owner, tid, "Pinned for the FAQ.").startsWith("error"));
+        QCOMPARE(lock(owner, tid, true), QString());
+        QCOMPARE(lock(a, tid, false), QStringLiteral("FORBIDDEN"));
+        QCOMPARE(lock(owner, tid, false), QString());
+
+        // Archived: nobody writes, the manager neither; its starter brings it back.
+        QCOMPARE(archive(a, tid, true), QString());
+        QCOMPARE(say(owner, tid, "Still there?"), QStringLiteral("error:THREAD_ARCHIVED"));
+        Frame listed;
+        owner.send(MAGIC_THREAD_LIST, { {"channelId", chatter}, {"ids", QJsonArray{ tid }} });
+        QVERIFY(owner.await(MAGIC_THREAD_LIST_RESPONSE, &listed));
+        QVERIFY(Thread::fromJson(listed.payload.value("threads").toArray().at(0).toObject()).archived);
+        QCOMPARE(archive(a, tid, false), QString());
+
+        // Renaming somebody else's is the new permission's now.
+        QCOMPARE(ask(b, MAGIC_THREAD_RENAME, MAGIC_THREAD_RENAME_RESPONSE, { {"threadId", tid}, {"name", "Mine now"} })
+                     .value("error").toString(), QStringLiteral("FORBIDDEN"));
+
+        // Into a forum post: a manager's, into a forum, once.
+        auto toForum = [&](ProtocolClient& who, const QString& forum) {
+            return ask(who, MAGIC_THREAD_TO_FORUM, MAGIC_THREAD_TO_FORUM_RESPONSE,
+                       { {"threadId", tid}, {"forumId", forum}, {"tags", QJsonArray{}} });
+        };
+        QCOMPARE(toForum(b, help).value("error").toString(), QStringLiteral("FORBIDDEN"));
+        QCOMPARE(toForum(owner, chatter).value("error").toString(), QStringLiteral("CHANNEL_NOT_FOUND"));
+        owner.forget();
+        const QString post = toForum(owner, help).value("postId").toString();
+        QVERIFY(!post.isEmpty());
+        QCOMPARE(toForum(owner, help).value("error").toString(), QStringLiteral("ALREADY_MOVED"));
+        QCOMPARE(lock(owner, tid, false), QStringLiteral("FORBIDDEN"));
+
+        owner.send(MAGIC_THREAD_LIST, { {"channelId", chatter}, {"ids", QJsonArray{ tid }} });
+        QVERIFY(owner.await(MAGIC_THREAD_LIST_RESPONSE, &listed));
+        const Thread moved = Thread::fromJson(listed.payload.value("threads").toArray().at(0).toObject());
+        QVERIFY(moved.locked && moved.lockedByManager);
+        QCOMPARE(QString::number(moved.movedToPost), post);
+
+        // The post: a's question by a, named as the thread, saying where it came from.
+        owner.send(MAGIC_CHANNEL_HISTORY, { {"channelId", help} });
+        QVERIFY(owner.await(MAGIC_CHANNEL_HISTORY, &f));
+        QJsonObject made;
+        for (const QJsonValue& v : f.payload.value("messages").toArray())
+            if (v.toObject().value("id").toString() == post) made = v.toObject();
+        QVERIFY(!made.isEmpty());
+        QCOMPARE(made.value("userId").toVariant().toString(), idA_);
+        QCOMPARE(made.value("moved").toObject().value("threadId").toString(), tid);
+        QCOMPARE(made.value("moved").toObject().value("by").toString(), ownerId_);
+        const QJsonObject words = QJsonDocument::fromJson(QByteArray::fromStdString(
+            NCCrypt(helpKey).msgDecrypt(made.value("content").toString().toStdString()))).object();
+        QCOMPARE(words.value("title").toString(), QStringLiteral("Rooms question"));
+        QCOMPARE(words.value("body").toString(), QStringLiteral("Can someone explain the new rooms?"));
+
+        // Its replies: b's answer and the owner's note, each by its author.
+        const QString replies = made.value("threadId").toString();
+        QVERIFY(!replies.isEmpty());
+        owner.send(MAGIC_CHANNEL_HISTORY, { {"channelId", replies} });
+        QVERIFY(owner.await(MAGIC_CHANNEL_HISTORY, &f));
+        QStringList said;
+        for (const QJsonValue& v : f.payload.value("messages").toArray()) {
+            const QJsonObject m = v.toObject();
+            said << m.value("userId").toVariant().toString() + QLatin1Char(':')
+                    + QString::fromStdString(NCCrypt(helpKey).msgDecrypt(m.value("content").toString().toStdString()));
+        }
+        said.sort();
+        QStringList wanted{ idB_ + QStringLiteral(":Sure, they live under the voice channel."), ownerId_ + QStringLiteral(":Pinned for the FAQ.") };
+        wanted.sort();
+        QCOMPARE(said, wanted);
+
+        // A reflex archives the thread "solved" is said in; only a thread's step of the right shape is kept.
+        QJsonObject solved{
+            {"name", "Solved"}, {"persona", "Helper"},
+            {"trigger", QJsonObject{ {"kind", "message"}, {"channels", QJsonArray{ chatter }}, {"words", QJsonArray{ "solved" }},
+                                     {"match", "word"} }},
+            {"steps", QJsonArray{ QJsonObject{ {"kind", "archive_thread"}, {"archived", "yes"} } }} };
+        QVERIFY(!saveReflex(owner, solved).value("error").toString().isEmpty());
+        solved["steps"] = QJsonArray{ QJsonObject{ {"kind", "archive_thread"}, {"archived", true} } };
+        const QJsonObject kept = saveReflex(owner, solved);
+        QVERIFY2(!kept.value("id").toString().isEmpty(), qPrintable(kept.value("error").toString() + " " + kept.value("where").toString()));
+
+        const QString other = ask(a, MAGIC_THREAD_CREATE, MAGIC_THREAD_CREATE_RESPONSE, { {"channelId", chatter}, {"name", "Printer jam"} })
+                                  .value("thread").toObject().value("id").toString();
+        QVERIFY(!other.isEmpty());
+        QVERIFY(!say(a, other, "It works now, solved").startsWith("error"));
+        QElapsedTimer clock;
+        clock.start();
+        bool archived = false;
+        while (!archived && clock.elapsed() < 8000) {
+            owner.collect(300); owner.forget();
+            owner.send(MAGIC_THREAD_LIST, { {"channelId", chatter}, {"ids", QJsonArray{ other }} });
+            if (owner.await(MAGIC_THREAD_LIST_RESPONSE, &listed))
+                archived = Thread::fromJson(listed.payload.value("threads").toArray().at(0).toObject()).archived;
+        }
+        QVERIFY2(archived, "the reflex did not archive the thread it happened in");
+        reflexAsk(owner, MAGIC_REFLEX_DELETE, MAGIC_REFLEX_DELETE_RESPONSE, { {"id", kept.value("id").toString()} });
+    }
+
     void eventsMeetInARoomAndHaveOneDiscussion() {
         REQUIRE_SERVER();
         if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");

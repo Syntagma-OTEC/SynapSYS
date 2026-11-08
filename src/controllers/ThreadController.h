@@ -34,6 +34,7 @@ class QStandardItem;
 class QTimer;
 class ThreadListPanel;
 class ThreadPanel;
+class ThreadToForumDialog;
 class UiMessageDelegate;
 class UiMessageModel;
 
@@ -174,6 +175,9 @@ namespace synapsys::controller {
         /** @brief A forum thread opened without its post: it is wanted, by its message's id. */
         void forumPostWanted(const QString& postId);
 
+        /** @brief A message elsewhere is wanted: a thread's forum post, in its forum. */
+        void messageWanted(const QString& channelId, const QString& messageId);
+
 
     private:
         /** @brief Takes in the threads the tree carries, and puts them under their channels. */
@@ -287,6 +291,12 @@ namespace synapsys::controller {
         /** @brief Reply parents already asked for in the open thread, and whether a look-up waits for the event loop. */
         QSet<QString> requestedRefs_;
         bool refsScheduled_ = false;
+
+        /** @brief Turns the open thread into a forum post, after asking which forum and tags. */
+        void askToForum();
+
+        /** @brief The thread being turned into a forum post, asked about. */
+        QPointer<ThreadToForumDialog> toForum_;
 
         /** @brief The threads list, and the channel it lists. */
         ThreadListPanel* list_ = nullptr;

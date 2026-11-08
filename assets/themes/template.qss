@@ -3282,6 +3282,10 @@ QPushButton#eventRsvp[answer="cant"][on="true"] {
     font-weight: 600;
 }
 
+QWidget#threadToForumTags {
+    background: transparent;
+}
+
 QFrame#eventPlaceBox {
     background-color: @bg-elevated@;
     border: 1px solid @border@;

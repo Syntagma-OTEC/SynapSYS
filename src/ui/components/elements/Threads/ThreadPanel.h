@@ -42,8 +42,11 @@ public:
      * @param name Its name.
      * @param channelName The channel it belongs to.
      * @param followers How many follow it.
+     * @param state Locked or archived, in words, for a chip after its name; empty for none.
+     * @param archived Whether that chip is an archive's rather than a lock's.
      */
-    void setThread(const QString& name, const QString& channelName, int followers);
+    void setThread(const QString& name, const QString& channelName, int followers, const QString& state = QString(),
+                   bool archived = false);
 
     /** @brief Shows the header with the thread's name and buttons, or not: in the middle, the channel's bar says. */
     void setHeaderVisible(bool visible);

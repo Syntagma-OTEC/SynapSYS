@@ -704,6 +704,7 @@ void AppController::connectSignals() {
 
     connect(searchController_, &SearchController::threadMessageRequested, threadController_, &ThreadController::openAt);
     connect(inboxController_, &InboxController::threadMessageRequested, threadController_, &ThreadController::openAt);
+    connect(threadController_, &ThreadController::messageWanted, channelController_, &ChannelController::openMessage);
 
     // Reactions in the thread go the same way as in its channel.
     auto* threadDelegate = static_cast<UiMessageDelegate*>(uiController->chatPage()->threadPanel()->view()->itemDelegate());

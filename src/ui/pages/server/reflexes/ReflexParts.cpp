@@ -1393,6 +1393,10 @@ namespace synapsys::ui::reflexes {
         if (!ctx_->calendars.isEmpty()) add("menu.stepCreateEvent", "create_event");
         if (!ctx_->lists.isEmpty()) add("menu.stepCreateListItem", "create_list_item");
         if (isListItem(ctx_->trigger)) add("menu.stepMoveListItem", "move_list_item");
+        if (hasPlace(ctx_->trigger) && !ctx_->inButton) {
+            add("menu.stepLockThread", "lock_thread");
+            add("menu.stepArchiveThread", "archive_thread");
+        }
         if (!ctx_->forums.isEmpty()) add("menu.stepCreateForumPost", "create_forum_post");
 
         // Channels a reflex makes for someone, and closes: only where there is someone, and a place.
@@ -1414,6 +1418,8 @@ namespace synapsys::ui::reflexes {
         if (kind == QLatin1String("delete_recent")) step = QJsonObject{ {"kind", "delete"}, {"what", "recent"}, {"count", 10} };
         if (kind == QLatin1String("slow_mode")) { step["seconds"] = 30; step["minutes"] = 15; }
         if (kind == QLatin1String("lock")) { step["locked"] = true; step["minutes"] = 15; }
+        if (kind == QLatin1String("lock_thread")) step["locked"] = true;
+        if (kind == QLatin1String("archive_thread")) step["archived"] = true;
         if (kind == QLatin1String("create_channel")) {
             const QString who = ctx_->inButton || !hasMember(ctx_->trigger) ? QStringLiteral("user") : QStringLiteral("member");
             step["name"] = QStringLiteral("channel-{%1.name}").arg(who);

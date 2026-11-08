@@ -41,6 +41,8 @@
 #include <QTimer>
 #include <QVBoxLayout>
 
+#include <utility>
+
 namespace synapsys::controller {
 
 namespace MessageMarkup = synapsys::utils::MessageMarkup;
@@ -327,6 +329,9 @@ void ForumController::placeChanged() {
     fillPanel();
     requestSettings();
     requestList();
+
+    // A post asked for on the way here.
+    if (!wantedPost_.isEmpty()) send(MAGIC_FORUM_POST, QJsonObject{ {"postId", std::exchange(wantedPost_, QString())} });
 }
 
 void ForumController::requestList(int offset) {
@@ -578,7 +583,13 @@ bool ForumController::mayManagePost(const Message& post) const {
 // --- Opening a post ---------------------------------------------------------------
 
 void ForumController::openPost(const QString& postId) {
-    if (!forumOpen() || postId.isEmpty()) return;
+    if (postId.isEmpty()) return;
+
+    // On the way to its forum: opened once it is.
+    if (!forumOpen()) {
+        wantedPost_ = postId;
+        return;
+    }
     // Its thread and who wrote in it are the server's to say; then it opens.
     send(MAGIC_FORUM_POST, QJsonObject{ {"postId", postId} });
 }

@@ -25,6 +25,7 @@
 
 namespace {
     constexpr int kRowHeight = 52;
+    constexpr int kHeadingHeight = 30;
     constexpr int kGlyph = 16;
 }
 
@@ -36,8 +37,9 @@ class ThreadRowDelegate : public QStyledItemDelegate {
 public:
     explicit ThreadRowDelegate(ThreadListPanel* panel) : QStyledItemDelegate(panel), panel_(panel) {}
 
-    QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex&) const override {
-        return QSize(option.rect.width(), synapsys::theme::DisplayPrefs::textPx(kRowHeight));
+    QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const override {
+        const bool heading = index.row() >= 0 && index.row() < panel_->threads_.size() && panel_->threads_.at(index.row()).threadId.isEmpty();
+        return QSize(option.rect.width(), synapsys::theme::DisplayPrefs::textPx(heading ? kHeadingHeight : kRowHeight));
     }
 
     void paint(QPainter* p, const QStyleOptionViewItem& option, const QModelIndex& index) const override {
@@ -46,6 +48,17 @@ public:
 
         const ThreadListPanel::Entry& e = panel_->threads_.at(i);
         const auto& colors = synapsys::theme::ThemeColors::instance();
+
+        // The archived ones' heading.
+        if (e.threadId.isEmpty()) {
+            p->save();
+            p->setFont(synapsys::theme::textFont(synapsys::theme::Text::Label, option.font));
+            p->setPen(colors.color(QStringLiteral("text-muted")));
+            p->drawText(option.rect.adjusted(14, 0, -14, -4), Qt::AlignLeft | Qt::AlignBottom,
+                        QCoreApplication::translate("ThreadListPanel", "label.threadsArchived").toUpper());
+            p->restore();
+            return;
+        }
 
         p->save();
         p->setRenderHint(QPainter::Antialiasing, true);
@@ -83,8 +96,10 @@ public:
         }
 
         p->setPen(colors.color(QStringLiteral("text-faint")));
-        const QString under = QCoreApplication::translate("ThreadListPanel", "label.threadSummary")
+        QString under = QCoreApplication::translate("ThreadListPanel", "label.threadSummary")
             .arg(e.messages).arg(DateTimeFormat::instance().messageTimestamp(e.lastActivity.toLocalTime()));
+        if (e.locked && !e.archived)
+            under = QCoreApplication::translate("ThreadListPanel", "label.threadLockedSummary").arg(under);
         p->drawText(QRect(x, r.top() + nfm.height() + 2, std::max(0, r.right() - x), sfm.height()), Qt::AlignLeft | Qt::AlignVCenter,
                     sfm.elidedText(under, Qt::ElideRight, std::max(0, r.right() - x)));
         p->restore();
@@ -95,6 +110,7 @@ public:
 
         const auto* me = static_cast<QMouseEvent*>(event);
         if (me->button() != Qt::LeftButton || index.row() < 0 || index.row() >= panel_->threads_.size()) return false;
+        if (panel_->threads_.at(index.row()).threadId.isEmpty()) return true;
 
         emit panel_->openRequested(panel_->threads_.at(index.row()).threadId);
         return true;
@@ -216,14 +232,28 @@ void ThreadListPanel::appendThreads(const QVector<Entry>& threads, bool more) {
 
     // A page asked for by place may repeat one that moved up meanwhile.
     QSet<QString> shown;
-    for (const Entry& e : threads_) shown.insert(e.threadId);
+    QVector<Entry> active, archived;
+    for (const Entry& e : std::as_const(threads_)) {
+        if (e.threadId.isEmpty()) continue;
+        shown.insert(e.threadId);
+        (e.archived ? archived : active).append(e);
+    }
     for (const Entry& e : threads) {
         if (e.threadId.isEmpty() || shown.contains(e.threadId)) continue;
-
         shown.insert(e.threadId);
-        threads_.append(e);
-        list_->addItem(QString());
+        (e.archived ? archived : active).append(e);
     }
+
+    // The others first, as they came; the archived ones after their heading, an empty id.
+    threads_ = active;
+    if (!archived.isEmpty()) {
+        threads_.append(Entry{});
+        threads_ += archived;
+    }
+    const int scrolled = list_->verticalScrollBar()->value();
+    list_->clear();
+    for (int i = 0; i < threads_.size(); ++i) list_->addItem(QString());
+    list_->verticalScrollBar()->setValue(scrolled);
 
     refresh();
 }

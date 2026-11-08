@@ -10,6 +10,8 @@
 #include "src/utils/UsernamePolicy.h"
 #include "src/ui/components/models/UiMessageModel.h"
 #include "src/ui/components/views/UiMessageView.h"
+#include "src/model/Forum.h"
+#include "src/model/Post.h"
 #include "src/model/ThreadFromServer.h"
 #include <QJsonArray>
 #include <QRegularExpression>
@@ -222,6 +224,31 @@ Message MessageController::decryptForDisplay(const Message& msg) const {
             if (!decided.isEmpty()) card["decided"] = decided;
             displayMsg.setCard(card);
         }
+
+        // A copy made when a thread became a forum post: where the post came from, and what stayed behind.
+        const QJsonObject moved = displayMsg.moved();
+        if (opened && !moved.isEmpty()) {
+            QStringList notes;
+            if (const quint64 from = moved["channelId"].toString().toULongLong(); from != 0) {
+                const quint64 by = moved["by"].toString().toULongLong();
+                notes << QApplication::translate("MessageController", "label.movedFromThread")
+                             .arg(QStringLiteral("<#%1>").arg(from), messageModel ? messageModel->nameForUserId(by) : QString());
+            }
+            if (const int files = moved["files"].toInt(); files > 0)
+                notes << (files == 1 ? QApplication::translate("MessageController", "label.movedOneFile")
+                                     : QApplication::translate("MessageController", "label.movedFiles").arg(files));
+
+            const QString said = notes.join(QStringLiteral("\n"));
+            if (displayMsg.kind() == synapsys::model::forum::kForum) {
+                synapsys::model::posts::PostText words = synapsys::model::posts::PostText::fromJson(
+                    QJsonDocument::fromJson(displayMsg.content().toUtf8()).object());
+                words.body = words.body.trimmed().isEmpty() ? said : words.body + QStringLiteral("\n\n") + said;
+                displayMsg.setContent(QString::fromUtf8(QJsonDocument(words.toJson()).toJson(QJsonDocument::Compact)));
+            } else if (displayMsg.kind().isEmpty()) {
+                const QString body = displayMsg.content();
+                displayMsg.setContent(body.trimmed().isEmpty() ? said : body + QStringLiteral("\n\n") + said);
+            }
+        }
     }
 
     return displayMsg;
@@ -422,6 +449,11 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
         {"TAG_UNKNOWN",        "messageBox.tagUnknown.error"},
         {"POST_NOT_FOUND",     "messageBox.postNotFound.error"},
         {"POST_LOCKED",        "messageBox.postLocked.error"},
+        {"THREAD_LOCKED",      "messageBox.threadLocked.error"},
+        {"THREAD_ARCHIVED",    "messageBox.threadArchived.error"},
+        {"ALREADY_MOVED",      "messageBox.alreadyMoved.error"},
+        {"NOTHING_TO_MOVE",    "messageBox.nothingToMove.error"},
+        {"TOO_LONG",           "messageBox.threadTooLong.error"},
         {"NOT_QA",             "messageBox.notQa.error"},
         {"OWN_ANSWER",         "messageBox.ownAnswer.error"},
         {"DUPLICATE",          "messageBox.postDuplicate.error"},
@@ -1435,9 +1467,19 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
         break;
     }
 
+    case MAGIC_THREAD_TO_FORUM_RESPONSE:
+        if (isSuccessStatus(obj)) {
+            emit threadMovedToForum(obj["threadId"].toString(), obj["forumId"].toString(), obj["postId"].toString());
+            break;
+        }
+        emit threadRefused(getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
+        break;
+
     case MAGIC_THREAD_RENAME_RESPONSE:
     case MAGIC_THREAD_DELETE_RESPONSE:
     case MAGIC_THREAD_FOLLOW_RESPONSE:
+    case MAGIC_THREAD_LOCK_RESPONSE:
+    case MAGIC_THREAD_ARCHIVE_RESPONSE:
         // What changed reaches everyone, this account too, as MAGIC_THREAD_UPDATE.
         if (!isSuccessStatus(obj))
             emit threadRefused(getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));

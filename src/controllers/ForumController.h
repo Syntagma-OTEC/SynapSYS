@@ -150,6 +150,7 @@ namespace synapsys::controller {
 
         /** @brief The forum shown, and what is known of it. */
         QString channel_;
+        QString wantedPost_;     ///< A post asked for before its forum was open: opened once it is.
         synapsys::model::forum::SettingsText settings_;
         qint64 posts_ = 0;
         qint64 solved_ = 0;
