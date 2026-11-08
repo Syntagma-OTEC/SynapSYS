@@ -137,6 +137,8 @@ int SidePanel::addTab(const QString& name, const QString& key) {
     // Its sections at the top, its foot at the bottom, room between.
     auto* inner = new QWidget(scroll);
     inner->setObjectName(QStringLiteral("sidePanelInner"));
+    // As wide as the panel, never wider: a long unbroken word in someone's text is cut, not every row stretched with it.
+    inner->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     auto* column = new QVBoxLayout(inner);
     column->setContentsMargins(12, 0, 12, 8);
     column->setSpacing(0);

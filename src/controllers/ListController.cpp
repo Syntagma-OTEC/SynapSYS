@@ -5,6 +5,7 @@
 #include "src/controllers/ThreadController.h"
 #include "src/controllers/UiController.h"
 #include "src/model/ChannelType.h"
+#include "src/model/Expressions.h"
 #include "src/model/Role.h"
 #include "src/model/Thread.h"
 #include "src/network/SecureProtocol.h"
@@ -15,13 +16,16 @@
 #include "src/ui/components/elements/Lists/ListDialogs.h"
 #include "src/ui/components/elements/Lists/ListItemPanel.h"
 #include "src/ui/components/elements/Lists/ListView.h"
+#include "src/ui/components/elements/Markdown/MessageDocument.h"
 #include "src/ui/components/models/UiMessageModel.h"
 #include "src/ui/components/models/UsersTreeModel.h"
 #include "src/ui/pages/ChatPage.h"
 #include "src/ui/pages/Overlay.h"
 #include "src/ui/pages/OverlayMessages.h"
 #include "src/ui/prompts/IUserPrompts.h"
+#include "src/utils/ExpressionCatalog.h"
 #include "src/utils/ListTemplates.h"
+#include "src/utils/MessageMarkup.h"
 #include "src/utils/NCCrypt.h"
 #include "src/utils/TextSanitize.h"
 
@@ -823,16 +827,29 @@ void ListController::addFromMessage(quint64 listId, const QString& channelId, co
     const QString list = QString::number(listId);
     if (listId == 0 || !session_->canIn(listId, model::CreateListItems) || !messageController_->hasChannelKey(list)) return;
 
+    // What it says, as it would be typed: a sticker or only files by what they are, emoji and mentions by name, files left out.
+    namespace markup = synapsys::utils::MessageMarkup;
+    UiMessageModel* names = uiController_->getMessageModel();
+    QString said = markup::body(words);
+    if (said.trimmed().isEmpty() || synapsys::model::expressions::stickerTokenPattern().match(said).hasMatch())
+        said = MessageDocument::plainExcerpt(words, [names](quint64 id) { return names->nameForUserId(id); }, lists::kMaxTitleChars);
+    else
+        said = markup::decodeMentions(synapsys::utils::ExpressionCatalog::withNames(said),
+            [names](quint64 id) { return names->usernameForUserId(id); },
+            [names](quint64 id) { return names->nameForChannelId(id); },
+            [names](quint64 id) { return names->nameForRoleId(id); });
+
+
     // The first line that says something, as the title; the words as the description, and the way back.
     QString title;
-    for (const QString& line : words.split(QLatin1Char('\n'))) {
+    for (const QString& line : said.split(QLatin1Char('\n'))) {
         title = line.simplified();
         if (!title.isEmpty()) break;
     }
     if (title.isEmpty()) return;
 
     lists::ItemText item;
-    item.body = words.trimmed().left(lists::kMaxBodyChars);
+    item.body = said.trimmed().left(lists::kMaxBodyChars);
     item.sourceChannel = channelId;
     item.sourceMessage = messageId;
 
