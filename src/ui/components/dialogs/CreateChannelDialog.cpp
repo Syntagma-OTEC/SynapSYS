@@ -3,9 +3,12 @@
 
 #include "src/theme/ThemeColors.h"
 #include "src/ui/components/delegates/ChannelItemDelegate.h"
+#include "src/ui/pages/OverlayMessages.h"
+#include "src/ui/pages/server/PrivateAccessBox.h"
 
 #include <QAbstractButton>
 #include <QButtonGroup>
+#include <QCoreApplication>
 #include <QDialogButtonBox>
 #include <QGridLayout>
 #include <QLabel>
@@ -185,6 +188,7 @@ CreateChannelDialog::CreateChannelDialog(const QString& categoryName, QWidget* p
 
     auto* root = new QVBoxLayout(this);
     root->setSpacing(10);
+    root_ = root;
 
     // Its own heading, as the board has it: the title large, where it goes under it.
     auto* heading = new QVBoxLayout;
@@ -268,6 +272,112 @@ void CreateChannelDialog::setTypeUnavailable(ChannelType type, const QString& wh
     card->setEnabled(false);
     card->setToolTip(why);
     card->setAccessibleDescription(why);
+}
+
+void CreateChannelDialog::offerPrivate(bool allowed, const QVector<SubjectPicker::Candidate>& roles,
+                                       const QVector<SubjectPicker::Candidate>& members,
+                                       std::function<bool(const QVector<synapsys::model::Overwrite>&)> keepsSight) {
+    privateOffered_ = true;
+    privateAllowed_ = allowed;
+    roles_ = roles;
+    members_ = members;
+    keepsSight_ = std::move(keepsSight);
+
+    if (!picker_) {
+        picker_ = new SubjectPicker(this);
+
+        // Let in, up to as many members as a set may name.
+        connect(picker_, &SubjectPicker::picked, this, [this](const QVector<synapsys::model::Overwrite>& picked) {
+            int named = static_cast<int>(std::count_if(access_.cbegin(), access_.cend(), [](const auto& w) { return w.member; }));
+            bool full = false;
+            for (const synapsys::model::Overwrite& who : picked) {
+                if (who.member && named >= synapsys::model::kMaxMemberOverwrites) {
+                    full = true;
+                    continue;
+                }
+                named += who.member ? 1 : 0;
+                access_.append(who);
+            }
+            refreshPrivate();
+
+            if (full)
+                synapsys::ui::showNotice(this, QMessageBox::Information,
+                                         QCoreApplication::translate("ChannelsSection", "messageBox.tooManyMembers.title"),
+                                         QCoreApplication::translate("ChannelsSection", "messageBox.tooManyMembers.body")
+                                             .arg(synapsys::model::kMaxMemberOverwrites));
+        });
+    }
+    refreshPrivate();
+}
+
+void CreateChannelDialog::refreshPrivate() {
+    if (!privateOffered_) return;
+
+    // Each one let in by the name the picker offered it under.
+    const auto describe = [this](const synapsys::model::Overwrite& who) -> PrivateAccessBox::Entry {
+        for (const QVector<SubjectPicker::Candidate>* list : { &roles_, &members_ })
+            for (const SubjectPicker::Candidate& c : *list)
+                if (c.who.sameSubject(who)) return { who, c.name, c.colour, privateAllowed_ };
+        return { who, QString(), QColor(), privateAllowed_ };
+    };
+
+    PrivateAccessBox::Look look;
+    look.isPrivate = private_;
+    look.canToggle = privateAllowed_;
+    look.canAdd = privateAllowed_;
+    if (!privateAllowed_) look.note = tr("label.privateNeedsPermission");
+    for (const synapsys::model::Overwrite& who : std::as_const(access_)) look.access.append(describe(who));
+
+    // In place of the last one, which goes later: its switch may still be in its click.
+    auto* box = new PrivateAccessBox(look, this);
+    if (privateBox_) {
+        root_->replaceWidget(privateBox_, box);
+        privateBox_->hide();
+        privateBox_->deleteLater();
+    } else {
+        root_->insertWidget(root_->indexOf(name_) + 1, box);
+        root_->insertSpacing(root_->indexOf(box), 6);
+    }
+    privateBox_ = box;
+
+    connect(box, &PrivateAccessBox::toggled, this, [this](bool on, const QRect& anchor) {
+        private_ = on;
+        refreshPrivate();
+
+        // Made private: who may still see it is picked next.
+        if (on) openPicker(anchor);
+    });
+    connect(box, &PrivateAccessBox::addRequested, this, &CreateChannelDialog::openPicker);
+    connect(box, &PrivateAccessBox::removed, this, [this](const synapsys::model::Overwrite& who) {
+        access_.erase(std::remove_if(access_.begin(), access_.end(), [&](const auto& w) { return w.sameSubject(who); }), access_.end());
+        refreshPrivate();
+    });
+}
+
+void CreateChannelDialog::openPicker(const QRect& anchor) {
+    if (!privateAllowed_ || !picker_) return;
+
+    const auto fresh = [this](const QVector<SubjectPicker::Candidate>& from) {
+        QVector<SubjectPicker::Candidate> out;
+        for (const SubjectPicker::Candidate& c : from)
+            if (std::none_of(access_.cbegin(), access_.cend(), [&](const auto& w) { return w.sameSubject(c.who); })) out.append(c);
+        return out;
+    };
+    picker_->popUp(fresh(roles_), fresh(members_), anchor);
+}
+
+void CreateChannelDialog::accept() {
+    if (name().isEmpty()) return;
+
+    // Private and out of the user's own sight: asked first, as it cannot be taken back from where they are.
+    if (private_ && !confirmed_ && keepsSight_ && !keepsSight_(access_)) {
+        synapsys::ui::askToConfirm(this, tr("messageBox.createHidden.title"), tr("messageBox.createHidden.body").arg(name()), [this] {
+            confirmed_ = true;
+            accept();
+        });
+        return;
+    }
+    QDialog::accept();
 }
 
 void CreateChannelDialog::resizeEvent(QResizeEvent* event) {

@@ -580,6 +580,23 @@ namespace synapsys::controller {
          */
         void onChannelTreeContextMenu(const QPoint& pos);
 
+        /**
+         * @brief Asks for a channel in a category, from its "+" or its menu, and makes it in one batch.
+         *
+         * Private from the start when asked: the channel and who may see it go
+         * together, so it is never public for a moment. The server checks it all.
+         *
+         * @param category The category's row in the channel tree.
+         */
+        void createChannelIn(const QModelIndex& category);
+
+        /**
+         * @brief For each channel batch on its way, in order, whether the "+" sent it rather than Channels settings.
+         *
+         * The server answers them in the order sent, and an answer goes only to the one that asked.
+         */
+        QVector<bool> channelBatchesFromSidebar_;
+
         /** @brief The chat page's Designer form, for its widgets. */
         Ui::ChatPage* ui;
 

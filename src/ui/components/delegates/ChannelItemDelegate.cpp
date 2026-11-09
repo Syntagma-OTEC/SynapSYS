@@ -1,4 +1,5 @@
 #include "ChannelItemDelegate.h"
+#include "src/ui/components/views/ChannelTreeView.h"
 #include "src/theme/Typography.h"
 
 #include "src/ui/ChosenRow.h"
@@ -283,7 +284,10 @@ void ChannelItemDelegate::paintCategory(QPainter* painter, const QStyleOptionVie
 
     // The name, then the chevron right after it.
     const QFontMetrics metrics(font);
-    const int room = option.rect.width() - kCategoryInset - kGlyph - 4 - 8;
+    // Clear of the "+" a category may offer at the end of its row.
+    const auto* tree = qobject_cast<const ChannelTreeView*>(view_);
+    const int plus = tree && tree->offersCreate(index) ? ChannelTreeView::kCreateRoom : 0;
+    const int room = option.rect.width() - kCategoryInset - kGlyph - 4 - 8 - plus;
     const QString name = metrics.elidedText(index.data(Qt::DisplayRole).toString(), Qt::ElideRight, std::max(0, room));
 
     const QRect words(option.rect.left() + kCategoryInset, option.rect.top(), metrics.horizontalAdvance(name), option.rect.height());

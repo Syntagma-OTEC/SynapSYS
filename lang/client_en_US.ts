@@ -3262,6 +3262,10 @@ Open it in your mail app?</translation>
             <source>contextAction.addToList.text</source>
             <translation>Add to list</translation>
         </message>
+        <message>
+            <source>contextAction.createChannel.text</source>
+            <translation>Create channel</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageDelegate</name>
@@ -7117,6 +7121,18 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>label.typeRolesDescription</source>
             <translation>Members pick roles for themselves</translation>
+        </message>
+        <message>
+            <source>label.privateNeedsPermission</source>
+            <translation>You need Manage Permissions to make it private.</translation>
+        </message>
+        <message>
+            <source>messageBox.createHidden.title</source>
+            <translation>You won’t see it</translation>
+        </message>
+        <message>
+            <source>messageBox.createHidden.body</source>
+            <translation>Only administrators and the roles and members you let in will see #%1, and you aren’t among them. Make it anyway?</translation>
         </message>
     </context>
     <context>
@@ -20915,6 +20931,13 @@ Reached at %2</translation>
         <message>
             <source>tooltip.threadRemovePerson</source>
             <translation>Remove from the thread</translation>
+        </message>
+    </context>
+    <context>
+        <name>ChannelTreeView</name>
+        <message>
+            <source>tooltip.createChannelIn</source>
+            <translation>Create a channel in %1</translation>
         </message>
     </context>
 </TS>

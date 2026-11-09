@@ -3262,6 +3262,10 @@ In deiner E-Mail-App öffnen?</translation>
             <source>contextAction.addToList.text</source>
             <translation>Zur Liste hinzufügen</translation>
         </message>
+        <message>
+            <source>contextAction.createChannel.text</source>
+            <translation>Kanal erstellen</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageDelegate</name>
@@ -7117,6 +7121,18 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>label.typeRolesDescription</source>
             <translation>Mitglieder wählen ihre Rollen selbst</translation>
+        </message>
+        <message>
+            <source>label.privateNeedsPermission</source>
+            <translation>Du brauchst „Berechtigungen verwalten“, um ihn privat zu machen.</translation>
+        </message>
+        <message>
+            <source>messageBox.createHidden.title</source>
+            <translation>Du wirst ihn nicht sehen</translation>
+        </message>
+        <message>
+            <source>messageBox.createHidden.body</source>
+            <translation>Nur Administratoren und die Rollen und Mitglieder, die du hinzufügst, werden #%1 sehen, und du gehörst nicht dazu. Trotzdem erstellen?</translation>
         </message>
     </context>
     <context>
@@ -20915,6 +20931,13 @@ Erreicht unter %2</translation>
         <message>
             <source>tooltip.threadRemovePerson</source>
             <translation>Aus dem Thread entfernen</translation>
+        </message>
+    </context>
+    <context>
+        <name>ChannelTreeView</name>
+        <message>
+            <source>tooltip.createChannelIn</source>
+            <translation>Kanal in %1 erstellen</translation>
         </message>
     </context>
 </TS>

@@ -1427,6 +1427,11 @@ QFrame#permissionBox {
     border-radius: 8px;
 }
 
+/* Its words sit on the box, in Channels settings and in the Create channel pop-up alike. */
+QFrame#permissionBox QLabel {
+    background: transparent;
+}
+
 /* A channel's lock: its checkbox and the parts under it sit on the card, not on the window's colour. */
 QWidget#channelModeration QFrame#permissionBox QCheckBox,
 QWidget#channelModerationLock,

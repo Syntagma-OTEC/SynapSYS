@@ -27,8 +27,13 @@ class QModelIndex;
  * folds. Which row is the one in use is said by setActiveChannelId() or
  * setHighlightsCurrent(), and that row is drawn as the theme draws a
  * selection.
+ *
+ * A category may offer a "+" at the right of its row, shown while the
+ * pointer is over the row: it asks for a channel to be made there. From the
+ * keyboard, the row's menu does the same.
  */
 class ChannelTreeView : public QTreeView {
+    Q_OBJECT
 public:
     /**
      * @brief Builds the tree view.
@@ -77,9 +82,33 @@ public:
      */
     void setMutedTest(std::function<bool(const QModelIndex&)> test) { mutedTest_ = std::move(test); }
 
+    /**
+     * @brief Which categories offer a "+" to make a channel in them.
+     * @param test Given a category's row, whether it offers one; empty for none.
+     */
+    void setCreateTest(std::function<bool(const QModelIndex&)> test);
+
+    /** @return Whether @p index is a category that offers a "+"; its name then leaves room for it. */
+    bool offersCreate(const QModelIndex& index) const;
+
+    /** @brief The room a category's "+" takes at the right of its row, with the gap before it. */
+    static constexpr int kCreateRoom = 18 + 6 + 4;
+
+signals:
+    /**
+     * @brief The "+" of a category was used.
+     * @param category The category's row.
+     * @param anchor The "+", in global coordinates.
+     */
+    void createRequested(const QModelIndex& category, const QRect& anchor);
+
 protected:
-    /** @brief Follows the row the pointer is over, which a thread's row draws as pointed at itself. */
+    /** @brief Follows the row the pointer is over, which a thread's row draws as pointed at itself; tells what a "+" does. */
     bool viewportEvent(QEvent* event) override;
+
+    /** @brief A press on a category's "+" is its own, and neither folds nor moves the current row. */
+    void mousePressEvent(QMouseEvent* event) override;
+    void mouseReleaseEvent(QMouseEvent* event) override;
 
     /** @brief Redraws, so the mark follows the current row. */
     void currentChanged(const QModelIndex& current, const QModelIndex& previous) override;
@@ -100,6 +129,18 @@ private:
 
     /** @brief Whether @p index is the row to draw as in use. */
     bool isActive(const QModelIndex& index) const;
+
+    /** @brief See setCreateTest(). */
+    std::function<bool(const QModelIndex&)> createTest_;
+
+    /** @brief The "+" of a category's row, in the viewport. */
+    QRect createRect(const QModelIndex& category) const;
+
+    /** @brief Whether the "+" of @p category is shown now. */
+    bool showsCreate(const QModelIndex& category) const;
+
+    /** @brief The category whose "+" a press began on, until the release. */
+    QPersistentModelIndex pressedCreate_;
 
     /** @brief See setActiveChannelId(). */
     quint64 activeChannelId_ = 0;

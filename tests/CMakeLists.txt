@@ -217,6 +217,8 @@ synapsys_add_test(tst_channellayout
         ${CMAKE_SOURCE_DIR}/src/ui/components/views/ChannelTreeView.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/views/ChannelTreeView.h
         ${CMAKE_SOURCE_DIR}/src/ui/components/delegates/ChannelItemDelegate.cpp
         ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelPermissionsPane.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelPermissionsPane.h
+        ${CMAKE_SOURCE_DIR}/src/ui/pages/server/PermissionParts.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/PermissionParts.h
+        ${CMAKE_SOURCE_DIR}/src/ui/pages/server/PrivateAccessBox.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/PrivateAccessBox.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/server/SubjectPicker.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/SubjectPicker.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelModerationEditor.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelModerationEditor.h
         ${CMAKE_SOURCE_DIR}/src/ui/components/elements/FlowLayout/FlowLayout.cpp
@@ -246,6 +248,8 @@ synapsys_add_test(tst_channelpermissions
         ${CMAKE_SOURCE_DIR}/src/ui/components/views/ChannelTreeView.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/views/ChannelTreeView.h
         ${CMAKE_SOURCE_DIR}/src/ui/components/delegates/ChannelItemDelegate.cpp
         ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelPermissionsPane.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelPermissionsPane.h
+        ${CMAKE_SOURCE_DIR}/src/ui/pages/server/PermissionParts.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/PermissionParts.h
+        ${CMAKE_SOURCE_DIR}/src/ui/pages/server/PrivateAccessBox.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/PrivateAccessBox.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/server/SubjectPicker.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/SubjectPicker.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelModerationEditor.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelModerationEditor.h
         ${CMAKE_SOURCE_DIR}/src/ui/components/elements/FlowLayout/FlowLayout.cpp

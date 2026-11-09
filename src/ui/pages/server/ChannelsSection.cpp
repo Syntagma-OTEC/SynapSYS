@@ -9,6 +9,7 @@
 #include "src/ui/ModerationGlyphs.h"
 #include "src/theme/ThemeColors.h"
 #include "src/theme/DisplayPrefs.h"
+#include "PrivateAccessBox.h"
 #include "SubjectPicker.h"
 #include "src/ui/components/delegates/ChannelItemDelegate.h"
 #include "src/ui/components/elements/ElidedLabel/ElidedLabel.h"
@@ -837,6 +838,25 @@ void ChannelsSection::onAddChannel() {
             if (workingModel->item(cat)->child(r)->data(ChannelTypeRole).toInt() == static_cast<int>(synapsys::model::ChannelType::Rules))
                 dialog->setTypeUnavailable(synapsys::model::ChannelType::Rules, tr("label.rulesChannelExists"));
 
+    // Private from the start, as the category's set says plus who is let in; unsaved until Save, as every change here.
+    if (session_) {
+        QVector<SubjectPicker::Candidate> roles;
+        QVector<SubjectPicker::Candidate> members;
+        synapsys::ui::accessCandidates(*session_, members_, {}, roles, members);
+        const bool allowed = session_->can(synapsys::model::ManagePermissions)
+                             && (grantableIn(workingModel->itemFromIndex(category)) & synapsys::model::ViewChannel);
+        dialog->offerPrivate(allowed, roles, members, [this, category](const QVector<Overwrite>& access) {
+            if (!session_ || !category.isValid()) return true;
+            QVector<Overwrite> will = appliedSet(workingModel->itemFromIndex(category));
+            for (const Overwrite& entry : synapsys::ui::privateEntries(will, access)) will = synapsys::model::withEntry(will, entry);
+            const auto& user = session_->user();
+            return synapsys::model::hasPermission(
+                synapsys::model::channelPermissions(session_->roles(), user.roles(), session_->isOwner(),
+                                                    static_cast<quint64>(user.userId()), will),
+                synapsys::model::ViewChannel);
+        });
+    }
+
     connect(dialog, &QDialog::accepted, this, [this, dialog, category] {
         const QString name = dialog->name();
         if (name.isEmpty() || !category.isValid()) return;
@@ -854,7 +874,13 @@ void ChannelsSection::onAddChannel() {
 
         addCreateChannelOp(tempId, parentIdStr, name, dialog->type());
 
-        // Made synced: it follows its category, private or not.
+        // Made private: its own copy of the category's set, with who is let in.
+        if (dialog->isPrivate()) {
+            for (const Overwrite& entry : synapsys::ui::privateEntries(appliedSet(chItem), dialog->access()))
+                if (!putEntry(chItem, entry)) break;
+        }
+
+        // Made synced otherwise: it follows its category, private or not.
         refreshLocks();
         tree_->expand(category);
         tree_->setCurrentIndex(chItem->index());
@@ -1517,37 +1543,9 @@ void ChannelsSection::openPicker(bool forAccess, const QRect& anchor) {
         if (!forAccess || (w.allow & ViewChannel)) present.append(w);
     if (!forAccess) present += listed_.value(targetKey(item));
 
-    // Roles below the user's own, none the owner's and no divider; @everyone is always listed.
-    QVector<RoleDef> everyRole = session_->roles();
-    std::sort(everyRole.begin(), everyRole.end(), [](const RoleDef& a, const RoleDef& b) { return a.position > b.position; });
-
     QVector<SubjectPicker::Candidate> roles;
-    for (const RoleDef& r : std::as_const(everyRole)) {
-        Overwrite who;
-        who.id = r.id;
-        if (r.divider || r.isBuiltin() || !session_->canManage(r) || names(present, who)) continue;
-        roles.append({ who, r.name, QString(), r.color ? QColor::fromRgb(r.color) : QColor() });
-    }
-
-    // Members the user outranks: never themselves, never the owner, nobody banned.
     QVector<SubjectPicker::Candidate> members;
-    for (int r = 0; members_ && r < members_->rowCount(); ++r) {
-        const AdminUserEntry* entry = members_->entryAt(r);
-        if (!entry || entry->banned || entry->userId <= 0 || entry->userId == session_->user().userId()) continue;
-        if (!session_->outranks(entry->roles)) continue;
-
-        Overwrite who;
-        who.id = static_cast<quint64>(entry->userId);
-        who.member = true;
-        if (names(present, who)) continue;
-
-        const bool named = !entry->displayName.isEmpty();
-        members.append({ who, named ? entry->displayName : entry->username, named ? entry->username : QString(),
-                         entry->colour });
-    }
-    std::stable_sort(members.begin(), members.end(), [](const SubjectPicker::Candidate& a, const SubjectPicker::Candidate& b) {
-        return a.name.compare(b.name, Qt::CaseInsensitive) < 0;
-    });
+    synapsys::ui::accessCandidates(*session_, members_, present, roles, members);
 
     pickerForAccess_ = forAccess;
     pickerTarget_ = targetKey(item);
