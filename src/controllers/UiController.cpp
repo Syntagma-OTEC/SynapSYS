@@ -6,7 +6,9 @@
 #include "src/theme/DisplayPrefs.h"
 #include "src/model/Card.h"
 #include "src/ui/components/elements/Markdown/MessageDocument.h"
+#include "src/ui/components/dialogs/CreateChannelDialog.h"
 #include "src/ui/components/dialogs/ImageViewerDialog.h"
+#include "src/ui/pages/server/PrivateAccessBox.h"
 #include "src/utils/AttachmentFiles.h"
 #include "src/utils/AttachmentImages.h"
 #include "src/utils/CredentialStore.h"
@@ -44,6 +46,10 @@
 
 #include <algorithm>
 
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QUuid>
 #include <QCheckBox>
 #include <QClipboard>
 #include <QCursor>
@@ -285,7 +291,7 @@ void UiController::bindMessageList(UiMessageView* view, UiMessageModel* model, D
         const QString path = synapsys::utils::AttachmentFiles::instance().statusFor(files[i], msgDelegate->isDmContext()).savedPath;
         if (!path.isEmpty()) synapsys::utils::revealInFolder(path);
     });
-    connect(msgDelegate, &UiMessageDelegate::videoPlayRequested, this, &UiController::playVideoAttachment);
+    connect(msgDelegate, &UiMessageDelegate::playRequested, this, &UiController::playFileAttachment);
     connect(&synapsys::theme::ThemeColors::instance(), &synapsys::theme::ThemeColors::changed, view, [view] {
         view->viewport()->update();
     });
@@ -424,7 +430,18 @@ void UiController::setSession(session::ClientSession* session) {
     // The open channel is marked in the list; a conversation, or none, marks nothing.
     connect(session_, &session::ClientSession::currentChannelChanged,
             ui->channelTree, &ChannelTreeView::setActiveChannelId);
-    connect(session_, &session::ClientSession::cleared, this, [this] { ui->channelTree->setActiveChannelId(0); });
+    connect(session_, &session::ClientSession::cleared, this, [this] {
+        ui->channelTree->setActiveChannelId(0);
+        channelBatchesFromSidebar_.clear();
+    });
+
+    // A category's "+", for those who may make channels; drawn again as that changes.
+    ui->channelTree->setCreateTest([this](const QModelIndex& index) {
+        return session_ && session_->isAuthenticated() && session_->can(model::ManageChannels)
+               && index.data(PersistentIdRole).toString().toULongLong() != 0;
+    });
+    connect(ui->channelTree, &ChannelTreeView::createRequested, this, [this](const QModelIndex& category) { createChannelIn(category); });
+    connect(session_, &session::ClientSession::permissionsChanged, ui->channelTree->viewport(), qOverload<>(&QWidget::update));
 
     // Opening a conversation from anywhere, a member's card included, brings its list up.
     connect(session_, &session::ClientSession::currentDmPeerChanged, this, [this](const QString& peer) {
@@ -560,7 +577,18 @@ void UiController::openServerSettings() {
         return;
     }
 
-    connect(page, &ServerSettingsPage::requestChannelUpdate, this, &UiController::requestChannelUpdate);
+    connect(page, &ServerSettingsPage::requestChannelUpdate, this, [this](const QByteArray& payload) {
+        if (payload.isEmpty()) return;
+
+        // Queued only when it goes out, so an answer is never matched to another request.
+        if (!session_ || !session_->isAuthenticated()) {
+            if (serverSettings_) serverSettings_->channels()->onSaveFailed();
+            return;
+        }
+
+        channelBatchesFromSidebar_.append(false);
+        emit requestChannelUpdate(payload);
+    });
     connect(page, &ServerSettingsPage::requestRoleManage, this, &UiController::requestRoleManage);
     connect(page, &ServerSettingsPage::requestUserAction, this, &UiController::requestUserManagementAction);
     connect(page, &ServerSettingsPage::requestInvite, this, &UiController::requestInviteCreate);
@@ -589,6 +617,7 @@ void UiController::openServerSettings() {
         connect(templateImporter_, &TemplateImportController::importFailed, templates, &TemplateSection::onImportFailed);
         connect(templateImporter_, &TemplateImportController::imported, templates, &TemplateSection::onImported);
         connect(templateImporter_, &TemplateImportController::forumsSettled, templates, &TemplateSection::onForumsSettled);
+        connect(templateImporter_, &TemplateImportController::rolesPagesSettled, templates, &TemplateSection::onRolesPagesSettled);
         connect(templateImporter_, &TemplateImportController::reflexesImported, templates, &TemplateSection::onReflexesImported);
         connect(templates, &TemplateSection::requestExport, templateImporter_, &TemplateImportController::exportTemplate);
         connect(templateImporter_, &TemplateImportController::exported, templates, &TemplateSection::onExported);
@@ -680,6 +709,14 @@ void UiController::onChannelTreeContextMenu(const QPoint& pos) {
             if (serverSettings_) serverSettings_->channels()->selectItem(id, category);
         });
 
+        // A channel in this category, as its "+" makes one.
+        if (category) {
+            QAction* create = menu.addAction(synapsys::ui::menuIcon(u"plus"),
+                QCoreApplication::translate("UiController", "contextAction.createChannel.text"));
+            const QPersistentModelIndex row(index);
+            connect(create, &QAction::triggered, this, [this, row] { if (row.isValid()) createChannelIn(row); });
+        }
+
         // On the clipboard, and nothing more said.
         QAction* copy = menu.addAction(synapsys::ui::menuIcon(u"id"),
             QCoreApplication::translate("UiController", category ? "contextAction.copyCategoryId.text"
@@ -688,6 +725,69 @@ void UiController::onChannelTreeContextMenu(const QPoint& pos) {
     }
 
     if (!menu.isEmpty()) menu.exec(ui->channelTree->viewport()->mapToGlobal(pos));
+}
+
+void UiController::createChannelIn(const QModelIndex& index) {
+    if (!session_ || !session_->isAuthenticated() || !session_->can(model::ManageChannels)) return;
+    if (!index.isValid() || index.parent().isValid()) return;
+    const quint64 categoryId = index.data(PersistentIdRole).toString().toULongLong();
+    if (categoryId == 0) return;
+
+    auto* dialog = new CreateChannelDialog(index.data(Qt::DisplayRole).toString());
+
+    // One rules channel to a server.
+    for (int c = 0; c < channelModel->rowCount(); ++c)
+        for (int r = 0; r < channelModel->item(c)->rowCount(); ++r)
+            if (channelModel->item(c)->child(r)->data(ChannelTypeRole).toInt() == static_cast<int>(model::ChannelType::Rules))
+                dialog->setTypeUnavailable(model::ChannelType::Rules,
+                                           QCoreApplication::translate("ChannelsSection", "label.rulesChannelExists"));
+
+    // What this account would hold in a channel of the category with these entries.
+    const auto heldWith = [this, categoryId](const QVector<model::Overwrite>& access, bool makePrivate) {
+        QVector<model::Overwrite> set = session_->overwritesFor(categoryId, true);
+        if (makePrivate)
+            for (const model::Overwrite& entry : synapsys::ui::privateEntries(set, access)) set = model::withEntry(set, entry);
+        const auto& user = session_->user();
+        return model::channelPermissions(session_->roles(), user.roles(), session_->isOwner(), static_cast<quint64>(user.userId()), set);
+    };
+
+    // Private: the overwrites ask for Manage Permissions, and View Channel where it lands.
+    QVector<SubjectPicker::Candidate> roles;
+    QVector<SubjectPicker::Candidate> members;
+    synapsys::ui::accessCandidates(*session_, adminUserModel, {}, roles, members);
+    const bool allowed = session_->can(model::ManagePermissions) && model::hasPermission(heldWith({}, false), model::ViewChannel);
+    dialog->offerPrivate(allowed, roles, members, [this, heldWith](const QVector<model::Overwrite>& access) {
+        return !session_ || model::hasPermission(heldWith(access, true), model::ViewChannel);
+    });
+
+    connect(dialog, &QDialog::accepted, this, [this, dialog, categoryId] {
+        if (!session_ || dialog->name().isEmpty()) return;
+
+        // Made, and made private, in the same batch.
+        const QString temp = QStringLiteral("temp-") + QUuid::createUuid().toString(QUuid::WithoutBraces);
+        QJsonArray ops{ QJsonObject{ {"type", "create_channel"}, {"client_id", temp}, {"category_id", QString::number(categoryId)},
+                                     {"name", dialog->name()}, {"channel_type", model::channelTypeKey(dialog->type())} } };
+        if (dialog->isPrivate()) {
+            // Those let in before @everyone is shut out: the server checks each entry against the ones before it, and
+            // one who is not let in would no longer see the channel to let anyone else in. The batch applies whole or not at all.
+            QVector<model::Overwrite> entries = synapsys::ui::privateEntries(session_->overwritesFor(categoryId, true), dialog->access());
+            std::stable_partition(entries.begin(), entries.end(), [](const model::Overwrite& e) { return !e.isEveryone(); });
+            for (const model::Overwrite& entry : std::as_const(entries))
+                ops.append(QJsonObject{ {"type", "set_permissions"}, {"kind", "channel"}, {"client_id", temp},
+                                        {entry.member ? "userId" : "roleId", QString::number(entry.id)},
+                                        {"allow", QString::number(entry.allow)}, {"deny", QString::number(entry.deny)} });
+        }
+
+        if (!session_->isAuthenticated()) return;
+
+        channelBatchesFromSidebar_.append(true);
+        emit requestChannelUpdate(QJsonDocument(QJsonObject{ {"ops", ops} }).toJson(QJsonDocument::Compact));
+    });
+
+    // It shows its own heading, as the board has it.
+    synapsys::ui::OverlayOptions options;
+    options.heading = false;
+    synapsys::ui::Overlay::open(dialog, mainWindow, options);
 }
 
 void UiController::setChannelMenuLead(std::function<void(synapsys::ui::Menu&, const QModelIndex&)> lead) {
@@ -743,7 +843,8 @@ void UiController::onServerSettingRefused(const QString& error) {
 }
 
 void UiController::onChannelBatchApplied(const QHash<QString, uint64_t>& mappings) {
-    if (serverSettings_) serverSettings_->channels()->onSaved(mappings);
+    const bool sidebar = !channelBatchesFromSidebar_.isEmpty() && channelBatchesFromSidebar_.takeFirst();
+    if (serverSettings_ && !sidebar) serverSettings_->channels()->onSaved(mappings);
     channelModel->layoutChanged();
     ui->channelTree->expandAll();
 }
@@ -754,7 +855,9 @@ void UiController::showRecoveryDetails(synapsys::ui::Page* page) {
 }
 
 void UiController::onChannelBatchFailed() {
-    if (serverSettings_) serverSettings_->channels()->onSaveFailed();
+    // The "+"'s own was told of as the server's error, as every failed batch is.
+    const bool sidebar = !channelBatchesFromSidebar_.isEmpty() && channelBatchesFromSidebar_.takeFirst();
+    if (serverSettings_ && !sidebar) serverSettings_->channels()->onSaveFailed();
 }
 
 void UiController::onImagesStored() {
@@ -1012,6 +1115,24 @@ void UiController::onMessageContextMenu(UiMessageView* view, const QPoint& pos) 
             menu.addAction(menuIcon(u"fwd"), QCoreApplication::translate("UiController", "contextAction.forwardMessage.text"),
                            [=]{ emit forwardMessageRequested(QModelIndex(held)); });
 
+        // Into a list as an item: from a channel, never a conversation, and only lists this account adds items to.
+        const QString words = index.data(UiMessageModel::ContentRole).toString();
+        if (list->main && !inDm && !deleted && !divider && !notice && !event && channel != 0 && session_ && !words.trimmed().isEmpty()) {
+            QVector<QPair<QString, quint64>> lists;
+            for (quint64 id : session_->channelIds())
+                if (session_->channelType(id) == model::ChannelType::List && session_->threadParent(id) == 0
+                    && session_->canIn(id, model::ViewChannel) && session_->canIn(id, model::CreateListItems))
+                    lists.append({ getMessageModel()->nameForChannelId(id), id });
+            std::sort(lists.begin(), lists.end(), [](const auto& a, const auto& b) { return a.first.localeAwareCompare(b.first) < 0; });
+
+            if (!lists.isEmpty()) {
+                QMenu* into = menu.addMenu(menuIcon(u"list"), QCoreApplication::translate("UiController", "contextAction.addToList.text"));
+                const QString where = QString::number(channel);
+                for (const auto& [name, id] : std::as_const(lists))
+                    into->addAction(synapsys::ui::Menu::fitted(*into, name), [=] { emit addToListRequested(id, where, heldId, words); });
+            }
+        }
+
         if (!deleted && !divider && !notice && !event && synapsys::network::SavedMessages::instance().isOpen()) {
             const bool saved = synapsys::network::SavedMessages::instance().containsMessage(
                 index.data(UiMessageModel::MessageIdRole).toString());
@@ -1180,7 +1301,7 @@ void UiController::saveFileAttachment(const QModelIndex& index, int fileIndex) {
     SaveAttachment::ask(mainWindow, files[fileIndex], delegate->isDmContext());
 }
 
-void UiController::playVideoAttachment(const QModelIndex& index, int fileIndex) {
+void UiController::playFileAttachment(const QModelIndex& index, int fileIndex) {
     const auto files = index.data(UiMessageModel::FilesRole).value<QVector<synapsys::utils::MessageMarkup::FileAttachment>>();
     const auto posters = index.data(UiMessageModel::PostersRole).value<QVector<synapsys::utils::MessageMarkup::Attachment>>();
     if (fileIndex < 0 || fileIndex >= files.size()) return;
@@ -1191,7 +1312,16 @@ void UiController::playVideoAttachment(const QModelIndex& index, int fileIndex) 
     auto* delegate = static_cast<UiMessageDelegate*>(list->view->itemDelegate());
 
     // Right where it is, in its card; one at a time.
-    if (!inlineVideo_) inlineVideo_ = new InlineVideo(mainWindow, this);
+    if (!inlineVideo_) {
+        inlineVideo_ = new InlineVideo(mainWindow, chatPage_->sounds(), this);
+        connect(inlineVideo_, &InlineVideo::cardShowsSound, chatPage_, &ChatPage::setSoundInCard);
+    }
+    if (files[fileIndex].kind == synapsys::utils::MessageMarkup::FileAttachment::Kind::Audio) {
+        // Where it plays from, for its bar in the sidebar once that is left: the channel open, or none in a conversation.
+        const QString channel = session_ && !delegate->isDmContext() ? QString::number(session_->currentChannelId()) : QString();
+        inlineVideo_->playSound(list->view, index, fileIndex, files[fileIndex], delegate->isDmContext(), channel);
+        return;
+    }
     inlineVideo_->play(list->view, index, fileIndex, files[fileIndex],
                        fileIndex < posters.size() ? posters[fileIndex] : synapsys::utils::MessageMarkup::Attachment(),
                        delegate->isDmContext());

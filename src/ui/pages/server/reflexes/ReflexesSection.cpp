@@ -1,4 +1,5 @@
 #include "ReflexesSection.h"
+#include "src/ui/BoldSafe.h"
 
 #include "NewReflexDialog.h"
 #include "src/controllers/ReflexController.h"
@@ -74,8 +75,10 @@ ReflexesSection::ReflexesSection(QStandardItemModel* channels, synapsys::session
 
     auto* v = new QVBoxLayout(this);
     v->setContentsMargins(0, 0, 0, 0);
-    // As large as the page it shows: the editor nobody has open keeps the list no wider.
-    pages_ = new synapsys::ui::CurrentPageStack(this);
+    // As large as the page it shows: the editor nobody has open keeps the list no wider, and no taller.
+    auto* pages = new synapsys::ui::CurrentPageStack(this);
+    pages->setHeightByWidth(true);
+    pages_ = pages;
     pages_->setObjectName(QStringLiteral("reflexPages"));
     v->addWidget(pages_);
 
@@ -153,7 +156,7 @@ ReflexesSection::ReflexesSection(QStandardItemModel* channels, synapsys::session
     auto* tabRow = new QHBoxLayout;
     tabRow->setSpacing(18);
     for (int i = 0; i < 3; ++i) {
-        auto* b = new QPushButton(browse_);
+        auto* b = new synapsys::ui::BoldSafe<QPushButton>(browse_);
         b->setObjectName(QStringLiteral("reflexTab"));
         b->setCheckable(true);
         b->setAutoExclusive(true);
@@ -183,7 +186,9 @@ ReflexesSection::ReflexesSection(QStandardItemModel* channels, synapsys::session
     bv->addLayout(tabRow);
 
     // As large as the page it shows.
-    tabs_ = new synapsys::ui::CurrentPageStack(browse_);
+    auto* tabs = new synapsys::ui::CurrentPageStack(browse_);
+    tabs->setHeightByWidth(true);
+    tabs_ = tabs;
     tabs_->setObjectName(QStringLiteral("reflexPages"));
     bv->addWidget(tabs_, 1);
     pages_->addWidget(browse_);
@@ -299,7 +304,9 @@ void ReflexesSection::showTab(int tab) {
 void ReflexesSection::prepareEditor() {
     editor_->setChannels(textChannels(), textChannels(true));
     editor_->setOtherChannels(channelsOf(synapsys::model::ChannelType::Calendar), channelsOf(synapsys::model::ChannelType::List),
-                              channelsOf(synapsys::model::ChannelType::Forum));
+                              channelsOf(synapsys::model::ChannelType::Forum), channelsOf(synapsys::model::ChannelType::Roles),
+                              channelsOf(synapsys::model::ChannelType::Announcements));
+    editor_->setCategories(categories());
     editor_->setNames(names());
     if (valuesPage_) editor_->setSavedValues(valuesPage_->infos());
 }
@@ -676,6 +683,16 @@ QVector<QPair<QString, quint64>> ReflexesSection::textChannels(bool chat) const 
     for (int c = 0; c < channels_->rowCount(); ++c) {
         QStandardItem* category = channels_->item(c);
         for (int r = 0; r < category->rowCount(); ++r) take(category->child(r));
+    }
+    return out;
+}
+
+QVector<QPair<QString, quint64>> ReflexesSection::categories() const {
+    QVector<QPair<QString, quint64>> out;
+    if (!channels_) return out;
+    for (int c = 0; c < channels_->rowCount(); ++c) {
+        const quint64 id = channels_->item(c)->data(PersistentIdRole).toULongLong();
+        if (id != 0) out.append({ channels_->item(c)->text(), id });
     }
     return out;
 }

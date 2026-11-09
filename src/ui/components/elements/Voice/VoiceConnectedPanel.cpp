@@ -1,4 +1,5 @@
 #include "VoiceConnectedPanel.h"
+#include "src/theme/Typography.h"
 
 #include "src/theme/DisplayPrefs.h"
 #include "src/theme/ThemeColors.h"
@@ -100,10 +101,10 @@ void VoiceConnectedPanel::paintEvent(QPaintEvent* event) {
     const int room = std::max(0, lockX - 8 - x);
 
     QFont title = font();
-    title.setPixelSize(DisplayPrefs::textPx(13));
+    title = synapsys::theme::textFont(synapsys::theme::Text::Body, title);
     title.setWeight(QFont::DemiBold);
     QFont line = font();
-    line.setPixelSize(DisplayPrefs::textPx(12));
+    line = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, line);
     const QFontMetrics titleMetrics(title), lineMetrics(line);
     const int top = (height() - titleMetrics.height() - lineMetrics.height()) / 2;
 

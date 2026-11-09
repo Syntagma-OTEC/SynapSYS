@@ -1,4 +1,5 @@
 #include "RolesSection.h"
+#include "src/theme/Typography.h"
 #include "src/theme/DisplayPrefs.h"
 #include "PermissionNames.h"
 
@@ -100,7 +101,7 @@ namespace {
 
             if (role->divider) {
                 QFont small = option.font;
-                small.setPixelSize(synapsys::theme::DisplayPrefs::textPx(11));
+                small = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, small);
                 small.setWeight(QFont::DemiBold);
                 small.setLetterSpacing(QFont::PercentageSpacing, 106);
                 const QFontMetrics fm(small);
@@ -128,7 +129,7 @@ namespace {
             QRect text(r.left() + kDot + 8, r.top(), r.width() - kDot - 8, r.height());
             if (!counts_->isEmpty()) {
                 QFont small = option.font;
-                small.setPixelSize(synapsys::theme::DisplayPrefs::textPx(12));
+                small = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, small);
                 const QFontMetrics fm(small);
                 const QString count = role->isEveryone() ? QCoreApplication::translate("RolesSection", "label.everyoneCount")
                                                          : QString::number(counts_->value(role->id, 0));
@@ -144,7 +145,7 @@ namespace {
             // A role that looks like a divider says so, in a small tag before the count.
             if (looksLikeDivider(*role)) {
                 QFont small = option.font;
-                small.setPixelSize(synapsys::theme::DisplayPrefs::textPx(11));
+                small = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, small);
                 const QFontMetrics fm(small);
                 const QString tag = QCoreApplication::translate("RolesSection", "label.looksLikeDivider");
                 const int width = fm.horizontalAdvance(tag) + 12;
@@ -479,6 +480,13 @@ void RolesSection::buildIdentityCard() {
     mentionable_ = new ToggleSwitch(identityCard_);
     mentionableRow_ = identityCard_->addRow(mentionable_, tr("label.roleMentionable"));
 
+    // Members may pick it in a Roles channel: only while it allows everyday things alone.
+    pickable_ = new ToggleSwitch(identityCard_);
+    pickableRow_ = identityCard_->addRow(pickable_, tr("label.rolePickable"), tr("label.rolePickableHint"));
+    pickableWhy_ = identityCard_->addNote(QString());
+    pickableWhy_->setObjectName(QStringLiteral("rolePickableWhy"));
+    pickableWhy_->setContentsMargins(0, 0, 0, 0);
+
     // What a divider is, in place of the switches a divider has not.
     dividerAbout_ = identityCard_->addNote(tr("label.dividerAbout"));
 
@@ -488,6 +496,7 @@ void RolesSection::buildIdentityCard() {
     });
     connect(hoist_, &QAbstractButton::toggled, this, &RolesSection::refreshDirty);
     connect(mentionable_, &QAbstractButton::toggled, this, &RolesSection::refreshDirty);
+    connect(pickable_, &QAbstractButton::toggled, this, &RolesSection::refreshDirty);
     connect(colorButton_, &QPushButton::clicked, this, [this] {
         auto* picker = new QColorDialog(color_ ? QColor::fromRgb(color_) : Qt::white);
         picker->setWindowTitle(tr("dialog.roleColor.title"));
@@ -676,6 +685,7 @@ void RolesSection::showSelected() {
         paintColorButton();
         hoist_->setChecked(role->hoist);
         mentionable_->setChecked(role->mentionable);
+        pickable_->setChecked(role->selfAssignable);
         for (auto it = permissionBoxes_.constBegin(); it != permissionBoxes_.constEnd(); ++it)
             it.value()->setChecked((role->permissions & it.key()) != 0);
 
@@ -685,6 +695,7 @@ void RolesSection::showSelected() {
         colorButton_->setVisible(!divider);
         hoistRow_->setVisible(!divider);
         mentionableRow_->setVisible(!divider);
+        pickableRow_->setVisible(!divider && !role->isBuiltin());
         dividerAbout_->setVisible(divider);
         dividerCard_->setVisible(divider);
         if (divider) fillDividerPreview();
@@ -771,6 +782,17 @@ void RolesSection::updateControls() {
     hoistRow_->setEnabled(identity && !ownerOwn);
     mentionableRow_->setEnabled(identity && !ownerOwn);
 
+    // Only a role that allows everyday things may be one members pick; one given more stops being one, as on the server.
+    const quint64 stronger = role ? editedPermissions() & ~kEverydayPermissions : 0;
+    const bool picks = role && !role->divider && !role->isBuiltin();
+    if (stronger != 0 && pickable_->isChecked()) {
+        const QSignalBlocker quiet(pickable_);
+        pickable_->setChecked(false);
+    }
+    pickableRow_->setEnabled(identity && !ownerOwn && stronger == 0);
+    pickableWhy_->setText(stronger != 0 ? tr("label.rolePickableWhyNot").arg(synapsys::ui::permissionList(stronger)) : QString());
+    pickableWhy_->setVisible(picks && stronger != 0);
+
     for (const PermissionGroup& group : std::as_const(permissionGroups_))
         for (const PermissionEntry& entry : group.entries) {
             const quint64 bit = entry.bit;
@@ -818,7 +840,7 @@ void RolesSection::refreshDirty() {
     const auto role = selected();
     dirty_ = role && (name_->text().trimmed() != role->name || color_ != role->color
                       || hoist_->isChecked() != role->hoist || mentionable_->isChecked() != role->mentionable
-                      || editedPermissions() != role->permissions);
+                      || pickable_->isChecked() != role->selfAssignable || editedPermissions() != role->permissions);
     updateControls();
 }
 
@@ -857,6 +879,7 @@ void RolesSection::save() {
         body["color"] = static_cast<qint64>(color_);
         body["hoist"] = hoist_->isChecked();
         body["mentionable"] = mentionable_->isChecked();
+        body["selfAssignable"] = pickable_->isChecked() && everydayOnly(editedPermissions());
     }
     emit requestRoleManage(body);
 }

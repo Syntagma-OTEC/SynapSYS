@@ -18,6 +18,7 @@
 class QLabel;
 class QLineEdit;
 class QVBoxLayout;
+class ToggleSwitch;
 
 namespace synapsys::ui {
     class SaveBar;
@@ -59,6 +60,9 @@ public:
     /** @return Whether a value differs from the saved one, for leaving the page. */
     bool hasUnsavedChanges() const;
 
+    /** @brief Whether the user is the owner: what lets reflexes make channels is theirs alone to change. */
+    void setOwner(bool owner);
+
 signals:
     /** @brief The section is shown and wants the settings. */
     void requestSettings();
@@ -99,6 +103,13 @@ private:
     synapsys::ui::SettingsCard* card_ = nullptr;
     QWidget* rows_ = nullptr;
     QVBoxLayout* rowsLayout_ = nullptr;
+
+    // The channels reflexes make: a switch and three numbers, the owner's alone.
+    synapsys::ui::SettingsCard* reflexCard_ = nullptr;
+    QWidget* reflexRows_ = nullptr;
+    QVBoxLayout* reflexRowsLayout_ = nullptr;
+    ToggleSwitch* reflexSwitch_ = nullptr;
+    bool owner_ = false;
     QLabel* status_ = nullptr;
     synapsys::ui::SaveBar* bar_ = nullptr;
 

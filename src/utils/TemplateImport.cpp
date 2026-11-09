@@ -1,6 +1,7 @@
 #include "TemplateImport.h"
 
 #include "src/model/Forum.h"
+#include "src/model/RoleMenu.h"
 #include "src/utils/TextSanitize.h"
 
 #include <QHash>
@@ -319,6 +320,43 @@ namespace {
      *        than a plan may set, else NotATemplate.
      * @return The draft, or nothing for anything that is not one.
      */
+    /**
+     * @brief Puts a Roles page's role references through @p to; one it gives nothing for leaves the page, a group
+     *        left with none goes, and an "up to" that no longer holds back becomes "any of them".
+     * @param check Whether it must read as a page the server takes; roles named by reference never do.
+     * @return The page, or empty when it is not one or nothing is left of it.
+     */
+    QJsonObject remapRolesPage(const QJsonObject& page, const std::function<QString(const QString&)>& to, bool check = true) {
+        QJsonArray groups;
+        for (const QJsonValue& gv : page.value("groups").toArray()) {
+            QJsonObject group = gv.toObject();
+            QJsonArray roles;
+            for (const QJsonValue& rv : group.value("roles").toArray()) {
+                QJsonObject role = rv.toObject();
+                const QString id = to(role.value("id").toString());
+                if (id.isEmpty()) continue;
+                role["id"] = id;
+                roles.append(role);
+            }
+            if (roles.isEmpty()) continue;
+            group["roles"] = roles;
+            if (group.value("mode").toString() == rolemenu::modeKey(rolemenu::Mode::UpTo) && group.value("max").toInt() >= roles.size()) {
+                group["mode"] = rolemenu::modeKey(rolemenu::Mode::Many);
+                group.remove("max");
+            }
+            groups.append(group);
+        }
+        if (groups.isEmpty()) return {};
+
+        // Whole, as the server reads one, or not at all.
+        QJsonObject out{ {"description", page.value("description")}, {"groups", groups} };
+        if (page.contains("title")) out["title"] = page.value("title");
+        if (!check) return out;
+        QString error;
+        RoleMenu::fromJson(out, error, [](QString t) { return synapsys::text::withoutControls(t).trimmed(); });
+        return error.isEmpty() ? out : QJsonObject();
+    }
+
     std::optional<Draft> readNative(const QJsonObject& top, const QStringList& takenRoleNames, const QStringList& takenCategoryNames,
                                     ReadError& error) {
         error = ReadError::NotATemplate;
@@ -334,6 +372,11 @@ namespace {
         d.name = cleaned(plan->name, tmpl::kMaxNameChars, d.shortenedNames);
         d.nativeEveryone = plan->everyone;
 
+        // The roles its Roles pages let members pick: only everyday ones, as the server allows.
+        QSet<QString> picks;
+        for (const QJsonValue& v : top["picks"].toArray())
+            if (v.isString() && picks.size() < rolemenu::kMaxRoles * rolemenu::kMaxGroups) picks.insert(v.toString());
+
         for (int i = 0; i < plan->roles.size(); ++i) {
             const tmpl::PlanRole& r = plan->roles[i];
             DraftRole role;
@@ -345,12 +388,17 @@ namespace {
             role.nativeBits = r.permissions;
             role.nativeRef = r.ref;
             role.divider = r.divider;
+            role.selfAssignable = picks.contains(r.ref) && !r.divider && everydayOnly(r.permissions);
             d.roles.append(role);
         }
         freeRoleNames(d.roles, takenRoleNames, d.shortenedNames);
 
         // Each category followed by its channels, in the plan's order.
         const QJsonObject forums = top["forums"].toObject();
+        const QJsonObject rolesPages = top["rolesPages"].toObject();
+        QSet<QString> roleRefs;
+        for (const tmpl::PlanRole& r : plan->roles)
+            if (!r.divider) roleRefs.insert(r.ref);
         int shortened = 0;
         int overwrites = 0;
         for (const tmpl::PlanCategory& c : plan->categories) {
@@ -359,6 +407,7 @@ namespace {
             category.sourceName = c.name;
             category.name = cleaned(c.name, tmpl::kMaxNameChars, d.shortenedNames);
             category.nativeOverwrites = c.overwrites;
+            category.nativeRef = c.ref;
             overwrites += c.overwrites.size();
             d.items.append(category);
             const int categoryIndex = d.items.size() - 1;
@@ -400,6 +449,19 @@ namespace {
                         const QString name = cleaned(tag.toString(), forum::kMaxTagNameChars, shortened);
                         if (!name.isEmpty()) channel.tags << name;
                     }
+                }
+                // A Roles page names roles by reference: kept as it is, once it reads as a page and names only the template's roles.
+                if (ch.type == ChannelType::Roles && rolesPages.value(ch.ref).isObject()) {
+                    const QJsonObject page = rolesPages.value(ch.ref).toObject();
+                    int n = 0;
+                    QHash<QString, QString> asNumbers;
+                    const QJsonObject checked = remapRolesPage(page, [&](const QString& ref) {
+                        if (!roleRefs.contains(ref)) return QString();
+                        if (!asNumbers.contains(ref)) asNumbers.insert(ref, QString::number(++n));
+                        return asNumbers.value(ref);
+                    });
+                    if (!checked.isEmpty())
+                        channel.rolesPage = remapRolesPage(page, [&](const QString& ref) { return roleRefs.contains(ref) ? ref : QString(); }, false);
                 }
                 d.items.append(channel);
             }
@@ -681,6 +743,10 @@ quint64 rolePermissions(const Draft& draft, const DraftRole& role) {
 
 QString roleRef(int index) {
     return QLatin1Char('r') + QString::number(index);
+}
+
+QJsonObject rolesPageFor(const QJsonObject& page, const std::function<QString(const QString&)>& roleId) {
+    return remapRolesPage(page, roleId);
 }
 
 QString itemRef(const Draft& draft, int index) {
@@ -997,6 +1063,12 @@ std::optional<QJsonObject> remapReflex(const QJsonObject& definition, const std:
             if (it.key() == QLatin1String("role") && it->isString()) out[it.key()] = role(it->toString());
             else if ((it.key() == QLatin1String("roles") || it.key() == QLatin1String("who")) && it->isArray()) out[it.key()] = list(*it, role);
             else if (it.key() == QLatin1String("channel") && it->isString()) out[it.key()] = channel(it->toString());
+            else if (it.key() == QLatin1String("category") && it->isString()) {
+                // Where a Create channel step makes its channels: a category that does not come along leaves the reflex behind.
+                const QString to = channel(it->toString());
+                widened = widened || to.isEmpty();
+                out[it.key()] = to;
+            }
             else if (it.key() == QLatin1String("channels") && it->isArray()) out[it.key()] = list(*it, channel);
             else out[it.key()] = walk(*it);
         }
@@ -1043,12 +1115,19 @@ QByteArray exportTemplate(const ServerShape& shape) {
         return out;
     };
 
+    // The roles members may pick, and each Roles page with its roles by reference.
+    QJsonArray picks;
+    for (const RoleDef& r : std::as_const(roles))
+        if (r.selfAssignable && !r.divider && refOf.contains(r.id)) picks.append(refOf.value(r.id));
+    QJsonObject rolesPages;
+
     QJsonObject forums;
     QHash<QString, QString> refOfChannel;   // a channel's id → its reference, for the reflexes
     int n = 0;
     for (const ServerShape::Category& c : shape.categories) {
         const QString categoryRef = QLatin1Char('k') + QString::number(n++);
         plan.categories.append({ categoryRef, c.name, byRef(c.overwrites) });
+        refOfChannel.insert(QString::number(c.id), categoryRef);
 
         for (const ServerShape::Channel& ch : c.channels) {
             const QString channelRef = QLatin1Char('c') + QString::number(n++);
@@ -1059,6 +1138,13 @@ QByteArray exportTemplate(const ServerShape& shape) {
             refOfChannel.insert(QString::number(ch.id), channelRef);
             if (ch.type == ChannelType::Forum && (!ch.guidelines.isEmpty() || !ch.tags.isEmpty()))
                 forums[channelRef] = QJsonObject{ {"guidelines", ch.guidelines}, {"tags", QJsonArray::fromStringList(ch.tags)} };
+            if (ch.type == ChannelType::Roles && !ch.rolesPage.isEmpty()) {
+                const QJsonObject page = remapRolesPage(ch.rolesPage, [&](const QString& id) {
+                    const QString ref = refOf.value(id.toULongLong());
+                    return ref == tmpl::everyoneRef() ? QString() : ref;
+                }, false);
+                if (!page.isEmpty()) rolesPages[channelRef] = page;
+            }
         }
     }
 
@@ -1075,6 +1161,8 @@ QByteArray exportTemplate(const ServerShape& shape) {
 
     QJsonObject out{ {"format", QLatin1String(kNativeFormat)}, {"version", kNativeVersion},
                      {"plan", plan.toJson()}, {"forums", forums} };
+    if (!rolesPages.isEmpty()) out["rolesPages"] = rolesPages;
+    if (!picks.isEmpty()) out["picks"] = picks;
     if (!reflexes.isEmpty()) {
         out["reflexes"] = reflexes;
         out["values"] = QJsonArray(shape.values).size() > kMaxTemplateValues ? QJsonArray() : shape.values;

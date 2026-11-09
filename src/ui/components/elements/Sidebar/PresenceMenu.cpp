@@ -57,13 +57,16 @@ QIcon icon(Presence presence, int size, qreal dpr) {
 
 void popUp(QWidget* parent, const QPoint& globalPos, Presence current, const std::function<void(Presence)>& chosen,
            const std::function<void()>& shortcuts) {
-    synapsys::ui::Menu menu(parent);
-    menu.setObjectName(QStringLiteral("presenceMenu"));
-    menu.setToolTipsVisible(true);
+    // On the heap and shown without waiting: the parent can be torn down while the menu is open,
+    // and a stack menu under it would be deleted by its parent.
+    auto* menu = new synapsys::ui::Menu(parent);
+    menu->setAttribute(Qt::WA_DeleteOnClose);
+    menu->setObjectName(QStringLiteral("presenceMenu"));
+    menu->setToolTipsVisible(true);
     const qreal dpr = parent ? parent->devicePixelRatioF() : 1.0;
 
     for (Presence p : { Presence::Online, Presence::Idle, Presence::DoNotDisturb, Presence::Invisible }) {
-        QAction* action = menu.addAction(icon(p, 16, dpr), label(p));
+        QAction* action = menu->addAction(icon(p, 16, dpr), label(p));
         action->setToolTip(description(p));
         action->setCheckable(true);
         action->setChecked(p == current);
@@ -73,16 +76,17 @@ void popUp(QWidget* parent, const QPoint& globalPos, Presence current, const std
     // Help, under the presences: the keys the chat knows.
     QAction* keys = nullptr;
     if (shortcuts) {
-        menu.addSeparator();
-        keys = menu.addAction(synapsys::ui::menuIcon(u"keyboard"),
+        menu->addSeparator();
+        keys = menu->addAction(synapsys::ui::menuIcon(u"keyboard"),
                               synapsys::ui::withHint(QCoreApplication::translate("PresenceMenu", "action.shortcuts"),
                                                      QKeySequence(Qt::CTRL | Qt::Key_Slash).toString(QKeySequence::NativeText)));
     }
 
-    QAction* picked = menu.exec(globalPos);
-    if (!picked) return;
-    if (picked == keys) shortcuts();
-    else if (chosen) chosen(synapsys::model::presenceFromStored(picked->data().toInt()));
+    QObject::connect(menu, &QMenu::triggered, menu, [keys, chosen, shortcuts](QAction* picked) {
+        if (picked == keys) shortcuts();
+        else if (chosen) chosen(synapsys::model::presenceFromStored(picked->data().toInt()));
+    });
+    menu->popup(globalPos);
 }
 
 }

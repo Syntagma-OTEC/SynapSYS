@@ -303,7 +303,7 @@ AuditLogSection::AuditLogSection(QAbstractItemModel* members, QWidget* parent)
     foot_->setProperty("first", true);
     foot_->hide();
 
-    for (const char* group : { "", "members", "roles", "channels", "invites", "messages", "settings", "expressions", "reflexes" })
+    for (const char* group : { "", "members", "roles", "picks", "channels", "invites", "messages", "settings", "expressions", "reflexes" })
         group_->addItem(QString(), QString::fromLatin1(group));
 
     retranslate();
@@ -633,10 +633,10 @@ void AuditLogSection::retranslate() {
     byHead_->setText(tr("label.auditColumnBy"));
     whatHead_->setText(tr("label.auditColumnWhat"));
 
-    const char* groups[] = { "label.auditAllActions", "label.auditGroupMembers", "label.auditGroupRoles",
+    const char* groups[] = { "label.auditAllActions", "label.auditGroupMembers", "label.auditGroupRoles", "label.auditGroupPicks",
                              "label.auditGroupChannels", "label.auditGroupInvites", "label.auditGroupMessages",
                              "label.auditGroupSettings", "label.auditGroupExpressions", "label.auditGroupReflexes" };
-    for (int i = 0; i < group_->count() && i < 9; ++i) group_->setItemText(i, tr(groups[i]));
+    for (int i = 0; i < group_->count() && i < 10; ++i) group_->setItemText(i, tr(groups[i]));
 
     if (actor_->count() >= 2) {
         actor_->setItemText(0, tr("label.auditAnyone"));
@@ -682,6 +682,12 @@ QString AuditLogSection::summary(const QJsonObject& entry) {
         return tr(key.toLatin1().constData()).arg(actor, target(entry), roleName(d["role"].toObject()));
     }
 
+    // A member's own pick in a Roles channel: they are the one who did it, and the one it was done to.
+    if (action == QLatin1String("pick.add") || action == QLatin1String("pick.drop")) {
+        const QString key = QStringLiteral("audit.") + action;
+        return tr(key.toLatin1().constData()).arg(actor, roleName(d["role"].toObject()));
+    }
+
     // Reflexes, by the name they had: changed by someone, or acting for whoever saved them last.
     if (action.startsWith(QLatin1String("reflex."))) {
         const QString reflex = clean(d["reflex"].toObject()["name"].toString());
@@ -719,23 +725,36 @@ QString AuditLogSection::summary(const QJsonObject& entry) {
     if (action == QLatin1String("message.forum_solve"))
         return tr(d["solved"].toBool() ? "audit.message.forum_solve.on" : "audit.message.forum_solve.off").arg(actor, target(entry));
 
+    // A forum post locked or unlocked, closed as a duplicate or reopened, merged into another.
+    if (action == QLatin1String("message.forum_lock"))
+        return tr(d["locked"].toBool() ? "audit.message.forum_lock.on" : "audit.message.forum_lock.off").arg(actor, target(entry));
+    if (action == QLatin1String("message.forum_duplicate"))
+        return tr(d["duplicate"].toBool() ? "audit.message.forum_duplicate.on" : "audit.message.forum_duplicate.off").arg(actor, target(entry));
+    if (action == QLatin1String("message.forum_merge"))
+        return tr("audit.message.forum_merge").arg(actor, target(entry), QString::number(d["count"].toInt()));
+
     static const QStringList known = {
         "member.register", "member.kick", "member.ban", "member.unban", "member.delete", "member.self_delete",
         "member.recover",
         "member.owner", "member.force_password", "member.timeout", "member.timeout_end",
         "member.call_mute", "member.call_unmute", "member.call_deafen", "member.call_undeafen", "member.call_disconnect",
         "member.call_stop_stream",
-        "member.call_move",
+        "member.call_move", "member.call_stage_up", "member.call_stage_down", "member.call_lower_hand",
         "role.create", "role.update", "role.delete", "role.reorder",
         "category.create", "category.rename", "category.delete",
         "channel.create", "channel.rename", "channel.delete", "channel.default", "channel.move", "channel.reorder",
-        "channel.rules", "channel.forum", "channel.list", "channel.slowmode", "channel.lock", "channel.unlock",
-        "channel.voice_settings", "channel.room_create", "channel.room_update", "channel.room_delete",
-        "thread.rename", "thread.delete",
+        "channel.rules", "channel.forum", "channel.list", "channel.list_template_apply", "channel.list_template_save",
+        "channel.list_template_delete", "channel.slowmode", "channel.lock", "channel.unlock", "channel.takeover",
+        "channel.roles_page", "channel.voice_settings", "channel.room_create", "channel.room_update", "channel.room_delete",
+        "thread.rename", "thread.delete", "thread.lock", "thread.unlock", "thread.archive", "thread.unarchive", "thread.to_forum",
+        "thread.audience",
         "overwrite.set", "overwrite.clear", "overwrite.sync", "overwrite.detach",
         "invite.create", "invite.revoke", "invite.pause", "invite.resume",
         "message.delete", "message.bulk_delete", "message.bulk_move", "message.pin", "message.unpin", "message.card_close",
-        "message.page_delete", "message.item_delete", "message.reaction_clear", "message.forum_tags", "message.item_edit",
+        "message.page_delete", "message.page_access", "message.page_template", "message.page_template_delete",
+        "message.page_comment_resolve", "message.page_comment_reopen", "message.page_comment_delete", "message.post_schedule_cancel",
+        "message.item_delete", "message.reaction_clear", "message.forum_tags", "message.item_edit",
+        "message.album_edit", "message.album_delete",
         "event.edit", "event.delete", "event.poll_close", "event.poll_replace",
         "settings.update", "settings.template_import",
     };
@@ -756,10 +775,26 @@ QStringList AuditLogSection::detailLines(const QJsonObject& entry) {
     QStringList lines;
     if (d.isEmpty()) return lines;
 
+    // A channel a reflex made, closed or locked, and why: a reflex's own doing says which.
+    if (action.startsWith(QLatin1String("channel.")) && d.contains("reflex")) {
+        const QString name = clean(d["reflex"].toObject()["name"].toString());
+        if (!name.isEmpty()) lines << tr("audit.detail.byReflex").arg(name);
+        if (d["reason"].toString() == QLatin1String("idle")) lines << tr("audit.detail.quiet");
+    }
+
+    // A Roles channel's page: how many groups and roles it has now, and how many came on and went off it.
+    if (action == QLatin1String("channel.roles_page")) {
+        lines << tr("audit.detail.rolesPage").arg(d["groups"].toInt()).arg(d["roles"].toInt());
+        if (const auto added = d["added"].toArray().size(); added > 0) lines << tr("audit.detail.rolesPageAdded").arg(added);
+        if (const auto removed = d["removed"].toArray().size(); removed > 0) lines << tr("audit.detail.rolesPageRemoved").arg(removed);
+        return lines;
+    }
+
     if (action == QLatin1String("category.rename") || action == QLatin1String("channel.rename")
         || action == QLatin1String("thread.rename")) {
         if (d.contains("from") && d.contains("to"))
             lines << tr("audit.detail.renamed").arg(clean(d["from"].toString()), clean(d["to"].toString()));
+        if (d["private"].toBool()) lines << tr("audit.detail.privateThread");
     } else if (action == QLatin1String("channel.create")) {
         if (d.contains("inCategory")) lines << tr("audit.detail.category").arg(bare(d["inCategory"].toObject(), true));
 
@@ -769,6 +804,7 @@ QStringList AuditLogSection::detailLines(const QJsonObject& entry) {
         else if (type == QLatin1String("streaming")) lines << tr("audit.detail.channelType").arg(tr("audit.type.streaming"));
         else if (type == QLatin1String("announcements")) lines << tr("audit.detail.channelType").arg(tr("audit.type.announcements"));
         else if (type == QLatin1String("rules"))     lines << tr("audit.detail.channelType").arg(tr("audit.type.rules"));
+        else if (type == QLatin1String("roles"))     lines << tr("audit.detail.channelType").arg(tr("audit.type.roles"));
         else if (type == QLatin1String("forum"))     lines << tr("audit.detail.channelType").arg(tr("audit.type.forum"));
         else if (type == QLatin1String("docs"))      lines << tr("audit.detail.channelType").arg(tr("audit.type.docs"));
         else if (type == QLatin1String("list"))      lines << tr("audit.detail.channelType").arg(tr("audit.type.list"));
@@ -778,6 +814,7 @@ QStringList AuditLogSection::detailLines(const QJsonObject& entry) {
         else if (!type.isEmpty() && type != QLatin1String("text")) lines << tr("audit.detail.channelType").arg(clean(type));
     } else if (action == QLatin1String("channel.forum")) {
         lines << tr("audit.detail.forumTags").arg(d["tags"].toInt());
+        if (d.contains(QStringLiteral("qa"))) lines << (d["qa"].toBool() ? tr("audit.detail.forumQaOn") : tr("audit.detail.forumQaOff"));
     } else if (action == QLatin1String("channel.list")) {
         lines << tr("audit.detail.listShape").arg(d["columns"].toInt()).arg(d["labels"].toInt());
     } else if (action == QLatin1String("message.page_delete")) {
@@ -785,8 +822,20 @@ QStringList AuditLogSection::detailLines(const QJsonObject& entry) {
     } else if (action == QLatin1String("channel.rules")) {
         if (d["version"].toInt() > 0) lines << tr("audit.detail.rulesVersion").arg(d["version"].toInt());
         if (d["reagree"].toBool()) lines << tr("audit.detail.rulesAskedAgain");
+    } else if (action.startsWith(QLatin1String("thread.")) && action != QLatin1String("thread.delete")
+               && action != QLatin1String("thread.rename")) {
+        if (d.contains("thread")) lines << tr("audit.detail.thread").arg(clean(d["thread"].toString()));
+        if (d["private"].toBool()) lines << tr("audit.detail.privateThread");
+        if (d["added"].toInt() > 0) lines << tr("audit.detail.threadPeopleAdded").arg(d["added"].toInt());
+        if (d["removed"].toInt() > 0) lines << tr("audit.detail.threadPeopleRemoved").arg(d["removed"].toInt());
+        if (d.contains("forum")) lines << tr("audit.detail.intoForum").arg(clean(d["forum"].toString()));
+        if (d.contains("reflex")) {
+            const QString name = clean(d["reflex"].toObject()["name"].toString());
+            if (!name.isEmpty()) lines << tr("audit.detail.byReflex").arg(name);
+        }
     } else if (action == QLatin1String("thread.delete")) {
         if (d.contains("thread")) lines << tr("audit.detail.thread").arg(clean(d["thread"].toString()));
+        if (d["private"].toBool()) lines << tr("audit.detail.privateThread");
         if (d["messages"].toInt() > 0) lines << tr("audit.detail.messages").arg(d["messages"].toInt());
     } else if (action == QLatin1String("category.delete")) {
         if (d["channels"].toInt() > 0) lines << tr("audit.detail.channelsWithIt").arg(d["channels"].toInt());
@@ -806,6 +855,7 @@ QStringList AuditLogSection::detailLines(const QJsonObject& entry) {
         if (d.contains("role")) lines << tr("audit.detail.role").arg(roleName(d["role"].toObject()));
         else if (d["member"].isObject()) lines << tr("audit.detail.member").arg(who(d["member"].toObject(), true));
         if (d["detached"].toBool()) lines << tr("audit.detail.detached");
+        if (d["pickDropped"].toBool()) lines << tr("audit.detail.noLongerPickable");
 
         const quint64 wasAllow = bits(d["allowBefore"]), wasDeny = bits(d["denyBefore"]);
         if (action == QLatin1String("overwrite.set")) {
@@ -834,6 +884,8 @@ QStringList AuditLogSection::detailLines(const QJsonObject& entry) {
         if (d.contains("hoist")) lines << tr(d["hoist"].toBool() ? "audit.detail.nowHoisted" : "audit.detail.noLongerHoisted");
         if (d.contains("mentionable"))
             lines << tr(d["mentionable"].toBool() ? "audit.detail.nowMentionable" : "audit.detail.noLongerMentionable");
+        if (d.contains("selfAssignable"))
+            lines << tr(d["selfAssignable"].toBool() ? "audit.detail.nowPickable" : "audit.detail.noLongerPickable");
     } else if (action == QLatin1String("member.recover")) {
         const QString by = d["by"].toString();
         if (by == QLatin1String("seed")) lines << tr("audit.detail.bySeed");

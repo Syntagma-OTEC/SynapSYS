@@ -18,20 +18,25 @@
 #pragma once
 
 #include "src/model/Docs.h"
+#include "src/utils/DocsText.h"
 
 #include <QHash>
 #include <QJsonObject>
 #include <QObject>
 #include <QPointer>
+#include <QSet>
 #include <QString>
 #include <QStringList>
 #include <QVector>
 
 #include <functional>
+#include <optional>
 
 class ChatPage;
+class DocsExport;
 class DocsHistoryDialog;
 class QTimer;
+class QVBoxLayout;
 class SidePanel;
 
 namespace synapsys::session { class ClientSession; }
@@ -141,6 +146,55 @@ namespace synapsys::controller {
         /** @brief A link clicked on a page: another page of the channel, or the usual way out. */
         void followLink(const QString& href, const QString& text);
 
+        /** @brief Opens the templates to start a page under @p parentId from, once the channel's own are known. */
+        void showNewPageDialog(const QJsonObject& answer);
+
+        /** @brief Starts writing a new page under @p parentId, with @p body to begin with. */
+        void startNewPage(const QString& parentId, const QString& body);
+
+        /** @brief Who may see the open page, role by role; sent once picked. */
+        void openAccessDialog();
+
+        /** @brief Keeps the open page as one of the channel's templates. */
+        void saveAsTemplate();
+
+        /** @brief Asks how to take the open page away, then gathers it and writes it. */
+        void exportPage();
+
+        /** @brief Writes the export once every page in it has its words. */
+        void exportIfGathered();
+
+        /** @return Whether the page with @p pageId may be edited here: the channel lets this account, and the page does. */
+        bool canEditPage(const QString& pageId) const;
+
+        /** @return Whether this account may comment on the open page and suggest changes to it. */
+        bool canComment() const;
+
+        /** @brief Reads the page, writes it, or suggests changes to it: the bar's modes. */
+        enum class Mode { Viewing, Editing, Suggesting };
+        void setMode(Mode mode);
+
+        /** @brief Asks for the open page's comments: the first page, or the one after thread @p after. */
+        void requestComments(const QString& after = QString());
+
+        /** @brief A page of the open page's comments, as the server sent it, or why it did not; the rest is asked for. */
+        void showComments(const QJsonObject& answer, bool ok);
+
+        /** @brief Marks on the page the text each open thread is about; notes which are no longer there. */
+        void refreshHighlights();
+
+        /** @brief The Comments tab: the open threads in page order, then the resolved ones if shown. */
+        void fillComments(QVBoxLayout* into);
+
+        /** @brief Asks for a comment, a reply or a suggestion, seals it and sends it. */
+        void writeComment(const QString& threadId, const QString& quote, int block, int from, bool suggestion);
+
+        /** @brief Applies an open suggestion to the page: takes the hold, saves the page with it, then settles it. */
+        void acceptSuggestion(const QString& id);
+
+        /** @brief Shows a thread's card, marked, in the Comments tab. */
+        void goToThread(const QString& id);
+
         /** @return A page's title and the titles over it, from the top. */
         QStringList pathOf(const QString& pageId) const;
 
@@ -205,6 +259,72 @@ namespace synapsys::controller {
         QPointer<DocsHistoryDialog> history_;
         QString historyPage_;
         int historyOffset_ = 0;
+
+        /** @brief The open page's backlinks, and its own access rows when this account may change them. */
+        QStringList backlinks_;
+        QVector<model::docs::AccessRow> openAccess_;
+        bool accessKnown_ = false;
+
+        /** @brief A dialog to show once its page is open: who may see it. */
+        QString accessWanted_;
+
+        /** @brief Where a new page goes, while the channel's templates are asked for. */
+        QString newPageParent_;
+        bool templatesAsked_ = false;
+
+        /** @brief A page being taken away: what it holds, the words still to come, and where it goes. */
+        struct ExportJob {
+            bool pdf = false;
+            QString path;
+            QStringList order;               ///< The page first, then the pages below it, in tree order.
+            QHash<QString, int> depth;
+            QHash<QString, QString> bodies;
+            QHash<QString, QStringList> media;
+            QStringList waiting;
+            QString channel;                 ///< Whose key the pages are sealed under; its pages only.
+            quint64 serial = 0;              ///< Which export, for a retry that outlives it.
+            int retries = 0;                 ///< Times the page waited for was asked again.
+            int missing = 0;                 ///< Pages the server would not give, left out.
+        };
+        std::optional<ExportJob> export_;
+        quint64 exportSerial_ = 0;
+
+        /** @brief Ends an export still asking for pages: its channel or connection is gone. */
+        void dropGatheringExport();
+        QPointer<DocsExport> exporter_;
+
+        /** @brief Viewing or Suggesting while not writing; the bar's modes, in the order offered. */
+        Mode mode_ = Mode::Viewing;
+        QVector<Mode> barModes_;
+
+        /** @brief A comment as this client has it: what the server keeps, and its words opened. */
+        struct Talk {
+            model::docs::Comment info;
+            utils::docs::CommentWords words;
+        };
+
+        /** @brief The open page's comments, oldest first; the threads whose text is gone; the one gone to. */
+        QString commentsPage_;
+        QVector<Talk> comments_;
+
+        /** @brief Comments come in pages: asks sent and not yet answered (their generations), which list they belong to, and where it is. */
+        QVector<quint64> commentAsks_;
+        quint64 commentsGeneration_ = 0;
+        bool commentsPaging_ = false;
+        int commentsPages_ = 0;
+        QString commentsAfter_;
+        QVector<Talk> commentsAsLoaded_;   ///< What was shown before the list was asked for again: its opened words are kept.
+        QTimer* commentsRefresh_ = nullptr;
+        QSet<QString> stale_;
+        QHash<QString, QPair<int, int>> where_;   ///< Each open thread's text on the page now: stretch, start.
+        int commentsTab_ = -1;
+        QString currentThread_;
+        bool showResolved_ = false;
+
+        /** @brief A suggestion being accepted: its page's words with it applied, saved once held, then settled. */
+        QString acceptBody_;
+        QString pendingSettle_;
+        bool autoSave_ = false;
     };
 
 }

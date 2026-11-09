@@ -1,6 +1,6 @@
 /**
  * @file MediaController.h
- * @brief Media channels: their gallery, an item open in the viewer, and adding pictures, videos and links.
+ * @brief Media channels: their gallery, an item open in the viewer, albums, and adding pictures, videos, sounds and links.
  * @author SashexSRB
  *
  * An item is a message of kind "media" (model/Media.h): its title and what
@@ -15,11 +15,16 @@
 #pragma once
 
 #include "src/model/Message.h"
+#include "src/ui/components/elements/Media/MediaAlbums.h"
+#include "src/ui/components/elements/Media/MediaDialogs.h"
+#include "src/ui/components/elements/Media/MediaDock.h"
+#include "src/ui/components/elements/Media/SoundQueue.h"
 #include "src/ui/components/elements/Media/MediaView.h"
 
 #include <QHash>
 #include <QJsonObject>
 #include <QObject>
+#include <QPair>
 #include <QPointer>
 #include <QSet>
 #include <QString>
@@ -27,6 +32,7 @@
 #include <QVector>
 
 class ChatPage;
+class QTimer;
 
 namespace synapsys::session { class ClientSession; }
 namespace synapsys::network { class SocketManager; class AttachmentTransfer; class LinkPreviewFetcher; }
@@ -56,6 +62,10 @@ namespace synapsys::controller {
         /** @brief Connects everything. Call once. */
         void connectSignals();
 
+    signals:
+        /** @brief The sidebar's bar was clicked: back to the channel what plays is from. */
+        void openChannelRequested(const QString& channelId);
+
     public slots:
         /** @brief How large a file the server takes, as it said at login. */
         void setMaxFileBytes(qint64 bytes);
@@ -66,6 +76,7 @@ namespace synapsys::controller {
             QString channelId;
             QString path;
             QString title;
+            QString cover;   ///< A sound's picture; empty for none.
         };
 
         /** @return Whether a media channel is what is open. */
@@ -83,6 +94,16 @@ namespace synapsys::controller {
         /** @brief An item from its message, opened. */
         MediaView::Item itemFrom(const model::Message& sealed) const;
 
+        /** @return The item's message as the server sent it, from the gallery or from the album open; nullptr if neither has it. */
+        const model::Message* sealedFind(const QString& id) const;
+        model::Message* sealedFind(const QString& id);
+
+        /** @return A copy of it, or an empty message. */
+        model::Message sealedOf(const QString& id) const;
+
+        /** @brief Asks for the albums, and the open one again if @p reopen, once a burst of changes is over. */
+        void scheduleAlbumRefresh(bool reopen);
+
         /** @brief Keeps an item as it stands now, and tells the view. @p front for a new one, at the top. */
         void keep(const model::Message& sealed, bool front);
 
@@ -98,7 +119,7 @@ namespace synapsys::controller {
         /** @brief Opens the item's menu: its title changed, or it deleted. */
         void showMenu(const QString& itemId, const QPoint& at);
 
-        /** @brief Pictures and videos picked from disk, titled, and queued to go up. */
+        /** @brief Pictures, videos and sounds picked from disk, titled, and queued to go up. */
         void pickFiles();
 
         /** @brief Starts the next file waiting, if nothing is going up. */
@@ -120,7 +141,74 @@ namespace synapsys::controller {
         /** @brief Says how the uploads are going, beside the filters. */
         void refreshStatus();
 
+        /** @brief A picture going up to be a cover: an album's, or a sound's of this account's. */
+        struct CoverJob {
+            QString channelId;
+            QString albumId;   ///< The album it is for; empty for a sound.
+            QString itemId;    ///< The sound it is for; empty for an album.
+        };
+
+        /** @brief The open album's cover menu: one of its items, a picture of the channel, one from the device, or none. */
+        void showCoverMenu(const QPoint& at);
+
+        /** @brief The channel's pictures to pick one from, as the open album's cover. */
+        void pickCoverPicture();
+
+        /** @brief Asks for a picture on the device, and sends it up as a cover. */
+        void pickCoverFile(const CoverJob& job);
+
+        /** @brief The cover uploaded: given to its album, or to its sound. */
+        void finishCover();
+
+        /**
+         * @brief A sound of this account's given another cover, or none: its item's words again, with it.
+         * @param blob The new cover's upload, for the server to give the item; empty for none.
+         */
+        void setSoundCover(const QString& itemId, const utils::MessageMarkup::Attachment& cover, const QString& blob);
+
+        /** @return An album's cover as its summary names it: a picture uploaded for it, or its cover item's picture. */
+        utils::MessageMarkup::Attachment albumCover(const QJsonObject& summary) const;
+
+        // --- Albums ---
+
+        /** @brief Asks for the channel's albums. */
+        void askAlbums();
+
+        /** @brief Asks for one album, to show it. */
+        void openAlbum(const QString& albumId);
+
+        /** @brief The albums as the server listed them, opened, for the cards. */
+        void showAlbums(const QJsonObject& obj);
+
+        /** @brief An album as the server sent it, its items opened. */
+        void showAlbum(const QJsonObject& obj);
+
+        /** @brief Sends a change to an album; @p request has its op. */
+        void editAlbum(const QJsonObject& request);
+
+        /** @brief The items to tick, for a new album (@p albumId empty) or to add to one. */
+        void pickForAlbum(const QString& albumId, const QStringList& first = {});
+
+        /** @brief Asks for the picker's next page of the gallery. */
+        void askPickerPage();
+
+        /** @brief An item's menu in an album: open it, make it the cover, move it, take it out. */
+        void showAlbumItemMenu(const QString& itemId, const QPoint& at);
+
+        /** @return Whether this account may change an album made by @p makerId. */
+        bool mayEditAlbum(quint64 makerId) const;
+
+        /** @return An item, for the sound queue. */
+        SoundQueue::Entry entryOf(const MediaView::Item& item) const;
+
+        /** @brief Plays an album's sounds and videos in order, from @p itemId or its start; or shuffled. */
+        void playAlbum(const QString& itemId, bool shuffle = false);
+
+        /** @brief Where the bar of what plays goes: the dock where it plays from, else the sidebar. Videos stop away from it. */
+        void placeSounds();
+
         QString seal(const QString& channelId, const QString& plain) const;
+        QString unseal(const QString& channelId, const QString& sealed) const;
         void send(quint32 magic, const QJsonObject& request);
 
         QPointer<ChatPage>           page_;
@@ -138,6 +226,15 @@ namespace synapsys::controller {
         int filter_ = 0;
         QVector<QString> order_;
         QHash<QString, model::Message> sealed_;
+
+        /** @brief The open album's items the gallery does not hold, as sent, so that they act as the gallery's do. */
+        QHash<QString, model::Message> albumSealed_;
+
+        /** @brief Items opened: their sealed words and what they came to, by id; opened again only when the words change. */
+        static constexpr int kMostOpenedKept = 1000;
+        mutable QHash<QString, QPair<QString, model::Message>> opened_;
+        QTimer* albumRefresh_ = nullptr;
+        bool albumReopen_ = false;
         QHash<QString, int> comments_;
         QSet<QString> threadsAsked_;
         bool more_ = false;
@@ -166,6 +263,24 @@ namespace synapsys::controller {
             utils::MessageMarkup::LinkPreview preview;
         };
         std::optional<PendingLink> link_;
+
+        /** @brief The channel's albums; the one open, its items in order and whether it may be changed. */
+        QVector<MediaAlbum> albums_;
+        bool mayCreateAlbum_ = false;
+        QString openAlbum_;
+        QVector<MediaView::Item> albumItems_;
+        bool albumMayEdit_ = false;
+
+        /** @brief The picker: its dialog, the album it adds to, what it leaves out, and how far it has read. */
+        QPointer<MediaAlbumPickDialog> picker_;
+        QString pickerAlbum_;
+        QSet<QString> pickerSkip_;
+        QString pickerBefore_;
+        QString pickerFilter_ = QStringLiteral("all");   ///< "picture" while it picks a cover.
+
+        /** @brief A cover going up, and what it is for. */
+        ComposerAttachments* coverPicture_ = nullptr;
+        std::optional<CoverJob> coverJob_;
     };
 
 }

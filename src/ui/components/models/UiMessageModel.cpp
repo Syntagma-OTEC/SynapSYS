@@ -335,14 +335,6 @@ bool UiMessageModel::isFromDeletedAccount(const Message& msg) const {
     return msg.username().isEmpty();
 }
 
-const QString& UiMessageModel::deletedAccountAvatar() {
-    static const QString avatar = [] {
-        QFile f(QStringLiteral(":/style/assets/user.png"));
-        return f.open(QIODevice::ReadOnly) ? QString::fromLatin1(f.readAll().toBase64()) : QString();
-    }();
-    return avatar;
-}
-
 QString UiMessageModel::usernameFor(const Message& msg) const {
     // A reflex goes by the name it posts under, which can never pass for a member's.
     if (isReflexPost(msg)) return msg.personaName().isEmpty() ? tr("label.unnamedReflex") : msg.personaName();
@@ -561,6 +553,7 @@ const UiMessageModel::Markup& UiMessageModel::markupAt(int row) const {
         const synapsys::model::posts::PostText post = synapsys::utils::cards::postOf(msg);
         m.postTitle = post.title;
         m.postLayout = static_cast<int>(post.layout);
+        m.postConfirm = post.confirm;
         m.body = MessageMarkup::body(post.body);
         const auto pictures = MessageMarkup::attachments(post.body);
         if (!pictures.isEmpty()) m.previewImage = pictures.first();
@@ -696,7 +689,9 @@ QVariantMap UiMessageModel::replyPreviewFor(const QString& ref, const QString& r
         excerpt.made = true;
     }
     preview["excerpt"] = excerpt.text;
-    preview["avatar"]  = isFromDeletedAccount(*parent) ? deletedAccountAvatar() : profilePictureCache.value(usernameFor(*parent));
+    // No picture for a deleted account: the one made for its name stands for it, as for anyone without one.
+    preview["avatar"]  = isFromDeletedAccount(*parent) ? QString() : profilePictureCache.value(usernameFor(*parent));
+    preview["username"] = usernameFor(*parent);
 
     // Moved apart, by a bulk move of either one: say where the parent is now.
     if (!parent->channelId().isEmpty() && !replyChannelId.isEmpty() && parent->channelId() != replyChannelId) {
@@ -744,9 +739,10 @@ void UiMessageModel::markReferencesMissing(const QStringList& ids) {
     notifyReplyPreviewsChanged();
 }
 
-QStringList UiMessageModel::unresolvedReplyRefs() const {
+QStringList UiMessageModel::unresolvedReplyRefs(int first, int last) const {
     QSet<QString> wanted;
-    for (int row = 0; row < m_messages.size(); ++row) {
+    const int end = last < 0 ? static_cast<int>(m_messages.size()) : std::min(last + 1, static_cast<int>(m_messages.size()));
+    for (int row = std::max(first, 0); row < end; ++row) {
         const QString ref = markupAt(row).replyRef;
         if (ref.isEmpty() || wanted.contains(ref)) continue;
         if (rowForMessageId(ref) >= 0 || referenced_.contains(ref) || missingRefs_.contains(ref)) continue;
@@ -836,6 +832,13 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
         if (msg.kind() != synapsys::model::forum::kForum || msg.deleted()) return QVariant();
         return QVariant::fromValue(msg.card());
 
+    case AnswerVotesRole:
+        if (!answers_ || !msg.kind().isEmpty() || msg.deleted() || isDivider(msg)) return -1;
+        return std::max(0, msg.answer().value(QStringLiteral("votes")).toInt());
+
+    case AnswerVotedRole:
+        return answers_ && msg.answer().value(QStringLiteral("voted")).toBool();
+
     case PostCoverRole: {
         if (msg.kind() != synapsys::model::posts::kPost || msg.deleted()) return QVariant();
         const auto& cover = markupAt(row).previewImage;
@@ -845,6 +848,12 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
     case PostLayoutRole:
         if (msg.kind() != synapsys::model::posts::kPost || msg.deleted()) return QVariant();
         return markupAt(row).postLayout;
+
+    case PostConfirmRole:
+        return msg.kind() == synapsys::model::posts::kPost && !msg.deleted() && markupAt(row).postConfirm;
+
+    case PostAcksRole:
+        return postAcks_.value(msg.id());
 
     case CardRole: {
         if (!synapsys::model::cards::isCardKind(msg.kind()) || msg.deleted()) return QVariant();
@@ -890,8 +899,8 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
     case NewMessagesRole: return !newMessagesId_.isEmpty() && msg.id() == newMessagesId_;
 
     case DaySeparatorRole: {
-        // Above the first message of each day, dividers aside.
-        if (isDivider(msg)) return QString();
+        // Above the first message of each day, dividers aside; answers are in their own order, under no day.
+        if (isDivider(msg) || answers_) return QString();
         const QDate day = localDayAt(row);
         for (int i = row - 1; i >= 0; --i) {
             if (isDivider(m_messages[i])) continue;
@@ -906,7 +915,7 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
             const QString own = msg.personaPicture().isEmpty() ? QString() : synapsys::utils::AvatarStore::instance().get(msg.personaPicture());
             return own.isEmpty() ? reflexAvatar() : own;
         }
-        return isFromDeletedAccount(msg) ? deletedAccountAvatar() : profilePictureCache.value(usernameFor(msg), QString());
+        return isFromDeletedAccount(msg) ? QString() : profilePictureCache.value(usernameFor(msg), QString());
 
     case MessageIdRole:  return msg.id();
     case EditedRole:     return msg.edited();
@@ -956,6 +965,8 @@ bool UiMessageModel::continuesPrevious(int row) const {
     const Message& above = m_messages[row - 1];
 
     if (isDivider(msg) || isDivider(above)) return false;
+    // Each answer stands on its own, its author named.
+    if (answers_) return false;
     // A post stands on its own, and so does what follows one.
     if (msg.kind() == synapsys::model::posts::kPost || above.kind() == synapsys::model::posts::kPost
         || msg.kind() == synapsys::model::forum::kForum || above.kind() == synapsys::model::forum::kForum) return false;
@@ -1267,6 +1278,17 @@ void UiMessageModel::setPinned(const QString& messageId, const QDateTime& at, qu
     emit dataChanged(at_, at_, {PinnedRole, ContinuationRole});
 }
 
+void UiMessageModel::setPostAcks(const QString& messageId, const QJsonObject& acks) {
+    if (postAcks_.value(messageId) == acks) return;
+    postAcks_.insert(messageId, acks);
+
+    const int row = rowForMessageId(messageId);
+    if (row < 0) return;
+    touch(row);
+    const QModelIndex at = index(row);
+    emit dataChanged(at, at, {PostAcksRole});
+}
+
 void UiMessageModel::setThreadOf(const QString& messageId, const QString& threadId) {
     const int row = rowForMessageId(messageId);
     if (row < 0 || m_messages[row].threadId() == threadId) return;
@@ -1354,6 +1376,31 @@ bool UiMessageModel::setForumState(const QString& messageId, const QJsonObject& 
     touch(row);
     const QModelIndex at = index(row);
     emit dataChanged(at, at, {ForumStateRole});
+    return true;
+}
+
+void UiMessageModel::setAnswers(bool on) {
+    if (on == answers_) return;
+
+    beginResetModel();
+    answers_ = on;
+    for (int row = 0; row < stamps_.size(); ++row) stamps_[row] = freshStamp();
+    endResetModel();
+}
+
+bool UiMessageModel::setAnswerVotes(const QString& messageId, int votes, std::optional<bool> voted) {
+    const int row = rowForMessageId(messageId);
+    if (row < 0 || !m_messages[row].kind().isEmpty()) return false;
+
+    QJsonObject answer = m_messages[row].answer();
+    answer[QStringLiteral("votes")] = std::max(0, votes);
+    if (voted) answer[QStringLiteral("voted")] = *voted;
+    if (answer == m_messages[row].answer()) return true;
+
+    m_messages[row].setAnswer(answer);
+    touch(row);
+    const QModelIndex at = index(row);
+    emit dataChanged(at, at, {AnswerVotesRole, AnswerVotedRole});
     return true;
 }
 

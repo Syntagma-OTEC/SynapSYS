@@ -70,6 +70,9 @@ namespace synapsys::controller {
         /** @brief An item of a list was just assigned to this account by somebody else. */
         void onItemAssigned(const QString& channelId, const QString& itemTitle);
 
+        /** @brief A post this account has not pressed Got it on, and its author reminded them. */
+        void onPostReminder(const QString& channelId, const QString& title, const QString& author);
+
         /** @brief An event this device was asked to remind of is about to start. */
         void onEventStarting(const QString& channelId, const QString& title, const QString& when);
 

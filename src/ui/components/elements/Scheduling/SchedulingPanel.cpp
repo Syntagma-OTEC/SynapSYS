@@ -6,7 +6,6 @@
 #include <QCoreApplication>
 #include <QLabel>
 #include <QPushButton>
-#include <QScrollArea>
 #include <QVBoxLayout>
 
 namespace {
@@ -32,50 +31,25 @@ namespace {
     }
 }
 
-SchedulingPanel::SchedulingPanel(QWidget* parent) : QWidget(parent) {
-    setObjectName(QStringLiteral("sidePanel"));
-    setAttribute(Qt::WA_StyledBackground, true);
-    // A panel: with a wallpaper, it lets it through at the chosen opacity.
-    setProperty(synapsys::theme::WallpaperSurface::kPanelProperty, true);
-
-    auto* outer = new QVBoxLayout(this);
-    outer->setContentsMargins(0, 0, 0, 0);
-
-    auto* scroll = new QScrollArea(this);
-    scroll->setObjectName(QStringLiteral("sidePanelScroll"));
-    scroll->setWidgetResizable(true);
-    scroll->setFrameShape(QFrame::NoFrame);
-    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    scroll->viewport()->setAutoFillBackground(false);
-
-    auto* inner = new QWidget(scroll);
-    inner->setObjectName(QStringLiteral("sidePanelInner"));
-    auto* column = new QVBoxLayout(inner);
-    column->setContentsMargins(16, 16, 16, 16);
-    column->setSpacing(14);
-    scroll->setWidget(inner);
-    outer->addWidget(scroll);
+SchedulingPanel::SchedulingPanel(QWidget* parent) : SidePanel(parent) {
+    // How the poll stands, and the polls before it: a tab each, the second only once there are any.
+    setTitle(text("label.panelSchedulingTitle"));
+    results_ = addTab(text("tab.schedulingResults"));
+    earlier_ = addTab(text("tab.schedulingEarlier"));
 
     // The best times, the first one to make an event of.
-    bestBox_ = new QWidget(inner);
-    bestBox_->setObjectName(QStringLiteral("sidePanelSection"));
-    auto* bestColumn = new QVBoxLayout(bestBox_);
-    bestColumn->setContentsMargins(0, 0, 0, 0);
+    QVBoxLayout* bestColumn = addSection(text("label.schedulingBestHeading"), results_);
+    bestBox_ = bestColumn->parentWidget();
     bestColumn->setSpacing(8);
-    bestColumn->addWidget(plainLabel(text("label.schedulingBestHeading"), "sidePanelHeading", bestBox_));
     bestRows_ = new QVBoxLayout;
     bestRows_->setSpacing(8);
     bestColumn->addLayout(bestRows_);
     noBest_ = plainLabel(text("label.schedulingNoBest"), "sidePanelMuted", bestBox_);
     bestColumn->addWidget(noBest_);
-    column->addWidget(bestBox_);
 
     // Who has answered, and who has not.
-    answeredBox_ = new QWidget(inner);
-    answeredBox_->setObjectName(QStringLiteral("sidePanelSection"));
-    auto* answeredColumn = new QVBoxLayout(answeredBox_);
-    answeredColumn->setContentsMargins(0, 0, 0, 0);
-    answeredColumn->setSpacing(6);
+    QVBoxLayout* answeredColumn = addSection(QString(), results_);
+    answeredBox_ = answeredColumn->parentWidget();
     answeredHeading_ = plainLabel(QString(), "sidePanelHeading", answeredBox_);
     answeredColumn->addWidget(answeredHeading_);
     notYet_ = plainLabel(QString(), "schedulingNotYet", answeredBox_);
@@ -86,30 +60,20 @@ SchedulingPanel::SchedulingPanel(QWidget* parent) : QWidget(parent) {
     answeredColumn->addWidget(remind_, 0, Qt::AlignLeft);
     remindNote_ = plainLabel(QString(), "sidePanelMuted", answeredBox_);
     answeredColumn->addWidget(remindNote_);
-    column->addWidget(answeredBox_);
 
-    // Polls before this one.
-    pastBox_ = new QWidget(inner);
-    pastBox_->setObjectName(QStringLiteral("sidePanelSection"));
-    auto* pastColumn = new QVBoxLayout(pastBox_);
-    pastColumn->setContentsMargins(0, 0, 0, 0);
-    pastColumn->setSpacing(6);
-    pastColumn->addWidget(plainLabel(text("label.schedulingPastHeading"), "sidePanelHeading", pastBox_));
-    pastRows_ = new QVBoxLayout;
-    pastRows_->setSpacing(8);
-    pastColumn->addLayout(pastRows_);
-    column->addWidget(pastBox_);
-
-    column->addStretch(1);
-
-    close_ = new QPushButton(text("button.schedulingClose"), inner);
+    close_ = new QPushButton(text("button.schedulingClose"), page(results_));
     close_->setObjectName(QStringLiteral("sidePanelLink"));
     close_->setProperty("danger", true);
     close_->setCursor(Qt::PointingHandCursor);
-    column->addWidget(close_, 0, Qt::AlignLeft);
+    foot(results_)->addWidget(close_, 0, Qt::AlignLeft);
+
+    // Polls before this one.
+    pastRows_ = addSection(QString(), earlier_);
+    pastRows_->setSpacing(8);
+    pastBox_ = pastRows_->parentWidget();
 
     connect(remind_, &QPushButton::clicked, this, &SchedulingPanel::remindRequested);
-    connect(close_, &QPushButton::clicked, this, &SchedulingPanel::closeRequested);
+    connect(close_, &QPushButton::clicked, this, &SchedulingPanel::closePollRequested);
 }
 
 void SchedulingPanel::setData(const Data& data) {
@@ -160,12 +124,21 @@ void SchedulingPanel::setData(const Data& data) {
     remindNote_->setVisible(data.mayRemind && !data.remindNote.isEmpty() && !data.notYet.isEmpty());
     answeredBox_->setVisible(data.hasPoll);
 
+    setTabVisible(results_, data.hasPoll);
+
+    // Each earlier poll, its title over how it ended.
     clearLater(pastRows_);
     for (const Past& p : data.past) {
-        pastRows_->addWidget(plainLabel(p.title, "sidePanelText", pastBox_));
-        pastRows_->addWidget(plainLabel(p.detail, "sidePanelMuted", pastBox_));
+        auto* row = new QWidget(pastBox_);
+        row->setObjectName(QStringLiteral("sidePanelSection"));
+        auto* lines = new QVBoxLayout(row);
+        lines->setContentsMargins(0, 0, 0, 0);
+        lines->setSpacing(2);
+        lines->addWidget(plainLabel(p.title, "sidePanelText", row));
+        lines->addWidget(plainLabel(p.detail, "sidePanelMuted", row));
+        pastRows_->addWidget(row);
     }
-    pastBox_->setVisible(!data.past.isEmpty());
+    setTabVisible(earlier_, !data.past.isEmpty());
 
     close_->setVisible(data.mayClose);
 }

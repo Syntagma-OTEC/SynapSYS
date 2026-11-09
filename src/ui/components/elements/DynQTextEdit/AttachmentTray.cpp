@@ -1,4 +1,5 @@
 #include "AttachmentTray.h"
+#include "src/theme/Typography.h"
 
 #include "src/ui/PlainText.h"
 
@@ -77,7 +78,7 @@ void AttachmentTray::paintEvent(QPaintEvent*) {
     muted.setAlpha(150);
 
     QFont small = font();
-    small.setPointSizeF(std::max(7.0, font().pointSizeF() - 1.5));
+    small = synapsys::theme::textFont(synapsys::theme::Text::Meta, small);
     const QFontMetrics fm(small);
 
     for (int i = 0; i < items_.size(); ++i) {

@@ -5,10 +5,11 @@
  */
 
 #include "ForwardDialog.h"
+#include "src/ui/Avatars.h"
+#include "src/theme/Typography.h"
 
 #include "src/theme/ThemeColors.h"
 #include "src/ui/Icons.h"
-#include "src/utils/AvatarCache.h"
 
 #include <QAction>
 #include <QFrame>
@@ -77,21 +78,14 @@ public:
 
         // A channel's '#', or the person's picture in a circle.
         const QRect badge(row.left() + 10, row.center().y() - kBadge / 2 + 1, kBadge, kBadge);
-        const QPixmap avatar = t.dm && !t.avatar.isEmpty()
-            ? AvatarCache::instance().get(QStringLiteral("dm:") + t.id, t.avatar, kBadge, true) : QPixmap();
-        if (!avatar.isNull()) {
-            QPainterPath circle;
-            circle.addEllipse(QRectF(badge));
-            p->setClipPath(circle);
-            p->drawPixmap(badge, avatar);
-            p->setClipping(false);
+        if (t.dm) {
+            p->drawPixmap(badge, synapsys::ui::avatar::of(t.name, t.avatar, kBadge, true, QStringLiteral("dm:") + t.id));
         } else {
             p->setPen(Qt::NoPen);
             p->setBrush(colors.color(QStringLiteral("bg-elevated")));
-            if (t.dm) p->drawEllipse(badge);
-            else p->drawRoundedRect(badge, 6, 6);
+            p->drawRoundedRect(badge, 6, 6);
             p->setPen(colors.color(QStringLiteral("text-muted")));
-            p->drawText(badge, Qt::AlignCenter, t.dm ? t.name.left(1).toUpper() : QStringLiteral("#"));
+            p->drawText(badge, Qt::AlignCenter, QStringLiteral("#"));
         }
 
         // Its tick box at the right.
@@ -114,7 +108,7 @@ public:
         const int x = badge.right() + 11;
         const QRect words(x, row.top(), box.left() - 10 - x, row.height());
         QFont small = option.font;
-        small.setPointSizeF(std::max(7.0, option.font.pointSizeF() - 2));
+        small = synapsys::theme::textFont(synapsys::theme::Text::Meta, small);
         const QFontMetrics fm(option.font), sm(small);
         const int top = words.top() + (words.height() - fm.height() - sm.height()) / 2;
         p->setFont(option.font);

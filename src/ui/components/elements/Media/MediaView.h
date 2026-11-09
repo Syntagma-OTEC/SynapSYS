@@ -9,8 +9,11 @@
  * and who added it, the item itself, its reactions and comments, and a strip
  * of the other items. A picture is shown whole and opens at full size; a
  * video shows its poster until it is played, then plays here, or popped out
- * into a window of its own; a link is its preview's card, and opens in the
- * browser after the usual question. What to show comes from the controller;
+ * into a window of its own; a sound shows its cover and plays in the sound
+ * queue, shown in the dock along the view's foot while it plays from this
+ * channel, and in the sidebar once the channel is left; a
+ * link is its preview's card, and opens in the browser after the usual
+ * question. What to show comes from the controller;
  * what is done here is only asked for, apart from playing.
  */
 
@@ -32,7 +35,11 @@ class QPushButton;
 class QStackedWidget;
 class MediaPictureStage;
 class MediaReactions;
+class MediaAlbumGrid;
+class MediaAlbumPage;
+class MediaDock;
 class MediaTileList;
+class SoundQueue;
 class VideoPlayer;
 class VideoPlayerDialog;
 
@@ -44,7 +51,7 @@ class MediaView : public QWidget {
     Q_OBJECT
 public:
     /** @brief What an item is. */
-    enum class Kind { Picture, Video, Link };
+    enum class Kind { Picture, Video, Audio, Link };
 
     /** @brief An item as a tile and the viewer show it. */
     struct Item {
@@ -52,8 +59,10 @@ public:
         Kind kind = Kind::Picture;
         QString title;
         QString meta;                                           ///< Under the title: who added it, how long, how large.
-        synapsys::utils::MessageMarkup::Attachment picture;     ///< The picture; a video's poster; a link's picture.
+        QString by;                                             ///< Who added it.
+        synapsys::utils::MessageMarkup::Attachment picture;     ///< The picture; a video's poster; a sound's cover; a link's picture.
         synapsys::utils::MessageMarkup::FileAttachment video;   ///< A video.
+        synapsys::utils::MessageMarkup::FileAttachment sound;   ///< A sound.
         synapsys::utils::MessageMarkup::LinkPreview link;       ///< A link.
         QVector<synapsys::model::Reaction> reactions;
         QString threadId;
@@ -61,11 +70,21 @@ public:
         bool mayChange = false;                                 ///< Its title edited or it deleted, by this account.
     };
 
-    explicit MediaView(QWidget* parent = nullptr);
+    /** @param sounds What plays, for the whole login; the dock shows it. */
+    explicit MediaView(SoundQueue* sounds, QWidget* parent = nullptr);
     ~MediaView() override;
 
     /** @brief The items the gallery shows, in order, and whether there are more to come. */
     void setItems(const QVector<Item>& items, bool more);
+
+    /** @brief A page more of items, after those shown; the tiles that are there stay. */
+    void appendItems(const QVector<Item>& items, bool more);
+
+    /** @brief A new item at the front, the tiles that are there staying; one already shown is left as it is. */
+    void prependItem(const Item& item);
+
+    /** @brief An item taken away. The viewer goes back to the gallery if it was showing it. */
+    void removeItem(const QString& id);
 
     /** @brief One item changed: its title, reactions or comments. The viewer shows it at once if it is open. */
     void updateItem(const Item& item);
@@ -82,7 +101,7 @@ public:
     /** @brief Words in place of the gallery's tiles: why there are none to show. Empty shows the tiles. */
     void showMessage(const QString& words);
 
-    /** @brief The filter the gallery shows as chosen: 0 all, 1 pictures, 2 videos, 3 links. */
+    /** @brief The tab the gallery shows as chosen: 0 all, 1 pictures, 2 videos, 3 sounds, 4 links, 5 albums. */
     void setFilter(int filter);
 
     /** @brief A line beside the filters: what is being uploaded. Empty for none. */
@@ -97,8 +116,29 @@ public:
     /** @brief Stops and lets go of every player, as at the end of a login. */
     void clear();
 
+    /** @brief The channel shown, for where its sounds play from. */
+    void setChannelId(const QString& channelId) { channelId_ = channelId; }
+
+    /** @brief The dock along the view's foot: shown while what plays is from this channel. */
+    MediaDock* dock() const { return dock_; }
+    void setDockShown(bool shown);
+
+    /** @brief The tab of albums: their cards in place of the tiles. */
+    MediaAlbumGrid* albumGrid() const { return albumGrid_; }
+    void showAlbumGrid();
+
+    /** @brief One album open, its items kept so they open in the viewer, which goes back to it. */
+    MediaAlbumPage* albumPage() const { return albumPage_; }
+    void showAlbum(const QVector<Item>& items);
+
+    /** @return Whether an album is open, or an item from one. */
+    bool albumOpen() const;
+
+    /** @brief Back from the viewer: to the album it was opened from, or the gallery. */
+    void goBack();
+
 signals:
-    /** @brief Another filter was chosen: 0 all, 1 pictures, 2 videos, 3 links. */
+    /** @brief Another tab was chosen: 0 all, 1 pictures, 2 videos, 3 sounds, 4 links, 5 albums. */
     void filterChanged(int filter);
 
     /** @brief The gallery was scrolled to its end, and there are more. */
@@ -139,7 +179,7 @@ private:
     /** @brief Shows the open item in the viewer, as it stands now. */
     void showOpen();
 
-    /** @brief The video, played here in place of its poster. */
+    /** @brief The video, played here in place of its poster; a sound, in the dock. */
     void play();
 
     /** @brief The video playing here, moved into a window of its own; or back from there. */
@@ -151,6 +191,9 @@ private:
 
     /** @brief Lets go of the player here; one popped out keeps playing. */
     void dropPlayer();
+
+    /** @brief A sound's stage, as the dock plays it or not. */
+    void refreshSoundStage();
 
     /** @brief The tiles of the gallery and the strip, drawn again as they are. */
     void refreshTiles();
@@ -200,4 +243,18 @@ private:
     QPointer<VideoPlayer> player_;
     QPointer<VideoPlayerDialog> popped_;
     QString poppedId_;
+
+    /** @brief The dock, and the item it plays, for its tile's edge. */
+    SoundQueue* sounds_;
+    MediaDock* dock_ = nullptr;
+    QString playing_;
+    QString channelId_;
+    QWidget* soundStage_ = nullptr;
+    MediaPictureStage* soundPicture_ = nullptr;
+
+    /** @brief The albums: their cards, one open, its items, and whether the viewer came from it. */
+    MediaAlbumGrid* albumGrid_ = nullptr;
+    MediaAlbumPage* albumPage_ = nullptr;
+    QVector<Item> albumItems_;
+    bool fromAlbum_ = false;
 };

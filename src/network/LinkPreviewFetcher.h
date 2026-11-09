@@ -38,11 +38,17 @@ namespace synapsys::network {
     class LinkPreviewFetcher : public QObject {
         Q_OBJECT
     public:
-        /** @brief Most of a page that is read, enough for its head. */
-        static constexpr qint64 kMaxPageBytes = 768 * 1024;
+        /**
+         * @brief Most of a page that is read, enough for its head: some sites put megabytes of script
+         *        in theirs before the preview's tags. Reading stops at the head's end.
+         */
+        static constexpr qint64 kMaxPageBytes = 2 * 1024 * 1024;
 
-        /** @brief How much of a page is read for its tags: what a head needs, not what an attacker sends. */
-        static constexpr qsizetype kMaxParseBytes = 64 * 1024;
+        /** @brief How much of a page is read for its tags: its head, as far as it was read. */
+        static constexpr qsizetype kMaxParseBytes = kMaxPageBytes;
+
+        /** @brief Most tags looked at in a head: the preview's are among the first of any real page's. */
+        static constexpr int kMaxMetaTags = 2000;
 
         /** @brief Largest picture taken. */
         static constexpr qint64 kMaxImageBytes = 5 * 1024 * 1024;

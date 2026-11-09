@@ -114,6 +114,9 @@ private:
     /** @brief The tools' icons, in the theme's muted text colour. */
     void tintTools();
 
+    /** @brief The Markdown's marks, links and quotes in the theme's colours, as the composer draws them. */
+    void tintSyntax();
+
     QLineEdit*      title_ = nullptr;
     QWidget*        placeRow_ = nullptr;
     QComboBox*      parent_ = nullptr;

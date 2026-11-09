@@ -5,6 +5,8 @@
  */
 
 #include "InboxPanel.h"
+#include "src/ui/BoldSafe.h"
+#include "src/theme/Typography.h"
 #include "SavedPanel.h"
 
 #include "src/theme/ThemeColors.h"
@@ -53,6 +55,7 @@ namespace {
             case InboxPanel::Kind::Reply:    return text("label.kindReply");
             case InboxPanel::Kind::Role:     return text("label.kindRole");
             case InboxPanel::Kind::Everyone: return text("label.kindEveryone");
+            case InboxPanel::Kind::Reminder: return text("label.kindReminder");
             default:                         return text("label.kindYou");
         }
     }
@@ -125,7 +128,7 @@ public:
 
         const QRect area = option.rect.adjusted(kPadX, kPadY, -kPadX, -kPadY - 1);
         QFont small = option.font;
-        small.setPointSizeF(std::max(7.0, option.font.pointSizeF() - 1.5));
+        small = synapsys::theme::textFont(synapsys::theme::Text::Meta, small);
         const QFontMetrics smallMetrics(small);
         const int head = headHeight(option.font);
 
@@ -179,7 +182,7 @@ public:
 private:
     static int headHeight(const QFont& font) {
         QFont small = font;
-        small.setPointSizeF(std::max(7.0, font.pointSizeF() - 1.5));
+        small = synapsys::theme::textFont(synapsys::theme::Text::Meta, small);
         return std::max(16, QFontMetrics(small).height());
     }
 
@@ -225,7 +228,7 @@ InboxPanel::InboxPanel(QWidget* parent) : QWidget(parent) {
     tabs_ = new QButtonGroup(this);
     tabs_->setExclusive(true);
     for (Tab t : { Tab::Mentions, Tab::Saved }) {
-        auto* tab = new QPushButton(tabBar);
+        auto* tab = new synapsys::ui::BoldSafe<QPushButton>(tabBar);
         tab->setObjectName(QStringLiteral("inboxTab"));
         tab->setCheckable(true);
         tab->setCursor(Qt::PointingHandCursor);

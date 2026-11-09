@@ -41,6 +41,7 @@ ServerSettingsPage::ServerSettingsPage(const QString& serverName, QStandardItemM
     reflexes_ = new ReflexesSection(channels, session_);
     auditLog_ = new AuditLogSection(members);
     limits_   = new LimitsSection;
+    limits_->setOwner(session_ && session_->isOwner());
     security_ = new SecuritySection;
     expressions_ = new ExpressionsSection(session_);
     templates_ = new TemplateSection(session_, channels);

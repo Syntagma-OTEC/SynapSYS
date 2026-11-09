@@ -182,7 +182,9 @@ namespace synapsys::ui::reflexes {
                 QStringLiteral("member_action"), QStringLiteral("schedule"), QStringLiteral("message"),
                 QStringLiteral("reaction"), QStringLiteral("button"), QStringLiteral("flood"),
                 QStringLiteral("mentions"), QStringLiteral("new_links"), QStringLiteral("join_wave"),
-                QStringLiteral("event_soon"),
+                QStringLiteral("event_soon"), QStringLiteral("role_picked"), QStringLiteral("role_dropped"),
+                QStringLiteral("list_item_added"), QStringLiteral("list_item_moved"), QStringLiteral("list_item_done"),
+                QStringLiteral("post_published"),
             };
             const QString trigger = run.value("trigger").toString();
             const bool knownTrigger = kTriggers.contains(trigger);

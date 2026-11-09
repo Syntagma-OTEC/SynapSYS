@@ -1,4 +1,6 @@
 #include "ReflexEditor.h"
+#include "src/theme/Typography.h"
+#include "FieldGrid.h"
 
 #include "EventPicker.h"
 #include "ReflexMedia.h"
@@ -21,6 +23,8 @@
 
 #include <QBoxLayout>
 #include <QComboBox>
+#include <QPointer>
+#include <QSignalBlocker>
 #include <QResizeEvent>
 #include <QDateEdit>
 #include <QSpinBox>
@@ -102,6 +106,9 @@ namespace {
         head->addWidget(hint);
         return head;
     }
+
+    /** @brief The least height of the scrolling steps, however short the window. */
+    constexpr int kStepsLeast = 200;
 }
 
 ReflexEditor::ReflexEditor(synapsys::session::ClientSession* session, QWidget* parent) : QWidget(parent) {
@@ -132,12 +139,16 @@ ReflexEditor::ReflexEditor(synapsys::session::ClientSession* session, QWidget* p
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
     scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    // As tall as the room left, never asking for more: what it holds scrolls, so the page around it does not.
+    scroll->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Ignored);
+    scroll->setMinimumHeight(kStepsLeast);
 
     auto* column = new QWidget(scroll);
     column->setObjectName(QStringLiteral("reflexColumn"));
     auto* columnLayout = new QVBoxLayout(column);
     columnLayout->setContentsMargins(0, 0, 4, 0);
     columnLayout->setSpacing(8);
+    stepsColumn_ = columnLayout;
 
     // WHEN and ONLY IF side by side for what happens; one over the other for what is used, which says more.
     topCards_ = new QBoxLayout(QBoxLayout::LeftToRight);
@@ -205,13 +216,20 @@ void ReflexEditor::fitToWidth() {
     bodyRow_->setDirection(direction);
     fitTopCards();
 
-    // Under the steps, the values are as wide as they are.
+    // Narrow, the values follow the last step in the same scroll, as wide as the steps; otherwise they stand beside.
     if (narrow) {
+        bodyRow_->removeWidget(valuesPanel_);
+        valuesPanel_->setParent(stepsScroll_->widget());
+        stepsColumn_->insertWidget(stepsColumn_->indexOf(addStep_) + 1, valuesPanel_);
         valuesPanel_->setMinimumWidth(0);
         valuesPanel_->setMaximumWidth(QWIDGETSIZE_MAX);
     } else {
+        stepsColumn_->removeWidget(valuesPanel_);
+        valuesPanel_->setParent(this);
+        bodyRow_->addWidget(valuesPanel_, 0, Qt::AlignTop);
         valuesPanel_->setFixedWidth(kValuesWidth);
     }
+    valuesPanel_->show();
 }
 
 bool ReflexEditor::eventFilter(QObject* watched, QEvent* event) {
@@ -349,12 +367,14 @@ QWidget* ReflexEditor::buildWhen() {
     v->setSpacing(8);
     v->addLayout(cardHead(rx::Glyph::Bolt, whenLabel_, whenHint_, QStringLiteral("when"), card));
 
-    QWidget* line = rx::sentence(card);
-    trigger_ = rx::picker(line);
+    auto* top = new rx::FieldGrid(card);
+    trigger_ = rx::picker(card);
     trigger_->addItem(rx::text("trigger.memberJoins"), QStringLiteral("member_join"));
     trigger_->addItem(rx::text("trigger.memberLeaves"), QStringLiteral("member_leave"));
     trigger_->addItem(rx::text("trigger.roleGiven"), QStringLiteral("role_given"));
     trigger_->addItem(rx::text("trigger.roleTaken"), QStringLiteral("role_taken"));
+    trigger_->addItem(rx::text("trigger.rolePicked"), QStringLiteral("role_picked"));
+    trigger_->addItem(rx::text("trigger.roleDropped"), QStringLiteral("role_dropped"));
     trigger_->addItem(rx::text("trigger.command"), QStringLiteral("command"));
     trigger_->addItem(rx::text("trigger.action"), QStringLiteral("action"));
     trigger_->addItem(rx::text("trigger.schedule"), QStringLiteral("schedule"));
@@ -365,21 +385,62 @@ QWidget* ReflexEditor::buildWhen() {
     trigger_->addItem(rx::text("trigger.newLinks"), QStringLiteral("new_links"));
     trigger_->addItem(rx::text("trigger.joinWave"), QStringLiteral("join_wave"));
     trigger_->addItem(rx::text("trigger.eventSoon"), QStringLiteral("event_soon"));
-    line->layout()->addWidget(trigger_);
+    trigger_->addItem(rx::text("trigger.itemAdded"), QStringLiteral("list_item_added"));
+    trigger_->addItem(rx::text("trigger.itemMoved"), QStringLiteral("list_item_moved"));
+    trigger_->addItem(rx::text("trigger.itemDone"), QStringLiteral("list_item_done"));
+    trigger_->addItem(rx::text("trigger.postPublished"), QStringLiteral("post_published"));
+    top->addField(rx::text("field.startsWhen"), trigger_, true);
 
-    triggerRole_ = rx::picker(line);
-    line->layout()->addWidget(triggerRole_);
+    triggerRole_ = rx::picker(card);
+    top->addField(rx::text("field.role"), triggerRole_);
 
-    cooldown_ = rx::picker(line);
+    // A pick: in which Roles channels, or in any.
+    pickIn_ = new rx::RoleSelect([this] { return ctx_.rolesPages; },
+                                 [this](quint64 id) { return ctx_.names.channel ? ctx_.names.channel(id) : QString(); }, card);
+    pickIn_->setNothingToPickText(rx::text("label.noRolesChannels"));
+    pickIn_->setEmptyText(rx::text("label.everyRolesChannel"));
+    top->addField(rx::text("field.inRolesChannels"), pickIn_);
+    connect(pickIn_, &rx::RoleSelect::changed, this, &ReflexEditor::edited);
+
+    // A list item: in which lists, or in any; one moved, into which column of its one list, or any.
+    itemIn_ = new rx::RoleSelect([this] { return ctx_.lists; },
+                                 [this](quint64 id) { return ctx_.names.channel ? ctx_.names.channel(id) : QString(); }, card);
+    itemIn_->setNothingToPickText(rx::text("label.noLists"));
+    itemIn_->setEmptyText(rx::text("label.everyList"));
+    top->addField(rx::text("field.inLists"), itemIn_);
+    // A post that waited going out: in which announcement channels, or in any.
+    postIn_ = new rx::RoleSelect([this] { return ctx_.announcements; },
+                                 [this](quint64 id) { return ctx_.names.channel ? ctx_.names.channel(id) : QString(); }, card);
+    postIn_->setNothingToPickText(rx::text("label.noAnnouncements"));
+    postIn_->setEmptyText(rx::text("label.everyAnnouncements"));
+    top->addField(rx::text("field.inAnnouncements"), postIn_);
+    connect(postIn_, &rx::RoleSelect::changed, this, &ReflexEditor::edited);
+
+    itemColumn_ = rx::picker(card);
+    itemColumn_->addItem(rx::text("label.anyColumn"), QString());
+    top->addField(rx::text("field.intoColumn"), itemColumn_);
+    connect(itemIn_, &rx::RoleSelect::changed, this, [this] {
+        // Another list: the column was one of the old list's.
+        wantedColumn_.clear();
+        refreshItemColumns();
+        refreshWhen();
+        edited();
+    });
+    connect(itemColumn_, qOverload<int>(&QComboBox::activated), this, [this] {
+        wantedColumn_ = itemColumn_->currentData().toString();
+        edited();
+    });
+
+    cooldown_ = rx::picker(card);
     cooldown_->addItem(rx::text("cooldown.none"), QStringLiteral("none"));
     cooldown_->addItem(rx::text("cooldown.member"), QStringLiteral("member"));
     cooldown_->addItem(rx::text("cooldown.all"), QStringLiteral("all"));
-    line->layout()->addWidget(cooldown_);
+    top->addField(rx::text("field.cooldown"), cooldown_);
 
-    cooldownLength_ = rx::picker(line);
+    cooldownLength_ = rx::picker(card);
     for (int seconds : kCooldowns) cooldownLength_->addItem(rx::lengthText(seconds), seconds);
-    line->layout()->addWidget(cooldownLength_);
-    v->addWidget(line);
+    top->addField(rx::text("field.cooldownLength"), cooldownLength_);
+    v->addWidget(top);
 
     commandBox_ = buildCommand(card);
     v->addWidget(commandBox_);
@@ -425,9 +486,8 @@ QWidget* ReflexEditor::buildCommand(QWidget* parent) {
     v->setContentsMargins(0, 0, 0, 0);
     v->setSpacing(8);
 
-    // The name as it is typed after the slash, and what the list says it does.
-    auto* names = new QHBoxLayout;
-    names->setSpacing(8);
+    // The name as it is typed after the slash, and what the list says it does, then its options.
+    auto* grid = new rx::FieldGrid(box);
     auto* nameBox = new QFrame(box);
     nameBox->setObjectName(QStringLiteral("reflexCommandName"));
     auto* nameRow = new QHBoxLayout(nameBox);
@@ -441,15 +501,14 @@ QWidget* ReflexEditor::buildCommand(QWidget* parent) {
     command_->setObjectName(QStringLiteral("reflexCommandField"));
     command_->setValidator(new QRegularExpressionValidator(QRegularExpression(QStringLiteral("[a-z0-9_-]{0,32}")), command_));
     nameRow->addWidget(command_, 1);
-    nameBox->setFixedWidth(150);
-    names->addWidget(labelled(rx::text("label.commandName"), nameBox, box));
+    grid->addField(rx::text("label.commandName"), nameBox);
 
     description_ = field(rx::kMaxDescription, rx::text("placeholder.description"), box);
-    names->addWidget(labelled(rx::text("label.shownInList"), description_, box), 1);
-    v->addLayout(names);
+    grid->addField(rx::text("label.shownInList"), description_);
 
     options_ = new rx::OptionsTable(box);
-    v->addWidget(labelled(rx::text("label.options"), options_, box));
+    grid->addField(rx::text("label.options"), options_, true);
+    v->addWidget(grid);
 
     connect(command_, &QLineEdit::textEdited, this, [this] {
         refreshFooter();
@@ -487,9 +546,8 @@ QWidget* ReflexEditor::buildAction(QWidget* parent) {
     auto* v = new QVBoxLayout(box);
     v->setContentsMargins(0, 0, 0, 0);
     v->setSpacing(8);
-    auto* h = new QHBoxLayout;
-    h->setSpacing(8);
-    v->addLayout(h);
+    auto* fields = new rx::FieldGrid(box);
+    v->addWidget(fields);
 
     // Its icon in the menu: one of the client's own, by name, so nothing uploaded reaches anyone's menu.
     icon_ = new QToolButton(box);
@@ -497,11 +555,11 @@ QWidget* ReflexEditor::buildAction(QWidget* parent) {
     icon_->setCheckable(true);
     icon_->setCursor(Qt::PointingHandCursor);
     icon_->setIconSize(QSize(16, 16));
-    icon_->setFixedSize(44, 32);
-    h->addWidget(labelled(rx::text("label.icon"), icon_, box));
+    icon_->setFixedHeight(28);
+    fields->addField(rx::text("label.icon"), icon_);
 
     label_ = field(rx::kMaxLabel, rx::text("placeholder.actionLabel"), box);
-    h->addWidget(labelled(rx::text("label.shownInMenu"), label_, box), 1);
+    fields->addField(rx::text("label.shownInMenu"), label_);
 
     // On messages or on members, as two halves of one switch.
     auto* on = new QFrame(box);
@@ -529,8 +587,7 @@ QWidget* ReflexEditor::buildAction(QWidget* parent) {
         const QSignalBlocker hold(onMessages_);
         onMessages_->setChecked(true);
     }
-    on->setFixedWidth(190);
-    h->addWidget(labelled(rx::text("label.on"), on, box));
+    fields->addField(rx::text("label.on"), on);
 
     // The icons to pick from, eight to a row, under the line while the button is down.
     icons_ = new QFrame(box);
@@ -592,67 +649,58 @@ QWidget* ReflexEditor::buildUse(QWidget* parent) {
         if (id == kEveryoneRoleId) return QStringLiteral("@everyone");
         return ctx_.names.role ? ctx_.names.role(id) : QString();
     };
-    roles_ = new rx::IdPills([this] { return rx::whoRoles(ctx_); }, roleName, rx::text("tooltip.addRole"), box);
-    roles_->pickRolesFrom([this] { return ctx_.session ? ctx_.session->roles() : QVector<RoleDef>(); });
+    auto* grid = new rx::FieldGrid(box);
+    roles_ = new rx::RoleSelect([this] { return rx::whoRoles(ctx_); }, roleName, box);
+    roles_->setEmptyText(rx::text("look.anyone"));
+    grid->addField(rx::text("label.whoCanUse"), roles_, true);
 
-    auto* who = new QWidget(box);
-    who->setObjectName(QStringLiteral("reflexSentence"));
-    auto* whoRow = new QVBoxLayout(who);
-    whoRow->setContentsMargins(0, 0, 0, 0);
-    whoRow->setSpacing(4);
-    whoRow->addWidget(roles_);
-    rolesHint_ = new QLabel(who);
-    rolesHint_->setObjectName(QStringLiteral("reflexHint"));
-    rolesHint_->setTextFormat(Qt::PlainText);
-    rolesHint_->setWordWrap(true);
-    whoRow->addWidget(rolesHint_);
-    v->addWidget(labelled(rx::text("label.whoCanUse"), who, box));
-
-    auto* row = new QHBoxLayout;
-    row->setSpacing(12);
-    where_ = new rx::IdPills([this] { return ctx_.chatChannels; },
-                             [this](quint64 id) { return ctx_.names.channel ? ctx_.names.channel(id) : QString(); },
-                             rx::text("tooltip.addChannel"), box);
+    where_ = new rx::RoleSelect([this] { return ctx_.chatChannels; },
+                                [this](quint64 id) { return ctx_.names.channel ? ctx_.names.channel(id) : QString(); }, box);
+    where_->setNothingToPickText(rx::text("label.noChannels"));
     where_->setEmptyText(rx::text("label.everyChannel"));
-    whereRow_ = labelled(rx::text("label.where"), where_, box);
-    row->addWidget(whereRow_, 1);
+    whereRow_ = grid->addField(rx::text("label.where"), where_);
 
     useCooldown_ = rx::picker(box);
     for (int seconds : kUseCooldowns) useCooldown_->addItem(seconds == 0 ? rx::text("cooldown.none") : rx::lengthText(seconds), seconds);
-    row->addWidget(labelled(rx::text("label.cooldownPerPerson"), useCooldown_, box), 0, Qt::AlignTop);
-    v->addLayout(row);
+    grid->addField(rx::text("label.cooldownPerPerson"), useCooldown_);
+    v->addWidget(grid);
 
-    connect(roles_, &rx::IdPills::changed, this, [this] {
+    // What others see, said under the fields.
+    rolesHint_ = new QLabel(box);
+    rolesHint_->setObjectName(QStringLiteral("reflexHint"));
+    rolesHint_->setTextFormat(Qt::PlainText);
+    rolesHint_->setWordWrap(true);
+    v->addWidget(rolesHint_);
+
+    connect(roles_, &rx::RoleSelect::changed, this, [this] {
         refreshFooter();
         edited();
     });
-    connect(where_, &rx::IdPills::changed, this, &ReflexEditor::edited);
+    connect(where_, &rx::RoleSelect::changed, this, &ReflexEditor::edited);
     connect(useCooldown_, qOverload<int>(&QComboBox::currentIndexChanged), this, &ReflexEditor::edited);
     return box;
 }
 
 QWidget* ReflexEditor::buildSchedule(QWidget* parent) {
-    // "Every weekday at 09:30, on Mon Wed Fri, in Europe/Berlin": when, in the time zone it keeps.
-    auto* box = rx::sentence(parent);
-    auto* flow = box->layout();
+    // When, in the time zone it keeps: how often, on which day, at what time.
+    auto* box = new rx::FieldGrid(parent);
     every_ = rx::picker(box);
     every_->addItem(rx::text("every.day"), QStringLiteral("day"));
     every_->addItem(rx::text("every.weekdays"), QStringLiteral("weekdays"));
     every_->addItem(rx::text("every.month"), QStringLiteral("month"));
     every_->addItem(rx::text("every.once"), QStringLiteral("once"));
-    flow->addWidget(every_);
+    box->addField(rx::text("field.every"), every_);
 
     date_ = new QDateEdit(QDate::currentDate().addDays(1), box);
     date_->setObjectName(QStringLiteral("reflexDate"));
     date_->setCalendarPopup(true);
     date_->setMinimumDate(QDate::currentDate());
-    flow->addWidget(date_);
+    box->addField(rx::text("field.date"), date_);
 
     monthDay_ = new QSpinBox(box);
     monthDay_->setObjectName(QStringLiteral("reflexSpin"));
     monthDay_->setRange(1, 31);
-    monthDay_->setPrefix(rx::text("label.onDay"));
-    flow->addWidget(monthDay_);
+    box->addField(rx::text("field.dayOfMonth"), monthDay_);
 
     weekdays_ = new QWidget(box);
     weekdays_->setObjectName(QStringLiteral("reflexSentence"));
@@ -669,27 +717,25 @@ QWidget* ReflexEditor::buildSchedule(QWidget* parent) {
         dayButtons_.append(b);
         connect(b, &QPushButton::toggled, this, &ReflexEditor::edited);
     }
-    flow->addWidget(weekdays_);
+    box->addField(rx::text("field.days"), weekdays_, true);
 
-    flow->addWidget(rx::word(rx::text("label.at"), box));
     time_ = new QTimeEdit(QTime(9, 0), box);
     time_->setObjectName(QStringLiteral("reflexTime"));
     time_->setDisplayFormat(QStringLiteral("HH:mm"));
-    flow->addWidget(time_);
+    box->addField(rx::text("label.at"), time_);
 
-    flow->addWidget(rx::word(rx::text("label.inZone"), box));
     zone_ = rx::picker(box);
     QList<QByteArray> zones = QTimeZone::availableTimeZoneIds();
     std::sort(zones.begin(), zones.end());
     for (const QByteArray& z : zones) zone_->addItem(QString::fromUtf8(z), QString::fromUtf8(z));
     zone_->setMaxVisibleItems(16);
-    flow->addWidget(zone_);
+    box->addField(rx::text("label.inZone"), zone_);
 
     const auto shown = [this] {
         const QString every = every_->currentData().toString();
-        date_->setVisible(every == QLatin1String("once"));
-        monthDay_->setVisible(every == QLatin1String("month"));
-        weekdays_->setVisible(every == QLatin1String("weekdays"));
+        rx::FieldGrid::setFieldVisible(date_, every == QLatin1String("once"));
+        rx::FieldGrid::setFieldVisible(monthDay_, every == QLatin1String("month"));
+        rx::FieldGrid::setFieldVisible(weekdays_, every == QLatin1String("weekdays"));
     };
     shown();
     connect(every_, qOverload<int>(&QComboBox::currentIndexChanged), this, [this, shown] {
@@ -711,36 +757,27 @@ QWidget* ReflexEditor::buildListen(QWidget* parent) {
     v->setSpacing(8);
 
     // Where it listens: chosen channels, or every one.
-    listenIn_ = new rx::IdPills([this] { return ctx_.chatChannels; },
-                                [this](quint64 id) { return ctx_.names.channel ? ctx_.names.channel(id) : QString(); },
-                                rx::text("tooltip.addChannel"), box);
+    auto* grid = new rx::FieldGrid(box);
+    listenIn_ = new rx::RoleSelect([this] { return ctx_.chatChannels; },
+                                   [this](quint64 id) { return ctx_.names.channel ? ctx_.names.channel(id) : QString(); }, box);
+    listenIn_->setNothingToPickText(rx::text("label.noChannels"));
     listenIn_->setEmptyText(rx::text("label.everyChannel"));
-    v->addWidget(labelled(rx::text("label.where"), listenIn_, box));
+    grid->addField(rx::text("label.where"), listenIn_, true);
 
     // A message's words, plain: anywhere, or as words of their own. Never patterns.
-    wordsRow_ = new QWidget(box);
-    wordsRow_->setObjectName(QStringLiteral("reflexSentence"));
-    auto* words = new QHBoxLayout(wordsRow_);
-    words->setContentsMargins(0, 0, 0, 0);
-    words->setSpacing(8);
-    words_ = field(rx::kMaxWords * 102, rx::text("placeholder.words"), wordsRow_);
+    words_ = field(rx::kMaxWords * 102, rx::text("placeholder.words"), box);
     words_->setToolTip(rx::text("tooltip.words"));
-    words->addWidget(words_, 1);
-    match_ = rx::picker(wordsRow_);
+    wordsRow_ = grid->addField(rx::text("label.words"), words_);
+    match_ = rx::picker(box);
     match_->addItem(rx::text("match.contains"), QStringLiteral("contains"));
     match_->addItem(rx::text("match.word"), QStringLiteral("word"));
-    words->addWidget(match_);
-    v->addWidget(labelled(rx::text("label.words"), wordsRow_, box));
+    matchRow_ = grid->addField(rx::text("field.matches"), match_);
 
-    emojiRow_ = new QWidget(box);
-    emojiRow_->setObjectName(QStringLiteral("reflexSentence"));
-    auto* emoji = new QHBoxLayout(emojiRow_);
-    emoji->setContentsMargins(0, 0, 0, 0);
-    emoji_ = field(25 * 66, rx::text("placeholder.emoji"), emojiRow_);
-    emoji->addWidget(emoji_, 1);
-    v->addWidget(labelled(rx::text("label.emoji"), emojiRow_, box));
+    emoji_ = field(25 * 66, rx::text("placeholder.emoji"), box);
+    emojiRow_ = grid->addField(rx::text("label.emoji"), emoji_, true);
+    v->addWidget(grid);
 
-    connect(listenIn_, &rx::IdPills::changed, this, &ReflexEditor::edited);
+    connect(listenIn_, &rx::RoleSelect::changed, this, &ReflexEditor::edited);
     connect(words_, &QLineEdit::textEdited, this, &ReflexEditor::edited);
     connect(match_, qOverload<int>(&QComboBox::currentIndexChanged), this, &ReflexEditor::edited);
     connect(emoji_, &QLineEdit::textEdited, this, &ReflexEditor::edited);
@@ -748,37 +785,31 @@ QWidget* ReflexEditor::buildListen(QWidget* parent) {
 }
 
 QWidget* ReflexEditor::buildProtect(QWidget* parent) {
-    // One sentence, its words as the trigger has them: "5 messages within 10 seconds, in one channel".
-    QWidget* box = rx::sentence(parent);
-    protectBefore_ = rx::word(QString(), box);
-    box->layout()->addWidget(protectBefore_);
+    // What it counts, over how long, and where: the names above the boxes follow the trigger.
+    auto* box = new rx::FieldGrid(parent);
     protectCount_ = new QSpinBox(box);
     protectCount_->setObjectName(QStringLiteral("reflexSpin"));
     protectCount_->setRange(3, 100);
     protectCount_->setValue(5);
     protectCount_->setAccessibleName(rx::text("label.howMany"));
-    box->layout()->addWidget(protectCount_);
+    box->addField(rx::text("label.howMany"), protectCount_);
 
-    protectMiddle_ = rx::word(QString(), box);
-    box->layout()->addWidget(protectMiddle_);
     protectSeconds_ = new QSpinBox(box);
     protectSeconds_->setObjectName(QStringLiteral("reflexSpin"));
     protectSeconds_->setRange(2, 300);
     protectSeconds_->setValue(10);
     protectSeconds_->setAccessibleName(rx::text("unit.seconds"));
-    box->layout()->addWidget(protectSeconds_);
-    protectAfter_ = rx::word(rx::text("unit.seconds"), box);
-    box->layout()->addWidget(protectAfter_);
+    box->addField(rx::text("protect.fieldWithin"), protectSeconds_);
 
     protectScope_ = rx::picker(box);
     protectScope_->addItem(rx::text("scope.oneChannel"), QStringLiteral("channel"));
     protectScope_->addItem(rx::text("scope.allChannels"), QStringLiteral("all"));
-    box->layout()->addWidget(protectScope_);
+    box->addField(rx::text("protect.fieldScope"), protectScope_);
 
     protectAge_ = rx::picker(box);
     for (int seconds : { 3600, 86400, 3 * 86400, 7 * 86400, 30 * 86400 }) protectAge_->addItem(rx::lengthText(seconds), seconds);
     choose(protectAge_, 86400);
-    box->layout()->addWidget(protectAge_);
+    box->addField(rx::text("protect.fieldAge"), protectAge_);
 
     connect(protectCount_, qOverload<int>(&QSpinBox::valueChanged), this, &ReflexEditor::edited);
     connect(protectSeconds_, qOverload<int>(&QSpinBox::valueChanged), this, &ReflexEditor::edited);
@@ -794,31 +825,30 @@ QWidget* ReflexEditor::buildSoon(QWidget* parent) {
     v->setContentsMargins(0, 0, 0, 0);
     v->setSpacing(8);
 
-    QWidget* line = rx::sentence(box);
-    soonLead_ = rx::picker(line);
+    auto* grid = new rx::FieldGrid(box);
+    soonLead_ = rx::picker(box);
     for (int minutes : { 5, 15, 30, 60, 120, 360, 1440 }) soonLead_->addItem(rx::lengthText(minutes * 60), minutes);
     choose(soonLead_, 60);
-    line->layout()->addWidget(soonLead_);
-    line->layout()->addWidget(rx::word(rx::text("label.beforeItStarts"), line));
-    v->addWidget(line);
+    grid->addField(rx::text("label.beforeItStarts"), soonLead_);
 
-    soonIn_ = new rx::IdPills([this] { return ctx_.calendars; },
-                              [this](quint64 id) { return ctx_.names.channel ? ctx_.names.channel(id) : QString(); },
-                              rx::text("tooltip.addChannel"), box);
+    soonIn_ = new rx::RoleSelect([this] { return ctx_.calendars; },
+                                 [this](quint64 id) { return ctx_.names.channel ? ctx_.names.channel(id) : QString(); }, box);
+    soonIn_->setNothingToPickText(rx::text("label.noChannels"));
     soonIn_->setEmptyText(rx::text("label.everyCalendar"));
-    v->addWidget(labelled(rx::text("label.inCalendars"), soonIn_, box));
+    grid->addField(rx::text("label.inCalendars"), soonIn_);
 
     // Which events of those calendars: every one, or the ones picked from a list.
     soonEvents_ = new rx::IdPills([] { return QVector<QPair<QString, quint64>>(); }, [this](quint64 id) { return eventName(id); },
                                   rx::text("tooltip.addEvent"), box);
     soonEvents_->setEmptyText(rx::text("label.everyEvent"));
     soonEvents_->setCustomPicker([this](const QRect& anchor, const QVector<quint64>& already) { openEventPicker(anchor, already); });
-    v->addWidget(labelled(rx::text("label.whichEvents"), soonEvents_, box));
+    grid->addField(rx::text("label.whichEvents"), soonEvents_, true);
+    v->addWidget(grid);
     eventPicker_ = new rx::EventPicker(this);
     connect(eventPicker_, &rx::EventPicker::picked, soonEvents_, &rx::IdPills::addId);
 
     connect(soonLead_, qOverload<int>(&QComboBox::currentIndexChanged), this, &ReflexEditor::edited);
-    connect(soonIn_, &rx::IdPills::changed, this, &ReflexEditor::edited);
+    connect(soonIn_, &rx::RoleSelect::changed, this, &ReflexEditor::edited);
     connect(soonEvents_, &rx::IdPills::changed, this, &ReflexEditor::edited);
     return box;
 }
@@ -855,20 +885,26 @@ QWidget* ReflexEditor::buildOnlyIf() {
 }
 
 void ReflexEditor::addCondition(const QJsonObject& condition) {
-    auto* row = new QWidget(this);
-    row->setObjectName(QStringLiteral("reflexSentence"));
-    auto* h = new QHBoxLayout(row);
-    h->setContentsMargins(0, 0, 0, 0);
-    h->setSpacing(4);
-    auto* sentence = new rx::ConditionRow(&ctx_, condition, row);
-    h->addWidget(sentence, 1);
-
+    // A sub-card: its title and remove button, then its fields.
+    auto* row = new QFrame(this);
+    row->setObjectName(QStringLiteral("reflexSub"));
+    auto* v = new QVBoxLayout(row);
+    v->setContentsMargins(10, 6, 6, 8);
+    v->setSpacing(6);
+    auto* head = new QHBoxLayout;
+    head->setSpacing(8);
+    auto* title = new QLabel(rx::text("condition.title"), row);
+    title->setObjectName(QStringLiteral("reflexStepTitle"));
+    head->addWidget(title, 1);
     auto* remove = new QToolButton(row);
     remove->setObjectName(QStringLiteral("reflexStepMenu"));
     remove->setIcon(QIcon(rx::glyph(rx::Glyph::Close, 14, muted(), devicePixelRatioF())));
     remove->setToolTip(rx::text("tooltip.removeCondition"));
     remove->setAccessibleName(rx::text("tooltip.removeCondition"));
-    h->addWidget(remove, 0, Qt::AlignTop);
+    head->addWidget(remove, 0, Qt::AlignTop);
+    v->addLayout(head);
+    auto* sentence = new rx::ConditionRow(&ctx_, condition, row);
+    v->addWidget(sentence);
     connect(remove, &QToolButton::clicked, this, [this, row] {
         conditions_.erase(std::remove_if(conditions_.begin(), conditions_.end(), [row](const auto& c) { return c.first == row; }),
                           conditions_.end());
@@ -1155,10 +1191,13 @@ void ReflexEditor::refreshLists() {
 }
 
 void ReflexEditor::setOtherChannels(const QVector<QPair<QString, quint64>>& calendars, const QVector<QPair<QString, quint64>>& lists,
-                                    const QVector<QPair<QString, quint64>>& forums) {
+                                    const QVector<QPair<QString, quint64>>& forums, const QVector<QPair<QString, quint64>>& rolesPages,
+                                    const QVector<QPair<QString, quint64>>& announcements) {
     ctx_.calendars = calendars;
     ctx_.lists = lists;
     ctx_.forums = forums;
+    ctx_.rolesPages = rolesPages;
+    ctx_.announcements = announcements;
 }
 
 void ReflexEditor::openReflex(const QString& id, const QJsonObject& definition, const QJsonObject& summary) {
@@ -1278,6 +1317,11 @@ void ReflexEditor::load(const QJsonObject& definition, bool enabled, const QStri
     const bool listening = kind == QLatin1String("message") || kind == QLatin1String("reaction") || rx::countsMessages(kind);
     listenIn_->setIds(listening ? where : QVector<quint64>());
     soonIn_->setIds(kind == QLatin1String("event_soon") ? where : QVector<quint64>());
+    pickIn_->setIds(rx::isPick(kind) ? where : QVector<quint64>());
+    itemIn_->setIds(rx::isListItem(kind) ? where : QVector<quint64>());
+    postIn_->setIds(kind == QLatin1String("post_published") ? where : QVector<quint64>());
+    wantedColumn_ = kind == QLatin1String("list_item_moved") ? trigger.value("column").toString() : QString();
+    refreshItemColumns();
 
     // The events it names are looked up by id, for their names; those already known are not asked after again.
     QVector<quint64> picked;
@@ -1326,6 +1370,32 @@ QString ReflexEditor::triggerKind() const {
     return onMembers_->isChecked() ? QStringLiteral("member_action") : QStringLiteral("message_action");
 }
 
+void ReflexEditor::refreshItemColumns() {
+    // The saved column shown by its id until the list's columns, and their names, are here.
+    const QVector<quint64> lists = itemIn_->ids();
+    const quint64 list = lists.size() == 1 ? lists.first() : 0;
+    {
+        const QSignalBlocker hold(itemColumn_);
+        while (itemColumn_->count() > 1) itemColumn_->removeItem(1);
+        if (!wantedColumn_.isEmpty()) itemColumn_->addItem(wantedColumn_, wantedColumn_);
+        itemColumn_->setCurrentIndex(itemColumn_->count() - 1);
+    }
+    if (list == 0 || !ctx_.reflexes) return;
+
+    ctx_.reflexes->listColumns(list, [self = QPointer<ReflexEditor>(this), list](const QVector<QPair<QString, QString>>& columns) {
+        if (!self || self->itemIn_->ids() != QVector<quint64>{ list }) return;
+        const QSignalBlocker hold(self->itemColumn_);
+        while (self->itemColumn_->count() > 1) self->itemColumn_->removeItem(1);
+        for (const auto& [id, name] : columns) self->itemColumn_->addItem(name, id);
+
+        // A column this list does not have is not kept: the box shows "Any column", and so does what is saved.
+        // No columns at all means they are not known (the answer failed), so the saved one stays.
+        const int found = self->itemColumn_->findData(self->wantedColumn_);
+        if (found < 0 && !columns.isEmpty()) self->wantedColumn_.clear();
+        self->itemColumn_->setCurrentIndex(std::max(0, found));
+    });
+}
+
 void ReflexEditor::refreshWhen() {
     const QString kind = triggerKind();
     const bool used = rx::isUsed(kind);
@@ -1334,9 +1404,16 @@ void ReflexEditor::refreshWhen() {
     const bool schedule = kind == QLatin1String("schedule");
     const bool soon = kind == QLatin1String("event_soon");
     const bool listens = kind == QLatin1String("message") || kind == QLatin1String("reaction") || rx::countsMessages(kind);
-    triggerRole_->setVisible(kind == QLatin1String("role_given") || kind == QLatin1String("role_taken"));
-    cooldown_->setVisible(!used && !schedule && !soon);
-    cooldownLength_->setVisible(!used && !schedule && !soon && cooldown_->currentData().toString() != QLatin1String("none"));
+    rx::FieldGrid::setFieldVisible(triggerRole_, kind == QLatin1String("role_given") || kind == QLatin1String("role_taken") || rx::isPick(kind));
+    rx::FieldGrid::setFieldVisible(pickIn_, rx::isPick(kind));
+    rx::FieldGrid::setFieldVisible(itemIn_, rx::isListItem(kind));
+    rx::FieldGrid::setFieldVisible(postIn_, kind == QLatin1String("post_published"));
+    rx::FieldGrid::setFieldVisible(itemColumn_, kind == QLatin1String("list_item_moved") && itemIn_->ids().size() == 1);
+    ctx_.triggerList = rx::isListItem(kind) && itemIn_->ids().size() == 1 ? itemIn_->ids().first() : 0;
+    // A pick may listen for any role; a role given or taken names one.
+    triggerRole_->setItemText(0, rx::isPick(kind) ? rx::text("label.anyRole") : rx::text("placeholder.chooseRole"));
+    rx::FieldGrid::setFieldVisible(cooldown_, !used && !schedule && !soon);
+    rx::FieldGrid::setFieldVisible(cooldownLength_, !used && !schedule && !soon && cooldown_->currentData().toString() != QLatin1String("none"));
     scheduleBox_->setVisible(schedule);
     listenBox_->setVisible(listens);
     soonBox_->setVisible(soon);
@@ -1345,21 +1422,18 @@ void ReflexEditor::refreshWhen() {
     const bool flood = kind == QLatin1String("flood"), mentions = kind == QLatin1String("mentions");
     const bool links = kind == QLatin1String("new_links"), wave = kind == QLatin1String("join_wave");
     protectBox_->setVisible(flood || mentions || links || wave);
-    protectBefore_->setText(mentions ? rx::text("protect.moreThan") : links ? rx::text("protect.linkFrom") : QString());
-    protectBefore_->setVisible(mentions || links);
-    protectCount_->setVisible(!links);
+    rx::FieldGrid::setFieldLabel(protectCount_, flood ? rx::text("protect.fieldMessages") : mentions ? rx::text("protect.fieldMentions")
+                                                : wave ? rx::text("protect.fieldJoins") : rx::text("label.howMany"));
+    rx::FieldGrid::setFieldVisible(protectCount_, !links);
     protectCount_->setMaximum(wave ? 100 : 50);
-    protectMiddle_->setText(flood ? rx::text("protect.messagesWithin") : mentions ? rx::text("protect.mentionsInOne")
-                            : wave ? rx::text("protect.joinWithin") : QString());
-    protectMiddle_->setVisible(!links);
-    protectSeconds_->setVisible(flood || wave);
+    rx::FieldGrid::setFieldVisible(protectSeconds_, flood || wave);
     protectSeconds_->setRange(flood ? 2 : 5, flood ? 120 : 300);
-    protectAfter_->setVisible(flood || wave);
-    protectScope_->setVisible(flood);
-    protectAge_->setVisible(links);
+    rx::FieldGrid::setFieldVisible(protectScope_, flood);
+    rx::FieldGrid::setFieldVisible(protectAge_, links);
 
-    wordsRow_->parentWidget()->setVisible(kind == QLatin1String("message"));
-    emojiRow_->parentWidget()->setVisible(kind == QLatin1String("reaction"));
+    wordsRow_->setVisible(kind == QLatin1String("message"));
+    matchRow_->setVisible(kind == QLatin1String("message"));
+    emojiRow_->setVisible(kind == QLatin1String("reaction"));
     versionsButton_->setEnabled(!id_.isEmpty());
     commandBox_->setVisible(command);
     actionBox_->setVisible(used && !command);
@@ -1386,7 +1460,8 @@ void ReflexEditor::refreshWhen() {
 bool ReflexEditor::anyonePresses() const {
     // A button no role guards whose steps give or take roles, or moderate; a dropdown anyone may pick from.
     const QStringList powers{ QStringLiteral("give_role"), QStringLiteral("take_role"), QStringLiteral("timeout"), QStringLiteral("slow_mode"),
-                              QStringLiteral("lock"), QStringLiteral("pause_invites"), QStringLiteral("delete") };
+                              QStringLiteral("lock"), QStringLiteral("pause_invites"), QStringLiteral("delete"),
+                              QStringLiteral("create_channel"), QStringLiteral("delete_channel") };
     std::function<bool(const QJsonArray&)> powerful = [&](const QJsonArray& steps) {
         for (const QJsonValue& v : steps) {
             const QJsonObject s = v.toObject();
@@ -1439,6 +1514,18 @@ QPair<int, bool> ReflexEditor::stepsAsk() const {
     return { forms, presser };
 }
 
+bool ReflexEditor::stepsMake() const {
+    std::function<bool(const QJsonArray&)> walk = [&](const QJsonArray& steps) {
+        for (const QJsonValue& v : steps) {
+            const QJsonObject s = v.toObject();
+            if (s.value("kind").toString() == QLatin1String("create_channel") || walk(s.value("then").toArray()) || walk(s.value("else").toArray()))
+                return true;
+        }
+        return false;
+    };
+    return walk(steps_->steps());
+}
+
 void ReflexEditor::refreshValues() {
     QLayout* list = valuesHolder_->layout();
     while (QLayoutItem* item = list->takeAt(0)) {
@@ -1451,14 +1538,16 @@ void ReflexEditor::refreshValues() {
 
     const auto [forms, presser] = stepsAsk();
     valuesShown_ = qMakePair(forms, presser);
-    for (const auto& [heading, values] : rx::valueGroups(ctx_.trigger, ctx_.options, ctx_.saved, forms, presser)) {
+    valuesMade_ = stepsMake();
+    ctx_.madeChannel = valuesMade_;
+    for (const auto& [heading, values] : rx::valueGroups(ctx_.trigger, ctx_.options, ctx_.saved, forms, presser, valuesMade_)) {
         auto* label = new QLabel(heading, valuesHolder_);
         label->setObjectName(QStringLiteral("reflexValuesGroup"));
         list->addWidget(label);
 
         // The panel's chips a size below the message's, as the board has them.
         QFont small = font();
-        small.setPixelSize(synapsys::theme::DisplayPrefs::textPx(12));
+        small = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, small);
         for (const rx::ValueInfo& value : values) {
             const QPixmap chip = rx::valueChip(value.label, small, devicePixelRatioF());
             auto* button = new QPushButton(value.example, valuesHolder_);
@@ -1476,12 +1565,17 @@ void ReflexEditor::refreshValues() {
                     insertValue(key);
                     return;
                 }
-                QMenu menu(button);
+                // On the heap and shown without waiting: closing the editor under it must not delete a stack menu.
+                auto* menu = new QMenu(button);
+                menu->setAttribute(Qt::WA_DeleteOnClose);
                 for (const auto& [name, id] : ctx_.postChannels)
-                    menu.addAction(synapsys::ui::literalMnemonic(QLatin1Char('#') + name), this,
-                                   [this, id = id] { insertValue(QStringLiteral("channel:%1").arg(id)); });
-                if (menu.isEmpty()) return;
-                menu.exec(button->mapToGlobal(QPoint(0, button->height())));
+                    menu->addAction(synapsys::ui::literalMnemonic(QLatin1Char('#') + name), this,
+                                    [this, id = id] { insertValue(QStringLiteral("channel:%1").arg(id)); });
+                if (menu->isEmpty()) {
+                    delete menu;
+                    return;
+                }
+                menu->popup(button->mapToGlobal(QPoint(0, button->height())));
             });
         }
     }
@@ -1538,7 +1632,7 @@ void ReflexEditor::edited() {
         valuesCheck_->setSingleShot(true);
         valuesCheck_->setInterval(150);
         connect(valuesCheck_, &QTimer::timeout, this, [this] {
-            if (stepsAsk() != valuesShown_) refreshValues();
+            if (stepsAsk() != valuesShown_ || stepsMake() != valuesMade_) refreshValues();
         });
     }
     valuesCheck_->start();
@@ -1583,6 +1677,23 @@ QJsonObject ReflexEditor::definition() const {
         if (every == QLatin1String("once")) trigger["date"] = date_->date().toString(Qt::ISODate);
     } else {
         if (kind == QLatin1String("role_given") || kind == QLatin1String("role_taken")) trigger["role"] = triggerRole_->currentData().toString();
+        if (kind == QLatin1String("post_published")) {
+            QJsonArray in;
+            for (quint64 id : postIn_->ids()) in.append(QString::number(id));
+            if (!in.isEmpty()) trigger["channels"] = in;
+        }
+        if (rx::isListItem(kind)) {
+            QJsonArray in;
+            for (quint64 id : itemIn_->ids()) in.append(QString::number(id));
+            if (!in.isEmpty()) trigger["channels"] = in;
+            if (kind == QLatin1String("list_item_moved") && in.size() == 1 && !wantedColumn_.isEmpty()) trigger["column"] = wantedColumn_;
+        }
+        if (rx::isPick(kind)) {
+            if (!triggerRole_->currentData().toString().isEmpty()) trigger["role"] = triggerRole_->currentData().toString();
+            QJsonArray in;
+            for (quint64 id : pickIn_->ids()) in.append(QString::number(id));
+            if (!in.isEmpty()) trigger["channels"] = in;
+        }
 
         if (kind == QLatin1String("message") || kind == QLatin1String("reaction") || rx::countsMessages(kind)) {
             QJsonArray in;

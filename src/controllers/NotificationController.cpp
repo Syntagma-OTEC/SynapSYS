@@ -215,6 +215,16 @@ void NotificationController::onItemAssigned(const QString& channelId, const QStr
                                         : QCoreApplication::translate("NotificationController", "label.notificationAssignedBody"));
 }
 
+void NotificationController::onPostReminder(const QString& channelId, const QString& title, const QString& author) {
+    if (held() || silenced(channelId)) return;
+    ui::NotificationSound::shared().play(SoundKind::Reminder);
+    if (!Prefs::enabled()) return;
+    showOnDesktop(kChannelKey + channelId,
+                      QCoreApplication::translate("NotificationController", "label.notificationPostReminder").arg(author),
+                      Prefs::showText() ? QCoreApplication::translate("NotificationController", "label.notificationPostReminderBody").arg(title)
+                                        : QCoreApplication::translate("NotificationController", "label.notificationPostReminderHidden"));
+}
+
 void NotificationController::onEventStarting(const QString& channelId, const QString& title, const QString& when) {
     if (held() || silenced(channelId)) return;
     ui::NotificationSound::shared().play(SoundKind::Reminder);

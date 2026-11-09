@@ -213,6 +213,7 @@ void RulesController::showRules(const QJsonObject& r) {
     // Beside them: how many have agreed, and how they came to be. Nothing to say before there are any;
     // the members are there instead.
     panel_->clear();
+    panel_->setTitle(text("label.panelRulesTitle"));
     if (version == 0) {
         if (page_->sidePanel() == panel_) page_->setSidePanel(nullptr);
         return;
@@ -224,12 +225,15 @@ void RulesController::showRules(const QJsonObject& r) {
     const UsersTreeModel* roster = uiController_->getUsersTreeModel();
     for (int group = 0; group < roster->rowCount(); ++group) members += roster->rowCount(roster->index(group, 0));
 
-    QVBoxLayout* agreed = panel_->addSection(text("label.rulesAgreedHeading"));
+    // How many have agreed, and how the rules came to be: a tab each.
+    panel_->addTab(text("tab.rulesAgreed"));
+    QVBoxLayout* agreed = panel_->addSection(QString());
     agreed->addWidget(plainLabel(state.required > 0 ? text("label.rulesAgreedCount").arg(r["agreed"].toInt()).arg(members)
                                                     : text("label.rulesNoAgreement"),
                                  "sidePanelText", panel_));
 
-    QVBoxLayout* history = panel_->addSection(text("label.rulesHistoryHeading"));
+    panel_->addTab(text("tab.rulesChanges"));
+    QVBoxLayout* history = panel_->addSection(QString());
     const QJsonArray changes = r["history"].toArray();
     for (int i = static_cast<int>(changes.size()) - 1; i >= 0; --i) {
         const QJsonObject c = changes[i].toObject();

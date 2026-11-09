@@ -50,6 +50,10 @@ void VideoPlayerDialog::adopt(VideoPlayer* player) {
     player->setFocus();
 }
 
+VideoPlayer* VideoPlayerDialog::player() const {
+    return player_;
+}
+
 VideoPlayer* VideoPlayerDialog::takePlayer() {
     VideoPlayer* player = player_;
     player_ = nullptr;

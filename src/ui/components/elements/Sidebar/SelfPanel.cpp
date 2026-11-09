@@ -1,4 +1,5 @@
 #include "SelfPanel.h"
+#include "src/theme/Typography.h"
 #include "src/theme/DisplayPrefs.h"
 
 #include "src/model/User.h"
@@ -137,7 +138,7 @@ void SelfPanel::paintEvent(QPaintEvent* event) {
     const QFontMetrics nfm(nameFont);
 
     QFont statusFont = font();
-    statusFont.setPointSizeF(std::max(7.0, font().pointSizeF() * 0.85));
+    statusFont = synapsys::theme::textFont(synapsys::theme::Text::Meta, statusFont);
     const QFontMetrics sfm(statusFont);
 
     // With no status of their own, the line says what they show.

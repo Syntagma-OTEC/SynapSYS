@@ -748,6 +748,14 @@ void ChannelController::openMessage(const QString& channelId, const QString& mes
         for (int r = 0; r < category->rowCount(); ++r) {
             QStandardItem* item = category->child(r);
             if (item->data(PersistentIdRole).toString() != channelId) continue;
+
+            // A forum's messages are its posts, which open once the forum is: told before it is selected.
+            if (session_->channelType(channelId.toULongLong()) == model::ChannelType::Forum) {
+                emit forumPostRequested(messageId);
+                ui_->channelTree->setCurrentIndex(item->index());
+                return;
+            }
+
             // Looked for once the channel's newest page is in.
             jumpingToNew_ = false;
             pendingJumpId_ = messageId;

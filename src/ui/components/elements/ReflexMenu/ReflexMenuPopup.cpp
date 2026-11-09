@@ -1,4 +1,5 @@
 #include "ReflexMenuPopup.h"
+#include "src/theme/Typography.h"
 
 #include "src/ui/PopupArea.h"
 #include "src/theme/ThemeColors.h"
@@ -200,7 +201,7 @@ void ReflexMenuPopup::paintEvent(QPaintEvent*) {
     // Several at a time: Cancel, then Apply, on the right under the rows.
     if (several_) {
         QFont small = font();
-        small.setPointSizeF(std::max(8.0, small.pointSizeF() - 1));
+        small = synapsys::theme::textFont(synapsys::theme::Text::Meta, small);
         const QRect cancel = cancelRect(), apply = applyRect();
         const bool overCancel = cancel.contains(pointer_), overApply = apply.contains(pointer_);
         p.setPen(QPen(colour(overCancel ? "border-hover" : "border"), 1));

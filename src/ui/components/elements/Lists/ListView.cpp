@@ -1,7 +1,10 @@
 #include "ListView.h"
+#include "src/ui/Avatars.h"
+#include "src/theme/Typography.h"
 
 #include "src/theme/ThemeColors.h"
 #include "src/theme/WallpaperSurface.h"
+#include "src/ui/Icons.h"
 #include "src/ui/PlainText.h"
 #include "src/utils/AvatarCache.h"
 
@@ -55,13 +58,6 @@ namespace {
         painter->restore();
     }
 
-    QFont scaled(const QFont& base, qreal factor) {
-        QFont f = base;
-        if (base.pixelSize() > 0) f.setPixelSize(std::max(1, int(std::lround(base.pixelSize() * factor))));
-        else f.setPointSizeF(std::max<qreal>(1, base.pointSizeF() * factor));
-        return f;
-    }
-
     /** @brief Draws the cards of one column, each as the board has them. */
     class CardDelegate : public QStyledItemDelegate {
     public:
@@ -109,7 +105,7 @@ namespace {
             painter->drawText(QRect(inner.left(), inner.top(), inner.width(), titleBox.height()), Qt::TextWordWrap, c.title);
 
             // Under it: its label, its votes, when it is due or how far its checklist is, who has it.
-            const QFont small = scaled(option.font, 0.86);
+            const QFont small = synapsys::theme::textFont(synapsys::theme::Text::Meta, option.font);
             const QFontMetrics sm(small);
             painter->setFont(small);
             const int rowTop = inner.top() + titleBox.height() + 8;
@@ -146,39 +142,45 @@ namespace {
             if (!c.assignee.isEmpty()) {
                 const QRect dot(right - kAvatar + 1, rowTop, kAvatar, kAvatar);
 
-                // Their picture, still: an animated one shows its first frame and never plays here.
-                const QString source = pictures_->value(c.assignee);
-                const QPixmap picture = source.isEmpty() ? QPixmap() : AvatarCache::instance().get(c.assignee, source, kAvatar, true);
-                if (!picture.isNull()) {
-                    painter->drawPixmap(dot, picture);
-                } else {
-                    painter->setPen(Qt::NoPen);
-                    painter->setBrush(c.assigneeColour);
-                    painter->drawEllipse(QRectF(dot));
-                    QFont initial = scaled(option.font, 0.78);
-                    initial.setWeight(QFont::DemiBold);
-                    painter->setFont(initial);
-                    painter->setPen(Qt::white);
-                    painter->drawText(dot, Qt::AlignCenter, c.assignee.left(1).toUpper());
-                    painter->setFont(small);
-                }
+                // Their picture, still, or the one made for them: an animated one shows its first frame and never plays here.
+                const QString username = c.assigneeUsername.isEmpty() ? c.assignee : c.assigneeUsername;
+                painter->drawPixmap(dot, synapsys::ui::avatar::of(username, pictures_->value(c.assignee), kAvatar, true, c.assignee));
                 right = dot.left() - 8;
             }
 
-            QStringList meta;
-            if (c.checksTotal > 0) meta << QStringLiteral("%1/%2").arg(c.checksDone).arg(c.checksTotal);
-            if (!c.due.isEmpty()) meta << c.due;
+            // Only in the room the votes leave it: all of it, else the due date, else the subtasks, shorter and
+            // shorter, else none. A repeating item's due date has the repeat mark before it where there is room.
+            const QString subtasks = c.checksTotal > 0 ? text("label.listSubtasksOf").arg(c.checksDone).arg(c.checksTotal) : QString();
+            const QString subtasksShort = c.checksTotal > 0 ? QStringLiteral("%1/%2").arg(c.checksDone).arg(c.checksTotal) : QString();
+            struct Try { QString words; bool marked; };
+            QVector<Try> tries;
+            const bool repeats = c.repeats && !c.due.isEmpty();
+            if (!subtasks.isEmpty() && !c.due.isEmpty()) tries.append({ subtasks + QStringLiteral(" · ") + c.due, repeats });
+            if (!subtasksShort.isEmpty() && !c.due.isEmpty()) tries.append({ subtasksShort + QStringLiteral(" · ") + c.due, repeats });
+            if (!c.due.isEmpty()) tries.append({ c.due, repeats });
+            if (repeats) tries.append({ c.due, false });
+            if (!subtasks.isEmpty()) tries.append({ subtasks, false });
+            if (!subtasksShort.isEmpty()) tries.append({ subtasksShort, false });
 
-            // Only in the room the votes leave it: all of it, else the due date, else the checklist, else none.
             const int room = right - votesEnd;
-            QStringList tries;
-            if (!meta.isEmpty()) tries << meta.join(QStringLiteral(" · "));
-            if (meta.size() > 1) tries << meta.last() << meta.first();
-
-            for (const QString& m : std::as_const(tries)) {
-                if (sm.horizontalAdvance(m) > room) continue;
+            const int mark = sm.height() - 2;
+            for (const Try& t : std::as_const(tries)) {
+                const int width = sm.horizontalAdvance(t.words) + (t.marked ? mark + 8 : 0);
+                if (width > room) continue;
                 painter->setPen(muted);
-                painter->drawText(QRect(right - room, rowTop, room + 1, kAvatar), Qt::AlignRight | Qt::AlignVCenter, m);
+                if (!t.marked) {
+                    painter->drawText(QRect(right - room, rowTop, room + 1, kAvatar), Qt::AlignRight | Qt::AlignVCenter, t.words);
+                    break;
+                }
+
+                // The due date at the right, the mark before it, and whatever comes first before the mark.
+                const int dueLeft = right - sm.horizontalAdvance(c.due);
+                painter->drawText(QRect(dueLeft, rowTop, right - dueLeft + 1, kAvatar), Qt::AlignRight | Qt::AlignVCenter, c.due);
+                const QRect at(dueLeft - mark - 4, rowTop + (kAvatar - mark) / 2, mark, mark);
+                painter->drawPixmap(at, synapsys::ui::iconPixmap(u"repeat", mark, muted, painter->device()->devicePixelRatioF()));
+                const QString before = t.words.chopped(c.due.size());
+                if (!before.isEmpty())
+                    painter->drawText(QRect(right - room, rowTop, at.left() - 4 - (right - room), kAvatar), Qt::AlignRight | Qt::AlignVCenter, before);
                 break;
             }
 
@@ -417,10 +419,60 @@ void ListView::setItems(const QVector<Column>& columns, const QVector<Card>& car
     cards_.clear();
     for (const Card& c : cards) cards_.insert(c.id, c);
 
-    rebuildBoard();
-    rebuildTable();
-    rebuildChecklist();
+    boardStale_ = tableStale_ = checklistStale_ = true;
     setMode(mode_);
+}
+
+bool ListView::updateCard(const Card& card) {
+    const auto it = cards_.find(card.id);
+    if (it == cards_.end() || it->column != card.column || it->position != card.position) return false;
+
+    // The board's delegate reads the card from here: it is drawn again, and laid out again for a title that wraps differently.
+    const bool retitled = it->title != card.title;
+    *it = card;
+    if (!boardStale_) {
+        for (ListColumnWidget* column : std::as_const(columnWidgets_)) {
+            if (retitled) column->cards()->doItemsLayout();
+            column->cards()->viewport()->update();
+        }
+    }
+
+    if (!tableStale_) {
+        QString columnName;
+        for (const Column& c : std::as_const(columns_)) if (c.id == card.column) columnName = c.name;
+
+        // Not sorted while its cells change, or the row would move under them.
+        const bool sorting = table_->isSortingEnabled();
+        table_->setSortingEnabled(false);
+        for (int row = 0; row < table_->rowCount(); ++row) {
+            QTableWidgetItem* title = table_->item(row, 0);
+            if (!title || title->data(kIdRole).toString() != card.id) continue;
+
+            title->setText(card.title);
+            title->setToolTip(synapsys::ui::plainToolTip(card.title));
+            table_->item(row, 1)->setText(columnName);
+            table_->item(row, 2)->setText(card.label);
+            table_->item(row, 3)->setText(card.assignee);
+            table_->item(row, 4)->setText(card.due);
+            table_->item(row, 4)->setData(Qt::UserRole, card.dueSort);
+            table_->item(row, 5)->setData(Qt::DisplayRole, card.votes);
+            table_->item(row, 6)->setText(card.checksTotal > 0 ? QStringLiteral("%1/%2").arg(card.checksDone).arg(card.checksTotal) : QString());
+            break;
+        }
+        table_->setSortingEnabled(sorting);
+    }
+
+    if (!checklistStale_) {
+        const QSignalBlocker hold(checklist_);
+        for (int row = 0; row < checklist_->count(); ++row) {
+            QListWidgetItem* item = checklist_->item(row);
+            if (item->data(kIdRole).toString() == card.id) {
+                item->setText(card.title);
+                break;
+            }
+        }
+    }
+    return true;
 }
 
 void ListView::setOpenItem(const QString& itemId) {
@@ -435,8 +487,22 @@ void ListView::setPictures(const QHash<QString, QString>& pictures) {
     for (ListColumnWidget* column : std::as_const(columnWidgets_)) column->cards()->viewport()->update();
 }
 
+void ListView::build(Mode mode) {
+    if (mode == Mode::Board && boardStale_) {
+        rebuildBoard();
+        boardStale_ = false;
+    } else if (mode == Mode::Table && tableStale_) {
+        rebuildTable();
+        tableStale_ = false;
+    } else if (mode == Mode::Checklist && checklistStale_) {
+        rebuildChecklist();
+        checklistStale_ = false;
+    }
+}
+
 void ListView::setMode(Mode mode) {
     mode_ = mode;
+    build(mode);
     switch (mode) {
         case Mode::Board:     pages_->setCurrentWidget(boardScroll_); break;
         case Mode::Table:     pages_->setCurrentWidget(table_); break;
@@ -452,7 +518,8 @@ void ListView::setCanWrite(bool canWrite) {
         column->cards()->setDragDropMode(canWrite ? QAbstractItemView::DragDrop : QAbstractItemView::NoDragDrop);
     }
 
-    rebuildChecklist();
+    checklistStale_ = true;
+    build(mode_);
 }
 
 void ListView::showMessage(const QString& words) {

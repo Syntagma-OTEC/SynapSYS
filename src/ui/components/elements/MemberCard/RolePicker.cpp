@@ -1,4 +1,5 @@
 #include "RolePicker.h"
+#include "src/theme/Typography.h"
 #include "src/theme/DisplayPrefs.h"
 
 #include "src/ui/PopupArea.h"
@@ -58,7 +59,7 @@ public:
 
         if (row.roleId == 0) {
             QFont small = option.font;
-            small.setPixelSize(synapsys::theme::DisplayPrefs::textPx(11));
+            small = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, small);
             small.setWeight(QFont::DemiBold);
             small.setLetterSpacing(QFont::PercentageSpacing, 106);
             const QFontMetrics fm(small);

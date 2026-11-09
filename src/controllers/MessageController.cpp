@@ -10,6 +10,8 @@
 #include "src/utils/UsernamePolicy.h"
 #include "src/ui/components/models/UiMessageModel.h"
 #include "src/ui/components/views/UiMessageView.h"
+#include "src/model/Forum.h"
+#include "src/model/Post.h"
 #include "src/model/ThreadFromServer.h"
 #include <QJsonArray>
 #include <QRegularExpression>
@@ -222,6 +224,32 @@ Message MessageController::decryptForDisplay(const Message& msg) const {
             if (!decided.isEmpty()) card["decided"] = decided;
             displayMsg.setCard(card);
         }
+
+        // A copy made when a thread became a forum post: where the post came from, and what stayed behind.
+        const QJsonObject moved = displayMsg.moved();
+        if (opened && !moved.isEmpty()) {
+            QStringList notes;
+            if (const quint64 from = moved["channelId"].toString().toULongLong(); from != 0) {
+                const quint64 by = moved["by"].toString().toULongLong();
+                // The mover as a mention, not by name: a name is theirs to choose, and would be read as markup here.
+                notes << QApplication::translate("MessageController", "label.movedFromThread")
+                             .arg(QStringLiteral("<#%1>").arg(from), by != 0 ? QStringLiteral("<@%1>").arg(by) : QString());
+            }
+            if (const int files = moved["files"].toInt(); files > 0)
+                notes << (files == 1 ? QApplication::translate("MessageController", "label.movedOneFile")
+                                     : QApplication::translate("MessageController", "label.movedFiles").arg(files));
+
+            const QString said = notes.join(QStringLiteral("\n"));
+            if (displayMsg.kind() == synapsys::model::forum::kForum) {
+                synapsys::model::posts::PostText words = synapsys::model::posts::PostText::fromJson(
+                    QJsonDocument::fromJson(displayMsg.content().toUtf8()).object());
+                words.body = words.body.trimmed().isEmpty() ? said : words.body + QStringLiteral("\n\n") + said;
+                displayMsg.setContent(QString::fromUtf8(QJsonDocument(words.toJson()).toJson(QJsonDocument::Compact)));
+            } else if (displayMsg.kind().isEmpty()) {
+                const QString body = displayMsg.content();
+                displayMsg.setContent(body.trimmed().isEmpty() ? said : body + QStringLiteral("\n\n") + said);
+            }
+        }
     }
 
     return displayMsg;
@@ -334,6 +362,7 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
         {"NOTHING_TO_REMOVE",  "messageBox.nothingToRemove.error"},
         {"RATE_LIMITED",       "messageBox.rateLimited.error"},
         {"CHANNEL_NOT_FOUND",  "messageBox.channelNotFound.error"},
+        {"REFLEX_CHANNEL",     "messageBox.reflexChannel.error"},
         {"INSUFFICIENT_RANK",  "messageBox.insufficientRank.error"},
         {"BIO_TOO_LONG",       "messageBox.bioTooLong.error"},
         {"STATUS_TOO_LONG",    "messageBox.statusTooLong.error"},
@@ -365,6 +394,8 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
         {"CALL_FULL",          "messageBox.callFull.error"},
         {"NO_TICKET",          "messageBox.noTicket.error"},
         {"NOT_IN_CALL",        "messageBox.notInCall.error"},
+        {"NO_SESSION",         "messageBox.noWatchSession.error"},
+        {"SESSION_EXISTS",     "messageBox.watchSessionExists.error"},
         {"ROOM_NOT_FOUND",     "messageBox.roomNotFound.error"},
         {"ROOM_FULL",          "messageBox.roomFull.error"},
         {"STREAMS_FULL",       "messageBox.streamsFull.error"},
@@ -390,13 +421,64 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
         {"RULES_CHANGED",      "messageBox.rulesChanged.error"},
         {"RULES_EXISTS",       "messageBox.rulesExists.error"},
         {"NO_RULES",           "messageBox.noRules.error"},
+        {"NOT_SELF_ASSIGNABLE","messageBox.notSelfAssignable.error"},
+        {"NOT_EVERYDAY",       "messageBox.notEveryday.error"},
+        {"GROUP_FULL",         "messageBox.groupFull.error"},
+        {"LOCK_EXEMPT",        "messageBox.lockExempt.error"},
+        {"ALREADY_HELD",       "messageBox.alreadyHeld.error"},
+        {"NOT_HELD",           "messageBox.notHeld.error"},
+        {"ROLE_TWICE",         "messageBox.roleTwice.error"},
+        {"ALBUM_NOT_FOUND",    "messageBox.albumNotFound.error"},
+        {"ALBUM_LIMIT",        "messageBox.albumLimit.error"},
+        {"ALBUM_FULL",         "messageBox.albumFull.error"},
+        {"AUDIO_ONLY",         "messageBox.albumAudioOnly.error"},
+        {"TOO_MANY_GROUPS",    "messageBox.tooManyGroups.error"},
+        {"TOO_MANY_PAGE_ROLES","messageBox.tooManyPageRoles.error"},
+        {"INVALID_GROUP_NAME", "messageBox.invalidGroupName.error"},
+        {"INVALID_MODE",       "messageBox.invalidMode.error"},
+        {"DESCRIPTION_TOO_LONG","messageBox.descriptionTooLong.error"},
+        {"TITLE_TOO_LONG",     "messageBox.titleTooLong.error"},
+        {"STAGE_FULL",         "messageBox.stageFull.error"},
+        {"NOT_STAGE",          "messageBox.notStage.error"},
+        {"NOT_ON_STAGE",       "messageBox.notOnStage.error"},
+        {"ON_STAGE",           "messageBox.onStage.error"},
+        {"HANDS_OFF",          "messageBox.handsOff.error"},
+        {"CANNOT_SPEAK",       "messageBox.cannotSpeak.error"},
+        {"INVALID_SPEAKERS",   "messageBox.invalidSpeakers.error"},
+        {"ABOUT_TOO_LONG",     "messageBox.aboutTooLong.error"},
         {"TAGS_REQUIRED",      "messageBox.tagsRequired.error"},
         {"TAG_UNKNOWN",        "messageBox.tagUnknown.error"},
         {"POST_NOT_FOUND",     "messageBox.postNotFound.error"},
+        {"POST_LOCKED",        "messageBox.postLocked.error"},
+        {"THREAD_LOCKED",      "messageBox.threadLocked.error"},
+        {"THREAD_ARCHIVED",    "messageBox.threadArchived.error"},
+        {"ALREADY_MOVED",      "messageBox.alreadyMoved.error"},
+        {"NOTHING_TO_MOVE",    "messageBox.nothingToMove.error"},
+        {"PRIVATE_THREAD",     "messageBox.privateThread.error"},
+        {"PRIVATE_THREAD_LIMIT", "messageBox.privateThreadLimit.error"},
+        {"TOO_LONG",           "messageBox.threadTooLong.error"},
+        {"NOT_QA",             "messageBox.notQa.error"},
+        {"OWN_ANSWER",         "messageBox.ownAnswer.error"},
+        {"DUPLICATE",          "messageBox.postDuplicate.error"},
+        {"ORIGINAL_NOT_FOUND", "messageBox.originalNotFound.error"},
+        {"ORIGINAL_DUPLICATE", "messageBox.originalDuplicate.error"},
+        {"TARGET_NOT_FOUND",   "messageBox.mergeTargetNotFound.error"},
+        {"TOO_LARGE",          "messageBox.mergeTooLarge.error"},
         {"PAGE_NOT_FOUND",     "messageBox.pageNotFound.error"},
         {"PARENT_NOT_FOUND",   "messageBox.pageParentNotFound.error"},
         {"TOO_DEEP",           "messageBox.pageTooDeep.error"},
         {"PAGE_LIMIT",         "messageBox.pageLimit.error"},
+        {"TEMPLATE_LIMIT",     "messageBox.templateLimit.error"},
+        {"TEMPLATE_NOT_FOUND", "messageBox.templateNotFound.error"},
+        {"DUE_REQUIRED",       "messageBox.dueRequired.error"},
+        {"INVALID_TIME",       "messageBox.invalidTime.error"},
+        {"SCHEDULE_LIMIT",     "messageBox.scheduleLimit.error"},
+        {"SCHEDULE_NOT_FOUND", "messageBox.scheduleNotFound.error"},
+        {"NOT_ASKED",          "messageBox.notAsked.error"},
+        {"COMMENT_NOT_FOUND",  "messageBox.commentNotFound.error"},
+        {"COMMENT_LIMIT",      "messageBox.commentLimit.error"},
+        {"REPLY_LIMIT",        "messageBox.replyLimit.error"},
+        {"SUGGESTION_SETTLED", "messageBox.suggestionSettled.error"},
         {"NOT_LOCKED",         "messageBox.pageNotLocked.error"},
         {"LOCKED",             "messageBox.pageLocked.error"},
         {"HOLD_LIMIT",         "messageBox.pageHoldLimit.error"},
@@ -973,12 +1055,11 @@ void MessageController::handleAvatarResponse(const QJsonObject& obj) {
 }
 
 void MessageController::handleChannelResponse(const QJsonObject& obj) {
-    if (!obj.contains("success")) {
-        qWarning() << "Invalid channel response (missing success field)";
-        return;
-    }
+    // An early refusal (rate limit, no permission) carries an error and no "success":
+    // it is a failure too, so the batch queue stays matched to the answers.
+    const bool success = obj.contains("success") && obj["success"].toBool();
+    if (!obj.contains("success")) qWarning() << "Channel response without success field, taken as refused";
 
-    bool success = obj["success"].toBool();
     if (!success) {
         const QString error = obj["error"].toString("SERVER_ERROR");
         qWarning() << "Channel batch failed: " << error;
@@ -1388,9 +1469,20 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
         break;
     }
 
+    case MAGIC_THREAD_TO_FORUM_RESPONSE:
+        if (isSuccessStatus(obj)) {
+            emit threadMovedToForum(obj["threadId"].toString(), obj["forumId"].toString(), obj["postId"].toString());
+            break;
+        }
+        emit threadRefused(getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
+        break;
+
     case MAGIC_THREAD_RENAME_RESPONSE:
     case MAGIC_THREAD_DELETE_RESPONSE:
     case MAGIC_THREAD_FOLLOW_RESPONSE:
+    case MAGIC_THREAD_AUDIENCE_RESPONSE:
+    case MAGIC_THREAD_LOCK_RESPONSE:
+    case MAGIC_THREAD_ARCHIVE_RESPONSE:
         // What changed reaches everyone, this account too, as MAGIC_THREAD_UPDATE.
         if (!isSuccessStatus(obj))
             emit threadRefused(getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
@@ -1399,6 +1491,12 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_THREAD_UPDATE:
         if (obj["op"].toString() == QLatin1String("deleted")) {
             emit threadDeleted(obj["threadId"].toString(), obj["channelId"].toString());
+        } else if (obj["op"].toString() == QLatin1String("unreached")) {
+            // Mentions in a private thread that reached nobody: at most a message's worth of ids.
+            QVector<quint64> ids;
+            for (const QJsonValue& v : obj["userIds"].toArray())
+                if (const quint64 id = v.toString().toULongLong(); id != 0 && ids.size() < 20 && !ids.contains(id)) ids.append(id);
+            if (!ids.isEmpty()) emit threadMentionsUnreached(obj["threadId"].toString(), ids);
         } else {
             const auto thread = synapsys::model::threadFromServer(obj["thread"].toObject());
             if (thread.id == 0 || thread.channelId == 0) break;
@@ -1426,8 +1524,38 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
         emit rulesStateReceived(obj);
         break;
 
+    case MAGIC_ROLEMENU_GET_RESPONSE:
+        emit rolesPageReceived(isSuccessStatus(obj), obj);
+        break;
+
+    case MAGIC_ROLEMENU_SAVE_RESPONSE:
+        emit rolesPageSaved(isSuccessStatus(obj), isSuccessStatus(obj) ? QString()
+                            : getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
+        break;
+
+    case MAGIC_ROLEMENU_PICK_RESPONSE:
+        emit rolePicked(isSuccessStatus(obj), obj, isSuccessStatus(obj) ? QString()
+                        : getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
+        break;
+
+    case MAGIC_ROLEMENU_UPDATE:
+        emit rolesPageChanged(obj);
+        break;
+
     case MAGIC_POST_ARCHIVE_RESPONSE:
         if (isSuccessStatus(obj)) emit postArchiveReceived(obj["channelId"].toString(), obj["months"].toArray(), obj["posters"].toArray());
+        break;
+
+    case MAGIC_POST_SCHEDULE_RESPONSE:
+    case MAGIC_POST_SCHEDULED_RESPONSE:
+    case MAGIC_POST_SCHEDULE_CANCEL_RESPONSE:
+    case MAGIC_POST_SCHEDULED_UPDATE:
+    case MAGIC_POST_ACK_RESPONSE:
+    case MAGIC_POST_ACKS_RESPONSE:
+    case MAGIC_POST_REMIND_RESPONSE:
+    case MAGIC_POST_ACK_UPDATE:
+    case MAGIC_POST_REMINDER:
+        emit postScheduleFrame(magic, obj);
         break;
 
     case MAGIC_FORUM_LIST_RESPONSE:
@@ -1467,6 +1595,28 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
         emit forumSettingsChanged(obj["channelId"].toString());
         break;
 
+    case MAGIC_FORUM_VOTE_RESPONSE:
+        emit forumVoteAnswered(obj["replyId"].toString(), isSuccessStatus(obj), std::max(0, obj["votes"].toInt()), obj["voted"].toBool(),
+                               isSuccessStatus(obj) ? QString() : getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
+        break;
+
+    case MAGIC_FORUM_VOTES:
+        emit forumVotesChanged(obj["channelId"].toString(), obj["postId"].toString(), obj["replyId"].toString(),
+                               std::max(0, obj["votes"].toInt()));
+        break;
+
+    case MAGIC_FORUM_LOCK_RESPONSE:
+    case MAGIC_FORUM_DUPLICATE_RESPONSE:
+    case MAGIC_FORUM_MERGE_RESPONSE:
+        emit forumModerationAnswered(magic, obj["postId"].toString(), isSuccessStatus(obj), isSuccessStatus(obj) ? QString()
+                                     : getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
+        break;
+
+    case MAGIC_FORUM_SIMILAR_RESPONSE:
+        // Nothing found, or the index still being built: no list, and nothing said.
+        if (isSuccessStatus(obj)) emit forumSimilarReceived(obj);
+        break;
+
     case MAGIC_DOCS_LIST_RESPONSE:
     case MAGIC_DOCS_PAGE_RESPONSE:
     case MAGIC_DOCS_CREATE_RESPONSE:
@@ -1477,6 +1627,15 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_DOCS_VERSION_RESPONSE:
     case MAGIC_DOCS_RESTORE_RESPONSE:
     case MAGIC_DOCS_DELETE_RESPONSE:
+    case MAGIC_DOCS_ACCESS_RESPONSE:
+    case MAGIC_DOCS_TEMPLATES_RESPONSE:
+    case MAGIC_DOCS_TEMPLATE_SAVE_RESPONSE:
+    case MAGIC_DOCS_TEMPLATE_DELETE_RESPONSE:
+    case MAGIC_DOCS_COMMENTS_RESPONSE:
+    case MAGIC_DOCS_COMMENT_ADD_RESPONSE:
+    case MAGIC_DOCS_COMMENT_RESOLVE_RESPONSE:
+    case MAGIC_DOCS_COMMENT_DELETE_RESPONSE:
+    case MAGIC_DOCS_SUGGESTION_SETTLE_RESPONSE:
     case MAGIC_DOCS_UPDATE:
         emit docsFrame(magic, obj);
         break;
@@ -1491,12 +1650,30 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_LIST_DELETE_RESPONSE:
     case MAGIC_LIST_THREAD_RESPONSE:
     case MAGIC_LIST_SETTINGS_SAVE_RESPONSE:
+    case MAGIC_LIST_TEMPLATES_RESPONSE:
+    case MAGIC_LIST_TEMPLATE_SAVE_RESPONSE:
+    case MAGIC_LIST_TEMPLATE_DELETE_RESPONSE:
+    case MAGIC_LIST_TEMPLATE_APPLY_RESPONSE:
     case MAGIC_LIST_UPDATE:
         emit listFrame(magic, obj);
         break;
 
     case MAGIC_MEDIA_LIST_RESPONSE:
+    case MAGIC_MEDIA_ALBUMS_RESPONSE:
+    case MAGIC_MEDIA_ALBUM_RESPONSE:
+    case MAGIC_MEDIA_ALBUM_EDIT_RESPONSE:
+    case MAGIC_MEDIA_ALBUM_UPDATE:
         emit mediaFrame(magic, obj);
+        break;
+
+    case MAGIC_WATCH_START_RESPONSE:
+    case MAGIC_WATCH_CONTROL_RESPONSE:
+    case MAGIC_WATCH_SETTINGS_RESPONSE:
+    case MAGIC_WATCH_STATUS_RESPONSE:
+    case MAGIC_WATCH_STOP_RESPONSE:
+    case MAGIC_WATCH_GET_RESPONSE:
+    case MAGIC_WATCH_STATE:
+        emit watchFrame(magic, obj);
         break;
 
     case MAGIC_CALL_TICKET_RESPONSE:
@@ -1517,6 +1694,7 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_CALL_VOICE_RESPONSE:
     case MAGIC_CALL_STREAM_RESPONSE:
     case MAGIC_CALL_DM_TICKET_RESPONSE:
+    case MAGIC_CALL_HAND_RESPONSE:
     case MAGIC_CALL_ROOMS_UPDATE:
     case MAGIC_CALL_ROUTE:
         emit callFrame(magic, obj);
@@ -1529,6 +1707,7 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_EVENT_DELETE_RESPONSE:
     case MAGIC_EVENT_RSVP_RESPONSE:
     case MAGIC_EVENT_ANSWERS_RESPONSE:
+    case MAGIC_EVENT_THREAD_RESPONSE:
     case MAGIC_EVENT_UPDATE:
         emit eventFrame(magic, obj);
         break;
@@ -1577,6 +1756,7 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_REFLEX_EPHEMERAL:
     case MAGIC_REFLEX_BUTTON_RESPONSE:
     case MAGIC_REFLEX_PICK_RESPONSE:
+    case MAGIC_REFLEX_CHANNEL_TAKEOVER_RESPONSE:
     case MAGIC_REFLEX_FORM_ANSWER_RESPONSE:
     case MAGIC_REFLEX_FORM_CANCEL_RESPONSE:
     case MAGIC_REFLEX_FORM:

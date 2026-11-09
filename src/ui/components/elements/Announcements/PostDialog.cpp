@@ -1,9 +1,17 @@
 #include "PostDialog.h"
 
 #include "src/theme/ThemeColors.h"
+#include "src/ui/PlainText.h"
+#include "src/ui/components/elements/ToggleSwitch/ToggleSwitch.h"
 
 #include <QButtonGroup>
 #include <QCoreApplication>
+#include <QDateEdit>
+#include <QFrame>
+#include <QMenu>
+#include <QComboBox>
+#include <QRegularExpressionValidator>
+#include <QTimeZone>
 #include <QDialogButtonBox>
 #include <QFileDialog>
 #include <QFileInfo>
@@ -56,8 +64,8 @@ namespace {
 }
 
 PostDialog::PostDialog(const QString& title, const QString& body, bool hasCover, bool editing, p::Layout layout,
-                       QWidget* parent)
-    : QDialog(parent), hadCover_(hasCover) {
+                       const Publishing& publishing, QWidget* parent)
+    : QDialog(parent), hadCover_(hasCover), editing_(editing), publishing_(publishing), also_(publishing.also) {
     setObjectName(QStringLiteral("postDialog"));
     setWindowTitle(editing ? text("dialog.editPost.title") : text("dialog.newPost.title"));
     setMinimumSize(560, 480);
@@ -172,6 +180,7 @@ PostDialog::PostDialog(const QString& title, const QString& body, bool hasCover,
     else layouts_->button(static_cast<int>(p::Layout::Banner))->setChecked(true);
 
     root->addLayout(layoutRow);
+    if (publishing_.offered) addPublishing(root);
 
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Cancel, this);
     post_ = buttons->addButton(editing ? text("button.savePost") : text("button.publishPost"), QDialogButtonBox::AcceptRole);
@@ -203,7 +212,192 @@ p::Layout PostDialog::layout() const {
 
 void PostDialog::refresh() {
     if (!post_) return;
-    post_->setEnabled(!title().isEmpty() && !body().isEmpty());
+
+    // Later: a time a minute ahead at the soonest and a year at the latest, said in the button and under the time.
+    QString problem;
+    const bool later = later_ && later_->isChecked();
+    if (later) {
+        const qint64 ahead = publishAt().toMSecsSinceEpoch() - QDateTime::currentMSecsSinceEpoch();
+        if (!pickedTime().isValid()) problem = text("label.postBadTime");
+        else if (ahead < p::kMinScheduleAheadMs) problem = text("label.postTooSoon");
+        else if (ahead > p::kMaxScheduleAheadMs) problem = text("label.postTooLate");
+    }
+    if (problem_) {
+        problem_->setText(problem);
+        problem_->setVisible(!problem.isEmpty());
+    }
+    if (zone_ && later) {
+        const QDateTime local(date_->date(), pickedTime());
+        zone_->setText(text("label.postZone").arg(QString::fromUtf8(QTimeZone::systemTimeZoneId()),
+                                                  local.toUTC().toString(QStringLiteral("HH:mm"))));
+    }
+    if (!editing_) post_->setText(later ? text("button.schedulePost") : text("button.publishPost"));
+    post_->setEnabled(!title().isEmpty() && !body().isEmpty() && problem.isEmpty());
+}
+
+QDateTime PostDialog::publishAt() const {
+    if (!later_ || !later_->isChecked()) return {};
+    return QDateTime(date_->date(), pickedTime()).toUTC();
+}
+
+QTime PostDialog::pickedTime() const {
+    return QTime::fromString(time_->currentText().trimmed(), QStringLiteral("H:mm"));
+}
+
+bool PostDialog::asksToConfirm() const {
+    return confirm_ && confirm_->isChecked();
+}
+
+void PostDialog::addPublishing(QVBoxLayout* root) {
+    // Ask readers to confirm: a switch, and what it does in a line under it.
+    auto* confirmRow = new QHBoxLayout;
+    confirmRow->setSpacing(10);
+    auto* words = new QVBoxLayout;
+    words->setSpacing(0);
+    auto* confirmTitle = new QLabel(text("label.postConfirm"), this);
+    confirmTitle->setObjectName(QStringLiteral("postConfirmTitle"));
+    auto* confirmNote = new QLabel(text("label.postConfirmNote"), this);
+    confirmNote->setObjectName(QStringLiteral("createChannelWhere"));
+    confirmNote->setWordWrap(true);
+    words->addWidget(confirmTitle);
+    words->addWidget(confirmNote);
+    confirmRow->addLayout(words, 1);
+    auto* toggle = new ToggleSwitch(this);
+    toggle->setChecked(publishing_.confirm);
+    toggle->setAccessibleName(text("label.postConfirm"));
+    confirm_ = toggle;
+    confirmRow->addWidget(toggle, 0, Qt::AlignVCenter);
+    root->addLayout(confirmRow);
+
+    // Now or later: two halves of one switch, and when, in this device's time zone.
+    root->addWidget(sectionLabel(text("label.postPublish"), this));
+    auto* segments = new QFrame(this);
+    segments->setObjectName(QStringLiteral("postSegments"));
+    auto* halves = new QHBoxLayout(segments);
+    halves->setContentsMargins(0, 0, 0, 0);
+    halves->setSpacing(0);
+    auto* group = new QButtonGroup(this);
+    now_ = new QPushButton(text("button.postNow"), segments);
+    later_ = new QPushButton(text("button.postLater"), segments);
+    for (QPushButton* b : { now_, later_ }) {
+        b->setObjectName(QStringLiteral("postSegment"));
+        b->setCheckable(true);
+        b->setCursor(Qt::PointingHandCursor);
+        group->addButton(b);
+        halves->addWidget(b);
+    }
+    const bool waiting = publishing_.at.isValid();
+    (waiting ? later_ : now_)->setChecked(true);
+    now_->setEnabled(!waiting);
+    auto* switchRow = new QHBoxLayout;
+    switchRow->addWidget(segments);
+    switchRow->addStretch(1);
+    root->addLayout(switchRow);
+
+    when_ = new QWidget(this);
+    when_->setObjectName(QStringLiteral("formBuilderInner"));
+    auto* whenRow = new QHBoxLayout(when_);
+    whenRow->setContentsMargins(0, 0, 0, 0);
+    whenRow->setSpacing(8);
+    const QDateTime start = waiting ? publishing_.at.toLocalTime() : QDateTime::currentDateTime().addSecs(3600);
+    date_ = new QDateEdit(start.date(), when_);
+    date_->setCalendarPopup(true);
+    date_->setMinimumDate(QDate::currentDate());
+    // The time as the date is: a field with its list, every quarter hour, or any minute typed.
+    time_ = new QComboBox(when_);
+    time_->setEditable(true);
+    time_->setInsertPolicy(QComboBox::NoInsert);
+    time_->setMaxVisibleItems(12);
+    for (int minutes = 0; minutes < 24 * 60; minutes += 15)
+        time_->addItem(QTime(minutes / 60, minutes % 60).toString(QStringLiteral("HH:mm")));
+    time_->setValidator(new QRegularExpressionValidator(QRegularExpression(QStringLiteral("([01]?[0-9]|2[0-3]):[0-5][0-9]")), time_));
+    time_->setEditText(QTime(start.time().hour(), start.time().minute()).toString(QStringLiteral("HH:mm")));
+    time_->setMinimumContentsLength(5);
+    time_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    date_->setDisplayFormat(QStringLiteral("ddd d MMM yyyy"));
+    zone_ = new QLabel(when_);
+    zone_->setObjectName(QStringLiteral("createChannelWhere"));
+    zone_->setTextFormat(Qt::PlainText);
+    zone_->setWordWrap(true);
+    whenRow->addWidget(date_);
+    whenRow->addWidget(time_);
+    whenRow->addWidget(zone_, 1);
+    root->addWidget(when_);
+    problem_ = new QLabel(this);
+    problem_->setObjectName(QStringLiteral("postProblem"));
+    problem_->setTextFormat(Qt::PlainText);
+    problem_->hide();
+    root->addWidget(problem_);
+
+    connect(later_, &QPushButton::toggled, this, [this](bool on) {
+        when_->setVisible(on);
+        refresh();
+    });
+    connect(date_, &QDateEdit::dateChanged, this, &PostDialog::refresh);
+    connect(time_, &QComboBox::currentTextChanged, this, &PostDialog::refresh);
+    when_->setVisible(later_->isChecked());
+
+    // Also post in: other announcement channels, each its own copy.
+    if (publishing_.channels.isEmpty() && also_.isEmpty()) return;
+    root->addWidget(sectionLabel(text("label.postAlsoIn"), this));
+    auto* chipsHolder = new QWidget(this);
+    chipsHolder->setObjectName(QStringLiteral("formBuilderInner"));
+    chips_ = new QHBoxLayout(chipsHolder);
+    chips_->setContentsMargins(0, 0, 0, 0);
+    chips_->setSpacing(6);
+    root->addWidget(chipsHolder);
+    auto* note = new QLabel(publishing_.channelsFixed ? text("label.postAlsoFixed") : text("label.postAlsoNote"), this);
+    note->setObjectName(QStringLiteral("createChannelWhere"));
+    note->setWordWrap(true);
+    root->addWidget(note);
+    showAlso();
+}
+
+void PostDialog::showAlso() {
+    while (QLayoutItem* item = chips_->takeAt(0)) {
+        if (QWidget* w = item->widget()) w->deleteLater();
+        delete item;
+    }
+
+    const auto nameOf = [this](quint64 id) {
+        for (const auto& [name, channel] : std::as_const(publishing_.channels)) if (channel == id) return name;
+        return QString::number(id);
+    };
+    QWidget* holder = chips_->parentWidget();
+    for (quint64 id : std::as_const(also_)) {
+        auto* chip = new QPushButton(synapsys::ui::literalMnemonic(QStringLiteral("#") + nameOf(id)) + (publishing_.channelsFixed ? QString() : QStringLiteral("  ×")), holder);
+        chip->setObjectName(QStringLiteral("postAlsoChip"));
+        chip->setEnabled(!publishing_.channelsFixed);
+        chip->setCursor(Qt::PointingHandCursor);
+        chip->setToolTip(publishing_.channelsFixed ? QString() : text("tooltip.postAlsoRemove"));
+        connect(chip, &QPushButton::clicked, this, [this, id] {
+            also_.removeAll(id);
+            showAlso();
+        });
+        chips_->addWidget(chip);
+    }
+
+    // One more, while there are channels left and room for them.
+    QVector<QPair<QString, quint64>> left;
+    for (const auto& c : std::as_const(publishing_.channels)) if (!also_.contains(c.second)) left.append(c);
+    if (!publishing_.channelsFixed && !left.isEmpty() && also_.size() < p::kMaxAlsoPostIn) {
+        auto* add = new QPushButton(text("button.postAlsoAdd"), holder);
+        add->setProperty("class", QStringLiteral("link"));
+        add->setCursor(Qt::PointingHandCursor);
+        connect(add, &QPushButton::clicked, this, [this, add, left] {
+            // Heap menu, shown without waiting: it goes with its parent if the dialog is closed under it.
+            auto* menu = new QMenu(this);
+            menu->setAttribute(Qt::WA_DeleteOnClose);
+            for (const auto& [name, id] : left)
+                connect(menu->addAction(synapsys::ui::literalMnemonic(QStringLiteral("#") + name)), &QAction::triggered, this, [this, id = id] {
+                    also_.append(id);
+                    showAlso();
+                });
+            menu->popup(add->mapToGlobal(QPoint(0, add->height())));
+        });
+        chips_->addWidget(add);
+    }
+    chips_->addStretch(1);
 }
 
 void PostDialog::showCover() {

@@ -153,6 +153,11 @@ private:
     synapsys::ui::SettingsRow* hoistRow_ = nullptr;
     synapsys::ui::SettingsRow* mentionableRow_ = nullptr;
 
+    /** @brief Whether members may pick it in a Roles channel, and why not when it can't be. */
+    ToggleSwitch* pickable_ = nullptr;
+    synapsys::ui::SettingsRow* pickableRow_ = nullptr;
+    QLabel* pickableWhy_ = nullptr;
+
     /** @brief Each permission's box, by its bit. */
     QHash<quint64, QAbstractButton*> permissionBoxes_;
 

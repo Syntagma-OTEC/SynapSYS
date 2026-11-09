@@ -1,7 +1,10 @@
 #include "ChannelPermissionsPane.h"
+#include "src/theme/Typography.h"
 #include "src/theme/DisplayPrefs.h"
 
 #include "PermissionNames.h"
+#include "PermissionParts.h"
+#include "PrivateAccessBox.h"
 #include "src/theme/ThemeColors.h"
 #include "src/ui/PlainText.h"
 
@@ -14,12 +17,10 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
-#include <QPixmapCache>
 #include <QPushButton>
 #include <QResizeEvent>
 #include <QScrollArea>
 #include <QScrollBar>
-#include <QSvgRenderer>
 #include <QTimer>
 #include <QToolTip>
 #include <QVBoxLayout>
@@ -28,168 +29,9 @@
 #include <functional>
 
 using namespace synapsys::model;
+using namespace synapsys::ui::permissions;
 
 namespace {
-    // The wireframe's glyphs, drawn in one colour.
-    constexpr const char* kLockPath = "M6 11h12v9H6Z M8.5 11V8a3.5 3.5 0 0 1 7 0v3";
-    constexpr const char* kSyncPath = "M20 12a8 8 0 0 1-14 5.3 M4 12a8 8 0 0 1 14-5.3 M18 3v4h-4 M6 21v-4h4";
-    constexpr const char* kWarnPath = "M12 8v5 M12 16.5v.5 M10.3 3.9 2.6 17.5A2 2 0 0 0 4.3 20.5h15.4a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z";
-    constexpr const char* kCrossPath = "M6 6l12 12M18 6 6 18";
-    constexpr const char* kPlusPath = "M12 5v14M5 12h14";
-    constexpr const char* kTickPath = "M5 12.5l4.5 4.5L19 7";
-
-    const auto& colours() { return synapsys::theme::ThemeColors::instance(); }
-
-    /**
-     * @brief Marks a widget that paints all of itself.
-     *
-     * The theme fills plain widgets with the window's colour; one marked like
-     * this is drawn straight on whatever it sits on, with no box behind it.
-     */
-    void paintsItself(QWidget* w) { w->setProperty("paintsItself", true); }
-    QColor colour(const char* role) { return colours().color(QLatin1String(role)); }
-
-    /**
-     * @brief A 24-unit stroked glyph, painted into a rectangle.
-     *
-     * Rendered once per glyph, colour and size into a pixmap, then drawn from
-     * the cache: a page of switches repaints dozens of them on every hover.
-     */
-    void paintGlyph(QPainter* p, const QRectF& where, const char* path, const QColor& stroke, qreal width = 2.0) {
-        const qreal dpr = p->device() ? p->device()->devicePixelRatioF() : 1.0;
-        const QSize pixels = (where.size() * dpr).toSize();
-        if (pixels.isEmpty()) return;
-
-        const QString key = QStringLiteral("permissionGlyph|%1|%2|%3|%4x%5")
-            .arg(QString::number(reinterpret_cast<quintptr>(path)), QString::number(stroke.rgba()), QString::number(width),
-                 QString::number(pixels.width()), QString::number(pixels.height()));
-        QPixmap pixmap;
-        if (!QPixmapCache::find(key, &pixmap)) {
-            const QByteArray svg = QByteArrayLiteral("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"")
-                + stroke.name().toLatin1() + QByteArrayLiteral("\" stroke-width=\"") + QByteArray::number(width)
-                + QByteArrayLiteral("\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"") + QByteArray(path)
-                + QByteArrayLiteral("\"/></svg>");
-            QSvgRenderer renderer(svg);
-            if (!renderer.isValid()) return;
-
-            pixmap = QPixmap(pixels);
-            pixmap.fill(Qt::transparent);
-            QPainter g(&pixmap);
-            g.setRenderHint(QPainter::Antialiasing, true);
-            renderer.render(&g, QRectF(QPointF(0, 0), QSizeF(pixels)));
-            g.end();
-            QPixmapCache::insert(key, pixmap);
-        }
-        p->drawPixmap(where, pixmap, QRectF(pixmap.rect()));
-    }
-
-    /** @brief The dot before a name: round for a role, square for a member; painted, not styled. */
-    class Dot : public QWidget {
-    public:
-        Dot(const QColor& colour, bool square, QWidget* parent) : QWidget(parent), colour_(colour), square_(square) {
-            setFixedSize(10, 10);
-            paintsItself(this);
-        }
-
-    protected:
-        void paintEvent(QPaintEvent*) override {
-            QPainter p(this);
-            p.setRenderHint(QPainter::Antialiasing, true);
-            p.setPen(Qt::NoPen);
-            p.setBrush(colour_);
-            const qreal radius = square_ ? 2 : width() / 2.0;
-            p.drawRoundedRect(QRectF(rect()), radius, radius);
-        }
-
-    private:
-        QColor colour_;
-        bool square_;
-    };
-
-    /** @brief A glyph on its own, the size of an icon. */
-    class Glyph : public QWidget {
-    public:
-        Glyph(const char* path, const char* role, int size, QWidget* parent)
-            : QWidget(parent), path_(path), role_(role) {
-            setFixedSize(size, size);
-            paintsItself(this);
-        }
-
-    protected:
-        void paintEvent(QPaintEvent*) override {
-            QPainter p(this);
-            p.setRenderHint(QPainter::Antialiasing, true);
-            paintGlyph(&p, rect(), path_, colour(role_));
-        }
-
-    private:
-        const char* path_;
-        const char* role_;
-    };
-
-    /** @brief A small round button with a cross or a plus. */
-    class RoundButton : public QAbstractButton {
-    public:
-        RoundButton(const char* path, int size, bool outlined, QWidget* parent)
-            : QAbstractButton(parent), path_(path), outlined_(outlined) {
-            setFixedSize(size, size);
-            setCursor(Qt::PointingHandCursor);
-            setFocusPolicy(Qt::TabFocus);
-            paintsItself(this);
-        }
-
-    protected:
-        void paintEvent(QPaintEvent*) override {
-            QPainter p(this);
-            p.setRenderHint(QPainter::Antialiasing, true);
-            if (!isEnabled()) p.setOpacity(0.4);
-
-            const QRectF disc = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
-            const bool lit = underMouse() || hasFocus();
-            p.setPen(outlined_ ? QPen(colour(lit ? "accent" : "border-hover"), 1) : Qt::NoPen);
-            p.setBrush(outlined_ ? (lit ? colour("hover-surface") : QColor(Qt::transparent))
-                                 : colour(lit ? "border-hover" : "border"));
-            p.drawEllipse(disc);
-
-            const qreal inset = width() * 0.27;
-            paintGlyph(&p, disc.adjusted(inset, inset, -inset, -inset), path_, colour("text-primary"), 3.0);
-        }
-
-    private:
-        const char* path_;
-        bool outlined_;
-    };
-
-    /** @brief An on/off switch: a track with a knob, the accent colour when on. */
-    class ToggleSwitch : public QAbstractButton {
-    public:
-        explicit ToggleSwitch(QWidget* parent) : QAbstractButton(parent) {
-            setCheckable(true);
-            setFixedSize(40, 22);
-            setCursor(Qt::PointingHandCursor);
-            setFocusPolicy(Qt::StrongFocus);
-            paintsItself(this);
-        }
-
-    protected:
-        void paintEvent(QPaintEvent*) override {
-            QPainter p(this);
-            p.setRenderHint(QPainter::Antialiasing, true);
-            if (!isEnabled()) p.setOpacity(0.45);
-
-            const QRectF track = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
-            p.setPen(hasFocus() ? QPen(colour("accent-hover"), 1.5) : Qt::NoPen);
-            p.setBrush(colour(isChecked() ? "accent" : "border-hover"));
-            p.drawRoundedRect(track, track.height() / 2, track.height() / 2);
-
-            const qreal knob = height() - 6;
-            const qreal x = isChecked() ? width() - 3 - knob : 3;
-            p.setPen(Qt::NoPen);
-            p.setBrush(colour(isChecked() ? "selected-text" : "text-primary"));
-            p.drawEllipse(QRectF(x, 3, knob, knob));
-        }
-    };
-
     /**
      * @brief Deny, inherit and allow, side by side; one of them lit.
      *
@@ -237,7 +79,7 @@ namespace {
                 else if (part == Allow) paintGlyph(&p, mark, kTickPath, ink, 3.0);
                 else {
                     QFont f = font();
-                    f.setPixelSize(15);
+                    f = synapsys::theme::textFont(synapsys::theme::Text::Body, f);
                     p.setFont(f);
                     p.setPen(ink);
                     p.drawText(cell, Qt::AlignCenter, QStringLiteral("⁄"));
@@ -351,7 +193,7 @@ namespace {
             int right = width() - 8;
             if (!kind_.isEmpty()) {
                 QFont small = font();
-                small.setPixelSize(synapsys::theme::DisplayPrefs::textPx(11));
+                small = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, small);
                 const QFontMetrics fm(small);
                 const int w = fm.horizontalAdvance(kind_);
                 p.setFont(small);
@@ -374,25 +216,6 @@ namespace {
     /** @brief The list of roles and members beside the switches, and the least the switches keep beside it. */
     constexpr int kSubjectsWidth = 210;
     constexpr int kSwitchesWidth = 300;
-
-    /** @brief A framed box, as the boxes of the tab are drawn. */
-    QFrame* box(QWidget* parent, bool warning = false) {
-        auto* frame = new QFrame(parent);
-        frame->setObjectName(QStringLiteral("permissionBox"));
-        frame->setProperty("warning", warning);
-        frame->setAttribute(Qt::WA_StyledBackground, true);
-        return frame;
-    }
-
-    /** @brief A label of the app's own words, with an object name for its style. */
-    QLabel* label(const QString& text, const char* name, QWidget* parent, bool wrap = false) {
-        auto* l = synapsys::ui::plainLabel(new QLabel(text, parent));
-        l->setObjectName(QLatin1String(name));
-        l->setWordWrap(wrap);
-        return l;
-    }
-
-    QRect globalRect(const QWidget* w) { return QRect(w->mapToGlobal(QPoint(0, 0)), w->size()); }
 
     /** @return Whether two subjects are the same role or member. */
     bool same(const Overwrite& a, const Overwrite& b) { return a.sameSubject(b); }
@@ -460,7 +283,25 @@ void ChannelPermissionsPane::rebuild() {
     v->setContentsMargins(0, 0, 8, 0);
     v->setSpacing(16);
 
-    v->addWidget(buildSyncBox(page));
+    // A channel a reflex made: whose permissions these are, and the way to make them the administrators'.
+    if (view_.madeByReflex) {
+        auto* frame = box(page);
+        auto* made = new QVBoxLayout(frame);
+        made->setContentsMargins(14, 12, 14, 12);
+        made->setSpacing(8);
+        made->addWidget(label(tr("label.reflexChannelTitle"), "permissionBoxTitle", frame));
+        made->addWidget(label(tr("label.reflexChannelAbout"), "permissionHint", frame, true));
+        auto* take = new QPushButton(tr("button.reflexChannelTakeOver"), frame);
+        take->setObjectName(QStringLiteral("reflexTakeOver"));
+        take->setEnabled(view_.canTakeOver);
+        take->setToolTip(tr("tooltip.reflexChannelTakeOver"));
+        connect(take, &QPushButton::clicked, this, &ChannelPermissionsPane::takeOverRequested);
+        made->addWidget(take, 0, Qt::AlignLeft);
+        v->addWidget(frame);
+    }
+
+    // Whether it follows its category is no question while the reflex decides.
+    if (!view_.madeByReflex) v->addWidget(buildSyncBox(page));
     v->addWidget(buildPrivateBox(page));
     v->addWidget(label(tr("label.advancedPermissions"), "permissionSectionTitle", page));
     v->addWidget(buildAdvanced(page));
@@ -531,91 +372,20 @@ QWidget* ChannelPermissionsPane::buildSyncBox(QWidget* parent) {
 }
 
 QWidget* ChannelPermissionsPane::buildPrivateBox(QWidget* parent) {
-    auto* frame = box(parent);
-    auto* v = new QVBoxLayout(frame);
-    v->setContentsMargins(0, 0, 0, 0);
-    v->setSpacing(0);
+    const bool mayChange = view_.canEdit && (view_.grantable & ViewChannel);
 
-    // The switch, with what it means.
-    auto* head = new QWidget(frame);
-    head->setObjectName(QStringLiteral("permissionPart"));
-    auto* h = new QHBoxLayout(head);
-    h->setContentsMargins(14, 14, 14, 14);
-    h->setSpacing(12);
-    h->addWidget(new Glyph(kLockPath, "text-primary", 18, head), 0, Qt::AlignVCenter);
+    PrivateAccessBox::Look look;
+    look.category = view_.category;
+    look.isPrivate = view_.isPrivate;
+    look.canToggle = mayChange;
+    look.canAdd = mayChange;
+    for (const Subject& s : view_.access) look.access.append({ s.who, s.name, s.colour, mayChange && s.editable });
 
-    auto* words = new QVBoxLayout;
-    words->setSpacing(2);
-    const QString title = view_.category ? tr("label.privateCategory") : tr("label.privateChannel");
-    words->addWidget(label(title, "permissionBoxTitle", head));
-    const QString about = view_.category ? tr("label.privateCategoryAbout")
-                        : view_.isPrivate ? tr("label.privateChannelOn") : tr("label.privateChannelOff");
-    words->addWidget(label(about, "permissionHint", head, true));
-    h->addLayout(words, 1);
-
-    auto* toggle = new ToggleSwitch(head);
-    toggle->setObjectName(QStringLiteral("privateSwitch"));
-    toggle->setAccessibleName(title);
-    toggle->setChecked(view_.isPrivate);
-    toggle->setEnabled(view_.canEdit && (view_.grantable & ViewChannel));
-    connect(toggle, &QAbstractButton::clicked, this, [this, toggle](bool on) { emit privateToggled(on, globalRect(toggle)); });
-    h->addWidget(toggle, 0, Qt::AlignVCenter);
-    v->addWidget(head);
-
-    if (!view_.isPrivate) return frame;
-
-    // Who may still see it, and the button to add more.
-    auto* access = new QWidget(frame);
-    access->setObjectName(QStringLiteral("permissionPart"));
-    auto* a = new QVBoxLayout(access);
-    a->setContentsMargins(14, 10, 14, 12);
-    a->setSpacing(6);
-
-    // The question wraps beside the button rather than pushing it out of sight.
-    auto* top = new QHBoxLayout;
-    top->setSpacing(10);
-    top->addWidget(label(view_.category ? tr("label.whoCanAccessCategory") : tr("label.whoCanAccessChannel"),
-                         "permissionBoxTitle", access, true), 1);
-    auto* add = new QPushButton(tr("button.addMembersOrRoles"), access);
-    add->setObjectName(QStringLiteral("btnAddAccess"));
-    add->setCursor(Qt::PointingHandCursor);
-    add->setEnabled(view_.canEdit && (view_.grantable & ViewChannel));
-    connect(add, &QPushButton::clicked, this, [this, add] { emit addRequested(true, globalRect(add)); });
-    top->addWidget(add, 0, Qt::AlignVCenter);
-    a->addLayout(top);
-
-    if (view_.access.isEmpty())
-        a->addWidget(label(tr("label.onlyAdministrators"), "permissionHint", access, true));
-
-    for (const Subject& s : view_.access) {
-        auto* row = new QFrame(access);
-        row->setObjectName(QStringLiteral("permissionRow"));
-        row->setFixedHeight(synapsys::theme::DisplayPrefs::textPx(32));
-        auto* r = new QHBoxLayout(row);
-        r->setContentsMargins(0, 0, 0, 0);
-        r->setSpacing(10);
-
-        // The dot as on the left: round for a role, square for a member.
-        r->addWidget(new Dot(s.colour.isValid() ? s.colour : colour("text-disabled"), s.who.member, row));
-
-        auto* name = synapsys::ui::plainLabel(new QLabel(s.name, row));
-        name->setObjectName(QStringLiteral("permissionName"));
-        name->setToolTip(synapsys::ui::plainToolTip(s.name));
-        r->addWidget(name, 1);
-        r->addWidget(label(s.who.member ? tr("label.kindMember") : tr("label.kindRole"), "permissionHint", row));
-
-        auto* remove = new RoundButton(kCrossPath, 20, false, row);
-        remove->setToolTip(tr("tooltip.removeAccess"));
-        remove->setAccessibleName(tr("tooltip.removeAccess"));
-        remove->setEnabled(view_.canEdit && s.editable && (view_.grantable & ViewChannel));
-        const Overwrite who = s.who;
-        connect(remove, &QAbstractButton::clicked, this, [this, who] { emit accessRemoved(who); });
-        r->addWidget(remove);
-        a->addWidget(row);
-    }
-
-    v->addWidget(access);
-    return frame;
+    auto* box = new PrivateAccessBox(look, parent);
+    connect(box, &PrivateAccessBox::toggled, this, &ChannelPermissionsPane::privateToggled);
+    connect(box, &PrivateAccessBox::addRequested, this, [this](const QRect& anchor) { emit addRequested(true, anchor); });
+    connect(box, &PrivateAccessBox::removed, this, &ChannelPermissionsPane::accessRemoved);
+    return box;
 }
 
 QWidget* ChannelPermissionsPane::buildAdvanced(QWidget* parent) {
@@ -693,7 +463,7 @@ QWidget* ChannelPermissionsPane::buildAdvanced(QWidget* parent) {
 
     // Why nothing can be changed, when nothing can.
     QString readOnly;
-    if (!view_.canEdit) readOnly = tr("label.needManagePermissions");
+    if (!view_.canEdit) readOnly = view_.madeByReflex ? tr("label.reflexChannelReadOnly") : tr("label.needManagePermissions");
     else if (!picked.editable) readOnly = picked.who.member ? tr("label.memberAboveYou") : tr("label.roleAboveYou");
     if (!readOnly.isEmpty()) {
         auto* note = label(readOnly, "memberNote", right, true);

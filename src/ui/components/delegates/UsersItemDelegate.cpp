@@ -1,4 +1,5 @@
 #include "UsersItemDelegate.h"
+#include "src/theme/Typography.h"
 #include "src/ui/components/views/UsersTreeView.h"
 #include "src/ui/ChosenRow.h"
 #include "src/theme/DisplayPrefs.h"
@@ -17,7 +18,6 @@
 namespace {
     constexpr int kRowHeight = 44;
     constexpr int kGroupHeight = 28; ///< A group's heading row, its name centred in it.
-    constexpr int kGroupText = 13;   ///< A group's name, in pixels at 100 % text.
     constexpr int kAvatar    = 32;
     /** @brief How far an offline member fades back. */
     constexpr qreal kOfflineOpacity = 0.45;
@@ -29,10 +29,7 @@ void UsersItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
 
     // A group's heading, as "Moderators — 3": small and muted, smaller than the names under it.
     if (!index.parent().isValid()) {
-        QFont font = option.font;
-        font.setBold(false);
-        font.setWeight(QFont::DemiBold);
-        font.setPixelSize(synapsys::theme::DisplayPrefs::textPx(kGroupText));
+        const QFont font = synapsys::theme::textFont(synapsys::theme::Text::Label, option.font);
         const QColor muted = synapsys::theme::ThemeColors::instance().color(QStringLiteral("text-muted"));
 
         painter->save();
@@ -101,7 +98,7 @@ void UsersItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
     const QFontMetrics nfm(nameFont);
 
     QFont statusFont = option.font;
-    statusFont.setPointSizeF(std::max(7.0, option.font.pointSizeF() * 0.85));
+    statusFont = synapsys::theme::textFont(synapsys::theme::Text::Meta, statusFont);
     const QFontMetrics sfm(statusFont);
 
     const int blockH = custom.isEmpty() ? nfm.height() : nfm.height() + sfm.height();

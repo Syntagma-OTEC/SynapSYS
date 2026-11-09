@@ -379,6 +379,12 @@ public:
      */
     bool channelSynced(quint64 channelId) const { return !ownSets_.contains(channelId); }
 
+    /** @brief Records which reflex made each channel it did; only managers are told. */
+    void setReflexChannels(const QHash<quint64, quint64>& made) { reflexChannels_ = made; }
+
+    /** @return The reflex that made a channel: 0 for one nobody made for it, or one taken over. */
+    quint64 reflexOfChannel(quint64 channelId) const { return reflexChannels_.value(channelId, 0); }
+
     /** @return The category a channel is in, as the tree said; 0 for one not known. */
     quint64 categoryOfChannel(quint64 channelId) const { return channelCategories_.value(channelId, 0); }
 
@@ -656,6 +662,7 @@ private:
     /** @brief Overwrites per channel and category, from the tree. */
     QHash<QString, QVector<model::Overwrite>> overwrites_;
     QSet<quint64> ownSets_;                        ///< Channels the tree says hold a set of their own.
+    QHash<quint64, quint64> reflexChannels_;       ///< Channel → the reflex that made it, as the tree said.
     QHash<quint64, quint64> channelCategories_;    ///< Each channel's category, as the tree said.
 };
 

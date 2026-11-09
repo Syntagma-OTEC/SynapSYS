@@ -1,4 +1,5 @@
 #include "VoiceViewController.h"
+#include "src/theme/Typography.h"
 
 #include "VoiceController.h"
 
@@ -59,10 +60,10 @@ namespace {
             p.drawPixmap(QPointF(8, (height() - 28) / 2.0), voicepaint::face(face_, 28, devicePixelRatioF()));
 
             QFont name = font();
-            name.setPixelSize(synapsys::theme::DisplayPrefs::textPx(14));
+            name = synapsys::theme::textFont(synapsys::theme::Text::Body, name);
             name.setWeight(QFont::DemiBold);
             QFont line = font();
-            line.setPixelSize(synapsys::theme::DisplayPrefs::textPx(12));
+            line = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, line);
             const QFontMetrics nm(name), lm(line);
             const int x = 8 + 28 + 10;
             const int room = width() - x - 8;
@@ -137,6 +138,7 @@ void VoiceViewController::connectSignals() {
     connect(rooms, &VoiceRoomsPanel::roomMenuRequested, this, &VoiceViewController::showRoomMenu);
     connect(rooms, &VoiceRoomsPanel::roomSettingsRequested, this, &VoiceViewController::editRoom);
     connect(rooms, &VoiceRoomsPanel::addRoomRequested, this, [this] { editRoom(0); });
+    connect(rooms, &VoiceRoomsPanel::stageSelfRequested, voice_, &VoiceController::stageSelf);
     connect(rooms, &VoiceRoomsPanel::personDropped, this, [this](quint64 userId, quint64 roomId) {
         const quint64 me = quint64(session_->user().userId());
         voice_->moveTo(session_->currentChannelId(), roomId, userId == me ? 0 : userId);
@@ -182,6 +184,8 @@ QVector<VoiceFace> VoiceViewController::facesOf(quint64 channelId) const {
         f.serverDeafened = m.serverDeafened;
         f.whispering = channelId == voice_->channel() && voice_->whisperingToMe(m.userId);
         f.live = m.live();
+        f.onStage = m.onStage;
+        f.handSinceMs = m.handSinceMs;
         out.append(f);
     }
     return out;
@@ -230,6 +234,9 @@ void VoiceViewController::refreshRooms() {
         view.name = r.name;
         view.limit = r.limit;
         view.editable = mayEdit(open, r);
+        view.stage = r.stage;
+        view.maxSpeakers = r.maxSpeakers;
+        // A stage shows as one by its icon; its other tags say who may come in.
         if (r.temporary) {
             view.tag = text("label.voiceTagTemporary");
         } else if (r.roles.size() == 1) {
@@ -255,6 +262,25 @@ void VoiceViewController::refreshRooms() {
         room->people.append(faces[i]);
     }
 
+    // Oneself in a stage room: listening, with one's place among the raised hands, or on stage.
+    VoiceRoomsPanel::StagePlace place = VoiceRoomsPanel::StagePlace::None;
+    int inLine = 0;
+    bool hands = false;
+    const VoiceRoomInfo* hereInfo = inCall ? setup.room(hereRoom) : nullptr;
+    if (hereInfo && hereInfo->stage) {
+        hands = hereInfo->hands;
+        qint64 mine = 0;
+        bool up = false;
+        for (const CallMember& m : members)
+            if (m.userId == me) { mine = m.handSinceMs; up = m.onStage; }
+        place = up ? VoiceRoomsPanel::StagePlace::OnStage : VoiceRoomsPanel::StagePlace::Listening;
+        if (mine > 0) {
+            inLine = 1;
+            for (const CallMember& m : members)
+                if (m.roomId == hereRoom && !m.onStage && m.handSinceMs > 0 && m.handSinceMs < mine) ++inLine;
+        }
+    }
+
     // Whom a drag may move: oneself, and with Move members everyone.
     QSet<quint64> movable;
     if (inCall) movable.insert(me);
@@ -271,6 +297,7 @@ void VoiceViewController::refreshRooms() {
     VoiceRoomsPanel* panel = page_->voiceRooms();
     panel->setRooms(rooms, hereRoom, inCall, joinable, setup.bitrate, canAdd, movable);
     panel->setBroadcast(broadcaster, channelName(open));
+    panel->setStagePlace(place, inLine, hands);
 }
 
 void VoiceViewController::editRoom(quint64 roomId) {
@@ -292,6 +319,10 @@ void VoiceViewController::editRoom(quint64 roomId) {
         values.limit = room.limit;
         values.roles = room.roles;
         values.pttOnly = room.pttOnly;
+        values.stage = room.stage;
+        values.speakerRoles = room.speakerRoles;
+        values.maxSpeakers = room.maxSpeakers;
+        values.hands = room.hands;
         temporary = room.temporary;
     }
 
@@ -309,6 +340,10 @@ void VoiceViewController::editRoom(quint64 roomId) {
         room.limit = picked.limit;
         room.roles = picked.roles;
         room.pttOnly = picked.pttOnly;
+        room.stage = picked.stage;
+        room.speakerRoles = picked.speakerRoles;
+        room.maxSpeakers = picked.maxSpeakers;
+        room.hands = picked.hands;
         voice_->saveRoom(channel, room, temporary);
     });
 
@@ -405,8 +440,15 @@ void VoiceViewController::showPersonMenu(quint64 userId, const QPoint& globalPos
     Menu menu;
 
     quint64 theirRoom = 0;
+    CallMember them;
     for (const CallMember& m : voice_->members(channel))
-        if (m.userId == userId) theirRoom = m.roomId;
+        if (m.userId == userId) {
+            theirRoom = m.roomId;
+            them = m;
+        }
+    const VoiceChannelSetup stageSetup = voice_->setup(channel);
+    const VoiceRoomInfo* stageRoom = theirRoom != 0 ? stageSetup.room(theirRoom) : nullptr;
+    const bool onStageRoom = stageRoom && stageRoom->stage;
 
     auto* header = new QWidgetAction(&menu);
     header->setDefaultWidget(new MenuHeader(face, text("label.voiceInRoom").arg(roomName(channel, theirRoom)), &menu));
@@ -463,8 +505,39 @@ void VoiceViewController::showPersonMenu(quint64 userId, const QPoint& globalPos
         }
     }
 
-    // What a moderator may do, each with its own permission; the server checks rank.
+    // Oneself in a stage room: a hand up or down, off the stage, or onto it as a moderator.
     const bool mayMute = session_->canIn(channel, model::MuteMembers);
+    if (face.you && onStageRoom) {
+        Menu::addHeading(menu, text("label.stageMenu"));
+        if (them.onStage) {
+            menu.addAction(menuIcon(u"chevron-down"), text("action.stageLeave"), this, [this] { voice_->stageSelf(QStringLiteral("leave")); });
+        } else {
+            if (them.handSinceMs > 0)
+                menu.addAction(menuIcon(u"hand"), text("action.stageLowerHand"), this, [this] { voice_->stageSelf(QStringLiteral("lower")); });
+            else if (stageRoom->hands)
+                menu.addAction(menuIcon(u"hand"), text("action.stageRaiseHand"), this, [this] { voice_->stageSelf(QStringLiteral("raise")); });
+            if (mayMute)
+                menu.addAction(menuIcon(u"mic"), text("action.stageTake"), this,
+                               [this, channel, userId] { voice_->moderate(channel, userId, QStringLiteral("stage_up")); });
+        }
+    }
+
+    // A stage's moderators, Mute members: bring someone up, send them down, lower a hand. The server checks rank and seats.
+    if (!face.you && mayMute && onStageRoom) {
+        Menu::addHeading(menu, text("label.stageMenu"));
+        if (them.onStage) {
+            menu.addAction(menuIcon(u"chevron-down"), text("action.stageDown"), this,
+                           [this, channel, userId] { voice_->moderate(channel, userId, QStringLiteral("stage_down")); });
+        } else {
+            menu.addAction(menuIcon(u"hand"), text("action.stageUp"), this,
+                           [this, channel, userId] { voice_->moderate(channel, userId, QStringLiteral("stage_up")); });
+            if (them.handSinceMs > 0)
+                menu.addAction(menuIcon(u"hand"), text("action.stageLowerTheirHand"), this,
+                               [this, channel, userId] { voice_->moderate(channel, userId, QStringLiteral("lower_hand")); });
+        }
+    }
+
+    // What a moderator may do, each with its own permission; the server checks rank.
     const bool mayDeafen = session_->canIn(channel, model::DeafenMembers);
     const bool mayMove = session_->canIn(channel, model::MoveMembers);
     if (!face.you && (mayMute || mayDeafen || mayMove)) {

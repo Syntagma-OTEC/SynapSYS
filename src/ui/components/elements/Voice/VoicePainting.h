@@ -13,6 +13,9 @@
 #include <QStringView>
 #include <QVector>
 
+#include <algorithm>
+#include <iterator>
+
 /**
  * @brief What a person in a call looks like, alike in the rooms panel and the channel list.
  */
@@ -21,11 +24,11 @@ namespace voicepaint {
     /**
      * @brief The faces drawn so far, by who and how large, so a repaint does not draw them again.
      *
-     * Emptied whenever a decoded picture lands or an animated one moves on, and when it grows past kMaxFaces.
+     * Emptied whenever a decoded picture lands or an animated one moves on, and, past kMaxFaces, of the quarter least lately used.
      */
     class FaceCache : public QObject {
     public:
-        static constexpr int kMaxFaces = 256;
+        static constexpr int kMaxFaces = 1024;
 
         static FaceCache& instance() {
             static FaceCache* cache = new FaceCache(QCoreApplication::instance());
@@ -34,12 +37,15 @@ namespace voicepaint {
 
         QPixmap get(const QString& who, const QString& avatar, int size) {
             const QString key = who + QLatin1Char('|') + QString::number(size);
-            const auto it = faces_.constFind(key);
-            if (it != faces_.cend() && sameAvatar(it->avatar, avatar)) return it->pixmap;
+            const auto it = faces_.find(key);
+            if (it != faces_.end() && sameAvatar(it->avatar, avatar)) {
+                it->used = ++clock_;
+                return it->pixmap;
+            }
 
             const QPixmap made = MemberItemDelegate::avatarFor(who, avatar, size, QColor(), QColor());
-            if (faces_.size() >= kMaxFaces) faces_.clear();
-            faces_.insert(key, { avatar, made });
+            if (it == faces_.end() && faces_.size() >= kMaxFaces) evict();
+            faces_.insert(key, { avatar, made, ++clock_ });
             return made;
         }
 
@@ -47,7 +53,21 @@ namespace voicepaint {
         struct Face {
             QString avatar;  ///< What it was drawn from: a changed picture is a new face.
             QPixmap pixmap;
+            quint64 used = 0;   ///< When it was last asked for, by the cache's clock.
         };
+
+        /** @brief Lets go of the quarter least lately used: a stage's audience does not make every paint start over. */
+        void evict() {
+            QVector<quint64> stamps;
+            stamps.reserve(faces_.size());
+            for (const Face& f : std::as_const(faces_)) stamps.append(f.used);
+
+            const auto cut = stamps.begin() + stamps.size() / 4;
+            std::nth_element(stamps.begin(), cut, stamps.end());
+            const quint64 below = *cut;
+            for (auto it = faces_.begin(); it != faces_.end();)
+                it = it->used <= below ? faces_.erase(it) : std::next(it);
+        }
 
         explicit FaceCache(QObject* parent) : QObject(parent) {
             auto forget = [this] { faces_.clear(); };
@@ -61,6 +81,7 @@ namespace voicepaint {
         }
 
         QHash<QString, Face> faces_;
+        quint64 clock_ = 0;
     };
 
     /** @return Their picture, or their initial on their colour, round. */

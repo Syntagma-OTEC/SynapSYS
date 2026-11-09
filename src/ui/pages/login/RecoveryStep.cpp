@@ -1,4 +1,5 @@
 #include "RecoveryStep.h"
+#include "src/theme/Typography.h"
 
 #include "src/ui/Icons.h"
 #include "src/ui/PlainText.h"
@@ -33,10 +34,10 @@ namespace {
     /** @brief From this width the account ID sits on its heading's line; below, under it, whole. */
     constexpr int kIdOnOneLine = 600;
 
-    /** @return The system's fixed-width font, for what has to be copied letter for letter. */
-    QFont monospace(qreal scale = 1.0) {
+    /** @return The system's fixed-width font, for what has to be copied letter for letter: at reading size, heavier. */
+    QFont monospace() {
         QFont font = QFontDatabase::systemFont(QFontDatabase::FixedFont);
-        font.setPointSizeF(font.pointSizeF() * scale);
+        font.setPixelSize(synapsys::theme::textSize(synapsys::theme::Text::Body));
         font.setWeight(QFont::DemiBold);
         return font;
     }

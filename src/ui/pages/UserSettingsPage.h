@@ -221,6 +221,9 @@ private:
     /** @brief Whether a new avatar was chosen since the last save; only then is one sent. */
     bool avatarChanged_ = false;
 
+    /** @brief True once the user asked for the picture to go: the one made of the initial stands for it. */
+    bool avatarCleared_ = false;
+
     /** @brief A banner too large to go with the rest, sent once the rest is saved. */
     QString bannerLater_;
 
@@ -243,6 +246,7 @@ private:
     MemberCardView* preview_ = nullptr;
     QPushButton*    changeBannerButton_ = nullptr;
     QPushButton*    removeBannerButton_ = nullptr;
+    QPushButton*    removePictureButton_ = nullptr;
     QPlainTextEdit* bioEdit_ = nullptr;
     QLabel*         bioCounter_ = nullptr;
     /** @brief The new password's rules, ticked off as it is typed. */

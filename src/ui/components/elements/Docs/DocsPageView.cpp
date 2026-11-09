@@ -1,4 +1,5 @@
 #include "DocsPageView.h"
+#include "src/theme/Typography.h"
 
 #include "src/ui/components/elements/Attachments/FileGlyph.h"
 #include "src/utils/AttachmentImages.h"
@@ -30,6 +31,8 @@ namespace {
     constexpr int kGap = 12;
     /** @brief The widest the words run, for lines that can still be read. */
     constexpr int kMaxTextWidth = 860;
+    /** @brief How many rows of files a page shows as rows; its words after the last are one stretch. */
+    constexpr int kMaxMediaRows = 100;
     /** @brief The tallest a picture alone in its row is, and pictures side by side. */
     constexpr int kMaxSingleHeight = 480;
     constexpr int kMaxRowHeight = 260;
@@ -55,13 +58,6 @@ namespace {
         return 1 << 16;
     }
 
-    /** @return @p base at @p factor its size, however its size was given. */
-    QFont scaled(const QFont& base, qreal factor) {
-        QFont f = base;
-        if (base.pixelSize() > 0) f.setPixelSize(std::max(1, int(std::lround(base.pixelSize() * factor))));
-        else f.setPointSizeF(std::max<qreal>(1, base.pointSizeF() * factor));
-        return f;
-    }
 
     QColor withAlpha(QColor c, int alpha) {
         c.setAlpha(alpha);
@@ -119,7 +115,25 @@ void DocsPageView::rebuild() {
     blocks_.clear();
 
     const MessageDocument::Style st = style();
+    int rows = 0;
+    QString rest;   // The words after the last row that is shown, as one stretch.
+    const auto flushRest = [&] {
+        if (rest.isEmpty()) return;
+        Block block;
+        block.kind = docs::Block::Kind::Markdown;
+        block.built = MessageDocument::build(rest, people_, false, st, 600, channels_);
+        blocks_.push_back(std::move(block));
+        rest.clear();
+    };
+
     for (const docs::Block& b : docs::blocks(content_.body)) {
+        // Past a number of rows, the page's words run on as one stretch and the rest of its rows are left out:
+        // a document for each of thousands of one-line stretches would freeze every reader's window.
+        if (rows >= kMaxMediaRows) {
+            if (b.kind == docs::Block::Kind::Markdown) rest += (rest.isEmpty() ? QString() : QStringLiteral("\n\n")) + b.markdown;
+            continue;
+        }
+
         Block block;
         block.kind = b.kind;
 
@@ -127,6 +141,7 @@ void DocsPageView::rebuild() {
             // Built once; a new width only lays it out again.
             block.built = MessageDocument::build(b.markdown, people_, false, st, 600, channels_);
         } else {
+            ++rows;
             for (const docs::Place& place : b.places) {
                 Item item;
                 item.caption = place.caption;
@@ -135,6 +150,15 @@ void DocsPageView::rebuild() {
                 block.items.append(item);
             }
         }
+        blocks_.push_back(std::move(block));
+    }
+    flushRest();
+
+    // The footer, a document of its own: whatever the words end in, a list or a quote, it does not run on.
+    if (!content_.footer.isEmpty()) {
+        Block block;
+        block.footer = true;
+        block.built = MessageDocument::build(content_.footer, people_, false, st, 600, channels_);
         blocks_.push_back(std::move(block));
     }
 
@@ -149,26 +173,41 @@ void DocsPageView::relayout() {
     laidOutWidth_ = this->width();
 
     // The title, large, and under it who last edited it.
-    QFont titleFont = scaled(font(), 1.85);
+    QFont titleFont = synapsys::theme::textFont(synapsys::theme::Text::Display, font());
     titleFont.setWeight(QFont::DemiBold);
     const QRect titleRect = QFontMetrics(titleFont).boundingRect(QRect(0, 0, width, 10000), Qt::TextWordWrap, content_.title);
     titleBox_ = QRect(kPadX, kPadY, width, titleRect.height());
 
-    QFont metaFont = scaled(font(), 0.86);
+    QFont metaFont = synapsys::theme::textFont(synapsys::theme::Text::Meta, font());
     const int metaHeight = content_.meta.isEmpty() ? 0 : QFontMetrics(metaFont).height();
     metaBox_ = QRect(kPadX, titleBox_.bottom() + 1 + 6, width, metaHeight);
 
     int y = metaBox_.bottom() + 1 + 2 * kGap;
     const QVector<Heading> before = headings_;
     headings_.clear();
+    footerRule_ = footerTitleBox_ = QRect();
 
     for (Block& b : blocks_) {
+        // Under the page's words, a line across them, and the footer's title under it.
+        if (b.footer) {
+            footerRule_ = QRect(kPadX, y + kGap, width, 1);
+            y = footerRule_.bottom() + 1 + 2 * kGap;
+            if (!content_.footerTitle.isEmpty()) {
+                footerTitleBox_ = QRect(kPadX, y, width, QFontMetrics(metaFont).height());
+                y = footerTitleBox_.bottom() + 1 + 6;
+            }
+        }
+
         b.top = y;
         if (b.kind == docs::Block::Kind::Markdown) {
             b.built.doc->setTextWidth(width);
             b.height = int(std::ceil(b.built.doc->size().height()));
 
-            // Its headings, for the outline.
+            // Its headings, for the outline: the page's own.
+            if (b.footer) {
+                y += b.height + kGap;
+                continue;
+            }
             QAbstractTextDocumentLayout* layout = b.built.doc->documentLayout();
             for (QTextBlock tb = b.built.doc->begin(); tb.isValid(); tb = tb.next()) {
                 const int level = tb.blockFormat().headingLevel();
@@ -197,7 +236,7 @@ int DocsPageView::layoutRow(Block& block, int left, int top, int width) const {
     if (n == 0) return 0;
 
     const int cell = (width - kGap * (n - 1)) / n;
-    QFont captionFont = scaled(font(), 0.86);
+    QFont captionFont = synapsys::theme::textFont(synapsys::theme::Text::Meta, font());
     const QFontMetrics cm(captionFont);
 
     // Pictures and videos side by side share a height: the lowest any of them needs, within bounds.
@@ -245,18 +284,29 @@ void DocsPageView::paintEvent(QPaintEvent* event) {
     const QPalette& pal = palette();
 
     // The title, and who edited it last.
-    QFont titleFont = scaled(font(), 1.85);
+    QFont titleFont = synapsys::theme::textFont(synapsys::theme::Text::Display, font());
     titleFont.setWeight(QFont::DemiBold);
     p.setFont(titleFont);
     p.setPen(pal.text().color());
     p.drawText(titleBox_, Qt::TextWordWrap | Qt::AlignLeft | Qt::AlignTop, content_.title);
 
     if (!content_.meta.isEmpty()) {
-        QFont metaFont = scaled(font(), 0.86);
+        QFont metaFont = synapsys::theme::textFont(synapsys::theme::Text::Meta, font());
         p.setFont(metaFont);
         p.setPen(pal.placeholderText().color());
         p.drawText(metaBox_, Qt::AlignLeft | Qt::AlignVCenter,
                    QFontMetrics(metaFont).elidedText(content_.meta, Qt::ElideRight, metaBox_.width()));
+    }
+
+    if (footerRule_.isValid()) {
+        p.fillRect(footerRule_, withAlpha(pal.text().color(), 40));
+        if (footerTitleBox_.isValid()) {
+            QFont metaFont = synapsys::theme::textFont(synapsys::theme::Text::Meta, font());
+            p.setFont(metaFont);
+            p.setPen(pal.placeholderText().color());
+            p.drawText(footerTitleBox_, Qt::AlignLeft | Qt::AlignVCenter,
+                       QFontMetrics(metaFont).elidedText(content_.footerTitle, Qt::ElideRight, footerTitleBox_.width()));
+        }
     }
 
     const MessageDocument::Style st = style();
@@ -272,7 +322,27 @@ void DocsPageView::paintEvent(QPaintEvent* event) {
             continue;
         }
 
+        // What comments are about under the selection: a warm wash and line; a suggestion's old text struck through.
         QVector<QAbstractTextDocumentLayout::Selection> marked;
+        for (const Highlight& h : std::as_const(highlights_)) {
+            if (h.block != i || h.length <= 0) continue;
+            QTextCursor cursor(b.built.doc.get());
+            const int last = b.built.doc->characterCount() - 1;
+            cursor.setPosition(std::clamp(h.from, 0, last));
+            cursor.setPosition(std::clamp(h.from + h.length, 0, last), QTextCursor::KeepAnchor);
+            QTextCharFormat format;
+            if (h.suggestion) {
+                format.setBackground(withAlpha(st.dark ? QColor(255, 138, 143) : QColor(192, 57, 43), st.dark ? 36 : 28));
+                format.setForeground(st.dark ? QColor(255, 138, 143) : QColor(176, 42, 30));
+                format.setFontStrikeOut(true);
+            } else {
+                const QColor amber = st.dark ? QColor(232, 184, 96) : QColor(176, 120, 20);
+                format.setBackground(withAlpha(amber, st.dark ? 48 : 40));
+                format.setFontUnderline(true);
+                format.setUnderlineColor(amber);
+            }
+            marked.append({ cursor, format });
+        }
         if (selection && i >= from.block && i <= to.block) {
             QTextCursor cursor(b.built.doc.get());
             cursor.setPosition(i == from.block ? from.position : 0);
@@ -376,7 +446,7 @@ void DocsPageView::paintItem(QPainter& p, const Item& item) const {
     }
 
     if (!item.captionBox.isNull()) {
-        QFont captionFont = scaled(font(), 0.86);
+        QFont captionFont = synapsys::theme::textFont(synapsys::theme::Text::Meta, font());
         p.setFont(captionFont);
         p.setPen(pal.placeholderText().color());
         p.drawText(item.captionBox, Qt::AlignHCenter | Qt::AlignTop | Qt::TextWordWrap, item.caption);
@@ -486,7 +556,18 @@ void DocsPageView::mouseReleaseEvent(QMouseEvent* event) {
     const QPoint pos = event->position().toPoint();
     const bool click = (pos - pressedAt_).manhattanLength() < QApplication::startDragDistance();
     selecting_ = false;
-    if (!click) return;
+
+    // Suggesting: what was just selected is offered at once.
+    if (!click) {
+        if (const auto anchor = selectionAnchor(); anchor && suggesting_ && canComment_) {
+            // Heap menu, shown without waiting: it goes with its parent if the page is closed under it.
+            auto* menu = new QMenu(this);
+            menu->setAttribute(Qt::WA_DeleteOnClose);
+            addCommentActions(menu, *anchor);
+            menu->popup(event->globalPosition().toPoint());
+        }
+        return;
+    }
 
     // A click, not a drag: what is under it acts, and nothing stays selected.
     anchor_ = focus_ = Mark{};
@@ -513,7 +594,18 @@ void DocsPageView::mouseReleaseEvent(QMouseEvent* event) {
     }
 
     const MessageDocument::Link link = MessageDocument::linkAt(b.built, local);
-    if (!link.href.isEmpty()) emit linkActivated(link.href, link.text);
+    if (!link.href.isEmpty()) {
+        emit linkActivated(link.href, link.text);
+        return;
+    }
+
+    // Marked text: the comment it is for.
+    const int position = markAt(pos).position;
+    for (const Highlight& h : std::as_const(highlights_))
+        if (h.block == block && position >= h.from && position <= h.from + h.length) {
+            emit highlightActivated(h.id);
+            return;
+        }
 }
 
 void DocsPageView::mouseDoubleClickEvent(QMouseEvent* event) {
@@ -609,10 +701,76 @@ void DocsPageView::keyPressEvent(QKeyEvent* event) {
 }
 
 void DocsPageView::contextMenuEvent(QContextMenuEvent* event) {
-    QMenu menu(this);
-    QAction* copy = menu.addAction(text("action.copy"));
+    auto* menu = new QMenu(this);
+    menu->setAttribute(Qt::WA_DeleteOnClose);
+    QAction* copy = menu->addAction(text("action.copy"));
     copy->setEnabled(!selectedText().isEmpty());
     connect(copy, &QAction::triggered, this, [this] { QApplication::clipboard()->setText(selectedText()); });
-    connect(menu.addAction(text("action.selectAll")), &QAction::triggered, this, &DocsPageView::selectAll);
-    menu.exec(event->globalPos());
+    connect(menu->addAction(text("action.selectAll")), &QAction::triggered, this, &DocsPageView::selectAll);
+
+    if (const auto anchor = selectionAnchor(); anchor && canComment_) {
+        menu->addSeparator();
+        addCommentActions(menu, *anchor);
+    }
+    menu->popup(event->globalPos());
+}
+
+void DocsPageView::addCommentActions(QMenu* menu, const Anchor& anchor) {
+    connect(menu->addAction(text("action.docsComment")), &QAction::triggered, this, [this, anchor] { emit commentRequested(anchor); });
+    if (suggesting_)
+        connect(menu->addAction(text("action.docsSuggest")), &QAction::triggered, this, [this, anchor] { emit suggestRequested(anchor); });
+}
+
+std::optional<DocsPageView::Anchor> DocsPageView::selectionAnchor() const {
+    const auto [from, to] = ordered();
+    if (from.block < 0 || from == to || from.block != to.block || from.block >= int(blocks_.size())) return std::nullopt;
+
+    // Within one stretch of the page's own words: the footer is not the page's, a row of files has no text.
+    const Block& b = blocks_[from.block];
+    if (b.kind != docs::Block::Kind::Markdown || b.footer) return std::nullopt;
+
+    QTextCursor cursor(b.built.doc.get());
+    cursor.setPosition(from.position);
+    cursor.setPosition(to.position, QTextCursor::KeepAnchor);
+    QString quote = cursor.selectedText();
+    quote.replace(QChar::ParagraphSeparator, QLatin1Char('\n'));
+    quote.replace(QChar::LineSeparator, QLatin1Char('\n'));
+    quote.replace(QChar::Nbsp, QLatin1Char(' '));
+    if (quote.trimmed().isEmpty() || quote.contains(QChar::ObjectReplacementCharacter)) return std::nullopt;
+    return Anchor{ from.block, from.position, quote };
+}
+
+void DocsPageView::setHighlights(const QVector<Highlight>& highlights) {
+    highlights_ = highlights;
+    update();
+}
+
+void DocsPageView::setCommenting(bool comment, bool suggesting) {
+    canComment_ = comment;
+    suggesting_ = comment && suggesting;
+}
+
+int DocsPageView::yOf(int block, int position) const {
+    if (block < 0 || block >= int(blocks_.size()) || blocks_[block].kind != docs::Block::Kind::Markdown) return -1;
+
+    const Block& b = blocks_[block];
+    const QTextBlock text = b.built.doc->findBlock(std::clamp(position, 0, b.built.doc->characterCount() - 1));
+    if (!text.isValid() || !text.layout()) return b.top;
+    const QTextLine line = text.layout()->lineForTextPosition(position - text.position());
+    const qreal top = b.built.doc->documentLayout()->blockBoundingRect(text).top();
+    return b.top + int(top + (line.isValid() ? line.y() : 0));
+}
+
+QStringList DocsPageView::blockTexts() const {
+    QStringList out;
+    for (const Block& b : blocks_) {
+        if (b.kind != docs::Block::Kind::Markdown || b.footer) {
+            out << QString();
+            continue;
+        }
+        QString t = b.built.doc->toPlainText();
+        t.replace(QChar::Nbsp, QLatin1Char(' '));
+        out << t;
+    }
+    return out;
 }

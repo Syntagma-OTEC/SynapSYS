@@ -1,15 +1,21 @@
 #include "MediaView.h"
+#include "src/ui/BoldSafe.h"
+#include "src/theme/Typography.h"
 #include "src/theme/DisplayPrefs.h"
 
 #include "src/theme/ThemeColors.h"
 #include "src/theme/WallpaperSurface.h"
 #include "src/ui/CurrentPageStack.h"
+#include "src/ui/components/elements/Media/CoverArt.h"
 #include "src/ui/PlainText.h"
 #include "src/ui/components/delegates/UiMessageDelegate.h"
 #include "src/ui/components/dialogs/ImageViewerDialog.h"
 #include "src/ui/components/dialogs/VideoPlayerDialog.h"
 #include "src/ui/components/elements/Attachments/FileGlyph.h"
 #include "src/ui/components/elements/Attachments/VideoPlayer.h"
+#include "src/ui/components/elements/Media/MediaAlbums.h"
+#include "src/ui/components/elements/Media/MediaDock.h"
+#include "src/ui/components/elements/Media/SoundQueue.h"
 #include "src/utils/AttachmentImages.h"
 
 #include <QButtonGroup>
@@ -23,6 +29,7 @@
 #include <QPushButton>
 #include <QResizeEvent>
 #include <QScrollBar>
+#include <QStyle>
 #include <QStackedWidget>
 #include <QStyledItemDelegate>
 #include <QVBoxLayout>
@@ -62,9 +69,11 @@ namespace {
     constexpr int kStageMinimumShort = 60;
 
     const QLatin1String kPlayIcon(":/icons/assets/icons/media/play.svg");
+    const QLatin1String kPauseIcon(":/icons/assets/icons/pause.svg");
     const QLatin1String kExternalIcon(":/icons/assets/icons/media/external.svg");
     const QLatin1String kBackIcon(":/icons/assets/icons/media/back.svg");
     const QLatin1String kPictureIcon(":/icons/assets/icons/media/picture.svg");
+    const QLatin1String kWaveIcon(":/icons/assets/icons/media/wave.svg");
     const QLatin1String kReactIcon(":/icons/assets/icons/react.svg");
     const QLatin1String kMoreIcon(":/icons/assets/icons/more.svg");
 
@@ -118,8 +127,21 @@ public:
         update();
     }
 
-    /** @brief A play mark over the picture, for a video's poster. */
+    /** @brief A play mark over the picture, for a video's poster or a sound's cover. */
     void setPlayMark(bool on) { playMark_ = on; update(); }
+
+    /** @brief The glyph shown with no picture: a picture's, or a sound's. */
+    void setGlyph(const QString& icon) { glyph_ = icon; update(); }
+
+    /** @brief With no picture, its gradient instead of the glyph: a sound's own, by its file. */
+    void setGradientSeed(const QString& seed) { seed_ = seed; update(); }
+
+    /** @brief A sound's stage: whether it is the one in the dock, and whether it plays, for its glyph and its mark. */
+    void setSoundState(bool current, bool playing) {
+        current_ = current;
+        playing_ = playing;
+        update();
+    }
 
     std::function<void()> onClick;
 
@@ -149,27 +171,47 @@ protected:
             }
         }
 
-        if (!drawn && !playMark_) {
-            const int glyph = 40;
-            p.drawPixmap(QRect((width() - glyph) / 2, (height() - glyph) / 2, glyph, glyph),
-                         UiMessageDelegate::tintedIcon(kPictureIcon, glyph, themed("text-faint")));
+        // No picture: its gradient, as a square cover would be.
+        if (!drawn && !seed_.isEmpty()) {
+            const int side = std::min(width(), height());
+            const QRectF square((width() - side) / 2.0, (height() - side) / 2.0, side, side);
+            QPainterPath round;
+            round.addRoundedRect(square, 8, 8);
+            p.save();
+            p.setClipPath(round, Qt::IntersectClip);
+            synapsys::ui::cover::paint(p, square, seed_);
+            p.restore();
+            drawn = true;
+        }
+
+        const bool sound = glyph_ != kPictureIcon;
+        if (!drawn && (!playMark_ || sound)) {
+            // A sound's glyph lights up while it is the one in the dock.
+            const int glyph = sound ? 64 : 40;
+            const int lift = playMark_ ? 84 : 0;
+            p.drawPixmap(QRect((width() - glyph) / 2, (height() - glyph) / 2 - lift, glyph, glyph),
+                         UiMessageDelegate::tintedIcon(glyph_, glyph, themed(sound && current_ ? "accent" : "text-faint")));
         }
 
         // A video's: the board's play mark, on a dark disc where there is a poster under it.
+        // A sound's: always on a disc, and its pause mark while it plays.
         if (playMark_) {
             const int disc = 76;
             const QRectF circle((width() - disc) / 2.0, (height() - disc) / 2.0, disc, disc);
-            if (drawn) {
-                QColor shade = themed("bg-base");
-                shade.setAlpha(170);
-                p.setPen(Qt::NoPen);
+            const bool pointed = underMouse();
+            if (drawn || sound) {
+                QColor shade = themed(sound && !drawn ? (pointed ? "hover-surface" : "bg-elevated") : "bg-base");
+                if (drawn) shade.setAlpha(170);
+                p.setPen(sound && !drawn ? QPen(themed(pointed ? "border-hover" : "border"), 1) : QPen(Qt::NoPen));
                 p.setBrush(shade);
                 p.drawEllipse(circle);
             }
 
-            const int glyph = 56;
-            p.drawPixmap(QRect((width() - glyph) / 2 + 3, (height() - glyph) / 2, glyph, glyph),
-                         UiMessageDelegate::tintedIcon(kPlayIcon, glyph, themed(drawn ? "text-bright" : "text-faint")));
+            const bool pause = sound && playing_;
+            const int glyph = sound ? 40 : 56;
+            p.drawPixmap(QRect((width() - glyph) / 2 + (pause ? 0 : glyph / 18), (height() - glyph) / 2, glyph, glyph),
+                         UiMessageDelegate::tintedIcon(pause ? kPauseIcon : kPlayIcon, glyph,
+                                                       themed(drawn || sound ? "text-bright" : "text-faint")));
         }
     }
 
@@ -189,6 +231,10 @@ protected:
 private:
     Attachment picture_;
     bool playMark_ = false;
+    QString glyph_ = kPictureIcon;
+    QString seed_;
+    bool current_ = false;
+    bool playing_ = false;
 };
 
 /**
@@ -199,8 +245,8 @@ class MediaTileDelegate : public QStyledItemDelegate {
 public:
     using Lookup = std::function<const MediaView::Item*(const QString&)>;
 
-    MediaTileDelegate(Lookup lookup, const QString* current, int gap, QObject* parent)
-        : QStyledItemDelegate(parent), lookup_(std::move(lookup)), current_(current), gap_(gap) {}
+    MediaTileDelegate(Lookup lookup, const QString* current, const QString* playing, int gap, QObject* parent)
+        : QStyledItemDelegate(parent), lookup_(std::move(lookup)), current_(current), playing_(playing), gap_(gap) {}
 
     void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override {
         const synapsys::theme::DisplayPrefs::Play play(option.state & QStyle::State_MouseOver);
@@ -208,7 +254,7 @@ public:
         if (!item) return;
 
         const QRect tile = option.rect.adjusted(0, 0, -gap_, -gap_);
-        const bool current = current_ && item->id == *current_;
+        const bool current = (current_ && item->id == *current_) || (playing_ && item->id == *playing_);
         const bool pointed = option.state & QStyle::State_MouseOver;
 
         painter->save();
@@ -220,7 +266,7 @@ public:
         painter->fillPath(shape, themed("bg-elevated"));
         painter->setClipPath(shape);
 
-        // Its picture, filling the tile and cut to it.
+        // Its picture, filling the tile and cut to it; a sound without one, its gradient.
         bool drawn = false;
         if (!item->picture.id.isEmpty()) {
             const QSize cover = pictureSize(item->picture, tile.size(), true);
@@ -229,6 +275,10 @@ public:
                 painter->drawPixmap(QRect(tile.center() - QPoint(cover.width() / 2, cover.height() / 2), cover), frame.pixmap);
                 drawn = true;
             }
+        }
+        if (!drawn && item->kind == MediaView::Kind::Audio) {
+            synapsys::ui::cover::paint(*painter, QRectF(tile), item->sound.id);
+            drawn = true;
         }
 
         // What it is: a video's play mark always; a picture's or a link's glyph where it has no picture to show.
@@ -248,14 +298,27 @@ public:
                                                                      glyph, themed("text-faint")));
         }
 
+        // A sound, on its cover or its gradient: its mark in a corner, so it is not taken for a picture.
+        if (item->kind == MediaView::Kind::Audio && drawn) {
+            const QRect badge(tile.left() + 6, tile.top() + 6, 20, 20);
+            QColor shade = themed("bg-base");
+            shade.setAlpha(200);
+            painter->setPen(Qt::NoPen);
+            painter->setBrush(shade);
+            painter->drawRoundedRect(badge, 4, 4);
+            painter->drawPixmap(badge.adjusted(3, 3, -3, -3), UiMessageDelegate::tintedIcon(kWaveIcon, 14, themed("text-bright")));
+        }
+
         // A video's length, and a link's mark, in a corner.
         QFont small = option.font;
-        small.setPixelSize(synapsys::theme::DisplayPrefs::textPx(11));
+        small = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, small);
         const QFontMetrics sm(small);
         painter->setFont(small);
 
-        if (item->kind == MediaView::Kind::Video && item->video.durationMs > 0) {
-            const QString length = FileGlyph::durationText(item->video.durationMs);
+        const qint64 lengthMs = item->kind == MediaView::Kind::Video ? item->video.durationMs
+                              : item->kind == MediaView::Kind::Audio ? item->sound.durationMs : 0;
+        if (lengthMs > 0) {
+            const QString length = FileGlyph::durationText(lengthMs);
             const QRect badge(tile.right() - sm.horizontalAdvance(length) - 14, tile.top() + 6, sm.horizontalAdvance(length) + 8, sm.height() + 2);
             QColor shade = themed("bg-base");
             shade.setAlpha(200);
@@ -276,15 +339,19 @@ public:
             painter->drawPixmap(badge.adjusted(3, 3, -3, -3), UiMessageDelegate::tintedIcon(kExternalIcon, 14, themed("text-bright")));
         }
 
-        // Its title, along its foot.
-        const int bar = sm.height() + 8;
+        // Its title, along its foot, as large as a list's words.
+        QFont caption = option.font;
+        caption = synapsys::theme::textFont(synapsys::theme::Text::Meta, caption);
+        const QFontMetrics cm(caption);
+        painter->setFont(caption);
+        const int bar = cm.height() + 10;
         const QRect foot(tile.left(), tile.bottom() - bar + 1, tile.width(), bar);
         QColor shade = themed("bg-base");
         shade.setAlpha(205);
         painter->fillRect(foot, shade);
         painter->setPen(themed("text-primary"));
-        painter->drawText(foot.adjusted(6, 0, -6, 0), Qt::AlignLeft | Qt::AlignVCenter,
-                          sm.elidedText(item->title, Qt::ElideRight, foot.width() - 12));
+        painter->drawText(foot.adjusted(8, 0, -8, 0), Qt::AlignLeft | Qt::AlignVCenter,
+                          cm.elidedText(item->title, Qt::ElideRight, foot.width() - 16));
 
         // Its edge: the accent for the one open, lighter for the one pointed at.
         painter->setClipping(false);
@@ -302,6 +369,7 @@ public:
 private:
     Lookup lookup_;
     const QString* current_;
+    const QString* playing_;
     int gap_;
 };
 
@@ -350,7 +418,10 @@ public:
             const int width = share >= kStripTileMinWidth ? std::min(share, kStripTileWidth) : kStripTileWidth;
             cell_ = QSize(width, kStripHeight);
         } else {
-            const int across = std::max(1, viewport()->width());
+            // Without the room the view keeps for a scroll bar when it wraps: counted in, the last column never fits.
+            const int bar = verticalScrollBarPolicy() == Qt::ScrollBarAlwaysOff ? 0
+                          : style()->pixelMetric(QStyle::PM_ScrollBarExtent, nullptr, verticalScrollBar());
+            const int across = std::max(1, viewport()->width() - bar);
             const int columns = std::max(1, (across + kTileGap) / (kTileMinWidth + kTileGap));
             const int width = std::max(80, across / columns);
             cell_ = QSize(width, int((width - kTileGap) * 0.75) + kTileGap);
@@ -506,18 +577,34 @@ private:
     QPoint pointer_{ -1, -1 };
 };
 
-MediaView::MediaView(QWidget* parent) : QWidget(parent) {
+MediaView::MediaView(SoundQueue* sounds, QWidget* parent) : QWidget(parent), sounds_(sounds) {
+    Q_ASSERT(sounds_);
     setObjectName(QStringLiteral("mediaView"));
     setAttribute(Qt::WA_StyledBackground, true);
     // A panel: with a wallpaper, it lets it through at the chosen opacity.
     setProperty(synapsys::theme::WallpaperSurface::kPanelProperty, true);
 
+    // The pages inside the panel's edge; the dock along its foot, edge to edge.
     auto* outer = new QVBoxLayout(this);
-    outer->setContentsMargins(12, 12, 12, 12);
+    outer->setContentsMargins(0, 0, 0, 0);
+    outer->setSpacing(0);
+    auto* inside = new QVBoxLayout;
+    inside->setContentsMargins(12, 12, 12, 12);
+    outer->addLayout(inside, 1);
 
     pages_ = new QStackedWidget(this);
     pages_->setObjectName(QStringLiteral("mediaPages"));
-    outer->addWidget(pages_);
+    inside->addWidget(pages_);
+
+    dock_ = new MediaDock(sounds_, MediaDock::Place::Foot, this);
+    dock_->hide();
+    outer->addWidget(dock_);
+    connect(sounds_, &SoundQueue::currentChanged, this, [this](const QString& itemId) {
+        playing_ = itemId;
+        refreshTiles();
+        refreshSoundStage();
+    });
+    connect(sounds_, &SoundQueue::playingChanged, this, &MediaView::refreshSoundStage);
 
     auto lookup = [this](const QString& id) { return itemById(id); };
 
@@ -538,9 +625,9 @@ MediaView::MediaView(QWidget* parent) : QWidget(parent) {
 
     filters_ = new QButtonGroup(this);
     filters_->setExclusive(true);
-    const char* names[] = { "tab.mediaAll", "tab.mediaPictures", "tab.mediaVideos", "tab.mediaLinks" };
-    for (int i = 0; i < 4; ++i) {
-        auto* tab = new QPushButton(text(names[i]), tabs);
+    const char* names[] = { "tab.mediaAll", "tab.mediaPictures", "tab.mediaVideos", "tab.mediaSounds", "tab.mediaLinks", "tab.mediaAlbums" };
+    for (int i = 0; i < 6; ++i) {
+        auto* tab = new synapsys::ui::BoldSafe<QPushButton>(text(names[i]), tabs);
         tab->setObjectName(QStringLiteral("channelBarTab"));
         tab->setCheckable(true);
         tab->setCursor(Qt::PointingHandCursor);
@@ -560,13 +647,16 @@ MediaView::MediaView(QWidget* parent) : QWidget(parent) {
     galleryBody_ = new QStackedWidget(gallery_);
     galleryBody_->setObjectName(QStringLiteral("mediaPages"));
     grid_ = new MediaTileList(false, galleryBody_);
-    grid_->setItemDelegate(new MediaTileDelegate(lookup, nullptr, kTileGap, grid_));
+    grid_->setItemDelegate(new MediaTileDelegate(lookup, nullptr, &playing_, kTileGap, grid_));
     galleryBody_->addWidget(grid_);
 
     message_ = plainLabel(QString(), "mediaMessage", galleryBody_);
     message_->setAlignment(Qt::AlignCenter);
     message_->setWordWrap(true);
     galleryBody_->addWidget(message_);
+
+    albumGrid_ = new MediaAlbumGrid(false, galleryBody_);
+    galleryBody_->addWidget(albumGrid_);
     galleryColumn->addWidget(galleryBody_, 1);
     pages_->addWidget(gallery_);
 
@@ -624,6 +714,18 @@ MediaView::MediaView(QWidget* parent) : QWidget(parent) {
     posterPicture_->onClick = [this] { play(); };
     posterColumn->addWidget(posterPicture_);
     stage_->addWidget(poster_);
+
+    // A sound: its cover, or its glyph, to play it in the dock from.
+    soundStage_ = new QWidget(stage_);
+    auto* soundColumn = new QVBoxLayout(soundStage_);
+    soundColumn->setContentsMargins(0, 0, 0, 0);
+    soundPicture_ = new MediaPictureStage(soundStage_);
+    soundPicture_->setPlayMark(true);
+    soundPicture_->setGlyph(kWaveIcon);
+    soundPicture_->setToolTip(text("tooltip.mediaPlaySound"));
+    soundPicture_->onClick = [this] { play(); };
+    soundColumn->addWidget(soundPicture_);
+    stage_->addWidget(soundStage_);
 
     // The player's own controls lie on the panel, as the board has them; only its picture is dark.
     playerPage_ = new QWidget(stage_);
@@ -686,9 +788,14 @@ MediaView::MediaView(QWidget* parent) : QWidget(parent) {
     viewerColumn->addLayout(foot);
 
     strip_ = new MediaTileList(true, viewer_);
-    strip_->setItemDelegate(new MediaTileDelegate(lookup, &open_, 8, strip_));
+    strip_->setItemDelegate(new MediaTileDelegate(lookup, &open_, nullptr, 8, strip_));
     viewerColumn->addWidget(strip_);
     pages_->addWidget(viewer_);
+
+    // --- An album. ---
+    albumPage_ = new MediaAlbumPage(pages_);
+    pages_->addWidget(albumPage_);
+    connect(sounds_, &SoundQueue::currentChanged, albumPage_, &MediaAlbumPage::setPlaying);
 
     // What is asked for here goes to the controller.
     connect(filters_, &QButtonGroup::idClicked, this, &MediaView::filterChanged);
@@ -737,7 +844,7 @@ void MediaView::fitToHeight() {
 
     // Short of room, the other items' strip goes first, then a link's description; the pictures may get smaller.
     strip_->setVisible(roomy_);
-    for (MediaPictureStage* stage : { picture_, posterPicture_, linkPicture_ })
+    for (MediaPictureStage* stage : { picture_, posterPicture_, soundPicture_, linkPicture_ })
         stage->setMinimumHeight(roomy_ ? kStageMinimum : kStageMinimumShort);
 
     const Item* item = itemById(open_);
@@ -754,7 +861,12 @@ MediaView::~MediaView() {
 
 const MediaView::Item* MediaView::itemById(const QString& id) const {
     const auto it = rows_.constFind(id);
-    return it == rows_.constEnd() ? nullptr : &items_[*it];
+    if (it != rows_.constEnd()) return &items_[*it];
+
+    // One of an album's that the gallery has not shown.
+    for (const Item& item : albumItems_)
+        if (item.id == id) return &item;
+    return nullptr;
 }
 
 void MediaView::setItems(const QVector<Item>& items, bool more) {
@@ -781,13 +893,69 @@ void MediaView::setItems(const QVector<Item>& items, bool more) {
     strip_->horizontalScrollBar()->setValue(across);
 
     // The one open, gone: back to the gallery.
-    if (!open_.isEmpty() && !rows_.contains(open_) && pages_->currentWidget() == viewer_) showGallery();
+    if (!open_.isEmpty() && !itemById(open_) && pages_->currentWidget() == viewer_) showGallery();
     else if (!open_.isEmpty()) showOpen();
 }
 
+void MediaView::appendItems(const QVector<Item>& items, bool more) {
+    more_ = more;
+    for (const Item& item : items) {
+        if (rows_.contains(item.id)) continue;
+
+        rows_.insert(item.id, int(items_.size()));
+        items_.append(item);
+        for (MediaTileList* list : { grid_, strip_ }) {
+            auto* tile = new QListWidgetItem(list);
+            tile->setData(kIdRole, item.id);
+            tile->setToolTip(synapsys::ui::plainToolTip(item.title));
+        }
+    }
+
+    for (MediaTileList* list : { grid_, strip_ }) list->relayout();
+}
+
+void MediaView::prependItem(const Item& item) {
+    if (rows_.contains(item.id)) return;
+
+    items_.prepend(item);
+    rows_.clear();
+    for (int i = 0; i < items_.size(); ++i) rows_.insert(items_[i].id, i);
+
+    for (MediaTileList* list : { grid_, strip_ }) {
+        auto* tile = new QListWidgetItem;
+        tile->setData(kIdRole, item.id);
+        tile->setToolTip(synapsys::ui::plainToolTip(item.title));
+        list->insertItem(0, tile);
+        list->relayout();
+    }
+}
+
+void MediaView::removeItem(const QString& id) {
+    const auto at = rows_.constFind(id);
+    if (at == rows_.constEnd()) return;
+
+    const int row = *at;
+    items_.removeAt(row);
+    rows_.clear();
+    for (int i = 0; i < items_.size(); ++i) rows_.insert(items_[i].id, i);
+
+    for (MediaTileList* list : { grid_, strip_ }) {
+        delete list->takeItem(row);
+        list->relayout();
+    }
+
+    // The one open, gone: back to the gallery.
+    if (id == open_ && pages_->currentWidget() == viewer_ && !itemById(open_)) showGallery();
+}
+
 void MediaView::updateItem(const Item& item) {
+    for (Item& kept : albumItems_)
+        if (kept.id == item.id) kept = item;
     const auto it = rows_.constFind(item.id);
-    if (it == rows_.constEnd()) return;
+    if (it == rows_.constEnd()) {
+        if (item.id == open_ && pages_->currentWidget() == viewer_) showOpen();
+        return;
+    }
 
     items_[*it] = item;
     refreshTiles();
@@ -802,20 +970,55 @@ void MediaView::refreshTiles() {
 void MediaView::showGallery() {
     dropPlayer();
     open_.clear();
+    fromAlbum_ = false;
+    albumItems_.clear();
     pages_->setCurrentWidget(gallery_);
     refreshTiles();
 }
 
-void MediaView::openItem(const QString& itemId) {
-    if (!rows_.contains(itemId)) return;
+void MediaView::showAlbumGrid() {
+    galleryBody_->setCurrentWidget(albumGrid_);
+}
 
+void MediaView::showAlbum(const QVector<Item>& items) {
+    dropPlayer();
+    open_.clear();
+    albumItems_ = items;
+    fromAlbum_ = true;
+    albumPage_->setPlaying(sounds_->currentItemId());
+    pages_->setCurrentWidget(albumPage_);
+}
+
+bool MediaView::albumOpen() const {
+    return fromAlbum_ && (pages_->currentWidget() == albumPage_ || pages_->currentWidget() == viewer_);
+}
+
+void MediaView::goBack() {
+    if (!fromAlbum_ || pages_->currentWidget() != viewer_) {
+        showGallery();
+        return;
+    }
+    dropPlayer();
+    open_.clear();
+    pages_->setCurrentWidget(albumPage_);
+}
+
+void MediaView::openItem(const QString& itemId) {
+    if (!itemById(itemId)) return;
+
+    // From the gallery's tiles, the album is left behind.
+    if (pages_->currentWidget() == gallery_) {
+        fromAlbum_ = false;
+        albumItems_.clear();
+    }
     if (itemId != open_) dropPlayer();
     open_ = itemId;
     pages_->setCurrentWidget(viewer_);
     showOpen();
 
-    // The strip at the one open.
-    if (QListWidgetItem* tile = strip_->item(rows_.value(itemId))) strip_->scrollToItem(tile, QAbstractItemView::PositionAtCenter);
+    // The strip at the one open, where it has a tile there.
+    if (rows_.contains(itemId))
+        if (QListWidgetItem* tile = strip_->item(rows_.value(itemId))) strip_->scrollToItem(tile, QAbstractItemView::PositionAtCenter);
     refreshTiles();
 }
 
@@ -847,6 +1050,13 @@ void MediaView::showOpen() {
             }
             break;
 
+        case Kind::Audio:
+            soundPicture_->setPicture(item->picture);
+            soundPicture_->setGradientSeed(item->sound.id);
+            refreshSoundStage();
+            stage_->setCurrentWidget(soundStage_);
+            break;
+
         case Kind::Link:
             linkPicture_->setPicture(item->picture);
             linkPicture_->setVisible(!item->picture.id.isEmpty());
@@ -866,6 +1076,22 @@ void MediaView::showOpen() {
 
 void MediaView::play() {
     const Item* item = itemById(open_);
+    if (item && item->kind == Kind::Audio && !item->sound.id.isEmpty()) {
+        // The one in the queue already plays or pauses; another starts there.
+        if (sounds_->currentItemId() == item->id) {
+            sounds_->togglePause();
+            return;
+        }
+        SoundQueue::Entry entry;
+        entry.itemId = item->id;
+        entry.title = item->title;
+        entry.by = item->by;
+        entry.channelId = channelId_;
+        entry.file = item->sound;
+        entry.picture = item->picture;
+        sounds_->play({ entry }, 0);
+        return;
+    }
     if (!item || item->kind != Kind::Video || item->video.id.isEmpty()) return;
 
     dropPlayer();
@@ -942,6 +1168,10 @@ void MediaView::dropPlayer() {
     going->pause();
     going->hide();
     going->deleteLater();
+
+    // Its width goes with it: the stage no longer holds the view as wide as the player's controls.
+    playerPage_->layout()->invalidate();
+    stage_->updateGeometry();
 }
 
 void MediaView::showMessage(const QString& words) {
@@ -950,7 +1180,7 @@ void MediaView::showMessage(const QString& words) {
 }
 
 void MediaView::setFilter(int filter) {
-    if (QAbstractButton* tab = filters_->button(std::clamp(filter, 0, 3))) tab->setChecked(true);
+    if (QAbstractButton* tab = filters_->button(std::clamp(filter, 0, 5))) tab->setChecked(true);
 }
 
 void MediaView::setStatus(const QString& words) {
@@ -963,6 +1193,16 @@ void MediaView::setCanReact(bool canReact) {
     if (!open_.isEmpty() && pages_->currentWidget() == viewer_) showOpen();
 }
 
+void MediaView::refreshSoundStage() {
+    const bool current = !open_.isEmpty() && sounds_->currentItemId() == open_;
+    soundPicture_->setSoundState(current, current && sounds_->isPlaying());
+    soundPicture_->setToolTip(current && sounds_->isPlaying() ? text("tooltip.mediaPauseSound") : text("tooltip.mediaPlaySound"));
+}
+
+void MediaView::setDockShown(bool shown) {
+    dock_->setVisible(shown);
+}
+
 void MediaView::clear() {
     dropPlayer();
     if (popped_) popped_->close();
@@ -971,6 +1211,8 @@ void MediaView::clear() {
     open_.clear();
     items_.clear();
     rows_.clear();
+    albumItems_.clear();
+    fromAlbum_ = false;
     grid_->clear();
     strip_->clear();
     pages_->setCurrentWidget(gallery_);

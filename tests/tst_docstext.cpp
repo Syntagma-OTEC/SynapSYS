@@ -200,6 +200,49 @@ private slots:
         QCOMPARE(b, before);
         QCOMPARE(a, after);
     }
+
+    void quotesAreFoundNearWhereTheyWere() {
+        const QStringList texts{ QStringLiteral("one two one"), QString(), QStringLiteral("three one") };
+        QCOMPARE(docs::findQuote(texts, 0, 8, QStringLiteral("one")), qMakePair(0, 8));
+        QCOMPARE(docs::findQuote(texts, 0, 1, QStringLiteral("one")), qMakePair(0, 0));
+        // Gone from its stretch: the first anywhere; gone altogether: nowhere.
+        QCOMPARE(docs::findQuote(texts, 1, 0, QStringLiteral("three")), qMakePair(2, 0));
+        QCOMPARE(docs::findQuote(texts, 0, 0, QStringLiteral("four")), qMakePair(-1, 0));
+        QCOMPARE(docs::findQuote(texts, 9, 0, QString()), qMakePair(-1, 0));
+    }
+
+    void suggestionsChangeTheOccurrenceTheyWereAbout() {
+        const QString body = QStringLiteral("Say hi.\n\n![a](media:c514c909)\n\nhi and hi again");
+        const auto changed = [&](int block, const QString& quote, int occurrence, const QString& replacement) {
+            const auto out = docs::withSuggestion(body, block, quote, occurrence, replacement);
+            return out ? *out : QStringLiteral("<none>");
+        };
+        // The second stretch of words is block 2, after the row of files.
+        QCOMPARE(changed(2, QStringLiteral("hi"), 1, QStringLiteral("hello")), QStringLiteral("Say hi.\n\n![a](media:c514c909)\n\nhi and hello again"));
+        QCOMPARE(changed(0, QStringLiteral("hi"), 0, QString()), QStringLiteral("Say .\n\n![a](media:c514c909)\n\nhi and hi again"));
+        // More than there are: the last.
+        QCOMPARE(changed(2, QStringLiteral("hi"), 7, QStringLiteral("yo")), QStringLiteral("Say hi.\n\n![a](media:c514c909)\n\nhi and yo again"));
+        // Not as written, a row of files, no such stretch: nothing.
+        QVERIFY(!docs::withSuggestion(QStringLiteral("a **bold** word"), 0, QStringLiteral("bold word"), 0, QStringLiteral("x")));
+        QCOMPARE(changed(1, QStringLiteral("a"), 0, QStringLiteral("x")), QStringLiteral("<none>"));
+        QCOMPARE(changed(5, QStringLiteral("hi"), 0, QStringLiteral("x")), QStringLiteral("<none>"));
+    }
+
+    void commentWordsAreBoundedWhateverWasSealed() {
+        const docs::CommentWords w = docs::CommentWords::fromJson(QJsonObject{
+            {"text", QString(5000, QLatin1Char('x'))}, {"quote", QString(900, QLatin1Char('q'))}, {"block", -7}, {"from", 1 << 30},
+            {"replacement", QString(3000, QLatin1Char('r'))} });
+        QCOMPARE(w.text.size(), 2000);
+        QCOMPARE(w.quote.size(), 500);
+        QCOMPARE(w.block, -1);
+        QCOMPARE(w.replacement.size(), 2000);
+        QVERIFY(w.from <= 60000);
+
+        docs::CommentWords reply;
+        reply.text = QStringLiteral("ok");
+        QVERIFY(!reply.toJson().contains("quote"));
+        QCOMPARE(docs::CommentWords::fromJson(reply.toJson()).block, -1);
+    }
 };
 
 QTEST_MAIN(TestDocsText)

@@ -1,4 +1,5 @@
 #include "ApoptosisStep.h"
+#include "src/theme/Typography.h"
 
 #include "src/ui/Icons.h"
 #include "src/ui/PlainText.h"
@@ -81,8 +82,7 @@ ApoptosisStep::ApoptosisStep(QWidget* parent) : QFrame(parent) {
     codeBox_->setAlignment(Qt::AlignCenter);
     codeBox_->setTextInteractionFlags(Qt::TextSelectableByMouse);
     QFont mono = QFontDatabase::systemFont(QFontDatabase::FixedFont);
-    mono.setPixelSize(22);
-    mono.setWeight(QFont::DemiBold);
+    mono = synapsys::theme::textFont(synapsys::theme::Text::Title, mono);
     mono.setLetterSpacing(QFont::PercentageSpacing, 106);
     codeBox_->setFont(mono);
     codeBox_->setMinimumHeight(52);

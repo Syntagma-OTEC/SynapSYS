@@ -55,6 +55,8 @@ public:
         QStringList ownSettings;               ///< A category's channels with settings of their own.
 
         bool canEdit = false;                  ///< The user may change permissions at all.
+        bool madeByReflex = false;             ///< A reflex made this channel and sets its permissions, until it is taken over.
+        bool canTakeOver = false;              ///< The user may take it over: Manage Channels.
         bool isPrivate = false;                ///< @everyone is denied View Channel in the set.
         QVector<Subject> access;               ///< Who is allowed View Channel, @everyone aside.
         QVector<Subject> subjects;             ///< @everyone, then everyone the set names or that was added.
@@ -96,6 +98,9 @@ signals:
 
     /** @brief The channel should follow its category again. */
     void syncRequested();
+
+    /** @brief The administrators take a reflex-made channel over, for good. */
+    void takeOverRequested();
 
     /**
      * @brief The private switch was flipped.

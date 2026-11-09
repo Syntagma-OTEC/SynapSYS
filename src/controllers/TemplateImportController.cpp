@@ -74,6 +74,43 @@ TemplateImportController::TemplateImportController(MessageController* messageCon
     });
     connect(messageController_, &MessageController::forumSettingsReceived, this, &TemplateImportController::onForumSettings);
 
+    // Roles pages: on export each one as it comes; on import, the roles made pickable, then each page saved.
+    connect(messageController_, &MessageController::rolesPageReceived, this, [this](bool ok, const QJsonObject& page) {
+        const QString id = page["channelId"].toString();
+        if (exportPath_.isEmpty() || !exportRolePages_.contains(id)) return;
+        exportRolePages_.removeAll(id);
+        if (ok)
+            for (auto& category : exportShape_.categories)
+                for (auto& channel : category.channels)
+                    if (QString::number(channel.id) == id) channel.rolesPage = page;
+        if (exportForums_.isEmpty() && exportRolePages_.isEmpty()) finishExport();
+    });
+    connect(messageController_, &MessageController::roleManageResult, this, [this](bool, const QString& action, const QString& roleId, const QString&) {
+        if (action != QLatin1String("update") || !picksWaiting_.remove(roleId) || !picksWaiting_.isEmpty()) return;
+        pageWait_->stop();
+        saveNextRolesPage();
+    });
+    connect(messageController_, &MessageController::rolesPageSaved, this, [this](bool ok, const QString&) {
+        if (!pageWaiting_ || pendingPages_.isEmpty()) return;
+        pageWaiting_ = false;
+        pageWait_->stop();
+        (ok ? pagesSaved_ : pagesFailed_) << pendingPages_.takeFirst().name;
+        saveNextRolesPage();
+    });
+
+    pageWait_ = new QTimer(this);
+    pageWait_->setSingleShot(true);
+    pageWait_->setInterval(kExportWaitMs);
+    connect(pageWait_, &QTimer::timeout, this, [this] {
+        // An answer that never came: the roles go on as they are, a page counts as not set up.
+        if (!picksWaiting_.isEmpty()) picksWaiting_.clear();
+        else if (pageWaiting_ && !pendingPages_.isEmpty()) {
+            pageWaiting_ = false;
+            pagesFailed_ << pendingPages_.takeFirst().name;
+        }
+        saveNextRolesPage();
+    });
+
     // A logout ends whatever was under way.
     connect(session_, &synapsys::session::ClientSession::cleared, this, [this] {
         keyWait_->stop();
@@ -89,6 +126,13 @@ TemplateImportController::TemplateImportController(MessageController* messageCon
         reflexWaiting_ = false;
         valuesWaiting_ = 0;
         reflexesSaved_ = reflexesFailed_ = 0;
+        exportRolePages_.clear();
+        pageWait_->stop();
+        picksWaiting_.clear();
+        pendingPages_.clear();
+        pagesSaved_.clear();
+        pagesFailed_.clear();
+        pageWaiting_ = false;
         busy_ = false;
     });
 }
@@ -141,6 +185,7 @@ void TemplateImportController::onImported(const QJsonObject& obj) {
     const QJsonObject channels = obj["channels"].toObject();
     importedRoles_ = obj["roles"].toObject();
     importedChannels_ = channels;
+    importedCategories_ = obj["categories"].toObject();
     emit imported(obj["roles"].toObject().size(), obj["categories"].toObject().size(), channels.size());
 
     // The forums that have something to set, by the ids their references were given.
@@ -199,7 +244,8 @@ void TemplateImportController::settleNext() {
     for (const auto& tag : std::as_const(settings.tags)) ids.append(tag.id);
 
     awaitingSave_ = true;
-    send(MAGIC_FORUM_SETTINGS_SAVE, QJsonObject{ {"channelId", next.channelId}, {"content", sealed}, {"tagIds", ids} });
+    // Templates carry no question and answer mode: a forum starts as a plain one.
+    send(MAGIC_FORUM_SETTINGS_SAVE, QJsonObject{ {"channelId", next.channelId}, {"content", sealed}, {"tagIds", ids}, {"qa", false} });
 }
 
 void TemplateImportController::onForumSaved(bool ok) {
@@ -215,7 +261,79 @@ void TemplateImportController::finishForums() {
     if (!busy_) return;
     emit forumsSettled(saved_, failed_);
 
-    // Busy until its reflexes are in too: another import meanwhile would take their answers.
+    // Busy until its Roles pages and reflexes are in too: another import meanwhile would take their answers.
+    if (!importRolesPages() && !importReflexes()) busy_ = false;
+}
+
+bool TemplateImportController::importRolesPages() {
+    // The template's role references, as the server named what it made of them.
+    QHash<QString, QString> roles;
+    for (int i = 0; i < draft_.roles.size(); ++i) {
+        const QString id = importedRoles_.value(templates::roleRef(i)).toString();
+        if (!id.isEmpty() && !draft_.roles[i].nativeRef.isEmpty()) roles.insert(draft_.roles[i].nativeRef, id);
+    }
+
+    pendingPages_.clear();
+    pagesSaved_.clear();
+    pagesFailed_.clear();
+    for (int i = 0; i < draft_.items.size(); ++i) {
+        const templates::DraftItem& item = draft_.items[i];
+        if (item.type != synapsys::model::ChannelType::Roles || item.rolesPage.isEmpty()) continue;
+        const QString id = importedChannels_.value(templates::itemRef(draft_, i)).toString();
+        if (id.isEmpty()) continue;
+
+        // Only roles members will be able to pick: the server refuses a page offering any other.
+        const QJsonObject page = templates::rolesPageFor(item.rolesPage, [&](const QString& ref) {
+            for (const templates::DraftRole& role : std::as_const(draft_.roles))
+                if (role.nativeRef == ref && role.include && role.selfAssignable) return roles.value(ref);
+            return QString();
+        });
+        if (page.isEmpty()) pagesFailed_ << item.name;
+        else pendingPages_.append({ id, item.name, page });
+    }
+    if (pendingPages_.isEmpty() && pagesFailed_.isEmpty()) return false;
+
+    // A page offers only roles members may pick, so those the template lets members pick become so first: the
+    // owner saw them in the preview, and the server allows it only for roles with everyday permissions.
+    picksWaiting_.clear();
+    for (int i = 0; i < draft_.roles.size(); ++i) {
+        const templates::DraftRole& role = draft_.roles[i];
+        const QString id = roles.value(role.nativeRef);
+        if (!role.include || !role.selfAssignable || id.isEmpty()) continue;
+        picksWaiting_.insert(id);
+        send(MAGIC_ROLE_MANAGE, QJsonObject{ {"action", "update"}, {"roleId", id}, {"selfAssignable", true} });
+    }
+
+    if (picksWaiting_.isEmpty() || !socketManager_->isConnected()) {
+        picksWaiting_.clear();
+        saveNextRolesPage();
+    } else {
+        pageWait_->start();
+    }
+    return true;
+}
+
+void TemplateImportController::saveNextRolesPage() {
+    if (pageWaiting_) return;
+    if (pendingPages_.isEmpty() || !socketManager_->isConnected()) {
+        for (const PendingPage& p : std::as_const(pendingPages_)) pagesFailed_ << p.name;
+        pendingPages_.clear();
+        finishRolesPages();
+        return;
+    }
+
+    QJsonObject request = pendingPages_.first().page;
+    request["channelId"] = pendingPages_.first().channelId;
+    pageWaiting_ = true;
+    pageWait_->start();
+    send(MAGIC_ROLEMENU_SAVE, request);
+}
+
+void TemplateImportController::finishRolesPages() {
+    pageWait_->stop();
+    emit rolesPagesSettled(pagesSaved_, pagesFailed_);
+    pagesSaved_.clear();
+    pagesFailed_.clear();
     if (!importReflexes()) busy_ = false;
 }
 
@@ -230,7 +348,9 @@ bool TemplateImportController::importReflexes() {
     }
     QHash<QString, QString> channels;
     for (int i = 0; i < draft_.items.size(); ++i) {
-        const QString id = importedChannels_.value(templates::itemRef(draft_, i)).toString();
+        // A category too: a Create channel step names where it makes its channels.
+        const QString ref = templates::itemRef(draft_, i);
+        const QString id = (draft_.items[i].isCategory() ? importedCategories_ : importedChannels_).value(ref).toString();
         if (!id.isEmpty() && !draft_.items[i].nativeRef.isEmpty()) channels.insert(draft_.items[i].nativeRef, id);
     }
 
@@ -303,20 +423,24 @@ void TemplateImportController::exportTemplate(const templates::ServerShape& shap
     exportShape_ = shape;
     exportPath_ = path;
     exportForums_.clear();
+    exportRolePages_.clear();
     exportPhase_ = ExportPhase::Forums;
 
     // A forum's guidelines and tags are sealed on the server: asked for, then unsealed.
     for (const auto& category : std::as_const(exportShape_.categories))
-        for (const auto& channel : category.channels)
+        for (const auto& channel : category.channels) {
             if (channel.type == synapsys::model::ChannelType::Forum && messageController_->hasChannelKey(QString::number(channel.id)))
                 exportForums_ << QString::number(channel.id);
+            if (channel.type == synapsys::model::ChannelType::Roles) exportRolePages_ << QString::number(channel.id);
+        }
 
-    if (exportForums_.isEmpty() || !socketManager_->isConnected()) {
+    if ((exportForums_.isEmpty() && exportRolePages_.isEmpty()) || !socketManager_->isConnected()) {
         finishExport();
         return;
     }
 
     for (const QString& id : std::as_const(exportForums_)) send(MAGIC_FORUM_SETTINGS_GET, QJsonObject{ {"channelId", id} });
+    for (const QString& id : std::as_const(exportRolePages_)) send(MAGIC_ROLEMENU_GET, QJsonObject{ {"channelId", id} });
     exportWait_->start();
 }
 
@@ -343,7 +467,7 @@ void TemplateImportController::onForumSettings(const QJsonObject& obj) {
             for (const auto& tag : std::as_const(settings.tags)) channel.tags << tag.name;
         }
 
-    if (exportForums_.isEmpty()) finishExport();
+    if (exportForums_.isEmpty() && exportRolePages_.isEmpty()) finishExport();
 }
 
 void TemplateImportController::setReflexController(ReflexController* reflexes) {
@@ -430,6 +554,7 @@ void TemplateImportController::writeExport() {
     const QString path = exportPath_;
     exportPath_.clear();
     exportForums_.clear();
+    exportRolePages_.clear();
 
     // Whole or not at all: never half a file where an earlier one was.
     QSaveFile file(path);

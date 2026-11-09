@@ -5,9 +5,9 @@
  */
 
 #include "PrivacySection.h"
+#include "src/ui/Avatars.h"
 #include "src/ui/pages/SettingsCard.h"
 #include "src/network/BlockedUsers.h"
-#include "src/utils/AvatarCache.h"
 #include "src/utils/DateTimeFormat.h"
 #include "src/ui/Icons.h"
 #include "src/ui/components/elements/ToggleSwitch/ToggleSwitch.h"
@@ -376,9 +376,9 @@ void PrivacySection::addRow(quint64 userId, const Person& person, qint64 blocked
 
     auto* picture = new QLabel(row);
     picture->setFixedSize(kAvatar, kAvatar);
-    if (!person.avatarBase64.isEmpty())
-        picture->setPixmap(AvatarCache::instance().get(QStringLiteral("blocked:") + QString::number(userId),
-                                                       person.avatarBase64, kAvatar, true));
+    picture->setPixmap(synapsys::ui::avatar::of(person.username.isEmpty() ? person.shownName : person.username,
+                                                person.avatarBase64, kAvatar, true,
+                                                QStringLiteral("blocked:") + QString::number(userId)));
     h->addWidget(picture);
 
     // Names are anyone's text: plain, never markup.

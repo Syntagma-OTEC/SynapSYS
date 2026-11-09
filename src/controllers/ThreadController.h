@@ -17,8 +17,11 @@
 #pragma once
 
 #include "src/model/Message.h"
+#include "src/model/RosterMember.h"
 #include "src/model/Thread.h"
+#include "src/ui/components/elements/Threads/ThreadAudience.h"
 
+#include <optional>
 #include <QHash>
 #include <QJsonArray>
 #include <QJsonObject>
@@ -33,6 +36,7 @@ class QStandardItem;
 class QTimer;
 class ThreadListPanel;
 class ThreadPanel;
+class ThreadToForumDialog;
 class UiMessageDelegate;
 class UiMessageModel;
 
@@ -146,12 +150,35 @@ namespace synapsys::controller {
         /** @brief The forum post open, as it stands now: its words, its tags, its solution. */
         void updateForumPost(const synapsys::model::Message& post);
 
+    public:
+        /**
+         * @brief Whether the forum open is in question and answer mode: a post's replies are then
+         *        answers, all of them loaded (up to model::forum::kMaxOrderedAnswers) and put in order,
+         *        the accepted one first. Changed while a post is open, its replies come again.
+         */
+        void setForumAnswers(bool on);
+
+        /** @brief How a question's answers are ordered. */
+        enum class AnswerOrder { Votes, Newest };
+
+        /** @brief Orders the answers of the post open, and those of the next. */
+        void setAnswerOrder(AnswerOrder order);
+
+        /** @return How answers are ordered. */
+        AnswerOrder answerOrder() const { return order_; }
+
+        /** @brief A reply's votes as they stand now; whether this account's is among them, when known. */
+        void setAnswerVotes(const QString& replyId, int votes, std::optional<bool> voted);
+
     signals:
         /** @brief A thread opened, or the one open closed. */
         void openChanged();
 
         /** @brief A forum thread opened without its post: it is wanted, by its message's id. */
         void forumPostWanted(const QString& postId);
+
+        /** @brief A message elsewhere is wanted: a thread's forum post, in its forum. */
+        void messageWanted(const QString& channelId, const QString& messageId);
 
 
     private:
@@ -197,11 +224,20 @@ namespace synapsys::controller {
         /** @brief Asks for a name, then sends the request to start a thread. */
         void askAndStart(const QString& messageId, const QString& suggestion);
 
-        /** @brief Asks the server, once each, about threads the open channel's messages started that are not known. */
+        /** @brief Notes the threads that rows @p first to @p last (-1: the end) of the open channel started and that are not known. */
+        void collectUnknownThreads(int first, int last);
+
+        /** @brief Asks the server, once each, about the threads noted. */
+        void sendUnknownThreads();
+
+        /** @brief Asks about every thread the open channel's messages started that is not known. */
         void lookUpUnknownThreads();
 
-        /** @brief Asks the server for the messages replies in the open thread answer that are not loaded. */
-        void lookUpReplyParents();
+        /** @brief Notes the messages that replies in rows @p first to @p last of the open thread answer and that are not loaded. */
+        void collectReplyParents(int first, int last);
+
+        /** @brief Asks the server for the reply parents noted. */
+        void sendReplyParents();
 
         /** @brief A thread request, sent if connected. */
         void send(quint32 magic, const QJsonObject& request);
@@ -233,6 +269,23 @@ namespace synapsys::controller {
         bool hasOlder_ = false;
         bool loadingOlder_ = false;
 
+        /** @brief Question and answer mode, how its answers go, and whether those of the post open are all in, in order. */
+        bool answers_ = false;
+        AnswerOrder order_ = AnswerOrder::Votes;
+        bool ordered_ = false;
+
+        /** @return Whether the post open is a question whose answers are put in order. */
+        bool answering() const { return forum_ && answers_; }
+
+        /** @brief Loads the next older page of a question's answers, or, with all of them in, puts them in order. */
+        void continueAnswers();
+
+        /** @brief Puts the answers in order under the post: the accepted one, then by votes or newest first. */
+        void orderAnswers(bool keepScroll);
+
+        /** @brief What the line under the post says of the order. */
+        void showAnswerOrder();
+
         /** @brief A thread to open once the server has said what it is; 0 for none. */
         quint64 pendingOpen_ = 0;
 
@@ -243,12 +296,40 @@ namespace synapsys::controller {
         /** @brief Threads already asked about by id: each is asked about once. */
         QSet<quint64> askedById_;
 
+        /** @brief Thread ids found in the rows that came in and not asked about yet. */
+        QSet<quint64> unknownIds_;
+
         /** @brief True while a look-up of unknown threads waits for the event loop. */
         bool lookupScheduled_ = false;
 
         /** @brief Reply parents already asked for in the open thread, and whether a look-up waits for the event loop. */
         QSet<QString> requestedRefs_;
+        QSet<QString> unknownRefs_;
         bool refsScheduled_ = false;
+
+        /** @brief Turns the open thread into a forum post, after asking which forum and tags. */
+        void askToForum();
+
+        /** @brief The thread being turned into a forum post, asked about. */
+        QPointer<ThreadToForumDialog> toForum_;
+
+        /** @brief Shows a private thread's people, for its starter or a moderator to change, or one put in it to leave. */
+        void showPeople();
+
+        /** @return The server's members who can be put in a private thread, by name. */
+        QVector<ThreadAudienceChips::Person> people() const;
+
+        /** @return Whether this account may change who is in @p thread: its starter, or one who manages private threads there. */
+        bool mayChangePeople(const synapsys::model::Thread& thread) const;
+
+        /** @brief Forgets a thread this account no longer sees, keeping only that its first message started one. */
+        void hide(const synapsys::model::Thread& thread);
+
+        /** @brief Who is on the server, for putting in a private thread: id to name and username. */
+        QHash<quint64, ThreadAudienceChips::Person> roster_;
+
+        /** @brief Private threads this account is not in, known only to be there: id to channel. */
+        QHash<quint64, quint64> hidden_;
 
         /** @brief The threads list, and the channel it lists. */
         ThreadListPanel* list_ = nullptr;

@@ -22,6 +22,7 @@
 class QScrollArea;
 class QStackedWidget;
 class QLabel;
+class QPushButton;
 class CalendarMonth;
 class CalendarWeek;
 class CalendarWeekHeader;
@@ -49,6 +50,20 @@ public:
         QColor  colour;
         int     going = 0;
         QString mine;         ///< What this account said: "going", "maybe", "cant"; empty for nothing.
+        QString place;        ///< The call it happens in, "Lounge › Raid team"; empty for none.
+        bool    placeStreaming = false;
+        bool    joinOpen = false; ///< Near enough to its start, and not over, to be joined.
+        bool    mayJoin = false;  ///< This account may connect there.
+    };
+
+    /** @brief An occurrence near enough to be joined, for the line over the calendar. */
+    struct Soon {
+        QString eventId;      ///< Empty for none: the line is hidden.
+        qint64  occurrence = 0;
+        QString title;
+        QString when;         ///< "starts in 5 minutes", "is on now".
+        bool    streaming = false;
+        bool    mayJoin = false;
     };
 
     explicit CalendarView(QWidget* parent = nullptr);
@@ -69,6 +84,9 @@ public:
 
     /** @brief Words in place of the events: why there are none to show. Empty shows them. */
     void showMessage(const QString& words);
+
+    /** @brief The line over the calendar for what is about to start, or none. */
+    void setSoon(const Soon& soon);
 
     /** @return The first and last days a view of @p mode around @p anchor shows, in this device's time. */
     static QPair<QDate, QDate> span(Mode mode, const QDate& anchor);
@@ -92,6 +110,9 @@ signals:
     /** @brief A day's "+ more" was clicked: its week, to see all of it. */
     void dayMoreRequested(const QDate& day);
 
+    /** @brief An occurrence's Join was clicked: into the call it happens in. */
+    void joinRequested(const QString& eventId, qint64 occurrence);
+
 private:
     QStackedWidget* pages_ = nullptr;
     CalendarMonth*  month_ = nullptr;
@@ -102,6 +123,11 @@ private:
     QScrollArea*    agendaScroll_ = nullptr;
     CalendarAgenda* agenda_ = nullptr;
     QLabel*         message_ = nullptr;
+    QWidget*        soon_ = nullptr;
+    QLabel*         soonTitle_ = nullptr;
+    QLabel*         soonWhen_ = nullptr;
+    QPushButton*    soonJoin_ = nullptr;
+    Soon            soonShown_;
 
     QVector<Occurrence> items_;
     QDate anchor_;

@@ -13,6 +13,7 @@
 #include "ReflexUi.h"
 #include "src/model/Role.h"
 
+#include <QComboBox>
 #include <QFrame>
 #include <QJsonArray>
 #include <QJsonObject>
@@ -22,7 +23,7 @@
 
 #include <functional>
 
-class QComboBox;
+class QCheckBox;
 class QLabel;
 class QLineEdit;
 class QPushButton;
@@ -50,6 +51,11 @@ namespace synapsys::ui::reflexes {
         QVector<QPair<QString, quint64>> calendars;      ///< Calendars, lists and forums: where those steps make things.
         QVector<QPair<QString, quint64>> lists;
         QVector<QPair<QString, quint64>> forums;
+        QVector<QPair<QString, quint64>> categories;     ///< Where a Create channel step makes its channels.
+        QVector<QPair<QString, quint64>> rolesPages;     ///< Roles channels: where a pick sets it off.
+        quint64 triggerList = 0;                         ///< The one list a list item trigger names; 0 for none or several.
+        QVector<QPair<QString, quint64>> announcements;  ///< Announcement channels: where a post going out sets it off.
+        bool madeChannel = false;                        ///< A Create channel step is among the steps: what it made has values.
         bool inButton = false;                           ///< A button's steps: whoever pressed is the user; no buttons, waits or forms.
         bool again = false;                              ///< That button may be pressed again: nothing under it decides the post.
         int formQuestions = -1;                          ///< Questions of the forms it asks with, the most; -1 for none.
@@ -93,8 +99,57 @@ namespace synapsys::ui::reflexes {
     /** @brief Fills a combo with channels, the current one chosen. */
     void fillChannels(QComboBox* combo, const QVector<QPair<QString, quint64>>& channels, quint64 chosen);
 
+    /**
+     * @brief Fills a combo with channels to post in, and with the places a run has: the channel it is in, and the one an
+     *        earlier step made. A channel is "123"; a place is "@here" or "@new".
+     * @param chosen A channel's id, or a place with its @.
+     */
+    void fillPostChannels(QComboBox* combo, const EditorContext& ctx, const QVector<QPair<QString, quint64>>& channels, const QString& chosen);
+
     /** @brief Fills a combo with whom a step or a condition can be about: the member, who used it, member options. */
     void fillSubjects(QComboBox* combo, const EditorContext& ctx, const QString& chosen);
+
+    /**
+     * @class RoleSelect
+     * @brief Roles chosen from a dropdown: a box that says which, and opens a list of ticks that stays open while
+     *        several are picked. It never makes its row wider than the room there is.
+     */
+    class RoleSelect : public QComboBox {
+        Q_OBJECT
+    public:
+        /** @param offer The roles that can be ticked, by name and id, asked each time the list opens. */
+        RoleSelect(std::function<QVector<QPair<QString, quint64>>()> offer, std::function<QString(quint64)> nameOf,
+                   QWidget* parent = nullptr);
+
+        void setIds(const QVector<quint64>& ids);
+        QVector<quint64> ids() const { return ids_; }
+
+        /** @brief What it says while none is ticked: "Anyone", "Nobody else". */
+        void setEmptyText(const QString& text);
+
+        /** @brief The most that can be ticked; the rest are left unticked once it is reached. */
+        void setMaxIds(int most);
+
+        /** @brief What the list says when there is nothing to pick from: "No roles yet". */
+        void setNothingToPickText(const QString& text) { nothing_ = text; }
+
+        void showPopup() override;
+        void hidePopup() override {}
+
+    signals:
+        void changed();
+
+    private:
+        /** @brief Says which are ticked, in the box. */
+        void summarize();
+
+        std::function<QVector<QPair<QString, quint64>>()> offer_;
+        std::function<QString(quint64)> nameOf_;
+        QString emptyText_;
+        QString nothing_;
+        QVector<quint64> ids_;
+        int most_ = 25;
+    };
 
     /**
      * @class IdPills
@@ -171,14 +226,14 @@ namespace synapsys::ui::reflexes {
         void rebuild(const QJsonObject& condition);
 
         EditorContext* ctx_;
-        QWidget* line_ = nullptr;
+        QWidget* line_ = nullptr;           ///< A FieldGrid, built again when the shape changes.
         QComboBox* about_ = nullptr;        ///< A subject, "a value", or "the channel".
         QComboBox* verb_ = nullptr;
         QComboBox* role_ = nullptr;
         QComboBox* age_ = nullptr;
         QComboBox* value_ = nullptr;
         QLineEdit* operand_ = nullptr;
-        IdPills* channels_ = nullptr;
+        RoleSelect* channels_ = nullptr;
         bool building_ = false;
     };
 
@@ -196,6 +251,15 @@ namespace synapsys::ui::reflexes {
 
         /** @brief The first of its boxes, for the values panel. */
         ReflexValueEdit* firstBox() const;
+
+        /** @brief The choice between one text and several; a field of the card, put beside the box. */
+        QComboBox* modeBox() const { return mode_; }
+
+        /** @brief Who the words ping; a field of the card too. */
+        QComboBox* pingsBox() const { return pings_; }
+
+        /** @brief The small note at the right of the box's name, where its length is said. */
+        void setCounter(QLabel* counter);
 
     signals:
         void changed();
@@ -236,11 +300,12 @@ namespace synapsys::ui::reflexes {
             QWidget* row = nullptr;
             QLineEdit* name = nullptr;
             QComboBox* type = nullptr;
-            QWidget* rule = nullptr;
+            class FieldGrid* grid = nullptr;   ///< The card's fields.
+            QVector<QWidget*> ruleItems;       ///< What the type asks for, taken out and made again when it changes.
             QLineEdit* first = nullptr;     ///< Text: the longest; number: the least.
             QLineEdit* second = nullptr;    ///< Number: the most.
-            QPushButton* flag = nullptr;    ///< Member: not themselves.
-            QPushButton* required = nullptr;
+            QCheckBox* flag = nullptr;      ///< Member: not themselves.
+            QCheckBox* required = nullptr;
         };
 
         void addRow(const QJsonObject& option);
@@ -283,7 +348,14 @@ namespace synapsys::ui::reflexes {
         void buildBranches(const QJsonObject& step, QVBoxLayout* middle);
 
         /** @brief The steps added with buttons and forms: moderation, the other kinds of channel, a form, a mark (ReflexSteps.cpp). */
-        void buildMore(const QJsonObject& step, QVBoxLayout* middle, QWidget* line);
+        void buildMore(const QJsonObject& step, QVBoxLayout* middle);
+
+        /** @brief Sets the header's glyph and title. */
+        void setHead(Glyph g, const QString& title);
+
+        QLabel* glyph_ = nullptr;
+        QLabel* title_ = nullptr;
+        class FieldGrid* grid_ = nullptr;           ///< The card's fields.
 
         class LookEditor* look_ = nullptr;          ///< A post's or a reply's card and buttons.
         std::function<QJsonObject()> reader_;       ///< The steps buildMore() makes read themselves back.
@@ -307,8 +379,6 @@ namespace synapsys::ui::reflexes {
         QComboBox* unit_ = nullptr;
         QComboBox* op_ = nullptr;
         QComboBox* value_ = nullptr;
-        QWidget* line_ = nullptr;
-        QVector<QWidget*> order_;          ///< A value step's pieces, put in the order its op reads.
         ReflexValueEdit* lineText_ = nullptr;
 
         /** @brief A value step's words in the order its op reads: "Add 1 to points of …", "Set points of … to 0". */

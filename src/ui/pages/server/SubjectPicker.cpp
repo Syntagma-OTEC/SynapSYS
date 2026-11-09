@@ -1,4 +1,5 @@
 #include "SubjectPicker.h"
+#include "src/theme/Typography.h"
 #include "src/theme/DisplayPrefs.h"
 
 #include "src/ui/PopupArea.h"
@@ -60,7 +61,7 @@ public:
 
         if (row.heading) {
             QFont small = option.font;
-            small.setPixelSize(synapsys::theme::DisplayPrefs::textPx(11));
+            small = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, small);
             small.setWeight(QFont::DemiBold);
             small.setLetterSpacing(QFont::PercentageSpacing, 106);
             const QFontMetrics fm(small);
@@ -115,7 +116,7 @@ public:
         int right = r.right();
         if (!row.candidate.note.isEmpty()) {
             QFont small = option.font;
-            small.setPixelSize(synapsys::theme::DisplayPrefs::textPx(11));
+            small = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, small);
             const QFontMetrics fm(small);
             const QString note = fm.elidedText(row.candidate.note, Qt::ElideRight, r.width() / 3);
             const int width = fm.horizontalAdvance(note);

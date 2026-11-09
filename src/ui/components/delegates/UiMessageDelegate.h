@@ -40,6 +40,9 @@ public:
      */
     explicit UiMessageDelegate(QObject* parent = nullptr);
 
+    /** @return What "Remind them" says: itself, or how long ago they were reminded. */
+    QString remindText(const QModelIndex& index) const;
+
     /**
      * @brief Paints one message row.
      * @param painter The painter to draw with.
@@ -145,6 +148,23 @@ public:
     void setForumTagNames(std::function<QString(const QString&)> names) { forumTagName_ = std::move(names); }
 
     /**
+     * @brief A question and answer forum's post: each reply an answer in a card of its own, its
+     *        votes in a column beside it, the accepted one marked as such.
+     */
+    void setForumAnswers(bool on) {
+        if (on == forumAnswers_) return;
+        forumAnswers_ = on;
+        ++settingsGeneration_;
+        m_layoutCache.clear();   // answers are narrower by the votes' column
+    }
+
+    /** @brief Whether the post open has a menu of what may be done to it, behind a button in its head. */
+    void setForumMenu(bool shown) { forumMenu_ = shown; }
+
+    /** @brief How its answers are ordered, said at the end of the line under the post. */
+    void setAnswerOrderText(const QString& words) { answerOrder_ = words; }
+
+    /**
      * @brief Records which row the cursor is over.
      * @param index The row being hovered.
      */
@@ -178,6 +198,7 @@ public:
         QString   name;          ///< The thread's name; empty while it is not known.
         int       messages = 0;  ///< How many messages it holds.
         QDateTime lastActivity;  ///< Its newest message.
+        bool      hidden = false; ///< A private thread this account is not in: only that it is there.
     };
 
     /**
@@ -479,6 +500,11 @@ public:
     /** @brief A post's "Comment" was clicked, and it has no comments yet: its thread is to be started. */
     void postCommentClicked(const QModelIndex& index);
 
+    /** @brief On a post that asks: Got it, who has not, or remind them. */
+    void postAckClicked(const QModelIndex& index);
+    void postSeeWhoClicked(const QModelIndex& index);
+    void postRemindClicked(const QModelIndex& index);
+
     /**
      * @brief A reaction under a message was clicked: the account's own is added or taken back.
      * @param index The message.
@@ -536,11 +562,20 @@ public:
     void fileShowRequested(const QModelIndex& index, int fileIndex);
 
     /**
-     * @brief A video's poster was clicked, to play it.
+     * @brief A video's poster or a sound's button was clicked, to play it.
      * @param index The message.
      * @param fileIndex Which of its files.
      */
-    void videoPlayRequested(const QModelIndex& index, int fileIndex);
+    void playRequested(const QModelIndex& index, int fileIndex);
+
+    /** @brief An answer's vote button was clicked. */
+    void answerVoteClicked(const QModelIndex& index);
+
+    /** @brief The menu button in a forum post's head was clicked; @p globalRect is the button. */
+    void forumMenuRequested(const QRect& globalRect);
+
+    /** @brief How the answers are ordered was clicked; @p globalRect is where it says so. */
+    void answerOrderRequested(const QRect& globalRect);
 
     /**
      * @brief A row was clicked while choosing messages.
@@ -829,9 +864,9 @@ private:
      */
     struct FileCard {
         QRect card;    ///< The whole card.
-        QRect poster;  ///< A video's picture, which plays it; null for a file.
-        QRect action;  ///< The Save As or Show in Folder button.
-        QRect player;  ///< A video playing here: its picture and its controls; null otherwise.
+        QRect poster;  ///< A video's picture or a sound's button, which plays it; null for a file.
+        QRect action;  ///< The Save As or Show in Folder button; null while a sound plays in the card.
+        QRect player;  ///< A video or a sound playing here: its picture and its controls, or its bar; null otherwise.
     };
 
     /**
@@ -1104,6 +1139,32 @@ private:
     QString forumSolutionId_;
     std::function<QString(const QString&)> forumTagName_;
 
+    /** @brief See setForumAnswers(), setForumMenu(), setAnswerOrderText(). */
+    bool forumAnswers_ = false;
+    bool forumMenu_ = false;
+    QString answerOrder_;
+
+    /** @return Whether @p index is an answer of a question and answer post, drawn in a card with its votes. */
+    bool isAnswer(const QModelIndex& index) const;
+
+    /** @return A row as the message in it is laid out: an answer's beside its votes, inside its card; others as they are. */
+    QStyleOptionViewItem answerOption(const QStyleOptionViewItem& row, const QModelIndex& index) const;
+
+    /** @return An answer's card in its row; null for anything else. */
+    QRect answerCardRect(const QRect& row, const QModelIndex& index) const;
+
+    /** @return An answer's vote button in its row; null for anything else, or one's own. */
+    QRect voteButtonRect(const QRect& row, const QModelIndex& index) const;
+
+    /** @brief Paints an answer's card and its votes beside where the message goes. */
+    void paintAnswerCard(QPainter* painter, const QRect& row, const QModelIndex& index, const QFont& font) const;
+
+    /** @return The menu button in a forum post's head, in its row; null when it has none. */
+    QRect forumMenuRect(const QRect& row, const QModelIndex& index) const;
+
+    /** @return Where the line under a question says how its answers are ordered, in its row; null for none. */
+    QRect answerOrderRect(const QRect& row, const QModelIndex& index) const;
+
     /** @brief The width the rows were last laid out at, for what wraps in the bands over a message. */
     mutable int lastRowWidth_ = 0;
 
@@ -1123,6 +1184,12 @@ private:
         QRect footer;            ///< Its reactions and links.
         QRect comments;          ///< "N comments", or "Comment".
         QRect readAll;           ///< "Read all"; null when it is not folded.
+        QRect gotIt;             ///< A post that asks: its Got it button; null for any other.
+        QRect ackBar;            ///< How many got it, as a bar.
+        QRect ackText;           ///< "14 of 40 got it".
+        QRect notYet;            ///< "26 haven't", for its author and managers; null for others.
+        QRect seeWho;            ///< "See who".
+        QRect remind;            ///< "Remind them", or when they were last.
         int reactionsRight = 0;  ///< How far its reactions may run before the links.
         int bottom = 0;          ///< Where its row ends.
     };
@@ -1132,6 +1199,9 @@ private:
      * @param layout Its body's layout; without one, only where the body starts is known.
      */
     PostGeometry postGeometry(const QRect& row, const QModelIndex& index, const QFont& font, const CachedLayout* layout) const;
+
+    /** @return Where a post that asks has its parts on screen: Got it, "See who" and "Remind them"; nulls for none. */
+    PostGeometry postAckOnScreen(const QRect& itemRect, const QModelIndex& index) const;
 
     /** @return How wide a post's words run in its card: all of it, or what a cover beside them leaves. */
     int postTextWidth(const QRect& row, const QModelIndex& index) const;

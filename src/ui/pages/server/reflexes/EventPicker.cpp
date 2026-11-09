@@ -1,4 +1,5 @@
 #include "EventPicker.h"
+#include "src/theme/Typography.h"
 
 #include "src/theme/DisplayPrefs.h"
 #include "src/theme/ThemeColors.h"
@@ -82,7 +83,7 @@ public:
         name.setBold(true);
         const QFontMetrics nfm(name);
         QFont small = option.font;
-        small.setPointSizeF(std::max(7.0, option.font.pointSizeF() - 1.5));
+        small = synapsys::theme::textFont(synapsys::theme::Text::Meta, small);
         const QFontMetrics sfm(small);
         const int top = r.top() + (r.height() - nfm.height() - 2 - sfm.height()) / 2;
 

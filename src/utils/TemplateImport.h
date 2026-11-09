@@ -108,6 +108,7 @@ namespace synapsys::templates {
         bool divider = false;   ///< In a SynapSYS template: a divider.
         bool dividerLike = false; ///< From another app: a role drawn as a divider; see model::looksLikeDivider().
         QString dividerName;    ///< The name it takes if it becomes a divider: free here, like name.
+        bool selfAssignable = false; ///< In a SynapSYS template: members may pick it on its Roles pages.
     };
 
     /** @brief A category or channel of the template. */
@@ -128,6 +129,7 @@ namespace synapsys::templates {
         QString guidelines;               ///< A forum's topic.
         QStringList tags;                 ///< A forum's tags, as named here.
         QString nativeRef;                ///< In a SynapSYS template: a channel's reference, as its reflexes name it.
+        QJsonObject rolesPage;            ///< A Roles channel's page: {title?, description, groups}, its roles named by reference.
 
         /** @return Whether this is a category. */
         bool isCategory() const { return kind == SourceKind::Category; }
@@ -199,6 +201,15 @@ namespace synapsys::templates {
     /** @return The reference plan() gives the role at @p index. */
     QString roleRef(int index);
 
+    /**
+     * @brief A Roles page of the template with the new roles' ids in place of its references.
+     * @param page DraftItem::rolesPage.
+     * @param roleId Given a reference, the role's id as the server made it; empty for one that was not made.
+     * @return The page to save, roles that were not made left out, and groups left empty with them; empty
+     *         when nothing is left.
+     */
+    QJsonObject rolesPageFor(const QJsonObject& page, const std::function<QString(const QString&)>& roleId);
+
     /** @return The reference plan() gives the category or channel at @p index. */
     QString itemRef(const Draft& draft, int index);
 
@@ -234,6 +245,7 @@ namespace synapsys::templates {
             QVector<model::Overwrite> overwrites; ///< Its own set; empty while synced.
             QString guidelines;      ///< A forum's, unsealed.
             QStringList tags;        ///< A forum's tag names, unsealed.
+            QJsonObject rolesPage;   ///< A Roles channel's page as the server sends it, roles by id; empty if none came.
         };
         struct Category {
             quint64 id = 0;
@@ -272,7 +284,7 @@ namespace synapsys::templates {
      * kept apart; overwrites name roles by reference, and a channel lists
      * them only when it does not follow its category. Members' overwrites
      * stay behind: a template names nobody. Nothing anyone wrote goes into it
-     * but forums' guidelines and tag names.
+     * but forums' guidelines and tag names, and Roles channels' pages.
      *
      * @return The template, as JSON.
      */

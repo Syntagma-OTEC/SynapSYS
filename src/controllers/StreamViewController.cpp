@@ -21,6 +21,7 @@
 
 #include <QCoreApplication>
 #include <QCursor>
+#include <QToolTip>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPushButton>
@@ -342,8 +343,20 @@ void StreamViewController::showStartMenu() {
         }
     }
 
+    // A video of a media channel, played here for everyone in the call; from outside it, picking one joins it to watch.
+    if (session_->canIn(open, model::ShareScreen) && (inThisCall() || session_->canIn(open, model::Connect))) {
+        if (!menu.actions().isEmpty()) menu.addSeparator();
+        menu.addAction(menuIcon(u"play"), text("action.streamWatchTogether"), this, &StreamViewController::watchTogetherRequested);
+    }
+
     QPushButton* action = page_->channelBar()->actionButton();
     if (!menu.actions().isEmpty()) menu.exec(action->mapToGlobal(QPoint(0, action->height() + 4)));
+}
+
+void StreamViewController::setWatchNotes(const QHash<quint64, QString>& notes) {
+    if (notes == watchNotes_) return;
+    watchNotes_ = notes;
+    refresh();
 }
 
 void StreamViewController::showLiveMenu(voice::VideoKind kind, QWidget* anchor) {
@@ -406,9 +419,11 @@ void StreamViewController::refreshSide(const QVector<CallMember>& members, quint
             p.detail = text("label.streamWatchingCount").arg(what, QString::number(others));
             live.append(p);
         } else if (m.voice) {
+            p.detail = watchNotes_.value(m.userId);
             inVoice.append(p);
         } else {
             p.watching = true;
+            p.detail = watchNotes_.value(m.userId);
             watching.append(p);
         }
     }
@@ -692,6 +707,12 @@ void StreamViewController::setTheatre(bool on) {
 }
 
 void StreamViewController::openFromBar(bool fullScreen, QWidget* anchor) {
+    // Under Watch together, its picture.
+    if (page_->streamPanel()->watchShown()) {
+        emit watchWindowRequested(fullScreen);
+        return;
+    }
+
     // The focused stream, or the only other one there is; with several, a menu to pick from.
     const quint64 me = quint64(session_->user().userId());
     const quint64 focused = focus_ ? page_->streamPanel()->grid()->focusedUser() : 0;
@@ -706,7 +727,12 @@ void StreamViewController::openFromBar(bool fullScreen, QWidget* anchor) {
         openWindow(fullScreen, others.first().userId);
         return;
     }
-    if (others.isEmpty() || !anchor) return;
+    // Nobody else's to open: one's own is not received back, only its preview is shown.
+    if (others.isEmpty()) {
+        QToolTip::showText(QCursor::pos(), text("label.streamNothingToOpen"), anchor);
+        return;
+    }
+    if (!anchor) return;
 
     using synapsys::ui::Menu;
     Menu menu;

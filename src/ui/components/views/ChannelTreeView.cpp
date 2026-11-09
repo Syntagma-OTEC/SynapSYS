@@ -5,10 +5,16 @@
 #include "src/theme/ThemeColors.h"
 #include "src/ui/Icons.h"
 #include "src/ui/ModerationGlyphs.h"
+#include "src/ui/PlainText.h"
 
+#include <QCoreApplication>
+#include <QHelpEvent>
 #include <QHoverEvent>
+#include <QMouseEvent>
 #include <QPainter>
+#include <QPainterPath>
 #include <QStyleOptionViewItem>
+#include <QToolTip>
 
 namespace {
     /** @brief How strong a muted row is drawn. */
@@ -16,6 +22,10 @@ namespace {
 
     /** @brief The crossed bell's edge. */
     constexpr int kMutedBell = 13;
+
+    /** @brief A category's "+": its edge, and its glyph's. */
+    constexpr int kCreateEdge = 18;
+    constexpr int kCreateGlyph = 12;
 }
 
 ChannelTreeView::ChannelTreeView(QWidget* parent)
@@ -56,7 +66,63 @@ void ChannelTreeView::setHighlightsCurrent(bool on) {
     viewport()->update();
 }
 
+void ChannelTreeView::setCreateTest(std::function<bool(const QModelIndex&)> test) {
+    createTest_ = std::move(test);
+    viewport()->update();
+}
+
+bool ChannelTreeView::offersCreate(const QModelIndex& index) const {
+    return createTest_ && index.isValid() && !index.parent().isValid() && createTest_(index);
+}
+
+QRect ChannelTreeView::createRect(const QModelIndex& category) const {
+    const QRect row = visualRect(category);
+    return QRect(row.right() - 6 - kCreateEdge + 1, row.top() + (row.height() - kCreateEdge) / 2, kCreateEdge, kCreateEdge);
+}
+
+bool ChannelTreeView::showsCreate(const QModelIndex& category) const {
+    return offersCreate(category) && category == QModelIndex(hovered_);
+}
+
+void ChannelTreeView::mousePressEvent(QMouseEvent* event) {
+    const QModelIndex index = indexAt(event->position().toPoint());
+    if (event->button() == Qt::LeftButton && offersCreate(index) && createRect(index).contains(event->position().toPoint())) {
+        pressedCreate_ = index;
+        event->accept();
+        return;
+    }
+    QTreeView::mousePressEvent(event);
+}
+
+void ChannelTreeView::mouseReleaseEvent(QMouseEvent* event) {
+    if (pressedCreate_.isValid()) {
+        const QModelIndex category = pressedCreate_;
+        pressedCreate_ = QPersistentModelIndex();
+        event->accept();
+
+        // Used only when let go over it, as a button is.
+        const QRect plus = createRect(category);
+        if (event->button() == Qt::LeftButton && plus.contains(event->position().toPoint()) && offersCreate(category))
+            emit createRequested(category, QRect(viewport()->mapToGlobal(plus.topLeft()), plus.size()));
+        return;
+    }
+    QTreeView::mouseReleaseEvent(event);
+}
+
 bool ChannelTreeView::viewportEvent(QEvent* event) {
+    // The "+" says where the channel would go.
+    if (event->type() == QEvent::ToolTip) {
+        auto* help = static_cast<QHelpEvent*>(event);
+        const QModelIndex index = indexAt(help->pos());
+        if (offersCreate(index) && createRect(index).contains(help->pos())) {
+            QToolTip::showText(help->globalPos(),
+                               synapsys::ui::plainToolTip(QCoreApplication::translate("ChannelTreeView", "tooltip.createChannelIn")
+                                                              .arg(index.data(Qt::DisplayRole).toString())),
+                               viewport(), createRect(index));
+            return true;
+        }
+    }
+
     if (event->type() == QEvent::HoverMove || event->type() == QEvent::HoverEnter || event->type() == QEvent::HoverLeave) {
         const QModelIndex now = event->type() == QEvent::HoverLeave
             ? QModelIndex() : indexAt(static_cast<QHoverEvent*>(event)->position().toPoint());
@@ -68,6 +134,9 @@ bool ChannelTreeView::viewportEvent(QEvent* event) {
             if (was.isValid()) viewport()->update(visualRect(was));
             if (now.isValid()) viewport()->update(visualRect(now));
         }
+
+        // Its "+" lights while the pointer is on it.
+        if (now.isValid() && offersCreate(now)) viewport()->update(createRect(now));
     }
 
     return QTreeView::viewportEvent(event);
@@ -138,6 +207,27 @@ void ChannelTreeView::drawRow(QPainter* painter,
     }
 
     QTreeView::drawRow(painter, opt, index);
+
+    // A category's "+", while the row is pointed at; lit when the pointer is on the "+" itself.
+    if (isCategory && showsCreate(index)) {
+        const auto& theme = synapsys::theme::ThemeColors::instance();
+        const QRect plus = createRect(index);
+        const bool lit = plus.contains(viewport()->mapFromGlobal(QCursor::pos()));
+
+        painter->save();
+        painter->setOpacity(opacity);
+        painter->setRenderHint(QPainter::Antialiasing, true);
+        painter->setPen(Qt::NoPen);
+        painter->setBrush(theme.color(lit ? QStringLiteral("border-hover") : QStringLiteral("border")));
+        painter->drawRoundedRect(QRectF(plus), 5, 5);
+        // Drawn, not an icon scaled down: two whole-pixel strokes, exactly in the middle.
+        const QPointF mid = QRectF(plus).center();
+        const qreal arm = kCreateGlyph / 2.0 - 1;
+        painter->setPen(QPen(theme.color(QStringLiteral("text-bright")), 2, Qt::SolidLine, Qt::RoundCap));
+        painter->drawLine(QPointF(mid.x() - arm, mid.y()), QPointF(mid.x() + arm, mid.y()));
+        painter->drawLine(QPointF(mid.x(), mid.y() - arm), QPointF(mid.x(), mid.y() + arm));
+        painter->restore();
+    }
 
     painter->setOpacity(opacity);
     UnreadBadge::paint(painter, opt.rect, mentions, opt.font);

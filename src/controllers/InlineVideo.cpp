@@ -3,6 +3,8 @@
 #include "src/ui/components/delegates/UiMessageDelegate.h"
 #include "src/ui/components/dialogs/VideoPlayerDialog.h"
 #include "src/ui/components/elements/Attachments/VideoPlayer.h"
+#include "src/ui/components/elements/Media/MediaDock.h"
+#include "src/ui/components/elements/Media/SoundQueue.h"
 #include "src/ui/components/models/UiMessageModel.h"
 #include "src/ui/components/views/UiMessageView.h"
 
@@ -27,7 +29,8 @@ namespace {
     }
 }
 
-InlineVideo::InlineVideo(QWidget* window, QObject* parent) : QObject(parent), window_(window) {
+InlineVideo::InlineVideo(QWidget* window, SoundQueue* sounds, QObject* parent) : QObject(parent), window_(window), sounds_(sounds) {
+    Q_ASSERT(sounds_);
     placeTimer_ = new QTimer(this);
     placeTimer_->setSingleShot(true);
     placeTimer_->setInterval(0);
@@ -43,17 +46,8 @@ void InlineVideo::play(UiMessageView* view, const QModelIndex& index, int fileIn
     if (!view || !index.isValid()) return;
 
     stop();
-
-    view_ = view;
-    index_ = index;
-    messageId_ = index.data(UiMessageModel::MessageIdRole).toString();
-    file_ = fileIndex;
     name_ = video.name;
-
-    // The card makes room for the controls first, then the player goes on it.
-    auto* delegate = static_cast<UiMessageDelegate*>(view->itemDelegate());
-    delegate->setInlineVideo(messageId_, fileIndex);
-    view->doItemsLayout();
+    attach(view, index, fileIndex);
 
     player_ = new VideoPlayer(video, poster, dm, view->viewport());
     player_->setCompact(true);
@@ -68,6 +62,53 @@ void InlineVideo::play(UiMessageView* view, const QModelIndex& index, int fileIn
     connect(popOut, &QPushButton::clicked, this, &InlineVideo::popOut);
     connect(close, &QPushButton::clicked, this, &InlineVideo::stop);
 
+    place();
+    if (player_) {
+        player_->show();
+        player_->setFocus();
+    }
+}
+
+void InlineVideo::playSound(UiMessageView* view, const QModelIndex& index, int fileIndex,
+                            const utils::MessageMarkup::FileAttachment& sound, bool dm, const QString& channelId) {
+    if (!view || !index.isValid()) return;
+
+    stop();
+    name_ = sound.name;
+    attach(view, index, fileIndex);
+
+    // Played in the queue, unless it is what plays already, perhaps since before this channel was left.
+    const QString item = messageId_ + QLatin1Char('/') + QString::number(fileIndex);
+    if (sounds_->currentItemId() != item) {
+        SoundQueue::Entry entry;
+        entry.itemId = item;
+        entry.title = sound.name.isEmpty() ? QCoreApplication::translate("UiMessageDelegate", "label.unnamedFile") : sound.name;
+        entry.by = index.data(UiMessageModel::ShownNameRole).toString();
+        entry.channelId = channelId;
+        entry.dm = dm;
+        entry.file = sound;
+        sounds_->play({ entry }, 0);
+    }
+
+    // The queue's bar on the card while it is the one playing; it stopping, or another starting, lets the card go.
+    sound_ = new MediaDock(sounds_, MediaDock::Place::Card, view->viewport());
+    connect(sounds_, &SoundQueue::currentChanged, sound_, [this, item](const QString& playing) { if (playing != item) stop(); });
+    emit cardShowsSound(true);
+
+    place();
+}
+
+void InlineVideo::attach(UiMessageView* view, const QModelIndex& index, int fileIndex) {
+    view_ = view;
+    index_ = index;
+    messageId_ = index.data(UiMessageModel::MessageIdRole).toString();
+    file_ = fileIndex;
+
+    // The card makes room for the controls first, then the player goes on it.
+    auto* delegate = static_cast<UiMessageDelegate*>(view->itemDelegate());
+    delegate->setInlineVideo(messageId_, fileIndex);
+    view->doItemsLayout();
+
     // Kept on its card however the list moves.
     QAbstractItemModel* model = view->model();
     watching_ << connect(view->verticalScrollBar(), &QScrollBar::valueChanged, this, &InlineVideo::schedule)
@@ -78,12 +119,11 @@ void InlineVideo::play(UiMessageView* view, const QModelIndex& index, int fileIn
               << connect(model, &QAbstractItemModel::layoutChanged, this, &InlineVideo::schedule)
               << connect(model, &QAbstractItemModel::dataChanged, this, &InlineVideo::schedule);
     view->viewport()->installEventFilter(this);
+}
 
-    place();
-    if (player_) {
-        player_->show();
-        player_->setFocus();
-    }
+QWidget* InlineVideo::shown() const {
+    if (player_) return player_;
+    return sound_;
 }
 
 void InlineVideo::stop() {
@@ -108,6 +148,13 @@ void InlineVideo::release(bool keepPlayer) {
         player_->hide();
         player_->deleteLater();
     }
+    // A sound's card goes; the sound goes on, its bar in the sidebar.
+    if (MediaDock* sound = sound_) {
+        sound_ = nullptr;
+        sound->hide();
+        sound->deleteLater();
+        emit cardShowsSound(false);
+    }
 
     player_ = nullptr;
     view_ = nullptr;
@@ -122,11 +169,12 @@ bool InlineVideo::eventFilter(QObject* watched, QEvent* event) {
 }
 
 void InlineVideo::schedule() {
-    if (player_ && !placeTimer_->isActive()) placeTimer_->start();
+    if (shown() && !placeTimer_->isActive()) placeTimer_->start();
 }
 
 void InlineVideo::place() {
-    if (!player_ || !view_) {
+    QWidget* player = shown();
+    if (!player || !view_) {
         stop();
         return;
     }
@@ -149,12 +197,12 @@ void InlineVideo::place() {
     const QRect at = delegate->inlineVideoRect(view_->visualRect(index), index);
     if (at.isNull()) {
         // Not laid out, or laid out without it, as while choosing messages: out of the way until it is.
-        player_->hide();
+        player->hide();
         return;
     }
 
-    player_->setGeometry(at);
-    player_->show();
+    player->setGeometry(at);
+    player->show();
 }
 
 void InlineVideo::popOut() {

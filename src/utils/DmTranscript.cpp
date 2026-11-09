@@ -1,5 +1,6 @@
 #include "DmTranscript.h"
 
+#include "src/theme/Typography.h"
 #include "src/utils/DateTimeFormat.h"
 #include "src/ui/components/elements/Markdown/MessageDocument.h"
 #include "src/ui/components/elements/Markdown/MathFormula.h"
@@ -181,6 +182,17 @@ namespace {
         return QStringLiteral("<img src=\"data:image/%1;base64,%2\" width=\"%3\" height=\"%4\" alt=\"%5\">")
             .arg(type, QString::fromLatin1(file.toBase64()), QString::number(w), QString::number(h), esc(name));
     }
+
+    /** @return The client's text styles as the page's own sizes, --type-body, --type-meta and the rest, at 100 %. */
+    QString typeSizes() {
+        using synapsys::theme::Text;
+        const QPair<const char*, Text> styles[] = { { "title", Text::Title }, { "body", Text::Body }, { "meta", Text::Meta },
+                                                    { "label", Text::Label }, { "fine", Text::FinePrint } };
+        QString line = QStringLiteral(":root {");
+        for (const auto& [name, style] : styles)
+            line += QStringLiteral(" --type-%1: %2px;").arg(QLatin1String(name)).arg(synapsys::theme::textStyle(style).px);
+        return line + QStringLiteral(" }\n");
+    }
 }
 
 QString DmTranscript::html(const Header& header, const QVector<Entry>& entries,
@@ -192,7 +204,7 @@ QString DmTranscript::html(const Header& header, const QVector<Entry>& entries,
     QString out;
     out += QStringLiteral("<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\">\n<title>%1</title>\n")
                .arg(esc(tr("label.transcriptTitle").arg(header.peerName)));
-    // SynapSYS's own dark theme, from fallback-palette.ini, so a saved
+    // SynapSYS's own dark theme, from fallback-palette.ini, and its text styles, so a saved
     // conversation looks like the one it came from.
     out += QStringLiteral(
         "<meta name=\"color-scheme\" content=\"dark\">\n"
@@ -201,27 +213,28 @@ QString DmTranscript::html(const Header& header, const QVector<Entry>& entries,
         "  --border: #2a2e36; --border-subtle: #1f232b; --hover: #242830; --accent: #8c1418; --accent-hover: #b01e23;\n"
         "  --text: #e0e0e4; --text-bright: #f0f0f5; --text-muted: #a0a4ac; --text-faint: #72767d; --link: #00a8fc;\n"
         "  --warning: #faa61a; }\n"
+        "%1"
         "* { box-sizing: border-box; }\n"
         "html { background: var(--bg-base); }\n"
         "body { margin: 0; color: var(--text); background: var(--bg-base);\n"
-        "  font: 15px/1.45 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif; }\n"
+        "  font: var(--type-body)/1.45 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif; }\n"
         "main { max-width: 820px; margin: 0 auto; padding: 32px 16px 64px; }\n"
         "header { background: var(--bg-panel); border: 1px solid var(--border); border-radius: 12px;\n"
         "  padding: 18px 20px; margin-bottom: 20px; border-top: 3px solid var(--accent); }\n"
-        "h1 { font-size: 20px; margin: 0 0 6px; color: var(--text-bright); font-weight: 600; }\n"
-        ".meta { color: var(--text-muted); font-size: 13px; margin: 2px 0; }\n"
-        ".note { color: var(--text-faint); font-size: 13px; margin: 8px 0 0; }\n"
+        "h1 { font-size: var(--type-title); margin: 0 0 6px; color: var(--text-bright); font-weight: 600; }\n"
+        ".meta { color: var(--text-muted); font-size: var(--type-meta); margin: 2px 0; }\n"
+        ".note { color: var(--text-faint); font-size: var(--type-fine); margin: 8px 0 0; }\n"
         ".log { background: var(--bg-panel); border: 1px solid var(--border); border-radius: 12px; padding: 8px 0; }\n"
-        ".day { display: flex; align-items: center; gap: 12px; color: var(--text-faint); font-size: 12px;\n"
+        ".day { display: flex; align-items: center; gap: 12px; color: var(--text-faint); font-size: var(--type-label);\n"
         "  font-weight: 600; margin: 14px 16px 6px; }\n"
         ".day::before, .day::after { content: ''; flex: 1; border-top: 1px solid var(--border); }\n"
         ".msg { padding: 6px 16px 6px 13px; border-left: 3px solid transparent; }\n"
         ".msg:hover { background: var(--hover); }\n"
         ".msg.mine { border-left-color: var(--accent); }\n"
         ".who { font-weight: 600; color: var(--text-bright); }\n"
-        ".when { color: var(--text-faint); font-size: 12px; margin-left: 8px; }\n"
-        ".edited { color: var(--text-faint); font-size: 12px; margin-left: 6px; }\n"
-        ".reply { color: var(--text-muted); font-size: 13px; border-left: 2px solid var(--border-hover, #3a3f49);\n"
+        ".when { color: var(--text-faint); font-size: var(--type-meta); margin-left: 8px; }\n"
+        ".edited { color: var(--text-faint); font-size: var(--type-fine); margin-left: 6px; }\n"
+        ".reply { color: var(--text-muted); font-size: var(--type-meta); border-left: 2px solid var(--border-hover, #3a3f49);\n"
         "  padding-left: 8px; margin: 2px 0 4px; }\n"
         ".body { margin-top: 2px; overflow-wrap: anywhere; } .body p { margin: 0; }\n"
         ".body a, .card a { color: var(--link); text-decoration: none; } .body a:hover, .card a:hover { text-decoration: underline; }\n"
@@ -232,22 +245,22 @@ QString DmTranscript::html(const Header& header, const QVector<Entry>& entries,
         "  font-size: 0.88em; background: var(--bar); }\n"
         "pre.code { background: var(--bar); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px;\n"
         "  margin: 6px 0; overflow-x: auto; font-family: 'JetBrains Mono', ui-monospace, 'Cascadia Code', monospace;\n"
-        "  font-size: 13px; line-height: 1.5; }\n"
+        "  font-size: var(--type-meta); line-height: 1.5; }\n"
         "pre.code span[style*=\"monospace\"] { background: none; border: none; padding: 0; font-size: inherit; }\n"
         ".msg img { display: block; max-width: 100%; height: auto; border-radius: 8px; margin-top: 6px;\n"
         "  border: 1px solid var(--border); }\n"
         ".card { background: var(--bg-elevated); border-left: 4px solid var(--accent); border-radius: 6px;\n"
-        "  padding: 8px 12px; margin-top: 6px; font-size: 14px; color: var(--text-muted); max-width: 520px; }\n"
-        ".divider { display: flex; align-items: center; gap: 12px; color: var(--text-muted); font-size: 13px;\n"
+        "  padding: 8px 12px; margin-top: 6px; font-size: var(--type-meta); color: var(--text-muted); max-width: 520px; }\n"
+        ".divider { display: flex; align-items: center; gap: 12px; color: var(--text-muted); font-size: var(--type-label);\n"
         "  font-style: italic; margin: 12px 16px; }\n"
         ".divider::before, .divider::after { content: ''; flex: 1; border-top: 1px dashed var(--border); }\n"
-        ".missing { color: var(--warning); font-size: 13px; margin-top: 6px; }\n"
+        ".missing { color: var(--warning); font-size: var(--type-fine); margin-top: 6px; }\n"
         ".file { display: inline-block; margin-top: 6px; padding: 8px 12px; border: 1px solid var(--border);"
-        " border-radius: 6px; background: var(--bg-elevated); font-size: 13px; }\n"
+        " border-radius: 6px; background: var(--bg-elevated); font-size: var(--type-meta); }\n"
         ".file .size { color: var(--text-muted); }\n"
         "div.math { margin: 6px 0; overflow-x: auto; }\n"
         "span.math svg, div.math svg { display: inline-block; }\n"
-        "</style></head><body><main>\n");
+        "</style></head><body><main>\n").arg(typeSizes());
 
     out += QStringLiteral("<header><h1>%1</h1>\n<p class=\"meta\">%2</p>\n<p class=\"note\">%3</p></header>\n")
                .arg(esc(tr("label.transcriptTitle").arg(header.peerName)),

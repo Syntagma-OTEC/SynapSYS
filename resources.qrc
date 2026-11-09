@@ -1,7 +1,6 @@
 <RCC>
     <qresource prefix="/style">
         <file>assets/icon.png</file>
-        <file>assets/user.png</file>
         <file>assets/themes/template.qss</file>
         <file>assets/themes/fallback-palette.ini</file>
         <file>assets/themes/light-palette.ini</file>
@@ -9,6 +8,19 @@
         <file>assets/fonts/IBMPlexSans-Regular.ttf</file>
         <file>assets/fonts/IBMPlexSansCondensed-Bold.ttf</file>
         <file>assets/fonts/IBMPlexSansCondensed-Regular.ttf</file>
+        <file>assets/fonts/IBMPlexSansCondensed-SemiBold.ttf</file>
+        <file>assets/fonts/IBMPlexSansArabic-Regular.ttf</file>
+        <file>assets/fonts/IBMPlexSansArabic-SemiBold.ttf</file>
+        <file>assets/fonts/IBMPlexSansArabic-Bold.ttf</file>
+        <file>assets/fonts/IBMPlexSansDevanagari-Regular.ttf</file>
+        <file>assets/fonts/IBMPlexSansDevanagari-SemiBold.ttf</file>
+        <file>assets/fonts/IBMPlexSansDevanagari-Bold.ttf</file>
+        <file>assets/fonts/IBMPlexSansHebrew-Regular.ttf</file>
+        <file>assets/fonts/IBMPlexSansHebrew-SemiBold.ttf</file>
+        <file>assets/fonts/IBMPlexSansHebrew-Bold.ttf</file>
+        <file>assets/fonts/IBMPlexSansThai-Regular.ttf</file>
+        <file>assets/fonts/IBMPlexSansThai-SemiBold.ttf</file>
+        <file>assets/fonts/IBMPlexSansThai-Bold.ttf</file>
     </qresource>
     <qresource prefix="/math">
         <file alias="latinmodern-math.clm2">assets/math/latinmodern-math.clm2</file>
@@ -38,6 +50,7 @@
         <file>assets/icons/channel-types/list.svg</file>
         <file>assets/icons/channel-types/media.svg</file>
         <file>assets/icons/channel-types/rules.svg</file>
+        <file>assets/icons/channel-types/roles.svg</file>
         <file>assets/icons/channel-types/scheduling.svg</file>
         <file>assets/icons/channel-types/streaming.svg</file>
         <file>assets/icons/channel-types/text.svg</file>
@@ -51,6 +64,8 @@
         <file>assets/icons/copy.svg</file>
         <file>assets/icons/database.svg</file>
         <file>assets/icons/del.svg</file>
+        <file>assets/icons/drag.svg</file>
+        <file>assets/icons/hand.svg</file>
         <file>assets/icons/dice.svg</file>
         <file>assets/icons/dm.svg</file>
         <file>assets/icons/docs-tools/attach.svg</file>
@@ -104,6 +119,12 @@
         <file>assets/icons/media/fullscreen.svg</file>
         <file>assets/icons/media/picture.svg</file>
         <file>assets/icons/media/play.svg</file>
+        <file>assets/icons/media/wave.svg</file>
+        <file>assets/icons/media/previous.svg</file>
+        <file>assets/icons/media/next.svg</file>
+        <file>assets/icons/media/shuffle.svg</file>
+        <file>assets/icons/media/loop.svg</file>
+        <file>assets/icons/media/loop-one.svg</file>
         <file>assets/icons/members.svg</file>
         <file>assets/icons/menu.svg</file>
         <file>assets/icons/mic-off.svg</file>
@@ -115,6 +136,7 @@
         <file>assets/icons/screen-share.svg</file>
         <file>assets/icons/more-vertical.svg</file>
         <file>assets/icons/more.svg</file>
+        <file>assets/icons/repeat.svg</file>
         <file>assets/icons/move.svg</file>
         <file>assets/icons/mute.svg</file>
         <file>assets/icons/note.svg</file>
@@ -157,6 +179,7 @@
         <file>assets/icons/trophy.svg</file>
         <file>assets/icons/unread.svg</file>
         <file>assets/icons/upload.svg</file>
+        <file>assets/icons/vote-up.svg</file>
         <file>assets/icons/user.svg</file>
         <file>assets/icons/warning.svg</file>
         <file>assets/icons/write-off.svg</file>

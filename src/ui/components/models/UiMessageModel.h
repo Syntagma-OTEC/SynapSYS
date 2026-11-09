@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include <optional>
 #include <QAbstractListModel>
 #include <QFile>
 #include <QDir>
@@ -82,7 +83,11 @@ public:
         PostTitleRole,                      ///< A post's title; invalid for any other message. Its body is BodyRole.
         PostCoverRole,                      ///< A post's cover picture, as a QVariant of Attachment; invalid for none.
         PostLayoutRole,                     ///< Where a post's cover goes, as an int of model::posts::Layout; invalid for anything else.
+        PostConfirmRole,                    ///< Whether a post asks its readers to press Got it.
+        PostAcksRole,                       ///< How many got it, as the server last said: {count, total, mine, missing?, remindedAt?}; empty before.
         ForumStateRole,                     ///< A forum post's state as the server keeps it (model::forum::PostState), as a QJsonObject; invalid for anything else.
+        AnswerVotesRole,                    ///< In answers mode, a reply's votes as an int; -1 for anything that is no answer. See setAnswers().
+        AnswerVotedRole,                    ///< In answers mode, whether this account voted for the reply.
         ShownNameRole,                      ///< What the sender is shown as: their display name, or their username without one.
         ReflexRole,                         ///< The reflex that posted it; empty for anything a person wrote.
         InvocationRole,                     ///< For a reflex's answer, who used what: a QVariantMap {name, used, args}; empty for none.
@@ -338,9 +343,11 @@ public:
 
     /**
      * @brief Reply parents that are neither loaded, supplied nor known to be gone.
+     * @param first The first row to look at.
+     * @param last The last row to look at; -1 for the end. Rows just inserted are all a new message needs looked at.
      * @return Their ids, once each.
      */
-    QStringList unresolvedReplyRefs() const;
+    QStringList unresolvedReplyRefs(int first = 0, int last = -1) const;
 
     /**
      * @brief Where a message sits in the model.
@@ -468,6 +475,9 @@ public:
      */
     void setPinned(const QString& messageId, const QDateTime& at, quint64 by);
 
+    /** @brief How many got a post that asks, as the server says: its card's row grows by who has not, for those who see that. */
+    void setPostAcks(const QString& messageId, const QJsonObject& acks);
+
     /** @brief Marks a message as where a thread started, or as starting none; and its row grows or shrinks by the chip. */
     void setThreadOf(const QString& messageId, const QString& threadId);
 
@@ -511,6 +521,21 @@ public:
      * @return Whether the post is here.
      */
     bool setForumState(const QString& messageId, const QJsonObject& state);
+
+    /**
+     * @brief Answers mode, for a question and answer forum's post: every reply is an answer that
+     *        stands on its own, under no day, and says its votes (AnswerVotesRole).
+     */
+    void setAnswers(bool on);
+
+    /** @return Whether it is in answers mode. */
+    bool answers() const { return answers_; }
+
+    /**
+     * @brief A reply's votes as they stand now, and, when known, whether this account's is among them.
+     * @return Whether the reply is here.
+     */
+    bool setAnswerVotes(const QString& messageId, int votes, std::optional<bool> voted);
 
     /** @return The message the line runs above, empty for none or none loaded yet. */
     QString newMessagesLineId() const { return newMessagesId_; }
@@ -605,6 +630,7 @@ private:
         synapsys::utils::MessageMarkup::Attachment previewImage;         ///< The preview's picture; empty id for none.
         QString postTitle;          ///< A post's or a forum post's title.
         int     postLayout = 0;     ///< A post's model::posts::Layout.
+        bool    postConfirm = false;   ///< A post asks its readers to press Got it.
         QJsonObject cardWords;      ///< A poll's or a form's words.
         quint64 stickerId = 0;      ///< The server sticker it is; 0 for any other message.
         QVariantMap forward;        ///< See ForwardRole; empty for none.
@@ -715,6 +741,7 @@ private:
 
     /** @brief Channel name per id; see setChannelNames(). */
     QHash<QString, QString> channelNames_;
+    QHash<QString, QJsonObject> postAcks_;   ///< By message: see PostAcksRole.
 
     /** @brief Tells the views every reply preview may have changed. */
     void notifyReplyPreviewsChanged();
@@ -754,9 +781,6 @@ private:
      */
     bool isFromDeletedAccount(const Message& msg) const;
 
-    /** @brief The default picture, base64, shown for a deleted account. */
-    static const QString& deletedAccountAvatar();
-
     /** @return Whether a reflex posted it: the author no account has, and a reflex named. */
     static bool isReflexPost(const Message& msg);
 
@@ -777,6 +801,7 @@ private:
 
     /** @brief See setNewMessagesLine(). */
     QString newMessagesId_;
+    bool answers_ = false;
 
     /** @brief See setNewMessagesAbove(). */
     bool newMessagesAbove_ = false;

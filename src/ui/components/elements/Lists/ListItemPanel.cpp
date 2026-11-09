@@ -1,8 +1,10 @@
 #include "ListItemPanel.h"
 #include "src/ui/PlainText.h"
+#include "src/ui/Icons.h"
+#include "src/ui/components/elements/Lists/ListDialogs.h"
+#include "src/model/Lists.h"
 
 #include "src/theme/ThemeColors.h"
-#include "src/theme/WallpaperSurface.h"
 
 #include <QCalendarWidget>
 #include <QCheckBox>
@@ -13,10 +15,12 @@
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QLineEdit>
 #include <QLocale>
 #include <QMenu>
 #include <QPainter>
 #include <QPainterPath>
+#include <QProgressBar>
 #include <QPushButton>
 #include <QResizeEvent>
 #include <QScrollArea>
@@ -25,6 +29,8 @@
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <QWidgetAction>
+
+#include <memory>
 
 #include <algorithm>
 
@@ -145,105 +151,52 @@ namespace {
     }
 }
 
-ListItemPanel::ListItemPanel(QWidget* parent) : QWidget(parent) {
-    setObjectName(QStringLiteral("sidePanel"));
-    setAttribute(Qt::WA_StyledBackground, true);
-    // A panel: with a wallpaper, it lets it through at the chosen opacity.
-    setProperty(synapsys::theme::WallpaperSurface::kPanelProperty, true);
+ListItemPanel::ListItemPanel(QWidget* parent) : SidePanel(parent) {
+    // Its title over it, the way out beside; what it is, and its fields, a tab each.
+    setClosable(true, text("tooltip.listCloseItem"));
+    edit_ = addAction(text("button.listEditItem"));
 
-    auto* outer = new QVBoxLayout(this);
-    outer->setContentsMargins(0, 0, 0, 0);
+    const int about = addTab(text("tab.listItemAbout"));
+    const int details = addTab(text("tab.listItemDetails"));
 
-    auto* scroll = new QScrollArea(this);
-    scroll->setObjectName(QStringLiteral("sidePanelScroll"));
-    scroll->setWidgetResizable(true);
-    scroll->setFrameShape(QFrame::NoFrame);
-    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    scroll->viewport()->setAutoFillBackground(false);
-
-    auto* inner = new QWidget(scroll);
-    inner->setObjectName(QStringLiteral("sidePanelInner"));
-    auto* column = new QVBoxLayout(inner);
-    column->setContentsMargins(16, 16, 16, 16);
-    column->setSpacing(14);
-    scroll->setWidget(inner);
-    outer->addWidget(scroll);
-
-    // Its title, and the way out.
-    auto* head = new QHBoxLayout;
-    head->setSpacing(8);
-    title_ = plainLabel(QString(), "listItemTitle", inner);
-    auto* close = new QToolButton(inner);
-    close->setObjectName(QStringLiteral("listItemClose"));
-    close->setText(QStringLiteral("✕"));
-    close->setToolTip(text("tooltip.listCloseItem"));
-    close->setCursor(Qt::PointingHandCursor);
-
-    head->addWidget(title_, 1, Qt::AlignTop);
-    head->addWidget(close, 0, Qt::AlignTop);
-    column->addLayout(head);
-
-    // Its fields, each changed where it is.
-    auto* fields = new QGridLayout;
-    fields->setHorizontalSpacing(10);
-    fields->setVerticalSpacing(8);
-    fields->setColumnMinimumWidth(0, 64);
-    fields->setColumnStretch(1, 1);
-    auto addField = [&](const char* key, QWidget* field) {
-        const int row = fields->rowCount();
-        fields->addWidget(plainLabel(text(key), "sidePanelMuted", inner), row, 0, Qt::AlignVCenter);
-        fields->addWidget(field, row, 1);
-    };
-
-    status_ = new QComboBox(inner);
-    assignee_ = new QComboBox(inner);
-    due_ = new QPushButton(inner);
-    due_->setObjectName(QStringLiteral("listField"));
-    due_->setCursor(Qt::PointingHandCursor);
-    label_ = new QComboBox(inner);
-    votes_ = new QPushButton(inner);
-    votes_->setObjectName(QStringLiteral("listField"));
-    votes_->setCursor(Qt::PointingHandCursor);
-
-    // As wide as the panel lets them be, a long name shortened rather than the panel widened.
-    for (QComboBox* combo : { status_, assignee_, label_ }) {
-        combo->setObjectName(QStringLiteral("listFieldCombo"));
-        combo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
-        combo->setMinimumContentsLength(6);
-        combo->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-    }
-
-    addField("label.listStatus", status_);
-    addField("label.listAssignee", assignee_);
-    addField("label.listDue", due_);
-    addField("label.listLabel", label_);
-    addField("label.listVotes", votes_);
-    column->addLayout(fields);
-
-    body_ = plainLabel(QString(), "sidePanelText", inner);
+    // Its words.
+    QVBoxLayout* words = addSection(QString(), about);
+    body_ = plainLabel(QString(), "sidePanelText", page(about));
     body_->setTextInteractionFlags(Qt::TextSelectableByMouse);
-    column->addWidget(body_);
+    words->addWidget(body_);
 
-    // Its checklist, ticked where it is.
-    checklist_ = new QWidget(inner);
-    checklist_->setObjectName(QStringLiteral("sidePanelSection"));
-    auto* checklistColumn = new QVBoxLayout(checklist_);
-    checklistColumn->setContentsMargins(0, 0, 0, 0);
+    // Where it came from, when a message: the way back to it.
+    source_ = linkButton(QString(), page(about));
+    words->addWidget(source_, 0, Qt::AlignLeft);
+    connect(source_, &QPushButton::clicked, this, &ListItemPanel::sourceRequested);
+
+    // Its subtasks: how far they are, each ticked where it is, and one more written in.
+    QVBoxLayout* checklistColumn = addSection(QString(), about);
+    checklist_ = checklistColumn->parentWidget();
     checklistColumn->setSpacing(8);
+    auto* heading = new QHBoxLayout;
+    heading->setSpacing(10);
     checklistHeading_ = plainLabel(QString(), "sidePanelHeading", checklist_);
-    checklistColumn->addWidget(checklistHeading_);
+    checklistHeading_->setWordWrap(false);
+    heading->addWidget(checklistHeading_);
+    progress_ = new QProgressBar(checklist_);
+    progress_->setObjectName(QStringLiteral("listSubtaskProgress"));
+    progress_->setTextVisible(false);
+    progress_->setFixedHeight(4);
+    heading->addWidget(progress_, 1, Qt::AlignVCenter);
+    checklistColumn->addLayout(heading);
     checklistRows_ = new QVBoxLayout;
     checklistRows_->setSpacing(6);
     checklistColumn->addLayout(checklistRows_);
-    column->addWidget(checklist_);
+    addSubtask_ = new QLineEdit(checklist_);
+    addSubtask_->setObjectName(QStringLiteral("listAddSubtask"));
+    addSubtask_->setPlaceholderText(text("placeholder.listAddSubtask"));
+    addSubtask_->setMaxLength(synapsys::model::lists::kMaxChecklistChars);
+    checklistColumn->addWidget(addSubtask_);
 
     // What happened to it, and its comments.
-    activity_ = new QWidget(inner);
-    activity_->setObjectName(QStringLiteral("sidePanelSection"));
-    auto* activityColumn = new QVBoxLayout(activity_);
-    activityColumn->setContentsMargins(0, 0, 0, 0);
-    activityColumn->setSpacing(6);
-    activityColumn->addWidget(plainLabel(text("label.listActivity"), "sidePanelHeading", activity_));
+    QVBoxLayout* activityColumn = addSection(text("label.listActivity"), about);
+    activity_ = activityColumn->parentWidget();
 
     // The newest few, the older ones scrolled to.
     activityScroll_ = new RecentScroll(kRecentActivity, activity_);
@@ -263,22 +216,73 @@ ListItemPanel::ListItemPanel(QWidget* parent) : QWidget(parent) {
 
     comments_ = linkButton(QString(), activity_);
     activityColumn->addWidget(comments_, 0, Qt::AlignLeft);
-    column->addWidget(activity_);
 
-    column->addStretch(1);
-    auto* actions = new QHBoxLayout;
-    edit_ = linkButton(text("button.listEditItem"), inner);
-    delete_ = linkButton(text("button.listDeleteItem"), inner);
+    delete_ = linkButton(text("button.listDeleteItem"), page(about));
     delete_->setProperty("danger", true);
-    actions->addWidget(edit_);
-    actions->addStretch(1);
-    actions->addWidget(delete_);
-    column->addLayout(actions);
+    foot(about)->addWidget(delete_, 0, Qt::AlignLeft);
 
-    connect(close, &QToolButton::clicked, this, &ListItemPanel::closeRequested);
+    // Its fields, each changed where it is.
+    QWidget* fieldsPage = page(details);
+    auto* fields = new QGridLayout;
+    fields->setHorizontalSpacing(10);
+    fields->setVerticalSpacing(8);
+    fields->setColumnMinimumWidth(0, 64);
+    fields->setColumnStretch(1, 1);
+    auto addField = [&](const char* key, QWidget* field) {
+        const int row = fields->rowCount();
+        fields->addWidget(plainLabel(text(key), "sidePanelMuted", fieldsPage), row, 0, Qt::AlignVCenter);
+        fields->addWidget(field, row, 1);
+    };
+
+    status_ = new QComboBox(fieldsPage);
+    assignee_ = new QComboBox(fieldsPage);
+    due_ = new QPushButton(fieldsPage);
+    due_->setObjectName(QStringLiteral("listField"));
+    due_->setCursor(Qt::PointingHandCursor);
+    label_ = new QComboBox(fieldsPage);
+    votes_ = new QPushButton(fieldsPage);
+    votes_->setObjectName(QStringLiteral("listField"));
+    votes_->setCursor(Qt::PointingHandCursor);
+
+    // As wide as the panel lets them be, a long name shortened rather than the panel widened.
+    for (QComboBox* combo : { status_, assignee_, label_ }) {
+        combo->setObjectName(QStringLiteral("listFieldCombo"));
+        combo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+        combo->setMinimumContentsLength(6);
+        combo->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    }
+
+    addField("label.listStatus", status_);
+    addField("label.listAssignee", assignee_);
+    addField("label.listDue", due_);
+    addField("label.listLabel", label_);
+    addField("label.listVotes", votes_);
+
+    // How it comes back: counted from its due date, said in a line under the fields.
+    repeat_ = new QComboBox(fieldsPage);
+    repeat_->setObjectName(QStringLiteral("listFieldCombo"));
+    repeat_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    repeat_->setMinimumContentsLength(6);
+    repeat_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    const QStringList repeats = listRepeatNames();
+    for (int i = 0; i < repeats.size(); ++i) repeat_->addItem(repeats[i], i);
+    addField("label.listRepeats", repeat_);
+
+    QVBoxLayout* detailsColumn = addSection(QString(), details);
+    detailsColumn->addLayout(fields);
+    repeatNote_ = plainLabel(QString(), "sidePanelMuted", fieldsPage);
+    detailsColumn->addWidget(repeatNote_);
+
     connect(status_, &QComboBox::activated, this, [this](int i) { emit columnPicked(status_->itemData(i).toString()); });
     connect(assignee_, &QComboBox::activated, this, [this](int i) { emit assigneePicked(assignee_->itemData(i).toULongLong()); });
     connect(label_, &QComboBox::activated, this, [this](int i) { emit labelPicked(label_->itemData(i).toString()); });
+    connect(repeat_, &QComboBox::activated, this, [this](int i) { emit repeatPicked(repeat_->itemData(i).toInt()); });
+    connect(addSubtask_, &QLineEdit::returnPressed, this, [this] {
+        const QString words = addSubtask_->text().simplified();
+        if (words.isEmpty()) return;
+        addSubtask_->clear();
+        emit subtaskAdded(words);
+    });
     connect(due_, &QPushButton::clicked, this, &ListItemPanel::pickDue);
     connect(votes_, &QPushButton::clicked, this, [this] { emit voteToggled(!data_.voted); });
     connect(comments_, &QPushButton::clicked, this, &ListItemPanel::commentsRequested);
@@ -288,7 +292,7 @@ ListItemPanel::ListItemPanel(QWidget* parent) : QWidget(parent) {
 
 void ListItemPanel::setData(const Data& data) {
     data_ = data;
-    title_->setText(data.title);
+    setTitle(data.title);
 
     // The fields, set without their being taken for a change.
     {
@@ -325,6 +329,15 @@ void ListItemPanel::setData(const Data& data) {
     due_->setText(dueText(data.due));
     due_->setEnabled(data.mayChange);
 
+    {
+        const QSignalBlocker hold(repeat_);
+        repeat_->setCurrentIndex(std::max(0, repeat_->findData(data.repeat)));
+        repeat_->setEnabled(data.mayChange && !data.due.isEmpty());
+        repeat_->setToolTip(data.due.isEmpty() ? text("tooltip.listRepeatNeedsDue") : QString());
+    }
+    repeatNote_->setText(text("label.listRepeatNote").arg(data.nextColumn, data.nextDue));
+    repeatNote_->setVisible(data.repeat != 0 && !data.nextDue.isEmpty());
+
     votes_->setText(data.voted ? text("label.listVotesYou").arg(data.votes) : text("label.listVotesCount").arg(data.votes));
     {
         // In the colour of its words: the accent once this account has voted.
@@ -340,20 +353,48 @@ void ListItemPanel::setData(const Data& data) {
 
     body_->setText(data.loading ? text("label.listLoading") : data.body);
     body_->setVisible(data.loading || !data.body.isEmpty());
+    source_->setText(synapsys::ui::literalMnemonic(text("button.listFromMessage").arg(data.source)));
+    source_->setVisible(!data.source.isEmpty());
 
-    // Its checklist.
+    // Its subtasks, each with a way to remove it for whoever may change the item.
     clearLater(checklistRows_);
     const int done = int(std::count(data.checks.begin(), data.checks.end(), true));
-    checklistHeading_->setText(text("label.listChecklistCount").arg(done).arg(data.checklist.size()));
+    checklistHeading_->setText(data.checklist.isEmpty() ? text("label.listSubtasks")
+                                                        : text("label.listSubtasksCount").arg(done).arg(data.checklist.size()));
+    progress_->setRange(0, std::max(1, int(data.checklist.size())));
+    progress_->setValue(done);
+    progress_->setVisible(!data.checklist.isEmpty());
     for (int i = 0; i < data.checklist.size(); ++i) {
-        auto* box = new QCheckBox(synapsys::ui::literalMnemonic(data.checklist[i]), checklist_);
+        auto* row = new QWidget(checklist_);
+        row->setObjectName(QStringLiteral("listSubtaskRow"));
+        auto* line = new QHBoxLayout(row);
+        line->setContentsMargins(0, 0, 0, 0);
+        line->setSpacing(6);
+
+        auto* box = new QCheckBox(synapsys::ui::literalMnemonic(data.checklist[i]), row);
         box->setChecked(i < data.checks.size() && data.checks[i]);
         box->setEnabled(data.mayChange);
+        box->setProperty("done", box->isChecked());
         connect(box, &QCheckBox::toggled, this, [this, i](bool on) { emit checkToggled(i, on); });
-        checklistRows_->addWidget(box);
+        line->addWidget(box, 1);
+
+        if (data.mayChange) {
+            auto* remove = new QToolButton(row);
+            remove->setObjectName(QStringLiteral("listSubtaskRemove"));
+            remove->setIcon(synapsys::ui::themedIcon(u"close"));
+            remove->setIconSize(QSize(12, 12));
+            remove->setFixedSize(22, 22);
+            remove->setAutoRaise(true);
+            remove->setCursor(Qt::PointingHandCursor);
+            remove->setToolTip(text("tooltip.listRemoveSubtask"));
+            connect(remove, &QToolButton::clicked, this, [this, i] { emit subtaskRemoved(i); });
+            line->addWidget(remove);
+        }
+        checklistRows_->addWidget(row);
     }
 
-    checklist_->setVisible(!data.checklist.isEmpty());
+    addSubtask_->setVisible(data.mayChange && !data.loading && data.checklist.size() < synapsys::model::lists::kMaxChecklist);
+    checklist_->setVisible(!data.checklist.isEmpty() || addSubtask_->isVisibleTo(checklist_));
 
     // What happened to it.
     clearLater(activityRows_);
@@ -371,34 +412,40 @@ void ListItemPanel::setData(const Data& data) {
 }
 
 void ListItemPanel::pickDue() {
-    QMenu menu(this);
-    auto* calendar = new QCalendarWidget(&menu);
+    // On the heap and shown without waiting: the panel can go (the connection drops) while the menu is open,
+    // and a stack menu under it would be deleted by its parent. The choice is applied as the menu hides.
+    auto* menu = new QMenu(this);
+    menu->setAttribute(Qt::WA_DeleteOnClose);
+    auto* calendar = new QCalendarWidget(menu);
     calendar->setGridVisible(false);
 
     const QDate current = QDate::fromString(data_.due, Qt::ISODate);
     if (current.isValid()) calendar->setSelectedDate(current);
 
-    auto* holder = new QWidgetAction(&menu);
+    auto* holder = new QWidgetAction(menu);
     holder->setDefaultWidget(calendar);
-    menu.addAction(holder);
+    menu->addAction(holder);
 
-    QAction* none = menu.addAction(text("action.listNoDue"));
+    QAction* none = menu->addAction(text("action.listNoDue"));
     none->setEnabled(!data_.due.isEmpty());
 
-    QString picked;
-    bool chosen = false;
-    connect(calendar, &QCalendarWidget::activated, &menu, [&](const QDate& d) {
-        picked = d.toString(Qt::ISODate);
-        chosen = true;
-        menu.close();
+    // Shared with the handlers, which run before the menu is gone.
+    auto picked = std::make_shared<QString>();
+    auto chosen = std::make_shared<bool>(false);
+    connect(calendar, &QCalendarWidget::activated, menu, [menu, picked, chosen](const QDate& d) {
+        *picked = d.toString(Qt::ISODate);
+        *chosen = true;
+        menu->close();
     });
-    connect(calendar, &QCalendarWidget::clicked, &menu, [&](const QDate& d) {
-        picked = d.toString(Qt::ISODate);
-        chosen = true;
-        menu.close();
+    connect(calendar, &QCalendarWidget::clicked, menu, [menu, picked, chosen](const QDate& d) {
+        *picked = d.toString(Qt::ISODate);
+        *chosen = true;
+        menu->close();
     });
-    connect(none, &QAction::triggered, &menu, [&] { chosen = true; });
+    connect(none, &QAction::triggered, menu, [chosen] { *chosen = true; });
 
-    menu.exec(due_->mapToGlobal(QPoint(0, due_->height())));
-    if (chosen && picked != data_.due) emit duePicked(picked);
+    connect(menu, &QMenu::aboutToHide, this, [this, picked, chosen] {
+        if (*chosen && *picked != data_.due) emit duePicked(*picked);
+    });
+    menu->popup(due_->mapToGlobal(QPoint(0, due_->height())));
 }

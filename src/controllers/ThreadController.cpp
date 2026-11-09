@@ -18,17 +18,22 @@
 #include "src/ui/components/elements/Markdown/MessageDocument.h"
 #include "src/ui/components/elements/Threads/ThreadListPanel.h"
 #include "src/ui/components/elements/Threads/ThreadPanel.h"
+#include "src/ui/components/elements/Threads/ThreadToForumDialog.h"
 #include "src/ui/components/models/ChannelTreeRoles.h"
 #include "src/ui/components/models/UiMessageModel.h"
 #include "src/ui/components/views/ChannelTreeView.h"
 #include "src/ui/components/views/UiMessageView.h"
 #include "src/ui/pages/ChatPage.h"
+#include "src/ui/pages/Overlay.h"
 #include "src/ui/pages/OverlayMessages.h"
 #include "src/ui/prompts/IUserPrompts.h"
+#include "src/utils/NCCrypt.h"
 #include "ui_chatPage.h"
 
 #include <QCoreApplication>
+#include <QDialog>
 #include <QJsonDocument>
+#include <QLocale>
 #include <QMenu>
 #include <QScrollBar>
 #include <QSignalBlocker>
@@ -57,6 +62,11 @@ namespace {
         if (!post.threadId().isEmpty()) return post.threadId();
         const quint64 id = synapsys::model::forum::PostState::fromJson(post.card()).threadId;
         return id != 0 ? QString::number(id) : QString();
+    }
+
+    /** @return The permission that moderates @p thread: a private one's own. */
+    synapsys::model::Permission managing(const synapsys::model::Thread& thread) {
+        return thread.isPrivate ? synapsys::model::ManagePrivateThreads : synapsys::model::ManagePublicThreads;
     }
 
     /** @return A thread's name as it may be sent: one line, trimmed, no longer than a name may be. */
@@ -124,6 +134,13 @@ void ThreadController::connectSignals() {
         open(QString::number(t.id));
     });
     connect(messageController_, &MessageController::threadChanged, this, [this](const Thread& changed, const QString& op) {
+        // A private thread this account is not in, or no longer: only that it is there.
+        if (changed.hidden) {
+            hide(changed);
+            return;
+        }
+        hidden_.remove(changed.id);
+
         // News of activity leaves the followers out, as the list grows with the thread: they stay as known.
         Thread t = changed;
         if (op == QLatin1String("activity")) t.followers = threads_.value(t.id).followers;
@@ -132,10 +149,43 @@ void ThreadController::connectSignals() {
         if (op == QLatin1String("created") && t.starterMessageId != 0)
             uiController_->getMessageModel()->setThreadOf(QString::number(t.starterMessageId), QString::number(t.id));
         uiController_->getMessageModel()->refreshThreadChips();
-        if (t.id == open_) refreshHeader();
+        if (t.id == open_) {
+            refreshHeader();
+            applyPermissions();
+        }
         if (page_->isThreadListShown() && listChannel_ == QString::number(t.channelId) && op == QLatin1String("created"))
             showList();
     });
+    // Mentions in a private thread of people not in it: nobody was told, so the sender is.
+    connect(messageController_, &MessageController::threadMentionsUnreached, this,
+            [this](const QString& threadId, const QVector<quint64>& userIds) {
+        const auto it = threads_.constFind(threadId.toULongLong());
+        if (it == threads_.constEnd()) return;
+
+        QStringList names;
+        for (quint64 id : userIds)
+            if (const auto person = roster_.constFind(id); person != roster_.constEnd()) names << person->name;
+        if (names.isEmpty()) return;
+
+        const QString body = mayChangePeople(*it) ? text("label.threadUnreachedAdd") : text("label.threadUnreachedAsk");
+        prompts_->info(text("messageBox.threadUnreached.title"), body.arg(QLocale().createSeparatedList(names), it->name));
+    });
+
+    // Who is on the server, for putting in a private thread.
+    connect(messageController_, &MessageController::rosterReset, this, [this](const model::Roster& roster) {
+        roster_.clear();
+        for (const model::RosterMember& m : roster)
+            if (m.active) roster_.insert(m.userId, { m.userId, m.shownName(), m.displayName.isEmpty() ? QString() : m.username });
+    });
+    connect(messageController_, &MessageController::rosterChanged, this,
+            [this](const QVector<model::RosterMember>& changed, const QVector<quint64>& removed) {
+        for (const quint64 id : removed) roster_.remove(id);
+        for (const model::RosterMember& m : changed) {
+            if (m.active) roster_.insert(m.userId, { m.userId, m.shownName(), m.displayName.isEmpty() ? QString() : m.username });
+            else roster_.remove(m.userId);
+        }
+    });
+
     connect(messageController_, &MessageController::threadDeleted, this, [this](const QString& threadId, const QString&) {
         const quint64 id = threadId.toULongLong();
         if (id == 0) return;
@@ -185,8 +235,14 @@ void ThreadController::connectSignals() {
         QVector<ThreadListPanel::Entry> entries;
         const quint64 me = static_cast<quint64>(session_->user().userId());
         for (const Thread& t : threads) {
-            if (QString::number(t.channelId) != channelId || !remember(t)) continue;
-            entries.append({ QString::number(t.id), t.name, t.messageCount, t.lastActivity, t.followers.contains(me) });
+            if (QString::number(t.channelId) != channelId) continue;
+            if (t.hidden) {
+                hide(t);
+                continue;
+            }
+            if (!remember(t)) continue;
+            entries.append({ QString::number(t.id), t.name, t.messageCount, t.lastActivity, t.followers.contains(me), t.locked, t.archived,
+                             t.isPrivate });
         }
 
         if (offset < 0) {
@@ -210,6 +266,28 @@ void ThreadController::connectSignals() {
 
         listPageAsked_ = false;
     });
+    connect(messageController_, &MessageController::threadMovedToForum, this,
+            [this](const QString&, const QString& forumId, const QString& postId) { emit messageWanted(forumId, postId); });
+
+    // A forum's tags, for the thread being turned into one of its posts.
+    connect(messageController_, &MessageController::forumSettingsReceived, this, [this](const QJsonObject& settings) {
+        const QString forum = settings["channelId"].toString();
+        if (!toForum_ || forum != toForum_->forumId() || !messageController_->hasChannelKey(forum)) return;
+
+        model::forum::SettingsText words;
+        try {
+            const QString sealed = settings["content"].toString();
+            if (!sealed.isEmpty())
+                words = model::forum::SettingsText::fromJson(QJsonDocument::fromJson(QByteArray::fromStdString(
+                    NCCrypt(messageController_->getChannelKey(forum)).msgDecrypt(sealed.toStdString()))).object());
+        } catch (const std::exception&) {}
+        const QJsonArray ids = settings["tagIds"].toArray();
+        QVector<QPair<QString, QString>> tags;
+        for (const auto& t : std::as_const(words.tags))
+            if (ids.contains(t.id)) tags.append({ t.id, t.name });
+        toForum_->setTags(forum, tags);
+    });
+
     connect(messageController_, &MessageController::threadRefused, this, [this](const QString& error) {
         pendingOpen_ = 0;
         prompts_->warn(text("messageBox.threadFailed.title"), error);
@@ -236,6 +314,12 @@ void ThreadController::connectSignals() {
         // A forum post is read from its question down; a conversation from its newest.
         if (forum_) panel_->view()->scrollToTop();
         else panel_->view()->scrollToBottom();
+
+        // A question's answers, all of them, before they are put in order.
+        if (answering()) {
+            ordered_ = false;
+            continueAnswers();
+        }
         continueJump();
     });
     connect(messageController_, &MessageController::olderMessagesReceived, this,
@@ -247,6 +331,7 @@ void ThreadController::connectSignals() {
         model_->prependMessages(forDisplay(messages));
         startReached_ = !hasMore;
         showLead();
+        if (answering() && !ordered_) continueAnswers();
         continueJump();
     });
     connect(messageController_, &MessageController::channelMessageArrived, this, [this](const synapsys::model::Message& m) {
@@ -256,6 +341,12 @@ void ThreadController::connectSignals() {
         QScrollBar* bar = panel_->view()->verticalScrollBar();
         const bool atEnd = bar->value() >= bar->maximum() - 4;
         model_->addMessage(messageController_->decryptForDisplay(m));
+
+        // A new answer, newest first: at the top of them, where the reader is left.
+        if (answering() && ordered_ && order_ == AnswerOrder::Newest) {
+            orderAnswers(true);
+            return;
+        }
 
         // Written here, or read at its end: the newest stays in view.
         if (atEnd || m.userId() == static_cast<quint64>(session_->user().userId())) panel_->view()->scrollToBottom();
@@ -317,6 +408,7 @@ void ThreadController::connectSignals() {
     channelDelegate->setThreadInfoProvider([this](const QString& threadId) {
         UiMessageDelegate::ThreadInfo info;
         const auto it = threads_.constFind(threadId.toULongLong());
+        info.hidden = it == threads_.constEnd() && hidden_.contains(threadId.toULongLong());
         if (it == threads_.constEnd()) return info;
         info.name = it->name;
         info.messages = it->messageCount;
@@ -326,13 +418,20 @@ void ThreadController::connectSignals() {
 
     // The chips of threads not known yet: asked about once the messages are in.
     UiMessageModel* channelModel = uiController_->getMessageModel();
+    // Only the rows that came in are looked at: a busy channel does not pay for every row it holds per message.
     auto scheduleLookup = [this] {
         if (lookupScheduled_) return;
         lookupScheduled_ = true;
-        QMetaObject::invokeMethod(this, [this] { lookupScheduled_ = false; lookUpUnknownThreads(); }, Qt::QueuedConnection);
+        QMetaObject::invokeMethod(this, [this] { lookupScheduled_ = false; sendUnknownThreads(); }, Qt::QueuedConnection);
     };
-    connect(channelModel, &QAbstractItemModel::modelReset, this, scheduleLookup);
-    connect(channelModel, &QAbstractItemModel::rowsInserted, this, scheduleLookup);
+    connect(channelModel, &QAbstractItemModel::modelReset, this, [this, scheduleLookup] {
+        collectUnknownThreads(0, -1);
+        scheduleLookup();
+    });
+    connect(channelModel, &QAbstractItemModel::rowsInserted, this, [this, scheduleLookup](const QModelIndex&, int first, int last) {
+        collectUnknownThreads(first, last);
+        scheduleLookup();
+    });
 
     connect(page_->threadsButton(), &QToolButton::clicked, this, [this] {
         if (page_->isThreadListShown()) page_->showThreadList(false);
@@ -364,10 +463,16 @@ void ThreadController::connectSignals() {
     auto scheduleRefs = [this] {
         if (refsScheduled_) return;
         refsScheduled_ = true;
-        QMetaObject::invokeMethod(this, [this] { refsScheduled_ = false; lookUpReplyParents(); }, Qt::QueuedConnection);
+        QMetaObject::invokeMethod(this, [this] { refsScheduled_ = false; sendReplyParents(); }, Qt::QueuedConnection);
     };
-    connect(model_, &QAbstractItemModel::modelReset, this, scheduleRefs);
-    connect(model_, &QAbstractItemModel::rowsInserted, this, scheduleRefs);
+    connect(model_, &QAbstractItemModel::modelReset, this, [this, scheduleRefs] {
+        collectReplyParents(0, -1);
+        scheduleRefs();
+    });
+    connect(model_, &QAbstractItemModel::rowsInserted, this, [this, scheduleRefs](const QModelIndex&, int first, int last) {
+        collectReplyParents(first, last);
+        scheduleRefs();
+    });
 
     connect(messageController_, &MessageController::messagesLookedUp, this,
             [this](const QVector<synapsys::model::Message>& messages, const QStringList& missing) {
@@ -400,7 +505,9 @@ void ThreadController::connectSignals() {
     connect(session_, &session::ClientSession::cleared, this, [this, placeChanged] {
         close();
         threads_.clear();
+        hidden_.clear();
         askedById_.clear();
+        unknownIds_.clear();
         pendingOpen_ = 0;
         placeChanged();
     });
@@ -436,7 +543,7 @@ bool ThreadController::remember(const Thread& thread) {
 void ThreadController::onTreeLoaded(const QJsonArray& tree) {
     // What the tree carries now; the open one is kept while its channel is.
     const Thread open = threads_.value(open_);
-    threads_.clear();
+    const QHash<quint64, Thread> before = std::exchange(threads_, {});
 
     for (const QJsonValue& cat : tree) {
         for (const QJsonValue& ch : cat.toObject()["channels"].toArray()) {
@@ -449,6 +556,11 @@ void ThreadController::onTreeLoaded(const QJsonArray& tree) {
             }
         }
     }
+
+    // The tree carries the followed and the lately active ones; older ones were learned by id and stay known,
+    // or their chips would read "unknown thread" after every change of the channels.
+    for (const Thread& t : before)
+        if (!threads_.contains(t.id)) remember(t);
 
     if (open_ != 0 && !threads_.contains(open_)) {
         if (open.id != 0 && remember(open)) syncTreeRow(open);
@@ -557,6 +669,12 @@ void ThreadController::open(const QString& threadId) {
     const quint64 id = threadId.toULongLong();
     if (id == 0) return;
 
+    // A private thread this account is not in: nothing to open, only who to ask.
+    if (hidden_.contains(id) && !threads_.contains(id)) {
+        prompts_->info(text("messageBox.privateThread.title"), text("label.privateThreadNotIn"));
+        return;
+    }
+
     const auto it = threads_.constFind(id);
     if (it == threads_.constEnd()) {
         // Not known yet: asked about in the open channel, opened when the answer comes.
@@ -591,6 +709,7 @@ void ThreadController::open(const QString& threadId) {
     startReached_ = false;
     jumpTo_.clear();
     requestedRefs_.clear();
+    unknownRefs_.clear();
     syncTreeRow(thread);
     model_->clear();
     hasOlder_ = false;
@@ -600,6 +719,10 @@ void ThreadController::open(const QString& threadId) {
     page_->setThreadInMiddle(forum_);
     panel_->view()->setTopAligned(forum_);
     delegate_->setForumThread(forum_);
+    ordered_ = false;
+    model_->setAnswers(answering());
+    delegate_->setForumAnswers(answering());
+    showAnswerOrder();
     const quint64 solution = forum_ ? synapsys::model::forum::PostState::fromJson(lead_.card()).solutionId : 0;
     delegate_->setForumSolution(solution != 0 ? QString::number(solution) : QString());
 
@@ -633,12 +756,97 @@ void ThreadController::updateForumPost(const synapsys::model::Message& post) {
     if (!forumOpen() || threadOfPost(post) != QString::number(open_)) return;
 
     const bool first = lead_.id().isEmpty();
+    const quint64 before = synapsys::model::forum::PostState::fromJson(lead_.card()).solutionId;
     lead_ = post;
     const auto state = synapsys::model::forum::PostState::fromJson(post.card());
     delegate_->setForumSolution(state.solutionId != 0 ? QString::number(state.solutionId) : QString());
     if (first) showLead();
     else model_->setForumState(post.id(), post.card());
+
+    // Another answer accepted: it goes first.
+    if (answering() && ordered_ && (first || before != state.solutionId)) orderAnswers(true);
+
+    // Locked or unlocked: whether a reply may be written.
+    applyPermissions();
     panel_->view()->viewport()->update();
+}
+
+void ThreadController::setForumAnswers(bool on) {
+    if (on == answers_) return;
+    answers_ = on;
+
+    const bool here = forumOpen();
+    model_->setAnswers(here && answers_);
+    delegate_->setForumAnswers(here && answers_);
+    showAnswerOrder();
+
+    // The post open, again from its start, in the order it goes now.
+    if (here) {
+        ordered_ = false;
+        hasOlder_ = false;
+        requestHistory(false);
+    }
+}
+
+void ThreadController::setAnswerOrder(AnswerOrder order) {
+    if (order == order_) return;
+    order_ = order;
+    showAnswerOrder();
+    if (answering() && ordered_) orderAnswers(false);
+}
+
+void ThreadController::setAnswerVotes(const QString& replyId, int votes, std::optional<bool> voted) {
+    if (!answering()) return;
+    model_->setAnswerVotes(replyId, votes, voted);
+}
+
+void ThreadController::showAnswerOrder() {
+    delegate_->setAnswerOrderText(!answering() ? QString()
+                                  : order_ == AnswerOrder::Votes ? text("label.answersByVotes") : text("label.answersNewest"));
+    panel_->view()->viewport()->update();
+}
+
+void ThreadController::continueAnswers() {
+    if (!answering() || ordered_) return;
+
+    // Every page of them, up to as many as are put in order; the rest are not shown.
+    if (hasOlder_ && model_->rowCount() < synapsys::model::forum::kMaxOrderedAnswers) {
+        requestHistory(true);
+        return;
+    }
+    orderAnswers(false);
+}
+
+void ThreadController::orderAnswers(bool keepScroll) {
+    using synapsys::model::Message;
+    const QString solution = [this] {
+        const quint64 id = synapsys::model::forum::PostState::fromJson(lead_.card()).solutionId;
+        return id != 0 ? QString::number(id) : QString();
+    }();
+
+    // The question, the accepted answer, then the rest.
+    QList<Message> head, rest;
+    for (const Message& m : model_->messages()) {
+        if (m.id() == lead_.id()) head.prepend(m);
+        else if (!solution.isEmpty() && m.id() == solution) head.append(m);
+        else rest.append(m);
+    }
+    auto votes = [](const Message& m) { return m.kind().isEmpty() ? m.answer().value(QStringLiteral("votes")).toInt() : -1; };
+    auto older = [](const Message& a, const Message& b) { return a.id().toULongLong() < b.id().toULongLong(); };
+    if (order_ == AnswerOrder::Votes)
+        std::stable_sort(rest.begin(), rest.end(), [&](const Message& a, const Message& b) {
+            const int va = votes(a), vb = votes(b);
+            return va != vb ? va > vb : older(a, b);
+        });
+    else
+        std::stable_sort(rest.begin(), rest.end(), [&](const Message& a, const Message& b) { return older(b, a); });
+
+    QScrollBar* bar = panel_->view()->verticalScrollBar();
+    const int at = bar->value();
+    model_->setMessages(head + rest);
+    ordered_ = true;
+    if (keepScroll) bar->setValue(at);
+    else panel_->view()->scrollToTop();
 }
 
 void ThreadController::showLead() {
@@ -687,8 +895,9 @@ void ThreadController::refreshHeader() {
     const auto it = threads_.constFind(open_);
     if (it == threads_.constEnd()) return;
 
+    const QString state = it->archived ? text("label.threadStateArchived") : it->locked ? text("label.threadStateLocked") : QString();
     panel_->setThread(it->name, uiController_->getMessageModel()->nameForChannelId(it->channelId),
-                      static_cast<int>(it->followers.size()));
+                      static_cast<int>(it->followers.size()), state.toUpper(), it->archived, it->isPrivate);
 }
 
 void ThreadController::applyPermissions() {
@@ -700,9 +909,25 @@ void ThreadController::applyPermissions() {
         return;
     }
 
-    const bool write = session_->canIn(channel, model::SendMessages);
+    // A forum post locked, or closed as a duplicate: no new replies, but from whoever manages its posts.
+    const bool locked = forum_ && synapsys::model::forum::PostState::fromJson(lead_.card()).locked
+                     && !session_->canIn(channel, model::ManageForumPosts);
+
+    // Any other thread archived: nobody writes. Locked: only whoever manages threads here.
+    const Thread here = threads_.value(open_);
+    const bool archived = !forum_ && here.archived;
+    const bool threadLocked = !forum_ && here.locked && !session_->canIn(channel, managing(here));
+    const bool write = session_->canIn(channel, model::SendMessages) && !locked && !archived && !threadLocked;
     panel_->input()->setEnabled(write);
-    if (!write && session_->mustAgreeToRules())
+    if (archived)
+        panel_->input()->setPlaceholderText(text("placeholder.threadArchived"));
+    else if (threadLocked && here.movedToPost != 0)
+        panel_->input()->setPlaceholderText(text("placeholder.threadMoved"));
+    else if (threadLocked)
+        panel_->input()->setPlaceholderText(text("placeholder.threadLocked"));
+    else if (locked)
+        panel_->input()->setPlaceholderText(text("placeholder.postLocked"));
+    else if (!write && session_->mustAgreeToRules())
         panel_->input()->setPlaceholderText(QCoreApplication::translate("AppController", "placeholder.rulesFirst.text")
             .arg(uiController_->getMessageModel()->nameForChannelId(session_->rules().channel)));
     else
@@ -726,12 +951,13 @@ void ThreadController::requestHistory(bool older) {
 
     QJsonObject req{ {"channelId", QString::number(open_)} };
     if (older) {
-        if (!hasOlder_ || loadingOlder_) return;
+        // Answers in order are all there are to show.
+        if (!hasOlder_ || loadingOlder_ || (answering() && ordered_)) return;
         const QString oldest = model_->oldestMessageId();
         if (oldest.isEmpty()) return;
         loadingOlder_ = true;
         req["before"] = oldest;
-        req["limit"] = 50;
+        req["limit"] = answering() ? 100 : 50;
     }
 
     socketManager_->sendSecureRequest(MAGIC_CHANNEL_HISTORY, QJsonDocument(req).toJson(QJsonDocument::Compact));
@@ -819,17 +1045,29 @@ void ThreadController::askAndStart(const QString& messageId, const QString& sugg
         || session_->threadParent(channel) != 0 || !session_->canIn(channel, model::SendMessages))
         return;
 
-    synapsys::ui::askForText(page_, text("label.startThreadTitle"), text("label.threadNameLabel"), suggestion,
-                             [this, channel, messageId](const QString& typed) {
-        const QString name = cleanThreadName(typed);
+    // A chat channel's thread may be private; a post's or an item's comments are its readers'.
+    const quint64 me = static_cast<quint64>(session_->user().userId());
+    auto* dialog = new ThreadStartDialog(session_, people(), uiController_->getMessageModel()->nameForChannelId(channel), suggestion,
+                                         model::takesChat(session_->channelType(channel)), me);
+    connect(dialog, &QDialog::accepted, this, [this, dialog, channel, messageId] {
+        const QString name = cleanThreadName(dialog->name());
 
         // Still where it was asked for.
         if (name.isEmpty() || session_->currentChannelId() != channel) return;
 
         QJsonObject req{ {"channelId", QString::number(channel)}, {"name", name} };
         if (!messageId.isEmpty()) req["messageId"] = messageId;
+        if (dialog->isPrivate()) {
+            QJsonArray roles, members;
+            for (quint64 id : dialog->roles()) roles.append(QString::number(id));
+            for (quint64 id : dialog->members()) members.append(QString::number(id));
+            req["private"] = true;
+            req["roles"] = roles;
+            req["members"] = members;
+        }
         send(MAGIC_THREAD_CREATE, req);
     });
+    synapsys::ui::Overlay::open(dialog, page_->window());
 }
 
 void ThreadController::showMenu() {
@@ -839,12 +1077,17 @@ void ThreadController::showMenu() {
     const Thread thread = *it;
     const quint64 me = static_cast<quint64>(session_->user().userId());
     const bool following = thread.followers.contains(me);
-    const bool manage = session_->canIn(thread.channelId, model::ManageMessages);
+    const bool manage = session_->canIn(thread.channelId, managing(thread));
+    const bool forum = session_->channelType(thread.channelId) == model::ChannelType::Forum;
 
     synapsys::ui::Menu menu(panel_);
     menu.addAction(synapsys::ui::menuIcon(following ? u"mute" : u"bell"), following ? text("menu.unfollowThread") : text("menu.followThread"), this, [this, id = thread.id, following] {
         send(MAGIC_THREAD_FOLLOW, QJsonObject{ {"threadId", QString::number(id)}, {"on", !following} });
     });
+
+    // A private thread's people: shown to everyone in it, changed by its starter or a moderator.
+    if (thread.isPrivate)
+        menu.addAction(synapsys::ui::menuIcon(u"members"), text("menu.threadPeople"), this, &ThreadController::showPeople);
 
     if (thread.createdBy == me || manage) {
         menu.addAction(synapsys::ui::menuIcon(u"edit"), text("menu.renameThread"), this, [this, id = thread.id, name = thread.name] {
@@ -857,8 +1100,46 @@ void ThreadController::showMenu() {
         });
     }
 
+    // Locked or archived, by its starter for their own unless a manager made it so, or by whoever manages threads.
+    // A forum post's replies have the post's own lock.
+    if (!forum && (thread.createdBy == me || manage)) {
+        menu.addSeparator();
+        if (manage || !(thread.locked && thread.lockedByManager)) {
+            if (!thread.locked || thread.movedToPost == 0)
+                menu.addAction(synapsys::ui::menuIcon(u"lock"), thread.locked ? text("menu.unlockThread") : text("menu.lockThread"), this,
+                               [this, id = thread.id, on = !thread.locked] {
+                    send(MAGIC_THREAD_LOCK, QJsonObject{ {"threadId", QString::number(id)}, {"on", on} });
+                });
+        }
+        if (manage || !(thread.archived && thread.archivedByManager))
+            menu.addAction(synapsys::ui::menuIcon(u"inbox"), thread.archived ? text("menu.unarchiveThread") : text("menu.archiveThread"), this,
+                           [this, id = thread.id, on = !thread.archived] {
+                send(MAGIC_THREAD_ARCHIVE, QJsonObject{ {"threadId", QString::number(id)}, {"on", on} });
+            });
+    }
+
+    // Into a forum post, once; and to that post, after.
+    if (!forum && thread.movedToPost != 0) {
+        menu.addAction(synapsys::ui::menuIcon(u"open"), text("menu.openForumPost"), this,
+                       [this, forumId = thread.movedToChannel, postId = thread.movedToPost] {
+            emit messageWanted(QString::number(forumId), QString::number(postId));
+        });
+    } else if (!forum && manage && !thread.isPrivate) {
+        menu.addAction(synapsys::ui::menuIcon(u"channel-types/forum"), text("menu.threadToForum"), this, &ThreadController::askToForum);
+    }
+
+    // Put in it by name: may go.
+    if (thread.isPrivate && thread.members.contains(me)) {
+        menu.addSeparator();
+        menu.addAction(synapsys::ui::menuIcon(u"leave"), text("menu.leaveThread"), this, [this, id = thread.id, name = thread.name] {
+            synapsys::ui::askToConfirm(page_, text("label.leaveThreadTitle"), text("label.leaveThreadBody").arg(name), [this, id] {
+                if (threads_.contains(id)) send(MAGIC_THREAD_AUDIENCE, QJsonObject{ {"threadId", QString::number(id)}, {"leave", true} });
+            });
+        });
+    }
+
     // A forum post's replies are deleted with the post, from the forum.
-    if (manage && session_->channelType(thread.channelId) != model::ChannelType::Forum) {
+    if (manage && !forum) {
         menu.addSeparator();
         synapsys::ui::Menu::markDanger(menu.addAction(text("menu.deleteThread"), this, [this, id = thread.id, name = thread.name] {
             synapsys::ui::askToConfirm(page_, text("label.deleteThreadTitle"), text("label.deleteThreadBody").arg(name), [this, id] {
@@ -869,6 +1150,97 @@ void ThreadController::showMenu() {
 
     QWidget* anchor = panel_->menuButton();
     menu.exec(anchor->mapToGlobal(QPoint(0, anchor->height())));
+}
+
+void ThreadController::askToForum() {
+    const auto it = threads_.constFind(open_);
+    if (it == threads_.constEnd()) return;
+    const Thread thread = *it;
+
+    // The forums this account may post in, by name.
+    QVector<QPair<QString, QString>> forums;
+    UiMessageModel* names = uiController_->getMessageModel();
+    for (quint64 id : session_->channelIds())
+        if (session_->channelType(id) == model::ChannelType::Forum && session_->threadParent(id) == 0
+            && session_->canIn(id, model::ViewChannel) && session_->canIn(id, model::CreateForumPosts))
+            forums.append({ QString::number(id), names->nameForChannelId(id) });
+    std::sort(forums.begin(), forums.end(), [](const auto& a, const auto& b) { return a.second.localeAwareCompare(b.second) < 0; });
+    if (forums.isEmpty()) {
+        prompts_->info(text("messageBox.threadToForum.title"), text("label.threadToForumNoForum"));
+        return;
+    }
+
+    // Its first message, and every one after it: the one it started from counts as its first.
+    const int replies = std::max(0, thread.starterMessageId != 0 ? thread.messageCount : thread.messageCount - 1);
+    auto* dialog = new ThreadToForumDialog(replies, forums);
+    toForum_ = dialog;
+    connect(dialog, &ThreadToForumDialog::forumChosen, this, [this](const QString& forumId) {
+        send(MAGIC_FORUM_SETTINGS_GET, QJsonObject{ {"channelId", forumId} });
+    });
+    connect(dialog, &QDialog::accepted, this, [this, dialog, id = thread.id] {
+        QJsonArray tags;
+        for (const QString& t : dialog->tags()) tags.append(t);
+        send(MAGIC_THREAD_TO_FORUM, QJsonObject{ {"threadId", QString::number(id)}, {"forumId", dialog->forumId()}, {"tags", tags} });
+    });
+    synapsys::ui::Overlay::open(dialog, page_->window());
+    send(MAGIC_FORUM_SETTINGS_GET, QJsonObject{ {"channelId", dialog->forumId()} });
+}
+
+void ThreadController::showPeople() {
+    const auto it = threads_.constFind(open_);
+    if (it == threads_.constEnd() || !it->isPrivate) return;
+    const Thread thread = *it;
+
+    const quint64 me = static_cast<quint64>(session_->user().userId());
+    const auto starter = roster_.constFind(thread.createdBy);
+    const QString starterName = starter != roster_.constEnd() ? starter->name : text("label.unknownMember");
+    auto* dialog = new ThreadPeopleDialog(session_, people(), thread.name, uiController_->getMessageModel()->nameForChannelId(thread.channelId),
+                                          thread.createdBy, starterName, thread.roles, thread.members, mayChangePeople(thread),
+                                          thread.members.contains(me));
+    connect(dialog, &QDialog::finished, this, [this, dialog, id = thread.id](int result) {
+        if (!threads_.contains(id)) return;
+        if (result == ThreadPeopleDialog::kLeave) {
+            send(MAGIC_THREAD_AUDIENCE, QJsonObject{ {"threadId", QString::number(id)}, {"leave", true} });
+            return;
+        }
+        if (result != QDialog::Accepted) return;
+
+        QJsonArray roles, members;
+        for (quint64 role : dialog->roles()) roles.append(QString::number(role));
+        for (quint64 member : dialog->members()) members.append(QString::number(member));
+        send(MAGIC_THREAD_AUDIENCE, QJsonObject{ {"threadId", QString::number(id)}, {"roles", roles}, {"members", members} });
+    });
+    synapsys::ui::Overlay::open(dialog, page_->window());
+}
+
+QVector<ThreadAudienceChips::Person> ThreadController::people() const {
+    QVector<ThreadAudienceChips::Person> out(roster_.cbegin(), roster_.cend());
+    std::sort(out.begin(), out.end(), [](const auto& a, const auto& b) { return a.name.compare(b.name, Qt::CaseInsensitive) < 0; });
+    return out;
+}
+
+bool ThreadController::mayChangePeople(const Thread& thread) const {
+    return thread.isPrivate && (thread.createdBy == static_cast<quint64>(session_->user().userId())
+                                || session_->canIn(thread.channelId, model::ManagePrivateThreads));
+}
+
+void ThreadController::hide(const Thread& thread) {
+    const quint64 id = thread.id;
+    if (id == 0) return;
+
+    if (id == open_) close();
+    if (threads_.contains(id)) {
+        removeTreeRow(id);
+        threads_.remove(id);
+        session_->forgetThread(id);
+    }
+    hidden_.insert(id, thread.channelId);
+    askedById_.insert(id);
+
+    if (thread.starterMessageId != 0)
+        uiController_->getMessageModel()->setThreadOf(QString::number(thread.starterMessageId), QString::number(id));
+    uiController_->getMessageModel()->refreshThreadChips();
+    if (page_->isThreadListShown() && listChannel_ == QString::number(thread.channelId)) showList();
 }
 
 void ThreadController::showList() {
@@ -886,14 +1258,26 @@ void ThreadController::showList() {
     send(MAGIC_THREAD_LIST, QJsonObject{ {"channelId", listChannel_}, {"offset", 0} });
 }
 
-void ThreadController::lookUpUnknownThreads() {
+void ThreadController::collectUnknownThreads(int first, int last) {
+    const QList<synapsys::model::Message>& all = uiController_->getMessageModel()->messages();
+    const int end = last < 0 ? static_cast<int>(all.size()) : std::min(last + 1, static_cast<int>(all.size()));
+
+    for (int row = std::max(first, 0); row < end; ++row) {
+        const quint64 id = all.at(row).threadId().toULongLong();
+        if (id != 0 && !threads_.contains(id) && !askedById_.contains(id)) unknownIds_.insert(id);
+    }
+}
+
+void ThreadController::sendUnknownThreads() {
     const quint64 channel = session_->currentChannelId();
-    if (channel == 0 || !session_->currentDmPeerId().isEmpty()) return;
+    if (channel == 0 || !session_->currentDmPeerId().isEmpty()) {
+        unknownIds_.clear();
+        return;
+    }
 
     QJsonArray ids;
-    for (const synapsys::model::Message& m : uiController_->getMessageModel()->messages()) {
-        const quint64 id = m.threadId().toULongLong();
-        if (id == 0 || threads_.contains(id) || askedById_.contains(id)) continue;
+    for (const quint64 id : std::exchange(unknownIds_, {})) {
+        if (threads_.contains(id) || askedById_.contains(id)) continue;
 
         askedById_.insert(id);
         ids.append(QString::number(id));
@@ -907,8 +1291,21 @@ void ThreadController::lookUpUnknownThreads() {
     if (!ids.isEmpty()) send(MAGIC_THREAD_LIST, QJsonObject{ {"channelId", QString::number(channel)}, {"ids", ids} });
 }
 
-void ThreadController::lookUpReplyParents() {
-    if (open_ == 0 || !socketManager_->isConnected()) return;
+void ThreadController::lookUpUnknownThreads() {
+    collectUnknownThreads(0, -1);
+    sendUnknownThreads();
+}
+
+void ThreadController::collectReplyParents(int first, int last) {
+    for (const QString& ref : model_->unresolvedReplyRefs(first, last))
+        if (!requestedRefs_.contains(ref)) unknownRefs_.insert(ref);
+}
+
+void ThreadController::sendReplyParents() {
+    if (open_ == 0 || !socketManager_->isConnected()) {
+        unknownRefs_.clear();
+        return;
+    }
 
     QJsonArray batch;
     auto flush = [&] {
@@ -917,7 +1314,7 @@ void ThreadController::lookUpReplyParents() {
         batch = QJsonArray();
     };
 
-    for (const QString& ref : model_->unresolvedReplyRefs()) {
+    for (const QString& ref : std::exchange(unknownRefs_, {})) {
         if (requestedRefs_.contains(ref)) continue;
 
         requestedRefs_.insert(ref);

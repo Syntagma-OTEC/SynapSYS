@@ -93,6 +93,9 @@ private:
     /** @return The channels of one kind the user sees: calendars, lists, forums. */
     QVector<QPair<QString, quint64>> channelsOf(synapsys::model::ChannelType type) const;
 
+    /** @return Every category, for where a Create channel step makes its channels. */
+    QVector<QPair<QString, quint64>> categories() const;
+
     /** @brief Names for sentences about reflexes. */
     synapsys::ui::reflexes::Names names() const;
 

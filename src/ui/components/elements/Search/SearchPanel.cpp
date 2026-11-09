@@ -1,4 +1,5 @@
 #include "SearchPanel.h"
+#include "src/theme/Typography.h"
 #include "src/theme/DisplayPrefs.h"
 #include "src/ui/PlainText.h"
 
@@ -131,7 +132,7 @@ public:
         QFont name = option.font;
         name.setBold(true);
         QFont small = option.font;
-        small.setPointSizeF(std::max(7.0, option.font.pointSizeF() - 1.5));
+        small = synapsys::theme::textFont(synapsys::theme::Text::Meta, small);
         const QFontMetrics nfm(name), sfm(small);
 
         const int head = headerHeight(option.font);

@@ -1,9 +1,10 @@
 #include "MemberItemDelegate.h"
+#include "src/ui/Avatars.h"
+#include "src/theme/Typography.h"
 #include "src/ui/components/elements/MemberCard/RolePill.h"
 #include "src/theme/DisplayPrefs.h"
 
 #include "src/ui/components/models/AdminUserModel.h"
-#include "src/utils/AvatarCache.h"
 #include "src/theme/ThemeColors.h"
 #include "src/ui/ModerationGlyphs.h"
 
@@ -37,25 +38,8 @@ QPixmap MemberItemDelegate::avatarFor(const QString& username, const QString& av
     QPainter p(&out);
     p.setRenderHint(QPainter::Antialiasing, true);
 
-    const QPixmap picture = avatarBase64.isEmpty() ? QPixmap() : AvatarCache::instance().get(username, avatarBase64, size);
-    if (!picture.isNull()) {
-        p.drawPixmap(QRect(0, 0, size, size), picture);
-    } else {
-        // Their initial on a colour picked from their name, the same every time.
-        static const QColor hues[] = { QColor(0x7f, 0x77, 0xdd), QColor(0x1d, 0x9e, 0x75), QColor(0xd8, 0x5a, 0x30),
-                                       QColor(0xd4, 0x53, 0x7e), QColor(0x37, 0x8a, 0xdd), QColor(0xba, 0x75, 0x17) };
-        const QColor hue = hues[qHash(username) % (sizeof(hues) / sizeof(hues[0]))];
-        p.setPen(Qt::NoPen);
-        p.setBrush(hue);
-        p.drawEllipse(QRectF(0, 0, size, size));
-
-        QFont f = QApplication::font();
-        f.setBold(true);
-        f.setPixelSize(size * 2 / 5);
-        p.setFont(f);
-        p.setPen(Qt::white);
-        p.drawText(QRect(0, 0, size, size), Qt::AlignCenter, username.left(1).toUpper());
-    }
+    // Their picture, or the one made for them: the same everywhere.
+    p.drawPixmap(QRect(0, 0, size, size), synapsys::ui::avatar::of(username, avatarBase64, size));
 
     if (presence.isValid()) {
         const qreal dot = std::max(8.0, size * 0.3);
@@ -116,14 +100,14 @@ void MemberItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& op
     const QFontMetrics nfm(nameFont);
 
     QFont small = option.font;
-    small.setPointSizeF(std::max(7.0, option.font.pointSizeF() - 1.5));
+    small = synapsys::theme::textFont(synapsys::theme::Text::Meta, small);
     const QFontMetrics sfm(small);
     const int youWidth = self ? sfm.horizontalAdvance(tr("label.you")) + 6 : 0;
 
     // The role as a member card shows it: a dot of its colour and its name on a quiet chip.
     QFont pillFont = option.font;
     pillFont.setBold(false);
-    pillFont.setPixelSize(synapsys::theme::DisplayPrefs::textPx(12));
+    pillFont = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, pillFont);
     pillFont.setWeight(QFont::Medium);
     QString pillText = index.data(AdminUserModel::TopRoleNameRole).toString();
     if (pillText == QLatin1String("@everyone")) pillText = QCoreApplication::translate("MemberItemDelegate", "label.roleMember");

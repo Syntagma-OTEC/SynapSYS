@@ -1,4 +1,6 @@
 #include "DisplayOptions.h"
+#include "src/ui/Avatars.h"
+#include "src/theme/Typography.h"
 #include "src/ui/pages/SettingsCard.h"
 
 #include "src/theme/DisplayPrefs.h"
@@ -51,7 +53,7 @@ namespace synapsys::ui {
             QFont bold = font();
             bold.setBold(true);
             QFont small = font();
-            small.setPointSizeF(small.pointSizeF() * 10.0 / 12.0);
+            small = synapsys::theme::textFont(synapsys::theme::Text::Meta, small);
             const QFontMetrics fm(font());
             const QFontMetrics bm(bold);
             const QFontMetrics sm(small);
@@ -85,10 +87,8 @@ namespace synapsys::ui {
                     p.setPen(colors.color(QStringLiteral("text-primary")));
                     p.drawText(x, base, fm.elidedText(text, Qt::ElideRight, width() - x - kPad));
                 } else {
-                    // A picture, the name and time over the words.
-                    p.setPen(Qt::NoPen);
-                    p.setBrush(colour);
-                    p.drawEllipse(QRect(kPad, y, kAvatar, kAvatar));
+                    // A picture, as the app makes one for whoever has none, the name and time over the words.
+                    p.drawPixmap(QRect(kPad, y, kAvatar, kAvatar), synapsys::ui::avatar::initials(name, kAvatar));
                     const int x = kPad + kAvatar + 10;
                     const int nameBase = y + bm.ascent();
                     p.setFont(bold);

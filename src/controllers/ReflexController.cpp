@@ -2,6 +2,7 @@
 
 #include "src/controllers/MessageController.h"
 #include "src/model/Events.h"
+#include "src/model/Lists.h"
 #include "src/network/AttachmentTransfer.h"
 #include "src/network/SecureProtocol.h"
 #include "src/network/SocketManager.h"
@@ -11,6 +12,7 @@
 
 #include "src/ui/pages/server/reflexes/ReflexUi.h"
 
+#include <QCoreApplication>
 #include <QDateTime>
 #include <QJsonDocument>
 
@@ -27,6 +29,36 @@ ReflexController::ReflexController(MessageController* messageController, synapsy
     Q_ASSERT(messageController_ && socketManager_ && session_);
     connect(messageController_, &MessageController::reflexFrame, this, &ReflexController::handleFrame);
 
+    // A list's columns, for whoever asked: answered as the board's answer, its channel the one asked about.
+    connect(messageController_, &MessageController::listFrame, this, [this](quint32 magic, const QJsonObject& obj) {
+        if (magic != MAGIC_LIST_GET_RESPONSE) return;
+        const quint64 list = obj["channelId"].toString().toULongLong();
+        const auto waiting = columnsWanted_.take(list);
+        if (waiting.isEmpty()) return;
+
+        QVector<QPair<QString, QString>> columns;
+        if (obj["status"].toString() == QLatin1String("success") && messageController_->hasChannelKey(QString::number(list))) {
+            namespace lists = synapsys::model::lists;
+            lists::SettingsText settings;
+            const QString sealed = obj["settings"].toString();
+            if (!sealed.isEmpty()) {
+                try {
+                    const std::string plain = NCCrypt(messageController_->getChannelKey(QString::number(list))).msgDecrypt(sealed.toStdString());
+                    settings = lists::SettingsText::fromJson(QJsonDocument::fromJson(QByteArray::fromStdString(plain)).object());
+                } catch (const std::exception&) {}
+            }
+            static const char* defaults[] = { "label.listColumnIdeas", "label.listColumnPlanned", "label.listColumnProgress", "label.listColumnDone" };
+            for (const QJsonValue& v : obj["columnIds"].toArray()) {
+                const QString id = v.toString();
+                if (!lists::isId(id) || columns.size() >= lists::kMaxColumns) continue;
+                const auto e = lists::SettingsText::find(settings.columns, id);
+                const int place = int(lists::defaultColumnIds().indexOf(id));
+                columns.append({ id, e ? e->name : place >= 0 ? QCoreApplication::translate("ListController", defaults[place]) : id });
+            }
+        }
+        for (const auto& done : waiting) done(columns);
+    });
+
     // What may be used follows what the user may do; a new login starts with nothing.
     connect(session_, &synapsys::session::ClientSession::permissionsChanged, this, [this] {
         commands_.clear();
@@ -40,9 +72,18 @@ void ReflexController::forget() {
     messageActions_ = {};
     memberActions_ = {};
     answers_.clear();
+    columnsWanted_.clear();
     savesOut_.clear();
     valueSavesOut_.clear();
     emit actionsChanged();
+}
+
+void ReflexController::listColumns(quint64 listId, std::function<void(const QVector<QPair<QString, QString>>&)> done) {
+    // Nothing sent, nothing waited for: a picker opened while the connection is down asks again when it is next opened.
+    if (listId == 0 || !done || !socketManager_->isConnected()) return;
+    const bool asked = columnsWanted_.contains(listId);
+    columnsWanted_[listId].append(std::move(done));
+    if (!asked) send(MAGIC_LIST_GET, QJsonObject{ {"channelId", QString::number(listId)} });
 }
 
 void ReflexController::requestList() {
@@ -408,6 +449,11 @@ void ReflexController::handleFrame(quint32 magic, const QJsonObject& obj) {
             if (!ok) emit buttonRefused(obj.value("error").toString(), obj.value("retryAfterSeconds").toInt());
             break;
 
+        // The tree that follows says it was done; only a refusal needs saying.
+        case MAGIC_REFLEX_CHANNEL_TAKEOVER_RESPONSE:
+            if (!ok) emit takeOverRefused(obj.value("error").toString());
+            break;
+
         case MAGIC_REFLEX_FORM_ANSWER_RESPONSE:
             emit formAnswered(obj.value("runId").toString(), ok ? QString() : obj.value("error").toString());
             break;
@@ -425,6 +471,16 @@ void ReflexController::handleFrame(quint32 magic, const QJsonObject& obj) {
             if (!answers_.contains(channel) && answers_.size() >= kMostChannelsKept) break;
             QJsonObject answer = obj;
             answer["channelId"] = QString::number(channel);
+
+            // A refused run says why by a code: worded here, in the reader's language. The server's own words stay for a code unknown.
+            if (const QString notice = obj.value("notice").toString(); !notice.isEmpty()) {
+                const quint64 open = obj.value("channel").toString().toULongLong();
+                if (notice == QLatin1String("CHANNELS_OFF")) answer["text"] = tr("notice.channelsOff");
+                else if (notice == QLatin1String("ALREADY_OPEN")) answer["text"] = open != 0 ? tr("notice.alreadyOpenAt").arg(QStringLiteral("<#%1>").arg(open)) : tr("notice.alreadyOpen");
+                else if (notice == QLatin1String("TOO_FAST")) answer["text"] = tr("notice.tooFast");
+                else if (notice == QLatin1String("CHANNEL_LIMIT")) answer["text"] = tr("notice.channelLimit");
+                else if (notice == QLatin1String("NO_CHAIN")) answer["text"] = tr("notice.noChain");
+            }
             answer["localId"] = QStringLiteral("local-%1").arg(++nextAnswer_);
             QVector<QJsonObject>& kept = answers_[channel];
             kept.append(answer);
@@ -439,6 +495,10 @@ void ReflexController::handleFrame(quint32 magic, const QJsonObject& obj) {
         default:
             break;
     }
+}
+
+void ReflexController::takeOverChannel(quint64 channelId) {
+    if (channelId != 0) send(MAGIC_REFLEX_CHANNEL_TAKEOVER, QJsonObject{ {"channelId", QString::number(channelId)} });
 }
 
 void ReflexController::send(quint32 magic, const QJsonObject& request) {

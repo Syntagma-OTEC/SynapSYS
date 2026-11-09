@@ -58,8 +58,11 @@ public:
     void setChannels(const QVector<QPair<QString, quint64>>& post, const QVector<QPair<QString, quint64>>& chat);
 
     /** @brief Calendars, lists and forums: where its steps can make an event, an item or a post. */
+    void setCategories(const QVector<QPair<QString, quint64>>& categories) { ctx_.categories = categories; }
+
     void setOtherChannels(const QVector<QPair<QString, quint64>>& calendars, const QVector<QPair<QString, quint64>>& lists,
-                          const QVector<QPair<QString, quint64>>& forums);
+                          const QVector<QPair<QString, quint64>>& forums, const QVector<QPair<QString, quint64>>& rolesPages = {},
+                          const QVector<QPair<QString, quint64>>& announcements = {});
 
     /** @brief How channels, roles and members are named. */
     void setNames(const synapsys::ui::reflexes::Names& names) { ctx_.names = names; }
@@ -177,15 +180,22 @@ private:
     /** @brief Shows what fits what sets it off, and tells every part. */
     void refreshWhen();
 
+    /** @brief The columns a list item trigger may name, of its one list; none with no list or several. */
+    void refreshItemColumns();
+
     /** @brief The values panel, for what sets it off and its options. */
     void refreshValues();
 
     /** @return The most questions its forms ask (-1 for none), and whether it has buttons. */
     QPair<int, bool> stepsAsk() const;
 
+    /** @return Whether a Create channel step is among the steps: what it makes then has values. */
+    bool stepsMake() const;
+
     /** @return Whether a button anyone may press gives or takes roles, or moderates: asked before saving. */
     bool anyonePresses() const;
     QPair<int, bool> valuesShown_{ -1, false };
+    bool valuesMade_ = false;
 
     /** @brief Runs the check edited() asks for once typing pauses; made on first use. */
     QTimer* valuesCheck_ = nullptr;
@@ -237,10 +247,11 @@ private:
     QScrollArea* stepsScroll_ = nullptr;
     bool cardsStacked_ = false;   ///< What is used says more: its card over ONLY IF, at any width.
 
-    /** @brief Rows that stack when the editor is narrow, and the values panel that then spans it. */
+    /** @brief Rows that stack when the editor is narrow, and the values panel that then follows the steps. */
     QBoxLayout* headerRow_ = nullptr;
     FlowRow* carried_ = nullptr; ///< What its posts carry and the two buttons: at the right beside the name, at the left under it.
     QBoxLayout* bodyRow_ = nullptr;
+    QVBoxLayout* stepsColumn_ = nullptr; ///< The cards and steps in the scroll; the values panel at its end when narrow.
     QBoxLayout* footerRow_ = nullptr;
     QWidget* valuesPanel_ = nullptr;
     bool narrow_ = false;
@@ -279,17 +290,19 @@ private:
     QComboBox* zone_ = nullptr;
 
     QWidget* protectBox_ = nullptr;
-    QLabel* protectBefore_ = nullptr;
     QSpinBox* protectCount_ = nullptr;
-    QLabel* protectMiddle_ = nullptr;
     QSpinBox* protectSeconds_ = nullptr;
-    QLabel* protectAfter_ = nullptr;
     QComboBox* protectScope_ = nullptr;
     QComboBox* protectAge_ = nullptr;
 
     QWidget* soonBox_ = nullptr;
     QComboBox* soonLead_ = nullptr;
-    synapsys::ui::reflexes::IdPills* soonIn_ = nullptr;
+    synapsys::ui::reflexes::RoleSelect* soonIn_ = nullptr;
+    synapsys::ui::reflexes::RoleSelect* pickIn_ = nullptr;   ///< A pick's Roles channels; none for every one.
+    synapsys::ui::reflexes::RoleSelect* itemIn_ = nullptr;   ///< A list item trigger's lists; none for every one.
+    synapsys::ui::reflexes::RoleSelect* postIn_ = nullptr;   ///< A post's announcement channels; none for every one.
+    QComboBox* itemColumn_ = nullptr;                        ///< A moved item's column; "" for any.
+    QString wantedColumn_;                                   ///< The column saved, until the list's columns are known.
     synapsys::ui::reflexes::IdPills* soonEvents_ = nullptr;
     synapsys::ui::reflexes::EventPicker* eventPicker_ = nullptr;
 
@@ -322,8 +335,9 @@ private:
     QRect eventPickAnchor_;
 
     QWidget* listenBox_ = nullptr;
-    synapsys::ui::reflexes::IdPills* listenIn_ = nullptr;
+    synapsys::ui::reflexes::RoleSelect* listenIn_ = nullptr;
     QWidget* wordsRow_ = nullptr;
+    QWidget* matchRow_ = nullptr;
     QLineEdit* words_ = nullptr;
     QComboBox* match_ = nullptr;
     QWidget* emojiRow_ = nullptr;
@@ -333,10 +347,10 @@ private:
     QPushButton* versionsButton_ = nullptr;
 
     QWidget* useBox_ = nullptr;
-    synapsys::ui::reflexes::IdPills* roles_ = nullptr;
+    synapsys::ui::reflexes::RoleSelect* roles_ = nullptr;
     QLabel* rolesHint_ = nullptr;
     QWidget* whereRow_ = nullptr;
-    synapsys::ui::reflexes::IdPills* where_ = nullptr;
+    synapsys::ui::reflexes::RoleSelect* where_ = nullptr;
     QComboBox* useCooldown_ = nullptr;
     QLabel* warning_ = nullptr;
 

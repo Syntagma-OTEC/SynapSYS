@@ -1,4 +1,6 @@
 #include "ChannelItemDelegate.h"
+#include "src/ui/components/views/ChannelTreeView.h"
+#include "src/theme/Typography.h"
 
 #include "src/ui/ChosenRow.h"
 #include "src/ui/Icons.h"
@@ -20,7 +22,7 @@ namespace {
     /** @return The words of the LIVE mark on a streaming channel's row: small, bold, spaced. */
     QFont liveMarkFont() {
         QFont f;
-        f.setPixelSize(synapsys::theme::DisplayPrefs::textPx(10));
+        f = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, f);
         f.setWeight(QFont::Bold);
         f.setLetterSpacing(QFont::PercentageSpacing, 104);
         return f;
@@ -275,14 +277,17 @@ void ChannelItemDelegate::paintCategory(QPainter* painter, const QStyleOptionVie
     QFont font = option.font;
     font.setBold(false);
     font.setWeight(QFont::DemiBold);
-    font.setPixelSize(synapsys::theme::DisplayPrefs::textPx(kCategoryText));
+    font = synapsys::theme::textFont(synapsys::theme::Text::Label, font);
     const QColor ink = theme.color(chosen ? QStringLiteral("text-bright") : pointed ? QStringLiteral("text-primary")
                                                                                  : QStringLiteral("text-muted"));
     const QColor colour = ink.isValid() ? ink : option.palette.text().color();
 
     // The name, then the chevron right after it.
     const QFontMetrics metrics(font);
-    const int room = option.rect.width() - kCategoryInset - kGlyph - 4 - 8;
+    // Clear of the "+" a category may offer at the end of its row.
+    const auto* tree = qobject_cast<const ChannelTreeView*>(view_);
+    const int plus = tree && tree->offersCreate(index) ? ChannelTreeView::kCreateRoom : 0;
+    const int room = option.rect.width() - kCategoryInset - kGlyph - 4 - 8 - plus;
     const QString name = metrics.elidedText(index.data(Qt::DisplayRole).toString(), Qt::ElideRight, std::max(0, room));
 
     const QRect words(option.rect.left() + kCategoryInset, option.rect.top(), metrics.horizontalAdvance(name), option.rect.height());
@@ -400,7 +405,7 @@ void ChannelItemDelegate::paintFaces(QPainter* painter, const QRect& rect, const
     }
 
     QFont font = painter->font();
-    font.setPixelSize(synapsys::theme::DisplayPrefs::textPx(12));
+    font = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, font);
     painter->setFont(font);
     painter->setPen(theme.color(QStringLiteral("text-muted")));
     const int x = rect.left() + kFacesInset + (shown - 1) * kFaceStep + kFace + 6;

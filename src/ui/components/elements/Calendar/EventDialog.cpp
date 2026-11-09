@@ -16,6 +16,7 @@
 #include <QPainter>
 #include <QPlainTextEdit>
 #include <QPushButton>
+#include <QSignalBlocker>
 #include <QTimeEdit>
 #include <QVBoxLayout>
 
@@ -144,9 +145,24 @@ EventDialog::EventDialog(const Choices& choices, const Values& start, bool editi
     place_->setMaxLength(events::kMaxPlaceChars);
     place_->setPlaceholderText(text("placeholder.eventPlace"));
 
+    // In a voice channel, one of its rooms beside it: the lobby, or a permanent one, shown only where there are some.
+    choices_ = choices;
+    wantedRoom_ = start.placeRoomId;
+    room_ = new QComboBox(this);
+    room_->setObjectName(QStringLiteral("eventRoom"));
+    room_->setAccessibleName(text("label.eventRoom"));
+    room_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    room_->setMinimumContentsLength(12);
+
     placeRow->addWidget(placeChannel_);
+    placeRow->addWidget(room_);
     placeRow->addWidget(place_, 1);
     form->addRow(text("label.eventPlace"), placeRow);
+    connect(placeChannel_, &QComboBox::currentIndexChanged, this, [this] {
+        wantedRoom_ = 0;
+        showRooms();
+    });
+    showRooms();
     root->addLayout(form);
 
     root->addWidget(sectionLabel(text("label.eventDescription"), this));
@@ -172,6 +188,9 @@ EventDialog::EventDialog(const Choices& choices, const Values& start, bool editi
     questionsRow->addWidget(questions_, 1);
     questionsRow->addWidget(editQuestions_);
     questionsRow->addWidget(removeQuestions_);
+
+    // Never squeezed: on a short window the pop-up scrolls instead.
+    for (QPushButton* b : { editQuestions_, removeQuestions_ }) b->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
     root->addLayout(questionsRow);
 
     problem_ = new QLabel(this);
@@ -257,6 +276,7 @@ EventDialog::Values EventDialog::values() const {
     v.description = description_->toPlainText().trimmed().left(events::kMaxDescriptionChars);
     v.place = place_->text().simplified().left(events::kMaxPlaceChars);
     v.placeChannelId = placeChannel_->currentData().toULongLong();
+    v.placeRoomId = room_->isHidden() ? 0 : room_->currentData().toULongLong();
     v.allDay = allDay_->isChecked();
 
     if (v.allDay) {
@@ -274,4 +294,24 @@ EventDialog::Values EventDialog::values() const {
     v.questions = words_;
     v.spec = spec_;
     return v;
+}
+
+void EventDialog::setRooms(quint64 channelId, const QVector<QPair<quint64, QString>>& rooms) {
+    if (!choices_.voice.contains(channelId)) return;
+    choices_.rooms.insert(channelId, rooms);
+    if (placeChannel_->currentData().toULongLong() == channelId) showRooms();
+}
+
+void EventDialog::showRooms() {
+    const quint64 channel = placeChannel_->currentData().toULongLong();
+    const QVector<QPair<quint64, QString>> rooms = choices_.voice.contains(channel) ? choices_.rooms.value(channel)
+                                                                                     : QVector<QPair<quint64, QString>>();
+    const quint64 kept = room_->count() > 0 ? room_->currentData().toULongLong() : wantedRoom_;
+
+    const QSignalBlocker hold(room_);
+    room_->clear();
+    room_->addItem(text("label.eventLobby"), QVariant::fromValue<quint64>(0));
+    for (const auto& [id, name] : rooms) room_->addItem(name, QVariant::fromValue<quint64>(id));
+    room_->setCurrentIndex(std::max(0, room_->findData(QVariant::fromValue<quint64>(kept != 0 ? kept : wantedRoom_))));
+    room_->setVisible(!rooms.isEmpty());
 }

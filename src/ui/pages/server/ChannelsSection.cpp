@@ -1,4 +1,6 @@
 #include "ChannelsSection.h"
+#include "src/ui/BoldSafe.h"
+#include "src/theme/Typography.h"
 #include "src/ui/Icons.h"
 #include "ui_channelsSection.h"
 #include "ChannelPermissionsPane.h"
@@ -6,6 +8,8 @@
 #include "ChannelModerationEditor.h"
 #include "src/ui/ModerationGlyphs.h"
 #include "src/theme/ThemeColors.h"
+#include "src/theme/DisplayPrefs.h"
+#include "PrivateAccessBox.h"
 #include "SubjectPicker.h"
 #include "src/ui/components/delegates/ChannelItemDelegate.h"
 #include "src/ui/components/elements/ElidedLabel/ElidedLabel.h"
@@ -54,6 +58,7 @@ namespace {
 
     /** @brief Marks a category or channel whose set keeps @everyone out, for the lock in the tree. */
     constexpr int kPrivateRole = Qt::UserRole + 40;
+    constexpr int kReflexRole = Qt::UserRole + 41;   ///< Whether a reflex made the channel.
 
     /** @return The id the server gave a saved channel; 0 for a category, one not yet saved, or none. */
     quint64 savedChannelId(const QStandardItem* item) {
@@ -106,6 +111,29 @@ namespace {
     public:
         using ChannelItemDelegate::ChannelItemDelegate;
 
+        /** @return The font of the REFLEX tag. */
+        static QFont reflexTagFont(const QFont& base) {
+            QFont tag = base;
+            tag = synapsys::theme::textFont(synapsys::theme::Text::Badge, tag);
+            tag.setBold(true);
+            tag.setLetterSpacing(QFont::PercentageSpacing, 106);
+            return tag;
+        }
+
+        static QString reflexTagWord() { return QCoreApplication::translate("ChannelsSection", "label.reflexTag").toUpper(); }
+
+        void initStyleOption(QStyleOptionViewItem* option, const QModelIndex& index) const override {
+            ChannelItemDelegate::initStyleOption(option, index);
+
+            // Room for the tag and the marks at the row's end: the name is cut short before them.
+            if (!index.parent().isValid() || !index.data(kReflexRole).toBool() || !option->widget) return;
+            const int tag = QFontMetrics(reflexTagFont(option->font)).horizontalAdvance(reflexTagWord()) + 10;
+            QStyleOptionViewItem measured = *option;
+            const QRect text = option->widget->style()->subElementRect(QStyle::SE_ItemViewItemText, &measured, option->widget);
+            const int room = option->rect.right() - 10 - 18 - 18 - tag - 8 - text.left();
+            option->text = option->fontMetrics.elidedText(option->text, Qt::ElideRight, std::max(0, room));
+        }
+
         void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override {
             ChannelItemDelegate::paint(painter, option, index);
 
@@ -113,12 +141,35 @@ namespace {
             const bool priv = index.data(kPrivateRole).toBool();
             const bool slow = index.data(ChannelSlowModeRole).toBool();
             const bool locked = index.data(ChannelLockedRole).toBool();
+            const bool reflex = index.data(kReflexRole).toBool();
+
+            // The REFLEX tag, as the board has it: a small outlined word at the row's end, before the marks.
+            int taken = 0;
+            if (reflex) {
+                const QFont tag = reflexTagFont(option.font);
+                const QString word = reflexTagWord();
+                const QFontMetrics fm(tag);
+                const int width = fm.horizontalAdvance(word) + 10;
+                const int height = fm.height() + 2;
+                QColor ink = option.palette.text().color();
+                ink.setAlpha(150);
+                const QRectF box(option.rect.right() - 10 - (priv ? 18 : 0) - width, option.rect.center().y() - height / 2.0, width, height);
+                painter->save();
+                painter->setRenderHint(QPainter::Antialiasing, true);
+                painter->setPen(QPen(ink, 1));
+                painter->setBrush(Qt::NoBrush);
+                painter->drawRoundedRect(box, 4, 4);
+                painter->setFont(tag);
+                painter->drawText(box, Qt::AlignCenter, word);
+                painter->restore();
+                taken = width + 6;
+            }
             if (slow || locked) {
                 QColor muted = option.palette.text().color();
                 muted.setAlpha(150);
                 const QColor danger = synapsys::theme::ThemeColors::instance().color(QStringLiteral("danger"));
                 const qreal ratio = painter->device() ? painter->device()->devicePixelRatioF() : 1.0;
-                synapsys::ui::paintModerationMarks(painter, option.rect.right() - 10 - (priv ? 18 : 0), option.rect.center().y(),
+                synapsys::ui::paintModerationMarks(painter, option.rect.right() - 10 - (priv ? 18 : 0) - taken, option.rect.center().y(),
                                                    slow, locked, muted, danger.isValid() ? danger : muted, ratio);
             }
             if (!priv) return;
@@ -215,9 +266,10 @@ void ChannelsSection::buildEditor() {
     tabRow->setContentsMargins(3, 3, 3, 3);
     tabRow->setSpacing(2);
 
-    tabOverview_ = new QPushButton(tr("tab.overview"), tabs_);
-    tabPermissions_ = new QPushButton(tr("tab.permissions"), tabs_);
-    tabVoice_ = new QPushButton(tr("tab.voice"), tabs_);
+    // Each as wide as its words are semibold, which they are once picked.
+    tabOverview_ = new synapsys::ui::BoldSafe<QPushButton>(tr("tab.overview"), tabs_);
+    tabPermissions_ = new synapsys::ui::BoldSafe<QPushButton>(tr("tab.permissions"), tabs_);
+    tabVoice_ = new synapsys::ui::BoldSafe<QPushButton>(tr("tab.voice"), tabs_);
     auto* tabs = new QButtonGroup(this);
     for (QPushButton* tab : { tabOverview_, tabPermissions_, tabVoice_ }) {
         tab->setObjectName(QStringLiteral("channelItemTab"));
@@ -395,6 +447,17 @@ ChannelsSection::ChannelsSection(QStandardItemModel *sourceModelPtr, synapsys::s
     });
 
     connect(permissionsPane_, &ChannelPermissionsPane::addRequested, this, &ChannelsSection::openPicker);
+
+    // Taken over once confirmed: the reflex then loses every right to the channel, for good.
+    connect(permissionsPane_, &ChannelPermissionsPane::takeOverRequested, this, [this] {
+        QStandardItem* item = currentItem();
+        if (!item) return;
+        const quint64 id = getItemIdString(item).toULongLong();
+        if (id == 0 || !session_ || session_->reflexOfChannel(id) == 0) return;
+        synapsys::ui::askToConfirm(this, tr("label.confirmTitle"), tr("messageBox.reflexTakeOver.body").arg(item->text()), [this, id] {
+            emit takeOverRequested(id);
+        });
+    });
 
     connect(picker_, &SubjectPicker::picked, this, [this](const QVector<Overwrite>& picked) {
         using namespace synapsys::model;
@@ -775,12 +838,46 @@ void ChannelsSection::onAddChannel() {
             if (workingModel->item(cat)->child(r)->data(ChannelTypeRole).toInt() == static_cast<int>(synapsys::model::ChannelType::Rules))
                 dialog->setTypeUnavailable(synapsys::model::ChannelType::Rules, tr("label.rulesChannelExists"));
 
+    // Private from the start, as the category's set says plus who is let in; unsaved until Save, as every change here.
+    if (session_) {
+        QVector<SubjectPicker::Candidate> roles;
+        QVector<SubjectPicker::Candidate> members;
+        synapsys::ui::accessCandidates(*session_, members_, {}, roles, members);
+        const bool allowed = session_->can(synapsys::model::ManagePermissions)
+                             && (grantableIn(workingModel->itemFromIndex(category)) & synapsys::model::ViewChannel);
+        dialog->offerPrivate(allowed, roles, members, [this, category](const QVector<Overwrite>& access) {
+            if (!session_ || !category.isValid()) return true;
+            QVector<Overwrite> will = appliedSet(workingModel->itemFromIndex(category));
+            for (const Overwrite& entry : synapsys::ui::privateEntries(will, access)) will = synapsys::model::withEntry(will, entry);
+            const auto& user = session_->user();
+            return synapsys::model::hasPermission(
+                synapsys::model::channelPermissions(session_->roles(), user.roles(), session_->isOwner(),
+                                                    static_cast<quint64>(user.userId()), will),
+                synapsys::model::ViewChannel);
+        });
+    }
+
     connect(dialog, &QDialog::accepted, this, [this, dialog, category] {
         const QString name = dialog->name();
         if (name.isEmpty() || !category.isValid()) return;
 
         QStandardItem *catItem = workingModel->itemFromIndex(category);
         QString parentIdStr = getItemIdString(catItem);
+
+        // Made private: the whole set is worked out first, and a channel that cannot be made private is not made at
+        // all (one that was would stay open to everyone). A set names a bounded number of members.
+        const QVector<Overwrite> entries = dialog->isPrivate()
+            ? synapsys::ui::privateEntries(appliedSet(catItem), dialog->access()) : QVector<Overwrite>();
+        if (dialog->isPrivate()) {
+            QVector<Overwrite> will = appliedSet(catItem);
+            for (const Overwrite& entry : entries) will = synapsys::model::withEntry(will, entry);
+            const auto namedMembers = std::count_if(will.cbegin(), will.cend(), [](const Overwrite& w) { return w.member; });
+            if (namedMembers > synapsys::model::kMaxMemberOverwrites) {
+                synapsys::ui::showNotice(this, QMessageBox::Information, tr("messageBox.tooManyMembers.title"),
+                                         tr("messageBox.tooManyMembers.body").arg(synapsys::model::kMaxMemberOverwrites));
+                return;
+            }
+        }
 
         QString tempId = "temp-" + QUuid::createUuid().toString(QUuid::WithoutBraces);
 
@@ -792,7 +889,11 @@ void ChannelsSection::onAddChannel() {
 
         addCreateChannelOp(tempId, parentIdStr, name, dialog->type());
 
-        // Made synced: it follows its category, private or not.
+        // Made private: its own copy of the category's set, with who is let in. @everyone's entry goes first.
+        for (const Overwrite& entry : entries)
+            if (!putEntry(chItem, entry)) break;
+
+        // Made synced otherwise: it follows its category, private or not.
         refreshLocks();
         tree_->expand(category);
         tree_->setCurrentIndex(chItem->index());
@@ -1364,6 +1465,14 @@ void ChannelsSection::refreshPane() {
     view.type = type;
     view.set = appliedSet(item);
     view.canEdit = session_ && session_->can(ManagePermissions) && !saving_;
+
+    // A channel a reflex made keeps the permissions the reflex gave it: the server refuses edits until it is taken over.
+    const quint64 itemId = getItemIdString(item).toULongLong();
+    if (!category && itemId != 0 && session_ && session_->reflexOfChannel(itemId) != 0) {
+        view.madeByReflex = true;
+        view.canEdit = false;
+        view.canTakeOver = session_->can(ManageChannels) && !saving_;
+    }
     view.isPrivate = isPrivateSet(view.set);
     view.shown = shownIn(item);
     view.grantable = grantableIn(item);
@@ -1420,6 +1529,8 @@ void ChannelsSection::refreshLocks() {
 
         // A channel's slow mode and lock, as the tree has them.
         if (!item->parent() || !session_) return;
+        const bool byReflex = session_->reflexOfChannel(item->data(PersistentIdRole).toString().toULongLong()) != 0;
+        if (item->data(kReflexRole).toBool() != byReflex) item->setData(byReflex, kReflexRole);
         const auto m = session_->moderation(item->data(PersistentIdRole).toString().toULongLong());
         const bool slow = m.slowSeconds > 0, held = m.lockActive(QDateTime::currentMSecsSinceEpoch());
         if (item->data(ChannelSlowModeRole).toBool() != slow) item->setData(slow, ChannelSlowModeRole);
@@ -1445,37 +1556,9 @@ void ChannelsSection::openPicker(bool forAccess, const QRect& anchor) {
         if (!forAccess || (w.allow & ViewChannel)) present.append(w);
     if (!forAccess) present += listed_.value(targetKey(item));
 
-    // Roles below the user's own, none the owner's and no divider; @everyone is always listed.
-    QVector<RoleDef> everyRole = session_->roles();
-    std::sort(everyRole.begin(), everyRole.end(), [](const RoleDef& a, const RoleDef& b) { return a.position > b.position; });
-
     QVector<SubjectPicker::Candidate> roles;
-    for (const RoleDef& r : std::as_const(everyRole)) {
-        Overwrite who;
-        who.id = r.id;
-        if (r.divider || r.isBuiltin() || !session_->canManage(r) || names(present, who)) continue;
-        roles.append({ who, r.name, QString(), r.color ? QColor::fromRgb(r.color) : QColor() });
-    }
-
-    // Members the user outranks: never themselves, never the owner, nobody banned.
     QVector<SubjectPicker::Candidate> members;
-    for (int r = 0; members_ && r < members_->rowCount(); ++r) {
-        const AdminUserEntry* entry = members_->entryAt(r);
-        if (!entry || entry->banned || entry->userId <= 0 || entry->userId == session_->user().userId()) continue;
-        if (!session_->outranks(entry->roles)) continue;
-
-        Overwrite who;
-        who.id = static_cast<quint64>(entry->userId);
-        who.member = true;
-        if (names(present, who)) continue;
-
-        const bool named = !entry->displayName.isEmpty();
-        members.append({ who, named ? entry->displayName : entry->username, named ? entry->username : QString(),
-                         entry->colour });
-    }
-    std::stable_sort(members.begin(), members.end(), [](const SubjectPicker::Candidate& a, const SubjectPicker::Candidate& b) {
-        return a.name.compare(b.name, Qt::CaseInsensitive) < 0;
-    });
+    synapsys::ui::accessCandidates(*session_, members_, present, roles, members);
 
     pickerForAccess_ = forAccess;
     pickerTarget_ = targetKey(item);

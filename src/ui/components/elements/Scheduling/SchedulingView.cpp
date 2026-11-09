@@ -1,5 +1,5 @@
 #include "SchedulingView.h"
-#include "src/theme/DisplayPrefs.h"
+#include "src/theme/Typography.h"
 
 #include "src/theme/ThemeColors.h"
 #include "src/theme/WallpaperSurface.h"
@@ -30,12 +30,6 @@ namespace {
         return c.isValid() ? c : fallback;
     }
 
-    QFont sized(const QFont& base, int px, QFont::Weight weight = QFont::Normal) {
-        QFont f = base;
-        f.setPixelSize(synapsys::theme::DisplayPrefs::textPx(px));
-        f.setWeight(weight);
-        return f;
-    }
 
     /** @brief The board's measures: the column of times, the row of days, the gap between cells, a row at its least. */
     constexpr int kTimeColumn = 52;
@@ -80,7 +74,7 @@ protected:
 
         // The days' names across the top.
         const QLocale locale;
-        p.setFont(sized(font(), 12, QFont::DemiBold));
+        p.setFont(synapsys::theme::textFont(synapsys::theme::Text::Label, font()));
         p.setPen(themed("text-muted"));
         for (int c = 0; c < columns; ++c) {
             const QDate day = view_->days_[c];
@@ -89,8 +83,8 @@ protected:
         }
 
         // The times down the side, on the hour; then the cells.
-        const QFont small = sized(font(), 11);
-        const QFont count = sized(font(), 11, QFont::DemiBold);
+        const QFont small = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, font());
+        const QFont count = synapsys::theme::textFont(synapsys::theme::Text::Badge, font());
         const bool everyone = view_->mode_ == SchedulingView::Mode::Everyone;
         for (int r = 0; r < rows; ++r) {
             const QTime time = view_->times_[r];
@@ -261,7 +255,7 @@ protected:
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing, true);
 
-        const QFont small = sized(font(), 12);
+        const QFont small = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, font());
         const QFontMetrics fm(small);
         p.setFont(small);
         p.setPen(themed("text-muted"));

@@ -1,4 +1,5 @@
 #include "ThemeManager.h"
+#include "Typography.h"
 #include "DisplayPrefs.h"
 #include "ThemeColors.h"
 #include "src/utils/AppPaths.h"
@@ -231,6 +232,11 @@ QString ThemeManager::renderTemplate(const QHash<QString, QString>& palette) con
     for (auto it = palette.cbegin(); it != palette.cend(); ++it) {
         qss.replace("@" + it.key() + "@", it.value());
     }
+
+    // Text by its style, never a size of its own (Typography.h); scaled with the rest below.
+    QHash<QString, QString> type;
+    addTypographyTokens(type);
+    for (auto it = type.cbegin(); it != type.cend(); ++it) qss.replace("@" + it.key() + "@", it.value());
 
     return scaleTextSizes(qss, DisplayPrefs::instance().textScale());
 }

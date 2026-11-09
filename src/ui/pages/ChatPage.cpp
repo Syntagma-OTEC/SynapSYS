@@ -25,10 +25,13 @@
 #include "src/ui/components/elements/Docs/DocsView.h"
 #include "src/ui/components/elements/Lists/ListView.h"
 #include "src/ui/components/elements/Calendar/CalendarView.h"
+#include "src/ui/components/elements/Media/MediaDock.h"
 #include "src/ui/components/elements/Media/MediaView.h"
+#include "src/ui/components/elements/Media/SoundQueue.h"
 #include "src/ui/components/elements/Scheduling/SchedulingView.h"
 #include "src/ui/components/elements/Forum/ForumView.h"
 #include "src/ui/components/elements/Rules/RulesView.h"
+#include "src/ui/components/elements/Roles/RolesView.h"
 #include "src/ui/components/views/DmConversationsView.h"
 #include "src/theme/WallpaperSurface.h"
 
@@ -39,6 +42,8 @@
 #include <QToolButton>
 
 ChatPage::ChatPage(QWidget* parent) : QWidget(parent), ui_(new Ui::ChatPage) {
+    // What plays, before the sidebar and the media view that show it.
+    sounds_ = new SoundQueue(this, this);
     setObjectName("chatPage");
     ui_->setupUi(this);
 
@@ -92,10 +97,11 @@ void ChatPage::buildMiddle() {
 
     placeholder_ = new ChannelPlaceholder(this);
     rulesView_ = new RulesView(this);
+    rolesView_ = new RolesView(this);
     forumView_ = new ForumView(this);
     docsView_ = new DocsView(this);
     listView_ = new ListView(this);
-    mediaView_ = new MediaView(this);
+    mediaView_ = new MediaView(sounds_, this);
     calendarView_ = new CalendarView(this);
     schedulingView_ = new SchedulingView(this);
 
@@ -105,6 +111,7 @@ void ChatPage::buildMiddle() {
     middlePages_->addWidget(messagesPage_);
     middlePages_->addWidget(placeholder_);
     middlePages_->addWidget(rulesView_);
+    middlePages_->addWidget(rolesView_);
     middlePages_->addWidget(forumView_);
     middlePages_->addWidget(docsView_);
     middlePages_->addWidget(listView_);
@@ -216,6 +223,7 @@ void ChatPage::showChannelView(synapsys::model::ChannelType type) {
     }
 
     if (type == ChannelType::Rules) { middlePages_->setCurrentWidget(rulesView_); return; }
+    if (type == ChannelType::Roles) { middlePages_->setCurrentWidget(rolesView_); return; }
     if (type == ChannelType::Docs) { middlePages_->setCurrentWidget(docsView_); return; }
     if (type == ChannelType::List) { middlePages_->setCurrentWidget(listView_); return; }
     if (type == ChannelType::Calendar) { middlePages_->setCurrentWidget(calendarView_); return; }
@@ -281,6 +289,18 @@ void ChatPage::showRight(QWidget* page) {
     if (columns_) columns_->setRightWide(page == threadPanel_);
 
     rightPages_->setCurrentWidget(page);
+
+    // The button of the list that is up stays lit.
+    const std::pair<QToolButton*, QWidget*> lists[] = {
+        { searchButton_, searchPanel_ }, { pinsButton_, pinsPanel_ }, { threadsButton_, threadListPanel_ }, { inboxButton_, inboxPanel_ } };
+    for (const auto& [button, panel] : lists) {
+        if (!button) continue;
+        const bool open = panel && page == panel;
+        if (button->property("open").toBool() == open) continue;
+        button->setProperty("open", open);
+        button->style()->unpolish(button);
+        button->style()->polish(button);
+    }
 }
 
 QWidget* ChatPage::restingPage() const {
@@ -398,10 +418,9 @@ void ChatPage::buildControls() {
 
     controlsRow_ = new QHBoxLayout(card);
     controlsRow_->setContentsMargins(8, 0, 8, 0);
-    controlsRow_->setSpacing(4);
+    controlsRow_->setSpacing(6);
 
-    // Aligned, not pushed by a stretch: a stretch makes the card expand, and
-    // the members column with it.
+    // Together at the start, a hand's width apart: not spread over the card.
     controlsRow_->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
     controls_ = card;
 
@@ -419,8 +438,10 @@ void ChatPage::buildControls() {
 QToolButton* ChatPage::addControl(const QString& svg, const QString& objectName) {
     auto* button = new PanelButton(svg, QStringLiteral("text-bright"), controlsRow_->parentWidget());
     button->setObjectName(objectName);
+    // As tall as every other button.
+    button->setFixedSize(32, 32);
     // In the order they were added, from the left.
-    controlsRow_->addWidget(button);
+    controlsRow_->addWidget(button, 0, Qt::AlignVCenter);
     return button;
 }
 
@@ -470,9 +491,11 @@ void ChatPage::buildSidebar() {
     selfPanel_ = new SelfPanel(this);
     voiceConnected_ = new VoiceConnectedPanel(this);
     voiceConnected_->hide();
+    sideDock_ = new MediaDock(sounds_, MediaDock::Place::Side, this);
+    sideDock_->hide();
 
     // As wide as the column, which has the width; none of them asks for one of its own.
-    for (QWidget* w : std::initializer_list<QWidget*>{ serverHeader_, sidebarSwitch_, sidebarPages_, voiceConnected_, selfPanel_, channelsPage_,
+    for (QWidget* w : std::initializer_list<QWidget*>{ serverHeader_, sidebarSwitch_, sidebarPages_, sideDock_, voiceConnected_, selfPanel_, channelsPage_,
                                                        favouritesTree_, ui_->channelTree, ui_->dmConversationsView }) {
         w->setMaximumWidth(QWIDGETSIZE_MAX);
         w->setSizePolicy(QSizePolicy::Ignored, w->sizePolicy().verticalPolicy());
@@ -484,6 +507,7 @@ void ChatPage::buildSidebar() {
     column->addWidget(serverHeader_);
     column->addWidget(sidebarSwitch_);
     column->addWidget(sidebarPages_, 1);
+    column->addWidget(sideDock_);
     column->addWidget(voiceConnected_);
     column->addWidget(selfPanel_);
 
@@ -552,4 +576,10 @@ void ChatPage::changeEvent(QEvent* event) {
         retranslateControls();
     }
     QWidget::changeEvent(event);
+}
+
+void ChatPage::setSoundInCard(bool shown) {
+    if (shown == soundInCard_) return;
+    soundInCard_ = shown;
+    emit soundPlacementChanged();
 }

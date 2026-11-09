@@ -764,6 +764,100 @@ private slots:
                                         [&](const QString& c) { return channels.value(c); }));
     }
 
+    void aCreateChannelStepKeepsItsCategoryAndLosesItWithoutOne() {
+        // A reflex that makes channels names the category it makes them in: by reference in a template, an id when imported.
+        templates::ServerShape shape;
+        shape.name = QStringLiteral("Home");
+        shape.roles = { everyoneRole(), ownerRole() };
+        templates::ServerShape::Category tickets;
+        tickets.id = 77; tickets.name = "Tickets";
+        templates::ServerShape::Channel general;
+        general.id = 8; general.name = "general";
+        templates::ServerShape::Category talk;
+        talk.id = 7; talk.name = "Talk";
+        talk.channels = { general };
+        shape.categories = { talk, tickets };
+        shape.reflexes = { QJsonObject{ {"name", "Ticket"}, {"persona", "Helpdesk"},
+            {"trigger", QJsonObject{ {"kind", "command"}, {"name", "ticket"}, {"roles", QJsonArray{ "1" }} }},
+            {"steps", QJsonArray{ QJsonObject{ {"kind", "create_channel"}, {"name", "ticket-{member.name}"}, {"category", "77"},
+                                               {"type", "text"} } }} } };
+
+        const QByteArray saved = templates::exportTemplate(shape);
+        QVERIFY2(!saved.contains("\"77\""), "a category's id went out in a template");
+        const auto result = templates::read(saved, { "Owner" }, "General");
+        QVERIFY(result.draft);
+        const templates::Draft& d = *result.draft;
+        QCOMPARE(d.reflexes.size(), 1);
+        int tag = -1;
+        for (int i = 0; i < d.items.size(); ++i)
+            if (d.items[i].isCategory() && d.items[i].sourceName == QLatin1String("Tickets")) tag = i;
+        QVERIFY(tag >= 0 && !d.items[tag].nativeRef.isEmpty());
+
+        // Imported, it names the category the server made.
+        QHash<QString, QString> categories{ { d.items[tag].nativeRef, "900" } };
+        const auto everyone = [](const QString& r) { return r == tmpl::everyoneRef() ? QStringLiteral("1") : QString(); };
+        const auto mapped = templates::remapReflex(d.reflexes[0], everyone, [&](const QString& c) { return categories.value(c); });
+        QVERIFY(mapped);
+        QCOMPARE((*mapped)["steps"].toArray()[0].toObject()["category"].toString(), QStringLiteral("900"));
+
+        // Without its category it would make channels nowhere: the reflex stays behind.
+        QVERIFY(!templates::remapReflex(d.reflexes[0], everyone, [](const QString&) { return QString(); }));
+    }
+
+    void aRolesPageTravelsByReferenceAndOnlyEverydayRolesArePicked() {
+        // A Roles page names its roles by reference in a template, and the server's new ids once imported.
+        templates::ServerShape shape;
+        shape.name = QStringLiteral("Home");
+        RoleDef gaming;
+        gaming.id = 40; gaming.name = "Gaming"; gaming.position = 2; gaming.selfAssignable = true;
+        RoleDef helper;
+        helper.id = 41; helper.name = "Helper"; helper.position = 3; helper.permissions = synapsys::model::KickMembers;
+        shape.roles = { everyoneRole(), ownerRole(), gaming, helper };
+        templates::ServerShape::Channel picks;
+        picks.id = 9; picks.name = "pick-your-roles"; picks.type = synapsys::model::ChannelType::Roles;
+        picks.rolesPage = QJsonObject{ {"channelId", "9"}, {"description", "Pick what you play"}, {"title", "Games"},
+            {"groups", QJsonArray{ QJsonObject{ {"name", "Games"}, {"mode", "upto"}, {"max", 2},
+                {"roles", QJsonArray{ QJsonObject{ {"id", "40"}, {"about", "Evenings"} }, QJsonObject{ {"id", "41"} },
+                                      QJsonObject{ {"id", "1"} } }} } }} };
+        templates::ServerShape::Category talk;
+        talk.id = 7; talk.name = "Talk";
+        talk.channels = { picks };
+        shape.categories = { talk };
+
+        const QByteArray saved = templates::exportTemplate(shape);
+        QVERIFY2(!saved.contains("\"40\"") && !saved.contains("\"41\""), "a role's id went out in a template");
+        const auto result = templates::read(saved, { "Owner" }, "General");
+        QVERIFY(result.draft);
+        const templates::Draft& d = *result.draft;
+
+        // Members may pick the everyday role only; the one with a moderator's power never.
+        QHash<QString, QString> ids;
+        for (const templates::DraftRole& r : d.roles) {
+            if (r.sourceName == QLatin1String("Gaming")) { QVERIFY(r.selfAssignable); ids.insert(r.nativeRef, "900"); }
+            if (r.sourceName == QLatin1String("Helper")) { QVERIFY(!r.selfAssignable); ids.insert(r.nativeRef, "901"); }
+        }
+        int page = -1;
+        for (int i = 0; i < d.items.size(); ++i)
+            if (d.items[i].type == synapsys::model::ChannelType::Roles) page = i;
+        QVERIFY(page >= 0 && !d.items[page].rolesPage.isEmpty());
+
+        // @everyone never rides along; "up to 2" of what is left still holds back.
+        const QJsonObject mapped = templates::rolesPageFor(d.items[page].rolesPage, [&](const QString& ref) { return ids.value(ref); });
+        const QJsonArray roles = mapped["groups"].toArray().first().toObject()["roles"].toArray();
+        QCOMPARE(roles.size(), 2);
+        QCOMPARE(roles[0].toObject()["id"].toString(), QStringLiteral("900"));
+        QCOMPARE(roles[0].toObject()["about"].toString(), QStringLiteral("Evenings"));
+        QCOMPARE(mapped["title"].toString(), QStringLiteral("Games"));
+
+        // Only one role made: "up to 2" of one is "any of them".
+        ids.remove(ids.key("901"));
+        const QJsonObject one = templates::rolesPageFor(d.items[page].rolesPage, [&](const QString& ref) { return ids.value(ref); });
+        QCOMPARE(one["groups"].toArray().first().toObject()["mode"].toString(), QStringLiteral("many"));
+
+        // None made: no page.
+        QVERIFY(templates::rolesPageFor(d.items[page].rolesPage, [](const QString&) { return QString(); }).isEmpty());
+    }
+
     void reflexLinksAreWholeValues() {
         // A link put together from pieces is no link, and braces doubled stay braces.
         const QJsonObject reflex{ {"steps", QJsonArray{ QJsonObject{ {"kind", "post"}, {"channel", "a"},

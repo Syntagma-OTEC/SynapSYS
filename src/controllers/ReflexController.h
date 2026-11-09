@@ -11,6 +11,8 @@
  */
 #pragma once
 
+#include <functional>
+
 #include <QHash>
 #include <QJsonArray>
 #include <QJsonObject>
@@ -57,6 +59,12 @@ namespace synapsys::controller {
 
         /** @brief Pauses every reflex at once, or lets them run again. */
         void setPausedAll(bool paused);
+
+        /**
+         * @brief A list's columns, in order, as ids and names, for picking one in a trigger or a step: asked of the
+         *        server, opened with the list's key, and handed to @p done; nothing if it cannot be read.
+         */
+        void listColumns(quint64 listId, std::function<void(const QVector<QPair<QString, QString>>&)> done);
 
         // --- Pictures and videos a post shows ---
 
@@ -115,6 +123,9 @@ namespace synapsys::controller {
 
         /** @brief Picks from a post's dropdown of roles: what they want of its roles now; refusals as buttonRefused(). */
         void pick(const QString& messageId, const QVector<quint64>& roles);
+
+        /** @brief Hands a channel a reflex made to the administrators for good; a refusal comes as takeOverRefused(). */
+        void takeOverChannel(quint64 channelId);
 
         /** @brief Answers a form a reflex asked with, the text answers plain; formAnswered() answers. */
         void answerForm(const QString& runId, const QJsonArray& answers);
@@ -226,6 +237,9 @@ namespace synapsys::controller {
         /** @brief A press was refused: @p retryAfterSeconds for a press too soon. */
         void buttonRefused(const QString& error, int retryAfterSeconds);
 
+        /** @brief Taking a channel over was refused: FORBIDDEN, NOT_FOUND or a busy server. */
+        void takeOverRefused(const QString& error);
+
         /** @brief A reflex asks the user something: {title, description, questions}, answered by @p until (ms). */
         void formAsked(const QString& runId, const QJsonObject& reflex, const QJsonObject& form, qint64 until);
 
@@ -249,6 +263,9 @@ namespace synapsys::controller {
 
         /** @brief Forgets what was kept for the last login. */
         void forget();
+
+        /** @brief Who waits for a list's columns, by list. */
+        QHash<quint64, QVector<std::function<void(const QVector<QPair<QString, QString>>&)>>> columnsWanted_;
 
         QHash<quint64, Commands> commands_;
         QJsonArray messageActions_;

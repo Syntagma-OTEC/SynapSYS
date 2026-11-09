@@ -1,4 +1,5 @@
 #include "MembersSection.h"
+#include "src/theme/Typography.h"
 
 #include "src/model/Role.h"
 #include "src/session/ClientSession.h"
@@ -326,7 +327,7 @@ QWidget* MembersSection::buildDetailPane() {
     name_->setObjectName("memberName");
     name_->setWordWrap(true);
     QFont nameFont = name_->font();
-    nameFont.setPointSizeF(nameFont.pointSizeF() * 1.3);
+    nameFont = synapsys::theme::textFont(synapsys::theme::Text::Title, nameFont);
     nameFont.setBold(true);
     name_->setFont(nameFont);
 

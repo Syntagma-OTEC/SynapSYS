@@ -45,6 +45,7 @@
 #include "src/network/ReadStateStore.h"
 #include "src/ui/components/views/DmConversationsView.h"
 #include "src/ui/components/dialogs/VideoPlayerDialog.h"
+#include "src/ui/components/elements/Media/SoundQueue.h"
 #include "src/ui/components/elements/QuickSwitcher/QuickSwitcher.h"
 #include "src/ui/components/models/ChannelTreeRoles.h"
 #include "src/ui/components/models/DmConversationsModel.h"
@@ -557,6 +558,8 @@ void AppController::connectSignals() {
                                                          session_, channelController_, threadController_, composerController_,
                                                          attachmentTransfer_, prompts_, this);
     announcementController_->connectSignals();
+    connect(announcementController_, &AnnouncementController::postReminded, notificationController_, &NotificationController::onPostReminder);
+    connect(announcementController_, &AnnouncementController::postReminded, inboxController_, &InboxController::onPostReminded);
 
     forumController_ = new ForumController(uiController->chatPage(), uiController, messageController, socketManager,
                                            session_, threadController_, composerController_, attachmentTransfer_, prompts_, this);
@@ -577,10 +580,14 @@ void AppController::connectSignals() {
     listController_ = new ListController(uiController->chatPage(), uiController, messageController, socketManager, session_,
                                          threadController_, notificationController_, prompts_, this);
     listController_->connectSignals();
+    // A channel message into a list, and back from the item to the message.
+    connect(uiController, &UiController::addToListRequested, listController_, &ListController::addFromMessage);
+    connect(listController_, &ListController::messageRequested, channelController_, &ChannelController::openMessage);
 
     mediaController_ = new MediaController(uiController->chatPage(), uiController, messageController, socketManager, session_,
                                            attachmentTransfer_, threadController_, reactionController_, prompts_, this);
     mediaController_->connectSignals();
+    connect(mediaController_, &MediaController::openChannelRequested, this, &AppController::openChannel);
     connect(messageController, &MessageController::attachmentLimitReceived, mediaController_, &MediaController::setMaxFileBytes);
 
     // Calls in voice channels, and how they are shown.
@@ -596,6 +603,11 @@ void AppController::connectSignals() {
     streamViewController_ = new synapsys::controller::StreamViewController(voiceController_, uiController->chatPage(),
                                                                            uiController->getUsersTreeModel(), session_, this);
     streamViewController_->connectSignals();
+
+    // Watch together, in a streaming channel's call.
+    watchController_ = new synapsys::controller::WatchController(uiController->chatPage(), uiController, messageController, socketManager,
+                                                                 session_, voiceController_, streamViewController_, prompts_, this);
+    watchController_->connectSignals();
     auto openVoiceSettings = [this] {
         onChangeProfileTriggered();
         if (auto* page = qobject_cast<UserSettingsPage*>(uiController->pages()->find(UserSettingsPage::pageKey())))
@@ -632,6 +644,7 @@ void AppController::connectSignals() {
             editor->setValues(channelId, { setup.bitrate, setup.tempRooms, setup.maxRooms, setup.defaultLimit, setup.videoCap,
                                            setup.maxStreams });
         };
+        connect(page->channels(), &ChannelsSection::takeOverRequested, reflexController_, &synapsys::controller::ReflexController::takeOverChannel);
         connect(page->channels(), &ChannelsSection::voiceTabShown, editor, [this, fill](quint64 channelId) {
             voiceController_->requestRooms(channelId);
             fill(channelId);
@@ -654,6 +667,8 @@ void AppController::connectSignals() {
     calendarController_ = new CalendarController(uiController->chatPage(), uiController, messageController, socketManager, session_,
                                                  notificationController_, prompts_, this);
     calendarController_->connectSignals();
+    calendarController_->setVoice(voiceController_);
+    calendarController_->setThreads(threadController_);
 
     schedulingController_ = new SchedulingController(uiController->chatPage(), uiController, messageController, socketManager, session_,
                                                      calendarController_, notificationController_, prompts_, this);
@@ -662,6 +677,10 @@ void AppController::connectSignals() {
     rulesController_ = new RulesController(uiController->chatPage(), uiController, messageController, socketManager, session_,
                                            prompts_, this);
     rulesController_->connectSignals();
+
+    rolesChannelController_ = new RolesChannelController(uiController->chatPage(), messageController, socketManager, session_,
+                                                         prompts_, this);
+    rolesChannelController_->connectSignals();
 
     templateImportController_ = new TemplateImportController(messageController, socketManager, session_, this);
     uiController->setTemplateImporter(templateImportController_);
@@ -685,6 +704,7 @@ void AppController::connectSignals() {
 
     connect(searchController_, &SearchController::threadMessageRequested, threadController_, &ThreadController::openAt);
     connect(inboxController_, &InboxController::threadMessageRequested, threadController_, &ThreadController::openAt);
+    connect(threadController_, &ThreadController::messageWanted, channelController_, &ChannelController::openMessage);
 
     // Reactions in the thread go the same way as in its channel.
     auto* threadDelegate = static_cast<UiMessageDelegate*>(uiController->chatPage()->threadPanel()->view()->itemDelegate());
@@ -750,6 +770,7 @@ void AppController::disconnectFromServer() {
 
     // Before the files they read from are cleared: they belong to this login.
     VideoPlayerDialog::closeAll();
+    SoundQueue::stopAll();
     attachmentTransfer_->reset();
     gifService_->reset();
     gifService_->setAvailable(false);

@@ -1,4 +1,5 @@
 #include "RecoveryDetailsPage.h"
+#include "src/theme/Typography.h"
 
 #include "src/ui/pages/OverlayMessages.h"
 #include "src/ui/PlainText.h"
@@ -28,7 +29,7 @@ namespace {
     /** @return The system's fixed-width font, for what has to be copied letter for letter. */
     QFont monospace() {
         QFont font = QFontDatabase::systemFont(QFontDatabase::FixedFont);
-        font.setPointSizeF(font.pointSizeF() * 1.1);
+        font = synapsys::theme::textFont(synapsys::theme::Text::Heading, font);
         return font;
     }
 

@@ -1,4 +1,5 @@
 #include "StreamPanel.h"
+#include "src/theme/Typography.h"
 
 #include "StreamGrid.h"
 #include "StreamPaint.h"
@@ -58,11 +59,11 @@ protected:
 
         // LIVE NOW · 3 · pictures start when you watch
         QFont caps = font();
-        caps.setPixelSize(DisplayPrefs::textPx(12));
+        caps = synapsys::theme::textFont(synapsys::theme::Text::Label, caps);
         caps.setWeight(QFont::DemiBold);
         caps.setLetterSpacing(QFont::PercentageSpacing, 104);
         QFont note = font();
-        note.setPixelSize(DisplayPrefs::textPx(12));
+        note = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, note);
         const QString head = t("label.streamLiveNow").arg(live_.size());
         p.setFont(caps);
         p.setPen(token("text-muted"));
@@ -77,10 +78,10 @@ protected:
         const int columns = 3;
         const int cardWidth = (width() - (columns - 1) * 12) / columns;
         QFont name = font();
-        name.setPixelSize(DisplayPrefs::textPx(14));
+        name = synapsys::theme::textFont(synapsys::theme::Text::Body, name);
         name.setWeight(QFont::DemiBold);
         QFont small = font();
-        small.setPixelSize(DisplayPrefs::textPx(11));
+        small = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, small);
         for (int i = 0; i < live_.size(); ++i) {
             const StreamView& s = live_[i];
             const int x = (i % columns) * (cardWidth + 12);
@@ -172,7 +173,7 @@ private:
 
     QFont textFont() const {
         QFont f = font();
-        f.setPixelSize(DisplayPrefs::textPx(14));
+        f = synapsys::theme::textFont(synapsys::theme::Text::Meta, f);
         return f;
     }
 
@@ -220,7 +221,7 @@ StreamPanel::StreamPanel(QWidget* parent) : QFrame(parent) {
     explain_->setWordWrap(true);
     explain_->setAlignment(Qt::AlignHCenter);
     explain_->setTextFormat(Qt::RichText);
-    explain_->setText(t("label.streamWatchOrJoin") + QStringLiteral("<br><span style=\"font-size:small\">")
+    explain_->setText(t("label.streamWatchOrJoin") + QStringLiteral("<br><span style=\"font-size:%1px\">").arg(synapsys::theme::textSize(synapsys::theme::Text::FinePrint))
                       + t("label.streamNothingBeforeChoosing") + QStringLiteral("</span>"));
     out->addWidget(explain_);
     out->addStretch(1);
@@ -235,8 +236,11 @@ StreamPanel::StreamPanel(QWidget* parent) : QFrame(parent) {
     auto* in = new QVBoxLayout(inside);
     in->setContentsMargins(0, 0, 0, 0);
     in->setSpacing(12);
-    grid_ = new StreamGrid(inside);
-    in->addWidget(grid_, 1);
+    middle_ = new QStackedWidget(inside);
+    middle_->setObjectName(QStringLiteral("streamPages"));
+    grid_ = new StreamGrid(middle_);
+    middle_->addWidget(grid_);
+    in->addWidget(middle_, 1);
     connect(grid_, &StreamGrid::resized, this, &StreamPanel::tilesResized);
     connect(grid_, &StreamGrid::tileClicked, this, &StreamPanel::tileClicked);
     connect(grid_, &StreamGrid::tileDoubleClicked, this, &StreamPanel::tileDoubleClicked);
@@ -296,6 +300,22 @@ StreamPanel::StreamPanel(QWidget* parent) : QFrame(parent) {
     pages_->addWidget(inside);
 }
 
+void StreamPanel::setWatchView(QWidget* view) {
+    view->setParent(middle_);
+    middle_->addWidget(view);
+}
+
+void StreamPanel::showWatch(bool on) {
+    if (middle_->count() < 2) return;
+    middle_->setCurrentIndex(on ? 1 : 0);
+    refreshControls();
+    emit tilesResized();
+}
+
+bool StreamPanel::watchShown() const {
+    return middle_->currentIndex() == 1;
+}
+
 void StreamPanel::setFrames(synapsys::voice::VideoFrames* frames) {
     grid_->setFrames(frames);
 }
@@ -337,7 +357,8 @@ QWidget* StreamPanel::cameraButton() const {
 
 QVector<StreamPanel::TileSize> StreamPanel::tileSizes() const {
     QVector<TileSize> out;
-    if (pages_->currentIndex() != 1 || !isVisible()) return out;
+    // Under Watch together the tiles are not on screen: no pictures are asked for them.
+    if (pages_->currentIndex() != 1 || !isVisible() || watchShown()) return out;
 
     for (const StreamGrid::Place& place : grid_->layoutTiles()) {
         const StreamView& s = grid_->tiles()[place.index];
@@ -366,6 +387,8 @@ void StreamPanel::refreshControls() {
     theatre_->setToolTip(controls_.theatre ? t("tooltip.streamTheatreOff") : t("tooltip.streamTheatre"));
     theatre_->style()->unpolish(theatre_);
     theatre_->style()->polish(theatre_);
-    popOut_->setEnabled(controls_.canPopOut);
-    fullScreen_->setEnabled(controls_.canPopOut);
+    // Always clickable: with nothing to open, a click says why rather than a grey button saying nothing.
+    const bool something = controls_.canPopOut || watchShown();
+    popOut_->setToolTip(something ? t("tooltip.streamPopOut") : t("tooltip.streamPopOutNone"));
+    fullScreen_->setToolTip(something ? t("tooltip.streamFullScreen") : t("tooltip.streamFullScreenNone"));
 }

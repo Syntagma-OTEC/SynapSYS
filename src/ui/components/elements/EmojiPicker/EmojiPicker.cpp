@@ -1,4 +1,5 @@
 #include "EmojiPicker.h"
+#include "src/ui/BoldSafe.h"
 #include "EmojiFont.h"
 #include "EmojiRail.h"
 #include "src/ui/components/delegates/MemberItemDelegate.h"
@@ -51,7 +52,7 @@ EmojiPicker::EmojiPicker(QWidget *parent, const QString &jsonResourcePath)
 
     auto *modes = new QButtonGroup(this);
     for (QPushButton **tab : { &stickersTab, &emojiTab }) {
-        *tab = new QPushButton(modeRow);
+        *tab = new synapsys::ui::BoldSafe<QPushButton>(modeRow);
         (*tab)->setProperty("class", "sidebarTab");
         (*tab)->setCheckable(true);
         (*tab)->setFocusPolicy(Qt::NoFocus);

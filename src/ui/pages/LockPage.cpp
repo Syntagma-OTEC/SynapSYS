@@ -1,6 +1,6 @@
 #include "LockPage.h"
+#include "src/ui/Avatars.h"
 
-#include "src/theme/ThemeColors.h"
 #include "src/ui/PlainText.h"
 #include "src/ui/SecretWipe.h"
 #include "src/ui/pages/ApoptosisCodePage.h"
@@ -20,28 +20,6 @@ namespace {
     constexpr int kCardWidth = 400;
     constexpr int kAvatar = 64;
 
-    /** @return The account's first letter on a circle, as an account without a picture shows. */
-    QPixmap initialAvatar(const QString& username, qreal ratio) {
-        QPixmap pixmap(QSize(kAvatar, kAvatar) * ratio);
-        pixmap.setDevicePixelRatio(ratio);
-        pixmap.fill(Qt::transparent);
-
-        const auto& colors = synapsys::theme::ThemeColors::instance();
-        QPainter p(&pixmap);
-        p.setRenderHint(QPainter::Antialiasing);
-        p.setPen(Qt::NoPen);
-        p.setBrush(colors.color("accent"));
-        p.drawEllipse(QRectF(0, 0, kAvatar, kAvatar));
-
-        QFont font = p.font();
-        font.setPixelSize(22);
-        font.setWeight(QFont::DemiBold);
-        p.setFont(font);
-        p.setPen(Qt::white);
-        const QString initial = username.isEmpty() ? QString() : QString(username.at(0).toUpper());
-        p.drawText(QRectF(0, 0, kAvatar, kAvatar), Qt::AlignCenter, initial);
-        return pixmap;
-    }
 }
 
 LockPage::LockPage(synapsys::ui::Scope scope, const QString& username, const QString& serverName, QWidget* parent)
@@ -77,7 +55,7 @@ LockPage::LockPage(synapsys::ui::Scope scope, const QString& username, const QSt
     who->setSpacing(10);
     auto* avatar = new QLabel(card);
     avatar->setFixedSize(kAvatar, kAvatar);
-    avatar->setPixmap(initialAvatar(username, devicePixelRatioF()));
+    avatar->setPixmap(synapsys::ui::avatar::initials(username, kAvatar, devicePixelRatioF()));
     auto* title = new QLabel(tr("label.welcomeBack"), card);
     title->setObjectName("lockTitle");
     auto* where = synapsys::ui::plainLabel(new QLabel(tr("label.accountOn").arg(username, serverName), card));

@@ -1,4 +1,5 @@
 #include "QuickSwitcher.h"
+#include "src/theme/Typography.h"
 
 #include "src/theme/ThemeColors.h"
 #include "src/ui/components/views/UnreadBadge.h"
@@ -63,7 +64,7 @@ namespace {
 
             // Measured with the painter's own metrics, which are the ones the text is drawn with.
             QFont detailFont = option.font;
-            detailFont.setPointSizeF(std::max(7.0, option.font.pointSizeF() - 1.0));
+            detailFont = synapsys::theme::textFont(synapsys::theme::Text::Meta, detailFont);
             painter->setFont(detailFont);
             const QFontMetrics dfm = painter->fontMetrics();
             const int detailW = t.detail.isEmpty() ? 0 : std::min(dfm.horizontalAdvance(t.detail) + 2, r.width() / 3);
@@ -133,7 +134,7 @@ QuickSwitcher::QuickSwitcher(const QVector<Target>& targets, QWidget* parent)
     hint->setObjectName(QStringLiteral("quickSwitcherHint"));
     hint->setWordWrap(true);
     QFont small = hint->font();
-    small.setPointSizeF(std::max(7.0, small.pointSizeF() - 1.0));
+    small = synapsys::theme::textFont(synapsys::theme::Text::Meta, small);
     hint->setFont(small);
     column->addWidget(hint);
 

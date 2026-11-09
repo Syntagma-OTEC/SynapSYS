@@ -430,6 +430,11 @@ namespace synapsys::controller {
         void forwardMessageRequested(const QModelIndex& index);
 
         /**
+         * @brief A channel message is to become an item of the list @p listId: its words, and where it is, to go back to.
+         */
+        void addToListRequested(quint64 listId, const QString& channelId, const QString& messageId, const QString& words);
+
+        /**
          * @brief Something to react to a message with is to be chosen, from its context menu.
          * @param index The message.
          * @param anchor Where the menu was opened, in global coordinates.
@@ -574,6 +579,23 @@ namespace synapsys::controller {
          * @param pos Where the menu was asked for, in view coordinates.
          */
         void onChannelTreeContextMenu(const QPoint& pos);
+
+        /**
+         * @brief Asks for a channel in a category, from its "+" or its menu, and makes it in one batch.
+         *
+         * Private from the start when asked: the channel and who may see it go
+         * together, so it is never public for a moment. The server checks it all.
+         *
+         * @param category The category's row in the channel tree.
+         */
+        void createChannelIn(const QModelIndex& category);
+
+        /**
+         * @brief For each channel batch on its way, in order, whether the "+" sent it rather than Channels settings.
+         *
+         * The server answers them in the order sent, and an answer goes only to the one that asked.
+         */
+        QVector<bool> channelBatchesFromSidebar_;
 
         /** @brief The chat page's Designer form, for its widgets. */
         Ui::ChatPage* ui;
@@ -760,11 +782,11 @@ namespace synapsys::controller {
         void saveFileAttachment(const QModelIndex& index, int fileIndex);
 
         /**
-         * @brief Opens a video from a message in the player, fetching it first if need be.
+         * @brief Plays a video or a sound from a message in its card, fetching it first if need be.
          * @param index The message.
          * @param fileIndex Which of its files.
          */
-        void playVideoAttachment(const QModelIndex& index, int fileIndex);
+        void playFileAttachment(const QModelIndex& index, int fileIndex);
 
         /**
          * @brief Adds or removes one message from the multi-select set.

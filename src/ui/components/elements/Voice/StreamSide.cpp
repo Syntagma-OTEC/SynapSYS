@@ -1,4 +1,6 @@
 #include "StreamSide.h"
+#include "src/ui/BoldSafe.h"
+#include "src/theme/Typography.h"
 
 #include "VoicePainting.h"
 #include "src/theme/DisplayPrefs.h"
@@ -21,8 +23,8 @@ using synapsys::theme::DisplayPrefs;
 
 namespace {
     // Board VCStreamSide.
-    constexpr int kRow = 38;
-    constexpr int kFace = 28;
+    constexpr int kRow = 42;
+    constexpr int kFace = 30;
     constexpr int kHeading = 32;
     constexpr int kIcon = 16;
 
@@ -63,13 +65,13 @@ protected:
         p.setRenderHint(QPainter::Antialiasing, true);
         const qreal ratio = devicePixelRatioF();
         QFont caps = font();
-        caps.setPixelSize(DisplayPrefs::textPx(12));
+        caps = synapsys::theme::textFont(synapsys::theme::Text::Label, caps);
         caps.setWeight(QFont::DemiBold);
         caps.setLetterSpacing(QFont::PercentageSpacing, 104);
         QFont name = font();
-        name.setPixelSize(DisplayPrefs::textPx(14));
+        name = synapsys::theme::textFont(synapsys::theme::Text::Body, name);
         QFont detail = font();
-        detail.setPixelSize(DisplayPrefs::textPx(11));
+        detail = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, detail);
 
         int y = 0;
         bool any = false;
@@ -192,7 +194,7 @@ StreamSide::StreamSide(QWidget* parent) : QWidget(parent) {
     row->setSpacing(3);
     auto* group = new QButtonGroup(this);
     for (QPushButton** b : { &peopleTab_, &chatTab_ }) {
-        *b = new QPushButton(tabs);
+        *b = new synapsys::ui::BoldSafe<QPushButton>(tabs);
         (*b)->setProperty("class", "sidebarTab");
         (*b)->setCheckable(true);
         (*b)->setFocusPolicy(Qt::NoFocus);

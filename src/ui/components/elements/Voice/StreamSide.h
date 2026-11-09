@@ -52,7 +52,8 @@ public:
     /** @return Where the chat goes: a plain widget with a vertical layout, on the Chat tab. */
     QWidget* chatHost() const { return chatHost_; }
 
-    QSize sizeHint() const override { return { 256, 600 }; }
+    /** @brief As wide as the column wants; a height the column takes as its least, as the members list's would be. */
+    QSize sizeHint() const override { return { 256, 300 }; }
 
 signals:
     /** @brief Someone's row was clicked: their menu, at @p globalPos. */

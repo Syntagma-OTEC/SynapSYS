@@ -61,6 +61,22 @@ synapsys_add_test(tst_serveraddress   ${CMAKE_SOURCE_DIR}/src/network/ServerAddr
 target_link_libraries(tst_serveraddress PRIVATE Qt6::Network)
 synapsys_add_test(tst_docstext        ${CMAKE_SOURCE_DIR}/src/utils/DocsText.cpp ${CMAKE_SOURCE_DIR}/src/utils/LineDiff.cpp
                                        ${CMAKE_SOURCE_DIR}/src/utils/MessageMarkup.cpp)
+synapsys_add_test(tst_docsexportui     ${CMAKE_SOURCE_DIR}/src/ui/components/elements/Docs/ExportDocument.cpp
+                                       ${CMAKE_SOURCE_DIR}/src/ui/pages/server/reflexes/FieldGrid.cpp)
+target_link_libraries(tst_docsexportui PRIVATE Qt6::Widgets)
+synapsys_add_test(tst_docsexport       ${CMAKE_SOURCE_DIR}/src/ui/components/elements/Docs/DocsExport.cpp
+                                       ${CMAKE_SOURCE_DIR}/src/ui/components/elements/Docs/ExportDocument.cpp
+                                       ${CMAKE_SOURCE_DIR}/src/utils/DocsText.cpp ${CMAKE_SOURCE_DIR}/src/utils/LineDiff.cpp
+                                       ${CMAKE_SOURCE_DIR}/src/utils/MessageMarkup.cpp
+                                       ${CMAKE_SOURCE_DIR}/src/utils/AttachmentImages.cpp
+                                       ${CMAKE_SOURCE_DIR}/src/theme/DisplayPrefs.cpp
+                                       ${CMAKE_SOURCE_DIR}/src/network/AttachmentTransfer.cpp
+                                       ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp
+                                       ${CMAKE_SOURCE_DIR}/src/utils/AttachmentCrypto.cpp
+                                       ${CMAKE_SOURCE_DIR}/src/utils/AttachmentFiles.cpp
+                                       ${CMAKE_SOURCE_DIR}/src/utils/ImagePrep.cpp
+                                       ${CMAKE_SOURCE_DIR}/src/utils/FileCrypto.cpp)
+target_link_libraries(tst_docsexport PRIVATE Qt6::Widgets Qt6::Network Qt6::Concurrent Qt6::Svg)
 synapsys_add_test(tst_datetimeformat   ${CMAKE_SOURCE_DIR}/src/utils/DateTimeFormat.cpp)
 # Rich text needs a GUI context; the test runs it on the offscreen platform.
 find_package(Qt6 REQUIRED COMPONENTS Gui)
@@ -126,7 +142,7 @@ synapsys_add_test(tst_wallpaper ${CMAKE_SOURCE_DIR}/src/theme/Wallpaper.cpp ${CM
 target_link_libraries(tst_wallpaper PRIVATE Qt6::Gui Qt6::Concurrent)
 set_tests_properties(tst_wallpaper PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 synapsys_add_test(tst_pages
-        ${CMAKE_SOURCE_DIR}/src/ui/pages/SettingsCard.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/SettingsCard.h ${CMAKE_SOURCE_DIR}/src/theme/DisplayPrefs.cpp ${CMAKE_SOURCE_DIR}/src/theme/DisplayPrefs.h ${CMAKE_SOURCE_DIR}/src/ui/pages/Page.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/Page.h
+        ${CMAKE_SOURCE_DIR}/src/ui/pages/SettingsCard.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/SettingsCard.h ${CMAKE_SOURCE_DIR}/src/theme/DisplayPrefs.cpp ${CMAKE_SOURCE_DIR}/src/theme/Typography.cpp ${CMAKE_SOURCE_DIR}/src/theme/DisplayPrefs.h ${CMAKE_SOURCE_DIR}/src/ui/pages/Page.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/Page.h
         ${CMAKE_SOURCE_DIR}/src/ui/Icons.cpp ${CMAKE_SOURCE_DIR}/src/ui/Icons.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/PageStack.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/PageStack.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/Overlay.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/Overlay.h
@@ -169,7 +185,7 @@ synapsys_add_test(tst_pages
         ${CMAKE_SOURCE_DIR}/src/ui/components/elements/Sidebar/PresenceMenu.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/AvatarStore.cpp
         ${CMAKE_SOURCE_DIR}/src/ui/components/models/AdminUserModel.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/models/AdminUserModel.h
-        ${CMAKE_SOURCE_DIR}/src/utils/AvatarCache.cpp ${CMAKE_SOURCE_DIR}/src/utils/AvatarCache.h
+        ${CMAKE_SOURCE_DIR}/src/utils/AvatarCache.cpp ${CMAKE_SOURCE_DIR}/src/ui/Avatars.cpp ${CMAKE_SOURCE_DIR}/src/utils/AvatarCache.h
         ${CMAKE_SOURCE_DIR}/src/utils/PictureMovie.cpp ${CMAKE_SOURCE_DIR}/src/utils/PictureMovie.h
         ${CMAKE_SOURCE_DIR}/src/utils/ImagePrep.cpp
         ${CMAKE_SOURCE_DIR}/src/ui/Transitions.cpp
@@ -209,7 +225,7 @@ add_dependencies(tst_auditlog SynapSYS_Client)
 # The server settings' channel tree, put in order with its arrows, and what it sends.
 synapsys_add_test(tst_channellayout
         ${CMAKE_SOURCE_DIR}/src/ui/components/elements/ToggleSwitch/ToggleSwitch.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/elements/ToggleSwitch/ToggleSwitch.h
-        ${CMAKE_SOURCE_DIR}/src/ui/pages/SettingsCard.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/SettingsCard.h ${CMAKE_SOURCE_DIR}/src/theme/DisplayPrefs.cpp ${CMAKE_SOURCE_DIR}/src/theme/DisplayPrefs.h
+        ${CMAKE_SOURCE_DIR}/src/ui/pages/SettingsCard.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/SettingsCard.h ${CMAKE_SOURCE_DIR}/src/theme/DisplayPrefs.cpp ${CMAKE_SOURCE_DIR}/src/theme/Typography.cpp ${CMAKE_SOURCE_DIR}/src/theme/DisplayPrefs.h
         ${CMAKE_SOURCE_DIR}/src/ui/Icons.cpp ${CMAKE_SOURCE_DIR}/src/ui/Icons.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelsSection.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelsSection.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/server/VoiceChannelEditor.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/VoiceChannelEditor.h
@@ -217,6 +233,8 @@ synapsys_add_test(tst_channellayout
         ${CMAKE_SOURCE_DIR}/src/ui/components/views/ChannelTreeView.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/views/ChannelTreeView.h
         ${CMAKE_SOURCE_DIR}/src/ui/components/delegates/ChannelItemDelegate.cpp
         ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelPermissionsPane.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelPermissionsPane.h
+        ${CMAKE_SOURCE_DIR}/src/ui/pages/server/PermissionParts.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/PermissionParts.h
+        ${CMAKE_SOURCE_DIR}/src/ui/pages/server/PrivateAccessBox.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/PrivateAccessBox.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/server/SubjectPicker.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/SubjectPicker.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelModerationEditor.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelModerationEditor.h
         ${CMAKE_SOURCE_DIR}/src/ui/components/elements/FlowLayout/FlowLayout.cpp
@@ -238,7 +256,7 @@ set_tests_properties(tst_channellayout PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=o
 # A channel's or category's Permissions tab: the switches, the picker, moves, and what is sent.
 synapsys_add_test(tst_channelpermissions
         ${CMAKE_SOURCE_DIR}/src/ui/components/elements/ToggleSwitch/ToggleSwitch.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/elements/ToggleSwitch/ToggleSwitch.h
-        ${CMAKE_SOURCE_DIR}/src/ui/pages/SettingsCard.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/SettingsCard.h ${CMAKE_SOURCE_DIR}/src/theme/DisplayPrefs.cpp ${CMAKE_SOURCE_DIR}/src/theme/DisplayPrefs.h
+        ${CMAKE_SOURCE_DIR}/src/ui/pages/SettingsCard.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/SettingsCard.h ${CMAKE_SOURCE_DIR}/src/theme/DisplayPrefs.cpp ${CMAKE_SOURCE_DIR}/src/theme/Typography.cpp ${CMAKE_SOURCE_DIR}/src/theme/DisplayPrefs.h
         ${CMAKE_SOURCE_DIR}/src/ui/Icons.cpp ${CMAKE_SOURCE_DIR}/src/ui/Icons.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelsSection.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelsSection.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/server/VoiceChannelEditor.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/VoiceChannelEditor.h
@@ -246,6 +264,8 @@ synapsys_add_test(tst_channelpermissions
         ${CMAKE_SOURCE_DIR}/src/ui/components/views/ChannelTreeView.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/views/ChannelTreeView.h
         ${CMAKE_SOURCE_DIR}/src/ui/components/delegates/ChannelItemDelegate.cpp
         ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelPermissionsPane.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelPermissionsPane.h
+        ${CMAKE_SOURCE_DIR}/src/ui/pages/server/PermissionParts.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/PermissionParts.h
+        ${CMAKE_SOURCE_DIR}/src/ui/pages/server/PrivateAccessBox.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/PrivateAccessBox.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/server/SubjectPicker.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/SubjectPicker.h
         ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelModerationEditor.cpp ${CMAKE_SOURCE_DIR}/src/ui/pages/server/ChannelModerationEditor.h
         ${CMAKE_SOURCE_DIR}/src/ui/components/elements/FlowLayout/FlowLayout.cpp
@@ -300,7 +320,7 @@ synapsys_add_test(tst_favouritechannels ${CMAKE_SOURCE_DIR}/src/network/Favourit
         ${CMAKE_SOURCE_DIR}/src/controllers/FavouritesController.cpp ${CMAKE_SOURCE_DIR}/src/controllers/FavouritesController.h
         ${CMAKE_SOURCE_DIR}/src/ui/components/views/ChannelTreeView.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/views/ChannelTreeView.h
         ${CMAKE_SOURCE_DIR}/src/ui/components/delegates/ChannelItemDelegate.cpp
-        ${CMAKE_SOURCE_DIR}/src/theme/DisplayPrefs.cpp ${CMAKE_SOURCE_DIR}/src/theme/DisplayPrefs.h
+        ${CMAKE_SOURCE_DIR}/src/theme/DisplayPrefs.cpp ${CMAKE_SOURCE_DIR}/src/theme/Typography.cpp ${CMAKE_SOURCE_DIR}/src/theme/DisplayPrefs.h
         ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.cpp ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.h)
 target_link_libraries(tst_favouritechannels PRIVATE Qt6::Widgets Qt6::Svg)
 set_tests_properties(tst_favouritechannels PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
@@ -407,11 +427,13 @@ synapsys_add_test(tst_avatarstore ${CMAKE_SOURCE_DIR}/src/utils/AvatarStore.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
 # Which received videos are handed to the player, and what it is told they are.
 synapsys_add_test(tst_videosniff)       # header-only
+# Which received sounds are handed to the player, what it is told they are, and that tags are cut off; fuzzed.
+synapsys_add_test(tst_audiosniff ${CMAKE_SOURCE_DIR}/src/utils/AudioSource.cpp ${CMAKE_SOURCE_DIR}/src/utils/AudioSource.h)
 # Names on one line: controls, separators and invisible characters, cut by code point.
 synapsys_add_test(tst_textsanitize)     # header-only
 target_link_libraries(tst_textsanitize PRIVATE Qt6::Gui)
 # How theme files are read: no QSettings, no @Variant, nothing too large.
-synapsys_add_test(tst_themefile ${CMAKE_SOURCE_DIR}/src/theme/DisplayPrefs.cpp ${CMAKE_SOURCE_DIR}/src/theme/DisplayPrefs.h ${CMAKE_SOURCE_DIR}/src/theme/ThemeManager.cpp ${CMAKE_SOURCE_DIR}/src/theme/ThemeManager.h
+synapsys_add_test(tst_themefile ${CMAKE_SOURCE_DIR}/src/theme/DisplayPrefs.cpp ${CMAKE_SOURCE_DIR}/src/theme/Typography.cpp ${CMAKE_SOURCE_DIR}/src/theme/DisplayPrefs.h ${CMAKE_SOURCE_DIR}/src/theme/ThemeManager.cpp ${CMAKE_SOURCE_DIR}/src/theme/ThemeManager.h
         ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.cpp ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.h
         ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
 target_link_libraries(tst_themefile PRIVATE Qt6::Widgets)

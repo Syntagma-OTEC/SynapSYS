@@ -4,6 +4,7 @@
 #include "src/ui/components/elements/Attachments/SaveAttachment.h"
 #include "src/utils/AttachmentFiles.h"
 #include "src/utils/AttachmentImages.h"
+#include "src/utils/MediaFocus.h"
 #include "src/utils/VideoSniff.h"
 
 #include <QAudioOutput>
@@ -12,6 +13,8 @@
 #include <QKeyEvent>
 #include <QLabel>
 #include <QMediaPlayer>
+
+#include "src/utils/MediaFocus.h"
 #include <QPointer>
 #include <QProgressBar>
 #include <QResizeEvent>
@@ -78,6 +81,8 @@ VideoPlayer::VideoPlayer(const synapsys::utils::MessageMarkup::FileAttachment& v
     pages_->addWidget(wait);
 
     screen_ = new QVideoWidget(pages_);
+    // The video's own size is no hint: put back from its window, a large one would push the side columns away.
+    screen_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
     pages_->addWidget(screen_);
     v->addWidget(pages_, 1);
 
@@ -129,6 +134,15 @@ VideoPlayer::VideoPlayer(const synapsys::utils::MessageMarkup::FileAttachment& v
 
     connect(player_, &QMediaPlayer::playbackStateChanged, this, [this](QMediaPlayer::PlaybackState s) {
         play_->setIcon(style()->standardIcon(s == QMediaPlayer::PlayingState ? QStyle::SP_MediaPause : QStyle::SP_MediaPlay));
+        if (s == QMediaPlayer::PlayingState) synapsys::utils::MediaFocus::instance().claim(this);
+    });
+    connect(player_, &QMediaPlayer::mediaStatusChanged, this, [this](QMediaPlayer::MediaStatus s) {
+        if (s == QMediaPlayer::EndOfMedia) emit ended();
+    });
+
+    // One thing plays at a time: another starting pauses this.
+    connect(&synapsys::utils::MediaFocus::instance(), &synapsys::utils::MediaFocus::claimed, this, [this](QObject* who) {
+        if (who != this) pause();
     });
     connect(player_, &QMediaPlayer::durationChanged, this, [this](qint64 d) {
         position_->setRange(0, int(std::min<qint64>(d, INT_MAX)));

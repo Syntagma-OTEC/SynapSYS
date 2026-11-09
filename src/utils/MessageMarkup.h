@@ -91,17 +91,19 @@ namespace synapsys::utils::MessageMarkup {
 
     /**
      * @struct FileAttachment
-     * @brief One file or video a message carries.
+     * @brief One file, video or sound a message carries.
      *
      * Nothing about the file is read to show it: a file is its name and size,
-     * a video its poster, which is an image, and the bytes are only ever
-     * decrypted for a save, or for playing once somebody asks.
+     * a video its poster and a sound its cover, which are images, and the
+     * bytes are only ever decrypted for a save, or for playing once somebody
+     * asks. A sound plays in its card, as in a media channel.
      */
     struct FileAttachment {
         /** @brief How the file is shown. */
         enum class Kind {
-            File, ///< A card to save it from.
-            Video ///< A poster to play it from.
+            File,  ///< A card to save it from.
+            Video, ///< A poster to play it from.
+            Audio  ///< A sound to play, from a card or a media channel.
         };
 
         Kind       kind = Kind::File; ///< How it is shown.
@@ -111,8 +113,8 @@ namespace synapsys::utils::MessageMarkup {
         QString    name;              ///< File name, as sent.
         int        width = 0;         ///< A video's width in pixels; 0 if unknown.
         int        height = 0;        ///< A video's height in pixels; 0 if unknown.
-        qint64     durationMs = 0;    ///< A video's length; 0 if unknown.
-        QString    posterId;          ///< The image that is a video's poster; empty for none.
+        qint64     durationMs = 0;    ///< A video's or a sound's length; 0 if unknown.
+        QString    posterId;          ///< The image that is a video's poster or a sound's cover; empty for none.
 
         /** @brief Equal when every field is. */
         bool operator==(const FileAttachment& o) const {

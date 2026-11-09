@@ -5,7 +5,8 @@
  *
  * As the board has it: when it is, its title, who organised it and where,
  * what it says, the three answers with how many gave each, this account's
- * answers to what it asks, who is going, and its reminder and export. What
+ * answers to what it asks, where it happens with a way in, its discussion,
+ * who is going, and its reminder and export. What
  * is shown comes from the controller; what is done here is only asked for.
  */
 
@@ -15,7 +16,7 @@
 #include <QPair>
 #include <QString>
 #include <QVector>
-#include <QWidget>
+#include "src/ui/components/elements/ChannelViews/SidePanel.h"
 
 class QLabel;
 class QPushButton;
@@ -26,13 +27,13 @@ class EventPeople;
  * @class EventPanel
  * @brief An occurrence of an event, and answering it.
  */
-class EventPanel : public QWidget {
+class EventPanel : public SidePanel {
     Q_OBJECT
 public:
-    /** @brief Someone going, as a circle: their picture, or their initial on their colour. */
+    /** @brief Someone going: their name, and their picture or the one made for them. */
     struct Person {
         QString name;
-        QColor  colour;
+        QString username;   ///< Whose picture, or whose made one, stands for them.
         QString picture;   ///< Base64; empty for the initial.
     };
 
@@ -55,6 +56,13 @@ public:
         QString reminder;      ///< "Reminder 1 hour before", or "No reminder".
         bool    mayChange = false;
         bool    mayReadAnswers = false;
+
+        // Where it happens when that is a call: "Lounge › Raid team", and whether it may be joined now.
+        QString place;          ///< Empty when it happens in no voice or streaming channel.
+        bool    placeStreaming = false;
+        bool    joinOpen = false;   ///< From kJoinEarlyMs before it starts until it ends.
+        bool    mayJoin = false;    ///< This account may connect there.
+        int     replies = -1;       ///< Its discussion's messages; -1 while it has none.
     };
 
     explicit EventPanel(QWidget* parent = nullptr);
@@ -62,8 +70,6 @@ public:
     void setData(const Data& data);
 
 signals:
-    void closeRequested();
-
     /** @brief One of the three answers was clicked: @p status, or "" when it was this account's and is taken back. */
     void rsvpRequested(const QString& status);
 
@@ -73,10 +79,11 @@ signals:
     void answersRequested();
     void editRequested();
     void deleteRequested();
+    void joinRequested();
+    void discussRequested();
 
 private:
     QLabel*      when_ = nullptr;
-    QLabel*      title_ = nullptr;
     QLabel*      byline_ = nullptr;
     QLabel*      description_ = nullptr;
     QPushButton* going_ = nullptr;
@@ -84,14 +91,20 @@ private:
     QPushButton* cant_ = nullptr;
     QWidget*     answersBox_ = nullptr;
     QVBoxLayout* answerRows_ = nullptr;
-    QWidget*     goingBox_ = nullptr;
-    QLabel*      goingHeading_ = nullptr;
+    QLabel*      moreGoing_ = nullptr;
+    QLabel*      nobodyGoing_ = nullptr;
     EventPeople* people_ = nullptr;
     QPushButton* reminder_ = nullptr;
     QPushButton* export_ = nullptr;
     QPushButton* readAnswers_ = nullptr;
     QPushButton* edit_ = nullptr;
     QPushButton* delete_ = nullptr;
+    QWidget*     where_ = nullptr;
+    QLabel*      whereIcon_ = nullptr;
+    QLabel*      placeName_ = nullptr;
+    QPushButton* join_ = nullptr;
+    QPushButton* discuss_ = nullptr;
+    QLabel*      replies_ = nullptr;
 
     Data data_;
 };

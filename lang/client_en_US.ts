@@ -451,6 +451,14 @@ New Identity: %3</translation>
             <source>messageBox.voiceUnsaved.body</source>
             <translation>The voice settings of this channel have not been saved. Switch channels anyway and lose them?</translation>
         </message>
+        <message>
+            <source>messageBox.reflexTakeOver.body</source>
+            <translation>Take over %1? The reflex will no longer be able to delete or lock it. This cannot be undone.</translation>
+        </message>
+        <message>
+            <source>label.reflexTag</source>
+            <translation>Reflex</translation>
+        </message>
     </context>
     <context>
         <name>DmConversationController</name>
@@ -1368,6 +1376,10 @@ You will be shown the new codes once. Continue?</translation>
         <message>
             <source>label.tabVoice</source>
             <translation>Voice and video</translation>
+        </message>
+        <message>
+            <source>label.removePictureButton</source>
+            <translation>Remove</translation>
         </message>
     </context>
     <context>
@@ -2358,6 +2370,234 @@ You will be shown the new codes once. Continue?</translation>
             <source>messageBox.streamsFull.error</source>
             <translation>As many people are live in this channel as it allows. Try again when someone stops.</translation>
         </message>
+        <message>
+            <source>messageBox.reflexChannel.error</source>
+            <translation>A reflex made this channel and sets its permissions. Take it over first.</translation>
+        </message>
+        <message>
+            <source>messageBox.notSelfAssignable.error</source>
+            <translation>Members can&apos;t pick that role: it isn&apos;t flagged for it, or it allows more than everyday things.</translation>
+        </message>
+        <message>
+            <source>messageBox.notEveryday.error</source>
+            <translation>Only a role with everyday permissions (view, send, attach, connect, speak, share), here and in every channel, can be one members pick.</translation>
+        </message>
+        <message>
+            <source>messageBox.groupFull.error</source>
+            <translation>That group is full. Drop one of its roles first.</translation>
+        </message>
+        <message>
+            <source>messageBox.lockExempt.error</source>
+            <translation>A channel lock is open to that role, so it can&apos;t be picked while the lock holds.</translation>
+        </message>
+        <message>
+            <source>messageBox.alreadyHeld.error</source>
+            <translation>You already have that role.</translation>
+        </message>
+        <message>
+            <source>messageBox.notHeld.error</source>
+            <translation>You don&apos;t have that role.</translation>
+        </message>
+        <message>
+            <source>messageBox.roleTwice.error</source>
+            <translation>A role can be in only one group of the page.</translation>
+        </message>
+        <message>
+            <source>messageBox.tooManyGroups.error</source>
+            <translation>A page can have 20 groups at most.</translation>
+        </message>
+        <message>
+            <source>messageBox.tooManyPageRoles.error</source>
+            <translation>A page can hold 100 roles at most.</translation>
+        </message>
+        <message>
+            <source>messageBox.invalidGroupName.error</source>
+            <translation>Every group needs a name of up to 64 characters.</translation>
+        </message>
+        <message>
+            <source>messageBox.invalidMode.error</source>
+            <translation>Up to how many must be between 2 and 100.</translation>
+        </message>
+        <message>
+            <source>messageBox.descriptionTooLong.error</source>
+            <translation>The description can be 300 characters at most.</translation>
+        </message>
+        <message>
+            <source>messageBox.aboutTooLong.error</source>
+            <translation>A role&apos;s line can be 100 characters at most.</translation>
+        </message>
+        <message>
+            <source>messageBox.titleTooLong.error</source>
+            <translation>The title can be 64 characters at most.</translation>
+        </message>
+        <message>
+            <source>messageBox.stageFull.error</source>
+            <translation>The stage is full. Someone has to come down first.</translation>
+        </message>
+        <message>
+            <source>messageBox.notStage.error</source>
+            <translation>That room is not a stage.</translation>
+        </message>
+        <message>
+            <source>messageBox.notOnStage.error</source>
+            <translation>Only the speakers on stage can do that.</translation>
+        </message>
+        <message>
+            <source>messageBox.onStage.error</source>
+            <translation>You are already on stage.</translation>
+        </message>
+        <message>
+            <source>messageBox.handsOff.error</source>
+            <translation>This room does not take raised hands. A moderator brings people up.</translation>
+        </message>
+        <message>
+            <source>messageBox.cannotSpeak.error</source>
+            <translation>They can&apos;t be brought up: they don&apos;t have Speak here.</translation>
+        </message>
+        <message>
+            <source>messageBox.invalidSpeakers.error</source>
+            <translation>A stage takes 1 to 8 speakers.</translation>
+        </message>
+        <message>
+            <source>messageBox.albumNotFound.error</source>
+            <translation>That album isn&apos;t there any more.</translation>
+        </message>
+        <message>
+            <source>messageBox.albumLimit.error</source>
+            <translation>A channel can have 100 albums at most.</translation>
+        </message>
+        <message>
+            <source>messageBox.albumFull.error</source>
+            <translation>An album holds 200 items at most.</translation>
+        </message>
+        <message>
+            <source>messageBox.noWatchSession.error</source>
+            <translation>Nothing is being watched together here.</translation>
+        </message>
+        <message>
+            <source>messageBox.watchSessionExists.error</source>
+            <translation>Someone is already hosting Watch together here.</translation>
+        </message>
+        <message>
+            <source>messageBox.postLocked.error</source>
+            <translation>That post is locked: it takes no new replies.</translation>
+        </message>
+        <message>
+            <source>messageBox.notQa.error</source>
+            <translation>Votes are only for questions and answers forums.</translation>
+        </message>
+        <message>
+            <source>messageBox.ownAnswer.error</source>
+            <translation>You can&apos;t vote for your own answer.</translation>
+        </message>
+        <message>
+            <source>messageBox.postDuplicate.error</source>
+            <translation>That post is a duplicate: reopen it as its own post to unlock it.</translation>
+        </message>
+        <message>
+            <source>messageBox.originalNotFound.error</source>
+            <translation>The original has to be another post of the same forum.</translation>
+        </message>
+        <message>
+            <source>messageBox.originalDuplicate.error</source>
+            <translation>That post is a duplicate itself: pick its original instead.</translation>
+        </message>
+        <message>
+            <source>messageBox.mergeTargetNotFound.error</source>
+            <translation>A post merges only into another post of the same forum.</translation>
+        </message>
+        <message>
+            <source>messageBox.mergeTooLarge.error</source>
+            <translation>That post has too many replies to merge (at most 1,000).</translation>
+        </message>
+        <message>
+            <source>messageBox.albumAudioOnly.error</source>
+            <translation>Albums hold sounds only.</translation>
+        </message>
+        <message>
+            <source>messageBox.templateLimit.error</source>
+            <translation>This channel has as many templates as it can keep. Delete one first.</translation>
+        </message>
+        <message>
+            <source>messageBox.templateNotFound.error</source>
+            <translation>That template is gone.</translation>
+        </message>
+        <message>
+            <source>messageBox.commentNotFound.error</source>
+            <translation>That comment is gone.</translation>
+        </message>
+        <message>
+            <source>messageBox.commentLimit.error</source>
+            <translation>This page has as many open comments as it can hold. Resolve some first.</translation>
+        </message>
+        <message>
+            <source>messageBox.replyLimit.error</source>
+            <translation>This comment has as many replies as it can hold.</translation>
+        </message>
+        <message>
+            <source>messageBox.suggestionSettled.error</source>
+            <translation>Someone has already decided on this suggestion.</translation>
+        </message>
+        <message>
+            <source>messageBox.dueRequired.error</source>
+            <translation>A repeating item needs a due date.</translation>
+        </message>
+        <message>
+            <source>messageBox.invalidTime.error</source>
+            <translation>That time can’t be used. Pick one between a minute and a year from now.</translation>
+        </message>
+        <message>
+            <source>messageBox.scheduleLimit.error</source>
+            <translation>This channel has as many posts waiting as it can hold. Wait for one to go out, or cancel one.</translation>
+        </message>
+        <message>
+            <source>messageBox.scheduleNotFound.error</source>
+            <translation>That post has already gone out or was canceled.</translation>
+        </message>
+        <message>
+            <source>messageBox.notAsked.error</source>
+            <translation>This post doesn’t ask to be confirmed.</translation>
+        </message>
+        <message>
+            <source>label.movedFromThread</source>
+            <translation>Moved from a thread in %1 by %2</translation>
+        </message>
+        <message>
+            <source>label.movedOneFile</source>
+            <translation>1 file stays in the original thread</translation>
+        </message>
+        <message>
+            <source>label.movedFiles</source>
+            <translation>%1 files stay in the original thread</translation>
+        </message>
+        <message>
+            <source>messageBox.threadLocked.error</source>
+            <translation>This thread is locked.</translation>
+        </message>
+        <message>
+            <source>messageBox.threadArchived.error</source>
+            <translation>This thread is archived.</translation>
+        </message>
+        <message>
+            <source>messageBox.alreadyMoved.error</source>
+            <translation>This thread is a forum post already.</translation>
+        </message>
+        <message>
+            <source>messageBox.nothingToMove.error</source>
+            <translation>There’s nothing in this thread to copy.</translation>
+        </message>
+        <message>
+            <source>messageBox.threadTooLong.error</source>
+            <translation>This thread has too many messages to become a forum post.</translation>
+        </message>
+        <message>
+            <source>messageBox.privateThread.error</source>
+            <translation>A private thread can’t become a forum post.</translation>
+        </message>
+        <message>
+            <source>messageBox.privateThreadLimit.error</source>
+            <translation>You have as many active private threads in this channel as you may. Archive one first.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -3022,6 +3262,14 @@ Open it in your mail app?</translation>
             <source>contextAction.saveMessage.hint</source>
             <translation>Ctrl+S</translation>
         </message>
+        <message>
+            <source>contextAction.addToList.text</source>
+            <translation>Add to list</translation>
+        </message>
+        <message>
+            <source>contextAction.createChannel.text</source>
+            <translation>Create channel</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageDelegate</name>
@@ -3401,6 +3649,90 @@ Open it in your mail app?</translation>
             <source>action.callBack</source>
             <translation>Call back</translation>
         </message>
+        <message>
+            <source>tooltip.playSound</source>
+            <translation>Play</translation>
+        </message>
+        <message>
+            <source>label.acceptedAnswer</source>
+            <translation>ACCEPTED ANSWER</translation>
+        </message>
+        <message>
+            <source>label.forumAnswered</source>
+            <translation>ANSWERED</translation>
+        </message>
+        <message>
+            <source>label.forumLocked</source>
+            <translation>LOCKED</translation>
+        </message>
+        <message>
+            <source>label.forumDuplicate</source>
+            <translation>DUPLICATE</translation>
+        </message>
+        <message>
+            <source>label.forumNoAnswers</source>
+            <translation>No answers yet</translation>
+        </message>
+        <message>
+            <source>label.forumOneAnswer</source>
+            <translation>1 answer</translation>
+        </message>
+        <message>
+            <source>label.forumAnswers</source>
+            <translation>%1 answers</translation>
+        </message>
+        <message>
+            <source>tooltip.ownAnswer</source>
+            <translation>Your own answer: others vote on it</translation>
+        </message>
+        <message>
+            <source>tooltip.voteAnswer</source>
+            <translation>Vote this answer up</translation>
+        </message>
+        <message>
+            <source>tooltip.unvoteAnswer</source>
+            <translation>Take your vote back</translation>
+        </message>
+        <message>
+            <source>tooltip.moderatePost</source>
+            <translation>More for this post</translation>
+        </message>
+        <message>
+            <source>button.gotIt</source>
+            <translation>Got it</translation>
+        </message>
+        <message>
+            <source>button.gotItDone</source>
+            <translation>You got it</translation>
+        </message>
+        <message>
+            <source>label.gotItCount</source>
+            <translation>%1 of %2 got it</translation>
+        </message>
+        <message>
+            <source>label.notYet</source>
+            <translation>%1 not yet</translation>
+        </message>
+        <message>
+            <source>button.seeWho</source>
+            <translation>See who</translation>
+        </message>
+        <message>
+            <source>button.remindThem</source>
+            <translation>Remind them</translation>
+        </message>
+        <message>
+            <source>label.remindedJustNow</source>
+            <translation>Reminded just now</translation>
+        </message>
+        <message>
+            <source>label.remindedHoursAgo</source>
+            <translation>Reminded %1 h ago</translation>
+        </message>
+        <message>
+            <source>label.threadChipPrivate</source>
+            <translation>Private thread</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageModel</name>
@@ -3627,6 +3959,10 @@ Open it in your mail app?</translation>
         <message>
             <source>label.defaultFileName</source>
             <translation>file</translation>
+        </message>
+        <message>
+            <source>messageBox.soundUnplayable.body</source>
+            <translation>%1 can&apos;t be played here, so it wasn&apos;t sent. Sounds go as Ogg (Opus or Vorbis), FLAC, MP3, WAV or M4A.</translation>
         </message>
     </context>
     <context>
@@ -4309,6 +4645,34 @@ Open it in your mail app?</translation>
             <source>label.callPermissionsNote</source>
             <translation>joining, talking and showing in calls; channels can override it</translation>
         </message>
+        <message>
+            <source>label.rolePickable</source>
+            <translation>Members can pick this role</translation>
+        </message>
+        <message>
+            <source>label.rolePickableHint</source>
+            <translation>In a Roles channel. Only roles with everyday permissions qualify.</translation>
+        </message>
+        <message>
+            <source>label.rolePickableWhyNot</source>
+            <translation>Can&apos;t be self-assignable: it holds %1. Only roles with everyday permissions (view, send, attach, connect, speak, share) qualify.</translation>
+        </message>
+        <message>
+            <source>label.permissionManagePublicThreads</source>
+            <translation>Manage threads</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionManagePublicThreads</source>
+            <translation>Lock, archive, rename and delete other members’ threads, and turn threads into forum posts.</translation>
+        </message>
+        <message>
+            <source>label.permissionManagePrivateThreads</source>
+            <translation>Manage private threads</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionManagePrivateThreads</source>
+            <translation>See every private thread, choose who is in it, and lock, archive, rename and delete it.</translation>
+        </message>
     </context>
     <context>
         <name>InvitesSection</name>
@@ -4535,6 +4899,10 @@ Open it in your mail app?</translation>
             <source>button.unblockMember</source>
             <translation>Unblock</translation>
         </message>
+        <message>
+            <source>tooltip.changePresence</source>
+            <translation>Click to change it</translation>
+        </message>
     </context>
     <context>
         <name>NotificationController</name>
@@ -4613,6 +4981,18 @@ Open it in your mail app?</translation>
         <message>
             <source>label.notificationSavedReminderBody</source>
             <translation>A message you saved is due.</translation>
+        </message>
+        <message>
+            <source>label.notificationPostReminder</source>
+            <translation>%1 asks you to read a post</translation>
+        </message>
+        <message>
+            <source>label.notificationPostReminderBody</source>
+            <translation>Please read: %1</translation>
+        </message>
+        <message>
+            <source>label.notificationPostReminderHidden</source>
+            <translation>A post is waiting for you to press Got it.</translation>
         </message>
     </context>
     <context>
@@ -5834,6 +6214,182 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
             <source>audit.member.call_stop_stream</source>
             <translation>%1 stopped %2&apos;s stream</translation>
         </message>
+        <message>
+            <source>audit.channel.takeover</source>
+            <translation>%1 took over %2 from a reflex</translation>
+        </message>
+        <message>
+            <source>audit.detail.quiet</source>
+            <translation>It had been quiet too long</translation>
+        </message>
+        <message>
+            <source>label.auditGroupPicks</source>
+            <translation>Picked roles</translation>
+        </message>
+        <message>
+            <source>audit.pick.add</source>
+            <translation>%1 picked %2</translation>
+        </message>
+        <message>
+            <source>audit.pick.drop</source>
+            <translation>%1 dropped %2</translation>
+        </message>
+        <message>
+            <source>audit.channel.roles_page</source>
+            <translation>%1 changed the roles page in %2</translation>
+        </message>
+        <message>
+            <source>audit.type.roles</source>
+            <translation>Roles</translation>
+        </message>
+        <message>
+            <source>audit.detail.nowPickable</source>
+            <translation>Members can now pick it</translation>
+        </message>
+        <message>
+            <source>audit.detail.noLongerPickable</source>
+            <translation>Members can no longer pick it</translation>
+        </message>
+        <message>
+            <source>audit.detail.rolesPage</source>
+            <translation>%1 groups, %2 roles</translation>
+        </message>
+        <message>
+            <source>audit.detail.rolesPageAdded</source>
+            <translation>%1 added</translation>
+        </message>
+        <message>
+            <source>audit.detail.rolesPageRemoved</source>
+            <translation>%1 taken off</translation>
+        </message>
+        <message>
+            <source>audit.member.call_stage_up</source>
+            <translation>%1 brought %2 on stage</translation>
+        </message>
+        <message>
+            <source>audit.member.call_stage_down</source>
+            <translation>%1 moved %2 to the audience</translation>
+        </message>
+        <message>
+            <source>audit.member.call_lower_hand</source>
+            <translation>%1 lowered the hand of %2</translation>
+        </message>
+        <message>
+            <source>audit.message.album_edit</source>
+            <translation>%1 changed an album in %2</translation>
+        </message>
+        <message>
+            <source>audit.message.album_delete</source>
+            <translation>%1 deleted an album in %2</translation>
+        </message>
+        <message>
+            <source>audit.message.forum_lock.on</source>
+            <translation>%1 locked a post in %2</translation>
+        </message>
+        <message>
+            <source>audit.message.forum_lock.off</source>
+            <translation>%1 unlocked a post in %2</translation>
+        </message>
+        <message>
+            <source>audit.message.forum_duplicate.on</source>
+            <translation>%1 closed a post in %2 as a duplicate</translation>
+        </message>
+        <message>
+            <source>audit.message.forum_duplicate.off</source>
+            <translation>%1 reopened a duplicate in %2</translation>
+        </message>
+        <message>
+            <source>audit.message.forum_merge</source>
+            <translation>%1 merged a post in %2 into another, with %3 replies</translation>
+        </message>
+        <message>
+            <source>audit.detail.forumQaOn</source>
+            <translation>Questions and answers: on</translation>
+        </message>
+        <message>
+            <source>audit.detail.forumQaOff</source>
+            <translation>Questions and answers: off</translation>
+        </message>
+        <message>
+            <source>audit.message.page_access</source>
+            <translation>%1 changed who can see a page in %2</translation>
+        </message>
+        <message>
+            <source>audit.message.page_template</source>
+            <translation>%1 saved a page template in %2</translation>
+        </message>
+        <message>
+            <source>audit.message.page_template_delete</source>
+            <translation>%1 deleted a page template in %2</translation>
+        </message>
+        <message>
+            <source>audit.message.page_comment_resolve</source>
+            <translation>%1 resolved someone’s comment on a page in %2</translation>
+        </message>
+        <message>
+            <source>audit.message.page_comment_reopen</source>
+            <translation>%1 reopened someone’s comment on a page in %2</translation>
+        </message>
+        <message>
+            <source>audit.message.page_comment_delete</source>
+            <translation>%1 deleted someone’s comment on a page in %2</translation>
+        </message>
+        <message>
+            <source>audit.channel.list_template_apply</source>
+            <translation>%1 set up %2 from a template</translation>
+        </message>
+        <message>
+            <source>audit.channel.list_template_save</source>
+            <translation>%1 saved a list template from %2</translation>
+        </message>
+        <message>
+            <source>audit.channel.list_template_delete</source>
+            <translation>%1 deleted a list template in %2</translation>
+        </message>
+        <message>
+            <source>audit.message.post_schedule_cancel</source>
+            <translation>%1 canceled someone’s scheduled post in %2</translation>
+        </message>
+        <message>
+            <source>audit.thread.lock</source>
+            <translation>%1 locked a thread in %2</translation>
+        </message>
+        <message>
+            <source>audit.thread.unlock</source>
+            <translation>%1 unlocked a thread in %2</translation>
+        </message>
+        <message>
+            <source>audit.thread.archive</source>
+            <translation>%1 archived a thread in %2</translation>
+        </message>
+        <message>
+            <source>audit.thread.unarchive</source>
+            <translation>%1 unarchived a thread in %2</translation>
+        </message>
+        <message>
+            <source>audit.thread.to_forum</source>
+            <translation>%1 turned a thread in %2 into a forum post</translation>
+        </message>
+        <message>
+            <source>audit.detail.intoForum</source>
+            <translation>Into: #%1</translation>
+        </message>
+        <message>
+            <source>audit.thread.audience</source>
+            <translation>%1 changed who is in a private thread in %2</translation>
+        </message>
+        <message>
+            <source>audit.detail.privateThread</source>
+            <translation>In a private thread</translation>
+        </message>
+        <message>
+            <source>audit.detail.threadPeopleAdded</source>
+            <translation>Added: %1</translation>
+        </message>
+        <message>
+            <source>audit.detail.threadPeopleRemoved</source>
+            <translation>Removed: %1</translation>
+        </message>
     </context>
     <context>
         <name>OwnerWelcomePage</name>
@@ -6108,6 +6664,34 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>label.connectionEnded</source>
             <translation>The connection ended before the server answered. Try again once it is back.</translation>
+        </message>
+        <message>
+            <source>label.limitsReflexHeading</source>
+            <translation>Channels made by reflexes</translation>
+        </message>
+        <message>
+            <source>label.limitsReflexNote</source>
+            <translation>Only the owner can change these.</translation>
+        </message>
+        <message>
+            <source>label.limitReflexChannels</source>
+            <translation>Let reflexes create channels</translation>
+        </message>
+        <message>
+            <source>label.limitReflexChannelsHint</source>
+            <translation>Off by default. Turning it off stops new ones; existing channels stay.</translation>
+        </message>
+        <message>
+            <source>label.limitReflexChannelsServer</source>
+            <translation>Most reflex-made channels at once, whole server</translation>
+        </message>
+        <message>
+            <source>label.limitReflexChannelsPerReflex</source>
+            <translation>Most per reflex</translation>
+        </message>
+        <message>
+            <source>label.limitReflexChannelWait</source>
+            <translation>Seconds between two made for one member</translation>
         </message>
     </context>
     <context>
@@ -6460,7 +7044,7 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         </message>
         <message>
             <source>label.typeVoiceDescription</source>
-            <translation>A placeholder until voice arrives</translation>
+            <translation>Talk in rooms, with a chat alongside</translation>
         </message>
         <message>
             <source>label.typeStreaming</source>
@@ -6468,7 +7052,7 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         </message>
         <message>
             <source>label.typeStreamingDescription</source>
-            <translation>A placeholder until streaming arrives</translation>
+            <translation>Share a screen or camera, with a chat alongside</translation>
         </message>
         <message>
             <source>label.typeAnnouncements</source>
@@ -6534,6 +7118,26 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
             <source>label.typeSchedulingDescription</source>
             <translation>Find a time that suits everyone</translation>
         </message>
+        <message>
+            <source>label.typeRoles</source>
+            <translation>Roles</translation>
+        </message>
+        <message>
+            <source>label.typeRolesDescription</source>
+            <translation>Members pick roles for themselves</translation>
+        </message>
+        <message>
+            <source>label.privateNeedsPermission</source>
+            <translation>You need Manage Permissions to make it private.</translation>
+        </message>
+        <message>
+            <source>messageBox.createHidden.title</source>
+            <translation>You won’t see it</translation>
+        </message>
+        <message>
+            <source>messageBox.createHidden.body</source>
+            <translation>Only administrators and the roles and members you let in will see #%1, and you aren’t among them. Make it anyway?</translation>
+        </message>
     </context>
     <context>
         <name>ThreadPanel</name>
@@ -6552,6 +7156,10 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>tooltip.closeThread</source>
             <translation>Close thread</translation>
+        </message>
+        <message>
+            <source>label.privateThreadIn</source>
+            <translation>Private thread in #%1</translation>
         </message>
     </context>
     <context>
@@ -6587,6 +7195,18 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>tooltip.closeThreads</source>
             <translation>Close the threads</translation>
+        </message>
+        <message>
+            <source>label.threadsArchived</source>
+            <translation>Archived</translation>
+        </message>
+        <message>
+            <source>label.threadLockedSummary</source>
+            <translation>Locked · %1</translation>
+        </message>
+        <message>
+            <source>label.threadPrivateSummary</source>
+            <translation>Private · %1</translation>
         </message>
     </context>
     <context>
@@ -6638,6 +7258,110 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>placeholder.replyToPost</source>
             <translation>Reply to this post</translation>
+        </message>
+        <message>
+            <source>label.answersByVotes</source>
+            <translation>Sorted by votes</translation>
+        </message>
+        <message>
+            <source>label.answersNewest</source>
+            <translation>Newest first</translation>
+        </message>
+        <message>
+            <source>placeholder.postLocked</source>
+            <translation>This post is locked: no new replies.</translation>
+        </message>
+        <message>
+            <source>label.threadStateLocked</source>
+            <translation>Locked</translation>
+        </message>
+        <message>
+            <source>label.threadStateArchived</source>
+            <translation>Archived</translation>
+        </message>
+        <message>
+            <source>placeholder.threadLocked</source>
+            <translation>Locked: only moderators can reply.</translation>
+        </message>
+        <message>
+            <source>placeholder.threadArchived</source>
+            <translation>This thread is archived.</translation>
+        </message>
+        <message>
+            <source>placeholder.threadMoved</source>
+            <translation>Moved to a forum post: open it from the menu.</translation>
+        </message>
+        <message>
+            <source>menu.lockThread</source>
+            <translation>Lock thread</translation>
+        </message>
+        <message>
+            <source>menu.unlockThread</source>
+            <translation>Unlock thread</translation>
+        </message>
+        <message>
+            <source>menu.archiveThread</source>
+            <translation>Archive thread</translation>
+        </message>
+        <message>
+            <source>menu.unarchiveThread</source>
+            <translation>Unarchive thread</translation>
+        </message>
+        <message>
+            <source>menu.threadToForum</source>
+            <translation>Turn into a forum post…</translation>
+        </message>
+        <message>
+            <source>menu.openForumPost</source>
+            <translation>Open the forum post</translation>
+        </message>
+        <message>
+            <source>messageBox.threadToForum.title</source>
+            <translation>Turn into a forum post</translation>
+        </message>
+        <message>
+            <source>label.threadToForumNoForum</source>
+            <translation>There’s no forum here you can post in.</translation>
+        </message>
+        <message>
+            <source>menu.threadPeople</source>
+            <translation>People…</translation>
+        </message>
+        <message>
+            <source>menu.leaveThread</source>
+            <translation>Leave thread</translation>
+        </message>
+        <message>
+            <source>label.leaveThreadTitle</source>
+            <translation>Leave thread</translation>
+        </message>
+        <message>
+            <source>label.leaveThreadBody</source>
+            <translation>Leave “%1”? You’ll only see it again if someone adds you back.</translation>
+        </message>
+        <message>
+            <source>messageBox.threadUnreached.title</source>
+            <translation>Not in this thread</translation>
+        </message>
+        <message>
+            <source>label.threadUnreachedAdd</source>
+            <translation>%1 can’t see “%2”, so they weren’t notified. Add them under People in the thread menu.</translation>
+        </message>
+        <message>
+            <source>label.threadUnreachedAsk</source>
+            <translation>%1 can’t see “%2”, so they weren’t notified. Its starter or a moderator can add them.</translation>
+        </message>
+        <message>
+            <source>messageBox.privateThread.title</source>
+            <translation>Private thread</translation>
+        </message>
+        <message>
+            <source>label.privateThreadNotIn</source>
+            <translation>You’re not in this private thread. Its starter or a moderator can add you.</translation>
+        </message>
+        <message>
+            <source>label.unknownMember</source>
+            <translation>Unknown member</translation>
         </message>
     </context>
     <context>
@@ -7069,6 +7793,18 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
             <source>label.rulesMinorChange</source>
             <translation>Small change, no new agreement</translation>
         </message>
+        <message>
+            <source>label.panelRulesTitle</source>
+            <translation>About the rules</translation>
+        </message>
+        <message>
+            <source>tab.rulesAgreed</source>
+            <translation>Agreed</translation>
+        </message>
+        <message>
+            <source>tab.rulesChanges</source>
+            <translation>Changes</translation>
+        </message>
     </context>
     <context>
         <name>AnnouncementController</name>
@@ -7127,6 +7863,94 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>label.othersReadAndComment</source>
             <translation>Everyone else reads, reacts and comments.</translation>
+        </message>
+        <message>
+            <source>label.panelAnnouncementsTitle</source>
+            <translation>About this channel</translation>
+        </message>
+        <message>
+            <source>tab.announcementsAbout</source>
+            <translation>About</translation>
+        </message>
+        <message>
+            <source>tab.announcementsArchive</source>
+            <translation>Archive</translation>
+        </message>
+        <message>
+            <source>tab.announcementsScheduled</source>
+            <translation>Scheduled</translation>
+        </message>
+        <message>
+            <source>tab.announcementsScheduledCount</source>
+            <translation>Scheduled %1</translation>
+        </message>
+        <message>
+            <source>label.nothingScheduled</source>
+            <translation>Nothing is scheduled here.</translation>
+        </message>
+        <message>
+            <source>label.postUnreadable</source>
+            <translation>A post that can’t be read</translation>
+        </message>
+        <message>
+            <source>label.alsoIn</source>
+            <translation>also in %1</translation>
+        </message>
+        <message>
+            <source>button.editScheduled</source>
+            <translation>Edit</translation>
+        </message>
+        <message>
+            <source>button.cancelScheduled</source>
+            <translation>Cancel</translation>
+        </message>
+        <message>
+            <source>label.cancelScheduledTitle</source>
+            <translation>Cancel this post?</translation>
+        </message>
+        <message>
+            <source>label.cancelScheduledBody</source>
+            <translation>“%1” won’t go out, in this channel or any other it was set for.</translation>
+        </message>
+        <message>
+            <source>messageBox.postScheduled.title</source>
+            <translation>Post scheduled</translation>
+        </message>
+        <message>
+            <source>messageBox.postScheduled.body</source>
+            <translation>It goes out at the time you set. You’ll find it under Scheduled until then.</translation>
+        </message>
+        <message>
+            <source>messageBox.postNotPublished.title</source>
+            <translation>Post not published</translation>
+        </message>
+        <message>
+            <source>messageBox.postNotPublished.body</source>
+            <translation>A post you scheduled in %1 couldn’t go out: %2</translation>
+        </message>
+        <message>
+            <source>label.remindTitle</source>
+            <translation>Remind them?</translation>
+        </message>
+        <message>
+            <source>label.remindBody</source>
+            <translation>Everyone who hasn’t pressed Got it on “%1” gets a notification and an entry in their inbox. You can remind them again in 12 hours.</translation>
+        </message>
+        <message>
+            <source>messageBox.reminded.title</source>
+            <translation>Reminded</translation>
+        </message>
+        <message>
+            <source>messageBox.reminded.body</source>
+            <translation>%1 people were reminded.</translation>
+        </message>
+        <message>
+            <source>messageBox.remindedOne.body</source>
+            <translation>1 person was reminded.</translation>
+        </message>
+        <message>
+            <source>label.remindLater</source>
+            <translation>They were reminded recently. You can remind them again in about %1 h.</translation>
         </message>
     </context>
     <context>
@@ -7207,6 +8031,66 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
             <source>button.layoutLast</source>
             <translation>Image last</translation>
         </message>
+        <message>
+            <source>label.postPublish</source>
+            <translation>When</translation>
+        </message>
+        <message>
+            <source>button.postNow</source>
+            <translation>Now</translation>
+        </message>
+        <message>
+            <source>button.postLater</source>
+            <translation>Later</translation>
+        </message>
+        <message>
+            <source>button.schedulePost</source>
+            <translation>Schedule</translation>
+        </message>
+        <message>
+            <source>label.postZone</source>
+            <translation>Your time zone, %1 · %2 UTC</translation>
+        </message>
+        <message>
+            <source>label.postTooSoon</source>
+            <translation>Pick a time at least a minute from now.</translation>
+        </message>
+        <message>
+            <source>label.postTooLate</source>
+            <translation>Pick a time within a year.</translation>
+        </message>
+        <message>
+            <source>label.postAlsoIn</source>
+            <translation>Also post in</translation>
+        </message>
+        <message>
+            <source>label.postAlsoNote</source>
+            <translation>Only announcement channels where you can post. Each gets its own copy, so editing one doesn’t change the others.</translation>
+        </message>
+        <message>
+            <source>label.postAlsoFixed</source>
+            <translation>It goes to these channels too. Changes here apply to every copy.</translation>
+        </message>
+        <message>
+            <source>button.postAlsoAdd</source>
+            <translation>+ Channel</translation>
+        </message>
+        <message>
+            <source>tooltip.postAlsoRemove</source>
+            <translation>Don’t post here</translation>
+        </message>
+        <message>
+            <source>label.postBadTime</source>
+            <translation>Type the time as hours and minutes, like 09:30.</translation>
+        </message>
+        <message>
+            <source>label.postConfirm</source>
+            <translation>Ask readers to confirm</translation>
+        </message>
+        <message>
+            <source>label.postConfirmNote</source>
+            <translation>Adds a Got it button and shows how many have pressed it.</translation>
+        </message>
     </context>
     <context>
         <name>ForumView</name>
@@ -7285,6 +8169,26 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>label.loadingPosts</source>
             <translation>Loading posts…</translation>
+        </message>
+        <message>
+            <source>label.answered</source>
+            <translation>ANSWERED</translation>
+        </message>
+        <message>
+            <source>label.locked</source>
+            <translation>LOCKED</translation>
+        </message>
+        <message>
+            <source>label.duplicate</source>
+            <translation>DUPLICATE</translation>
+        </message>
+        <message>
+            <source>label.answerWord</source>
+            <translation>answer</translation>
+        </message>
+        <message>
+            <source>label.answersWord</source>
+            <translation>answers</translation>
         </message>
     </context>
     <context>
@@ -7388,6 +8292,70 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>button.saveForumSettings</source>
             <translation>Save</translation>
+        </message>
+        <message>
+            <source>dialog.newQuestion.title</source>
+            <translation>New question</translation>
+        </message>
+        <message>
+            <source>label.similarQuestions</source>
+            <translation>Similar questions · %1</translation>
+        </message>
+        <message>
+            <source>label.similarPosts</source>
+            <translation>Similar posts · %1</translation>
+        </message>
+        <message>
+            <source>label.similarNote</source>
+            <translation>Found by the title while you type. Nothing you type is kept until you post.</translation>
+        </message>
+        <message>
+            <source>button.postAnyway</source>
+            <translation>Post anyway</translation>
+        </message>
+        <message>
+            <source>button.openSimilar</source>
+            <translation>Open</translation>
+        </message>
+        <message>
+            <source>label.foundAnswered</source>
+            <translation>ANSWERED</translation>
+        </message>
+        <message>
+            <source>label.foundSolved</source>
+            <translation>SOLVED</translation>
+        </message>
+        <message>
+            <source>label.foundOneReply</source>
+            <translation>1 reply</translation>
+        </message>
+        <message>
+            <source>label.foundReplies</source>
+            <translation>%1 replies</translation>
+        </message>
+        <message>
+            <source>label.forumMode</source>
+            <translation>Mode</translation>
+        </message>
+        <message>
+            <source>checkbox.forumQa</source>
+            <translation>Questions and answers</translation>
+        </message>
+        <message>
+            <source>label.forumQaNote</source>
+            <translation>Replies become answers. Anyone who can write here votes them up, never their own; the accepted answer comes first.</translation>
+        </message>
+        <message>
+            <source>placeholder.findPost</source>
+            <translation>Search posts in this forum</translation>
+        </message>
+        <message>
+            <source>label.findPostLoading</source>
+            <translation>Loading…</translation>
+        </message>
+        <message>
+            <source>label.findPostNone</source>
+            <translation>No other post found.</translation>
         </message>
     </context>
     <context>
@@ -7508,6 +8476,122 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
             <source>menu.unmarkSolution</source>
             <translation>No longer the solution</translation>
         </message>
+        <message>
+            <source>button.newQuestion</source>
+            <translation>New question</translation>
+        </message>
+        <message>
+            <source>label.closedAsDuplicate</source>
+            <translation>Closed as a duplicate: replies go to the original.</translation>
+        </message>
+        <message>
+            <source>button.openOriginal</source>
+            <translation>Open the original</translation>
+        </message>
+        <message>
+            <source>label.postLockedStatus</source>
+            <translation>Locked: no new replies. Reactions and votes still count.</translation>
+        </message>
+        <message>
+            <source>label.acceptedBy</source>
+            <translation>Answer by %1 accepted</translation>
+        </message>
+        <message>
+            <source>button.unacceptAnswer</source>
+            <translation>Unaccept</translation>
+        </message>
+        <message>
+            <source>label.questionOpen</source>
+            <translation>No answer accepted yet</translation>
+        </message>
+        <message>
+            <source>label.acceptAnswerHint</source>
+            <translation>Accept an answer from its menu.</translation>
+        </message>
+        <message>
+            <source>menu.reopenDuplicate</source>
+            <translation>Reopen as its own post</translation>
+        </message>
+        <message>
+            <source>menu.lockPost</source>
+            <translation>Lock post</translation>
+        </message>
+        <message>
+            <source>menu.unlockPost</source>
+            <translation>Unlock post</translation>
+        </message>
+        <message>
+            <source>menu.closeDuplicate</source>
+            <translation>Close as duplicate…</translation>
+        </message>
+        <message>
+            <source>menu.mergePost</source>
+            <translation>Merge into another post…</translation>
+        </message>
+        <message>
+            <source>dialog.closeDuplicate.title</source>
+            <translation>Close as duplicate</translation>
+        </message>
+        <message>
+            <source>label.closeDuplicateNote</source>
+            <translation>“%1” is locked and points to the post you pick, from this forum.</translation>
+        </message>
+        <message>
+            <source>button.closeDuplicate</source>
+            <translation>Close as duplicate</translation>
+        </message>
+        <message>
+            <source>dialog.mergePost.title</source>
+            <translation>Merge into another post</translation>
+        </message>
+        <message>
+            <source>label.mergePostNote</source>
+            <translation>The replies of “%1” move into the post you pick, with their authors and times, and so do its followers. Works inside this forum only. “%1” is then deleted.</translation>
+        </message>
+        <message>
+            <source>button.mergeOneReply</source>
+            <translation>Merge 1 reply</translation>
+        </message>
+        <message>
+            <source>button.mergeReplies</source>
+            <translation>Merge %1 replies</translation>
+        </message>
+        <message>
+            <source>menu.answersByVotes</source>
+            <translation>By votes</translation>
+        </message>
+        <message>
+            <source>menu.answersNewest</source>
+            <translation>Newest first</translation>
+        </message>
+        <message>
+            <source>menu.acceptAnswer</source>
+            <translation>Accept answer</translation>
+        </message>
+        <message>
+            <source>menu.unacceptAnswer</source>
+            <translation>Unaccept answer</translation>
+        </message>
+        <message>
+            <source>label.panelForumTitle</source>
+            <translation>About this forum</translation>
+        </message>
+        <message>
+            <source>label.panelPostTitle</source>
+            <translation>About this post</translation>
+        </message>
+        <message>
+            <source>button.panelEdit</source>
+            <translation>Edit</translation>
+        </message>
+        <message>
+            <source>tab.postStatus</source>
+            <translation>Status</translation>
+        </message>
+        <message>
+            <source>tab.postPeople</source>
+            <translation>People</translation>
+        </message>
     </context>
     <context>
         <name>DocsPageView</name>
@@ -7530,6 +8614,14 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>label.docsMediaLoading</source>
             <translation>Loading…</translation>
+        </message>
+        <message>
+            <source>action.docsComment</source>
+            <translation>Comment…</translation>
+        </message>
+        <message>
+            <source>action.docsSuggest</source>
+            <translation>Suggest a change…</translation>
         </message>
     </context>
     <context>
@@ -7697,15 +8789,15 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         </message>
         <message>
             <source>label.docsOnThisPage</source>
-            <translation>ON THIS PAGE</translation>
+            <translation>On this page</translation>
         </message>
         <message>
             <source>label.docsVersions</source>
-            <translation>VERSIONS</translation>
+            <translation>Versions</translation>
         </message>
         <message>
             <source>label.docsWhoCanEdit</source>
-            <translation>WHO CAN EDIT</translation>
+            <translation>Who can edit</translation>
         </message>
         <message>
             <source>label.docsEveryoneEdits</source>
@@ -7879,6 +8971,275 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
             <source>label.docsUnreadable</source>
             <translation>(unreadable)</translation>
         </message>
+        <message>
+            <source>label.panelPageTitle</source>
+            <translation>About this page</translation>
+        </message>
+        <message>
+            <source>tab.docsOutline</source>
+            <translation>Outline</translation>
+        </message>
+        <message>
+            <source>tab.docsVersions</source>
+            <translation>Versions</translation>
+        </message>
+        <message>
+            <source>tab.docsAccess</source>
+            <translation>Access</translation>
+        </message>
+        <message>
+            <source>button.docsExport</source>
+            <translation>Export</translation>
+        </message>
+        <message>
+            <source>messageBox.docsTemplateSaved.title</source>
+            <translation>Template saved</translation>
+        </message>
+        <message>
+            <source>messageBox.docsTemplateSaved.body</source>
+            <translation>New pages here can start from it now.</translation>
+        </message>
+        <message>
+            <source>label.docsLinkedFrom</source>
+            <translation>Linked from</translation>
+        </message>
+        <message>
+            <source>tab.docsContents</source>
+            <translation>Contents</translation>
+        </message>
+        <message>
+            <source>label.docsNoHeadings</source>
+            <translation>No headings on this page.</translation>
+        </message>
+        <message>
+            <source>tab.docsBacklinks</source>
+            <translation>Backlinks</translation>
+        </message>
+        <message>
+            <source>tab.docsBacklinksCount</source>
+            <translation>Backlinks %1</translation>
+        </message>
+        <message>
+            <source>label.docsNoBacklinks</source>
+            <translation>No page links here yet.</translation>
+        </message>
+        <message>
+            <source>template.blank.title</source>
+            <translation>Blank</translation>
+        </message>
+        <message>
+            <source>template.blank.description</source>
+            <translation>An empty page</translation>
+        </message>
+        <message>
+            <source>template.meeting.title</source>
+            <translation>Meeting notes</translation>
+        </message>
+        <message>
+            <source>template.meeting.description</source>
+            <translation>Date, who came, decisions</translation>
+        </message>
+        <message>
+            <source>template.meeting.body</source>
+            <translation>**Date:**
+
+**Who came:**
+
+## Notes
+
+-
+
+## Decisions
+
+-
+
+## Next steps
+
+- </translation>
+        </message>
+        <message>
+            <source>template.decision.title</source>
+            <translation>Decision record</translation>
+        </message>
+        <message>
+            <source>template.decision.description</source>
+            <translation>Context, options, outcome</translation>
+        </message>
+        <message>
+            <source>template.decision.body</source>
+            <translation>## Context
+
+What is being decided, and why now.
+
+## Options
+
+1.
+2.
+
+## Decision
+
+## What follows
+
+- </translation>
+        </message>
+        <message>
+            <source>template.howto.title</source>
+            <translation>How-to</translation>
+        </message>
+        <message>
+            <source>template.howto.description</source>
+            <translation>Steps and a troubleshooting list</translation>
+        </message>
+        <message>
+            <source>template.howto.body</source>
+            <translation>## Before you start
+
+-
+
+## Steps
+
+1.
+2.
+3.
+
+## If something goes wrong
+
+- </translation>
+        </message>
+        <message>
+            <source>template.weekly.title</source>
+            <translation>Weekly update</translation>
+        </message>
+        <message>
+            <source>template.weekly.description</source>
+            <translation>Done, next, blocked</translation>
+        </message>
+        <message>
+            <source>template.weekly.body</source>
+            <translation>## Done
+
+-
+
+## Next
+
+-
+
+## Blocked
+
+- </translation>
+        </message>
+        <message>
+            <source>label.docsOwnTemplate</source>
+            <translation>Our own: %1</translation>
+        </message>
+        <message>
+            <source>label.docsTemplateBy</source>
+            <translation>Made by %1</translation>
+        </message>
+        <message>
+            <source>menu.docsWhoCanSee</source>
+            <translation>Who can see this…</translation>
+        </message>
+        <message>
+            <source>menu.docsSaveAsTemplate</source>
+            <translation>Save as template</translation>
+        </message>
+        <message>
+            <source>menu.docsExport</source>
+            <translation>Export…</translation>
+        </message>
+        <message>
+            <source>dialog.docsExportSave.title</source>
+            <translation>Export page</translation>
+        </message>
+        <message>
+            <source>label.docsExportPdfFilter</source>
+            <translation>PDF files (*.pdf)</translation>
+        </message>
+        <message>
+            <source>label.docsExportMarkdownFilter</source>
+            <translation>Markdown files (*.md)</translation>
+        </message>
+        <message>
+            <source>messageBox.docsExported.title</source>
+            <translation>Exported</translation>
+        </message>
+        <message>
+            <source>messageBox.docsExported.body</source>
+            <translation>Saved to %1</translation>
+        </message>
+        <message>
+            <source>tab.docsViewing</source>
+            <translation>Viewing</translation>
+        </message>
+        <message>
+            <source>tab.docsEditing</source>
+            <translation>Editing</translation>
+        </message>
+        <message>
+            <source>tab.docsSuggesting</source>
+            <translation>Suggesting</translation>
+        </message>
+        <message>
+            <source>tab.docsComments</source>
+            <translation>Comments</translation>
+        </message>
+        <message>
+            <source>tab.docsCommentsCount</source>
+            <translation>Comments %1</translation>
+        </message>
+        <message>
+            <source>messageBox.docsCommentFailed.title</source>
+            <translation>Couldn’t do that</translation>
+        </message>
+        <message>
+            <source>label.docsCommentUnreadable</source>
+            <translation>This comment can’t be read.</translation>
+        </message>
+        <message>
+            <source>button.docsShowResolved</source>
+            <translation>%1 resolved</translation>
+        </message>
+        <message>
+            <source>button.docsHideResolved</source>
+            <translation>Hide %1 resolved</translation>
+        </message>
+        <message>
+            <source>label.docsNoComments</source>
+            <translation>No comments yet.</translation>
+        </message>
+        <message>
+            <source>label.docsCommentHint</source>
+            <translation>Select text on the page and right-click it to comment. In Suggesting, selecting text offers a change.</translation>
+        </message>
+        <message>
+            <source>label.docsQuoteTooLong</source>
+            <translation>Select less text: up to %1 characters.</translation>
+        </message>
+        <message>
+            <source>label.docsCommentTooLongSealed</source>
+            <translation>This is too long to send. Shorten it a little.</translation>
+        </message>
+        <message>
+            <source>label.docsSuggestByHand</source>
+            <translation>The text this changes isn’t on the page as written any more, or formatting runs through it. Make the change in Editing, then reject the suggestion.</translation>
+        </message>
+        <message>
+            <source>label.docsDeleteCommentTitle</source>
+            <translation>Delete comment?</translation>
+        </message>
+        <message>
+            <source>label.docsDeleteCommentBody</source>
+            <translation>It’s removed for everyone, with its replies if it starts a thread.</translation>
+        </message>
+        <message>
+            <source>messageBox.docsExportedPartly.title</source>
+            <translation>Export incomplete</translation>
+        </message>
+        <message>
+            <source>messageBox.docsExportedPartly.body</source>
+            <translation>Saved to %1. %2 pages could not be read and are missing from it.</translation>
+        </message>
     </context>
     <context>
         <name>ListView</name>
@@ -7913,6 +9274,10 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>label.listChecklist</source>
             <translation>Checklist</translation>
+        </message>
+        <message>
+            <source>label.listSubtasksOf</source>
+            <translation>%1 of %2 subtasks</translation>
         </message>
     </context>
     <context>
@@ -7967,11 +9332,11 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         </message>
         <message>
             <source>label.listChecklistCount</source>
-            <translation>CHECKLIST · %1 OF %2</translation>
+            <translation>Checklist · %1 of %2</translation>
         </message>
         <message>
             <source>label.listActivity</source>
-            <translation>ACTIVITY</translation>
+            <translation>Activity</translation>
         </message>
         <message>
             <source>button.listComment</source>
@@ -7996,6 +9361,46 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>button.listCommentOne</source>
             <translation>1 comment</translation>
+        </message>
+        <message>
+            <source>tab.listItemAbout</source>
+            <translation>About</translation>
+        </message>
+        <message>
+            <source>tab.listItemDetails</source>
+            <translation>Details</translation>
+        </message>
+        <message>
+            <source>placeholder.listAddSubtask</source>
+            <translation>Add a subtask</translation>
+        </message>
+        <message>
+            <source>label.listRepeats</source>
+            <translation>Repeats</translation>
+        </message>
+        <message>
+            <source>tooltip.listRepeatNeedsDue</source>
+            <translation>Set a due date first</translation>
+        </message>
+        <message>
+            <source>label.listRepeatNote</source>
+            <translation>When it’s done, the next one appears in %1, due %2.</translation>
+        </message>
+        <message>
+            <source>label.listSubtasks</source>
+            <translation>Subtasks</translation>
+        </message>
+        <message>
+            <source>label.listSubtasksCount</source>
+            <translation>Subtasks · %1 of %2</translation>
+        </message>
+        <message>
+            <source>tooltip.listRemoveSubtask</source>
+            <translation>Remove subtask</translation>
+        </message>
+        <message>
+            <source>button.listFromMessage</source>
+            <translation>From a message in %1</translation>
         </message>
     </context>
     <context>
@@ -8160,6 +9565,118 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
             <source>label.colourOrange</source>
             <translation>Orange</translation>
         </message>
+        <message>
+            <source>label.listRepeats</source>
+            <translation>Repeats</translation>
+        </message>
+        <message>
+            <source>label.listRepeatNone</source>
+            <translation>Does not repeat</translation>
+        </message>
+        <message>
+            <source>label.listRepeatDaily</source>
+            <translation>Every day</translation>
+        </message>
+        <message>
+            <source>label.listRepeatWeekly</source>
+            <translation>Every week</translation>
+        </message>
+        <message>
+            <source>label.listRepeatFortnightly</source>
+            <translation>Every 2 weeks</translation>
+        </message>
+        <message>
+            <source>label.listRepeatMonthly</source>
+            <translation>Every month</translation>
+        </message>
+        <message>
+            <source>label.listRepeatYearly</source>
+            <translation>Every year</translation>
+        </message>
+        <message>
+            <source>label.listItemSubtasks</source>
+            <translation>Subtasks</translation>
+        </message>
+        <message>
+            <source>button.listAddSubtask</source>
+            <translation>Add a subtask</translation>
+        </message>
+        <message>
+            <source>button.listUseTemplate</source>
+            <translation>Start from a template…</translation>
+        </message>
+        <message>
+            <source>button.listSaveTemplate</source>
+            <translation>Save as template…</translation>
+        </message>
+        <message>
+            <source>tooltip.listTemplateMenu</source>
+            <translation>Right-click to delete this template</translation>
+        </message>
+        <message>
+            <source>menu.listDeleteTemplate</source>
+            <translation>Delete template</translation>
+        </message>
+        <message>
+            <source>dialog.listTemplates.title</source>
+            <translation>Start from a template</translation>
+        </message>
+        <message>
+            <source>label.listTemplatesNote</source>
+            <translation>Columns are replaced in order, so items stay in the column in the same place. Labels are replaced, and items lose theirs. Sample items are added.</translation>
+        </message>
+        <message>
+            <source>label.listTemplateBy</source>
+            <translation>by %1</translation>
+        </message>
+        <message>
+            <source>button.listApplyTemplate</source>
+            <translation>Use template</translation>
+        </message>
+        <message>
+            <source>dialog.listSaveTemplate.title</source>
+            <translation>Save as template</translation>
+        </message>
+        <message>
+            <source>label.listSaveTemplateNote</source>
+            <translation>Kept for the whole server: anyone who manages a list can start from it.</translation>
+        </message>
+        <message>
+            <source>label.listTemplateName</source>
+            <translation>Name</translation>
+        </message>
+        <message>
+            <source>checkbox.listTemplateItems</source>
+            <translation>Include the items’ titles as samples (%1)</translation>
+        </message>
+        <message>
+            <source>button.listKeepTemplate</source>
+            <translation>Save template</translation>
+        </message>
+        <message>
+            <source>label.listOneColumn</source>
+            <translation>1 column</translation>
+        </message>
+        <message>
+            <source>label.listColumnsN</source>
+            <translation>%1 columns</translation>
+        </message>
+        <message>
+            <source>label.listOneLabel</source>
+            <translation>1 label</translation>
+        </message>
+        <message>
+            <source>label.listLabelsN</source>
+            <translation>%1 labels</translation>
+        </message>
+        <message>
+            <source>label.listOneItem</source>
+            <translation>1 item</translation>
+        </message>
+        <message>
+            <source>label.listItemsN</source>
+            <translation>%1 items</translation>
+        </message>
     </context>
     <context>
         <name>ListController</name>
@@ -8197,11 +9714,11 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         </message>
         <message>
             <source>label.listColumnsHeading</source>
-            <translation>COLUMNS</translation>
+            <translation>Columns</translation>
         </message>
         <message>
             <source>label.listLabelsHeading</source>
-            <translation>LABELS</translation>
+            <translation>Labels</translation>
         </message>
         <message>
             <source>label.listNoLabels</source>
@@ -8307,6 +9824,62 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
             <source>label.listUnreadable</source>
             <translation>(unreadable)</translation>
         </message>
+        <message>
+            <source>label.panelListTitle</source>
+            <translation>About this list</translation>
+        </message>
+        <message>
+            <source>button.panelEdit</source>
+            <translation>Edit</translation>
+        </message>
+        <message>
+            <source>label.listActRepeatOff</source>
+            <translation>%1 stopped it repeating</translation>
+        </message>
+        <message>
+            <source>label.listActRepeat</source>
+            <translation>%1 set it to repeat: %2</translation>
+        </message>
+        <message>
+            <source>label.listActRepeated</source>
+            <translation>%1 finished it; the next one is due %2</translation>
+        </message>
+        <message>
+            <source>messageBox.listTemplateSaved.title</source>
+            <translation>Template saved</translation>
+        </message>
+        <message>
+            <source>messageBox.listTemplateSaved.body</source>
+            <translation>Anyone who manages a list on this server can start from it now.</translation>
+        </message>
+        <message>
+            <source>label.listTemplateLimit</source>
+            <translation>This server keeps %1 list templates. Delete one first.</translation>
+        </message>
+        <message>
+            <source>label.listApplyTitle</source>
+            <translation>Use “%1”?</translation>
+        </message>
+        <message>
+            <source>label.listApplyBody</source>
+            <translation>This list’s columns and labels are replaced. Items stay in the column in the same place; those in columns that go move to the first. Sample items are added: %1.</translation>
+        </message>
+        <message>
+            <source>label.listApplyBodyNoItems</source>
+            <translation>This list’s columns and labels are replaced. Items stay in the column in the same place; those in columns that go move to the first.</translation>
+        </message>
+        <message>
+            <source>messageBox.listAdded.title</source>
+            <translation>Added to list</translation>
+        </message>
+        <message>
+            <source>messageBox.listAdded.body</source>
+            <translation>It’s in %1 now, in the first column.</translation>
+        </message>
+        <message>
+            <source>label.listMessageTooLong</source>
+            <translation>This message is too long to add to a list.</translation>
+        </message>
     </context>
     <context>
         <name>MediaView</name>
@@ -8366,6 +9939,22 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
             <source>button.mediaCommentOne</source>
             <translation>1 comment</translation>
         </message>
+        <message>
+            <source>tab.mediaSounds</source>
+            <translation>Audio</translation>
+        </message>
+        <message>
+            <source>tab.mediaAlbums</source>
+            <translation>Albums</translation>
+        </message>
+        <message>
+            <source>tooltip.mediaPlaySound</source>
+            <translation>Play</translation>
+        </message>
+        <message>
+            <source>tooltip.mediaPauseSound</source>
+            <translation>Pause</translation>
+        </message>
     </context>
     <context>
         <name>MediaDialogs</name>
@@ -8416,6 +10005,78 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>button.mediaAddLink</source>
             <translation>Add link</translation>
+        </message>
+        <message>
+            <source>button.mediaAddCover</source>
+            <translation>Add cover</translation>
+        </message>
+        <message>
+            <source>button.mediaChangeCover</source>
+            <translation>Change cover</translation>
+        </message>
+        <message>
+            <source>dialog.mediaCover.title</source>
+            <translation>Pick a cover</translation>
+        </message>
+        <message>
+            <source>dialog.albumNew.title</source>
+            <translation>New album</translation>
+        </message>
+        <message>
+            <source>dialog.albumAdd.title</source>
+            <translation>Add to album</translation>
+        </message>
+        <message>
+            <source>label.albumName</source>
+            <translation>Name</translation>
+        </message>
+        <message>
+            <source>placeholder.albumName</source>
+            <translation>What it holds</translation>
+        </message>
+        <message>
+            <source>label.albumPickFirst</source>
+            <translation>Tracks to start with: more can be added later</translation>
+        </message>
+        <message>
+            <source>label.albumPick</source>
+            <translation>Tracks to add</translation>
+        </message>
+        <message>
+            <source>label.albumPickLoading</source>
+            <translation>Loading…</translation>
+        </message>
+        <message>
+            <source>label.albumPickNone</source>
+            <translation>No more tracks to add.</translation>
+        </message>
+        <message>
+            <source>button.albumPickMore</source>
+            <translation>Load more</translation>
+        </message>
+        <message>
+            <source>button.albumCreate</source>
+            <translation>Create album</translation>
+        </message>
+        <message>
+            <source>button.albumAddPicked</source>
+            <translation>Add</translation>
+        </message>
+        <message>
+            <source>button.albumAddCount</source>
+            <translation>Add %1</translation>
+        </message>
+        <message>
+            <source>dialog.albumCover.title</source>
+            <translation>Album cover</translation>
+        </message>
+        <message>
+            <source>label.albumPickCover</source>
+            <translation>A picture from this channel</translation>
+        </message>
+        <message>
+            <source>button.albumUseCover</source>
+            <translation>Use as cover</translation>
         </message>
     </context>
     <context>
@@ -8486,11 +10147,11 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         </message>
         <message>
             <source>dialog.mediaPick.filter</source>
-            <translation>Pictures and videos</translation>
+            <translation>Pictures, videos and sounds</translation>
         </message>
         <message>
             <source>label.mediaNotMedia</source>
-            <translation>%1 is not a picture or a video the gallery can show.</translation>
+            <translation>%1 is not a picture, a video or a sound the gallery can show.</translation>
         </message>
         <message>
             <source>messageBox.mediaBusy.title</source>
@@ -8507,6 +10168,106 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>label.mediaAddingLink</source>
             <translation>Adding the link…</translation>
+        </message>
+        <message>
+            <source>dialog.mediaPick.filterSounds</source>
+            <translation>Sounds</translation>
+        </message>
+        <message>
+            <source>action.mediaAddToAlbum</source>
+            <translation>Add to album</translation>
+        </message>
+        <message>
+            <source>action.mediaNewAlbum</source>
+            <translation>New album…</translation>
+        </message>
+        <message>
+            <source>messageBox.albumFailed.title</source>
+            <translation>Couldn&apos;t change the album</translation>
+        </message>
+        <message>
+            <source>label.albumNoPictures</source>
+            <translation>Nothing in it has a picture</translation>
+        </message>
+        <message>
+            <source>dialog.albumRename.title</source>
+            <translation>Rename album</translation>
+        </message>
+        <message>
+            <source>dialog.albumNew.title</source>
+            <translation>New album</translation>
+        </message>
+        <message>
+            <source>label.albumName</source>
+            <translation>Name</translation>
+        </message>
+        <message>
+            <source>dialog.albumDelete.title</source>
+            <translation>Delete album?</translation>
+        </message>
+        <message>
+            <source>label.albumDeleteBody</source>
+            <translation>The album goes. Its items stay in the gallery.</translation>
+        </message>
+        <message>
+            <source>action.albumOpenItem</source>
+            <translation>Open</translation>
+        </message>
+        <message>
+            <source>action.albumMakeCover</source>
+            <translation>Make cover</translation>
+        </message>
+        <message>
+            <source>action.albumMoveUp</source>
+            <translation>Move up</translation>
+        </message>
+        <message>
+            <source>action.albumMoveDown</source>
+            <translation>Move down</translation>
+        </message>
+        <message>
+            <source>action.albumRemoveItem</source>
+            <translation>Remove from album</translation>
+        </message>
+        <message>
+            <source>action.mediaSoundCover</source>
+            <translation>Change cover…</translation>
+        </message>
+        <message>
+            <source>action.mediaSoundCoverNone</source>
+            <translation>Remove cover</translation>
+        </message>
+        <message>
+            <source>action.albumCoverFromAlbum</source>
+            <translation>From this album</translation>
+        </message>
+        <message>
+            <source>action.albumCoverFromChannel</source>
+            <translation>A picture from this channel…</translation>
+        </message>
+        <message>
+            <source>action.albumCoverFromDevice</source>
+            <translation>A picture from this device…</translation>
+        </message>
+        <message>
+            <source>action.albumCoverNone</source>
+            <translation>No cover, its own colors</translation>
+        </message>
+        <message>
+            <source>label.mediaCoverBusy</source>
+            <translation>A cover is still going up. Try again once it is done.</translation>
+        </message>
+        <message>
+            <source>dialog.coverFile.title</source>
+            <translation>Pick a cover</translation>
+        </message>
+        <message>
+            <source>label.coverFileFilter</source>
+            <translation>Pictures</translation>
+        </message>
+        <message>
+            <source>label.coverNotPicture</source>
+            <translation>That file is not a picture that can be a cover.</translation>
         </message>
     </context>
     <context>
@@ -8573,6 +10334,22 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
             <source>label.calendarNothingComing</source>
             <translation>Nothing coming up.</translation>
         </message>
+        <message>
+            <source>button.calendarJoinPlace</source>
+            <translation>Join %1</translation>
+        </message>
+        <message>
+            <source>button.calendarJoinVoice</source>
+            <translation>Join voice</translation>
+        </message>
+        <message>
+            <source>button.calendarWatch</source>
+            <translation>Watch</translation>
+        </message>
+        <message>
+            <source>tooltip.calendarCantJoin</source>
+            <translation>You can’t connect to this channel.</translation>
+        </message>
     </context>
     <context>
         <name>EventPanel</name>
@@ -8582,7 +10359,7 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         </message>
         <message>
             <source>label.eventYourAnswers</source>
-            <translation>YOUR ANSWERS</translation>
+            <translation>Your answers</translation>
         </message>
         <message>
             <source>button.eventChangeAnswers</source>
@@ -8590,7 +10367,7 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         </message>
         <message>
             <source>label.eventGoingHeading</source>
-            <translation>GOING</translation>
+            <translation>Going</translation>
         </message>
         <message>
             <source>button.eventExport</source>
@@ -8627,6 +10404,50 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>label.eventNoAnswer</source>
             <translation>No answer</translation>
+        </message>
+        <message>
+            <source>tab.eventAbout</source>
+            <translation>About</translation>
+        </message>
+        <message>
+            <source>tab.eventGoing</source>
+            <translation>Going</translation>
+        </message>
+        <message>
+            <source>label.eventNobodyGoing</source>
+            <translation>No one has said they&apos;re going yet.</translation>
+        </message>
+        <message>
+            <source>label.eventMoreGoing</source>
+            <translation>and %1 more</translation>
+        </message>
+        <message>
+            <source>label.eventWhere</source>
+            <translation>Where</translation>
+        </message>
+        <message>
+            <source>button.eventJoin</source>
+            <translation>Join</translation>
+        </message>
+        <message>
+            <source>tooltip.eventCantJoin</source>
+            <translation>You can’t connect to this channel.</translation>
+        </message>
+        <message>
+            <source>label.eventDiscussion</source>
+            <translation>Discussion</translation>
+        </message>
+        <message>
+            <source>button.eventDiscuss</source>
+            <translation>Discuss this event</translation>
+        </message>
+        <message>
+            <source>label.eventOneReply</source>
+            <translation>1 reply</translation>
+        </message>
+        <message>
+            <source>label.eventReplies</source>
+            <translation>%1 replies</translation>
         </message>
     </context>
     <context>
@@ -8754,6 +10575,14 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>label.eventUntilFirst</source>
             <translation>It stops repeating before it starts.</translation>
+        </message>
+        <message>
+            <source>label.eventRoom</source>
+            <translation>Room</translation>
+        </message>
+        <message>
+            <source>label.eventLobby</source>
+            <translation>Lobby</translation>
         </message>
     </context>
     <context>
@@ -8896,7 +10725,7 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         </message>
         <message>
             <source>label.icsCancelled</source>
-            <translation>%1 cancelled</translation>
+            <translation>%1 canceled</translation>
         </message>
         <message>
             <source>label.icsChanged</source>
@@ -8986,6 +10815,26 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
             <source>action.calendarNewEvent</source>
             <translation>New event</translation>
         </message>
+        <message>
+            <source>label.calendarRoomIn</source>
+            <translation>%1 › %2</translation>
+        </message>
+        <message>
+            <source>label.calendarUntitled</source>
+            <translation>Event</translation>
+        </message>
+        <message>
+            <source>label.calendarOnNow</source>
+            <translation>is on now</translation>
+        </message>
+        <message>
+            <source>label.calendarStartsInAMinute</source>
+            <translation>starts in a minute</translation>
+        </message>
+        <message>
+            <source>label.calendarStartsIn</source>
+            <translation>starts in %1 minutes</translation>
+        </message>
     </context>
     <context>
         <name>SchedulingView</name>
@@ -9022,7 +10871,7 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <name>SchedulingPanel</name>
         <message>
             <source>label.schedulingBestHeading</source>
-            <translation>BEST TIMES</translation>
+            <translation>Best times</translation>
         </message>
         <message>
             <source>label.schedulingNoBest</source>
@@ -9030,11 +10879,11 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         </message>
         <message>
             <source>label.schedulingAnswered</source>
-            <translation>ANSWERED · %1 OF %2</translation>
+            <translation>Answered · %1 of %2</translation>
         </message>
         <message>
             <source>label.schedulingPastHeading</source>
-            <translation>EARLIER POLLS</translation>
+            <translation>Earlier polls</translation>
         </message>
         <message>
             <source>button.schedulingRemind</source>
@@ -9043,6 +10892,18 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>button.schedulingClose</source>
             <translation>Close poll</translation>
+        </message>
+        <message>
+            <source>label.panelSchedulingTitle</source>
+            <translation>About this poll</translation>
+        </message>
+        <message>
+            <source>tab.schedulingResults</source>
+            <translation>Results</translation>
+        </message>
+        <message>
+            <source>tab.schedulingEarlier</source>
+            <translation>Earlier</translation>
         </message>
     </context>
     <context>
@@ -9358,10 +11219,6 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
             <translation>was stage</translation>
         </message>
         <message>
-            <source>label.templateChipPlaceholder</source>
-            <translation>placeholder</translation>
-        </message>
-        <message>
             <source>label.templateChipWas</source>
             <translation>was %1</translation>
         </message>
@@ -9624,6 +11481,22 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>label.templateReflexesFailed</source>
             <translation>%1 reflexes couldn&apos;t come along: they name something that was left out, or the server refused them.</translation>
+        </message>
+        <message>
+            <source>label.templateChipPicks</source>
+            <translation>Roles page: %1 to pick</translation>
+        </message>
+        <message>
+            <source>label.templateRolesPagesSaved</source>
+            <translation>Roles pages set up: %1.</translation>
+        </message>
+        <message>
+            <source>label.templateRolesPagesFailed</source>
+            <translation>Couldn’t be set up; open the Roles channel and edit its page: %1.</translation>
+        </message>
+        <message>
+            <source>label.templateSetUpAfter</source>
+            <translation>Forums, Roles pages and reflexes</translation>
         </message>
     </context>
     <context>
@@ -9933,6 +11806,26 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>label.callPermissions</source>
             <translation>VOICE AND STREAMING</translation>
+        </message>
+        <message>
+            <source>label.reflexChannelTitle</source>
+            <translation>MADE BY A REFLEX</translation>
+        </message>
+        <message>
+            <source>label.reflexChannelAbout</source>
+            <translation>Its permissions are set by the reflex and can’t be edited here. Only that reflex can close it. Taking it over hands it to the administrators for good: the reflex then loses the right to delete or lock it, and its permissions can be edited like any channel’s.</translation>
+        </message>
+        <message>
+            <source>button.reflexChannelTakeOver</source>
+            <translation>Take over</translation>
+        </message>
+        <message>
+            <source>tooltip.reflexChannelTakeOver</source>
+            <translation>Hand this channel to the administrators</translation>
+        </message>
+        <message>
+            <source>label.reflexChannelReadOnly</source>
+            <translation>Take the channel over to change these.</translation>
         </message>
     </context>
     <context>
@@ -10987,11 +12880,11 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         </message>
         <message>
             <source>label.borrowed</source>
-            <translation>Its steps change roles or time members out. Whoever uses it doesn&apos;t need that permission: the reflex acts with %1&apos;s.</translation>
+            <translation>Its steps change roles, moderate, or make and close channels. Whoever uses it doesn&apos;t need that permission: the reflex acts with %1&apos;s.</translation>
         </message>
         <message>
             <source>label.borrowedEveryone</source>
-            <translation>Its steps change roles or time members out, and @everyone may use it: anyone could do that with %1&apos;s permissions. Save asks first.</translation>
+            <translation>Its steps change roles, moderate, or make and close channels, and @everyone may use it: anyone could do that with %1&apos;s permissions. Save asks first.</translation>
         </message>
         <message>
             <source>label.you</source>
@@ -11707,7 +13600,7 @@ Very doubtful.</translation>
         </message>
         <message>
             <source>label.borrowedYours</source>
-            <translation>Its steps change roles or time members out. Whoever uses it doesn&apos;t need that permission: the reflex acts with yours.</translation>
+            <translation>Its steps change roles, moderate, or make and close channels. Whoever uses it doesn&apos;t need that permission: the reflex acts with yours.</translation>
         </message>
         <message>
             <source>label.borrowedEveryoneYours</source>
@@ -13140,7 +15033,7 @@ Top 5:
         </message>
         <message>
             <source>look.progress</source>
-            <translation>Bar</translation>
+            <translation>Progress bar</translation>
         </message>
         <message>
             <source>look.noProgress</source>
@@ -13148,7 +15041,7 @@ Top 5:
         </message>
         <message>
             <source>look.outOf</source>
-            <translation>out of</translation>
+            <translation>Out of</translation>
         </message>
         <message>
             <source>look.footer</source>
@@ -13364,11 +15257,11 @@ Top 5:
         </message>
         <message>
             <source>look.threadName</source>
-            <translation>Its name</translation>
+            <translation>Name</translation>
         </message>
         <message>
             <source>look.firstMessage</source>
-            <translation>Its first message (optional)</translation>
+            <translation>First message (optional)</translation>
         </message>
         <message>
             <source>step.startPoll</source>
@@ -13376,7 +15269,7 @@ Top 5:
         </message>
         <message>
             <source>look.question</source>
-            <translation>The question</translation>
+            <translation>Question</translation>
         </message>
         <message>
             <source>placeholder.pollOption</source>
@@ -13388,7 +15281,7 @@ Top 5:
         </message>
         <message>
             <source>look.closes</source>
-            <translation>Closes</translation>
+            <translation>Closes in</translation>
         </message>
         <message>
             <source>look.never</source>
@@ -13416,7 +15309,7 @@ Top 5:
         </message>
         <message>
             <source>look.eventTitle</source>
-            <translation>Its title</translation>
+            <translation>Title</translation>
         </message>
         <message>
             <source>step.addListItem</source>
@@ -13428,7 +15321,7 @@ Top 5:
         </message>
         <message>
             <source>look.itemTitle</source>
-            <translation>Its title</translation>
+            <translation>Title</translation>
         </message>
         <message>
             <source>step.unknown</source>
@@ -13796,7 +15689,7 @@ Top 5:
         </message>
         <message>
             <source>template.ticketsLine</source>
-            <translation>/ticket opens a thread for the member and the staff.</translation>
+            <translation>/ticket makes a private channel for the member and the staff.</translation>
         </message>
         <message>
             <source>template.ticketsPersona</source>
@@ -13812,7 +15705,7 @@ Top 5:
         </message>
         <message>
             <source>template.ticketsName</source>
-            <translation>Ticket · {user.name}</translation>
+            <translation>ticket-{user.name}</translation>
         </message>
         <message>
             <source>template.ticketsFirst</source>
@@ -13820,11 +15713,11 @@ Top 5:
         </message>
         <message>
             <source>template.ticketsReply</source>
-            <translation>Your ticket is open: you&apos;ll find it among the threads.</translation>
+            <translation>Your ticket is open: {new.channel}</translation>
         </message>
         <message>
             <source>label.aboutTickets</source>
-            <translation>Choose the channel your staff reads. Anyone may use /ticket. It starts switched off.</translation>
+            <translation>Choose the category the tickets are made in and the roles that see them. Anyone may use /ticket. Needs Manage Channels. It starts switched off.</translation>
         </message>
         <message>
             <source>template.applications</source>
@@ -14056,7 +15949,7 @@ Top 5:
         </message>
         <message>
             <source>look.dropdownSays</source>
-            <translation>says</translation>
+            <translation>Says</translation>
         </message>
         <message>
             <source>look.dropdownPlaceholder</source>
@@ -14072,7 +15965,7 @@ Top 5:
         </message>
         <message>
             <source>look.dropdownRoles</source>
-            <translation>Roles in it</translation>
+            <translation>Roles it offers</translation>
         </message>
         <message>
             <source>look.dropdownNoRoles</source>
@@ -14277,6 +16170,846 @@ Top 5:
         <message>
             <source>error.invalidEvent</source>
             <translation>One of the chosen events is not valid.</translation>
+        </message>
+        <message>
+            <source>menu.stepCreateChannel</source>
+            <translation>Create a channel for someone</translation>
+        </message>
+        <message>
+            <source>menu.stepDeleteChannel</source>
+            <translation>Close a channel this reflex made</translation>
+        </message>
+        <message>
+            <source>step.createChannel</source>
+            <translation>Create a channel</translation>
+        </message>
+        <message>
+            <source>step.channelRights</source>
+            <translation>They get View, Send, Attach and what the kind needs, and nothing else. Everyone else stays out of the channel. Fixed when saved.</translation>
+        </message>
+        <message>
+            <source>step.never</source>
+            <translation>never</translation>
+        </message>
+        <message>
+            <source>step.deleteChannel</source>
+            <translation>Close</translation>
+        </message>
+        <message>
+            <source>step.after</source>
+            <translation>after</translation>
+        </message>
+        <message>
+            <source>step.rightAway</source>
+            <translation>right away</translation>
+        </message>
+        <message>
+            <source>step.onlyItsOwn</source>
+            <translation>Only a channel this reflex made. The server refuses any other, even if the reflex is edited by hand.</translation>
+        </message>
+        <message>
+            <source>step.channelHere</source>
+            <translation>This channel</translation>
+        </message>
+        <message>
+            <source>step.channelNew</source>
+            <translation>The channel made above</translation>
+        </message>
+        <message>
+            <source>step.lockChosen</source>
+            <translation>chosen channels</translation>
+        </message>
+        <message>
+            <source>step.untilLifted</source>
+            <translation>until lifted</translation>
+        </message>
+        <message>
+            <source>placeholder.chooseCategory</source>
+            <translation>Choose a category</translation>
+        </message>
+        <message>
+            <source>values.newChannel</source>
+            <translation>THE NEW CHANNEL</translation>
+        </message>
+        <message>
+            <source>value.newChannel</source>
+            <translation>New channel · link</translation>
+        </message>
+        <message>
+            <source>value.newChannelName</source>
+            <translation>New channel · name</translation>
+        </message>
+        <message>
+            <source>summary.createChannel</source>
+            <translation>create a channel</translation>
+        </message>
+        <message>
+            <source>summary.deleteChannel</source>
+            <translation>close a channel</translation>
+        </message>
+        <message>
+            <source>test.createChannel</source>
+            <translation>Would create a channel in the category %1</translation>
+        </message>
+        <message>
+            <source>test.deleteChannel</source>
+            <translation>Would close the channel</translation>
+        </message>
+        <message>
+            <source>test.deleteChannelLater</source>
+            <translation>Would close the channel in %1</translation>
+        </message>
+        <message>
+            <source>reason.channelsOff</source>
+            <translation>Channels made by reflexes are switched off: the owner turns them on under Limits</translation>
+        </message>
+        <message>
+            <source>reason.alreadyOpen</source>
+            <translation>The member already has one open</translation>
+        </message>
+        <message>
+            <source>reason.tooFast</source>
+            <translation>The member asked again too soon</translation>
+        </message>
+        <message>
+            <source>reason.channelLimit</source>
+            <translation>The limit of channels reflexes may make is reached</translation>
+        </message>
+        <message>
+            <source>reason.noChain</source>
+            <translation>Used in a channel a reflex made: it makes no more</translation>
+        </message>
+        <message>
+            <source>reason.notMine</source>
+            <translation>That channel was not made by this reflex</translation>
+        </message>
+        <message>
+            <source>reason.createFailed</source>
+            <translation>The channel could not be made</translation>
+        </message>
+        <message>
+            <source>reason.roleNotFound</source>
+            <translation>A role of the step is gone</translation>
+        </message>
+        <message>
+            <source>error.invalidChannel</source>
+            <translation>A step names a channel, or a place, that does not fit here</translation>
+        </message>
+        <message>
+            <source>template.ticketsClose</source>
+            <translation>Close ticket</translation>
+        </message>
+        <message>
+            <source>template.ticketsClosed</source>
+            <translation>Ticket closed. This channel is deleted in 3 days.</translation>
+        </message>
+        <message>
+            <source>step.fieldName</source>
+            <translation>Name</translation>
+        </message>
+        <message>
+            <source>step.fieldCategory</source>
+            <translation>Category</translation>
+        </message>
+        <message>
+            <source>step.fieldKind</source>
+            <translation>Kind</translation>
+        </message>
+        <message>
+            <source>step.fieldFor</source>
+            <translation>Made for</translation>
+        </message>
+        <message>
+            <source>step.fieldAlso</source>
+            <translation>Also lets in</translation>
+        </message>
+        <message>
+            <source>step.fieldOpen</source>
+            <translation>Open at most, per member</translation>
+        </message>
+        <message>
+            <source>step.fieldQuiet</source>
+            <translation>Closes by itself after this many days without messages</translation>
+        </message>
+        <message>
+            <source>test.postIntoNew</source>
+            <translation>Would post in the channel made above</translation>
+        </message>
+        <message>
+            <source>label.requiredBox</source>
+            <translation>Required</translation>
+        </message>
+        <message>
+            <source>title.post</source>
+            <translation>Post a message</translation>
+        </message>
+        <message>
+            <source>title.reply</source>
+            <translation>Reply</translation>
+        </message>
+        <message>
+            <source>title.if</source>
+            <translation>If</translation>
+        </message>
+        <message>
+            <source>title.wait</source>
+            <translation>Wait</translation>
+        </message>
+        <message>
+            <source>title.changeValue</source>
+            <translation>Change a saved value</translation>
+        </message>
+        <message>
+            <source>title.addLine</source>
+            <translation>Add a line to a saved value</translation>
+        </message>
+        <message>
+            <source>title.timeout</source>
+            <translation>Time someone out</translation>
+        </message>
+        <message>
+            <source>title.give</source>
+            <translation>Give a role</translation>
+        </message>
+        <message>
+            <source>title.take</source>
+            <translation>Take a role</translation>
+        </message>
+        <message>
+            <source>title.mark</source>
+            <translation>Mark the post as decided</translation>
+        </message>
+        <message>
+            <source>title.askForm</source>
+            <translation>Ask with a form</translation>
+        </message>
+        <message>
+            <source>title.slowMode</source>
+            <translation>Slow mode</translation>
+        </message>
+        <message>
+            <source>title.lock</source>
+            <translation>Lock or unlock a channel</translation>
+        </message>
+        <message>
+            <source>title.pauseInvites</source>
+            <translation>Pause invites</translation>
+        </message>
+        <message>
+            <source>title.deleteMessage</source>
+            <translation>Delete the message</translation>
+        </message>
+        <message>
+            <source>title.deleteRecent</source>
+            <translation>Delete recent messages</translation>
+        </message>
+        <message>
+            <source>title.createThread</source>
+            <translation>Start a thread</translation>
+        </message>
+        <message>
+            <source>title.createPoll</source>
+            <translation>Start a poll</translation>
+        </message>
+        <message>
+            <source>title.createEvent</source>
+            <translation>Add an event</translation>
+        </message>
+        <message>
+            <source>title.createListItem</source>
+            <translation>Add a list item</translation>
+        </message>
+        <message>
+            <source>title.createForumPost</source>
+            <translation>Post in a forum</translation>
+        </message>
+        <message>
+            <source>title.createChannel</source>
+            <translation>Create a channel</translation>
+        </message>
+        <message>
+            <source>title.deleteChannel</source>
+            <translation>Close a channel</translation>
+        </message>
+        <message>
+            <source>field.in</source>
+            <translation>In</translation>
+        </message>
+        <message>
+            <source>field.to</source>
+            <translation>To</translation>
+        </message>
+        <message>
+            <source>field.from</source>
+            <translation>From</translation>
+        </message>
+        <message>
+            <source>field.role</source>
+            <translation>Role</translation>
+        </message>
+        <message>
+            <source>field.for</source>
+            <translation>For</translation>
+        </message>
+        <message>
+            <source>field.wait</source>
+            <translation>Wait</translation>
+        </message>
+        <message>
+            <source>field.value</source>
+            <translation>Saved value</translation>
+        </message>
+        <message>
+            <source>field.whose</source>
+            <translation>Of</translation>
+        </message>
+        <message>
+            <source>field.do</source>
+            <translation>Do</translation>
+        </message>
+        <message>
+            <source>field.amount</source>
+            <translation>Amount</translation>
+        </message>
+        <message>
+            <source>field.line</source>
+            <translation>Line</translation>
+        </message>
+        <message>
+            <source>field.who</source>
+            <translation>Who</translation>
+        </message>
+        <message>
+            <source>field.message</source>
+            <translation>Message</translation>
+        </message>
+        <message>
+            <source>field.words</source>
+            <translation>Words</translation>
+        </message>
+        <message>
+            <source>field.pings</source>
+            <translation>Pings</translation>
+        </message>
+        <message>
+            <source>field.is</source>
+            <translation>Is</translation>
+        </message>
+        <message>
+            <source>field.age</source>
+            <translation>Age</translation>
+        </message>
+        <message>
+            <source>field.comparedWith</source>
+            <translation>Compared with</translation>
+        </message>
+        <message>
+            <source>field.inOneOf</source>
+            <translation>In one of</translation>
+        </message>
+        <message>
+            <source>field.note</source>
+            <translation>Note</translation>
+        </message>
+        <message>
+            <source>field.formTitle</source>
+            <translation>Form title</translation>
+        </message>
+        <message>
+            <source>field.questions</source>
+            <translation>Questions</translation>
+        </message>
+        <message>
+            <source>field.slowMode</source>
+            <translation>Slow mode</translation>
+        </message>
+        <message>
+            <source>field.action</source>
+            <translation>Action</translation>
+        </message>
+        <message>
+            <source>field.where</source>
+            <translation>Where</translation>
+        </message>
+        <message>
+            <source>field.channels</source>
+            <translation>Channels</translation>
+        </message>
+        <message>
+            <source>field.channel</source>
+            <translation>Channel</translation>
+        </message>
+        <message>
+            <source>field.stillOpenTo</source>
+            <translation>Still open to</translation>
+        </message>
+        <message>
+            <source>field.invites</source>
+            <translation>Invites</translation>
+        </message>
+        <message>
+            <source>field.last</source>
+            <translation>Delete the last</translation>
+        </message>
+        <message>
+            <source>field.byWhom</source>
+            <translation>Messages by</translation>
+        </message>
+        <message>
+            <source>field.option</source>
+            <translation>Option %1</translation>
+        </message>
+        <message>
+            <source>field.starts</source>
+            <translation>Starts</translation>
+        </message>
+        <message>
+            <source>field.lasting</source>
+            <translation>Lasting</translation>
+        </message>
+        <message>
+            <source>field.after</source>
+            <translation>After</translation>
+        </message>
+        <message>
+            <source>label.noChannels</source>
+            <translation>No channels yet</translation>
+        </message>
+        <message>
+            <source>look.buttonLabel</source>
+            <translation>Label</translation>
+        </message>
+        <message>
+            <source>look.buttonStyle</source>
+            <translation>Look</translation>
+        </message>
+        <message>
+            <source>look.dropdownPicks</source>
+            <translation>Picks</translation>
+        </message>
+        <message>
+            <source>option.title</source>
+            <translation>Option</translation>
+        </message>
+        <message>
+            <source>option.name</source>
+            <translation>Name</translation>
+        </message>
+        <message>
+            <source>option.type</source>
+            <translation>Type</translation>
+        </message>
+        <message>
+            <source>rule.fieldLongest</source>
+            <translation>Longest, in characters</translation>
+        </message>
+        <message>
+            <source>rule.fieldLeast</source>
+            <translation>Smallest</translation>
+        </message>
+        <message>
+            <source>rule.fieldMost</source>
+            <translation>Largest</translation>
+        </message>
+        <message>
+            <source>rule.fieldChoices</source>
+            <translation>Choices, separated by commas</translation>
+        </message>
+        <message>
+            <source>field.startsWhen</source>
+            <translation>Starts when</translation>
+        </message>
+        <message>
+            <source>field.cooldown</source>
+            <translation>Cooldown</translation>
+        </message>
+        <message>
+            <source>field.cooldownLength</source>
+            <translation>Length</translation>
+        </message>
+        <message>
+            <source>field.every</source>
+            <translation>Every</translation>
+        </message>
+        <message>
+            <source>field.date</source>
+            <translation>Date</translation>
+        </message>
+        <message>
+            <source>field.dayOfMonth</source>
+            <translation>Day of the month</translation>
+        </message>
+        <message>
+            <source>field.days</source>
+            <translation>Days</translation>
+        </message>
+        <message>
+            <source>field.matches</source>
+            <translation>Matches</translation>
+        </message>
+        <message>
+            <source>condition.title</source>
+            <translation>Condition</translation>
+        </message>
+        <message>
+            <source>protect.fieldWithin</source>
+            <translation>Within, in seconds</translation>
+        </message>
+        <message>
+            <source>protect.fieldScope</source>
+            <translation>Counted</translation>
+        </message>
+        <message>
+            <source>protect.fieldAge</source>
+            <translation>Link from an account younger than</translation>
+        </message>
+        <message>
+            <source>protect.fieldMessages</source>
+            <translation>Messages</translation>
+        </message>
+        <message>
+            <source>protect.fieldMentions</source>
+            <translation>More than, mentions in one message</translation>
+        </message>
+        <message>
+            <source>protect.fieldJoins</source>
+            <translation>Joins</translation>
+        </message>
+        <message>
+            <source>trigger.rolePicked</source>
+            <translation>A member picks</translation>
+        </message>
+        <message>
+            <source>trigger.roleDropped</source>
+            <translation>A member drops</translation>
+        </message>
+        <message>
+            <source>field.inRolesChannels</source>
+            <translation>In Roles channels</translation>
+        </message>
+        <message>
+            <source>label.noRolesChannels</source>
+            <translation>No Roles channels yet</translation>
+        </message>
+        <message>
+            <source>label.everyRolesChannel</source>
+            <translation>Every Roles channel</translation>
+        </message>
+        <message>
+            <source>label.anyRole</source>
+            <translation>Any role</translation>
+        </message>
+        <message>
+            <source>summary.whenPicked</source>
+            <translation>When someone picks %1</translation>
+        </message>
+        <message>
+            <source>summary.whenDropped</source>
+            <translation>When someone drops %1</translation>
+        </message>
+        <message>
+            <source>test.picked</source>
+            <translation>%1 picks %2</translation>
+        </message>
+        <message>
+            <source>test.dropped</source>
+            <translation>%1 drops %2</translation>
+        </message>
+        <message>
+            <source>values.role</source>
+            <translation>THE ROLE</translation>
+        </message>
+        <message>
+            <source>value.roleName</source>
+            <translation>Role · name</translation>
+        </message>
+        <message>
+            <source>who.role_picked</source>
+            <translation>%1 picked a role</translation>
+        </message>
+        <message>
+            <source>who.role_dropped</source>
+            <translation>%1 dropped a role</translation>
+        </message>
+        <message>
+            <source>trigger.itemAdded</source>
+            <translation>A list item is added</translation>
+        </message>
+        <message>
+            <source>trigger.itemMoved</source>
+            <translation>A list item moves to a column</translation>
+        </message>
+        <message>
+            <source>trigger.itemDone</source>
+            <translation>A list item is done</translation>
+        </message>
+        <message>
+            <source>label.noLists</source>
+            <translation>There are no lists yet</translation>
+        </message>
+        <message>
+            <source>label.everyList</source>
+            <translation>Every list</translation>
+        </message>
+        <message>
+            <source>field.inLists</source>
+            <translation>In lists</translation>
+        </message>
+        <message>
+            <source>label.anyColumn</source>
+            <translation>Any column</translation>
+        </message>
+        <message>
+            <source>field.intoColumn</source>
+            <translation>Into column</translation>
+        </message>
+        <message>
+            <source>summary.whenItemAdded</source>
+            <translation>When an item is added to %1</translation>
+        </message>
+        <message>
+            <source>summary.whenItemMoved</source>
+            <translation>When an item moves in %1</translation>
+        </message>
+        <message>
+            <source>summary.whenItemDone</source>
+            <translation>When an item is done in %1</translation>
+        </message>
+        <message>
+            <source>label.anyList</source>
+            <translation>any list</translation>
+        </message>
+        <message>
+            <source>summary.moveListItem</source>
+            <translation>move the item</translation>
+        </message>
+        <message>
+            <source>values.item</source>
+            <translation>THE LIST ITEM</translation>
+        </message>
+        <message>
+            <source>value.itemTitle</source>
+            <translation>Its title</translation>
+        </message>
+        <message>
+            <source>value.itemColumn</source>
+            <translation>Its column</translation>
+        </message>
+        <message>
+            <source>value.itemList</source>
+            <translation>Its list</translation>
+        </message>
+        <message>
+            <source>example.itemTitle</source>
+            <translation>Weekly backup check</translation>
+        </message>
+        <message>
+            <source>example.itemColumn</source>
+            <translation>Done</translation>
+        </message>
+        <message>
+            <source>example.itemList</source>
+            <translation>roadmap</translation>
+        </message>
+        <message>
+            <source>test.itemAdded</source>
+            <translation>%1 added a list item</translation>
+        </message>
+        <message>
+            <source>test.itemMoved</source>
+            <translation>%1 moved a list item</translation>
+        </message>
+        <message>
+            <source>test.itemDone</source>
+            <translation>%1 finished a list item</translation>
+        </message>
+        <message>
+            <source>test.moveListItem</source>
+            <translation>Would move the item in %1</translation>
+        </message>
+        <message>
+            <source>menu.stepMoveListItem</source>
+            <translation>Move the list item</translation>
+        </message>
+        <message>
+            <source>title.moveListItem</source>
+            <translation>Move the list item</translation>
+        </message>
+        <message>
+            <source>placeholder.chooseColumn</source>
+            <translation>Choose a column</translation>
+        </message>
+        <message>
+            <source>field.toColumn</source>
+            <translation>To column</translation>
+        </message>
+        <message>
+            <source>tooltip.pickOneList</source>
+            <translation>Pick exactly one list under When first</translation>
+        </message>
+        <message>
+            <source>who.list_item_added</source>
+            <translation>%1 added a list item</translation>
+        </message>
+        <message>
+            <source>who.list_item_moved</source>
+            <translation>%1 moved a list item</translation>
+        </message>
+        <message>
+            <source>who.list_item_done</source>
+            <translation>%1 finished a list item</translation>
+        </message>
+        <message>
+            <source>error.columnNotFound</source>
+            <translation>That list doesn’t have the column chosen any more. Choose another.</translation>
+        </message>
+        <message>
+            <source>reason.columnGone</source>
+            <translation>The column it moves items to is gone from %1</translation>
+        </message>
+        <message>
+            <source>trigger.postPublished</source>
+            <translation>A scheduled post goes out</translation>
+        </message>
+        <message>
+            <source>label.noAnnouncements</source>
+            <translation>There are no announcement channels yet</translation>
+        </message>
+        <message>
+            <source>label.everyAnnouncements</source>
+            <translation>Every announcement channel</translation>
+        </message>
+        <message>
+            <source>field.inAnnouncements</source>
+            <translation>In</translation>
+        </message>
+        <message>
+            <source>summary.whenPostPublished</source>
+            <translation>When a scheduled post goes out in %1</translation>
+        </message>
+        <message>
+            <source>label.anyAnnouncements</source>
+            <translation>any announcement channel</translation>
+        </message>
+        <message>
+            <source>values.post</source>
+            <translation>THE POST</translation>
+        </message>
+        <message>
+            <source>value.postTitle</source>
+            <translation>Its title</translation>
+        </message>
+        <message>
+            <source>value.postChannel</source>
+            <translation>Its channel</translation>
+        </message>
+        <message>
+            <source>example.postTitle</source>
+            <translation>Maintenance window on Saturday</translation>
+        </message>
+        <message>
+            <source>example.postChannel</source>
+            <translation>announcements</translation>
+        </message>
+        <message>
+            <source>test.postPublished</source>
+            <translation>%1’s scheduled post went out</translation>
+        </message>
+        <message>
+            <source>who.post_published</source>
+            <translation>%1’s scheduled post went out</translation>
+        </message>
+        <message>
+            <source>menu.stepLockThread</source>
+            <translation>Lock the thread</translation>
+        </message>
+        <message>
+            <source>menu.stepArchiveThread</source>
+            <translation>Archive the thread</translation>
+        </message>
+        <message>
+            <source>title.lockThread</source>
+            <translation>Lock the thread</translation>
+        </message>
+        <message>
+            <source>title.archiveThread</source>
+            <translation>Archive the thread</translation>
+        </message>
+        <message>
+            <source>step.lockThread</source>
+            <translation>Lock it</translation>
+        </message>
+        <message>
+            <source>step.unlockThread</source>
+            <translation>Unlock it</translation>
+        </message>
+        <message>
+            <source>step.archiveThread</source>
+            <translation>Archive it</translation>
+        </message>
+        <message>
+            <source>step.unarchiveThread</source>
+            <translation>Unarchive it</translation>
+        </message>
+        <message>
+            <source>step.threadItHappenedIn</source>
+            <translation>The thread it happened in. Outside a thread, this step stops the run.</translation>
+        </message>
+        <message>
+            <source>summary.lockThread</source>
+            <translation>lock the thread</translation>
+        </message>
+        <message>
+            <source>summary.unlockThread</source>
+            <translation>unlock the thread</translation>
+        </message>
+        <message>
+            <source>summary.archiveThread</source>
+            <translation>archive the thread</translation>
+        </message>
+        <message>
+            <source>summary.unarchiveThread</source>
+            <translation>unarchive the thread</translation>
+        </message>
+        <message>
+            <source>test.lockThread</source>
+            <translation>Would lock the thread</translation>
+        </message>
+        <message>
+            <source>test.unlockThread</source>
+            <translation>Would unlock the thread</translation>
+        </message>
+        <message>
+            <source>test.archiveThread</source>
+            <translation>Would archive the thread</translation>
+        </message>
+        <message>
+            <source>test.unarchiveThread</source>
+            <translation>Would unarchive the thread</translation>
+        </message>
+        <message>
+            <source>reason.notAThread</source>
+            <translation>It didn’t happen in a thread.</translation>
+        </message>
+        <message>
+            <source>look.privateThread</source>
+            <translation>Private thread</translation>
+        </message>
+        <message>
+            <source>field.threadRoles</source>
+            <translation>Roles in it</translation>
+        </message>
+        <message>
+            <source>label.noThreadRoles</source>
+            <translation>No roles</translation>
+        </message>
+        <message>
+            <source>look.threadWithMember</source>
+            <translation>Put the member in it</translation>
+        </message>
+        <message>
+            <source>summary.createPrivateThread</source>
+            <translation>start a private thread</translation>
         </message>
     </context>
     <context>
@@ -15147,6 +17880,10 @@ Reached at %2</translation>
             <source>tab.savedCount</source>
             <translation>Saved · %1</translation>
         </message>
+        <message>
+            <source>label.kindReminder</source>
+            <translation>Please read</translation>
+        </message>
     </context>
     <context>
         <name>InboxController</name>
@@ -15169,6 +17906,10 @@ Reached at %2</translation>
         <message>
             <source>label.inThread</source>
             <translation>#%1 › %2</translation>
+        </message>
+        <message>
+            <source>label.pleaseRead</source>
+            <translation>Please read: %1</translation>
         </message>
     </context>
     <context>
@@ -15856,6 +18597,66 @@ Reached at %2</translation>
             <source>label.voiceClickHint</source>
             <translation>click a room to join or move into it</translation>
         </message>
+        <message>
+            <source>label.stageHeading</source>
+            <translation>ON STAGE · %1 OF %2</translation>
+        </message>
+        <message>
+            <source>label.stageHeard</source>
+            <translation>Speakers can be heard by everyone in the room</translation>
+        </message>
+        <message>
+            <source>label.stageHands</source>
+            <translation>HANDS UP · %1</translation>
+        </message>
+        <message>
+            <source>label.stageAudience</source>
+            <translation>AUDIENCE · %1</translation>
+        </message>
+        <message>
+            <source>label.stageMore</source>
+            <translation>+ %1 more</translation>
+        </message>
+        <message>
+            <source>label.stageJustNow</source>
+            <translation>just now</translation>
+        </message>
+        <message>
+            <source>label.stageMinutes</source>
+            <translation>%1 min</translation>
+        </message>
+        <message>
+            <source>label.stageListening</source>
+            <translation>You are listening</translation>
+        </message>
+        <message>
+            <source>label.stageListeningNote</source>
+            <translation>Your microphone is off until a moderator brings you on stage.</translation>
+        </message>
+        <message>
+            <source>label.stageInLine</source>
+            <translation>You are number %1 in line.</translation>
+        </message>
+        <message>
+            <source>label.stageOnStage</source>
+            <translation>You are on stage</translation>
+        </message>
+        <message>
+            <source>label.stageOnStageNote</source>
+            <translation>Everyone in the room can hear you.</translation>
+        </message>
+        <message>
+            <source>button.stageRaiseHand</source>
+            <translation>Raise hand</translation>
+        </message>
+        <message>
+            <source>button.stageLowerHand</source>
+            <translation>Lower hand</translation>
+        </message>
+        <message>
+            <source>button.stageLeave</source>
+            <translation>Leave stage</translation>
+        </message>
     </context>
     <context>
         <name>VoiceConnectedPanel</name>
@@ -15992,6 +18793,38 @@ Reached at %2</translation>
         <message>
             <source>action.voiceMoveTo</source>
             <translation>Move to</translation>
+        </message>
+        <message>
+            <source>label.stageMenu</source>
+            <translation>Stage</translation>
+        </message>
+        <message>
+            <source>action.stageRaiseHand</source>
+            <translation>Raise hand</translation>
+        </message>
+        <message>
+            <source>action.stageLowerHand</source>
+            <translation>Lower hand</translation>
+        </message>
+        <message>
+            <source>action.stageLeave</source>
+            <translation>Leave the stage</translation>
+        </message>
+        <message>
+            <source>action.stageTake</source>
+            <translation>Take the stage</translation>
+        </message>
+        <message>
+            <source>action.stageUp</source>
+            <translation>Bring on stage</translation>
+        </message>
+        <message>
+            <source>action.stageDown</source>
+            <translation>Move to audience</translation>
+        </message>
+        <message>
+            <source>action.stageLowerTheirHand</source>
+            <translation>Lower hand</translation>
         </message>
     </context>
     <context>
@@ -16251,6 +19084,54 @@ Reached at %2</translation>
             <source>button.voiceRoomSave</source>
             <translation>Save</translation>
         </message>
+        <message>
+            <source>label.voiceRoomMode</source>
+            <translation>Mode</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomOpen</source>
+            <translation>Open room</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomStage</source>
+            <translation>Stage</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomStageNote</source>
+            <translation>A stage has speakers and an audience. The audience can listen and raise a hand, but cannot be heard until brought up.</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomSpeakerRoles</source>
+            <translation>Speaker roles</translation>
+        </message>
+        <message>
+            <source>tooltip.voiceRoomAddSpeakerRole</source>
+            <translation>Add a speaker role</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomSpeakerRolesNote</source>
+            <translation>Anyone with one of these roles goes straight on stage when they join. They still need Speak.</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomMaxSpeakers</source>
+            <translation>Most speakers</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomAudience</source>
+            <translation>Audience limit</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomHands</source>
+            <translation>Audience can raise a hand</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomHandsNote</source>
+            <translation>Off: only moderators bring people up.</translation>
+        </message>
+        <message>
+            <source>tooltip.voiceRoomOwnerSpeaks</source>
+            <translation>The owner is always a speaker on a stage. This can&apos;t be changed.</translation>
+        </message>
     </context>
     <context>
         <name>VoiceChannelEditor</name>
@@ -16489,6 +19370,14 @@ Reached at %2</translation>
             <source>label.streamCaptionSize</source>
             <translation>%1 × %2 · %3</translation>
         </message>
+        <message>
+            <source>tooltip.streamPopOutNone</source>
+            <translation>Pop out: only other people&apos;s streams</translation>
+        </message>
+        <message>
+            <source>tooltip.streamFullScreenNone</source>
+            <translation>Full screen: only other people&apos;s streams</translation>
+        </message>
     </context>
     <context>
         <name>StreamViewController</name>
@@ -16643,6 +19532,14 @@ Reached at %2</translation>
         <message>
             <source>label.streamNameTitle</source>
             <translation>%1 · %2</translation>
+        </message>
+        <message>
+            <source>action.streamWatchTogether</source>
+            <translation>Watch together…</translation>
+        </message>
+        <message>
+            <source>label.streamNothingToOpen</source>
+            <translation>Only other people&apos;s streams can be popped out or shown full screen. Yours isn&apos;t sent back to you, only previewed.</translation>
         </message>
     </context>
     <context>
@@ -17016,6 +19913,1071 @@ Reached at %2</translation>
         <message>
             <source>label.icsColour</source>
             <translation>Color for all of them</translation>
+        </message>
+    </context>
+    <context>
+        <name>synapsys::controller::ReflexController</name>
+        <message>
+            <source>notice.channelsOff</source>
+            <translation>Channels can’t be made this way right now.</translation>
+        </message>
+        <message>
+            <source>notice.alreadyOpen</source>
+            <translation>You already have one open.</translation>
+        </message>
+        <message>
+            <source>notice.alreadyOpenAt</source>
+            <translation>You already have one open: %1</translation>
+        </message>
+        <message>
+            <source>notice.tooFast</source>
+            <translation>Please wait a moment before opening another.</translation>
+        </message>
+        <message>
+            <source>notice.channelLimit</source>
+            <translation>There are too many open right now. Try again later.</translation>
+        </message>
+        <message>
+            <source>notice.noChain</source>
+            <translation>That can’t be done from here.</translation>
+        </message>
+    </context>
+    <context>
+        <name>RolesView</name>
+        <message>
+            <source>label.rolesTitle</source>
+            <translation>Pick your roles</translation>
+        </message>
+        <message>
+            <source>label.rolesAgreeFirst</source>
+            <translation>Agree to the server&apos;s rules to pick roles here.</translation>
+        </message>
+        <message>
+            <source>label.rolesTimedOut</source>
+            <translation>You can&apos;t change your roles while you&apos;re timed out.</translation>
+        </message>
+        <message>
+            <source>label.rolesLoading</source>
+            <translation>Loading…</translation>
+        </message>
+        <message>
+            <source>label.rolesEmpty</source>
+            <translation>Nothing to pick here yet.</translation>
+        </message>
+        <message>
+            <source>label.rolesEmptyEditor</source>
+            <translation>No groups yet. Add some with Edit channel.</translation>
+        </message>
+        <message>
+            <source>label.rolesModeOne</source>
+            <translation>PICK ONE</translation>
+        </message>
+        <message>
+            <source>label.rolesModeMany</source>
+            <translation>PICK MANY</translation>
+        </message>
+        <message>
+            <source>label.rolesModeUpTo</source>
+            <translation>PICK UP TO %1</translation>
+        </message>
+        <message>
+            <source>label.rolesChosen</source>
+            <translation>%1 chosen</translation>
+        </message>
+        <message>
+            <source>label.rolesChosenOf</source>
+            <translation>%1 of %2 chosen</translation>
+        </message>
+        <message>
+            <source>label.rolesTileOneMember</source>
+            <translation>1 member</translation>
+        </message>
+        <message>
+            <source>label.rolesTileMembers</source>
+            <translation>%1 members</translation>
+        </message>
+        <message>
+            <source>label.rolesTileLocked</source>
+            <translation>Can&apos;t be picked now</translation>
+        </message>
+    </context>
+    <context>
+        <name>RolesEditorDialog</name>
+        <message>
+            <source>dialog.rolesEditor.title</source>
+            <translation>Edit roles channel</translation>
+        </message>
+        <message>
+            <source>label.rolesEditorSub</source>
+            <translation>Groups of roles members can pick for themselves. Needs Manage Channels and Manage Roles.</translation>
+        </message>
+        <message>
+            <source>label.description</source>
+            <translation>Description</translation>
+        </message>
+        <message>
+            <source>placeholder.description</source>
+            <translation>What members read above the groups</translation>
+        </message>
+        <message>
+            <source>label.groupsCount</source>
+            <translation>Groups · %1 of %2</translation>
+        </message>
+        <message>
+            <source>button.addGroup</source>
+            <translation>Add a group</translation>
+        </message>
+        <message>
+            <source>label.onlyPickable</source>
+            <translation>The Add a role list only shows roles flagged self-assignable.</translation>
+        </message>
+        <message>
+            <source>button.save</source>
+            <translation>Save</translation>
+        </message>
+        <message>
+            <source>tooltip.dragGroup</source>
+            <translation>Drag to reorder</translation>
+        </message>
+        <message>
+            <source>tooltip.removeGroup</source>
+            <translation>Remove group</translation>
+        </message>
+        <message>
+            <source>placeholder.groupName</source>
+            <translation>Group name</translation>
+        </message>
+        <message>
+            <source>label.upToHowMany</source>
+            <translation>Up to how many</translation>
+        </message>
+        <message>
+            <source>label.modeOne</source>
+            <translation>Pick one</translation>
+        </message>
+        <message>
+            <source>label.modeMany</source>
+            <translation>Pick many</translation>
+        </message>
+        <message>
+            <source>label.modeUpTo</source>
+            <translation>Up to</translation>
+        </message>
+        <message>
+            <source>button.addRole</source>
+            <translation>+ Add a role</translation>
+        </message>
+        <message>
+            <source>label.roleGone</source>
+            <translation>Deleted role</translation>
+        </message>
+        <message>
+            <source>tooltip.removeFromGroup</source>
+            <translation>Remove from the group</translation>
+        </message>
+        <message>
+            <source>tooltip.addLine</source>
+            <translation>Click to add a line under its name</translation>
+        </message>
+        <message>
+            <source>label.noRolesToAdd</source>
+            <translation>No more roles members can pick</translation>
+        </message>
+        <message>
+            <source>label.aboutLine</source>
+            <translation>Line under its name</translation>
+        </message>
+        <message>
+            <source>placeholder.aboutLine</source>
+            <translation>Shown on its tile</translation>
+        </message>
+        <message>
+            <source>label.pageTitle</source>
+            <translation>Title</translation>
+        </message>
+    </context>
+    <context>
+        <name>RolesChannelController</name>
+        <message>
+            <source>button.editChannel</source>
+            <translation>Edit channel</translation>
+        </message>
+        <message>
+            <source>messageBox.rolesFailed.title</source>
+            <translation>Couldn&apos;t save the page</translation>
+        </message>
+        <message>
+            <source>messageBox.pickFailed.title</source>
+            <translation>Couldn&apos;t change your roles</translation>
+        </message>
+    </context>
+    <context>
+        <name>MediaDock</name>
+        <message>
+            <source>tooltip.dockPrevious</source>
+            <translation>Previous</translation>
+        </message>
+        <message>
+            <source>tooltip.dockNext</source>
+            <translation>Next</translation>
+        </message>
+        <message>
+            <source>tooltip.dockPosition</source>
+            <translation>Position</translation>
+        </message>
+        <message>
+            <source>tooltip.dockQueue</source>
+            <translation>Queue</translation>
+        </message>
+        <message>
+            <source>tooltip.dockStop</source>
+            <translation>Stop</translation>
+        </message>
+        <message>
+            <source>tooltip.dockPause</source>
+            <translation>Pause</translation>
+        </message>
+        <message>
+            <source>tooltip.dockPlay</source>
+            <translation>Play</translation>
+        </message>
+        <message>
+            <source>label.dockBy</source>
+            <translation>uploaded by %1</translation>
+        </message>
+        <message>
+            <source>label.dockInWindow</source>
+            <translation>Playing in its own window</translation>
+        </message>
+        <message>
+            <source>label.dockCannotPlay</source>
+            <translation>Can&apos;t play this here.</translation>
+        </message>
+        <message>
+            <source>label.dockNotASound</source>
+            <translation>This isn&apos;t a sound this app plays.</translation>
+        </message>
+        <message>
+            <source>tooltip.dockShuffle</source>
+            <translation>Shuffle</translation>
+        </message>
+        <message>
+            <source>tooltip.dockShuffleOff</source>
+            <translation>Stop shuffling</translation>
+        </message>
+        <message>
+            <source>tooltip.dockGoBack</source>
+            <translation>Go to where it plays from</translation>
+        </message>
+        <message>
+            <source>tooltip.dockLoopAll</source>
+            <translation>Loop all</translation>
+        </message>
+        <message>
+            <source>tooltip.dockLoopOne</source>
+            <translation>Loop this one</translation>
+        </message>
+        <message>
+            <source>tooltip.dockLoopOff</source>
+            <translation>Stop looping</translation>
+        </message>
+    </context>
+    <context>
+        <name>MediaAlbums</name>
+        <message>
+            <source>label.albumOneItem</source>
+            <translation>1 track</translation>
+        </message>
+        <message>
+            <source>label.albumItems</source>
+            <translation>%1 tracks</translation>
+        </message>
+        <message>
+            <source>label.albumOnePicture</source>
+            <translation>1 picture</translation>
+        </message>
+        <message>
+            <source>label.albumPictures</source>
+            <translation>%1 pictures</translation>
+        </message>
+        <message>
+            <source>label.albumOneVideo</source>
+            <translation>1 video</translation>
+        </message>
+        <message>
+            <source>label.albumVideos</source>
+            <translation>%1 videos</translation>
+        </message>
+        <message>
+            <source>label.albumOneSound</source>
+            <translation>1 sound</translation>
+        </message>
+        <message>
+            <source>label.albumSounds</source>
+            <translation>%1 sounds</translation>
+        </message>
+        <message>
+            <source>label.albumOneLink</source>
+            <translation>1 link</translation>
+        </message>
+        <message>
+            <source>label.albumLinks</source>
+            <translation>%1 links</translation>
+        </message>
+        <message>
+            <source>label.albumMadeBy</source>
+            <translation>made by %1</translation>
+        </message>
+        <message>
+            <source>label.albumBy</source>
+            <translation>by %1</translation>
+        </message>
+        <message>
+            <source>label.albumNew</source>
+            <translation>+ New album</translation>
+        </message>
+        <message>
+            <source>label.albumNewLine</source>
+            <translation>Group tracks you choose</translation>
+        </message>
+        <message>
+            <source>label.albumEmpty</source>
+            <translation>Nothing in it yet. Add items here, or use Add to album on an item.</translation>
+        </message>
+        <message>
+            <source>label.albumOthers</source>
+            <translation>OTHER ALBUMS</translation>
+        </message>
+        <message>
+            <source>button.albums</source>
+            <translation>Albums</translation>
+        </message>
+        <message>
+            <source>button.albumPlayAll</source>
+            <translation>Play all</translation>
+        </message>
+        <message>
+            <source>button.albumAdd</source>
+            <translation>Add tracks</translation>
+        </message>
+        <message>
+            <source>button.albumCover</source>
+            <translation>Change cover</translation>
+        </message>
+        <message>
+            <source>button.albumRename</source>
+            <translation>Rename</translation>
+        </message>
+        <message>
+            <source>button.albumDelete</source>
+            <translation>Delete album</translation>
+        </message>
+        <message>
+            <source>tooltip.albumItemMenu</source>
+            <translation>Item options</translation>
+        </message>
+        <message>
+            <source>button.albumShuffle</source>
+            <translation>Shuffle</translation>
+        </message>
+    </context>
+    <context>
+        <name>WatchView</name>
+        <message>
+            <source>label.watchTogether</source>
+            <translation>WATCHING TOGETHER</translation>
+        </message>
+        <message>
+            <source>button.watchPickAnother</source>
+            <translation>Pick another</translation>
+        </message>
+        <message>
+            <source>button.watchStop</source>
+            <translation>Stop watching</translation>
+        </message>
+        <message>
+            <source>tooltip.watchPosition</source>
+            <translation>Position for everyone</translation>
+        </message>
+        <message>
+            <source>tooltip.watchPauseAll</source>
+            <translation>Pause for everyone</translation>
+        </message>
+        <message>
+            <source>tooltip.watchPlayAll</source>
+            <translation>Play for everyone</translation>
+        </message>
+        <message>
+            <source>label.watchEveryonePause</source>
+            <translation>Everyone can pause</translation>
+        </message>
+        <message>
+            <source>label.watchCannotView</source>
+            <translation>You can&apos;t view this video: it is in a channel you don&apos;t see. You still hear the call.</translation>
+        </message>
+        <message>
+            <source>label.watchInWindow</source>
+            <translation>Playing in a window of its own</translation>
+        </message>
+        <message>
+            <source>button.watchBringBack</source>
+            <translation>Bring back</translation>
+        </message>
+        <message>
+            <source>label.watchAsk</source>
+            <translation>Someone started a video together. Nothing is downloaded or played on this device until you press Watch.</translation>
+        </message>
+        <message>
+            <source>button.watchStart</source>
+            <translation>Watch</translation>
+        </message>
+    </context>
+    <context>
+        <name>WatchController</name>
+        <message>
+            <source>messageBox.watchFailed.title</source>
+            <translation>Watch together</translation>
+        </message>
+        <message>
+            <source>label.watchSomeVideo</source>
+            <translation>A video</translation>
+        </message>
+        <message>
+            <source>label.watchSomeone</source>
+            <translation>someone</translation>
+        </message>
+        <message>
+            <source>label.watchLine</source>
+            <translation>from #%1 · started by %2</translation>
+        </message>
+        <message>
+            <source>label.watchInStepCount</source>
+            <translation>%1 of %2 in sync</translation>
+        </message>
+        <message>
+            <source>label.watchInStep</source>
+            <translation>in sync</translation>
+        </message>
+        <message>
+            <source>label.watchLoading</source>
+            <translation>loading %1 %</translation>
+        </message>
+        <message>
+            <source>label.watchCannotWatch</source>
+            <translation>can&apos;t watch</translation>
+        </message>
+        <message>
+            <source>label.watchHosting</source>
+            <translation>hosting</translation>
+        </message>
+    </context>
+    <context>
+        <name>WatchPickDialog</name>
+        <message>
+            <source>dialog.watchPick.title</source>
+            <translation>Watch together</translation>
+        </message>
+        <message>
+            <source>label.watchPickNote</source>
+            <translation>Pick an uploaded video from a media channel you can see. Everyone plays their own copy, kept in sync.</translation>
+        </message>
+        <message>
+            <source>placeholder.watchSearch</source>
+            <translation>Search videos</translation>
+        </message>
+        <message>
+            <source>label.watchPickLoading</source>
+            <translation>Loading…</translation>
+        </message>
+        <message>
+            <source>label.watchPickNone</source>
+            <translation>No videos in the media channels you can see.</translation>
+        </message>
+    </context>
+    <context>
+        <name>DocsDialogs</name>
+        <message>
+            <source>dialog.docsNewPage.title</source>
+            <translation>New page</translation>
+        </message>
+        <message>
+            <source>label.docsStartFrom</source>
+            <translation>Start from a template.</translation>
+        </message>
+        <message>
+            <source>menu.docsDeleteTemplate</source>
+            <translation>Delete template</translation>
+        </message>
+        <message>
+            <source>tooltip.docsTemplateMenu</source>
+            <translation>Right-click to delete this template</translation>
+        </message>
+        <message>
+            <source>label.docsTemplatesNote</source>
+            <translation>Pages made from a template are normal pages. Managers can save any page as a template, up to %1 per channel.</translation>
+        </message>
+        <message>
+            <source>button.docsCreatePage</source>
+            <translation>Create page</translation>
+        </message>
+        <message>
+            <source>label.docsInherit</source>
+            <translation>Inherit</translation>
+        </message>
+        <message>
+            <source>label.docsGrantNo</source>
+            <translation>No</translation>
+        </message>
+        <message>
+            <source>label.docsCanRead</source>
+            <translation>Can read</translation>
+        </message>
+        <message>
+            <source>label.docsCanEdit</source>
+            <translation>Can edit</translation>
+        </message>
+        <message>
+            <source>label.docsCanReadHead</source>
+            <translation>Can read</translation>
+        </message>
+        <message>
+            <source>label.docsCanEditHead</source>
+            <translation>Can edit</translation>
+        </message>
+        <message>
+            <source>dialog.docsAccess.title</source>
+            <translation>Who can see this page</translation>
+        </message>
+        <message>
+            <source>label.docsAccessFor</source>
+            <translation>%1. Pages below it inherit this.</translation>
+        </message>
+        <message>
+            <source>label.docsEveryoneWithChannel</source>
+            <translation>Everyone with the channel</translation>
+        </message>
+        <message>
+            <source>button.docsAddRole</source>
+            <translation>+ Add a role</translation>
+        </message>
+        <message>
+            <source>label.docsAccessNote</source>
+            <translation>A page can only narrow what the channel allows, never widen it. Whoever can’t read a page doesn’t see it in the tree or in search.</translation>
+        </message>
+        <message>
+            <source>label.docsChannelEditors</source>
+            <translation>Pages here may be written by: %1</translation>
+        </message>
+        <message>
+            <source>button.docsSaveAccess</source>
+            <translation>Save</translation>
+        </message>
+        <message>
+            <source>dialog.docsExport.title</source>
+            <translation>Export</translation>
+        </message>
+        <message>
+            <source>label.docsExportMarkdown</source>
+            <translation>Markdown</translation>
+        </message>
+        <message>
+            <source>label.docsExportMarkdownDetail</source>
+            <translation>One .md file, pictures in a folder beside it</translation>
+        </message>
+        <message>
+            <source>label.docsExportPdf</source>
+            <translation>PDF</translation>
+        </message>
+        <message>
+            <source>label.docsExportPdfDetail</source>
+            <translation>Printable, with the page’s pictures</translation>
+        </message>
+        <message>
+            <source>checkbox.docsExportBelow</source>
+            <translation>Include pages below this one (%1)</translation>
+        </message>
+        <message>
+            <source>label.docsExportNote</source>
+            <translation>Made on your device from the page you can already read. The server isn’t involved, and comments aren’t included.</translation>
+        </message>
+        <message>
+            <source>button.docsExportSave</source>
+            <translation>Save as…</translation>
+        </message>
+    </context>
+    <context>
+        <name>DocsExport</name>
+        <message>
+            <source>label.docsExportFileNamed</source>
+            <translation>File: %1</translation>
+        </message>
+        <message>
+            <source>label.docsExportNoFolder</source>
+            <translation>The folder for its pictures could not be made.</translation>
+        </message>
+        <message>
+            <source>label.docsExportNotWritten</source>
+            <translation>The file could not be written.</translation>
+        </message>
+        <message>
+            <source>label.docsExportTooBig</source>
+            <translation>This is too much for one PDF (up to %1 characters of text and %2 pictures). Export fewer pages, or save it as Markdown.</translation>
+        </message>
+    </context>
+    <context>
+        <name>DocsComments</name>
+        <message>
+            <source>dialog.docsComment.title</source>
+            <translation>Comment</translation>
+        </message>
+        <message>
+            <source>dialog.docsReply.title</source>
+            <translation>Reply</translation>
+        </message>
+        <message>
+            <source>dialog.docsSuggest.title</source>
+            <translation>Suggest a change</translation>
+        </message>
+        <message>
+            <source>label.docsSuggestNewText</source>
+            <translation>New text</translation>
+        </message>
+        <message>
+            <source>label.docsSuggestWhy</source>
+            <translation>Why (optional)</translation>
+        </message>
+        <message>
+            <source>placeholder.docsSuggestWhy</source>
+            <translation>Say why, if it helps</translation>
+        </message>
+        <message>
+            <source>placeholder.docsReply</source>
+            <translation>Write a reply</translation>
+        </message>
+        <message>
+            <source>placeholder.docsComment</source>
+            <translation>Write a comment</translation>
+        </message>
+        <message>
+            <source>button.docsSuggest</source>
+            <translation>Suggest</translation>
+        </message>
+        <message>
+            <source>button.docsReply</source>
+            <translation>Reply</translation>
+        </message>
+        <message>
+            <source>button.docsComment</source>
+            <translation>Comment</translation>
+        </message>
+        <message>
+            <source>label.docsCommentTooLong</source>
+            <translation>Keep it to %1 characters.</translation>
+        </message>
+        <message>
+            <source>label.docsSuggests</source>
+            <translation>%1 suggests</translation>
+        </message>
+        <message>
+            <source>label.docsSuggestRemoved</source>
+            <translation>(removed)</translation>
+        </message>
+        <message>
+            <source>label.docsQuoteChanged</source>
+            <translation>The text this is about has changed.</translation>
+        </message>
+        <message>
+            <source>label.docsSuggestAccepted</source>
+            <translation>Accepted</translation>
+        </message>
+        <message>
+            <source>label.docsSuggestRejected</source>
+            <translation>Rejected</translation>
+        </message>
+        <message>
+            <source>button.docsAccept</source>
+            <translation>Accept</translation>
+        </message>
+        <message>
+            <source>button.docsReject</source>
+            <translation>Reject</translation>
+        </message>
+        <message>
+            <source>button.docsReplyLink</source>
+            <translation>Reply</translation>
+        </message>
+        <message>
+            <source>button.docsResolve</source>
+            <translation>Resolve</translation>
+        </message>
+        <message>
+            <source>button.docsReopen</source>
+            <translation>Reopen</translation>
+        </message>
+        <message>
+            <source>tooltip.docsCommentMenu</source>
+            <translation>More</translation>
+        </message>
+        <message>
+            <source>menu.docsDeleteReply</source>
+            <translation>Delete reply</translation>
+        </message>
+        <message>
+            <source>menu.docsDeleteThread</source>
+            <translation>Delete comment</translation>
+        </message>
+    </context>
+    <context>
+        <name>ListTemplates</name>
+        <message>
+            <source>roadmap.name</source>
+            <translation>Roadmap</translation>
+        </message>
+        <message>
+            <source>roadmap.ideas</source>
+            <translation>Ideas</translation>
+        </message>
+        <message>
+            <source>roadmap.planned</source>
+            <translation>Planned</translation>
+        </message>
+        <message>
+            <source>roadmap.progress</source>
+            <translation>In progress</translation>
+        </message>
+        <message>
+            <source>roadmap.done</source>
+            <translation>Done</translation>
+        </message>
+        <message>
+            <source>roadmap.feature</source>
+            <translation>Feature</translation>
+        </message>
+        <message>
+            <source>roadmap.fix</source>
+            <translation>Fix</translation>
+        </message>
+        <message>
+            <source>roadmap.design</source>
+            <translation>Design</translation>
+        </message>
+        <message>
+            <source>roadmap.sample1</source>
+            <translation>Write down the first idea</translation>
+        </message>
+        <message>
+            <source>roadmap.sample2</source>
+            <translation>Plan the next release</translation>
+        </message>
+        <message>
+            <source>roadmap.sample2a</source>
+            <translation>Pick what goes in</translation>
+        </message>
+        <message>
+            <source>roadmap.sample2b</source>
+            <translation>Set a date</translation>
+        </message>
+        <message>
+            <source>bugs.name</source>
+            <translation>Bug tracker</translation>
+        </message>
+        <message>
+            <source>bugs.new</source>
+            <translation>New</translation>
+        </message>
+        <message>
+            <source>bugs.confirmed</source>
+            <translation>Confirmed</translation>
+        </message>
+        <message>
+            <source>bugs.fixing</source>
+            <translation>Fixing</translation>
+        </message>
+        <message>
+            <source>bugs.fixed</source>
+            <translation>Fixed</translation>
+        </message>
+        <message>
+            <source>bugs.wontfix</source>
+            <translation>Won’t fix</translation>
+        </message>
+        <message>
+            <source>bugs.crash</source>
+            <translation>Crash</translation>
+        </message>
+        <message>
+            <source>bugs.visual</source>
+            <translation>Looks wrong</translation>
+        </message>
+        <message>
+            <source>bugs.slow</source>
+            <translation>Slow</translation>
+        </message>
+        <message>
+            <source>bugs.sample1</source>
+            <translation>Report a bug here</translation>
+        </message>
+        <message>
+            <source>bugs.sample1a</source>
+            <translation>What happened</translation>
+        </message>
+        <message>
+            <source>bugs.sample1b</source>
+            <translation>What you expected</translation>
+        </message>
+        <message>
+            <source>bugs.sample1c</source>
+            <translation>How to make it happen again</translation>
+        </message>
+        <message>
+            <source>chores.name</source>
+            <translation>Weekly chores</translation>
+        </message>
+        <message>
+            <source>chores.todo</source>
+            <translation>To do</translation>
+        </message>
+        <message>
+            <source>chores.doing</source>
+            <translation>Doing</translation>
+        </message>
+        <message>
+            <source>chores.done</source>
+            <translation>Done</translation>
+        </message>
+        <message>
+            <source>chores.kitchen</source>
+            <translation>Kitchen</translation>
+        </message>
+        <message>
+            <source>chores.shopping</source>
+            <translation>Shopping</translation>
+        </message>
+        <message>
+            <source>chores.cleaning</source>
+            <translation>Cleaning</translation>
+        </message>
+        <message>
+            <source>chores.sample1</source>
+            <translation>Vacuum the living room</translation>
+        </message>
+        <message>
+            <source>chores.sample2</source>
+            <translation>Buy groceries</translation>
+        </message>
+        <message>
+            <source>chores.sample2a</source>
+            <translation>Milk</translation>
+        </message>
+        <message>
+            <source>chores.sample2b</source>
+            <translation>Bread</translation>
+        </message>
+        <message>
+            <source>hiring.name</source>
+            <translation>Hiring</translation>
+        </message>
+        <message>
+            <source>hiring.applied</source>
+            <translation>Applied</translation>
+        </message>
+        <message>
+            <source>hiring.interview</source>
+            <translation>Interview</translation>
+        </message>
+        <message>
+            <source>hiring.offer</source>
+            <translation>Offer</translation>
+        </message>
+        <message>
+            <source>hiring.hired</source>
+            <translation>Hired</translation>
+        </message>
+        <message>
+            <source>hiring.no</source>
+            <translation>Not this time</translation>
+        </message>
+        <message>
+            <source>hiring.engineering</source>
+            <translation>Engineering</translation>
+        </message>
+        <message>
+            <source>hiring.design</source>
+            <translation>Design</translation>
+        </message>
+        <message>
+            <source>hiring.community</source>
+            <translation>Community</translation>
+        </message>
+        <message>
+            <source>hiring.sample1</source>
+            <translation>A candidate</translation>
+        </message>
+        <message>
+            <source>hiring.sample1a</source>
+            <translation>Read their application</translation>
+        </message>
+        <message>
+            <source>hiring.sample1b</source>
+            <translation>First call</translation>
+        </message>
+        <message>
+            <source>hiring.sample1c</source>
+            <translation>Ask the team</translation>
+        </message>
+    </context>
+    <context>
+        <name>PostAcksDialog</name>
+        <message>
+            <source>dialog.postAcks.title</source>
+            <translation>Who hasn’t got it yet</translation>
+        </message>
+        <message>
+            <source>label.everyoneGotIt</source>
+            <translation>Everyone got it.</translation>
+        </message>
+    </context>
+    <context>
+        <name>ThreadToForumDialog</name>
+        <message>
+            <source>dialog.threadToForum.title</source>
+            <translation>Turn into a forum post</translation>
+        </message>
+        <message>
+            <source>label.threadToForumOne</source>
+            <translation>The first message and its reply are copied into a new post. Pictures and files stay in the thread, which stays too, locked, with a link to the post.</translation>
+        </message>
+        <message>
+            <source>label.threadToForumMany</source>
+            <translation>The first message and its %1 replies are copied into a new post. Pictures and files stay in the thread, which stays too, locked, with a link to the post.</translation>
+        </message>
+        <message>
+            <source>label.threadToForumForum</source>
+            <translation>Forum</translation>
+        </message>
+        <message>
+            <source>label.threadToForumTags</source>
+            <translation>Tags</translation>
+        </message>
+        <message>
+            <source>label.threadToForumTagsNote</source>
+            <translation>Pick at least one, up to %1.</translation>
+        </message>
+        <message>
+            <source>label.threadToForumLoading</source>
+            <translation>Loading the forum’s tags…</translation>
+        </message>
+        <message>
+            <source>button.threadToForum</source>
+            <translation>Create post</translation>
+        </message>
+    </context>
+    <context>
+        <name>ThreadStartDialog</name>
+        <message>
+            <source>label.startThreadTitle</source>
+            <translation>Start a thread</translation>
+        </message>
+        <message>
+            <source>label.threadStartIn</source>
+            <translation>In #%1</translation>
+        </message>
+        <message>
+            <source>label.threadNameLabel</source>
+            <translation>Name</translation>
+        </message>
+        <message>
+            <source>placeholder.threadName</source>
+            <translation>What’s it about?</translation>
+        </message>
+        <message>
+            <source>label.threadPrivate</source>
+            <translation>Private thread</translation>
+        </message>
+        <message>
+            <source>label.threadPrivateNote</source>
+            <translation>Only you, the roles and people you add, and moderators can see it.</translation>
+        </message>
+        <message>
+            <source>label.threadWhoIsIn</source>
+            <translation>Who’s in it</translation>
+        </message>
+        <message>
+            <source>label.threadOnlyYou</source>
+            <translation>Just you for now.</translation>
+        </message>
+        <message>
+            <source>label.threadAudienceLimits</source>
+            <translation>Up to %1 roles and %2 people.</translation>
+        </message>
+        <message>
+            <source>button.cancel</source>
+            <translation>Cancel</translation>
+        </message>
+        <message>
+            <source>button.startThread</source>
+            <translation>Start thread</translation>
+        </message>
+    </context>
+    <context>
+        <name>ThreadPeopleDialog</name>
+        <message>
+            <source>dialog.threadPeople.title</source>
+            <translation>People in this thread</translation>
+        </message>
+        <message>
+            <source>label.threadPeopleOf</source>
+            <translation>%1 · private thread in #%2</translation>
+        </message>
+        <message>
+            <source>label.threadStartedBy</source>
+            <translation>Started by</translation>
+        </message>
+        <message>
+            <source>label.threadRolesAndPeople</source>
+            <translation>Roles and people</translation>
+        </message>
+        <message>
+            <source>label.threadNobodyElse</source>
+            <translation>Nobody else yet.</translation>
+        </message>
+        <message>
+            <source>label.threadModeratorsSee</source>
+            <translation>Moderators who manage private threads can always see it.</translation>
+        </message>
+        <message>
+            <source>button.leaveThread</source>
+            <translation>Leave thread</translation>
+        </message>
+        <message>
+            <source>button.cancel</source>
+            <translation>Cancel</translation>
+        </message>
+        <message>
+            <source>button.save</source>
+            <translation>Save</translation>
+        </message>
+        <message>
+            <source>button.close</source>
+            <translation>Close</translation>
+        </message>
+    </context>
+    <context>
+        <name>ThreadAudienceChips</name>
+        <message>
+            <source>tooltip.threadAddPeople</source>
+            <translation>Add roles or people</translation>
+        </message>
+        <message>
+            <source>tooltip.threadRemovePerson</source>
+            <translation>Remove from the thread</translation>
+        </message>
+    </context>
+    <context>
+        <name>ChannelTreeView</name>
+        <message>
+            <source>tooltip.createChannelIn</source>
+            <translation>Create a channel in %1</translation>
         </message>
     </context>
 </TS>

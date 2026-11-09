@@ -47,9 +47,18 @@ namespace synapsys::controller {
 
         void connectSignals();
 
+        /** @brief What the People tab says of those watching together, beside their names: in step, or loading. */
+        void setWatchNotes(const QHash<quint64, QString>& notes);
+
     signals:
         /** @brief The settings button beside the round controls: Voice and video. */
         void voiceSettingsRequested();
+
+        /** @brief Watch together was picked from Start streaming. */
+        void watchTogetherRequested();
+
+        /** @brief Pop out or full screen while Watch together shows: its picture, not a stream's. */
+        void watchWindowRequested(bool fullScreen);
 
     private:
         /** @return Whether the open channel is a streaming channel. */
@@ -110,6 +119,7 @@ namespace synapsys::controller {
         static QString qualityName(Quality quality, bool brief = false);
 
         VoiceController* voice_;
+        QHash<quint64, QString> watchNotes_;
         QPointer<ChatPage> page_;
         UsersTreeModel* members_;
         session::ClientSession* session_;

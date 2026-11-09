@@ -373,8 +373,14 @@ namespace synapsys::controller {
         /** @brief A thread is gone, with everything said in it. */
         void threadDeleted(const QString& threadId, const QString& channelId);
 
+        /** @brief A message this account sent in private thread @p threadId mentioned these people, who are not in it. */
+        void threadMentionsUnreached(const QString& threadId, const QVector<quint64>& userIds);
+
         /** @brief A thread request was refused; @p error says why, translated. */
         void threadRefused(const QString& error);
+
+        /** @brief A thread became forum post @p postId of forum @p forumId. */
+        void threadMovedToForum(const QString& threadId, const QString& forumId, const QString& postId);
 
         /** @brief The server answered a poll or form this account made; @p error says why not, translated. */
         void cardCreateAnswered(bool ok, const QString& error);
@@ -440,12 +446,27 @@ namespace synapsys::controller {
         /** @brief Agreeing to the rules was answered; @p error says why not, translated. */
         void rulesAgreed(bool ok, int version, const QString& error);
 
+        /** @brief A Roles channel's page, as MAGIC_ROLEMENU_GET_RESPONSE has it; not @p ok when it can't be read. */
+        void rolesPageReceived(bool ok, const QJsonObject& page);
+
+        /** @brief A save of a Roles channel's page was answered; @p error says why not, translated. */
+        void rolesPageSaved(bool ok, const QString& error);
+
+        /** @brief A pick or a drop was answered: {channelId, roleId, on, dropped}; @p error says why not, translated. */
+        void rolePicked(bool ok, const QJsonObject& answer, const QString& error);
+
+        /** @brief A Roles channel's page changed: {channelId, counts?}; without counts, ask for it again. */
+        void rolesPageChanged(const QJsonObject& change);
+
         /**
          * @brief An announcements channel's posts per month, and who may post there.
          * @param months [{month, count, firstId}], the newest first.
          * @param posters The ids of the roles whose members may post.
          */
         void postArchiveReceived(const QString& channelId, const QJsonArray& months, const QJsonArray& posters);
+
+        /** @brief A frame about posts waiting to go out or asking to be confirmed: MAGIC_POST_SCHEDULE*, MAGIC_POST_ACK*, MAGIC_POST_REMIND*. */
+        void postScheduleFrame(quint32 magic, const QJsonObject& obj);
 
         /** @brief A page of a forum's posts: the whole answer, its posts as messages with their state. */
         void forumListReceived(const QJsonObject& page);
@@ -477,6 +498,18 @@ namespace synapsys::controller {
         /** @brief A forum's guidelines or tags changed: ask again. */
         void forumSettingsChanged(const QString& channelId);
 
+        /** @brief How voting on a reply went: its votes after, and whether this account's is among them. */
+        void forumVoteAnswered(const QString& replyId, bool ok, int votes, bool voted, const QString& error);
+
+        /** @brief A reply of a question and answer post has this many votes now. */
+        void forumVotesChanged(const QString& channelId, const QString& postId, const QString& replyId, int votes);
+
+        /** @brief How locking, closing as a duplicate or merging a post went: @p magic says which. */
+        void forumModerationAnswered(quint32 magic, const QString& postId, bool ok, const QString& error);
+
+        /** @brief The posts like a title being typed: the whole answer, its posts as messages. */
+        void forumSimilarReceived(const QJsonObject& answer);
+
         /** @brief Anything about docs channels: an answer or a change, as the server sent it (MAGIC_DOCS_*). */
         void docsFrame(quint32 magic, const QJsonObject& obj);
 
@@ -485,6 +518,9 @@ namespace synapsys::controller {
 
         /** @brief A media channel's gallery, as the server sent a page of it (MAGIC_MEDIA_*). */
         void mediaFrame(quint32 magic, const QJsonObject& obj);
+
+        /** @brief A Watch together answer or change (MAGIC_WATCH_*). */
+        void watchFrame(quint32 magic, const QJsonObject& obj);
 
         /** @brief A call, as the server answered or told (MAGIC_CALL_*). */
         void callFrame(quint32 magic, const QJsonObject& obj);

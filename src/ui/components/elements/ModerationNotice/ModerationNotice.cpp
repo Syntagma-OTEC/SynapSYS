@@ -1,4 +1,5 @@
 #include "ModerationNotice.h"
+#include "src/theme/Typography.h"
 #include "src/theme/DisplayPrefs.h"
 
 #include "src/theme/ThemeColors.h"
@@ -83,7 +84,7 @@ namespace synapsys::ui {
         setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
 
         QFont small = font();
-        small.setPixelSize(synapsys::theme::DisplayPrefs::textPx(11));
+        small = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, small);
         setFont(small);
 
         connect(&theme::ThemeColors::instance(), &theme::ThemeColors::changed, this, qOverload<>(&QWidget::update));

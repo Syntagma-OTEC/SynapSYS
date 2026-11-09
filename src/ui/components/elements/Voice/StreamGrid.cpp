@@ -1,4 +1,5 @@
 #include "StreamGrid.h"
+#include "src/theme/Typography.h"
 
 #include "StreamPaint.h"
 #include "src/voice/engine/VideoFrames.h"
@@ -142,7 +143,7 @@ void StreamGrid::paintEvent(QPaintEvent* e) {
         p.setBrush(Qt::NoBrush);
         p.drawRoundedRect(hint, 6, 6);
         QFont f = font();
-        f.setPixelSize(DisplayPrefs::textPx(11));
+        f = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, f);
         p.setFont(f);
         p.setPen(token("text-faint"));
         p.drawText(hint.adjusted(10, 0, -10, 0), Qt::AlignCenter | Qt::TextWordWrap, t("label.streamFocusHint"));
@@ -239,7 +240,7 @@ void StreamGrid::repaintChanged() {
 
 void StreamGrid::notice(QPainter& p, const QRectF& box, int index, const QString& words, const QString& button, Hit::What what) {
     QFont f = font();
-    f.setPixelSize(DisplayPrefs::textPx(13));
+    f = synapsys::theme::textFont(synapsys::theme::Text::Meta, f);
     const int buttonWidth = QFontMetrics(f).horizontalAdvance(button) + 28;
     const QRectF at(box.center().x() - buttonWidth / 2.0, box.center().y() + 4, buttonWidth, 30);
     p.setFont(f);
@@ -308,9 +309,9 @@ void StreamGrid::paintTile(QPainter& p, const Place& place) {
     p.restore();
 
     QFont small = font();
-    small.setPixelSize(DisplayPrefs::textPx(11));
+    small = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, small);
     QFont label = font();
-    label.setPixelSize(DisplayPrefs::textPx(big ? 13 : 12));
+    label = synapsys::theme::textFont(big ? synapsys::theme::Text::Meta : synapsys::theme::Text::FinePrint, label);
     const QString own = s.screen ? t("label.streamYourScreen") : t("label.streamYourCamera");
     const QString name = s.you ? own : (s.title.isEmpty() ? s.name : t("label.streamNameTitle").arg(s.name, s.title));
 
@@ -360,7 +361,7 @@ void StreamGrid::paintTile(QPainter& p, const Place& place) {
 
     // Top right: Screen, Camera or Both when there are two, LIVE, and on a grid tile how many watch.
     QFont lf;
-    lf.setPixelSize(DisplayPrefs::textPx(10));
+    lf = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, lf);
     lf.setWeight(QFont::Bold);
     const int liveWidth = QFontMetrics(lf).horizontalAdvance(t("label.streamLive")) + 12;
     qreal right = box.right() - (big ? 10 : 8);
@@ -406,7 +407,7 @@ void StreamGrid::paintTile(QPainter& p, const Place& place) {
 
 void StreamGrid::showSwitch(QPainter& p, const StreamView& s, int index, const QPointF& topRight) {
     QFont f = font();
-    f.setPixelSize(DisplayPrefs::textPx(11));
+    f = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, f);
     const QFontMetrics fm(f);
     const std::array<std::pair<StreamShow, QString>, 3> parts{ { { StreamShow::Screen, t("label.streamShowScreen") },
                                                                  { StreamShow::Camera, t("label.streamShowCamera") },
