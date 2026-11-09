@@ -523,6 +523,11 @@ void SettingsPage::fitSections() {
     // Every section's column follows the room: two thirds of it, at least a line's width.
     for (QWidget* column : std::as_const(columns_)) column->setMaximumWidth(columnWidth(room));
 
+    // And each section lays its column out again. The scroll area resizes its content for the new width
+    // before this runs; that layout may then keep the column at the height it had at the old width.
+    for (QWidget* column : std::as_const(columns_))
+        if (QWidget* holder = column->parentWidget(); holder && holder->layout()) holder->layout()->invalidate();
+
     // Labels over their fields when a field beside its label would be squeezed.
     const bool wrap = room < kWrapFormsBelow;
     for (QFormLayout* form : stack_->findChildren<QFormLayout*>())

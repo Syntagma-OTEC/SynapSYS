@@ -53,6 +53,9 @@ namespace {
     /** @brief How dark the dimming is, out of 255. */
     constexpr int kDimAlpha = 150;
 
+    /** @brief How many rounds of layout requests are settled when a card opens: content, scroll, card, overlay. */
+    constexpr int kSettlePasses = 4;
+
     /**
      * @brief Whether a widget takes the focus from Tab.
      * @param w The widget.
@@ -322,6 +325,13 @@ Overlay::Overlay(QWidget* window, QWidget* content, const OverlayOptions& option
     raise();
     show();
     content->show();
+
+
+    // Settled before the first paint. A content that sizes itself once shown, as a message box does, tells
+    // nobody (it drops its own layout request), and each layout up to the card asks the next only on a
+    // later turn of the event loop: it would be drawn first at the size it asked for before, then jump.
+    fitToWindow();
+    for (int pass = 0; pass < kSettlePasses; ++pass) QCoreApplication::sendPostedEvents(nullptr, QEvent::LayoutRequest);
 
     OverlayGuard::instance().add();
     focusFirst();
