@@ -767,6 +767,13 @@ namespace synapsys::network {
         void serverIconUpdated(const QString& serverId, const QString& iconBase64);
 
         /**
+         * @brief The name a server signed in a handshake, cleaned, for its saved entry.
+         * @param serverId The saved-server entry's identifier.
+         * @param name The name, as shown.
+         */
+        void serverNameUpdated(const QString& serverId, const QString& name);
+
+        /**
          * @brief What a server said of itself in a handshake, for its saved entry.
          * @param serverId The saved-server entry's identifier.
          * @param apoptosisArmed Whether its Apoptosis Codes are armed.
@@ -1313,6 +1320,9 @@ namespace synapsys::network {
 
         /** @brief The name the server announced during the handshake. */
         QString pendingServerName;
+
+        /** @brief The name the server signed in this handshake, cleaned; told once the handshake is done. */
+        QString announcedName_;
 
         /** @brief The icon the server announced during the handshake. */
         QByteArray pendingIconBytes;

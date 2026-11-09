@@ -30,6 +30,7 @@ class MembersSection;
 class QStandardItemModel;
 class RolesSection;
 class TemplateSection;
+class ServerProfileSection;
 
 /**
  * @class ServerSettingsPage
@@ -93,9 +94,19 @@ public:
     SecuritySection* security() const { return security_; }
     ExpressionsSection* expressions() const { return expressions_; }
     TemplateSection* templates() const { return templates_; }
+    ServerProfileSection* profile() const { return profile_; }
+
+    /**
+     * @brief The server's profile as it is now, for the owner's Server profile section.
+     * @param name Its name, cleaned for showing.
+     * @param motd Its message of the day.
+     * @param stillBase64 Its still picture; empty for none.
+     * @param gifBase64 Its animated picture, once fetched; empty for none.
+     */
+    void setServerProfile(const QString& name, const QString& motd, const QString& stillBase64, const QString& gifBase64);
 
     /** @brief The sections, for opening the page at one. */
-    enum class Section { Channels, Roles, Members, Invites, Reflexes, Security, AuditLog, Limits, Expressions, Template };
+    enum class Section { Channels, Roles, Members, Invites, Reflexes, Security, AuditLog, Limits, Expressions, Template, ServerProfile };
 
     /**
      * @brief Shows a section, if this account may see it.
@@ -146,6 +157,9 @@ signals:
     /** @brief See LimitsSection::requestSettingUpdate(). */
     void requestSettingUpdate(const QString& name, int value);
 
+    /** @brief See ServerProfileSection::requestSave(). */
+    void requestServerProfileSave(const QJsonObject& changes);
+
     /** @brief The emoji and stickers section adds one: see MAGIC_EXPRESSION_ADD. */
     void requestExpressionAdd(const QString& kind, const QString& name, const QString& imageBase64);
     /** @brief It renames one. */
@@ -171,6 +185,7 @@ private:
     SecuritySection* security_ = nullptr;
     ExpressionsSection* expressions_ = nullptr;
     TemplateSection* templates_ = nullptr;
+    ServerProfileSection* profile_ = nullptr;
 
     /** @brief Over the search field: the server's badge, its name and "Server settings". */
     QLabel* badge_    = nullptr;
@@ -201,6 +216,7 @@ private:
     int securitySection_ = -1;
     int expressionsSection_ = -1;
     int templateSection_ = -1;
+    int profileSection_ = -1;
 
     /** @brief True once leaving without saving was confirmed, so the next close goes through. */
     bool leaveConfirmed_ = false;

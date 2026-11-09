@@ -765,6 +765,7 @@ void SocketManager::onServerInfo(const QByteArray& plain) {
     // Checked as signed, shown cleaned: one line, nothing invisible, short
     // enough that it cannot pose as the fingerprint or the question around it.
     const QString shownName = synapsys::text::serverName(serverName);
+    announcedName_ = shownName;
 
     if (!trustStore.hasPinnedKey(currentServerId)) {
         pendingServerIdentityKey  = identityKey;
@@ -807,9 +808,11 @@ void SocketManager::finishHandshake() {
     // come in large chunks.
     if (socket) socket->setReadBufferSize(0);
 
-    if (!pendingIconBytes.isEmpty())
-        emit serverIconUpdated(currentServerId, QString::fromLatin1(pendingIconBytes.toBase64()));
+    // What it calls itself now, and its picture or none: its owner may have changed either since.
+    if (!announcedName_.isEmpty()) emit serverNameUpdated(currentServerId, announcedName_);
+    emit serverIconUpdated(currentServerId, QString::fromLatin1(pendingIconBytes.toBase64()));
     pendingIconBytes.clear();
+    announcedName_.clear();
     emit serverDetailsUpdated(currentServerId, apoptosisArmed_);
 
     handshakeCompleted = true;

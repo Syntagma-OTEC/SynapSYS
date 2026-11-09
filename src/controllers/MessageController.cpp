@@ -348,6 +348,10 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
         {"ALREADY_LOGGED_IN",  "messageBox.alreadyLoggedIn.error"},
         {"MAILBOX_FULL",       "messageBox.mailboxFull.error"},
         {"AVATAR_INVALID",     "messageBox.avatarInvalid.error"},
+        {"NAME_INVALID",       "messageBox.serverNameInvalid.error"},
+        {"MOTD_TOO_LONG",      "messageBox.motdTooLong.error"},
+        {"PICTURE_TOO_LARGE",  "messageBox.avatarTooLarge.error"},
+        {"PICTURE_INVALID",    "messageBox.avatarInvalid.error"},
         {"MESSAGE_TOO_LONG",   "messageBox.messageTooLong.error"},
         {"CONTENT_INVALID",    "messageBox.contentInvalid.error"},
         {"ATTACHMENT_INVALID", "messageBox.attachmentInvalid.error"},
@@ -561,6 +565,8 @@ void MessageController::handleLoginResponse(const QJsonObject& obj) {
                 emit limitsReceived(obj["limits"].toObject());
                 emit expressionsReceived(obj["expressions"].toArray());
                 emit motdReceived(obj["motd"].toString());
+                // Its animated picture only by hash: asked for by whoever shows it.
+                emit serverPictureAnnounced(obj["serverPicture"].toObject().value("animated").toString());
                 emit rulesStateReceived(obj["rules"].toObject());
                 // Roles before the login itself: what the menus offer is decided
                 // from them the moment the account is known.
@@ -1844,6 +1850,21 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
         break;
 
     case MAGIC_SETTINGS_CHANGED:            emit limitsReceived(obj["limits"].toObject()); break;
+
+    case MAGIC_SERVER_PROFILE_CHANGED:
+        emit serverProfileChanged(obj["name"].toString(), obj["motd"].toString(), obj["icon"].toString(),
+                                  obj["animated"].toString());
+        break;
+
+    case MAGIC_SERVER_PROFILE_UPDATE_RESPONSE:
+        if (isSuccessStatus(obj)) emit serverProfileSaved();
+        else emit serverProfileRefused(getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
+        break;
+
+    case MAGIC_SERVER_PICTURE_RESPONSE:
+        if (!obj.contains("error"))
+            emit serverPictureReceived(obj["hash"].toString(), QByteArray::fromBase64(obj["gif"].toString().toLatin1()));
+        break;
     case MAGIC_CHANNEL_HISTORY:             handleChannelHistory(obj); break;
     case MAGIC_CHANNEL_UNREAD_RESPONSE:     handleUnreadResponse(obj); break;
     case MAGIC_CHANNEL_STRUCTURE:           handleChannelStructure(obj); break;

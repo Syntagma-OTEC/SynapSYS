@@ -677,6 +677,8 @@ private slots:
             // Every case connects from the loopback, many times a second at times.
             {"ACCEPT_RATE_LIMIT", "100000"},
             {"LOGIN_RATE_LIMIT", "100000"},
+            // The profile case saves more than ten times; its own budget is not what it checks.
+            {"SERVER_PROFILE_RATE_LIMIT", "1000"},
         });
 
         usable_ = server_.start(&skipReason_);
@@ -7532,6 +7534,103 @@ private slots:
 
         owner.send(MAGIC_SETTINGS_UPDATE, { {"name", "maxStickers"}, {"value", 30} });
         QVERIFY(owner.await(MAGIC_SETTINGS_UPDATE_RESPONSE, &f));
+    }
+
+    void serverProfileIsTheOwnersAndReachesEveryone() {
+        REQUIRE_SERVER();
+
+        // A one-pixel PNG, and a one-pixel GIF: real files, which the server makes again.
+        const QString png = QStringLiteral("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==");
+        const QString gif = QString::fromLatin1(QByteArray::fromHex(
+            "47494638396101000100800000000000ffffff21f90401000000002c00000000010001000002024401003b").toBase64());
+
+        ProtocolClient owner, a, b;
+        Frame f;
+        QVERIFY(login(a, userA_, passA_, &f));
+        QVERIFY(login(b, userB_, passB_, &f));
+        a.collect(300); a.forget();
+        b.collect(300); b.forget();
+
+        // Not an administrator's: the owner's alone.
+        a.send(MAGIC_SERVER_PROFILE_UPDATE, { {"name", "Taken over"} });
+        QVERIFY(a.await(MAGIC_SERVER_PROFILE_UPDATE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
+
+        QVERIFY(loginOwner(owner, &f));
+        owner.collect(300); owner.forget();
+        const auto refused = [&](const QJsonObject& body) {
+            owner.send(MAGIC_SERVER_PROFILE_UPDATE, body);
+            Frame answer;
+            return owner.await(MAGIC_SERVER_PROFILE_UPDATE_RESPONSE, &answer) ? answer.payload.value("error").toString() : QStringLiteral("NO ANSWER");
+        };
+        QCOMPARE(refused({ {"name", 5} }), QStringLiteral("INVALID_FORMAT"));
+        QCOMPARE(refused({ {"name", "x"} }), QStringLiteral("NAME_INVALID"));
+        QCOMPARE(refused({ {"name", QString(41, QLatin1Char('n'))} }), QStringLiteral("NAME_INVALID"));
+        // Only invisible characters: nothing left once they are taken out.
+        QCOMPARE(refused({ {"name", QStringLiteral("‮​​")} }), QStringLiteral("NAME_INVALID"));
+        QCOMPARE(refused({ {"motd", QString(201, QLatin1Char('m'))} }), QStringLiteral("MOTD_TOO_LONG"));
+        QCOMPARE(refused({ {"picture", "not a picture"} }), QStringLiteral("PICTURE_INVALID"));
+        // A GIF goes only with the still frame shown before sign-in, and that frame is no GIF.
+        QCOMPARE(refused({ {"picture", gif} }), QStringLiteral("PICTURE_INVALID"));
+        QCOMPARE(refused({ {"picture", gif}, {"still", gif} }), QStringLiteral("PICTURE_INVALID"));
+        b.collect(200);
+        b.forget();
+
+        // Cleaned, saved and told to everyone online: one line, nothing invisible.
+        owner.send(MAGIC_SERVER_PROFILE_UPDATE, { {"name", QStringLiteral("  New ‮name  ")}, {"motd", QStringLiteral("Hello\nthere")},
+                                                  {"picture", png} });
+        QVERIFY(owner.await(MAGIC_SERVER_PROFILE_UPDATE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("status").toString(), QStringLiteral("success"));
+        QVERIFY(b.await(MAGIC_SERVER_PROFILE_CHANGED, &f));
+        QCOMPARE(f.payload.value("name").toString(), QStringLiteral("New name"));
+        QCOMPARE(f.payload.value("motd").toString(), QStringLiteral("Hello there"));
+        QVERIFY(QByteArray::fromBase64(f.payload.value("icon").toString().toLatin1()).startsWith("\x89PNG"));
+        QVERIFY(f.payload.value("animated").toString().isEmpty());
+
+        QString why;
+        const auto rows = server_.query(QStringLiteral("SELECT name, motd FROM server_profile WHERE id = 1"), &why);
+        QVERIFY2(rows.size() == 1, qPrintable(why));
+        QCOMPARE(rows.first().at(0).toString(), QStringLiteral("New name"));
+
+        // Whoever connects next is told the new name before signing in, signed; and the line at login.
+        ProtocolClient fresh;
+        QVERIFY(login(fresh, userB_, passB_, &f));
+        QCOMPARE(fresh.serverName(), QStringLiteral("New name"));
+        QCOMPARE(f.payload.value("motd").toString(), QStringLiteral("Hello there"));
+        QVERIFY(f.payload.value("serverPicture").toObject().value("animated").toString().isEmpty());
+
+        // An animated picture: its still frame for everyone, the GIF itself by its hash, to those signed in.
+        b.forget();
+        owner.send(MAGIC_SERVER_PROFILE_UPDATE, { {"picture", gif}, {"still", png} });
+        QVERIFY(owner.await(MAGIC_SERVER_PROFILE_UPDATE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("status").toString(), QStringLiteral("success"));
+        QVERIFY(b.await(MAGIC_SERVER_PROFILE_CHANGED, &f));
+        const QString hash = f.payload.value("animated").toString();
+        QCOMPARE(hash.size(), 64);
+        b.send(MAGIC_SERVER_PICTURE_REQUEST, { {"hash", hash} });
+        QVERIFY(b.await(MAGIC_SERVER_PICTURE_RESPONSE, &f));
+        QVERIFY(QByteArray::fromBase64(f.payload.value("gif").toString().toLatin1()).startsWith("GIF89a"));
+        b.send(MAGIC_SERVER_PICTURE_REQUEST, { {"hash", QString(64, QLatin1Char('0'))} });
+        QVERIFY(b.await(MAGIC_SERVER_PICTURE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("NOT_FOUND"));
+
+        // Taken away: no picture at all, still or moving.
+        b.forget();
+        owner.send(MAGIC_SERVER_PROFILE_UPDATE, { {"picture", QString()} });
+        QVERIFY(owner.await(MAGIC_SERVER_PROFILE_UPDATE_RESPONSE, &f));
+        QVERIFY(b.await(MAGIC_SERVER_PROFILE_CHANGED, &f));
+        QVERIFY(f.payload.value("icon").toString().isEmpty());
+        QVERIFY(f.payload.value("animated").toString().isEmpty());
+
+        // In the audit log as the owner's.
+        owner.send(MAGIC_AUDIT_LOG_REQUEST, { {"action", "settings.server_profile"} });
+        QVERIFY(owner.await(MAGIC_AUDIT_LOG_RESPONSE, &f));
+        QVERIFY(!f.payload.value("entries").toArray().isEmpty());
+
+        // As it was, for the cases after this one.
+        owner.send(MAGIC_SERVER_PROFILE_UPDATE, { {"name", "TestServer"}, {"motd", "Welcome!"} });
+        QVERIFY(owner.await(MAGIC_SERVER_PROFILE_UPDATE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("status").toString(), QStringLiteral("success"));
     }
 
     void broadcastsNeverReachAConnectionThatHasNotLoggedIn() {

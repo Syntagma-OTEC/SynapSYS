@@ -56,6 +56,9 @@ public:
      */
     void setSettingsVisible(bool visible);
 
+    /** @brief Shown as a preview: no buttons, the name and message across the whole width. */
+    void setPreview();
+
     /** @return The height of the name, and of the message under it when there is one, with the panel's padding. */
     QSize sizeHint() const override;
 
@@ -88,6 +91,7 @@ private:
 
     QString name_;
     QString icon_;
+    bool animated_ = false;
     QString message_;
 
     /** @brief Opens the server's settings. */

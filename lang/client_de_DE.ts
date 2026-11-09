@@ -2662,6 +2662,14 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
             <source>messageBox.privateThreadLimit.error</source>
             <translation>Du hast in diesem Kanal schon so viele aktive private Threads, wie du darfst. Archiviere zuerst einen.</translation>
         </message>
+        <message>
+            <source>messageBox.serverNameInvalid.error</source>
+            <translation>Der Name des Servers muss 2 bis 40 Zeichen lang sein.</translation>
+        </message>
+        <message>
+            <source>messageBox.motdTooLong.error</source>
+            <translation>Die Nachricht des Tages darf höchstens 200 Zeichen lang sein.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -5380,6 +5388,14 @@ In deiner E-Mail-App öffnen?</translation>
             <source>label.introSecurity</source>
             <translation>Die Apoptosis-Codes des Servers und wie seine Daten gespeichert werden. Nur der Eigentümer sieht diese Seite.</translation>
         </message>
+        <message>
+            <source>label.navServerProfile</source>
+            <translation>Serverprofil</translation>
+        </message>
+        <message>
+            <source>label.introServerProfile</source>
+            <translation>Wie der Server für alle erscheint: auf der Anmeldeseite, in gespeicherten Servern und oben über der Kanalliste. Nur der Eigentümer kann es ändern.</translation>
+        </message>
     </context>
     <context>
         <name>ServerHeader</name>
@@ -6453,6 +6469,26 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>audit.detail.threadPeopleRemoved</source>
             <translation>Entfernt: %1</translation>
+        </message>
+        <message>
+            <source>audit.settings.server_profile</source>
+            <translation>%1 hat das Serverprofil geändert</translation>
+        </message>
+        <message>
+            <source>audit.detail.serverRenamed</source>
+            <translation>Name: %1 → %2</translation>
+        </message>
+        <message>
+            <source>audit.detail.motdChanged</source>
+            <translation>Nachricht des Tages geändert</translation>
+        </message>
+        <message>
+            <source>audit.detail.serverPictureSet</source>
+            <translation>Neues Bild</translation>
+        </message>
+        <message>
+            <source>audit.detail.serverPictureRemoved</source>
+            <translation>Bild entfernt</translation>
         </message>
     </context>
     <context>
@@ -21101,6 +21137,85 @@ Erreicht unter %2</translation>
         <message>
             <source>button.close</source>
             <translation>Schließen</translation>
+        </message>
+    </context>
+    <context>
+        <name>ServerProfileSection</name>
+        <message>
+            <source>label.imagesFilter</source>
+            <translation>Bilder (*.png *.jpg *.jpeg *.webp *.gif *.bmp)</translation>
+        </message>
+        <message>
+            <source>label.invalidImageTitle</source>
+            <translation>Ungültiges Bild</translation>
+        </message>
+        <message>
+            <source>errorMsg.invalidImage</source>
+            <translation>Diese Datei konnte nicht als Bild gelesen werden.</translation>
+        </message>
+        <message>
+            <source>label.pictureTooLargeTitle</source>
+            <translation>Bild zu groß</translation>
+        </message>
+        <message>
+            <source>errorMsg.pictureFileTooLarge</source>
+            <translation>Diese Datei ist größer als 10 MB. Wähle eine kleinere.</translation>
+        </message>
+        <message>
+            <source>errorMsg.animatedTooLarge</source>
+            <translation>Zugeschnitten und verkleinert ist diese Animation noch %1 MB groß, erlaubt sind höchstens %2 MB. Versuch es mit einer kürzeren.</translation>
+        </message>
+        <message>
+            <source>errorMsg.animatedTooLong</source>
+            <translation>Diese Animation hat zu viele Einzelbilder. Versuch es mit einer kürzeren.</translation>
+        </message>
+        <message>
+            <source>label.connectionEnded</source>
+            <translation>Die Verbindung wurde getrennt, bevor der Server antwortete. Versuche es erneut, sobald sie wieder steht.</translation>
+        </message>
+        <message>
+            <source>label.preparingPicture</source>
+            <translation>Bild wird vorbereitet …</translation>
+        </message>
+        <message>
+            <source>label.serverPicture</source>
+            <translation>Bild</translation>
+        </message>
+        <message>
+            <source>label.serverPictureHint</source>
+            <translation>PNG, JPEG oder GIF. Du schneidest es zuerst quadratisch zu. Ein GIF läuft für angemeldete Mitglieder; die Anmeldeseite und gespeicherte Server zeigen sein erstes Bild.</translation>
+        </message>
+        <message>
+            <source>button.uploadPicture</source>
+            <translation>Bild hochladen</translation>
+        </message>
+        <message>
+            <source>button.removePicture</source>
+            <translation>Entfernen</translation>
+        </message>
+        <message>
+            <source>label.serverNameField</source>
+            <translation>Servername</translation>
+        </message>
+        <message>
+            <source>label.motdField</source>
+            <translation>Nachricht des Tages</translation>
+        </message>
+        <message>
+            <source>label.headerPreview</source>
+            <translation>Vorschau</translation>
+        </message>
+        <message>
+            <source>label.serverNameCount</source>
+            <translation>%1–%2 Zeichen · %3 / %2</translation>
+        </message>
+        <message>
+            <source>label.motdCount</source>
+            <translation>Reiner Text, eine Zeile im Kopf, ganz beim Darüberfahren · %1 / %2</translation>
+        </message>
+        <message>
+            <source>label.selectServerPictureTitle</source>
+            <translation>Bild des Servers wählen</translation>
         </message>
     </context>
 </TS>

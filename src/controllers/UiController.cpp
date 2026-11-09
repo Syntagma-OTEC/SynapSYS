@@ -39,6 +39,7 @@
 #include "src/ui/pages/OverlayMessages.h"
 #include "src/ui/pages/PageStack.h"
 #include "src/ui/pages/ServerSettingsPage.h"
+#include "src/ui/pages/server/ServerProfileSection.h"
 #include "src/ui/pages/server/ChannelsSection.h"
 #include "src/ui/pages/server/AuditLogSection.h"
 #include "src/ui/pages/server/InvitesSection.h"
@@ -548,12 +549,32 @@ void UiController::updateAdminAccess() {
 }
 
 void UiController::setServerIdentity(const QString& name, const QString& iconBase64) {
-    serverHeader_->setServer(name, iconBase64);
+    serverName_ = name;
+    serverStill_ = iconBase64;
+    showServerProfile();
+}
+
+void UiController::setServerMotd(const QString& motd) {
+    serverMotd_ = motd;
+    serverHeader_->setMessage(motd);
+    if (serverSettings_) serverSettings_->setServerProfile(serverName_, serverMotd_, serverStill_, serverGif_);
+}
+
+void UiController::setServerAnimatedPicture(const QString& gifBase64) {
+    serverGif_ = gifBase64;
+    showServerProfile();
+}
+
+void UiController::showServerProfile() {
+    // The animated picture where there is one, its still one until it has come.
+    const QString shown = serverGif_.isEmpty() ? serverStill_ : serverGif_;
+    serverHeader_->setServer(serverName_, shown);
     if (serverSettings_) {
-        serverSettings_->setServerName(name);
-        serverSettings_->setServerIcon(iconBase64);
+        serverSettings_->setServerName(serverName_);
+        serverSettings_->setServerIcon(serverStill_);
+        serverSettings_->setServerProfile(serverName_, serverMotd_, serverStill_, serverGif_);
     }
-    emit serverIdentityChanged(name, iconBase64);
+    emit serverIdentityChanged(serverName_, serverStill_);
 }
 
 void UiController::setCodesArmed(bool armed) {
@@ -570,7 +591,8 @@ void UiController::openServerSettings() {
     if (pages_->raise(ServerSettingsPage::pageKey())) return;
 
     auto* page = new ServerSettingsPage(serverHeader_->name(), channelModel, adminUserModel, session_);
-    page->setServerIcon(serverHeader_->iconBase64());
+    page->setServerIcon(serverStill_);
+    page->setServerProfile(serverName_, serverMotd_, serverStill_, serverGif_);
     page->setCodesArmed(codesArmed_);
     if (!page->hasVisibleSection()) {
         delete page;
@@ -602,6 +624,7 @@ void UiController::openServerSettings() {
     connect(page, &ServerSettingsPage::requestAuditLog, this, &UiController::requestAuditLog);
     connect(page, &ServerSettingsPage::requestSettings, this, &UiController::requestServerSettings);
     connect(page, &ServerSettingsPage::requestSettingUpdate, this, &UiController::requestServerSettingUpdate);
+    connect(page, &ServerSettingsPage::requestServerProfileSave, this, &UiController::requestServerProfileSave);
     connect(page, &ServerSettingsPage::requestExpressionAdd, this, &UiController::requestExpressionAdd);
     connect(page, &ServerSettingsPage::requestExpressionRename, this, &UiController::requestExpressionRename);
     connect(page, &ServerSettingsPage::requestExpressionDelete, this, &UiController::requestExpressionDelete);
@@ -840,6 +863,14 @@ void UiController::onExpressionAnswered(const QString& op, const QJsonObject& an
 
 void UiController::onServerSettingRefused(const QString& error) {
     if (serverSettings_) serverSettings_->limits()->onRefused(error);
+}
+
+void UiController::onServerProfileSaved() {
+    if (serverSettings_) serverSettings_->profile()->onSaved();
+}
+
+void UiController::onServerProfileRefused(const QString& error) {
+    if (serverSettings_) serverSettings_->profile()->onRefused(error);
 }
 
 void UiController::onChannelBatchApplied(const QHash<QString, uint64_t>& mappings) {

@@ -150,6 +150,9 @@ void ServerListController::connectSignals() {
         // Every handshake says it; the list is rebuilt only for one that changed.
         if (serverManager_.setIcon(serverId, iconBase64)) populateServerList();
     });
+    connect(socketManager_, &network::SocketManager::serverNameUpdated, this, [this](const QString& serverId, const QString& name) {
+        if (serverManager_.setName(serverId, name)) populateServerList();
+    });
 }
 
 void ServerListController::populateServerList() {

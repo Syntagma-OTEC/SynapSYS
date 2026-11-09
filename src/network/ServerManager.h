@@ -80,6 +80,14 @@ namespace synapsys::network {
          */
         bool setIcon(const QString& id, const QString& iconBase64);
 
+        /**
+         * @brief Updates the name of a saved server, as it signed it in a handshake.
+         * @param id The entry's identifier.
+         * @param name The name, already cleaned for showing.
+         * @return Whether what is kept changed.
+         */
+        bool setName(const QString& id, const QString& name);
+
         /** @brief Longest icon kept, as base64 (a little over 512 KB of picture). */
         static constexpr qsizetype kMaxIconBase64 = 700 * 1024;
 

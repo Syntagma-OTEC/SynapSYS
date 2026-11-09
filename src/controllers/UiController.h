@@ -177,6 +177,15 @@ namespace synapsys::controller {
          */
         void setServerIdentity(const QString& name, const QString& iconBase64);
 
+        /** @brief The connected server's message of the day: under its name, and for its owner to change. */
+        void setServerMotd(const QString& motd);
+
+        /**
+         * @brief The connected server's animated picture, shown instead of its still one where the header plays it.
+         * @param gifBase64 The GIF; empty for none.
+         */
+        void setServerAnimatedPicture(const QString& gifBase64);
+
         /** @brief Whether the connected server's Apoptosis Codes are armed, for Server Settings › Security. */
         void setCodesArmed(bool armed);
 
@@ -303,6 +312,12 @@ namespace synapsys::controller {
          * @param error The translated reason.
          */
         void onServerSettingRefused(const QString& error);
+
+        /** @brief Saving the server's profile went through. */
+        void onServerProfileSaved();
+
+        /** @brief Saving the server's profile was refused; @p error is the translated reason. */
+        void onServerProfileRefused(const QString& error);
 
         /** @brief The server answered a change to its emoji and stickers. */
         void onExpressionAnswered(const QString& op, const QJsonObject& answer);
@@ -512,6 +527,9 @@ namespace synapsys::controller {
          */
         void requestServerSettingUpdate(const QString& name, int value);
 
+        /** @brief The owner saved the server's profile: {name?, motd?, picture?, still?}. */
+        void requestServerProfileSave(const QJsonObject& changes);
+
         /** @brief Adds one of the server's emoji or stickers. */
         void requestExpressionAdd(const QString& kind, const QString& name, const QString& imageBase64);
         /** @brief Renames one. */
@@ -653,6 +671,15 @@ namespace synapsys::controller {
 
         /** @brief What the connected server said about its Apoptosis Codes, for a settings page opened later. */
         bool codesArmed_ = false;
+
+        /** @brief The connected server's profile: its name, still and animated pictures, and message of the day. */
+        QString serverName_;
+        QString serverStill_;
+        QString serverGif_;
+        QString serverMotd_;
+
+        /** @brief Shows the profile wherever it is shown: the header, and the server settings when open. */
+        void showServerProfile();
 
         /** @brief Imports server templates for the Template section; null until set. */
         TemplateImportController* templateImporter_ = nullptr;

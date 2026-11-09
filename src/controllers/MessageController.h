@@ -414,6 +414,30 @@ namespace synapsys::controller {
         void serverSettingRefused(const QString& error);
 
         /**
+         * @brief The owner saved the server's profile; everyone is told.
+         * @param name Its name, as sent: shown through the untrusted-text helpers.
+         * @param motd Its message of the day, likewise.
+         * @param iconBase64 Its still picture, a PNG; empty for none.
+         * @param animatedHash The hash of its animated picture, hex; empty for none.
+         */
+        void serverProfileChanged(const QString& name, const QString& motd, const QString& iconBase64, const QString& animatedHash);
+
+        /** @brief At login: the hash of the server's animated picture, hex; empty for none. */
+        void serverPictureAnnounced(const QString& animatedHash);
+
+        /** @brief The server's animated picture arrived, as asked for by @p hash. */
+        void serverPictureReceived(const QString& hash, const QByteArray& gif);
+
+        /** @brief Saving the server's profile went through. */
+        void serverProfileSaved();
+
+        /**
+         * @brief Saving the server's profile was refused.
+         * @param error What the server said, translated.
+         */
+        void serverProfileRefused(const QString& error);
+
+        /**
          * @brief The server said what its limits are: at login, and when one changes.
          * @param limits Setting name to value.
          */

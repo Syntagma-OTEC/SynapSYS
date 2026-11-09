@@ -2662,6 +2662,14 @@ You will be shown the new codes once. Continue?</translation>
             <source>messageBox.privateThreadLimit.error</source>
             <translation>You have as many active private threads in this channel as you may. Archive one first.</translation>
         </message>
+        <message>
+            <source>messageBox.serverNameInvalid.error</source>
+            <translation>The server’s name must be 2 to 40 characters.</translation>
+        </message>
+        <message>
+            <source>messageBox.motdTooLong.error</source>
+            <translation>The message of the day can be at most 200 characters.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -5380,6 +5388,14 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
             <source>label.introSecurity</source>
             <translation>The server’s Apoptosis Codes and how its data is stored. Only the owner sees this page.</translation>
         </message>
+        <message>
+            <source>label.navServerProfile</source>
+            <translation>Server profile</translation>
+        </message>
+        <message>
+            <source>label.introServerProfile</source>
+            <translation>How the server shows up for everyone: on the sign-in page, in saved servers and at the top of the channel list. Only the owner can change it.</translation>
+        </message>
     </context>
     <context>
         <name>ServerHeader</name>
@@ -6453,6 +6469,26 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>audit.detail.threadPeopleRemoved</source>
             <translation>Removed: %1</translation>
+        </message>
+        <message>
+            <source>audit.settings.server_profile</source>
+            <translation>%1 changed the server profile</translation>
+        </message>
+        <message>
+            <source>audit.detail.serverRenamed</source>
+            <translation>Name: %1 → %2</translation>
+        </message>
+        <message>
+            <source>audit.detail.motdChanged</source>
+            <translation>Message of the day changed</translation>
+        </message>
+        <message>
+            <source>audit.detail.serverPictureSet</source>
+            <translation>New picture</translation>
+        </message>
+        <message>
+            <source>audit.detail.serverPictureRemoved</source>
+            <translation>Picture removed</translation>
         </message>
     </context>
     <context>
@@ -21101,6 +21137,85 @@ Reached at %2</translation>
         <message>
             <source>button.close</source>
             <translation>Close</translation>
+        </message>
+    </context>
+    <context>
+        <name>ServerProfileSection</name>
+        <message>
+            <source>label.imagesFilter</source>
+            <translation>Images (*.png *.jpg *.jpeg *.webp *.gif *.bmp)</translation>
+        </message>
+        <message>
+            <source>label.invalidImageTitle</source>
+            <translation>Invalid image</translation>
+        </message>
+        <message>
+            <source>errorMsg.invalidImage</source>
+            <translation>That file could not be read as an image.</translation>
+        </message>
+        <message>
+            <source>label.pictureTooLargeTitle</source>
+            <translation>Picture too large</translation>
+        </message>
+        <message>
+            <source>errorMsg.pictureFileTooLarge</source>
+            <translation>That file is over 10 MB. Choose a smaller one.</translation>
+        </message>
+        <message>
+            <source>errorMsg.animatedTooLarge</source>
+            <translation>Cropped and scaled, this animation is still %1 MB, and the most it may be is %2 MB. Try a shorter one.</translation>
+        </message>
+        <message>
+            <source>errorMsg.animatedTooLong</source>
+            <translation>That animation has too many frames. Try a shorter one.</translation>
+        </message>
+        <message>
+            <source>label.connectionEnded</source>
+            <translation>The connection ended before the server answered. Try again once it is back.</translation>
+        </message>
+        <message>
+            <source>label.preparingPicture</source>
+            <translation>Preparing the picture…</translation>
+        </message>
+        <message>
+            <source>label.serverPicture</source>
+            <translation>Picture</translation>
+        </message>
+        <message>
+            <source>label.serverPictureHint</source>
+            <translation>PNG, JPEG or GIF. You crop it to a square first. A GIF plays for signed-in members; the sign-in page and saved servers show its first frame.</translation>
+        </message>
+        <message>
+            <source>button.uploadPicture</source>
+            <translation>Upload picture</translation>
+        </message>
+        <message>
+            <source>button.removePicture</source>
+            <translation>Remove</translation>
+        </message>
+        <message>
+            <source>label.serverNameField</source>
+            <translation>Server name</translation>
+        </message>
+        <message>
+            <source>label.motdField</source>
+            <translation>Message of the day</translation>
+        </message>
+        <message>
+            <source>label.headerPreview</source>
+            <translation>Preview</translation>
+        </message>
+        <message>
+            <source>label.serverNameCount</source>
+            <translation>%1–%2 characters · %3 / %2</translation>
+        </message>
+        <message>
+            <source>label.motdCount</source>
+            <translation>Plain text, one line in the header, all of it on hover · %1 / %2</translation>
+        </message>
+        <message>
+            <source>label.selectServerPictureTitle</source>
+            <translation>Choose the server’s picture</translation>
         </message>
     </context>
 </TS>

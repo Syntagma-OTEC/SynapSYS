@@ -143,6 +143,18 @@ private:
     /** @brief True from asking the server to delete the account until it answers. */
     bool accountDeletionAsked_ = false;
 
+    /** @brief The server's animated picture: the hash it said at login or since, and the one last fetched, by server. */
+    QString serverAnimatedHash_;
+    QString serverGifFor_;
+    QString serverGifHash_;
+    QString serverGifBase64_;
+
+    /** @brief The server said the hash of its animated picture: shown from what is kept, or asked for. */
+    void onServerPictureAnnounced(const QString& hash);
+
+    /** @brief The server's animated picture arrived: kept and shown if it is the one asked for, whole and playable. */
+    void onServerPictureReceived(const QString& hash, const QByteArray& gif);
+
     /**
      * @brief True from an owner's forced password change until its recovery details are shown.
      *

@@ -15,6 +15,7 @@
 #include "src/ui/pages/server/MembersSection.h"
 #include "src/ui/pages/server/RolesSection.h"
 #include "src/ui/pages/server/SecuritySection.h"
+#include "src/ui/pages/server/ServerProfileSection.h"
 #include "src/ui/pages/server/TemplateSection.h"
 #include "src/ui/pages/server/reflexes/ReflexesSection.h"
 
@@ -45,6 +46,7 @@ ServerSettingsPage::ServerSettingsPage(const QString& serverName, QStandardItemM
     security_ = new SecuritySection;
     expressions_ = new ExpressionsSection(session_);
     templates_ = new TemplateSection(session_, channels);
+    profile_ = new ServerProfileSection;
     templates_->setServerName(serverName);
 
     // Whose settings these are, over the search field: as the board draws it.
@@ -75,7 +77,10 @@ ServerSettingsPage::ServerSettingsPage(const QString& serverName, QStandardItemM
     stackWhenNarrow(static_cast<QBoxLayout*>(roles_->layout()), kPanesSideBySide);
     stackWhenNarrow(static_cast<QBoxLayout*>(members_->layout()), kPanesSideBySide);
 
-    // Grouped by what they are about: people, channels, automation, safety, the server as a whole.
+    // Grouped by what they are about: the server as a whole, people, channels, automation, safety.
+    serverHeading_   = addHeading(tr("label.navGroupServer"));
+    profileSection_  = addSection(profile_, tr("label.navServerProfile"), QStringLiteral("id"));
+    templateSection_ = addSection(templates_, tr("label.navTemplate"), QStringLiteral("export"));
     peopleHeading_   = addHeading(tr("label.navGroupPeople"));
     membersSection_  = addSection(members_, tr("label.navMembers"), QStringLiteral("members"));
     rolesSection_    = addSection(roles_, tr("label.navRoles"), QStringLiteral("roles"));
@@ -89,8 +94,6 @@ ServerSettingsPage::ServerSettingsPage(const QString& serverName, QStandardItemM
     securitySection_ = addSection(security_, tr("label.navSecurity"), QStringLiteral("lock"));
     auditLogSection_ = addSection(auditLog_, tr("label.navAuditLog"), QStringLiteral("history"));
     limitsSection_   = addSection(limits_, tr("label.navLimits"), QStringLiteral("database"));
-    serverHeading_   = addHeading(tr("label.navGroupServer"));
-    templateSection_ = addSection(templates_, tr("label.navTemplate"), QStringLiteral("export"));
     refreshIntros();
 
     connect(channels_, &ChannelsSection::requestChannelUpdate, this, &ServerSettingsPage::requestChannelUpdate);
@@ -109,6 +112,7 @@ ServerSettingsPage::ServerSettingsPage(const QString& serverName, QStandardItemM
     connect(expressions_, &ExpressionsSection::requestAdd, this, &ServerSettingsPage::requestExpressionAdd);
     connect(expressions_, &ExpressionsSection::requestRename, this, &ServerSettingsPage::requestExpressionRename);
     connect(expressions_, &ExpressionsSection::requestDelete, this, &ServerSettingsPage::requestExpressionDelete);
+    connect(profile_, &ServerProfileSection::requestSave, this, &ServerSettingsPage::requestServerProfileSave);
 
     updatePermissions();
 }
@@ -131,6 +135,8 @@ bool ServerSettingsPage::updatePermissions() {
     setSectionVisible(securitySection_, in && session_->isOwner());
     // The whole shape of the server at once: its owner's alone, as the server holds it.
     setSectionVisible(templateSection_, in && session_->isOwner());
+    // How the server shows itself to everyone, before they sign in too: its owner's alone, as the server holds it.
+    setSectionVisible(profileSection_, in && session_->isOwner());
     return hasVisibleSection();
 }
 
@@ -139,6 +145,12 @@ void ServerSettingsPage::onConnectionEnded() {
     invites_->onConnectionEnded();
     limits_->onConnectionEnded();
     reflexes_->onConnectionEnded();
+    profile_->onConnectionEnded();
+}
+
+void ServerSettingsPage::setServerProfile(const QString& name, const QString& motd, const QString& stillBase64,
+                                          const QString& gifBase64) {
+    profile_->setProfile(name, motd, stillBase64, gifBase64);
 }
 
 void ServerSettingsPage::setServerName(const QString& serverName) {
@@ -174,6 +186,7 @@ void ServerSettingsPage::showSection(Section section) {
         case Section::Limits:   index = limitsSection_;   break;
         case Section::Expressions: index = expressionsSection_; break;
         case Section::Template: index = templateSection_; break;
+        case Section::ServerProfile: index = profileSection_; break;
     }
 
     if (index >= 0 && isSectionVisible(index)) setCurrentSection(index);
@@ -181,7 +194,7 @@ void ServerSettingsPage::showSection(Section section) {
 
 bool ServerSettingsPage::canClose() {
     if (leaveConfirmed_ || !(channels_->hasUnsavedChanges() || roles_->hasUnsavedChanges() || reflexes_->hasUnsavedChanges()
-                             || limits_->hasUnsavedChanges())) return true;
+                             || limits_->hasUnsavedChanges() || profile_->hasUnsavedChanges())) return true;
 
     synapsys::ui::askToConfirm(this, tr("messageBox.unsavedChanges.title"), tr("messageBox.unsavedChanges.body"), [this] {
         leaveConfirmed_ = true;
@@ -201,6 +214,8 @@ void ServerSettingsPage::retranslate() {
     setSectionTitle(limitsSection_, tr("label.navLimits"));
     setSectionTitle(securitySection_, tr("label.navSecurity"));
     setSectionTitle(templateSection_, tr("label.navTemplate"));
+    setSectionTitle(profileSection_, tr("label.navServerProfile"));
+    profile_->retranslate();
 
     setHeadingText(peopleHeading_, tr("label.navGroupPeople"));
     setHeadingText(channelsHeading_, tr("label.navGroupChannels"));
@@ -220,6 +235,7 @@ void ServerSettingsPage::refreshIntros() {
     setSectionIntro(auditLogSection_, tr("label.introAuditLog"));
     setSectionIntro(reflexesSection_, ReflexesSection::introText());
     setSectionIntro(securitySection_, tr("label.introSecurity"));
+    setSectionIntro(profileSection_, tr("label.introServerProfile"));
 
     // Pages that said what they are for in a line of their own say it here, in their own words.
     setSectionIntro(invitesSection_, QCoreApplication::translate("InvitesSection", "label.inviteSingleUse"));

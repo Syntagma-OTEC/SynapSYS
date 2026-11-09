@@ -27,6 +27,10 @@
 #include "src/ui/pages/UserSettingsPage.h"
 #include "src/ui/pages/VoiceSection.h"
 #include "src/controllers/VoiceCues.h"
+#include "src/utils/AnimatedPicture.h"
+#include "src/utils/PictureMovie.h"
+#include "src/utils/TextSanitize.h"
+#include <sodium.h>
 #include "src/ui/components/models/UiMessageModel.h"
 #include "src/ui/components/elements/Markdown/MessageDocument.h"
 #include "src/utils/AttachmentFiles.h"
@@ -232,6 +236,29 @@ void AppController::connectSignals() {
         model::SavedServer server;
         if (serverId == socketManager->connectedServerId() && serverListController_->serverManager().find(serverId, server))
             uiController->setServerIdentity(server.name.isEmpty() ? server.host : server.name, iconBase64);
+    });
+
+    // The server's profile, as its owner saves it: told to everyone online; its animated picture asked for by hash.
+    connect(uiController, &UiController::requestServerProfileSave, this, [this](const QJsonObject& changes) {
+        socketManager->sendSecureRequest(MAGIC_SERVER_PROFILE_UPDATE, QJsonDocument(changes).toJson(QJsonDocument::Compact));
+    });
+    connect(messageController, &MessageController::serverProfileSaved, uiController, &UiController::onServerProfileSaved);
+    connect(messageController, &MessageController::serverProfileRefused, uiController, &UiController::onServerProfileRefused);
+    connect(messageController, &MessageController::serverPictureAnnounced, this, &AppController::onServerPictureAnnounced);
+    connect(messageController, &MessageController::serverPictureReceived, this, &AppController::onServerPictureReceived);
+    connect(messageController, &MessageController::serverProfileChanged, this,
+            [this](const QString& name, const QString& motd, const QString& iconBase64, const QString& animatedHash) {
+        // Shown cleaned, as the handshake's name is; kept for the server list too.
+        const QString shown = synapsys::text::serverName(name);
+        const QString serverId = socketManager->connectedServerId();
+        auto& servers = serverListController_->serverManager();
+        const bool renamed = servers.setName(serverId, shown);
+        const bool repictured = servers.setIcon(serverId, iconBase64);
+        if (renamed || repictured) serverListController_->populateServerList();
+
+        uiController->setServerIdentity(shown.isEmpty() ? QStringLiteral("?") : shown, iconBase64);
+        uiController->setServerMotd(motd);
+        onServerPictureAnnounced(animatedHash);
     });
 
     connect(socketManager, &SocketManager::recoveryProvisioned,
@@ -1085,6 +1112,38 @@ void AppController::showOwnerWelcome() {
 }
 
 // --- DM conversation switch (cross-cutting: resets composer + typing first) ---
+
+void AppController::onServerPictureAnnounced(const QString& hash) {
+    serverAnimatedHash_ = hash;
+    if (hash.isEmpty()) {
+        uiController->setServerAnimatedPicture(QString());
+        return;
+    }
+
+    // Kept from before, for this server and this picture: shown at once, not fetched again.
+    if (serverGifFor_ == socketManager->connectedServerId() && serverGifHash_ == hash) {
+        uiController->setServerAnimatedPicture(serverGifBase64_);
+        return;
+    }
+    uiController->setServerAnimatedPicture(QString());
+    socketManager->sendSecureRequest(MAGIC_SERVER_PICTURE_REQUEST,
+                                     QJsonDocument(QJsonObject{ {"hash", hash} }).toJson(QJsonDocument::Compact));
+}
+
+void AppController::onServerPictureReceived(const QString& hash, const QByteArray& gif) {
+    // Only the one asked for last, within a picture's bounds, and the bytes it names: hashed as the server hashes them.
+    if (hash.isEmpty() || hash != serverAnimatedHash_ || gif.isEmpty()
+        || gif.size() > synapsys::utils::AnimatedPicture::kMaxAvatarBytes) return;
+    QByteArray digest(crypto_generichash_BYTES, 0);
+    crypto_generichash(reinterpret_cast<unsigned char*>(digest.data()), digest.size(),
+                       reinterpret_cast<const unsigned char*>(gif.constData()), gif.size(), nullptr, 0);
+    if (QString::fromLatin1(digest.toHex()) != hash || !PictureMovie::playable(gif)) return;
+
+    serverGifFor_ = socketManager->connectedServerId();
+    serverGifHash_ = hash;
+    serverGifBase64_ = QString::fromLatin1(gif.toBase64());
+    uiController->setServerAnimatedPicture(serverGifBase64_);
+}
 
 void AppController::openQuickSwitcher() {
     if (!session_->isAuthenticated() || !uiController->chatPage()->isVisible()) return;

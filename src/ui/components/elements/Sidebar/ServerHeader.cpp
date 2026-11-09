@@ -32,6 +32,10 @@ ServerHeader::ServerHeader(QWidget* parent) : QWidget(parent) {
 
     // The icon decodes off the paint thread; it shows once it lands.
     connect(&AvatarCache::instance(), &AvatarCache::avatarReady, this, [this](const QString&) { update(); });
+    // An animated picture moves while the header shows it.
+    connect(&AvatarCache::instance(), &AvatarCache::framesAdvanced, this, [this] {
+        if (animated_ && isVisible()) update();
+    });
 
     settings_ = new PanelButton(QStringLiteral(":/icons/assets/icons/gear.svg"), QStringLiteral("text-bright"), this);
     settings_->setObjectName("serverHeaderSettings");
@@ -48,6 +52,8 @@ ServerHeader::ServerHeader(QWidget* parent) : QWidget(parent) {
 void ServerHeader::setServer(const QString& name, const QString& iconBase64) {
     name_ = name;
     icon_ = iconBase64;
+    // "R0lGOD" is how "GIF8", every GIF's start, reads in base64.
+    animated_ = icon_.startsWith(QLatin1String("R0lGOD"));
     setToolTip(synapsys::ui::plainToolTip(message_.isEmpty() ? name_ : name_ + QLatin1Char('\n') + message_));
     update();
 }
@@ -71,6 +77,12 @@ void ServerHeader::setMessage(const QString& message) {
 void ServerHeader::setSettingsVisible(bool visible) {
     settings_->setVisible(visible);
     placeButtons();
+    update();
+}
+
+void ServerHeader::setPreview() {
+    settings_->hide();
+    disconnect_->hide();
     update();
 }
 
@@ -100,7 +112,8 @@ void ServerHeader::paintEvent(QPaintEvent* event) {
     nameFont.setWeight(QFont::DemiBold);
     const QFontMetrics fm(nameFont);
     const int textX = iconRect.right() + 10;
-    const int right = (settings_->isVisibleTo(this) ? settings_->x() : disconnect_->x()) - 6;
+    const int right = (settings_->isVisibleTo(this) ? settings_->x()
+                       : disconnect_->isVisibleTo(this) ? disconnect_->x() : width() - kPad + 6) - 6;
     const int textW = std::max(0, right - textX);
     p.setFont(nameFont);
     p.setPen(palette().text().color());

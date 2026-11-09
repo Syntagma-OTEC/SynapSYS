@@ -68,6 +68,20 @@ bool ServerManager::setIcon(const QString& id, const QString& iconBase64) {
     return false;
 }
 
+bool ServerManager::setName(const QString& id, const QString& name) {
+    if (name.isEmpty()) return false;
+
+    for (auto& s : servers_) {
+        if (s.id != id) continue;
+        if (s.name == name) return false;
+
+        s.name = name;
+        save();
+        return true;
+    }
+    return false;
+}
+
 bool ServerManager::setApoptosisArmed(const QString& id, bool armed) {
     for (auto& s : servers_) {
         if (s.id != id) continue;

@@ -142,9 +142,7 @@ void EventController::connectSignals() {
             this, &EventController::onSystemMessageReceived);
     connect(messageController, &MessageController::serverBroadcastReceived,
             this, &EventController::onServerBroadcastReceived);
-    connect(messageController, &MessageController::motdReceived, this, [this](const QString& motd) {
-        uiController->chatPage()->serverHeader()->setMessage(motd);
-    });
+    connect(messageController, &MessageController::motdReceived, uiController, &UiController::setServerMotd);
 
     // What the server takes is also the most any file it relays can be.
     connect(messageController, &MessageController::attachmentLimitReceived,
