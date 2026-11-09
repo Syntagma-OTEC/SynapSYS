@@ -100,6 +100,8 @@ public:
             .arg(e.messages).arg(DateTimeFormat::instance().messageTimestamp(e.lastActivity.toLocalTime()));
         if (e.locked && !e.archived)
             under = QCoreApplication::translate("ThreadListPanel", "label.threadLockedSummary").arg(under);
+        if (e.isPrivate)
+            under = QCoreApplication::translate("ThreadListPanel", "label.threadPrivateSummary").arg(under);
         p->drawText(QRect(x, r.top() + nfm.height() + 2, std::max(0, r.right() - x), sfm.height()), Qt::AlignLeft | Qt::AlignVCenter,
                     sfm.elidedText(under, Qt::ElideRight, std::max(0, r.right() - x)));
         p->restore();

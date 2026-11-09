@@ -1743,6 +1743,7 @@ QWidget#voiceMenuVolume QLabel,
 QWidget#voiceBroadcastBanner,
 QWidget#voiceRoomRoles,
 QWidget#voiceRoomStage,
+QWidget#threadAudience,
 QLabel#voiceStageIcon,
 QScrollArea#goLiveScroll,
 QScrollArea#goLiveScroll > QWidget > QWidget,
@@ -1789,7 +1790,8 @@ QLabel#voiceRoomPttTitle {
     font-weight: @type-meta-weight@;
 }
 
-/* Delete room: words in the danger color, no box, at the form's foot. */
+/* Delete room, leave a thread: words in the danger color, no box, at the form's foot. */
+QPushButton#threadLeave,
 QPushButton#voiceRoomDelete {
     background: transparent;
     border: none;
@@ -1797,6 +1799,7 @@ QPushButton#voiceRoomDelete {
     padding: 0 4px;
 }
 
+QPushButton#threadLeave:hover,
 QPushButton#voiceRoomDelete:hover {
     text-decoration: underline;
 }

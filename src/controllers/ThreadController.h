@@ -17,7 +17,9 @@
 #pragma once
 
 #include "src/model/Message.h"
+#include "src/model/RosterMember.h"
 #include "src/model/Thread.h"
+#include "src/ui/components/elements/Threads/ThreadAudience.h"
 
 #include <optional>
 #include <QHash>
@@ -297,6 +299,24 @@ namespace synapsys::controller {
 
         /** @brief The thread being turned into a forum post, asked about. */
         QPointer<ThreadToForumDialog> toForum_;
+
+        /** @brief Shows a private thread's people, for its starter or a moderator to change, or one put in it to leave. */
+        void showPeople();
+
+        /** @return The server's members who can be put in a private thread, by name. */
+        QVector<ThreadAudienceChips::Person> people() const;
+
+        /** @return Whether this account may change who is in @p thread: its starter, or one who manages private threads there. */
+        bool mayChangePeople(const synapsys::model::Thread& thread) const;
+
+        /** @brief Forgets a thread this account no longer sees, keeping only that its first message started one. */
+        void hide(const synapsys::model::Thread& thread);
+
+        /** @brief Who is on the server, for putting in a private thread: id to name and username. */
+        QHash<quint64, ThreadAudienceChips::Person> roster_;
+
+        /** @brief Private threads this account is not in, known only to be there: id to channel. */
+        QHash<quint64, quint64> hidden_;
 
         /** @brief The threads list, and the channel it lists. */
         ThreadListPanel* list_ = nullptr;

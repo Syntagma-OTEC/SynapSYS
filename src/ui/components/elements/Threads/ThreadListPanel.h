@@ -38,6 +38,7 @@ public:
         bool      following = false;
         bool      locked = false;
         bool      archived = false;    ///< Listed after the others, under their own heading.
+        bool      isPrivate = false;
     };
 
     /** @param parent The column it is a page of. */

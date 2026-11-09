@@ -44,9 +44,10 @@ public:
      * @param followers How many follow it.
      * @param state Locked or archived, in words, for a chip after its name; empty for none.
      * @param archived Whether that chip is an archive's rather than a lock's.
+     * @param isPrivate Whether it is a private thread, which the line under its name says.
      */
     void setThread(const QString& name, const QString& channelName, int followers, const QString& state = QString(),
-                   bool archived = false);
+                   bool archived = false, bool isPrivate = false);
 
     /** @brief Shows the header with the thread's name and buttons, or not: in the middle, the channel's bar says. */
     void setHeaderVisible(bool visible);

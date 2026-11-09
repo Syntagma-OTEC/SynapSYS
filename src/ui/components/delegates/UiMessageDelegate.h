@@ -198,6 +198,7 @@ public:
         QString   name;          ///< The thread's name; empty while it is not known.
         int       messages = 0;  ///< How many messages it holds.
         QDateTime lastActivity;  ///< Its newest message.
+        bool      hidden = false; ///< A private thread this account is not in: only that it is there.
     };
 
     /**

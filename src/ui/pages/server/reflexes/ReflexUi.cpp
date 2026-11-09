@@ -233,7 +233,7 @@ namespace synapsys::ui::reflexes {
             } else if (step == QLatin1String("delete")) {
                 steps << (s.value("what").toString() == QLatin1String("recent") ? text("summary.deleteRecent") : text("summary.deleteMessage"));
             } else if (step == QLatin1String("create_thread")) {
-                steps << text("summary.createThread");
+                steps << (s.value("private").toBool() ? text("summary.createPrivateThread") : text("summary.createThread"));
             } else if (step == QLatin1String("create_poll")) {
                 steps << text("summary.createPoll");
             } else if (step == QLatin1String("create_event")) {

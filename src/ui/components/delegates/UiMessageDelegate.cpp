@@ -3092,11 +3092,13 @@ void UiMessageDelegate::paintThreadChip(QPainter* painter, const QStyleOptionVie
     small = synapsys::theme::textFont(synapsys::theme::Text::Meta, small);
     const QFontMetrics nfm(nameFont), sfm(small);
 
-    // What it is called, then how much has been said in it, as much of each as fits.
+    // What it is called, then how much has been said in it, as much of each as fits. A private
+    // thread this account is not in says only that it is one.
     const QString count = info.name.isEmpty() ? QString()
         : tr("label.threadChipMessages").arg(info.messages);
     const int countWidth = count.isEmpty() ? 0 : sfm.horizontalAdvance(count) + 10;
-    const QString name = info.name.isEmpty() ? tr("label.threadChipUnknown") : info.name;
+    const QString name = info.hidden ? tr("label.threadChipPrivate")
+                       : info.name.isEmpty() ? tr("label.threadChipUnknown") : info.name;
     const QString shown = nfm.elidedText(name, Qt::ElideRight, std::max(0, right - x - countWidth));
 
     painter->setFont(nameFont);

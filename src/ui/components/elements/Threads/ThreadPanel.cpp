@@ -39,8 +39,9 @@ public:
         setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
     }
 
-    void set(const QString& name, const QString& channelName, int followers, const QString& state, bool archived) {
+    void set(const QString& name, const QString& channelName, int followers, const QString& state, bool archived, bool isPrivate) {
         archived_ = archived;
+        private_ = isPrivate;
         name_ = name;
         channel_ = channelName;
         followers_ = followers;
@@ -108,7 +109,7 @@ protected:
                        Qt::AlignLeft | Qt::AlignVCenter, state_);
         }
 
-        const QString under = QCoreApplication::translate("ThreadPanel", "label.threadIn").arg(channel_)
+        const QString under = QCoreApplication::translate("ThreadPanel", private_ ? "label.privateThreadIn" : "label.threadIn").arg(channel_)
             + QStringLiteral(" · ")
             + QCoreApplication::translate("ThreadPanel", "label.threadFollowers").arg(followers_);
         p.setFont(small);
@@ -126,6 +127,7 @@ private:
     int followers_ = 0;
     QString state_;
     bool archived_ = false;
+    bool private_ = false;
 };
 
 ThreadPanel::ThreadPanel(QWidget* parent) : QWidget(parent) {
@@ -170,8 +172,9 @@ ThreadPanel::ThreadPanel(QWidget* parent) : QWidget(parent) {
     changeEvent(nullptr);
 }
 
-void ThreadPanel::setThread(const QString& name, const QString& channelName, int followers, const QString& state, bool archived) {
-    header_->set(name, channelName, followers, state, archived);
+void ThreadPanel::setThread(const QString& name, const QString& channelName, int followers, const QString& state, bool archived,
+                            bool isPrivate) {
+    header_->set(name, channelName, followers, state, archived, isPrivate);
 }
 
 void ThreadPanel::setHeaderVisible(bool visible) {

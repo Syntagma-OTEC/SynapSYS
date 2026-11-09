@@ -373,6 +373,9 @@ namespace synapsys::controller {
         /** @brief A thread is gone, with everything said in it. */
         void threadDeleted(const QString& threadId, const QString& channelId);
 
+        /** @brief A message this account sent in private thread @p threadId mentioned these people, who are not in it. */
+        void threadMentionsUnreached(const QString& threadId, const QVector<quint64>& userIds);
+
         /** @brief A thread request was refused; @p error says why, translated. */
         void threadRefused(const QString& error);
 

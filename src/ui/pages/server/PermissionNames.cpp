@@ -52,6 +52,7 @@ QString synapsys::ui::permissionLabel(Permission p) {
         case ShareScreen: return QCoreApplication::translate("RolesSection", "label.permissionShareScreen");
         case Camera: return QCoreApplication::translate("RolesSection", "label.permissionCamera");
         case ManagePublicThreads: return QCoreApplication::translate("RolesSection", "label.permissionManagePublicThreads");
+        case ManagePrivateThreads: return QCoreApplication::translate("RolesSection", "label.permissionManagePrivateThreads");
     }
     return QString();
 }
@@ -102,6 +103,7 @@ QString synapsys::ui::permissionHint(Permission p) {
         case ShareScreen: return QCoreApplication::translate("RolesSection", "tooltip.permissionShareScreen");
         case Camera: return QCoreApplication::translate("RolesSection", "tooltip.permissionCamera");
         case ManagePublicThreads: return QCoreApplication::translate("RolesSection", "tooltip.permissionManagePublicThreads");
+        case ManagePrivateThreads: return QCoreApplication::translate("RolesSection", "tooltip.permissionManagePrivateThreads");
     }
     return QString();
 }

@@ -747,6 +747,7 @@ QString AuditLogSection::summary(const QJsonObject& entry) {
         "channel.list_template_delete", "channel.slowmode", "channel.lock", "channel.unlock", "channel.takeover",
         "channel.roles_page", "channel.voice_settings", "channel.room_create", "channel.room_update", "channel.room_delete",
         "thread.rename", "thread.delete", "thread.lock", "thread.unlock", "thread.archive", "thread.unarchive", "thread.to_forum",
+        "thread.audience",
         "overwrite.set", "overwrite.clear", "overwrite.sync", "overwrite.detach",
         "invite.create", "invite.revoke", "invite.pause", "invite.resume",
         "message.delete", "message.bulk_delete", "message.bulk_move", "message.pin", "message.unpin", "message.card_close",
@@ -793,6 +794,7 @@ QStringList AuditLogSection::detailLines(const QJsonObject& entry) {
         || action == QLatin1String("thread.rename")) {
         if (d.contains("from") && d.contains("to"))
             lines << tr("audit.detail.renamed").arg(clean(d["from"].toString()), clean(d["to"].toString()));
+        if (d["private"].toBool()) lines << tr("audit.detail.privateThread");
     } else if (action == QLatin1String("channel.create")) {
         if (d.contains("inCategory")) lines << tr("audit.detail.category").arg(bare(d["inCategory"].toObject(), true));
 
@@ -823,6 +825,9 @@ QStringList AuditLogSection::detailLines(const QJsonObject& entry) {
     } else if (action.startsWith(QLatin1String("thread.")) && action != QLatin1String("thread.delete")
                && action != QLatin1String("thread.rename")) {
         if (d.contains("thread")) lines << tr("audit.detail.thread").arg(clean(d["thread"].toString()));
+        if (d["private"].toBool()) lines << tr("audit.detail.privateThread");
+        if (d["added"].toInt() > 0) lines << tr("audit.detail.threadPeopleAdded").arg(d["added"].toInt());
+        if (d["removed"].toInt() > 0) lines << tr("audit.detail.threadPeopleRemoved").arg(d["removed"].toInt());
         if (d.contains("forum")) lines << tr("audit.detail.intoForum").arg(clean(d["forum"].toString()));
         if (d.contains("reflex")) {
             const QString name = clean(d["reflex"].toObject()["name"].toString());
@@ -830,6 +835,7 @@ QStringList AuditLogSection::detailLines(const QJsonObject& entry) {
         }
     } else if (action == QLatin1String("thread.delete")) {
         if (d.contains("thread")) lines << tr("audit.detail.thread").arg(clean(d["thread"].toString()));
+        if (d["private"].toBool()) lines << tr("audit.detail.privateThread");
         if (d["messages"].toInt() > 0) lines << tr("audit.detail.messages").arg(d["messages"].toInt());
     } else if (action == QLatin1String("category.delete")) {
         if (d["channels"].toInt() > 0) lines << tr("audit.detail.channelsWithIt").arg(d["channels"].toInt());

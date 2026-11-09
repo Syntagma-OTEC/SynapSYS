@@ -10,6 +10,7 @@
 #include "src/controllers/ReflexController.h"
 #include "src/session/ClientSession.h"
 #include "src/model/Card.h"
+#include "src/model/Thread.h"
 #include "src/ui/components/elements/Cards/CardDialogs.h"
 #include "src/ui/pages/Overlay.h"
 
@@ -322,10 +323,44 @@ namespace synapsys::ui::reflexes {
             ReflexValueEdit* first = valueBox(step.value("text").toString(), text("look.firstMessage"));
             grid->addField(text("look.firstMessage"), first, true);
 
-            reader_ = [this, name, first] {
+            // Private: seen by the reflex's saver, its roles and, where there is one, the member it is about.
+            auto* privately = new QCheckBox(text("look.privateThread"), this);
+            privately->setChecked(step.value("private").toBool());
+            grid->addField(QString(), privately);
+
+            EditorContext* ctx = ctx_;
+            auto* roles = new RoleSelect([ctx] { return holdableRoles(*ctx); },
+                                         [ctx](quint64 id) { return ctx->names.role ? ctx->names.role(id) : QString(); }, this);
+            roles->setMaxIds(synapsys::model::kMaxPrivateThreadRoles);
+            roles->setIds(idsFrom(step.value("roles")));
+            roles->setEmptyText(text("label.noThreadRoles"));
+            grid->addField(text("field.threadRoles"), roles);
+
+            QCheckBox* member = nullptr;
+            if (hasMember(ctx_->trigger)) {
+                member = new QCheckBox(text("look.threadWithMember"), this);
+                member->setChecked(step.value("member").toBool(true));
+                grid->addField(QString(), member);
+                connect(member, &QCheckBox::toggled, this, changed);
+            }
+
+            const auto shown = [privately, roles, member] {
+                FieldGrid::setFieldVisible(roles, privately->isChecked());
+                if (member) FieldGrid::setFieldVisible(member, privately->isChecked());
+            };
+            shown();
+            connect(privately, &QCheckBox::toggled, this, [shown, changed] { shown(); changed(); });
+            connect(roles, &RoleSelect::changed, this, changed);
+
+            reader_ = [this, name, first, privately, roles, member] {
                 QJsonObject o{ {"kind", "create_thread"}, {"title", name->templateText()} };
                 if (!channel_->currentData().toString().isEmpty()) o["channel"] = channel_->currentData().toString();
                 if (!first->templateText().isEmpty()) o["text"] = first->templateText();
+                if (privately->isChecked()) {
+                    o["private"] = true;
+                    o["roles"] = idsJson(roles->ids());
+                    if (member) o["member"] = member->isChecked();
+                }
                 return o;
             };
             return;

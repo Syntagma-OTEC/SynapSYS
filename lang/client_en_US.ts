@@ -2590,6 +2590,10 @@ You will be shown the new codes once. Continue?</translation>
             <source>messageBox.threadTooLong.error</source>
             <translation>This thread has too many messages to become a forum post.</translation>
         </message>
+        <message>
+            <source>messageBox.privateThread.error</source>
+            <translation>A private thread can’t become a forum post.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -3717,6 +3721,10 @@ Open it in your mail app?</translation>
             <source>label.remindedHoursAgo</source>
             <translation>Reminded %1 h ago</translation>
         </message>
+        <message>
+            <source>label.threadChipPrivate</source>
+            <translation>Private thread</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageModel</name>
@@ -4648,6 +4656,14 @@ Open it in your mail app?</translation>
         <message>
             <source>tooltip.permissionManagePublicThreads</source>
             <translation>Lock, archive, rename and delete other members’ threads, and turn threads into forum posts.</translation>
+        </message>
+        <message>
+            <source>label.permissionManagePrivateThreads</source>
+            <translation>Manage private threads</translation>
+        </message>
+        <message>
+            <source>tooltip.permissionManagePrivateThreads</source>
+            <translation>See every private thread, choose who is in it, and lock, archive, rename and delete it.</translation>
         </message>
     </context>
     <context>
@@ -6350,6 +6366,22 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
             <source>audit.detail.intoForum</source>
             <translation>Into: #%1</translation>
         </message>
+        <message>
+            <source>audit.thread.audience</source>
+            <translation>%1 changed who is in a private thread in %2</translation>
+        </message>
+        <message>
+            <source>audit.detail.privateThread</source>
+            <translation>In a private thread</translation>
+        </message>
+        <message>
+            <source>audit.detail.threadPeopleAdded</source>
+            <translation>Added: %1</translation>
+        </message>
+        <message>
+            <source>audit.detail.threadPeopleRemoved</source>
+            <translation>Removed: %1</translation>
+        </message>
     </context>
     <context>
         <name>OwnerWelcomePage</name>
@@ -7105,6 +7137,10 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
             <source>tooltip.closeThread</source>
             <translation>Close thread</translation>
         </message>
+        <message>
+            <source>label.privateThreadIn</source>
+            <translation>Private thread in #%1</translation>
+        </message>
     </context>
     <context>
         <name>ThreadListPanel</name>
@@ -7147,6 +7183,10 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>label.threadLockedSummary</source>
             <translation>Locked · %1</translation>
+        </message>
+        <message>
+            <source>label.threadPrivateSummary</source>
+            <translation>Private · %1</translation>
         </message>
     </context>
     <context>
@@ -7262,6 +7302,46 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>label.threadToForumNoForum</source>
             <translation>There’s no forum here you can post in.</translation>
+        </message>
+        <message>
+            <source>menu.threadPeople</source>
+            <translation>People…</translation>
+        </message>
+        <message>
+            <source>menu.leaveThread</source>
+            <translation>Leave thread</translation>
+        </message>
+        <message>
+            <source>label.leaveThreadTitle</source>
+            <translation>Leave thread</translation>
+        </message>
+        <message>
+            <source>label.leaveThreadBody</source>
+            <translation>Leave “%1”? You’ll only see it again if someone adds you back.</translation>
+        </message>
+        <message>
+            <source>messageBox.threadUnreached.title</source>
+            <translation>Not in this thread</translation>
+        </message>
+        <message>
+            <source>label.threadUnreachedAdd</source>
+            <translation>%1 can’t see “%2”, so they weren’t notified. Add them under People in the thread menu.</translation>
+        </message>
+        <message>
+            <source>label.threadUnreachedAsk</source>
+            <translation>%1 can’t see “%2”, so they weren’t notified. Its starter or a moderator can add them.</translation>
+        </message>
+        <message>
+            <source>messageBox.privateThread.title</source>
+            <translation>Private thread</translation>
+        </message>
+        <message>
+            <source>label.privateThreadNotIn</source>
+            <translation>You’re not in this private thread. Its starter or a moderator can add you.</translation>
+        </message>
+        <message>
+            <source>label.unknownMember</source>
+            <translation>Unknown member</translation>
         </message>
     </context>
     <context>
@@ -16867,6 +16947,26 @@ Top 5:
             <source>reason.notAThread</source>
             <translation>It didn’t happen in a thread.</translation>
         </message>
+        <message>
+            <source>look.privateThread</source>
+            <translation>Private thread</translation>
+        </message>
+        <message>
+            <source>field.threadRoles</source>
+            <translation>Roles in it</translation>
+        </message>
+        <message>
+            <source>label.noThreadRoles</source>
+            <translation>No roles</translation>
+        </message>
+        <message>
+            <source>look.threadWithMember</source>
+            <translation>Put the member in it</translation>
+        </message>
+        <message>
+            <source>summary.createPrivateThread</source>
+            <translation>start a private thread</translation>
+        </message>
     </context>
     <context>
         <name>CommandPopup</name>
@@ -20714,6 +20814,107 @@ Reached at %2</translation>
         <message>
             <source>button.threadToForum</source>
             <translation>Create post</translation>
+        </message>
+    </context>
+    <context>
+        <name>ThreadStartDialog</name>
+        <message>
+            <source>label.startThreadTitle</source>
+            <translation>Start a thread</translation>
+        </message>
+        <message>
+            <source>label.threadStartIn</source>
+            <translation>In #%1</translation>
+        </message>
+        <message>
+            <source>label.threadNameLabel</source>
+            <translation>Name</translation>
+        </message>
+        <message>
+            <source>placeholder.threadName</source>
+            <translation>What’s it about?</translation>
+        </message>
+        <message>
+            <source>label.threadPrivate</source>
+            <translation>Private thread</translation>
+        </message>
+        <message>
+            <source>label.threadPrivateNote</source>
+            <translation>Only you, the roles and people you add, and moderators can see it.</translation>
+        </message>
+        <message>
+            <source>label.threadWhoIsIn</source>
+            <translation>Who’s in it</translation>
+        </message>
+        <message>
+            <source>label.threadOnlyYou</source>
+            <translation>Just you for now.</translation>
+        </message>
+        <message>
+            <source>label.threadAudienceLimits</source>
+            <translation>Up to %1 roles and %2 people.</translation>
+        </message>
+        <message>
+            <source>button.cancel</source>
+            <translation>Cancel</translation>
+        </message>
+        <message>
+            <source>button.startThread</source>
+            <translation>Start thread</translation>
+        </message>
+    </context>
+    <context>
+        <name>ThreadPeopleDialog</name>
+        <message>
+            <source>dialog.threadPeople.title</source>
+            <translation>People in this thread</translation>
+        </message>
+        <message>
+            <source>label.threadPeopleOf</source>
+            <translation>%1 · private thread in #%2</translation>
+        </message>
+        <message>
+            <source>label.threadStartedBy</source>
+            <translation>Started by</translation>
+        </message>
+        <message>
+            <source>label.threadRolesAndPeople</source>
+            <translation>Roles and people</translation>
+        </message>
+        <message>
+            <source>label.threadNobodyElse</source>
+            <translation>Nobody else yet.</translation>
+        </message>
+        <message>
+            <source>label.threadModeratorsSee</source>
+            <translation>Moderators who manage private threads can always see it.</translation>
+        </message>
+        <message>
+            <source>button.leaveThread</source>
+            <translation>Leave thread</translation>
+        </message>
+        <message>
+            <source>button.cancel</source>
+            <translation>Cancel</translation>
+        </message>
+        <message>
+            <source>button.save</source>
+            <translation>Save</translation>
+        </message>
+        <message>
+            <source>button.close</source>
+            <translation>Close</translation>
+        </message>
+    </context>
+    <context>
+        <name>ThreadAudienceChips</name>
+        <message>
+            <source>tooltip.threadAddPeople</source>
+            <translation>Add roles or people</translation>
+        </message>
+        <message>
+            <source>tooltip.threadRemovePerson</source>
+            <translation>Remove from the thread</translation>
         </message>
     </context>
 </TS>

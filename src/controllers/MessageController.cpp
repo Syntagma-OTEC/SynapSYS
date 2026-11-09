@@ -453,6 +453,7 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
         {"THREAD_ARCHIVED",    "messageBox.threadArchived.error"},
         {"ALREADY_MOVED",      "messageBox.alreadyMoved.error"},
         {"NOTHING_TO_MOVE",    "messageBox.nothingToMove.error"},
+        {"PRIVATE_THREAD",     "messageBox.privateThread.error"},
         {"TOO_LONG",           "messageBox.threadTooLong.error"},
         {"NOT_QA",             "messageBox.notQa.error"},
         {"OWN_ANSWER",         "messageBox.ownAnswer.error"},
@@ -1478,6 +1479,7 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_THREAD_RENAME_RESPONSE:
     case MAGIC_THREAD_DELETE_RESPONSE:
     case MAGIC_THREAD_FOLLOW_RESPONSE:
+    case MAGIC_THREAD_AUDIENCE_RESPONSE:
     case MAGIC_THREAD_LOCK_RESPONSE:
     case MAGIC_THREAD_ARCHIVE_RESPONSE:
         // What changed reaches everyone, this account too, as MAGIC_THREAD_UPDATE.
@@ -1488,6 +1490,12 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_THREAD_UPDATE:
         if (obj["op"].toString() == QLatin1String("deleted")) {
             emit threadDeleted(obj["threadId"].toString(), obj["channelId"].toString());
+        } else if (obj["op"].toString() == QLatin1String("unreached")) {
+            // Mentions in a private thread that reached nobody: at most a message's worth of ids.
+            QVector<quint64> ids;
+            for (const QJsonValue& v : obj["userIds"].toArray())
+                if (const quint64 id = v.toString().toULongLong(); id != 0 && ids.size() < 20 && !ids.contains(id)) ids.append(id);
+            if (!ids.isEmpty()) emit threadMentionsUnreached(obj["threadId"].toString(), ids);
         } else {
             const auto thread = synapsys::model::threadFromServer(obj["thread"].toObject());
             if (thread.id == 0 || thread.channelId == 0) break;

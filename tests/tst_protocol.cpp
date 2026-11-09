@@ -6181,6 +6181,231 @@ private slots:
         reflexAsk(owner, MAGIC_REFLEX_DELETE, MAGIC_REFLEX_DELETE_RESPONSE, { {"id", kept.value("id").toString()} });
     }
 
+    void privateThreadsAreSeenOnlyByThoseLetIn() {
+        REQUIRE_SERVER();
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+        using namespace synapsys::model;
+
+        ProtocolClient owner, a, b;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        QVERIFY(login(a, userA_, passA_, &f));
+        QVERIFY(login(b, userB_, passB_, &f));
+        for (ProtocolClient* c : { &owner, &a, &b }) { c->collect(400); c->forget(); }
+
+        // Seeing every private thread is a permission of its own, nobody's by default.
+        QVERIFY(!(kEveryoneDefault & ManagePrivateThreads));
+        QCOMPARE(permissionKey(ManagePrivateThreads), QStringLiteral("manage_private_threads"));
+
+        QJsonArray ops;
+        ops.append(QJsonObject{ {"type", "create_category"}, {"name", "Threads private"}, {"client_id", "temp-pk"} });
+        ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "hall"}, {"client_id", "temp-ph"}, {"category_id", "temp-pk"} });
+        QVERIFY(channelBatch(owner, ops, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        const QJsonObject ids = f.payload.value("mappings").toObject();
+        const QString category = ids.value("temp-pk").toString(), hall = ids.value("temp-ph").toString();
+        struct Cleanup {
+            ProtocolClient& owner; QString category;
+            ~Cleanup() {
+                owner.send(MAGIC_CHANNEL_UPDATE, { {"ops", QJsonArray{ QJsonObject{ {"type", "delete_category"}, {"id", category} } }} });
+                Frame done;
+                owner.await(MAGIC_CHANNEL_RESPONSE, &done);
+                owner.collect(500);
+            }
+        } cleanup{ owner, category };
+
+        Frame tree;
+        QVERIFY(owner.await(MAGIC_CHANNEL_STRUCTURE, &tree));
+        const uint32_t hallKey = keyIn(tree, hall);
+        QVERIFY(hallKey != 0);
+        for (ProtocolClient* c : { &owner, &a, &b }) { c->collect(500); c->forget(); }
+
+        auto seal = [&](const QString& text) { return QString::fromStdString(NCCrypt(hallKey).msgEncrypt(text.toStdString())); };
+        auto say = [&](ProtocolClient& who, const QString& channel, const QString& text) {
+            const QString sealed = seal(text);
+            who.forget();
+            who.send(MAGIC_CHAT_SEND, { {"content", sealed}, {"channelId", channel} });
+            for (const Frame& fr : who.collect(1500)) {
+                if (fr.magic == MAGIC_ERROR) return QStringLiteral("error:") + fr.payload.value("error").toString();
+                const QJsonObject m = fr.payload.value("message").toObject();
+                if (fr.magic == MAGIC_CHAT_MESSAGE && m.value("content").toString() == sealed) return m.value("id").toString();
+            }
+            return QString();
+        };
+        auto ask = [&](ProtocolClient& who, quint32 magic, quint32 answer, const QJsonObject& body) {
+            who.send(magic, body);
+            Frame got;
+            who.await(answer, &got);
+            return got.payload;
+        };
+        auto people = [&](ProtocolClient& who, const QString& thread, const QJsonObject& body) {
+            QJsonObject o = body;
+            o["threadId"] = thread;
+            return ask(who, MAGIC_THREAD_AUDIENCE, MAGIC_THREAD_AUDIENCE_RESPONSE, o).value("error").toString();
+        };
+        auto reads = [&](ProtocolClient& who, const QString& thread) {
+            who.collect(200); who.forget();
+            who.send(MAGIC_CHANNEL_HISTORY, { {"channelId", thread} });
+            for (const Frame& fr : who.collect(1500))
+                if (fr.magic == MAGIC_CHANNEL_HISTORY && !fr.payload.value("messages").toArray().isEmpty()) return true;
+            return false;
+        };
+        auto heardIn = [&](const QVector<Frame>& frames, const QString& thread) {
+            for (const Frame& fr : frames)
+                if (fr.magic == MAGIC_CHAT_MESSAGE && fr.payload.value("message").toObject().value("channelId").toString() == thread)
+                    return true;
+            return false;
+        };
+
+        // Only in a chat channel, with roles there are and never @everyone, and people who are not its starter.
+        const QString starter = say(a, hall, "Planning the surprise");
+        QVERIFY(!starter.startsWith("error") && !starter.isEmpty());
+        auto create = [&](const QJsonObject& extra) {
+            QJsonObject o{ {"channelId", hall}, {"name", "Surprise"}, {"messageId", starter}, {"private", true} };
+            for (auto it = extra.begin(); it != extra.end(); ++it) o[it.key()] = it.value();
+            return ask(a, MAGIC_THREAD_CREATE, MAGIC_THREAD_CREATE_RESPONSE, o);
+        };
+        QCOMPARE(create({ {"roles", QJsonArray{ QString::number(kEveryoneRoleId) }} }).value("error").toString(),
+                 QStringLiteral("ROLE_NOT_FOUND"));
+        QCOMPARE(create({ {"members", QJsonArray{ idA_ }} }).value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+        QCOMPARE(create({ {"members", QJsonArray{ "123456789" }} }).value("error").toString(), QStringLiteral("USER_NOT_FOUND"));
+
+        b.collect(300); b.forget();
+        const QJsonObject made = create({});
+        const QString tid = made.value("thread").toObject().value("id").toString();
+        QVERIFY2(!tid.isEmpty(), qPrintable(made.value("error").toString()));
+        QVERIFY(made.value("thread").toObject().value("private").toBool());
+
+        // b, outside it, learns only that the message started a thread: no name.
+        bool toldHidden = false;
+        for (const Frame& fr : b.collect(800)) {
+            if (fr.magic != MAGIC_THREAD_UPDATE) continue;
+            const QJsonObject t = fr.payload.value("thread").toObject();
+            QVERIFY(!t.contains("name"));
+            toldHidden |= t.value("id").toString() == tid && t.value("hidden").toBool();
+        }
+        QVERIFY2(toldHidden, "the channel's other viewers were not told a thread started from the message");
+
+        Frame listed;
+        b.send(MAGIC_THREAD_LIST, { {"channelId", hall}, {"ids", QJsonArray{ tid }} });
+        QVERIFY(b.await(MAGIC_THREAD_LIST_RESPONSE, &listed));
+        const QJsonObject seen = listed.payload.value("threads").toArray().at(0).toObject();
+        QVERIFY(seen.value("hidden").toBool() && !seen.contains("name"));
+        b.send(MAGIC_THREAD_LIST, { {"channelId", hall}, {"offset", 0} });
+        QVERIFY(b.await(MAGIC_THREAD_LIST_RESPONSE, &listed));
+        for (const QJsonValue& v : listed.payload.value("threads").toArray()) QVERIFY(v.toObject().value("id").toString() != tid);
+
+        // What is said in it reaches a and the owner, who manages private threads, never b.
+        b.forget();
+        QVERIFY(!say(a, tid, "Cake on Friday").startsWith("error"));
+        QVERIFY(!heardIn(b.collect(800), tid));
+        QVERIFY(reads(owner, tid));
+        QVERIFY(!reads(b, tid));
+        QVERIFY(say(b, tid, "What surprise?").startsWith("error"));
+        QCOMPARE(ask(b, MAGIC_THREAD_FOLLOW, MAGIC_THREAD_FOLLOW_RESPONSE, { {"threadId", tid}, {"on", true} }).value("error").toString(),
+                 QStringLiteral("THREAD_NOT_FOUND"));
+        QCOMPARE(people(b, tid, { {"roles", QJsonArray{}}, {"members", QJsonArray{ idB_ }} }), QStringLiteral("THREAD_NOT_FOUND"));
+
+        // A mention of b reaches nobody, and the sender is told whom.
+        const QString mention = seal(QStringLiteral("Should we ask <@%1>?").arg(idB_));
+        a.forget();
+        a.send(MAGIC_CHAT_SEND, { {"content", mention}, {"channelId", tid} });
+        QStringList unreached;
+        for (const Frame& fr : a.collect(1500))
+            if (fr.magic == MAGIC_THREAD_UPDATE && fr.payload.value("op").toString() == QLatin1String("unreached"))
+                for (const QJsonValue& v : fr.payload.value("userIds").toArray()) unreached << v.toString();
+        QCOMPARE(unreached, QStringList{ idB_ });
+
+        // Search finds it for a, never for b.
+        auto finds = [&](ProtocolClient& who) {
+            Frame found;
+            QElapsedTimer clock;
+            clock.start();
+            for (;;) {
+                who.collect(100); who.forget();
+                who.send(MAGIC_SEARCH, { {"requestId", 7801}, {"text", QStringLiteral("cake")} });
+                if (!who.await(MAGIC_SEARCH_RESPONSE, &found)) return false;
+                if (found.payload.value("error").toString() != QLatin1String("INDEXING")) break;
+                if (clock.elapsed() > 15000) return false;
+                QTest::qWait(200);
+            }
+            for (const QJsonValue& v : found.payload.value("messages").toArray())
+                if (v.toObject().value("channelId").toString() == tid) return true;
+            return false;
+        };
+        QVERIFY(finds(a));
+        QVERIFY(!finds(b));
+
+        // Its starter puts b in: b gets it whole and may write; only its starter or a manager changes who.
+        b.collect(200); b.forget();
+        QCOMPARE(people(a, tid, { {"roles", QJsonArray{}}, {"members", QJsonArray{ idB_ }} }), QString());
+        bool toldWhole = false;
+        for (const Frame& fr : b.collect(1000))
+            if (fr.magic == MAGIC_THREAD_UPDATE && fr.payload.value("thread").toObject().value("name").toString() == QLatin1String("Surprise"))
+                toldWhole = true;
+        QVERIFY2(toldWhole, "the one put in was not told the thread");
+        QVERIFY(reads(b, tid));
+        QVERIFY(!say(b, tid, "Count me in").startsWith("error"));
+        QCOMPARE(people(b, tid, { {"roles", QJsonArray{}}, {"members", QJsonArray{}} }), QStringLiteral("FORBIDDEN"));
+
+        // Never a forum post; renaming and deleting it are the private permission's.
+        QCOMPARE(ask(owner, MAGIC_THREAD_TO_FORUM, MAGIC_THREAD_TO_FORUM_RESPONSE,
+                     { {"threadId", tid}, {"forumId", hall}, {"tags", QJsonArray{}} }).value("error").toString(),
+                 QStringLiteral("PRIVATE_THREAD"));
+        QCOMPARE(ask(b, MAGIC_THREAD_RENAME, MAGIC_THREAD_RENAME_RESPONSE, { {"threadId", tid}, {"name", "Not a surprise"} })
+                     .value("error").toString(), QStringLiteral("FORBIDDEN"));
+
+        // b leaves, and is told it is gone for them; leaving twice is not theirs.
+        b.collect(200); b.forget();
+        QCOMPARE(people(b, tid, { {"leave", true} }), QString());
+        bool toldGone = false;
+        for (const Frame& fr : b.collect(1000))
+            if (fr.magic == MAGIC_THREAD_UPDATE && fr.payload.value("op").toString() == QLatin1String("removed")) toldGone = true;
+        QVERIFY2(toldGone, "the one who left was not told");
+        QVERIFY(!reads(b, tid));
+        QCOMPARE(people(b, tid, { {"leave", true} }), QStringLiteral("THREAD_NOT_FOUND"));
+
+        // A manager changing somebody else's is on the record, without its name.
+        QCOMPARE(people(owner, tid, { {"roles", QJsonArray{}}, {"members", QJsonArray{ idB_ }} }), QString());
+        QVERIFY(auditPage(owner, { {"limit", 5}, {"action", "thread.audience"} }, &f));
+        bool audited = false;
+        for (const QJsonValue& v : f.payload.value("entries").toArray()) {
+            const QJsonObject e = v.toObject();
+            if (e.value("action").toString() != QLatin1String("thread.audience")) continue;
+            const QJsonObject d = e.value("details").toObject();
+            audited = d.value("private").toBool() && !d.contains("thread") && d.value("added").toInt() == 1;
+        }
+        QVERIFY2(audited, "the change of who is in it was not audited as a private thread's");
+
+        // A reflex makes one only for a saver who manages private threads where it is.
+        QJsonObject ticket{
+            {"name", "Ticket"}, {"persona", "Helper"},
+            {"trigger", QJsonObject{ {"kind", "message"}, {"channels", QJsonArray{ hall }}, {"words", QJsonArray{ "ticket" }},
+                                     {"match", "word"} }},
+            {"steps", QJsonArray{ QJsonObject{ {"kind", "create_thread"}, {"title", "Ticket"}, {"private", true},
+                                               {"roles", QJsonArray{ QString::number(kEveryoneRoleId) }} } }} };
+        QVERIFY(!saveReflex(owner, ticket).value("error").toString().isEmpty());
+        ticket["steps"] = QJsonArray{ QJsonObject{ {"kind", "create_thread"}, {"title", "Ticket"}, {"private", true}, {"member", true} } };
+        const QJsonObject kept = saveReflex(owner, ticket);
+        QVERIFY2(!kept.value("id").toString().isEmpty(), qPrintable(kept.value("error").toString() + " " + kept.value("where").toString()));
+
+        b.collect(200); b.forget();
+        a.collect(200); a.forget();
+        // Sent here, not by say(): the thread is news while the message is still being collected.
+        b.send(MAGIC_CHAT_SEND, { {"content", seal(QStringLiteral("I need a ticket please"))}, {"channelId", hall} });
+        QString ticketId;
+        QElapsedTimer clock;
+        clock.start();
+        while (ticketId.isEmpty() && clock.elapsed() < 8000)
+            for (const Frame& fr : b.collect(300)) {
+                const QJsonObject t = fr.payload.value("thread").toObject();
+                if (fr.magic == MAGIC_THREAD_UPDATE && t.value("name").toString() == QLatin1String("Ticket")) ticketId = t.value("id").toString();
+            }
+        QVERIFY2(!ticketId.isEmpty(), "the member the reflex was about was not put in its private thread");
+        QVERIFY(!reads(a, ticketId));
+        reflexAsk(owner, MAGIC_REFLEX_DELETE, MAGIC_REFLEX_DELETE_RESPONSE, { {"id", kept.value("id").toString()} });
+    }
+
     void eventsMeetInARoomAndHaveOneDiscussion() {
         REQUIRE_SERVER();
         if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
