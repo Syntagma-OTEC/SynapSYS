@@ -11,14 +11,11 @@
 #include <QElapsedTimer>
 #include <QObject>
 
-class QAudioOutput;
-class QMediaPlayer;
-
 namespace synapsys::ui {
 
     /**
      * @class NotificationSound
-     * @brief Plays the bundled beep; one for the whole app.
+     * @brief Plays notification_beep.wav from the SoundBank; one for the whole app.
      */
     class NotificationSound : public QObject {
         Q_OBJECT
@@ -43,8 +40,6 @@ namespace synapsys::ui {
         explicit NotificationSound(QObject* parent);
         void start();
 
-        QMediaPlayer* player_ = nullptr;
-        QAudioOutput* output_ = nullptr;
         QElapsedTimer last_;
     };
 

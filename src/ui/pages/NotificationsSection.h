@@ -72,6 +72,12 @@ namespace synapsys::ui {
         QPushButton* play_ = nullptr;
         QLabel*    soundsNote_ = nullptr;
 
+        /** @brief The call sounds: a row per group, its Play button and its switch. */
+        SettingsCard* voiceGroup_ = nullptr;
+        QVector<SettingsRow*> voiceRows_;
+        QVector<QPushButton*> voicePlays_;
+        QVector<ToggleSwitch*> voiceSwitches_;
+
         SettingsCard* mutedGroup_ = nullptr;
         QLabel*    mutedNote_ = nullptr;
         QWidget*   mutedRows_ = nullptr;

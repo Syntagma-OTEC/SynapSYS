@@ -30,6 +30,7 @@
 #include "src/theme/ThemeManager.h"
 #include "src/theme/ThemeColors.h"
 #include "src/i18n/TranslationManager.h"
+#include "src/ui/pages/LicenseTexts.h"
 
 #include <QApplication>
 #include <functional>
@@ -83,6 +84,7 @@ namespace {
     /** @brief The app's mark on About, and where its source is. */
     constexpr int kAppMarkSize = 44;
     constexpr char kSourceUrl[] = "https://git.syntagma.site/sashex/SynapSYS-Client";
+    constexpr char kCytoxicUrl[] = "https://cytoxic.nl/";
 
     /** @brief The pictures' thumbnails on Profile: the avatar round, the banner a short band. */
     constexpr int kThumbHeight = 36;
@@ -850,12 +852,26 @@ void UserSettingsPage::addAboutSection() {
             .arg(QString::fromLatin1(qVersion()), QSysInfo::prettyProductName()));
     });
 
-    // What it is built from, one row each.
+    // The sounds, by Cytoxic, under their own license.
+    soundsCard_ = new SettingsCard(aboutContent_);
+    cytoxicButton_ = new QPushButton(QStringLiteral("cytoxic.nl"), soundsCard_);
+    cytoxicButton_->setProperty("class", "secondary");
+    cytoxicButton_->setCursor(Qt::PointingHandCursor);
+    soundsRow_ = soundsCard_->addRow(cytoxicButton_);
+    about->addCard(soundsCard_);
+    connect(cytoxicButton_, &QPushButton::clicked, this, [] { QDesktopServices::openUrl(QUrl(QString::fromLatin1(kCytoxicUrl))); });
+
+    // What it is built from, one row each, and their full texts.
     thirdPartyCard_ = new SettingsCard(aboutContent_);
-    qtRow_ = thirdPartyCard_->addRow(nullptr);
-    sodiumRow_ = thirdPartyCard_->addRow(nullptr);
-    plexRow_ = thirdPartyCard_->addRow(nullptr);
+    licenseTextsButton_ = new QPushButton(thirdPartyCard_);
+    licenseTextsButton_->setProperty("class", "secondary");
+    licenseTextsButton_->setCursor(Qt::PointingHandCursor);
+    thirdPartyCard_->addHeaderWidget(licenseTextsButton_);
+    for (int i = 0; i < synapsys::ui::licenses::thirdParty().size(); ++i) componentRows_.append(thirdPartyCard_->addRow(nullptr));
     about->addCard(thirdPartyCard_);
+    connect(licenseTextsButton_, &QPushButton::clicked, this, [this] {
+        synapsys::ui::Overlay::open(new synapsys::ui::LicenseTextsDialog, window());
+    });
 
     refreshAboutText();
     connect(&synapsys::theme::ThemeColors::instance(), &synapsys::theme::ThemeColors::changed,
@@ -875,10 +891,13 @@ void UserSettingsPage::refreshAboutText() {
     sourceButton_->setText(tr("button.sourceCode"));
     copyVersionButton_->setText(tr("button.copyVersionInfo"));
 
+    soundsCard_->setTitle(tr("label.groupSoundCredits"));
+    soundsRow_->setText(tr("label.soundsByCytoxic"), tr("label.soundsCreditHint"));
+
     thirdPartyCard_->setTitle(tr("label.groupThirdParty"), tr("label.groupThirdPartyHint"));
-    qtRow_->setText(QStringLiteral("Qt 6"), tr("label.qtLicense"));
-    sodiumRow_->setText(QStringLiteral("libsodium"), tr("label.sodiumLicense"));
-    plexRow_->setText(QStringLiteral("IBM Plex Sans"), tr("label.plexLicense"));
+    licenseTextsButton_->setText(tr("button.showLicenseTexts"));
+    const QVector<synapsys::ui::licenses::Component> components = synapsys::ui::licenses::thirdParty();
+    for (int i = 0; i < componentRows_.size(); ++i) componentRows_.at(i)->setText(components.at(i).name, components.at(i).license);
 }
 
 void UserSettingsPage::refreshWallpaperControls() {

@@ -26,6 +26,7 @@
 #include "src/ui/pages/server/VoiceChannelEditor.h"
 #include "src/ui/pages/UserSettingsPage.h"
 #include "src/ui/pages/VoiceSection.h"
+#include "src/controllers/VoiceCues.h"
 #include "src/ui/components/models/UiMessageModel.h"
 #include "src/ui/components/elements/Markdown/MessageDocument.h"
 #include "src/utils/AttachmentFiles.h"
@@ -622,6 +623,12 @@ void AppController::connectSignals() {
     dmCallController_->setChannelNames([this](quint64 id) { return voiceViewController_->channelName(id); });
     dmCallController_->connectSignals();
     connect(dmCallController_, &synapsys::controller::DmCallController::voiceSettingsRequested, this, openVoiceSettings);
+
+    // The short sounds of calls: who comes and goes, mute and deafen, streams.
+    auto* voiceCues = new synapsys::controller::VoiceCues(voiceController_, session_, this);
+    voiceCues->connectSignals();
+    connect(dmCallController_, &synapsys::controller::DmCallController::peerAnswered, voiceCues, &synapsys::controller::VoiceCues::peerAnswered);
+    connect(dmCallController_, &synapsys::controller::DmCallController::peerEnded, voiceCues, &synapsys::controller::VoiceCues::peerEnded);
     connect(static_cast<UiMessageDelegate*>(uiController->chatPage()->form()->listMessages->itemDelegate()),
             &UiMessageDelegate::callBackRequested, this, [this] {
                 if (session_->isInDmConversation()) dmCallController_->call(session_->currentDmPeerId().toULongLong(), false);

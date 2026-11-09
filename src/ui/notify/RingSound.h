@@ -7,8 +7,7 @@
 
 #include <QObject>
 
-class QAudioOutput;
-class QMediaPlayer;
+class QSoundEffect;
 
 namespace synapsys::ui {
 
@@ -16,7 +15,7 @@ namespace synapsys::ui {
      * @class RingSound
      * @brief Rings, again and again, until stopped: on the speakers chosen in Voice and video, at the Sounds volume.
      *
-     * The ring is assets/ringtone.mp3; nothing plays at volume 0.
+     * The ring is assets/sounds/incoming_call.wav; nothing plays at volume 0 or with the call ring turned off.
      */
     class RingSound : public QObject {
         Q_OBJECT
@@ -29,8 +28,6 @@ namespace synapsys::ui {
         bool ringing() const;
 
     private:
-        QMediaPlayer* player_ = nullptr;
-        QAudioOutput* output_ = nullptr;
+        QSoundEffect* effect_ = nullptr;
     };
-
 }

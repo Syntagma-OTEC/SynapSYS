@@ -185,7 +185,35 @@
         <file>assets/icons/write-off.svg</file>
     </qresource>
     <qresource prefix="/sounds">
-        <file>assets/beep.mp3</file>
-        <file>assets/ringtone.mp3</file>
+        <file>assets/sounds/call_join_other.wav</file>
+        <file>assets/sounds/call_join_self.wav</file>
+        <file>assets/sounds/call_leave_other.wav</file>
+        <file>assets/sounds/call_leave_self.wav</file>
+        <file>assets/sounds/deafen_other.wav</file>
+        <file>assets/sounds/incoming_call.wav</file>
+        <file>assets/sounds/mute_self.wav</file>
+        <file>assets/sounds/notification_beep.wav</file>
+        <file>assets/sounds/stream_end.wav</file>
+        <file>assets/sounds/stream_other_joins.wav</file>
+        <file>assets/sounds/stream_start.wav</file>
+        <file>assets/sounds/undeafen_other.wav</file>
+        <file>assets/sounds/unmute_self.wav</file>
+    </qresource>
+    <qresource prefix="/licenses">
+        <file>LICENSE</file>
+        <file>LICENSES/CC-BY-NC-SA-4.0.txt</file>
+        <file>LICENSES/GPL-3.0.txt</file>
+        <file>LICENSES/GUST-FONT-LICENSE.txt</file>
+        <file>LICENSES/LatinModernMath-NOTICE.txt</file>
+        <file>LICENSES/LGPL-2.1.txt</file>
+        <file>LICENSES/LGPL-3.0.txt</file>
+        <file>LICENSES/libsodium-LICENSE.txt</file>
+        <file>LICENSES/LiveKit-LICENSE.txt</file>
+        <file>LICENSES/LPPL-1.3c.txt</file>
+        <file>LICENSES/MicroTeX-LICENSE.txt</file>
+        <file>LICENSES/OFL-IBM-Plex.txt</file>
+        <file>LICENSES/PipeWire-COPYING.txt</file>
+        <file>LICENSES/Unicode-3.0.txt</file>
+        <file>LICENSES/WebRTC-LICENSE.txt</file>
     </qresource>
 </RCC>

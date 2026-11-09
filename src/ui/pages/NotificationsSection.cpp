@@ -10,6 +10,7 @@
 #include "src/ui/Icons.h"
 #include "src/ui/NotifyMenus.h"
 #include "src/ui/notify/NotificationSound.h"
+#include "src/ui/notify/SoundBank.h"
 #include "src/utils/NotificationPrefs.h"
 #include "src/utils/SoundPrefs.h"
 #include "src/theme/ThemeColors.h"
@@ -42,6 +43,11 @@ namespace {
     /** @brief The sound toggles, in the order they are listed. */
     constexpr Sounds::Kind kSoundKinds[] = { Sounds::Kind::Mention, Sounds::Kind::DirectMessage, Sounds::Kind::Reminder,
                                              Sounds::Kind::Assigned, Sounds::Kind::AllMessages };
+
+    /** @brief The call sound groups, in the order they are listed, each with the sound its Play button plays. */
+    constexpr Sounds::VoiceGroup kVoiceGroups[] = { Sounds::VoiceGroup::JoinLeave, Sounds::VoiceGroup::MuteDeafen,
+                                                    Sounds::VoiceGroup::Streams, Sounds::VoiceGroup::Ring };
+    constexpr Cue kVoiceSamples[] = { Cue::CallJoinOther, Cue::MuteSelf, Cue::StreamStart, Cue::IncomingCall };
 
     QString desktopText(const char* key) { return QCoreApplication::translate("UserSettingsPage", key); }
 
@@ -142,6 +148,32 @@ NotificationsSection::NotificationsSection(QWidget* parent) : QWidget(parent) {
     soundsNote_ = note(soundsGroup_);
     sounds->addWidget(soundsNote_);
     left->addWidget(soundsGroup_);
+
+    // Calls: a toggle per group, each with a way to hear it, at the same volume.
+    voiceGroup_ = new SettingsCard(this);
+    for (int i = 0; i < int(std::size(kVoiceGroups)); ++i) {
+        const Sounds::VoiceGroup group = kVoiceGroups[i];
+        const Cue sample = kVoiceSamples[i];
+        auto* controls = new QWidget(voiceGroup_);
+        controls->setObjectName(QStringLiteral("voiceSoundControls"));
+        auto* row = new QHBoxLayout(controls);
+        row->setContentsMargins(0, 0, 0, 0);
+        row->setSpacing(10);
+        auto* hear = new QPushButton(controls);
+        hear->setProperty("class", "secondary");
+        hear->setIcon(tintedIcon(u"play", QStringLiteral("text-bright")));
+        hear->setCursor(Qt::PointingHandCursor);
+        auto* box = new ToggleSwitch(controls);
+        box->setChecked(Sounds::enabled(group));
+        row->addWidget(hear);
+        row->addWidget(box);
+        connect(box, &QAbstractButton::toggled, this, [group](bool on) { Sounds::setEnabled(group, on); });
+        connect(hear, &QPushButton::clicked, this, [sample] { SoundBank::shared().play(sample, true); });
+        voiceRows_.append(voiceGroup_->addRow(controls));
+        voicePlays_.append(hear);
+        voiceSwitches_.append(box);
+    }
+    left->addWidget(voiceGroup_);
     left->addStretch(1);
 
     // Everything muted or set apart, in one place.
@@ -189,6 +221,19 @@ void NotificationsSection::retranslate() {
     volumeValue_->setText(QStringLiteral("%1 %").arg(volume_->value()));
     play_->setText(tr("button.playSound"));
     soundsNote_->setText(tr("label.soundsNote"));
+
+    voiceGroup_->setTitle(tr("label.groupVoiceSounds"), tr("label.groupVoiceSoundsHint"));
+    const char* voiceTitles[] = { "label.voiceSoundJoinLeave", "label.voiceSoundMuteDeafen", "label.voiceSoundStreams",
+                                  "label.voiceSoundRing" };
+    const char* voiceNotes[] = { "label.voiceSoundJoinLeaveNote", "label.voiceSoundMuteDeafenNote",
+                                 "label.voiceSoundStreamsNote", "label.voiceSoundRingNote" };
+    for (int i = 0; i < voiceRows_.size(); ++i) {
+        const QString name = tr(voiceTitles[i]);
+        voiceRows_.at(i)->setText(name, tr(voiceNotes[i]));
+        voicePlays_.at(i)->setAccessibleName(tr("button.playSoundOf").arg(name));
+        voicePlays_.at(i)->setToolTip(tr("button.playSound"));
+        voiceSwitches_.at(i)->setAccessibleName(name);
+    }
 
     mutedNote_->setText(tr("label.mutedNote"));
     mutedEmpty_->setText(tr("label.mutedEmpty"));

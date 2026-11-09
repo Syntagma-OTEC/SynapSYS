@@ -4,49 +4,39 @@
  */
 
 #include "RingSound.h"
-
+#include "SoundBank.h"
 #include "src/utils/SoundPrefs.h"
-#include "src/voice/VoiceSettings.h"
 
 #include <QAudioDevice>
-#include <QAudioOutput>
-#include <QMediaDevices>
-#include <QMediaPlayer>
-#include <QUrl>
+#include <QSoundEffect>
 
 namespace synapsys::ui {
 
 RingSound::RingSound(QObject* parent) : QObject(parent) {}
 
 void RingSound::start() {
-    if (utils::SoundPrefs::volume() == 0) return;
+    using utils::SoundPrefs::VoiceGroup;
+    if (utils::SoundPrefs::volume() == 0 || !utils::SoundPrefs::enabled(VoiceGroup::Ring)) return;
 
-    // Made on the first ring, as the notification sound is: a device that never rings never opens its audio.
-    if (!player_) {
-        output_ = new QAudioOutput(this);
-        player_ = new QMediaPlayer(this);
-        player_->setAudioOutput(output_);
-        player_->setSource(QUrl(QStringLiteral("qrc:/sounds/assets/ringtone.mp3")));
-        player_->setLoops(QMediaPlayer::Infinite);
+    // Made on the first ring, as the bank is on its first sound: a device that never rings never opens its audio.
+    if (!effect_) {
+        effect_ = new QSoundEffect(this);
+        effect_->setSource(SoundBank::source(Cue::IncomingCall));
+        effect_->setLoopCount(QSoundEffect::Infinite);
     }
 
     // The speakers the calls use.
-    const QString wanted = voice::settings::options().outputDevice;
-    QAudioDevice device = QMediaDevices::defaultAudioOutput();
-    for (const QAudioDevice& d : QMediaDevices::audioOutputs())
-        if (!wanted.isEmpty() && QString::fromLatin1(d.id()) == wanted) device = d;
-    output_->setDevice(device);
-    output_->setVolume(static_cast<float>(utils::SoundPrefs::volume()) / 100.0f);
-    player_->stop();
-    player_->play();
+    const QAudioDevice device = SoundBank::callSpeakers();
+    if (effect_->audioDevice() != device) effect_->setAudioDevice(device);
+    effect_->setVolume(float(utils::SoundPrefs::volume()) / 100.0f);
+    SoundBank::start(effect_);
 }
 
 void RingSound::stop() {
-    if (player_) player_->stop();
+    if (effect_) SoundBank::stop(effect_);
 }
 
 bool RingSound::ringing() const {
-    return player_ && player_->playbackState() == QMediaPlayer::PlayingState;
+    return effect_ && effect_->isPlaying();
 }
-
 }

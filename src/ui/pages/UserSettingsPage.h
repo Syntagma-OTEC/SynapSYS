@@ -445,11 +445,15 @@ private:
     QLabel* aboutName_ = nullptr;
     QLabel* aboutTagline_ = nullptr;
 
-    /** @brief What the app is built from, one row each. */
+    /** @brief The sounds' credit: Cytoxic, their site, and their license. */
+    synapsys::ui::SettingsCard* soundsCard_ = nullptr;
+    synapsys::ui::SettingsRow* soundsRow_ = nullptr;
+    QPushButton* cytoxicButton_ = nullptr;
+
+    /** @brief What the app is built from, one row each, and the button that shows their full texts. */
     synapsys::ui::SettingsCard* thirdPartyCard_ = nullptr;
-    synapsys::ui::SettingsRow* qtRow_ = nullptr;
-    synapsys::ui::SettingsRow* sodiumRow_ = nullptr;
-    synapsys::ui::SettingsRow* plexRow_ = nullptr;
+    QVector<synapsys::ui::SettingsRow*> componentRows_;
+    QPushButton* licenseTextsButton_ = nullptr;
 
     /** @brief Builds the About section. */
     void addAboutSection();

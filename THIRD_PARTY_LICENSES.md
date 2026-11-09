@@ -3,8 +3,10 @@
 SynapSYS Client is free software under the GNU Affero General Public License,
 version 3 or later. Copyright (c) 2026 Syntagma. See `LICENSE`.
 
-It incorporates the third-party components listed below. Full license texts
-are in the `licenses/` directory installed alongside the application.
+It incorporates the third-party components listed below, and sounds made for
+it by Cytoxic under their own license (see "Sounds" at the end). Full license
+texts are in the `licenses/` directory installed alongside the application,
+and in the app under User Settings › About › Show license texts.
 
 ## Qt 6 — GNU Lesser General Public License v3.0
 
@@ -49,6 +51,39 @@ Used for all cryptographic primitives. Used unmodified.
 - Homepage: https://libsodium.org
 - License text: `licenses/libsodium-LICENSE.txt`
 
+## LiveKit client SDK — Apache License 2.0
+
+Copyright 2023 LiveKit, Inc.
+
+Carries calls, voice and streams: the C++ SDK and its FFI library, built from
+LiveKit's Rust SDK with one change, `cmake/livekit-ffi-cbr.patch` (Opus at a
+constant bitrate, and stereo kept). Dynamically linked.
+
+- Homepage: https://github.com/livekit/client-sdk-cpp
+- License text and notice: `licenses/LiveKit-LICENSE.txt`
+
+## WebRTC — BSD 3-Clause License
+
+Copyright (c) 2011, The WebRTC project authors.
+
+Built into the LiveKit SDK's libraries, with the components it bundles (among
+them Opus, libvpx, libyuv and BoringSSL), each under its own license. Used
+unmodified.
+
+- Homepage: https://webrtc.org
+- License texts, WebRTC's and those of everything it bundles:
+  `licenses/WebRTC-LICENSE.txt`
+
+## PipeWire — MIT License (Linux)
+
+Copyright © 2018 Wim Taymans.
+
+Reads a stream's own sound on Linux: one program's, or every program's but
+this app's. The system's library, dynamically linked, used unmodified.
+
+- Homepage: https://pipewire.org
+- License text: `licenses/PipeWire-COPYING.txt`
+
 ## IBM Plex Sans — SIL Open Font License 1.1
 
 Copyright (c) 2017 IBM Corp.
@@ -87,12 +122,32 @@ not bundled.
   font's own notice is `licenses/LatinModernMath-NOTICE.txt`
   https://www.latex-project.org/lppl/
 
-## Emoji data — Unicode Standard
+## Emoji data — Unicode License v3
+
+Copyright © 1991-2026 Unicode, Inc.
 
 `assets/emojis.json` contains Unicode emoji code points with their names and
 group classifications, used to populate the emoji picker. The emoji
 themselves are rendered by whichever emoji font the user's operating system
 provides; no emoji font is bundled with this application.
+
+- License text: `licenses/Unicode-3.0.txt`
+
+## Sounds — Creative Commons Attribution-NonCommercial-ShareAlike 4.0
+
+Made by Cytoxic, https://cytoxic.nl/.
+
+The thirteen sounds in `assets/sounds/` (notifications, the call ring, joining
+and leaving calls, mute and deafen, streams), embedded in the application
+resources. They are **not** covered by the GNU AGPL that covers the rest of
+this application: they are licensed under CC BY-NC-SA 4.0. In short, they may
+be shared and adapted with credit to Cytoxic, under the same license, and
+**not for commercial purposes**: a build that includes them may not be sold.
+Anyone who wants to sell the application must replace them, or get Cytoxic's
+permission.
+
+- License text: `licenses/CC-BY-NC-SA-4.0.txt`
+  https://creativecommons.org/licenses/by-nc-sa/4.0/
 
 ## Application icon and artwork
 

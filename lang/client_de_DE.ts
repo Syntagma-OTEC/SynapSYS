@@ -889,7 +889,7 @@ Es ist ein anderes Konto, mit eigenen Schlüsseln. Fahre nur fort, wenn du weiß
         </message>
         <message>
             <source>label.groupThirdPartyHint</source>
-            <translation>vollständige Texte in THIRD_PARTY_LICENSES.md</translation>
+            <translation>alles, was der Client mitbringt</translation>
         </message>
         <message>
             <source>label.qtLicense</source>
@@ -1380,6 +1380,70 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         <message>
             <source>label.removePictureButton</source>
             <translation>Entfernen</translation>
+        </message>
+        <message>
+            <source>label.groupSoundCredits</source>
+            <translation>Töne</translation>
+        </message>
+        <message>
+            <source>label.soundsByCytoxic</source>
+            <translation>Töne von Cytoxic</translation>
+        </message>
+        <message>
+            <source>label.soundsCreditHint</source>
+            <translation>Benachrichtigungs-, Anruf-, Sprach- und Streamtöne. Lizenziert unter CC BY-NC-SA 4.0, nicht von der Lizenz der App erfasst.</translation>
+        </message>
+        <message>
+            <source>button.showLicenseTexts</source>
+            <translation>Lizenztexte anzeigen</translation>
+        </message>
+        <message>
+            <source>label.appLicenseShort</source>
+            <translation>GNU AGPL v3 oder neuer</translation>
+        </message>
+        <message>
+            <source>label.componentFfmpeg</source>
+            <translation>FFmpeg (über Qt Multimedia)</translation>
+        </message>
+        <message>
+            <source>label.ffmpegLicense</source>
+            <translation>LGPL v2.1 oder neuer</translation>
+        </message>
+        <message>
+            <source>label.componentLivekit</source>
+            <translation>LiveKit Client-SDK</translation>
+        </message>
+        <message>
+            <source>label.livekitLicense</source>
+            <translation>Apache License 2.0</translation>
+        </message>
+        <message>
+            <source>label.componentWebrtc</source>
+            <translation>WebRTC (im LiveKit-SDK)</translation>
+        </message>
+        <message>
+            <source>label.webrtcLicense</source>
+            <translation>BSD 3-Clause, mit den beiliegenden Hinweisen</translation>
+        </message>
+        <message>
+            <source>label.componentPipewire</source>
+            <translation>PipeWire (Linux)</translation>
+        </message>
+        <message>
+            <source>label.mitLicense</source>
+            <translation>MIT-Lizenz</translation>
+        </message>
+        <message>
+            <source>label.gustLicense</source>
+            <translation>GUST Font License</translation>
+        </message>
+        <message>
+            <source>label.componentUnicode</source>
+            <translation>Unicode-Emojidaten</translation>
+        </message>
+        <message>
+            <source>label.unicodeLicense</source>
+            <translation>Unicode License v3</translation>
         </message>
     </context>
     <context>
@@ -17805,6 +17869,50 @@ Erreicht unter %2</translation>
             <source>button.reset</source>
             <translation>Zurücksetzen</translation>
         </message>
+        <message>
+            <source>label.groupVoiceSounds</source>
+            <translation>Töne für Sprache und Anrufe</translation>
+        </message>
+        <message>
+            <source>label.groupVoiceSoundsHint</source>
+            <translation>in der Lautstärke oben, über die Lautsprecher aus Sprache und Video</translation>
+        </message>
+        <message>
+            <source>label.voiceSoundJoinLeave</source>
+            <translation>Beitreten und Verlassen</translation>
+        </message>
+        <message>
+            <source>label.voiceSoundJoinLeaveNote</source>
+            <translation>Du und andere; andere höchstens einmal pro Sekunde</translation>
+        </message>
+        <message>
+            <source>label.voiceSoundMuteDeafen</source>
+            <translation>Stummschalten und Taubschalten</translation>
+        </message>
+        <message>
+            <source>label.voiceSoundMuteDeafenNote</source>
+            <translation>Deines, und wenn ein Moderator es tut</translation>
+        </message>
+        <message>
+            <source>label.voiceSoundStreams</source>
+            <translation>Streams</translation>
+        </message>
+        <message>
+            <source>label.voiceSoundStreamsNote</source>
+            <translation>Live gehen, Zuschauer, endende Streams</translation>
+        </message>
+        <message>
+            <source>label.voiceSoundRing</source>
+            <translation>Klingeln bei Anrufen</translation>
+        </message>
+        <message>
+            <source>label.voiceSoundRingNote</source>
+            <translation>Anrufe in DMs; Nicht stören schaltet es weiterhin stumm</translation>
+        </message>
+        <message>
+            <source>button.playSoundOf</source>
+            <translation>Abspielen: %1</translation>
+        </message>
     </context>
     <context>
         <name>InboxPanel</name>
@@ -20978,6 +21086,21 @@ Erreicht unter %2</translation>
         <message>
             <source>tooltip.createChannelIn</source>
             <translation>Kanal in %1 erstellen</translation>
+        </message>
+    </context>
+    <context>
+        <name>LicenseTextsDialog</name>
+        <message>
+            <source>dialog.licenseTexts.title</source>
+            <translation>Lizenztexte</translation>
+        </message>
+        <message>
+            <source>label.licenseComponent</source>
+            <translation>Bestandteil</translation>
+        </message>
+        <message>
+            <source>button.close</source>
+            <translation>Schließen</translation>
         </message>
     </context>
 </TS>
