@@ -252,13 +252,18 @@ namespace synapsys::ui::reflexes {
     }
 
     void FieldGrid::setFieldLabel(QWidget* control, const QString& label) {
-        if (!control || !control->parentWidget()) return;
+        // A checkbox without a name has no field to rename; the grid is its parent.
+        if (!control || !control->parentWidget() || qobject_cast<FieldGrid*>(control->parentWidget())) return;
         if (auto* name = control->parentWidget()->findChild<QLabel*>(QStringLiteral("reflexHint"))) name->setText(label);
     }
 
     void FieldGrid::setFieldVisible(QWidget* control, bool visible) {
-        // The field is the control's parent: its name goes with it, and the grid closes the gap.
-        if (control && control->parentWidget()) control->parentWidget()->setVisible(visible);
-        if (control) control->setVisible(visible);
+        if (!control) return;
+
+        // The field is the control's parent: its name goes with it, and the grid closes the gap. A checkbox
+        // without a name has no field: the grid itself is its parent, and must stay.
+        QWidget* field = control->parentWidget();
+        if (field && !qobject_cast<FieldGrid*>(field)) field->setVisible(visible);
+        control->setVisible(visible);
     }
 }

@@ -174,11 +174,11 @@ namespace synapsys::controller {
         enum class Mode { Viewing, Editing, Suggesting };
         void setMode(Mode mode);
 
-        /** @brief Asks for the open page's comments. */
-        void requestComments();
+        /** @brief Asks for the open page's comments: the first page, or the one after thread @p after. */
+        void requestComments(const QString& after = QString());
 
-        /** @brief The open page's comments, as the server sent them. */
-        void showComments(const QJsonObject& answer);
+        /** @brief A page of the open page's comments, as the server sent it, or why it did not; the rest is asked for. */
+        void showComments(const QJsonObject& answer, bool ok);
 
         /** @brief Marks on the page the text each open thread is about; notes which are no longer there. */
         void refreshHighlights();
@@ -281,8 +281,16 @@ namespace synapsys::controller {
             QHash<QString, QString> bodies;
             QHash<QString, QStringList> media;
             QStringList waiting;
+            QString channel;                 ///< Whose key the pages are sealed under; its pages only.
+            quint64 serial = 0;              ///< Which export, for a retry that outlives it.
+            int retries = 0;                 ///< Times the page waited for was asked again.
+            int missing = 0;                 ///< Pages the server would not give, left out.
         };
         std::optional<ExportJob> export_;
+        quint64 exportSerial_ = 0;
+
+        /** @brief Ends an export still asking for pages: its channel or connection is gone. */
+        void dropGatheringExport();
         QPointer<DocsExport> exporter_;
 
         /** @brief Viewing or Suggesting while not writing; the bar's modes, in the order offered. */
@@ -298,6 +306,15 @@ namespace synapsys::controller {
         /** @brief The open page's comments, oldest first; the threads whose text is gone; the one gone to. */
         QString commentsPage_;
         QVector<Talk> comments_;
+
+        /** @brief Comments come in pages: asks sent and not yet answered (their generations), which list they belong to, and where it is. */
+        QVector<quint64> commentAsks_;
+        quint64 commentsGeneration_ = 0;
+        bool commentsPaging_ = false;
+        int commentsPages_ = 0;
+        QString commentsAfter_;
+        QVector<Talk> commentsAsLoaded_;   ///< What was shown before the list was asked for again: its opened words are kept.
+        QTimer* commentsRefresh_ = nullptr;
         QSet<QString> stale_;
         QHash<QString, QPair<int, int>> where_;   ///< Each open thread's text on the page now: stretch, start.
         int commentsTab_ = -1;

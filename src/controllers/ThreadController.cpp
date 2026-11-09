@@ -418,13 +418,20 @@ void ThreadController::connectSignals() {
 
     // The chips of threads not known yet: asked about once the messages are in.
     UiMessageModel* channelModel = uiController_->getMessageModel();
+    // Only the rows that came in are looked at: a busy channel does not pay for every row it holds per message.
     auto scheduleLookup = [this] {
         if (lookupScheduled_) return;
         lookupScheduled_ = true;
-        QMetaObject::invokeMethod(this, [this] { lookupScheduled_ = false; lookUpUnknownThreads(); }, Qt::QueuedConnection);
+        QMetaObject::invokeMethod(this, [this] { lookupScheduled_ = false; sendUnknownThreads(); }, Qt::QueuedConnection);
     };
-    connect(channelModel, &QAbstractItemModel::modelReset, this, scheduleLookup);
-    connect(channelModel, &QAbstractItemModel::rowsInserted, this, scheduleLookup);
+    connect(channelModel, &QAbstractItemModel::modelReset, this, [this, scheduleLookup] {
+        collectUnknownThreads(0, -1);
+        scheduleLookup();
+    });
+    connect(channelModel, &QAbstractItemModel::rowsInserted, this, [this, scheduleLookup](const QModelIndex&, int first, int last) {
+        collectUnknownThreads(first, last);
+        scheduleLookup();
+    });
 
     connect(page_->threadsButton(), &QToolButton::clicked, this, [this] {
         if (page_->isThreadListShown()) page_->showThreadList(false);
@@ -456,10 +463,16 @@ void ThreadController::connectSignals() {
     auto scheduleRefs = [this] {
         if (refsScheduled_) return;
         refsScheduled_ = true;
-        QMetaObject::invokeMethod(this, [this] { refsScheduled_ = false; lookUpReplyParents(); }, Qt::QueuedConnection);
+        QMetaObject::invokeMethod(this, [this] { refsScheduled_ = false; sendReplyParents(); }, Qt::QueuedConnection);
     };
-    connect(model_, &QAbstractItemModel::modelReset, this, scheduleRefs);
-    connect(model_, &QAbstractItemModel::rowsInserted, this, scheduleRefs);
+    connect(model_, &QAbstractItemModel::modelReset, this, [this, scheduleRefs] {
+        collectReplyParents(0, -1);
+        scheduleRefs();
+    });
+    connect(model_, &QAbstractItemModel::rowsInserted, this, [this, scheduleRefs](const QModelIndex&, int first, int last) {
+        collectReplyParents(first, last);
+        scheduleRefs();
+    });
 
     connect(messageController_, &MessageController::messagesLookedUp, this,
             [this](const QVector<synapsys::model::Message>& messages, const QStringList& missing) {
@@ -494,6 +507,7 @@ void ThreadController::connectSignals() {
         threads_.clear();
         hidden_.clear();
         askedById_.clear();
+        unknownIds_.clear();
         pendingOpen_ = 0;
         placeChanged();
     });
@@ -529,7 +543,7 @@ bool ThreadController::remember(const Thread& thread) {
 void ThreadController::onTreeLoaded(const QJsonArray& tree) {
     // What the tree carries now; the open one is kept while its channel is.
     const Thread open = threads_.value(open_);
-    threads_.clear();
+    const QHash<quint64, Thread> before = std::exchange(threads_, {});
 
     for (const QJsonValue& cat : tree) {
         for (const QJsonValue& ch : cat.toObject()["channels"].toArray()) {
@@ -542,6 +556,11 @@ void ThreadController::onTreeLoaded(const QJsonArray& tree) {
             }
         }
     }
+
+    // The tree carries the followed and the lately active ones; older ones were learned by id and stay known,
+    // or their chips would read "unknown thread" after every change of the channels.
+    for (const Thread& t : before)
+        if (!threads_.contains(t.id)) remember(t);
 
     if (open_ != 0 && !threads_.contains(open_)) {
         if (open.id != 0 && remember(open)) syncTreeRow(open);
@@ -690,6 +709,7 @@ void ThreadController::open(const QString& threadId) {
     startReached_ = false;
     jumpTo_.clear();
     requestedRefs_.clear();
+    unknownRefs_.clear();
     syncTreeRow(thread);
     model_->clear();
     hasOlder_ = false;
@@ -1238,14 +1258,26 @@ void ThreadController::showList() {
     send(MAGIC_THREAD_LIST, QJsonObject{ {"channelId", listChannel_}, {"offset", 0} });
 }
 
-void ThreadController::lookUpUnknownThreads() {
+void ThreadController::collectUnknownThreads(int first, int last) {
+    const QList<synapsys::model::Message>& all = uiController_->getMessageModel()->messages();
+    const int end = last < 0 ? static_cast<int>(all.size()) : std::min(last + 1, static_cast<int>(all.size()));
+
+    for (int row = std::max(first, 0); row < end; ++row) {
+        const quint64 id = all.at(row).threadId().toULongLong();
+        if (id != 0 && !threads_.contains(id) && !askedById_.contains(id)) unknownIds_.insert(id);
+    }
+}
+
+void ThreadController::sendUnknownThreads() {
     const quint64 channel = session_->currentChannelId();
-    if (channel == 0 || !session_->currentDmPeerId().isEmpty()) return;
+    if (channel == 0 || !session_->currentDmPeerId().isEmpty()) {
+        unknownIds_.clear();
+        return;
+    }
 
     QJsonArray ids;
-    for (const synapsys::model::Message& m : uiController_->getMessageModel()->messages()) {
-        const quint64 id = m.threadId().toULongLong();
-        if (id == 0 || threads_.contains(id) || askedById_.contains(id)) continue;
+    for (const quint64 id : std::exchange(unknownIds_, {})) {
+        if (threads_.contains(id) || askedById_.contains(id)) continue;
 
         askedById_.insert(id);
         ids.append(QString::number(id));
@@ -1259,8 +1291,21 @@ void ThreadController::lookUpUnknownThreads() {
     if (!ids.isEmpty()) send(MAGIC_THREAD_LIST, QJsonObject{ {"channelId", QString::number(channel)}, {"ids", ids} });
 }
 
-void ThreadController::lookUpReplyParents() {
-    if (open_ == 0 || !socketManager_->isConnected()) return;
+void ThreadController::lookUpUnknownThreads() {
+    collectUnknownThreads(0, -1);
+    sendUnknownThreads();
+}
+
+void ThreadController::collectReplyParents(int first, int last) {
+    for (const QString& ref : model_->unresolvedReplyRefs(first, last))
+        if (!requestedRefs_.contains(ref)) unknownRefs_.insert(ref);
+}
+
+void ThreadController::sendReplyParents() {
+    if (open_ == 0 || !socketManager_->isConnected()) {
+        unknownRefs_.clear();
+        return;
+    }
 
     QJsonArray batch;
     auto flush = [&] {
@@ -1269,7 +1314,7 @@ void ThreadController::lookUpReplyParents() {
         batch = QJsonArray();
     };
 
-    for (const QString& ref : model_->unresolvedReplyRefs()) {
+    for (const QString& ref : std::exchange(unknownRefs_, {})) {
         if (requestedRefs_.contains(ref)) continue;
 
         requestedRefs_.insert(ref);

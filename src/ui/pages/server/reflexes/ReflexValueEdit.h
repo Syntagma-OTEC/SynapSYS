@@ -66,6 +66,9 @@ private:
     /** @return Where the chip under @p pos is, or -1 for none; @p key set to its value. */
     int chipAt(const QPoint& pos, QString* key) const;
 
+    /** @brief Shows the chip at @p at, a value as @p key, in @p format; nothing if it is no longer there. */
+    void applyFormat(int at, const QString& key, const QString& format);
+
     /** @brief Grows to fit its text, up to a few lines more than a short message needs. */
 
     void fitHeight();

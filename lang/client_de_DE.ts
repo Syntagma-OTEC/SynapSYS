@@ -2594,6 +2594,10 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
             <source>messageBox.privateThread.error</source>
             <translation>Ein privater Thread kann kein Forenbeitrag werden.</translation>
         </message>
+        <message>
+            <source>messageBox.privateThreadLimit.error</source>
+            <translation>Du hast in diesem Kanal schon so viele aktive private Threads, wie du darfst. Archiviere zuerst einen.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -9228,6 +9232,14 @@ Was entschieden wird, und warum jetzt.
             <source>label.docsDeleteCommentBody</source>
             <translation>Er wird für alle entfernt, mit seinen Antworten, wenn er einen Faden beginnt.</translation>
         </message>
+        <message>
+            <source>messageBox.docsExportedPartly.title</source>
+            <translation>Export unvollständig</translation>
+        </message>
+        <message>
+            <source>messageBox.docsExportedPartly.body</source>
+            <translation>Gespeichert unter %1. %2 Seiten konnten nicht gelesen werden und fehlen darin.</translation>
+        </message>
     </context>
     <context>
         <name>ListView</name>
@@ -11469,6 +11481,22 @@ Was entschieden wird, und warum jetzt.
         <message>
             <source>label.templateReflexesFailed</source>
             <translation>%1 Reflexe konnten nicht mitkommen: Sie nennen etwas, das weggelassen wurde, oder der Server hat sie abgelehnt.</translation>
+        </message>
+        <message>
+            <source>label.templateChipPicks</source>
+            <translation>Rollenseite: %1 zur Auswahl</translation>
+        </message>
+        <message>
+            <source>label.templateRolesPagesSaved</source>
+            <translation>Rollenseiten eingerichtet: %1.</translation>
+        </message>
+        <message>
+            <source>label.templateRolesPagesFailed</source>
+            <translation>Konnten nicht eingerichtet werden; öffne den Rollenkanal und bearbeite seine Seite: %1.</translation>
+        </message>
+        <message>
+            <source>label.templateSetUpAfter</source>
+            <translation>Foren, Rollenseiten und Reflexe</translation>
         </message>
     </context>
     <context>
@@ -20295,6 +20323,14 @@ Erreicht unter %2</translation>
             <source>button.watchBringBack</source>
             <translation>Zurückholen</translation>
         </message>
+        <message>
+            <source>label.watchAsk</source>
+            <translation>Jemand hat ein gemeinsames Video gestartet. Auf diesem Gerät wird nichts geladen oder abgespielt, bis du auf Ansehen drückst.</translation>
+        </message>
+        <message>
+            <source>button.watchStart</source>
+            <translation>Ansehen</translation>
+        </message>
     </context>
     <context>
         <name>WatchController</name>
@@ -20482,6 +20518,10 @@ Erreicht unter %2</translation>
         <message>
             <source>label.docsExportNotWritten</source>
             <translation>Die Datei konnte nicht geschrieben werden.</translation>
+        </message>
+        <message>
+            <source>label.docsExportTooBig</source>
+            <translation>Das ist zu viel für ein PDF (höchstens %1 Zeichen Text und %2 Bilder). Exportiere weniger Seiten oder speichere es als Markdown.</translation>
         </message>
     </context>
     <context>

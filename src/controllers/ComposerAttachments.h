@@ -197,6 +197,13 @@ namespace synapsys::controller {
          */
         void uploadFailed(const QString& error);
 
+        /**
+         * @brief The last image waiting to be prepared was refused: nothing is left to upload.
+         *
+         * The refusal was told to the user already. For the one that waits on this tray to go on without it.
+         */
+        void lastRefused();
+
     private:
         enum class State { Preparing, Uploading, Ready, Failed };
 

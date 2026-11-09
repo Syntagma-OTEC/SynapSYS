@@ -12,17 +12,20 @@
 #pragma once
 
 #include "src/model/Lists.h"
+#include "src/ui/components/elements/Lists/ListView.h"
 
 #include <QHash>
 #include <QJsonObject>
 #include <QObject>
 #include <QPointer>
+#include <QSet>
 #include <QString>
 #include <QStringList>
 #include <QVector>
 
 class ChatPage;
 class ListItemPanel;
+class QTimer;
 class SidePanel;
 
 namespace synapsys::session { class ClientSession; }
@@ -87,8 +90,17 @@ namespace synapsys::controller {
         /** @brief The open item's words and activity, as the server sent them. */
         void showItem(const QJsonObject& answer);
 
-        /** @brief Draws the board, the table and the checklist again from what is known. */
+        /** @brief Draws the board, the table and the checklist again from what is known, once for a burst of asks. */
         void refreshView();
+
+        /** @brief Draws item @p id again where it is, when it stayed in its place; as refreshView() if it did not. */
+        void refreshCard(const QString& id);
+
+        /** @brief What refreshView() and refreshCard() asked for, drawn. */
+        void applyView();
+
+        /** @return The item as the view's card shows it. */
+        ListView::Card cardOf(const QString& id, const Item& item) const;
 
         /** @brief The assignees' pictures, from the member list, or from their messages when it has none yet. */
         void refreshPictures();
@@ -158,6 +170,11 @@ namespace synapsys::controller {
         /** @brief Everyone on the server, by user id, with the name they are shown by; see members(). */
         QHash<quint64, QString> memberNames_;
         bool known_ = false;
+
+        /** @brief What the next drawing is for: every card, or only these; and the timer that gathers the asks. */
+        bool viewAll_ = false;
+        QSet<QString> viewCards_;
+        QTimer* viewTimer_ = nullptr;
 
         /** @brief The open item, and what is known of it beyond the board. */
         QString open_;

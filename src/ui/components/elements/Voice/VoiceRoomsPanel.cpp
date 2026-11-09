@@ -301,10 +301,14 @@ public:
     int contentHeight() const { return rows_.isEmpty() ? 0 : rows_.last().top + rows_.last().height + 4; }
 
 protected:
-    void paintEvent(QPaintEvent*) override {
+    void paintEvent(QPaintEvent* event) override {
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing, true);
         const qreal ratio = devicePixelRatioF();
+
+        // Only the rows in the exposed part: an audience of 200 unfolded is not painted whole for every hover and tick.
+        const int exposedTop = event->rect().top() - 2;
+        const int exposedBottom = event->rect().bottom() + 2;
 
         // A stage room's box first, its rows over it.
         for (const QPair<int, int>& box : std::as_const(stageBoxes_)) {
@@ -315,6 +319,8 @@ protected:
 
         for (int i = 0; i < rows_.size(); ++i) {
             const Row& row = rows_[i];
+            if (row.top + row.height < exposedTop || row.top > exposedBottom) continue;
+
             const bool hovered = i == hoveredRow_ || personMenuOpen(row);
             switch (row.kind) {
                 case Row::Room:      paintRoom(p, rooms_[row.room], row.top, i, ratio); break;

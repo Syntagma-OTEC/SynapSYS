@@ -38,6 +38,7 @@
 #include <QLocale>
 #include <QPushButton>
 #include <QSet>
+#include <QTimer>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -87,6 +88,11 @@ ListController::ListController(ChatPage* page, UiController* uiController, Messa
     page_->addSidePanel(summary_);
     panel_ = new ListItemPanel(page_);
     page_->addSidePanel(panel_);
+
+    viewTimer_ = new QTimer(this);
+    viewTimer_->setSingleShot(true);
+    viewTimer_->setInterval(0);
+    connect(viewTimer_, &QTimer::timeout, this, &ListController::applyView);
 }
 
 bool ListController::listOpen() const {
@@ -340,11 +346,14 @@ void ListController::handleFrame(quint32 magic, const QJsonObject& obj) {
                 if (!items_.contains(id)) break;
                 items_[id].info.votes = std::max(0, obj["votes"].toInt());
                 items_[id].info.voted = obj["on"].toBool();
-                refreshView();
+                refreshCard(id);
                 if (id == open_) refreshPanel();
                 break;
             }
-            [[fallthrough]];
+
+            // Refused (asked too often, no right to, the item gone): said, as every other answer is.
+            prompts_->warn(text("messageBox.listFailed.title"), error);
+            break;
 
         case MAGIC_LIST_TEMPLATES_RESPONSE:
             if (!templatesAsked_ || obj["channelId"].toString() != channel_) break;
@@ -434,7 +443,7 @@ void ListController::applyUpdate(const QJsonObject& update) {
         if (newlyMine && !ownDoing) notifications_->onItemAssigned(channel_, item.title);
 
         items_.insert(id, item);
-        refreshView();
+        refreshCard(id);
         if (id == open_) send(MAGIC_LIST_ITEM, QJsonObject{ {"itemId", id} });
         return;
     }
@@ -456,7 +465,7 @@ void ListController::applyUpdate(const QJsonObject& update) {
         const QString id = update["itemId"].toString();
         if (!items_.contains(id)) return;
         items_[id].info.votes = std::max(0, update["votes"].toInt());
-        refreshView();
+        refreshCard(id);
         if (id == open_) refreshPanel();
         return;
     }
@@ -490,7 +499,7 @@ void ListController::showItem(const QJsonObject& answer) {
     openActivity_.clear();
     for (const QJsonValue& v : answer["activity"].toArray()) openActivity_.append(lists::Activity::fromJson(v.toObject()));
     openLoaded_ = true;
-    refreshView();
+    refreshCard(id);
     refreshPanel();
 }
 
@@ -522,41 +531,73 @@ QVector<QPair<quint64, QString>> ListController::members() const {
     return out;
 }
 
+ListView::Card ListController::cardOf(const QString& id, const Item& item) const {
+    const lists::ItemInfo& i = item.info;
+    ListView::Card c;
+    c.id = id;
+    c.column = columnIds_.contains(i.column) ? i.column : columnIds_.value(0);
+    c.position = i.position;
+    c.title = item.title.isEmpty() ? text("label.listUntitled") : item.title;
+    if (const auto label = lists::SettingsText::find(settings_.labels, i.label)) {
+        c.label = label->name;
+        c.labelColour = QColor(lists::colourOf(label->colour));
+    }
+    c.votes = i.votes;
+    c.voted = i.voted;
+    if (i.assignee != 0) {
+        c.assignee = nameOf(i.assignee);
+        c.assigneeUsername = uiController_->getMessageModel()->usernameForUserId(i.assignee);
+    }
+    const QDate due = QDate::fromString(i.due, Qt::ISODate);
+    c.due = due.isValid() ? QLocale().toString(due, QStringLiteral("d MMM")) : QString();
+    c.dueSort = i.due;
+    c.checksDone = i.done();
+    c.checksTotal = int(i.checks.size());
+    c.repeats = i.repeat != lists::NoRepeat && !i.due.isEmpty();
+    return c;
+}
+
 void ListController::refreshView() {
-    if (!page_ || !listOpen() || !known_) return;
+    // Asked for in bursts (a template applied, a drag, a reflex): drawn once, when they are over.
+    viewAll_ = true;
+    viewTimer_->start();
+}
+
+void ListController::refreshCard(const QString& id) {
+    if (!viewAll_) viewCards_.insert(id);
+    viewTimer_->start();
+}
+
+void ListController::applyView() {
+    if (!page_ || !listOpen() || !known_) {
+        viewAll_ = false;
+        viewCards_.clear();
+        return;
+    }
+
+    ListView* view = page_->listView();
+
+    // Cards that stayed where they are are changed in place; one that moved, or any other change, is the whole list.
+    if (!viewAll_) {
+        for (const QString& id : std::exchange(viewCards_, {})) {
+            const auto it = items_.constFind(id);
+            if (it == items_.constEnd() || !view->updateCard(cardOf(id, *it))) viewAll_ = true;
+        }
+        if (!viewAll_) {
+            refreshPictures();
+            return;
+        }
+    }
+    viewAll_ = false;
+    viewCards_.clear();
 
     QVector<ListView::Column> viewColumns;
     for (const auto& c : columns()) viewColumns.append({ c.id, c.name, QColor(lists::colourOf(c.colour)) });
 
     QVector<ListView::Card> cards;
-    const QLocale locale;
-    for (auto it = items_.constBegin(); it != items_.constEnd(); ++it) {
-        const lists::ItemInfo& i = it->info;
-        ListView::Card c;
-        c.id = it.key();
-        c.column = columnIds_.contains(i.column) ? i.column : columnIds_.value(0);
-        c.position = i.position;
-        c.title = it->title.isEmpty() ? text("label.listUntitled") : it->title;
-        if (const auto label = lists::SettingsText::find(settings_.labels, i.label)) {
-            c.label = label->name;
-            c.labelColour = QColor(lists::colourOf(label->colour));
-        }
-        c.votes = i.votes;
-        c.voted = i.voted;
-        if (i.assignee != 0) {
-            c.assignee = nameOf(i.assignee);
-            c.assigneeUsername = uiController_->getMessageModel()->usernameForUserId(i.assignee);
-        }
-        const QDate due = QDate::fromString(i.due, Qt::ISODate);
-        c.due = due.isValid() ? locale.toString(due, QStringLiteral("d MMM")) : QString();
-        c.dueSort = i.due;
-        c.checksDone = i.done();
-        c.checksTotal = int(i.checks.size());
-        c.repeats = i.repeat != lists::NoRepeat && !i.due.isEmpty();
-        cards.append(c);
-    }
+    cards.reserve(items_.size());
+    for (auto it = items_.constBegin(); it != items_.constEnd(); ++it) cards.append(cardOf(it.key(), *it));
 
-    ListView* view = page_->listView();
     view->setItems(viewColumns, cards);
     view->setOpenItem(open_);
     refreshPictures();

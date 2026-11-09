@@ -95,6 +95,10 @@ void SoundQueue::play(const QVector<Entry>& queue, int index, bool shuffle) {
     shuffled_ = false;
     if (shuffle) setShuffle(true);
 
+    // Started from where it is shown, so not away from it: a video among the first is not skipped for the flag of what
+    // played before. The controller places it again once it plays, and moves on if it is away after all.
+    away_ = false;
+
     // Away from a video's channel, the first that may play.
     const int playable = playableFrom(index_, 1);
     if (playable < 0) {

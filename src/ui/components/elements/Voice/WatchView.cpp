@@ -118,6 +118,31 @@ WatchView::WatchView(QWidget* parent) : QFrame(parent) {
     awayColumn->addStretch(1);
     screen_->addWidget(away_);
     connect(back, &QPushButton::clicked, this, &WatchView::bringBack);
+
+    // A video someone else started: nothing is fetched, decoded or played until it is asked for, as with every other video.
+    ask_ = new QWidget(screen_);
+    ask_->setObjectName(QStringLiteral("watchWaiting"));
+    auto* askColumn = new QVBoxLayout(ask_);
+    askColumn->addStretch(1);
+    auto* askWords = new QLabel(text("label.watchAsk"), ask_);
+    askWords->setObjectName(QStringLiteral("watchMessage"));
+    askWords->setTextFormat(Qt::PlainText);
+    askWords->setAlignment(Qt::AlignCenter);
+    askWords->setWordWrap(true);
+    auto* watch = new QPushButton(text("button.watchStart"), ask_);
+    watch->setCursor(Qt::PointingHandCursor);
+    askColumn->addWidget(askWords);
+    askColumn->addWidget(watch, 0, Qt::AlignHCenter);
+    askColumn->addStretch(1);
+    screen_->addWidget(ask_);
+    connect(watch, &QPushButton::clicked, this, [this] {
+        if (started_ || !session_.mayView || session_.itemId.isEmpty()) return;
+
+        accepted_ = session_.itemId;
+        showMessage(QCoreApplication::translate("VideoPlayer", "label.fileDownloading").arg(0), true);
+        AttachmentFiles::instance().fetch(session_.video, false);
+        refreshFile();
+    });
     column->addWidget(screen_, 1);
     video_->installEventFilter(this);
 
@@ -193,7 +218,7 @@ WatchView::WatchView(QWidget* parent) : QFrame(parent) {
         report(QStringLiteral("failed"), 0);
     });
     connect(&AttachmentFiles::instance(), &AttachmentFiles::changed, this, [this](const QString& id) {
-        if (!started_ && session_.mayView && id == session_.video.id) refreshFile();
+        if (!started_ && session_.mayView && id == session_.video.id && wanted()) refreshFile();
     });
 }
 
@@ -297,17 +322,33 @@ void WatchView::setSession(const Session& session) {
             report(QStringLiteral("failed"), 0);
             return;
         }
+
+        // The host's own copy starts at once; the others' when they press Watch.
+        accepted_ = session.host ? session.itemId : QString();
+        if (!wanted()) {
+            bringBack();
+            screen_->setCurrentWidget(ask_);
+            return;
+        }
         AttachmentFiles::instance().fetch(session.video, false);
         refreshFile();
         return;
     }
+
+    // Became the host of the one shown (it was handed over): its copy is wanted from now.
+    if (session.host) accepted_ = session.itemId;
     follow();
+}
+
+bool WatchView::wanted() const {
+    return !session_.itemId.isEmpty() && (session_.host || accepted_ == session_.itemId);
 }
 
 void WatchView::clear() {
     bringBack();
     release();
     session_ = Session{};
+    accepted_.clear();
     lastLoad_.clear();
     lastPercent_ = -1;
 }
@@ -380,6 +421,9 @@ qint64 WatchView::expected() const {
 
 void WatchView::follow() {
     if (!started_) return;
+
+    // At its end, ahead of the host's copy and its stop: not started again from the top, as play() would.
+    if (player_->mediaStatus() == QMediaPlayer::EndOfMedia) return;
 
     // Playing or paused as the session is, and where it should be, give or take kDrift.
     if (session_.playing && player_->playbackState() != QMediaPlayer::PlayingState) player_->play();

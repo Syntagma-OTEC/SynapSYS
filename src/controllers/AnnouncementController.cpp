@@ -1,5 +1,6 @@
 #include "AnnouncementController.h"
 
+#include "src/network/BlockedUsers.h"
 #include "src/network/NotifySettings.h"
 
 #include "src/controllers/ChannelController.h"
@@ -593,6 +594,9 @@ void AnnouncementController::handleScheduleFrame(quint32 magic, const QJsonObjec
             // A post this account has not pressed Got it on: its title opened, its author named, and said.
             const QString channel = obj["channelId"].toString();
             if (!messageController_->hasChannelKey(channel)) break;
+
+            // Nothing from someone blocked, here as everywhere else.
+            if (synapsys::network::BlockedUsers::instance().contains(obj["authorId"].toString())) break;
             QString title;
             try {
                 const std::string plain = NCCrypt(messageController_->getChannelKey(channel)).msgDecrypt(obj["content"].toString().toStdString());

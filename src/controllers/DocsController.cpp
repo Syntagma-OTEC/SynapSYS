@@ -63,6 +63,9 @@ namespace text_ = synapsys::utils::docs;
 namespace {
     QString text(const char* key) { return QCoreApplication::translate("DocsController", key); }
 
+    /** @brief How many times an export asks again for a page the server refused as too often, before it is left out. */
+    constexpr int kMostExportRetries = 5;
+
     /** @brief Whose the bar's buttons are, while they are this controller's. */
     const char* kOwner = "docs";
 
@@ -119,6 +122,13 @@ DocsController::DocsController(ChatPage* page, UiController* uiController, Messa
     // No tray: what is uploaded goes into the draft, where the cursor is.
     files_ = new ComposerAttachments(nullptr, transfer, prompts_, this);
 
+    commentsRefresh_ = new QTimer(this);
+    commentsRefresh_->setSingleShot(true);
+    commentsRefresh_->setInterval(300);
+    connect(commentsRefresh_, &QTimer::timeout, this, [this] {
+        if (!open_.isEmpty() && open_ == commentsPage_) requestComments();
+    });
+
     // The hold on a page being edited, renewed well before it runs out.
     renew_ = new QTimer(this);
     renew_->setInterval(docs::kLockRenewSeconds * 1000);
@@ -153,6 +163,11 @@ void DocsController::connectSignals() {
     connect(session_, &session::ClientSession::permissionsChanged, this, later);
     connect(session_, &session::ClientSession::cleared, this, [this] {
         renew_->stop();
+        commentsRefresh_->stop();
+        commentAsks_.clear();
+        commentsPaging_ = false;
+        commentsPages_ = 0;
+        dropGatheringExport();
         files_->clear();
         editing_ = false;
         uploading_ = false;
@@ -318,6 +333,10 @@ void DocsController::placeChanged() {
     versionCount_ = 0;
     commentsPage_.clear();
     comments_.clear();
+    commentsPaging_ = false;
+    commentsPages_ = 0;
+    ++commentsGeneration_;
+    dropGatheringExport();
     mode_ = Mode::Viewing;
 
     DocsView* view = page_->docsView();
@@ -352,15 +371,29 @@ void DocsController::handleFrame(quint32 magic, const QJsonObject& obj) {
             break;
 
         case MAGIC_DOCS_PAGE_RESPONSE: {
-            // A page an export is gathering, one at a time; one refused is left out of it.
+            // A page an export is gathering, one at a time.
             const QString id = ok ? QString::number(docs::PageInfo::fromJson(obj["page"].toObject()).id) : obj["pageId"].toString();
             if (export_ && !export_->waiting.isEmpty() && export_->waiting.first() == id) {
+                // Asked too often: the same page again once the server says it may be, not left out.
+                if (!ok && obj["error"].toString() == QLatin1String("RATE_LIMITED") && ++export_->retries <= kMostExportRetries) {
+                    const int wait = std::clamp(obj["retryAfterSeconds"].toInt(), 1, 60);
+                    QTimer::singleShot(wait * 1000, this, [this, serial = export_->serial, id] {
+                        if (export_ && export_->serial == serial && !export_->waiting.isEmpty() && export_->waiting.first() == id)
+                            send(MAGIC_DOCS_PAGE, QJsonObject{ {"pageId", id} });
+                    });
+                    break;
+                }
+
+                export_->retries = 0;
                 export_->waiting.removeFirst();
-                if (ok) {
+                if (ok && obj["channelId"].toString() == export_->channel) {
                     const docs::PageText words = docs::PageText::fromJson(
-                        QJsonDocument::fromJson(unseal(obj["content"].toString(), channel_).toUtf8()).object());
+                        QJsonDocument::fromJson(unseal(obj["content"].toString(), export_->channel).toUtf8()).object());
                     export_->bodies.insert(id, words.body);
                     export_->media.insert(id, words.media);
+                } else {
+                    // Gone, refused, or another channel's: named at the end, not passed over.
+                    ++export_->missing;
                 }
                 if (!export_->waiting.isEmpty()) send(MAGIC_DOCS_PAGE, QJsonObject{ {"pageId", export_->waiting.first()} });
                 else exportIfGathered();
@@ -395,7 +428,7 @@ void DocsController::handleFrame(quint32 magic, const QJsonObject& obj) {
             break;
 
         case MAGIC_DOCS_COMMENTS_RESPONSE:
-            if (ok && obj["pageId"].toString() == open_) showComments(obj);
+            showComments(obj, ok);
             break;
 
         case MAGIC_DOCS_COMMENT_ADD_RESPONSE:
@@ -590,7 +623,8 @@ void DocsController::applyUpdate(const QJsonObject& update) {
 
     // What is said about the page open.
     if (change == QLatin1String("comments")) {
-        if (update["pageId"].toString() == open_ && open_ == commentsPage_) requestComments();
+        // Bursts of them (a reply, a resolve, a delete) are one ask, as the ask is for every comment of the page.
+        if (update["pageId"].toString() == open_ && open_ == commentsPage_) commentsRefresh_->start();
         return;
     }
 
@@ -762,6 +796,8 @@ void DocsController::showPage(const QJsonObject& answer) {
         comments_.clear();
         currentThread_.clear();
         showResolved_ = false;
+        commentsPaging_ = false;
+        commentsPages_ = 0;
         requestComments();
     }
     refreshHighlights();
@@ -1286,26 +1322,70 @@ bool DocsController::canComment() const {
         && session_->canIn(session_->currentChannelId(), model::SendMessages);
 }
 
-void DocsController::requestComments() {
-    if (!docsOpen() || open_.isEmpty()) return;
-    send(MAGIC_DOCS_COMMENTS, QJsonObject{ {"pageId", open_} });
+void DocsController::requestComments(const QString& after) {
+    if (!docsOpen() || open_.isEmpty() || !socketManager_->isConnected()) return;
+
+    // A first page starts the list again: answers to an older ask are told apart by their generation.
+    if (after.isEmpty()) ++commentsGeneration_;
+    commentAsks_.append(commentsGeneration_);
+
+    QJsonObject request{ {"pageId", open_} };
+    if (!after.isEmpty()) request["after"] = after;
+    send(MAGIC_DOCS_COMMENTS, request);
 }
 
-void DocsController::showComments(const QJsonObject& answer) {
-    // No more than a page keeps, each opened under the channel's key.
-    const qsizetype most = qsizetype(docs::kMaxOpenThreads + docs::kMaxResolvedThreads) * (docs::kMaxReplies + 1);
-    comments_.clear();
-    for (const QJsonValue& v : answer["comments"].toArray()) {
-        if (comments_.size() >= most) break;
+void DocsController::showComments(const QJsonObject& answer, bool ok) {
+    // Answers come in the order asked: this one is the oldest ask's.
+    if (commentAsks_.isEmpty()) return;
+    const bool current = commentAsks_.takeFirst() == commentsGeneration_;
+    if (!current || answer["pageId"].toString() != open_) return;
 
-        Talk t;
-        t.info = docs::Comment::fromJson(v.toObject());
-        if (t.info.id == 0 || QString::number(t.info.pageId) != open_) continue;
-        t.words = text_::CommentWords::fromJson(QJsonDocument::fromJson(unseal(t.info.content, channel_).toUtf8()).object());
-        if (t.words.text.isEmpty() && t.words.quote.isEmpty()) t.words.text = text("label.docsCommentUnreadable");
-        comments_.append(t);
+    // A page of them: the first replaces what was shown, the rest follow it.
+    const bool first = !commentsPaging_;
+    commentsPaging_ = false;
+    if (first) commentsAsLoaded_ = std::exchange(comments_, {});
+
+    // A refusal leaves what was shown as it was.
+    if (!ok && first) comments_ = commentsAsLoaded_;
+
+    // No more than a page keeps, each opened under the channel's key, unless it is the one opened before.
+    const qsizetype most = qsizetype(docs::kMaxOpenThreads + docs::kMaxResolvedThreads) * (docs::kMaxReplies + 1);
+    QHash<quint64, const Talk*> known;
+    for (const Talk& t : std::as_const(commentsAsLoaded_)) known.insert(t.info.id, &t);
+
+    if (ok) {
+        for (const QJsonValue& v : answer["comments"].toArray()) {
+            if (comments_.size() >= most) break;
+
+            Talk t;
+            t.info = docs::Comment::fromJson(v.toObject());
+            if (t.info.id == 0 || QString::number(t.info.pageId) != open_) continue;
+
+            const auto before = known.constFind(t.info.id);
+            if (before != known.constEnd() && (*before)->info.content == t.info.content) {
+                t.words = (*before)->words;
+            } else {
+                t.words = text_::CommentWords::fromJson(QJsonDocument::fromJson(unseal(t.info.content, channel_).toUtf8()).object());
+                if (t.words.text.isEmpty() && t.words.quote.isEmpty()) t.words.text = text("label.docsCommentUnreadable");
+            }
+            comments_.append(t);
+        }
     }
 
+    // The next page, while the server has one and the most this page keeps is not yet reached.
+    static constexpr int kMostPages = 64;
+    const QString next = answer["after"].toString();
+    const bool digits = !next.isEmpty() && std::all_of(next.cbegin(), next.cend(), [](QChar c) { return c.isDigit(); });
+    if (ok && answer["more"].toBool() && digits && next != commentsAfter_ && comments_.size() < most && ++commentsPages_ < kMostPages) {
+        commentsPaging_ = true;
+        commentsAfter_ = next;
+        requestComments(next);
+        return;
+    }
+
+    commentsAsLoaded_.clear();
+    commentsAfter_.clear();
+    commentsPages_ = 0;
     refreshHighlights();
     fillPanel();
 }
@@ -1528,12 +1608,14 @@ void DocsController::goToThread(const QString& id) {
     fillPanel();
 
     panel_->showTab(commentsTab_);
+
+    // The panel's old cards wait to be deleted and are listed before the new ones: the last is the one that stays.
+    QPointer<DocsThreadCard> found;
     for (DocsThreadCard* card : panel_->findChildren<DocsThreadCard*>())
-        if (card->threadId() == id) {
-            // After the panel is laid out, so where the card is is known.
-            QTimer::singleShot(0, card, [this, card] { panel_->reveal(card); });
-            break;
-        }
+        if (card->threadId() == id) found = card;
+
+    // After the panel is laid out, so where the card is is known.
+    if (found) QTimer::singleShot(0, found, [this, found] { if (found) panel_->reveal(found); });
 }
 
 bool DocsController::canEditPage(const QString& pageId) const {
@@ -1605,6 +1687,8 @@ void DocsController::exportPage() {
 
         // The page first, then the ones below it in tree order, each with how deep it is.
         ExportJob job;
+        job.channel = channel_;
+        job.serial = ++exportSerial_;
         job.pdf = pdf;
         job.path = path;
         std::function<void(const QString&, int)> walk = [&](const QString& id, int depth) {
@@ -1632,6 +1716,14 @@ void DocsController::exportPage() {
     synapsys::ui::Overlay::open(dialog, page_->window());
 }
 
+void DocsController::dropGatheringExport() {
+    // Pages still being asked for belong to the channel and the connection they were asked on; one being written is its own.
+    if (!export_ || export_->waiting.isEmpty()) return;
+
+    export_.reset();
+    if (page_) refreshBar();
+}
+
 void DocsController::exportIfGathered() {
     if (!export_ || !export_->waiting.isEmpty()) return;
 
@@ -1644,10 +1736,14 @@ void DocsController::exportIfGathered() {
     exporter_ = new DocsExport(pages, export_->pdf ? DocsExport::Format::Pdf : DocsExport::Format::Markdown, export_->path, this);
     connect(exporter_, &DocsExport::finished, this, [this](bool ok, const QString& why) {
         const QString path = export_ ? export_->path : QString();
+        const int missing = export_ ? export_->missing : 0;
         export_.reset();
         if (exporter_) exporter_->deleteLater();
         refreshBar();
-        if (ok) prompts_->info(text("messageBox.docsExported.title"), text("messageBox.docsExported.body").arg(QDir::toNativeSeparators(path)));
+        if (ok && missing > 0)
+            prompts_->warn(text("messageBox.docsExportedPartly.title"),
+                           text("messageBox.docsExportedPartly.body").arg(QDir::toNativeSeparators(path), QString::number(missing)));
+        else if (ok) prompts_->info(text("messageBox.docsExported.title"), text("messageBox.docsExported.body").arg(QDir::toNativeSeparators(path)));
         else prompts_->warn(text("messageBox.docsFailed.title"), why);
     });
     exporter_->start();

@@ -804,6 +804,60 @@ private slots:
         QVERIFY(!templates::remapReflex(d.reflexes[0], everyone, [](const QString&) { return QString(); }));
     }
 
+    void aRolesPageTravelsByReferenceAndOnlyEverydayRolesArePicked() {
+        // A Roles page names its roles by reference in a template, and the server's new ids once imported.
+        templates::ServerShape shape;
+        shape.name = QStringLiteral("Home");
+        RoleDef gaming;
+        gaming.id = 40; gaming.name = "Gaming"; gaming.position = 2; gaming.selfAssignable = true;
+        RoleDef helper;
+        helper.id = 41; helper.name = "Helper"; helper.position = 3; helper.permissions = synapsys::model::KickMembers;
+        shape.roles = { everyoneRole(), ownerRole(), gaming, helper };
+        templates::ServerShape::Channel picks;
+        picks.id = 9; picks.name = "pick-your-roles"; picks.type = synapsys::model::ChannelType::Roles;
+        picks.rolesPage = QJsonObject{ {"channelId", "9"}, {"description", "Pick what you play"}, {"title", "Games"},
+            {"groups", QJsonArray{ QJsonObject{ {"name", "Games"}, {"mode", "upto"}, {"max", 2},
+                {"roles", QJsonArray{ QJsonObject{ {"id", "40"}, {"about", "Evenings"} }, QJsonObject{ {"id", "41"} },
+                                      QJsonObject{ {"id", "1"} } }} } }} };
+        templates::ServerShape::Category talk;
+        talk.id = 7; talk.name = "Talk";
+        talk.channels = { picks };
+        shape.categories = { talk };
+
+        const QByteArray saved = templates::exportTemplate(shape);
+        QVERIFY2(!saved.contains("\"40\"") && !saved.contains("\"41\""), "a role's id went out in a template");
+        const auto result = templates::read(saved, { "Owner" }, "General");
+        QVERIFY(result.draft);
+        const templates::Draft& d = *result.draft;
+
+        // Members may pick the everyday role only; the one with a moderator's power never.
+        QHash<QString, QString> ids;
+        for (const templates::DraftRole& r : d.roles) {
+            if (r.sourceName == QLatin1String("Gaming")) { QVERIFY(r.selfAssignable); ids.insert(r.nativeRef, "900"); }
+            if (r.sourceName == QLatin1String("Helper")) { QVERIFY(!r.selfAssignable); ids.insert(r.nativeRef, "901"); }
+        }
+        int page = -1;
+        for (int i = 0; i < d.items.size(); ++i)
+            if (d.items[i].type == synapsys::model::ChannelType::Roles) page = i;
+        QVERIFY(page >= 0 && !d.items[page].rolesPage.isEmpty());
+
+        // @everyone never rides along; "up to 2" of what is left still holds back.
+        const QJsonObject mapped = templates::rolesPageFor(d.items[page].rolesPage, [&](const QString& ref) { return ids.value(ref); });
+        const QJsonArray roles = mapped["groups"].toArray().first().toObject()["roles"].toArray();
+        QCOMPARE(roles.size(), 2);
+        QCOMPARE(roles[0].toObject()["id"].toString(), QStringLiteral("900"));
+        QCOMPARE(roles[0].toObject()["about"].toString(), QStringLiteral("Evenings"));
+        QCOMPARE(mapped["title"].toString(), QStringLiteral("Games"));
+
+        // Only one role made: "up to 2" of one is "any of them".
+        ids.remove(ids.key("901"));
+        const QJsonObject one = templates::rolesPageFor(d.items[page].rolesPage, [&](const QString& ref) { return ids.value(ref); });
+        QCOMPARE(one["groups"].toArray().first().toObject()["mode"].toString(), QStringLiteral("many"));
+
+        // None made: no page.
+        QVERIFY(templates::rolesPageFor(d.items[page].rolesPage, [](const QString&) { return QString(); }).isEmpty());
+    }
+
     void reflexLinksAreWholeValues() {
         // A link put together from pieces is no link, and braces doubled stay braces.
         const QJsonObject reflex{ {"steps", QJsonArray{ QJsonObject{ {"kind", "post"}, {"channel", "a"},

@@ -897,6 +897,57 @@ void MediaView::setItems(const QVector<Item>& items, bool more) {
     else if (!open_.isEmpty()) showOpen();
 }
 
+void MediaView::appendItems(const QVector<Item>& items, bool more) {
+    more_ = more;
+    for (const Item& item : items) {
+        if (rows_.contains(item.id)) continue;
+
+        rows_.insert(item.id, int(items_.size()));
+        items_.append(item);
+        for (MediaTileList* list : { grid_, strip_ }) {
+            auto* tile = new QListWidgetItem(list);
+            tile->setData(kIdRole, item.id);
+            tile->setToolTip(synapsys::ui::plainToolTip(item.title));
+        }
+    }
+
+    for (MediaTileList* list : { grid_, strip_ }) list->relayout();
+}
+
+void MediaView::prependItem(const Item& item) {
+    if (rows_.contains(item.id)) return;
+
+    items_.prepend(item);
+    rows_.clear();
+    for (int i = 0; i < items_.size(); ++i) rows_.insert(items_[i].id, i);
+
+    for (MediaTileList* list : { grid_, strip_ }) {
+        auto* tile = new QListWidgetItem;
+        tile->setData(kIdRole, item.id);
+        tile->setToolTip(synapsys::ui::plainToolTip(item.title));
+        list->insertItem(0, tile);
+        list->relayout();
+    }
+}
+
+void MediaView::removeItem(const QString& id) {
+    const auto at = rows_.constFind(id);
+    if (at == rows_.constEnd()) return;
+
+    const int row = *at;
+    items_.removeAt(row);
+    rows_.clear();
+    for (int i = 0; i < items_.size(); ++i) rows_.insert(items_[i].id, i);
+
+    for (MediaTileList* list : { grid_, strip_ }) {
+        delete list->takeItem(row);
+        list->relayout();
+    }
+
+    // The one open, gone: back to the gallery.
+    if (id == open_ && pages_->currentWidget() == viewer_ && !itemById(open_)) showGallery();
+}
+
 void MediaView::updateItem(const Item& item) {
     for (Item& kept : albumItems_)
         if (kept.id == item.id) kept = item;

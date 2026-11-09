@@ -420,6 +420,8 @@ QWidget* ReflexEditor::buildWhen() {
     itemColumn_->addItem(rx::text("label.anyColumn"), QString());
     top->addField(rx::text("field.intoColumn"), itemColumn_);
     connect(itemIn_, &rx::RoleSelect::changed, this, [this] {
+        // Another list: the column was one of the old list's.
+        wantedColumn_.clear();
         refreshItemColumns();
         refreshWhen();
         edited();
@@ -1385,7 +1387,12 @@ void ReflexEditor::refreshItemColumns() {
         const QSignalBlocker hold(self->itemColumn_);
         while (self->itemColumn_->count() > 1) self->itemColumn_->removeItem(1);
         for (const auto& [id, name] : columns) self->itemColumn_->addItem(name, id);
-        self->itemColumn_->setCurrentIndex(std::max(0, self->itemColumn_->findData(self->wantedColumn_)));
+
+        // A column this list does not have is not kept: the box shows "Any column", and so does what is saved.
+        // No columns at all means they are not known (the answer failed), so the saved one stays.
+        const int found = self->itemColumn_->findData(self->wantedColumn_);
+        if (found < 0 && !columns.isEmpty()) self->wantedColumn_.clear();
+        self->itemColumn_->setCurrentIndex(std::max(0, found));
     });
 }
 
@@ -1558,12 +1565,17 @@ void ReflexEditor::refreshValues() {
                     insertValue(key);
                     return;
                 }
-                QMenu menu(button);
+                // On the heap and shown without waiting: closing the editor under it must not delete a stack menu.
+                auto* menu = new QMenu(button);
+                menu->setAttribute(Qt::WA_DeleteOnClose);
                 for (const auto& [name, id] : ctx_.postChannels)
-                    menu.addAction(synapsys::ui::literalMnemonic(QLatin1Char('#') + name), this,
-                                   [this, id = id] { insertValue(QStringLiteral("channel:%1").arg(id)); });
-                if (menu.isEmpty()) return;
-                menu.exec(button->mapToGlobal(QPoint(0, button->height())));
+                    menu->addAction(synapsys::ui::literalMnemonic(QLatin1Char('#') + name), this,
+                                    [this, id = id] { insertValue(QStringLiteral("channel:%1").arg(id)); });
+                if (menu->isEmpty()) {
+                    delete menu;
+                    return;
+                }
+                menu->popup(button->mapToGlobal(QPoint(0, button->height())));
             });
         }
     }

@@ -1,6 +1,7 @@
 #include "ReflexValueEdit.h"
 
 #include <QAbstractTextDocumentLayout>
+#include <algorithm>
 #include <QContextMenuEvent>
 #include <QInputDialog>
 #include <QMenu>
@@ -219,12 +220,15 @@ void ReflexValueEdit::contextMenuEvent(QContextMenuEvent* event) {
     }
 
     // The value as it is, or in one of its formats; the chip says which.
-    const QString value = key.section(QLatin1Char('|'), 0, 0);
     const QString current = key.contains(QLatin1Char('|')) ? key.section(QLatin1Char('|'), 1) : QString();
-    QMenu menu(this);
-    menu.addSection(rx::text("menu.showValueAs"));
+
+    // On the heap and shown without waiting: a menu or dialog on the stack under a widget the editor can lose
+    // (the connection drops and the pop-up closes) would be deleted by its parent while it is still running.
+    auto* menu = new QMenu(this);
+    menu->setAttribute(Qt::WA_DeleteOnClose);
+    menu->addSection(rx::text("menu.showValueAs"));
     const auto add = [&](const char* label, const QString& format) {
-        QAction* a = menu.addAction(rx::text(label));
+        QAction* a = menu->addAction(rx::text(label));
         a->setCheckable(true);
         a->setChecked(format == current || (format == QLatin1String("plural:") && current.startsWith(QLatin1String("plural:"))));
         a->setData(format);
@@ -236,26 +240,41 @@ void ReflexValueEdit::contextMenuEvent(QContextMenuEvent* event) {
     add("format.ordinal", QStringLiteral("ordinal"));
     add("format.plural", QStringLiteral("plural:"));
 
-    const QAction* picked = menu.exec(event->globalPos());
-    if (!picked) return;
-    QString format = picked->data().toString();
+    connect(menu, &QMenu::triggered, this, [this, at, key, current](QAction* picked) {
+        const QString format = picked->data().toString();
 
-    // A count names what it counts: one word for one, another for more.
-    if (format == QLatin1String("plural:")) {
-        static const QRegularExpression word(QStringLiteral("\\A[A-Za-z0-9 ]{1,20}\\z"));
-        bool ok = false;
+        // A count names what it counts: one word for one, another for more.
+        if (format != QLatin1String("plural:")) {
+            applyFormat(at, key, format);
+            return;
+        }
+
         const QString was = current.startsWith(QLatin1String("plural:")) ? current.mid(7).replace(QLatin1Char(':'), QLatin1Char('/')) : QString();
-        const QString words = QInputDialog::getText(this, rx::text("dialog.plural.title"), rx::text("dialog.plural.label"),
-                                                    QLineEdit::Normal, was, &ok).trimmed();
-        const QStringList pair = words.split(QLatin1Char('/'));
-        if (!ok || pair.size() != 2 || !word.match(pair[0].trimmed()).hasMatch() || !word.match(pair[1].trimmed()).hasMatch()) return;
-        format = QStringLiteral("plural:%1:%2").arg(pair[0].trimmed(), pair[1].trimmed());
-    }
+        auto* ask = new QInputDialog(this);
+        ask->setAttribute(Qt::WA_DeleteOnClose);
+        ask->setWindowTitle(rx::text("dialog.plural.title"));
+        ask->setLabelText(rx::text("dialog.plural.label"));
+        ask->setTextValue(was);
+        connect(ask, &QInputDialog::textValueSelected, this, [this, at, key](const QString& typed) {
+            static const QRegularExpression word(QStringLiteral("\\A[A-Za-z0-9 ]{1,20}\\z"));
+            const QStringList pair = typed.trimmed().split(QLatin1Char('/'));
+            if (pair.size() != 2 || !word.match(pair[0].trimmed()).hasMatch() || !word.match(pair[1].trimmed()).hasMatch()) return;
+            applyFormat(at, key, QStringLiteral("plural:%1:%2").arg(pair[0].trimmed(), pair[1].trimmed()));
+        });
+        ask->open();
+    });
+    menu->popup(event->globalPos());
+}
 
-    // The chip is taken out and put back in its new form.
+void ReflexValueEdit::applyFormat(int at, const QString& key, const QString& format) {
+    // The chip is taken out and put back in its new form, if it is still where the menu found it.
     QTextCursor chip(document());
-    chip.setPosition(at);
+    chip.setPosition(std::clamp(at, 0, std::max(0, document()->characterCount() - 1)));
     chip.movePosition(QTextCursor::NextCharacter, QTextCursor::KeepAnchor);
+    const QTextCharFormat shown = chip.charFormat();
+    if (!shown.isImageFormat() || shown.toImageFormat().name() != kChipScheme + key) return;
+
+    const QString value = key.section(QLatin1Char('|'), 0, 0);
     chip.removeSelectedText();
     setTextCursor(chip);
     insertValue(format.isEmpty() ? value : value + QLatin1Char('|') + format);

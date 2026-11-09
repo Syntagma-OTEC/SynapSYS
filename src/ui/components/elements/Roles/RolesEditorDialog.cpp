@@ -1,6 +1,7 @@
 #include "RolesEditorDialog.h"
 
 #include "src/ui/Icons.h"
+#include "src/ui/PlainText.h"
 #include "src/ui/components/elements/FlowLayout/FlowLayout.h"
 #include "src/ui/components/elements/MemberCard/RolePill.h"
 
@@ -14,6 +15,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QMenu>
+#include <QPointer>
 #include <QMouseEvent>
 #include <QPushButton>
 #include <QResizeEvent>
@@ -275,10 +277,13 @@ private:
     }
 
     void offerRoles() {
-        QMenu menu(this);
+        // On the heap and shown without waiting: if this dialog is torn down while the menu is open (the
+        // connection drops), the menu goes with it instead of being deleted under a running event loop.
+        auto* menu = new QMenu(this);
+        menu->setAttribute(Qt::WA_DeleteOnClose);
         for (const RolesEditorDialog::Choice& c : std::as_const(dialog_->choices_)) {
             if (!c.offered || dialog_->onPage(c.id)) continue;
-            QAction* a = menu.addAction(c.name);
+            QAction* a = menu->addAction(synapsys::ui::literalMnemonic(c.name));
             const quint64 id = c.id;
             connect(a, &QAction::triggered, this, [this, id] {
                 roles_.append({ id, QString() });
@@ -286,16 +291,18 @@ private:
                 dialog_->refresh();
             });
         }
-        if (menu.isEmpty()) menu.addAction(text("label.noRolesToAdd"))->setEnabled(false);
-        menu.exec(add_->mapToGlobal(QPoint(0, add_->height())));
+        if (menu->isEmpty()) menu->addAction(text("label.noRolesToAdd"))->setEnabled(false);
+        menu->popup(add_->mapToGlobal(QPoint(0, add_->height())));
     }
 
     void editAbout(quint64 roleId, QWidget* at) {
         auto entry = std::find_if(roles_.begin(), roles_.end(), [roleId](const Entry& e) { return e.id == roleId; });
         if (entry == roles_.end()) return;
 
-        QMenu menu(this);
-        auto* holder = new QWidget(&menu);
+        // Heap menu, shown without waiting (see offerRoles); the line is read when the menu hides.
+        auto* menu = new QMenu(this);
+        menu->setAttribute(Qt::WA_DeleteOnClose);
+        auto* holder = new QWidget(menu);
         holder->setObjectName(QStringLiteral("rolesAboutEditor"));
         auto* v = new QVBoxLayout(holder);
         v->setContentsMargins(10, 8, 10, 8);
@@ -306,15 +313,21 @@ private:
         line->setPlaceholderText(text("placeholder.aboutLine"));
         line->setMinimumWidth(260);
         v->addWidget(line);
-        auto* action = new QWidgetAction(&menu);
+        auto* action = new QWidgetAction(menu);
         action->setDefaultWidget(holder);
-        menu.addAction(action);
-        connect(line, &QLineEdit::returnPressed, &menu, &QMenu::close);
-        QMetaObject::invokeMethod(line, [line] { line->setFocus(); }, Qt::QueuedConnection);
-        menu.exec(at->mapToGlobal(QPoint(0, at->height())));
+        menu->addAction(action);
+        connect(line, &QLineEdit::returnPressed, menu, &QMenu::close);
+        connect(menu, &QMenu::aboutToHide, this, [this, roleId, guarded = QPointer<QLineEdit>(line)] {
+            // The entry is looked up again: the list may have changed while the menu was open.
+            if (!guarded) return;
+            auto found = std::find_if(roles_.begin(), roles_.end(), [roleId](const Entry& e) { return e.id == roleId; });
+            if (found == roles_.end()) return;
 
-        entry->about = line->text().simplified();
-        rebuildPills();
+            found->about = guarded->text().simplified();
+            rebuildPills();
+        });
+        QMetaObject::invokeMethod(line, [line] { line->setFocus(); }, Qt::QueuedConnection);
+        menu->popup(at->mapToGlobal(QPoint(0, at->height())));
     }
 
     RolesEditorDialog* dialog_;

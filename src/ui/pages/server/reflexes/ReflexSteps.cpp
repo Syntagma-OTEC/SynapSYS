@@ -10,6 +10,7 @@
 #include "src/controllers/ReflexController.h"
 #include "src/session/ClientSession.h"
 #include "src/model/Card.h"
+#include "src/utils/TextSanitize.h"
 #include "src/model/Thread.h"
 #include "src/ui/components/elements/Cards/CardDialogs.h"
 #include "src/ui/pages/Overlay.h"
@@ -244,7 +245,18 @@ namespace synapsys::ui::reflexes {
 
             const auto shown = [action, where, channels, minutes, roles] {
                 const bool locking = action->currentData().toBool();
-                FieldGrid::setFieldVisible(channels, where->currentData().toString().isEmpty());
+                const bool chosen = where->currentData().toString().isEmpty();
+
+                // "Until lifted" is for a place only: the server wants at least a minute for chosen channels.
+                const int open = minutes->findData(0);
+                if (!chosen && open < 0) minutes->insertItem(0, text("step.untilLifted"), 0);
+                else if (chosen && open >= 0) {
+                    const bool wasShown = minutes->currentIndex() == open;
+                    minutes->removeItem(open);
+                    if (wasShown) chooseData(minutes, 15);
+                }
+
+                FieldGrid::setFieldVisible(channels, chosen);
                 FieldGrid::setFieldVisible(minutes, locking);
                 FieldGrid::setFieldVisible(roles, locking);
             };
@@ -598,7 +610,8 @@ namespace synapsys::ui::reflexes {
         }
 
         // A kind this client doesn't know: kept as it came, so saving it changes nothing.
-        setHead(Glyph::Bolt, text("step.unknown").arg(kind));
+        // The kind is the server's word: shown plain, cleaned, and cut short.
+        setHead(Glyph::Bolt, text("step.unknown").arg(synapsys::text::displayName(kind, 40)));
         Q_UNUSED(middle);
         reader_ = [step] { return step; };
     }

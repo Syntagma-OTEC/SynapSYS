@@ -622,7 +622,8 @@ private:
     /** @return The room @p userId is in, as @p members lists it. */
     static QString roomOf(const QJsonArray& members, const QString& userId) {
         for (const QJsonValue& m : members)
-            if (m.toObject().value("id").toString() == userId) return m.toObject().value("room").toString();
+            // No room said is the lobby, as the client reads it (protocol 47 leaves defaults out).
+            if (m.toObject().value("id").toString() == userId) return m.toObject().value("room").toString(QStringLiteral("0"));
         return {};
     }
 
@@ -4332,9 +4333,11 @@ private slots:
         QCOMPARE(request(owner, MAGIC_DOCS_COMMENT_RESOLVE, MAGIC_DOCS_COMMENT_RESOLVE_RESPONSE, { {"commentId", note}, {"resolved", false} }),
                  QStringLiteral("ok"));
 
-        // Deleting: its author, or whoever manages pages over them; a thread takes its replies with it.
+        // Deleting: its author, or whoever manages pages over them; a thread takes its replies with it, so its author
+        // may not once someone they do not outrank replied, and a manager over everyone in it may.
         QCOMPARE(request(a, MAGIC_DOCS_COMMENT_DELETE, MAGIC_DOCS_COMMENT_DELETE_RESPONSE, { {"commentId", reply} }), QStringLiteral("FORBIDDEN"));
-        QCOMPARE(request(a, MAGIC_DOCS_COMMENT_DELETE, MAGIC_DOCS_COMMENT_DELETE_RESPONSE, { {"commentId", note} }), QStringLiteral("ok"));
+        QCOMPARE(request(a, MAGIC_DOCS_COMMENT_DELETE, MAGIC_DOCS_COMMENT_DELETE_RESPONSE, { {"commentId", note} }), QStringLiteral("FORBIDDEN"));
+        QCOMPARE(request(owner, MAGIC_DOCS_COMMENT_DELETE, MAGIC_DOCS_COMMENT_DELETE_RESPONSE, { {"commentId", note} }), QStringLiteral("ok"));
         owner.collect(400); owner.forget();
         owner.send(MAGIC_DOCS_COMMENTS, { {"pageId", page} });
         QVERIFY(owner.await(MAGIC_DOCS_COMMENTS_RESPONSE, &f));
@@ -5872,12 +5875,12 @@ private slots:
         const QJsonObject stopped = callAsk(owner, MAGIC_CALL_MODERATE, MAGIC_CALL_MODERATE_RESPONSE,
                                             { {"channelId", place->streaming}, {"userId", idA_}, {"action", "stopstream"} });
         QVERIFY2(!stopped.contains("error"), qPrintable(stopped.value("error").toString()));
-        QVERIFY(!memberOf(lastMembers(a), idA_).value("screen").toBool(true));
+        QVERIFY(!memberOf(lastMembers(a), idA_).value("screen").toBool());
         QVERIFY(!callAsk(b, MAGIC_CALL_STREAM, MAGIC_CALL_STREAM_RESPONSE, { {"screen", false}, {"camera", true} }).contains("error"));
 
         // a joins the talk after all; a voice channel's call has no watching.
         QVERIFY(!callAsk(a, MAGIC_CALL_VOICE, MAGIC_CALL_VOICE_RESPONSE, { {"on", true} }).contains("error"));
-        QVERIFY(memberOf(lastMembers(a), idA_).value("voice").toBool());
+        QVERIFY(memberOf(lastMembers(a), idA_).value("voice").toBool(true));
         QVERIFY(!joinCall(a, place->voice, idA_).contains("error"));
         QCOMPARE(callAsk(a, MAGIC_CALL_VOICE, MAGIC_CALL_VOICE_RESPONSE, { {"on", false} }).value("error").toString(),
                  QStringLiteral("FORBIDDEN"));
@@ -17158,10 +17161,11 @@ private slots:
         // Another pick by the host, from a channel the other may not see: told of it, but not given it.
         for (ProtocolClient* c : { &a, &b }) { c->collect(200); c->forget(); }
         QCOMPARE(start(a, vault, hidden).value("status").toString(), QStringLiteral("success"));
-        state = stateWhere(b, [hidden](const QJsonObject& st) { return st.value("itemId").toString() == hidden; });
+        state = stateWhere(b, [](const QJsonObject& st) { return st.value("active").toBool() && st.contains("mayView") && !st.value("mayView").toBool(); });
         QCOMPARE(state.value("active").toBool(), true);
         QCOMPARE(state.value("mayView").toBool(), false);
         QVERIFY2(!state.contains("item"), "a video from a channel they cannot see was sent to them");
+        QVERIFY2(!state.contains("itemId") && !state.contains("sourceChannelId"), "the ids of what they cannot see were sent to them");
         QCOMPARE(stateWhere(a, [hidden](const QJsonObject& st) { return st.value("itemId").toString() == hidden; }).value("mayView").toBool(), true);
 
         // Not the other's to stop; the host's leaving ends it.
@@ -17451,9 +17455,11 @@ private slots:
         // In the log under picks, and not in the whole log.
         owner.forget();
         QVERIFY(auditPage(owner, { {"group", "picks"} }, &f));
+        // Picks of one role by one member within minutes fold into one row, which counts them.
         int picks = 0;
         for (const QJsonValue& v : f.payload.value("entries").toArray())
-            if (v.toObject().value("actor").toObject().value("id").toString() == aId) ++picks;
+            if (v.toObject().value("actor").toObject().value("id").toString() == aId)
+                picks += std::max(1, v.toObject().value("details").toObject().value("count").toInt(1));
         QVERIFY2(picks >= 6, qPrintable(QString::number(picks)));
         QVERIFY(auditPage(owner, QJsonObject{}, &f));
         for (const QJsonValue& v : f.payload.value("entries").toArray())

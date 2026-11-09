@@ -141,7 +141,16 @@ void WatchController::callChanged() {
     refreshPlace();
 }
 
-void WatchController::applyState(const QJsonObject& state) {
+void WatchController::applyState(const QJsonObject& pushed) {
+    QJsonObject state = pushed;
+
+    // Only who has loaded how much changed: merged into the session as it is, which is shown again with it.
+    if (state.value("viewersOnly").toBool()) {
+        if (state_.isEmpty()) return;
+        state = state_;
+        state["viewers"] = pushed.value("viewers");
+    }
+
     if (!state.value("active").toBool()) {
         state_ = {};
         view_->clear();
@@ -160,8 +169,10 @@ void WatchController::applyState(const QJsonObject& state) {
     const quint64 source = state.value("sourceChannelId").toString().toULongLong();
 
     WatchView::Session s;
-    s.itemId = state.value("itemId").toString();
     s.mayView = state.value("mayView").toBool() && state.contains("item");
+
+    // A session whose item this account may not see comes without its id: told from the one before by this stand-in.
+    s.itemId = s.mayView && state.contains("itemId") ? state.value("itemId").toString() : QStringLiteral("hidden");
     s.host = host == me;
     s.mayStop = s.host || session_->canIn(call_, model::MuteMembers);
     s.everyonePause = state.value("everyonePause").toBool();

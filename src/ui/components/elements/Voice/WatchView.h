@@ -102,6 +102,9 @@ signals:
 
 private:
     /** @brief Starts playing once the file is here, or shows how far it has got. */
+    /** @return Whether this device is to fetch and play the video of the session: the host's, or one asked for. */
+    bool wanted() const;
+
     void refreshFile();
     void start();
     void release();
@@ -133,6 +136,8 @@ private:
     QStackedWidget* screen_ = nullptr;
     QVideoWidget* video_ = nullptr;
     QLabel* message_ = nullptr;
+    QWidget* ask_ = nullptr;       ///< "Watch", shown until the video of the session is asked for.
+    QString accepted_;             ///< The item this device was told to watch, by its host role or by pressing Watch.
     QWidget* away_ = nullptr;      ///< Where the picture was, while it is in its window.
     QWidget* window_ = nullptr;    ///< That window; null while the picture is here.
     QProgressBar* progress_ = nullptr;

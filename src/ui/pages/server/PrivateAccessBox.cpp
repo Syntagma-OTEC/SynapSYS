@@ -123,7 +123,15 @@ namespace synapsys::ui {
 QVector<Overwrite> privateEntries(const QVector<Overwrite>& set, const QVector<Overwrite>& access) {
     QVector<Overwrite> out;
 
-    // Allowed to see it, whatever else their entry says.
+    // @everyone loses it first, so a set cut short part-way is closed, never open to all; whatever else it says stays.
+    Overwrite everyone;
+    everyone.id = kEveryoneRoleId;
+    Overwrite closed = entryFor(set, everyone);
+    closed.allow &= ~quint64(ViewChannel);
+    closed.deny |= ViewChannel;
+    out.append(closed);
+
+    // Then those let in, to see it whatever else their entry says.
     for (const Overwrite& who : access) {
         if (who.isEveryone() || listed(out, who)) continue;
         Overwrite entry = entryFor(set, who);
@@ -131,14 +139,6 @@ QVector<Overwrite> privateEntries(const QVector<Overwrite>& set, const QVector<O
         entry.deny &= ~quint64(ViewChannel);
         out.append(entry);
     }
-
-    // Then @everyone loses it; whatever else it says stays.
-    Overwrite everyone;
-    everyone.id = kEveryoneRoleId;
-    Overwrite entry = entryFor(set, everyone);
-    entry.allow &= ~quint64(ViewChannel);
-    entry.deny |= ViewChannel;
-    out.append(entry);
     return out;
 }
 

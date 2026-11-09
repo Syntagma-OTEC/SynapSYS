@@ -15,6 +15,7 @@
 
 #include "src/model/Forum.h"
 #include "src/model/Message.h"
+#include "src/ui/components/elements/Forum/ForumView.h"
 
 #include <QHash>
 #include <QJsonArray>
@@ -24,6 +25,7 @@
 #include <QPair>
 #include <QPoint>
 #include <QPointer>
+#include <QSet>
 #include <QString>
 #include <QStringList>
 #include <QVector>
@@ -84,6 +86,9 @@ namespace synapsys::controller {
 
         /** @brief The forum's guidelines and tags, asked for again. */
         void requestSettings();
+
+        /** @brief One post of the list, as its row shows it. */
+        ForumView::Row rowOf(const synapsys::model::Message& sealed) const;
 
         /** @brief A page of the list, as the server sent it. */
         void showList(const QJsonObject& page);
@@ -157,6 +162,8 @@ namespace synapsys::controller {
         bool settingsKnown_ = false;
         /** @brief The posts the list shows, as sent, by id. */
         QHash<QString, synapsys::model::Message> shown_;
+        /** @brief Posts asked for to be opened: their answer opens them; an answer to a refresh only updates a post still open. */
+        QSet<QString> openAsks_;
         /** @brief Who wrote in the post open. */
         QStringList participants_;
 

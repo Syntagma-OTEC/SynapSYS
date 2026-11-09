@@ -107,8 +107,8 @@ namespace synapsys::controller {
         /** @brief Where this device stands with a call. */
         enum class Phase { Out, Ticket, Connecting, Joining, In };
 
-        /** @brief Most people a call lists that are taken in; the server's cap is 99. */
-        static constexpr int kMaxMembersRead = 200;
+        /** @brief Most people a call lists that are taken in; the server's cap is 250. */
+        static constexpr int kMaxMembersRead = 250;
 
         /** @brief The most certificate fingerprints read from a ticket. */
         static constexpr int kMaxTlsPins = 4;

@@ -38,6 +38,9 @@ namespace synapsys::controller {
         /** @brief Shows a page the server sent. */
         void showPage(const QJsonObject& page);
 
+        /** @brief Shows the Edit button only for one who may edit and only once the page is here: an editor built from nothing would save an empty page. */
+        void updateEditButton();
+
         /** @brief Shows the page kept, with the role list as it is now. */
         void render();
 
@@ -62,6 +65,7 @@ namespace synapsys::controller {
         ui::IUserPrompts*       prompts_;
 
         QJsonObject shownPage_;         ///< The page last sent for the open channel.
+        int savesWaiting_ = 0;          ///< Saves sent from here and not yet answered.
         quint64 askedFor_ = 0;          ///< The channel the page was asked for.
         QHash<quint64, int> counts_;
     };

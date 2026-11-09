@@ -739,9 +739,10 @@ void UiMessageModel::markReferencesMissing(const QStringList& ids) {
     notifyReplyPreviewsChanged();
 }
 
-QStringList UiMessageModel::unresolvedReplyRefs() const {
+QStringList UiMessageModel::unresolvedReplyRefs(int first, int last) const {
     QSet<QString> wanted;
-    for (int row = 0; row < m_messages.size(); ++row) {
+    const int end = last < 0 ? static_cast<int>(m_messages.size()) : std::min(last + 1, static_cast<int>(m_messages.size()));
+    for (int row = std::max(first, 0); row < end; ++row) {
         const QString ref = markupAt(row).replyRef;
         if (ref.isEmpty() || wanted.contains(ref)) continue;
         if (rowForMessageId(ref) >= 0 || referenced_.contains(ref) || missingRefs_.contains(ref)) continue;

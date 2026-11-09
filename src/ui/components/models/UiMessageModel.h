@@ -343,9 +343,11 @@ public:
 
     /**
      * @brief Reply parents that are neither loaded, supplied nor known to be gone.
+     * @param first The first row to look at.
+     * @param last The last row to look at; -1 for the end. Rows just inserted are all a new message needs looked at.
      * @return Their ids, once each.
      */
-    QStringList unresolvedReplyRefs() const;
+    QStringList unresolvedReplyRefs(int first = 0, int last = -1) const;
 
     /**
      * @brief Where a message sits in the model.

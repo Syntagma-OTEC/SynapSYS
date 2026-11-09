@@ -68,6 +68,12 @@ public:
     void setItems(const QVector<Column>& columns, const QVector<Card>& cards);
 
     /** @brief Marks the item open in the side panel; empty for none. */
+    /**
+     * @brief One card as it is now, in place, when it stays where it is.
+     * @return false when its column or its place in it changed, or it is not here: then the whole list is to be set again.
+     */
+    bool updateCard(const Card& card);
+
     void setOpenItem(const QString& itemId);
 
     /** @brief The assignees' pictures, base64 by name; one missing is drawn as an initial. */
@@ -101,6 +107,9 @@ private:
     void rebuildTable();
     void rebuildChecklist();
 
+    /** @brief Brings the view of @p mode up to date, if it is behind: only the one shown is kept current. */
+    void build(Mode mode);
+
     QStackedWidget* pages_ = nullptr;
     QScrollArea*    boardScroll_ = nullptr;
     QWidget*        board_ = nullptr;
@@ -117,4 +126,9 @@ private:
     Mode mode_ = Mode::Board;
     bool canWrite_ = false;
     bool filling_ = false;
+
+    /** @brief The views not shown are built when they are, from what is known then. */
+    bool boardStale_ = false;
+    bool tableStale_ = false;
+    bool checklistStale_ = false;
 };

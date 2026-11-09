@@ -1,6 +1,7 @@
 #include "PostDialog.h"
 
 #include "src/theme/ThemeColors.h"
+#include "src/ui/PlainText.h"
 #include "src/ui/components/elements/ToggleSwitch/ToggleSwitch.h"
 
 #include <QButtonGroup>
@@ -364,7 +365,7 @@ void PostDialog::showAlso() {
     };
     QWidget* holder = chips_->parentWidget();
     for (quint64 id : std::as_const(also_)) {
-        auto* chip = new QPushButton(QStringLiteral("#") + nameOf(id) + (publishing_.channelsFixed ? QString() : QStringLiteral("  ×")), holder);
+        auto* chip = new QPushButton(synapsys::ui::literalMnemonic(QStringLiteral("#") + nameOf(id)) + (publishing_.channelsFixed ? QString() : QStringLiteral("  ×")), holder);
         chip->setObjectName(QStringLiteral("postAlsoChip"));
         chip->setEnabled(!publishing_.channelsFixed);
         chip->setCursor(Qt::PointingHandCursor);
@@ -384,13 +385,15 @@ void PostDialog::showAlso() {
         add->setProperty("class", QStringLiteral("link"));
         add->setCursor(Qt::PointingHandCursor);
         connect(add, &QPushButton::clicked, this, [this, add, left] {
-            QMenu menu(this);
+            // Heap menu, shown without waiting: it goes with its parent if the dialog is closed under it.
+            auto* menu = new QMenu(this);
+            menu->setAttribute(Qt::WA_DeleteOnClose);
             for (const auto& [name, id] : left)
-                connect(menu.addAction(QStringLiteral("#") + name), &QAction::triggered, this, [this, id = id] {
+                connect(menu->addAction(synapsys::ui::literalMnemonic(QStringLiteral("#") + name)), &QAction::triggered, this, [this, id = id] {
                     also_.append(id);
                     showAlso();
                 });
-            menu.exec(add->mapToGlobal(QPoint(0, add->height())));
+            menu->popup(add->mapToGlobal(QPoint(0, add->height())));
         });
         chips_->addWidget(add);
     }

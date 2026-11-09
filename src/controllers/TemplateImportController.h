@@ -22,6 +22,7 @@
 #include <QJsonObject>
 #include <QObject>
 #include <QPointer>
+#include <QSet>
 #include <QStringList>
 #include <QVector>
 
@@ -92,6 +93,13 @@ namespace synapsys::controller {
          */
         void forumsSettled(const QStringList& saved, const QStringList& failed);
 
+        /**
+         * @brief The Roles channels' pages are saved, or could not be.
+         * @param saved Names of the Roles channels set up.
+         * @param failed Names of those that could not be.
+         */
+        void rolesPagesSettled(const QStringList& saved, const QStringList& failed);
+
         /** @brief The template was written to @p path. */
         void exported(const QString& path);
 
@@ -137,6 +145,18 @@ namespace synapsys::controller {
         /** @brief After an import: the saved values first, then each reflex, switched off. */
         /** @return Whether there were reflexes to save: finishReflexes() ends it then. */
     bool importReflexes();
+
+        /** @brief Lets members pick the template's roles, then saves its Roles pages. @return false when there are none. */
+        bool importRolesPages();
+        void saveNextRolesPage();
+        void finishRolesPages();
+
+        /** @brief One Roles page still to save. */
+        struct PendingPage {
+            QString channelId;
+            QString name;
+            QJsonObject page;   ///< Roles by the server's ids.
+        };
         void saveNextReflex();
         void finishReflexes();
 
@@ -158,6 +178,7 @@ namespace synapsys::controller {
         synapsys::templates::ServerShape exportShape_;
         QString exportPath_;
         QStringList exportForums_;
+        QStringList exportRolePages_;                 ///< Roles channels asked for their pages, not yet in.
 
         QPointer<ReflexController> reflexes_;
         enum class ExportPhase { Forums, Reflexes } exportPhase_ = ExportPhase::Forums;
@@ -170,6 +191,12 @@ namespace synapsys::controller {
         int reflexesSaved_ = 0, reflexesFailed_ = 0;
         bool reflexWaiting_ = false;
         QTimer* reflexWait_ = nullptr;
+
+        QSet<QString> picksWaiting_;                  ///< Roles asked to be pickable, not yet answered.
+        QVector<PendingPage> pendingPages_;
+        QStringList pagesSaved_, pagesFailed_;
+        bool pageWaiting_ = false;
+        QTimer* pageWait_ = nullptr;
     };
 
 }

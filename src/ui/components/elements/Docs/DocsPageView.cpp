@@ -31,6 +31,8 @@ namespace {
     constexpr int kGap = 12;
     /** @brief The widest the words run, for lines that can still be read. */
     constexpr int kMaxTextWidth = 860;
+    /** @brief How many rows of files a page shows as rows; its words after the last are one stretch. */
+    constexpr int kMaxMediaRows = 100;
     /** @brief The tallest a picture alone in its row is, and pictures side by side. */
     constexpr int kMaxSingleHeight = 480;
     constexpr int kMaxRowHeight = 260;
@@ -113,7 +115,25 @@ void DocsPageView::rebuild() {
     blocks_.clear();
 
     const MessageDocument::Style st = style();
+    int rows = 0;
+    QString rest;   // The words after the last row that is shown, as one stretch.
+    const auto flushRest = [&] {
+        if (rest.isEmpty()) return;
+        Block block;
+        block.kind = docs::Block::Kind::Markdown;
+        block.built = MessageDocument::build(rest, people_, false, st, 600, channels_);
+        blocks_.push_back(std::move(block));
+        rest.clear();
+    };
+
     for (const docs::Block& b : docs::blocks(content_.body)) {
+        // Past a number of rows, the page's words run on as one stretch and the rest of its rows are left out:
+        // a document for each of thousands of one-line stretches would freeze every reader's window.
+        if (rows >= kMaxMediaRows) {
+            if (b.kind == docs::Block::Kind::Markdown) rest += (rest.isEmpty() ? QString() : QStringLiteral("\n\n")) + b.markdown;
+            continue;
+        }
+
         Block block;
         block.kind = b.kind;
 
@@ -121,6 +141,7 @@ void DocsPageView::rebuild() {
             // Built once; a new width only lays it out again.
             block.built = MessageDocument::build(b.markdown, people_, false, st, 600, channels_);
         } else {
+            ++rows;
             for (const docs::Place& place : b.places) {
                 Item item;
                 item.caption = place.caption;
@@ -131,6 +152,7 @@ void DocsPageView::rebuild() {
         }
         blocks_.push_back(std::move(block));
     }
+    flushRest();
 
     // The footer, a document of its own: whatever the words end in, a list or a quote, it does not run on.
     if (!content_.footer.isEmpty()) {
@@ -538,9 +560,11 @@ void DocsPageView::mouseReleaseEvent(QMouseEvent* event) {
     // Suggesting: what was just selected is offered at once.
     if (!click) {
         if (const auto anchor = selectionAnchor(); anchor && suggesting_ && canComment_) {
-            QMenu menu(this);
-            addCommentActions(&menu, *anchor);
-            menu.exec(event->globalPosition().toPoint());
+            // Heap menu, shown without waiting: it goes with its parent if the page is closed under it.
+            auto* menu = new QMenu(this);
+            menu->setAttribute(Qt::WA_DeleteOnClose);
+            addCommentActions(menu, *anchor);
+            menu->popup(event->globalPosition().toPoint());
         }
         return;
     }
@@ -677,17 +701,18 @@ void DocsPageView::keyPressEvent(QKeyEvent* event) {
 }
 
 void DocsPageView::contextMenuEvent(QContextMenuEvent* event) {
-    QMenu menu(this);
-    QAction* copy = menu.addAction(text("action.copy"));
+    auto* menu = new QMenu(this);
+    menu->setAttribute(Qt::WA_DeleteOnClose);
+    QAction* copy = menu->addAction(text("action.copy"));
     copy->setEnabled(!selectedText().isEmpty());
     connect(copy, &QAction::triggered, this, [this] { QApplication::clipboard()->setText(selectedText()); });
-    connect(menu.addAction(text("action.selectAll")), &QAction::triggered, this, &DocsPageView::selectAll);
+    connect(menu->addAction(text("action.selectAll")), &QAction::triggered, this, &DocsPageView::selectAll);
 
     if (const auto anchor = selectionAnchor(); anchor && canComment_) {
-        menu.addSeparator();
-        addCommentActions(&menu, *anchor);
+        menu->addSeparator();
+        addCommentActions(menu, *anchor);
     }
-    menu.exec(event->globalPos());
+    menu->popup(event->globalPos());
 }
 
 void DocsPageView::addCommentActions(QMenu* menu, const Anchor& anchor) {

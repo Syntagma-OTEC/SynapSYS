@@ -864,6 +864,21 @@ void ChannelsSection::onAddChannel() {
         QStandardItem *catItem = workingModel->itemFromIndex(category);
         QString parentIdStr = getItemIdString(catItem);
 
+        // Made private: the whole set is worked out first, and a channel that cannot be made private is not made at
+        // all (one that was would stay open to everyone). A set names a bounded number of members.
+        const QVector<Overwrite> entries = dialog->isPrivate()
+            ? synapsys::ui::privateEntries(appliedSet(catItem), dialog->access()) : QVector<Overwrite>();
+        if (dialog->isPrivate()) {
+            QVector<Overwrite> will = appliedSet(catItem);
+            for (const Overwrite& entry : entries) will = synapsys::model::withEntry(will, entry);
+            const auto namedMembers = std::count_if(will.cbegin(), will.cend(), [](const Overwrite& w) { return w.member; });
+            if (namedMembers > synapsys::model::kMaxMemberOverwrites) {
+                synapsys::ui::showNotice(this, QMessageBox::Information, tr("messageBox.tooManyMembers.title"),
+                                         tr("messageBox.tooManyMembers.body").arg(synapsys::model::kMaxMemberOverwrites));
+                return;
+            }
+        }
+
         QString tempId = "temp-" + QUuid::createUuid().toString(QUuid::WithoutBraces);
 
         auto *chItem = new QStandardItem(name);
@@ -874,11 +889,9 @@ void ChannelsSection::onAddChannel() {
 
         addCreateChannelOp(tempId, parentIdStr, name, dialog->type());
 
-        // Made private: its own copy of the category's set, with who is let in.
-        if (dialog->isPrivate()) {
-            for (const Overwrite& entry : synapsys::ui::privateEntries(appliedSet(chItem), dialog->access()))
-                if (!putEntry(chItem, entry)) break;
-        }
+        // Made private: its own copy of the category's set, with who is let in. @everyone's entry goes first.
+        for (const Overwrite& entry : entries)
+            if (!putEntry(chItem, entry)) break;
 
         // Made synced otherwise: it follows its category, private or not.
         refreshLocks();

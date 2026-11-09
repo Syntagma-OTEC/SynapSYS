@@ -30,6 +30,8 @@
 #include <QVBoxLayout>
 #include <QWidgetAction>
 
+#include <memory>
+
 #include <algorithm>
 
 namespace {
@@ -410,34 +412,40 @@ void ListItemPanel::setData(const Data& data) {
 }
 
 void ListItemPanel::pickDue() {
-    QMenu menu(this);
-    auto* calendar = new QCalendarWidget(&menu);
+    // On the heap and shown without waiting: the panel can go (the connection drops) while the menu is open,
+    // and a stack menu under it would be deleted by its parent. The choice is applied as the menu hides.
+    auto* menu = new QMenu(this);
+    menu->setAttribute(Qt::WA_DeleteOnClose);
+    auto* calendar = new QCalendarWidget(menu);
     calendar->setGridVisible(false);
 
     const QDate current = QDate::fromString(data_.due, Qt::ISODate);
     if (current.isValid()) calendar->setSelectedDate(current);
 
-    auto* holder = new QWidgetAction(&menu);
+    auto* holder = new QWidgetAction(menu);
     holder->setDefaultWidget(calendar);
-    menu.addAction(holder);
+    menu->addAction(holder);
 
-    QAction* none = menu.addAction(text("action.listNoDue"));
+    QAction* none = menu->addAction(text("action.listNoDue"));
     none->setEnabled(!data_.due.isEmpty());
 
-    QString picked;
-    bool chosen = false;
-    connect(calendar, &QCalendarWidget::activated, &menu, [&](const QDate& d) {
-        picked = d.toString(Qt::ISODate);
-        chosen = true;
-        menu.close();
+    // Shared with the handlers, which run before the menu is gone.
+    auto picked = std::make_shared<QString>();
+    auto chosen = std::make_shared<bool>(false);
+    connect(calendar, &QCalendarWidget::activated, menu, [menu, picked, chosen](const QDate& d) {
+        *picked = d.toString(Qt::ISODate);
+        *chosen = true;
+        menu->close();
     });
-    connect(calendar, &QCalendarWidget::clicked, &menu, [&](const QDate& d) {
-        picked = d.toString(Qt::ISODate);
-        chosen = true;
-        menu.close();
+    connect(calendar, &QCalendarWidget::clicked, menu, [menu, picked, chosen](const QDate& d) {
+        *picked = d.toString(Qt::ISODate);
+        *chosen = true;
+        menu->close();
     });
-    connect(none, &QAction::triggered, &menu, [&] { chosen = true; });
+    connect(none, &QAction::triggered, menu, [chosen] { *chosen = true; });
 
-    menu.exec(due_->mapToGlobal(QPoint(0, due_->height())));
-    if (chosen && picked != data_.due) emit duePicked(picked);
+    connect(menu, &QMenu::aboutToHide, this, [this, picked, chosen] {
+        if (*chosen && *picked != data_.due) emit duePicked(*picked);
+    });
+    menu->popup(due_->mapToGlobal(QPoint(0, due_->height())));
 }

@@ -61,6 +61,22 @@ synapsys_add_test(tst_serveraddress   ${CMAKE_SOURCE_DIR}/src/network/ServerAddr
 target_link_libraries(tst_serveraddress PRIVATE Qt6::Network)
 synapsys_add_test(tst_docstext        ${CMAKE_SOURCE_DIR}/src/utils/DocsText.cpp ${CMAKE_SOURCE_DIR}/src/utils/LineDiff.cpp
                                        ${CMAKE_SOURCE_DIR}/src/utils/MessageMarkup.cpp)
+synapsys_add_test(tst_docsexportui     ${CMAKE_SOURCE_DIR}/src/ui/components/elements/Docs/ExportDocument.cpp
+                                       ${CMAKE_SOURCE_DIR}/src/ui/pages/server/reflexes/FieldGrid.cpp)
+target_link_libraries(tst_docsexportui PRIVATE Qt6::Widgets)
+synapsys_add_test(tst_docsexport       ${CMAKE_SOURCE_DIR}/src/ui/components/elements/Docs/DocsExport.cpp
+                                       ${CMAKE_SOURCE_DIR}/src/ui/components/elements/Docs/ExportDocument.cpp
+                                       ${CMAKE_SOURCE_DIR}/src/utils/DocsText.cpp ${CMAKE_SOURCE_DIR}/src/utils/LineDiff.cpp
+                                       ${CMAKE_SOURCE_DIR}/src/utils/MessageMarkup.cpp
+                                       ${CMAKE_SOURCE_DIR}/src/utils/AttachmentImages.cpp
+                                       ${CMAKE_SOURCE_DIR}/src/theme/DisplayPrefs.cpp
+                                       ${CMAKE_SOURCE_DIR}/src/network/AttachmentTransfer.cpp
+                                       ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp
+                                       ${CMAKE_SOURCE_DIR}/src/utils/AttachmentCrypto.cpp
+                                       ${CMAKE_SOURCE_DIR}/src/utils/AttachmentFiles.cpp
+                                       ${CMAKE_SOURCE_DIR}/src/utils/ImagePrep.cpp
+                                       ${CMAKE_SOURCE_DIR}/src/utils/FileCrypto.cpp)
+target_link_libraries(tst_docsexport PRIVATE Qt6::Widgets Qt6::Network Qt6::Concurrent Qt6::Svg)
 synapsys_add_test(tst_datetimeformat   ${CMAKE_SOURCE_DIR}/src/utils/DateTimeFormat.cpp)
 # Rich text needs a GUI context; the test runs it on the offscreen platform.
 find_package(Qt6 REQUIRED COMPONENTS Gui)

@@ -72,13 +72,15 @@ void ReflexController::forget() {
     messageActions_ = {};
     memberActions_ = {};
     answers_.clear();
+    columnsWanted_.clear();
     savesOut_.clear();
     valueSavesOut_.clear();
     emit actionsChanged();
 }
 
 void ReflexController::listColumns(quint64 listId, std::function<void(const QVector<QPair<QString, QString>>&)> done) {
-    if (listId == 0 || !done) return;
+    // Nothing sent, nothing waited for: a picker opened while the connection is down asks again when it is next opened.
+    if (listId == 0 || !done || !socketManager_->isConnected()) return;
     const bool asked = columnsWanted_.contains(listId);
     columnsWanted_[listId].append(std::move(done));
     if (!asked) send(MAGIC_LIST_GET, QJsonObject{ {"channelId", QString::number(listId)} });

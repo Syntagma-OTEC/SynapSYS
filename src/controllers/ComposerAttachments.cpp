@@ -268,6 +268,7 @@ void ComposerAttachments::add(const QByteArray& bytes, const QString& name, cons
             const QString videoKey = item->videoKey;
             const bool tooBig = prepared.image.error == ImagePrep::Error::TooLarge
                              || prepared.image.error == ImagePrep::Error::TooManyPixels;
+            bool refused = false;
 
             items_.removeIf([&key](const Item& i) { return i.key == key; });
 
@@ -276,12 +277,14 @@ void ComposerAttachments::add(const QByteArray& bytes, const QString& name, cons
                 if (Item* video = byKey(videoKey)) video->posterKey.clear();
             } else if (tooBig && !source.isEmpty() && !picturesAndVideosOnly_) {
                 addFile(source, dm);
-            } else if (prompts_) {
-                prompts_->warn(say("messageBox.attachmentRefused.title"), refusal(prepared.image.error, name));
+            } else {
+                refused = true;
+                if (prompts_) prompts_->warn(say("messageBox.attachmentRefused.title"), refusal(prepared.image.error, name));
             }
 
             refreshTray();
             if (allReady() && !items_.isEmpty()) emit allUploaded();
+            else if (refused && items_.isEmpty()) emit lastRefused();
             return;
         }
 

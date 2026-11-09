@@ -226,8 +226,11 @@ namespace synapsys::ui::reflexes {
     }
 
     void RoleSelect::showPopup() {
-        StayOpenMenu menu(this);
-        menu.setMinimumWidth(width());
+        // On the heap and shown without waiting: if the editor is closed under it (the connection drops),
+        // the menu goes with its parent instead of being deleted off the stack.
+        auto* menu = new StayOpenMenu(this);
+        menu->setAttribute(Qt::WA_DeleteOnClose);
+        menu->setMinimumWidth(width());
 
         // What is ticked and since gone is listed too, so it can be unticked.
         QVector<QPair<QString, quint64>> listed = offer_ ? offer_() : QVector<QPair<QString, quint64>>();
@@ -236,7 +239,7 @@ namespace synapsys::ui::reflexes {
             if (!known) listed.prepend({ nameOf_ ? nameOf_(id) : QString::number(id), id });
         }
         for (const auto& [name, id] : std::as_const(listed)) {
-            QAction* action = menu.addAction(name);
+            QAction* action = menu->addAction(synapsys::ui::literalMnemonic(name));
             action->setCheckable(true);
             action->setChecked(ids_.contains(id));
             connect(action, &QAction::toggled, this, [this, id, action] {
@@ -254,8 +257,8 @@ namespace synapsys::ui::reflexes {
                 emit changed();
             });
         }
-        if (listed.isEmpty()) menu.addAction(nothing_.isEmpty() ? text("look.dropdownNoRoles") : nothing_)->setEnabled(false);
-        menu.exec(mapToGlobal(QPoint(0, height())));
+        if (listed.isEmpty()) menu->addAction(nothing_.isEmpty() ? text("look.dropdownNoRoles") : nothing_)->setEnabled(false);
+        menu->popup(mapToGlobal(QPoint(0, height())));
     }
 
     QWidget* numberWithUnit(QLineEdit* number, QComboBox* unit, QWidget* parent) {
@@ -465,16 +468,21 @@ namespace synapsys::ui::reflexes {
                 return;
             }
 
-            QMenu menu(plus);
+            // Heap menu, shown without waiting (see showPopup).
+            auto* menu = new QMenu(plus);
+            menu->setAttribute(Qt::WA_DeleteOnClose);
             for (const auto& [name, id] : offer_())
                 if (!ids_.contains(id))
-                    menu.addAction(synapsys::ui::literalMnemonic(name), this, [this, id = id] {
+                    menu->addAction(synapsys::ui::literalMnemonic(name), this, [this, id = id] {
                         ids_.append(id);
                         rebuild();
                         emit changed();
                     });
-            if (menu.isEmpty()) return;
-            menu.exec(plus->mapToGlobal(QPoint(0, plus->height())));
+            if (menu->isEmpty()) {
+                delete menu;
+                return;
+            }
+            menu->popup(plus->mapToGlobal(QPoint(0, plus->height())));
         });
         centred->addWidget(plus, 0, Qt::AlignVCenter);
         flow->addWidget(holder);
@@ -969,6 +977,7 @@ namespace synapsys::ui::reflexes {
         head->addWidget(glyph_);
         title_ = new QLabel(this);
         title_->setObjectName(QStringLiteral("reflexStepTitle"));
+        title_->setTextFormat(Qt::PlainText);
         head->addWidget(title_, 1);
         middle->addLayout(head);
 

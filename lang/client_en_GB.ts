@@ -2594,6 +2594,10 @@ You will be shown the new codes once. Continue?</translation>
             <source>messageBox.privateThread.error</source>
             <translation>A private thread can’t become a forum post.</translation>
         </message>
+        <message>
+            <source>messageBox.privateThreadLimit.error</source>
+            <translation>You have as many active private threads in this channel as you may. Archive one first.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -9228,6 +9232,14 @@ What is being decided, and why now.
             <source>label.docsDeleteCommentBody</source>
             <translation>It’s removed for everyone, with its replies if it starts a thread.</translation>
         </message>
+        <message>
+            <source>messageBox.docsExportedPartly.title</source>
+            <translation>Export incomplete</translation>
+        </message>
+        <message>
+            <source>messageBox.docsExportedPartly.body</source>
+            <translation>Saved to %1. %2 pages could not be read and are missing from it.</translation>
+        </message>
     </context>
     <context>
         <name>ListView</name>
@@ -10239,7 +10251,7 @@ What is being decided, and why now.
         </message>
         <message>
             <source>action.albumCoverNone</source>
-            <translation>No cover, its own colors</translation>
+            <translation>No cover, its own colours</translation>
         </message>
         <message>
             <source>label.mediaCoverBusy</source>
@@ -11469,6 +11481,22 @@ What is being decided, and why now.
         <message>
             <source>label.templateReflexesFailed</source>
             <translation>%1 reflexes couldn&apos;t come along: they name something that was left out, or the server refused them.</translation>
+        </message>
+        <message>
+            <source>label.templateChipPicks</source>
+            <translation>Roles page: %1 to pick</translation>
+        </message>
+        <message>
+            <source>label.templateRolesPagesSaved</source>
+            <translation>Roles pages set up: %1.</translation>
+        </message>
+        <message>
+            <source>label.templateRolesPagesFailed</source>
+            <translation>Couldn’t be set up; open the Roles channel and edit its page: %1.</translation>
+        </message>
+        <message>
+            <source>label.templateSetUpAfter</source>
+            <translation>Forums, Roles pages and reflexes</translation>
         </message>
     </context>
     <context>
@@ -19884,7 +19912,7 @@ Reached at %2</translation>
         </message>
         <message>
             <source>label.icsColour</source>
-            <translation>Color for all of them</translation>
+            <translation>Colour for all of them</translation>
         </message>
     </context>
     <context>
@@ -20295,6 +20323,14 @@ Reached at %2</translation>
             <source>button.watchBringBack</source>
             <translation>Bring back</translation>
         </message>
+        <message>
+            <source>label.watchAsk</source>
+            <translation>Someone started a video together. Nothing is downloaded or played on this device until you press Watch.</translation>
+        </message>
+        <message>
+            <source>button.watchStart</source>
+            <translation>Watch</translation>
+        </message>
     </context>
     <context>
         <name>WatchController</name>
@@ -20482,6 +20518,10 @@ Reached at %2</translation>
         <message>
             <source>label.docsExportNotWritten</source>
             <translation>The file could not be written.</translation>
+        </message>
+        <message>
+            <source>label.docsExportTooBig</source>
+            <translation>This is too much for one PDF (up to %1 characters of text and %2 pictures). Export fewer pages, or save it as Markdown.</translation>
         </message>
     </context>
     <context>

@@ -224,11 +224,20 @@ namespace synapsys::controller {
         /** @brief Asks for a name, then sends the request to start a thread. */
         void askAndStart(const QString& messageId, const QString& suggestion);
 
-        /** @brief Asks the server, once each, about threads the open channel's messages started that are not known. */
+        /** @brief Notes the threads that rows @p first to @p last (-1: the end) of the open channel started and that are not known. */
+        void collectUnknownThreads(int first, int last);
+
+        /** @brief Asks the server, once each, about the threads noted. */
+        void sendUnknownThreads();
+
+        /** @brief Asks about every thread the open channel's messages started that is not known. */
         void lookUpUnknownThreads();
 
-        /** @brief Asks the server for the messages replies in the open thread answer that are not loaded. */
-        void lookUpReplyParents();
+        /** @brief Notes the messages that replies in rows @p first to @p last of the open thread answer and that are not loaded. */
+        void collectReplyParents(int first, int last);
+
+        /** @brief Asks the server for the reply parents noted. */
+        void sendReplyParents();
 
         /** @brief A thread request, sent if connected. */
         void send(quint32 magic, const QJsonObject& request);
@@ -287,11 +296,15 @@ namespace synapsys::controller {
         /** @brief Threads already asked about by id: each is asked about once. */
         QSet<quint64> askedById_;
 
+        /** @brief Thread ids found in the rows that came in and not asked about yet. */
+        QSet<quint64> unknownIds_;
+
         /** @brief True while a look-up of unknown threads waits for the event loop. */
         bool lookupScheduled_ = false;
 
         /** @brief Reply parents already asked for in the open thread, and whether a look-up waits for the event loop. */
         QSet<QString> requestedRefs_;
+        QSet<QString> unknownRefs_;
         bool refsScheduled_ = false;
 
         /** @brief Turns the open thread into a forum post, after asking which forum and tags. */

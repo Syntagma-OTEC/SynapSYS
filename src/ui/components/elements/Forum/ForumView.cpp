@@ -109,6 +109,16 @@ public:
         endResetModel();
     }
 
+    void replace(const ForumView::Row& row) {
+        for (int i = 0; i < rows_.size(); ++i) {
+            if (rows_[i].id != row.id) continue;
+
+            rows_[i] = row;
+            emit dataChanged(index(i), index(i));
+            return;
+        }
+    }
+
     void append(const QVector<ForumView::Row>& rows) {
         // A page that overlaps the last, as posts move while it is read: each once.
         QVector<ForumView::Row> fresh;
@@ -502,6 +512,10 @@ void ForumView::appendRows(const QVector<Row>& rows, bool more) {
     model_->append(rows);
     more_ = more;
     askedMore_ = false;
+}
+
+void ForumView::updateRow(const Row& row) {
+    model_->replace(row);
 }
 
 void ForumView::setLoading() {

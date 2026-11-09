@@ -496,9 +496,11 @@ namespace {
     protected:
         void contextMenuEvent(QContextMenuEvent* event) override {
             if (!deletable_ || !onDelete) return;
-            QMenu menu(this);
-            connect(menu.addAction(QCoreApplication::translate("ListDialogs", "menu.listDeleteTemplate")), &QAction::triggered, this, [this] { onDelete(); });
-            menu.exec(event->globalPos());
+            // Heap menu, shown without waiting: it goes with its parent if the pop-up is closed under it.
+            auto* menu = new QMenu(this);
+            menu->setAttribute(Qt::WA_DeleteOnClose);
+            connect(menu->addAction(QCoreApplication::translate("ListDialogs", "menu.listDeleteTemplate")), &QAction::triggered, this, [this] { onDelete(); });
+            menu->popup(event->globalPos());
         }
 
     private:

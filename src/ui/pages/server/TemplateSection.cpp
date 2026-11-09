@@ -776,6 +776,15 @@ void TemplateSection::refresh() {
             if (item.kind == templates::SourceKind::Stage && item.type == ChannelType::Voice) info << tr("label.templateChipWasStage");
             if (item.type != item.firstType) info << tr("label.templateChipWas").arg(kindName(item.firstType).toLower());
             if (item.type == ChannelType::Forum && !item.tags.isEmpty()) info << tr("label.templateChipTags").arg(item.tags.size());
+            if (item.type == ChannelType::Roles && !item.rolesPage.isEmpty()) {
+                // How many of its roles members will be able to pick once it is made.
+                int pickable = 0;
+                for (const QJsonValue& g : item.rolesPage.value("groups").toArray())
+                    for (const QJsonValue& r : g.toObject().value("roles").toArray())
+                        for (const templates::DraftRole& role : std::as_const(draft_.roles))
+                            if (role.include && role.selfAssignable && role.nativeRef == r.toObject().value("id").toString()) ++pickable;
+                info << tr("label.templateChipPicks").arg(pickable);
+            }
             if (categoryOn && item.include && item.type == ChannelType::Rules) ++rulesChannels;
         }
         row.info->setText(info.join(QStringLiteral(" · ")));
@@ -901,6 +910,8 @@ void TemplateSection::onImported(int roles, int categories, int channels) {
     });
     forumsSaved_.clear();
     forumsFailed_.clear();
+    pagesSaved_.clear();
+    pagesFailed_.clear();
     reflexesSaved_ = reflexesFailed_ = 0;
 
     // Nothing in the server has a name it had a moment ago: the next read starts over.
@@ -911,6 +922,12 @@ void TemplateSection::onImported(int roles, int categories, int channels) {
 void TemplateSection::onReflexesImported(int saved, int failed) {
     reflexesSaved_ = saved;
     reflexesFailed_ = failed;
+    retranslate();
+}
+
+void TemplateSection::onRolesPagesSettled(const QStringList& saved, const QStringList& failed) {
+    pagesSaved_ = saved;
+    pagesFailed_ = failed;
     retranslate();
 }
 
@@ -1008,12 +1025,16 @@ void TemplateSection::retranslate() {
 
     doneTitle_->setText(tr("label.templateDoneTitle").arg(draft_.name.isEmpty() ? tr("label.templateUntitled") : draft_.name));
     doneText_->setText(tr("label.templateDoneText").arg(doneRoles_).arg(doneCategories_).arg(doneChannels_));
-    forumsCard_->setTitle(reflexesSaved_ + reflexesFailed_ > 0 ? tr("label.templateForumsReflexes") : tr("label.templateForums"));
+    // Forums alone, forums and reflexes, or more besides: Roles pages.
+    if (!pagesSaved_.isEmpty() || !pagesFailed_.isEmpty()) forumsCard_->setTitle(tr("label.templateSetUpAfter"));
+    else forumsCard_->setTitle(reflexesSaved_ + reflexesFailed_ > 0 ? tr("label.templateForumsReflexes") : tr("label.templateForums"));
 
     QStringList forumLines;
     if (forumsPending_) forumLines << tr("label.templateForumsWorking");
     if (!forumsSaved_.isEmpty()) forumLines << tr("label.templateForumsSaved").arg(someNames(forumsSaved_));
     if (!forumsFailed_.isEmpty()) forumLines << tr("label.templateForumsFailed").arg(someNames(forumsFailed_));
+    if (!pagesSaved_.isEmpty()) forumLines << tr("label.templateRolesPagesSaved").arg(someNames(pagesSaved_));
+    if (!pagesFailed_.isEmpty()) forumLines << tr("label.templateRolesPagesFailed").arg(someNames(pagesFailed_));
     // The template's reflexes, saved switched off for the importer to look over.
     if (reflexesSaved_ > 0) forumLines << tr("label.templateReflexesSaved").arg(reflexesSaved_);
     if (reflexesFailed_ > 0) forumLines << tr("label.templateReflexesFailed").arg(reflexesFailed_);

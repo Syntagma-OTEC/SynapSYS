@@ -81,6 +81,9 @@ public:
     /** @brief The next page, after what is shown. */
     void appendRows(const QVector<Row>& rows, bool more);
 
+    /** @brief One post's row, as it is now, where it is: nothing moves, nothing scrolls. */
+    void updateRow(const Row& row);
+
     /** @brief Says the posts are on their way. */
     void setLoading();
 

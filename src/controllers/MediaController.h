@@ -24,6 +24,7 @@
 #include <QHash>
 #include <QJsonObject>
 #include <QObject>
+#include <QPair>
 #include <QPointer>
 #include <QSet>
 #include <QString>
@@ -31,6 +32,7 @@
 #include <QVector>
 
 class ChatPage;
+class QTimer;
 
 namespace synapsys::session { class ClientSession; }
 namespace synapsys::network { class SocketManager; class AttachmentTransfer; class LinkPreviewFetcher; }
@@ -91,6 +93,16 @@ namespace synapsys::controller {
 
         /** @brief An item from its message, opened. */
         MediaView::Item itemFrom(const model::Message& sealed) const;
+
+        /** @return The item's message as the server sent it, from the gallery or from the album open; nullptr if neither has it. */
+        const model::Message* sealedFind(const QString& id) const;
+        model::Message* sealedFind(const QString& id);
+
+        /** @return A copy of it, or an empty message. */
+        model::Message sealedOf(const QString& id) const;
+
+        /** @brief Asks for the albums, and the open one again if @p reopen, once a burst of changes is over. */
+        void scheduleAlbumRefresh(bool reopen);
 
         /** @brief Keeps an item as it stands now, and tells the view. @p front for a new one, at the top. */
         void keep(const model::Message& sealed, bool front);
@@ -214,6 +226,15 @@ namespace synapsys::controller {
         int filter_ = 0;
         QVector<QString> order_;
         QHash<QString, model::Message> sealed_;
+
+        /** @brief The open album's items the gallery does not hold, as sent, so that they act as the gallery's do. */
+        QHash<QString, model::Message> albumSealed_;
+
+        /** @brief Items opened: their sealed words and what they came to, by id; opened again only when the words change. */
+        static constexpr int kMostOpenedKept = 1000;
+        mutable QHash<QString, QPair<QString, model::Message>> opened_;
+        QTimer* albumRefresh_ = nullptr;
+        bool albumReopen_ = false;
         QHash<QString, int> comments_;
         QSet<QString> threadsAsked_;
         bool more_ = false;

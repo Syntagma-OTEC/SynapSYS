@@ -242,10 +242,12 @@ QWidget* DocsThreadCard::entryWidget(const Entry& entry, bool reply) {
         more->setCursor(Qt::PointingHandCursor);
         more->setToolTip(text("tooltip.docsCommentMenu"));
         connect(more, &QToolButton::clicked, this, [this, more, id = entry.id, reply] {
-            QMenu menu(more);
-            connect(menu.addAction(text(reply ? "menu.docsDeleteReply" : "menu.docsDeleteThread")), &QAction::triggered,
+            // Heap menu, shown without waiting: it goes with its parent if the panel is closed under it.
+            auto* menu = new QMenu(more);
+            menu->setAttribute(Qt::WA_DeleteOnClose);
+            connect(menu->addAction(text(reply ? "menu.docsDeleteReply" : "menu.docsDeleteThread")), &QAction::triggered,
                     this, [this, id] { emit deleteRequested(id); });
-            menu.exec(more->mapToGlobal(QPoint(0, more->height())));
+            menu->popup(more->mapToGlobal(QPoint(0, more->height())));
         });
         head->addWidget(more);
     }

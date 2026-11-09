@@ -16,6 +16,7 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
+#include <QPixmap>
 #include <QPushButton>
 #include <QResizeEvent>
 #include <QScrollArea>
@@ -24,6 +25,7 @@
 
 #include <algorithm>
 #include <functional>
+#include <utility>
 
 using synapsys::utils::AttachmentImages;
 using synapsys::utils::MessageMarkup::Attachment;
@@ -406,8 +408,30 @@ void MediaAlbumPage::fitOthers() {
 
 void MediaAlbumPage::setPlaying(const QString& itemId) {
     if (itemId == playing_) return;
-    playing_ = itemId;
-    rebuildRows();
+
+    // Only the two rows that change are marked: a track change anywhere does not rebuild an album of up to 200 rows.
+    const QString was = std::exchange(playing_, itemId);
+    for (int n = 0; n < items_.size() && n < rowBoxes_.size(); ++n)
+        if (items_.at(n).id == was || items_.at(n).id == playing_) markRow(n);
+}
+
+void MediaAlbumPage::markRow(int n) {
+    QWidget* row = rowBoxes_.at(n);
+    QLabel* place = places_.at(n);
+    if (!row || !place) return;
+
+    const bool now = items_.at(n).id == playing_;
+    row->setProperty("playing", now);
+    row->style()->unpolish(row);
+    row->style()->polish(row);
+
+    if (now) {
+        place->setText(QString());
+        place->setPixmap(UiMessageDelegate::tintedIcon(QStringLiteral(":/icons/assets/icons/media/wave.svg"), 14, themed("accent")));
+    } else {
+        place->setPixmap(QPixmap());
+        place->setText(QString::number(n + 1));
+    }
 }
 
 void MediaAlbumPage::rebuildRows() {
@@ -418,6 +442,8 @@ void MediaAlbumPage::rebuildRows() {
         delete item;
     }
     empty_->setVisible(items_.isEmpty());
+    rowBoxes_.clear();
+    places_.clear();
 
     for (int n = 0; n < items_.size(); ++n) {
         const MediaView::Item& item = items_.at(n);
@@ -465,6 +491,8 @@ void MediaAlbumPage::rebuildRows() {
         line->addWidget(length);
         line->addWidget(more);
         rows_->insertWidget(rows_->count() - 1, row);
+        rowBoxes_.append(row);
+        places_.append(place);
 
         const QString id = item.id;
         row->onClick = [this, id] { emit itemActivated(id); };

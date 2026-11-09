@@ -13,6 +13,7 @@
 #include "src/ui/components/elements/Media/MediaView.h"
 
 #include <QFrame>
+#include <QPointer>
 #include <QVector>
 #include <QWidget>
 
@@ -116,6 +117,9 @@ protected:
 private:
     void rebuildRows();
 
+    /** @brief Row @p n as it is now: marked while it plays, its number otherwise. */
+    void markRow(int n);
+
     /** @brief The other albums' row, where there are any and there is the height for it. */
     void fitOthers();
 
@@ -136,6 +140,8 @@ private:
     QPushButton* delete_ = nullptr;
     QLabel* empty_ = nullptr;
     QVBoxLayout* rows_ = nullptr;
+    QVector<QPointer<QWidget>> rowBoxes_;   ///< Each row, and the label of its place, in the order of items_.
+    QVector<QPointer<QLabel>> places_;
     QLabel* othersHead_ = nullptr;
     MediaAlbumGrid* others_ = nullptr;
 };

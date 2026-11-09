@@ -77,6 +77,15 @@ public:
     /** @brief The items the gallery shows, in order, and whether there are more to come. */
     void setItems(const QVector<Item>& items, bool more);
 
+    /** @brief A page more of items, after those shown; the tiles that are there stay. */
+    void appendItems(const QVector<Item>& items, bool more);
+
+    /** @brief A new item at the front, the tiles that are there staying; one already shown is left as it is. */
+    void prependItem(const Item& item);
+
+    /** @brief An item taken away. The viewer goes back to the gallery if it was showing it. */
+    void removeItem(const QString& id);
+
     /** @brief One item changed: its title, reactions or comments. The viewer shows it at once if it is open. */
     void updateItem(const Item& item);
 

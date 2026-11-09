@@ -117,6 +117,7 @@ void ForumController::connectSignals() {
         files_->clear();
         channel_.clear();
         shown_.clear();
+        openAsks_.clear();
         settingsKnown_ = false;
         if (page_->sidePanel() == panel_) page_->setSidePanel(nullptr);
     });
@@ -136,8 +137,9 @@ void ForumController::connectSignals() {
 
     // What the server says.
     connect(messageController_, &MessageController::forumListReceived, this, [this](const QJsonObject& page) {
-        showList(page);
-        pickerPage(page);
+        // The picker's pages come back marked as its own; the list never takes them.
+        if (page["for"].toString() == QLatin1String("pick")) pickerPage(page);
+        else showList(page);
     });
     connect(messageController_, &MessageController::forumListFailed, this, [this, view](const QString& channelId, const QString& error) {
         if (channelId == channel_) view->setProblem(error);
@@ -163,7 +165,15 @@ void ForumController::connectSignals() {
             [this](const QString& channelId, const QString& postId, const QJsonObject& state) {
         if (channelId != channel_) return;
 
-        if (auto it = shown_.find(postId); it != shown_.end()) it->setCard(state);
+        // Only its own row changes: the list stays where the reader scrolled it, and a reply does not cost every viewer a query.
+        const auto listed = shown_.find(postId);
+        if (listed != shown_.end()) {
+            const bool wasSolved = forum::PostState::fromJson(listed->card()).solutionId != 0;
+            listed->setCard(state);
+            if (const bool solved = forum::PostState::fromJson(state).solutionId != 0; solved != wasSolved) solved_ += solved ? 1 : -1;
+            page_->forumView()->updateRow(rowOf(*listed));
+            if (!threadController_->forumOpen()) fillPanel();
+        }
 
         // The post open, up to date: its tags and solution on top of its replies, its panel.
         const Message& open = threadController_->forumPost();
@@ -174,7 +184,8 @@ void ForumController::connectSignals() {
             fillPanel();
         }
 
-        refresh_->start();
+        // A post the list does not show may belong on its first page now; only a list still on its first page can use that.
+        if (listed == shown_.end() && page_->forumView()->shownCount() <= forum::kPageSize) refresh_->start();
     });
 
     // A post made, or deleted, here: the list again.
@@ -215,6 +226,7 @@ void ForumController::connectSignals() {
         fillPanel();
     });
     connect(threadController_, &ThreadController::forumPostWanted, this, [this](const QString& postId) {
+        openAsks_.insert(postId);
         send(MAGIC_FORUM_POST, QJsonObject{ {"postId", postId} });
     });
 
@@ -308,6 +320,7 @@ void ForumController::placeChanged() {
     // Another forum: its list from the start, every post, latest activity first.
     channel_ = channel;
     shown_.clear();
+    openAsks_.clear();
     settings_ = forum::SettingsText{};
     settingsKnown_ = false;
     posts_ = solved_ = 0;
@@ -331,7 +344,10 @@ void ForumController::placeChanged() {
     requestList();
 
     // A post asked for on the way here.
-    if (!wantedPost_.isEmpty()) send(MAGIC_FORUM_POST, QJsonObject{ {"postId", std::exchange(wantedPost_, QString())} });
+    if (!wantedPost_.isEmpty()) {
+        openAsks_.insert(wantedPost_);
+        send(MAGIC_FORUM_POST, QJsonObject{ {"postId", std::exchange(wantedPost_, QString())} });
+    }
 }
 
 void ForumController::requestList(int offset) {
@@ -349,6 +365,35 @@ void ForumController::requestSettings() {
     if (!channel_.isEmpty()) send(MAGIC_FORUM_SETTINGS_GET, QJsonObject{ {"channelId", channel_} });
 }
 
+ForumView::Row ForumController::rowOf(const Message& sealed) const {
+    UiMessageModel* names = uiController_->getMessageModel();
+
+    const Message plain = messageController_->decryptForDisplay(sealed);
+    const posts::PostText words = synapsys::utils::cards::postOf(plain);
+    const forum::PostState state = forum::PostState::fromJson(sealed.card());
+
+    ForumView::Row row;
+    row.id = sealed.id();
+    row.title = words.title;
+    row.excerpt = MessageDocument::plainExcerpt(MessageMarkup::body(words.body),
+        [names](quint64 id) { return names->nameForUserId(id); }, 160,
+        [names](quint64 id) { return names->nameForChannelId(id); },
+        [names](quint64 id) { return names->nameForRoleId(id); });
+    for (const QString& tag : state.tags)
+        if (const QString name = tagName(tag); !name.isEmpty()) row.tags << name;
+    row.author = names->nameForUserId(sealed.userId());
+    if (row.author.isEmpty()) row.author = sealed.username();
+    row.replies = state.replies;
+    row.lastActivity = state.lastActivityMs > 0 ? QDateTime::fromMSecsSinceEpoch(state.lastActivityMs, QTimeZone::UTC)
+                                                : sealed.timestamp();
+    row.solved = state.solutionId != 0;
+    row.pinned = state.pinned;
+    row.locked = state.locked;
+    row.duplicate = state.duplicateOf != 0;
+
+    return row;
+}
+
 void ForumController::showList(const QJsonObject& page) {
     ForumView* view = page_->forumView();
 
@@ -362,7 +407,6 @@ void ForumController::showList(const QJsonObject& page) {
     const int offset = page["offset"].toInt();
     if (offset == 0) shown_.clear();
 
-    UiMessageModel* names = uiController_->getMessageModel();
     QVector<ForumView::Row> rows;
 
     for (const QJsonValue& v : page["posts"].toArray()) {
@@ -374,29 +418,7 @@ void ForumController::showList(const QJsonObject& page) {
 
         shown_.insert(sealed.id(), sealed);
 
-        const Message plain = messageController_->decryptForDisplay(sealed);
-        const posts::PostText words = synapsys::utils::cards::postOf(plain);
-        const forum::PostState state = forum::PostState::fromJson(sealed.card());
-
-        ForumView::Row row;
-        row.id = sealed.id();
-        row.title = words.title;
-        row.excerpt = MessageDocument::plainExcerpt(MessageMarkup::body(words.body),
-            [names](quint64 id) { return names->nameForUserId(id); }, 160,
-            [names](quint64 id) { return names->nameForChannelId(id); },
-            [names](quint64 id) { return names->nameForRoleId(id); });
-        for (const QString& tag : state.tags)
-            if (const QString name = tagName(tag); !name.isEmpty()) row.tags << name;
-        row.author = names->nameForUserId(sealed.userId());
-        if (row.author.isEmpty()) row.author = sealed.username();
-        row.replies = state.replies;
-        row.lastActivity = state.lastActivityMs > 0 ? QDateTime::fromMSecsSinceEpoch(state.lastActivityMs, QTimeZone::UTC)
-                                                    : sealed.timestamp();
-        row.solved = state.solutionId != 0;
-        row.pinned = state.pinned;
-        row.locked = state.locked;
-        row.duplicate = state.duplicateOf != 0;
-        rows.append(row);
+        rows.append(rowOf(sealed));
     }
 
     if (offset == 0) view->setRows(rows, page["more"].toBool());
@@ -591,6 +613,7 @@ void ForumController::openPost(const QString& postId) {
         return;
     }
     // Its thread and who wrote in it are the server's to say; then it opens.
+    openAsks_.insert(postId);
     send(MAGIC_FORUM_POST, QJsonObject{ {"postId", postId} });
 }
 
@@ -599,10 +622,16 @@ void ForumController::showPost(const QJsonObject& answer) {
     const auto thread = synapsys::model::threadFromServer(answer["thread"].toObject());
     if (post.kind() != forum::kForum || thread.id == 0 || !forumOpen() || post.channelId() != channel_) return;
 
+    const bool asked = openAsks_.remove(post.id());
+    const bool open = threadController_->forumOpen() && threadController_->openThreadId() == thread.id;
+
+    // An answer to a refresh only brings the open post up to date: one closed since is not opened again.
+    if (!open && !asked) return;
+
     participants_.clear();
     for (const QJsonValue& v : answer["participants"].toArray()) participants_ << v.toString();
 
-    if (threadController_->forumOpen() && threadController_->openThreadId() == thread.id) {
+    if (open) {
         threadController_->updateForumPost(post);
         fillPanel();
         return;
@@ -830,7 +859,8 @@ void ForumController::pickPost(const Message& post, quint32 magic) {
 
     auto ask = [this](const QString& query) {
         QJsonObject request{ {"channelId", channel_}, {"sort", forum::sortKey(forum::Sort::Activity)}, {"offset", 0} };
-        if (!query.isEmpty()) request["query"] = query;
+        request["query"] = query;
+        request["for"] = QStringLiteral("pick");
         send(MAGIC_FORUM_LIST, request);
     };
     connect(dialog, &ForumPostPickDialog::queryChanged, this, ask);
@@ -870,7 +900,7 @@ void ForumController::pickerPage(const QJsonObject& page) {
         choices.append(c);
         if (choices.size() >= 20) break;
     }
-    picker_->setChoices(page["query"].toString(), choices);
+    picker_->setChoices(picker_->query(), choices);
 }
 
 void ForumController::showSimilar(const QJsonObject& answer) {

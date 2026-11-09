@@ -47,6 +47,7 @@ void RolesChannelController::connectSignals() {
         shownPage_ = {};
         counts_.clear();
         askedFor_ = 0;
+        savesWaiting_ = 0;
     });
 
     // What is held, and what the roles are called and allow, as the server says.
@@ -72,16 +73,24 @@ void RolesChannelController::connectSignals() {
     });
 
     connect(messageController_, &MessageController::rolesPageReceived, this, [this](bool ok, const QJsonObject& page) {
-        if (!rolesOpen() || page["channelId"].toString() != QString::number(session_->currentChannelId())) return;
+        if (!rolesOpen()) return;
+
+        // An error answer can carry no channel (a limit, a budget): it is taken for the one that is open.
+        const bool named = page.contains(QStringLiteral("channelId"));
+        if ((ok || named) && page["channelId"].toString() != QString::number(session_->currentChannelId())) return;
         if (!ok) {
             shownPage_ = {};
             page_->rolesView()->setPage(QString(), QString(), {}, {}, {}, false, RolesView::Held::No);
+            updateEditButton();
             return;
         }
         showPage(page);
     });
 
     connect(messageController_, &MessageController::rolesPageSaved, this, [this](bool ok, const QString& error) {
+        // Only the answers to this page's own saves: a template import saves pages too, and says how they went itself.
+        if (savesWaiting_ <= 0) return;
+        --savesWaiting_;
         if (!ok) {
             prompts_->warn(text("messageBox.rolesFailed.title"), error);
             return;
@@ -159,18 +168,25 @@ void RolesChannelController::placeChanged() {
 
     action->setProperty("owner", QString::fromLatin1(kOwner));
     action->setText(text("button.editChannel"));
-    action->setVisible(mayEdit());
+    action->setVisible(mayEdit() && !shownPage_.isEmpty());
 
     // Asked once per opening; a change to it is told, and asked for then.
     if (askedFor_ == session_->currentChannelId()) return;
     askedFor_ = session_->currentChannelId();
     shownPage_ = {};
+    action->setVisible(false);
     page_->rolesView()->setLoading();
     send(MAGIC_ROLEMENU_GET, { {"channelId", QString::number(askedFor_)} });
 }
 
+void RolesChannelController::updateEditButton() {
+    QPushButton* action = page_->channelBar()->actionButton();
+    if (rolesOpen() && action->property("owner").toString() == QLatin1String(kOwner)) action->setVisible(mayEdit() && !shownPage_.isEmpty());
+}
+
 void RolesChannelController::showPage(const QJsonObject& page) {
     shownPage_ = page;
+    updateEditButton();
     counts_.clear();
     const QJsonObject c = page["counts"].toObject();
     for (auto it = c.constBegin(); it != c.constEnd(); ++it) counts_.insert(it.key().toULongLong(), it.value().toInt());
@@ -206,7 +222,8 @@ void RolesChannelController::render() {
 }
 
 void RolesChannelController::edit() {
-    if (!rolesOpen() || !mayEdit()) return;
+    // Nothing to edit before the page is here: the editor would start empty and save an empty page over it.
+    if (!rolesOpen() || !mayEdit() || shownPage_.isEmpty()) return;
 
     // What the page has now, and the roles members may pick, highest first.
     QList<RolesView::Group> groups;
@@ -231,6 +248,7 @@ void RolesChannelController::edit() {
     const QString channel = QString::number(session_->currentChannelId());
     auto* dialog = new RolesEditorDialog(shownPage_["title"].toString(), shownPage_["description"].toString(), groups, choices);
     connect(dialog, &QDialog::accepted, this, [this, dialog, channel] {
+        ++savesWaiting_;
         send(MAGIC_ROLEMENU_SAVE, { {"channelId", channel}, {"title", dialog->title()}, {"description", dialog->description()},
                                     {"groups", dialog->groupsJson()} });
     });

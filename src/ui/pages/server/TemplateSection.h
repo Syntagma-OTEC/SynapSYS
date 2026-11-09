@@ -75,6 +75,9 @@ public slots:
     /** @brief The imported forums' guidelines and tags are done with. */
     void onForumsSettled(const QStringList& saved, const QStringList& failed);
 
+    /** @brief The Roles channels' pages are in, or could not be set up. */
+    void onRolesPagesSettled(const QStringList& saved, const QStringList& failed);
+
     /** @brief The template's reflexes were saved, switched off, or refused. */
     void onReflexesImported(int saved, int failed);
 
@@ -247,4 +250,6 @@ private:
     int reflexesFailed_ = 0;
     QStringList forumsSaved_;
     QStringList forumsFailed_;
+    QStringList pagesSaved_;    ///< Roles channels whose pages were set up after an import.
+    QStringList pagesFailed_;
 };

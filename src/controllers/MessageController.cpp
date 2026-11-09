@@ -231,8 +231,9 @@ Message MessageController::decryptForDisplay(const Message& msg) const {
             QStringList notes;
             if (const quint64 from = moved["channelId"].toString().toULongLong(); from != 0) {
                 const quint64 by = moved["by"].toString().toULongLong();
+                // The mover as a mention, not by name: a name is theirs to choose, and would be read as markup here.
                 notes << QApplication::translate("MessageController", "label.movedFromThread")
-                             .arg(QStringLiteral("<#%1>").arg(from), messageModel ? messageModel->nameForUserId(by) : QString());
+                             .arg(QStringLiteral("<#%1>").arg(from), by != 0 ? QStringLiteral("<@%1>").arg(by) : QString());
             }
             if (const int files = moved["files"].toInt(); files > 0)
                 notes << (files == 1 ? QApplication::translate("MessageController", "label.movedOneFile")
@@ -454,6 +455,7 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
         {"ALREADY_MOVED",      "messageBox.alreadyMoved.error"},
         {"NOTHING_TO_MOVE",    "messageBox.nothingToMove.error"},
         {"PRIVATE_THREAD",     "messageBox.privateThread.error"},
+        {"PRIVATE_THREAD_LIMIT", "messageBox.privateThreadLimit.error"},
         {"TOO_LONG",           "messageBox.threadTooLong.error"},
         {"NOT_QA",             "messageBox.notQa.error"},
         {"OWN_ANSWER",         "messageBox.ownAnswer.error"},
@@ -1053,12 +1055,11 @@ void MessageController::handleAvatarResponse(const QJsonObject& obj) {
 }
 
 void MessageController::handleChannelResponse(const QJsonObject& obj) {
-    if (!obj.contains("success")) {
-        qWarning() << "Invalid channel response (missing success field)";
-        return;
-    }
+    // An early refusal (rate limit, no permission) carries an error and no "success":
+    // it is a failure too, so the batch queue stays matched to the answers.
+    const bool success = obj.contains("success") && obj["success"].toBool();
+    if (!obj.contains("success")) qWarning() << "Channel response without success field, taken as refused";
 
-    bool success = obj["success"].toBool();
     if (!success) {
         const QString error = obj["error"].toString("SERVER_ERROR");
         qWarning() << "Channel batch failed: " << error;

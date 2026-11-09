@@ -16,6 +16,7 @@
 #include "src/model/User.h"
 #include "src/model/Forward.h"
 #include "src/network/BlockedUsers.h"
+#include "src/utils/MessageMarkup.h"
 
 #include <QSettings>
 #include <QSignalSpy>
@@ -449,6 +450,28 @@ private slots:
         model.addMessage(message("8", 10, "a"));
         QCOMPARE(model.rowForMessageId("8"), 5);
         QCOMPARE(model.rowForMessageId("4"), 2);
+    }
+
+    void replyParentsAreLookedForOnlyInTheRowsAsked() {
+        namespace markup = synapsys::utils::MessageMarkup;
+        auto reply = [](const QString& id, const QString& to) {
+            Message m = message(id, 10, "a");
+            m.setContent(markup::withReply(to, QStringLiteral("answer")));
+            return m;
+        };
+
+        UiMessageModel model;
+        model.setMessages({ reply("1", "901"), reply("2", "902"), reply("3", "903") });
+
+        // The whole list, by default; or only the rows just inserted, as a new message needs.
+        QCOMPARE(model.unresolvedReplyRefs().size(), 3);
+        QCOMPARE(model.unresolvedReplyRefs(2, 2), QStringList{ QStringLiteral("903") });
+        QCOMPARE(model.unresolvedReplyRefs(0, 1).size(), 2);
+
+        // A last row past the end, or a first before the start, is cut to the list; one that is here is not asked for.
+        QCOMPARE(model.unresolvedReplyRefs(-5, 99).size(), 3);
+        model.addMessage(message("901", 10, "a"));
+        QCOMPARE(model.unresolvedReplyRefs(0, 0).size(), 0);
     }
 
     void stickersAndCardsAreReadOnceAndStillRight() {

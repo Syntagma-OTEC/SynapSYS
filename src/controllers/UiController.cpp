@@ -579,6 +579,13 @@ void UiController::openServerSettings() {
 
     connect(page, &ServerSettingsPage::requestChannelUpdate, this, [this](const QByteArray& payload) {
         if (payload.isEmpty()) return;
+
+        // Queued only when it goes out, so an answer is never matched to another request.
+        if (!session_ || !session_->isAuthenticated()) {
+            if (serverSettings_) serverSettings_->channels()->onSaveFailed();
+            return;
+        }
+
         channelBatchesFromSidebar_.append(false);
         emit requestChannelUpdate(payload);
     });
@@ -610,6 +617,7 @@ void UiController::openServerSettings() {
         connect(templateImporter_, &TemplateImportController::importFailed, templates, &TemplateSection::onImportFailed);
         connect(templateImporter_, &TemplateImportController::imported, templates, &TemplateSection::onImported);
         connect(templateImporter_, &TemplateImportController::forumsSettled, templates, &TemplateSection::onForumsSettled);
+        connect(templateImporter_, &TemplateImportController::rolesPagesSettled, templates, &TemplateSection::onRolesPagesSettled);
         connect(templateImporter_, &TemplateImportController::reflexesImported, templates, &TemplateSection::onReflexesImported);
         connect(templates, &TemplateSection::requestExport, templateImporter_, &TemplateImportController::exportTemplate);
         connect(templateImporter_, &TemplateImportController::exported, templates, &TemplateSection::onExported);
@@ -760,11 +768,17 @@ void UiController::createChannelIn(const QModelIndex& index) {
         QJsonArray ops{ QJsonObject{ {"type", "create_channel"}, {"client_id", temp}, {"category_id", QString::number(categoryId)},
                                      {"name", dialog->name()}, {"channel_type", model::channelTypeKey(dialog->type())} } };
         if (dialog->isPrivate()) {
-            for (const model::Overwrite& entry : synapsys::ui::privateEntries(session_->overwritesFor(categoryId, true), dialog->access()))
+            // Those let in before @everyone is shut out: the server checks each entry against the ones before it, and
+            // one who is not let in would no longer see the channel to let anyone else in. The batch applies whole or not at all.
+            QVector<model::Overwrite> entries = synapsys::ui::privateEntries(session_->overwritesFor(categoryId, true), dialog->access());
+            std::stable_partition(entries.begin(), entries.end(), [](const model::Overwrite& e) { return !e.isEveryone(); });
+            for (const model::Overwrite& entry : std::as_const(entries))
                 ops.append(QJsonObject{ {"type", "set_permissions"}, {"kind", "channel"}, {"client_id", temp},
                                         {entry.member ? "userId" : "roleId", QString::number(entry.id)},
                                         {"allow", QString::number(entry.allow)}, {"deny", QString::number(entry.deny)} });
         }
+
+        if (!session_->isAuthenticated()) return;
 
         channelBatchesFromSidebar_.append(true);
         emit requestChannelUpdate(QJsonDocument(QJsonObject{ {"ops", ops} }).toJson(QJsonDocument::Compact));
