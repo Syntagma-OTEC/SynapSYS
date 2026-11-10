@@ -245,7 +245,13 @@ public:
     }
 
     void onReconnected(livekit::Room&, const livekit::ReconnectedEvent&) override {
-        post([](LiveKitEngine* e) { if (e->state_ == State::Reconnecting) e->setState(State::Connected); });
+        post([](LiveKitEngine* e) {
+            if (e->state_ == State::Reconnecting) e->setState(State::Connected);
+
+            // Said again in full: a rejoin may have left LiveKit with none of them.
+            e->lastPermissions_.reset();
+            e->applyPermissions();
+        });
     }
 
     void onDisconnected(livekit::Room&, const livekit::DisconnectedEvent& ev) override {
@@ -336,6 +342,7 @@ void LiveKitEngine::connectTo(const QString& url, const QString& token) {
 
     delegate_ = std::make_unique<Delegate>(this);
     room_ = std::make_unique<livekit::Room>();
+    lastPermissions_.reset();  // A new room starts with none of them.
     room_->setDelegate(delegate_.get());
 
     livekit::RoomOptions options;
@@ -528,8 +535,13 @@ void LiveKitEngine::applyPermissions() {
     for (const QString& sid : { video_[0].sid, video_[1].sid, sound_.sid })
         if (!sid.isEmpty()) pictureSids.append(sid);
 
+    // What LiveKit already has is not sent again: a move in the call changes the room, often not this.
+    const QVector<TrackPermission> wanted = trackPermissions(route_.audience, route_.screenAudience, pictures, micSid_, pictureSids);
+    if (lastPermissions_ && *lastPermissions_ == wanted) return;
+    lastPermissions_ = wanted;
+
     std::vector<livekit::ParticipantTrackPermission> allowed;
-    for (const TrackPermission& t : trackPermissions(route_.audience, route_.screenAudience, pictures, micSid_, pictureSids)) {
+    for (const TrackPermission& t : wanted) {
         livekit::ParticipantTrackPermission p;
         p.participant_identity = "u" + std::to_string(t.userId);
         p.allow_all = t.all;

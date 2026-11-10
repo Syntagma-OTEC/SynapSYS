@@ -128,7 +128,11 @@ void VoiceViewController::connectSignals() {
         refreshRooms();
         refreshSelf();
     });
-    connect(session_, &session::ClientSession::currentChannelChanged, this, &VoiceViewController::refreshRooms);
+    // Once more after the page has laid out the channel: it shows the rooms, and the watched screen goes in their place.
+    connect(session_, &session::ClientSession::currentChannelChanged, this, [this] {
+        refreshRooms();
+        QMetaObject::invokeMethod(this, &VoiceViewController::refreshRooms, Qt::QueuedConnection);
+    });
     connect(members_, &UsersTreeModel::membersChanged, this, [this] {
         refreshRooms();
 
@@ -510,7 +514,7 @@ void VoiceViewController::refreshSelf() {
     panel->setShare(session_->canIn(channel, model::ShareScreen), sharing, connected && (sharing || tip.isEmpty()), tip);
     if (sharing) {
         panel->setTitle(text("label.roomShareSharingTitle"));
-        panel->setCall(status, text("label.roomShareSharingWhere").arg(roomName(channel, here)).arg(watchersOfMe()), -1);
+        panel->setCall(status, text("label.roomShareSharingWhere").arg(roomName(channel, here), QString::number(watchersOfMe())), -1);
     }
 }
 

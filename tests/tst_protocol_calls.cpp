@@ -447,6 +447,17 @@ private slots:
         QVERIFY2(!stopped.contains("error"), qPrintable(stopped.value("error").toString()));
         QVERIFY(!memberOf(lastMembers(a), idB_).value("screen").toBool());
 
+        // Share screen taken away: the sweep ends a share that is going on.
+        QCOMPARE(share(b, true), QStringLiteral("success"));
+        QVERIFY(memberOf(lastMembers(a), idB_).value("screen").toBool());
+        QVERIFY(everyoneAlso(owner, 0));
+        bool ended = false;
+        for (int i = 0; i < 8 && !ended; ++i)
+            for (const Frame& fr : a.collect(500))
+                if (fr.magic == MAGIC_CALL_UPDATE && fr.payload.value("channelId").toString() == place->voice)
+                    ended = !memberOf(fr.payload.value("members").toArray(), idB_).value("screen").toBool();
+        QVERIFY(ended);
+
         callAsk(a, MAGIC_CALL_LEAVE, MAGIC_CALL_LEAVE_RESPONSE, {});
         callAsk(b, MAGIC_CALL_LEAVE, MAGIC_CALL_LEAVE_RESPONSE, {});
     }

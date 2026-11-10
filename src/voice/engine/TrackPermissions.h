@@ -17,6 +17,8 @@ namespace synapsys::voice {
         quint64 userId = 0;
         bool all = false;
         QStringList sids;  ///< When not all.
+
+        bool operator==(const TrackPermission& o) const { return userId == o.userId && all == o.all && sids == o.sids; }
     };
 
     /**

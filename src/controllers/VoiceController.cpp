@@ -923,10 +923,12 @@ void VoiceController::applyToEngine() {
     voice::VoiceRoute route;
     const VoiceRoomInfo* room = nullptr;
     quint64 here = 0;
+    bool listed = false;
     for (const CallMember& m : calls_.value(channel_)) {
         if (m.userId == me) {
             serverMuted = m.serverMuted;
             here = m.roomId;
+            listed = true;
             room = setup.room(m.roomId);
         } else {
             route.members.insert(m.userId);
@@ -967,7 +969,8 @@ void VoiceController::applyToEngine() {
 
     // A shared screen: in a voice channel for one's room only (whisper and broadcast are for voices), else for everyone.
     if (session_->channelType(channel_) == model::ChannelType::Voice) {
-        for (const CallMember& m : calls_.value(channel_))
+        // Not listed yet: one's room is unknown, so nobody, never the lobby by default.
+        for (const CallMember& m : listed ? calls_.value(channel_) : QVector<CallMember>())
             if (m.userId != me && m.roomId == here) route.screenAudience.insert(m.userId);
     } else {
         route.screenAudience = route.members;

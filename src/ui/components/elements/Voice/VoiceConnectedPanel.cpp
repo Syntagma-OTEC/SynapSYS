@@ -5,6 +5,7 @@
 #include "src/theme/ThemeColors.h"
 #include "src/theme/WallpaperSurface.h"
 #include "src/ui/Icons.h"
+#include "src/ui/PlainText.h"
 
 #include <QEvent>
 #include <QMouseEvent>
@@ -59,7 +60,7 @@ void VoiceConnectedPanel::retranslate() {
     leave_->setToolTip(tr("tooltip.voiceLeave"));
     leave_->setAccessibleName(tr("tooltip.voiceLeave"));
     const QString shareName = sharing_ ? tr("tooltip.roomShareStop") : tr("tooltip.roomShareStart");
-    share_->setToolTip(shareTip_.isEmpty() ? shareName : shareTip_);
+    share_->setToolTip(shareTip_.isEmpty() ? shareName : synapsys::ui::plainToolTip(shareTip_));  // It may hold a name.
     share_->setAccessibleName(shareName);
     update();
 }
