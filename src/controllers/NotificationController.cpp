@@ -32,6 +32,7 @@ namespace {
     const QString kChannelKey = QStringLiteral("channel:");
     const QString kDmKey      = QStringLiteral("dm:");
     const QString kSavedKey   = QStringLiteral("saved:");
+    const QString kMyCalendarKey = QStringLiteral("my-calendar:");
 }
 
 NotificationController::NotificationController(QWidget* window, UiController* uiController, MessageController* messageController,
@@ -235,6 +236,16 @@ void NotificationController::onEventStarting(const QString& channelId, const QSt
                       when);
 }
 
+void NotificationController::onMyEventStarting(const QString& title, const QString& when) {
+    if (held()) return;
+    ui::NotificationSound::shared().play(SoundKind::Reminder);
+    if (!Prefs::enabled()) return;
+    showOnDesktop(kMyCalendarKey,
+                      Prefs::showText() ? QCoreApplication::translate("NotificationController", "label.notificationEventStarting").arg(title)
+                                        : QCoreApplication::translate("NotificationController", "label.notificationEventStartingHidden"),
+                      when);
+}
+
 void NotificationController::onPollReminder(const QString& channelId, const QString& title, const QString& askedBy) {
     if (held() || silenced(channelId)) return;
     ui::NotificationSound::shared().play(SoundKind::Reminder);
@@ -259,6 +270,7 @@ void NotificationController::onActivated(const QString& key) {
     if (key.startsWith(kChannelKey))  emit openChannelRequested(key.mid(kChannelKey.size()));
     else if (key.startsWith(kDmKey))  emit openDirectMessageRequested(key.mid(kDmKey.size()));
     else if (key == kSavedKey)        emit openSavedRequested();
+    else if (key == kMyCalendarKey)   emit openMyCalendarRequested();
 }
 
 }

@@ -77,20 +77,34 @@ void ClientSession::setChannelPermissions(const QHash<quint64, quint64>& permiss
 }
 
 void ClientSession::setCurrentChannelId(quint64 channelId) {
-    if (channelId != 0) setCurrentNotebookId(QString());
+    if (channelId != 0) {
+        setCurrentNotebookId(QString());
+        setMyCalendarOpen(false);
+    }
     if (currentChannelId_ == channelId) return;
     currentChannelId_ = channelId;
     emit currentChannelChanged(currentChannelId_);
 }
 
 void ClientSession::setCurrentNotebookId(const QString& notebookId) {
+    if (!notebookId.isEmpty()) setMyCalendarOpen(false);
     if (currentNotebookId_ == notebookId) return;
     currentNotebookId_ = notebookId;
     emit currentNotebookChanged(currentNotebookId_);
 }
 
+void ClientSession::setMyCalendarOpen(bool open) {
+    if (open) setCurrentNotebookId(QString());
+    if (myCalendarOpen_ == open) return;
+    myCalendarOpen_ = open;
+    emit myCalendarOpenChanged(open);
+}
+
 void ClientSession::setCurrentDmPeerId(const QString& peerUserId) {
-    if (!peerUserId.isEmpty()) setCurrentNotebookId(QString());
+    if (!peerUserId.isEmpty()) {
+        setCurrentNotebookId(QString());
+        setMyCalendarOpen(false);
+    }
     if (currentDmPeerId_ == peerUserId) return;
     currentDmPeerId_ = peerUserId;
     emit currentDmPeerChanged(currentDmPeerId_);
@@ -179,6 +193,7 @@ void ClientSession::clear() {
     currentChannelId_ = 0;
     currentDmPeerId_.clear();
     currentNotebookId_.clear();
+    myCalendarOpen_ = false;
 
     dmAccountId_.clear();
     scrub(dmMasterKey_);

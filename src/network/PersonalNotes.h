@@ -161,6 +161,15 @@ namespace synapsys::network {
         /** @brief Waits until every change is on disk, as before the app quits. */
         static void flush();
 
+        /**
+         * @brief Seals what another of the device's personal stores keeps (My calendar), under the notes' key.
+         * @return The envelope; empty while locked.
+         */
+        QJsonObject seal(const QByteArray& plain) const;
+
+        /** @return What seal() made, opened; empty while locked or when it does not open under the key. */
+        QByteArray open(const QJsonObject& sealed) const;
+
     signals:
         /** @brief The notebooks were made, renamed, deleted, or counted anew. */
         void notebooksChanged();
@@ -170,6 +179,9 @@ namespace synapsys::network {
 
         /** @brief The notes were opened, locked or deleted. */
         void openChanged();
+
+        /** @brief The notes are about to lock: what is sealed under their key is to be written now. */
+        void aboutToLock();
 
     protected:
         explicit PersonalNotes(QObject* parent = nullptr);

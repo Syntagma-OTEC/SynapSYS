@@ -10764,6 +10764,50 @@ What is being decided, and why now.
             <source>label.eventLobby</source>
             <translation>Lobby</translation>
         </message>
+        <message>
+            <source>label.personalEventWhose</source>
+            <translation>In My calendar. Only you see it.</translation>
+        </message>
+        <message>
+            <source>label.repeatYearly</source>
+            <translation>Yearly</translation>
+        </message>
+        <message>
+            <source>label.eventReminder</source>
+            <translation>Reminder</translation>
+        </message>
+        <message>
+            <source>label.reminderNone</source>
+            <translation>None</translation>
+        </message>
+        <message>
+            <source>label.reminderAtStart</source>
+            <translation>At the start</translation>
+        </message>
+        <message>
+            <source>label.reminder15</source>
+            <translation>15 minutes before</translation>
+        </message>
+        <message>
+            <source>label.reminder60</source>
+            <translation>1 hour before</translation>
+        </message>
+        <message>
+            <source>label.reminderDay</source>
+            <translation>1 day before</translation>
+        </message>
+        <message>
+            <source>label.personalEventKept</source>
+            <translation>Saved on this device.</translation>
+        </message>
+        <message>
+            <source>label.personalEventFromNote</source>
+            <translation>From a note in %1.</translation>
+        </message>
+        <message>
+            <source>button.personalEventSave</source>
+            <translation>Save event</translation>
+        </message>
     </context>
     <context>
         <name>CalendarController</name>
@@ -11014,6 +11058,10 @@ What is being decided, and why now.
         <message>
             <source>label.calendarStartsIn</source>
             <translation>starts in %1 minutes</translation>
+        </message>
+        <message>
+            <source>label.calendarRepeatsYearly</source>
+            <translation>repeats yearly</translation>
         </message>
     </context>
     <context>
@@ -21364,6 +21412,14 @@ Reached at %2</translation>
             <source>action.deleteNotebook</source>
             <translation>Delete notebook…</translation>
         </message>
+        <message>
+            <source>label.calendarHeading</source>
+            <translation>CALENDAR</translation>
+        </message>
+        <message>
+            <source>label.myCalendar</source>
+            <translation>My calendar</translation>
+        </message>
     </context>
     <context>
         <name>NotebookPanel</name>
@@ -21569,6 +21625,72 @@ Reached at %2</translation>
         <message>
             <source>messageBox.importFilesFailed.body</source>
             <translation>%1 pictures and files could not be read.</translation>
+        </message>
+    </context>
+    <context>
+        <name>PersonalEventPanel</name>
+        <message>
+            <source>label.myCalendar</source>
+            <translation>My calendar</translation>
+        </message>
+        <message>
+            <source>label.reminderHeading</source>
+            <translation>REMINDER</translation>
+        </message>
+        <message>
+            <source>label.noReminder</source>
+            <translation>No reminder</translation>
+        </message>
+        <message>
+            <source>button.personalEventEdit</source>
+            <translation>Edit</translation>
+        </message>
+        <message>
+            <source>button.personalEventDelete</source>
+            <translation>Delete</translation>
+        </message>
+        <message>
+            <source>label.nextHeading</source>
+            <translation>NEXT</translation>
+        </message>
+        <message>
+            <source>label.nothingNext</source>
+            <translation>Nothing coming up.</translation>
+        </message>
+    </context>
+    <context>
+        <name>MyCalendarController</name>
+        <message>
+            <source>label.myCalendar</source>
+            <translation>My calendar</translation>
+        </message>
+        <message>
+            <source>label.doesNotRepeat</source>
+            <translation>does not repeat</translation>
+        </message>
+        <message>
+            <source>label.today</source>
+            <translation>Today</translation>
+        </message>
+        <message>
+            <source>label.tomorrow</source>
+            <translation>Tomorrow</translation>
+        </message>
+        <message>
+            <source>messageBox.calendarRefused.title</source>
+            <translation>Not kept</translation>
+        </message>
+        <message>
+            <source>messageBox.calendarFull.body</source>
+            <translation>My calendar is full: it holds %1 events at most.</translation>
+        </message>
+        <message>
+            <source>messageBox.deleteEvent.title</source>
+            <translation>Delete the event?</translation>
+        </message>
+        <message>
+            <source>messageBox.deleteEvent.body</source>
+            <translation>%1 is deleted from this device for good.</translation>
         </message>
     </context>
 </TS>

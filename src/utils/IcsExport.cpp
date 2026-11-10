@@ -92,6 +92,7 @@ QByteArray write(const Event& e) {
         case ev::Repeat::Weekly:   rule = QStringLiteral("FREQ=WEEKLY"); break;
         case ev::Repeat::Biweekly: rule = QStringLiteral("FREQ=WEEKLY;INTERVAL=2"); break;
         case ev::Repeat::Monthly:  rule = QStringLiteral("FREQ=MONTHLY"); break;
+        case ev::Repeat::Yearly:   rule = QStringLiteral("FREQ=YEARLY"); break;
         case ev::Repeat::None:     break;
     }
     if (!rule.isEmpty()) {

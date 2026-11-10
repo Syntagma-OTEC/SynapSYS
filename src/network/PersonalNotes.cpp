@@ -120,6 +120,7 @@ bool PersonalNotes::unlock(const QString& accountId, const QByteArray& masterKey
 
 void PersonalNotes::lock() {
     if (key_.isEmpty()) return;
+    emit aboutToLock();
     flush();
     sodium_memzero(key_.data(), key_.size());
     key_.clear();
@@ -395,6 +396,8 @@ void PersonalNotes::deleteAll() {
     }
     QFile::remove(indexPath());
     QFile::remove(keysPath());
+    // My calendar is sealed under the same key: it goes with it (PersonalCalendar::path()).
+    QFile::remove(LocalVault::dataDir() + QStringLiteral("/calendar.json"));
     QDir(utils::noteFilesDir()).removeRecursively();
     if (utils::CredentialStore::available()) utils::CredentialStore::remove(kKeyringKey);
 
@@ -404,6 +407,20 @@ void PersonalNotes::deleteAll() {
     lockedElsewhere_ = false;
     emit openChanged();
     emit notebooksChanged();
+}
+
+QJsonObject PersonalNotes::seal(const QByteArray& plain) const {
+    if (!isOpen()) return {};
+    return LocalVault::seal(key_, plain);
+}
+
+QByteArray PersonalNotes::open(const QJsonObject& sealed) const {
+    if (!isOpen() || sealed.isEmpty()) return {};
+    try {
+        return LocalVault::open(key_, sealed);
+    } catch (const std::exception&) {
+        return {};
+    }
 }
 
 int PersonalNotes::totalNotes() const {

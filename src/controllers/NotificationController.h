@@ -76,6 +76,9 @@ namespace synapsys::controller {
         /** @brief An event this device was asked to remind of is about to start. */
         void onEventStarting(const QString& channelId, const QString& title, const QString& when);
 
+        /** @brief An event of My calendar is about to start, or started while the app was closed. */
+        void onMyEventStarting(const QString& title, const QString& when);
+
         /** @brief Somebody asks when this account is free, in a scheduling channel's poll it has not answered. */
         void onPollReminder(const QString& channelId, const QString& title, const QString& askedBy);
 
@@ -85,6 +88,9 @@ namespace synapsys::controller {
     signals:
         /** @brief A saved message's reminder was clicked: the inbox's Saved page. */
         void openSavedRequested();
+
+        /** @brief A notification of My calendar was clicked. */
+        void openMyCalendarRequested();
 
         /** @brief A channel message pinged the account (a mention, a reply, a role, everyone) while not in view. */
         void pinged();

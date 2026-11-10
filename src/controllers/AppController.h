@@ -76,6 +76,7 @@ QT_END_NAMESPACE
 namespace synapsys::controller {
 
 class NotesController;
+class MyCalendarController;
 
 /**
  * @class AppController
@@ -253,6 +254,7 @@ private:
 
     /** @brief The notebooks kept on this device: the Personal tab and a notebook in the message list. */
     NotesController* notesController_ = nullptr;
+    MyCalendarController* myCalendarController_ = nullptr;
 
     /** @brief Drives login, registration and recovery. */
     AuthController*       authController_       = nullptr;

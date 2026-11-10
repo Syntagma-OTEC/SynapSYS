@@ -410,6 +410,13 @@ void ChannelBar::setConversation(const QString& peerName) {
     update();
 }
 
+void ChannelBar::setMyCalendar(const QString& name) {
+    setConversation(name);
+    shows_ = Shows::MyCalendar;
+    refreshMore();
+    update();
+}
+
 void ChannelBar::setNotebook(const QString& name, const QString& note) {
     setConversation(name);
     shows_ = Shows::Notebook;
@@ -482,7 +489,7 @@ void ChannelBar::setTabs(const QStringList& names, int current, const QStringLis
 void ChannelBar::setNavigator(const QString& span) {
     spanText_ = span;
     span_->setText(span);
-    navigator_->setVisible(!span.isEmpty() && shows_ == Shows::Channel);
+    navigator_->setVisible(!span.isEmpty() && (shows_ == Shows::Channel || shows_ == Shows::MyCalendar));
     applyCompact();
     refit();
 }
@@ -616,6 +623,8 @@ void ChannelBar::paintEvent(QPaintEvent* event) {
         p.drawPixmap(glyph, ChannelItemDelegate::typeGlyph(type_, kGlyph, muted, devicePixelRatioF()));
     } else if (shows_ == Shows::Notebook) {
         p.drawPixmap(glyph, synapsys::ui::iconPixmap(u"notebook", kGlyph, muted, devicePixelRatioF()));
+    } else if (shows_ == Shows::MyCalendar) {
+        p.drawPixmap(glyph, synapsys::ui::iconPixmap(u"calendar", kGlyph, muted, devicePixelRatioF()));
     } else {
         // A conversation is with someone: '@' and their name.
         QFont at = font();

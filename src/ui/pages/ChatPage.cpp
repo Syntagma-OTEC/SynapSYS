@@ -104,6 +104,8 @@ void ChatPage::buildMiddle() {
     listView_ = new ListView(this);
     mediaView_ = new MediaView(sounds_, this);
     calendarView_ = new CalendarView(this);
+    myCalendarView_ = new CalendarView(this);
+    myCalendarView_->setObjectName(QStringLiteral("myCalendarView"));
     schedulingView_ = new SchedulingView(this);
 
     // As small as the kind open asks for: a docs editor nobody has open keeps no window wide.
@@ -118,6 +120,7 @@ void ChatPage::buildMiddle() {
     middlePages_->addWidget(listView_);
     middlePages_->addWidget(mediaView_);
     middlePages_->addWidget(calendarView_);
+    middlePages_->addWidget(myCalendarView_);
     middlePages_->addWidget(schedulingView_);
 
     // A notice worth acting on sits under the bar, over whatever the channel shows.
@@ -185,6 +188,12 @@ void ChatPage::refreshComposer() {
     ui_->inputMessage->setVisible(composerWanted_ && !noticeWanted_ && !formWanted_);
     commandForm_->setVisible(composerWanted_ && !noticeWanted_ && formWanted_);
     composerNotice_->setVisible(composerWanted_ && noticeWanted_);
+}
+
+void ChatPage::showMyCalendar() {
+    if (columns_ && columns_->isOpen(synapsys::ui::ChatColumns::Side::Left)) columns_->close();
+    setChatBeside(false);
+    middlePages_->setCurrentWidget(myCalendarView_);
 }
 
 void ChatPage::showChannelView(synapsys::model::ChannelType type) {

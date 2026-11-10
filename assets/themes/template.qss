@@ -1586,7 +1586,8 @@ QWidget#notebookPanel {
 }
 
 /* The Personal tab: its list lies on the panel, as the channel list does on its own. */
-QFrame#personalList QTreeView#personalNotebooks {
+QFrame#personalList QTreeView#personalNotebooks,
+QFrame#personalList QTreeView#personalCalendar {
     background-color: transparent;
     border: none;
     padding: 0;
@@ -3302,6 +3303,47 @@ QWidget#eventPeople {
 QLabel#calendarMessage {
     color: @text-faint@;
     background: transparent;
+}
+
+/* My calendar's panel: its event's title, Edit, and what comes next. */
+QLabel#personalEventTitle {
+    background: transparent;
+    color: @text-bright@;
+    font-size: @type-heading-size@;
+    font-weight: @type-heading-weight@;
+}
+
+QPushButton#personalNextRow {
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    min-height: 28px;
+    padding: 0;
+    text-align: left;
+}
+
+QPushButton#personalNextRow:hover {
+    background: @hover-surface@;
+}
+
+QLabel#personalNextWhen,
+QLabel#personalNextToday,
+QLabel#personalNextTitle {
+    background: transparent;
+    font-size: @type-body-size@;
+    font-weight: @type-body-weight@;
+}
+
+QLabel#personalNextWhen {
+    color: @text-muted@;
+}
+
+QLabel#personalNextToday {
+    color: @link@;
+}
+
+QLabel#personalNextTitle {
+    color: @text-primary@;
 }
 
 /* An event open beside it: when, what, and the three answers. */

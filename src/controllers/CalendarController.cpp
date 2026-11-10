@@ -718,6 +718,7 @@ void CalendarController::refreshPanel() {
         case events::Repeat::Weekly:   byline << text("label.calendarRepeatsWeekly"); break;
         case events::Repeat::Biweekly: byline << text("label.calendarRepeatsBiweekly"); break;
         case events::Repeat::Monthly:  byline << text("label.calendarRepeatsMonthly"); break;
+        case events::Repeat::Yearly:   byline << text("label.calendarRepeatsYearly"); break;
         case events::Repeat::None:     break;
     }
     d.byline = byline.join(QStringLiteral(" · "));
@@ -1324,6 +1325,7 @@ void CalendarController::showImport() {
             case events::Repeat::Weekly:   row.when += QStringLiteral(" · ") + text("label.calendarRepeatsWeekly"); break;
             case events::Repeat::Biweekly: row.when += QStringLiteral(" · ") + text("label.calendarRepeatsBiweekly"); break;
             case events::Repeat::Monthly:  row.when += QStringLiteral(" · ") + text("label.calendarRepeatsMonthly"); break;
+            case events::Repeat::Yearly:   row.when += QStringLiteral(" · ") + text("label.calendarRepeatsYearly"); break;
             case events::Repeat::None:     break;
         }
         if (e.repeat != events::Repeat::None && e.until.isValid())

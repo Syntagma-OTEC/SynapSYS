@@ -279,6 +279,7 @@ namespace {
                 case ev::Repeat::Weekly:   last = first.addDays(n * 7); break;
                 case ev::Repeat::Biweekly: last = first.addDays(n * 14); break;
                 case ev::Repeat::Monthly:  last = first.addMonths(static_cast<int>(std::min<qint64>(n, 12000))); break;
+                case ev::Repeat::Yearly:   last = first.addYears(static_cast<int>(std::min<qint64>(n, 1000))); break;
                 case ev::Repeat::None:     break;
             }
         }

@@ -11,6 +11,7 @@
 #include "src/ui/ChosenRow.h"
 #include "src/ui/Icons.h"
 
+#include <QDateTime>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QLabel>
@@ -41,6 +42,12 @@ namespace {
         }
 
         void paint(QPainter* p, const QStyleOptionViewItem& option, const QModelIndex& index) const override {
+            paintRow(p, option, index, u"notebook");
+        }
+
+    protected:
+        /** @brief A row: chosen as the channel list marks its channel, its glyph and name, its count at the end if it has one. */
+        void paintRow(QPainter* p, const QStyleOptionViewItem& option, const QModelIndex& index, QStringView glyphName) const {
             const auto& theme = synapsys::theme::ThemeColors::instance();
             const bool chosen = option.state & QStyle::State_Selected;
             const bool pointed = option.state & QStyle::State_MouseOver;
@@ -58,11 +65,12 @@ namespace {
             const QColor ink = theme.color(chosen ? QStringLiteral("text-bright") : pointed ? QStringLiteral("text-primary")
                                                                                            : QStringLiteral("text-muted"));
             const QRect glyph(r.left() + kInset, r.center().y() - kGlyph / 2 + 1, kGlyph, kGlyph);
-            p->drawPixmap(glyph, synapsys::ui::iconPixmap(u"notebook", kGlyph, ink, p->device()->devicePixelRatioF()));
+            p->drawPixmap(glyph, synapsys::ui::iconPixmap(glyphName, kGlyph, ink, p->device()->devicePixelRatioF()));
 
             // The count first, so the name gives way to it.
             QFont meta = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, option.font);
-            const QString count = QString::number(index.data(PersonalList::CountRole).toInt());
+            const QVariant counted = index.data(PersonalList::CountRole);
+            const QString count = counted.isValid() ? QString::number(counted.toInt()) : QString();
             const int countWidth = QFontMetrics(meta).horizontalAdvance(count);
             p->setFont(meta);
             p->setPen(theme.color(QStringLiteral("text-faint")));
@@ -74,6 +82,63 @@ namespace {
             const QRect name(glyph.right() + 8, r.top(), std::max(0, countRect.left() - 8 - glyph.right() - 8), r.height());
             p->drawText(name, Qt::AlignVCenter | Qt::AlignLeft,
                         option.fontMetrics.elidedText(index.data(Qt::DisplayRole).toString(), Qt::ElideRight, name.width()));
+            p->restore();
+        }
+    };
+
+    /** @brief The calendar's rows, a little shorter than a notebook's: "My calendar", then the next few. */
+    constexpr int kUpcomingHeight = 26;
+
+    /**
+     * @class CalendarDelegate
+     * @brief Paints My calendar's row as a notebook's, and each next event under it: its dot, when, and title.
+     */
+    class CalendarDelegate : public NotebookDelegate {
+    public:
+        using NotebookDelegate::NotebookDelegate;
+
+        QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const override {
+            if (index.row() == 0) return NotebookDelegate::sizeHint(option, index);
+            return QSize(option.rect.width(), std::max(kUpcomingHeight, option.fontMetrics.height() + 6));
+        }
+
+        void paint(QPainter* p, const QStyleOptionViewItem& option, const QModelIndex& index) const override {
+            if (index.row() == 0) {
+                // My calendar: the calendar glyph in place of the notebook's, no count.
+                QStyleOptionViewItem row = option;
+                paintRow(p, row, index, u"calendar");
+                return;
+            }
+
+            const auto& theme = synapsys::theme::ThemeColors::instance();
+            const bool pointed = option.state & QStyle::State_MouseOver;
+            const QRect r = option.rect.adjusted(2, 0, -2, 0);
+            p->save();
+            p->setRenderHint(QPainter::Antialiasing, true);
+            if (pointed) {
+                p->setPen(Qt::NoPen);
+                p->setBrush(theme.color(QStringLiteral("hover-surface")));
+                p->drawRoundedRect(QRectF(r), 6, 6);
+            }
+
+            // Its dot, under the glyph above; when, then what.
+            const QRect dot(r.left() + kInset + (kGlyph - 8) / 2, r.center().y() - 3, 8, 8);
+            p->setPen(Qt::NoPen);
+            p->setBrush(index.data(PersonalList::ColourRole).value<QColor>());
+            p->drawEllipse(dot);
+
+            const QFont meta = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, option.font);
+            const QFontMetrics fm(meta);
+            p->setFont(meta);
+            const int whenLeft = r.left() + kInset + kGlyph + 8;
+            const int whenWidth = std::min(56, std::max(0, r.width() / 3));
+            p->setPen(theme.color(index.data(PersonalList::TodayRole).toBool() ? QStringLiteral("accent") : QStringLiteral("text-faint")));
+            p->drawText(QRect(whenLeft, r.top(), whenWidth, r.height()), Qt::AlignVCenter | Qt::AlignLeft,
+                        fm.elidedText(index.data(PersonalList::WhenRole).toString(), Qt::ElideRight, whenWidth));
+
+            const QRect what(whenLeft + whenWidth + 6, r.top(), std::max(0, r.right() - kInset - whenLeft - whenWidth - 6), r.height());
+            p->setPen(theme.color(pointed ? QStringLiteral("text-primary") : QStringLiteral("text-muted")));
+            p->drawText(what, Qt::AlignVCenter | Qt::AlignLeft, fm.elidedText(index.data(Qt::DisplayRole).toString(), Qt::ElideRight, what.width()));
             p->restore();
         }
     };
@@ -118,6 +183,9 @@ PersonalList::PersonalList(QWidget* parent) : QFrame(parent) {
     view_->setContextMenuPolicy(Qt::CustomContextMenu);
     view_->setProperty("chosenMark", true);
     view_->setItemDelegate(new NotebookDelegate(view_));
+    // It scrolls: on a short window it gives way to the calendar under it, down to a row.
+    view_->setMinimumHeight(kRowHeight);
+    view_->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Ignored);
     v->addWidget(view_, 1);
 
     empty_ = new QLabel(this);
@@ -126,6 +194,29 @@ PersonalList::PersonalList(QWidget* parent) : QFrame(parent) {
     empty_->setContentsMargins(4, 0, 4, 0);
     v->addWidget(empty_);
     v->addStretch(0);
+
+    // CALENDAR: My calendar, and the next few events under it.
+    calendarHeading_ = new QLabel(this);
+    calendarHeading_->setObjectName(QStringLiteral("personalHeading"));
+    calendarHeading_->setContentsMargins(4, 10, 0, 2);
+    v->addWidget(calendarHeading_);
+
+    calendarModel_ = new QStandardItemModel(this);
+    calendarModel_->appendRow(new QStandardItem);
+    calendarView_ = new QTreeView(this);
+    calendarView_->setObjectName(QStringLiteral("personalCalendar"));
+    calendarView_->setModel(calendarModel_);
+    calendarView_->setHeaderHidden(true);
+    calendarView_->setRootIsDecorated(false);
+    calendarView_->setIndentation(0);
+    calendarView_->setMouseTracking(true);
+    calendarView_->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    calendarView_->setSelectionMode(QAbstractItemView::SingleSelection);
+    calendarView_->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    calendarView_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    calendarView_->setProperty("chosenMark", true);
+    calendarView_->setItemDelegate(new CalendarDelegate(calendarView_));
+    v->addWidget(calendarView_);
 
     // What every note on this tab is: here only.
     auto* foot = new QWidget(this);
@@ -153,11 +244,16 @@ PersonalList::PersonalList(QWidget* parent) : QFrame(parent) {
         if (!index.isValid()) return;
         emit notebookMenuRequested(index.data(IdRole).toString(), view_->viewport()->mapToGlobal(pos));
     });
+    connect(calendarView_, &QTreeView::clicked, this, [this](const QModelIndex& index) {
+        if (index.row() == 0) emit myCalendarActivated();
+        else emit upcomingActivated(index.data(IdRole).toString(), index.data(OccurrenceRole).toLongLong());
+    });
     connect(model_, &QStandardItemModel::rowsInserted, this, &PersonalList::refreshEmpty);
     connect(model_, &QStandardItemModel::rowsRemoved, this, &PersonalList::refreshEmpty);
     connect(model_, &QStandardItemModel::modelReset, this, &PersonalList::refreshEmpty);
 
     retranslate();
+    setUpcoming({});
 }
 
 void PersonalList::setCurrent(const QString& notebookId) {
@@ -176,11 +272,48 @@ void PersonalList::setCurrent(const QString& notebookId) {
 void PersonalList::setState(bool locked) {
     locked_ = locked;
     add_->setEnabled(!locked);
+    // My calendar is sealed with the notes: shut with them.
+    calendarHeading_->setVisible(!locked);
+    calendarView_->setVisible(!locked);
     refreshEmpty();
+}
+
+void PersonalList::setCalendarChosen(bool chosen) {
+    const QSignalBlocker hold(calendarView_->selectionModel());
+    if (chosen) calendarView_->setCurrentIndex(calendarModel_->index(0, 0));
+    else {
+        calendarView_->clearSelection();
+        calendarView_->selectionModel()->clearCurrentIndex();
+    }
+    calendarView_->viewport()->update();
+}
+
+void PersonalList::setUpcoming(const QVector<Upcoming>& upcoming) {
+    while (calendarModel_->rowCount() > 1) calendarModel_->removeRow(calendarModel_->rowCount() - 1);
+    for (qsizetype i = 0; i < std::min<qsizetype>(3, upcoming.size()); ++i) {
+        const Upcoming& u = upcoming.at(i);
+        auto* item = new QStandardItem(u.title);
+        item->setData(u.eventId, IdRole);
+        item->setData(u.occurrence, OccurrenceRole);
+        item->setData(u.when, WhenRole);
+        item->setData(u.colour, ColourRole);
+        item->setData(u.today, TodayRole);
+        item->setSelectable(false);
+        item->setToolTip(QString());
+        calendarModel_->appendRow(item);
+    }
+
+    // As tall as its rows: it never scrolls.
+    int height = 2;
+    for (int r = 0; r < calendarModel_->rowCount(); ++r) height += calendarView_->sizeHintForRow(r);
+    calendarView_->setFixedHeight(height);
 }
 
 void PersonalList::retranslate() {
     heading_->setText(tr("label.notebooksHeading"));
+    calendarHeading_->setText(tr("label.calendarHeading"));
+    calendarModel_->item(0)->setText(tr("label.myCalendar"));
+    calendarModel_->item(0)->setToolTip(QString());
     add_->setToolTip(tr("button.newNotebook"));
     add_->setAccessibleName(tr("button.newNotebook"));
     note_->setText(tr("label.personalOnDevice"));

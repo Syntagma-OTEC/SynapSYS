@@ -19,6 +19,7 @@
 
 class QCheckBox;
 class QComboBox;
+class QFormLayout;
 class QDateEdit;
 class QLabel;
 class QLineEdit;
@@ -38,6 +39,8 @@ public:
         QVector<QPair<quint64, QString>> places;
         QSet<quint64> voice;                                        ///< Which of them are voice channels, with rooms.
         QHash<quint64, QVector<QPair<quint64, QString>>> rooms;     ///< Their permanent rooms, as known now.
+        bool personal = false;      ///< For My calendar: a reminder and Yearly; no channel, rooms or questions.
+        QString fromNote;           ///< My calendar: the notebook a note it was made from is in; empty for none.
     };
 
     /** @brief An event as written, its times in this device's time. */
@@ -55,6 +58,7 @@ public:
         int colour = 1;
         synapsys::model::cards::FormText questions;
         synapsys::model::cards::FormSpec spec;
+        int reminder = -1;                 ///< My calendar: minutes before it starts; -1 for none.
     };
 
     EventDialog(const Choices& choices, const Values& start, bool editing, QWidget* parent = nullptr);
@@ -82,6 +86,8 @@ private:
     QTimeEdit*      endTime_ = nullptr;
     QCheckBox*      allDay_ = nullptr;
     QComboBox*      repeat_ = nullptr;
+    QComboBox*      reminder_ = nullptr;    ///< My calendar's alone.
+    bool            personal_ = false;
     QCheckBox*      hasUntil_ = nullptr;
     QDateEdit*      until_ = nullptr;
     QComboBox*      colour_ = nullptr;

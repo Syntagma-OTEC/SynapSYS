@@ -187,6 +187,12 @@ public:
     /** @brief Shows a personal notebook, or none; not a channel nor a conversation then. */
     void setCurrentNotebookId(const QString& notebookId);
 
+    /** @return Whether My calendar is on screen. A channel, a conversation or a notebook opened closes it. */
+    bool myCalendarOpen() const { return myCalendarOpen_; }
+
+    /** @brief Shows My calendar, or closes it; no notebook then. */
+    void setMyCalendarOpen(bool open);
+
     /**
      * @brief Switches the DM peer.
      * @param peerUserId The peer to open, empty to leave the conversation.
@@ -592,6 +598,9 @@ signals:
     /** @brief A different personal notebook is on screen; empty for none. */
     void currentNotebookChanged(const QString& notebookId);
 
+    /** @brief My calendar was opened or closed. */
+    void myCalendarOpenChanged(bool open);
+
     /** @brief DM identity was installed or dropped. */
     void dmIdentityChanged();
 
@@ -635,6 +644,7 @@ private:
     /** @brief The DM peer on screen, empty for none. */
     QString currentDmPeerId_;
     QString currentNotebookId_;
+    bool myCalendarOpen_ = false;
 
     /** @brief Account id keying the on-disk DM stores. */
     QString    dmAccountId_;

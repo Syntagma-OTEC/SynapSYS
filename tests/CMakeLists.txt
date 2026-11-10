@@ -303,6 +303,8 @@ synapsys_add_test(tst_dmhistorystore   ${CMAKE_SOURCE_DIR}/src/network/DmHistory
 synapsys_add_test(tst_personalnotes    ${CMAKE_SOURCE_DIR}/src/network/PersonalNotes.cpp
         ${CMAKE_SOURCE_DIR}/src/network/PersonalNotes.h
         ${CMAKE_SOURCE_DIR}/src/utils/NotebookMarkdown.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/PersonalCalendar.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/PersonalCalendar.h
         ${CMAKE_SOURCE_DIR}/src/utils/NoteFiles.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/MessageMarkup.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/AttachmentCrypto.cpp

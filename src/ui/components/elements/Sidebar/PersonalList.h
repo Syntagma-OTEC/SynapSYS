@@ -6,8 +6,10 @@
 
 #pragma once
 
+#include <QColor>
 #include <QFrame>
 #include <QPoint>
+#include <QVector>
 
 class QLabel;
 class QStandardItemModel;
@@ -26,7 +28,17 @@ class PersonalList : public QFrame {
 
 public:
     /** @brief The data a row carries besides its name. */
-    enum Role { IdRole = Qt::UserRole + 1, CountRole };
+    enum Role { IdRole = Qt::UserRole + 1, CountRole, WhenRole, ColourRole, OccurrenceRole, TodayRole };
+
+    /** @brief One of the next events of My calendar, under it. */
+    struct Upcoming {
+        QString eventId;
+        qint64  occurrence = 0;
+        QString when;        ///< "Today", "Thu", "14 Nov".
+        QString title;       ///< "18:00 Dentist".
+        QColor  colour;
+        bool    today = false;
+    };
 
     explicit PersonalList(QWidget* parent = nullptr);
 
@@ -42,6 +54,12 @@ public:
      */
     void setState(bool locked);
 
+    /** @brief Marks My calendar as on screen, or not. */
+    void setCalendarChosen(bool chosen);
+
+    /** @brief The next few events of My calendar, under it; at most three are shown. */
+    void setUpcoming(const QVector<Upcoming>& upcoming);
+
     /** @brief Re-reads its words after a language switch. */
     void retranslate();
 
@@ -54,6 +72,12 @@ signals:
     /** @brief A notebook was right-clicked: its menu, opened at @p at on screen. */
     void notebookMenuRequested(const QString& notebookId, const QPoint& at);
 
+    /** @brief My calendar was clicked. */
+    void myCalendarActivated();
+
+    /** @brief One of the events under it was clicked. */
+    void upcomingActivated(const QString& eventId, qint64 occurrence);
+
 private:
     void refreshEmpty();
 
@@ -63,5 +87,8 @@ private:
     QStandardItemModel* model_ = nullptr;
     QLabel* empty_ = nullptr;
     QLabel* note_ = nullptr;
+    QLabel* calendarHeading_ = nullptr;
+    QTreeView* calendarView_ = nullptr;
+    QStandardItemModel* calendarModel_ = nullptr;
     bool locked_ = false;
 };

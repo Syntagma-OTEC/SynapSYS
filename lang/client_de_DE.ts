@@ -10764,6 +10764,50 @@ Was entschieden wird, und warum jetzt.
             <source>label.eventLobby</source>
             <translation>Lobby</translation>
         </message>
+        <message>
+            <source>label.personalEventWhose</source>
+            <translation>In meinem Kalender. Nur du siehst ihn.</translation>
+        </message>
+        <message>
+            <source>label.repeatYearly</source>
+            <translation>Jährlich</translation>
+        </message>
+        <message>
+            <source>label.eventReminder</source>
+            <translation>Erinnerung</translation>
+        </message>
+        <message>
+            <source>label.reminderNone</source>
+            <translation>Keine</translation>
+        </message>
+        <message>
+            <source>label.reminderAtStart</source>
+            <translation>Zu Beginn</translation>
+        </message>
+        <message>
+            <source>label.reminder15</source>
+            <translation>15 Minuten vorher</translation>
+        </message>
+        <message>
+            <source>label.reminder60</source>
+            <translation>1 Stunde vorher</translation>
+        </message>
+        <message>
+            <source>label.reminderDay</source>
+            <translation>1 Tag vorher</translation>
+        </message>
+        <message>
+            <source>label.personalEventKept</source>
+            <translation>Auf diesem Gerät gespeichert.</translation>
+        </message>
+        <message>
+            <source>label.personalEventFromNote</source>
+            <translation>Aus einer Notiz in %1.</translation>
+        </message>
+        <message>
+            <source>button.personalEventSave</source>
+            <translation>Termin speichern</translation>
+        </message>
     </context>
     <context>
         <name>CalendarController</name>
@@ -11014,6 +11058,10 @@ Was entschieden wird, und warum jetzt.
         <message>
             <source>label.calendarStartsIn</source>
             <translation>beginnt in %1 Minuten</translation>
+        </message>
+        <message>
+            <source>label.calendarRepeatsYearly</source>
+            <translation>wiederholt sich jährlich</translation>
         </message>
     </context>
     <context>
@@ -21364,6 +21412,14 @@ Erreicht unter %2</translation>
             <source>action.deleteNotebook</source>
             <translation>Notizbuch löschen …</translation>
         </message>
+        <message>
+            <source>label.calendarHeading</source>
+            <translation>KALENDER</translation>
+        </message>
+        <message>
+            <source>label.myCalendar</source>
+            <translation>Mein Kalender</translation>
+        </message>
     </context>
     <context>
         <name>NotebookPanel</name>
@@ -21569,6 +21625,72 @@ Erreicht unter %2</translation>
         <message>
             <source>messageBox.importFilesFailed.body</source>
             <translation>%1 Bilder und Dateien konnten nicht gelesen werden.</translation>
+        </message>
+    </context>
+    <context>
+        <name>PersonalEventPanel</name>
+        <message>
+            <source>label.myCalendar</source>
+            <translation>Mein Kalender</translation>
+        </message>
+        <message>
+            <source>label.reminderHeading</source>
+            <translation>ERINNERUNG</translation>
+        </message>
+        <message>
+            <source>label.noReminder</source>
+            <translation>Keine Erinnerung</translation>
+        </message>
+        <message>
+            <source>button.personalEventEdit</source>
+            <translation>Bearbeiten</translation>
+        </message>
+        <message>
+            <source>button.personalEventDelete</source>
+            <translation>Löschen</translation>
+        </message>
+        <message>
+            <source>label.nextHeading</source>
+            <translation>ALS NÄCHSTES</translation>
+        </message>
+        <message>
+            <source>label.nothingNext</source>
+            <translation>Nichts steht an.</translation>
+        </message>
+    </context>
+    <context>
+        <name>MyCalendarController</name>
+        <message>
+            <source>label.myCalendar</source>
+            <translation>Mein Kalender</translation>
+        </message>
+        <message>
+            <source>label.doesNotRepeat</source>
+            <translation>wiederholt sich nicht</translation>
+        </message>
+        <message>
+            <source>label.today</source>
+            <translation>Heute</translation>
+        </message>
+        <message>
+            <source>label.tomorrow</source>
+            <translation>Morgen</translation>
+        </message>
+        <message>
+            <source>messageBox.calendarRefused.title</source>
+            <translation>Nicht gespeichert</translation>
+        </message>
+        <message>
+            <source>messageBox.calendarFull.body</source>
+            <translation>Mein Kalender ist voll: Er fasst höchstens %1 Termine.</translation>
+        </message>
+        <message>
+            <source>messageBox.deleteEvent.title</source>
+            <translation>Termin löschen?</translation>
+        </message>
+        <message>
+            <source>messageBox.deleteEvent.body</source>
+            <translation>%1 wird endgültig von diesem Gerät gelöscht.</translation>
         </message>
     </context>
 </TS>

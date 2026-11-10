@@ -28,6 +28,7 @@
 #include "src/ui/pages/VoiceSection.h"
 #include "src/controllers/VoiceCues.h"
 #include "src/controllers/NotesController.h"
+#include "src/controllers/MyCalendarController.h"
 #include "src/utils/AnimatedPicture.h"
 #include "src/utils/PictureMovie.h"
 #include "src/utils/TextSanitize.h"
@@ -564,6 +565,10 @@ void AppController::connectSignals() {
     savedController_ = new SavedController(uiController->chatPage(), uiController, channelController_, threadController_,
                                            dmConversationController_, notificationController_, session_, prompts_, this);
     savedController_->connectSignals();
+
+    // My calendar, beside the notes in the Personal tab.
+    myCalendarController_ = new MyCalendarController(session_, messageController, uiController, notificationController_, ui, this);
+    myCalendarController_->connectSignals();
 
     // A message saved to a notebook keeps the server it was on, by its place in the server list and its name.
     notesController_->setSources(savedController_, [this]() -> NotesController::Server {

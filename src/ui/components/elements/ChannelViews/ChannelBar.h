@@ -48,6 +48,9 @@ public:
     /** @brief Shows a personal notebook: its name, and @p note (how many notes) after a line. */
     void setNotebook(const QString& name, const QString& note);
 
+    /** @brief Shows My calendar: its name beside the calendar glyph; its views and navigator are set as a calendar's. */
+    void setMyCalendar(const QString& name);
+
     /** @brief Shows nothing: no channel is open. */
     void clear();
 
@@ -156,7 +159,7 @@ protected:
     bool event(QEvent* event) override;
 
 private:
-    enum class Shows { Nothing, Channel, Conversation, Notebook };
+    enum class Shows { Nothing, Channel, Conversation, Notebook, MyCalendar };
 
     Shows shows_ = Shows::Nothing;
     synapsys::model::ChannelType type_ = synapsys::model::ChannelType::Text;

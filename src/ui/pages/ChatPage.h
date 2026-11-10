@@ -178,6 +178,12 @@ public:
     /** @return A calendar's month, week or agenda, in the middle while it is open. */
     CalendarView* calendarView() const { return calendarView_; }
 
+    /** @return My calendar's view: one of its own, so a calendar channel's is never shared with it. */
+    CalendarView* myCalendarView() const { return myCalendarView_; }
+
+    /** @brief Shows My calendar in the middle, as a calendar channel is shown. */
+    void showMyCalendar();
+
     /** @return A scheduling channel's poll, in the middle while it is open. */
     SchedulingView* schedulingView() const { return schedulingView_; }
 
@@ -374,6 +380,7 @@ private:
     ListView*       listView_      = nullptr;
     MediaView*      mediaView_     = nullptr;
     CalendarView*   calendarView_  = nullptr;
+    CalendarView*   myCalendarView_ = nullptr;   ///< My calendar's; see myCalendarView().
     SchedulingView* schedulingView_ = nullptr;
     ChannelBar*     channelBar_    = nullptr;
     NoticeBar*      noticeBar_     = nullptr;

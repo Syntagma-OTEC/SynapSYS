@@ -12,6 +12,7 @@
 
 #include "src/network/LocalVault.h"
 #include "src/network/PersonalNotes.h"
+#include "src/network/PersonalCalendar.h"
 #include "src/utils/CredentialStore.h"
 #include "src/utils/NotebookMarkdown.h"
 #include "src/utils/NoteFiles.h"
@@ -440,6 +441,109 @@ private slots:
         QCOMPARE(escaped.notes.size(), 1);
         QVERIFY(escaped.notes.at(0).files.isEmpty());
         QVERIFY(escaped.notes.at(0).text.contains(QStringLiteral("secret")));
+    }
+
+    void myCalendarKeepsItsEventsSealed() {
+        using synapsys::network::PersonalCalendar;
+        namespace ev = synapsys::model::events;
+        QFile::remove(PersonalCalendar::path());
+        auto& notes = PersonalNotes::instance();
+        notes.lock();
+        auto& calendar = PersonalCalendar::instance();
+        QVERIFY(!calendar.isOpen());
+        QCOMPARE(calendar.add({}), PersonalCalendar::Result::Locked);
+        QVERIFY(notes.unlock(kA, key('a')));
+        QVERIFY(calendar.isOpen());
+        QVERIFY(calendar.events().isEmpty());
+
+        // Cleaned: names one line and cut, a reminder only of the known ones, no end to a repeat that is none.
+        const qint64 start = QDateTime(QDate(2026, 11, 3), QTime(18, 0)).toMSecsSinceEpoch();
+        PersonalCalendar::Event e;
+        e.title = QStringLiteral("Dentist‮\n") + QString(300, QLatin1Char('d'));
+        e.place = QStringLiteral("Market\nStreet 12");
+        e.startMs = start;
+        e.endMs = start + 45 * 60 * 1000;
+        e.reminder = 61;
+        e.untilMs = start + 1000;
+        e.colour = 99;
+        QString id;
+        QCOMPARE(calendar.add(e, &id), PersonalCalendar::Result::Ok);
+        const PersonalCalendar::Event* kept = calendar.event(id);
+        QVERIFY(kept);
+        QCOMPARE(kept->title.size(), ev::kMaxTitleChars);
+        QVERIFY(!kept->title.contains(QChar(0x202e)));
+        QCOMPARE(kept->place, QStringLiteral("Market Street 12"));
+        QCOMPARE(kept->reminder, -1);
+        QCOMPARE(kept->untilMs, qint64(0));
+        QVERIFY(kept->colour < 8);
+        QVERIFY(ev::isZone(kept->zone));
+
+        // Refused: no title, an end before the start, longer than a fortnight.
+        PersonalCalendar::Event bad = e;
+        bad.title = QStringLiteral("  ");
+        QCOMPARE(calendar.add(bad), PersonalCalendar::Result::Invalid);
+        bad = e;
+        bad.endMs = start - 1;
+        QCOMPARE(calendar.add(bad), PersonalCalendar::Result::Invalid);
+        bad = e;
+        bad.endMs = start + ev::kMaxDurationMs + 1;
+        QCOMPARE(calendar.add(bad), PersonalCalendar::Result::Invalid);
+
+        PersonalCalendar::Event changed = *kept;
+        changed.title = QStringLiteral("Dentist");
+        changed.reminder = 60;
+        changed.repeat = ev::Repeat::Yearly;
+        QCOMPARE(calendar.update(changed), PersonalCalendar::Result::Ok);
+        calendar.setRemindedUntil(start);
+
+        // Sealed on disk, and back the same after a lock.
+        notes.lock();
+        QVERIFY(!calendar.isOpen());
+        QFile file(PersonalCalendar::path());
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QVERIFY(!file.readAll().contains("Dentist"));
+        file.close();
+        QVERIFY(notes.unlock(kA, key('a')));
+        QCOMPARE(calendar.events().size(), 1);
+        QCOMPARE(calendar.events().first().title, QStringLiteral("Dentist"));
+        QCOMPARE(calendar.events().first().repeat, ev::Repeat::Yearly);
+        QCOMPARE(calendar.remindedUntil(), start);
+
+        QCOMPARE(calendar.remove(id), PersonalCalendar::Result::Ok);
+        QCOMPARE(calendar.remove(id), PersonalCalendar::Result::NoSuchEvent);
+
+        // A file that does not read is put aside; the calendar starts empty beside it.
+        notes.lock();
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write("{\"version\": 1, \"sealed\": {\"cipher\": \"nonsense\"}}");
+        file.close();
+        QVERIFY(notes.unlock(kA, key('a')));
+        QVERIFY(calendar.events().isEmpty());
+        const QStringList aside = QDir(LocalVault::dataDir()).entryList({ QStringLiteral("calendar.json.broken-*") }, QDir::Files);
+        QCOMPARE(aside.size(), 1);
+        QFile::remove(LocalVault::dataDir() + QLatin1Char('/') + aside.first());
+    }
+
+    void yearlyComesOnItsDayOnly() {
+        namespace ev = synapsys::model::events;
+        ev::EventInfo leap;
+        leap.zone = QStringLiteral("UTC");
+        leap.startMs = QDateTime(QDate(2024, 2, 29), QTime(9, 0), QTimeZone::UTC).toMSecsSinceEpoch();
+        leap.endMs = leap.startMs + 3600 * 1000;
+        leap.repeat = ev::Repeat::Yearly;
+        const qint64 from = QDateTime(QDate(2025, 1, 1), QTime(0, 0), QTimeZone::UTC).toMSecsSinceEpoch();
+        const qint64 to = QDateTime(QDate(2033, 1, 1), QTime(0, 0), QTimeZone::UTC).toMSecsSinceEpoch();
+        const QVector<qint64> found = ev::occurrences(leap, from, to);
+        QCOMPARE(found.size(), 2);
+        QCOMPARE(QDateTime::fromMSecsSinceEpoch(found.at(0), QTimeZone::UTC).date(), QDate(2028, 2, 29));
+        QCOMPARE(QDateTime::fromMSecsSinceEpoch(found.at(1), QTimeZone::UTC).date(), QDate(2032, 2, 29));
+
+        ev::EventInfo birthday = leap;
+        birthday.startMs = QDateTime(QDate(2020, 11, 14), QTime(0, 0), QTimeZone::UTC).toMSecsSinceEpoch();
+        birthday.endMs = birthday.startMs + 24 * 3600 * 1000;
+        birthday.untilMs = QDateTime(QDate(2027, 12, 31), QTime(0, 0), QTimeZone::UTC).toMSecsSinceEpoch();
+        QCOMPARE(ev::occurrences(birthday, from, to).size(), 3);
+        QCOMPARE(ev::repeatFromKey(QStringLiteral("yearly")), std::optional<ev::Repeat>(ev::Repeat::Yearly));
     }
 };
 
