@@ -19564,6 +19564,14 @@ Erreicht unter %2</translation>
             <source>tooltip.voiceRoomOwnerSpeaks</source>
             <translation>Der Eigentümer ist auf einer Bühne immer Sprecher. Das lässt sich nicht ändern.</translation>
         </message>
+        <message>
+            <source>label.voiceRoomTemporary</source>
+            <translation>Vorübergehender Raum</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomTemporarySwitchNote</source>
+            <translation>Er verschwindet 5 Minuten, nachdem die letzte Person gegangen ist.</translation>
+        </message>
     </context>
     <context>
         <name>VoiceChannelEditor</name>

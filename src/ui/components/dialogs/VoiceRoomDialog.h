@@ -49,6 +49,8 @@ public:
         QVector<quint64> speakerRoles;  ///< Holders go straight on stage.
         int maxSpeakers = 6;            ///< 1 to 8.
         bool hands = true;              ///< Whether the audience may raise a hand.
+
+        bool temporary = false;  ///< A new room: made temporary, when the form offered it.
     };
 
     /**
@@ -57,9 +59,10 @@ public:
      * @param isNew Whether it is a new room (no Delete).
      * @param temporary Whether it is, or will be, a temporary room, to say so.
      * @param canDelete Whether Delete room is offered.
+     * @param offerTemporary Whether a new room may be made temporary with a switch (for those who manage the channel).
      */
     VoiceRoomDialog(synapsys::session::ClientSession* session, const QString& channelName, const Values& values,
-                    bool isNew, bool temporary, bool canDelete, QWidget* parent = nullptr);
+                    bool isNew, bool temporary, bool canDelete, bool offerTemporary = false, QWidget* parent = nullptr);
 
     Values values() const;
 
@@ -80,5 +83,6 @@ private:
     QButtonGroup* who_ = nullptr;
     RoleChips* roles_ = nullptr;
     ToggleSwitch* ptt_ = nullptr;
+    ToggleSwitch* temporary_ = nullptr;  ///< Only when the form offers it.
     QPushButton* save_ = nullptr;
 };

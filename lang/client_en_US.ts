@@ -19564,6 +19564,14 @@ Reached at %2</translation>
             <source>tooltip.voiceRoomOwnerSpeaks</source>
             <translation>The owner is always a speaker on a stage. This can&apos;t be changed.</translation>
         </message>
+        <message>
+            <source>label.voiceRoomTemporary</source>
+            <translation>Temporary room</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomTemporarySwitchNote</source>
+            <translation>It goes 5 minutes after the last person leaves.</translation>
+        </message>
     </context>
     <context>
         <name>VoiceChannelEditor</name>

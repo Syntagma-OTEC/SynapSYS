@@ -308,9 +308,18 @@ void VoiceViewController::editRoom(quint64 roomId) {
     VoiceRoomDialog::Values values;
     VoiceRoomInfo room;
     bool temporary = false;
+    bool offerTemporary = false;
     if (roomId == 0) {
         values.limit = setup.defaultLimit;
-        temporary = !session_->canIn(channel, model::ManageChannels);
+        const bool manages = session_->canIn(channel, model::ManageChannels);
+        temporary = !manages;
+
+        // Managing the channel makes rooms permanent; a switch makes a temporary one, as the server allows it.
+        const quint64 me = quint64(session_->user().userId());
+        const bool ownTemporary = std::any_of(setup.rooms.cbegin(), setup.rooms.cend(),
+                                              [me](const VoiceRoomInfo& r) { return r.temporary && r.createdBy == me; });
+        offerTemporary = manages && setup.tempRooms && !ownTemporary
+            && session_->canIn(channel, model::CreateRooms) && session_->canIn(channel, model::Connect);
     } else {
         const VoiceRoomInfo* found = setup.room(roomId);
         if (!found || !mayEdit(channel, *found)) return;
@@ -327,7 +336,7 @@ void VoiceViewController::editRoom(quint64 roomId) {
     }
 
     // Over the window, as the other forms are; it shows its own heading (board VCVoiceRoom).
-    auto* dialog = new VoiceRoomDialog(session_, channelName(channel), values, roomId == 0, temporary, true);
+    auto* dialog = new VoiceRoomDialog(session_, channelName(channel), values, roomId == 0, temporary, true, offerTemporary);
     connect(dialog, &QDialog::finished, this, [this, dialog, channel, roomId, room, temporary](int result) mutable {
         if (result == VoiceRoomDialog::kDeleted) {
             voice_->deleteRoom(channel, roomId);
@@ -344,7 +353,7 @@ void VoiceViewController::editRoom(quint64 roomId) {
         room.speakerRoles = picked.speakerRoles;
         room.maxSpeakers = picked.maxSpeakers;
         room.hands = picked.hands;
-        voice_->saveRoom(channel, room, temporary);
+        voice_->saveRoom(channel, room, temporary || picked.temporary);
     });
 
     synapsys::ui::OverlayOptions options;
