@@ -76,6 +76,12 @@ public:
      */
     void addWhileSignedIn();
 
+    /** @brief Asks, then removes a saved server, its trust and what was kept to sign in to it. @return Whether it went. */
+    bool removeServer(const QString& serverId);
+
+    /** @brief Asks, then forgets the identity trusted for a saved server: the next connection asks again. */
+    void clearTrust(const QString& serverId);
+
 public slots:
     /**
      * @brief Opens the server list's context menu.

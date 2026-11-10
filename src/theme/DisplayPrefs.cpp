@@ -13,6 +13,7 @@ namespace {
     const QString kTextScaleKey = QStringLiteral("display/textScale");
     const QString kDensityKey = QStringLiteral("display/density");
     const QString kReduceMotionKey = QStringLiteral("display/reduceMotion");
+    const QString kServerSwitcherKey = QStringLiteral("display/serverSwitcher");
 
     /** @brief The app scale this run started with, as main() set it. */
     int startedAppScale = 100;
@@ -60,6 +61,7 @@ DisplayPrefs::DisplayPrefs() {
     textScale_ = std::clamp(settings.value(kTextScaleKey, 100).toInt(), kMinTextScale, kMaxTextScale);
     density_ = settings.value(kDensityKey).toString() == QLatin1String("compact") ? Density::Compact : Density::Cozy;
     reduceMotion_ = settings.value(kReduceMotionKey, false).toBool();
+    serverSwitcher_ = settings.value(kServerSwitcherKey).toString() == QLatin1String("column") ? ServerSwitcher::Column : ServerSwitcher::Header;
 }
 
 void DisplayPrefs::setAppScale(int percent) {
@@ -90,6 +92,14 @@ void DisplayPrefs::setDensity(Density density) {
     density_ = density;
     QSettings().setValue(kDensityKey, density == Density::Compact ? QStringLiteral("compact") : QStringLiteral("cozy"));
     emit densityChanged(density);
+}
+
+void DisplayPrefs::setServerSwitcher(ServerSwitcher where) {
+    if (where == serverSwitcher_) return;
+
+    serverSwitcher_ = where;
+    QSettings().setValue(kServerSwitcherKey, where == ServerSwitcher::Column ? QStringLiteral("column") : QStringLiteral("header"));
+    emit serverSwitcherChanged(where);
 }
 
 void DisplayPrefs::setReduceMotion(bool on) {

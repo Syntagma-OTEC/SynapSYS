@@ -1,6 +1,7 @@
 #include "ServerListController.h"
 #include "src/ui/Menu.h"
 #include "src/utils/AvatarCache.h"
+#include "src/utils/TextSanitize.h"
 
 #include "src/network/SocketManager.h"
 #include "src/ui/components/dialogs/AddServerDialog.h"
@@ -205,33 +206,48 @@ void ServerListController::onServerContextMenuRequested(const QPoint& pos) {
 
     QAction* chosen = menu.exec(ui_->serverListView->viewport()->mapToGlobal(pos));
 
-    if (chosen == removeAction) {
-        const bool confirmed = prompts_->confirm(
-            QCoreApplication::translate("AppController", "messageBox.removeServer.title"),
-            QCoreApplication::translate("AppController", "messageBox.removeServer.body")
-                .arg(serverName)
-        );
-        if (confirmed) {
-            serverManager_.remove(serverId);
-            socketManager_->forgetServerIdentity(serverId);
-            emit serverRemoved(serverId);
-            populateServerList();
-        }
-    } else if (chosen == retrustAction) {
-        const bool confirmed = prompts_->confirm(
-            QCoreApplication::translate("AppController", "messageBox.retrustServer.title"),
-            QCoreApplication::translate("AppController", "messageBox.retrustServer.body")
-                .arg(serverName)
-        );
-        if (confirmed) {
-            socketManager_->forgetServerIdentity(serverId);
-            prompts_->info(
-                QCoreApplication::translate("AppController", "messageBox.trustCleared.title"),
-                QCoreApplication::translate("AppController", "messageBox.trustCleared.body")
-                    .arg(serverName)
-            );
-        }
-    }
+    Q_UNUSED(serverName);
+    if (chosen == removeAction) removeServer(serverId);
+    else if (chosen == retrustAction) clearTrust(serverId);
+}
+
+bool ServerListController::removeServer(const QString& serverId) {
+    model::SavedServer server;
+    if (!serverManager_.find(serverId, server)) return false;
+    const QString serverName = text::serverName(server.name.isEmpty() ? server.host : server.name);
+
+    const bool confirmed = prompts_->confirm(
+        QCoreApplication::translate("AppController", "messageBox.removeServer.title"),
+        QCoreApplication::translate("AppController", "messageBox.removeServer.body")
+            .arg(serverName)
+    );
+    if (!confirmed) return false;
+
+    serverManager_.remove(serverId);
+    socketManager_->forgetServerIdentity(serverId);
+    emit serverRemoved(serverId);
+    populateServerList();
+    return true;
+}
+
+void ServerListController::clearTrust(const QString& serverId) {
+    model::SavedServer server;
+    if (!serverManager_.find(serverId, server)) return;
+    const QString serverName = text::serverName(server.name.isEmpty() ? server.host : server.name);
+
+    const bool confirmed = prompts_->confirm(
+        QCoreApplication::translate("AppController", "messageBox.retrustServer.title"),
+        QCoreApplication::translate("AppController", "messageBox.retrustServer.body")
+            .arg(serverName)
+    );
+    if (!confirmed) return;
+
+    socketManager_->forgetServerIdentity(serverId);
+    prompts_->info(
+        QCoreApplication::translate("AppController", "messageBox.trustCleared.title"),
+        QCoreApplication::translate("AppController", "messageBox.trustCleared.body")
+            .arg(serverName)
+    );
 }
 
 void ServerListController::onServerSelectionChanged(const QModelIndex& current, const QModelIndex& previous) {

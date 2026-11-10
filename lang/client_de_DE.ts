@@ -269,6 +269,18 @@ Neue Identität: %3</translation>
             <source>action.disconnect</source>
             <translation>Trennen</translation>
         </message>
+        <message>
+            <source>action.manageServers</source>
+            <translation>Gespeicherte Server verwalten …</translation>
+        </message>
+        <message>
+            <source>action.removeServer</source>
+            <translation>Aus gespeicherten Servern entfernen</translation>
+        </message>
+        <message>
+            <source>label.serverKeys</source>
+            <translation>Strg+%1</translation>
+        </message>
     </context>
     <context>
         <name>DateTimeFormat</name>
@@ -1460,6 +1472,22 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         <message>
             <source>label.unicodeLicense</source>
             <translation>Unicode License v3</translation>
+        </message>
+        <message>
+            <source>label.serverSwitcher</source>
+            <translation>Serverwechsel</translation>
+        </message>
+        <message>
+            <source>label.serverSwitcherHint</source>
+            <translation>Wo du zwischen deinen gespeicherten Servern wechselst</translation>
+        </message>
+        <message>
+            <source>option.serverColumn</source>
+            <translation>Serverspalte</translation>
+        </message>
+        <message>
+            <source>option.headerMenu</source>
+            <translation>Menü im Serverkopf</translation>
         </message>
     </context>
     <context>
@@ -21902,6 +21930,52 @@ Erreicht unter %2</translation>
         <message>
             <source>button.signIn</source>
             <translation>Anmelden</translation>
+        </message>
+    </context>
+    <context>
+        <name>ServerColumn</name>
+        <message>
+            <source>tooltip.columnAsksPassword</source>
+            <translation>fragt nach dem Passwort</translation>
+        </message>
+        <message>
+            <source>tooltip.columnSignsIn</source>
+            <translation>meldet sich selbst an</translation>
+        </message>
+        <message>
+            <source>tooltip.addServer</source>
+            <translation>Server hinzufügen</translation>
+        </message>
+        <message>
+            <source>tooltip.personal</source>
+            <translation>Persönlich</translation>
+        </message>
+    </context>
+    <context>
+        <name>ManageServersDialog</name>
+        <message>
+            <source>label.manageServersTitle</source>
+            <translation>Gespeicherte Server</translation>
+        </message>
+        <message>
+            <source>label.manageServersIntro</source>
+            <translation>Zieh sie in die gewünschte Reihenfolge: Strg+1 ist der erste. Der Server, auf dem du bist, bleibt, bis du dich trennst.</translation>
+        </message>
+        <message>
+            <source>label.signedInHere</source>
+            <translation>Angemeldet</translation>
+        </message>
+        <message>
+            <source>button.removeServer</source>
+            <translation>Entfernen</translation>
+        </message>
+        <message>
+            <source>button.clearTrust</source>
+            <translation>Vertrauen zurücksetzen</translation>
+        </message>
+        <message>
+            <source>button.done</source>
+            <translation>Fertig</translation>
         </message>
     </context>
 </TS>

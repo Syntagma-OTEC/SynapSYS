@@ -45,6 +45,7 @@ class ServerHeader;
 class ChannelTreeView;
 class SidebarSwitch;
 class SwitchingPanel;
+class ServerColumn;
 class SwitchingRows;
 class PersonalList;
 class ThreadPanel;
@@ -197,6 +198,17 @@ public:
 
     /** @return The switch's words in the middle, for its way back. */
     SwitchingPanel* switchingPanel() const { return switchingPanel_; }
+
+    /** @return The saved servers' column at the window's left edge, shown when the switcher is set to it. */
+    ServerColumn* serverColumn() const { return serverColumn_; }
+
+    /**
+     * @brief The switcher as a column of its own, or as the server header's menu.
+     *
+     * With the column, Personal is at its foot instead of among the sidebar's tabs,
+     * and the header keeps Disconnect where the menu's button would be.
+     */
+    void setServerColumnShown(bool shown);
 
     /** @return A scheduling channel's poll, in the middle while it is open. */
     SchedulingView* schedulingView() const { return schedulingView_; }
@@ -402,6 +414,7 @@ private:
     QWidget*        messagesPage_  = nullptr;
     SwitchingPanel* switchingPanel_ = nullptr;
     SwitchingRows*  switchingRows_  = nullptr;
+    ServerColumn*   serverColumn_   = nullptr;
     synapsys::ui::ComposerNotice* composerNotice_ = nullptr;
     bool            composerWanted_ = true;   ///< False in an announcements channel, which has no composer.
     bool            noticeWanted_ = false;    ///< A time-out or lock closes the composer; see setComposerNotice().

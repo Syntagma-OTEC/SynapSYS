@@ -30,7 +30,10 @@
 #include "src/controllers/NotesController.h"
 #include "src/controllers/MyCalendarController.h"
 #include "src/controllers/ServerSwitchController.h"
+#include "src/ui/components/elements/ServerSwitch/ServerColumn.h"
 #include "src/ui/components/elements/ServerSwitch/ServerMenu.h"
+#include "src/ui/components/dialogs/ManageServersDialog.h"
+#include "src/theme/DisplayPrefs.h"
 #include "src/ui/Icons.h"
 #include "src/ui/Menu.h"
 #include "src/utils/AnimatedPicture.h"
@@ -678,6 +681,35 @@ void AppController::connectSignals() {
     serverSwitch_->setHooks(std::move(hooks));
     serverSwitch_->connectSignals();
     connect(uiController->chatPage()->serverHeader(), &ServerHeader::serversRequested, this, &AppController::openServerMenu);
+
+    // Or the column, as the user set it: the same switch, order and Add, Personal at its foot.
+    using synapsys::theme::DisplayPrefs;
+    ServerColumn* column = uiController->chatPage()->serverColumn();
+    auto placeSwitcher = [this](DisplayPrefs::ServerSwitcher where) {
+        uiController->chatPage()->setServerColumnShown(where == DisplayPrefs::ServerSwitcher::Column);
+    };
+    placeSwitcher(DisplayPrefs::instance().serverSwitcher());
+    connect(&DisplayPrefs::instance(), &DisplayPrefs::serverSwitcherChanged, this, placeSwitcher);
+    connect(column, &ServerColumn::serverPicked, serverSwitch_, &ServerSwitchController::switchTo);
+    connect(column, &ServerColumn::addRequested, serverListController_, &ServerListController::addWhileSignedIn);
+    connect(column, &ServerColumn::orderChanged, this, [this](const QStringList& ids) {
+        if (serverListController_->serverManager().setOrder(ids)) serverListController_->populateServerList();
+    });
+    connect(column, &ServerColumn::menuRequested, this, [this](const QString& id, const QPoint& at) {
+        synapsys::ui::Menu menu(mainWindow);
+        QAction* manage = menu.addAction(synapsys::ui::menuIcon(u"list"), text("action.manageServers"));
+        QAction* remove = nullptr;
+        if (id != serverSwitch_->currentServerId()) {
+            menu.addSeparator();
+            remove = synapsys::ui::Menu::markDanger(menu.addAction(text("action.removeServer")), u"del");
+        }
+        QAction* chosen = menu.exec(at);
+        if (chosen == manage) openManageServers();
+        else if (chosen && chosen == remove) serverListController_->removeServer(id);
+    });
+    connect(serverListController_, &ServerListController::serversChanged, this, &AppController::refreshServerColumn);
+    connect(serverSwitch_, &ServerSwitchController::switchingChanged, this, &AppController::refreshServerColumn);
+    connect(messageController, &MessageController::loginSuccessful, this, &AppController::refreshServerColumn, Qt::QueuedConnection);
     connect(voiceViewController_, &synapsys::controller::VoiceViewController::profileRequested, uiController, &UiController::showMemberCard);
     connect(voiceViewController_, &synapsys::controller::VoiceViewController::messageRequested, uiController, &UiController::requestStartDm);
     connect(voiceViewController_, &synapsys::controller::VoiceViewController::openChannelRequested, this, &AppController::openChannel);
@@ -946,7 +978,7 @@ void AppController::openServerMenu(const QPoint& at) {
         row.name = synapsys::text::serverName(server.name.isEmpty() ? server.host : server.name);
         row.address = network::ServerAddress{ server.host, server.port }.text();
         row.iconBase64 = server.iconBase64;
-        row.keys = i < 9 ? QStringLiteral("Ctrl+%1").arg(i + 1) : QString();
+        row.keys = i < 9 ? text("label.serverKeys").arg(i + 1) : QString();
         row.current = server.id == here;
         row.asksPassword = AuthController::savedSignIn(server.id).asksPassword;
         if (row.current && row.asksPassword) row.note = text("label.needsPasswordBack");
@@ -959,14 +991,64 @@ void AppController::openServerMenu(const QPoint& at) {
     synapsys::ui::addServerRows(menu, rows, [&picked](const QString& id) { picked = id; });
     menu.addSeparator();
     QAction* add = menu.addAction(synapsys::ui::menuIcon(u"plus"), text("action.addServer"));
+    QAction* manage = menu.addAction(synapsys::ui::menuIcon(u"list"), text("action.manageServers"));
     menu.addSeparator();
     QAction* leave = synapsys::ui::Menu::markDanger(menu.addAction(text("action.disconnect")), u"logout");
 
     // Acted on once the menu is gone: a switch may ask something first.
     QAction* chosen = menu.exec(at);
     if (chosen == add) serverListController_->addWhileSignedIn();
+    else if (chosen == manage) openManageServers();
     else if (chosen == leave) signOut();
     else if (!picked.isEmpty()) serverSwitch_->switchTo(picked);
+}
+
+void AppController::openManageServers() {
+    // The list as the dialog shows it, after whatever it just asked for.
+    auto entries = [this] {
+        QVector<ManageServersDialog::Entry> out;
+        const QString here = serverSwitch_->currentServerId();
+        for (const synapsys::model::SavedServer& server : serverSwitch_->servers()) {
+            ManageServersDialog::Entry e;
+            e.id = server.id;
+            e.name = synapsys::text::serverName(server.name.isEmpty() ? server.host : server.name);
+            e.address = network::ServerAddress{ server.host, server.port }.text();
+            e.iconBase64 = server.iconBase64;
+            e.current = server.id == here;
+            out.append(e);
+        }
+        return out;
+    };
+
+    ManageServersDialog::Actions actions;
+    actions.reorder = [this, entries](const QStringList& ids) {
+        if (serverListController_->serverManager().setOrder(ids)) serverListController_->populateServerList();
+        return entries();
+    };
+    actions.remove = [this, entries](const QString& id) {
+        if (id != serverSwitch_->currentServerId()) serverListController_->removeServer(id);
+        return entries();
+    };
+    actions.clearTrust = [this](const QString& id) { serverListController_->clearTrust(id); };
+
+    synapsys::ui::OverlayOptions options;
+    options.heading = false;
+    synapsys::ui::Overlay::open(new ManageServersDialog(entries(), std::move(actions)), mainWindow, options);
+}
+
+void AppController::refreshServerColumn() {
+    QVector<ServerColumn::Entry> badges;
+    const QString here = serverSwitch_->currentServerId();
+    for (const synapsys::model::SavedServer& server : serverSwitch_->servers()) {
+        ServerColumn::Entry e;
+        e.id = server.id;
+        e.name = synapsys::text::serverName(server.name.isEmpty() ? server.host : server.name);
+        e.iconBase64 = server.iconBase64;
+        e.current = server.id == here;
+        e.asksPassword = AuthController::savedSignIn(server.id).asksPassword;
+        badges.append(e);
+    }
+    uiController->chatPage()->serverColumn()->setServers(badges);
 }
 
 void AppController::signOut() {
@@ -1302,7 +1384,7 @@ void AppController::openQuickSwitcher() {
         t.kind = Target::Kind::Server;
         t.id = server.id;
         t.name = synapsys::text::serverName(server.name.isEmpty() ? server.host : server.name);
-        t.detail = i < 9 ? QStringLiteral("Ctrl+%1").arg(i + 1) : QString();
+        t.detail = i < 9 ? text("label.serverKeys").arg(i + 1) : QString();
         t.iconBase64 = server.iconBase64;
         targets.append(t);
     }

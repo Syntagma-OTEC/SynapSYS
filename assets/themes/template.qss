@@ -322,6 +322,29 @@ QWidget#channelPlaceholder QLabel#channelPlaceholderGlyph {
     border-radius: 36px;
 }
 
+/* The saved servers' column at the window's edge: a line under the badges, Add as a dashed ring. */
+QFrame#serverColumnLine {
+    background-color: @border@;
+    border: none;
+}
+
+QToolButton#serverColumnAdd {
+    background: transparent;
+    border: 1px dashed @border-hover@;
+    border-radius: 20px;
+    padding: 0;
+}
+
+QToolButton#serverColumnAdd:hover {
+    background-color: @hover-surface@;
+}
+
+/* The saved servers to manage: rows on the pop-up itself. */
+QListWidget#manageServersList {
+    background: transparent;
+    border: none;
+}
+
 /* The saved servers in the header's menu: each row paints its own light, on the menu. */
 QWidget#serverMenuRow {
     background: transparent;
@@ -1608,6 +1631,7 @@ QWidget#chatControls,
 QWidget#channelBar,
 QWidget#channelPlaceholder,
 QWidget#switchingPanel,
+QWidget#serverColumn,
 QWidget#searchPanel,
 QWidget#inboxPanel,
 QWidget#pinsPanel,

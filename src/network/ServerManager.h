@@ -9,6 +9,7 @@
 #include "src/model/SavedServer.h"
 
 #include <QString>
+#include <QStringList>
 #include <QVector>
 
 namespace synapsys::network {
@@ -58,6 +59,16 @@ namespace synapsys::network {
          * @param id The entry's identifier.
          */
         void remove(const QString& id);
+
+        /**
+         * @brief Puts the entries in the order of @p ids, as dragged; Ctrl+1 is the first.
+         *
+         * An id not saved is passed over, and a saved one not named keeps its
+         * place after the named ones.
+         *
+         * @return Whether the order changed, and was saved.
+         */
+        bool setOrder(const QStringList& ids);
 
         /**
          * @brief Looks an entry up by id.

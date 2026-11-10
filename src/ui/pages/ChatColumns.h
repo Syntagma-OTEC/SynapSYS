@@ -123,6 +123,17 @@ namespace synapsys::ui {
 
         /** @brief Theatre: both columns folded whatever the width, as the streams want the room. */
         void setTheatre(bool on);
+
+        /**
+         * @brief Puts @p lead before the channels column, a gap after it, and keeps it there at every width.
+         *
+         * What it takes is not the columns' room: they fold as if the row were
+         * that much narrower, and the channels open over the middle beside it.
+         */
+        void setLead(QWidget* lead);
+
+        /** @brief Shows or hides the lead; the columns refold for the room it gives or takes. */
+        void setLeadShown(bool shown);
         bool theatre() const { return theatre_; }
 
     signals:
@@ -181,6 +192,8 @@ namespace synapsys::ui {
         ChatColumn* right_;
         QWidget* leftEdge_ = nullptr;
         QWidget* rightEdge_ = nullptr;
+        QWidget* lead_ = nullptr;       ///< Before the channels column, kept at every width: the server column.
+        QWidget* leadGap_ = nullptr;
         PageShade* shade_ = nullptr;
 
         int leftWidth_;

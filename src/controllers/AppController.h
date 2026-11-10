@@ -116,6 +116,9 @@ public slots:
     /** @brief The saved servers' menu on the server header, at @p at. */
     void openServerMenu(const QPoint& at);
 
+    /** @brief The saved servers in order, to drag, clear the trust of, or remove. */
+    void openManageServers();
+
     /**
      * @brief Signs out because the user asked to.
      *
@@ -155,6 +158,9 @@ private:
 
     /** @return Where this device is in voice, a call or live, as the switch asks about it; empty when it is not. */
     QString callPlace() const;
+
+    /** @brief The server column's badges: the saved servers in order, the current one marked. */
+    void refreshServerColumn();
 
     /** @brief True from asking the server to delete the account until it answers. */
     bool accountDeletionAsked_ = false;

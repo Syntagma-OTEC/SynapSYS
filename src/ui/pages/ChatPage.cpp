@@ -11,6 +11,7 @@
 #include "src/ui/components/elements/Search/SearchPanel.h"
 #include "src/ui/components/elements/Inbox/InboxPanel.h"
 #include "src/ui/components/elements/Pins/PinsPanel.h"
+#include "src/ui/components/elements/ServerSwitch/ServerColumn.h"
 #include "src/ui/components/elements/ServerSwitch/SwitchingPanel.h"
 #include "src/ui/components/elements/Sidebar/PanelButton.h"
 #include "src/ui/components/elements/Sidebar/SelfPanel.h"
@@ -211,6 +212,13 @@ void ChatPage::showSwitching(const QString& title, const QString& line, const QS
     ui_->channelTree->hide();
     favouritesTree_->hide();
     switchingRows_->show();
+}
+
+void ChatPage::setServerColumnShown(bool shown) {
+    columns_->setLeadShown(shown);
+    sidebarSwitch_->setPersonalShown(!shown);
+    serverHeader_->setSwitcherShown(!shown);
+    serverColumn_->setPersonalChosen(sidebarSwitch_->page() == SidebarSwitch::Page::Personal);
 }
 
 void ChatPage::endSwitching() {
@@ -574,6 +582,18 @@ void ChatPage::buildColumns() {
     ui_->chatRightLayout = nullptr;
 
     columns_ = new synapsys::ui::ChatColumns(this, ui_->chatLayout, leftColumn_, rightColumn_);
+
+    // The saved servers' column, before everything, kept at every width; shown when the switcher is set to it.
+    serverColumn_ = new ServerColumn(this);
+    columns_->setLead(serverColumn_);
+    connect(serverColumn_, &ServerColumn::personalRequested, this, [this] {
+        sidebarSwitch_->setPage(sidebarSwitch_->page() == SidebarSwitch::Page::Personal ? SidebarSwitch::Page::Channels
+                                                                                         : SidebarSwitch::Page::Personal);
+    });
+    connect(sidebarSwitch_, &SidebarSwitch::pageChanged, serverColumn_, [this](SidebarSwitch::Page page) {
+        serverColumn_->setPersonalChosen(page == SidebarSwitch::Page::Personal);
+    });
+    setServerColumnShown(false);
     connect(columns_, &synapsys::ui::ChatColumns::foldsChanged, this, &ChatPage::showFoldButtons);
 
     // The bar's buttons open the folded columns, and close them again.

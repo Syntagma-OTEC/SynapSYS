@@ -35,8 +35,9 @@ plain words in [PRIVACY.md](PRIVACY.md).
   or off mid-conversation when both people agree; saved history exports to a
   single HTML file, which the other person is told about
 - Trust-on-first-use server identity pinning with fingerprint confirmation
-- Switching between saved servers in place: the server header's menu, Ctrl+K,
-  Ctrl+1–9 and Ctrl+Tab, each server with its own remembered login
+- Switching between saved servers in place: the server header's menu or a
+  column of their own (User Settings → Display), Ctrl+K, Ctrl+1–9 and Ctrl+Tab,
+  each server with its own remembered login
 - Message editing, deletion and bulk moderation
 - **Reflexes**: automations made without code under Server Settings → Reflexes —
   welcomes, commands, buttons that hand out roles, forms, reminders, counters

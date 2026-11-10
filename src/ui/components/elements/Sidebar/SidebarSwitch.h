@@ -45,6 +45,9 @@ public:
      */
     void setPage(Page page);
 
+    /** @brief Shows or hides the Personal tab: with the server column, Personal is at the column's foot instead. */
+    void setPersonalShown(bool shown);
+
     /**
      * @brief Shows how many direct messages are unseen.
      * @param count The number; 0 hides the count.

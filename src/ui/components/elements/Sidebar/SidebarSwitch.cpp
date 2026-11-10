@@ -84,6 +84,10 @@ SidebarSwitch::SidebarSwitch(QWidget* parent) : QWidget(parent) {
     refreshIcons();
 }
 
+void SidebarSwitch::setPersonalShown(bool shown) {
+    personal_->setVisible(shown);
+}
+
 void SidebarSwitch::setPage(Page page) {
     (page == Page::Messages ? messages_ : page == Page::Personal ? personal_ : channels_)->setChecked(true);
     if (page_ == page) return;

@@ -27,6 +27,7 @@
 #include "src/utils/DateTimeFormat.h"
 #include "src/utils/LinkPreviewPrefs.h"
 #include "src/theme/Wallpaper.h"
+#include "src/theme/DisplayPrefs.h"
 #include "src/theme/ThemeManager.h"
 #include "src/theme/ThemeColors.h"
 #include "src/i18n/TranslationManager.h"
@@ -339,6 +340,9 @@ void UserSettingsPage::retranslate() {
     appearanceGroup_->setTitle(tr("label.groupAppearance"));
     dateTimeGroup_->setTitle(tr("label.groupDateTime"), tr("label.groupDateTimeHint"));
     themeLabel_->setText(tr("label.themeLabel"));
+    switcherLabel_->setText(tr("label.serverSwitcher"), tr("label.serverSwitcherHint"));
+    switcherBox_->setItemText(0, tr("option.serverColumn"));
+    switcherBox_->setItemText(1, tr("option.headerMenu"));
     languageLabel_->setText(tr("label.languageLabel"), tr("label.languageHint"));
 
     wallpaperGroup_->setTitle(tr("label.groupWallpaper"));
@@ -664,7 +668,19 @@ void UserSettingsPage::addDeviceSections() {
         });
     }
 
+    // Where the saved servers are switched between, next to the theme: it changes how the window looks.
+    using synapsys::theme::DisplayPrefs;
+    switcherBox_ = new QComboBox(appearanceGroup_);
+    switcherBox_->setMinimumWidth(kSettingsFieldWidth);
+    switcherBox_->addItem(QString(), int(DisplayPrefs::ServerSwitcher::Column));
+    switcherBox_->addItem(QString(), int(DisplayPrefs::ServerSwitcher::Header));
+    switcherBox_->setCurrentIndex(DisplayPrefs::instance().serverSwitcher() == DisplayPrefs::ServerSwitcher::Column ? 0 : 1);
+    connect(switcherBox_, &QComboBox::currentIndexChanged, this, [this](int) {
+        DisplayPrefs::instance().setServerSwitcher(DisplayPrefs::ServerSwitcher(switcherBox_->currentData().toInt()));
+    });
+
     themeLabel_ = appearanceGroup_->addRow(themeBox_);
+    switcherLabel_ = appearanceGroup_->addRow(switcherBox_);
     languageLabel_ = appearanceGroup_->addRow(languageBox_);
     display->addCard(appearanceGroup_);
 

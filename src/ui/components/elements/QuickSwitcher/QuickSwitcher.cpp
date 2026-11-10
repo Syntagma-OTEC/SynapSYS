@@ -3,6 +3,7 @@
 
 #include "src/theme/ThemeColors.h"
 #include "src/ui/components/delegates/MemberItemDelegate.h"
+#include "src/utils/AvatarCache.h"
 #include "src/ui/components/views/UnreadBadge.h"
 
 #include <QApplication>
@@ -164,6 +165,9 @@ QuickSwitcher::QuickSwitcher(const QVector<Target>& targets, QWidget* parent)
     list_->setFocusPolicy(Qt::NoFocus);
     list_->setMinimumHeight(320);
     list_->setFrameShape(QFrame::NoFrame);
+
+    // A server's picture decodes after the first paint: the rows are drawn again once it lands.
+    connect(&AvatarCache::instance(), &AvatarCache::avatarReady, list_->viewport(), [this](const QString&) { list_->viewport()->update(); });
     column->addWidget(list_, 1);
 
     empty_ = new QLabel(QCoreApplication::translate("QuickSwitcher", "label.quickSwitcherNoMatch"), this);

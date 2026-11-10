@@ -410,6 +410,8 @@ private:
     synapsys::ui::SettingsRow* timeLabel_ = nullptr;
     QComboBox* themeBox_          = nullptr;
     QComboBox* languageBox_       = nullptr;
+    QComboBox* switcherBox_       = nullptr;   ///< Server column, or the header's menu.
+    synapsys::ui::SettingsRow* switcherLabel_ = nullptr;
     QComboBox* dateBox_           = nullptr;
     QComboBox* timeBox_           = nullptr;
     QLabel*    displayPreview_    = nullptr;

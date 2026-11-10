@@ -269,6 +269,18 @@ New Identity: %3</translation>
             <source>action.disconnect</source>
             <translation>Disconnect</translation>
         </message>
+        <message>
+            <source>action.manageServers</source>
+            <translation>Manage saved servers…</translation>
+        </message>
+        <message>
+            <source>action.removeServer</source>
+            <translation>Remove from saved servers</translation>
+        </message>
+        <message>
+            <source>label.serverKeys</source>
+            <translation>Ctrl+%1</translation>
+        </message>
     </context>
     <context>
         <name>DateTimeFormat</name>
@@ -1460,6 +1472,22 @@ You will be shown the new codes once. Continue?</translation>
         <message>
             <source>label.unicodeLicense</source>
             <translation>Unicode License v3</translation>
+        </message>
+        <message>
+            <source>label.serverSwitcher</source>
+            <translation>Server switcher</translation>
+        </message>
+        <message>
+            <source>label.serverSwitcherHint</source>
+            <translation>Where you switch between your saved servers</translation>
+        </message>
+        <message>
+            <source>option.serverColumn</source>
+            <translation>Server column</translation>
+        </message>
+        <message>
+            <source>option.headerMenu</source>
+            <translation>Header menu</translation>
         </message>
     </context>
     <context>
@@ -21902,6 +21930,52 @@ Reached at %2</translation>
         <message>
             <source>button.signIn</source>
             <translation>Sign in</translation>
+        </message>
+    </context>
+    <context>
+        <name>ServerColumn</name>
+        <message>
+            <source>tooltip.columnAsksPassword</source>
+            <translation>asks for the password</translation>
+        </message>
+        <message>
+            <source>tooltip.columnSignsIn</source>
+            <translation>signs in by itself</translation>
+        </message>
+        <message>
+            <source>tooltip.addServer</source>
+            <translation>Add a server</translation>
+        </message>
+        <message>
+            <source>tooltip.personal</source>
+            <translation>Personal</translation>
+        </message>
+    </context>
+    <context>
+        <name>ManageServersDialog</name>
+        <message>
+            <source>label.manageServersTitle</source>
+            <translation>Saved servers</translation>
+        </message>
+        <message>
+            <source>label.manageServersIntro</source>
+            <translation>Drag them into the order you want: Ctrl+1 is the first. The server you are on stays until you disconnect.</translation>
+        </message>
+        <message>
+            <source>label.signedInHere</source>
+            <translation>Signed in</translation>
+        </message>
+        <message>
+            <source>button.removeServer</source>
+            <translation>Remove</translation>
+        </message>
+        <message>
+            <source>button.clearTrust</source>
+            <translation>Clear trust</translation>
+        </message>
+        <message>
+            <source>button.done</source>
+            <translation>Done</translation>
         </message>
     </context>
 </TS>

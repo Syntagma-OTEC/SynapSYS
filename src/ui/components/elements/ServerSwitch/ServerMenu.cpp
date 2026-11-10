@@ -6,6 +6,7 @@
 #include "src/ui/Menu.h"
 #include "src/ui/PlainText.h"
 #include "src/ui/components/delegates/MemberItemDelegate.h"
+#include "src/utils/AvatarCache.h"
 
 #include <QCoreApplication>
 #include <QKeyEvent>
@@ -36,6 +37,10 @@ namespace {
             setAccessibleDescription(entry.note.isEmpty() ? entry.address : entry.note);
             if (entry.asksPassword)
                 setToolTip(QCoreApplication::translate("ServerSwitchController", "tooltip.asksPassword"));
+
+            // The picture decodes after the menu's first paint: shown once it lands, and moving if it is a GIF.
+            connect(&AvatarCache::instance(), &AvatarCache::avatarReady, this, [this](const QString&) { update(); });
+            connect(&AvatarCache::instance(), &AvatarCache::framesAdvanced, this, [this] { if (isVisible()) update(); });
         }
 
     protected:
