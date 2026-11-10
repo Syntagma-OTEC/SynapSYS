@@ -343,7 +343,7 @@ namespace synapsys::controller {
         QHash<quint64, QVector<CallMember>> calls_;
         QHash<quint64, VoiceChannelSetup> setups_;
         QSet<quint64> roomsAsked_;
-        quint64 pendingRoom_ = 0;     ///< A room to move into once the call is joined.
+        quint64 pendingRoom_ = 0;     ///< A room to go into: sent with the join, or moved into once joined.
         quint64 dmPeer_ = 0;          ///< The DM call's other person; 0 in a channel's call or none.
         QByteArray dmKey_;
         quint64 pendingDm_ = 0;       ///< A DM call to join once the engine has let go of the last call.

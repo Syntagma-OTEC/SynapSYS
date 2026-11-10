@@ -1185,6 +1185,69 @@ private slots:
         }
     }
 
+    void aJoinGoesStraightIntoTheRoomAskedFor() {
+        REQUIRE_SERVER();
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+
+        ProtocolClient owner, a, b;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        QVERIFY(login(a, userA_, passA_, &f));
+        QVERIFY(login(b, userB_, passB_, &f));
+        const auto place = makeCallPlace(owner, "straight in");
+        QVERIFY(place);
+        EveryoneBack restore{ *this, owner };
+        for (ProtocolClient* c : { &a, &b }) { c->collect(400); c->forget(); }
+
+        const QJsonObject made = callAsk(owner, MAGIC_CALL_ROOM_SAVE, MAGIC_CALL_ROOM_SAVE_RESPONSE, {
+            {"channelId", place->voice}, {"roomId", "0"}, {"name", "Just one"}, {"limit", 1}, {"roles", QJsonArray{}},
+            {"pttOnly", false} });
+        const QString room = made.value("roomId").toString();
+        QVERIFY(!room.isEmpty());
+        QVERIFY(!joinCall(owner, place->voice, ownerId_).contains("error"));
+        owner.collect(300);
+        owner.forget();
+
+        auto joinInto = [&](ProtocolClient& c, const QString& userId, const QJsonValue& roomId) {
+            if (callTicket(c, place->voice).contains("error")) return QJsonObject{ {"error", "no ticket"} };
+            liveKit_.admit("c" + place->voice, "u" + userId);
+            return callJoined(c, place->voice, { {"roomId", roomId} });
+        };
+
+        // Not a room's id: refused before anything.
+        QCOMPARE(joinInto(b, idB_, QStringLiteral("room")).value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+
+        // a asks for the room with the join: in it at once, and never shown in the lobby on the way.
+        const QJsonObject joined = joinInto(a, idA_, room);
+        QVERIFY(!joined.contains("error"));
+        QVERIFY(!joined.contains("roomError"));
+        QCOMPARE(roomOf(joined.value("members").toArray(), idA_), room);
+        bool seen = false;
+        for (const Frame& u : owner.collect(400)) {
+            if (u.magic != MAGIC_CALL_UPDATE) continue;
+            const QString where = roomOf(u.payload.value("members").toArray(), idA_);
+            if (where.isEmpty()) continue;
+            QCOMPARE(where, room);
+            seen = true;
+        }
+        QVERIFY(seen);
+
+        // b asks for it too, and it is full: in the call, in the lobby, and told why. A room that is not there: the same.
+        QJsonObject full = joinInto(b, idB_, room);
+        QCOMPARE(full.value("roomError").toString(), QStringLiteral("ROOM_FULL"));
+        QCOMPARE(roomOf(full.value("members").toArray(), idB_), QStringLiteral("0"));
+        b.send(MAGIC_CALL_LEAVE, {});
+        QVERIFY(b.await(MAGIC_CALL_LEAVE_RESPONSE, &f));
+        full = joinInto(b, idB_, QStringLiteral("424242"));
+        QCOMPARE(full.value("roomError").toString(), QStringLiteral("ROOM_NOT_FOUND"));
+        QCOMPARE(roomOf(full.value("members").toArray(), idB_), QStringLiteral("0"));
+
+        for (ProtocolClient* c : { &owner, &a, &b }) {
+            c->send(MAGIC_CALL_LEAVE, {});
+            c->await(MAGIC_CALL_LEAVE_RESPONSE, &f);
+        }
+    }
+
     void mediaItemsFillAGalleryByKindAndTakeTheirCommentsWithThem() {
         REQUIRE_SERVER();
         if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");

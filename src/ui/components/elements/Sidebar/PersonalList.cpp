@@ -227,29 +227,6 @@ PersonalList::PersonalList(QWidget* parent) : QFrame(parent) {
     // CALENDAR right under the notebooks, as the board has it; what is left over goes under both.
     v->addStretch(1);
 
-    // CALENDAR: My calendar, and the next few events under it.
-    calendarHeading_ = new QLabel(this);
-    calendarHeading_->setObjectName(QStringLiteral("personalHeading"));
-    calendarHeading_->setContentsMargins(4, 10, 0, 2);
-    v->addWidget(calendarHeading_);
-
-    calendarModel_ = new QStandardItemModel(this);
-    calendarModel_->appendRow(new QStandardItem);
-    calendarView_ = new QTreeView(this);
-    calendarView_->setObjectName(QStringLiteral("personalCalendar"));
-    calendarView_->setModel(calendarModel_);
-    calendarView_->setHeaderHidden(true);
-    calendarView_->setRootIsDecorated(false);
-    calendarView_->setIndentation(0);
-    calendarView_->setMouseTracking(true);
-    calendarView_->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    calendarView_->setSelectionMode(QAbstractItemView::SingleSelection);
-    calendarView_->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    calendarView_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    calendarView_->setProperty("chosenMark", true);
-    calendarView_->setItemDelegate(new CalendarDelegate(calendarView_));
-    v->addWidget(calendarView_);
-
     // What every note on this tab is: here only.
     auto* foot = new QWidget(this);
     foot->setObjectName(QStringLiteral("personalFoot"));

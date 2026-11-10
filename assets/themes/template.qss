@@ -3299,47 +3299,6 @@ QLabel#calendarMessage {
     background: transparent;
 }
 
-/* My calendar's panel: its event's title, Edit, and what comes next. */
-QLabel#personalEventTitle {
-    background: transparent;
-    color: @text-bright@;
-    font-size: @type-heading-size@;
-    font-weight: @type-heading-weight@;
-}
-
-QPushButton#personalNextRow {
-    background: transparent;
-    border: none;
-    border-radius: 6px;
-    min-height: 28px;
-    padding: 0;
-    text-align: left;
-}
-
-QPushButton#personalNextRow:hover {
-    background: @hover-surface@;
-}
-
-QLabel#personalNextWhen,
-QLabel#personalNextToday,
-QLabel#personalNextTitle {
-    background: transparent;
-    font-size: @type-body-size@;
-    font-weight: @type-body-weight@;
-}
-
-QLabel#personalNextWhen {
-    color: @text-muted@;
-}
-
-QLabel#personalNextToday {
-    color: @link@;
-}
-
-QLabel#personalNextTitle {
-    color: @text-primary@;
-}
-
 /* An event open beside it: when, what, and the three answers. */
 QLabel#eventWhen {
     background: transparent;

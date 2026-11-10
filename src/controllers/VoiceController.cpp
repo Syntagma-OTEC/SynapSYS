@@ -587,8 +587,12 @@ void VoiceController::engineConnected() {
         return;
     }
 
+    // A room picked before the join goes with it: the server puts us straight in, never through the lobby.
+    QJsonObject joined{ {"channelId", QString::number(channel_)}, {"muted", muted_ || deafened_}, {"deafened", deafened_} };
+    if (pendingRoom_ != 0) joined["roomId"] = QString::number(pendingRoom_);
+    pendingRoom_ = 0;
     setPhase(Phase::Joining);
-    send(MAGIC_CALL_JOINED, { {"channelId", QString::number(channel_)}, {"muted", muted_ || deafened_}, {"deafened", deafened_} });
+    send(MAGIC_CALL_JOINED, joined);
 }
 
 void VoiceController::onJoined(const QJsonObject& obj) {
@@ -612,6 +616,11 @@ void VoiceController::onJoined(const QJsonObject& obj) {
         sendStream(pendingScreen_.has_value(), pendingCamera_.has_value());
     }
 
+    // The room asked for with the join was refused: in the lobby, and told why.
+    if (const QString roomError = obj["roomError"].toString(); !roomError.isEmpty())
+        prompts_->warn(text("messageBox.voice.title"), messageController_->getErrorMessage(roomError));
+
+    // One picked while the join was on its way: a move, now that we are in.
     if (pendingRoom_ != 0) {
         const quint64 room = pendingRoom_;
         pendingRoom_ = 0;
