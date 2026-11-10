@@ -71,6 +71,9 @@ public:
      */
     bool confirm(const QString& title, const QString& body) override;
 
+    /** @return true only if the user chose @p accept; Esc and @p reject are no. */
+    bool confirmChoice(const QString& title, const QString& body, const QString& accept, const QString& reject) override;
+
     /**
      * @brief Asks whether to pin a server's identity key.
      * @param serverName Server-advertised display name, shown only.

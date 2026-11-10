@@ -44,6 +44,8 @@ class StreamSide;
 class ServerHeader;
 class ChannelTreeView;
 class SidebarSwitch;
+class SwitchingPanel;
+class SwitchingRows;
 class PersonalList;
 class ThreadPanel;
 class DocsView;
@@ -183,6 +185,18 @@ public:
 
     /** @brief Shows My calendar in the middle, as a calendar channel is shown. */
     void showMyCalendar();
+
+    /**
+     * @brief While the app goes over to another saved server: the switch's words in the middle, stand-ins for the channels.
+     * @param back "Back to Syntagma"; empty for no way back.
+     */
+    void showSwitching(const QString& title, const QString& line, const QString& back);
+
+    /** @brief The other server is in: the channel list and the middle are its own again. */
+    void endSwitching();
+
+    /** @return The switch's words in the middle, for its way back. */
+    SwitchingPanel* switchingPanel() const { return switchingPanel_; }
 
     /** @return A scheduling channel's poll, in the middle while it is open. */
     SchedulingView* schedulingView() const { return schedulingView_; }
@@ -386,6 +400,8 @@ private:
     NoticeBar*      noticeBar_     = nullptr;
     QStackedWidget* middlePages_   = nullptr;
     QWidget*        messagesPage_  = nullptr;
+    SwitchingPanel* switchingPanel_ = nullptr;
+    SwitchingRows*  switchingRows_  = nullptr;
     synapsys::ui::ComposerNotice* composerNotice_ = nullptr;
     bool            composerWanted_ = true;   ///< False in an announcements channel, which has no composer.
     bool            noticeWanted_ = false;    ///< A time-out or lock closes the composer; see setComposerNotice().

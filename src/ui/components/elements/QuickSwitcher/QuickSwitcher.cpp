@@ -2,6 +2,7 @@
 #include "src/theme/Typography.h"
 
 #include "src/theme/ThemeColors.h"
+#include "src/ui/components/delegates/MemberItemDelegate.h"
 #include "src/ui/components/views/UnreadBadge.h"
 
 #include <QApplication>
@@ -16,8 +17,14 @@
 #include <algorithm>
 
 namespace {
-    /** @brief Where a row's target is kept, as its index in targets_. */
+    /** @brief Where a row's target is kept, as its index in targets_; -1 on a group's heading. */
     constexpr int TargetRole = Qt::UserRole + 1;
+
+    /** @brief A group's heading: SERVERS, or the channels and conversations of this server. */
+    constexpr int HeadingRole = Qt::UserRole + 2;
+
+    /** @brief A server's badge, as the board has it in this list. */
+    constexpr int kServerBadge = 24;
 
     /** @brief How many rows the list shows at most. */
     constexpr int kMaxRows = 50;
@@ -31,16 +38,29 @@ namespace {
         SwitcherRowDelegate(const QVector<QuickSwitcher::Target>* targets, QObject* parent)
             : QStyledItemDelegate(parent), targets_(targets) {}
 
-        QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex&) const override {
+        QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const override {
+            if (index.data(HeadingRole).toBool())
+                return QSize(option.rect.width(), QFontMetrics(synapsys::theme::textFont(synapsys::theme::Text::Label, option.font)).height() + 10);
             return QSize(option.rect.width(), QFontMetrics(option.font).height() + 14);
         }
 
         void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override {
+            const auto& colors = synapsys::theme::ThemeColors::instance();
+
+            // A group's heading, in the small capitals the sidebar's have.
+            if (index.data(HeadingRole).toBool()) {
+                painter->save();
+                painter->setFont(synapsys::theme::textFont(synapsys::theme::Text::Label, option.font));
+                painter->setPen(colors.color(QStringLiteral("text-muted")));
+                painter->drawText(option.rect.adjusted(8, 4, -8, 0), Qt::AlignLeft | Qt::AlignBottom, index.data(Qt::DisplayRole).toString());
+                painter->restore();
+                return;
+            }
+
             const int i = index.data(TargetRole).toInt();
             if (i < 0 || i >= targets_->size()) return;
 
             const QuickSwitcher::Target& t = targets_->at(i);
-            const auto& colors = synapsys::theme::ThemeColors::instance();
 
             painter->save();
             if (option.state & QStyle::State_Selected) {
@@ -51,6 +71,27 @@ namespace {
             }
 
             const QRect r = option.rect.adjusted(12, 0, -8, 0);
+
+            // A server: its badge, its name, and its keys at the end.
+            if (t.kind == QuickSwitcher::Target::Kind::Server) {
+                const QRect badge(r.left() - 4, r.top() + (r.height() - kServerBadge) / 2, kServerBadge, kServerBadge);
+                painter->drawPixmap(badge, MemberItemDelegate::avatarFor(t.name, t.iconBase64, kServerBadge, QColor(), QColor()));
+                QFont keysFont = synapsys::theme::textFont(synapsys::theme::Text::Meta, option.font);
+                const int keysW = t.detail.isEmpty() ? 0 : QFontMetrics(keysFont).horizontalAdvance(t.detail) + 4;
+                const QRect nameRect(badge.right() + 11, r.top(), r.right() - badge.right() - 11 - keysW - 8, r.height());
+                painter->setFont(option.font);
+                painter->setPen(colors.color(QStringLiteral("text-bright")));
+                painter->drawText(nameRect, Qt::AlignVCenter | Qt::AlignLeft,
+                                  painter->fontMetrics().elidedText(t.name, Qt::ElideRight, nameRect.width()));
+                if (keysW > 0) {
+                    painter->setFont(keysFont);
+                    painter->setPen(colors.color(QStringLiteral("text-faint")));
+                    painter->drawText(QRect(r.right() - keysW, r.top(), keysW, r.height()), Qt::AlignVCenter | Qt::AlignRight, t.detail);
+                }
+                painter->restore();
+                return;
+            }
+
             QFont glyphFont = option.font;
             glyphFont.setBold(true);
             const QString glyph = t.kind == QuickSwitcher::Target::Kind::Channel ? QStringLiteral("#") : QStringLiteral("@");
@@ -175,6 +216,7 @@ void QuickSwitcher::refilter() {
         const Target& t = targets_.at(i);
         if (onlyChannels && t.kind != Target::Kind::Channel) continue;
         if (onlyConversations && t.kind != Target::Kind::Conversation) continue;
+        if ((onlyChannels || onlyConversations) && t.kind == Target::Kind::Server) continue;
 
         const int s = score(t.name, typed);
         if (s > 0) hits.append({ i, s });
@@ -191,15 +233,37 @@ void QuickSwitcher::refilter() {
         return x.unread && !y.unread;
     });
 
+    // The servers first, under their own heading; this server's places under theirs, once there are servers above.
+    std::stable_partition(hits.begin(), hits.end(), [this](const Hit& h) { return targets_.at(h.index).kind == Target::Kind::Server; });
+    const auto firstPlace = std::find_if(hits.begin(), hits.end(), [this](const Hit& h) { return targets_.at(h.index).kind != Target::Kind::Server; });
+    const bool servers = firstPlace != hits.begin();
+    const bool places = firstPlace != hits.end();
+
     list_->clear();
-    for (int k = 0; k < hits.size() && k < kMaxRows; ++k) {
+    auto heading = [this](const char* key) {
+        auto* item = new QListWidgetItem(QCoreApplication::translate("QuickSwitcher", key), list_);
+        item->setData(TargetRole, -1);
+        item->setData(HeadingRole, true);
+        item->setFlags(Qt::NoItemFlags);
+    };
+    int shown = 0;
+    for (int k = 0; k < hits.size() && shown < kMaxRows; ++k) {
+        const bool server = targets_.at(hits[k].index).kind == Target::Kind::Server;
+        if (server && k == 0) heading("label.quickSwitcherServers");
+        if (!server && servers && places && hits.begin() + k == firstPlace) heading("label.quickSwitcherThisServer");
         auto* item = new QListWidgetItem(targets_.at(hits[k].index).name, list_);
         item->setData(TargetRole, hits[k].index);
+        ++shown;
     }
 
-    if (list_->count() > 0) list_->setCurrentRow(0);
-    list_->setVisible(list_->count() > 0);
-    empty_->setVisible(list_->count() == 0);
+    // The first that can be gone to: never a heading.
+    for (int row = 0; row < list_->count(); ++row)
+        if (list_->item(row)->data(TargetRole).toInt() >= 0) {
+            list_->setCurrentRow(row);
+            break;
+        }
+    list_->setVisible(shown > 0);
+    empty_->setVisible(shown == 0);
 }
 
 void QuickSwitcher::choose() {
@@ -228,8 +292,15 @@ bool QuickSwitcher::eventFilter(QObject* watched, QEvent* event) {
         }
 
         if (step != 0) {
-            const int row = std::clamp(list_->currentRow() + step, 0, list_->count() - 1);
-            list_->setCurrentRow(row);
+            // Over the headings, to the next row that can be gone to that way; at the ends, the last one there is.
+            int row = std::clamp(list_->currentRow() + step, 0, list_->count() - 1);
+            const int towards = step > 0 ? 1 : -1;
+            while (row >= 0 && row < list_->count() && list_->item(row)->data(TargetRole).toInt() < 0) row += towards;
+            if (row < 0 || row >= list_->count()) {
+                row = std::clamp(list_->currentRow() + step, 0, list_->count() - 1);
+                while (row >= 0 && row < list_->count() && list_->item(row)->data(TargetRole).toInt() < 0) row -= towards;
+            }
+            if (row >= 0 && row < list_->count()) list_->setCurrentRow(row);
             list_->scrollToItem(list_->currentItem());
             return true;
         }

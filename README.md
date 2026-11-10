@@ -35,6 +35,8 @@ plain words in [PRIVACY.md](PRIVACY.md).
   or off mid-conversation when both people agree; saved history exports to a
   single HTML file, which the other person is told about
 - Trust-on-first-use server identity pinning with fingerprint confirmation
+- Switching between saved servers in place: the server header's menu, Ctrl+K,
+  Ctrl+1–9 and Ctrl+Tab, each server with its own remembered login
 - Message editing, deletion and bulk moderation
 - **Reflexes**: automations made without code under Server Settings → Reflexes —
   welcomes, commands, buttons that hand out roles, forms, reminders, counters
@@ -99,9 +101,9 @@ Everything is under your platform's application data directory:
 Settings (the username you last logged in with, selected server, theme, language, date and time
 format, wallpaper opacity and blur, notifications, link previews) are stored
 separately: `~/.config/Syntagma/SynapSYS.conf` on Linux, and under
-`HKEY_CURRENT_USER\Software\Syntagma\SynapSYS` in the registry on Windows. A
-remembered login itself is kept in your system's credential store (on Windows
-in the registry, sealed by the system).
+`HKEY_CURRENT_USER\Software\Syntagma\SynapSYS` in the registry on Windows. The
+remembered logins themselves, one per saved server, are kept in your system's
+credential store (on Windows in the registry, sealed by the system).
 
 Key material and message history are sealed at rest with XSalsa20-Poly1305
 under a master key that your password wraps through Argon2id; see

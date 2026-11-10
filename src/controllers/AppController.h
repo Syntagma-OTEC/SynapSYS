@@ -77,6 +77,7 @@ namespace synapsys::controller {
 
 class NotesController;
 class MyCalendarController;
+class ServerSwitchController;
 
 /**
  * @class AppController
@@ -112,6 +113,9 @@ public slots:
     /** @brief Tears down the session across every controller and returns to the auth UI. */
     void disconnectFromServer();
 
+    /** @brief The saved servers' menu on the server header, at @p at. */
+    void openServerMenu(const QPoint& at);
+
     /**
      * @brief Signs out because the user asked to.
      *
@@ -143,6 +147,15 @@ public slots:
     void openChannel(const QString& channelId);
 
 private:
+    /**
+     * @brief Ends the session across every controller.
+     * @param toSignIn true for the sign-in page; false for a switch to another saved server, which keeps the chat page and the drafts.
+     */
+    void leaveServer(bool toSignIn);
+
+    /** @return Where this device is in voice, a call or live, as the switch asks about it; empty when it is not. */
+    QString callPlace() const;
+
     /** @brief True from asking the server to delete the account until it answers. */
     bool accountDeletionAsked_ = false;
 
@@ -258,6 +271,9 @@ private:
 
     /** @brief Drives login, registration and recovery. */
     AuthController*       authController_       = nullptr;
+
+    /** @brief Goes over to another saved server in place. */
+    ServerSwitchController* serverSwitch_ = nullptr;
     AppLockController*    appLock_              = nullptr;
 
     /** @brief Owns the saved-server list and trust decisions. */

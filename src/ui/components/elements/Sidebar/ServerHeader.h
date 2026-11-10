@@ -50,6 +50,9 @@ public:
     /** @brief The welcome message shown under the name; empty for none. */
     QString message() const { return message_; }
 
+    /** @brief The saved servers' button in Disconnect's place (the switcher on the header), or Disconnect itself. */
+    void setSwitcherShown(bool shown);
+
     /**
      * @brief Shows or hides the gear.
      * @param visible true while the account may administer something.
@@ -75,6 +78,9 @@ signals:
     /** @brief The disconnect button was clicked. */
     void disconnectRequested();
 
+    /** @brief The saved servers' button was clicked; their menu opens at @p at. */
+    void serversRequested(const QPoint& at);
+
 protected:
     /** @brief Paints the icon and the name. */
     void paintEvent(QPaintEvent* event) override;
@@ -99,6 +105,11 @@ private:
 
     /** @brief Disconnects from the server. */
     QToolButton* disconnect_ = nullptr;
+
+    /** @brief Opens the saved servers' menu, which ends with Disconnect. */
+    QToolButton* servers_ = nullptr;
+
+    bool preview_ = false;
 
     /** @brief Places the buttons, the gear only while it is shown. */
     void placeButtons();

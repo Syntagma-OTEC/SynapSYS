@@ -98,6 +98,33 @@ public:
     /** @return Whether the session that is up is a remembered one, whose newest token is saved. */
     bool isRememberedSession() const { return rememberedSession_; }
 
+    /** @brief What this device keeps for signing in to a saved server; read from the settings file, never the keyring. */
+    struct SavedSignIn {
+        QString username;          ///< The account it signs in as; empty when nothing is kept.
+        bool    asksPassword = true;  ///< Nothing kept, or kept with the app lock on: the password is asked for.
+    };
+
+    /** @return What is kept for @p serverId. */
+    static SavedSignIn savedSignIn(const QString& serverId);
+
+    /** @return Whether resumeOn() would sign in to @p serverId without the password: read from the keyring itself. */
+    static bool resumable(const QString& serverId);
+
+    /**
+     * @brief Signs in to a saved server with what this device kept for it, as a start does.
+     * @return false when nothing kept signs in without the password; nothing is sent then.
+     */
+    bool resumeOn(const QString& serverId);
+
+    /**
+     * @brief Signs in to a saved server with a password, as the sign-in page does, without it.
+     * @param remember Whether to keep the sign-in for next time.
+     */
+    void signInTo(const QString& serverId, const QString& username, const QString& password, bool remember);
+
+    /** @brief Forgets what was kept for a server, which is no longer saved. */
+    void forgetServer(const QString& serverId);
+
 public slots:
     /** @brief Reads the login fields and connects. */
     void handleLogin();
@@ -224,16 +251,19 @@ private:
     };
 
     /**
-     * @brief Reads the remembered login.
+     * @brief Reads the login remembered for a server.
      * @return It, or one with an empty token when there is none of this version.
      */
-    static RememberedLogin loadRememberedLogin();
+    static RememberedLogin loadRememberedLogin(const QString& serverId);
 
     /**
      * @brief loadRememberedLogin() without waiting for the credential jobs; for those jobs themselves.
      * @return It, or one with an empty token when there is none of this version.
      */
-    static RememberedLogin readRememberedLogin();
+    static RememberedLogin readRememberedLogin(const QString& serverId);
+
+    /** @brief The one login a device remembered before each server kept its own becomes its server's. */
+    static void moveDeviceLogin();
     /**
      * @brief The wait from confirming a registration or a login until it is through; made on first use.
      *
@@ -312,8 +342,8 @@ private:
     /** @brief Zeroes and drops the pending storage secret and device key. */
     void clearPendingSecrets();
 
-    /** @brief Forgets any saved credentials, and the device wrap they opened. */
-    void clearRememberedCredentials();
+    /** @brief Forgets what was saved for a server, and the device wrap it opened. */
+    void clearRememberedCredentials(const QString& serverId);
 
     /** @brief True once tryAutoLogin() has run, so it runs only once. */
     bool autoLoginAttempted_ = false;
@@ -329,6 +359,9 @@ private:
 
     /** @brief Whether the session that is up is a remembered one, whose newest token is saved. */
     bool rememberedSession_ = false;
+
+    /** @brief The server the session that is up signed in to; whose remembered login is kept up. */
+    QString sessionServerId_;
 
     /** @brief Account name of the pending login, saved if it succeeds. */
     QString pendingRememberUsername_;

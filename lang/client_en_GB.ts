@@ -253,6 +253,22 @@ New Identity: %3</translation>
             <source>button.restartNow</source>
             <translation>Restart now</translation>
         </message>
+        <message>
+            <source>label.switchCallPlaceDm</source>
+            <translation>a call</translation>
+        </message>
+        <message>
+            <source>label.needsPasswordBack</source>
+            <translation>Needs your password to come back</translation>
+        </message>
+        <message>
+            <source>action.addServer</source>
+            <translation>Add a server…</translation>
+        </message>
+        <message>
+            <source>action.disconnect</source>
+            <translation>Disconnect</translation>
+        </message>
     </context>
     <context>
         <name>DateTimeFormat</name>
@@ -5491,6 +5507,10 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
             <source>tooltip.disconnect</source>
             <translation>Disconnect</translation>
         </message>
+        <message>
+            <source>tooltip.switchServer</source>
+            <translation>Switch server</translation>
+        </message>
     </context>
     <context>
         <name>AuditLogSection</name>
@@ -6705,6 +6725,14 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>label.quickSwitcherHint</source>
             <translation>↑ ↓ to move, Return to go, Esc to close. Start with # for channels only, @ for conversations only.</translation>
+        </message>
+        <message>
+            <source>label.quickSwitcherServers</source>
+            <translation>SERVERS</translation>
+        </message>
+        <message>
+            <source>label.quickSwitcherThisServer</source>
+            <translation>CHANNELS AND DMS · THIS SERVER</translation>
         </message>
     </context>
     <context>
@@ -17610,6 +17638,18 @@ Reached at %2</translation>
             <source>button.close</source>
             <translation>Close</translation>
         </message>
+        <message>
+            <source>row.nthServer</source>
+            <translation>Go to the nth saved server</translation>
+        </message>
+        <message>
+            <source>row.previousServer</source>
+            <translation>Back to the last server</translation>
+        </message>
+        <message>
+            <source>key.tab</source>
+            <translation>Tab</translation>
+        </message>
     </context>
     <context>
         <name>synapsys::controller::BlockController</name>
@@ -21772,6 +21812,96 @@ Reached at %2</translation>
         <message>
             <source>messageBox.imported.body</source>
             <translation>Imported %1, skipped %2.</translation>
+        </message>
+    </context>
+    <context>
+        <name>ServerSwitchController</name>
+        <message>
+            <source>messageBox.leaveVoice.title</source>
+            <translation>Leave voice to switch?</translation>
+        </message>
+        <message>
+            <source>messageBox.leaveVoice.body</source>
+            <translation>You are in %1 on %2. Switching to %3 ends it.</translation>
+        </message>
+        <message>
+            <source>button.leaveAndSwitch</source>
+            <translation>Leave and switch</translation>
+        </message>
+        <message>
+            <source>button.stay</source>
+            <translation>Stay</translation>
+        </message>
+        <message>
+            <source>label.switchingTo</source>
+            <translation>Switching to %1</translation>
+        </message>
+        <message>
+            <source>label.switchingBackTo</source>
+            <translation>Going back to %1</translation>
+        </message>
+        <message>
+            <source>label.switchingWithSaved</source>
+            <translation>Signing in with your saved sign-in…</translation>
+        </message>
+        <message>
+            <source>label.switchingSigningIn</source>
+            <translation>Signing in…</translation>
+        </message>
+        <message>
+            <source>label.switchingNeedsPassword</source>
+            <translation>Sign in again to go back.</translation>
+        </message>
+        <message>
+            <source>button.backTo</source>
+            <translation>Back to %1</translation>
+        </message>
+        <message>
+            <source>tooltip.asksPassword</source>
+            <translation>Asks for the password</translation>
+        </message>
+        <message>
+            <source>label.savedServers</source>
+            <translation>SAVED SERVERS</translation>
+        </message>
+    </context>
+    <context>
+        <name>ServerSignInDialog</name>
+        <message>
+            <source>label.signInTo</source>
+            <translation>Sign in to %1</translation>
+        </message>
+        <message>
+            <source>label.signInStillOn</source>
+            <translation>%1 · you are still on %2 until this works</translation>
+        </message>
+        <message>
+            <source>label.signInAfterFailed</source>
+            <translation>Could not switch to %1. Sign in to %2 to go on.</translation>
+        </message>
+        <message>
+            <source>label.signInUsername</source>
+            <translation>USERNAME</translation>
+        </message>
+        <message>
+            <source>label.signInPassword</source>
+            <translation>PASSWORD</translation>
+        </message>
+        <message>
+            <source>label.staySignedIn</source>
+            <translation>Stay signed in on this device</translation>
+        </message>
+        <message>
+            <source>button.cancel</source>
+            <translation>Cancel</translation>
+        </message>
+        <message>
+            <source>button.signInAndSwitch</source>
+            <translation>Sign in and switch</translation>
+        </message>
+        <message>
+            <source>button.signIn</source>
+            <translation>Sign in</translation>
         </message>
     </context>
 </TS>

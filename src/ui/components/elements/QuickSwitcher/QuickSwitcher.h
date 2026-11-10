@@ -32,11 +32,12 @@ public:
      * @brief One place to go.
      */
     struct Target {
-        enum class Kind { Channel, Conversation };
+        enum class Kind { Channel, Conversation, Server };
         Kind    kind = Kind::Channel;
-        QString id;           ///< The channel's id, or the peer's user id.
+        QString id;           ///< The channel's id, the peer's user id, or the saved server's id.
         QString name;         ///< What it is called in the sidebar.
-        QString detail;       ///< Its category, for a channel; empty for a conversation.
+        QString detail;       ///< Its category, for a channel; its keys ("Ctrl+2"), for a server; empty for a conversation.
+        QString iconBase64;   ///< A server's picture; empty for its initials.
         bool    unread = false; ///< Something arrived there unread.
         int     mentions = 0; ///< How many of those name you; for a conversation, how many are waiting.
         bool    current = false; ///< It is the one open now.

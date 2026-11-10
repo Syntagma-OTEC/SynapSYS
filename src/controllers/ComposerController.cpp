@@ -367,8 +367,10 @@ void ComposerController::connectSignals() {
         });
     }
 
+    // A switch keeps what was written, under the server left, for coming back; a sign-out keeps nothing.
     connect(session_, &session::ClientSession::cleared, this, [this] {
-        drafts_.clear();
+        if (keepDrafts_) swapDraft();
+        else drafts_.clear();
         draftKey_.clear();
     });
 
@@ -377,8 +379,9 @@ void ComposerController::connectSignals() {
 
 QString ComposerController::draftKey() const {
     if (main_ && !session_->currentNotebookId().isEmpty()) return QStringLiteral("n") + session_->currentNotebookId();
-    if (!dmPeer().isEmpty()) return QStringLiteral("d") + dmPeer();
-    if (channelId() != 0) return QStringLiteral("c") + QString::number(channelId());
+    const QString server = server_ ? server_() + QLatin1Char('/') : QString();
+    if (!dmPeer().isEmpty()) return server + QStringLiteral("d") + dmPeer();
+    if (channelId() != 0) return server + QStringLiteral("c") + QString::number(channelId());
     return {};
 }
 

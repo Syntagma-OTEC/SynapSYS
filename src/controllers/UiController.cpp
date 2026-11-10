@@ -969,6 +969,26 @@ void UiController::showChatUI() {
 }
 
 void UiController::showAuthUI() {
+    endSessionUi();
+    sidebarSwitch_->setPage(SidebarSwitch::Page::Channels);
+
+    pages_->setBase(loginPage_);
+
+    // The page comes back as it was left; the password typed into it does not.
+    loginUi_->inputPass->clear();
+}
+
+void UiController::showSwitchingUI() {
+    endSessionUi();
+
+    // The Personal tab is the same on every server: it stays open if it was.
+    // The lists are the server left's: gone until the other one sends its own.
+    channelModel->clear();
+    usersTreeModel->setRoster({});
+    pages_->setBase(chatPage_);
+}
+
+void UiController::endSessionUi() {
     serverHeader_->setSettingsVisible(false);
 
     // Pages and overlays that act on the server are for this login only.
@@ -976,12 +996,6 @@ void UiController::showAuthUI() {
     synapsys::ui::Overlay::closeAll(mainWindow, synapsys::ui::Scope::Session);
     if (memberCard_) memberCard_->hide();
     chatPage_->noticeBar()->hide();
-    sidebarSwitch_->setPage(SidebarSwitch::Page::Channels);
-
-    pages_->setBase(loginPage_);
-
-    // The page comes back as it was left; the password typed into it does not.
-    loginUi_->inputPass->clear();
 
     // Nor the last server's avatars, which are written out and let go.
     if (messageModel) messageModel->setAvatarScope(QString());

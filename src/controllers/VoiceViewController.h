@@ -31,6 +31,9 @@ namespace synapsys::controller {
         /** @return @p channelId's name as the list shows it; empty when it is not there. */
         QString channelName(quint64 channelId) const;
 
+        /** @return The name a room goes by: the lobby's, or its own. */
+        QString roomName(quint64 channelId, quint64 roomId) const;
+
         VoiceViewController(VoiceController* voice, ChatPage* page, QTreeView* channelTree, QStandardItemModel* channels,
                             UsersTreeModel* members, session::ClientSession* session, QObject* parent = nullptr);
 
@@ -47,9 +50,6 @@ namespace synapsys::controller {
     private:
         /** @return Who is in @p channelId's call, as they are shown. */
         QVector<VoiceFace> facesOf(quint64 channelId) const;
-
-        /** @return The name a room goes by: the lobby's, or its own. */
-        QString roomName(quint64 channelId, quint64 roomId) const;
 
         void refreshRooms();
         /** @brief The list after calls changed: @p channelId's, or any of them when 0. */

@@ -29,6 +29,10 @@
 #include "src/controllers/VoiceCues.h"
 #include "src/controllers/NotesController.h"
 #include "src/controllers/MyCalendarController.h"
+#include "src/controllers/ServerSwitchController.h"
+#include "src/ui/components/elements/ServerSwitch/ServerMenu.h"
+#include "src/ui/Icons.h"
+#include "src/ui/Menu.h"
 #include "src/utils/AnimatedPicture.h"
 #include "src/utils/PictureMovie.h"
 #include "src/utils/TextSanitize.h"
@@ -164,6 +168,10 @@ AppController::AppController(
 
     threadController_->setComposer(threadComposer_);
     composerController_->setThreadStarter([this] { threadController_->startNew(); });
+
+    // What is left written is kept per server, for coming back after a switch.
+    for (ComposerController* composer : { composerController_, threadComposer_ })
+        composer->setServerKey([this] { return this->socketManager->connectedServerId(); });
 }
 
 // --- Wiring ---
@@ -516,6 +524,16 @@ void AppController::connectSignals() {
     switcher->setContext(Qt::WidgetWithChildrenShortcut);
     connect(switcher, &QShortcut::activated, this, &AppController::openQuickSwitcher);
 
+    // Ctrl+1–9 the saved servers in their order, Ctrl+Tab the one switched from last.
+    for (int n = 1; n <= 9; ++n) {
+        auto* nth = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key(Qt::Key_0 + n)), uiController->chatPage());
+        nth->setContext(Qt::WidgetWithChildrenShortcut);
+        connect(nth, &QShortcut::activated, this, [this, n] { serverSwitch_->switchToNth(n); });
+    }
+    auto* back = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_Tab), uiController->chatPage());
+    back->setContext(Qt::WidgetWithChildrenShortcut);
+    connect(back, &QShortcut::activated, this, [this] { serverSwitch_->switchBack(); });
+
     // And Ctrl+F looks for something said.
     auto* find = new QShortcut(QKeySequence::Find, uiController->chatPage());
     find->setContext(Qt::WidgetWithChildrenShortcut);
@@ -644,6 +662,22 @@ void AppController::connectSignals() {
                                                                          uiController->getChannelModel(),
                                                                          uiController->getUsersTreeModel(), session_, this);
     voiceViewController_->connectSignals();
+
+    // To another saved server in place: the header's menu, Ctrl+K, Ctrl+1–9 and Ctrl+Tab.
+    serverSwitch_ = new ServerSwitchController(authController_, serverListController_, socketManager, messageController, session_,
+                                               uiController, prompts_, mainWindow, this);
+    ServerSwitchController::Hooks hooks;
+    hooks.leave = [this] {
+        // As Disconnect does: a login not remembered ends its chain of tokens on the server first.
+        if (!authController_->isRememberedSession()) socketManager->sendLogout();
+        leaveServer(false);
+    };
+    hooks.toSignInPage = [this] { disconnectFromServer(); };
+    hooks.callPlace = [this] { return callPlace(); };
+    hooks.leaveCall = [this] { voiceController_->leave(); };
+    serverSwitch_->setHooks(std::move(hooks));
+    serverSwitch_->connectSignals();
+    connect(uiController->chatPage()->serverHeader(), &ServerHeader::serversRequested, this, &AppController::openServerMenu);
     connect(voiceViewController_, &synapsys::controller::VoiceViewController::profileRequested, uiController, &UiController::showMemberCard);
     connect(voiceViewController_, &synapsys::controller::VoiceViewController::messageRequested, uiController, &UiController::requestStartDm);
     connect(voiceViewController_, &synapsys::controller::VoiceViewController::openChannelRequested, this, &AppController::openChannel);
@@ -823,6 +857,10 @@ void AppController::connectSignals() {
 // --- Session teardown, the one operation that has to reach every controller ---
 
 void AppController::disconnectFromServer() {
+    leaveServer(true);
+}
+
+void AppController::leaveServer(bool toSignIn) {
     appLock_->endSession();
     composerController_->resetComposerMode();
     threadComposer_->resetComposerMode();
@@ -868,10 +906,67 @@ void AppController::disconnectFromServer() {
     network::DmHistoryStore::closeAll();
 
     // Drops user, channel, DM peer, ephemeral caches/dividers, pending DM
-    // modes, and scrubs the DM identity + storage password.
+    // modes, and scrubs the DM identity + storage password. A switch keeps
+    // what was left written, under its server; a sign-out nothing.
+    for (ComposerController* composer : { composerController_, threadComposer_ }) composer->setKeepDrafts(!toSignIn);
     session_->clear();
+    for (ComposerController* composer : { composerController_, threadComposer_ }) composer->setKeepDrafts(false);
 
-    uiController->showAuthUI();
+    if (toSignIn) uiController->showAuthUI();
+    else uiController->showSwitchingUI();
+}
+
+QString AppController::callPlace() const {
+    using synapsys::controller::VoiceController;
+    if (voiceController_->phase() == VoiceController::Phase::Out) return {};
+    if (voiceController_->dmPeer() != 0) return text("label.switchCallPlaceDm");
+
+    // "Lounge", or "Lounge › Raid team" in a room.
+    const quint64 channel = voiceController_->channel();
+    QString place = voiceViewController_->channelName(channel);
+    const quint64 me = quint64(session_->user().userId());
+    for (const auto& member : voiceController_->members(channel))
+        if (member.userId == me && member.roomId != 0)
+            place += QStringLiteral(" \u203A ") + voiceViewController_->roomName(channel, member.roomId);
+    return place.isEmpty() ? text("label.switchCallPlaceDm") : place;
+}
+
+void AppController::openServerMenu(const QPoint& at) {
+    if (!session_->isAuthenticated()) return;
+
+    // Each saved server, a tick on this one, a lock where it asks for the password; then Add, and Disconnect last.
+    using synapsys::ui::ServerMenuEntry;
+    QVector<ServerMenuEntry> rows;
+    const QString here = serverSwitch_->currentServerId();
+    const QVector<synapsys::model::SavedServer> servers = serverSwitch_->servers();
+    for (int i = 0; i < servers.size(); ++i) {
+        const synapsys::model::SavedServer& server = servers.at(i);
+        ServerMenuEntry row;
+        row.id = server.id;
+        row.name = synapsys::text::serverName(server.name.isEmpty() ? server.host : server.name);
+        row.address = network::ServerAddress{ server.host, server.port }.text();
+        row.iconBase64 = server.iconBase64;
+        row.keys = i < 9 ? QStringLiteral("Ctrl+%1").arg(i + 1) : QString();
+        row.current = server.id == here;
+        row.asksPassword = AuthController::savedSignIn(server.id).asksPassword;
+        if (row.current && row.asksPassword) row.note = text("label.needsPasswordBack");
+        rows.append(row);
+    }
+
+    synapsys::ui::Menu menu(mainWindow);
+    menu.setObjectName(QStringLiteral("serverMenu"));
+    QString picked;
+    synapsys::ui::addServerRows(menu, rows, [&picked](const QString& id) { picked = id; });
+    menu.addSeparator();
+    QAction* add = menu.addAction(synapsys::ui::menuIcon(u"plus"), text("action.addServer"));
+    menu.addSeparator();
+    QAction* leave = synapsys::ui::Menu::markDanger(menu.addAction(text("action.disconnect")), u"logout");
+
+    // Acted on once the menu is gone: a switch may ask something first.
+    QAction* chosen = menu.exec(at);
+    if (chosen == add) serverListController_->addWhileSignedIn();
+    else if (chosen == leave) signOut();
+    else if (!picked.isEmpty()) serverSwitch_->switchTo(picked);
 }
 
 void AppController::signOut() {
@@ -1196,6 +1291,21 @@ void AppController::openQuickSwitcher() {
 
     using Target = QuickSwitcher::Target;
     QVector<Target> targets;
+
+    // The other saved servers, on top, with the keys that reach them too.
+    const QString here = serverSwitch_->currentServerId();
+    const QVector<synapsys::model::SavedServer> servers = serverSwitch_->servers();
+    for (int i = 0; i < servers.size(); ++i) {
+        const synapsys::model::SavedServer& server = servers.at(i);
+        if (server.id == here) continue;
+        Target t;
+        t.kind = Target::Kind::Server;
+        t.id = server.id;
+        t.name = synapsys::text::serverName(server.name.isEmpty() ? server.host : server.name);
+        t.detail = i < 9 ? QStringLiteral("Ctrl+%1").arg(i + 1) : QString();
+        t.iconBase64 = server.iconBase64;
+        targets.append(t);
+    }
     const QString openChannelId = session_->currentDmPeerId().isEmpty() && session_->currentChannelId() != 0
         ? QString::number(session_->currentChannelId()) : QString();
 
@@ -1236,8 +1346,9 @@ void AppController::openQuickSwitcher() {
 
     auto* content = new QuickSwitcher(targets);
     connect(content, &QuickSwitcher::chosen, this, [this](const QuickSwitcher::Target& t) {
-        if (t.kind == QuickSwitcher::Target::Kind::Channel) openChannel(t.id);
-        else                                                switchToDmConversation(t.id);
+        if (t.kind == QuickSwitcher::Target::Kind::Channel)     openChannel(t.id);
+        else if (t.kind == QuickSwitcher::Target::Kind::Server) serverSwitch_->switchTo(t.id);
+        else                                                    switchToDmConversation(t.id);
     });
 
     synapsys::ui::OverlayOptions options;

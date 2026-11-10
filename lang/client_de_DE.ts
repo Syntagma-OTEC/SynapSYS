@@ -253,6 +253,22 @@ Neue Identität: %3</translation>
             <source>button.restartNow</source>
             <translation>Jetzt neu starten</translation>
         </message>
+        <message>
+            <source>label.switchCallPlaceDm</source>
+            <translation>einem Anruf</translation>
+        </message>
+        <message>
+            <source>label.needsPasswordBack</source>
+            <translation>Braucht dein Passwort für die Rückkehr</translation>
+        </message>
+        <message>
+            <source>action.addServer</source>
+            <translation>Server hinzufügen …</translation>
+        </message>
+        <message>
+            <source>action.disconnect</source>
+            <translation>Trennen</translation>
+        </message>
     </context>
     <context>
         <name>DateTimeFormat</name>
@@ -5491,6 +5507,10 @@ In deiner E-Mail-App öffnen?</translation>
             <source>tooltip.disconnect</source>
             <translation>Trennen</translation>
         </message>
+        <message>
+            <source>tooltip.switchServer</source>
+            <translation>Server wechseln</translation>
+        </message>
     </context>
     <context>
         <name>AuditLogSection</name>
@@ -6705,6 +6725,14 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>label.quickSwitcherHint</source>
             <translation>↑ ↓ zum Wählen, Eingabe zum Öffnen, Esc zum Schließen. Mit # nur Kanäle, mit @ nur Unterhaltungen.</translation>
+        </message>
+        <message>
+            <source>label.quickSwitcherServers</source>
+            <translation>SERVER</translation>
+        </message>
+        <message>
+            <source>label.quickSwitcherThisServer</source>
+            <translation>KANÄLE UND DIREKTNACHRICHTEN · DIESER SERVER</translation>
         </message>
     </context>
     <context>
@@ -17610,6 +17638,18 @@ Erreicht unter %2</translation>
             <source>button.close</source>
             <translation>Schließen</translation>
         </message>
+        <message>
+            <source>row.nthServer</source>
+            <translation>Zum n-ten gespeicherten Server</translation>
+        </message>
+        <message>
+            <source>row.previousServer</source>
+            <translation>Zurück zum letzten Server</translation>
+        </message>
+        <message>
+            <source>key.tab</source>
+            <translation>Tab</translation>
+        </message>
     </context>
     <context>
         <name>synapsys::controller::BlockController</name>
@@ -21772,6 +21812,96 @@ Erreicht unter %2</translation>
         <message>
             <source>messageBox.imported.body</source>
             <translation>%1 importiert, %2 übersprungen.</translation>
+        </message>
+    </context>
+    <context>
+        <name>ServerSwitchController</name>
+        <message>
+            <source>messageBox.leaveVoice.title</source>
+            <translation>Sprachkanal verlassen, um zu wechseln?</translation>
+        </message>
+        <message>
+            <source>messageBox.leaveVoice.body</source>
+            <translation>Du bist in %1 auf %2. Der Wechsel zu %3 beendet das.</translation>
+        </message>
+        <message>
+            <source>button.leaveAndSwitch</source>
+            <translation>Verlassen und wechseln</translation>
+        </message>
+        <message>
+            <source>button.stay</source>
+            <translation>Bleiben</translation>
+        </message>
+        <message>
+            <source>label.switchingTo</source>
+            <translation>Wechsel zu %1</translation>
+        </message>
+        <message>
+            <source>label.switchingBackTo</source>
+            <translation>Zurück zu %1</translation>
+        </message>
+        <message>
+            <source>label.switchingWithSaved</source>
+            <translation>Anmeldung mit deiner gespeicherten Anmeldung …</translation>
+        </message>
+        <message>
+            <source>label.switchingSigningIn</source>
+            <translation>Anmeldung …</translation>
+        </message>
+        <message>
+            <source>label.switchingNeedsPassword</source>
+            <translation>Melde dich erneut an, um zurückzukehren.</translation>
+        </message>
+        <message>
+            <source>button.backTo</source>
+            <translation>Zurück zu %1</translation>
+        </message>
+        <message>
+            <source>tooltip.asksPassword</source>
+            <translation>Fragt nach dem Passwort</translation>
+        </message>
+        <message>
+            <source>label.savedServers</source>
+            <translation>GESPEICHERTE SERVER</translation>
+        </message>
+    </context>
+    <context>
+        <name>ServerSignInDialog</name>
+        <message>
+            <source>label.signInTo</source>
+            <translation>Bei %1 anmelden</translation>
+        </message>
+        <message>
+            <source>label.signInStillOn</source>
+            <translation>%1 · du bleibst auf %2, bis das klappt</translation>
+        </message>
+        <message>
+            <source>label.signInAfterFailed</source>
+            <translation>Wechsel zu %1 fehlgeschlagen. Melde dich bei %2 an, um weiterzumachen.</translation>
+        </message>
+        <message>
+            <source>label.signInUsername</source>
+            <translation>BENUTZERNAME</translation>
+        </message>
+        <message>
+            <source>label.signInPassword</source>
+            <translation>PASSWORT</translation>
+        </message>
+        <message>
+            <source>label.staySignedIn</source>
+            <translation>Auf diesem Gerät angemeldet bleiben</translation>
+        </message>
+        <message>
+            <source>button.cancel</source>
+            <translation>Abbrechen</translation>
+        </message>
+        <message>
+            <source>button.signInAndSwitch</source>
+            <translation>Anmelden und wechseln</translation>
+        </message>
+        <message>
+            <source>button.signIn</source>
+            <translation>Anmelden</translation>
         </message>
     </context>
 </TS>

@@ -11,6 +11,7 @@
 #include "src/ui/components/elements/Search/SearchPanel.h"
 #include "src/ui/components/elements/Inbox/InboxPanel.h"
 #include "src/ui/components/elements/Pins/PinsPanel.h"
+#include "src/ui/components/elements/ServerSwitch/SwitchingPanel.h"
 #include "src/ui/components/elements/Sidebar/PanelButton.h"
 #include "src/ui/components/elements/Sidebar/SelfPanel.h"
 #include "src/ui/components/elements/Voice/VoiceConnectedPanel.h"
@@ -121,6 +122,8 @@ void ChatPage::buildMiddle() {
     middlePages_->addWidget(calendarView_);
     middlePages_->addWidget(myCalendarView_);
     middlePages_->addWidget(schedulingView_);
+    switchingPanel_ = new SwitchingPanel(this);
+    middlePages_->addWidget(switchingPanel_);
 
     // A notice worth acting on sits under the bar, over whatever the channel shows.
     noticeBar_ = new NoticeBar(this);
@@ -193,6 +196,30 @@ void ChatPage::showMyCalendar() {
     if (columns_ && columns_->isOpen(synapsys::ui::ChatColumns::Side::Left)) columns_->close();
     setChatBeside(false);
     middlePages_->setCurrentWidget(myCalendarView_);
+}
+
+void ChatPage::showSwitching(const QString& title, const QString& line, const QString& back) {
+    if (columns_ && columns_->isOpen(synapsys::ui::ChatColumns::Side::Left)) columns_->close();
+    setChatBeside(false);
+    switchingPanel_->setStep(title, line, back);
+    middlePages_->setCurrentWidget(switchingPanel_);
+    channelBar_->clear();
+
+    // Nothing to write in until a channel of the other server is open.
+    composerWanted_ = false;
+    refreshComposer();
+    ui_->channelTree->hide();
+    favouritesTree_->hide();
+    switchingRows_->show();
+}
+
+void ChatPage::endSwitching() {
+    if (!switchingRows_->isVisible() && middlePages_->currentWidget() != switchingPanel_) return;
+    switchingRows_->hide();
+    ui_->channelTree->show();
+    if (middlePages_->currentWidget() == switchingPanel_) middlePages_->setCurrentWidget(messagesPage_);
+    composerWanted_ = true;
+    refreshComposer();
 }
 
 void ChatPage::showChannelView(synapsys::model::ChannelType type) {
@@ -491,6 +518,9 @@ void ChatPage::buildSidebar() {
     channels->setSpacing(0);
     channels->addWidget(favouritesTree_);
     channels->addWidget(ui_->channelTree, 1);
+    switchingRows_ = new SwitchingRows(channelsPage_);
+    switchingRows_->hide();
+    channels->addWidget(switchingRows_, 1);
 
     sidebarPages_ = new QStackedWidget(this);
     sidebarPages_->setObjectName("sidebarPages");

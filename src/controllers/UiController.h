@@ -347,6 +347,14 @@ namespace synapsys::controller {
         void showAuthUI();
 
         /**
+         * @brief Ends what the session showed, for a switch to another saved server: the chat page stays.
+         *
+         * As showAuthUI() leaves things, but on the chat page, with the channel
+         * and member lists emptied for the other server's.
+         */
+        void showSwitchingUI();
+
+        /**
          * @brief Turns the message view's multi-select mode on or off.
          * @param active true to start choosing messages.
          */
@@ -659,6 +667,9 @@ namespace synapsys::controller {
 
         /** @brief Model backing the users tree. */
         UsersTreeModel* usersTreeModel = nullptr;
+
+        /** @brief What showAuthUI() and showSwitchingUI() both end: pages, pop-ups and pickers of the session. */
+        void endSessionUi();
 
         /** @brief Model storing chat messages displayed in the message view. */
         UiMessageModel* messageModel;

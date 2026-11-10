@@ -387,11 +387,12 @@ them secret. The credentials page offers to save your backup codes and seed
 phrase to a file of your choosing, readable by you alone; that file is plain
 text and yours to keep safe.
 
-What you have written but not sent is kept for each channel and conversation
-in memory only, until you log out, and is never written to disk.
+What you have written but not sent is kept for each server, channel and
+conversation in memory only, through switches between saved servers, until you
+disconnect, and is never written to disk.
 
-A remembered login is kept in your operating system's credential store, not in
-these files: the resume token that logs this device back in (see
+A remembered login, one for each saved server, is kept in your operating
+system's credential store, not in these files: the resume token that logs this device back in (see
 [Your password](#your-password)) and a random device key, made when you tick
 "remember me", that opens a wrap of the vault's own. Nothing derived from your
 password is kept, so the store holds nothing to guess the password from.
@@ -1038,6 +1039,13 @@ Disconnecting a login that is not remembered ends its chain on the server
 too, so a token copied from that device is worth nothing afterwards. A
 device is asked for the password again after 30 days unused (RESUME_DAYS) and
 90 days after it was last typed in any case.
+
+**Switching servers.** Going over to another saved server ends the session you
+are in first, as Disconnect does, so there is one connection at a time. The
+other server's identity is checked as at any connection, and a server not
+seen before asks first. A server with a remembered login signs in with it;
+otherwise its password is asked for. If the switch fails, the server you left
+signs you back in with its remembered login, or asks its password.
 
 ## Apoptosis Codes
 

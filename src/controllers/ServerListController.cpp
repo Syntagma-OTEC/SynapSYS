@@ -58,18 +58,7 @@ void ServerListController::connectSignals() {
             const network::ServerAddress address = dialog->address();
             if (address.host.isEmpty()) return;
 
-            // An automatic port is its own entry: it may lead elsewhere than any given one.
-            for (const auto& s : serverManager_.servers()) {
-                if (s.host.compare(address.host, Qt::CaseInsensitive) == 0 && s.port == address.port) {
-                    prompts_->info(
-                        QCoreApplication::translate("AppController", "messageBox.serverAlreadyAdded.title"),
-                        // One call: a name holding "%2" must not take the address's place.
-                        QCoreApplication::translate("AppController", "messageBox.serverAlreadyAdded.body")
-                            .arg(s.name, network::ServerAddress{ s.host, s.port }.text())
-                    );
-                    return;
-                }
-            }
+            if (alreadySaved(address)) return;
 
             pendingAddServerId_ = QUuid::createUuid().toString(QUuid::WithoutBraces);
             pendingAddHost_     = address.host;
@@ -158,6 +147,39 @@ void ServerListController::connectSignals() {
 void ServerListController::populateServerList() {
     serverListModel_->refresh();
     restoreServerSelection();
+    emit serversChanged();
+}
+
+bool ServerListController::alreadySaved(const network::ServerAddress& address) {
+    // An automatic port is its own entry: it may lead elsewhere than any given one.
+    for (const auto& s : serverManager_.servers()) {
+        if (s.host.compare(address.host, Qt::CaseInsensitive) == 0 && s.port == address.port) {
+            prompts_->info(
+                QCoreApplication::translate("AppController", "messageBox.serverAlreadyAdded.title"),
+                // One call: a name holding "%2" must not take the address's place.
+                QCoreApplication::translate("AppController", "messageBox.serverAlreadyAdded.body")
+                    .arg(s.name, network::ServerAddress{ s.host, s.port }.text())
+            );
+            return true;
+        }
+    }
+    return false;
+}
+
+void ServerListController::addWhileSignedIn() {
+    auto* dialog = new ui::AddServerDialog;
+    connect(dialog, &QDialog::accepted, this, [this, dialog] {
+        const network::ServerAddress address = dialog->address();
+        if (address.host.isEmpty() || alreadySaved(address)) return;
+
+        // No probe: it would end the session. Its identity is asked about at the first connection.
+        serverManager_.add(address.text(), address.host, address.port);
+        populateServerList();
+    });
+
+    ui::OverlayOptions options;
+    options.scope = ui::Scope::App;
+    ui::Overlay::open(dialog, mainWindow_, options);
 }
 
 QString ServerListController::selectedServerId() const {
@@ -192,6 +214,7 @@ void ServerListController::onServerContextMenuRequested(const QPoint& pos) {
         if (confirmed) {
             serverManager_.remove(serverId);
             socketManager_->forgetServerIdentity(serverId);
+            emit serverRemoved(serverId);
             populateServerList();
         }
     } else if (chosen == retrustAction) {

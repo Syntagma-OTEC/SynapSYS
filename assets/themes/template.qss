@@ -322,6 +322,40 @@ QWidget#channelPlaceholder QLabel#channelPlaceholderGlyph {
     border-radius: 36px;
 }
 
+/* The saved servers in the header's menu: each row paints its own light, on the menu. */
+QWidget#serverMenuRow {
+    background: transparent;
+}
+
+/* While switching to another saved server: what is going on, a bar that moves, and the way back. */
+QWidget#switchingPanel QLabel {
+    background: transparent;
+}
+
+QLabel#switchingTitle {
+    color: @text-bright@;
+    font-size: @type-heading-size@;
+    font-weight: @type-heading-weight@;
+}
+
+QLabel#switchingLine {
+    color: @text-muted@;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
+}
+
+QProgressBar#switchingBar {
+    background-color: @hover-surface@;
+    border: none;
+    border-radius: 2px;
+    max-height: 4px;
+}
+
+QProgressBar#switchingBar::chunk {
+    background-color: @accent@;
+    border-radius: 2px;
+}
+
 QLabel#createChannelTitle {
     color: @text-bright@;
     font-size: @type-title-size@;
@@ -1573,6 +1607,7 @@ QScrollArea#streamPeopleScroll,
 QWidget#chatControls,
 QWidget#channelBar,
 QWidget#channelPlaceholder,
+QWidget#switchingPanel,
 QWidget#searchPanel,
 QWidget#inboxPanel,
 QWidget#pinsPanel,
