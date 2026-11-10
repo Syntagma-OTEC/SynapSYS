@@ -61,7 +61,14 @@ namespace synapsys::utils::ics {
     };
 
     /** @return What @p file holds; nothing in it when it is none. */
-    Parsed read(const QByteArray& file);
+    /** @brief How much a reader takes, and what it keeps: a server's calendar's, or more for My calendar. */
+    struct Options {
+        qsizetype maxBytes = kMaxFileBytes;
+        int       maxEvents = kMaxImported;
+        bool      yearly = false;     ///< Keep "every year": My calendar has it, no server does.
+    };
+
+    Parsed read(const QByteArray& file, const Options& options = {});
 
     /** @return @p text as a value was written: \n, \, \; and \\ undone. */
     QString unescape(const QString& text);

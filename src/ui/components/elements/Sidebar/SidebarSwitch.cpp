@@ -101,7 +101,7 @@ void SidebarSwitch::retranslate() {
     channels_->setAccessibleName(tr("button.sidebarChannels"));
     messages_->setToolTip(tr("tooltip.sidebarMessages"));
     messages_->setAccessibleName(tr("button.sidebarMessages"));
-    personal_->setToolTip(tr("tooltip.sidebarPersonal"));
+    personal_->setToolTip(tr("button.sidebarPersonal"));
     personal_->setAccessibleName(tr("button.sidebarPersonal"));
 }
 

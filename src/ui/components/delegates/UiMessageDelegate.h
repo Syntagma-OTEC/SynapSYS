@@ -198,6 +198,9 @@ public:
 
     /** @brief Whether a note's hover bar offers Forward: only while connected to a server to forward to. */
     void setNotesForwardable(bool can) { canForwardNotes_ = can; }
+
+    /** @brief Whether a note's hover bar offers "Add to my calendar": while My calendar is open on this device. */
+    void setNotesCalendarable(bool can) { canCalendarNotes_ = can; }
     bool isNotesContext() const { return isNotesContext_; }
 
     /** @brief What the chip under a message that started a thread says of it. */
@@ -434,6 +437,9 @@ public:
 
     /** @brief A note's Forward was clicked in its hover bar. */
     void forwardRequested(const QModelIndex& index);
+
+    /** @brief A note's "Add to my calendar" was clicked in its hover bar. */
+    void calendarRequested(const QModelIndex& index);
 
     /** @brief A note's More was clicked in its hover bar: its menu, opened at @p at on screen. */
     void moreRequested(const QModelIndex& index, const QPoint& at);
@@ -1401,6 +1407,7 @@ private:
     /** @brief Where a note's Forward and More are in its hover bar; null when not offered. */
     QRect forwardButtonRect(const QRect& r, const QModelIndex& index) const;
     QRect moreButtonRect(const QRect& r, const QModelIndex& index) const;
+    QRect calendarButtonRect(const QRect& r, const QModelIndex& index) const;
 
     /** @brief The message to highlight after a jump, empty for none. */
     QString flashedMessageId_;
@@ -1442,6 +1449,7 @@ private:
     bool isDmContext_ = false;
     bool isNotesContext_ = false;
     bool canForwardNotes_ = false;   ///< See setNotesForwardable().
+    bool canCalendarNotes_ = false;  ///< See setNotesCalendarable().
 
     /** @brief True while messages are being chosen. */
     bool bulkModeActive_ = false;

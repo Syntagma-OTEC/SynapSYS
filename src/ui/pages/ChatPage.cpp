@@ -105,7 +105,6 @@ void ChatPage::buildMiddle() {
     mediaView_ = new MediaView(sounds_, this);
     calendarView_ = new CalendarView(this);
     myCalendarView_ = new CalendarView(this);
-    myCalendarView_->setObjectName(QStringLiteral("myCalendarView"));
     schedulingView_ = new SchedulingView(this);
 
     // As small as the kind open asks for: a docs editor nobody has open keeps no window wide.

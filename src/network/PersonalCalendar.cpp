@@ -144,8 +144,197 @@ std::optional<PersonalCalendar::Event> PersonalCalendar::clean(Event e) {
     if (e.untilMs != 0 && (e.untilMs < e.startMs || e.repeat == ev::Repeat::None)) e.untilMs = 0;
     if (!ev::isZone(e.zone)) e.zone = QString::fromUtf8(QTimeZone::systemTimeZoneId());
     e.colour = std::clamp(e.colour, 0, model::lists::kColours - 1);
+    e.source = cleanSource(e.source);
     if (std::find(std::begin(kReminders), std::end(kReminders), e.reminder) == std::end(kReminders)) e.reminder = -1;
     return e;
+}
+
+namespace {
+    /** @return A server event's times and words as a copy remembers them: what it was, or what it became. */
+    QJsonObject cleanSnapshot(const QJsonObject& snap) {
+        QJsonObject out;
+        for (const char* key : { "start", "end", "until" })
+            if (const qint64 ms = snap.value(QLatin1String(key)).toString().toLongLong(); ms > 0) out.insert(QLatin1String(key), QString::number(ms));
+        if (const QString title = synapsys::text::leftCodePoints(oneLine(snap.value("title").toString()), ev::kMaxTitleChars); !title.isEmpty())
+            out.insert("title", title);
+        out.insert("repeat", ev::repeatKey(ev::repeatFromKey(snap.value("repeat").toString()).value_or(ev::Repeat::None)));
+        if (snap.value("allDay").toBool()) out.insert("allDay", true);
+        return out;
+    }
+}
+
+QJsonObject PersonalCalendar::cleanSource(const QJsonObject& source) {
+    QJsonObject out;
+    const QString kind = source.value("kind").toString();
+    static const QRegularExpression digits(QStringLiteral("^[0-9]{1,20}$"));
+    static const QRegularExpression hex(QStringLiteral("^[0-9a-f]{32}$"));
+    auto name = [&](const char* key) {
+        const QString n = synapsys::text::leftCodePoints(oneLine(source.value(QLatin1String(key)).toString()), PersonalNotes::kMaxSourceChars);
+        if (!n.isEmpty()) out.insert(QLatin1String(key), n);
+    };
+    auto id = [&](const char* key, const QRegularExpression& shape) {
+        if (const QString v = source.value(QLatin1String(key)).toString(); shape.match(v).hasMatch()) out.insert(QLatin1String(key), v);
+    };
+
+    if (kind == QLatin1String("server")) {
+        out.insert("kind", kind);
+        for (const char* key : { "server", "channel", "organiser" }) name(key);
+        for (const char* key : { "channelId", "eventId" }) id(key, digits);
+        static const QRegularExpression serverId(QStringLiteral("^[A-Za-z0-9_.:-]{1,64}$"));
+        id("serverId", serverId);
+        static const QRegularExpression base64(QStringLiteral("^[A-Za-z0-9+/]+={0,2}$"));
+        if (const QString icon = source.value("serverIcon").toString();
+            icon.size() <= PersonalNotes::kMaxSourcePictureChars && base64.match(icon).hasMatch())
+            out.insert("serverIcon", icon);
+        if (const qint64 saved = source.value("savedMs").toString().toLongLong(); saved > 0) out.insert("savedMs", QString::number(saved));
+        out.insert("snap", cleanSnapshot(source.value("snap").toObject()));
+        if (source.value("pending").isObject()) out.insert("pending", cleanSnapshot(source.value("pending").toObject()));
+        if (source.value("gone").toBool()) out.insert("gone", true);
+        if (source.value("kept").toBool()) out.insert("kept", true);
+        return out;
+    }
+    if (kind == QLatin1String("note")) {
+        out.insert("kind", kind);
+        name("notebook");
+        id("notebookId", digits);
+        id("noteId", hex);
+        if (const qint64 at = source.value("noteMs").toString().toLongLong(); at > 0) out.insert("noteMs", QString::number(at));
+        return out;
+    }
+    return out;
+}
+
+int PersonalCalendar::removeFromServer(const QString& serverId) {
+    if (!open_ || serverId.isEmpty()) return 0;
+    const qsizetype before = events_.size();
+    events_.removeIf([&](const Event& e) {
+        return e.source.value("kind").toString() == QLatin1String("server") && e.source.value("serverId").toString() == serverId;
+    });
+    const int removed = int(before - events_.size());
+    if (removed > 0) {
+        saveSoon();
+        emit changed();
+    }
+    return removed;
+}
+
+QJsonObject PersonalCalendar::snapshotOf(const model::events::EventInfo& info, const QString& title) {
+    QJsonObject snap{ { "start", QString::number(info.startMs) }, { "end", QString::number(info.endMs) }, { "title", title },
+                      { "repeat", ev::repeatKey(info.repeat) } };
+    if (info.untilMs > 0) snap.insert("until", QString::number(info.untilMs));
+    if (info.allDay) snap.insert("allDay", true);
+    return cleanSnapshot(snap);
+}
+
+const PersonalCalendar::Event* PersonalCalendar::savedFrom(const QString& serverId, const QString& eventId) const {
+    for (const Event& e : events_)
+        if (e.source.value("kind").toString() == QLatin1String("server") && e.source.value("serverId").toString() == serverId
+            && e.source.value("eventId").toString() == eventId)
+            return &e;
+    return nullptr;
+}
+
+void PersonalCalendar::noteServerEvent(const QString& serverId, const QString& eventId, const QJsonObject& snapshot) {
+    if (!open_ || serverId.isEmpty()) return;
+    const QJsonObject now = cleanSnapshot(snapshot);
+    bool any = false;
+    for (Event& e : events_) {
+        if (e.source.value("kind").toString() != QLatin1String("server") || e.source.value("serverId").toString() != serverId
+            || e.source.value("eventId").toString() != eventId)
+            continue;
+
+        // As it was when saved, or as last decided: nothing to say. Else the change, once.
+        QJsonObject source = e.source;
+        const bool same = source.value("snap").toObject() == now;
+        if (same) {
+            source.remove("pending");
+        } else {
+            source.insert("pending", now);
+        }
+        source.remove("gone");
+        source.remove("kept");
+        if (source == e.source) continue;
+        e.source = source;
+        any = true;
+    }
+    if (any) {
+        saveSoon();
+        emit changed();
+    }
+}
+
+void PersonalCalendar::noteServerGone(const QString& serverId, const QString& eventId) {
+    if (!open_ || serverId.isEmpty()) return;
+    bool any = false;
+    for (Event& e : events_) {
+        if (e.source.value("kind").toString() != QLatin1String("server") || e.source.value("serverId").toString() != serverId
+            || e.source.value("eventId").toString() != eventId || e.source.value("gone").toBool())
+            continue;
+        e.source.insert("gone", true);
+        e.source.remove("pending");
+        any = true;
+    }
+    if (any) {
+        saveSoon();
+        emit changed();
+    }
+}
+
+void PersonalCalendar::noteServerSpan(const QString& serverId, const QString& channelId, qint64 fromMs, qint64 toMs,
+                                      const QSet<QString>& eventIds) {
+    if (!open_ || serverId.isEmpty() || toMs <= fromMs) return;
+    QStringList gone;
+    for (const Event& e : std::as_const(events_)) {
+        const QJsonObject& s = e.source;
+        if (s.value("kind").toString() != QLatin1String("server") || s.value("serverId").toString() != serverId
+            || s.value("channelId").toString() != channelId || eventIds.contains(s.value("eventId").toString()) || s.value("gone").toBool())
+            continue;
+
+        // Only one that would have been shown in the stretch: elsewhere, it may simply not have been asked for.
+        const QJsonObject snap = s.value("snap").toObject();
+        ev::EventInfo was;
+        was.startMs = snap.value("start").toString().toLongLong();
+        was.endMs = snap.value("end").toString().toLongLong();
+        was.allDay = snap.value("allDay").toBool();
+        was.repeat = ev::repeatFromKey(snap.value("repeat").toString()).value_or(ev::Repeat::None);
+        was.untilMs = snap.value("until").toString().toLongLong();
+        was.zone = e.zone;
+        if (was.startMs <= 0 || ev::occurrences(was, fromMs, toMs, 1).isEmpty()) continue;
+        gone << s.value("eventId").toString();
+    }
+    for (const QString& id : std::as_const(gone)) noteServerGone(serverId, id);
+}
+
+PersonalCalendar::Result PersonalCalendar::resolveChange(const QString& id, bool take) {
+    if (!open_) return Result::Locked;
+    const auto it = std::find_if(events_.begin(), events_.end(), [&](const Event& x) { return x.id == id; });
+    if (it == events_.end()) return Result::NoSuchEvent;
+    QJsonObject source = it->source;
+
+    // Deleted there: kept here as it is, and not asked about again.
+    if (source.value("gone").toBool()) {
+        source.insert("kept", true);
+        it->source = cleanSource(source);
+        saveSoon();
+        emit changed();
+        return Result::Ok;
+    }
+
+    const QJsonObject pending = source.value("pending").toObject();
+    if (pending.isEmpty()) return Result::Ok;
+    Event copy = *it;
+    if (take) {
+        copy.startMs = pending.value("start").toString().toLongLong();
+        copy.endMs = pending.value("end").toString().toLongLong();
+        if (const QString title = pending.value("title").toString(); !title.isEmpty()) copy.title = title;
+        copy.repeat = ev::repeatFromKey(pending.value("repeat").toString()).value_or(ev::Repeat::None);
+        copy.untilMs = pending.value("until").toString().toLongLong();
+        copy.allDay = pending.value("allDay").toBool();
+    }
+    source.insert("snap", pending);
+    source.remove("pending");
+    copy.source = source;
+    return update(copy);
 }
 
 PersonalCalendar::Result PersonalCalendar::add(const Event& e, QString* id) {

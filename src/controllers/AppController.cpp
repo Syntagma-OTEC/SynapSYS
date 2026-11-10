@@ -68,6 +68,9 @@
 #include <QJsonDocument>
 #include <QShortcut>
 #include "ui_chatPage.h"
+#include "src/ui/components/elements/Sidebar/SidebarSwitch.h"
+
+#include <memory>
 
 using synapsys::controller::AppController;
 
@@ -719,6 +722,32 @@ void AppController::connectSignals() {
     calendarController_->connectSignals();
     calendarController_->setVoice(voiceController_);
     calendarController_->setThreads(threadController_);
+
+    // Which server this is, for copies of its events in My calendar: its icon made small once, not per look.
+    auto icons = std::make_shared<QPair<QString, QString>>();
+    calendarController_->setServerInfo([this, icons]() -> QJsonObject {
+        model::SavedServer server;
+        if (!socketManager->isConnected() || !serverListController_->serverManager().find(socketManager->connectedServerId(), server))
+            return {};
+        if (icons->first != server.iconBase64) *icons = { server.iconBase64, NotesController::thumbnail(server.iconBase64) };
+        return QJsonObject{ { "serverId", server.id }, { "server", server.name.isEmpty() ? server.host : server.name },
+                            { "serverIcon", icons->second } };
+    });
+
+    // From My calendar back to where a copy came from: that server's calendar channel, or the note.
+    myCalendarController_->setWaysBack(
+        [this](const QString& serverId, const QString& channelId) {
+            const quint64 channel = channelId.toULongLong();
+            return socketManager->isConnected() && socketManager->connectedServerId() == serverId && channel != 0
+                && session_->channelIds().contains(channel) && session_->canIn(channel, model::ViewChannel);
+        },
+        [this](const QString& channelId, const QString& eventId, qint64 occurrence) {
+            uiController->chatPage()->sidebarSwitch()->setPage(SidebarSwitch::Page::Channels);
+            calendarController_->openEvent(channelId, eventId, occurrence);
+            openChannel(channelId);
+        },
+        [this](const QString& notebookId, const QString& noteId) { notesController_->openAt(notebookId, noteId); });
+    connect(uiController, &UiController::noteToCalendarRequested, myCalendarController_, &MyCalendarController::newFromNote);
 
     schedulingController_ = new SchedulingController(uiController->chatPage(), uiController, messageController, socketManager, session_,
                                                      calendarController_, notificationController_, prompts_, this);

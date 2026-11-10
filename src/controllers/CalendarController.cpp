@@ -24,6 +24,7 @@
 #include "src/ui/pages/ChatPage.h"
 #include "src/ui/pages/Overlay.h"
 #include "src/ui/pages/OverlayMessages.h"
+#include "src/network/PersonalCalendar.h"
 #include "src/ui/prompts/IUserPrompts.h"
 #include "src/utils/DateTimeFormat.h"
 #include "src/utils/IcsExport.h"
@@ -155,6 +156,7 @@ void CalendarController::connectSignals() {
         importTimer_->stop();
         import_ = Import();
         editWhenLoaded_.clear();
+        saveWhenLoaded_.clear();
         tick_->stop();
         if (page_) page_->calendarView()->setSoon({});
         if (answersDialog_) answersDialog_->close();
@@ -237,6 +239,7 @@ void CalendarController::connectSignals() {
     connect(panel_, &EventPanel::changeAnswersRequested, this, [this] { answer(open_.mine, true); });
     connect(panel_, &EventPanel::reminderRequested, this, &CalendarController::pickReminder);
     connect(panel_, &EventPanel::exportRequested, this, &CalendarController::exportOpen);
+    connect(panel_, &EventPanel::saveCopyRequested, this, [this] { saveCopy(open_.eventId); });
     connect(panel_, &EventPanel::answersRequested, this, &CalendarController::readAnswers);
     connect(panel_, &EventPanel::editRequested, this, &CalendarController::editOpen);
     connect(panel_, &EventPanel::deleteRequested, this, &CalendarController::deleteOpen);
@@ -317,9 +320,9 @@ void CalendarController::placeChanged() {
         return;
     }
 
-    // Another calendar: from today, nothing open.
+    // Another calendar: from today, nothing open; or at the event it was opened for.
     channel_ = id;
-    anchor_ = QDate::currentDate();
+    anchor_ = showChannel_ == id ? QDateTime::fromMSecsSinceEpoch(showOccurrence_).date() : QDate::currentDate();
     events_.clear();
     counts_.clear();
     mine_.clear();
@@ -435,6 +438,11 @@ void CalendarController::handleFrame(quint32 magic, const QJsonObject& obj) {
                 editWhenLoaded_.clear();
                 editOpen();
             }
+            // Or a copy into My calendar.
+            if (saveWhenLoaded_ == id) {
+                saveWhenLoaded_.clear();
+                saveCopy(id);
+            }
             break;
         }
 
@@ -545,6 +553,19 @@ void CalendarController::showSpan(const QJsonObject& answer) {
         mine_.insert(occurrenceKey(m["eventId"].toString(), m["occurrence"].toInteger()), m["status"].toString());
     }
 
+    // The event it was opened for, once its span is here.
+    if (showChannel_ == channel_ && events_.contains(showEvent_)) {
+        const QString event = showEvent_;
+        const qint64 occurrence = showOccurrence_;
+        showChannel_.clear();
+        showEvent_.clear();
+        openOccurrence(event, occurrence);
+    }
+
+    // What My calendar's copies of these events should know of them now.
+    const QStringList asked = asked_.split(QLatin1Char('|'));
+    if (asked.size() == 3) noteForCopies(asked.at(1).toLongLong(), asked.at(2).toLongLong());
+
     refreshView();
 }
 
@@ -566,6 +587,10 @@ void CalendarController::applyUpdate(const QJsonObject& update) {
         if (!here || (!events_.contains(id) && events_.size() >= events::kMaxEvents)) return;
 
         events_.insert(id, Event{ info, synapsys::text::displayName(unseal(info.title), events::kMaxTitleChars) });
+        if (server_) {
+            const QString server = server_().value("serverId").toString();
+            network::PersonalCalendar::instance().noteServerEvent(server, id, network::PersonalCalendar::snapshotOf(info, events_.value(id).title));
+        }
         refreshView();
         if (id != open_.eventId) return;
 
@@ -582,6 +607,7 @@ void CalendarController::applyUpdate(const QJsonObject& update) {
         const QString id = update["eventId"].toString();
         dropTimers(channelId, id);
         setReminder(channelId, id, -1);
+        if (server_) network::PersonalCalendar::instance().noteServerGone(server_().value("serverId").toString(), id);
         if (!here) return;
 
         events_.remove(id);
@@ -704,6 +730,7 @@ void CalendarController::refreshPanel() {
     d.title = e.title;
     d.loading = !open_.loaded;
     d.description = words.description;
+    d.maySaveCopy = network::PersonalCalendar::instance().isOpen();
 
     // By whom, where, and how often.
     QStringList byline{ text("label.calendarBy").arg(nameOf(e.info.organizerId)) };
@@ -1071,24 +1098,29 @@ void CalendarController::showEventMenu(const QString& eventId, qint64 occurrence
     const auto it = events_.constFind(eventId);
     if (it == events_.constEnd()) return;
 
-    // Only for whoever may change it: a menu of what cannot be done is none.
+    // A copy into My calendar for anyone; changing it only for whoever may.
     const quint64 channel = channel_.toULongLong();
     const bool mayChange = (it->info.organizerId == static_cast<quint64>(session_->user().userId()) && session_->canIn(channel, model::CreateEvents))
                         || session_->canIn(channel, model::ManageEvents);
-    if (!mayChange) return;
+    const bool maySave = network::PersonalCalendar::instance().isOpen();
+    if (!mayChange && !maySave) return;
 
     // What is pointed at is what the panel shows, and what the two are for.
     openOccurrence(eventId, occurrence);
 
     QMenu menu(page_);
-    QAction* edit = menu.addAction(text("action.calendarEdit"));
-    QAction* remove = menu.addAction(text("action.calendarDelete"));
+    QAction* save = maySave ? menu.addAction(text("action.calendarSaveCopy")) : nullptr;
+    if (save && mayChange) menu.addSeparator();
+    QAction* edit = mayChange ? menu.addAction(text("action.calendarEdit")) : nullptr;
+    QAction* remove = mayChange ? menu.addAction(text("action.calendarDelete")) : nullptr;
     QAction* picked = menu.exec(at);
 
     // For the one it was opened for: another may be open by the time it closes.
     if (!picked || !calendarOpen() || open_.eventId != eventId) return;
 
-    if (picked == remove) {
+    if (picked == save) {
+        saveCopy(eventId);
+    } else if (picked == remove) {
         deleteOpen();
     } else if (picked == edit) {
         if (open_.loaded) editOpen();
@@ -1105,6 +1137,89 @@ void CalendarController::deleteOpen() {
     synapsys::ui::askToConfirm(page_->window(), text("dialog.calendarDelete.title"),
                                text(repeats ? "label.calendarDeleteSeries" : "label.calendarDeleteBody").arg(it->title),
                                [this, id = open_.eventId] { send(MAGIC_EVENT_DELETE, QJsonObject{ {"eventId", id} }); });
+}
+
+void CalendarController::openEvent(const QString& channelId, const QString& eventId, qint64 occurrence) {
+    showChannel_ = channelId;
+    showEvent_ = eventId;
+    showOccurrence_ = occurrence;
+
+    // Already open: to its month.
+    if (calendarOpen() && channel_ == channelId) {
+        anchor_ = QDateTime::fromMSecsSinceEpoch(occurrence).date();
+        refreshBar();
+        requestSpan();
+    }
+}
+
+void CalendarController::noteForCopies(qint64 fromMs, qint64 toMs) {
+    if (!server_ || !network::PersonalCalendar::instance().isOpen()) return;
+    const QString server = server_().value("serverId").toString();
+    if (server.isEmpty()) return;
+
+    auto& calendar = network::PersonalCalendar::instance();
+    QSet<QString> shown;
+    for (auto it = events_.cbegin(); it != events_.cend(); ++it) {
+        shown.insert(it.key());
+        calendar.noteServerEvent(server, it.key(), network::PersonalCalendar::snapshotOf(it->info, it->title));
+    }
+    calendar.noteServerSpan(server, channel_, fromMs, toMs, shown);
+}
+
+void CalendarController::saveCopy(const QString& eventId) {
+    auto& calendar = network::PersonalCalendar::instance();
+    if (!calendarOpen() || !calendar.isOpen() || eventId.isEmpty()) return;
+    const auto it = events_.constFind(eventId);
+    if (it == events_.constEnd()) return;
+
+    // Its words are in its details: once they are here.
+    if (open_.eventId != eventId || !open_.loaded) {
+        saveWhenLoaded_ = eventId;
+        if (open_.eventId != eventId) openOccurrence(eventId, it->info.startMs);
+        return;
+    }
+
+    const QJsonObject server = server_ ? server_() : QJsonObject();
+    const QString serverId = server.value("serverId").toString();
+    if (!serverId.isEmpty() && calendar.savedFrom(serverId, eventId)) {
+        page_->channelBar()->setNote(text("label.alreadyInMyCalendar"));
+        QTimer::singleShot(3000, this, [this] { if (page_ && calendarOpen()) page_->channelBar()->setNote(QString()); });
+        return;
+    }
+
+    // As it is now, with where it came from; nobody's answers.
+    const events::EventText words = events::EventText::fromJson(QJsonDocument::fromJson(unseal(open_.content).toUtf8()).object());
+    network::PersonalCalendar::Event copy;
+    copy.title = it->title;
+    copy.description = words.description;
+    copy.place = words.place;
+    if (copy.place.isEmpty() && it->info.placeChannelId != 0)
+        copy.place = uiController_->getMessageModel()->nameForChannelId(it->info.placeChannelId);
+    copy.startMs = it->info.startMs;
+    copy.endMs = it->info.endMs;
+    copy.allDay = it->info.allDay;
+    copy.repeat = it->info.repeat;
+    copy.untilMs = it->info.untilMs;
+    copy.zone = it->info.zone;
+    copy.colour = it->info.colour;
+    const int remind = reminderFor(eventId);
+    copy.reminder = remind >= 0 ? remind : 60;
+    copy.source = QJsonObject{
+        { "kind", "server" }, { "server", server.value("server").toString() }, { "serverId", serverId },
+        { "serverIcon", server.value("serverIcon").toString() }, { "channelId", channel_ },
+        { "channel", uiController_->getMessageModel()->nameForChannelId(channel_.toULongLong()) },
+        { "eventId", eventId }, { "organiser", nameOf(it->info.organizerId) },
+        { "savedMs", QString::number(QDateTime::currentMSecsSinceEpoch()) },
+        { "snap", network::PersonalCalendar::snapshotOf(it->info, it->title) } };
+
+    const network::PersonalCalendar::Result result = calendar.add(copy);
+    if (result == network::PersonalCalendar::Result::Full) {
+        prompts_->warn(text("messageBox.calendarFailed.title"), text("label.myCalendarFull").arg(network::PersonalCalendar::kMaxEvents));
+        return;
+    }
+    if (result != network::PersonalCalendar::Result::Ok) return;
+    page_->channelBar()->setNote(text("label.savedToMyCalendar"));
+    QTimer::singleShot(3000, this, [this] { if (page_ && calendarOpen()) page_->channelBar()->setNote(QString()); });
 }
 
 void CalendarController::exportOpen() {

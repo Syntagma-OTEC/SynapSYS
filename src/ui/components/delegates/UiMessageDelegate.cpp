@@ -129,6 +129,7 @@ static const QLatin1String kTrashIcon(":/icons/assets/icons/del.svg");
 static const QLatin1String kReplyIcon(":/icons/assets/icons/reply.svg");
 static const QLatin1String kForwardIcon(":/icons/assets/icons/fwd.svg");
 static const QLatin1String kMoreIcon(":/icons/assets/icons/more.svg");
+static const QLatin1String kCalendarIcon(":/icons/assets/icons/calendar.svg");
 static const QLatin1String kPinIcon(":/icons/assets/icons/pin.svg");
 static const QLatin1String kReactIcon(":/icons/assets/icons/react.svg");
 static const QLatin1String kThreadIcon(":/icons/assets/icons/thread.svg");
@@ -137,7 +138,7 @@ static const QLatin1String kThreadIcon(":/icons/assets/icons/thread.svg");
 static const QColor kMentionWash(250, 168, 26);
 
 enum Action { ReplyAction = 0, ReactAction = 1, ThreadAction = 2, PinAction = 3, EditAction = 4, DeleteAction = 5, ForwardAction = 6,
-              MoreAction = 7 };
+              MoreAction = 7, CalendarAction = 8 };
 
 // --- Helpers ---
 
@@ -195,6 +196,7 @@ QVector<int> UiMessageDelegate::barActions(const QModelIndex& index) const {
     if (isNotesContext_) {
         if (index.data(UiMessageModel::DividerRole).toBool()) return out;
         out << MoreAction;
+        if (canCalendarNotes_) out << CalendarAction;
         if (canForwardNotes_) out << ForwardAction;
         if (canEdit(index)) out << EditAction;
         return out;
@@ -265,6 +267,11 @@ QRect UiMessageDelegate::pinButtonRect(const QRect& r, const QModelIndex& index)
 
 QRect UiMessageDelegate::forwardButtonRect(const QRect& r, const QModelIndex& index) const {
     const int slot = slotFor(index, ForwardAction);
+    return slot < 0 ? QRect() : actionSlotRect(barAnchor(r, index), slot);
+}
+
+QRect UiMessageDelegate::calendarButtonRect(const QRect& r, const QModelIndex& index) const {
+    const int slot = slotFor(index, CalendarAction);
     return slot < 0 ? QRect() : actionSlotRect(barAnchor(r, index), slot);
 }
 
@@ -1202,6 +1209,7 @@ bool UiMessageDelegate::helpEvent(QHelpEvent* event, QAbstractItemView* view,
         else if (deleteButtonRect(option.rect, index).contains(at)) action = tr("tooltip.deleteMessage");
         else if (forwardButtonRect(option.rect, index).contains(at)) action = tr("tooltip.forwardNote");
         else if (moreButtonRect(option.rect, index).contains(at))   action = tr("tooltip.moreActions");
+        else if (calendarButtonRect(option.rect, index).contains(at)) action = tr("tooltip.noteToCalendar");
 
         if (!action.isEmpty()) {
             QToolTip::showText(event->globalPos(), action, view);
@@ -2712,6 +2720,7 @@ void UiMessageDelegate::paintActionBar(QPainter* painter, const QStyleOptionView
         drawBtn(replyButtonRect(rect, index),  kReplyIcon,  false);
         drawBtn(forwardButtonRect(rect, index), kForwardIcon, false);
         drawBtn(moreButtonRect(rect, index),   kMoreIcon,   false);
+        drawBtn(calendarButtonRect(rect, index), kCalendarIcon, false);
 
         painter->setRenderHint(QPainter::Antialiasing, false);
     }
@@ -5018,6 +5027,11 @@ bool UiMessageDelegate::editorEvent(QEvent* event, QAbstractItemModel* /*model*/
 
             if (forwardButtonRect(option.rect, index).contains(me->pos())) {
                 emit forwardRequested(index);
+                return true;
+            }
+
+            if (calendarButtonRect(option.rect, index).contains(me->pos())) {
+                emit calendarRequested(index);
                 return true;
             }
 

@@ -58,6 +58,32 @@ namespace {
         return o.allDay ? o.title : timeText(o.start) + QLatin1Char(' ') + o.title;
     }
 
+    /** @brief The side of a server's square before an event of its, saved to My calendar. */
+    constexpr int kBadge = 12;
+
+    /**
+     * @brief Draws the square of the server an event was saved from, if it was, at the start of @p words.
+     * @return How far its words move right for it.
+     */
+    int paintBadge(QPainter& p, const QRect& words, const CalendarView::Occurrence& o, int lineTop, int lineHeight) {
+        if (o.badge.isEmpty()) return 0;
+        const QRect square(words.left(), lineTop + (lineHeight - kBadge) / 2, kBadge, kBadge);
+        p.save();
+        p.setRenderHint(QPainter::Antialiasing, true);
+        p.setPen(Qt::NoPen);
+        p.setBrush(o.badgeColour.isValid() ? o.badgeColour : themed("accent"));
+        p.drawRoundedRect(QRectF(square), 3, 3);
+        // A letter sized to its square, as an avatar's initial is to its circle.
+        QFont letter = p.font();
+        letter.setPixelSize(kBadge * 2 / 3);
+        letter.setWeight(QFont::Bold);
+        p.setFont(letter);
+        p.setPen(QColor(255, 255, 255));
+        p.drawText(square, Qt::AlignCenter, o.badge.left(1));
+        p.restore();
+        return kBadge + 4;
+    }
+
     /** @brief Draws one event as the board's pill: its colour down its left, its words after. */
     void paintPill(QPainter& p, const QRect& r, const CalendarView::Occurrence& o, bool selected, const QFont& font) {
         QPainterPath shape;
@@ -74,8 +100,11 @@ namespace {
         p.setFont(font);
         p.setPen(themed("text-bright"));
         const QFontMetrics fm(font);
-        const QRect words = r.adjusted(9, 0, -6, 0);
-        p.drawText(words, Qt::AlignLeft | Qt::AlignVCenter, fm.elidedText(pillText(o), Qt::ElideRight, words.width()));
+        QRect words = r.adjusted(9, 0, -6, 0);
+        words.setLeft(words.left() + paintBadge(p, words, o, r.top(), r.height()));
+        p.setFont(font);
+        p.setPen(themed("text-bright"));
+        p.drawText(words, Qt::AlignLeft | Qt::AlignVCenter, fm.elidedText(pillText(o), Qt::ElideRight, std::max(0, words.width())));
     }
 
     /** @return Whether @p o is on @p day. */
@@ -448,7 +477,10 @@ protected:
                 p.setFont(small);
                 p.setPen(themed("text-bright"));
                 const QFontMetrics fm(small);
-                const QRect words = r.adjusted(7, 2, -4, -2);
+                QRect words = r.adjusted(7, 2, -4, -2);
+                words.setLeft(words.left() + paintBadge(p, words, o, words.top(), fm.height()));
+                p.setFont(small);
+                p.setPen(themed("text-bright"));
                 p.drawText(words, Qt::AlignLeft | Qt::AlignTop | Qt::TextWordWrap,
                            fm.elidedText(pillText(o), Qt::ElideRight, words.width() * std::max(1, words.height() / fm.height())));
                 hits_.append({ r, o.eventId, o.start });
@@ -605,7 +637,9 @@ protected:
                 }
 
                 // Its title, and the call it is in under it.
-                const int wordsLeft = r.left() + 40 + spanW;
+                const int badged = paintBadge(p, QRect(r.left() + 40 + spanW, r.top(), kBadge, r.height()), *o,
+                                              r.top(), o->place.isEmpty() ? r.height() : QFontMetrics(title).height() * 2);
+                const int wordsLeft = r.left() + 40 + spanW + badged;
                 const int wordsRight = join.isNull() ? r.right() - goingW : join.left() - 12;
                 const QRect words(wordsLeft, r.top(), std::max(0, wordsRight - wordsLeft), r.height());
                 p.setFont(title);

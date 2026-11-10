@@ -304,6 +304,8 @@ synapsys_add_test(tst_personalnotes    ${CMAKE_SOURCE_DIR}/src/network/PersonalN
         ${CMAKE_SOURCE_DIR}/src/network/PersonalNotes.h
         ${CMAKE_SOURCE_DIR}/src/utils/NotebookMarkdown.cpp
         ${CMAKE_SOURCE_DIR}/src/network/PersonalCalendar.cpp
+        ${CMAKE_SOURCE_DIR}/src/utils/IcsExport.cpp
+        ${CMAKE_SOURCE_DIR}/src/utils/IcsImport.cpp
         ${CMAKE_SOURCE_DIR}/src/network/PersonalCalendar.h
         ${CMAKE_SOURCE_DIR}/src/utils/NoteFiles.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/MessageMarkup.cpp

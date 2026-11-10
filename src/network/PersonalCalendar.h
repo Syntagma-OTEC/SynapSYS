@@ -16,6 +16,7 @@
 
 #include <QJsonObject>
 #include <QObject>
+#include <QSet>
 #include <QString>
 #include <QVector>
 
@@ -81,6 +82,41 @@ namespace synapsys::network {
          *         reminder one of kReminders; nothing when it cannot be kept at all.
          */
         static std::optional<Event> clean(Event e);
+
+        /**
+         * @return What an event keeps of where it came from: a server's event ("server": its server, channel,
+         *         event, organiser, when it was saved, what it was then and any change seen since) or a note
+         *         ("note": its notebook and note); names one line, ids as digits or hex, nothing else.
+         */
+        static QJsonObject cleanSource(const QJsonObject& source);
+
+        /** @brief Removes every event saved from one server. @return How many went. */
+        int removeFromServer(const QString& serverId);
+
+        /** @return A server's event as a copy remembers it: its times, title and repeat. */
+        static QJsonObject snapshotOf(const model::events::EventInfo& info, const QString& title);
+
+        /** @return The copy of a server's event, if one was saved; null for none. */
+        const Event* savedFrom(const QString& serverId, const QString& eventId) const;
+
+        /** @brief A server's event as its calendar shows it now: its copy notes a change, or that there is none. */
+        void noteServerEvent(const QString& serverId, const QString& eventId, const QJsonObject& snapshot);
+
+        /** @brief A server's event deleted there: its copy says so. */
+        void noteServerGone(const QString& serverId, const QString& eventId);
+
+        /**
+         * @brief A stretch of a server's calendar channel as it was shown: a copy of an event that would be in
+         *        it, and is not, is of one deleted there.
+         */
+        void noteServerSpan(const QString& serverId, const QString& channelId, qint64 fromMs, qint64 toMs,
+                            const QSet<QString>& eventIds);
+
+        /**
+         * @brief What was done with a change seen on the server: taken into the copy, or not.
+         * @param take Update: the copy becomes as the server's is. Else Keep mine: the change is not asked about again.
+         */
+        Result resolveChange(const QString& id, bool take);
 
         /** @brief Adds an event. @param id Set to its new id on success. */
         Result add(const Event& e, QString* id = nullptr);

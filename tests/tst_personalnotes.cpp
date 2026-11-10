@@ -13,6 +13,8 @@
 #include "src/network/LocalVault.h"
 #include "src/network/PersonalNotes.h"
 #include "src/network/PersonalCalendar.h"
+#include "src/utils/IcsExport.h"
+#include "src/utils/IcsImport.h"
 #include "src/utils/CredentialStore.h"
 #include "src/utils/NotebookMarkdown.h"
 #include "src/utils/NoteFiles.h"
@@ -72,7 +74,8 @@ private slots:
     }
 
     void init() {
-        // Every case from nothing.
+        // Every case from nothing. The app's own locked first: what it holds is written under the old key before that goes.
+        PersonalNotes::instance().lock();
         Notes wipe;
         wipe.deleteAll();
         for (const QString& f : notesFiles()) QFile::remove(LocalVault::dataDir() + QLatin1Char('/') + f);
@@ -544,6 +547,120 @@ private slots:
         birthday.untilMs = QDateTime(QDate(2027, 12, 31), QTime(0, 0), QTimeZone::UTC).toMSecsSinceEpoch();
         QCOMPARE(ev::occurrences(birthday, from, to).size(), 3);
         QCOMPARE(ev::repeatFromKey(QStringLiteral("yearly")), std::optional<ev::Repeat>(ev::Repeat::Yearly));
+    }
+
+    void aCopyOfAServersEventLearnsWhatChangedThere() {
+        using synapsys::network::PersonalCalendar;
+        namespace ev = synapsys::model::events;
+        QFile::remove(PersonalCalendar::path());
+        auto& notes = PersonalNotes::instance();
+        notes.lock();
+        QVERIFY(notes.unlock(kA, key('a')));
+        auto& calendar = PersonalCalendar::instance();
+        for (const auto& e : calendar.events()) calendar.remove(e.id);
+
+        ev::EventInfo info;
+        info.startMs = QDateTime(QDate(2026, 11, 20), QTime(19, 0)).toMSecsSinceEpoch();
+        info.endMs = info.startMs + 3 * 3600 * 1000;
+        info.repeat = ev::Repeat::Monthly;
+        info.zone = QStringLiteral("Europe/Berlin");
+        PersonalCalendar::Event copy;
+        copy.title = QStringLiteral("Game night");
+        copy.startMs = info.startMs;
+        copy.endMs = info.endMs;
+        copy.repeat = info.repeat;
+        copy.zone = info.zone;
+        copy.source = QJsonObject{ { "kind", "server" }, { "server", QStringLiteral("Test Server") }, { "serverId", QStringLiteral("srv-1") },
+                                   { "channelId", QStringLiteral("42") }, { "eventId", QStringLiteral("7") }, { "channel", QStringLiteral("events") },
+                                   { "organiser", QStringLiteral("sam") }, { "savedMs", QStringLiteral("1700000000000") },
+                                   { "snap", PersonalCalendar::snapshotOf(info, QStringLiteral("Game night")) }, { "rsvp", QStringLiteral("dropped") } };
+        QString id;
+        QCOMPARE(calendar.add(copy, &id), PersonalCalendar::Result::Ok);
+        QVERIFY(!calendar.event(id)->source.contains("rsvp"));
+        QVERIFY(calendar.savedFrom(QStringLiteral("srv-1"), QStringLiteral("7")));
+
+        // Seen as it was: nothing to say. Moved half an hour: said once, until decided.
+        calendar.noteServerEvent(QStringLiteral("srv-1"), QStringLiteral("7"), PersonalCalendar::snapshotOf(info, QStringLiteral("Game night")));
+        QVERIFY(!calendar.event(id)->source.contains("pending"));
+        ev::EventInfo moved = info;
+        moved.startMs += 30 * 60 * 1000;
+        moved.endMs += 30 * 60 * 1000;
+        calendar.noteServerEvent(QStringLiteral("srv-1"), QStringLiteral("7"), PersonalCalendar::snapshotOf(moved, QStringLiteral("Game night")));
+        QVERIFY(calendar.event(id)->source.contains("pending"));
+        calendar.noteServerEvent(QStringLiteral("other"), QStringLiteral("7"), PersonalCalendar::snapshotOf(info, QStringLiteral("x")));
+        QVERIFY(calendar.event(id)->source.contains("pending"));
+
+        // Keep mine: the copy as it was, the change not asked about again.
+        QCOMPARE(calendar.resolveChange(id, false), PersonalCalendar::Result::Ok);
+        QCOMPARE(calendar.event(id)->startMs, info.startMs);
+        QVERIFY(!calendar.event(id)->source.contains("pending"));
+        calendar.noteServerEvent(QStringLiteral("srv-1"), QStringLiteral("7"), PersonalCalendar::snapshotOf(moved, QStringLiteral("Game night")));
+        QVERIFY(!calendar.event(id)->source.contains("pending"));
+
+        // Update: the copy as the server's, renamed too.
+        ev::EventInfo again = moved;
+        again.startMs += 3600 * 1000;
+        again.endMs += 3600 * 1000;
+        calendar.noteServerEvent(QStringLiteral("srv-1"), QStringLiteral("7"), PersonalCalendar::snapshotOf(again, QStringLiteral("Game night II")));
+        QCOMPARE(calendar.resolveChange(id, true), PersonalCalendar::Result::Ok);
+        QCOMPARE(calendar.event(id)->startMs, again.startMs);
+        QCOMPARE(calendar.event(id)->title, QStringLiteral("Game night II"));
+
+        // A stretch shown without it, where it would be: deleted there. Kept here once told.
+        const qint64 from = QDateTime(QDate(2026, 12, 1), QTime(0, 0)).toMSecsSinceEpoch();
+        const qint64 to = QDateTime(QDate(2027, 1, 1), QTime(0, 0)).toMSecsSinceEpoch();
+        calendar.noteServerSpan(QStringLiteral("srv-1"), QStringLiteral("99"), from, to, {});
+        QVERIFY(!calendar.event(id)->source.value("gone").toBool());
+        calendar.noteServerSpan(QStringLiteral("srv-1"), QStringLiteral("42"), from, to, { QStringLiteral("7") });
+        QVERIFY(!calendar.event(id)->source.value("gone").toBool());
+        calendar.noteServerSpan(QStringLiteral("srv-1"), QStringLiteral("42"), from, to, {});
+        QVERIFY(calendar.event(id)->source.value("gone").toBool());
+        QCOMPARE(calendar.resolveChange(id, false), PersonalCalendar::Result::Ok);
+        QVERIFY(calendar.event(id)->source.value("kept").toBool());
+
+        QCOMPARE(calendar.removeFromServer(QStringLiteral("srv-1")), 1);
+        QVERIFY(calendar.events().isEmpty());
+    }
+
+    void aCalendarFileComesBackWithItsYearly() {
+        namespace ics = synapsys::utils::ics;
+        namespace ev = synapsys::model::events;
+        ics::Event birthday;
+        birthday.uid = QStringLiteral("a@test");
+        birthday.title = QStringLiteral("Birthday: Robin");
+        birthday.zone = QStringLiteral("Europe/Berlin");
+        const QTimeZone berlin("Europe/Berlin");
+        birthday.startMs = QDateTime(QDate(2026, 11, 14), QTime(0, 0), berlin).toMSecsSinceEpoch();
+        birthday.endMs = QDateTime(QDate(2026, 11, 15), QTime(0, 0), berlin).toMSecsSinceEpoch();
+        birthday.allDay = true;
+        birthday.repeat = ev::Repeat::Yearly;
+        ics::Event dentist;
+        dentist.uid = QStringLiteral("b@test");
+        dentist.title = QStringLiteral("Dentist");
+        dentist.startMs = QDateTime(QDate(2026, 11, 3), QTime(17, 0), QTimeZone::UTC).toMSecsSinceEpoch();
+        dentist.endMs = dentist.startMs + 45 * 60 * 1000;
+        const QByteArray file = ics::write(QVector<ics::Event>{ birthday, dentist });
+        QCOMPARE(file.count("BEGIN:VEVENT"), 2);
+        QVERIFY(file.contains("RRULE:FREQ=YEARLY"));
+
+        // A server's reader drops every-year; My calendar's keeps it, and a month named for it.
+        const ics::Parsed server = ics::read(file);
+        QCOMPARE(server.events.size(), 2);
+        QCOMPARE(server.events.at(0).repeat, ev::Repeat::None);
+        QVERIFY(server.events.at(0).notes & ics::NoteRepeatDropped);
+        ics::Options mine;
+        mine.yearly = true;
+        mine.maxBytes = 5 * 1024 * 1024;
+        const ics::Parsed personal = ics::read(file, mine);
+        QCOMPARE(personal.events.at(0).repeat, ev::Repeat::Yearly);
+        QCOMPARE(personal.events.at(0).title, QStringLiteral("Birthday: Robin"));
+        QByteArray named = file;
+        named.replace("RRULE:FREQ=YEARLY", "RRULE:FREQ=YEARLY;BYMONTH=11");
+        QCOMPARE(ics::read(named, mine).events.at(0).repeat, ev::Repeat::Yearly);
+        named.replace("BYMONTH=11", "BYMONTH=12");
+        QCOMPARE(ics::read(named, mine).events.at(0).repeat, ev::Repeat::None);
+        named.replace("FREQ=YEARLY;BYMONTH=12", "FREQ=MONTHLY;BYMONTH=11");
+        QCOMPARE(ics::read(named, mine).events.at(0).repeat, ev::Repeat::None);
     }
 };
 

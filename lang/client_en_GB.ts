@@ -3374,6 +3374,10 @@ Open it in your mail app?</translation>
             <source>contextAction.newNotebook.text</source>
             <translation>New notebook…</translation>
         </message>
+        <message>
+            <source>contextAction.noteToCalendar.text</source>
+            <translation>Add to my calendar</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageDelegate</name>
@@ -3856,6 +3860,10 @@ Open it in your mail app?</translation>
         <message>
             <source>label.savedFromOn</source>
             <translation>Saved from %1 · %2</translation>
+        </message>
+        <message>
+            <source>tooltip.noteToCalendar</source>
+            <translation>Add to my calendar</translation>
         </message>
     </context>
     <context>
@@ -10495,6 +10503,10 @@ What is being decided, and why now.
             <source>tooltip.notebookActions</source>
             <translation>Notebook actions</translation>
         </message>
+        <message>
+            <source>tooltip.calendarActions</source>
+            <translation>Calendar actions</translation>
+        </message>
     </context>
     <context>
         <name>CalendarView</name>
@@ -10551,7 +10563,7 @@ What is being decided, and why now.
         </message>
         <message>
             <source>button.eventExport</source>
-            <translation>Export to my calendar</translation>
+            <translation>Export to calendar file</translation>
         </message>
         <message>
             <source>button.eventReadAnswers</source>
@@ -10628,6 +10640,30 @@ What is being decided, and why now.
         <message>
             <source>label.eventReplies</source>
             <translation>%1 replies</translation>
+        </message>
+        <message>
+            <source>button.eventSaveCopy</source>
+            <translation>Save to my calendar</translation>
+        </message>
+        <message>
+            <source>button.eventOpenOnServer</source>
+            <translation>Open on server</translation>
+        </message>
+        <message>
+            <source>button.eventTakeChange</source>
+            <translation>Update</translation>
+        </message>
+        <message>
+            <source>button.eventKeepMine</source>
+            <translation>Keep mine</translation>
+        </message>
+        <message>
+            <source>label.eventFromNote</source>
+            <translation>From a note</translation>
+        </message>
+        <message>
+            <source>label.eventCopyNote</source>
+            <translation>Your RSVP and answers stay on the server event. Removing this copy changes nothing there.</translation>
         </message>
     </context>
     <context>
@@ -11062,6 +11098,22 @@ What is being decided, and why now.
         <message>
             <source>label.calendarRepeatsYearly</source>
             <translation>repeats yearly</translation>
+        </message>
+        <message>
+            <source>action.calendarSaveCopy</source>
+            <translation>Save to my calendar</translation>
+        </message>
+        <message>
+            <source>label.alreadyInMyCalendar</source>
+            <translation>Already in My calendar.</translation>
+        </message>
+        <message>
+            <source>label.savedToMyCalendar</source>
+            <translation>Saved to My calendar.</translation>
+        </message>
+        <message>
+            <source>label.myCalendarFull</source>
+            <translation>My calendar is full: it holds %1 events at most.</translation>
         </message>
     </context>
     <context>
@@ -21628,37 +21680,6 @@ Reached at %2</translation>
         </message>
     </context>
     <context>
-        <name>PersonalEventPanel</name>
-        <message>
-            <source>label.myCalendar</source>
-            <translation>My calendar</translation>
-        </message>
-        <message>
-            <source>label.reminderHeading</source>
-            <translation>REMINDER</translation>
-        </message>
-        <message>
-            <source>label.noReminder</source>
-            <translation>No reminder</translation>
-        </message>
-        <message>
-            <source>button.personalEventEdit</source>
-            <translation>Edit</translation>
-        </message>
-        <message>
-            <source>button.personalEventDelete</source>
-            <translation>Delete</translation>
-        </message>
-        <message>
-            <source>label.nextHeading</source>
-            <translation>NEXT</translation>
-        </message>
-        <message>
-            <source>label.nothingNext</source>
-            <translation>Nothing coming up.</translation>
-        </message>
-    </context>
-    <context>
         <name>MyCalendarController</name>
         <message>
             <source>label.myCalendar</source>
@@ -21691,6 +21712,66 @@ Reached at %2</translation>
         <message>
             <source>messageBox.deleteEvent.body</source>
             <translation>%1 is deleted from this device for good.</translation>
+        </message>
+        <message>
+            <source>label.reminderAtStart</source>
+            <translation>Reminder at the start</translation>
+        </message>
+        <message>
+            <source>button.deleteEvent</source>
+            <translation>Delete event</translation>
+        </message>
+        <message>
+            <source>button.removeCopy</source>
+            <translation>Remove from My calendar</translation>
+        </message>
+        <message>
+            <source>label.savedOn</source>
+            <translation>saved %1</translation>
+        </message>
+        <message>
+            <source>label.goneOnServer</source>
+            <translation>Deleted on %1. Your copy stays here.</translation>
+        </message>
+        <message>
+            <source>label.changedStarts</source>
+            <translation>Changed on %1: now starts %2.</translation>
+        </message>
+        <message>
+            <source>label.changedTitle</source>
+            <translation>Changed on %1: now called %2.</translation>
+        </message>
+        <message>
+            <source>label.changedOther</source>
+            <translation>Changed on %1.</translation>
+        </message>
+        <message>
+            <source>action.importCalendar</source>
+            <translation>Import calendar file…</translation>
+        </message>
+        <message>
+            <source>action.exportCalendar</source>
+            <translation>Export calendar file…</translation>
+        </message>
+        <message>
+            <source>action.removeSaved</source>
+            <translation>Remove events saved from a server</translation>
+        </message>
+        <message>
+            <source>messageBox.removeSaved.title</source>
+            <translation>Remove saved events?</translation>
+        </message>
+        <message>
+            <source>messageBox.removeSaved.body</source>
+            <translation>%1 events saved from %2 are removed from My calendar. Nothing changes on the server.</translation>
+        </message>
+        <message>
+            <source>messageBox.imported.title</source>
+            <translation>Calendar file imported</translation>
+        </message>
+        <message>
+            <source>messageBox.imported.body</source>
+            <translation>Imported %1, skipped %2.</translation>
         </message>
     </context>
 </TS>

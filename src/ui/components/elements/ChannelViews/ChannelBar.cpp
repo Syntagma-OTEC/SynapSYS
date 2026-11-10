@@ -280,10 +280,12 @@ void ChannelBar::applyCompact() {
 }
 
 void ChannelBar::refreshMore() {
-    // A notebook's: always, its menu behind it. A channel's: only when its views are folded into it.
+    // A notebook's and My calendar's: always, their menus behind it. A channel's: only when its views are folded into it.
     const bool notebook = shows_ == Shows::Notebook;
-    more_->setVisible(notebook || (compact_ && (!tabNames_.isEmpty() || navigator_->isVisible())));
-    more_->setToolTip(QCoreApplication::translate("ChannelBar", notebook ? "tooltip.notebookActions" : "tooltip.moreViews"));
+    const bool mine = shows_ == Shows::MyCalendar;
+    more_->setVisible(notebook || mine || (compact_ && (!tabNames_.isEmpty() || navigator_->isVisible())));
+    more_->setToolTip(QCoreApplication::translate("ChannelBar", notebook ? "tooltip.notebookActions"
+                                                              : mine ? "tooltip.calendarActions" : "tooltip.moreViews"));
     more_->setAccessibleName(more_->toolTip());
 }
 
@@ -297,7 +299,9 @@ void ChannelBar::showMoreMenu() {
     auto* menu = new QMenu(this);
     menu->setAttribute(Qt::WA_DeleteOnClose);
 
-    for (int i = 0; i < tabNames_.size(); ++i) {
+    // My calendar's views go in only while folded; its own actions always.
+    const bool folded = shows_ != Shows::MyCalendar || compact_;
+    for (int i = 0; folded && i < tabNames_.size(); ++i) {
         QAction* view = menu->addAction(synapsys::ui::literalMnemonic(tabNames_[i]));
         view->setCheckable(true);
         view->setChecked(tabGroup_->checkedId() == i);
@@ -308,12 +312,16 @@ void ChannelBar::showMoreMenu() {
         });
     }
 
-    if (navigator_->isVisible()) {
+    if (navigator_->isVisible() && folded) {
         if (!tabNames_.isEmpty()) menu->addSeparator();
         QAction* today = menu->addAction(today_->text());
         connect(today, &QAction::triggered, this, &ChannelBar::navigateToday);
     }
 
+    if (shows_ == Shows::MyCalendar) {
+        if (!menu->isEmpty()) menu->addSeparator();
+        emit myCalendarMenuOpening(menu);
+    }
     menu->popup(more_->mapToGlobal(QPoint(0, more_->height())));
 }
 
@@ -341,7 +349,8 @@ int ChannelBar::widthFor(bool compact) const {
 
     if (chips_->isVisible()) add(chips_, kGroupGap);
     if (!tabNames_.isEmpty() && !compact) add(tabs_, kGroupGap);
-    if (((!tabNames_.isEmpty() || navigator_->isVisible()) && compact) || shows_ == Shows::Notebook) add(more_, 0);
+    if (((!tabNames_.isEmpty() || navigator_->isVisible()) && compact) || shows_ == Shows::Notebook || shows_ == Shows::MyCalendar)
+        add(more_, 0);
     if (secondary_->isVisible()) add(secondary_, kGroupGap);
     if (action_->isVisible()) add(action_, 0);
     if (call_->isVisible()) add(call_, 0);
@@ -457,8 +466,11 @@ void ChannelBar::setTabs(const QStringList& names, int current, const QStringLis
     if (names != tabNames_ || icons != tabIcons_) {
         tabNames_ = names;
         tabIcons_ = icons;
+        // Out of the row at once, not when deleted: until then the row would be measured with them.
         for (QAbstractButton* b : tabGroup_->buttons()) {
             tabGroup_->removeButton(b);
+            tabs_->layout()->removeWidget(b);
+            b->hide();
             b->deleteLater();
         }
 

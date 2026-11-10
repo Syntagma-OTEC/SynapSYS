@@ -10,8 +10,11 @@
 #include "src/controllers/UiController.h"
 #include "src/model/Lists.h"
 #include "src/session/ClientSession.h"
+#include "src/ui/Avatars.h"
 #include "src/ui/Menu.h"
-#include "src/ui/components/elements/Calendar/PersonalEventPanel.h"
+#include "src/network/PersonalNotes.h"
+#include "src/utils/MessageMarkup.h"
+#include "src/ui/components/elements/Calendar/EventPanel.h"
 #include "src/ui/components/elements/ChannelViews/ChannelBar.h"
 #include "src/ui/components/elements/Sidebar/PersonalList.h"
 #include "src/ui/components/views/DmConversationsView.h"
@@ -21,7 +24,20 @@
 #include "src/utils/DateTimeFormat.h"
 #include "ui_chatPage.h"
 
+#include "src/ui/components/elements/Calendar/IcsImportDialog.h"
+#include "src/utils/IcsExport.h"
+#include "src/utils/IcsImport.h"
+
 #include <QCoreApplication>
+#include <QDir>
+#include <QEvent>
+#include <QFile>
+#include <QFileDialog>
+#include <QFileInfo>
+#include <QMenu>
+#include <QRegularExpression>
+#include <QSaveFile>
+#include <QStandardPaths>
 #include <QLocale>
 #include <QPushButton>
 #include <QTimeZone>
@@ -83,7 +99,8 @@ MyCalendarController::MyCalendarController(session::ClientSession* session, Mess
                                            QObject* parent)
     : QObject(parent), session_(session), messageController_(messageController), uiController_(uiController),
       notifications_(notifications), ui_(ui) {
-    panel_ = new PersonalEventPanel;
+    // A calendar channel's panel, made personal: the same look, nothing of a server's.
+    panel_ = new EventPanel(nullptr, true);
     uiController_->chatPage()->addSidePanel(panel_);
 
     reschedule_ = new QTimer(this);
@@ -168,10 +185,27 @@ void MyCalendarController::connectSignals() {
     });
 
     // The panel.
-    connect(panel_, &PersonalEventPanel::closeRequested, this, [this] { select(QString(), 0); });
-    connect(panel_, &PersonalEventPanel::editRequested, this, &MyCalendarController::editOpen);
-    connect(panel_, &PersonalEventPanel::deleteRequested, this, &MyCalendarController::deleteOpen);
-    connect(panel_, &PersonalEventPanel::nextActivated, this, &MyCalendarController::open);
+    connect(panel_, &EventPanel::closeRequested, this, [this] { select(QString(), 0); });
+    connect(panel_, &EventPanel::editRequested, this, &MyCalendarController::editOpen);
+    connect(panel_, &EventPanel::deleteRequested, this, &MyCalendarController::deleteOpen);
+    connect(panel_, &EventPanel::reminderRequested, this, &MyCalendarController::pickReminder);
+    connect(panel_, &EventPanel::exportRequested, this, [this] { exportEvents(false); });
+    connect(bar, &ChannelBar::myCalendarMenuOpening, this, &MyCalendarController::fillMenu);
+
+    // Where a copy came from: the way back, and a change seen there.
+    connect(panel_, &EventPanel::openOnServerRequested, this, [this] {
+        const PersonalCalendar::Event* e = PersonalCalendar::instance().event(openId_);
+        if (!e || !openOnServer_) return;
+        const QJsonObject& s = e->source;
+        if (mayOpen_ && mayOpen_(s.value("serverId").toString(), s.value("channelId").toString()))
+            openOnServer_(s.value("channelId").toString(), s.value("eventId").toString(), openOccurrence_);
+    });
+    connect(panel_, &EventPanel::updateRequested, this, [this] { PersonalCalendar::instance().resolveChange(openId_, true); });
+    connect(panel_, &EventPanel::keepMineRequested, this, [this] { PersonalCalendar::instance().resolveChange(openId_, false); });
+    connect(panel_, &EventPanel::fromNoteRequested, this, [this] {
+        const PersonalCalendar::Event* e = PersonalCalendar::instance().event(openId_);
+        if (e && openNote_) openNote_(e->source.value("notebookId").toString(), e->source.value("noteId").toString());
+    });
 
     // Every so often: the reminders ahead set, the rows' days kept true.
     connect(reschedule_, &QTimer::timeout, this, [this] {
@@ -183,6 +217,14 @@ void MyCalendarController::connectSignals() {
 
     refreshUpcoming();
     scheduleReminders();
+}
+
+void MyCalendarController::setWaysBack(std::function<bool(const QString&, const QString&)> mayOpen,
+                                       std::function<void(const QString&, const QString&, qint64)> openOnServer,
+                                       std::function<void(const QString&, const QString&)> openNote) {
+    mayOpen_ = std::move(mayOpen);
+    openOnServer_ = std::move(openOnServer);
+    openNote_ = std::move(openNote);
 }
 
 void MyCalendarController::open(const QString& eventId, qint64 occurrence) {
@@ -235,7 +277,6 @@ void MyCalendarController::placeChanged(bool open) {
     if (!anchor_.isValid()) anchor_ = QDate::currentDate();
     page->personalList()->setCurrent(QString());
     page->personalList()->setCalendarChosen(true);
-    page->setSidePanel(panel_);
 
     // The bar as a calendar's, once whatever else reacts to the place changing has.
     const auto setUp = [this] {
@@ -293,6 +334,13 @@ CalendarView::Occurrence MyCalendarController::occurrenceOf(const PersonalCalend
     const QTimeZone zone = e.allDay ? zoneOf(e) : QTimeZone::systemTimeZone();
     o.firstDay = QDateTime::fromMSecsSinceEpoch(o.start, zone).date();
     o.lastDay = o.end > o.start ? QDateTime::fromMSecsSinceEpoch(o.end - 1, zone).date() : o.firstDay;
+
+    // A copy of a server's event: that server's square before it.
+    if (e.source.value("kind").toString() == QLatin1String("server")) {
+        const QString server = e.source.value("server").toString();
+        o.badge = synapsys::ui::avatar::initialOf(server);
+        o.badgeColour = synapsys::ui::avatar::colorFor(server);
+    }
     return o;
 }
 
@@ -351,16 +399,6 @@ QString MyCalendarController::bylineOf(const PersonalCalendar::Event& e) const {
     return byline.join(QStringLiteral(" · "));
 }
 
-QString MyCalendarController::reminderLine(const PersonalCalendar::Event& e, qint64 occurrence) const {
-    if (e.reminder < 0) return QString();
-    const char* key = e.reminder == 0 ? "label.reminderAtStart" : e.reminder == 15 ? "label.reminder15"
-                    : e.reminder == 60 ? "label.reminder60" : "label.reminderDay";
-    const QDateTime at = QDateTime::fromMSecsSinceEpoch(occurrence - qint64(e.reminder) * 60 * 1000);
-    QString when = DateTimeFormat::instance().formatTime(at.time());
-    if (at.date() != QDateTime::fromMSecsSinceEpoch(occurrence).date()) when = shortDay(at.date()) + QLatin1Char(' ') + when;
-    return QCoreApplication::translate("EventDialog", key) + QStringLiteral(" · ") + when;
-}
-
 QString MyCalendarController::shortDay(const QDate& day) {
     const QDate today = QDate::currentDate();
     if (day == today) return QCoreApplication::translate("MyCalendarController", "label.today");
@@ -385,8 +423,7 @@ QVector<QPair<QString, qint64>> MyCalendarController::upcoming(int most) const {
 
 void MyCalendarController::refreshUpcoming() {
     QVector<PersonalList::Upcoming> rows;
-    QVector<PersonalEventPanel::Next> next;
-    for (const auto& [id, start] : upcoming(5)) {
+    for (const auto& [id, start] : upcoming(3)) {
         const PersonalCalendar::Event* e = PersonalCalendar::instance().event(id);
         if (!e) continue;
         const QDate day = e->allDay ? QDateTime::fromMSecsSinceEpoch(start, zoneOf(*e)).date() : QDateTime::fromMSecsSinceEpoch(start).date();
@@ -395,26 +432,111 @@ void MyCalendarController::refreshUpcoming() {
                                               + QLatin1Char(' ') + e->title;
         const QColor colour(model::lists::colourOf(e->colour));
         const bool today = day == QDate::currentDate();
-        if (rows.size() < 3) rows.append({ id, start, shortDay(day), title, colour, today });
-        next.append({ id, start, shortDay(day), title, colour, today });
+        rows.append({ id, start, shortDay(day), title, colour, today });
     }
     uiController_->chatPage()->personalList()->setUpcoming(rows);
-    panel_->setNext(next);
 }
 
 void MyCalendarController::refreshPanel() {
-    PersonalEventPanel::Data d;
+    // Beside the calendar only while an event is open, as a calendar channel's.
+    ChatPage* page = uiController_->chatPage();
     const PersonalCalendar::Event* e = openId_.isEmpty() ? nullptr : PersonalCalendar::instance().event(openId_);
-    if (e) {
-        d.shown = true;
-        d.when = whenText(*e, openOccurrence_).toUpper();
-        d.title = e->title;
-        d.byline = bylineOf(*e);
-        d.description = e->description;
-        d.reminder = reminderLine(*e, openOccurrence_);
+    if (!e || !isOpen()) {
+        if (page->sidePanel() == panel_) page->setSidePanel(nullptr);
+        refreshUpcoming();
+        return;
+    }
+
+    EventPanel::Data d;
+    d.when = whenText(*e, openOccurrence_).toUpper();
+    d.title = e->title;
+    d.byline = bylineOf(*e);
+    d.description = e->description;
+    d.reminder = reminderWords(e->reminder);
+    d.mayChange = true;
+    d.deleteText = text("button.deleteEvent");
+
+    // A copy of a server's event: which server, where, the way back, and what changed there since.
+    const QJsonObject& s = e->source;
+    if (s.value("kind").toString() == QLatin1String("server")) {
+        d.fromServer = true;
+        d.server = s.value("server").toString();
+        d.serverIcon = s.value("serverIcon").toString();
+        QStringList where;
+        if (const QString channel = s.value("channel").toString(); !channel.isEmpty()) where << QStringLiteral("#") + channel;
+        if (const qint64 saved = s.value("savedMs").toString().toLongLong(); saved > 0)
+            where << text("label.savedOn").arg(QLocale().toString(QDateTime::fromMSecsSinceEpoch(saved).date(), QStringLiteral("d MMM")));
+        d.serverWhere = where.join(QStringLiteral(" · "));
+        d.opensOnServer = mayOpen_ && mayOpen_(s.value("serverId").toString(), s.value("channelId").toString());
+        d.deleteText = text("button.removeCopy");
+        if (s.value("gone").toBool() && !s.value("kept").toBool()) {
+            d.changed = text("label.goneOnServer").arg(d.server);
+            d.gone = true;
+        } else if (const QJsonObject pending = s.value("pending").toObject(); !pending.isEmpty()) {
+            d.changed = changeWords(*e, pending);
+        }
+    } else if (s.value("kind").toString() == QLatin1String("note")) {
+        // The note it was made from.
+        const qint64 at = s.value("noteMs").toString().toLongLong();
+        d.fromNote = s.value("notebook").toString()
+                   + (at > 0 ? QStringLiteral(" · ") + QLocale().toString(QDateTime::fromMSecsSinceEpoch(at).date(), QStringLiteral("d MMM")) : QString());
     }
     panel_->setData(d);
+    if (page->sidePanel() != panel_) page->setSidePanel(panel_);
     refreshUpcoming();
+}
+
+QString MyCalendarController::changeWords(const PersonalCalendar::Event& e, const QJsonObject& pending) const {
+    // What became different, as briefly as it can be said: the first of title, time and repeat that differs.
+    const QString server = e.source.value("server").toString();
+    const QJsonObject was = e.source.value("snap").toObject();
+    if (pending.value("start").toString() != was.value("start").toString()) {
+        const qint64 start = pending.value("start").toString().toLongLong();
+        const QDateTime at = QDateTime::fromMSecsSinceEpoch(start);
+        const QString when = pending.value("allDay").toBool() ? QLocale().toString(at.date(), QStringLiteral("d MMMM"))
+                           : QDateTime::fromMSecsSinceEpoch(e.startMs).date() == at.date()
+                                 ? DateTimeFormat::instance().formatTime(at.time())
+                                 : QLocale().toString(at.date(), QStringLiteral("d MMMM")) + QLatin1Char(' ')
+                                       + DateTimeFormat::instance().formatTime(at.time());
+        return text("label.changedStarts").arg(server, when);
+    }
+    if (pending.value("title").toString() != was.value("title").toString())
+        return text("label.changedTitle").arg(server, pending.value("title").toString());
+    return text("label.changedOther").arg(server);
+}
+
+QString MyCalendarController::reminderWords(int minutes) {
+    switch (minutes) {
+        case 0:    return QCoreApplication::translate("MyCalendarController", "label.reminderAtStart");
+        case 15:   return calendarText("label.calendarReminder15");
+        case 60:   return calendarText("label.calendarReminder60");
+        case 1440: return calendarText("label.calendarReminder1440");
+        default:   return calendarText("label.calendarNoReminder");
+    }
+}
+
+void MyCalendarController::pickReminder(const QPoint& at) {
+    const PersonalCalendar::Event* e = PersonalCalendar::instance().event(openId_);
+    if (!e) return;
+    const QString id = e->id;
+    const int current = e->reminder;
+
+    // The same choices as the dialog's, the one now ticked.
+    synapsys::ui::Menu menu(uiController_->chatPage());
+    for (int minutes : PersonalCalendar::kReminders) {
+        const char* key = minutes < 0 ? "label.reminderNone" : minutes == 0 ? "label.reminderAtStart" : minutes == 15 ? "label.reminder15"
+                        : minutes == 60 ? "label.reminder60" : "label.reminderDay";
+        QAction* choice = menu.addAction(QCoreApplication::translate("EventDialog", key), this, [id, minutes] {
+            PersonalCalendar::Event changed;
+            if (const PersonalCalendar::Event* was = PersonalCalendar::instance().event(id)) changed = *was;
+            else return;
+            changed.reminder = minutes;
+            PersonalCalendar::instance().update(changed);
+        });
+        choice->setCheckable(true);
+        choice->setChecked(minutes == current);
+    }
+    menu.exec(at);
 }
 
 void MyCalendarController::select(const QString& eventId, qint64 occurrence) {
@@ -444,6 +566,43 @@ void MyCalendarController::newEvent(const QDate& day, const QTime& time) {
     auto* dialog = new EventDialog(choices, start, false);
     dialog_ = dialog;
     connect(dialog, &QDialog::accepted, this, [this, dialog] { save(QString(), dialog->values()); });
+    ui::Overlay::open(dialog, uiController_->chatPage());
+}
+
+void MyCalendarController::newFromNote(const QString& notebookId, const QString& noteId) {
+    using network::PersonalNotes;
+    const PersonalNotes::Notebook* notebook = PersonalNotes::instance().notebook(notebookId);
+    if (!notebook || dialog_ || !PersonalCalendar::instance().isOpen()) return;
+    QString words;
+    qint64 noteMs = 0;
+    for (const auto& note : PersonalNotes::instance().notes(notebookId))
+        if (note.id == noteId) {
+            words = utils::MessageMarkup::body(note.plaintext).trimmed();
+            noteMs = note.timestampMs;
+        }
+
+    // Its first line the title, the rest what it is about; the next whole hour, an hour long.
+    EventDialog::Values start;
+    const qsizetype cut = words.indexOf(QLatin1Char('\n'));
+    start.title = (cut < 0 ? words : words.left(cut)).simplified().left(ev::kMaxTitleChars);
+    start.description = cut < 0 ? QString() : words.mid(cut + 1).trimmed().left(ev::kMaxDescriptionChars);
+    const QDateTime now = QDateTime::currentDateTime();
+    start.start = now.time().hour() < 23 ? QDateTime(now.date(), QTime(now.time().hour() + 1, 0)) : QDateTime(now.date().addDays(1), QTime(9, 0));
+    start.end = start.start.addSecs(3600);
+    start.reminder = 60;
+
+    EventDialog::Choices choices;
+    choices.personal = true;
+    choices.fromNote = notebook->name;
+    auto* dialog = new EventDialog(choices, start, false);
+    dialog_ = dialog;
+    const QJsonObject source{ { "kind", "note" }, { "notebook", notebook->name }, { "notebookId", notebookId }, { "noteId", noteId },
+                              { "noteMs", QString::number(noteMs) } };
+    connect(dialog, &QDialog::accepted, this, [this, dialog, source] {
+        pendingSource_ = source;
+        save(QString(), dialog->values());
+        pendingSource_ = QJsonObject();
+    });
     ui::Overlay::open(dialog, uiController_->chatPage());
 }
 
@@ -506,6 +665,7 @@ void MyCalendarController::save(const QString& id, const EventDialog::Values& v)
                     ? QDateTime(v.until, QTime(23, 59, 59, 999), zone).toMSecsSinceEpoch() : 0;
     e.colour = v.colour;
     e.reminder = v.reminder;
+    if (id.isEmpty()) e.source = pendingSource_;
 
     QString added;
     const PersonalCalendar::Result result = id.isEmpty() ? calendar.add(e, &added) : calendar.update(e);
@@ -553,6 +713,179 @@ void MyCalendarController::showDayMenu(const QDate& day, const QTime& time, cons
     synapsys::ui::Menu menu(uiController_->chatPage());
     menu.addAction(synapsys::ui::menuIcon(u"plus"), calendarText("action.calendarNewEvent"), this, [this, day, time] { newEvent(day, time); });
     menu.exec(at);
+}
+
+void MyCalendarController::fillMenu(QMenu* menu) {
+    if (!isOpen()) return;
+    menu->addAction(synapsys::ui::menuIcon(u"upload"), text("action.importCalendar"), this, &MyCalendarController::importFile);
+    QAction* out = menu->addAction(synapsys::ui::menuIcon(u"download"), text("action.exportCalendar"), this, [this] { exportEvents(true); });
+    out->setEnabled(!PersonalCalendar::instance().events().isEmpty());
+
+    // The copies of each server's events, all at once.
+    QVector<QPair<QString, QString>> servers;
+    for (const PersonalCalendar::Event& e : PersonalCalendar::instance().events()) {
+        if (e.source.value("kind").toString() != QLatin1String("server")) continue;
+        const QString id = e.source.value("serverId").toString();
+        if (!id.isEmpty() && std::none_of(servers.cbegin(), servers.cend(), [&](const auto& s) { return s.first == id; }))
+            servers.append({ id, e.source.value("server").toString() });
+    }
+    menu->addSeparator();
+    QMenu* remove = menu->addMenu(text("action.removeSaved"));
+    synapsys::ui::Menu::markDanger(remove->menuAction(), u"del");
+    remove->setEnabled(!servers.isEmpty());
+    for (const auto& [id, name] : std::as_const(servers))
+        remove->addAction(synapsys::ui::Menu::fitted(*remove, name), this, [this, id, name] { removeServer(id, name); });
+}
+
+void MyCalendarController::removeServer(const QString& serverId, const QString& name) {
+    int count = 0;
+    for (const PersonalCalendar::Event& e : PersonalCalendar::instance().events())
+        if (e.source.value("kind").toString() == QLatin1String("server") && e.source.value("serverId").toString() == serverId) ++count;
+    synapsys::ui::askToConfirm(uiController_->chatPage(), text("messageBox.removeSaved.title"),
+                               text("messageBox.removeSaved.body").arg(count).arg(name), [serverId] {
+        PersonalCalendar::instance().removeFromServer(serverId);
+    });
+}
+
+void MyCalendarController::exportEvents(bool all) {
+    auto& calendar = PersonalCalendar::instance();
+    QVector<utils::ics::Event> out;
+    QString name;
+    for (const PersonalCalendar::Event& e : calendar.events()) {
+        if (!all && e.id != openId_) continue;
+        utils::ics::Event file;
+        file.uid = QStringLiteral("%1@synapsys-personal").arg(e.id);
+        file.title = e.title;
+        file.description = e.description;
+        file.location = e.place;
+        file.startMs = e.startMs;
+        file.endMs = e.endMs;
+        file.allDay = e.allDay;
+        file.zone = zoneOf(e).id();
+        file.repeat = e.repeat;
+        file.untilMs = e.untilMs;
+        out.append(file);
+        if (!all) name = e.title;
+    }
+    if (out.isEmpty()) return;
+
+    // Named after it, or after My calendar, where documents go; nothing in its name a file system would mind.
+    if (all) name = text("label.myCalendar");
+    name.replace(QRegularExpression(QStringLiteral("[\\\\/:*?\"<>|\\x00-\\x1f]")), QStringLiteral("_"));
+    name = name.simplified().left(80);
+    if (name.isEmpty()) name = QStringLiteral("calendar");
+    const QString start = QDir(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation)).filePath(name + QStringLiteral(".ics"));
+    const QString path = QFileDialog::getSaveFileName(uiController_->chatPage()->window(), calendarText("dialog.calendarExport.title"), start,
+                                                      calendarText("dialog.calendarExport.filter") + QStringLiteral(" (*.ics)"));
+    if (path.isEmpty()) return;
+
+    QSaveFile file(path);
+    if (!file.open(QIODevice::WriteOnly) || file.write(utils::ics::write(out)) < 0 || !file.commit())
+        synapsys::ui::showNotice(uiController_->chatPage(), QMessageBox::Warning, calendarText("messageBox.calendarFailed.title"),
+                                 calendarText("label.calendarExportFailed").arg(file.errorString()));
+}
+
+void MyCalendarController::importFile() {
+    const QString path = QFileDialog::getOpenFileName(uiController_->chatPage()->window(), calendarText("dialog.calendarImport.title"),
+                                                      QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation),
+                                                      calendarText("dialog.calendarExport.filter") + QStringLiteral(" (*.ics)"));
+    if (!path.isEmpty()) importPath(path);
+}
+
+void MyCalendarController::importPath(const QString& path) {
+    auto& calendar = PersonalCalendar::instance();
+    if (!calendar.isOpen()) return;
+    auto warn = [this](const QString& why) {
+        synapsys::ui::showNotice(uiController_->chatPage(), QMessageBox::Warning, calendarText("messageBox.calendarFailed.title"), why);
+    };
+
+    // Looked at before it is read: a file past the limit is never taken into memory.
+    constexpr qsizetype kMaxBytes = 5LL * 1024 * 1024;
+    const QFileInfo info(path);
+    if (!info.isFile() || info.size() > kMaxBytes) return warn(calendarText("label.icsTooLarge").arg(kMaxBytes / 1024));
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly)) return warn(calendarText("label.icsUnreadable").arg(file.errorString()));
+    const QByteArray bytes = file.read(kMaxBytes + 1);
+    file.close();
+
+    // Every year kept, as My calendar has it; as many as it holds.
+    utils::ics::Options options;
+    options.maxBytes = kMaxBytes;
+    options.maxEvents = PersonalCalendar::kMaxEvents;
+    options.yearly = true;
+    const utils::ics::Parsed parsed = utils::ics::read(bytes, options);
+    if (parsed.problem == utils::ics::Parsed::Problem::TooLarge) return warn(calendarText("label.icsTooLarge").arg(kMaxBytes / 1024));
+    if (parsed.problem == utils::ics::Parsed::Problem::NotACalendar) return warn(calendarText("label.icsNotACalendar"));
+
+    QStringList left;
+    if (parsed.cancelled > 0) left << calendarText("label.icsCancelled").arg(parsed.cancelled);
+    if (parsed.changedOccurrences > 0) left << calendarText("label.icsChanged").arg(parsed.changedOccurrences);
+    if (parsed.invalid > 0) left << calendarText("label.icsInvalid").arg(parsed.invalid);
+    if (parsed.beyondLimit > 0) left << calendarText("label.icsBeyondLimit").arg(options.maxEvents).arg(parsed.beyondLimit);
+    if (parsed.events.isEmpty())
+        return warn(left.isEmpty() ? calendarText("label.icsNothing") : calendarText("label.icsNothingLeftOut").arg(left.join(QStringLiteral(", "))));
+    const int skippedInFile = parsed.cancelled + parsed.changedOccurrences + parsed.invalid + parsed.beyondLimit;
+
+    // What is there already: by its title and start, any case.
+    QSet<QString> existing;
+    for (const PersonalCalendar::Event& e : calendar.events()) existing.insert(e.title.simplified().toLower() + QLatin1Char('|') + QString::number(e.startMs));
+
+    // Each as an event to make here, and what it is, to pick from.
+    const QString zone = deviceZone();
+    QVector<PersonalCalendar::Event> made;
+    QVector<IcsImportDialog::Row> rows;
+    for (const utils::ics::Imported& in : parsed.events) {
+        PersonalCalendar::Event e;
+        e.title = in.title.isEmpty() ? calendarText("label.icsUntitled") : in.title;
+        e.description = in.description;
+        e.place = in.location;
+        e.allDay = in.allDay;
+        e.zone = ev::isZone(in.zone) ? in.zone : zone;
+        const QTimeZone where(e.zone.toUtf8());
+        e.startMs = in.allDay ? QDateTime(in.start.date(), QTime(0, 0), where).toMSecsSinceEpoch() : in.start.toMSecsSinceEpoch();
+        e.endMs = in.allDay ? QDateTime(in.end.date(), QTime(0, 0), where).toMSecsSinceEpoch() : in.end.toMSecsSinceEpoch();
+        e.repeat = in.repeat;
+        e.untilMs = in.repeat != ev::Repeat::None && in.until.isValid() ? QDateTime(in.until, QTime(23, 59, 59, 999), where).toMSecsSinceEpoch() : 0;
+        e.reminder = -1;
+        made.append(e);
+
+        IcsImportDialog::Row row;
+        row.title = e.title;
+        row.when = whenText(e, e.startMs);
+        if (e.repeat != ev::Repeat::None) {
+            PersonalCalendar::Event repeating;
+            repeating.repeat = e.repeat;
+            row.when += QStringLiteral(" · ") + bylineOf(repeating);
+        }
+        QStringList notes;
+        const bool already = existing.contains(e.title.simplified().toLower() + QLatin1Char('|') + QString::number(e.startMs));
+        if (already) notes << calendarText("label.icsAlready");
+        if (in.notes & utils::ics::NoteRepeatDropped) notes << calendarText("label.icsNoteRepeat");
+        if (in.notes & utils::ics::NoteDatesLeftOut) notes << calendarText("label.icsNoteDates");
+        if (in.notes & utils::ics::NoteZoneUnknown) notes << calendarText("label.icsNoteZone");
+        if (in.notes & utils::ics::NoteTextCut) notes << calendarText("label.icsNoteCut");
+        if (in.notes & utils::ics::NoteNoEnd) notes << calendarText("label.icsNoteNoEnd");
+        row.note = notes.join(QStringLiteral(" · "));
+        row.checked = !already;
+        rows.append(row);
+    }
+
+    auto* dialog = new IcsImportDialog(info.fileName(), rows, left.isEmpty() ? QString() : calendarText("label.icsLeftOut").arg(left.join(QStringLiteral(", "))), 1);
+    connect(dialog, &QDialog::accepted, this, [this, dialog, made, skippedInFile] {
+        const QVector<int> picked = dialog->picked();
+        const int colour = dialog->colour();
+        int added = 0;
+        for (int i : picked) {
+            if (i < 0 || i >= made.size()) continue;
+            PersonalCalendar::Event e = made.at(i);
+            e.colour = colour;
+            if (PersonalCalendar::instance().add(e) == PersonalCalendar::Result::Ok) ++added;
+        }
+        const int skipped = skippedInFile + int(made.size()) - added;
+        synapsys::ui::showNotice(uiController_->chatPage(), QMessageBox::Information, text("messageBox.imported.title"),
+                                 text("messageBox.imported.body").arg(added).arg(skipped));
+    });
+    ui::Overlay::open(dialog, uiController_->chatPage()->window());
 }
 
 void MyCalendarController::scheduleReminders() {

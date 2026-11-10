@@ -76,6 +76,7 @@
 #include "src/ui/pages/server/TemplateSection.h"
 #include "src/ui/CurrentPageStack.h"
 #include "src/network/PersonalNotes.h"
+#include "src/network/PersonalCalendar.h"
 
 using synapsys::controller::UiController;
 using synapsys::controller::TemplateImportController;
@@ -283,6 +284,9 @@ void UiController::bindMessageList(UiMessageView* view, UiMessageModel* model, D
     // is there, never opened; a video plays in its card.
     // A note's hover bar: Forward, and More for its menu, under the button.
     connect(msgDelegate, &UiMessageDelegate::forwardRequested, this, [this](const QModelIndex& index) { emit forwardMessageRequested(index); });
+    connect(msgDelegate, &UiMessageDelegate::calendarRequested, this, [this](const QModelIndex& index) {
+        if (session_) emit noteToCalendarRequested(session_->currentNotebookId(), index.data(UiMessageModel::MessageIdRole).toString());
+    });
     connect(msgDelegate, &UiMessageDelegate::moreRequested, this, [this, view](const QModelIndex& index, const QPoint& at) {
         onMessageContextMenu(view, view->visualRect(index).center(), index, at);
     });
@@ -1116,6 +1120,11 @@ void UiController::onMessageContextMenu(UiMessageView* view, const QPoint& pos, 
             if (mayForward_ && mayForward_(index))
                 menu.addAction(menuIcon(u"fwd"), QCoreApplication::translate("UiController", "contextAction.forwardNote.text"),
                                [=]{ emit forwardMessageRequested(QModelIndex(held)); });
+            if (synapsys::network::PersonalCalendar::instance().isOpen()) {
+                const QString notebook = session_->currentNotebookId();
+                menu.addAction(menuIcon(u"calendar"), QCoreApplication::translate("UiController", "contextAction.noteToCalendar.text"),
+                               [=]{ emit noteToCalendarRequested(notebook, heldId); });
+            }
 
             // Into any other notebook.
             const QString here = session_->currentNotebookId();

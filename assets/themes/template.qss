@@ -1602,8 +1602,7 @@ QLabel#personalHeading {
 
 QLabel#personalEmpty,
 QLabel#personalNote,
-QWidget#personalFoot QLabel,
-QWidget#notebookAbout QLabel {
+QWidget#personalFoot QLabel {
     background-color: transparent;
     color: @text-muted@;
     font-size: @type-fine-size@;
@@ -1627,11 +1626,6 @@ QWidget#notebookPanel QListWidget#notebookCards::item {
     background-color: transparent;
 }
 
-QWidget#notebookAbout {
-    background-color: transparent;
-    border: 1px solid @border@;
-    border-radius: 8px;
-}
 
 QToolButton#personalAdd {
     border: none;

@@ -23,6 +23,7 @@
 class QLabel;
 class QPushButton;
 class QSpacerItem;
+class QMenu;
 class QToolButton;
 
 namespace synapsys::ui { class ModerationChip; }
@@ -146,6 +147,9 @@ signals:
 
     /** @brief A notebook's "more" was clicked: its menu, opened at @p at on screen. */
     void notebookMenuRequested(const QPoint& at);
+
+    /** @brief My calendar's "more" is opening: what it holds is added to @p menu, under the views folded into it. */
+    void myCalendarMenuOpening(QMenu* menu);
 
 protected:
     void paintEvent(QPaintEvent* event) override;

@@ -66,5 +66,4 @@ private:
     QLabel* heading_ = nullptr;
     QListWidget* list_ = nullptr;
     QLabel* empty_ = nullptr;
-    QLabel* note_ = nullptr;
 };

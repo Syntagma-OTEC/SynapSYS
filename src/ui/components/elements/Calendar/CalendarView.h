@@ -54,6 +54,8 @@ public:
         bool    placeStreaming = false;
         bool    joinOpen = false; ///< Near enough to its start, and not over, to be joined.
         bool    mayJoin = false;  ///< This account may connect there.
+        QString badge;        ///< My calendar's copy of a server's event: the server's initial, in a square before it.
+        QColor  badgeColour;
     };
 
     /** @brief An occurrence near enough to be joined, for the line over the calendar. */

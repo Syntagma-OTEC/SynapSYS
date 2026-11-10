@@ -88,6 +88,12 @@ public:
      */
     void setSources(SavedController* saved, std::function<Server()> server);
 
+    /** @return @p base64's picture, its first frame, cut square and made small, as PNG in base64; empty if it is none. */
+    static QString thumbnail(const QString& base64);
+
+    /** @brief Shows a notebook at one of its notes, as a pin or a search shows it. */
+    void openAt(const QString& notebookId, const QString& noteId);
+
     /** @brief Writes a notebook into a folder made for it in @p parent: notebook.md, and its pictures and files under files/. */
     void exportNotebookTo(const QString& notebookId, const QString& parent);
 

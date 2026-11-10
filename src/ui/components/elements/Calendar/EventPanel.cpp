@@ -95,13 +95,13 @@ private:
     QVector<EventPanel::Person> people_;
 };
 
-EventPanel::EventPanel(QWidget* parent) : SidePanel(parent) {
-    // Its title over it, the way out beside; what it is, and who is going, a tab each.
+EventPanel::EventPanel(QWidget* parent, bool personal) : SidePanel(parent), personal_(personal) {
+    // Its title over it, the way out beside; what it is, and who is going, a tab each. My calendar's: one page.
     setClosable(true, text("tooltip.eventClose"));
     edit_ = addAction(text("button.eventEdit"));
 
-    const int about = addTab(text("tab.eventAbout"));
-    const int going = addTab(text("tab.eventGoing"));
+    const int about = personal_ ? -1 : addTab(text("tab.eventAbout"));
+    const int going = personal_ ? -1 : addTab(text("tab.eventGoing"));
     QWidget* aboutPage = page(about);
 
     // When, by whom, and what it is.
@@ -117,82 +117,130 @@ EventPanel::EventPanel(QWidget* parent) : SidePanel(parent) {
     heading->addSpacing(8);
     heading->addWidget(description_);
 
-    // Going, maybe, can't: how many said each, this account's outlined.
-    QVBoxLayout* answering = addSection(QString(), about);
-    auto* answers = new QHBoxLayout;
-    answers->setSpacing(6);
+    if (personal_) {
+        // A copy of a server's event: which server, where on it, the way back; a change seen there since.
+        QVBoxLayout* saved = addSection(QString(), about);
+        savedBox_ = new QFrame(aboutPage);
+        savedBox_->setObjectName(QStringLiteral("eventPlaceBox"));
+        auto* savedRow = new QHBoxLayout(savedBox_);
+        savedRow->setContentsMargins(10, 8, 10, 8);
+        savedRow->setSpacing(10);
+        serverBadge_ = new QLabel(savedBox_);
+        serverBadge_->setFixedSize(28, 28);
+        savedRow->addWidget(serverBadge_, 0, Qt::AlignTop);
+        auto* savedColumn = new QVBoxLayout;
+        savedColumn->setSpacing(2);
+        serverName_ = plainLabel(QString(), "sidePanelText", savedBox_, false);
+        serverWhere_ = plainLabel(QString(), "sidePanelMuted", savedBox_, false);
+        openOnServer_ = linkButton(text("button.eventOpenOnServer"), savedBox_);
+        savedColumn->addWidget(serverName_);
+        savedColumn->addWidget(serverWhere_);
+        savedColumn->addWidget(openOnServer_, 0, Qt::AlignLeft);
+        savedRow->addLayout(savedColumn, 1);
+        saved->addWidget(savedBox_);
 
-    auto rsvpButton = [&](const char* key) {
-        auto* b = new QPushButton(aboutPage);
-        b->setObjectName(QStringLiteral("eventRsvp"));
-        b->setProperty("answer", QString::fromLatin1(key));
-        b->setCursor(Qt::PointingHandCursor);
-        b->setMinimumWidth(0);
-        b->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
-        answers->addWidget(b, 1);
-        return b;
-    };
+        changedBox_ = new QWidget(aboutPage);
+        auto* changedColumn = new QVBoxLayout(changedBox_);
+        changedColumn->setContentsMargins(0, 4, 0, 0);
+        changedColumn->setSpacing(6);
+        changed_ = plainLabel(QString(), "eventChanged", changedBox_);
+        changedColumn->addWidget(changed_);
+        auto* changedRow = new QHBoxLayout;
+        changedRow->setSpacing(8);
+        update_ = new QPushButton(text("button.eventTakeChange"), changedBox_);
+        update_->setProperty("class", QStringLiteral("primary"));
+        keepMine_ = new QPushButton(text("button.eventKeepMine"), changedBox_);
+        keepMine_->setProperty("class", QStringLiteral("secondary"));
+        changedRow->addWidget(update_);
+        changedRow->addWidget(keepMine_);
+        changedRow->addStretch(1);
+        changedColumn->addLayout(changedRow);
+        saved->addWidget(changedBox_);
 
-    going_ = rsvpButton("going");
-    maybe_ = rsvpButton("maybe");
-    cant_ = rsvpButton("cant");
-    answering->addLayout(answers);
+        // The note it was made from.
+        QVBoxLayout* noted = addSection(text("label.eventFromNote"), about);
+        fromNoteBox_ = noted->parentWidget();
+        fromNote_ = linkButton(QString(), aboutPage);
+        noted->addWidget(fromNote_, 0, Qt::AlignLeft);
+    } else {
+        // Going, maybe, can't: how many said each, this account's outlined.
+        QVBoxLayout* answering = addSection(QString(), about);
+        auto* answers = new QHBoxLayout;
+        answers->setSpacing(6);
 
-    // This account's answers to what it asks.
-    answersBox_ = new QWidget(aboutPage);
-    answersBox_->setObjectName(QStringLiteral("eventAnswers"));
-    answersBox_->setProperty(synapsys::theme::WallpaperSurface::kPanelProperty, true);
-    answersBox_->setAttribute(Qt::WA_StyledBackground, true);
+        auto rsvpButton = [&](const char* key) {
+            auto* b = new QPushButton(aboutPage);
+            b->setObjectName(QStringLiteral("eventRsvp"));
+            b->setProperty("answer", QString::fromLatin1(key));
+            b->setCursor(Qt::PointingHandCursor);
+            b->setMinimumWidth(0);
+            b->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+            answers->addWidget(b, 1);
+            return b;
+        };
 
-    auto* answersColumn = new QVBoxLayout(answersBox_);
-    answersColumn->setContentsMargins(12, 12, 12, 12);
-    answersColumn->setSpacing(8);
+        going_ = rsvpButton("going");
+        maybe_ = rsvpButton("maybe");
+        cant_ = rsvpButton("cant");
+        answering->addLayout(answers);
 
-    answersColumn->addWidget(plainLabel(text("label.eventYourAnswers"), "sidePanelHeading", answersBox_));
-    answerRows_ = new QVBoxLayout;
-    answerRows_->setSpacing(4);
-    answersColumn->addLayout(answerRows_);
+        // This account's answers to what it asks.
+        answersBox_ = new QWidget(aboutPage);
+        answersBox_->setObjectName(QStringLiteral("eventAnswers"));
+        answersBox_->setProperty(synapsys::theme::WallpaperSurface::kPanelProperty, true);
+        answersBox_->setAttribute(Qt::WA_StyledBackground, true);
 
-    auto* change = linkButton(text("button.eventChangeAnswers"), answersBox_);
-    answersColumn->addWidget(change, 0, Qt::AlignLeft);
-    answering->addSpacing(6);
-    answering->addWidget(answersBox_);
+        auto* answersColumn = new QVBoxLayout(answersBox_);
+        answersColumn->setContentsMargins(12, 12, 12, 12);
+        answersColumn->setSpacing(8);
 
-    // Where it happens, when that is a call: its name, and a way in from a little before it starts.
-    QVBoxLayout* whereColumn = addSection(text("label.eventWhere"), about);
-    where_ = whereColumn->parentWidget();
-    auto* placeBox = new QFrame(aboutPage);
-    placeBox->setObjectName(QStringLiteral("eventPlaceBox"));
-    auto* placeRow = new QHBoxLayout(placeBox);
-    placeRow->setContentsMargins(10, 4, 4, 4);
-    placeRow->setSpacing(8);
-    whereIcon_ = new QLabel(placeBox);
-    whereIcon_->setObjectName(QStringLiteral("eventPlaceIcon"));
-    whereIcon_->setFixedSize(16, 16);
-    placeRow->addWidget(whereIcon_);
-    auto* placeName = new ElidedLabel(placeBox);
-    placeName->setObjectName(QStringLiteral("eventPlaceName"));
-    placeName_ = placeName;
-    placeRow->addWidget(placeName_, 1);
-    join_ = new QPushButton(text("button.eventJoin"), placeBox);
-    join_->setObjectName(QStringLiteral("eventJoin"));
-    join_->setProperty("class", "success");
-    join_->setCursor(Qt::PointingHandCursor);
-    placeRow->addWidget(join_);
-    whereColumn->addWidget(placeBox);
+        answersColumn->addWidget(plainLabel(text("label.eventYourAnswers"), "sidePanelHeading", answersBox_));
+        answerRows_ = new QVBoxLayout;
+        answerRows_->setSpacing(4);
+        answersColumn->addLayout(answerRows_);
 
-    // What is said about it: its own thread, started the first time somebody opens it.
-    QVBoxLayout* talkColumn = addSection(text("label.eventDiscussion"), about);
-    discuss_ = new QPushButton(synapsys::ui::themedIcon(u"thread"), text("button.eventDiscuss"), aboutPage);
-    discuss_->setObjectName(QStringLiteral("eventDiscuss"));
-    discuss_->setCursor(Qt::PointingHandCursor);
-    auto* discussRow = new QHBoxLayout(discuss_);
-    discussRow->setContentsMargins(0, 0, 10, 0);
-    discussRow->addStretch(1);
-    replies_ = plainLabel(QString(), "eventReplies", discuss_, false);
-    replies_->setAttribute(Qt::WA_TransparentForMouseEvents);
-    discussRow->addWidget(replies_);
-    talkColumn->addWidget(discuss_);
+        auto* change = linkButton(text("button.eventChangeAnswers"), answersBox_);
+        answersColumn->addWidget(change, 0, Qt::AlignLeft);
+        answering->addSpacing(6);
+        answering->addWidget(answersBox_);
+        connect(change, &QPushButton::clicked, this, &EventPanel::changeAnswersRequested);
+
+        // Where it happens, when that is a call: its name, and a way in from a little before it starts.
+        QVBoxLayout* whereColumn = addSection(text("label.eventWhere"), about);
+        where_ = whereColumn->parentWidget();
+        auto* placeBox = new QFrame(aboutPage);
+        placeBox->setObjectName(QStringLiteral("eventPlaceBox"));
+        auto* placeRow = new QHBoxLayout(placeBox);
+        placeRow->setContentsMargins(10, 4, 4, 4);
+        placeRow->setSpacing(8);
+        whereIcon_ = new QLabel(placeBox);
+        whereIcon_->setObjectName(QStringLiteral("eventPlaceIcon"));
+        whereIcon_->setFixedSize(16, 16);
+        placeRow->addWidget(whereIcon_);
+        auto* placeName = new ElidedLabel(placeBox);
+        placeName->setObjectName(QStringLiteral("eventPlaceName"));
+        placeName_ = placeName;
+        placeRow->addWidget(placeName_, 1);
+        join_ = new QPushButton(text("button.eventJoin"), placeBox);
+        join_->setObjectName(QStringLiteral("eventJoin"));
+        join_->setProperty("class", "success");
+        join_->setCursor(Qt::PointingHandCursor);
+        placeRow->addWidget(join_);
+        whereColumn->addWidget(placeBox);
+
+        // What is said about it: its own thread, started the first time somebody opens it.
+        QVBoxLayout* talkColumn = addSection(text("label.eventDiscussion"), about);
+        discuss_ = new QPushButton(synapsys::ui::themedIcon(u"thread"), text("button.eventDiscuss"), aboutPage);
+        discuss_->setObjectName(QStringLiteral("eventDiscuss"));
+        discuss_->setCursor(Qt::PointingHandCursor);
+        auto* discussRow = new QHBoxLayout(discuss_);
+        discussRow->setContentsMargins(0, 0, 10, 0);
+        discussRow->addStretch(1);
+        replies_ = plainLabel(QString(), "eventReplies", discuss_, false);
+        replies_->setAttribute(Qt::WA_TransparentForMouseEvents);
+        discussRow->addWidget(replies_);
+        talkColumn->addWidget(discuss_);
+    }
 
     // Its reminder, and taking it along: a line each, the panel being narrow.
     QVBoxLayout* along = addSection(QString(), about);
@@ -201,44 +249,62 @@ EventPanel::EventPanel(QWidget* parent) : SidePanel(parent) {
     reminder_->setObjectName(QStringLiteral("eventFootLink"));
     export_ = linkButton(text("button.eventExport"), aboutPage);
     export_->setObjectName(QStringLiteral("eventFootLink"));
+    saveCopy_ = linkButton(text("button.eventSaveCopy"), aboutPage);
+    saveCopy_->setObjectName(QStringLiteral("eventFootLink"));
     along->addWidget(reminder_, 0, Qt::AlignLeft);
+    along->addWidget(saveCopy_, 0, Qt::AlignLeft);
     along->addWidget(export_, 0, Qt::AlignLeft);
+
+    // A copy's own word: removing it changes nothing on its server.
+    if (personal_) {
+        copyNote_ = plainLabel(text("label.eventCopyNote"), "sidePanelMuted", aboutPage);
+        along->addSpacing(8);
+        along->addWidget(copyNote_);
+    }
 
     delete_ = linkButton(text("button.eventDelete"), aboutPage);
     delete_->setProperty("danger", true);
     foot(about)->addWidget(delete_, 0, Qt::AlignLeft);
 
-    // Who is going, the first few by name; everyone's answers under them.
-    QVBoxLayout* goingColumn = addSection(QString(), going);
-    people_ = new EventPeople(page(going));
-    goingColumn->addWidget(people_);
-    moreGoing_ = plainLabel(QString(), "sidePanelMuted", page(going));
-    goingColumn->addWidget(moreGoing_);
-    nobodyGoing_ = plainLabel(text("label.eventNobodyGoing"), "sidePanelMuted", page(going));
-    goingColumn->addWidget(nobodyGoing_);
+    if (!personal_) {
+        // Who is going, the first few by name; everyone's answers under them.
+        QVBoxLayout* goingColumn = addSection(QString(), going);
+        people_ = new EventPeople(page(going));
+        goingColumn->addWidget(people_);
+        moreGoing_ = plainLabel(QString(), "sidePanelMuted", page(going));
+        goingColumn->addWidget(moreGoing_);
+        nobodyGoing_ = plainLabel(text("label.eventNobodyGoing"), "sidePanelMuted", page(going));
+        goingColumn->addWidget(nobodyGoing_);
 
-    readAnswers_ = linkButton(text("button.eventReadAnswers"), page(going));
-    foot(going)->addWidget(readAnswers_, 0, Qt::AlignLeft);
+        readAnswers_ = linkButton(text("button.eventReadAnswers"), page(going));
+        foot(going)->addWidget(readAnswers_, 0, Qt::AlignLeft);
 
-    for (QPushButton* b : { going_, maybe_, cant_ })
-        connect(b, &QPushButton::clicked, this, [this, b] {
-            const QString answer = b->property("answer").toString();
-            emit rsvpRequested(answer == data_.mine ? QString() : answer);
-        });
+        for (QPushButton* b : { going_, maybe_, cant_ })
+            connect(b, &QPushButton::clicked, this, [this, b] {
+                const QString answer = b->property("answer").toString();
+                emit rsvpRequested(answer == data_.mine ? QString() : answer);
+            });
+        connect(readAnswers_, &QPushButton::clicked, this, &EventPanel::answersRequested);
+        connect(join_, &QPushButton::clicked, this, &EventPanel::joinRequested);
+        connect(discuss_, &QPushButton::clicked, this, &EventPanel::discussRequested);
+    } else {
+        connect(openOnServer_, &QPushButton::clicked, this, &EventPanel::openOnServerRequested);
+        connect(update_, &QPushButton::clicked, this, &EventPanel::updateRequested);
+        connect(keepMine_, &QPushButton::clicked, this, &EventPanel::keepMineRequested);
+        connect(fromNote_, &QPushButton::clicked, this, &EventPanel::fromNoteRequested);
+    }
 
-    connect(change, &QPushButton::clicked, this, &EventPanel::changeAnswersRequested);
     connect(reminder_, &QPushButton::clicked, this, [this] {
         emit reminderRequested(reminder_->mapToGlobal(QPoint(0, reminder_->height())));
     });
     connect(export_, &QPushButton::clicked, this, &EventPanel::exportRequested);
-    connect(readAnswers_, &QPushButton::clicked, this, &EventPanel::answersRequested);
+    connect(saveCopy_, &QPushButton::clicked, this, &EventPanel::saveCopyRequested);
     connect(edit_, &QPushButton::clicked, this, &EventPanel::editRequested);
-    connect(join_, &QPushButton::clicked, this, &EventPanel::joinRequested);
-    connect(discuss_, &QPushButton::clicked, this, &EventPanel::discussRequested);
     connect(delete_, &QPushButton::clicked, this, &EventPanel::deleteRequested);
 }
 
 void EventPanel::setData(const Data& data) {
+    saveCopy_->setVisible(data.maySaveCopy);
     data_ = data;
 
     when_->setText(data.when);
@@ -249,48 +315,67 @@ void EventPanel::setData(const Data& data) {
     description_->setText(data.loading ? text("label.eventLoading") : data.description);
     description_->setVisible(data.loading || !data.description.isEmpty());
 
-    // The three answers, the one this account gave outlined in its colour.
-    const QVector<QPair<QPushButton*, QPair<const char*, int>>> buttons = {
-        { going_, { "button.eventGoing", data.going } }, { maybe_, { "button.eventMaybe", data.maybe } },
-        { cant_, { "button.eventCant", data.cant } } };
-    for (const auto& [button, words] : buttons) {
-        button->setText(text(words.first).arg(words.second));
-        button->setProperty("on", button->property("answer").toString() == data.mine);
-        button->setEnabled(data.mayAnswer && !data.loading);
-        button->style()->unpolish(button);
-        button->style()->polish(button);
+    if (personal_) {
+        // Where a copy came from, and what changed there since.
+        savedBox_->setVisible(data.fromServer);
+        serverName_->setText(data.server);
+        serverWhere_->setText(data.serverWhere);
+        openOnServer_->setVisible(data.opensOnServer);
+        QPixmap badge;
+        if (!data.serverIcon.isEmpty()) badge.loadFromData(QByteArray::fromBase64(data.serverIcon.toLatin1()), "PNG");
+        serverBadge_->setPixmap(badge.isNull() ? synapsys::ui::avatar::initials(data.server, 28, devicePixelRatioF())
+                                               : synapsys::ui::avatar::of(data.server, data.serverIcon, 28, true));
+        changedBox_->setVisible(data.fromServer && !data.changed.isEmpty());
+        changed_->setText(data.changed);
+        update_->setVisible(!data.gone);
+        copyNote_->setVisible(data.fromServer);
+        fromNoteBox_->setVisible(!data.fromNote.isEmpty());
+        fromNote_->setText(data.fromNote);
+        delete_->setText(data.deleteText.isEmpty() ? text("button.eventDelete") : data.deleteText);
+    } else {
+        // The three answers, the one this account gave outlined in its colour.
+        const QVector<QPair<QPushButton*, QPair<const char*, int>>> buttons = {
+            { going_, { "button.eventGoing", data.going } }, { maybe_, { "button.eventMaybe", data.maybe } },
+            { cant_, { "button.eventCant", data.cant } } };
+        for (const auto& [button, words] : buttons) {
+            button->setText(text(words.first).arg(words.second));
+            button->setProperty("on", button->property("answer").toString() == data.mine);
+            button->setEnabled(data.mayAnswer && !data.loading);
+            button->style()->unpolish(button);
+            button->style()->polish(button);
+        }
+
+        // What it asks, as this account answered it, once it is coming.
+        clearLater(answerRows_);
+        for (const auto& [question, answer] : data.answers) {
+            answerRows_->addWidget(plainLabel(question, "sidePanelMuted", answersBox_));
+            answerRows_->addWidget(plainLabel(answer.isEmpty() ? text("label.eventNoAnswer") : answer, "sidePanelText", answersBox_));
+        }
+
+        const bool coming = data.mine == QLatin1String("going") || data.mine == QLatin1String("maybe");
+        answersBox_->setVisible(data.asks && coming && !data.loading);
+
+        people_->setPeople(data.people);
+        moreGoing_->setText(text("label.eventMoreGoing").arg(data.moreGoing));
+        moreGoing_->setVisible(data.moreGoing > 0);
+        nobodyGoing_->setVisible(data.people.isEmpty());
+
+        // Where, and the way in only while it is near; greyed for one who may not connect there.
+        where_->setVisible(!data.place.isEmpty());
+        whereIcon_->setPixmap(synapsys::ui::iconPixmap(data.placeStreaming ? u"channel-types/streaming" : u"channel-types/voice", 16,
+                                                       synapsys::theme::textColor(synapsys::theme::Text::Meta), devicePixelRatioF()));
+        static_cast<ElidedLabel*>(placeName_)->setFullText(data.place);
+        join_->setVisible(data.joinOpen);
+        join_->setEnabled(data.mayJoin);
+        join_->setToolTip(data.mayJoin ? QString() : text("tooltip.eventCantJoin"));
+
+        discuss_->setEnabled(!data.loading);
+        replies_->setText(data.replies > 0 ? (data.replies == 1 ? text("label.eventOneReply") : text("label.eventReplies").arg(data.replies)) : QString());
+        replies_->setVisible(data.replies > 0);
     }
-
-    // What it asks, as this account answered it, once it is coming.
-    clearLater(answerRows_);
-    for (const auto& [question, answer] : data.answers) {
-        answerRows_->addWidget(plainLabel(question, "sidePanelMuted", answersBox_));
-        answerRows_->addWidget(plainLabel(answer.isEmpty() ? text("label.eventNoAnswer") : answer, "sidePanelText", answersBox_));
-    }
-
-    const bool coming = data.mine == QLatin1String("going") || data.mine == QLatin1String("maybe");
-    answersBox_->setVisible(data.asks && coming && !data.loading);
-
-    people_->setPeople(data.people);
-    moreGoing_->setText(text("label.eventMoreGoing").arg(data.moreGoing));
-    moreGoing_->setVisible(data.moreGoing > 0);
-    nobodyGoing_->setVisible(data.people.isEmpty());
-
-    // Where, and the way in only while it is near; greyed for one who may not connect there.
-    where_->setVisible(!data.place.isEmpty());
-    whereIcon_->setPixmap(synapsys::ui::iconPixmap(data.placeStreaming ? u"channel-types/streaming" : u"channel-types/voice", 16,
-                                                   synapsys::theme::textColor(synapsys::theme::Text::Meta), devicePixelRatioF()));
-    static_cast<ElidedLabel*>(placeName_)->setFullText(data.place);
-    join_->setVisible(data.joinOpen);
-    join_->setEnabled(data.mayJoin);
-    join_->setToolTip(data.mayJoin ? QString() : text("tooltip.eventCantJoin"));
-
-    discuss_->setEnabled(!data.loading);
-    replies_->setText(data.replies > 0 ? (data.replies == 1 ? text("label.eventOneReply") : text("label.eventReplies").arg(data.replies)) : QString());
-    replies_->setVisible(data.replies > 0);
 
     reminder_->setText(data.reminder);
-    readAnswers_->setVisible(data.mayReadAnswers && data.asks);
+    if (readAnswers_) readAnswers_->setVisible(data.mayReadAnswers && data.asks);
     edit_->setVisible(data.mayChange);
     delete_->setVisible(data.mayChange);
 }

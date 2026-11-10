@@ -5,6 +5,7 @@
  */
 
 #include "PersonalList.h"
+#include "src/theme/DisplayPrefs.h"
 #include "src/theme/ThemeColors.h"
 #include "src/theme/Typography.h"
 #include "src/theme/WallpaperSurface.h"
@@ -26,8 +27,11 @@ namespace {
 
     /** @brief A notebook's row, as the board draws it: 32 px, its icon, its name, its count at the end. */
     constexpr int kRowHeight = 32;
+    /** @brief A heading as a channel category's row: its height, and its name's way in. */
+    constexpr int kCategoryHeight = 24;
+    constexpr int kCategoryInset = 8;
     constexpr int kGlyph = 16;
-    constexpr int kInset = 8;
+    constexpr int kInset = 12;   // a channel row's glyph: its padding past the chosen mark
 
     /**
      * @class NotebookDelegate
@@ -150,15 +154,17 @@ PersonalList::PersonalList(QWidget* parent) : QFrame(parent) {
     setProperty(synapsys::theme::WallpaperSurface::kPanelProperty, true);
 
     auto* v = new QVBoxLayout(this);
-    v->setContentsMargins(8, 4, 8, 8);
+    // As the channel list's: its padding, a row's mark 2 in from it, a heading a category's row.
+    v->setContentsMargins(4, 4, 4, 8);
     v->setSpacing(2);
 
     // NOTEBOOKS, and the way to make one.
     auto* head = new QHBoxLayout;
-    head->setContentsMargins(4, 8, 0, 2);
+    head->setContentsMargins(kCategoryInset, 0, 4, 0);
     head->setSpacing(4);
     heading_ = new QLabel(this);
     heading_->setObjectName(QStringLiteral("personalHeading"));
+    heading_->setFixedHeight(synapsys::theme::DisplayPrefs::textPx(kCategoryHeight));
     add_ = new QToolButton(this);
     add_->setObjectName(QStringLiteral("personalAdd"));
     add_->setIcon(synapsys::ui::themedIcon(u"plus"));
@@ -191,9 +197,35 @@ PersonalList::PersonalList(QWidget* parent) : QFrame(parent) {
     empty_ = new QLabel(this);
     empty_->setObjectName(QStringLiteral("personalEmpty"));
     empty_->setWordWrap(true);
-    empty_->setContentsMargins(4, 0, 4, 0);
+    empty_->setContentsMargins(kCategoryInset, 0, kCategoryInset, 0);
     v->addWidget(empty_);
-    v->addStretch(0);
+
+    // CALENDAR: My calendar, and the next few events under it.
+    calendarHeading_ = new QLabel(this);
+    calendarHeading_->setObjectName(QStringLiteral("personalHeading"));
+    calendarHeading_->setContentsMargins(kCategoryInset, 0, 0, 0);
+    calendarHeading_->setFixedHeight(synapsys::theme::DisplayPrefs::textPx(kCategoryHeight));
+    v->addWidget(calendarHeading_);
+
+    calendarModel_ = new QStandardItemModel(this);
+    calendarModel_->appendRow(new QStandardItem);
+    calendarView_ = new QTreeView(this);
+    calendarView_->setObjectName(QStringLiteral("personalCalendar"));
+    calendarView_->setModel(calendarModel_);
+    calendarView_->setHeaderHidden(true);
+    calendarView_->setRootIsDecorated(false);
+    calendarView_->setIndentation(0);
+    calendarView_->setMouseTracking(true);
+    calendarView_->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    calendarView_->setSelectionMode(QAbstractItemView::SingleSelection);
+    calendarView_->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    calendarView_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    calendarView_->setProperty("chosenMark", true);
+    calendarView_->setItemDelegate(new CalendarDelegate(calendarView_));
+    v->addWidget(calendarView_);
+
+    // CALENDAR right under the notebooks, as the board has it; what is left over goes under both.
+    v->addStretch(1);
 
     // CALENDAR: My calendar, and the next few events under it.
     calendarHeading_ = new QLabel(this);
@@ -320,7 +352,15 @@ void PersonalList::retranslate() {
     refreshEmpty();
 }
 
+void PersonalList::refitNotebooks() {
+    // As tall as its rows, no taller; on a short window it gives way and scrolls, down to a row.
+    int height = 2;
+    for (int r = 0; r < model_->rowCount(); ++r) height += view_->sizeHintForRow(r);
+    view_->setMaximumHeight(std::max(kRowHeight, height));
+}
+
 void PersonalList::refreshEmpty() {
+    refitNotebooks();
     const bool none = model_->rowCount() == 0;
     view_->setVisible(!none);
     empty_->setVisible(none);

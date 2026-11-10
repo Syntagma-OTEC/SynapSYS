@@ -81,6 +81,9 @@ signals:
 private:
     void refreshEmpty();
 
+    /** @brief Fits the notebooks' list to its rows, so CALENDAR follows them. */
+    void refitNotebooks();
+
     QLabel* heading_ = nullptr;
     QToolButton* add_ = nullptr;
     QTreeView* view_ = nullptr;

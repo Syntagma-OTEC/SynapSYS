@@ -66,45 +66,58 @@ QByteArray fold(const QString& line) {
     return out;
 }
 
+namespace {
+    /** @brief One event's lines, BEGIN:VEVENT to END:VEVENT. */
+    QByteArray eventLines(const Event& e) {
+        QByteArray out;
+        auto line = [&out](const QString& l) { out += fold(l); };
+
+        line(QStringLiteral("BEGIN:VEVENT"));
+        line(QStringLiteral("UID:") + escape(e.uid));
+        line(QStringLiteral("DTSTAMP:") + utc(QDateTime::currentMSecsSinceEpoch()));
+
+        if (e.allDay) {
+            line(QStringLiteral("DTSTART;VALUE=DATE:") + day(e.startMs, e.zone));
+            line(QStringLiteral("DTEND;VALUE=DATE:") + day(e.endMs, e.zone));
+        } else {
+            line(QStringLiteral("DTSTART:") + utc(e.startMs));
+            line(QStringLiteral("DTEND:") + utc(e.endMs));
+        }
+
+        // How it comes round, until when.
+        QString rule;
+        switch (e.repeat) {
+            case ev::Repeat::Daily:    rule = QStringLiteral("FREQ=DAILY"); break;
+            case ev::Repeat::Weekly:   rule = QStringLiteral("FREQ=WEEKLY"); break;
+            case ev::Repeat::Biweekly: rule = QStringLiteral("FREQ=WEEKLY;INTERVAL=2"); break;
+            case ev::Repeat::Monthly:  rule = QStringLiteral("FREQ=MONTHLY"); break;
+            case ev::Repeat::Yearly:   rule = QStringLiteral("FREQ=YEARLY"); break;
+            case ev::Repeat::None:     break;
+        }
+        if (!rule.isEmpty()) {
+            if (e.untilMs > 0) rule += QStringLiteral(";UNTIL=") + utc(e.untilMs);
+            line(QStringLiteral("RRULE:") + rule);
+        }
+
+        line(QStringLiteral("SUMMARY:") + escape(e.title));
+        if (!e.description.isEmpty()) line(QStringLiteral("DESCRIPTION:") + escape(e.description));
+        if (!e.location.isEmpty()) line(QStringLiteral("LOCATION:") + escape(e.location));
+        line(QStringLiteral("END:VEVENT"));
+        return out;
+    }
+}
+
 QByteArray write(const Event& e) {
+    return write(QVector<Event>{ e });
+}
+
+QByteArray write(const QVector<Event>& events) {
     QByteArray out;
-    auto line = [&out](const QString& l) { out += fold(l); };
-
-    line(QStringLiteral("BEGIN:VCALENDAR"));
-    line(QStringLiteral("VERSION:2.0"));
-    line(QStringLiteral("PRODID:-//SynapSYS//Calendar//EN"));
-    line(QStringLiteral("BEGIN:VEVENT"));
-    line(QStringLiteral("UID:") + escape(e.uid));
-    line(QStringLiteral("DTSTAMP:") + utc(QDateTime::currentMSecsSinceEpoch()));
-
-    if (e.allDay) {
-        line(QStringLiteral("DTSTART;VALUE=DATE:") + day(e.startMs, e.zone));
-        line(QStringLiteral("DTEND;VALUE=DATE:") + day(e.endMs, e.zone));
-    } else {
-        line(QStringLiteral("DTSTART:") + utc(e.startMs));
-        line(QStringLiteral("DTEND:") + utc(e.endMs));
-    }
-
-    // How it comes round, until when.
-    QString rule;
-    switch (e.repeat) {
-        case ev::Repeat::Daily:    rule = QStringLiteral("FREQ=DAILY"); break;
-        case ev::Repeat::Weekly:   rule = QStringLiteral("FREQ=WEEKLY"); break;
-        case ev::Repeat::Biweekly: rule = QStringLiteral("FREQ=WEEKLY;INTERVAL=2"); break;
-        case ev::Repeat::Monthly:  rule = QStringLiteral("FREQ=MONTHLY"); break;
-        case ev::Repeat::Yearly:   rule = QStringLiteral("FREQ=YEARLY"); break;
-        case ev::Repeat::None:     break;
-    }
-    if (!rule.isEmpty()) {
-        if (e.untilMs > 0) rule += QStringLiteral(";UNTIL=") + utc(e.untilMs);
-        line(QStringLiteral("RRULE:") + rule);
-    }
-
-    line(QStringLiteral("SUMMARY:") + escape(e.title));
-    if (!e.description.isEmpty()) line(QStringLiteral("DESCRIPTION:") + escape(e.description));
-    if (!e.location.isEmpty()) line(QStringLiteral("LOCATION:") + escape(e.location));
-    line(QStringLiteral("END:VEVENT"));
-    line(QStringLiteral("END:VCALENDAR"));
+    out += fold(QStringLiteral("BEGIN:VCALENDAR"));
+    out += fold(QStringLiteral("VERSION:2.0"));
+    out += fold(QStringLiteral("PRODID:-//SynapSYS//Calendar//EN"));
+    for (const Event& e : events) out += eventLines(e);
+    out += fold(QStringLiteral("END:VCALENDAR"));
     return out;
 }
 

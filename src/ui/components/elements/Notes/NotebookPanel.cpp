@@ -122,21 +122,6 @@ NotebookPanel::NotebookPanel(QWidget* parent) : QWidget(parent) {
     v->addWidget(empty_);
     v->addStretch(0);
 
-    // Where all of it is kept, and where it is not.
-    auto* about = new QWidget(this);
-    about->setObjectName(QStringLiteral("notebookAbout"));
-    auto* aboutRow = new QHBoxLayout(about);
-    aboutRow->setContentsMargins(10, 10, 10, 10);
-    aboutRow->setSpacing(8);
-    auto* lock = new QLabel(about);
-    lock->setPixmap(synapsys::ui::iconPixmap(u"lock", 16, synapsys::theme::ThemeColors::instance().color(QStringLiteral("text-muted")),
-                                            devicePixelRatioF()));
-    note_ = new QLabel(about);
-    note_->setObjectName(QStringLiteral("personalNote"));
-    note_->setWordWrap(true);
-    aboutRow->addWidget(lock, 0, Qt::AlignTop);
-    aboutRow->addWidget(note_, 1);
-    v->addWidget(about);
 
     connect(search_, &QLineEdit::textChanged, this, [this](const QString& text) {
         refreshHeading();
@@ -173,7 +158,6 @@ void NotebookPanel::clearSearch() {
 }
 
 void NotebookPanel::retranslate() {
-    note_->setText(tr("label.notebookOnDevice"));
     search_->setPlaceholderText(tr("label.searchNotebook").arg(notebookName_));
     refreshHeading();
 }

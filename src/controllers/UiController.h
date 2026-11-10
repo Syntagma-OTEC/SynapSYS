@@ -444,6 +444,9 @@ namespace synapsys::controller {
         /** @brief A message is to be copied into a personal notebook; an empty @p notebookId is a new one, named first. */
         void saveToNotesRequested(const QModelIndex& index, const QString& notebookId);
 
+        /** @brief A note is to be made into an event of My calendar. */
+        void noteToCalendarRequested(const QString& notebookId, const QString& noteId);
+
         /** @brief A note is to be moved to another notebook. */
         void moveNoteRequested(const QString& noteId, const QString& notebookId);
 

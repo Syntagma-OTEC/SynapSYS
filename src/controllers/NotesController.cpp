@@ -9,6 +9,7 @@
 #include "src/controllers/SavedController.h"
 #include "src/controllers/UiController.h"
 #include "src/model/Forward.h"
+#include "src/network/PersonalCalendar.h"
 #include "src/network/PersonalNotes.h"
 #include "src/session/ClientSession.h"
 #include "src/ui/components/delegates/UiMessageDelegate.h"
@@ -16,6 +17,7 @@
 #include "src/ui/components/elements/DynQTextEdit/DynQTextEdit.h"
 #include "src/ui/components/elements/Notes/NotebookPanel.h"
 #include "src/ui/components/elements/Sidebar/PersonalList.h"
+#include "src/ui/components/elements/Sidebar/SidebarSwitch.h"
 #include "src/ui/components/models/UiMessageModel.h"
 #include "src/ui/components/views/DmConversationsView.h"
 #include "src/ui/pages/ChatPage.h"
@@ -50,6 +52,7 @@
 using synapsys::model::Message;
 using synapsys::network::DmHistoryStore;
 using synapsys::network::PersonalNotes;
+using synapsys::network::PersonalCalendar;
 
 namespace synapsys::controller {
 
@@ -84,30 +87,6 @@ namespace {
         synapsys::utils::AttachmentImages::instance().forget(synapsys::utils::MessageMarkup::attachments(text));
         synapsys::utils::AttachmentFiles::instance().forget(synapsys::utils::MessageMarkup::files(text));
         synapsys::utils::notefiles::remove(text);
-    }
-
-    /** @brief The edge of a saved note's pictures of its author and server, before scaling down to be drawn. */
-    constexpr int kThumbnailEdge = 64;
-
-    /** @return @p base64's picture, its first frame, cut square and made small, as PNG in base64; empty if it is none. */
-    QString thumbnail(const QString& base64) {
-        if (base64.isEmpty() || base64.size() > synapsys::utils::AvatarStore::kMaxEntryBase64) return {};
-        QByteArray bytes = QByteArray::fromBase64(base64.toLatin1());
-        QBuffer buffer(&bytes);
-        QImageReader reader(&buffer);
-        const QSize size = reader.size();
-        if (!size.isValid() || size.isEmpty()) return {};
-        reader.setScaledSize(size.scaled(kThumbnailEdge, kThumbnailEdge, Qt::KeepAspectRatioByExpanding));
-        QImage image = reader.read();
-        if (image.isNull()) return {};
-        image = image.copy((image.width() - kThumbnailEdge) / 2, (image.height() - kThumbnailEdge) / 2, kThumbnailEdge, kThumbnailEdge);
-
-        QByteArray png;
-        QBuffer out(&png);
-        out.open(QIODevice::WriteOnly);
-        if (!image.save(&out, "PNG")) return {};
-        const QString encoded = QString::fromLatin1(png.toBase64());
-        return encoded.size() <= PersonalNotes::kMaxSourcePictureChars ? encoded : QString();
     }
 
     /** @return What a note's card in the panel shows: its words, or the names of its pictures and files. */
@@ -242,6 +221,7 @@ void NotesController::open(const QString& notebookId) {
     auto* delegate = static_cast<UiMessageDelegate*>(ui_->listMessages->itemDelegate());
     delegate->setNotesContext(true);
     delegate->setNotesForwardable(session_->user().userId() != 0);
+    delegate->setNotesCalendarable(PersonalCalendar::instance().isOpen());
 
     ChatPage* page = uiController_->chatPage();
     ui_->listMessages->setChannelName(QString());
@@ -494,6 +474,35 @@ void NotesController::deleteNotebook(const QString& notebookId) {
 void NotesController::setSources(SavedController* saved, std::function<Server()> server) {
     saved_ = saved;
     server_ = std::move(server);
+}
+
+void NotesController::openAt(const QString& notebookId, const QString& noteId) {
+    if (!PersonalNotes::instance().notebook(notebookId)) return;
+    uiController_->chatPage()->sidebarSwitch()->setPage(SidebarSwitch::Page::Personal);
+    open(notebookId);
+    if (!noteId.isEmpty()) showNote(noteId);
+}
+
+QString NotesController::thumbnail(const QString& base64) {
+    // Big enough for a badge drawn at three times its size.
+    constexpr int kThumbnailEdge = 64;
+    if (base64.isEmpty() || base64.size() > synapsys::utils::AvatarStore::kMaxEntryBase64) return {};
+    QByteArray bytes = QByteArray::fromBase64(base64.toLatin1());
+    QBuffer buffer(&bytes);
+    QImageReader reader(&buffer);
+    const QSize size = reader.size();
+    if (!size.isValid() || size.isEmpty()) return {};
+    reader.setScaledSize(size.scaled(kThumbnailEdge, kThumbnailEdge, Qt::KeepAspectRatioByExpanding));
+    QImage image = reader.read();
+    if (image.isNull()) return {};
+    image = image.copy((image.width() - kThumbnailEdge) / 2, (image.height() - kThumbnailEdge) / 2, kThumbnailEdge, kThumbnailEdge);
+
+    QByteArray png;
+    QBuffer out(&png);
+    out.open(QIODevice::WriteOnly);
+    if (!image.save(&out, "PNG")) return {};
+    const QString encoded = QString::fromLatin1(png.toBase64());
+    return encoded.size() <= PersonalNotes::kMaxSourcePictureChars ? encoded : QString();
 }
 
 void NotesController::refreshForwardable() {

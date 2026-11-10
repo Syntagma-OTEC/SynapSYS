@@ -18,12 +18,16 @@
 
 #include <QDate>
 #include <QHash>
+#include <QJsonObject>
 #include <QObject>
 #include <QPointer>
 #include <QSet>
 #include <QString>
 
-class PersonalEventPanel;
+#include <functional>
+
+class EventPanel;
+class QMenu;
 class QTimer;
 namespace Ui { class ChatPage; }
 namespace synapsys::session { class ClientSession; }
@@ -51,6 +55,19 @@ public:
     /** @brief Shows My calendar in the middle, an occurrence of an event open beside it if one is named. */
     void open(const QString& eventId = QString(), qint64 occurrence = 0);
 
+    /**
+     * @brief The way back to where a copy came from.
+     * @param mayOpen Whether this is on that server, and may see that channel.
+     * @param openOnServer Opens that calendar channel at the event.
+     * @param openNote Shows a notebook at a note.
+     */
+    /** @brief "Add to my calendar" from a note: the dialog, filled from the note, the event remembering it. */
+    void newFromNote(const QString& notebookId, const QString& noteId);
+
+    void setWaysBack(std::function<bool(const QString& serverId, const QString& channelId)> mayOpen,
+                     std::function<void(const QString& channelId, const QString& eventId, qint64 occurrence)> openOnServer,
+                     std::function<void(const QString& notebookId, const QString& noteId)> openNote);
+
 private:
     bool isOpen() const;
     void placeChanged(bool open);
@@ -65,6 +82,24 @@ private:
     void showEventMenu(const QString& eventId, qint64 occurrence, const QPoint& at);
     void showDayMenu(const QDate& day, const QTime& time, const QPoint& at);
 
+    /** @brief The open event's reminder, picked from a menu at @p at, as a calendar channel's is. */
+    void pickReminder(const QPoint& at);
+
+    /** @return "Reminder 1 hour before", as a calendar channel's panel says it; "No reminder" for none. */
+    static QString reminderWords(int minutes);
+
+    /** @brief My calendar's ⋯: import, export, and the copies of each server's events. */
+    void fillMenu(QMenu* menu);
+    void importFile();
+    void importPath(const QString& path);
+
+    /** @brief A calendar file of the open event, or of every event; picked where to. */
+    void exportEvents(bool all);
+    void removeServer(const QString& serverId, const QString& name);
+
+    /** @return "Changed on Syntagma: now starts 19:30.", or what else changed. */
+    QString changeWords(const network::PersonalCalendar::Event& e, const QJsonObject& pending) const;
+
     /** @brief Writes an event from the dialog's values: a new one when @p id is empty. */
     void save(const QString& id, const EventDialog::Values& v);
 
@@ -77,7 +112,6 @@ private:
     CalendarView::Occurrence occurrenceOf(const network::PersonalCalendar::Event& e, qint64 start) const;
     QString whenText(const network::PersonalCalendar::Event& e, qint64 occurrence) const;
     QString bylineOf(const network::PersonalCalendar::Event& e) const;
-    QString reminderLine(const network::PersonalCalendar::Event& e, qint64 occurrence) const;
 
     /** @return The next occurrences from now, soonest first. */
     QVector<QPair<QString, qint64>> upcoming(int most) const;
@@ -92,7 +126,7 @@ private:
     UiController* uiController_ = nullptr;
     NotificationController* notifications_ = nullptr;
     Ui::ChatPage* ui_ = nullptr;
-    PersonalEventPanel* panel_ = nullptr;
+    EventPanel* panel_ = nullptr;
     QPointer<EventDialog> dialog_;
 
     CalendarView::Mode mode_ = CalendarView::Mode::Month;
@@ -101,6 +135,10 @@ private:
     qint64 openOccurrence_ = 0;
 
     QHash<QString, QTimer*> timers_;   ///< "event|occurrence" -> its reminder.
+    std::function<bool(const QString&, const QString&)> mayOpen_;
+    std::function<void(const QString&, const QString&, qint64)> openOnServer_;
+    std::function<void(const QString&, const QString&)> openNote_;
+    QJsonObject pendingSource_;        ///< Where the event being written comes from; see newFromNote().
     QTimer* reschedule_ = nullptr;     ///< Reminders looked at again, and the rows' "Today" kept true.
 };
 
