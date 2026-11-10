@@ -356,19 +356,28 @@ synapsys_add_test(tst_readstatestore   ${CMAKE_SOURCE_DIR}/src/network/ReadState
         ${CMAKE_SOURCE_DIR}/src/utils/DmRatchet.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
 # ---------------------------------------------------------------------------
-# Integration test
+# Integration tests
 #
-# Unlike everything above it, this one needs a built server and a database it
-# is allowed to create. It skips itself, rather than failing, when either is
-# missing - see tests/support/ServerFixture.h.
+# Unlike everything above them, these need a built server and a database they
+# are allowed to create. They skip themselves, rather than failing, when either
+# is missing - see tests/support/ServerFixture.h. A server that starts and never
+# answers fails them.
+#
+# The protocol cases come in parts, a group of magics each, every part with a
+# server and databases of its own, so ctest runs them side by side. What they
+# share is tests/support/ProtocolCase.h.
 # ---------------------------------------------------------------------------
 if(TARGET Qt6::Network AND TARGET Qt6::Sql)
-    synapsys_add_test(tst_protocol ${CMAKE_SOURCE_DIR}/src/utils/FileCrypto.cpp ${CMAKE_SOURCE_DIR}/src/utils/NCCrypt.cpp
-                      ${CMAKE_SOURCE_DIR}/src/utils/TemplateImport.cpp)
-    target_link_libraries(tst_protocol PRIVATE Qt6::Network Qt6::Sql)
-    target_compile_definitions(tst_protocol PRIVATE
-            SYNAPSYS_CLIENT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
-    set_tests_properties(tst_protocol PROPERTIES TIMEOUT 300)
+    foreach(part apoptosis accounts channels calls chat roles dms media search sessions reflexes reflex_forms)
+        set(name tst_protocol_${part})
+        synapsys_add_test(${name} support/ProtocolCase.h
+                          ${CMAKE_SOURCE_DIR}/src/utils/FileCrypto.cpp ${CMAKE_SOURCE_DIR}/src/utils/NCCrypt.cpp
+                          ${CMAKE_SOURCE_DIR}/src/utils/TemplateImport.cpp)
+        target_link_libraries(${name} PRIVATE Qt6::Network Qt6::Sql)
+        target_compile_definitions(${name} PRIVATE
+                SYNAPSYS_CLIENT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+        set_tests_properties(${name} PROPERTIES TIMEOUT 600 LABELS protocol)
+    endforeach()
 
     # The client's own connection code against a real server: every source
     # of the application but its entry point, built as the application is.
@@ -397,7 +406,8 @@ if(TARGET Qt6::Network AND TARGET Qt6::Sql)
     if(APPLE)
         target_link_libraries(tst_clientflows PRIVATE "-framework ApplicationServices")
     endif()
-    set_tests_properties(tst_clientflows PROPERTIES TIMEOUT 300)
+    # Alone: its key derivations run out of time beside the protocol parts' servers.
+    set_tests_properties(tst_clientflows PROPERTIES TIMEOUT 300 RUN_SERIAL TRUE)
 
     # The message list as the application draws it: what its delegate keeps
     # between layouts, and what lays a row out again. Offscreen, no server.

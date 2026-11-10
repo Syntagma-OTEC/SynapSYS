@@ -134,6 +134,9 @@ namespace synapsys::test {
             return QFile::permissions(workDir_.path() + "/console-secrets.txt");
         }
 
+        /** @brief Whether a server process ran: when start() failed all the same, the server is broken, not missing. */
+        bool launched() const { return launched_; }
+
         /** @brief Everything the server printed, for diagnosing a failure. */
         QString serverOutput() {
             QFile f(logPath());
@@ -365,6 +368,10 @@ namespace synapsys::test {
                 QRandomGenerator::system()->fillRange(reinterpret_cast<quint32*>(key.data()), key.size() / 4);
                 out.insert("DATA_KEY_B64", QString::fromLatin1(key.toBase64()));
             }
+            // Small pools: test servers run side by side, and MySQL takes only
+            // so many connections in all.
+            out.insert("DB_POOL_SIZE", "4");
+            out.insert("MONGO_POOL_SIZE", "4");
             // Never the real GIF provider: only what the test sets up, if anything.
             out.remove("KLIPY_API_KEY");
             out.remove("KLIPY_API_BASE");
@@ -473,6 +480,7 @@ namespace synapsys::test {
                 *why = QStringLiteral("server did not start: %1").arg(process_.errorString());
                 return false;
             }
+            launched_ = true;
 
             // Without a terminal the server reads its passphrase as the first
             // line of standard input, and nothing listens until it has.
@@ -480,12 +488,20 @@ namespace synapsys::test {
             process_.waitForBytesWritten(2000);
             process_.closeWriteChannel();
 
-            // Migrations run at startup, so first contact can take a moment.
+            // Migrations run at startup, so first contact can take a moment;
+            // longer when the protocol parts start their servers side by side.
             QElapsedTimer clock;
             clock.start();
-            while (clock.elapsed() < 20000) {
+            while (clock.elapsed() < 90000) {
                 if (process_.state() != QProcess::Running) {
                     *why = QStringLiteral("server exited during startup:\n%1").arg(serverOutput());
+                    return false;
+                }
+                // A start it gave up on, as on a wrong passphrase: no need to wait it
+                // out, only for what it does on the way out, as dropping the databases.
+                if (serverOutput().contains(QStringLiteral("FATAL:"))) {
+                    process_.waitForFinished(15000);
+                    *why = QStringLiteral("server refused to start:\n%1").arg(serverOutput());
                     return false;
                 }
                 // Its own line too: with runs side by side, another run's server
@@ -523,6 +539,7 @@ namespace synapsys::test {
         QString dbName_;
         QString mongoName_;
         bool    created_ = false;
+        bool    launched_ = false;
         quint16 port_ = 0;
         QTemporaryDir workDir_;
         QProcess process_;
