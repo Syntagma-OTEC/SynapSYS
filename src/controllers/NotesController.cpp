@@ -23,16 +23,25 @@
 #include "src/ui/Menu.h"
 #include "src/utils/DateTimeFormat.h"
 #include "src/utils/MessageMarkup.h"
+#include "src/utils/AttachmentFiles.h"
+#include "src/utils/AttachmentImages.h"
+#include "src/utils/AvatarStore.h"
+#include "src/utils/ImagePrep.h"
+#include "src/utils/NoteFiles.h"
 #include "src/utils/NotebookMarkdown.h"
 #include "src/utils/TextSanitize.h"
 #include "ui_chatPage.h"
 
+#include <QBuffer>
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QFutureWatcher>
+#include <QImageReader>
 #include <QSaveFile>
+#include <QtConcurrent>
 #include <QStandardItemModel>
 #include <QTimer>
 
@@ -52,8 +61,64 @@ namespace {
     /** @brief How many notes above one jumped to are shown with it. */
     constexpr int kAboveJumped = 50;
 
+    /** @brief Largest picture or file an import brings in, as a message's may be. */
+    constexpr qint64 kMaxImportedFileBytes = 25LL * 1024 * 1024;
+
+    /** @brief How long a saved message waits for its pictures and files before it is kept without the rest. */
+    constexpr int kSaveWaitMs = 120 * 1000;
+
     /** @brief What a notebook's file is called in the folder it is exported to. */
     const QString kNotebookFile = QStringLiteral("notebook.md");
+
+    /** @brief The pictures and files a note's text names: kept in the notes' folder, never asked of a server. */
+    void markFiles(const QString& text) {
+        const QStringList ids = synapsys::utils::notefiles::idsIn(text);
+        if (ids.isEmpty()) return;
+        synapsys::utils::AttachmentImages::instance().markNoteIds(ids);
+        synapsys::utils::AttachmentFiles::instance().markNoteIds(ids);
+    }
+
+    /** @brief Deletes the pictures and files a note's text names, from disk and from memory. */
+    void dropFiles(const QString& text) {
+        markFiles(text);
+        synapsys::utils::AttachmentImages::instance().forget(synapsys::utils::MessageMarkup::attachments(text));
+        synapsys::utils::AttachmentFiles::instance().forget(synapsys::utils::MessageMarkup::files(text));
+        synapsys::utils::notefiles::remove(text);
+    }
+
+    /** @brief The edge of a saved note's pictures of its author and server, before scaling down to be drawn. */
+    constexpr int kThumbnailEdge = 64;
+
+    /** @return @p base64's picture, its first frame, cut square and made small, as PNG in base64; empty if it is none. */
+    QString thumbnail(const QString& base64) {
+        if (base64.isEmpty() || base64.size() > synapsys::utils::AvatarStore::kMaxEntryBase64) return {};
+        QByteArray bytes = QByteArray::fromBase64(base64.toLatin1());
+        QBuffer buffer(&bytes);
+        QImageReader reader(&buffer);
+        const QSize size = reader.size();
+        if (!size.isValid() || size.isEmpty()) return {};
+        reader.setScaledSize(size.scaled(kThumbnailEdge, kThumbnailEdge, Qt::KeepAspectRatioByExpanding));
+        QImage image = reader.read();
+        if (image.isNull()) return {};
+        image = image.copy((image.width() - kThumbnailEdge) / 2, (image.height() - kThumbnailEdge) / 2, kThumbnailEdge, kThumbnailEdge);
+
+        QByteArray png;
+        QBuffer out(&png);
+        out.open(QIODevice::WriteOnly);
+        if (!image.save(&out, "PNG")) return {};
+        const QString encoded = QString::fromLatin1(png.toBase64());
+        return encoded.size() <= PersonalNotes::kMaxSourcePictureChars ? encoded : QString();
+    }
+
+    /** @return What a note's card in the panel shows: its words, or the names of its pictures and files. */
+    QString preview(const QString& text) {
+        const QString words = synapsys::utils::MessageMarkup::body(text);
+        if (!words.trimmed().isEmpty()) return words;
+        QStringList names;
+        for (const auto& a : synapsys::utils::MessageMarkup::attachments(text)) names << a.name;
+        for (const auto& f : synapsys::utils::MessageMarkup::files(text)) names << f.name;
+        return names.join(QStringLiteral(", "));
+    }
 
     /** @return @p text cut to what a note holds, an ellipsis where it was cut. */
     QString fitted(const QString& text) {
@@ -112,6 +177,15 @@ void NotesController::connectSignals() {
     connect(uiController_->chatPage()->channelBar(), &ChannelBar::notebookMenuRequested, this, [this](const QPoint& at) {
         if (isOpen()) showNotebookMenu(shown_, at);
     });
+
+    // A saved message's pictures and files, as they arrive.
+    const auto arrived = [this](const QString& id) {
+        const QList<int> pending = saves_.keys();
+        for (int save : pending)
+            if (saves_.value(save).waiting.contains(id)) gatherSave(save);
+    };
+    connect(&utils::AttachmentImages::instance(), &utils::AttachmentImages::changed, this, arrived);
+    connect(&utils::AttachmentFiles::instance(), &utils::AttachmentFiles::changed, this, arrived);
 
     // A message copied in; a note moved out.
     connect(uiController_, &UiController::saveToNotesRequested, this, &NotesController::saveMessage);
@@ -195,9 +269,9 @@ void NotesController::open(const QString& notebookId) {
 
     ui_->inputMessage->setEnabled(true);
     ui_->inputMessage->setPlaceholderText(text("label.writeNote").arg(notebook->name));
-    // Words only, for now: nothing is uploaded from a notebook.
+    // Pictures and files, kept on this device; no GIFs or stickers, which would be fetched from elsewhere.
     if (auto* edit = qobject_cast<DynQTextEdit*>(ui_->inputMessage)) {
-        edit->setAttachmentsEnabled(false);
+        edit->setAttachmentsEnabled(true);
         edit->setGifEnabled(false);
     }
 
@@ -244,6 +318,7 @@ void NotesController::reload() {
 
     // The newest, as a channel opens on them; what is older is reached by search or a pin.
     const QVector<DmHistoryStore::MessageRecord> all = PersonalNotes::instance().notes(shown_);
+    for (const auto& note : all) markFiles(note.plaintext);
     const qsizetype first = std::max<qsizetype>(0, all.size() - MessageController::kMaxLoadedRows);
     QList<Message> shown;
     shown.reserve(all.size() - first);
@@ -268,7 +343,7 @@ void NotesController::refreshPanel() {
     QVector<NotebookPanel::Row> pinned;
     for (const auto& note : all) {
         if (note.pinnedAtMs == 0) break;
-        pinned.append({ note.id, note.plaintext, QDateTime::fromMSecsSinceEpoch(note.timestampMs) });
+        pinned.append({ note.id, preview(note.plaintext), QDateTime::fromMSecsSinceEpoch(note.timestampMs) });
     }
     panel_->setNotebook(notebook->name, pinned);
     if (!panel_->query().isEmpty()) search(panel_->query());
@@ -285,8 +360,14 @@ void NotesController::search(const QString& query) {
     QVector<NotebookPanel::Row> found;
     for (qsizetype i = all.size() - 1; i >= 0 && found.size() < kMostFound; --i) {
         const auto& note = all.at(i);
-        if (note.plaintext.contains(query, Qt::CaseInsensitive))
-            found.append({ note.id, note.plaintext, QDateTime::fromMSecsSinceEpoch(note.timestampMs) });
+        // Its words and the names of its pictures and files, never its tokens' ids and keys.
+        const QString shown = preview(note.plaintext);
+        QString searched = utils::MessageMarkup::body(note.plaintext);
+        if (searched != shown) searched += QLatin1Char('\n') + shown;
+        for (const auto& a : utils::MessageMarkup::attachments(note.plaintext)) searched += QLatin1Char('\n') + a.name;
+        for (const auto& f : utils::MessageMarkup::files(note.plaintext)) searched += QLatin1Char('\n') + f.name;
+        if (searched.contains(query, Qt::CaseInsensitive))
+            found.append({ note.id, shown, QDateTime::fromMSecsSinceEpoch(note.timestampMs) });
     }
     panel_->setFound(found);
 }
@@ -348,8 +429,12 @@ void NotesController::deleteNote(const QString& noteId, bool confirm) {
     const QString notebook = shown_;
     auto drop = [this, notebook, noteId] {
         if (shown_ != notebook) return;
-        if (PersonalNotes::instance().deleteNote(notebook, noteId) == PersonalNotes::Result::Ok)
-            uiController_->getMessageModel()->deleteMessage(noteId);
+        QString text;
+        for (const auto& note : PersonalNotes::instance().notes(notebook))
+            if (note.id == noteId) text = note.plaintext;
+        if (PersonalNotes::instance().deleteNote(notebook, noteId) != PersonalNotes::Result::Ok) return;
+        dropFiles(text);
+        uiController_->getMessageModel()->deleteMessage(noteId);
     };
     if (!confirm) {
         drop();
@@ -400,11 +485,13 @@ void NotesController::deleteNotebook(const QString& notebookId) {
     if (!notebook) return;
     synapsys::ui::askToConfirm(uiController_->chatPage(), text("messageBox.deleteNotebook.title"),
                                text("messageBox.deleteNotebook.body").arg(notebook->name).arg(notebook->count), [notebookId] {
-        PersonalNotes::instance().deleteNotebook(notebookId);
+        const auto notes = PersonalNotes::instance().notes(notebookId);
+        if (PersonalNotes::instance().deleteNotebook(notebookId) != PersonalNotes::Result::Ok) return;
+        for (const auto& note : notes) dropFiles(note.plaintext);
     });
 }
 
-void NotesController::setSources(SavedController* saved, std::function<QPair<QString, QString>()> server) {
+void NotesController::setSources(SavedController* saved, std::function<Server()> server) {
     saved_ = saved;
     server_ = std::move(server);
 }
@@ -446,29 +533,164 @@ void NotesController::saveMessage(const QModelIndex& index, const QString& noteb
         [model](quint64 id) { return model->nameForChannelId(id); },
         [model](quint64 id) { return model->nameForRoleId(id); });
 
-    const QPair<QString, QString> server = server_ ? server_() : QPair<QString, QString>();
-    const QJsonObject source{
-        { "server", server.second }, { "serverId", server.first },
+    const Server server = server_ ? server_() : Server();
+    QJsonObject source{
+        { "server", server.name }, { "serverId", server.id },
         { "place", entry.dm ? QStringLiteral("@") + entry.where : entry.where }, { "placeId", entry.placeId },
         { "messageId", entry.messageId }, { "authorId", entry.authorId }, { "author", entry.author },
         { "sentMs", QString::number(entry.sentMs) }, { "dm", entry.dm } };
+    // Who wrote it and where, as pictures small and still: shown wherever the note is read, on any server or none.
+    if (const QString avatar = thumbnail(index.data(UiMessageModel::ProfilePictureRole).toString()); !avatar.isEmpty())
+        source.insert("avatar", avatar);
+    if (const QString icon = thumbnail(server.icon); !icon.isEmpty()) source.insert("serverIcon", icon);
     const QString kept = fitted(words);
+    const bool dm = entry.dm;
 
     if (!notebookId.isEmpty()) {
-        saveInto(notebookId, kept, source);
+        startSave(notebookId, kept, source, dm, content);
         return;
     }
     // Into a new one, named first.
     synapsys::ui::askForText(uiController_->chatPage(), text("dialog.newNotebook.title"), text("label.notebookName"), QString(),
-                             [this, kept, source](const QString& name) {
+                             [this, kept, source, dm, content](const QString& name) {
         QString id;
         const PersonalNotes::Result result = PersonalNotes::instance().createNotebook(name, &id);
         if (result != PersonalNotes::Result::Ok) {
             refused(int(result));
             return;
         }
-        saveInto(id, kept, source);
+        startSave(id, kept, source, dm, content);
     });
+}
+
+void NotesController::startSave(const QString& notebookId, const QString& words, const QJsonObject& source, bool dm,
+                                const QString& content) {
+    PendingSave save;
+    save.notebookId = notebookId;
+    save.words = words;
+    save.source = source;
+    save.dm = dm;
+    save.pictures = utils::MessageMarkup::attachments(content);
+    save.files = utils::MessageMarkup::files(content);
+    if (save.pictures.isEmpty() && save.files.isEmpty()) {
+        saveInto(notebookId, words, source);
+        return;
+    }
+
+    // Within what the notes may take on the device, all of it or none.
+    qint64 bytes = 0;
+    for (const auto& a : std::as_const(save.pictures)) bytes += a.bytes;
+    for (const auto& f : std::as_const(save.files)) bytes += f.bytes;
+    if (utils::notefiles::usedBytes() + bytes > utils::notefiles::kMaxBytes) {
+        synapsys::ui::showNotice(uiController_->chatPage(), QMessageBox::Warning, text("messageBox.notesRefused.title"),
+                                 text("messageBox.noteFilesFull.body"));
+        return;
+    }
+
+    const int id = ++nextSave_;
+    saves_.insert(id, save);
+    QTimer::singleShot(kSaveWaitMs, this, [this, id] { if (saves_.contains(id)) finishSave(id); });
+    gatherSave(id);
+}
+
+void NotesController::gatherSave(int saveId) {
+    auto it = saves_.find(saveId);
+    if (it == saves_.end()) return;
+    PendingSave& save = *it;
+    save.waiting.clear();
+
+    // Each picture, opened here, sealed again into the notes under a key of its own.
+    auto& images = utils::AttachmentImages::instance();
+    for (const auto& a : std::as_const(save.pictures)) {
+        if (save.keptPictures.contains(a.id) || save.missing.contains(a.id)) continue;
+        if (images.hasFailed(a)) {
+            save.missing.insert(a.id);
+            continue;
+        }
+        const QByteArray plain = images.fileFor(a);
+        if (plain.isEmpty()) {
+            save.waiting.insert(a.id);
+            continue;
+        }
+        utils::MessageMarkup::Attachment kept;
+        if (utils::notefiles::keepImage(plain, a, &kept)) save.keptPictures.insert(a.id, kept);
+        else save.missing.insert(a.id);
+    }
+
+    // Each file, fetched first if it is not here, then read through its key and sealed again.
+    auto& files = utils::AttachmentFiles::instance();
+    for (const auto& f : std::as_const(save.files)) {
+        if (save.keptFiles.contains(f.id) || save.missing.contains(f.id) || save.sealing.contains(f.id)) continue;
+        const utils::AttachmentFiles::Status status = files.statusFor(f, save.dm);
+        if (status.state == utils::AttachmentFiles::State::Failed) {
+            save.missing.insert(f.id);
+            continue;
+        }
+        if (status.state != utils::AttachmentFiles::State::Ready) {
+            if (status.state == utils::AttachmentFiles::State::Remote) files.fetch(f, save.dm);
+            save.waiting.insert(f.id);
+            continue;
+        }
+
+        QIODevice* reader = files.openReader(f, save.dm, nullptr);
+        if (!reader) {
+            save.missing.insert(f.id);
+            continue;
+        }
+        save.sealing.insert(f.id);
+        auto* watcher = new QFutureWatcher<utils::MessageMarkup::FileAttachment>(this);
+        connect(watcher, &QFutureWatcher<utils::MessageMarkup::FileAttachment>::finished, this, [this, watcher, reader, saveId, f] {
+            const utils::MessageMarkup::FileAttachment kept = watcher->result();
+            watcher->deleteLater();
+            delete reader;
+            auto job = saves_.find(saveId);
+            if (job == saves_.end()) {
+                if (!kept.id.isEmpty()) QFile::remove(utils::notefiles::pathOf(kept.id));
+                return;
+            }
+            job->sealing.remove(f.id);
+            if (kept.id.isEmpty()) job->missing.insert(f.id);
+            else job->keptFiles.insert(f.id, kept);
+            gatherSave(saveId);
+        });
+        // The reader is only read there, and deleted back here once it is done.
+        watcher->setFuture(QtConcurrent::run([reader, f]() {
+            utils::MessageMarkup::FileAttachment kept;
+            if (reader->isOpen() || reader->open(QIODevice::ReadOnly)) {
+                if (!utils::notefiles::keepFile(*reader, f.bytes, f, &kept)) kept = {};
+            }
+            return kept;
+        }));
+    }
+
+    if (save.waiting.isEmpty() && save.sealing.isEmpty()) finishSave(saveId);
+}
+
+void NotesController::finishSave(int saveId) {
+    const PendingSave save = saves_.take(saveId);
+
+    // In the source's order; a video's poster and a sound's cover under their new ids.
+    QVector<utils::MessageMarkup::Attachment> pictures;
+    for (const auto& a : save.pictures)
+        if (save.keptPictures.contains(a.id)) pictures.append(save.keptPictures.value(a.id));
+    QVector<utils::MessageMarkup::FileAttachment> files;
+    for (const auto& f : save.files) {
+        if (!save.keptFiles.contains(f.id)) continue;
+        utils::MessageMarkup::FileAttachment kept = save.keptFiles.value(f.id);
+        kept.posterId = save.keptPictures.value(f.posterId).id;
+        files.append(kept);
+    }
+    const int left = static_cast<int>(save.pictures.size() + save.files.size() - pictures.size() - files.size());
+    const QString note = utils::MessageMarkup::withAttachments(pictures, utils::MessageMarkup::withFiles(files, save.words));
+    if (pictures.isEmpty() && files.isEmpty() && save.words.trimmed().isEmpty()) {
+        synapsys::ui::showNotice(uiController_->chatPage(), QMessageBox::Warning, text("messageBox.notesRefused.title"),
+                                 text("messageBox.noteFilesMissing.body"));
+        return;
+    }
+    saveInto(save.notebookId, note, save.source);
+    if (left > 0)
+        synapsys::ui::showNotice(uiController_->chatPage(), QMessageBox::Information, text("messageBox.savedWithout.title"),
+                                 text("messageBox.savedWithout.body").arg(left));
 }
 
 void NotesController::saveInto(const QString& notebookId, const QString& note, const QJsonObject& source) {
@@ -483,6 +705,7 @@ void NotesController::saveInto(const QString& notebookId, const QString& note, c
         refused(int(result));
         return;
     }
+    markFiles(added.plaintext);
     if (isOpen() && shown_ == notebookId) uiController_->getMessageModel()->addMessage(toMessage(added));
 }
 
@@ -500,9 +723,14 @@ void NotesController::moveNote(const QString& noteId, const QString& notebookId)
 void NotesController::exportNotebook(const QString& notebookId) {
     const PersonalNotes::Notebook* notebook = PersonalNotes::instance().notebook(notebookId);
     if (!notebook) return;
-    const QString name = notebook->name;
     const QString parent = QFileDialog::getExistingDirectory(uiController_->chatPage()->window(), text("dialog.exportNotebook.title"));
-    if (parent.isEmpty()) return;
+    if (!parent.isEmpty()) exportNotebookTo(notebookId, parent);
+}
+
+void NotesController::exportNotebookTo(const QString& notebookId, const QString& parent) {
+    const PersonalNotes::Notebook* notebook = PersonalNotes::instance().notebook(notebookId);
+    if (!notebook) return;
+    const QString name = notebook->name;
 
     // A folder of its own, named after it, beside whatever is there already.
     const QString base = utils::MessageMarkup::safeFileName(name, 48);
@@ -510,12 +738,26 @@ void NotesController::exportNotebook(const QString& notebookId) {
     for (int n = 2; QFileInfo::exists(folder) && n < 1000; ++n)
         folder = QDir(parent).filePath(QStringLiteral("%1 (%2)").arg(base.isEmpty() ? QStringLiteral("notebook") : base).arg(n));
 
-    // Each note as written, a saved one under the line saying where from.
+    // Each note's words, a saved one under the line saying where from, then its pictures and files as links.
+    struct Out { bool image = false; utils::MessageMarkup::Attachment picture; utils::MessageMarkup::FileAttachment file; QString path; };
+    QVector<Out> outs;
+    QSet<QString> taken;
+    const auto placeFor = [&taken](const QString& name) {
+        const QString safe = utils::MessageMarkup::safeFileName(name, 64);
+        const QFileInfo info(safe.isEmpty() ? QStringLiteral("file") : safe);
+        QString candidate = info.fileName();
+        for (int n = 2; taken.contains(candidate.toLower()); ++n)
+            candidate = info.suffix().isEmpty() ? QStringLiteral("%1 (%2)").arg(info.completeBaseName()).arg(n)
+                                                : QStringLiteral("%1 (%2).%3").arg(info.completeBaseName()).arg(n).arg(info.suffix());
+        taken.insert(candidate.toLower());
+        return QStringLiteral("files/") + candidate;
+    };
+
     QVector<utils::notebookmd::Note> notes;
     for (const auto& record : PersonalNotes::instance().notes(notebookId)) {
         if (!record.event.isEmpty()) continue;
         utils::notebookmd::Note note;
-        note.text = record.plaintext;
+        note.text = utils::MessageMarkup::body(record.plaintext);
         note.timestampMs = record.timestampMs;
         note.pinned = record.pinnedAtMs != 0;
         note.source = record.source;
@@ -528,23 +770,63 @@ void NotesController::exportNotebook(const QString& notebookId) {
             if (sent > 0) parts << DateTimeFormat::instance().messageTimestamp(QDateTime::fromMSecsSinceEpoch(sent).toLocalTime());
             note.quote = parts.join(QStringLiteral(" · "));
         }
+
+        // A video's poster and a sound's cover go with them, not as pictures of their own.
+        const auto files = utils::MessageMarkup::files(record.plaintext);
+        QSet<QString> posters;
+        for (const auto& f : files) if (!f.posterId.isEmpty()) posters.insert(f.posterId);
+        for (const auto& a : utils::MessageMarkup::attachments(record.plaintext)) {
+            if (posters.contains(a.id)) continue;
+            Out out{ true, a, {}, placeFor(a.name.isEmpty() ? QStringLiteral("picture.") + a.type : a.name) };
+            note.files.append({ a.name.isEmpty() ? QFileInfo(out.path).fileName() : a.name, out.path, true });
+            outs.append(out);
+        }
+        for (const auto& f : files) {
+            Out out{ false, {}, f, placeFor(f.name) };
+            note.files.append({ f.name.isEmpty() ? QFileInfo(out.path).fileName() : f.name, out.path, false });
+            outs.append(out);
+        }
         notes.append(note);
     }
+    const QString markdown = utils::notebookmd::write(name, notes);
 
-    QSaveFile file(QDir(folder).filePath(kNotebookFile));
-    const bool ok = QDir().mkpath(folder) && file.open(QIODevice::WriteOnly)
-                    && file.write(utils::notebookmd::write(name, notes).toUtf8()) >= 0 && file.commit();
-    synapsys::ui::showNotice(uiController_->chatPage(), ok ? QMessageBox::Information : QMessageBox::Warning,
-                             text(ok ? "messageBox.notebookExported.title" : "messageBox.notebookNotExported.title"),
-                             ok ? text("messageBox.notebookExported.body").arg(QDir::toNativeSeparators(folder))
-                                : text("messageBox.notebookNotExported.body"));
+    // Written off the window's thread: the files may be large.
+    auto* watcher = new QFutureWatcher<int>(this);
+    connect(watcher, &QFutureWatcher<int>::finished, this, [this, watcher, folder] {
+        const int failed = watcher->result();
+        watcher->deleteLater();
+        const bool ok = failed == 0;
+        synapsys::ui::showNotice(uiController_->chatPage(), ok ? QMessageBox::Information : QMessageBox::Warning,
+                                 text(ok ? "messageBox.notebookExported.title" : "messageBox.notebookNotExported.title"),
+                                 ok ? text("messageBox.notebookExported.body").arg(QDir::toNativeSeparators(folder))
+                                    : failed < 0 ? text("messageBox.notebookNotExported.body")
+                                                 : text("messageBox.exportedWithout.body").arg(QDir::toNativeSeparators(folder)).arg(failed));
+    });
+    watcher->setFuture(QtConcurrent::run([folder, markdown, outs]() {
+        // -1: nothing written; else how many of its pictures and files could not be.
+        if (!QDir().mkpath(folder)) return -1;
+        QSaveFile file(QDir(folder).filePath(kNotebookFile));
+        if (!file.open(QIODevice::WriteOnly) || file.write(markdown.toUtf8()) < 0 || !file.commit()) return -1;
+        if (!outs.isEmpty() && !QDir().mkpath(QDir(folder).filePath(QStringLiteral("files")))) return static_cast<int>(outs.size());
+        int failed = 0;
+        for (const Out& out : outs) {
+            const QString path = QDir(folder).filePath(out.path);
+            const bool written = out.image ? utils::notefiles::writeImage(out.picture, path) : utils::notefiles::writeFile(out.file, path);
+            if (!written) ++failed;
+        }
+        return failed;
+    }));
 }
 
 void NotesController::importInto(const QString& notebookId) {
     if (!PersonalNotes::instance().isOpen()) return;
     const QString path = QFileDialog::getOpenFileName(uiController_->chatPage()->window(), text("dialog.importNotebook.title"), QString(),
                                                       text("dialog.importNotebook.filter"));
-    if (path.isEmpty()) return;
+    if (!path.isEmpty()) importFrom(notebookId, path);
+}
+
+void NotesController::importFrom(const QString& notebookId, const QString& path) {
+    if (!PersonalNotes::instance().isOpen()) return;
 
     // A file within what an import reads, as plain text.
     QFile file(path);
@@ -573,16 +855,94 @@ void NotesController::importInto(const QString& notebookId) {
         }
     }
 
-    QVector<PersonalNotes::Incoming> incoming;
-    incoming.reserve(read.notes.size());
-    for (const auto& note : std::as_const(read.notes)) incoming.append({ note.text, note.timestampMs, note.pinned, note.source });
-    int kept = 0;
-    PersonalNotes::instance().importNotes(target, incoming, &kept);
-    const int skipped = read.skipped + static_cast<int>(incoming.size()) - kept;
+    // Their pictures and files, beside the file, sealed into the notes off the window's thread.
+    struct Brought { QVector<utils::MessageMarkup::Attachment> pictures; QVector<utils::MessageMarkup::FileAttachment> files; int failed = 0; };
+    const QString folder = QFileInfo(path).absolutePath();
+    const QVector<utils::notebookmd::Note> notes = read.notes;
+    const int skippedInFile = read.skipped;
+    auto* watcher = new QFutureWatcher<QVector<Brought>>(this);
+    connect(watcher, &QFutureWatcher<QVector<Brought>>::finished, this, [this, watcher, target, notes, skippedInFile] {
+        const QVector<Brought> brought = watcher->result();
+        watcher->deleteLater();
 
-    open(target);
-    synapsys::ui::showNotice(uiController_->chatPage(), QMessageBox::Information, text("messageBox.notebookImported.title"),
-                             text("messageBox.notebookImported.body").arg(kept).arg(skipped));
+        QVector<PersonalNotes::Incoming> incoming;
+        incoming.reserve(notes.size());
+        int filesFailed = 0;
+        for (qsizetype i = 0; i < notes.size(); ++i) {
+            const Brought& b = brought.value(i);
+            filesFailed += b.failed;
+            const QString note = utils::MessageMarkup::withAttachments(b.pictures, utils::MessageMarkup::withFiles(b.files, notes.at(i).text));
+            markFiles(note);
+            incoming.append({ note, notes.at(i).timestampMs, notes.at(i).pinned, notes.at(i).source });
+        }
+        int kept = 0;
+        PersonalNotes::instance().importNotes(target, incoming, &kept);
+
+        // What did not go in takes its files with it.
+        const auto all = PersonalNotes::instance().notes(target);
+        QSet<QString> inNotes;
+        for (const auto& note : all) for (const QString& id : utils::notefiles::idsIn(note.plaintext)) inNotes.insert(id);
+        for (const auto& in : std::as_const(incoming))
+            for (const QString& id : utils::notefiles::idsIn(in.text))
+                if (!inNotes.contains(id)) QFile::remove(utils::notefiles::pathOf(id));
+
+        const int skipped = skippedInFile + static_cast<int>(incoming.size()) - kept;
+        open(target);
+        QString said = text("messageBox.notebookImported.body").arg(kept).arg(skipped);
+        if (filesFailed > 0) said += QLatin1Char(' ') + text("messageBox.importFilesFailed.body").arg(filesFailed);
+        synapsys::ui::showNotice(uiController_->chatPage(), QMessageBox::Information, text("messageBox.notebookImported.title"), said);
+    });
+    watcher->setFuture(QtConcurrent::run([folder, notes]() {
+        QVector<Brought> out(notes.size());
+        qint64 used = utils::notefiles::usedBytes();
+        for (qsizetype i = 0; i < notes.size(); ++i) {
+            for (const auto& link : notes.at(i).files) {
+                const QFileInfo info(QDir(folder).filePath(link.path));
+                // Only a file beside the notebook, under its folder, within what a note's file and the notes may be.
+                const bool inside = info.canonicalFilePath().startsWith(QDir(folder).canonicalPath() + QLatin1Char('/'));
+                if (!inside || !info.isFile() || info.size() > kMaxImportedFileBytes || used + info.size() > utils::notefiles::kMaxBytes) {
+                    ++out[i].failed;
+                    continue;
+                }
+                QFile file(info.absoluteFilePath());
+                if (!file.open(QIODevice::ReadOnly)) {
+                    ++out[i].failed;
+                    continue;
+                }
+
+                // A picture as a picture, when it reads as one; anything else as a file.
+                const QString name = utils::MessageMarkup::safeFileName(link.name.isEmpty() ? info.fileName() : link.name, 120);
+                const QString type = utils::ImagePrep::sniff(file.peek(64));
+                if (link.image && !type.isEmpty() && info.size() <= utils::ImagePrep::kMaxSourceBytes) {
+                    const QByteArray bytes = file.readAll();
+                    QImageReader reader(QDir(folder).filePath(link.path));
+                    const QSize size = reader.size();
+                    utils::MessageMarkup::Attachment like;
+                    like.type = type;
+                    like.width = std::clamp(size.width(), 1, 99999);
+                    like.height = std::clamp(size.height(), 1, 99999);
+                    like.name = name;
+                    utils::MessageMarkup::Attachment kept;
+                    if (size.isValid() && utils::notefiles::keepImage(bytes, like, &kept)) {
+                        out[i].pictures.append(kept);
+                        used += info.size();
+                        continue;
+                    }
+                    file.seek(0);
+                }
+                utils::MessageMarkup::FileAttachment like;
+                like.name = name;
+                utils::MessageMarkup::FileAttachment kept;
+                if (utils::notefiles::keepFile(file, info.size(), like, &kept)) {
+                    out[i].files.append(kept);
+                    used += info.size();
+                } else {
+                    ++out[i].failed;
+                }
+            }
+        }
+        return out;
+    }));
 }
 
 void NotesController::refused(int result) {

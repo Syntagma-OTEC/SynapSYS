@@ -26,8 +26,20 @@ namespace synapsys::utils::notebookmd {
     /** @brief Most notes one file gives; the rest are counted as skipped. */
     inline constexpr int kMaxNotes = 10000;
 
+    /** @brief Most pictures and files one note takes from a file, as a message does. */
+    inline constexpr int kMaxLinksPerNote = 10;
+
     /** @brief Most characters in one note; a longer stretch of a file is cut at its paragraphs. */
     inline constexpr int kMaxNoteChars = 4000;
+
+    /** @brief A picture or file of a note, as a link to it beside the Markdown file. */
+    struct Link {
+        QString name;           ///< As shown.
+        QString path;           ///< Relative to the Markdown file, always under "files/".
+        bool    image = false;  ///< Shown as a picture.
+
+        bool operator==(const Link& o) const { return name == o.name && path == o.path && image == o.image; }
+    };
 
     /** @brief One note, as written to or read from a file. */
     struct Note {
@@ -36,7 +48,11 @@ namespace synapsys::utils::notebookmd {
         bool        pinned = false;
         QJsonObject source;           ///< Where it was saved from; empty for a note written here.
         QString     quote;            ///< Written only: the line saying where it was saved from, shown above it.
+        QVector<Link> files;          ///< Its pictures and files, as links after its words.
     };
+
+    /** @return Whether @p path may be read for a link: under "files/", never out of the folder. */
+    bool isSafeLinkPath(const QString& path);
 
     /**
      * @brief A notebook as Markdown.

@@ -168,6 +168,7 @@ void AttachmentImages::fail(const Attachment& a, bool permanent) {
 }
 
 QString AttachmentImages::pathFor(const QString& id, bool dm) const {
+    if (noteIds_.contains(id)) return noteFilesDir() + QLatin1Char('/') + id;
     const QString root = appDataDir() + QStringLiteral("/attachments/");
     if (dm) return dmAccount_.isEmpty() ? QString() : root + QStringLiteral("dm/") + dmAccount_ + QLatin1Char('/') + id;
     return root + QStringLiteral("cache/") + id;
@@ -243,6 +244,14 @@ void AttachmentImages::load(const Attachment& a) {
 
         if (!blob.isEmpty()) {
             open(a, blob, false);
+            return;
+        }
+
+        // A note's is here or nowhere: no server has it.
+        if (noteIds_.contains(a.id)) {
+            loading_.remove(slotOf(a));
+            fail(a, true);
+            emit changed(a.id);
             return;
         }
 
@@ -513,6 +522,7 @@ void AttachmentImages::clear() {
     failed_.clear();
     loading_.clear();
     dmIds_.clear();
+    noteIds_.clear();
     ephemeralIds_.clear();
     dmAccount_.clear();
 }

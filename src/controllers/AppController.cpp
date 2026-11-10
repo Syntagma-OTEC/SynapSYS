@@ -566,11 +566,11 @@ void AppController::connectSignals() {
     savedController_->connectSignals();
 
     // A message saved to a notebook keeps the server it was on, by its place in the server list and its name.
-    notesController_->setSources(savedController_, [this]() -> QPair<QString, QString> {
+    notesController_->setSources(savedController_, [this]() -> NotesController::Server {
         model::SavedServer server;
         if (!socketManager->isConnected() || !serverListController_->serverManager().find(socketManager->connectedServerId(), server))
             return {};
-        return { server.id, server.name.isEmpty() ? server.host : server.name };
+        return { server.id, server.name.isEmpty() ? server.host : server.name, server.iconBase64 };
     });
 
     forwardController_ = new ForwardController(uiController->chatPage(), uiController, channelController_, threadController_,

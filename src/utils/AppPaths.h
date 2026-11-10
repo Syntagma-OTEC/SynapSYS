@@ -33,6 +33,13 @@ namespace synapsys::utils {
     QString appDataDir();
 
     /**
+     * @brief Where the pictures and files of personal notes are kept, sealed, one folder for the device.
+     *
+     * Each is sealed under its own key, and the key is in its note, sealed with the notebook.
+     */
+    QString noteFilesDir();
+
+    /**
      * @brief Creates a directory only its owner may read, write or enter, and tightens one that exists.
      *
      * What the client keeps (keys, servers it trusts, other people's avatars

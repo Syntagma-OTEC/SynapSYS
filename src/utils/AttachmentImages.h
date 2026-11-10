@@ -128,6 +128,13 @@ namespace synapsys::utils {
         void addOwn(const Attachment& a, const QByteArray& blob, const QByteArray& file, bool dm, bool persist);
 
         /**
+         * @brief Ids that are personal notes' pictures: kept in noteFilesDir(), never asked of a server.
+         *
+         * Forgotten with clear(), as the notes are locked with the session.
+         */
+        void markNoteIds(const QStringList& ids) { for (const QString& id : ids) noteIds_.insert(id); }
+
+        /**
          * @brief Fetches a DM file now, whether or not anyone is looking, and keeps it.
          *
          * The server holds it only until this client has it, so it is
@@ -235,6 +242,7 @@ namespace synapsys::utils {
         QSet<QString> loading_;                       ///< Slots being read, opened or fetched.
         QSet<QString> decoding_;                      ///< Picture keys being scaled.
         QSet<QString> dmIds_;                         ///< Ids that belong to DMs.
+        QSet<QString> noteIds_;                       ///< Ids that belong to personal notes; see markNoteIds().
         QSet<QString> ephemeralIds_;                  ///< DM ids never to be written down.
         QHash<QString, Movie> movies_;                ///< Playing animations by id.
         qint64 movieBytes_ = 0;                       ///< What the playing animations hold, as movieCost() counts it.

@@ -6,6 +6,7 @@
 
 #include "PersonalNotes.h"
 #include "LocalVault.h"
+#include "src/utils/AppPaths.h"
 #include "src/utils/CredentialStore.h"
 #include "src/utils/TextSanitize.h"
 
@@ -190,6 +191,11 @@ QVector<DmHistoryStore::MessageRecord> PersonalNotes::notes(const QString& noteb
     }
 }
 
+qsizetype PersonalNotes::wordsLength(const QString& text) {
+    static const QRegularExpression tokens(QStringLiteral("\\A(?:<(?:img|file|video|audio|link|reply|fwd):[^<>\\n]*>)*"));
+    return text.size() - tokens.match(text).capturedLength();
+}
+
 QString PersonalNotes::noteText(const QString& text) {
     QString out = text;
     while (!out.isEmpty() && out.back().isSpace()) out.chop(1);
@@ -211,6 +217,11 @@ QJsonObject PersonalNotes::cleanSource(const QJsonObject& source) {
     if (const QString id = source.value("serverId").toString(); serverId.match(id).hasMatch()) out.insert("serverId", id);
     if (const qint64 sent = source.value("sentMs").toString().toLongLong(); sent > 0) out.insert("sentMs", QString::number(sent));
     if (source.value("dm").toBool()) out.insert("dm", true);
+    static const QRegularExpression base64(QStringLiteral("^[A-Za-z0-9+/]+={0,2}$"));
+    for (const char* key : { "avatar", "serverIcon" }) {
+        const QString picture = source.value(QLatin1String(key)).toString();
+        if (picture.size() <= kMaxSourcePictureChars && base64.match(picture).hasMatch()) out.insert(QLatin1String(key), picture);
+    }
     return out;
 }
 
@@ -221,7 +232,7 @@ PersonalNotes::Result PersonalNotes::addNote(const QString& notebookId, const QS
     if (!n) return Result::NoSuchNotebook;
     const QString kept = noteText(text);
     if (kept.trimmed().isEmpty()) return Result::Empty;
-    if (kept.size() > kMaxNoteChars) return Result::TooLong;
+    if (wordsLength(kept) > kMaxNoteChars || kept.size() > kMaxNoteTextChars) return Result::TooLong;
 
     // Within what the history store keeps, so it never drops the oldest notes to make room.
     const QVector<DmHistoryStore::MessageRecord> all = notes(notebookId);
@@ -296,7 +307,7 @@ PersonalNotes::Result PersonalNotes::importNotes(const QString& notebookId, cons
     qint64 previous = newestBefore;
     for (const Incoming& in : incoming) {
         const QString text = noteText(in.text);
-        if (text.trimmed().isEmpty() || text.size() > kMaxNoteChars) continue;
+        if (text.trimmed().isEmpty() || wordsLength(text) > kMaxNoteChars || text.size() > kMaxNoteTextChars) continue;
         if (all.size() >= kMaxNotes || chars + text.size() > kMaxNotebookChars) break;
 
         DmHistoryStore::MessageRecord record;
@@ -343,7 +354,7 @@ PersonalNotes::Result PersonalNotes::editNote(const QString& notebookId, const Q
     if (!find(notebookId)) return Result::NoSuchNotebook;
     const QString kept = noteText(text);
     if (kept.trimmed().isEmpty()) return Result::Empty;
-    if (kept.size() > kMaxNoteChars) return Result::TooLong;
+    if (wordsLength(kept) > kMaxNoteChars || kept.size() > kMaxNoteTextChars) return Result::TooLong;
 
     if (!DmHistoryStore::editMessage(QLatin1String(kNotesOwner), notebookId, key_, QLatin1String(kAuthor), noteId, kept))
         return Result::NoSuchNote;
@@ -384,6 +395,7 @@ void PersonalNotes::deleteAll() {
     }
     QFile::remove(indexPath());
     QFile::remove(keysPath());
+    QDir(utils::noteFilesDir()).removeRecursively();
     if (utils::CredentialStore::available()) utils::CredentialStore::remove(kKeyringKey);
 
     if (!key_.isEmpty()) sodium_memzero(key_.data(), key_.size());

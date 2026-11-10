@@ -39,8 +39,13 @@ namespace synapsys::network {
         static constexpr int kMaxNotebooks = 50;
         /** @brief Most notes in one notebook; one more is refused. */
         static constexpr int kMaxNotes = 10000;
-        /** @brief Most characters in one note. */
+        /** @brief Most characters in one note's words. */
         static constexpr int kMaxNoteChars = 4000;
+        /** @brief Most characters in one note with its pictures' and files' tokens before its words. */
+        static constexpr int kMaxNoteTextChars = 24000;
+
+        /** @return How long a note's words are: what follows the tokens of its pictures and files. */
+        static qsizetype wordsLength(const QString& text);
         /** @brief Most characters of text in one notebook, under what the history store keeps. */
         static constexpr qint64 kMaxNotebookChars = 30LL * 1024 * 1024;
         /** @brief Most characters in a notebook's name. */
@@ -51,6 +56,8 @@ namespace synapsys::network {
 
         /** @brief Longest a saved note keeps its server's, place's or author's name, in characters. */
         static constexpr int kMaxSourceChars = 100;
+        /** @brief Longest a saved note keeps its author's picture or its server's icon, small and still, as base64. */
+        static constexpr int kMaxSourcePictureChars = 24 * 1024;
 
         /** @brief A note added with what is known of it, as an import brings it. */
         struct Incoming {

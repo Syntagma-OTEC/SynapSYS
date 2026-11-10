@@ -2881,7 +2881,34 @@ void UiMessageDelegate::paintSavedHead(QPainter* painter, const QStyleOptionView
     const int right = box.right() - FWD_PAD_X;
     const QString server = source.value(QStringLiteral("server")).toString();
     int x = box.left() + FWD_PAD_X;
-    if (!server.isEmpty()) {
+    const QString serverIcon = source.value(QStringLiteral("serverIcon")).toString();
+    if (!serverIcon.isEmpty()) {
+        // Its own icon, kept small with the note.
+        static QCache<QString, QPixmap> icons(64);
+        const QString key = QString::number(qHash(serverIcon)) + QLatin1Char('@') + QString::number(ratio);
+        QPixmap* icon = icons.object(key);
+        if (!icon) {
+            QPixmap decoded;
+            decoded.loadFromData(QByteArray::fromBase64(serverIcon.toLatin1()), "PNG");
+            if (!decoded.isNull()) {
+                icon = new QPixmap(decoded.scaled(QSize(SAVED_BADGE, SAVED_BADGE) * ratio, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation));
+                icon->setDevicePixelRatio(ratio);
+                icons.insert(key, icon);
+            }
+        }
+        if (icon) {
+            const QRect badge(x, top + (lineHeight - SAVED_BADGE) / 2, SAVED_BADGE, SAVED_BADGE);
+            painter->save();
+            painter->setRenderHint(QPainter::Antialiasing, true);
+            QPainterPath clip;
+            clip.addRoundedRect(QRectF(badge), 4, 4);
+            painter->setClipPath(clip);
+            painter->drawPixmap(badge, *icon);
+            painter->restore();
+            x = badge.right() + 1 + 6;
+        }
+    }
+    if (!server.isEmpty() && x == box.left() + FWD_PAD_X) {
         const QRect badge(x, top + (lineHeight - SAVED_BADGE) / 2, SAVED_BADGE, SAVED_BADGE);
         painter->setRenderHint(QPainter::Antialiasing, true);
         painter->setPen(Qt::NoPen);
@@ -2923,7 +2950,11 @@ void UiMessageDelegate::paintSavedHead(QPainter* painter, const QStyleOptionView
     const QString author = synapsys::text::displayName(from.author.isEmpty() ? source.value(QStringLiteral("name")).toString() : from.author,
                                                        synapsys::model::forward::kNameMax);
     x = box.left() + FWD_PAD_X;
-    painter->drawPixmap(QRect(x, second, SAVED_AVATAR, SAVED_AVATAR), synapsys::ui::avatar::initials(author, SAVED_AVATAR, ratio));
+    // Their picture as it was when saved, still; or the one made for them.
+    const QRect face(x, second, SAVED_AVATAR, SAVED_AVATAR);
+    const QString avatar = source.value(QStringLiteral("avatar")).toString();
+    painter->drawPixmap(face, synapsys::ui::avatar::of(author, avatar, SAVED_AVATAR, true));
+    if (!avatar.isEmpty()) noteAvatar(face, avatar);
     x += SAVED_AVATAR + 8;
 
     QFont name = small;

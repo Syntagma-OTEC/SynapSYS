@@ -8,6 +8,11 @@
 
 #include "src/model/Message.h"
 #include "src/network/DmHistoryStore.h"
+#include "src/utils/MessageMarkup.h"
+
+#include <QHash>
+#include <QSet>
+#include <QVector>
 
 #include <QJsonObject>
 #include <QModelIndex>
@@ -69,12 +74,25 @@ public:
     /** @brief Pins or unpins a note. */
     void setPinned(const QString& noteId, bool pinned);
 
+    /** @brief The server this is on, as the server list keeps it. */
+    struct Server {
+        QString id;     ///< Its id in the server list; empty while on none.
+        QString name;
+        QString icon;   ///< Base64; empty for none.
+    };
+
     /**
      * @brief What a message saved to a notebook is told of it.
      * @param saved Reads a message as the Saved page does: where it is, who wrote it, when.
-     * @param server The server this is on: its id in the server list, and its name; both empty while on none.
+     * @param server The server this is on.
      */
-    void setSources(SavedController* saved, std::function<QPair<QString, QString>()> server);
+    void setSources(SavedController* saved, std::function<Server()> server);
+
+    /** @brief Writes a notebook into a folder made for it in @p parent: notebook.md, and its pictures and files under files/. */
+    void exportNotebookTo(const QString& notebookId, const QString& parent);
+
+    /** @brief Reads a Markdown file, and what it links under files/ beside it, into a notebook; an empty id makes one. */
+    void importFrom(const QString& notebookId, const QString& path);
 
 private:
     void rebuildList();
@@ -96,6 +114,30 @@ private:
 
     /** @brief Copies a message into a notebook; an empty @p notebookId asks for a new one's name first. */
     void saveMessage(const QModelIndex& index, const QString& notebookId);
+
+    /** @brief A message being saved to a notebook, while its pictures and files are copied in. */
+    struct PendingSave {
+        QString notebookId;
+        QString words;
+        QJsonObject source;
+        bool dm = false;
+        QVector<utils::MessageMarkup::Attachment> pictures;
+        QVector<utils::MessageMarkup::FileAttachment> files;
+        QHash<QString, utils::MessageMarkup::Attachment> keptPictures;   ///< By the source's id.
+        QHash<QString, utils::MessageMarkup::FileAttachment> keptFiles;  ///< By the source's id.
+        QSet<QString> missing;    ///< Ones that could not be had.
+        QSet<QString> sealing;    ///< Files being sealed into the notes.
+        QSet<QString> waiting;    ///< Ones still on their way here.
+    };
+
+    /** @brief Saves a message's copy once its pictures and files are copied in; see PendingSave. */
+    void startSave(const QString& notebookId, const QString& words, const QJsonObject& source, bool dm, const QString& content);
+
+    /** @brief Copies in what of a pending save is here, and finishes it once nothing is left to wait for. */
+    void gatherSave(int saveId);
+
+    /** @brief The pending save with what it has; those still missing are said to be. */
+    void finishSave(int saveId);
 
     /** @brief Adds a saved message's copy to a notebook, and shows it if that notebook is open. */
     void saveInto(const QString& notebookId, const QString& text, const QJsonObject& source);
@@ -128,7 +170,9 @@ private:
     QTimer* flash_ = nullptr;
     QString shown_;
     SavedController* saved_ = nullptr;
-    std::function<QPair<QString, QString>()> server_;
+    std::function<Server()> server_;
+    QHash<int, PendingSave> saves_;
+    int nextSave_ = 0;
 };
 
 }

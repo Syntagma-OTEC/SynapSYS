@@ -14,6 +14,10 @@
 #include "src/network/PersonalNotes.h"
 #include "src/utils/CredentialStore.h"
 #include "src/utils/NotebookMarkdown.h"
+#include "src/utils/NoteFiles.h"
+#include "src/utils/AppPaths.h"
+
+#include <QBuffer>
 
 using synapsys::network::DmHistoryStore;
 using synapsys::network::LocalVault;
@@ -238,7 +242,8 @@ private slots:
             { "server", QStringLiteral("Test\u202e\nServer") }, { "place", QStringLiteral("#general") },
             { "author", QString(500, QLatin1Char('a')) }, { "authorId", QStringLiteral("12x") }, { "placeId", QStringLiteral("42") },
             { "messageId", QStringLiteral("99") }, { "serverId", QStringLiteral("a b") }, { "sentMs", QStringLiteral("1700000000000") },
-            { "dm", false }, { "extra", QStringLiteral("dropped") } };
+            { "dm", false }, { "extra", QStringLiteral("dropped") }, { "avatar", QStringLiteral("iVBORw0KGgo=") },
+            { "serverIcon", QStringLiteral("<script>") } };
         DmHistoryStore::MessageRecord added;
         QCOMPARE(n.addNote(id, QStringLiteral("kept words"), &added, source), PersonalNotes::Result::Ok);
         QCOMPARE(added.source.value("server").toString(), QStringLiteral("Test Server"));
@@ -248,6 +253,10 @@ private slots:
         QVERIFY(!added.source.contains("extra"));
         QVERIFY(!added.source.contains("dm"));
         QCOMPARE(added.source.value("placeId").toString(), QStringLiteral("42"));
+        QCOMPARE(added.source.value("avatar").toString(), QStringLiteral("iVBORw0KGgo="));
+        QVERIFY(!added.source.contains("serverIcon"));
+        const QJsonObject huge{ { "avatar", QString(PersonalNotes::kMaxSourcePictureChars + 4, QLatin1Char('A')) } };
+        QVERIFY(!PersonalNotes::cleanSource(huge).contains("avatar"));
 
         // And on disk, back the same.
         PersonalNotes::flush();
@@ -341,6 +350,96 @@ private slots:
         QCOMPARE(plain.notes.at(0).timestampMs, 0);
 
         QVERIFY(md::read(QByteArray(md::kMaxFileBytes + 1, 'x')).tooLarge);
+    }
+
+    void noteFilesAreSealedAndComeBack() {
+        namespace nf = synapsys::utils::notefiles;
+        using synapsys::utils::MessageMarkup::Attachment;
+        using synapsys::utils::MessageMarkup::FileAttachment;
+        QDir(synapsys::utils::noteFilesDir()).removeRecursively();
+
+        // A picture, sealed as it is, under a key and id of its own.
+        const QByteArray picture("\x89PNG not really, but bytes all the same", 38);
+        Attachment like;
+        like.type = QStringLiteral("png");
+        like.width = 4;
+        like.height = 3;
+        like.name = QStringLiteral("p.png");
+        Attachment kept;
+        QVERIFY(nf::keepImage(picture, like, &kept));
+        QCOMPARE(kept.id.size(), 32);
+        QCOMPARE(kept.key.size(), 32);
+        QCOMPARE(kept.bytes, qint64(picture.size()));
+        QFile sealed(nf::pathOf(kept.id));
+        QVERIFY(sealed.open(QIODevice::ReadOnly));
+        QVERIFY(!sealed.readAll().contains("not really"));
+        sealed.close();
+
+        // A file, larger than a segment, read through.
+        QByteArray big(200 * 1024, 'f');
+        big[12345] = 'x';
+        QBuffer in(&big);
+        QVERIFY(in.open(QIODevice::ReadOnly));
+        FileAttachment fileLike;
+        fileLike.name = QStringLiteral("big.bin");
+        FileAttachment file;
+        QVERIFY(nf::keepFile(in, big.size(), fileLike, &file));
+        QVERIFY(file.id != kept.id);
+        QCOMPARE(nf::usedBytes(), QFileInfo(nf::pathOf(kept.id)).size() + QFileInfo(nf::pathOf(file.id)).size());
+
+        // Back out, opened.
+        const QString out = QDir::temp().filePath(QStringLiteral("tst_notefiles_%1").arg(QCoreApplication::applicationPid()));
+        QDir().mkpath(out);
+        QVERIFY(nf::writeImage(kept, out + QStringLiteral("/p.png")));
+        QVERIFY(nf::writeFile(file, out + QStringLiteral("/big.bin")));
+        QFile p(out + QStringLiteral("/p.png")), b(out + QStringLiteral("/big.bin"));
+        QVERIFY(p.open(QIODevice::ReadOnly) && b.open(QIODevice::ReadOnly));
+        QCOMPARE(p.readAll(), picture);
+        QCOMPARE(b.readAll(), big);
+        Attachment wrongKey = kept;
+        wrongKey.key = QByteArray(32, 'k');
+        QVERIFY(!nf::writeImage(wrongKey, out + QStringLiteral("/wrong.png")));
+        QDir(out).removeRecursively();
+
+        // Named in a note, and gone with it.
+        const QString text = synapsys::utils::MessageMarkup::withAttachments({ kept },
+                                 synapsys::utils::MessageMarkup::withFiles({ file }, QStringLiteral("words")));
+        QCOMPARE(nf::idsIn(text), (QStringList{ kept.id, file.id }));
+        QCOMPARE(PersonalNotes::wordsLength(text), qsizetype(5));
+        nf::remove(text);
+        QVERIFY(!QFile::exists(nf::pathOf(kept.id)));
+        QVERIFY(!QFile::exists(nf::pathOf(file.id)));
+    }
+
+    void markdownCarriesFilesAsLinksBesideIt() {
+        namespace md = synapsys::utils::notebookmd;
+        md::Note note;
+        note.text = QStringLiteral("banner ideas");
+        note.timestampMs = 1700000000000LL;
+        note.files = { { QStringLiteral("a [draft].png"), QStringLiteral("files/a [draft].png"), true },
+                       { QStringLiteral("notes.pdf"), QStringLiteral("files/notes.pdf"), false } };
+        md::Note only;
+        only.timestampMs = 1700000001000LL;
+        only.files = { { QStringLiteral("x.zip"), QStringLiteral("files/x.zip"), false } };
+        const QString file = md::write(QStringLiteral("n"), { note, only });
+        QVERIFY(file.contains(QStringLiteral("![a \\[draft\\].png](<files/a [draft].png>)")));
+
+        const md::Read back = md::read(file.toUtf8());
+        QCOMPARE(back.notes.size(), 2);
+        QCOMPARE(back.notes.at(0).text, note.text);
+        QCOMPARE(back.notes.at(0).files, note.files);
+        QVERIFY(back.notes.at(1).text.isEmpty());
+        QCOMPARE(back.notes.at(1).files, only.files);
+
+        // Never out of its folder.
+        for (const QString& bad : { QStringLiteral("files/../secret"), QStringLiteral("/etc/passwd"), QStringLiteral("files/a\\b"),
+                                    QStringLiteral("files//x"), QStringLiteral("other/x"), QStringLiteral("files/C:x") })
+            QVERIFY2(!md::isSafeLinkPath(bad), qPrintable(bad));
+        QVERIFY(md::isSafeLinkPath(QStringLiteral("files/sub/x y.png")));
+        const md::Read escaped = md::read(QStringLiteral("words\n\n[s](<files/../../secret>)\n").toUtf8());
+        QCOMPARE(escaped.notes.size(), 1);
+        QVERIFY(escaped.notes.at(0).files.isEmpty());
+        QVERIFY(escaped.notes.at(0).text.contains(QStringLiteral("secret")));
     }
 };
 

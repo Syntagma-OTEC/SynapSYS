@@ -161,6 +161,13 @@ namespace synapsys::utils {
         void addOwn(const File& f, const QString& sealedPath, bool dm, bool persist);
 
         /**
+         * @brief Ids that are personal notes' files: kept in noteFilesDir(), never asked of a server.
+         *
+         * Forgotten with clear(), as the notes are locked with the session.
+         */
+        void markNoteIds(const QStringList& ids) { for (const QString& id : ids) noteIds_.insert(id); }
+
+        /**
          * @brief Decrypts a file to where the user chose, fetching it first if need be.
          *
          * The file is written complete or not at all. saved() or saveFailed() follows.
@@ -267,6 +274,7 @@ namespace synapsys::utils {
 
         network::AttachmentTransfer* transfer_ = nullptr;
         QString dmAccount_;
+        QSet<QString> noteIds_;                    ///< See markNoteIds().
         qint64 serverMaxBytes_ = 0;                ///< See setServerMaxBytes(); 0 for none named.
         qint64 dmDiskBytes_ = -1;                  ///< The DM folder's size, as counted; -1 before it is.
 

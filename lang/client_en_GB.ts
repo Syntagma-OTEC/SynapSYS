@@ -4088,6 +4088,22 @@ Open it in your mail app?</translation>
             <source>messageBox.soundUnplayable.body</source>
             <translation>%1 can&apos;t be played here, so it wasn&apos;t sent. Sounds go as Ogg (Opus or Vorbis), FLAC, MP3, WAV or M4A.</translation>
         </message>
+        <message>
+            <source>error.notesFull</source>
+            <translation>Notes are full: their pictures and files may take 1 GB on this device.</translation>
+        </message>
+        <message>
+            <source>messageBox.noteFileFailed.title</source>
+            <translation>Not kept</translation>
+        </message>
+        <message>
+            <source>messageBox.noteFileFailed.body</source>
+            <translation>A picture or file could not be kept. Remove it and try again.</translation>
+        </message>
+        <message>
+            <source>label.keptWhenReady</source>
+            <translation>Kept once ready…</translation>
+        </message>
     </context>
     <context>
         <name>ImageViewerDialog</name>
@@ -21529,6 +21545,30 @@ Reached at %2</translation>
         <message>
             <source>messageBox.notebookImported.body</source>
             <translation>Imported %1 notes, skipped %2.</translation>
+        </message>
+        <message>
+            <source>messageBox.noteFilesFull.body</source>
+            <translation>Its pictures and files would take notes past 1 GB on this device.</translation>
+        </message>
+        <message>
+            <source>messageBox.noteFilesMissing.body</source>
+            <translation>Its pictures and files could not be had, and it has no words to save.</translation>
+        </message>
+        <message>
+            <source>messageBox.savedWithout.title</source>
+            <translation>Saved in part</translation>
+        </message>
+        <message>
+            <source>messageBox.savedWithout.body</source>
+            <translation>Saved without %1 of its pictures and files: they could not be had.</translation>
+        </message>
+        <message>
+            <source>messageBox.exportedWithout.body</source>
+            <translation>Written to %1, without %2 of its pictures and files.</translation>
+        </message>
+        <message>
+            <source>messageBox.importFilesFailed.body</source>
+            <translation>%1 pictures and files could not be read.</translation>
         </message>
     </context>
 </TS>

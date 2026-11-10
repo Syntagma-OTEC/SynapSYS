@@ -4088,6 +4088,22 @@ In deiner E-Mail-App öffnen?</translation>
             <source>messageBox.soundUnplayable.body</source>
             <translation>%1 kann hier nicht abgespielt werden und wurde nicht gesendet. Audio geht als Ogg (Opus oder Vorbis), FLAC, MP3, WAV oder M4A.</translation>
         </message>
+        <message>
+            <source>error.notesFull</source>
+            <translation>Notizen sind voll: Ihre Bilder und Dateien dürfen auf diesem Gerät 1 GB belegen.</translation>
+        </message>
+        <message>
+            <source>messageBox.noteFileFailed.title</source>
+            <translation>Nicht gespeichert</translation>
+        </message>
+        <message>
+            <source>messageBox.noteFileFailed.body</source>
+            <translation>Ein Bild oder eine Datei konnte nicht gespeichert werden. Entferne es und versuche es erneut.</translation>
+        </message>
+        <message>
+            <source>label.keptWhenReady</source>
+            <translation>Wird gespeichert, sobald bereit …</translation>
+        </message>
     </context>
     <context>
         <name>ImageViewerDialog</name>
@@ -21529,6 +21545,30 @@ Erreicht unter %2</translation>
         <message>
             <source>messageBox.notebookImported.body</source>
             <translation>%1 Notizen importiert, %2 übersprungen.</translation>
+        </message>
+        <message>
+            <source>messageBox.noteFilesFull.body</source>
+            <translation>Seine Bilder und Dateien würden die Notizen auf diesem Gerät über 1 GB bringen.</translation>
+        </message>
+        <message>
+            <source>messageBox.noteFilesMissing.body</source>
+            <translation>Seine Bilder und Dateien waren nicht verfügbar, und es enthält keinen Text zum Speichern.</translation>
+        </message>
+        <message>
+            <source>messageBox.savedWithout.title</source>
+            <translation>Teilweise gespeichert</translation>
+        </message>
+        <message>
+            <source>messageBox.savedWithout.body</source>
+            <translation>Ohne %1 seiner Bilder und Dateien gespeichert: Sie waren nicht verfügbar.</translation>
+        </message>
+        <message>
+            <source>messageBox.exportedWithout.body</source>
+            <translation>Gespeichert in %1, ohne %2 seiner Bilder und Dateien.</translation>
+        </message>
+        <message>
+            <source>messageBox.importFilesFailed.body</source>
+            <translation>%1 Bilder und Dateien konnten nicht gelesen werden.</translation>
         </message>
     </context>
 </TS>
