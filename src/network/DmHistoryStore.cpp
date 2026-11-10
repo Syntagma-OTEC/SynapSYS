@@ -265,7 +265,8 @@ QVector<DmHistoryStore::MessageRecord> DmHistoryStore::readFile(const QString& p
             m["at"].toString().toLongLong(),
             m["pinAt"].toString().toLongLong(),
             m["pinBy"].toString(),
-            reactions
+            reactions,
+            m["src"].toObject()
         });
     }
 
@@ -601,6 +602,7 @@ void DmHistoryStore::writeFile(const QString& path, const QByteArray& masterKey,
             }
             o["react"] = reactions;
         }
+        if (!m.source.isEmpty()) o["src"] = m.source;
         arr.push_back(o);
     }
 

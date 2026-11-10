@@ -7,6 +7,7 @@
 #pragma once
 
 #include <QFrame>
+#include <QPoint>
 
 class QLabel;
 class QStandardItemModel;
@@ -46,9 +47,12 @@ public:
 
 signals:
     void notebookActivated(const QString& notebookId);
-    void createRequested();
-    void renameRequested(const QString& notebookId);
-    void deleteRequested(const QString& notebookId);
+
+    /** @brief The + was clicked: its menu, opened at @p at on screen. */
+    void addMenuRequested(const QPoint& at);
+
+    /** @brief A notebook was right-clicked: its menu, opened at @p at on screen. */
+    void notebookMenuRequested(const QString& notebookId, const QPoint& at);
 
 private:
     void refreshEmpty();

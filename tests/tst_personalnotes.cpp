@@ -13,6 +13,7 @@
 #include "src/network/LocalVault.h"
 #include "src/network/PersonalNotes.h"
 #include "src/utils/CredentialStore.h"
+#include "src/utils/NotebookMarkdown.h"
 
 using synapsys::network::DmHistoryStore;
 using synapsys::network::LocalVault;
@@ -225,6 +226,121 @@ private slots:
         // A fresh start, under any account.
         QVERIFY(n.unlock(kC, key('c')));
         QVERIFY(n.notebooks().isEmpty());
+    }
+
+    void aSavedNoteKeepsOnlyWhatItMay() {
+        Notes n;
+        QVERIFY(n.unlock(kA, key('a')));
+        QString id;
+        QCOMPARE(n.createNotebook(QStringLiteral("saved"), &id), PersonalNotes::Result::Ok);
+
+        const QJsonObject source{
+            { "server", QStringLiteral("Test\u202e\nServer") }, { "place", QStringLiteral("#general") },
+            { "author", QString(500, QLatin1Char('a')) }, { "authorId", QStringLiteral("12x") }, { "placeId", QStringLiteral("42") },
+            { "messageId", QStringLiteral("99") }, { "serverId", QStringLiteral("a b") }, { "sentMs", QStringLiteral("1700000000000") },
+            { "dm", false }, { "extra", QStringLiteral("dropped") } };
+        DmHistoryStore::MessageRecord added;
+        QCOMPARE(n.addNote(id, QStringLiteral("kept words"), &added, source), PersonalNotes::Result::Ok);
+        QCOMPARE(added.source.value("server").toString(), QStringLiteral("Test Server"));
+        QCOMPARE(added.source.value("author").toString().size(), PersonalNotes::kMaxSourceChars);
+        QVERIFY(!added.source.contains("authorId"));
+        QVERIFY(!added.source.contains("serverId"));
+        QVERIFY(!added.source.contains("extra"));
+        QVERIFY(!added.source.contains("dm"));
+        QCOMPARE(added.source.value("placeId").toString(), QStringLiteral("42"));
+
+        // And on disk, back the same.
+        PersonalNotes::flush();
+        Notes again;
+        QVERIFY(again.unlock(kA, key('a')));
+        QCOMPARE(again.notes(id).first().source, added.source);
+    }
+
+    void aMovedNoteKeepsItsTimeAndPin() {
+        Notes n;
+        QVERIFY(n.unlock(kA, key('a')));
+        QString from, to;
+        QCOMPARE(n.createNotebook(QStringLiteral("from"), &from), PersonalNotes::Result::Ok);
+        QCOMPARE(n.createNotebook(QStringLiteral("to"), &to), PersonalNotes::Result::Ok);
+
+        DmHistoryStore::MessageRecord old;
+        QCOMPARE(n.addNote(from, QStringLiteral("old"), &old, { { "place", QStringLiteral("#x") } }), PersonalNotes::Result::Ok);
+        QCOMPARE(n.setPinned(from, old.id, true), PersonalNotes::Result::Ok);
+        QTest::qWait(5);
+        QCOMPARE(n.addNote(to, QStringLiteral("newer")), PersonalNotes::Result::Ok);
+
+        QCOMPARE(n.moveNote(from, old.id, to), PersonalNotes::Result::Ok);
+        QCOMPARE(n.moveNote(from, old.id, to), PersonalNotes::Result::NoSuchNote);
+        QVERIFY(n.notes(from).isEmpty());
+        const auto moved = n.notes(to);
+        QCOMPARE(moved.size(), 2);
+        QCOMPARE(moved.first().plaintext, QStringLiteral("old"));
+        QCOMPARE(moved.first().timestampMs, old.timestampMs);
+        QVERIFY(moved.first().pinnedAtMs > 0);
+        QCOMPARE(moved.first().source.value("place").toString(), QStringLiteral("#x"));
+        QCOMPARE(n.notebook(from)->count, 0);
+        QCOMPARE(n.notebook(to)->count, 2);
+    }
+
+    void importsGoInByTimeAndWithinLimits() {
+        Notes n;
+        QVERIFY(n.unlock(kA, key('a')));
+        QString id;
+        QCOMPARE(n.createNotebook(QStringLiteral("journal"), &id), PersonalNotes::Result::Ok);
+        QCOMPARE(n.addNote(id, QStringLiteral("today")), PersonalNotes::Result::Ok);
+
+        QVector<PersonalNotes::Incoming> in;
+        in.append({ QStringLiteral("long ago"), 1000, true, {} });
+        in.append({ QStringLiteral("  "), 2000, false, {} });
+        in.append({ QString(PersonalNotes::kMaxNoteChars + 1, QLatin1Char('x')), 3000, false, {} });
+        in.append({ QStringLiteral("from the future"), QDateTime::currentMSecsSinceEpoch() + 86400000LL, false, {} });
+        int kept = -1;
+        QCOMPARE(n.importNotes(id, in, &kept), PersonalNotes::Result::Ok);
+        QCOMPARE(kept, 2);
+
+        const auto all = n.notes(id);
+        QCOMPARE(all.size(), 3);
+        QCOMPARE(all.at(0).plaintext, QStringLiteral("long ago"));
+        QVERIFY(all.at(0).pinnedAtMs > 0);
+        QCOMPARE(all.at(1).plaintext, QStringLiteral("today"));
+        QCOMPARE(all.at(2).plaintext, QStringLiteral("from the future"));
+        QVERIFY(all.at(2).timestampMs <= QDateTime::currentMSecsSinceEpoch());
+        QCOMPARE(n.notebook(id)->count, 3);
+
+        QCOMPARE(n.importNotes(id, { { QStringLiteral(" "), 0, false, {} } }, &kept), PersonalNotes::Result::Empty);
+        QCOMPARE(kept, 0);
+    }
+
+    void markdownGoesOutAndComesBackAsItWas() {
+        namespace md = synapsys::utils::notebookmd;
+        QVector<md::Note> notes;
+        notes.append({ QStringLiteral("**first**\n\nsecond paragraph"), 1700000000123LL, true, {}, {} });
+        notes.append({ QStringLiteral("<!-- synapsys-note {} -->\n\\<!-- synapsys-note x -->\n---\nend"), 1700000001000LL, false,
+                       { { "place", QStringLiteral("#general --> x") }, { "server", QStringLiteral("S") } }, QStringLiteral("Saved from #general") });
+        const QString file = md::write(QStringLiteral("ideas\nmore"), notes);
+        QVERIFY(file.startsWith(QStringLiteral("# ideas more\n")));
+
+        const md::Read back = md::read(file.toUtf8());
+        QCOMPARE(back.title, QStringLiteral("ideas more"));
+        QCOMPARE(back.notes.size(), 2);
+        QCOMPARE(back.skipped, 0);
+        for (int i = 0; i < 2; ++i) {
+            QCOMPARE(back.notes.at(i).text, notes.at(i).text);
+            QCOMPARE(back.notes.at(i).timestampMs, notes.at(i).timestampMs);
+            QCOMPARE(back.notes.at(i).pinned, notes.at(i).pinned);
+            QCOMPARE(back.notes.at(i).source, notes.at(i).source);
+        }
+
+        // Written elsewhere: notes between lines of "---", a long one cut at its paragraphs.
+        const QString para(3000, QLatin1Char('p'));
+        const md::Read plain = md::read(QStringLiteral("\xFEFFone\r\n---\r\n\r\n%1\n\n%1\n---\n\n").arg(para).toUtf8());
+        QVERIFY(plain.title.isEmpty());
+        QCOMPARE(plain.notes.size(), 3);
+        QCOMPARE(plain.notes.at(0).text, QStringLiteral("one"));
+        QCOMPARE(plain.notes.at(1).text, para);
+        QCOMPARE(plain.notes.at(0).timestampMs, 0);
+
+        QVERIFY(md::read(QByteArray(md::kMaxFileBytes + 1, 'x')).tooLarge);
     }
 };
 

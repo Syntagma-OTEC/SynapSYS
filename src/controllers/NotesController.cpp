@@ -6,7 +6,9 @@
 
 #include "NotesController.h"
 #include "src/controllers/MessageController.h"
+#include "src/controllers/SavedController.h"
 #include "src/controllers/UiController.h"
+#include "src/model/Forward.h"
 #include "src/network/PersonalNotes.h"
 #include "src/session/ClientSession.h"
 #include "src/ui/components/delegates/UiMessageDelegate.h"
@@ -18,9 +20,19 @@
 #include "src/ui/components/views/DmConversationsView.h"
 #include "src/ui/pages/ChatPage.h"
 #include "src/ui/pages/OverlayMessages.h"
+#include "src/ui/Menu.h"
+#include "src/utils/DateTimeFormat.h"
+#include "src/utils/MessageMarkup.h"
+#include "src/utils/NotebookMarkdown.h"
+#include "src/utils/TextSanitize.h"
 #include "ui_chatPage.h"
 
 #include <QCoreApplication>
+#include <QDir>
+#include <QFile>
+#include <QFileDialog>
+#include <QFileInfo>
+#include <QSaveFile>
 #include <QStandardItemModel>
 #include <QTimer>
 
@@ -39,6 +51,16 @@ namespace {
 
     /** @brief How many notes above one jumped to are shown with it. */
     constexpr int kAboveJumped = 50;
+
+    /** @brief What a notebook's file is called in the folder it is exported to. */
+    const QString kNotebookFile = QStringLiteral("notebook.md");
+
+    /** @return @p text cut to what a note holds, an ellipsis where it was cut. */
+    QString fitted(const QString& text) {
+        bool cut = false;
+        const QString kept = synapsys::text::leftCodePoints(text, PersonalNotes::kMaxNoteChars - 1, &cut);
+        return cut ? kept + QChar(0x2026) : text;
+    }
 }
 
 NotesController::NotesController(session::ClientSession* session, MessageController* messageController,
@@ -66,8 +88,12 @@ void NotesController::connectSignals() {
     // Open with any account's key once it is known; shut with the session.
     connect(session_, &session::ClientSession::dmIdentityChanged, this, [this] {
         if (!session_->dmMasterKey().isEmpty()) PersonalNotes::instance().unlock(session_->dmAccountId(), session_->dmMasterKey());
+        refreshForwardable();
     });
-    connect(session_, &session::ClientSession::cleared, this, [] { PersonalNotes::instance().lock(); });
+    connect(session_, &session::ClientSession::cleared, this, [this] {
+        PersonalNotes::instance().lock();
+        refreshForwardable();
+    });
     connect(session_, &session::ClientSession::currentNotebookChanged, this, [this](const QString& id) {
         if (id.isEmpty() && !shown_.isEmpty()) left();
     });
@@ -81,9 +107,15 @@ void NotesController::connectSignals() {
     });
 
     connect(list, &PersonalList::notebookActivated, this, &NotesController::open);
-    connect(list, &PersonalList::createRequested, this, &NotesController::createNotebook);
-    connect(list, &PersonalList::renameRequested, this, &NotesController::renameNotebook);
-    connect(list, &PersonalList::deleteRequested, this, &NotesController::deleteNotebook);
+    connect(list, &PersonalList::addMenuRequested, this, &NotesController::showAddMenu);
+    connect(list, &PersonalList::notebookMenuRequested, this, &NotesController::showNotebookMenu);
+    connect(uiController_->chatPage()->channelBar(), &ChannelBar::notebookMenuRequested, this, [this](const QPoint& at) {
+        if (isOpen()) showNotebookMenu(shown_, at);
+    });
+
+    // A message copied in; a note moved out.
+    connect(uiController_, &UiController::saveToNotesRequested, this, &NotesController::saveMessage);
+    connect(uiController_, &UiController::moveNoteRequested, this, &NotesController::moveNote);
 
     connect(panel_, &NotebookPanel::searchChanged, this, &NotesController::search);
     connect(panel_, &NotebookPanel::noteActivated, this, &NotesController::showNote);
@@ -135,6 +167,7 @@ void NotesController::open(const QString& notebookId) {
 
     auto* delegate = static_cast<UiMessageDelegate*>(ui_->listMessages->itemDelegate());
     delegate->setNotesContext(true);
+    delegate->setNotesForwardable(session_->user().userId() != 0);
 
     ChatPage* page = uiController_->chatPage();
     ui_->listMessages->setChannelName(QString());
@@ -191,6 +224,16 @@ Message NotesController::toMessage(const DmHistoryStore::MessageRecord& note) co
     msg.setUserId(session_->user().userId());
     if (note.edited) msg.setEdited(true);
     if (note.pinnedAtMs != 0) msg.setPinned(QDateTime::fromMSecsSinceEpoch(note.pinnedAtMs), session_->user().userId());
+
+    // Saved from a message: its box says where from, and leads back while on that server.
+    if (!note.source.isEmpty()) {
+        QJsonObject saved = note.source;
+        saved.insert("saved", true);
+        saved.insert("dm", note.source.value("dm").toBool());
+        saved.insert("name", note.source.value("author").toString());
+        if (!saved.value("dm").toBool()) saved.insert("channelId", note.source.value("placeId").toString());
+        msg.setForward(saved);
+    }
     return msg;
 }
 
@@ -359,6 +402,187 @@ void NotesController::deleteNotebook(const QString& notebookId) {
                                text("messageBox.deleteNotebook.body").arg(notebook->name).arg(notebook->count), [notebookId] {
         PersonalNotes::instance().deleteNotebook(notebookId);
     });
+}
+
+void NotesController::setSources(SavedController* saved, std::function<QPair<QString, QString>()> server) {
+    saved_ = saved;
+    server_ = std::move(server);
+}
+
+void NotesController::refreshForwardable() {
+    static_cast<UiMessageDelegate*>(ui_->listMessages->itemDelegate())->setNotesForwardable(session_->user().userId() != 0);
+    ui_->listMessages->viewport()->update();
+}
+
+void NotesController::showAddMenu(const QPoint& at) {
+    if (!PersonalNotes::instance().isOpen()) return;
+    synapsys::ui::Menu menu(uiController_->chatPage());
+    menu.addAction(synapsys::ui::menuIcon(u"plus"), text("action.newNotebook"), this, &NotesController::createNotebook);
+    menu.addAction(synapsys::ui::menuIcon(u"upload"), text("action.importNotebook"), this, [this] { importInto(QString()); });
+    menu.exec(at);
+}
+
+void NotesController::showNotebookMenu(const QString& notebookId, const QPoint& at) {
+    if (!PersonalNotes::instance().notebook(notebookId)) return;
+    synapsys::ui::Menu menu(uiController_->chatPage());
+    menu.addAction(synapsys::ui::menuIcon(u"edit"), text("action.renameNotebook"), this, [this, notebookId] { renameNotebook(notebookId); });
+    menu.addAction(synapsys::ui::menuIcon(u"download"), text("action.exportNotebook"), this, [this, notebookId] { exportNotebook(notebookId); });
+    menu.addAction(synapsys::ui::menuIcon(u"upload"), text("action.importIntoNotebook"), this, [this, notebookId] { importInto(notebookId); });
+    menu.addSeparator();
+    synapsys::ui::Menu::markDanger(menu.addAction(text("action.deleteNotebook"), this, [this, notebookId] { deleteNotebook(notebookId); }), u"del");
+    menu.exec(at);
+}
+
+void NotesController::saveMessage(const QModelIndex& index, const QString& notebookId) {
+    network::SavedMessages::Entry entry;
+    if (!saved_ || !saved_->describe(index, &entry)) return;
+    const auto* model = qobject_cast<const UiMessageModel*>(index.model());
+    if (!model) return;
+
+    // The words as typed: people, channels and roles by name, for they are on no server here.
+    const QString content = model->messages().at(index.row()).content();
+    const QString words = utils::MessageMarkup::decodeMentions(model::forward::parts(content).body,
+        [model](quint64 id) { return model->nameForUserId(id); },
+        [model](quint64 id) { return model->nameForChannelId(id); },
+        [model](quint64 id) { return model->nameForRoleId(id); });
+
+    const QPair<QString, QString> server = server_ ? server_() : QPair<QString, QString>();
+    const QJsonObject source{
+        { "server", server.second }, { "serverId", server.first },
+        { "place", entry.dm ? QStringLiteral("@") + entry.where : entry.where }, { "placeId", entry.placeId },
+        { "messageId", entry.messageId }, { "authorId", entry.authorId }, { "author", entry.author },
+        { "sentMs", QString::number(entry.sentMs) }, { "dm", entry.dm } };
+    const QString kept = fitted(words);
+
+    if (!notebookId.isEmpty()) {
+        saveInto(notebookId, kept, source);
+        return;
+    }
+    // Into a new one, named first.
+    synapsys::ui::askForText(uiController_->chatPage(), text("dialog.newNotebook.title"), text("label.notebookName"), QString(),
+                             [this, kept, source](const QString& name) {
+        QString id;
+        const PersonalNotes::Result result = PersonalNotes::instance().createNotebook(name, &id);
+        if (result != PersonalNotes::Result::Ok) {
+            refused(int(result));
+            return;
+        }
+        saveInto(id, kept, source);
+    });
+}
+
+void NotesController::saveInto(const QString& notebookId, const QString& note, const QJsonObject& source) {
+    DmHistoryStore::MessageRecord added;
+    const PersonalNotes::Result result = PersonalNotes::instance().addNote(notebookId, note, &added, source);
+    if (result == PersonalNotes::Result::Empty) {
+        synapsys::ui::showNotice(uiController_->chatPage(), QMessageBox::Information, text("messageBox.notesRefused.title"),
+                                 text("messageBox.nothingToSave.body"));
+        return;
+    }
+    if (result != PersonalNotes::Result::Ok) {
+        refused(int(result));
+        return;
+    }
+    if (isOpen() && shown_ == notebookId) uiController_->getMessageModel()->addMessage(toMessage(added));
+}
+
+void NotesController::moveNote(const QString& noteId, const QString& notebookId) {
+    if (!isOpen()) return;
+    const PersonalNotes::Result result = PersonalNotes::instance().moveNote(shown_, noteId, notebookId);
+    if (result != PersonalNotes::Result::Ok) {
+        refused(int(result));
+        return;
+    }
+    uiController_->getMessageModel()->deleteMessage(noteId);
+    refreshPanel();
+}
+
+void NotesController::exportNotebook(const QString& notebookId) {
+    const PersonalNotes::Notebook* notebook = PersonalNotes::instance().notebook(notebookId);
+    if (!notebook) return;
+    const QString name = notebook->name;
+    const QString parent = QFileDialog::getExistingDirectory(uiController_->chatPage()->window(), text("dialog.exportNotebook.title"));
+    if (parent.isEmpty()) return;
+
+    // A folder of its own, named after it, beside whatever is there already.
+    const QString base = utils::MessageMarkup::safeFileName(name, 48);
+    QString folder = QDir(parent).filePath(base.isEmpty() ? QStringLiteral("notebook") : base);
+    for (int n = 2; QFileInfo::exists(folder) && n < 1000; ++n)
+        folder = QDir(parent).filePath(QStringLiteral("%1 (%2)").arg(base.isEmpty() ? QStringLiteral("notebook") : base).arg(n));
+
+    // Each note as written, a saved one under the line saying where from.
+    QVector<utils::notebookmd::Note> notes;
+    for (const auto& record : PersonalNotes::instance().notes(notebookId)) {
+        if (!record.event.isEmpty()) continue;
+        utils::notebookmd::Note note;
+        note.text = record.plaintext;
+        note.timestampMs = record.timestampMs;
+        note.pinned = record.pinnedAtMs != 0;
+        note.source = record.source;
+        if (!record.source.isEmpty()) {
+            const QString place = record.source.value("place").toString();
+            const QString server = record.source.value("server").toString();
+            const qint64 sent = record.source.value("sentMs").toString().toLongLong();
+            QStringList parts{ server.isEmpty() ? text("label.savedFrom").arg(place) : text("label.savedFromOn").arg(place, server) };
+            if (const QString author = record.source.value("author").toString(); !author.isEmpty()) parts << author;
+            if (sent > 0) parts << DateTimeFormat::instance().messageTimestamp(QDateTime::fromMSecsSinceEpoch(sent).toLocalTime());
+            note.quote = parts.join(QStringLiteral(" · "));
+        }
+        notes.append(note);
+    }
+
+    QSaveFile file(QDir(folder).filePath(kNotebookFile));
+    const bool ok = QDir().mkpath(folder) && file.open(QIODevice::WriteOnly)
+                    && file.write(utils::notebookmd::write(name, notes).toUtf8()) >= 0 && file.commit();
+    synapsys::ui::showNotice(uiController_->chatPage(), ok ? QMessageBox::Information : QMessageBox::Warning,
+                             text(ok ? "messageBox.notebookExported.title" : "messageBox.notebookNotExported.title"),
+                             ok ? text("messageBox.notebookExported.body").arg(QDir::toNativeSeparators(folder))
+                                : text("messageBox.notebookNotExported.body"));
+}
+
+void NotesController::importInto(const QString& notebookId) {
+    if (!PersonalNotes::instance().isOpen()) return;
+    const QString path = QFileDialog::getOpenFileName(uiController_->chatPage()->window(), text("dialog.importNotebook.title"), QString(),
+                                                      text("dialog.importNotebook.filter"));
+    if (path.isEmpty()) return;
+
+    // A file within what an import reads, as plain text.
+    QFile file(path);
+    utils::notebookmd::Read read;
+    if (QFileInfo(path).size() > utils::notebookmd::kMaxFileBytes) read.tooLarge = true;
+    else if (file.open(QIODevice::ReadOnly)) read = utils::notebookmd::read(file.read(utils::notebookmd::kMaxFileBytes + 1));
+    if (read.tooLarge || read.notes.isEmpty()) {
+        synapsys::ui::showNotice(uiController_->chatPage(), QMessageBox::Warning, text("messageBox.notebookNotImported.title"),
+                                 read.tooLarge ? text("messageBox.importTooLarge.body").arg(utils::notebookmd::kMaxFileBytes / (1024 * 1024))
+                                               : text("messageBox.importEmpty.body"));
+        return;
+    }
+
+    // Into a new notebook: named by the file's heading, else by the file or its folder.
+    QString target = notebookId;
+    if (target.isEmpty()) {
+        QString name = read.title;
+        const QFileInfo info(path);
+        if (name.isEmpty()) name = info.fileName() == kNotebookFile ? info.dir().dirName() : info.completeBaseName();
+        name = synapsys::text::leftCodePoints(name, PersonalNotes::kMaxNameChars);
+        PersonalNotes::Result made = PersonalNotes::instance().createNotebook(name, &target);
+        if (made == PersonalNotes::Result::NameInvalid) made = PersonalNotes::instance().createNotebook(text("label.importedNotebook"), &target);
+        if (made != PersonalNotes::Result::Ok) {
+            refused(int(made));
+            return;
+        }
+    }
+
+    QVector<PersonalNotes::Incoming> incoming;
+    incoming.reserve(read.notes.size());
+    for (const auto& note : std::as_const(read.notes)) incoming.append({ note.text, note.timestampMs, note.pinned, note.source });
+    int kept = 0;
+    PersonalNotes::instance().importNotes(target, incoming, &kept);
+    const int skipped = read.skipped + static_cast<int>(incoming.size()) - kept;
+
+    open(target);
+    synapsys::ui::showNotice(uiController_->chatPage(), QMessageBox::Information, text("messageBox.notebookImported.title"),
+                             text("messageBox.notebookImported.body").arg(kept).arg(skipped));
 }
 
 void NotesController::refused(int result) {

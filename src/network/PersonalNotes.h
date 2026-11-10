@@ -17,6 +17,7 @@
 #include "src/network/DmHistoryStore.h"
 
 #include <QByteArray>
+#include <QJsonObject>
 #include <QObject>
 #include <QString>
 #include <QVector>
@@ -47,6 +48,17 @@ namespace synapsys::network {
 
         /** @brief Who every note is by: notes have no author but this device. */
         static constexpr const char* kAuthor = "0";
+
+        /** @brief Longest a saved note keeps its server's, place's or author's name, in characters. */
+        static constexpr int kMaxSourceChars = 100;
+
+        /** @brief A note added with what is known of it, as an import brings it. */
+        struct Incoming {
+            QString     text;
+            qint64      timestampMs = 0;   ///< When it was written; 0 for now.
+            bool        pinned = false;
+            QJsonObject source;            ///< Where it was saved from; see cleanSource().
+        };
 
         /** @brief One notebook, as the index lists it. */
         struct Notebook {
@@ -105,8 +117,26 @@ namespace synapsys::network {
         /**
          * @brief Adds a note at the end of a notebook.
          * @param added Set to it on success.
+         * @param source Where it was saved from, for a message saved to the notebook; see cleanSource().
          */
-        Result addNote(const QString& notebookId, const QString& text, DmHistoryStore::MessageRecord* added = nullptr);
+        Result addNote(const QString& notebookId, const QString& text, DmHistoryStore::MessageRecord* added = nullptr,
+                       const QJsonObject& source = {});
+
+        /** @brief Moves a note to another notebook as it is: its time, pin and source kept. */
+        Result moveNote(const QString& from, const QString& noteId, const QString& to);
+
+        /**
+         * @brief Adds notes to a notebook, each in its place by time.
+         * @param kept Set to how many went in; the rest were empty or too long, or past what the notebook holds.
+         * @return Ok if any went in.
+         */
+        Result importNotes(const QString& notebookId, const QVector<Incoming>& incoming, int* kept);
+
+        /**
+         * @return What a saved note keeps of where it came from: the known keys only, names as one
+         *         line of plain text cut to kMaxSourceChars, ids as digits.
+         */
+        static QJsonObject cleanSource(const QJsonObject& source);
         Result editNote(const QString& notebookId, const QString& noteId, const QString& text);
         Result deleteNote(const QString& notebookId, const QString& noteId);
         Result setPinned(const QString& notebookId, const QString& noteId, bool pinned);
@@ -149,6 +179,9 @@ namespace synapsys::network {
 
         /** @return @p text as a note keeps it: trailing spaces cut, nothing else changed. */
         static QString noteText(const QString& text);
+
+        /** @brief Writes a notebook anew with these notes, oldest first, and on to disk before it returns. */
+        void rewrite(const QString& notebookId, QVector<DmHistoryStore::MessageRecord> records);
 
         QByteArray key_;
         bool lockedElsewhere_ = false;

@@ -3358,6 +3358,22 @@ In deiner E-Mail-App öffnen?</translation>
             <source>contextAction.deleteNote.text</source>
             <translation>Notiz löschen</translation>
         </message>
+        <message>
+            <source>contextAction.forwardNote.text</source>
+            <translation>An einen Kanal oder eine DM weiterleiten …</translation>
+        </message>
+        <message>
+            <source>contextAction.moveNote.text</source>
+            <translation>In Notizbuch verschieben</translation>
+        </message>
+        <message>
+            <source>contextAction.saveToNotes.text</source>
+            <translation>In persönlichen Notizen speichern</translation>
+        </message>
+        <message>
+            <source>contextAction.newNotebook.text</source>
+            <translation>Neues Notizbuch …</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageDelegate</name>
@@ -3820,6 +3836,26 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>label.threadChipPrivate</source>
             <translation>Privater Thread</translation>
+        </message>
+        <message>
+            <source>tooltip.forwardNote</source>
+            <translation>An einen Kanal oder eine DM weiterleiten</translation>
+        </message>
+        <message>
+            <source>tooltip.moreActions</source>
+            <translation>Mehr</translation>
+        </message>
+        <message>
+            <source>link.jump</source>
+            <translation>Springen</translation>
+        </message>
+        <message>
+            <source>label.savedFrom</source>
+            <translation>Gespeichert aus %1</translation>
+        </message>
+        <message>
+            <source>label.savedFromOn</source>
+            <translation>Gespeichert aus %1 · %2</translation>
         </message>
     </context>
     <context>
@@ -10438,6 +10474,10 @@ Was entschieden wird, und warum jetzt.
         <message>
             <source>tooltip.videoCall</source>
             <translation>Videoanruf</translation>
+        </message>
+        <message>
+            <source>tooltip.notebookActions</source>
+            <translation>Notizbuch-Aktionen</translation>
         </message>
     </context>
     <context>
@@ -21401,6 +21441,94 @@ Erreicht unter %2</translation>
         <message>
             <source>messageBox.notesLocked.body</source>
             <translation>Die Notizen auf diesem Gerät sind gesperrt. Melde dich mit einem Konto an, das sie schon geöffnet hat.</translation>
+        </message>
+        <message>
+            <source>action.newNotebook</source>
+            <translation>Neues Notizbuch …</translation>
+        </message>
+        <message>
+            <source>action.importNotebook</source>
+            <translation>Notizbuch importieren …</translation>
+        </message>
+        <message>
+            <source>action.renameNotebook</source>
+            <translation>Notizbuch umbenennen</translation>
+        </message>
+        <message>
+            <source>action.exportNotebook</source>
+            <translation>Notizbuch exportieren …</translation>
+        </message>
+        <message>
+            <source>action.importIntoNotebook</source>
+            <translation>In dieses Notizbuch importieren …</translation>
+        </message>
+        <message>
+            <source>action.deleteNotebook</source>
+            <translation>Notizbuch löschen</translation>
+        </message>
+        <message>
+            <source>messageBox.nothingToSave.body</source>
+            <translation>Diese Nachricht enthält keinen Text zum Speichern.</translation>
+        </message>
+        <message>
+            <source>label.savedFrom</source>
+            <translation>Gespeichert aus %1</translation>
+        </message>
+        <message>
+            <source>label.savedFromOn</source>
+            <translation>Gespeichert aus %1 · %2</translation>
+        </message>
+        <message>
+            <source>dialog.exportNotebook.title</source>
+            <translation>Notizbuch in einen Ordner exportieren</translation>
+        </message>
+        <message>
+            <source>dialog.importNotebook.title</source>
+            <translation>Notizbuch importieren</translation>
+        </message>
+        <message>
+            <source>dialog.importNotebook.filter</source>
+            <translation>Markdown-Dateien (*.md *.markdown *.txt)</translation>
+        </message>
+        <message>
+            <source>messageBox.notebookExported.title</source>
+            <translation>Notizbuch exportiert</translation>
+        </message>
+        <message>
+            <source>messageBox.notebookExported.body</source>
+            <translation>Gespeichert in %1.</translation>
+        </message>
+        <message>
+            <source>messageBox.notebookNotExported.title</source>
+            <translation>Nicht exportiert</translation>
+        </message>
+        <message>
+            <source>messageBox.notebookNotExported.body</source>
+            <translation>In den Ordner konnte nicht geschrieben werden.</translation>
+        </message>
+        <message>
+            <source>messageBox.notebookNotImported.title</source>
+            <translation>Nicht importiert</translation>
+        </message>
+        <message>
+            <source>messageBox.importTooLarge.body</source>
+            <translation>Die Datei ist größer als %1 MB.</translation>
+        </message>
+        <message>
+            <source>messageBox.importEmpty.body</source>
+            <translation>Die Datei enthält keine Notizen.</translation>
+        </message>
+        <message>
+            <source>label.importedNotebook</source>
+            <translation>Importiert</translation>
+        </message>
+        <message>
+            <source>messageBox.notebookImported.title</source>
+            <translation>Notizbuch importiert</translation>
+        </message>
+        <message>
+            <source>messageBox.notebookImported.body</source>
+            <translation>%1 Notizen importiert, %2 übersprungen.</translation>
         </message>
     </context>
 </TS>

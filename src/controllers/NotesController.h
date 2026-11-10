@@ -9,8 +9,14 @@
 #include "src/model/Message.h"
 #include "src/network/DmHistoryStore.h"
 
+#include <QJsonObject>
+#include <QModelIndex>
 #include <QObject>
+#include <QPair>
+#include <QPoint>
 #include <QString>
+
+#include <functional>
 
 class NotebookPanel;
 class QTimer;
@@ -23,6 +29,7 @@ QT_END_NAMESPACE
 namespace synapsys::controller {
 
 class MessageController;
+class SavedController;
 class UiController;
 
 /**
@@ -62,6 +69,13 @@ public:
     /** @brief Pins or unpins a note. */
     void setPinned(const QString& noteId, bool pinned);
 
+    /**
+     * @brief What a message saved to a notebook is told of it.
+     * @param saved Reads a message as the Saved page does: where it is, who wrote it, when.
+     * @param server The server this is on: its id in the server list, and its name; both empty while on none.
+     */
+    void setSources(SavedController* saved, std::function<QPair<QString, QString>()> server);
+
 private:
     void rebuildList();
     void reload();
@@ -73,6 +87,30 @@ private:
     void createNotebook();
     void renameNotebook(const QString& notebookId);
     void deleteNotebook(const QString& notebookId);
+
+    /** @brief The + of the Personal tab: a new notebook, or one imported. */
+    void showAddMenu(const QPoint& at);
+
+    /** @brief A notebook's menu, from its row or the bar: rename, export, import into, delete. */
+    void showNotebookMenu(const QString& notebookId, const QPoint& at);
+
+    /** @brief Copies a message into a notebook; an empty @p notebookId asks for a new one's name first. */
+    void saveMessage(const QModelIndex& index, const QString& notebookId);
+
+    /** @brief Adds a saved message's copy to a notebook, and shows it if that notebook is open. */
+    void saveInto(const QString& notebookId, const QString& text, const QJsonObject& source);
+
+    /** @brief Moves a note of the open notebook to another. */
+    void moveNote(const QString& noteId, const QString& notebookId);
+
+    /** @brief Writes a notebook to a folder the user picks, as notebook.md. */
+    void exportNotebook(const QString& notebookId);
+
+    /** @brief Reads a Markdown file into a notebook; an empty @p notebookId makes one, named by the file. */
+    void importInto(const QString& notebookId);
+
+    /** @brief Whether a note's Forward is offered: while signed in to a server. */
+    void refreshForwardable();
 
     /** @return A note as the message list shows it: by whoever is signed in. */
     model::Message toMessage(const network::DmHistoryStore::MessageRecord& note) const;
@@ -89,6 +127,8 @@ private:
     NotebookPanel* panel_ = nullptr;
     QTimer* flash_ = nullptr;
     QString shown_;
+    SavedController* saved_ = nullptr;
+    std::function<QPair<QString, QString>()> server_;
 };
 
 }

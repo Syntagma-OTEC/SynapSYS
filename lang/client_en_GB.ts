@@ -3358,6 +3358,22 @@ Open it in your mail app?</translation>
             <source>contextAction.deleteNote.text</source>
             <translation>Delete note</translation>
         </message>
+        <message>
+            <source>contextAction.forwardNote.text</source>
+            <translation>Forward to a channel or DM…</translation>
+        </message>
+        <message>
+            <source>contextAction.moveNote.text</source>
+            <translation>Move to notebook</translation>
+        </message>
+        <message>
+            <source>contextAction.saveToNotes.text</source>
+            <translation>Save to personal notes</translation>
+        </message>
+        <message>
+            <source>contextAction.newNotebook.text</source>
+            <translation>New notebook…</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageDelegate</name>
@@ -3820,6 +3836,26 @@ Open it in your mail app?</translation>
         <message>
             <source>label.threadChipPrivate</source>
             <translation>Private thread</translation>
+        </message>
+        <message>
+            <source>tooltip.forwardNote</source>
+            <translation>Forward to a channel or DM</translation>
+        </message>
+        <message>
+            <source>tooltip.moreActions</source>
+            <translation>More</translation>
+        </message>
+        <message>
+            <source>link.jump</source>
+            <translation>Jump</translation>
+        </message>
+        <message>
+            <source>label.savedFrom</source>
+            <translation>Saved from %1</translation>
+        </message>
+        <message>
+            <source>label.savedFromOn</source>
+            <translation>Saved from %1 · %2</translation>
         </message>
     </context>
     <context>
@@ -10438,6 +10474,10 @@ What is being decided, and why now.
         <message>
             <source>tooltip.videoCall</source>
             <translation>Video call</translation>
+        </message>
+        <message>
+            <source>tooltip.notebookActions</source>
+            <translation>Notebook actions</translation>
         </message>
     </context>
     <context>
@@ -21401,6 +21441,94 @@ Reached at %2</translation>
         <message>
             <source>messageBox.notesLocked.body</source>
             <translation>The notes on this device are locked. Sign in with an account that opened them before.</translation>
+        </message>
+        <message>
+            <source>action.newNotebook</source>
+            <translation>New notebook…</translation>
+        </message>
+        <message>
+            <source>action.importNotebook</source>
+            <translation>Import notebook…</translation>
+        </message>
+        <message>
+            <source>action.renameNotebook</source>
+            <translation>Rename notebook</translation>
+        </message>
+        <message>
+            <source>action.exportNotebook</source>
+            <translation>Export notebook…</translation>
+        </message>
+        <message>
+            <source>action.importIntoNotebook</source>
+            <translation>Import into this notebook…</translation>
+        </message>
+        <message>
+            <source>action.deleteNotebook</source>
+            <translation>Delete notebook</translation>
+        </message>
+        <message>
+            <source>messageBox.nothingToSave.body</source>
+            <translation>This message has no words to save.</translation>
+        </message>
+        <message>
+            <source>label.savedFrom</source>
+            <translation>Saved from %1</translation>
+        </message>
+        <message>
+            <source>label.savedFromOn</source>
+            <translation>Saved from %1 · %2</translation>
+        </message>
+        <message>
+            <source>dialog.exportNotebook.title</source>
+            <translation>Export the notebook into a folder</translation>
+        </message>
+        <message>
+            <source>dialog.importNotebook.title</source>
+            <translation>Import a notebook</translation>
+        </message>
+        <message>
+            <source>dialog.importNotebook.filter</source>
+            <translation>Markdown files (*.md *.markdown *.txt)</translation>
+        </message>
+        <message>
+            <source>messageBox.notebookExported.title</source>
+            <translation>Notebook exported</translation>
+        </message>
+        <message>
+            <source>messageBox.notebookExported.body</source>
+            <translation>Written to %1.</translation>
+        </message>
+        <message>
+            <source>messageBox.notebookNotExported.title</source>
+            <translation>Not exported</translation>
+        </message>
+        <message>
+            <source>messageBox.notebookNotExported.body</source>
+            <translation>The folder could not be written to.</translation>
+        </message>
+        <message>
+            <source>messageBox.notebookNotImported.title</source>
+            <translation>Not imported</translation>
+        </message>
+        <message>
+            <source>messageBox.importTooLarge.body</source>
+            <translation>The file is larger than %1 MB.</translation>
+        </message>
+        <message>
+            <source>messageBox.importEmpty.body</source>
+            <translation>The file has no notes in it.</translation>
+        </message>
+        <message>
+            <source>label.importedNotebook</source>
+            <translation>Imported</translation>
+        </message>
+        <message>
+            <source>messageBox.notebookImported.title</source>
+            <translation>Notebook imported</translation>
+        </message>
+        <message>
+            <source>messageBox.notebookImported.body</source>
+            <translation>Imported %1 notes, skipped %2.</translation>
         </message>
     </context>
 </TS>

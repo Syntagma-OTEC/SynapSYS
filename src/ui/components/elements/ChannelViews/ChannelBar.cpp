@@ -271,7 +271,7 @@ void ChannelBar::applyCompact() {
     span_->setToolTip(compact_ && span_->text() != spanText_ ? synapsys::ui::plainToolTip(spanText_) : QString());
     tabs_->setVisible(!tabNames_.isEmpty() && !compact_);
     today_->setVisible(!compact_);
-    more_->setVisible(compact_ && (!tabNames_.isEmpty() || navigator_->isVisible()));
+    refreshMore();
 
     // Compact, a navigated channel keeps its glyph only: the room for its name goes.
     placeNavigator();
@@ -279,7 +279,20 @@ void ChannelBar::applyCompact() {
     update();
 }
 
+void ChannelBar::refreshMore() {
+    // A notebook's: always, its menu behind it. A channel's: only when its views are folded into it.
+    const bool notebook = shows_ == Shows::Notebook;
+    more_->setVisible(notebook || (compact_ && (!tabNames_.isEmpty() || navigator_->isVisible())));
+    more_->setToolTip(QCoreApplication::translate("ChannelBar", notebook ? "tooltip.notebookActions" : "tooltip.moreViews"));
+    more_->setAccessibleName(more_->toolTip());
+}
+
 void ChannelBar::showMoreMenu() {
+    if (shows_ == Shows::Notebook) {
+        emit notebookMenuRequested(more_->mapToGlobal(QPoint(0, more_->height())));
+        return;
+    }
+
     // Made each time, and gone once closed: nothing in it outlives what it was made for.
     auto* menu = new QMenu(this);
     menu->setAttribute(Qt::WA_DeleteOnClose);
@@ -328,7 +341,7 @@ int ChannelBar::widthFor(bool compact) const {
 
     if (chips_->isVisible()) add(chips_, kGroupGap);
     if (!tabNames_.isEmpty() && !compact) add(tabs_, kGroupGap);
-    if ((!tabNames_.isEmpty() || navigator_->isVisible()) && compact) add(more_, 0);
+    if (((!tabNames_.isEmpty() || navigator_->isVisible()) && compact) || shows_ == Shows::Notebook) add(more_, 0);
     if (secondary_->isVisible()) add(secondary_, kGroupGap);
     if (action_->isVisible()) add(action_, 0);
     if (call_->isVisible()) add(call_, 0);
@@ -353,6 +366,7 @@ int ChannelBar::nameRight() const {
 
 void ChannelBar::setChannel(synapsys::model::ChannelType type, const QString& name) {
     shows_ = Shows::Channel;
+    refreshMore();
     type_ = type;
     name_ = name;
 
@@ -381,6 +395,7 @@ void ChannelBar::setModeration(const QString& slow, const QString& lock, bool lo
 
 void ChannelBar::setConversation(const QString& peerName) {
     shows_ = Shows::Conversation;
+    refreshMore();
     name_ = peerName;
 
     trail_.clear();
@@ -398,12 +413,14 @@ void ChannelBar::setConversation(const QString& peerName) {
 void ChannelBar::setNotebook(const QString& name, const QString& note) {
     setConversation(name);
     shows_ = Shows::Notebook;
+    refreshMore();
     note_ = note;
     update();
 }
 
 void ChannelBar::clear() {
     shows_ = Shows::Nothing;
+    refreshMore();
 
     name_.clear();
     trail_.clear();

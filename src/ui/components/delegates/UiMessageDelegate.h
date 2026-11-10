@@ -195,6 +195,9 @@ public:
 
     /** @brief The list shows a personal notebook: notes are edited, pinned and deleted, never replied or reacted to. */
     void setNotesContext(bool notes) { isNotesContext_ = notes; if (notes) isDmContext_ = false; }
+
+    /** @brief Whether a note's hover bar offers Forward: only while connected to a server to forward to. */
+    void setNotesForwardable(bool can) { canForwardNotes_ = can; }
     bool isNotesContext() const { return isNotesContext_; }
 
     /** @brief What the chip under a message that started a thread says of it. */
@@ -428,6 +431,12 @@ public:
      * @param index The message to pin, or to unpin if PinnedRole says it is pinned.
      */
     void pinRequested(const QModelIndex& index);
+
+    /** @brief A note's Forward was clicked in its hover bar. */
+    void forwardRequested(const QModelIndex& index);
+
+    /** @brief A note's More was clicked in its hover bar: its menu, opened at @p at on screen. */
+    void moreRequested(const QModelIndex& index, const QPoint& at);
 
     /**
      * @brief A reply's preview of its parent was clicked.
@@ -1083,6 +1092,10 @@ private:
     /** @brief Where a forward's "Go to the message" is on screen; null when it has none or leads nowhere. */
     QRect forwardLinkOnScreen(const QRect& itemRect, const QModelIndex& index) const;
 
+    /** @brief Paints a saved note's box's head: where it was saved from, its Jump, and who wrote it. */
+    void paintSavedHead(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index, const QRect& box,
+                        const QVariantMap& source, const ForwardSource& from) const;
+
     /** @brief Paints a forward's box, the line saying where it came from, and its link. */
     void paintForwardBox(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index,
                          const CachedLayout* layout) const;
@@ -1382,6 +1395,13 @@ private:
      */
     int slotFor(const QModelIndex& index, int action) const;
 
+    /** @return The hover bar's actions for a row, right to left. */
+    QVector<int> barActions(const QModelIndex& index) const;
+
+    /** @brief Where a note's Forward and More are in its hover bar; null when not offered. */
+    QRect forwardButtonRect(const QRect& r, const QModelIndex& index) const;
+    QRect moreButtonRect(const QRect& r, const QModelIndex& index) const;
+
     /** @brief The message to highlight after a jump, empty for none. */
     QString flashedMessageId_;
 
@@ -1421,6 +1441,7 @@ private:
     /** @brief True when the view is showing a direct message conversation. */
     bool isDmContext_ = false;
     bool isNotesContext_ = false;
+    bool canForwardNotes_ = false;   ///< See setNotesForwardable().
 
     /** @brief True while messages are being chosen. */
     bool bulkModeActive_ = false;

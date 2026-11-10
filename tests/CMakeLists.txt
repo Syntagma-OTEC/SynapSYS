@@ -302,6 +302,7 @@ synapsys_add_test(tst_dmhistorystore   ${CMAKE_SOURCE_DIR}/src/network/DmHistory
         ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
 synapsys_add_test(tst_personalnotes    ${CMAKE_SOURCE_DIR}/src/network/PersonalNotes.cpp
         ${CMAKE_SOURCE_DIR}/src/network/PersonalNotes.h
+        ${CMAKE_SOURCE_DIR}/src/utils/NotebookMarkdown.cpp
         ${CMAKE_SOURCE_DIR}/src/network/DmHistoryStore.cpp
         ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp
         ${CMAKE_SOURCE_DIR}/src/network/DmSessionStore.cpp

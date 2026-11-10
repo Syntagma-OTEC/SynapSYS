@@ -141,6 +141,9 @@ signals:
     void navigateNext();
     void navigateToday();
 
+    /** @brief A notebook's "more" was clicked: its menu, opened at @p at on screen. */
+    void notebookMenuRequested(const QPoint& at);
+
 protected:
     void paintEvent(QPaintEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
@@ -200,6 +203,9 @@ private:
 
     /** @brief Opens the "more" menu: the views, with the one shown ticked, and "Today". */
     void showMoreMenu();
+
+    /** @brief Shows or hides the "more" button, and says what it holds, for what the bar shows. */
+    void refreshMore();
 
     /** @return The width the bar needs: with everything on it, or compact. */
     int widthFor(bool compact) const;

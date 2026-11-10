@@ -10,12 +10,10 @@
 #include "src/theme/WallpaperSurface.h"
 #include "src/ui/ChosenRow.h"
 #include "src/ui/Icons.h"
-#include "src/ui/Menu.h"
 
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QLabel>
-#include <QMenu>
 #include <QPainter>
 #include <QStandardItemModel>
 #include <QStyledItemDelegate>
@@ -146,19 +144,14 @@ PersonalList::PersonalList(QWidget* parent) : QFrame(parent) {
     footRow->addWidget(note_, 1);
     v->addWidget(foot);
 
-    connect(add_, &QToolButton::clicked, this, &PersonalList::createRequested);
+    connect(add_, &QToolButton::clicked, this, [this] { emit addMenuRequested(add_->mapToGlobal(QPoint(0, add_->height()))); });
     connect(view_, &QTreeView::clicked, this, [this](const QModelIndex& index) {
         emit notebookActivated(index.data(IdRole).toString());
     });
     connect(view_, &QTreeView::customContextMenuRequested, this, [this](const QPoint& pos) {
         const QModelIndex index = view_->indexAt(pos);
         if (!index.isValid()) return;
-        const QString id = index.data(IdRole).toString();
-        QMenu menu(this);
-        menu.addAction(synapsys::ui::themedIcon(u"edit"), tr("action.renameNotebook"), this, [this, id] { emit renameRequested(id); });
-        menu.addSeparator();
-        synapsys::ui::Menu::markDanger(menu.addAction(tr("action.deleteNotebook"), this, [this, id] { emit deleteRequested(id); }), u"del");
-        menu.exec(view_->viewport()->mapToGlobal(pos));
+        emit notebookMenuRequested(index.data(IdRole).toString(), view_->viewport()->mapToGlobal(pos));
     });
     connect(model_, &QStandardItemModel::rowsInserted, this, &PersonalList::refreshEmpty);
     connect(model_, &QStandardItemModel::rowsRemoved, this, &PersonalList::refreshEmpty);

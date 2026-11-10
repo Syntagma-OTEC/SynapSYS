@@ -441,6 +441,12 @@ namespace synapsys::controller {
         /** @brief "Save message" or "Remove from saved" was picked on a message. */
         void saveMessageRequested(const QModelIndex& index);
 
+        /** @brief A message is to be copied into a personal notebook; an empty @p notebookId is a new one, named first. */
+        void saveToNotesRequested(const QModelIndex& index, const QString& notebookId);
+
+        /** @brief A note is to be moved to another notebook. */
+        void moveNoteRequested(const QString& noteId, const QString& notebookId);
+
         /** @brief "Forward" was picked on a message. */
         void forwardMessageRequested(const QModelIndex& index);
 
@@ -590,7 +596,13 @@ namespace synapsys::controller {
          * @param view The list.
          * @param pos Where the menu was asked for, in view coordinates.
          */
-        void onMessageContextMenu(UiMessageView* view, const QPoint& pos);
+        /**
+         * @brief A message's menu.
+         * @param pos Where in the list's viewport it was asked for.
+         * @param row The message, when known already; else the one at @p pos.
+         * @param shownAt Where on screen it opens; null for at @p pos.
+         */
+        void onMessageContextMenu(UiMessageView* view, const QPoint& pos, const QModelIndex& row = {}, const QPoint& shownAt = {});
 
         /**
          * @brief Opens the channel tree's context menu, for those who may manage channels.

@@ -20,6 +20,7 @@
 
 #include <QByteArray>
 #include <QObject>
+#include <QJsonObject>
 #include <QString>
 #include <QVector>
 #include <QtGlobal>
@@ -82,6 +83,13 @@ namespace synapsys::network {
 
             /** @brief Who reacted to it with what, in the order each was first chosen. */
             QVector<synapsys::model::Reaction> reactions {};
+
+            /**
+             * @brief Where a personal note was saved from: server, place, author, time (PersonalNotes::cleanSource).
+             *
+             * Empty for anything else.
+             */
+            QJsonObject source {};
         };
 
         /**

@@ -75,6 +75,7 @@
 #include "src/ui/pages/server/reflexes/ReflexesSection.h"
 #include "src/ui/pages/server/TemplateSection.h"
 #include "src/ui/CurrentPageStack.h"
+#include "src/network/PersonalNotes.h"
 
 using synapsys::controller::UiController;
 using synapsys::controller::TemplateImportController;
@@ -280,6 +281,11 @@ void UiController::bindMessageList(UiMessageView* view, UiMessageModel* model, D
 
     // A file's card: saved where the user says, shown in its folder once it
     // is there, never opened; a video plays in its card.
+    // A note's hover bar: Forward, and More for its menu, under the button.
+    connect(msgDelegate, &UiMessageDelegate::forwardRequested, this, [this](const QModelIndex& index) { emit forwardMessageRequested(index); });
+    connect(msgDelegate, &UiMessageDelegate::moreRequested, this, [this, view](const QModelIndex& index, const QPoint& at) {
+        onMessageContextMenu(view, view->visualRect(index).center(), index, at);
+    });
     connect(msgDelegate, &UiMessageDelegate::pinRequested, this, [this](const QModelIndex& index) {
         emit pinMessageRequested(index.data(UiMessageModel::MessageIdRole).toString(),
                                  !index.data(UiMessageModel::PinnedRole).toBool());
@@ -1065,12 +1071,14 @@ void UiController::setMessageMenuExtension(UiMessageView* view, std::function<vo
         if (list.view == view) list.extendMenu = std::move(extend);
 }
 
-void UiController::onMessageContextMenu(UiMessageView* view, const QPoint& pos) {
+void UiController::onMessageContextMenu(UiMessageView* view, const QPoint& pos, const QModelIndex& row, const QPoint& shownAt) {
     const MessageList* list = listFor(view);
     if (!list) return;
 
     using synapsys::ui::menuIcon;
-    QModelIndex index = view->indexAt(pos);
+    QModelIndex index = row.isValid() ? row : view->indexAt(pos);
+    // Where it opens: under the pointer, or under the button that asked for it.
+    const QPoint at = shownAt.isNull() ? view->viewport()->mapToGlobal(pos) : shownAt;
 
     // A blocked message out of sight, or folded under its placeholder, has no menu until it is shown.
     using Blocked = UiMessageModel::Blocked;
@@ -1092,8 +1100,9 @@ void UiController::onMessageContextMenu(UiMessageView* view, const QPoint& pos) 
         const QPersistentModelIndex held(index);
         const QString heldId = index.data(UiMessageModel::MessageIdRole).toString();
 
-        // A note in a personal notebook: changed, pinned, copied or deleted, and nothing else.
+        // A note in a personal notebook: changed, pinned, copied, passed on, moved or deleted, and nothing else.
         if (list->main && session_ && !session_->currentNotebookId().isEmpty()) {
+            if (index.data(UiMessageModel::DividerRole).toBool()) return;
             const bool pinned = index.data(UiMessageModel::PinnedRole).toBool();
             const QString body = index.data(UiMessageModel::BodyRole).toString();
             menu.addAction(menuIcon(u"edit"), QCoreApplication::translate("UiController", "contextAction.editNote.text"),
@@ -1104,10 +1113,25 @@ void UiController::onMessageContextMenu(UiMessageView* view, const QPoint& pos) 
             if (!body.isEmpty())
                 menu.addAction(menuIcon(u"copy"), QCoreApplication::translate("UiController", "contextAction.copyText.text"),
                                [body]{ QApplication::clipboard()->setText(body); });
+            if (mayForward_ && mayForward_(index))
+                menu.addAction(menuIcon(u"fwd"), QCoreApplication::translate("UiController", "contextAction.forwardNote.text"),
+                               [=]{ emit forwardMessageRequested(QModelIndex(held)); });
+
+            // Into any other notebook.
+            const QString here = session_->currentNotebookId();
+            QVector<QPair<QString, QString>> others;
+            for (const auto& n : synapsys::network::PersonalNotes::instance().notebooks())
+                if (n.id != here) others.append({ n.name, n.id });
+            if (!others.isEmpty()) {
+                QMenu* into = menu.addMenu(menuIcon(u"move"), QCoreApplication::translate("UiController", "contextAction.moveNote.text"));
+                for (const auto& [name, id] : std::as_const(others))
+                    into->addAction(menuIcon(u"notebook"), synapsys::ui::Menu::fitted(*into, name), [=] { emit moveNoteRequested(heldId, id); });
+            }
+
             menu.addSeparator();
             synapsys::ui::Menu::markDanger(menu.addAction(QCoreApplication::translate("UiController", "contextAction.deleteNote.text"),
                                                           [=]{ emit deleteMessageRequested(QModelIndex(held)); }), u"del");
-            menu.exec(view->viewport()->mapToGlobal(pos));
+            menu.exec(at);
             return;
         }
 
@@ -1127,7 +1151,7 @@ void UiController::onMessageContextMenu(UiMessageView* view, const QPoint& pos) 
         // An answer only this user sees is this device's alone: what can be done with it is its own part of the menu.
         if (index.data(UiMessageModel::PrivateRole).toBool()) {
             if (list->extendMenu) list->extendMenu(menu, index);
-            if (!menu.isEmpty()) menu.exec(view->viewport()->mapToGlobal(pos));
+            if (!menu.isEmpty()) menu.exec(at);
             return;
         }
 
@@ -1139,7 +1163,6 @@ void UiController::onMessageContextMenu(UiMessageView* view, const QPoint& pos) 
             );
 
         if (!deleted && !divider) {
-            const QPoint at = view->viewport()->mapToGlobal(pos);
             menu.addAction(menuIcon(u"react"),
                 QCoreApplication::translate("UiController", "contextAction.addReaction.text"),
                 [=]{ emit reactionPickerRequested(QModelIndex(held), QRect(at, QSize(1, 1))); }
@@ -1191,6 +1214,19 @@ void UiController::onMessageContextMenu(UiMessageView* view, const QPoint& pos) 
                                                                                          : "contextAction.saveMessage.text"),
                                        QCoreApplication::translate("UiController", "contextAction.saveMessage.hint")),
                 [=]{ emit saveMessageRequested(QModelIndex(held)); });
+        }
+
+        // A copy into a personal notebook: any of them, or one made for it.
+        const auto& notes = synapsys::network::PersonalNotes::instance();
+        if (!deleted && !divider && !notice && !event && notes.isOpen()) {
+            QMenu* into = menu.addMenu(menuIcon(u"notebook"), QCoreApplication::translate("UiController", "contextAction.saveToNotes.text"));
+            for (const auto& n : notes.notebooks()) {
+                const QString id = n.id;
+                into->addAction(menuIcon(u"notebook"), synapsys::ui::Menu::fitted(*into, n.name), [=] { emit saveToNotesRequested(QModelIndex(held), id); });
+            }
+            if (!notes.notebooks().isEmpty()) into->addSeparator();
+            into->addAction(menuIcon(u"plus"), QCoreApplication::translate("UiController", "contextAction.newNotebook.text"),
+                            [=] { emit saveToNotesRequested(QModelIndex(held), QString()); });
         }
 
         // Both people in a conversation may pin; in a channel, those it allows. A
@@ -1337,7 +1373,7 @@ void UiController::onMessageContextMenu(UiMessageView* view, const QPoint& pos) 
     }
 
     if (!menu.isEmpty())
-        menu.exec(view->viewport()->mapToGlobal(pos));
+        menu.exec(at);
 }
 
 void UiController::saveFileAttachment(const QModelIndex& index, int fileIndex) {

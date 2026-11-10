@@ -514,6 +514,10 @@ QVector<QPair<QString, quint64>> UiMessageModel::channelList() const {
 
 QVariantMap UiMessageModel::forwardOf(const Message& msg, const QString& text, bool dm) {
     namespace fwd = synapsys::model::forward;
+
+    // A personal note saved from a message: where from, as the note keeps it.
+    if (msg.forward().value("saved").toBool()) return msg.forward().toVariantMap();
+
     const auto written = fwd::header(text);
     if (!written) return {};
 
