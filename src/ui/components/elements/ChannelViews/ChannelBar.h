@@ -45,6 +45,9 @@ public:
     /** @brief Shows a conversation with @p peerName. */
     void setConversation(const QString& peerName);
 
+    /** @brief Shows a personal notebook: its name, and @p note (how many notes) after a line. */
+    void setNotebook(const QString& name, const QString& note);
+
     /** @brief Shows nothing: no channel is open. */
     void clear();
 
@@ -150,7 +153,7 @@ protected:
     bool event(QEvent* event) override;
 
 private:
-    enum class Shows { Nothing, Channel, Conversation };
+    enum class Shows { Nothing, Channel, Conversation, Notebook };
 
     Shows shows_ = Shows::Nothing;
     synapsys::model::ChannelType type_ = synapsys::model::ChannelType::Text;

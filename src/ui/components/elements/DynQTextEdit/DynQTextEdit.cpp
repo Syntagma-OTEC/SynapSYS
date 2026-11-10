@@ -681,6 +681,13 @@ QWidget* DynQTextEdit::attachButton() const {
     return attachButton_;
 }
 
+void DynQTextEdit::setGifEnabled(bool enabled) {
+    if (gifButton_->isHidden() == !enabled) return;
+
+    gifButton_->setVisible(enabled);
+    layoutOverlays();
+}
+
 void DynQTextEdit::setAttachmentsEnabled(bool enabled) {
     if (attachButton_->isHidden() == !enabled) return;
 

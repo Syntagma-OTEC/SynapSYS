@@ -159,7 +159,8 @@ bool UiMessageDelegate::canDelete(const QModelIndex& index) const {
 }
 
 bool UiMessageDelegate::canReply(const QModelIndex& index) const {
-    if (index.data(UiMessageModel::DeletedRole).toBool()) return false;
+    // A note is nobody's to answer.
+    if (isNotesContext_ || index.data(UiMessageModel::DeletedRole).toBool()) return false;
     // A post is answered in its comments.
     if (isPost(index)) return false;
     return !index.data(UiMessageModel::DividerRole).toBool();
@@ -176,6 +177,7 @@ bool UiMessageDelegate::canThread(const QModelIndex& index) const {
 }
 
 bool UiMessageDelegate::canPin(const QModelIndex& index) const {
+    if (isNotesContext_) return !index.data(UiMessageModel::DividerRole).toBool();
     if (!canReply(index)) return false;
     // Both people in a conversation may pin; in a channel, those it allows.
     return isDmContext_ || canPinMessages_;

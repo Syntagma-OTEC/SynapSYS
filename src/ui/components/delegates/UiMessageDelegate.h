@@ -191,7 +191,11 @@ public:
      * @brief Tells the delegate whether it is drawing a DM or a channel.
      * @param isDm true when the view is showing a direct message conversation.
      */
-    void setDmContext(bool isDm) { isDmContext_ = isDm; }
+    void setDmContext(bool isDm) { isDmContext_ = isDm; isNotesContext_ = false; }
+
+    /** @brief The list shows a personal notebook: notes are edited, pinned and deleted, never replied or reacted to. */
+    void setNotesContext(bool notes) { isNotesContext_ = notes; if (notes) isDmContext_ = false; }
+    bool isNotesContext() const { return isNotesContext_; }
 
     /** @brief What the chip under a message that started a thread says of it. */
     struct ThreadInfo {
@@ -1416,6 +1420,7 @@ private:
 
     /** @brief True when the view is showing a direct message conversation. */
     bool isDmContext_ = false;
+    bool isNotesContext_ = false;
 
     /** @brief True while messages are being chosen. */
     bool bulkModeActive_ = false;

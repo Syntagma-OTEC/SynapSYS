@@ -1092,6 +1092,25 @@ void UiController::onMessageContextMenu(UiMessageView* view, const QPoint& pos) 
         const QPersistentModelIndex held(index);
         const QString heldId = index.data(UiMessageModel::MessageIdRole).toString();
 
+        // A note in a personal notebook: changed, pinned, copied or deleted, and nothing else.
+        if (list->main && session_ && !session_->currentNotebookId().isEmpty()) {
+            const bool pinned = index.data(UiMessageModel::PinnedRole).toBool();
+            const QString body = index.data(UiMessageModel::BodyRole).toString();
+            menu.addAction(menuIcon(u"edit"), QCoreApplication::translate("UiController", "contextAction.editNote.text"),
+                           [=]{ emit editMessageRequested(QModelIndex(held)); });
+            menu.addAction(menuIcon(u"pin"), QCoreApplication::translate("UiController", pinned ? "contextAction.unpinNote.text"
+                                                                                                : "contextAction.pinNote.text"),
+                           [=]{ emit pinMessageRequested(heldId, !pinned); });
+            if (!body.isEmpty())
+                menu.addAction(menuIcon(u"copy"), QCoreApplication::translate("UiController", "contextAction.copyText.text"),
+                               [body]{ QApplication::clipboard()->setText(body); });
+            menu.addSeparator();
+            synapsys::ui::Menu::markDanger(menu.addAction(QCoreApplication::translate("UiController", "contextAction.deleteNote.text"),
+                                                          [=]{ emit deleteMessageRequested(QModelIndex(held)); }), u"del");
+            menu.exec(view->viewport()->mapToGlobal(pos));
+            return;
+        }
+
         bool isOwn    = index.data(UiMessageModel::UsernameRole).toString() == currentUsername_;
         // Other people's messages go only where the server lets this account manage them;
         // a post, where it may manage its kind of content.

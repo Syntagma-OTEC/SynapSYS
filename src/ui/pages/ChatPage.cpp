@@ -20,6 +20,7 @@
 #include "src/ui/components/elements/Voice/VoiceRoomsPanel.h"
 #include "src/ui/components/elements/Sidebar/ServerHeader.h"
 #include "src/ui/components/elements/Sidebar/SidebarSwitch.h"
+#include "src/ui/components/elements/Sidebar/PersonalList.h"
 #include "src/ui/components/elements/Threads/ThreadListPanel.h"
 #include "src/ui/components/elements/Threads/ThreadPanel.h"
 #include "src/ui/components/elements/Docs/DocsView.h"
@@ -487,6 +488,8 @@ void ChatPage::buildSidebar() {
     sidebarPages_->setObjectName("sidebarPages");
     sidebarPages_->addWidget(channelsPage_);
     sidebarPages_->addWidget(ui_->dmConversationsView);
+    personalList_ = new PersonalList(this);
+    sidebarPages_->addWidget(personalList_);
 
     selfPanel_ = new SelfPanel(this);
     voiceConnected_ = new VoiceConnectedPanel(this);
@@ -496,7 +499,7 @@ void ChatPage::buildSidebar() {
 
     // As wide as the column, which has the width; none of them asks for one of its own.
     for (QWidget* w : std::initializer_list<QWidget*>{ serverHeader_, sidebarSwitch_, sidebarPages_, sideDock_, voiceConnected_, selfPanel_, channelsPage_,
-                                                       favouritesTree_, ui_->channelTree, ui_->dmConversationsView }) {
+                                                       favouritesTree_, ui_->channelTree, ui_->dmConversationsView, personalList_ }) {
         w->setMaximumWidth(QWIDGETSIZE_MAX);
         w->setSizePolicy(QSizePolicy::Ignored, w->sizePolicy().verticalPolicy());
     }
@@ -512,8 +515,8 @@ void ChatPage::buildSidebar() {
     column->addWidget(selfPanel_);
 
     connect(sidebarSwitch_, &SidebarSwitch::pageChanged, this, [this](SidebarSwitch::Page page) {
-        sidebarPages_->setCurrentWidget(page == SidebarSwitch::Page::Messages
-            ? static_cast<QWidget*>(ui_->dmConversationsView) : channelsPage_);
+        sidebarPages_->setCurrentWidget(page == SidebarSwitch::Page::Messages ? static_cast<QWidget*>(ui_->dmConversationsView)
+                                        : page == SidebarSwitch::Page::Personal ? static_cast<QWidget*>(personalList_) : channelsPage_);
     });
 
     connect(ui_->dmConversationsView, &DmConversationsView::unreadTotalChanged, sidebarSwitch_, &SidebarSwitch::setUnreadCount);

@@ -44,6 +44,7 @@ class StreamSide;
 class ServerHeader;
 class ChannelTreeView;
 class SidebarSwitch;
+class PersonalList;
 class ThreadPanel;
 class DocsView;
 class ListView;
@@ -92,6 +93,9 @@ public:
 
     /** @return The tabs choosing channels or conversations. */
     SidebarSwitch* sidebarSwitch() const { return sidebarSwitch_; }
+
+    /** @return The Personal tab's list of notebooks. */
+    PersonalList* personalList() const { return personalList_; }
 
     /** @return The logged-in account, at the foot of the left column. */
     SelfPanel* selfPanel() const { return selfPanel_; }
@@ -337,6 +341,7 @@ private:
     ServerHeader*   serverHeader_  = nullptr;
     SidebarSwitch*  sidebarSwitch_ = nullptr;
     QStackedWidget* sidebarPages_  = nullptr;
+    PersonalList*   personalList_  = nullptr;   ///< The Personal tab's page of sidebarPages_.
 
     /** @brief The favourites above the channel list, one page of sidebarPages_ with it. */
     QFrame* channelsPage_ = nullptr;

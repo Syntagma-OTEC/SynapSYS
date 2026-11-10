@@ -82,6 +82,7 @@ private:
     void save();
     void discard();
     void refresh();
+    void refreshPicture();
     void setStatus(const QString& text);
 
     /** @return The picture shown now, as base64: the edited one, or the server's. */

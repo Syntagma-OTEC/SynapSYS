@@ -77,12 +77,20 @@ void ClientSession::setChannelPermissions(const QHash<quint64, quint64>& permiss
 }
 
 void ClientSession::setCurrentChannelId(quint64 channelId) {
+    if (channelId != 0) setCurrentNotebookId(QString());
     if (currentChannelId_ == channelId) return;
     currentChannelId_ = channelId;
     emit currentChannelChanged(currentChannelId_);
 }
 
+void ClientSession::setCurrentNotebookId(const QString& notebookId) {
+    if (currentNotebookId_ == notebookId) return;
+    currentNotebookId_ = notebookId;
+    emit currentNotebookChanged(currentNotebookId_);
+}
+
 void ClientSession::setCurrentDmPeerId(const QString& peerUserId) {
+    if (!peerUserId.isEmpty()) setCurrentNotebookId(QString());
     if (currentDmPeerId_ == peerUserId) return;
     currentDmPeerId_ = peerUserId;
     emit currentDmPeerChanged(currentDmPeerId_);
@@ -170,6 +178,7 @@ void ClientSession::clear() {
     limits_.clear();
     currentChannelId_ = 0;
     currentDmPeerId_.clear();
+    currentNotebookId_.clear();
 
     dmAccountId_.clear();
     scrub(dmMasterKey_);

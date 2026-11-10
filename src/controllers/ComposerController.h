@@ -36,6 +36,7 @@ namespace synapsys::controller {
 
 class UiController;
 class ChannelController;
+class NotesController;
 class DmMessageController;
 class ComposerAttachments;
 
@@ -104,6 +105,9 @@ public:
      * @param start Starts one; asked only while a channel that holds threads is open.
      */
     void setThreadStarter(std::function<void()> start) { threadStarter_ = std::move(start); }
+
+    /** @brief Where the main composer writes while a personal notebook is open: there, never to the server. */
+    void setNotes(NotesController* notes) { notes_ = notes; }
 
     /**
      * @brief Adds polls and forms to the attach button's menu.
@@ -207,6 +211,10 @@ private:
 
     /** @brief Where channel messages are routed. */
     ChannelController*      channelController_;
+    NotesController*        notes_ = nullptr;
+
+    /** @return Whether this composer writes into a personal notebook now. */
+    bool inNotebook() const;
 
     /** @brief Where direct messages are routed. */
     DmMessageController*    dmMessageController_;

@@ -3342,6 +3342,22 @@ In deiner E-Mail-App öffnen?</translation>
             <source>contextAction.createChannel.text</source>
             <translation>Kanal erstellen</translation>
         </message>
+        <message>
+            <source>contextAction.editNote.text</source>
+            <translation>Notiz bearbeiten</translation>
+        </message>
+        <message>
+            <source>contextAction.pinNote.text</source>
+            <translation>Notiz anheften</translation>
+        </message>
+        <message>
+            <source>contextAction.unpinNote.text</source>
+            <translation>Notiz lösen</translation>
+        </message>
+        <message>
+            <source>contextAction.deleteNote.text</source>
+            <translation>Notiz löschen</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageDelegate</name>
@@ -5196,6 +5212,14 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>tooltip.sidebarMessages</source>
             <translation>Direktnachrichten</translation>
+        </message>
+        <message>
+            <source>button.sidebarPersonal</source>
+            <translation>Persönlich</translation>
+        </message>
+        <message>
+            <source>tooltip.sidebarPersonal</source>
+            <translation>Persönlich: Notizbücher auf diesem Gerät</translation>
         </message>
     </context>
     <context>
@@ -17645,6 +17669,42 @@ Erreicht unter %2</translation>
             <source>label.lockAfter60</source>
             <translation>60 Minuten ohne Eingabe</translation>
         </message>
+        <message>
+            <source>label.groupPersonalNotes</source>
+            <translation>Persönliche Notizen</translation>
+        </message>
+        <message>
+            <source>label.groupPersonalNotesHint</source>
+            <translation>nur auf diesem Gerät</translation>
+        </message>
+        <message>
+            <source>label.personalNotesOnDevice</source>
+            <translation>Notizbücher auf diesem Gerät</translation>
+        </message>
+        <message>
+            <source>label.personalNotesKept</source>
+            <translation>%1 Notizbücher, %2 Notizen. Nie an einen Server gesendet.</translation>
+        </message>
+        <message>
+            <source>label.personalNotesLocked</source>
+            <translation>Gesperrt: unter einem Konto angelegt, das sich hier seitdem nicht angemeldet hat.</translation>
+        </message>
+        <message>
+            <source>label.personalNotesNone</source>
+            <translation>Noch keine.</translation>
+        </message>
+        <message>
+            <source>button.deleteAllNotes</source>
+            <translation>Alle löschen</translation>
+        </message>
+        <message>
+            <source>messageBox.deleteAllNotes.title</source>
+            <translation>Alle Notizbücher löschen?</translation>
+        </message>
+        <message>
+            <source>messageBox.deleteAllNotes.body</source>
+            <translation>Alle Notizbücher und Notizen auf diesem Gerät werden endgültig gelöscht, für jedes Konto, das es nutzt. Das kann nicht rückgängig gemacht werden.</translation>
+        </message>
     </context>
     <context>
         <name>NotifyMenus</name>
@@ -21216,6 +21276,131 @@ Erreicht unter %2</translation>
         <message>
             <source>label.selectServerPictureTitle</source>
             <translation>Bild des Servers wählen</translation>
+        </message>
+    </context>
+    <context>
+        <name>PersonalList</name>
+        <message>
+            <source>label.notebooksHeading</source>
+            <translation>NOTIZBÜCHER</translation>
+        </message>
+        <message>
+            <source>button.newNotebook</source>
+            <translation>Neues Notizbuch</translation>
+        </message>
+        <message>
+            <source>label.personalOnDevice</source>
+            <translation>Nur auf diesem Gerät. Nie an einen Server gesendet.</translation>
+        </message>
+        <message>
+            <source>label.noNotebooks</source>
+            <translation>Noch keine Notizbücher. Leg eines mit + an.</translation>
+        </message>
+        <message>
+            <source>label.notesLockedElsewhere</source>
+            <translation>Die Notizen auf diesem Gerät wurden unter einem anderen Konto angelegt. Melde dich einmal damit an, um sie hier zu öffnen.</translation>
+        </message>
+        <message>
+            <source>action.renameNotebook</source>
+            <translation>Notizbuch umbenennen …</translation>
+        </message>
+        <message>
+            <source>action.deleteNotebook</source>
+            <translation>Notizbuch löschen …</translation>
+        </message>
+    </context>
+    <context>
+        <name>NotebookPanel</name>
+        <message>
+            <source>label.searchNotebook</source>
+            <translation>%1 durchsuchen</translation>
+        </message>
+        <message>
+            <source>label.notebookOnDevice</source>
+            <translation>Auf diesem Gerät versiegelt. Nie an einen Server gesendet und in keiner seiner Sicherungen.</translation>
+        </message>
+        <message>
+            <source>label.notesFound</source>
+            <translation>GEFUNDEN · %1</translation>
+        </message>
+        <message>
+            <source>label.notesPinned</source>
+            <translation>ANGEHEFTET · %1</translation>
+        </message>
+        <message>
+            <source>label.notesFoundNone</source>
+            <translation>Nichts gefunden.</translation>
+        </message>
+        <message>
+            <source>label.notesPinnedNone</source>
+            <translation>Hefte eine Notiz an, um sie hier zu behalten.</translation>
+        </message>
+    </context>
+    <context>
+        <name>NotesController</name>
+        <message>
+            <source>label.writeNote</source>
+            <translation>Schreib eine Notiz in %1</translation>
+        </message>
+        <message>
+            <source>label.oneNote</source>
+            <translation>1 Notiz</translation>
+        </message>
+        <message>
+            <source>label.manyNotes</source>
+            <translation>%1 Notizen</translation>
+        </message>
+        <message>
+            <source>messageBox.deleteNote.title</source>
+            <translation>Notiz löschen?</translation>
+        </message>
+        <message>
+            <source>messageBox.deleteNote.body</source>
+            <translation>Sie wird endgültig von diesem Gerät gelöscht.</translation>
+        </message>
+        <message>
+            <source>dialog.newNotebook.title</source>
+            <translation>Neues Notizbuch</translation>
+        </message>
+        <message>
+            <source>dialog.renameNotebook.title</source>
+            <translation>Notizbuch umbenennen</translation>
+        </message>
+        <message>
+            <source>label.notebookName</source>
+            <translation>Name</translation>
+        </message>
+        <message>
+            <source>messageBox.deleteNotebook.title</source>
+            <translation>Notizbuch löschen?</translation>
+        </message>
+        <message>
+            <source>messageBox.deleteNotebook.body</source>
+            <translation>%1 und seine %2 Notizen werden endgültig von diesem Gerät gelöscht.</translation>
+        </message>
+        <message>
+            <source>messageBox.notesRefused.title</source>
+            <translation>Nicht gespeichert</translation>
+        </message>
+        <message>
+            <source>messageBox.noteTooLong.body</source>
+            <translation>Eine Notiz darf höchstens 4.000 Zeichen lang sein.</translation>
+        </message>
+        <message>
+            <source>messageBox.notebookFull.body</source>
+            <translation>Dieses Notizbuch ist voll: höchstens 10.000 Notizen oder 30 Millionen Zeichen. Leg ein weiteres an.</translation>
+        </message>
+        <message>
+            <source>messageBox.tooManyNotebooks.body</source>
+            <translation>Es gibt schon 50 Notizbücher, mehr sind nicht möglich.</translation>
+        </message>
+        <message>
+            <source>messageBox.notebookNameInvalid.body</source>
+            <translation>Der Name eines Notizbuchs ist 1 bis 32 Zeichen lang.</translation>
+        </message>
+        <message>
+            <source>messageBox.notesLocked.body</source>
+            <translation>Die Notizen auf diesem Gerät sind gesperrt. Melde dich mit einem Konto an, das sie schon geöffnet hat.</translation>
         </message>
     </context>
 </TS>

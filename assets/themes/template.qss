@@ -1577,10 +1577,70 @@ QWidget#searchPanel,
 QWidget#inboxPanel,
 QWidget#pinsPanel,
 QWidget#threadListPanel,
-QWidget#threadPanelHeader {
+QWidget#threadPanelHeader,
+QFrame#personalList,
+QWidget#notebookPanel {
     background-color: @bg-panel@;
     border: 1px solid @border@;
     border-radius: 8px;
+}
+
+/* The Personal tab: its list lies on the panel, as the channel list does on its own. */
+QFrame#personalList QTreeView#personalNotebooks {
+    background-color: transparent;
+    border: none;
+    padding: 0;
+}
+
+QLabel#personalHeading {
+    background-color: transparent;
+    color: @text-muted@;
+    font-size: @type-label-size@;
+    font-weight: @type-label-weight@;
+}
+
+QLabel#personalEmpty,
+QLabel#personalNote,
+QWidget#personalFoot QLabel,
+QWidget#notebookAbout QLabel {
+    background-color: transparent;
+    color: @text-muted@;
+    font-size: @type-fine-size@;
+    font-weight: @type-fine-weight@;
+}
+
+QWidget#personalFoot {
+    background-color: transparent;
+    border-top: 1px solid @border@;
+}
+
+QWidget#notebookPanel QListWidget#notebookCards {
+    background-color: transparent;
+    border: none;
+    padding: 0;
+}
+
+QWidget#notebookPanel QListWidget#notebookCards::item {
+    padding: 0;
+    margin: 0;
+    background-color: transparent;
+}
+
+QWidget#notebookAbout {
+    background-color: transparent;
+    border: 1px solid @border@;
+    border-radius: 8px;
+}
+
+QToolButton#personalAdd {
+    border: none;
+    border-radius: 6px;
+    padding: 3px;
+    background-color: transparent;
+}
+
+QToolButton#personalAdd:hover {
+    background-color: @hover-surface@;
 }
 
 /* A streaming channel's panel: its pages and what is painted on them lie on it. */

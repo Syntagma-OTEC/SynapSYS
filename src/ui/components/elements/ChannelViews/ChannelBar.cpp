@@ -395,6 +395,13 @@ void ChannelBar::setConversation(const QString& peerName) {
     update();
 }
 
+void ChannelBar::setNotebook(const QString& name, const QString& note) {
+    setConversation(name);
+    shows_ = Shows::Notebook;
+    note_ = note;
+    update();
+}
+
 void ChannelBar::clear() {
     shows_ = Shows::Nothing;
 
@@ -590,6 +597,8 @@ void ChannelBar::paintEvent(QPaintEvent* event) {
     const QRect glyph(x, (height() - kGlyph) / 2, kGlyph, kGlyph);
     if (shows_ == Shows::Channel) {
         p.drawPixmap(glyph, ChannelItemDelegate::typeGlyph(type_, kGlyph, muted, devicePixelRatioF()));
+    } else if (shows_ == Shows::Notebook) {
+        p.drawPixmap(glyph, synapsys::ui::iconPixmap(u"notebook", kGlyph, muted, devicePixelRatioF()));
     } else {
         // A conversation is with someone: '@' and their name.
         QFont at = font();
@@ -611,7 +620,7 @@ void ChannelBar::paintEvent(QPaintEvent* event) {
     const int right = nameRight();
     const int width = std::max(0, right - x);
     const bool navigated = navigator_->isVisible();
-    const bool noted = !note_.isEmpty() && !navigated && path_.isEmpty() && shows_ == Shows::Channel;
+    const bool noted = !note_.isEmpty() && !navigated && path_.isEmpty() && (shows_ == Shows::Channel || shows_ == Shows::Notebook);
     const QString name = compact_ && navigated ? QString()
                        : fm.elidedText(name_, Qt::ElideRight, path_.isEmpty() && !navigated && !noted ? width : std::min(width, kNavigatedName));
     p.drawText(QRect(x, 0, width, height()), Qt::AlignLeft | Qt::AlignVCenter, name);

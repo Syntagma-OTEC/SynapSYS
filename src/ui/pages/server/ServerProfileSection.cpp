@@ -14,6 +14,7 @@
 #include "src/ui/pages/OverlayMessages.h"
 #include "src/ui/pages/SettingsCard.h"
 #include "src/utils/AnimatedPicture.h"
+#include "src/utils/AvatarCache.h"
 
 #include <QBuffer>
 #include <QFile>
@@ -184,6 +185,10 @@ ServerProfileSection::ServerProfileSection(QWidget* parent) : QWidget(parent) {
             motd_->setTextCursor(cursor);
         }
         refresh();
+    });
+    // The picture lands once it is decoded: drawn again then, not left at its initials.
+    connect(&AvatarCache::instance(), &AvatarCache::avatarReady, this, [this](const QString& key) {
+        if (key == kPreviewKey) refreshPicture();
     });
     connect(bar_, &synapsys::ui::SaveBar::saveRequested, this, &ServerProfileSection::save);
     connect(bar_, &synapsys::ui::SaveBar::discardRequested, this, &ServerProfileSection::discard);
@@ -396,13 +401,11 @@ bool ServerProfileSection::shownIsAnimated() const {
     }
 }
 
-void ServerProfileSection::refresh() {
-    fitMotd();
+void ServerProfileSection::refreshPicture() {
     const QString name = name_->text().trimmed();
-    const QString motd = oneLine(motd_->toPlainText());
     const QString shownName = name.isEmpty() ? savedName_ : name;
 
-    // The picture first frame, round, with a mark when it moves.
+    // The picture's first frame, round, with a mark when it moves. Decoded off the UI thread: its initials until then.
     QPixmap round = synapsys::ui::avatar::of(shownName, shownPicture(), kPreview, true, kPreviewKey);
     if (shownIsAnimated()) {
         QPainter p(&round);
@@ -422,6 +425,14 @@ void ServerProfileSection::refresh() {
     }
     preview_->setPixmap(round);
     remove_->setEnabled(!shownPicture().isEmpty());
+}
+
+void ServerProfileSection::refresh() {
+    fitMotd();
+    const QString name = name_->text().trimmed();
+    const QString motd = oneLine(motd_->toPlainText());
+    const QString shownName = name.isEmpty() ? savedName_ : name;
+    refreshPicture();
 
     // As members will see it.
     header_->setServer(shownName, shownPicture());

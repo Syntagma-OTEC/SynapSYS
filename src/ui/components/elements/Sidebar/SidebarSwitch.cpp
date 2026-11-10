@@ -1,6 +1,8 @@
 #include "SidebarSwitch.h"
 #include "src/ui/BoldSafe.h"
+#include "src/theme/ThemeColors.h"
 #include "src/theme/WallpaperSurface.h"
+#include "src/ui/Icons.h"
 #include "src/ui/components/views/UnreadBadge.h"
 
 #include <QButtonGroup>
@@ -61,23 +63,29 @@ SidebarSwitch::SidebarSwitch(QWidget* parent) : QWidget(parent) {
 
     channels_ = new TabButton(this);
     messages_ = new TabButton(this);
+    personal_ = new TabButton(this);
     channels_->setChecked(true);
-    row->addWidget(channels_, 1);
-    row->addWidget(messages_, 1);
+    for (QPushButton* tab : { channels_, messages_, personal_ }) {
+        tab->setIconSize(QSize(18, 18));
+        row->addWidget(tab, 1);
+    }
 
     auto* group = new QButtonGroup(this);
     group->setExclusive(true);
     group->addButton(channels_);
     group->addButton(messages_);
+    group->addButton(personal_);
     connect(group, &QButtonGroup::buttonClicked, this, [this](QAbstractButton* button) {
-        setPage(button == messages_ ? Page::Messages : Page::Channels);
+        setPage(button == messages_ ? Page::Messages : button == personal_ ? Page::Personal : Page::Channels);
     });
+    connect(&synapsys::theme::ThemeColors::instance(), &synapsys::theme::ThemeColors::changed, this, &SidebarSwitch::refreshIcons);
 
     retranslate();
+    refreshIcons();
 }
 
 void SidebarSwitch::setPage(Page page) {
-    (page == Page::Messages ? messages_ : channels_)->setChecked(true);
+    (page == Page::Messages ? messages_ : page == Page::Personal ? personal_ : channels_)->setChecked(true);
     if (page_ == page) return;
     page_ = page;
     emit pageChanged(page_);
@@ -88,7 +96,27 @@ void SidebarSwitch::setUnreadCount(int count) {
 }
 
 void SidebarSwitch::retranslate() {
-    channels_->setText(tr("button.sidebarChannels"));
-    messages_->setText(tr("button.sidebarMessages"));
+    // Icons only: the names are what the pointer and a screen reader are told.
+    channels_->setToolTip(tr("button.sidebarChannels"));
+    channels_->setAccessibleName(tr("button.sidebarChannels"));
     messages_->setToolTip(tr("tooltip.sidebarMessages"));
+    messages_->setAccessibleName(tr("button.sidebarMessages"));
+    personal_->setToolTip(tr("tooltip.sidebarPersonal"));
+    personal_->setAccessibleName(tr("button.sidebarPersonal"));
+}
+
+void SidebarSwitch::refreshIcons() {
+    using synapsys::theme::ThemeColors;
+    const QColor muted = ThemeColors::instance().color("text-muted");
+    const QColor bright = ThemeColors::instance().color("text-bright");
+    const qreal ratio = devicePixelRatioF();
+    const auto icon = [&](QStringView name) {
+        QIcon both;
+        both.addPixmap(synapsys::ui::iconPixmap(name, 18, muted, ratio), QIcon::Normal, QIcon::Off);
+        both.addPixmap(synapsys::ui::iconPixmap(name, 18, bright, ratio), QIcon::Normal, QIcon::On);
+        return both;
+    };
+    channels_->setIcon(icon(u"channel-types/text"));
+    messages_->setIcon(icon(u"dm"));
+    personal_->setIcon(icon(u"notebook"));
 }

@@ -3342,6 +3342,22 @@ Open it in your mail app?</translation>
             <source>contextAction.createChannel.text</source>
             <translation>Create channel</translation>
         </message>
+        <message>
+            <source>contextAction.editNote.text</source>
+            <translation>Edit note</translation>
+        </message>
+        <message>
+            <source>contextAction.pinNote.text</source>
+            <translation>Pin note</translation>
+        </message>
+        <message>
+            <source>contextAction.unpinNote.text</source>
+            <translation>Unpin note</translation>
+        </message>
+        <message>
+            <source>contextAction.deleteNote.text</source>
+            <translation>Delete note</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageDelegate</name>
@@ -5196,6 +5212,14 @@ Open it in your mail app?</translation>
         <message>
             <source>tooltip.sidebarMessages</source>
             <translation>Direct messages</translation>
+        </message>
+        <message>
+            <source>button.sidebarPersonal</source>
+            <translation>Personal</translation>
+        </message>
+        <message>
+            <source>tooltip.sidebarPersonal</source>
+            <translation>Personal: notebooks kept on this device</translation>
         </message>
     </context>
     <context>
@@ -17645,6 +17669,42 @@ Reached at %2</translation>
             <source>label.lockAfter60</source>
             <translation>60 minutes idle</translation>
         </message>
+        <message>
+            <source>label.groupPersonalNotes</source>
+            <translation>Personal notes</translation>
+        </message>
+        <message>
+            <source>label.groupPersonalNotesHint</source>
+            <translation>kept on this device only</translation>
+        </message>
+        <message>
+            <source>label.personalNotesOnDevice</source>
+            <translation>Notebooks on this device</translation>
+        </message>
+        <message>
+            <source>label.personalNotesKept</source>
+            <translation>%1 notebooks, %2 notes. Never sent to a server.</translation>
+        </message>
+        <message>
+            <source>label.personalNotesLocked</source>
+            <translation>Locked: made under an account that has not signed in here since.</translation>
+        </message>
+        <message>
+            <source>label.personalNotesNone</source>
+            <translation>None yet.</translation>
+        </message>
+        <message>
+            <source>button.deleteAllNotes</source>
+            <translation>Delete all</translation>
+        </message>
+        <message>
+            <source>messageBox.deleteAllNotes.title</source>
+            <translation>Delete every notebook?</translation>
+        </message>
+        <message>
+            <source>messageBox.deleteAllNotes.body</source>
+            <translation>Every notebook and note on this device is deleted for good, for every account that uses it. This cannot be undone.</translation>
+        </message>
     </context>
     <context>
         <name>NotifyMenus</name>
@@ -21216,6 +21276,131 @@ Reached at %2</translation>
         <message>
             <source>label.selectServerPictureTitle</source>
             <translation>Choose the server’s picture</translation>
+        </message>
+    </context>
+    <context>
+        <name>PersonalList</name>
+        <message>
+            <source>label.notebooksHeading</source>
+            <translation>NOTEBOOKS</translation>
+        </message>
+        <message>
+            <source>button.newNotebook</source>
+            <translation>New notebook</translation>
+        </message>
+        <message>
+            <source>label.personalOnDevice</source>
+            <translation>On this device only. Never sent to a server.</translation>
+        </message>
+        <message>
+            <source>label.noNotebooks</source>
+            <translation>No notebooks yet. Make one with +.</translation>
+        </message>
+        <message>
+            <source>label.notesLockedElsewhere</source>
+            <translation>The notes on this device were made under another account. Sign in with it once to open them here.</translation>
+        </message>
+        <message>
+            <source>action.renameNotebook</source>
+            <translation>Rename notebook…</translation>
+        </message>
+        <message>
+            <source>action.deleteNotebook</source>
+            <translation>Delete notebook…</translation>
+        </message>
+    </context>
+    <context>
+        <name>NotebookPanel</name>
+        <message>
+            <source>label.searchNotebook</source>
+            <translation>Search %1</translation>
+        </message>
+        <message>
+            <source>label.notebookOnDevice</source>
+            <translation>Sealed on this device. Never sent to a server, and in none of their backups.</translation>
+        </message>
+        <message>
+            <source>label.notesFound</source>
+            <translation>FOUND · %1</translation>
+        </message>
+        <message>
+            <source>label.notesPinned</source>
+            <translation>PINNED · %1</translation>
+        </message>
+        <message>
+            <source>label.notesFoundNone</source>
+            <translation>Nothing found.</translation>
+        </message>
+        <message>
+            <source>label.notesPinnedNone</source>
+            <translation>Pin a note to keep it here.</translation>
+        </message>
+    </context>
+    <context>
+        <name>NotesController</name>
+        <message>
+            <source>label.writeNote</source>
+            <translation>Write a note in %1</translation>
+        </message>
+        <message>
+            <source>label.oneNote</source>
+            <translation>1 note</translation>
+        </message>
+        <message>
+            <source>label.manyNotes</source>
+            <translation>%1 notes</translation>
+        </message>
+        <message>
+            <source>messageBox.deleteNote.title</source>
+            <translation>Delete the note?</translation>
+        </message>
+        <message>
+            <source>messageBox.deleteNote.body</source>
+            <translation>It is deleted from this device for good.</translation>
+        </message>
+        <message>
+            <source>dialog.newNotebook.title</source>
+            <translation>New notebook</translation>
+        </message>
+        <message>
+            <source>dialog.renameNotebook.title</source>
+            <translation>Rename notebook</translation>
+        </message>
+        <message>
+            <source>label.notebookName</source>
+            <translation>Name</translation>
+        </message>
+        <message>
+            <source>messageBox.deleteNotebook.title</source>
+            <translation>Delete the notebook?</translation>
+        </message>
+        <message>
+            <source>messageBox.deleteNotebook.body</source>
+            <translation>%1 and its %2 notes are deleted from this device for good.</translation>
+        </message>
+        <message>
+            <source>messageBox.notesRefused.title</source>
+            <translation>Not kept</translation>
+        </message>
+        <message>
+            <source>messageBox.noteTooLong.body</source>
+            <translation>A note can be at most 4,000 characters.</translation>
+        </message>
+        <message>
+            <source>messageBox.notebookFull.body</source>
+            <translation>This notebook is full: 10,000 notes, or 30 million characters, at most. Start another one.</translation>
+        </message>
+        <message>
+            <source>messageBox.tooManyNotebooks.body</source>
+            <translation>There are 50 notebooks, the most there may be.</translation>
+        </message>
+        <message>
+            <source>messageBox.notebookNameInvalid.body</source>
+            <translation>A notebook’s name is 1 to 32 characters.</translation>
+        </message>
+        <message>
+            <source>messageBox.notesLocked.body</source>
+            <translation>The notes on this device are locked. Sign in with an account that opened them before.</translation>
         </message>
     </context>
 </TS>

@@ -1,4 +1,5 @@
 #include "DmHistoryStore.h"
+#include "PersonalNotes.h"
 
 #include "DmSessionStore.h"
 #include "LocalVault.h"
@@ -612,6 +613,9 @@ void DmHistoryStore::writeFile(const QString& path, const QByteArray& masterKey,
 }
 
 QString DmHistoryStore::pathFor(const QString& ownAccountId, const QString& peerUserId) {
+    // Personal notebooks keep files of their own name: nothing that clears an account's messages reaches them.
+    if (ownAccountId == QLatin1String(PersonalNotes::kNotesOwner))
+        return LocalVault::accountFile(QStringLiteral("notes_"), ownAccountId, peerUserId);
     return LocalVault::accountFile(QStringLiteral("dm_history_"), ownAccountId, peerUserId);
 }
 

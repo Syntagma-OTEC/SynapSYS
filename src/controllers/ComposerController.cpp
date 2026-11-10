@@ -1,4 +1,5 @@
 #include "ComposerController.h"
+#include "NotesController.h"
 #include "src/ui/Avatars.h"
 #include "src/model/Card.h"
 #include "src/utils/ExpressionCatalog.h"
@@ -136,6 +137,9 @@ namespace {
 }
 
 void ComposerController::attachClicked() {
+    // Nothing is uploaded from a notebook.
+    if (inNotebook()) return;
+
     // Where this composer may write in a channel that holds messages, or a thread of one.
     const bool writes = inChannel() && session_->canIn(channelId(), synapsys::model::SendMessages)
                      && (session_->threadParent(channelId()) != 0 || synapsys::model::takesChat(session_->channelType(channelId())));
@@ -243,10 +247,10 @@ void ComposerController::connectSignals() {
 
     connect(input_, &DynQTextEdit::attachButtonClicked, this, &ComposerController::attachClicked);
     connect(input_, &DynQTextEdit::filesOffered, this, [this](const QStringList& paths) {
-        attachments_->addFiles(paths, dmPeer());
+        if (!inNotebook()) attachments_->addFiles(paths, dmPeer());
     });
     connect(input_, &DynQTextEdit::imageDataOffered, this, [this](const QByteArray& bytes, const QString& name) {
-        attachments_->addData(bytes, name, dmPeer());
+        if (!inNotebook()) attachments_->addData(bytes, name, dmPeer());
     });
     connect(input_, &DynQTextEdit::gifButtonClicked, this, &ComposerController::openGifPicker);
 
@@ -350,6 +354,7 @@ void ComposerController::connectSignals() {
         // Each channel and conversation keeps what was left written in it.
         connect(session_, &session::ClientSession::currentChannelChanged, this, &ComposerController::swapDraft);
         connect(session_, &session::ClientSession::currentDmPeerChanged, this, &ComposerController::swapDraft);
+        connect(session_, &session::ClientSession::currentNotebookChanged, this, &ComposerController::swapDraft);
     }
 
     connect(session_, &session::ClientSession::cleared, this, [this] {
@@ -361,6 +366,7 @@ void ComposerController::connectSignals() {
 }
 
 QString ComposerController::draftKey() const {
+    if (main_ && !session_->currentNotebookId().isEmpty()) return QStringLiteral("n") + session_->currentNotebookId();
     if (!dmPeer().isEmpty()) return QStringLiteral("d") + dmPeer();
     if (channelId() != 0) return QStringLiteral("c") + QString::number(channelId());
     return {};
@@ -368,6 +374,10 @@ QString ComposerController::draftKey() const {
 
 quint64 ComposerController::channelId() const {
     return channel_();
+}
+
+bool ComposerController::inNotebook() const {
+    return main_ && notes_ && notes_->isOpen();
 }
 
 QString ComposerController::dmPeer() const {
@@ -570,6 +580,21 @@ MessageMarkup::LinkPreview ComposerController::previewForSend(const QString& typ
 // --- Send and edit dispatch: is a DM peer selected, or are we in a channel? ---
 
 void ComposerController::sendMessage() {
+    // A notebook keeps what is written here, with or without a connection, and sends nothing.
+    if (inNotebook()) {
+        const QString written = input_->typedText().trimmed();
+        if (isEditingMessage_) {
+            if (!written.isEmpty()) notes_->editNote(editingMessageId_, written);
+            cancelMessageEdit();
+            return;
+        }
+        if (written.isEmpty() || !notes_->addNote(written)) return;
+        model_->clearNewMessagesLine();
+        input_->clear();
+        cancelReply();
+        return;
+    }
+
     if (!socketManager_->isConnected()) {
         prompts_->warn(
             QCoreApplication::translate("AppController", "messageBox.messageSendErrorNotConnected.title"),
@@ -684,6 +709,7 @@ bool ComposerController::deliver(const QString& content, ComposerAttachments* im
 // --- GIFs: picked, fetched whole, sent at once as a message of their own ---
 
 void ComposerController::openGifPicker(QWidget* anchor) {
+    if (inNotebook()) return;
     if (!gifPicker_) {
         gifPicker_ = new GifPicker(gifs_, input_->window());
         connect(gifPicker_, &GifPicker::chosen, this, &ComposerController::sendGif);
@@ -692,7 +718,7 @@ void ComposerController::openGifPicker(QWidget* anchor) {
 }
 
 void ComposerController::sendGif(const GifPicker::Choice& choice) {
-    if (!socketManager_->isConnected()) return;
+    if (inNotebook() || !socketManager_->isConnected()) return;
 
     // Sent as a reply when one is being written, and
     // the reply is done with; whatever was typed stays.
@@ -714,7 +740,7 @@ void ComposerController::sendGif(const GifPicker::Choice& choice) {
 
 void ComposerController::sendSticker(quint64 id) {
     const auto sticker = synapsys::utils::ExpressionCatalog::instance().byId(id);
-    if (!sticker || sticker->kind != synapsys::model::expressions::Kind::Sticker || !socketManager_->isConnected()) return;
+    if (inNotebook() || !sticker || sticker->kind != synapsys::model::expressions::Kind::Sticker || !socketManager_->isConnected()) return;
 
     const QString content = synapsys::model::expressions::stickerToken(sticker->id, sticker->name);
 
@@ -741,6 +767,13 @@ void ComposerController::deleteMessage(const QModelIndex& index, bool confirm) {
     if (index.model() != model_) return;
 
     const QString messageId = index.data(UiMessageModel::MessageIdRole).toString();
+
+    // A note goes from its notebook, which asks first in its own words.
+    if (inNotebook()) {
+        notes_->deleteNote(messageId, confirm);
+        return;
+    }
+
     if (confirm && !prompts_->confirm(
             QCoreApplication::translate("AppController", "messageBox.deleteMessage.title"),
             QCoreApplication::translate("AppController", "messageBox.deleteMessage.body"))) {

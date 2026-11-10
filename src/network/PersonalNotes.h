@@ -1,0 +1,157 @@
+/**
+ * @file PersonalNotes.h
+ * @brief Notebooks of personal notes, kept on this device only and never sent anywhere.
+ * @author SashexSRB
+ *
+ * One set for the whole device, under every account that signs in on it.
+ * Each notebook is a sealed history file like a direct message's
+ * (DmHistoryStore, under an owner of its own, kNotesOwner), and the list of
+ * notebooks is a sealed index beside them. Everything is sealed under one
+ * notes key: kept in the system's keyring where there is one, and wrapped
+ * under the master key of every account that has opened the notes, so any
+ * of them opens them again, keyring or not. Nothing here touches the network.
+ */
+
+#pragma once
+
+#include "src/network/DmHistoryStore.h"
+
+#include <QByteArray>
+#include <QObject>
+#include <QString>
+#include <QVector>
+
+namespace synapsys::network {
+
+    /**
+     * @class PersonalNotes
+     * @brief The device's notebooks and their notes; one for the whole app.
+     */
+    class PersonalNotes : public QObject {
+        Q_OBJECT
+
+    public:
+        /** @brief The owner notebooks are filed under in DmHistoryStore: no account's id can be it. */
+        static constexpr const char* kNotesOwner = "00000000000000000000000000000000";
+
+        /** @brief Most notebooks; one more is refused. */
+        static constexpr int kMaxNotebooks = 50;
+        /** @brief Most notes in one notebook; one more is refused. */
+        static constexpr int kMaxNotes = 10000;
+        /** @brief Most characters in one note. */
+        static constexpr int kMaxNoteChars = 4000;
+        /** @brief Most characters of text in one notebook, under what the history store keeps. */
+        static constexpr qint64 kMaxNotebookChars = 30LL * 1024 * 1024;
+        /** @brief Most characters in a notebook's name. */
+        static constexpr int kMaxNameChars = 32;
+
+        /** @brief Who every note is by: notes have no author but this device. */
+        static constexpr const char* kAuthor = "0";
+
+        /** @brief One notebook, as the index lists it. */
+        struct Notebook {
+            QString id;          ///< Decimal digits, as a file name takes them.
+            QString name;        ///< Plain text, one line, at most kMaxNameChars.
+            int     count = 0;   ///< How many notes it holds.
+            qint64  lastMs = 0;  ///< When it last changed.
+        };
+
+        /** @brief Why something was refused. */
+        enum class Result { Ok, Locked, NoSuchNotebook, NoSuchNote, Empty, TooLong, TooMany, Full, NameInvalid };
+
+        /** @return The app's one. */
+        static PersonalNotes& instance();
+
+        /**
+         * @brief Opens the notes for an account that signed in, making them the first time.
+         *
+         * The key comes from what this run already opened, the keyring, or
+         * this account's wrap; once open, this account gets a wrap of its own.
+         *
+         * @param accountId The account's local id.
+         * @param masterKey Its master key, 32 bytes.
+         * @return Whether the notes are open now.
+         */
+        bool unlock(const QString& accountId, const QByteArray& masterKey);
+
+        /** @brief Forgets the key, as at logout: nothing is readable until the next unlock(). */
+        void lock();
+
+        /** @return Whether the notes are open. */
+        bool isOpen() const { return !key_.isEmpty(); }
+
+        /** @return Whether notes were made on this device under an account that cannot open them now. */
+        bool lockedElsewhere() const { return lockedElsewhere_; }
+
+        /** @return The notebooks, in the order they were made. */
+        QVector<Notebook> notebooks() const { return notebooks_; }
+
+        /** @return One notebook, or nullptr. */
+        const Notebook* notebook(const QString& id) const;
+
+        /**
+         * @brief Makes a notebook.
+         * @param name Its name; cleaned to one line.
+         * @param id Set to its id on success.
+         */
+        Result createNotebook(const QString& name, QString* id = nullptr);
+        Result renameNotebook(const QString& id, const QString& name);
+        /** @brief Deletes a notebook and every note in it, for good. */
+        Result deleteNotebook(const QString& id);
+
+        /** @return A notebook's notes, oldest first; empty while locked. */
+        QVector<DmHistoryStore::MessageRecord> notes(const QString& notebookId) const;
+
+        /**
+         * @brief Adds a note at the end of a notebook.
+         * @param added Set to it on success.
+         */
+        Result addNote(const QString& notebookId, const QString& text, DmHistoryStore::MessageRecord* added = nullptr);
+        Result editNote(const QString& notebookId, const QString& noteId, const QString& text);
+        Result deleteNote(const QString& notebookId, const QString& noteId);
+        Result setPinned(const QString& notebookId, const QString& noteId, bool pinned);
+
+        /**
+         * @brief Deletes every notebook, the index and the key, from disk and keyring, for good.
+         *
+         * The notes are then as if never made: the next unlock() starts afresh.
+         */
+        void deleteAll();
+
+        /** @return How much is kept: notebooks and notes. */
+        int totalNotes() const;
+
+        /** @brief Waits until every change is on disk, as before the app quits. */
+        static void flush();
+
+    signals:
+        /** @brief The notebooks were made, renamed, deleted, or counted anew. */
+        void notebooksChanged();
+
+        /** @brief A notebook's notes changed. */
+        void notesChanged(const QString& notebookId);
+
+        /** @brief The notes were opened, locked or deleted. */
+        void openChanged();
+
+    protected:
+        explicit PersonalNotes(QObject* parent = nullptr);
+
+    private:
+        /** @brief The index file, and the file of wraps. */
+        static QString indexPath();
+        static QString keysPath();
+
+        void loadIndex();
+        void saveIndex() const;
+        void touch(const QString& notebookId, int countDelta);
+        Notebook* find(const QString& id);
+
+        /** @return @p text as a note keeps it: trailing spaces cut, nothing else changed. */
+        static QString noteText(const QString& text);
+
+        QByteArray key_;
+        bool lockedElsewhere_ = false;
+        QVector<Notebook> notebooks_;
+    };
+}

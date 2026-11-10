@@ -27,6 +27,7 @@
 #include "src/ui/pages/UserSettingsPage.h"
 #include "src/ui/pages/VoiceSection.h"
 #include "src/controllers/VoiceCues.h"
+#include "src/controllers/NotesController.h"
 #include "src/utils/AnimatedPicture.h"
 #include "src/utils/PictureMovie.h"
 #include "src/utils/TextSanitize.h"
@@ -124,6 +125,7 @@ AppController::AppController(
                                                       dmIdentityController_, prompts, ui, this);
     dmMessageController_  = new DmMessageController(session_, messageController, uiController, socketManager, prompts, this);
     dmConversationController_ = new DmConversationController(session_, messageController, uiController, ui, this);
+    notesController_ = new NotesController(session_, messageController, uiController, ui, this);
 
     attachmentTransfer_ = new network::AttachmentTransfer(socketManager, this);
     synapsys::utils::AttachmentImages::instance().setTransfer(attachmentTransfer_);
@@ -140,6 +142,7 @@ AppController::AppController(
     composerController_ = new ComposerController(channelComposer, uiController, socketManager, session_, prompts,
                                                    channelController_, dmMessageController_,
                                                    attachmentTransfer_, gifService_, this);
+    composerController_->setNotes(notesController_);
 
     // The open thread, beside its channel, with a composer of its own.
     threadController_ = new ThreadController(uiController->chatPage(), uiController, messageController, socketManager,
@@ -759,6 +762,7 @@ void AppController::connectSignals() {
     connect(uiController, &UiController::presenceChosen, presenceController_, &PresenceController::choose);
 
     composerController_->connectSignals();
+    notesController_->connectSignals();
     readingController_->connectSignals(composerController_);
     connect(readingController_, &ReadingController::aboutServerRequested, this, [this] { showAboutServer(true); });
     notifyController_->connectSignals();

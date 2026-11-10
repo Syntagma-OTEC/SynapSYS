@@ -75,6 +75,8 @@ QT_END_NAMESPACE
 
 namespace synapsys::controller {
 
+class NotesController;
+
 /**
  * @class AppController
  * @brief Builds every controller and wires the signals that cross them.
@@ -248,6 +250,9 @@ private:
 
     /** @brief Owns the DM conversation list and view state. */
     DmConversationController* dmConversationController_ = nullptr;
+
+    /** @brief The notebooks kept on this device: the Personal tab and a notebook in the message list. */
+    NotesController* notesController_ = nullptr;
 
     /** @brief Drives login, registration and recovery. */
     AuthController*       authController_       = nullptr;
