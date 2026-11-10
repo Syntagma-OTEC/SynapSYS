@@ -177,6 +177,9 @@ namespace synapsys::controller {
          */
         void setServerIdentity(const QString& name, const QString& iconBase64);
 
+        /** @return The server's still picture as it is shown now; empty for none. */
+        QString serverStill() const { return serverStill_; }
+
         /** @brief The connected server's message of the day: under its name, and for its owner to change. */
         void setServerMotd(const QString& motd);
 

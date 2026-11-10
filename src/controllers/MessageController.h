@@ -417,10 +417,12 @@ namespace synapsys::controller {
          * @brief The owner saved the server's profile; everyone is told.
          * @param name Its name, as sent: shown through the untrusted-text helpers.
          * @param motd Its message of the day, likewise.
-         * @param iconBase64 Its still picture, a PNG; empty for none.
+         * @param iconSent Whether the picture came with it: it does only when it changed.
+         * @param iconBase64 Its still picture, a PNG; empty for none. Only when @p iconSent.
          * @param animatedHash The hash of its animated picture, hex; empty for none.
          */
-        void serverProfileChanged(const QString& name, const QString& motd, const QString& iconBase64, const QString& animatedHash);
+        void serverProfileChanged(const QString& name, const QString& motd, bool iconSent, const QString& iconBase64,
+                                  const QString& animatedHash);
 
         /** @brief At login: the hash of the server's animated picture, hex; empty for none. */
         void serverPictureAnnounced(const QString& animatedHash);

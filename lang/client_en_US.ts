@@ -11171,6 +11171,10 @@ What is being decided, and why now.
             <source>label.myCalendarFull</source>
             <translation>My calendar is full: it holds %1 events at most.</translation>
         </message>
+        <message>
+            <source>label.myCalendarNotSaved</source>
+            <translation>The event could not be saved to My calendar.</translation>
+        </message>
     </context>
     <context>
         <name>SchedulingView</name>
@@ -21746,6 +21750,14 @@ Reached at %2</translation>
             <source>messageBox.importFilesFailed.body</source>
             <translation>%1 pictures and files could not be read.</translation>
         </message>
+        <message>
+            <source>messageBox.notebookUnreadable.body</source>
+            <translation>This notebook could not be read on this device, so nothing was changed in it.</translation>
+        </message>
+        <message>
+            <source>messageBox.notesNotWritten.body</source>
+            <translation>Your notes could not be written to disk (it may be full, or the file is in use). Changes are kept while the app runs and written with the next one.</translation>
+        </message>
     </context>
     <context>
         <name>MyCalendarController</name>
@@ -21840,6 +21852,18 @@ Reached at %2</translation>
         <message>
             <source>messageBox.imported.body</source>
             <translation>Imported %1, skipped %2.</translation>
+        </message>
+        <message>
+            <source>messageBox.calendarNotSaved.body</source>
+            <translation>The event could not be saved: My calendar is locked, the event is gone, or it is not complete.</translation>
+        </message>
+        <message>
+            <source>messageBox.changeNotTaken.body</source>
+            <translation>The server’s change does not make a valid event, so your copy is kept as it is.</translation>
+        </message>
+        <message>
+            <source>messageBox.calendarNotWritten.body</source>
+            <translation>My calendar could not be written to disk (it may be full, or the file is in use). It is kept while the app runs and tried again.</translation>
         </message>
     </context>
     <context>
@@ -21976,6 +22000,13 @@ Reached at %2</translation>
         <message>
             <source>button.done</source>
             <translation>Done</translation>
+        </message>
+    </context>
+    <context>
+        <name>PersonalNotes</name>
+        <message>
+            <source>label.recoveredNotebook</source>
+            <translation>Recovered notebook %1</translation>
         </message>
     </context>
 </TS>

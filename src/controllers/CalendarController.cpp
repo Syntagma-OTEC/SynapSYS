@@ -1179,9 +1179,11 @@ void CalendarController::saveCopy(const QString& eventId) {
         return;
     }
 
+    // Only for a saved server: a copy is followed by its server and event, and found again by them.
     const QJsonObject server = server_ ? server_() : QJsonObject();
     const QString serverId = server.value("serverId").toString();
-    if (!serverId.isEmpty() && calendar.savedFrom(serverId, eventId)) {
+    if (serverId.isEmpty()) return;
+    if (calendar.savedFrom(serverId, eventId)) {
         page_->channelBar()->setNote(text("label.alreadyInMyCalendar"));
         QTimer::singleShot(3000, this, [this] { if (page_ && calendarOpen()) page_->channelBar()->setNote(QString()); });
         return;
@@ -1202,8 +1204,8 @@ void CalendarController::saveCopy(const QString& eventId) {
     copy.untilMs = it->info.untilMs;
     copy.zone = it->info.zone;
     copy.colour = it->info.colour;
-    const int remind = reminderFor(eventId);
-    copy.reminder = remind >= 0 ? remind : 60;
+    // No reminder of its own unless one is set: the channel's, if there is one, already reminds.
+    copy.reminder = -1;
     copy.source = QJsonObject{
         { "kind", "server" }, { "server", server.value("server").toString() }, { "serverId", serverId },
         { "serverIcon", server.value("serverIcon").toString() }, { "channelId", channel_ },
@@ -1217,7 +1219,10 @@ void CalendarController::saveCopy(const QString& eventId) {
         prompts_->warn(text("messageBox.calendarFailed.title"), text("label.myCalendarFull").arg(network::PersonalCalendar::kMaxEvents));
         return;
     }
-    if (result != network::PersonalCalendar::Result::Ok) return;
+    if (result != network::PersonalCalendar::Result::Ok) {
+        prompts_->warn(text("messageBox.calendarFailed.title"), text("label.myCalendarNotSaved"));
+        return;
+    }
     page_->channelBar()->setNote(text("label.savedToMyCalendar"));
     QTimer::singleShot(3000, this, [this] { if (page_ && calendarOpen()) page_->channelBar()->setNote(QString()); });
 }

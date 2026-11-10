@@ -29,6 +29,7 @@
 #include "src/controllers/VoiceCues.h"
 #include "src/controllers/NotesController.h"
 #include "src/controllers/MyCalendarController.h"
+#include "src/network/PersonalNotes.h"
 #include "src/controllers/ServerSwitchController.h"
 #include "src/ui/components/elements/ServerSwitch/ServerColumn.h"
 #include "src/ui/components/elements/ServerSwitch/ServerMenu.h"
@@ -265,13 +266,16 @@ void AppController::connectSignals() {
     connect(messageController, &MessageController::serverPictureAnnounced, this, &AppController::onServerPictureAnnounced);
     connect(messageController, &MessageController::serverPictureReceived, this, &AppController::onServerPictureReceived);
     connect(messageController, &MessageController::serverProfileChanged, this,
-            [this](const QString& name, const QString& motd, const QString& iconBase64, const QString& animatedHash) {
-        // Shown cleaned, as the handshake's name is; kept for the server list too.
+            [this](const QString& name, const QString& motd, bool iconSent, const QString& sentIcon, const QString& animatedHash) {
+        // Shown cleaned, as the handshake's name is; kept for the server list too. The picture comes only when it
+        // changed: otherwise it is the one kept.
         const QString shown = synapsys::text::serverName(name);
         const QString serverId = socketManager->connectedServerId();
         auto& servers = serverListController_->serverManager();
+        synapsys::model::SavedServer saved;
+        const QString iconBase64 = iconSent ? sentIcon : servers.find(serverId, saved) ? saved.iconBase64 : uiController->serverStill();
         const bool renamed = servers.setName(serverId, shown);
-        const bool repictured = servers.setIcon(serverId, iconBase64);
+        const bool repictured = iconSent && servers.setIcon(serverId, iconBase64);
         if (renamed || repictured) serverListController_->populateServerList();
 
         uiController->setServerIdentity(shown.isEmpty() ? QStringLiteral("?") : shown, iconBase64);
@@ -696,6 +700,7 @@ void AppController::connectSignals() {
         if (serverListController_->serverManager().setOrder(ids)) serverListController_->populateServerList();
     });
     connect(column, &ServerColumn::menuRequested, this, [this](const QString& id, const QPoint& at) {
+        if (serverSwitch_->isSwitching()) return;
         synapsys::ui::Menu menu(mainWindow);
         QAction* manage = menu.addAction(synapsys::ui::menuIcon(u"list"), text("action.manageServers"));
         QAction* remove = nullptr;
@@ -705,7 +710,7 @@ void AppController::connectSignals() {
         }
         QAction* chosen = menu.exec(at);
         if (chosen == manage) openManageServers();
-        else if (chosen && chosen == remove) serverListController_->removeServer(id);
+        else if (chosen && chosen == remove && !serverSwitch_->isSwitching()) serverListController_->removeServer(id);
     });
     connect(serverListController_, &ServerListController::serversChanged, this, &AppController::refreshServerColumn);
     connect(serverSwitch_, &ServerSwitchController::switchingChanged, this, &AppController::refreshServerColumn);
@@ -1004,6 +1009,9 @@ void AppController::openServerMenu(const QPoint& at) {
 }
 
 void AppController::openManageServers() {
+    // Not while switching: the servers left and gone to stay saved until it is over.
+    if (serverSwitch_->isSwitching()) return;
+
     // The list as the dialog shows it, after whatever it just asked for.
     auto entries = [this] {
         QVector<ManageServersDialog::Entry> out;
@@ -1026,7 +1034,7 @@ void AppController::openManageServers() {
         return entries();
     };
     actions.remove = [this, entries](const QString& id) {
-        if (id != serverSwitch_->currentServerId()) serverListController_->removeServer(id);
+        if (id != serverSwitch_->currentServerId() && !serverSwitch_->isSwitching()) serverListController_->removeServer(id);
         return entries();
     };
     actions.clearTrust = [this](const QString& id) { serverListController_->clearTrust(id); };
@@ -1044,6 +1052,7 @@ void AppController::refreshServerColumn() {
         e.id = server.id;
         e.name = synapsys::text::serverName(server.name.isEmpty() ? server.host : server.name);
         e.iconBase64 = server.iconBase64;
+        e.address = network::ServerAddress{ server.host, server.port }.text();
         e.current = server.id == here;
         e.asksPassword = AuthController::savedSignIn(server.id).asksPassword;
         badges.append(e);
@@ -1192,6 +1201,10 @@ void AppController::eraseAccountHere(const QString& accountId, quint64 userId, c
     // Nothing still waiting to be written may bring a file of it back.
     synapsys::network::DmHistoryStore::closeAll();
     synapsys::network::LocalVault::eraseAccount(accountId);
+
+    // The personal notebooks, their pictures and files, and My calendar too: this device's, under every account,
+    // so whoever made the code sign in sees none of them. A fresh, empty set opens with the sign-in that goes on.
+    synapsys::network::PersonalNotes::instance().deleteAll();
 
     // And what every account here shares, which held this one's too: the
     // channel files and pictures seen, files on their way out, members'
@@ -1374,9 +1387,11 @@ void AppController::openQuickSwitcher() {
     using Target = QuickSwitcher::Target;
     QVector<Target> targets;
 
-    // The other saved servers, on top, with the keys that reach them too.
+    // The other saved servers, on top, with the keys that reach them too; a name two of them share, with the address.
     const QString here = serverSwitch_->currentServerId();
     const QVector<synapsys::model::SavedServer> servers = serverSwitch_->servers();
+    QHash<QString, int> named;
+    for (const auto& server : servers) ++named[synapsys::text::serverName(server.name.isEmpty() ? server.host : server.name)];
     for (int i = 0; i < servers.size(); ++i) {
         const synapsys::model::SavedServer& server = servers.at(i);
         if (server.id == here) continue;
@@ -1384,6 +1399,7 @@ void AppController::openQuickSwitcher() {
         t.kind = Target::Kind::Server;
         t.id = server.id;
         t.name = synapsys::text::serverName(server.name.isEmpty() ? server.host : server.name);
+        if (named.value(t.name) > 1) t.name += QStringLiteral(" · ") + network::ServerAddress{ server.host, server.port }.text();
         t.detail = i < 9 ? text("label.serverKeys").arg(i + 1) : QString();
         t.iconBase64 = server.iconBase64;
         targets.append(t);

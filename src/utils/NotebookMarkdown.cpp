@@ -6,6 +6,7 @@
 
 #include "NotebookMarkdown.h"
 
+#include <algorithm>
 #include <QDateTime>
 #include <QJsonDocument>
 #include <QRegularExpression>
@@ -35,11 +36,14 @@ namespace {
                 continue;
             }
             if (!current.isEmpty()) out << current;
-            current = paragraph;
-            while (current.size() > kMaxNoteChars) {
-                out << current.left(kMaxNoteChars);
-                current = current.mid(kMaxNoteChars);
+
+            // Walked through by place: cutting the rest off each time would copy it again and again.
+            qsizetype at = 0;
+            while (paragraph.size() - at > kMaxNoteChars) {
+                out << paragraph.mid(at, kMaxNoteChars);
+                at += kMaxNoteChars;
             }
+            current = paragraph.mid(at);
         }
         if (!current.isEmpty()) out << current;
         return out;
@@ -149,8 +153,10 @@ Read read(const QByteArray& bytes) {
     QVector<Pending> found;
     Pending current;
     bool started = !marked;
+    // A piece with no words in it is no note: a file of nothing but "---" lines makes none.
     auto close = [&] {
-        if (started) found.append(current);
+        const bool words = std::any_of(current.lines.cbegin(), current.lines.cend(), [](const QString& l) { return !l.trimmed().isEmpty(); });
+        if (started && words) found.append(current);
         current = Pending{};
     };
     for (const QString& line : std::as_const(lines)) {

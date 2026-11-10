@@ -45,11 +45,18 @@ void ServerSwitchController::connectSignals() {
     });
 
     // Whatever ends the sign-in under way before it is in. Not what the switch itself ends on purpose (quiet_).
+    // Gone on to only after the signal: the socket that tells is still being torn down, and a connection started
+    // from inside it would be torn down with it. An answer for an attempt since given up is let go.
     auto ended = [this] {
-        if (state_ == State::Connecting && !quiet_) failed();
+        if (state_ != State::Connecting || quiet_) return;
+        const quint64 attempt = attempt_;
+        QMetaObject::invokeMethod(this, [this, attempt] {
+            if (state_ == State::Connecting && attempt == attempt_) failed();
+        }, Qt::QueuedConnection);
     };
     connect(messageController_, &MessageController::loginFailed, this, ended);
     connect(socketManager_, &network::SocketManager::serverUnreachable, this, ended);
+    connect(socketManager_, &network::SocketManager::serverIdentityChanged, this, ended);
     connect(socketManager_, &network::SocketManager::connectionEnded, this, ended);
 
     connect(uiController_->chatPage()->switchingPanel(), &SwitchingPanel::backRequested, this, [this] {
@@ -87,20 +94,30 @@ void ServerSwitchController::switchTo(const QString& serverId) {
         || !servers_->serverManager().find(here, from))
         return;
 
+    // Busy from here on: the question below and the keyring may each wait in an event loop of their own,
+    // and a second press meanwhile must not start a switch beside this one.
+    state_ = State::Asking;
+
     // Voice, a call or a live stream ends with the switch: asked first. One call: a name holding "%2" stays a name.
     const QString place = hooks_.callPlace ? hooks_.callPlace() : QString();
     if (!place.isEmpty()) {
-        state_ = State::Asking;
         const bool go = prompts_->confirmChoice(words("messageBox.leaveVoice.title"),
                                                 words("messageBox.leaveVoice.body").arg(place, nameOf(from), nameOf(to)),
                                                 words("button.leaveAndSwitch"), words("button.stay"));
-        state_ = State::Idle;
-        if (!go || currentServerId() != here) return;
+        if (!go || currentServerId() != here) {
+            state_ = State::Idle;
+            return;
+        }
     }
 
     // Read from the keyring before anything is left: a sign-in the settings still name but the keyring lost asks for the password.
     from_ = from;
-    if (AuthController::resumable(serverId)) begin(to, AuthController::savedSignIn(serverId).username, QString(), true);
+    const bool resumable = AuthController::resumable(serverId);
+    if (currentServerId() != here || !servers_->serverManager().find(serverId, to)) {
+        state_ = State::Idle;
+        return;
+    }
+    if (resumable) begin(to, AuthController::savedSignIn(serverId).username, QString(), true);
     else askPassword(to, false);
 }
 
@@ -115,6 +132,7 @@ void ServerSwitchController::switchBack() {
 
 void ServerSwitchController::begin(const model::SavedServer& to, const QString& username, const QString& password, bool remember) {
     state_ = State::Connecting;
+    ++attempt_;
     homeward_ = false;
     to_ = to;
     lastSwitchMs_ = QDateTime::currentMSecsSinceEpoch();
@@ -132,9 +150,7 @@ void ServerSwitchController::begin(const model::SavedServer& to, const QString& 
 
     // Starting the connection ends any before it: that end is not this one's either.
     quiet_ = true;
-    bool started = true;
-    if (saved) started = auth_->resumeOn(to.id);
-    else auth_->signInTo(to.id, username, password, remember);
+    const bool started = saved ? auth_->resumeOn(to.id) : auth_->signInTo(to.id, username, password, remember);
     quiet_ = false;
 
     if (!started) failed();
@@ -163,6 +179,7 @@ void ServerSwitchController::goHome() {
     if (AuthController::resumable(from_.id)) {
         showStep(from_, title, words("label.switchingWithSaved"), false);
         state_ = State::Connecting;
+        ++attempt_;
         quiet_ = true;
         const bool started = auth_->resumeOn(from_.id);
         quiet_ = false;
@@ -181,7 +198,12 @@ void ServerSwitchController::askPassword(const model::SavedServer& server, bool 
                                           AuthController::savedSignIn(server.id).username);
 
     connect(dialog, &QDialog::finished, this, [this, dialog, server, returning](int result) {
-        // Not now: staying where one is, or, on the way back, the sign-in page.
+        // Not now: staying where one is, or, on the way back, the sign-in page. Nor for a session that ended
+        // while it was open: there is nothing left to switch from.
+        if (!returning && currentServerId() != from_.id) {
+            state_ = State::Idle;
+            return;
+        }
         if (result != QDialog::Accepted) {
             if (!returning) {
                 state_ = State::Idle;
@@ -202,9 +224,11 @@ void ServerSwitchController::askPassword(const model::SavedServer& server, bool 
         }
 
         state_ = State::Connecting;
+        ++attempt_;
         quiet_ = true;
-        auth_->signInTo(server.id, username, password, remember);
+        const bool started = auth_->signInTo(server.id, username, password, remember);
         quiet_ = false;
+        if (!started) failed();
     });
 
     // Kept over the end of the session: on the way back there is none.

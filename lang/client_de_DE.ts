@@ -11171,6 +11171,10 @@ Was entschieden wird, und warum jetzt.
             <source>label.myCalendarFull</source>
             <translation>Mein Kalender ist voll: Er fasst höchstens %1 Termine.</translation>
         </message>
+        <message>
+            <source>label.myCalendarNotSaved</source>
+            <translation>Der Termin konnte nicht in meinem Kalender gespeichert werden.</translation>
+        </message>
     </context>
     <context>
         <name>SchedulingView</name>
@@ -21746,6 +21750,14 @@ Erreicht unter %2</translation>
             <source>messageBox.importFilesFailed.body</source>
             <translation>%1 Bilder und Dateien konnten nicht gelesen werden.</translation>
         </message>
+        <message>
+            <source>messageBox.notebookUnreadable.body</source>
+            <translation>Dieses Notizbuch konnte auf diesem Gerät nicht gelesen werden, daher wurde nichts daran geändert.</translation>
+        </message>
+        <message>
+            <source>messageBox.notesNotWritten.body</source>
+            <translation>Deine Notizen konnten nicht gespeichert werden (das Laufwerk ist vielleicht voll oder die Datei belegt). Änderungen bleiben erhalten, solange die App läuft, und werden mit der nächsten gespeichert.</translation>
+        </message>
     </context>
     <context>
         <name>MyCalendarController</name>
@@ -21840,6 +21852,18 @@ Erreicht unter %2</translation>
         <message>
             <source>messageBox.imported.body</source>
             <translation>%1 importiert, %2 übersprungen.</translation>
+        </message>
+        <message>
+            <source>messageBox.calendarNotSaved.body</source>
+            <translation>Der Termin konnte nicht gespeichert werden: Mein Kalender ist gesperrt, der Termin ist weg oder unvollständig.</translation>
+        </message>
+        <message>
+            <source>messageBox.changeNotTaken.body</source>
+            <translation>Die Änderung des Servers ergibt keinen gültigen Termin, daher bleibt deine Kopie, wie sie ist.</translation>
+        </message>
+        <message>
+            <source>messageBox.calendarNotWritten.body</source>
+            <translation>Mein Kalender konnte nicht gespeichert werden (das Laufwerk ist vielleicht voll oder die Datei belegt). Er bleibt erhalten, solange die App läuft, und es wird erneut versucht.</translation>
         </message>
     </context>
     <context>
@@ -21976,6 +22000,13 @@ Erreicht unter %2</translation>
         <message>
             <source>button.done</source>
             <translation>Fertig</translation>
+        </message>
+    </context>
+    <context>
+        <name>PersonalNotes</name>
+        <message>
+            <source>label.recoveredNotebook</source>
+            <translation>Wiederhergestelltes Notizbuch %1</translation>
         </message>
     </context>
 </TS>

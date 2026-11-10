@@ -59,6 +59,16 @@ namespace synapsys::network {
         /** @brief Longest a saved note keeps its author's picture or its server's icon, small and still, as base64. */
         static constexpr int kMaxSourcePictureChars = 24 * 1024;
 
+        /** @brief Largest edge a source's picture may claim: it is drawn as a small badge. */
+        static constexpr int kMaxSourcePictureEdge = 256;
+
+        /**
+         * @return Whether @p base64 is a picture a note's or a saved event's source may keep: a PNG within
+         *         kMaxSourcePictureChars that says it is no larger than kMaxSourcePictureEdge. Read from the
+         *         header only: a file can claim a huge canvas in a few bytes, and is painted later.
+         */
+        static bool sourcePicture(const QString& base64);
+
         /** @brief A note added with what is known of it, as an import brings it. */
         struct Incoming {
             QString     text;
@@ -76,7 +86,7 @@ namespace synapsys::network {
         };
 
         /** @brief Why something was refused. */
-        enum class Result { Ok, Locked, NoSuchNotebook, NoSuchNote, Empty, TooLong, TooMany, Full, NameInvalid };
+        enum class Result { Ok, Locked, NoSuchNotebook, NoSuchNote, Empty, TooLong, TooMany, Full, NameInvalid, Unreadable };
 
         /** @return The app's one. */
         static PersonalNotes& instance();
@@ -183,6 +193,12 @@ namespace synapsys::network {
         /** @brief The notes are about to lock: what is sealed under their key is to be written now. */
         void aboutToLock();
 
+        /** @brief Something could not be written to disk (full, read-only, held by another program); it stays in memory. */
+        void writeFailed();
+
+        /** @brief Delete all has run: nothing is left, and the notes may be opened afresh. */
+        void allDeleted();
+
     protected:
         explicit PersonalNotes(QObject* parent = nullptr);
 
@@ -192,15 +208,21 @@ namespace synapsys::network {
         static QString keysPath();
 
         void loadIndex();
-        void saveIndex() const;
+        void saveIndex();
+
+        /** @brief Lists the notebooks found on disk that open under the key: for an index that does not open. */
+        void recoverNotebooks();
+
+        /** @return Whether @p notebookId's notes read; @p out holds them when they did. */
+        bool readNotes(const QString& notebookId, QVector<DmHistoryStore::MessageRecord>& out) const;
         void touch(const QString& notebookId, int countDelta);
         Notebook* find(const QString& id);
 
         /** @return @p text as a note keeps it: trailing spaces cut, nothing else changed. */
         static QString noteText(const QString& text);
 
-        /** @brief Writes a notebook anew with these notes, oldest first, and on to disk before it returns. */
-        void rewrite(const QString& notebookId, QVector<DmHistoryStore::MessageRecord> records);
+        /** @brief Writes a notebook anew with these notes, oldest first: the file stands until the new one is in. @return false if it did not read. */
+        bool rewrite(const QString& notebookId, QVector<DmHistoryStore::MessageRecord> records);
 
         QByteArray key_;
         bool lockedElsewhere_ = false;

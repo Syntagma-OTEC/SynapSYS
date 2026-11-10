@@ -1083,7 +1083,10 @@ Server Settings → Security.
 - takes your name out of the audit log's entries;
 - erases this device's copy: the sealed local store and everything in it
   (your direct-message history among it), cached files and pictures, your
-  settings and the remembered sign-in.
+  settings and the remembered sign-in;
+- deletes this device's personal notebooks, their pictures and files, and My
+  calendar. They belong to the device rather than to one account, so they go
+  whichever account's code is typed. Deleting your account leaves them.
 
 Then you are signed in to the now-empty account, as after any sign-in. Someone
 watching the screen sees an ordinary sign-in. The server does the same

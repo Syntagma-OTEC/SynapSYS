@@ -11,6 +11,7 @@
 #include "src/ui/Icons.h"
 #include "src/utils/DateTimeFormat.h"
 
+#include <QTimer>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
@@ -123,9 +124,19 @@ NotebookPanel::NotebookPanel(QWidget* parent) : QWidget(parent) {
     v->addStretch(0);
 
 
-    connect(search_, &QLineEdit::textChanged, this, [this](const QString& text) {
+    // Looked for once the typing pauses: every note of a long notebook is read for each search.
+    auto* typing = new QTimer(this);
+    typing->setSingleShot(true);
+    typing->setInterval(200);
+    connect(typing, &QTimer::timeout, this, [this] { emit searchChanged(search_->text().trimmed()); });
+    connect(search_, &QLineEdit::textChanged, this, [this, typing](const QString& text) {
         refreshHeading();
-        emit searchChanged(text.trimmed());
+        if (text.trimmed().isEmpty()) {
+            typing->stop();
+            emit searchChanged(QString());
+        } else {
+            typing->start();
+        }
     });
     connect(list_, &QListWidget::itemClicked, this, [this](QListWidgetItem* item) {
         emit noteActivated(item->data(kIdRole).toString());

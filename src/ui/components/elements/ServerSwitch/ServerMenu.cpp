@@ -59,7 +59,8 @@ namespace {
             const qreal ratio = devicePixelRatioF();
             // Round, as the header draws the server: its picture, or its initial on a colour.
             p.drawPixmap(QRect(8, (height() - kBadge) / 2, kBadge, kBadge),
-                         MemberItemDelegate::avatarFor(entry_.name, entry_.iconBase64, kBadge, QColor(), QColor()));
+                         MemberItemDelegate::avatarFor(entry_.name, entry_.iconBase64, kBadge, QColor(), QColor(),
+                                                       MemberItemDelegate::serverKey(entry_.iconBase64)));
 
             // From the right: the keys, then the tick or the lock.
             int right = width() - 8;

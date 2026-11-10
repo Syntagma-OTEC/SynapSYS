@@ -136,6 +136,16 @@ namespace synapsys::network {
         static void remove(const QString& ownAccountId, const QString& peerUserId);
 
         /**
+         * @brief Replaces a conversation's records whole, as one write: the old file stands until the new one is in.
+         *
+         * Reads it first, so a file that does not open throws here and stays as it was.
+         *
+         * @param records Already in order and within the store's bounds.
+         */
+        static void replaceAll(const QString& ownAccountId, const QString& peerUserId, const QByteArray& masterKey,
+                               const QVector<MessageRecord>& records);
+
+        /**
          * @brief Whether a message of the conversation goes by @p id; hasId() without the copy.
          * @param ownAccountId The local account.
          * @param peerUserId The other participant.

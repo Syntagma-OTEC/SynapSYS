@@ -121,6 +121,12 @@ namespace synapsys::network {
         /** @brief Adds an event. @param id Set to its new id on success. */
         Result add(const Event& e, QString* id = nullptr);
 
+        /**
+         * @brief Adds many at once, as an import does: one change, one write, however many.
+         * @return How many were added; the rest did not clean or did not fit.
+         */
+        int addMany(const QVector<Event>& events);
+
         /** @brief Changes an event, found by its id. */
         Result update(const Event& e);
 
@@ -137,6 +143,9 @@ namespace synapsys::network {
     signals:
         /** @brief An event was added, changed or deleted, or the calendar was opened or locked. */
         void changed();
+
+        /** @brief The calendar could not be written to disk; it stays in memory and is tried again. */
+        void writeFailed();
 
     protected:
         explicit PersonalCalendar(QObject* parent = nullptr);

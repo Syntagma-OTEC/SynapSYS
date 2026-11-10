@@ -27,8 +27,12 @@ QString MemberItemDelegate::roleName(const synapsys::model::RoleDef& role) {
     return role.name;
 }
 
+QString MemberItemDelegate::serverKey(const QString& iconBase64) {
+    return QStringLiteral("server:") + QString::number(qHash(iconBase64), 16) + QLatin1Char(':') + QString::number(iconBase64.size());
+}
+
 QPixmap MemberItemDelegate::avatarFor(const QString& username, const QString& avatarBase64, int size,
-                                      const QColor& presence, const QColor& ringColour)
+                                      const QColor& presence, const QColor& ringColour, const QString& key)
 {
     const qreal dpr = qApp ? qApp->devicePixelRatio() : 1.0;
     QPixmap out(QSize(size, size) * dpr);
@@ -39,7 +43,7 @@ QPixmap MemberItemDelegate::avatarFor(const QString& username, const QString& av
     p.setRenderHint(QPainter::Antialiasing, true);
 
     // Their picture, or the one made for them: the same everywhere.
-    p.drawPixmap(QRect(0, 0, size, size), synapsys::ui::avatar::of(username, avatarBase64, size));
+    p.drawPixmap(QRect(0, 0, size, size), synapsys::ui::avatar::of(username, avatarBase64, size, false, key));
 
     if (presence.isValid()) {
         const qreal dot = std::max(8.0, size * 0.3);

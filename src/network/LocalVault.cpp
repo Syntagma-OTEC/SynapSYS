@@ -633,8 +633,11 @@ bool LocalVault::isAccountId(const QString& accountId) {
     // path or a wildcard ever reaches the disk. One case only: the same id in
     // another case would name other files on a case-sensitive disk, and a
     // fresh vault would follow.
+    // Never all zeros: that one is the personal notes' own (PersonalNotes::kNotesOwner). Handed out by a server,
+    // its files would be the notebooks, and erasing that account would erase them.
     static const QRegularExpression shape(QStringLiteral("\\A[0-9A-F]{32}\\z"));
-    return shape.match(accountId).hasMatch();
+    static const QString reserved(32, QLatin1Char('0'));
+    return accountId != reserved && shape.match(accountId).hasMatch();
 }
 
 bool LocalVault::isPeerId(const QString& userId) {

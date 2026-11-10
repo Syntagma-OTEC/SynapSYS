@@ -114,6 +114,7 @@ private:
     State state_ = State::Idle;
     bool homeward_ = false;         ///< The sign-in under way is the one back to the server left.
     bool quiet_ = false;            ///< A connection the switch itself ends: not a failure of the one tried.
+    quint64 attempt_ = 0;           ///< Which sign-in is under way; a failure told for an earlier one is let go.
     model::SavedServer from_;       ///< The server left.
     model::SavedServer to_;         ///< The server gone over to.
     QString previous_;              ///< The server switched from last, for Ctrl+Tab.

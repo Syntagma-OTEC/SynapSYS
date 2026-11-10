@@ -991,6 +991,10 @@ void UiController::showSwitchingUI() {
 void UiController::endSessionUi() {
     serverHeader_->setSettingsVisible(false);
 
+    // The server's picture and message are its own: the next one's are not shown with them meanwhile.
+    serverGif_.clear();
+    serverMotd_.clear();
+
     // Pages and overlays that act on the server are for this login only.
     pages_->closeAll(synapsys::ui::Scope::Session);
     synapsys::ui::Overlay::closeAll(mainWindow, synapsys::ui::Scope::Session);

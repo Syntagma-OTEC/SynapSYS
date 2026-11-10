@@ -1852,7 +1852,7 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_SETTINGS_CHANGED:            emit limitsReceived(obj["limits"].toObject()); break;
 
     case MAGIC_SERVER_PROFILE_CHANGED:
-        emit serverProfileChanged(obj["name"].toString(), obj["motd"].toString(), obj["icon"].toString(),
+        emit serverProfileChanged(obj["name"].toString(), obj["motd"].toString(), obj.contains("icon"), obj["icon"].toString(),
                                   obj["animated"].toString());
         break;
 

@@ -4,6 +4,8 @@
  * @author SashexSRB
  */
 
+#include <QSignalSpy>
+#include <QImage>
 #include <QtTest>
 #include <QDir>
 #include <QFile>
@@ -54,6 +56,17 @@ namespace {
     const QString kA = QStringLiteral("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA");
     const QString kB = QStringLiteral("BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB");
     const QString kC = QStringLiteral("CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC");
+
+    /** @return A real 16 by 16 PNG, as a source's picture is. */
+    QString smallPng() {
+        QImage img(16, 16, QImage::Format_ARGB32);
+        img.fill(Qt::green);
+        QByteArray out;
+        QBuffer b(&out);
+        b.open(QIODevice::WriteOnly);
+        img.save(&b, "PNG");
+        return QString::fromLatin1(out.toBase64());
+    }
 
     QStringList notesFiles() {
         return QDir(LocalVault::dataDir()).entryList({ QStringLiteral("notes_*") }, QDir::Files);
@@ -246,7 +259,7 @@ private slots:
             { "server", QStringLiteral("Test\u202e\nServer") }, { "place", QStringLiteral("#general") },
             { "author", QString(500, QLatin1Char('a')) }, { "authorId", QStringLiteral("12x") }, { "placeId", QStringLiteral("42") },
             { "messageId", QStringLiteral("99") }, { "serverId", QStringLiteral("a b") }, { "sentMs", QStringLiteral("1700000000000") },
-            { "dm", false }, { "extra", QStringLiteral("dropped") }, { "avatar", QStringLiteral("iVBORw0KGgo=") },
+            { "dm", false }, { "extra", QStringLiteral("dropped") }, { "avatar", smallPng() },
             { "serverIcon", QStringLiteral("<script>") } };
         DmHistoryStore::MessageRecord added;
         QCOMPARE(n.addNote(id, QStringLiteral("kept words"), &added, source), PersonalNotes::Result::Ok);
@@ -257,7 +270,7 @@ private slots:
         QVERIFY(!added.source.contains("extra"));
         QVERIFY(!added.source.contains("dm"));
         QCOMPARE(added.source.value("placeId").toString(), QStringLiteral("42"));
-        QCOMPARE(added.source.value("avatar").toString(), QStringLiteral("iVBORw0KGgo="));
+        QCOMPARE(added.source.value("avatar").toString(), smallPng());
         QVERIFY(!added.source.contains("serverIcon"));
         const QJsonObject huge{ { "avatar", QString(PersonalNotes::kMaxSourcePictureChars + 4, QLatin1Char('A')) } };
         QVERIFY(!PersonalNotes::cleanSource(huge).contains("avatar"));
@@ -661,6 +674,162 @@ private slots:
         QCOMPARE(ics::read(named, mine).events.at(0).repeat, ev::Repeat::None);
         named.replace("FREQ=YEARLY;BYMONTH=12", "FREQ=MONTHLY;BYMONTH=11");
         QCOMPARE(ics::read(named, mine).events.at(0).repeat, ev::Repeat::None);
+    }
+
+    // 16f audit: a notebook that does not read is refused, never written over; nothing throws out of the store.
+    void anUnreadableNotebookIsNeverWrittenOver() {
+        auto& notes = PersonalNotes::instance();
+        QVERIFY(notes.unlock(kA, key('a')));
+        QString id;
+        QCOMPARE(notes.createNotebook(QStringLiteral("kept"), &id), PersonalNotes::Result::Ok);
+        QString other;
+        QCOMPARE(notes.createNotebook(QStringLiteral("other"), &other), PersonalNotes::Result::Ok);
+        QCOMPARE(notes.addNote(id, QStringLiteral("one")), PersonalNotes::Result::Ok);
+        QCOMPARE(notes.addNote(other, QStringLiteral("two")), PersonalNotes::Result::Ok);
+        DmHistoryStore::flushWrites();
+        DmHistoryStore::closeAll();
+
+        // Sealed under some other key now: as a file from another install, or a key gone wrong.
+        const QString path = LocalVault::dataDir() + QStringLiteral("/notes_") + QLatin1String(PersonalNotes::kNotesOwner) + QLatin1Char('_') + id + QStringLiteral(".json");
+        QVERIFY(QFile::exists(path));
+        LocalVault::writeJsonAtomically(path, LocalVault::seal(key('z'), QByteArrayLiteral("[]")));
+        QFile f(path);
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        const QByteArray before = f.readAll();
+        f.close();
+
+        QCOMPARE(notes.addNote(id, QStringLiteral("three")), PersonalNotes::Result::Unreadable);
+        QCOMPARE(notes.editNote(id, QStringLiteral("x"), QStringLiteral("y")), PersonalNotes::Result::Unreadable);
+        QCOMPARE(notes.deleteNote(id, QStringLiteral("x")), PersonalNotes::Result::Unreadable);
+        QCOMPARE(notes.setPinned(id, QStringLiteral("x"), true), PersonalNotes::Result::Unreadable);
+        const QString moving = notes.notes(other).first().id;
+        QCOMPARE(notes.moveNote(other, moving, id), PersonalNotes::Result::Unreadable);
+        QCOMPARE(notes.importNotes(id, QVector<PersonalNotes::Incoming>{ { QStringLiteral("old"), 1000, false, {} } }, nullptr), PersonalNotes::Result::Unreadable);
+        DmHistoryStore::flushWrites();
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        QCOMPARE(f.readAll(), before);
+        f.close();
+        QCOMPARE(notes.notes(other).size(), 1);
+    }
+
+    // 16f audit: an index that does not read is set aside, and the notebooks it named found again on disk.
+    void aBrokenIndexIsSetAsideAndItsNotebooksFoundAgain() {
+        auto& notes = PersonalNotes::instance();
+        QVERIFY(notes.unlock(kA, key('a')));
+        QString first;
+        QString second;
+        QCOMPARE(notes.createNotebook(QStringLiteral("first"), &first), PersonalNotes::Result::Ok);
+        QCOMPARE(notes.createNotebook(QStringLiteral("second"), &second), PersonalNotes::Result::Ok);
+        QCOMPARE(notes.addNote(first, QStringLiteral("a")), PersonalNotes::Result::Ok);
+        QCOMPARE(notes.addNote(second, QStringLiteral("b")), PersonalNotes::Result::Ok);
+        QCOMPARE(notes.addNote(second, QStringLiteral("c")), PersonalNotes::Result::Ok);
+        notes.lock();
+
+        QFile index(LocalVault::dataDir() + QStringLiteral("/notes_index.json"));
+        QVERIFY(index.open(QIODevice::WriteOnly));
+        index.write("{ not json");
+        index.close();
+
+        QVERIFY(notes.unlock(kA, key('a')));
+        QCOMPARE(notes.notebooks().size(), 2);
+        int found = 0;
+        for (const auto& n : notes.notebooks()) {
+            if (n.id == second) QCOMPARE(n.count, 2);
+            found += n.name.startsWith(QStringLiteral("label.recoveredNotebook")) || n.name.startsWith(QStringLiteral("Recovered")) ? 1 : 0;
+        }
+        QCOMPARE(found, 2);
+        QCOMPARE(QDir(LocalVault::dataDir()).entryList({ QStringLiteral("notes_index.json.broken-*") }, QDir::Files).size(), 1);
+        QCOMPARE(notes.notes(second).size(), 2);
+
+        // A sealed index no key opens is kept as it is, and the notes stay locked.
+        notes.lock();
+        keyring().clear();
+        LocalVault::writeJsonAtomically(index.fileName(), LocalVault::seal(key('q'), QByteArrayLiteral("{}")));
+        QFile wraps(LocalVault::dataDir() + QStringLiteral("/notes_keys.json"));
+        wraps.remove();
+        QVERIFY(!notes.unlock(kA, key('a')));
+        QVERIFY(QFile::exists(index.fileName()));
+        for (const QString& name : QDir(LocalVault::dataDir()).entryList({ QStringLiteral("notes_index.json.broken-*") }, QDir::Files))
+            QFile::remove(LocalVault::dataDir() + QLatin1Char('/') + name);
+    }
+
+    // 16f audit: the notes' owner is no account a server can hand out.
+    void theNotesOwnerIsNoAccount() {
+        QVERIFY(!LocalVault::isAccountId(QLatin1String(PersonalNotes::kNotesOwner)));
+        QVERIFY(LocalVault::isAccountId(kA));
+        QVERIFY(LocalVault::accountFile(QStringLiteral("dm_history_"), QLatin1String(PersonalNotes::kNotesOwner), QStringLiteral("1")).isEmpty());
+    }
+
+    // 16f audit: a source's picture is a small PNG, by what its header claims.
+    void aSourcePictureIsASmallPng() {
+        auto png = [](int w, int h) {
+            QImage img(w, h, QImage::Format_ARGB32);
+            img.fill(Qt::red);
+            QByteArray out;
+            QBuffer b(&out);
+            b.open(QIODevice::WriteOnly);
+            img.save(&b, "PNG");
+            return QString::fromLatin1(out.toBase64());
+        };
+        QVERIFY(PersonalNotes::sourcePicture(png(64, 64)));
+        QVERIFY(!PersonalNotes::sourcePicture(png(300, 20)));
+        QVERIFY(!PersonalNotes::sourcePicture(QStringLiteral("R0lGODlhAQABAAAAACw=")));
+        QVERIFY(!PersonalNotes::sourcePicture(QStringLiteral("not base64!")));
+        QVERIFY(!PersonalNotes::sourcePicture(QString()));
+    }
+
+    // 16f audit: an import is one change and one write; a server's picture is kept once in the file.
+    void anImportIsOneChangeAndAPictureIsKeptOnce() {
+        using synapsys::network::PersonalCalendar;
+        QFile::remove(PersonalCalendar::path());
+        auto& notes = PersonalNotes::instance();
+        QVERIFY(notes.unlock(kA, key('a')));
+        auto& calendar = PersonalCalendar::instance();
+        while (!calendar.events().isEmpty()) calendar.remove(calendar.events().first().id);
+
+        QVector<PersonalCalendar::Event> many;
+        const qint64 start = QDateTime(QDate(2027, 1, 4), QTime(9, 0)).toMSecsSinceEpoch();
+        for (int i = 0; i < 300; ++i) {
+            PersonalCalendar::Event e;
+            e.title = QStringLiteral("Item %1").arg(i);
+            e.startMs = start + qint64(i) * 3600 * 1000;
+            e.endMs = e.startMs + 1800 * 1000;
+            many.append(e);
+        }
+        QSignalSpy changed(&calendar, &PersonalCalendar::changed);
+        QCOMPARE(calendar.addMany(many), 300);
+        QCOMPARE(changed.size(), 1);
+        QCOMPARE(calendar.events().size(), 300);
+        while (!calendar.events().isEmpty()) calendar.remove(calendar.events().first().id);
+
+        // Three copies from one server, its picture once in the file, back on each after a lock. A picture that
+        // does not squeeze, so the file's size says how often it is in it.
+        QImage img(64, 64, QImage::Format_ARGB32);
+        for (int y = 0; y < 64; ++y)
+            for (int x = 0; x < 64; ++x) img.setPixel(x, y, qRgb((x * 97 + y * 31) % 256, (x * y * 13) % 256, (x + y * 57) % 256));
+        QByteArray raw;
+        QBuffer b(&raw);
+        b.open(QIODevice::WriteOnly);
+        img.save(&b, "PNG");
+        const QString icon = QString::fromLatin1(raw.toBase64());
+        for (int i = 0; i < 3; ++i) {
+            PersonalCalendar::Event copy = many.at(i);
+            copy.source = QJsonObject{ { "kind", "server" }, { "server", "Test" }, { "serverId", "srv-1" }, { "serverIcon", icon },
+                                       { "channelId", "42" }, { "eventId", QString::number(i + 1) },
+                                       { "snap", QJsonObject{ { "start", QString::number(copy.startMs) }, { "end", QString::number(copy.endMs) },
+                                                              { "title", copy.title } } } };
+            QCOMPARE(calendar.add(copy), PersonalCalendar::Result::Ok);
+        }
+        calendar.flush();
+        QFile file(PersonalCalendar::path());
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        const qint64 size = file.size();
+        file.close();
+        QVERIFY2(size < icon.size() * 2, qPrintable(QStringLiteral("%1 bytes for a picture of %2").arg(size).arg(icon.size())));
+        notes.lock();
+        QVERIFY(notes.unlock(kA, key('a')));
+        QCOMPARE(calendar.events().size(), 3);
+        for (const auto& e : calendar.events()) QCOMPARE(e.source.value("serverIcon").toString(), icon);
     }
 };
 

@@ -29,6 +29,7 @@ public:
         QString id;
         QString name;
         QString iconBase64;
+        QString address;             ///< As the server list shows it, in the tooltip.
         bool current = false;
         bool asksPassword = false;   ///< Its tooltip says it asks for the password; otherwise that it signs in by itself.
     };

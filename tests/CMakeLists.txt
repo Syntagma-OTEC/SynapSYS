@@ -316,6 +316,8 @@ synapsys_add_test(tst_personalnotes    ${CMAKE_SOURCE_DIR}/src/network/PersonalN
         ${CMAKE_SOURCE_DIR}/src/network/DmSessionStore.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/DmRatchet.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
+# A note's source picture is checked by its PNG header (QImageReader).
+target_link_libraries(tst_personalnotes PRIVATE Qt6::Gui)
 synapsys_add_test(tst_localvault       ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/AppLockSettings.cpp
         ${CMAKE_SOURCE_DIR}/src/network/KnownAccounts.cpp

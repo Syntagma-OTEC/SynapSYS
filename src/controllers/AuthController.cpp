@@ -298,14 +298,14 @@ void AuthController::handleLogin() {
     signInTo(serverListController_->selectedServerId(), username, password, ui_->chkAutoLogin->isChecked());
 }
 
-void AuthController::signInTo(const QString& serverId, const QString& username, const QString& password, bool remember) {
+bool AuthController::signInTo(const QString& serverId, const QString& username, const QString& password, bool remember) {
     model::SavedServer server;
     if (serverId.isEmpty() || !serverListController_->serverManager().find(serverId, server)) {
         prompts_->warn(
             QCoreApplication::translate("AppController", "messageBox.noServerSelected.title"),
             QCoreApplication::translate("AppController", "messageBox.noServerSelected.body")
         );
-        return;
+        return false;
     }
 
     QString storageSecret = storageSecretFor(password);
@@ -333,6 +333,7 @@ void AuthController::signInTo(const QString& serverId, const QString& username, 
     pendingStorageSecret_ = storageSecret;
     storageSecret.fill(QChar(u'0'));
     startWaiting(QCoreApplication::translate("AuthController", "label.signingIn"));
+    return true;
 }
 
 void AuthController::handleRegister(const QString& username, const QString& password, const QString& inviteCode) {
@@ -564,11 +565,15 @@ void AuthController::moveDeviceLogin() {
     const bool had = utils::CredentialStore::load(QLatin1String(kRememberedLoginKey), packed);
     if (!had && serverId.isEmpty() && username.isEmpty()) return;
 
-    // To its server's place, as it was; one that cannot be stored there waits for the next start.
+    // To its server's place, as it was; one that cannot be stored there is put back and waits for the next start.
+    // The old one goes first: where the store is a settings file (Windows), removing it would take the new
+    // one, kept under it, too.
     if (had && idShaped(serverId) && !username.isEmpty()) {
         const QJsonObject o = QJsonDocument::fromJson(packed).object();
         const bool asksPassword = o.value("deviceKey").toString().isEmpty();
+        utils::CredentialStore::remove(QLatin1String(kRememberedLoginKey));
         const bool moved = utils::CredentialStore::store(storeKeyFor(serverId), packed, QLatin1String(kRememberedLoginLabel));
+        if (!moved) utils::CredentialStore::store(QLatin1String(kRememberedLoginKey), packed, QLatin1String(kRememberedLoginLabel));
         wipeBytes(packed);
         if (!moved) return;
 
@@ -578,7 +583,8 @@ void AuthController::moveDeviceLogin() {
     }
     wipeBytes(packed);
 
-    utils::CredentialStore::remove(QLatin1String(kRememberedLoginKey));
+    // Not shaped to be moved: given up. Never once the new one is stored (see above).
+    if (!had || !idShaped(serverId) || username.isEmpty()) utils::CredentialStore::remove(QLatin1String(kRememberedLoginKey));
     settings.remove("auth/autoLoginEnabled");
     settings.remove("auth/rememberedServerId");
     settings.remove("auth/rememberedUsername");

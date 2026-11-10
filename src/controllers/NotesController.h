@@ -101,6 +101,8 @@ public:
     void importFrom(const QString& notebookId, const QString& path);
 
 private:
+    bool writeFailedShown_ = false;   ///< The notice that a write failed, once a run.
+
     void rebuildList();
     void reload();
     void refreshPanel();
@@ -146,7 +148,10 @@ private:
     void finishSave(int saveId);
 
     /** @brief Adds a saved message's copy to a notebook, and shows it if that notebook is open. */
-    void saveInto(const QString& notebookId, const QString& text, const QJsonObject& source);
+    bool saveInto(const QString& notebookId, const QString& text, const QJsonObject& source);
+
+    /** @brief Removes the pictures and files sealed for a save that was not kept. */
+    static void dropKept(const PendingSave& save);
 
     /** @brief Moves a note of the open notebook to another. */
     void moveNote(const QString& noteId, const QString& notebookId);

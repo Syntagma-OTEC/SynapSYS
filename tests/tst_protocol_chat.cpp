@@ -381,15 +381,30 @@ private slots:
         b.send(MAGIC_SERVER_PICTURE_REQUEST, { {"hash", hash} });
         QVERIFY(b.await(MAGIC_SERVER_PICTURE_RESPONSE, &f));
         QVERIFY(QByteArray::fromBase64(f.payload.value("gif").toString().toLatin1()).startsWith("GIF89a"));
+        // Once a connection: asked again, it is not sent again.
+        b.send(MAGIC_SERVER_PICTURE_REQUEST, { {"hash", hash} });
+        QVERIFY(b.await(MAGIC_SERVER_PICTURE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("ALREADY_SENT"));
+        QVERIFY(!f.payload.contains("gif"));
         b.send(MAGIC_SERVER_PICTURE_REQUEST, { {"hash", QString(64, QLatin1Char('0'))} });
         QVERIFY(b.await(MAGIC_SERVER_PICTURE_RESPONSE, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("NOT_FOUND"));
+
+        // Only the message changed: the picture does not come with it.
+        b.forget();
+        owner.send(MAGIC_SERVER_PROFILE_UPDATE, { {"motd", QStringLiteral("Just words")} });
+        QVERIFY(owner.await(MAGIC_SERVER_PROFILE_UPDATE_RESPONSE, &f));
+        QVERIFY(b.await(MAGIC_SERVER_PROFILE_CHANGED, &f));
+        QCOMPARE(f.payload.value("motd").toString(), QStringLiteral("Just words"));
+        QVERIFY(!f.payload.contains("icon"));
+        QCOMPARE(f.payload.value("animated").toString(), hash);
 
         // Taken away: no picture at all, still or moving.
         b.forget();
         owner.send(MAGIC_SERVER_PROFILE_UPDATE, { {"picture", QString()} });
         QVERIFY(owner.await(MAGIC_SERVER_PROFILE_UPDATE_RESPONSE, &f));
         QVERIFY(b.await(MAGIC_SERVER_PROFILE_CHANGED, &f));
+        QVERIFY(f.payload.contains("icon"));
         QVERIFY(f.payload.value("icon").toString().isEmpty());
         QVERIFY(f.payload.value("animated").toString().isEmpty());
 

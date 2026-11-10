@@ -125,7 +125,7 @@ void ServerHeader::paintEvent(QPaintEvent* event) {
     const QRect iconRect(kPad, (height() - icon) / 2, icon, icon);
 
     // The same round picture, or initial on a colour, as a member gets.
-    p.drawPixmap(iconRect, MemberItemDelegate::avatarFor(name_, icon_, icon, QColor(), QColor()));
+    p.drawPixmap(iconRect, MemberItemDelegate::avatarFor(name_, icon_, icon, QColor(), QColor(), MemberItemDelegate::serverKey(icon_)));
 
     QFont nameFont = font();
     nameFont.setWeight(QFont::DemiBold);

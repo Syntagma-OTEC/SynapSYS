@@ -67,16 +67,23 @@ namespace {
         return true;
     }
 
-    /** @return The lines of the file with those it folded joined again. */
+    /** @brief Most lines a file is read to: far past any real calendar of the largest size taken. */
+    constexpr qsizetype kMaxLines = 200000;
+
+    /** @return The lines of the file with those it folded joined again; blank ones, which say nothing, left out. */
     QStringList unfold(const QString& text) {
         QStringList lines;
         qsizetype start = 0;
-        while (start <= text.size()) {
+        while (start <= text.size() && lines.size() < kMaxLines) {
             qsizetype end = text.indexOf(QLatin1Char('\n'), start);
             if (end < 0) end = text.size();
 
             QString line = text.mid(start, end - start);
             if (line.endsWith(QLatin1Char('\r'))) line.chop(1);
+            if (line.isEmpty()) {
+                start = end + 1;
+                continue;
+            }
 
             // A line that starts with a space or a tab goes on the one before it.
             if (!lines.isEmpty() && !line.isEmpty() && (line[0] == QLatin1Char(' ') || line[0] == QLatin1Char('\t')))

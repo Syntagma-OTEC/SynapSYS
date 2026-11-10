@@ -23,6 +23,7 @@
 #include "src/ui/pages/ChatPage.h"
 #include "src/ui/pages/OverlayMessages.h"
 #include "src/ui/Menu.h"
+#include "src/utils/AvatarCache.h"
 #include "src/utils/DateTimeFormat.h"
 #include "src/utils/MessageMarkup.h"
 #include "src/utils/AttachmentFiles.h"
@@ -38,6 +39,7 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
+#include <QRegularExpression>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFutureWatcher>
@@ -75,10 +77,22 @@ namespace {
 
     /** @brief The pictures and files a note's text names: kept in the notes' folder, never asked of a server. */
     void markFiles(const QString& text) {
-        const QStringList ids = synapsys::utils::notefiles::idsIn(text);
+        // Only those that are there: an id a note merely names would send a chat's picture of it to the notes'
+        // folder for the rest of the session.
+        QStringList ids = synapsys::utils::notefiles::idsIn(text);
+        ids.removeIf([](const QString& id) { return !QFile::exists(synapsys::utils::notefiles::pathOf(id)); });
         if (ids.isEmpty()) return;
         synapsys::utils::AttachmentImages::instance().markNoteIds(ids);
         synapsys::utils::AttachmentFiles::instance().markNoteIds(ids);
+    }
+
+    /**
+     * @return An imported note's words, kept from being read as pictures, files or cards: those come with the
+     *         note only as the files beside it, never as what its text says.
+     */
+    QString escapeTokens(const QString& text) {
+        static const QRegularExpression token(QStringLiteral("\\A\\s*<(?:img|file|video|audio|link|reply|fwd):"));
+        return token.match(text).hasMatch() ? QStringLiteral("\\") + text : text;
     }
 
     /** @brief Deletes the pictures and files a note's text names, from disk and from memory. */
@@ -135,8 +149,26 @@ void NotesController::connectSignals() {
         refreshForwardable();
     });
     connect(session_, &session::ClientSession::cleared, this, [this] {
+        // Saves still gathering their pictures and files are for the session that ended: dropped, with what they sealed.
+        // A file still being sealed finds its save gone and removes itself.
+        for (const PendingSave& save : std::as_const(saves_)) dropKept(save);
+        saves_.clear();
         PersonalNotes::instance().lock();
         refreshForwardable();
+    });
+
+    // After Delete all, opened afresh for whoever is signed in: a new key, nothing in it.
+    connect(&notes, &PersonalNotes::allDeleted, this, [this] {
+        if (!session_->dmMasterKey().isEmpty()) PersonalNotes::instance().unlock(session_->dmAccountId(), session_->dmMasterKey());
+        refreshForwardable();
+    });
+
+    // A disk that would not take a write: said once a run; what was changed stays in memory meanwhile.
+    connect(&notes, &PersonalNotes::writeFailed, this, [this] {
+        if (writeFailedShown_) return;
+        writeFailedShown_ = true;
+        synapsys::ui::showNotice(uiController_->chatPage(), QMessageBox::Warning, text("messageBox.notesRefused.title"),
+                                 text("messageBox.notesNotWritten.body"));
     });
     connect(session_, &session::ClientSession::currentNotebookChanged, this, [this](const QString& id) {
         if (id.isEmpty() && !shown_.isEmpty()) left();
@@ -317,12 +349,13 @@ void NotesController::refreshPanel() {
     const PersonalNotes::Notebook* notebook = PersonalNotes::instance().notebook(shown_);
     if (!notebook) return;
 
-    // The pinned ones, the last pinned first.
+    // The pinned ones, the last pinned first: the newest hundred, each read for its words on every change.
+    constexpr qsizetype kMostPinnedShown = 100;
     QVector<DmHistoryStore::MessageRecord> all = PersonalNotes::instance().notes(shown_);
     std::stable_sort(all.begin(), all.end(), [](const auto& a, const auto& b) { return a.pinnedAtMs > b.pinnedAtMs; });
     QVector<NotebookPanel::Row> pinned;
     for (const auto& note : all) {
-        if (note.pinnedAtMs == 0) break;
+        if (note.pinnedAtMs == 0 || pinned.size() >= kMostPinnedShown) break;
         pinned.append({ note.id, preview(note.plaintext), QDateTime::fromMSecsSinceEpoch(note.timestampMs) });
     }
     panel_->setNotebook(notebook->name, pinned);
@@ -464,7 +497,7 @@ void NotesController::deleteNotebook(const QString& notebookId) {
     const PersonalNotes::Notebook* notebook = PersonalNotes::instance().notebook(notebookId);
     if (!notebook) return;
     synapsys::ui::askToConfirm(uiController_->chatPage(), text("messageBox.deleteNotebook.title"),
-                               text("messageBox.deleteNotebook.body").arg(notebook->name).arg(notebook->count), [notebookId] {
+                               text("messageBox.deleteNotebook.body").arg(notebook->name, QString::number(notebook->count)), [notebookId] {
         const auto notes = PersonalNotes::instance().notes(notebookId);
         if (PersonalNotes::instance().deleteNotebook(notebookId) != PersonalNotes::Result::Ok) return;
         for (const auto& note : notes) dropFiles(note.plaintext);
@@ -487,14 +520,12 @@ QString NotesController::thumbnail(const QString& base64) {
     // Big enough for a badge drawn at three times its size.
     constexpr int kThumbnailEdge = 64;
     if (base64.isEmpty() || base64.size() > synapsys::utils::AvatarStore::kMaxEntryBase64) return {};
-    QByteArray bytes = QByteArray::fromBase64(base64.toLatin1());
-    QBuffer buffer(&bytes);
-    QImageReader reader(&buffer);
-    const QSize size = reader.size();
-    if (!size.isValid() || size.isEmpty()) return {};
-    reader.setScaledSize(size.scaled(kThumbnailEdge, kThumbnailEdge, Qt::KeepAspectRatioByExpanding));
-    QImage image = reader.read();
-    if (image.isNull()) return {};
+
+    // A server's picture or a member's: read as any untrusted avatar is (PNG or GIF only, its edge bounded),
+    // then made small. Never from a size the picture claims for itself.
+    QImage image = AvatarCache::decodeUntrusted(QByteArray::fromBase64(base64.toLatin1()));
+    if (image.isNull() || image.width() <= 0 || image.height() <= 0) return {};
+    image = image.scaled(kThumbnailEdge, kThumbnailEdge, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
     image = image.copy((image.width() - kThumbnailEdge) / 2, (image.height() - kThumbnailEdge) / 2, kThumbnailEdge, kThumbnailEdge);
 
     QByteArray png;
@@ -696,26 +727,36 @@ void NotesController::finishSave(int saveId) {
                                  text("messageBox.noteFilesMissing.body"));
         return;
     }
-    saveInto(save.notebookId, note, save.source);
+    // Not kept after all: what was sealed for it goes too, or it would fill the notes' room unseen.
+    if (!saveInto(save.notebookId, note, save.source)) {
+        dropKept(save);
+        return;
+    }
     if (left > 0)
         synapsys::ui::showNotice(uiController_->chatPage(), QMessageBox::Information, text("messageBox.savedWithout.title"),
                                  text("messageBox.savedWithout.body").arg(left));
 }
 
-void NotesController::saveInto(const QString& notebookId, const QString& note, const QJsonObject& source) {
+bool NotesController::saveInto(const QString& notebookId, const QString& note, const QJsonObject& source) {
     DmHistoryStore::MessageRecord added;
     const PersonalNotes::Result result = PersonalNotes::instance().addNote(notebookId, note, &added, source);
     if (result == PersonalNotes::Result::Empty) {
         synapsys::ui::showNotice(uiController_->chatPage(), QMessageBox::Information, text("messageBox.notesRefused.title"),
                                  text("messageBox.nothingToSave.body"));
-        return;
+        return false;
     }
     if (result != PersonalNotes::Result::Ok) {
         refused(int(result));
-        return;
+        return false;
     }
     markFiles(added.plaintext);
     if (isOpen() && shown_ == notebookId) uiController_->getMessageModel()->addMessage(toMessage(added));
+    return true;
+}
+
+void NotesController::dropKept(const PendingSave& save) {
+    for (const auto& kept : save.keptPictures) QFile::remove(utils::notefiles::pathOf(kept.id));
+    for (const auto& kept : save.keptFiles) QFile::remove(utils::notefiles::pathOf(kept.id));
 }
 
 void NotesController::moveNote(const QString& noteId, const QString& notebookId) {
@@ -745,7 +786,7 @@ void NotesController::exportNotebookTo(const QString& notebookId, const QString&
     const QString base = utils::MessageMarkup::safeFileName(name, 48);
     QString folder = QDir(parent).filePath(base.isEmpty() ? QStringLiteral("notebook") : base);
     for (int n = 2; QFileInfo::exists(folder) && n < 1000; ++n)
-        folder = QDir(parent).filePath(QStringLiteral("%1 (%2)").arg(base.isEmpty() ? QStringLiteral("notebook") : base).arg(n));
+        folder = QDir(parent).filePath(QStringLiteral("%1 (%2)").arg(base.isEmpty() ? QStringLiteral("notebook") : base, QString::number(n)));
 
     // Each note's words, a saved one under the line saying where from, then its pictures and files as links.
     struct Out { bool image = false; utils::MessageMarkup::Attachment picture; utils::MessageMarkup::FileAttachment file; QString path; };
@@ -756,8 +797,8 @@ void NotesController::exportNotebookTo(const QString& notebookId, const QString&
         const QFileInfo info(safe.isEmpty() ? QStringLiteral("file") : safe);
         QString candidate = info.fileName();
         for (int n = 2; taken.contains(candidate.toLower()); ++n)
-            candidate = info.suffix().isEmpty() ? QStringLiteral("%1 (%2)").arg(info.completeBaseName()).arg(n)
-                                                : QStringLiteral("%1 (%2).%3").arg(info.completeBaseName()).arg(n).arg(info.suffix());
+            candidate = info.suffix().isEmpty() ? QStringLiteral("%1 (%2)").arg(info.completeBaseName(), QString::number(n))
+                                                : QStringLiteral("%1 (%2).%3").arg(info.completeBaseName(), QString::number(n), info.suffix());
         taken.insert(candidate.toLower());
         return QStringLiteral("files/") + candidate;
     };
@@ -809,7 +850,7 @@ void NotesController::exportNotebookTo(const QString& notebookId, const QString&
                                  text(ok ? "messageBox.notebookExported.title" : "messageBox.notebookNotExported.title"),
                                  ok ? text("messageBox.notebookExported.body").arg(QDir::toNativeSeparators(folder))
                                     : failed < 0 ? text("messageBox.notebookNotExported.body")
-                                                 : text("messageBox.exportedWithout.body").arg(QDir::toNativeSeparators(folder)).arg(failed));
+                                                 : text("messageBox.exportedWithout.body").arg(QDir::toNativeSeparators(folder), QString::number(failed)));
     });
     watcher->setFuture(QtConcurrent::run([folder, markdown, outs]() {
         // -1: nothing written; else how many of its pictures and files could not be.
@@ -880,7 +921,7 @@ void NotesController::importFrom(const QString& notebookId, const QString& path)
         for (qsizetype i = 0; i < notes.size(); ++i) {
             const Brought& b = brought.value(i);
             filesFailed += b.failed;
-            const QString note = utils::MessageMarkup::withAttachments(b.pictures, utils::MessageMarkup::withFiles(b.files, notes.at(i).text));
+            const QString note = utils::MessageMarkup::withAttachments(b.pictures, utils::MessageMarkup::withFiles(b.files, escapeTokens(notes.at(i).text)));
             markFiles(note);
             incoming.append({ note, notes.at(i).timestampMs, notes.at(i).pinned, notes.at(i).source });
         }
@@ -963,6 +1004,7 @@ void NotesController::refused(int result) {
         case R::TooMany:     key = "messageBox.tooManyNotebooks.body"; break;
         case R::NameInvalid: key = "messageBox.notebookNameInvalid.body"; break;
         case R::Locked:      key = "messageBox.notesLocked.body"; break;
+        case R::Unreadable:  key = "messageBox.notebookUnreadable.body"; break;
         default:             return;
     }
     synapsys::ui::showNotice(uiController_->chatPage(), QMessageBox::Warning, text("messageBox.notesRefused.title"), text(key));

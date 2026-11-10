@@ -10,7 +10,9 @@
 #include "src/utils/CredentialStore.h"
 #include "src/utils/TextSanitize.h"
 
+#include <QBuffer>
 #include <QCoreApplication>
+#include <QImageReader>
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
@@ -18,6 +20,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QRegularExpression>
+#include <QSet>
 
 #include <sodium.h>
 
@@ -72,20 +75,53 @@ bool PersonalNotes::unlock(const QString& accountId, const QByteArray& masterKey
     QJsonObject keys = LocalVault::readJson(keysPath());
     QJsonObject wraps = keys.value("wraps").toObject();
 
-    // From what this run opened, then the keyring, then this account's own wrap.
-    QByteArray key = key_;
-    if (key.isEmpty() && utils::CredentialStore::available()) {
-        QByteArray stored;
-        if (utils::CredentialStore::load(kKeyringKey, stored) && stored.size() == kKeyBytes) key = stored;
+    // What this run opened, then the keyring, then this account's own wrap: the first that opens the index,
+    // when there is one. A keyring copied from elsewhere holds some other key; trusted, it would hide the notes.
+    QVector<QByteArray> candidates;
+    QByteArray fromKeyring;
+    if (!key_.isEmpty()) candidates.append(key_);
+    if (utils::CredentialStore::available()) {
+        if (utils::CredentialStore::load(kKeyringKey, fromKeyring) && fromKeyring.size() == kKeyBytes) candidates.append(fromKeyring);
+        else fromKeyring.clear();
     }
-    if (key.isEmpty() && wraps.contains(accountId)) {
+    if (wraps.contains(accountId)) {
+        QByteArray wrapped;
         try {
-            key = LocalVault::open(masterKey, wraps.value(accountId).toObject());
+            wrapped = LocalVault::open(masterKey, wraps.value(accountId).toObject());
         } catch (const std::exception&) {
-            key.clear();
+            wrapped.clear();
         }
-        if (key.size() != kKeyBytes) key.clear();
+        if (wrapped.size() == kKeyBytes) candidates.append(wrapped);
     }
+
+    const QJsonObject index = LocalVault::readJson(indexPath());
+    auto opensIndex = [&index](const QByteArray& candidate) {
+        if (index.isEmpty()) return true;
+        try {
+            QByteArray plain = LocalVault::open(candidate, index);
+            sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
+            return true;
+        } catch (const std::exception&) {
+            return false;
+        }
+    };
+    QByteArray key;
+    for (const QByteArray& candidate : std::as_const(candidates))
+        if (opensIndex(candidate)) {
+            key = candidate;
+            break;
+        }
+    // None opens it. Still a sealed file: under some other key, so locked, as before, and nothing written over it.
+    // Broken: set aside when it is read, and the notebooks found again under the first key there is.
+    const bool sealedIndex = index.contains(QStringLiteral("cipher"));
+    if (key.isEmpty() && !candidates.isEmpty() && !sealedIndex) key = candidates.first();
+    for (QByteArray& candidate : candidates) sodium_memzero(candidate.data(), static_cast<size_t>(candidate.size()));
+    candidates.clear();
+
+    // The keyring is put right when what it held was not the notes' key.
+    if (!key.isEmpty() && !fromKeyring.isEmpty() && fromKeyring != key && opensIndex(key))
+        utils::CredentialStore::store(kKeyringKey, key, QStringLiteral("SynapSYS personal notes"));
+    if (!fromKeyring.isEmpty()) sodium_memzero(fromKeyring.data(), static_cast<size_t>(fromKeyring.size()));
 
     // Never made on this device: made now. Made, but by an account this one cannot open: locked.
     if (key.isEmpty()) {
@@ -99,12 +135,18 @@ bool PersonalNotes::unlock(const QString& accountId, const QByteArray& masterKey
         if (utils::CredentialStore::available()) utils::CredentialStore::store(kKeyringKey, key, QStringLiteral("SynapSYS personal notes"));
     }
 
-    // This account opens them from now on, whatever becomes of the keyring.
+    // This account opens them from now on, whatever becomes of the keyring. Not written: they open for this run,
+    // and the wrap is tried again at the next sign-in.
     if (!wraps.contains(accountId)) {
         wraps.insert(accountId, LocalVault::seal(masterKey, key));
         keys.insert("version", 1);
         keys.insert("wraps", wraps);
-        LocalVault::writeJsonAtomically(keysPath(), keys);
+        try {
+            LocalVault::writeJsonAtomically(keysPath(), keys);
+        } catch (const std::exception& e) {
+            qWarning() << "The notes key could not be kept for this account:" << e.what();
+            emit writeFailed();
+        }
     }
 
     const bool changed = key_ != key;
@@ -183,12 +225,20 @@ PersonalNotes::Result PersonalNotes::deleteNotebook(const QString& id) {
 }
 
 QVector<DmHistoryStore::MessageRecord> PersonalNotes::notes(const QString& notebookId) const {
-    if (!isOpen() || !notebook(notebookId)) return {};
+    QVector<DmHistoryStore::MessageRecord> out;
+    readNotes(notebookId, out);
+    return out;
+}
+
+bool PersonalNotes::readNotes(const QString& notebookId, QVector<DmHistoryStore::MessageRecord>& out) const {
+    out.clear();
+    if (!isOpen() || !notebook(notebookId)) return false;
     try {
-        return DmHistoryStore::load(QLatin1String(kNotesOwner), notebookId, key_);
+        out = DmHistoryStore::load(QLatin1String(kNotesOwner), notebookId, key_);
+        return true;
     } catch (const std::exception& e) {
         qWarning() << "A notebook could not be read:" << e.what();
-        return {};
+        return false;
     }
 }
 
@@ -218,12 +268,26 @@ QJsonObject PersonalNotes::cleanSource(const QJsonObject& source) {
     if (const QString id = source.value("serverId").toString(); serverId.match(id).hasMatch()) out.insert("serverId", id);
     if (const qint64 sent = source.value("sentMs").toString().toLongLong(); sent > 0) out.insert("sentMs", QString::number(sent));
     if (source.value("dm").toBool()) out.insert("dm", true);
-    static const QRegularExpression base64(QStringLiteral("^[A-Za-z0-9+/]+={0,2}$"));
     for (const char* key : { "avatar", "serverIcon" }) {
         const QString picture = source.value(QLatin1String(key)).toString();
-        if (picture.size() <= kMaxSourcePictureChars && base64.match(picture).hasMatch()) out.insert(QLatin1String(key), picture);
+        if (sourcePicture(picture)) out.insert(QLatin1String(key), picture);
     }
     return out;
+}
+
+bool PersonalNotes::sourcePicture(const QString& base64) {
+    static const QRegularExpression shape(QStringLiteral("^[A-Za-z0-9+/]+={0,2}$"));
+    if (base64.isEmpty() || base64.size() > kMaxSourcePictureChars || !shape.match(base64).hasMatch()) return false;
+
+    QByteArray bytes = QByteArray::fromBase64(base64.toLatin1());
+    QBuffer buffer(&bytes);
+    buffer.open(QIODevice::ReadOnly);
+    QImageReader reader(&buffer);
+    reader.setAutoDetectImageFormat(false);
+    reader.setFormat("png");
+    const QSize size = reader.size();
+    return size.isValid() && size.width() > 0 && size.height() > 0
+        && size.width() <= kMaxSourcePictureEdge && size.height() <= kMaxSourcePictureEdge;
 }
 
 PersonalNotes::Result PersonalNotes::addNote(const QString& notebookId, const QString& text, DmHistoryStore::MessageRecord* added,
@@ -236,7 +300,9 @@ PersonalNotes::Result PersonalNotes::addNote(const QString& notebookId, const QS
     if (wordsLength(kept) > kMaxNoteChars || kept.size() > kMaxNoteTextChars) return Result::TooLong;
 
     // Within what the history store keeps, so it never drops the oldest notes to make room.
-    const QVector<DmHistoryStore::MessageRecord> all = notes(notebookId);
+    // One that does not read is not written to: the store would throw, or write over what it could not read.
+    QVector<DmHistoryStore::MessageRecord> all;
+    if (!readNotes(notebookId, all)) return Result::Unreadable;
     if (all.size() >= kMaxNotes) return Result::Full;
     qint64 chars = kept.size();
     for (const auto& r : all) chars += r.plaintext.size();
@@ -262,13 +328,14 @@ PersonalNotes::Result PersonalNotes::moveNote(const QString& from, const QString
     if (!find(from) || !find(to)) return Result::NoSuchNotebook;
     if (from == to) return Result::Ok;
 
-    QVector<DmHistoryStore::MessageRecord> source = notes(from);
+    QVector<DmHistoryStore::MessageRecord> source;
+    QVector<DmHistoryStore::MessageRecord> target;
+    if (!readNotes(from, source) || !readNotes(to, target)) return Result::Unreadable;
     const auto it = std::find_if(source.cbegin(), source.cend(), [&](const auto& r) { return r.event.isEmpty() && r.id == noteId; });
     if (it == source.cend()) return Result::NoSuchNote;
     DmHistoryStore::MessageRecord moved = *it;
 
     // Within what the other notebook holds.
-    QVector<DmHistoryStore::MessageRecord> target = notes(to);
     if (target.size() >= kMaxNotes) return Result::Full;
     qint64 chars = moved.plaintext.size();
     for (const auto& r : target) chars += r.plaintext.size();
@@ -280,7 +347,7 @@ PersonalNotes::Result PersonalNotes::moveNote(const QString& from, const QString
         DmHistoryStore::appendMessage(QLatin1String(kNotesOwner), to, key_, moved);
     } else {
         target.append(moved);
-        rewrite(to, target);
+        if (!rewrite(to, target)) return Result::Unreadable;
     }
     DmHistoryStore::deleteMessageRecord(QLatin1String(kNotesOwner), from, key_, QLatin1String(kAuthor), noteId);
 
@@ -296,9 +363,14 @@ PersonalNotes::Result PersonalNotes::importNotes(const QString& notebookId, cons
     if (!isOpen()) return Result::Locked;
     if (!find(notebookId)) return Result::NoSuchNotebook;
 
-    QVector<DmHistoryStore::MessageRecord> all = notes(notebookId);
+    QVector<DmHistoryStore::MessageRecord> all;
+    if (!readNotes(notebookId, all)) return Result::Unreadable;
     qint64 chars = 0;
-    for (const auto& r : all) chars += r.plaintext.size();
+    QSet<QString> ids;
+    for (const auto& r : all) {
+        chars += r.plaintext.size();
+        ids.insert(r.id);
+    }
     const qint64 newestBefore = all.isEmpty() ? 0 : all.last().timestampMs;
 
     // Each that fits, as written; the rest left out.
@@ -319,7 +391,8 @@ PersonalNotes::Result PersonalNotes::importNotes(const QString& notebookId, cons
         record.pinnedAtMs = in.pinned ? now : 0;
         record.pinnedBy = in.pinned ? QLatin1String(kAuthor) : QString();
         record.source = cleanSource(in.source);
-        do { record.id = ::synapsys::network::noteId(); } while (DmHistoryStore::hasId(all, record.id));
+        do { record.id = ::synapsys::network::noteId(); } while (ids.contains(record.id));
+        ids.insert(record.id);
 
         inOrder = inOrder && record.timestampMs >= previous;
         previous = record.timestampMs;
@@ -333,8 +406,8 @@ PersonalNotes::Result PersonalNotes::importNotes(const QString& notebookId, cons
     if (inOrder) {
         for (qsizetype i = all.size() - added; i < all.size(); ++i)
             DmHistoryStore::appendMessage(QLatin1String(kNotesOwner), notebookId, key_, all.at(i));
-    } else {
-        rewrite(notebookId, all);
+    } else if (!rewrite(notebookId, all)) {
+        return Result::Unreadable;
     }
 
     if (kept) *kept = added;
@@ -343,11 +416,16 @@ PersonalNotes::Result PersonalNotes::importNotes(const QString& notebookId, cons
     return Result::Ok;
 }
 
-void PersonalNotes::rewrite(const QString& notebookId, QVector<DmHistoryStore::MessageRecord> records) {
+bool PersonalNotes::rewrite(const QString& notebookId, QVector<DmHistoryStore::MessageRecord> records) {
     std::stable_sort(records.begin(), records.end(), [](const auto& a, const auto& b) { return a.timestampMs < b.timestampMs; });
-    DmHistoryStore::remove(QLatin1String(kNotesOwner), notebookId);
-    for (const auto& r : records) DmHistoryStore::appendMessage(QLatin1String(kNotesOwner), notebookId, key_, r);
+    try {
+        DmHistoryStore::replaceAll(QLatin1String(kNotesOwner), notebookId, key_, records);
+    } catch (const std::exception& e) {
+        qWarning() << "A notebook could not be written anew:" << e.what();
+        return false;
+    }
     DmHistoryStore::flushWrites();
+    return true;
 }
 
 PersonalNotes::Result PersonalNotes::editNote(const QString& notebookId, const QString& noteId, const QString& text) {
@@ -356,6 +434,13 @@ PersonalNotes::Result PersonalNotes::editNote(const QString& notebookId, const Q
     const QString kept = noteText(text);
     if (kept.trimmed().isEmpty()) return Result::Empty;
     if (wordsLength(kept) > kMaxNoteChars || kept.size() > kMaxNoteTextChars) return Result::TooLong;
+
+    // Within the notebook's bound as an added note is: the store would drop the oldest notes to make room.
+    QVector<DmHistoryStore::MessageRecord> all;
+    if (!readNotes(notebookId, all)) return Result::Unreadable;
+    qint64 chars = kept.size();
+    for (const auto& r : all) chars += r.id == noteId && r.event.isEmpty() ? 0 : r.plaintext.size();
+    if (chars > kMaxNotebookChars) return Result::Full;
 
     if (!DmHistoryStore::editMessage(QLatin1String(kNotesOwner), notebookId, key_, QLatin1String(kAuthor), noteId, kept))
         return Result::NoSuchNote;
@@ -368,6 +453,8 @@ PersonalNotes::Result PersonalNotes::deleteNote(const QString& notebookId, const
     if (!isOpen()) return Result::Locked;
     if (!find(notebookId)) return Result::NoSuchNotebook;
 
+    QVector<DmHistoryStore::MessageRecord> all;
+    if (!readNotes(notebookId, all)) return Result::Unreadable;
     if (!DmHistoryStore::deleteMessageRecord(QLatin1String(kNotesOwner), notebookId, key_, QLatin1String(kAuthor), noteId))
         return Result::NoSuchNote;
     touch(notebookId, -1);
@@ -379,6 +466,8 @@ PersonalNotes::Result PersonalNotes::setPinned(const QString& notebookId, const 
     if (!isOpen()) return Result::Locked;
     if (!find(notebookId)) return Result::NoSuchNotebook;
 
+    QVector<DmHistoryStore::MessageRecord> all;
+    if (!readNotes(notebookId, all)) return Result::Unreadable;
     const qint64 at = pinned ? QDateTime::currentMSecsSinceEpoch() : 0;
     if (!DmHistoryStore::setPinned(QLatin1String(kNotesOwner), notebookId, key_, noteId, at,
                                    pinned ? QLatin1String(kAuthor) : QString()))
@@ -388,7 +477,9 @@ PersonalNotes::Result PersonalNotes::setPinned(const QString& notebookId, const 
 }
 
 void PersonalNotes::deleteAll() {
-    // Every notebook on disk, open or not, listed or not; then the index, the wraps and the keyring's copy of the key.
+    // Every notebook listed, written yet or not (remove() drops one still waiting to be written), and every one
+    // on disk, listed or not; then the index, the wraps and the keyring's copy of the key.
+    for (const Notebook& n : std::as_const(notebooks_)) DmHistoryStore::remove(QLatin1String(kNotesOwner), n.id);
     const QString prefix = QStringLiteral("notes_%1_").arg(QLatin1String(kNotesOwner));
     for (const QString& name : QDir(LocalVault::dataDir()).entryList({ prefix + QStringLiteral("*.json") }, QDir::Files)) {
         const QString id = name.mid(prefix.size()).chopped(5);
@@ -396,8 +487,11 @@ void PersonalNotes::deleteAll() {
     }
     QFile::remove(indexPath());
     QFile::remove(keysPath());
-    // My calendar is sealed under the same key: it goes with it (PersonalCalendar::path()).
-    QFile::remove(LocalVault::dataDir() + QStringLiteral("/calendar.json"));
+    // My calendar is sealed under the same key: it goes with it (PersonalCalendar::path()), and any copy set aside.
+    // So do index copies set aside, unreadable without the key that goes now.
+    for (const QString& name : QDir(LocalVault::dataDir()).entryList({ QStringLiteral("calendar.json*"), QStringLiteral("notes_index.json.broken-*") },
+                                                                      QDir::Files))
+        QFile::remove(LocalVault::dataDir() + QLatin1Char('/') + name);
     QDir(utils::noteFilesDir()).removeRecursively();
     if (utils::CredentialStore::available()) utils::CredentialStore::remove(kKeyringKey);
 
@@ -407,6 +501,7 @@ void PersonalNotes::deleteAll() {
     lockedElsewhere_ = false;
     emit openChanged();
     emit notebooksChanged();
+    emit allDeleted();
 }
 
 QJsonObject PersonalNotes::seal(const QByteArray& plain) const {
@@ -445,13 +540,25 @@ void PersonalNotes::touch(const QString& notebookId, int countDelta) {
 void PersonalNotes::loadIndex() {
     notebooks_.clear();
     const QJsonObject envelope = LocalVault::readJson(indexPath());
-    if (envelope.isEmpty()) return;
+    if (envelope.isEmpty() && !QFile::exists(indexPath())) return;
 
+    // One that does not read is not written over: set aside, and the notebooks it named found again on disk.
+    // Their names were only in it; their notes are not.
     QByteArray plain;
-    try {
-        plain = LocalVault::open(key_, envelope);
-    } catch (const std::exception& e) {
-        qWarning() << "The notebook index could not be read:" << e.what();
+    bool read = !envelope.isEmpty();
+    if (read) {
+        try {
+            plain = LocalVault::open(key_, envelope);
+        } catch (const std::exception& e) {
+            qWarning() << "The notebook index could not be read:" << e.what();
+            read = false;
+        }
+    }
+    if (!read || !QJsonDocument::fromJson(plain).isObject()) {
+        if (!plain.isEmpty()) sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
+        QFile::rename(indexPath(), indexPath() + QStringLiteral(".broken-") + QString::number(QDateTime::currentMSecsSinceEpoch()));
+        recoverNotebooks();
+        saveIndex();
         return;
     }
 
@@ -468,9 +575,38 @@ void PersonalNotes::loadIndex() {
         if (!LocalVault::isPeerId(n.id) || n.name.isEmpty() || find(n.id)) continue;
         notebooks_.append(n);
     }
+    sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
 }
 
-void PersonalNotes::saveIndex() const {
+void PersonalNotes::recoverNotebooks() {
+    const QString prefix = QStringLiteral("notes_%1_").arg(QLatin1String(kNotesOwner));
+    int found = 0;
+    for (const QString& name : QDir(LocalVault::dataDir()).entryList({ prefix + QStringLiteral("*.json") }, QDir::Files, QDir::Name)) {
+        if (notebooks_.size() >= kMaxNotebooks) break;
+        const QString id = name.mid(prefix.size()).chopped(5);
+        if (!LocalVault::isPeerId(id) || find(id)) continue;
+
+        // Only what opens under this key: the rest stay on disk as they are.
+        QVector<DmHistoryStore::MessageRecord> records;
+        try {
+            records = DmHistoryStore::load(QLatin1String(kNotesOwner), id, key_);
+        } catch (const std::exception&) {
+            continue;
+        }
+        Notebook n;
+        n.id = id;
+        n.name = QCoreApplication::translate("PersonalNotes", "label.recoveredNotebook").arg(++found);
+        for (const auto& r : std::as_const(records)) {
+            if (!r.event.isEmpty()) continue;
+            ++n.count;
+            n.lastMs = std::max(n.lastMs, r.timestampMs);
+        }
+        n.count = std::min(n.count, kMaxNotes);
+        notebooks_.append(n);
+    }
+}
+
+void PersonalNotes::saveIndex() {
     if (key_.isEmpty()) return;
 
     QJsonArray list;
@@ -479,6 +615,13 @@ void PersonalNotes::saveIndex() const {
     const QByteArray plain = QJsonDocument(QJsonObject{ {"version", 1}, {"notebooks", list} }).toJson(QJsonDocument::Compact);
     QJsonObject envelope = LocalVault::seal(key_, plain);
     envelope.insert("version", 1);
-    LocalVault::writeJsonAtomically(indexPath(), envelope);
+
+    // A disk that is full or held by another program: kept in memory, written with the next change.
+    try {
+        LocalVault::writeJsonAtomically(indexPath(), envelope);
+    } catch (const std::exception& e) {
+        qWarning() << "The notebook index could not be written:" << e.what();
+        emit writeFailed();
+    }
 }
 }

@@ -10,6 +10,8 @@
 #include "src/model/Lists.h"
 #include "src/utils/TextSanitize.h"
 
+#include <QCoreApplication>
+#include <QSet>
 #include <QDateTime>
 #include <QFile>
 #include <QJsonArray>
@@ -30,6 +32,9 @@ namespace {
 
     /** @brief How long a change waits to be written, so a burst of them is one write. */
     constexpr int kSaveDelayMs = 400;
+
+    /** @brief How long a write that failed waits before it is tried again. */
+    constexpr int kRetryMs = 30000;
 
     /** @brief The file's shape; one this side does not know is put aside. */
     constexpr int kVersion = 1;
@@ -107,6 +112,9 @@ PersonalCalendar::PersonalCalendar(QObject* parent) : QObject(parent) {
     save_->setInterval(kSaveDelayMs);
     connect(save_, &QTimer::timeout, this, &PersonalCalendar::flush);
 
+    // Written before the app goes: a change made in the last moment is not left behind.
+    connect(QCoreApplication::instance(), &QCoreApplication::aboutToQuit, this, &PersonalCalendar::flush);
+
     // Open with the notes, locked with them; written while their key is still there.
     connect(&PersonalNotes::instance(), &PersonalNotes::aboutToLock, this, &PersonalCalendar::flush);
     connect(&PersonalNotes::instance(), &PersonalNotes::openChanged, this, [this] {
@@ -182,9 +190,7 @@ QJsonObject PersonalCalendar::cleanSource(const QJsonObject& source) {
         for (const char* key : { "channelId", "eventId" }) id(key, digits);
         static const QRegularExpression serverId(QStringLiteral("^[A-Za-z0-9_.:-]{1,64}$"));
         id("serverId", serverId);
-        static const QRegularExpression base64(QStringLiteral("^[A-Za-z0-9+/]+={0,2}$"));
-        if (const QString icon = source.value("serverIcon").toString();
-            icon.size() <= PersonalNotes::kMaxSourcePictureChars && base64.match(icon).hasMatch())
+        if (const QString icon = source.value("serverIcon").toString(); PersonalNotes::sourcePicture(icon))
             out.insert("serverIcon", icon);
         if (const qint64 saved = source.value("savedMs").toString().toLongLong(); saved > 0) out.insert("savedMs", QString::number(saved));
         out.insert("snap", cleanSnapshot(source.value("snap").toObject()));
@@ -352,6 +358,29 @@ PersonalCalendar::Result PersonalCalendar::add(const Event& e, QString* id) {
     return Result::Ok;
 }
 
+int PersonalCalendar::addMany(const QVector<Event>& events) {
+    if (!open_) return 0;
+
+    QSet<QString> ids;
+    for (const Event& e : std::as_const(events_)) ids.insert(e.id);
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    int added = 0;
+    for (const Event& e : events) {
+        if (events_.size() >= kMaxEvents) break;
+        std::optional<Event> kept = clean(e);
+        if (!kept) continue;
+        do { kept->id = newId(); } while (ids.contains(kept->id));
+        ids.insert(kept->id);
+        kept->changedMs = now;
+        events_.append(*kept);
+        ++added;
+    }
+    if (added == 0) return 0;
+    saveSoon();
+    emit changed();
+    return added;
+}
+
 PersonalCalendar::Result PersonalCalendar::update(const Event& e) {
     if (!open_) return Result::Locked;
     const auto it = std::find_if(events_.begin(), events_.end(), [&](const Event& x) { return x.id == e.id; });
@@ -383,21 +412,41 @@ void PersonalCalendar::setRemindedUntil(qint64 ms) {
 }
 
 void PersonalCalendar::saveSoon() {
-    save_->start();
+    save_->start(kSaveDelayMs);
 }
 
 void PersonalCalendar::flush() {
     save_->stop();
     if (!open_) return;
 
+    // Each server's picture once in the file, not once in each event saved from it.
     QJsonArray list;
-    for (const Event& e : std::as_const(events_)) list.append(toJson(e));
-    const QJsonObject plain{ { "events", list }, { "remindedUntil", QString::number(remindedUntil_) } };
+    QJsonObject icons;
+    for (const Event& e : std::as_const(events_)) {
+        QJsonObject o = toJson(e);
+        QJsonObject source = o.value("source").toObject();
+        const QString icon = source.take("serverIcon").toString();
+        const QString server = source.value("serverId").toString();
+        if (!icon.isEmpty() && !server.isEmpty()) {
+            icons.insert(server, icon);
+            o.insert("source", source);
+        }
+        list.append(o);
+    }
+    const QJsonObject plain{ { "events", list }, { "icons", icons }, { "remindedUntil", QString::number(remindedUntil_) } };
     QByteArray bytes = QJsonDocument(plain).toJson(QJsonDocument::Compact);
     const QJsonObject sealed = PersonalNotes::instance().seal(bytes);
     sodium_memzero(bytes.data(), static_cast<size_t>(bytes.size()));
     if (sealed.isEmpty()) return;
-    LocalVault::writeJsonAtomically(path(), QJsonObject{ { "version", kVersion }, { "sealed", sealed } });
+
+    // A disk that is full or a file held by another program: kept in memory, and tried again in a while.
+    try {
+        LocalVault::writeJsonAtomically(path(), QJsonObject{ { "version", kVersion }, { "sealed", sealed } });
+    } catch (const std::exception& e) {
+        qWarning() << "My calendar could not be written:" << e.what();
+        save_->start(kRetryMs);
+        emit writeFailed();
+    }
 }
 
 void PersonalCalendar::load() {
@@ -415,9 +464,21 @@ void PersonalCalendar::load() {
         if (file.value("version").toInt() != kVersion || read.isEmpty()) {
             QFile::rename(path(), path() + QStringLiteral(".broken-") + QString::number(QDateTime::currentMSecsSinceEpoch()));
         } else {
+            // Each server's picture put back on the events saved from it (a file from before kept one in each).
+            const QJsonObject icons = read.value("icons").toObject();
+            QSet<QString> ids;
             for (const QJsonValue& v : read.value("events").toArray()) {
                 if (events_.size() >= kMaxEvents) break;
-                if (const auto e = fromJson(v.toObject()); e && !event(e->id)) events_.append(*e);
+                QJsonObject o = v.toObject();
+                QJsonObject source = o.value("source").toObject();
+                if (const QString icon = icons.value(source.value("serverId").toString()).toString(); !icon.isEmpty() && !source.contains("serverIcon")) {
+                    source.insert("serverIcon", icon);
+                    o.insert("source", source);
+                }
+                if (const auto e = fromJson(o); e && !ids.contains(e->id)) {
+                    ids.insert(e->id);
+                    events_.append(*e);
+                }
             }
             remindedUntil_ = read.value("remindedUntil").toString().toLongLong();
         }

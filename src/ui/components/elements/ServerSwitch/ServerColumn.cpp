@@ -5,6 +5,7 @@
 #include "src/ui/Avatars.h"
 #include "src/ui/Icons.h"
 #include "src/ui/PlainText.h"
+#include "src/ui/components/delegates/MemberItemDelegate.h"
 #include "src/utils/AvatarCache.h"
 
 #include <QAbstractButton>
@@ -42,7 +43,8 @@ namespace {
             QPainter p(this);
             p.setRenderHint(QPainter::Antialiasing, true);
             p.setOpacity(entry_.current || underMouse() || hasFocus() ? 1.0 : 0.9);
-            p.drawPixmap(rect(), synapsys::ui::avatar::of(entry_.name, entry_.iconBase64, kBadge));
+            p.drawPixmap(rect(), synapsys::ui::avatar::of(entry_.name, entry_.iconBase64, kBadge, false,
+                                                          MemberItemDelegate::serverKey(entry_.iconBase64)));
             if (hasFocus()) {
                 p.setOpacity(1.0);
                 p.setPen(QPen(synapsys::theme::ThemeColors::instance().color(QStringLiteral("accent")), 2));
@@ -147,8 +149,11 @@ void ServerColumn::setServers(const QVector<Entry>& servers) {
     for (const Entry& entry : servers) {
         auto* badge = new Badge(entry, this);
         // The servers' own words, never markup.
+        // With its address: a name is the server's own choice, and two may share one.
         const QString state = entry.current ? QString() : entry.asksPassword ? tr("tooltip.columnAsksPassword") : tr("tooltip.columnSignsIn");
-        badge->setToolTip(synapsys::ui::plainToolTip(state.isEmpty() ? entry.name : entry.name + QStringLiteral(" · ") + state));
+        QString tip = entry.name + QLatin1Char('\n') + entry.address;
+        if (!state.isEmpty()) tip += QStringLiteral(" · ") + state;
+        badge->setToolTip(synapsys::ui::plainToolTip(tip));
         badge->installEventFilter(this);
         const QString id = entry.id;
         connect(badge, &QAbstractButton::clicked, this, [this, id] { emit serverPicked(id); });

@@ -119,8 +119,9 @@ public:
     /**
      * @brief Signs in to a saved server with a password, as the sign-in page does, without it.
      * @param remember Whether to keep the sign-in for next time.
+     * @return false when the server is not saved (any more); nothing is sent then.
      */
-    void signInTo(const QString& serverId, const QString& username, const QString& password, bool remember);
+    bool signInTo(const QString& serverId, const QString& username, const QString& password, bool remember);
 
     /** @brief Forgets what was kept for a server, which is no longer saved. */
     void forgetServer(const QString& serverId);

@@ -76,7 +76,8 @@ namespace {
             // A server: its badge, its name, and its keys at the end.
             if (t.kind == QuickSwitcher::Target::Kind::Server) {
                 const QRect badge(r.left() - 4, r.top() + (r.height() - kServerBadge) / 2, kServerBadge, kServerBadge);
-                painter->drawPixmap(badge, MemberItemDelegate::avatarFor(t.name, t.iconBase64, kServerBadge, QColor(), QColor()));
+                painter->drawPixmap(badge, MemberItemDelegate::avatarFor(t.name, t.iconBase64, kServerBadge, QColor(), QColor(),
+                                                                          MemberItemDelegate::serverKey(t.iconBase64)));
                 QFont keysFont = synapsys::theme::textFont(synapsys::theme::Text::Meta, option.font);
                 const int keysW = t.detail.isEmpty() ? 0 : QFontMetrics(keysFont).horizontalAdvance(t.detail) + 4;
                 const QRect nameRect(badge.right() + 11, r.top(), r.right() - badge.right() - 11 - keysW - 8, r.height());

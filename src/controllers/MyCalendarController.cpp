@@ -121,18 +121,42 @@ void MyCalendarController::connectSignals() {
     ChannelBar* bar = page->channelBar();
     CalendarView* view = page->myCalendarView();
 
-    // Its events changed, or it was opened or locked with the notes.
-    connect(&calendar, &PersonalCalendar::changed, this, [this] {
-        if (openId_.isEmpty() || !PersonalCalendar::instance().event(openId_)) {
+    // Its events changed, or it was opened or locked with the notes. Once for however many changed together:
+    // a server's changes to many saved copies come one by one.
+    refreshSoon_ = new QTimer(this);
+    refreshSoon_->setSingleShot(true);
+    refreshSoon_->setInterval(0);
+    connect(refreshSoon_, &QTimer::timeout, this, [this] {
+        const PersonalCalendar::Event* open = openId_.isEmpty() ? nullptr : PersonalCalendar::instance().event(openId_);
+        if (!open) {
             openId_.clear();
             openOccurrence_ = 0;
+        } else if (!ev::isOccurrence(open->info(), openOccurrence_)) {
+            // Moved (a change taken from its server, an edit): the open occurrence follows it.
+            openOccurrence_ = open->startMs;
         }
         refreshView();
         refreshPanel();
         refreshUpcoming();
         scheduleReminders();
     });
+    connect(&calendar, &PersonalCalendar::changed, refreshSoon_, qOverload<>(&QTimer::start));
     connect(session_, &session::ClientSession::myCalendarOpenChanged, this, &MyCalendarController::placeChanged);
+
+    // A disk that would not take the calendar: said once a run; it stays in memory and is tried again.
+    connect(&calendar, &PersonalCalendar::writeFailed, this, [this] {
+        if (writeFailedShown_) return;
+        writeFailedShown_ = true;
+        synapsys::ui::showNotice(uiController_->chatPage(), QMessageBox::Warning, text("messageBox.calendarRefused.title"),
+                                 text("messageBox.calendarNotWritten.body"));
+    });
+
+    // The session gone: off the screen, nothing left open, as if it had been left.
+    connect(session_, &session::ClientSession::cleared, this, [this] {
+        openId_.clear();
+        openOccurrence_ = 0;
+        placeChanged(false);
+    });
 
     // In the Personal tab: My calendar, and the next few under it.
     PersonalList* list = page->personalList();
@@ -200,7 +224,14 @@ void MyCalendarController::connectSignals() {
         if (mayOpen_ && mayOpen_(s.value("serverId").toString(), s.value("channelId").toString()))
             openOnServer_(s.value("channelId").toString(), s.value("eventId").toString(), openOccurrence_);
     });
-    connect(panel_, &EventPanel::updateRequested, this, [this] { PersonalCalendar::instance().resolveChange(openId_, true); });
+    // A change its server made that does not make a whole event (a hostile server's, out of every bound): told,
+    // and the copy kept as it is.
+    connect(panel_, &EventPanel::updateRequested, this, [this] {
+        if (PersonalCalendar::instance().resolveChange(openId_, true) != PersonalCalendar::Result::Invalid) return;
+        PersonalCalendar::instance().resolveChange(openId_, false);
+        synapsys::ui::showNotice(uiController_->chatPage(), QMessageBox::Warning, text("messageBox.calendarRefused.title"),
+                                 text("messageBox.changeNotTaken.body"));
+    });
     connect(panel_, &EventPanel::keepMineRequested, this, [this] { PersonalCalendar::instance().resolveChange(openId_, false); });
     connect(panel_, &EventPanel::fromNoteRequested, this, [this] {
         const PersonalCalendar::Event* e = PersonalCalendar::instance().event(openId_);
@@ -642,7 +673,11 @@ void MyCalendarController::save(const QString& id, const EventDialog::Values& v)
     PersonalCalendar::Event e;
     if (!id.isEmpty()) {
         const PersonalCalendar::Event* was = calendar.event(id);
-        if (!was) return;
+        if (!was) {
+            synapsys::ui::showNotice(uiController_->chatPage(), QMessageBox::Warning, text("messageBox.calendarRefused.title"),
+                                     text("messageBox.calendarNotSaved.body"));
+            return;
+        }
         e = *was;
     }
 
@@ -674,7 +709,12 @@ void MyCalendarController::save(const QString& id, const EventDialog::Values& v)
                                  text("messageBox.calendarFull.body").arg(PersonalCalendar::kMaxEvents));
         return;
     }
-    if (result != PersonalCalendar::Result::Ok) return;
+    // Locked meanwhile, gone, or not a whole event: said, not lost without a word.
+    if (result != PersonalCalendar::Result::Ok) {
+        synapsys::ui::showNotice(uiController_->chatPage(), QMessageBox::Warning, text("messageBox.calendarRefused.title"),
+                                 text("messageBox.calendarNotSaved.body"));
+        return;
+    }
 
     // The one just written, open beside the calendar, on its first day.
     const QString shown = id.isEmpty() ? added : id;
@@ -872,15 +912,18 @@ void MyCalendarController::importPath(const QString& path) {
 
     auto* dialog = new IcsImportDialog(info.fileName(), rows, left.isEmpty() ? QString() : calendarText("label.icsLeftOut").arg(left.join(QStringLiteral(", "))), 1);
     connect(dialog, &QDialog::accepted, this, [this, dialog, made, skippedInFile] {
+        // In at once: one change and one write, not one of each per event of a file of thousands.
         const QVector<int> picked = dialog->picked();
         const int colour = dialog->colour();
-        int added = 0;
+        QVector<PersonalCalendar::Event> chosen;
+        chosen.reserve(picked.size());
         for (int i : picked) {
             if (i < 0 || i >= made.size()) continue;
             PersonalCalendar::Event e = made.at(i);
             e.colour = colour;
-            if (PersonalCalendar::instance().add(e) == PersonalCalendar::Result::Ok) ++added;
+            chosen.append(e);
         }
+        const int added = PersonalCalendar::instance().addMany(chosen);
         const int skipped = skippedInFile + int(made.size()) - added;
         synapsys::ui::showNotice(uiController_->chatPage(), QMessageBox::Information, text("messageBox.imported.title"),
                                  text("messageBox.imported.body").arg(added).arg(skipped));
@@ -889,7 +932,10 @@ void MyCalendarController::importPath(const QString& path) {
 }
 
 void MyCalendarController::scheduleReminders() {
-    for (QTimer* t : std::as_const(timers_)) t->deleteLater();
+    for (QTimer* t : std::as_const(timers_)) {
+        t->stop();
+        t->deleteLater();
+    }
     timers_.clear();
     auto& calendar = PersonalCalendar::instance();
     if (!calendar.isOpen()) return;
@@ -902,7 +948,8 @@ void MyCalendarController::scheduleReminders() {
         QVector<QPair<qint64, QPair<QString, qint64>>> missed;
         const qint64 from = std::max(since, now - kMissedWindowMs);
         for (const PersonalCalendar::Event& e : calendar.events()) {
-            if (e.reminder < 0) continue;
+            // Made or changed since: not missed while the app was closed, only set for a time already gone.
+            if (e.reminder < 0 || e.changedMs > since || deletedOnServer(e)) continue;
             const qint64 lead = qint64(e.reminder) * 60 * 1000;
             for (qint64 start : ev::occurrences(e.info(), from + lead, now + lead + 1)) {
                 const qint64 at = start - lead;
@@ -915,9 +962,9 @@ void MyCalendarController::scheduleReminders() {
     }
     calendar.setRemindedUntil(now);
 
-    // Those ahead, a timer each.
+    // Those ahead, a timer each; none for a copy whose event its server deleted.
     for (const PersonalCalendar::Event& e : calendar.events()) {
-        if (e.reminder < 0) continue;
+        if (e.reminder < 0 || deletedOnServer(e)) continue;
         const qint64 lead = qint64(e.reminder) * 60 * 1000;
         for (qint64 start : ev::occurrences(e.info(), now + lead, now + lead + kReminderWindowMs + 1)) {
             const qint64 at = start - lead;
@@ -926,8 +973,9 @@ void MyCalendarController::scheduleReminders() {
             timer->setSingleShot(true);
             timer->setInterval(static_cast<int>(std::min<qint64>(at - now, kReminderWindowMs)));
             const QString id = e.id;
-            connect(timer, &QTimer::timeout, this, [this, id, start, at] {
+            connect(timer, &QTimer::timeout, this, [this, timer, id, start, at] {
                 timers_.remove(occurrenceKey(id, start));
+                timer->deleteLater();
                 remind(id, start);
                 PersonalCalendar::instance().setRemindedUntil(at);
             });
@@ -935,6 +983,11 @@ void MyCalendarController::scheduleReminders() {
             timer->start();
         }
     }
+}
+
+bool MyCalendarController::deletedOnServer(const PersonalCalendar::Event& e) {
+    const QJsonObject& s = e.source;
+    return s.value("kind").toString() == QLatin1String("server") && s.value("gone").toBool() && !s.value("kept").toBool();
 }
 
 void MyCalendarController::remind(const QString& eventId, qint64 occurrence) {
