@@ -20,6 +20,7 @@
 #include "src/ui/components/elements/Voice/StreamPanel.h"
 #include "src/ui/components/elements/Voice/StreamSide.h"
 #include "src/ui/components/elements/Voice/VoiceRoomsPanel.h"
+#include "src/ui/components/elements/Voice/RoomSharePanel.h"
 #include "src/ui/components/elements/Sidebar/ServerHeader.h"
 #include "src/ui/components/elements/Sidebar/SidebarSwitch.h"
 #include "src/ui/components/elements/Sidebar/PersonalList.h"
@@ -79,6 +80,10 @@ void ChatPage::buildMiddle() {
     voiceRooms_ = new VoiceRoomsPanel(messagesPage_);
     voiceRooms_->hide();
     messages->addWidget(voiceRooms_);
+    // In its place, the screen shared in one's room while one watches it, taking most of the height.
+    roomShare_ = new RoomSharePanel(messagesPage_);
+    roomShare_->hide();
+    messages->addWidget(roomShare_, 3);
     // A streaming channel's streams likewise, taking most of the height.
     streamPanel_ = new StreamPanel(messagesPage_);
     streamPanel_->hide();
@@ -147,6 +152,7 @@ void ChatPage::showMessagesPage() {
     composerWanted_ = true;
     refreshComposer();
     voiceRooms_->hide();
+    roomShare_->hide();
     streamPanel_->hide();
     middlePages_->setCurrentWidget(messagesPage_);
 }
@@ -256,6 +262,7 @@ void ChatPage::showChannelView(synapsys::model::ChannelType type) {
     if (synapsys::model::holdsMessages(type)) {
         showMessagesPage();
         voiceRooms_->setVisible(type == ChannelType::Voice);
+        roomShare_->hide();  // Shown again by VoiceViewController while one watches this call's room screen.
         streamPanel_->setVisible(type == ChannelType::Streaming);
         setChatBeside(type == ChannelType::Streaming);
         if (type == ChannelType::Announcements) {

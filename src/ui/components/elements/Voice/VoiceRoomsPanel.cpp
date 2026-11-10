@@ -379,10 +379,29 @@ protected:
         p.drawText(pill, Qt::AlignCenter, n);
 
         int right = int(pill.left()) - 8;
-        if (room.editable && hoveredRow_ == index) {
-            right -= 16;
-            p.drawPixmap(QPointF(right, top + (kRoomHeight - 16) / 2.0), synapsys::ui::iconPixmap(u"gear", 16, token("text-muted"), ratio));
-            right -= 8;
+        if (room.editable && hoveredRow_ == index)
+            p.drawPixmap(QPointF(right - 16, top + (kRoomHeight - 16) / 2.0), synapsys::ui::iconPixmap(u"gear", 16, token("text-muted"), ratio));
+        // The cog's place; kept beside a Watch button or count, so they do not move under the pointer.
+        if (room.editable && (hoveredRow_ == index || !room.watch.isEmpty() || !room.watching.isEmpty())) right -= 16 + 8;
+
+        // Watch on one's own room while someone shares there; how many watch while one shares (board VSShare, VSLive).
+        if (!room.watch.isEmpty()) {
+            const QRect button = watchRect(room, top);
+            p.setPen(Qt::NoPen);
+            p.setBrush(token("accent"));
+            p.drawRoundedRect(QRectF(button), button.height() / 2.0, button.height() / 2.0);
+            p.drawPixmap(QPointF(button.left() + 10, button.center().y() - kWatchIcon / 2.0 + 0.5),
+                         synapsys::ui::iconPixmap(u"screen", kWatchIcon, token("selected-text"), ratio));
+            p.setFont(watchFont());
+            p.setPen(token("selected-text"));
+            p.drawText(button.adjusted(10 + kWatchIcon + 6, 0, -10, 0), Qt::AlignVCenter | Qt::AlignLeft, room.watch);
+            right = button.left() - 8;
+        } else if (!room.watching.isEmpty()) {
+            p.setFont(synapsys::theme::textFont(synapsys::theme::Text::Meta, font()));
+            p.setPen(token("text-muted"));
+            const int textWidth = QFontMetrics(p.font()).horizontalAdvance(room.watching);
+            p.drawText(QRect(right - textWidth, top, textWidth, kRoomHeight), Qt::AlignVCenter | Qt::AlignRight, room.watching);
+            right -= textWidth + 8;
         }
 
         // The name, its tag, and where one is.
@@ -445,7 +464,8 @@ protected:
         for (const voicepaint::StateIcon& icon : voicepaint::stateIcons(f)) {
             right -= kStateIcon;
             p.drawPixmap(QPointF(right, top + (kPersonHeight - kStateIcon) / 2.0),
-                         synapsys::ui::iconPixmap(icon.name, kStateIcon, icon.danger ? token("danger") : token("text-muted"), ratio));
+                         synapsys::ui::iconPixmap(icon.name, kStateIcon, icon.danger ? token("danger") : icon.bright ? token("text-bright")
+                                                                                                         : token("text-muted"), ratio));
             right -= 6;
         }
 
@@ -694,6 +714,11 @@ protected:
             if (room.editable && cogRect(row).contains(e->position().toPoint())) {
                 pressOnControl_ = true;
                 emit panel_->roomSettingsRequested(room.id);
+                return;
+            }
+            if (!room.watch.isEmpty() && watchRect(room, row.top).contains(e->position().toPoint())) {
+                pressOnControl_ = true;
+                emit panel_->watchRequested(room.id);
             }
         }
     }
@@ -796,6 +821,25 @@ private:
         const auto isPerson = [](Row::Kind k) { return k == Row::Person || k == Row::Speaker || k == Row::Hand; };
         return menuRow_ >= 0 && isPerson(rows_[menuRow_].kind) && isPerson(row.kind) && rows_[menuRow_].room == row.room
             && rows_[menuRow_].person == row.person;
+    }
+
+    static constexpr int kWatchIcon = 13;
+
+    QFont watchFont() const {
+        QFont f = synapsys::theme::textFont(synapsys::theme::Text::Meta, font());
+        f.setWeight(QFont::DemiBold);
+        return f;
+    }
+
+    /** @return Where a room's Watch button is: left of its count, and of its cog's place. */
+    QRect watchRect(const VoiceRoomView& room, int top) const {
+        QFont count = synapsys::theme::textFont(synapsys::theme::Text::Meta, font());
+        count.setWeight(QFont::DemiBold);
+        const QString n = room.limit > 0 ? QStringLiteral("%1/%2").arg(room.people.size()).arg(room.limit) : QString::number(room.people.size());
+        int right = width() - 8 - std::max(40, QFontMetrics(count).horizontalAdvance(n) + 16) - 8;
+        if (room.editable) right -= 16 + 8;
+        const int w = 10 + kWatchIcon + 6 + QFontMetrics(watchFont()).horizontalAdvance(room.watch) + 10;
+        return QRect(right - w, top + (kRoomHeight - 24) / 2, w, 24);
     }
 
     QRect cogRect(const Row& row) const {

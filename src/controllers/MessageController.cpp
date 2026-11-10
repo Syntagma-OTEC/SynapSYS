@@ -403,6 +403,7 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
         {"ROOM_NOT_FOUND",     "messageBox.roomNotFound.error"},
         {"ROOM_FULL",          "messageBox.roomFull.error"},
         {"STREAMS_FULL",       "messageBox.streamsFull.error"},
+        {"ROOM_SHARE_TAKEN",   "messageBox.roomShareTaken.error"},
         {"TOO_MANY_ROOMS",     "messageBox.tooManyRooms.error"},
         {"TEMPORARY_ROOMS_OFF","messageBox.temporaryRoomsOff.error"},
         {"INVALID_LIMIT",      "messageBox.invalidLimit.error"},
@@ -1701,6 +1702,7 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_CALL_STREAM_RESPONSE:
     case MAGIC_CALL_DM_TICKET_RESPONSE:
     case MAGIC_CALL_HAND_RESPONSE:
+    case MAGIC_CALL_WATCH_RESPONSE:
     case MAGIC_CALL_ROOMS_UPDATE:
     case MAGIC_CALL_ROUTE:
         emit callFrame(magic, obj);

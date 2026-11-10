@@ -232,8 +232,10 @@ GoLiveDialog::GoLiveDialog(const QString& channelName, int videoCap, int liveNow
     root->setSpacing(6);
 
     // Heading: what this is, and where.
-    root->addWidget(plain(windowTitle(), "createChannelTitle", this));
-    root->addWidget(plain(tr("label.goLiveWhere").arg(channelName), "createChannelWhere", this));
+    heading_ = plain(windowTitle(), "createChannelTitle", this);
+    root->addWidget(heading_);
+    where_ = plain(tr("label.goLiveWhere").arg(channelName), "createChannelWhere", this);
+    root->addWidget(where_);
     root->addSpacing(8);
 
     // Screens, windows, the camera.
@@ -325,8 +327,10 @@ GoLiveDialog::GoLiveDialog(const QString& channelName, int videoCap, int liveNow
 
     // An optional title.
     auto* titleHead = new QHBoxLayout;
-    titleHead->addWidget(section(tr("label.goLiveTitle"), this));
-    titleHead->addWidget(plain(tr("label.goLiveOptional"), "createChannelWhere", this), 1);
+    titleSection_ = section(tr("label.goLiveTitle"), this);
+    titleHead->addWidget(titleSection_);
+    titleOptional_ = plain(tr("label.goLiveOptional"), "createChannelWhere", this);
+    titleHead->addWidget(titleOptional_, 1);
     root->addLayout(titleHead);
     title_ = new QLineEdit(this);
     title_->setMaxLength(kMaxTitle);
@@ -336,7 +340,8 @@ GoLiveDialog::GoLiveDialog(const QString& channelName, int videoCap, int liveNow
 
     // How many are live, then Cancel and Go live.
     auto* buttons = new QHBoxLayout;
-    buttons->addWidget(plain(tr("label.goLiveCount").arg(liveNow).arg(maxStreams).arg(channelName), "createChannelWhere", this), 1);
+    count_ = plain(tr("label.goLiveCount").arg(liveNow).arg(maxStreams).arg(channelName), "createChannelWhere", this);
+    buttons->addWidget(count_, 1);
     auto* cancel = new QPushButton(tr("button.cancel"), this);
     cancel->setProperty("class", "secondary");
     connect(cancel, &QPushButton::clicked, this, &QDialog::reject);
@@ -359,13 +364,33 @@ GoLiveDialog::GoLiveDialog(const QString& channelName, int videoCap, int liveNow
     showTab(tab);
 }
 
+void GoLiveDialog::forRoom(const QString& where, const QString& note) {
+    room_ = true;
+    full_ = false;
+    setWindowTitle(tr("dialog.roomShare.title"));
+    heading_->setText(windowTitle());
+    where_->setText(where);
+    count_->setText(note);
+    goLive_->setText(tr("button.roomShare"));
+
+    // Cameras stay in streaming channels and DM calls; a room's screen has no title.
+    tabs_->button(int(Tab::Camera))->hide();
+    if (tab_ == Tab::Camera) {
+        tabs_->button(int(Tab::Screens))->setChecked(true);
+        showTab(Tab::Screens);
+    }
+    for (QWidget* w : std::initializer_list<QWidget*>{ titleSection_, titleOptional_, title_ }) w->hide();
+    alsoCameraRow_->hide();
+    refreshGoLive();
+}
+
 bool GoLiveDialog::onWayland() {
     return QGuiApplication::platformName().startsWith(QLatin1String("wayland"));
 }
 
 void GoLiveDialog::showTab(Tab tab) {
     tab_ = tab;
-    alsoCameraRow_->setVisible(tab != Tab::Camera);
+    alsoCameraRow_->setVisible(!room_ && tab != Tab::Camera);
     soundRow_->setVisible(tab != Tab::Camera && synapsys::voice::VoiceEngine::streamSoundAvailable());
     QVector<SourceGrid::Card> cards;
     QList<quint64> pendingWindows;

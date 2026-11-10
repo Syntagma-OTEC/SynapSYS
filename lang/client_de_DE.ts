@@ -2714,6 +2714,10 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
             <source>messageBox.motdTooLong.error</source>
             <translation>Die Nachricht des Tages darf höchstens 200 Zeichen lang sein.</translation>
         </message>
+        <message>
+            <source>messageBox.roomShareTaken.error</source>
+            <translation>Jemand in deinem Raum teilt schon einen Bildschirm.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -19112,6 +19116,14 @@ Erreicht unter %2</translation>
             <source>label.voiceWherePing</source>
             <translation>%1 · %2 ms</translation>
         </message>
+        <message>
+            <source>tooltip.roomShareStart</source>
+            <translation>Bildschirm teilen</translation>
+        </message>
+        <message>
+            <source>tooltip.roomShareStop</source>
+            <translation>Teilen beenden</translation>
+        </message>
     </context>
     <context>
         <name>ChannelItemDelegate</name>
@@ -19257,6 +19269,46 @@ Erreicht unter %2</translation>
         <message>
             <source>action.stageLowerTheirHand</source>
             <translation>Meldung zurücknehmen</translation>
+        </message>
+        <message>
+            <source>button.roomShareWatch</source>
+            <translation>Bildschirm von %1 ansehen</translation>
+        </message>
+        <message>
+            <source>label.roomShareWatching</source>
+            <translation>%1 sehen zu</translation>
+        </message>
+        <message>
+            <source>label.roomShareFacts</source>
+            <translation>· %1 · %2 sehen zu</translation>
+        </message>
+        <message>
+            <source>tooltip.roomShareTaken</source>
+            <translation>%1 teilt in diesem Raum schon den Bildschirm</translation>
+        </message>
+        <message>
+            <source>tooltip.roomShareStage</source>
+            <translation>Nur wer auf der Bühne ist, kann teilen</translation>
+        </message>
+        <message>
+            <source>label.roomShareSharingTitle</source>
+            <translation>Du teilst</translation>
+        </message>
+        <message>
+            <source>label.roomShareSharingWhere</source>
+            <translation>%1 · %2 sehen zu</translation>
+        </message>
+        <message>
+            <source>label.roomShareWhere</source>
+            <translation>mit %1 in %2. Nur wer in diesem Raum ist, kann zusehen.</translation>
+        </message>
+        <message>
+            <source>label.roomShareNobody</source>
+            <translation>Niemand sonst in %1 teilt gerade</translation>
+        </message>
+        <message>
+            <source>action.roomShareStopTheirs</source>
+            <translation>Bildschirmübertragung von %1 beenden</translation>
         </message>
     </context>
     <context>
@@ -20119,6 +20171,14 @@ Erreicht unter %2</translation>
         <message>
             <source>label.goLiveSystemPickerNote</source>
             <translation>Dein System fragt beim Livegehen, welches</translation>
+        </message>
+        <message>
+            <source>dialog.roomShare.title</source>
+            <translation>Bildschirm teilen</translation>
+        </message>
+        <message>
+            <source>button.roomShare</source>
+            <translation>Teilen</translation>
         </message>
     </context>
     <context>
@@ -22015,6 +22075,13 @@ Erreicht unter %2</translation>
         <message>
             <source>label.recoveredNotebook</source>
             <translation>Wiederhergestelltes Notizbuch %1</translation>
+        </message>
+    </context>
+    <context>
+        <name>RoomSharePanel</name>
+        <message>
+            <source>button.roomShareBack</source>
+            <translation>Zurück zu den Räumen</translation>
         </message>
     </context>
 </TS>

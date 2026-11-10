@@ -1621,6 +1621,7 @@ QPushButton[class="sidebarTab"]:checked {
 QWidget#selfPanel,
 QWidget#voiceConnected,
 QWidget#voiceRooms,
+QWidget#roomShare,
 QWidget#streamPanel,
 QWidget#dmCallPanel,
 QWidget#serverHeader,
@@ -1855,6 +1856,8 @@ QWidget#streamWindow {
 
 /* A voice channel's rooms list scrolls on the panel itself; its header lies on it too. */
 QWidget#voiceRoomsHeader,
+QWidget#roomShareHeader,
+QWidget#roomShareFaces,
 QWidget#voiceMeterRow,
 QWidget#voiceMenuHeader,
 QWidget#voiceMenuVolume,
@@ -1878,6 +1881,17 @@ QScrollArea#voiceRoomsScroll,
 QScrollArea#voiceRoomsScroll > QWidget > QWidget {
     background: transparent;
     border: none;
+}
+
+/* The screen shared in one's voice room: the room in small capitals, its facts quieter (board VSWatch). */
+QLabel#roomShareRoom {
+    background: transparent;
+    color: @text-muted@;
+}
+
+QLabel#roomShareFacts {
+    background: transparent;
+    color: @text-faint@;
 }
 
 /* Oneself in a stage room, under the rooms: listening, or on stage, and the button for it. */
@@ -1944,6 +1958,21 @@ QToolButton#voiceLeave {
 
 QToolButton#voiceLeave:hover {
     background-color: @chip-danger-border@;
+}
+
+/* Share screen beside it, in a voice room: quiet; light while one's screen is shared (board VSLive). */
+QToolButton#voiceShare {
+    background-color: @bg-elevated@;
+    border: none;
+    border-radius: 6px;
+}
+
+QToolButton#voiceShare:hover {
+    background-color: @hover-surface@;
+}
+
+QToolButton#voiceShare[sharing="true"] {
+    background-color: @text-bright@;
 }
 
 /* The inbox: its cards are drawn on the panel itself, on both its pages. */

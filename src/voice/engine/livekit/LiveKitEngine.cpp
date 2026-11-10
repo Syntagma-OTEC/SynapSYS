@@ -1,4 +1,5 @@
 #include "LiveKitEngine.h"
+#include "src/voice/engine/TrackPermissions.h"
 
 #include "AudioPath.h"
 #include "HardwareEncoder.h"
@@ -454,17 +455,28 @@ void LiveKitEngine::publishMic() {
     bitrateTimer_->start();
 
     livekit::Room* room = room_.get();
-    sdk_.start([room, mic = micTrack_, kbps = bitrateKbps_] {
+    sdk_.start([this, room, mic = micTrack_, kbps = bitrateKbps_] {
+        QString sid;
         try {
             livekit::TrackPublishOptions publish;
             publish.source = livekit::TrackSource::SOURCE_MICROPHONE;
             publish.dtx = false;  // A steady packet rate whether anyone talks or not.
             publish.red = true;
             publish.audio_encoding = livekit::AudioEncodingOptions{ std::uint64_t(kbps) * 1000 };
-            if (const auto lp = room->localParticipant().lock()) lp->publishTrack(mic, publish);
+            if (const auto lp = room->localParticipant().lock()) {
+                lp->publishTrack(mic, publish);
+                sid = QString::fromStdString(mic->sid());
+            }
         } catch (const std::exception& e) {
             qWarning() << "Voice: the microphone could not be published:" << e.what();
         }
+
+        // Named in the permissions from now on, for those who hear it without seeing the pictures.
+        QMetaObject::invokeMethod(this, [this, mic, sid] {
+            if (micTrack_ != mic || sid.isEmpty()) return;
+            micSid_ = sid;
+            applyPermissions();
+        }, Qt::QueuedConnection);
     });
     applySending();
 }
@@ -485,6 +497,7 @@ void LiveKitEngine::unpublishMic() {
     });
     audio_->dropMicTrack();
     micTrack_.reset();
+    micSid_.clear();
     micLive_ = false;
     bitrateTimer_->stop();
     constantBitrate_ = false;
@@ -509,11 +522,18 @@ void LiveKitEngine::applySending() {
 void LiveKitEngine::applyPermissions() {
     if (!room_) return;
 
+    // The voice by the talk route, the pictures and their sound by their own audience (trackPermissions()).
+    const bool pictures = video_[0].track || video_[1].track || sound_.track;
+    QStringList pictureSids;
+    for (const QString& sid : { video_[0].sid, video_[1].sid, sound_.sid })
+        if (!sid.isEmpty()) pictureSids.append(sid);
+
     std::vector<livekit::ParticipantTrackPermission> allowed;
-    for (const quint64 id : std::as_const(route_.audience)) {
+    for (const TrackPermission& t : trackPermissions(route_.audience, route_.screenAudience, pictures, micSid_, pictureSids)) {
         livekit::ParticipantTrackPermission p;
-        p.participant_identity = "u" + std::to_string(id);
-        p.allow_all = true;
+        p.participant_identity = "u" + std::to_string(t.userId);
+        p.allow_all = t.all;
+        for (const QString& sid : t.sids) p.allowed_track_sids.push_back(sid.toStdString());
         allowed.push_back(p);
     }
 
@@ -782,6 +802,7 @@ void LiveKitEngine::finish(const QString& reason, bool failedToJoin) {
     audio_->setPlaying(false);
     if (micTrack_) audio_->dropMicTrack();
     micTrack_.reset();
+    micSid_.clear();
     room_.reset();
     delegate_.reset();
     remotes_.clear();
@@ -836,13 +857,13 @@ void LiveKitEngine::applyWithheld() {
 
 void LiveKitEngine::setRoute(const VoiceRoute& route) {
     if (route == route_) return;
-    const bool audienceChanged = route.audience != route_.audience;
+    const bool audienceChanged = route.audience != route_.audience || route.screenAudience != route_.screenAudience;
     const QSet<quint64> regained = route.sources - route_.sources;
     route_ = route;
 
     audio_->setRoute(route_.sources, route_.priority);
     for (auto it = remotes_.cbegin(); it != remotes_.cend(); ++it) applySubscription(it.key());
-    if (micTrack_ && audienceChanged) applyPermissions();
+    if ((micTrack_ || video_[0].track || video_[1].track || sound_.track) && audienceChanged) applyPermissions();
 
     // Someone whose voice was kept from this device and is allowed again:
     // LiveKit subscribes again by itself, but with the 1.12 SDK that new
@@ -1030,6 +1051,7 @@ void LiveKitEngine::stopVideo(VideoKind kind, const QString& reason) {
     unpublishVideo(kind);
     if (v.publisher) v.publisher->stop();
     v.track.reset();
+    applyPermissions();
     if (was) emit videoStopped(kind, reason);
 }
 
@@ -1058,6 +1080,9 @@ void LiveKitEngine::publishVideo(VideoKind kind) {
                                    : q.fps >= 60 ? livekit::DegradationPreference::MaintainFramerate
                                                  : livekit::DegradationPreference::MaintainResolution;
 
+    // Who may take it is set before it goes out: a voice channel's room, not everyone who hears this device.
+    applyPermissions();
+
     v.publishing = true;
     livekit::Room* room = room_.get();
     sdk_.start([this, room, track = v.track, options, kind] {
@@ -1079,6 +1104,7 @@ void LiveKitEngine::publishVideo(VideoKind kind) {
                 return;
             }
             own.sid = sid;
+            applyPermissions();
             emit videoStarted(kind);
         }, Qt::QueuedConnection);
     });
@@ -1172,6 +1198,8 @@ void LiveKitEngine::publishSound() {
     options.red = false;
     options.audio_encoding = livekit::AudioEncodingOptions{ std::uint64_t(SoundFeed::kKbps) * 1000 };
 
+    applyPermissions();
+
     sound_.publishing = true;
     livekit::Room* room = room_.get();
     sdk_.start([this, room, track = sound_.track, options] {
@@ -1193,6 +1221,7 @@ void LiveKitEngine::publishSound() {
                 return;
             }
             sound_.sid = sid;
+            applyPermissions();
 
             // Reading starts only now: nothing is captured that would not go out.
             sound_.capture = std::make_unique<SoundCapture>([feed = sound_.feed](const float* stereo, std::size_t frames) { feed->push(stereo, frames); });

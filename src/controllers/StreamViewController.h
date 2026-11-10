@@ -90,6 +90,9 @@ namespace synapsys::controller {
         /** @return Who is live in @p channelId's call, as their tiles show them on this device. */
         QVector<StreamView> liveIn(quint64 channelId) const;
 
+        /** @brief The screen shared in one's voice room that this device watches, as the room panel's tile. */
+        void refreshRoomShare();
+
         /** @brief The streams in windows of their own follow the call; one whose stream ended closes. */
         void refreshWindows();
 

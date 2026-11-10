@@ -9,6 +9,7 @@
 #include "src/ui/PlainText.h"
 #include "src/ui/components/dialogs/GoLiveDialog.h"
 #include "src/ui/components/elements/ChannelViews/ChannelBar.h"
+#include "src/ui/components/elements/Voice/RoomSharePanel.h"
 #include "src/ui/components/elements/Voice/StreamPanel.h"
 #include "src/ui/components/elements/Voice/StreamGrid.h"
 #include "src/ui/components/elements/Voice/StreamSide.h"
@@ -63,6 +64,7 @@ void StreamViewController::connectSignals() {
     connect(voice_, &VoiceController::stateChanged, this, &StreamViewController::refresh);
     connect(voice_, &VoiceController::liveChanged, this, &StreamViewController::refresh);
     connect(voice_, &VoiceController::roomsChanged, this, &StreamViewController::refresh);
+    connect(voice_, &VoiceController::watchingChanged, this, &StreamViewController::refresh);
     connect(voice_, &VoiceController::speakingChanged, this, [this] {
         if (!page_ || !streamingOpen()) return;
         QSet<quint64> talking;
@@ -77,6 +79,26 @@ void StreamViewController::connectSignals() {
             if (voice_->speaking(m.userId)) talking.insert(m.userId);
         for (StreamWindow* w : popped_) if (w) w->grid()->setSpeaking(talking);
         if (fullScreen_) fullScreen_->grid()->setSpeaking(talking);
+        if (page_) page_->roomShare()->setSpeaking(talking);
+    });
+
+    // A screen shared in one's voice room, as one large tile in the rooms' place (board VSWatch).
+    RoomSharePanel* roomShare = page_->roomShare();
+    roomShare->setFrames(&voice_->engine()->frames());
+    StreamGrid* roomGrid = roomShare->grid();
+    connect(roomGrid, &StreamGrid::resized, this, &StreamViewController::updateWatched);
+    connect(roomGrid, &StreamGrid::optionsRequested, this, &StreamViewController::showStreamMenu);
+    connect(roomGrid, &StreamGrid::tileDoubleClicked, this, [this](quint64 userId) { openWindow(true, userId); });
+    connect(roomGrid, &StreamGrid::resumeClicked, this, [this](quint64 userId) {
+        paused_.remove(userId);
+        refresh();
+    });
+    connect(roomGrid, &StreamGrid::soundClicked, this, [this](quint64 userId) {
+        voice::settings::setStreamMutedFor(userId, !voice::settings::streamMutedFor(userId));
+        refresh();
+    });
+    connect(roomGrid, &StreamGrid::bringBackClicked, this, [this](quint64 userId) {
+        if (StreamWindow* w = popped_.value(userId)) w->close();
     });
     // Who sends sound with their stream, as LiveKit announces it.
     connect(voice_->engine(), &voice::VoiceEngine::videosChanged, this, &StreamViewController::refresh);
@@ -187,6 +209,7 @@ void StreamViewController::refresh() {
     }
     refreshWindows();
     applyStreamSound();
+    refreshRoomShare();
 
     placeChanged();
     if (!streamingOpen()) {
@@ -304,6 +327,11 @@ void StreamViewController::updateWatched() {
 
     if (page_ && streamingOpen() && inThisCall())
         for (const StreamPanel::TileSize& tile : page_->streamPanel()->tileSizes()) take(tile);
+    if (page_ && page_->roomShare()->isVisible())
+        for (const StreamGrid::Place& place : page_->roomShare()->grid()->layoutTiles()) {
+            const StreamView& v = page_->roomShare()->grid()->tiles()[place.index];
+            take({ v.userId, v.screen, v.camera, place.rect.size() });
+        }
     QList<StreamWindow*> windows;
     for (StreamWindow* w : popped_) if (w) windows.append(w);
     if (fullScreen_) windows.append(fullScreen_);
@@ -580,8 +608,12 @@ QVector<StreamView> StreamViewController::liveIn(quint64 channelId) const {
     const quint64 me = quint64(session_->user().userId());
     const QVector<CallMember> members = voice_->members(channelId);
     QVector<StreamView> live;
+
+    // A voice channel's screens are for their rooms: only the one this device watches is received.
+    const bool voiceRooms = session_->channelType(channelId) == model::ChannelType::Voice;
     for (const CallMember& m : members) {
         if (!m.live()) continue;
+        if (voiceRooms && (channelId != voice_->channel() || m.userId != voice_->watchingScreen())) continue;
         const QString shown = members_->shownNameOf(m.userId);
         StreamView s;
         s.userId = m.userId;
@@ -604,6 +636,14 @@ QVector<StreamView> StreamViewController::liveIn(quint64 channelId) const {
         live.append(s);
     }
     return live;
+}
+
+void StreamViewController::refreshRoomShare() {
+    // The watched screen as a tile; the panel's room, faces and visibility are VoiceViewController's.
+    const bool voiceCall = voice_->phase() == VoiceController::Phase::In && voice_->dmPeer() == 0
+                        && session_->channelType(voice_->channel()) == model::ChannelType::Voice;
+    const QVector<StreamView> watched = voiceCall && voice_->watchingScreen() != 0 ? liveIn(voice_->channel()) : QVector<StreamView>();
+    page_->roomShare()->setTile(watched.isEmpty() ? StreamView{} : watched.first());
 }
 
 void StreamViewController::refreshWindows() {
@@ -634,8 +674,10 @@ void StreamViewController::applyStreamSound() {
     QHash<quint64, double> gains;
     if (voice_->phase() == VoiceController::Phase::In) {
         const quint64 me = quint64(session_->user().userId());
+        const bool voiceRooms = session_->channelType(voice_->channel()) == model::ChannelType::Voice;
         for (const CallMember& m : voice_->members(voice_->channel())) {
             if (!m.live() || m.userId == me || voice::settings::streamMutedFor(m.userId)) continue;
+            if (voiceRooms && m.userId != voice_->watchingScreen()) continue;  // Only the room screen one watches.
             gains.insert(m.userId, voice::settings::streamVolumeFor(m.userId));
         }
     }

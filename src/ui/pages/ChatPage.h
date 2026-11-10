@@ -38,6 +38,7 @@ class SelfPanel;
 class SoundQueue;
 class VoiceConnectedPanel;
 class VoiceRoomsPanel;
+class RoomSharePanel;
 class StreamPanel;
 class DmCallPanel;
 class StreamSide;
@@ -105,6 +106,7 @@ public:
 
     /** @brief A voice channel's rooms, above its chat; shown only for a voice channel. */
     VoiceRoomsPanel* voiceRooms() const { return voiceRooms_; }
+    RoomSharePanel* roomShare() const { return roomShare_; }
     /** @brief A streaming channel's streams, over its chat. */
     StreamPanel* streamPanel() const { return streamPanel_; }
 
@@ -380,6 +382,7 @@ private:
     ChannelTreeView* favouritesTree_ = nullptr;
     SelfPanel*      selfPanel_     = nullptr;
     VoiceRoomsPanel*     voiceRooms_     = nullptr;
+    RoomSharePanel*      roomShare_      = nullptr;
     StreamPanel*    streamPanel_   = nullptr;
     DmCallPanel*    dmCallPanel_   = nullptr;
     StreamSide*     streamSide_    = nullptr;

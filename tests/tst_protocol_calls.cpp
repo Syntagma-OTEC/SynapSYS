@@ -353,14 +353,99 @@ private slots:
         QVERIFY(!memberOf(lastMembers(a), idA_).value("screen").toBool());
         QVERIFY(!callAsk(b, MAGIC_CALL_STREAM, MAGIC_CALL_STREAM_RESPONSE, { {"screen", false}, {"camera", true} }).contains("error"));
 
-        // a joins the talk after all; a voice channel's call has no watching.
+        // a joins the talk after all; a voice channel's call has no watching, and no camera (protocol 51: a screen for one's room).
         QVERIFY(!callAsk(a, MAGIC_CALL_VOICE, MAGIC_CALL_VOICE_RESPONSE, { {"on", true} }).contains("error"));
         QVERIFY(memberOf(lastMembers(a), idA_).value("voice").toBool(true));
         QVERIFY(!joinCall(a, place->voice, idA_).contains("error"));
         QCOMPARE(callAsk(a, MAGIC_CALL_VOICE, MAGIC_CALL_VOICE_RESPONSE, { {"on", false} }).value("error").toString(),
                  QStringLiteral("FORBIDDEN"));
-        QCOMPARE(callAsk(a, MAGIC_CALL_STREAM, MAGIC_CALL_STREAM_RESPONSE, { {"screen", true}, {"camera", false} })
+        QCOMPARE(callAsk(a, MAGIC_CALL_STREAM, MAGIC_CALL_STREAM_RESPONSE, { {"screen", false}, {"camera", true} })
                      .value("error").toString(), QStringLiteral("FORBIDDEN"));
+
+        callAsk(a, MAGIC_CALL_LEAVE, MAGIC_CALL_LEAVE_RESPONSE, {});
+        callAsk(b, MAGIC_CALL_LEAVE, MAGIC_CALL_LEAVE_RESPONSE, {});
+    }
+
+    void aVoiceRoomSharesOneScreenWithItsRoom() {
+        REQUIRE_SERVER();
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+
+        ProtocolClient owner, a, b;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        QVERIFY(login(a, userA_, passA_, &f));
+        QVERIFY(login(b, userB_, passB_, &f));
+        auto place = makeCallPlace(owner, QStringLiteral("roomshare"));
+        QVERIFY(place);
+        EveryoneBack back{ *this, owner };
+
+        auto lastMembers = [&](ProtocolClient& c) {
+            QJsonArray members;
+            for (const Frame& fr : c.collect(600))
+                if (fr.magic == MAGIC_CALL_UPDATE && fr.payload.value("channelId").toString() == place->voice)
+                    members = fr.payload.value("members").toArray();
+            return members;
+        };
+        auto memberOf = [](const QJsonArray& members, const QString& id) {
+            for (const QJsonValue& m : members)
+                if (m.toObject().value("id").toString() == id) return m.toObject();
+            return QJsonObject();
+        };
+        auto move = [&place](ProtocolClient& c, const QString& roomId) {
+            const QJsonObject answer = callAsk(c, MAGIC_CALL_MOVE, MAGIC_CALL_MOVE_RESPONSE,
+                                               { {"channelId", place->voice}, {"roomId", roomId}, {"userId", "0"} });
+            return answer.contains("error") ? answer.value("error").toString() : answer.value("status").toString();
+        };
+        auto share = [](ProtocolClient& c, bool screen, bool camera = false) {
+            const QJsonObject answer = callAsk(c, MAGIC_CALL_STREAM, MAGIC_CALL_STREAM_RESPONSE, { {"screen", screen}, {"camera", camera} });
+            return answer.contains("error") ? answer.value("error").toString() : answer.value("status").toString();
+        };
+        auto watch = [](ProtocolClient& c, const QString& who) {
+            const QJsonObject answer = callAsk(c, MAGIC_CALL_WATCH, MAGIC_CALL_WATCH_RESPONSE, { {"userId", who} });
+            return answer.contains("error") ? answer.value("error").toString() : answer.value("status").toString();
+        };
+
+        const QJsonObject made = callAsk(owner, MAGIC_CALL_ROOM_SAVE, MAGIC_CALL_ROOM_SAVE_RESPONSE, {
+            {"channelId", place->voice}, {"roomId", "0"}, {"name", "Raid team"}, {"limit", 0}, {"roles", QJsonArray{}},
+            {"pttOnly", false} });
+        const QString room = made.value("roomId").toString();
+        QVERIFY(!room.isEmpty());
+        QVERIFY(!joinCall(a, place->voice, idA_).contains("error"));
+        QVERIFY(!joinCall(b, place->voice, idB_).contains("error"));
+        QCOMPARE(move(a, room), QStringLiteral("success"));
+        QCOMPARE(move(b, room), QStringLiteral("success"));
+
+        // Share screen counts in a voice channel now; a camera never does.
+        QCOMPARE(share(a, true), QStringLiteral("FORBIDDEN"));
+        QVERIFY(everyoneAlso(owner, synapsys::model::ShareScreen | synapsys::model::Camera));
+        a.collect(300); a.forget();
+        QCOMPARE(share(a, true, true), QStringLiteral("FORBIDDEN"));
+        QCOMPARE(share(a, true), QStringLiteral("success"));
+        QVERIFY(awaitLiveKitCall(QStringLiteral("UpdateParticipant"), "u" + idA_));
+        QVERIFY(memberOf(lastMembers(a), idA_).value("screen").toBool());
+
+        // One screen per room: b waits; b watches a's instead, and a sees it.
+        QCOMPARE(share(b, true), QStringLiteral("ROOM_SHARE_TAKEN"));
+        QCOMPARE(watch(b, idB_), QStringLiteral("NOT_SHARING"));
+        QCOMPARE(watch(b, idA_), QStringLiteral("success"));
+        QCOMPARE(memberOf(lastMembers(a), idB_).value("watching").toString(), idA_);
+
+        // Out of the room, b watches no more and cannot watch from there; in the lobby, b may share.
+        QCOMPARE(move(b, "0"), QStringLiteral("success"));
+        QVERIFY(!memberOf(lastMembers(a), idB_).contains("watching"));
+        QCOMPARE(watch(b, idA_), QStringLiteral("NOT_SHARING"));
+        QCOMPARE(share(b, true), QStringLiteral("success"));
+
+        // a's move into the lobby ends a's share; the lobby's place is b's.
+        QCOMPARE(move(a, "0"), QStringLiteral("success"));
+        QVERIFY(!memberOf(lastMembers(a), idA_).value("screen").toBool());
+        QCOMPARE(share(a, true), QStringLiteral("ROOM_SHARE_TAKEN"));
+
+        // A moderator stops b's share there too.
+        const QJsonObject stopped = callAsk(owner, MAGIC_CALL_MODERATE, MAGIC_CALL_MODERATE_RESPONSE,
+                                            { {"channelId", place->voice}, {"userId", idB_}, {"action", "stopstream"} });
+        QVERIFY2(!stopped.contains("error"), qPrintable(stopped.value("error").toString()));
+        QVERIFY(!memberOf(lastMembers(a), idB_).value("screen").toBool());
 
         callAsk(a, MAGIC_CALL_LEAVE, MAGIC_CALL_LEAVE_RESPONSE, {});
         callAsk(b, MAGIC_CALL_LEAVE, MAGIC_CALL_LEAVE_RESPONSE, {});

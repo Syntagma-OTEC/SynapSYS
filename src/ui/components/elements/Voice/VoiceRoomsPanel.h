@@ -35,6 +35,8 @@ struct VoiceRoomView {
     bool editable = false;     ///< Its cog, on hover, opens its settings.
     bool stage = false;        ///< Speakers above, a raised hand queue and an audience, in a box of their own.
     int maxSpeakers = 0;
+    QString watch;             ///< One's own room while someone else shares a screen there: the Watch button's words.
+    QString watching;          ///< One's own room while one shares there: how many watch, in words.
     QVector<VoiceFace> people;
 };
 
@@ -96,6 +98,8 @@ signals:
 
     /** @brief Raise hand, Lower hand or Leave the stage, for oneself: "raise", "lower" or "leave". */
     void stageSelfRequested(const QString& action);
+    /** @brief The Watch button on @p roomId, one's own room, was pressed. */
+    void watchRequested(quint64 roomId);
 
 protected:
     void changeEvent(QEvent* event) override;

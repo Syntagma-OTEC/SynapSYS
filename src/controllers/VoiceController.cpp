@@ -508,6 +508,7 @@ void VoiceController::handleFrame(quint32 magic, const QJsonObject& obj) {
         case MAGIC_CALL_VOICE_RESPONSE:
         case MAGIC_CALL_HAND_RESPONSE:     onRefused(magic, obj); break;
         case MAGIC_CALL_STREAM_RESPONSE:   onStream(obj); break;
+        case MAGIC_CALL_WATCH_RESPONSE:    break;  // A refusal only means the screen went meanwhile; the update says so.
         case MAGIC_CALL_DM_TICKET_RESPONSE: onDmTicket(obj); break;
         default: break;
     }
@@ -666,6 +667,7 @@ void VoiceController::onUpdate(const QJsonObject& obj) {
         member.onStage = m["stage"].toBool();
         member.stageRole = m["stageRole"].toBool();
         member.handSinceMs = m["hand"].toInteger(0);
+        member.watching = idFrom(m["watching"]);
         members.append(member);
     }
 
@@ -692,7 +694,33 @@ void VoiceController::onUpdate(const QJsonObject& obj) {
         }
     }
     if (channelId == channel_) applyToEngine();
+
+    // Watching a room's screen ends with it: they stopped, or one of the two moved.
+    if (channelId == channel_ && watching_ != 0 && roomSharer() != watching_) {
+        watching_ = 0;
+        send(MAGIC_CALL_WATCH, { {"userId", QStringLiteral("0")} });
+        emit watchingChanged();
+    }
     emit callsChanged(channelId);
+}
+
+quint64 VoiceController::roomSharer() const {
+    if (channel_ == 0 || phase_ != Phase::In || session_->channelType(channel_) != model::ChannelType::Voice) return 0;
+    const quint64 me = quint64(session_->user().userId());
+    const QVector<CallMember> members = calls_.value(channel_);
+    const auto mine = std::find_if(members.cbegin(), members.cend(), [me](const CallMember& m) { return m.userId == me; });
+    if (mine == members.cend()) return 0;
+    for (const CallMember& m : members)
+        if (m.userId != me && m.screen && m.roomId == mine->roomId) return m.userId;
+    return 0;
+}
+
+void VoiceController::watchScreen(quint64 sharer) {
+    if (sharer != 0 && sharer != roomSharer()) return;
+    if (sharer == watching_) return;
+    watching_ = sharer;
+    send(MAGIC_CALL_WATCH, { {"userId", QString::number(sharer)} });
+    emit watchingChanged();
 }
 
 void VoiceController::onList(const QJsonObject& obj) {
@@ -842,6 +870,9 @@ void VoiceController::engineGone(const QString& reason, bool failed) {
 void VoiceController::reset() {
     const bool wasIn = phase_ != Phase::Out;
     channel_ = 0;
+    const bool wasWatching = watching_ != 0;
+    watching_ = 0;
+    if (wasWatching) emit watchingChanged();
     dmPeer_ = 0;
     voice::wipeKey(dmKey_);
     pushedGains_.clear();
@@ -891,9 +922,11 @@ void VoiceController::applyToEngine() {
     bool serverMuted = false;
     voice::VoiceRoute route;
     const VoiceRoomInfo* room = nullptr;
+    quint64 here = 0;
     for (const CallMember& m : calls_.value(channel_)) {
         if (m.userId == me) {
             serverMuted = m.serverMuted;
+            here = m.roomId;
             room = setup.room(m.roomId);
         } else {
             route.members.insert(m.userId);
@@ -917,7 +950,7 @@ void VoiceController::applyToEngine() {
 
     // A DM call: the two of them hear each other, nobody else.
     if (dmPeer_ != 0) {
-        route.members = route.audience = route.sources = { dmPeer_ };
+        route.members = route.audience = route.sources = route.screenAudience = { dmPeer_ };
         pushGain(dmPeer_);
         engine_->setRoute(route);
         engine_->setMayTalk(true);
@@ -931,6 +964,14 @@ void VoiceController::applyToEngine() {
     route.audience = audience_ & route.members;
     route.sources = sources_ & route.members;
     route.priority = priority_ & route.members;
+
+    // A shared screen: in a voice channel for one's room only (whisper and broadcast are for voices), else for everyone.
+    if (session_->channelType(channel_) == model::ChannelType::Voice) {
+        for (const CallMember& m : calls_.value(channel_))
+            if (m.userId != me && m.roomId == here) route.screenAudience.insert(m.userId);
+    } else {
+        route.screenAudience = route.members;
+    }
 
     for (const quint64 id : std::as_const(route.members)) pushGain(id);
     engine_->setRoute(route);

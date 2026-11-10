@@ -164,6 +164,7 @@ namespace synapsys::voice::lk {
         bool bitrateRefused_ = false;   ///< It could not: no microphone for the rest of the call.
         int bitrateChecks_ = 0;
         VoiceRoute route_;
+        QString micSid_;  ///< The microphone's track, once published: some may hear it without seeing the pictures.
         int bitrateKbps_ = 96;
         QHash<QString, Remote> remotes_;  ///< By track sid.
         QSet<quint64> peers_;             ///< Who else is in the room.
