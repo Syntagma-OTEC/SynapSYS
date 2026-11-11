@@ -10,8 +10,11 @@
  * Then what keeps the seals in step with the database: a write that does not
  * seal a row changed under it, a migration's new column, a dropped sealed
  * column and a database that is not the one sealed, which stop the server.
- * Last, MongoDB's documents (17a-2): sealed at start, a channel changed there
- * not served, and a MongoDB database that is not the one sealed.
+ * Then MongoDB's documents (17a-2): sealed at start, a channel changed there
+ * not served, and a MongoDB database that is not the one sealed. Last, the
+ * anchor (17a-3): a row deleted, or a document put back to a version the
+ * server wrote before, makes its part read-only at the next scrub; the
+ * operator removing the anchor file pins the databases as they stand.
  */
 
 #include "support/ProtocolCase.h"
@@ -355,6 +358,96 @@ private slots:
         Frame f;
         QVERIFY(loginOwner(owner, &f));
         QCOMPARE(f.status, quint8(0));
+    }
+
+    // A clean restart: the scrub at start finds every part as the anchor has it.
+    void aCleanRestartAgreesWithTheAnchor() {
+        REQUIRE_SERVER();
+        QVERIFY(restart());
+        QTRY_VERIFY_WITH_TIMEOUT(server_.serverOutput().contains(QLatin1String("every part agrees with the anchor")), 30000);
+        QVERIFY2(!server_.serverOutput().contains(QLatin1String("read-only")), qPrintable(server_.serverOutput().right(2000)));
+    }
+
+    // A role deleted in MariaDB, cascade and all: its table is read-only at the next scrub, until the
+    // operator pins the databases again by removing the anchor file.
+    void aRowDeletedBehindTheServersBackMakesItsTableReadOnly() {
+        REQUIRE_SERVER();
+        ProtocolClient owner;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        owner.collect(300); owner.forget();
+        owner.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("create")}, {"name", QStringLiteral("Doomed")} });
+        QVERIFY(owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+        const quint64 doomed = f.payload.value("roleId").toString().toULongLong();
+        owner.close();
+        QVERIFY(restart());  // A clean stop: its checkpoint pins the new role.
+
+        QCOMPARE(write(QStringLiteral("DELETE FROM roles WHERE role_id = %1").arg(doomed)), QString());
+        QVERIFY(restart());
+        QTRY_VERIFY_WITH_TIMEOUT(server_.serverOutput().contains(QLatin1String("table roles differs")), 30000);
+
+        ProtocolClient again;
+        QVERIFY(loginOwner(again, &f));
+        again.collect(300); again.forget();
+        again.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("create")}, {"name", QStringLiteral("Refused")} });
+        QVERIFY(again.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
+        QVERIFY2(f.status != 0, "a role was made in a table found changed outside the server");
+        again.close();
+
+        // The operator takes what is there as what should be.
+        QVERIFY(QFile::remove(server_.workingDirectory() + QStringLiteral("/integrity.anchor")));
+        QVERIFY(restart());
+        QTRY_VERIFY_WITH_TIMEOUT(server_.serverOutput().contains(QLatin1String("anchor made from the databases")), 30000);
+        ProtocolClient fixed;
+        QVERIFY(loginOwner(fixed, &f));
+        fixed.collect(300); fixed.forget();
+        fixed.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("create")}, {"name", QStringLiteral("Allowed")} });
+        QVERIFY(fixed.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+    }
+
+    // A channel put back in MongoDB to how the server wrote it before: its seal is genuine, but not the
+    // one the anchor holds, so the collection is read-only at the next scrub.
+    void aDocumentPutBackToAnOlderVersionMakesItsPartReadOnly() {
+        REQUIRE_SERVER();
+        if (server_.mongoEval("print(1)") != "1") QSKIP("mongosh is not available to look");
+        ProtocolClient owner;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        owner.collect(300); owner.forget();
+        QVERIFY(channelBatch(owner, QJsonArray{
+            QJsonObject{ {"type", "create_category"}, {"name", "Rollback"}, {"client_id", "temp-rb"} },
+            QJsonObject{ {"type", "create_channel"}, {"name", "before"}, {"client_id", "temp-rbc"}, {"category_id", "temp-rb"} } }, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        const QString channel = f.payload.value("mappings").toObject().value("temp-rbc").toString();
+        const QString category = f.payload.value("mappings").toObject().value("temp-rb").toString();
+
+        // A copy as the server wrote it, then a rename the server makes.
+        QCOMPARE(server_.mongoEval(QStringLiteral("d.rb_copy.insertOne(d.channels.findOne({_id: NumberLong('%1')})); print('ok')").arg(channel)),
+                 QStringLiteral("ok"));
+        owner.collect(300); owner.forget();
+        QVERIFY(channelBatch(owner, QJsonArray{ QJsonObject{ {"type", "update_channel"}, {"id", channel}, {"name", "after"} } }, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        owner.close();
+        QVERIFY(restart());
+
+        QCOMPARE(server_.mongoEval(QStringLiteral("d.channels.replaceOne({_id: NumberLong('%1')}, d.rb_copy.findOne({_id: NumberLong('%1')}));"
+                                                  "d.rb_copy.drop(); print('ok')").arg(channel)), QStringLiteral("ok"));
+        QVERIFY(restart());
+        QTRY_VERIFY_WITH_TIMEOUT(server_.serverOutput().contains(QLatin1String("collection channels differs")), 30000);
+
+        ProtocolClient again;
+        QVERIFY(loginOwner(again, &f));
+        again.collect(300); again.forget();
+        QVERIFY(channelBatch(again, QJsonArray{
+            QJsonObject{ {"type", "create_channel"}, {"name", "refused"}, {"client_id", "temp-rf"}, {"category_id", category} } }, &f));
+        QVERIFY2(!f.payload.value("success").toBool(), "a channel was made in a collection found changed outside the server");
+        again.close();
+
+        QVERIFY(QFile::remove(server_.workingDirectory() + QStringLiteral("/integrity.anchor")));
+        QVERIFY(restart());
+        QTRY_VERIFY_WITH_TIMEOUT(server_.serverOutput().contains(QLatin1String("anchor made from the databases")), 30000);
     }
 };
 

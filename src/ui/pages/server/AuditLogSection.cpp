@@ -757,6 +757,7 @@ QString AuditLogSection::summary(const QJsonObject& entry) {
         "message.album_edit", "message.album_delete",
         "event.edit", "event.delete", "event.poll_close", "event.poll_replace",
         "settings.update", "settings.template_import", "settings.server_profile",
+        "settings.integrity_mismatch", "settings.integrity_accept",
     };
     if (!known.contains(action)) return tr("audit.unknown").arg(actor, clean(action));
 
@@ -938,6 +939,8 @@ QStringList AuditLogSection::detailLines(const QJsonObject& entry) {
         if (d["motd"].toBool()) lines << tr("audit.detail.motdChanged");
         if (d["picture"].toString() == QLatin1String("set")) lines << tr("audit.detail.serverPictureSet");
         else if (d["picture"].toString() == QLatin1String("removed")) lines << tr("audit.detail.serverPictureRemoved");
+    } else if (action == QLatin1String("settings.integrity_mismatch") || action == QLatin1String("settings.integrity_accept")) {
+        if (!d["part"].toString().isEmpty()) lines << tr("audit.detail.integrityPart").arg(clean(d["part"].toString()));
     } else if (action == QLatin1String("settings.template_import")) {
         if (!d["template"].toString().isEmpty()) lines << tr("audit.detail.templateName").arg(clean(d["template"].toString()));
         lines << tr("audit.detail.templateAdded").arg(d["roles"].toInt()).arg(d["categories"].toInt()).arg(d["channels"].toInt());

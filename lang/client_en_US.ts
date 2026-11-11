@@ -1975,6 +1975,14 @@ You will be shown the new codes once. Continue?</translation>
     <context>
         <name>MessageController</name>
         <message>
+            <source>label.integrityReadOnly</source>
+            <translation>Part of this server&apos;s stored data was changed outside the server. Until its operator looks at it, that part is read-only: messages and changes there are refused.</translation>
+        </message>
+        <message>
+            <source>messageBox.readOnly.error</source>
+            <translation>This is read-only for now: the server found its stored data changed outside it, and its operator was told.</translation>
+        </message>
+        <message>
             <source>label.logoutMessage</source>
             <translation>%1 has disconnected</translation>
         </message>
@@ -5546,6 +5554,18 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
     </context>
     <context>
         <name>AuditLogSection</name>
+        <message>
+            <source>audit.settings.integrity_mismatch</source>
+            <translation>%1 found stored data changed outside the server and made it read-only</translation>
+        </message>
+        <message>
+            <source>audit.settings.integrity_accept</source>
+            <translation>%1 accepted the stored data as it is now</translation>
+        </message>
+        <message>
+            <source>audit.detail.integrityPart</source>
+            <translation>Part: %1</translation>
+        </message>
         <message>
             <source>label.auditColumnWhat</source>
             <translation>What</translation>

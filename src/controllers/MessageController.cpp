@@ -339,6 +339,7 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
         {"TOO_MANY_INVITES",   "messageBox.tooManyInvites.error"},
         {"TOO_MANY_ATTEMPTS",  "messageBox.tooManyAttempts.error"},
         {"ACTION_FAILED",      "messageBox.actionFailed.error"},
+        {"READ_ONLY",          "messageBox.readOnly.error"},
         {"WRONG_PASSWORD",     "messageBox.invalidCredentials.error"},
         {"AVATAR_TOO_LARGE",   "messageBox.avatarTooLarge.error"},
         {"NOT_CONNECTED",      "messageBox.notLoggedIn.error"},
@@ -1131,6 +1132,12 @@ void MessageController::handleTypingIndicator(const QJsonObject& obj) {
 }
 
 void MessageController::handleSystemMessage(const QJsonObject& obj) {
+    // The server found its stored data changed outside it: said in the reader's own words, the English text
+    // being for clients from before.
+    if (obj["code"].toString() == QLatin1String("INTEGRITY_READ_ONLY")) {
+        emit systemMessageReceived(QApplication::translate("MessageController", "label.integrityReadOnly"));
+        return;
+    }
     QString msg = obj["message"].toString();
     if (!msg.isEmpty()) {
         // Not logged: the words are the operator's, and the log is the user's journal.

@@ -1975,6 +1975,14 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
     <context>
         <name>MessageController</name>
         <message>
+            <source>label.integrityReadOnly</source>
+            <translation>Ein Teil der gespeicherten Daten dieses Servers wurde außerhalb des Servers geändert. Bis der Betreiber sich das ansieht, ist dieser Teil schreibgeschützt: Nachrichten und Änderungen dort werden abgelehnt.</translation>
+        </message>
+        <message>
+            <source>messageBox.readOnly.error</source>
+            <translation>Das ist vorerst schreibgeschützt: Der Server hat außerhalb von ihm geänderte Daten gefunden, und sein Betreiber wurde benachrichtigt.</translation>
+        </message>
+        <message>
             <source>label.logoutMessage</source>
             <translation>%1 hat die Verbindung getrennt</translation>
         </message>
@@ -5546,6 +5554,18 @@ In deiner E-Mail-App öffnen?</translation>
     </context>
     <context>
         <name>AuditLogSection</name>
+        <message>
+            <source>audit.settings.integrity_mismatch</source>
+            <translation>%1 hat außerhalb des Servers geänderte Daten gefunden und schreibgeschützt</translation>
+        </message>
+        <message>
+            <source>audit.settings.integrity_accept</source>
+            <translation>%1 hat die gespeicherten Daten im jetzigen Zustand angenommen</translation>
+        </message>
+        <message>
+            <source>audit.detail.integrityPart</source>
+            <translation>Teil: %1</translation>
+        </message>
         <message>
             <source>label.auditColumnWhat</source>
             <translation>Was</translation>
