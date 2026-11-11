@@ -158,7 +158,7 @@ private:
 };
 
 VoiceRoomDialog::VoiceRoomDialog(synapsys::session::ClientSession* session, const QString& channelName, const Values& values,
-                                 bool isNew, bool temporary, bool canDelete, QWidget* parent)
+                                 bool isNew, bool temporary, bool canDelete, bool offerTemporary, QWidget* parent)
     : QDialog(parent), session_(session) {
     setObjectName(QStringLiteral("voiceRoomDialog"));
     setWindowTitle(tr("dialog.voiceRoom.title"));
@@ -296,6 +296,14 @@ VoiceRoomDialog::VoiceRoomDialog(synapsys::session::ClientSession* session, cons
     ptt_ = new ToggleSwitch(this);
     ptt_->setChecked(values.pttOnly);
     addSwitchRow(root, this, ptt_, tr("label.voiceRoomPtt"), tr("label.voiceRoomPttNote"));
+
+    // Temporary room: those who manage the channel choose; others always make one.
+    if (offerTemporary) {
+        root->addSpacing(8);
+        temporary_ = new ToggleSwitch(this);
+        temporary_->setChecked(values.temporary);
+        addSwitchRow(root, this, temporary_, tr("label.voiceRoomTemporary"), tr("label.voiceRoomTemporarySwitchNote"));
+    }
     root->addSpacing(14);
 
     // Delete at the left, Cancel and Save at the right.
@@ -339,6 +347,7 @@ VoiceRoomDialog::Values VoiceRoomDialog::values() const {
     v.speakerRoles = speakers_->roles();
     v.maxSpeakers = maxSpeakers_->value();
     v.hands = hands_->isChecked();
+    v.temporary = temporary_ && temporary_->isChecked();
     return v;
 }
 

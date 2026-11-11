@@ -13,6 +13,7 @@
 #include <QString>
 #include <QMainWindow>
 
+#include "src/network/ServerAddress.h"
 #include "src/network/ServerManager.h"
 #include "src/ui/prompts/IUserPrompts.h"
 #include "src/ui/components/models/ServerListModel.h"
@@ -66,6 +67,21 @@ public:
      */
     network::ServerManager& serverManager() { return serverManager_; }
 
+    /**
+     * @brief "Add a server…" while signed in: asks for the address and saves it, unchecked.
+     *
+     * Checking it would take the one connection, and the session with it: its
+     * identity is asked about at the first connection instead, as after
+     * "Clear trust". Listed under its address until that connection names it.
+     */
+    void addWhileSignedIn();
+
+    /** @brief Asks, then removes a saved server, its trust and what was kept to sign in to it. @return Whether it went. */
+    bool removeServer(const QString& serverId);
+
+    /** @brief Asks, then forgets the identity trusted for a saved server: the next connection asks again. */
+    void clearTrust(const QString& serverId);
+
 public slots:
     /**
      * @brief Opens the server list's context menu.
@@ -92,6 +108,12 @@ signals:
      * @param state 1 armed, 0 off, -1 not known yet (never reached since it was asked).
      */
     void codesStateChanged(int state);
+
+    /** @brief A saved server was removed from the list; what was kept for it goes too. */
+    void serverRemoved(const QString& serverId);
+
+    /** @brief The list of saved servers changed: one added, removed, renamed or given a new icon. */
+    void serversChanged();
 
 private:
     /** @brief Qt Designer UI pointer for direct widget access. */
@@ -134,6 +156,9 @@ private:
 
     /** @brief Re-selects @ref lastSelectedServerId_ if it is still in the list. */
     void restoreServerSelection();
+
+    /** @return Whether a saved server is at @p address already; if so the user is told which. */
+    bool alreadySaved(const network::ServerAddress& address);
 };
 
 } // namespace synapsys::controller

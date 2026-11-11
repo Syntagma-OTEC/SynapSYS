@@ -271,7 +271,7 @@ void ChannelBar::applyCompact() {
     span_->setToolTip(compact_ && span_->text() != spanText_ ? synapsys::ui::plainToolTip(spanText_) : QString());
     tabs_->setVisible(!tabNames_.isEmpty() && !compact_);
     today_->setVisible(!compact_);
-    more_->setVisible(compact_ && (!tabNames_.isEmpty() || navigator_->isVisible()));
+    refreshMore();
 
     // Compact, a navigated channel keeps its glyph only: the room for its name goes.
     placeNavigator();
@@ -279,12 +279,29 @@ void ChannelBar::applyCompact() {
     update();
 }
 
+void ChannelBar::refreshMore() {
+    // A notebook's and My calendar's: always, their menus behind it. A channel's: only when its views are folded into it.
+    const bool notebook = shows_ == Shows::Notebook;
+    const bool mine = shows_ == Shows::MyCalendar;
+    more_->setVisible(notebook || mine || (compact_ && (!tabNames_.isEmpty() || navigator_->isVisible())));
+    more_->setToolTip(QCoreApplication::translate("ChannelBar", notebook ? "tooltip.notebookActions"
+                                                              : mine ? "tooltip.calendarActions" : "tooltip.moreViews"));
+    more_->setAccessibleName(more_->toolTip());
+}
+
 void ChannelBar::showMoreMenu() {
+    if (shows_ == Shows::Notebook) {
+        emit notebookMenuRequested(more_->mapToGlobal(QPoint(0, more_->height())));
+        return;
+    }
+
     // Made each time, and gone once closed: nothing in it outlives what it was made for.
     auto* menu = new QMenu(this);
     menu->setAttribute(Qt::WA_DeleteOnClose);
 
-    for (int i = 0; i < tabNames_.size(); ++i) {
+    // My calendar's views go in only while folded; its own actions always.
+    const bool folded = shows_ != Shows::MyCalendar || compact_;
+    for (int i = 0; folded && i < tabNames_.size(); ++i) {
         QAction* view = menu->addAction(synapsys::ui::literalMnemonic(tabNames_[i]));
         view->setCheckable(true);
         view->setChecked(tabGroup_->checkedId() == i);
@@ -295,12 +312,16 @@ void ChannelBar::showMoreMenu() {
         });
     }
 
-    if (navigator_->isVisible()) {
+    if (navigator_->isVisible() && folded) {
         if (!tabNames_.isEmpty()) menu->addSeparator();
         QAction* today = menu->addAction(today_->text());
         connect(today, &QAction::triggered, this, &ChannelBar::navigateToday);
     }
 
+    if (shows_ == Shows::MyCalendar) {
+        if (!menu->isEmpty()) menu->addSeparator();
+        emit myCalendarMenuOpening(menu);
+    }
     menu->popup(more_->mapToGlobal(QPoint(0, more_->height())));
 }
 
@@ -328,7 +349,8 @@ int ChannelBar::widthFor(bool compact) const {
 
     if (chips_->isVisible()) add(chips_, kGroupGap);
     if (!tabNames_.isEmpty() && !compact) add(tabs_, kGroupGap);
-    if ((!tabNames_.isEmpty() || navigator_->isVisible()) && compact) add(more_, 0);
+    if (((!tabNames_.isEmpty() || navigator_->isVisible()) && compact) || shows_ == Shows::Notebook || shows_ == Shows::MyCalendar)
+        add(more_, 0);
     if (secondary_->isVisible()) add(secondary_, kGroupGap);
     if (action_->isVisible()) add(action_, 0);
     if (call_->isVisible()) add(call_, 0);
@@ -353,6 +375,7 @@ int ChannelBar::nameRight() const {
 
 void ChannelBar::setChannel(synapsys::model::ChannelType type, const QString& name) {
     shows_ = Shows::Channel;
+    refreshMore();
     type_ = type;
     name_ = name;
 
@@ -381,6 +404,7 @@ void ChannelBar::setModeration(const QString& slow, const QString& lock, bool lo
 
 void ChannelBar::setConversation(const QString& peerName) {
     shows_ = Shows::Conversation;
+    refreshMore();
     name_ = peerName;
 
     trail_.clear();
@@ -395,8 +419,24 @@ void ChannelBar::setConversation(const QString& peerName) {
     update();
 }
 
+void ChannelBar::setMyCalendar(const QString& name) {
+    setConversation(name);
+    shows_ = Shows::MyCalendar;
+    refreshMore();
+    update();
+}
+
+void ChannelBar::setNotebook(const QString& name, const QString& note) {
+    setConversation(name);
+    shows_ = Shows::Notebook;
+    refreshMore();
+    note_ = note;
+    update();
+}
+
 void ChannelBar::clear() {
     shows_ = Shows::Nothing;
+    refreshMore();
 
     name_.clear();
     trail_.clear();
@@ -426,8 +466,11 @@ void ChannelBar::setTabs(const QStringList& names, int current, const QStringLis
     if (names != tabNames_ || icons != tabIcons_) {
         tabNames_ = names;
         tabIcons_ = icons;
+        // Out of the row at once, not when deleted: until then the row would be measured with them.
         for (QAbstractButton* b : tabGroup_->buttons()) {
             tabGroup_->removeButton(b);
+            tabs_->layout()->removeWidget(b);
+            b->hide();
             b->deleteLater();
         }
 
@@ -458,7 +501,7 @@ void ChannelBar::setTabs(const QStringList& names, int current, const QStringLis
 void ChannelBar::setNavigator(const QString& span) {
     spanText_ = span;
     span_->setText(span);
-    navigator_->setVisible(!span.isEmpty() && shows_ == Shows::Channel);
+    navigator_->setVisible(!span.isEmpty() && (shows_ == Shows::Channel || shows_ == Shows::MyCalendar));
     applyCompact();
     refit();
 }
@@ -590,6 +633,10 @@ void ChannelBar::paintEvent(QPaintEvent* event) {
     const QRect glyph(x, (height() - kGlyph) / 2, kGlyph, kGlyph);
     if (shows_ == Shows::Channel) {
         p.drawPixmap(glyph, ChannelItemDelegate::typeGlyph(type_, kGlyph, muted, devicePixelRatioF()));
+    } else if (shows_ == Shows::Notebook) {
+        p.drawPixmap(glyph, synapsys::ui::iconPixmap(u"notebook", kGlyph, muted, devicePixelRatioF()));
+    } else if (shows_ == Shows::MyCalendar) {
+        p.drawPixmap(glyph, synapsys::ui::iconPixmap(u"calendar", kGlyph, muted, devicePixelRatioF()));
     } else {
         // A conversation is with someone: '@' and their name.
         QFont at = font();
@@ -611,7 +658,7 @@ void ChannelBar::paintEvent(QPaintEvent* event) {
     const int right = nameRight();
     const int width = std::max(0, right - x);
     const bool navigated = navigator_->isVisible();
-    const bool noted = !note_.isEmpty() && !navigated && path_.isEmpty() && shows_ == Shows::Channel;
+    const bool noted = !note_.isEmpty() && !navigated && path_.isEmpty() && (shows_ == Shows::Channel || shows_ == Shows::Notebook);
     const QString name = compact_ && navigated ? QString()
                        : fm.elidedText(name_, Qt::ElideRight, path_.isEmpty() && !navigated && !noted ? width : std::min(width, kNavigatedName));
     p.drawText(QRect(x, 0, width, height()), Qt::AlignLeft | Qt::AlignVCenter, name);

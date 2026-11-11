@@ -1,12 +1,13 @@
 /**
  * @file SidebarSwitch.h
- * @brief The two tabs above the left column: the server's channels, or direct messages.
+ * @brief The three tabs above the left column: the server's channels, direct messages, or personal notes.
  * @author SashexSRB
  *
- * Conversations are kept apart from the server's channels, the two sharing
- * one column with a tab each. The Messages tab carries the count of unseen
- * messages, so a conversation waiting for an answer shows while the channels
- * are up.
+ * Conversations are kept apart from the server's channels, and both from the
+ * notebooks kept on this device, the three sharing one column with a tab
+ * each, an icon each with its name in the tooltip. The Messages tab carries
+ * the count of unseen messages, so a conversation waiting for an answer shows
+ * while the channels are up.
  */
 
 #pragma once
@@ -25,7 +26,8 @@ public:
     /** @brief The lists it switches between. */
     enum class Page {
         Channels, ///< The server's channel tree.
-        Messages  ///< The direct-message conversations.
+        Messages, ///< The direct-message conversations.
+        Personal  ///< The notebooks on this device.
     };
 
     /**
@@ -42,6 +44,9 @@ public:
      * @param page The list.
      */
     void setPage(Page page);
+
+    /** @brief Shows or hides the Personal tab: with the server column, Personal is at the column's foot instead. */
+    void setPersonalShown(bool shown);
 
     /**
      * @brief Shows how many direct messages are unseen.
@@ -65,4 +70,8 @@ private:
 
     QPushButton* channels_ = nullptr;
     QPushButton* messages_ = nullptr;
+    QPushButton* personal_ = nullptr;
+
+    /** @brief Paints the tabs' icons in the theme's colours: bright for the chosen one. */
+    void refreshIcons();
 };

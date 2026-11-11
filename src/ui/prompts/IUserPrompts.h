@@ -70,6 +70,18 @@ public:
     virtual bool confirm(const QString& title, const QString& body) = 0;
 
     /**
+     * @brief A confirmation whose two answers say what they do.
+     * @param accept What going ahead is called: "Leave and switch".
+     * @param reject What staying is called: "Stay". The default answer.
+     * @return true only if the user chose @p accept.
+     */
+    virtual bool confirmChoice(const QString& title, const QString& body, const QString& accept, const QString& reject) {
+        Q_UNUSED(accept);
+        Q_UNUSED(reject);
+        return confirm(title, body);
+    }
+
+    /**
      * @brief Trust-on-first-use decision for a server we have not seen before.
      *
      * Named rather than folded into @ref confirm because it is a security

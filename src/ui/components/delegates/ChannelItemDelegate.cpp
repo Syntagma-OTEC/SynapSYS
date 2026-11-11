@@ -348,7 +348,11 @@ void ChannelItemDelegate::initStyleOption(QStyleOptionViewItem* option, const QM
     // Chosen, the glyph is as bright as the name.
     const QColor bright = synapsys::theme::ThemeColors::instance().color(QStringLiteral("text-bright"));
     const QColor glyph = option->state & QStyle::State_Selected && bright.isValid() ? bright : glyphColour(*option);
-    option->icon = QIcon(typeGlyph(type, kChannelGlyph, glyph, ratio));
+    // The same picture chosen or not: left to itself, the style tints a chosen row's icon with its highlight.
+    const QPixmap kind = typeGlyph(type, kChannelGlyph, glyph, ratio);
+    QIcon icon;
+    for (QIcon::Mode mode : { QIcon::Normal, QIcon::Selected, QIcon::Active }) icon.addPixmap(kind, mode);
+    option->icon = icon;
     option->decorationSize = QSize(kChannelGlyph, kChannelGlyph);
     option->features |= QStyleOptionViewItem::HasDecoration;
 

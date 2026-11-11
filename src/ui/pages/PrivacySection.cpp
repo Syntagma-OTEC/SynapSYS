@@ -8,6 +8,8 @@
 #include "src/ui/Avatars.h"
 #include "src/ui/pages/SettingsCard.h"
 #include "src/network/BlockedUsers.h"
+#include "src/network/PersonalNotes.h"
+#include "src/ui/pages/OverlayMessages.h"
 #include "src/utils/DateTimeFormat.h"
 #include "src/ui/Icons.h"
 #include "src/ui/components/elements/ToggleSwitch/ToggleSwitch.h"
@@ -207,6 +209,21 @@ PrivacySection::PrivacySection(QWidget* parent) : QWidget(parent), shownLimit_(k
     about_->setWordWrap(true);
     about->addWidget(about_);
     outer->addWidget(aboutGroup_);
+
+    // The notebooks kept on this device: how much, and all of it gone at once, for good.
+    notesGroup_ = new SettingsCard(this);
+    deleteNotes_ = new QPushButton(notesGroup_);
+    deleteNotes_->setProperty("class", "destructive");
+    deleteNotes_->setCursor(Qt::PointingHandCursor);
+    notesRow_ = notesGroup_->addRow(deleteNotes_);
+    outer->addWidget(notesGroup_);
+    connect(deleteNotes_, &QPushButton::clicked, this, [this] {
+        synapsys::ui::askToConfirm(this, tr("messageBox.deleteAllNotes.title"), tr("messageBox.deleteAllNotes.body"), [] {
+            network::PersonalNotes::instance().deleteAll();
+        });
+    });
+    connect(&network::PersonalNotes::instance(), &network::PersonalNotes::notebooksChanged, this, &PrivacySection::refreshNotes);
+    connect(&network::PersonalNotes::instance(), &network::PersonalNotes::openChanged, this, &PrivacySection::refreshNotes);
     outer->addStretch(1);
 
     // The list follows the server's, from this device or any other.
@@ -326,9 +343,20 @@ void PrivacySection::retranslate() {
     aboutGroup_->setTitle(tr("label.groupWhatABlockDoes"));
     about_->setText(tr("label.whatABlockDoes"));
 
+    notesGroup_->setTitle(tr("label.groupPersonalNotes"), tr("label.groupPersonalNotesHint"));
+    deleteNotes_->setText(tr("button.deleteAllNotes"));
+    refreshNotes();
+
     refreshApoptosis();
 
     rebuildList();
+}
+
+void PrivacySection::refreshNotes() {
+    const auto& notes = network::PersonalNotes::instance();
+    const QString kept = notes.isOpen() ? tr("label.personalNotesKept").arg(notes.notebooks().size()).arg(notes.totalNotes())
+                       : notes.lockedElsewhere() ? tr("label.personalNotesLocked") : tr("label.personalNotesNone");
+    notesRow_->setText(tr("label.personalNotesOnDevice"), kept);
 }
 
 void PrivacySection::rebuildList() {

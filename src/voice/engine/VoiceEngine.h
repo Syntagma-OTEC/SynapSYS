@@ -54,9 +54,11 @@ namespace synapsys::voice {
         QSet<quint64> audience;  ///< May hear this device.
         QSet<quint64> sources;   ///< Played.
         QSet<quint64> priority;  ///< Priority speakers of this room: everyone else is turned down while they talk.
+        QSet<quint64> screenAudience;  ///< May receive this device's pictures and their sound.
 
         bool operator==(const VoiceRoute& o) const {
-            return members == o.members && audience == o.audience && sources == o.sources && priority == o.priority;
+            return members == o.members && audience == o.audience && sources == o.sources && priority == o.priority
+                && screenAudience == o.screenAudience;
         }
         bool operator!=(const VoiceRoute& o) const { return !(*this == o); }
     };

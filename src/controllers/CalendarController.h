@@ -30,6 +30,8 @@
 #include <QSet>
 #include <QString>
 
+#include <functional>
+
 class ChatPage;
 class EventPanel;
 class FormAnswersDialog;
@@ -67,6 +69,15 @@ namespace synapsys::controller {
         /** @brief What joins an event's call and what opens its discussion; both made after this. */
         void setVoice(VoiceController* voice);
         void setThreads(ThreadController* threads) { threads_ = threads; }
+
+        /**
+         * @brief Which server this is, for copies of its events in My calendar.
+         * @param server Gives "serverId", "server" (its name) and "serverIcon" (small, still, base64); empty while on none.
+         */
+        void setServerInfo(std::function<QJsonObject()> server) { server_ = std::move(server); }
+
+        /** @brief Shows an event of a calendar channel about to open (or open): its month, the occurrence open beside it. */
+        void openEvent(const QString& channelId, const QString& eventId, qint64 occurrence);
 
     private:
         /** @brief An event as this client knows it: what the server says, its title opened. */
@@ -146,6 +157,12 @@ namespace synapsys::controller {
 
         /** @brief Saves the open event as a calendar file. */
         void exportOpen();
+
+        /** @brief Copies the open event into My calendar, with where it came from; once its words are here. */
+        void saveCopy(const QString& eventId);
+
+        /** @brief Tells My calendar's copies of this calendar's events what it shows now. */
+        void noteForCopies(qint64 fromMs, qint64 toMs);
 
         /** @brief Asks for a calendar file and reads it. */
         void importFile();
@@ -262,6 +279,11 @@ namespace synapsys::controller {
 
         /** @brief An event to edit as soon as its words are here: asked for from the menu before they were. */
         QString editWhenLoaded_;
+        QString saveWhenLoaded_;        ///< "Save to my calendar" chosen while the event was on its way.
+        QString showChannel_;           ///< openEvent(): the channel, event and occurrence to show once its span is in.
+        QString showEvent_;
+        qint64  showOccurrence_ = 0;
+        std::function<QJsonObject()> server_;
 
         /** @brief Everyone's answers, being read, and how far. */
         QPointer<FormAnswersDialog> answersDialog_;

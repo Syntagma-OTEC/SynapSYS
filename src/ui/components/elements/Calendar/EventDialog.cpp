@@ -51,12 +51,21 @@ namespace {
 
 EventDialog::EventDialog(const Choices& choices, const Values& start, bool editing, QWidget* parent)
     : QDialog(parent), words_(start.questions), spec_(start.spec) {
+    personal_ = choices.personal;
     setObjectName(QStringLiteral("eventDialog"));
     setWindowTitle(editing ? text("dialog.editEvent.title") : text("dialog.newEvent.title"));
     setMinimumWidth(540);
 
     auto* root = new QVBoxLayout(this);
     root->setSpacing(8);
+
+    // My calendar's: whose it is.
+    if (personal_) {
+        auto* whose = new QLabel(text("label.personalEventWhose"), this);
+        whose->setObjectName(QStringLiteral("createChannelWhere"));
+        whose->setWordWrap(true);
+        root->addWidget(whose);
+    }
 
     root->addWidget(sectionLabel(text("label.eventTitle"), this));
     title_ = new QLineEdit(start.title, this);
@@ -114,6 +123,8 @@ EventDialog::EventDialog(const Choices& choices, const Values& start, bool editi
         { events::Repeat::Weekly, "label.repeatWeekly" }, { events::Repeat::Biweekly, "label.repeatBiweekly" },
         { events::Repeat::Monthly, "label.repeatMonthly" } };
     for (const auto& [r, key] : repeats) repeat_->addItem(text(key), static_cast<int>(r));
+    // Every year, as birthdays come: My calendar's alone, no server keeps it.
+    if (personal_) repeat_->addItem(text("label.repeatYearly"), static_cast<int>(events::Repeat::Yearly));
     repeat_->setCurrentIndex(std::max(0, repeat_->findData(static_cast<int>(start.repeat))));
 
     hasUntil_ = new QCheckBox(text("label.eventUntil"), this);
@@ -125,13 +136,22 @@ EventDialog::EventDialog(const Choices& choices, const Values& start, bool editi
     repeatRow->addWidget(until_);
     form->addRow(text("label.eventRepeats"), repeatRow);
 
+    // My calendar's reminder, this device's alone.
+    reminder_ = new QComboBox(this);
+    const QVector<QPair<int, const char*>> reminders = { { -1, "label.reminderNone" }, { 0, "label.reminderAtStart" },
+        { 15, "label.reminder15" }, { 60, "label.reminder60" }, { 1440, "label.reminderDay" } };
+    for (const auto& [minutes, key] : reminders) reminder_->addItem(text(key), minutes);
+    reminder_->setCurrentIndex(std::max(0, reminder_->findData(start.reminder)));
+    if (personal_) form->addRow(text("label.eventReminder"), reminder_);
+    else reminder_->hide();
+
     colour_ = new QComboBox(this);
     static const char* colourNames[lists::kColours] = { "label.colourGrey", "label.colourBlue", "label.colourAmber", "label.colourGreen",
                                                         "label.colourRed", "label.colourViolet", "label.colourTeal", "label.colourOrange" };
     for (int i = 0; i < lists::kColours; ++i)
         colour_->addItem(swatch(i), QCoreApplication::translate("ListDialogs", colourNames[i]), i);
     colour_->setCurrentIndex(std::clamp(start.colour, 0, lists::kColours - 1));
-    form->addRow(text("label.eventColour"), colour_);
+    if (!personal_) form->addRow(text("label.eventColour"), colour_);
 
     // Where: one of the server's channels, or anywhere, in words.
     auto* placeRow = new QHBoxLayout;
@@ -158,6 +178,11 @@ EventDialog::EventDialog(const Choices& choices, const Values& start, bool editi
     placeRow->addWidget(room_);
     placeRow->addWidget(place_, 1);
     form->addRow(text("label.eventPlace"), placeRow);
+    // My calendar's: a place in words only, then its colour, as the board has them.
+    if (personal_) {
+        placeChannel_->hide();
+        form->addRow(text("label.eventColour"), colour_);
+    }
     connect(placeChannel_, &QComboBox::currentIndexChanged, this, [this] {
         wantedRoom_ = 0;
         showRooms();
@@ -171,8 +196,9 @@ EventDialog::EventDialog(const Choices& choices, const Values& start, bool editi
     description_->setFixedHeight(96);
     root->addWidget(description_);
 
-    // What it asks whoever comes.
-    root->addWidget(sectionLabel(text("label.eventQuestions"), this));
+    // What it asks whoever comes; nobody comes to My calendar's.
+    QLabel* questionsHeading = sectionLabel(text("label.eventQuestions"), this);
+    root->addWidget(questionsHeading);
     auto* questionsRow = new QHBoxLayout;
     questions_ = new QLabel(this);
     questions_->setObjectName(QStringLiteral("createChannelWhere"));
@@ -192,6 +218,12 @@ EventDialog::EventDialog(const Choices& choices, const Values& start, bool editi
     // Never squeezed: on a short window the pop-up scrolls instead.
     for (QPushButton* b : { editQuestions_, removeQuestions_ }) b->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
     root->addLayout(questionsRow);
+    if (personal_) {
+        questionsHeading->hide();
+        for (QWidget* w : { static_cast<QWidget*>(questions_), static_cast<QWidget*>(editQuestions_),
+                            static_cast<QWidget*>(removeQuestions_) })
+            w->hide();
+    }
 
     problem_ = new QLabel(this);
     problem_->setObjectName(QStringLiteral("formBuilderTooLong"));
@@ -199,10 +231,24 @@ EventDialog::EventDialog(const Choices& choices, const Values& start, bool editi
     problem_->hide();
     root->addWidget(problem_);
 
+    // My calendar's: where it is kept, and the note it came from, beside the buttons.
+    auto* footer = new QHBoxLayout;
+    if (personal_) {
+        auto* where = new QLabel(choices.fromNote.isEmpty() ? text("label.personalEventKept")
+                                                            : text("label.personalEventFromNote").arg(choices.fromNote)
+                                                                  + QLatin1Char(' ') + text("label.personalEventKept"),
+                                 this);
+        where->setObjectName(QStringLiteral("createChannelWhere"));
+        where->setTextFormat(Qt::PlainText);
+        where->setWordWrap(true);
+        footer->addWidget(where, 1);
+    }
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Cancel, this);
-    save_ = buttons->addButton(editing ? text("button.eventSave") : text("button.eventCreate"), QDialogButtonBox::AcceptRole);
+    save_ = buttons->addButton(personal_ ? text("button.personalEventSave") : editing ? text("button.eventSave") : text("button.eventCreate"),
+                               QDialogButtonBox::AcceptRole);
     save_->setDefault(true);
-    root->addWidget(buttons);
+    footer->addWidget(buttons, personal_ ? 0 : 1);
+    root->addLayout(footer);
 
     connect(title_, &QLineEdit::textChanged, this, &EventDialog::refresh);
     for (QDateEdit* d : { date_, endDate_, until_ }) connect(d, &QDateEdit::dateChanged, this, &EventDialog::refresh);
@@ -293,6 +339,7 @@ EventDialog::Values EventDialog::values() const {
     v.colour = colour_->currentData().toInt();
     v.questions = words_;
     v.spec = spec_;
+    v.reminder = personal_ ? reminder_->currentData().toInt() : -1;
     return v;
 }
 

@@ -102,7 +102,7 @@ SettingsCard::SettingsCard(QWidget* parent)
     head->setObjectName("settingsCardHead");
     head->setAttribute(Qt::WA_StyledBackground, true);
     header_ = new QHBoxLayout(head);
-    header_->setContentsMargins(kCardSide, 14, 12, 6);
+    header_->setContentsMargins(kCardSide, 14, kCardSide, 6);  // A button at the right end lines up with the rows under it.
     header_->setSpacing(6);
 
     // A heading can be a role's or a channel's own name: shown as it is, never as markup.

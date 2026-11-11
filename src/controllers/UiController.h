@@ -177,6 +177,18 @@ namespace synapsys::controller {
          */
         void setServerIdentity(const QString& name, const QString& iconBase64);
 
+        /** @return The server's still picture as it is shown now; empty for none. */
+        QString serverStill() const { return serverStill_; }
+
+        /** @brief The connected server's message of the day: under its name, and for its owner to change. */
+        void setServerMotd(const QString& motd);
+
+        /**
+         * @brief The connected server's animated picture, shown instead of its still one where the header plays it.
+         * @param gifBase64 The GIF; empty for none.
+         */
+        void setServerAnimatedPicture(const QString& gifBase64);
+
         /** @brief Whether the connected server's Apoptosis Codes are armed, for Server Settings › Security. */
         void setCodesArmed(bool armed);
 
@@ -304,6 +316,12 @@ namespace synapsys::controller {
          */
         void onServerSettingRefused(const QString& error);
 
+        /** @brief Saving the server's profile went through. */
+        void onServerProfileSaved();
+
+        /** @brief Saving the server's profile was refused; @p error is the translated reason. */
+        void onServerProfileRefused(const QString& error);
+
         /** @brief The server answered a change to its emoji and stickers. */
         void onExpressionAnswered(const QString& op, const QJsonObject& answer);
 
@@ -330,6 +348,14 @@ namespace synapsys::controller {
 
         /** @brief Switches to the authentication page and hides chat controls. */
         void showAuthUI();
+
+        /**
+         * @brief Ends what the session showed, for a switch to another saved server: the chat page stays.
+         *
+         * As showAuthUI() leaves things, but on the chat page, with the channel
+         * and member lists emptied for the other server's.
+         */
+        void showSwitchingUI();
 
         /**
          * @brief Turns the message view's multi-select mode on or off.
@@ -426,6 +452,15 @@ namespace synapsys::controller {
         /** @brief "Save message" or "Remove from saved" was picked on a message. */
         void saveMessageRequested(const QModelIndex& index);
 
+        /** @brief A message is to be copied into a personal notebook; an empty @p notebookId is a new one, named first. */
+        void saveToNotesRequested(const QModelIndex& index, const QString& notebookId);
+
+        /** @brief A note is to be made into an event of My calendar. */
+        void noteToCalendarRequested(const QString& notebookId, const QString& noteId);
+
+        /** @brief A note is to be moved to another notebook. */
+        void moveNoteRequested(const QString& noteId, const QString& notebookId);
+
         /** @brief "Forward" was picked on a message. */
         void forwardMessageRequested(const QModelIndex& index);
 
@@ -512,6 +547,9 @@ namespace synapsys::controller {
          */
         void requestServerSettingUpdate(const QString& name, int value);
 
+        /** @brief The owner saved the server's profile: {name?, motd?, picture?, still?}. */
+        void requestServerProfileSave(const QJsonObject& changes);
+
         /** @brief Adds one of the server's emoji or stickers. */
         void requestExpressionAdd(const QString& kind, const QString& name, const QString& imageBase64);
         /** @brief Renames one. */
@@ -572,7 +610,13 @@ namespace synapsys::controller {
          * @param view The list.
          * @param pos Where the menu was asked for, in view coordinates.
          */
-        void onMessageContextMenu(UiMessageView* view, const QPoint& pos);
+        /**
+         * @brief A message's menu.
+         * @param pos Where in the list's viewport it was asked for.
+         * @param row The message, when known already; else the one at @p pos.
+         * @param shownAt Where on screen it opens; null for at @p pos.
+         */
+        void onMessageContextMenu(UiMessageView* view, const QPoint& pos, const QModelIndex& row = {}, const QPoint& shownAt = {});
 
         /**
          * @brief Opens the channel tree's context menu, for those who may manage channels.
@@ -627,6 +671,9 @@ namespace synapsys::controller {
         /** @brief Model backing the users tree. */
         UsersTreeModel* usersTreeModel = nullptr;
 
+        /** @brief What showAuthUI() and showSwitchingUI() both end: pages, pop-ups and pickers of the session. */
+        void endSessionUi();
+
         /** @brief Model storing chat messages displayed in the message view. */
         UiMessageModel* messageModel;
 
@@ -653,6 +700,15 @@ namespace synapsys::controller {
 
         /** @brief What the connected server said about its Apoptosis Codes, for a settings page opened later. */
         bool codesArmed_ = false;
+
+        /** @brief The connected server's profile: its name, still and animated pictures, and message of the day. */
+        QString serverName_;
+        QString serverStill_;
+        QString serverGif_;
+        QString serverMotd_;
+
+        /** @brief Shows the profile wherever it is shown: the header, and the server settings when open. */
+        void showServerProfile();
 
         /** @brief Imports server templates for the Template section; null until set. */
         TemplateImportController* templateImporter_ = nullptr;

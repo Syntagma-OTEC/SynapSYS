@@ -185,30 +185,23 @@ QString SavedController::placeOf(const UiMessageModel* model, bool* dm) const {
     return QString();
 }
 
-void SavedController::toggle(const QModelIndex& index, const QPoint& at) {
-    auto& saved = SavedMessages::instance();
-    if (!index.isValid() || !saved.isOpen()) return;
-
+bool SavedController::describe(const QModelIndex& index, SavedMessages::Entry* out) const {
+    if (!index.isValid()) return false;
     const auto* model = qobject_cast<const UiMessageModel*>(index.model());
-    if (!model || index.row() >= model->messages().size()) return;
+    if (!model || index.row() >= model->messages().size()) return false;
     if (index.data(UiMessageModel::DividerRole).toBool() || index.data(UiMessageModel::DeletedRole).toBool()
         || index.data(UiMessageModel::PrivateRole).toBool())
-        return;
+        return false;
 
     bool dm = false;
     const QString place = placeOf(model, &dm);
     const model::Message& m = model->messages().at(index.row());
-    if (place.isEmpty() || m.id().isEmpty()) return;
+    if (place.isEmpty() || m.id().isEmpty()) return false;
 
-    // Saved already: off the list.
     SavedMessages::Entry entry;
     entry.dm = dm;
     entry.placeId = place;
     entry.messageId = m.id();
-    if (saved.find(entry.key())) {
-        saved.remove(entry.key());
-        return;
-    }
 
     // Where it is, as it is named now: a channel, a thread in one, or the other person.
     const quint64 channel = place.toULongLong();
@@ -232,6 +225,20 @@ void SavedController::toggle(const QModelIndex& index, const QPoint& at) {
         [model](quint64 id) { return model->nameForUserId(id); }, kExcerptChars,
         [model](quint64 id) { return model->nameForChannelId(id); },
         [model](quint64 id) { return model->nameForRoleId(id); });
+    *out = entry;
+    return true;
+}
+
+void SavedController::toggle(const QModelIndex& index, const QPoint& at) {
+    auto& saved = SavedMessages::instance();
+    SavedMessages::Entry entry;
+    if (!saved.isOpen() || !describe(index, &entry)) return;
+
+    // Saved already: off the list.
+    if (saved.find(entry.key())) {
+        saved.remove(entry.key());
+        return;
+    }
 
     if (!saved.add(entry)) {
         if (saved.entries().size() >= SavedMessages::kMaxEntries)

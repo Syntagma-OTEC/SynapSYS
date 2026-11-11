@@ -76,6 +76,7 @@ namespace synapsys::controller {
             qint64  sentMs = 0;
             QString name;              ///< Its author's name, as shown.
             QString where;             ///< Where it is, as the dialog says it.
+            bool    note = false;      ///< A personal note: sent as written, with no line saying where from.
         };
 
         /** @brief One file or picture of a copy, sealed again for one place. */

@@ -376,10 +376,13 @@ void DmCallController::onSignal(const QString& from, const QJsonObject& signal, 
         call_.since.start();
         ringTimer_->stop();
         refresh();
+        emit peerAnswered();
     } else if (type == QLatin1String("decline") && ours && !call_.answered) {
         line(peer, QStringLiteral("declined"), false);
+        emit peerEnded();
         finish();
     } else if (type == QLatin1String("end") && ours) {
+        emit peerEnded();
         line(peer, QStringLiteral("ended:%1").arg(call_.since.isValid() ? call_.since.elapsed() / 1000 : 0), call_.outgoing);
         finish();
     } else if (type == QLatin1String("cancel") && offer_.peer == peer && offer_.id == id) {

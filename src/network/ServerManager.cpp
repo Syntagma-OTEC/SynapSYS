@@ -9,6 +9,8 @@
 #include <QJsonObject>
 #include <QSaveFile>
 #include <QUuid>
+
+#include <algorithm>
 #include <algorithm>
 
 using synapsys::utils::appDataDir;
@@ -41,6 +43,24 @@ model::SavedServer ServerManager::addWithId(const QString& id, const QString& na
     return s;
 }
 
+bool ServerManager::setOrder(const QStringList& ids) {
+    QVector<model::SavedServer> ordered;
+    ordered.reserve(servers_.size());
+    for (const QString& id : ids)
+        for (const auto& s : std::as_const(servers_))
+            if (s.id == id && std::none_of(ordered.cbegin(), ordered.cend(), [&](const auto& o) { return o.id == id; })) ordered.append(s);
+    for (const auto& s : std::as_const(servers_))
+        if (!ids.contains(s.id)) ordered.append(s);
+
+    bool same = ordered.size() == servers_.size();
+    for (qsizetype i = 0; same && i < ordered.size(); ++i) same = ordered.at(i).id == servers_.at(i).id;
+    if (same) return false;
+
+    servers_ = ordered;
+    save();
+    return true;
+}
+
 void ServerManager::remove(const QString& id) {
     servers_.erase(std::remove_if(servers_.begin(), servers_.end(), [&](const auto& s) { return s.id == id;}), servers_.end());
     save();
@@ -62,6 +82,20 @@ bool ServerManager::setIcon(const QString& id, const QString& iconBase64) {
         if (s.iconBase64 == iconBase64) return false;
 
         s.iconBase64 = iconBase64;
+        save();
+        return true;
+    }
+    return false;
+}
+
+bool ServerManager::setName(const QString& id, const QString& name) {
+    if (name.isEmpty()) return false;
+
+    for (auto& s : servers_) {
+        if (s.id != id) continue;
+        if (s.name == name) return false;
+
+        s.name = name;
         save();
         return true;
     }

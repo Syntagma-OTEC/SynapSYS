@@ -67,16 +67,23 @@ namespace {
         return true;
     }
 
-    /** @return The lines of the file with those it folded joined again. */
+    /** @brief Most lines a file is read to: far past any real calendar of the largest size taken. */
+    constexpr qsizetype kMaxLines = 200000;
+
+    /** @return The lines of the file with those it folded joined again; blank ones, which say nothing, left out. */
     QStringList unfold(const QString& text) {
         QStringList lines;
         qsizetype start = 0;
-        while (start <= text.size()) {
+        while (start <= text.size() && lines.size() < kMaxLines) {
             qsizetype end = text.indexOf(QLatin1Char('\n'), start);
             if (end < 0) end = text.size();
 
             QString line = text.mid(start, end - start);
             if (line.endsWith(QLatin1Char('\r'))) line.chop(1);
+            if (line.isEmpty()) {
+                start = end + 1;
+                continue;
+            }
 
             // A line that starts with a space or a tab goes on the one before it.
             if (!lines.isEmpty() && !line.isEmpty() && (line[0] == QLatin1Char(' ') || line[0] == QLatin1Char('\t')))
@@ -194,6 +201,7 @@ namespace {
         int count = 0;
         QStringList byDay;
         QString byMonthDay;
+        QString byMonth;
         bool other = false;   ///< A part this calendar cannot honour.
     };
 
@@ -219,6 +227,7 @@ namespace {
                 else r.count = n;
             } else if (key == QLatin1String("BYDAY")) r.byDay = v.toUpper().split(QLatin1Char(','), Qt::SkipEmptyParts);
             else if (key == QLatin1String("BYMONTHDAY")) r.byMonthDay = v;
+            else if (key == QLatin1String("BYMONTH")) r.byMonth = v;
             else if (key == QLatin1String("WKST")) {
                 // Which day a week starts on changes nothing here.
             } else r.other = true;
@@ -239,7 +248,7 @@ namespace {
         bool dropped = false;
     };
 
-    Repeating repeatFor(const Rule& rule, const QDate& first, const QTimeZone& zone) {
+    Repeating repeatFor(const Rule& rule, const QDate& first, const QTimeZone& zone, bool yearly) {
         Repeating out;
 
         // Only the plain ones: every day, week, two weeks or month, on the day it starts.
@@ -251,6 +260,13 @@ namespace {
         else if (rule.freq == QLatin1String("MONTHLY") && rule.interval == 1 && rule.byDay.isEmpty()
                  && (rule.byMonthDay.isEmpty() || rule.byMonthDay == QString::number(first.day())))
             repeat = ev::Repeat::Monthly;
+        else if (yearly && rule.freq == QLatin1String("YEARLY") && rule.interval == 1 && rule.byDay.isEmpty()
+                 && (rule.byMonthDay.isEmpty() || rule.byMonthDay == QString::number(first.day()))
+                 && (rule.byMonth.isEmpty() || rule.byMonth == QString::number(first.month())))
+            repeat = ev::Repeat::Yearly;
+
+        // A month named, only for every year: anything else with one is not honoured here.
+        if (!rule.byMonth.isEmpty() && repeat != ev::Repeat::Yearly) repeat = ev::Repeat::None;
 
         if (rule.other || repeat == ev::Repeat::None) {
             out.dropped = true;
@@ -279,6 +295,7 @@ namespace {
                 case ev::Repeat::Weekly:   last = first.addDays(n * 7); break;
                 case ev::Repeat::Biweekly: last = first.addDays(n * 14); break;
                 case ev::Repeat::Monthly:  last = first.addMonths(static_cast<int>(std::min<qint64>(n, 12000))); break;
+                case ev::Repeat::Yearly:   last = first.addYears(static_cast<int>(std::min<qint64>(n, 1000))); break;
                 case ev::Repeat::None:     break;
             }
         }
@@ -298,7 +315,7 @@ namespace {
     };
 
     /** @return The event, or nothing when it is invalid; @p invalid counts why not. */
-    bool build(const Fields& f, Imported* out) {
+    bool build(const Fields& f, Imported* out, bool yearly) {
         if (!f.haveStart) return false;
 
         const When start = parseWhen(f.start);
@@ -367,7 +384,7 @@ namespace {
             e.notes |= NoteTextCut;
 
         if (!f.rule.isEmpty()) {
-            const Repeating r = repeatFor(parseRule(f.rule), start.date, zone);
+            const Repeating r = repeatFor(parseRule(f.rule), start.date, zone, yearly);
             e.repeat = r.repeat;
             e.until = r.until;
             if (r.dropped) e.notes |= NoteRepeatDropped;
@@ -394,9 +411,9 @@ QString unescape(const QString& text) {
     return out;
 }
 
-Parsed read(const QByteArray& file) {
+Parsed read(const QByteArray& file, const Options& options) {
     Parsed result;
-    if (file.size() > kMaxFileBytes) {
+    if (file.size() > options.maxBytes) {
         result.problem = Parsed::Problem::TooLarge;
         return result;
     }
@@ -419,7 +436,8 @@ Parsed read(const QByteArray& file) {
     int depth = 0;        ///< Components inside the event (an alarm): what they hold is not the event's.
     int scanned = 0;
 
-    for (qsizetype i = first; i < lines.size() && scanned < kMaxScanned; ++i) {
+    const int mostScanned = std::max(kMaxScanned, options.maxEvents * 2);
+    for (qsizetype i = first; i < lines.size() && scanned < mostScanned; ++i) {
         Property p;
         if (!parseLine(lines[i], &p)) continue;
 
@@ -445,8 +463,8 @@ Parsed read(const QByteArray& file) {
                 Imported e;
                 if (fields.cancelled) ++result.cancelled;
                 else if (fields.changed) ++result.changedOccurrences;
-                else if (!build(fields, &e)) ++result.invalid;
-                else if (result.events.size() >= kMaxImported) ++result.beyondLimit;
+                else if (!build(fields, &e, options.yearly)) ++result.invalid;
+                else if (result.events.size() >= options.maxEvents) ++result.beyondLimit;
                 else result.events.append(e);
             }
             continue;

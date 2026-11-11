@@ -144,5 +144,11 @@ namespace synapsys::ui {
 
         SettingsCard* aboutGroup_ = nullptr;
         QLabel* about_ = nullptr;
+
+        /** @brief The personal notes kept on this device: how much, and a way to delete all of it. */
+        SettingsCard* notesGroup_ = nullptr;
+        SettingsRow* notesRow_ = nullptr;
+        QPushButton* deleteNotes_ = nullptr;
+        void refreshNotes();
     };
 }

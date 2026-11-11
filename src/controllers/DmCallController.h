@@ -79,6 +79,12 @@ namespace synapsys::controller {
         /** @brief The settings button: Voice and video. */
         void voiceSettingsRequested();
 
+        /** @brief The other side answered a call this device made. */
+        void peerAnswered();
+
+        /** @brief The other side declined or ended the call; this device leaves it next. */
+        void peerEnded();
+
     private:
         /** @brief A call this device is in, or rings out. */
         struct Call {

@@ -44,6 +44,7 @@ namespace synapsys::controller {
         bool onStage = false;         ///< In a stage room: heard by it. Off it, only listening.
         bool stageRole = false;       ///< On stage for a speaker role, not brought up by a moderator.
         qint64 handSinceMs = 0;       ///< When they raised a hand; 0 for none.
+        quint64 watching = 0;         ///< In a voice room: whose shared screen they watch; 0 for none.
 
         bool live() const { return screen || camera; }
     };
@@ -185,6 +186,17 @@ namespace synapsys::controller {
 
         /** @return Whether this device's picture of @p kind goes out now. */
         bool showing(voice::VideoKind kind) const { return kind == voice::VideoKind::Camera ? cameraOn_ : screenOn_; }
+
+        /**
+         * @brief Watches the screen @p sharer shares in this device's voice room, or stops (0); the server counts it.
+         *
+         * Ends by itself once that screen is no longer shown in one's room (they stopped, or either moved).
+         */
+        void watchScreen(quint64 sharer);
+        /** @return Whose room screen this device watches; 0 for none. */
+        quint64 watchingScreen() const { return watching_; }
+        /** @return Who shares a screen in this device's voice room, other than this device; 0 for nobody. */
+        quint64 roomSharer() const;
         void leave();
         void setMuted(bool muted);
         void setDeafened(bool deafened);
@@ -245,6 +257,9 @@ namespace synapsys::controller {
 
         /** @brief What this device shows changed. */
         void liveChanged();
+
+        /** @brief Whose room screen this device watches changed. */
+        void watchingChanged();
 
         /** @brief The DM call with @p peer is over for this device: left, refused, or lost (@p lost). */
         void dmLeft(quint64 peer, bool lost);
@@ -336,6 +351,7 @@ namespace synapsys::controller {
         bool streamAsked_ = false;                    ///< A CALL_STREAM is on its way.
         quint64 goLiveAfterJoin_ = 0;                 ///< A goLive() waits for this channel's join.
         bool screenOn_ = false;
+        quint64 watching_ = 0;                        ///< See watchingScreen().
         bool cameraOn_ = false;
         bool pushHeld_ = false;
         bool certificateRefused_ = false;  ///< The tunnel met a certificate that was not pinned.
@@ -343,7 +359,7 @@ namespace synapsys::controller {
         QHash<quint64, QVector<CallMember>> calls_;
         QHash<quint64, VoiceChannelSetup> setups_;
         QSet<quint64> roomsAsked_;
-        quint64 pendingRoom_ = 0;     ///< A room to move into once the call is joined.
+        quint64 pendingRoom_ = 0;     ///< A room to go into: sent with the join, or moved into once joined.
         quint64 dmPeer_ = 0;          ///< The DM call's other person; 0 in a channel's call or none.
         QByteArray dmKey_;
         quint64 pendingDm_ = 0;       ///< A DM call to join once the engine has let go of the last call.

@@ -322,6 +322,63 @@ QWidget#channelPlaceholder QLabel#channelPlaceholderGlyph {
     border-radius: 36px;
 }
 
+/* The saved servers' column at the window's edge: a line under the badges, Add as a dashed ring. */
+QFrame#serverColumnLine {
+    background-color: @border@;
+    border: none;
+}
+
+QToolButton#serverColumnAdd {
+    background: transparent;
+    border: 1px dashed @border-hover@;
+    border-radius: 20px;
+    padding: 0;
+}
+
+QToolButton#serverColumnAdd:hover {
+    background-color: @hover-surface@;
+}
+
+/* The saved servers to manage: rows on the pop-up itself. */
+QListWidget#manageServersList {
+    background: transparent;
+    border: none;
+}
+
+/* The saved servers in the header's menu: each row paints its own light, on the menu. */
+QWidget#serverMenuRow {
+    background: transparent;
+}
+
+/* While switching to another saved server: what is going on, a bar that moves, and the way back. */
+QWidget#switchingPanel QLabel {
+    background: transparent;
+}
+
+QLabel#switchingTitle {
+    color: @text-bright@;
+    font-size: @type-heading-size@;
+    font-weight: @type-heading-weight@;
+}
+
+QLabel#switchingLine {
+    color: @text-muted@;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
+}
+
+QProgressBar#switchingBar {
+    background-color: @hover-surface@;
+    border: none;
+    border-radius: 2px;
+    max-height: 4px;
+}
+
+QProgressBar#switchingBar::chunk {
+    background-color: @accent@;
+    border-radius: 2px;
+}
+
 QLabel#createChannelTitle {
     color: @text-bright@;
     font-size: @type-title-size@;
@@ -1564,6 +1621,7 @@ QPushButton[class="sidebarTab"]:checked {
 QWidget#selfPanel,
 QWidget#voiceConnected,
 QWidget#voiceRooms,
+QWidget#roomShare,
 QWidget#streamPanel,
 QWidget#dmCallPanel,
 QWidget#serverHeader,
@@ -1573,14 +1631,71 @@ QScrollArea#streamPeopleScroll,
 QWidget#chatControls,
 QWidget#channelBar,
 QWidget#channelPlaceholder,
+QWidget#switchingPanel,
+QWidget#serverColumn,
 QWidget#searchPanel,
 QWidget#inboxPanel,
 QWidget#pinsPanel,
 QWidget#threadListPanel,
-QWidget#threadPanelHeader {
+QWidget#threadPanelHeader,
+QFrame#personalList,
+QWidget#notebookPanel {
     background-color: @bg-panel@;
     border: 1px solid @border@;
     border-radius: 8px;
+}
+
+/* The Personal tab: its list lies on the panel, as the channel list does on its own. */
+QFrame#personalList QTreeView#personalNotebooks,
+QFrame#personalList QTreeView#personalCalendar {
+    background-color: transparent;
+    border: none;
+    padding: 0;
+}
+
+QLabel#personalHeading {
+    background-color: transparent;
+    color: @text-muted@;
+    font-size: @type-label-size@;
+    font-weight: @type-label-weight@;
+}
+
+QLabel#personalEmpty,
+QLabel#personalNote,
+QWidget#personalFoot QLabel {
+    background-color: transparent;
+    color: @text-muted@;
+    font-size: @type-fine-size@;
+    font-weight: @type-fine-weight@;
+}
+
+QWidget#personalFoot {
+    background-color: transparent;
+    border-top: 1px solid @border@;
+}
+
+QWidget#notebookPanel QListWidget#notebookCards {
+    background-color: transparent;
+    border: none;
+    padding: 0;
+}
+
+QWidget#notebookPanel QListWidget#notebookCards::item {
+    padding: 0;
+    margin: 0;
+    background-color: transparent;
+}
+
+
+QToolButton#personalAdd {
+    border: none;
+    border-radius: 6px;
+    padding: 3px;
+    background-color: transparent;
+}
+
+QToolButton#personalAdd:hover {
+    background-color: @hover-surface@;
 }
 
 /* A streaming channel's panel: its pages and what is painted on them lie on it. */
@@ -1741,6 +1856,8 @@ QWidget#streamWindow {
 
 /* A voice channel's rooms list scrolls on the panel itself; its header lies on it too. */
 QWidget#voiceRoomsHeader,
+QWidget#roomShareHeader,
+QWidget#roomShareFaces,
 QWidget#voiceMeterRow,
 QWidget#voiceMenuHeader,
 QWidget#voiceMenuVolume,
@@ -1764,6 +1881,17 @@ QScrollArea#voiceRoomsScroll,
 QScrollArea#voiceRoomsScroll > QWidget > QWidget {
     background: transparent;
     border: none;
+}
+
+/* The screen shared in one's voice room: the room in small capitals, its facts quieter (board VSWatch). */
+QLabel#roomShareRoom {
+    background: transparent;
+    color: @text-muted@;
+}
+
+QLabel#roomShareFacts {
+    background: transparent;
+    color: @text-faint@;
 }
 
 /* Oneself in a stage room, under the rooms: listening, or on stage, and the button for it. */
@@ -1830,6 +1958,21 @@ QToolButton#voiceLeave {
 
 QToolButton#voiceLeave:hover {
     background-color: @chip-danger-border@;
+}
+
+/* Share screen beside it, in a voice room: quiet; light while one's screen is shared (board VSLive). */
+QToolButton#voiceShare {
+    background-color: @bg-elevated@;
+    border: none;
+    border-radius: 6px;
+}
+
+QToolButton#voiceShare:hover {
+    background-color: @hover-surface@;
+}
+
+QToolButton#voiceShare[sharing="true"] {
+    background-color: @text-bright@;
 }
 
 /* The inbox: its cards are drawn on the panel itself, on both its pages. */

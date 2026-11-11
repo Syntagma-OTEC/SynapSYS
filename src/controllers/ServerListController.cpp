@@ -1,6 +1,7 @@
 #include "ServerListController.h"
 #include "src/ui/Menu.h"
 #include "src/utils/AvatarCache.h"
+#include "src/utils/TextSanitize.h"
 
 #include "src/network/SocketManager.h"
 #include "src/ui/components/dialogs/AddServerDialog.h"
@@ -58,18 +59,7 @@ void ServerListController::connectSignals() {
             const network::ServerAddress address = dialog->address();
             if (address.host.isEmpty()) return;
 
-            // An automatic port is its own entry: it may lead elsewhere than any given one.
-            for (const auto& s : serverManager_.servers()) {
-                if (s.host.compare(address.host, Qt::CaseInsensitive) == 0 && s.port == address.port) {
-                    prompts_->info(
-                        QCoreApplication::translate("AppController", "messageBox.serverAlreadyAdded.title"),
-                        // One call: a name holding "%2" must not take the address's place.
-                        QCoreApplication::translate("AppController", "messageBox.serverAlreadyAdded.body")
-                            .arg(s.name, network::ServerAddress{ s.host, s.port }.text())
-                    );
-                    return;
-                }
-            }
+            if (alreadySaved(address)) return;
 
             pendingAddServerId_ = QUuid::createUuid().toString(QUuid::WithoutBraces);
             pendingAddHost_     = address.host;
@@ -150,11 +140,47 @@ void ServerListController::connectSignals() {
         // Every handshake says it; the list is rebuilt only for one that changed.
         if (serverManager_.setIcon(serverId, iconBase64)) populateServerList();
     });
+    connect(socketManager_, &network::SocketManager::serverNameUpdated, this, [this](const QString& serverId, const QString& name) {
+        if (serverManager_.setName(serverId, name)) populateServerList();
+    });
 }
 
 void ServerListController::populateServerList() {
     serverListModel_->refresh();
     restoreServerSelection();
+    emit serversChanged();
+}
+
+bool ServerListController::alreadySaved(const network::ServerAddress& address) {
+    // An automatic port is its own entry: it may lead elsewhere than any given one.
+    for (const auto& s : serverManager_.servers()) {
+        if (s.host.compare(address.host, Qt::CaseInsensitive) == 0 && s.port == address.port) {
+            prompts_->info(
+                QCoreApplication::translate("AppController", "messageBox.serverAlreadyAdded.title"),
+                // One call: a name holding "%2" must not take the address's place.
+                QCoreApplication::translate("AppController", "messageBox.serverAlreadyAdded.body")
+                    .arg(s.name, network::ServerAddress{ s.host, s.port }.text())
+            );
+            return true;
+        }
+    }
+    return false;
+}
+
+void ServerListController::addWhileSignedIn() {
+    auto* dialog = new ui::AddServerDialog;
+    connect(dialog, &QDialog::accepted, this, [this, dialog] {
+        const network::ServerAddress address = dialog->address();
+        if (address.host.isEmpty() || alreadySaved(address)) return;
+
+        // No probe: it would end the session. Its identity is asked about at the first connection.
+        serverManager_.add(address.text(), address.host, address.port);
+        populateServerList();
+    });
+
+    ui::OverlayOptions options;
+    options.scope = ui::Scope::App;
+    ui::Overlay::open(dialog, mainWindow_, options);
 }
 
 QString ServerListController::selectedServerId() const {
@@ -180,32 +206,48 @@ void ServerListController::onServerContextMenuRequested(const QPoint& pos) {
 
     QAction* chosen = menu.exec(ui_->serverListView->viewport()->mapToGlobal(pos));
 
-    if (chosen == removeAction) {
-        const bool confirmed = prompts_->confirm(
-            QCoreApplication::translate("AppController", "messageBox.removeServer.title"),
-            QCoreApplication::translate("AppController", "messageBox.removeServer.body")
-                .arg(serverName)
-        );
-        if (confirmed) {
-            serverManager_.remove(serverId);
-            socketManager_->forgetServerIdentity(serverId);
-            populateServerList();
-        }
-    } else if (chosen == retrustAction) {
-        const bool confirmed = prompts_->confirm(
-            QCoreApplication::translate("AppController", "messageBox.retrustServer.title"),
-            QCoreApplication::translate("AppController", "messageBox.retrustServer.body")
-                .arg(serverName)
-        );
-        if (confirmed) {
-            socketManager_->forgetServerIdentity(serverId);
-            prompts_->info(
-                QCoreApplication::translate("AppController", "messageBox.trustCleared.title"),
-                QCoreApplication::translate("AppController", "messageBox.trustCleared.body")
-                    .arg(serverName)
-            );
-        }
-    }
+    Q_UNUSED(serverName);
+    if (chosen == removeAction) removeServer(serverId);
+    else if (chosen == retrustAction) clearTrust(serverId);
+}
+
+bool ServerListController::removeServer(const QString& serverId) {
+    model::SavedServer server;
+    if (!serverManager_.find(serverId, server)) return false;
+    const QString serverName = text::serverName(server.name.isEmpty() ? server.host : server.name);
+
+    const bool confirmed = prompts_->confirm(
+        QCoreApplication::translate("AppController", "messageBox.removeServer.title"),
+        QCoreApplication::translate("AppController", "messageBox.removeServer.body")
+            .arg(serverName)
+    );
+    if (!confirmed) return false;
+
+    serverManager_.remove(serverId);
+    socketManager_->forgetServerIdentity(serverId);
+    emit serverRemoved(serverId);
+    populateServerList();
+    return true;
+}
+
+void ServerListController::clearTrust(const QString& serverId) {
+    model::SavedServer server;
+    if (!serverManager_.find(serverId, server)) return;
+    const QString serverName = text::serverName(server.name.isEmpty() ? server.host : server.name);
+
+    const bool confirmed = prompts_->confirm(
+        QCoreApplication::translate("AppController", "messageBox.retrustServer.title"),
+        QCoreApplication::translate("AppController", "messageBox.retrustServer.body")
+            .arg(serverName)
+    );
+    if (!confirmed) return;
+
+    socketManager_->forgetServerIdentity(serverId);
+    prompts_->info(
+        QCoreApplication::translate("AppController", "messageBox.trustCleared.title"),
+        QCoreApplication::translate("AppController", "messageBox.trustCleared.body")
+            .arg(serverName)
+    );
 }
 
 void ServerListController::onServerSelectionChanged(const QModelIndex& current, const QModelIndex& previous) {

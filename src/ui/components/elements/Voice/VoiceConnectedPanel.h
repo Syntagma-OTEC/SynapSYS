@@ -27,10 +27,18 @@ public:
     /** @brief The words in place of the call's state, as a DM call has them ("In a call", "Calling"); empty for the state's. */
     void setTitle(const QString& title);
 
+    /**
+     * @brief Share screen beside Leave, for a voice room (board VSShare); hidden elsewhere.
+     * @param sharing One's screen is shared: the button stops it.
+     * @param enabled Whether it can be pressed; @param tip says why not when it cannot.
+     */
+    void setShare(bool shown, bool sharing, bool enabled, const QString& tip);
+
     QSize sizeHint() const override;
 
 signals:
     void leaveRequested();
+    void shareRequested();
 
     /** @brief The panel was clicked: open the call's channel. */
     void openRequested();
@@ -43,8 +51,12 @@ protected:
 
 private:
     void retranslate();
+    void layoutButtons();
 
     QToolButton* leave_ = nullptr;
+    QToolButton* share_ = nullptr;
+    bool sharing_ = false;
+    QString shareTip_;
     Status status_ = Status::Connecting;
     QString where_;
     QString title_;

@@ -103,6 +103,7 @@ namespace voicepaint {
     struct StateIcon {
         QStringView name;
         bool danger = false;  ///< A moderator's doing, in the danger colour.
+        bool bright = false;  ///< Something they do, not something off: as bright as names.
     };
 
     /** @return Their deafen and mute, rightmost first; a moderator's over their own, deafened over muted. */
@@ -112,6 +113,8 @@ namespace voicepaint {
         else if (f.deafened) out.append({ u"headphones-off", false });
         if (f.serverMuted) out.append({ u"mic-off", true });
         else if (f.muted && !f.deafened) out.append({ u"mic-off", false });
+        // Sharing a screen with their voice room (board VSShare), at the left of the rest.
+        if (f.live) out.append({ u"screen", false, true });
         return out;
     }
 

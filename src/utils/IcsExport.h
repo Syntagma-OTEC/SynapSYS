@@ -13,6 +13,7 @@
 
 #include <QByteArray>
 #include <QString>
+#include <QVector>
 
 namespace synapsys::utils::ics {
 
@@ -32,6 +33,9 @@ namespace synapsys::utils::ics {
 
     /** @return The calendar file holding @p event. */
     QByteArray write(const Event& event);
+
+    /** @brief A calendar file of several events, each as write() writes one. */
+    QByteArray write(const QVector<Event>& events);
 
     /** @return @p text escaped for a value: backslashes, commas, semicolons and line ends. */
     QString escape(const QString& text);

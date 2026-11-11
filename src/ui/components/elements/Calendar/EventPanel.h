@@ -63,9 +63,25 @@ public:
         bool    joinOpen = false;   ///< From kJoinEarlyMs before it starts until it ends.
         bool    mayJoin = false;    ///< This account may connect there.
         int     replies = -1;       ///< Its discussion's messages; -1 while it has none.
+        bool    maySaveCopy = false;    ///< My calendar is open on this device to take a copy.
+
+        // My calendar's alone (a panel made personal).
+        QString fromNote;           ///< "ideas · 28 Oct": the note it was made from; empty for none.
+        bool    fromServer = false; ///< A copy of a server's event.
+        QString server;             ///< Its server's name.
+        QString serverIcon;         ///< Small, base64; empty for its initial.
+        QString serverWhere;        ///< "#events · saved 3 Nov".
+        bool    opensOnServer = false;
+        QString changed;            ///< "Changed on Syntagma: now starts 19:30."; empty when nothing changed.
+        bool    gone = false;       ///< Deleted on its server: only "Keep mine" is offered.
+        QString deleteText;         ///< The foot's red link; empty for the channel's own.
     };
 
-    explicit EventPanel(QWidget* parent = nullptr);
+    /**
+     * @param personal For My calendar: one page, no answers, nobody going, no discussion; where a copy
+     *        of a server's event came from, and the note one was made from.
+     */
+    explicit EventPanel(QWidget* parent = nullptr, bool personal = false);
 
     void setData(const Data& data);
 
@@ -76,6 +92,15 @@ signals:
     void changeAnswersRequested();
     void reminderRequested(const QPoint& globalPos);
     void exportRequested();
+
+    /** @brief "Save to my calendar": a copy of it, on this device. */
+    void saveCopyRequested();
+
+    /** @brief My calendar's: "Open on server", Update or Keep mine on a change seen there, the note it was made from. */
+    void openOnServerRequested();
+    void updateRequested();
+    void keepMineRequested();
+    void fromNoteRequested();
     void answersRequested();
     void editRequested();
     void deleteRequested();
@@ -96,6 +121,20 @@ private:
     EventPeople* people_ = nullptr;
     QPushButton* reminder_ = nullptr;
     QPushButton* export_ = nullptr;
+    QPushButton* saveCopy_ = nullptr;
+    bool         personal_ = false;
+    QWidget*     savedBox_ = nullptr;
+    QLabel*      serverBadge_ = nullptr;
+    QLabel*      serverName_ = nullptr;
+    QLabel*      serverWhere_ = nullptr;
+    QPushButton* openOnServer_ = nullptr;
+    QWidget*     changedBox_ = nullptr;
+    QLabel*      changed_ = nullptr;
+    QPushButton* update_ = nullptr;
+    QPushButton* keepMine_ = nullptr;
+    QLabel*      copyNote_ = nullptr;
+    QWidget*     fromNoteBox_ = nullptr;
+    QPushButton* fromNote_ = nullptr;
     QPushButton* readAnswers_ = nullptr;
     QPushButton* edit_ = nullptr;
     QPushButton* delete_ = nullptr;

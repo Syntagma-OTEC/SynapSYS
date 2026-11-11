@@ -253,6 +253,34 @@ Neue Identität: %3</translation>
             <source>button.restartNow</source>
             <translation>Jetzt neu starten</translation>
         </message>
+        <message>
+            <source>label.switchCallPlaceDm</source>
+            <translation>einem Anruf</translation>
+        </message>
+        <message>
+            <source>label.needsPasswordBack</source>
+            <translation>Braucht dein Passwort für die Rückkehr</translation>
+        </message>
+        <message>
+            <source>action.addServer</source>
+            <translation>Server hinzufügen …</translation>
+        </message>
+        <message>
+            <source>action.disconnect</source>
+            <translation>Trennen</translation>
+        </message>
+        <message>
+            <source>action.manageServers</source>
+            <translation>Gespeicherte Server verwalten …</translation>
+        </message>
+        <message>
+            <source>action.removeServer</source>
+            <translation>Aus gespeicherten Servern entfernen</translation>
+        </message>
+        <message>
+            <source>label.serverKeys</source>
+            <translation>Strg+%1</translation>
+        </message>
     </context>
     <context>
         <name>DateTimeFormat</name>
@@ -889,7 +917,7 @@ Es ist ein anderes Konto, mit eigenen Schlüsseln. Fahre nur fort, wenn du weiß
         </message>
         <message>
             <source>label.groupThirdPartyHint</source>
-            <translation>vollständige Texte in THIRD_PARTY_LICENSES.md</translation>
+            <translation>alles, was der Client mitbringt</translation>
         </message>
         <message>
             <source>label.qtLicense</source>
@@ -1380,6 +1408,86 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         <message>
             <source>label.removePictureButton</source>
             <translation>Entfernen</translation>
+        </message>
+        <message>
+            <source>label.groupSoundCredits</source>
+            <translation>Töne</translation>
+        </message>
+        <message>
+            <source>label.soundsByCytoxic</source>
+            <translation>Töne von Cytoxic</translation>
+        </message>
+        <message>
+            <source>label.soundsCreditHint</source>
+            <translation>Benachrichtigungs-, Anruf-, Sprach- und Streamtöne. Lizenziert unter CC BY-NC-SA 4.0, nicht von der Lizenz der App erfasst.</translation>
+        </message>
+        <message>
+            <source>button.showLicenseTexts</source>
+            <translation>Lizenztexte anzeigen</translation>
+        </message>
+        <message>
+            <source>label.appLicenseShort</source>
+            <translation>GNU AGPL v3 oder neuer</translation>
+        </message>
+        <message>
+            <source>label.componentFfmpeg</source>
+            <translation>FFmpeg (über Qt Multimedia)</translation>
+        </message>
+        <message>
+            <source>label.ffmpegLicense</source>
+            <translation>LGPL v2.1 oder neuer</translation>
+        </message>
+        <message>
+            <source>label.componentLivekit</source>
+            <translation>LiveKit Client-SDK</translation>
+        </message>
+        <message>
+            <source>label.livekitLicense</source>
+            <translation>Apache License 2.0</translation>
+        </message>
+        <message>
+            <source>label.componentWebrtc</source>
+            <translation>WebRTC (im LiveKit-SDK)</translation>
+        </message>
+        <message>
+            <source>label.webrtcLicense</source>
+            <translation>BSD 3-Clause, mit den beiliegenden Hinweisen</translation>
+        </message>
+        <message>
+            <source>label.componentPipewire</source>
+            <translation>PipeWire (Linux)</translation>
+        </message>
+        <message>
+            <source>label.mitLicense</source>
+            <translation>MIT-Lizenz</translation>
+        </message>
+        <message>
+            <source>label.gustLicense</source>
+            <translation>GUST Font License</translation>
+        </message>
+        <message>
+            <source>label.componentUnicode</source>
+            <translation>Unicode-Emojidaten</translation>
+        </message>
+        <message>
+            <source>label.unicodeLicense</source>
+            <translation>Unicode License v3</translation>
+        </message>
+        <message>
+            <source>label.serverSwitcher</source>
+            <translation>Serverwechsel</translation>
+        </message>
+        <message>
+            <source>label.serverSwitcherHint</source>
+            <translation>Wo du zwischen deinen gespeicherten Servern wechselst</translation>
+        </message>
+        <message>
+            <source>option.serverColumn</source>
+            <translation>Serverspalte</translation>
+        </message>
+        <message>
+            <source>option.headerMenu</source>
+            <translation>Menü im Serverkopf</translation>
         </message>
     </context>
     <context>
@@ -2598,6 +2706,18 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
             <source>messageBox.privateThreadLimit.error</source>
             <translation>Du hast in diesem Kanal schon so viele aktive private Threads, wie du darfst. Archiviere zuerst einen.</translation>
         </message>
+        <message>
+            <source>messageBox.serverNameInvalid.error</source>
+            <translation>Der Name des Servers muss 2 bis 40 Zeichen lang sein.</translation>
+        </message>
+        <message>
+            <source>messageBox.motdTooLong.error</source>
+            <translation>Die Nachricht des Tages darf höchstens 200 Zeichen lang sein.</translation>
+        </message>
+        <message>
+            <source>messageBox.roomShareTaken.error</source>
+            <translation>Jemand in deinem Raum teilt schon einen Bildschirm.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -3270,6 +3390,42 @@ In deiner E-Mail-App öffnen?</translation>
             <source>contextAction.createChannel.text</source>
             <translation>Kanal erstellen</translation>
         </message>
+        <message>
+            <source>contextAction.editNote.text</source>
+            <translation>Notiz bearbeiten</translation>
+        </message>
+        <message>
+            <source>contextAction.pinNote.text</source>
+            <translation>Notiz anheften</translation>
+        </message>
+        <message>
+            <source>contextAction.unpinNote.text</source>
+            <translation>Notiz lösen</translation>
+        </message>
+        <message>
+            <source>contextAction.deleteNote.text</source>
+            <translation>Notiz löschen</translation>
+        </message>
+        <message>
+            <source>contextAction.forwardNote.text</source>
+            <translation>An einen Kanal oder eine DM weiterleiten …</translation>
+        </message>
+        <message>
+            <source>contextAction.moveNote.text</source>
+            <translation>In Notizbuch verschieben</translation>
+        </message>
+        <message>
+            <source>contextAction.saveToNotes.text</source>
+            <translation>In persönlichen Notizen speichern</translation>
+        </message>
+        <message>
+            <source>contextAction.newNotebook.text</source>
+            <translation>Neues Notizbuch …</translation>
+        </message>
+        <message>
+            <source>contextAction.noteToCalendar.text</source>
+            <translation>Zu meinem Kalender hinzufügen</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageDelegate</name>
@@ -3733,6 +3889,30 @@ In deiner E-Mail-App öffnen?</translation>
             <source>label.threadChipPrivate</source>
             <translation>Privater Thread</translation>
         </message>
+        <message>
+            <source>tooltip.forwardNote</source>
+            <translation>An einen Kanal oder eine DM weiterleiten</translation>
+        </message>
+        <message>
+            <source>tooltip.moreActions</source>
+            <translation>Mehr</translation>
+        </message>
+        <message>
+            <source>link.jump</source>
+            <translation>Springen</translation>
+        </message>
+        <message>
+            <source>label.savedFrom</source>
+            <translation>Gespeichert aus %1</translation>
+        </message>
+        <message>
+            <source>label.savedFromOn</source>
+            <translation>Gespeichert aus %1 · %2</translation>
+        </message>
+        <message>
+            <source>tooltip.noteToCalendar</source>
+            <translation>Zu meinem Kalender hinzufügen</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageModel</name>
@@ -3963,6 +4143,22 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>messageBox.soundUnplayable.body</source>
             <translation>%1 kann hier nicht abgespielt werden und wurde nicht gesendet. Audio geht als Ogg (Opus oder Vorbis), FLAC, MP3, WAV oder M4A.</translation>
+        </message>
+        <message>
+            <source>error.notesFull</source>
+            <translation>Notizen sind voll: Ihre Bilder und Dateien dürfen auf diesem Gerät 1 GB belegen.</translation>
+        </message>
+        <message>
+            <source>messageBox.noteFileFailed.title</source>
+            <translation>Nicht gespeichert</translation>
+        </message>
+        <message>
+            <source>messageBox.noteFileFailed.body</source>
+            <translation>Ein Bild oder eine Datei konnte nicht gespeichert werden. Entferne es und versuche es erneut.</translation>
+        </message>
+        <message>
+            <source>label.keptWhenReady</source>
+            <translation>Wird gespeichert, sobald bereit …</translation>
         </message>
     </context>
     <context>
@@ -5125,6 +5321,14 @@ In deiner E-Mail-App öffnen?</translation>
             <source>tooltip.sidebarMessages</source>
             <translation>Direktnachrichten</translation>
         </message>
+        <message>
+            <source>button.sidebarPersonal</source>
+            <translation>Persönlich</translation>
+        </message>
+        <message>
+            <source>tooltip.sidebarPersonal</source>
+            <translation>Persönlich: Notizbücher auf diesem Gerät</translation>
+        </message>
     </context>
     <context>
         <name>SelfPanel</name>
@@ -5316,6 +5520,14 @@ In deiner E-Mail-App öffnen?</translation>
             <source>label.introSecurity</source>
             <translation>Die Apoptosis-Codes des Servers und wie seine Daten gespeichert werden. Nur der Eigentümer sieht diese Seite.</translation>
         </message>
+        <message>
+            <source>label.navServerProfile</source>
+            <translation>Serverprofil</translation>
+        </message>
+        <message>
+            <source>label.introServerProfile</source>
+            <translation>Wie der Server für alle erscheint: auf der Anmeldeseite, in gespeicherten Servern und oben über der Kanalliste. Nur der Eigentümer kann es ändern.</translation>
+        </message>
     </context>
     <context>
         <name>ServerHeader</name>
@@ -5326,6 +5538,10 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>tooltip.disconnect</source>
             <translation>Trennen</translation>
+        </message>
+        <message>
+            <source>tooltip.switchServer</source>
+            <translation>Server wechseln</translation>
         </message>
     </context>
     <context>
@@ -6390,6 +6606,26 @@ In deiner E-Mail-App öffnen?</translation>
             <source>audit.detail.threadPeopleRemoved</source>
             <translation>Entfernt: %1</translation>
         </message>
+        <message>
+            <source>audit.settings.server_profile</source>
+            <translation>%1 hat das Serverprofil geändert</translation>
+        </message>
+        <message>
+            <source>audit.detail.serverRenamed</source>
+            <translation>Name: %1 → %2</translation>
+        </message>
+        <message>
+            <source>audit.detail.motdChanged</source>
+            <translation>Nachricht des Tages geändert</translation>
+        </message>
+        <message>
+            <source>audit.detail.serverPictureSet</source>
+            <translation>Neues Bild</translation>
+        </message>
+        <message>
+            <source>audit.detail.serverPictureRemoved</source>
+            <translation>Bild entfernt</translation>
+        </message>
     </context>
     <context>
         <name>OwnerWelcomePage</name>
@@ -6521,6 +6757,14 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>label.quickSwitcherHint</source>
             <translation>↑ ↓ zum Wählen, Eingabe zum Öffnen, Esc zum Schließen. Mit # nur Kanäle, mit @ nur Unterhaltungen.</translation>
+        </message>
+        <message>
+            <source>label.quickSwitcherServers</source>
+            <translation>SERVER</translation>
+        </message>
+        <message>
+            <source>label.quickSwitcherThisServer</source>
+            <translation>KANÄLE UND DIREKTNACHRICHTEN · DIESER SERVER</translation>
         </message>
     </context>
     <context>
@@ -10315,6 +10559,14 @@ Was entschieden wird, und warum jetzt.
             <source>tooltip.videoCall</source>
             <translation>Videoanruf</translation>
         </message>
+        <message>
+            <source>tooltip.notebookActions</source>
+            <translation>Notizbuch-Aktionen</translation>
+        </message>
+        <message>
+            <source>tooltip.calendarActions</source>
+            <translation>Kalender-Aktionen</translation>
+        </message>
     </context>
     <context>
         <name>CalendarView</name>
@@ -10371,7 +10623,7 @@ Was entschieden wird, und warum jetzt.
         </message>
         <message>
             <source>button.eventExport</source>
-            <translation>In meinen Kalender exportieren</translation>
+            <translation>In Kalenderdatei exportieren</translation>
         </message>
         <message>
             <source>button.eventReadAnswers</source>
@@ -10448,6 +10700,30 @@ Was entschieden wird, und warum jetzt.
         <message>
             <source>label.eventReplies</source>
             <translation>%1 Antworten</translation>
+        </message>
+        <message>
+            <source>button.eventSaveCopy</source>
+            <translation>In meinem Kalender speichern</translation>
+        </message>
+        <message>
+            <source>button.eventOpenOnServer</source>
+            <translation>Auf dem Server öffnen</translation>
+        </message>
+        <message>
+            <source>button.eventTakeChange</source>
+            <translation>Übernehmen</translation>
+        </message>
+        <message>
+            <source>button.eventKeepMine</source>
+            <translation>Meine behalten</translation>
+        </message>
+        <message>
+            <source>label.eventFromNote</source>
+            <translation>Aus einer Notiz</translation>
+        </message>
+        <message>
+            <source>label.eventCopyNote</source>
+            <translation>Deine Zusage und Antworten bleiben beim Termin auf dem Server. Diese Kopie zu entfernen ändert dort nichts.</translation>
         </message>
     </context>
     <context>
@@ -10583,6 +10859,50 @@ Was entschieden wird, und warum jetzt.
         <message>
             <source>label.eventLobby</source>
             <translation>Lobby</translation>
+        </message>
+        <message>
+            <source>label.personalEventWhose</source>
+            <translation>In meinem Kalender. Nur du siehst ihn.</translation>
+        </message>
+        <message>
+            <source>label.repeatYearly</source>
+            <translation>Jährlich</translation>
+        </message>
+        <message>
+            <source>label.eventReminder</source>
+            <translation>Erinnerung</translation>
+        </message>
+        <message>
+            <source>label.reminderNone</source>
+            <translation>Keine</translation>
+        </message>
+        <message>
+            <source>label.reminderAtStart</source>
+            <translation>Zu Beginn</translation>
+        </message>
+        <message>
+            <source>label.reminder15</source>
+            <translation>15 Minuten vorher</translation>
+        </message>
+        <message>
+            <source>label.reminder60</source>
+            <translation>1 Stunde vorher</translation>
+        </message>
+        <message>
+            <source>label.reminderDay</source>
+            <translation>1 Tag vorher</translation>
+        </message>
+        <message>
+            <source>label.personalEventKept</source>
+            <translation>Auf diesem Gerät gespeichert.</translation>
+        </message>
+        <message>
+            <source>label.personalEventFromNote</source>
+            <translation>Aus einer Notiz in %1.</translation>
+        </message>
+        <message>
+            <source>button.personalEventSave</source>
+            <translation>Termin speichern</translation>
         </message>
     </context>
     <context>
@@ -10834,6 +11154,30 @@ Was entschieden wird, und warum jetzt.
         <message>
             <source>label.calendarStartsIn</source>
             <translation>beginnt in %1 Minuten</translation>
+        </message>
+        <message>
+            <source>label.calendarRepeatsYearly</source>
+            <translation>wiederholt sich jährlich</translation>
+        </message>
+        <message>
+            <source>action.calendarSaveCopy</source>
+            <translation>In meinem Kalender speichern</translation>
+        </message>
+        <message>
+            <source>label.alreadyInMyCalendar</source>
+            <translation>Schon in meinem Kalender.</translation>
+        </message>
+        <message>
+            <source>label.savedToMyCalendar</source>
+            <translation>In meinem Kalender gespeichert.</translation>
+        </message>
+        <message>
+            <source>label.myCalendarFull</source>
+            <translation>Mein Kalender ist voll: Er fasst höchstens %1 Termine.</translation>
+        </message>
+        <message>
+            <source>label.myCalendarNotSaved</source>
+            <translation>Der Termin konnte nicht in meinem Kalender gespeichert werden.</translation>
         </message>
     </context>
     <context>
@@ -17330,6 +17674,18 @@ Erreicht unter %2</translation>
             <source>button.close</source>
             <translation>Schließen</translation>
         </message>
+        <message>
+            <source>row.nthServer</source>
+            <translation>Zum n-ten gespeicherten Server</translation>
+        </message>
+        <message>
+            <source>row.previousServer</source>
+            <translation>Zurück zum letzten Server</translation>
+        </message>
+        <message>
+            <source>key.tab</source>
+            <translation>Tab</translation>
+        </message>
     </context>
     <context>
         <name>synapsys::controller::BlockController</name>
@@ -17544,6 +17900,42 @@ Erreicht unter %2</translation>
         <message>
             <source>label.lockAfter60</source>
             <translation>60 Minuten ohne Eingabe</translation>
+        </message>
+        <message>
+            <source>label.groupPersonalNotes</source>
+            <translation>Persönliche Notizen</translation>
+        </message>
+        <message>
+            <source>label.groupPersonalNotesHint</source>
+            <translation>nur auf diesem Gerät</translation>
+        </message>
+        <message>
+            <source>label.personalNotesOnDevice</source>
+            <translation>Notizbücher auf diesem Gerät</translation>
+        </message>
+        <message>
+            <source>label.personalNotesKept</source>
+            <translation>%1 Notizbücher, %2 Notizen. Nie an einen Server gesendet.</translation>
+        </message>
+        <message>
+            <source>label.personalNotesLocked</source>
+            <translation>Gesperrt: unter einem Konto angelegt, das sich hier seitdem nicht angemeldet hat.</translation>
+        </message>
+        <message>
+            <source>label.personalNotesNone</source>
+            <translation>Noch keine.</translation>
+        </message>
+        <message>
+            <source>button.deleteAllNotes</source>
+            <translation>Alle löschen</translation>
+        </message>
+        <message>
+            <source>messageBox.deleteAllNotes.title</source>
+            <translation>Alle Notizbücher löschen?</translation>
+        </message>
+        <message>
+            <source>messageBox.deleteAllNotes.body</source>
+            <translation>Alle Notizbücher und Notizen auf diesem Gerät werden endgültig gelöscht, für jedes Konto, das es nutzt. Das kann nicht rückgängig gemacht werden.</translation>
         </message>
     </context>
     <context>
@@ -17804,6 +18196,50 @@ Erreicht unter %2</translation>
         <message>
             <source>button.reset</source>
             <translation>Zurücksetzen</translation>
+        </message>
+        <message>
+            <source>label.groupVoiceSounds</source>
+            <translation>Töne für Sprache und Anrufe</translation>
+        </message>
+        <message>
+            <source>label.groupVoiceSoundsHint</source>
+            <translation>in der Lautstärke oben, über die Lautsprecher aus Sprache und Video</translation>
+        </message>
+        <message>
+            <source>label.voiceSoundJoinLeave</source>
+            <translation>Beitreten und Verlassen</translation>
+        </message>
+        <message>
+            <source>label.voiceSoundJoinLeaveNote</source>
+            <translation>Du und andere; andere höchstens einmal pro Sekunde</translation>
+        </message>
+        <message>
+            <source>label.voiceSoundMuteDeafen</source>
+            <translation>Stummschalten und Taubschalten</translation>
+        </message>
+        <message>
+            <source>label.voiceSoundMuteDeafenNote</source>
+            <translation>Deines, und wenn ein Moderator es tut</translation>
+        </message>
+        <message>
+            <source>label.voiceSoundStreams</source>
+            <translation>Streams</translation>
+        </message>
+        <message>
+            <source>label.voiceSoundStreamsNote</source>
+            <translation>Live gehen, Zuschauer, endende Streams</translation>
+        </message>
+        <message>
+            <source>label.voiceSoundRing</source>
+            <translation>Klingeln bei Anrufen</translation>
+        </message>
+        <message>
+            <source>label.voiceSoundRingNote</source>
+            <translation>Anrufe in DMs; Nicht stören schaltet es weiterhin stumm</translation>
+        </message>
+        <message>
+            <source>button.playSoundOf</source>
+            <translation>Abspielen: %1</translation>
         </message>
     </context>
     <context>
@@ -18680,6 +19116,14 @@ Erreicht unter %2</translation>
             <source>label.voiceWherePing</source>
             <translation>%1 · %2 ms</translation>
         </message>
+        <message>
+            <source>tooltip.roomShareStart</source>
+            <translation>Bildschirm teilen</translation>
+        </message>
+        <message>
+            <source>tooltip.roomShareStop</source>
+            <translation>Teilen beenden</translation>
+        </message>
     </context>
     <context>
         <name>ChannelItemDelegate</name>
@@ -18825,6 +19269,46 @@ Erreicht unter %2</translation>
         <message>
             <source>action.stageLowerTheirHand</source>
             <translation>Meldung zurücknehmen</translation>
+        </message>
+        <message>
+            <source>button.roomShareWatch</source>
+            <translation>Bildschirm von %1 ansehen</translation>
+        </message>
+        <message>
+            <source>label.roomShareWatching</source>
+            <translation>%1 sehen zu</translation>
+        </message>
+        <message>
+            <source>label.roomShareFacts</source>
+            <translation>· %1 · %2 sehen zu</translation>
+        </message>
+        <message>
+            <source>tooltip.roomShareTaken</source>
+            <translation>%1 teilt in diesem Raum schon den Bildschirm</translation>
+        </message>
+        <message>
+            <source>tooltip.roomShareStage</source>
+            <translation>Nur wer auf der Bühne ist, kann teilen</translation>
+        </message>
+        <message>
+            <source>label.roomShareSharingTitle</source>
+            <translation>Du teilst</translation>
+        </message>
+        <message>
+            <source>label.roomShareSharingWhere</source>
+            <translation>%1 · %2 sehen zu</translation>
+        </message>
+        <message>
+            <source>label.roomShareWhere</source>
+            <translation>mit %1 in %2. Nur wer in diesem Raum ist, kann zusehen.</translation>
+        </message>
+        <message>
+            <source>label.roomShareNobody</source>
+            <translation>Niemand sonst in %1 teilt gerade</translation>
+        </message>
+        <message>
+            <source>action.roomShareStopTheirs</source>
+            <translation>Bildschirmübertragung von %1 beenden</translation>
         </message>
     </context>
     <context>
@@ -19131,6 +19615,14 @@ Erreicht unter %2</translation>
         <message>
             <source>tooltip.voiceRoomOwnerSpeaks</source>
             <translation>Der Eigentümer ist auf einer Bühne immer Sprecher. Das lässt sich nicht ändern.</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomTemporary</source>
+            <translation>Vorübergehender Raum</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomTemporarySwitchNote</source>
+            <translation>Er verschwindet 5 Minuten, nachdem die letzte Person gegangen ist.</translation>
         </message>
     </context>
     <context>
@@ -19679,6 +20171,14 @@ Erreicht unter %2</translation>
         <message>
             <source>label.goLiveSystemPickerNote</source>
             <translation>Dein System fragt beim Livegehen, welches</translation>
+        </message>
+        <message>
+            <source>dialog.roomShare.title</source>
+            <translation>Bildschirm teilen</translation>
+        </message>
+        <message>
+            <source>button.roomShare</source>
+            <translation>Teilen</translation>
         </message>
     </context>
     <context>
@@ -20978,6 +21478,610 @@ Erreicht unter %2</translation>
         <message>
             <source>tooltip.createChannelIn</source>
             <translation>Kanal in %1 erstellen</translation>
+        </message>
+    </context>
+    <context>
+        <name>LicenseTextsDialog</name>
+        <message>
+            <source>dialog.licenseTexts.title</source>
+            <translation>Lizenztexte</translation>
+        </message>
+        <message>
+            <source>label.licenseComponent</source>
+            <translation>Bestandteil</translation>
+        </message>
+        <message>
+            <source>button.close</source>
+            <translation>Schließen</translation>
+        </message>
+    </context>
+    <context>
+        <name>ServerProfileSection</name>
+        <message>
+            <source>label.imagesFilter</source>
+            <translation>Bilder (*.png *.jpg *.jpeg *.webp *.gif *.bmp)</translation>
+        </message>
+        <message>
+            <source>label.invalidImageTitle</source>
+            <translation>Ungültiges Bild</translation>
+        </message>
+        <message>
+            <source>errorMsg.invalidImage</source>
+            <translation>Diese Datei konnte nicht als Bild gelesen werden.</translation>
+        </message>
+        <message>
+            <source>label.pictureTooLargeTitle</source>
+            <translation>Bild zu groß</translation>
+        </message>
+        <message>
+            <source>errorMsg.pictureFileTooLarge</source>
+            <translation>Diese Datei ist größer als 10 MB. Wähle eine kleinere.</translation>
+        </message>
+        <message>
+            <source>errorMsg.animatedTooLarge</source>
+            <translation>Zugeschnitten und verkleinert ist diese Animation noch %1 MB groß, erlaubt sind höchstens %2 MB. Versuch es mit einer kürzeren.</translation>
+        </message>
+        <message>
+            <source>errorMsg.animatedTooLong</source>
+            <translation>Diese Animation hat zu viele Einzelbilder. Versuch es mit einer kürzeren.</translation>
+        </message>
+        <message>
+            <source>label.connectionEnded</source>
+            <translation>Die Verbindung wurde getrennt, bevor der Server antwortete. Versuche es erneut, sobald sie wieder steht.</translation>
+        </message>
+        <message>
+            <source>label.preparingPicture</source>
+            <translation>Bild wird vorbereitet …</translation>
+        </message>
+        <message>
+            <source>label.serverPicture</source>
+            <translation>Bild</translation>
+        </message>
+        <message>
+            <source>label.serverPictureHint</source>
+            <translation>PNG, JPEG oder GIF. Du schneidest es zuerst quadratisch zu. Ein GIF läuft für angemeldete Mitglieder; die Anmeldeseite und gespeicherte Server zeigen sein erstes Bild.</translation>
+        </message>
+        <message>
+            <source>button.uploadPicture</source>
+            <translation>Bild hochladen</translation>
+        </message>
+        <message>
+            <source>button.removePicture</source>
+            <translation>Entfernen</translation>
+        </message>
+        <message>
+            <source>label.serverNameField</source>
+            <translation>Servername</translation>
+        </message>
+        <message>
+            <source>label.motdField</source>
+            <translation>Nachricht des Tages</translation>
+        </message>
+        <message>
+            <source>label.headerPreview</source>
+            <translation>Vorschau</translation>
+        </message>
+        <message>
+            <source>label.serverNameCount</source>
+            <translation>%1–%2 Zeichen · %3 / %2</translation>
+        </message>
+        <message>
+            <source>label.motdCount</source>
+            <translation>Reiner Text, eine Zeile im Kopf, ganz beim Darüberfahren · %1 / %2</translation>
+        </message>
+        <message>
+            <source>label.selectServerPictureTitle</source>
+            <translation>Bild des Servers wählen</translation>
+        </message>
+    </context>
+    <context>
+        <name>PersonalList</name>
+        <message>
+            <source>label.notebooksHeading</source>
+            <translation>NOTIZBÜCHER</translation>
+        </message>
+        <message>
+            <source>button.newNotebook</source>
+            <translation>Neues Notizbuch</translation>
+        </message>
+        <message>
+            <source>label.personalOnDevice</source>
+            <translation>Nur auf diesem Gerät. Nie an einen Server gesendet.</translation>
+        </message>
+        <message>
+            <source>label.noNotebooks</source>
+            <translation>Noch keine Notizbücher. Leg eines mit + an.</translation>
+        </message>
+        <message>
+            <source>label.notesLockedElsewhere</source>
+            <translation>Die Notizen auf diesem Gerät wurden unter einem anderen Konto angelegt. Melde dich einmal damit an, um sie hier zu öffnen.</translation>
+        </message>
+        <message>
+            <source>action.renameNotebook</source>
+            <translation>Notizbuch umbenennen …</translation>
+        </message>
+        <message>
+            <source>action.deleteNotebook</source>
+            <translation>Notizbuch löschen …</translation>
+        </message>
+        <message>
+            <source>label.calendarHeading</source>
+            <translation>KALENDER</translation>
+        </message>
+        <message>
+            <source>label.myCalendar</source>
+            <translation>Mein Kalender</translation>
+        </message>
+    </context>
+    <context>
+        <name>NotebookPanel</name>
+        <message>
+            <source>label.searchNotebook</source>
+            <translation>%1 durchsuchen</translation>
+        </message>
+        <message>
+            <source>label.notebookOnDevice</source>
+            <translation>Auf diesem Gerät versiegelt. Nie an einen Server gesendet und in keiner seiner Sicherungen.</translation>
+        </message>
+        <message>
+            <source>label.notesFound</source>
+            <translation>GEFUNDEN · %1</translation>
+        </message>
+        <message>
+            <source>label.notesPinned</source>
+            <translation>ANGEHEFTET · %1</translation>
+        </message>
+        <message>
+            <source>label.notesFoundNone</source>
+            <translation>Nichts gefunden.</translation>
+        </message>
+        <message>
+            <source>label.notesPinnedNone</source>
+            <translation>Hefte eine Notiz an, um sie hier zu behalten.</translation>
+        </message>
+    </context>
+    <context>
+        <name>NotesController</name>
+        <message>
+            <source>label.writeNote</source>
+            <translation>Schreib eine Notiz in %1</translation>
+        </message>
+        <message>
+            <source>label.oneNote</source>
+            <translation>1 Notiz</translation>
+        </message>
+        <message>
+            <source>label.manyNotes</source>
+            <translation>%1 Notizen</translation>
+        </message>
+        <message>
+            <source>messageBox.deleteNote.title</source>
+            <translation>Notiz löschen?</translation>
+        </message>
+        <message>
+            <source>messageBox.deleteNote.body</source>
+            <translation>Sie wird endgültig von diesem Gerät gelöscht.</translation>
+        </message>
+        <message>
+            <source>dialog.newNotebook.title</source>
+            <translation>Neues Notizbuch</translation>
+        </message>
+        <message>
+            <source>dialog.renameNotebook.title</source>
+            <translation>Notizbuch umbenennen</translation>
+        </message>
+        <message>
+            <source>label.notebookName</source>
+            <translation>Name</translation>
+        </message>
+        <message>
+            <source>messageBox.deleteNotebook.title</source>
+            <translation>Notizbuch löschen?</translation>
+        </message>
+        <message>
+            <source>messageBox.deleteNotebook.body</source>
+            <translation>%1 und seine %2 Notizen werden endgültig von diesem Gerät gelöscht.</translation>
+        </message>
+        <message>
+            <source>messageBox.notesRefused.title</source>
+            <translation>Nicht gespeichert</translation>
+        </message>
+        <message>
+            <source>messageBox.noteTooLong.body</source>
+            <translation>Eine Notiz darf höchstens 4.000 Zeichen lang sein.</translation>
+        </message>
+        <message>
+            <source>messageBox.notebookFull.body</source>
+            <translation>Dieses Notizbuch ist voll: höchstens 10.000 Notizen oder 30 Millionen Zeichen. Leg ein weiteres an.</translation>
+        </message>
+        <message>
+            <source>messageBox.tooManyNotebooks.body</source>
+            <translation>Es gibt schon 50 Notizbücher, mehr sind nicht möglich.</translation>
+        </message>
+        <message>
+            <source>messageBox.notebookNameInvalid.body</source>
+            <translation>Der Name eines Notizbuchs ist 1 bis 32 Zeichen lang.</translation>
+        </message>
+        <message>
+            <source>messageBox.notesLocked.body</source>
+            <translation>Die Notizen auf diesem Gerät sind gesperrt. Melde dich mit einem Konto an, das sie schon geöffnet hat.</translation>
+        </message>
+        <message>
+            <source>action.newNotebook</source>
+            <translation>Neues Notizbuch …</translation>
+        </message>
+        <message>
+            <source>action.importNotebook</source>
+            <translation>Notizbuch importieren …</translation>
+        </message>
+        <message>
+            <source>action.renameNotebook</source>
+            <translation>Notizbuch umbenennen</translation>
+        </message>
+        <message>
+            <source>action.exportNotebook</source>
+            <translation>Notizbuch exportieren …</translation>
+        </message>
+        <message>
+            <source>action.importIntoNotebook</source>
+            <translation>In dieses Notizbuch importieren …</translation>
+        </message>
+        <message>
+            <source>action.deleteNotebook</source>
+            <translation>Notizbuch löschen</translation>
+        </message>
+        <message>
+            <source>messageBox.nothingToSave.body</source>
+            <translation>Diese Nachricht enthält keinen Text zum Speichern.</translation>
+        </message>
+        <message>
+            <source>label.savedFrom</source>
+            <translation>Gespeichert aus %1</translation>
+        </message>
+        <message>
+            <source>label.savedFromOn</source>
+            <translation>Gespeichert aus %1 · %2</translation>
+        </message>
+        <message>
+            <source>dialog.exportNotebook.title</source>
+            <translation>Notizbuch in einen Ordner exportieren</translation>
+        </message>
+        <message>
+            <source>dialog.importNotebook.title</source>
+            <translation>Notizbuch importieren</translation>
+        </message>
+        <message>
+            <source>dialog.importNotebook.filter</source>
+            <translation>Markdown-Dateien (*.md *.markdown *.txt)</translation>
+        </message>
+        <message>
+            <source>messageBox.notebookExported.title</source>
+            <translation>Notizbuch exportiert</translation>
+        </message>
+        <message>
+            <source>messageBox.notebookExported.body</source>
+            <translation>Gespeichert in %1.</translation>
+        </message>
+        <message>
+            <source>messageBox.notebookNotExported.title</source>
+            <translation>Nicht exportiert</translation>
+        </message>
+        <message>
+            <source>messageBox.notebookNotExported.body</source>
+            <translation>In den Ordner konnte nicht geschrieben werden.</translation>
+        </message>
+        <message>
+            <source>messageBox.notebookNotImported.title</source>
+            <translation>Nicht importiert</translation>
+        </message>
+        <message>
+            <source>messageBox.importTooLarge.body</source>
+            <translation>Die Datei ist größer als %1 MB.</translation>
+        </message>
+        <message>
+            <source>messageBox.importEmpty.body</source>
+            <translation>Die Datei enthält keine Notizen.</translation>
+        </message>
+        <message>
+            <source>label.importedNotebook</source>
+            <translation>Importiert</translation>
+        </message>
+        <message>
+            <source>messageBox.notebookImported.title</source>
+            <translation>Notizbuch importiert</translation>
+        </message>
+        <message>
+            <source>messageBox.notebookImported.body</source>
+            <translation>%1 Notizen importiert, %2 übersprungen.</translation>
+        </message>
+        <message>
+            <source>messageBox.noteFilesFull.body</source>
+            <translation>Seine Bilder und Dateien würden die Notizen auf diesem Gerät über 1 GB bringen.</translation>
+        </message>
+        <message>
+            <source>messageBox.noteFilesMissing.body</source>
+            <translation>Seine Bilder und Dateien waren nicht verfügbar, und es enthält keinen Text zum Speichern.</translation>
+        </message>
+        <message>
+            <source>messageBox.savedWithout.title</source>
+            <translation>Teilweise gespeichert</translation>
+        </message>
+        <message>
+            <source>messageBox.savedWithout.body</source>
+            <translation>Ohne %1 seiner Bilder und Dateien gespeichert: Sie waren nicht verfügbar.</translation>
+        </message>
+        <message>
+            <source>messageBox.exportedWithout.body</source>
+            <translation>Gespeichert in %1, ohne %2 seiner Bilder und Dateien.</translation>
+        </message>
+        <message>
+            <source>messageBox.importFilesFailed.body</source>
+            <translation>%1 Bilder und Dateien konnten nicht gelesen werden.</translation>
+        </message>
+        <message>
+            <source>messageBox.notebookUnreadable.body</source>
+            <translation>Dieses Notizbuch konnte auf diesem Gerät nicht gelesen werden, daher wurde nichts daran geändert.</translation>
+        </message>
+        <message>
+            <source>messageBox.notesNotWritten.body</source>
+            <translation>Deine Notizen konnten nicht gespeichert werden (das Laufwerk ist vielleicht voll oder die Datei belegt). Änderungen bleiben erhalten, solange die App läuft, und werden mit der nächsten gespeichert.</translation>
+        </message>
+    </context>
+    <context>
+        <name>MyCalendarController</name>
+        <message>
+            <source>label.myCalendar</source>
+            <translation>Mein Kalender</translation>
+        </message>
+        <message>
+            <source>label.doesNotRepeat</source>
+            <translation>wiederholt sich nicht</translation>
+        </message>
+        <message>
+            <source>label.today</source>
+            <translation>Heute</translation>
+        </message>
+        <message>
+            <source>label.tomorrow</source>
+            <translation>Morgen</translation>
+        </message>
+        <message>
+            <source>messageBox.calendarRefused.title</source>
+            <translation>Nicht gespeichert</translation>
+        </message>
+        <message>
+            <source>messageBox.calendarFull.body</source>
+            <translation>Mein Kalender ist voll: Er fasst höchstens %1 Termine.</translation>
+        </message>
+        <message>
+            <source>messageBox.deleteEvent.title</source>
+            <translation>Termin löschen?</translation>
+        </message>
+        <message>
+            <source>messageBox.deleteEvent.body</source>
+            <translation>%1 wird endgültig von diesem Gerät gelöscht.</translation>
+        </message>
+        <message>
+            <source>label.reminderAtStart</source>
+            <translation>Erinnerung zu Beginn</translation>
+        </message>
+        <message>
+            <source>button.deleteEvent</source>
+            <translation>Termin löschen</translation>
+        </message>
+        <message>
+            <source>button.removeCopy</source>
+            <translation>Aus meinem Kalender entfernen</translation>
+        </message>
+        <message>
+            <source>label.savedOn</source>
+            <translation>gespeichert am %1</translation>
+        </message>
+        <message>
+            <source>label.goneOnServer</source>
+            <translation>Auf %1 gelöscht. Deine Kopie bleibt hier.</translation>
+        </message>
+        <message>
+            <source>label.changedStarts</source>
+            <translation>Geändert auf %1: beginnt jetzt %2.</translation>
+        </message>
+        <message>
+            <source>label.changedTitle</source>
+            <translation>Geändert auf %1: heißt jetzt %2.</translation>
+        </message>
+        <message>
+            <source>label.changedOther</source>
+            <translation>Geändert auf %1.</translation>
+        </message>
+        <message>
+            <source>action.importCalendar</source>
+            <translation>Kalenderdatei importieren …</translation>
+        </message>
+        <message>
+            <source>action.exportCalendar</source>
+            <translation>Kalenderdatei exportieren …</translation>
+        </message>
+        <message>
+            <source>action.removeSaved</source>
+            <translation>Von einem Server gespeicherte Termine entfernen</translation>
+        </message>
+        <message>
+            <source>messageBox.removeSaved.title</source>
+            <translation>Gespeicherte Termine entfernen?</translation>
+        </message>
+        <message>
+            <source>messageBox.removeSaved.body</source>
+            <translation>%1 von %2 gespeicherte Termine werden aus meinem Kalender entfernt. Auf dem Server ändert sich nichts.</translation>
+        </message>
+        <message>
+            <source>messageBox.imported.title</source>
+            <translation>Kalenderdatei importiert</translation>
+        </message>
+        <message>
+            <source>messageBox.imported.body</source>
+            <translation>%1 importiert, %2 übersprungen.</translation>
+        </message>
+        <message>
+            <source>messageBox.calendarNotSaved.body</source>
+            <translation>Der Termin konnte nicht gespeichert werden: Mein Kalender ist gesperrt, der Termin ist weg oder unvollständig.</translation>
+        </message>
+        <message>
+            <source>messageBox.changeNotTaken.body</source>
+            <translation>Die Änderung des Servers ergibt keinen gültigen Termin, daher bleibt deine Kopie, wie sie ist.</translation>
+        </message>
+        <message>
+            <source>messageBox.calendarNotWritten.body</source>
+            <translation>Mein Kalender konnte nicht gespeichert werden (das Laufwerk ist vielleicht voll oder die Datei belegt). Er bleibt erhalten, solange die App läuft, und es wird erneut versucht.</translation>
+        </message>
+    </context>
+    <context>
+        <name>ServerSwitchController</name>
+        <message>
+            <source>messageBox.leaveVoice.title</source>
+            <translation>Sprachkanal verlassen, um zu wechseln?</translation>
+        </message>
+        <message>
+            <source>messageBox.leaveVoice.body</source>
+            <translation>Du bist in %1 auf %2. Der Wechsel zu %3 beendet das.</translation>
+        </message>
+        <message>
+            <source>button.leaveAndSwitch</source>
+            <translation>Verlassen und wechseln</translation>
+        </message>
+        <message>
+            <source>button.stay</source>
+            <translation>Bleiben</translation>
+        </message>
+        <message>
+            <source>label.switchingTo</source>
+            <translation>Wechsel zu %1</translation>
+        </message>
+        <message>
+            <source>label.switchingBackTo</source>
+            <translation>Zurück zu %1</translation>
+        </message>
+        <message>
+            <source>label.switchingWithSaved</source>
+            <translation>Anmeldung mit deiner gespeicherten Anmeldung …</translation>
+        </message>
+        <message>
+            <source>label.switchingSigningIn</source>
+            <translation>Anmeldung …</translation>
+        </message>
+        <message>
+            <source>label.switchingNeedsPassword</source>
+            <translation>Melde dich erneut an, um zurückzukehren.</translation>
+        </message>
+        <message>
+            <source>button.backTo</source>
+            <translation>Zurück zu %1</translation>
+        </message>
+        <message>
+            <source>tooltip.asksPassword</source>
+            <translation>Fragt nach dem Passwort</translation>
+        </message>
+        <message>
+            <source>label.savedServers</source>
+            <translation>GESPEICHERTE SERVER</translation>
+        </message>
+    </context>
+    <context>
+        <name>ServerSignInDialog</name>
+        <message>
+            <source>label.signInTo</source>
+            <translation>Bei %1 anmelden</translation>
+        </message>
+        <message>
+            <source>label.signInStillOn</source>
+            <translation>%1 · du bleibst auf %2, bis das klappt</translation>
+        </message>
+        <message>
+            <source>label.signInAfterFailed</source>
+            <translation>Wechsel zu %1 fehlgeschlagen. Melde dich bei %2 an, um weiterzumachen.</translation>
+        </message>
+        <message>
+            <source>label.signInUsername</source>
+            <translation>BENUTZERNAME</translation>
+        </message>
+        <message>
+            <source>label.signInPassword</source>
+            <translation>PASSWORT</translation>
+        </message>
+        <message>
+            <source>label.staySignedIn</source>
+            <translation>Auf diesem Gerät angemeldet bleiben</translation>
+        </message>
+        <message>
+            <source>button.cancel</source>
+            <translation>Abbrechen</translation>
+        </message>
+        <message>
+            <source>button.signInAndSwitch</source>
+            <translation>Anmelden und wechseln</translation>
+        </message>
+        <message>
+            <source>button.signIn</source>
+            <translation>Anmelden</translation>
+        </message>
+    </context>
+    <context>
+        <name>ServerColumn</name>
+        <message>
+            <source>tooltip.columnAsksPassword</source>
+            <translation>fragt nach dem Passwort</translation>
+        </message>
+        <message>
+            <source>tooltip.columnSignsIn</source>
+            <translation>meldet sich selbst an</translation>
+        </message>
+        <message>
+            <source>tooltip.addServer</source>
+            <translation>Server hinzufügen</translation>
+        </message>
+        <message>
+            <source>tooltip.personal</source>
+            <translation>Persönlich</translation>
+        </message>
+    </context>
+    <context>
+        <name>ManageServersDialog</name>
+        <message>
+            <source>label.manageServersTitle</source>
+            <translation>Gespeicherte Server</translation>
+        </message>
+        <message>
+            <source>label.manageServersIntro</source>
+            <translation>Zieh sie in die gewünschte Reihenfolge: Strg+1 ist der erste. Der Server, auf dem du bist, bleibt, bis du dich trennst.</translation>
+        </message>
+        <message>
+            <source>label.signedInHere</source>
+            <translation>Angemeldet</translation>
+        </message>
+        <message>
+            <source>button.removeServer</source>
+            <translation>Entfernen</translation>
+        </message>
+        <message>
+            <source>button.clearTrust</source>
+            <translation>Vertrauen zurücksetzen</translation>
+        </message>
+        <message>
+            <source>button.done</source>
+            <translation>Fertig</translation>
+        </message>
+    </context>
+    <context>
+        <name>PersonalNotes</name>
+        <message>
+            <source>label.recoveredNotebook</source>
+            <translation>Wiederhergestelltes Notizbuch %1</translation>
+        </message>
+    </context>
+    <context>
+        <name>RoomSharePanel</name>
+        <message>
+            <source>button.roomShareBack</source>
+            <translation>Zurück zu den Räumen</translation>
         </message>
     </context>
 </TS>

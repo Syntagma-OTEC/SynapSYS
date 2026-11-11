@@ -39,6 +39,7 @@
 #include "src/ui/pages/OverlayMessages.h"
 #include "src/ui/pages/PageStack.h"
 #include "src/ui/pages/ServerSettingsPage.h"
+#include "src/ui/pages/server/ServerProfileSection.h"
 #include "src/ui/pages/server/ChannelsSection.h"
 #include "src/ui/pages/server/AuditLogSection.h"
 #include "src/ui/pages/server/InvitesSection.h"
@@ -74,6 +75,8 @@
 #include "src/ui/pages/server/reflexes/ReflexesSection.h"
 #include "src/ui/pages/server/TemplateSection.h"
 #include "src/ui/CurrentPageStack.h"
+#include "src/network/PersonalNotes.h"
+#include "src/network/PersonalCalendar.h"
 
 using synapsys::controller::UiController;
 using synapsys::controller::TemplateImportController;
@@ -279,6 +282,14 @@ void UiController::bindMessageList(UiMessageView* view, UiMessageModel* model, D
 
     // A file's card: saved where the user says, shown in its folder once it
     // is there, never opened; a video plays in its card.
+    // A note's hover bar: Forward, and More for its menu, under the button.
+    connect(msgDelegate, &UiMessageDelegate::forwardRequested, this, [this](const QModelIndex& index) { emit forwardMessageRequested(index); });
+    connect(msgDelegate, &UiMessageDelegate::calendarRequested, this, [this](const QModelIndex& index) {
+        if (session_) emit noteToCalendarRequested(session_->currentNotebookId(), index.data(UiMessageModel::MessageIdRole).toString());
+    });
+    connect(msgDelegate, &UiMessageDelegate::moreRequested, this, [this, view](const QModelIndex& index, const QPoint& at) {
+        onMessageContextMenu(view, view->visualRect(index).center(), index, at);
+    });
     connect(msgDelegate, &UiMessageDelegate::pinRequested, this, [this](const QModelIndex& index) {
         emit pinMessageRequested(index.data(UiMessageModel::MessageIdRole).toString(),
                                  !index.data(UiMessageModel::PinnedRole).toBool());
@@ -548,12 +559,32 @@ void UiController::updateAdminAccess() {
 }
 
 void UiController::setServerIdentity(const QString& name, const QString& iconBase64) {
-    serverHeader_->setServer(name, iconBase64);
+    serverName_ = name;
+    serverStill_ = iconBase64;
+    showServerProfile();
+}
+
+void UiController::setServerMotd(const QString& motd) {
+    serverMotd_ = motd;
+    serverHeader_->setMessage(motd);
+    if (serverSettings_) serverSettings_->setServerProfile(serverName_, serverMotd_, serverStill_, serverGif_);
+}
+
+void UiController::setServerAnimatedPicture(const QString& gifBase64) {
+    serverGif_ = gifBase64;
+    showServerProfile();
+}
+
+void UiController::showServerProfile() {
+    // The animated picture where there is one, its still one until it has come.
+    const QString shown = serverGif_.isEmpty() ? serverStill_ : serverGif_;
+    serverHeader_->setServer(serverName_, shown);
     if (serverSettings_) {
-        serverSettings_->setServerName(name);
-        serverSettings_->setServerIcon(iconBase64);
+        serverSettings_->setServerName(serverName_);
+        serverSettings_->setServerIcon(serverStill_);
+        serverSettings_->setServerProfile(serverName_, serverMotd_, serverStill_, serverGif_);
     }
-    emit serverIdentityChanged(name, iconBase64);
+    emit serverIdentityChanged(serverName_, serverStill_);
 }
 
 void UiController::setCodesArmed(bool armed) {
@@ -570,7 +601,8 @@ void UiController::openServerSettings() {
     if (pages_->raise(ServerSettingsPage::pageKey())) return;
 
     auto* page = new ServerSettingsPage(serverHeader_->name(), channelModel, adminUserModel, session_);
-    page->setServerIcon(serverHeader_->iconBase64());
+    page->setServerIcon(serverStill_);
+    page->setServerProfile(serverName_, serverMotd_, serverStill_, serverGif_);
     page->setCodesArmed(codesArmed_);
     if (!page->hasVisibleSection()) {
         delete page;
@@ -602,6 +634,7 @@ void UiController::openServerSettings() {
     connect(page, &ServerSettingsPage::requestAuditLog, this, &UiController::requestAuditLog);
     connect(page, &ServerSettingsPage::requestSettings, this, &UiController::requestServerSettings);
     connect(page, &ServerSettingsPage::requestSettingUpdate, this, &UiController::requestServerSettingUpdate);
+    connect(page, &ServerSettingsPage::requestServerProfileSave, this, &UiController::requestServerProfileSave);
     connect(page, &ServerSettingsPage::requestExpressionAdd, this, &UiController::requestExpressionAdd);
     connect(page, &ServerSettingsPage::requestExpressionRename, this, &UiController::requestExpressionRename);
     connect(page, &ServerSettingsPage::requestExpressionDelete, this, &UiController::requestExpressionDelete);
@@ -842,6 +875,14 @@ void UiController::onServerSettingRefused(const QString& error) {
     if (serverSettings_) serverSettings_->limits()->onRefused(error);
 }
 
+void UiController::onServerProfileSaved() {
+    if (serverSettings_) serverSettings_->profile()->onSaved();
+}
+
+void UiController::onServerProfileRefused(const QString& error) {
+    if (serverSettings_) serverSettings_->profile()->onRefused(error);
+}
+
 void UiController::onChannelBatchApplied(const QHash<QString, uint64_t>& mappings) {
     const bool sidebar = !channelBatchesFromSidebar_.isEmpty() && channelBatchesFromSidebar_.takeFirst();
     if (serverSettings_ && !sidebar) serverSettings_->channels()->onSaved(mappings);
@@ -928,19 +969,37 @@ void UiController::showChatUI() {
 }
 
 void UiController::showAuthUI() {
-    serverHeader_->setSettingsVisible(false);
-
-    // Pages and overlays that act on the server are for this login only.
-    pages_->closeAll(synapsys::ui::Scope::Session);
-    synapsys::ui::Overlay::closeAll(mainWindow, synapsys::ui::Scope::Session);
-    if (memberCard_) memberCard_->hide();
-    chatPage_->noticeBar()->hide();
+    endSessionUi();
     sidebarSwitch_->setPage(SidebarSwitch::Page::Channels);
 
     pages_->setBase(loginPage_);
 
     // The page comes back as it was left; the password typed into it does not.
     loginUi_->inputPass->clear();
+}
+
+void UiController::showSwitchingUI() {
+    endSessionUi();
+
+    // The Personal tab is the same on every server: it stays open if it was.
+    // The lists are the server left's: gone until the other one sends its own.
+    channelModel->clear();
+    usersTreeModel->setRoster({});
+    pages_->setBase(chatPage_);
+}
+
+void UiController::endSessionUi() {
+    serverHeader_->setSettingsVisible(false);
+
+    // The server's picture and message are its own: the next one's are not shown with them meanwhile.
+    serverGif_.clear();
+    serverMotd_.clear();
+
+    // Pages and overlays that act on the server are for this login only.
+    pages_->closeAll(synapsys::ui::Scope::Session);
+    synapsys::ui::Overlay::closeAll(mainWindow, synapsys::ui::Scope::Session);
+    if (memberCard_) memberCard_->hide();
+    chatPage_->noticeBar()->hide();
 
     // Nor the last server's avatars, which are written out and let go.
     if (messageModel) messageModel->setAvatarScope(QString());
@@ -1034,12 +1093,14 @@ void UiController::setMessageMenuExtension(UiMessageView* view, std::function<vo
         if (list.view == view) list.extendMenu = std::move(extend);
 }
 
-void UiController::onMessageContextMenu(UiMessageView* view, const QPoint& pos) {
+void UiController::onMessageContextMenu(UiMessageView* view, const QPoint& pos, const QModelIndex& row, const QPoint& shownAt) {
     const MessageList* list = listFor(view);
     if (!list) return;
 
     using synapsys::ui::menuIcon;
-    QModelIndex index = view->indexAt(pos);
+    QModelIndex index = row.isValid() ? row : view->indexAt(pos);
+    // Where it opens: under the pointer, or under the button that asked for it.
+    const QPoint at = shownAt.isNull() ? view->viewport()->mapToGlobal(pos) : shownAt;
 
     // A blocked message out of sight, or folded under its placeholder, has no menu until it is shown.
     using Blocked = UiMessageModel::Blocked;
@@ -1061,6 +1122,46 @@ void UiController::onMessageContextMenu(UiMessageView* view, const QPoint& pos) 
         const QPersistentModelIndex held(index);
         const QString heldId = index.data(UiMessageModel::MessageIdRole).toString();
 
+        // A note in a personal notebook: changed, pinned, copied, passed on, moved or deleted, and nothing else.
+        if (list->main && session_ && !session_->currentNotebookId().isEmpty()) {
+            if (index.data(UiMessageModel::DividerRole).toBool()) return;
+            const bool pinned = index.data(UiMessageModel::PinnedRole).toBool();
+            const QString body = index.data(UiMessageModel::BodyRole).toString();
+            menu.addAction(menuIcon(u"edit"), QCoreApplication::translate("UiController", "contextAction.editNote.text"),
+                           [=]{ emit editMessageRequested(QModelIndex(held)); });
+            menu.addAction(menuIcon(u"pin"), QCoreApplication::translate("UiController", pinned ? "contextAction.unpinNote.text"
+                                                                                                : "contextAction.pinNote.text"),
+                           [=]{ emit pinMessageRequested(heldId, !pinned); });
+            if (!body.isEmpty())
+                menu.addAction(menuIcon(u"copy"), QCoreApplication::translate("UiController", "contextAction.copyText.text"),
+                               [body]{ QApplication::clipboard()->setText(body); });
+            if (mayForward_ && mayForward_(index))
+                menu.addAction(menuIcon(u"fwd"), QCoreApplication::translate("UiController", "contextAction.forwardNote.text"),
+                               [=]{ emit forwardMessageRequested(QModelIndex(held)); });
+            if (synapsys::network::PersonalCalendar::instance().isOpen()) {
+                const QString notebook = session_->currentNotebookId();
+                menu.addAction(menuIcon(u"calendar"), QCoreApplication::translate("UiController", "contextAction.noteToCalendar.text"),
+                               [=]{ emit noteToCalendarRequested(notebook, heldId); });
+            }
+
+            // Into any other notebook.
+            const QString here = session_->currentNotebookId();
+            QVector<QPair<QString, QString>> others;
+            for (const auto& n : synapsys::network::PersonalNotes::instance().notebooks())
+                if (n.id != here) others.append({ n.name, n.id });
+            if (!others.isEmpty()) {
+                QMenu* into = menu.addMenu(menuIcon(u"move"), QCoreApplication::translate("UiController", "contextAction.moveNote.text"));
+                for (const auto& [name, id] : std::as_const(others))
+                    into->addAction(menuIcon(u"notebook"), synapsys::ui::Menu::fitted(*into, name), [=] { emit moveNoteRequested(heldId, id); });
+            }
+
+            menu.addSeparator();
+            synapsys::ui::Menu::markDanger(menu.addAction(QCoreApplication::translate("UiController", "contextAction.deleteNote.text"),
+                                                          [=]{ emit deleteMessageRequested(QModelIndex(held)); }), u"del");
+            menu.exec(at);
+            return;
+        }
+
         bool isOwn    = index.data(UiMessageModel::UsernameRole).toString() == currentUsername_;
         // Other people's messages go only where the server lets this account manage them;
         // a post, where it may manage its kind of content.
@@ -1077,7 +1178,7 @@ void UiController::onMessageContextMenu(UiMessageView* view, const QPoint& pos) 
         // An answer only this user sees is this device's alone: what can be done with it is its own part of the menu.
         if (index.data(UiMessageModel::PrivateRole).toBool()) {
             if (list->extendMenu) list->extendMenu(menu, index);
-            if (!menu.isEmpty()) menu.exec(view->viewport()->mapToGlobal(pos));
+            if (!menu.isEmpty()) menu.exec(at);
             return;
         }
 
@@ -1089,7 +1190,6 @@ void UiController::onMessageContextMenu(UiMessageView* view, const QPoint& pos) 
             );
 
         if (!deleted && !divider) {
-            const QPoint at = view->viewport()->mapToGlobal(pos);
             menu.addAction(menuIcon(u"react"),
                 QCoreApplication::translate("UiController", "contextAction.addReaction.text"),
                 [=]{ emit reactionPickerRequested(QModelIndex(held), QRect(at, QSize(1, 1))); }
@@ -1141,6 +1241,19 @@ void UiController::onMessageContextMenu(UiMessageView* view, const QPoint& pos) 
                                                                                          : "contextAction.saveMessage.text"),
                                        QCoreApplication::translate("UiController", "contextAction.saveMessage.hint")),
                 [=]{ emit saveMessageRequested(QModelIndex(held)); });
+        }
+
+        // A copy into a personal notebook: any of them, or one made for it.
+        const auto& notes = synapsys::network::PersonalNotes::instance();
+        if (!deleted && !divider && !notice && !event && notes.isOpen()) {
+            QMenu* into = menu.addMenu(menuIcon(u"notebook"), QCoreApplication::translate("UiController", "contextAction.saveToNotes.text"));
+            for (const auto& n : notes.notebooks()) {
+                const QString id = n.id;
+                into->addAction(menuIcon(u"notebook"), synapsys::ui::Menu::fitted(*into, n.name), [=] { emit saveToNotesRequested(QModelIndex(held), id); });
+            }
+            if (!notes.notebooks().isEmpty()) into->addSeparator();
+            into->addAction(menuIcon(u"plus"), QCoreApplication::translate("UiController", "contextAction.newNotebook.text"),
+                            [=] { emit saveToNotesRequested(QModelIndex(held), QString()); });
         }
 
         // Both people in a conversation may pin; in a channel, those it allows. A
@@ -1287,7 +1400,7 @@ void UiController::onMessageContextMenu(UiMessageView* view, const QPoint& pos) 
     }
 
     if (!menu.isEmpty())
-        menu.exec(view->viewport()->mapToGlobal(pos));
+        menu.exec(at);
 }
 
 void UiController::saveFileAttachment(const QModelIndex& index, int fileIndex) {

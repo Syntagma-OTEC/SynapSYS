@@ -10,6 +10,7 @@
 #include <optional>
 
 class QButtonGroup;
+class QLabel;
 class QLineEdit;
 class QPushButton;
 class QScrollArea;
@@ -54,6 +55,13 @@ public:
 
     QString title() const;
 
+    /**
+     * @brief Makes it the picker for a voice room's screen (board VSPicker): a screen or a window,
+     *        no camera and no title.
+     * @param where Says whose room and that only they can watch; @param note the line beside Share.
+     */
+    void forRoom(const QString& where, const QString& note);
+
 private:
     /** @return Whether the app runs on Wayland, where the system's picker chooses what is shared. */
     static bool onWayland();
@@ -78,6 +86,12 @@ private:
     QWidget* alsoCameraRow_ = nullptr;
     QLineEdit* title_ = nullptr;
     QPushButton* goLive_ = nullptr;
+    QLabel* heading_ = nullptr;
+    QLabel* where_ = nullptr;
+    QLabel* titleSection_ = nullptr;
+    QLabel* titleOptional_ = nullptr;
+    QLabel* count_ = nullptr;
+    bool room_ = false;  ///< A voice room's screen: see forRoom().
     bool full_ = false;  ///< As many are live as may be.
 
     /** @brief The pictures taken, kept so a tab clicked again takes none; a window that gave none is kept as null. */

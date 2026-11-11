@@ -36,6 +36,7 @@ namespace synapsys::controller {
 
 class UiController;
 class ChannelController;
+class NotesController;
 class DmMessageController;
 class ComposerAttachments;
 
@@ -105,6 +106,9 @@ public:
      */
     void setThreadStarter(std::function<void()> start) { threadStarter_ = std::move(start); }
 
+    /** @brief Where the main composer writes while a personal notebook is open: there, never to the server. */
+    void setNotes(NotesController* notes) { notes_ = notes; }
+
     /**
      * @brief Adds polls and forms to the attach button's menu.
      * @param start Starts one of kind "poll" or "form" where this composer writes, by the channel's or thread's id.
@@ -141,6 +145,15 @@ public slots:
 
     /** @brief Ends any edit or reply, for a change of channel, conversation or session. */
     void resetComposerMode();
+
+    /**
+     * @brief Keys each draft by the server it was written on, as @p server names it now.
+     * @param server The saved server signed in to; empty while there is none.
+     */
+    void setServerKey(std::function<QString()> server) { server_ = std::move(server); }
+
+    /** @brief Whether the drafts outlive the session that ends next: a switch keeps each server's, a sign-out none. */
+    void setKeepDrafts(bool keep) { keepDrafts_ = keep; }
 
     /** @brief Starts editing the newest message of your own in view, if there is one. */
     void editLastOwnMessage();
@@ -207,6 +220,10 @@ private:
 
     /** @brief Where channel messages are routed. */
     ChannelController*      channelController_;
+    NotesController*        notes_ = nullptr;
+
+    /** @return Whether this composer writes into a personal notebook now. */
+    bool inNotebook() const;
 
     /** @brief Where direct messages are routed. */
     DmMessageController*    dmMessageController_;
@@ -242,16 +259,19 @@ private:
     ComposerAttachments* attachments_ = nullptr;
 
     /**
-     * @brief What was left written in each channel and conversation, for while this login lasts.
+     * @brief What was left written in each channel and conversation, until a sign-out.
      *
      * Keyed by draftKey(); only ever in memory, never written anywhere.
      */
     QHash<QString, QString> drafts_;
 
+    std::function<QString()> server_;
+    bool keepDrafts_ = false;
+
     /** @brief The channel or conversation the composer is writing in, as draftKey() named it. */
     QString draftKey_;
 
-    /** @return The key the composer's text is kept under now: "c" and a channel id, "d" and a peer, or empty. */
+    /** @return The key the composer's text is kept under now: the server, "c" and a channel id or "d" and a peer; "n" and a notebook, on every server; or empty. */
     QString draftKey() const;
 
     /** @brief Keeps what is written for the place being left and brings back what was left in the new one. */

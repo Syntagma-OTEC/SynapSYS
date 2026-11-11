@@ -418,10 +418,15 @@ public:
             const int width = share >= kStripTileMinWidth ? std::min(share, kStripTileWidth) : kStripTileWidth;
             cell_ = QSize(width, kStripHeight);
         } else {
-            // Without the room the view keeps for a scroll bar when it wraps: counted in, the last column never fits.
-            const int bar = verticalScrollBarPolicy() == Qt::ScrollBarAlwaysOff ? 0
-                          : style()->pixelMetric(QStyle::PM_ScrollBarExtent, nullptr, verticalScrollBar());
-            const int across = std::max(1, viewport()->width() - bar);
+            // Measured as the view lays its rows out: the widest the viewport gets, less the room it keeps for a
+            // scroll bar whether one shows or not. The viewport's own width has lost that room already once a bar
+            // shows: taken off twice, the last column goes empty. A row ends at its last pixel, so one less.
+            const bool keepsRoom = verticalScrollBarPolicy() != Qt::ScrollBarAlwaysOff
+                                && !style()->pixelMetric(QStyle::PM_ScrollView_ScrollBarOverlap, nullptr, verticalScrollBar());
+            const int frame = style()->styleHint(QStyle::SH_ScrollView_FrameOnlyAroundContents, nullptr, this)
+                            ? 2 * style()->pixelMetric(QStyle::PM_DefaultFrameWidth, nullptr, this) : 0;
+            const int bar = keepsRoom ? style()->pixelMetric(QStyle::PM_ScrollBarExtent, nullptr, verticalScrollBar()) + frame : 0;
+            const int across = std::max(1, maximumViewportSize().width() - bar - 1);
             const int columns = std::max(1, (across + kTileGap) / (kTileMinWidth + kTileGap));
             const int width = std::max(80, across / columns);
             cell_ = QSize(width, int((width - kTileGap) * 0.75) + kTileGap);

@@ -1,4 +1,5 @@
 #include "ComposerController.h"
+#include "NotesController.h"
 #include "src/ui/Avatars.h"
 #include "src/model/Card.h"
 #include "src/utils/ExpressionCatalog.h"
@@ -136,6 +137,12 @@ namespace {
 }
 
 void ComposerController::attachClicked() {
+    // A notebook's "+" is Upload a file only: kept on this device, never uploaded.
+    if (inNotebook()) {
+        pickAttachments();
+        return;
+    }
+
     // Where this composer may write in a channel that holds messages, or a thread of one.
     const bool writes = inChannel() && session_->canIn(channelId(), synapsys::model::SendMessages)
                      && (session_->threadParent(channelId()) != 0 || synapsys::model::takesChat(session_->channelType(channelId())));
@@ -350,10 +357,20 @@ void ComposerController::connectSignals() {
         // Each channel and conversation keeps what was left written in it.
         connect(session_, &session::ClientSession::currentChannelChanged, this, &ComposerController::swapDraft);
         connect(session_, &session::ClientSession::currentDmPeerChanged, this, &ComposerController::swapDraft);
+        connect(session_, &session::ClientSession::currentNotebookChanged, this, &ComposerController::swapDraft);
+
+        // A notebook keeps its pictures and files here; what was picked for elsewhere is not carried in or out.
+        connect(session_, &session::ClientSession::currentNotebookChanged, this, [this](const QString& notebookId) {
+            if (attachments_->isLocal() == !notebookId.isEmpty()) return;
+            resetComposerMode();
+            attachments_->setLocal(!notebookId.isEmpty());
+        });
     }
 
+    // A switch keeps what was written, under the server left, for coming back; a sign-out keeps nothing.
     connect(session_, &session::ClientSession::cleared, this, [this] {
-        drafts_.clear();
+        if (keepDrafts_) swapDraft();
+        else drafts_.clear();
         draftKey_.clear();
     });
 
@@ -361,13 +378,19 @@ void ComposerController::connectSignals() {
 }
 
 QString ComposerController::draftKey() const {
-    if (!dmPeer().isEmpty()) return QStringLiteral("d") + dmPeer();
-    if (channelId() != 0) return QStringLiteral("c") + QString::number(channelId());
+    if (main_ && !session_->currentNotebookId().isEmpty()) return QStringLiteral("n") + session_->currentNotebookId();
+    const QString server = server_ ? server_() + QLatin1Char('/') : QString();
+    if (!dmPeer().isEmpty()) return server + QStringLiteral("d") + dmPeer();
+    if (channelId() != 0) return server + QStringLiteral("c") + QString::number(channelId());
     return {};
 }
 
 quint64 ComposerController::channelId() const {
     return channel_();
+}
+
+bool ComposerController::inNotebook() const {
+    return main_ && notes_ && notes_->isOpen();
 }
 
 QString ComposerController::dmPeer() const {
@@ -570,6 +593,41 @@ MessageMarkup::LinkPreview ComposerController::previewForSend(const QString& typ
 // --- Send and edit dispatch: is a DM peer selected, or are we in a channel? ---
 
 void ComposerController::sendMessage() {
+    // A notebook keeps what is written here, with or without a connection, and sends nothing.
+    if (inNotebook()) {
+        const QString written = input_->typedText().trimmed();
+        if (isEditingMessage_) {
+            // Its pictures and files stay with it; only the words change.
+            if (!written.isEmpty() || !editingAttachments_.isEmpty() || !editingFiles_.isEmpty())
+                notes_->editNote(editingMessageId_, MessageMarkup::withAttachments(editingAttachments_,
+                                                                                   MessageMarkup::withFiles(editingFiles_, written)));
+            cancelMessageEdit();
+            return;
+        }
+        if (written.isEmpty() && attachments_->isEmpty()) return;
+
+        // Kept once every picture and file is ready; a refused one has to be taken off first.
+        sendWhenReady_ = false;
+        if (!attachments_->allReady()) {
+            if (attachments_->anyFailed()) {
+                prompts_->warn(QCoreApplication::translate("ComposerAttachments", "messageBox.noteFileFailed.title"),
+                               QCoreApplication::translate("ComposerAttachments", "messageBox.noteFileFailed.body"));
+                return;
+            }
+            sendWhenReady_ = true;
+            attachments_->setWaitingText(QCoreApplication::translate("ComposerAttachments", "label.keptWhenReady"));
+            return;
+        }
+
+        const QString note = MessageMarkup::withAttachments(attachments_->attachments(), MessageMarkup::withFiles(attachments_->files(), written));
+        if (!notes_->addNote(note)) return;
+        attachments_->commitSent(false, true);
+        model_->clearNewMessagesLine();
+        input_->clear();
+        cancelReply();
+        return;
+    }
+
     if (!socketManager_->isConnected()) {
         prompts_->warn(
             QCoreApplication::translate("AppController", "messageBox.messageSendErrorNotConnected.title"),
@@ -684,6 +742,7 @@ bool ComposerController::deliver(const QString& content, ComposerAttachments* im
 // --- GIFs: picked, fetched whole, sent at once as a message of their own ---
 
 void ComposerController::openGifPicker(QWidget* anchor) {
+    if (inNotebook()) return;
     if (!gifPicker_) {
         gifPicker_ = new GifPicker(gifs_, input_->window());
         connect(gifPicker_, &GifPicker::chosen, this, &ComposerController::sendGif);
@@ -692,7 +751,7 @@ void ComposerController::openGifPicker(QWidget* anchor) {
 }
 
 void ComposerController::sendGif(const GifPicker::Choice& choice) {
-    if (!socketManager_->isConnected()) return;
+    if (inNotebook() || !socketManager_->isConnected()) return;
 
     // Sent as a reply when one is being written, and
     // the reply is done with; whatever was typed stays.
@@ -714,7 +773,7 @@ void ComposerController::sendGif(const GifPicker::Choice& choice) {
 
 void ComposerController::sendSticker(quint64 id) {
     const auto sticker = synapsys::utils::ExpressionCatalog::instance().byId(id);
-    if (!sticker || sticker->kind != synapsys::model::expressions::Kind::Sticker || !socketManager_->isConnected()) return;
+    if (inNotebook() || !sticker || sticker->kind != synapsys::model::expressions::Kind::Sticker || !socketManager_->isConnected()) return;
 
     const QString content = synapsys::model::expressions::stickerToken(sticker->id, sticker->name);
 
@@ -741,6 +800,13 @@ void ComposerController::deleteMessage(const QModelIndex& index, bool confirm) {
     if (index.model() != model_) return;
 
     const QString messageId = index.data(UiMessageModel::MessageIdRole).toString();
+
+    // A note goes from its notebook, which asks first in its own words.
+    if (inNotebook()) {
+        notes_->deleteNote(messageId, confirm);
+        return;
+    }
+
     if (confirm && !prompts_->confirm(
             QCoreApplication::translate("AppController", "messageBox.deleteMessage.title"),
             QCoreApplication::translate("AppController", "messageBox.deleteMessage.body"))) {
@@ -814,7 +880,7 @@ void ComposerController::cancelMessageEdit() {
     // Back to what the channel allows, not unconditionally on: a DM always
     // takes images, a channel only with the permission.
     const bool dm = !dmPeer().isEmpty();
-    input_->setAttachmentsEnabled(dm || session_->canIn(channelId(), synapsys::model::AttachFiles));
+    input_->setAttachmentsEnabled(inNotebook() || dm || session_->canIn(channelId(), synapsys::model::AttachFiles));
 }
 
 void ComposerController::beginReply(const QModelIndex& index) {

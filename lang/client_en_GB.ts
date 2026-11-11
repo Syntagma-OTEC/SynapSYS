@@ -253,6 +253,34 @@ New Identity: %3</translation>
             <source>button.restartNow</source>
             <translation>Restart now</translation>
         </message>
+        <message>
+            <source>label.switchCallPlaceDm</source>
+            <translation>a call</translation>
+        </message>
+        <message>
+            <source>label.needsPasswordBack</source>
+            <translation>Needs your password to come back</translation>
+        </message>
+        <message>
+            <source>action.addServer</source>
+            <translation>Add a server…</translation>
+        </message>
+        <message>
+            <source>action.disconnect</source>
+            <translation>Disconnect</translation>
+        </message>
+        <message>
+            <source>action.manageServers</source>
+            <translation>Manage saved servers…</translation>
+        </message>
+        <message>
+            <source>action.removeServer</source>
+            <translation>Remove from saved servers</translation>
+        </message>
+        <message>
+            <source>label.serverKeys</source>
+            <translation>Ctrl+%1</translation>
+        </message>
     </context>
     <context>
         <name>DateTimeFormat</name>
@@ -889,7 +917,7 @@ It is a different account, with keys of its own. Continue only if you know why t
         </message>
         <message>
             <source>label.groupThirdPartyHint</source>
-            <translation>full texts in THIRD_PARTY_LICENSES.md</translation>
+            <translation>everything the client ships with</translation>
         </message>
         <message>
             <source>label.qtLicense</source>
@@ -1380,6 +1408,86 @@ You will be shown the new codes once. Continue?</translation>
         <message>
             <source>label.removePictureButton</source>
             <translation>Remove</translation>
+        </message>
+        <message>
+            <source>label.groupSoundCredits</source>
+            <translation>Sounds</translation>
+        </message>
+        <message>
+            <source>label.soundsByCytoxic</source>
+            <translation>Sounds by Cytoxic</translation>
+        </message>
+        <message>
+            <source>label.soundsCreditHint</source>
+            <translation>Notification, call, voice and stream sounds. Licensed under CC BY-NC-SA 4.0, not covered by the app’s own licence.</translation>
+        </message>
+        <message>
+            <source>button.showLicenseTexts</source>
+            <translation>Show licence texts</translation>
+        </message>
+        <message>
+            <source>label.appLicenseShort</source>
+            <translation>GNU AGPL v3 or later</translation>
+        </message>
+        <message>
+            <source>label.componentFfmpeg</source>
+            <translation>FFmpeg (through Qt Multimedia)</translation>
+        </message>
+        <message>
+            <source>label.ffmpegLicense</source>
+            <translation>LGPL v2.1 or later</translation>
+        </message>
+        <message>
+            <source>label.componentLivekit</source>
+            <translation>LiveKit client SDK</translation>
+        </message>
+        <message>
+            <source>label.livekitLicense</source>
+            <translation>Apache License 2.0</translation>
+        </message>
+        <message>
+            <source>label.componentWebrtc</source>
+            <translation>WebRTC (in the LiveKit SDK)</translation>
+        </message>
+        <message>
+            <source>label.webrtcLicense</source>
+            <translation>BSD 3-Clause, with its bundled notices</translation>
+        </message>
+        <message>
+            <source>label.componentPipewire</source>
+            <translation>PipeWire (Linux)</translation>
+        </message>
+        <message>
+            <source>label.mitLicense</source>
+            <translation>MIT License</translation>
+        </message>
+        <message>
+            <source>label.gustLicense</source>
+            <translation>GUST Font License</translation>
+        </message>
+        <message>
+            <source>label.componentUnicode</source>
+            <translation>Unicode emoji data</translation>
+        </message>
+        <message>
+            <source>label.unicodeLicense</source>
+            <translation>Unicode License v3</translation>
+        </message>
+        <message>
+            <source>label.serverSwitcher</source>
+            <translation>Server switcher</translation>
+        </message>
+        <message>
+            <source>label.serverSwitcherHint</source>
+            <translation>Where you switch between your saved servers</translation>
+        </message>
+        <message>
+            <source>option.serverColumn</source>
+            <translation>Server column</translation>
+        </message>
+        <message>
+            <source>option.headerMenu</source>
+            <translation>Header menu</translation>
         </message>
     </context>
     <context>
@@ -2598,6 +2706,18 @@ You will be shown the new codes once. Continue?</translation>
             <source>messageBox.privateThreadLimit.error</source>
             <translation>You have as many active private threads in this channel as you may. Archive one first.</translation>
         </message>
+        <message>
+            <source>messageBox.serverNameInvalid.error</source>
+            <translation>The server’s name must be 2 to 40 characters.</translation>
+        </message>
+        <message>
+            <source>messageBox.motdTooLong.error</source>
+            <translation>The message of the day can be at most 200 characters.</translation>
+        </message>
+        <message>
+            <source>messageBox.roomShareTaken.error</source>
+            <translation>Someone in your room is already sharing a screen.</translation>
+        </message>
     </context>
     <context>
         <name>MessageDocument</name>
@@ -3270,6 +3390,42 @@ Open it in your mail app?</translation>
             <source>contextAction.createChannel.text</source>
             <translation>Create channel</translation>
         </message>
+        <message>
+            <source>contextAction.editNote.text</source>
+            <translation>Edit note</translation>
+        </message>
+        <message>
+            <source>contextAction.pinNote.text</source>
+            <translation>Pin note</translation>
+        </message>
+        <message>
+            <source>contextAction.unpinNote.text</source>
+            <translation>Unpin note</translation>
+        </message>
+        <message>
+            <source>contextAction.deleteNote.text</source>
+            <translation>Delete note</translation>
+        </message>
+        <message>
+            <source>contextAction.forwardNote.text</source>
+            <translation>Forward to a channel or DM…</translation>
+        </message>
+        <message>
+            <source>contextAction.moveNote.text</source>
+            <translation>Move to notebook</translation>
+        </message>
+        <message>
+            <source>contextAction.saveToNotes.text</source>
+            <translation>Save to personal notes</translation>
+        </message>
+        <message>
+            <source>contextAction.newNotebook.text</source>
+            <translation>New notebook…</translation>
+        </message>
+        <message>
+            <source>contextAction.noteToCalendar.text</source>
+            <translation>Add to my calendar</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageDelegate</name>
@@ -3733,6 +3889,30 @@ Open it in your mail app?</translation>
             <source>label.threadChipPrivate</source>
             <translation>Private thread</translation>
         </message>
+        <message>
+            <source>tooltip.forwardNote</source>
+            <translation>Forward to a channel or DM</translation>
+        </message>
+        <message>
+            <source>tooltip.moreActions</source>
+            <translation>More</translation>
+        </message>
+        <message>
+            <source>link.jump</source>
+            <translation>Jump</translation>
+        </message>
+        <message>
+            <source>label.savedFrom</source>
+            <translation>Saved from %1</translation>
+        </message>
+        <message>
+            <source>label.savedFromOn</source>
+            <translation>Saved from %1 · %2</translation>
+        </message>
+        <message>
+            <source>tooltip.noteToCalendar</source>
+            <translation>Add to my calendar</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageModel</name>
@@ -3963,6 +4143,22 @@ Open it in your mail app?</translation>
         <message>
             <source>messageBox.soundUnplayable.body</source>
             <translation>%1 can&apos;t be played here, so it wasn&apos;t sent. Sounds go as Ogg (Opus or Vorbis), FLAC, MP3, WAV or M4A.</translation>
+        </message>
+        <message>
+            <source>error.notesFull</source>
+            <translation>Notes are full: their pictures and files may take 1 GB on this device.</translation>
+        </message>
+        <message>
+            <source>messageBox.noteFileFailed.title</source>
+            <translation>Not kept</translation>
+        </message>
+        <message>
+            <source>messageBox.noteFileFailed.body</source>
+            <translation>A picture or file could not be kept. Remove it and try again.</translation>
+        </message>
+        <message>
+            <source>label.keptWhenReady</source>
+            <translation>Kept once ready…</translation>
         </message>
     </context>
     <context>
@@ -5125,6 +5321,14 @@ Open it in your mail app?</translation>
             <source>tooltip.sidebarMessages</source>
             <translation>Direct messages</translation>
         </message>
+        <message>
+            <source>button.sidebarPersonal</source>
+            <translation>Personal</translation>
+        </message>
+        <message>
+            <source>tooltip.sidebarPersonal</source>
+            <translation>Personal: notebooks kept on this device</translation>
+        </message>
     </context>
     <context>
         <name>SelfPanel</name>
@@ -5316,6 +5520,14 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
             <source>label.introSecurity</source>
             <translation>The server’s Apoptosis Codes and how its data is stored. Only the owner sees this page.</translation>
         </message>
+        <message>
+            <source>label.navServerProfile</source>
+            <translation>Server profile</translation>
+        </message>
+        <message>
+            <source>label.introServerProfile</source>
+            <translation>How the server shows up for everyone: on the sign-in page, in saved servers and at the top of the channel list. Only the owner can change it.</translation>
+        </message>
     </context>
     <context>
         <name>ServerHeader</name>
@@ -5326,6 +5538,10 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>tooltip.disconnect</source>
             <translation>Disconnect</translation>
+        </message>
+        <message>
+            <source>tooltip.switchServer</source>
+            <translation>Switch server</translation>
         </message>
     </context>
     <context>
@@ -6390,6 +6606,26 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
             <source>audit.detail.threadPeopleRemoved</source>
             <translation>Removed: %1</translation>
         </message>
+        <message>
+            <source>audit.settings.server_profile</source>
+            <translation>%1 changed the server profile</translation>
+        </message>
+        <message>
+            <source>audit.detail.serverRenamed</source>
+            <translation>Name: %1 → %2</translation>
+        </message>
+        <message>
+            <source>audit.detail.motdChanged</source>
+            <translation>Message of the day changed</translation>
+        </message>
+        <message>
+            <source>audit.detail.serverPictureSet</source>
+            <translation>New picture</translation>
+        </message>
+        <message>
+            <source>audit.detail.serverPictureRemoved</source>
+            <translation>Picture removed</translation>
+        </message>
     </context>
     <context>
         <name>OwnerWelcomePage</name>
@@ -6521,6 +6757,14 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>label.quickSwitcherHint</source>
             <translation>↑ ↓ to move, Return to go, Esc to close. Start with # for channels only, @ for conversations only.</translation>
+        </message>
+        <message>
+            <source>label.quickSwitcherServers</source>
+            <translation>SERVERS</translation>
+        </message>
+        <message>
+            <source>label.quickSwitcherThisServer</source>
+            <translation>CHANNELS AND DMS · THIS SERVER</translation>
         </message>
     </context>
     <context>
@@ -10315,6 +10559,14 @@ What is being decided, and why now.
             <source>tooltip.videoCall</source>
             <translation>Video call</translation>
         </message>
+        <message>
+            <source>tooltip.notebookActions</source>
+            <translation>Notebook actions</translation>
+        </message>
+        <message>
+            <source>tooltip.calendarActions</source>
+            <translation>Calendar actions</translation>
+        </message>
     </context>
     <context>
         <name>CalendarView</name>
@@ -10371,7 +10623,7 @@ What is being decided, and why now.
         </message>
         <message>
             <source>button.eventExport</source>
-            <translation>Export to my calendar</translation>
+            <translation>Export to calendar file</translation>
         </message>
         <message>
             <source>button.eventReadAnswers</source>
@@ -10448,6 +10700,30 @@ What is being decided, and why now.
         <message>
             <source>label.eventReplies</source>
             <translation>%1 replies</translation>
+        </message>
+        <message>
+            <source>button.eventSaveCopy</source>
+            <translation>Save to my calendar</translation>
+        </message>
+        <message>
+            <source>button.eventOpenOnServer</source>
+            <translation>Open on server</translation>
+        </message>
+        <message>
+            <source>button.eventTakeChange</source>
+            <translation>Update</translation>
+        </message>
+        <message>
+            <source>button.eventKeepMine</source>
+            <translation>Keep mine</translation>
+        </message>
+        <message>
+            <source>label.eventFromNote</source>
+            <translation>From a note</translation>
+        </message>
+        <message>
+            <source>label.eventCopyNote</source>
+            <translation>Your RSVP and answers stay on the server event. Removing this copy changes nothing there.</translation>
         </message>
     </context>
     <context>
@@ -10583,6 +10859,50 @@ What is being decided, and why now.
         <message>
             <source>label.eventLobby</source>
             <translation>Lobby</translation>
+        </message>
+        <message>
+            <source>label.personalEventWhose</source>
+            <translation>In My calendar. Only you see it.</translation>
+        </message>
+        <message>
+            <source>label.repeatYearly</source>
+            <translation>Yearly</translation>
+        </message>
+        <message>
+            <source>label.eventReminder</source>
+            <translation>Reminder</translation>
+        </message>
+        <message>
+            <source>label.reminderNone</source>
+            <translation>None</translation>
+        </message>
+        <message>
+            <source>label.reminderAtStart</source>
+            <translation>At the start</translation>
+        </message>
+        <message>
+            <source>label.reminder15</source>
+            <translation>15 minutes before</translation>
+        </message>
+        <message>
+            <source>label.reminder60</source>
+            <translation>1 hour before</translation>
+        </message>
+        <message>
+            <source>label.reminderDay</source>
+            <translation>1 day before</translation>
+        </message>
+        <message>
+            <source>label.personalEventKept</source>
+            <translation>Saved on this device.</translation>
+        </message>
+        <message>
+            <source>label.personalEventFromNote</source>
+            <translation>From a note in %1.</translation>
+        </message>
+        <message>
+            <source>button.personalEventSave</source>
+            <translation>Save event</translation>
         </message>
     </context>
     <context>
@@ -10834,6 +11154,30 @@ What is being decided, and why now.
         <message>
             <source>label.calendarStartsIn</source>
             <translation>starts in %1 minutes</translation>
+        </message>
+        <message>
+            <source>label.calendarRepeatsYearly</source>
+            <translation>repeats yearly</translation>
+        </message>
+        <message>
+            <source>action.calendarSaveCopy</source>
+            <translation>Save to my calendar</translation>
+        </message>
+        <message>
+            <source>label.alreadyInMyCalendar</source>
+            <translation>Already in My calendar.</translation>
+        </message>
+        <message>
+            <source>label.savedToMyCalendar</source>
+            <translation>Saved to My calendar.</translation>
+        </message>
+        <message>
+            <source>label.myCalendarFull</source>
+            <translation>My calendar is full: it holds %1 events at most.</translation>
+        </message>
+        <message>
+            <source>label.myCalendarNotSaved</source>
+            <translation>The event could not be saved to My calendar.</translation>
         </message>
     </context>
     <context>
@@ -17330,6 +17674,18 @@ Reached at %2</translation>
             <source>button.close</source>
             <translation>Close</translation>
         </message>
+        <message>
+            <source>row.nthServer</source>
+            <translation>Go to the nth saved server</translation>
+        </message>
+        <message>
+            <source>row.previousServer</source>
+            <translation>Back to the last server</translation>
+        </message>
+        <message>
+            <source>key.tab</source>
+            <translation>Tab</translation>
+        </message>
     </context>
     <context>
         <name>synapsys::controller::BlockController</name>
@@ -17544,6 +17900,42 @@ Reached at %2</translation>
         <message>
             <source>label.lockAfter60</source>
             <translation>60 minutes idle</translation>
+        </message>
+        <message>
+            <source>label.groupPersonalNotes</source>
+            <translation>Personal notes</translation>
+        </message>
+        <message>
+            <source>label.groupPersonalNotesHint</source>
+            <translation>kept on this device only</translation>
+        </message>
+        <message>
+            <source>label.personalNotesOnDevice</source>
+            <translation>Notebooks on this device</translation>
+        </message>
+        <message>
+            <source>label.personalNotesKept</source>
+            <translation>%1 notebooks, %2 notes. Never sent to a server.</translation>
+        </message>
+        <message>
+            <source>label.personalNotesLocked</source>
+            <translation>Locked: made under an account that has not signed in here since.</translation>
+        </message>
+        <message>
+            <source>label.personalNotesNone</source>
+            <translation>None yet.</translation>
+        </message>
+        <message>
+            <source>button.deleteAllNotes</source>
+            <translation>Delete all</translation>
+        </message>
+        <message>
+            <source>messageBox.deleteAllNotes.title</source>
+            <translation>Delete every notebook?</translation>
+        </message>
+        <message>
+            <source>messageBox.deleteAllNotes.body</source>
+            <translation>Every notebook and note on this device is deleted for good, for every account that uses it. This cannot be undone.</translation>
         </message>
     </context>
     <context>
@@ -17804,6 +18196,50 @@ Reached at %2</translation>
         <message>
             <source>button.reset</source>
             <translation>Reset</translation>
+        </message>
+        <message>
+            <source>label.groupVoiceSounds</source>
+            <translation>Voice and call sounds</translation>
+        </message>
+        <message>
+            <source>label.groupVoiceSoundsHint</source>
+            <translation>at the volume above, on the speakers chosen in Voice and video</translation>
+        </message>
+        <message>
+            <source>label.voiceSoundJoinLeave</source>
+            <translation>Joining and leaving</translation>
+        </message>
+        <message>
+            <source>label.voiceSoundJoinLeaveNote</source>
+            <translation>You and others; others at most once a second</translation>
+        </message>
+        <message>
+            <source>label.voiceSoundMuteDeafen</source>
+            <translation>Mute and deafen</translation>
+        </message>
+        <message>
+            <source>label.voiceSoundMuteDeafenNote</source>
+            <translation>Yours, and when a moderator does it</translation>
+        </message>
+        <message>
+            <source>label.voiceSoundStreams</source>
+            <translation>Streams</translation>
+        </message>
+        <message>
+            <source>label.voiceSoundStreamsNote</source>
+            <translation>Going live, viewers, streams ending</translation>
+        </message>
+        <message>
+            <source>label.voiceSoundRing</source>
+            <translation>Incoming call ring</translation>
+        </message>
+        <message>
+            <source>label.voiceSoundRingNote</source>
+            <translation>DM calls; Do Not Disturb still silences it</translation>
+        </message>
+        <message>
+            <source>button.playSoundOf</source>
+            <translation>Play: %1</translation>
         </message>
     </context>
     <context>
@@ -18680,6 +19116,14 @@ Reached at %2</translation>
             <source>label.voiceWherePing</source>
             <translation>%1 · %2 ms</translation>
         </message>
+        <message>
+            <source>tooltip.roomShareStart</source>
+            <translation>Share screen</translation>
+        </message>
+        <message>
+            <source>tooltip.roomShareStop</source>
+            <translation>Stop sharing</translation>
+        </message>
     </context>
     <context>
         <name>ChannelItemDelegate</name>
@@ -18825,6 +19269,46 @@ Reached at %2</translation>
         <message>
             <source>action.stageLowerTheirHand</source>
             <translation>Lower hand</translation>
+        </message>
+        <message>
+            <source>button.roomShareWatch</source>
+            <translation>Watch %1&apos;s screen</translation>
+        </message>
+        <message>
+            <source>label.roomShareWatching</source>
+            <translation>%1 watching</translation>
+        </message>
+        <message>
+            <source>label.roomShareFacts</source>
+            <translation>· %1 · %2 watching</translation>
+        </message>
+        <message>
+            <source>tooltip.roomShareTaken</source>
+            <translation>%1 is sharing in this room</translation>
+        </message>
+        <message>
+            <source>tooltip.roomShareStage</source>
+            <translation>Only people on stage can share</translation>
+        </message>
+        <message>
+            <source>label.roomShareSharingTitle</source>
+            <translation>Sharing screen</translation>
+        </message>
+        <message>
+            <source>label.roomShareSharingWhere</source>
+            <translation>%1 · %2 watching</translation>
+        </message>
+        <message>
+            <source>label.roomShareWhere</source>
+            <translation>with %1 in %2. Only people in this room can watch.</translation>
+        </message>
+        <message>
+            <source>label.roomShareNobody</source>
+            <translation>Nobody else in %1 is sharing</translation>
+        </message>
+        <message>
+            <source>action.roomShareStopTheirs</source>
+            <translation>Stop %1&apos;s screen share</translation>
         </message>
     </context>
     <context>
@@ -19131,6 +19615,14 @@ Reached at %2</translation>
         <message>
             <source>tooltip.voiceRoomOwnerSpeaks</source>
             <translation>The owner is always a speaker on a stage. This can&apos;t be changed.</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomTemporary</source>
+            <translation>Temporary room</translation>
+        </message>
+        <message>
+            <source>label.voiceRoomTemporarySwitchNote</source>
+            <translation>It goes 5 minutes after the last person leaves.</translation>
         </message>
     </context>
     <context>
@@ -19679,6 +20171,14 @@ Reached at %2</translation>
         <message>
             <source>label.goLiveSystemPickerNote</source>
             <translation>Your system asks which when you go live</translation>
+        </message>
+        <message>
+            <source>dialog.roomShare.title</source>
+            <translation>Share your screen</translation>
+        </message>
+        <message>
+            <source>button.roomShare</source>
+            <translation>Share</translation>
         </message>
     </context>
     <context>
@@ -20978,6 +21478,610 @@ Reached at %2</translation>
         <message>
             <source>tooltip.createChannelIn</source>
             <translation>Create a channel in %1</translation>
+        </message>
+    </context>
+    <context>
+        <name>LicenseTextsDialog</name>
+        <message>
+            <source>dialog.licenseTexts.title</source>
+            <translation>Licence texts</translation>
+        </message>
+        <message>
+            <source>label.licenseComponent</source>
+            <translation>Component</translation>
+        </message>
+        <message>
+            <source>button.close</source>
+            <translation>Close</translation>
+        </message>
+    </context>
+    <context>
+        <name>ServerProfileSection</name>
+        <message>
+            <source>label.imagesFilter</source>
+            <translation>Images (*.png *.jpg *.jpeg *.webp *.gif *.bmp)</translation>
+        </message>
+        <message>
+            <source>label.invalidImageTitle</source>
+            <translation>Invalid image</translation>
+        </message>
+        <message>
+            <source>errorMsg.invalidImage</source>
+            <translation>That file could not be read as an image.</translation>
+        </message>
+        <message>
+            <source>label.pictureTooLargeTitle</source>
+            <translation>Picture too large</translation>
+        </message>
+        <message>
+            <source>errorMsg.pictureFileTooLarge</source>
+            <translation>That file is over 10 MB. Choose a smaller one.</translation>
+        </message>
+        <message>
+            <source>errorMsg.animatedTooLarge</source>
+            <translation>Cropped and scaled, this animation is still %1 MB, and the most it may be is %2 MB. Try a shorter one.</translation>
+        </message>
+        <message>
+            <source>errorMsg.animatedTooLong</source>
+            <translation>That animation has too many frames. Try a shorter one.</translation>
+        </message>
+        <message>
+            <source>label.connectionEnded</source>
+            <translation>The connection ended before the server answered. Try again once it is back.</translation>
+        </message>
+        <message>
+            <source>label.preparingPicture</source>
+            <translation>Preparing the picture…</translation>
+        </message>
+        <message>
+            <source>label.serverPicture</source>
+            <translation>Picture</translation>
+        </message>
+        <message>
+            <source>label.serverPictureHint</source>
+            <translation>PNG, JPEG or GIF. You crop it to a square first. A GIF plays for signed-in members; the sign-in page and saved servers show its first frame.</translation>
+        </message>
+        <message>
+            <source>button.uploadPicture</source>
+            <translation>Upload picture</translation>
+        </message>
+        <message>
+            <source>button.removePicture</source>
+            <translation>Remove</translation>
+        </message>
+        <message>
+            <source>label.serverNameField</source>
+            <translation>Server name</translation>
+        </message>
+        <message>
+            <source>label.motdField</source>
+            <translation>Message of the day</translation>
+        </message>
+        <message>
+            <source>label.headerPreview</source>
+            <translation>Preview</translation>
+        </message>
+        <message>
+            <source>label.serverNameCount</source>
+            <translation>%1–%2 characters · %3 / %2</translation>
+        </message>
+        <message>
+            <source>label.motdCount</source>
+            <translation>Plain text, one line in the header, all of it on hover · %1 / %2</translation>
+        </message>
+        <message>
+            <source>label.selectServerPictureTitle</source>
+            <translation>Choose the server’s picture</translation>
+        </message>
+    </context>
+    <context>
+        <name>PersonalList</name>
+        <message>
+            <source>label.notebooksHeading</source>
+            <translation>NOTEBOOKS</translation>
+        </message>
+        <message>
+            <source>button.newNotebook</source>
+            <translation>New notebook</translation>
+        </message>
+        <message>
+            <source>label.personalOnDevice</source>
+            <translation>On this device only. Never sent to a server.</translation>
+        </message>
+        <message>
+            <source>label.noNotebooks</source>
+            <translation>No notebooks yet. Make one with +.</translation>
+        </message>
+        <message>
+            <source>label.notesLockedElsewhere</source>
+            <translation>The notes on this device were made under another account. Sign in with it once to open them here.</translation>
+        </message>
+        <message>
+            <source>action.renameNotebook</source>
+            <translation>Rename notebook…</translation>
+        </message>
+        <message>
+            <source>action.deleteNotebook</source>
+            <translation>Delete notebook…</translation>
+        </message>
+        <message>
+            <source>label.calendarHeading</source>
+            <translation>CALENDAR</translation>
+        </message>
+        <message>
+            <source>label.myCalendar</source>
+            <translation>My calendar</translation>
+        </message>
+    </context>
+    <context>
+        <name>NotebookPanel</name>
+        <message>
+            <source>label.searchNotebook</source>
+            <translation>Search %1</translation>
+        </message>
+        <message>
+            <source>label.notebookOnDevice</source>
+            <translation>Sealed on this device. Never sent to a server, and in none of their backups.</translation>
+        </message>
+        <message>
+            <source>label.notesFound</source>
+            <translation>FOUND · %1</translation>
+        </message>
+        <message>
+            <source>label.notesPinned</source>
+            <translation>PINNED · %1</translation>
+        </message>
+        <message>
+            <source>label.notesFoundNone</source>
+            <translation>Nothing found.</translation>
+        </message>
+        <message>
+            <source>label.notesPinnedNone</source>
+            <translation>Pin a note to keep it here.</translation>
+        </message>
+    </context>
+    <context>
+        <name>NotesController</name>
+        <message>
+            <source>label.writeNote</source>
+            <translation>Write a note in %1</translation>
+        </message>
+        <message>
+            <source>label.oneNote</source>
+            <translation>1 note</translation>
+        </message>
+        <message>
+            <source>label.manyNotes</source>
+            <translation>%1 notes</translation>
+        </message>
+        <message>
+            <source>messageBox.deleteNote.title</source>
+            <translation>Delete the note?</translation>
+        </message>
+        <message>
+            <source>messageBox.deleteNote.body</source>
+            <translation>It is deleted from this device for good.</translation>
+        </message>
+        <message>
+            <source>dialog.newNotebook.title</source>
+            <translation>New notebook</translation>
+        </message>
+        <message>
+            <source>dialog.renameNotebook.title</source>
+            <translation>Rename notebook</translation>
+        </message>
+        <message>
+            <source>label.notebookName</source>
+            <translation>Name</translation>
+        </message>
+        <message>
+            <source>messageBox.deleteNotebook.title</source>
+            <translation>Delete the notebook?</translation>
+        </message>
+        <message>
+            <source>messageBox.deleteNotebook.body</source>
+            <translation>%1 and its %2 notes are deleted from this device for good.</translation>
+        </message>
+        <message>
+            <source>messageBox.notesRefused.title</source>
+            <translation>Not kept</translation>
+        </message>
+        <message>
+            <source>messageBox.noteTooLong.body</source>
+            <translation>A note can be at most 4,000 characters.</translation>
+        </message>
+        <message>
+            <source>messageBox.notebookFull.body</source>
+            <translation>This notebook is full: 10,000 notes, or 30 million characters, at most. Start another one.</translation>
+        </message>
+        <message>
+            <source>messageBox.tooManyNotebooks.body</source>
+            <translation>There are 50 notebooks, the most there may be.</translation>
+        </message>
+        <message>
+            <source>messageBox.notebookNameInvalid.body</source>
+            <translation>A notebook’s name is 1 to 32 characters.</translation>
+        </message>
+        <message>
+            <source>messageBox.notesLocked.body</source>
+            <translation>The notes on this device are locked. Sign in with an account that opened them before.</translation>
+        </message>
+        <message>
+            <source>action.newNotebook</source>
+            <translation>New notebook…</translation>
+        </message>
+        <message>
+            <source>action.importNotebook</source>
+            <translation>Import notebook…</translation>
+        </message>
+        <message>
+            <source>action.renameNotebook</source>
+            <translation>Rename notebook</translation>
+        </message>
+        <message>
+            <source>action.exportNotebook</source>
+            <translation>Export notebook…</translation>
+        </message>
+        <message>
+            <source>action.importIntoNotebook</source>
+            <translation>Import into this notebook…</translation>
+        </message>
+        <message>
+            <source>action.deleteNotebook</source>
+            <translation>Delete notebook</translation>
+        </message>
+        <message>
+            <source>messageBox.nothingToSave.body</source>
+            <translation>This message has no words to save.</translation>
+        </message>
+        <message>
+            <source>label.savedFrom</source>
+            <translation>Saved from %1</translation>
+        </message>
+        <message>
+            <source>label.savedFromOn</source>
+            <translation>Saved from %1 · %2</translation>
+        </message>
+        <message>
+            <source>dialog.exportNotebook.title</source>
+            <translation>Export the notebook into a folder</translation>
+        </message>
+        <message>
+            <source>dialog.importNotebook.title</source>
+            <translation>Import a notebook</translation>
+        </message>
+        <message>
+            <source>dialog.importNotebook.filter</source>
+            <translation>Markdown files (*.md *.markdown *.txt)</translation>
+        </message>
+        <message>
+            <source>messageBox.notebookExported.title</source>
+            <translation>Notebook exported</translation>
+        </message>
+        <message>
+            <source>messageBox.notebookExported.body</source>
+            <translation>Written to %1.</translation>
+        </message>
+        <message>
+            <source>messageBox.notebookNotExported.title</source>
+            <translation>Not exported</translation>
+        </message>
+        <message>
+            <source>messageBox.notebookNotExported.body</source>
+            <translation>The folder could not be written to.</translation>
+        </message>
+        <message>
+            <source>messageBox.notebookNotImported.title</source>
+            <translation>Not imported</translation>
+        </message>
+        <message>
+            <source>messageBox.importTooLarge.body</source>
+            <translation>The file is larger than %1 MB.</translation>
+        </message>
+        <message>
+            <source>messageBox.importEmpty.body</source>
+            <translation>The file has no notes in it.</translation>
+        </message>
+        <message>
+            <source>label.importedNotebook</source>
+            <translation>Imported</translation>
+        </message>
+        <message>
+            <source>messageBox.notebookImported.title</source>
+            <translation>Notebook imported</translation>
+        </message>
+        <message>
+            <source>messageBox.notebookImported.body</source>
+            <translation>Imported %1 notes, skipped %2.</translation>
+        </message>
+        <message>
+            <source>messageBox.noteFilesFull.body</source>
+            <translation>Its pictures and files would take notes past 1 GB on this device.</translation>
+        </message>
+        <message>
+            <source>messageBox.noteFilesMissing.body</source>
+            <translation>Its pictures and files could not be had, and it has no words to save.</translation>
+        </message>
+        <message>
+            <source>messageBox.savedWithout.title</source>
+            <translation>Saved in part</translation>
+        </message>
+        <message>
+            <source>messageBox.savedWithout.body</source>
+            <translation>Saved without %1 of its pictures and files: they could not be had.</translation>
+        </message>
+        <message>
+            <source>messageBox.exportedWithout.body</source>
+            <translation>Written to %1, without %2 of its pictures and files.</translation>
+        </message>
+        <message>
+            <source>messageBox.importFilesFailed.body</source>
+            <translation>%1 pictures and files could not be read.</translation>
+        </message>
+        <message>
+            <source>messageBox.notebookUnreadable.body</source>
+            <translation>This notebook could not be read on this device, so nothing was changed in it.</translation>
+        </message>
+        <message>
+            <source>messageBox.notesNotWritten.body</source>
+            <translation>Your notes could not be written to disk (it may be full, or the file is in use). Changes are kept while the app runs and written with the next one.</translation>
+        </message>
+    </context>
+    <context>
+        <name>MyCalendarController</name>
+        <message>
+            <source>label.myCalendar</source>
+            <translation>My calendar</translation>
+        </message>
+        <message>
+            <source>label.doesNotRepeat</source>
+            <translation>does not repeat</translation>
+        </message>
+        <message>
+            <source>label.today</source>
+            <translation>Today</translation>
+        </message>
+        <message>
+            <source>label.tomorrow</source>
+            <translation>Tomorrow</translation>
+        </message>
+        <message>
+            <source>messageBox.calendarRefused.title</source>
+            <translation>Not kept</translation>
+        </message>
+        <message>
+            <source>messageBox.calendarFull.body</source>
+            <translation>My calendar is full: it holds %1 events at most.</translation>
+        </message>
+        <message>
+            <source>messageBox.deleteEvent.title</source>
+            <translation>Delete the event?</translation>
+        </message>
+        <message>
+            <source>messageBox.deleteEvent.body</source>
+            <translation>%1 is deleted from this device for good.</translation>
+        </message>
+        <message>
+            <source>label.reminderAtStart</source>
+            <translation>Reminder at the start</translation>
+        </message>
+        <message>
+            <source>button.deleteEvent</source>
+            <translation>Delete event</translation>
+        </message>
+        <message>
+            <source>button.removeCopy</source>
+            <translation>Remove from My calendar</translation>
+        </message>
+        <message>
+            <source>label.savedOn</source>
+            <translation>saved %1</translation>
+        </message>
+        <message>
+            <source>label.goneOnServer</source>
+            <translation>Deleted on %1. Your copy stays here.</translation>
+        </message>
+        <message>
+            <source>label.changedStarts</source>
+            <translation>Changed on %1: now starts %2.</translation>
+        </message>
+        <message>
+            <source>label.changedTitle</source>
+            <translation>Changed on %1: now called %2.</translation>
+        </message>
+        <message>
+            <source>label.changedOther</source>
+            <translation>Changed on %1.</translation>
+        </message>
+        <message>
+            <source>action.importCalendar</source>
+            <translation>Import calendar file…</translation>
+        </message>
+        <message>
+            <source>action.exportCalendar</source>
+            <translation>Export calendar file…</translation>
+        </message>
+        <message>
+            <source>action.removeSaved</source>
+            <translation>Remove events saved from a server</translation>
+        </message>
+        <message>
+            <source>messageBox.removeSaved.title</source>
+            <translation>Remove saved events?</translation>
+        </message>
+        <message>
+            <source>messageBox.removeSaved.body</source>
+            <translation>%1 events saved from %2 are removed from My calendar. Nothing changes on the server.</translation>
+        </message>
+        <message>
+            <source>messageBox.imported.title</source>
+            <translation>Calendar file imported</translation>
+        </message>
+        <message>
+            <source>messageBox.imported.body</source>
+            <translation>Imported %1, skipped %2.</translation>
+        </message>
+        <message>
+            <source>messageBox.calendarNotSaved.body</source>
+            <translation>The event could not be saved: My calendar is locked, the event is gone, or it is not complete.</translation>
+        </message>
+        <message>
+            <source>messageBox.changeNotTaken.body</source>
+            <translation>The server’s change does not make a valid event, so your copy is kept as it is.</translation>
+        </message>
+        <message>
+            <source>messageBox.calendarNotWritten.body</source>
+            <translation>My calendar could not be written to disk (it may be full, or the file is in use). It is kept while the app runs and tried again.</translation>
+        </message>
+    </context>
+    <context>
+        <name>ServerSwitchController</name>
+        <message>
+            <source>messageBox.leaveVoice.title</source>
+            <translation>Leave voice to switch?</translation>
+        </message>
+        <message>
+            <source>messageBox.leaveVoice.body</source>
+            <translation>You are in %1 on %2. Switching to %3 ends it.</translation>
+        </message>
+        <message>
+            <source>button.leaveAndSwitch</source>
+            <translation>Leave and switch</translation>
+        </message>
+        <message>
+            <source>button.stay</source>
+            <translation>Stay</translation>
+        </message>
+        <message>
+            <source>label.switchingTo</source>
+            <translation>Switching to %1</translation>
+        </message>
+        <message>
+            <source>label.switchingBackTo</source>
+            <translation>Going back to %1</translation>
+        </message>
+        <message>
+            <source>label.switchingWithSaved</source>
+            <translation>Signing in with your saved sign-in…</translation>
+        </message>
+        <message>
+            <source>label.switchingSigningIn</source>
+            <translation>Signing in…</translation>
+        </message>
+        <message>
+            <source>label.switchingNeedsPassword</source>
+            <translation>Sign in again to go back.</translation>
+        </message>
+        <message>
+            <source>button.backTo</source>
+            <translation>Back to %1</translation>
+        </message>
+        <message>
+            <source>tooltip.asksPassword</source>
+            <translation>Asks for the password</translation>
+        </message>
+        <message>
+            <source>label.savedServers</source>
+            <translation>SAVED SERVERS</translation>
+        </message>
+    </context>
+    <context>
+        <name>ServerSignInDialog</name>
+        <message>
+            <source>label.signInTo</source>
+            <translation>Sign in to %1</translation>
+        </message>
+        <message>
+            <source>label.signInStillOn</source>
+            <translation>%1 · you are still on %2 until this works</translation>
+        </message>
+        <message>
+            <source>label.signInAfterFailed</source>
+            <translation>Could not switch to %1. Sign in to %2 to go on.</translation>
+        </message>
+        <message>
+            <source>label.signInUsername</source>
+            <translation>USERNAME</translation>
+        </message>
+        <message>
+            <source>label.signInPassword</source>
+            <translation>PASSWORD</translation>
+        </message>
+        <message>
+            <source>label.staySignedIn</source>
+            <translation>Stay signed in on this device</translation>
+        </message>
+        <message>
+            <source>button.cancel</source>
+            <translation>Cancel</translation>
+        </message>
+        <message>
+            <source>button.signInAndSwitch</source>
+            <translation>Sign in and switch</translation>
+        </message>
+        <message>
+            <source>button.signIn</source>
+            <translation>Sign in</translation>
+        </message>
+    </context>
+    <context>
+        <name>ServerColumn</name>
+        <message>
+            <source>tooltip.columnAsksPassword</source>
+            <translation>asks for the password</translation>
+        </message>
+        <message>
+            <source>tooltip.columnSignsIn</source>
+            <translation>signs in by itself</translation>
+        </message>
+        <message>
+            <source>tooltip.addServer</source>
+            <translation>Add a server</translation>
+        </message>
+        <message>
+            <source>tooltip.personal</source>
+            <translation>Personal</translation>
+        </message>
+    </context>
+    <context>
+        <name>ManageServersDialog</name>
+        <message>
+            <source>label.manageServersTitle</source>
+            <translation>Saved servers</translation>
+        </message>
+        <message>
+            <source>label.manageServersIntro</source>
+            <translation>Drag them into the order you want: Ctrl+1 is the first. The server you are on stays until you disconnect.</translation>
+        </message>
+        <message>
+            <source>label.signedInHere</source>
+            <translation>Signed in</translation>
+        </message>
+        <message>
+            <source>button.removeServer</source>
+            <translation>Remove</translation>
+        </message>
+        <message>
+            <source>button.clearTrust</source>
+            <translation>Clear trust</translation>
+        </message>
+        <message>
+            <source>button.done</source>
+            <translation>Done</translation>
+        </message>
+    </context>
+    <context>
+        <name>PersonalNotes</name>
+        <message>
+            <source>label.recoveredNotebook</source>
+            <translation>Recovered notebook %1</translation>
+        </message>
+    </context>
+    <context>
+        <name>RoomSharePanel</name>
+        <message>
+            <source>button.roomShareBack</source>
+            <translation>Back to rooms</translation>
         </message>
     </context>
 </TS>

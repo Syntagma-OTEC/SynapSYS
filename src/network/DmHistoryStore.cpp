@@ -1,4 +1,5 @@
 #include "DmHistoryStore.h"
+#include "PersonalNotes.h"
 
 #include "DmSessionStore.h"
 #include "LocalVault.h"
@@ -264,7 +265,8 @@ QVector<DmHistoryStore::MessageRecord> DmHistoryStore::readFile(const QString& p
             m["at"].toString().toLongLong(),
             m["pinAt"].toString().toLongLong(),
             m["pinBy"].toString(),
-            reactions
+            reactions,
+            m["src"].toObject()
         });
     }
 
@@ -289,6 +291,27 @@ void DmHistoryStore::appendMessage(const QString& ownAccountId, const QString& p
     open.records.push_back(record);
     trimOldest(open);
 
+    markDirty(path);
+}
+
+void DmHistoryStore::replaceAll(const QString& ownAccountId, const QString& peerUserId,
+                                const QByteArray& masterKey, const QVector<MessageRecord>& records)
+{
+    const QString path = pathFor(ownAccountId, peerUserId);
+    if (path.isEmpty()) return;
+
+    // In memory first, then the file through the same atomic write as any other change: never removed before.
+    load(ownAccountId, peerUserId, masterKey);
+    Open& open = opened()[path];
+    open.records = records;
+    open.ids.clear();
+    open.chars = 0;
+    for (MessageRecord& record : open.records) {
+        if (record.arrivedAtMs == 0) record.arrivedAtMs = QDateTime::currentMSecsSinceEpoch();
+        if (record.event.isEmpty() && !record.id.isEmpty()) open.ids.insert(record.id);
+        open.chars += record.plaintext.size();
+    }
+    trimOldest(open);
     markDirty(path);
 }
 
@@ -600,6 +623,7 @@ void DmHistoryStore::writeFile(const QString& path, const QByteArray& masterKey,
             }
             o["react"] = reactions;
         }
+        if (!m.source.isEmpty()) o["src"] = m.source;
         arr.push_back(o);
     }
 
@@ -612,6 +636,12 @@ void DmHistoryStore::writeFile(const QString& path, const QByteArray& masterKey,
 }
 
 QString DmHistoryStore::pathFor(const QString& ownAccountId, const QString& peerUserId) {
+    // Personal notebooks keep files of their own name: nothing that clears an account's messages reaches them.
+    // Their owner is no account (isAccountId refuses it, so no server can hand it out): the path is made here.
+    if (ownAccountId == QLatin1String(PersonalNotes::kNotesOwner)) {
+        if (!LocalVault::isPeerId(peerUserId)) return QString();
+        return LocalVault::dataDir() + QStringLiteral("/notes_") + ownAccountId + QLatin1Char('_') + peerUserId + QStringLiteral(".json");
+    }
     return LocalVault::accountFile(QStringLiteral("dm_history_"), ownAccountId, peerUserId);
 }
 

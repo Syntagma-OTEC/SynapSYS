@@ -75,6 +75,10 @@ QT_END_NAMESPACE
 
 namespace synapsys::controller {
 
+class NotesController;
+class MyCalendarController;
+class ServerSwitchController;
+
 /**
  * @class AppController
  * @brief Builds every controller and wires the signals that cross them.
@@ -109,6 +113,12 @@ public slots:
     /** @brief Tears down the session across every controller and returns to the auth UI. */
     void disconnectFromServer();
 
+    /** @brief The saved servers' menu on the server header, at @p at. */
+    void openServerMenu(const QPoint& at);
+
+    /** @brief The saved servers in order, to drag, clear the trust of, or remove. */
+    void openManageServers();
+
     /**
      * @brief Signs out because the user asked to.
      *
@@ -140,8 +150,32 @@ public slots:
     void openChannel(const QString& channelId);
 
 private:
+    /**
+     * @brief Ends the session across every controller.
+     * @param toSignIn true for the sign-in page; false for a switch to another saved server, which keeps the chat page and the drafts.
+     */
+    void leaveServer(bool toSignIn);
+
+    /** @return Where this device is in voice, a call or live, as the switch asks about it; empty when it is not. */
+    QString callPlace() const;
+
+    /** @brief The server column's badges: the saved servers in order, the current one marked. */
+    void refreshServerColumn();
+
     /** @brief True from asking the server to delete the account until it answers. */
     bool accountDeletionAsked_ = false;
+
+    /** @brief The server's animated picture: the hash it said at login or since, and the one last fetched, by server. */
+    QString serverAnimatedHash_;
+    QString serverGifFor_;
+    QString serverGifHash_;
+    QString serverGifBase64_;
+
+    /** @brief The server said the hash of its animated picture: shown from what is kept, or asked for. */
+    void onServerPictureAnnounced(const QString& hash);
+
+    /** @brief The server's animated picture arrived: kept and shown if it is the one asked for, whole and playable. */
+    void onServerPictureReceived(const QString& hash, const QByteArray& gif);
 
     /**
      * @brief True from an owner's forced password change until its recovery details are shown.
@@ -237,8 +271,15 @@ private:
     /** @brief Owns the DM conversation list and view state. */
     DmConversationController* dmConversationController_ = nullptr;
 
+    /** @brief The notebooks kept on this device: the Personal tab and a notebook in the message list. */
+    NotesController* notesController_ = nullptr;
+    MyCalendarController* myCalendarController_ = nullptr;
+
     /** @brief Drives login, registration and recovery. */
     AuthController*       authController_       = nullptr;
+
+    /** @brief Goes over to another saved server in place. */
+    ServerSwitchController* serverSwitch_ = nullptr;
     AppLockController*    appLock_              = nullptr;
 
     /** @brief Owns the saved-server list and trust decisions. */

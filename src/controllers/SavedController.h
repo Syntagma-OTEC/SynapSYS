@@ -12,6 +12,8 @@
 
 #pragma once
 
+#include "src/network/SavedMessages.h"
+
 #include <QModelIndex>
 #include <QObject>
 #include <QPoint>
@@ -57,6 +59,12 @@ namespace synapsys::controller {
          * @param at Where to offer a reminder, on screen.
          */
         void toggle(const QModelIndex& index, const QPoint& at);
+
+        /**
+         * @brief What the Saved page would keep of a message: where it is, who wrote it, when, an excerpt.
+         * @return false for a row that is not a message that can be saved.
+         */
+        bool describe(const QModelIndex& index, network::SavedMessages::Entry* out) const;
 
         /**
          * @brief Asks when to be reminded, as a menu at @p at, and for a time of one's own a dialog after it.

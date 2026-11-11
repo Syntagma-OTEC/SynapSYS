@@ -111,6 +111,21 @@ namespace synapsys::controller {
          */
         void setMaxFileBytes(qint64 bytes) { maxFileBytes_ = bytes > 0 ? bytes : kDefaultMaxFileBytes; }
 
+        /** @brief Most the pictures and files of personal notes take on the device, all together. */
+        static constexpr qint64 kMaxLocalBytes = 1024LL * 1024 * 1024;
+
+        /**
+         * @brief Keeps what is added here instead of uploading it: for a personal notebook.
+         *
+         * Each gets an id of its own, marked as a note's, and is written to
+         * noteFilesDir() by commitSent(). Change it only while the tray is empty.
+         */
+        void setLocal(bool local) { local_ = local; }
+        bool isLocal() const { return local_; }
+
+        /** @return What the notes' pictures and files take on disk now. */
+        static qint64 localBytes();
+
         /**
          * @brief Attaches an image that is not a file, such as a pasted one.
          * @param bytes The image.
@@ -265,6 +280,7 @@ namespace synapsys::controller {
         quint64 nextKey_ = 0;
         qint64 maxFileBytes_ = kDefaultMaxFileBytes;
         bool picturesAndVideosOnly_ = false;
+        bool local_ = false;   ///< See setLocal().
     };
 
 }

@@ -5,6 +5,7 @@
  */
 
 #include "ForwardController.h"
+#include "src/network/PersonalNotes.h"
 
 #include "src/controllers/ChannelController.h"
 #include "src/controllers/ThreadController.h"
@@ -36,6 +37,7 @@
 
 #include <QCoreApplication>
 #include <QFile>
+#include <QTimer>
 #include <QFutureWatcher>
 #include <QIODevice>
 #include <QJsonObject>
@@ -125,6 +127,9 @@ bool ForwardController::mayForward(const QModelIndex& index) const {
         return false;
     if (m.content().trimmed().isEmpty() || m.id().isEmpty()) return false;
 
+    // A personal note: to anywhere on the server this is signed in to.
+    if (model == uiController_->getMessageModel() && !session_->currentNotebookId().isEmpty()) return true;
+
     // Not out of a conversation that keeps nothing: that is what it was for.
     const bool dm = model == uiController_->getMessageModel() && !session_->currentDmPeerId().isEmpty();
     if (dm) return dmMessages_->isEphemeral(session_->currentDmPeerId()) == false;
@@ -143,7 +148,12 @@ bool ForwardController::sourceOf(const QModelIndex& index, Source* out) const {
     s.sentMs = m.timestamp().toMSecsSinceEpoch();
     s.name = index.data(UiMessageModel::ShownNameRole).toString();
 
-    if (model == uiController_->getMessageModel() && !session_->currentDmPeerId().isEmpty()) {
+    if (model == uiController_->getMessageModel() && !session_->currentNotebookId().isEmpty()) {
+        const network::PersonalNotes::Notebook* notebook = network::PersonalNotes::instance().notebook(session_->currentNotebookId());
+        if (!notebook) return false;
+        s.note = true;
+        s.where = notebook->name;
+    } else if (model == uiController_->getMessageModel() && !session_->currentDmPeerId().isEmpty()) {
         s.dm = true;
         s.placeId = session_->currentDmPeerId();
         s.where = text("label.aDirectMessage");
@@ -411,16 +421,22 @@ void ForwardController::finish(int jobId) {
         renamed.insert(u.sourceId, { u.newId, keyText(u.key) });
         ids << u.newId;
     }
-    const QString copy = fwd::copyOf(f.source.content, header, renamed);
+    QString copy = fwd::copyOf(f.source.content, header, renamed);
     if (copy.isEmpty()) return fail(job.forward, text("error.copyFailed"));
 
     // What the server checks it against: the message it came from, or, out of a
     // DM, the channel message a forward in it names; else that it came from a DM.
+    // A note's copy is an ordinary message: no header, nothing to check.
     QJsonObject from;
-    const auto written = fwd::header(copy);
-    if (!f.source.dm) from = QJsonObject{ {"messageId", f.source.messageId} };
-    else if (written && !written->dm) from = QJsonObject{ {"messageId", QString::number(written->messageId)} };
-    else from = QJsonObject{ {"dm", true} };
+    if (f.source.note) {
+        int length = 0;
+        if (fwd::header(copy, &length)) copy = copy.mid(length);
+    } else {
+        const auto written = fwd::header(copy);
+        if (!f.source.dm) from = QJsonObject{ {"messageId", f.source.messageId} };
+        else if (written && !written->dm) from = QJsonObject{ {"messageId", QString::number(written->messageId)} };
+        else from = QJsonObject{ {"dm", true} };
+    }
 
     const QString me = session_->user().username();
     const bool dm = job.target.dm;
@@ -488,6 +504,26 @@ void ForwardController::fail(int forward, const QString& why) {
 UiMessageDelegate::ForwardSource ForwardController::describe(const QVariantMap& source) const {
     UiMessageDelegate::ForwardSource out;
     const UiMessageModel* names = uiController_->getMessageModel();
+
+    // A personal note saved from a message: as it was named then; the way back only on that server, to what is seen there.
+    if (source.value(QStringLiteral("saved")).toBool()) {
+        out.place = source.value(QStringLiteral("place")).toString();
+        out.author = source.value(QStringLiteral("name")).toString();
+        const QString server = source.value(QStringLiteral("serverId")).toString();
+        if (server.isEmpty() || !socketManager_->isConnected() || socketManager_->connectedServerId() != server) return out;
+
+        const QString place = source.value(QStringLiteral("placeId")).toString();
+        if (source.value(QStringLiteral("dm")).toBool()) {
+            const DmConversationsModel* conversations = dmConversations_->model();
+            for (int r = 0; r < conversations->rowCount() && !out.opens; ++r)
+                out.opens = conversations->index(r, 0).data(DmConversationsModel::PeerUserIdRole).toString() == place;
+            return out;
+        }
+        const quint64 parent = session_->threadParent(place.toULongLong());
+        const quint64 channel = parent != 0 ? parent : place.toULongLong();
+        out.opens = session_->channelIds().contains(channel) && session_->canIn(channel, model::ViewChannel);
+        return out;
+    }
     if (source.value(QStringLiteral("dm")).toBool()) {
         out.place = text("label.aDirectMessage");
         return out;
@@ -517,7 +553,17 @@ UiMessageDelegate::ForwardSource ForwardController::describe(const QVariantMap& 
 }
 
 void ForwardController::goToSource(const QVariantMap& source) {
-    if (source.value(QStringLiteral("dm")).toBool() || !describe(source).opens) return;
+    // A saved note's: its conversation, then the message in it, once its history is in; or as a forward's.
+    if (source.value(QStringLiteral("saved")).toBool()) {
+        if (!describe(source).opens) return;
+        const QString message = source.value(QStringLiteral("messageId")).toString();
+        if (source.value(QStringLiteral("dm")).toBool()) {
+            dmConversations_->switchToDmConversation(source.value(QStringLiteral("placeId")).toString());
+            QTimer::singleShot(0, channelController_, [this, message] { channelController_->jumpToMessage(message); });
+            return;
+        }
+    }
+    if ((source.value(QStringLiteral("dm")).toBool() && !source.value(QStringLiteral("saved")).toBool()) || !describe(source).opens) return;
 
     const QString place = source.value(QStringLiteral("channelId")).toString();
     const QString message = source.value(QStringLiteral("messageId")).toString();

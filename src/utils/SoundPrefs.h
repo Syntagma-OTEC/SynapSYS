@@ -33,6 +33,23 @@ namespace synapsys::utils::SoundPrefs {
 
     inline void setEnabled(Kind kind, bool on) { QSettings().setValue(keyOf(kind), on); }
 
+    /** @brief The call and voice sounds, turned on or off a group at a time. */
+    enum class VoiceGroup { JoinLeave, MuteDeafen, Streams, Ring };
+
+    inline QString keyOf(VoiceGroup group) {
+        switch (group) {
+            case VoiceGroup::JoinLeave:  return QStringLiteral("sounds/voiceJoinLeave");
+            case VoiceGroup::MuteDeafen: return QStringLiteral("sounds/voiceMuteDeafen");
+            case VoiceGroup::Streams:    return QStringLiteral("sounds/voiceStreams");
+            default:                     return QStringLiteral("sounds/callRing");
+        }
+    }
+
+    /** @return Whether a group of call sounds plays: every one does until turned off. */
+    inline bool enabled(VoiceGroup group) { return QSettings().value(keyOf(group), true).toBool(); }
+
+    inline void setEnabled(VoiceGroup group, bool on) { QSettings().setValue(keyOf(group), on); }
+
     /** @return The volume, 0 to 100. */
     inline int volume() { return std::clamp(QSettings().value("sounds/volume", 60).toInt(), 0, 100); }
 

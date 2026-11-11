@@ -23,6 +23,7 @@
 class QLabel;
 class QPushButton;
 class QSpacerItem;
+class QMenu;
 class QToolButton;
 
 namespace synapsys::ui { class ModerationChip; }
@@ -44,6 +45,12 @@ public:
 
     /** @brief Shows a conversation with @p peerName. */
     void setConversation(const QString& peerName);
+
+    /** @brief Shows a personal notebook: its name, and @p note (how many notes) after a line. */
+    void setNotebook(const QString& name, const QString& note);
+
+    /** @brief Shows My calendar: its name beside the calendar glyph; its views and navigator are set as a calendar's. */
+    void setMyCalendar(const QString& name);
 
     /** @brief Shows nothing: no channel is open. */
     void clear();
@@ -138,6 +145,12 @@ signals:
     void navigateNext();
     void navigateToday();
 
+    /** @brief A notebook's "more" was clicked: its menu, opened at @p at on screen. */
+    void notebookMenuRequested(const QPoint& at);
+
+    /** @brief My calendar's "more" is opening: what it holds is added to @p menu, under the views folded into it. */
+    void myCalendarMenuOpening(QMenu* menu);
+
 protected:
     void paintEvent(QPaintEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
@@ -150,7 +163,7 @@ protected:
     bool event(QEvent* event) override;
 
 private:
-    enum class Shows { Nothing, Channel, Conversation };
+    enum class Shows { Nothing, Channel, Conversation, Notebook, MyCalendar };
 
     Shows shows_ = Shows::Nothing;
     synapsys::model::ChannelType type_ = synapsys::model::ChannelType::Text;
@@ -197,6 +210,9 @@ private:
 
     /** @brief Opens the "more" menu: the views, with the one shown ticked, and "Today". */
     void showMoreMenu();
+
+    /** @brief Shows or hides the "more" button, and says what it holds, for what the bar shows. */
+    void refreshMore();
 
     /** @return The width the bar needs: with everything on it, or compact. */
     int widthFor(bool compact) const;

@@ -9,10 +9,13 @@
 #include "src/theme/DisplayPrefs.h"
 #include "src/theme/ThemeColors.h"
 #include "src/ui/Menu.h"
+#include "src/ui/PlainText.h"
 #include "src/ui/components/delegates/ChannelItemDelegate.h"
+#include "src/ui/components/dialogs/GoLiveDialog.h"
 #include "src/ui/components/dialogs/VoiceRoomDialog.h"
 #include "src/ui/components/elements/Sidebar/SelfPanel.h"
 #include "src/ui/components/elements/Voice/VoiceConnectedPanel.h"
+#include "src/ui/components/elements/Voice/RoomSharePanel.h"
 #include "src/ui/components/elements/Voice/VoicePainting.h"
 #include "src/ui/components/elements/Voice/VoiceRoomsPanel.h"
 #include "src/ui/components/models/ChannelTreeRoles.h"
@@ -103,6 +106,12 @@ void VoiceViewController::connectSignals() {
     connect(voice_, &VoiceController::callsChanged, this, [this](quint64 channelId) {
         refreshRooms();
         refreshList(channelId);
+        if (channelId == voice_->channel()) refreshSelf();  // Who watches one's screen, who else shares.
+    });
+    connect(voice_, &VoiceController::watchingChanged, this, &VoiceViewController::refreshRooms);
+    connect(voice_, &VoiceController::liveChanged, this, [this] {
+        refreshRooms();
+        refreshSelf();
     });
     // Who talks changes often: only the rings are drawn again, so a drag in the rooms goes on.
     connect(voice_, &VoiceController::speakingChanged, this, [this] {
@@ -119,7 +128,11 @@ void VoiceViewController::connectSignals() {
         refreshRooms();
         refreshSelf();
     });
-    connect(session_, &session::ClientSession::currentChannelChanged, this, &VoiceViewController::refreshRooms);
+    // Once more after the page has laid out the channel: it shows the rooms, and the watched screen goes in their place.
+    connect(session_, &session::ClientSession::currentChannelChanged, this, [this] {
+        refreshRooms();
+        QMetaObject::invokeMethod(this, &VoiceViewController::refreshRooms, Qt::QueuedConnection);
+    });
     connect(members_, &UsersTreeModel::membersChanged, this, [this] {
         refreshRooms();
 
@@ -139,6 +152,8 @@ void VoiceViewController::connectSignals() {
     connect(rooms, &VoiceRoomsPanel::roomSettingsRequested, this, &VoiceViewController::editRoom);
     connect(rooms, &VoiceRoomsPanel::addRoomRequested, this, [this] { editRoom(0); });
     connect(rooms, &VoiceRoomsPanel::stageSelfRequested, voice_, &VoiceController::stageSelf);
+    connect(rooms, &VoiceRoomsPanel::watchRequested, this, [this] { voice_->watchScreen(voice_->roomSharer()); });
+    connect(page_->roomShare(), &RoomSharePanel::backClicked, this, [this] { voice_->watchScreen(0); });
     connect(rooms, &VoiceRoomsPanel::personDropped, this, [this](quint64 userId, quint64 roomId) {
         const quint64 me = quint64(session_->user().userId());
         voice_->moveTo(session_->currentChannelId(), roomId, userId == me ? 0 : userId);
@@ -147,6 +162,10 @@ void VoiceViewController::connectSignals() {
 
     VoiceConnectedPanel* connected = page_->voiceConnected();
     connect(connected, &VoiceConnectedPanel::leaveRequested, voice_, &VoiceController::leave);
+    connect(connected, &VoiceConnectedPanel::shareRequested, this, [this] {
+        if (voice_->showing(voice::VideoKind::Screen)) voice_->stopLive(voice::VideoKind::Screen);
+        else openRoomShare();
+    });
     connect(connected, &VoiceConnectedPanel::openRequested, this, [this] {
         if (voice_->channel() != 0) emit openChannelRequested(QString::number(voice_->channel()));
     });
@@ -295,6 +314,35 @@ void VoiceViewController::refreshRooms() {
         && (manages || (setup.tempRooms && !ownTemporary && session_->canIn(open, model::CreateRooms)));
 
     VoiceRoomsPanel* panel = page_->voiceRooms();
+    // A screen shared in one's room: Watch it; sharing one's own, how many watch (boards VSShare, VSLive).
+    const bool connected = inCall && voice_->phase() == VoiceController::Phase::In;
+    const quint64 sharer = connected ? voice_->roomSharer() : 0;
+    const auto mine = std::find_if(rooms.begin(), rooms.end(), [hereRoom](const VoiceRoomView& r) { return r.id == hereRoom; });
+    if (connected && mine != rooms.end()) {
+        if (sharer != 0 && voice_->watchingScreen() != sharer) {
+            QString who;
+            for (const VoiceFace& f : mine->people)
+                if (f.userId == sharer) who = f.name;
+            if (who.size() > 16) who = who.left(15) + QChar(0x2026);
+            mine->watch = text("button.roomShareWatch").arg(who);
+        } else if (voice_->showing(voice::VideoKind::Screen)) {
+            mine->watching = text("label.roomShareWatching").arg(watchersOfMe());
+        }
+    }
+
+    // While one watches, the picture takes the rooms' place (board VSWatch).
+    const bool watching = connected && voice_->watchingScreen() != 0;
+    page_->voiceRooms()->setVisible(!watching);
+    page_->roomShare()->setVisible(watching);
+    if (watching && mine != rooms.end()) {
+        int watchers = 0;
+        for (const CallMember& m : members)
+            if (m.watching == voice_->watchingScreen()) ++watchers;
+        const int people = int(mine->people.size());
+        const QString count = mine->limit > 0 ? QStringLiteral("%1/%2").arg(people).arg(mine->limit) : QString::number(people);
+        page_->roomShare()->setRoom(roomName(open, hereRoom), text("label.roomShareFacts").arg(count).arg(watchers), mine->people);
+    }
+
     panel->setRooms(rooms, hereRoom, inCall, joinable, setup.bitrate, canAdd, movable);
     panel->setBroadcast(broadcaster, channelName(open));
     panel->setStagePlace(place, inLine, hands);
@@ -308,9 +356,18 @@ void VoiceViewController::editRoom(quint64 roomId) {
     VoiceRoomDialog::Values values;
     VoiceRoomInfo room;
     bool temporary = false;
+    bool offerTemporary = false;
     if (roomId == 0) {
         values.limit = setup.defaultLimit;
-        temporary = !session_->canIn(channel, model::ManageChannels);
+        const bool manages = session_->canIn(channel, model::ManageChannels);
+        temporary = !manages;
+
+        // Managing the channel makes rooms permanent; a switch makes a temporary one, as the server allows it.
+        const quint64 me = quint64(session_->user().userId());
+        const bool ownTemporary = std::any_of(setup.rooms.cbegin(), setup.rooms.cend(),
+                                              [me](const VoiceRoomInfo& r) { return r.temporary && r.createdBy == me; });
+        offerTemporary = manages && setup.tempRooms && !ownTemporary
+            && session_->canIn(channel, model::CreateRooms) && session_->canIn(channel, model::Connect);
     } else {
         const VoiceRoomInfo* found = setup.room(roomId);
         if (!found || !mayEdit(channel, *found)) return;
@@ -327,7 +384,7 @@ void VoiceViewController::editRoom(quint64 roomId) {
     }
 
     // Over the window, as the other forms are; it shows its own heading (board VCVoiceRoom).
-    auto* dialog = new VoiceRoomDialog(session_, channelName(channel), values, roomId == 0, temporary, true);
+    auto* dialog = new VoiceRoomDialog(session_, channelName(channel), values, roomId == 0, temporary, true, offerTemporary);
     connect(dialog, &QDialog::finished, this, [this, dialog, channel, roomId, room, temporary](int result) mutable {
         if (result == VoiceRoomDialog::kDeleted) {
             voice_->deleteRoom(channel, roomId);
@@ -344,7 +401,7 @@ void VoiceViewController::editRoom(quint64 roomId) {
         room.speakerRoles = picked.speakerRoles;
         room.maxSpeakers = picked.maxSpeakers;
         room.hands = picked.hands;
-        voice_->saveRoom(channel, room, temporary);
+        voice_->saveRoom(channel, room, temporary || picked.temporary);
     });
 
     synapsys::ui::OverlayOptions options;
@@ -419,13 +476,80 @@ void VoiceViewController::refreshSelf() {
     if (!inCall) return;
 
     // A DM call's panel says whom it is with and for how long: DmCallController's.
+    const quint64 channel = voice_->channel();
+    const bool voiceRoom = voice_->dmPeer() == 0 && session_->channelType(channel) == model::ChannelType::Voice;
+    if (!voiceRoom) panel->setShare(false, false, false, QString());
     if (voice_->dmPeer() != 0) return;
     panel->setTitle(QString());
 
     const auto status = voice_->reconnecting() ? VoiceConnectedPanel::Status::Reconnecting
                       : voice_->phase() == VoiceController::Phase::In ? VoiceConnectedPanel::Status::Connected
                                                                       : VoiceConnectedPanel::Status::Connecting;
-    panel->setCall(status, channelName(voice_->channel()), voice_->roundTripMs());
+    panel->setCall(status, channelName(channel), voice_->roundTripMs());
+    if (!voiceRoom) return;
+
+    // Share screen beside Leave: one screen per room, from someone the room hears (boards VSShare, VSLive).
+    const bool sharing = voice_->showing(voice::VideoKind::Screen);
+    const quint64 me = quint64(session_->user().userId());
+    quint64 here = 0;
+    bool listening = false;
+    for (const CallMember& m : voice_->members(channel))
+        if (m.userId == me) {
+            here = m.roomId;
+            const VoiceChannelSetup setup = voice_->setup(channel);
+            const VoiceRoomInfo* room = setup.room(m.roomId);
+            listening = room && room->stage && !m.onStage;
+        }
+    const quint64 sharer = voice_->roomSharer();
+    QString tip;
+    if (sharer != 0) {
+        QString who;
+        for (const VoiceFace& f : facesOf(channel))
+            if (f.userId == sharer) who = f.name;
+        tip = text("tooltip.roomShareTaken").arg(who);
+    } else if (listening) {
+        tip = text("tooltip.roomShareStage");
+    }
+    const bool connected = voice_->phase() == VoiceController::Phase::In;
+    panel->setShare(session_->canIn(channel, model::ShareScreen), sharing, connected && (sharing || tip.isEmpty()), tip);
+    if (sharing) {
+        panel->setTitle(text("label.roomShareSharingTitle"));
+        panel->setCall(status, text("label.roomShareSharingWhere").arg(roomName(channel, here), QString::number(watchersOfMe())), -1);
+    }
+}
+
+int VoiceViewController::watchersOfMe() const {
+    const quint64 me = quint64(session_->user().userId());
+    int n = 0;
+    for (const CallMember& m : voice_->members(voice_->channel()))
+        if (m.watching == me) ++n;
+    return n;
+}
+
+void VoiceViewController::openRoomShare() {
+    const quint64 channel = voice_->channel();
+    if (!page_ || channel == 0 || voice_->phase() != VoiceController::Phase::In
+        || session_->channelType(channel) != model::ChannelType::Voice)
+        return;
+
+    const quint64 me = quint64(session_->user().userId());
+    quint64 here = 0;
+    for (const CallMember& m : voice_->members(channel))
+        if (m.userId == me) here = m.roomId;
+    const QString room = roomName(channel, here);
+
+    // The streaming picker, for a screen or a window only (board VSPicker); a pop-up with its own heading.
+    const VoiceChannelSetup setup = voice_->setup(channel);
+    auto* dialog = new GoLiveDialog(channelName(channel), setup.videoCap, 0, 1, GoLiveDialog::Tab::Screens, false, lastShareLevel_);
+    dialog->forRoom(text("label.roomShareWhere").arg(room, channelName(channel)), text("label.roomShareNobody").arg(room));
+    connect(dialog, &QDialog::finished, this, [this, dialog, channel](int result) {
+        if (result != QDialog::Accepted || voice_->channel() != channel) return;
+        lastShareLevel_ = dialog->level();
+        voice_->goLive(channel, dialog->screenSource(), std::nullopt, dialog->level(), QString());
+    });
+    synapsys::ui::OverlayOptions options;
+    options.heading = false;
+    synapsys::ui::Overlay::open(dialog, page_->window(), options);
 }
 
 void VoiceViewController::showPersonMenu(quint64 userId, const QPoint& globalPos) {
@@ -548,6 +672,11 @@ void VoiceViewController::showPersonMenu(quint64 userId, const QPoint& globalPos
         if (mayDeafen)
             menu.addAction(menuIcon(u"headphones-off"), face.serverDeafened ? text("action.voiceUndeafenForEveryone") : text("action.voiceDeafenForEveryone"),
                            this, [this, channel, userId, on = face.serverDeafened] { voice_->moderate(channel, userId, on ? QStringLiteral("undeafen") : QStringLiteral("deafen")); });
+        if (mayMute && them.screen && session_->channelType(channel) == model::ChannelType::Voice) {
+            QAction* stop = menu.addAction(Menu::fitted(menu, synapsys::ui::literalMnemonic(text("action.roomShareStopTheirs").arg(face.name))),
+                                           this, [this, channel, userId] { voice_->moderate(channel, userId, QStringLiteral("stopstream")); });
+            stop->setIcon(menuIcon(u"screen-stop"));
+        }
         if (mayMove && session_->channelType(channel) == model::ChannelType::Voice) {
             // Move to: a moderator's move ignores a full room, never the room's roles.
             Menu* moveTo = new Menu(&menu);

@@ -31,6 +31,9 @@ namespace synapsys::controller {
         /** @return @p channelId's name as the list shows it; empty when it is not there. */
         QString channelName(quint64 channelId) const;
 
+        /** @return The name a room goes by: the lobby's, or its own. */
+        QString roomName(quint64 channelId, quint64 roomId) const;
+
         VoiceViewController(VoiceController* voice, ChatPage* page, QTreeView* channelTree, QStandardItemModel* channels,
                             UsersTreeModel* members, session::ClientSession* session, QObject* parent = nullptr);
 
@@ -48,9 +51,6 @@ namespace synapsys::controller {
         /** @return Who is in @p channelId's call, as they are shown. */
         QVector<VoiceFace> facesOf(quint64 channelId) const;
 
-        /** @return The name a room goes by: the lobby's, or its own. */
-        QString roomName(quint64 channelId, quint64 roomId) const;
-
         void refreshRooms();
         /** @brief The list after calls changed: @p channelId's, or any of them when 0. */
         void refreshList(quint64 channelId = 0);
@@ -60,6 +60,12 @@ namespace synapsys::controller {
 
         /** @brief The room form: for room @p roomId, or a new one when 0. */
         void editRoom(quint64 roomId);
+
+        /** @brief The picker for a screen shared with one's voice room (board VSPicker). */
+        void openRoomShare();
+
+        /** @return Who in one's voice room watches one's shared screen. */
+        int watchersOfMe() const;
 
         /** @return Whether this device may change room @p room of @p channelId: Manage Channels, or its maker for a temporary one. */
         bool mayEdit(quint64 channelId, const struct VoiceRoomInfo& room) const;
@@ -71,6 +77,7 @@ namespace synapsys::controller {
         UsersTreeModel* members_;
         session::ClientSession* session_;
         QSet<quint64> tall_;  ///< The channels whose rows were last laid out taller, for someone in their call.
+        int lastShareLevel_ = 1;  ///< The quality picked last for a room's screen: 0 720p30, 1 1080p30, 2 1080p60.
     };
 
 }

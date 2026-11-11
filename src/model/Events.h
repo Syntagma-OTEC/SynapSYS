@@ -63,8 +63,8 @@ namespace synapsys::model::events {
     /** @brief How long before an event starts its place may be joined from it. */
     inline constexpr qint64 kJoinEarlyMs = 10ll * 60 * 1000;
 
-    /** @brief How often an event comes round. */
-    enum class Repeat { None, Daily, Weekly, Biweekly, Monthly };
+    /** @brief How often an event comes round. Yearly is My calendar's alone: no server keeps it. */
+    enum class Repeat { None, Daily, Weekly, Biweekly, Monthly, Yearly };
 
     inline QString repeatKey(Repeat r) {
         switch (r) {
@@ -72,6 +72,7 @@ namespace synapsys::model::events {
             case Repeat::Weekly:   return QStringLiteral("weekly");
             case Repeat::Biweekly: return QStringLiteral("biweekly");
             case Repeat::Monthly:  return QStringLiteral("monthly");
+            case Repeat::Yearly:   return QStringLiteral("yearly");
             case Repeat::None:     break;
         }
         return QStringLiteral("none");
@@ -83,6 +84,7 @@ namespace synapsys::model::events {
         if (key == QLatin1String("weekly"))   return Repeat::Weekly;
         if (key == QLatin1String("biweekly")) return Repeat::Biweekly;
         if (key == QLatin1String("monthly"))  return Repeat::Monthly;
+        if (key == QLatin1String("yearly"))   return Repeat::Yearly;
         return std::nullopt;
     }
 
@@ -192,8 +194,9 @@ namespace synapsys::model::events {
      * @brief When an event happens within a stretch of time.
      *
      * A repeating one is stepped in the time zone it was made in, a day,
-     * a week, two weeks or a month at a time from its first; a month without
-     * its first's day (a 31st) has none, as a calendar file's rule has it.
+     * a week, two weeks, a month or a year at a time from its first; a month
+     * without its first's day (a 31st) has none, nor a year without a 29
+     * February, as a calendar file's rule has it.
      * It starts from the step nearest the stretch, so an event years old
      * costs no more than a new one.
      *
@@ -227,6 +230,8 @@ namespace synapsys::model::events {
         if (e.repeat == Repeat::Monthly) {
             const qint64 months = qint64(nearDate.year() - firstDate.year()) * 12 + (nearDate.month() - firstDate.month());
             k = std::max<qint64>(0, months - 1);
+        } else if (e.repeat == Repeat::Yearly) {
+            k = std::max<qint64>(0, qint64(nearDate.year() - firstDate.year()) - 1);
         } else {
             k = std::max<qint64>(0, firstDate.daysTo(nearDate) / step - 1);
         }
@@ -236,6 +241,9 @@ namespace synapsys::model::events {
             if (e.repeat == Repeat::Monthly) {
                 date = firstDate.addMonths(int(std::min<qint64>(k, 12 * 1000)));
                 if (date.day() != firstDate.day()) continue;   // a month without that day
+            } else if (e.repeat == Repeat::Yearly) {
+                date = firstDate.addYears(int(std::min<qint64>(k, 1000)));
+                if (date.day() != firstDate.day()) continue;   // a year without 29 February
             } else {
                 date = firstDate.addDays(k * step);
             }

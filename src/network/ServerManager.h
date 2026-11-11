@@ -9,6 +9,7 @@
 #include "src/model/SavedServer.h"
 
 #include <QString>
+#include <QStringList>
 #include <QVector>
 
 namespace synapsys::network {
@@ -60,6 +61,16 @@ namespace synapsys::network {
         void remove(const QString& id);
 
         /**
+         * @brief Puts the entries in the order of @p ids, as dragged; Ctrl+1 is the first.
+         *
+         * An id not saved is passed over, and a saved one not named keeps its
+         * place after the named ones.
+         *
+         * @return Whether the order changed, and was saved.
+         */
+        bool setOrder(const QStringList& ids);
+
+        /**
          * @brief Looks an entry up by id.
          * @param id The entry's identifier.
          * @param out Receives the entry when it is found.
@@ -79,6 +90,14 @@ namespace synapsys::network {
          * @return Whether what is kept changed.
          */
         bool setIcon(const QString& id, const QString& iconBase64);
+
+        /**
+         * @brief Updates the name of a saved server, as it signed it in a handshake.
+         * @param id The entry's identifier.
+         * @param name The name, already cleaned for showing.
+         * @return Whether what is kept changed.
+         */
+        bool setName(const QString& id, const QString& name);
 
         /** @brief Longest icon kept, as base64 (a little over 512 KB of picture). */
         static constexpr qsizetype kMaxIconBase64 = 700 * 1024;

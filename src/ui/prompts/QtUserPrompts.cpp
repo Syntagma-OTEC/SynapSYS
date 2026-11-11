@@ -1,4 +1,5 @@
 #include "QtUserPrompts.h"
+#include "src/ui/PlainText.h"
 
 #include "src/ui/Icons.h"
 #include "src/ui/pages/Overlay.h"
@@ -76,6 +77,20 @@ bool QtUserPrompts::confirm(const QString& title, const QString& body) {
     box->setDefaultButton(QMessageBox::No);
     box->setEscapeButton(QMessageBox::No);
     return ask(box) == QMessageBox::Yes;
+}
+
+bool QtUserPrompts::confirmChoice(const QString& title, const QString& body, const QString& accept, const QString& reject) {
+    auto* box = new QMessageBox(QMessageBox::Question, title, body, QMessageBox::NoButton);
+    QPushButton* go = box->addButton(synapsys::ui::literalMnemonic(accept), QMessageBox::AcceptRole);
+    QPushButton* stay = box->addButton(synapsys::ui::literalMnemonic(reject), QMessageBox::RejectRole);
+    box->setDefaultButton(stay);
+    box->setEscapeButton(stay);
+
+    // Read as it is clicked: the box goes with its overlay before ask() returns.
+    bool chosen = false;
+    QObject::connect(box, &QMessageBox::buttonClicked, box, [&chosen, go](QAbstractButton* button) { chosen = button == go; });
+    ask(box);
+    return chosen;
 }
 
 bool QtUserPrompts::confirmNewServerIdentity(const QString& serverName,

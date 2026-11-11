@@ -57,6 +57,8 @@ ShortcutsSheet::ShortcutsSheet(QWidget* parent)
             { "row.channelAboveBelow", { alt, upDown } },
             { "row.nextUnread", { alt, shift, upDown } },
             { "row.search", { ctrl, QStringLiteral("F") } },
+            { "row.nthServer", { ctrl, QStringLiteral("1–9") } },
+            { "row.previousServer", { ctrl, key("key.tab") } },
             { "row.closePanel", { esc } } } },
         { "group.reading", {
             { "row.markChannelRead", { esc } },

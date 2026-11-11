@@ -10,11 +10,14 @@
 #include "src/utils/AudioSniff.h"
 #include "src/utils/AttachmentFiles.h"
 #include "src/utils/AttachmentImages.h"
+#include "src/utils/AppPaths.h"
 #include "src/utils/FileCrypto.h"
 #include "src/utils/ImagePrep.h"
 #include "src/utils/VideoProbe.h"
 
 #include <QBuffer>
+#include <QDir>
+#include <QTimer>
 #include <QCoreApplication>
 #include <QFile>
 #include <QFileInfo>
@@ -24,6 +27,8 @@
 #include <QPainterPath>
 #include <QSet>
 #include <QtConcurrent>
+
+#include <sodium.h>
 
 namespace ImagePrep = synapsys::utils::ImagePrep;
 
@@ -469,11 +474,44 @@ void ComposerAttachments::probeVideo(const QString& key, const QString& path) {
     });
 }
 
+qint64 ComposerAttachments::localBytes() {
+    qint64 total = 0;
+    for (const QFileInfo& f : QDir(utils::noteFilesDir()).entryInfoList(QDir::Files)) total += f.size();
+    return total;
+}
+
 void ComposerAttachments::upload(Item& item) {
     item.state = State::Uploading;
     item.progress = 0;
     item.error.clear();
     item.disconnected = false;
+
+    // A notebook's: kept here under an id of its own, within what notes may take on the device.
+    if (local_) {
+        qint64 pending = 0;
+        for (const Item& other : std::as_const(items_))
+            if (other.state == State::Ready) pending += onDisk(other.kind) ? QFileInfo(other.sealedPath).size() : other.blob.size();
+        const qint64 bytes = onDisk(item.kind) ? QFileInfo(item.sealedPath).size() : item.blob.size();
+        if (localBytes() + pending + bytes > kMaxLocalBytes) {
+            item.state = State::Failed;
+            item.error = say("error.notesFull");
+            refreshTray();
+            emit uploadFailed(item.error);
+            return;
+        }
+
+        QByteArray raw(16, 0);
+        randombytes_buf(raw.data(), static_cast<size_t>(raw.size()));
+        const QString id = QString::fromLatin1(raw.toHex());
+        utils::AttachmentImages::instance().markNoteIds({ id });
+        utils::AttachmentFiles::instance().markNoteIds({ id });
+        if (onDisk(item.kind)) item.fileInfo.id = id;
+        else item.attachment.id = id;
+        item.state = State::Ready;
+        refreshTray();
+        QTimer::singleShot(0, this, [this] { if (allReady()) emit allUploaded(); });
+        return;
+    }
 
     if (onDisk(item.kind)) {
         item.uploadRef = transfer_->uploadFile(item.sealedPath, item.dmPeerId);
@@ -490,7 +528,7 @@ void ComposerAttachments::upload(Item& item) {
 
 void ComposerAttachments::discardItem(const Item& item) {
     if (!item.uploadRef.isEmpty()) transfer_->cancelUpload(item.uploadRef);
-    else if (item.state == State::Ready)
+    else if (item.state == State::Ready && !local_)
         transfer_->release(onDisk(item.kind) ? item.fileInfo.id : item.attachment.id);
     if (!item.sealedPath.isEmpty()) QFile::remove(item.sealedPath);
 }

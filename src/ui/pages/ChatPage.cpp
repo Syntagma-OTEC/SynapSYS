@@ -11,6 +11,8 @@
 #include "src/ui/components/elements/Search/SearchPanel.h"
 #include "src/ui/components/elements/Inbox/InboxPanel.h"
 #include "src/ui/components/elements/Pins/PinsPanel.h"
+#include "src/ui/components/elements/ServerSwitch/ServerColumn.h"
+#include "src/ui/components/elements/ServerSwitch/SwitchingPanel.h"
 #include "src/ui/components/elements/Sidebar/PanelButton.h"
 #include "src/ui/components/elements/Sidebar/SelfPanel.h"
 #include "src/ui/components/elements/Voice/VoiceConnectedPanel.h"
@@ -18,8 +20,10 @@
 #include "src/ui/components/elements/Voice/StreamPanel.h"
 #include "src/ui/components/elements/Voice/StreamSide.h"
 #include "src/ui/components/elements/Voice/VoiceRoomsPanel.h"
+#include "src/ui/components/elements/Voice/RoomSharePanel.h"
 #include "src/ui/components/elements/Sidebar/ServerHeader.h"
 #include "src/ui/components/elements/Sidebar/SidebarSwitch.h"
+#include "src/ui/components/elements/Sidebar/PersonalList.h"
 #include "src/ui/components/elements/Threads/ThreadListPanel.h"
 #include "src/ui/components/elements/Threads/ThreadPanel.h"
 #include "src/ui/components/elements/Docs/DocsView.h"
@@ -76,6 +80,10 @@ void ChatPage::buildMiddle() {
     voiceRooms_ = new VoiceRoomsPanel(messagesPage_);
     voiceRooms_->hide();
     messages->addWidget(voiceRooms_);
+    // In its place, the screen shared in one's room while one watches it, taking most of the height.
+    roomShare_ = new RoomSharePanel(messagesPage_);
+    roomShare_->hide();
+    messages->addWidget(roomShare_, 3);
     // A streaming channel's streams likewise, taking most of the height.
     streamPanel_ = new StreamPanel(messagesPage_);
     streamPanel_->hide();
@@ -103,6 +111,7 @@ void ChatPage::buildMiddle() {
     listView_ = new ListView(this);
     mediaView_ = new MediaView(sounds_, this);
     calendarView_ = new CalendarView(this);
+    myCalendarView_ = new CalendarView(this);
     schedulingView_ = new SchedulingView(this);
 
     // As small as the kind open asks for: a docs editor nobody has open keeps no window wide.
@@ -117,7 +126,10 @@ void ChatPage::buildMiddle() {
     middlePages_->addWidget(listView_);
     middlePages_->addWidget(mediaView_);
     middlePages_->addWidget(calendarView_);
+    middlePages_->addWidget(myCalendarView_);
     middlePages_->addWidget(schedulingView_);
+    switchingPanel_ = new SwitchingPanel(this);
+    middlePages_->addWidget(switchingPanel_);
 
     // A notice worth acting on sits under the bar, over whatever the channel shows.
     noticeBar_ = new NoticeBar(this);
@@ -140,6 +152,7 @@ void ChatPage::showMessagesPage() {
     composerWanted_ = true;
     refreshComposer();
     voiceRooms_->hide();
+    roomShare_->hide();
     streamPanel_->hide();
     middlePages_->setCurrentWidget(messagesPage_);
 }
@@ -186,6 +199,43 @@ void ChatPage::refreshComposer() {
     composerNotice_->setVisible(composerWanted_ && noticeWanted_);
 }
 
+void ChatPage::showMyCalendar() {
+    if (columns_ && columns_->isOpen(synapsys::ui::ChatColumns::Side::Left)) columns_->close();
+    setChatBeside(false);
+    middlePages_->setCurrentWidget(myCalendarView_);
+}
+
+void ChatPage::showSwitching(const QString& title, const QString& line, const QString& back) {
+    if (columns_ && columns_->isOpen(synapsys::ui::ChatColumns::Side::Left)) columns_->close();
+    setChatBeside(false);
+    switchingPanel_->setStep(title, line, back);
+    middlePages_->setCurrentWidget(switchingPanel_);
+    channelBar_->clear();
+
+    // Nothing to write in until a channel of the other server is open.
+    composerWanted_ = false;
+    refreshComposer();
+    ui_->channelTree->hide();
+    favouritesTree_->hide();
+    switchingRows_->show();
+}
+
+void ChatPage::setServerColumnShown(bool shown) {
+    columns_->setLeadShown(shown);
+    sidebarSwitch_->setPersonalShown(!shown);
+    serverHeader_->setSwitcherShown(!shown);
+    serverColumn_->setPersonalChosen(sidebarSwitch_->page() == SidebarSwitch::Page::Personal);
+}
+
+void ChatPage::endSwitching() {
+    if (!switchingRows_->isVisible() && middlePages_->currentWidget() != switchingPanel_) return;
+    switchingRows_->hide();
+    ui_->channelTree->show();
+    if (middlePages_->currentWidget() == switchingPanel_) middlePages_->setCurrentWidget(messagesPage_);
+    composerWanted_ = true;
+    refreshComposer();
+}
+
 void ChatPage::showChannelView(synapsys::model::ChannelType type) {
     using synapsys::model::ChannelType;
 
@@ -212,6 +262,7 @@ void ChatPage::showChannelView(synapsys::model::ChannelType type) {
     if (synapsys::model::holdsMessages(type)) {
         showMessagesPage();
         voiceRooms_->setVisible(type == ChannelType::Voice);
+        roomShare_->hide();  // Shown again by VoiceViewController while one watches this call's room screen.
         streamPanel_->setVisible(type == ChannelType::Streaming);
         setChatBeside(type == ChannelType::Streaming);
         if (type == ChannelType::Announcements) {
@@ -482,11 +533,16 @@ void ChatPage::buildSidebar() {
     channels->setSpacing(0);
     channels->addWidget(favouritesTree_);
     channels->addWidget(ui_->channelTree, 1);
+    switchingRows_ = new SwitchingRows(channelsPage_);
+    switchingRows_->hide();
+    channels->addWidget(switchingRows_, 1);
 
     sidebarPages_ = new QStackedWidget(this);
     sidebarPages_->setObjectName("sidebarPages");
     sidebarPages_->addWidget(channelsPage_);
     sidebarPages_->addWidget(ui_->dmConversationsView);
+    personalList_ = new PersonalList(this);
+    sidebarPages_->addWidget(personalList_);
 
     selfPanel_ = new SelfPanel(this);
     voiceConnected_ = new VoiceConnectedPanel(this);
@@ -496,7 +552,7 @@ void ChatPage::buildSidebar() {
 
     // As wide as the column, which has the width; none of them asks for one of its own.
     for (QWidget* w : std::initializer_list<QWidget*>{ serverHeader_, sidebarSwitch_, sidebarPages_, sideDock_, voiceConnected_, selfPanel_, channelsPage_,
-                                                       favouritesTree_, ui_->channelTree, ui_->dmConversationsView }) {
+                                                       favouritesTree_, ui_->channelTree, ui_->dmConversationsView, personalList_ }) {
         w->setMaximumWidth(QWIDGETSIZE_MAX);
         w->setSizePolicy(QSizePolicy::Ignored, w->sizePolicy().verticalPolicy());
     }
@@ -512,8 +568,8 @@ void ChatPage::buildSidebar() {
     column->addWidget(selfPanel_);
 
     connect(sidebarSwitch_, &SidebarSwitch::pageChanged, this, [this](SidebarSwitch::Page page) {
-        sidebarPages_->setCurrentWidget(page == SidebarSwitch::Page::Messages
-            ? static_cast<QWidget*>(ui_->dmConversationsView) : channelsPage_);
+        sidebarPages_->setCurrentWidget(page == SidebarSwitch::Page::Messages ? static_cast<QWidget*>(ui_->dmConversationsView)
+                                        : page == SidebarSwitch::Page::Personal ? static_cast<QWidget*>(personalList_) : channelsPage_);
     });
 
     connect(ui_->dmConversationsView, &DmConversationsView::unreadTotalChanged, sidebarSwitch_, &SidebarSwitch::setUnreadCount);
@@ -533,6 +589,18 @@ void ChatPage::buildColumns() {
     ui_->chatRightLayout = nullptr;
 
     columns_ = new synapsys::ui::ChatColumns(this, ui_->chatLayout, leftColumn_, rightColumn_);
+
+    // The saved servers' column, before everything, kept at every width; shown when the switcher is set to it.
+    serverColumn_ = new ServerColumn(this);
+    columns_->setLead(serverColumn_);
+    connect(serverColumn_, &ServerColumn::personalRequested, this, [this] {
+        sidebarSwitch_->setPage(sidebarSwitch_->page() == SidebarSwitch::Page::Personal ? SidebarSwitch::Page::Channels
+                                                                                         : SidebarSwitch::Page::Personal);
+    });
+    connect(sidebarSwitch_, &SidebarSwitch::pageChanged, serverColumn_, [this](SidebarSwitch::Page page) {
+        serverColumn_->setPersonalChosen(page == SidebarSwitch::Page::Personal);
+    });
+    setServerColumnShown(false);
     connect(columns_, &synapsys::ui::ChatColumns::foldsChanged, this, &ChatPage::showFoldButtons);
 
     // The bar's buttons open the folded columns, and close them again.

@@ -32,6 +32,10 @@ ServerHeader::ServerHeader(QWidget* parent) : QWidget(parent) {
 
     // The icon decodes off the paint thread; it shows once it lands.
     connect(&AvatarCache::instance(), &AvatarCache::avatarReady, this, [this](const QString&) { update(); });
+    // An animated picture moves while the header shows it.
+    connect(&AvatarCache::instance(), &AvatarCache::framesAdvanced, this, [this] {
+        if (animated_ && isVisible()) update();
+    });
 
     settings_ = new PanelButton(QStringLiteral(":/icons/assets/icons/gear.svg"), QStringLiteral("text-bright"), this);
     settings_->setObjectName("serverHeaderSettings");
@@ -42,12 +46,22 @@ ServerHeader::ServerHeader(QWidget* parent) : QWidget(parent) {
     disconnect_->setObjectName("serverHeaderDisconnect");
     connect(disconnect_, &QToolButton::clicked, this, &ServerHeader::disconnectRequested);
 
+    // In Disconnect's place while the switcher is on the header: the saved servers, Disconnect the last of them.
+    servers_ = new PanelButton(QStringLiteral(":/icons/assets/icons/chevrons-up-down.svg"), QStringLiteral("text-bright"), this);
+    servers_->setObjectName("serverHeaderServers");
+    connect(servers_, &QToolButton::clicked, this, [this] {
+        emit serversRequested(mapToGlobal(QPoint(0, height() + 4)));
+    });
+    setSwitcherShown(true);
+
     retranslate();
 }
 
 void ServerHeader::setServer(const QString& name, const QString& iconBase64) {
     name_ = name;
     icon_ = iconBase64;
+    // "R0lGOD" is how "GIF8", every GIF's start, reads in base64.
+    animated_ = icon_.startsWith(QLatin1String("R0lGOD"));
     setToolTip(synapsys::ui::plainToolTip(message_.isEmpty() ? name_ : name_ + QLatin1Char('\n') + message_));
     update();
 }
@@ -74,9 +88,26 @@ void ServerHeader::setSettingsVisible(bool visible) {
     update();
 }
 
+void ServerHeader::setSwitcherShown(bool shown) {
+    servers_->setVisible(shown && !preview_);
+    disconnect_->setVisible(!shown && !preview_);
+    placeButtons();
+    update();
+}
+
+void ServerHeader::setPreview() {
+    preview_ = true;
+    settings_->hide();
+    disconnect_->hide();
+    servers_->hide();
+    update();
+}
+
 void ServerHeader::placeButtons() {
+    // The two share the far end: one of them shows.
     const int y = (height() - disconnect_->height()) / 2;
     disconnect_->move(width() - kPad + 4 - disconnect_->width(), y);
+    servers_->move(disconnect_->pos());
     settings_->move(disconnect_->x() - settings_->width(), y);
 }
 
@@ -94,13 +125,14 @@ void ServerHeader::paintEvent(QPaintEvent* event) {
     const QRect iconRect(kPad, (height() - icon) / 2, icon, icon);
 
     // The same round picture, or initial on a colour, as a member gets.
-    p.drawPixmap(iconRect, MemberItemDelegate::avatarFor(name_, icon_, icon, QColor(), QColor()));
+    p.drawPixmap(iconRect, MemberItemDelegate::avatarFor(name_, icon_, icon, QColor(), QColor(), MemberItemDelegate::serverKey(icon_)));
 
     QFont nameFont = font();
     nameFont.setWeight(QFont::DemiBold);
     const QFontMetrics fm(nameFont);
     const int textX = iconRect.right() + 10;
-    const int right = (settings_->isVisibleTo(this) ? settings_->x() : disconnect_->x()) - 6;
+    const int right = (settings_->isVisibleTo(this) ? settings_->x()
+                       : disconnect_->isVisibleTo(this) || servers_->isVisibleTo(this) ? disconnect_->x() : width() - kPad + 6) - 6;
     const int textW = std::max(0, right - textX);
     p.setFont(nameFont);
     p.setPen(palette().text().color());
@@ -143,4 +175,6 @@ void ServerHeader::retranslate() {
     settings_->setAccessibleName(tr("tooltip.serverSettings"));
     disconnect_->setToolTip(tr("tooltip.disconnect"));
     disconnect_->setAccessibleName(tr("tooltip.disconnect"));
+    servers_->setToolTip(tr("tooltip.switchServer"));
+    servers_->setAccessibleName(tr("tooltip.switchServer"));
 }

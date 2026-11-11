@@ -38,12 +38,17 @@ class SelfPanel;
 class SoundQueue;
 class VoiceConnectedPanel;
 class VoiceRoomsPanel;
+class RoomSharePanel;
 class StreamPanel;
 class DmCallPanel;
 class StreamSide;
 class ServerHeader;
 class ChannelTreeView;
 class SidebarSwitch;
+class SwitchingPanel;
+class ServerColumn;
+class SwitchingRows;
+class PersonalList;
 class ThreadPanel;
 class DocsView;
 class ListView;
@@ -93,11 +98,15 @@ public:
     /** @return The tabs choosing channels or conversations. */
     SidebarSwitch* sidebarSwitch() const { return sidebarSwitch_; }
 
+    /** @return The Personal tab's list of notebooks. */
+    PersonalList* personalList() const { return personalList_; }
+
     /** @return The logged-in account, at the foot of the left column. */
     SelfPanel* selfPanel() const { return selfPanel_; }
 
     /** @brief A voice channel's rooms, above its chat; shown only for a voice channel. */
     VoiceRoomsPanel* voiceRooms() const { return voiceRooms_; }
+    RoomSharePanel* roomShare() const { return roomShare_; }
     /** @brief A streaming channel's streams, over its chat. */
     StreamPanel* streamPanel() const { return streamPanel_; }
 
@@ -173,6 +182,35 @@ public:
 
     /** @return A calendar's month, week or agenda, in the middle while it is open. */
     CalendarView* calendarView() const { return calendarView_; }
+
+    /** @return My calendar's view: one of its own, so a calendar channel's is never shared with it. */
+    CalendarView* myCalendarView() const { return myCalendarView_; }
+
+    /** @brief Shows My calendar in the middle, as a calendar channel is shown. */
+    void showMyCalendar();
+
+    /**
+     * @brief While the app goes over to another saved server: the switch's words in the middle, stand-ins for the channels.
+     * @param back "Back to Syntagma"; empty for no way back.
+     */
+    void showSwitching(const QString& title, const QString& line, const QString& back);
+
+    /** @brief The other server is in: the channel list and the middle are its own again. */
+    void endSwitching();
+
+    /** @return The switch's words in the middle, for its way back. */
+    SwitchingPanel* switchingPanel() const { return switchingPanel_; }
+
+    /** @return The saved servers' column at the window's left edge, shown when the switcher is set to it. */
+    ServerColumn* serverColumn() const { return serverColumn_; }
+
+    /**
+     * @brief The switcher as a column of its own, or as the server header's menu.
+     *
+     * With the column, Personal is at its foot instead of among the sidebar's tabs,
+     * and the header keeps Disconnect where the menu's button would be.
+     */
+    void setServerColumnShown(bool shown);
 
     /** @return A scheduling channel's poll, in the middle while it is open. */
     SchedulingView* schedulingView() const { return schedulingView_; }
@@ -337,12 +375,14 @@ private:
     ServerHeader*   serverHeader_  = nullptr;
     SidebarSwitch*  sidebarSwitch_ = nullptr;
     QStackedWidget* sidebarPages_  = nullptr;
+    PersonalList*   personalList_  = nullptr;   ///< The Personal tab's page of sidebarPages_.
 
     /** @brief The favourites above the channel list, one page of sidebarPages_ with it. */
     QFrame* channelsPage_ = nullptr;
     ChannelTreeView* favouritesTree_ = nullptr;
     SelfPanel*      selfPanel_     = nullptr;
     VoiceRoomsPanel*     voiceRooms_     = nullptr;
+    RoomSharePanel*      roomShare_      = nullptr;
     StreamPanel*    streamPanel_   = nullptr;
     DmCallPanel*    dmCallPanel_   = nullptr;
     StreamSide*     streamSide_    = nullptr;
@@ -369,11 +409,15 @@ private:
     ListView*       listView_      = nullptr;
     MediaView*      mediaView_     = nullptr;
     CalendarView*   calendarView_  = nullptr;
+    CalendarView*   myCalendarView_ = nullptr;   ///< My calendar's; see myCalendarView().
     SchedulingView* schedulingView_ = nullptr;
     ChannelBar*     channelBar_    = nullptr;
     NoticeBar*      noticeBar_     = nullptr;
     QStackedWidget* middlePages_   = nullptr;
     QWidget*        messagesPage_  = nullptr;
+    SwitchingPanel* switchingPanel_ = nullptr;
+    SwitchingRows*  switchingRows_  = nullptr;
+    ServerColumn*   serverColumn_   = nullptr;
     synapsys::ui::ComposerNotice* composerNotice_ = nullptr;
     bool            composerWanted_ = true;   ///< False in an announcements channel, which has no composer.
     bool            noticeWanted_ = false;    ///< A time-out or lock closes the composer; see setComposerNotice().

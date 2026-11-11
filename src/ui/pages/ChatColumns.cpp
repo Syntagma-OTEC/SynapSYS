@@ -292,6 +292,23 @@ void ChatColumns::relayout() {
     if (openColumn_) placeOpen();
 }
 
+void ChatColumns::setLead(QWidget* lead) {
+    lead_ = lead;
+    leadGap_ = new QWidget(page_);
+    leadGap_->setFixedWidth(leftEdge_->width());
+    leadGap_->setAttribute(Qt::WA_TransparentForMouseEvents, true);
+    row_->insertWidget(0, leadGap_);
+    row_->insertWidget(0, lead_);
+    relayout();
+}
+
+void ChatColumns::setLeadShown(bool shown) {
+    if (!lead_) return;
+    lead_->setVisible(shown);
+    leadGap_->setVisible(shown);
+    relayout();
+}
+
 void ChatColumns::setTheatre(bool on) {
     if (on == theatre_) return;
     theatre_ = on;
@@ -315,13 +332,14 @@ void ChatColumns::dock(Side side, bool docked) {
     }
 
     c->setFloating(false);
-    if (side == Side::Left) row_->insertWidget(0, c);
+    if (side == Side::Left) row_->insertWidget(lead_ ? row_->indexOf(leadGap_) + 1 : 0, c);
     else row_->addWidget(c);
     c->show();
 }
 
 void ChatColumns::placeOpen() {
-    const QRect area = page_->rect().marginsRemoved(row_->contentsMargins());
+    QRect area = page_->rect().marginsRemoved(row_->contentsMargins());
+    if (lead_ && lead_->isVisibleTo(page_)) area.setLeft(area.left() + lead_->width() + leadGap_->width());
 
     // As wide as it is beside the middle, never wider than the page leaves room for.
     const int width = std::min(openColumn_->sizeHint().width(), std::max(0, area.width() - 40));
@@ -384,7 +402,8 @@ int ChatColumns::widest(Side side) const {
 
 int ChatColumns::rowWidth() const {
     const QMargins margins = row_->contentsMargins();
-    return page_->width() - margins.left() - margins.right();
+    const int lead = lead_ && lead_->isVisibleTo(page_) ? lead_->sizeHint().width() + leadGap_->width() : 0;
+    return page_->width() - margins.left() - margins.right() - lead;
 }
 
 }

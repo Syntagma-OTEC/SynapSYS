@@ -165,6 +165,9 @@ public:
      */
     void setAttachmentsEnabled(bool enabled);
 
+    /** @brief Offers or withholds the GIF picker, as in a personal notebook, where nothing is sent anywhere. */
+    void setGifEnabled(bool enabled);
+
     /** @return The attach button, what a menu of its own hangs from. */
     QWidget* attachButton() const;
 

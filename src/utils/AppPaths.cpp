@@ -18,6 +18,10 @@ QString appDataDir() {
     return dir;
 }
 
+QString noteFilesDir() {
+    return appDataDir() + QStringLiteral("/attachments/notes");
+}
+
 bool makePrivateDir(const QString& path) {
     if (path.isEmpty() || !QDir().mkpath(path)) return false;
     QFile::setPermissions(path, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);

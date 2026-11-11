@@ -164,6 +164,7 @@ qint64 AttachmentFiles::maxBlobBytes(qint64 fileBytes) {
 }
 
 QString AttachmentFiles::pathFor(const QString& id, bool dm) const {
+    if (noteIds_.contains(id)) return noteFilesDir() + QLatin1Char('/') + id;
     if (!dm) return root() + QStringLiteral("files/") + id;
     if (ephemeralIds_.contains(id)) return ephemeralDir() + QLatin1Char('/') + id;
     return dmAccount_.isEmpty() ? QString() : root() + QStringLiteral("dm/") + dmAccount_ + QLatin1Char('/') + id;
@@ -247,6 +248,14 @@ void AttachmentFiles::fetch(const File& f, bool dm) {
     // One download per id, whichever tokens wait for it; a few keys at most.
     // An id being fetched as a picture (one message naming it both ways) is
     // not this card's to wait for: that answer goes to the picture.
+    // A note's is here or nowhere: no server has it.
+    if (noteIds_.contains(f.id)) {
+        st.state = State::Failed;
+        failed_.insert(slot, true);
+        emit changed(f.id);
+        return;
+    }
+
     const bool underway = waiting_.contains(f.id);
     const bool clash = !underway && transfer_ && transfer_->isFetching(f.id);
     if (!transfer_ || path.isEmpty() || clash || waiting_.count(f.id) >= kMaxWaitingPerId) {
@@ -529,6 +538,7 @@ void AttachmentFiles::clear() {
     status_.clear();
     failed_.clear();
     dmIds_.clear();
+    noteIds_.clear();
     ephemeralIds_.clear();
     pendingSaves_.clear();
     dmAccount_.clear();

@@ -39,6 +39,9 @@ namespace synapsys::theme {
         /** @brief How messages are laid out. */
         enum class Density { Cozy, Compact };
 
+        /** @brief Where the saved servers are switched between: a menu on the server header, or a column of their own. */
+        enum class ServerSwitcher { Header, Column };
+
         /** @return The one instance. */
         static DisplayPrefs& instance();
 
@@ -83,6 +86,9 @@ namespace synapsys::theme {
 
         /** @return Whether animated pictures hold still and fades are off. */
         bool reduceMotion() const { return reduceMotion_; }
+
+        ServerSwitcher serverSwitcher() const { return serverSwitcher_; }
+        void setServerSwitcher(ServerSwitcher where);
         void setReduceMotion(bool on);
 
         /** @brief Asks for the app to close and start again, for a new app scale. */
@@ -118,6 +124,7 @@ namespace synapsys::theme {
 
         /** @brief Reduce motion was turned on or off. */
         void reduceMotionChanged(bool on);
+        void serverSwitcherChanged(ServerSwitcher where);
 
         /** @brief The app scale for the next start changed. */
         void appScaleChanged(int percent);
@@ -133,6 +140,7 @@ namespace synapsys::theme {
         int textScale_ = 100;
         Density density_ = Density::Cozy;
         bool reduceMotion_ = false;
+        ServerSwitcher serverSwitcher_ = ServerSwitcher::Header;   ///< No width taken unless asked for.
     };
 
 }
