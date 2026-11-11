@@ -103,6 +103,13 @@ public slots:
     /** @brief The server refused the last save; its notice says why. */
     void onUpdateFailed();
 
+    /**
+     * @brief Says how replacing the local keys went.
+     * @param ok Whether the new key is in place.
+     * @param error Why not, as DmIdentityController::localKeysReplaced says.
+     */
+    void onLocalKeysReplaced(bool ok, const QString& error);
+
 signals:
     /**
      * @brief A password change was submitted to the server.
@@ -113,8 +120,16 @@ signals:
      *
      * @param oldSecret The storage secret currently on the vault.
      * @param newSecret The storage secret to wrap under if it is accepted.
+     * @param newCredential The new password's credential, which asks for the new backup codes.
      */
-    void passwordChangeSubmitted(const QString& oldSecret, const QString& newSecret);
+    void passwordChangeSubmitted(const QString& oldSecret, const QString& newSecret, const QString& newCredential);
+
+    /**
+     * @brief The user asked for this device's local keys to be replaced.
+     * @param storageSecret The current password's storage secret.
+     * @param currentHash The current password's credential, which asks for the new backup codes.
+     */
+    void localKeysReplaceRequested(const QString& storageSecret, const QString& currentHash);
 
     /** @brief The user confirmed they want a fresh set of backup codes. */
     void backupCodeRegenerationRequested(const QString& currentHash);
@@ -177,6 +192,9 @@ private slots:
 
     /** @brief Confirms, then asks for a new seed phrase. */
     void onRegenerateRecoveryPhraseClicked();
+
+    /** @brief Confirms, then replaces this device's local keys under the current password. */
+    void onReplaceLocalKeysClicked();
 
     /** @brief Asks what to delete and for the password, then asks the server to delete the account. */
     void onDeleteAccountClicked();
@@ -372,6 +390,10 @@ private:
     synapsys::ui::SettingsCard* passwordCard_ = nullptr;
     synapsys::ui::SettingsCard* recoveryCard_ = nullptr;
     synapsys::ui::SettingsCard* dangerCard_ = nullptr;
+    synapsys::ui::SettingsCard* deviceCard_ = nullptr;
+    QPushButton* replaceKeysButton_ = nullptr;
+    synapsys::ui::SettingsRow* replaceKeysRow_ = nullptr;
+    bool replacingKeys_ = false;
     QLabel* avatarThumb_ = nullptr;
     QLabel* bannerThumb_ = nullptr;
     synapsys::ui::SettingsRow* backupRow_ = nullptr;

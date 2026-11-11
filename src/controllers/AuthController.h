@@ -95,6 +95,18 @@ public:
      */
     void setRememberedLoginLocked(const QString& accountId, bool locked, const QByteArray& masterKey);
 
+    /**
+     * @brief Wraps a rotation's new master key under the remembered login's device key.
+     *
+     * The rotation dropped the device wrap, which held the old key. Without a
+     * remembered device key (none, or the app lock is on) nothing is added,
+     * and the next start asks for the password.
+     *
+     * @param accountId The account.
+     * @param masterKey The vault's new current key.
+     */
+    void rewrapRememberedLogin(const QString& accountId, const QByteArray& masterKey);
+
     /** @return Whether the session that is up is a remembered one, whose newest token is saved. */
     bool isRememberedSession() const { return rememberedSession_; }
 
@@ -212,7 +224,7 @@ signals:
      *
      * @param accountId The account being recovered.
      * @param code The backup code supplied.
-     * @param newSecret The storage secret to re-wrap under.
+     * @param newSecret The storage secret the new key is wrapped under.
      */
     void backupCodeRecoverySubmitted(const QString& accountId,
                                      const QString& code,

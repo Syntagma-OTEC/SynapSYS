@@ -328,6 +328,14 @@ synapsys_add_test(tst_localvault       ${CMAKE_SOURCE_DIR}/src/network/LocalVaul
         ${CMAKE_SOURCE_DIR}/src/network/DmSessionStore.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/DmRatchet.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
+# Sealing every file again under a new master key (17c).
+synapsys_add_test(tst_vaultrotation    ${CMAKE_SOURCE_DIR}/src/network/VaultRotation.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/DmHistoryStore.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/DmSessionStore.cpp
+        ${CMAKE_SOURCE_DIR}/src/utils/DmRatchet.cpp
+        ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
+target_link_libraries(tst_vaultrotation PRIVATE Qt6::Concurrent)
 synapsys_add_test(tst_giffavorites     ${CMAKE_SOURCE_DIR}/src/network/GifFavorites.cpp
         ${CMAKE_SOURCE_DIR}/src/network/GifFavorites.h
         ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp

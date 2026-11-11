@@ -5,7 +5,7 @@
  * @author SashexSRB
  *
  * A single random master key seals everything, and the password only wraps
- * the master key. Changing the password rewrites one small file.
+ * the master key.
  *
  * The vault file holds a list of wraps, not one, and that is what makes the
  * two recovery paths behave differently on purpose:
@@ -19,6 +19,15 @@
  *                     store opens it, so nothing derived from the password
  *                     is kept anywhere. Forgetting the login removes it, and
  *                     a password change leaves it as it is.
+ *
+ * The master key is replaced at every password change, at a backup-code
+ * recovery and when asked for (Phase 17c): a new one is made, the old one is
+ * kept in the vault sealed under the new one, and every file is sealed again
+ * under the new key in the background (VaultRotation). Each envelope names
+ * the key it is sealed under ("kid"), so nothing waits for that: a file opens
+ * under whichever key it names. When no file names an old key any more, the
+ * old keys leave the vault. A copy of the vault taken before, with the old
+ * password or code, then opens only what was in that copy.
  *
  * Seed-phrase recovery has no wrap, deliberately. It is the nuclear option:
  * it restores access to the account and destroys the DM material on the
@@ -39,6 +48,9 @@
 #include <QDir>
 #include <QString>
 #include <QStringList>
+#include <QList>
+
+class QRecursiveMutex;
 
 namespace synapsys::network {
 
@@ -75,6 +87,26 @@ namespace synapsys::network {
 
             /** @brief How many store files were discarded, vault excluded. */
             int discarded = 0;
+
+            /**
+             * @brief The keys a rotation still in progress replaced, newest first.
+             *
+             * Files not yet sealed again open under them; see holdKeys() and
+             * VaultRotation. Empty when no rotation is in progress.
+             */
+            QList<QByteArray> oldKeys;
+        };
+
+        /**
+         * @struct Rotation
+         * @brief A new master key, and the wrap that opens it.
+         */
+        struct Rotation {
+            /** @brief The new master key. */
+            QByteArray newKey;
+
+            /** @brief The new password wrap's id, for settleRotation(). */
+            QString wrapId;
         };
 
         /**
@@ -112,50 +144,178 @@ namespace synapsys::network {
          */
         static QByteArray openWithPassword(const QString& accountId, const QString& storageSecret);
 
-        /**
-         * @brief Re-wraps the master key under @p newSecret.
-         *
-         * The master key does not change, so nothing else on disk is touched.
-         * Backup-code wraps and the device wrap are preserved.
-         *
-         * @param accountId The account whose vault to re-wrap.
-         * @param oldSecret The storage secret currently on the vault.
-         * @param newSecret The storage secret to wrap under instead.
-         * @throws std::runtime_error if @p oldSecret does not open the vault,
-         *         which leaves the file untouched.
-         */
-        static void rekey(const QString& accountId,
-                          const QString& oldSecret,
-                          const QString& newSecret);
+        // --- Rotating the master key ---------------------------------------------
 
         /**
-         * @brief Adds a password wrap under @p newSecret, keeping the one there.
+         * @brief Makes a new master key, wrapped under @p newSecret.
          *
-         * For a password change, before its answer: both open the vault
-         * until settlePasswordWrap() says which one stays, or until the next
-         * login with a password, which keeps the wrap that password opens.
+         * The current key and the old keys a rotation in progress still holds
+         * are kept in the vault, sealed under the new one.
+         *
+         * Pending (@p settled false), for a password change before its answer:
+         * the new wrap goes in next to the old one, both open the vault, and
+         * settleRotation() says which stays; if the answer never comes, the
+         * next login with a password keeps the one it opens. Settled, when
+         * nothing waits: the new key is the vault's at once, the password wraps
+         * before it go, and so do the backup-code and device wraps, which hold
+         * the old key.
+         *
          * Slow (Argon2id); call it off the UI thread.
          *
          * @param accountId The account whose vault to rewrite.
-         * @param masterKey The master key, as the session holds it.
+         * @param currentKey The master key the session holds.
+         * @param newSecret The storage secret that opens the new key.
+         * @param settled false while the password change waits for its answer.
+         * @return The new key and its wrap's id.
+         * @throws std::runtime_error if there is no vault, or @p currentKey is not its key.
+         */
+        static Rotation beginRotation(const QString& accountId, const QByteArray& currentKey,
+                                      const QString& newSecret, bool settled);
+
+        /**
+         * @brief Settles a pending rotation: the new key stays, or goes.
+         *
+         * Kept: the other password wraps go, and the backup-code and device
+         * wraps that hold another key; the old keys stay, sealed under the
+         * new one, until finishRotation(). Dropped: the new wrap and the
+         * pending entry go, and nothing else changes.
+         *
+         * @param accountId The account whose vault to rewrite.
+         * @param wrapId What beginRotation() returned.
+         * @param keep true to keep the new key.
+         * @return true if a pending rotation with that wrap was settled.
+         */
+        static bool settleRotation(const QString& accountId, const QString& wrapId, bool keep);
+
+        /**
+         * @brief The old keys a settled rotation still holds, newest first.
+         * @param accountId The account.
+         * @param currentKey The vault's current key, which they are sealed under.
+         * @return The keys, empty when no rotation is in progress.
+         */
+        static QList<QByteArray> oldKeysFor(const QString& accountId, const QByteArray& currentKey);
+
+        /**
+         * @brief Ends a rotation: the old keys leave the vault.
+         *
+         * Called once no file names one of them any more. Does nothing when
+         * the rotation the vault records is not to @p currentKey.
+         *
+         * @param accountId The account whose vault to rewrite.
+         * @param currentKey The key every file is now sealed under.
+         * @return true if the vault no longer holds a rotation.
+         */
+        static bool finishRotation(const QString& accountId, const QByteArray& currentKey);
+
+        /**
+         * @brief Whether this account's vault records a rotation or a pending one.
+         * @param accountId The account.
+         */
+        static bool rotationInProgress(const QString& accountId);
+
+        /**
+         * @brief Whether a password change is still waiting for its answer in this vault.
+         *
+         * Nothing settled is made meanwhile (beginRotation): only a sign-in
+         * with a password, or the answer, says which password the server holds.
+         *
+         * @param accountId The account.
+         */
+        static bool hasPendingChange(const QString& accountId);
+
+        /**
+         * @brief Whether a rotation dropped the backup-code wraps and no new ones were wrapped since.
+         *
+         * The codes still recover the account, but not this device's history,
+         * until new ones are made.
+         *
+         * @param accountId The account.
+         */
+        static bool backupCodesStale(const QString& accountId);
+
+        /**
+         * @brief Adds a password wrap of the current key under @p newSecret, keeping the one there.
+         *
+         * For a password change whose rotation could not be made: the key
+         * stays, and both passwords open it until settlePasswordWrap(), or the
+         * next login with a password, which keeps the wrap it opens. Slow
+         * (Argon2id); call it off the UI thread.
+         *
+         * @param accountId The account whose vault to rewrite.
+         * @param masterKey The vault's current key, as the session holds it.
          * @param newSecret The new password's storage secret.
-         * @return The new wrap's id, for settlePasswordWrap().
-         * @throws std::runtime_error if there is no vault.
+         * @return The new wrap's id.
+         * @throws std::runtime_error if there is no vault, or @p masterKey is not its current key.
          */
         static QString addPasswordWrap(const QString& accountId, const QByteArray& masterKey,
                                        const QString& newSecret);
 
         /**
-         * @brief Keeps only one of two password wraps.
-         *
-         * Does nothing unless the vault holds the wrap named and another
-         * password wrap besides: the last one is never removed.
-         *
+         * @brief Keeps only one of two password wraps of the same key.
          * @param accountId The account whose vault to rewrite.
          * @param wrapId What addPasswordWrap() returned.
-         * @param keep true to keep that wrap and drop the other, false to drop it.
+         * @param keep true to keep that wrap and drop the others, false to drop it.
          */
         static void settlePasswordWrap(const QString& accountId, const QString& wrapId, bool keep);
+
+        // --- Key ids and the keys in memory ---------------------------------------
+
+        /**
+         * @brief A key's id, as an envelope sealed under it names it.
+         *
+         * A hash under a domain of its own: it says which key, and nothing of it.
+         *
+         * @param key A master key.
+         * @return 16 hex characters; empty for a key of the wrong size.
+         */
+        static QString keyId(const QByteArray& key);
+
+        /**
+         * @brief Keeps a session's keys at hand, so a file opens under whichever key it names.
+         *
+         * Sealing under one of @p oldKeys seals under @p currentKey instead,
+         * for as long as the process runs: a copy of an old key a worker still
+         * holds never writes under it.
+         *
+         * @param currentKey The session's master key.
+         * @param oldKeys The keys it replaced and files may still be sealed under.
+         */
+        static void holdKeys(const QByteArray& currentKey, const QList<QByteArray>& oldKeys);
+
+        /**
+         * @brief Wipes the old keys held for @p currentKey; sealing under them still goes to it.
+         * @param currentKey The key that replaced them.
+         */
+        static void releaseOldKeys(const QByteArray& currentKey);
+
+        /** @brief Wipes every key held; for the end of a session. */
+        static void forgetKeys();
+
+        /**
+         * @brief Wipes these keys if held, and what they redirect to; for an opening whose result was dropped.
+         * @param keys The keys.
+         */
+        static void dropKeys(const QList<QByteArray>& keys);
+
+        /**
+         * @brief Whether @p newKey is @p key, or the key that replaced it through the rotations held.
+         * @param key A master key, perhaps an old copy.
+         * @param newKey The session's master key.
+         */
+        static bool isSucceededBy(const QByteArray& key, const QByteArray& newKey);
+
+        /**
+         * @brief Removes a file under its fileLock(), so a reseal never writes it back.
+         * @param path The file.
+         * @return Whether it was removed.
+         */
+        static bool removeFile(const QString& path);
+
+        /**
+         * @brief The key to seal under in place of @p key: the key that replaced it, or itself.
+         * @param key A master key.
+         */
+        static QByteArray sealingKey(const QByteArray& key);
 
         // --- The device wrap -----------------------------------------------------
 
@@ -184,6 +344,8 @@ namespace synapsys::network {
 
         /**
          * @brief Wraps the master key under @p deviceKey, replacing any device wrap.
+         *
+         * A key a rotation replaced is wrapped as the key that replaced it.
          * @param accountId The account whose vault to rewrite.
          * @param masterKey The master key to wrap.
          * @param deviceKey A key from newDeviceKey().
@@ -270,11 +432,14 @@ namespace synapsys::network {
         static int backupCodeWrapCount(const QString& accountId);
 
         /**
-         * @brief Reopens the master key with @p code and re-wraps it under
-         *        @p newStorageSecret, then discards that code's wrap.
+         * @brief Reopens the master key with @p code and replaces it, under
+         *        @p newStorageSecret.
          *
-         * The master key does not change, so everything sealed under it stays
-         * readable. The wrap goes because the server has spent the code.
+         * A rotation, settled at once: the key the code opened is kept as an
+         * old key, so everything sealed under it stays readable until it is
+         * sealed again. Every backup-code wrap goes, the spent code's because
+         * the server has spent it, the others' because they hold the old
+         * key; so does the device wrap.
          *
          * @param accountId The account being recovered.
          * @param code The backup code the user supplied.
@@ -391,6 +556,10 @@ namespace synapsys::network {
 
         /**
          * @brief Seals a payload under a key.
+         *
+         * The envelope names the key ("kid"). A key a rotation replaced seals
+         * under the key that replaced it; see holdKeys().
+         *
          * @param key The key to seal under, normally the master key.
          * @param plaintext The bytes to seal.
          * @return An object carrying `nonce` and `cipher`, to be merged into
@@ -400,6 +569,10 @@ namespace synapsys::network {
 
         /**
          * @brief Opens an envelope produced by @ref seal.
+         *
+         * Under the key the envelope names when that one is held (holdKeys());
+         * one from before key ids under @p key, or else any key held.
+         *
          * @param key The key it was sealed under.
          * @param envelope The object carrying `nonce` and `cipher`.
          * @return The recovered plaintext.
@@ -419,7 +592,7 @@ namespace synapsys::network {
          * @brief Writes @p obj through a temporary file and renames it into place.
          *
          * Every store goes through this: a half-written seal is a lost
-         * conversation.
+         * conversation. Holds fileLock() for @p path while it writes.
          *
          * @param path Where the file should end up.
          * @param obj What to write.
@@ -432,6 +605,49 @@ namespace synapsys::network {
          * @return The object, or an empty one if the file is absent or unparseable.
          */
         static QJsonObject readJson(const QString& path);
+
+        /**
+         * @brief The lock a file is written under.
+         *
+         * One of a fixed set, picked by the path. Recursive, so a caller that
+         * reads, changes and writes a file holds it across all three.
+         *
+         * @param path The file.
+         */
+        static QRecursiveMutex& fileLock(const QString& path);
+
+        /**
+         * @brief Every file sealed under an account's master key, oldest written first.
+         *
+         * The stores, the GIF favourites and the notes keyring; not the vault,
+         * and not the DM attachments, which have keys of their own.
+         *
+         * @param accountId The account.
+         * @return Absolute paths.
+         */
+        static QStringList sealedFilesFor(const QString& accountId);
+
+        /**
+         * @brief What resealFile() did to one file.
+         */
+        struct Resealed {
+            int resealed = 0;   ///< Envelopes sealed again under the current key.
+            int unreadable = 0; ///< Envelopes naming an old key that did not open under it.
+        };
+
+        /**
+         * @brief Seals again, under @p currentKey, every envelope in a file that one of @p oldKeys opens.
+         *
+         * Read, sealed and written under fileLock(), so a store's write is
+         * never lost to it. The file is left as it is when nothing changed.
+         *
+         * @param path The file.
+         * @param currentKey The key to seal under.
+         * @param oldKeys The keys to open with.
+         * @return What was done.
+         * @throws std::runtime_error when the file cannot be written.
+         */
+        static Resealed resealFile(const QString& path, const QByteArray& currentKey, const QList<QByteArray>& oldKeys);
 
     private:
         /**
@@ -473,6 +689,55 @@ namespace synapsys::network {
         static bool wrapCost(const QJsonObject& wrap, unsigned long long& opsLimit, size_t& memLimit);
 
         /**
+         * @brief open() under exactly @p key, whatever the envelope names.
+         * @param key The key to open with.
+         * @param envelope The object carrying `nonce` and `cipher`.
+         * @throws std::runtime_error if @p key does not open it.
+         */
+        static QByteArray openRaw(const QByteArray& key, const QJsonObject& envelope);
+
+        /**
+         * @brief seal() without a key id: for wraps, whose key is derived.
+         * @param key The key to seal under.
+         * @param plaintext The bytes to seal.
+         */
+        static QJsonObject sealRaw(const QByteArray& key, const QByteArray& plaintext);
+
+        /**
+         * @brief The old keys of a vault's rotation or pending entry, opened under @p key.
+         * @param entry The "rotation" or "pending" object.
+         * @param key The key the entry is to.
+         * @return The keys, newest first; empty if the entry is not to @p key.
+         */
+        static QList<QByteArray> openOldKeys(const QJsonObject& entry, const QByteArray& key);
+
+        /**
+         * @brief A rotation entry: to @p newKey, holding @p oldKeys sealed under it.
+         */
+        static QJsonObject makeRotationEntry(const QByteArray& newKey, const QList<QByteArray>& oldKeys);
+
+        /**
+         * @brief Whether a key id is the vault's current key.
+         *
+         * The rotation's when there is one; else the key a password wrap
+         * holds, or any, for a vault from before key ids.
+         *
+         * @param vault The vault.
+         * @param kid The key id.
+         */
+        static bool isCurrentKey(const QJsonObject& vault, const QString& kid);
+
+        /**
+         * @brief Removes the wraps that hold another key than the one named.
+         *
+         * Notes in the vault when backup-code wraps went ("codesStale").
+         * @param vault The vault to edit in place.
+         * @param kid The key id the wraps kept must hold.
+         * @param types Which kinds of wrap to look at.
+         */
+        static void dropWrapsNotHolding(QJsonObject& vault, const QString& kid, const QStringList& types);
+
+        /**
          * @brief Builds a fresh wrap around the master key.
          * @param masterKey The key to wrap.
          * @param secret The secret that will open it.
@@ -505,8 +770,8 @@ namespace synapsys::network {
                                          bool* outdatedOut = nullptr);
 
         /**
-         * @brief Swaps @p vault's password wrap for a fresh one under
-         *        @p newSecret, leaving every other wrap in place.
+         * @brief Swaps @p vault's password wrap for a fresh one of the same
+         *        key under @p newSecret, leaving every other wrap in place.
          *
          * Does not write; the caller does, so the change lands in one rename.
          *

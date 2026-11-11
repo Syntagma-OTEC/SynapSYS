@@ -61,6 +61,13 @@ void MemberNotes::close() {
     notes_.clear();
 }
 
+void MemberNotes::replaceKey(const QByteArray& newKey) {
+    if (!isOpen() || newKey.isEmpty()) return;
+
+    sodium_memzero(masterKey_.data(), static_cast<size_t>(masterKey_.size()));
+    masterKey_ = QByteArray(newKey.constData(), newKey.size());
+}
+
 bool MemberNotes::setNote(const QString& userId, const QString& text) {
     if (!isOpen() || !isUserId(userId)) return false;
 

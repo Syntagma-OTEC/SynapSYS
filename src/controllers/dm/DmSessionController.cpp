@@ -11,6 +11,7 @@
 #include "src/network/SocketManager.h"
 #include "src/network/DmHandshakeService.h"
 #include "src/network/DmPeerIdentityStore.h"
+#include "src/network/LocalVault.h"
 #include "src/ui/components/dialogs/SafetyNumberDialog.h"
 #include "src/ui/pages/Overlay.h"
 #include "src/network/DmHistoryStore.h"
@@ -260,7 +261,7 @@ bool DmSessionController::trustPeerIdentity(const QString& userId,
                 QCoreApplication::translate("DmSessionController", "messageBox.dmSameNameNewAccount.title"),
                 QCoreApplication::translate("DmSessionController", "messageBox.dmSameNameNewAccount.body").arg(name));
             if (!goOn) return false;
-            if (session_->dmAccountId() != accountId || session_->dmMasterKey() != masterKey) return false;
+            if (session_->dmAccountId() != accountId || !network::LocalVault::isSucceededBy(masterKey, session_->dmMasterKey())) return false;
         }
 
         if (!pinKeys()) return false;
@@ -288,8 +289,9 @@ bool DmSessionController::trustPeerIdentity(const QString& userId,
     }
 
     // The question waited for the user, and everything went on meanwhile:
-    // the login may have ended, or another account opened its vault.
-    if (session_->dmAccountId() != accountId || session_->dmMasterKey() != masterKey) {
+    // the login may have ended, or another account opened its vault. A key a
+    // rotation replaced meanwhile is still this vault's.
+    if (session_->dmAccountId() != accountId || !network::LocalVault::isSucceededBy(masterKey, session_->dmMasterKey())) {
         qWarning() << "The account changed while the identity question was up; not pinning for" << userId;
         return false;
     }

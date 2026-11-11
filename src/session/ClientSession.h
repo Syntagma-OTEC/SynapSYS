@@ -210,8 +210,8 @@ public:
     /**
      * @brief The root secret every local DM store is sealed under.
      *
-     * Comes from LocalVault::unlock(), not from the password: changing the
-     * password re-wraps this key rather than replacing it.
+     * Comes from LocalVault::unlock(), not from the password. A password
+     * change replaces it (LocalVault::beginRotation); see replaceDmMasterKey().
      *
      * @return The master key, empty before the vault is opened.
      */
@@ -238,6 +238,12 @@ public:
     void setDmIdentity(const QString& accountId,
                        const QByteArray& masterKey,
                        const DmIdentity& identity);
+
+    /**
+     * @brief Puts a rotation's new master key in place of the one held, which is wiped.
+     * @param masterKey The vault's new current key.
+     */
+    void replaceDmMasterKey(const QByteArray& masterKey);
 
     // --- Roles and permissions --------------------------------------------------
 

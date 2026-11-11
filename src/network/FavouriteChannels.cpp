@@ -68,6 +68,13 @@ void FavouriteChannels::close() {
     if (had) emit changed();
 }
 
+void FavouriteChannels::replaceKey(const QByteArray& newKey) {
+    if (!isOpen() || newKey.isEmpty()) return;
+
+    sodium_memzero(masterKey_.data(), static_cast<size_t>(masterKey_.size()));
+    masterKey_ = QByteArray(newKey.constData(), newKey.size());
+}
+
 bool FavouriteChannels::add(const QString& channelId) {
     if (!isOpen() || !isChannelId(channelId) || ids_.contains(channelId) || ids_.size() >= kMaxEntries) return false;
 

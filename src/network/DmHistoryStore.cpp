@@ -346,7 +346,7 @@ void DmHistoryStore::remove(const QString& ownAccountId, const QString& peerUser
         wipeOpen(*it);
         opened().erase(it);
     }
-    QFile::remove(path);
+    LocalVault::removeFile(path);
 }
 
 void DmHistoryStore::flushWrites() {
@@ -371,6 +371,38 @@ void DmHistoryStore::whenDurable(QObject* context, std::function<void(bool ok)> 
         if (!context) return;
         QMetaObject::invokeMethod(context.data(), [done = std::move(done), ok] { done(ok); }, Qt::QueuedConnection);
     });
+}
+
+void DmHistoryStore::replaceKey(const QByteArray& oldKey, const QByteArray& newKey) {
+    if (oldKey.isEmpty() || newKey.isEmpty()) return;
+    const QByteArray oldTag = keyTagOf(oldKey);
+
+    for (Open& open : opened()) {
+        if (open.keyTag != oldTag) continue;
+        wipeOpen(open);
+        open.masterKey = QByteArray(newKey.constData(), newKey.size());
+        open.keyTag = keyTagOf(newKey);
+    }
+
+    {
+        const QMutexLocker locked(&pendingLock());
+        for (Pending& pending : pendingWrites()) {
+            if (pending.masterKey != oldKey) continue;
+            sodium_memzero(pending.masterKey.data(), static_cast<size_t>(pending.masterKey.size()));
+            pending.masterKey = QByteArray(newKey.constData(), newKey.size());
+        }
+    }
+
+    // Read ahead under the old key: read again when wanted.
+    {
+        const QMutexLocker locked(&stagedLock());
+        for (auto it = stagedReads().begin(); it != stagedReads().end();) {
+            if (it->keyTag == oldTag) it = stagedReads().erase(it);
+            else ++it;
+        }
+    }
+
+    DmSessionStore::replaceKey(oldKey, newKey);
 }
 
 void DmHistoryStore::closeAll() {

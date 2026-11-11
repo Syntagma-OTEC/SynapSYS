@@ -71,6 +71,12 @@ namespace synapsys::network {
         /** @brief Forgets the key and everything held in memory, as at logout. */
         void close();
 
+        /**
+         * @brief Seals under @p newKey from now on, the old key wiped; for a rotation (LocalVault::beginRotation).
+         * @param newKey The master key that replaced the one this was opened with.
+         */
+        void replaceKey(const QByteArray& newKey);
+
         /** @return Whether an account's favourites are open. */
         bool isOpen() const { return !accountId_.isEmpty(); }
 

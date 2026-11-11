@@ -181,6 +181,15 @@ namespace synapsys::network {
         static void whenDurable(QObject* context, std::function<void(bool ok)> done);
 
         /**
+         * @brief Seals what is open under @p newKey from now on, where it was opened with @p oldKey.
+         *
+         * For a rotation (LocalVault::beginRotation): the open conversations
+         * stay open, and what waits to be written is written under the new
+         * key. Does the same for DmSessionStore's open sessions.
+         */
+        static void replaceKey(const QByteArray& oldKey, const QByteArray& newKey);
+
+        /**
          * @brief Writes everything out, then drops the open conversations from memory.
          *
          * Call on logout, and before anything removes the account's files:

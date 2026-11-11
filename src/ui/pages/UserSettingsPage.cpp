@@ -987,7 +987,9 @@ void UserSettingsPage::onUpdateFailed() {
 
 void UserSettingsPage::updateSaveButtons() {
     const bool free = pendingSave_ == PendingSave::None && !passwordDeriving_;
-    ui->savePasswordButton->setEnabled(free);
+    // One change of the local key at a time: a password change makes one too.
+    ui->savePasswordButton->setEnabled(free && !replacingKeys_);
+    if (replaceKeysButton_) replaceKeysButton_->setEnabled(!replacingKeys_ && pendingSave_ != PendingSave::Password && !passwordDeriving_);
     ui->saveProfileButton->setEnabled(free);
     if (profileBar_) profileBar_->setSaveEnabled(free);
 }
@@ -1102,7 +1104,7 @@ void UserSettingsPage::onSaveProfileButtonClicked() {
 }
 
 void UserSettingsPage::onSavePasswordButtonClicked() {
-    if (pendingSave_ != PendingSave::None || passwordDeriving_) return;
+    if (pendingSave_ != PendingSave::None || passwordDeriving_ || replacingKeys_) return;
 
     // Exactly as typed, as the login takes it: a password is not trimmed
     // in one place and not in another.
@@ -1146,7 +1148,7 @@ void UserSettingsPage::onSavePasswordButtonClicked() {
         pendingSave_ = PendingSave::Password;
         updateSaveButtons();
         socketManager.sendUpdateProfile(QString::number(currentUser.userId()), "", hashes.at(0), hashes.at(1), "", "");
-        emit passwordChangeSubmitted(oldSecret, newSecret);
+        emit passwordChangeSubmitted(oldSecret, newSecret, hashes.at(1));
     });
 }
 
@@ -1187,6 +1189,45 @@ void UserSettingsPage::onRegenerateRecoveryPhraseClicked() {
     askToConfirm(this, tr("label.regenerateRecoveryPhraseConfirmTitle"), tr("label.regenerateRecoveryPhraseConfirmBody"), [this, current] {
         sendWithCredential(current, [this](const QString& hash) { emit recoveryProvisionRequested(hash); });
     });
+}
+
+void UserSettingsPage::onReplaceLocalKeysClicked() {
+    if (replacingKeys_ || pendingSave_ == PendingSave::Password || passwordDeriving_) return;
+
+    const QString current = ui->currentPasswordLineEdit->text();
+    if (current.trimmed().isEmpty()) {
+        showNotice(this, QMessageBox::Warning, tr("label.missingInfoTitle"), tr("errorMsg.currentPasswordRequired"));
+        return;
+    }
+
+    // Asked first; the new key is made under the password once it is confirmed.
+    askToConfirm(this, tr("label.replaceLocalKeysConfirmTitle"), tr("label.replaceLocalKeysConfirmBody"), [this, current] {
+        const QString secret = storageSecretFor(current);
+        sendWithCredential(current, [this, secret](const QString& hash) {
+            if (replacingKeys_ || pendingSave_ == PendingSave::Password || passwordDeriving_) return;
+            replacingKeys_ = true;
+            updateSaveButtons();
+            emit localKeysReplaceRequested(secret, hash);
+        });
+    });
+}
+
+void UserSettingsPage::onLocalKeysReplaced(bool ok, const QString& error) {
+    if (!replacingKeys_) return;
+    replacingKeys_ = false;
+    updateSaveButtons();
+
+    if (ok) {
+        ui->currentPasswordLineEdit->clear();
+        showNotice(this, QMessageBox::Information, tr("label.replaceLocalKeysDoneTitle"), tr("label.replaceLocalKeysDoneBody"));
+        return;
+    }
+
+    const QString why = error == QLatin1String("WRONG_PASSWORD") ? tr("errorMsg.replaceLocalKeysWrongPassword")
+                      : error == QLatin1String("BUSY")           ? tr("errorMsg.replaceLocalKeysBusy")
+                      : error == QLatin1String("PENDING")        ? tr("errorMsg.replaceLocalKeysPending")
+                                                                 : tr("errorMsg.replaceLocalKeysFailed");
+    showNotice(this, QMessageBox::Warning, tr("label.replaceLocalKeysFailedTitle"), why);
 }
 
 void UserSettingsPage::onDeleteAccountClicked() {
@@ -1334,6 +1375,13 @@ void UserSettingsPage::addFormCards() {
     ui->regenerateBackupCodesButton->setProperty("class", "secondary");
     ui->regenerateRecoveryPhraseButton->setProperty("class", "secondary");
 
+    // This device: the key everything kept here is sealed under.
+    deviceCard_ = new SettingsCard(ui->securitySection);
+    replaceKeysButton_ = new QPushButton(ui->securitySection);
+    replaceKeysButton_->setProperty("class", "secondary");
+    replaceKeysRow_ = deviceCard_->addRow(replaceKeysButton_);
+    connect(replaceKeysButton_, &QPushButton::clicked, this, &UserSettingsPage::onReplaceLocalKeysClicked);
+
     // The Danger zone, at the very bottom.
     dangerCard_ = new SettingsCard(ui->securitySection);
     dangerCard_->setDanger(true);
@@ -1342,10 +1390,10 @@ void UserSettingsPage::addFormCards() {
 
     at = 0;
     ui->securityLayout->setSpacing(kCardGap);
-    for (QWidget* part : std::initializer_list<QWidget*>{ passwordCard_, recoveryCard_, dangerCard_ })
+    for (QWidget* part : std::initializer_list<QWidget*>{ passwordCard_, recoveryCard_, deviceCard_, dangerCard_ })
         ui->securityLayout->insertWidget(at++, part);
     for (QPushButton* button : { ui->savePasswordButton, ui->regenerateBackupCodesButton,
-                                 ui->regenerateRecoveryPhraseButton, ui->deleteAccountButton })
+                                 ui->regenerateRecoveryPhraseButton, replaceKeysButton_, ui->deleteAccountButton })
         button->setMinimumSize(0, 0);
 
     // Direct messages while offline: a switch on the Privacy page, standing in for the form's checkbox.
@@ -1369,6 +1417,9 @@ void UserSettingsPage::refreshFormCards() {
     recoveryCard_->setTitle(tr("label.groupRecovery"), tr("label.groupRecoveryHint"));
     backupRow_->setText(tr("label.backupCodesRow"), ui->labelBackupCodesInfo->text());
     phraseRow_->setText(tr("label.recoveryPhraseRow"), ui->labelRecoveryPhraseInfo->text());
+    deviceCard_->setTitle(tr("label.groupThisDevice"));
+    replaceKeysRow_->setText(tr("label.localKeysRow"), tr("label.localKeysInfo"));
+    replaceKeysButton_->setText(tr("label.replaceLocalKeysButton"));
     dangerCard_->setTitle(tr("label.groupDangerZone"));
     deleteRow_->setText(tr("label.deleteAccountRow"), ui->labelDeleteAccountInfo->text());
 

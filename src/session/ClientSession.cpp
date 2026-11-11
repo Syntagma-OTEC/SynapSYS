@@ -119,6 +119,11 @@ void ClientSession::setDmIdentity(const QString& accountId,
     emit dmIdentityChanged();
 }
 
+void ClientSession::replaceDmMasterKey(const QByteArray& masterKey) {
+    scrub(dmMasterKey_);
+    dmMasterKey_ = QByteArray(masterKey.constData(), masterKey.size());
+}
+
 QList<model::Message> ClientSession::ephemeralMessages(const QString& peerUserId) const {
     return ephemeralMessageCache_.value(peerUserId);
 }

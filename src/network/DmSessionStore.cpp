@@ -311,6 +311,25 @@ void DmSessionStore::whenDurable(QObject* context, std::function<void(bool ok)> 
     });
 }
 
+void DmSessionStore::replaceKey(const QByteArray& oldKey, const QByteArray& newKey) {
+    if (oldKey.isEmpty() || newKey.isEmpty()) return;
+    const QByteArray oldTag = keyTagOf(oldKey);
+
+    for (Open& open : opened()) {
+        if (open.keyTag != oldTag) continue;
+        wipeOpen(open);
+        open.masterKey = QByteArray(newKey.constData(), newKey.size());
+        open.keyTag = keyTagOf(newKey);
+    }
+
+    const QMutexLocker locked(&pendingLock());
+    for (Pending& pending : pendingWrites()) {
+        if (pending.masterKey != oldKey) continue;
+        sodium_memzero(pending.masterKey.data(), static_cast<size_t>(pending.masterKey.size()));
+        pending.masterKey = QByteArray(newKey.constData(), newKey.size());
+    }
+}
+
 void DmSessionStore::closeAll() {
     // Written out, then dropped from memory, and the key with it.
     flush();
@@ -334,7 +353,7 @@ void DmSessionStore::remove(const QString& ownAccountId, const QString& peerUser
         wipeOpen(*it);
         opened().erase(it);
     }
-    QFile::remove(path);
+    LocalVault::removeFile(path);
 }
 
 // --- Paths ---

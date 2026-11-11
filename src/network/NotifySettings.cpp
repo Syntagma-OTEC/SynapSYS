@@ -129,6 +129,13 @@ void NotifySettings::close() {
     if (had) emit changed();
 }
 
+void NotifySettings::replaceKey(const QByteArray& newKey) {
+    if (!isOpen() || newKey.isEmpty()) return;
+
+    sodium_memzero(masterKey_.data(), static_cast<size_t>(masterKey_.size()));
+    masterKey_ = QByteArray(newKey.constData(), newKey.size());
+}
+
 void NotifySettings::takeOldAnnouncementChoices() {
     // The announcement panel's All / Mentions / Off, kept in the open per device before: now this
     // account's, sealed, and gone from there.

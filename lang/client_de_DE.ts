@@ -281,6 +281,14 @@ Neue Identität: %3</translation>
             <source>label.serverKeys</source>
             <translation>Strg+%1</translation>
         </message>
+        <message>
+            <source>messageBox.backupCodesStale.title</source>
+            <translation>Neue Backup-Codes erstellen</translation>
+        </message>
+        <message>
+            <source>messageBox.backupCodesStale.body</source>
+            <translation>Die lokalen Schlüssel dieses Geräts wurden ersetzt, daher bewahren deine Backup-Codes seine Direktnachrichten nicht mehr. Dein Konto stellen sie weiterhin wieder her. Erstelle neue unter Einstellungen › Sicherheit.</translation>
+        </message>
     </context>
     <context>
         <name>DateTimeFormat</name>
@@ -1488,6 +1496,60 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         <message>
             <source>option.headerMenu</source>
             <translation>Menü im Serverkopf</translation>
+        </message>
+        <message>
+            <source>label.groupThisDevice</source>
+            <translation>Dieses Gerät</translation>
+        </message>
+        <message>
+            <source>label.localKeysRow</source>
+            <translation>Lokale Schlüssel</translation>
+        </message>
+        <message>
+            <source>label.localKeysInfo</source>
+            <translation>Alles, was dieses Gerät für dein Konto aufbewahrt, ist unter einem Schlüssel versiegelt, den dein Passwort öffnet. Ersetze ihn, wenn eine Kopie dieser Dateien zusammen mit deinem Passwort in fremde Hände geraten sein könnte. Du bekommst neue Backup-Codes.</translation>
+        </message>
+        <message>
+            <source>label.replaceLocalKeysButton</source>
+            <translation>Lokale Schlüssel ersetzen</translation>
+        </message>
+        <message>
+            <source>label.replaceLocalKeysConfirmTitle</source>
+            <translation>Lokale Schlüssel ersetzen?</translation>
+        </message>
+        <message>
+            <source>label.replaceLocalKeysConfirmBody</source>
+            <translation>Dieses Gerät erzeugt einen neuen Schlüssel und versiegelt alles, was es aufbewahrt, im Hintergrund neu darunter. Eine vorher gezogene Kopie dieser Dateien öffnet danach nichts, was später geschrieben wird, selbst mit deinem Passwort.
+
+Alle acht aktuellen Backup-Codes werden ungültig, und die neuen werden dir einmalig angezeigt. Fortfahren?</translation>
+        </message>
+        <message>
+            <source>label.replaceLocalKeysDoneTitle</source>
+            <translation>Lokale Schlüssel ersetzt</translation>
+        </message>
+        <message>
+            <source>label.replaceLocalKeysDoneBody</source>
+            <translation>Alles auf diesem Gerät wird unter dem neuen Schlüssel neu versiegelt; du kannst die App währenddessen weiter benutzen. Bewahre die neuen Backup-Codes sicher auf.</translation>
+        </message>
+        <message>
+            <source>label.replaceLocalKeysFailedTitle</source>
+            <translation>Lokale Schlüssel nicht ersetzt</translation>
+        </message>
+        <message>
+            <source>errorMsg.replaceLocalKeysWrongPassword</source>
+            <translation>Das ist nicht dein aktuelles Passwort.</translation>
+        </message>
+        <message>
+            <source>errorMsg.replaceLocalKeysBusy</source>
+            <translation>Eine Passwortänderung wird noch abgeschlossen. Versuch es gleich noch einmal.</translation>
+        </message>
+        <message>
+            <source>errorMsg.replaceLocalKeysFailed</source>
+            <translation>Der neue Schlüssel konnte nicht geschrieben werden. Es wurde nichts geändert.</translation>
+        </message>
+        <message>
+            <source>errorMsg.replaceLocalKeysPending</source>
+            <translation>Eine Passwortänderung wurde vom Server noch nicht bestätigt. Melde dich mit deinem Passwort ab und wieder an und versuch es dann noch einmal.</translation>
         </message>
     </context>
     <context>

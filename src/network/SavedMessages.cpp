@@ -117,6 +117,13 @@ void SavedMessages::close() {
     if (had) emit changed();
 }
 
+void SavedMessages::replaceKey(const QByteArray& newKey) {
+    if (!isOpen() || newKey.isEmpty()) return;
+
+    sodium_memzero(masterKey_.data(), static_cast<size_t>(masterKey_.size()));
+    masterKey_ = QByteArray(newKey.constData(), newKey.size());
+}
+
 const SavedMessages::Entry* SavedMessages::find(const QString& key) const {
     for (const Entry& e : entries_)
         if (e.key() == key) return &e;

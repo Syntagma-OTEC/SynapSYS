@@ -15,6 +15,12 @@
 #include <QDebug>
 #include <QMutex>
 #include <QMutexLocker>
+#include <QRecursiveMutex>
+#include <QScopeGuard>
+#include <functional>
+#include <QHash>
+#include <QSet>
+#include <algorithm>
 #include <stdexcept>
 
 using synapsys::utils::appDataDir;
@@ -31,6 +37,17 @@ namespace {
     // than silently producing wraps that no longer open.
     constexpr auto  kBackupDomain = "synapsys-dm-vault-backup-v1";
     constexpr auto  kDeviceDomain = "synapsys-dm-vault-device-v1";
+    constexpr auto  kKeyIdDomain  = "SynapSYS/vault/key-id/v1";
+
+    // A rotation keeps the keys it replaced until every file is sealed again.
+    // Another one meanwhile adds to them; past this many, a new one waits.
+    constexpr int   kMaxOldKeys = 16;
+
+    // Never more than this read back from a vault, whatever it holds.
+    constexpr int   kMaxStoredOldKeys = 64;
+
+    // Password changes made while none was answered, each with its own key.
+    constexpr int   kMaxPending = 4;
 
     // A password is the one secret here a person chose, so its wrap costs the
     // most to guess. A backup code and a device key are random already, and a
@@ -67,6 +84,62 @@ namespace {
             if (v.toObject()["type"].toString() == QLatin1String(kWrapPassword)) ++n;
         return n;
     }
+
+    void wipe(QByteArray& bytes) {
+        if (!bytes.isEmpty()) {
+            bytes.detach();
+            sodium_memzero(bytes.data(), static_cast<size_t>(bytes.size()));
+        }
+        bytes.clear();
+    }
+
+    void wipe(QList<QByteArray>& keys) {
+        for (QByteArray& key : keys) wipe(key);
+        keys.clear();
+    }
+
+    /**
+     * @brief The keys a session holds, by id, and which key replaced which.
+     *
+     * A file names the key it is sealed under, and opens under it from here
+     * whichever key the store asking for it holds. Process-wide: the stores
+     * are, and their writers run on threads of their own.
+     */
+    struct KeyRing {
+        QMutex lock;
+        QHash<QString, QByteArray> keys;     ///< Key id -> key.
+        QHash<QString, QString> successor;   ///< Old key id -> id of the key that replaced it.
+    };
+
+    KeyRing& ring() {
+        static KeyRing r;
+        return r;
+    }
+
+    /** @brief A held key by id, copied; empty when none is held under it. */
+    QByteArray heldKey(const QString& kid) {
+        KeyRing& r = ring();
+        const QMutexLocker locked(&r.lock);
+        const auto it = r.keys.constFind(kid);
+        return it == r.keys.constEnd() ? QByteArray() : QByteArray(it->constData(), it->size());
+    }
+
+    /** @brief Every held key, copied. */
+    QList<QByteArray> heldKeys() {
+        KeyRing& r = ring();
+        const QMutexLocker locked(&r.lock);
+        QList<QByteArray> out;
+        for (const QByteArray& key : std::as_const(r.keys)) out.append(QByteArray(key.constData(), key.size()));
+        return out;
+    }
+
+    /** @brief The id of the key that, through any number of rotations, replaced @p kid; @p kid itself if none. */
+    QString newestSuccessor(const KeyRing& r, QString kid) {
+        // Each rotation points its old keys at the key it made, so a chain is
+        // short; bounded all the same.
+        for (int hops = 0; hops < kMaxOldKeys && r.successor.contains(kid); ++hops) kid = r.successor.value(kid);
+        return kid;
+    }
 }
 
 // --- Unlocking ---
@@ -85,6 +158,9 @@ LocalVault::Unlocked LocalVault::unlock(const QString& accountId, const QString&
         int opened = -1;
         result.masterKey = openWrapOfType(vault, kWrapPassword, storageSecret, &opened, &outdated);
         if (result.masterKey.size() == crypto_secretbox_KEYBYTES) {
+            const QString kid = keyId(result.masterKey);
+            bool changed = false;
+
             // A password change whose answer never came leaves two password
             // wraps. The server has just taken this password, so it is the
             // one: the other goes, and no longer opens the vault.
@@ -95,11 +171,22 @@ LocalVault::Unlocked LocalVault::unlock(const QString& accountId, const QString&
                     if (i == opened || wraps.at(i).toObject()["type"].toString() != QLatin1String(kWrapPassword))
                         kept.push_back(wraps.at(i));
                 vault["wraps"] = kept;
-                try {
-                    writeJsonAtomically(path, vault);
-                } catch (const std::exception& e) {
-                    qWarning() << "LocalVault: could not drop a stale password wrap:" << e.what();
+                changed = true;
+            }
+
+            // Each such change made a new key. The one this password opens is
+            // the vault's from now on, as the answer would have settled it, and
+            // the wraps holding the old key go; opened by the old password, no
+            // change reached the server, and the new keys go with their wraps.
+            const QJsonArray pending = vault.value("pending").toArray();
+            if (!pending.isEmpty()) {
+                for (const QJsonValue& entry : pending) {
+                    if (entry.toObject()["to"].toString() != kid) continue;
+                    vault["rotation"] = entry.toObject();
+                    dropWrapsNotHolding(vault, kid, { QLatin1String(kWrapBackup), QLatin1String(kWrapDevice) });
                 }
+                vault.remove("pending");
+                changed = true;
             }
 
             // Made under a lighter setting than today's: wrapped again under
@@ -109,11 +196,21 @@ LocalVault::Unlocked LocalVault::unlock(const QString& accountId, const QString&
             if (outdated) {
                 try {
                     replacePasswordWrap(vault, result.masterKey, storageSecret);
-                    writeJsonAtomically(path, vault);
+                    changed = true;
                 } catch (const std::exception& e) {
                     qWarning() << "LocalVault: could not re-wrap under the current setting:" << e.what();
                 }
             }
+
+            if (changed) {
+                try {
+                    writeJsonAtomically(path, vault);
+                } catch (const std::exception& e) {
+                    qWarning() << "LocalVault: could not rewrite the vault after opening it:" << e.what();
+                }
+            }
+
+            result.oldKeys = openOldKeys(vault.value("rotation").toObject(), result.masterKey);
             return result;
         }
 
@@ -160,21 +257,260 @@ LocalVault::Unlocked LocalVault::unlock(const QString& accountId, const QString&
     return result;
 }
 
-void LocalVault::rekey(const QString& accountId, const QString& oldSecret, const QString& newSecret) {
+// --- Rotating the master key ---
+
+LocalVault::Rotation LocalVault::beginRotation(const QString& accountId, const QByteArray& currentKey,
+                                               const QString& newSecret, bool settled)
+{
+    if (currentKey.size() != crypto_secretbox_KEYBYTES || newSecret.isEmpty())
+        throw std::invalid_argument("LocalVault: no master key or no secret to wrap under");
+
+    Rotation out;
+    out.newKey = QByteArray(crypto_secretbox_KEYBYTES, 0);
+    randombytes_buf(out.newKey.data(), static_cast<size_t>(out.newKey.size()));
+
+    // The slow part first, outside the lock.
+    const QJsonObject wrap = makeWrap(out.newKey, newSecret, kWrapPassword, kPasswordOps, kPasswordMem);
+    out.wrapId = wrap["salt"].toString();
+
     const QMutexLocker locked(&vaultFileLock());
     const QString path = vaultPathFor(accountId);
-    if (!QFile::exists(path))
-        throw std::runtime_error("No vault to re-key for this account");
+    if (path.isEmpty() || !QFile::exists(path)) {
+        wipe(out.newKey);
+        throw std::runtime_error("No vault to rotate");
+    }
 
     QJsonObject vault = readJson(path);
 
-    QByteArray masterKey = openWrapOfType(vault, kWrapPassword, oldSecret);
-    if (masterKey.size() != crypto_secretbox_KEYBYTES)
-        throw std::runtime_error("Current password does not open the local vault");
+    // The session's key must be the vault's: one a rotation already replaced
+    // would leave what was written since under a key nothing keeps.
+    QList<QByteArray> oldKeys{ QByteArray(currentKey.constData(), currentKey.size()) };
+    const QJsonObject rotation = vault.value("rotation").toObject();
+    if (!rotation.isEmpty()) {
+        if (rotation["to"].toString() != keyId(currentKey)) {
+            wipe(oldKeys);
+            wipe(out.newKey);
+            throw std::runtime_error("The session's key is not the vault's current key");
+        }
+        oldKeys += openOldKeys(rotation, currentKey);
+    }
+    if (oldKeys.size() > kMaxOldKeys) {
+        wipe(oldKeys);
+        wipe(out.newKey);
+        throw std::runtime_error("Too many rotations still being sealed again");
+    }
 
-    replacePasswordWrap(vault, masterKey, newSecret);
-    sodium_memzero(masterKey.data(), static_cast<size_t>(masterKey.size()));
+    // A password change never answered may have reached the server all the
+    // same, and only a sign-in with a password tells: its wrap stays. One
+    // settled now would drop it, so none is made until then.
+    QJsonArray pending = vault.value("pending").toArray();
+    if ((settled && !pending.isEmpty()) || pending.size() >= kMaxPending) {
+        wipe(oldKeys);
+        wipe(out.newKey);
+        throw std::runtime_error("A password change is still waiting for its answer");
+    }
+
+    QJsonArray wraps = vault["wraps"].toArray();
+    wraps.push_back(wrap);
+    vault["version"] = kVaultVersion;
+    vault["wraps"]   = wraps;
+
+    const QJsonObject entry = makeRotationEntry(out.newKey, oldKeys);
+    wipe(oldKeys);
+
+    if (settled) {
+        vault["rotation"] = entry;
+        dropWrapsNotHolding(vault, keyId(out.newKey),
+                            { QLatin1String(kWrapPassword), QLatin1String(kWrapBackup), QLatin1String(kWrapDevice) });
+    } else {
+        pending.push_back(entry);
+        vault["pending"] = pending;
+    }
+
+    try {
+        writeJsonAtomically(path, vault);
+    } catch (...) {
+        wipe(out.newKey);
+        throw;
+    }
+    return out;
+}
+
+bool LocalVault::settleRotation(const QString& accountId, const QString& wrapId, bool keep) {
+    if (wrapId.isEmpty()) return false;
+
+    const QMutexLocker locked(&vaultFileLock());
+    const QString path = vaultPathFor(accountId);
+    if (path.isEmpty() || !QFile::exists(path)) return false;
+
+    QJsonObject vault = readJson(path);
+
+    // Only the wrap this rotation made settles it, and only its own entry.
+    QString kid;
+    for (const QJsonValue& v : vault["wraps"].toArray()) {
+        const QJsonObject w = v.toObject();
+        if (w["type"].toString() == QLatin1String(kWrapPassword) && w["salt"].toString() == wrapId)
+            kid = w["holds"].toString();
+    }
+    if (kid.isEmpty()) return false;
+
+    QJsonArray pending = vault.value("pending").toArray();
+    qsizetype at = -1;
+    for (qsizetype i = 0; i < pending.size(); ++i)
+        if (pending.at(i).toObject()["to"].toString() == kid) at = i;
+    if (at < 0) return false;
+
+    if (keep) {
+        // Taken: the server holds this password, so every other change
+        // still waiting goes, with the wraps that held another key.
+        vault["rotation"] = pending.at(at).toObject();
+        vault.remove("pending");
+        dropWrapsNotHolding(vault, kid,
+                            { QLatin1String(kWrapPassword), QLatin1String(kWrapBackup), QLatin1String(kWrapDevice) });
+    } else {
+        // Refused: this one goes, and any other still waiting stays. The
+        // last password wrap is never the one removed.
+        if (passwordWrapCount(vault) > 1) {
+            QJsonArray kept;
+            for (const QJsonValue& v : vault["wraps"].toArray()) {
+                const QJsonObject w = v.toObject();
+                if (w["type"].toString() == QLatin1String(kWrapPassword) && w["salt"].toString() == wrapId) continue;
+                kept.push_back(v);
+            }
+            vault["wraps"] = kept;
+        }
+        pending.removeAt(at);
+        if (pending.isEmpty()) vault.remove("pending");
+        else vault["pending"] = pending;
+    }
+
     writeJsonAtomically(path, vault);
+    return true;
+}
+
+QList<QByteArray> LocalVault::oldKeysFor(const QString& accountId, const QByteArray& currentKey) {
+    if (!isAccountId(accountId) || currentKey.size() != crypto_secretbox_KEYBYTES) return {};
+
+    QJsonObject vault;
+    {
+        const QMutexLocker locked(&vaultFileLock());
+        vault = readJson(vaultPathFor(accountId));
+    }
+    return openOldKeys(vault.value("rotation").toObject(), currentKey);
+}
+
+bool LocalVault::finishRotation(const QString& accountId, const QByteArray& currentKey) {
+    const QMutexLocker locked(&vaultFileLock());
+    const QString path = vaultPathFor(accountId);
+    if (path.isEmpty() || !QFile::exists(path)) return true;
+
+    QJsonObject vault = readJson(path);
+    const QJsonObject rotation = vault.value("rotation").toObject();
+    if (rotation.isEmpty()) return true;
+    if (rotation["to"].toString() != keyId(currentKey)) return false;
+
+    // The old keys were only ever in this entry, sealed under the new one.
+    vault.remove("rotation");
+    writeJsonAtomically(path, vault);
+    return true;
+}
+
+bool LocalVault::rotationInProgress(const QString& accountId) {
+    if (!isAccountId(accountId)) return false;
+
+    const QMutexLocker locked(&vaultFileLock());
+    const QJsonObject vault = readJson(vaultPathFor(accountId));
+    return vault.value("rotation").isObject() || !vault.value("pending").toArray().isEmpty();
+}
+
+QJsonObject LocalVault::makeRotationEntry(const QByteArray& newKey, const QList<QByteArray>& oldKeys) {
+    QJsonArray old;
+    for (const QByteArray& key : oldKeys) {
+        QJsonObject sealed = sealRaw(newKey, key);
+        sealed["kid"] = keyId(key);
+        old.push_back(sealed);
+    }
+
+    QJsonObject entry;
+    entry["to"]  = keyId(newKey);
+    entry["old"] = old;
+    return entry;
+}
+
+QList<QByteArray> LocalVault::openOldKeys(const QJsonObject& entry, const QByteArray& key) {
+    if (entry.isEmpty() || key.size() != crypto_secretbox_KEYBYTES || entry["to"].toString() != keyId(key)) return {};
+
+    QList<QByteArray> out;
+    for (const QJsonValue& v : entry["old"].toArray()) {
+        if (out.size() >= kMaxStoredOldKeys) break;
+
+        QByteArray old;
+        try {
+            old = openRaw(key, v.toObject());
+        } catch (const std::exception&) {
+            // Damaged: what is sealed under it stays unread, as it would anyway.
+            qWarning() << "LocalVault: an old key in the vault could not be opened.";
+        }
+        if (old.size() == crypto_secretbox_KEYBYTES) out.append(old);
+        else wipe(old);
+    }
+    return out;
+}
+
+void LocalVault::dropWrapsNotHolding(QJsonObject& vault, const QString& kid, const QStringList& types) {
+    // A wrap from before key ids holds the key from before the first rotation, never a new one.
+    QJsonArray kept;
+    for (const QJsonValue& v : vault["wraps"].toArray()) {
+        const QJsonObject w = v.toObject();
+        if (types.contains(w["type"].toString()) && w["holds"].toString() != kid) {
+            // Until new codes are wrapped, a code recovers the account and not this device's history.
+            if (w["type"].toString() == QLatin1String(kWrapBackup)) vault["codesStale"] = true;
+            continue;
+        }
+        kept.push_back(v);
+    }
+    vault["wraps"] = kept;
+}
+
+bool LocalVault::isCurrentKey(const QJsonObject& vault, const QString& kid) {
+    // A rotation names it; otherwise the password wrap holds it, or, from
+    // before key ids, says nothing of what it holds.
+    const QString rotatedTo = vault.value("rotation").toObject()["to"].toString();
+    if (!rotatedTo.isEmpty()) return kid == rotatedTo;
+
+    // A key a change still waiting made is not the vault's yet.
+    for (const QJsonValue& entry : vault.value("pending").toArray())
+        if (entry.toObject()["to"].toString() == kid) return false;
+
+    // A password wrap from before key ids holds the key from before the
+    // first rotation, which is the current one while none has happened.
+    bool legacy = false;
+    bool anyHolds = false;
+    for (const QJsonValue& v : vault.value("wraps").toArray()) {
+        const QJsonObject w = v.toObject();
+        if (w["type"].toString() != QLatin1String(kWrapPassword)) continue;
+        if (!w.contains("holds")) {
+            legacy = true;
+            continue;
+        }
+        if (w["holds"].toString() == kid) return true;
+        anyHolds = true;
+    }
+    return legacy || !anyHolds;
+}
+
+bool LocalVault::backupCodesStale(const QString& accountId) {
+    if (!isAccountId(accountId)) return false;
+
+    const QMutexLocker locked(&vaultFileLock());
+    return readJson(vaultPathFor(accountId)).value("codesStale").toBool();
+}
+
+bool LocalVault::hasPendingChange(const QString& accountId) {
+    if (!isAccountId(accountId)) return false;
+
+    const QMutexLocker locked(&vaultFileLock());
+    return !readJson(vaultPathFor(accountId)).value("pending").toArray().isEmpty();
 }
 
 QString LocalVault::addPasswordWrap(const QString& accountId, const QByteArray& masterKey, const QString& newSecret) {
@@ -190,6 +526,9 @@ QString LocalVault::addPasswordWrap(const QString& accountId, const QByteArray& 
         throw std::runtime_error("No vault to add a password wrap to");
 
     QJsonObject vault = readJson(path);
+    if (!isCurrentKey(vault, keyId(masterKey)))
+        throw std::runtime_error("Not the vault's current key");
+
     QJsonArray wraps = vault["wraps"].toArray();
     wraps.push_back(wrap);
     vault["version"] = kVaultVersion;
@@ -224,9 +563,119 @@ void LocalVault::settlePasswordWrap(const QString& accountId, const QString& wra
         const bool isIt = password && w["salt"].toString() == wrapId;
         if (!password || isIt == keep) kept.push_back(v);
     }
-
     vault["wraps"] = kept;
+
+    // Taken: the server holds this password, and no change still waiting does.
+    if (keep) vault.remove("pending");
     writeJsonAtomically(path, vault);
+}
+
+// --- Key ids and the keys in memory ---
+
+QString LocalVault::keyId(const QByteArray& key) {
+    if (key.size() != crypto_secretbox_KEYBYTES) return {};
+
+    static const QByteArray domain(kKeyIdDomain);
+    unsigned char out[8];
+    crypto_generichash_state state;
+    crypto_generichash_init(&state, nullptr, 0, sizeof(out));
+    crypto_generichash_update(&state, reinterpret_cast<const unsigned char*>(domain.constData()),
+                              static_cast<unsigned long long>(domain.size()));
+    crypto_generichash_update(&state, reinterpret_cast<const unsigned char*>(key.constData()),
+                              static_cast<unsigned long long>(key.size()));
+    crypto_generichash_final(&state, out, sizeof(out));
+    return QString::fromLatin1(QByteArray(reinterpret_cast<const char*>(out), sizeof(out)).toHex());
+}
+
+void LocalVault::holdKeys(const QByteArray& currentKey, const QList<QByteArray>& oldKeys) {
+    const QString current = keyId(currentKey);
+    if (current.isEmpty()) return;
+
+    KeyRing& r = ring();
+    const QMutexLocker locked(&r.lock);
+    r.keys.insert(current, QByteArray(currentKey.constData(), currentKey.size()));
+    QSet<QString> replaced;
+    for (const QByteArray& old : oldKeys) {
+        const QString kid = keyId(old);
+        if (kid.isEmpty() || kid == current) continue;
+        r.keys.insert(kid, QByteArray(old.constData(), old.size()));
+        r.successor.insert(kid, current);
+        replaced.insert(kid);
+    }
+
+    // Flat: what pointed at a key replaced now points at the key that
+    // replaced it, so no chain grows with the rotations of a session.
+    for (auto it = r.successor.begin(); it != r.successor.end(); ++it)
+        if (replaced.contains(it.value())) it.value() = current;
+
+    // Never a loop: the key held now is nobody's old key.
+    r.successor.remove(current);
+}
+
+void LocalVault::dropKeys(const QList<QByteArray>& keys) {
+    KeyRing& r = ring();
+    const QMutexLocker locked(&r.lock);
+    for (const QByteArray& key : keys) {
+        const QString kid = keyId(key);
+        if (auto it = r.keys.find(kid); it != r.keys.end()) {
+            wipe(*it);
+            r.keys.erase(it);
+        }
+        r.successor.remove(kid);
+    }
+}
+
+bool LocalVault::isSucceededBy(const QByteArray& key, const QByteArray& newKey) {
+    const QString kid = keyId(key);
+    const QString newKid = keyId(newKey);
+    if (kid.isEmpty() || newKid.isEmpty()) return false;
+    if (kid == newKid) return true;
+
+    KeyRing& r = ring();
+    const QMutexLocker locked(&r.lock);
+    return newestSuccessor(r, kid) == newKid;
+}
+
+bool LocalVault::removeFile(const QString& path) {
+    const QMutexLocker locked(&fileLock(path));
+    return QFile::remove(path);
+}
+
+void LocalVault::releaseOldKeys(const QByteArray& currentKey) {
+    const QString current = keyId(currentKey);
+    if (current.isEmpty()) return;
+
+    KeyRing& r = ring();
+    const QMutexLocker locked(&r.lock);
+    for (auto it = r.keys.begin(); it != r.keys.end();) {
+        if (it.key() != current && newestSuccessor(r, it.key()) == current) {
+            wipe(*it);
+            it = r.keys.erase(it);
+        } else {
+            ++it;
+        }
+    }
+}
+
+void LocalVault::forgetKeys() {
+    KeyRing& r = ring();
+    const QMutexLocker locked(&r.lock);
+    for (QByteArray& key : r.keys) wipe(key);
+    r.keys.clear();
+    r.successor.clear();
+}
+
+QByteArray LocalVault::sealingKey(const QByteArray& key) {
+    const QString kid = keyId(key);
+    if (kid.isEmpty()) return key;
+
+    KeyRing& r = ring();
+    const QMutexLocker locked(&r.lock);
+    const QString newest = newestSuccessor(r, kid);
+    if (newest == kid) return key;
+
+    const auto it = r.keys.constFind(newest);
+    return it == r.keys.constEnd() ? key : QByteArray(it->constData(), it->size());
 }
 
 QByteArray LocalVault::openWithPassword(const QString& accountId, const QString& storageSecret) {
@@ -265,7 +714,7 @@ QByteArray LocalVault::unlockWithDeviceKey(const QString& accountId, const QByte
         if (wrap["type"].toString() != QLatin1String(kWrapDevice)) continue;
 
         try {
-            masterKey = open(wrappingKey, wrap);
+            masterKey = openRaw(wrappingKey, wrap);
         } catch (const std::exception&) {
             // Another device key's, or a damaged one.
         }
@@ -295,10 +744,20 @@ void LocalVault::setDeviceWrap(const QString& accountId, const QByteArray& maste
             kept.push_back(v);
     }
 
+    // Always the vault's current key: one a rotation replaced opens nothing
+    // written since.
+    QByteArray key = sealingKey(masterKey);
+    if (!isCurrentKey(vault, keyId(key))) {
+        wipe(key);
+        throw std::runtime_error("Not the vault's current key");
+    }
+
     QByteArray wrappingKey = deviceWrappingKey(deviceKey);
-    QJsonObject wrap = seal(wrappingKey, masterKey);
+    QJsonObject wrap = sealRaw(wrappingKey, key);
     sodium_memzero(wrappingKey.data(), static_cast<size_t>(wrappingKey.size()));
-    wrap["type"] = QLatin1String(kWrapDevice);
+    wrap["type"]  = QLatin1String(kWrapDevice);
+    wrap["holds"] = keyId(key);
+    wipe(key);
     kept.push_back(wrap);
 
     vault["version"] = kVaultVersion;
@@ -357,31 +816,43 @@ void LocalVault::setBackupCodeWraps(const QString& accountId,
                                     const QByteArray& masterKey,
                                     const QStringList& codes)
 {
-    // The slow part first, outside the lock: a derivation per code.
-    QJsonArray made;
-    for (const QString& code : codes) {
-        const QString secret = backupCodeSecret(code);
-        if (secret.isEmpty()) continue;
-        made.push_back(makeWrap(masterKey, secret, kWrapBackup, kBackupOps, kBackupMem));
+    // Always the vault's current key, as for the device wrap. A rotation
+    // that ended while the codes were being wrapped has a key that replaced
+    // this one: wrapped again under that, once.
+    for (int attempt = 0; attempt < 2; ++attempt) {
+        // The slow part first, outside the lock: a derivation per code.
+        QByteArray key = sealingKey(masterKey);
+        QJsonArray made;
+        for (const QString& code : codes) {
+            const QString secret = backupCodeSecret(code);
+            if (secret.isEmpty()) continue;
+            made.push_back(makeWrap(key, secret, kWrapBackup, kBackupOps, kBackupMem));
+        }
+        const QString kid = keyId(key);
+        wipe(key);
+
+        const QMutexLocker locked(&vaultFileLock());
+        const QString path = vaultPathFor(accountId);
+        if (!QFile::exists(path))
+            throw std::runtime_error("No vault to add backup-code wraps to");
+
+        QJsonObject vault = readJson(path);
+        if (!isCurrentKey(vault, kid)) continue;
+
+        QJsonArray kept;
+        for (const QJsonValue& v : vault["wraps"].toArray()) {
+            if (v.toObject()["type"].toString() != QLatin1String(kWrapBackup))
+                kept.push_back(v);
+        }
+        for (const QJsonValue& w : made) kept.push_back(w);
+
+        vault["version"] = kVaultVersion;
+        vault["wraps"]   = kept;
+        vault.remove("codesStale");
+        writeJsonAtomically(path, vault);
+        return;
     }
-
-    const QMutexLocker locked(&vaultFileLock());
-    const QString path = vaultPathFor(accountId);
-    if (!QFile::exists(path))
-        throw std::runtime_error("No vault to add backup-code wraps to");
-
-    QJsonObject vault = readJson(path);
-
-    QJsonArray kept;
-    for (const QJsonValue& v : vault["wraps"].toArray()) {
-        if (v.toObject()["type"].toString() != QLatin1String(kWrapBackup))
-            kept.push_back(v);
-    }
-    for (const QJsonValue& w : made) kept.push_back(w);
-
-    vault["version"] = kVaultVersion;
-    vault["wraps"]   = kept;
-    writeJsonAtomically(path, vault);
+    throw std::runtime_error("Not the vault's current key");
 }
 
 int LocalVault::backupCodeWrapCount(const QString& accountId) {
@@ -408,19 +879,45 @@ void LocalVault::recoverWithBackupCode(const QString& accountId,
     if (secret.isEmpty())
         throw std::runtime_error("That is not a backup code");
 
-    int usedIndex = -1;
-    QByteArray masterKey = openWrapOfType(vault, kWrapBackup, secret, &usedIndex);
+    QByteArray masterKey = openWrapOfType(vault, kWrapBackup, secret);
     if (masterKey.size() != crypto_secretbox_KEYBYTES)
         throw std::runtime_error("No backup-code wrap on this device matches that code");
 
-    // The server has just consumed this code, so its wrap must go with it -
-    // otherwise a spent code would keep opening the vault forever.
-    QJsonArray wraps = vault["wraps"].toArray();
-    wraps.removeAt(usedIndex);
-    vault["wraps"] = wraps;
+    // Replaced, as at a password change, and settled at once: the server has
+    // taken the new password. The key the code opened, and the old keys of a
+    // rotation still running, stay in the vault until everything is sealed
+    // again under the new one.
+    QList<QByteArray> oldKeys{ masterKey };
+    oldKeys += openOldKeys(vault.value("rotation").toObject(), masterKey);
+    // Every one of them: what is still sealed under the oldest is read with it.
+    while (oldKeys.size() > kMaxStoredOldKeys) {
+        wipe(oldKeys.last());
+        oldKeys.removeLast();
+    }
+    wipe(masterKey);
 
-    replacePasswordWrap(vault, masterKey, newStorageSecret);
-    sodium_memzero(masterKey.data(), static_cast<size_t>(masterKey.size()));
+    QByteArray newKey(crypto_secretbox_KEYBYTES, 0);
+    randombytes_buf(newKey.data(), static_cast<size_t>(newKey.size()));
+
+    // Every password, backup-code and device wrap holds the old key, the spent
+    // code's among them: none of them opens the vault any more.
+    QJsonArray kept;
+    for (const QJsonValue& v : vault["wraps"].toArray()) {
+        const QString type = v.toObject()["type"].toString();
+        if (type == QLatin1String(kWrapPassword) || type == QLatin1String(kWrapBackup)
+            || type == QLatin1String(kWrapDevice))
+            continue;
+        kept.push_back(v);
+    }
+    kept.push_back(makeWrap(newKey, newStorageSecret, kWrapPassword, kPasswordOps, kPasswordMem));
+
+    vault["version"]  = kVaultVersion;
+    vault["wraps"]    = kept;
+    vault["rotation"] = makeRotationEntry(newKey, oldKeys);
+    vault.remove("pending");
+    wipe(oldKeys);
+    wipe(newKey);
+
     writeJsonAtomically(path, vault);
 }
 
@@ -574,6 +1071,16 @@ QString LocalVault::boundServer(const QString& accountId) {
 // --- The shared envelope ---
 
 QJsonObject LocalVault::seal(const QByteArray& key, const QByteArray& plaintext) {
+    // A key a rotation replaced seals under the key that replaced it, and the
+    // envelope says which.
+    QByteArray sealing = sealingKey(key);
+    QJsonObject envelope = sealRaw(sealing, plaintext);
+    envelope["kid"] = keyId(sealing);
+    wipe(sealing);
+    return envelope;
+}
+
+QJsonObject LocalVault::sealRaw(const QByteArray& key, const QByteArray& plaintext) {
     if (key.size() != crypto_secretbox_KEYBYTES)
         throw std::runtime_error("Seal attempted with a key of the wrong size");
 
@@ -596,6 +1103,38 @@ QJsonObject LocalVault::seal(const QByteArray& key, const QByteArray& plaintext)
 }
 
 QByteArray LocalVault::open(const QByteArray& key, const QJsonObject& envelope) {
+    // Under the key it names, when that is held and is not the one given.
+    const QString kid = envelope.value("kid").toString();
+    if (!kid.isEmpty() && kid != keyId(key)) {
+        QByteArray held = heldKey(kid);
+        if (!held.isEmpty()) {
+            const auto wipeHeld = qScopeGuard([&held] { wipe(held); });
+            return openRaw(held, envelope);
+        }
+    }
+
+    // From before key ids: under the key given, or one a rotation replaced.
+    if (kid.isEmpty()) {
+        try {
+            return openRaw(key, envelope);
+        } catch (const std::exception&) {
+            QList<QByteArray> keys = heldKeys();
+            const auto wipeKeys = qScopeGuard([&keys] { wipe(keys); });
+            for (const QByteArray& other : std::as_const(keys)) {
+                if (other == key) continue;
+                try {
+                    return openRaw(other, envelope);
+                } catch (const std::exception&) {
+                }
+            }
+            throw;
+        }
+    }
+
+    return openRaw(key, envelope);
+}
+
+QByteArray LocalVault::openRaw(const QByteArray& key, const QJsonObject& envelope) {
     if (key.size() != crypto_secretbox_KEYBYTES)
         throw std::runtime_error("Open attempted with a key of the wrong size");
 
@@ -671,6 +1210,7 @@ QJsonObject LocalVault::readJson(const QString& path) {
 }
 
 void LocalVault::writeJsonAtomically(const QString& path, const QJsonObject& obj) {
+    const QMutexLocker locked(&fileLock(path));
     QDir().mkpath(QFileInfo(path).absolutePath());
 
     QSaveFile f(path);
@@ -683,6 +1223,152 @@ void LocalVault::writeJsonAtomically(const QString& path, const QJsonObject& obj
 
     // Sealed or not, nothing under the data directory is anyone else's to read.
     QFile::setPermissions(path, QFile::ReadOwner | QFile::WriteOwner);
+}
+
+QRecursiveMutex& LocalVault::fileLock(const QString& path) {
+    // A fixed set, so nothing grows with the files written; two files that
+    // share one only wait for each other.
+    static QRecursiveMutex locks[64];
+    return locks[qHash(path) % 64];
+}
+
+QStringList LocalVault::sealedFilesFor(const QString& accountId) {
+    QDir dir(dataDir());
+    if (!dir.exists() || !isAccountId(accountId)) return {};
+
+    // Every store is a file named "<what>_<account>.json", or with a peer
+    // after the account; not the vault, whose wraps are not files' seals.
+    QFileInfoList found = dir.entryInfoList({ QStringLiteral("*_%1.json").arg(accountId),
+                                              QStringLiteral("*_%1_*.json").arg(accountId) }, QDir::Files);
+    found.erase(std::remove_if(found.begin(), found.end(), [](const QFileInfo& f) {
+        return f.fileName().startsWith(QLatin1String("dm_vault_"));
+    }), found.end());
+
+    // The GIF favourites are sealed under the key itself, in a folder of their own.
+    const QDir gifs(accountFolder(QStringLiteral("gifs"), accountId));
+    if (gifs.exists() && insideDataDir(gifs))
+        found += gifs.entryInfoList({ QStringLiteral("*.json") }, QDir::Files);
+
+    // The notes key, wrapped under each account's key that opens it.
+    const QFileInfo notesKeys(dataDir() + QStringLiteral("/notes_keys.json"));
+    if (notesKeys.exists()) found.append(notesKeys);
+
+    // Oldest written first: what a store wrote lately it is likely to write
+    // again soon, under the new key anyway.
+    std::sort(found.begin(), found.end(), [](const QFileInfo& a, const QFileInfo& b) {
+        return a.lastModified() < b.lastModified();
+    });
+
+    QStringList out;
+    for (const QFileInfo& f : std::as_const(found)) out << f.absoluteFilePath();
+    return out;
+}
+
+namespace {
+    /** @brief Deepest a sealed file's JSON is walked for envelopes; the stores nest a level or two. */
+    constexpr int kMaxResealDepth = 16;
+}
+
+LocalVault::Resealed LocalVault::resealFile(const QString& path, const QByteArray& currentKey,
+                                            const QList<QByteArray>& oldKeys)
+{
+    Resealed result;
+    const QString current = keyId(currentKey);
+    if (current.isEmpty() || oldKeys.isEmpty()) return result;
+
+    QHash<QString, int> oldById;
+    for (int i = 0; i < oldKeys.size(); ++i) oldById.insert(keyId(oldKeys.at(i)), i);
+
+    // Read, sealed and written under the lock every write takes: a store
+    // writing meanwhile writes before or after, never in between.
+    const QMutexLocker locked(&fileLock(path));
+    const QJsonObject file = readJson(path);
+    if (file.isEmpty()) return result;
+
+    // Sealed again under the current key: an envelope it names, or one from
+    // before key ids that an old key opens. One under another key (a
+    // notebook's, another account's) is not this rotation's, and stays.
+    auto resealEnvelope = [&](const QJsonObject& envelope, QJsonObject& out) -> bool {
+        const QString kid = envelope.value("kid").toString();
+        if (kid == current) return false;
+
+        QList<int> tries;
+        if (kid.isEmpty()) {
+            for (int i = 0; i < oldKeys.size(); ++i) tries << i;
+        } else if (oldById.contains(kid)) {
+            tries << oldById.value(kid);
+        } else {
+            return false;
+        }
+
+        for (int i : std::as_const(tries)) {
+            QByteArray plain;
+            try {
+                plain = openRaw(oldKeys.at(i), envelope);
+            } catch (const std::exception&) {
+                continue;
+            }
+
+            const QJsonObject sealed = sealRaw(currentKey, plain);
+            wipe(plain);
+            out = envelope;
+            out["nonce"]  = sealed["nonce"];
+            out["cipher"] = sealed["cipher"];
+            out["kid"]    = current;
+            ++result.resealed;
+            return true;
+        }
+
+        // It names an old key, and that key does not open it: damaged, and as
+        // unreadable after the rotation as before.
+        if (!kid.isEmpty()) ++result.unreadable;
+        return false;
+    };
+
+    std::function<bool(QJsonValue&, int)> walk = [&](QJsonValue& value, int depth) -> bool {
+        if (depth > kMaxResealDepth) return false;
+
+        if (value.isObject()) {
+            QJsonObject obj = value.toObject();
+            if (obj.value("nonce").isString() && obj.value("cipher").isString()) {
+                QJsonObject out;
+                if (!resealEnvelope(obj, out)) return false;
+                value = out;
+                return true;
+            }
+
+            bool changed = false;
+            for (auto it = obj.begin(); it != obj.end(); ++it) {
+                QJsonValue child = it.value();
+                if (walk(child, depth + 1)) {
+                    it.value() = child;
+                    changed = true;
+                }
+            }
+            if (changed) value = obj;
+            return changed;
+        }
+
+        if (value.isArray()) {
+            QJsonArray arr = value.toArray();
+            bool changed = false;
+            for (qsizetype i = 0; i < arr.size(); ++i) {
+                QJsonValue child = arr.at(i);
+                if (walk(child, depth + 1)) {
+                    arr.replace(i, child);
+                    changed = true;
+                }
+            }
+            if (changed) value = arr;
+            return changed;
+        }
+
+        return false;
+    };
+
+    QJsonValue root(file);
+    if (walk(root, 0)) writeJsonAtomically(path, root.toObject());
+    return result;
 }
 
 QStringList LocalVault::storeFilesFor(const QString& accountId, bool setAsideCopies) {
@@ -729,12 +1415,14 @@ QJsonObject LocalVault::makeWrap(const QByteArray& masterKey, const QString& sec
     randombytes_buf(salt.data(), static_cast<size_t>(salt.size()));
 
     QByteArray wrappingKey = deriveWrappingKey(secret, salt, opsLimit, memLimit);
-    QJsonObject wrap = seal(wrappingKey, masterKey);
+    QJsonObject wrap = sealRaw(wrappingKey, masterKey);
     sodium_memzero(wrappingKey.data(), static_cast<size_t>(wrappingKey.size()));
 
     // The setting goes with the wrap, so a later version can raise it and
-    // still open what this one made.
-    wrap["type"] = QLatin1String(type);
+    // still open what this one made; and which key it holds, so a rotation
+    // knows which wraps it leaves behind.
+    wrap["type"]  = QLatin1String(type);
+    wrap["holds"] = keyId(masterKey);
     wrap["salt"] = toB64(salt);
     wrap["ops"]  = static_cast<double>(opsLimit);
     wrap["mem"]  = static_cast<double>(memLimit);
@@ -780,7 +1468,7 @@ QByteArray LocalVault::openWrapOfType(const QJsonObject& vault, const char* type
         QByteArray wrappingKey = deriveWrappingKey(secret, salt, opsLimit, memLimit);
         QByteArray masterKey;
         try {
-            masterKey = open(wrappingKey, wrap);
+            masterKey = openRaw(wrappingKey, wrap);
         } catch (const std::exception&) {
             // Wrong secret for this wrap; try the next one of the same type.
         }
@@ -803,8 +1491,8 @@ QByteArray LocalVault::openWrapOfType(const QJsonObject& vault, const char* type
 void LocalVault::replacePasswordWrap(QJsonObject& vault, const QByteArray& masterKey,
                                      const QString& newSecret)
 {
-    // Backup wraps seal the same master key and survive a password change, which
-    // is what keeps an old backup code working.
+    // The same key, wrapped again: the backup-code and device wraps hold it
+    // too, and stay.
     QJsonArray kept;
     for (const QJsonValue& v : vault["wraps"].toArray()) {
         if (v.toObject()["type"].toString() != QLatin1String(kWrapPassword))

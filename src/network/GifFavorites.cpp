@@ -74,6 +74,13 @@ void GifFavorites::close() {
     emit changed();
 }
 
+void GifFavorites::replaceKey(const QByteArray& newKey) {
+    if (!isOpen() || newKey.isEmpty()) return;
+
+    sodium_memzero(masterKey_.data(), static_cast<size_t>(masterKey_.size()));
+    masterKey_ = QByteArray(newKey.constData(), newKey.size());
+}
+
 bool GifFavorites::contains(const QString& hash) const {
     for (const Entry& e : entries_) if (e.hash == hash) return true;
     return false;
@@ -109,7 +116,7 @@ bool GifFavorites::add(const QByteArray& file, const QString& name, const QSize&
 
     while (entries_.size() > kMaxEntries) {
         const Entry dropped = entries_.takeLast();
-        QFile::remove(filePath(dir, dropped.hash));
+        LocalVault::removeFile(filePath(dir, dropped.hash));
         files_.remove(dropped.hash);
     }
 
@@ -125,7 +132,7 @@ void GifFavorites::remove(const QString& hash) {
     entries_.removeIf([&hash](const Entry& e) { return e.hash == hash; });
     if (entries_.size() == before) return;
 
-    QFile::remove(filePath(dirFor(accountId_), hash));
+    LocalVault::removeFile(filePath(dirFor(accountId_), hash));
     files_.remove(hash);
     saveIndex();
     emit changed();

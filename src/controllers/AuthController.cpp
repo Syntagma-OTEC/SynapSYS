@@ -696,6 +696,21 @@ void AuthController::resumeUnlocked(const QString& storageSecret) {
     startWaiting(QCoreApplication::translate("AuthController", "label.signingIn"));
 }
 
+void AuthController::rewrapRememberedLogin(const QString& accountId, const QByteArray& masterKey) {
+    if (!rememberedSession_) return;
+
+    RememberedLogin remembered = loadRememberedLogin(sessionServerId_);
+    if (!remembered.token.isEmpty() && remembered.accountId == accountId && !remembered.deviceKey.isEmpty()) {
+        try {
+            network::LocalVault::setDeviceWrap(accountId, masterKey, remembered.deviceKey);
+        } catch (const std::exception& e) {
+            // Not fatal: the next start asks for the password.
+            qWarning() << "Could not wrap the new local key for the remembered login:" << e.what();
+        }
+    }
+    wipeBytes(remembered.deviceKey);
+}
+
 void AuthController::setRememberedLoginLocked(const QString& accountId, bool locked, const QByteArray& masterKey) {
     if (!rememberedSession_) return;
     const QString serverId = sessionServerId_;

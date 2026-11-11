@@ -16,11 +16,18 @@
 #include "src/network/DmHistoryStore.h"
 #include "src/network/DmIdentityService.h"
 #include "src/network/LocalVault.h"
+#include "src/network/VaultRotation.h"
+#include "src/network/GifFavorites.h"
+#include "src/network/FavouriteChannels.h"
+#include "src/network/NotifySettings.h"
+#include "src/network/MemberNotes.h"
+#include "src/network/SavedMessages.h"
 #include "src/controllers/MessageController.h"
 
 using synapsys::network::DmIdentityService;
 using synapsys::network::PrekeyService;
 using synapsys::network::LocalVault;
+using synapsys::network::VaultRotation;
 
 namespace synapsys::controller {
 
@@ -43,9 +50,16 @@ namespace {
         bytes.clear();
     }
 
+    /** @brief Overwrites every key in a list, then empties it. */
+    void wipeKeys(QList<QByteArray>& keys) {
+        for (QByteArray& key : keys) wipeBytes(key);
+        keys.clear();
+    }
+
     /** @brief What opening the vault on a worker found. */
     struct OpenedVault {
         QByteArray masterKey;
+        QList<QByteArray> oldKeys;   ///< See LocalVault::Unlocked::oldKeys.
         bool reset = false;          ///< See LocalVault::Unlocked::reset.
         int discarded = 0;           ///< See LocalVault::Unlocked::discarded.
         bool erased = false;         ///< See LocalVault::Unlocked::erased.
@@ -73,6 +87,7 @@ namespace {
             if (!storageSecret.isEmpty()) {
                 const LocalVault::Unlocked vault = LocalVault::unlock(accountId, storageSecret, serverTag, eraseUnreadable);
                 out.masterKey = vault.masterKey;
+                out.oldKeys = vault.oldKeys;
                 out.reset = vault.reset;
                 out.discarded = vault.discarded;
                 out.erased = vault.erased;
@@ -96,13 +111,19 @@ namespace {
                     out.deviceRejected = true;
                     return out;
                 }
+                out.oldKeys = LocalVault::oldKeysFor(accountId, out.masterKey);
             }
+
+            // A rotation still sealing again: what it has not reached yet,
+            // the identity perhaps, opens under the key it names.
+            LocalVault::holdKeys(out.masterKey, out.oldKeys);
 
             out.firstTime = !DmIdentityService::exists(accountId);
             out.identity = out.firstTime ? DmIdentityService::generateAndStore(accountId, out.masterKey)
                                          : DmIdentityService::load(accountId, out.masterKey);
         } catch (const std::exception& e) {
             wipeBytes(out.masterKey);
+            wipeKeys(out.oldKeys);
             out.error = QString::fromUtf8(e.what());
         }
         return out;
@@ -154,13 +175,17 @@ void DmIdentityController::connectSignals() {
 void DmIdentityController::resetPending() {
     // Whatever is still being opened belongs to the session that ended.
     ++openRequest_;
+    ++replaceRequest_;
+    replacing_ = false;
     forgetPendingPasswordChange();
     forgetPendingRecovery();
 }
 
 // --- Password changes ---
 
-void DmIdentityController::onPasswordChangeSubmitted(const QString& oldSecret, const QString& newSecret) {
+void DmIdentityController::onPasswordChangeSubmitted(const QString& oldSecret, const QString& newSecret,
+                                                     const QString& newCredential)
+{
     // The session holds the master key; the old password is not needed to reach it.
     Q_UNUSED(oldSecret)
 
@@ -168,45 +193,189 @@ void DmIdentityController::onPasswordChangeSubmitted(const QString& oldSecret, c
     const QString accountId = session_->dmAccountId();
     if (accountId.isEmpty() || session_->dmMasterKey().isEmpty() || newSecret.isEmpty()) return;
 
-    // A wrap for the new password goes in next to the old one now, on a
-    // worker (Argon2id), and the answer decides which of the two stays. Until
-    // then, and if the answer never comes, both open the vault, so whatever
-    // the server ends up holding, the next login opens it.
+    // A new master key goes in next to the old one now, wrapped under the new
+    // password on a worker (Argon2id), and the answer decides which of the
+    // two stays. Until then, and if the answer never comes, both open the
+    // vault, so whatever the server ends up holding, the next login opens it.
     passwordChangePending_ = true;
+    pendingCredential_ = newCredential;
     const quint64 request = passwordRequest_;
     auto key = std::make_shared<QByteArray>(session_->dmMasterKey().constData(), session_->dmMasterKey().size());
     auto secret = std::make_shared<QString>(newSecret.constData(), newSecret.size());
+    const QFuture<void> codesBefore = vaultWork_;
+    const QFuture<void> replaceBefore = replaceWork_;
 
-    auto* watcher = new QFutureWatcher<QString>(this);
-    connect(watcher, &QFutureWatcher<QString>::finished, this, [this, watcher, request, accountId] {
-        const QString wrapId = watcher->future().result();
+    auto* watcher = new QFutureWatcher<LocalVault::Rotation>(this);
+    connect(watcher, &QFutureWatcher<LocalVault::Rotation>::finished, this, [this, watcher, request, accountId] {
+        LocalVault::Rotation made = watcher->future().takeResult();
         watcher->deleteLater();
+        const auto wipeMade = qScopeGuard([&made] { wipeBytes(made.newKey); });
 
         // Given up on meanwhile: both wraps stay, and the next login settles them.
         if (request != passwordRequest_ || !passwordChangePending_) return;
 
-        if (wrapId.isEmpty()) {
+        if (made.wrapId.isEmpty()) {
             // The master key itself is untouched, so this session keeps
             // working; a login with the new password is the one that would fail.
             qWarning() << "DM: the local vault could not be wrapped under the new password.";
             forgetPendingPasswordChange();
+            applyPendingBackupCodeWraps();
             return;
         }
 
-        pendingWrapId_ = wrapId;
+        // An empty key: no new one could be made, and the current one was
+        // wrapped under the new password instead.
+        pendingWrapId_ = made.wrapId;
+        pendingNewKey_ = QByteArray(made.newKey.constData(), made.newKey.size());
         if (passwordAnswer_ != PasswordAnswer::None) settlePasswordChange(accountId);
     });
-    watcher->setFuture(QtConcurrent::run([accountId, key, secret] {
-        QString wrapId;
+    watcher->setFuture(QtConcurrent::run([accountId, key, secret, codesBefore, replaceBefore] {
+        // Codes still being wrapped wrap the key this replaces: they land
+        // first, and go with it. A replacement of the local keys still
+        // running ends first too, and its key is the one replaced here.
+        QFuture<void> codes = codesBefore;
+        codes.waitForFinished();
+        QFuture<void> replacing = replaceBefore;
+        replacing.waitForFinished();
+        {
+            QByteArray current = LocalVault::sealingKey(*key);
+            wipeBytes(*key);
+            *key = current;
+        }
+
+        LocalVault::Rotation made;
         try {
-            wrapId = LocalVault::addPasswordWrap(accountId, *key, *secret);
+            made = LocalVault::beginRotation(accountId, *key, *secret, false);
         } catch (const std::exception& e) {
-            qWarning() << "DM: could not add the new password's wrap:" << e.what();
+            // The request is on its way to the server regardless: the new
+            // password must open the vault whatever the answer, so the key
+            // that is there is wrapped under it, as before rotations.
+            qWarning() << "DM: no new local key for the password change:" << e.what();
+            try {
+                made.wrapId = LocalVault::addPasswordWrap(accountId, *key, *secret);
+            } catch (const std::exception& again) {
+                qWarning() << "DM: could not add the new password's wrap:" << again.what();
+            }
         }
         wipeBytes(*key);
         wipeString(*secret);
-        return wrapId;
+        return made;
     }));
+}
+
+void DmIdentityController::replaceLocalKeys(const QString& storageSecret, const QString& credential) {
+    const QString accountId = session_->dmAccountId();
+    if (accountId.isEmpty() || session_->dmMasterKey().isEmpty() || storageSecret.isEmpty()) {
+        emit localKeysReplaced(false, QStringLiteral("NO_VAULT"));
+        return;
+    }
+
+    // One change of key at a time: a password change waiting for its answer
+    // has a new key of its own in the vault.
+    if (replacing_ || passwordChangePending_) {
+        emit localKeysReplaced(false, QStringLiteral("BUSY"));
+        return;
+    }
+
+    replacing_ = true;
+    const quint64 request = ++replaceRequest_;
+    auto key = std::make_shared<QByteArray>(session_->dmMasterKey().constData(), session_->dmMasterKey().size());
+    auto secret = std::make_shared<QString>(storageSecret.constData(), storageSecret.size());
+
+    struct Made {
+        LocalVault::Rotation rotation;
+        QString error;
+    };
+    const QFuture<void> codesBefore = vaultWork_;
+
+    auto* watcher = new QFutureWatcher<Made>(this);
+    connect(watcher, &QFutureWatcher<Made>::finished, this, [this, watcher, request, accountId, credential] {
+        Made made = watcher->future().takeResult();
+        watcher->deleteLater();
+        const auto wipeMade = qScopeGuard([&made] { wipeBytes(made.rotation.newKey); });
+
+        // A logout since: the vault holds the new key, and the next login opens it.
+        if (request != replaceRequest_ || session_->dmAccountId() != accountId) return;
+        replacing_ = false;
+
+        if (!made.error.isEmpty()) {
+            emit localKeysReplaced(false, made.error);
+            applyPendingBackupCodeWraps();
+            return;
+        }
+
+        switchToKey(accountId, made.rotation.newKey);
+
+        // The codes wrapped the old key, and went with it.
+        if (!credential.isEmpty()) socketManager_->sendBackupCodeRegenerate(credential);
+        emit localKeysReplaced(true, QString());
+        applyPendingBackupCodeWraps();
+    });
+    const QFuture<Made> future = QtConcurrent::run([accountId, key, secret, codesBefore] {
+        QFuture<void> codes = codesBefore;
+        codes.waitForFinished();
+
+        Made made;
+        try {
+            // The new wrap is made under this secret and the old ones go, so
+            // it must be the password's: a mistyped one would lock the vault.
+            QByteArray opened = LocalVault::openWithPassword(accountId, *secret);
+            const bool matches = !opened.isEmpty() && LocalVault::keyId(opened) == LocalVault::keyId(*key);
+            wipeBytes(opened);
+
+            // A password change never answered may have reached the server:
+            // its wrap must stay until a sign-in says which password holds.
+            if (!matches) made.error = QStringLiteral("WRONG_PASSWORD");
+            else if (LocalVault::hasPendingChange(accountId)) made.error = QStringLiteral("PENDING");
+            else {
+                made.rotation = LocalVault::beginRotation(accountId, *key, *secret, true);
+
+                // Held at once, not when the answer reaches the UI: a copy of
+                // the old key used meanwhile goes to the new one.
+                LocalVault::holdKeys(made.rotation.newKey, { *key });
+            }
+        } catch (const std::exception& e) {
+            qWarning() << "DM: could not replace the local keys:" << e.what();
+            made.error = QString::fromUtf8(e.what());
+        }
+        wipeBytes(*key);
+        wipeString(*secret);
+        return made;
+    });
+
+    // A password change submitted meanwhile waits for it; see onPasswordChangeSubmitted().
+    replaceWork_ = future;
+    watcher->setFuture(future);
+}
+
+void DmIdentityController::switchToKey(const QString& accountId, const QByteArray& newKey) {
+    if (accountId.isEmpty() || session_->dmAccountId() != accountId || newKey.isEmpty()) return;
+
+    QByteArray oldKey(session_->dmMasterKey().constData(), session_->dmMasterKey().size());
+    QList<QByteArray> oldKeys = LocalVault::oldKeysFor(accountId, newKey);
+
+    // The session's key is one of them whatever the vault could be read for.
+    if (!oldKeys.contains(oldKey)) oldKeys.prepend(QByteArray(oldKey.constData(), oldKey.size()));
+    const auto wipeOld = qScopeGuard([&oldKey, &oldKeys] {
+        wipeBytes(oldKey);
+        wipeKeys(oldKeys);
+    });
+
+    // Held first: from here on anything sealed under the old key, by a worker
+    // still holding a copy of it too, goes under the new one.
+    LocalVault::holdKeys(newKey, oldKeys);
+    session_->replaceDmMasterKey(newKey);
+
+    network::DmHistoryStore::replaceKey(oldKey, newKey);
+    network::GifFavorites::instance().replaceKey(newKey);
+    network::FavouriteChannels::instance().replaceKey(newKey);
+    network::NotifySettings::instance().replaceKey(newKey);
+    network::MemberNotes::instance().replaceKey(newKey);
+    network::SavedMessages::instance().replaceKey(newKey);
+
+    emit masterKeyReplaced(accountId);
+
+    VaultRotation::start(accountId, newKey, oldKeys);
 }
 
 void DmIdentityController::onProfileUpdateSucceeded() {
@@ -229,14 +398,31 @@ void DmIdentityController::onProfileUpdateFailed() {
 }
 
 void DmIdentityController::settlePasswordChange(const QString& accountId) {
-    // Taken, the new wrap kept and the old one dropped; refused, the new one goes.
+    // Taken, the new key kept and the old wraps dropped; refused, the new key goes.
+    const bool keep = passwordAnswer_ == PasswordAnswer::Accepted;
+    bool settled = false;
     try {
-        if (!accountId.isEmpty())
-            LocalVault::settlePasswordWrap(accountId, pendingWrapId_, passwordAnswer_ == PasswordAnswer::Accepted);
+        if (accountId.isEmpty()) {
+        } else if (pendingNewKey_.isEmpty()) {
+            // No new key was made: only which password wrap stays.
+            LocalVault::settlePasswordWrap(accountId, pendingWrapId_, keep);
+        } else {
+            settled = LocalVault::settleRotation(accountId, pendingWrapId_, keep);
+        }
     } catch (const std::exception& e) {
+        // Left pending: the next login with the new password takes the new key.
         qWarning() << "DM: could not settle the vault's password wraps:" << e.what();
     }
+
+    if (keep && settled) {
+        switchToKey(accountId, pendingNewKey_);
+
+        // The codes wrapped the old key, and went with it.
+        if (!pendingCredential_.isEmpty()) socketManager_->sendBackupCodeRegenerate(pendingCredential_);
+    }
+
     forgetPendingPasswordChange();
+    applyPendingBackupCodeWraps();
 }
 
 void DmIdentityController::forgetPendingPasswordChange() {
@@ -244,6 +430,8 @@ void DmIdentityController::forgetPendingPasswordChange() {
     passwordChangePending_ = false;
     passwordAnswer_ = PasswordAnswer::None;
     pendingWrapId_.clear();
+    wipeBytes(pendingNewKey_);
+    wipeString(pendingCredential_);
 }
 
 // --- Backup-code wraps ---
@@ -268,6 +456,10 @@ void DmIdentityController::applyPendingBackupCodeWraps() {
     // registration and DM provisioning complete in no guaranteed order.
     if (session_->dmAccountId().isEmpty() || session_->dmMasterKey().isEmpty()) return;
     if (session_->dmAccountId() != pendingCodesAccountId_) return;
+
+    // Nor while the key is being replaced: the codes wrap the key that stays,
+    // so they wait for the change to settle.
+    if (passwordChangePending_ || replacing_) return;
 
     // On a worker: a derivation per code, eight of them, is seconds on a slow machine.
     const QString accountId = session_->dmAccountId();
@@ -333,6 +525,7 @@ void DmIdentityController::onRecoverySucceeded() {
         // The nuclear option, working as intended. The account is back; the DM
         // material on this device is not, because that is what this path is.
         // Nothing still waiting to be written may bring a history file back.
+        VaultRotation::stop();
         network::DmHistoryStore::closeAll();
         const int removed = LocalVault::purge(accountId);
         qInfo() << "DM: seed-phrase recovery - purged" << removed
@@ -350,7 +543,7 @@ void DmIdentityController::onRecoverySucceeded() {
     vaultWork_ = QtConcurrent::run([accountId, code, secret] {
         try {
             LocalVault::recoverWithBackupCode(accountId, *code, *secret);
-            qInfo() << "DM: backup-code recovery - local key material re-wrapped under the new password.";
+            qInfo() << "DM: backup-code recovery - a new local key under the new password; files are sealed again at the next sign-in.";
         } catch (const std::exception& e) {
             // Expected on a device that never held this account's vault. The next login
             // resets and regenerates.
@@ -429,13 +622,24 @@ void DmIdentityController::ensureDmIdentity(const QString& accountId, QString st
 
         const auto wipeOpened = qScopeGuard([&opened] {
             wipeBytes(opened.masterKey);
+            wipeKeys(opened.oldKeys);
             wipeBytes(opened.identity.dhPrivateKey);
             wipeBytes(opened.identity.signPrivateKey);
         });
 
         // A logout, or another login, since: not this session's to install,
-        // and the hold, if any, is the newer one's.
-        if (request != openRequest_) return;
+        // and the hold, if any, is the newer one's. The keys it held go,
+        // unless the session that is up opened the same vault.
+        if (request != openRequest_) {
+            // Not while a newer opening runs: it may hold these very keys.
+            if (openPending_ == 0 && session_->dmMasterKey() != opened.masterKey) {
+                QList<QByteArray> held = opened.oldKeys;
+                held.prepend(opened.masterKey);
+                LocalVault::dropKeys(held);
+                wipeKeys(held);
+            }
+            return;
+        }
         openPending_ = 0;
         const auto release = qScopeGuard([this] { socketManager_->holdFrames(false); });
 
@@ -451,7 +655,7 @@ void DmIdentityController::ensureDmIdentity(const QString& accountId, QString st
         }
 
         installIdentity(accountId, opened.masterKey, opened.identity, opened.firstTime, opened.reset, opened.discarded,
-                        opened.erased);
+                        opened.erased, opened.oldKeys);
     });
 
     // An account its Apoptosis Code erased signs in with two secrets, and
@@ -468,7 +672,7 @@ void DmIdentityController::ensureDmIdentity(const QString& accountId, QString st
 
 void DmIdentityController::installIdentity(const QString& accountId, const QByteArray& masterKey,
                                            const DmIdentityService::Identity& identity, bool isFirstTimeIdentity,
-                                           bool reset, int discarded, bool quiet)
+                                           bool reset, int discarded, bool quiet, const QList<QByteArray>& oldKeys)
 {
     try {
         if (reset && !quiet) {
@@ -498,6 +702,13 @@ void DmIdentityController::installIdentity(const QString& accountId, const QByte
         applyPendingBackupCodeWraps();
 
         emit identityReady();
+
+        // A password change taken by a sign-in rather than its answer dropped
+        // the codes' wraps, and nobody asked for new ones yet.
+        if (LocalVault::backupCodesStale(accountId)) emit backupCodesStale();
+
+        // A rotation a kill or a sign-out cut short goes on where it was.
+        if (!oldKeys.isEmpty()) VaultRotation::start(accountId, masterKey, oldKeys);
 
         // Said once everything is up: what this device had for the account
         // was set aside, and the people it talked to will see a new key.

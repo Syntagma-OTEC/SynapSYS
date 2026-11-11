@@ -56,6 +56,7 @@
 #include "src/network/SavedMessages.h"
 #include "src/network/KnownAccounts.h"
 #include "src/network/LocalVault.h"
+#include "src/network/VaultRotation.h"
 #include "src/utils/AppLockSettings.h"
 #include "src/network/ReadStateStore.h"
 #include "src/ui/components/views/DmConversationsView.h"
@@ -337,6 +338,11 @@ void AppController::connectSignals() {
         threadComposer_->retryAttachments();
     });
 
+    // A new master key: the remembered login's wrap is made again for it.
+    connect(dmIdentityController_, &DmIdentityController::masterKeyReplaced, this, [this](const QString& accountId) {
+        authController_->rewrapRememberedLogin(accountId, session_->dmMasterKey());
+    });
+
     // DM images and files live on disk per account, which is known once its identity is.
     connect(dmIdentityController_, &DmIdentityController::identityReady, this, [this] {
         synapsys::utils::AttachmentImages::instance().setDmAccount(session_->dmAccountId());
@@ -450,6 +456,12 @@ void AppController::connectSignals() {
     // aside, and everyone it wrote to will see a new safety number.
     connect(dmIdentityController_, &DmIdentityController::identityReplaced, this, [this](int) {
         prompts_->warn(text("messageBox.dmIdentityReplaced.title"), text("messageBox.dmIdentityReplaced.body"));
+    }, Qt::QueuedConnection);
+
+    // Not after a recovery: new codes are on their way then anyway.
+    connect(dmIdentityController_, &DmIdentityController::backupCodesStale, this, [this] {
+        if (recoveryReplacementDue_) return;
+        prompts_->warn(text("messageBox.backupCodesStale.title"), text("messageBox.backupCodesStale.body"));
     }, Qt::QueuedConnection);
 
     // After a recovery the server holds no recovery key for the account, and
@@ -939,8 +951,11 @@ void AppController::leaveServer(bool toSignIn) {
     network::BlockedUsers::instance().clear();
     uiController->getMessageModel()->clear();
 
-    // Written out and dropped from memory before the key that seals them goes.
+    // Written out and dropped from memory before the key that seals them goes;
+    // a rotation still sealing again stops first, and goes on at the next sign-in.
+    network::VaultRotation::stop();
     network::DmHistoryStore::closeAll();
+    network::LocalVault::forgetKeys();
 
     // Drops user, channel, DM peer, ephemeral caches/dividers, pending DM
     // modes, and scrubs the DM identity + storage password. A switch keeps
@@ -1080,6 +1095,10 @@ void AppController::onChangeProfileTriggered() {
 
     connect(page, &UserSettingsPage::passwordChangeSubmitted,
             dmIdentityController_, &DmIdentityController::onPasswordChangeSubmitted);
+    connect(page, &UserSettingsPage::localKeysReplaceRequested,
+            dmIdentityController_, &DmIdentityController::replaceLocalKeys);
+    connect(dmIdentityController_, &DmIdentityController::localKeysReplaced,
+            page, &UserSettingsPage::onLocalKeysReplaced);
     connect(page, &UserSettingsPage::backupCodeRegenerationRequested,
             socketManager, &SocketManager::sendBackupCodeRegenerate);
     connect(page, &UserSettingsPage::recoveryProvisionRequested,
@@ -1199,8 +1218,10 @@ void AppController::eraseAccountHere(const QString& accountId, quint64 userId, c
     // remembered sign-in. Files saved elsewhere are the user's and stay.
     // The login goes on from here as a first one on a new device.
     // Nothing still waiting to be written may bring a file of it back.
+    synapsys::network::VaultRotation::stop();
     synapsys::network::DmHistoryStore::closeAll();
     synapsys::network::LocalVault::eraseAccount(accountId);
+    synapsys::network::LocalVault::forgetKeys();
 
     // The personal notebooks, their pictures and files, and My calendar too: this device's, under every account,
     // so whoever made the code sign in sees none of them. A fresh, empty set opens with the sign-in that goes on.
@@ -1235,8 +1256,11 @@ void AppController::showForcedPasswordChange(const User& user) {
     auto* page = new ForcePasswordPage(QString::number(user.userId()), *socketManager);
     page->setUsername(user.username());
 
-    connect(page, &ForcePasswordPage::passwordChangeSubmitted,
-            dmIdentityController_, &DmIdentityController::onPasswordChangeSubmitted);
+    // No codes asked for with it: the recovery provision below issues them.
+    connect(page, &ForcePasswordPage::passwordChangeSubmitted, dmIdentityController_,
+            [this](const QString& oldSecret, const QString& newSecret) {
+                dmIdentityController_->onPasswordChangeSubmitted(oldSecret, newSecret);
+            });
     // The server made this account without a seed phrase or backup codes,
     // since only the client can hold either. Issued now, under the password
     // just chosen, and shown once like after a registration.

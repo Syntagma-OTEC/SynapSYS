@@ -79,6 +79,12 @@ namespace synapsys::network {
         /** @brief Forgets the open account's settings (they stay saved). */
         void close();
 
+        /**
+         * @brief Seals under @p newKey from now on, the old key wiped; for a rotation (LocalVault::beginRotation).
+         * @param newKey The master key that replaced the one this was opened with.
+         */
+        void replaceKey(const QByteArray& newKey);
+
         bool isOpen() const { return !accountId_.isEmpty(); }
 
         /** @return A place's own settings; the defaults when it has none. */

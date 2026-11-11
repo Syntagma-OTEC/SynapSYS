@@ -281,6 +281,14 @@ New Identity: %3</translation>
             <source>label.serverKeys</source>
             <translation>Ctrl+%1</translation>
         </message>
+        <message>
+            <source>messageBox.backupCodesStale.title</source>
+            <translation>Make new backup codes</translation>
+        </message>
+        <message>
+            <source>messageBox.backupCodesStale.body</source>
+            <translation>This device&apos;s local keys were replaced, so your backup codes no longer keep its direct messages. They still recover your account. Make new ones in Settings › Security.</translation>
+        </message>
     </context>
     <context>
         <name>DateTimeFormat</name>
@@ -1488,6 +1496,60 @@ You will be shown the new codes once. Continue?</translation>
         <message>
             <source>option.headerMenu</source>
             <translation>Header menu</translation>
+        </message>
+        <message>
+            <source>label.groupThisDevice</source>
+            <translation>This device</translation>
+        </message>
+        <message>
+            <source>label.localKeysRow</source>
+            <translation>Local keys</translation>
+        </message>
+        <message>
+            <source>label.localKeysInfo</source>
+            <translation>Everything this device keeps for your account is sealed under a key your password opens. Replace it if a copy of these files may have leaked together with your password. You get new backup codes.</translation>
+        </message>
+        <message>
+            <source>label.replaceLocalKeysButton</source>
+            <translation>Replace local keys</translation>
+        </message>
+        <message>
+            <source>label.replaceLocalKeysConfirmTitle</source>
+            <translation>Replace local keys?</translation>
+        </message>
+        <message>
+            <source>label.replaceLocalKeysConfirmBody</source>
+            <translation>This device makes a new key and seals everything it keeps under it again, in the background. A copy of these files taken before, even with your password, opens nothing written afterwards.
+
+All eight of your current backup codes stop working, and you will be shown new ones once. Continue?</translation>
+        </message>
+        <message>
+            <source>label.replaceLocalKeysDoneTitle</source>
+            <translation>Local keys replaced</translation>
+        </message>
+        <message>
+            <source>label.replaceLocalKeysDoneBody</source>
+            <translation>Everything on this device is being sealed again under the new key; you can go on using the app meanwhile. Keep the new backup codes somewhere safe.</translation>
+        </message>
+        <message>
+            <source>label.replaceLocalKeysFailedTitle</source>
+            <translation>Local keys not replaced</translation>
+        </message>
+        <message>
+            <source>errorMsg.replaceLocalKeysWrongPassword</source>
+            <translation>That is not your current password.</translation>
+        </message>
+        <message>
+            <source>errorMsg.replaceLocalKeysBusy</source>
+            <translation>A password change is still being finished. Try again in a moment.</translation>
+        </message>
+        <message>
+            <source>errorMsg.replaceLocalKeysFailed</source>
+            <translation>The new key could not be written. Nothing was changed.</translation>
+        </message>
+        <message>
+            <source>errorMsg.replaceLocalKeysPending</source>
+            <translation>A password change was not confirmed by the server yet. Sign out and in again with your password, then try once more.</translation>
         </message>
     </context>
     <context>

@@ -128,18 +128,38 @@ public slots:
     void clearLocalPrekeys();
 
     /**
-     * @brief Adds a wrap for the new password next to the old one.
+     * @brief Makes a new master key, wrapped under the new password, next to the old one.
      *
-     * On a worker. The server's answer then keeps one of the two: the new
-     * one if it took the change, the old one if it refused. An answer that
-     * never comes (the connection ended) leaves both, and the next login with
-     * a password keeps the one that password opens.
+     * On a worker (LocalVault::beginRotation, pending). The server's answer
+     * then keeps one of the two: the new key if it took the change, and every
+     * file is sealed again under it; the old one if it refused. An answer
+     * that never comes (the connection ended) leaves both, and the next login
+     * with a password keeps the one that password opens.
+     *
+     * Until linked devices (17d) the backup codes wrap the master key, so a
+     * new key needs new codes: once the change is taken, they are asked for
+     * with @p newCredential, and shown.
      *
      * @param oldSecret The storage secret currently on the vault (unused: the
      *        session holds the master key).
      * @param newSecret The new password's storage secret.
+     * @param newCredential The new password's credential, for the new codes; empty for none.
      */
-    void onPasswordChangeSubmitted(const QString& oldSecret, const QString& newSecret);
+    void onPasswordChangeSubmitted(const QString& oldSecret, const QString& newSecret,
+                                   const QString& newCredential = QString());
+
+    /**
+     * @brief Replaces this device's master key, with the password unchanged.
+     *
+     * Settings -> Security, "Replace local keys". Checks that @p storageSecret
+     * opens the vault, makes a new key under it, seals every file again in
+     * the background, and asks for new backup codes with @p credential.
+     * localKeysReplaced() says how it went.
+     *
+     * @param storageSecret The current password's storage secret.
+     * @param credential The current password's credential, for the new codes.
+     */
+    void replaceLocalKeys(const QString& storageSecret, const QString& credential);
 
     /**
      * @brief Supplies this account's plaintext backup codes so wraps can be written.
@@ -156,11 +176,12 @@ public slots:
      * @brief Remembers a submitted backup-code recovery until the server rules on it.
      *
      * On success the master key is reopened through that code's wrap, so the
-     * account keeps its DM history.
+     * account keeps its DM history, and replaced by a new one under the new
+     * password (LocalVault::recoverWithBackupCode).
      *
      * @param accountId The account being recovered.
      * @param code The backup code supplied.
-     * @param newSecret The storage secret to re-wrap under.
+     * @param newSecret The storage secret the new key is wrapped under.
      */
     void onBackupCodeRecoverySubmitted(const QString& accountId,
                                        const QString& code,
@@ -196,6 +217,22 @@ signals:
      * @param discarded How many store files were set aside.
      */
     void identityReplaced(int discarded);
+
+    /**
+     * @brief The session's master key was replaced; the remembered login's wrap follows it.
+     * @param accountId The account.
+     */
+    void masterKeyReplaced(const QString& accountId);
+
+    /**
+     * @brief How replaceLocalKeys() went.
+     * @param ok true once the new key is in place.
+     * @param error Why not: WRONG_PASSWORD, BUSY, PENDING or a description.
+     */
+    void localKeysReplaced(bool ok, const QString& error);
+
+    /** @brief The backup codes no longer keep this device's history: new ones should be made. */
+    void backupCodesStale();
 
 private:
     /** @brief The per-login session state. */
@@ -256,6 +293,18 @@ private:
     void forgetPendingPasswordChange();
 
     /**
+     * @brief Puts a new master key in place of the session's.
+     *
+     * The keys it replaced are held, so what is not sealed again yet still
+     * opens; the open stores seal under the new key from now on; and the
+     * files are sealed again in the background (VaultRotation).
+     *
+     * @param accountId The account.
+     * @param newKey The vault's new current key.
+     */
+    void switchToKey(const QString& accountId, const QByteArray& newKey);
+
+    /**
      * @brief Puts an opened vault's identity in the session and provisions prekeys.
      * @param accountId The account.
      * @param masterKey Its master key.
@@ -263,10 +312,13 @@ private:
      * @param isFirstTimeIdentity Whether the identity was just made.
      * @param reset Whether the vault was set aside and started afresh.
      * @param discarded How many store files were set aside.
+     * @param quiet Nothing is said of a reset.
+     * @param oldKeys The keys a rotation in progress replaced; its sealing goes on.
      */
     void installIdentity(const QString& accountId, const QByteArray& masterKey,
                          const network::DmIdentityService::Identity& identity, bool isFirstTimeIdentity,
-                         bool reset, int discarded, bool quiet = false);
+                         bool reset, int discarded, bool quiet = false,
+                         const QList<QByteArray>& oldKeys = {});
 
     /**
      * @brief A fresh set of codes arrived; rewrite the wraps for this account.
@@ -316,6 +368,21 @@ private:
     /** @brief The new password's wrap, once the worker has added it. */
     QString pendingWrapId_;
 
+    /** @brief The new master key the pending password change made; wiped when it settles. */
+    QByteArray pendingNewKey_;
+
+    /** @brief The new password's credential, for the new backup codes once the change is taken. */
+    QString pendingCredential_;
+
+    /** @brief A replaceLocalKeys() is running. */
+    bool replacing_ = false;
+
+    /** @brief Moves on with every replaceLocalKeys() and logout; an older one's result is dropped. */
+    quint64 replaceRequest_ = 0;
+
+    /** @brief The last replaceLocalKeys() worker, which a password change waits for. */
+    QFuture<void> replaceWork_;
+
     /** @brief What the server said to the pending password change. */
     enum class PasswordAnswer { None, Accepted, Refused };
 
@@ -356,7 +423,7 @@ private:
     /** @brief Backup code supplied for the pending recovery. */
     QString pendingRecoveryCode_;
 
-    /** @brief Storage secret to re-wrap under if the recovery is accepted. */
+    /** @brief Storage secret to wrap the new key under if the recovery is accepted. */
     QString pendingRecoveryNewSecret_;
 };
 
