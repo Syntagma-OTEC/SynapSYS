@@ -382,7 +382,7 @@ synapsys_add_test(tst_readstatestore   ${CMAKE_SOURCE_DIR}/src/network/ReadState
 # share is tests/support/ProtocolCase.h.
 # ---------------------------------------------------------------------------
 if(TARGET Qt6::Network AND TARGET Qt6::Sql)
-    foreach(part apoptosis accounts channels calls chat roles dms media search sessions reflexes reflex_forms logins)
+    foreach(part apoptosis accounts channels calls chat roles dms media search sessions reflexes reflex_forms logins integrity)
         set(name tst_protocol_${part})
         synapsys_add_test(${name} support/ProtocolCase.h
                           ${CMAKE_SOURCE_DIR}/src/utils/FileCrypto.cpp ${CMAKE_SOURCE_DIR}/src/utils/NCCrypt.cpp

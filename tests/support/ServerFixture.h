@@ -116,6 +116,18 @@ namespace synapsys::test {
             process_.waitForFinished(2000);
         }
 
+        /**
+         * @brief Restarts the server as the first start after an update would: every row is sealed again.
+         *
+         * For a case that sets up data as an older server left it, written
+         * straight to the database: without this the rows it wrote carry no
+         * seal and the server ignores them (RowSeal.h).
+         */
+        bool restartSealingRows(QString* why) {
+            QFile::remove(workDir_.path() + QStringLiteral("/integrity-rows-v1"));
+            return restart(why);
+        }
+
         /** @return The server binary these cases run. */
         QString binary() const { return binary_; }
 

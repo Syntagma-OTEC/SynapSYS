@@ -47,12 +47,23 @@ private:
         return rows.isEmpty() ? QString() : rows.first().value(0).toString();
     }
 
+    /**
+     * @brief Writes what an account keeps of its password as an older server left it.
+     *
+     * Straight to the database, then sealed as the first start of a new version
+     * seals what an older one left (RowSeal.h); otherwise the row is ignored.
+     */
     bool setStoredPassword(const QString& userId, const QString& stored) {
         QString why;
         server_.query(QStringLiteral("UPDATE users SET hashed_password = '%1' WHERE user_id = %2")
                           .arg(stored, QString::number(userId.toULongLong())), &why);
         if (!why.isEmpty()) qWarning() << why;
-        return why.isEmpty() && storedPassword(userId) == stored;
+        if (!why.isEmpty() || storedPassword(userId) != stored) return false;
+        if (!server_.restartSealingRows(&why)) {
+            qWarning().noquote() << why;
+            return false;
+        }
+        return true;
     }
 
     /** @brief Crowds the logins: strangers' attempts, enough to stay over the threshold for a while. */

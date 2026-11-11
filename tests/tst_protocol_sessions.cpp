@@ -1066,7 +1066,8 @@ private slots:
             QVERIFY2(why.isEmpty(), qPrintable(why));
         }
 
-        QVERIFY2(server_.restart(&why), qPrintable(why));
+        // Sealed as the first start of a new version seals what an older one left.
+        QVERIFY2(server_.restartSealingRows(&why), qPrintable(why));
 
         // The category's set with the channel's laid over it: still closed to everyone but the crew,
         // the quiet role still unable to write, and nothing left to fold.
