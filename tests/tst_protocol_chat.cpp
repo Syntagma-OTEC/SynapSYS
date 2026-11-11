@@ -75,8 +75,9 @@ private slots:
                               .arg(coll).arg(moved).arg(forged));
 
         QVERIFY2(!original.isEmpty(), "the original message lost its words");
-        QVERIFY2(movedText.isEmpty(), qPrintable(QStringLiteral("a moved value opened: ") + movedText));
-        QVERIFY2(forgedText.isEmpty(), qPrintable(QStringLiteral("plain words were served: ") + forgedText));
+        // Copies the server never sealed are not served at all.
+        QCOMPARE(movedText, QStringLiteral("absent"));
+        QCOMPARE(forgedText, QStringLiteral("absent"));
     }
 
     void pinsAreKeptOnTheMessageForEveryoneWhoMayPin() {

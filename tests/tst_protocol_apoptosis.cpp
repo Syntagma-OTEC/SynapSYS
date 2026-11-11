@@ -811,8 +811,10 @@ private slots:
             "d.list_items.insertOne({_id: NumberLong('900003'), title: 'Buy milk', column: 'todo', "
             "activity: [{kind: 'move', from: 'Todo', to: 'Done', by: NumberLong('7')}, {kind: 'check', by: NumberLong('7')}]});"
             "d.meta.deleteMany({_id: /^sealed-text-v2/}); print('ok')").arg(coll)), QStringLiteral("ok"));
-        // And without the server's own note that it is done, as before the update.
+        // And without the server's own note that it is done, as before the update. A server
+        // from then had no document seals either: without their note, its documents are sealed as they stand.
         QVERIFY(QFile::remove(fx.workingDirectory() + "/sealed-text-v2"));
+        QVERIFY(QFile::remove(fx.workingDirectory() + "/integrity-docs-v1"));
 
         QVERIFY2(fx.restart(&why), qPrintable(why));
         // The port opens before the sealing runs, so wait for it to say it is done.
@@ -859,6 +861,8 @@ private slots:
             "d.meta.deleteMany({_id: /^sealed-text-v2/});"
             "d.meta.insertOne({_id: 'sealed-text-v2:%1.content'}); print('ok')").arg(coll)), QStringLiteral("ok"));
         QVERIFY(QFile::remove(fx.workingDirectory() + "/sealed-text-v2"));
+        // From before document seals too, so what was planted counts as the server's own.
+        QVERIFY(QFile::remove(fx.workingDirectory() + "/integrity-docs-v1"));
 
         QVERIFY2(fx.restart(&why), qPrintable(why));
         QTRY_VERIFY_WITH_TIMEOUT(fx.serverOutput().contains("not sealed to their documents yet"), 20000);

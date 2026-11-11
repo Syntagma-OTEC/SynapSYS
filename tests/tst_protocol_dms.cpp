@@ -1066,9 +1066,9 @@ private slots:
         again.collect(400); again.forget();
 
         const QJsonArray listed = reflexAsk(again, MAGIC_REFLEX_LIST, MAGIC_REFLEX_LIST_RESPONSE, {}).value("reflexes").toArray();
-        QVERIFY2(!reflexIn(listed, off).value("enabled").toBool(), "a reflex switched on from outside runs");
-        QVERIFY2(!reflexIn(listed, on).value("enabled").toBool(), "a reflex handed to another saver from outside runs");
-        QCOMPARE(reflexIn(listed, on).value("saver").toString(), QStringLiteral("0"));
+        // Changed without the key, they no longer carry their seal: not there at all, so neither runs.
+        QVERIFY2(reflexIn(listed, off).isEmpty(), "a reflex switched on from outside is still listed");
+        QVERIFY2(reflexIn(listed, on).isEmpty(), "a reflex handed to another saver from outside is still listed");
 
         // What the server itself changed is kept: a switch, and a reflex nobody touched.
         QVERIFY2(reflexIn(listed, later).value("enabled").toBool(), "a reflex switched on by a manager was refused after a restart");

@@ -10,6 +10,8 @@
  * Then what keeps the seals in step with the database: a write that does not
  * seal a row changed under it, a migration's new column, a dropped sealed
  * column and a database that is not the one sealed, which stop the server.
+ * Last, MongoDB's documents (17a-2): sealed at start, a channel changed there
+ * not served, and a MongoDB database that is not the one sealed.
  */
 
 #include "support/ProtocolCase.h"
@@ -278,6 +280,77 @@ private slots:
         QVERIFY2(why.contains(QLatin1String("is not the one this server sealed")), qPrintable(why.right(1500)));
 
         QVERIFY2(server_.restartSealingRows(&why), qPrintable(why));
+        ProtocolClient owner;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        QCOMPARE(f.status, quint8(0));
+    }
+
+    // Every MongoDB document there at the first start carries its seal.
+    void everyDocumentIsSealedAtStart() {
+        REQUIRE_SERVER();
+        if (server_.mongoEval("print(1)") != "1") QSKIP("mongosh is not available to look");
+        for (const QString& coll : { QStringLiteral("channels"), QStringLiteral("categories"), QStringLiteral("meta") }) {
+            QVERIFY2(server_.mongoCount(coll, "{}") > 0, qPrintable(coll));
+            QCOMPARE(server_.mongoCount(coll, "{_m: {$exists: false}}"), qint64(0));
+        }
+        QCOMPARE(server_.mongoCount("meta", "{_id: 'integrity-docs'}"), qint64(1));
+    }
+
+    // A channel renamed in MongoDB: it is no longer served, and the server says which.
+    void aChannelChangedBehindTheServersBackIsNotServed() {
+        REQUIRE_SERVER();
+        if (server_.mongoEval("print(1)") != "1") QSKIP("mongosh is not available to look");
+        ProtocolClient owner;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        owner.collect(300); owner.forget();
+        QVERIFY(channelBatch(owner, QJsonArray{
+            QJsonObject{ {"type", "create_category"}, {"name", "Sealed"}, {"client_id", "temp-sc"} },
+            QJsonObject{ {"type", "create_channel"}, {"name", "kept"}, {"client_id", "temp-kept"}, {"category_id", "temp-sc"} },
+            QJsonObject{ {"type", "create_channel"}, {"name", "touched"}, {"client_id", "temp-touched"}, {"category_id", "temp-sc"} } }, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        const QString kept = f.payload.value("mappings").toObject().value("temp-kept").toString();
+        const QString touched = f.payload.value("mappings").toObject().value("temp-touched").toString();
+        const QString category = f.payload.value("mappings").toObject().value("temp-sc").toString();
+        owner.close();
+
+        QCOMPARE(server_.mongoEval(QStringLiteral("d.channels.updateOne({_id: NumberLong('%1')}, {$set: {name: 'renamed-outside'}}); print('ok')")
+                                       .arg(touched)), QStringLiteral("ok"));
+        QVERIFY(restart());
+        QVERIFY2(server_.serverOutput().contains(QStringLiteral("channels[%1]").arg(touched)), qPrintable(server_.serverOutput().right(2000)));
+
+        // A change to the tree sends it out again: the touched channel is not in it.
+        ProtocolClient again;
+        QVERIFY(loginOwner(again, &f));
+        again.collect(300); again.forget();
+        QVERIFY(channelBatch(again, QJsonArray{
+            QJsonObject{ {"type", "create_channel"}, {"name", "later"}, {"client_id", "temp-later"}, {"category_id", category} } }, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        Frame tree;
+        QVERIFY(again.await(MAGIC_CHANNEL_STRUCTURE, &tree));
+        bool sawKept = false, sawTouched = false;
+        for (const QJsonValue& cat : tree.payload.value("channels").toArray())
+            for (const QJsonValue& ch : cat.toObject().value("channels").toArray()) {
+                const QString id = ch.toObject().value("id").toString();
+                sawKept = sawKept || id == kept;
+                sawTouched = sawTouched || id == touched;
+            }
+        QVERIFY2(sawKept, "a channel the server wrote was lost");
+        QVERIFY2(!sawTouched, "a channel renamed in MongoDB was served");
+    }
+
+    // The seals' own record of the MongoDB database gone: the server does not start until told to seal afresh.
+    void aMongoDatabaseTheSealsDoNotBelongToStopsTheServer() {
+        REQUIRE_SERVER();
+        if (server_.mongoEval("print(1)") != "1") QSKIP("mongosh is not available to look");
+        QCOMPARE(server_.mongoEval("d.meta.deleteOne({_id: 'integrity-docs'}); print('ok')"), QStringLiteral("ok"));
+        QString why;
+        QVERIFY(!server_.restart(&why));
+        QVERIFY2(why.contains(QLatin1String("MongoDB database is not the one this server sealed")), qPrintable(why.right(1500)));
+
+        QVERIFY(QFile::remove(server_.workingDirectory() + QStringLiteral("/integrity-docs-v1")));
+        QVERIFY2(server_.restart(&why), qPrintable(why));
         ProtocolClient owner;
         Frame f;
         QVERIFY(loginOwner(owner, &f));
