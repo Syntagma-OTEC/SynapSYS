@@ -8,6 +8,109 @@
 
 #include "support/ProtocolCase.h"
 
+#if defined(Q_OS_LINUX)
+#include <poll.h>
+#include <pty.h>
+#include <signal.h>
+#include <sys/wait.h>
+#include <termios.h>
+#include <unistd.h>
+#endif
+
+#if defined(Q_OS_LINUX)
+/**
+ * @class PtyServer
+ * @brief The server on a terminal of its own, its console typed into as an operator would.
+ *
+ * For what only the console's own screen can do: /lock and /erase-server.
+ */
+class PtyServer {
+public:
+    ~PtyServer() {
+        if (pid_ > 0 && ::waitpid(pid_, nullptr, WNOHANG) == 0) {
+            ::kill(pid_, SIGKILL);
+            ::waitpid(pid_, nullptr, 0);
+        }
+        if (fd_ >= 0) ::close(fd_);
+    }
+
+    /** @brief Starts @p binary in @p dir on a 120x40 terminal. */
+    bool start(const QString& binary, const QString& dir) {
+        struct winsize size{};
+        size.ws_row = 40;
+        size.ws_col = 120;
+        const QByteArray program = binary.toLocal8Bit();
+        const QByteArray where = dir.toLocal8Bit();
+        pid_ = ::forkpty(&fd_, nullptr, nullptr, &size);
+        if (pid_ < 0) return false;
+        if (pid_ == 0) {
+            ::setenv("TERM", "xterm", 1);
+            if (::chdir(where.constData()) != 0) ::_exit(127);
+            ::execl(program.constData(), program.constData(), static_cast<char*>(nullptr));
+            ::_exit(127);
+        }
+        return true;
+    }
+
+    /** @brief Waits until what the terminal shows has @p text in it. */
+    bool waitFor(const QByteArray& text, int ms) {
+        QElapsedTimer clock;
+        clock.start();
+        while (clock.elapsed() < ms) {
+            if (seen_.contains(text)) return true;
+            if (!read(100)) break;
+        }
+        return seen_.contains(text);
+    }
+
+    /** @brief Types @p keys, a few at a time, as a person would. */
+    void type(const QByteArray& keys) {
+        for (char c : keys) {
+            if (::write(fd_, &c, 1) != 1) return;
+            read(5);
+        }
+    }
+
+    /** @brief Waits for the server to end; true if it did. */
+    bool waitExit(int ms) {
+        QElapsedTimer clock;
+        clock.start();
+        while (clock.elapsed() < ms) {
+            read(100);
+            if (::waitpid(pid_, nullptr, WNOHANG) == pid_) {
+                pid_ = -1;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    const QByteArray& seen() const { return seen_; }
+
+    /** @brief What the terminal showed, to @p path, for a failure that needs looking at. */
+    void dump(const QString& path) const {
+        QFile f(path);
+        if (f.open(QIODevice::WriteOnly)) f.write(seen_);
+    }
+
+private:
+    /** @return false once the terminal is gone. */
+    bool read(int ms) {
+        struct pollfd p{ fd_, POLLIN, 0 };
+        if (::poll(&p, 1, ms) <= 0) return true;
+        char buffer[4096];
+        const ssize_t n = ::read(fd_, buffer, sizeof(buffer));
+        if (n <= 0) return false;
+        seen_.append(buffer, static_cast<int>(n));
+        return true;
+    }
+
+    pid_t pid_ = -1;
+    int fd_ = -1;
+    QByteArray seen_;
+};
+#endif
+
 /**
  * @class TestProtocolApoptosis
  * @brief The server key and its passphrase, Apoptosis Codes, and registering the two accounts.
@@ -17,6 +120,91 @@ class TestProtocolApoptosis : public ProtocolCase {
 
 public:
     TestProtocolApoptosis() : ProtocolCase(Setup::None) {}
+
+private:
+    void consoleFiresAndDrops(bool erase) {
+#if !defined(Q_OS_LINUX)
+        Q_UNUSED(erase);
+        QSKIP("the console is driven through a Linux pseudo-terminal");
+#else
+        if (!usable_) QSKIP(qPrintable(skipReason_));
+
+        // HEADLESS off: without a terminal (the fixture's own start) the server
+        // runs headless anyway; on the pseudo-terminal below the console runs.
+        ServerFixture fx;
+        fx.setExtraEnv({{QStringLiteral("SYNAPSYS_APOPTOSIS"), QStringLiteral("on")},
+                        {QStringLiteral("SECOND_APOPTOSIS_DROP"), QStringLiteral("on")},
+                        {QStringLiteral("HEADLESS"), QStringLiteral("0")}});
+        QString why;
+        QVERIFY2(fx.start(&why), qPrintable(why));
+        if (fx.mongoEval("print(1)") != "1") QSKIP("mongosh is not available to look");
+
+        // Both databases are there, and the server's name, which /erase-server asks for.
+        QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(fx.workingDirectory() + "/sealed-text-v2"), 20000);
+        const int tablesBefore = int(fx.query(QStringLiteral("SHOW TABLES")).size());
+        QVERIFY(tablesBefore > 0);
+        const QString mongoThere = QStringLiteral(
+            "print(db.adminCommand({listDatabases: 1, nameOnly: true}).databases.some(x => x.name === d.getName()))");
+        QCOMPARE(fx.mongoEval(mongoThere), QStringLiteral("true"));
+        const QString mongoCollections = fx.mongoEval(QStringLiteral("print(d.getCollectionNames().length)"));
+        qInfo("before, SECOND_APOPTOSIS_DROP=on: %d MariaDB tables, MongoDB database listed with %s collections",
+              tablesBefore, qPrintable(mongoCollections));
+        QString serverName;
+        {
+            ProtocolClient c;
+            QVERIFY(c.open(fx.port(), &why));
+            serverName = c.serverName();
+        }
+        QVERIFY(!serverName.isEmpty());
+
+        const QByteArray code = QByteArrayLiteral("a console code for this test");
+        QVERIFY(setSecondApoptosis(fx, code));
+
+        // The same server, on a terminal of its own, so the console runs.
+        fx.stopKeepingDatabases();
+        PtyServer pty;
+        QVERIFY(pty.start(fx.binary(), fx.workingDirectory()));
+        // The prompt itself, not the line above it that also says "passphrase":
+        // the terminal is set up between the two, and what was typed before is dropped.
+        QVERIFY2(pty.waitFor("Passphrase:", 30000), pty.seen().right(2000).constData());
+        pty.type(fx.passphrase() + '\r');
+        const bool listening = pty.waitFor("listening on port", 90000);
+        if (!listening && qEnvironmentVariableIsSet("PTY_DUMP")) pty.dump(qEnvironmentVariable("PTY_DUMP") + (erase ? "-erase-start" : "-lock-start"));
+        QVERIFY(listening);
+
+        if (erase) {
+            // The passphrase, the code, a message for the members, and the server's name.
+            pty.type("/erase-server\r");
+            const bool asked = pty.waitFor("Erasing the server", 10000);
+            if (!asked && qEnvironmentVariableIsSet("PTY_DUMP")) pty.dump(qEnvironmentVariable("PTY_DUMP") + "-erase-start");
+            QVERIFY(asked);
+            pty.type(fx.passphrase() + '\r');
+            pty.type(code + '\r');
+            pty.type("closing for good\r");
+            pty.type(serverName.toUtf8() + '\r');
+        } else {
+            pty.type("/lock\r");
+            QTest::qWait(500);
+            pty.type(code + '\r');
+        }
+
+        // Gone within its deadline, the drop included.
+        const bool exited = pty.waitExit(40000);
+        if (qEnvironmentVariableIsSet("PTY_DUMP")) pty.dump(qEnvironmentVariable("PTY_DUMP") + (erase ? "-erase" : "-lock"));
+        QVERIFY(exited);
+        QVERIFY(!QFile::exists(fx.workingDirectory() + "/server.key"));
+
+        QString queryError;
+        const auto tables = fx.query(QStringLiteral("SHOW TABLES"), &queryError);
+        const QString mongoAfter = fx.mongoEval(mongoThere);
+        qInfo("after %s: %d MariaDB tables, MongoDB database listed: %s, key file there: %s",
+              erase ? "/erase-server" : "the code at /lock", int(tables.size()), qPrintable(mongoAfter),
+              QFile::exists(fx.workingDirectory() + "/server.key") ? "yes" : "no");
+        QVERIFY2(queryError.isEmpty(), qPrintable(queryError));
+        QVERIFY2(tables.isEmpty(), qPrintable(QStringLiteral("%1 tables left").arg(tables.size())));
+        QCOMPARE(mongoAfter, QStringLiteral("false"));
+#endif
+    }
 
 private slots:
     // ---- The server key and its passphrase (13a) -------------------------
@@ -363,7 +551,10 @@ private slots:
         QVERIFY(make(QStringLiteral("withcode"), 1, sha256Hex("withcode-code")));
         QVERIFY(make(QStringLiteral("without"), 2, QString()));
 
-        // A wrong password, timed: the same two hashes either way, so nothing tells the two apart.
+        // A wrong password, timed: the same work either way, so nothing tells the two apart.
+        // With an old credential beside it, as a device sends while an account may still
+        // keep one from before protocol 53: that is the expensive request, one Argon2 for
+        // the password and one for the code, whatever the account keeps.
         auto timed = [&](const QString& name) {
             qint64 best = std::numeric_limits<qint64>::max();
             for (int i = 0; i < 2; ++i) {
@@ -372,7 +563,7 @@ private slots:
                 QElapsedTimer t;
                 if (!c.open(armed.port(), &why)) return qint64(-1);
                 t.start();
-                c.send(MAGIC_LOGIN, { {"username", name}, {"password", sha256Hex("wrong")} });
+                c.send(MAGIC_LOGIN, { {"username", name}, {"password", sha256Hex("wrong")}, {"legacy", sha256Hex("wrong-old")} });
                 if (!c.await(MAGIC_LOGIN_RESPONSE, &f) || f.payload.value("error").toString() != QLatin1String("CREDENTIALS"))
                     return qint64(-1);
                 best = std::min(best, t.elapsed());
@@ -527,6 +718,13 @@ private slots:
         QVERIFY2(fx.restart(&why), qPrintable(why));
         QVERIFY(!fx.query(QStringLiteral("SHOW TABLES")).isEmpty());
     }
+
+    // What the console itself does, typed on its own screen: the lock screen,
+    // where the code is duress and nothing is said, and /erase-server, where
+    // the operator means it. Both destroy the key, and with the drop on, both
+    // databases go before the server is gone.
+    void secondApoptosisAtTheConsoleLockDropsBothDatabases() { consoleFiresAndDrops(false); }
+    void eraseServerAtTheConsoleDropsBothDatabases() { consoleFiresAndDrops(true); }
 
     void anUnknownDropValueStopsTheServer() {
         if (!usable_) QSKIP(qPrintable(skipReason_));

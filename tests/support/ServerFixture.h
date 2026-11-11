@@ -106,6 +106,19 @@ namespace synapsys::test {
          * @param why Set to the reason when it does not come back.
          * @return Whether it accepts connections again.
          */
+        /**
+         * @brief Stops the server and keeps both databases, for a case that starts it again its own way.
+         */
+        void stopKeepingDatabases() {
+            if (process_.state() == QProcess::NotRunning) return;
+            process_.terminate();
+            if (!process_.waitForFinished(5000)) process_.kill();
+            process_.waitForFinished(2000);
+        }
+
+        /** @return The server binary these cases run. */
+        QString binary() const { return binary_; }
+
         bool restart(QString* why) {
             process_.terminate();
             if (!process_.waitForFinished(5000)) process_.kill();

@@ -343,6 +343,8 @@ QString MessageController::getErrorMessage(const QString& codeOrMsg) {
         {"AVATAR_TOO_LARGE",   "messageBox.avatarTooLarge.error"},
         {"NOT_CONNECTED",      "messageBox.notLoggedIn.error"},
         {"SERVER_BUSY",        "messageBox.serverBusy.error"},
+        // Asked for a proof of work twice over and still refused: as busy as that.
+        {"POW_REQUIRED",       "messageBox.serverBusy.error"},
         {"SERVER_ERROR",       "messageBox.serverError.error"},
         {"INVALID_USERNAME",   "messageBox.invalidUsername.error"},
         {"ALREADY_LOGGED_IN",  "messageBox.alreadyLoggedIn.error"},

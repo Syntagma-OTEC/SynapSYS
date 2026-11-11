@@ -48,6 +48,7 @@ namespace {
     constexpr int kPad = 8;
     constexpr int kPicture = 108;
     constexpr int kWords = 40;
+    constexpr int kCardHeight = kPad + kPicture + 8 + kWords;
 
     /** @brief The most windows shown; their pictures are taken as the tab opens. */
     constexpr int kMaxWindowCards = 40;
@@ -111,6 +112,9 @@ public:
     }
 
     const Card* current() const { return current_ >= 0 && current_ < cards_.size() ? &cards_[current_] : nullptr; }
+
+    /** @brief Where the picked card is, to scroll it into view; empty without one. */
+    QRect currentPlace() const { return current_ >= 0 && current_ < cards_.size() ? place(current_) : QRect(); }
 
     bool hasHeightForWidth() const override { return true; }
     int heightForWidth(int) const override {
@@ -201,7 +205,7 @@ protected:
     }
 
 private:
-    int cardHeight() const { return kPad + kPicture + 8 + kWords; }
+    int cardHeight() const { return kCardHeight; }
 
     QRect place(int i) const {
         const int w = (width() - (kColumns - 1) * kGap) / kColumns;
@@ -254,19 +258,24 @@ GoLiveDialog::GoLiveDialog(const QString& channelName, int videoCap, int liveNow
     root->addLayout(tabRow);
     root->addSpacing(4);
 
-    // The cards, in their own scrolling room when there are many.
+    // The cards, one row high in every tab; more rows scroll, a row at a time.
     scroll_ = new QScrollArea(this);
     scroll_->setObjectName(QStringLiteral("goLiveScroll"));
     scroll_->setWidgetResizable(true);
     scroll_->setFrameShape(QFrame::NoFrame);
     scroll_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    // A row and a half show: the second peeks out, so more below is never missed; the rest scroll.
-    scroll_->setMinimumHeight(3 * (kPad + kPicture + 8 + kWords) / 2 + kGap);
+    scroll_->setFixedHeight(kCardHeight);
+    scroll_->verticalScrollBar()->setSingleStep(kCardHeight + kGap);
     sources_ = new SourceGrid(scroll_);
     sources_->setAccessibleName(tr("label.goLiveSource"));
-    sources_->changed = [this] { refreshGoLive(); };
+    sources_->changed = [this] {
+        // Picked with the keys in a row out of sight: brought into the one that shows.
+        const QRect r = sources_->currentPlace();
+        if (!r.isNull()) scroll_->ensureVisible(r.center().x(), r.center().y(), 0, r.height() / 2);
+        refreshGoLive();
+    };
     scroll_->setWidget(sources_);
-    root->addWidget(scroll_, 1);
+    root->addWidget(scroll_);
     root->addSpacing(8);
 
     // Quality, never above the channel's.
@@ -485,6 +494,7 @@ void GoLiveDialog::showTab(Tab tab) {
     }
 
     sources_->setCards(cards);
+    scroll_->verticalScrollBar()->setValue(0);  // Another tab starts at its first row.
     scroll_->verticalScrollBar()->setValue(0);
     refreshGoLive();
 

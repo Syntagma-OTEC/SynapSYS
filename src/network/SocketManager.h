@@ -63,13 +63,6 @@ namespace synapsys::network {
         ~SocketManager();
 
         /**
-         * @brief Sends a login request with a credential already derived.
-         * @param username The account name.
-         * @param credential The login credential; see LoginCredential.h.
-         */
-        void sendLogin(const QString& username, const QString& credential);
-
-        /**
          * @brief Sends a registration request.
          *
          * Chooses the account's login salt, derives the credential from the
@@ -894,6 +887,9 @@ namespace synapsys::network {
          */
         void onLoginSalt(const QByteArray& plain);
 
+        /** @brief Asks for the account's login salt, and with it whether a proof of work is wanted. */
+        void askLoginSalt();
+
         /** @brief Overwrites and empties every pending password, credential and code. */
         void wipePendingSecrets();
 
@@ -978,6 +974,22 @@ namespace synapsys::network {
          */
         QString sessionPasswordHash_;
 
+        /** @brief The credential from before protocol 53 for the same password, while the account still needs it. */
+        QString sessionLegacyCredential_;
+
+        /** @brief Whether the account keeps a password or code from before protocol 53, as its login said. */
+        bool sessionLegacy_ = false;
+
+        /**
+         * @brief The credential from before protocol 53 for each credential credentialsFor() made, while sessionLegacy_.
+         *
+         * Taken out, and wiped, by withLegacy() as each goes out.
+         */
+        mutable QHash<QString, QString> legacyFor_;
+
+        /** @brief Adds @p field + "Legacy" to @p request, if @p credential has one in legacyFor_. */
+        void withLegacy(QJsonObject& request, const QString& field, const QString& credential);
+
         /** @brief How many retries are made before giving up. */
         static constexpr int kMaxReconnectAttempts = 5;
 
@@ -1043,6 +1055,12 @@ namespace synapsys::network {
 
         /** @brief The credential of the login in flight, kept until it is answered. */
         QString pendingCredential_;
+
+        /** @brief The credential from before protocol 53 that goes with it, while the account may need it; else empty. */
+        QString pendingLegacyCredential_;
+
+        /** @brief How often this login was sent back for a proof of work; it gives up after two. */
+        int powRetries_ = 0;
 
         /** @brief The resume token the login in flight logs in with. */
         QString pendingResumeToken_;

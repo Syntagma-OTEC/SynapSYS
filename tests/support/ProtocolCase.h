@@ -139,6 +139,9 @@ public:
 protected:
     Setup setup_;
 
+    /** @brief Settings of this part's server on top of the shared ones, set in a part's constructor. */
+    QHash<QString, QString> envOverrides_;
+
     FakeKlipy klipy_;       ///< Before the server, which is pointed at it.
     FakeLiveKit liveKit_;   ///< Likewise.
     ServerFixture server_;
@@ -180,7 +183,23 @@ protected:
         }
 
         client.send(MAGIC_LOGIN, { {"username", user}, {"password", pass} });
-        return client.await(MAGIC_LOGIN_RESPONSE, out);
+        Frame answer;
+        const bool answered = client.await(MAGIC_LOGIN_RESPONSE, &answer);
+
+        // Logins crowded (a part that turns proof of work on): the salt, which
+        // asks for one, and the same login again with it, as a client does.
+        if (answered && answer.payload.value("error").toString() == QLatin1String("POW_REQUIRED")) {
+            client.send(MAGIC_LOGIN_SALT, { {"username", user} });
+            Frame salt;
+            if (!client.await(MAGIC_LOGIN_SALT_RESPONSE, &salt)) return false;
+            const QJsonObject pow = salt.payload.value("pow").toObject();
+            const QByteArray nonce = synapsys::auth::solvePow(
+                QByteArray::fromBase64(pow.value("challenge").toString().toLatin1()), pow.value("bits").toInt());
+            client.send(MAGIC_LOGIN, { {"username", user}, {"password", pass}, {"pow", QString::fromLatin1(nonce.toBase64())} });
+            if (!client.await(MAGIC_LOGIN_RESPONSE, &answer)) return false;
+        }
+        if (out) *out = answer;
+        return answered;
     }
 
     /**
@@ -1142,7 +1161,7 @@ protected slots:
     void initTestCase() {
         QVERIFY(sodium_init() >= 0);
 
-        server_.setExtraEnv({
+        QHash<QString, QString> env{
             {"KLIPY_API_KEY", QLatin1String(FakeKlipy::kKey)}, {"KLIPY_API_BASE", klipy_.base()},
             {"LIVEKIT_URL", liveKit_.url()}, {"LIVEKIT_API_KEY", QLatin1String(FakeLiveKit::kKey)},
             {"LIVEKIT_API_SECRET", QLatin1String(FakeLiveKit::kSecret)},
@@ -1170,7 +1189,9 @@ protected slots:
             {"LOGIN_RATE_LIMIT", "100000"},
             // The profile case saves more than ten times; its own budget is not what it checks.
             {"SERVER_PROFILE_RATE_LIMIT", "1000"},
-        });
+        };
+        for (auto it = envOverrides_.constBegin(); it != envOverrides_.constEnd(); ++it) env.insert(it.key(), it.value());
+        server_.setExtraEnv(env);
 
         usable_ = server_.start(&skipReason_);
         if (!usable_) {
