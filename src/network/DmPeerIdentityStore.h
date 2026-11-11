@@ -29,6 +29,8 @@
 #include <QString>
 #include <QtGlobal>
 
+#include "src/utils/DmMessageCrypto.h"
+
 namespace synapsys::network {
 
     /**
@@ -159,17 +161,23 @@ namespace synapsys::network {
         /**
          * @brief A number both sides can compute and read to each other.
          *
-         * Ordered so both sides get the same string, and formatted like
-         * identityFingerprint() so it reads like the server fingerprint.
+         * Covers both people, each by their server, their id there and their two
+         * identity keys, under a versioned domain of its own. Ordered so both
+         * sides get the same string, and formatted like identityFingerprint()
+         * so it reads like the server fingerprint.
          *
+         * @param own This account.
          * @param ownDhPublicKey Our X25519 identity key.
          * @param ownSignPublicKey Our Ed25519 identity key.
+         * @param peer The other person.
          * @param peerDhPublicKey The peer's X25519 identity key.
          * @param peerSignPublicKey The peer's Ed25519 identity key.
          * @return A string like "a1b2:c3d4:...".
          */
-        static QString safetyNumber(const QByteArray& ownDhPublicKey,
+        static QString safetyNumber(const crypto::DmAddress& own,
+                                    const QByteArray& ownDhPublicKey,
                                     const QByteArray& ownSignPublicKey,
+                                    const crypto::DmAddress& peer,
                                     const QByteArray& peerDhPublicKey,
                                     const QByteArray& peerSignPublicKey);
 

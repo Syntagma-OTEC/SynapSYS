@@ -511,16 +511,29 @@ void DmIdentityController::installIdentity(const QString& accountId, const QByte
 
 void DmIdentityController::ensurePrekeys(const QString& accountId, const QByteArray& masterKey, bool isFirstTimeIdentity) {
     try {
+        // The signed prekey is bound to this server and this account.
+        const QByteArray serverKey = socketManager_->currentServerIdentityKey();
+        const QByteArray userId = QByteArray::number(session_->user().userId());
+        const auto& identity = session_->dmIdentity();
+
         // Made anew, the keys the server had for this account are ones this device does not hold.
         const bool fresh = isFirstTimeIdentity || !PrekeyService::exists(accountId);
         if (fresh) {
-            prekeyBundle_.currentSpk     = PrekeyService::generateSignedPrekey(session_->dmIdentity().signPrivateKey);
+            prekeyBundle_.currentSpk     = PrekeyService::generateSignedPrekey(identity.signPrivateKey, serverKey, userId);
             prekeyBundle_.oneTimePrekeys = PrekeyService::generateOneTimePrekeys();
         } else {
             prekeyBundle_ = PrekeyService::load(accountId, masterKey);
-            if (PrekeyService::needsRotation(prekeyBundle_.currentSpk)) {
+
+            // Replaced when due, or when its signature does not bind this server and account,
+            // as one signed before protocol 52 does not. The old one still answers requests
+            // made against it during its grace period.
+            const bool stale = !PrekeyService::signatureMatches(prekeyBundle_.currentSpk, identity.signPublicKey,
+                                                                serverKey, userId);
+            if (stale || PrekeyService::needsRotation(prekeyBundle_.currentSpk)) {
+                // Made first: if it cannot be, the prekeys stay as they were.
+                PrekeyService::SignedPrekey next = PrekeyService::generateSignedPrekey(identity.signPrivateKey, serverKey, userId);
                 prekeyBundle_.previousSpk = prekeyBundle_.currentSpk;
-                prekeyBundle_.currentSpk  = PrekeyService::generateSignedPrekey(session_->dmIdentity().signPrivateKey);
+                prekeyBundle_.currentSpk  = next;
             }
         }
 

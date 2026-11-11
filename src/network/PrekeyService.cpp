@@ -1,6 +1,7 @@
 #include "PrekeyService.h"
 
 #include "LocalVault.h"
+#include "SecureProtocol.h"
 
 #include <sodium.h>
 
@@ -12,7 +13,14 @@
 
 namespace synapsys::network {
 
-PrekeyService::SignedPrekey PrekeyService::generateSignedPrekey(const QByteArray& identitySignPrivateKey) {
+PrekeyService::SignedPrekey PrekeyService::generateSignedPrekey(const QByteArray& identitySignPrivateKey,
+                                                                const QByteArray& serverIdentityKey, const QByteArray& userId) {
+    bool idOk = false;
+    const qulonglong id = userId.toULongLong(&idOk);
+    if (identitySignPrivateKey.size() != crypto_sign_SECRETKEYBYTES || serverIdentityKey.size() != crypto_sign_PUBLICKEYBYTES
+        || !idOk || id == 0)
+        throw std::runtime_error("Cannot sign a prekey without the identity, the server's key and the account");
+
     SignedPrekey spk;
     spk.keyId = QDateTime::currentMSecsSinceEpoch();
     spk.createdAtMs = spk.keyId;
@@ -26,15 +34,29 @@ PrekeyService::SignedPrekey PrekeyService::generateSignedPrekey(const QByteArray
     spk.publicKey = pub;
     spk.privateKey = priv;
 
+    const QByteArray message = signedPrekeyMessage(serverIdentityKey, userId, spk.keyId, pub);
     QByteArray sig(crypto_sign_BYTES, 0);
     crypto_sign_detached(
         reinterpret_cast<unsigned char *>(sig.data()), nullptr,
-        reinterpret_cast<const unsigned char *>(pub.constData()), pub.size(),
+        reinterpret_cast<const unsigned char *>(message.constData()), message.size(),
         reinterpret_cast<const unsigned char *>(identitySignPrivateKey.constData())
     );
     spk.signature = sig;
 
     return spk;
+}
+
+bool PrekeyService::signatureMatches(const SignedPrekey& spk, const QByteArray& identitySignPublicKey,
+                                     const QByteArray& serverIdentityKey, const QByteArray& userId) {
+    if (spk.signature.size() != crypto_sign_BYTES || identitySignPublicKey.size() != crypto_sign_PUBLICKEYBYTES)
+        return false;
+
+    const QByteArray message = signedPrekeyMessage(serverIdentityKey, userId, spk.keyId, spk.publicKey);
+    return crypto_sign_verify_detached(
+        reinterpret_cast<const unsigned char *>(spk.signature.constData()),
+        reinterpret_cast<const unsigned char *>(message.constData()), message.size(),
+        reinterpret_cast<const unsigned char *>(identitySignPublicKey.constData())
+    ) == 0;
 }
 
 QVector<PrekeyService::OneTimePrekey> PrekeyService::generateOneTimePrekeys(int count) {

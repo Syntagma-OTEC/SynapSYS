@@ -20,6 +20,7 @@
 
 #include "src/ui/prompts/IUserPrompts.h"
 #include "src/ui/components/models/DmConversationsModel.h"
+#include "src/utils/DmMessageCrypto.h"
 
 namespace synapsys::session { class ClientSession; }
 namespace synapsys::network { class SocketManager; }
@@ -307,6 +308,15 @@ private:
 
     /** @brief Notes a request as dealt with, so the same one sent again is not asked about. */
     void rememberAnswered(const QByteArray& ephemeralPublicKey);
+
+    /**
+     * @brief A party on this server, as the safety number names them.
+     * @param userId Their id here, as it arrived.
+     */
+    crypto::DmAddress here(const QString& userId) const;
+
+    /** @brief This account, as the safety number names it. */
+    crypto::DmAddress self() const;
 
     /** @brief The per-login session state. */
     session::ClientSession* session_;

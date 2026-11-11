@@ -156,6 +156,15 @@ Message DmMessageController::divider(const QString& text, const QDateTime& when)
     return m;
 }
 
+crypto::DmAddress DmMessageController::here(const QString& userId) const {
+    // Every DM is on this server until linked servers carry them.
+    return { socketManager_->currentServerIdentityKey(), userId };
+}
+
+crypto::DmAddress DmMessageController::self() const {
+    return here(QString::number(session_->user().userId()));
+}
+
 void DmMessageController::recordEvent(const QString& peerUserId, Event event, bool byMe, bool toDisk, const QString& target) {
     const QDateTime now = QDateTime::currentDateTime();
     const QString ownUserId = QString::number(session_->user().userId());
@@ -348,7 +357,7 @@ void DmMessageController::sealAndSend(const QString& toUserId, const QString& bo
     const QString sealed = DmEnvelope::seal(dmSession.keepOutgoing,
                                             messageId.isEmpty() ? DmEnvelope::newId() : messageId, body);
     DmMessageCrypto::Encrypted enc = DmMessageCrypto::encrypt(
-        messageKey, sealed, QString::number(session_->user().userId()), toUserId, timestampMs, header
+        messageKey, sealed, self(), here(toUserId), timestampMs, header
     );
     sodium_memzero(messageKey.data(), messageKey.size());
 
@@ -609,7 +618,7 @@ void DmMessageController::onDmMessageReceived(
         QByteArray messageKey = crypto::DmRatchet::receivingKey(dmSession.ratchet, header);
         QString plaintext = DmMessageCrypto::decrypt(
             messageKey, ciphertext, nonce,
-            fromUserId, QString::number(session_->user().userId()), timestampMs, header
+            here(fromUserId), self(), timestampMs, header
         );
         sodium_memzero(messageKey.data(), messageKey.size());
 
@@ -797,7 +806,7 @@ void DmMessageController::sendDmMessageEdit(const QString& toUserId, const QStri
         // edit at a different message than the one its author meant.
         DmMessageCrypto::Encrypted enc = DmMessageCrypto::encrypt(
             messageKey, DmEnvelope::seal(dmSession.keepOutgoing, DmEnvelope::newId(), DmControl::encodeEdit(messageId, newPlaintext)),
-            ownUserId, toUserId, editTimestampMs, header);
+            here(ownUserId), here(toUserId), editTimestampMs, header);
         sodium_memzero(messageKey.data(), messageKey.size());
 
         socketManager_->sendDmMessageEdit(toUserId, messageId, enc.ciphertext, enc.nonce, editTimestampMs, header);
@@ -927,7 +936,7 @@ void DmMessageController::onDmMessageEditReceived(const QString& fromUserId, con
 
         QByteArray messageKey = crypto::DmRatchet::receivingKey(dmSession.ratchet, header);
         QString plaintext = DmMessageCrypto::decrypt(messageKey, ciphertext, nonce,
-            fromUserId, QString::number(session_->user().userId()), timestampMs, header);
+            here(fromUserId), self(), timestampMs, header);
         sodium_memzero(messageKey.data(), messageKey.size());
 
         crypto::DmRatchet::consumeSkipped(dmSession.ratchet, header);

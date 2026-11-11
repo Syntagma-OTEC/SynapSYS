@@ -30,6 +30,7 @@
 #include "src/ui/prompts/IUserPrompts.h"
 #include "src/utils/DmRatchet.h"
 #include "src/utils/DmControl.h"
+#include "src/utils/DmMessageCrypto.h"
 #include "src/utils/DmHistoryMode.h"
 #include "src/network/DmSessionStore.h"
 #include "src/model/Message.h"
@@ -430,6 +431,15 @@ private:
      * @param target For a pin, the message pinned.
      */
     void recordEvent(const QString& peerUserId, Event event, bool byMe, bool toDisk, const QString& target = {});
+
+    /**
+     * @brief A party on this server, as DM associated data names them.
+     * @param userId Their id here, as it arrived.
+     */
+    crypto::DmAddress here(const QString& userId) const;
+
+    /** @brief This account, as DM associated data names it. */
+    crypto::DmAddress self() const;
 
     /** @brief The per-login session state. */
     session::ClientSession* session_;

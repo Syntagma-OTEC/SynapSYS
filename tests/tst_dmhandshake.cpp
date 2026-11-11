@@ -13,9 +13,11 @@
 #include <QtTest>
 #include <sodium.h>
 #include "src/network/DmHandshakeService.h"
+#include "src/network/PrekeyService.h"
 #include "src/network/SecureProtocol.h"
 
 using synapsys::network::DmHandshakeService;
+using synapsys::network::PrekeyService;
 
 namespace {
 
@@ -66,8 +68,13 @@ struct Fixture {
         identitySign   = signPair();
         serverIdentity = signPair();
 
-        spkSignature = sign(spk.pub, identitySign.priv);
+        spkSignature = sign(spkMessage(), identitySign.priv);
         serverSignature = sign(signedPayload(), serverIdentity.priv);
+    }
+
+    // What the identity key signs for the signed prekey: this account, on this server.
+    QByteArray spkMessage() const {
+        return synapsys::network::signedPrekeyMessage(serverIdentity.pub, userId, spkKeyId, spk.pub);
     }
 
     // What the server signs, as the server builds it.
@@ -104,6 +111,13 @@ private slots:
     void verifyBundle_rejectsServerSignatureFromAnotherServer();
     void verifyBundle_rejectsAlteredUserId();
     void verifyBundle_rejectsAlteredTimestamp();
+    void verifyBundle_rejectsUntaggedSpkSignature();
+    void verifyBundle_rejectsSpkSignedForAnotherAccount();
+    void verifyBundle_rejectsSpkSignedForAnotherServer();
+    void verifyBundle_rejectsSpkUnderAnotherKeyId();
+    void generatedSignedPrekeyPassesVerification();
+    void signatureMatchesOnlyItsServerAndAccount();
+    void generateSignedPrekeyRefusesAMissingAccount();
     void aModeChangedInTransitLeavesTheSidesWithDifferentKeys();
 };
 
@@ -206,7 +220,7 @@ void TestDmHandshake::verifyBundle_rejectsForgedSpkSignature() {
 void TestDmHandshake::verifyBundle_rejectsSpkSignedByWrongIdentity() {
     Fixture f(true);
     const SignPair attacker = signPair();
-    f.spkSignature = sign(f.spk.pub, attacker.priv);
+    f.spkSignature = sign(f.spkMessage(), attacker.priv);
     f.serverSignature = sign(f.signedPayload(), f.serverIdentity.priv);
     QVERIFY_THROWS_EXCEPTION(std::runtime_error, f.verify());
 }
@@ -228,14 +242,90 @@ void TestDmHandshake::verifyBundle_rejectsServerSignatureFromAnotherServer() {
 
 void TestDmHandshake::verifyBundle_rejectsAlteredUserId() {
     Fixture f(true);
-    f.userId = QByteArray("9999");           // signature covers the old id
-    QVERIFY_THROWS_EXCEPTION(std::runtime_error, f.verify());
+    f.userId = QByteArray("9999");
+    f.spkSignature = sign(f.spkMessage(), f.identitySign.priv);   // the prekey is fine for 9999...
+    try {
+        f.verify();
+        QFAIL("a bundle the server signed for another id was accepted");
+    } catch (const std::runtime_error& e) {
+        QVERIFY2(QByteArray(e.what()).startsWith("Server signature"), e.what());  // ...the server's word is not
+    }
 }
 
 void TestDmHandshake::verifyBundle_rejectsAlteredTimestamp() {
     Fixture f(true);
     f.timestampMs += 1;
     QVERIFY_THROWS_EXCEPTION(std::runtime_error, f.verify());
+}
+
+// Before protocol 52 the signed prekey was signed as its bare public key.
+void TestDmHandshake::verifyBundle_rejectsUntaggedSpkSignature() {
+    Fixture f(true);
+    f.spkSignature = sign(f.spk.pub, f.identitySign.priv);
+    f.serverSignature = sign(f.signedPayload(), f.serverIdentity.priv);
+    QVERIFY_THROWS_EXCEPTION(std::runtime_error, f.verify());
+}
+
+// A server handing out someone's real identity and prekey as another account's:
+// it can sign the bundle, but not the prekey for that account.
+void TestDmHandshake::verifyBundle_rejectsSpkSignedForAnotherAccount() {
+    Fixture f(true);
+    f.userId = QByteArray("5151");
+    f.serverSignature = sign(f.signedPayload(), f.serverIdentity.priv);
+    QVERIFY_THROWS_EXCEPTION(std::runtime_error, f.verify());
+}
+
+// The same account id on a linked server is somebody else.
+void TestDmHandshake::verifyBundle_rejectsSpkSignedForAnotherServer() {
+    Fixture f(true);
+    const SignPair otherServer = signPair();
+    f.spkSignature = sign(synapsys::network::signedPrekeyMessage(otherServer.pub, f.userId, f.spkKeyId, f.spk.pub),
+                          f.identitySign.priv);
+    f.serverSignature = sign(f.signedPayload(), f.serverIdentity.priv);
+    QVERIFY_THROWS_EXCEPTION(std::runtime_error, f.verify());
+}
+
+void TestDmHandshake::verifyBundle_rejectsSpkUnderAnotherKeyId() {
+    Fixture f(true);
+    f.spkKeyId += 1;
+    f.serverSignature = sign(f.signedPayload(), f.serverIdentity.priv);
+    QVERIFY_THROWS_EXCEPTION(std::runtime_error, f.verify());
+}
+
+// What a device makes, end to end: generated, then checked as a peer checks it.
+void TestDmHandshake::generatedSignedPrekeyPassesVerification() {
+    Fixture f(true);
+    const PrekeyService::SignedPrekey spk =
+        PrekeyService::generateSignedPrekey(f.identitySign.priv, f.serverIdentity.pub, f.userId);
+    f.spk.pub = spk.publicKey;
+    f.spkKeyId = spk.keyId;
+    f.spkSignature = spk.signature;
+    f.serverSignature = sign(f.signedPayload(), f.serverIdentity.priv);
+    f.verify();                              // must not throw
+}
+
+// What decides at sign-in that a stored prekey is replaced.
+void TestDmHandshake::signatureMatchesOnlyItsServerAndAccount() {
+    Fixture f(true);
+    const PrekeyService::SignedPrekey spk =
+        PrekeyService::generateSignedPrekey(f.identitySign.priv, f.serverIdentity.pub, f.userId);
+    QVERIFY(PrekeyService::signatureMatches(spk, f.identitySign.pub, f.serverIdentity.pub, f.userId));
+    QVERIFY(!PrekeyService::signatureMatches(spk, f.identitySign.pub, signPair().pub, f.userId));
+    QVERIFY(!PrekeyService::signatureMatches(spk, f.identitySign.pub, f.serverIdentity.pub, QByteArray("5151")));
+    QVERIFY(!PrekeyService::signatureMatches(spk, signPair().pub, f.serverIdentity.pub, f.userId));
+
+    // One signed as before protocol 52: its bare public key.
+    PrekeyService::SignedPrekey old = spk;
+    old.signature = sign(old.publicKey, f.identitySign.priv);
+    QVERIFY(!PrekeyService::signatureMatches(old, f.identitySign.pub, f.serverIdentity.pub, f.userId));
+}
+
+void TestDmHandshake::generateSignedPrekeyRefusesAMissingAccount() {
+    Fixture f(true);
+    QVERIFY_THROWS_EXCEPTION(std::runtime_error,
+        PrekeyService::generateSignedPrekey(f.identitySign.priv, f.serverIdentity.pub, QByteArray("0")));
+    QVERIFY_THROWS_EXCEPTION(std::runtime_error,
+        PrekeyService::generateSignedPrekey(f.identitySign.priv, QByteArray(), f.userId));
 }
 
 QTEST_APPLESS_MAIN(TestDmHandshake)

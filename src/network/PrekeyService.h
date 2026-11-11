@@ -34,7 +34,7 @@ namespace synapsys::network {
             qint64 keyId = 0;        ///< Identifies this prekey to the server and to peers.
             QByteArray publicKey;    ///< X25519 public half, published in the bundle.
             QByteArray privateKey;   ///< X25519 private half, never leaves the device.
-            QByteArray signature;    ///< Ed25519 signature over the public half.
+            QByteArray signature;    ///< Ed25519 signature over signedPrekeyMessage().
             qint64 createdAtMs = 0;  ///< When it was generated, for rotation.
 
             /**
@@ -80,9 +80,26 @@ namespace synapsys::network {
         /**
          * @brief Generates a new signed prekey.
          * @param identitySignPrivateKey The account's Ed25519 private key, which signs it.
+         * @param serverIdentityKey The pinned identity key of the server it is published on.
+         * @param userId The account, as its decimal id.
          * @return The prekey, both halves and its signature.
          */
-        static SignedPrekey generateSignedPrekey(const QByteArray& identitySignPrivateKey);
+        static SignedPrekey generateSignedPrekey(const QByteArray& identitySignPrivateKey,
+                                                 const QByteArray& serverIdentityKey, const QByteArray& userId);
+
+        /**
+         * @brief Whether @p spk carries a valid signature for this server and account.
+         *
+         * False for one signed before the signature was bound to them, or for
+         * another server: such a prekey is replaced rather than published.
+         *
+         * @param spk The stored prekey.
+         * @param identitySignPublicKey The account's Ed25519 public key.
+         * @param serverIdentityKey The pinned identity key of the server.
+         * @param userId The account, as its decimal id.
+         */
+        static bool signatureMatches(const SignedPrekey& spk, const QByteArray& identitySignPublicKey,
+                                     const QByteArray& serverIdentityKey, const QByteArray& userId);
 
         /**
          * @brief Generates one-time prekeys with strictly increasing key ids.

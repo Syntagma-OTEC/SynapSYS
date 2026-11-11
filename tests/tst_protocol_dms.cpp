@@ -18,6 +18,34 @@ class TestProtocolDms : public ProtocolCase {
 public:
     TestProtocolDms() : ProtocolCase(Setup::Message) {}
 
+private:
+    /** @brief A's DM signing key for these cases: the one its identity upload names. */
+    QByteArray signPubA_, signPrivA_;
+
+    void ensureSignerA() {
+        if (!signPrivA_.isEmpty()) return;
+        signPubA_.resize(crypto_sign_PUBLICKEYBYTES);
+        signPrivA_.resize(crypto_sign_SECRETKEYBYTES);
+        crypto_sign_keypair(reinterpret_cast<unsigned char*>(signPubA_.data()),
+                            reinterpret_cast<unsigned char*>(signPrivA_.data()));
+    }
+
+    /** @brief A signed prekey for A, signed as a client signs it: for A, on this server. */
+    QJsonObject signedPrekeyForA(const ProtocolClient& on, qint64 keyId, bool tagged = true) {
+        ensureSignerA();
+        const QByteArray pub = QByteArray::fromBase64(randomB64Key(crypto_scalarmult_BYTES).toLatin1());
+        const QByteArray message = tagged
+            ? synapsys::network::signedPrekeyMessage(on.serverIdentityKey(), idA_.toUtf8(), keyId, pub)
+            : pub;
+        QByteArray sig(crypto_sign_BYTES, 0);
+        crypto_sign_detached(reinterpret_cast<unsigned char*>(sig.data()), nullptr,
+                             reinterpret_cast<const unsigned char*>(message.constData()), message.size(),
+                             reinterpret_cast<const unsigned char*>(signPrivA_.constData()));
+        return { {"keyId", QString::number(keyId)}, {"publicKey", QString::fromLatin1(pub.toBase64())},
+                 {"signature", QString::fromLatin1(sig.toBase64())},
+                 {"createdAtMs", QString::number(QDateTime::currentMSecsSinceEpoch())} };
+    }
+
 private slots:
     // -----------------------------------------------------------------------
     // DM key material: MAGIC_DM_KEY_UPLOAD, MAGIC_PREKEY_UPLOAD,
@@ -46,8 +74,9 @@ private slots:
         a.collect(500); a.forget();
         b.collect(500); b.forget();
 
+        ensureSignerA();
         const QString dhPub   = randomHexKey();
-        const QString signPub = randomB64Key(crypto_sign_PUBLICKEYBYTES);
+        const QString signPub = QString::fromLatin1(signPubA_.toBase64());
 
         a.send(MAGIC_DM_KEY_UPLOAD, { {"publicKey", dhPub}, {"signPublicKey", signPub} });
 
@@ -59,10 +88,7 @@ private slots:
                                       {"publicKey", randomB64Key(crypto_scalarmult_BYTES)} });
 
         a.send(MAGIC_PREKEY_UPLOAD, {
-            {"spk", QJsonObject{ {"keyId", QStringLiteral("42")},
-                                  {"publicKey", randomB64Key(crypto_scalarmult_BYTES)},
-                                  {"signature", randomB64Key(crypto_sign_BYTES)},
-                                  {"createdAtMs", QString::number(QDateTime::currentMSecsSinceEpoch())} }},
+            {"spk", signedPrekeyForA(a, 42)},
             {"opks", opks}
         });
 
@@ -140,10 +166,7 @@ private slots:
         a.collect(500); a.forget();
         b.collect(500); b.forget();
 
-        const QJsonObject spk{ {"keyId", QStringLiteral("43")},
-                               {"publicKey", randomB64Key(crypto_scalarmult_BYTES)},
-                               {"signature", randomB64Key(crypto_sign_BYTES)},
-                               {"createdAtMs", QString::number(QDateTime::currentMSecsSinceEpoch())} };
+        const QJsonObject spk = signedPrekeyForA(a, 43);
         const auto upload = [&](int from, int count, bool replace) {
             QJsonArray opks;
             for (int i = 0; i < count; ++i)
@@ -171,6 +194,65 @@ private slots:
             if (!opk.isEmpty()) handedOut.insert(opk);
         }
         QCOMPARE(handedOut, (QSet<QString>{ QStringLiteral("4001"), QStringLiteral("4002") }));
+    }
+
+    // A signed prekey whose signature does not bind A on this server is not kept:
+    // every client would refuse it, so it would only leave A unreachable.
+    void signedPrekeysNotBoundToTheAccountAreNotKept() {
+        REQUIRE_SERVER();
+
+        ProtocolClient a, b;
+        Frame ignored;
+        QVERIFY(login(a, userA_, passA_, &ignored));
+        QVERIFY(login(b, userB_, passB_, &ignored));
+        a.collect(500); a.forget();
+        b.collect(500); b.forget();
+
+        // A's identity as these cases sign with it, so this case stands on its own.
+        ensureSignerA();
+        a.send(MAGIC_DM_KEY_UPLOAD, { {"publicKey", randomHexKey()}, {"signPublicKey", QString::fromLatin1(signPubA_.toBase64())} });
+
+        // The good one first; then one signed as before protocol 52, one for another
+        // account, one for another server and one under a forged signature, each newer than the last.
+        a.send(MAGIC_PREKEY_UPLOAD, { {"spk", signedPrekeyForA(a, 50)} });
+        a.send(MAGIC_PREKEY_UPLOAD, { {"spk", signedPrekeyForA(a, 51, false)} });
+        QJsonObject otherAccount = signedPrekeyForA(a, 52);
+        {
+            const QByteArray pub = QByteArray::fromBase64(otherAccount.value("publicKey").toString().toLatin1());
+            const QByteArray message = synapsys::network::signedPrekeyMessage(a.serverIdentityKey(), idB_.toUtf8(), 52, pub);
+            QByteArray sig(crypto_sign_BYTES, 0);
+            crypto_sign_detached(reinterpret_cast<unsigned char*>(sig.data()), nullptr,
+                                 reinterpret_cast<const unsigned char*>(message.constData()), message.size(),
+                                 reinterpret_cast<const unsigned char*>(signPrivA_.constData()));
+            otherAccount["signature"] = QString::fromLatin1(sig.toBase64());
+        }
+        a.send(MAGIC_PREKEY_UPLOAD, { {"spk", otherAccount} });
+        QJsonObject otherServer = signedPrekeyForA(a, 54);
+        {
+            QByteArray elsewhere(crypto_sign_PUBLICKEYBYTES, 0);
+            randombytes_buf(elsewhere.data(), elsewhere.size());
+            const QByteArray pub = QByteArray::fromBase64(otherServer.value("publicKey").toString().toLatin1());
+            const QByteArray message = synapsys::network::signedPrekeyMessage(elsewhere, idA_.toUtf8(), 54, pub);
+            QByteArray sig(crypto_sign_BYTES, 0);
+            crypto_sign_detached(reinterpret_cast<unsigned char*>(sig.data()), nullptr,
+                                 reinterpret_cast<const unsigned char*>(message.constData()), message.size(),
+                                 reinterpret_cast<const unsigned char*>(signPrivA_.constData()));
+            otherServer["signature"] = QString::fromLatin1(sig.toBase64());
+        }
+        a.send(MAGIC_PREKEY_UPLOAD, { {"spk", otherServer} });
+        QJsonObject forged = signedPrekeyForA(a, 53);
+        forged["signature"] = randomB64Key(crypto_sign_BYTES);
+        a.send(MAGIC_PREKEY_UPLOAD, { {"spk", forged} });
+
+        // A's frames are handled in order: once this is answered, all of them are in.
+        a.send(MAGIC_INVITE_PAUSE_GET, {});
+        Frame f;
+        QVERIFY(a.await(MAGIC_INVITE_PAUSE_GET_RESPONSE, &f));
+
+        b.send(MAGIC_PREKEY_BUNDLE_REQUEST, { {"userId", idA_} });
+        QVERIFY(b.await(MAGIC_PREKEY_BUNDLE_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+        QCOMPARE(f.payload.value("spk").toObject().value("keyId").toString(), QStringLiteral("50"));
     }
 
     // -----------------------------------------------------------------------

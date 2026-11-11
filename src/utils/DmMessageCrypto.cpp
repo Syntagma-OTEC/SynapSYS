@@ -8,12 +8,21 @@
 
 namespace synapsys::crypto {
 
+namespace {
+    /** @brief Whether @p id is an account id as a server writes it: decimal, canonical, not zero. */
+    bool isAccountId(const QString& id) {
+        bool ok = false;
+        const qulonglong value = id.toULongLong(&ok);
+        return ok && value != 0 && QString::number(value) == id;
+    }
+}
+
 DmMessageCrypto::Encrypted DmMessageCrypto::encrypt(const QByteArray& messageKey, const QString& plaintext,
-                          const QString& fromUserId, const QString& toUserId, qint64 timestampMs,
+                          const DmAddress& from, const DmAddress& to, qint64 timestampMs,
                           const DmRatchet::Header& header)
 {
     QByteArray plain = plaintext.toUtf8();
-    QByteArray ad = buildAssociatedData(fromUserId, toUserId, timestampMs, header);
+    QByteArray ad = buildAssociatedData(from, to, timestampMs, header);
 
     Encrypted result;
     result.nonce = QByteArray(crypto_aead_xchacha20poly1305_ietf_NPUBBYTES, 0);
@@ -37,10 +46,10 @@ DmMessageCrypto::Encrypted DmMessageCrypto::encrypt(const QByteArray& messageKey
 }
 
 QString DmMessageCrypto::decrypt(const QByteArray& messageKey, const QByteArray& ciphertext, const QByteArray& nonce,
-                        const QString& fromUserId, const QString& toUserId, qint64 timestampMs,
+                        const DmAddress& from, const DmAddress& to, qint64 timestampMs,
                         const DmRatchet::Header& header)
 {
-    QByteArray ad = buildAssociatedData(fromUserId, toUserId, timestampMs, header);
+    QByteArray ad = buildAssociatedData(from, to, timestampMs, header);
 
     QByteArray plain(ciphertext.size(), 0);
     unsigned long long plainLen = 0;
@@ -62,13 +71,20 @@ QString DmMessageCrypto::decrypt(const QByteArray& messageKey, const QByteArray&
     return text;
 }
 
-QByteArray DmMessageCrypto::buildAssociatedData(const QString& fromUserId, const QString& toUserId, qint64 timestampMs,
+QByteArray DmMessageCrypto::buildAssociatedData(const DmAddress& from, const DmAddress& to, qint64 timestampMs,
                                                  const DmRatchet::Header& header) {
+    // Without its server a party is not one person: refused rather than sealed loosely.
+    for (const DmAddress* party : { &from, &to })
+        if (party->serverIdentityKey.size() != crypto_sign_PUBLICKEYBYTES || !isAccountId(party->userId))
+            throw std::runtime_error("A DM party has no server key or id");
+
     // Under a domain of its own, and every field framed with its length:
     // run together, "12" + "34" and "1" + "234" were the same bytes.
-    QByteArray ad("SynapSYS-DM-v2", 15);   // with its terminating zero
-    network::appendFramed(ad, fromUserId.toUtf8());
-    network::appendFramed(ad, toUserId.toUtf8());
+    QByteArray ad("SynapSYS-DM-v3", 15);   // with its terminating zero
+    network::appendFramed(ad, from.serverIdentityKey);
+    network::appendFramed(ad, from.userId.toUtf8());
+    network::appendFramed(ad, to.serverIdentityKey);
+    network::appendFramed(ad, to.userId.toUtf8());
     network::appendFramed(ad, QByteArray::number(timestampMs));
     network::appendFramed(ad, header.ratchetPublicKey);
     network::appendFramed(ad, QByteArray::number(header.previousChainLength));

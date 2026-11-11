@@ -17,6 +17,7 @@
 #include "src/network/DmPeerIdentityStore.h"
 #include "src/network/LocalVault.h"
 
+using synapsys::crypto::DmAddress;
 using synapsys::network::DmPeerIdentityStore;
 using synapsys::network::LocalVault;
 using Trust = DmPeerIdentityStore::Trust;
@@ -45,6 +46,7 @@ private slots:
 
     void safetyNumberIsSymmetric();
     void safetyNumberChangesWithEitherKey();
+    void safetyNumberChangesWithEitherParty();
 
     void purgeRemovesThePeerStore();
     void aDamagedPeersFileIsSetAsideNotFatal();
@@ -158,20 +160,33 @@ void TestDmPeerIdentity::firstSeenSurvivesAReKey() {
 void TestDmPeerIdentity::safetyNumberIsSymmetric() {
     const QByteArray aDh = key('a'), aSign = key('b');
     const QByteArray bDh = key('c'), bSign = key('d');
+    const DmAddress alice { key('s'), QStringLiteral("100") }, bob { key('s'), QStringLiteral("200") };
 
     // Alice passes her keys first; Bob passes his. Same number or the whole
     // exercise of reading it to each other is theatre.
-    QCOMPARE(DmPeerIdentityStore::safetyNumber(aDh, aSign, bDh, bSign),
-             DmPeerIdentityStore::safetyNumber(bDh, bSign, aDh, aSign));
+    QCOMPARE(DmPeerIdentityStore::safetyNumber(alice, aDh, aSign, bob, bDh, bSign),
+             DmPeerIdentityStore::safetyNumber(bob, bDh, bSign, alice, aDh, aSign));
 }
 
 void TestDmPeerIdentity::safetyNumberChangesWithEitherKey() {
-    const QString base = DmPeerIdentityStore::safetyNumber(key('a'), key('b'), key('c'), key('d'));
+    const DmAddress a { key('s'), QStringLiteral("100") }, b { key('s'), QStringLiteral("200") };
+    const QString base = DmPeerIdentityStore::safetyNumber(a, key('a'), key('b'), b, key('c'), key('d'));
 
-    QVERIFY(DmPeerIdentityStore::safetyNumber(key('z'), key('b'), key('c'), key('d')) != base);
-    QVERIFY(DmPeerIdentityStore::safetyNumber(key('a'), key('z'), key('c'), key('d')) != base);
-    QVERIFY(DmPeerIdentityStore::safetyNumber(key('a'), key('b'), key('z'), key('d')) != base);
-    QVERIFY(DmPeerIdentityStore::safetyNumber(key('a'), key('b'), key('c'), key('z')) != base);
+    QVERIFY(DmPeerIdentityStore::safetyNumber(a, key('z'), key('b'), b, key('c'), key('d')) != base);
+    QVERIFY(DmPeerIdentityStore::safetyNumber(a, key('a'), key('z'), b, key('c'), key('d')) != base);
+    QVERIFY(DmPeerIdentityStore::safetyNumber(a, key('a'), key('b'), b, key('z'), key('d')) != base);
+    QVERIFY(DmPeerIdentityStore::safetyNumber(a, key('a'), key('b'), b, key('c'), key('z')) != base);
+}
+
+// The same keys for someone else, or on another server, are not the same conversation.
+void TestDmPeerIdentity::safetyNumberChangesWithEitherParty() {
+    const DmAddress a { key('s'), QStringLiteral("100") }, b { key('s'), QStringLiteral("200") };
+    const QString base = DmPeerIdentityStore::safetyNumber(a, key('a'), key('b'), b, key('c'), key('d'));
+
+    const DmAddress otherId { key('s'), QStringLiteral("201") }, otherServer { key('t'), QStringLiteral("200") };
+    QVERIFY(DmPeerIdentityStore::safetyNumber(a, key('a'), key('b'), otherId, key('c'), key('d')) != base);
+    QVERIFY(DmPeerIdentityStore::safetyNumber(a, key('a'), key('b'), otherServer, key('c'), key('d')) != base);
+    QVERIFY(DmPeerIdentityStore::safetyNumber(otherServer, key('a'), key('b'), b, key('c'), key('d')) != base);
 }
 
 void TestDmPeerIdentity::purgeRemovesThePeerStore() {

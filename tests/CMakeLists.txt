@@ -45,7 +45,10 @@ synapsys_add_test(tst_nccrypt          ${CMAKE_SOURCE_DIR}/src/utils/NCCrypt.cpp
 synapsys_add_test(tst_bip39            ${CMAKE_SOURCE_DIR}/src/utils/Bip39.cpp)
 synapsys_add_test(tst_dmmessagecrypto  ${CMAKE_SOURCE_DIR}/src/utils/DmMessageCrypto.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/DmRatchet.cpp)
-synapsys_add_test(tst_dmhandshake      ${CMAKE_SOURCE_DIR}/src/network/DmHandshakeService.cpp)
+synapsys_add_test(tst_dmhandshake      ${CMAKE_SOURCE_DIR}/src/network/DmHandshakeService.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/PrekeyService.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp
+        ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
 synapsys_add_test(tst_dmratchet        ${CMAKE_SOURCE_DIR}/src/utils/DmRatchet.cpp)
 synapsys_add_test(tst_messagemarkup    ${CMAKE_SOURCE_DIR}/src/utils/MessageMarkup.cpp)
 synapsys_add_test(tst_messagebounds)    # header-only

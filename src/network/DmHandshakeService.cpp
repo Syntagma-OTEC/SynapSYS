@@ -31,9 +31,12 @@ void DmHandshakeService::verifyBundle(
         throw std::runtime_error("Bundle has key material of the wrong length");
     }
 
+    // Signed for this account on this server: a prekey published for someone
+    // else, or on another server, does not pass as theirs here.
+    const QByteArray spkMessage = signedPrekeyMessage(serverIdentityPublicKey, userIdBytes, spkKeyId, spkPublicKey);
     if (crypto_sign_verify_detached(
             reinterpret_cast<const unsigned char*>(spkSignature.constData()),
-            reinterpret_cast<const unsigned char*>(spkPublicKey.constData()), spkPublicKey.size(),
+            reinterpret_cast<const unsigned char*>(spkMessage.constData()), spkMessage.size(),
             reinterpret_cast<const unsigned char*>(signPublicKey.constData())
         ) != 0) {
         throw std::runtime_error("Signed prekey signature invalid — refusing to trust this bundle");

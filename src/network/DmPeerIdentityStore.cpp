@@ -2,6 +2,7 @@
 
 #include "LocalVault.h"
 #include "IdentityFingerprint.h"
+#include "SecureProtocol.h"
 #include "src/utils/UsernamePolicy.h"
 
 #include <sodium.h>
@@ -175,17 +176,29 @@ void DmPeerIdentityStore::noteName(const QString& ownAccountId, const QString& p
     writePeers(path, masterKey, peers);
 }
 
-QString DmPeerIdentityStore::safetyNumber(const QByteArray& ownDhPublicKey,
+QString DmPeerIdentityStore::safetyNumber(const crypto::DmAddress& own,
+                                          const QByteArray& ownDhPublicKey,
                                           const QByteArray& ownSignPublicKey,
+                                          const crypto::DmAddress& peer,
                                           const QByteArray& peerDhPublicKey,
                                           const QByteArray& peerSignPublicKey)
 {
-    const QByteArray ours   = ownDhPublicKey  + ownSignPublicKey;
-    const QByteArray theirs = peerDhPublicKey + peerSignPublicKey;
+    // One person: where they are, who they are there, and their keys, each framed.
+    const auto person = [](const crypto::DmAddress& who, const QByteArray& dh, const QByteArray& sign) {
+        QByteArray out;
+        appendFramed(out, who.serverIdentityKey);
+        appendFramed(out, who.userId.toUtf8());
+        appendFramed(out, dh);
+        appendFramed(out, sign);
+        return out;
+    };
+    const QByteArray ours   = person(own, ownDhPublicKey, ownSignPublicKey);
+    const QByteArray theirs = person(peer, peerDhPublicKey, peerSignPublicKey);
 
     // Ordered rather than concatenated in call order, since both sides pass their
     // own keys first and would otherwise compute different numbers.
-    const QByteArray combined = (ours < theirs) ? (ours + theirs) : (theirs + ours);
+    QByteArray combined = QByteArrayLiteral("SynapSYS-dm-safety-number-v1");
+    combined += (ours < theirs) ? (ours + theirs) : (theirs + ours);
 
     return identityFingerprint(combined);
 }

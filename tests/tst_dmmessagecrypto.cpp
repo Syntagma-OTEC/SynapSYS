@@ -12,6 +12,7 @@
 #include <sodium.h>
 #include "src/utils/DmMessageCrypto.h"
 
+using synapsys::crypto::DmAddress;
 using synapsys::crypto::DmMessageCrypto;
 
 namespace {
@@ -20,8 +21,10 @@ namespace {
         randombytes_buf(k.data(), k.size());
         return k;
     }
-    const QString kFrom = QStringLiteral("100");
-    const QString kTo   = QStringLiteral("200");
+    const QByteArray kServer(32, '\x5a');
+    const QByteArray kOtherServer(32, '\x5b');
+    const DmAddress kFrom { kServer, QStringLiteral("100") };
+    const DmAddress kTo   { kServer, QStringLiteral("200") };
     const qint64  kTs   = 1758000000000LL;
 
     /** @brief A plausible ratchet header to bind into the associated data. */
@@ -50,6 +53,8 @@ private slots:
     void wrongSenderThrows();
     void wrongRecipientThrows();
     void wrongTimestampThrows();
+    void sameIdOnAnotherServerThrows();
+    void partyWithoutServerIsRefused();
     void nonceIsFreshPerMessage();
 
     void alteredRatchetKeyThrows();
@@ -111,7 +116,7 @@ void TestDmMessageCrypto::wrongSenderThrows() {
 
     QVERIFY_THROWS_EXCEPTION(std::runtime_error,
         DmMessageCrypto::decrypt(key, enc.ciphertext, enc.nonce,
-                                  QStringLiteral("999"), kTo, kTs, kHdr));
+                                  DmAddress{ kServer, QStringLiteral("999") }, kTo, kTs, kHdr));
 }
 
 void TestDmMessageCrypto::wrongRecipientThrows() {
@@ -120,7 +125,7 @@ void TestDmMessageCrypto::wrongRecipientThrows() {
 
     QVERIFY_THROWS_EXCEPTION(std::runtime_error,
         DmMessageCrypto::decrypt(key, enc.ciphertext, enc.nonce,
-                                  kFrom, QStringLiteral("999"), kTs, kHdr));
+                                  kFrom, DmAddress{ kServer, QStringLiteral("999") }, kTs, kHdr));
 }
 
 void TestDmMessageCrypto::wrongTimestampThrows() {
@@ -129,6 +134,28 @@ void TestDmMessageCrypto::wrongTimestampThrows() {
 
     QVERIFY_THROWS_EXCEPTION(std::runtime_error,
         DmMessageCrypto::decrypt(key, enc.ciphertext, enc.nonce, kFrom, kTo, kTs + 1, kHdr));
+}
+
+// The same id on another server is another person: a relay between linked
+// servers cannot pass one person's message off as another's.
+void TestDmMessageCrypto::sameIdOnAnotherServerThrows() {
+    const QByteArray key = freshKey();
+    auto enc = DmMessageCrypto::encrypt(key, QStringLiteral("secret"), kFrom, kTo, kTs, kHdr);
+
+    QVERIFY_THROWS_EXCEPTION(std::runtime_error,
+        DmMessageCrypto::decrypt(key, enc.ciphertext, enc.nonce,
+                                  DmAddress{ kOtherServer, kFrom.userId }, kTo, kTs, kHdr));
+    QVERIFY_THROWS_EXCEPTION(std::runtime_error,
+        DmMessageCrypto::decrypt(key, enc.ciphertext, enc.nonce,
+                                  kFrom, DmAddress{ kOtherServer, kTo.userId }, kTs, kHdr));
+}
+
+void TestDmMessageCrypto::partyWithoutServerIsRefused() {
+    const QByteArray key = freshKey();
+    QVERIFY_THROWS_EXCEPTION(std::runtime_error,
+        DmMessageCrypto::encrypt(key, QStringLiteral("x"), DmAddress{ QByteArray(), kFrom.userId }, kTo, kTs, kHdr));
+    QVERIFY_THROWS_EXCEPTION(std::runtime_error,
+        DmMessageCrypto::encrypt(key, QStringLiteral("x"), kFrom, DmAddress{ kServer, QString() }, kTs, kHdr));
 }
 
 void TestDmMessageCrypto::nonceIsFreshPerMessage() {

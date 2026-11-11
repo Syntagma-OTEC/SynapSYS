@@ -122,8 +122,8 @@ void DmSessionController::showSafetyNumber(const QString& userId) {
     }
 
     const QString number = network::DmPeerIdentityStore::safetyNumber(
-        session_->dmIdentity().dhPublicKey, session_->dmIdentity().signPublicKey,
-        peer.dhPublicKey, peer.signPublicKey);
+        self(), session_->dmIdentity().dhPublicKey, session_->dmIdentity().signPublicKey,
+        here(userId), peer.dhPublicKey, peer.signPublicKey);
 
     const QString peerName = usernameForUserId(userId);
     auto* dialog = new SafetyNumberDialog(peerName.isEmpty() ? userId : peerName, number, peer.verified);
@@ -267,9 +267,8 @@ bool DmSessionController::trustPeerIdentity(const QString& userId,
         qInfo() << "Pinned DM identity for" << userId
                 << "- safety number"
                 << network::DmPeerIdentityStore::safetyNumber(
-                       session_->dmIdentity().dhPublicKey,
-                       session_->dmIdentity().signPublicKey,
-                       dhPublicKey, signPublicKey);
+                       self(), session_->dmIdentity().dhPublicKey, session_->dmIdentity().signPublicKey,
+                       here(userId), dhPublicKey, signPublicKey);
         return true;
     }
 
@@ -298,9 +297,8 @@ bool DmSessionController::trustPeerIdentity(const QString& userId,
     if (!pinKeys()) return false;
     qWarning() << "DM identity change accepted for" << userId << "- new safety number"
                << network::DmPeerIdentityStore::safetyNumber(
-                      session_->dmIdentity().dhPublicKey,
-                      session_->dmIdentity().signPublicKey,
-                      dhPublicKey, signPublicKey);
+                      self(), session_->dmIdentity().dhPublicKey, session_->dmIdentity().signPublicKey,
+                      here(userId), dhPublicKey, signPublicKey);
     return true;
 }
 
@@ -617,6 +615,15 @@ void DmSessionController::finishRequest(const QString& userId) {
     rememberAnswered(it->ephemeralPublicKey);
     pendingIncomingDmRequests_.erase(it);
     socketManager_->releaseMailboxFrame(token);
+}
+
+crypto::DmAddress DmSessionController::here(const QString& userId) const {
+    // Every DM is on this server until linked servers carry them.
+    return { socketManager_->currentServerIdentityKey(), userId };
+}
+
+crypto::DmAddress DmSessionController::self() const {
+    return here(QString::number(session_->user().userId()));
 }
 
 void DmSessionController::rememberAnswered(const QByteArray& ephemeralPublicKey) {
