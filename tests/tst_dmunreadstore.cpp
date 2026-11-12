@@ -87,8 +87,9 @@ private slots:
         const QByteArray key = randomKey();
         QVERIFY(DmSessionStore::peers(kAccount).isEmpty());
 
-        DmSessionStore::store(kAccount, QStringLiteral("555"), key, freshRatchetState(), false);
-        DmSessionStore::store(kAccount, QStringLiteral("777"), key, freshRatchetState(), true);
+        DmSessionStore::store(kAccount, QStringLiteral("555"), QString(32, QLatin1Char('a')), key, freshRatchetState());
+        DmSessionStore::store(kAccount, QStringLiteral("777"), QString(32, QLatin1Char('a')), key, freshRatchetState());
+        DmSessionStore::store(kAccount, QStringLiteral("777"), QString(32, QLatin1Char('b')), key, freshRatchetState());
 
         QStringList peers = DmSessionStore::peers(kAccount);
         peers.sort();

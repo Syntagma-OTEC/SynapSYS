@@ -73,6 +73,14 @@ namespace synapsys::controller {
         /** @brief Saves and forgets everything, at logout. */
         void reset();
 
+        /**
+         * @brief Reads the positions from disk again, dropping what is held unsaved.
+         *
+         * For a device a link just brought the account's positions to: what
+         * it held of its own would otherwise be written over them.
+         */
+        void reloadFromDisk();
+
         /** @brief Marks the open channel read up to its newest loaded message. */
         void markCurrentChannelRead();
 
@@ -221,6 +229,9 @@ namespace synapsys::controller {
 
         /** @brief This account's positions, open while logged in. */
         std::unique_ptr<network::ReadStateStore> store_;
+
+        /** @brief The account store_ is for. */
+        QString account_;
 
         /** @brief Debounces writes of the positions. */
         QTimer* saveTimer_ = nullptr;

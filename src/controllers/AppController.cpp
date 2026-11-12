@@ -16,6 +16,10 @@
 #include "src/ui/pages/PageStack.h"
 #include "src/ui/pages/RecoveryDetailsPage.h"
 #include "src/ui/pages/OwnerSetupPage.h"
+#include "src/ui/pages/LinkNewDevicePage.h"
+#include "src/ui/pages/DevicesCard.h"
+#include "src/ui/components/dialogs/LinkDeviceDialog.h"
+#include "src/ui/DeviceLabels.h"
 #include "src/ui/pages/ApoptosisCodePage.h"
 #include "src/ui/components/dialogs/AboutServerDialog.h"
 #include "src/ui/components/elements/Sidebar/ServerHeader.h"
@@ -138,6 +142,8 @@ AppController::AppController(
                                                       dmIdentityController_, prompts, ui, this);
     dmMessageController_  = new DmMessageController(session_, messageController, uiController, socketManager, prompts, this);
     dmConversationController_ = new DmConversationController(session_, messageController, uiController, ui, this);
+    devicesController_ = new synapsys::controller::DevicesController(session_, messageController, socketManager, this);
+    linkController_ = new synapsys::controller::LinkController(session_, messageController, socketManager, this);
     notesController_ = new NotesController(session_, messageController, uiController, ui, this);
 
     attachmentTransfer_ = new network::AttachmentTransfer(socketManager, this);
@@ -476,7 +482,108 @@ void AppController::connectSignals() {
     // What is said about a conversation's end is said inside it.
     connect(dmMessageController_, &DmMessageController::sessionEndedByPeer,
             dmSessionController_, &DmSessionController::onDmSessionEndedByPeer);
+    connect(dmMessageController_, &DmMessageController::sessionEndedByOwnDevice,
+            dmSessionController_, &DmSessionController::onDmSessionEndedByOwnDevice);
     dmSessionController_->setEndMarkerSender([this](const QString& peer) { return dmMessageController_->sendEndMarker(peer); });
+
+    // --- Linked devices (17d) ------------------------------------------------
+    // Messages wait for the sessions with every device, which the session controller sets up.
+    dmMessageController_->setSessionHooks(
+        [this](const QString& user) { return dmSessionController_->sessionsReady(user); },
+        [this](const QString& user) { dmSessionController_->prepareSessions(user); },
+        [this](const QString& user) { dmSessionController_->invalidateSessions(user); });
+
+    // Nothing is sent from a device that is not linked; a session that keeps failing is set up again.
+    dmMessageController_->setDeviceHooks(
+        [this] { return dmIdentityController_->deviceState() == DmIdentityController::DeviceState::Linked; },
+        [this](const QString& user, const QString& device) { dmSessionController_->resetDeviceSession(user, device); });
+    connect(dmSessionController_, &DmSessionController::deviceSessionsStarted,
+            dmMessageController_, &DmMessageController::onSessionsStarted);
+    connect(dmSessionController_, &DmSessionController::deviceSessionsReady,
+            dmMessageController_, &DmMessageController::onSessionsReady);
+    connect(dmSessionController_, &DmSessionController::deviceSessionsFailed,
+            dmMessageController_, &DmMessageController::onSessionsFailed);
+    connect(dmSessionController_, &DmSessionController::peerDevicesChanged,
+            dmMessageController_, &DmMessageController::recordDeviceChange);
+
+    // A request the server could not deliver to a device no longer listed: that device's session goes.
+    connect(messageController, &MessageController::deviceRefusal, this, [this](const QString& code, const QJsonObject& obj) {
+        if (code == QLatin1String("DEVICES_CHANGED") && obj.contains("toDeviceId"))
+            dmSessionController_->onDeviceGone(obj.value("toUserId").toString(), obj.value("toDeviceId").toString());
+    });
+
+    // Markers between one's own devices: sent through the message controller, read by whoever they are for.
+    const auto ownControl = [this](const QString& marker) { return dmMessageController_->sendOwnControl(marker); };
+    dmSessionController_->setOwnControlSender(ownControl);
+    devicesController_->setOwnControlSender(ownControl);
+    linkController_->setOwnControlSender(ownControl);
+    connect(dmMessageController_, &DmMessageController::requestAnsweredElsewhere,
+            dmSessionController_, &DmSessionController::onRequestAnsweredElsewhere);
+    connect(dmMessageController_, &DmMessageController::ownDeviceNamed,
+            devicesController_, &synapsys::controller::DevicesController::onOwnDeviceNamed);
+
+    devicesController_->connectSignals();
+    linkController_->connectSignals();
+    linkController_->setReloadHook([this] { return dmIdentityController_->reloadAfterLink(); });
+    linkController_->setIdentityCheck([this] { return dmIdentityController_->transferredIdentityValid(); });
+    connect(dmIdentityController_, &DmIdentityController::deviceStateChanged, this, [this](DmIdentityController::DeviceState state) {
+        devicesController_->setMaxDevices(dmIdentityController_->maxDevices());
+        if (state == DmIdentityController::DeviceState::Linked) {
+            linkController_->onDeviceLinked();
+            dmMessageController_->onDeviceLinked();
+        }
+
+        // Linked, or the account's only device after Start over: the link page has done its part.
+        if (state == DmIdentityController::DeviceState::Linked || state == DmIdentityController::DeviceState::First) {
+            if (synapsys::ui::Page* page = uiController->pages()->find(LinkNewDevicePage::pageKey()))
+                uiController->pages()->close(page, true);
+        }
+    });
+    // The new device's transfer is in: the read positions it brought are the ones to keep, not
+    // what this device held of its own before.
+    connect(linkController_, &synapsys::controller::LinkController::stateChanged, this,
+            [this](synapsys::controller::LinkController::State state) {
+                if (state == synapsys::controller::LinkController::State::Finishing
+                    && linkController_->role() == synapsys::controller::LinkController::Role::NewDevice)
+                    channelUnreadController_->reloadFromDisk();
+            });
+    connect(linkController_, &synapsys::controller::LinkController::linked, this,
+            [this](const QString& deviceId, const QString& name, const QString& platform) {
+                if (linkController_->role() != synapsys::controller::LinkController::Role::OldDevice) return;
+                devicesController_->noteLinkedDevice(deviceId, name, platform);
+
+                // Sent in the background, the pop-up closed: said once it is through.
+                if (!LinkDeviceDialog::anyOpen())
+                    prompts_->info(text("messageBox.deviceLinked.title"),
+                                   text("messageBox.deviceLinked.body").arg(synapsys::ui::deviceLabel(name, platform)));
+            });
+    connect(linkController_, &synapsys::controller::LinkController::failed, this, [this](const QString& error, int) {
+        if (linkController_->role() != synapsys::controller::LinkController::Role::OldDevice) return;
+        // A connection that ends says so itself (and ends with the app, its windows half gone).
+        if (error == QLatin1String("DENIED") || error == QLatin1String("DISCONNECTED") || LinkDeviceDialog::anyOpen()) return;
+        prompts_->warn(text("messageBox.deviceLinkFailed.title"), text("messageBox.deviceLinkFailed.body"));
+    });
+
+    // A device new to an account that has devices, or one removed by another of its devices (what
+    // it held is erased or moved aside already): the link page, with words to type on one of them.
+    // Queued, so the frame it came with has run its course.
+    connect(dmIdentityController_, &DmIdentityController::deviceUnlinked, this, [this](bool removed) {
+        showLinkNewDevice();
+        if (removed) prompts_->warn(text("messageBox.deviceRemoved.title"), text("messageBox.deviceRemoved.body"));
+    }, Qt::QueuedConnection);
+
+    // The server no longer knows the account's devices: nothing is published; asked twice before starting over.
+    connect(dmIdentityController_, &DmIdentityController::deviceListLost, this, [this] {
+        const auto page = [](const char* key) { return QCoreApplication::translate("LinkNewDevicePage", key); };
+        if (!prompts_->confirmChoice(text("messageBox.deviceListLost.title"), text("messageBox.deviceListLost.body"),
+                                     text("button.startOverNow"), text("button.notNow")))
+            return;
+        if (!prompts_->confirmChoice(page("label.startOverTitle2"), page("label.startOverBody2"),
+                                     text("button.startOverNow"), text("button.notNow")))
+            return;
+        if (!dmIdentityController_->startOver())
+            prompts_->warn(text("messageBox.startOverFailed.title"), text("messageBox.startOverFailed.body"));
+    }, Qt::QueuedConnection);
 
     connect(dmMessageController_, &DmMessageController::lastMessagePreviewChanged,
             dmConversationController_, &DmConversationController::onLastMessagePreviewChanged);
@@ -927,6 +1034,9 @@ void AppController::leaveServer(bool toSignIn) {
     dmIdentityController_->clearLocalPrekeys();
     dmIdentityController_->resetPending();
     dmSessionController_->clearPendingRequests();
+    dmMessageController_->clearPending();
+    devicesController_->resetPending();
+    linkController_->resetPending();
     authController_->forgetPendingLogin();
 
     // Before the rows go: the counts are saved from them.
@@ -1092,6 +1202,7 @@ void AppController::onChangeProfileTriggered() {
     auto* page = new UserSettingsPage(session_->user(), *socketManager, session_,
                                       uiController->getThemeManager(), uiController->getTranslationManager());
     page->voice()->attach(voiceController_->engine(), [this] { voiceController_->reloadSettings(); });
+    page->devices()->attach(devicesController_, linkController_, socketManager, session_->user().shownName());
 
     connect(page, &UserSettingsPage::passwordChangeSubmitted,
             dmIdentityController_, &DmIdentityController::onPasswordChangeSubmitted);
@@ -1351,6 +1462,43 @@ void AppController::showAboutServer(bool signedIn) {
     ui::OverlayOptions options;
     options.scope = signedIn ? ui::Scope::Session : ui::Scope::App;
     ui::Overlay::open(new AboutServerDialog(info), mainWindow, options);
+}
+
+void AppController::showLinkNewDevice() {
+    ui::PageStack* pages = uiController->pages();
+    if (!pages->raise(LinkNewDevicePage::pageKey())) {
+        // The server by the name its header shows, or the one it was saved under.
+        QString server = uiController->chatPage()->serverHeader()->name();
+        model::SavedServer saved;
+        if (server.isEmpty() && serverListController_->serverManager().find(serverListController_->selectedServerId(), saved))
+            server = saved.name;
+
+        auto* page = new LinkNewDevicePage(linkController_, server, session_->user().username());
+        connect(page, &LinkNewDevicePage::signOutRequested, this, &AppController::signOut);
+        connect(page, &LinkNewDevicePage::startOverRequested, this, [this] {
+            // The link waiting for words goes first; the server then answers as for a first device.
+            linkController_->cancel();
+            if (!dmIdentityController_->startOver())
+                prompts_->warn(text("messageBox.startOverFailed.title"), text("messageBox.startOverFailed.body"));
+        });
+        pages->open(page);
+    }
+
+    // Words to show, unless a link is under way already (a connection back while the account comes in).
+    using synapsys::controller::LinkController;
+    const LinkController::State state = linkController_->state();
+    if (linkController_->role() != LinkController::Role::NewDevice || state == LinkController::State::Idle
+        || state == LinkController::State::Failed || state == LinkController::State::Done)
+        linkController_->startNewDevice();
+}
+
+QString AppController::removingDeviceName() const {
+    const QString id = devicesController_->removingDeviceId();
+    if (id.isEmpty()) return {};
+
+    for (const auto& device : devicesController_->devices())
+        if (device.deviceId == id) return synapsys::ui::deviceLabel(device.name, device.platform);
+    return synapsys::ui::deviceLabel(QString(), QString());
 }
 
 void AppController::showOwnerWelcome() {

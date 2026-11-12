@@ -81,6 +81,10 @@ DmIdentityService::Identity DmIdentityService::generateAndStore(const QString& a
     return Identity{dhPublicKey, dhPrivateKey, signPublicKey, signPrivateKey};
 }
 
+void DmIdentityService::remove(const QString& accountId) {
+    QFile::remove(pathFor(accountId));
+}
+
 // --- Paths ---
 
 QString DmIdentityService::pathFor(const QString& accountId) {

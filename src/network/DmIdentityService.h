@@ -64,6 +64,16 @@ namespace synapsys::network {
          */
         static Identity generateAndStore(const QString& accountId, const QByteArray& masterKey);
 
+        /**
+         * @brief Deletes this account's stored identity, if any.
+         *
+         * For an identity a link brought that was not taken: the device is
+         * linked afresh, and nothing later picks the file up.
+         *
+         * @param accountId The account.
+         */
+        static void remove(const QString& accountId);
+
     private:
         /**
          * @brief Where this account's identity file lives.

@@ -289,6 +289,54 @@ New Identity: %3</translation>
             <source>messageBox.backupCodesStale.body</source>
             <translation>This device&apos;s local keys were replaced, so your backup codes no longer keep its direct messages. They still recover your account. Make new ones in Settings › Security.</translation>
         </message>
+        <message>
+            <source>messageBox.deviceRemoved.title</source>
+            <translation>Device removed</translation>
+        </message>
+        <message>
+            <source>messageBox.deviceRemoved.body</source>
+            <translation>This device was removed by another of your devices.</translation>
+        </message>
+        <message>
+            <source>messageBox.deviceLinked.title</source>
+            <translation>Device linked</translation>
+        </message>
+        <message>
+            <source>messageBox.deviceLinked.body</source>
+            <translation>%1 is linked.</translation>
+        </message>
+        <message>
+            <source>messageBox.deviceLinkFailed.title</source>
+            <translation>Linking did not go through</translation>
+        </message>
+        <message>
+            <source>messageBox.deviceLinkFailed.body</source>
+            <translation>The new device was not linked. Try again with the new words it shows.</translation>
+        </message>
+        <message>
+            <source>messageBox.startOverFailed.title</source>
+            <translation>Could not start over</translation>
+        </message>
+        <message>
+            <source>messageBox.startOverFailed.body</source>
+            <translation>A new identity could not be made on this device. Sign out and in again, then try once more.</translation>
+        </message>
+        <message>
+            <source>messageBox.deviceListLost.title</source>
+            <translation>Devices unknown</translation>
+        </message>
+        <message>
+            <source>messageBox.deviceListLost.body</source>
+            <translation>The server no longer knows this account&apos;s devices. Ask the server owner, or start over.</translation>
+        </message>
+        <message>
+            <source>button.startOverNow</source>
+            <translation>Start over…</translation>
+        </message>
+        <message>
+            <source>button.notNow</source>
+            <translation>Not now</translation>
+        </message>
     </context>
     <context>
         <name>DateTimeFormat</name>
@@ -731,6 +779,46 @@ Stop saving?</translation>
         <message>
             <source>label.callLine</source>
             <translation>Call</translation>
+        </message>
+        <message>
+            <source>label.deviceAddedByPeer</source>
+            <translation>%1 added a device</translation>
+        </message>
+        <message>
+            <source>label.deviceRemovedByPeer</source>
+            <translation>%1 removed a device</translation>
+        </message>
+        <message>
+            <source>messageBox.dmDevicesUnreachable.body</source>
+            <translation>Your message could not reach all of %1&apos;s devices and yours. Try again?</translation>
+        </message>
+        <message>
+            <source>messageBox.dmDevicesUnreachable.short</source>
+            <translation>This could not reach all of %1&apos;s devices and yours. Try again in a moment.</translation>
+        </message>
+        <message>
+            <source>button.retry</source>
+            <translation>Retry</translation>
+        </message>
+        <message>
+            <source>button.discard</source>
+            <translation>Discard</translation>
+        </message>
+        <message>
+            <source>messageBox.dmSendRateLimited.body</source>
+            <translation>You are sending too quickly, so this did not reach %1. Try again in a moment.</translation>
+        </message>
+        <message>
+            <source>messageBox.dmSendNotLinked.body</source>
+            <translation>This device is not linked to your account right now, so this did not reach %1.</translation>
+        </message>
+        <message>
+            <source>messageBox.dmSendBlocked.body</source>
+            <translation>This did not reach %1: one of you has blocked the other.</translation>
+        </message>
+        <message>
+            <source>messageBox.dmSendServerError.body</source>
+            <translation>The server could not take this for %1. Try again in a moment.</translation>
         </message>
     </context>
     <context>
@@ -1712,6 +1800,18 @@ All eight of your current backup codes stop working, and you will be shown new o
         <message>
             <source>messageBox.serverMessage.title</source>
             <translation>Message from the Server</translation>
+        </message>
+        <message>
+            <source>messageBox.deviceElsewhere.text</source>
+            <translation>This device signed in to your account again from somewhere else, so this connection was closed.</translation>
+        </message>
+        <message>
+            <source>messageBox.deviceRemoved.text</source>
+            <translation>This device was removed by another of your devices.</translation>
+        </message>
+        <message>
+            <source>label.codesAfterDeviceRemoved</source>
+            <translation>%1 knew the old codes&apos; key, so they no longer work.</translation>
         </message>
     </context>
     <context>
@@ -3983,6 +4083,14 @@ Open it in your mail app?</translation>
             <source>tooltip.noteToCalendar</source>
             <translation>Add to my calendar</translation>
         </message>
+        <message>
+            <source>label.deviceLineAdded</source>
+            <translation>%1 · %2 · safety words unchanged</translation>
+        </message>
+        <message>
+            <source>label.deviceLineRemoved</source>
+            <translation>%1 · %2</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageModel</name>
@@ -4229,6 +4337,10 @@ Open it in your mail app?</translation>
         <message>
             <source>label.keptWhenReady</source>
             <translation>Kept once ready…</translation>
+        </message>
+        <message>
+            <source>error.uploadNoDevices</source>
+            <translation>The file could not be sent: none of the devices it would go to can receive it yet.</translation>
         </message>
     </context>
     <context>
@@ -6707,6 +6819,18 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>audit.detail.serverPictureRemoved</source>
             <translation>Picture removed</translation>
+        </message>
+        <message>
+            <source>audit.device.list</source>
+            <translation>%1 changed the list of their devices</translation>
+        </message>
+        <message>
+            <source>audit.device.reset</source>
+            <translation>%1 started over with new keys</translation>
+        </message>
+        <message>
+            <source>audit.device.removed</source>
+            <translation>%1 removed one of their devices</translation>
         </message>
     </context>
     <context>
@@ -22164,6 +22288,413 @@ Reached at %2</translation>
         <message>
             <source>button.roomShareBack</source>
             <translation>Back to rooms</translation>
+        </message>
+    </context>
+    <context>
+        <name>DeviceLabels</name>
+        <message>
+            <source>label.platformLinux</source>
+            <translation>Linux</translation>
+        </message>
+        <message>
+            <source>label.platformWindows</source>
+            <translation>Windows</translation>
+        </message>
+        <message>
+            <source>label.platformMacos</source>
+            <translation>macOS</translation>
+        </message>
+        <message>
+            <source>label.platformOther</source>
+            <translation>Other system</translation>
+        </message>
+        <message>
+            <source>label.unnamedDevice</source>
+            <translation>%1 device</translation>
+        </message>
+        <message>
+            <source>label.unnamedDeviceOther</source>
+            <translation>Device</translation>
+        </message>
+    </context>
+    <context>
+        <name>DevicesCard</name>
+        <message>
+            <source>label.devicesTitle</source>
+            <translation>Devices</translation>
+        </message>
+        <message>
+            <source>label.devicesHint</source>
+            <translation>this account on up to %1 devices, each with every message</translation>
+        </message>
+        <message>
+            <source>label.devicesFooter</source>
+            <translation>Sign in on the new device, then type the 6 words it shows here. Names are kept on your devices only.</translation>
+        </message>
+        <message>
+            <source>label.devicesFull</source>
+            <translation>%1 of %2 devices. Remove one to link another.</translation>
+        </message>
+        <message>
+            <source>button.linkDevice</source>
+            <translation>Link a device</translation>
+        </message>
+        <message>
+            <source>label.thisDevice</source>
+            <translation>This device</translation>
+        </message>
+        <message>
+            <source>label.deviceSubNow</source>
+            <translation>%1 · signed in now</translation>
+        </message>
+        <message>
+            <source>label.deviceSubUnknown</source>
+            <translation>%1 · not seen yet</translation>
+        </message>
+        <message>
+            <source>label.deviceSubToday</source>
+            <translation>%1 · last active today, %2</translation>
+        </message>
+        <message>
+            <source>label.deviceSubYesterday</source>
+            <translation>%1 · last active yesterday, %2</translation>
+        </message>
+        <message>
+            <source>label.deviceSubDays</source>
+            <translation>%1 · last active %2 days ago</translation>
+        </message>
+        <message>
+            <source>label.deviceSubDate</source>
+            <translation>%1 · last active %2</translation>
+        </message>
+        <message>
+            <source>button.rename</source>
+            <translation>Rename</translation>
+        </message>
+        <message>
+            <source>label.renameDevice</source>
+            <translation>Rename %1</translation>
+        </message>
+        <message>
+            <source>label.renameField</source>
+            <translation>Device name</translation>
+        </message>
+        <message>
+            <source>button.save</source>
+            <translation>Save</translation>
+        </message>
+        <message>
+            <source>button.cancel</source>
+            <translation>Cancel</translation>
+        </message>
+        <message>
+            <source>button.remove</source>
+            <translation>Remove</translation>
+        </message>
+        <message>
+            <source>label.removeDevice</source>
+            <translation>Remove %1</translation>
+        </message>
+        <message>
+            <source>label.renameFailedTitle</source>
+            <translation>Name not kept</translation>
+        </message>
+        <message>
+            <source>label.renameFailedBody</source>
+            <translation>The name could not be kept. Try again.</translation>
+        </message>
+    </context>
+    <context>
+        <name>RemoveDeviceDialog</name>
+        <message>
+            <source>label.removeDeviceTitle</source>
+            <translation>Remove %1?</translation>
+        </message>
+        <message>
+            <source>label.removeDeviceText</source>
+            <translation>%1 stops receiving messages and is signed out. It clears away what it keeps for %2 at once if it is online, or the next time it starts.</translation>
+        </message>
+        <message>
+            <source>label.removeDeviceNote1</source>
+            <translation>Your contacts see “%1 removed a device”. Safety words stay the same.</translation>
+        </message>
+        <message>
+            <source>label.removeDeviceNote2</source>
+            <translation>The keys every device shares are replaced, so %1 cannot read anything sent from now on.</translation>
+        </message>
+        <message>
+            <source>label.removeDeviceNote3</source>
+            <translation>Your backup codes are replaced too; the new ones are shown once.</translation>
+        </message>
+        <message>
+            <source>label.removeDevicePassword</source>
+            <translation>Your password</translation>
+        </message>
+        <message>
+            <source>button.cancel</source>
+            <translation>Cancel</translation>
+        </message>
+        <message>
+            <source>button.removeDevice</source>
+            <translation>Remove %1</translation>
+        </message>
+        <message>
+            <source>button.removingDevice</source>
+            <translation>Removing…</translation>
+        </message>
+        <message>
+            <source>errorMsg.removeDeviceWrongPassword</source>
+            <translation>That password is not right. Nothing was removed.</translation>
+        </message>
+        <message>
+            <source>errorMsg.removeDeviceBusy</source>
+            <translation>A removal is already under way.</translation>
+        </message>
+        <message>
+            <source>errorMsg.removeDeviceDisconnected</source>
+            <translation>The connection ended before the device was removed. Try again once it is back.</translation>
+        </message>
+        <message>
+            <source>errorMsg.removeDeviceNotListed</source>
+            <translation>That device is no longer on the account&apos;s list.</translation>
+        </message>
+        <message>
+            <source>errorMsg.removeDeviceNoCredential</source>
+            <translation>The password could not be checked. Try again.</translation>
+        </message>
+        <message>
+            <source>errorMsg.removeDeviceFailed</source>
+            <translation>The device could not be removed (%1). Try again.</translation>
+        </message>
+    </context>
+    <context>
+        <name>LinkDeviceDialog</name>
+        <message>
+            <source>label.linkDeviceTitle</source>
+            <translation>Link a device</translation>
+        </message>
+        <message>
+            <source>button.close</source>
+            <translation>Close</translation>
+        </message>
+        <message>
+            <source>label.linkDeviceLead</source>
+            <translation>Sign in on the new device. It shows 6 words; type them here, in order.</translation>
+        </message>
+        <message>
+            <source>label.linkWordN</source>
+            <translation>Word %1</translation>
+        </message>
+        <message>
+            <source>label.linkDeviceListHint</source>
+            <translation>Only from the word list: a word is completed as you type, and a word not on it is marked at once.</translation>
+        </message>
+        <message>
+            <source>label.linkDeviceNote1</source>
+            <translation>The words prove the new device is in front of you. The server relays the two devices and learns nothing from them.</translation>
+        </message>
+        <message>
+            <source>label.linkDeviceNote2</source>
+            <translation>Before anything is sent you confirm the device and give it a name.</translation>
+        </message>
+        <message>
+            <source>label.linkDeviceNote3</source>
+            <translation>Somebody asking you for these words is trying to take over your account.</translation>
+        </message>
+        <message>
+            <source>button.cancel</source>
+            <translation>Cancel</translation>
+        </message>
+        <message>
+            <source>button.next</source>
+            <translation>Next</translation>
+        </message>
+        <message>
+            <source>button.checking</source>
+            <translation>Checking…</translation>
+        </message>
+        <message>
+            <source>label.linkDeviceConfirm</source>
+            <translation>Link a new %1 device to %2? It gets every direct message, your keys and your history.</translation>
+        </message>
+        <message>
+            <source>label.linkDeviceConfirmOther</source>
+            <translation>Link a new device to %1? It gets every direct message, your keys and your history.</translation>
+        </message>
+        <message>
+            <source>label.linkDeviceNameField</source>
+            <translation>Name it (only your devices see the name)</translation>
+        </message>
+        <message>
+            <source>button.deny</source>
+            <translation>Deny</translation>
+        </message>
+        <message>
+            <source>button.link</source>
+            <translation>Link</translation>
+        </message>
+        <message>
+            <source>label.linkDeviceSending</source>
+            <translation>Sending your messages to %1 · %2%</translation>
+        </message>
+        <message>
+            <source>label.linkDeviceBackground</source>
+            <translation>You can close this; it goes on in the background.</translation>
+        </message>
+        <message>
+            <source>label.linkDeviceLinked</source>
+            <translation>%1 is linked.</translation>
+        </message>
+        <message>
+            <source>button.done</source>
+            <translation>Done</translation>
+        </message>
+        <message>
+            <source>errorMsg.linkInvalidWords</source>
+            <translation>Type the 6 words from the word list.</translation>
+        </message>
+        <message>
+            <source>errorMsg.linkBusy</source>
+            <translation>A link is already under way.</translation>
+        </message>
+        <message>
+            <source>errorMsg.linkNotLinked</source>
+            <translation>This device cannot link another one right now.</translation>
+        </message>
+        <message>
+            <source>errorMsg.linkWordsMismatch</source>
+            <translation>These words do not match a device waiting to link.</translation>
+        </message>
+        <message>
+            <source>errorMsg.linkRateLimited</source>
+            <translation>Too many tries. Try again in %1 minutes.</translation>
+        </message>
+        <message>
+            <source>errorMsg.linkTooManyDevices</source>
+            <translation>This account has the most devices it can have. Remove one to link another.</translation>
+        </message>
+        <message>
+            <source>errorMsg.linkDisconnected</source>
+            <translation>The connection ended. Try again once it is back.</translation>
+        </message>
+        <message>
+            <source>errorMsg.linkExpired</source>
+            <translation>Those words expired. Type the new ones the other device shows.</translation>
+        </message>
+        <message>
+            <source>errorMsg.linkDenied</source>
+            <translation>The link was refused. Type the new words the other device shows.</translation>
+        </message>
+        <message>
+            <source>errorMsg.linkFailed</source>
+            <translation>The link did not go through. Type the new words the other device shows.</translation>
+        </message>
+    </context>
+    <context>
+        <name>LinkNewDevicePage</name>
+        <message>
+            <source>label.linkPageContext</source>
+            <translation>%1 · signed in as %2</translation>
+        </message>
+        <message>
+            <source>label.linkPageTitle</source>
+            <translation>Link this device</translation>
+        </message>
+        <message>
+            <source>label.linkPageLead</source>
+            <translation>This account already has devices. To bring your messages and keys here, open &lt;b&gt;Settings › Security › Devices › Link a device&lt;/b&gt; on one of them and type these words:</translation>
+        </message>
+        <message>
+            <source>label.linkPageWaiting</source>
+            <translation>Waiting for your other device · new words in %1</translation>
+        </message>
+        <message>
+            <source>label.linkPageChecking</source>
+            <translation>Checking the words with your other device…</translation>
+        </message>
+        <message>
+            <source>label.linkPagePaused</source>
+            <translation>Linking is paused · try again in %1</translation>
+        </message>
+        <message>
+            <source>label.linkPageOffline</source>
+            <translation>The connection is gone · new words once it is back</translation>
+        </message>
+        <message>
+            <source>button.newWords</source>
+            <translation>New words</translation>
+        </message>
+        <message>
+            <source>label.linkPageFine</source>
+            <translation>The words work once and only for this device. Never type them anywhere else or read them to anyone who asks.</translation>
+        </message>
+        <message>
+            <source>label.linkPageNoDevice</source>
+            <translation>No other device at hand?</translation>
+        </message>
+        <message>
+            <source>button.startOver</source>
+            <translation>Start over without your history…</translation>
+        </message>
+        <message>
+            <source>button.signOut</source>
+            <translation>Sign out</translation>
+        </message>
+        <message>
+            <source>label.linkPageConfirmOther</source>
+            <translation>Confirm on your other device.</translation>
+        </message>
+        <message>
+            <source>label.linkPageReceiving</source>
+            <translation>Receiving your messages · %1%</translation>
+        </message>
+        <message>
+            <source>label.linkPageReceivingNote</source>
+            <translation>Keep both devices open until it is done.</translation>
+        </message>
+        <message>
+            <source>label.linkReasonMismatch</source>
+            <translation>The words did not match. Here are new ones.</translation>
+        </message>
+        <message>
+            <source>label.linkReasonDenied</source>
+            <translation>Your other device did not allow it. Here are new words.</translation>
+        </message>
+        <message>
+            <source>label.linkReasonExpired</source>
+            <translation>The words expired. Here are new ones.</translation>
+        </message>
+        <message>
+            <source>label.linkReasonPaused</source>
+            <translation>Too many tries: linking pauses for %1 minutes.</translation>
+        </message>
+        <message>
+            <source>label.linkReasonTooMany</source>
+            <translation>This account has the most devices it can have. Remove one on another device, then try again.</translation>
+        </message>
+        <message>
+            <source>label.linkReasonFailed</source>
+            <translation>The link was cut off. Here are new words.</translation>
+        </message>
+        <message>
+            <source>label.startOverTitle1</source>
+            <translation>Start over without your history?</translation>
+        </message>
+        <message>
+            <source>label.startOverBody1</source>
+            <translation>This device gets a new identity and becomes the account&apos;s only device. Your other devices are unlinked, nothing they keep comes here, and your contacts see new safety words.</translation>
+        </message>
+        <message>
+            <source>label.startOverTitle2</source>
+            <translation>Start over for good?</translation>
+        </message>
+        <message>
+            <source>label.startOverBody2</source>
+            <translation>This cannot be undone. Your other devices are signed out at once and have to be linked again.</translation>
+        </message>
+        <message>
+            <source>label.linkReasonBusy</source>
+            <translation>Another device is being linked right now. Try again when it is done.</translation>
         </message>
     </context>
 </TS>

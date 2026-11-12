@@ -163,6 +163,11 @@ RecoveryDetailsPage::RecoveryDetailsPage(Occasion occasion, const QString& accou
     retranslate();
 }
 
+void RecoveryDetailsPage::setLeadLine(const QString& line) {
+    leadLine_ = line;
+    retranslate();
+}
+
 void RecoveryDetailsPage::retranslate() {
     const bool codesOnly = occasion_ == Occasion::NewBackupCodes;
     setTitle(occasion_ == Occasion::NewAccount     ? tr("label.dialogTitle")
@@ -171,9 +176,9 @@ void RecoveryDetailsPage::retranslate() {
 
     // After a recovery, said first: whatever the user kept from before is no use now.
     const QString warning = codesOnly ? tr("label.newBackupCodesWarning") : tr("label.warningBanner");
-    warning_->setText(occasion_ == Occasion::ReplacedAfterRecovery
-                      ? tr("label.replacedAfterRecovery") + QStringLiteral("<br><br>") + warning
-                      : warning);
+    QString lead = occasion_ == Occasion::ReplacedAfterRecovery ? tr("label.replacedAfterRecovery") : QString();
+    if (!leadLine_.isEmpty()) lead = leadLine_.toHtmlEscaped();
+    warning_->setText(lead.isEmpty() ? warning : lead + QStringLiteral("<br><br>") + warning);
     if (accountIdLabel_) accountIdLabel_->setText(tr("label.accountIdHeader"));
     if (copyAccountId_) copyAccountId_->setText(tr("button.copy"));
 

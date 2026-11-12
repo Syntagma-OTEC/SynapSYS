@@ -430,6 +430,8 @@ private slots:
         for (int i = 0; i < 2; ++i)
             member.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("mine %1").arg(i)}, {"channelId", channel} });
         owner.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("the owner's")}, {"channelId", channel} });
+        // Keys go up from a named device (protocol 54): the account's first one here.
+        member.send(MAGIC_DEVICE_HELLO, helloBody(member, member.loggedInUserId, newTestDeviceId()));
         member.send(MAGIC_DM_KEY_UPLOAD, { {"publicKey", randomHexKey()}, {"signPublicKey", randomB64Key(crypto_sign_PUBLICKEYBYTES)} });
         member.send(MAGIC_UPDATE, { {"displayName", QStringLiteral("Someone Here")} });
         QVERIFY(member.await(MAGIC_UPDATE_RESPONSE, &f));

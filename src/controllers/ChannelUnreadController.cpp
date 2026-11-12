@@ -120,10 +120,23 @@ void ChannelUnreadController::reset() {
     emit anyUnreadChanged(false);
 }
 
+void ChannelUnreadController::reloadFromDisk() {
+    if (!store_ || account_.isEmpty()) return;
+
+    // Not saved first: the file is newer than anything held here.
+    saveTimer_->stop();
+    store_ = std::make_unique<network::ReadStateStore>(account_);
+    unread_.clear();
+    asked_.clear();
+    unanswered_.clear();
+    applyAllToTree();
+}
+
 void ChannelUnreadController::onLoggedIn(const User& user) {
     const QString account = user.accountId().isEmpty() ? QString::number(user.userId()) : user.accountId();
     if (store_) store_->save();
     store_ = std::make_unique<network::ReadStateStore>(account);
+    account_ = account;
     unread_.clear();
     // A new connection, after a drop too: whatever was written meanwhile never reached this one.
     asked_.clear();

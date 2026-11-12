@@ -50,6 +50,8 @@
 #include <QStringList>
 #include <QList>
 
+#include <optional>
+
 class QRecursiveMutex;
 
 namespace synapsys::network {
@@ -480,6 +482,31 @@ namespace synapsys::network {
         static int eraseAccount(const QString& accountId);
 
         /**
+         * @brief Erases what eraseAccount() erases, but for the vault and this device's own file.
+         *
+         * For a device another of the account's devices removed: what it
+         * held for the account goes, and it can be linked again at once,
+         * under the same master key and as the same device.
+         *
+         * @param accountId The account.
+         * @return How many files and folders were deleted.
+         */
+        static int eraseKeepingVault(const QString& accountId);
+
+        /**
+         * @brief Moves what eraseKeepingVault() would erase into a quarantine folder, deleting nothing.
+         *
+         * For a removal this device cannot confirm (a list it cannot verify,
+         * or none at all): the files go to quarantine/<account>-<time>/ in
+         * the data directory, still sealed under the master key the vault
+         * keeps, where somebody can put them back.
+         *
+         * @param accountId The account.
+         * @return How many files and folders were moved.
+         */
+        static int quarantine(const QString& accountId);
+
+        /**
          * @brief Whether anything eraseAccount() removes is still there for the account.
          *
          * For telling an erase that ran to its end from one cut short, so the
@@ -528,6 +555,17 @@ namespace synapsys::network {
         static bool isPeerId(const QString& userId);
 
         /**
+         * @brief Whether a string is a device id: exactly 32 lower-case hex digits.
+         *
+         * Made by each device for itself (DeviceIdentity), and part of file
+         * names (dm_session_<account>_<peer>_<device>.json).
+         *
+         * @param deviceId The id.
+         * @return true if it is shaped like one.
+         */
+        static bool isDeviceId(const QString& deviceId);
+
+        /**
          * @brief A file of an account's under the data directory.
          * @param prefix What the name starts with, as "dm_vault_".
          * @param accountId The account; see isAccountId().
@@ -536,6 +574,17 @@ namespace synapsys::network {
          */
         static QString accountFile(const QString& prefix, const QString& accountId,
                                    const QString& peerUserId = QString());
+
+        /**
+         * @brief A file of an account's kept per device of a peer, as "dm_session_<account>_<peer>_<device>.json".
+         * @param prefix What the name starts with.
+         * @param accountId The account; see isAccountId().
+         * @param peerUserId The peer; see isPeerId().
+         * @param deviceId The peer's device; see isDeviceId().
+         * @return The path, or empty when any id is not shaped like one.
+         */
+        static QString deviceFile(const QString& prefix, const QString& accountId,
+                                  const QString& peerUserId, const QString& deviceId);
 
         /**
          * @brief A folder of an account's under the data directory.
@@ -579,6 +628,29 @@ namespace synapsys::network {
          * @throws std::runtime_error if @p key is wrong or the envelope is corrupt.
          */
         static QByteArray open(const QByteArray& key, const QJsonObject& envelope);
+
+        /**
+         * @brief A store file with every envelope in it opened, for handing to another device.
+         *
+         * Each object carrying `nonce` and `cipher` is replaced by
+         * {"$plain": base64 of its plaintext}; everything else is copied as
+         * it is. sealedCopy() undoes it under another key. The result holds
+         * the store's secrets in the clear: wipe it when done.
+         *
+         * @param path The file.
+         * @param key The key its envelopes are sealed under (or one the key ring holds).
+         * @return The opened copy, or nothing when the file is absent, unparseable,
+         *         or holds an envelope that does not open.
+         */
+        static std::optional<QJsonObject> openedCopy(const QString& path, const QByteArray& key);
+
+        /**
+         * @brief The reverse of openedCopy(): every {"$plain": ...} sealed under @p key.
+         * @param opened An opened copy.
+         * @param key The key to seal under.
+         * @return The file to write, or nothing when a "$plain" is not base64.
+         */
+        static std::optional<QJsonObject> sealedCopy(const QJsonObject& opened, const QByteArray& key);
 
         // --- Paths and shared file handling -------------------------------------
 

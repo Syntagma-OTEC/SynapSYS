@@ -59,7 +59,9 @@ namespace synapsys::utils::DmHistoryMode {
         PeerKeeps,        ///< The other side keeps what it sends, though this side does not keep it.
         PeerKeepsNothing, ///< The other side keeps nothing it sends, though this side would.
         Pinned,           ///< Someone pinned a message.
-        Call              ///< A call ended, was missed, declined or not answered; the line says which.
+        Call,             ///< A call ended, was missed, declined or not answered; the line says which.
+        DeviceAdded,      ///< The other person added a device (linked devices, 17d); safety words unchanged.
+        DeviceRemoved     ///< The other person removed a device.
     };
 
     /** @brief What to do in answer to one input. */
@@ -189,6 +191,10 @@ namespace synapsys::utils::DmHistoryMode {
             case Kind::React:
             case Kind::Unreact:
             case Kind::Call:
+            case Kind::RequestAnswered:
+            case Kind::DeviceName:
+            case Kind::AccountKeys:
+            case Kind::AccountKeysAck:
             case Kind::None:
                 return step;
         }

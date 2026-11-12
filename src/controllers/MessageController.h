@@ -25,6 +25,8 @@
 #include <QSet>
 #include <QStringList>
 
+#include "src/controllers/dm/DmWire.h"
+
 using synapsys::model::User;
 using synapsys::model::Message;
 
@@ -899,6 +901,12 @@ namespace synapsys::controller {
         void forcedDisconnectReceived(const QString& reasonCode);
 
         /**
+         * @brief This device was removed from the account: told just before forcedDisconnectReceived.
+         * @param list The list that left it out, as the server passed it on; empty when it had none.
+         */
+        void deviceRemovedReceived(const QJsonObject& list);
+
+        /**
          * @brief A message was refused under the channel's slow mode.
          * @param seconds How long the server says to wait.
          */
@@ -914,29 +922,15 @@ namespace synapsys::controller {
         void typingStatusChanged(const QString& channelId, const QString& username, const QString& shownName, bool isTyping);
 
         /**
-         * @brief A prekey bundle arrived.
-         * @param userId The bundle's owner.
-         * @param dhPublicKey Their X25519 identity key.
-         * @param signPublicKey Their Ed25519 identity key.
-         * @param spkPublicKey Their signed prekey.
-         * @param spkSignature Their signature over that prekey.
-         * @param spkKeyId The signed prekey's id.
-         * @param hasOpk Whether a one-time prekey came with it.
-         * @param opkPublicKey The one-time prekey, if any.
-         * @param opkKeyId The one-time prekey's id, if any.
-         * @param timestampMs When the server assembled the bundle.
-         * @param serverSignature The server's signature over the bundle.
+         * @brief A prekey bundle arrived (protocol 54: the list and one part per reachable device).
+         * @param bundle Its fields, shapes checked; signatures still to be verified.
          */
-        void prekeyBundleReceived(const QString& userId, const QByteArray& dhPublicKey,
-                               const QByteArray& signPublicKey, const QByteArray& spkPublicKey,
-                               const QByteArray& spkSignature, qint64 spkKeyId,
-                               bool hasOpk, const QByteArray& opkPublicKey, qint64 opkKeyId,
-                               qint64 timestampMs, const QByteArray& serverSignature);
+        void prekeyBundleReceived(const synapsys::controller::dmwire::Bundle& bundle);
 
         /**
          * @brief A prekey bundle was refused.
          * @param userId The user it was asked for.
-         * @param error Why it was refused.
+         * @param error The server's code (RATE_LIMITED, NO_PREKEY_BUNDLE, BLOCKED, ...), untranslated.
          */
         void prekeyBundleFailed(const QString& userId, const QString& error);
 
@@ -966,16 +960,10 @@ namespace synapsys::controller {
         void prekeyCountReceived(int count);
 
         /**
-         * @brief A direct message arrived.
-         * @param fromUserId The sender.
-         * @param header The ratchet header it arrived with.
-         * @param ciphertext The sealed text.
-         * @param nonce The nonce it was sealed with.
-         * @param timestampMs When it was sent.
+         * @brief A direct message, an edit, or a copy of one's own arrived for this device.
+         * @param message Its fields, shapes checked.
          */
-        void dmMessageReceived(const QString& fromUserId, const crypto::DmRatchet::Header& header,
-                            const QByteArray& ciphertext,
-                            const QByteArray& nonce, qint64 timestampMs);
+        void dmMessageReceived(const synapsys::controller::dmwire::Incoming& message);
 
         /**
          * @brief A direct message was not delivered.
@@ -985,6 +973,13 @@ namespace synapsys::controller {
         void dmMessageRejected(const QString& toUserId, const QString& reason);
 
         /**
+         * @brief The server answered a direct message or edit this client sent (MAGIC_DM_MESSAGE_SEND_RESPONSE).
+         * @param toUserId Whom the answer names.
+         * @param error Empty for a success; why it was refused otherwise.
+         */
+        void dmSendAnswered(const QString& toUserId, const QString& error);
+
+        /**
          * @brief The server answered a block or an unblock.
          * @param userId Who it was about.
          * @param error Its error code; empty when it was done (the change itself comes as MAGIC_BLOCKS_CHANGED).
@@ -992,48 +987,57 @@ namespace synapsys::controller {
         void blockSetAnswered(const QString& userId, const QString& error);
 
         /**
-         * @brief A peer asked to open a DM session.
-         * @param fromUserId Who asked.
-         * @param ephemeralPublicKey Their X3DH ephemeral key.
-         * @param spkKeyId Which of our signed prekeys they used.
-         * @param hasOpk Whether they used a one-time prekey.
-         * @param opkKeyId Which one-time prekey, if any.
-         * @param ephemeral Whether they asked for no history.
+         * @brief A device asked this one to open a DM session.
+         * @param request Its fields, shapes checked.
          */
-        void dmRequestReceived(const QString& fromUserId, const QByteArray& ephemeralPublicKey,
-                        qint64 spkKeyId, bool hasOpk, qint64 opkKeyId, bool ephemeral);
+        void dmRequestReceived(const synapsys::controller::dmwire::Request& request);
 
         /**
          * @brief A peer accepted our DM request.
          * @param fromUserId The peer who accepted.
+         * @param fromDeviceId Their device that answered.
          */
-        void dmRequestAccepted(const QString& fromUserId);
+        void dmRequestAccepted(const QString& fromUserId, const QString& fromDeviceId);
 
         /**
          * @brief A peer refused our DM request.
          * @param fromUserId The peer who refused.
+         * @param fromDeviceId Their device that answered.
          * @param reason "KEYS" when their device could not answer it; empty when they declined.
          */
-        void dmRequestRejected(const QString& fromUserId, const QString& reason);
+        void dmRequestRejected(const QString& fromUserId, const QString& fromDeviceId, const QString& reason);
 
         /**
-         * @brief A peer ended a DM session.
-         * @param fromUserId The peer who ended it.
+         * @brief A peer ended a DM session, or another of one's own devices did.
+         * @param fromUserId The peer who ended it (oneself for an own device).
+         * @param toUserId For one's own device's ending: the conversation's peer; empty otherwise.
          */
-        void dmSessionEnded(const QString& fromUserId);
+        void dmSessionEnded(const QString& fromUserId, const QString& toUserId);
+
+        // --- Linked devices (protocol 54) ------------------------------------------
 
         /**
-         * @brief An edit of a direct message arrived.
-         * @param fromUserId The sender.
-         * @param messageId The message being edited.
-         * @param header The ratchet header it arrived with.
-         * @param ciphertext The newly sealed text.
-         * @param nonce The nonce it was sealed with.
-         * @param timestampMs When the edit was made.
+         * @brief A device-list frame: MAGIC_DEVICE_HELLO_RESPONSE, _LIST_PUBLISH_RESPONSE,
+         *        _LIST_FETCH_RESPONSE or the MAGIC_DEVICE_LIST_CHANGED push.
+         * @param magic Which.
+         * @param obj Its payload, status included.
          */
-        void dmMessageEditReceived(const QString& fromUserId, const QString& messageId,
-                            const crypto::DmRatchet::Header& header,
-                            const QByteArray& ciphertext, const QByteArray& nonce, qint64 timestampMs);
+        void deviceFrame(quint32 magic, const QJsonObject& obj);
+
+        /**
+         * @brief A link frame: MAGIC_LINK_WAIT_RESPONSE, _JOIN_RESPONSE, _PAIRED, _MSG or _END.
+         * @param magic Which.
+         * @param obj Its payload, status included.
+         */
+        void linkFrame(quint32 magic, const QJsonObject& obj);
+
+        /**
+         * @brief MAGIC_ERROR with a linked-devices code: DEVICE_REQUIRED, DEVICE_NOT_LINKED,
+         *        KEYS_EXIST, DEVICES_CHANGED or NO_DEVICES. Never a disconnect.
+         * @param code The code.
+         * @param obj The whole payload (toUserId, refused, ...).
+         */
+        void deviceRefusal(const QString& code, const QJsonObject& obj);
 
         /**
          * @brief Several messages in a channel were deleted or moved at once.
@@ -1270,12 +1274,6 @@ namespace synapsys::controller {
         void handlePrekeyCountResponse(const QJsonObject& obj);
 
         /**
-         * @brief Reads one incoming direct message.
-         * @param obj The parsed payload.
-         */
-        void handleDmMessageReceive(const QJsonObject& obj);
-
-        /**
          * @brief Reads the delivery acknowledgement for a direct message.
          * @param obj The parsed payload.
          */
@@ -1306,10 +1304,11 @@ namespace synapsys::controller {
         void handleDmSessionEnd(const QJsonObject& obj);
 
         /**
-         * @brief Reads an edit of a direct message.
+         * @brief Reads an incoming message, an edit, or a copy of one's own (protocol 54).
          * @param obj The parsed payload.
+         * @param magic Which of the three.
          */
-        void handleDmMessageEditReceive(const QJsonObject& obj);
+        void handleDmIncoming(const QJsonObject& obj, quint32 magic);
 
         /**
          * @brief Reads a bulk delete or move of channel messages.

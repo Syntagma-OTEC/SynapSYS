@@ -108,6 +108,14 @@ namespace synapsys::controller {
         };
 
         void onSignal(const QString& from, const QJsonObject& signal, qint64 sentAtMs);
+
+        /**
+         * @brief Another device of one's own sent a call signal to @p peer (its copy, linked devices).
+         *
+         * An answer or a refusal of the ring this device shows means it was taken
+         * there: the card and the ring go, without a missed-call line.
+         */
+        void onOwnSignal(const QString& peer, const QJsonObject& signal);
         void onRing(quint64 from, const QString& id, const QByteArray& key, bool video, qint64 atMs);
         void send(quint64 peer, const QString& type, const QString& id, const QJsonObject& more = {});
         void line(quint64 peer, const QString& outcome, bool byMe);

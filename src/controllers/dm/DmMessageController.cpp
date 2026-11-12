@@ -5,18 +5,24 @@
 #include <QGuiApplication>
 #include <QDateTime>
 #include <QDebug>
+#include <QJsonArray>
 #include <QPointer>
+#include <QScopeGuard>
 #include <QStandardItem>
 #include <QTimer>
 #include <sodium.h>
 
 #include "src/session/ClientSession.h"
 #include "src/network/SocketManager.h"
+#include "src/network/AccountKeys.h"
+#include "src/network/DeviceIdentity.h"
+#include "src/network/DeviceList.h"
 #include "src/network/DmSessionStore.h"
 #include "src/network/DmHistoryStore.h"
 #include "src/controllers/AppLockController.h"
 #include "src/controllers/MessageController.h"
 #include "src/controllers/UiController.h"
+#include "src/controllers/dm/DmConversations.h"
 #include "src/ui/components/models/UiMessageModel.h"
 #include "src/ui/components/elements/Markdown/MessageDocument.h"
 #include "src/ui/components/models/UsersTreeModel.h"
@@ -30,11 +36,31 @@
 using synapsys::model::Message;
 using synapsys::network::DmSessionStore;
 using synapsys::network::DmHistoryStore;
+using synapsys::network::DmConversationState;
+using synapsys::network::DeviceList;
 using synapsys::crypto::DmMessageCrypto;
 namespace DmControl = synapsys::utils::DmControl;
 namespace DmEnvelope = synapsys::utils::DmEnvelope;
 
 namespace synapsys::controller {
+
+namespace {
+    /** @brief Overwrites a string's characters, then empties it. */
+    void wipeText(QString& text) {
+        if (text.isEmpty()) return;
+        text.detach();
+        sodium_memzero(text.data(), static_cast<size_t>(text.size()) * sizeof(QChar));
+        text.clear();
+    }
+
+    /** @brief Overwrites key material, then empties it. */
+    void wipeKey(QByteArray& key) {
+        if (key.isEmpty()) return;
+        key.detach();
+        sodium_memzero(key.data(), static_cast<size_t>(key.size()));
+        key.clear();
+    }
+}
 
 DmMessageController::DmMessageController(
     session::ClientSession* session,
@@ -56,15 +82,80 @@ DmMessageController::DmMessageController(
     Q_ASSERT(uiController_);
     Q_ASSERT(socketManager_);
     Q_ASSERT(prompts_);
+
+    // A message waits for its sessions only so long; checked once a second while any waits.
+    waitTimer_ = new QTimer(this);
+    waitTimer_->setInterval(1000);
+    connect(waitTimer_, &QTimer::timeout, this, [this] {
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        QList<Outgoing> late;
+        bool askOwn = false;
+        for (auto it = waiting_.begin(); it != waiting_.end();) {
+            if (now - it->sinceMs < kWaitMs) {
+                ++it;
+                continue;
+            }
+
+            // One's own devices are told what was answered here, however long that takes: waits on, asked again.
+            if (it->kind == OutgoingKind::Own && now - it->firstMs < kOwnWaitMs) {
+                it->sinceMs = now;
+                askOwn = true;
+                ++it;
+                continue;
+            }
+            late.append(*it);
+            it = waiting_.erase(it);
+        }
+        if (askOwn) askOwnSessions();
+        for (auto it = recent_.begin(); it != recent_.end();) {
+            if (now - it->sinceMs >= kRecentMs) {
+                wipe(*it);
+                it = recent_.erase(it);
+            } else {
+                ++it;
+            }
+        }
+        if (waiting_.isEmpty() && recent_.isEmpty()) waitTimer_->stop();
+
+        // Waited out while this device was not linked: said so, not that a device was out of reach.
+        const QString why = linked_ && linked_() ? QString() : QStringLiteral("DEVICE_NOT_LINKED");
+        for (Outgoing& out : late) fail(out, why);
+    });
 }
 
 void DmMessageController::connectSignals() {
     connect(messageController_, &MessageController::dmMessageReceived,
         this, &DmMessageController::onDmMessageReceived);
-    connect(messageController_, &MessageController::dmMessageRejected,
-        this, &DmMessageController::onDmMessageRejected);
-    connect(messageController_, &MessageController::dmMessageEditReceived,
-        this, &DmMessageController::onDmMessageEditReceived);
+    connect(messageController_, &MessageController::dmMessageRejected, this,
+            [this](const QString& toUserId, const QString& reason) { onDmMessageRejected(toUserId, reason); });
+    connect(messageController_, &MessageController::dmSendAnswered, this, &DmMessageController::onSendAnswered);
+
+    // Answers come on the connection the sends went on, or not at all: forgotten once what that
+    // connection delivered before it dropped is handled, answers among it.
+    connect(socketManager_, &network::SocketManager::connectionFramesHandled, this, [this] { answers_.clear(); });
+
+    // A refusal with no answer magic of its own (a self-addressed send among them) comes as MAGIC_ERROR.
+    connect(messageController_, &MessageController::deviceRefusal, this, [this](const QString& code, const QJsonObject& obj) {
+        if ((code == QLatin1String("DEVICES_CHANGED") || code == QLatin1String("NO_DEVICES"))
+            && !obj.contains("toDeviceId") && obj.contains("toUserId"))
+            onDmMessageRejected(obj.value("toUserId").toString(), code);
+    });
+}
+
+void DmMessageController::setSessionHooks(std::function<bool(const QString&)> ready, std::function<void(const QString&)> prepare,
+                                          std::function<void(const QString&)> invalidate) {
+    sessionsReady_ = std::move(ready);
+    prepareSessions_ = std::move(prepare);
+    invalidateSessions_ = std::move(invalidate);
+}
+
+void DmMessageController::setDeviceHooks(std::function<bool()> linked, std::function<void(const QString&, const QString&)> reset) {
+    linked_ = std::move(linked);
+    resetSession_ = std::move(reset);
+}
+
+QString DmMessageController::ownUserId() const {
+    return QString::number(session_->user().userId());
 }
 
 QString DmMessageController::usernameForUserId(const QString& userId) const {
@@ -87,17 +178,17 @@ QString DmMessageController::previewOf(const QString& plaintext) const {
 }
 
 bool DmMessageController::isEphemeral(const QString& peerUserId) const {
-    if (!DmSessionStore::exists(session_->dmAccountId(), peerUserId)) return false;
-    try { return !DmSessionStore::load(session_->dmAccountId(), peerUserId, session_->dmMasterKey()).keepOutgoing; }
-    catch (const std::exception&) { return false; }
+    if (!dmconv::exists(session_->dmAccountId(), peerUserId, ownUserId())) return false;
+    return !dmconv::state(session_->dmAccountId(), peerUserId, session_->dmMasterKey()).keepOutgoing;
 }
 
 bool DmMessageController::mayFetchPreviews(const QString& peerUserId) const {
-    // Fails closed, as an export does: ephemeral either way, no session
+    // Fails closed, as an export does: ephemeral either way, no conversation
     // stored yet, or one that cannot be read, and nothing is fetched.
-    if (session_->dmAccountId().isEmpty() || !DmSessionStore::exists(session_->dmAccountId(), peerUserId)) return false;
-    try { return !DmSessionStore::load(session_->dmAccountId(), peerUserId, session_->dmMasterKey()).ephemeral(); }
-    catch (const std::exception&) { return false; }
+    if (session_->dmAccountId().isEmpty() || !dmconv::exists(session_->dmAccountId(), peerUserId, ownUserId())) return false;
+    bool readable = true;
+    const DmConversationState::State state = dmconv::state(session_->dmAccountId(), peerUserId, session_->dmMasterKey(), &readable);
+    return readable && !state.ephemeral();
 }
 
 // --- Events ---
@@ -123,6 +214,8 @@ QString DmMessageController::eventText(Event event, bool byMe, const QString& pe
         case Event::PeerKeepsNothing: return tr("label.peerKeepsNothing").arg(peerName);
         case Event::Pinned:           return byMe ? tr("label.pinnedByMe") : tr("label.pinnedByPeer").arg(peerName);
         case Event::Call:             return callLineText(QString(), byMe, peerName);
+        case Event::DeviceAdded:      return tr("label.deviceAddedByPeer").arg(peerName);
+        case Event::DeviceRemoved:    return tr("label.deviceRemovedByPeer").arg(peerName);
         case Event::None:             break;
     }
     return {};
@@ -130,21 +223,31 @@ QString DmMessageController::eventText(Event event, bool byMe, const QString& pe
 
 QString DmMessageController::eventName(Event event) {
     switch (event) {
-        case Event::HistoryOff: return QStringLiteral("historyOff");
-        case Event::HistoryOn:  return QStringLiteral("historyOn");
-        case Event::Exported:   return QStringLiteral("exported");
-        case Event::Pinned:     return QStringLiteral("pinned");
-        case Event::Call:       return QStringLiteral("call");
-        default:                return {};
+        case Event::HistoryOff:    return QStringLiteral("historyOff");
+        case Event::HistoryOn:     return QStringLiteral("historyOn");
+        case Event::Exported:      return QStringLiteral("exported");
+        case Event::Pinned:        return QStringLiteral("pinned");
+        case Event::Call:          return QStringLiteral("call");
+        case Event::DeviceAdded:   return QStringLiteral("deviceAdded");
+        case Event::DeviceRemoved: return QStringLiteral("deviceRemoved");
+        default:                   return {};
     }
 }
 
+QString DmMessageController::deviceChangeOf(Event event) {
+    if (event == Event::DeviceAdded) return QStringLiteral("added");
+    if (event == Event::DeviceRemoved) return QStringLiteral("removed");
+    return {};
+}
+
 DmMessageController::Event DmMessageController::eventFromName(const QString& name) {
-    if (name == QLatin1String("historyOff")) return Event::HistoryOff;
-    if (name == QLatin1String("historyOn"))  return Event::HistoryOn;
-    if (name == QLatin1String("exported"))   return Event::Exported;
-    if (name == QLatin1String("pinned"))     return Event::Pinned;
-    if (name == QLatin1String("call"))       return Event::Call;
+    if (name == QLatin1String("historyOff"))    return Event::HistoryOff;
+    if (name == QLatin1String("historyOn"))     return Event::HistoryOn;
+    if (name == QLatin1String("exported"))      return Event::Exported;
+    if (name == QLatin1String("pinned"))        return Event::Pinned;
+    if (name == QLatin1String("call"))          return Event::Call;
+    if (name == QLatin1String("deviceAdded"))   return Event::DeviceAdded;
+    if (name == QLatin1String("deviceRemoved")) return Event::DeviceRemoved;
     return Event::SessionEphemeral;
 }
 
@@ -162,7 +265,7 @@ crypto::DmAddress DmMessageController::here(const QString& userId) const {
 }
 
 crypto::DmAddress DmMessageController::self() const {
-    return here(QString::number(session_->user().userId()));
+    return here(ownUserId());
 }
 
 void DmMessageController::recordEvent(const QString& peerUserId, Event event, bool byMe, bool toDisk, const QString& target) {
@@ -171,10 +274,11 @@ void DmMessageController::recordEvent(const QString& peerUserId, Event event, bo
     const QString text = event == Event::Call ? callLineText(target, byMe, shownNameForUserId(peerUserId))
                                               : eventText(event, byMe, shownNameForUserId(peerUserId));
 
-    // A notice of a pin leads to what was pinned; a call's line carries how it went.
+    // A notice of a pin leads to what was pinned; a call's line carries how it went; a device line, which way.
     auto shown = [&] {
         Message m = divider(text, now);
         if (!target.isEmpty()) m.setKind(event == Event::Call ? QStringLiteral("call") : QStringLiteral("pin"), target);
+        if (const QString change = deviceChangeOf(event); !change.isEmpty()) m.setKind(QStringLiteral("device"), change);
         return m;
     };
 
@@ -194,20 +298,26 @@ void DmMessageController::recordEvent(const QString& peerUserId, Event event, bo
         uiController_->getMessageModel()->addMessage(shown());
 }
 
+void DmMessageController::recordDeviceChange(const QString& peerUserId, bool added, bool removed) {
+    if (peerUserId.isEmpty() || session_->dmAccountId().isEmpty()) return;
+
+    // Kept as the conversation keeps its messages: only when both sides keep them.
+    const DmConversationState::State state = dmconv::state(session_->dmAccountId(), peerUserId, session_->dmMasterKey());
+    const bool keep = state.keepOutgoing && state.keepIncoming;
+    if (added) recordEvent(peerUserId, Event::DeviceAdded, false, keep);
+    if (removed) recordEvent(peerUserId, Event::DeviceRemoved, false, keep);
+}
+
 bool DmMessageController::sendDmPin(const QString& peerUserId, const QString& messageId, bool pin) {
     if (peerUserId.isEmpty() || messageId.isEmpty() || session_->dmAccountId().isEmpty()) return false;
 
-    try {
-        DmSessionStore::Session dmSession = DmSessionStore::load(session_->dmAccountId(), peerUserId, session_->dmMasterKey());
-        sealAndSend(peerUserId, DmControl::encodePin(messageId, pin), QDateTime::currentMSecsSinceEpoch(), dmSession);
-    } catch (const std::exception& e) {
-        qWarning() << "Failed to send a DM pin to" << peerUserId << ":" << e.what();
+    if (!sealAndSend(peerUserId, DmControl::encodePin(messageId, pin), QDateTime::currentMSecsSinceEpoch())) {
         prompts_->warn(QCoreApplication::translate("DmMessageController", "messageBox.dmMessageNotSent.title"),
             QCoreApplication::translate("DmMessageController", "messageBox.dmMessageNotSent.body"));
         return false;
     }
 
-    applyPin(peerUserId, messageId, pin, QString::number(session_->user().userId()));
+    applyPin(peerUserId, messageId, pin, ownUserId());
     return true;
 }
 
@@ -283,11 +393,7 @@ bool DmMessageController::sendDmReaction(const QString& peerUserId, const QStrin
     // Here first, so one kind too many is never sent at all.
     if (!applyReaction(peerUserId, messageId, key, on, me)) return false;
 
-    try {
-        DmSessionStore::Session dmSession = DmSessionStore::load(session_->dmAccountId(), peerUserId, session_->dmMasterKey());
-        sealAndSend(peerUserId, DmControl::encodeReaction(messageId, key, on), QDateTime::currentMSecsSinceEpoch(), dmSession);
-    } catch (const std::exception& e) {
-        qWarning() << "Failed to send a DM reaction to" << peerUserId << ":" << e.what();
+    if (!sealAndSend(peerUserId, DmControl::encodeReaction(messageId, key, on), QDateTime::currentMSecsSinceEpoch())) {
         applyReaction(peerUserId, messageId, key, !on, me);   // taken back: the other side never heard of it
         prompts_->warn(QCoreApplication::translate("DmMessageController", "messageBox.dmMessageNotSent.title"),
             QCoreApplication::translate("DmMessageController", "messageBox.dmMessageNotSent.body"));
@@ -314,28 +420,15 @@ QString DmMessageController::callLineText(const QString& outcome, bool byMe, con
 
 bool DmMessageController::sendCallSignal(const QString& peerUserId, const QJsonObject& signal) {
     if (peerUserId.isEmpty() || session_->dmAccountId().isEmpty()) return false;
-
-    try {
-        DmSessionStore::Session dmSession = DmSessionStore::load(session_->dmAccountId(), peerUserId, session_->dmMasterKey());
-        sealAndSend(peerUserId, DmControl::encodeCall(signal), QDateTime::currentMSecsSinceEpoch(), dmSession);
-        return true;
-    } catch (const std::exception& e) {
-        qWarning() << "Failed to send a call signal to" << peerUserId << ":" << e.what();
-        return false;
-    }
+    return sealAndSend(peerUserId, DmControl::encodeCall(signal), QDateTime::currentMSecsSinceEpoch(), OutgoingKind::Call);
 }
 
 void DmMessageController::recordCall(const QString& peerUserId, const QString& outcome, bool byMe) {
     if (peerUserId.isEmpty() || session_->dmAccountId().isEmpty()) return;
 
     // Kept as the conversation keeps its messages: only when both sides keep them.
-    bool keep = false;
-    try {
-        const DmSessionStore::Session dmSession = DmSessionStore::load(session_->dmAccountId(), peerUserId, session_->dmMasterKey());
-        keep = dmSession.keepOutgoing && dmSession.keepIncoming;
-    } catch (const std::exception&) {
-    }
-    recordEvent(peerUserId, Event::Call, byMe, keep, outcome);
+    const DmConversationState::State state = dmconv::state(session_->dmAccountId(), peerUserId, session_->dmMasterKey());
+    recordEvent(peerUserId, Event::Call, byMe, state.keepOutgoing && state.keepIncoming, outcome);
 
     // A missed call shows in the list as anything new does.
     const QString line = callLineText(outcome, byMe, shownNameForUserId(peerUserId));
@@ -344,47 +437,412 @@ void DmMessageController::recordCall(const QString& peerUserId, const QString& o
 
 // --- Sending ---
 
-void DmMessageController::sealAndSend(const QString& toUserId, const QString& body, qint64 timestampMs,
-                                      DmSessionStore::Session& dmSession, const QString& messageId) {
-    crypto::DmRatchet::Header header;
-    QByteArray messageKey = crypto::DmRatchet::nextSendingKey(dmSession.ratchet, header);
+bool DmMessageController::ready(const QString& userId) const {
+    return linked_ && linked_() && sessionsReady_ && sessionsReady_(userId);
+}
 
-    // Written back before the message goes out. A chain step taken in memory and
-    // lost to a crash would be taken again, using one key for two messages.
-    DmSessionStore::store(session_->dmAccountId(), toUserId, session_->dmMasterKey(), dmSession);
+QList<DmMessageController::Target> DmMessageController::targetsOf(const QString& peer, const DeviceList& ownList,
+                                                                  const DeviceList& peerList) const {
+    const QString account = session_->dmAccountId();
+    const QString own = ownUserId();
+
+    QList<Target> targets;
+    if (peer != own)
+        for (const QString& d : dmwire::targets(DmSessionStore::devices(account, peer), peerList.ids)) targets.append({ peer, d, false });
+    for (const QString& d : dmwire::targets(DmSessionStore::devices(account, own), ownList.ids, session_->dmDeviceId()))
+        targets.append({ own, d, true });
+    return targets;
+}
+
+bool DmMessageController::canSend(const QString& peer) const {
+    const QString account = session_->dmAccountId();
+    const QByteArray& masterKey = session_->dmMasterKey();
+    const QString own = ownUserId();
+
+    // Without the lists, transmit() says why nothing can go.
+    const std::optional<DeviceList> ownList = DeviceList::cached(account, own, masterKey);
+    const std::optional<DeviceList> peerList = peer == own ? ownList : DeviceList::cached(account, peer, masterKey);
+    if (!ownList || !peerList) return true;
+
+    // To one's own devices, with none of them reached yet: not to nobody.
+    if (peer == own && ownDevicesUnreached(*ownList)) return false;
+
+    for (const Target& t : targetsOf(peer, *ownList, *peerList)) {
+        try {
+            const DmSessionStore::Session s = DmSessionStore::load(account, t.user, t.device, masterKey);
+            const bool viaAlternate = s.alternate.isValid() && !s.alternate.sendChainKey.isEmpty();
+            if (s.ratchet.sendChainKey.isEmpty() && !viaAlternate) return false;
+        } catch (const std::exception&) {
+            // A session that does not open: transmit() fails the message on it.
+            return true;
+        }
+    }
+    return true;
+}
+
+bool DmMessageController::ownDevicesUnreached(const DeviceList& ownList) const {
+    const QString account = session_->dmAccountId();
+    const QString ownDevice = session_->dmDeviceId();
+
+    const bool others = std::any_of(ownList.ids.cbegin(), ownList.ids.cend(), [&ownDevice](const QString& id) { return id != ownDevice; });
+    return others && dmwire::targets(DmSessionStore::devices(account, ownUserId()), ownList.ids, ownDevice).isEmpty();
+}
+
+void DmMessageController::askOwnSessions() {
+    if (!linked_ || !linked_() || !prepareSessions_) return;
+    if (ownAsked_.isValid() && ownAsked_.elapsed() < kWaitMs / 2) return;
+
+    // Known, and some device reached: a session that cannot send yet waits for that device's first message.
+    const QString own = ownUserId();
+    const std::optional<DeviceList> ownList = DeviceList::cached(session_->dmAccountId(), own, session_->dmMasterKey());
+    if (ready(own) && ownList && !ownDevicesUnreached(*ownList)) return;
+
+    // Set up from a bundle without that device: fetched again, which has its keys once it put them up.
+    ownAsked_.start();
+    if (ready(own) && invalidateSessions_) invalidateSessions_(own);
+    prepareSessions_(own);
+}
+
+void DmMessageController::wipe(Outgoing& out) {
+    wipeText(out.sealedText);
+}
+
+void DmMessageController::clearPending() {
+    for (Outgoing& out : waiting_) wipe(out);
+    for (Outgoing& out : recent_) wipe(out);
+    waiting_.clear();
+    recent_.clear();
+    emptyControlWanted_.clear();
+    ownAsked_.invalidate();
+    waitTimer_->stop();
+}
+
+bool DmMessageController::deliver(Outgoing out) {
+    const QString own = ownUserId();
+    out.sinceMs = QDateTime::currentMSecsSinceEpoch();
+    if (out.firstMs == 0) out.firstMs = out.sinceMs;
+
+    // In the order written: one behind another that waits waits too. A session that
+    // cannot send yet (it has heard nothing) waits for the other side's first message.
+    const bool queued = std::any_of(waiting_.cbegin(), waiting_.cend(), [&out](const Outgoing& w) { return w.peer == out.peer; });
+    if (!queued && ready(own) && (out.peer == own || ready(out.peer)) && canSend(out.peer)) {
+        try {
+            transmit(out);
+        } catch (const std::exception& e) {
+            qWarning() << "DM: could not seal a message to" << out.peer << "-" << e.what();
+            wipe(out);
+            return false;
+        }
+        recent_.append(out);
+        waitTimer_->start();
+        return true;
+    }
+
+    // Sessions with some device are still to be set up: asked for, and waited on. Not
+    // before this device is linked; onDeviceLinked() asks then.
+    if (linked_ && linked_()) {
+        if (out.peer != own && !ready(out.peer) && prepareSessions_) prepareSessions_(out.peer);
+        if (!ready(own) && prepareSessions_) prepareSessions_(own);
+        else if (out.peer == own) askOwnSessions();
+    }
+    waiting_.append(out);
+    waitTimer_->start();
+    return true;
+}
+
+void DmMessageController::transmit(Outgoing& out) {
+    const QString account = session_->dmAccountId();
+    const QByteArray& masterKey = session_->dmMasterKey();
+    const QString own = ownUserId();
+    const QString ownDevice = session_->dmDeviceId();
+    const bool toSelf = out.peer == own;
+
+    const std::optional<DeviceList> ownList = DeviceList::cached(account, own, masterKey);
+    const std::optional<DeviceList> peerList = toSelf ? ownList : DeviceList::cached(account, out.peer, masterKey);
+    if (!ownList || !peerList) throw std::runtime_error("no device list is held");
+
+    // Every device of theirs a session is held with, and every other device of one's own.
+    const QList<Target> targets = targetsOf(out.peer, *ownList, *peerList);
+    const qsizetype theirs = std::count_if(targets.cbegin(), targets.cend(), [](const Target& t) { return !t.own; });
+
+    // Nobody else to tell, for one's own devices; for a person, not one device to reach.
+    if (toSelf && targets.isEmpty()) return;
+    if (!toSelf && theirs == 0) throw std::runtime_error("no device of theirs can be reached");
+
+    QByteArray bodyKey;
+    const auto wipeBodyKey = qScopeGuard([&bodyKey] { wipeKey(bodyKey); });
+    const DmMessageCrypto::Encrypted body = DmMessageCrypto::sealBody(out.sealedText, self(), here(out.peer), out.timestampMs, bodyKey);
+
+    crypto::DmAddress from = self();
+    from.deviceId = ownDevice;
+
+    QJsonArray keys;
+    for (const Target& t : targets) {
+        DmSessionStore::Session session = DmSessionStore::load(account, t.user, t.device, masterKey);
+
+        // A responder that has heard nothing yet cannot send; after a collision the initiator kept
+        // aside can, and the other side still reads it with its own alternate.
+        const bool viaAlternate = session.ratchet.sendChainKey.isEmpty() && session.alternate.isValid()
+                               && !session.alternate.sendChainKey.isEmpty();
+        crypto::DmRatchet::Header header;
+        QByteArray messageKey = crypto::DmRatchet::nextSendingKey(viaAlternate ? session.alternate : session.ratchet, header);
+        const auto wipeMessageKey = qScopeGuard([&messageKey] { wipeKey(messageKey); });
+
+        // Written back before the message goes out. A chain step taken in memory and
+        // lost to a crash would be taken again, using one key for two messages.
+        DmSessionStore::store(account, t.user, t.device, masterKey, session);
+
+        crypto::DmAddress to = here(t.user);
+        to.deviceId = t.device;
+        const DmMessageCrypto::Encrypted key = DmMessageCrypto::sealKey(messageKey, bodyKey, from, to, out.timestampMs, header, body);
+        keys.append(dmwire::keyEntry(t.device, t.own, header, key));
+    }
+
+    // Numbered, so the server's answer to it can be told from the answers to the others.
+    out.seq = ++nextSeq_;
+    if (socketManager_->sendDmEnvelope(dmwire::envelope(out.peer, out.timestampMs, body, keys, peerList->version,
+                                                        ownList->version, out.editOf),
+                                       !out.editOf.isEmpty()))
+        answers_.sent(out.seq, out.peer);
+
+    // A message through new sessions gives the other side its chains: no empty control needed for them.
+    emptyControlWanted_.remove(out.peer);
+    if (targets.size() > theirs) emptyControlWanted_.remove(own);
+}
+
+void DmMessageController::noteDecryptFailure(const QString& userId, const QString& deviceId) {
+    const QString key = userId + QLatin1Char('/') + deviceId;
+    if (++decryptFailures_[key] < kFailuresBeforeReset) return;
+
+    // Once per kResetQuietMs per device: a backlog of what can never be read asks for one new session.
+    QElapsedTimer& last = sessionResets_[key];
+    if (last.isValid() && last.elapsed() < kResetQuietMs) return;
+    last.start();
+    decryptFailures_.remove(key);
+
+    // The session no longer matches the device's: dropped, and set up again from its bundle
+    // (device:true, saying it replaces one).
+    qWarning() << "DM: messages from a device of" << userId << "keep failing to decrypt; setting the session up again";
+    if (resetSession_) resetSession_(userId, deviceId);
+}
+
+void DmMessageController::flushWaiting() {
+    const QString own = ownUserId();
+    QList<Outgoing> keep;
+    QList<Outgoing> failed;
+    QSet<QString> held;
+
+    for (Outgoing& out : waiting_) {
+        // One behind another that still waits keeps waiting, so the order holds.
+        if (held.contains(out.peer) || !ready(own) || (out.peer != own && !ready(out.peer)) || !canSend(out.peer)) {
+            held.insert(out.peer);
+            keep.append(out);
+            continue;
+        }
+        try {
+            transmit(out);
+            out.sinceMs = QDateTime::currentMSecsSinceEpoch();
+            recent_.append(out);
+        } catch (const std::exception& e) {
+            qWarning() << "DM: could not seal a waiting message to" << out.peer << "-" << e.what();
+            failed.append(out);
+        }
+    }
+    waiting_ = keep;
+    if (!waiting_.isEmpty() || !recent_.isEmpty()) waitTimer_->start();
+    for (Outgoing& out : failed) fail(out);
+}
+
+void DmMessageController::onSessionsReady(const QString& userId) {
+    flushWaiting();
+
+    // Sessions just set up that nothing went through: an empty control starts their chains, so the
+    // other side can send at once rather than wait for this side's next message.
+    if (!emptyControlWanted_.remove(userId)) return;
+    if (userId == ownUserId()) sendOwnControl(DmControl::encodeEmpty());
+    else sealAndSend(userId, DmControl::encodeEmpty(), QDateTime::currentMSecsSinceEpoch(), OutgoingKind::Empty);
+}
+
+void DmMessageController::onSessionsStarted(const QString& userId) {
+    if (!userId.isEmpty()) emptyControlWanted_.insert(userId);
+}
+
+void DmMessageController::onDeviceLinked() {
+    // What was written while this device was not linked asks for its sessions now.
+    const QString own = ownUserId();
+    QSet<QString> asked;
+    for (const Outgoing& out : std::as_const(waiting_)) {
+        if (out.peer == own || asked.contains(out.peer) || ready(out.peer)) continue;
+        asked.insert(out.peer);
+        if (prepareSessions_) prepareSessions_(out.peer);
+    }
+    if (!waiting_.isEmpty() && !ready(own) && prepareSessions_) prepareSessions_(own);
+    flushWaiting();
+}
+
+void DmMessageController::onSessionsFailed(const QString& userId, const QString& error) {
+    // One's own devices could not be had: nothing waits for anyone then. Someone else's: what is theirs.
+    const bool own = userId == ownUserId();
+    qWarning() << "DM: sessions with the devices of" << userId << "could not be set up:" << error;
+    QList<Outgoing> failed;
+    for (auto it = waiting_.begin(); it != waiting_.end();) {
+        // A control for one's own devices waits on (see kOwnWaitMs), and asks again.
+        if ((own || it->peer == userId) && it->kind != OutgoingKind::Own) {
+            failed.append(*it);
+            it = waiting_.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    for (Outgoing& out : failed) fail(out);
+}
+
+bool DmMessageController::retryable(const QString& reason) {
+    // Refused for who the two are, not for now: sending it again changes nothing.
+    return reason != QLatin1String("BLOCKED") && reason != QLatin1String("BLOCKED_BY_YOU")
+        && reason != QLatin1String("NO_DM_SESSION");
+}
+
+QString DmMessageController::notSentText(const QString& reason, bool full, const QString& peerName) const {
+    const auto tr = [](const char* key) { return QCoreApplication::translate("DmMessageController", key); };
+
+    // Waited out, or some device could not be reached.
+    if (reason.isEmpty() || reason == QLatin1String("DEVICES_CHANGED") || reason == QLatin1String("NO_DEVICES"))
+        return (full ? tr("messageBox.dmDevicesUnreachable.body") : tr("messageBox.dmDevicesUnreachable.short")).arg(peerName);
+
+    if (reason == QLatin1String("RATE_LIMITED")) return tr("messageBox.dmSendRateLimited.body").arg(peerName);
+    if (reason == QLatin1String("DEVICE_NOT_LINKED") || reason == QLatin1String("DEVICE_REQUIRED"))
+        return tr("messageBox.dmSendNotLinked.body").arg(peerName);
+    if (reason == QLatin1String("BLOCKED") || reason == QLatin1String("BLOCKED_BY_YOU"))
+        return tr("messageBox.dmSendBlocked.body").arg(peerName);
+    if (reason == QLatin1String("NO_DM_SESSION")) return tr("messageBox.dmMessageNotSent.body");
+
+    // The server's own trouble, or a refusal this client does not expect.
+    return tr("messageBox.dmSendServerError.body").arg(peerName);
+}
+
+void DmMessageController::fail(Outgoing out, const QString& reason) {
+    const QString peer = out.peer;
+    switch (out.kind) {
+        case OutgoingKind::Message: {
+            // Shown already: tried again, or taken back, as the user says. Asked from the event loop.
+            QPointer<DmMessageController> self(this);
+            const QString account = session_->dmAccountId();
+            QTimer::singleShot(0, this, [self, out, account, reason]() mutable {
+                if (!self || self->session_->dmAccountId() != account) {
+                    wipe(out);
+                    return;
+                }
+                const QString title = QCoreApplication::translate("DmMessageController", "messageBox.dmMessageNotSent.title");
+                const QString text = self->notSentText(reason, true, self->shownNameForUserId(out.peer));
+
+                // Nothing to try again: said, and taken back.
+                if (!retryable(reason)) {
+                    self->prompts_->warn(title, text);
+                    if (!self || self->session_->dmAccountId() != account) {
+                        wipe(out);
+                        return;
+                    }
+                    self->discardSent(out.peer, out.messageId);
+                    wipe(out);
+                    return;
+                }
+
+                const bool retry = self->prompts_->confirmChoice(
+                    title, text,
+                    QCoreApplication::translate("DmMessageController", "button.retry"),
+                    QCoreApplication::translate("DmMessageController", "button.discard"));
+                if (!self || self->session_->dmAccountId() != account) {
+                    wipe(out);
+                    return;
+                }
+                if (retry) {
+                    out.resent = false;
+                    if (self->invalidateSessions_) {
+                        self->invalidateSessions_(out.peer);
+                        self->invalidateSessions_(self->ownUserId());
+                    }
+                    self->deliver(out);
+                    return;
+                }
+                self->discardSent(out.peer, out.messageId);
+                wipe(out);
+            });
+            return;
+        }
+        case OutgoingKind::Control:
+            prompts_->warn(QCoreApplication::translate("DmMessageController", "messageBox.dmMessageNotSent.title"),
+                           notSentText(reason, false, shownNameForUserId(peer)));
+            break;
+        case OutgoingKind::Call:
+        case OutgoingKind::Own:
+        case OutgoingKind::Empty:
+            qWarning() << "DM: a" << (out.kind == OutgoingKind::Call ? "call signal"
+                                      : out.kind == OutgoingKind::Own ? "control for own devices" : "empty control")
+                       << "to" << peer << "was not sent:" << (reason.isEmpty() ? QStringLiteral("not ready") : reason);
+            break;
+    }
+    wipe(out);
+}
+
+void DmMessageController::discardSent(const QString& peerUserId, const QString& messageId) {
+    if (messageId.isEmpty()) return;
+    const QString own = ownUserId();
+
+    session_->updateEphemeralMessage(peerUserId, messageId, [&own](Message& m) {
+        if (QString::number(m.userId()) != own) return;
+        m.setDeleted(true);
+        m.setContent(QString());
+    });
+    forgetImagesOf(peerUserId, own, messageId, true);
+    DmHistoryStore::deleteMessageRecord(session_->dmAccountId(), peerUserId, session_->dmMasterKey(), own, messageId);
+    if (peerUserId == session_->currentDmPeerId()) uiController_->getMessageModel()->deleteMessage(messageId);
+}
+
+bool DmMessageController::sealAndSend(const QString& toUserId, const QString& body, qint64 timestampMs,
+                                      OutgoingKind kind, const QString& messageId) {
+    if (toUserId.isEmpty() || session_->dmAccountId().isEmpty()) return false;
 
     // Whether this side keeps it, and which message it is, sealed with it.
-    const QString sealed = DmEnvelope::seal(dmSession.keepOutgoing,
-                                            messageId.isEmpty() ? DmEnvelope::newId() : messageId, body);
-    DmMessageCrypto::Encrypted enc = DmMessageCrypto::encrypt(
-        messageKey, sealed, self(), here(toUserId), timestampMs, header
-    );
-    sodium_memzero(messageKey.data(), messageKey.size());
+    const bool keep = toUserId == ownUserId()
+        || dmconv::state(session_->dmAccountId(), toUserId, session_->dmMasterKey()).keepOutgoing;
 
-    socketManager_->sendDmMessage(toUserId, enc.ciphertext, enc.nonce, timestampMs, header);
+    Outgoing out;
+    out.peer = toUserId;
+    out.timestampMs = timestampMs;
+    out.kind = kind;
+    out.messageId = messageId;
+    out.sealedText = DmEnvelope::seal(keep, messageId.isEmpty() ? DmEnvelope::newId() : messageId, body);
+    return deliver(out);
+}
+
+bool DmMessageController::sendOwnControl(const QString& marker) {
+    if (marker.isEmpty() || session_->dmAccountId().isEmpty()) return false;
+    return sealAndSend(ownUserId(), marker, QDateTime::currentMSecsSinceEpoch(), OutgoingKind::Own);
 }
 
 bool DmMessageController::sendControl(const QString& toUserId, DmControl::Kind kind,
-                                      const std::function<void(DmSessionStore::Session&)>& change) {
+                                      const std::function<void(DmConversationState::State&)>& change) {
     if (toUserId.isEmpty() || session_->dmAccountId().isEmpty()) return false;
 
-    try {
-        DmSessionStore::Session dmSession = DmSessionStore::load(session_->dmAccountId(), toUserId, session_->dmMasterKey());
-        sealAndSend(toUserId, DmControl::encode(kind), QDateTime::currentMSecsSinceEpoch(), dmSession);
+    if (!sealAndSend(toUserId, DmControl::encode(kind), QDateTime::currentMSecsSinceEpoch())) return false;
 
-        // After the marker: everything this side sends from now on follows it.
-        if (change) {
-            change(dmSession);
-            DmSessionStore::store(session_->dmAccountId(), toUserId, session_->dmMasterKey(), dmSession);
+    // After the marker: everything this side sends from now on follows it.
+    if (change) {
+        try {
+            DmConversationState::State state = DmConversationState::load(session_->dmAccountId(), toUserId, session_->dmMasterKey());
+            change(state);
+            DmConversationState::store(session_->dmAccountId(), toUserId, session_->dmMasterKey(), state);
+        } catch (const std::exception& e) {
+            qWarning() << "DM: could not record the agreement with" << toUserId << "-" << e.what();
         }
-        return true;
-    } catch (const std::exception& e) {
-        qWarning() << "Failed to send a DM control marker to" << toUserId << ":" << e.what();
-        return false;
     }
+    return true;
 }
 
 bool DmMessageController::sendEndMarker(const QString& peerUserId) {
+    // Now or not at all: the sessions go right after it.
+    if (!ready(ownUserId()) || !ready(peerUserId)) return false;
     return sendControl(peerUserId, DmControl::Kind::End);
 }
 
@@ -396,39 +854,36 @@ bool DmMessageController::sendDmMessage(const QString& toUserId, const QString& 
     utils::AttachmentImages::instance().setDmAccount(session_->dmAccountId());
     utils::AttachmentFiles::instance().setDmAccount(session_->dmAccountId());
 
-    QString ownUserId = QString::number(session_->user().userId());
+    const QString ownUserIdText = ownUserId();
+    const qint64 timestampMs = QDateTime::currentMSecsSinceEpoch();
+    const QString messageId = DmEnvelope::newId();
+    const bool keepOutgoing = dmconv::state(session_->dmAccountId(), toUserId, session_->dmMasterKey()).keepOutgoing;
 
-    try {
-        DmSessionStore::Session dmSession = DmSessionStore::load(session_->dmAccountId(), toUserId, session_->dmMasterKey());
-        qint64 timestampMs = QDateTime::currentMSecsSinceEpoch();
-        const QString messageId = DmEnvelope::newId();
-
-        sealAndSend(toUserId, plaintext, timestampMs, dmSession, messageId);
-
-        Message msg(session_->user().username(), plaintext, QDateTime::fromMSecsSinceEpoch(timestampMs));
-        msg.setId(messageId);
-        msg.setUserId(session_->user().userId());
-
-        if (!dmSession.keepOutgoing) {
-            session_->appendEphemeralMessage(toUserId, msg);
-        } else {
-            DmHistoryStore::MessageRecord record{ ownUserId, toUserId, plaintext, timestampMs };
-            record.id = messageId;
-            DmHistoryStore::appendMessage(session_->dmAccountId(), toUserId, session_->dmMasterKey(), record);
-        }
-
-        emit lastMessagePreviewChanged(toUserId, previewOf(plaintext), false);
-
-        if (toUserId == session_->currentDmPeerId()) {
-            uiController_->getMessageModel()->addMessage(msg);
-        }
-        return true;
-    } catch (const std::exception& e) {
-        qWarning() << "Failed to send DM to" << toUserId << ":" << e.what();
+    // Shown and kept at once; on its way when the sessions with every device are known.
+    if (!sealAndSend(toUserId, plaintext, timestampMs, OutgoingKind::Message, messageId)) {
         prompts_->warn(QCoreApplication::translate("DmMessageController", "messageBox.dmMessageNotSent.title"),
             QCoreApplication::translate("DmMessageController", "messageBox.dmMessageNotSent.body"));
         return false;
     }
+
+    Message msg(session_->user().username(), plaintext, QDateTime::fromMSecsSinceEpoch(timestampMs));
+    msg.setId(messageId);
+    msg.setUserId(session_->user().userId());
+
+    if (!keepOutgoing) {
+        session_->appendEphemeralMessage(toUserId, msg);
+    } else {
+        DmHistoryStore::MessageRecord record{ ownUserIdText, toUserId, plaintext, timestampMs };
+        record.id = messageId;
+        DmHistoryStore::appendMessage(session_->dmAccountId(), toUserId, session_->dmMasterKey(), record);
+    }
+
+    emit lastMessagePreviewChanged(toUserId, previewOf(plaintext), false);
+
+    if (toUserId == session_->currentDmPeerId()) {
+        uiController_->getMessageModel()->addMessage(msg);
+    }
+    return true;
 }
 
 // --- History mode ---
@@ -436,9 +891,9 @@ bool DmMessageController::sendDmMessage(const QString& toUserId, const QString& 
 namespace {
     namespace Mode = synapsys::utils::DmHistoryMode;
 
-    Mode::State stateOf(const DmSessionStore::Session& s) { return { s.keepOutgoing, s.keepIncoming, s.agreedMode }; }
+    Mode::State stateOf(const DmConversationState::State& s) { return { s.keepOutgoing, s.keepIncoming, s.agreedMode }; }
 
-    void assign(DmSessionStore::Session& s, const Mode::State& m) {
+    void assign(DmConversationState::State& s, const Mode::State& m) {
         s.keepOutgoing = m.keepOutgoing;
         s.keepIncoming = m.keepIncoming;
         s.agreedMode   = m.agreed;
@@ -447,7 +902,7 @@ namespace {
 
 bool DmMessageController::applyStep(const QString& peerUserId, const Mode::Step& step) {
     if (step.send != DmControl::Kind::None) {
-        const bool sent = sendControl(peerUserId, step.send, [&step](DmSessionStore::Session& s) {
+        const bool sent = sendControl(peerUserId, step.send, [&step](DmConversationState::State& s) {
             Mode::State m = stateOf(s);
             Mode::afterSend(m, step);
             assign(s, m);
@@ -457,21 +912,19 @@ bool DmMessageController::applyStep(const QString& peerUserId, const Mode::Step&
 
     if (step.event != Event::None) recordEvent(peerUserId, step.event, step.byMe, step.toDisk);
 
-    if (step.outgoingAfter) {
-        try { emit historyModeChanged(peerUserId, DmSessionStore::load(session_->dmAccountId(), peerUserId, session_->dmMasterKey()).ephemeral()); }
-        catch (const std::exception&) {}
-    }
+    if (step.outgoingAfter)
+        emit historyModeChanged(peerUserId, dmconv::state(session_->dmAccountId(), peerUserId, session_->dmMasterKey()).ephemeral());
     return true;
 }
 
 void DmMessageController::requestHistoryMode(const QString& peerUserId, bool keep) {
     if (peerUserId.isEmpty() || session_->dmAccountId().isEmpty()) return;
 
-    DmSessionStore::Session dmSession;
-    try { dmSession = DmSessionStore::load(session_->dmAccountId(), peerUserId, session_->dmMasterKey()); }
-    catch (const std::exception&) { return; }
+    bool readable = true;
+    const DmConversationState::State state = dmconv::state(session_->dmAccountId(), peerUserId, session_->dmMasterKey(), &readable);
+    if (!readable) return;
 
-    const Mode::Step step = Mode::request(stateOf(dmSession), keep);
+    const Mode::Step step = Mode::request(stateOf(state), keep);
     if (step.pending) {
         prompts_->info(QCoreApplication::translate("DmMessageController", "messageBox.historyRequestPending.title"),
                        QCoreApplication::translate("DmMessageController", "messageBox.historyRequestPending.body")
@@ -486,24 +939,31 @@ void DmMessageController::requestHistoryMode(const QString& peerUserId, bool kee
 }
 
 bool DmMessageController::sendExportNotice(const QString& peerUserId) {
-    bool keptOnDisk = false;
-    try {
-        const auto s = DmSessionStore::load(session_->dmAccountId(), peerUserId, session_->dmMasterKey());
-        keptOnDisk = s.keepOutgoing && s.keepIncoming;
-    } catch (const std::exception&) { return false; }
+    bool readable = true;
+    const DmConversationState::State s = dmconv::state(session_->dmAccountId(), peerUserId, session_->dmMasterKey(), &readable);
+    if (!readable) return false;
+    const bool keptOnDisk = s.keepOutgoing && s.keepIncoming;
 
     if (!sendControl(peerUserId, DmControl::Kind::Exported)) return false;
     recordEvent(peerUserId, Event::Exported, true, keptOnDisk);
     return true;
 }
 
-void DmMessageController::onControl(const QString& fromUserId, DmControl::Kind kind, DmSessionStore::Session& s) {
-    // What the marker itself changes, written back with the ratchet step.
+void DmMessageController::onControl(const QString& fromUserId, DmControl::Kind kind) {
+    // What the marker itself changes, written down at once.
+    bool readable = true;
+    DmConversationState::State s = dmconv::state(session_->dmAccountId(), fromUserId, session_->dmMasterKey(), &readable);
+    if (!readable) return;
+
     Mode::State state = stateOf(s);
     const bool wasEphemeral = s.ephemeral();
     const Mode::Step step = Mode::received(state, kind);
     assign(s, state);
-    DmSessionStore::storeLater(session_->dmAccountId(), fromUserId, session_->dmMasterKey(), s);
+    try {
+        DmConversationState::store(session_->dmAccountId(), fromUserId, session_->dmMasterKey(), s);
+    } catch (const std::exception& e) {
+        qWarning() << "DM: could not record the agreement with" << fromUserId << "-" << e.what();
+    }
 
     const QString peerName = shownNameForUserId(fromUserId);
     if (step.event == Event::RequestedOn || step.event == Event::RequestedOff || step.event == Event::Exported)
@@ -598,162 +1058,425 @@ void DmMessageController::askHistoryQuestion(const QString& peerUserId, bool kee
     historyAsked_.remove(historyKey(accountId, peerUserId));
     if (!yes) historyDeclined_[historyKey(accountId, peerUserId, Mode::modeName(keep))].start();
 
-    DmSessionStore::Session now;
-    try { now = DmSessionStore::load(session_->dmAccountId(), peerUserId, session_->dmMasterKey()); }
-    catch (const std::exception&) { return; }
+    bool readable = true;
+    const DmConversationState::State now = dmconv::state(session_->dmAccountId(), peerUserId, session_->dmMasterKey(), &readable);
+    if (!readable) return;
     applyStep(peerUserId, yes ? Mode::agree(stateOf(now), keep) : Mode::decline(keep));
 }
 
 // --- Receiving ---
 
-void DmMessageController::onDmMessageReceived(
-    const QString& fromUserId, const crypto::DmRatchet::Header& header,
-    const QByteArray& ciphertext, const QByteArray& nonce, qint64 timestampMs)
-{
-    if (session_->dmAccountId().isEmpty()) return;
+void DmMessageController::onDmMessageReceived(const dmwire::Incoming& in) {
+    const QString account = session_->dmAccountId();
+    if (account.isEmpty() || session_->dmDeviceId().isEmpty()) return;
 
+    const QString own = ownUserId();
+    const QString sender = in.sentCopy ? own : in.fromUserId;
+    const QString peer = in.sentCopy ? in.toUserId : in.fromUserId;
+
+    // Never from this device itself, and a person's message never claims to be one's own.
+    if (in.fromDeviceId == session_->dmDeviceId() || (!in.sentCopy && in.fromUserId == own)) return;
+
+    QString plaintext;
     try {
-        DmSessionStore::Session dmSession = DmSessionStore::load(session_->dmAccountId(), fromUserId, session_->dmMasterKey());
+        DmSessionStore::Session dmSession = DmSessionStore::load(account, sender, in.fromDeviceId, session_->dmMasterKey());
 
-        QByteArray messageKey = crypto::DmRatchet::receivingKey(dmSession.ratchet, header);
-        QString plaintext = DmMessageCrypto::decrypt(
-            messageKey, ciphertext, nonce,
-            here(fromUserId), self(), timestampMs, header
-        );
-        sodium_memzero(messageKey.data(), messageKey.size());
+        crypto::DmAddress from = here(sender);
+        from.deviceId = in.fromDeviceId;
+        crypto::DmAddress to = self();
+        to.deviceId = session_->dmDeviceId();
 
-        // Only now: receivingKey may have ratcheted and banked skipped keys, and none
-        // of that should survive a message that turned out to be forged.
-        crypto::DmRatchet::consumeSkipped(dmSession.ratchet, header);
+        // The active ratchet, then the receive-only alternate of a collision. Each keeps the step
+        // it took only if the message opened: none of a forged one survives.
+        const auto open = [&](const QByteArray& messageKey) {
+            try {
+                QByteArray bodyKey = DmMessageCrypto::openKey(messageKey, in.key, from, to, in.timestampMs, in.header, in.body);
+                const auto wipeBodyKey = qScopeGuard([&bodyKey] { wipeKey(bodyKey); });
 
-        std::optional<DmEnvelope::Opened> opened = DmEnvelope::open(plaintext);
-        sodium_memzero(plaintext.data(), static_cast<size_t>(plaintext.size()) * sizeof(QChar));
-        if (!opened) {
-            // The ratchet step was real and is kept; the message, which says
-            // neither whether its sender keeps it nor which it is, is not.
-            DmSessionStore::storeLater(session_->dmAccountId(), fromUserId, session_->dmMasterKey(), dmSession);
-            qWarning() << "Dropping a DM from" << fromUserId << "that has no envelope";
-            return;
-        }
-
-        plaintext = opened->body;
-
-        if (DmControl::isMarker(plaintext)) {
-            const DmControl::Kind kind = DmControl::parse(plaintext);
-            if (kind == DmControl::Kind::Delete) {
-                DmSessionStore::storeLater(session_->dmAccountId(), fromUserId, session_->dmMasterKey(), dmSession);
-                applyPeerDelete(fromUserId, DmControl::deleteTarget(plaintext));
-                return;
+                // The body names the conversation's two people: the sender's peer is
+                // this account, or, on a copy of one's own, whom it was sent to.
+                plaintext = DmMessageCrypto::openBody(bodyKey, in.body, here(sender), here(in.sentCopy ? in.toUserId : own),
+                                                      in.timestampMs);
+                return true;
+            } catch (const std::exception&) {
+                return false;
             }
+        };
+        if (DmSessionStore::receive(dmSession, in.header, open, QDateTime::currentMSecsSinceEpoch())
+            == DmSessionStore::Opened::None)
+            throw std::runtime_error("no session with the device opens it");
+
+        DmSessionStore::storeLater(account, sender, in.fromDeviceId, session_->dmMasterKey(), dmSession);
+        decryptFailures_.remove(sender + QLatin1Char('/') + in.fromDeviceId);
+
+        // A session that could not send yet may have its chains now: what waited for it goes.
+        if (!waiting_.isEmpty()) QTimer::singleShot(0, this, &DmMessageController::flushWaiting);
+    } catch (const std::exception& e) {
+        qWarning() << "Failed to decrypt DM from" << sender << ":" << e.what();
+        noteDecryptFailure(sender, in.fromDeviceId);
+        return;
+    }
+
+    std::optional<DmEnvelope::Opened> opened = DmEnvelope::open(plaintext);
+    wipeText(plaintext);
+    if (!opened) {
+        // The ratchet step was real and is kept; the message, which says
+        // neither whether its sender keeps it nor which it is, is not.
+        qWarning() << "Dropping a DM from" << sender << "that has no envelope";
+        return;
+    }
+    const auto wipeOpened = qScopeGuard([&opened] { wipeText(opened->body); });
+
+    // To oneself: a control between one's own devices.
+    if (in.sentCopy && in.toUserId == own) {
+        onOwnControl(opened->body, in.fromDeviceId);
+        return;
+    }
+
+    if (!in.editOf.isEmpty()) {
+        applyEdit(peer, sender, in.editOf, opened->keep, opened->body);
+        return;
+    }
+
+    if (in.sentCopy) {
+        onOwnCopy(peer, opened->keep, opened->id, opened->body, in.timestampMs);
+        return;
+    }
+
+    const QString body = opened->body;
+    if (DmControl::isMarker(body)) {
+        const DmControl::Kind kind = DmControl::parse(body);
+        switch (kind) {
+            case DmControl::Kind::Delete:
+                applyPeerDelete(peer, DmControl::deleteTarget(body));
+                return;
 
             // Either side may pin either side's message; the one named has to be in the conversation.
-            if (kind == DmControl::Kind::Pin || kind == DmControl::Kind::Unpin) {
-                DmSessionStore::storeLater(session_->dmAccountId(), fromUserId, session_->dmMasterKey(), dmSession);
-                applyPin(fromUserId, DmControl::pinTarget(plaintext), kind == DmControl::Kind::Pin, fromUserId);
+            case DmControl::Kind::Pin:
+            case DmControl::Kind::Unpin:
+                applyPin(peer, DmControl::pinTarget(body), kind == DmControl::Kind::Pin, peer);
                 return;
-            }
 
             // Either side may react to either side's message, as the sender, never as anyone else.
-            if (kind == DmControl::Kind::React || kind == DmControl::Kind::Unreact) {
-                DmSessionStore::storeLater(session_->dmAccountId(), fromUserId, session_->dmMasterKey(), dmSession);
+            case DmControl::Kind::React:
+            case DmControl::Kind::Unreact: {
                 QString id, key;
                 bool on = false;
-                if (DmControl::parseReaction(plaintext, id, key, on))
-                    applyReaction(fromUserId, id, key, on, fromUserId.toULongLong());
+                if (DmControl::parseReaction(body, id, key, on)) applyReaction(peer, id, key, on, peer.toULongLong());
                 return;
             }
 
-            // A ring, an answer, a refusal or an end: DmCallController's.
-            if (kind == DmControl::Kind::Call) {
-                DmSessionStore::storeLater(session_->dmAccountId(), fromUserId, session_->dmMasterKey(), dmSession);
+            // A ring, an answer, a refusal or an end: DmCallController's. A ring carries the call's key.
+            case DmControl::Kind::Call: {
                 QJsonObject signal;
-                if (DmControl::parseCall(plaintext, signal)) emit callSignalReceived(fromUserId, signal, timestampMs);
-
-                // A ring carries the call's key: both copies of its text are
-                // overwritten, the second once it is the only holder.
-                for (QString* text : { &plaintext, &opened->body }) {
-                    if (text->isEmpty()) continue;
-                    text->detach();
-                    sodium_memzero(text->data(), static_cast<size_t>(text->size()) * sizeof(QChar));
-                    text->clear();
-                }
+                if (DmControl::parseCall(body, signal)) emit callSignalReceived(peer, signal, in.timestampMs);
                 return;
             }
 
-            if (kind == DmControl::Kind::End) {
-                // The ratchet step is not written back: the session is going.
-                emit sessionEndedByPeer(fromUserId);
+            case DmControl::Kind::End:
+                emit sessionEndedByPeer(peer);
                 return;
-            }
 
-            onControl(fromUserId, kind, dmSession);
+            // Between one's own devices only: from someone else, nothing.
+            case DmControl::Kind::RequestAnswered:
+            case DmControl::Kind::DeviceName:
+            case DmControl::Kind::AccountKeys:
+            case DmControl::Kind::AccountKeysAck:
+            case DmControl::Kind::Edit:
+            case DmControl::Kind::None:
+                return;
+
+            default:
+                onControl(peer, kind);
+                return;
+        }
+    }
+
+    onPeerMessage(peer, opened->keep, opened->id, body, in.timestampMs);
+}
+
+void DmMessageController::onOwnControl(const QString& body, const QString& fromDeviceId) {
+    switch (DmControl::parse(body)) {
+        case DmControl::Kind::RequestAnswered: {
+            QString peer;
+            bool accepted = false;
+            if (DmControl::parseRequestAnswered(body, peer, accepted)) emit requestAnsweredElsewhere(peer, accepted);
             return;
         }
-
-        DmSessionStore::storeLater(session_->dmAccountId(), fromUserId, session_->dmMasterKey(), dmSession);
-
-        // An id already in the conversation, either side's, can only be
-        // there to aim an edit or a deletion at the other message.
-        bool historyUnreadable = false;
-        if (idTaken(fromUserId, opened->id, &historyUnreadable)) {
-            qWarning() << "Dropping a DM from" << fromUserId << "under an id already used";
+        case DmControl::Kind::DeviceName: {
+            QString device, name;
+            if (DmControl::parseDeviceName(body, device, name))
+                emit ownDeviceNamed(device, network::DeviceIdentity::cleanName(name));
             return;
         }
+        case DmControl::Kind::AccountKeys: {
+            QJsonObject json;
+            std::optional<network::AccountKeys::Keys> keys;
+            if (DmControl::parseAccountKeys(body, json)) keys = network::AccountKeys::fromJson(json);
+            const bool stored = keys && network::AccountKeys::import(session_->dmAccountId(), session_->dmMasterKey(), *keys);
+            const quint32 version = keys ? keys->version : 0;
+            if (keys) keys->wipe();
+            if (!stored) qWarning() << "DM: account keys from another device were not taken";
 
-        // The ratchet step is real and kept; the saved history it would be
-        // added to cannot be read. Dropping the message would lose it for
-        // good (its copy on the server goes once delivered), so it is shown
-        // for this session, as one that is not kept, and the user is told.
-        if (historyUnreadable) noteUnreadableHistory(fromUserId);
-
-        // Kept only if the sender keeps it and this side agreed to keep
-        // what it sends: neither the server nor the peer alone can make
-        // this side keep what the other did not.
-        const bool keep = opened->keep && dmSession.keepIncoming && !historyUnreadable;
-        noteKeepBit(fromUserId, opened->keep, dmSession.keepIncoming);
-
-        QString displayName = usernameForUserId(fromUserId);
-        Message msg(displayName, plaintext, QDateTime::fromMSecsSinceEpoch(timestampMs));
-        msg.setId(opened->id);
-        msg.setUserId(fromUserId.toULongLong());
-
-        if (!keep) {
-            session_->appendEphemeralMessage(fromUserId, msg);
-        } else {
-            DmHistoryStore::MessageRecord record{ fromUserId, QString::number(session_->user().userId()), plaintext, timestampMs };
-            record.id = opened->id;
-            DmHistoryStore::appendMessage(session_->dmAccountId(), fromUserId, session_->dmMasterKey(), record);
+            // Held now (taken, or the preferred pair of that version kept): the sender stops sending them.
+            if (stored) sendOwnControl(DmControl::encodeAccountKeysAck(version));
+            emit accountKeysReceived(stored);
+            return;
         }
-
-        // Collected now, whether or not anyone is looking: the server keeps a
-        // DM file only until its recipient has it.
-        utils::AttachmentImages::instance().setDmAccount(session_->dmAccountId());
-        utils::AttachmentFiles::instance().setDmAccount(session_->dmAccountId());
-        for (const auto& image : utils::MessageMarkup::attachments(plaintext))
-            utils::AttachmentImages::instance().collect(image, keep);
-        for (const auto& file : utils::MessageMarkup::files(plaintext))
-            utils::AttachmentFiles::instance().collect(file, keep);
-
-        // Open and in front: a conversation left open behind another window
-        // is not being read.
-        const bool isActive = (fromUserId == session_->currentDmPeerId());
-        const bool seen = isActive && QGuiApplication::applicationState() == Qt::ApplicationActive;
-        emit lastMessagePreviewChanged(fromUserId, previewOf(plaintext), !seen);
-        if (!seen) emit directMessageArrived(fromUserId, displayName);
-
-        if (isActive) {
-            UiMessageModel* model = uiController_->getMessageModel();
-            model->addMessage(msg);
-            // Open behind another window: the line goes above the first that came meanwhile.
-            if (!seen && !model->hasNewMessages()) model->setNewMessagesLine(msg.id());
+        case DmControl::Kind::AccountKeysAck: {
+            quint32 version = 0;
+            if (DmControl::parseAccountKeysAck(body, version))
+                network::AccountKeys::acknowledge(session_->dmAccountId(), session_->dmMasterKey(), fromDeviceId, version);
+            return;
         }
-    } catch (const std::exception& e) {
-        qWarning() << "Failed to decrypt DM from" << fromUserId << ":" << e.what();
+        default:
+            // The empty control only starts a session's chains; anything else is not known here.
+            if (!DmControl::isEmptyControl(body))
+                qWarning() << "DM: dropping an unknown control from another device of this account";
+            return;
     }
 }
 
-void DmMessageController::onDmMessageRejected(const QString& toUserId, const QString& reason) {
+void DmMessageController::onOwnCopy(const QString& peerUserId, bool keep, const QString& id, QString body, qint64 timestampMs) {
+    const QString account = session_->dmAccountId();
+    const QString own = ownUserId();
+
+    // A conversation another device started, or one this device has not heard of: it has it now.
+    if (!dmconv::exists(account, peerUserId, own)) {
+        try {
+            DmConversationState::store(account, peerUserId, session_->dmMasterKey(), {});
+        } catch (const std::exception& e) {
+            qWarning() << "DM: could not record the conversation with" << peerUserId << "-" << e.what();
+            return;
+        }
+    }
+
+    if (DmControl::isMarker(body)) {
+        const DmControl::Kind kind = DmControl::parse(body);
+        switch (kind) {
+            case DmControl::Kind::Delete:
+                applyOwnDelete(peerUserId, DmControl::deleteTarget(body), false);
+                return;
+            case DmControl::Kind::Pin:
+            case DmControl::Kind::Unpin:
+                applyPin(peerUserId, DmControl::pinTarget(body), kind == DmControl::Kind::Pin, own);
+                return;
+            case DmControl::Kind::React:
+            case DmControl::Kind::Unreact: {
+                QString target, key;
+                bool on = false;
+                if (DmControl::parseReaction(body, target, key, on)) applyReaction(peerUserId, target, key, on, own.toULongLong());
+                return;
+            }
+            case DmControl::Kind::Call: {
+                QJsonObject signal;
+                if (DmControl::parseCall(body, signal)) emit ownCallSignalReceived(peerUserId, signal);
+                return;
+            }
+            case DmControl::Kind::End:
+                emit sessionEndedByOwnDevice(peerUserId);
+                return;
+
+            // The history switch is the person's: what another own device said, this one now says too.
+            case DmControl::Kind::SetOn:
+            case DmControl::Kind::SetOff:
+            case DmControl::Kind::RequestOn:
+            case DmControl::Kind::RequestOff:
+            case DmControl::Kind::DeclinedOn:
+            case DmControl::Kind::DeclinedOff: {
+                bool readable = true;
+                DmConversationState::State s = dmconv::state(account, peerUserId, session_->dmMasterKey(), &readable);
+                if (!readable) return;
+                const bool wasEphemeral = s.ephemeral();
+                if (kind == DmControl::Kind::SetOn || kind == DmControl::Kind::SetOff) {
+                    // As Mode::agree on the device that sent it: a switch already agreed to is
+                    // complete now; otherwise the marker is this side agreeing, and says so.
+                    const QString mode = kind == DmControl::Kind::SetOn ? QStringLiteral("on") : QStringLiteral("off");
+                    s.keepOutgoing = kind == DmControl::Kind::SetOn;
+                    if (s.agreedMode == mode) s.agreedMode.clear();
+                    else s.agreedMode = mode;
+                } else if (kind == DmControl::Kind::RequestOn || kind == DmControl::Kind::RequestOff) {
+                    s.agreedMode = kind == DmControl::Kind::RequestOn ? QStringLiteral("on") : QStringLiteral("off");
+                } else {
+                    s.agreedMode.clear();
+                }
+                try {
+                    DmConversationState::store(account, peerUserId, session_->dmMasterKey(), s);
+                } catch (const std::exception& e) {
+                    qWarning() << "DM: could not record the agreement with" << peerUserId << "-" << e.what();
+                }
+                if (s.ephemeral() != wasEphemeral) emit historyModeChanged(peerUserId, s.ephemeral());
+                return;
+            }
+            case DmControl::Kind::Exported: {
+                const DmConversationState::State s = dmconv::state(account, peerUserId, session_->dmMasterKey());
+                recordEvent(peerUserId, Event::Exported, true, s.keepOutgoing && s.keepIncoming);
+                return;
+            }
+            default:
+                return;
+        }
+    }
+
+    // Already here (sent from this device before a resend): once is enough.
+    bool historyUnreadable = false;
+    if (idTaken(peerUserId, id, &historyUnreadable)) return;
+    if (historyUnreadable) noteUnreadableHistory(peerUserId);
+
+    const DmConversationState::State state = dmconv::state(account, peerUserId, session_->dmMasterKey());
+    const bool kept = keep && state.keepOutgoing && !historyUnreadable;
+
+    Message msg(session_->user().username(), body, QDateTime::fromMSecsSinceEpoch(timestampMs));
+    msg.setId(id);
+    msg.setUserId(session_->user().userId());
+
+    if (!kept) {
+        session_->appendEphemeralMessage(peerUserId, msg);
+    } else {
+        DmHistoryStore::MessageRecord record{ own, peerUserId, body, timestampMs };
+        record.id = id;
+        DmHistoryStore::appendMessage(account, peerUserId, session_->dmMasterKey(), record);
+    }
+
+    // Its files are this device's to fetch too.
+    utils::AttachmentImages::instance().setDmAccount(account);
+    utils::AttachmentFiles::instance().setDmAccount(account);
+    for (const auto& image : utils::MessageMarkup::attachments(body)) utils::AttachmentImages::instance().collect(image, kept);
+    for (const auto& file : utils::MessageMarkup::files(body)) utils::AttachmentFiles::instance().collect(file, kept);
+
+    // One's own: never unread.
+    emit lastMessagePreviewChanged(peerUserId, previewOf(body), false);
+    if (peerUserId == session_->currentDmPeerId()) uiController_->getMessageModel()->addMessage(msg);
+}
+
+void DmMessageController::onPeerMessage(const QString& fromUserId, bool keepBit, const QString& id, const QString& plaintext,
+                                        qint64 timestampMs) {
+    // An id already in the conversation, either side's, can only be
+    // there to aim an edit or a deletion at the other message.
+    bool historyUnreadable = false;
+    if (idTaken(fromUserId, id, &historyUnreadable)) {
+        qWarning() << "Dropping a DM from" << fromUserId << "under an id already used";
+        return;
+    }
+
+    // The ratchet step is real and kept; the saved history it would be
+    // added to cannot be read. Dropping the message would lose it for
+    // good (its copy on the server goes once delivered), so it is shown
+    // for this session, as one that is not kept, and the user is told.
+    if (historyUnreadable) noteUnreadableHistory(fromUserId);
+
+    // Kept only if the sender keeps it and this side agreed to keep
+    // what it sends: neither the server nor the peer alone can make
+    // this side keep what the other did not.
+    const DmConversationState::State state = dmconv::state(session_->dmAccountId(), fromUserId, session_->dmMasterKey());
+    const bool keep = keepBit && state.keepIncoming && !historyUnreadable;
+    noteKeepBit(fromUserId, keepBit, state.keepIncoming);
+
+    QString displayName = usernameForUserId(fromUserId);
+    Message msg(displayName, plaintext, QDateTime::fromMSecsSinceEpoch(timestampMs));
+    msg.setId(id);
+    msg.setUserId(fromUserId.toULongLong());
+
+    if (!keep) {
+        session_->appendEphemeralMessage(fromUserId, msg);
+    } else {
+        DmHistoryStore::MessageRecord record{ fromUserId, ownUserId(), plaintext, timestampMs };
+        record.id = id;
+        DmHistoryStore::appendMessage(session_->dmAccountId(), fromUserId, session_->dmMasterKey(), record);
+    }
+
+    // Collected now, whether or not anyone is looking: the server keeps a
+    // DM file only until every device it went to has it.
+    utils::AttachmentImages::instance().setDmAccount(session_->dmAccountId());
+    utils::AttachmentFiles::instance().setDmAccount(session_->dmAccountId());
+    for (const auto& image : utils::MessageMarkup::attachments(plaintext))
+        utils::AttachmentImages::instance().collect(image, keep);
+    for (const auto& file : utils::MessageMarkup::files(plaintext))
+        utils::AttachmentFiles::instance().collect(file, keep);
+
+    // Open and in front: a conversation left open behind another window
+    // is not being read.
+    const bool isActive = (fromUserId == session_->currentDmPeerId());
+    const bool seen = isActive && QGuiApplication::applicationState() == Qt::ApplicationActive;
+    emit lastMessagePreviewChanged(fromUserId, previewOf(plaintext), !seen);
+    if (!seen) emit directMessageArrived(fromUserId, displayName);
+
+    if (isActive) {
+        UiMessageModel* model = uiController_->getMessageModel();
+        model->addMessage(msg);
+        // Open behind another window: the line goes above the first that came meanwhile.
+        if (!seen && !model->hasNewMessages()) model->setNewMessagesLine(msg.id());
+    }
+}
+
+void DmMessageController::onSendAnswered(const QString& toUserId, const QString& error) {
+    const quint64 seq = answers_.answered(toUserId, error.isEmpty());
+
+    // Taken: nothing of it is kept for a resend.
+    if (error.isEmpty()) {
+        if (seq == 0) return;
+        for (auto it = recent_.begin(); it != recent_.end(); ++it) {
+            if (it->seq != seq) continue;
+            wipe(*it);
+            recent_.erase(it);
+            break;
+        }
+        return;
+    }
+    onDmMessageRejected(toUserId, error, seq);
+}
+
+void DmMessageController::onDmMessageRejected(const QString& toUserId, const QString& reason, quint64 seq) {
     qWarning() << "DM to" << toUserId << "rejected:" << reason;
+
+    // The refused send when the answer can be matched; every recent one to that person when not.
+    const auto refused = [&](const Outgoing& out) { return seq != 0 ? out.seq == seq : out.peer == toUserId; };
+
+    // The devices changed under it: the lists fetched again, and what was refused sent once more
+    // (an id already seen is dropped at the other end).
+    if (reason == QLatin1String("DEVICES_CHANGED")) {
+        const QString own = ownUserId();
+        if (invalidateSessions_) {
+            invalidateSessions_(toUserId);
+            if (toUserId != own) invalidateSessions_(own);
+        }
+
+        QList<Outgoing> again;
+        QList<Outgoing> failed;
+        for (auto it = recent_.begin(); it != recent_.end();) {
+            if (!refused(*it)) {
+                ++it;
+                continue;
+            }
+            if (it->resent) failed.append(*it);
+            else {
+                it->resent = true;
+                again.append(*it);
+            }
+            it = recent_.erase(it);
+        }
+        for (const Outgoing& out : again) deliver(out);
+        for (Outgoing& out : failed) fail(out, reason);
+        return;
+    }
+
+    // Any other refusal of a send that is known: that one is not delivered, and the user is told why.
+    // Not known (the server's answers are not matched): every recent send to the person, when no
+    // device of theirs can be reached or this device is no longer on its own list.
+    const bool unreachable = reason == QLatin1String("NO_DEVICES") || reason == QLatin1String("DEVICE_NOT_LINKED");
+    if (seq != 0 || unreachable) {
+        QList<Outgoing> failed;
+        for (auto it = recent_.begin(); it != recent_.end();) {
+            if (refused(*it)) {
+                failed.append(*it);
+                it = recent_.erase(it);
+            } else {
+                ++it;
+            }
+        }
+        for (Outgoing& out : failed) fail(out, reason);
+    }
+
     if (toUserId != session_->currentDmPeerId()) return;
     emit composerRefreshNeeded(toUserId);
 }
@@ -789,47 +1512,37 @@ void DmMessageController::sendDmMessageEdit(const QString& toUserId, const QStri
     const QString newPlaintext = DmControl::stripTyped(typed);
     if (toUserId.isEmpty() || messageId.isEmpty() || newPlaintext.isEmpty() || session_->dmAccountId().isEmpty()) return;
 
-    QString ownUserId = QString::number(session_->user().userId());
+    const QString own = ownUserId();
+    const bool keepOutgoing = dmconv::state(session_->dmAccountId(), toUserId, session_->dmMasterKey()).keepOutgoing;
 
-    try {
-        DmSessionStore::Session dmSession = DmSessionStore::load(session_->dmAccountId(), toUserId, session_->dmMasterKey());
-        qint64 editTimestampMs = QDateTime::currentMSecsSinceEpoch();
-
-        // An edit is a message like any other as far as the ratchet is
-        // concerned: its own chain step, its own key.
-        crypto::DmRatchet::Header header;
-        QByteArray messageKey = crypto::DmRatchet::nextSendingKey(dmSession.ratchet, header);
-
-        DmSessionStore::store(session_->dmAccountId(), toUserId, session_->dmMasterKey(), dmSession);
-
-        // The target's id is sealed with the text: a relay cannot aim the
-        // edit at a different message than the one its author meant.
-        DmMessageCrypto::Encrypted enc = DmMessageCrypto::encrypt(
-            messageKey, DmEnvelope::seal(dmSession.keepOutgoing, DmEnvelope::newId(), DmControl::encodeEdit(messageId, newPlaintext)),
-            here(ownUserId), here(toUserId), editTimestampMs, header);
-        sodium_memzero(messageKey.data(), messageKey.size());
-
-        socketManager_->sendDmMessageEdit(toUserId, messageId, enc.ciphertext, enc.nonce, editTimestampMs, header);
-
-        session_->updateEphemeralMessage(toUserId, messageId, [&](Message& m) {
-            if (QString::number(m.userId()) != ownUserId) return;
-            m.setContent(newPlaintext);
-            m.setEdited(true);
-            m.setEditedAt(QDateTime::currentDateTime());
-        });
-
-        // On disk only as a message sent now would be: a conversation that
-        // keeps nothing any more does not have its new text written down.
-        if (dmSession.keepOutgoing)
-            DmHistoryStore::editMessage(session_->dmAccountId(), toUserId, session_->dmMasterKey(), ownUserId, messageId, newPlaintext);
-
-        if (toUserId == session_->currentDmPeerId())
-            uiController_->getMessageModel()->editMessage(messageId, newPlaintext);
-    } catch (const std::exception& e) {
-        qWarning() << "Failed to send DM edit to" << toUserId << ":" << e.what();
+    // The target's id is sealed with the text: a relay cannot aim the
+    // edit at a different message than the one its author meant.
+    Outgoing out;
+    out.peer = toUserId;
+    out.timestampMs = QDateTime::currentMSecsSinceEpoch();
+    out.kind = OutgoingKind::Control;
+    out.editOf = messageId;
+    out.sealedText = DmEnvelope::seal(keepOutgoing, DmEnvelope::newId(), DmControl::encodeEdit(messageId, newPlaintext));
+    if (!deliver(out)) {
         prompts_->warn(QCoreApplication::translate("DmMessageController", "messageBox.dmEditNotSent.title"),
             QCoreApplication::translate("DmMessageController", "messageBox.dmEditNotSent.body"));
+        return;
     }
+
+    session_->updateEphemeralMessage(toUserId, messageId, [&](Message& m) {
+        if (QString::number(m.userId()) != own) return;
+        m.setContent(newPlaintext);
+        m.setEdited(true);
+        m.setEditedAt(QDateTime::currentDateTime());
+    });
+
+    // On disk only as a message sent now would be: a conversation that
+    // keeps nothing any more does not have its new text written down.
+    if (keepOutgoing)
+        DmHistoryStore::editMessage(session_->dmAccountId(), toUserId, session_->dmMasterKey(), own, messageId, newPlaintext);
+
+    if (toUserId == session_->currentDmPeerId())
+        uiController_->getMessageModel()->editMessage(messageId, newPlaintext);
 }
 
 void DmMessageController::sendDmMessageDelete(const QString& toUserId, const QString& messageId) {
@@ -838,44 +1551,49 @@ void DmMessageController::sendDmMessageDelete(const QString& toUserId, const QSt
     // Sealed, so the other side knows it was this side that took it back.
     // Only sealed: a notice in clear would tell the server no more than that
     // a message was taken back, and nothing reads it.
-    try {
-        DmSessionStore::Session dmSession = DmSessionStore::load(session_->dmAccountId(), toUserId, session_->dmMasterKey());
-        sealAndSend(toUserId, DmControl::encodeDelete(messageId), QDateTime::currentMSecsSinceEpoch(), dmSession);
-    } catch (const std::exception& e) {
-        qWarning() << "Failed to send a DM deletion to" << toUserId << ":" << e.what();
+    if (!sealAndSend(toUserId, DmControl::encodeDelete(messageId), QDateTime::currentMSecsSinceEpoch())) {
         prompts_->warn(QCoreApplication::translate("DmMessageController", "messageBox.dmMessageNotSent.title"),
             QCoreApplication::translate("DmMessageController", "messageBox.dmMessageNotSent.body"));
         return;
     }
 
-    const QString ownUserId = QString::number(session_->user().userId());
-    session_->updateEphemeralMessage(toUserId, messageId, [&ownUserId](Message& m) {
-        if (QString::number(m.userId()) != ownUserId) return;
+    // Taken back perhaps before it was collected: the server's copy goes too.
+    applyOwnDelete(toUserId, messageId, true);
+}
+
+void DmMessageController::applyOwnDelete(const QString& peerUserId, const QString& messageId, bool release) {
+    if (messageId.isEmpty()) return;
+    const QString own = ownUserId();
+    session_->updateEphemeralMessage(peerUserId, messageId, [&own](Message& m) {
+        if (QString::number(m.userId()) != own) return;
         m.setDeleted(true);
         m.setContent(QString());
     });
 
-    // Taken back perhaps before it was collected: the server's copy goes too.
-    forgetImagesOf(toUserId, ownUserId, messageId, true);
-    DmHistoryStore::deleteMessageRecord(session_->dmAccountId(), toUserId, session_->dmMasterKey(), ownUserId, messageId);
+    forgetImagesOf(peerUserId, own, messageId, release);
+    DmHistoryStore::deleteMessageRecord(session_->dmAccountId(), peerUserId, session_->dmMasterKey(), own, messageId);
 
-    if (toUserId == session_->currentDmPeerId())
+    if (peerUserId == session_->currentDmPeerId())
         uiController_->getMessageModel()->deleteMessage(messageId);
 }
 
-bool DmMessageController::peerAuthored(const QString& peerUserId, const QString& messageId) const {
+bool DmMessageController::authoredBy(const QString& peerUserId, const QString& authorUserId, const QString& messageId) const {
     for (const Message& m : session_->ephemeralMessages(peerUserId))
-        if (m.id() == messageId && m.userId() == peerUserId.toULongLong()) return true;
+        if (m.id() == messageId && m.userId() == authorUserId.toULongLong()) return true;
 
     try {
         for (const auto& record : DmHistoryStore::load(session_->dmAccountId(), peerUserId, session_->dmMasterKey()))
-            if (record.event.isEmpty() && record.fromUserId == peerUserId && record.id == messageId)
+            if (record.event.isEmpty() && record.fromUserId == authorUserId && record.id == messageId)
                 return true;
     } catch (const std::exception& e) {
         qWarning() << "Could not read DM history to check a message's author:" << e.what();
     }
 
     return false;
+}
+
+bool DmMessageController::peerAuthored(const QString& peerUserId, const QString& messageId) const {
+    return authoredBy(peerUserId, peerUserId, messageId);
 }
 
 bool DmMessageController::idTaken(const QString& peerUserId, const QString& messageId, bool* unreadable) const {
@@ -919,61 +1637,42 @@ void DmMessageController::noteKeepBit(const QString& peerUserId, bool peerKeeps,
     else if (now == 2) recordEvent(peerUserId, Event::PeerKeepsNothing, false, false);
 }
 
-void DmMessageController::onDmMessageEditReceived(const QString& fromUserId, const QString& messageId,
-                                                   const crypto::DmRatchet::Header& header,
-                                                   const QByteArray& ciphertext, const QByteArray& nonce, qint64 timestampMs) {
-    if (session_->dmAccountId().isEmpty()) return;
-
+void DmMessageController::applyEdit(const QString& peerUserId, const QString& authorUserId, const QString& messageId,
+                                    bool keepBit, const QString& body) {
     // Theirs to change, not ours: the other side of a conversation cannot
-    // rewrite what this side said.
-    if (!peerAuthored(fromUserId, messageId)) {
-        qWarning() << "Ignoring a DM edit from" << fromUserId << "of a message it did not write";
+    // rewrite what this side said. A copy of one's own changes one's own.
+    if (!authoredBy(peerUserId, authorUserId, messageId)) {
+        qWarning() << "Ignoring a DM edit from" << authorUserId << "of a message it did not write";
         return;
     }
 
-    try {
-        DmSessionStore::Session dmSession = DmSessionStore::load(session_->dmAccountId(), fromUserId, session_->dmMasterKey());
-
-        QByteArray messageKey = crypto::DmRatchet::receivingKey(dmSession.ratchet, header);
-        QString plaintext = DmMessageCrypto::decrypt(messageKey, ciphertext, nonce,
-            here(fromUserId), self(), timestampMs, header);
-        sodium_memzero(messageKey.data(), messageKey.size());
-
-        crypto::DmRatchet::consumeSkipped(dmSession.ratchet, header);
-        DmSessionStore::storeLater(session_->dmAccountId(), fromUserId, session_->dmMasterKey(), dmSession);
-
-        // The sealed id is the one that counts; the frame's has to agree
-        // with it. A new text that is itself a marker would smuggle one
-        // past the author check.
-        const std::optional<DmEnvelope::Opened> opened = DmEnvelope::open(plaintext);
-        QString sealedId;
-        QString newText;
-        if (!opened || !DmControl::parseEdit(opened->body, sealedId, newText) || sealedId != messageId || DmControl::isMarker(newText)) {
-            qWarning() << "Ignoring a DM edit from" << fromUserId << "whose sealed target does not match";
-            return;
-        }
-        plaintext = newText;
-
-        session_->updateEphemeralMessage(fromUserId, messageId, [&](Message& m) {
-            if (QString::number(m.userId()) != fromUserId) return;
-            m.setContent(plaintext);
-            m.setEdited(true);
-            m.setEditedAt(QDateTime::currentDateTime());
-        });
-
-        // On disk only as a message received now would be: kept if the
-        // sender keeps it and this side keeps what it is sent. Otherwise the
-        // new text is shown and not written down.
-        const bool keep = opened->keep && dmSession.keepIncoming;
-        noteKeepBit(fromUserId, opened->keep, dmSession.keepIncoming);
-        if (keep)
-            DmHistoryStore::editMessage(session_->dmAccountId(), fromUserId, session_->dmMasterKey(), fromUserId, messageId, plaintext);
-
-        if (fromUserId == session_->currentDmPeerId())
-            uiController_->getMessageModel()->editMessage(messageId, plaintext);
-    } catch (const std::exception& e) {
-        qWarning() << "Failed to decrypt DM edit from" << fromUserId << ":" << e.what();
+    // The sealed id is the one that counts; the frame's has to agree
+    // with it. A new text that is itself a marker would smuggle one
+    // past the author check.
+    QString sealedId;
+    QString newText;
+    if (!DmControl::parseEdit(body, sealedId, newText) || sealedId != messageId || DmControl::isMarker(newText)) {
+        qWarning() << "Ignoring a DM edit from" << authorUserId << "whose sealed target does not match";
+        return;
     }
+
+    session_->updateEphemeralMessage(peerUserId, messageId, [&](Message& m) {
+        if (QString::number(m.userId()) != authorUserId) return;
+        m.setContent(newText);
+        m.setEdited(true);
+        m.setEditedAt(QDateTime::currentDateTime());
+    });
+
+    // On disk only as a message received (or sent) now would be.
+    const DmConversationState::State state = dmconv::state(session_->dmAccountId(), peerUserId, session_->dmMasterKey());
+    const bool own = authorUserId == ownUserId();
+    const bool keep = keepBit && (own ? state.keepOutgoing : state.keepIncoming);
+    if (!own) noteKeepBit(peerUserId, keepBit, state.keepIncoming);
+    if (keep)
+        DmHistoryStore::editMessage(session_->dmAccountId(), peerUserId, session_->dmMasterKey(), authorUserId, messageId, newText);
+
+    if (peerUserId == session_->currentDmPeerId())
+        uiController_->getMessageModel()->editMessage(messageId, newText);
 }
 
 void DmMessageController::applyPeerDelete(const QString& fromUserId, const QString& messageId) {

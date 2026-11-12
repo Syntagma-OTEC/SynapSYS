@@ -21,7 +21,7 @@
 #include "src/ui/pages/SettingsPage.h"
 #include <functional>
 
-namespace synapsys::ui { class VoiceSection; class NotificationsSection; class PrivacySection; class SaveBar; class SettingsCard; class SettingsRow; }
+namespace synapsys::ui { class VoiceSection; class NotificationsSection; class PrivacySection; class SaveBar; class SettingsCard; class SettingsRow; class DevicesCard; }
 class ToggleSwitch;
 
 namespace synapsys::session { class ClientSession; }
@@ -68,6 +68,9 @@ public:
 
     /** @brief Voice and video, for the call engine to be attached to. */
     synapsys::ui::VoiceSection* voice() const { return voice_; }
+
+    /** @brief Security › Devices, for the account's devices to be attached to (17d). */
+    synapsys::ui::DevicesCard* devices() const { return devicesCard_; }
 
     /** @return The key the page is opened under, so it is brought forward rather than opened twice. */
     static QString pageKey() { return QStringLiteral("userSettings"); }
@@ -391,6 +394,7 @@ private:
     synapsys::ui::SettingsCard* recoveryCard_ = nullptr;
     synapsys::ui::SettingsCard* dangerCard_ = nullptr;
     synapsys::ui::SettingsCard* deviceCard_ = nullptr;
+    synapsys::ui::DevicesCard* devicesCard_ = nullptr;
     QPushButton* replaceKeysButton_ = nullptr;
     synapsys::ui::SettingsRow* replaceKeysRow_ = nullptr;
     bool replacingKeys_ = false;

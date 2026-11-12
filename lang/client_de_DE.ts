@@ -289,6 +289,54 @@ Neue Identität: %3</translation>
             <source>messageBox.backupCodesStale.body</source>
             <translation>Die lokalen Schlüssel dieses Geräts wurden ersetzt, daher bewahren deine Backup-Codes seine Direktnachrichten nicht mehr. Dein Konto stellen sie weiterhin wieder her. Erstelle neue unter Einstellungen › Sicherheit.</translation>
         </message>
+        <message>
+            <source>messageBox.deviceRemoved.title</source>
+            <translation>Gerät entfernt</translation>
+        </message>
+        <message>
+            <source>messageBox.deviceRemoved.body</source>
+            <translation>Dieses Gerät wurde von einem deiner anderen Geräte entfernt.</translation>
+        </message>
+        <message>
+            <source>messageBox.deviceLinked.title</source>
+            <translation>Gerät verknüpft</translation>
+        </message>
+        <message>
+            <source>messageBox.deviceLinked.body</source>
+            <translation>%1 ist verknüpft.</translation>
+        </message>
+        <message>
+            <source>messageBox.deviceLinkFailed.title</source>
+            <translation>Verknüpfen hat nicht geklappt</translation>
+        </message>
+        <message>
+            <source>messageBox.deviceLinkFailed.body</source>
+            <translation>Das neue Gerät wurde nicht verknüpft. Versuch es erneut mit den neuen Wörtern, die es anzeigt.</translation>
+        </message>
+        <message>
+            <source>messageBox.startOverFailed.title</source>
+            <translation>Neubeginn nicht möglich</translation>
+        </message>
+        <message>
+            <source>messageBox.startOverFailed.body</source>
+            <translation>Auf diesem Gerät konnte keine neue Identität erstellt werden. Melde dich ab und wieder an und versuch es dann noch einmal.</translation>
+        </message>
+        <message>
+            <source>messageBox.deviceListLost.title</source>
+            <translation>Geräte unbekannt</translation>
+        </message>
+        <message>
+            <source>messageBox.deviceListLost.body</source>
+            <translation>Der Server kennt die Geräte dieses Kontos nicht mehr. Frag den Serverbetreiber oder beginne neu.</translation>
+        </message>
+        <message>
+            <source>button.startOverNow</source>
+            <translation>Neu beginnen…</translation>
+        </message>
+        <message>
+            <source>button.notNow</source>
+            <translation>Nicht jetzt</translation>
+        </message>
     </context>
     <context>
         <name>DateTimeFormat</name>
@@ -731,6 +779,46 @@ Nicht mehr speichern?</translation>
         <message>
             <source>label.callLine</source>
             <translation>Anruf</translation>
+        </message>
+        <message>
+            <source>label.deviceAddedByPeer</source>
+            <translation>%1 hat ein Gerät hinzugefügt</translation>
+        </message>
+        <message>
+            <source>label.deviceRemovedByPeer</source>
+            <translation>%1 hat ein Gerät entfernt</translation>
+        </message>
+        <message>
+            <source>messageBox.dmDevicesUnreachable.body</source>
+            <translation>Deine Nachricht konnte nicht alle Geräte von %1 und deine erreichen. Erneut versuchen?</translation>
+        </message>
+        <message>
+            <source>messageBox.dmDevicesUnreachable.short</source>
+            <translation>Das konnte nicht alle Geräte von %1 und deine erreichen. Versuch es gleich noch einmal.</translation>
+        </message>
+        <message>
+            <source>button.retry</source>
+            <translation>Erneut versuchen</translation>
+        </message>
+        <message>
+            <source>button.discard</source>
+            <translation>Verwerfen</translation>
+        </message>
+        <message>
+            <source>messageBox.dmSendRateLimited.body</source>
+            <translation>Du sendest zu schnell, deshalb hat das %1 nicht erreicht. Versuch es gleich noch einmal.</translation>
+        </message>
+        <message>
+            <source>messageBox.dmSendNotLinked.body</source>
+            <translation>Dieses Gerät ist gerade nicht mit deinem Konto verknüpft, deshalb hat das %1 nicht erreicht.</translation>
+        </message>
+        <message>
+            <source>messageBox.dmSendBlocked.body</source>
+            <translation>Das hat %1 nicht erreicht: Einer von euch hat den anderen blockiert.</translation>
+        </message>
+        <message>
+            <source>messageBox.dmSendServerError.body</source>
+            <translation>Der Server konnte das für %1 nicht annehmen. Versuch es gleich noch einmal.</translation>
         </message>
     </context>
     <context>
@@ -1712,6 +1800,18 @@ Alle acht aktuellen Backup-Codes werden ungültig, und die neuen werden dir einm
         <message>
             <source>messageBox.serverMessage.title</source>
             <translation>Nachricht vom Server</translation>
+        </message>
+        <message>
+            <source>messageBox.deviceElsewhere.text</source>
+            <translation>Dieses Gerät hat sich anderswo erneut bei deinem Konto angemeldet, daher wurde diese Verbindung beendet.</translation>
+        </message>
+        <message>
+            <source>messageBox.deviceRemoved.text</source>
+            <translation>Dieses Gerät wurde von einem deiner anderen Geräte entfernt.</translation>
+        </message>
+        <message>
+            <source>label.codesAfterDeviceRemoved</source>
+            <translation>%1 kannte den Schlüssel der alten Codes, deshalb funktionieren sie nicht mehr.</translation>
         </message>
     </context>
     <context>
@@ -3983,6 +4083,14 @@ In deiner E-Mail-App öffnen?</translation>
             <source>tooltip.noteToCalendar</source>
             <translation>Zu meinem Kalender hinzufügen</translation>
         </message>
+        <message>
+            <source>label.deviceLineAdded</source>
+            <translation>%1 · %2 · Sicherheitswörter unverändert</translation>
+        </message>
+        <message>
+            <source>label.deviceLineRemoved</source>
+            <translation>%1 · %2</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageModel</name>
@@ -4229,6 +4337,10 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>label.keptWhenReady</source>
             <translation>Wird gespeichert, sobald bereit …</translation>
+        </message>
+        <message>
+            <source>error.uploadNoDevices</source>
+            <translation>Die Datei konnte nicht gesendet werden: Keines der Geräte, an die sie ginge, kann sie bisher empfangen.</translation>
         </message>
     </context>
     <context>
@@ -6707,6 +6819,18 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>audit.detail.serverPictureRemoved</source>
             <translation>Bild entfernt</translation>
+        </message>
+        <message>
+            <source>audit.device.list</source>
+            <translation>%1 hat die Liste der eigenen Geräte geändert</translation>
+        </message>
+        <message>
+            <source>audit.device.reset</source>
+            <translation>%1 hat mit neuen Schlüsseln neu begonnen</translation>
+        </message>
+        <message>
+            <source>audit.device.removed</source>
+            <translation>%1 hat eines der eigenen Geräte entfernt</translation>
         </message>
     </context>
     <context>
@@ -22164,6 +22288,413 @@ Erreicht unter %2</translation>
         <message>
             <source>button.roomShareBack</source>
             <translation>Zurück zu den Räumen</translation>
+        </message>
+    </context>
+    <context>
+        <name>DeviceLabels</name>
+        <message>
+            <source>label.platformLinux</source>
+            <translation>Linux</translation>
+        </message>
+        <message>
+            <source>label.platformWindows</source>
+            <translation>Windows</translation>
+        </message>
+        <message>
+            <source>label.platformMacos</source>
+            <translation>macOS</translation>
+        </message>
+        <message>
+            <source>label.platformOther</source>
+            <translation>Anderes System</translation>
+        </message>
+        <message>
+            <source>label.unnamedDevice</source>
+            <translation>%1-Gerät</translation>
+        </message>
+        <message>
+            <source>label.unnamedDeviceOther</source>
+            <translation>Gerät</translation>
+        </message>
+    </context>
+    <context>
+        <name>DevicesCard</name>
+        <message>
+            <source>label.devicesTitle</source>
+            <translation>Geräte</translation>
+        </message>
+        <message>
+            <source>label.devicesHint</source>
+            <translation>dieses Konto auf bis zu %1 Geräten, jedes mit allen Nachrichten</translation>
+        </message>
+        <message>
+            <source>label.devicesFooter</source>
+            <translation>Melde dich auf dem neuen Gerät an und gib dann hier die 6 Wörter ein, die es anzeigt. Namen bleiben nur auf deinen Geräten.</translation>
+        </message>
+        <message>
+            <source>label.devicesFull</source>
+            <translation>%1 von %2 Geräten. Entferne eines, um ein weiteres zu verknüpfen.</translation>
+        </message>
+        <message>
+            <source>button.linkDevice</source>
+            <translation>Gerät verknüpfen</translation>
+        </message>
+        <message>
+            <source>label.thisDevice</source>
+            <translation>Dieses Gerät</translation>
+        </message>
+        <message>
+            <source>label.deviceSubNow</source>
+            <translation>%1 · jetzt angemeldet</translation>
+        </message>
+        <message>
+            <source>label.deviceSubUnknown</source>
+            <translation>%1 · noch nicht gesehen</translation>
+        </message>
+        <message>
+            <source>label.deviceSubToday</source>
+            <translation>%1 · zuletzt aktiv heute, %2</translation>
+        </message>
+        <message>
+            <source>label.deviceSubYesterday</source>
+            <translation>%1 · zuletzt aktiv gestern, %2</translation>
+        </message>
+        <message>
+            <source>label.deviceSubDays</source>
+            <translation>%1 · zuletzt aktiv vor %2 Tagen</translation>
+        </message>
+        <message>
+            <source>label.deviceSubDate</source>
+            <translation>%1 · zuletzt aktiv am %2</translation>
+        </message>
+        <message>
+            <source>button.rename</source>
+            <translation>Umbenennen</translation>
+        </message>
+        <message>
+            <source>label.renameDevice</source>
+            <translation>%1 umbenennen</translation>
+        </message>
+        <message>
+            <source>label.renameField</source>
+            <translation>Gerätename</translation>
+        </message>
+        <message>
+            <source>button.save</source>
+            <translation>Speichern</translation>
+        </message>
+        <message>
+            <source>button.cancel</source>
+            <translation>Abbrechen</translation>
+        </message>
+        <message>
+            <source>button.remove</source>
+            <translation>Entfernen</translation>
+        </message>
+        <message>
+            <source>label.removeDevice</source>
+            <translation>%1 entfernen</translation>
+        </message>
+        <message>
+            <source>label.renameFailedTitle</source>
+            <translation>Name nicht gespeichert</translation>
+        </message>
+        <message>
+            <source>label.renameFailedBody</source>
+            <translation>Der Name konnte nicht gespeichert werden. Versuch es erneut.</translation>
+        </message>
+    </context>
+    <context>
+        <name>RemoveDeviceDialog</name>
+        <message>
+            <source>label.removeDeviceTitle</source>
+            <translation>%1 entfernen?</translation>
+        </message>
+        <message>
+            <source>label.removeDeviceText</source>
+            <translation>%1 empfängt keine Nachrichten mehr und wird abgemeldet. Es räumt weg, was es für %2 aufbewahrt: sofort, wenn es online ist, sonst beim nächsten Start.</translation>
+        </message>
+        <message>
+            <source>label.removeDeviceNote1</source>
+            <translation>Deine Kontakte sehen „%1 hat ein Gerät entfernt“. Die Sicherheitswörter bleiben gleich.</translation>
+        </message>
+        <message>
+            <source>label.removeDeviceNote2</source>
+            <translation>Die Schlüssel, die alle Geräte teilen, werden ersetzt, sodass %1 nichts mehr lesen kann, was ab jetzt gesendet wird.</translation>
+        </message>
+        <message>
+            <source>label.removeDeviceNote3</source>
+            <translation>Deine Backup-Codes werden ebenfalls ersetzt; die neuen werden einmal angezeigt.</translation>
+        </message>
+        <message>
+            <source>label.removeDevicePassword</source>
+            <translation>Dein Passwort</translation>
+        </message>
+        <message>
+            <source>button.cancel</source>
+            <translation>Abbrechen</translation>
+        </message>
+        <message>
+            <source>button.removeDevice</source>
+            <translation>%1 entfernen</translation>
+        </message>
+        <message>
+            <source>button.removingDevice</source>
+            <translation>Wird entfernt…</translation>
+        </message>
+        <message>
+            <source>errorMsg.removeDeviceWrongPassword</source>
+            <translation>Das Passwort stimmt nicht. Es wurde nichts entfernt.</translation>
+        </message>
+        <message>
+            <source>errorMsg.removeDeviceBusy</source>
+            <translation>Eine Entfernung läuft bereits.</translation>
+        </message>
+        <message>
+            <source>errorMsg.removeDeviceDisconnected</source>
+            <translation>Die Verbindung ist abgebrochen, bevor das Gerät entfernt wurde. Versuch es erneut, sobald sie wieder steht.</translation>
+        </message>
+        <message>
+            <source>errorMsg.removeDeviceNotListed</source>
+            <translation>Dieses Gerät steht nicht mehr auf der Liste des Kontos.</translation>
+        </message>
+        <message>
+            <source>errorMsg.removeDeviceNoCredential</source>
+            <translation>Das Passwort konnte nicht geprüft werden. Versuch es erneut.</translation>
+        </message>
+        <message>
+            <source>errorMsg.removeDeviceFailed</source>
+            <translation>Das Gerät konnte nicht entfernt werden (%1). Versuch es erneut.</translation>
+        </message>
+    </context>
+    <context>
+        <name>LinkDeviceDialog</name>
+        <message>
+            <source>label.linkDeviceTitle</source>
+            <translation>Gerät verknüpfen</translation>
+        </message>
+        <message>
+            <source>button.close</source>
+            <translation>Schließen</translation>
+        </message>
+        <message>
+            <source>label.linkDeviceLead</source>
+            <translation>Melde dich auf dem neuen Gerät an. Es zeigt 6 Wörter; gib sie hier der Reihe nach ein.</translation>
+        </message>
+        <message>
+            <source>label.linkWordN</source>
+            <translation>Wort %1</translation>
+        </message>
+        <message>
+            <source>label.linkDeviceListHint</source>
+            <translation>Nur aus der Wortliste: Ein Wort wird beim Tippen ergänzt, und ein Wort, das nicht darauf steht, wird sofort markiert.</translation>
+        </message>
+        <message>
+            <source>label.linkDeviceNote1</source>
+            <translation>Die Wörter beweisen, dass das neue Gerät vor dir liegt. Der Server leitet zwischen den beiden Geräten weiter und erfährt nichts daraus.</translation>
+        </message>
+        <message>
+            <source>label.linkDeviceNote2</source>
+            <translation>Bevor etwas gesendet wird, bestätigst du das Gerät und gibst ihm einen Namen.</translation>
+        </message>
+        <message>
+            <source>label.linkDeviceNote3</source>
+            <translation>Wer dich nach diesen Wörtern fragt, versucht, dein Konto zu übernehmen.</translation>
+        </message>
+        <message>
+            <source>button.cancel</source>
+            <translation>Abbrechen</translation>
+        </message>
+        <message>
+            <source>button.next</source>
+            <translation>Weiter</translation>
+        </message>
+        <message>
+            <source>button.checking</source>
+            <translation>Wird geprüft…</translation>
+        </message>
+        <message>
+            <source>label.linkDeviceConfirm</source>
+            <translation>Ein neues %1-Gerät mit %2 verknüpfen? Es erhält alle Direktnachrichten, deine Schlüssel und deinen Verlauf.</translation>
+        </message>
+        <message>
+            <source>label.linkDeviceConfirmOther</source>
+            <translation>Ein neues Gerät mit %1 verknüpfen? Es erhält alle Direktnachrichten, deine Schlüssel und deinen Verlauf.</translation>
+        </message>
+        <message>
+            <source>label.linkDeviceNameField</source>
+            <translation>Gib ihm einen Namen (nur deine Geräte sehen ihn)</translation>
+        </message>
+        <message>
+            <source>button.deny</source>
+            <translation>Ablehnen</translation>
+        </message>
+        <message>
+            <source>button.link</source>
+            <translation>Verknüpfen</translation>
+        </message>
+        <message>
+            <source>label.linkDeviceSending</source>
+            <translation>Deine Nachrichten werden an %1 gesendet · %2 %</translation>
+        </message>
+        <message>
+            <source>label.linkDeviceBackground</source>
+            <translation>Du kannst das schließen; es läuft im Hintergrund weiter.</translation>
+        </message>
+        <message>
+            <source>label.linkDeviceLinked</source>
+            <translation>%1 ist verknüpft.</translation>
+        </message>
+        <message>
+            <source>button.done</source>
+            <translation>Fertig</translation>
+        </message>
+        <message>
+            <source>errorMsg.linkInvalidWords</source>
+            <translation>Gib die 6 Wörter aus der Wortliste ein.</translation>
+        </message>
+        <message>
+            <source>errorMsg.linkBusy</source>
+            <translation>Eine Verknüpfung läuft bereits.</translation>
+        </message>
+        <message>
+            <source>errorMsg.linkNotLinked</source>
+            <translation>Dieses Gerät kann gerade kein weiteres verknüpfen.</translation>
+        </message>
+        <message>
+            <source>errorMsg.linkWordsMismatch</source>
+            <translation>Diese Wörter passen zu keinem Gerät, das auf eine Verknüpfung wartet.</translation>
+        </message>
+        <message>
+            <source>errorMsg.linkRateLimited</source>
+            <translation>Zu viele Versuche. Versuch es in %1 Minuten erneut.</translation>
+        </message>
+        <message>
+            <source>errorMsg.linkTooManyDevices</source>
+            <translation>Dieses Konto hat bereits die meisten Geräte, die es haben kann. Entferne eines, um ein weiteres zu verknüpfen.</translation>
+        </message>
+        <message>
+            <source>errorMsg.linkDisconnected</source>
+            <translation>Die Verbindung ist abgebrochen. Versuch es erneut, sobald sie wieder steht.</translation>
+        </message>
+        <message>
+            <source>errorMsg.linkExpired</source>
+            <translation>Diese Wörter sind abgelaufen. Gib die neuen ein, die das andere Gerät anzeigt.</translation>
+        </message>
+        <message>
+            <source>errorMsg.linkDenied</source>
+            <translation>Die Verknüpfung wurde abgelehnt. Gib die neuen Wörter ein, die das andere Gerät anzeigt.</translation>
+        </message>
+        <message>
+            <source>errorMsg.linkFailed</source>
+            <translation>Die Verknüpfung hat nicht geklappt. Gib die neuen Wörter ein, die das andere Gerät anzeigt.</translation>
+        </message>
+    </context>
+    <context>
+        <name>LinkNewDevicePage</name>
+        <message>
+            <source>label.linkPageContext</source>
+            <translation>%1 · angemeldet als %2</translation>
+        </message>
+        <message>
+            <source>label.linkPageTitle</source>
+            <translation>Dieses Gerät verknüpfen</translation>
+        </message>
+        <message>
+            <source>label.linkPageLead</source>
+            <translation>Dieses Konto hat bereits Geräte. Um deine Nachrichten und Schlüssel hierher zu holen, öffne auf einem davon &lt;b&gt;Einstellungen › Sicherheit › Geräte › Gerät verknüpfen&lt;/b&gt; und gib diese Wörter ein:</translation>
+        </message>
+        <message>
+            <source>label.linkPageWaiting</source>
+            <translation>Warte auf dein anderes Gerät · neue Wörter in %1</translation>
+        </message>
+        <message>
+            <source>label.linkPageChecking</source>
+            <translation>Die Wörter werden mit deinem anderen Gerät geprüft…</translation>
+        </message>
+        <message>
+            <source>label.linkPagePaused</source>
+            <translation>Verknüpfen ist pausiert · erneut in %1</translation>
+        </message>
+        <message>
+            <source>label.linkPageOffline</source>
+            <translation>Die Verbindung ist weg · neue Wörter, sobald sie wieder steht</translation>
+        </message>
+        <message>
+            <source>button.newWords</source>
+            <translation>Neue Wörter</translation>
+        </message>
+        <message>
+            <source>label.linkPageFine</source>
+            <translation>Die Wörter funktionieren einmal und nur für dieses Gerät. Gib sie nirgendwo sonst ein und lies sie niemandem vor, der danach fragt.</translation>
+        </message>
+        <message>
+            <source>label.linkPageNoDevice</source>
+            <translation>Kein anderes Gerät zur Hand?</translation>
+        </message>
+        <message>
+            <source>button.startOver</source>
+            <translation>Ohne Verlauf neu beginnen…</translation>
+        </message>
+        <message>
+            <source>button.signOut</source>
+            <translation>Abmelden</translation>
+        </message>
+        <message>
+            <source>label.linkPageConfirmOther</source>
+            <translation>Bestätige auf deinem anderen Gerät.</translation>
+        </message>
+        <message>
+            <source>label.linkPageReceiving</source>
+            <translation>Deine Nachrichten werden empfangen · %1 %</translation>
+        </message>
+        <message>
+            <source>label.linkPageReceivingNote</source>
+            <translation>Lass beide Geräte offen, bis es fertig ist.</translation>
+        </message>
+        <message>
+            <source>label.linkReasonMismatch</source>
+            <translation>Die Wörter haben nicht gepasst. Hier sind neue.</translation>
+        </message>
+        <message>
+            <source>label.linkReasonDenied</source>
+            <translation>Dein anderes Gerät hat es nicht erlaubt. Hier sind neue Wörter.</translation>
+        </message>
+        <message>
+            <source>label.linkReasonExpired</source>
+            <translation>Die Wörter sind abgelaufen. Hier sind neue.</translation>
+        </message>
+        <message>
+            <source>label.linkReasonPaused</source>
+            <translation>Zu viele Versuche: Verknüpfen pausiert für %1 Minuten.</translation>
+        </message>
+        <message>
+            <source>label.linkReasonTooMany</source>
+            <translation>Dieses Konto hat bereits die meisten Geräte, die es haben kann. Entferne eines auf einem anderen Gerät und versuch es dann erneut.</translation>
+        </message>
+        <message>
+            <source>label.linkReasonFailed</source>
+            <translation>Die Verknüpfung wurde unterbrochen. Hier sind neue Wörter.</translation>
+        </message>
+        <message>
+            <source>label.startOverTitle1</source>
+            <translation>Ohne Verlauf neu beginnen?</translation>
+        </message>
+        <message>
+            <source>label.startOverBody1</source>
+            <translation>Dieses Gerät erhält eine neue Identität und wird das einzige Gerät des Kontos. Deine anderen Geräte werden getrennt, nichts von dem, was sie aufbewahren, kommt hierher, und deine Kontakte sehen neue Sicherheitswörter.</translation>
+        </message>
+        <message>
+            <source>label.startOverTitle2</source>
+            <translation>Endgültig neu beginnen?</translation>
+        </message>
+        <message>
+            <source>label.startOverBody2</source>
+            <translation>Das lässt sich nicht rückgängig machen. Deine anderen Geräte werden sofort abgemeldet und müssen neu verknüpft werden.</translation>
+        </message>
+        <message>
+            <source>label.linkReasonBusy</source>
+            <translation>Gerade wird ein anderes Gerät verknüpft. Versuch es erneut, wenn es fertig ist.</translation>
         </message>
     </context>
 </TS>

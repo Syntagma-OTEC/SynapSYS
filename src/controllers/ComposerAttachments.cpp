@@ -68,6 +68,8 @@ namespace {
         if (code == QLatin1String("MAILBOX_FULL"))                return say("error.uploadMailboxFull");
         if (code == QLatin1String("STORAGE_QUOTA"))               return say("error.uploadStorageQuota");
         if (code == QLatin1String("NO_DM_SESSION"))               return say("error.uploadNoDmSession");
+        if (code == QLatin1String("NO_DEVICES")
+            || code == QLatin1String("DEVICE_NOT_LINKED"))        return say("error.uploadNoDevices");
         return say("error.uploadFailed");
     }
 

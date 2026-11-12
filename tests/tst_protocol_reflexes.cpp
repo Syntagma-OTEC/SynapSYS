@@ -146,9 +146,15 @@ private slots:
         QVERIFY(m.await(MAGIC_UPDATE_RESPONSE, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("TIMED_OUT"));
 
+        // A request goes from a named device to a listed one (protocol 54): both are named first.
+        rememberDmAccount(ownerId, QStringLiteral("admin"), ownerPass_);
+        rememberDmAccount(mId, mName, mPass);
+        ProtocolClient ownerDevice;
+        QVERIFY(loginOwner(ownerDevice, &f));
+        QVERIFY2(bindDevice(ownerDevice, ownerId, 0, &why), qPrintable(why));
+        QVERIFY2(bindDevice(m, mId, 0, &why), qPrintable(why));
         m.forget();
-        m.send(MAGIC_DM_REQUEST, { {"toUserId", ownerId}, {"ephemeralPublicKey", randomB64Key(crypto_scalarmult_BYTES)},
-                                   {"spkKeyId", QStringLiteral("42")}, {"ephemeral", false} });
+        m.send(MAGIC_DM_REQUEST, dmRequest(ownerId, ownerDevice.deviceId, false));
         QVERIFY(m.await(MAGIC_ERROR, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("TIMED_OUT"));
 

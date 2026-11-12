@@ -39,6 +39,7 @@ using synapsys::network::DmSessionStore;
 namespace {
     const QString kAccount = QStringLiteral("A1B2C3D4E5F60718293A4B5C6D7E8F90");
     const QString kPeer    = QStringLiteral("7007");
+    const QString kDevice  = QString(32, QLatin1Char('d'));
     const QString kSecret  = QStringLiteral("secret-a");
     const QString kSecret2 = QStringLiteral("secret-b");
     const QString kSecret3 = QStringLiteral("secret-c");
@@ -102,7 +103,7 @@ private slots:
     void regeneratingCodesReplacesEveryWrap();
     void purgeRemovesTheVaultAndEveryStoreFile();
 
-    void sessionHistoryFlagsRoundTrip();
+    void sessionsArePerDevice();
     void unopenableVaultResetsAndReportsIt();
     void theOtherSealedStoresAreSetAsideAndPurgedToo();
     void anAccountIdThatCouldBeAPathIsRefused();
@@ -328,7 +329,7 @@ void TestLocalVault::passwordChangeKeepsStoresReadable() {
     const QByteArray masterKey = LocalVault::unlock(kAccount, kSecret, kServer).masterKey;
 
     const auto ratchet = freshRatchetState();
-    DmSessionStore::store(kAccount, kPeer, masterKey, ratchet, /*ephemeral=*/false);
+    DmSessionStore::store(kAccount, kPeer, kDevice, masterKey, ratchet);
 
     // The user changes their password: a new key, and the file not sealed again yet.
     DmSessionStore::closeAll();
@@ -342,10 +343,9 @@ void TestLocalVault::passwordChangeKeepsStoresReadable() {
     LocalVault::holdKeys(reopened.masterKey, reopened.oldKeys);
 
     const DmSessionStore::Session loaded =
-        DmSessionStore::load(kAccount, kPeer, reopened.masterKey);
+        DmSessionStore::load(kAccount, kPeer, kDevice, reopened.masterKey);
     QCOMPARE(loaded.ratchet.rootKey,      ratchet.rootKey);
     QCOMPARE(loaded.ratchet.sendChainKey,  ratchet.sendChainKey);
-    QCOMPARE(loaded.ephemeral(), false);
     DmSessionStore::closeAll();
     LocalVault::forgetKeys();
 }
@@ -415,7 +415,7 @@ void TestLocalVault::backupCodeRecoveryKeepsStoresReadable() {
     const QByteArray masterKey = LocalVault::unlock(kAccount, kSecret, kServer).masterKey;
 
     const auto ratchet = freshRatchetState();
-    DmSessionStore::store(kAccount, kPeer, masterKey, ratchet, /*ephemeral=*/false);
+    DmSessionStore::store(kAccount, kPeer, kDevice, masterKey, ratchet);
     LocalVault::setBackupCodeWraps(kAccount, masterKey, backupCodes());
     QCOMPARE(LocalVault::backupCodeWrapCount(kAccount), 8);
 
@@ -433,7 +433,7 @@ void TestLocalVault::backupCodeRecoveryKeepsStoresReadable() {
     // The conversation survived. This is the whole feature.
     DmSessionStore::closeAll();
     LocalVault::holdKeys(reopened.masterKey, reopened.oldKeys);
-    QCOMPARE(DmSessionStore::load(kAccount, kPeer, reopened.masterKey).ratchet.rootKey, ratchet.rootKey);
+    QCOMPARE(DmSessionStore::load(kAccount, kPeer, kDevice, reopened.masterKey).ratchet.rootKey, ratchet.rootKey);
     DmSessionStore::closeAll();
     LocalVault::forgetKeys();
 }
@@ -505,38 +505,32 @@ void TestLocalVault::regeneratingCodesReplacesEveryWrap() {
 
 // --- purge - the path that destroys data, on purpose ---
 
-void TestLocalVault::sessionHistoryFlagsRoundTrip() {
+void TestLocalVault::sessionsArePerDevice() {
     const QByteArray masterKey = LocalVault::unlock(kAccount, kSecret, kServer).masterKey;
 
-    // Mid-switch: this side has started keeping what it sends, the peer's
-    // marker has not arrived yet.
-    DmSessionStore::Session s;
-    s.ratchet = freshRatchetState();
-    s.keepOutgoing = true;
-    s.keepIncoming = false;
-    s.agreedMode = QStringLiteral("on");
-    DmSessionStore::store(kAccount, kPeer, masterKey, s);
+    // One ratchet per device of the peer, each in a file of its own.
+    const QString otherDevice(32, QLatin1Char('e'));
+    const auto first = freshRatchetState(), second = freshRatchetState();
+    DmSessionStore::store(kAccount, kPeer, kDevice, masterKey, first);
+    DmSessionStore::store(kAccount, kPeer, otherDevice, masterKey, second);
+    DmSessionStore::closeAll();
 
-    const DmSessionStore::Session loaded = DmSessionStore::load(kAccount, kPeer, masterKey);
-    QCOMPARE(loaded.keepOutgoing, true);
-    QCOMPARE(loaded.keepIncoming, false);
-    QCOMPARE(loaded.agreedMode, QStringLiteral("on"));
-    QVERIFY(loaded.ephemeral());
+    QCOMPARE(DmSessionStore::load(kAccount, kPeer, kDevice, masterKey).ratchet.rootKey, first.rootKey);
+    QCOMPARE(DmSessionStore::load(kAccount, kPeer, otherDevice, masterKey).ratchet.rootKey, second.rootKey);
+    QCOMPARE(DmSessionStore::devices(kAccount, kPeer), (QStringList{ kDevice, otherDevice }));
+    DmSessionStore::closeAll();
 
-    // The one-flag overload sets both directions.
-    DmSessionStore::store(kAccount, kPeer, masterKey, s.ratchet, /*ephemeral=*/true);
-    const DmSessionStore::Session single = DmSessionStore::load(kAccount, kPeer, masterKey);
-    QCOMPARE(single.keepOutgoing, false);
-    QCOMPARE(single.keepIncoming, false);
-    QVERIFY(single.agreedMode.isEmpty());
+    // Both are the account's store files: they go aside, and with a purge.
+    QCOMPARE(LocalVault::setAside(kAccount), 3);   // two sessions and the vault
+    QVERIFY(!DmSessionStore::existsAny(kAccount, kPeer));
 }
 
 void TestLocalVault::purgeRemovesTheVaultAndEveryStoreFile() {
     const QByteArray masterKey = LocalVault::unlock(kAccount, kSecret, kServer).masterKey;
-    DmSessionStore::store(kAccount, kPeer, masterKey, freshRatchetState(), false);
+    DmSessionStore::store(kAccount, kPeer, kDevice, masterKey, freshRatchetState());
     LocalVault::setBackupCodeWraps(kAccount, masterKey, backupCodes());
 
-    const QString sessionPath = LocalVault::dataDir() + "/dm_session_" + kAccount + "_" + kPeer + ".json";
+    const QString sessionPath = LocalVault::dataDir() + "/dm_session_" + kAccount + "_" + kPeer + "_" + kDevice + ".json";
     QVERIFY(QFile::exists(sessionPath));
     QVERIFY(LocalVault::exists(kAccount));
 
@@ -588,9 +582,9 @@ void TestLocalVault::theOtherSealedStoresAreSetAsideAndPurgedToo() {
 
 void TestLocalVault::unopenableVaultResetsAndReportsIt() {
     const QByteArray masterKey = LocalVault::unlock(kAccount, kSecret, kServer).masterKey;
-    DmSessionStore::store(kAccount, kPeer, masterKey, freshRatchetState(), false);
+    DmSessionStore::store(kAccount, kPeer, kDevice, masterKey, freshRatchetState());
 
-    const QString sessionPath = LocalVault::dataDir() + "/dm_session_" + kAccount + "_" + kPeer + ".json";
+    const QString sessionPath = LocalVault::dataDir() + "/dm_session_" + kAccount + "_" + kPeer + "_" + kDevice + ".json";
     QVERIFY(QFile::exists(sessionPath));
 
     // The password was changed on another device: this one now logs in with a
@@ -605,7 +599,7 @@ void TestLocalVault::unopenableVaultResetsAndReportsIt() {
     // Set aside, not deleted: the old material is still there under a dated
     // suffix, still sealed, for whoever has the password that opens it.
     const QStringList aside = QDir(LocalVault::dataDir()).entryList(
-        { QStringLiteral("dm_session_%1_%2.json.unreadable-*").arg(kAccount, kPeer) }, QDir::Files);
+        { QStringLiteral("dm_session_%1_%2_%3.json.unreadable-*").arg(kAccount, kPeer, kDevice) }, QDir::Files);
     QCOMPARE(aside.size(), 1);
     QVERIFY(QFile::exists(LocalVault::dataDir() + "/" + aside.first()));
 
@@ -911,7 +905,7 @@ void TestLocalVault::aVaultFromBeforeKeyIdsKnowsItsCurrentKey() {
 
 void TestLocalVault::purgeTakesWhatWasSetAsideToo() {
     const QByteArray masterKey = LocalVault::unlock(kAccount, kSecret, kServer).masterKey;
-    DmSessionStore::store(kAccount, kPeer, masterKey, freshRatchetState(), false);
+    DmSessionStore::store(kAccount, kPeer, kDevice, masterKey, freshRatchetState());
 
     // Another password: the old material is set aside, readable with the old one.
     QVERIFY(LocalVault::unlock(kAccount, kSecret2, kServer).reset);

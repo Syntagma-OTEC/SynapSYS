@@ -108,6 +108,16 @@ public:
      * @return true to accept, false to reject. Dismissing rejects.
      */
     virtual bool askAcceptDmRequest(const QString& peerDisplayName) = 0;
+
+    /**
+     * @brief Takes down a DM request question still waiting, which then answers no.
+     *
+     * For a request answered on another of one's devices meanwhile: the
+     * caller tells that from a real no itself. Does nothing when no such
+     * question is up.
+     * @param peerDisplayName The name the question was asked with.
+     */
+    virtual void withdrawDmRequestQuestion(const QString& peerDisplayName) { Q_UNUSED(peerDisplayName) }
 };
 
 } // namespace synapsys::ui

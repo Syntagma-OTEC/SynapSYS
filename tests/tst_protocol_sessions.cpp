@@ -424,6 +424,9 @@ private slots:
         Frame ignored;
         QVERIFY(login(b, userB_, passB_, &ignored));
         QVERIFY(login(a, userA_, passA_, &ignored));
+        QString why;
+        QVERIFY2(bindDevice(b, idB_, 0, &why), qPrintable(why));
+        QVERIFY2(bindDevice(a, idA_, 0, &why), qPrintable(why));
         a.collect(400); a.forget();
         b.collect(400); b.forget();
 
@@ -452,11 +455,14 @@ private slots:
         QVERIFY(a.await(MAGIC_PREKEY_BUNDLE_RESPONSE, &bundle));
 
         if (bundle.status == 0) {
-            const QJsonObject spk = bundle.payload.value("spk").toObject();
-            QCOMPARE(QByteArray::fromBase64(spk.value("publicKey").toString().toLatin1()).size(), int(crypto_scalarmult_BYTES));
-            QVERIFY(spk.value("keyId").toString() != QLatin1String("77"));
-            if (bundle.payload.contains("opk"))
-                QVERIFY(bundle.payload.value("opk").toObject().value("keyId").toString() != QLatin1String("78"));
+            for (const QJsonValue& v : bundle.payload.value("bundles").toArray()) {
+                const QJsonObject part = v.toObject();
+                const QJsonObject spk = part.value("spk").toObject();
+                QCOMPARE(QByteArray::fromBase64(spk.value("publicKey").toString().toLatin1()).size(), int(crypto_scalarmult_BYTES));
+                QVERIFY(spk.value("keyId").toString() != QLatin1String("77"));
+                if (part.contains("opk"))
+                    QVERIFY(part.value("opk").toObject().value("keyId").toString() != QLatin1String("78"));
+            }
         }
     }
 

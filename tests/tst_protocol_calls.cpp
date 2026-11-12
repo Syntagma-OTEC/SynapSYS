@@ -118,7 +118,10 @@ private slots:
         QCOMPARE(mine.value("peerId").toString(), idB_);
         QCOMPARE(mine.value("url").toString(), liveKit_.url());
         const QJsonObject claims = FakeLiveKit::verified(mine.value("token").toString());
-        QCOMPARE(claims.value("sub").toString(), "u" + idA_);
+        // One identity per device (linked devices): the account and the device that asked, named on the ticket too.
+        QCOMPARE(claims.value("sub").toString(), "u" + idA_ + "." + a.deviceId);
+        QCOMPARE(mine.value("deviceId").toString(), a.deviceId);
+        QCOMPARE(mine.value("identity").toString(), "u" + idA_ + "." + a.deviceId);
         QVERIFY(!claims.contains("name"));
         const QJsonObject video = claims.value("video").toObject();
         const quint64 lo = std::min(idA_.toULongLong(), idB_.toULongLong());

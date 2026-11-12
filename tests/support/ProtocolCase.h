@@ -264,22 +264,325 @@ protected:
         return true;
     }
 
+    // --- Linked devices (protocol 54) -------------------------------------------------
+
+    /** @brief What these tests hold of an account's DM identity and devices. */
+    struct DmAccount {
+        QString userId, user, pass;
+        QByteArray signPub, signPriv;  ///< The identity's Ed25519 pair, as a client keeps it.
+        QString dhHex;                 ///< The identity's X25519 public key, hex.
+        QString keeper;                ///< A listed device no test connection names: it publishes the changes.
+        QStringList devices;           ///< The device ids handed out to the tests, by number.
+        QStringList listed;            ///< The list on the server, as last seen.
+        quint32 version = 0;           ///< Its version.
+        QSet<QString> withSpk;         ///< The devices that uploaded a signed prekey.
+    };
+
+    /** @brief Every account a case named a device of, by user id. */
+    QHash<QString, DmAccount> dmAccounts_;
+
+    /** @brief The secret key of every device id handed out, as each device keeps its own (protocol 55). */
+    QHash<QString, QByteArray> deviceKeys_;
+
+    /** @brief The id a device key names: BLAKE2b-128 over "SynapSYS/dm/device-id/v1" and the key, hex. */
+    static QString deviceIdOf(const QByteArray& devicePub) {
+        const QByteArray input = QByteArrayLiteral("SynapSYS/dm/device-id/v1") + devicePub;
+        QByteArray out(16, 0);
+        crypto_generichash(reinterpret_cast<unsigned char*>(out.data()), static_cast<size_t>(out.size()),
+                           reinterpret_cast<const unsigned char*>(input.constData()),
+                           static_cast<unsigned long long>(input.size()), nullptr, 0);
+        return QString::fromLatin1(out.toHex());
+    }
+
+    /** @brief The public half of a device's secret key. */
+    static QByteArray devicePubOf(const QByteArray& deviceSecret) {
+        QByteArray pub(crypto_sign_PUBLICKEYBYTES, 0);
+        crypto_sign_ed25519_sk_to_pk(reinterpret_cast<unsigned char*>(pub.data()),
+                                     reinterpret_cast<const unsigned char*>(deviceSecret.constData()));
+        return pub;
+    }
+
+    /** @brief A fresh device: a key pair of its own, and the id it names (32 lower-case hex digits). */
+    QString newTestDeviceId() {
+        QByteArray pub(crypto_sign_PUBLICKEYBYTES, 0), secret(crypto_sign_SECRETKEYBYTES, 0);
+        crypto_sign_keypair(reinterpret_cast<unsigned char*>(pub.data()), reinterpret_cast<unsigned char*>(secret.data()));
+        const QString id = deviceIdOf(pub);
+        deviceKeys_.insert(id, secret);
+        return id;
+    }
+
+    /**
+     * @brief A DEVICE_HELLO body for @p deviceId, signed as the app signs it.
+     * @param c The connection: its server key and its current nonce.
+     * @param userId The account, decimal.
+     * @param deviceId The device; its own key signs, unless @p signer is given.
+     * @param signer Another secret key to sign with (a device posing as another), or empty.
+     */
+    QJsonObject helloBody(const ProtocolClient& c, const QString& userId, const QString& deviceId,
+                          const QByteArray& signer = {}) const {
+        const QByteArray secret = signer.isEmpty() ? deviceKeys_.value(deviceId) : signer;
+        if (secret.size() != crypto_sign_SECRETKEYBYTES) return { {"deviceId", deviceId} };
+
+        const QByteArray sig = signWith(secret, synapsys::network::deviceHelloMessage(
+            c.serverIdentityKey(), userId.toLatin1(), deviceId.toLatin1(), c.deviceNonce));
+        return { {"deviceId", deviceId}, {"devicePub", QString::fromLatin1(devicePubOf(secret).toBase64())},
+                 {"signature", QString::fromLatin1(sig.toBase64())} };
+    }
+
+    /** @brief Makes the test's account record known, for an account the fixture does not name (a throwaway). */
+    void rememberDmAccount(const QString& userId, const QString& user, const QString& pass) {
+        DmAccount& a = dmAccounts_[userId];
+        a.userId = userId;
+        a.user = user;
+        a.pass = pass;
+    }
+
+    /** @brief The account's record, with an identity and a keeper made the first time. */
+    DmAccount& dmAccount(const QString& userId) {
+        DmAccount& a = dmAccounts_[userId];
+        a.userId = userId;
+        if (a.user.isEmpty() && userId == idA_) { a.user = userA_; a.pass = passA_; }
+        if (a.user.isEmpty() && userId == idB_) { a.user = userB_; a.pass = passB_; }
+        if (a.signPriv.isEmpty()) {
+            a.signPub.resize(crypto_sign_PUBLICKEYBYTES);
+            a.signPriv.resize(crypto_sign_SECRETKEYBYTES);
+            crypto_sign_keypair(reinterpret_cast<unsigned char*>(a.signPub.data()),
+                                reinterpret_cast<unsigned char*>(a.signPriv.data()));
+            a.dhHex = randomHexKey();
+            a.keeper = newTestDeviceId();
+        }
+        return a;
+    }
+
+    /** @brief An Ed25519 signature by @p priv over @p message. */
+    static QByteArray signWith(const QByteArray& priv, const QByteArray& message) {
+        QByteArray sig(crypto_sign_BYTES, 0);
+        crypto_sign_detached(reinterpret_cast<unsigned char*>(sig.data()), nullptr,
+                             reinterpret_cast<const unsigned char*>(message.constData()), message.size(),
+                             reinterpret_cast<const unsigned char*>(priv.constData()));
+        return sig;
+    }
+
+    /** @brief A device list as a client publishes it, signed by the account's identity key. */
+    QJsonObject signedDeviceList(const ProtocolClient& on, const DmAccount& a, quint32 version, QStringList ids) {
+        ids.sort();
+        QList<QByteArray> raw;
+        for (const QString& id : ids) raw << id.toLatin1();
+        const QByteArray sig = signWith(a.signPriv, synapsys::network::deviceListMessage(on.serverIdentityKey(), a.userId.toUtf8(),
+                                                                                         version, raw));
+        return { {"version", static_cast<qint64>(version)}, {"devices", QJsonArray::fromStringList(ids)},
+                 {"signature", QString::fromLatin1(sig.toBase64())} };
+    }
+
+    /** @brief A signed prekey for @p deviceId, signed as a client signs it (v2: server, account, device). */
+    QJsonObject signedPrekeyFor(const ProtocolClient& on, const DmAccount& a, const QString& deviceId, qint64 keyId) {
+        const QByteArray pub = QByteArray::fromBase64(randomB64Key(crypto_scalarmult_BYTES).toLatin1());
+        const QByteArray sig = signWith(a.signPriv, synapsys::network::signedPrekeyMessage(
+            on.serverIdentityKey(), a.userId.toUtf8(), deviceId.toLatin1(), keyId, pub));
+        return { {"keyId", QString::number(keyId)}, {"publicKey", QString::fromLatin1(pub.toBase64())},
+                 {"signature", QString::fromLatin1(sig.toBase64())},
+                 {"createdAtMs", QString::number(QDateTime::currentMSecsSinceEpoch())} };
+    }
+
+    /** @brief Notes what a HELLO answer or a list fetch says of the account's list. */
+    static void noteList(DmAccount& a, const QJsonObject& payload, const char* versionKey) {
+        if (!payload.contains(versionKey)) return;
+        a.version = static_cast<quint32>(payload.value(versionKey).toInteger());
+        a.listed.clear();
+        for (const QJsonValue& v : payload.value("devices").toArray()) a.listed << v.toString();
+    }
+
+    /**
+     * @brief Sends DEVICE_HELLO and waits for the answer.
+     * @return The state ("linked", "first", "unlinked"), or the error, or empty without an answer.
+     */
+    QString hello(ProtocolClient& c, const QString& deviceId, Frame* out = nullptr) {
+        // Signed for the account the connection logged in to, as the app signs it.
+        return helloAs(c, c.loggedInUserId, deviceId, out);
+    }
+
+    /** @brief hello() signed for an account named outright (a test signing for the wrong one). */
+    QString helloAs(ProtocolClient& c, const QString& userId, const QString& deviceId, Frame* out = nullptr) {
+        c.send(MAGIC_DEVICE_HELLO, helloBody(c, userId, deviceId));
+        c.deviceNonce.clear();
+        Frame f;
+        if (!c.await(MAGIC_DEVICE_HELLO_RESPONSE, &f)) return {};
+        if (out) *out = f;
+        return f.status == 0 ? f.payload.value("state").toString() : f.payload.value("error").toString();
+    }
+
+    /** @brief Publishes a list from @p c and waits; empty on success, the error otherwise. */
+    QString publishList(ProtocolClient& c, const QJsonObject& list, const QStringList& removed = {}) {
+        QJsonObject body = list;
+        if (!removed.isEmpty()) body["removed"] = QJsonArray::fromStringList(removed);
+        for (int attempt = 0; attempt < 20; ++attempt) {
+            c.send(MAGIC_DEVICE_LIST_PUBLISH, body);
+            Frame f;
+            if (!c.await(MAGIC_DEVICE_LIST_PUBLISH_RESPONSE, &f)) return QStringLiteral("NO_ANSWER");
+            if (f.status == 0) return {};
+            const QString error = f.payload.value("error").toString();
+            if (error != QLatin1String("RATE_LIMITED")) return error;
+            QTest::qWait(600);
+        }
+        return QStringLiteral("RATE_LIMITED");
+    }
+
+    /**
+     * @brief Makes sure @p deviceId is on the account's list, publishing from its keeper device.
+     *
+     * The keeper is made the account's first device when it has no list,
+     * and starts over (new list, the account's own keys) when the server no
+     * longer lists it: whatever a case did before, the next one finds the
+     * account usable.
+     */
+    bool ensureListed(DmAccount& a, const QString& deviceId, QString* why = nullptr) {
+        const auto failed = [&](const QString& reason) {
+            if (why) *why = reason;
+            return false;
+        };
+
+        ProtocolClient h;
+        Frame f;
+        if (!login(h, a.user, a.pass, &f)) return failed(QStringLiteral("keeper login"));
+        h.setMailboxAcks(false);
+
+        QString state = hello(h, a.keeper, &f);
+        if (state == QLatin1String("unlinked")) {
+            h.send(MAGIC_DM_KEY_UPLOAD, { {"publicKey", a.dhHex}, {"signPublicKey", QString::fromLatin1(a.signPub.toBase64())},
+                                          {"reset", true} });
+            if (!h.await(MAGIC_DEVICE_HELLO_RESPONSE, &f)) return failed(QStringLiteral("start over unanswered"));
+            state = f.payload.value("state").toString();
+            a.withSpk.clear();
+        }
+        if (state == QLatin1String("first")) {
+            h.send(MAGIC_DM_KEY_UPLOAD, { {"publicKey", a.dhHex}, {"signPublicKey", QString::fromLatin1(a.signPub.toBase64())} });
+            const QString error = publishList(h, signedDeviceList(h, a, 1, { a.keeper }));
+            if (!error.isEmpty()) return failed(QStringLiteral("first list: ") + error);
+            a.version = 1;
+            a.listed = { a.keeper };
+            a.withSpk.clear();
+        } else if (state == QLatin1String("linked")) {
+            noteList(a, f.payload, "listVersion");
+        } else {
+            return failed(QStringLiteral("keeper hello: ") + state);
+        }
+
+        if (!a.listed.contains(deviceId)) {
+            QStringList next = a.listed;
+            next << deviceId;
+            const QString error = publishList(h, signedDeviceList(h, a, a.version + 1, next));
+            if (!error.isEmpty()) return failed(QStringLiteral("list +1: ") + error);
+            a.version += 1;
+            next.sort();
+            a.listed = next;
+        }
+        h.close();
+        return true;
+    }
+
+    /**
+     * @brief Names device number @p k of the account on @p c, listed and with a signed prekey on file.
+     *
+     * Two connections of one account at once need two numbers: the server
+     * keeps one connection per device.
+     */
+    bool bindDevice(ProtocolClient& c, const QString& userId, int k, QString* why = nullptr) {
+        DmAccount& a = dmAccount(userId);
+        while (a.devices.size() <= k) a.devices << newTestDeviceId();
+        const QString id = a.devices.at(k);
+
+        if (!a.listed.contains(id) && !ensureListed(a, id, why)) return false;
+        Frame f;
+        QString state = hello(c, id, &f);
+        if (state == QLatin1String("unlinked")) {
+            if (!ensureListed(a, id, why)) return false;
+            state = hello(c, id, &f);
+        }
+        if (state != QLatin1String("linked")) {
+            if (why) *why = QStringLiteral("hello: ") + state;
+            return false;
+        }
+        noteList(a, f.payload, "listVersion");
+        c.deviceId = id;
+
+        // A signed prekey (and a few one-time ones), so the device can be reached; in once the fetch is answered.
+        if (!a.withSpk.contains(id)) {
+            QJsonArray opks;
+            for (int i = 0; i < 5; ++i)
+                opks.append(QJsonObject{ {"keyId", QString::number(100 + i)}, {"publicKey", randomB64Key(crypto_scalarmult_BYTES)} });
+            c.send(MAGIC_PREKEY_UPLOAD, { {"spk", signedPrekeyFor(c, a, id, 7000)}, {"opks", opks}, {"replace", true} });
+            c.send(MAGIC_DEVICE_LIST_FETCH, { {"userId", userId} });
+            if (!c.await(MAGIC_DEVICE_LIST_FETCH_RESPONSE, &f)) {
+                if (why) *why = QStringLiteral("no list after the prekeys");
+                return false;
+            }
+            a.withSpk.insert(id);
+        }
+        return true;
+    }
+
+    /** @brief The devices of an account a message must carry a key for: listed, with a signed prekey. */
+    QStringList reachableDevices(const QString& userId, const QString& except = {}) {
+        const DmAccount& a = dmAccount(userId);
+        QStringList out;
+        for (const QString& id : a.listed)
+            if (a.withSpk.contains(id) && id != except) out << id;
+        out.sort();
+        return out;
+    }
+
+    /** @brief One device's key entry, random bytes of the right sizes (the server never opens them). */
+    static QJsonObject testKeyEntry(const QString& deviceId, bool own, quint32 msgNum = 1) {
+        return { {"deviceId", deviceId}, {"own", own}, {"ratchetKey", randomB64Key(crypto_scalarmult_BYTES)},
+                 {"prevChain", QStringLiteral("0")}, {"msgNum", QString::number(msgNum)},
+                 {"nonce", randomB64Key(24)}, {"ciphertext", randomB64Key(48)} };
+    }
+
+    /**
+     * @brief A v54 message from @p from's device @p fromDevice to @p to, keyed to every device that must have it.
+     * @param bodyTag The body's ciphertext, base64, so a case can tell its message apart; random when empty.
+     */
+    QJsonObject dmMessage(const QString& from, const QString& fromDevice, const QString& to, const QString& bodyTag = {}) {
+        QJsonArray keys;
+        const bool self = from == to;
+        if (!self)
+            for (const QString& d : reachableDevices(to)) keys.append(testKeyEntry(d, false));
+        for (const QString& d : reachableDevices(from, fromDevice)) keys.append(testKeyEntry(d, true));
+        return { {"toUserId", to}, {"timestamp", QString::number(QDateTime::currentMSecsSinceEpoch())},
+                 {"body", QJsonObject{ {"ciphertext", bodyTag.isEmpty() ? randomB64Key(40) : bodyTag}, {"nonce", randomB64Key(24)} }},
+                 {"keys", keys},
+                 {"listVersion", QString::number(dmAccount(self ? from : to).version)},
+                 {"ownListVersion", QString::number(dmAccount(from).version)} };
+    }
+
+    /** @brief A DM request from a bound device to one device of another account (or one's own). */
+    static QJsonObject dmRequest(const QString& toUserId, const QString& toDeviceId, bool device) {
+        return { {"toUserId", toUserId}, {"toDeviceId", toDeviceId}, {"device", device},
+                 {"ephemeralPublicKey", randomB64Key(crypto_scalarmult_BYTES)}, {"spkKeyId", QStringLiteral("7000")},
+                 {"ephemeral", false} };
+    }
+
     /**
      * @brief Runs a request from @p a to @p b and b's acceptance, so the pair
-     * has an accepted session on the server.
+     * has an accepted session on the server. Either connection not bound to
+     * a device yet is bound to its account's device 0.
      */
     bool establishDmSession(ProtocolClient& a, ProtocolClient& b, const QString& idOfA, const QString& idOfB) {
-        a.send(MAGIC_DM_REQUEST, {
-            {"toUserId", idOfB},
-            {"ephemeralPublicKey", randomB64Key(crypto_scalarmult_BYTES)},
-            {"spkKeyId", QStringLiteral("42")},
-            {"ephemeral", false}
-        });
+        QString why;
+        if (a.deviceId.isEmpty() && !bindDevice(a, idOfA, 0, &why)) {
+            qWarning() << "establishDmSession: could not bind A:" << why;
+            return false;
+        }
+        if (b.deviceId.isEmpty() && !bindDevice(b, idOfB, 0, &why)) {
+            qWarning() << "establishDmSession: could not bind B:" << why;
+            return false;
+        }
 
+        a.send(MAGIC_DM_REQUEST, dmRequest(idOfB, b.deviceId, false));
         Frame req;
         if (!b.await(MAGIC_DM_REQUEST, &req)) return false;
 
-        b.send(MAGIC_DM_REQUEST_ACCEPT, { {"toUserId", idOfA} });
+        b.send(MAGIC_DM_REQUEST_ACCEPT, { {"toUserId", idOfA}, {"toDeviceId", a.deviceId} });
         Frame accept;
         return a.await(MAGIC_DM_REQUEST_ACCEPT, &accept);
     }

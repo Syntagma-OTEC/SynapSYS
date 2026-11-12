@@ -759,6 +759,16 @@ private:
     void paintMessage(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const;
 
     /**
+     * @brief Paints a contact's device line: the device glyph, then who, when, and for an added one that
+     *        the safety words stay.
+     * @param painter The painter.
+     * @param option Style options, with the row's rectangle.
+     * @param index The line.
+     * @param removed true for a device removed, false for one added.
+     */
+    void paintDeviceLine(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index, bool removed) const;
+
+    /**
      * @brief The size a message needs without its day separator.
      * @param option Style options for the row.
      * @param index The message.

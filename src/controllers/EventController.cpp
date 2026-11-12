@@ -249,11 +249,18 @@ void EventController::onRegisterSuccessful(
 }
 
 void EventController::onBackupCodesRegenerated(const QStringList& backupCodes) {
-    uiController->showRecoveryDetails(new RecoveryDetailsPage(
-        RecoveryDetailsPage::Occasion::NewBackupCodes, QString(), backupCodes, QStringList()));
+    auto* page = new RecoveryDetailsPage(RecoveryDetailsPage::Occasion::NewBackupCodes, QString(), backupCodes, QStringList());
+
+    // Made anew for a device's removal: the removed device knew the old codes' key.
+    if (const QString device = removingDevice_ ? removingDevice_() : QString(); !device.isEmpty())
+        page->setLeadLine(QCoreApplication::translate("EventController", "label.codesAfterDeviceRemoved").arg(device));
+    uiController->showRecoveryDetails(page);
 }
 
 void EventController::onBackupCodeRegenerationFailed(const QString& error) {
+    // A removal's own pop-up says it, next to the password it was about.
+    if (removingDevice_ && !removingDevice_().isEmpty()) return;
+
     prompts_->warn(
         QCoreApplication::translate("EventController", "messageBox.backupCodeRegenFailed.title"),
         error
@@ -662,7 +669,9 @@ void EventController::onForcedDisconnectReceived(const QString& reasonCode) {
                           || reasonCode == "BANNED_BY_ADMIN"
                           || reasonCode == "ACCOUNT_DELETED"
                           || reasonCode == "PASSWORD_CHANGED"
-                          || reasonCode == "SESSION_REVOKED";
+                          || reasonCode == "SESSION_REVOKED"
+                          || reasonCode == "DEVICE_ELSEWHERE"
+                          || reasonCode == "DEVICE_REMOVED";
 
     // Refusals of the session's state, not of anything the user did: the
     // background requests a login sends while it is ending or not yet whole.
@@ -690,6 +699,10 @@ void EventController::onForcedDisconnectReceived(const QString& reasonCode) {
         text = QCoreApplication::translate("EventController", "messageBox.passwordChanged.text");
     else if (reasonCode == "SESSION_REVOKED")
         text = QCoreApplication::translate("EventController", "messageBox.sessionRevoked.text");
+    else if (reasonCode == "DEVICE_ELSEWHERE")
+        text = QCoreApplication::translate("EventController", "messageBox.deviceElsewhere.text");
+    else if (reasonCode == "DEVICE_REMOVED")
+        text = QCoreApplication::translate("EventController", "messageBox.deviceRemoved.text");
     else
         text = QCoreApplication::translate("EventController", "messageBox.accountDisabled.text");
 

@@ -735,7 +735,7 @@ QString AuditLogSection::summary(const QJsonObject& entry) {
 
     static const QStringList known = {
         "member.register", "member.kick", "member.ban", "member.unban", "member.delete", "member.self_delete",
-        "member.recover",
+        "member.recover", "device.list", "device.reset", "device.removed",
         "member.owner", "member.force_password", "member.timeout", "member.timeout_end",
         "member.call_mute", "member.call_unmute", "member.call_deafen", "member.call_undeafen", "member.call_disconnect",
         "member.call_stop_stream",

@@ -23,6 +23,8 @@
 #include "src/controllers/dm/DmSessionController.h"
 #include "src/controllers/dm/DmMessageController.h"
 #include "src/controllers/dm/DmConversationController.h"
+#include "src/controllers/DevicesController.h"
+#include "src/controllers/LinkController.h"
 #include "src/controllers/AuthController.h"
 #include "src/controllers/AppLockController.h"
 #include "src/controllers/ServerListController.h"
@@ -108,6 +110,18 @@ public:
 
     /** @brief Wires every cross-controller connection. Call once. */
     void connectSignals();
+
+    /** @return The account's devices, for the Devices card (linked devices, 17d). */
+    synapsys::controller::DevicesController* devicesController() const { return devicesController_; }
+
+    /** @return Linking a device, for the LinkNewDevice page and the LinkTypeWords pop-up (17d). */
+    synapsys::controller::LinkController* linkController() const { return linkController_; }
+
+    /** @return The name of the device a removal under way is taking off the account; empty while none is (17d). */
+    QString removingDeviceName() const;
+
+    /** @return Where this device stands with the server (first, linked, unlinked), and Start over. */
+    DmIdentityController* dmIdentityController() const { return dmIdentityController_; }
 
 public slots:
     /** @brief Tears down the session across every controller and returns to the auth UI. */
@@ -209,6 +223,9 @@ private:
     /** @brief Shows a new server's owner what there is to set up, and the way to each. */
     void showOwnerWelcome();
 
+    /** @brief The page a device new to an account with devices links itself on, with new words (17d). */
+    void showLinkNewDevice();
+
     /**
      * @brief Opens About this server for the chosen one.
      * @param signedIn From the server header: what the session knows. Otherwise from the register screen,
@@ -270,6 +287,12 @@ private:
 
     /** @brief Owns the DM conversation list and view state. */
     DmConversationController* dmConversationController_ = nullptr;
+
+    /** @brief The account's own devices: list, rename, remove. */
+    synapsys::controller::DevicesController* devicesController_ = nullptr;
+
+    /** @brief Linking a device, as the new one or as one already linked. */
+    synapsys::controller::LinkController* linkController_ = nullptr;
 
     /** @brief The notebooks kept on this device: the Personal tab and a notebook in the message list. */
     NotesController* notesController_ = nullptr;

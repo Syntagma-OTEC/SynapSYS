@@ -17,6 +17,7 @@
 #include "src/ui/pages/ChatPage.h"
 #include "src/controllers/UiController.h"
 #include "src/network/DmSessionStore.h"
+#include "src/controllers/dm/DmConversations.h"
 #include "src/network/DmHistoryStore.h"
 #include "src/ui/components/models/UiMessageModel.h"
 #include "src/ui/components/models/UsersTreeModel.h"
@@ -152,14 +153,12 @@ void DmConversationController::syncUnread(const QString& peerUserId) {
 
 bool DmConversationController::ensureRow(const QString& peerUserId) {
     if (model_->hasConversation(peerUserId)) return true;
-    if (!DmSessionStore::exists(session_->dmAccountId(), peerUserId)) return false;
+    const QString own = QString::number(session_->user().userId());
+    if (!dmconv::exists(session_->dmAccountId(), peerUserId, own)) return false;
 
-    bool ephemeral = false;
-    try {
-        ephemeral = DmSessionStore::load(session_->dmAccountId(), peerUserId, session_->dmMasterKey()).ephemeral();
-    } catch (const std::exception&) {
-        return false;
-    }
+    bool readable = true;
+    const bool ephemeral = dmconv::state(session_->dmAccountId(), peerUserId, session_->dmMasterKey(), &readable).ephemeral();
+    if (!readable) return false;
 
     onConversationUpsertRequested(peerUserId, shownNameForUserId(peerUserId),
                                   DmConversationsModel::SessionState::Active, ephemeral);
@@ -258,6 +257,8 @@ QList<Message> DmConversationController::timelineFor(const QString& peerUserId, 
                 );
                 if (event == Event::Pinned) divider.setKind(QStringLiteral("pin"), m.plaintext);
                 if (event == Event::Call) divider.setKind(QStringLiteral("call"), m.plaintext);
+                if (const QString change = DmMessageController::deviceChangeOf(event); !change.isEmpty())
+                    divider.setKind(QStringLiteral("device"), change);
                 divider.setArrivedAtMs(arrived);
                 timeline.push_back(divider);
                 endsWithHistoryOff = event == Event::HistoryOff;
@@ -289,9 +290,8 @@ QList<Message> DmConversationController::timelineFor(const QString& peerUserId, 
     // A conversation that is ephemeral now says so, unless its history already
     // ends where history was switched off, or this session has said so.
     bool ephemeral = false;
-    if (DmSessionStore::exists(session_->dmAccountId(), peerUserId)) {
-        try { ephemeral = DmSessionStore::load(session_->dmAccountId(), peerUserId, session_->dmMasterKey()).ephemeral(); }
-        catch (const std::exception&) {}
+    if (dmconv::exists(session_->dmAccountId(), peerUserId, ownUserId)) {
+        ephemeral = dmconv::state(session_->dmAccountId(), peerUserId, session_->dmMasterKey()).ephemeral();
     } else if (session_->hasPendingOutgoingDmMode(peerUserId)) {
         ephemeral = session_->pendingOutgoingDmMode(peerUserId);
     }
@@ -396,7 +396,8 @@ void DmConversationController::refreshDmComposerState() {
     }
     page->clearComposerNotice();
 
-    bool sessionExists = DmSessionStore::exists(session_->dmAccountId(), session_->currentDmPeerId());
+    bool sessionExists = dmconv::exists(session_->dmAccountId(), session_->currentDmPeerId(),
+                                        QString::number(session_->user().userId()));
     if (!sessionExists) {
         ui_->inputMessage->setEnabled(false);
         ui_->inputMessage->setPlaceholderText(
@@ -546,9 +547,9 @@ void DmConversationController::onExportRequested(const QString& peerUserId) {
 
     // What is not saved is not exported either: an ephemeral conversation
     // was agreed to leave no copy.
-    bool ephemeral = true;
-    try { ephemeral = DmSessionStore::load(session_->dmAccountId(), peerUserId, session_->dmMasterKey()).ephemeral(); }
-    catch (const std::exception&) {}
+    bool readable = true;
+    bool ephemeral = dmconv::state(session_->dmAccountId(), peerUserId, session_->dmMasterKey(), &readable).ephemeral();
+    if (!readable) ephemeral = true;
 
     if (ephemeral) {
         synapsys::ui::showNotice(ui_->dmConversationsView, QMessageBox::Information, tr("messageBox.exportEphemeral.title"),
@@ -558,7 +559,7 @@ void DmConversationController::onExportRequested(const QString& peerUserId) {
 
     // The other person is told, so they have to be reachable.
     const PeerPresence presence = presenceForUserId(peerUserId);
-    const bool reachable = DmSessionStore::exists(session_->dmAccountId(), peerUserId)
+    const bool reachable = dmconv::exists(session_->dmAccountId(), peerUserId, QString::number(session_->user().userId()))
                            && (!presence.found || presence.online || presence.mailboxEnabled);
     if (!reachable) {
         synapsys::ui::showNotice(ui_->dmConversationsView, QMessageBox::Warning, tr("messageBox.exportUnavailable.title"),

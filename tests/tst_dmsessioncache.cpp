@@ -17,6 +17,7 @@ using synapsys::network::LocalVault;
 namespace {
     const QString kAccount = QStringLiteral("00112233445566778899AABBCCDDEE01");
     const QString kPeer = QStringLiteral("8301");
+    const QString kDev = QString(32, QLatin1Char('a'));
 
     QByteArray randomKey() {
         QByteArray k(32, '\0');
@@ -67,82 +68,82 @@ private slots:
 
     void aLaterWriteIsSeenAtOnceAndReachesTheDisk() {
         const QByteArray key = randomKey();
-        DmSessionStore::store(kAccount, kPeer, key, freshRatchetState(), false);
+        DmSessionStore::store(kAccount, kPeer, kDev, key, freshRatchetState());
 
-        DmSessionStore::Session s = DmSessionStore::load(kAccount, kPeer, key);
-        s.agreedMode = QStringLiteral("off");
-        DmSessionStore::storeLater(kAccount, kPeer, key, s);
+        DmSessionStore::Session s = DmSessionStore::load(kAccount, kPeer, kDev, key);
+        s.ratchet.sendCount = 41;
+        DmSessionStore::storeLater(kAccount, kPeer, kDev, key, s);
 
         // In memory straight away; the file may still be the old one.
-        QCOMPARE(DmSessionStore::load(kAccount, kPeer, key).agreedMode, QStringLiteral("off"));
+        QCOMPARE(DmSessionStore::load(kAccount, kPeer, kDev, key).ratchet.sendCount, 41u);
 
         QVERIFY(waitDurable(this));
         DmSessionStore::closeAll();
-        QCOMPARE(DmSessionStore::load(kAccount, kPeer, key).agreedMode, QStringLiteral("off"));
+        QCOMPARE(DmSessionStore::load(kAccount, kPeer, kDev, key).ratchet.sendCount, 41u);
     }
 
     void aBurstIsWrittenOutBeforeTheLoginEnds() {
         const QByteArray key = randomKey();
-        DmSessionStore::store(kAccount, kPeer, key, freshRatchetState(), false);
+        DmSessionStore::store(kAccount, kPeer, kDev, key, freshRatchetState());
 
-        DmSessionStore::Session s = DmSessionStore::load(kAccount, kPeer, key);
+        DmSessionStore::Session s = DmSessionStore::load(kAccount, kPeer, kDev, key);
         for (int i = 0; i < 50; ++i) {
-            s.agreedMode = QString::number(i);
-            DmSessionStore::storeLater(kAccount, kPeer, key, s);
+            s.ratchet.sendCount = static_cast<quint32>(i);
+            DmSessionStore::storeLater(kAccount, kPeer, kDev, key, s);
         }
 
         // As at a logout: written, then dropped, and read back as the last one left it.
         DmSessionStore::closeAll();
-        QCOMPARE(DmSessionStore::load(kAccount, kPeer, key).agreedMode, QStringLiteral("49"));
+        QCOMPARE(DmSessionStore::load(kAccount, kPeer, kDev, key).ratchet.sendCount, 49u);
     }
 
     void aWriteStillWaitingNeverBringsBackAConversationThatEnded() {
         const QByteArray key = randomKey();
-        DmSessionStore::store(kAccount, kPeer, key, freshRatchetState(), false);
+        DmSessionStore::store(kAccount, kPeer, kDev, key, freshRatchetState());
 
-        DmSessionStore::Session s = DmSessionStore::load(kAccount, kPeer, key);
-        s.agreedMode = QStringLiteral("on");
-        DmSessionStore::storeLater(kAccount, kPeer, key, s);
-        DmSessionStore::remove(kAccount, kPeer);
+        DmSessionStore::Session s = DmSessionStore::load(kAccount, kPeer, kDev, key);
+        s.ratchet.sendCount = 7;
+        DmSessionStore::storeLater(kAccount, kPeer, kDev, key, s);
+        DmSessionStore::remove(kAccount, kPeer, kDev);
 
         QVERIFY(waitDurable(this));
         QTest::qWait(700);
-        QVERIFY(!DmSessionStore::exists(kAccount, kPeer));
-        QVERIFY_THROWS_EXCEPTION(std::exception, DmSessionStore::load(kAccount, kPeer, key));
+        QVERIFY(!DmSessionStore::exists(kAccount, kPeer, kDev));
+        QVERIFY_THROWS_EXCEPTION(std::exception, DmSessionStore::load(kAccount, kPeer, kDev, key));
     }
 
     void aSentStepIsOnDiskWhenStoreReturns() {
         const QByteArray key = randomKey();
-        DmSessionStore::store(kAccount, kPeer, key, freshRatchetState(), false);
+        DmSessionStore::store(kAccount, kPeer, kDev, key, freshRatchetState());
 
-        DmSessionStore::Session s = DmSessionStore::load(kAccount, kPeer, key);
-        s.agreedMode = QStringLiteral("later");
-        DmSessionStore::storeLater(kAccount, kPeer, key, s);
+        DmSessionStore::Session s = DmSessionStore::load(kAccount, kPeer, kDev, key);
+        s.ratchet.sendCount = 1;
+        DmSessionStore::storeLater(kAccount, kPeer, kDev, key, s);
 
         // The newer, written at once, is not undone by the older still waiting.
-        s.agreedMode = QStringLiteral("now");
-        DmSessionStore::store(kAccount, kPeer, key, s);
+        s.ratchet.sendCount = 2;
+        DmSessionStore::store(kAccount, kPeer, kDev, key, s);
         QTest::qWait(700);
         DmSessionStore::closeAll();
-        QCOMPARE(DmSessionStore::load(kAccount, kPeer, key).agreedMode, QStringLiteral("now"));
+        QCOMPARE(DmSessionStore::load(kAccount, kPeer, kDev, key).ratchet.sendCount, 2u);
     }
 
     void aSessionOpenWithOneKeyIsNotHandedToAnother() {
         const QByteArray key = randomKey();
-        DmSessionStore::store(kAccount, kPeer, key, freshRatchetState(), false);
-        QCOMPARE(DmSessionStore::load(kAccount, kPeer, key).keepIncoming, true);
-        QVERIFY_THROWS_EXCEPTION(std::exception, DmSessionStore::load(kAccount, kPeer, randomKey()));
+        DmSessionStore::store(kAccount, kPeer, kDev, key, freshRatchetState());
+        QVERIFY(DmSessionStore::load(kAccount, kPeer, kDev, key).ratchet.isValid());
+        QVERIFY_THROWS_EXCEPTION(std::exception, DmSessionStore::load(kAccount, kPeer, kDev, randomKey()));
     }
 
     void aFileGoneFromDiskIsGoneFromMemoryToo() {
         const QByteArray key = randomKey();
-        DmSessionStore::store(kAccount, kPeer, key, freshRatchetState(), false);
-        QVERIFY(DmSessionStore::load(kAccount, kPeer, key).ratchet.isValid());
+        DmSessionStore::store(kAccount, kPeer, kDev, key, freshRatchetState());
+        QVERIFY(DmSessionStore::load(kAccount, kPeer, kDev, key).ratchet.isValid());
 
         // Erased behind its back, as an account erase does.
         LocalVault::purge(kAccount);
-        QVERIFY_THROWS_EXCEPTION(std::exception, DmSessionStore::load(kAccount, kPeer, key));
-        QVERIFY(!DmSessionStore::exists(kAccount, kPeer));
+        QVERIFY_THROWS_EXCEPTION(std::exception, DmSessionStore::load(kAccount, kPeer, kDev, key));
+        QVERIFY(!DmSessionStore::exists(kAccount, kPeer, kDev));
     }
 };
 

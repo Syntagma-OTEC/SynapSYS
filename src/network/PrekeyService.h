@@ -78,28 +78,34 @@ namespace synapsys::network {
         static constexpr qint64 kSpkGraceMs    = 7LL * 24 * 60 * 60 * 1000;
 
         /**
-         * @brief Generates a new signed prekey.
+         * @brief Generates a new signed prekey for this device.
          * @param identitySignPrivateKey The account's Ed25519 private key, which signs it.
          * @param serverIdentityKey The pinned identity key of the server it is published on.
          * @param userId The account, as its decimal id.
+         * @param deviceId This device (DeviceIdentity), 32 lower-case hex digits.
          * @return The prekey, both halves and its signature.
+         * @throws std::runtime_error when a key, the id or the device id is malformed.
          */
         static SignedPrekey generateSignedPrekey(const QByteArray& identitySignPrivateKey,
-                                                 const QByteArray& serverIdentityKey, const QByteArray& userId);
+                                                 const QByteArray& serverIdentityKey, const QByteArray& userId,
+                                                 const QByteArray& deviceId);
 
         /**
-         * @brief Whether @p spk carries a valid signature for this server and account.
+         * @brief Whether @p spk carries a valid signature for this server, account and device.
          *
-         * False for one signed before the signature was bound to them, or for
-         * another server: such a prekey is replaced rather than published.
+         * False for one signed before the signature was bound to them (a
+         * prekey from before protocol 54 among them), or for another server
+         * or device: such a prekey is replaced rather than published.
          *
          * @param spk The stored prekey.
          * @param identitySignPublicKey The account's Ed25519 public key.
          * @param serverIdentityKey The pinned identity key of the server.
          * @param userId The account, as its decimal id.
+         * @param deviceId This device.
          */
         static bool signatureMatches(const SignedPrekey& spk, const QByteArray& identitySignPublicKey,
-                                     const QByteArray& serverIdentityKey, const QByteArray& userId);
+                                     const QByteArray& serverIdentityKey, const QByteArray& userId,
+                                     const QByteArray& deviceId);
 
         /**
          * @brief Generates one-time prekeys with strictly increasing key ids.

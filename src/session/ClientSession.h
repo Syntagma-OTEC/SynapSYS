@@ -245,6 +245,26 @@ public:
      */
     void replaceDmMasterKey(const QByteArray& masterKey);
 
+    /**
+     * @brief This device's id for the account (DeviceIdentity), 32 lower-case hex digits.
+     * @return It, empty before the vault is open.
+     */
+    const QString& dmDeviceId() const { return dmDeviceId_; }
+
+    /** @brief Sets this device's id; see dmDeviceId(). */
+    void setDmDeviceId(const QString& deviceId) { dmDeviceId_ = deviceId; }
+
+    /**
+     * @brief Whether the server took this connection as one of the account's listed devices.
+     *
+     * Only then are DM frames allowed on it (DEVICE_HELLO "linked", or a first
+     * device once it published its list).
+     */
+    bool isDmDeviceLinked() const { return dmDeviceLinked_; }
+
+    /** @brief Sets whether this device is linked on this connection; see isDmDeviceLinked(). */
+    void setDmDeviceLinked(bool linked) { dmDeviceLinked_ = linked; }
+
     // --- Roles and permissions --------------------------------------------------
 
     /** @return Every role on the server, highest first, as last pushed. */
@@ -660,6 +680,12 @@ private:
 
     /** @brief The unsealed DM identity keys. */
     DmIdentity dmIdentity_;
+
+    /** @brief See dmDeviceId(). */
+    QString dmDeviceId_;
+
+    /** @brief See isDmDeviceLinked(). */
+    bool dmDeviceLinked_ = false;
 
     /** @brief Most messages kept per ephemeral conversation; the oldest go first. */
     static constexpr qsizetype kMaxEphemeralMessages = 5000;

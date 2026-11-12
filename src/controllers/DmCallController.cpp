@@ -104,6 +104,7 @@ void DmCallController::connectSignals() {
     connect(card_, &IncomingCallCard::declined, this, &DmCallController::decline);
 
     connect(messages_, &DmMessageController::callSignalReceived, this, &DmCallController::onSignal);
+    connect(messages_, &DmMessageController::ownCallSignalReceived, this, &DmCallController::onOwnSignal);
 
     // The lock covers the window: no card and no ring over it, and a ring still live shows again once it opens.
     connect(&AppLockGate::instance(), &AppLockGate::locked, this, &DmCallController::presentOffer);
@@ -389,6 +390,23 @@ void DmCallController::onSignal(const QString& from, const QJsonObject& signal, 
         line(peer, QStringLiteral("missed"), false);
         dismissOffer();
     }
+}
+
+void DmCallController::onOwnSignal(const QString& peer, const QJsonObject& signal) {
+    const quint64 to = peer.toULongLong();
+    const QString type = signal["t"].toString();
+    const QString id = signal["id"].toString();
+    if (to == 0 || !validId(id)) return;
+
+    // Answered, or refused, on another device of this account: this one stops ringing.
+    if ((type == QLatin1String("accept") || type == QLatin1String("decline")) && offer_.peer == to && offer_.id == id) {
+        dismissOffer();
+        refresh();
+        return;
+    }
+
+    // What another device of one's own starts or ends is that device's call: nothing here rings.
+    remember(id);
 }
 
 void DmCallController::onRing(quint64 from, const QString& id, const QByteArray& key, bool video, qint64 atMs) {

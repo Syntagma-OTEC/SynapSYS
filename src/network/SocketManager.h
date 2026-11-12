@@ -12,6 +12,7 @@
 
 #include <functional>
 #include <optional>
+#include <set>
 
 #include <QTcpSocket>
 #include <QObject>
@@ -496,10 +497,77 @@ namespace synapsys::network {
 
         /**
          * @brief Uploads both halves of this account's DM identity.
+         *
+         * Taken only from the account's first device (no device list yet);
+         * with @p reset it is Start over: the server drops the list, every
+         * device's prekeys and mailboxes, ends the account's other
+         * connections, and answers MAGIC_DEVICE_HELLO_RESPONSE {state: first}.
+         *
          * @param dhPublicKeyHex The X25519 public key, hex encoded.
          * @param signPublicKey The Ed25519 public key.
+         * @param reset Start over (protocol 54).
          */
-        void uploadDmIdentityKeys(const QString& dhPublicKeyHex, const QByteArray& signPublicKey);
+        void uploadDmIdentityKeys(const QString& dhPublicKeyHex, const QByteArray& signPublicKey, bool reset = false);
+
+        // --- Linked devices (protocol 54) -------------------------------------------
+
+        /**
+         * @brief Names this connection's device (MAGIC_DEVICE_HELLO); answered with its state.
+         *
+         * {deviceId, devicePub, signature}: the device signs the connection's
+         * nonce (deviceHelloMessage()) with its own key, and the nonce is
+         * spent. The login or resume answer hands out the first; every HELLO
+         * answer, a refusal too, the next. One HELLO at a time: the nonce is
+         * kept until the answer comes.
+         *
+         * @param deviceId This device's id (DeviceIdentity), the hash of @p devicePublicKey.
+         * @param devicePublicKey The device's Ed25519 public key.
+         * @param signature The device's signature over deviceHelloMessage() with deviceNonce().
+         * @return false when nothing went: not logged in, no nonce to sign, or a HELLO still unanswered.
+         */
+        bool sendDeviceHello(const QString& deviceId, const QByteArray& devicePublicKey, const QByteArray& signature);
+
+        /** @return The nonce this connection's next DEVICE_HELLO signs (32 bytes), or empty when none is held. */
+        QByteArray deviceNonce() const { return deviceNonce_; }
+
+        /** @return The account this connection logged in to, as its decimal id; empty before a login. */
+        QString loggedInUserId() const { return loggedInUserId_; }
+
+        /**
+         * @brief Publishes the account's signed device list.
+         * @param list {version, devices, signature}, as DeviceList::toJson() makes it.
+         * @param removed The devices it drops, as the server requires them named.
+         */
+        void sendDeviceListPublish(const QJsonObject& list, const QStringList& removed = {});
+
+        /**
+         * @brief Asks for a user's device list (one's own included).
+         * @param userId Whose.
+         */
+        void requestDeviceList(const QString& userId);
+
+        /**
+         * @brief Opens a link as the device being linked: the account's one pending link.
+         * @param sid The link's session id (32 lower-case hex digits).
+         * @param platform This device's platform ("linux", "windows", "macos", "other").
+         */
+        void sendLinkWait(const QString& sid, const QString& platform);
+
+        /** @brief Joins the account's pending link as a device already linked. */
+        void sendLinkJoin();
+
+        /**
+         * @brief One payload over the paired link, an acknowledgement, or both.
+         * @param payload The bytes (empty for none); at most 192 KiB.
+         * @param ack How many payloads from the peer were received since the last acknowledgement (0 for none).
+         */
+        void sendLinkMessage(const QByteArray& payload, int ack = 0);
+
+        /**
+         * @brief Ends the link from this side.
+         * @param reason A short word in capitals, or empty.
+         */
+        void sendLinkEnd(const QString& reason = QString());
 
         /**
          * @brief Publishes this account's prekeys.
@@ -541,15 +609,13 @@ namespace synapsys::network {
         bool loggedIn_ = false;
 
         /**
-         * @brief Sends one sealed direct message.
-         * @param toUserId The recipient.
-         * @param ciphertext The sealed text.
-         * @param nonce The nonce it was sealed with.
-         * @param timestampMs The send time, bound into the seal.
-         * @param header The ratchet header for this message.
+         * @brief Sends one sealed direct message, or an edit, in the protocol-54 shape.
+         * @param envelope As dmwire::envelope() builds it: toUserId, timestamp, body, keys,
+         *        listVersion, ownListVersion, and messageId for an edit.
+         * @param edit Whether it is an edit (MAGIC_DM_MESSAGE_EDIT).
+         * @return false when nothing went (no connection), so no answer will come.
          */
-        void sendDmMessage(const QString& toUserId, const QByteArray& ciphertext, const QByteArray& nonce,
-            qint64 timestampMs, const crypto::DmRatchet::Header& header);
+        bool sendDmEnvelope(const QJsonObject& envelope, bool edit = false);
 
         /**
          * @brief Sets whether the server holds direct messages while offline.
@@ -564,29 +630,38 @@ namespace synapsys::network {
         void sendPresence(const QJsonObject& fields);
 
         /**
-         * @brief Asks another user to open a DM session.
-         * @param toUserId The user to ask.
+         * @brief Asks one device of a user to open a DM session.
+         * @param toUserId The user to ask (oneself for one's own devices).
+         * @param toDeviceId The device whose bundle part was used.
+         * @param device true for a silent device session (an accepted conversation, or one's own
+         *        devices); false for a person's request, which asks them.
          * @param ephemeralPublicKey Our X3DH ephemeral key.
          * @param spkKeyId The signed prekey of theirs we used.
          * @param hasOpk Whether a one-time prekey was used.
          * @param opkKeyId The one-time prekey used, if any.
          * @param ephemeral true if the conversation should keep no history.
+         * @param replaces For a device session: this device held a session with that device when
+         *        it built this one (it dropped a broken one), so the other side takes it over
+         *        whatever it holds, rather than keeping both as when two setups cross.
          */
-        void sendDmRequest(const QString& toUserId, const QByteArray& ephemeralPublicKey,
-                    qint64 spkKeyId, bool hasOpk, qint64 opkKeyId, bool ephemeral);
+        void sendDmRequest(const QString& toUserId, const QString& toDeviceId, bool device,
+                           const QByteArray& ephemeralPublicKey, qint64 spkKeyId, bool hasOpk, qint64 opkKeyId,
+                           bool ephemeral, bool replaces = false);
 
         /**
          * @brief Accepts an incoming DM request.
          * @param toUserId The user who asked.
+         * @param toDeviceId The device that asked.
          */
-        void sendDmRequestAccept(const QString& toUserId);
+        void sendDmRequestAccept(const QString& toUserId, const QString& toDeviceId);
 
         /**
          * @brief Rejects an incoming DM request.
          * @param toUserId The user who asked.
+         * @param toDeviceId The device that asked.
          * @param reason "KEYS" when it could not be answered rather than was declined; empty otherwise.
          */
-        void sendDmRequestReject(const QString& toUserId, const QString& reason = QString());
+        void sendDmRequestReject(const QString& toUserId, const QString& toDeviceId, const QString& reason = QString());
 
         /**
          * @brief Closes a DM session.
@@ -603,19 +678,6 @@ namespace synapsys::network {
          * @param blocked Whether to block them.
          */
         void sendBlockSet(const QString& userId, bool blocked);
-
-        /**
-         * @brief Sends the new text of an edited direct message.
-         * @param toUserId The recipient.
-         * @param messageId The message being edited.
-         * @param ciphertext The newly sealed text.
-         * @param nonce The nonce it was sealed with.
-         * @param timestampMs The edit time, bound into the seal.
-         * @param header The ratchet header for this message.
-         */
-        void sendDmMessageEdit(const QString& toUserId, const QString& messageId,
-                const QByteArray& ciphertext, const QByteArray& nonce, qint64 timestampMs,
-                const crypto::DmRatchet::Header& header);
 
         /**
          * @brief Replaces the account's backup codes with a fresh set made here.
@@ -707,6 +769,15 @@ namespace synapsys::network {
 
         /** @brief The connection is gone, closed by either side, whatever it was doing. */
         void connectionEnded();
+
+        /**
+         * @brief Every frame the ended connection delivered is handled, or dropped.
+         *
+         * After connectionEnded(): what the server answered on that connection
+         * before it dropped is handled in between. Nothing more comes for what
+         * was sent on it.
+         */
+        void connectionFramesHandled();
 
         /**
          * @brief A connection reached a server, before its handshake.
@@ -1068,6 +1139,18 @@ namespace synapsys::network {
         /** @brief The resume token the answer to the login in flight handed out. */
         QString issuedResumeToken_;
 
+        /** @brief The nonce the next DEVICE_HELLO signs: from the login or resume answer, or the last HELLO answer. */
+        QByteArray deviceNonce_;
+
+        /** @brief A DEVICE_HELLO went and its answer has not come: no second one signs the same nonce. */
+        bool helloInFlight_ = false;
+
+        /** @brief The account the login answer named, as its decimal id. */
+        QString loggedInUserId_;
+
+        /** @brief Keeps a device nonce from a login or HELLO answer; anything not 32 bytes is no nonce. */
+        void takeDeviceNonce(const QJsonObject& answer);
+
         /** @brief Whether the login in flight was made with the password, not a token or a kept credential. */
         bool pendingByPassword_ = false;
 
@@ -1253,6 +1336,9 @@ namespace synapsys::network {
         /** @brief A drain is running; see drainPendingFrames(). */
         bool draining_ = false;
 
+        /** @brief The connection ended while a drain waited on the user, or frames were held: connectionFramesHandled() comes after them. */
+        bool endedWhileDraining_ = false;
+
         /** @brief Frames wait in the queue, undrained; see holdFrames(). */
         bool framesHeld_ = false;
 
@@ -1270,6 +1356,7 @@ namespace synapsys::network {
             quint64 handled = 0;      ///< The highest id handled.
             quint64 acked = 0;        ///< The highest id the server was told of.
             QSet<quint64> held;       ///< Ids not yet handled for good; see holdMailboxFrame().
+            std::set<quint64> seen;   ///< Ids handled on this connection, the newest kMailboxSeenIds.
         };
 
         /** @return The row a frame came from, read from its body; id 0 if it came from none or says so wrongly. */

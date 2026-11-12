@@ -170,6 +170,19 @@ namespace synapsys::test {
          */
         void setMailboxAcks(bool on) { mailboxAcks_ = on; }
 
+        /** @brief The device this connection named (DEVICE_HELLO, linked), empty before; see ProtocolCase::bindDevice(). */
+        QString deviceId;
+
+        /**
+         * @brief The nonce the next DEVICE_HELLO signs, as the last login, resume or HELLO answer handed it out.
+         *
+         * Kept as the app keeps it; a test that replays one sets it back itself.
+         */
+        QByteArray deviceNonce;
+
+        /** @brief The account the last successful login answer named, decimal; what a HELLO signs for. */
+        QString loggedInUserId;
+
         /** @brief Encrypts and sends one request. */
         void send(quint32 magic, const QJsonObject& payload) {
             const QByteArray plain = QJsonDocument(payload).toJson(QJsonDocument::Compact);
@@ -410,6 +423,11 @@ namespace synapsys::test {
                     // that will not decrypt is itself worth failing a test on.
                 }
                 foldRoster(frame);
+                if ((frame.magic == MAGIC_LOGIN_RESPONSE || frame.magic == MAGIC_DEVICE_HELLO_RESPONSE)
+                    && frame.payload.contains("deviceNonce"))
+                    deviceNonce = QByteArray::fromBase64(frame.payload.value("deviceNonce").toString().toLatin1());
+                if (frame.magic == MAGIC_LOGIN_RESPONSE && frame.status == 0)
+                    loggedInUserId = frame.payload.value("user").toObject().value("userId").toString();
                 if (const quint64 row = frame.payload.value("mailboxId").toString().toULongLong(); row != 0) {
                     quint64& highest = frame.payload.value("mailbox").toString() == QLatin1String("controls") ? controlsRow : messagesRow;
                     highest = qMax(highest, row);

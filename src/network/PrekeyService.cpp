@@ -14,12 +14,13 @@
 namespace synapsys::network {
 
 PrekeyService::SignedPrekey PrekeyService::generateSignedPrekey(const QByteArray& identitySignPrivateKey,
-                                                                const QByteArray& serverIdentityKey, const QByteArray& userId) {
+                                                                const QByteArray& serverIdentityKey, const QByteArray& userId,
+                                                                const QByteArray& deviceId) {
     bool idOk = false;
     const qulonglong id = userId.toULongLong(&idOk);
     if (identitySignPrivateKey.size() != crypto_sign_SECRETKEYBYTES || serverIdentityKey.size() != crypto_sign_PUBLICKEYBYTES
-        || !idOk || id == 0)
-        throw std::runtime_error("Cannot sign a prekey without the identity, the server's key and the account");
+        || !idOk || id == 0 || !LocalVault::isDeviceId(QString::fromLatin1(deviceId)))
+        throw std::runtime_error("Cannot sign a prekey without the identity, the server's key, the account and the device");
 
     SignedPrekey spk;
     spk.keyId = QDateTime::currentMSecsSinceEpoch();
@@ -34,7 +35,7 @@ PrekeyService::SignedPrekey PrekeyService::generateSignedPrekey(const QByteArray
     spk.publicKey = pub;
     spk.privateKey = priv;
 
-    const QByteArray message = signedPrekeyMessage(serverIdentityKey, userId, spk.keyId, pub);
+    const QByteArray message = signedPrekeyMessage(serverIdentityKey, userId, deviceId, spk.keyId, pub);
     QByteArray sig(crypto_sign_BYTES, 0);
     crypto_sign_detached(
         reinterpret_cast<unsigned char *>(sig.data()), nullptr,
@@ -47,11 +48,13 @@ PrekeyService::SignedPrekey PrekeyService::generateSignedPrekey(const QByteArray
 }
 
 bool PrekeyService::signatureMatches(const SignedPrekey& spk, const QByteArray& identitySignPublicKey,
-                                     const QByteArray& serverIdentityKey, const QByteArray& userId) {
-    if (spk.signature.size() != crypto_sign_BYTES || identitySignPublicKey.size() != crypto_sign_PUBLICKEYBYTES)
+                                     const QByteArray& serverIdentityKey, const QByteArray& userId,
+                                     const QByteArray& deviceId) {
+    if (spk.signature.size() != crypto_sign_BYTES || identitySignPublicKey.size() != crypto_sign_PUBLICKEYBYTES
+        || !LocalVault::isDeviceId(QString::fromLatin1(deviceId)))
         return false;
 
-    const QByteArray message = signedPrekeyMessage(serverIdentityKey, userId, spk.keyId, spk.publicKey);
+    const QByteArray message = signedPrekeyMessage(serverIdentityKey, userId, deviceId, spk.keyId, spk.publicKey);
     return crypto_sign_verify_detached(
         reinterpret_cast<const unsigned char *>(spk.signature.constData()),
         reinterpret_cast<const unsigned char *>(message.constData()), message.size(),

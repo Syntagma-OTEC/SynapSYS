@@ -16,6 +16,7 @@
 #include <QTcpServer>
 
 #include "src/controllers/MessageController.h"
+#include "src/controllers/dm/DmMessageController.h"
 #include "src/network/KnownAccounts.h"
 #include "src/network/LocalVault.h"
 #include "src/network/EndpointResolver.h"
@@ -115,6 +116,27 @@ private:
     }
 
 private slots:
+    // Linked devices (17d): the conversation lines for a contact's devices are persisted by name, and
+    // a name this build does not know (a newer one, or a damaged record) falls back safely.
+    void deviceEventsArePersistedByNameAndUnknownNamesFallBack() {
+        using synapsys::controller::DmMessageController;
+        using Event = DmMessageController::Event;
+        for (const Event e : { Event::DeviceAdded, Event::DeviceRemoved, Event::HistoryOn, Event::HistoryOff,
+                               Event::Exported, Event::Pinned, Event::Call }) {
+            const QString name = DmMessageController::eventName(e);
+            QVERIFY(!name.isEmpty());
+            QCOMPARE(DmMessageController::eventFromName(name), e);
+        }
+        QCOMPARE(DmMessageController::eventName(Event::DeviceAdded), QStringLiteral("deviceAdded"));
+        QCOMPARE(DmMessageController::eventName(Event::DeviceRemoved), QStringLiteral("deviceRemoved"));
+        QCOMPARE(DmMessageController::eventFromName(QStringLiteral("deviceRenamed")), Event::SessionEphemeral);
+        QCOMPARE(DmMessageController::eventFromName(QString()), Event::SessionEphemeral);
+
+        // Never shown empty, and never naming the device.
+        QVERIFY(!DmMessageController::eventText(Event::DeviceAdded, false, QStringLiteral("someone")).isEmpty());
+        QVERIFY(!DmMessageController::eventText(Event::DeviceRemoved, false, QStringLiteral("someone")).isEmpty());
+    }
+
     void initTestCase() {
         QStandardPaths::setTestModeEnabled(true);
         QCoreApplication::setOrganizationName(QStringLiteral("SynapSYS-test"));

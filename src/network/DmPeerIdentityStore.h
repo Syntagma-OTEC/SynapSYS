@@ -25,6 +25,7 @@
 #pragma once
 
 #include <QByteArray>
+#include <QJsonObject>
 #include <QSet>
 #include <QString>
 #include <QtGlobal>
@@ -202,6 +203,31 @@ namespace synapsys::network {
          * @return true once per damaged file found.
          */
         static bool takeDamaged();
+
+        /**
+         * @brief The last verified device list kept for a person, as stored: {version, ids, signature}.
+         *
+         * Raw storage for DeviceList::cached(); read it through that.
+         *
+         * @param ownAccountId The local account.
+         * @param userId A contact, or one's own user id.
+         * @param masterKey The local account's master key.
+         * @return The object, empty when none is kept.
+         */
+        static QJsonObject deviceListEntry(const QString& ownAccountId, const QString& userId,
+                                           const QByteArray& masterKey);
+
+        /**
+         * @brief Replaces the device list kept for a person; an empty object drops it.
+         *
+         * Raw storage for DeviceList::remember(), which applies the version
+         * rules; write it through that. Makes an entry for a person not
+         * pinned (one's own user id), which load() still reports as not pinned.
+         *
+         * @throws std::runtime_error when the file cannot be written.
+         */
+        static void setDeviceListEntry(const QString& ownAccountId, const QString& userId,
+                                       const QByteArray& masterKey, const QJsonObject& devices);
 
     private:
         /**

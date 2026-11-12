@@ -989,6 +989,76 @@ int LocalVault::eraseLocked(const QString& accountId) {
     return removed;
 }
 
+namespace {
+    /** @brief The account's files and folders a removed device gives up: all but the vault and the device file. */
+    QStringList relinkableMaterial(const QString& dataDirPath, const QString& accountId, QStringList* folders) {
+        QDir dir(dataDirPath);
+        QStringList files;
+        if (dir.exists()) {
+            const QStringList patterns = {
+                QStringLiteral("*_%1.json").arg(accountId),
+                QStringLiteral("*_%1.json.*").arg(accountId),
+                QStringLiteral("*_%1_*.json").arg(accountId),
+                QStringLiteral("*_%1_*.json.*").arg(accountId),
+            };
+            const QString vault = QStringLiteral("dm_vault_%1.json").arg(accountId);
+            const QString device = QStringLiteral("dm_device_%1.json").arg(accountId);
+            for (const QString& name : dir.entryList(patterns, QDir::Files))
+                if (name != vault && name != device) files << dir.absoluteFilePath(name);
+        }
+
+        folders->clear();
+        for (const QString& sub : { QStringLiteral("attachments/dm"), QStringLiteral("gifs") }) {
+            const QString folder = dataDirPath + QLatin1Char('/') + sub + QLatin1Char('/') + accountId;
+            if (QDir(folder).exists()) folders->append(folder);
+        }
+        return files;
+    }
+}
+
+int LocalVault::eraseKeepingVault(const QString& accountId) {
+    if (!isAccountId(accountId)) return 0;
+
+    const QMutexLocker locked(&vaultFileLock());
+    QStringList folders;
+    int removed = 0;
+    for (const QString& f : relinkableMaterial(dataDir(), accountId, &folders))
+        if (QFile::remove(f)) ++removed;
+    for (const QString& folder : folders) {
+        QDir d(folder);
+        if (insideDataDir(d) && d.removeRecursively()) ++removed;
+    }
+    return removed;
+}
+
+int LocalVault::quarantine(const QString& accountId) {
+    if (!isAccountId(accountId)) return 0;
+
+    const QMutexLocker locked(&vaultFileLock());
+
+    // One folder per time it happens, next to the vault: nothing written over.
+    const QString stamp = QDateTime::currentDateTimeUtc().toString(QStringLiteral("yyyyMMddhhmmss"));
+    const QString target = dataDir() + QStringLiteral("/quarantine/") + accountId + QLatin1Char('-') + stamp;
+    if (!QDir().mkpath(target)) {
+        qWarning() << "LocalVault: could not make the quarantine folder";
+        return 0;
+    }
+
+    QStringList folders;
+    int moved = 0;
+    for (const QString& f : relinkableMaterial(dataDir(), accountId, &folders)) {
+        if (QFile::rename(f, target + QLatin1Char('/') + QFileInfo(f).fileName())) ++moved;
+        else qWarning() << "LocalVault: could not move into quarantine" << QFileInfo(f).fileName();
+    }
+    for (const QString& folder : folders) {
+        if (!insideDataDir(QDir(folder))) continue;
+        const QString name = QFileInfo(folder).dir().dirName() + QLatin1Char('-') + accountId;
+        if (QDir().rename(folder, target + QLatin1Char('/') + name)) ++moved;
+        else qWarning() << "LocalVault: could not move a folder into quarantine";
+    }
+    return moved;
+}
+
 bool LocalVault::holdsAnythingFor(const QString& accountId) {
     if (!isAccountId(accountId)) return false;
 
@@ -1185,6 +1255,20 @@ bool LocalVault::isPeerId(const QString& userId) {
     return shape.match(userId).hasMatch();
 }
 
+bool LocalVault::isDeviceId(const QString& deviceId) {
+    // Made by a device for itself, and shown to nobody: one form only, so one
+    // device never names two files.
+    static const QRegularExpression shape(QStringLiteral("\\A[0-9a-f]{32}\\z"));
+    return shape.match(deviceId).hasMatch();
+}
+
+QString LocalVault::deviceFile(const QString& prefix, const QString& accountId,
+                               const QString& peerUserId, const QString& deviceId) {
+    if (!isAccountId(accountId) || !isPeerId(peerUserId) || !isDeviceId(deviceId)) return QString();
+    return dataDir() + QLatin1Char('/') + prefix + accountId + QLatin1Char('_') + peerUserId
+         + QLatin1Char('_') + deviceId + QStringLiteral(".json");
+}
+
 QString LocalVault::accountFile(const QString& prefix, const QString& accountId, const QString& peerUserId) {
     if (!isAccountId(accountId)) return QString();
     if (peerUserId.isNull()) return dataDir() + QLatin1Char('/') + prefix + accountId + QStringLiteral(".json");
@@ -1267,6 +1351,118 @@ QStringList LocalVault::sealedFilesFor(const QString& accountId) {
 namespace {
     /** @brief Deepest a sealed file's JSON is walked for envelopes; the stores nest a level or two. */
     constexpr int kMaxResealDepth = 16;
+}
+
+std::optional<QJsonObject> LocalVault::openedCopy(const QString& path, const QByteArray& key) {
+    QJsonObject file;
+    {
+        const QMutexLocker locked(&fileLock(path));
+        QFile f(path);
+        if (!f.exists() || !f.open(QIODevice::ReadOnly)) return std::nullopt;
+        QJsonParseError error{};
+        const QJsonDocument doc = QJsonDocument::fromJson(f.readAll(), &error);
+        if (error.error != QJsonParseError::NoError || !doc.isObject()) return std::nullopt;
+        file = doc.object();
+    }
+
+    // Every envelope opened in place; one that does not open makes the whole
+    // copy useless, so none is made.
+    bool failed = false;
+    std::function<void(QJsonValue&, int)> walk = [&](QJsonValue& value, int depth) {
+        if (failed) return;
+        if (depth > kMaxResealDepth) { failed = true; return; }
+
+        if (value.isObject()) {
+            QJsonObject obj = value.toObject();
+            if (obj.value("nonce").isString() && obj.value("cipher").isString()) {
+                QByteArray plain;
+                try {
+                    plain = open(key, obj);
+                } catch (const std::exception&) {
+                    failed = true;
+                    return;
+                }
+                // What the store keeps beside the seal ("v" and the like) stays.
+                obj.remove(QStringLiteral("nonce"));
+                obj.remove(QStringLiteral("cipher"));
+                obj.remove(QStringLiteral("kid"));
+                obj["$plain"] = toB64(plain);
+                wipe(plain);
+                value = obj;
+                return;
+            }
+
+            for (auto it = obj.begin(); it != obj.end(); ++it) {
+                QJsonValue child = it.value();
+                walk(child, depth + 1);
+                it.value() = child;
+            }
+            value = obj;
+            return;
+        }
+
+        if (value.isArray()) {
+            QJsonArray arr = value.toArray();
+            for (qsizetype i = 0; i < arr.size(); ++i) {
+                QJsonValue child = arr.at(i);
+                walk(child, depth + 1);
+                arr.replace(i, child);
+            }
+            value = arr;
+        }
+    };
+
+    QJsonValue root(file);
+    walk(root, 0);
+    if (failed) return std::nullopt;
+    return root.toObject();
+}
+
+std::optional<QJsonObject> LocalVault::sealedCopy(const QJsonObject& opened, const QByteArray& key) {
+    bool failed = false;
+    std::function<void(QJsonValue&, int)> walk = [&](QJsonValue& value, int depth) {
+        if (failed) return;
+        if (depth > kMaxResealDepth) { failed = true; return; }
+
+        if (value.isObject()) {
+            QJsonObject obj = value.toObject();
+            if (obj.contains("$plain")) {
+                const QJsonValue b64 = obj.take(QStringLiteral("$plain"));
+                if (!b64.isString() || obj.contains("nonce") || obj.contains("cipher")) { failed = true; return; }
+                auto decoded = QByteArray::fromBase64Encoding(b64.toString().toLatin1(),
+                                                              QByteArray::AbortOnBase64DecodingErrors);
+                if (!decoded) { failed = true; return; }
+                const QJsonObject sealed = seal(key, *decoded);
+                wipe(*decoded);
+                for (auto it = sealed.begin(); it != sealed.end(); ++it) obj.insert(it.key(), it.value());
+                value = obj;
+                return;
+            }
+
+            for (auto it = obj.begin(); it != obj.end(); ++it) {
+                QJsonValue child = it.value();
+                walk(child, depth + 1);
+                it.value() = child;
+            }
+            value = obj;
+            return;
+        }
+
+        if (value.isArray()) {
+            QJsonArray arr = value.toArray();
+            for (qsizetype i = 0; i < arr.size(); ++i) {
+                QJsonValue child = arr.at(i);
+                walk(child, depth + 1);
+                arr.replace(i, child);
+            }
+            value = arr;
+        }
+    };
+
+    QJsonValue root(opened);
+    walk(root, 0);
+    if (failed) return std::nullopt;
+    return root.toObject();
 }
 
 LocalVault::Resealed LocalVault::resealFile(const QString& path, const QByteArray& currentKey,
@@ -1385,6 +1581,13 @@ QStringList LocalVault::storeFilesFor(const QString& accountId, bool setAsideCop
         QStringLiteral("dm_unread_%1.json").arg(accountId),
         QStringLiteral("dm_session_%1_*.json").arg(accountId),
         QStringLiteral("dm_history_%1_*.json").arg(accountId),
+
+        // Linked devices (17d): this device's id and name, the account's
+        // sync and code keys, and each conversation's history agreement.
+        QStringLiteral("dm_device_%1.json").arg(accountId),
+        QStringLiteral("dm_device_names_%1.json").arg(accountId),
+        QStringLiteral("dm_account_keys_%1.json").arg(accountId),
+        QStringLiteral("dm_conv_%1_*.json").arg(accountId),
 
         // Sealed under the same master key, so what it no longer opens
         // goes aside with the rest and is not written over by an empty one.

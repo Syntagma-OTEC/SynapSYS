@@ -140,7 +140,18 @@ namespace {
     constexpr int kBitrateChecks = 40;
 
     /** @return The account behind a LiveKit identity, "u" and digits; 0 for anything else. */
-    quint64 userOf(const std::string& identity) {
+    quint64 userOf(const std::string& whole) {
+        // "u<id>", or "u<id>.<device>" in a direct-message call (one identity per device, linked devices).
+        std::string identity = whole;
+        const std::size_t dot = whole.find('.');
+        if (dot != std::string::npos) {
+            const std::string device = whole.substr(dot + 1);
+            if (device.size() != 32) return 0;
+            for (const char c : device)
+                if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) return 0;
+            identity = whole.substr(0, dot);
+        }
+
         if (identity.size() < 2 || identity.size() > 21 || identity[0] != 'u') return 0;
         for (std::size_t i = 1; i < identity.size(); ++i)
             if (identity[i] < '0' || identity[i] > '9') return 0;

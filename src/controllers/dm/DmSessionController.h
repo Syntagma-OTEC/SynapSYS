@@ -6,6 +6,15 @@
  * Runs the X3DH handshake, carries the request, accept, reject and end
  * messages, and owns the on-disk session store. Message content lives in
  * DmMessageController and view state in DmConversationController.
+ *
+ * Since protocol 54 (linked devices) a conversation is a set of device
+ * sessions: one per device of the person, and one per other device of one's
+ * own (for the copies of what one sends). A new conversation asks the
+ * person once per device of theirs (device:false); every session after
+ * that is a silent device session (device:true), set up when a message is
+ * about to go to a device there is none with yet. Which devices there are
+ * comes from the signed device list in each bundle (verifyBundle(), then
+ * DeviceList::remember()); a device dropped from it loses its session.
  */
 
 #pragma once
@@ -21,6 +30,9 @@
 #include "src/ui/prompts/IUserPrompts.h"
 #include "src/ui/components/models/DmConversationsModel.h"
 #include "src/utils/DmMessageCrypto.h"
+#include "src/controllers/dm/DmWire.h"
+#include "src/network/DeviceList.h"
+#include "src/network/DmHandshakeService.h"
 
 namespace synapsys::session { class ClientSession; }
 namespace synapsys::network { class SocketManager; }
@@ -47,14 +59,18 @@ public:
      * @brief A request from a peer, held until the user answers it.
      */
     struct PendingIncomingDmRequest {
+        QString fromDeviceId;          ///< The device that asked.
         QByteArray ephemeralPublicKey; ///< The initiator's X3DH ephemeral key.
         qint64 spkKeyId = 0;           ///< Which of our signed prekeys they used.
         bool hasOpk = false;           ///< Whether they used a one-time prekey.
         qint64 opkKeyId = 0;           ///< Which one-time prekey, if any.
         bool ephemeral = false;        ///< Whether they asked for no history.
+        bool device = false;           ///< A silent device session, not a person's request.
+        bool replaces = false;         ///< A device session built while its sender held one with this device.
         bool waitingForUnlock = false; ///< Not asked yet: the app lock was up when it came.
         quint64 mailboxToken = 0;      ///< Keeps its frame from being acknowledged until it is answered.
         bool accepted = false;         ///< The user said yes, and the sender's identity was asked for.
+        bool silent = false;           ///< Answered on another own device: completed, or dropped, without a word to the sender.
     };
 
     /**
@@ -62,18 +78,22 @@ public:
      * @brief A request we sent, held until the peer accepts it.
      */
     struct PendingOutgoingDmRequest {
-        QByteArray sessionKey; ///< Already computed; held until the accept confirms.
+        /** @brief What one device's request holds until the person accepts. */
+        struct Part {
+            QByteArray sessionKey; ///< Already computed; held until the accept confirms.
 
-        /**
-         * @brief The peer's signed prekey, kept for the ratchet's first step.
-         *
-         * The initiator's first message has to be addressed to a ratchet key of
-         * theirs, and this is the only one it can know before they reply. Held
-         * because the bundle is gone by the time the accept arrives.
-         */
-        QByteArray peerSpkPublicKey;
+            /**
+             * @brief The device's signed prekey, kept for the ratchet's first step.
+             *
+             * The initiator's first message has to be addressed to a ratchet key of
+             * theirs, and this is the only one it can know before they reply. Held
+             * because the bundle is gone by the time the accept arrives.
+             */
+            QByteArray peerSpkPublicKey;
+        };
 
-        bool ephemeral = false; ///< Whether we asked for no history.
+        QHash<QString, Part> parts; ///< One per device of the person that was asked, by device id.
+        bool ephemeral = false;     ///< Whether we asked for no history.
     };
 
     /**
@@ -107,6 +127,45 @@ public:
      * @param sender Sends the end marker; returns whether it went.
      */
     void setEndMarkerSender(std::function<bool(const QString&)> sender);
+
+    /**
+     * @brief Sets how a marker goes to one's own other devices (DmMessageController::sendOwnControl).
+     * @param sender Sends the marker; returns whether it went.
+     */
+    void setOwnControlSender(std::function<bool(const QString&)> sender);
+
+    /**
+     * @brief Whether a message to @p userId can be sealed now: the sessions with their devices are known.
+     *
+     * True once a bundle was handled at the list version held, or, after a
+     * restart, when sessions are held with devices on the list kept. False
+     * while a bundle is on its way or the devices are known to have changed.
+     * For one's own user id: one's other devices, and true when there are none.
+     */
+    bool sessionsReady(const QString& userId) const;
+
+    /**
+     * @brief Fetches @p userId's bundle and sets up a session with each of their devices that has none.
+     *
+     * deviceSessionsReady() or deviceSessionsFailed() follows. Once at a time per user.
+     */
+    void prepareSessions(const QString& userId);
+
+    /**
+     * @brief Takes what is held about @p userId's devices as out of date: the next send fetches their bundle.
+     */
+    void invalidateSessions(const QString& userId);
+
+    /**
+     * @brief Drops the session with one device that keeps failing, and sets it up again.
+     *
+     * The new request says it replaces a session (see SocketManager::sendDmRequest()),
+     * so the device takes it over even if it holds an unanswered setup of its own.
+     *
+     * @param userId The user (one's own id for one's own devices).
+     * @param deviceId The device.
+     */
+    void resetDeviceSession(const QString& userId, const QString& deviceId);
 
 public slots:
     /**
@@ -149,6 +208,31 @@ public slots:
      * @param fromUserId The peer who ended it.
      */
     void onDmSessionEndedByPeer(const QString& fromUserId);
+
+    /**
+     * @brief Another of one's own devices ended the conversation (its own copy of the end marker).
+     * @param peerUserId The conversation.
+     */
+    void onDmSessionEndedByOwnDevice(const QString& peerUserId);
+
+    /**
+     * @brief Another of one's own devices answered a person's request (request-answered marker).
+     *
+     * A request held here is completed silently (accept) or dropped
+     * (reject), without a word to the person: they had their answer. One not
+     * here yet is answered the same way when it comes.
+     *
+     * @param peerUserId Who asked.
+     * @param accepted Whether it was accepted.
+     */
+    void onRequestAnsweredElsewhere(const QString& peerUserId, bool accepted);
+
+    /**
+     * @brief The server could not deliver a request to a device: it is no longer on that user's list.
+     * @param userId The user.
+     * @param deviceId The device.
+     */
+    void onDeviceGone(const QString& userId, const QString& deviceId);
 
 
     /**
@@ -214,26 +298,47 @@ signals:
      */
     void dmSessionEstablished(const QString& peerUserId, bool ephemeral);
 
+    /**
+     * @brief A bundle asked for by prepareSessions() was handled: messages to @p userId may be sealed.
+     * @param userId The user (one's own id for one's own devices).
+     */
+    void deviceSessionsReady(const QString& userId);
+
+    /**
+     * @brief This device set up a session with at least one device of @p userId, as the initiator.
+     *
+     * Emitted before deviceSessionsReady(). The other side cannot send on its
+     * end until it has received something: unless a message follows at once,
+     * an empty control is sent (DmMessageController::onSessionsStarted()).
+     *
+     * @param userId The user (one's own id for one's own devices).
+     */
+    void deviceSessionsStarted(const QString& userId);
+
+    /**
+     * @brief A bundle asked for by prepareSessions() could not be had or used.
+     * @param userId The user.
+     * @param error Why: a server code, or UNTRUSTED, STALE_LIST.
+     */
+    void deviceSessionsFailed(const QString& userId, const QString& error);
+
+    /**
+     * @brief A contact's verified device list changed: a device came or went.
+     *
+     * Recorded as a line in the conversation (no names, no count).
+     *
+     * @param userId The contact.
+     * @param added Whether a device came.
+     * @param removed Whether a device went.
+     */
+    void peerDevicesChanged(const QString& userId, bool added, bool removed);
+
 private slots:
     /**
-     * @brief Verifies a fetched bundle and starts the handshake.
-     * @param userId The bundle's owner.
-     * @param dhPublicKey Their X25519 identity key.
-     * @param signPublicKey Their Ed25519 identity key.
-     * @param spkPublicKey Their signed prekey.
-     * @param spkSignature Their signature over that prekey.
-     * @param spkKeyId The signed prekey's id.
-     * @param hasOpk Whether a one-time prekey came with it.
-     * @param opkPublicKey The one-time prekey, if any.
-     * @param opkKeyId The one-time prekey's id, if any.
-     * @param timestampMs When the server assembled the bundle.
-     * @param serverSignature The server's signature over the bundle.
+     * @brief Verifies a fetched bundle, then asks a person or sets up device sessions.
+     * @param bundle The bundle, shapes checked.
      */
-    void onPrekeyBundleReceived(const QString& userId, const QByteArray& dhPublicKey,
-                                 const QByteArray& signPublicKey, const QByteArray& spkPublicKey,
-                                 const QByteArray& spkSignature, qint64 spkKeyId,
-                                 bool hasOpk, const QByteArray& opkPublicKey, qint64 opkKeyId,
-                                 qint64 timestampMs, const QByteArray& serverSignature);
+    void onPrekeyBundleReceived(const synapsys::controller::dmwire::Bundle& bundle);
 
     /**
      * @brief Reports a bundle the server would not supply.
@@ -243,16 +348,10 @@ private slots:
     void onPrekeyBundleFailed(const QString& userId, const QString& error);
 
     /**
-     * @brief Holds an incoming request and asks the user about it.
-     * @param fromUserId Who sent it.
-     * @param ephemeralPublicKey Their X3DH ephemeral key.
-     * @param spkKeyId Which of our signed prekeys they used.
-     * @param hasOpk Whether they used a one-time prekey.
-     * @param opkKeyId Which one-time prekey, if any.
-     * @param ephemeral Whether they asked for no history.
+     * @brief Completes a silent device session, or holds a person's request and asks the user about it.
+     * @param request The request.
      */
-    void onDmRequestReceived(const QString& fromUserId, const QByteArray& ephemeralPublicKey,
-                              qint64 spkKeyId, bool hasOpk, qint64 opkKeyId, bool ephemeral);
+    void onDmRequestReceived(const synapsys::controller::dmwire::Request& request);
 
     /**
      * @brief Checks a peer's identity keys before completing a handshake.
@@ -274,17 +373,26 @@ private slots:
     void onDmIdentityFailed(const QString& userId, const QString& error);
 
     /**
-     * @brief Completes a handshake the peer has accepted.
+     * @brief Completes a handshake the peer has accepted, with every device of theirs that was asked.
      * @param fromUserId The peer who accepted.
+     * @param fromDeviceId Their device that answered.
      */
-    void onDmRequestAccepted(const QString& fromUserId);
+    void onDmRequestAccepted(const QString& fromUserId, const QString& fromDeviceId);
 
     /**
-     * @brief Drops a request the peer refused.
+     * @brief Drops a request the peer refused, or one device's that could not answer.
      * @param fromUserId The peer who refused.
+     * @param fromDeviceId Their device that answered.
      * @param reason "KEYS" when their device could not answer it; empty when they declined.
      */
-    void onDmRequestRejected(const QString& fromUserId, const QString& reason);
+    void onDmRequestRejected(const QString& fromUserId, const QString& fromDeviceId, const QString& reason);
+
+    /**
+     * @brief A device-list frame: the LIST_CHANGED push, or the answer to a list fetch.
+     * @param magic Which.
+     * @param obj Its payload.
+     */
+    void onDeviceFrame(quint32 magic, const QJsonObject& obj);
 
 private:
     /**
@@ -308,6 +416,39 @@ private:
 
     /** @brief Notes a request as dealt with, so the same one sent again is not asked about. */
     void rememberAnswered(const QByteArray& ephemeralPublicKey);
+
+    /**
+     * @brief Runs the responder's half of one device's request and stores the session.
+     * @param userId The requester (oneself for an own device).
+     * @param request Its fields.
+     * @param dhPublicKey The requester's X25519 identity key, verified or pinned.
+     * @param answerKeys Whether a request this device can never answer is refused with KEYS (said to its sender).
+     * @return Whether the session is stored.
+     */
+    bool completeRequest(const QString& userId, const PendingIncomingDmRequest& request,
+                         const QByteArray& dhPublicKey, bool answerKeys);
+
+    /** @brief Completes the silent device requests parked until @p userId's identity was known. */
+    void completeParked(const QString& userId, const QByteArray& dhPublicKey);
+
+    /**
+     * @brief A verified bundle's devices: sessions for those without one, none for those gone.
+     * @param userId Whose.
+     * @param dhPublicKey Their identity key.
+     * @param verified The verified list and parts.
+     * @return How many sessions were set up.
+     */
+    int setUpDeviceSessions(const QString& userId, const QByteArray& dhPublicKey,
+                            const network::DmHandshakeService::VerifiedBundle& verified);
+
+    /**
+     * @brief Keeps a verified list, and drops the sessions of devices no longer on it.
+     * @return The update; refused (Stale, Conflict) when the server handed out an older list.
+     */
+    network::DeviceList::Update keepList(const QString& userId, const network::DeviceList& list);
+
+    /** @return One's own user id, as a decimal. */
+    QString ownUserId() const;
 
     /**
      * @brief A party on this server, as the safety number names them.
@@ -350,6 +491,47 @@ private:
     QHash<QString, PendingOutgoingDmRequest> pendingOutgoingDmRequests_;
     /** @brief Sends the end marker inside the conversation; set by the app controller. */
     std::function<bool(const QString&)> endMarkerSender_;
+
+    /** @brief Sends a marker to one's own other devices; set by the app controller. */
+    std::function<bool(const QString&)> ownControlSender_;
+
+    /** @brief Answers other own devices gave to requests not here yet: by person, with when. */
+    struct SiblingAnswer {
+        bool accepted = false;
+        qint64 atMs = 0;
+    };
+    QHash<QString, SiblingAnswer> siblingAnswers_;
+
+    /** @brief How long a sibling's answer waits for its request, in milliseconds. */
+    static constexpr qint64 kSiblingAnswerMs = 10 * 60 * 1000;
+
+    /** @brief How long a person's request waits before it is asked, so a sibling's answer can come first. */
+    static constexpr int kAskDelayMs = 1500;
+
+    /** @brief Silent device requests from people whose identity is being fetched, by person. */
+    QHash<QString, QList<PendingIncomingDmRequest>> parkedDeviceRequests_;
+
+    /** @brief Users whose bundle prepareSessions() asked for and has not had. */
+    QSet<QString> bundleWanted_;
+
+    /** @brief Users whose devices are known to have changed since their sessions were set up. */
+    QSet<QString> stale_;
+
+    /** @brief Per user, the list version a bundle was handled at this login. */
+    QHash<QString, quint32> handledAt_;
+
+    /** @brief Users whose list was asked for and has not come. */
+    QSet<QString> listWanted_;
+
+    /** @brief Devices that set up a session before their list said they were there, by user. */
+    QHash<QString, QSet<QString>> unlistedSessions_;
+
+    /**
+     * @brief Devices whose session this device dropped to set it up again, as "user/device".
+     *
+     * Their next request says it replaces a session. Kept for this login only.
+     */
+    QSet<QString> replacing_;
 
     /**
      * @brief The display name for a user id.

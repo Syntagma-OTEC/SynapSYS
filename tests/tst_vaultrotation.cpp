@@ -33,6 +33,7 @@ namespace {
     const QString kAccount = QStringLiteral("0F1E2D3C4B5A69788796A5B4C3D2E1F0");
     const QString kOther   = QStringLiteral("11111111111111111111111111111111");
     const QString kPeer    = QStringLiteral("4242");
+    const QString kDevice  = QString(32, QLatin1Char('d'));
     const QString kSecret  = QStringLiteral("secret-a");
     const QString kSecret2 = QStringLiteral("secret-b");
     const QString kServer  = QStringLiteral("0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b");
@@ -119,7 +120,7 @@ void TestVaultRotation::cleanup() {
 
 void TestVaultRotation::writeFiles(const QByteArray& key) {
     ratchet_ = freshRatchetState();
-    DmSessionStore::store(kAccount, kPeer, key, ratchet_, false);
+    DmSessionStore::store(kAccount, kPeer, kDevice, key, ratchet_);
 
     DmHistoryStore::MessageRecord record{ kPeer, QStringLiteral("1"), QStringLiteral("kept across the rotation"), 42 };
     record.id = QStringLiteral("m1");
@@ -173,7 +174,7 @@ void TestVaultRotation::verifyUnder(const QByteArray& newKey) {
         }
     }
 
-    QCOMPARE(DmSessionStore::load(kAccount, kPeer, newKey).ratchet.rootKey, ratchet_.rootKey);
+    QCOMPARE(DmSessionStore::load(kAccount, kPeer, kDevice, newKey).ratchet.rootKey, ratchet_.rootKey);
     const auto history = DmHistoryStore::load(kAccount, kPeer, newKey);
     QCOMPARE(history.size(), 1);
     QCOMPARE(history.first().plaintext, QStringLiteral("kept across the rotation"));
@@ -199,7 +200,7 @@ void TestVaultRotation::everyFileIsSealedAgainAndTheOldKeyIsGone() {
     LocalVault::holdKeys(made.newKey, oldKeys);
 
     // Usable before anything is sealed again: the file names the old key.
-    QCOMPARE(DmSessionStore::load(kAccount, kPeer, made.newKey).ratchet.rootKey, ratchet_.rootKey);
+    QCOMPARE(DmSessionStore::load(kAccount, kPeer, kDevice, made.newKey).ratchet.rootKey, ratchet_.rootKey);
     DmSessionStore::closeAll();
 
     const std::atomic<bool> cancel{ false };
@@ -232,7 +233,7 @@ void TestVaultRotation::anOldVaultCopyAndTheOldPasswordOpenNothingWrittenSince()
     QCOMPARE(opened.masterKey, oldKey);
     QVERIFY(opened.oldKeys.isEmpty());
 
-    QVERIFY_THROWS_EXCEPTION(std::runtime_error, DmSessionStore::load(kAccount, kPeer, oldKey));
+    QVERIFY_THROWS_EXCEPTION(std::runtime_error, DmSessionStore::load(kAccount, kPeer, kDevice, oldKey));
     QVERIFY_THROWS_EXCEPTION(std::runtime_error, DmHistoryStore::load(kAccount, kPeer, oldKey));
     const QJsonObject wraps = LocalVault::readJson(data(QStringLiteral("notes_keys.json")))["wraps"].toObject();
     QVERIFY_THROWS_EXCEPTION(std::runtime_error, LocalVault::open(oldKey, wraps[kAccount].toObject()));
@@ -283,9 +284,9 @@ void TestVaultRotation::aStaleCopyOfTheOldKeyWritesUnderTheNewOne() {
     // A worker that copied the old key before the switch writes after the
     // rotation ended: under the new key, which is all that will open it.
     ratchet_ = freshRatchetState();
-    DmSessionStore::store(kAccount, kPeer, oldKey, ratchet_, false);
+    DmSessionStore::store(kAccount, kPeer, kDevice, oldKey, ratchet_);
     DmSessionStore::closeAll();
-    QCOMPARE(LocalVault::readJson(LocalVault::accountFile(QStringLiteral("dm_session_"), kAccount, kPeer))["kid"].toString(),
+    QCOMPARE(LocalVault::readJson(LocalVault::deviceFile(QStringLiteral("dm_session_"), kAccount, kPeer, kDevice))["kid"].toString(),
              LocalVault::keyId(made.newKey));
     verifyUnder(made.newKey);
 }

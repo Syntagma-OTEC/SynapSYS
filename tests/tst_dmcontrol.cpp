@@ -17,6 +17,73 @@ class TestDmControl : public QObject {
     Q_OBJECT
 
 private slots:
+    void aRequestAnsweredNamesThePersonAndTheAnswer() {
+        QString peer;
+        bool accepted = false;
+        const QString yes = DmControl::encodeRequestAnswered(QStringLiteral("42"), true);
+        QCOMPARE(DmControl::parse(yes), Kind::RequestAnswered);
+        QVERIFY(DmControl::parseRequestAnswered(yes, peer, accepted));
+        QCOMPARE(peer, QStringLiteral("42"));
+        QVERIFY(accepted);
+
+        QVERIFY(DmControl::parseRequestAnswered(DmControl::encodeRequestAnswered(QStringLiteral("7"), false), peer, accepted));
+        QVERIFY(!accepted);
+
+        // Nothing but a decimal id and one of the two words.
+        for (const QString& bad : { DmControl::requestAnsweredPrefix() + QStringLiteral("x1:accept"),
+                                    DmControl::requestAnsweredPrefix() + QStringLiteral("12:maybe"),
+                                    DmControl::requestAnsweredPrefix() + QStringLiteral(":accept"),
+                                    DmControl::requestAnsweredPrefix() + QStringLiteral("123456789012345678901:accept"),
+                                    QStringLiteral("request-answered:12:accept") })
+            QVERIFY2(!DmControl::parseRequestAnswered(bad, peer, accepted), qPrintable(bad));
+    }
+
+    void aDeviceNameNamesTheDeviceAndKeepsColonsInTheName() {
+        const QString id = QString(32, QLatin1Char('a'));
+        QString device, name;
+        const QString marker = DmControl::encodeDeviceName(id, QStringLiteral("Desk: left"));
+        QCOMPARE(DmControl::parse(marker), Kind::DeviceName);
+        QVERIFY(DmControl::parseDeviceName(marker, device, name));
+        QCOMPARE(device, id);
+        QCOMPARE(name, QStringLiteral("Desk: left"));
+
+        // An empty name is a name; a malformed id is not a device.
+        QVERIFY(DmControl::parseDeviceName(DmControl::encodeDeviceName(id, QString()), device, name));
+        QVERIFY(name.isEmpty());
+        QVERIFY(!DmControl::parseDeviceName(DmControl::encodeDeviceName(QString(32, QLatin1Char('A')), QStringLiteral("x")), device, name));
+        QVERIFY(!DmControl::parseDeviceName(DmControl::encodeDeviceName(QStringLiteral("abc"), QStringLiteral("x")), device, name));
+        QVERIFY(!DmControl::parseDeviceName(DmControl::deviceNamePrefix() + QString(2000, QLatin1Char('a')), device, name));
+    }
+
+    void accountKeysTravelAsAnObject() {
+        const QJsonObject keys{ {"sk", "AAAA"}, {"ck", "BBBB"}, {"version", 2} };
+        const QString marker = DmControl::encodeAccountKeys(keys);
+        QCOMPARE(DmControl::parse(marker), Kind::AccountKeys);
+
+        QJsonObject back;
+        QVERIFY(DmControl::parseAccountKeys(marker, back));
+        QCOMPARE(back, keys);
+
+        QVERIFY(!DmControl::parseAccountKeys(DmControl::accountKeysPrefix() + QStringLiteral("!!notbase64"), back));
+        QVERIFY(!DmControl::parseAccountKeys(DmControl::accountKeysPrefix() + QString::fromLatin1(QByteArray("[1,2]").toBase64()), back));
+    }
+
+    void accountKeysAreAcknowledgedByVersion() {
+        const QString marker = DmControl::encodeAccountKeysAck(7);
+        QCOMPARE(DmControl::parse(marker), Kind::AccountKeysAck);
+        quint32 version = 0;
+        QVERIFY(DmControl::parseAccountKeysAck(marker, version));
+        QCOMPARE(version, 7u);
+
+        // Not the keys themselves, and nothing but a positive number.
+        QJsonObject keys;
+        QVERIFY(!DmControl::parseAccountKeys(marker, keys));
+        QVERIFY(!DmControl::parseAccountKeysAck(DmControl::encodeAccountKeys({ {"version", 7} }), version));
+        for (const QString& bad : { QStringLiteral("0"), QStringLiteral("-1"), QStringLiteral("1x"), QString(),
+                                    QStringLiteral("99999999999") })
+            QVERIFY(!DmControl::parseAccountKeysAck(DmControl::accountKeysAckPrefix() + bad, version));
+    }
+
     void everyPlainMarkerRoundTrips() {
         for (Kind k : { Kind::RequestOn, Kind::RequestOff, Kind::SetOn, Kind::SetOff,
                         Kind::DeclinedOn, Kind::DeclinedOff, Kind::Exported, Kind::End }) {

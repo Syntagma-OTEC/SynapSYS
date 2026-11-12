@@ -588,6 +588,8 @@ private slots:
         ProtocolClient b;
         Frame ignored;
         QVERIFY(login(b, userB_, passB_, &ignored));
+        QString why;
+        QVERIFY2(bindDevice(b, idB_, 0, &why), qPrintable(why));
         b.collect(400); b.forget();
 
         // Earlier cases left an accepted session behind; end it first.
@@ -595,11 +597,7 @@ private slots:
         b.collect(400); b.forget();
 
         // Nobody asked, nobody accepted: the server must not carry this.
-        b.send(MAGIC_DM_MESSAGE_SEND, {
-            {"toUserId", idA_}, {"ciphertext", QStringLiteral("AAAA")}, {"nonce", QStringLiteral("AAAA")},
-            {"timestamp", QStringLiteral("1")}, {"ratchetKey", QStringLiteral("AAAA")},
-            {"prevChain", QStringLiteral("0")}, {"msgNum", QStringLiteral("0")}
-        });
+        b.send(MAGIC_DM_MESSAGE_SEND, dmMessage(idB_, b.deviceId, idA_));
 
         Frame f;
         QVERIFY2(b.await(MAGIC_DM_MESSAGE_SEND_RESPONSE, &f), "no answer to a DM outside any session");

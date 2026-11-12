@@ -4,6 +4,7 @@
 #include <QFutureWatcher>
 #include <QMutex>
 #include <QMutexLocker>
+#include <QPointer>
 #include <QScopeGuard>
 #include <QTimer>
 #include <QtConcurrent/QtConcurrentRun>
@@ -22,6 +23,17 @@
 #include "src/network/NotifySettings.h"
 #include "src/network/MemberNotes.h"
 #include "src/network/SavedMessages.h"
+#include "src/network/AccountKeys.h"
+#include "src/network/DeviceIdentity.h"
+#include "src/network/DeviceList.h"
+#include "src/network/DmConversationState.h"
+#include "src/network/DmSessionStore.h"
+#include "src/controllers/dm/DeviceRemoval.h"
+#include "src/controllers/dm/DmWire.h"
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonArray>
 #include "src/controllers/MessageController.h"
 
 using synapsys::network::DmIdentityService;
@@ -66,6 +78,8 @@ namespace {
         bool deviceRejected = false; ///< The remembered login's key opened nothing.
         bool firstTime = false;      ///< The identity was made just now.
         DmIdentityService::Identity identity;
+        network::DeviceIdentity::Device device; ///< This device's id, key, name and platform for the account.
+        bool deviceRenewed = false;  ///< A device file from before device keys was replaced: a new device.
         QString error;               ///< Set when it failed.
     };
 
@@ -121,6 +135,14 @@ namespace {
             out.firstTime = !DmIdentityService::exists(accountId);
             out.identity = out.firstTime ? DmIdentityService::generateAndStore(accountId, out.masterKey)
                                          : DmIdentityService::load(accountId, out.masterKey);
+
+            // Linked devices (17d): sessions from before them cannot work and go, keeping what they had
+            // agreed; then this device's own id, made once. One that will not open is never made anew.
+            const int dropped = network::DmConversationState::adoptLegacySessions(accountId, out.masterKey);
+            if (dropped > 0) qInfo() << "DM: dropped" << dropped << "session file(s) from before linked devices";
+
+            out.device = network::DeviceIdentity::loadOrCreate(accountId, out.masterKey, &out.deviceRenewed);
+            if (!out.device.isValid()) throw std::runtime_error("this device's file for the account does not open");
         } catch (const std::exception& e) {
             wipeBytes(out.masterKey);
             wipeKeys(out.oldKeys);
@@ -160,6 +182,36 @@ void DmIdentityController::connectSignals() {
     connect(messageController_, &MessageController::passwordChangeCompleted,
         this, &DmIdentityController::onPasswordChangeCompleted);
 
+    connect(messageController_, &MessageController::deviceFrame, this, &DmIdentityController::onDeviceFrame);
+
+    // Removed while connected: the session ends with the server's word. What it held goes only on a
+    // newer list signed by the account's key without this device; otherwise it is moved aside.
+    connect(messageController_, &MessageController::deviceRemovedReceived, this, &DmIdentityController::onRemovedWhileConnected);
+
+    // The account has keys the server will not let this first device replace: it has devices, or had.
+    connect(messageController_, &MessageController::deviceRefusal, this, [this](const QString& code, const QJsonObject&) {
+        if (code != QLatin1String("KEYS_EXIST") || deviceState_ != DeviceState::First || startingOver_) return;
+        qWarning() << "DM: the account already has other identity keys; not replacing them";
+        publishingFirst_.reset();
+        if (!blockedFirst_) {
+            blockedFirst_ = true;
+            emit deviceListLost();
+        }
+    });
+
+    // A device is named once per connection; the next one names it again.
+    connect(socketManager_, &network::SocketManager::connectionEnded, this, [this] {
+        helloSent_ = false;
+        busyRetried_ = false;
+        helloAgainForList_ = false;
+        checkingRemoval_ = false;
+        blockedFirst_ = false;
+        startingOver_ = false;
+        publishingFirst_.reset();
+        deviceState_ = DeviceState::Unknown;
+        session_->setDmDeviceLinked(false);
+    });
+
     // The codes are made by SocketManager, which hands them on once the
     // server has taken their verifiers.
     connect(socketManager_, &network::SocketManager::backupCodesIssued,
@@ -175,6 +227,14 @@ void DmIdentityController::connectSignals() {
 void DmIdentityController::resetPending() {
     // Whatever is still being opened belongs to the session that ended.
     ++openRequest_;
+    helloSent_ = false;
+    readyEmitted_ = false;
+    publishingFirst_.reset();
+    deviceState_ = DeviceState::Unknown;
+    linkedVersion_.reset();
+    checkingRemoval_ = false;
+    blockedFirst_ = false;
+    startingOver_ = false;
     ++replaceRequest_;
     replacing_ = false;
     forgetPendingPasswordChange();
@@ -576,8 +636,12 @@ void DmIdentityController::ensureDmIdentity(const QString& accountId, QString st
 
     // A session that is retried still holds the identity it opened, and
     // handles what arrives with it, whether or not it is opened again.
-    if (!accountId.isEmpty() && session_->dmAccountId() == accountId && !session_->dmMasterKey().isEmpty())
+    if (!accountId.isEmpty() && session_->dmAccountId() == accountId && !session_->dmMasterKey().isEmpty()) {
         socketManager_->setDmIdentityOpen(true);
+
+        // A new connection names its device again.
+        sendHello();
+    }
 
     if (accountId.isEmpty() || (storageSecret.isEmpty() && deviceKey.isEmpty())) return;
 
@@ -625,6 +689,7 @@ void DmIdentityController::ensureDmIdentity(const QString& accountId, QString st
             wipeKeys(opened.oldKeys);
             wipeBytes(opened.identity.dhPrivateKey);
             wipeBytes(opened.identity.signPrivateKey);
+            opened.device.wipeSecret();
         });
 
         // A logout, or another login, since: not this session's to install,
@@ -654,6 +719,12 @@ void DmIdentityController::ensureDmIdentity(const QString& accountId, QString st
             return;
         }
 
+        // A new device in place of one from before device keys: the lists it was on named its old id,
+        // so none of them is this device's, and the server's first answer is taken as for a new device.
+        if (opened.deviceRenewed)
+            network::DeviceList::forget(accountId, QString::number(session_->user().userId()), opened.masterKey);
+
+        session_->setDmDeviceId(opened.device.deviceId);
         installIdentity(accountId, opened.masterKey, opened.identity, opened.firstTime, opened.reset, opened.discarded,
                         opened.erased, opened.oldKeys);
     });
@@ -690,22 +761,7 @@ void DmIdentityController::installIdentity(const QString& accountId, const QByte
 
         // What arrives from here on is handled with it, and may be acknowledged.
         socketManager_->setDmIdentityOpen(true);
-
-        // Held back while the password has to change; see onPasswordChangeCompleted().
-        if (!messageController_->passwordChangeRequired())
-            socketManager_->uploadDmIdentityKeys(
-                QString::fromLatin1(session_->dmIdentity().dhPublicKey.toHex()),
-                session_->dmIdentity().signPublicKey
-            );
-
-        ensurePrekeys(accountId, session_->dmMasterKey(), isFirstTimeIdentity);
         applyPendingBackupCodeWraps();
-
-        emit identityReady();
-
-        // A password change taken by a sign-in rather than its answer dropped
-        // the codes' wraps, and nobody asked for new ones yet.
-        if (LocalVault::backupCodesStale(accountId)) emit backupCodesStale();
 
         // A rotation a kill or a sign-out cut short goes on where it was.
         if (!oldKeys.isEmpty()) VaultRotation::start(accountId, masterKey, oldKeys);
@@ -714,6 +770,11 @@ void DmIdentityController::installIdentity(const QString& accountId, const QByte
         // was set aside, and the people it talked to will see a new key.
         // Not after an erase by the Apoptosis Code: that sign-in must look like any other.
         if (reset && !quiet) emit identityReplaced(discarded);
+
+        // The rest follows what the server says of this device: keys and the
+        // first list, prekeys, or the link page. Held back while the password has to change.
+        Q_UNUSED(isFirstTimeIdentity)
+        sendHello();
     } catch (const std::exception& e) {
         qWarning() << "DM identity setup failed:" << e.what();
         emit identityFailed(QString::fromUtf8(e.what()));
@@ -725,24 +786,25 @@ void DmIdentityController::ensurePrekeys(const QString& accountId, const QByteAr
         // The signed prekey is bound to this server and this account.
         const QByteArray serverKey = socketManager_->currentServerIdentityKey();
         const QByteArray userId = QByteArray::number(session_->user().userId());
+        const QByteArray deviceId = session_->dmDeviceId().toLatin1();
         const auto& identity = session_->dmIdentity();
 
         // Made anew, the keys the server had for this account are ones this device does not hold.
         const bool fresh = isFirstTimeIdentity || !PrekeyService::exists(accountId);
         if (fresh) {
-            prekeyBundle_.currentSpk     = PrekeyService::generateSignedPrekey(identity.signPrivateKey, serverKey, userId);
+            prekeyBundle_.currentSpk     = PrekeyService::generateSignedPrekey(identity.signPrivateKey, serverKey, userId, deviceId);
             prekeyBundle_.oneTimePrekeys = PrekeyService::generateOneTimePrekeys();
         } else {
             prekeyBundle_ = PrekeyService::load(accountId, masterKey);
 
-            // Replaced when due, or when its signature does not bind this server and account,
-            // as one signed before protocol 52 does not. The old one still answers requests
+            // Replaced when due, or when its signature does not bind this server, account and
+            // device, as one signed before protocol 54 does not. The old one still answers requests
             // made against it during its grace period.
             const bool stale = !PrekeyService::signatureMatches(prekeyBundle_.currentSpk, identity.signPublicKey,
-                                                                serverKey, userId);
+                                                                serverKey, userId, deviceId);
             if (stale || PrekeyService::needsRotation(prekeyBundle_.currentSpk)) {
                 // Made first: if it cannot be, the prekeys stay as they were.
-                PrekeyService::SignedPrekey next = PrekeyService::generateSignedPrekey(identity.signPrivateKey, serverKey, userId);
+                PrekeyService::SignedPrekey next = PrekeyService::generateSignedPrekey(identity.signPrivateKey, serverKey, userId, deviceId);
                 prekeyBundle_.previousSpk = prekeyBundle_.currentSpk;
                 prekeyBundle_.currentSpk  = next;
             }
@@ -809,11 +871,428 @@ void DmIdentityController::consumeOneTimePrekey(qint64 opkKeyId) {
 void DmIdentityController::onPasswordChangeCompleted() {
     if (session_->dmAccountId().isEmpty() || session_->dmIdentity().dhPublicKey.isEmpty()) return;
 
-    socketManager_->uploadDmIdentityKeys(
-        QString::fromLatin1(session_->dmIdentity().dhPublicKey.toHex()),
-        session_->dmIdentity().signPublicKey
-    );
-    socketManager_->uploadPrekeys(prekeyBundle_.currentSpk, prekeyBundle_.oneTimePrekeys);
+    // Held back until now; the device's state decides what is uploaded.
+    sendHello();
+}
+
+// --- Linked devices ---
+
+void DmIdentityController::sendHello() {
+    if (helloSent_ || session_->dmAccountId().isEmpty() || session_->dmDeviceId().isEmpty()
+        || messageController_->passwordChangeRequired() || !socketManager_->loggedIn_)
+        return;
+
+    // Signed with this device's own key over the connection's nonce: the id alone proves nothing.
+    network::DeviceIdentity::Device device = network::DeviceIdentity::load(session_->dmAccountId(), session_->dmMasterKey());
+    const auto wipeDevice = qScopeGuard([&device] { device.wipeSecret(); });
+    if (!device.isValid() || device.deviceId != session_->dmDeviceId()) {
+        qWarning() << "DM: this device's key does not open; not naming the device";
+        return;
+    }
+
+    const QByteArray signature = device.signHello(socketManager_->currentServerIdentityKey(),
+                                                  QString::number(session_->user().userId()),
+                                                  socketManager_->deviceNonce());
+    if (signature.isEmpty()) {
+        qWarning() << "DM: no device nonce on this connection; not naming the device";
+        return;
+    }
+
+    helloSent_ = socketManager_->sendDeviceHello(device.deviceId, device.signPublicKey, signature);
+}
+
+void DmIdentityController::sendHelloAgain() {
+    // Allowed again only while first or unlinked, with the same id.
+    if (deviceState_ == DeviceState::Linked) return;
+    helloSent_ = false;
+    sendHello();
+}
+
+void DmIdentityController::onDeviceFrame(quint32 magic, const QJsonObject& obj) {
+    if (session_->dmAccountId().isEmpty() || session_->dmMasterKey().isEmpty()) return;
+
+    if (magic == MAGIC_DEVICE_LIST_FETCH_RESPONSE) {
+        // The own list asked for, or a refusal that names no account (it came before the request
+        // was read): either way the answer to the check, a refusal being a list that could not be had.
+        const QString named = obj.value("userId").toString();
+        const bool refused = obj.value("status").toString() != QLatin1String("success");
+        if (checkingRemoval_ && (named == QString::number(session_->user().userId()) || (refused && named.isEmpty())))
+            onOwnListForRemoval(obj);
+        return;
+    }
+
+    if (magic == MAGIC_DEVICE_LIST_PUBLISH_RESPONSE) {
+        if (!publishingFirst_) return;
+        const network::DeviceList published = *publishingFirst_;
+        publishingFirst_.reset();
+
+        if (obj.value("status").toString() != QLatin1String("success")) {
+            const QString error = obj.value("error").toString();
+            qWarning() << "DM: the first device list was refused:" << error;
+
+            // Another device published meanwhile: asked again, this one is unlinked now.
+            if (error == QLatin1String("STALE_VERSION")) sendHelloAgain();
+            return;
+        }
+
+        // Linked from here on: the mailbox drains and the prekey count comes.
+        network::DeviceList::remember(session_->dmAccountId(), QString::number(session_->user().userId()),
+                                      session_->dmMasterKey(), published);
+        linkedVersion_ = published.version;
+        startingOver_ = false;
+        deviceState_ = DeviceState::Linked;
+        session_->setDmDeviceLinked(true);
+        emit deviceStateChanged(deviceState_);
+        announceReady();
+        return;
+    }
+
+    if (magic != MAGIC_DEVICE_HELLO_RESPONSE) return;
+
+    if (obj.value("status").toString() != QLatin1String("success")) {
+        const QString error = obj.value("error").toString();
+        qWarning() << "DM: DEVICE_HELLO refused:" << error;
+
+        // The list kept changing while the server bound this connection: asked once more, a moment later.
+        if (error == QLatin1String("SERVER_BUSY") && !busyRetried_) {
+            busyRetried_ = true;
+            QPointer<DmIdentityController> self(this);
+            QTimer::singleShot(kBusyRetryMs, this, [self] {
+                if (!self || self->deviceState_ == DeviceState::Linked) return;
+                self->helloSent_ = false;
+                self->sendHello();
+            });
+        }
+
+        // INVALID_FORMAT, BAD_SIGNATURE: this connection stays unnamed; the next one names it afresh.
+        return;
+    }
+
+    maxDevices_ = std::clamp(obj.value("maxDevices").toInt(network::DeviceList::kMaxDevices), 1, network::DeviceList::kMaxDevices);
+
+    const QString state = obj.value("state").toString();
+    if (state == QLatin1String("linked")) becomeLinked(obj);
+    else if (state == QLatin1String("first")) becomeFirst();
+    else if (state == QLatin1String("unlinked")) becomeUnlinked();
+    else qWarning() << "DM: DEVICE_HELLO answered an unknown state" << state;
+}
+
+void DmIdentityController::becomeFirst() {
+    const QString accountId = session_->dmAccountId();
+    const QString userId = QString::number(session_->user().userId());
+
+    deviceState_ = DeviceState::First;
+    session_->setDmDeviceLinked(false);
+    emit deviceStateChanged(deviceState_);
+
+    // An account this device has seen a list of, now with none: the server lost it, or was made to.
+    // A first list from here would make this device the only one; not without the user (Start over).
+    const auto held = network::DeviceList::cached(accountId, userId, session_->dmMasterKey());
+    if (held && held->version >= 1 && !startingOver_) {
+        qWarning() << "DM: the server holds no device list for an account this device saw one for; not publishing";
+        if (!blockedFirst_) {
+            blockedFirst_ = true;
+            emit deviceListLost();
+        }
+        return;
+    }
+    const auto& identity = session_->dmIdentity();
+
+    // The keys, the prekeys, then the list: the server takes them in that order,
+    // and the list, once taken, makes this device linked.
+    socketManager_->uploadDmIdentityKeys(QString::fromLatin1(identity.dhPublicKey.toHex()), identity.signPublicKey);
+
+    const network::AccountKeys::Keys keys = network::AccountKeys::create(accountId, session_->dmMasterKey());
+    if (!keys.isValid()) qWarning() << "DM: the account keys could not be made";
+
+    ensurePrekeys(accountId, session_->dmMasterKey(), !PrekeyService::exists(accountId));
+
+    network::DeviceList list;
+    list.version = 1;
+    list.ids = { session_->dmDeviceId() };
+    if (!list.sign(identity.signPrivateKey, socketManager_->currentServerIdentityKey(), userId)) {
+        qWarning() << "DM: the first device list could not be signed";
+        return;
+    }
+    publishingFirst_ = list;
+    socketManager_->sendDeviceListPublish(list.toJson());
+}
+
+void DmIdentityController::becomeLinked(const QJsonObject& hello) {
+    const QString accountId = session_->dmAccountId();
+    const QString userId = QString::number(session_->user().userId());
+
+    QJsonObject listJson{ {"version", hello.value("listVersion")}, {"devices", hello.value("devices")},
+                          {"signature", hello.value("signature")} };
+    const std::optional<network::DeviceList> list = network::DeviceList::fromJson(listJson);
+
+    // Linked just after a link brought another identity: that one is this device's now, if the
+    // list the server holds is signed by it. One that does not sign it is not taken.
+    if (list && DmIdentityService::exists(accountId)) {
+        try {
+            const DmIdentityService::Identity onDisk = DmIdentityService::load(accountId, session_->dmMasterKey());
+            if (onDisk.signPublicKey != session_->dmIdentity().signPublicKey) {
+                if (list->verify(onDisk.signPublicKey, socketManager_->currentServerIdentityKey(), userId))
+                    reloadIdentityIfReplaced();
+                else
+                    qWarning() << "DM: the identity on disk did not sign the account's device list; not taken";
+            }
+        } catch (const std::exception& e) {
+            qWarning() << "DM: the identity on disk does not open:" << e.what();
+        }
+    }
+
+    // The list the server holds, signed by this account's identity key, or
+    // not believed: kept as the last one seen, and the sessions of devices
+    // no longer on it go.
+    if (list && list->verify(session_->dmIdentity().signPublicKey, socketManager_->currentServerIdentityKey(), userId)) {
+        const auto update = network::DeviceList::remember(accountId, userId, session_->dmMasterKey(), *list);
+        if (!update.accepted()) {
+            qWarning() << "DM: the server handed out an older list of this account's devices; ignored";
+        } else {
+            for (const QString& device : network::DmSessionStore::devices(accountId, userId))
+                if (!list->contains(device)) network::DmSessionStore::remove(accountId, userId, device);
+            if (list->contains(session_->dmDeviceId())) linkedVersion_ = list->version;
+        }
+    } else {
+        qWarning() << "DM: the server's list of this account's devices is not signed by its identity key";
+    }
+
+    deviceState_ = DeviceState::Linked;
+    session_->setDmDeviceLinked(true);
+    emit deviceStateChanged(deviceState_);
+
+    // This device's own prekeys, under its own id.
+    if (!readyEmitted_ || prekeyBundle_.currentSpk.privateKey.isEmpty())
+        ensurePrekeys(accountId, session_->dmMasterKey(), false);
+    announceReady();
+}
+
+void DmIdentityController::announceReady() {
+    if (readyEmitted_) return;
+    readyEmitted_ = true;
+
+    emit identityReady();
+
+    // A password change taken by a sign-in rather than its answer dropped
+    // the codes' wraps, and nobody asked for new ones yet.
+    if (LocalVault::backupCodesStale(session_->dmAccountId())) emit backupCodesStale();
+}
+
+void DmIdentityController::becomeUnlinked() {
+    const QString accountId = session_->dmAccountId();
+    const QString userId = QString::number(session_->user().userId());
+
+    deviceState_ = DeviceState::Unlinked;
+    session_->setDmDeviceLinked(false);
+    emit deviceStateChanged(deviceState_);
+
+    // On no list here ever: a device new to the account, to be linked.
+    const auto held = network::DeviceList::cached(accountId, userId, session_->dmMasterKey());
+    const std::optional<quint32> since = devremoval::versionWithSelf(held, session_->dmDeviceId());
+    if (!since) {
+        emit deviceUnlinked(false);
+        return;
+    }
+
+    // On the list once: the account's own key decides, from the list as the server holds it now.
+    removalSince_ = *since;
+    checkingRemoval_ = true;
+    socketManager_->requestDeviceList(userId);
+}
+
+void DmIdentityController::onOwnListForRemoval(const QJsonObject& answer) {
+    checkingRemoval_ = false;
+    const QString accountId = session_->dmAccountId();
+    const QString userId = QString::number(session_->user().userId());
+    const QByteArray serverKey = socketManager_->currentServerIdentityKey();
+
+    // Fetched, signed by the server as its answer, and by the identity key this device holds; or nothing.
+    std::optional<network::DeviceList> fresh;
+    bool verifies = false;
+    if (answer.value("status").toString() == QLatin1String("success")) {
+        if (const auto parsed = dmwire::parseListAnswer(answer); parsed && dmwire::listAnswerSigned(*parsed, serverKey)) {
+            fresh = parsed->list;
+            verifies = fresh->verify(session_->dmIdentity().signPublicKey, serverKey, userId);
+        }
+    }
+
+    switch (devremoval::decide(session_->dmDeviceId(), removalSince_, fresh, verifies)) {
+        case devremoval::Verdict::NotRemoved:
+            // Back on the list meanwhile (linked again): named once more, which now answers linked.
+            network::DeviceList::remember(accountId, userId, session_->dmMasterKey(), *fresh);
+            if (!helloAgainForList_) {
+                helloAgainForList_ = true;
+                sendHelloAgain();
+            }
+            return;
+
+        case devremoval::Verdict::Erase:
+            giveUpAccountMaterial(true);
+            emit deviceUnlinked(true);
+            return;
+
+        case devremoval::Verdict::Quarantine:
+            giveUpAccountMaterial(false);
+            emit deviceUnlinked(true);
+            return;
+
+        case devremoval::Verdict::NewDevice:
+            emit deviceUnlinked(false);
+            return;
+    }
+}
+
+void DmIdentityController::onRemovedWhileConnected(const QJsonObject& listJson) {
+    const QString accountId = session_->dmAccountId();
+    const QString userId = QString::number(session_->user().userId());
+    if (accountId.isEmpty() || session_->dmMasterKey().isEmpty() || session_->dmDeviceId().isEmpty()) return;
+
+    const QByteArray signKey = session_->dmIdentity().signPublicKey;
+    const QByteArray serverKey = socketManager_->currentServerIdentityKey();
+
+    // No list can be fetched now. The server hands on the list that left this device out; it counts
+    // only when the account's key signed it. Without it, the newest one held is all there is.
+    const auto held = network::DeviceList::cached(accountId, userId, session_->dmMasterKey());
+    const std::optional<quint32> since = linkedVersion_ ? linkedVersion_
+                                                        : devremoval::versionWithSelf(held, session_->dmDeviceId());
+
+    // Erased only if the list is newer than the one this device was linked on and leaves it out;
+    // otherwise moved aside. Never on a list here (a device waiting to be linked when the account
+    // started over): nothing to give up.
+    if (!since) return;
+
+    std::optional<network::DeviceList> newest = held;
+    if (const auto handed = network::DeviceList::fromJson(listJson);
+        handed && handed->verify(signKey, serverKey, userId) && (!held || handed->version >= held->version))
+        newest = handed;
+
+    const bool verifies = newest && newest->verify(signKey, serverKey, userId);
+    const devremoval::Verdict verdict = devremoval::decide(session_->dmDeviceId(), since, newest, verifies);
+
+    // Only what the account's key settles is acted on here. Anything less waits for the next
+    // HELLO, whose answer decides with the list as the server holds it then (becomeUnlinked()).
+    if (verdict != devremoval::Verdict::Erase) {
+        qWarning() << "DM: the server says this device was removed; left to the next sign-in to settle";
+        return;
+    }
+    giveUpAccountMaterial(true);
+}
+
+void DmIdentityController::giveUpAccountMaterial(bool erase) {
+    const QString accountId = session_->dmAccountId();
+
+    // Nothing still waiting to be written may bring a file back. The vault and this device's own
+    // file stay: it is linked again with them.
+    VaultRotation::stop();
+    network::DmHistoryStore::closeAll();
+    network::DmSessionStore::closeAll();
+    clearLocalPrekeys();
+
+    if (erase) {
+        qWarning() << "DM: this device was removed from the account by another device; erasing what it held";
+        qInfo() << "DM: erased" << LocalVault::eraseKeepingVault(accountId) << "file(s) of the removed device";
+    } else {
+        qWarning() << "DM: the server says this device was removed, which its own lists do not confirm;"
+                   << "moving what it held aside";
+        qInfo() << "DM: moved" << LocalVault::quarantine(accountId) << "file(s) into quarantine";
+    }
+    linkedVersion_.reset();
+}
+
+bool DmIdentityController::startOver() {
+    const QString accountId = session_->dmAccountId();
+    const QByteArray masterKey = session_->dmMasterKey();
+    const bool blocked = deviceState_ == DeviceState::First && blockedFirst_;
+    if ((deviceState_ != DeviceState::Unlinked && !blocked) || accountId.isEmpty() || masterKey.isEmpty()) return false;
+
+    // The account's material here goes first, but for the vault and this device's id.
+    network::DmHistoryStore::closeAll();
+    network::DmSessionStore::closeAll();
+    clearLocalPrekeys();
+    const QString keep = QStringLiteral("dm_device_%1.json").arg(accountId);
+    for (const QString& path : LocalVault::sealedFilesFor(accountId)) {
+        const QString name = QFileInfo(path).fileName();
+        if (name == keep || !path.contains(accountId)) continue;
+        QFile::remove(path);
+    }
+
+    try {
+        const DmIdentityService::Identity identity = DmIdentityService::generateAndStore(accountId, masterKey);
+        session_->setDmIdentity(accountId, masterKey, session::DmIdentity{
+            identity.dhPublicKey, identity.dhPrivateKey, identity.signPublicKey, identity.signPrivateKey });
+    } catch (const std::exception& e) {
+        qWarning() << "DM: Start over could not make a new identity:" << e.what();
+        return false;
+    }
+    network::AccountKeys::create(accountId, masterKey);
+    startingOver_ = true;
+    blockedFirst_ = false;
+
+    // The server drops the old list and devices, and answers as for a first device.
+    socketManager_->uploadDmIdentityKeys(QString::fromLatin1(session_->dmIdentity().dhPublicKey.toHex()),
+                                         session_->dmIdentity().signPublicKey, true);
+    return true;
+}
+
+bool DmIdentityController::reloadIdentityIfReplaced() {
+    const QString accountId = session_->dmAccountId();
+    const QByteArray masterKey = session_->dmMasterKey();
+    if (accountId.isEmpty() || masterKey.isEmpty() || !DmIdentityService::exists(accountId)) return false;
+
+    try {
+        const DmIdentityService::Identity identity = DmIdentityService::load(accountId, masterKey);
+        if (identity.signPublicKey == session_->dmIdentity().signPublicKey) return false;
+
+        session_->setDmIdentity(accountId, masterKey, session::DmIdentity{
+            identity.dhPublicKey, identity.dhPrivateKey, identity.signPublicKey, identity.signPrivateKey });
+    } catch (const std::exception& e) {
+        qWarning() << "DM: the identity on disk does not open:" << e.what();
+        return false;
+    }
+
+    // Prekeys made for the identity this device had before are of no use under the new one.
+    clearLocalPrekeys();
+    QFile::remove(QDir(LocalVault::dataDir()).filePath(QStringLiteral("dm_prekeys_%1.json").arg(accountId)));
+    return true;
+}
+
+bool DmIdentityController::reloadAfterLink() {
+    if (!transferredIdentityValid()) return false;
+    reloadIdentityIfReplaced();
+
+    sendHelloAgain();
+    return true;
+}
+
+bool DmIdentityController::transferredIdentityValid() {
+    const QString accountId = session_->dmAccountId();
+    const QByteArray masterKey = session_->dmMasterKey();
+    if (accountId.isEmpty() || masterKey.isEmpty()) return false;
+
+    // Not taken: what the link brought goes, so nothing later picks it up (becomeLinked() would
+    // otherwise find it on disk). The device stays unlinked, and is linked afresh with new words.
+    const auto refuse = [&] {
+        DmIdentityService::remove(accountId);
+        network::AccountKeys::remove(accountId);
+        return false;
+    };
+
+    try {
+        // Read before it is taken: the identity a link brought has to be the one that signed the
+        // account's list it brought along.
+        const DmIdentityService::Identity identity = DmIdentityService::load(accountId, masterKey);
+        const QString userId = QString::number(session_->user().userId());
+        const auto own = network::DeviceList::cached(accountId, userId, masterKey);
+        if (!own || !own->verify(identity.signPublicKey, socketManager_->currentServerIdentityKey(), userId)) {
+            qWarning() << "DM: the identity a link brought did not sign the account's device list; removed";
+            return refuse();
+        }
+    } catch (const std::exception& e) {
+        qWarning() << "DM: the identity a link brought does not open:" << e.what() << "- removed";
+        return refuse();
+    }
+    return true;
 }
 
 void DmIdentityController::clearLocalPrekeys() {

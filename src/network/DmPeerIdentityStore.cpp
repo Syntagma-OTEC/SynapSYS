@@ -12,6 +12,8 @@
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QMutexLocker>
+#include <QRecursiveMutex>
 
 #include <atomic>
 #include <exception>
@@ -106,6 +108,13 @@ void DmPeerIdentityStore::pin(const QString& ownAccountId,
     // Never carried over: whatever was confirmed out of band was confirmed
     // about the key that has just been replaced.
     entry["verified"] = false;
+
+    // The last device list goes with the keys that signed it: kept for the
+    // same keys, dropped for new ones (a list signed by the old key says
+    // nothing about the new identity).
+    if (b64(previous, "dhPublicKey") == dhPublicKey && b64(previous, "signPublicKey") == signPublicKey
+        && previous.contains("devices"))
+        entry["devices"] = previous["devices"];
 
     peers[peerUserId] = entry;
     writePeers(path, masterKey, peers);
@@ -219,6 +228,37 @@ QSet<QString> DmPeerIdentityStore::verifiedPeers(const QString& ownAccountId, co
 
 bool DmPeerIdentityStore::takeDamaged() {
     return g_peersDamaged.exchange(false);
+}
+
+QJsonObject DmPeerIdentityStore::deviceListEntry(const QString& ownAccountId, const QString& userId,
+                                                 const QByteArray& masterKey) {
+    const QJsonObject peers = readPeers(pathFor(ownAccountId), masterKey);
+    return peers.value(userId).toObject().value("devices").toObject();
+}
+
+void DmPeerIdentityStore::setDeviceListEntry(const QString& ownAccountId, const QString& userId,
+                                             const QByteArray& masterKey, const QJsonObject& devices) {
+    if (!LocalVault::isPeerId(userId)) return;
+
+    const QString path = pathFor(ownAccountId);
+    if (path.isEmpty()) return;
+
+    // Read, changed and written under the file's lock, so two lists kept at
+    // once do not lose one another.
+    const QMutexLocker locked(&LocalVault::fileLock(path));
+    QJsonObject peers = readPeers(path, masterKey);
+
+    QJsonObject entry = peers.value(userId).toObject();
+    if (devices.isEmpty()) {
+        if (!entry.contains("devices")) return;
+        entry.remove("devices");
+    } else {
+        entry["devices"] = devices;
+    }
+
+    if (entry.isEmpty()) peers.remove(userId);
+    else peers[userId] = entry;
+    writePeers(path, masterKey, peers);
 }
 
 QString DmPeerIdentityStore::pathFor(const QString& ownAccountId) {

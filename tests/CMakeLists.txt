@@ -47,6 +47,39 @@ synapsys_add_test(tst_dmmessagecrypto  ${CMAKE_SOURCE_DIR}/src/utils/DmMessageCr
         ${CMAKE_SOURCE_DIR}/src/utils/DmRatchet.cpp)
 synapsys_add_test(tst_dmhandshake      ${CMAKE_SOURCE_DIR}/src/network/DmHandshakeService.cpp
         ${CMAKE_SOURCE_DIR}/src/network/PrekeyService.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/DeviceList.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/DmPeerIdentityStore.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp
+        ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
+# Linked devices (17d-1): the link exchange, its words and transfer, the signed device list,
+# this device's id and the account keys, and the per-conversation history agreement.
+synapsys_add_test(tst_cpace            ${CMAKE_SOURCE_DIR}/src/utils/CPace.cpp)
+synapsys_add_test(tst_linkwords        ${CMAKE_SOURCE_DIR}/src/utils/LinkWords.cpp
+        ${CMAKE_SOURCE_DIR}/src/utils/Bip39.cpp)
+synapsys_add_test(tst_devicelist       ${CMAKE_SOURCE_DIR}/src/network/DeviceList.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/DmPeerIdentityStore.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp
+        ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
+synapsys_add_test(tst_linktransfer     ${CMAKE_SOURCE_DIR}/src/network/LinkTransfer.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/DeviceIdentity.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp
+        ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
+# Review round 1: two devices setting up a session at once (C1), and what a removed device does (C2).
+synapsys_add_test(tst_dmsessioncollision ${CMAKE_SOURCE_DIR}/src/network/DmSessionStore.cpp
+        ${CMAKE_SOURCE_DIR}/src/utils/DmRatchet.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp
+        ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
+synapsys_add_test(tst_deviceremoval    ${CMAKE_SOURCE_DIR}/src/network/DeviceList.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/DmPeerIdentityStore.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp
+        ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
+synapsys_add_test(tst_deviceidentity   ${CMAKE_SOURCE_DIR}/src/network/DeviceIdentity.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/AccountKeys.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp
+        ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
+synapsys_add_test(tst_dmconversationstate ${CMAKE_SOURCE_DIR}/src/network/DmConversationState.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/DmSessionStore.cpp
+        ${CMAKE_SOURCE_DIR}/src/utils/DmRatchet.cpp
         ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
 synapsys_add_test(tst_dmratchet        ${CMAKE_SOURCE_DIR}/src/utils/DmRatchet.cpp)
@@ -490,6 +523,10 @@ target_link_libraries(tst_voicesettings PRIVATE Qt6::Multimedia)
 synapsys_add_test(tst_cards)            # header-only
 synapsys_add_test(tst_dmhistorymode)    # header-only
 synapsys_add_test(tst_dmcontrol)        # header-only
+synapsys_add_test(tst_dmwire           ${CMAKE_SOURCE_DIR}/src/network/DeviceList.cpp   # the v54 DM frames (DmWire.h)
+        ${CMAKE_SOURCE_DIR}/src/network/DmPeerIdentityStore.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp
+        ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
 # What may be a reaction, a server emoji's name and token, and a message's reactions.
 synapsys_add_test(tst_expressions)      # header-only
 target_compile_definitions(tst_expressions PRIVATE SYNAPSYS_CLIENT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")

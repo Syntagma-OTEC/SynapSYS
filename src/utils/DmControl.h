@@ -16,6 +16,8 @@
 #pragma once
 
 #include <QJsonDocument>
+#include <QtGlobal>
+#include <sodium.h>
 #include <QJsonObject>
 #include <QString>
 
@@ -38,7 +40,14 @@ namespace synapsys::utils::DmControl {
         Unpin,         ///< The sender unpins one; pinTarget() says which.
         React,         ///< The sender reacts to a message, either side's; parseReaction() says which and with what.
         Unreact,       ///< The sender takes a reaction back; parseReaction() says which and with what.
-        Call           ///< A call's ring, answer or end; parseCall() says which.
+        Call,          ///< A call's ring, answer or end; parseCall() says which.
+
+        // Between one's own devices only (linked devices, 17d), over the self-session:
+
+        RequestAnswered, ///< Another own device answered a person's request; parseRequestAnswered().
+        DeviceName,      ///< Another own device was named or renamed; parseDeviceName().
+        AccountKeys,     ///< The account keys were replaced; parseAccountKeys().
+        AccountKeysAck   ///< Another own device holds the account keys of a version; parseAccountKeysAck().
     };
 
     /** @brief Starts every marker, and nothing typed. */
@@ -65,7 +74,11 @@ namespace synapsys::utils::DmControl {
             case Kind::Unpin:
             case Kind::React:
             case Kind::Unreact:
-            case Kind::Call:        return {};   // carry a payload: see encodeDelete(), encodeEdit(), encodePin(), encodeReaction() and encodeCall()
+            case Kind::Call:
+            case Kind::RequestAnswered:
+            case Kind::DeviceName:
+            case Kind::AccountKeys:
+            case Kind::AccountKeysAck: return {};   // carry a payload: see encodeDelete(), encodeEdit(), encodePin(), encodeReaction(), encodeCall() and the own-device markers
             case Kind::None:        return {};
         }
         return QString(kLead) + QLatin1String(name);
@@ -165,6 +178,134 @@ namespace synapsys::utils::DmControl {
         return true;
     }
 
+    // --- The empty control (17d) -----------------------------------------------------
+
+    /**
+     * @brief A marker that says nothing: sent once over sessions just set up.
+     *
+     * A device that answered a session setup cannot send on it until it has
+     * received something; this is that something. parse() knows it as None,
+     * so every reader, on either path, drops it without a word.
+     */
+    inline QString encodeEmpty() { return QString(kLead) + QLatin1String("empty"); }
+
+    /** @return Whether @p plaintext is the empty control. */
+    inline bool isEmptyControl(const QString& plaintext) { return plaintext == encodeEmpty(); }
+
+    // --- Own-device markers (17d) ---------------------------------------------------
+
+    /** @brief Starts a request-answered marker: "request-answered:<peerUserId>:accept|reject". */
+    inline QString requestAnsweredPrefix() { return QString(kLead) + QLatin1String("request-answered:"); }
+
+    /** @brief Starts a device-name marker: "device-name:<deviceId>:<name>". */
+    inline QString deviceNamePrefix() { return QString(kLead) + QLatin1String("device-name:"); }
+
+    /** @brief Starts an account-keys marker: "account-keys:<base64 of the keys' JSON>". */
+    inline QString accountKeysPrefix() { return QString(kLead) + QLatin1String("account-keys:"); }
+    inline QString accountKeysAckPrefix() { return QString(kLead) + QLatin1String("account-keys-ack:"); }
+
+    /** @brief The longest own-device marker read; account keys are about 150 characters. */
+    inline constexpr int kMaxOwnMarker = 1024;
+
+    /**
+     * @brief Tells one's other devices that this one answered a person's request.
+     * @param peerUserId The person who asked (decimal id).
+     * @param accepted Whether it was accepted.
+     */
+    inline QString encodeRequestAnswered(const QString& peerUserId, bool accepted) {
+        return requestAnsweredPrefix() + peerUserId + (accepted ? QLatin1String(":accept") : QLatin1String(":reject"));
+    }
+
+    /**
+     * @brief Reads a request-answered marker.
+     * @return false unless it is one, with a decimal user id and accept or reject.
+     */
+    inline bool parseRequestAnswered(const QString& plaintext, QString& peerUserId, bool& accepted) {
+        if (!plaintext.startsWith(requestAnsweredPrefix()) || plaintext.size() > kMaxOwnMarker) return false;
+        const QString rest = plaintext.mid(requestAnsweredPrefix().size());
+        const qsizetype colon = rest.indexOf(QLatin1Char(':'));
+        if (colon <= 0 || colon > 20) return false;
+        const QString id = rest.left(colon);
+        const QString answer = rest.mid(colon + 1);
+        for (const QChar c : id)
+            if (c < QLatin1Char('0') || c > QLatin1Char('9')) return false;
+        if (answer != QLatin1String("accept") && answer != QLatin1String("reject")) return false;
+        peerUserId = id;
+        accepted = answer == QLatin1String("accept");
+        return true;
+    }
+
+    /**
+     * @brief Tells one's other devices what a device of the account is called.
+     * @param deviceId The device (32 lower-case hex digits).
+     * @param name Its name, plain text; cleaned by the reader.
+     */
+    inline QString encodeDeviceName(const QString& deviceId, const QString& name) {
+        return deviceNamePrefix() + deviceId + QLatin1Char(':') + name;
+    }
+
+    /**
+     * @brief Reads a device-name marker.
+     * @return false unless it is one with a 32-digit lower-case hex id; the name may be empty.
+     */
+    inline bool parseDeviceName(const QString& plaintext, QString& deviceId, QString& name) {
+        if (!plaintext.startsWith(deviceNamePrefix()) || plaintext.size() > kMaxOwnMarker) return false;
+        const QString rest = plaintext.mid(deviceNamePrefix().size());
+        if (rest.size() < 33 || rest.at(32) != QLatin1Char(':')) return false;
+        const QString id = rest.left(32);
+        for (const QChar c : id)
+            if (!((c >= QLatin1Char('0') && c <= QLatin1Char('9')) || (c >= QLatin1Char('a') && c <= QLatin1Char('f')))) return false;
+        deviceId = id;
+        name = rest.mid(33);
+        return true;
+    }
+
+    /** @brief Hands the account keys (AccountKeys::toJson()) to one's other devices. */
+    inline QString encodeAccountKeys(const QJsonObject& keys) {
+        return accountKeysPrefix()
+             + QString::fromLatin1(QJsonDocument(keys).toJson(QJsonDocument::Compact).toBase64());
+    }
+
+    /**
+     * @brief Reads an account-keys marker.
+     * @return false unless it is one carrying a JSON object; AccountKeys::fromJson() checks the rest.
+     */
+    inline bool parseAccountKeys(const QString& plaintext, QJsonObject& keys) {
+        if (!plaintext.startsWith(accountKeysPrefix()) || plaintext.size() > kMaxOwnMarker) return false;
+        QByteArray raw = QByteArray::fromBase64(plaintext.mid(accountKeysPrefix().size()).toLatin1(),
+                                                QByteArray::AbortOnBase64DecodingErrors);
+        const QJsonDocument doc = QJsonDocument::fromJson(raw);
+
+        // The keys in the clear: not left in a buffer nobody wipes.
+        if (!raw.isEmpty()) sodium_memzero(raw.data(), static_cast<size_t>(raw.size()));
+        if (!doc.isObject()) return false;
+        keys = doc.object();
+        return true;
+    }
+
+    /** @brief Tells one's other devices this one holds the account keys of @p version. */
+    inline QString encodeAccountKeysAck(quint32 version) {
+        return accountKeysAckPrefix() + QString::number(version);
+    }
+
+    /**
+     * @brief Reads an account-keys acknowledgement.
+     * @param version Set to the version it names (from 1).
+     * @return false unless it is one.
+     */
+    inline bool parseAccountKeysAck(const QString& plaintext, quint32& version) {
+        if (!plaintext.startsWith(accountKeysAckPrefix()) || plaintext.size() > 64) return false;
+        const QString digits = plaintext.mid(accountKeysAckPrefix().size());
+        if (digits.isEmpty() || digits.size() > 10) return false;
+        for (const QChar c : digits)
+            if (c < QLatin1Char('0') || c > QLatin1Char('9')) return false;
+        bool ok = false;
+        const qulonglong v = digits.toULongLong(&ok);
+        if (!ok || v == 0 || v > 0xFFFFFFFFull) return false;
+        version = static_cast<quint32>(v);
+        return true;
+    }
+
     inline QString encodeDelete(const QString& messageId) { return deletePrefix() + messageId; }
 
     /**
@@ -230,6 +371,17 @@ namespace synapsys::utils::DmControl {
         {
             QJsonObject signal;
             if (parseCall(plaintext, signal)) return Kind::Call;
+        }
+
+        {
+            QString a, b;
+            bool yes = false;
+            QJsonObject keys;
+            if (parseRequestAnswered(plaintext, a, yes)) return Kind::RequestAnswered;
+            if (parseDeviceName(plaintext, a, b)) return Kind::DeviceName;
+            if (parseAccountKeys(plaintext, keys)) return Kind::AccountKeys;
+            quint32 version = 0;
+            if (parseAccountKeysAck(plaintext, version)) return Kind::AccountKeysAck;
         }
 
         QString id, text;

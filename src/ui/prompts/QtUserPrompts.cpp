@@ -200,6 +200,8 @@ bool QtUserPrompts::askAcceptDmRequest(const QString& peerDisplayName) {
     box->addButton(tr("label.reject"), QMessageBox::RejectRole);
 
     bool accepted = false;
+    dmRequestQuestions_.insert(peerDisplayName, box);
+
     // The wait is the context, not the box: the box can outlive this call by
     // an event or two, and a click then must not write to a frame long gone.
     ask(box, [box, &accepted, acceptBtn](QObject* context) {
@@ -207,7 +209,15 @@ bool QtUserPrompts::askAcceptDmRequest(const QString& peerDisplayName) {
             accepted = clicked == acceptBtn;
         });
     });
+
+    // Another question about the same person may have taken the name meanwhile; that one stays.
+    const auto held = dmRequestQuestions_.constFind(peerDisplayName);
+    if (held != dmRequestQuestions_.constEnd() && (held->isNull() || held->data() == box)) dmRequestQuestions_.remove(peerDisplayName);
     return accepted;
+}
+
+void QtUserPrompts::withdrawDmRequestQuestion(const QString& peerDisplayName) {
+    if (QPointer<QDialog> box = dmRequestQuestions_.value(peerDisplayName)) box->reject();
 }
 
 } // namespace synapsys::ui

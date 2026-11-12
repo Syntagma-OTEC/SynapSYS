@@ -9,6 +9,20 @@
  *
  * Implements IDmKeyStore so DmSessionController can reach the prekey private
  * keys without holding a concrete pointer to this class.
+ *
+ * Since protocol 54 (linked devices) the vault opening is followed by the
+ * device's own file (DeviceIdentity) and a DEVICE_HELLO naming it. What the
+ * server answers decides the rest: the account's first device uploads its
+ * identity keys and prekeys and publishes its device list (version 1, itself);
+ * a linked device verifies and keeps its own list and uploads its prekeys; an
+ * unlinked one waits to be linked (LinkController), or, if it held the
+ * account and was on its own list before, was removed: what it held is
+ * erased when a newer list signed by the account's key leaves it out, and
+ * moved aside into quarantine when nothing confirms it (DeviceRemoval.h).
+ * identityReady() is said once the device is linked, not before.
+ *
+ * DEVICE_HELLO is signed with the device's own key (DeviceIdentity) over the
+ * nonce the server handed this connection, so the id alone proves nothing.
  */
 
 #pragma once
@@ -19,6 +33,9 @@
 #include <QStringList>
 #include <QString>
 
+#include <optional>
+
+#include "src/network/DeviceList.h"
 #include "src/network/PrekeyService.h"
 #include "src/network/DmIdentityService.h"
 #include "src/controllers/dm/IDmKeyStore.h"
@@ -40,6 +57,15 @@ class MessageController;
 class DmIdentityController : public QObject, public IDmKeyStore {
     Q_OBJECT
 public:
+    /** @brief Where this device stands with the server, as the last DEVICE_HELLO answer said. */
+    enum class DeviceState {
+        Unknown,   ///< No answer yet on this connection.
+        First,     ///< The account has no device list: this device is publishing the first.
+        Linked,    ///< On the account's list: DM works.
+        Unlinked   ///< Not on the list: to be linked (LinkController), or Start over.
+    };
+    Q_ENUM(DeviceState)
+
     /**
      * @brief Builds the controller.
      * @param session The per-login session state.
@@ -64,6 +90,12 @@ public:
      * password change or recovery is forgotten. Call on logout.
      */
     void resetPending();
+
+    /** @return Where this device stands; see DeviceState. */
+    DeviceState deviceState() const { return deviceState_; }
+
+    /** @return The most devices the server allows an account (from DEVICE_HELLO), 5 until it said. */
+    int maxDevices() const { return maxDevices_; }
 
 public slots:
     /**
@@ -197,9 +229,66 @@ public slots:
      */
     void onSeedPhraseRecoverySubmitted(const QString& accountId);
 
+    /**
+     * @brief Start over, from an unlinked device (or a first one held back, see deviceListLost()):
+     *        a new identity, and this device the account's only one.
+     *
+     * Erases the account's material here first (keeping the vault and this
+     * device's id), makes new identity keys and account keys, and uploads the
+     * keys with reset: the server drops the old list and every other
+     * device's prekeys and mailboxes and ends their connections. Its answer
+     * (state first) then publishes the new list. The caller asks twice.
+     *
+     * @return false when this device is neither unlinked nor held back, or the vault is not open.
+     */
+    bool startOver();
+
+    /**
+     * @brief Reads the identity a link transfer just wrote, and names this device to the server again.
+     *
+     * For LinkController once the transfer is in and the old device has
+     * published the list with this one on it: DEVICE_HELLO again, which now
+     * answers linked.
+     *
+     * @return false when the written identity does not open, or did not sign
+     *         the account's device list that came with it.
+     */
+    bool reloadAfterLink();
+
+    /**
+     * @brief Whether the identity a link wrote signed the account's device list it wrote with it.
+     *
+     * Asked before the new device tells the old one it is done, so a device never goes on the
+     * list without the account's key. What the link wrote is removed when it did not.
+     */
+    bool transferredIdentityValid();
+
+    /** @brief Names this device to the server again (the list changed with this one on it). */
+    void sendHelloAgain();
+
 signals:
-    /** @brief Identity and prekeys are provisioned and uploaded. */
+    /** @brief Identity and prekeys are provisioned and uploaded, and this device is linked. */
     void identityReady();
+
+    /**
+     * @brief The server answered DEVICE_HELLO, or a published first list made this device linked.
+     * @param state Where this device stands now.
+     */
+    void deviceStateChanged(synapsys::controller::DmIdentityController::DeviceState state);
+
+    /**
+     * @brief This device is not on the account's list: the link page.
+     * @param removed true when it was on it before (removed by another device): what it had for
+     *        the account is erased or moved aside already, the vault and this device's own file
+     *        kept, so it can be linked again at once; false for a device new to the account.
+     */
+    void deviceUnlinked(bool removed);
+
+    /**
+     * @brief The server holds no device list for an account this device saw one for, or other
+     *        identity keys a first device may not replace: nothing is published; the user may start over.
+     */
+    void deviceListLost();
 
     /**
      * @brief Setup failed; the session is left without DM identity.
@@ -260,6 +349,86 @@ private:
 
     /** @brief Since the last replenish; invalid before the first. */
     QElapsedTimer lastReplenish_;
+
+    /** @brief See deviceState(). */
+    DeviceState deviceState_ = DeviceState::Unknown;
+
+    /** @brief See maxDevices(). */
+    int maxDevices_ = 5;
+
+    /** @brief DEVICE_HELLO went on this connection. */
+    bool helloSent_ = false;
+
+    /** @brief identityReady() was said for this login. */
+    bool readyEmitted_ = false;
+
+    /** @brief A HELLO refused with SERVER_BUSY was asked again on this connection. */
+    bool busyRetried_ = false;
+
+    /** @brief How long before a HELLO refused with SERVER_BUSY is asked again. */
+    static constexpr int kBusyRetryMs = 800;
+
+    /** @brief The own list is being fetched to decide whether this unlinked device was removed. */
+    bool checkingRemoval_ = false;
+
+    /** @brief The version of the last own list that named this device, for that decision. */
+    quint32 removalSince_ = 0;
+
+    /** @brief A HELLO was asked again because the fetched list still names this device. */
+    bool helloAgainForList_ = false;
+
+    /** @brief The verified own list this device was linked on in this session, if any. */
+    std::optional<quint32> linkedVersion_;
+
+    /** @brief A first device held back: see deviceListLost(). */
+    bool blockedFirst_ = false;
+
+    /** @brief Start over was sent: its answer (first) publishes, whatever list was held. */
+    bool startingOver_ = false;
+
+    /** @brief The first list this device published and waits to hear taken. */
+    std::optional<network::DeviceList> publishingFirst_;
+
+    /** @brief Answers DEVICE_HELLO and the first list's publication. */
+    void onDeviceFrame(quint32 magic, const QJsonObject& obj);
+
+    /** @brief Sends DEVICE_HELLO once per connection, when the vault is open and no password change holds it. */
+    void sendHello();
+
+    /** @brief The account has no list: keys, prekeys, then the first list. */
+    void becomeFirst();
+
+    /** @brief On the list: verify and keep it, prekeys, and identityReady(). */
+    void becomeLinked(const QJsonObject& hello);
+
+    /** @brief Says identityReady() once per login, with what follows it. */
+    void announceReady();
+
+    /** @brief Not on the list: new (link page), or on a list once (the own list is fetched to decide). */
+    void becomeUnlinked();
+
+    /** @brief The own list fetched for an unlinked device that was on a list: erase, quarantine or neither. */
+    void onOwnListForRemoval(const QJsonObject& answer);
+
+    /**
+     * @brief DEVICE_REMOVED ended the connection: erase on a newer own list without this device, else nothing.
+     *
+     * Anything short of an erase is left to the next HELLO's answer, which fetches the list then.
+     * @param listJson The list the server passed on with it, used when the account's key signed it.
+     */
+    void onRemovedWhileConnected(const QJsonObject& listJson);
+
+    /**
+     * @brief Gives up what this device holds for the account, keeping the vault and its own file.
+     * @param erase true to delete it (confirmed by the account's key), false to move it into quarantine.
+     */
+    void giveUpAccountMaterial(bool erase);
+
+    /**
+     * @brief Takes up the identity on disk when it is not the one in the session (a link brought it).
+     * @return Whether it was replaced.
+     */
+    bool reloadIdentityIfReplaced();
 
     /**
      * @brief Loads or generates the prekey bundle and uploads it.

@@ -60,6 +60,12 @@ public:
     static void saveDetails(QWidget* parent, bool codesOnly, const QString& accountId,
                             const QStringList& backupCodes, const QStringList& mnemonic);
 
+    /**
+     * @brief A line said first, above the warning: why the old codes stopped working.
+     * @param line The line, already translated; plain text (it can hold a device's name).
+     */
+    void setLeadLine(const QString& line);
+
 protected:
     /** @brief Re-reads every string after a language switch. */
     void retranslate() override;
@@ -81,6 +87,7 @@ private:
     QString accountId_;
     QStringList backupCodes_;
     QStringList mnemonic_;
+    QString leadLine_;
 
     QLabel* warning_ = nullptr;
     QLabel* accountIdLabel_ = nullptr;

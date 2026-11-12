@@ -4631,6 +4631,7 @@ QPushButton#loginPrimary:focus {
 
 /* The way on from a step (Next, Done, Finish, the owner's first step): bolder than the rest, as tall. */
 QPushButton#welcomeFirst,
+QPushButton#devicePopupConfirm,
 QPushButton#stepNext {
     font-weight: 600;
 }
@@ -6204,4 +6205,251 @@ QLabel#pictureSpec {
     font-size: @type-fine-size@;
     font-weight: @type-fine-weight@;
     padding-top: 4px;
+}
+
+/* =====================
+   Linked devices (17d): Settings › Security › Devices, its pop-ups, and the link page
+   ===================== */
+QFrame#settingsCard QWidget#deviceRow {
+    background: transparent;
+    border-top: 1px solid @hover-surface@;
+}
+
+QFrame#settingsCard QWidget#deviceRow[leading="true"] {
+    border-top: none;
+}
+
+QFrame#settingsCard QLabel#deviceTile {
+    background-color: @hover-surface@;
+    border-radius: 8px;
+}
+
+QFrame#settingsCard QLabel#deviceName {
+    color: @text-bright@;
+    font-size: @type-heading-size@;
+    font-weight: @type-heading-weight@;
+}
+
+QFrame#settingsCard QLabel#deviceThisPill {
+    background-color: @border-hover@;
+    color: @text-bright@;
+    border-radius: 4px;
+    padding: 0 6px;
+    font-size: @type-badge-size@;
+    font-weight: @type-badge-weight@;
+}
+
+QFrame#settingsCard QLabel#deviceSub,
+QFrame#settingsCard QLabel#devicesHint {
+    color: @text-muted@;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
+}
+
+/* The pop-ups: Link a device, Remove a device. */
+QLabel#devicePopupTitle {
+    color: @text-bright@;
+    font-size: @type-title-size@;
+    font-weight: @type-title-weight@;
+}
+
+QLabel#devicePopupText {
+    color: @text-primary@;
+    font-size: @type-body-size@;
+    font-weight: @type-body-weight@;
+}
+
+QFrame#devicePopupNotes {
+    background: transparent;
+    border: 1px solid @border@;
+    border-radius: 8px;
+}
+
+QFrame#devicePopupDot {
+    background-color: @text-faint@;
+    border: none;
+    border-radius: 3px;
+}
+
+QLabel#devicePopupNote {
+    background: transparent;
+    color: @text-primary@;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
+}
+
+QLabel#devicePopupFieldName {
+    color: @text-primary@;
+    font-size: @type-label-size@;
+    font-weight: @type-label-weight@;
+}
+
+QLabel#devicePopupSmallLabel {
+    color: @text-muted@;
+    font-size: @type-fine-size@;
+    font-weight: @type-fine-weight@;
+}
+
+QLabel#devicePopupProgress,
+QLabel#linkReceiving {
+    color: @text-muted@;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
+}
+
+QLabel#devicePopupFine,
+QLabel#linkFine {
+    color: @text-faint@;
+    font-size: @type-fine-size@;
+    font-weight: @type-fine-weight@;
+}
+
+QLineEdit#devicePopupField,
+QLineEdit#linkWord {
+    background-color: @bg-base@;
+    border: 1px solid @border-hover@;
+    border-radius: 8px;
+    color: @text-bright@;
+    padding: 0 10px;
+}
+
+QLineEdit#devicePopupField {
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
+}
+
+QLineEdit#devicePopupField:focus,
+QLineEdit#linkWord:focus {
+    border-color: @accent@;
+}
+
+/* A word not on the list, marked at once. */
+QLineEdit#linkWord[invalid="true"] {
+    border-color: @text-disabled@;
+}
+
+QProgressBar#devicePopupBar {
+    background-color: @border@;
+    border: none;
+    border-radius: 3px;
+}
+
+QProgressBar#devicePopupBar::chunk {
+    background-color: @accent@;
+    border-radius: 3px;
+}
+
+QPushButton#devicePopupClose,
+QPushButton#devicePopupClose:focus {
+    background: transparent;
+    border: none;
+    border-radius: 8px;
+    padding: 0;
+    min-height: 0;
+}
+
+QPushButton#devicePopupClose:hover {
+    background-color: @hover-surface@;
+}
+
+/* The link page: one card in the middle of the window. */
+QFrame#linkCard {
+    background-color: @bg-panel@;
+    border: 1px solid @border@;
+    border-radius: 12px;
+}
+
+QFrame#linkCard QLabel,
+QWidget#linkMiddle,
+QWidget#linkMiddlePage {
+    background: transparent;
+}
+
+QLabel#linkContext {
+    color: @text-muted@;
+    font-size: @type-label-size@;
+    font-weight: @type-label-weight@;
+}
+
+QLabel#linkTitle {
+    color: @text-bright@;
+    font-size: @type-display-size@;
+    font-weight: @type-display-weight@;
+}
+
+QLabel#linkLead {
+    color: @text-primary@;
+    font-size: @type-body-size@;
+    font-weight: @type-body-weight@;
+}
+
+QFrame#linkWordCell {
+    background-color: @bg-base@;
+    border: 1px solid @border-hover@;
+    border-radius: 8px;
+}
+
+QFrame#linkWordCell QLabel {
+    border: none;
+}
+
+QLabel#linkWordNumber {
+    color: @text-faint@;
+    font-size: @type-fine-size@;
+    font-weight: @type-fine-weight@;
+}
+
+QLabel#linkWordText {
+    color: @text-bright@;
+}
+
+QFrame#linkCard QLabel#linkConfirmOther {
+    background-color: @bg-base@;
+    border: 1px solid @border-hover@;
+    border-radius: 8px;
+    padding: 0 12px;
+    color: @text-bright@;
+    font-size: @type-body-size@;
+    font-weight: @type-body-weight@;
+}
+
+QFrame#linkWaiting {
+    background-color: @bg-elevated@;
+    border: none;
+    border-radius: 8px;
+}
+
+QLabel#linkWaitingText {
+    color: @text-primary@;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
+}
+
+QFrame#linkRule {
+    background-color: @border@;
+    border: none;
+}
+
+QLabel#linkNoDevice {
+    color: @text-primary@;
+    font-size: @type-label-size@;
+    font-weight: @type-label-weight@;
+}
+
+QPushButton#linkStartOver {
+    background: transparent;
+    color: @danger@;
+    border: none;
+    padding: 0 14px;
+    min-height: 32px;
+}
+
+QPushButton#linkStartOver:hover {
+    background-color: @hover-surface@;
+}
+
+QPushButton#linkStartOver:focus {
+    border: 2px solid @accent-hover@;
+    padding: 0 12px;
+    min-height: 28px;
 }

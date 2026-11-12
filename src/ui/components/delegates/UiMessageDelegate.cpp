@@ -781,6 +781,7 @@ int UiMessageDelegate::bandsAboveHeight(const QModelIndex& index) const {
 // --- Messages from blocked people --------------------------------------------
 
 namespace {
+    constexpr int kDeviceLinePad = 10;   ///< Above and below a device line's words.
     constexpr int kBlockedGap = 4;       ///< Above and below the placeholder.
     constexpr int kBlockedButtonGap = 6; ///< Between the button and the placeholder's right edge.
     constexpr int kBlockedGlyph = 15;
@@ -2298,6 +2299,34 @@ void UiMessageDelegate::paint(QPainter* painter, const QStyleOptionViewItem& row
     if (faded) painter->restore();
 }
 
+void UiMessageDelegate::paintDeviceLine(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index,
+                                        bool removed) const {
+    const auto& theme = synapsys::theme::ThemeColors::instance();
+    const QColor tone = theme.color(QStringLiteral("text-muted"));
+    const QFont font = synapsys::theme::textFont(synapsys::theme::Text::Meta, option.font);
+    const QFontMetrics fm(font);
+    constexpr int kIcon = 14, kGap = 8, kSide = 12;
+
+    // One call: a name holding "%2" stays a name.
+    const QString who = index.data(UiMessageModel::ContentRole).toString();
+    const QString when = index.data(UiMessageModel::TimestampRole).toString();
+    const QString line = removed ? tr("label.deviceLineRemoved").arg(who, when) : tr("label.deviceLineAdded").arg(who, when);
+
+    // Centred as one piece, the words cut short when the column is narrow.
+    const int room = std::max(0, option.rect.width() - 2 * kSide - kIcon - kGap);
+    const QString shown = fm.elidedText(line, Qt::ElideRight, room);
+    const int width = kIcon + kGap + fm.horizontalAdvance(shown);
+    const int left = option.rect.left() + std::max(kSide, (option.rect.width() - width) / 2);
+
+    const int iconTop = option.rect.top() + (option.rect.height() - kIcon) / 2;
+    painter->drawPixmap(QPoint(left, iconTop), synapsys::ui::iconPixmap(removed ? u"device-removed" : u"device", kIcon, tone,
+                                                                      painter->device()->devicePixelRatioF()));
+    painter->setFont(font);
+    painter->setPen(tone);
+    painter->drawText(QRect(left + kIcon + kGap, option.rect.top(), fm.horizontalAdvance(shown) + 2, option.rect.height()),
+                      Qt::AlignVCenter, shown);
+}
+
 void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewItem& option,
                                      const QModelIndex& index) const
 {
@@ -2341,6 +2370,13 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
             painter->drawText(QRect(x, option.rect.top(), fm.horizontalAdvance(tr("action.callBack")) + 2, option.rect.height()),
                               Qt::AlignVCenter, tr("action.callBack"));
         }
+        painter->restore();
+        return;
+    }
+
+    // A contact's device line: the device, then who, when, and for an added one that the safety words stay.
+    if (const QString change = index.data(UiMessageModel::DeviceChangeRole).toString(); !change.isEmpty()) {
+        paintDeviceLine(painter, option, index, change == QLatin1String("removed"));
         painter->restore();
         return;
     }
@@ -4770,6 +4806,11 @@ QSize UiMessageDelegate::sizeHint(const QStyleOptionViewItem& row,
 QSize UiMessageDelegate::messageSizeHint(const QStyleOptionViewItem& option,
                                          const QModelIndex& index) const
 {
+    if (!index.data(UiMessageModel::DeviceChangeRole).toString().isEmpty()) {
+        const QFontMetrics fm(synapsys::theme::textFont(synapsys::theme::Text::Meta, option.font));
+        return QSize(option.rect.width(), fm.height() + 2 * kDeviceLinePad);
+    }
+
     if (index.data(UiMessageModel::DividerRole).toBool()) {
         return QSize(option.rect.width(), 28);
     }

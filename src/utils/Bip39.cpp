@@ -310,6 +310,24 @@ namespace synapsys::crypto {
         return out;
     }
 
+    QString bip39Word(int index) {
+        if (index < 0 || index >= kBip39WordCount) return {};
+        return QString::fromLatin1(BIP39_WORDLIST[static_cast<size_t>(index)]);
+    }
+
+    int bip39Index(const QString& word) {
+        // The list is sorted: a binary search, compared in place.
+        int lo = 0, hi = kBip39WordCount - 1;
+        while (lo <= hi) {
+            const int mid = (lo + hi) / 2;
+            const int cmp = word.compare(QLatin1String(BIP39_WORDLIST[static_cast<size_t>(mid)]));
+            if (cmp == 0) return mid;
+            if (cmp < 0) hi = mid - 1;
+            else lo = mid + 1;
+        }
+        return -1;
+    }
+
     bool validateMnemonic(const QStringList& typed) {
         const QStringList words = normalizedMnemonic(typed);
         if (words.size() != 10) return false;

@@ -75,6 +75,7 @@ public:
         PinnedRole,                         ///< Whether it is pinned.
         NoticeTargetRole,                   ///< For the notice of a pin, the message pinned; empty otherwise.
         CallOutcomeRole,                    ///< For a DM call's line, how it went ("ended:<s>", "missed", …); empty otherwise.
+        DeviceChangeRole,                   ///< For a DM's device line, "added" or "removed"; empty otherwise.
         ReactionsRole,                      ///< Its reactions, as a QVector<model::Reaction>.
         StickerRole,                        ///< The server sticker it is, as its id; 0 for any other message.
         ThreadIdRole,                       ///< The thread started from it; empty for none.

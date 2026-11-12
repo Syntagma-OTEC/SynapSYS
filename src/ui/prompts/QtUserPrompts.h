@@ -7,6 +7,7 @@
 #pragma once
 
 #include <QCoreApplication>
+#include <QHash>
 #include <QPointer>
 #include <QWidget>
 
@@ -94,6 +95,8 @@ public:
      */
     bool askAcceptDmRequest(const QString& peerDisplayName) override;
 
+    void withdrawDmRequestQuestion(const QString& peerDisplayName) override;
+
 private:
     /**
      * @brief The window the prompts are shown over.
@@ -125,6 +128,9 @@ private:
 
     /** @brief The trust question while it is up, so it can be withdrawn. */
     QPointer<QDialog> identityQuestion_;
+
+    /** @brief The DM request questions while they are up, by the name each asks about, so they can be withdrawn. */
+    QHash<QString, QPointer<QDialog>> dmRequestQuestions_;
 };
 
 } // namespace synapsys::ui

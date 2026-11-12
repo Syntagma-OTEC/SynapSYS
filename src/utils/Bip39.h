@@ -86,4 +86,21 @@ bool validateMnemonic(const QStringList& words);
  */
 QStringList normalizedMnemonic(const QStringList& words);
 
+/** @brief How many words the BIP39 English list has: 2048. */
+constexpr int kBip39WordCount = 2048;
+
+/**
+ * @brief One word of the BIP39 English list, which is sorted.
+ * @param index 0..kBip39WordCount-1.
+ * @return The word, or an empty string for an index out of range.
+ */
+QString bip39Word(int index);
+
+/**
+ * @brief Where a word is on the BIP39 English list.
+ * @param word The word, exactly (lower case, no spaces).
+ * @return Its index, or -1 when it is not on the list.
+ */
+int bip39Index(const QString& word);
+
 } // namespace synapsys::crypto

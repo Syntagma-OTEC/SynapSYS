@@ -897,6 +897,7 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
 
     case NoticeTargetRole: return msg.kind() == QLatin1String("pin") ? msg.target() : QString();
     case CallOutcomeRole: return msg.kind() == QLatin1String("call") ? msg.target() : QString();
+    case DeviceChangeRole: return msg.kind() == QLatin1String("device") ? msg.target() : QString();
     case TimestampRole: return DateTimeFormat::instance().messageTimestamp(msg.timestamp().toLocalTime());
     case ShortTimeRole: return DateTimeFormat::instance().formatTime(msg.timestamp().toLocalTime().time());
     case ContinuationRole: return continuesPrevious(row);

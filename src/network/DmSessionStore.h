@@ -1,7 +1,17 @@
 /**
  * @file DmSessionStore.h
- * @brief On-disk store for one conversation's ratchet state per peer.
+ * @brief On-disk store for the ratchet state of each device session with a peer.
  * @author SashexSRB
+ *
+ * Since protocol 54 (linked devices) a conversation with a person is a set
+ * of device sessions: one ratchet per device of theirs (and per other device
+ * of one's own, for the copies of what one sends). Each is kept in
+ * dm_session_<account>_<peer>_<device>.json. What is agreed per conversation
+ * (history kept or not) is in DmConversationState, not here.
+ *
+ * Files from before protocol 54 (dm_session_<account>_<peer>.json, one per
+ * person) cannot work any more (new prekeys, DM-v4); see
+ * DmConversationState::adoptLegacySessions().
  *
  * The file is sealed at rest under the account's master key, so the on-disk
  * copy is useless without it. See LocalVault.h.
@@ -23,96 +33,193 @@ namespace synapsys::network {
 
     /**
      * @class DmSessionStore
-     * @brief Seals, reopens and deletes the ratchet state of one conversation.
+     * @brief Seals, reopens and deletes the ratchet state of each device session.
+     *
+     * GUI thread for everything but load() and store(), which may run on a
+     * worker (they then neither read nor fill the in-memory cache).
      */
     class DmSessionStore {
     public:
         /**
          * @struct Session
-         * @brief Everything kept about one conversation between messages.
+         * @brief Everything kept about one device session between messages.
          */
         struct Session {
             crypto::DmRatchet::State ratchet; ///< The ratchet, mid-conversation.
 
             /**
-             * @brief Whether what this side sends is written to disk.
+             * @brief A second ratchet that only receives, when both devices set up a session at once.
              *
-             * History is kept, or not, per direction, and each direction
-             * switches at a marker inside its own stream of messages: the
-             * sender flips its flag as it sends the marker, the receiver as
-             * it reads it. Both ends therefore agree, message by message, on
-             * what was kept, even with messages crossing in flight.
+             * Invalid when there is none. See collide(): one side's first
+             * messages were sealed under the session the other side did not
+             * keep, and still decrypt with this. Dropped once the active
+             * ratchet hears a new ratchet key, kAlternateLifetimeMs after it
+             * first decrypted, or with the next setup, whichever comes first.
              */
-            bool keepOutgoing = true;
-            bool keepIncoming = true;  ///< Whether what the peer sends is written to disk.
+            crypto::DmRatchet::State alternate;
 
-            /**
-             * @brief The mode this side has asked for or agreed to, while the switch is under way.
-             *
-             * "on", "off", or empty when nothing is being changed. A marker
-             * from the peer is honoured only for the mode agreed here.
-             */
-            QString agreedMode;
-
-            /** @return Whether any of the conversation is being kept off disk. */
-            bool ephemeral() const { return !keepOutgoing || !keepIncoming; }
+            /** @brief When the alternate first decrypted a message (ms since the epoch); 0 before. */
+            qint64 alternateOpenedAtMs = 0;
         };
 
-        /**
-         * @brief Whether a usable session with this peer is stored.
-         *
-         * @param ownAccountId The local account.
-         * @param peerUserId The other participant.
-         * @return true if a session file exists.
-         */
-        static bool exists(const QString& ownAccountId, const QString& peerUserId);
+        /** @brief How long the alternate is kept once it has decrypted something. */
+        static constexpr qint64 kAlternateLifetimeMs = 10LL * 60 * 1000;
+
+        /** @brief Which ratchet opened a message, if any. */
+        enum class Opened { None, Active, Alternate };
 
         /**
-         * @brief Everyone the local account has a stored session with.
+         * @brief Whether @p state is an initiator that has heard nothing back yet.
+         *
+         * Its sending chain was made at setup and nothing has been received
+         * on it: a request crossing it from the same device is a collision.
+         */
+        static bool unansweredInitiator(const crypto::DmRatchet::State& state) {
+            return state.isValid() && !state.sendChainKey.isEmpty() && state.receiveChainKey.isEmpty();
+        }
+
+        /**
+         * @brief The tie-break of a collision: whether this side keeps its initiator.
+         *
+         * The side with the lower (user id, device id) keeps its own
+         * initiator as the active session; the other takes the responder.
+         * User ids compare as numbers, device ids as text.
+         */
+        static bool keepsInitiator(const QString& ownUserId, const QString& ownDeviceId,
+                                   const QString& peerUserId, const QString& peerDeviceId) {
+            const quint64 own = ownUserId.toULongLong(), peer = peerUserId.toULongLong();
+            if (own != peer) return own < peer;
+            return ownDeviceId < peerDeviceId;
+        }
+
+        /**
+         * @brief The session after a request crossed an unanswered initiator of the same device.
+         *
+         * The lower side keeps its initiator active and the responder as the
+         * receive-only alternate; the higher side takes the responder and
+         * keeps its old initiator as the alternate. Either way both sides
+         * read what the other sent under either session.
+         *
+         * @param initiator The unanswered initiator held.
+         * @param responder The responder the request just made.
+         * @param keepInitiator keepsInitiator() for this side.
+         */
+        static Session collide(const crypto::DmRatchet::State& initiator, const crypto::DmRatchet::State& responder,
+                               bool keepInitiator) {
+            Session out;
+            out.ratchet = keepInitiator ? initiator : responder;
+            out.alternate = keepInitiator ? responder : initiator;
+            return out;
+        }
+
+        /**
+         * @brief Whether a device request crosses the session held, rather than replacing it.
+         *
+         * Only a silent device request whose sender held no session with
+         * this device when it built it (@p replaces false), against an
+         * initiator held here that has heard nothing back: two first setups
+         * at once. A request that replaces a session the sender dropped, or a
+         * person's request, simply takes the place of whatever is held.
+         *
+         * @param held The session held with the requesting device (invalid when none).
+         * @param deviceRequest Whether the request is a silent device session.
+         * @param replaces The request's replaces flag.
+         */
+        static bool crosses(const crypto::DmRatchet::State& held, bool deviceRequest, bool replaces) {
+            return deviceRequest && !replaces && unansweredInitiator(held);
+        }
+
+        /**
+         * @brief The session to store once a request from a device is completed.
+         *
+         * A crossing (see crosses()) keeps both, as collide() says; anything
+         * else is the responder alone, the session held before is not kept.
+         *
+         * @param held The session held with the requesting device (an invalid ratchet when none).
+         * @param responder The responder the request just made.
+         * @param deviceRequest Whether the request is a silent device session.
+         * @param replaces The request's replaces flag.
+         * @param keepInitiator keepsInitiator() for this side.
+         */
+        static Session afterRequest(const Session& held, const crypto::DmRatchet::State& responder, bool deviceRequest,
+                                    bool replaces, bool keepInitiator) {
+            if (crosses(held.ratchet, deviceRequest, replaces)) return collide(held.ratchet, responder, keepInitiator);
+            Session out;
+            out.ratchet = responder;
+            return out;
+        }
+
+        /**
+         * @brief Opens a received message with the active ratchet, then the alternate.
+         *
+         * Each is tried on a copy and kept only if @p open accepts the key it
+         * gives: a message that decrypts with neither changes nothing. The
+         * alternate is never promoted. It goes as soon as the active ratchet
+         * opens a message under a ratchet key it had not heard before (the
+         * other side has what this side sent there, and sends nothing more
+         * under the other session), and at the latest kAlternateLifetimeMs
+         * after its first success.
+         *
+         * @param session The session; updated with what opened the message.
+         * @param header The message's ratchet header.
+         * @param open Tries a message key; true when it decrypted the message.
+         * @param nowMs The time, for the alternate's lifetime.
+         * @return Which ratchet opened it.
+         */
+        static Opened receive(Session& session, const crypto::DmRatchet::Header& header,
+                              const std::function<bool(const QByteArray& messageKey)>& open, qint64 nowMs);
+
+        /**
+         * @brief Whether a session with this device of the peer is stored.
          * @param ownAccountId The local account.
-         * @return Their user ids.
+         * @param peerUserId The other participant (one's own user id for own devices).
+         * @param deviceId The device, 32 lower-case hex digits.
+         */
+        static bool exists(const QString& ownAccountId, const QString& peerUserId, const QString& deviceId);
+
+        /** @return Whether a session with any device of the peer is stored. */
+        static bool existsAny(const QString& ownAccountId, const QString& peerUserId);
+
+        /**
+         * @brief Everyone the local account has at least one device session with.
+         * @param ownAccountId The local account.
+         * @return Their user ids, each once.
          */
         static QStringList peers(const QString& ownAccountId);
+
+        /**
+         * @brief The devices of a peer a session is stored with.
+         * @return Their ids, sorted.
+         */
+        static QStringList devices(const QString& ownAccountId, const QString& peerUserId);
 
         /**
          * @brief Unseals the stored session.
          * @param ownAccountId The local account.
          * @param peerUserId The other participant.
+         * @param deviceId Their device.
          * @param masterKey The local account's master key.
-         * @return The ratchet state and the conversation's ephemeral flag.
+         * @return The ratchet state.
          * @throws std::runtime_error if absent, if @p masterKey is wrong, or if the file is corrupt.
          */
-        static Session load(const QString& ownAccountId, const QString& peerUserId, const QByteArray& masterKey);
+        static Session load(const QString& ownAccountId, const QString& peerUserId, const QString& deviceId,
+                            const QByteArray& masterKey);
 
         /**
-         * @brief Seals and writes the ratchet state, replacing any previous one.
+         * @brief Seals and writes the session, replacing any previous one.
          *
          * Must be called after every message in either direction: a chain step
          * taken in memory and not written back is taken again, reusing a key.
          * On disk when it returns; a message received may use storeLater().
          *
-         * @param ownAccountId The local account.
-         * @param peerUserId The other participant.
-         * @param masterKey The local account's master key.
-         * @param ratchet The state to write.
-         * @param ephemeral Whether history is kept off disk for this conversation.
+         * @throws std::runtime_error when an id is malformed or the file cannot be written.
          */
-        static void store(const QString& ownAccountId, const QString& peerUserId,
-                           const QByteArray& masterKey,
-                           const crypto::DmRatchet::State& ratchet, bool ephemeral);
+        static void store(const QString& ownAccountId, const QString& peerUserId, const QString& deviceId,
+                          const QByteArray& masterKey, const Session& session);
 
-        /**
-         * @brief Seals and writes a whole session, its history flags included.
-         *
-         * The same rule as the other overload: after every message.
-         *
-         * @param ownAccountId The local account.
-         * @param peerUserId The other participant.
-         * @param masterKey The local account's master key.
-         * @param session The session to write.
-         */
-        static void store(const QString& ownAccountId, const QString& peerUserId,
-                           const QByteArray& masterKey, const Session& session);
+        /** @brief store() for a bare ratchet state. */
+        static void store(const QString& ownAccountId, const QString& peerUserId, const QString& deviceId,
+                          const QByteArray& masterKey, const crypto::DmRatchet::State& ratchet);
 
         /**
          * @brief Records a session that came of a message received, written a moment later.
@@ -121,15 +228,10 @@ namespace synapsys::network {
          * thread of its own after a short wait, so a backlog of messages is a
          * write, not one each. Not for what is sent: a chain step taken for a
          * message that goes out must be on disk before it does, which store()
-         * does. A conversation not open here is written now.
-         *
-         * @param ownAccountId The local account.
-         * @param peerUserId The other participant.
-         * @param masterKey The local account's master key.
-         * @param session The session to keep.
+         * does. A session not open here is written now.
          */
-        static void storeLater(const QString& ownAccountId, const QString& peerUserId,
-                                const QByteArray& masterKey, const Session& session);
+        static void storeLater(const QString& ownAccountId, const QString& peerUserId, const QString& deviceId,
+                               const QByteArray& masterKey, const Session& session);
 
         /** @brief Hands everything changed to the writer thread now, without waiting for it. */
         static void flush();
@@ -158,27 +260,28 @@ namespace synapsys::network {
         static void closeAll();
 
         /**
-         * @brief Deletes the stored session, ending the conversation's ability to decrypt.
-         * @param ownAccountId The local account.
-         * @param peerUserId The other participant.
+         * @brief Deletes one device session (the device was removed from the peer's list).
          */
-        static void remove(const QString& ownAccountId, const QString& peerUserId);
+        static void remove(const QString& ownAccountId, const QString& peerUserId, const QString& deviceId);
 
         /**
-         * @brief Format of the stored file.
+         * @brief Deletes every device session with the peer, ending the conversation's ability to decrypt.
+         */
+        static void removeAll(const QString& ownAccountId, const QString& peerUserId);
+
+        /**
+         * @brief Format of the stored file: 3 since protocol 54 (ratchet only, per device).
          *
          * Kept outside the sealed payload so it can be read without the master key.
          */
-        static constexpr int kFormatVersion = 2;
+        static constexpr int kFormatVersion = 3;
 
     private:
         /**
-         * @brief Where this conversation's session file lives.
-         * @param ownAccountId The local account.
-         * @param peerUserId The other participant.
-         * @return Absolute path to the sealed file.
+         * @brief Where this device session's file lives.
+         * @return Absolute path to the sealed file, empty when an id is malformed.
          */
-        static QString pathFor(const QString& ownAccountId, const QString& peerUserId);
+        static QString pathFor(const QString& ownAccountId, const QString& peerUserId, const QString& deviceId);
     };
 
 }

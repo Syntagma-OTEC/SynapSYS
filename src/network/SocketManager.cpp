@@ -207,7 +207,9 @@ SocketManager::SocketManager(MessageController* messageController, QObject* pare
                 reasonCode == QLatin1String("BANNED_BY_ADMIN") ||
                 reasonCode == QLatin1String("ACCOUNT_DELETED") ||
                 reasonCode == QLatin1String("PASSWORD_CHANGED") ||
-                reasonCode == QLatin1String("SESSION_REVOKED")) {
+                reasonCode == QLatin1String("SESSION_REVOKED") ||
+                reasonCode == QLatin1String("DEVICE_ELSEWHERE") ||
+                reasonCode == QLatin1String("DEVICE_REMOVED")) {
                 disarmReconnect();
                 endedByServer_ = true;
             }
@@ -579,6 +581,16 @@ void SocketManager::beginConnection(
                         if (!sessionLegacy_) wipe(pendingLegacyCredential_);
                     }
 
+                    // What this connection's device signs to name itself (DEVICE_HELLO),
+                    // and the account it signs for. A failed login holds neither.
+                    deviceNonce_.clear();
+                    helloInFlight_ = false;
+                    loggedInUserId_.clear();
+                    if (success) {
+                        takeDeviceNonce(login);
+                        loggedInUserId_ = login.value("user").toObject().value("userId").toString();
+                    }
+
                     // What the next login resumes with. Anything not shaped
                     // like a token is not kept, and the login goes on without.
                     const QString token = login.value("resumeToken").toString();
@@ -593,6 +605,13 @@ void SocketManager::beginConnection(
                 // Answers only to what was asked on this connection: a recovery
                 // answer unasked would end a live session, a registration one
                 // would set up an account nobody made here.
+                // A HELLO answer may hand out the nonce a second HELLO signs; every answer,
+                // a refusal too, carries the one to sign next.
+                if (req.header.magic == MAGIC_DEVICE_HELLO_RESPONSE) {
+                    helloInFlight_ = false;
+                    takeDeviceNonce(QJsonDocument::fromJson(plain).object());
+                }
+
                 if (answersAskedOnly(req.header.magic) && !awaitedAnswers_.remove(req.header.magic)) {
                     qWarning() << "Ignoring an answer to a request this client did not make";
                     continue;
@@ -658,13 +677,19 @@ void SocketManager::beginConnection(
         qDebug() << "Socket disconnected";
         setupTimer_->stop();
         abandonIdentityQuestion();
+        deviceNonce_.clear();
+        helloInFlight_ = false;
+        loggedInUserId_.clear();
         emit connectionEnded();
 
         // What came before the drop is handled before it, in the order it came:
         // a frame that says why the server is closing is not lost to the
         // teardown that follows. Not from inside a drain already waiting on
         // the user; that one ends with the connection's frames dropped.
+        // Its answers are through once that drain is; later, when frames are held or a drain waits.
         if (!draining_) drainPendingFrames();
+        if (draining_ || !pendingFrames_.isEmpty()) endedWhileDraining_ = true;
+        else emit connectionFramesHandled();
         if (!socket) return;
 
         if (reconnectArmed_) {
@@ -1705,6 +1730,9 @@ void SocketManager::disconnectFromServer() {
 
 void SocketManager::teardownSocket() {
     loggedIn_ = false;
+    deviceNonce_.clear();
+    helloInFlight_ = false;
+    loggedInUserId_.clear();
 
     // A lookup or a move to the next endpoint still under way is for a
     // connection that is over.
@@ -1731,6 +1759,8 @@ void SocketManager::teardownSocket() {
 
     if (socket) {
         emit connectionEnded();
+        endedWhileDraining_ = false;
+        emit connectionFramesHandled();
         // Disconnected first, or closing the socket re-enters the handler that
         // decides whether to retry - and reports a drop we asked for.
         socket->disconnect(this);
@@ -2095,6 +2125,8 @@ void SocketManager::drainPendingFrames() {
         // A frame from the server's mailbox is told of once it is handled,
         // dropped as bad or as one seen already included; its row goes then.
         const MailboxMark mark = mailboxMarkOf(frame.magic, frame.body);
+        if (mark.id != 0 && mailboxAck_[int(mark.table)].seen.count(mark.id)) continue;
+
         currentMailbox_ = mark;
         messageController->processMessage(frame.body, frame.magic);
         currentMailbox_ = MailboxMark();
@@ -2103,11 +2135,18 @@ void SocketManager::drainPendingFrames() {
 
     // A page of the mailbox is through: its acknowledgement does not wait for more.
     kickMailboxAck();
+
+    // The connection ended while this drain waited on the user, or frames were held: they are through now.
+    if (endedWhileDraining_ && pendingFrames_.isEmpty()) {
+        endedWhileDraining_ = false;
+        emit connectionFramesHandled();
+    }
 }
 
 SocketManager::MailboxMark SocketManager::mailboxMarkOf(quint32 magic, const QByteArray& body) {
     MailboxMark mark;
     if (magic != MAGIC_DM_MESSAGE_RECEIVE && magic != MAGIC_DM_MESSAGE_EDIT_RECEIVE && magic != MAGIC_DM_REQUEST
+        && magic != MAGIC_DM_MESSAGE_SENT_COPY
         && magic != MAGIC_DM_REQUEST_ACCEPT && magic != MAGIC_DM_REQUEST_REJECT && magic != MAGIC_DM_SESSION_END)
         return mark;
 
@@ -2152,6 +2191,12 @@ void SocketManager::noteMailboxHandled(const MailboxMark& mark) {
 
     MailboxAck& a = mailboxAck_[int(mark.table)];
     if (mark.id > a.handled) a.handled = mark.id;
+
+    // A row held while this connection was still draining the mailbox comes
+    // live and again with the next page; the copy would meet a used ratchet key.
+    constexpr std::size_t kMailboxSeenIds = 4096;
+    a.seen.insert(mark.id);
+    if (a.seen.size() > kMailboxSeenIds) a.seen.erase(a.seen.begin());
 }
 
 quint64 SocketManager::mailboxLevel(MailboxTable table) const {
@@ -2352,7 +2397,7 @@ void SocketManager::uploadDmPublicKey(const QString& publicKeyHex) {
     sendSecureRequest(MAGIC_DM_KEY_UPLOAD, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
-void SocketManager::uploadDmIdentityKeys(const QString& dhPublicKeyHex, const QByteArray& signPublicKey) {
+void SocketManager::uploadDmIdentityKeys(const QString& dhPublicKeyHex, const QByteArray& signPublicKey, bool reset) {
     if (!isConnected() || !sessionReady) return;
 
     if (!loggedIn_) {
@@ -2366,7 +2411,75 @@ void SocketManager::uploadDmIdentityKeys(const QString& dhPublicKeyHex, const QB
     QJsonObject obj;
     obj["publicKey"] = dhPublicKeyHex;
     obj["signPublicKey"] = QString::fromLatin1(signPublicKey.toBase64());
+    if (reset) obj["reset"] = true;
     sendSecureRequest(MAGIC_DM_KEY_UPLOAD, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+}
+
+// --- Linked devices ---
+
+void SocketManager::takeDeviceNonce(const QJsonObject& answer) {
+    if (!answer.contains("deviceNonce")) return;
+
+    const QByteArray nonce = QByteArray::fromBase64(answer.value("deviceNonce").toString().toLatin1(),
+                                                    QByteArray::AbortOnBase64DecodingErrors);
+    if (nonce.size() == 32) deviceNonce_ = nonce;
+    else qWarning() << "Ignoring a device nonce that is not 32 bytes";
+}
+
+bool SocketManager::sendDeviceHello(const QString& deviceId, const QByteArray& devicePublicKey, const QByteArray& signature) {
+    // After a login only: the server names devices of accounts, and a
+    // registration's connection has none yet.
+    if (!isConnected() || !sessionReady || !loggedIn_ || deviceNonce_.isEmpty() || helloInFlight_) return false;
+
+    // One HELLO at a time. The nonce stays until its answer comes, which hands out the next
+    // (or, refused before the nonce was spent, the same one again).
+    helloInFlight_ = true;
+
+    const QJsonObject obj{
+        {"deviceId", deviceId},
+        {"devicePub", QString::fromLatin1(devicePublicKey.toBase64())},
+        {"signature", QString::fromLatin1(signature.toBase64())},
+    };
+    sendSecureRequest(MAGIC_DEVICE_HELLO, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+    return true;
+}
+
+void SocketManager::sendDeviceListPublish(const QJsonObject& list, const QStringList& removed) {
+    if (!isConnected() || !sessionReady || !loggedIn_) return;
+    QJsonObject obj = list;
+    if (!removed.isEmpty()) obj["removed"] = QJsonArray::fromStringList(removed);
+    sendSecureRequest(MAGIC_DEVICE_LIST_PUBLISH, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+}
+
+void SocketManager::requestDeviceList(const QString& userId) {
+    if (!isConnected() || !sessionReady || !loggedIn_) return;
+    sendSecureRequest(MAGIC_DEVICE_LIST_FETCH, QJsonDocument(QJsonObject{ {"userId", userId} }).toJson(QJsonDocument::Compact));
+}
+
+void SocketManager::sendLinkWait(const QString& sid, const QString& platform) {
+    if (!isConnected() || !sessionReady || !loggedIn_) return;
+    sendSecureRequest(MAGIC_LINK_WAIT, QJsonDocument(QJsonObject{ {"sid", sid}, {"platform", platform} })
+                                           .toJson(QJsonDocument::Compact));
+}
+
+void SocketManager::sendLinkJoin() {
+    if (!isConnected() || !sessionReady || !loggedIn_) return;
+    sendSecureRequest(MAGIC_LINK_JOIN, QByteArrayLiteral("{}"));
+}
+
+void SocketManager::sendLinkMessage(const QByteArray& payload, int ack) {
+    if (!isConnected() || !sessionReady || !loggedIn_ || (payload.isEmpty() && ack <= 0)) return;
+    QJsonObject obj;
+    if (!payload.isEmpty()) obj["payload"] = QString::fromLatin1(payload.toBase64());
+    if (ack > 0) obj["ack"] = ack;
+    sendSecureRequest(MAGIC_LINK_MSG, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+}
+
+void SocketManager::sendLinkEnd(const QString& reason) {
+    if (!isConnected() || !sessionReady || !loggedIn_) return;
+    QJsonObject obj;
+    if (!reason.isEmpty()) obj["reason"] = reason;
+    sendSecureRequest(MAGIC_LINK_END, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
 void SocketManager::uploadPrekeys(const PrekeyService::SignedPrekey& spk,
@@ -2434,20 +2547,11 @@ QByteArray SocketManager::currentServerIdentityKey() const {
     return trustStore.pinnedKey(currentServerId);
 }
 
-void SocketManager::sendDmMessage(const QString& toUserId, const QByteArray& ciphertext, const QByteArray& nonce,
-                                  qint64 timestampMs, const crypto::DmRatchet::Header& header)
-{
-    if (!isConnected() || !sessionReady) return;
-
-    QJsonObject obj;
-    obj["toUserId"]   = toUserId;
-    obj["ciphertext"] = QString::fromLatin1(ciphertext.toBase64());
-    obj["nonce"]      = QString::fromLatin1(nonce.toBase64());
-    obj["timestamp"]  = QString::number(timestampMs);
-    obj["ratchetKey"] = QString::fromLatin1(header.ratchetPublicKey.toBase64());
-    obj["prevChain"]  = QString::number(header.previousChainLength);
-    obj["msgNum"]     = QString::number(header.messageNumber);
-    sendSecureRequest(MAGIC_DM_MESSAGE_SEND, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+bool SocketManager::sendDmEnvelope(const QJsonObject& envelope, bool edit) {
+    if (!isConnected() || !sessionReady) return false;
+    sendSecureRequest(edit ? MAGIC_DM_MESSAGE_EDIT : MAGIC_DM_MESSAGE_SEND,
+                      QJsonDocument(envelope).toJson(QJsonDocument::Compact));
+    return true;
 }
 
 void SocketManager::sendDmMailboxPreference(bool enabled) {
@@ -2462,12 +2566,16 @@ void SocketManager::sendPresence(const QJsonObject& fields) {
     sendSecureRequest(MAGIC_PRESENCE_SET, QJsonDocument(fields).toJson(QJsonDocument::Compact));
 }
 
-void SocketManager::sendDmRequest(const QString& toUserId, const QByteArray& ephemeralPublicKey,
-                                   qint64 spkKeyId, bool hasOpk, qint64 opkKeyId, bool ephemeral) {
+void SocketManager::sendDmRequest(const QString& toUserId, const QString& toDeviceId, bool device,
+                                  const QByteArray& ephemeralPublicKey, qint64 spkKeyId, bool hasOpk, qint64 opkKeyId,
+                                  bool ephemeral, bool replaces) {
     if (!isConnected()) return;
 
     QJsonObject obj;
     obj["toUserId"]           = toUserId;
+    obj["toDeviceId"]         = toDeviceId;
+    obj["device"]             = device;
+    if (device) obj["replaces"] = replaces;
     obj["ephemeralPublicKey"] = QString::fromLatin1(ephemeralPublicKey.toBase64());
     obj["spkKeyId"]           = QString::number(spkKeyId);
     if (hasOpk) obj["opkKeyId"] = QString::number(opkKeyId);
@@ -2475,17 +2583,19 @@ void SocketManager::sendDmRequest(const QString& toUserId, const QByteArray& eph
     sendSecureRequest(MAGIC_DM_REQUEST, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
-void SocketManager::sendDmRequestAccept(const QString& toUserId) {
+void SocketManager::sendDmRequestAccept(const QString& toUserId, const QString& toDeviceId) {
     if (!isConnected()) return;
     QJsonObject obj;
     obj["toUserId"] = toUserId;
+    obj["toDeviceId"] = toDeviceId;
     sendSecureRequest(MAGIC_DM_REQUEST_ACCEPT, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
-void SocketManager::sendDmRequestReject(const QString& toUserId, const QString& reason) {
+void SocketManager::sendDmRequestReject(const QString& toUserId, const QString& toDeviceId, const QString& reason) {
     if (!isConnected()) return;
     QJsonObject obj;
     obj["toUserId"] = toUserId;
+    obj["toDeviceId"] = toDeviceId;
     if (!reason.isEmpty()) obj["reason"] = reason;
     sendSecureRequest(MAGIC_DM_REQUEST_REJECT, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
@@ -2503,20 +2613,3 @@ void SocketManager::sendDmSessionEnd(const QString& toUserId) {
     sendSecureRequest(MAGIC_DM_SESSION_END, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
-void SocketManager::sendDmMessageEdit(const QString& toUserId, const QString& messageId,
-                                      const QByteArray& ciphertext, const QByteArray& nonce, qint64 timestampMs,
-                                      const crypto::DmRatchet::Header& header)
-{
-    if (!isConnected() || !sessionReady) return;
-
-    QJsonObject obj;
-    obj["toUserId"] = toUserId;
-    obj["messageId"]  = messageId;
-    obj["ciphertext"] = QString::fromLatin1(ciphertext.toBase64());
-    obj["nonce"] = QString::fromLatin1(nonce.toBase64());
-    obj["timestamp"] = QString::number(timestampMs);
-    obj["ratchetKey"] = QString::fromLatin1(header.ratchetPublicKey.toBase64());
-    obj["prevChain"]  = QString::number(header.previousChainLength);
-    obj["msgNum"]     = QString::number(header.messageNumber);
-    sendSecureRequest(MAGIC_DM_MESSAGE_EDIT, QJsonDocument(obj).toJson(QJsonDocument::Compact));
-}

@@ -16,6 +16,8 @@
 #include <QJsonObject>
 #include <QStandardItem>
 
+#include <functional>
+
 #include "MessageController.h"
 #include "UiController.h"
 #include "src/model/User.h"
@@ -70,6 +72,17 @@ namespace synapsys::controller {
 
         /** @brief Connects MessageController's and SocketManager's signals. Call once. */
         void connectSignals();
+
+        /**
+         * @brief Says which device a removal under way is taking off the account (linked devices, 17d).
+         *
+         * Its new backup codes say why the old ones stopped working, and a
+         * refused code regeneration is shown in the removal's own pop-up,
+         * not as a notice.
+         *
+         * @param source The name to show for the device being removed; empty while none is.
+         */
+        void setDeviceRemovalSource(std::function<QString()> source) { removingDevice_ = std::move(source); }
 
     public slots:
         /**
@@ -305,6 +318,9 @@ namespace synapsys::controller {
 
         /** @brief How the user is asked questions. */
         ui::IUserPrompts* prompts_ = nullptr;
+
+        /** @brief See setDeviceRemovalSource(). */
+        std::function<QString()> removingDevice_;
 
         /** @brief Parent window for dialogs. */
         QMainWindow* mainWindow;

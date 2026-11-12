@@ -1,6 +1,6 @@
 /**
  * @file tst_protocol_dms.cpp
- * @brief DM keys, sessions and messages, blocking, the mailbox and its acknowledgements.
+ * @brief DM keys, devices and linking, sessions and messages, blocking, the mailbox and its acknowledgements.
  *
  * One part of the protocol tests, against a real server of its own. See
  * support/ProtocolCase.h for what every part shares.
@@ -19,105 +19,220 @@ public:
     TestProtocolDms() : ProtocolCase(Setup::Message) {}
 
 private:
-    /** @brief A's DM signing key for these cases: the one its identity upload names. */
-    QByteArray signPubA_, signPrivA_;
-
-    void ensureSignerA() {
-        if (!signPrivA_.isEmpty()) return;
-        signPubA_.resize(crypto_sign_PUBLICKEYBYTES);
-        signPrivA_.resize(crypto_sign_SECRETKEYBYTES);
-        crypto_sign_keypair(reinterpret_cast<unsigned char*>(signPubA_.data()),
-                            reinterpret_cast<unsigned char*>(signPrivA_.data()));
+    /** @brief A refusal of @p magic: on its answer magic, or as MAGIC_ERROR when it has none. */
+    static QString refusalOf(ProtocolClient& c, quint32 answerMagic, int timeoutMs = 3000) {
+        QElapsedTimer clock;
+        clock.start();
+        while (clock.elapsed() < timeoutMs) {
+            for (const Frame& f : c.collect(150)) {
+                if (f.magic == MAGIC_ERROR || (answerMagic != 0 && f.magic == answerMagic && f.status != 0))
+                    return f.payload.value("error").toString();
+            }
+        }
+        return {};
     }
 
-    /** @brief A signed prekey for A, signed as a client signs it: for A, on this server. */
-    QJsonObject signedPrekeyForA(const ProtocolClient& on, qint64 keyId, bool tagged = true) {
-        ensureSignerA();
-        const QByteArray pub = QByteArray::fromBase64(randomB64Key(crypto_scalarmult_BYTES).toLatin1());
-        const QByteArray message = tagged
-            ? synapsys::network::signedPrekeyMessage(on.serverIdentityKey(), idA_.toUtf8(), keyId, pub)
-            : pub;
-        QByteArray sig(crypto_sign_BYTES, 0);
-        crypto_sign_detached(reinterpret_cast<unsigned char*>(sig.data()), nullptr,
-                             reinterpret_cast<const unsigned char*>(message.constData()), message.size(),
-                             reinterpret_cast<const unsigned char*>(signPrivA_.constData()));
-        return { {"keyId", QString::number(keyId)}, {"publicKey", QString::fromLatin1(pub.toBase64())},
-                 {"signature", QString::fromLatin1(sig.toBase64())},
-                 {"createdAtMs", QString::number(QDateTime::currentMSecsSinceEpoch())} };
+    /** @brief A throwaway account with its test record, so its devices can be named. */
+    bool throwawayDmAccount(const QString& prefix, QString* id, QString* name = nullptr, QString* pass = nullptr) {
+        QString n, p;
+        if (!registerThrowaway(prefix, &n, &p, id)) return false;
+        rememberDmAccount(*id, n, p);
+        if (name) *name = n;
+        if (pass) *pass = p;
+        return true;
+    }
+
+    /** @brief Logs @p c in as the account of @p userId and names its device @p k. */
+    bool loginDevice(ProtocolClient& c, const QString& userId, int k, bool acks = true) {
+        const DmAccount& a = dmAccount(userId);
+        c.setMailboxAcks(acks);
+        Frame f;
+        if (!login(c, a.user, a.pass, &f)) return false;
+        QString why;
+        if (!bindDevice(c, userId, k, &why)) {
+            qWarning() << "could not name the device:" << why;
+            return false;
+        }
+        return true;
     }
 
 private slots:
     // -----------------------------------------------------------------------
-    // DM key material: MAGIC_DM_KEY_UPLOAD, MAGIC_PREKEY_UPLOAD,
-    // MAGIC_PREKEY_COUNT, MAGIC_DM_IDENTITY_REQUEST, MAGIC_PREKEY_BUNDLE_REQUEST
+    // Devices (protocol 54): MAGIC_DEVICE_HELLO, MAGIC_DEVICE_LIST_PUBLISH / _FETCH
     // -----------------------------------------------------------------------
 
-    void prekeyCountArrivesAfterLogin() {
+    void prekeyCountArrivesAfterAHello() {
         REQUIRE_SERVER();
 
         ProtocolClient client;
         Frame ignored;
         QVERIFY(login(client, userA_, passA_, &ignored));
+        client.collect(500);
+        QVERIFY2(!client.sawAny(MAGIC_PREKEY_COUNT), "a prekey count came before the device was named");
+        client.forget();
 
+        QString why;
+        QVERIFY2(bindDevice(client, idA_, 0, &why), qPrintable(why));
         Frame f;
-        QVERIFY2(client.await(MAGIC_PREKEY_COUNT, &f), "the server never reported the one-time prekey count");
+        QVERIFY2(client.await(MAGIC_PREKEY_COUNT, &f), "the server never reported the device's one-time prekey count");
         QVERIFY(f.payload.contains("count"));
     }
 
-    void dmKeysUploadAndComeBack() {
+    void helloStatesGateWhatADeviceMayDo() {
+        REQUIRE_SERVER();
+
+        QString id, name, pass;
+        QVERIFY(throwawayDmAccount(QStringLiteral("hello"), &id, &name, &pass));
+        DmAccount& acct = dmAccount(id);
+
+        ProtocolClient c1;
+        Frame f;
+        QVERIFY(login(c1, name, pass, &f));
+        c1.collect(300); c1.forget();
+
+        // Before a HELLO nothing DM goes, but the mailbox switch.
+        c1.send(MAGIC_DM_REQUEST, dmRequest(idA_, newTestDeviceId(), false));
+        QCOMPARE(refusalOf(c1, 0), QStringLiteral("DEVICE_REQUIRED"));
+        c1.send(MAGIC_DM_MAILBOX_PREF_UPDATE, { {"enabled", true} });
+        QVERIFY(refusalOf(c1, 0, 600).isEmpty());
+
+        // A malformed id names nothing, and the connection stays unnamed.
+        QCOMPARE(hello(c1, QStringLiteral("ABC")), QStringLiteral("INVALID_FORMAT"));
+        c1.send(MAGIC_PREKEY_BUNDLE_REQUEST, { {"userId", idA_} });
+        QCOMPARE(refusalOf(c1, MAGIC_PREKEY_BUNDLE_RESPONSE), QStringLiteral("DEVICE_REQUIRED"));
+
+        // No list yet: the first device. Keys, prekeys and the first list only.
+        const QString d1 = newTestDeviceId();
+        QCOMPARE(hello(c1, d1, &f), QStringLiteral("first"));
+        QVERIFY(f.payload.value("maxDevices").toInt() >= 1);
+        c1.send(MAGIC_PREKEY_BUNDLE_REQUEST, { {"userId", idA_} });
+        QCOMPARE(refusalOf(c1, MAGIC_PREKEY_BUNDLE_RESPONSE), QStringLiteral("DEVICE_NOT_LINKED"));
+
+        c1.send(MAGIC_DM_KEY_UPLOAD, { {"publicKey", acct.dhHex}, {"signPublicKey", QString::fromLatin1(acct.signPub.toBase64())} });
+        c1.send(MAGIC_PREKEY_UPLOAD, { {"spk", signedPrekeyFor(c1, acct, d1, 9)} });
+
+        // A first list must be exactly this device at version 1.
+        QVERIFY(!publishList(c1, signedDeviceList(c1, acct, 2, { d1 })).isEmpty());
+        QVERIFY(!publishList(c1, signedDeviceList(c1, acct, 1, { newTestDeviceId() })).isEmpty());
+        QCOMPARE(publishList(c1, signedDeviceList(c1, acct, 1, { d1 })), QString());
+        acct.version = 1;
+        acct.listed = { d1 };
+        acct.withSpk.insert(d1);
+        acct.devices = { d1 };
+
+        // Published: linked at once; the count comes, and a second HELLO is refused.
+        QVERIFY2(c1.await(MAGIC_PREKEY_COUNT, &f), "no prekey count once the first list was taken");
+        QCOMPARE(hello(c1, d1), QStringLiteral("INVALID_FORMAT"));
+
+        // Another device, not on the list: unlinked. It may look at its own list, nothing more.
+        ProtocolClient c2;
+        QVERIFY(login(c2, name, pass, &f));
+        c2.collect(300); c2.forget();
+        const QString d2 = newTestDeviceId();
+        QCOMPARE(hello(c2, d2, &f), QStringLiteral("unlinked"));
+        QCOMPARE(f.payload.value("listVersion").toInteger(), 1);
+        c2.send(MAGIC_DM_REQUEST, dmRequest(idA_, newTestDeviceId(), false));
+        QCOMPARE(refusalOf(c2, 0), QStringLiteral("DEVICE_NOT_LINKED"));
+        c2.send(MAGIC_DEVICE_LIST_FETCH, { {"userId", id} });
+        QVERIFY(c2.await(MAGIC_DEVICE_LIST_FETCH_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+        c2.send(MAGIC_DEVICE_LIST_FETCH, { {"userId", idA_} });
+        QVERIFY(c2.await(MAGIC_DEVICE_LIST_FETCH_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("DEVICE_NOT_LINKED"));
+
+        // The same device named on a new connection ends the older one.
+        ProtocolClient c3;
+        QVERIFY(login(c3, name, pass, &f));
+        QCOMPARE(hello(c3, d1), QStringLiteral("linked"));
+        QVERIFY2(c1.await(MAGIC_ERROR, &f), "the older connection of the device was not ended");
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("DEVICE_ELSEWHERE"));
+    }
+
+    void listPublishRulesHold() {
+        REQUIRE_SERVER();
+
+        QString id;
+        QVERIFY(throwawayDmAccount(QStringLiteral("lists"), &id));
+        ProtocolClient c;
+        QVERIFY(loginDevice(c, id, 0));
+        DmAccount& acct = dmAccount(id);
+        const QString d0 = acct.devices.at(0);
+        const quint32 v = acct.version;
+        c.collect(300); c.forget();
+
+        // Not one up from the stored version: stale, with the current one.
+        QJsonObject skip = signedDeviceList(c, acct, v + 2, acct.listed);
+        c.send(MAGIC_DEVICE_LIST_PUBLISH, skip);
+        Frame f;
+        QVERIFY(c.await(MAGIC_DEVICE_LIST_PUBLISH_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("STALE_VERSION"));
+        QCOMPARE(f.payload.value("version").toInteger(), qint64(v));
+
+        // Signed by another key, or for another version than it says.
+        QJsonObject forged = signedDeviceList(c, acct, v + 1, acct.listed + QStringList{ newTestDeviceId() });
+        forged["signature"] = randomB64Key(crypto_sign_BYTES);
+        QCOMPARE(publishList(c, forged), QStringLiteral("BAD_SIGNATURE"));
+
+        // Twice the same device, or too many.
+        QJsonObject twice = signedDeviceList(c, acct, v + 1, acct.listed);
+        QJsonArray ids = twice.value("devices").toArray();
+        ids.append(ids.first());
+        twice["devices"] = ids;
+        QVERIFY(!publishList(c, twice).isEmpty());
+        QStringList six = acct.listed;
+        while (six.size() < 6) six << newTestDeviceId();
+        QCOMPARE(publishList(c, signedDeviceList(c, acct, v + 1, six)), QStringLiteral("TOO_MANY_DEVICES"));
+
+        // A device cannot take itself off, and what it says it removes must be what goes.
+        const QString other = newTestDeviceId();
+        QVERIFY(!publishList(c, signedDeviceList(c, acct, v + 1, { other })).isEmpty());
+        QVERIFY(!publishList(c, signedDeviceList(c, acct, v + 1, acct.listed), { other }).isEmpty());
+
+        // A good one goes, and the account's sessions hear of it.
+        QStringList next = acct.listed;
+        next << other;
+        QCOMPARE(publishList(c, signedDeviceList(c, acct, v + 1, next)), QString());
+        QVERIFY2(c.await(MAGIC_DEVICE_LIST_CHANGED, &f), "the account was not told its list changed");
+        QCOMPARE(f.payload.value("version").toInteger(), qint64(v + 1));
+        next.sort();
+        acct.version = v + 1;
+        acct.listed = next;
+        QVERIFY(acct.listed.contains(d0));
+    }
+
+    void keysUploadOnceAndComeBack() {
         REQUIRE_SERVER();
 
         ProtocolClient a, b;
-        Frame ignored;
-        QVERIFY(login(a, userA_, passA_, &ignored));
-        QVERIFY(login(b, userB_, passB_, &ignored));
-        a.collect(500); a.forget();
-        b.collect(500); b.forget();
+        QVERIFY(loginDevice(a, idA_, 0));
+        QVERIFY(loginDevice(b, idB_, 0));
+        a.collect(400); a.forget();
+        b.collect(400); b.forget();
+        const DmAccount& acct = dmAccount(idA_);
 
-        ensureSignerA();
-        const QString dhPub   = randomHexKey();
-        const QString signPub = QString::fromLatin1(signPubA_.toBase64());
-
-        a.send(MAGIC_DM_KEY_UPLOAD, { {"publicKey", dhPub}, {"signPublicKey", signPub} });
-
-        // Prekeys travel as base64, as SocketManager sends them; the identity
-        // key alone is hex, for historical reasons.
-        QJsonArray opks;
-        for (int i = 1; i <= 5; ++i)
-            opks.append(QJsonObject{ {"keyId", QString::number(1000 + i)},
-                                      {"publicKey", randomB64Key(crypto_scalarmult_BYTES)} });
-
-        a.send(MAGIC_PREKEY_UPLOAD, {
-            {"spk", signedPrekeyForA(a, 42)},
-            {"opks", opks}
-        });
-
-        // B asks for A's identity, which is what the client does before a DM.
-        // The upload went out on A's connection and this goes out on B's, with
-        // nothing ordering the two, so a first answer of NO_DM_IDENTITY only
-        // means the write has not landed yet.
+        b.send(MAGIC_DM_IDENTITY_REQUEST, { {"userId", idA_} });
         Frame f;
-        bool got = false;
+        QVERIFY(b.await(MAGIC_DM_IDENTITY_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+        QCOMPARE(f.payload.value("dhPublicKey").toString(), acct.dhHex);
+        QCOMPARE(f.payload.value("signPublicKey").toString(), QString::fromLatin1(acct.signPub.toBase64()));
 
-        for (int attempt = 0; attempt < 10 && !got; ++attempt) {
-            b.send(MAGIC_DM_IDENTITY_REQUEST, { {"userId", idA_} });
-            QVERIFY(b.await(MAGIC_DM_IDENTITY_RESPONSE, &f));
-            if (f.status == 0) { got = true; break; }
-            QTest::qWait(200);
-        }
+        // The account has devices: other keys are refused, the same ones changed nothing.
+        a.send(MAGIC_DM_KEY_UPLOAD, { {"publicKey", randomHexKey()}, {"signPublicKey", randomB64Key(crypto_sign_PUBLICKEYBYTES)} });
+        QCOMPARE(refusalOf(a, 0), QStringLiteral("KEYS_EXIST"));
+        a.send(MAGIC_DM_KEY_UPLOAD, { {"publicKey", acct.dhHex}, {"signPublicKey", QString::fromLatin1(acct.signPub.toBase64())} });
+        QVERIFY(refusalOf(a, 0, 600).isEmpty());
 
-        QVERIFY2(got, qPrintable(QStringLiteral("identity never became available: %1")
-                                     .arg(f.payload.value("error").toString())));
-        QCOMPARE(f.payload.value("dhPublicKey").toString(), dhPub);
-        QCOMPARE(f.payload.value("signPublicKey").toString(), signPub);
+        b.send(MAGIC_DM_IDENTITY_REQUEST, { {"userId", idA_} });
+        QVERIFY(b.await(MAGIC_DM_IDENTITY_RESPONSE, &f));
+        QCOMPARE(f.payload.value("dhPublicKey").toString(), acct.dhHex);
     }
 
     void dmIdentityRequestRejectsAJunkUserId() {
         REQUIRE_SERVER();
 
         ProtocolClient client;
-        Frame ignored;
-        QVERIFY(login(client, userB_, passB_, &ignored));
+        QVERIFY(loginDevice(client, idB_, 0));
         client.collect(500); client.forget();
 
         client.send(MAGIC_DM_IDENTITY_REQUEST, { {"userId", QStringLiteral("not-a-number")} });
@@ -131,42 +246,84 @@ private slots:
     void prekeyBundleIsSignedByTheServer() {
         REQUIRE_SERVER();
 
-        ProtocolClient b;
-        Frame ignored;
-        QVERIFY(login(b, userB_, passB_, &ignored));
-        b.collect(500); b.forget();
+        ProtocolClient a0, a1, b;
+        QVERIFY(loginDevice(a0, idA_, 0));
+        QVERIFY(loginDevice(a1, idA_, 1));
+        QVERIFY(loginDevice(b, idB_, 0));
+        for (ProtocolClient* c : { &a0, &a1, &b }) { c->collect(300); c->forget(); }
+        const DmAccount& acct = dmAccount(idA_);
 
         b.send(MAGIC_PREKEY_BUNDLE_REQUEST, { {"userId", idA_} });
-
         Frame f;
         QVERIFY(b.await(MAGIC_PREKEY_BUNDLE_RESPONSE, &f));
-        if (f.status != 0) QSKIP("no bundle available; the key upload case did not run");
+        QCOMPARE(f.status, quint8(0));
 
-        // Without the server's signature over the bundle, a network attacker
-        // could substitute keys outright. Its presence is the property.
-        QVERIFY(f.payload.contains("serverSignature"));
-        QVERIFY(!f.payload.value("serverSignature").toString().isEmpty());
+        // The list, signed by A's identity key, and one part per device with a signed prekey, in order.
+        const QJsonObject list = f.payload.value("list").toObject();
+        QStringList listed;
+        for (const QJsonValue& v : list.value("devices").toArray()) listed << v.toString();
+        QList<QByteArray> raw;
+        for (const QString& d : listed) raw << d.toLatin1();
+        const QByteArray listSig = QByteArray::fromBase64(list.value("signature").toString().toLatin1());
+        const QByteArray listMessage = synapsys::network::deviceListMessage(b.serverIdentityKey(), idA_.toUtf8(),
+                                                                            quint32(list.value("version").toInteger()), raw);
+        QVERIFY2(crypto_sign_verify_detached(reinterpret_cast<const unsigned char*>(listSig.constData()),
+                                             reinterpret_cast<const unsigned char*>(listMessage.constData()), listMessage.size(),
+                                             reinterpret_cast<const unsigned char*>(acct.signPub.constData())) == 0,
+                 "the list in the bundle is not the one A signed");
 
-        QVERIFY(f.payload.contains("dhPublicKey"));
-        QVERIFY(f.payload.contains("signPublicKey"));
+        QList<synapsys::network::DmDeviceBundle> parts;
+        QStringList partIds;
+        for (const QJsonValue& v : f.payload.value("bundles").toArray()) {
+            const QJsonObject p = v.toObject();
+            synapsys::network::DmDeviceBundle d;
+            d.deviceId = p.value("deviceId").toString().toLatin1();
+            d.spkPublicKey = QByteArray::fromBase64(p.value("spk").toObject().value("publicKey").toString().toLatin1());
+            d.spkSignature = QByteArray::fromBase64(p.value("spk").toObject().value("signature").toString().toLatin1());
+            d.spkKeyId = p.value("spk").toObject().value("keyId").toString().toLongLong();
+            if (p.contains("opk")) {
+                d.opkPublicKey = QByteArray::fromBase64(p.value("opk").toObject().value("publicKey").toString().toLatin1());
+                d.opkKeyId = p.value("opk").toObject().value("keyId").toString().toLongLong();
+            }
+            parts << d;
+            partIds << QString::fromLatin1(d.deviceId);
+        }
+        QVERIFY(partIds.contains(a0.deviceId) && partIds.contains(a1.deviceId));
+        QVERIFY2(!partIds.contains(acct.keeper), "a device with no signed prekey had a part");
+        QStringList sortedIds = partIds;
+        sortedIds.sort();
+        QCOMPARE(partIds, sortedIds);
 
-        const QJsonObject spk = f.payload.value("spk").toObject();
-        QVERIFY2(!spk.isEmpty(), "the bundle carried no signed prekey");
-        QVERIFY(!spk.value("publicKey").toString().isEmpty());
-        QVERIFY(!spk.value("signature").toString().isEmpty());
+        const QByteArray transcript = synapsys::network::dmBundleTranscript(
+            idA_.toUtf8(), QByteArray::fromHex(f.payload.value("dhPublicKey").toString().toLatin1()),
+            QByteArray::fromBase64(f.payload.value("signPublicKey").toString().toLatin1()),
+            quint32(list.value("version").toInteger()), listSig, parts, f.payload.value("timestamp").toString().toLongLong());
+        const QByteArray serverSig = QByteArray::fromBase64(f.payload.value("serverSignature").toString().toLatin1());
+        QVERIFY2(crypto_sign_verify_detached(reinterpret_cast<const unsigned char*>(serverSig.constData()),
+                                             reinterpret_cast<const unsigned char*>(transcript.constData()), transcript.size(),
+                                             reinterpret_cast<const unsigned char*>(b.serverIdentityKey().constData())) == 0,
+                 "the server's signature does not cover the bundle (v2)");
+
+        // One's own bundle: every device but the one asking.
+        a0.send(MAGIC_PREKEY_BUNDLE_REQUEST, { {"userId", idA_} });
+        QVERIFY(a0.await(MAGIC_PREKEY_BUNDLE_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+        QStringList own;
+        for (const QJsonValue& v : f.payload.value("bundles").toArray()) own << v.toObject().value("deviceId").toString();
+        QVERIFY(own.contains(a1.deviceId));
+        QVERIFY(!own.contains(a0.deviceId));
     }
 
     void replacedPrekeysLeaveNoneBehind() {
         REQUIRE_SERVER();
 
         ProtocolClient a, b;
-        Frame ignored;
-        QVERIFY(login(a, userA_, passA_, &ignored));
-        QVERIFY(login(b, userB_, passB_, &ignored));
-        a.collect(500); a.forget();
-        b.collect(500); b.forget();
+        QVERIFY(loginDevice(a, idA_, 0));
+        QVERIFY(loginDevice(b, idB_, 0));
+        a.collect(400); a.forget();
+        b.collect(400); b.forget();
 
-        const QJsonObject spk = signedPrekeyForA(a, 43);
+        const QJsonObject spk = signedPrekeyFor(a, dmAccount(idA_), a.deviceId, 43);
         const auto upload = [&](int from, int count, bool replace) {
             QJsonArray opks;
             for (int i = 0; i < count; ++i)
@@ -185,66 +342,55 @@ private slots:
         Frame f;
         QVERIFY(a.await(MAGIC_INVITE_PAUSE_GET_RESPONSE, &f));
 
+        // Per device: only this device's part counts.
         QSet<QString> handedOut;
         for (int i = 0; i < 3; ++i) {
             b.send(MAGIC_PREKEY_BUNDLE_REQUEST, { {"userId", idA_} });
             QVERIFY(b.await(MAGIC_PREKEY_BUNDLE_RESPONSE, &f));
             QCOMPARE(f.status, quint8(0));
-            const QString opk = f.payload.value("opk").toObject().value("keyId").toString();
-            if (!opk.isEmpty()) handedOut.insert(opk);
+            for (const QJsonValue& v : f.payload.value("bundles").toArray()) {
+                const QJsonObject p = v.toObject();
+                if (p.value("deviceId").toString() != a.deviceId) continue;
+                const QString opk = p.value("opk").toObject().value("keyId").toString();
+                if (!opk.isEmpty()) handedOut.insert(opk);
+            }
         }
         QCOMPARE(handedOut, (QSet<QString>{ QStringLiteral("4001"), QStringLiteral("4002") }));
     }
 
-    // A signed prekey whose signature does not bind A on this server is not kept:
-    // every client would refuse it, so it would only leave A unreachable.
-    void signedPrekeysNotBoundToTheAccountAreNotKept() {
+    // A signed prekey whose signature does not bind A, this server and this device is not kept:
+    // every client would refuse it, so it would only leave the device unreachable.
+    void signedPrekeysNotBoundToTheDeviceAreNotKept() {
         REQUIRE_SERVER();
 
         ProtocolClient a, b;
-        Frame ignored;
-        QVERIFY(login(a, userA_, passA_, &ignored));
-        QVERIFY(login(b, userB_, passB_, &ignored));
-        a.collect(500); a.forget();
-        b.collect(500); b.forget();
+        QVERIFY(loginDevice(a, idA_, 0));
+        QVERIFY(loginDevice(b, idB_, 0));
+        a.collect(400); a.forget();
+        b.collect(400); b.forget();
+        const DmAccount& acct = dmAccount(idA_);
 
-        // A's identity as these cases sign with it, so this case stands on its own.
-        ensureSignerA();
-        a.send(MAGIC_DM_KEY_UPLOAD, { {"publicKey", randomHexKey()}, {"signPublicKey", QString::fromLatin1(signPubA_.toBase64())} });
+        const auto signedAs = [&](qint64 keyId, const QByteArray& serverKey, const QString& userId, const QString& device) {
+            const QByteArray pub = QByteArray::fromBase64(randomB64Key(crypto_scalarmult_BYTES).toLatin1());
+            const QByteArray message = device.isNull() ? pub
+                : synapsys::network::signedPrekeyMessage(serverKey, userId.toUtf8(), device.toLatin1(), keyId, pub);
+            return QJsonObject{ {"keyId", QString::number(keyId)}, {"publicKey", QString::fromLatin1(pub.toBase64())},
+                                {"signature", QString::fromLatin1(signWith(acct.signPriv, message).toBase64())},
+                                {"createdAtMs", QString::number(QDateTime::currentMSecsSinceEpoch())} };
+        };
 
-        // The good one first; then one signed as before protocol 52, one for another
-        // account, one for another server and one under a forged signature, each newer than the last.
-        a.send(MAGIC_PREKEY_UPLOAD, { {"spk", signedPrekeyForA(a, 50)} });
-        a.send(MAGIC_PREKEY_UPLOAD, { {"spk", signedPrekeyForA(a, 51, false)} });
-        QJsonObject otherAccount = signedPrekeyForA(a, 52);
-        {
-            const QByteArray pub = QByteArray::fromBase64(otherAccount.value("publicKey").toString().toLatin1());
-            const QByteArray message = synapsys::network::signedPrekeyMessage(a.serverIdentityKey(), idB_.toUtf8(), 52, pub);
-            QByteArray sig(crypto_sign_BYTES, 0);
-            crypto_sign_detached(reinterpret_cast<unsigned char*>(sig.data()), nullptr,
-                                 reinterpret_cast<const unsigned char*>(message.constData()), message.size(),
-                                 reinterpret_cast<const unsigned char*>(signPrivA_.constData()));
-            otherAccount["signature"] = QString::fromLatin1(sig.toBase64());
-        }
-        a.send(MAGIC_PREKEY_UPLOAD, { {"spk", otherAccount} });
-        QJsonObject otherServer = signedPrekeyForA(a, 54);
-        {
-            QByteArray elsewhere(crypto_sign_PUBLICKEYBYTES, 0);
-            randombytes_buf(elsewhere.data(), elsewhere.size());
-            const QByteArray pub = QByteArray::fromBase64(otherServer.value("publicKey").toString().toLatin1());
-            const QByteArray message = synapsys::network::signedPrekeyMessage(elsewhere, idA_.toUtf8(), 54, pub);
-            QByteArray sig(crypto_sign_BYTES, 0);
-            crypto_sign_detached(reinterpret_cast<unsigned char*>(sig.data()), nullptr,
-                                 reinterpret_cast<const unsigned char*>(message.constData()), message.size(),
-                                 reinterpret_cast<const unsigned char*>(signPrivA_.constData()));
-            otherServer["signature"] = QString::fromLatin1(sig.toBase64());
-        }
-        a.send(MAGIC_PREKEY_UPLOAD, { {"spk", otherServer} });
-        QJsonObject forged = signedPrekeyForA(a, 53);
+        // The good one first; then each newer one bound to something else, or forged.
+        QByteArray elsewhere(crypto_sign_PUBLICKEYBYTES, 0);
+        randombytes_buf(elsewhere.data(), elsewhere.size());
+        a.send(MAGIC_PREKEY_UPLOAD, { {"spk", signedAs(50, a.serverIdentityKey(), idA_, a.deviceId)} });
+        a.send(MAGIC_PREKEY_UPLOAD, { {"spk", signedAs(51, a.serverIdentityKey(), idA_, QString())} });
+        a.send(MAGIC_PREKEY_UPLOAD, { {"spk", signedAs(52, a.serverIdentityKey(), idB_, a.deviceId)} });
+        a.send(MAGIC_PREKEY_UPLOAD, { {"spk", signedAs(53, elsewhere, idA_, a.deviceId)} });
+        a.send(MAGIC_PREKEY_UPLOAD, { {"spk", signedAs(54, a.serverIdentityKey(), idA_, newTestDeviceId())} });
+        QJsonObject forged = signedAs(55, a.serverIdentityKey(), idA_, a.deviceId);
         forged["signature"] = randomB64Key(crypto_sign_BYTES);
         a.send(MAGIC_PREKEY_UPLOAD, { {"spk", forged} });
 
-        // A's frames are handled in order: once this is answered, all of them are in.
         a.send(MAGIC_INVITE_PAUSE_GET, {});
         Frame f;
         QVERIFY(a.await(MAGIC_INVITE_PAUSE_GET_RESPONSE, &f));
@@ -252,204 +398,310 @@ private slots:
         b.send(MAGIC_PREKEY_BUNDLE_REQUEST, { {"userId", idA_} });
         QVERIFY(b.await(MAGIC_PREKEY_BUNDLE_RESPONSE, &f));
         QCOMPARE(f.status, quint8(0));
-        QCOMPARE(f.payload.value("spk").toObject().value("keyId").toString(), QStringLiteral("50"));
+        QString kept;
+        for (const QJsonValue& v : f.payload.value("bundles").toArray())
+            if (v.toObject().value("deviceId").toString() == a.deviceId)
+                kept = v.toObject().value("spk").toObject().value("keyId").toString();
+        QCOMPARE(kept, QStringLiteral("50"));
     }
 
     // -----------------------------------------------------------------------
-    // DM session and messages: MAGIC_DM_REQUEST, _ACCEPT, _REJECT,
-    // _SESSION_END, MAGIC_DM_MESSAGE_SEND / _RECEIVE / _EDIT / _DELETE
+    // DM sessions and messages per device: MAGIC_DM_REQUEST, _ACCEPT, _REJECT,
+    // _SESSION_END, MAGIC_DM_MESSAGE_SEND / _RECEIVE / _SENT_COPY / _EDIT
     // -----------------------------------------------------------------------
 
-    void dmRequestAndAcceptAreRelayed() {
+    void dmRequestAndAcceptAreRelayedBetweenDevices() {
         REQUIRE_SERVER();
 
         ProtocolClient a, b;
-        Frame ignored;
-        QVERIFY(login(a, userA_, passA_, &ignored));
-        QVERIFY(login(b, userB_, passB_, &ignored));
-        a.collect(500); a.forget();
-        b.collect(500); b.forget();
+        QVERIFY(loginDevice(a, idA_, 0));
+        QVERIFY(loginDevice(b, idB_, 0));
+        a.collect(400); a.forget();
+        b.collect(400); b.forget();
 
-        a.send(MAGIC_DM_REQUEST, {
-            {"toUserId", idB_},
-            {"ephemeralPublicKey", randomB64Key(crypto_scalarmult_BYTES)},
-            {"spkKeyId", QStringLiteral("42")},
-            {"ephemeral", false}
-        });
-
+        a.send(MAGIC_DM_REQUEST, dmRequest(idB_, b.deviceId, false));
         Frame req;
-        QVERIFY2(b.await(MAGIC_DM_REQUEST, &req), "the DM request never reached the other side");
+        QVERIFY2(b.await(MAGIC_DM_REQUEST, &req), "the DM request never reached the device");
         QCOMPARE(req.payload.value("fromUserId").toString(), idA_);
+        QCOMPARE(req.payload.value("fromDeviceId").toString(), a.deviceId);
+        QCOMPARE(req.payload.value("toDeviceId").toString(), b.deviceId);
+        QVERIFY(!req.payload.value("device").toBool(true));
 
-        b.send(MAGIC_DM_REQUEST_ACCEPT, { {"toUserId", idA_} });
-
+        b.send(MAGIC_DM_REQUEST_ACCEPT, { {"toUserId", idA_}, {"toDeviceId", a.deviceId} });
         Frame accept;
         QVERIFY2(a.await(MAGIC_DM_REQUEST_ACCEPT, &accept), "the acceptance never came back");
         QCOMPARE(accept.payload.value("fromUserId").toString(), idB_);
+        QCOMPARE(accept.payload.value("fromDeviceId").toString(), b.deviceId);
+
+        // Accepted, a silent device session goes too; to a device not on the list, nothing does.
+        a.send(MAGIC_DM_REQUEST, dmRequest(idB_, b.deviceId, true));
+        QVERIFY(b.await(MAGIC_DM_REQUEST, &req));
+        QVERIFY(req.payload.value("device").toBool());
+        const QString nobody = newTestDeviceId();
+        a.send(MAGIC_DM_REQUEST, dmRequest(idB_, nobody, true));
+        Frame refused;
+        QVERIFY(a.await(MAGIC_ERROR, &refused));
+        QCOMPARE(refused.payload.value("error").toString(), QStringLiteral("DEVICES_CHANGED"));
+        QCOMPARE(refused.payload.value("toDeviceId").toString(), nobody);
     }
 
-    void dmMessageCarriesTheRatchetHeaderThrough() {
+    // 17d-1 review round 2 (R1): a device request says whether it replaces a session, and that is relayed.
+    void aDeviceRequestRelaysWhetherItReplacesASession() {
         REQUIRE_SERVER();
 
         ProtocolClient a, b;
-        Frame ignored;
-        QVERIFY(login(a, userA_, passA_, &ignored));
-        QVERIFY(login(b, userB_, passB_, &ignored));
-        a.collect(500); a.forget();
-        b.collect(500); b.forget();
+        QVERIFY(loginDevice(a, idA_, 0));
+        QVERIFY(loginDevice(b, idB_, 0));
+        a.collect(400); a.forget();
+        b.collect(400); b.forget();
+        QVERIFY(establishDmSession(a, b, idA_, idB_));
 
-        const QString ratchetKey = randomB64Key(crypto_scalarmult_BYTES);
-        const QString timestamp  = QString::number(QDateTime::currentMSecsSinceEpoch());
+        QJsonObject replacing = dmRequest(idB_, b.deviceId, true);
+        replacing["replaces"] = true;
+        a.send(MAGIC_DM_REQUEST, replacing);
+        Frame req;
+        QVERIFY2(b.await(MAGIC_DM_REQUEST, &req), "the replacing device request never reached the device");
+        QVERIFY(req.payload.value("device").toBool());
+        QVERIFY(req.payload.value("replaces").toBool());
 
-        a.send(MAGIC_DM_MESSAGE_SEND, {
-            {"toUserId", idB_},
-            {"ciphertext", QStringLiteral("bm90IHJlYWxseSBlbmNyeXB0ZWQ=")},
-            {"nonce", randomB64Key(24)},
-            {"timestamp", timestamp},
-            {"ratchetKey", ratchetKey},
-            {"prevChain", QStringLiteral("3")},
-            {"msgNum", QStringLiteral("7")}
-        });
+        // A first setup says it replaces nothing.
+        a.send(MAGIC_DM_REQUEST, dmRequest(idB_, b.deviceId, true));
+        QVERIFY(b.await(MAGIC_DM_REQUEST, &req));
+        QVERIFY(!req.payload.value("replaces").toBool(true));
 
-        Frame f;
-        QVERIFY2(b.await(MAGIC_DM_MESSAGE_RECEIVE, &f), "the direct message was never relayed");
+        // A person's request replaces no device session, whatever it says.
+        QJsonObject person = dmRequest(idB_, b.deviceId, false);
+        person["replaces"] = true;
+        a.send(MAGIC_DM_REQUEST, person);
+        QVERIFY(b.await(MAGIC_DM_REQUEST, &req));
+        QVERIFY(!req.payload.value("device").toBool(true));
+        QVERIFY(!req.payload.value("replaces").toBool(true));
+        b.send(MAGIC_DM_REQUEST_ACCEPT, { {"toUserId", idA_}, {"toDeviceId", a.deviceId} });
+        Frame accept;
+        QVERIFY(a.await(MAGIC_DM_REQUEST_ACCEPT, &accept));
 
-        // The server cannot read the message, but it has to hand every header
-        // field back unchanged or the recipient cannot decrypt it.
-        QCOMPARE(f.payload.value("fromUserId").toString(), idA_);
-        QCOMPARE(f.payload.value("ratchetKey").toString(), ratchetKey);
-        QCOMPARE(f.payload.value("prevChain").toString(), QStringLiteral("3"));
-        QCOMPARE(f.payload.value("msgNum").toString(), QStringLiteral("7"));
-        QCOMPARE(f.payload.value("timestamp").toString(), timestamp);
+        // Not a flag: nothing goes.
+        b.forget();
+        QJsonObject junk = dmRequest(idB_, b.deviceId, true);
+        junk["replaces"] = QStringLiteral("yes");
+        a.send(MAGIC_DM_REQUEST, junk);
+        b.collect(600);
+        QVERIFY(!b.sawAny(MAGIC_DM_REQUEST));
     }
 
-    void dmReachesEverySessionOfItsRecipient() {
+    // 17d-1 review round 2 (R4): a send refused before the handler runs still names its conversation.
+    void aSendRefusedBeforeAHelloNamesItsConversation() {
         REQUIRE_SERVER();
 
-        ProtocolClient a, b1, b2;
-        Frame ignored;
-        QVERIFY(login(a, userA_, passA_, &ignored));
-        QVERIFY(login(b1, userB_, passB_, &ignored));
-        QVERIFY(login(b2, userB_, passB_, &ignored));
-        for (ProtocolClient* c : { &a, &b1, &b2 }) { c->collect(500); c->forget(); }
-
-        // A request, which is held for nobody, and a message.
-        a.send(MAGIC_DM_REQUEST, {
-            {"toUserId", idB_},
-            {"ephemeralPublicKey", randomB64Key(crypto_scalarmult_BYTES)},
-            {"spkKeyId", QStringLiteral("42")},
-            {"ephemeral", false}
-        });
+        ProtocolClient c;
         Frame f;
-        QVERIFY2(b1.await(MAGIC_DM_REQUEST, &f), "the request missed the first session");
-        QVERIFY2(b2.await(MAGIC_DM_REQUEST, &f), "the request missed the second session");
+        QVERIFY(login(c, userA_, passA_, &f));
+        c.collect(300); c.forget();
 
-        b1.send(MAGIC_DM_REQUEST_ACCEPT, { {"toUserId", idA_} });
-        QVERIFY(a.await(MAGIC_DM_REQUEST_ACCEPT, &f));
-        for (ProtocolClient* c : { &a, &b1, &b2 }) { c->collect(300); c->forget(); }
+        c.send(MAGIC_DM_MESSAGE_SEND, { {"toUserId", idB_}, {"timestamp", QStringLiteral("1")} });
+        QVERIFY2(c.await(MAGIC_DM_MESSAGE_SEND_RESPONSE, &f), "a send before the HELLO was not answered on its own magic");
+        QVERIFY(f.status != 0);
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("DEVICE_REQUIRED"));
+        QCOMPARE(f.payload.value("toUserId").toString(), idB_);
 
-        a.send(MAGIC_DM_MESSAGE_SEND, {
-            {"toUserId", idB_},
-            {"ciphertext", QStringLiteral("bm90IHJlYWxseSBlbmNyeXB0ZWQ=")},
-            {"nonce", randomB64Key(24)},
-            {"timestamp", QString::number(QDateTime::currentMSecsSinceEpoch())},
-            {"ratchetKey", randomB64Key(crypto_scalarmult_BYTES)},
-            {"prevChain", QStringLiteral("0")},
-            {"msgNum", QStringLiteral("1")}
-        });
-        QVERIFY2(b1.await(MAGIC_DM_MESSAGE_RECEIVE, &f), "the message missed the first session");
-        QVERIFY2(b2.await(MAGIC_DM_MESSAGE_RECEIVE, &f), "the message missed the second session");
+        // An edit names its message too.
+        c.send(MAGIC_DM_MESSAGE_EDIT, { {"toUserId", idB_}, {"messageId", QStringLiteral("m1")}, {"timestamp", QStringLiteral("1")} });
+        QVERIFY(c.await(MAGIC_DM_MESSAGE_SEND_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("DEVICE_REQUIRED"));
+        QCOMPARE(f.payload.value("toUserId").toString(), idB_);
+        QCOMPARE(f.payload.value("messageId").toString(), QStringLiteral("m1"));
+
+        // A recipient that does not parse goes back empty: the sender takes its oldest send.
+        c.send(MAGIC_DM_MESSAGE_SEND, { {"toUserId", QStringLiteral("not a number")} });
+        QVERIFY(c.await(MAGIC_DM_MESSAGE_SEND_RESPONSE, &f));
+        QVERIFY(f.payload.contains("toUserId"));
+        QVERIFY(f.payload.value("toUserId").toString().isEmpty());
+    }
+
+    void aMessageReachesEveryDeviceAndCopiesTheSendersOthers() {
+        REQUIRE_SERVER();
+
+        ProtocolClient a0, a1, b0, b1;
+        QVERIFY(loginDevice(a0, idA_, 0));
+        QVERIFY(loginDevice(a1, idA_, 1));
+        QVERIFY(loginDevice(b0, idB_, 0));
+        QVERIFY(loginDevice(b1, idB_, 1));
+        QVERIFY(establishDmSession(a0, b0, idA_, idB_));
+        for (ProtocolClient* c : { &a0, &a1, &b0, &b1 }) { c->collect(300); c->forget(); }
+
+        const QJsonObject msg = dmMessage(idA_, a0.deviceId, idB_);
+        a0.send(MAGIC_DM_MESSAGE_SEND, msg);
+
+        // Each of B's devices gets the body and its own key, the header as it was sent.
+        for (ProtocolClient* b : { &b0, &b1 }) {
+            Frame f;
+            QVERIFY2(b->await(MAGIC_DM_MESSAGE_RECEIVE, &f), "a device of the recipient missed the message");
+            QCOMPARE(f.payload.value("fromUserId").toString(), idA_);
+            QCOMPARE(f.payload.value("fromDeviceId").toString(), a0.deviceId);
+            QCOMPARE(f.payload.value("body").toObject(), msg.value("body").toObject());
+            const QJsonObject key = f.payload.value("key").toObject();
+            QCOMPARE(key.value("deviceId").toString(), b->deviceId);
+            for (const QJsonValue& v : msg.value("keys").toArray())
+                if (v.toObject().value("deviceId").toString() == b->deviceId && !v.toObject().value("own").toBool()) {
+                    QCOMPARE(key.value("ratchetKey").toString(), v.toObject().value("ratchetKey").toString());
+                    QCOMPARE(key.value("ciphertext").toString(), v.toObject().value("ciphertext").toString());
+                }
+        }
+
+        // A's other device gets its copy; the sending device nothing.
+        Frame copy;
+        QVERIFY2(a1.await(MAGIC_DM_MESSAGE_SENT_COPY, &copy), "the sender's other device got no copy");
+        QCOMPARE(copy.payload.value("toUserId").toString(), idB_);
+        QCOMPARE(copy.payload.value("fromDeviceId").toString(), a0.deviceId);
+        QCOMPARE(copy.payload.value("key").toObject().value("deviceId").toString(), a1.deviceId);
+        a0.collect(500);
+        QVERIFY(!a0.sawAny(MAGIC_DM_MESSAGE_SENT_COPY) && !a0.sawAny(MAGIC_DM_MESSAGE_RECEIVE));
 
         // Once each.
         int copies = 0;
-        for (const Frame& fr : b2.collect(700)) copies += fr.magic == MAGIC_DM_MESSAGE_RECEIVE;
+        for (const Frame& fr : b1.collect(600)) copies += fr.magic == MAGIC_DM_MESSAGE_RECEIVE;
         QCOMPARE(copies, 0);
     }
 
-    void dmMessageWithoutARatchetHeaderIsDropped() {
+    void aSendForOtherDevicesThanListedIsRefused() {
         REQUIRE_SERVER();
 
         ProtocolClient a, b;
-        Frame ignored;
-        QVERIFY(login(a, userA_, passA_, &ignored));
-        QVERIFY(login(b, userB_, passB_, &ignored));
-        a.collect(500); a.forget();
-        b.collect(500); b.forget();
+        QVERIFY(loginDevice(a, idA_, 0));
+        QVERIFY(loginDevice(b, idB_, 0));
+        QVERIFY(establishDmSession(a, b, idA_, idB_));
+        a.collect(300); a.forget();
+        b.collect(300); b.forget();
 
-        a.send(MAGIC_DM_MESSAGE_SEND, {
-            {"toUserId", idB_},
-            {"ciphertext", QStringLiteral("c29tZXRoaW5n")},
-            {"nonce", randomB64Key(24)},
-            {"timestamp", QString::number(QDateTime::currentMSecsSinceEpoch())}
-        });
+        const auto refusedAs = [&](QJsonObject msg) {
+            a.send(MAGIC_DM_MESSAGE_SEND, msg);
+            Frame f;
+            if (!a.await(MAGIC_DM_MESSAGE_SEND_RESPONSE, &f)) return QString();
+            return f.payload.value("error").toString();
+        };
 
-        b.collect(600);
-        QVERIFY2(!b.sawAny(MAGIC_DM_MESSAGE_RECEIVE),
-                 "a message with no ratchet header was relayed; the recipient could never decrypt it");
+        // An older list, one device short, one too many: nothing is delivered, and the lists are named.
+        QJsonObject stale = dmMessage(idA_, a.deviceId, idB_);
+        stale["listVersion"] = QString::number(dmAccount(idB_).version - 1);
+        QCOMPARE(refusedAs(stale), QStringLiteral("DEVICES_CHANGED"));
+
+        QJsonObject shortOne = dmMessage(idA_, a.deviceId, idB_);
+        QJsonArray keys = shortOne.value("keys").toArray();
+        for (int i = 0; i < keys.size(); ++i)
+            if (!keys.at(i).toObject().value("own").toBool()) { keys.removeAt(i); break; }
+        shortOne["keys"] = keys;
+        QCOMPARE(refusedAs(shortOne), QStringLiteral("DEVICES_CHANGED"));
+
+        QJsonObject extra = dmMessage(idA_, a.deviceId, idB_);
+        keys = extra.value("keys").toArray();
+        keys.append(testKeyEntry(newTestDeviceId(), false));
+        extra["keys"] = keys;
+        a.send(MAGIC_DM_MESSAGE_SEND, extra);
+        Frame f;
+        QVERIFY(a.await(MAGIC_DM_MESSAGE_SEND_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("DEVICES_CHANGED"));
+        QCOMPARE(f.payload.value("listVersion").toInteger(), qint64(dmAccount(idB_).version));
+        QCOMPARE(f.payload.value("ownListVersion").toInteger(), qint64(dmAccount(idA_).version));
+
+        // A key without its ratchet header is no message.
+        QJsonObject headless = dmMessage(idA_, a.deviceId, idB_);
+        keys = headless.value("keys").toArray();
+        QJsonObject first = keys.at(0).toObject();
+        first.remove("ratchetKey");
+        keys[0] = first;
+        headless["keys"] = keys;
+        QCOMPARE(refusedAs(headless), QStringLiteral("INVALID_FORMAT"));
+
+        b.collect(500);
+        QVERIFY2(!b.sawAny(MAGIC_DM_MESSAGE_RECEIVE), "a refused message was delivered");
     }
 
-    void dmEditIsRelayed() {
+    void controlsToOneselfReachOnlyOnesOwnDevices() {
         REQUIRE_SERVER();
 
-        ProtocolClient a, b;
-        Frame ignored;
-        QVERIFY(login(a, userA_, passA_, &ignored));
-        QVERIFY(login(b, userB_, passB_, &ignored));
-        a.collect(500); a.forget();
-        b.collect(500); b.forget();
+        ProtocolClient a0, a1, b;
+        QVERIFY(loginDevice(a0, idA_, 0));
+        QVERIFY(loginDevice(a1, idA_, 1));
+        QVERIFY(loginDevice(b, idB_, 0));
+        for (ProtocolClient* c : { &a0, &a1, &b }) { c->collect(300); c->forget(); }
 
-        a.send(MAGIC_DM_MESSAGE_EDIT, {
-            {"toUserId", idB_},
-            {"messageId", QStringLiteral("12345")},
-            {"ciphertext", QStringLiteral("ZWRpdGVk")},
-            {"nonce", randomB64Key(24)},
-            {"timestamp", QString::number(QDateTime::currentMSecsSinceEpoch())},
-            {"ratchetKey", randomB64Key(crypto_scalarmult_BYTES)},
-            {"prevChain", QStringLiteral("0")},
-            {"msgNum", QStringLiteral("1")}
-        });
+        a0.send(MAGIC_DM_MESSAGE_SEND, dmMessage(idA_, a0.deviceId, idA_));
+        Frame f;
+        QVERIFY2(a1.await(MAGIC_DM_MESSAGE_SENT_COPY, &f), "the control never reached the account's other device");
+        QCOMPARE(f.payload.value("toUserId").toString(), idA_);
+        QCOMPARE(f.payload.value("key").toObject().value("deviceId").toString(), a1.deviceId);
 
-        Frame edit;
-        QVERIFY2(b.await(MAGIC_DM_MESSAGE_EDIT_RECEIVE, &edit), "the DM edit was never relayed");
-        QCOMPARE(edit.payload.value("messageId").toString(), QStringLiteral("12345"));
-        QVERIFY(!edit.payload.value("ratchetKey").toString().isEmpty());
+        // Taken, and told so: every send is answered, in order.
+        QVERIFY(a0.await(MAGIC_DM_MESSAGE_SEND_RESPONSE, &f));
+        QCOMPARE(f.payload.value("status").toString(), QStringLiteral("success"));
+        QCOMPARE(f.payload.value("toUserId").toString(), idA_);
+
+        b.collect(500);
+        QVERIFY(!b.sawAny(MAGIC_DM_MESSAGE_RECEIVE) && !b.sawAny(MAGIC_DM_MESSAGE_SENT_COPY));
+
+        // Never an edit of one's own.
+        QJsonObject edit = dmMessage(idA_, a0.deviceId, idA_);
+        edit["messageId"] = QStringLiteral("m1");
+        a0.send(MAGIC_DM_MESSAGE_EDIT, edit);
+        QVERIFY(a0.await(MAGIC_DM_MESSAGE_SEND_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+    }
+
+    void dmEditIsRelayedWithItsCopy() {
+        REQUIRE_SERVER();
+
+        ProtocolClient a0, a1, b;
+        QVERIFY(loginDevice(a0, idA_, 0));
+        QVERIFY(loginDevice(a1, idA_, 1));
+        QVERIFY(loginDevice(b, idB_, 0));
+        QVERIFY(establishDmSession(a0, b, idA_, idB_));
+        for (ProtocolClient* c : { &a0, &a1, &b }) { c->collect(300); c->forget(); }
+
+        QJsonObject edit = dmMessage(idA_, a0.deviceId, idB_);
+        edit["messageId"] = QStringLiteral("12345");
+        a0.send(MAGIC_DM_MESSAGE_EDIT, edit);
+
+        Frame f;
+        QVERIFY2(b.await(MAGIC_DM_MESSAGE_EDIT_RECEIVE, &f), "the DM edit was never relayed");
+        QCOMPARE(f.payload.value("messageId").toString(), QStringLiteral("12345"));
+        QCOMPARE(f.payload.value("key").toObject().value("deviceId").toString(), b.deviceId);
+        QVERIFY2(a1.await(MAGIC_DM_MESSAGE_SENT_COPY, &f), "the edit's copy never reached the sender's other device");
+        QCOMPARE(f.payload.value("edit").toString(), QStringLiteral("12345"));
     }
 
     void dmSessionEndAndRejectAreRelayed() {
         REQUIRE_SERVER();
 
-        ProtocolClient a, b;
-        Frame ignored;
-        QVERIFY(login(a, userA_, passA_, &ignored));
-        QVERIFY(login(b, userB_, passB_, &ignored));
-        a.collect(500); a.forget();
-        b.collect(500); b.forget();
+        ProtocolClient a0, a1, b0, b1;
+        QVERIFY(loginDevice(a0, idA_, 0));
+        QVERIFY(loginDevice(a1, idA_, 1));
+        QVERIFY(loginDevice(b0, idB_, 0));
+        QVERIFY(loginDevice(b1, idB_, 1));
+        for (ProtocolClient* c : { &a0, &a1, &b0, &b1 }) { c->collect(300); c->forget(); }
 
-        // Nothing is pending, so there is nothing to reject and nothing is relayed.
-        b.send(MAGIC_DM_REQUEST_REJECT, { {"toUserId", idA_} });
-        Frame stray;
-        QVERIFY2(!a.await(MAGIC_DM_REQUEST_REJECT, &stray, 1500), "a rejection with no request was relayed");
-
-        a.send(MAGIC_DM_REQUEST, {
-            {"toUserId", idB_},
-            {"ephemeralPublicKey", randomB64Key(crypto_scalarmult_BYTES)},
-            {"spkKeyId", QStringLiteral("42")},
-            {"ephemeral", false}
-        });
+        a0.send(MAGIC_DM_REQUEST, dmRequest(idB_, b0.deviceId, false));
         Frame req;
-        QVERIFY(b.await(MAGIC_DM_REQUEST, &req));
+        QVERIFY(b0.await(MAGIC_DM_REQUEST, &req));
 
-        b.send(MAGIC_DM_REQUEST_REJECT, { {"toUserId", idA_} });
+        b0.send(MAGIC_DM_REQUEST_REJECT, { {"toUserId", idA_}, {"toDeviceId", a0.deviceId} });
         Frame reject;
-        QVERIFY2(a.await(MAGIC_DM_REQUEST_REJECT, &reject), "rejection was never relayed");
+        QVERIFY2(a0.await(MAGIC_DM_REQUEST_REJECT, &reject), "rejection was never relayed");
         QCOMPARE(reject.payload.value("fromUserId").toString(), idB_);
+        QCOMPARE(reject.payload.value("fromDeviceId").toString(), b0.deviceId);
 
-        QVERIFY(establishDmSession(a, b, idA_, idB_));
+        QVERIFY(establishDmSession(a0, b0, idA_, idB_));
+        for (ProtocolClient* c : { &a0, &a1, &b0, &b1 }) { c->collect(300); c->forget(); }
 
-        a.send(MAGIC_DM_SESSION_END, { {"toUserId", idB_} });
-        Frame end;
-        QVERIFY2(b.await(MAGIC_DM_SESSION_END, &end), "session end was never relayed");
-        QCOMPARE(end.payload.value("fromUserId").toString(), idA_);
+        // The end reaches every device of B, and A's other devices with whose conversation it was.
+        a0.send(MAGIC_DM_SESSION_END, { {"toUserId", idB_} });
+        for (ProtocolClient* b : { &b0, &b1 }) {
+            Frame end;
+            QVERIFY2(b->await(MAGIC_DM_SESSION_END, &end), "a device of B missed the end");
+            QCOMPARE(end.payload.value("fromUserId").toString(), idA_);
+        }
+        Frame own;
+        QVERIFY2(a1.await(MAGIC_DM_SESSION_END, &own), "A's other device was not told");
+        QCOMPARE(own.payload.value("toUserId").toString(), idB_);
     }
 
     // -----------------------------------------------------------------------
@@ -462,9 +714,9 @@ private slots:
 
         ProtocolClient a1, a2, b;
         Frame f;
-        QVERIFY(login(a1, userA_, passA_, &f));
+        QVERIFY(loginDevice(a1, idA_, 0));
         QVERIFY(login(a2, userA_, passA_, &f));
-        QVERIFY(login(b, userB_, passB_, &f));
+        QVERIFY(loginDevice(b, idB_, 0));
         QVERIFY(establishDmSession(a1, b, idA_, idB_));
         a1.collect(500); a1.forget();
         a2.collect(300); a2.forget();
@@ -497,24 +749,16 @@ private slots:
         b.collect(300);
         QVERIFY2(!b.sawAny(MAGIC_BLOCKS_CHANGED), "the blocked person was told of the block");
 
-        const auto dm = [](const QString& to) {
-            return QJsonObject{ {"toUserId", to}, {"ciphertext", QStringLiteral("c29tZXRoaW5n")},
-                                {"nonce", randomB64Key(24)}, {"timestamp", QString::number(QDateTime::currentMSecsSinceEpoch())},
-                                {"ratchetKey", randomB64Key(crypto_scalarmult_BYTES)},
-                                {"prevChain", QStringLiteral("0")}, {"msgNum", QStringLiteral("0")} };
-        };
-
         // The blocked person is told why; the blocker is reminded.
-        b.send(MAGIC_DM_MESSAGE_SEND, dm(idA_));
+        b.send(MAGIC_DM_MESSAGE_SEND, dmMessage(idB_, b.deviceId, idA_));
         QVERIFY(b.await(MAGIC_DM_MESSAGE_SEND_RESPONSE, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("BLOCKED"));
-        a1.send(MAGIC_DM_MESSAGE_SEND, dm(idB_));
+        a1.send(MAGIC_DM_MESSAGE_SEND, dmMessage(idA_, a1.deviceId, idB_));
         QVERIFY(a1.await(MAGIC_DM_MESSAGE_SEND_RESPONSE, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("BLOCKED_BY_YOU"));
 
         // Nor can either start a conversation again, or spend the other's keys.
-        b.send(MAGIC_DM_REQUEST, { {"toUserId", idA_}, {"ephemeralPublicKey", randomB64Key(crypto_scalarmult_BYTES)},
-                                   {"spkKeyId", QStringLiteral("42")}, {"ephemeral", false} });
+        b.send(MAGIC_DM_REQUEST, dmRequest(idA_, a1.deviceId, false));
         QVERIFY(b.await(MAGIC_ERROR, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("BLOCKED"));
         b.send(MAGIC_PREKEY_BUNDLE_REQUEST, { {"userId", idA_} });
@@ -541,7 +785,7 @@ private slots:
         QVERIFY(a2.await(MAGIC_BLOCKS_CHANGED, &f));
         QVERIFY(!f.payload.value("blocked").toBool(true));
 
-        b.send(MAGIC_DM_MESSAGE_SEND, dm(idA_));
+        b.send(MAGIC_DM_MESSAGE_SEND, dmMessage(idB_, b.deviceId, idA_));
         QVERIFY2(a1.await(MAGIC_DM_MESSAGE_RECEIVE, &f), "a message after the unblock was not relayed");
     }
 
@@ -572,7 +816,7 @@ private slots:
         QCOMPARE(f.status, 0);
     }
 
-    // --- The Phase 12 frames under hostile input: blocks, the inbox, forwards ---
+    // --- The Phase 12 and 17d frames under hostile input ---
 
     void newFramesSurviveHostileInput() {
         REQUIRE_SERVER();
@@ -608,18 +852,22 @@ private slots:
             }
         };
         static const char* keys[] = { "userId", "blocked", "requestId", "pings", "skipChannelIds", "olderThan", "channelId",
-                                      "forward", "content", "messageId", "attachments", "query", "limit", "x" };
+                                      "forward", "content", "messageId", "attachments", "query", "limit", "x",
+                                      "deviceId", "version", "devices", "signature", "payload", "ack", "sid", "keys", "body" };
+        constexpr int kKeys = int(sizeof(keys) / sizeof(keys[0]));
 
+        // A device of its own, so the device frames are read as far as they go.
         ProtocolClient a;
-        Frame f;
-        QVERIFY(login(a, userA_, passA_, &f));
+        QVERIFY(loginDevice(a, idA_, 3));
         a.collect(400); a.forget();
 
         // Each new way in, over and over, with whatever: never more than an error back.
-        for (const quint32 magic : { quint32(MAGIC_BLOCK_SET), quint32(MAGIC_INBOX), quint32(MAGIC_CHAT_SEND) }) {
+        for (const quint32 magic : { quint32(MAGIC_BLOCK_SET), quint32(MAGIC_INBOX), quint32(MAGIC_CHAT_SEND),
+                                     quint32(MAGIC_DEVICE_LIST_FETCH), quint32(MAGIC_DEVICE_LIST_PUBLISH),
+                                     quint32(MAGIC_LINK_MSG), quint32(MAGIC_LINK_END), quint32(MAGIC_DM_MESSAGE_SEND) }) {
             for (int round = 0; round < rounds; ++round) {
                 QJsonObject body;
-                for (int i = random.bounded(8); i > 0; --i) body[QLatin1String(keys[random.bounded(14)])] = value(0);
+                for (int i = random.bounded(8); i > 0; --i) body[QLatin1String(keys[random.bounded(kKeys)])] = value(0);
 
                 // Past a frame's limit the test client itself refuses to send it; the server never sees those.
                 if (QJsonDocument(body).toJson(QJsonDocument::Compact).size() > 4 * 1024 * 1024) continue;
@@ -632,6 +880,7 @@ private slots:
 
         // The server is still there and still right: a new session logs in and is answered.
         ProtocolClient b;
+        Frame f;
         QVERIFY(login(b, userB_, passB_, &f));
         b.collect(300); b.forget();
         b.send(MAGIC_BLOCK_SET, { {"userId", "123456789"}, {"blocked", false} });
@@ -639,57 +888,46 @@ private slots:
         QCOMPARE(f.status, 0);
     }
 
-    // --- MAGIC_DM_MAILBOX_PREF_UPDATE, and offline delivery through the mailbox ---
+    // --- MAGIC_DM_MAILBOX_PREF_UPDATE, and offline delivery through each device's mailbox ---
 
-    void mailboxHoldsAMessageForAnOfflineUser() {
+    void mailboxHoldsAMessageForAnOfflineDevice() {
         REQUIRE_SERVER();
 
         ProtocolClient a, b;
-        Frame ignored;
-        QVERIFY(login(a, userA_, passA_, &ignored));
-        QVERIFY(login(b, userB_, passB_, &ignored));
-        a.collect(500); a.forget();
-        b.collect(500); b.forget();
-
-        // The mailbox only holds messages for an accepted session.
+        QVERIFY(loginDevice(a, idA_, 0));
+        QVERIFY(loginDevice(b, idB_, 0));
         QVERIFY(establishDmSession(a, b, idA_, idB_));
+        a.collect(300); a.forget();
 
         b.send(MAGIC_DM_MAILBOX_PREF_UPDATE, { {"enabled", true} });
         b.collect(300);
         b.close();
 
-        const QString ratchetKey = randomB64Key(crypto_scalarmult_BYTES);
-        a.send(MAGIC_DM_MESSAGE_SEND, {
-            {"toUserId", idB_},
-            {"ciphertext", QStringLiteral("bWFpbGJveGVk")},
-            {"nonce", randomB64Key(24)},
-            {"timestamp", QString::number(QDateTime::currentMSecsSinceEpoch())},
-            {"ratchetKey", ratchetKey},
-            {"prevChain", QStringLiteral("0")},
-            {"msgNum", QStringLiteral("0")}
-        });
+        const QJsonObject msg = dmMessage(idA_, a.deviceId, idB_);
+        a.send(MAGIC_DM_MESSAGE_SEND, msg);
         a.collect(400);
 
-        // B comes back and the message is delivered on login, header intact.
+        // Nothing before the device is named; then the message, its key intact.
         ProtocolClient bAgain;
-        QVERIFY(login(bAgain, userB_, passB_, &ignored));
-
         Frame f;
+        QVERIFY(login(bAgain, userB_, passB_, &f));
+        bAgain.collect(500);
+        QVERIFY2(!bAgain.sawAny(MAGIC_DM_MESSAGE_RECEIVE), "the mailbox drained before the device was named");
+        bAgain.forget();
+        QString why;
+        QVERIFY2(bindDevice(bAgain, idB_, 0, &why), qPrintable(why));
         QVERIFY2(bAgain.await(MAGIC_DM_MESSAGE_RECEIVE, &f), "the mailboxed message was never delivered");
-        QCOMPARE(f.payload.value("ratchetKey").toString(), ratchetKey);
+        QCOMPARE(f.payload.value("body").toObject(), msg.value("body").toObject());
+        QCOMPARE(f.payload.value("key").toObject().value("deviceId").toString(), bAgain.deviceId);
     }
 
-    // --- DM mailbox acknowledgements (protocol 24) ---
-
     /**
-     * @brief Signs @p user in and acknowledges what the mailbox delivers, until it delivers nothing more.
+     * @brief Names device @p k of @p userId and acknowledges what its mailbox delivers, until it delivers nothing more.
      * @return false if the sign-in failed.
      */
-    bool emptyMailboxOf(const QString& user, const QString& pass) {
+    bool emptyMailboxOf(const QString& userId, int k) {
         ProtocolClient c;
-        c.setMailboxAcks(false);
-        Frame f;
-        if (!login(c, user, pass, &f)) return false;
+        if (!loginDevice(c, userId, k, false)) return false;
 
         for (int step = 0; step < 60; ++step) {
             quint64 messages = 0, controls = 0;
@@ -709,12 +947,49 @@ private slots:
         return false;
     }
 
-    /** @brief A message to @p toUserId in the shape the server relays; @p ciphertext tells it apart. */
-    QJsonObject mailboxedDm(const QString& toUserId, const QString& ciphertext) {
-        return { {"toUserId", toUserId}, {"ciphertext", ciphertext}, {"nonce", randomB64Key(24)},
-                 {"timestamp", QString::number(QDateTime::currentMSecsSinceEpoch())},
-                 {"ratchetKey", randomB64Key(crypto_scalarmult_BYTES)},
-                 {"prevChain", QStringLiteral("0")}, {"msgNum", QStringLiteral("0")} };
+    /** @brief The frame of @p frames carrying the message whose body is @p tag, or an empty one. */
+    static Frame carrying(const QVector<Frame>& frames, const QString& tag, quint32 magic = MAGIC_DM_MESSAGE_RECEIVE) {
+        for (const Frame& fr : frames)
+            if (fr.magic == magic && fr.payload.value("body").toObject().value("ciphertext").toString() == tag) return fr;
+        return Frame();
+    }
+
+    void eachDeviceDrainsItsOwnMailbox() {
+        REQUIRE_SERVER();
+
+        ProtocolClient a, b0, b1;
+        QVERIFY(loginDevice(a, idA_, 0));
+        QVERIFY(loginDevice(b0, idB_, 0));
+        QVERIFY(loginDevice(b1, idB_, 1));
+        QVERIFY(establishDmSession(a, b0, idA_, idB_));
+        b0.send(MAGIC_DM_MAILBOX_PREF_UPDATE, { {"enabled", true} });
+        b0.collect(300);
+        b0.close();
+        b1.close();
+        QVERIFY(emptyMailboxOf(idB_, 0));
+        QVERIFY(emptyMailboxOf(idB_, 1));
+        a.collect(300); a.forget();
+
+        const QString tag = QString::fromLatin1(randomBlob(24).toBase64());
+        a.send(MAGIC_DM_MESSAGE_SEND, dmMessage(idA_, a.deviceId, idB_, tag));
+        a.collect(400);
+
+        // One device takes it and acknowledges it: its row goes, the other device's stays.
+        ProtocolClient first;
+        QVERIFY(loginDevice(first, idB_, 0));
+        QVERIFY2(carrying(first.collect(700), tag).magic == MAGIC_DM_MESSAGE_RECEIVE, "device 0 did not get it");
+        first.close();
+
+        ProtocolClient firstAgain;
+        QVERIFY(loginDevice(firstAgain, idB_, 0));
+        QVERIFY2(carrying(firstAgain.collect(700), tag).magic == 0, "an acknowledged row came back to the device");
+        firstAgain.close();
+
+        ProtocolClient second;
+        QVERIFY(loginDevice(second, idB_, 1));
+        const Frame other = carrying(second.collect(700), tag);
+        QVERIFY2(other.magic == MAGIC_DM_MESSAGE_RECEIVE, "the other device's copy went with the first device's acknowledgement");
+        QCOMPARE(other.payload.value("key").toObject().value("deviceId").toString(), second.deviceId);
     }
 
     void aMailboxRowOutlivesALoginThatDoesNotAcknowledgeIt() {
@@ -722,36 +997,28 @@ private slots:
 
         ProtocolClient a, b;
         Frame f;
-        QVERIFY(login(a, userA_, passA_, &f));
-        QVERIFY(login(b, userB_, passB_, &f));
-        a.collect(500); a.forget();
-        b.collect(500); b.forget();
+        QVERIFY(loginDevice(a, idA_, 0));
+        QVERIFY(loginDevice(b, idB_, 0));
         QVERIFY(establishDmSession(a, b, idA_, idB_));
+        a.collect(300); a.forget();
 
         b.send(MAGIC_DM_MAILBOX_PREF_UPDATE, { {"enabled", true} });
         b.collect(300);
         b.close();
-        QVERIFY(emptyMailboxOf(userB_, passB_));
+        QVERIFY(emptyMailboxOf(idB_, 0));
 
-        const QString ciphertext = QString::fromLatin1(randomBlob(24).toBase64());
-        a.send(MAGIC_DM_MESSAGE_SEND, mailboxedDm(idB_, ciphertext));
+        const QString tag = QString::fromLatin1(randomBlob(24).toBase64());
+        a.send(MAGIC_DM_MESSAGE_SEND, dmMessage(idA_, a.deviceId, idB_, tag));
         a.collect(400);
 
         // Somebody else's acknowledgement, of any id at all, deletes nothing of B's.
         a.send(MAGIC_DM_MAILBOX_ACK, { {"messages", QStringLiteral("999999999999")}, {"controls", QStringLiteral("999999999999")} });
         a.collect(300);
 
-        const auto mine = [&](const QVector<Frame>& frames) {
-            for (const Frame& fr : frames)
-                if (fr.magic == MAGIC_DM_MESSAGE_RECEIVE && fr.payload.value("ciphertext").toString() == ciphertext) return fr;
-            return Frame();
-        };
-
         // A login that does not acknowledge: the message is delivered, and stays.
         ProtocolClient first;
-        first.setMailboxAcks(false);
-        QVERIFY(login(first, userB_, passB_, &f));
-        const Frame one = mine(first.collect(700));
+        QVERIFY(loginDevice(first, idB_, 0, false));
+        const Frame one = carrying(first.collect(700), tag);
         QVERIFY2(one.magic == MAGIC_DM_MESSAGE_RECEIVE, "the mailboxed message was not delivered");
         QCOMPARE(one.payload.value("mailbox").toString(), QStringLiteral("messages"));
         const QString rowId = one.payload.value("mailboxId").toString();
@@ -760,9 +1027,8 @@ private slots:
 
         // The next login gets it again, the same row.
         ProtocolClient second;
-        second.setMailboxAcks(false);
-        QVERIFY(login(second, userB_, passB_, &f));
-        const Frame two = mine(second.collect(700));
+        QVERIFY(loginDevice(second, idB_, 0, false));
+        const Frame two = carrying(second.collect(700), tag);
         QVERIFY2(two.magic == MAGIC_DM_MESSAGE_RECEIVE, "an unacknowledged message was not delivered again");
         QCOMPARE(two.payload.value("mailboxId").toString(), rowId);
 
@@ -776,9 +1042,8 @@ private slots:
         second.close();
 
         ProtocolClient third;
-        third.setMailboxAcks(false);
-        QVERIFY(login(third, userB_, passB_, &f));
-        QVERIFY2(mine(third.collect(700)).magic == MAGIC_DM_MESSAGE_RECEIVE, "a malformed acknowledgement deleted a row");
+        QVERIFY(loginDevice(third, idB_, 0, false));
+        QVERIFY2(carrying(third.collect(700), tag).magic == MAGIC_DM_MESSAGE_RECEIVE, "a malformed acknowledgement deleted a row");
 
         // Acknowledged, it is gone for good.
         third.send(MAGIC_DM_MAILBOX_ACK, { {"messages", rowId} });
@@ -786,9 +1051,8 @@ private slots:
         third.close();
 
         ProtocolClient fourth;
-        QVERIFY(login(fourth, userB_, passB_, &f));
-        for (const Frame& fr : fourth.collect(700))
-            QVERIFY2(fr.magic != MAGIC_DM_MESSAGE_RECEIVE, "an acknowledged message was delivered again");
+        QVERIFY(loginDevice(fourth, idB_, 0));
+        QVERIFY2(carrying(fourth.collect(700), tag).magic == 0, "an acknowledged message was delivered again");
     }
 
     void theWholeMailboxIsDeliveredAndOnlyWhatIsAcknowledgedGoes() {
@@ -796,26 +1060,30 @@ private slots:
 
         ProtocolClient a, b;
         Frame f;
-        QVERIFY(login(a, userA_, passA_, &f));
-        QVERIFY(login(b, userB_, passB_, &f));
-        a.collect(500); a.forget();
-        b.collect(500); b.forget();
+        QVERIFY(loginDevice(a, idA_, 0));
+        QVERIFY(loginDevice(b, idB_, 0));
         QVERIFY(establishDmSession(a, b, idA_, idB_));
+        a.collect(300); a.forget();
 
         b.send(MAGIC_DM_MAILBOX_PREF_UPDATE, { {"enabled", true} });
         b.collect(300);
         b.close();
-        QVERIFY(emptyMailboxOf(userB_, passB_));
+        QVERIFY(emptyMailboxOf(idB_, 0));
 
         // More than a page, and a control frame nobody will acknowledge: an end
         // of the session, sent last but delivered first, as controls always are.
         constexpr int kHeld = 70;
         for (int i = 0; i < kHeld; ++i) {
-            a.send(MAGIC_DM_MESSAGE_SEND, mailboxedDm(idB_, QString::fromLatin1(randomBlob(24).toBase64())));
-            if (i % 10 == 9) a.collect(100);
+            a.send(MAGIC_DM_MESSAGE_SEND, dmMessage(idA_, a.deviceId, idB_));
+            if (i % 10 == 9) a.collect(150);
         }
         a.send(MAGIC_DM_SESSION_END, { {"toUserId", idB_} });
-        a.collect(500);
+
+        // Answered only once every frame before it is handled: all of it is
+        // held before the recipient signs in, none of it comes live as well.
+        a.send(MAGIC_DEVICE_LIST_FETCH, { {"userId", idB_} });
+        QVERIFY(a.await(MAGIC_DEVICE_LIST_FETCH_RESPONSE, &f));
+        a.collect(300);
 
         const auto messageIds = [](const QVector<Frame>& frames) {
             QVector<quint64> ids;
@@ -826,15 +1094,13 @@ private slots:
 
         // Not acknowledged: all of it, every page, and all of it again next time.
         ProtocolClient never;
-        never.setMailboxAcks(false);
-        QVERIFY(login(never, userB_, passB_, &f));
+        QVERIFY(loginDevice(never, idB_, 0, false));
         const QVector<quint64> all = messageIds(never.collect(2000));
         QCOMPARE(all.size(), kHeld);
         never.close();
 
         ProtocolClient again;
-        again.setMailboxAcks(false);
-        QVERIFY(login(again, userB_, passB_, &f));
+        QVERIFY(loginDevice(again, idB_, 0, false));
         QCOMPARE(messageIds(again.collect(2000)), all);
 
         // Part acknowledged: only the rest comes back.
@@ -843,29 +1109,27 @@ private slots:
         again.close();
 
         ProtocolClient part;
-        part.setMailboxAcks(false);
-        QVERIFY(login(part, userB_, passB_, &f));
+        QVERIFY(loginDevice(part, idB_, 0, false));
         QCOMPARE(messageIds(part.collect(1500)), all.mid(64));
         part.send(MAGIC_DM_MAILBOX_ACK, { {"messages", QString::number(all.constLast())} });
         part.collect(300);
         part.close();
 
         ProtocolClient last;
-        last.setMailboxAcks(false);
-        QVERIFY(login(last, userB_, passB_, &f));
+        QVERIFY(loginDevice(last, idB_, 0, false));
         QVERIFY(messageIds(last.collect(700)).isEmpty());
     }
 
     void anInvisibleRecipientWithoutAMailboxLooksOfflineToADmUpload() {
         REQUIRE_SERVER();
 
-        QString name, pass, id;
-        QVERIFY(registerThrowaway(QStringLiteral("hidden"), &name, &pass, &id));
+        QString id;
+        QVERIFY(throwawayDmAccount(QStringLiteral("hidden"), &id));
 
         ProtocolClient a, c;
         Frame f;
-        QVERIFY(login(a, userA_, passA_, &f));
-        QVERIFY(login(c, name, pass, &f));
+        QVERIFY(loginDevice(a, idA_, 0));
+        QVERIFY(loginDevice(c, id, 0));
         a.collect(500); a.forget();
         c.collect(500); c.forget();
         QVERIFY(establishDmSession(a, c, idA_, id));
@@ -892,6 +1156,531 @@ private slots:
         QVERIFY(shown.magic == MAGIC_ATTACH_BEGIN_RESPONSE);
         QCOMPARE(shown.status, quint8(0));
         QVERIFY(!shown.payload.value("attachmentId").toString().isEmpty());
+    }
+
+    void aDmFileIsFetchedByEveryDeviceItWentTo() {
+        REQUIRE_SERVER();
+
+        ProtocolClient a0, b0;
+        QVERIFY(loginDevice(a0, idA_, 0));
+        QVERIFY(loginDevice(b0, idB_, 0));
+        QVERIFY(establishDmSession(a0, b0, idA_, idB_));
+
+        // Every device the file is for: each of B's that can be reached, and each other one of A's.
+        std::vector<std::unique_ptr<ProtocolClient>> fetchers;
+        const auto open = [&](const QString& userId, const QString& except) {
+            const DmAccount& acct = dmAccount(userId);
+            for (const QString& device : reachableDevices(userId, except)) {
+                if (device == b0.deviceId) continue;
+                auto c = std::make_unique<ProtocolClient>();
+                if (!loginDevice(*c, userId, int(acct.devices.indexOf(device)))) return false;
+                fetchers.push_back(std::move(c));
+            }
+            return true;
+        };
+        QVERIFY(open(idB_, QString()));
+        QVERIFY(open(idA_, a0.deviceId));
+        QVERIFY(fetchers.size() >= 1);
+        for (auto& c : fetchers) { c->collect(200); c->forget(); }
+        a0.collect(300); a0.forget();
+        b0.collect(300); b0.forget();
+
+        const QByteArray blob = randomBlob(3000);
+        QString error;
+        const QString file = uploadBlob(a0, blob, idB_, &error);
+        QVERIFY2(!file.isEmpty(), qPrintable(error));
+
+        // Each fetches it, and each release counts once: kept until the last of them has it.
+        QCOMPARE(fetchBlob(b0, file, &error), blob);
+        b0.send(MAGIC_ATTACH_RELEASE, { {"attachmentId", file} });
+        b0.collect(300);
+        for (auto& c : fetchers) {
+            QCOMPARE(fetchBlob(*c, file, &error), blob);
+            c->send(MAGIC_ATTACH_RELEASE, { {"attachmentId", file} });
+            c->collect(300);
+        }
+
+        // The last of them released it: gone for everyone.
+        QVERIFY(fetchBlob(*fetchers.back(), file, &error).isEmpty());
+        QVERIFY(fetchBlob(b0, file, &error).isEmpty());
+    }
+
+    // -----------------------------------------------------------------------
+    // Linking: MAGIC_LINK_WAIT, _JOIN, _PAIRED, _MSG (flow control), _END
+    // -----------------------------------------------------------------------
+
+    void theLinkRelayPairsAndHoldsEightInFlight() {
+        REQUIRE_SERVER();
+
+        QString id, name, pass;
+        QVERIFY(throwawayDmAccount(QStringLiteral("link"), &id, &name, &pass));
+        ProtocolClient old;
+        QVERIFY(loginDevice(old, id, 0));
+        old.collect(300); old.forget();
+
+        // The new device: signed in, not on the list; it waits with a sid and its platform.
+        ProtocolClient fresh;
+        Frame f;
+        QVERIFY(login(fresh, name, pass, &f));
+        const QString freshId = newTestDeviceId();
+        QCOMPARE(hello(fresh, freshId), QStringLiteral("unlinked"));
+        const QString sid = newTestDeviceId();
+        fresh.send(MAGIC_LINK_WAIT, { {"sid", sid}, {"platform", "linux"} });
+        QVERIFY(fresh.await(MAGIC_LINK_WAIT_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+
+        // A linked device cannot wait, an unlinked one cannot join.
+        old.send(MAGIC_LINK_WAIT, { {"sid", sid}, {"platform", "linux"} });
+        QVERIFY(old.await(MAGIC_LINK_WAIT_RESPONSE, &f));
+        QVERIFY(f.status != 0);
+        fresh.send(MAGIC_LINK_JOIN, {});
+        QCOMPARE(refusalOf(fresh, MAGIC_LINK_JOIN_RESPONSE), QStringLiteral("DEVICE_NOT_LINKED"));
+
+        old.send(MAGIC_LINK_JOIN, {});
+        QVERIFY(old.await(MAGIC_LINK_JOIN_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+        Frame pairedNew, pairedOld;
+        QVERIFY(fresh.await(MAGIC_LINK_PAIRED, &pairedNew));
+        QVERIFY(old.await(MAGIC_LINK_PAIRED, &pairedOld));
+        QCOMPARE(pairedNew.payload.value("role").toString(), QStringLiteral("new"));
+        QCOMPARE(pairedOld.payload.value("role").toString(), QStringLiteral("old"));
+        QCOMPARE(pairedOld.payload.value("sid").toString(), sid);
+        QCOMPARE(pairedOld.payload.value("platform").toString(), QStringLiteral("linux"));
+        QCOMPARE(pairedOld.payload.value("peerDeviceId").toString(), freshId);
+        QCOMPARE(pairedNew.payload.value("peerDeviceId").toString(), old.deviceId);
+
+        // Already paired: nothing more to join.
+        old.send(MAGIC_LINK_JOIN, {});
+        QVERIFY(old.await(MAGIC_LINK_JOIN_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("NO_PENDING_LINK"));
+
+        // Relayed verbatim, and an acknowledgement goes back to its sender.
+        const QString payload = QString::fromLatin1(randomBlob(1000).toBase64());
+        fresh.send(MAGIC_LINK_MSG, { {"payload", payload} });
+        QVERIFY(old.await(MAGIC_LINK_MSG, &f));
+        QCOMPARE(f.payload.value("payload").toString(), payload);
+        old.send(MAGIC_LINK_MSG, { {"ack", 1} });
+        QVERIFY(fresh.await(MAGIC_LINK_MSG, &f));
+        QCOMPARE(f.payload.value("ack").toInt(), 1);
+
+        // Eight unacknowledged are fine; a ninth ends the link for both.
+        for (int i = 0; i < 8; ++i) fresh.send(MAGIC_LINK_MSG, { {"payload", QString::fromLatin1(randomBlob(64).toBase64())} });
+        old.collect(500);
+        int relayed = 0;
+        for (const Frame& fr : old.collect(300)) relayed += fr.magic == MAGIC_LINK_MSG;
+        fresh.send(MAGIC_LINK_MSG, { {"payload", QString::fromLatin1(randomBlob(64).toBase64())} });
+        QVERIFY(fresh.await(MAGIC_LINK_END, &f));
+        QCOMPARE(f.payload.value("reason").toString(), QStringLiteral("FLOW_CONTROL"));
+        QVERIFY(old.await(MAGIC_LINK_END, &f));
+        QCOMPARE(f.payload.value("reason").toString(), QStringLiteral("FLOW_CONTROL"));
+        Q_UNUSED(relayed)
+
+        // A new wait, and its end from the new side, reach the old side's next join only as NO_PENDING_LINK.
+        fresh.send(MAGIC_LINK_WAIT, { {"sid", newTestDeviceId()}, {"platform", "other"} });
+        QVERIFY(fresh.await(MAGIC_LINK_WAIT_RESPONSE, &f));
+        fresh.send(MAGIC_LINK_END, { {"reason", "CANCELLED"} });
+        fresh.collect(300);
+        old.send(MAGIC_LINK_JOIN, {});
+        QVERIFY(old.await(MAGIC_LINK_JOIN_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("NO_PENDING_LINK"));
+    }
+
+    void joiningIsLimitedToFiveAnHour() {
+        REQUIRE_SERVER();
+
+        QString id;
+        QVERIFY(throwawayDmAccount(QStringLiteral("joins"), &id));
+        ProtocolClient old;
+        QVERIFY(loginDevice(old, id, 0));
+        old.collect(300); old.forget();
+
+        Frame f;
+        for (int i = 0; i < 5; ++i) {
+            old.send(MAGIC_LINK_JOIN, {});
+            QVERIFY(old.await(MAGIC_LINK_JOIN_RESPONSE, &f));
+            QCOMPARE(f.payload.value("error").toString(), QStringLiteral("NO_PENDING_LINK"));
+        }
+        old.send(MAGIC_LINK_JOIN, {});
+        QVERIFY(old.await(MAGIC_LINK_JOIN_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("RATE_LIMITED"));
+        QVERIFY(f.payload.value("retryAfterSeconds").toInt() > 0);
+    }
+
+    void aRemovedDeviceIsEndedAndCannotComeBack() {
+        REQUIRE_SERVER();
+
+        QString id, name, pass;
+        QVERIFY(throwawayDmAccount(QStringLiteral("remove"), &id, &name, &pass));
+        ProtocolClient c0, c1;
+        QVERIFY(loginDevice(c0, id, 0));
+        QVERIFY(loginDevice(c1, id, 1));
+        c0.collect(300); c0.forget();
+        c1.collect(300); c1.forget();
+        DmAccount& acct = dmAccount(id);
+        const QString gone = c1.deviceId;
+
+        QStringList next = acct.listed;
+        next.removeAll(gone);
+        QCOMPARE(publishList(c0, signedDeviceList(c0, acct, acct.version + 1, next), { gone }), QString());
+        acct.version += 1;
+        acct.listed = next;
+        acct.withSpk.remove(gone);
+
+        Frame f;
+        QVERIFY2(c1.await(MAGIC_ERROR, &f), "the removed device's connection was not ended");
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("DEVICE_REMOVED"));
+
+        // Handed the list that left it out, as the account signed it: it can tell it was removed.
+        const QJsonObject handed = f.payload.value("list").toObject();
+        QCOMPARE(handed.value("version").toInteger(), qint64(acct.version));
+        QVERIFY(!handed.value("devices").toArray().contains(gone));
+        QVERIFY(!handed.value("signature").toString().isEmpty());
+        QVERIFY(c1.awaitDisconnect());
+        QVERIFY(c0.await(MAGIC_DEVICE_LIST_CHANGED, &f));
+
+        // Signed in again with the password, it is not on the list.
+        ProtocolClient back;
+        QVERIFY(login(back, name, pass, &f));
+        QCOMPARE(hello(back, gone), QStringLiteral("unlinked"));
+    }
+
+    // --- Devices prove their own key (protocol 55) ---------------------------------
+
+    void aHelloWithAWrongSignatureIsRefused() {
+        REQUIRE_SERVER();
+
+        QString id, name, pass;
+        QVERIFY(throwawayDmAccount(QStringLiteral("badsig"), &id, &name, &pass));
+        ProtocolClient c;
+        Frame f;
+        QVERIFY(login(c, name, pass, &f));
+        c.collect(300); c.forget();
+        QCOMPARE(c.deviceNonce.size(), 32);
+
+        // The right id and key, a signature by nobody.
+        const QString d = newTestDeviceId();
+        QJsonObject body = helloBody(c, id, d);
+        body["signature"] = randomB64Key(crypto_sign_BYTES);
+        c.send(MAGIC_DEVICE_HELLO, body);
+        QVERIFY(c.await(MAGIC_DEVICE_HELLO_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("BAD_SIGNATURE"));
+
+        // Signed by the device, but for another account.
+        ProtocolClient c2;
+        QVERIFY(login(c2, name, pass, &f));
+        c2.collect(300); c2.forget();
+        QCOMPARE(helloAs(c2, idA_, d), QStringLiteral("BAD_SIGNATURE"));
+
+        // Neither connection is named.
+        c.send(MAGIC_PREKEY_BUNDLE_REQUEST, { {"userId", idA_} });
+        QCOMPARE(refusalOf(c, MAGIC_PREKEY_BUNDLE_RESPONSE), QStringLiteral("DEVICE_REQUIRED"));
+        c2.send(MAGIC_PREKEY_BUNDLE_REQUEST, { {"userId", idA_} });
+        QCOMPARE(refusalOf(c2, MAGIC_PREKEY_BUNDLE_RESPONSE), QStringLiteral("DEVICE_REQUIRED"));
+    }
+
+    void aDeviceNonceIsGoodForOneHelloOnItsOwnConnection() {
+        REQUIRE_SERVER();
+
+        QString id, name, pass;
+        QVERIFY(throwawayDmAccount(QStringLiteral("nonce"), &id, &name, &pass));
+        ProtocolClient c1;
+        Frame f;
+        QVERIFY(login(c1, name, pass, &f));
+        c1.collect(300); c1.forget();
+        const QByteArray first = c1.deviceNonce;
+        QCOMPARE(first.size(), 32);
+
+        // Spent by a HELLO that went through (first: no list yet, so it may ask again).
+        const QString d = newTestDeviceId();
+        QCOMPARE(hello(c1, d), QStringLiteral("first"));
+
+        // Asked again with the same nonce: refused, whatever a fresh one the answer brought.
+        c1.deviceNonce = first;
+        c1.send(MAGIC_DEVICE_HELLO, helloBody(c1, id, d));
+        QVERIFY(c1.await(MAGIC_DEVICE_HELLO_RESPONSE, &f));
+        QVERIFY(f.status != 0);
+        const QString again = f.payload.value("error").toString();
+        QVERIFY2(again == QLatin1String("BAD_SIGNATURE") || again == QLatin1String("INVALID_FORMAT"), qPrintable(again));
+
+        // Another connection's nonce names nothing here.
+        ProtocolClient c2;
+        QVERIFY(login(c2, name, pass, &f));
+        c2.collect(300); c2.forget();
+        QVERIFY(c2.deviceNonce != first);
+        c2.deviceNonce = first;
+        const QString other = newTestDeviceId();
+        c2.send(MAGIC_DEVICE_HELLO, helloBody(c2, id, other));
+        QVERIFY(c2.await(MAGIC_DEVICE_HELLO_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("BAD_SIGNATURE"));
+        c2.send(MAGIC_PREKEY_BUNDLE_REQUEST, { {"userId", idA_} });
+        QCOMPARE(refusalOf(c2, MAGIC_PREKEY_BUNDLE_RESPONSE), QStringLiteral("DEVICE_REQUIRED"));
+    }
+
+    // 17d-1 review round 2 (R6): past the budget nothing is spent, and the held nonce comes back.
+    void aHelloRefusedByTheLimiterHandsBackTheHeldNonce() {
+        REQUIRE_SERVER();
+
+        QString id, name, pass;
+        QVERIFY(throwawayDmAccount(QStringLiteral("hellolimit"), &id, &name, &pass));
+        ProtocolClient c;
+        Frame f;
+        QVERIFY(login(c, name, pass, &f));
+        c.collect(300); c.forget();
+
+        // Each hello the limiter lets through spends the nonce held and hands out the next, refused or not.
+        QByteArray held = c.deviceNonce;
+        QCOMPARE(held.size(), 32);
+        QByteArray handedBack;
+        for (int i = 0; i < 1000 && handedBack.isEmpty(); ++i) {
+            c.send(MAGIC_DEVICE_HELLO, { {"deviceId", QStringLiteral("junk")} });
+            QVERIFY(c.await(MAGIC_DEVICE_HELLO_RESPONSE, &f));
+            QVERIFY(f.status != 0);
+            const QByteArray nonce = QByteArray::fromBase64(f.payload.value("deviceNonce").toString().toLatin1());
+            QCOMPARE(nonce.size(), 32);
+            if (f.payload.value("error").toString() == QLatin1String("RATE_LIMITED")) handedBack = nonce;
+            else held = nonce;
+        }
+        QVERIFY2(!handedBack.isEmpty(), "the limiter never refused a hello");
+        QCOMPARE(handedBack, held);
+        QVERIFY(f.payload.value("retryAfterSeconds").toInt() > 0);
+    }
+
+    void anIdThatIsNotTheHashOfTheKeyIsRefused() {
+        REQUIRE_SERVER();
+
+        QString id, name, pass;
+        QVERIFY(throwawayDmAccount(QStringLiteral("idhash"), &id, &name, &pass));
+        ProtocolClient c;
+        Frame f;
+        QVERIFY(login(c, name, pass, &f));
+        c.collect(300); c.forget();
+
+        // Signed well by one key, naming the id of another.
+        const QString named = newTestDeviceId();
+        const QString signer = newTestDeviceId();
+        QJsonObject body = helloBody(c, id, named, deviceKeys_.value(signer));
+        QCOMPARE(body.value("deviceId").toString(), named);
+        c.send(MAGIC_DEVICE_HELLO, body);
+        QVERIFY(c.await(MAGIC_DEVICE_HELLO_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+
+        // No key at all.
+        ProtocolClient c2;
+        QVERIFY(login(c2, name, pass, &f));
+        c2.collect(300); c2.forget();
+        c2.send(MAGIC_DEVICE_HELLO, { {"deviceId", newTestDeviceId()} });
+        QVERIFY(c2.await(MAGIC_DEVICE_HELLO_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+    }
+
+    void aRemovedDeviceCannotNameItselfAsASibling() {
+        REQUIRE_SERVER();
+
+        QString id, name, pass;
+        QVERIFY(throwawayDmAccount(QStringLiteral("sibling"), &id, &name, &pass));
+        ProtocolClient c0, c1;
+        QVERIFY(loginDevice(c0, id, 0));
+        QVERIFY(loginDevice(c1, id, 1));
+        c0.collect(300); c0.forget();
+        c1.collect(300); c1.forget();
+        DmAccount& acct = dmAccount(id);
+        const QString kept = c0.deviceId;
+        const QString gone = c1.deviceId;
+
+        QStringList next = acct.listed;
+        next.removeAll(gone);
+        QCOMPARE(publishList(c0, signedDeviceList(c0, acct, acct.version + 1, next), { gone }), QString());
+        acct.version += 1;
+        acct.listed = next;
+        acct.withSpk.remove(gone);
+        QVERIFY(c1.awaitDisconnect());
+        c0.collect(500); c0.forget();
+
+        // The removed device knows the password, the identity key and its sibling's id, not its key.
+        ProtocolClient back;
+        Frame f;
+        QVERIFY(login(back, name, pass, &f));
+        back.collect(300); back.forget();
+        back.send(MAGIC_DEVICE_HELLO, helloBody(back, id, kept, deviceKeys_.value(gone)));
+        QVERIFY(back.await(MAGIC_DEVICE_HELLO_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+
+        // Nor with the sibling's public key and its own signature.
+        ProtocolClient back2;
+        QVERIFY(login(back2, name, pass, &f));
+        back2.collect(300); back2.forget();
+        QJsonObject posing = helloBody(back2, id, gone);
+        posing["deviceId"] = kept;
+        posing["devicePub"] = QString::fromLatin1(devicePubOf(deviceKeys_.value(kept)).toBase64());
+        back2.send(MAGIC_DEVICE_HELLO, posing);
+        QVERIFY(back2.await(MAGIC_DEVICE_HELLO_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("BAD_SIGNATURE"));
+
+        // The sibling keeps its connection, and the unnamed one cannot put itself back.
+        for (const Frame& fr : c0.collect(800))
+            QVERIFY2(fr.magic != MAGIC_ERROR, qPrintable(fr.payload.value("error").toString()));
+        back.send(MAGIC_DEVICE_LIST_PUBLISH, signedDeviceList(back, acct, acct.version + 1, acct.listed + QStringList{ gone }));
+        QVERIFY(back.await(MAGIC_DEVICE_LIST_PUBLISH_RESPONSE, &f));
+        QVERIFY(f.status != 0);
+    }
+
+    void aLinkedCallerOffTheStoredListCannotPublish() {
+        REQUIRE_SERVER();
+
+        QString id;
+        QVERIFY(throwawayDmAccount(QStringLiteral("offlist"), &id));
+        ProtocolClient c0, c1;
+        QVERIFY(loginDevice(c0, id, 0));
+        QVERIFY(loginDevice(c1, id, 1));
+        c0.collect(300); c0.forget();
+        c1.collect(300); c1.forget();
+        DmAccount& acct = dmAccount(id);
+        const QString gone = c1.deviceId;
+        const quint32 v = acct.version;
+
+        // Removed by its sibling, and at once publishing the list after that with itself back on.
+        QStringList without = acct.listed;
+        without.removeAll(gone);
+        c0.send(MAGIC_DEVICE_LIST_PUBLISH, [&] {
+            QJsonObject body = signedDeviceList(c0, acct, v + 1, without);
+            body["removed"] = QJsonArray{ gone };
+            return body;
+        }());
+        c1.send(MAGIC_DEVICE_LIST_PUBLISH, signedDeviceList(c1, acct, v + 2, acct.listed));
+
+        Frame f;
+        QVERIFY(c0.await(MAGIC_DEVICE_LIST_PUBLISH_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+        acct.version = v + 1;
+        acct.listed = without;
+        acct.withSpk.remove(gone);
+
+        // Refused, or never answered before its connection ended: never taken.
+        if (c1.await(MAGIC_DEVICE_LIST_PUBLISH_RESPONSE, &f, 3000)) QVERIFY(f.status != 0);
+        c0.send(MAGIC_DEVICE_LIST_FETCH, { {"userId", id} });
+        QVERIFY(c0.await(MAGIC_DEVICE_LIST_FETCH_RESPONSE, &f));
+        QCOMPARE(f.payload.value("version").toInteger(), qint64(v + 1));
+        QVERIFY(!f.payload.value("devices").toArray().contains(gone));
+    }
+
+    void aWaitWhileALinkIsPairedIsBusy() {
+        REQUIRE_SERVER();
+
+        QString id, name, pass;
+        QVERIFY(throwawayDmAccount(QStringLiteral("busy"), &id, &name, &pass));
+        ProtocolClient old;
+        QVERIFY(loginDevice(old, id, 0));
+        old.collect(300); old.forget();
+
+        ProtocolClient fresh;
+        Frame f;
+        QVERIFY(login(fresh, name, pass, &f));
+        QCOMPARE(hello(fresh, newTestDeviceId()), QStringLiteral("unlinked"));
+        fresh.send(MAGIC_LINK_WAIT, { {"sid", newTestDeviceId()}, {"platform", "linux"} });
+        QVERIFY(fresh.await(MAGIC_LINK_WAIT_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+        old.send(MAGIC_LINK_JOIN, {});
+        QVERIFY(old.await(MAGIC_LINK_PAIRED, &f));
+        QVERIFY(fresh.await(MAGIC_LINK_PAIRED, &f));
+
+        // A third device asking to wait does not take the link being transferred.
+        ProtocolClient third;
+        QVERIFY(login(third, name, pass, &f));
+        QCOMPARE(hello(third, newTestDeviceId()), QStringLiteral("unlinked"));
+        third.send(MAGIC_LINK_WAIT, { {"sid", newTestDeviceId()}, {"platform", "other"} });
+        QVERIFY(third.await(MAGIC_LINK_WAIT_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("LINK_BUSY"));
+        QVERIFY(!fresh.sawAny(MAGIC_LINK_END));
+
+        // The paired two still talk.
+        const QString payload = QString::fromLatin1(randomBlob(200).toBase64());
+        fresh.send(MAGIC_LINK_MSG, { {"payload", payload} });
+        QVERIFY(old.await(MAGIC_LINK_MSG, &f));
+        QCOMPARE(f.payload.value("payload").toString(), payload);
+        fresh.send(MAGIC_LINK_END, { {"reason", "CANCELLED"} });
+    }
+
+    void keysWithoutResetOnAnAccountThatHasKeysAreRefused() {
+        REQUIRE_SERVER();
+
+        QString id, name, pass;
+        QVERIFY(throwawayDmAccount(QStringLiteral("keys"), &id, &name, &pass));
+        DmAccount& acct = dmAccount(id);
+
+        // The first device uploads its keys and has not published a list yet.
+        ProtocolClient c1;
+        Frame f;
+        QVERIFY(login(c1, name, pass, &f));
+        c1.collect(300); c1.forget();
+        const QString d1 = newTestDeviceId();
+        QCOMPARE(hello(c1, d1), QStringLiteral("first"));
+        c1.send(MAGIC_DM_KEY_UPLOAD, { {"publicKey", acct.dhHex}, {"signPublicKey", QString::fromLatin1(acct.signPub.toBase64())} });
+        QVERIFY(refusalOf(c1, 0, 800).isEmpty());
+
+        // Another device, also first (still no list), with keys of its own and no reset.
+        ProtocolClient c2;
+        QVERIFY(login(c2, name, pass, &f));
+        c2.collect(300); c2.forget();
+        QCOMPARE(hello(c2, newTestDeviceId()), QStringLiteral("first"));
+        QByteArray pub(crypto_sign_PUBLICKEYBYTES, 0), priv(crypto_sign_SECRETKEYBYTES, 0);
+        crypto_sign_keypair(reinterpret_cast<unsigned char*>(pub.data()), reinterpret_cast<unsigned char*>(priv.data()));
+        c2.send(MAGIC_DM_KEY_UPLOAD, { {"publicKey", randomHexKey()}, {"signPublicKey", QString::fromLatin1(pub.toBase64())} });
+        QCOMPARE(refusalOf(c2, 0), QStringLiteral("KEYS_EXIST"));
+
+        // The first keys still stand: a list they sign is taken.
+        QCOMPARE(publishList(c1, signedDeviceList(c1, acct, 1, { d1 })), QString());
+        acct.version = 1;
+        acct.listed = { d1 };
+        acct.devices = { d1 };
+        acct.withSpk.clear();
+    }
+
+    void startingOverLeavesTheCallerTheOnlyDevice() {
+        REQUIRE_SERVER();
+
+        QString id, name, pass;
+        QVERIFY(throwawayDmAccount(QStringLiteral("over"), &id, &name, &pass));
+        ProtocolClient c0;
+        QVERIFY(loginDevice(c0, id, 0));
+        c0.collect(300); c0.forget();
+
+        // A device not on the list starts over, with new keys.
+        ProtocolClient fresh;
+        Frame f;
+        QVERIFY(login(fresh, name, pass, &f));
+        const QString freshId = newTestDeviceId();
+        QCOMPARE(hello(fresh, freshId), QStringLiteral("unlinked"));
+
+        DmAccount& acct = dmAccount(id);
+        QByteArray pub(crypto_sign_PUBLICKEYBYTES, 0), priv(crypto_sign_SECRETKEYBYTES, 0);
+        crypto_sign_keypair(reinterpret_cast<unsigned char*>(pub.data()), reinterpret_cast<unsigned char*>(priv.data()));
+
+        // Without reset, other keys are refused.
+        fresh.send(MAGIC_DM_KEY_UPLOAD, { {"publicKey", randomHexKey()}, {"signPublicKey", QString::fromLatin1(pub.toBase64())} });
+        QCOMPARE(refusalOf(fresh, 0), QStringLiteral("KEYS_EXIST"));
+
+        const QString dh = randomHexKey();
+        fresh.send(MAGIC_DM_KEY_UPLOAD, { {"publicKey", dh}, {"signPublicKey", QString::fromLatin1(pub.toBase64())}, {"reset", true} });
+        QVERIFY(fresh.await(MAGIC_DEVICE_HELLO_RESPONSE, &f));
+        QCOMPARE(f.payload.value("state").toString(), QStringLiteral("first"));
+
+        // Every other connection of the account ends.
+        QVERIFY2(c0.await(MAGIC_ERROR, &f), "the old device's connection was not ended");
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("DEVICE_REMOVED"));
+
+        // The new keys are the account's now, and the caller publishes the first list.
+        acct.signPub = pub;
+        acct.signPriv = priv;
+        acct.dhHex = dh;
+        acct.devices = { freshId };
+        acct.withSpk.clear();
+        QCOMPARE(publishList(fresh, signedDeviceList(fresh, acct, 1, { freshId })), QString());
+        acct.version = 1;
+        acct.listed = { freshId };
+
+        ProtocolClient other;
+        QVERIFY(login(other, name, pass, &f));
+        QCOMPARE(hello(other, acct.keeper), QStringLiteral("unlinked"));
     }
 
     void oneMemberFloodingAWordDoesNotPauseTheReflexForOthers() {

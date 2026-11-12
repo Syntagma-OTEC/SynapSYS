@@ -203,6 +203,8 @@ void ClientSession::clear() {
     dmAccountId_.clear();
     scrub(dmMasterKey_);
     dmIdentity_.clear();
+    dmDeviceId_.clear();
+    dmDeviceLinked_ = false;
 
     ephemeralMessageCache_.clear();
     pendingOutgoingDmMode_.clear();

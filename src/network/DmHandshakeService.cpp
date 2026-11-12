@@ -3,56 +3,92 @@
 
 #include <sodium.h>
 
+#include <QRegularExpression>
 #include <QVector>
 #include <stdexcept>
 
 namespace synapsys::network {
 
-void DmHandshakeService::verifyBundle(
+namespace {
+    bool verifySig(const QByteArray& signature, const QByteArray& message, const QByteArray& publicKey) {
+        return signature.size() == crypto_sign_BYTES && publicKey.size() == crypto_sign_PUBLICKEYBYTES
+            && crypto_sign_verify_detached(reinterpret_cast<const unsigned char*>(signature.constData()),
+                                           reinterpret_cast<const unsigned char*>(message.constData()),
+                                           static_cast<unsigned long long>(message.size()),
+                                           reinterpret_cast<const unsigned char*>(publicKey.constData())) == 0;
+    }
+
+    bool isDeviceId(const QString& id) {
+        static const QRegularExpression shape(QStringLiteral("\\A[0-9a-f]{32}\\z"));
+        return shape.match(id).hasMatch();
+    }
+}
+
+const DmDeviceBundle* DmHandshakeService::VerifiedBundle::find(const QString& deviceId) const {
+    const QByteArray id = deviceId.toLatin1();
+    for (const DmDeviceBundle& d : devices)
+        if (d.deviceId == id) return &d;
+    return nullptr;
+}
+
+DmHandshakeService::VerifiedBundle DmHandshakeService::verifyBundle(
     const QByteArray& serverIdentityPublicKey,
     const QByteArray& userIdBytes,
     const QByteArray& dhPublicKey,
     const QByteArray& signPublicKey,
-    const QByteArray& spkPublicKey,
-    const QByteArray& spkSignature,
-    qint64 spkKeyId,
-    bool hasOpk,
-    const QByteArray& opkPublicKey,
-    qint64 opkKeyId,
+    const DeviceList& list,
+    const QList<DmDeviceBundle>& devices,
     qint64 timestampMs,
     const QByteArray& serverSignature)
 {
-    // Lengths first: every verify and every DH below reads a fixed number of
-    // bytes from where it is pointed, and none of these came from this side.
+    // Lengths and shapes first: every verify and every DH below reads a fixed
+    // number of bytes from where it is pointed, and none of these came from this side.
     if (dhPublicKey.size() != crypto_scalarmult_BYTES || signPublicKey.size() != crypto_sign_PUBLICKEYBYTES
-        || spkPublicKey.size() != crypto_scalarmult_BYTES || spkSignature.size() != crypto_sign_BYTES
-        || serverSignature.size() != crypto_sign_BYTES || serverIdentityPublicKey.size() != crypto_sign_PUBLICKEYBYTES
-        || (hasOpk && opkPublicKey.size() != crypto_scalarmult_BYTES)) {
+        || serverSignature.size() != crypto_sign_BYTES || serverIdentityPublicKey.size() != crypto_sign_PUBLICKEYBYTES)
         throw std::runtime_error("Bundle has key material of the wrong length");
+
+    if (!list.isWellFormed(true))
+        throw std::runtime_error("Bundle carries a malformed device list");
+
+    if (devices.size() > list.ids.size())
+        throw std::runtime_error("Bundle has more devices than its list");
+
+    for (int i = 0; i < devices.size(); ++i) {
+        const DmDeviceBundle& d = devices.at(i);
+        const QString id = QString::fromLatin1(d.deviceId);
+
+        if (!isDeviceId(id) || !list.contains(id))
+            throw std::runtime_error("Bundle names a device that is not on its list");
+        if (i > 0 && !(devices.at(i - 1).deviceId < d.deviceId))
+            throw std::runtime_error("Bundle devices are not sorted and unique");
+        if (d.spkPublicKey.size() != crypto_scalarmult_BYTES || d.spkSignature.size() != crypto_sign_BYTES
+            || (!d.opkPublicKey.isEmpty() && d.opkPublicKey.size() != crypto_scalarmult_BYTES))
+            throw std::runtime_error("Bundle has key material of the wrong length");
     }
 
-    // Signed for this account on this server: a prekey published for someone
-    // else, or on another server, does not pass as theirs here.
-    const QByteArray spkMessage = signedPrekeyMessage(serverIdentityPublicKey, userIdBytes, spkKeyId, spkPublicKey);
-    if (crypto_sign_verify_detached(
-            reinterpret_cast<const unsigned char*>(spkSignature.constData()),
-            reinterpret_cast<const unsigned char*>(spkMessage.constData()), spkMessage.size(),
-            reinterpret_cast<const unsigned char*>(signPublicKey.constData())
-        ) != 0) {
-        throw std::runtime_error("Signed prekey signature invalid — refusing to trust this bundle");
-    }
-
-    const QByteArray signedPayload = synapsys::network::dmBundleTranscript(
-        userIdBytes, dhPublicKey, signPublicKey, spkPublicKey, spkSignature, spkKeyId,
-        hasOpk ? opkPublicKey : QByteArray(), opkKeyId, timestampMs);
-
-    if (crypto_sign_verify_detached(
-            reinterpret_cast<const unsigned char*>(serverSignature.constData()),
-            reinterpret_cast<const unsigned char*>(signedPayload.constData()), signedPayload.size(),
-            reinterpret_cast<const unsigned char*>(serverIdentityPublicKey.constData())
-        ) != 0) {
+    // From the pinned server, as it is: identity, list and every part.
+    const QByteArray transcript = dmBundleTranscript(userIdBytes, dhPublicKey, signPublicKey, list.version,
+                                                     list.signature, devices, timestampMs);
+    if (!verifySig(serverSignature, transcript, serverIdentityPublicKey))
         throw std::runtime_error("Server signature invalid — bundle doesn't match pinned server identity");
+
+    // The list is the account's own: the server cannot add a device to it.
+    if (!list.verify(signPublicKey, serverIdentityPublicKey, QString::fromLatin1(userIdBytes)))
+        throw std::runtime_error("Device list signature invalid — refusing to trust this bundle");
+
+    // Each signed prekey for this account, on this server, for this device:
+    // one published for another device does not pass as this one's.
+    for (const DmDeviceBundle& d : devices) {
+        const QByteArray spkMessage = signedPrekeyMessage(serverIdentityPublicKey, userIdBytes, d.deviceId,
+                                                          d.spkKeyId, d.spkPublicKey);
+        if (!verifySig(d.spkSignature, spkMessage, signPublicKey))
+            throw std::runtime_error("Signed prekey signature invalid — refusing to trust this bundle");
     }
+
+    VerifiedBundle out;
+    out.list = list;
+    out.devices = devices;
+    return out;
 }
 
 DmHandshakeService::HandshakeResult DmHandshakeService::initiateHandshake(
@@ -61,8 +97,13 @@ DmHandshakeService::HandshakeResult DmHandshakeService::initiateHandshake(
     const QByteArray& targetSpkPublicKey,
     bool hasOpk,
     const QByteArray& targetOpkPublicKey,
-    bool ephemeral)
+    bool ephemeral,
+    const QString& ownDeviceId,
+    const QString& targetDeviceId)
 {
+    if (!isDeviceId(ownDeviceId) || !isDeviceId(targetDeviceId))
+        throw std::runtime_error("X3DH: malformed device id");
+
     QByteArray ekPub(crypto_box_PUBLICKEYBYTES, 0);
     QByteArray ekPriv(crypto_box_SECRETKEYBYTES, 0);
     crypto_box_keypair(
@@ -78,7 +119,8 @@ DmHandshakeService::HandshakeResult DmHandshakeService::initiateHandshake(
         dhOutputs.push_back(dh(ekPriv, targetOpkPublicKey));       // DH4
 
     HandshakeResult result;
-    result.sessionKey         = hkdf(dhOutputs, publicKeyOf(ownDhPrivateKey), targetDhPublicKey, ephemeral);
+    result.sessionKey         = hkdf(dhOutputs, publicKeyOf(ownDhPrivateKey), targetDhPublicKey, ephemeral,
+                                     ownDeviceId, targetDeviceId);
     result.ephemeralPublicKey = ekPub;
 
     sodium_memzero(ekPriv.data(), ekPriv.size());
@@ -91,8 +133,13 @@ QByteArray DmHandshakeService::completeAsResponder(
     const QByteArray& ownOpkPrivateKey,          // empty if none used
     const QByteArray& initiatorDhPublicKey,
     const QByteArray& initiatorEphemeralPublicKey,
-    bool ephemeral)
+    bool ephemeral,
+    const QString& initiatorDeviceId,
+    const QString& ownDeviceId)
 {
+    if (!isDeviceId(initiatorDeviceId) || !isDeviceId(ownDeviceId))
+        throw std::runtime_error("X3DH: malformed device id");
+
     QVector<QByteArray> dhOutputs;
     dhOutputs.push_back(dh(ownSpkPrivateKey, initiatorDhPublicKey));            // DH1
     dhOutputs.push_back(dh(ownDhPrivateKey, initiatorEphemeralPublicKey));       // DH2
@@ -100,7 +147,8 @@ QByteArray DmHandshakeService::completeAsResponder(
     if (!ownOpkPrivateKey.isEmpty())
         dhOutputs.push_back(dh(ownOpkPrivateKey, initiatorEphemeralPublicKey));  // DH4
 
-    return hkdf(dhOutputs, initiatorDhPublicKey, publicKeyOf(ownDhPrivateKey), ephemeral);
+    return hkdf(dhOutputs, initiatorDhPublicKey, publicKeyOf(ownDhPrivateKey), ephemeral,
+                initiatorDeviceId, ownDeviceId);
 }
 
 // --- Primitives ---
@@ -132,7 +180,8 @@ QByteArray DmHandshakeService::publicKeyOf(const QByteArray& privateKey) {
 }
 
 QByteArray DmHandshakeService::hkdf(const QVector<QByteArray>& dhOutputs, const QByteArray& initiatorIdentity,
-                                    const QByteArray& responderIdentity, bool ephemeral) {
+                                    const QByteArray& responderIdentity, bool ephemeral,
+                                    const QString& initiatorDevice, const QString& responderDevice) {
     if (initiatorIdentity.size() != crypto_scalarmult_BYTES || responderIdentity.size() != crypto_scalarmult_BYTES)
         throw std::runtime_error("X3DH: identity key of the wrong length");
 
@@ -147,13 +196,17 @@ QByteArray DmHandshakeService::hkdf(const QVector<QByteArray>& dhOutputs, const 
     );
     sodium_memzero(ikm.data(), ikm.size());
 
-    // Fixed lengths after the tag, so nothing in it can be read two ways.
-    // The mode is in it because the request carries it in clear: a relay
-    // that changes it leaves the two sides with different keys.
-    QByteArray info("SynapSYS-X3DH-v2", 17);   // with its terminating zero
+    // Fixed lengths after the tag, then the device ids framed, so nothing in
+    // it can be read two ways. The mode is in it because the request carries
+    // it in clear: a relay that changes it leaves the two sides with
+    // different keys. So are both devices: a key agreed with one device is
+    // no key for another.
+    QByteArray info("SynapSYS-X3DH-v3", 17);   // with its terminating zero
     info += static_cast<char>(ephemeral ? 1 : 0);
     info += initiatorIdentity;
     info += responderIdentity;
+    appendFramed(info, initiatorDevice.toLatin1());
+    appendFramed(info, responderDevice.toLatin1());
 
     QByteArray sessionKey(32, 0);
     crypto_kdf_hkdf_sha256_expand(

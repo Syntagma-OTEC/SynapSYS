@@ -1175,11 +1175,31 @@ void MessageController::handleForcedDisconnect(const QJsonObject& obj) {
         return;
     }
 
+    // Linked devices: refusals of what this device may do, never an ending.
+    static const QStringList deviceCodes = {
+        QStringLiteral("DEVICE_REQUIRED"), QStringLiteral("DEVICE_NOT_LINKED"), QStringLiteral("KEYS_EXIST"),
+        QStringLiteral("DEVICES_CHANGED"), QStringLiteral("NO_DEVICES"), QStringLiteral("BAD_SIGNATURE"),
+        QStringLiteral("LINK_BUSY"),
+    };
+
+    // A malformed device frame (0xEE category) is refused as well, not an ending.
+    bool ok = false;
+    const quint32 refused = obj["refused"].toString().toUInt(&ok, 16);
+    const bool deviceFrameRefused = ok && ((refused >> 16) & 0xFFu) == 0xEEu && code == QLatin1String("INVALID_FORMAT");
+
+    if (deviceCodes.contains(code) || deviceFrameRefused) {
+        qInfo() << "Refused for this device:" << code << obj["refused"].toString();
+        emit deviceRefusal(code, obj);
+        return;
+    }
+
     // Waiting is shown where the message is written, not in a box to dismiss.
     if (code == QLatin1String("SLOW_MODE")) {
         emit slowModeRefused(std::clamp(obj["retryAfterSeconds"].toInt(), 1, 6 * 3600));
         return;
     }
+
+    if (code == QLatin1String("DEVICE_REMOVED")) emit deviceRemovedReceived(obj["list"].toObject());
     emit forcedDisconnectReceived(code);
 }
 
@@ -1191,58 +1211,21 @@ void MessageController::handleUnhandledMagic(quint32 magic, const QJsonObject& o
 
 void MessageController::handlePrekeyBundleResponse(const QJsonObject& obj) {
     if (!isSuccessStatus(obj)) {
-        QString errorMsg = obj["error"].toString("Failed to fetch prekey bundle");
-        if (errorMsg == QLatin1String("BLOCKED"))
+        const QString error = obj["error"].toString(QStringLiteral("NO_PREKEY_BUNDLE"));
+        if (error == QLatin1String("BLOCKED"))
             synapsys::network::BlockedUsers::instance().noteBlockedBy(obj["userId"].toString());
-        emit prekeyBundleFailed(obj["userId"].toString(), getErrorMessage(errorMsg));
+        emit prekeyBundleFailed(obj["userId"].toString(), error);
         return;
     }
 
-    QString userId = obj["userId"].toString();
-    if (userId.isEmpty()) {
-        emit prekeyBundleFailed(userId, "Bundle response missing userId");
+    // Shapes here; every signature in it is DmHandshakeService::verifyBundle()'s.
+    const std::optional<dmwire::Bundle> bundle = dmwire::parseBundle(obj);
+    if (!bundle) {
+        qWarning() << "Malformed prekey bundle received, ignoring";
+        emit prekeyBundleFailed(obj["userId"].toString(), QStringLiteral("INVALID_FORMAT"));
         return;
     }
-
-    QByteArray dhPublicKey   = QByteArray::fromHex(obj["dhPublicKey"].toString().toLatin1());
-    QByteArray signPublicKey = QByteArray::fromBase64(obj["signPublicKey"].toString().toLatin1());
-
-    if (!obj.contains("spk") || !obj["spk"].isObject()) {
-        emit prekeyBundleFailed(userId, "Bundle response missing signed prekey");
-        return;
-    }
-
-    QJsonObject spkObj = obj["spk"].toObject();
-    QByteArray spkPublicKey = QByteArray::fromBase64(spkObj["publicKey"].toString().toLatin1());
-    QByteArray spkSignature = QByteArray::fromBase64(spkObj["signature"].toString().toLatin1());
-    qint64 spkKeyId = spkObj["keyId"].toString().toLongLong();
-
-    bool hasOpk = obj.contains("opk") && obj["opk"].isObject();
-    QByteArray opkPublicKey;
-    qint64 opkKeyId = 0;
-    if (hasOpk) {
-        QJsonObject opkObj = obj["opk"].toObject();
-        opkPublicKey = QByteArray::fromBase64(opkObj["publicKey"].toString().toLatin1());
-        opkKeyId     = opkObj["keyId"].toString().toLongLong();
-    }
-
-    qint64 timestampMs = obj["timestamp"].toString().toLongLong();
-    QByteArray serverSignature = QByteArray::fromBase64(obj["serverSignature"].toString().toLatin1());
-
-    if (!sized(dhPublicKey, crypto_scalarmult_BYTES) || !sized(signPublicKey, crypto_sign_PUBLICKEYBYTES)
-        || !sized(spkPublicKey, crypto_scalarmult_BYTES) || !sized(spkSignature, crypto_sign_BYTES)
-        || !sized(serverSignature, crypto_sign_BYTES)
-        || (hasOpk && !sized(opkPublicKey, crypto_scalarmult_BYTES))) {
-        emit prekeyBundleFailed(userId, "Bundle response had malformed key material");
-        return;
-    }
-
-    emit prekeyBundleReceived(
-        userId, dhPublicKey, signPublicKey,
-        spkPublicKey, spkSignature, spkKeyId,
-        hasOpk, opkPublicKey, opkKeyId,
-        timestampMs, serverSignature
-    );
+    emit prekeyBundleReceived(*bundle);
 }
 
 void MessageController::handleDmIdentityResponse(const QJsonObject& obj) {
@@ -1271,90 +1254,58 @@ void MessageController::handlePrekeyCountResponse(const QJsonObject& obj) {
     emit prekeyCountReceived(obj["count"].toInt());
 }
 
-void MessageController::handleDmMessageReceive(const QJsonObject& obj) {
-    QString fromUserId = obj["fromUserId"].toString();
-
-    // A message from them means whatever block stood between the two is gone.
-    synapsys::network::BlockedUsers::instance().forgetBlockedBy(fromUserId);
-    QByteArray ciphertext = QByteArray::fromBase64(obj["ciphertext"].toString().toLatin1());
-    QByteArray nonce      = QByteArray::fromBase64(obj["nonce"].toString().toLatin1());
-    qint64 timestampMs    = obj["timestamp"].toString().toLongLong();
-
-    crypto::DmRatchet::Header header;
-    header.ratchetPublicKey    = QByteArray::fromBase64(obj["ratchetKey"].toString().toLatin1());
-    header.previousChainLength = obj["prevChain"].toString().toUInt();
-    header.messageNumber       = obj["msgNum"].toString().toUInt();
-
-    if (!isServerUserId(fromUserId) || ciphertext.size() < crypto_aead_xchacha20poly1305_ietf_ABYTES
-        || !sized(nonce, crypto_aead_xchacha20poly1305_ietf_NPUBBYTES)
-        || !sized(header.ratchetPublicKey, crypto_scalarmult_BYTES)) {
+void MessageController::handleDmIncoming(const QJsonObject& obj, quint32 magic) {
+    const std::optional<dmwire::Incoming> in = dmwire::parseIncoming(obj, magic);
+    if (!in) {
         qWarning() << "Malformed DM message received, ignoring";
         return;
     }
 
-    emit dmMessageReceived(fromUserId, header, ciphertext, nonce, timestampMs);
+    // A message from them means whatever block stood between the two is gone.
+    if (!in->sentCopy) synapsys::network::BlockedUsers::instance().forgetBlockedBy(in->fromUserId);
+    emit dmMessageReceived(*in);
 }
 
 void MessageController::handleDmMessageSendResponse(const QJsonObject& obj) {
-    if (isSuccessStatus(obj)) return;   // fire-and-forget on success, nothing to surface
+    // Every answer, success or not, for matching it to its send (first in, first out).
+    if (isSuccessStatus(obj)) {
+        emit dmSendAnswered(obj["toUserId"].toString(), QString());
+        return;
+    }
     if (obj["error"].toString() == QLatin1String("BLOCKED"))
         synapsys::network::BlockedUsers::instance().noteBlockedBy(obj["toUserId"].toString());
-    emit dmMessageRejected(obj["toUserId"].toString(), obj["error"].toString("Message could not be delivered"));
+    emit dmSendAnswered(obj["toUserId"].toString(), obj["error"].toString("Message could not be delivered"));
 }
 
 void MessageController::handleDmRequest(const QJsonObject& obj) {
-    QString fromUserId = obj["fromUserId"].toString();
-    QByteArray ephemeralPublicKey = QByteArray::fromBase64(obj["ephemeralPublicKey"].toString().toLatin1());
-    qint64 spkKeyId = obj["spkKeyId"].toString().toLongLong();
-    bool hasOpk = obj.contains("opkKeyId");
-    qint64 opkKeyId = hasOpk ? obj["opkKeyId"].toString().toLongLong() : 0;
-    bool ephemeral = obj["ephemeral"].toBool(false);
-
-    if (!isServerUserId(fromUserId) || !sized(ephemeralPublicKey, crypto_scalarmult_BYTES)) {
+    const std::optional<dmwire::Request> request = dmwire::parseRequest(obj);
+    if (!request) {
         qWarning() << "Malformed DM request received, ignoring";
         return;
     }
-
-    emit dmRequestReceived(fromUserId, ephemeralPublicKey, spkKeyId, hasOpk, opkKeyId, ephemeral);
+    emit dmRequestReceived(*request);
 }
 
 void MessageController::handleDmRequestAccept(const QJsonObject& obj) {
-    QString fromUserId = obj["fromUserId"].toString();
-    if (!isServerUserId(fromUserId)) return;
-    emit dmRequestAccepted(fromUserId);
+    const QString fromUserId = obj["fromUserId"].toString();
+    const QString fromDeviceId = obj["fromDeviceId"].toString();
+    if (!isServerUserId(fromUserId) || !dmwire::isDeviceId(fromDeviceId)) return;
+    emit dmRequestAccepted(fromUserId, fromDeviceId);
 }
 
 void MessageController::handleDmRequestReject(const QJsonObject& obj) {
-    QString fromUserId = obj["fromUserId"].toString();
-    if (!isServerUserId(fromUserId)) return;
-    emit dmRequestRejected(fromUserId, obj["reason"].toString() == QLatin1String("KEYS") ? QStringLiteral("KEYS") : QString());
+    const QString fromUserId = obj["fromUserId"].toString();
+    const QString fromDeviceId = obj["fromDeviceId"].toString();
+    if (!isServerUserId(fromUserId) || !dmwire::isDeviceId(fromDeviceId)) return;
+    emit dmRequestRejected(fromUserId, fromDeviceId,
+                           obj["reason"].toString() == QLatin1String("KEYS") ? QStringLiteral("KEYS") : QString());
 }
 
 void MessageController::handleDmSessionEnd(const QJsonObject& obj) {
-    QString fromUserId = obj["fromUserId"].toString();
+    const QString fromUserId = obj["fromUserId"].toString();
     if (!isServerUserId(fromUserId)) return;
-    emit dmSessionEnded(fromUserId);
-}
-
-void MessageController::handleDmMessageEditReceive(const QJsonObject& obj) {
-    QString fromUserId = obj["fromUserId"].toString();
-    QString messageId = obj["messageId"].toString();
-    QByteArray ciphertext = QByteArray::fromBase64(obj["ciphertext"].toString().toLatin1());
-    QByteArray nonce = QByteArray::fromBase64(obj["nonce"].toString().toLatin1());
-    qint64 timestampMs = obj["timestamp"].toString().toLongLong();
-    crypto::DmRatchet::Header header;
-    header.ratchetPublicKey    = QByteArray::fromBase64(obj["ratchetKey"].toString().toLatin1());
-    header.previousChainLength = obj["prevChain"].toString().toUInt();
-    header.messageNumber       = obj["msgNum"].toString().toUInt();
-
-    if (!isServerUserId(fromUserId) || messageId.isEmpty() || ciphertext.size() < crypto_aead_xchacha20poly1305_ietf_ABYTES
-        || !sized(nonce, crypto_aead_xchacha20poly1305_ietf_NPUBBYTES)
-        || !sized(header.ratchetPublicKey, crypto_scalarmult_BYTES)) {
-        qWarning() << "Malformed DM edit received, ignoring";
-        return;
-    }
-
-    emit dmMessageEditReceived(fromUserId, messageId, header, ciphertext, nonce, timestampMs);
+    const QString toUserId = obj["toUserId"].toString();
+    emit dmSessionEnded(fromUserId, isServerUserId(toUserId) ? toUserId : QString());
 }
 
 void MessageController::handleRoleList(const QJsonObject& obj) {
@@ -1894,13 +1845,23 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_PREKEY_BUNDLE_RESPONSE:      handlePrekeyBundleResponse(obj); break;
     case MAGIC_DM_IDENTITY_RESPONSE:        handleDmIdentityResponse(obj); break;
     case MAGIC_PREKEY_COUNT:                handlePrekeyCountResponse(obj); break;
-    case MAGIC_DM_MESSAGE_RECEIVE:          handleDmMessageReceive(obj); break;
+    case MAGIC_DM_MESSAGE_RECEIVE:
+    case MAGIC_DM_MESSAGE_EDIT_RECEIVE:
+    case MAGIC_DM_MESSAGE_SENT_COPY:        handleDmIncoming(obj, magic); break;
+    case MAGIC_DEVICE_HELLO_RESPONSE:
+    case MAGIC_DEVICE_LIST_PUBLISH_RESPONSE:
+    case MAGIC_DEVICE_LIST_FETCH_RESPONSE:
+    case MAGIC_DEVICE_LIST_CHANGED:         emit deviceFrame(magic, obj); break;
+    case MAGIC_LINK_WAIT_RESPONSE:
+    case MAGIC_LINK_JOIN_RESPONSE:
+    case MAGIC_LINK_PAIRED:
+    case MAGIC_LINK_MSG:
+    case MAGIC_LINK_END:                    emit linkFrame(magic, obj); break;
     case MAGIC_DM_MESSAGE_SEND_RESPONSE:    handleDmMessageSendResponse(obj); break;
     case MAGIC_DM_REQUEST:                  handleDmRequest(obj); break;
     case MAGIC_DM_REQUEST_ACCEPT:           handleDmRequestAccept(obj); break;
     case MAGIC_DM_REQUEST_REJECT:           handleDmRequestReject(obj); break;
     case MAGIC_DM_SESSION_END:              handleDmSessionEnd(obj); break;
-    case MAGIC_DM_MESSAGE_EDIT_RECEIVE:     handleDmMessageEditReceive(obj);   break;
     case MAGIC_ATTACH_BEGIN_RESPONSE:
     case MAGIC_ATTACH_CHUNK_RESPONSE:
     case MAGIC_ATTACH_FETCH_RESPONSE:       emit attachmentFrameReceived(magic, obj); break;

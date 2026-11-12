@@ -208,7 +208,7 @@ void AuthController::connectSignals() {
         this, [this](const QString& reasonCode) {
             static const QStringList ended = {
                 QStringLiteral("KICKED_BY_ADMIN"), QStringLiteral("BANNED_BY_ADMIN"), QStringLiteral("ACCOUNT_DELETED"),
-                QStringLiteral("PASSWORD_CHANGED"), QStringLiteral("SESSION_REVOKED"),
+                QStringLiteral("PASSWORD_CHANGED"), QStringLiteral("SESSION_REVOKED"), QStringLiteral("DEVICE_REMOVED"),
             };
             if (rememberedSession_ && ended.contains(reasonCode)) clearRememberedCredentials(sessionServerId_);
         });

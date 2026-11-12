@@ -11,6 +11,15 @@
  * takes both people: one asks, the other agrees, and each direction then
  * switches at a marker sent inside the conversation's own encryption (see
  * DmControl.h). What each side kept is therefore always the same.
+ *
+ * Since protocol 54 (linked devices) a message is sealed once (the body) and
+ * its key once per device: each device of the person, each other device of
+ * one's own (DM-v4, DmMessageCrypto). A message waits, up to kWaitMs, while
+ * sessions with devices are being set up (DmSessionController), and is
+ * sent again once when the server says the devices changed meanwhile. What
+ * another device of one's own sent arrives as a copy and is shown as one's
+ * own; controls between one's own devices (a request answered, a device's
+ * name, new account keys) travel the same way, addressed to oneself.
  */
 
 #pragma once
@@ -33,7 +42,11 @@
 #include "src/utils/DmMessageCrypto.h"
 #include "src/utils/DmHistoryMode.h"
 #include "src/network/DmSessionStore.h"
+#include "src/network/DmConversationState.h"
+#include "src/controllers/dm/DmWire.h"
 #include "src/model/Message.h"
+
+class QTimer;
 
 namespace synapsys::session { class ClientSession; }
 namespace synapsys::network { class SocketManager; }
@@ -70,6 +83,39 @@ public:
 
     /** @brief Connects MessageController's message signals. Call once. */
     void connectSignals();
+
+    /**
+     * @brief How messages learn whether sessions with a user's devices are known, and ask for them.
+     *
+     * Wired by the composition root to DmSessionController: sessionsReady(),
+     * prepareSessions() and invalidateSessions(). Its deviceSessionsReady()
+     * and deviceSessionsFailed() go to onSessionsReady() and onSessionsFailed().
+     */
+    void setSessionHooks(std::function<bool(const QString&)> ready, std::function<void(const QString&)> prepare,
+                         std::function<void(const QString&)> invalidate);
+
+    /**
+     * @brief How messages learn whether this device is linked, and have one device's session set up again.
+     *
+     * Wired by the composition root: DmIdentityController::deviceState() is
+     * Linked, and DmSessionController::resetDeviceSession(). Nothing is sent
+     * while the device is not linked; without the hook it never is.
+     */
+    void setDeviceHooks(std::function<bool()> linked, std::function<void(const QString&, const QString&)> reset);
+
+    /** @brief How long a message waits for sessions with every device before it is shown as not sent. */
+    static constexpr qint64 kWaitMs = 10 * 1000;
+
+    /**
+     * @brief How long a control for one's own devices keeps waiting for a session that can send.
+     *
+     * A device linked a moment ago has no keys on the server yet; a request answered
+     * meanwhile is still told to it once it has. Asked again every kWaitMs till then.
+     */
+    static constexpr qint64 kOwnWaitMs = 5LL * 60 * 1000;
+
+    /** @brief Drops what waits to be sent and what was sent lately, wiping their text. Call on logout. */
+    void clearPending();
 
     /**
      * @brief Whether what is sent in a conversation now is kept in memory only.
@@ -115,6 +161,13 @@ public:
      * @return The event, or SessionEphemeral for an unknown name.
      */
     static Event eventFromName(const QString& name);
+
+    /**
+     * @brief Which way a device line goes, for the message list to draw it.
+     * @param event The event.
+     * @return "added" or "removed" for a contact's device change; empty for any other event.
+     */
+    static QString deviceChangeOf(Event event);
 
     /**
      * @brief A timeline divider showing an event.
@@ -213,6 +266,38 @@ public slots:
      */
     bool sendDmReaction(const QString& peerUserId, const QString& messageId, const QString& key, bool on);
 
+    /**
+     * @brief Sends a marker to one's own other devices only (request-answered, device-name, account-keys).
+     * @param marker As DmControl encodes it.
+     * @return false if it could not be sealed; true too when there is no other device to tell.
+     */
+    bool sendOwnControl(const QString& marker);
+
+    /** @brief Sessions with @p userId's devices are known now: what waited for them goes. */
+    void onSessionsReady(const QString& userId);
+
+    /**
+     * @brief This device set up sessions with devices of @p userId (DmSessionController::deviceSessionsStarted()).
+     *
+     * Unless a message to them goes out with the sessions' readiness, an
+     * empty control follows at once, so their side has a chain to send on.
+     */
+    void onSessionsStarted(const QString& userId);
+
+    /** @brief This device is linked now: what waited for that asks for its sessions, and goes. */
+    void onDeviceLinked();
+
+    /** @brief Sessions with @p userId's devices could not be set up: what waited for them is not sent. */
+    void onSessionsFailed(const QString& userId, const QString& error);
+
+    /**
+     * @brief Writes "added a device" / "removed a device" into a conversation (DmSessionController::peerDevicesChanged).
+     * @param peerUserId The contact.
+     * @param added Whether a device came.
+     * @param removed Whether a device went.
+     */
+    void recordDeviceChange(const QString& peerUserId, bool added, bool removed);
+
 signals:
     /**
      * @brief A message of a conversation was pinned or unpinned, by either side.
@@ -233,6 +318,42 @@ signals:
      * @param sentAtMs When it was sent, by the sender's clock.
      */
     void callSignalReceived(const QString& peerUserId, const QJsonObject& signal, qint64 sentAtMs);
+
+    /**
+     * @brief Another device of one's own sent a call signal to a person (its copy).
+     *
+     * An answer or a refusal there means this device stops ringing.
+     *
+     * @param peerUserId Whom it went to.
+     * @param signal Its fields.
+     */
+    void ownCallSignalReceived(const QString& peerUserId, const QJsonObject& signal);
+
+    /**
+     * @brief Another device of one's own ended the conversation (its copy of the end marker).
+     * @param peerUserId The conversation.
+     */
+    void sessionEndedByOwnDevice(const QString& peerUserId);
+
+    /**
+     * @brief Another device of one's own answered a person's request.
+     * @param peerUserId Who asked.
+     * @param accepted Whether it was accepted.
+     */
+    void requestAnsweredElsewhere(const QString& peerUserId, bool accepted);
+
+    /**
+     * @brief Another device of one's own named a device of the account.
+     * @param deviceId The device.
+     * @param name Its name, cleaned.
+     */
+    void ownDeviceNamed(const QString& deviceId, const QString& name);
+
+    /**
+     * @brief Another device of one's own sent the account keys (after a device was removed).
+     * @param stored Whether they were taken (not older, not conflicting).
+     */
+    void accountKeysReceived(bool stored);
 
     /**
      * @brief The conversation list's preview for this peer should update.
@@ -264,37 +385,201 @@ signals:
 
 private slots:
     /**
-     * @brief Opens and displays one incoming direct message.
-     * @param fromUserId The sender.
-     * @param header The ratchet header it arrived with.
-     * @param ciphertext The sealed text.
-     * @param nonce The nonce it was sealed with.
-     * @param timestampMs When it was sent.
+     * @brief Opens one incoming message, edit, or copy of one's own, and acts on it.
+     * @param message Its fields.
      */
-    void onDmMessageReceived(const QString& fromUserId, const crypto::DmRatchet::Header& header,
-                                const QByteArray& ciphertext, const QByteArray& nonce, qint64 timestampMs);
+    void onDmMessageReceived(const synapsys::controller::dmwire::Incoming& message);
 
     /**
      * @brief Reports a message the server would not deliver.
      * @param toUserId The intended recipient.
      * @param reason Why it was refused.
+     * @param seq The send it refused (Outgoing::seq), 0 when that cannot be told: then every
+     *        recent send to @p toUserId is taken as refused.
      */
-    void onDmMessageRejected(const QString& toUserId, const QString& reason);
+    void onDmMessageRejected(const QString& toUserId, const QString& reason, quint64 seq = 0);
 
     /**
-     * @brief Applies an incoming edit of a direct message.
-     * @param fromUserId The sender.
-     * @param messageId The message being edited.
-     * @param header The ratchet header it arrived with.
-     * @param ciphertext The newly sealed text.
-     * @param nonce The nonce it was sealed with.
-     * @param timestampMs When the edit was made.
+     * @brief The server answered a send or edit (MAGIC_DM_MESSAGE_SEND_RESPONSE), matched first in, first out.
+     * @param toUserId Whom it names.
+     * @param error Empty for a success, else why it was refused.
      */
-    void onDmMessageEditReceived(const QString& fromUserId, const QString& messageId,
-                                const crypto::DmRatchet::Header& header,
-                                const QByteArray& ciphertext, const QByteArray& nonce, qint64 timestampMs);
+    void onSendAnswered(const QString& toUserId, const QString& error);
 
 private:
+    /** @brief What one message is, for the way it fails. */
+    enum class OutgoingKind {
+        Message,  ///< Something the user wrote: shown already; not sent means Retry or Discard.
+        Control,  ///< A marker the user did (pin, reaction, deletion, history): not sent means a warning.
+        Call,     ///< A call signal: not sent means nothing shown.
+        Own,      ///< To one's own devices: logged only.
+        Empty     ///< An empty control that starts a new session's chains: logged only.
+    };
+
+    /** @brief One message on its way: sealed once its sessions are known. */
+    struct Outgoing {
+        QString peer;          ///< Whom it goes to (one's own id for one's own devices).
+        QString sealedText;    ///< The envelope text (DmEnvelope::seal), wiped when done.
+        qint64 timestampMs = 0;
+        QString editOf;        ///< For an edit: the message it changes.
+        OutgoingKind kind = OutgoingKind::Control;
+        QString messageId;     ///< For a Message: its id, to take it back on Discard.
+        bool resent = false;   ///< Sent again once already after DEVICES_CHANGED.
+        quint64 seq = 0;       ///< Its number on the wire, for matching the server's answer; 0 before it went.
+        qint64 sinceMs = 0;    ///< When it started waiting, or was sent.
+        qint64 firstMs = 0;    ///< When it was first handed over to be sent.
+    };
+
+    /** @brief Sends now if sessions are known, else waits for them (and asks). */
+    bool deliver(Outgoing out);
+
+    /** @brief Seals the body once and the key for every device, and sends. Throws when it cannot. */
+    void transmit(Outgoing& out);
+
+    /** @brief Whether this device is linked and @p userId's sessions are known (the hooks, or false without them). */
+    bool ready(const QString& userId) const;
+
+    /**
+     * @brief Whether every session a message to @p peer goes through can send now.
+     *
+     * A responder that has heard nothing yet cannot, unless it keeps an
+     * initiator aside from a collision: the message then waits for the other
+     * side's first message, as for a missing session.
+     */
+    bool canSend(const QString& peer) const;
+
+    /**
+     * @brief Whether one's own list names another device but no session is held with any of them.
+     *
+     * The bundle the sessions were set up from may have come before that device
+     * put its keys on the server. A control for one's own devices then waits
+     * rather than go to nobody, and the sessions are asked for again (askOwnSessions()).
+     */
+    bool ownDevicesUnreached(const network::DeviceList& ownList) const;
+
+    /** @brief Asks for the sessions with one's own devices again, at most once per kWaitMs / 2. */
+    void askOwnSessions();
+
+    /** @brief When askOwnSessions() last asked. */
+    QElapsedTimer ownAsked_;
+
+    /** @brief One device a message is sealed for. */
+    struct Target { QString user; QString device; bool own; };
+
+    /** @return Every device a message to @p peer is sealed for: theirs a session is held with, then one's own others. */
+    QList<Target> targetsOf(const QString& peer, const network::DeviceList& ownList, const network::DeviceList& peerList) const;
+
+    /** @brief What the user is told about something not sent, by the server's refusal (see fail()). */
+    QString notSentText(const QString& reason, bool full, const QString& peerName) const;
+
+    /** @brief Whether a send refused for @p reason may be tried again as it is. */
+    static bool retryable(const QString& reason);
+
+    /** @brief Sends what waits and can go now, in order. */
+    void flushWaiting();
+
+    /**
+     * @brief A message that could not go: Retry or Discard, a warning, or nothing, by kind.
+     * @param reason The server's refusal, for what the user is told; empty when it waited too long
+     *        or could not be sealed (some device could not be reached).
+     */
+    void fail(Outgoing out, const QString& reason = QString());
+
+    /** @brief Drops a message the user discarded: its record, wherever it is kept. */
+    void discardSent(const QString& peerUserId, const QString& messageId);
+
+    /** @brief Wipes an outgoing message's text. */
+    static void wipe(Outgoing& out);
+
+    /**
+     * @brief Acts on a marker another device of one's own sent to oneself.
+     * @param body The marker.
+     * @param fromDeviceId The device that sent it.
+     */
+    void onOwnControl(const QString& body, const QString& fromDeviceId);
+
+    /**
+     * @brief Shows what another device of one's own sent to a person, as one's own.
+     * @param peerUserId The conversation.
+     * @param keep Whether its sender keeps it (the envelope's bit).
+     * @param id The message's id.
+     * @param body Its text or marker.
+     * @param timestampMs When it was sent.
+     */
+    void onOwnCopy(const QString& peerUserId, bool keep, const QString& id, QString body, qint64 timestampMs);
+
+    /**
+     * @brief Applies an edit, the peer's or another own device's.
+     * @param peerUserId The conversation.
+     * @param authorUserId Who wrote the message (the peer, or oneself).
+     * @param messageId The message it changes, as the frame names it.
+     * @param keep The envelope's keep bit.
+     * @param body The envelope's body.
+     */
+    void applyEdit(const QString& peerUserId, const QString& authorUserId, const QString& messageId, bool keep,
+                   const QString& body);
+
+    /** @brief A received message (not a marker) from the peer, shown and kept as agreed. */
+    void onPeerMessage(const QString& fromUserId, bool keep, const QString& id, const QString& plaintext, qint64 timestampMs);
+
+    /** @brief Applies a deletion of one's own message (here, or from another own device). */
+    void applyOwnDelete(const QString& peerUserId, const QString& messageId, bool release);
+
+    /** @brief Whether @p authorUserId wrote message @p messageId of the conversation. */
+    bool authoredBy(const QString& peerUserId, const QString& authorUserId, const QString& messageId) const;
+
+    /** @return One's own user id, as a decimal. */
+    QString ownUserId() const;
+
+    /** @brief See setSessionHooks(). */
+    std::function<bool(const QString&)> sessionsReady_;
+    std::function<void(const QString&)> prepareSessions_;
+    std::function<void(const QString&)> invalidateSessions_;
+
+    /** @brief See setDeviceHooks(). */
+    std::function<bool()> linked_;
+    std::function<void(const QString&, const QString&)> resetSession_;
+
+    /** @brief Users with sessions set up just now that no message has gone through yet (onSessionsStarted()). */
+    QSet<QString> emptyControlWanted_;
+
+    /** @brief Messages waiting for sessions, in the order they were written. */
+    QList<Outgoing> waiting_;
+
+    /** @brief Messages sent lately, kept for one resend after DEVICES_CHANGED. */
+    QList<Outgoing> recent_;
+
+    /** @brief The sends waiting for the server's answer, oldest first (C7: only the refused one is sent again). */
+    dmwire::AnswerQueue answers_;
+
+    /** @brief The number the next send gets. */
+    quint64 nextSeq_ = 0;
+
+    /** @brief Messages from each device (user/device) that failed to decrypt in a row. */
+    QHash<QString, int> decryptFailures_;
+
+    /** @brief When each device's session was last set up again for failing (user/device). */
+    QHash<QString, QElapsedTimer> sessionResets_;
+
+    /** @brief Failures in a row from one device before its session is set up again. */
+    static constexpr int kFailuresBeforeReset = 3;
+
+    /** @brief At most one such setup per device in this long. */
+    static constexpr qint64 kResetQuietMs = 10LL * 60 * 1000;
+
+    /**
+     * @brief Counts a message from a device that did not decrypt; the third in a row sets its session up again.
+     * @param userId The sender (one's own id for one's own devices).
+     * @param deviceId The device.
+     */
+    void noteDecryptFailure(const QString& userId, const QString& deviceId);
+
+    /** @brief How long a sent message is kept for a resend, in milliseconds. */
+    static constexpr qint64 kRecentMs = 15 * 1000;
+
+    /** @brief Checks the waiting messages' time once a second while any wait. */
+    QTimer* waitTimer_ = nullptr;
+
     /**
      * @brief Applies a deletion the peer sent inside the conversation.
      * @param fromUserId The sender.
@@ -370,38 +655,38 @@ private:
     void noteKeepBit(const QString& peerUserId, bool peerKeeps, bool keepIncoming);
 
     /**
-     * @brief Advances the ratchet, seals @p body in its envelope and sends it.
+     * @brief Seals @p body in its envelope and sends it to every device of the conversation.
      *
      * The envelope carries this side's keep bit and the message's id, sealed
-     * with the text; see DmEnvelope. The session is written back before the
-     * message goes out, the same as for every message.
+     * with the text; see DmEnvelope. Each device session is written back
+     * before the message goes out, the same as for every message.
      *
      * @param toUserId The recipient.
      * @param body The text or marker.
      * @param timestampMs Its send time.
-     * @param session The loaded session, updated in place.
+     * @param kind How it fails, if it does.
      * @param messageId The message's id; a fresh one when empty.
+     * @return false if it could not be sealed.
      */
-    void sealAndSend(const QString& toUserId, const QString& body, qint64 timestampMs,
-                     network::DmSessionStore::Session& session, const QString& messageId = {});
+    bool sealAndSend(const QString& toUserId, const QString& body, qint64 timestampMs,
+                     OutgoingKind kind = OutgoingKind::Control, const QString& messageId = {});
 
     /**
-     * @brief Sends one marker, loading and writing the session around it.
+     * @brief Sends one marker, then changes the conversation's agreement.
      * @param toUserId The recipient.
      * @param kind The marker.
-     * @param change Applied to the session once the marker is out.
+     * @param change Applied to the agreement once the marker is on its way.
      * @return false if it could not be sent.
      */
     bool sendControl(const QString& toUserId, utils::DmControl::Kind kind,
-                     const std::function<void(network::DmSessionStore::Session&)>& change = {});
+                     const std::function<void(network::DmConversationState::State&)>& change = {});
 
     /**
-     * @brief Acts on a marker that arrived.
+     * @brief Acts on a history marker that arrived from the peer.
      * @param fromUserId Its sender.
      * @param kind What it says.
-     * @param session The sender's session, ratchet already advanced; written back here.
      */
-    void onControl(const QString& fromUserId, utils::DmControl::Kind kind, network::DmSessionStore::Session& session);
+    void onControl(const QString& fromUserId, utils::DmControl::Kind kind);
 
     /**
      * @brief Carries out one step of a history switch: its marker, state and event.

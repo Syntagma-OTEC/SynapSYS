@@ -5,6 +5,7 @@
 #include "src/ui/pages/PrivacySection.h"
 #include "DisplayOptions.h"
 #include "SettingsCard.h"
+#include "DevicesCard.h"
 #include "src/ui/Icons.h"
 #include "src/network/SecureProtocol.h"
 #include "src/ui/components/elements/ToggleSwitch/ToggleSwitch.h"
@@ -1375,6 +1376,9 @@ void UserSettingsPage::addFormCards() {
     ui->regenerateBackupCodesButton->setProperty("class", "secondary");
     ui->regenerateRecoveryPhraseButton->setProperty("class", "secondary");
 
+    // Devices: the account's devices, between the ways back in and this device's own keys.
+    devicesCard_ = new synapsys::ui::DevicesCard(ui->securitySection);
+
     // This device: the key everything kept here is sealed under.
     deviceCard_ = new SettingsCard(ui->securitySection);
     replaceKeysButton_ = new QPushButton(ui->securitySection);
@@ -1390,7 +1394,7 @@ void UserSettingsPage::addFormCards() {
 
     at = 0;
     ui->securityLayout->setSpacing(kCardGap);
-    for (QWidget* part : std::initializer_list<QWidget*>{ passwordCard_, recoveryCard_, deviceCard_, dangerCard_ })
+    for (QWidget* part : std::initializer_list<QWidget*>{ passwordCard_, recoveryCard_, devicesCard_, deviceCard_, dangerCard_ })
         ui->securityLayout->insertWidget(at++, part);
     for (QPushButton* button : { ui->savePasswordButton, ui->regenerateBackupCodesButton,
                                  ui->regenerateRecoveryPhraseButton, replaceKeysButton_, ui->deleteAccountButton })
@@ -1417,6 +1421,7 @@ void UserSettingsPage::refreshFormCards() {
     recoveryCard_->setTitle(tr("label.groupRecovery"), tr("label.groupRecoveryHint"));
     backupRow_->setText(tr("label.backupCodesRow"), ui->labelBackupCodesInfo->text());
     phraseRow_->setText(tr("label.recoveryPhraseRow"), ui->labelRecoveryPhraseInfo->text());
+    devicesCard_->retranslate();
     deviceCard_->setTitle(tr("label.groupThisDevice"));
     replaceKeysRow_->setText(tr("label.localKeysRow"), tr("label.localKeysInfo"));
     replaceKeysButton_->setText(tr("label.replaceLocalKeysButton"));

@@ -40,6 +40,11 @@ MainWindow::MainWindow(synapsys::i18n::TranslationManager* translationManager, s
 
     eventController->connectSignals();
     appController->connectSignals();
+
+    // New backup codes after a device's removal say why the old ones stopped working.
+    eventController->setDeviceRemovalSource([app = QPointer<AppController>(appController)] {
+        return app ? app->removingDeviceName() : QString();
+    });
 }
 
 MainWindow::~MainWindow() {
