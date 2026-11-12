@@ -179,6 +179,29 @@ namespace synapsys::network {
     };
 
     /**
+     * @brief first_contact: hint:<userId> → true, the unverified banner dismissed for a conversation (17b).
+     *
+     * Read from FirstContactStore, which says when it changed; null shows the
+     * banner again.
+     */
+    class HintAdapter : public SyncAdapter {
+    public:
+        QString prefix() const override { return QStringLiteral("hint:"); }
+        QMap<QString, QJsonValue> items(const Context& ctx, const QString& within) const override;
+        bool apply(const Context& ctx, const QString& key, const QJsonValue& value) override;
+    };
+
+    /**
+     * @brief first_contact: pref:verifiedOnly → bool, "Only accept direct messages from verified contacts" (17b).
+     */
+    class PrefAdapter : public SyncAdapter {
+    public:
+        QString prefix() const override { return QStringLiteral("pref:"); }
+        QMap<QString, QJsonValue> items(const Context& ctx, const QString& within) const override;
+        bool apply(const Context& ctx, const QString& key, const QJsonValue& value) override;
+    };
+
+    /**
      * @brief dm_identity: ident:dm → {dh, sign}, the identity's private keys (17d-3).
      *
      * Every linked device writes it, so the log holds the identity a device

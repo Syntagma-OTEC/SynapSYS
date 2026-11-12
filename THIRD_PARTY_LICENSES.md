@@ -107,6 +107,17 @@ builds on MSVC, described in `third_party/microtex/README.SynapSYS.md`.
 - Homepage: https://github.com/NanoMichael/MicroTeX
 - License text: `licenses/MicroTeX-LICENSE.txt`
 
+## QR Code generator — MIT License
+
+Copyright (c) Project Nayuki.
+
+Draws the QR code of a contact link ("Share my contact"). Vendored as source
+in `third_party/qrcodegen/` (the library's C++ version, unchanged) and
+statically linked; see `third_party/qrcodegen/README.SynapSYS.md`.
+
+- Homepage: https://www.nayuki.io/page/qr-code-generator-library
+- License text: `licenses/qrcodegen-LICENSE.txt`
+
 ## Latin Modern Math — GUST Font License
 
 Copyright 2012–2014 B. Jackowski, P. Strzelczyk and P. Pianowski, on behalf of

@@ -81,6 +81,9 @@ public:
      */
     void setCodeWrapsMissing(bool missing);
 
+    /** @brief Shows "Only accept direct messages from verified contacts" as kept, without saying it changed (17b). */
+    void setVerifiedOnly(bool on);
+
     /** @brief Turns to the security section, where the password is changed. */
     void showSecurity() { setCurrentSection(securitySection_); }
 
@@ -120,6 +123,12 @@ public slots:
     void onLocalKeysReplaced(bool ok, const QString& error);
 
 signals:
+    /** @brief Privacy › Direct messages › Share my contact (17b). */
+    void shareContactRequested();
+
+    /** @brief "Only accept direct messages from verified contacts" was switched (17b). */
+    void verifiedOnlyChanged(bool on);
+
     /**
      * @brief A password change was submitted to the server.
      *
@@ -422,6 +431,10 @@ private:
     /** @brief Direct messages while offline, as a switch on the Privacy page. */
     synapsys::ui::SettingsCard* dmCard_ = nullptr;
     synapsys::ui::SettingsRow* dmRow_ = nullptr;
+    synapsys::ui::SettingsRow* shareContactRow_ = nullptr;
+    QPushButton* shareContactButton_ = nullptr;
+    synapsys::ui::SettingsRow* verifiedOnlyRow_ = nullptr;
+    ToggleSwitch* verifiedOnlySwitch_ = nullptr;
     ToggleSwitch* dmSwitch_ = nullptr;
 
     /** @brief Fills the account-deletion group; the owner is told why it is closed to them. */

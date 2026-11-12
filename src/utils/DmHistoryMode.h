@@ -61,7 +61,8 @@ namespace synapsys::utils::DmHistoryMode {
         Pinned,           ///< Someone pinned a message.
         Call,             ///< A call ended, was missed, declined or not answered; the line says which.
         DeviceAdded,      ///< The other person added a device (linked devices, 17d); safety words unchanged.
-        DeviceRemoved     ///< The other person removed a device.
+        DeviceRemoved,    ///< The other person removed a device.
+        VerifiedByLink    ///< This side opened the other's contact link and the keys matched (17b).
     };
 
     /** @brief What to do in answer to one input. */
@@ -191,6 +192,8 @@ namespace synapsys::utils::DmHistoryMode {
             case Kind::React:
             case Kind::Unreact:
             case Kind::Call:
+            case Kind::VerifyCall:
+            case Kind::LogHead:
             case Kind::RequestAnswered:
             case Kind::DeviceName:
             case Kind::AccountKeys:

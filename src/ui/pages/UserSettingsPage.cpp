@@ -1398,7 +1398,14 @@ void UserSettingsPage::addFormCards() {
         button->setMinimumSize(0, 0);
 
     // Direct messages while offline: a switch on the Privacy page, standing in for the form's checkbox.
+    // Before it, first contact (17b, board VerifiedOnly): one's contact link, and who may reach one.
     dmCard_ = new SettingsCard(this);
+    shareContactButton_ = synapsys::ui::settingsButton("secondary", dmCard_);
+    shareContactRow_ = dmCard_->addRow(shareContactButton_);
+    connect(shareContactButton_, &QPushButton::clicked, this, &UserSettingsPage::shareContactRequested);
+    verifiedOnlySwitch_ = new ToggleSwitch(dmCard_);
+    verifiedOnlyRow_ = dmCard_->addRow(verifiedOnlySwitch_);
+    connect(verifiedOnlySwitch_, &QAbstractButton::toggled, this, &UserSettingsPage::verifiedOnlyChanged);
     dmSwitch_ = new ToggleSwitch(dmCard_);
     dmSwitch_->setChecked(ui->dmMailboxCheckBox->isChecked());
     dmRow_ = dmCard_->addRow(dmSwitch_);
@@ -1407,6 +1414,11 @@ void UserSettingsPage::addFormCards() {
     connect(ui->dmMailboxCheckBox, &QCheckBox::toggled, dmSwitch_, &QAbstractButton::setChecked);
 
     refreshFormCards();
+}
+
+void UserSettingsPage::setVerifiedOnly(bool on) {
+    const QSignalBlocker quiet(verifiedOnlySwitch_);
+    verifiedOnlySwitch_->setChecked(on);
 }
 
 void UserSettingsPage::setCodeWrapsMissing(bool missing) {
@@ -1435,6 +1447,11 @@ void UserSettingsPage::refreshFormCards() {
     deleteRow_->setText(tr("label.deleteAccountRow"), ui->labelDeleteAccountInfo->text());
 
     dmCard_->setTitle(tr("label.groupDirectMessages"));
+    shareContactRow_->setText(tr("label.shareContactRow"), tr("label.shareContactRowHint"));
+    shareContactButton_->setText(tr("button.shareContact"));
+    synapsys::ui::fitButton(shareContactButton_);
+    verifiedOnlyRow_->setText(tr("label.verifiedOnlyRow"), tr("label.verifiedOnlyRowHint"));
+    verifiedOnlySwitch_->setAccessibleName(tr("label.verifiedOnlyRow"));
     dmRow_->setText(ui->dmMailboxCheckBox->text(), tr("label.dmMailboxHint"));
 }
 

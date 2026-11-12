@@ -1201,7 +1201,12 @@ void MessageController::handleForcedDisconnect(const QJsonObject& obj) {
         return;
     }
 
-    if (code == QLatin1String("DEVICE_REMOVED")) emit deviceRemovedReceived(obj["list"].toObject());
+    // The list that left this device out carries its proof in the key log (17b-2): its head counts like any other.
+    if (code == QLatin1String("DEVICE_REMOVED")) {
+        const QJsonObject head = obj["list"].toObject()["log"].toObject()["sth"].toObject();
+        if (!head.isEmpty()) emit keyLogHeadSeen(head);
+        emit deviceRemovedReceived(obj["list"].toObject());
+    }
     emit forcedDisconnectReceived(code);
 }
 
@@ -1249,7 +1254,7 @@ void MessageController::handleDmIdentityResponse(const QJsonObject& obj) {
         return;
     }
 
-    emit dmIdentityReceived(userId, dhPublicKey, signPublicKey, timestampMs, serverSignature);
+    emit dmIdentityReceived(userId, dhPublicKey, signPublicKey, timestampMs, serverSignature, obj["log"].toObject());
 }
 
 void MessageController::handlePrekeyCountResponse(const QJsonObject& obj) {
@@ -1353,6 +1358,15 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
 
     QJsonObject obj = doc.object();
     noteForHistoryCache(magic, obj);
+
+    // The key log's head that comes with a key or a list: whatever the answer is for, the head counts (17b-2).
+    if ((magic == MAGIC_DM_IDENTITY_RESPONSE || magic == MAGIC_PREKEY_BUNDLE_RESPONSE || magic == MAGIC_DEVICE_LIST_FETCH_RESPONSE
+         || magic == MAGIC_DEVICE_HELLO_RESPONSE) && isSuccessStatus(obj)) {
+        const QJsonObject head = obj["log"].toObject()["sth"].toObject();
+        if (!head.isEmpty()) emit keyLogHeadSeen(head);
+        const QJsonObject listHead = obj["list"].toObject()["log"].toObject()["sth"].toObject();
+        if (!listHead.isEmpty() && listHead != head) emit keyLogHeadSeen(listHead);
+    }
 
     switch (magic) {
     case MAGIC_LOGIN_RESPONSE:              handleLoginResponse(obj); break;
@@ -1860,6 +1874,8 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_DEVICE_LIST_PUBLISH_RESPONSE:
     case MAGIC_DEVICE_LIST_FETCH_RESPONSE:
     case MAGIC_DEVICE_LIST_CHANGED:         emit deviceFrame(magic, obj); break;
+    case MAGIC_KEYLOG_HEAD_RESPONSE:
+    case MAGIC_KEYLOG_CONSISTENCY_RESPONSE: emit keyLogFrame(magic, obj); break;
     case MAGIC_LINK_WAIT_RESPONSE:
     case MAGIC_LINK_JOIN_RESPONSE:
     case MAGIC_LINK_PAIRED:

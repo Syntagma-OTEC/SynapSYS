@@ -204,11 +204,36 @@ private slots:
                          {"signature", QString::fromLatin1(listSig.toBase64())}, {"timestamp", "5000"},
                          {"serverSignature", QString::fromLatin1(sig.toBase64())},
                          {"lastActive", QJsonObject{ {dev('a'), "1234"}, {"junk", "1"} }} };
+
+        // Signed, but not proven in the key log (17b-2): refused like a bad signature.
         auto answer = dmwire::parseListAnswer(obj);
+        QVERIFY(answer);
+        QVERIFY(!dmwire::listAnswerSigned(*answer, pk));
+
+        // In a log of one leaf, under a head the server signed: the server's word.
+        namespace keylog = synapsys::network::keylog;
+        const QByteArray leaf = keylog::leafHash(keylog::deviceListLeaf(9, 2, { dev('a'), dev('b') }, listSig, 4000));
+        keylog::SignedHead head;
+        head.size = 1;
+        head.root = leaf;
+        head.timestampMs = 6000;
+        const QByteArray message = synapsys::network::keyLogHeadMessage(pk, 1, leaf, 6000);
+        head.signature = QByteArray(crypto_sign_BYTES, 0);
+        crypto_sign_detached(reinterpret_cast<unsigned char*>(head.signature.data()), nullptr,
+                             reinterpret_cast<const unsigned char*>(message.constData()), message.size(),
+                             reinterpret_cast<const unsigned char*>(sk.constData()));
+        obj["log"] = QJsonObject{ {"index", 0}, {"leafTimestamp", "4000"}, {"sth", head.toJson()}, {"proof", QJsonArray()} };
+        answer = dmwire::parseListAnswer(obj);
         QVERIFY(answer);
         QVERIFY(dmwire::listAnswerSigned(*answer, pk));
         QCOMPARE(answer->lastActive.size(), 1);
         QCOMPARE(answer->lastActive.value(dev('a')), qint64(1234));
+
+        // The leaf at another time is another leaf.
+        QJsonObject otherLeaf = obj;
+        otherLeaf["log"] = QJsonObject{ {"index", 0}, {"leafTimestamp", "4001"}, {"sth", head.toJson()}, {"proof", QJsonArray()} };
+        answer = dmwire::parseListAnswer(otherLeaf);
+        QVERIFY(answer && !dmwire::listAnswerSigned(*answer, pk));
 
         // Another time, another key: not the server's word.
         obj["timestamp"] = QStringLiteral("5001");

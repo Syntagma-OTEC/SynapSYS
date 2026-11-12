@@ -493,6 +493,9 @@ namespace synapsys::controller {
         /** @brief The keyboard shortcuts sheet is to open, from the self panel's menu. */
         void shortcutsRequested();
 
+        /** @brief "Share my contact" from the self panel's menu (17b). */
+        void shareContactRequested();
+
         /**
          * @brief The user asked for a moderation action.
          * @param action Which action: kick, ban, unban, delete, add_role or remove_role.

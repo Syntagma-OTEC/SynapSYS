@@ -1,0 +1,372 @@
+/**
+ * @file FirstContactController.cpp
+ * @brief Implementation of FirstContactController.h.
+ * @author SashexSRB
+ */
+
+#include "FirstContactController.h"
+
+#include "src/controllers/dm/DmConversationController.h"
+#include "src/controllers/dm/DmConversations.h"
+#include "src/controllers/dm/DmMessageController.h"
+#include "src/controllers/dm/DmSessionController.h"
+#include "src/network/DmPeerIdentityStore.h"
+#include "src/network/FirstContactStore.h"
+#include "src/network/ServerAddress.h"
+#include "src/network/SocketManager.h"
+#include "src/session/ClientSession.h"
+#include "src/ui/components/dialogs/ContactLinkDialog.h"
+#include "src/ui/components/dialogs/SafetyNumberDialog.h"
+#include "src/ui/components/dialogs/ShareContactDialog.h"
+#include "src/ui/components/elements/ChannelViews/ChannelBar.h"
+#include "src/ui/components/models/DmConversationsModel.h"
+#include "src/ui/components/models/UsersTreeModel.h"
+#include "src/ui/components/views/DmConversationsView.h"
+#include "src/ui/pages/ChatPage.h"
+#include "src/ui/pages/Overlay.h"
+#include "src/ui/prompts/IUserPrompts.h"
+#include "src/utils/UsernamePolicy.h"
+#include "ui_chatPage.h"
+
+#include <QCoreApplication>
+#include <QDebug>
+
+#include <utility>
+
+using synapsys::network::ContactLink;
+using synapsys::network::FirstContactStore;
+namespace contact = synapsys::network::contact;
+
+namespace synapsys::controller {
+
+namespace {
+    QString text(const char* key) {
+        return QCoreApplication::translate("FirstContactController", key);
+    }
+
+    /** @return Its own title, with the cross beside it, as the device pop-ups open. */
+    ui::OverlayOptions popUpOptions() {
+        ui::OverlayOptions options;
+        options.heading = false;
+        return options;
+    }
+}
+
+FirstContactController::FirstContactController(session::ClientSession* session, DmSessionController* sessions,
+                                               DmMessageController* messages, DmConversationController* conversations,
+                                               network::SocketManager* socket, UsersTreeModel* members, ChatPage* page,
+                                               ui::IUserPrompts* prompts, QObject* parent)
+    : QObject(parent), session_(session), sessions_(sessions), messages_(messages), conversations_(conversations),
+      socket_(socket), members_(members), page_(page), prompts_(prompts) {}
+
+void FirstContactController::connectSignals() {
+    connect(sessions_, &DmSessionController::identityFetched, this, &FirstContactController::onIdentityFetched);
+    connect(sessions_, &DmSessionController::identityFetchFailed, this, &FirstContactController::onIdentityFailed);
+
+    // The open conversation's banner and header: when it changes, its verified state, its row, a banner dismissed.
+    auto later = [this] { QMetaObject::invokeMethod(this, &FirstContactController::refresh, Qt::QueuedConnection); };
+    connect(session_, &session::ClientSession::currentDmPeerChanged, this, later);
+    connect(session_, &session::ClientSession::currentChannelChanged, this, later);
+    connect(session_, &session::ClientSession::cleared, this, [this] {
+        reset();
+        refresh();
+    });
+    // A connection that ends answers nothing asked on it: a link being checked says it could not be, quietly.
+    connect(socket_, &network::SocketManager::connectionEnded, this, [this] {
+        checks_.clear();
+        if (link_ && link_->dialog && !link_->userId.isEmpty()) link_->dialog->setState(ContactLinkDialog::State::Failed);
+        if (link_ && !link_->userId.isEmpty()) link_.reset();
+    });
+
+    DmConversationsModel* model = conversations_->model();
+    connect(model, &QAbstractItemModel::dataChanged, this, later);
+    connect(model, &QAbstractItemModel::rowsInserted, this, later);
+    connect(model, &QAbstractItemModel::rowsRemoved, this, later);
+    connect(&FirstContactStore::instance(), &FirstContactStore::hintsChanged, this, later);
+
+    if (!page_) return;
+    connect(page_, &ChatPage::firstContactCompareClicked, this, [this] {
+        const QString peer = session_->currentDmPeerId();
+        if (!peer.isEmpty()) sessions_->openSafetyWords(peer);
+    });
+    connect(page_, &ChatPage::firstContactDismissClicked, this, [this] {
+        const QString peer = session_->currentDmPeerId();
+        if (!peer.isEmpty()) FirstContactStore::instance().setHintDismissed(peer, true);
+        refresh();
+    });
+    connect(page_->channelBar(), &ChannelBar::verifyClicked, this, [this] {
+        const QString peer = session_->currentDmPeerId();
+        if (!peer.isEmpty()) sessions_->openSafetyWords(peer);
+    });
+
+    // A request held until verified, under Requests: verify it, or decline it.
+    DmConversationsView* list = page_->form()->dmConversationsView;
+    connect(list, &DmConversationsView::heldRequestSelected, this, &FirstContactController::verifyHeld);
+    connect(list, &DmConversationsView::heldRequestDeclined, sessions_, &DmSessionController::declineHeld);
+}
+
+bool FirstContactController::ready() const {
+    return session_->isAuthenticated() && !session_->dmAccountId().isEmpty() && !session_->dmMasterKey().isEmpty()
+        && !session_->dmIdentity().dhPublicKey.isEmpty();
+}
+
+void FirstContactController::reset() {
+    if (link_ && link_->dialog) link_->dialog->reject();
+    link_.reset();
+    queuedLink_.clear();
+    checks_.clear();
+}
+
+// --- Share my contact -------------------------------------------------------------------
+
+QString FirstContactController::ownLink() const {
+    if (!ready() || !server_) return {};
+    const std::optional<Server> server = server_();
+    if (!server || server->pinnedKey.isEmpty()) return {};
+
+    // The address as the user connects to it, in its canonical form; the name and both fingerprints.
+    const std::optional<network::ServerAddress> address =
+        network::ServerAddress::parse(network::ServerAddress{ server->host, server->port }.text());
+    if (!address) return {};
+
+    ContactLink link;
+    link.host = address->host;
+    link.port = address->port;
+    link.username = session_->user().username();
+    link.identityFp = contact::identityFingerprint(session_->dmIdentity().dhPublicKey, session_->dmIdentity().signPublicKey);
+    link.serverFp = contact::serverFingerprint(server->pinnedKey);
+
+    // Only what reads back as itself: a link the other side's parser would refuse is not offered.
+    const QString out = link.text();
+    const std::optional<ContactLink> back = ContactLink::parse(out);
+    return back && back->text() == out ? out : QString();
+}
+
+void FirstContactController::openShare() {
+    if (!page_) return;
+    const QString link = ownLink();
+    if (link.isEmpty()) {
+        prompts_->warn(text("messageBox.contactLinkNotReady.title"), text("messageBox.contactLinkNotReady.body"));
+        return;
+    }
+    ui::Overlay::open(new ShareContactDialog(link), page_->window(), popUpOptions());
+}
+
+// --- Opening a link -----------------------------------------------------------------------
+
+QString FirstContactController::userIdOf(const QString& username) const {
+    if (!members_) return {};
+
+    // The name exactly, else the name in any case: the server refuses two that differ only so.
+    QString loose;
+    const model::Roster& roster = members_->members();
+    for (auto it = roster.constBegin(); it != roster.constEnd(); ++it) {
+        if (it->username == username) return QString::number(it.key());
+        if (loose.isEmpty() && it->username.compare(username, Qt::CaseInsensitive) == 0) loose = QString::number(it.key());
+    }
+    return loose;
+}
+
+QString FirstContactController::shownName(const QString& userId) const {
+    const QString shown = members_ ? members_->shownNameOf(userId.toULongLong()) : QString();
+    return shown.isEmpty() ? userId : shown;
+}
+
+void FirstContactController::openLink(const QString& linkText) {
+    const std::optional<ContactLink> link = ContactLink::parse(linkText);
+    if (!link) {
+        prompts_->warn(text("messageBox.notContactLink.title"), text("messageBox.notContactLink.body"));
+        return;
+    }
+
+    // Before the sign-in has finished: once it has (AppController calls this again then).
+    if (!ready() || !page_) {
+        queuedLink_ = link->text();
+        return;
+    }
+    queuedLink_.clear();
+
+    // One at a time: a link opened while another is checked takes its place.
+    if (link_ && link_->dialog) link_->dialog->reject();
+    link_.reset();
+
+    auto* dialog = new ContactLinkDialog(link->username, link->authority());
+    ui::Overlay::open(dialog, page_->window(), popUpOptions());
+    link_ = PendingLink{ *link, QString(), dialog };
+
+    auto conclude = [this, dialog](ContactLinkDialog::State state) {
+        dialog->setState(state);
+        link_.reset();
+        emit linkChecked(static_cast<int>(state));
+    };
+
+    // The server first: this one, with the key the link pins, or nothing is asked of it.
+    const std::optional<Server> server = server_ ? server_() : std::nullopt;
+    const contact::ServerCheck check = server ? contact::checkServer(*link, server->host, server->port, server->pinnedKey)
+                                              : contact::ServerCheck::OtherServer;
+    if (check == contact::ServerCheck::OtherServer) return conclude(ContactLinkDialog::State::OtherServer);
+    if (check == contact::ServerCheck::WrongKey) {
+        qWarning() << "Contact link: the server answers with another key than the link pins";
+        return conclude(ContactLinkDialog::State::ServerMismatch);
+    }
+
+    // Then the person, by name, and their identity as the server shows it.
+    if (link->username.compare(session_->user().username(), Qt::CaseInsensitive) == 0) return conclude(ContactLinkDialog::State::OwnLink);
+    const QString userId = userIdOf(link->username);
+    if (userId.isEmpty()) return conclude(ContactLinkDialog::State::NoSuchUser);
+
+    link_->userId = userId;
+    dialog->setState(ContactLinkDialog::State::Checking, members_ ? members_->avatarOf(userId.toULongLong()) : QString());
+    checks_.insert(userId, Check::Link);
+    sessions_->fetchIdentity(userId);
+}
+
+void FirstContactController::openQueued() {
+    if (queuedLink_.isEmpty() || !ready()) return;
+    const QString queued = std::exchange(queuedLink_, QString());
+    openLink(queued);
+}
+
+void FirstContactController::onIdentityFetched(const QString& userId, const QByteArray& dhPublicKey, const QByteArray& signPublicKey) {
+    const auto it = checks_.constFind(userId);
+    if (it == checks_.constEnd()) return;
+    const Check check = *it;
+    checks_.erase(it);
+
+    if (check == Check::Held) {
+        showHeldWords(userId, dhPublicKey, signPublicKey);
+        return;
+    }
+    if (link_ && link_->userId == userId) finishLink(dhPublicKey, signPublicKey);
+}
+
+void FirstContactController::onIdentityFailed(const QString& userId) {
+    const auto it = checks_.constFind(userId);
+    if (it == checks_.constEnd()) return;
+    const Check check = *it;
+    checks_.erase(it);
+
+    if (check == Check::Held) {
+        prompts_->warn(text("messageBox.heldIdentityFailed.title"), text("messageBox.heldIdentityFailed.body").arg(shownName(userId)));
+        return;
+    }
+    if (!link_ || link_->userId != userId) return;
+    if (link_->dialog) link_->dialog->setState(ContactLinkDialog::State::Failed);
+    link_.reset();
+    emit linkChecked(static_cast<int>(ContactLinkDialog::State::Failed));
+}
+
+void FirstContactController::finishLink(const QByteArray& dhPublicKey, const QByteArray& signPublicKey) {
+    const PendingLink pending = *link_;
+    link_.reset();
+
+    // Closed meanwhile: nothing is pinned, nothing sent.
+    if (!pending.dialog) return;
+
+    // Another key than the link's: someone may be in between. Nothing is pinned or sent.
+    if (!contact::identityMatches(pending.link, dhPublicKey, signPublicKey)) {
+        qWarning() << "Contact link: the server shows another key for" << pending.userId << "than the link holds";
+        pending.dialog->setState(ContactLinkDialog::State::KeyMismatch);
+        emit linkChecked(static_cast<int>(ContactLinkDialog::State::KeyMismatch));
+        return;
+    }
+
+    const QString userId = pending.userId;
+    const QString account = session_->dmAccountId();
+    const QString own = QString::number(session_->user().userId());
+    const bool exists = dmconv::exists(account, userId, own);
+    const bool held = FirstContactStore::instance().heldFrom(userId).has_value();
+
+    // A key saved for them already that is not this one: a link never replaces it. Nothing pinned, accepted or
+    // sent; the user compares safety words to find out which is theirs.
+    const auto before = network::DmPeerIdentityStore::load(account, userId, session_->dmMasterKey());
+    const bool sameKey = before.isValid() && before.dhPublicKey == dhPublicKey && before.signPublicKey == signPublicKey;
+    const contact::LinkPin pin = contact::linkPin(before.isValid(), sameKey, before.isValid() && before.verified);
+    if (pin == contact::LinkPin::SavedKeyDiffers) {
+        qWarning() << "Contact link: the key saved for" << userId << "differs from the link's; nothing changed";
+        pending.dialog->setState(ContactLinkDialog::State::SavedKeyDiffers);
+        emit linkChecked(static_cast<int>(ContactLinkDialog::State::SavedKeyDiffers));
+        return;
+    }
+
+    // Talking already, or their request held: verified at once (unless verified already, by whatever means), the
+    // request accepted, the conversation opened.
+    if (exists || held) {
+        const bool wasVerified = pin == contact::LinkPin::AlreadyVerified;
+        if (!wasVerified && !sessions_->pinVerified(userId, dhPublicKey, signPublicKey, QStringLiteral("link"))) {
+            pending.dialog->setState(ContactLinkDialog::State::Failed);
+            return;
+        }
+        if (held) sessions_->acceptHeld(userId);
+        if (exists && !wasVerified) messages_->recordVerifiedByLink(userId);
+        pending.dialog->accept();
+        if (exists) conversations_->switchToDmConversation(userId);
+        emit linkChecked(static_cast<int>(ContactLinkDialog::State::Match));
+        return;
+    }
+
+    // A first conversation: asked first, then verified from the first message.
+    pending.dialog->setState(ContactLinkDialog::State::Match, members_ ? members_->avatarOf(userId.toULongLong()) : QString());
+    connect(pending.dialog, &ContactLinkDialog::sendRequested, this, [this, userId, dhPublicKey, signPublicKey] {
+        if (!ready()) return;
+        if (!sessions_->pinVerified(userId, dhPublicKey, signPublicKey, QStringLiteral("link"))) return;
+        sessions_->startDmRequest(userId, false);
+    });
+    emit linkChecked(static_cast<int>(ContactLinkDialog::State::Match));
+}
+
+// --- Held requests -----------------------------------------------------------------------
+
+void FirstContactController::verifyHeld(const QString& userId) {
+    if (!ready() || !FirstContactStore::instance().heldFrom(userId)) return;
+
+    // The words come from the request's identity, as the server signs it now.
+    checks_.insert(userId, Check::Held);
+    sessions_->fetchIdentity(userId);
+}
+
+void FirstContactController::showHeldWords(const QString& userId, const QByteArray& dhPublicKey, const QByteArray& signPublicKey) {
+    if (!page_ || !FirstContactStore::instance().heldFrom(userId)) return;
+    const QString number = sessions_->safetyNumberWith(userId, dhPublicKey, signPublicKey);
+    if (number.isEmpty()) return;
+
+    auto* dialog = new SafetyNumberDialog(shownName(userId), number, false, 0, SafetyNumberDialog::Purpose::HeldRequest);
+
+    // They match: the keys compared are pinned, verified, and the request accepted.
+    const QString account = session_->dmAccountId();
+    connect(dialog, &QDialog::accepted, this, [this, dialog, userId, dhPublicKey, signPublicKey, account] {
+        if (!dialog->verified() || session_->dmAccountId() != account) return;
+        if (!sessions_->pinVerified(userId, dhPublicKey, signPublicKey, QStringLiteral("words"))) return;
+        sessions_->acceptHeld(userId);
+    });
+    ui::Overlay::open(dialog, page_->window(), popUpOptions());
+}
+
+// --- The open conversation ------------------------------------------------------------------
+
+void FirstContactController::refresh() {
+    if (!page_) return;
+
+    // How the open conversation's keys stand, from its row: pinned once it is active, verified or not.
+    const QString peer = session_->currentDmPeerId();
+    ChannelBar::Verification state = ChannelBar::Verification::Hidden;
+    bool banner = false;
+    if (!peer.isEmpty() && ready()) {
+        DmConversationsModel* model = conversations_->model();
+        for (int row = 0; row < model->rowCount(); ++row) {
+            const QStandardItem* item = model->item(row);
+            if (item->data(DmConversationsModel::PeerUserIdRole).toString() != peer) continue;
+            if (item->data(DmConversationsModel::SessionStateRole).toInt() != static_cast<int>(DmConversationsModel::SessionState::Active)) break;
+
+            const bool verified = item->data(DmConversationsModel::VerifiedRole).toBool();
+            state = verified ? ChannelBar::Verification::Verified : ChannelBar::Verification::NotVerified;
+            banner = !verified && !FirstContactStore::instance().hintDismissed(peer);
+            break;
+        }
+    }
+
+    page_->channelBar()->setVerification(state);
+    page_->setFirstContactShown(banner, peer.isEmpty() ? QString() : shownName(peer));
+}
+
+}

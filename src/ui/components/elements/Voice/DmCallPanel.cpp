@@ -1,6 +1,7 @@
 #include "DmCallPanel.h"
 #include "src/theme/Typography.h"
 
+#include "CallComparePanel.h"
 #include "StreamGrid.h"
 #include "StreamPaint.h"
 #include "src/ui/components/elements/ElidedLabel/ElidedLabel.h"
@@ -9,6 +10,7 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPainterPath>
+#include <QScrollArea>
 #include <QStackedWidget>
 #include <QStyle>
 #include <QToolButton>
@@ -23,6 +25,12 @@ namespace {
     constexpr int kVoiceHeight = 340;
     constexpr int kFace = 96;
     constexpr int kFaceGap = 64;
+
+    // Board CallCompare: the panel's width, the least the faces keep beside it, and the call's width
+    // from which the compare pill says its words.
+    constexpr int kComparePanel = 420;
+    constexpr int kStageLeast = 260;
+    constexpr int kCompareWords = 720;
 
     QString tc(const char* key) {
         return QCoreApplication::translate("DmCallPanel", key);
@@ -110,7 +118,22 @@ DmCallPanel::DmCallPanel(QWidget* parent) : QFrame(parent) {
     grid_->setCallMode(true);
     stage_->addWidget(faces_);
     stage_->addWidget(grid_);
-    column->addWidget(stage_, 1);
+
+    // Comparing safety words: the panel beside the faces, 12 px off (board CallCompare).
+    auto* stageRow = new QHBoxLayout;
+    stageRow->setSpacing(12);
+    stageRow->addWidget(stage_, 1);
+    compareScroll_ = new QScrollArea(this);
+    compareScroll_->setObjectName(QStringLiteral("callCompareScroll"));
+    compareScroll_->setFrameShape(QFrame::NoFrame);
+    compareScroll_->setWidgetResizable(true);
+    compareScroll_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    comparePanel_ = new CallComparePanel(compareScroll_);
+    compareScroll_->setWidget(comparePanel_);
+    comparePanel_->installEventFilter(this);
+    compareScroll_->hide();
+    stageRow->addWidget(compareScroll_);
+    column->addLayout(stageRow, 1);
 
     // How it stands, the round controls, and the extras.
     auto* bar = new QHBoxLayout;
@@ -138,6 +161,21 @@ DmCallPanel::DmCallPanel(QWidget* parent) : QFrame(parent) {
     camera_ = control(u"camera-off", "tooltip.streamCamera", &DmCallPanel::cameraClicked);
     mic_ = control(u"mic", "tooltip.streamMicrophone", &DmCallPanel::microphoneClicked);
     deafen_ = control(u"headphones", "tooltip.streamDeafen", &DmCallPanel::deafenClicked);
+    // Comparing safety words, before Leave: a pill with its words, an icon alone when the call is narrow.
+    compare_ = new QToolButton(this);
+    compare_->setObjectName(QStringLiteral("streamCompare"));
+    compare_->setFixedHeight(kControl);
+    compare_->setIconSize(QSize(20, 20));
+    compare_->setIcon(synapsys::ui::themedIcon(u"shield"));
+    compare_->setText(tc("button.compareSafetyWords"));
+    compare_->setToolTip(tc("button.compareSafetyWords"));
+    compare_->setAccessibleName(compare_->toolTip());
+    compare_->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    compare_->setCheckable(true);
+    compare_->setCursor(Qt::PointingHandCursor);
+    compare_->hide();
+    connect(compare_, &QToolButton::clicked, this, &DmCallPanel::compareClicked);
+    bar->addWidget(compare_);
     end_ = control(u"hangup", "tooltip.streamLeave", &DmCallPanel::endClicked);
     end_->setProperty("danger", true);
     end_->setIcon(synapsys::ui::tintedIcon(u"hangup", QStringLiteral("selected-text")));
@@ -188,22 +226,87 @@ void DmCallPanel::setTiles(const QVector<StreamView>& tiles, quint64 focused) {
     grid_->setLayout(StreamPanel::Layout::Focus, focused);
     const bool pictures = !tiles.isEmpty();
     stage_->setCurrentIndex(pictures ? 1 : 0);
-
-    // Faces keep to the board's height; pictures take what the conversation leaves.
-    if (pictures) {
-        setMinimumHeight(260);
-        setMaximumHeight(QWIDGETSIZE_MAX);
-        setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Expanding);
-    } else {
-        setFixedHeight(kVoiceHeight);
-        setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
-    }
+    pictures_ = pictures;
+    refit();
 
     // Pop out and full screen are for the other's pictures; theater for any.
     const bool theirs = std::any_of(tiles.cbegin(), tiles.cend(), [](const StreamView& v) { return !v.you; });
     popOut_->setVisible(theirs);
     fullScreen_->setVisible(theirs);
     theatre_->setVisible(pictures);
+}
+
+void DmCallPanel::setCompareAvailable(bool available) {
+    compare_->setVisible(available);
+    if (!available) showCompare(false);
+}
+
+void DmCallPanel::showCompare(bool shown) {
+    compareScroll_->setVisible(shown);
+    compare_->setChecked(shown);
+    if (shown) comparePanel_->layout()->activate();
+    refit();
+}
+
+bool DmCallPanel::comparing() const {
+    return !compareScroll_->isHidden();
+}
+
+void DmCallPanel::resizeEvent(QResizeEvent* event) {
+    QFrame::resizeEvent(event);
+    refit();
+}
+
+void DmCallPanel::refit() {
+    // The panel's words beside the faces where both fit; across the call alone, four to a row, where not.
+    const int room = width() - 32;
+    const bool comparing = !compareScroll_->isHidden();
+    const bool narrow = comparing && room < kComparePanel + 12 + kStageLeast;
+    stage_->setVisible(!narrow);
+    comparePanel_->setColumns(narrow ? 4 : 2);
+    if (narrow) {
+        compareScroll_->setMinimumWidth(0);
+        compareScroll_->setMaximumWidth(QWIDGETSIZE_MAX);
+    } else {
+        compareScroll_->setFixedWidth(kComparePanel);
+    }
+    compareScroll_->setSizePolicy(narrow ? QSizePolicy::Expanding : QSizePolicy::Fixed, QSizePolicy::Preferred);
+
+    // The pill says its words where the row has room for them.
+    compare_->setToolButtonStyle(width() >= kCompareWords ? Qt::ToolButtonTextBesideIcon : Qt::ToolButtonIconOnly);
+    compare_->setMinimumWidth(compare_->toolButtonStyle() == Qt::ToolButtonIconOnly ? kControl : 0);
+
+    // Pictures take what the conversation leaves. Faces keep to the board's height, and grow to hold the
+    // panel where the window has room; where it has none, the panel scrolls and the call keeps its height.
+    if (pictures_) {
+        setMinimumHeight(260);
+        setMaximumHeight(QWIDGETSIZE_MAX);
+        setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Expanding);
+        return;
+    }
+    const int panelWidth = narrow ? room : kComparePanel;
+    const int panelHeight = comparing ? std::max(comparePanel_->layout()->totalHeightForWidth(panelWidth),
+                                                 comparePanel_->minimumSizeHint().height()) : 0;
+    // What is around the panel's row: the margins, the gap and the controls, as laid out once shown.
+    const int around = comparing && compareScroll_->height() > 0 && height() > compareScroll_->height()
+        ? height() - compareScroll_->height() : 16 + 12 + 14 + kControl;
+    const int wanted = std::max(kVoiceHeight, comparing ? panelHeight + around : 0);
+    setMinimumHeight(kVoiceHeight);
+    setMaximumHeight(wanted);
+    setSizePolicy(QSizePolicy::Preferred, wanted > kVoiceHeight ? QSizePolicy::Preferred : QSizePolicy::Fixed);
+    wantedHeight_ = wanted;
+    updateGeometry();
+}
+
+bool DmCallPanel::eventFilter(QObject* watched, QEvent* event) {
+    // The panel's words wrapped anew, or its fonts settled once shown: the height to hold it again.
+    if (watched == comparePanel_ && (event->type() == QEvent::LayoutRequest || event->type() == QEvent::Polish))
+        QMetaObject::invokeMethod(this, &DmCallPanel::refit, Qt::QueuedConnection);
+    return QFrame::eventFilter(watched, event);
+}
+
+QSize DmCallPanel::sizeHint() const {
+    return QSize(QFrame::sizeHint().width(), pictures_ ? QFrame::sizeHint().height() : wantedHeight_);
 }
 
 bool DmCallPanel::showsTiles() const {

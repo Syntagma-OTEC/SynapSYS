@@ -33,7 +33,8 @@ public:
     /** @brief How far along a conversation's handshake is. */
     enum class SessionState {
         Pending = 0, ///< A request is out, but no session exists yet.
-        Active = 1   ///< A session exists and messages can be sent.
+        Active = 1,  ///< A session exists and messages can be sent.
+        Held = 2     ///< Someone's request, held until they are verified (17b): under Requests, not a conversation yet.
     };
 
     /**

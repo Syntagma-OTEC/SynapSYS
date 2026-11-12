@@ -633,6 +633,14 @@ Neue Identität: %3</translation>
             <source>action.exportConversation.text</source>
             <translation>Unterhaltung exportieren…</translation>
         </message>
+        <message>
+            <source>action.verifyToAccept.text</source>
+            <translation>Zum Annehmen verifizieren</translation>
+        </message>
+        <message>
+            <source>action.declineRequest.text</source>
+            <translation>Anfrage ablehnen</translation>
+        </message>
     </context>
     <context>
         <name>DmMessageController</name>
@@ -819,6 +827,10 @@ Nicht mehr speichern?</translation>
         <message>
             <source>messageBox.dmSendServerError.body</source>
             <translation>Der Server konnte das für %1 nicht annehmen. Versuch es gleich noch einmal.</translation>
+        </message>
+        <message>
+            <source>label.verifiedByContactLink</source>
+            <translation>Mit dem Kontaktlink von %1 verifiziert</translation>
         </message>
     </context>
     <context>
@@ -1642,6 +1654,26 @@ Deine Backup-Codes bleiben gültig. Fortfahren?</translation>
         <message>
             <source>label.backupCodesNoWraps</source>
             <translation>Deine Backup-Codes funktionieren nur auf einem Gerät, das bereits verknüpft ist. Erstelle neue Codes, um auf jedem Gerät wiederherstellen zu können.</translation>
+        </message>
+        <message>
+            <source>label.shareContactRow</source>
+            <translation>Meinen Kontakt teilen</translation>
+        </message>
+        <message>
+            <source>label.shareContactRowHint</source>
+            <translation>Ein Link und ein Code, die eine verifizierte Unterhaltung mit dir beginnen.</translation>
+        </message>
+        <message>
+            <source>button.shareContact</source>
+            <translation>Teilen…</translation>
+        </message>
+        <message>
+            <source>label.verifiedOnlyRow</source>
+            <translation>Direktnachrichten nur von verifizierten Kontakten annehmen</translation>
+        </message>
+        <message>
+            <source>label.verifiedOnlyRowHint</source>
+            <translation>Anfragen von allen, die du nicht verifiziert hast, warten unter Anfragen, bis du sie verifizierst oder ihren Kontaktlink öffnest.</translation>
         </message>
     </context>
     <context>
@@ -3328,6 +3360,50 @@ Lies dieser Person die Nummer über einen Weg vor, den der Server nicht kontroll
         <message>
             <source>label.safetyNumberUnmark</source>
             <translation>Prüfung aufheben</translation>
+        </message>
+        <message>
+            <source>label.safetyWordsTitle</source>
+            <translation>%1 verifizieren</translation>
+        </message>
+        <message>
+            <source>label.safetyWordsIntro</source>
+            <translation>Vergleiche diese Wörter mit %1, persönlich, in einem Anruf oder über einen anderen Weg, dem du vertraust. Stimmen sie überein, steht niemand zwischen euch.</translation>
+        </message>
+        <message>
+            <source>label.safetyWordsRequestIntro</source>
+            <translation>%1 möchte dir schreiben. Vergleiche diese Wörter mit %1 über einen Weg, dem du vertraust: Stimmen sie überein, wird die Anfrage angenommen.</translation>
+        </message>
+        <message>
+            <source>button.showSafetyNumber</source>
+            <translation>Stattdessen die Sicherheitsnummer zeigen</translation>
+        </message>
+        <message>
+            <source>button.showSafetyWords</source>
+            <translation>Stattdessen die Wörter zeigen</translation>
+        </message>
+        <message>
+            <source>label.safetyWordsNotVerified</source>
+            <translation>Noch nicht verifiziert. Die Schlüssel sind festgehalten, eine spätere Änderung würde also bemerkt.</translation>
+        </message>
+        <message>
+            <source>label.safetyWordsRequestStatus</source>
+            <translation>Noch nicht verifiziert. Nichts wird angenommen, bevor die Wörter übereinstimmen.</translation>
+        </message>
+        <message>
+            <source>label.safetyWordsVerified</source>
+            <translation>Du hast %1 verifiziert.</translation>
+        </message>
+        <message>
+            <source>label.safetyWordsVerifiedOn</source>
+            <translation>Du hast %1 am %2 verifiziert.</translation>
+        </message>
+        <message>
+            <source>button.theyMatch</source>
+            <translation>Sie stimmen überein</translation>
+        </message>
+        <message>
+            <source>button.removeVerification</source>
+            <translation>Verifizierung entfernen</translation>
         </message>
     </context>
     <context>
@@ -6992,6 +7068,10 @@ In deiner E-Mail-App öffnen?</translation>
             <source>label.quickSwitcherThisServer</source>
             <translation>KANÄLE UND DIREKTNACHRICHTEN · DIESER SERVER</translation>
         </message>
+        <message>
+            <source>label.quickSwitcherOpenLink</source>
+            <translation>Kontaktlink von %1 öffnen</translation>
+        </message>
     </context>
     <context>
         <name>PresenceMenu</name>
@@ -7030,6 +7110,10 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>action.shortcuts</source>
             <translation>Tastenkürzel</translation>
+        </message>
+        <message>
+            <source>action.shareContact</source>
+            <translation>Meinen Kontakt teilen</translation>
         </message>
     </context>
     <context>
@@ -7103,6 +7187,42 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>label.syncGap</source>
             <translation>Einige Nachrichten deiner anderen Geräte konnten noch nicht abgerufen werden. Sie erscheinen hier, sobald der Server sie herausgibt.</translation>
+        </message>
+        <message>
+            <source>label.firstContactBanner</source>
+            <translation>Noch nicht verifiziert. Vergleiche die Sicherheitswörter mit %1, um auszuschließen, dass jemand dazwischen steht.</translation>
+        </message>
+        <message>
+            <source>button.firstContactCompare</source>
+            <translation>Vergleichen</translation>
+        </message>
+        <message>
+            <source>tooltip.firstContactDismiss</source>
+            <translation>Für diese Unterhaltung ausblenden</translation>
+        </message>
+        <message>
+            <source>label.keyLogAlarmTitle</source>
+            <translation>Der Server zeigt verschiedenen Leuten verschiedene Schlüssel</translation>
+        </message>
+        <message>
+            <source>label.keyLogAlarmPeer</source>
+            <translation>Der Abgleich mit %1 hat zwei Versionen des Schlüsselprotokolls des Servers gefunden. Begegne neuen Schlüsseln von diesem Server mit Misstrauen, bis sein Betreiber es erklärt.</translation>
+        </message>
+        <message>
+            <source>label.keyLogAlarmSelf</source>
+            <translation>Dieses Gerät hat zwei Versionen des Schlüsselprotokolls des Servers gefunden. Begegne neuen Schlüsseln von diesem Server mit Misstrauen, bis sein Betreiber es erklärt.</translation>
+        </message>
+        <message>
+            <source>button.keyLogAlarmDetails</source>
+            <translation>Details</translation>
+        </message>
+        <message>
+            <source>label.keyLogUnprovenTitle</source>
+            <translation>Der Server lässt sich gerade nicht prüfen</translation>
+        </message>
+        <message>
+            <source>label.keyLogUnprovenText</source>
+            <translation>Der Server hat sein Schlüsselprotokoll seit Stunden nicht belegt. Schlüssel von ihm sind vielleicht nicht die, die andere sehen.</translation>
         </message>
     </context>
     <context>
@@ -10796,6 +10916,18 @@ Was entschieden wird, und warum jetzt.
         <message>
             <source>tooltip.calendarActions</source>
             <translation>Kalender-Aktionen</translation>
+        </message>
+        <message>
+            <source>button.notVerified</source>
+            <translation>Nicht verifiziert</translation>
+        </message>
+        <message>
+            <source>button.verified</source>
+            <translation>Verifiziert</translation>
+        </message>
+        <message>
+            <source>tooltip.safetyWords</source>
+            <translation>Sicherheitswörter</translation>
         </message>
     </context>
     <context>
@@ -20567,6 +20699,10 @@ Erreicht unter %2</translation>
             <source>tooltip.callEnd</source>
             <translation>Anruf beenden</translation>
         </message>
+        <message>
+            <source>button.compareSafetyWords</source>
+            <translation>Sicherheitswörter vergleichen</translation>
+        </message>
     </context>
     <context>
         <name>IncomingCallCard</name>
@@ -22890,6 +23026,379 @@ Erreicht unter %2</translation>
         <message>
             <source>errorMsg.backupCodeNoCredential</source>
             <translation>Das Passwort konnte nicht geprüft werden. Versuch es erneut.</translation>
+        </message>
+    </context>
+    <context>
+        <name>SafetyWords</name>
+        <message>
+            <source>label.safetyWordsList</source>
+            <translation>Sicherheitswörter</translation>
+        </message>
+    </context>
+    <context>
+        <name>ShareContactDialog</name>
+        <message>
+            <source>label.shareContactTitle</source>
+            <translation>Deinen Kontakt teilen</translation>
+        </message>
+        <message>
+            <source>label.shareContactIntro</source>
+            <translation>Schick diesen Link auf jedem beliebigen Weg oder lass jemanden den Code scannen. Wer ihn öffnet, beginnt eine Unterhaltung mit dir, die ab der ersten Nachricht verifiziert ist.</translation>
+        </message>
+        <message>
+            <source>label.yourLink</source>
+            <translation>Dein Link</translation>
+        </message>
+        <message>
+            <source>button.copyLink</source>
+            <translation>Link kopieren</translation>
+        </message>
+        <message>
+            <source>button.linkCopied</source>
+            <translation>Kopiert</translation>
+        </message>
+        <message>
+            <source>button.saveCodeImage</source>
+            <translation>Code als Bild speichern</translation>
+        </message>
+        <message>
+            <source>button.close</source>
+            <translation>Schließen</translation>
+        </message>
+        <message>
+            <source>label.shareContactPoint1</source>
+            <translation>Er enthält kein Geheimnis: Du kannst ihn ruhig öffentlich posten.</translation>
+        </message>
+        <message>
+            <source>label.shareContactPoint2</source>
+            <translation>Er ändert sich nur, wenn du mit einer neuen Identität neu anfängst.</translation>
+        </message>
+        <message>
+            <source>label.shareContactPoint3</source>
+            <translation>Er belegt auch, auf welchem Server du bist, sodass eine Kopie des Servers nicht für ihn antworten kann.</translation>
+        </message>
+        <message>
+            <source>label.qrCodeAccessible</source>
+            <translation>QR-Code des Kontaktlinks</translation>
+        </message>
+        <message>
+            <source>dialog.saveContactCode.title</source>
+            <translation>Code als Bild speichern</translation>
+        </message>
+        <message>
+            <source>label.contactCodeFileName</source>
+            <translation>kontakt-code</translation>
+        </message>
+        <message>
+            <source>messageBox.saveContactCodeFailed.title</source>
+            <translation>Code konnte nicht gespeichert werden</translation>
+        </message>
+        <message>
+            <source>messageBox.saveContactCodeFailed.body</source>
+            <translation>Das Bild konnte dort nicht geschrieben werden. Wähl einen anderen Ordner und versuch es erneut.</translation>
+        </message>
+    </context>
+    <context>
+        <name>ContactLinkDialog</name>
+        <message>
+            <source>label.messagePersonTitle</source>
+            <translation>%1 schreiben?</translation>
+        </message>
+        <message>
+            <source>label.contactOnServer</source>
+            <translation>auf %1</translation>
+        </message>
+        <message>
+            <source>label.keysMatchLink</source>
+            <translation>Schlüssel passen zum Link</translation>
+        </message>
+        <message>
+            <source>label.keysChecking</source>
+            <translation>Schlüssel werden geprüft…</translation>
+        </message>
+        <message>
+            <source>label.contactChecking</source>
+            <translation>Es wird geprüft, ob der Server den Schlüssel zeigt, den der Link für %1 enthält…</translation>
+        </message>
+        <message>
+            <source>label.contactKeysMatch</source>
+            <translation>Der Server zeigt den Schlüssel von %1 genau so, wie ihn der Link enthält. Eure Unterhaltung beginnt verifiziert.</translation>
+        </message>
+        <message>
+            <source>button.sendMessageRequest</source>
+            <translation>Nachrichtenanfrage senden</translation>
+        </message>
+        <message>
+            <source>button.cancel</source>
+            <translation>Abbrechen</translation>
+        </message>
+        <message>
+            <source>button.close</source>
+            <translation>Schließen</translation>
+        </message>
+        <message>
+            <source>label.contactNotThePerson</source>
+            <translation>Das ist nicht %1 aus dem Link</translation>
+        </message>
+        <message>
+            <source>label.contactKeyMismatch</source>
+            <translation>Der Server hat mit einem anderen Schlüssel geantwortet, als der Link enthält. Möglicherweise steht jemand zwischen euch. Es wurde nichts gesendet.</translation>
+        </message>
+        <message>
+            <source>label.contactAskFreshLink</source>
+            <translation>Bitte %1 auf einem anderen Weg um einen neuen Link.</translation>
+        </message>
+        <message>
+            <source>label.contactStartedOver</source>
+            <translation>Hat %1 neu angefangen, passt der alte Link nicht mehr: ein neuer schon.</translation>
+        </message>
+        <message>
+            <source>label.contactNotTheServer</source>
+            <translation>Das ist nicht der Server aus dem Link</translation>
+        </message>
+        <message>
+            <source>label.contactServerMismatch</source>
+            <translation>%1 antwortet mit einem anderen Serverschlüssel, als der Link enthält. Möglicherweise steht jemand zwischen euch. Es wurde nichts gesendet.</translation>
+        </message>
+        <message>
+            <source>label.contactServerNewKey</source>
+            <translation>Hat der Server einen neuen Schlüssel bekommen, passt der alte Link nicht mehr: ein neuer schon.</translation>
+        </message>
+        <message>
+            <source>label.contactOtherServer</source>
+            <translation>%1 ist auf %2. Melde dich zuerst auf diesem Server an.</translation>
+        </message>
+        <message>
+            <source>label.contactNoSuchUser</source>
+            <translation>Auf %2 gibt es niemanden namens %1.</translation>
+        </message>
+        <message>
+            <source>label.contactOwnLinkTitle</source>
+            <translation>Das ist dein eigener Link</translation>
+        </message>
+        <message>
+            <source>label.contactOwnLink</source>
+            <translation>Schick ihn jemand anderem: Wer ihn öffnet, beginnt eine Unterhaltung mit dir.</translation>
+        </message>
+        <message>
+            <source>label.contactFetchFailed</source>
+            <translation>Der Server hat den Schlüssel von %1 nicht gezeigt. Versuch den Link gleich noch einmal.</translation>
+        </message>
+        <message>
+            <source>label.contactSavedKeyDiffersTitle</source>
+            <translation>Das ist nicht der Schlüssel, den du für %1 gespeichert hast</translation>
+        </message>
+        <message>
+            <source>label.contactSavedKeyDiffers</source>
+            <translation>Der Link passt zu dem Schlüssel, den der Server jetzt für %1 zeigt, aber dieses Gerät hat früher einen anderen Schlüssel gespeichert. Nichts wurde geändert oder gesendet.</translation>
+        </message>
+        <message>
+            <source>label.contactCompareWords</source>
+            <translation>Vergleiche die Sicherheitswörter mit %1 persönlich oder in einem Anruf, um herauszufinden, welcher Schlüssel der richtige ist.</translation>
+        </message>
+        <message>
+            <source>label.contactSavedKeyStartedOver</source>
+            <translation>Wenn %1 neu angefangen oder neu installiert hat, hat sich der Schlüssel geändert: Vergleiche die Sicherheitswörter, bevor du dem neuen vertraust.</translation>
+        </message>
+    </context>
+    <context>
+        <name>DmConversationsDelegate</name>
+        <message>
+            <source>label.verifyToAccept</source>
+            <translation>Zum Annehmen verifizieren</translation>
+        </message>
+    </context>
+    <context>
+        <name>CallComparePanel</name>
+        <message>
+            <source>label.compareSafetyWords</source>
+            <translation>Sicherheitswörter vergleichen</translation>
+        </message>
+        <message>
+            <source>label.peerWantsToCompare</source>
+            <translation>%1 möchte Sicherheitswörter vergleichen</translation>
+        </message>
+        <message>
+            <source>label.compareIntro</source>
+            <translation>Lest sie abwechselnd laut vor, jeder eines. %1 sieht dieselben Wörter.</translation>
+        </message>
+        <message>
+            <source>label.compareDiffer</source>
+            <translation>Die Schlüssel stimmen nicht überein. Vertrau dieser Unterhaltung nicht, bis ihr auf einem anderen Weg erneut verglichen habt.</translation>
+        </message>
+        <message>
+            <source>button.theyDiffer</source>
+            <translation>Sie unterscheiden sich</translation>
+        </message>
+        <message>
+            <source>button.theyMatch</source>
+            <translation>Sie stimmen überein</translation>
+        </message>
+        <message>
+            <source>button.close</source>
+            <translation>Schließen</translation>
+        </message>
+    </context>
+    <context>
+        <name>FirstContactController</name>
+        <message>
+            <source>messageBox.contactLinkNotReady.title</source>
+            <translation>Dein Kontaktlink ist noch nicht bereit</translation>
+        </message>
+        <message>
+            <source>messageBox.contactLinkNotReady.body</source>
+            <translation>Deine Schlüssel für Direktnachrichten oder der Schlüssel des Servers sind auf diesem Gerät noch nicht bekannt. Versuch es gleich noch einmal.</translation>
+        </message>
+        <message>
+            <source>messageBox.notContactLink.title</source>
+            <translation>Kein Kontaktlink</translation>
+        </message>
+        <message>
+            <source>messageBox.notContactLink.body</source>
+            <translation>Dieser Link ist kein vollständiger SynapSYS-Kontaktlink. Bitte noch einmal um den Link.</translation>
+        </message>
+        <message>
+            <source>messageBox.heldIdentityFailed.title</source>
+            <translation>Schlüssel konnten nicht abgerufen werden</translation>
+        </message>
+        <message>
+            <source>messageBox.heldIdentityFailed.body</source>
+            <translation>Der Server hat den Schlüssel von %1 nicht gezeigt. Versuch es gleich noch einmal.</translation>
+        </message>
+    </context>
+    <context>
+        <name>KeyLogAlarmDialog</name>
+        <message>
+            <source>label.keyLogDetailsTitle</source>
+            <translation>Zwei Versionen des Schlüsselprotokolls</translation>
+        </message>
+        <message>
+            <source>label.keyLogDetailsIntro</source>
+            <translation>Der Server hat beide Stände seines Schlüsselprotokolls signiert, und sie können nicht beide stimmen: Einer davon wurde jemand anderem gezeigt.</translation>
+        </message>
+        <message>
+            <source>label.keyLogReasonFork</source>
+            <translation>Sie zählen gleich viele Einträge, enden aber in verschiedenen Wurzeln.</translation>
+        </message>
+        <message>
+            <source>label.keyLogReasonProof</source>
+            <translation>Der Server konnte nicht belegen, dass der kleinere zum größeren gewachsen ist.</translation>
+        </message>
+        <message>
+            <source>label.keyLogReasonRange</source>
+            <translation>Der Server sagt, sein Protokoll sei kleiner als der größere Stand, den er selbst signiert hat.</translation>
+        </message>
+        <message>
+            <source>label.keyLogHeldHead</source>
+            <translation>Der Stand auf diesem Gerät</translation>
+        </message>
+        <message>
+            <source>label.keyLogPeerHead</source>
+            <translation>Der Stand bei %1</translation>
+        </message>
+        <message>
+            <source>label.keyLogServerHead</source>
+            <translation>Der Stand, den der Server gezeigt hat</translation>
+        </message>
+        <message>
+            <source>label.keyLogSize</source>
+            <translation>Einträge</translation>
+        </message>
+        <message>
+            <source>label.keyLogRoot</source>
+            <translation>Wurzel</translation>
+        </message>
+        <message>
+            <source>label.keyLogSigned</source>
+            <translation>Signiert</translation>
+        </message>
+        <message>
+            <source>label.keyLogSignature</source>
+            <translation>Signatur</translation>
+        </message>
+        <message>
+            <source>label.keyLogFoundPeer</source>
+            <translation>Gefunden beim Abgleich mit %1 am %2.</translation>
+        </message>
+        <message>
+            <source>label.keyLogFoundSelf</source>
+            <translation>Von diesem Gerät gefunden am %1.</translation>
+        </message>
+        <message>
+            <source>label.keyLogNotSent</source>
+            <translation>Nur auf diesem Gerät gespeichert und nie von selbst verschickt. Kopiere den Beleg, um ihn dem Betreiber des Servers zu zeigen oder jemandem, der ihn prüfen kann.</translation>
+        </message>
+        <message>
+            <source>label.keyLogOthers</source>
+            <translation>Widersprüche insgesamt: %1. Dies ist der neueste.</translation>
+        </message>
+        <message>
+            <source>button.copyProof</source>
+            <translation>Beleg kopieren</translation>
+        </message>
+        <message>
+            <source>button.proofCopied</source>
+            <translation>Kopiert</translation>
+        </message>
+        <message>
+            <source>button.close</source>
+            <translation>Schließen</translation>
+        </message>
+        <message>
+            <source>label.keyLogUnprovenDetailsTitle</source>
+            <translation>Das Schlüsselprotokoll ist nicht belegt</translation>
+        </message>
+        <message>
+            <source>label.keyLogUnprovenIntro</source>
+            <translation>Schlüssel und Gerätelisten von diesem Server kommen mit einem signierten Stand seines Schlüsselprotokolls, und der Server muss belegen, dass jeder neue Stand den auf diesem Gerät fortsetzt. Für den Stand unten hat er das noch nicht getan.</translation>
+        </message>
+        <message>
+            <source>label.keyLogUnprovenWhy</source>
+            <translation>Meist ist der Server nur ausgelastet oder veraltet. Belegt er es nie, zeigt er anderen vielleicht ein anderes Protokoll.</translation>
+        </message>
+        <message>
+            <source>label.keyLogUnprovenHead</source>
+            <translation>Der noch nicht belegte Stand</translation>
+        </message>
+        <message>
+            <source>label.keyLogUnprovenSince</source>
+            <translation>Wartet seit %1. Fehlgeschlagene Prüfungen: %2.</translation>
+        </message>
+        <message>
+            <source>label.keyLogUnprovenRetry</source>
+            <translation>Wird von selbst erneut geprüft, mindestens stündlich und bei jeder Anmeldung. Dieser Hinweis verschwindet, sobald der Server es belegt.</translation>
+        </message>
+        <message>
+            <source>label.keyLogUnprovenNotSent</source>
+            <translation>Nur auf diesem Gerät gespeichert und nie verschickt.</translation>
+        </message>
+        <message>
+            <source>button.markResolved</source>
+            <translation>Als geklärt markieren</translation>
+        </message>
+        <message>
+            <source>label.keyLogResolveTitle</source>
+            <translation>Als geklärt markieren?</translation>
+        </message>
+        <message>
+            <source>label.keyLogResolveText</source>
+            <translation>Tu das nur, wenn der Betreiber des Servers die zwei Versionen erklärt hat, etwa mit einer Neuinstallation oder einer zurückgespielten Sicherung. Der Alarm für diese zwei Stände verschwindet auf diesem Gerät.</translation>
+        </message>
+        <message>
+            <source>label.keyLogResolveOnlyThis</source>
+            <translation>Nur diese zwei Stände: Jeder neue Widerspruch löst den Alarm wieder aus.</translation>
+        </message>
+        <message>
+            <source>label.keyLogResolveCopyFirst</source>
+            <translation>Der Beleg verschwindet mit. Kopiere ihn vorher, falls du ihn später noch brauchst.</translation>
+        </message>
+        <message>
+            <source>button.markResolvedConfirm</source>
+            <translation>Als geklärt markieren</translation>
+        </message>
+        <message>
+            <source>button.cancel</source>
+            <translation>Abbrechen</translation>
         </message>
     </context>
 </TS>

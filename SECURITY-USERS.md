@@ -1220,6 +1220,58 @@ the server's fingerprint and asks you to confirm it. It is pinned from then on,
 and the client refuses to connect and warns loudly if it ever changes. Compare
 that fingerprint out-of-band with the operator the first time if you can.
 
+## The key log
+
+Every server keeps a public, append-only **key log** of the keys people use
+for direct messages. It holds only public material: each account's DM
+identity keys (whenever they are made, or made again after Start over) and
+each signed list of an account's devices. No messages, no names, no private
+keys, nothing the keys protect. Entries are never removed, not even when an
+account is deleted.
+
+The log is a Merkle tree, the same shape certificate transparency uses. Every
+so often the server signs its current size and root (a "head") with its
+identity key, the same key your device pinned when you first connected.
+Whenever the server hands your client someone's keys or device list, it has
+to prove they are in the log under such a head. **A key or list without that
+proof is refused**, exactly as a wrong key is.
+
+What this proves: the server cannot show you one key for a person and show
+everyone else another without either writing the fake key into the one log
+everybody sees, where it stays for good as a record, or keeping a second log
+just for you. A second log is caught:
+
+- Your device keeps the latest head it has checked, and asks the server to
+  prove that every larger head it sees grows out of it. A log that was
+  rewritten or rolled back cannot give that proof.
+- In conversations you have **verified** (safety words, a contact link, or a
+  call), your device and the other person's quietly swap their latest heads,
+  at most once a day. Two heads of the same size with different roots, both
+  signed by the server, cannot come from one log.
+
+The swap is encrypted like every direct message; the server sees only that a
+message went by. Your device's own view of the log (the latest head, anything
+it found, and when it last told each conversation) is kept encrypted on that
+device and never leaves it.
+
+**If the red banner appears** ("The server is showing different keys to
+different people"), your device holds two heads the server signed that cannot
+both be true. That is proof the server, or someone in control of it, showed
+different versions of the log to different people. It does not say whose keys
+were swapped. Treat new keys and new devices from that server with suspicion,
+re-verify the people that matter to you over a channel the server does not
+control, and tell the server's owner. **Details** shows both heads, and **Copy
+proof** copies them with the server's key and any proof the server gave, as
+JSON anyone can check. Nothing is sent anywhere on its own. The banner stays
+in every conversation on that server, and cannot be dismissed, until the
+contradiction is resolved; two roots for one size never are.
+
+What it does not do: the log cannot tell you whether a key in it is really the
+person's. That is still what safety words and contact links are for. A server
+that shows the same fake key to everybody, and logs it honestly, is caught by
+a verification, not by the log. Your client does not yet watch the log for
+keys or devices added to your own account.
+
 ---
 
 ## Known limitations

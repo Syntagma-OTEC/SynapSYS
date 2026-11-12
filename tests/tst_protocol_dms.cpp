@@ -7,6 +7,7 @@
  */
 
 #include "support/ProtocolCase.h"
+#include "src/network/KeyLog.h"
 
 /**
  * @class TestProtocolDms
@@ -54,6 +55,25 @@ private:
             return false;
         }
         return true;
+    }
+
+    /** @brief The latest signed head, checked against the server's key; nothing when it did not come. */
+    static std::optional<synapsys::network::keylog::SignedHead> keyLogHead(ProtocolClient& c) {
+        c.send(MAGIC_KEYLOG_HEAD, QJsonObject{});
+        Frame f;
+        if (!c.await(MAGIC_KEYLOG_HEAD_RESPONSE, &f) || f.status != 0) return std::nullopt;
+        const auto head = synapsys::network::keylog::SignedHead::fromJson(f.payload.value("sth"));
+        if (!head || !head->verify(c.serverIdentityKey())) return std::nullopt;
+        return head;
+    }
+
+    /** @brief The device list of a frame (top level or its `list`), as the log frames it. */
+    static synapsys::network::DeviceList listIn(const QJsonObject& o) {
+        synapsys::network::DeviceList list;
+        list.version = quint32(o.value("version").toInteger());
+        for (const QJsonValue& d : o.value("devices").toArray()) list.ids << d.toString();
+        list.signature = QByteArray::fromBase64(o.value("signature").toString().toLatin1());
+        return list;
     }
 
 private slots:
@@ -198,6 +218,108 @@ private slots:
         acct.version = v + 1;
         acct.listed = next;
         QVERIFY(acct.listed.contains(d0));
+    }
+
+    // -----------------------------------------------------------------------
+    // Key log (protocol 58): `log` on keys and lists, MAGIC_KEYLOG_HEAD / _CONSISTENCY
+    // -----------------------------------------------------------------------
+
+    void keyLogProvesEveryKeyAndList() {
+        REQUIRE_SERVER();
+        namespace kl = synapsys::network::keylog;
+
+        QString id;
+        QVERIFY(throwawayDmAccount(QStringLiteral("klog"), &id));
+        ProtocolClient a, b;
+        QVERIFY(loginDevice(a, id, 0));
+        QVERIFY(loginDevice(b, idB_, 0));
+        a.collect(300); a.forget();
+        b.collect(300); b.forget();
+        const DmAccount& acct = dmAccount(id);
+        const QByteArray serverKey = b.serverIdentityKey();
+        const QByteArray dh = QByteArray::fromHex(acct.dhHex.toLatin1());
+
+        // The identity: proven under a head the server signed; a leaf logged now carries its day only.
+        b.send(MAGIC_DM_IDENTITY_REQUEST, { {"userId", id} });
+        Frame f;
+        QVERIFY(b.await(MAGIC_DM_IDENTITY_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+        const QJsonValue identityLog = f.payload.value("log");
+        QVERIFY2(kl::verifyIdentity(identityLog, id, dh, acct.signPub, serverKey).has_value(), "the identity has no valid proof");
+        QCOMPARE(identityLog.toObject().value("leafTimestamp").toString().toLongLong() % 86400000LL, 0LL);
+
+        // Not for other keys than the ones served.
+        QByteArray otherDh = dh;
+        otherDh[0] = char(otherDh[0] ^ 1);
+        QVERIFY(!kl::verifyIdentity(identityLog, id, otherDh, acct.signPub, serverKey).has_value());
+
+        // The list, fetched alone.
+        b.send(MAGIC_DEVICE_LIST_FETCH, { {"userId", id} });
+        QVERIFY(b.await(MAGIC_DEVICE_LIST_FETCH_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+        QVERIFY2(kl::verifyDeviceList(f.payload.value("log"), id, listIn(f.payload), serverKey).has_value(),
+                 "the device list has no valid proof");
+
+        // The bundle: both proofs, under one head.
+        b.send(MAGIC_PREKEY_BUNDLE_REQUEST, { {"userId", id} });
+        QVERIFY(b.await(MAGIC_PREKEY_BUNDLE_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+        const QJsonObject list = f.payload.value("list").toObject();
+        const auto identityHead = kl::verifyIdentity(f.payload.value("log"), id, dh, acct.signPub, serverKey);
+        const auto listHead = kl::verifyDeviceList(list.value("log"), id, listIn(list), serverKey);
+        QVERIFY2(identityHead && listHead, "the bundle's proofs do not verify");
+        QVERIFY(*identityHead == *listHead);
+    }
+
+    void keyLogGrowsConsistently() {
+        REQUIRE_SERVER();
+        namespace kl = synapsys::network::keylog;
+
+        ProtocolClient c;
+        QVERIFY(loginDevice(c, idB_, 0));
+        c.collect(300); c.forget();
+        const auto before = keyLogHead(c);
+        QVERIFY2(before.has_value(), "no signed head");
+
+        // A new account's keys and first list are two leaves more.
+        QString id;
+        QVERIFY(throwawayDmAccount(QStringLiteral("kgrow"), &id));
+        ProtocolClient fresh;
+        QVERIFY(loginDevice(fresh, id, 0));
+        std::optional<kl::SignedHead> after;
+        QElapsedTimer clock;
+        clock.start();
+        while (clock.elapsed() < 6000) {
+            after = keyLogHead(c);
+            if (after && after->size >= before->size + 2) break;
+            c.collect(250);
+        }
+        QVERIFY2(after && after->size >= before->size + 2, "the log did not grow by the new account's keys and list");
+
+        // The old head is the start of the new one.
+        c.send(MAGIC_KEYLOG_CONSISTENCY, { {"from", qint64(before->size)}, {"to", qint64(after->size)} });
+        Frame f;
+        QVERIFY(c.await(MAGIC_KEYLOG_CONSISTENCY_RESPONSE, &f));
+        QCOMPARE(f.status, quint8(0));
+        QVERIFY2(kl::consistent(*before, *after, f.payload.value("proof")), "the consistency proof does not verify");
+
+        // Out of shape, and past the latest head.
+        c.send(MAGIC_KEYLOG_CONSISTENCY, { {"from", 0}, {"to", qint64(after->size)} });
+        QCOMPARE(refusalOf(c, MAGIC_KEYLOG_CONSISTENCY_RESPONSE), QStringLiteral("INVALID_FORMAT"));
+        c.send(MAGIC_KEYLOG_CONSISTENCY, { {"from", qint64(after->size)}, {"to", qint64(before->size)} });
+        QCOMPARE(refusalOf(c, MAGIC_KEYLOG_CONSISTENCY_RESPONSE), QStringLiteral("INVALID_FORMAT"));
+        c.send(MAGIC_KEYLOG_CONSISTENCY, { {"from", 1}, {"to", qint64(after->size + 1000)} });
+        QElapsedTimer wait;
+        wait.start();
+        bool outOfRange = false;
+        while (!outOfRange && wait.elapsed() < 3000)
+            for (const Frame& r : c.collect(150))
+                if (r.magic == MAGIC_KEYLOG_CONSISTENCY_RESPONSE) {
+                    QCOMPARE(r.payload.value("error").toString(), QStringLiteral("OUT_OF_RANGE"));
+                    QVERIFY(r.payload.value("size").toInteger() >= qint64(after->size));
+                    outOfRange = true;
+                }
+        QVERIFY2(outOfRange, "no OUT_OF_RANGE for a size past the log");
     }
 
     void keysUploadOnceAndComeBack() {

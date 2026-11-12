@@ -26,6 +26,7 @@ class NoticeBar;
 class ChannelPlaceholder;
 class QFrame;
 class QLabel;
+class QPushButton;
 class QHBoxLayout;
 class SearchPanel;
 class InboxPanel;
@@ -144,6 +145,40 @@ public:
 
     /** @return The gap banner, for the UI harness. */
     QFrame* syncGapBanner() const { return syncGapBanner_; }
+
+    /**
+     * @brief Shows or hides the quiet "Not verified yet" banner over a conversation (17b, board UnverifiedBanner).
+     * @param peerName Who it is with: shown as text.
+     */
+    void setFirstContactShown(bool shown, const QString& peerName = QString());
+
+    /** @return The unverified banner, for the UI harness. */
+    QFrame* firstContactBanner() const { return firstContactBanner_; }
+
+    /** @brief What the key log banner over a conversation says (17b-2). */
+    enum class KeyLogBanner {
+        Hidden,
+        Alarm,          ///< Red, board KeyLogAlarm: the log contradicts itself.
+        CannotVerify    ///< Amber: a head has waited too long for its proof.
+    };
+
+    /**
+     * @brief Shows the key log banner over a conversation, or hides it: never dismissible.
+     * @param peerName For the alarm, the conversation whose head disagreed, shown as text; empty when this device
+     *        found it itself.
+     */
+    void setKeyLogBanner(KeyLogBanner banner, const QString& peerName = QString());
+
+    /** @brief The red alarm (board KeyLogAlarm), or nothing. */
+    void setKeyLogAlarmShown(bool shown, const QString& peerName = QString()) {
+        setKeyLogBanner(shown ? KeyLogBanner::Alarm : KeyLogBanner::Hidden, peerName);
+    }
+
+    /** @return What the key log banner says, for the UI harness. */
+    KeyLogBanner keyLogBanner() const { return keyLogBanner_; }
+
+    /** @return The key log alarm, for the UI harness. */
+    QFrame* keyLogAlarm() const { return keyLogAlarm_; }
 
     /** @brief Shows the messages and the composer in the middle: a text channel, a conversation, or nothing open. */
     void showMessages();
@@ -332,9 +367,21 @@ signals:
     /** @brief Whether a card shows the sound changed: where its bar goes may change with it. */
     void soundPlacementChanged();
 
+    /** @brief The unverified banner's Compare. */
+    void firstContactCompareClicked();
+
+    /** @brief The unverified banner's cross: dismissed for this conversation. */
+    void firstContactDismissClicked();
+
+    /** @brief The key log alarm's Details. */
+    void keyLogAlarmDetailsClicked();
+
 protected:
     /** @brief Re-reads the form's text after a language switch. */
     void changeEvent(QEvent* event) override;
+
+    /** @brief The unverified banner gives way while the conversation's call shows (its panel compares the words). */
+    bool eventFilter(QObject* watched, QEvent* event) override;
 
 private:
     /** @brief Puts the header and the tabs above the lists, and the account panel under them. */
@@ -430,6 +477,19 @@ private:
     ServerColumn*   serverColumn_   = nullptr;
     synapsys::ui::ComposerNotice* composerNotice_ = nullptr;
     QFrame* syncGapBanner_ = nullptr;
+    QFrame* keyLogAlarm_ = nullptr;
+    QLabel* keyLogAlarmIcon_ = nullptr;
+    QLabel* keyLogAlarmTitle_ = nullptr;
+    QLabel* keyLogAlarmText_ = nullptr;
+    QPushButton* keyLogAlarmDetails_ = nullptr;
+    QString keyLogAlarmPeer_;
+    KeyLogBanner keyLogBanner_ = KeyLogBanner::Hidden;
+    QFrame* firstContactBanner_ = nullptr;
+    QLabel* firstContactIcon_ = nullptr;
+    QLabel* firstContactText_ = nullptr;
+    QPushButton* firstContactCompare_ = nullptr;
+    QString firstContactPeer_;
+    bool firstContactWanted_ = false;   ///< Asked for; shown unless the conversation's call is up.
     QLabel* syncGapIcon_ = nullptr;
     QLabel* syncGapText_ = nullptr;
     bool            composerWanted_ = true;   ///< False in an announcements channel, which has no composer.

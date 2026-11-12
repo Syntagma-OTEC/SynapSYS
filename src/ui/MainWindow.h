@@ -50,6 +50,13 @@ public:
     /** @brief Tears the window and its controllers down. */
     ~MainWindow();
 
+    /**
+     * @brief Opens a synapsys:// contact link handed to the app (17b): from its command line, or a later start.
+     *
+     * Brings the window up; the link waits for the sign-in when there is none yet.
+     */
+    void openContactLink(const QString& link);
+
 private:
     /** @brief Owns language discovery and application. */
     synapsys::i18n::TranslationManager* translationManager = nullptr;

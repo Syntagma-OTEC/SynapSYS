@@ -62,3 +62,11 @@ MainWindow::~MainWindow() {
     // filter reading them through the chat page's form has to go first.
     chatPage->form()->listMessages->viewport()->removeEventFilter(uiController);
 }
+
+void MainWindow::openContactLink(const QString& link) {
+    // Brought up from wherever it was: someone just asked for it.
+    if (isMinimized()) showNormal();
+    raise();
+    activateWindow();
+    appController->openContactLink(link);
+}

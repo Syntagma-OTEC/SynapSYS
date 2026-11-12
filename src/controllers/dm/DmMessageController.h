@@ -256,6 +256,28 @@ public slots:
      */
     void recordCall(const QString& peerUserId, const QString& outcome, bool byMe);
 
+    /**
+     * @brief Asks the other side's call view to open "Compare safety words" too (17b).
+     * @param peerUserId The other participant.
+     * @param nonce 32 lower-case hex digits, fresh for each opening.
+     * @return false if it could not be sealed or sent.
+     */
+    bool sendVerifyCall(const QString& peerUserId, const QString& nonce);
+
+    /**
+     * @brief Tells a verified conversation this device's latest key log head (17b-2), nothing shown.
+     * @param peerUserId The other side.
+     * @param payload The head, as keylog::gossipPayload() writes it.
+     * @return false if it is not a well-formed marker, or could not be sealed or sent.
+     */
+    bool sendLogHead(const QString& peerUserId, const QString& payload);
+
+    /**
+     * @brief Writes "Verified with robin's contact link" into the conversation (17b).
+     * @param peerUserId The person whose link was opened.
+     */
+    void recordVerifiedByLink(const QString& peerUserId);
+
     /** @return The words of a call's line; see recordCall(). */
     static QString callLineText(const QString& outcome, bool byMe, const QString& peerName);
 
@@ -354,6 +376,20 @@ signals:
      * @param sentAtMs When it was sent, by the sender's clock.
      */
     void callSignalReceived(const QString& peerUserId, const QJsonObject& signal, qint64 sentAtMs);
+
+    /**
+     * @brief The other side opened "Compare safety words" in the conversation's call (17b).
+     * @param peerUserId Who sent it.
+     * @param nonce What tells this opening from the next.
+     */
+    void verifyCallReceived(const QString& peerUserId, const QString& nonce);
+
+    /**
+     * @brief The other side of a conversation told its latest key log head (17b-2); copies from one's own devices never come here.
+     * @param peerUserId Who sent it.
+     * @param payload What the marker carries; KeyLogController reads and checks it.
+     */
+    void logHeadReceived(const QString& peerUserId, const QString& payload);
 
     /**
      * @brief Another device of one's own sent a call signal to a person (its copy).

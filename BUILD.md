@@ -22,8 +22,9 @@ List them any time with `cmake --list-presets`.
 - Qt 6.8 or newer: Core, Gui, Network, Widgets, Svg, Concurrent, Multimedia,
   MultimediaWidgets and LinguistTools; DBus optionally (see below)
 - libsodium
-- For voice (`SYNAPSYS_VOICE`, on by default): Rust's `cargo` (https://rustup.rs)
-  and git. The build downloads the LiveKit C++ SDK and libwebrtc, both checked
+- For voice (`SYNAPSYS_VOICE`, on by default): Rust's `cargo` (https://rustup.rs),
+  git, `protoc` and libclang (Debian/Ubuntu `protobuf-compiler libclang-dev`,
+  Arch `protobuf clang`, Fedora `protobuf-compiler clang-devel`). The build downloads the LiveKit C++ SDK and libwebrtc, both checked
   against known hashes, and builds the SDK's FFI library from source with
   `cmake/livekit-ffi-cbr.patch`, so voice goes out at a constant bitrate
   (about 3 minutes, once). `-DLIVEKIT_FFI_LIB=<file>` uses one built that way
@@ -220,7 +221,9 @@ too. (The MSYS2 build below has everything else.)
 ### Requirements
 
 - **Visual Studio 2022** or its Build Tools, with the "Desktop development
-  with C++" workload (MSVC v143, a Windows SDK, CMake and Ninja).
+  with C++" workload (MSVC v143, a Windows SDK, CMake and Ninja) and its
+  optional "C++ Clang tools for Windows" component: the LiveKit FFI build
+  generates bindings with libclang (`VC\Tools\Llvm\x64\bin`).
 - **Qt 6.8 or later for MSVC 2022 64-bit** (`msvc2022_64` in Qt's installer),
   with Qt Multimedia and Qt Image Formats.
 - **libsodium**, either from vcpkg (`vcpkg install libsodium:x64-windows`;
@@ -228,8 +231,9 @@ too. (The MSYS2 build below has everything else.)
   own `libsodium-<version>-stable-msvc.zip` unpacked (`SODIUM_ROOT_DIR` is the
   folder holding `include` and `x64`).
 - **Rust** through rustup, with its default `stable-x86_64-pc-windows-msvc`
-  toolchain, and **Git for Windows**: the LiveKit FFI library is built from
-  source, as on Linux.
+  toolchain, **Git for Windows** and **protoc** (`protoc-<version>-win64.zip`
+  from the protobuf releases, unpacked; `PROTOC` names its `bin\protoc.exe`):
+  the LiveKit FFI library is built from source, as on Linux.
 - **Long paths**: the FFI build goes deep. Keep the checkout near the root
   (say `C:\src\SynapSYS`) and turn long paths on, in Git
   (`git config --global core.longpaths true`) and in Windows (the
@@ -243,6 +247,8 @@ directory:
 ```bat
 set CMAKE_PREFIX_PATH=C:\Qt\<version>\msvc2022_64
 set SODIUM_ROOT_DIR=C:\vcpkg\installed\x64-windows
+set LIBCLANG_PATH=%VCINSTALLDIR%Tools\Llvm\x64\bin
+set PROTOC=C:\protoc\bin\protoc.exe
 cmake --preset windows-msvc-release
 cmake --build --preset windows-msvc-release
 cmake --build --preset windows-msvc-release --target windeployqt

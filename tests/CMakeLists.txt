@@ -112,6 +112,7 @@ synapsys_add_test(tst_syncwire         ${CMAKE_SOURCE_DIR}/src/network/SyncCrypt
         ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
 synapsys_add_test(tst_syncadapters     ${CMAKE_SOURCE_DIR}/src/network/SyncAdapters.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/FirstContactStore.cpp ${CMAKE_SOURCE_DIR}/src/network/FirstContactStore.h
         ${CMAKE_SOURCE_DIR}/src/network/DmIdentityService.cpp
         ${CMAKE_SOURCE_DIR}/src/network/DmUnreadStore.cpp
         ${CMAKE_SOURCE_DIR}/src/network/SyncItems.cpp
@@ -511,7 +512,7 @@ if(TARGET Qt6::Network AND TARGET Qt6::Sql)
             SYNAPSYS_CLIENT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
     target_link_libraries(tst_clientflows PRIVATE
             Qt6::Gui Qt6::Network Qt6::Widgets Qt6::Svg Qt6::Concurrent
-            Qt6::Multimedia Qt6::MultimediaWidgets Qt6::Sql microtex synapsys_voice_engine)
+            Qt6::Multimedia Qt6::MultimediaWidgets Qt6::Sql microtex qrcodegen synapsys_voice_engine)
     if(TARGET Qt6::DBus)
         target_link_libraries(tst_clientflows PRIVATE Qt6::DBus)
         target_compile_definitions(tst_clientflows PRIVATE SYNAPSYS_HAVE_QTDBUS=1)
@@ -533,7 +534,7 @@ if(TARGET Qt6::Network AND TARGET Qt6::Sql)
             SYNAPSYS_CLIENT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
     target_link_libraries(tst_messagelist PRIVATE
             Qt6::Gui Qt6::Network Qt6::Widgets Qt6::Svg Qt6::Concurrent
-            Qt6::Multimedia Qt6::MultimediaWidgets Qt6::Sql microtex synapsys_voice_engine)
+            Qt6::Multimedia Qt6::MultimediaWidgets Qt6::Sql microtex qrcodegen synapsys_voice_engine)
     if(TARGET Qt6::DBus)
         target_link_libraries(tst_messagelist PRIVATE Qt6::DBus)
         target_compile_definitions(tst_messagelist PRIVATE SYNAPSYS_HAVE_QTDBUS=1)
@@ -552,6 +553,21 @@ endif()
 synapsys_add_test(tst_dmpeeridentity   ${CMAKE_SOURCE_DIR}/src/network/DmPeerIdentityStore.cpp
         ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
+# First contact (17b-1): contact links, fingerprints, safety words, the verified-only gate; the QR code.
+synapsys_add_test(tst_contactlink      ${CMAKE_SOURCE_DIR}/src/network/ContactLink.cpp
+        ${CMAKE_SOURCE_DIR}/src/utils/SingleInstance.cpp ${CMAKE_SOURCE_DIR}/src/utils/SingleInstance.h
+        ${CMAKE_SOURCE_DIR}/src/network/ServerAddress.cpp
+        ${CMAKE_SOURCE_DIR}/src/utils/Bip39.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/DmPeerIdentityStore.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp
+        ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
+target_link_libraries(tst_contactlink PRIVATE Qt6::Network)
+synapsys_add_test(tst_qrcodegen)
+# The key log (17b-2): the server's tree vectors, proofs in frames, signed heads, gossip, what the store keeps.
+synapsys_add_test(tst_keylog           ${CMAKE_SOURCE_DIR}/src/network/KeyLogStore.cpp ${CMAKE_SOURCE_DIR}/src/network/KeyLogStore.h
+        ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp
+        ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
+target_link_libraries(tst_qrcodegen PRIVATE qrcodegen)
 # What the avatar store keeps, how large, and who may read it.
 synapsys_add_test(tst_avatarstore ${CMAKE_SOURCE_DIR}/src/utils/AvatarStore.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)

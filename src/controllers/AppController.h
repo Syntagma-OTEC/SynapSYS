@@ -61,6 +61,8 @@
 #include "src/controllers/StreamViewController.h"
 #include "src/controllers/WatchController.h"
 #include "src/controllers/DmCallController.h"
+#include "src/controllers/dm/FirstContactController.h"
+#include "src/controllers/dm/KeyLogController.h"
 #include "src/controllers/VoiceViewController.h"
 #include "src/controllers/SchedulingController.h"
 #include "src/controllers/TemplateImportController.h"
@@ -173,6 +175,13 @@ public slots:
 
     /** @brief Ctrl+K: opens the quick switcher over the chat, listing channels and conversations. */
     void openQuickSwitcher();
+
+    /**
+     * @brief Opens a synapsys:// contact link (17b): pasted in the switcher, or handed to the app by the system.
+     *
+     * Before the sign-in has finished, it waits for it.
+     */
+    void openContactLink(const QString& link);
 
     /**
      * @brief Opens a channel by id, from a conversation as well as from another channel.
@@ -423,6 +432,8 @@ private:
     synapsys::controller::StreamViewController* streamViewController_ = nullptr;
     synapsys::controller::WatchController* watchController_ = nullptr;
     synapsys::controller::DmCallController* dmCallController_ = nullptr;
+    synapsys::controller::FirstContactController* firstContactController_ = nullptr;
+    synapsys::controller::KeyLogController* keyLogController_ = nullptr;
     CalendarController*     calendarController_     = nullptr;
     SchedulingController*   schedulingController_   = nullptr;
     RulesController*        rulesController_        = nullptr;

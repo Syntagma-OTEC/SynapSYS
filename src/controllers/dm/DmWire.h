@@ -23,6 +23,7 @@
 #include <sodium.h>
 
 #include "src/network/DeviceList.h"
+#include "src/network/KeyLog.h"
 #include "src/network/SecureProtocol.h"
 #include "src/utils/DmMessageCrypto.h"
 #include "src/utils/DmRatchet.h"
@@ -236,6 +237,8 @@ namespace synapsys::controller::dmwire {
         QList<network::DmDeviceBundle> devices;
         qint64 timestampMs = 0;
         QByteArray serverSignature;
+        QJsonObject identityLog;   ///< The identity's proof in the key log (17b-2), unchecked: bundleLogged() checks it.
+        QJsonObject listLog;       ///< The list's, likewise.
     };
 
     /** @return The bundle, or nothing when a field is off. */
@@ -253,6 +256,8 @@ namespace synapsys::controller::dmwire {
             return std::nullopt;
         b.timestampMs = static_cast<qint64>(*ts);
         b.list = *list;
+        b.identityLog = obj.value("log").toObject();
+        b.listLog = obj.value("list").toObject().value("log").toObject();
 
         const QJsonValue parts = obj.value("bundles");
         if (!parts.isArray() || parts.toArray().size() > network::DeviceList::kMaxDevices) return std::nullopt;
@@ -290,6 +295,7 @@ namespace synapsys::controller::dmwire {
         qint64 timestampMs = 0;
         QByteArray serverSignature;
         QHash<QString, qint64> lastActive;  ///< For one's own list only: device id -> ms since the epoch.
+        QJsonObject log;                    ///< The list's proof in the key log (17b-2), unchecked: listAnswerSigned() checks it.
     };
 
     /** @return The device -> last active map of a frame (strings of milliseconds), bad entries skipped. */
@@ -314,12 +320,19 @@ namespace synapsys::controller::dmwire {
         a.timestampMs = static_cast<qint64>(*ts);
         a.list = *list;
         a.lastActive = lastActiveOf(obj);
+        a.log = obj.value("log").toObject();
         return a;
     }
 
-    /** @return Whether the server's signature over a list answer verifies under @p serverKey. */
+    /**
+     * @brief Whether a list answer is the server's: its signature verifies under @p serverKey, and its
+     *        `log` proves the list in the key log under a head signed by the same key (17b-2).
+     *
+     * One without the proof, or with a bad one, is refused as one with a bad signature is.
+     */
     inline bool listAnswerSigned(const ListAnswer& a, const QByteArray& serverKey) {
         if (serverKey.size() != int(crypto_sign_PUBLICKEYBYTES)) return false;
+        if (!network::keylog::verifyDeviceList(a.log, a.userId, a.list, serverKey)) return false;
         QList<QByteArray> ids;
         for (const QString& id : a.list.ids) ids << id.toLatin1();
         const QByteArray transcript = network::deviceListTranscript(a.userId.toUtf8(), a.list.version, ids,
@@ -328,6 +341,28 @@ namespace synapsys::controller::dmwire {
                                            reinterpret_cast<const unsigned char*>(transcript.constData()),
                                            static_cast<unsigned long long>(transcript.size()),
                                            reinterpret_cast<const unsigned char*>(serverKey.constData())) == 0;
+    }
+
+    /**
+     * @brief Whether both proofs of a bundle hold: its identity and its list in the key log, under heads of @p serverKey (17b-2).
+     *
+     * Missing or bad, the bundle is refused as one with a bad signature is.
+     */
+    inline bool bundleLogged(const Bundle& b, const QByteArray& serverKey) {
+        return network::keylog::verifyIdentity(b.identityLog, b.userId, b.dhPublicKey, b.signPublicKey, serverKey)
+            && network::keylog::verifyDeviceList(b.listLog, b.userId, b.list, serverKey);
+    }
+
+    /**
+     * @brief Whether a DEVICE_HELLO answer's own list (listVersion, devices, signature) is in the key log (17b-2).
+     * @param hello The answer.
+     * @param userId One's own account.
+     * @param list The list read from it.
+     * @param serverKey The server's pinned key.
+     */
+    inline bool helloListLogged(const QJsonObject& hello, const QString& userId, const network::DeviceList& list,
+                                const QByteArray& serverKey) {
+        return network::keylog::verifyDeviceList(hello.value("log"), userId, list, serverKey).has_value();
     }
 
     /**

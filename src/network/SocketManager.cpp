@@ -2606,6 +2606,13 @@ bool SocketManager::sendSyncFrame(quint32 magic, const QJsonObject& obj) {
     return true;
 }
 
+bool SocketManager::sendKeyLogFrame(quint32 magic, const QJsonObject& obj) {
+    if (magic != MAGIC_KEYLOG_HEAD && magic != MAGIC_KEYLOG_CONSISTENCY) return false;
+    if (!isConnected() || !sessionReady || !loggedIn_) return false;
+    sendSecureRequest(magic, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+    return true;
+}
+
 void SocketManager::uploadPrekeys(const PrekeyService::SignedPrekey& spk,
                                    const QVector<PrekeyService::OneTimePrekey>& opks, bool replace) {
     if (!isConnected() || !sessionReady) return;

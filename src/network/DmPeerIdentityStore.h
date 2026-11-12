@@ -64,6 +64,12 @@ namespace synapsys::network {
              */
             bool verified = false;
 
+            /** @brief How it was verified (17b): "words", "call", "link"; empty when not said, or not verified. */
+            QString verifiedBy;
+
+            /** @brief When it was marked verified here, for "You verified robin on 12 Nov."; 0 when not known. */
+            qint64 verifiedAtMs = 0;
+
             /**
              * @brief Whether this entry holds a pinned identity at all.
              * @return true if both keys are present.
@@ -153,11 +159,13 @@ namespace synapsys::network {
          * @param peerUserId The peer to mark.
          * @param masterKey The local account's master key.
          * @param verified Whether the safety number was confirmed.
+         * @param by How (17b): "words", "call" or "link"; kept with the time while verified.
          */
         static void setVerified(const QString& ownAccountId,
                                 const QString& peerUserId,
                                 const QByteArray& masterKey,
-                                bool verified);
+                                bool verified,
+                                const QString& by = QString());
 
         /**
          * @brief A number both sides can compute and read to each other.

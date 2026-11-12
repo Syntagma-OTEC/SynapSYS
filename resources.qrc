@@ -176,6 +176,8 @@
         <file>assets/icons/select.svg</file>
         <file>assets/icons/shield-alert.svg</file>
         <file>assets/icons/shield.svg</file>
+        <file>assets/icons/shield-check.svg</file>
+        <file>assets/icons/qr-code.svg</file>
         <file>assets/icons/signal.svg</file>
         <file>assets/icons/star.svg</file>
         <file>assets/icons/tag.svg</file>
@@ -219,6 +221,7 @@
         <file>LICENSES/MicroTeX-LICENSE.txt</file>
         <file>LICENSES/OFL-IBM-Plex.txt</file>
         <file>LICENSES/PipeWire-COPYING.txt</file>
+        <file>LICENSES/qrcodegen-LICENSE.txt</file>
         <file>LICENSES/Unicode-3.0.txt</file>
         <file>LICENSES/WebRTC-LICENSE.txt</file>
     </qresource>

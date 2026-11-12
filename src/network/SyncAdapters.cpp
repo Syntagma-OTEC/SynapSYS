@@ -7,6 +7,7 @@
 #include "DmPeerIdentityStore.h"
 #include "LocalVault.h"
 #include "FavouriteChannels.h"
+#include "FirstContactStore.h"
 #include "MemberNotes.h"
 #include "NotifySettings.h"
 #include "SavedMessages.h"
@@ -200,6 +201,47 @@ bool SavedAdapter::apply(const Context&, const QString& key, const QJsonValue& v
     }
     if (!saved.add(e)) return false;
     if (remind != 0) saved.setReminder(entryKey, remind);
+    return true;
+}
+
+// --- First contact (17b) -----------------------------------------------------------------
+
+QMap<QString, QJsonValue> HintAdapter::items(const Context& ctx, const QString& within) const {
+    QMap<QString, QJsonValue> out;
+    const FirstContactStore& store = FirstContactStore::instance();
+    if (!store.isOpen()) return out;
+    for (const QString& peer : store.dismissedHints())
+        if (peer != ctx.ownUserId) put(out, within, SyncKeys::hint(peer), true);
+    return out;
+}
+
+bool HintAdapter::apply(const Context& ctx, const QString& key, const QJsonValue& value) {
+    const QString peer = partOf(key, prefix());
+    FirstContactStore& store = FirstContactStore::instance();
+    if (!isDecimal(peer) || peer == ctx.ownUserId || !store.isOpen()) return false;
+
+    // true dismisses; null shows it again; nothing else is a value of this item.
+    if (!value.isNull() && !(value.isBool() && value.toBool())) return false;
+    store.setHintDismissed(peer, !value.isNull());
+    return true;
+}
+
+QMap<QString, QJsonValue> PrefAdapter::items(const Context&, const QString& within) const {
+    QMap<QString, QJsonValue> out;
+    const FirstContactStore& store = FirstContactStore::instance();
+    if (!store.isOpen()) return out;
+
+    // Only once it was turned on: a device that never touched it says nothing over another's choice.
+    if (store.verifiedOnly()) put(out, within, SyncKeys::pref(QStringLiteral("verifiedOnly")), true);
+    return out;
+}
+
+bool PrefAdapter::apply(const Context&, const QString& key, const QJsonValue& value) {
+    FirstContactStore& store = FirstContactStore::instance();
+    if (partOf(key, prefix()) != QLatin1String("verifiedOnly") || !store.isOpen()) return false;
+    if (!value.isNull() && !value.isBool()) return false;
+
+    store.setVerifiedOnly(value.isBool() && value.toBool());
     return true;
 }
 

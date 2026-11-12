@@ -6,11 +6,13 @@
 
 #include "src/theme/DisplayPrefs.h"
 #include "src/utils/AppPaths.h"
+#include "src/utils/SingleInstance.h"
 
 #include <QIcon>
 #include <QProcess>
 #include <QThreadPool>
 #include <QLockFile>
+#include <QTimer>
 #include <QMessageBox>
 
 #include <algorithm>
@@ -84,7 +86,10 @@ int App::run() {
     // this returns; a lock left by a client that crashed is taken over.
     QLockFile instance(synapsys::utils::appDataDir() + QStringLiteral("/client.lock"));
     instance.setStaleLockTime(0);
+    // A contact link (17b) the system started this second copy with goes to the copy already running.
+    const QStringList links = synapsys::utils::SingleInstance::linksFrom(arguments().mid(1));
     if (!instance.tryLock(200)) {
+        if (!links.isEmpty() && synapsys::utils::SingleInstance::handOver(links)) return 0;
         QMessageBox::warning(nullptr,
                              QCoreApplication::translate("App", "messageBox.alreadyRunning.title"),
                              QCoreApplication::translate("App", "messageBox.alreadyRunning.body"));
@@ -105,6 +110,14 @@ int App::run() {
     {
         MainWindow w(&translationManager_, &themeManager_);
         mainWindow_ = &w;
+
+        // Links handed over by a later start, and the ones this start was given, once the window is up.
+        synapsys::utils::SingleInstance channel;
+        channel.listen();
+        connect(&channel, &synapsys::utils::SingleInstance::linkReceived, &w, &MainWindow::openContactLink);
+        for (const QString& link : links)
+            QTimer::singleShot(0, &w, [&w, link] { w.openContactLink(link); });
+
         w.show();
         result = exec();
         mainWindow_ = nullptr;

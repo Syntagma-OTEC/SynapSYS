@@ -60,9 +60,11 @@ namespace PresenceMenu {
      * @param current The presence chosen now.
      * @param chosen Called with the one picked, if any is.
      * @param shortcuts Opens the keyboard shortcuts sheet; no entry for it when empty.
+     * @param shareContact Opens "Share your contact" (17b); no entry for it when empty.
      */
     void popUp(QWidget* parent, const QPoint& globalPos, synapsys::model::Presence current,
                const std::function<void(synapsys::model::Presence)>& chosen,
-               const std::function<void()>& shortcuts = {});
+               const std::function<void()>& shortcuts = {},
+               const std::function<void()>& shareContact = {});
 
 }

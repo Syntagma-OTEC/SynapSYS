@@ -12,6 +12,7 @@
 #include "src/ui/PlainText.h"
 #include "src/ui/components/dialogs/GoLiveDialog.h"
 #include "src/ui/components/elements/ChannelViews/ChannelBar.h"
+#include "src/ui/components/elements/Voice/CallComparePanel.h"
 #include "src/ui/components/elements/Voice/DmCallPanel.h"
 #include "src/ui/components/elements/Voice/IncomingCallCard.h"
 #include "src/ui/components/elements/Voice/StreamGrid.h"
@@ -28,6 +29,7 @@
 
 #include <QCoreApplication>
 #include <QDateTime>
+#include <QDebug>
 #include <QHBoxLayout>
 #include <QJsonObject>
 #include <QLabel>
@@ -105,6 +107,7 @@ void DmCallController::connectSignals() {
 
     connect(messages_, &DmMessageController::callSignalReceived, this, &DmCallController::onSignal);
     connect(messages_, &DmMessageController::ownCallSignalReceived, this, &DmCallController::onOwnSignal);
+    connect(messages_, &DmMessageController::verifyCallReceived, this, &DmCallController::onVerifyCall);
 
     // The lock covers the window: no card and no ring over it, and a ring still live shows again once it opens.
     connect(&AppLockGate::instance(), &AppLockGate::locked, this, &DmCallController::presentOffer);
@@ -218,6 +221,30 @@ void DmCallController::connectSignals() {
         refresh();
     });
     connect(panel, &DmCallPanel::settingsClicked, this, &DmCallController::voiceSettingsRequested);
+
+    // Comparing safety words (board CallCompare): They match marks this side verified; They differ changes nothing.
+    connect(panel, &DmCallPanel::compareClicked, this, &DmCallController::toggleCompare);
+    connect(panel->comparePanel(), &CallComparePanel::closed, this, &DmCallController::closeCompare);
+    connect(panel->comparePanel(), &CallComparePanel::matched, this, [this] {
+        const QString peer = QString::number(call_.peer);
+
+        // Verified only for the keys the words were of: pinned keys that changed meanwhile get their own words.
+        const QByteArray now = call_.peer && pinnedKeys_ ? pinnedKeys_(peer) : QByteArray();
+        if (call_.peer && (now.isEmpty() || now != compareKeys_)) {
+            qWarning() << "DM call: the keys of" << peer << "changed while the safety words were up; shown again";
+            compareKeys_ = now;
+            compareWords_ = now.isEmpty() || !safetyWords_ ? QStringList() : safetyWords_(peer);
+            if (compareWords_.isEmpty()) {
+                closeCompare();
+                return;
+            }
+            page_->dmCallPanel()->comparePanel()->open(nameOf(call_.peer), compareWords_, compareAsked_);
+            refresh();
+            return;
+        }
+        if (call_.peer && verifier_) verifier_(peer);
+        closeCompare();
+    });
     StreamGrid* grid = panel->grid();
     connect(grid, &StreamGrid::resized, this, &DmCallController::updateWatched);
     connect(grid, &StreamGrid::optionsRequested, this, &DmCallController::showPeerMenu);
@@ -241,6 +268,10 @@ void DmCallController::connectSignals() {
         dismissOffer();
         voice::wipeKey(call_.key);
         call_ = Call{};
+        compareOpen_ = compareAsked_ = false;
+        compareWords_.clear();
+        compareKeys_.clear();
+        compareWordsFor_.clear();
         cameraPending_ = false;
         ringTimer_->stop();
         goneTimer_->stop();
@@ -509,8 +540,54 @@ void DmCallController::remember(const QString& id) {
     while (handled_.size() > kHandledMax) handled_.removeFirst();
 }
 
+void DmCallController::toggleCompare() {
+    if (compareOpen_) {
+        closeCompare();
+        return;
+    }
+    if (!call_.peer || !call_.answered || compareWords_.isEmpty()) {
+        refresh();
+        return;
+    }
+
+    // The other side's call view opens the same panel: one control, a fresh nonce each time.
+    QByteArray nonce(16, '\0');
+    randombytes_buf(nonce.data(), static_cast<size_t>(nonce.size()));
+    compareNonce_ = QString::fromLatin1(nonce.toHex());
+    messages_->sendVerifyCall(QString::number(call_.peer), compareNonce_);
+
+    compareOpen_ = true;
+    compareAsked_ = false;
+    page_->dmCallPanel()->comparePanel()->open(nameOf(call_.peer), compareWords_, false);
+    refresh();
+}
+
+void DmCallController::onVerifyCall(const QString& from, const QString& nonce) {
+    // Only for the call going on with them, answered; one opening at a time.
+    if (!page_ || from.toULongLong() != call_.peer || !call_.peer || !call_.answered || nonce == compareNonce_) return;
+    if (compareWords_.isEmpty() || compareOpen_) return;
+
+    compareNonce_ = nonce;
+    compareOpen_ = true;
+    compareAsked_ = true;
+    page_->dmCallPanel()->comparePanel()->open(nameOf(call_.peer), compareWords_, true);
+    refresh();
+}
+
+void DmCallController::closeCompare() {
+    compareOpen_ = false;
+    compareAsked_ = false;
+    if (page_) page_->dmCallPanel()->showCompare(false);
+    refresh();
+}
+
 void DmCallController::finish() {
     const quint64 peer = call_.peer;
+    compareOpen_ = false;
+    compareAsked_ = false;
+    compareWords_.clear();
+    compareKeys_.clear();
+    compareWordsFor_.clear();
     remember(call_.id);
     voice::wipeKey(call_.key);
     call_ = Call{};
@@ -645,6 +722,15 @@ void DmCallController::refreshPanel() {
     c.deafened = voice_->deafened();
     c.theatre = page_->columns()->theatre();
     panel->setControls(c, !joined);
+
+    // Comparing safety words: once both are in the call, and only with keys pinned for them (read once per call).
+    if (call_.answered && compareWordsFor_ != call_.id) {
+        compareWordsFor_ = call_.id;
+        compareWords_ = safetyWords_ ? safetyWords_(QString::number(call_.peer)) : QStringList();
+        compareKeys_ = pinnedKeys_ ? pinnedKeys_(QString::number(call_.peer)) : QByteArray();
+    }
+    panel->setCompareAvailable(call_.answered && !compareWords_.isEmpty());
+    panel->showCompare(compareOpen_ && call_.answered && !compareWords_.isEmpty());
 
     if (window_) {
         for (const StreamView& v : t)

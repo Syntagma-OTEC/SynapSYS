@@ -39,6 +39,17 @@ if(WIN32)
             "CreateShortCut '$SMPROGRAMS\\\\$STARTMENU_FOLDER\\\\SynapSYS.lnk' '$INSTDIR\\\\SynapSYS.exe'"
     )
 
+    # synapsys:// contact links open in the app (17b); the key goes with the app on uninstall.
+    set(CPACK_NSIS_EXTRA_INSTALL_COMMANDS "
+        WriteRegStr SHCTX 'Software\\\\Classes\\\\synapsys' '' 'URL:SynapSYS contact link'
+        WriteRegStr SHCTX 'Software\\\\Classes\\\\synapsys' 'URL Protocol' ''
+        WriteRegStr SHCTX 'Software\\\\Classes\\\\synapsys\\\\DefaultIcon' '' '$INSTDIR\\\\SynapSYS.exe,0'
+        WriteRegStr SHCTX 'Software\\\\Classes\\\\synapsys\\\\shell\\\\open\\\\command' '' '\"$INSTDIR\\\\SynapSYS.exe\" \"%1\"'
+    ")
+    set(CPACK_NSIS_EXTRA_UNINSTALL_COMMANDS "
+        DeleteRegKey SHCTX 'Software\\\\Classes\\\\synapsys'
+    ")
+
     set(_synapsys_win_icon "${CMAKE_SOURCE_DIR}/packaging/windows/synapsys.ico")
     if (EXISTS "${_synapsys_win_icon}")
         set(CPACK_NSIS_MUI_ICON    "${_synapsys_win_icon}")

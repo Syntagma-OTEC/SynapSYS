@@ -61,11 +61,11 @@ cp -R "share/$NAME/." "$PREFIX/share/$NAME/"
 chmod -R u=rwX,go=rX "$PREFIX/share/$NAME"
 
 # The menu entry runs the binary by its full path, so it works from a
-# prefix that is not on PATH.
+# prefix that is not on PATH; %u hands it a synapsys:// contact link.
 mkdir -p "$PREFIX/share/applications"
 while IFS= read -r line; do
     case "$line" in
-        Exec=*) printf 'Exec="%s/bin/%s"\n' "$PREFIX" "$NAME" ;;
+        Exec=*) printf 'Exec="%s/bin/%s" %%u\n' "$PREFIX" "$NAME" ;;
         *)      printf '%s\n' "$line" ;;
     esac
 done < share/applications/synapsys.desktop > "$PREFIX/share/applications/synapsys.desktop"

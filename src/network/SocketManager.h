@@ -582,6 +582,14 @@ namespace synapsys::network {
         bool sendSyncFrame(quint32 magic, const QJsonObject& obj);
 
         /**
+         * @brief A key log frame (17b-2): MAGIC_KEYLOG_HEAD or MAGIC_KEYLOG_CONSISTENCY.
+         * @param magic Which; anything else is not sent.
+         * @param obj Its payload: {} or {from, to}.
+         * @return Whether it went: false without a signed-in connection.
+         */
+        bool sendKeyLogFrame(quint32 magic, const QJsonObject& obj);
+
+        /**
          * @brief Publishes this account's prekeys.
          * @param spk The signed prekey.
          * @param opks The one-time prekeys to add to the pool.

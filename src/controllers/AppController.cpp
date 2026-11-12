@@ -61,6 +61,11 @@
 #include "src/network/NotifySettings.h"
 #include "src/network/BlockedUsers.h"
 #include "src/network/MemberNotes.h"
+#include "src/network/ContactLink.h"
+#include "src/network/DmPeerIdentityStore.h"
+#include "src/network/FirstContactStore.h"
+#include "src/network/KeyLogStore.h"
+#include "src/network/ServerTrustStore.h"
 #include "src/network/SavedMessages.h"
 #include "src/network/KnownAccounts.h"
 #include "src/network/LocalVault.h"
@@ -371,6 +376,12 @@ void AppController::connectSignals() {
         network::NotifySettings::instance().open(session_->dmAccountId(), session_->dmMasterKey());
         network::MemberNotes::instance().open(session_->dmAccountId(), session_->dmMasterKey());
         network::SavedMessages::instance().open(session_->dmAccountId(), session_->dmMasterKey());
+        network::FirstContactStore::instance().open(session_->dmAccountId(), session_->dmMasterKey());
+        network::KeyLogStore::instance().open(session_->dmAccountId(), session_->dmMasterKey());
+        if (keyLogController_) keyLogController_->storeOpened();
+
+        // A contact link handed over before the sign-in finished opens now.
+        if (firstContactController_) firstContactController_->openQueued();
     });
 
     // --- User management: straight passthrough, no branching to do ----------
@@ -888,6 +899,41 @@ void AppController::connectSignals() {
     dmCallController_->connectSignals();
     connect(dmCallController_, &synapsys::controller::DmCallController::voiceSettingsRequested, this, openVoiceSettings);
 
+    // First contact (17b): contact links, the unverified banner, held requests; the words compared in a call.
+    firstContactController_ = new synapsys::controller::FirstContactController(
+        session_, dmSessionController_, dmMessageController_, dmConversationController_, socketManager,
+        uiController->getUsersTreeModel(), uiController->chatPage(), prompts_, this);
+    firstContactController_->setServerSource([this]() -> std::optional<synapsys::controller::FirstContactController::Server> {
+        // The saved entry signed in to, as the user connects to it, and the key pinned for it.
+        const QString id = socketManager->connectedServerId();
+        if (id.isEmpty() || !session_->isAuthenticated()) return std::nullopt;
+        for (const auto& saved : serverSwitch_->servers()) {
+            if (saved.id != id) continue;
+            QByteArray pinned = network::ServerTrustStore().pinnedKey(id);
+            if (pinned.isEmpty()) pinned = socketManager->currentServerIdentityKey();
+            return synapsys::controller::FirstContactController::Server{ saved.host, saved.port, pinned };
+        }
+        return std::nullopt;
+    });
+    firstContactController_->connectSignals();
+    connect(uiController, &UiController::shareContactRequested, firstContactController_,
+            &synapsys::controller::FirstContactController::openShare);
+    // The key log (17b-2): heads followed and checked for consistency, swapped in verified conversations, the alarm.
+    keyLogController_ = new synapsys::controller::KeyLogController(session_, socketManager, messageController, dmMessageController_,
+                                                                   dmConversationController_, uiController->getUsersTreeModel(),
+                                                                   uiController->chatPage(), this);
+    keyLogController_->connectSignals();
+    dmCallController_->setSafetyWords([this](const QString& peer) {
+        return network::contact::safetyWords(dmSessionController_->safetyNumberFor(peer));
+    });
+    dmCallController_->setVerifier([this](const QString& peer) {
+        return dmSessionController_->markVerified(peer, true, QStringLiteral("call"));
+    });
+    dmCallController_->setPinnedKeys([this](const QString& peer) {
+        const auto pinned = network::DmPeerIdentityStore::load(session_->dmAccountId(), peer, session_->dmMasterKey());
+        return pinned.isValid() ? pinned.dhPublicKey + pinned.signPublicKey : QByteArray();
+    });
+
     // The short sounds of calls: who comes and goes, mute and deafen, streams.
     auto* voiceCues = new synapsys::controller::VoiceCues(voiceController_, session_, this);
     voiceCues->connectSignals();
@@ -1057,6 +1103,8 @@ void AppController::wireSyncLog() {
     adapters.push_back(std::make_unique<synapsys::network::VerifiedAdapter>([this](const QString& peer, bool verified) {
         dmConversationController_->onConversationVerifiedChanged(peer, verified);
     }));
+    adapters.push_back(std::make_unique<synapsys::network::HintAdapter>());
+    adapters.push_back(std::make_unique<synapsys::network::PrefAdapter>());
     adapters.push_back(std::make_unique<synapsys::network::AgreementAdapter>([this](const QString& peer, bool ephemeral) {
         dmConversationController_->onHistoryModeChanged(peer, ephemeral);
     }));
@@ -1164,6 +1212,10 @@ void AppController::wireSyncLog() {
     connect(dmSessionController_, &DmSessionController::conversationVerifiedChanged, sync,
             [sync] { sync->noteItemsChanged(QStringLiteral("verified:")); });
     connect(&network::MemberNotes::instance(), &network::MemberNotes::changed, sync, [sync] { sync->noteItemsChanged(QStringLiteral("note:")); });
+    connect(&network::FirstContactStore::instance(), &network::FirstContactStore::hintsChanged, sync,
+            [sync] { sync->noteItemsChanged(QStringLiteral("hint:")); });
+    connect(&network::FirstContactStore::instance(), &network::FirstContactStore::verifiedOnlyChanged, sync,
+            [sync] { sync->noteItemsChanged(QStringLiteral("pref:")); });
     connect(&network::FavouriteChannels::instance(), &network::FavouriteChannels::changed, sync,
             [sync] { sync->noteItemsChanged(QStringLiteral("fav:")); });
     connect(&network::NotifySettings::instance(), &network::NotifySettings::changed, sync,
@@ -1268,6 +1320,10 @@ void AppController::leaveServer(bool toSignIn) {
     network::NotifySettings::instance().close();
     network::MemberNotes::instance().close();
     network::SavedMessages::instance().close();
+    network::FirstContactStore::instance().close();
+    if (firstContactController_) firstContactController_->reset();
+    if (keyLogController_) keyLogController_->reset();
+    network::KeyLogStore::instance().close();
     network::BlockedUsers::instance().clear();
     uiController->getMessageModel()->clear();
 
@@ -1437,6 +1493,13 @@ void AppController::onChangeProfileTriggered() {
 
     connect(page, &UserSettingsPage::disconnectRequested,
             this, &AppController::signOut);
+
+    // First contact (17b): one's contact link, and whether requests from people not verified wait.
+    page->setVerifiedOnly(network::FirstContactStore::instance().verifiedOnly());
+    connect(page, &UserSettingsPage::shareContactRequested, firstContactController_,
+            &synapsys::controller::FirstContactController::openShare);
+    connect(page, &UserSettingsPage::verifiedOnlyChanged, this, [](bool on) { network::FirstContactStore::instance().setVerifiedOnly(on); });
+    connect(&network::FirstContactStore::instance(), &network::FirstContactStore::verifiedOnlyChanged, page, &UserSettingsPage::setVerifiedOnly);
 
     // The app lock is this device's, for this account.
     page->privacy()->setAppLock(appLock_->enabled(), appLock_->idleMinutes());
@@ -1991,6 +2054,8 @@ void AppController::openQuickSwitcher() {
         t.id = item->data(DmConversationsModel::PeerUserIdRole).toString();
         t.name = item->data(DmConversationsModel::PeerUsernameRole).toString();
         if (t.id.isEmpty() || t.name.isEmpty()) continue;
+        // A request held until verified is not a conversation to go to (17b).
+        if (item->data(DmConversationsModel::SessionStateRole).toInt() == static_cast<int>(DmConversationsModel::SessionState::Held)) continue;
         t.mentions = item->data(DmConversationsModel::UnreadCountRole).toInt();
         t.unread = t.mentions > 0;
         t.current = t.id == session_->currentDmPeerId();
@@ -2001,12 +2066,17 @@ void AppController::openQuickSwitcher() {
     connect(content, &QuickSwitcher::chosen, this, [this](const QuickSwitcher::Target& t) {
         if (t.kind == QuickSwitcher::Target::Kind::Channel)     openChannel(t.id);
         else if (t.kind == QuickSwitcher::Target::Kind::Server) serverSwitch_->switchTo(t.id);
+        else if (t.kind == QuickSwitcher::Target::Kind::ContactLink) openContactLink(t.id);
         else                                                    switchToDmConversation(t.id);
     });
 
     synapsys::ui::OverlayOptions options;
     options.heading = false;
     synapsys::ui::Overlay::open(content, mainWindow, options);
+}
+
+void AppController::openContactLink(const QString& link) {
+    if (firstContactController_) firstContactController_->openLink(link);
 }
 
 void AppController::openChannel(const QString& channelId) {

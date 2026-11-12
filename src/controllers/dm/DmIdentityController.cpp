@@ -23,6 +23,8 @@
 #include "src/network/NotifySettings.h"
 #include "src/network/MemberNotes.h"
 #include "src/network/SavedMessages.h"
+#include "src/network/FirstContactStore.h"
+#include "src/network/KeyLogStore.h"
 #include "src/network/AccountKeys.h"
 #include "src/network/CodeWraps.h"
 #include "src/network/DeviceIdentity.h"
@@ -437,6 +439,8 @@ void DmIdentityController::switchToKey(const QString& accountId, const QByteArra
     network::NotifySettings::instance().replaceKey(newKey);
     network::MemberNotes::instance().replaceKey(newKey);
     network::SavedMessages::instance().replaceKey(newKey);
+    network::FirstContactStore::instance().replaceKey(newKey);
+    network::KeyLogStore::instance().replaceKey(newKey);
 
     emit masterKeyReplaced(accountId);
 
@@ -1060,7 +1064,13 @@ void DmIdentityController::becomeLinked(const QJsonObject& hello) {
 
     QJsonObject listJson{ {"version", hello.value("listVersion")}, {"devices", hello.value("devices")},
                           {"signature", hello.value("signature")} };
-    const std::optional<network::DeviceList> list = network::DeviceList::fromJson(listJson);
+    std::optional<network::DeviceList> list = network::DeviceList::fromJson(listJson);
+
+    // Only a list proven in the key log counts (17b-2); without the proof it is as if none came.
+    if (list && !dmwire::helloListLogged(hello, userId, *list, socketManager_->currentServerIdentityKey())) {
+        qWarning() << "DM: the server's list of this account's devices is not proven in its key log; not taken";
+        list.reset();
+    }
 
     // Linked just after a link brought another identity: that one is this device's now, if the
     // list the server holds is signed by it. One that does not sign it is not taken.
@@ -1188,7 +1198,9 @@ void DmIdentityController::onRemovedWhileConnected(const QJsonObject& listJson) 
     const QByteArray serverKey = socketManager_->currentServerIdentityKey();
 
     // No list can be fetched now. The server hands on the list that left this device out; it counts
-    // only when the account's key signed it. Without it, the newest one held is all there is.
+    // only when the account's key signed it and a proof shows it in the key log (17b-2). Without one it
+    // is only a hint: the newest list held is all there is, and the next sign-in fetches the list with
+    // its proof (becomeUnlinked()).
     const auto held = network::DeviceList::cached(accountId, userId, session_->dmMasterKey());
     const std::optional<quint32> since = linkedVersion_ ? linkedVersion_
                                                         : devremoval::versionWithSelf(held, session_->dmDeviceId());
@@ -1200,7 +1212,9 @@ void DmIdentityController::onRemovedWhileConnected(const QJsonObject& listJson) 
 
     std::optional<network::DeviceList> newest = held;
     if (const auto handed = network::DeviceList::fromJson(listJson);
-        handed && handed->verify(signKey, serverKey, userId) && (!held || handed->version >= held->version))
+        handed && handed->verify(signKey, serverKey, userId)
+        && network::keylog::verifyDeviceList(listJson.value("log"), userId, *handed, serverKey)
+        && (!held || handed->version >= held->version))
         newest = handed;
 
     const bool verifies = newest && newest->verify(signKey, serverKey, userId);

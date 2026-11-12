@@ -38,6 +38,12 @@ signals:
      */
     void conversationSelected(const QString& peerUserId);
 
+    /** @brief A request held until verified was picked, or "Verify to accept" in its menu (17b). */
+    void heldRequestSelected(const QString& peerUserId);
+
+    /** @brief "Decline request" in a held request's menu (17b). */
+    void heldRequestDeclined(const QString& peerUserId);
+
     /**
      * @brief The user asked to end a session.
      * @param peerUserId The conversation to close.

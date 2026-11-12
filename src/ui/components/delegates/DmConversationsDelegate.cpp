@@ -52,7 +52,11 @@ void DmConversationsDelegate::paint(QPainter* painter, const QStyleOptionViewIte
     const QString name = index.data(DmConversationsModel::PeerUsernameRole).toString();
     // A call with them says so instead of their status, in green, with the phone at the end (board DMCallIncoming).
     const QString call = index.data(DmConversationsModel::CallStateRole).toString();
-    const QString custom = call.isEmpty() ? index.data(DmConversationsModel::PeerCustomStatusRole).toString() : call;
+    // A request held until verified (17b) says so in place of a status.
+    const bool held = index.data(DmConversationsModel::SessionStateRole).toInt()
+                      == static_cast<int>(DmConversationsModel::SessionState::Held);
+    const QString custom = held ? QCoreApplication::translate("DmConversationsDelegate", "label.verifyToAccept")
+                         : call.isEmpty() ? index.data(DmConversationsModel::PeerCustomStatusRole).toString() : call;
     const int unread = index.data(DmConversationsModel::UnreadCountRole).toInt();
     const bool verified = index.data(DmConversationsModel::VerifiedRole).toBool();
     const auto presence = static_cast<UsersTreeModel::UserStatus>(index.data(DmConversationsModel::PeerPresenceRole).toInt());

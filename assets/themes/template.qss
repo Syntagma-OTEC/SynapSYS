@@ -6394,6 +6394,297 @@ QPushButton#devicePopupClose:hover {
     background-color: @hover-surface@;
 }
 
+/* First contact (17b): the safety words, the share and link pop-ups, the banner, the header's shield, the call's panel. */
+QFrame#overlayCard[danger="true"] {
+    border-color: @accent@;
+}
+
+QWidget#safetyWordsGrid,
+QStackedWidget#safetyWordsViews,
+QWidget#shareContactActions {
+    background: transparent;
+}
+
+QFrame#safetyWordCell {
+    background-color: @bg-base@;
+    border: 1px solid @border-hover@;
+    border-radius: 8px;
+}
+
+QFrame#safetyWordCell QLabel {
+    background: transparent;
+}
+
+QLabel#safetyWordNumber {
+    color: @text-faint@;
+    font-size: @type-fine-size@;
+    font-weight: @type-fine-weight@;
+}
+
+QLabel#safetyWord {
+    color: @text-bright@;
+}
+
+QLabel#safetyNumberBox {
+    background-color: @bg-base@;
+    border: 1px solid @border-hover@;
+    border-radius: 8px;
+    color: @text-primary@;
+    padding: 10px;
+}
+
+QPushButton#safetyWordsToggle {
+    color: @text-primary@;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
+}
+
+QLabel#safetyStatus {
+    color: @text-muted@;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
+}
+
+QLabel#safetyStatus[verified="true"] {
+    color: @success-text@;
+}
+
+QPlainTextEdit#contactLinkText {
+    background-color: @bg-base@;
+    border: 1px solid @border-hover@;
+    border-radius: 8px;
+    color: @text-bright@;
+    padding: 6px 8px;
+}
+
+QFrame#contactPerson {
+    background-color: @bg-elevated@;
+    border: none;
+    border-radius: 8px;
+}
+
+QFrame#contactPerson QLabel {
+    background: transparent;
+}
+
+QLabel#contactPersonName {
+    color: @text-bright@;
+    font-size: @type-heading-size@;
+    font-weight: @type-heading-weight@;
+}
+
+QLabel#contactPersonWhere,
+QLabel#contactBadge {
+    color: @text-muted@;
+    font-size: @type-fine-size@;
+    font-weight: @type-fine-weight@;
+}
+
+QLabel#contactBadge[match="true"] {
+    color: @success-text@;
+}
+
+QFrame#firstContactBanner {
+    background-color: @bg-elevated@;
+    border: 1px solid @border@;
+    border-radius: 10px;
+}
+
+QFrame#firstContactBanner QLabel {
+    background: transparent;
+}
+
+QLabel#firstContactText {
+    color: @text-primary@;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
+}
+
+QPushButton#firstContactCompare {
+    padding: 0 12px;
+}
+
+QPushButton#firstContactDismiss,
+QPushButton#firstContactDismiss:focus {
+    background: transparent;
+    border: none;
+    border-radius: 8px;
+    padding: 0;
+    min-height: 0;
+}
+
+QPushButton#firstContactDismiss:hover {
+    background-color: @hover-surface@;
+}
+
+/* The key log alarm (17b-2, board KeyLogAlarm): red over every conversation while the server's log contradicts itself. */
+QFrame#keyLogAlarm {
+    background-color: @chip-danger-surface@;
+    border: 1px solid @accent@;
+    border-radius: 10px;
+}
+
+QFrame#keyLogAlarm QLabel {
+    background: transparent;
+}
+
+QLabel#keyLogAlarmTitle {
+    color: @chip-danger-text@;
+    font-size: @type-meta-size@;
+    font-weight: @type-heading-weight@;
+}
+
+QLabel#keyLogAlarmText {
+    color: @chip-danger-text@;
+    font-size: @type-label-size@;
+    font-weight: @type-meta-weight@;
+}
+
+QPushButton#keyLogAlarmDetails {
+    background: transparent;
+    border: 1px solid @accent@;
+    border-radius: 8px;
+    color: @chip-danger-text@;
+    padding: 0 12px;
+    min-height: 30px;
+    max-height: 30px;
+    font-size: @type-label-size@;
+    font-weight: @type-meta-weight@;
+}
+
+QPushButton#keyLogAlarmDetails:hover {
+    background-color: @chip-danger-border@;
+}
+
+QPushButton#keyLogAlarmDetails:focus {
+    border: 2px solid @accent-hover@;
+    padding: 0 11px;
+    min-height: 28px;
+    max-height: 28px;
+}
+
+/* The same banner in amber while a head of the server's key log waits too long for its proof ("cannot verify"). */
+QFrame#keyLogAlarm[warning="true"] {
+    background-color: @warning-surface@;
+    border: 1px solid @warning-border@;
+}
+
+QLabel#keyLogAlarmTitle[warning="true"],
+QLabel#keyLogAlarmText[warning="true"] {
+    color: @warning-text@;
+}
+
+QPushButton#keyLogAlarmDetails[warning="true"] {
+    border: 1px solid @warning-border@;
+    color: @warning-text@;
+}
+
+QPushButton#keyLogAlarmDetails[warning="true"]:hover {
+    background-color: @warning-border@;
+}
+
+QPushButton#keyLogAlarmDetails[warning="true"]:focus {
+    border: 2px solid @warning-icon@;
+}
+
+/* The key log alarm's Details: both signed heads, each in a box of its own. */
+QFrame#keyLogHead {
+    background-color: @bg-base@;
+    border: 1px solid @border-hover@;
+    border-radius: 8px;
+}
+
+QFrame#keyLogHead QLabel {
+    background: transparent;
+    border: none;
+}
+
+QLabel#keyLogHeadTitle {
+    color: @text-bright@;
+    font-size: @type-label-size@;
+    font-weight: @type-label-weight@;
+}
+
+QLabel#keyLogHeadField {
+    color: @text-muted@;
+    font-size: @type-fine-size@;
+    font-weight: @type-fine-weight@;
+}
+
+QLabel#keyLogHeadValue {
+    color: @text-primary@;
+}
+
+/* "Not verified" and "Verified" after a conversation's name: a chip, as the board draws it. */
+QPushButton#channelBarVerify,
+QPushButton#channelBarVerify:focus {
+    background: transparent;
+    border: 1px solid @border-hover@;
+    border-radius: 6px;
+    color: @text-muted@;
+    padding: 0 8px;
+    min-height: 0;
+    font-size: @type-fine-size@;
+    font-weight: @type-fine-weight@;
+}
+
+QPushButton#channelBarVerify[verified="true"] {
+    border-color: @success-border@;
+    color: @success-text@;
+}
+
+QPushButton#channelBarVerify:hover {
+    background-color: @hover-surface@;
+}
+
+QScrollArea#callCompareScroll,
+QScrollArea#callCompareScroll > QWidget#qt_scrollarea_viewport {
+    background: transparent;
+    border: none;
+}
+
+QFrame#callComparePanel {
+    background-color: @bg-panel@;
+    border: 1px solid @border-hover@;
+    border-radius: 10px;
+}
+
+QFrame#callComparePanel QLabel {
+    background: transparent;
+}
+
+QLabel#callCompareTitle {
+    color: @text-bright@;
+    font-size: @type-heading-size@;
+    font-weight: @type-heading-weight@;
+}
+
+QLabel#callCompareText {
+    color: @text-primary@;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
+}
+
+QLabel#callCompareText[warning="true"] {
+    color: @danger@;
+}
+
+/* "Compare safety words" among a DM call's round controls: a pill as tall as they are. */
+QToolButton#streamCompare {
+    background-color: @chip-on-surface@;
+    border: 1px solid @chip-on-border@;
+    border-radius: 23px;
+    color: @chip-on-text@;
+    padding: 0 14px;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
+}
+
+QToolButton#streamCompare:hover,
+QToolButton#streamCompare:checked {
+    background-color: @chip-on-border@;
+}
+
 /* The link page: one card in the middle of the window. */
 QFrame#linkCard {
     background-color: @bg-panel@;

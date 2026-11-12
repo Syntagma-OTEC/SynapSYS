@@ -19,6 +19,7 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPushButton>
+#include <QStyle>
 #include <QToolButton>
 
 #include <algorithm>
@@ -218,6 +219,16 @@ ChannelBar::ChannelBar(QWidget* parent) : QWidget(parent) {
     call_ = callButton(u"phone", "tooltip.call");
     videoCall_ = callButton(u"camera", "tooltip.videoCall");
 
+    // How a conversation's keys stand, right after its name: placed by hand, out of the row (placeVerify()).
+    verify_ = new QPushButton(this);
+    verify_->setObjectName(QStringLiteral("channelBarVerify"));
+    verify_->setFixedHeight(26);
+    verify_->setIconSize(QSize(13, 13));
+    verify_->setCursor(Qt::PointingHandCursor);
+    verify_->setFocusPolicy(Qt::TabFocus);
+    verify_->hide();
+    connect(verify_, &QPushButton::clicked, this, &ChannelBar::verifyClicked);
+
     // Last of all, the members, folded away for the same reason.
     membersButton_ = new FoldButton(QStringLiteral(":/icons/assets/icons/members.svg"), this);
     membersButton_->setObjectName(QStringLiteral("channelBarMembers"));
@@ -236,6 +247,44 @@ void ChannelBar::setCallButtons(bool shown, bool enabled) {
     refit();
 }
 
+void ChannelBar::setVerification(Verification state) {
+    verification_ = state;
+    const bool shown = state != Verification::Hidden && shows_ == Shows::Conversation;
+    if (shown) {
+        const bool verified = state == Verification::Verified;
+        verify_->setText(QCoreApplication::translate("ChannelBar", verified ? "button.verified" : "button.notVerified"));
+        verify_->setIcon(synapsys::ui::tintedIcon(verified ? u"shield-check" : u"shield",
+                                                  verified ? QStringLiteral("success-text") : QStringLiteral("text-muted")));
+        verify_->setToolTip(QCoreApplication::translate("ChannelBar", "tooltip.safetyWords"));
+        verify_->setProperty("verified", verified);
+        verify_->style()->unpolish(verify_);
+        verify_->style()->polish(verify_);
+        verify_->adjustSize();
+    }
+    verify_->setVisible(shown);
+    placeVerify();
+    updateGeometry();
+    update();
+}
+
+int ChannelBar::verifyRoom() const {
+    return verify_->isHidden() ? 0 : verify_->sizeHint().width() + 10;
+}
+
+void ChannelBar::placeVerify() {
+    if (verify_->isHidden()) return;
+
+    // Where the name ends as paintEvent() draws it, 10 px after it.
+    QFont nameFont = font();
+    nameFont.setWeight(QFont::DemiBold);
+    const QFontMetrics fm(nameFont);
+    const int x = nameLeft() + kGlyph + 9;
+    const int room = std::max(0, nameRight() - x - verifyRoom());
+    const int drawn = fm.horizontalAdvance(fm.elidedText(name_, Qt::ElideRight, room));
+    verify_->resize(verify_->sizeHint().width(), 26);
+    verify_->move(x + drawn + 10, (height() - verify_->height()) / 2);
+}
+
 void ChannelBar::setUnreadMark(bool unread) {
     static_cast<FoldButton*>(channelsButton_)->setMarked(unread);
 }
@@ -247,13 +296,17 @@ QSize ChannelBar::minimumSizeHint() const {
 void ChannelBar::resizeEvent(QResizeEvent* event) {
     QWidget::resizeEvent(event);
     refit();
+    placeVerify();
 }
 
 bool ChannelBar::event(QEvent* event) {
     const bool handled = QWidget::event(event);
 
     // A button shown or hidden, by the bar or by a controller: what fits may have changed.
-    if (event->type() == QEvent::LayoutRequest) refit();
+    if (event->type() == QEvent::LayoutRequest) {
+        refit();
+        placeVerify();
+    }
     return handled;
 }
 
@@ -343,8 +396,8 @@ int ChannelBar::widthFor(bool compact) const {
         need -= today_->isVisible() ? today_->sizeHint().width() + 8 : 0;
         if (!compact) need += today_->sizeHint().width() + 8;
     } else {
-        // Without one, the name is cut short to fit: a little of it, at least.
-        need += kGlyph + 9 + kShortestName;
+        // Without one, the name is cut short to fit: a little of it, at least, and how its keys stand.
+        need += kGlyph + 9 + kShortestName + verifyRoom();
     }
 
     if (chips_->isVisible()) add(chips_, kGroupGap);
@@ -366,7 +419,7 @@ int ChannelBar::nameLeft() const {
 }
 
 int ChannelBar::nameRight() const {
-    const QWidget* rightEnd[] = { chips_, tabs_, more_, secondary_, action_, membersButton_ };
+    const QWidget* rightEnd[] = { chips_, tabs_, more_, secondary_, action_, call_, videoCall_, membersButton_ };
     for (const QWidget* w : rightEnd)
         if (w->isVisible()) return w->x() - kRightGap;
 
@@ -375,6 +428,7 @@ int ChannelBar::nameRight() const {
 
 void ChannelBar::setChannel(synapsys::model::ChannelType type, const QString& name) {
     shows_ = Shows::Channel;
+    verify_->hide();
     refreshMore();
     type_ = type;
     name_ = name;
@@ -406,6 +460,7 @@ void ChannelBar::setConversation(const QString& peerName) {
     shows_ = Shows::Conversation;
     refreshMore();
     name_ = peerName;
+    verify_->setVisible(verification_ != Verification::Hidden);
 
     trail_.clear();
     note_.clear();
@@ -422,6 +477,7 @@ void ChannelBar::setConversation(const QString& peerName) {
 void ChannelBar::setMyCalendar(const QString& name) {
     setConversation(name);
     shows_ = Shows::MyCalendar;
+    verify_->hide();
     refreshMore();
     update();
 }
@@ -429,6 +485,7 @@ void ChannelBar::setMyCalendar(const QString& name) {
 void ChannelBar::setNotebook(const QString& name, const QString& note) {
     setConversation(name);
     shows_ = Shows::Notebook;
+    verify_->hide();
     refreshMore();
     note_ = note;
     update();
@@ -436,6 +493,7 @@ void ChannelBar::setNotebook(const QString& name, const QString& note) {
 
 void ChannelBar::clear() {
     shows_ = Shows::Nothing;
+    verify_->hide();
     refreshMore();
 
     name_.clear();
@@ -654,9 +712,9 @@ void ChannelBar::paintEvent(QPaintEvent* event) {
     p.setFont(nameFont);
     p.setPen(palette().text().color());
 
-    // Clear of the buttons at the right end.
+    // Clear of the buttons at the right end, and of how a conversation's keys stand after the name.
     const int right = nameRight();
-    const int width = std::max(0, right - x);
+    const int width = std::max(0, right - x - (shows_ == Shows::Conversation ? verifyRoom() : 0));
     const bool navigated = navigator_->isVisible();
     const bool noted = !note_.isEmpty() && !navigated && path_.isEmpty() && (shows_ == Shows::Channel || shows_ == Shows::Notebook);
     const QString name = compact_ && navigated ? QString()

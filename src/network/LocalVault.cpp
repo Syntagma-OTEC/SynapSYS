@@ -1498,6 +1498,12 @@ QStringList LocalVault::storeFilesFor(const QString& accountId, bool setAsideCop
         QStringLiteral("member_notes_%1.json").arg(accountId),
         QStringLiteral("favourite_channels_%1.json").arg(accountId),
         QStringLiteral("notify_settings_%1.json").arg(accountId),
+
+        // First contact (17b): banners dismissed, the verified-only setting, requests held.
+        QStringLiteral("first_contact_%1.json").arg(accountId),
+
+        // The key log (17b-2): the latest head verified, contradictions found, heads told.
+        QStringLiteral("key_log_%1.json").arg(accountId),
     };
 
     // What setAside() renamed, the vault among it.

@@ -80,6 +80,19 @@ public:
     /** @brief Shows a conversation's call buttons, or hides them; @p enabled false while a call with them goes on. */
     void setCallButtons(bool shown, bool enabled);
 
+    /** @brief How a conversation's keys stand, beside its name (17b, board UnverifiedBanner). */
+    enum class Verification {
+        Hidden,       ///< Nothing shown: no conversation, or no keys pinned yet.
+        NotVerified,  ///< "Not verified": opens the safety words.
+        Verified      ///< The green "Verified": opens them too.
+    };
+
+    /** @brief Shows how the open conversation's keys stand. */
+    void setVerification(Verification state);
+
+    /** @return The button beside the name, for the UI harness. */
+    QPushButton* verifyButton() const { return verify_; }
+
     /** @return The button at the left end that opens the folded channels; hidden while they are beside the chat. */
     QToolButton* channelsButton() const { return channelsButton_; }
 
@@ -151,6 +164,9 @@ signals:
     /** @brief My calendar's "more" is opening: what it holds is added to @p menu, under the views folded into it. */
     void myCalendarMenuOpening(QMenu* menu);
 
+    /** @brief "Not verified" or "Verified" beside a conversation's name was clicked. */
+    void verifyClicked();
+
 protected:
     void paintEvent(QPaintEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
@@ -183,6 +199,14 @@ private:
     QPushButton* action_ = nullptr;
     QToolButton* call_ = nullptr;
     QToolButton* videoCall_ = nullptr;
+    QPushButton* verify_ = nullptr;
+    Verification verification_ = Verification::Hidden;
+
+    /** @brief Puts the verify button right after the name as it is drawn. */
+    void placeVerify();
+
+    /** @return The room the verify button takes after the name, 0 when it is hidden. */
+    int verifyRoom() const;
     QWidget* chips_ = nullptr;      ///< The slow mode and lock chips; see setModeration().
     synapsys::ui::ModerationChip* slowChip_ = nullptr;
     synapsys::ui::ModerationChip* lockChip_ = nullptr;

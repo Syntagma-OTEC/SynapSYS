@@ -14,6 +14,7 @@
 #include "src/network/DmIdentityService.h"
 #include "src/network/DmPeerIdentityStore.h"
 #include "src/network/FavouriteChannels.h"
+#include "src/network/FirstContactStore.h"
 #include "src/network/LocalVault.h"
 #include "src/network/MemberNotes.h"
 #include "src/network/NotifySettings.h"
@@ -69,6 +70,7 @@ private slots:
         FavouriteChannels::instance().open(kAccount, kKey);
         NotifySettings::instance().open(kAccount, kKey);
         SavedMessages::instance().open(kAccount, kKey);
+        FirstContactStore::instance().open(kAccount, kKey);
     }
 
     void cleanup() {
@@ -76,6 +78,7 @@ private slots:
         FavouriteChannels::instance().close();
         NotifySettings::instance().close();
         SavedMessages::instance().close();
+        FirstContactStore::instance().close();
         QDir(LocalVault::dataDir()).removeRecursively();
         QDir().mkpath(LocalVault::dataDir());
     }
@@ -97,6 +100,76 @@ private slots:
         roundTrip(a, QStringLiteral("note:42"), QJsonValue(QJsonValue::Null));
         QVERIFY(!a.apply(ctx(), QStringLiteral("note:42"), 5));
         QVERIFY(!a.apply(ctx(), QStringLiteral("fav:42"), QStringLiteral("x")));
+    }
+
+    // 17b: a banner dismissed per conversation, and the verified-only setting, reach one's other devices.
+    void firstContactHintsAndPref() {
+        HintAdapter hints;
+        roundTrip(hints, QStringLiteral("hint:42"), true);
+        QVERIFY(FirstContactStore::instance().hintDismissed(QStringLiteral("42")));
+        roundTrip(hints, QStringLiteral("hint:42"), QJsonValue(QJsonValue::Null));
+        QVERIFY(!FirstContactStore::instance().hintDismissed(QStringLiteral("42")));
+        QVERIFY(!hints.apply(ctx(), QStringLiteral("hint:42"), false));
+        QVERIFY(!hints.apply(ctx(), QStringLiteral("hint:abc"), true));
+        QVERIFY(!hints.apply(ctx(), QStringLiteral("hint:1"), true));   // one's own id
+
+        PrefAdapter pref;
+        roundTrip(pref, QStringLiteral("pref:verifiedOnly"), true);
+        QVERIFY(FirstContactStore::instance().verifiedOnly());
+        roundTrip(pref, QStringLiteral("pref:verifiedOnly"), QJsonValue(QJsonValue::Null));
+        QVERIFY(!FirstContactStore::instance().verifiedOnly());
+        QVERIFY(!pref.apply(ctx(), QStringLiteral("pref:other"), true));
+        QVERIFY(!pref.apply(ctx(), QStringLiteral("pref:verifiedOnly"), 3));
+
+        // Both kept across a close, sealed; a held request too, and only one per person.
+        QVERIFY(FirstContactStore::instance().setHintDismissed(QStringLiteral("7"), true));
+        QVERIFY(FirstContactStore::instance().setVerifiedOnly(true));
+        FirstContactStore::HeldRequest r;
+        r.fromUserId = QStringLiteral("9");
+        r.fromDeviceId = kDev;
+        r.ephemeralPublicKey = QByteArray(32, 'e');
+        r.spkKeyId = 4;
+        FirstContactStore::instance().hold(r);
+        r.spkKeyId = 5;
+        FirstContactStore::instance().hold(r);
+        FirstContactStore::instance().close();
+        FirstContactStore::instance().open(kAccount, kKey);
+        QVERIFY(FirstContactStore::instance().hintDismissed(QStringLiteral("7")));
+        QVERIFY(FirstContactStore::instance().verifiedOnly());
+        QCOMPARE(FirstContactStore::instance().held().size(), 1);
+        QCOMPARE(FirstContactStore::instance().heldFrom(QStringLiteral("9"))->spkKeyId, 5);
+        QVERIFY(FirstContactStore::instance().drop(QStringLiteral("9")));
+        QVERIFY(!FirstContactStore::instance().heldFrom(QStringLiteral("9")));
+    }
+
+    void heldRequestKeepsHistoryMode() {
+        // A request held until verified keeps the requester's history mode (and replaces) across a close; one
+        // without them, as files before 17b's review fixes held, reads back as false.
+        FirstContactStore::HeldRequest noHistory;
+        noHistory.fromUserId = QStringLiteral("11");
+        noHistory.fromDeviceId = kDev;
+        noHistory.ephemeralPublicKey = QByteArray(32, 'f');
+        noHistory.spkKeyId = 6;
+        noHistory.ephemeral = true;
+        noHistory.replaces = true;
+        FirstContactStore::instance().hold(noHistory);
+        FirstContactStore::HeldRequest withHistory = noHistory;
+        withHistory.fromUserId = QStringLiteral("12");
+        withHistory.ephemeral = false;
+        withHistory.replaces = false;
+        FirstContactStore::instance().hold(withHistory);
+
+        FirstContactStore::instance().close();
+        FirstContactStore::instance().open(kAccount, kKey);
+        const auto first = FirstContactStore::instance().heldFrom(QStringLiteral("11"));
+        const auto second = FirstContactStore::instance().heldFrom(QStringLiteral("12"));
+        QVERIFY(first && second);
+        QVERIFY(first->ephemeral);
+        QVERIFY(first->replaces);
+        QVERIFY(!second->ephemeral);
+        QVERIFY(!second->replaces);
+        QVERIFY(FirstContactStore::instance().drop(QStringLiteral("11")));
+        QVERIFY(FirstContactStore::instance().drop(QStringLiteral("12")));
     }
 
     void favourites() {

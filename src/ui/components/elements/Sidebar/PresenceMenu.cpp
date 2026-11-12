@@ -56,7 +56,7 @@ QIcon icon(Presence presence, int size, qreal dpr) {
 }
 
 void popUp(QWidget* parent, const QPoint& globalPos, Presence current, const std::function<void(Presence)>& chosen,
-           const std::function<void()>& shortcuts) {
+           const std::function<void()>& shortcuts, const std::function<void()>& shareContact) {
     // On the heap and shown without waiting: the parent can be torn down while the menu is open,
     // and a stack menu under it would be deleted by its parent.
     auto* menu = new synapsys::ui::Menu(parent);
@@ -73,17 +73,25 @@ void popUp(QWidget* parent, const QPoint& globalPos, Presence current, const std
         action->setData(static_cast<int>(p));
     }
 
+    // One's contact link, to start a conversation verified from the first message (17b).
+    QAction* share = nullptr;
+    if (shareContact) {
+        menu->addSeparator();
+        share = menu->addAction(synapsys::ui::menuIcon(u"qr-code"), QCoreApplication::translate("PresenceMenu", "action.shareContact"));
+    }
+
     // Help, under the presences: the keys the chat knows.
     QAction* keys = nullptr;
     if (shortcuts) {
-        menu->addSeparator();
+        if (!share) menu->addSeparator();
         keys = menu->addAction(synapsys::ui::menuIcon(u"keyboard"),
                               synapsys::ui::withHint(QCoreApplication::translate("PresenceMenu", "action.shortcuts"),
                                                      QKeySequence(Qt::CTRL | Qt::Key_Slash).toString(QKeySequence::NativeText)));
     }
 
-    QObject::connect(menu, &QMenu::triggered, menu, [keys, chosen, shortcuts](QAction* picked) {
+    QObject::connect(menu, &QMenu::triggered, menu, [keys, share, chosen, shortcuts, shareContact](QAction* picked) {
         if (picked == keys) shortcuts();
+        else if (picked == share) shareContact();
         else if (chosen) chosen(synapsys::model::presenceFromStored(picked->data().toInt()));
     });
     menu->popup(globalPos);

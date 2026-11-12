@@ -41,6 +41,8 @@ namespace synapsys::utils::DmControl {
         React,         ///< The sender reacts to a message, either side's; parseReaction() says which and with what.
         Unreact,       ///< The sender takes a reaction back; parseReaction() says which and with what.
         Call,          ///< A call's ring, answer or end; parseCall() says which.
+        VerifyCall,    ///< The sender opened "Compare safety words" in the conversation's call (17b); parseVerifyCall().
+        LogHead,       ///< The sender's latest head of the server's key log, in a verified conversation (17b-2); parseLogHead().
 
         // Between one's own devices only (linked devices, 17d), over the self-session:
 
@@ -78,6 +80,8 @@ namespace synapsys::utils::DmControl {
             case Kind::React:
             case Kind::Unreact:
             case Kind::Call:
+            case Kind::VerifyCall:
+            case Kind::LogHead:
             case Kind::RequestAnswered:
             case Kind::DeviceName:
             case Kind::AccountKeys:
@@ -181,6 +185,60 @@ namespace synapsys::utils::DmControl {
         const QJsonDocument doc = QJsonDocument::fromJson(plaintext.mid(callPrefix().size()).toUtf8());
         if (!doc.isObject()) return false;
         signal = doc.object();
+        return true;
+    }
+
+    // --- Comparing safety words in a call (17b) ------------------------------------------
+
+    /** @brief Starts "Compare safety words": the other side's call view opens the same panel. */
+    inline QString verifyCallPrefix() { return QString(kLead) + QLatin1String("verify-call:"); }
+
+    /** @return The marker, with a nonce of 32 lower-case hex digits that tells one opening from the next. */
+    inline QString encodeVerifyCall(const QString& nonce) { return verifyCallPrefix() + nonce; }
+
+    /**
+     * @brief Reads a "Compare safety words" marker.
+     * @param plaintext What arrived.
+     * @param nonce Its nonce, when it is one.
+     * @return Whether it is one, with exactly 32 lower-case hex digits after the prefix.
+     */
+    inline bool parseVerifyCall(const QString& plaintext, QString& nonce) {
+        if (!plaintext.startsWith(verifyCallPrefix())) return false;
+        const QString rest = plaintext.mid(verifyCallPrefix().size());
+        if (rest.size() != 32) return false;
+        for (QChar c : rest)
+            if (!((c >= QLatin1Char('0') && c <= QLatin1Char('9')) || (c >= QLatin1Char('a') && c <= QLatin1Char('f')))) return false;
+        nonce = rest;
+        return true;
+    }
+
+    // --- Key log heads swapped in verified conversations (17b-2) ---------------------------
+
+    /** @brief Starts a key log head: the sender's latest, which the receiver checks against its own. */
+    inline QString logHeadPrefix() { return QString(kLead) + QLatin1String("log-head:"); }
+
+    /** @brief The longest payload a head marker may carry; a head is about 270 characters. */
+    inline constexpr int kMaxLogHead = 640;
+
+    /** @return The marker, with @p payload (base64 of the head's JSON, keylog::gossipPayload()). */
+    inline QString encodeLogHead(const QString& payload) { return logHeadPrefix() + payload; }
+
+    /**
+     * @brief Reads a key log head marker.
+     * @param plaintext What arrived.
+     * @param payload What follows the prefix, when it is one.
+     * @return Whether it is one: 1..kMaxLogHead base64 characters after the prefix. The head in it is keylog's to read.
+     */
+    inline bool parseLogHead(const QString& plaintext, QString& payload) {
+        if (!plaintext.startsWith(logHeadPrefix())) return false;
+        const QString rest = plaintext.mid(logHeadPrefix().size());
+        if (rest.isEmpty() || rest.size() > kMaxLogHead) return false;
+        for (QChar c : rest)
+            if (!((c >= QLatin1Char('A') && c <= QLatin1Char('Z')) || (c >= QLatin1Char('a') && c <= QLatin1Char('z'))
+                  || (c >= QLatin1Char('0') && c <= QLatin1Char('9')) || c == QLatin1Char('+') || c == QLatin1Char('/')
+                  || c == QLatin1Char('=')))
+                return false;
+        payload = rest;
         return true;
     }
 
@@ -470,6 +528,10 @@ namespace synapsys::utils::DmControl {
         {
             QJsonObject signal;
             if (parseCall(plaintext, signal)) return Kind::Call;
+            QString nonce;
+            if (parseVerifyCall(plaintext, nonce)) return Kind::VerifyCall;
+            QString head;
+            if (parseLogHead(plaintext, head)) return Kind::LogHead;
         }
 
         {

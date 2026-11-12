@@ -41,6 +41,7 @@ QVector<Component> thirdParty() {
         { text("label.componentWebrtc"), text("label.webrtcLicense"), { path("WebRTC-LICENSE.txt") } },
         { text("label.componentPipewire"), text("label.mitLicense"), { path("PipeWire-COPYING.txt") } },
         { QStringLiteral("MicroTeX"), text("label.mitLicense"), { path("MicroTeX-LICENSE.txt") } },
+        { QStringLiteral("QR Code generator (Nayuki)"), text("label.mitLicense"), { path("qrcodegen-LICENSE.txt") } },
         { QStringLiteral("Latin Modern Math"), text("label.gustLicense"),
           { path("GUST-FONT-LICENSE.txt"), path("LatinModernMath-NOTICE.txt"), path("LPPL-1.3c.txt") } },
         { QStringLiteral("IBM Plex Sans"), text("label.plexLicense"), { path("OFL-IBM-Plex.txt") } },

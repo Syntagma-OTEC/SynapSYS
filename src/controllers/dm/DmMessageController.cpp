@@ -217,6 +217,7 @@ QString DmMessageController::eventText(Event event, bool byMe, const QString& pe
         case Event::Call:             return callLineText(QString(), byMe, peerName);
         case Event::DeviceAdded:      return tr("label.deviceAddedByPeer").arg(peerName);
         case Event::DeviceRemoved:    return tr("label.deviceRemovedByPeer").arg(peerName);
+        case Event::VerifiedByLink:   return tr("label.verifiedByContactLink").arg(peerName);
         case Event::None:             break;
     }
     return {};
@@ -231,6 +232,7 @@ QString DmMessageController::eventName(Event event) {
         case Event::Call:          return QStringLiteral("call");
         case Event::DeviceAdded:   return QStringLiteral("deviceAdded");
         case Event::DeviceRemoved: return QStringLiteral("deviceRemoved");
+        case Event::VerifiedByLink: return QStringLiteral("verifiedLink");
         default:                   return {};
     }
 }
@@ -249,6 +251,7 @@ DmMessageController::Event DmMessageController::eventFromName(const QString& nam
     if (name == QLatin1String("call"))          return Event::Call;
     if (name == QLatin1String("deviceAdded"))   return Event::DeviceAdded;
     if (name == QLatin1String("deviceRemoved")) return Event::DeviceRemoved;
+    if (name == QLatin1String("verifiedLink"))  return Event::VerifiedByLink;
     return Event::SessionEphemeral;
 }
 
@@ -297,6 +300,14 @@ void DmMessageController::recordEvent(const QString& peerUserId, Event event, bo
 
     if (peerUserId == session_->currentDmPeerId())
         uiController_->getMessageModel()->addMessage(shown());
+}
+
+void DmMessageController::recordVerifiedByLink(const QString& peerUserId) {
+    if (peerUserId.isEmpty() || session_->dmAccountId().isEmpty()) return;
+
+    // Kept as the conversation keeps its messages, as the device lines are.
+    const DmConversationState::State state = dmconv::state(session_->dmAccountId(), peerUserId, session_->dmMasterKey());
+    recordEvent(peerUserId, Event::VerifiedByLink, true, state.keepOutgoing && state.keepIncoming);
 }
 
 void DmMessageController::recordDeviceChange(const QString& peerUserId, bool added, bool removed) {
@@ -422,6 +433,26 @@ QString DmMessageController::callLineText(const QString& outcome, bool byMe, con
 bool DmMessageController::sendCallSignal(const QString& peerUserId, const QJsonObject& signal) {
     if (peerUserId.isEmpty() || session_->dmAccountId().isEmpty()) return false;
     return sealAndSend(peerUserId, DmControl::encodeCall(signal), QDateTime::currentMSecsSinceEpoch(), OutgoingKind::Call);
+}
+
+bool DmMessageController::sendVerifyCall(const QString& peerUserId, const QString& nonce) {
+    if (peerUserId.isEmpty() || session_->dmAccountId().isEmpty()) return false;
+
+    // As a call signal: nothing in the conversation, a word in the log if it could not go.
+    QString check;
+    const QString marker = DmControl::encodeVerifyCall(nonce);
+    if (!DmControl::parseVerifyCall(marker, check)) return false;
+    return sealAndSend(peerUserId, marker, QDateTime::currentMSecsSinceEpoch(), OutgoingKind::Call);
+}
+
+bool DmMessageController::sendLogHead(const QString& peerUserId, const QString& payload) {
+    if (peerUserId.isEmpty() || peerUserId == ownUserId() || session_->dmAccountId().isEmpty()) return false;
+
+    // As a call signal: nothing in the conversation, a word in the log if it could not go.
+    QString check;
+    const QString marker = DmControl::encodeLogHead(payload);
+    if (!DmControl::parseLogHead(marker, check)) return false;
+    return sealAndSend(peerUserId, marker, QDateTime::currentMSecsSinceEpoch(), OutgoingKind::Call);
 }
 
 void DmMessageController::recordCall(const QString& peerUserId, const QString& outcome, bool byMe) {
@@ -1181,6 +1212,20 @@ void DmMessageController::onDmMessageReceived(const dmwire::Incoming& in) {
             case DmControl::Kind::Call: {
                 QJsonObject signal;
                 if (DmControl::parseCall(body, signal)) emit callSignalReceived(peer, signal, in.timestampMs);
+                return;
+            }
+
+            // "Compare safety words" opened on the other side of the conversation's call: DmCallController's.
+            case DmControl::Kind::VerifyCall: {
+                QString nonce;
+                if (DmControl::parseVerifyCall(body, nonce)) emit verifyCallReceived(peer, nonce);
+                return;
+            }
+
+            // The other side's key log head: KeyLogController's, which checks it against this device's (17b-2).
+            case DmControl::Kind::LogHead: {
+                QString payload;
+                if (DmControl::parseLogHead(body, payload)) emit logHeadReceived(peer, payload);
                 return;
             }
 

@@ -72,6 +72,18 @@ namespace synapsys::controller {
         /** @brief Where a channel's name comes from, for "Accepting leaves Lounge". */
         void setChannelNames(std::function<QString(quint64)> names) { channelNames_ = std::move(names); }
 
+        /** @brief Where the safety words of a conversation come from (17b); empty when no keys are pinned. */
+        void setSafetyWords(std::function<QStringList(const QString&)> words) { safetyWords_ = std::move(words); }
+
+        /** @brief Marks a conversation verified after They match in the call (17b). */
+        void setVerifier(std::function<bool(const QString&)> verify) { verifier_ = std::move(verify); }
+
+        /** @brief The keys pinned for a conversation (its words are of them), compared again at They match; empty when none. */
+        void setPinnedKeys(std::function<QByteArray(const QString&)> keys) { pinnedKeys_ = std::move(keys); }
+
+        /** @brief Opens or closes "Compare safety words" in the call, telling the other side when it opens (17b). */
+        void toggleCompare();
+
         /** @return The person of the call going on or ringing out; 0 for none. */
         quint64 peer() const { return call_.peer; }
 
@@ -117,6 +129,8 @@ namespace synapsys::controller {
          */
         void onOwnSignal(const QString& peer, const QJsonObject& signal);
         void onRing(quint64 from, const QString& id, const QByteArray& key, bool video, qint64 atMs);
+        void onVerifyCall(const QString& from, const QString& nonce);
+        void closeCompare();
         void send(quint64 peer, const QString& type, const QString& id, const QJsonObject& more = {});
         void line(quint64 peer, const QString& outcome, bool byMe);
 
@@ -169,6 +183,17 @@ namespace synapsys::controller {
         int lastLevel_ = 1;
         std::function<QString(quint64)> channelNames_;
         QStringList handled_;           ///< Call ids already dealt with, so a ring that repeats one is dropped.
+
+        // Comparing safety words in the call (17b).
+        std::function<QStringList(const QString&)> safetyWords_;
+        std::function<bool(const QString&)> verifier_;
+        std::function<QByteArray(const QString&)> pinnedKeys_;
+        QStringList compareWords_;      ///< The call's words, read once per call.
+        QByteArray compareKeys_;        ///< The pinned keys those words are of.
+        QString compareWordsFor_;       ///< The call id they were read for.
+        bool compareOpen_ = false;      ///< The panel is open.
+        bool compareAsked_ = false;     ///< The other side opened it.
+        QString compareNonce_;          ///< The last opening's nonce, sent or received.
     };
 
 }

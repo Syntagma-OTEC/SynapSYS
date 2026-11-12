@@ -435,7 +435,8 @@ void UiController::setSession(session::ClientSession* session) {
         if (!session_->isAuthenticated()) return;
         PresenceMenu::popUp(selfPanel_, at, session_->presenceChoice(),
                             [this](model::Presence p) { emit presenceChosen(p); },
-                            [this] { emit shortcutsRequested(); });
+                            [this] { emit shortcutsRequested(); },
+                            [this] { emit shareContactRequested(); });
     });
 
     // The open channel is marked in the list; a conversation, or none, marks nothing.

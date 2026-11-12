@@ -1,5 +1,6 @@
 #include "App.h"
 #include "src/theme/DisplayPrefs.h"
+#include "src/utils/LinkArguments.h"
 
 #include <QLoggingCategory>
 
@@ -57,6 +58,10 @@ int main(int argc, char *argv[]) {
 
     // Qt reads its scale only as the application starts.
     synapsys::theme::DisplayPrefs::applyAppScaleBeforeStart();
+
+    // Started for a synapsys: link, from wherever it came: the program and that link, nothing Qt could read as
+    // one of its options.
+    argc = synapsys::utils::linkOnlyArguments(argc, argv);
 
     App app(argc, argv);
     synapsys::theme::DisplayPrefs::forgetAppScaleEnvironment();

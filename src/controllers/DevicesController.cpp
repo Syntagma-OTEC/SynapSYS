@@ -228,7 +228,9 @@ void DevicesController::onDeviceFrame(quint32 magic, const QJsonObject& obj) {
                                                             {"devices", obj.value("devices")},
                                                             {"signature", obj.value("signature")} });
         // Kept through the one store of own lists: an older or conflicting one is not shown.
+        // Signed by the account's key and proven in the server's key log (17b-2).
         if (list && list->verify(session_->dmIdentity().signPublicKey, socketManager_->currentServerIdentityKey(), own)
+            && dmwire::helloListLogged(obj, own, *list, socketManager_->currentServerIdentityKey())
             && DeviceList::remember(account, own, session_->dmMasterKey(), *list).accepted()) {
             list_ = DeviceList::cached(account, own, session_->dmMasterKey());
             lastActive_ = dmwire::lastActiveOf(obj);

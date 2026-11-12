@@ -167,6 +167,47 @@ public:
      */
     void resetDeviceSession(const QString& userId, const QString& deviceId);
 
+    // --- First contact (17b-1) ---
+
+    /** @return The safety number of the conversation with a pinned peer; empty when none is pinned. */
+    QString safetyNumberFor(const QString& userId) const;
+
+    /** @return The safety number with a peer whose keys are given, pinned or not (a held request's). */
+    QString safetyNumberWith(const QString& userId, const QByteArray& dhPublicKey, const QByteArray& signPublicKey) const;
+
+    /**
+     * @brief Marks the pinned identity of a peer verified, or not, and says so to the list and the sync log.
+     * @param by How: "words", "call" or "link".
+     * @return Whether it was written.
+     */
+    bool markVerified(const QString& userId, bool verified, const QString& by = QString());
+
+    /**
+     * @brief Pins keys a human checked (a contact link, matching words), marked verified, without asking.
+     *
+     * Words: in place of whatever was pinned, since what was compared is the key shown now. A link
+     * ("link") never replaces a pinned key (false), and leaves one verified already as it is (true).
+     *
+     * @return Whether they are pinned and verified.
+     */
+    bool pinVerified(const QString& userId, const QByteArray& dhPublicKey, const QByteArray& signPublicKey, const QString& by);
+
+    /**
+     * @brief Fetches a person's identity for a first-contact check; answered by identityFetched() or identityFetchFailed().
+     *
+     * The server's signature is checked here, as for every identity answer.
+     */
+    void fetchIdentity(const QString& userId);
+
+    /** @brief Accepts the request held from a person (verified by now, or their contact link opened). */
+    void acceptHeld(const QString& userId);
+
+    /** @brief Declines the request held from a person, and says so to them and to one's other devices. */
+    void declineHeld(const QString& userId);
+
+    /** @brief Opens the safety words of a conversation (17b): the header, the banner, the list's menu. */
+    void openSafetyWords(const QString& userId) { showSafetyNumber(userId); }
+
 public slots:
     /**
      * @brief Entry point from the users list "Send Direct Message" action.
@@ -252,6 +293,15 @@ signals:
      * @param verified Whether the safety number was confirmed.
      */
     void conversationVerifiedChanged(const QString& peerUserId, bool verified);
+
+    /** @brief The identity asked for by fetchIdentity() came, signed by the server (17b). */
+    void identityFetched(const QString& userId, const QByteArray& dhPublicKey, const QByteArray& signPublicKey);
+
+    /** @brief The identity asked for by fetchIdentity() did not come, or was not signed by the server. */
+    void identityFetchFailed(const QString& userId);
+
+    /** @brief A request was held for verification ("Only accept direct messages from verified contacts"). */
+    void requestHeld(const QString& userId);
 
     /**
      * @brief A conversation row should be created or updated.
@@ -369,10 +419,11 @@ private slots:
      * @param signPublicKey Their Ed25519 identity key.
      * @param timestampMs When the server assembled the response.
      * @param serverSignature The server's signature over it.
+     * @param log Its proof in the key log (17b-2); missing or bad, refused as a bad signature is.
      */
     void onDmIdentityReceived(const QString& userId, const QByteArray& dhPublicKey,
                                const QByteArray& signPublicKey, qint64 timestampMs,
-                               const QByteArray& serverSignature);
+                               const QByteArray& serverSignature, const QJsonObject& log);
 
     /**
      * @brief Reports an identity the server would not supply.
@@ -581,6 +632,12 @@ private:
      * @param userId The peer to show it for.
      */
     void showSafetyNumber(const QString& userId);
+
+    /** @brief Holds a pending request for verification, in place of asking (17b); its frame is let go. */
+    void holdRequest(const QString& fromUserId);
+
+    /** @brief Identities asked for by fetchIdentity(), not answered yet. */
+    QSet<QString> identityWanted_;
 
     /**
      * @brief Pushes the stored verified state onto the conversation row.

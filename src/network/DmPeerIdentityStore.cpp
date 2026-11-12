@@ -134,20 +134,36 @@ DmPeerIdentityStore::PeerIdentity DmPeerIdentityStore::load(const QString& ownAc
     out.signPublicKey = b64(entry, "signPublicKey");
     out.firstSeenMs   = entry["firstSeenMs"].toString().toLongLong();
     out.verified      = entry["verified"].toBool(false);
+    if (out.verified) {
+        out.verifiedBy   = entry["verifiedBy"].toString().left(16);
+        out.verifiedAtMs = entry["verifiedAtMs"].toString().toLongLong();
+    }
     return out;
 }
 
 void DmPeerIdentityStore::setVerified(const QString& ownAccountId,
                                       const QString& peerUserId,
                                       const QByteArray& masterKey,
-                                      bool verified)
+                                      bool verified,
+                                      const QString& by)
 {
     const QString path = pathFor(ownAccountId);
     QJsonObject peers = readPeers(path, masterKey);
     if (!peers.contains(peerUserId)) return;
 
     QJsonObject entry = peers[peerUserId].toObject();
+    const bool was = entry["verified"].toBool(false);
     entry["verified"] = verified;
+
+    // How and when, while it holds: set when it becomes verified (or says how again), gone with it.
+    if (!verified) {
+        entry.remove("verifiedBy");
+        entry.remove("verifiedAtMs");
+    } else if (!was || !by.isEmpty()) {
+        entry["verifiedAtMs"] = QString::number(QDateTime::currentMSecsSinceEpoch());
+        if (by.isEmpty()) entry.remove("verifiedBy");
+        else entry["verifiedBy"] = by;
+    }
     peers[peerUserId] = entry;
 
     writePeers(path, masterKey, peers);

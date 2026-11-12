@@ -969,10 +969,11 @@ namespace synapsys::controller {
          * @param signPublicKey Their Ed25519 identity key.
          * @param timestampMs When the server assembled the response.
          * @param serverSignature The server's signature over it.
+         * @param log Its proof in the server's key log (17b-2), unchecked; empty when the server sent none.
          */
         void dmIdentityReceived(const QString& userId, const QByteArray& dhPublicKey,
                                  const QByteArray& signPublicKey, qint64 timestampMs,
-                                 const QByteArray& serverSignature);
+                                 const QByteArray& serverSignature, const QJsonObject& log);
 
         /**
          * @brief A DM identity was refused.
@@ -1051,6 +1052,21 @@ namespace synapsys::controller {
          * @param obj Its payload, status included.
          */
         void deviceFrame(quint32 magic, const QJsonObject& obj);
+
+        // --- The key log (protocol 58) --------------------------------------------
+
+        /**
+         * @brief A key log answer: MAGIC_KEYLOG_HEAD_RESPONSE or MAGIC_KEYLOG_CONSISTENCY_RESPONSE.
+         * @param magic Which.
+         * @param obj Its payload, status included.
+         */
+        void keyLogFrame(quint32 magic, const QJsonObject& obj);
+
+        /**
+         * @brief A head of the key log came with a key or a list (identity, bundle, list, HELLO answers).
+         * @param sth The head as sent, unchecked: KeyLogController verifies it before it counts.
+         */
+        void keyLogHeadSeen(const QJsonObject& sth);
 
         /**
          * @brief A link frame: MAGIC_LINK_WAIT_RESPONSE, _JOIN_RESPONSE, _PAIRED, _MSG or _END.

@@ -93,6 +93,9 @@ find_package(Sodium REQUIRED)
 # MicroTeX, vendored, draws the formulas in math blocks and inline math.
 add_subdirectory(third_party/microtex)
 
+# Nayuki's QR Code generator, vendored, draws the code of a contact link (17b).
+add_subdirectory(third_party/qrcodegen)
+
 qt_standard_project_setup()
 
 # ---------------------------------------------------------------------------
@@ -207,6 +210,7 @@ target_link_libraries(SynapSYS_Client PRIVATE
         Qt6::MultimediaWidgets
         Sodium::sodium
         microtex
+        qrcodegen
         synapsys_voice_engine
 )
 if(SYNAPSYS_VOICE)
@@ -222,7 +226,7 @@ if(TARGET Qt6::DBus)
     target_compile_definitions(SynapSYS_Client PRIVATE SYNAPSYS_HAVE_QTDBUS=1)
 endif()
 if(WIN32)
-    target_link_libraries(SynapSYS_Client PRIVATE crypt32 ws2_32)
+    target_link_libraries(SynapSYS_Client PRIVATE crypt32 ws2_32 advapi32)
 endif()
 # How long the computer has gone untouched, for presence; see SystemIdle.cpp.
 if(APPLE)

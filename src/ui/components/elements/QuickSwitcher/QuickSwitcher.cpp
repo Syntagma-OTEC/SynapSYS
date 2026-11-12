@@ -5,6 +5,8 @@
 #include "src/ui/components/delegates/MemberItemDelegate.h"
 #include "src/utils/AvatarCache.h"
 #include "src/ui/components/views/UnreadBadge.h"
+#include "src/network/ContactLink.h"
+#include "src/ui/Icons.h"
 
 #include <QApplication>
 #include <QKeyEvent>
@@ -98,9 +100,17 @@ namespace {
             glyphFont.setBold(true);
             const QString glyph = t.kind == QuickSwitcher::Target::Kind::Channel ? QStringLiteral("#") : QStringLiteral("@");
             const int glyphW = QFontMetrics(glyphFont).horizontalAdvance(QStringLiteral("#@")) / 2 + 8;
-            painter->setFont(glyphFont);
-            painter->setPen(colors.color(QStringLiteral("text-faint")));
-            painter->drawText(QRect(r.left(), r.top(), glyphW, r.height()), Qt::AlignVCenter | Qt::AlignLeft, glyph);
+            if (t.kind == QuickSwitcher::Target::Kind::ContactLink) {
+                // A contact link pasted in (17b): the link's own mark, not a place's.
+                const int side = 16;
+                painter->drawPixmap(QPoint(r.left(), r.top() + (r.height() - side) / 2),
+                                    synapsys::ui::iconPixmap(u"link", side, colors.color(QStringLiteral("text-faint")),
+                                                             option.widget ? option.widget->devicePixelRatioF() : qApp->devicePixelRatio()));
+            } else {
+                painter->setFont(glyphFont);
+                painter->setPen(colors.color(QStringLiteral("text-faint")));
+                painter->drawText(QRect(r.left(), r.top(), glyphW, r.height()), Qt::AlignVCenter | Qt::AlignLeft, glyph);
+            }
 
             const int count = t.mentions;
             const int pillRoom = count > 0 ? 40 : 0;
@@ -207,6 +217,30 @@ int QuickSwitcher::score(const QString& name, const QString& typed) {
 }
 
 void QuickSwitcher::refilter() {
+    // A contact link pasted in (17b): the one row is opening it.
+    const std::optional<synapsys::network::ContactLink> link = synapsys::network::ContactLink::parse(search_->text());
+    if (linkIndex_ >= 0) {
+        targets_.removeAt(linkIndex_);
+        linkIndex_ = -1;
+    }
+    if (link) {
+        Target t;
+        t.kind = Target::Kind::ContactLink;
+        t.id = link->text();
+        t.name = QCoreApplication::translate("QuickSwitcher", "label.quickSwitcherOpenLink").arg(link->username);
+        t.detail = link->authority();
+        linkIndex_ = targets_.size();
+        targets_.append(t);
+
+        list_->clear();
+        auto* item = new QListWidgetItem(t.name, list_);
+        item->setData(TargetRole, linkIndex_);
+        list_->setCurrentRow(0);
+        list_->setVisible(true);
+        empty_->setVisible(false);
+        return;
+    }
+
     QString typed = search_->text().trimmed().toLower();
 
     // "#gen" and "@ana" say what kind of place; the name is what follows.

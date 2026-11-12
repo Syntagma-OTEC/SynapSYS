@@ -27,6 +27,12 @@ DmConversationsView::DmConversationsView(QWidget* parent) : QTreeView(parent) {
 
         QString peerUserId = idx.data(DmConversationsModel::PeerUserIdRole).toString();
         if (peerUserId.isEmpty()) return;
+
+        // A held request is not a conversation yet: picking it is the way to verify and accept it.
+        if (idx.data(DmConversationsModel::SessionStateRole).toInt() == static_cast<int>(DmConversationsModel::SessionState::Held)) {
+            emit heldRequestSelected(peerUserId);
+            return;
+        }
         emit conversationSelected(peerUserId);
     });
 
@@ -50,6 +56,20 @@ void DmConversationsView::onContextMenuRequested(const QPoint& pos) {
 
     QString peerUserId = idx.data(DmConversationsModel::PeerUserIdRole).toString();
     if (peerUserId.isEmpty()) return;
+
+    // A held request: verify it, or decline it; nothing else is there yet (17b).
+    if (idx.data(DmConversationsModel::SessionStateRole).toInt() == static_cast<int>(DmConversationsModel::SessionState::Held)) {
+        synapsys::ui::Menu menu(this);
+        QAction* verify = menu.addAction(synapsys::ui::menuIcon(u"shield"),
+                                         QCoreApplication::translate("DmConversationsView", "action.verifyToAccept.text"));
+        menu.addSeparator();
+        QAction* decline = synapsys::ui::Menu::markDanger(
+            menu.addAction(QCoreApplication::translate("DmConversationsView", "action.declineRequest.text")), u"del");
+        QAction* chosen = menu.exec(viewport()->mapToGlobal(pos));
+        if (chosen == verify) emit heldRequestSelected(peerUserId);
+        else if (chosen == decline) emit heldRequestDeclined(peerUserId);
+        return;
+    }
 
     // Offered only for a conversation that is running: a switch or a save
     // notice travels inside it.
