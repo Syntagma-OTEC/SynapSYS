@@ -42,6 +42,9 @@ namespace synapsys::network {
          */
         QString lastRead(const QString& channelId) const;
 
+        /** @return Every channel's position (the sync log keeps them in step). */
+        const QHash<QString, QString>& positions() const { return positions_; }
+
         /**
          * @brief Moves a channel's position forward. Never moves it back.
          * @param channelId The channel.

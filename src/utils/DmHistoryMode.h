@@ -195,6 +195,7 @@ namespace synapsys::utils::DmHistoryMode {
             case Kind::DeviceName:
             case Kind::AccountKeys:
             case Kind::AccountKeysAck:
+            case Kind::SyncHead:
             case Kind::None:
                 return step;
         }

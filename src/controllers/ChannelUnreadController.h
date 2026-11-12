@@ -102,6 +102,15 @@ namespace synapsys::controller {
          */
         void markUnreadFrom(const QString& channelId, const QString& messageId);
 
+        /** @return Every channel's read position, by channel id (the sync log keeps them in step). */
+        QHash<QString, QString> readPositions() const;
+
+        /**
+         * @brief Another device read further: the position moves on (never back) and the server is asked again.
+         * @return Whether it moved.
+         */
+        bool applySyncedRead(const QString& channelId, const QString& messageId);
+
     private slots:
         /**
          * @brief Opens the positions saved for the account that logged in.

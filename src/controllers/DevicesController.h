@@ -24,6 +24,7 @@
 #include <QList>
 #include <QObject>
 #include <QString>
+#include <QStringList>
 
 #include <functional>
 #include <optional>
@@ -73,6 +74,9 @@ public:
 
     /** @brief Connects the frames it listens to. Call once. */
     void connectSignals();
+
+    /** @return The ids on the account's verified device list; empty while none was verified this login. */
+    QStringList deviceIds() const;
 
     /**
      * @brief Sets how a marker reaches the account's other devices (DmMessageController::sendOwnControl).

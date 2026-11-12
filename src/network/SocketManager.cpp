@@ -2482,6 +2482,13 @@ void SocketManager::sendLinkEnd(const QString& reason) {
     sendSecureRequest(MAGIC_LINK_END, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
+bool SocketManager::sendSyncFrame(quint32 magic, const QJsonObject& obj) {
+    if (magic < MAGIC_SYNC_APPEND || magic > MAGIC_SYNC_PEER_END) return false;
+    if (!isConnected() || !sessionReady || !loggedIn_) return false;
+    sendSecureRequest(magic, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+    return true;
+}
+
 void SocketManager::uploadPrekeys(const PrekeyService::SignedPrekey& spk,
                                    const QVector<PrekeyService::OneTimePrekey>& opks, bool replace) {
     if (!isConnected() || !sessionReady) return;

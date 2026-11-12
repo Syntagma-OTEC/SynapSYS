@@ -15,6 +15,7 @@
 #include <QObject>
 #include <QString>
 
+#include "src/network/DmUnreadStore.h"
 #include "src/ui/components/models/DmConversationsModel.h"
 #include "src/model/Message.h"
 #include <QHash>
@@ -85,7 +86,24 @@ public:
      */
     void setExportNoticeSender(std::function<bool(const QString&)> sender) { exportNoticeSender_ = std::move(sender); }
 
+    using ReadPosition = synapsys::network::DmUnreadStore::Position;
+
+    /** @return Every conversation's last message read (the sync log keeps them in step). */
+    QHash<QString, ReadPosition> readPositions();
+
+    /**
+     * @brief Another device read up to @p position: what was sent no later than it is read here too.
+     * @return Whether it was taken (false: this device read as far already).
+     */
+    bool applySyncedReadPosition(const QString& peerUserId, const ReadPosition& position);
+
+    /** @brief The history of @p peerUserId changed under the view (sync log): shown again if it is open. */
+    void reloadShownHistory(const QString& peerUserId);
+
 public slots:
+    /** @brief A message of @p peerUserId came (@p seen: in front of the user); own messages never come here. */
+    void onMessageArrived(const QString& peerUserId, const QString& messageId, qint64 timestampMs, bool seen);
+
     /** @brief Saves the unread counts and forgets them, at logout. */
     void resetUnreadState();
 
@@ -186,6 +204,9 @@ signals:
      */
     void needsChannelFallback();
 
+    /** @brief A conversation's last message read moved on. */
+    void readPositionChanged(const QString& peerUserId);
+
 private slots:
     /**
      * @brief Confirms, then deletes one conversation's stored history.
@@ -252,6 +273,15 @@ private:
 
     /** @brief Whether unread_ has been read from disk for this login. */
     bool unreadLoaded_ = false;
+
+    /** @brief Read positions and the send times of unread messages, saved with the counts. */
+    synapsys::network::DmUnreadStore::Extra unreadExtra_;
+
+    /** @brief The newest message the peer sent in each conversation this session (a read position's candidate). */
+    QHash<QString, ReadPosition> latest_;
+
+    /** @brief Moves a conversation's read position on (never back). */
+    void setReadPosition(const QString& peerUserId, const ReadPosition& position);
 
     /** @brief Debounces writes of the counts. */
     QTimer* unreadSaveTimer_ = nullptr;

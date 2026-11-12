@@ -25,6 +25,7 @@
 #include "src/controllers/dm/DmConversationController.h"
 #include "src/controllers/DevicesController.h"
 #include "src/controllers/LinkController.h"
+#include "src/controllers/SyncLogController.h"
 #include "src/controllers/AuthController.h"
 #include "src/controllers/AppLockController.h"
 #include "src/controllers/ServerListController.h"
@@ -116,6 +117,9 @@ public:
 
     /** @return Linking a device, for the LinkNewDevice page and the LinkTypeWords pop-up (17d). */
     synapsys::controller::LinkController* linkController() const { return linkController_; }
+
+    /** @brief The account's sync log on this device (17d-2). */
+    synapsys::controller::SyncLogController* syncLogController() const { return syncLogController_; }
 
     /** @return The name of the device a removal under way is taking off the account; empty while none is (17d). */
     QString removingDeviceName() const;
@@ -293,6 +297,15 @@ private:
 
     /** @brief Linking a device, as the new one or as one already linked. */
     synapsys::controller::LinkController* linkController_ = nullptr;
+
+    /** @brief The sync log: settings and kept conversations between one's devices, gaps, catch-up. */
+    synapsys::controller::SyncLogController* syncLogController_ = nullptr;
+
+    /** @brief Shows or hides the gap banner for the conversation open. */
+    void refreshSyncGapBanner();
+
+    /** @brief Wires the sync log to the stores and the conversations. */
+    void wireSyncLog();
 
     /** @brief The notebooks kept on this device: the Personal tab and a notebook in the message list. */
     NotesController* notesController_ = nullptr;

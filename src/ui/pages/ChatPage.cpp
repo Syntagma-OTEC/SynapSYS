@@ -38,8 +38,11 @@
 #include "src/ui/components/elements/Roles/RolesView.h"
 #include "src/ui/components/views/DmConversationsView.h"
 #include "src/theme/WallpaperSurface.h"
+#include "src/theme/ThemeColors.h"
+#include "src/ui/Icons.h"
 
 #include <QFrame>
+#include <QLabel>
 #include <QEvent>
 #include <QHBoxLayout>
 #include <QStackedWidget>
@@ -92,6 +95,27 @@ void ChatPage::buildMiddle() {
     dmCallPanel_ = new DmCallPanel(messagesPage_);
     dmCallPanel_->hide();
     messages->addWidget(dmCallPanel_, 3);
+    // Over a kept conversation while some entries of another device are missing (17d-2); 10 px 14 px, the icon and the words.
+    syncGapBanner_ = new QFrame(messagesPage_);
+    syncGapBanner_->setObjectName(QStringLiteral("syncGapBanner"));
+    auto* gap = new QHBoxLayout(syncGapBanner_);
+    gap->setContentsMargins(14, 10, 14, 10);
+    gap->setSpacing(10);
+    syncGapIcon_ = new QLabel(syncGapBanner_);
+    syncGapIcon_->setObjectName(QStringLiteral("syncGapIcon"));
+    syncGapIcon_->setFixedSize(18, 18);
+    syncGapText_ = new QLabel(syncGapBanner_);
+    syncGapText_->setObjectName(QStringLiteral("syncGapText"));
+    syncGapText_->setWordWrap(true);
+    syncGapText_->setTextFormat(Qt::PlainText);
+    gap->addWidget(syncGapIcon_, 0, Qt::AlignVCenter);
+    gap->addWidget(syncGapText_, 1);
+    syncGapBanner_->hide();
+    messages->addWidget(syncGapBanner_);
+    connect(&synapsys::theme::ThemeColors::instance(), &synapsys::theme::ThemeColors::changed, this, [this] {
+        if (!syncGapBanner_->isHidden()) setSyncGapShown(true);
+    });
+
     for (QWidget* w : std::initializer_list<QWidget*>{ ui_->listMessages, ui_->lblTypingIndicator, ui_->inputMessage }) {
         middle->removeWidget(w);
         messages->addWidget(w, w == ui_->listMessages ? 1 : 0);
@@ -496,7 +520,18 @@ QToolButton* ChatPage::addControl(const QString& svg, const QString& objectName)
     return button;
 }
 
+void ChatPage::setSyncGapShown(bool shown) {
+    if (shown) {
+        syncGapText_->setText(tr("label.syncGap"));
+        syncGapIcon_->setPixmap(synapsys::ui::iconPixmap(u"alert-circle", 18,
+                                                         synapsys::theme::ThemeColors::instance().color(QStringLiteral("warning-icon")),
+                                                         devicePixelRatioF()));
+    }
+    syncGapBanner_->setVisible(shown);
+}
+
 void ChatPage::retranslateControls() {
+    syncGapText_->setText(tr("label.syncGap"));
     searchButton_->setToolTip(tr("tooltip.search"));
     searchButton_->setAccessibleName(tr("tooltip.search"));
     pinsButton_->setToolTip(tr("tooltip.pinnedMessages"));

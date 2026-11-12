@@ -47,7 +47,8 @@ namespace synapsys::utils::DmControl {
         RequestAnswered, ///< Another own device answered a person's request; parseRequestAnswered().
         DeviceName,      ///< Another own device was named or renamed; parseDeviceName().
         AccountKeys,     ///< The account keys were replaced; parseAccountKeys().
-        AccountKeysAck   ///< Another own device holds the account keys of a version; parseAccountKeysAck().
+        AccountKeysAck,  ///< Another own device holds the account keys of a version; parseAccountKeysAck().
+        SyncHead         ///< Another own device's head in the sync log (17d-2); parseSyncHead().
     };
 
     /** @brief Starts every marker, and nothing typed. */
@@ -78,7 +79,8 @@ namespace synapsys::utils::DmControl {
             case Kind::RequestAnswered:
             case Kind::DeviceName:
             case Kind::AccountKeys:
-            case Kind::AccountKeysAck: return {};   // carry a payload: see encodeDelete(), encodeEdit(), encodePin(), encodeReaction(), encodeCall() and the own-device markers
+            case Kind::AccountKeysAck:
+            case Kind::SyncHead:       return {};   // carry a payload: see encodeDelete(), encodeEdit(), encodePin(), encodeReaction(), encodeCall() and the own-device markers
             case Kind::None:        return {};
         }
         return QString(kLead) + QLatin1String(name);
@@ -204,6 +206,9 @@ namespace synapsys::utils::DmControl {
     inline QString accountKeysPrefix() { return QString(kLead) + QLatin1String("account-keys:"); }
     inline QString accountKeysAckPrefix() { return QString(kLead) + QLatin1String("account-keys-ack:"); }
 
+    /** @brief Starts a sync-head marker: "sync-head:<counter>:<base64 of the 32-byte link hash>". */
+    inline QString syncHeadPrefix() { return QString(kLead) + QLatin1String("sync-head:"); }
+
     /** @brief The longest own-device marker read; account keys are about 150 characters. */
     inline constexpr int kMaxOwnMarker = 1024;
 
@@ -306,6 +311,35 @@ namespace synapsys::utils::DmControl {
         return true;
     }
 
+    /**
+     * @brief Tells one's other devices how far this one has written to the sync log.
+     * @param counter Its last entry's counter (from 1).
+     * @param hash That entry's link hash, 32 bytes.
+     */
+    inline QString encodeSyncHead(quint64 counter, const QByteArray& hash) {
+        return syncHeadPrefix() + QString::number(counter) + QLatin1Char(':') + QString::fromLatin1(hash.toBase64());
+    }
+
+    /**
+     * @brief Reads a sync-head marker.
+     * @return false unless it is one: a counter from 1 to 2^53 and a 32-byte hash.
+     */
+    inline bool parseSyncHead(const QString& plaintext, quint64& counter, QByteArray& hash) {
+        if (!plaintext.startsWith(syncHeadPrefix()) || plaintext.size() > 128) return false;
+        const QString rest = plaintext.mid(syncHeadPrefix().size());
+        const qsizetype colon = rest.indexOf(QLatin1Char(':'));
+        if (colon <= 0 || colon > 16) return false;
+        for (const QChar c : rest.left(colon))
+            if (c < QLatin1Char('0') || c > QLatin1Char('9')) return false;
+        bool ok = false;
+        const qulonglong c = rest.left(colon).toULongLong(&ok);
+        const auto bytes = QByteArray::fromBase64Encoding(rest.mid(colon + 1).toLatin1(), QByteArray::AbortOnBase64DecodingErrors);
+        if (!ok || c == 0 || c > (1ull << 53) || !bytes || (*bytes).size() != 32) return false;
+        counter = c;
+        hash = *bytes;
+        return true;
+    }
+
     inline QString encodeDelete(const QString& messageId) { return deletePrefix() + messageId; }
 
     /**
@@ -382,6 +416,9 @@ namespace synapsys::utils::DmControl {
             if (parseAccountKeys(plaintext, keys)) return Kind::AccountKeys;
             quint32 version = 0;
             if (parseAccountKeysAck(plaintext, version)) return Kind::AccountKeysAck;
+            quint64 counter = 0;
+            QByteArray hash;
+            if (parseSyncHead(plaintext, counter, hash)) return Kind::SyncHead;
         }
 
         QString id, text;

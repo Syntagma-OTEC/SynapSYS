@@ -25,6 +25,7 @@ class CommandForm;
 class NoticeBar;
 class ChannelPlaceholder;
 class QFrame;
+class QLabel;
 class QHBoxLayout;
 class SearchPanel;
 class InboxPanel;
@@ -134,6 +135,15 @@ public:
 
     /** @return The bar for a notice across the top of the conversation; hidden until one is shown. */
     NoticeBar* noticeBar() const { return noticeBar_; }
+
+    /**
+     * @brief Shows or hides the gap banner over a kept conversation (17d-2): entries of another
+     *        device of the account the server has not handed over yet. Never closes the composer.
+     */
+    void setSyncGapShown(bool shown);
+
+    /** @return The gap banner, for the UI harness. */
+    QFrame* syncGapBanner() const { return syncGapBanner_; }
 
     /** @brief Shows the messages and the composer in the middle: a text channel, a conversation, or nothing open. */
     void showMessages();
@@ -419,6 +429,9 @@ private:
     SwitchingRows*  switchingRows_  = nullptr;
     ServerColumn*   serverColumn_   = nullptr;
     synapsys::ui::ComposerNotice* composerNotice_ = nullptr;
+    QFrame* syncGapBanner_ = nullptr;
+    QLabel* syncGapIcon_ = nullptr;
+    QLabel* syncGapText_ = nullptr;
     bool            composerWanted_ = true;   ///< False in an announcements channel, which has no composer.
     bool            noticeWanted_ = false;    ///< A time-out or lock closes the composer; see setComposerNotice().
     CommandForm*    commandForm_ = nullptr;

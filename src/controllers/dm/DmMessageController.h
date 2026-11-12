@@ -298,6 +298,35 @@ public slots:
      */
     void recordDeviceChange(const QString& peerUserId, bool added, bool removed);
 
+public:
+    /** @brief A message another device of the account kept, read from the sync log or a sibling (17d-2). */
+    struct SyncedMessage {
+        QString id;
+        bool own = false;         ///< Written by this account (else by the peer).
+        QString body;
+        qint64 timestampMs = 0;
+    };
+
+    /**
+     * @brief Adds the messages this device lacks to a kept conversation, each where its time puts it.
+     *
+     * Never unread, never notified. A conversation that keeps nothing here
+     * takes none; one this device has not heard of is made, as an own copy
+     * makes it.
+     *
+     * @return How many were added.
+     */
+    int adoptSyncedMessages(const QString& peerUserId, const QList<SyncedMessage>& messages);
+
+    /** @brief An edit another device kept: the stored message takes the text. @return Whether it was there. */
+    bool adoptSyncedEdit(const QString& peerUserId, const QString& messageId, const QString& body);
+
+    /** @brief A deletion another device kept: the stored message goes. @return Whether it was there. */
+    bool adoptSyncedRemoval(const QString& peerUserId, const QString& messageId);
+
+    /** @brief A pin another device set or took off (@p pinnedAtMs 0): stored, and the pins redrawn. */
+    bool adoptSyncedPin(const QString& peerUserId, const QString& messageId, qint64 pinnedAtMs, const QString& pinnedBy);
+
 signals:
     /**
      * @brief A message of a conversation was pinned or unpinned, by either side.
@@ -382,6 +411,31 @@ signals:
      * @param ephemeral Whether any of it is now kept off disk.
      */
     void historyModeChanged(const QString& peerUserId, bool ephemeral);
+
+    /**
+     * @brief A message was written to a conversation's history (sent, an own copy, or received): for the sync log.
+     * @param own Written by this account.
+     */
+    void messageKept(const QString& peerUserId, const QString& messageId, bool own, const QString& body, qint64 timestampMs);
+
+    /** @brief A stored message's text changed: for the sync log. */
+    void messageEditKept(const QString& peerUserId, const QString& messageId, const QString& body);
+
+    /** @brief A stored message was taken back: for the sync log. */
+    void messageRemovalKept(const QString& peerUserId, const QString& messageId);
+
+    /** @brief Messages from the sync log went into a conversation's history, perhaps between older ones. */
+    void historyMerged(const QString& peerUserId);
+
+    /**
+     * @brief A message came from @p peerUserId (@p seen: in front of the user).
+     *
+     * Not for own messages: read positions come from the peer's messages only.
+     */
+    void messageArrived(const QString& peerUserId, const QString& messageId, qint64 timestampMs, bool seen);
+
+    /** @brief Another own device's head in the sync log (sync-head control). */
+    void syncHeadReceived(const QString& deviceId, quint64 counter, const QByteArray& hash);
 
 private slots:
     /**

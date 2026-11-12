@@ -55,6 +55,9 @@ namespace synapsys::network {
         /** @return The note about @p userId, empty if there is none. */
         QString note(const QString& userId) const { return notes_.value(userId); }
 
+        /** @return Every note, by user id (the sync log reads them all). */
+        const QHash<QString, QString>& notes() const { return notes_; }
+
         /**
          * @brief Sets or, when @p text is blank, removes the note about someone.
          * @param userId A positive user id.

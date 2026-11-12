@@ -7080,6 +7080,10 @@ In deiner E-Mail-App öffnen?</translation>
             <source>tooltip.inbox</source>
             <translation>Posteingang</translation>
         </message>
+        <message>
+            <source>label.syncGap</source>
+            <translation>Einige Nachrichten deiner anderen Geräte konnten noch nicht abgerufen werden. Sie erscheinen hier, sobald der Server sie herausgibt.</translation>
+        </message>
     </context>
     <context>
         <name>LimitsSection</name>
@@ -22402,6 +22406,34 @@ Erreicht unter %2</translation>
         <message>
             <source>label.renameFailedBody</source>
             <translation>Der Name konnte nicht gespeichert werden. Versuch es erneut.</translation>
+        </message>
+        <message>
+            <source>label.historyTitle</source>
+            <translation>Versiegelten Verlauf auf dem Server behalten</translation>
+        </message>
+        <message>
+            <source>label.historyText</source>
+            <translation>Damit holt ein Gerät, das lange aus war, von selbst auf. Der Server kann ihn nicht öffnen; er sieht nur seine Größe.</translation>
+        </message>
+        <message>
+            <source>label.historyUsed</source>
+            <translation>%1 von %2.</translation>
+        </message>
+        <message>
+            <source>label.historyGap</source>
+            <translation>Ein Teil deines Verlaufs konnte noch nicht abgerufen werden.</translation>
+        </message>
+        <message>
+            <source>label.historyOffTitle</source>
+            <translation>Versiegelten Verlauf löschen?</translation>
+        </message>
+        <message>
+            <source>label.historyOffBody</source>
+            <translation>Der versiegelte Verlauf wird vom Server gelöscht. Deine Geräte holen dann nur noch voneinander und aus dem Postfach auf.</translation>
+        </message>
+        <message>
+            <source>button.deleteHistory</source>
+            <translation>Löschen</translation>
         </message>
     </context>
     <context>

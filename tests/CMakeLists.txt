@@ -75,6 +75,49 @@ synapsys_add_test(tst_deviceremoval    ${CMAKE_SOURCE_DIR}/src/network/DeviceLis
         ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
 synapsys_add_test(tst_deviceidentity   ${CMAKE_SOURCE_DIR}/src/network/DeviceIdentity.cpp
         ${CMAKE_SOURCE_DIR}/src/network/AccountKeys.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/LinkTransfer.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp
+        ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
+# Sync log (17d-2): seal and tag, entries and their clock, chains and gaps, snapshots, sibling catch-up.
+synapsys_add_test(tst_synccrypto       ${CMAKE_SOURCE_DIR}/src/network/SyncCrypto.cpp)
+synapsys_add_test(tst_syncentry        ${CMAKE_SOURCE_DIR}/src/network/SyncEntry.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/SyncCrypto.cpp)
+synapsys_add_test(tst_syncchain        ${CMAKE_SOURCE_DIR}/src/network/SyncChain.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/SyncEntry.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/SyncCrypto.cpp)
+synapsys_add_test(tst_syncsnapshot     ${CMAKE_SOURCE_DIR}/src/network/SyncSnapshot.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/SyncChain.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/SyncEntry.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/SyncCrypto.cpp)
+synapsys_add_test(tst_syncpeer         ${CMAKE_SOURCE_DIR}/src/network/SyncPeer.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/SyncChain.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/SyncEntry.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/SyncCrypto.cpp)
+# The sync log controller's pure parts (17d-2): link hashes and stubs, the ledger, the writer; its frames; the stores' adapters.
+synapsys_add_test(tst_syncitems        ${CMAKE_SOURCE_DIR}/src/network/SyncItems.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/SyncChain.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/SyncEntry.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/SyncCrypto.cpp)
+synapsys_add_test(tst_syncwire         ${CMAKE_SOURCE_DIR}/src/network/SyncCrypto.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/DeviceList.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/DmPeerIdentityStore.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp
+        ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
+synapsys_add_test(tst_syncadapters     ${CMAKE_SOURCE_DIR}/src/network/SyncAdapters.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/DmUnreadStore.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/SyncItems.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/SyncEntry.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/SyncCrypto.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/MemberNotes.cpp ${CMAKE_SOURCE_DIR}/src/network/MemberNotes.h
+        ${CMAKE_SOURCE_DIR}/src/network/FavouriteChannels.cpp ${CMAKE_SOURCE_DIR}/src/network/FavouriteChannels.h
+        ${CMAKE_SOURCE_DIR}/src/network/NotifySettings.cpp ${CMAKE_SOURCE_DIR}/src/network/NotifySettings.h
+        ${CMAKE_SOURCE_DIR}/src/network/SavedMessages.cpp ${CMAKE_SOURCE_DIR}/src/network/SavedMessages.h
+        ${CMAKE_SOURCE_DIR}/src/network/DeviceNames.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/DeviceIdentity.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/DmConversationState.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/DmSessionStore.cpp
+        ${CMAKE_SOURCE_DIR}/src/utils/DmRatchet.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/DmPeerIdentityStore.cpp
         ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
 synapsys_add_test(tst_dmconversationstate ${CMAKE_SOURCE_DIR}/src/network/DmConversationState.cpp
@@ -423,7 +466,7 @@ synapsys_add_test(tst_readstatestore   ${CMAKE_SOURCE_DIR}/src/network/ReadState
 # share is tests/support/ProtocolCase.h.
 # ---------------------------------------------------------------------------
 if(TARGET Qt6::Network AND TARGET Qt6::Sql)
-    foreach(part apoptosis accounts channels calls chat roles dms media search sessions reflexes reflex_forms logins integrity)
+    foreach(part apoptosis accounts channels calls chat roles dms media search sessions reflexes reflex_forms logins integrity sync)
         set(name tst_protocol_${part})
         synapsys_add_test(${name} support/ProtocolCase.h
                           ${CMAKE_SOURCE_DIR}/src/utils/FileCrypto.cpp ${CMAKE_SOURCE_DIR}/src/utils/NCCrypt.cpp

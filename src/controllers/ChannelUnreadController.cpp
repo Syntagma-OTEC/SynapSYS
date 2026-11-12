@@ -361,6 +361,19 @@ void ChannelUnreadController::markUnreadFrom(const QString& channelId, const QSt
     askUnread({ channelId });
 }
 
+QHash<QString, QString> ChannelUnreadController::readPositions() const {
+    return store_ ? store_->positions() : QHash<QString, QString>();
+}
+
+bool ChannelUnreadController::applySyncedRead(const QString& channelId, const QString& messageId) {
+    if (!store_ || !store_->setLastRead(channelId, messageId)) return false;
+    scheduleSave();
+
+    // What is unread from the new position is the server's to say; a channel never asked about waits for its turn.
+    if (asked_.contains(channelId)) askUnread({ channelId });
+    return true;
+}
+
 bool ChannelUnreadController::isBeingRead(const QString& channelId) const {
     return channelId != held_
         && session_->currentDmPeerId().isEmpty()

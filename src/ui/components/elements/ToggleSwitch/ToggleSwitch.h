@@ -18,6 +18,12 @@ public:
 
     QSize sizeHint() const override { return { 40, 22 }; }
 
+    /** @brief How far the knob sits inside the track, px (3 by default; 2 for a 36 × 20 switch with a 16 px knob). */
+    void setKnobInset(qreal inset) { inset_ = inset; update(); }
+
 protected:
     void paintEvent(QPaintEvent* event) override;
+
+private:
+    qreal inset_ = 3;
 };

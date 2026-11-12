@@ -25,8 +25,8 @@ void ToggleSwitch::paintEvent(QPaintEvent*) {
     p.setBrush(fill);
     p.drawRoundedRect(track, track.height() / 2, track.height() / 2);
 
-    // The knob: right when on, 3 px inside the track.
-    constexpr qreal inset = 3;
+    // The knob: right when on, inside the track by the inset.
+    const qreal inset = inset_;
     const qreal knob = height() - 2 * inset;
     const qreal x = isChecked() ? width() - inset - knob : inset;
     QColor white = theme.color(QStringLiteral("selected-text"));

@@ -13,6 +13,19 @@
  * (unacked, kept with the pair, never sent). 17d-1 keeps and moves them; the sync log (17d-2) and server-held
  * code wraps (17d-3) are what use them.
  *
+ * Keyring (17d-2): every SK the device ever held stays, so sync log entries
+ * sealed under an older one (their skv) still open. The file holds the current
+ * pair at the top level, as 17d-1 wrote it, and the older SKs under "ring":
+ *
+ *   {sk, ck, version, unacked?, ring?: [{sk, version}, ...]}   newest first
+ *
+ * A 17d-1 file (no ring) reads unchanged. replace() moves the current SK into
+ * the ring; import() keeps the held ring and adds the SK it replaces, and of
+ * two pairs of one version the one not kept goes in too (an entry sealed
+ * under it still opens: sksFor()). The link transfer sends the file as it is
+ * (LinkTransfer "accountKeys" item), so a new device gets the whole keyring.
+ * Only SKs are kept from older pairs; their code keys go.
+ *
  * Kept in dm_account_keys_<account>.json, sealed under the master key like
  * every store (LocalVault.h).
  */
@@ -21,6 +34,7 @@
 
 #include <QByteArray>
 #include <QJsonObject>
+#include <QList>
 #include <QString>
 #include <QStringList>
 #include <QtGlobal>
@@ -38,6 +52,18 @@ namespace synapsys::network {
         /** @brief Size of each key, in bytes. */
         static constexpr int kKeyBytes = 32;
 
+        /** @brief Most older SKs kept (one per device removal; far more than an account sees). */
+        static constexpr int kMaxRing = 256;
+
+        /**
+         * @struct OldSk
+         * @brief An SK the account held before, by the version it had.
+         */
+        struct OldSk {
+            QByteArray sk;        ///< 32 bytes.
+            quint32 version = 0;  ///< From 1.
+        };
+
         /**
          * @struct Keys
          * @brief One generation of the pair. Wipe with wipe() when done.
@@ -47,11 +73,21 @@ namespace synapsys::network {
             QByteArray ck;        ///< Code key, 32 bytes.
             quint32 version = 0;  ///< The device list version that brought the pair in, from 1.
             QStringList unacked;  ///< Devices still to acknowledge this pair; kept here only, never sent.
+            QList<OldSk> ring;    ///< Older SKs, newest first; never the current one.
 
             /** @return Whether both keys have the right size and the version is set. */
             bool isValid() const;
 
-            /** @brief Zeroes both keys. */
+            /**
+             * @brief The SK of @p skv: the current one, or the first of the ring with that version.
+             * @return 32 bytes, or empty when none is held.
+             */
+            QByteArray skFor(quint32 skv) const;
+
+            /** @return Every SK held for @p skv, the one skFor() gives first (two after a settled fork). */
+            QList<QByteArray> sksFor(quint32 skv) const;
+
+            /** @brief Zeroes both keys and the ring. */
             void wipe();
         };
 
@@ -71,7 +107,7 @@ namespace synapsys::network {
         static Keys load(const QString& accountId, const QByteArray& masterKey);
 
         /**
-         * @brief Replaces the pair with a new random one.
+         * @brief Replaces the pair with a new random one; the old SK stays in the ring.
          *
          * For a device removal: the new pair then goes to the remaining
          * devices (toJson(), sealed in a self-session control), until each
@@ -108,8 +144,11 @@ namespace synapsys::network {
          * @brief Stores a pair received from another of the account's devices.
          *
          * Never goes back: a pair whose version is lower than the stored one
-         * is refused. Another pair of the same version is taken only when it
-         * is the preferred() one; otherwise the stored one stays.
+         * is refused (its SK still joins the ring when missing there).
+         * Another pair of the same version is taken only when it is the
+         * preferred() one; otherwise the stored one stays. Either way the SK
+         * not kept joins the ring, as does the one a newer pair replaces, and
+         * a ring that comes with @p keys (fromJson() of toJson(keys, true)).
          *
          * @return true when the device now holds a pair of that version (taken or kept);
          *         false when the pair is invalid, older, or could not be written.
@@ -118,12 +157,17 @@ namespace synapsys::network {
 
         /**
          * @brief The pair as it travels and is stored: {sk, ck (base64), version}.
+         * @param withRing Adds "ring": [{sk, version}] when the ring is not empty (the file has it).
          * @note Holds the keys in the clear.
          */
-        static QJsonObject toJson(const Keys& keys);
+        static QJsonObject toJson(const Keys& keys, bool withRing = false);
 
         /**
          * @brief Reads a pair strictly: both keys base64 of 32 bytes, version a positive integer.
+         *
+         * A "ring" is read too: entries that are malformed, of the current
+         * SK or repeated are left out, at most kMaxRing.
+         *
          * @return It, or nothing when anything is off.
          */
         static std::optional<Keys> fromJson(const QJsonObject& obj);

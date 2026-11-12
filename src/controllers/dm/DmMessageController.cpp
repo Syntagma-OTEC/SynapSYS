@@ -2,6 +2,7 @@
 #include "src/model/Expressions.h"
 
 #include <QCoreApplication>
+#include <algorithm>
 #include <QGuiApplication>
 #include <QDateTime>
 #include <QDebug>
@@ -795,7 +796,8 @@ void DmMessageController::discardSent(const QString& peerUserId, const QString& 
         m.setContent(QString());
     });
     forgetImagesOf(peerUserId, own, messageId, true);
-    DmHistoryStore::deleteMessageRecord(session_->dmAccountId(), peerUserId, session_->dmMasterKey(), own, messageId);
+    if (DmHistoryStore::deleteMessageRecord(session_->dmAccountId(), peerUserId, session_->dmMasterKey(), own, messageId))
+        emit messageRemovalKept(peerUserId, messageId);
     if (peerUserId == session_->currentDmPeerId()) uiController_->getMessageModel()->deleteMessage(messageId);
 }
 
@@ -876,6 +878,7 @@ bool DmMessageController::sendDmMessage(const QString& toUserId, const QString& 
         DmHistoryStore::MessageRecord record{ ownUserIdText, toUserId, plaintext, timestampMs };
         record.id = messageId;
         DmHistoryStore::appendMessage(session_->dmAccountId(), toUserId, session_->dmMasterKey(), record);
+        emit messageKept(toUserId, messageId, true, plaintext, timestampMs);
     }
 
     emit lastMessagePreviewChanged(toUserId, previewOf(plaintext), false);
@@ -1182,6 +1185,7 @@ void DmMessageController::onDmMessageReceived(const dmwire::Incoming& in) {
             case DmControl::Kind::DeviceName:
             case DmControl::Kind::AccountKeys:
             case DmControl::Kind::AccountKeysAck:
+            case DmControl::Kind::SyncHead:
             case DmControl::Kind::Edit:
             case DmControl::Kind::None:
                 return;
@@ -1227,6 +1231,13 @@ void DmMessageController::onOwnControl(const QString& body, const QString& fromD
             quint32 version = 0;
             if (DmControl::parseAccountKeysAck(body, version))
                 network::AccountKeys::acknowledge(session_->dmAccountId(), session_->dmMasterKey(), fromDeviceId, version);
+            return;
+        }
+        case DmControl::Kind::SyncHead: {
+            quint64 counter = 0;
+            QByteArray hash;
+            if (DmControl::parseSyncHead(body, counter, hash) && dmwire::isDeviceId(fromDeviceId))
+                emit syncHeadReceived(fromDeviceId, counter, hash);
             return;
         }
         default:
@@ -1336,6 +1347,7 @@ void DmMessageController::onOwnCopy(const QString& peerUserId, bool keep, const 
         DmHistoryStore::MessageRecord record{ own, peerUserId, body, timestampMs };
         record.id = id;
         DmHistoryStore::appendMessage(account, peerUserId, session_->dmMasterKey(), record);
+        emit messageKept(peerUserId, id, true, body, timestampMs);
     }
 
     // Its files are this device's to fetch too.
@@ -1383,6 +1395,7 @@ void DmMessageController::onPeerMessage(const QString& fromUserId, bool keepBit,
         DmHistoryStore::MessageRecord record{ fromUserId, ownUserId(), plaintext, timestampMs };
         record.id = id;
         DmHistoryStore::appendMessage(session_->dmAccountId(), fromUserId, session_->dmMasterKey(), record);
+        emit messageKept(fromUserId, id, false, plaintext, timestampMs);
     }
 
     // Collected now, whether or not anyone is looking: the server keeps a
@@ -1399,6 +1412,7 @@ void DmMessageController::onPeerMessage(const QString& fromUserId, bool keepBit,
     const bool isActive = (fromUserId == session_->currentDmPeerId());
     const bool seen = isActive && QGuiApplication::applicationState() == Qt::ApplicationActive;
     emit lastMessagePreviewChanged(fromUserId, previewOf(plaintext), !seen);
+    emit messageArrived(fromUserId, id, timestampMs, seen);
     if (!seen) emit directMessageArrived(fromUserId, displayName);
 
     if (isActive) {
@@ -1538,8 +1552,9 @@ void DmMessageController::sendDmMessageEdit(const QString& toUserId, const QStri
 
     // On disk only as a message sent now would be: a conversation that
     // keeps nothing any more does not have its new text written down.
-    if (keepOutgoing)
-        DmHistoryStore::editMessage(session_->dmAccountId(), toUserId, session_->dmMasterKey(), own, messageId, newPlaintext);
+    if (keepOutgoing
+        && DmHistoryStore::editMessage(session_->dmAccountId(), toUserId, session_->dmMasterKey(), own, messageId, newPlaintext))
+        emit messageEditKept(toUserId, messageId, newPlaintext);
 
     if (toUserId == session_->currentDmPeerId())
         uiController_->getMessageModel()->editMessage(messageId, newPlaintext);
@@ -1571,7 +1586,8 @@ void DmMessageController::applyOwnDelete(const QString& peerUserId, const QStrin
     });
 
     forgetImagesOf(peerUserId, own, messageId, release);
-    DmHistoryStore::deleteMessageRecord(session_->dmAccountId(), peerUserId, session_->dmMasterKey(), own, messageId);
+    if (DmHistoryStore::deleteMessageRecord(session_->dmAccountId(), peerUserId, session_->dmMasterKey(), own, messageId))
+        emit messageRemovalKept(peerUserId, messageId);
 
     if (peerUserId == session_->currentDmPeerId())
         uiController_->getMessageModel()->deleteMessage(messageId);
@@ -1668,8 +1684,8 @@ void DmMessageController::applyEdit(const QString& peerUserId, const QString& au
     const bool own = authorUserId == ownUserId();
     const bool keep = keepBit && (own ? state.keepOutgoing : state.keepIncoming);
     if (!own) noteKeepBit(peerUserId, keepBit, state.keepIncoming);
-    if (keep)
-        DmHistoryStore::editMessage(session_->dmAccountId(), peerUserId, session_->dmMasterKey(), authorUserId, messageId, newText);
+    if (keep && DmHistoryStore::editMessage(session_->dmAccountId(), peerUserId, session_->dmMasterKey(), authorUserId, messageId, newText))
+        emit messageEditKept(peerUserId, messageId, newText);
 
     if (peerUserId == session_->currentDmPeerId())
         uiController_->getMessageModel()->editMessage(messageId, newText);
@@ -1689,10 +1705,155 @@ void DmMessageController::applyPeerDelete(const QString& fromUserId, const QStri
         m.setContent(QString());
     });
     forgetImagesOf(fromUserId, fromUserId, messageId, false);
-    DmHistoryStore::deleteMessageRecord(session_->dmAccountId(), fromUserId, session_->dmMasterKey(), fromUserId, messageId);
+    if (DmHistoryStore::deleteMessageRecord(session_->dmAccountId(), fromUserId, session_->dmMasterKey(), fromUserId, messageId))
+        emit messageRemovalKept(fromUserId, messageId);
 
     if (fromUserId == session_->currentDmPeerId())
         uiController_->getMessageModel()->deleteMessage(messageId);
+}
+
+// --- Sync log (17d-2) ---
+
+int DmMessageController::adoptSyncedMessages(const QString& peerUserId, const QList<SyncedMessage>& messages) {
+    const QString account = session_->dmAccountId();
+    const QString own = ownUserId();
+    if (account.isEmpty() || messages.isEmpty() || !dmwire::isUserId(peerUserId) || peerUserId == own) return 0;
+
+    // A conversation another device has and this one not yet: it has it now, keeping history both ways.
+    if (!dmconv::exists(account, peerUserId, own)) {
+        try {
+            DmConversationState::store(account, peerUserId, session_->dmMasterKey(), {});
+        } catch (const std::exception& e) {
+            qWarning() << "Sync: could not record the conversation with" << peerUserId << "-" << e.what();
+            return 0;
+        }
+    }
+    bool readable = true;
+    const DmConversationState::State state = dmconv::state(account, peerUserId, session_->dmMasterKey(), &readable);
+    if (!readable || !state.keepOutgoing || !state.keepIncoming) return 0;
+
+    QVector<DmHistoryStore::MessageRecord> records;
+    try {
+        records = DmHistoryStore::load(account, peerUserId, session_->dmMasterKey());
+    } catch (const std::exception& e) {
+        qWarning() << "Sync: the history with" << peerUserId << "could not be read:" << e.what();
+        return 0;
+    }
+
+    QSet<QString> held;
+    for (const auto& r : records)
+        if (r.event.isEmpty() && !r.id.isEmpty()) held.insert(r.id);
+
+    // Oldest first, each once; then each goes in after the last record not later than it.
+    QList<SyncedMessage> fresh;
+    for (const SyncedMessage& m : messages) {
+        if (m.id.isEmpty() || m.body.isEmpty() || held.contains(m.id)) continue;
+        held.insert(m.id);
+        fresh.append(m);
+    }
+    if (fresh.isEmpty()) return 0;
+    std::stable_sort(fresh.begin(), fresh.end(), [](const SyncedMessage& a, const SyncedMessage& b) { return a.timestampMs < b.timestampMs; });
+    if (records.size() + fresh.size() > DmHistoryStore::kMaxRecords) return 0;
+
+    const bool newest = records.isEmpty() || fresh.last().timestampMs >= records.last().timestampMs;
+    qsizetype at = records.size();
+    for (qsizetype i = fresh.size() - 1; i >= 0; --i) {
+        const SyncedMessage& m = fresh.at(i);
+        while (at > 0 && records.at(at - 1).timestampMs > m.timestampMs) --at;
+
+        DmHistoryStore::MessageRecord record;
+        record.fromUserId = m.own ? own : peerUserId;
+        record.toUserId = m.own ? peerUserId : own;
+        record.plaintext = m.body;
+        record.timestampMs = m.timestampMs;
+        record.id = m.id;
+        // Its place in the file is its place on screen: the arrival of the record before it.
+        record.arrivedAtMs = at > 0 ? records.at(at - 1).arrivedAtMs : m.timestampMs;
+        if (record.arrivedAtMs == 0) record.arrivedAtMs = 1;
+        records.insert(at, record);
+    }
+    DmHistoryStore::replaceAll(account, peerUserId, session_->dmMasterKey(), records);
+
+    // Their files are this device's to fetch, from the server's pinned copies.
+    utils::AttachmentImages::instance().setDmAccount(account);
+    utils::AttachmentFiles::instance().setDmAccount(account);
+    for (const SyncedMessage& m : fresh) {
+        for (const auto& image : utils::MessageMarkup::attachments(m.body)) utils::AttachmentImages::instance().collect(image, true);
+        for (const auto& file : utils::MessageMarkup::files(m.body)) utils::AttachmentFiles::instance().collect(file, true);
+    }
+
+    if (newest) emit lastMessagePreviewChanged(peerUserId, previewOf(fresh.last().body), false);
+    emit historyMerged(peerUserId);
+    return static_cast<int>(fresh.size());
+}
+
+bool DmMessageController::adoptSyncedEdit(const QString& peerUserId, const QString& messageId, const QString& body) {
+    const QString account = session_->dmAccountId();
+    if (account.isEmpty() || messageId.isEmpty() || body.isEmpty()) return false;
+
+    QString author;
+    try {
+        for (const auto& r : DmHistoryStore::load(account, peerUserId, session_->dmMasterKey())) {
+            if (!r.event.isEmpty() || r.id != messageId) continue;
+            if (r.plaintext == body) return true;
+            author = r.fromUserId;
+            break;
+        }
+    } catch (const std::exception&) {
+        return false;
+    }
+    if (author.isEmpty() || !DmHistoryStore::editMessage(account, peerUserId, session_->dmMasterKey(), author, messageId, body))
+        return false;
+
+    if (peerUserId == session_->currentDmPeerId()) uiController_->getMessageModel()->editMessage(messageId, body);
+    return true;
+}
+
+bool DmMessageController::adoptSyncedRemoval(const QString& peerUserId, const QString& messageId) {
+    const QString account = session_->dmAccountId();
+    if (account.isEmpty() || messageId.isEmpty()) return false;
+
+    QString author;
+    try {
+        for (const auto& r : DmHistoryStore::load(account, peerUserId, session_->dmMasterKey())) {
+            if (!r.event.isEmpty() || r.id != messageId) continue;
+            author = r.fromUserId;
+            break;
+        }
+    } catch (const std::exception&) {
+        return false;
+    }
+    if (author.isEmpty()) return false;
+
+    // The server's copies of its files are the sender's to take back, not this device's.
+    forgetImagesOf(peerUserId, author, messageId, false);
+    if (!DmHistoryStore::deleteMessageRecord(account, peerUserId, session_->dmMasterKey(), author, messageId)) return false;
+
+    if (peerUserId == session_->currentDmPeerId()) uiController_->getMessageModel()->deleteMessage(messageId);
+    return true;
+}
+
+bool DmMessageController::adoptSyncedPin(const QString& peerUserId, const QString& messageId, qint64 pinnedAtMs,
+                                         const QString& pinnedBy) {
+    const QString account = session_->dmAccountId();
+    if (account.isEmpty() || messageId.isEmpty() || pinnedAtMs < 0) return false;
+
+    bool changed = false;
+    try {
+        changed = DmHistoryStore::setPinned(account, peerUserId, session_->dmMasterKey(), messageId, pinnedAtMs,
+                                            pinnedAtMs > 0 ? pinnedBy : QString());
+    } catch (const std::exception& e) {
+        qWarning() << "Sync: a DM pin could not be applied:" << e.what();
+        return false;
+    }
+    if (!changed) return false;
+
+    if (peerUserId == session_->currentDmPeerId()) {
+        const QDateTime at = pinnedAtMs > 0 ? QDateTime::fromMSecsSinceEpoch(pinnedAtMs) : QDateTime();
+        uiController_->getMessageModel()->setPinned(messageId, at, pinnedBy.toULongLong());
+    }
+    emit pinsChanged(peerUserId);
+    return true;
 }
 
 } // namespace synapsys::controller

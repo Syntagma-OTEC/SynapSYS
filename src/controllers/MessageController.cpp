@@ -1857,6 +1857,16 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_LINK_PAIRED:
     case MAGIC_LINK_MSG:
     case MAGIC_LINK_END:                    emit linkFrame(magic, obj); break;
+    case MAGIC_SYNC_APPEND_RESPONSE:
+    case MAGIC_SYNC_APPENDED:
+    case MAGIC_SYNC_READ_RESPONSE:
+    case MAGIC_SYNC_COMPACT_BEGIN_RESPONSE:
+    case MAGIC_SYNC_COMPACT_COMMIT_RESPONSE:
+    case MAGIC_SYNC_SET_ENABLED_RESPONSE:
+    case MAGIC_SYNC_PEER_OFFER_RESPONSE:
+    case MAGIC_SYNC_PEER_PAIRED:
+    case MAGIC_SYNC_PEER_MSG:
+    case MAGIC_SYNC_PEER_END:               emit syncFrame(magic, obj); break;
     case MAGIC_DM_MESSAGE_SEND_RESPONSE:    handleDmMessageSendResponse(obj); break;
     case MAGIC_DM_REQUEST:                  handleDmRequest(obj); break;
     case MAGIC_DM_REQUEST_ACCEPT:           handleDmRequestAccept(obj); break;

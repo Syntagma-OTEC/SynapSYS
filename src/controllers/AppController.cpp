@@ -52,6 +52,8 @@
 #include "src/utils/AppPaths.h"
 #include "src/utils/AvatarStore.h"
 #include "src/network/DmHistoryStore.h"
+#include "src/network/SyncAdapters.h"
+#include "src/controllers/dm/DmConversations.h"
 #include "src/network/GifFavorites.h"
 #include "src/network/FavouriteChannels.h"
 #include "src/network/NotifySettings.h"
@@ -144,6 +146,7 @@ AppController::AppController(
     dmConversationController_ = new DmConversationController(session_, messageController, uiController, ui, this);
     devicesController_ = new synapsys::controller::DevicesController(session_, messageController, socketManager, this);
     linkController_ = new synapsys::controller::LinkController(session_, messageController, socketManager, this);
+    syncLogController_ = new synapsys::controller::SyncLogController(session_, messageController, socketManager, this);
     notesController_ = new NotesController(session_, messageController, uiController, ui, this);
 
     attachmentTransfer_ = new network::AttachmentTransfer(socketManager, this);
@@ -524,6 +527,7 @@ void AppController::connectSignals() {
 
     devicesController_->connectSignals();
     linkController_->connectSignals();
+    wireSyncLog();
     linkController_->setReloadHook([this] { return dmIdentityController_->reloadAfterLink(); });
     linkController_->setIdentityCheck([this] { return dmIdentityController_->transferredIdentityValid(); });
     connect(dmIdentityController_, &DmIdentityController::deviceStateChanged, this, [this](DmIdentityController::DeviceState state) {
@@ -531,6 +535,7 @@ void AppController::connectSignals() {
         if (state == DmIdentityController::DeviceState::Linked) {
             linkController_->onDeviceLinked();
             dmMessageController_->onDeviceLinked();
+            syncLogController_->onLinked();
         }
 
         // Linked, or the account's only device after Start over: the link page has done its part.
@@ -581,6 +586,7 @@ void AppController::connectSignals() {
         if (!prompts_->confirmChoice(page("label.startOverTitle2"), page("label.startOverBody2"),
                                      text("button.startOverNow"), text("button.notNow")))
             return;
+        syncLogController_->forgetLog();
         if (!dmIdentityController_->startOver())
             prompts_->warn(text("messageBox.startOverFailed.title"), text("messageBox.startOverFailed.body"));
     }, Qt::QueuedConnection);
@@ -1010,6 +1016,175 @@ void AppController::connectSignals() {
     authController_->tryAutoLogin();
 }
 
+// --- Sync log (17d-2) ---
+
+void AppController::wireSyncLog() {
+    using synapsys::controller::SyncLogController;
+    using synapsys::network::FunctionAdapter;
+    SyncLogController* sync = syncLogController_;
+
+    // The stores: each behind its adapter; those the controllers hold, through two functions each.
+    synapsys::network::SyncAdapters adapters;
+    adapters.push_back(std::make_unique<synapsys::network::NotesAdapter>());
+    adapters.push_back(std::make_unique<synapsys::network::FavouritesAdapter>());
+    adapters.push_back(std::make_unique<synapsys::network::NotifyAdapter>());
+    adapters.push_back(std::make_unique<synapsys::network::SavedAdapter>());
+    adapters.push_back(std::make_unique<synapsys::network::DeviceNamesAdapter>([this](const QString& device, const QString& name) {
+        devicesController_->onOwnDeviceNamed(device, name);
+    }));
+    adapters.push_back(std::make_unique<synapsys::network::VerifiedAdapter>([this](const QString& peer, bool verified) {
+        dmConversationController_->onConversationVerifiedChanged(peer, verified);
+    }));
+    adapters.push_back(std::make_unique<synapsys::network::AgreementAdapter>([this](const QString& peer, bool ephemeral) {
+        dmConversationController_->onHistoryModeChanged(peer, ephemeral);
+    }));
+    adapters.push_back(std::make_unique<FunctionAdapter>(QStringLiteral("read:channel:"), [this](const QString& within) {
+        QMap<QString, QJsonValue> out;
+        const QHash<QString, QString> positions = channelUnreadController_->readPositions();
+        for (auto it = positions.constBegin(); it != positions.constEnd(); ++it) {
+            const QString key = synapsys::network::SyncKeys::read(QStringLiteral("channel"), it.key());
+            if (!key.isEmpty() && key.startsWith(within)) out.insert(key, it.value());
+        }
+        return out;
+    }, [this](const QString& key, const QJsonValue& value) {
+        return value.isString() && channelUnreadController_->applySyncedRead(key.mid(13), value.toString());
+    }));
+    adapters.push_back(std::make_unique<FunctionAdapter>(QStringLiteral("read:dm:"), [this](const QString& within) {
+        // The last message read: {ts, id}, its sender's time and its id.
+        QMap<QString, QJsonValue> out;
+        const auto positions = dmConversationController_->readPositions();
+        for (auto it = positions.constBegin(); it != positions.constEnd(); ++it) {
+            const QString key = synapsys::network::SyncKeys::read(QStringLiteral("dm"), it.key());
+            if (!key.isEmpty() && key.startsWith(within))
+                out.insert(key, QJsonObject{ { "ts", static_cast<double>(it->ts) }, { "id", it->id } });
+        }
+        return out;
+    }, [this](const QString& key, const QJsonValue& value) {
+        // Read there up to it: what was sent no later is read here. An older device's count is not a position.
+        const QJsonObject v = value.toObject();
+        const qint64 ts = static_cast<qint64>(v.value("ts").toDouble());
+        const QString id = v.value("id").toString();
+        if (!value.isObject() || ts <= 0 || id.isEmpty() || id.size() > 64) return false;
+        return dmConversationController_->applySyncedReadPosition(key.mid(8), { ts, id });
+    }));
+    adapters.push_back(std::make_unique<FunctionAdapter>(QStringLiteral("pin:"), [this](const QString& within) {
+        // Per conversation only ("pin:<peer>:"), when it says its pins changed.
+        QMap<QString, QJsonValue> out;
+        const QString peer = within.mid(4).section(QLatin1Char(':'), 0, 0);
+        if (peer.isEmpty() || session_->dmAccountId().isEmpty()) return out;
+        try {
+            for (const auto& r : network::DmHistoryStore::load(session_->dmAccountId(), peer, session_->dmMasterKey())) {
+                if (!r.event.isEmpty() || r.id.isEmpty() || r.pinnedAtMs == 0) continue;
+                const QString key = synapsys::network::SyncKeys::pin(peer, r.id);
+                if (!key.isEmpty() && key.startsWith(within))
+                    out.insert(key, QJsonObject{ { "at", static_cast<double>(r.pinnedAtMs) }, { "by", r.pinnedBy } });
+            }
+        } catch (const std::exception&) {
+        }
+        return out;
+    }, [this](const QString& key, const QJsonValue& value) {
+        const QString rest = key.mid(4);
+        const qsizetype colon = rest.indexOf(QLatin1Char(':'));
+        if (colon <= 0) return false;
+        const QJsonObject v = value.toObject();
+        return dmMessageController_->adoptSyncedPin(rest.left(colon), rest.mid(colon + 1),
+                                                    value.isNull() ? 0 : static_cast<qint64>(v.value("at").toDouble()),
+                                                    v.value("by").toString());
+    }, false));
+    sync->setAdapters(std::move(adapters));
+
+    // The conversations, without the controller knowing theirs.
+    const auto keptBoth = [this](const QString& peer) {
+        bool readable = true;
+        const auto state = dmconv::state(session_->dmAccountId(), peer, session_->dmMasterKey(), &readable);
+        return readable && state.keepOutgoing && state.keepIncoming
+            && dmconv::exists(session_->dmAccountId(), peer, QString::number(session_->user().userId()));
+    };
+    SyncLogController::MessageHooks hooks;
+    hooks.adopt = [this](const QString& peer, const QList<SyncLogController::Message>& messages) {
+        QList<DmMessageController::SyncedMessage> list;
+        list.reserve(messages.size());
+        for (const auto& m : messages) list.append({ m.id, m.own, m.body, m.timestampMs });
+        return dmMessageController_->adoptSyncedMessages(peer, list);
+    };
+    hooks.edit = [this](const QString& peer, const QString& id, const QString& body) {
+        return dmMessageController_->adoptSyncedEdit(peer, id, body);
+    };
+    hooks.removal = [this](const QString& peer, const QString& id) { return dmMessageController_->adoptSyncedRemoval(peer, id); };
+    hooks.keptBoth = keptBoth;
+    hooks.keptPeers = [this, keptBoth] {
+        QStringList out;
+        for (const QString& peer : dmconv::peers(session_->dmAccountId(), QString::number(session_->user().userId())))
+            if (keptBoth(peer)) out << peer;
+        return out;
+    };
+    sync->setMessageHooks(hooks);
+    sync->setOwnControlSender([this](const QString& marker) { return dmMessageController_->sendOwnControl(marker); });
+    sync->setSiblingSource([this] {
+        QList<SyncLogController::Sibling> out;
+        for (const auto& d : devicesController_->devices())
+            if (!d.thisDevice) out.append({ d.deviceId, d.lastActiveMs });
+        return out;
+    });
+    sync->setDeviceListSource([this] { return devicesController_->deviceIds(); }, [this] { devicesController_->refresh(); });
+    sync->connectSignals();
+
+    // What changes, told: messages kept, the stores' own signals; the rest is found by the scan.
+    connect(dmMessageController_, &DmMessageController::messageKept, sync, &SyncLogController::onMessageKept);
+    connect(dmMessageController_, &DmMessageController::messageEditKept, sync, &SyncLogController::onMessageEditKept);
+    connect(dmMessageController_, &DmMessageController::messageRemovalKept, sync, &SyncLogController::onMessageRemovalKept);
+    connect(dmMessageController_, &DmMessageController::syncHeadReceived, sync, &SyncLogController::onSyncHead);
+    connect(dmMessageController_, &DmMessageController::historyMerged,
+            dmConversationController_, &DmConversationController::reloadShownHistory);
+    connect(dmMessageController_, &DmMessageController::pinsChanged, sync,
+            [sync](const QString& peer) { sync->noteItemsChanged(QStringLiteral("pin:%1:").arg(peer)); });
+    connect(dmMessageController_, &DmMessageController::historyModeChanged, sync, [sync] { sync->noteItemsChanged(QStringLiteral("agree:")); });
+    connect(dmSessionController_, &DmSessionController::conversationVerifiedChanged, sync,
+            [sync] { sync->noteItemsChanged(QStringLiteral("verified:")); });
+    connect(&network::MemberNotes::instance(), &network::MemberNotes::changed, sync, [sync] { sync->noteItemsChanged(QStringLiteral("note:")); });
+    connect(&network::FavouriteChannels::instance(), &network::FavouriteChannels::changed, sync,
+            [sync] { sync->noteItemsChanged(QStringLiteral("fav:")); });
+    connect(&network::NotifySettings::instance(), &network::NotifySettings::changed, sync,
+            [sync] { sync->noteItemsChanged(QStringLiteral("notify:")); });
+    connect(&network::SavedMessages::instance(), &network::SavedMessages::changed, sync,
+            [sync] { sync->noteItemsChanged(QStringLiteral("saved:")); });
+    connect(devicesController_, &synapsys::controller::DevicesController::renamed, sync,
+            [sync] { sync->noteItemsChanged(QStringLiteral("devname:")); });
+    connect(devicesController_, &synapsys::controller::DevicesController::devicesChanged, sync,
+            [this, sync] { sync->onDeviceList(devicesController_->deviceIds()); });
+    connect(devicesController_, &synapsys::controller::DevicesController::removed, sync, [sync](const QString& device) {
+        sync->onDeviceRemoved(device);
+        sync->noteItemsChanged(QStringLiteral("devname:"));
+    });
+    connect(dmMessageController_, &DmMessageController::messageArrived, dmConversationController_,
+            &DmConversationController::onMessageArrived);
+    connect(dmConversationController_, &DmConversationController::readPositionChanged, sync,
+            [sync] { sync->noteItemsChanged(QStringLiteral("read:dm:")); });
+    connect(channelUnreadController_, &ChannelUnreadController::anyUnreadChanged, sync,
+            [sync] { sync->noteItemsChanged(QStringLiteral("read:")); });
+
+    // Runs while the account is open and this device linked; a dropped connection holds what is out.
+    connect(dmIdentityController_, &DmIdentityController::identityReady, sync, &SyncLogController::start);
+    connect(dmIdentityController_, &DmIdentityController::masterKeyReplaced, sync, &SyncLogController::onMasterKeyReplaced);
+    connect(socketManager, &SocketManager::reconnecting, sync, [sync](int, int, int) { sync->onConnectionLost(); });
+
+    // The banner over a kept conversation while a gap is open.
+    connect(sync, &SyncLogController::gapsChanged, this, &AppController::refreshSyncGapBanner);
+    connect(session_, &synapsys::session::ClientSession::currentDmPeerChanged, this, &AppController::refreshSyncGapBanner);
+    connect(dmMessageController_, &DmMessageController::historyModeChanged, this, &AppController::refreshSyncGapBanner);
+}
+
+void AppController::refreshSyncGapBanner() {
+    const QString peer = session_->currentDmPeerId();
+    bool shown = false;
+    if (syncLogController_->gapsVisible() && !peer.isEmpty()) {
+        bool readable = true;
+        const auto state = dmconv::state(session_->dmAccountId(), peer, session_->dmMasterKey(), &readable);
+        shown = readable && state.keepOutgoing && state.keepIncoming;
+    }
+    uiController->chatPage()->setSyncGapShown(shown);
+}
+
 // --- Session teardown, the one operation that has to reach every controller ---
 
 void AppController::disconnectFromServer() {
@@ -1017,6 +1192,8 @@ void AppController::disconnectFromServer() {
 }
 
 void AppController::leaveServer(bool toSignIn) {
+    // Written out while the key that seals it is still held.
+    syncLogController_->stop();
     appLock_->endSession();
     composerController_->resetComposerMode();
     threadComposer_->resetComposerMode();
@@ -1203,6 +1380,7 @@ void AppController::onChangeProfileTriggered() {
                                       uiController->getThemeManager(), uiController->getTranslationManager());
     page->voice()->attach(voiceController_->engine(), [this] { voiceController_->reloadSettings(); });
     page->devices()->attach(devicesController_, linkController_, socketManager, session_->user().shownName());
+    page->devices()->attachSync(syncLogController_);
 
     connect(page, &UserSettingsPage::passwordChangeSubmitted,
             dmIdentityController_, &DmIdentityController::onPasswordChangeSubmitted);
@@ -1478,7 +1656,8 @@ void AppController::showLinkNewDevice() {
         connect(page, &LinkNewDevicePage::startOverRequested, this, [this] {
             // The link waiting for words goes first; the server then answers as for a first device.
             linkController_->cancel();
-            if (!dmIdentityController_->startOver())
+            syncLogController_->forgetLog();
+        if (!dmIdentityController_->startOver())
                 prompts_->warn(text("messageBox.startOverFailed.title"), text("messageBox.startOverFailed.body"));
         });
         pages->open(page);

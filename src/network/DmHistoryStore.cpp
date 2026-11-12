@@ -233,6 +233,11 @@ void DmHistoryStore::prefetch(const QString& ownAccountId, const QString& peerUs
     });
 }
 
+QVector<DmHistoryStore::MessageRecord> DmHistoryStore::loadFromDisk(const QString& ownAccountId, const QString& peerUserId,
+                                                                    const QByteArray& masterKey) {
+    return readFile(pathFor(ownAccountId, peerUserId), masterKey);
+}
+
 QVector<DmHistoryStore::MessageRecord> DmHistoryStore::readFile(const QString& path, const QByteArray& masterKey) {
     QVector<MessageRecord> result;
     if (!QFile::exists(path)) return result;

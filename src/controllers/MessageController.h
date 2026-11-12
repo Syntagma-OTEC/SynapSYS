@@ -1032,6 +1032,15 @@ namespace synapsys::controller {
         void linkFrame(quint32 magic, const QJsonObject& obj);
 
         /**
+         * @brief A sync log frame (17d-2): the answers to MAGIC_SYNC_APPEND, _READ, _COMPACT_BEGIN,
+         *        _COMPACT_COMMIT, _SET_ENABLED, _PEER_OFFER, the pushes _APPENDED and _PEER_PAIRED,
+         *        and the relayed _PEER_MSG and _PEER_END.
+         * @param magic Which.
+         * @param obj Its payload; a refusal carries error.
+         */
+        void syncFrame(quint32 magic, const QJsonObject& obj);
+
+        /**
          * @brief MAGIC_ERROR with a linked-devices code: DEVICE_REQUIRED, DEVICE_NOT_LINKED,
          *        KEYS_EXIST, DEVICES_CHANGED or NO_DEVICES. Never a disconnect.
          * @param code The code.

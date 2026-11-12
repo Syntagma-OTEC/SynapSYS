@@ -6246,6 +6246,48 @@ QFrame#settingsCard QLabel#devicesHint {
     font-weight: @type-meta-weight@;
 }
 
+/* The sealed history (17d-2): under the footer, a line of its own, then its switch. */
+QFrame#settingsCard QWidget#devicesHistoryRow {
+    background: transparent;
+    border-top: 1px solid @hover-surface@;
+}
+
+QFrame#settingsCard QLabel#devicesHistoryTitle {
+    color: @text-bright@;
+    font-size: @type-body-size@;
+    font-weight: @type-body-weight@;
+}
+
+QFrame#settingsCard QLabel#devicesHistoryText {
+    color: @text-muted@;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
+}
+
+QFrame#settingsCard QLabel#devicesGapLine {
+    color: @warning-icon@;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
+}
+
+/* The gap banner over a kept conversation: some entries of another device not fetched yet. */
+QFrame#syncGapBanner {
+    background-color: @warning-surface@;
+    border: 1px solid @warning-border@;
+    border-radius: 10px;
+}
+
+QFrame#syncGapBanner QLabel#syncGapText {
+    background: transparent;
+    color: @warning-text@;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
+}
+
+QFrame#syncGapBanner QLabel#syncGapIcon {
+    background: transparent;
+}
+
 /* The pop-ups: Link a device, Remove a device. */
 QLabel#devicePopupTitle {
     color: @text-bright@;

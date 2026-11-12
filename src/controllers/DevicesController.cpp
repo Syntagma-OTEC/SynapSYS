@@ -33,6 +33,22 @@ namespace {
         }
         secret.clear();
     }
+
+    /**
+     * @brief The account-keys control, with as many older SKs as fit an own-device marker (17d-2).
+     *
+     * The ring lets a device open entries sealed before the keys were last
+     * replaced; the newest ones first, the rest stay behind.
+     */
+    QString keysMarker(const AccountKeys::Keys& keys) {
+        AccountKeys::Keys trimmed = keys;
+        while (true) {
+            const QString marker = utils::DmControl::encodeAccountKeys(AccountKeys::toJson(trimmed, !trimmed.ring.isEmpty()));
+            // The copy shares the caller's buffers, which the caller wipes once this one is gone.
+            if (marker.size() <= utils::DmControl::kMaxOwnMarker || trimmed.ring.isEmpty()) return marker;
+            trimmed.ring.removeLast();
+        }
+    }
 }
 
 DevicesController::DevicesController(session::ClientSession* session, MessageController* messageController,
@@ -101,6 +117,11 @@ void DevicesController::resetPending() {
     wipeString(credential_);
     maxDevices_ = DeviceList::kMaxDevices;
     state_ = State::Idle;
+}
+
+QStringList DevicesController::deviceIds() const {
+    if (!list_ || session_->dmAccountId().isEmpty()) return {};
+    return list_->ids;
 }
 
 QList<DevicesController::Device> DevicesController::devices() const {
@@ -340,7 +361,7 @@ void DevicesController::finishRemoval() {
     others.removeAll(session_->dmDeviceId());
     AccountKeys::Keys keys = AccountKeys::replace(account, session_->dmMasterKey(), published.version, others);
     if (keys.isValid()) {
-        if (ownControlSender_) ownControlSender_(utils::DmControl::encodeAccountKeys(AccountKeys::toJson(keys)));
+        if (ownControlSender_) ownControlSender_(keysMarker(keys));
     } else {
         qWarning() << "Devices: the account keys could not be replaced after a removal";
     }
@@ -372,7 +393,7 @@ void DevicesController::resendUnackedKeys() {
     }
 
     keysResent_ = true;
-    ownControlSender_(utils::DmControl::encodeAccountKeys(AccountKeys::toJson(keys)));
+    ownControlSender_(keysMarker(keys));
 }
 
 void DevicesController::failRemoval(const QString& error) {

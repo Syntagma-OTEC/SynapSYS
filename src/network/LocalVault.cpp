@@ -1589,6 +1589,12 @@ QStringList LocalVault::storeFilesFor(const QString& accountId, bool setAsideCop
         QStringLiteral("dm_account_keys_%1.json").arg(accountId),
         QStringLiteral("dm_conv_%1_*.json").arg(accountId),
 
+        // The sync log (17d-2): how far this device has read and written, and
+        // the entries it can hand a sibling. Never in a link transfer: a new
+        // device starts reading from the start.
+        QStringLiteral("sync_state_%1.json").arg(accountId),
+        QStringLiteral("sync_cache_%1.json").arg(accountId),
+
         // Sealed under the same master key, so what it no longer opens
         // goes aside with the rest and is not written over by an empty one.
         QStringLiteral("saved_messages_%1.json").arg(accountId),

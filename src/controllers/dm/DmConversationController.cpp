@@ -68,7 +68,7 @@ DmConversationController::DmConversationController(
     unreadSaveTimer_ = new QTimer(this);
     unreadSaveTimer_->setSingleShot(true);
     connect(unreadSaveTimer_, &QTimer::timeout, this, [this] {
-        if (unreadLoaded_) DmUnreadStore::save(session_->dmAccountId(), session_->dmMasterKey(), unread_);
+        if (unreadLoaded_) DmUnreadStore::save(session_->dmAccountId(), session_->dmMasterKey(), unread_, unreadExtra_);
     });
 
     // A block made or lifted, here or on another device, or a refusal that says the peer blocked
@@ -136,6 +136,7 @@ void DmConversationController::ensureUnreadLoaded() {
     if (unreadLoaded_ || session_->dmAccountId().isEmpty() || session_->dmMasterKey().isEmpty()) return;
 
     unread_ = DmUnreadStore::load(session_->dmAccountId(), session_->dmMasterKey());
+    unreadExtra_ = DmUnreadStore::loadExtra(session_->dmAccountId(), session_->dmMasterKey());
     unreadLoaded_ = true;
 }
 
@@ -168,10 +169,12 @@ bool DmConversationController::ensureRow(const QString& peerUserId) {
 void DmConversationController::resetUnreadState() {
     if (unreadLoaded_ && unreadSaveTimer_->isActive()) {
         unreadSaveTimer_->stop();
-        DmUnreadStore::save(session_->dmAccountId(), session_->dmMasterKey(), unread_);
+        DmUnreadStore::save(session_->dmAccountId(), session_->dmMasterKey(), unread_, unreadExtra_);
     }
 
     unread_.clear();
+    unreadExtra_ = {};
+    latest_.clear();
     unreadLoaded_ = false;
 }
 
@@ -198,8 +201,11 @@ void DmConversationController::connectSignals() {
     // back to it is reading it.
     connect(qGuiApp, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState state) {
         if (state == Qt::ApplicationActive && !session_->currentDmPeerId().isEmpty()) {
-            model_->clearUnread(session_->currentDmPeerId());
-            syncUnread(session_->currentDmPeerId());
+            const QString peer = session_->currentDmPeerId();
+            model_->clearUnread(peer);
+            syncUnread(peer);
+            unreadExtra_.unreadTs.remove(peer);
+            if (latest_.contains(peer)) setReadPosition(peer, latest_.value(peer));
         }
     });
 }
@@ -353,6 +359,15 @@ void DmConversationController::switchToDmConversation(const QString& peerUserId)
     // What is stored and what this session holds, in the order it happened.
     const QList<Message> timeline = timelineFor(peerUserId);
 
+    // Opened is read: up to the peer's newest message, on every device (never an own one's own-clock time).
+    unreadExtra_.unreadTs.remove(peerUserId);
+    for (qsizetype i = timeline.size() - 1; i >= 0; --i) {
+        const Message& m = timeline.at(i);
+        if (!DmUnreadStore::isPositionCandidate(peerUserId, QString::number(m.userId()), m.id())) continue;
+        setReadPosition(peerUserId, { m.timestamp().toMSecsSinceEpoch(), m.id() });
+        break;
+    }
+
     // The line above the oldest of the messages that were waiting, counted from the newest.
     QString lineId;
     qsizetype lineRow = -1;
@@ -371,6 +386,74 @@ void DmConversationController::switchToDmConversation(const QString& peerUserId)
     messages->setMessages(first > 0 ? timeline.mid(first) : timeline);
 
     if (!lineId.isEmpty() && lineRow >= first) messages->setNewMessagesLine(lineId);
+}
+
+QHash<QString, DmConversationController::ReadPosition> DmConversationController::readPositions() {
+    ensureUnreadLoaded();
+    return unreadExtra_.positions;
+}
+
+void DmConversationController::setReadPosition(const QString& peerUserId, const ReadPosition& position) {
+    ensureUnreadLoaded();
+    if (!unreadLoaded_ || peerUserId.isEmpty() || position.ts <= 0 || position.id.isEmpty()) return;
+
+    const auto held = unreadExtra_.positions.constFind(peerUserId);
+    if (held != unreadExtra_.positions.constEnd() && (held->ts > position.ts || (held->ts == position.ts && held->id == position.id)))
+        return;
+    unreadExtra_.positions.insert(peerUserId, position);
+    unreadSaveTimer_->start(1000);
+    emit readPositionChanged(peerUserId);
+}
+
+void DmConversationController::onMessageArrived(const QString& peerUserId, const QString& messageId, qint64 timestampMs,
+                                                bool seen) {
+    if (peerUserId.isEmpty() || messageId.isEmpty() || timestampMs <= 0) return;
+    ensureUnreadLoaded();
+    if (!latest_.contains(peerUserId) || latest_.value(peerUserId).ts <= timestampMs) latest_.insert(peerUserId, { timestampMs, messageId });
+
+    // Seen: read up to it. Not seen: when it was sent, so another device's position can clear it.
+    if (seen) {
+        setReadPosition(peerUserId, { timestampMs, messageId });
+        return;
+    }
+    QList<qint64>& stamps = unreadExtra_.unreadTs[peerUserId];
+    stamps.append(timestampMs);
+    std::sort(stamps.begin(), stamps.end());
+    while (stamps.size() > DmUnreadStore::kMaxUnreadTs) stamps.removeFirst();
+    unreadSaveTimer_->start(1000);
+}
+
+bool DmConversationController::applySyncedReadPosition(const QString& peerUserId, const ReadPosition& position) {
+    ensureUnreadLoaded();
+    if (!unreadLoaded_ || peerUserId.isEmpty() || position.ts <= 0 || position.id.isEmpty()) return false;
+
+    // Never back: a position behind the one held stays the held one's.
+    const auto held = unreadExtra_.positions.constFind(peerUserId);
+    if (held != unreadExtra_.positions.constEnd() && held->ts > position.ts) return false;
+    unreadExtra_.positions.insert(peerUserId, position);
+    unreadSaveTimer_->start(1000);
+    ensureRow(peerUserId);
+
+    // What waits and was sent no later than it is read.
+    const int count = model_->unreadCount(peerUserId);
+    if (count <= 0) return true;
+    const int left = DmUnreadStore::readUpTo(unreadExtra_, peerUserId, count, position.ts,
+                                             latest_.contains(peerUserId) ? latest_.value(peerUserId).ts : 0);
+    if (left >= count) return true;
+    if (left == 0) model_->clearUnread(peerUserId);
+    else model_->setUnreadCount(peerUserId, left);
+    syncUnread(peerUserId);
+    return true;
+}
+
+void DmConversationController::reloadShownHistory(const QString& peerUserId) {
+    ensureRow(peerUserId);
+    if (peerUserId.isEmpty() || peerUserId != session_->currentDmPeerId()) return;
+
+    // The newest rows again, as opening it shows them; what the view had scrolled to goes.
+    const QList<Message> timeline = timelineFor(peerUserId);
+    const qsizetype first = std::max<qsizetype>(0, timeline.size() - MessageController::kMaxLoadedRows);
+    uiController_->getMessageModel()->setMessages(first > 0 ? timeline.mid(first) : timeline);
 }
 
 void DmConversationController::refreshDmComposerState() {

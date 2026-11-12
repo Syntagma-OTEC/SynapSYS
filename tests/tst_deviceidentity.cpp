@@ -11,14 +11,17 @@
 
 #include "src/network/AccountKeys.h"
 #include "src/network/DeviceIdentity.h"
+#include "src/network/LinkTransfer.h"
 #include "src/network/LocalVault.h"
 #include "src/network/SecureProtocol.h"
 
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 
 using synapsys::network::AccountKeys;
 using synapsys::network::DeviceIdentity;
+using synapsys::network::LinkTransfer;
 using synapsys::network::LocalVault;
 
 namespace {
@@ -264,6 +267,136 @@ private slots:
         // A fresh device takes whatever comes.
         AccountKeys::remove(kAccount);
         QVERIFY(AccountKeys::import(kAccount, master_, v1));
+    }
+
+    void legacyFileReadsUnchanged() {
+        // A 17d-1 file: one pair, no ring.
+        const QByteArray sk = randomKey(), ck = randomKey();
+        QJsonObject legacy;
+        legacy["sk"] = QString::fromLatin1(sk.toBase64());
+        legacy["ck"] = QString::fromLatin1(ck.toBase64());
+        legacy["version"] = 2;
+        legacy["unacked"] = QJsonArray{ QString(32, QLatin1Char('a')) };
+        const QString path = LocalVault::accountFile(QStringLiteral("dm_account_keys_"), kAccount);
+        LocalVault::writeJsonAtomically(path, LocalVault::seal(master_, QJsonDocument(legacy).toJson(QJsonDocument::Compact)));
+
+        const AccountKeys::Keys loaded = AccountKeys::load(kAccount, master_);
+        QVERIFY(loaded.isValid());
+        QCOMPARE(loaded.sk, sk);
+        QCOMPARE(loaded.ck, ck);
+        QCOMPARE(loaded.version, 2u);
+        QCOMPARE(loaded.unacked.size(), 1);
+        QVERIFY(loaded.ring.isEmpty());
+        QCOMPARE(loaded.skFor(2), sk);
+        QVERIFY(loaded.skFor(1).isEmpty());
+
+        // Replaced: the old SK moves into the ring.
+        const AccountKeys::Keys next = AccountKeys::replace(kAccount, master_, 3);
+        QCOMPARE(AccountKeys::load(kAccount, master_).skFor(2), sk);
+        QCOMPARE(AccountKeys::load(kAccount, master_).skFor(3), next.sk);
+    }
+
+    void keyringKeepsEveryVersion() {
+        const AccountKeys::Keys v1 = AccountKeys::create(kAccount, master_);
+        const AccountKeys::Keys v4 = AccountKeys::replace(kAccount, master_, 4);
+        const AccountKeys::Keys v5 = AccountKeys::replace(kAccount, master_, 2);
+        QCOMPARE(v5.version, 5u);
+
+        AccountKeys::Keys held = AccountKeys::load(kAccount, master_);
+        QCOMPARE(held.version, 5u);
+        QCOMPARE(held.ring.size(), 2);
+        QCOMPARE(held.ring.at(0).version, 4u);   // newest first
+        QCOMPARE(held.skFor(5), v5.sk);
+        QCOMPARE(held.skFor(4), v4.sk);
+        QCOMPARE(held.skFor(1), v1.sk);
+        QVERIFY(held.skFor(2).isEmpty());
+
+        // Acknowledging and the unacked list keep the ring.
+        QVERIFY(AccountKeys::setUnacked(kAccount, master_, { QString(32, QLatin1Char('c')) }));
+        QCOMPARE(AccountKeys::load(kAccount, master_).skFor(1), v1.sk);
+
+        // The control form carries the current pair only; the file form the ring too.
+        QVERIFY(!AccountKeys::toJson(held).contains("ring"));
+        const QJsonObject full = AccountKeys::toJson(held, true);
+        QCOMPARE(full.value("ring").toArray().size(), 2);
+        const std::optional<AccountKeys::Keys> parsed = AccountKeys::fromJson(full);
+        QVERIFY(parsed);
+        QCOMPARE(parsed->skFor(1), v1.sk);
+
+        // A malformed ring entry is left out, not the pair.
+        QJsonObject damaged = full;
+        QJsonArray ring = damaged.value("ring").toArray();
+        ring.append(QJsonObject{ { "sk", "short" }, { "version", 2 } });
+        ring.append(QJsonObject{ { "sk", full.value("sk") }, { "version", 3 } });   // the current SK again
+        damaged["ring"] = ring;
+        const std::optional<AccountKeys::Keys> lenient = AccountKeys::fromJson(damaged);
+        QVERIFY(lenient);
+        QCOMPARE(lenient->ring.size(), 2);
+
+        held.wipe();
+        QVERIFY(held.ring.isEmpty());
+    }
+
+    void importKeepsTheRing() {
+        AccountKeys::Keys v1 = AccountKeys::create(kAccount, master_);
+        AccountKeys::Keys v3 = v1;
+        v3.version = 3;
+        v3.sk = randomKey();
+        v3.ck = randomKey();
+        QVERIFY(AccountKeys::import(kAccount, master_, v3));
+        QCOMPARE(AccountKeys::load(kAccount, master_).skFor(1), v1.sk);
+
+        // An older pair is refused as current, but its SK joins the ring.
+        AccountKeys::Keys v2 = v1;
+        v2.version = 2;
+        v2.sk = randomKey();
+        QVERIFY(!AccountKeys::import(kAccount, master_, v2));
+        AccountKeys::Keys held = AccountKeys::load(kAccount, master_);
+        QCOMPARE(held.version, 3u);
+        QCOMPARE(held.skFor(2), v2.sk);
+
+        // Two pairs of one version: one is current, both SKs open entries.
+        AccountKeys::Keys forked = v3;
+        forked.sk = randomKey();
+        QVERIFY(AccountKeys::import(kAccount, master_, forked));
+        held = AccountKeys::load(kAccount, master_);
+        const QList<QByteArray> both = held.sksFor(3);
+        QCOMPARE(both.size(), 2);
+        QVERIFY(both.contains(v3.sk) && both.contains(forked.sk));
+        QCOMPARE(both.first(), held.sk);
+
+        // A newer pair carrying a ring brings it along.
+        AccountKeys::Keys v6 = v1;
+        v6.version = 6;
+        v6.sk = randomKey();
+        v6.ring = { AccountKeys::OldSk{ randomKey(), 5 } };
+        QVERIFY(AccountKeys::import(kAccount, master_, v6));
+        held = AccountKeys::load(kAccount, master_);
+        QCOMPARE(held.skFor(5), v6.ring.first().sk);
+        QCOMPARE(held.skFor(1), v1.sk);
+        QCOMPARE(held.skFor(2), v2.sk);
+    }
+
+    void linkTransferCarriesTheKeyring() {
+        const AccountKeys::Keys v1 = AccountKeys::create(kAccount, master_);
+        const AccountKeys::Keys v2 = AccountKeys::replace(kAccount, master_, 2);
+        const QString name = QStringLiteral("dm_account_keys_%1.json").arg(kAccount);
+        QCOMPARE(LinkTransfer::kindOf(name, kAccount), std::optional<LinkTransfer::Kind>(LinkTransfer::Kind::AccountKeys));
+
+        // The old device sends the opened file; the new one seals it under its own key.
+        const std::optional<QJsonObject> opened = LinkTransfer::readStore(kAccount, name, master_);
+        QVERIFY(opened);
+        const QJsonObject plain = QJsonDocument::fromJson(QByteArray::fromBase64(
+            opened->value("$plain").toString().toLatin1())).object();
+        QCOMPARE(plain.value("ring").toArray().size(), 1);
+        AccountKeys::remove(kAccount);
+
+        const QByteArray newMaster = randomKey();
+        QVERIFY(LinkTransfer::writeStore(kAccount, name, *opened, newMaster));
+        const AccountKeys::Keys taken = AccountKeys::load(kAccount, newMaster);
+        QCOMPARE(taken.version, 2u);
+        QCOMPARE(taken.skFor(2), v2.sk);
+        QCOMPARE(taken.skFor(1), v1.sk);
     }
 
     void keysAreReadStrictly() {

@@ -32,15 +32,71 @@ namespace {
         }
         return *decoded;
     }
+
+    bool sameKey(const QByteArray& a, const QByteArray& b) {
+        return a.size() == b.size() && sodium_memcmp(a.constData(), b.constData(), static_cast<size_t>(a.size())) == 0;
+    }
+
+    /** @brief A strict version: an integer in 1..2^32-1. */
+    std::optional<quint32> strictVersion(const QJsonValue& version) {
+        if (!version.isDouble()) return std::nullopt;
+        const double v = version.toDouble();
+        if (v < 1 || v > 4294967295.0 || v != static_cast<double>(static_cast<qint64>(v))) return std::nullopt;
+        return static_cast<quint32>(v);
+    }
+}
+
+/**
+ * @brief Adds an older SK to the ring of @p keys: not the current one, not twice, newest first.
+ * @return Whether it was added.
+ */
+static bool addToRing(AccountKeys::Keys& keys, const QByteArray& sk, quint32 version) {
+    if (sk.size() != AccountKeys::kKeyBytes || version < 1 || sameKey(sk, keys.sk)) return false;
+    for (const AccountKeys::OldSk& old : keys.ring)
+        if (sameKey(sk, old.sk)) return false;
+
+    // Before the first older one; at the cap the oldest goes.
+    int at = 0;
+    while (at < keys.ring.size() && keys.ring.at(at).version >= version) ++at;
+    keys.ring.insert(at, AccountKeys::OldSk{ sk, version });
+    while (keys.ring.size() > AccountKeys::kMaxRing) {
+        wipeBytes(keys.ring.last().sk);
+        keys.ring.removeLast();
+    }
+    return true;
+}
+
+/** @brief Adds every SK of @p from's ring to @p keys's. @return Whether any was added. */
+static bool mergeRing(AccountKeys::Keys& keys, const AccountKeys::Keys& from) {
+    bool added = false;
+    for (const AccountKeys::OldSk& old : from.ring) added = addToRing(keys, old.sk, old.version) || added;
+    return added;
 }
 
 bool AccountKeys::Keys::isValid() const {
     return sk.size() == kKeyBytes && ck.size() == kKeyBytes && version >= 1;
 }
 
+QByteArray AccountKeys::Keys::skFor(quint32 skv) const {
+    if (skv == version && isValid()) return sk;
+    for (const OldSk& old : ring)
+        if (old.version == skv) return old.sk;
+    return {};
+}
+
+QList<QByteArray> AccountKeys::Keys::sksFor(quint32 skv) const {
+    QList<QByteArray> out;
+    if (skv == version && isValid()) out.append(sk);
+    for (const OldSk& old : ring)
+        if (old.version == skv) out.append(old.sk);
+    return out;
+}
+
 void AccountKeys::Keys::wipe() {
     wipeBytes(sk);
     wipeBytes(ck);
+    for (OldSk& old : ring) wipeBytes(old.sk);
+    ring.clear();
 }
 
 bool AccountKeys::exists(const QString& accountId) {
@@ -100,9 +156,11 @@ AccountKeys::Keys AccountKeys::replace(const QString& accountId, const QByteArra
     Keys old = load(accountId, masterKey);
     if (!old.isValid()) return {};
 
-    // The list's version; never one a pair had already.
+    // The list's version; never one a pair had already. The old SK joins the ring.
     Keys next = fresh(std::max(listVersion, old.version + 1));
     next.unacked = unacked;
+    next.ring = old.ring;
+    addToRing(next, old.sk, old.version);
     old.wipe();
 
     if (!store(accountId, masterKey, next)) {
@@ -149,40 +207,58 @@ bool AccountKeys::preferred(const Keys& a, const Keys& b) {
 bool AccountKeys::import(const QString& accountId, const QByteArray& masterKey, const Keys& keys) {
     if (!keys.isValid() || pathFor(accountId).isEmpty()) return false;
 
-    // Never back to an older pair; of two of one version, the preferred one on every device.
-    if (exists(accountId)) {
-        Keys held = load(accountId, masterKey);
-        if (held.isValid()) {
-            const bool older = keys.version < held.version;
-            const bool differs = keys.version == held.version
-                && (sodium_memcmp(keys.sk.constData(), held.sk.constData(), kKeyBytes) != 0
-                    || sodium_memcmp(keys.ck.constData(), held.ck.constData(), kKeyBytes) != 0);
-            const bool keepHeld = keys.version == held.version && (!differs || !preferred(keys, held));
-            held.wipe();
-            if (older) return false;
-            if (keepHeld) return true;
-        }
-    }
-
     // Taken from another device: this one owes nobody an acknowledgement for it.
     Keys taken = keys;
     taken.unacked.clear();
+    const auto wipeTaken = qScopeGuard([&taken] { taken.wipe(); });
+
+    // Never back to an older pair; of two of one version, the preferred one on every device.
+    // Whatever is not kept stays readable: its SK joins the ring.
+    if (exists(accountId)) {
+        Keys held = load(accountId, masterKey);
+        const auto wipeHeld = qScopeGuard([&held] { held.wipe(); });
+        if (held.isValid()) {
+            const bool older = keys.version < held.version;
+            const bool differs = keys.version == held.version
+                && (!sameKey(keys.sk, held.sk) || !sameKey(keys.ck, held.ck));
+            const bool keepHeld = keys.version == held.version && (!differs || !preferred(keys, held));
+
+            if (older || keepHeld) {
+                bool grew = mergeRing(held, keys);
+                grew = addToRing(held, keys.sk, keys.version) || grew;
+                if (grew) store(accountId, masterKey, held);
+                return !older;
+            }
+
+            mergeRing(taken, held);
+            addToRing(taken, held.sk, held.version);
+        }
+    }
+
     return store(accountId, masterKey, taken);
 }
 
-QJsonObject AccountKeys::toJson(const Keys& keys) {
+QJsonObject AccountKeys::toJson(const Keys& keys, bool withRing) {
     QJsonObject obj;
     obj["sk"] = QString::fromLatin1(keys.sk.toBase64());
     obj["ck"] = QString::fromLatin1(keys.ck.toBase64());
     obj["version"] = static_cast<double>(keys.version);
+    if (withRing && !keys.ring.isEmpty()) {
+        QJsonArray ring;
+        for (const OldSk& old : keys.ring) {
+            QJsonObject o;
+            o["sk"] = QString::fromLatin1(old.sk.toBase64());
+            o["version"] = static_cast<double>(old.version);
+            ring.append(o);
+        }
+        obj["ring"] = ring;
+    }
     return obj;
 }
 
 std::optional<AccountKeys::Keys> AccountKeys::fromJson(const QJsonObject& obj) {
-    const QJsonValue version = obj.value("version");
-    if (!version.isDouble()) return std::nullopt;
-    const double v = version.toDouble();
-    if (v < 1 || v > 4294967295.0 || v != static_cast<double>(static_cast<qint64>(v))) return std::nullopt;
+    const std::optional<quint32> v = strictVersion(obj.value("version"));
+    if (!v) return std::nullopt;
 
     std::optional<QByteArray> sk = strictKey(obj.value("sk"), kKeyBytes);
     if (!sk) return std::nullopt;
@@ -195,9 +271,18 @@ std::optional<AccountKeys::Keys> AccountKeys::fromJson(const QJsonObject& obj) {
     Keys keys;
     keys.sk = *sk;
     keys.ck = *ck;
-    keys.version = static_cast<quint32>(v);
+    keys.version = *v;
     wipeBytes(*sk);
     wipeBytes(*ck);
+
+    // The older SKs: a malformed one is left out, not the whole pair.
+    for (const QJsonValue& entry : obj.value("ring").toArray()) {
+        const QJsonObject o = entry.toObject();
+        const std::optional<quint32> oldVersion = strictVersion(o.value("version"));
+        std::optional<QByteArray> oldSk = strictKey(o.value("sk"), kKeyBytes);
+        if (oldVersion && oldSk && keys.ring.size() < kMaxRing) addToRing(keys, *oldSk, *oldVersion);
+        if (oldSk) wipeBytes(*oldSk);
+    }
     return keys;
 }
 
@@ -213,7 +298,7 @@ QString AccountKeys::pathFor(const QString& accountId) {
 bool AccountKeys::store(const QString& accountId, const QByteArray& masterKey, const Keys& keys) {
     if (!keys.isValid()) return false;
 
-    QJsonObject obj = toJson(keys);
+    QJsonObject obj = toJson(keys, true);
     if (!keys.unacked.isEmpty()) obj["unacked"] = QJsonArray::fromStringList(keys.unacked);
     QByteArray plain = QJsonDocument(obj).toJson(QJsonDocument::Compact);
     try {

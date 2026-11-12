@@ -570,6 +570,14 @@ namespace synapsys::network {
         void sendLinkEnd(const QString& reason = QString());
 
         /**
+         * @brief A sync log frame (17d-2): MAGIC_SYNC_APPEND, _READ, _COMPACT_*, _SET_ENABLED, _PEER_*.
+         * @param magic Which; anything outside the sync range is not sent.
+         * @param obj Its payload (SyncWire builds them).
+         * @return Whether it went: false without a signed-in connection.
+         */
+        bool sendSyncFrame(quint32 magic, const QJsonObject& obj);
+
+        /**
          * @brief Publishes this account's prekeys.
          * @param spk The signed prekey.
          * @param opks The one-time prekeys to add to the pool.

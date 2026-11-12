@@ -26,7 +26,8 @@ class QLineEdit;
 class QPushButton;
 class QVBoxLayout;
 
-namespace synapsys::controller { class DevicesController; class LinkController; }
+namespace synapsys::controller { class DevicesController; class LinkController; class SyncLogController; }
+class ToggleSwitch;
 namespace synapsys::network { class SocketManager; }
 
 namespace synapsys::ui {
@@ -52,6 +53,12 @@ namespace synapsys::ui {
                     network::SocketManager* socketManager, const QString& ownName);
 
         /** @brief Says everything again in the current language. */
+        /**
+         * @brief The sealed history's switch row and the gap line (17d-2).
+         * @param sync The sync log; the row shows its switch, its size and whether a gap is open.
+         */
+        void attachSync(controller::SyncLogController* sync);
+
         void retranslate();
 
     protected:
@@ -77,7 +84,14 @@ namespace synapsys::ui {
         /** @brief Opens the pop-up that removes a device. */
         void openRemove(const QString& deviceId, const QString& label);
 
+        /** @brief The switch row and the gap line as the sync log stands. */
+        void refreshHistory();
+
+        /** @brief Turning the switch off: asked first, in a pop-up. */
+        void askHistoryOff();
+
         QPointer<controller::DevicesController> devices_;
+        QPointer<controller::SyncLogController> sync_;
         QPointer<controller::LinkController> link_;
         QPointer<network::SocketManager> socketManager_;
         QString ownName_;
@@ -89,6 +103,12 @@ namespace synapsys::ui {
         /** @brief The line under the rows, and Link a device. */
         QLabel* hint_ = nullptr;
         QPushButton* linkButton_ = nullptr;
+
+        QWidget* historyBlock_ = nullptr;
+        QLabel* historyTitle_ = nullptr;
+        QLabel* historyText_ = nullptr;
+        QLabel* gapLine_ = nullptr;
+        ToggleSwitch* historySwitch_ = nullptr;
 
         /** @brief The device being renamed, and its field; the text kept across a rebuild. */
         QString editing_;

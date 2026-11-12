@@ -115,6 +115,14 @@ namespace synapsys::network {
                                             const QByteArray& masterKey);
 
         /**
+         * @brief Reads a conversation's file as it is on disk, past the cache: safe on a worker thread.
+         *
+         * What is not written yet is not in it: call whenDurable() first. Throws when the file does not open.
+         */
+        static QVector<MessageRecord> loadFromDisk(const QString& ownAccountId, const QString& peerUserId,
+                                                   const QByteArray& masterKey);
+
+        /**
          * @brief Appends one message to the conversation.
          *
          * Only called for conversations meant to persist; an ephemeral one

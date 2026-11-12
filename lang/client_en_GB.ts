@@ -7080,6 +7080,10 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
             <source>tooltip.inbox</source>
             <translation>Inbox</translation>
         </message>
+        <message>
+            <source>label.syncGap</source>
+            <translation>Some messages from your other devices could not be fetched yet. They appear here once the server hands them over.</translation>
+        </message>
     </context>
     <context>
         <name>LimitsSection</name>
@@ -22402,6 +22406,34 @@ Reached at %2</translation>
         <message>
             <source>label.renameFailedBody</source>
             <translation>The name could not be kept. Try again.</translation>
+        </message>
+        <message>
+            <source>label.historyTitle</source>
+            <translation>Keep a sealed history on the server</translation>
+        </message>
+        <message>
+            <source>label.historyText</source>
+            <translation>Lets a device that was off for a long time catch up on its own. The server cannot open it; it sees its size.</translation>
+        </message>
+        <message>
+            <source>label.historyUsed</source>
+            <translation>%1 of %2.</translation>
+        </message>
+        <message>
+            <source>label.historyGap</source>
+            <translation>Some of your history could not be fetched yet.</translation>
+        </message>
+        <message>
+            <source>label.historyOffTitle</source>
+            <translation>Delete the sealed history?</translation>
+        </message>
+        <message>
+            <source>label.historyOffBody</source>
+            <translation>The sealed history is deleted from the server. Your devices then catch up only from each other and the mailbox.</translation>
+        </message>
+        <message>
+            <source>button.deleteHistory</source>
+            <translation>Delete</translation>
         </message>
     </context>
     <context>
