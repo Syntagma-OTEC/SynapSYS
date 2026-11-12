@@ -21,6 +21,7 @@
  *   devname:<deviceId>       the account's device names   {n, p}
  *   verified:<userId>        safety words confirmed       {fp}: the pinned keys' fingerprint
  *   agree:<userId>           history agreement            {o, i, m}
+ *   ident:dm                 the DM identity (17d-3)      {dh, sign}: never applied over another one held
  *   read:channel:<id>, read:dm:<peer>, pin:<conv>:<msgId>: FunctionAdapter, over state the controllers hold.
  */
 
@@ -175,6 +176,21 @@ namespace synapsys::network {
 
     private:
         std::function<void(const QString&, bool)> changed_;
+    };
+
+    /**
+     * @brief dm_identity: ident:dm → {dh, sign}, the identity's private keys (17d-3).
+     *
+     * Every linked device writes it, so the log holds the identity a device
+     * that recovers the account needs. Never applied over another identity
+     * held here (logged, ignored); taken only by a device that holds none.
+     * Read from its file at each scan, never cached.
+     */
+    class IdentityAdapter : public SyncAdapter {
+    public:
+        QString prefix() const override { return QStringLiteral("ident:"); }
+        QMap<QString, QJsonValue> items(const Context& ctx, const QString& within) const override;
+        bool apply(const Context& ctx, const QString& key, const QJsonValue& value) override;
     };
 
     /** @brief State a controller holds (read positions, DM unread, DM pins), through two functions. */

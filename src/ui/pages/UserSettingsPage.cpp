@@ -1149,7 +1149,7 @@ void UserSettingsPage::onSavePasswordButtonClicked() {
         pendingSave_ = PendingSave::Password;
         updateSaveButtons();
         socketManager.sendUpdateProfile(QString::number(currentUser.userId()), "", hashes.at(0), hashes.at(1), "", "");
-        emit passwordChangeSubmitted(oldSecret, newSecret, hashes.at(1));
+        emit passwordChangeSubmitted(oldSecret, newSecret);
     });
 }
 
@@ -1201,15 +1201,12 @@ void UserSettingsPage::onReplaceLocalKeysClicked() {
         return;
     }
 
-    // Asked first; the new key is made under the password once it is confirmed.
+    // Asked first; the new key is made under the password once it is confirmed, and the vault checks it.
     askToConfirm(this, tr("label.replaceLocalKeysConfirmTitle"), tr("label.replaceLocalKeysConfirmBody"), [this, current] {
-        const QString secret = storageSecretFor(current);
-        sendWithCredential(current, [this, secret](const QString& hash) {
-            if (replacingKeys_ || pendingSave_ == PendingSave::Password || passwordDeriving_) return;
-            replacingKeys_ = true;
-            updateSaveButtons();
-            emit localKeysReplaceRequested(secret, hash);
-        });
+        if (replacingKeys_ || pendingSave_ == PendingSave::Password || passwordDeriving_) return;
+        replacingKeys_ = true;
+        updateSaveButtons();
+        emit localKeysReplaceRequested(storageSecretFor(current));
     });
 }
 
@@ -1412,6 +1409,12 @@ void UserSettingsPage::addFormCards() {
     refreshFormCards();
 }
 
+void UserSettingsPage::setCodeWrapsMissing(bool missing) {
+    if (codeWrapsMissing_ == missing) return;
+    codeWrapsMissing_ = missing;
+    refreshFormCards();
+}
+
 void UserSettingsPage::refreshFormCards() {
     identityCard_->setTitle(tr("label.groupIdentity"));
     picturesCard_->setTitle(tr("label.groupPictures"), ui->pictureSpec->text());
@@ -1419,7 +1422,10 @@ void UserSettingsPage::refreshFormCards() {
 
     passwordCard_->setTitle(tr("label.groupPassword"));
     recoveryCard_->setTitle(tr("label.groupRecovery"), tr("label.groupRecoveryHint"));
-    backupRow_->setText(tr("label.backupCodesRow"), ui->labelBackupCodesInfo->text());
+    // Codes from before recovery on any device: one more line, in the hint's style, until new ones are made.
+    backupRow_->setText(tr("label.backupCodesRow"),
+                        codeWrapsMissing_ ? ui->labelBackupCodesInfo->text() + QLatin1Char('\n') + tr("label.backupCodesNoWraps")
+                                          : ui->labelBackupCodesInfo->text());
     phraseRow_->setText(tr("label.recoveryPhraseRow"), ui->labelRecoveryPhraseInfo->text());
     devicesCard_->retranslate();
     deviceCard_->setTitle(tr("label.groupThisDevice"));

@@ -11,6 +11,7 @@
 
 #include "src/network/DeviceNames.h"
 #include "src/network/DmConversationState.h"
+#include "src/network/DmIdentityService.h"
 #include "src/network/DmPeerIdentityStore.h"
 #include "src/network/FavouriteChannels.h"
 #include "src/network/LocalVault.h"
@@ -175,6 +176,33 @@ private slots:
         QVERIFY(DmPeerIdentityStore::load(kAccount, QStringLiteral("8"), kKey).verified);
         roundTrip(a, QStringLiteral("verified:8"), QJsonValue(QJsonValue::Null));
         QCOMPARE(told, (QList<bool>{ true, false }));
+    }
+
+    void anIdentityIsNeverTakenOverAnotherHeld() {
+        IdentityAdapter a;
+        QVERIFY(a.items(ctx(), QStringLiteral("ident:")).isEmpty());
+
+        // Held here: the log gets it; the same one read back changes nothing.
+        DmIdentityService::Identity held = DmIdentityService::generateAndStore(kAccount, kKey);
+        const QMap<QString, QJsonValue> items = a.items(ctx(), QStringLiteral("ident:"));
+        QCOMPARE(items.size(), 1);
+        QVERIFY(a.apply(ctx(), QStringLiteral("ident:dm"), items.value(QStringLiteral("ident:dm"))));
+
+        // Another identity in the log: refused, the one held stays.
+        DmIdentityService::Identity other = DmIdentityService::generateAndStore(QStringLiteral("B1B2C3D4E5F60718293A4B5C6D7E8F92"), kKey);
+        QVERIFY(!a.apply(ctx(), QStringLiteral("ident:dm"), DmIdentityService::toJson(other)));
+        QCOMPARE(DmIdentityService::load(kAccount, kKey).signPublicKey, held.signPublicKey);
+
+        // None here (a recovering device): taken.
+        DmIdentityService::remove(kAccount);
+        QVERIFY(a.apply(ctx(), QStringLiteral("ident:dm"), DmIdentityService::toJson(other)));
+        QCOMPARE(DmIdentityService::load(kAccount, kKey).signPublicKey, other.signPublicKey);
+
+        // Malformed or a deletion: nothing.
+        QVERIFY(!a.apply(ctx(), QStringLiteral("ident:dm"), QJsonValue(QJsonValue::Null)));
+        QVERIFY(!a.apply(ctx(), QStringLiteral("ident:dm"), QJsonObject{ { "dh", "AAAA" } }));
+        DmIdentityService::wipe(held);
+        DmIdentityService::wipe(other);
     }
 
     void readPositionClearsWhatWasSentBefore() {

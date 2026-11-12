@@ -527,6 +527,49 @@ private slots:
         QVERIFY(LinkTransfer::doneTag(mac, QString(32, QLatin1Char('e')), kDevice) != done);
     }
 
+    void theWriterGateTravelsLast() {
+        // 17d-3: who wrote to the sync log, after the names, handed to the sink as it is.
+        const QJsonObject gate{ { "listed", QJsonArray{ QString(32, QLatin1Char('a')), kDevice } },
+                                { "removed", QJsonObject{ { QString(32, QLatin1Char('a')), 30 } } } };
+        LinkTransfer::Writer w(isk_, header(), LinkTransfer::exportableFiles(kAccount),
+                               [this](const QString& name) { return LinkTransfer::readStore(kAccount, name, oldKey_); },
+                               { { kDevice, QStringLiteral("Desk") } });
+        w.setGate(gate);
+        QList<QByteArray> payloads;
+        while (!w.finished()) {
+            const QByteArray p = w.next();
+            if (p.isEmpty()) break;
+            payloads << p;
+        }
+        QList<Kind> kinds;
+        QJsonObject got;
+        LinkTransfer::Reader r(isk_, header(), [&](const LinkTransfer::Item& item) {
+            kinds << item.kind;
+            if (item.kind == Kind::Gate) got = item.json;
+            return true;
+        });
+        QCOMPARE(feed(r, payloads), Status::Finished);
+        QCOMPARE(kinds.last(), Kind::Gate);
+        QCOMPARE(got, gate);
+        QVERIFY(!LinkTransfer::writeStore(kAccount, QStringLiteral("gate"), gate, oldKey_));
+
+        // A malformed one is refused on the way in, and never written by a writer.
+        Forger f(isk_);
+        QByteArray plain = Forger::headerRecord();
+        const QByteArray bad = Forger::json({ { "listed", QJsonArray{ QStringLiteral("NOTANID") } }, { "removed", QJsonObject() } });
+        Forger::record(plain, 'I', Forger::json({ { "kind", "gate" }, { "name", "gate" }, { "size", bad.size() } }));
+        Forger::record(plain, 'D', bad);
+        LinkTransfer::Reader r2(isk_, header(), [](const LinkTransfer::Item&) { return true; });
+        QCOMPARE(r2.consume(f.payload(plain)), Status::Failed);
+
+        Forger f3(isk_);
+        QByteArray plain3 = Forger::headerRecord();
+        const QByteArray ok = Forger::json(gate);
+        Forger::record(plain3, 'I', Forger::json({ { "kind", "gate" }, { "name", "dm_peers_x.json" }, { "size", ok.size() } }));
+        LinkTransfer::Reader r3(isk_, header(), [](const LinkTransfer::Item&) { return true; });
+        QCOMPARE(r3.consume(f3.payload(plain3)), Status::Failed);
+    }
+
     void badDeviceNamesAreRefused() {
         Forger f(isk_);
         QByteArray plain = Forger::headerRecord();

@@ -29,12 +29,16 @@
 
 #include <QElapsedTimer>
 #include <QFuture>
+#include <QJsonObject>
 #include <QObject>
 #include <QStringList>
 #include <QString>
 
+#include <functional>
 #include <optional>
 
+#include "src/network/AccountKeys.h"
+#include "src/network/CodeWraps.h"
 #include "src/network/DeviceList.h"
 #include "src/network/PrekeyService.h"
 #include "src/network/DmIdentityService.h"
@@ -88,8 +92,11 @@ public:
      *
      * A vault still being opened is not installed when it is, and a pending
      * password change or recovery is forgotten. Call on logout.
+     *
+     * @param keepCodes Keeps a registration's codes waiting for their wraps (the reset a sign-in
+     *        starts with); a logout passes false, and they are wiped.
      */
-    void resetPending();
+    void resetPending(bool keepCodes = false);
 
     /** @return Where this device stands; see DeviceState. */
     DeviceState deviceState() const { return deviceState_; }
@@ -168,57 +175,67 @@ public slots:
      * that never comes (the connection ended) leaves both, and the next login
      * with a password keeps the one that password opens.
      *
-     * Until linked devices (17d) the backup codes wrap the master key, so a
-     * new key needs new codes: once the change is taken, they are asked for
-     * with @p newCredential, and shown.
+     * The backup codes stay: since 17d-3 they wrap the account's code key,
+     * not this key.
      *
      * @param oldSecret The storage secret currently on the vault (unused: the
      *        session holds the master key).
      * @param newSecret The new password's storage secret.
-     * @param newCredential The new password's credential, for the new codes; empty for none.
      */
-    void onPasswordChangeSubmitted(const QString& oldSecret, const QString& newSecret,
-                                   const QString& newCredential = QString());
+    void onPasswordChangeSubmitted(const QString& oldSecret, const QString& newSecret);
 
     /**
      * @brief Replaces this device's master key, with the password unchanged.
      *
      * Settings -> Security, "Replace local keys". Checks that @p storageSecret
-     * opens the vault, makes a new key under it, seals every file again in
-     * the background, and asks for new backup codes with @p credential.
-     * localKeysReplaced() says how it went.
+     * opens the vault, makes a new key under it and seals every file again in
+     * the background. The backup codes stay: they wrap the account's code
+     * key, not this key. localKeysReplaced() says how it went.
      *
      * @param storageSecret The current password's storage secret.
-     * @param credential The current password's credential, for the new codes.
      */
-    void replaceLocalKeys(const QString& storageSecret, const QString& credential);
+    void replaceLocalKeys(const QString& storageSecret);
 
     /**
-     * @brief Supplies this account's plaintext backup codes so wraps can be written.
+     * @brief Supplies a fresh set of backup codes whose wraps of the code key did not go with them (17d-3).
      *
-     * The wraps need an open vault, and provisioning and registration complete
-     * in no guaranteed order, so the codes are held until both are ready.
+     * Registration and a recovery phrase's new set: the codes are held
+     * until this device is linked and holds the code key (the first device
+     * makes it once the server answers first), then their wraps go up with
+     * CODE_WRAPS_SET, and the codes are wiped.
      *
      * @param accountId The account they belong to.
-     * @param codes The plaintext codes, held only until their wraps are written.
+     * @param codes The plaintext codes, held only until their wraps are made.
      */
     void onBackupCodesAvailable(const QString& accountId, const QStringList& codes);
-
     /**
-     * @brief Remembers a submitted backup-code recovery until the server rules on it.
+     * @brief Notes a submitted backup-code recovery until the server rules on it.
      *
-     * On success the master key is reopened through that code's wrap, so the
-     * account keeps its DM history, and replaced by a new one under the new
-     * password (LocalVault::recoverWithBackupCode).
+     * Nothing is done to this device's vault: the new password will not open
+     * it, the next sign-in starts a new one, and the code's wrap of the code
+     * key brings the account back (CodeRecoveryController).
      *
      * @param accountId The account being recovered.
-     * @param code The backup code supplied.
-     * @param newSecret The storage secret the new key is wrapped under.
      */
-    void onBackupCodeRecoverySubmitted(const QString& accountId,
-                                       const QString& code,
-                                       const QString& newSecret);
+    void onBackupCodeRecoverySubmitted(const QString& accountId);
+    /**
+     * @brief What a set of codes wraps on the server: the code key and the keyring with the identity.
+     * @param keys The pair to wrap; nullptr for the one held (a removal passes the pair it is about to install).
+     * @return It (wipe it), or nothing while there is no account, identity or key pair.
+     */
+    std::optional<network::CodeWraps::Material> codeMaterial(const network::AccountKeys::Keys* keys = nullptr) const;
 
+    /** @brief Where the keyring wrap takes who wrote to the sync log (SyncLogController::gateSeed()). */
+    void setGateSource(std::function<QJsonObject()> source) { gateSource_ = std::move(source); }
+    /**
+     * @brief Takes up an identity a backup code's keyring brought (written to disk by the caller).
+     *
+     * For CodeRecoveryController before this device adds itself to the list:
+     * the session holds it from now on and prekeys made under the old one go.
+     *
+     * @return Whether the identity changed; false while linked.
+     */
+    bool adoptRecoveredIdentity();
     /**
      * @brief Remembers a submitted seed-phrase recovery until the server rules on it.
      *
@@ -291,6 +308,12 @@ signals:
     void deviceListLost();
 
     /**
+     * @brief Start over is through: this device's first list is taken, and it is the account's only one.
+     *        The server dropped the backup codes with it (17d-3): new ones are made now.
+     */
+    void startedOver();
+
+    /**
      * @brief Setup failed; the session is left without DM identity.
      * @param error What went wrong.
      */
@@ -320,8 +343,15 @@ signals:
      */
     void localKeysReplaced(bool ok, const QString& error);
 
-    /** @brief The backup codes no longer keep this device's history: new ones should be made. */
-    void backupCodesStale();
+    /**
+     * @brief Whether the account's backup codes wrap its code key on the server (17d-3).
+     *
+     * From a linked HELLO answer that says so, a set of codes whose wraps
+     * went, and Start over (the server drops them with the old keys).
+     *
+     * @param present false while codes work only on a device already linked.
+     */
+    void codeWrapsReported(bool present);
 
 private:
     /** @brief The per-login session state. */
@@ -490,11 +520,7 @@ private:
                          const QList<QByteArray>& oldKeys = {});
 
     /**
-     * @brief A fresh set of codes arrived; rewrite the wraps for this account.
-     *
-     * Takes the account from the session rather than the wire, since
-     * regeneration is only possible while logged in.
-     *
+     * @brief A fresh set of codes was taken: their wraps went with them, or are made now.
      * @param codes The plaintext codes just issued.
      */
     void onBackupCodesRegenerated(const QStringList& codes);
@@ -507,7 +533,7 @@ private:
      */
     void onPasswordChangeCompleted();
 
-    /** @brief Writes the backup-code wraps if both codes and an open vault exist. */
+    /** @brief Sends the held codes' wraps once this device is linked and holds the code key. */
     void applyPendingBackupCodeWraps();
 
     /** @brief Acts on whichever recovery was in flight. */
@@ -540,9 +566,6 @@ private:
     /** @brief The new master key the pending password change made; wiped when it settles. */
     QByteArray pendingNewKey_;
 
-    /** @brief The new password's credential, for the new backup codes once the change is taken. */
-    QString pendingCredential_;
-
     /** @brief A replaceLocalKeys() is running. */
     bool replacing_ = false;
 
@@ -558,18 +581,22 @@ private:
     /** @brief See PasswordAnswer. */
     PasswordAnswer passwordAnswer_ = PasswordAnswer::None;
 
-    /** @brief The last fire-and-forget vault write on a worker (backup-code wraps, recovery). */
+    /** @brief The last fire-and-forget vault write on a worker (none since 17d-3; a password change still waits on it). */
     QFuture<void> vaultWork_;
 
     /** @brief Account the pending backup codes belong to. */
     QString     pendingCodesAccountId_;
 
     /**
-     * @brief Plaintext backup codes, held only until their wraps are written.
+     * @brief Plaintext backup codes, held only until their wraps of the code key are made.
      *
-     * Never persisted in any form other than the wraps themselves.
+     * Never persisted; held in memory only.
      */
     QStringList pendingBackupCodes_;
+
+    /** @brief The server's id of that set (SocketManager::lastCodeSetId()), sent with its wraps. */
+    QByteArray pendingCodesSetId_;
+    std::function<QJsonObject()> gateSource_;
 
     /**
      * @brief Which recovery is waiting on the server, if any.
@@ -579,7 +606,7 @@ private:
      */
     enum class PendingRecovery {
         None,       ///< Nothing is in flight.
-        BackupCode, ///< A backup-code recovery, which keeps the DM history.
+        BackupCode, ///< A backup-code recovery, which keeps the history (CodeRecoveryController).
         SeedPhrase  ///< A seed-phrase recovery, which purges it.
     };
 

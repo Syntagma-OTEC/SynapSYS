@@ -35,7 +35,6 @@ namespace {
 
     // Versioned, so a future change to the derivation is distinguishable rather
     // than silently producing wraps that no longer open.
-    constexpr auto  kBackupDomain = "synapsys-dm-vault-backup-v1";
     constexpr auto  kDeviceDomain = "synapsys-dm-vault-device-v1";
     constexpr auto  kKeyIdDomain  = "SynapSYS/vault/key-id/v1";
 
@@ -50,12 +49,9 @@ namespace {
     constexpr int   kMaxPending = 4;
 
     // A password is the one secret here a person chose, so its wrap costs the
-    // most to guess. A backup code and a device key are random already, and a
-    // vault holds ten of the codes; they keep the lighter setting.
+    // most to guess. A device key is random already and keeps the lighter setting.
     constexpr unsigned long long kPasswordOps = crypto_pwhash_OPSLIMIT_MODERATE;
     constexpr size_t             kPasswordMem = crypto_pwhash_MEMLIMIT_MODERATE;
-    constexpr unsigned long long kBackupOps   = crypto_pwhash_OPSLIMIT_INTERACTIVE;
-    constexpr size_t             kBackupMem   = crypto_pwhash_MEMLIMIT_INTERACTIVE;
 
     QByteArray b64(const QJsonObject& obj, const char* key) {
         return QByteArray::fromBase64(obj[QLatin1String(key)].toString().toLatin1());
@@ -462,11 +458,7 @@ void LocalVault::dropWrapsNotHolding(QJsonObject& vault, const QString& kid, con
     QJsonArray kept;
     for (const QJsonValue& v : vault["wraps"].toArray()) {
         const QJsonObject w = v.toObject();
-        if (types.contains(w["type"].toString()) && w["holds"].toString() != kid) {
-            // Until new codes are wrapped, a code recovers the account and not this device's history.
-            if (w["type"].toString() == QLatin1String(kWrapBackup)) vault["codesStale"] = true;
-            continue;
-        }
+        if (types.contains(w["type"].toString()) && w["holds"].toString() != kid) continue;
         kept.push_back(v);
     }
     vault["wraps"] = kept;
@@ -497,13 +489,6 @@ bool LocalVault::isCurrentKey(const QJsonObject& vault, const QString& kid) {
         anyHolds = true;
     }
     return legacy || !anyHolds;
-}
-
-bool LocalVault::backupCodesStale(const QString& accountId) {
-    if (!isAccountId(accountId)) return false;
-
-    const QMutexLocker locked(&vaultFileLock());
-    return readJson(vaultPathFor(accountId)).value("codesStale").toBool();
 }
 
 bool LocalVault::hasPendingChange(const QString& accountId) {
@@ -797,128 +782,35 @@ QByteArray LocalVault::newDeviceKey() {
     return key;
 }
 
-// --- Backup-code wraps ---
+// --- Backup-code wraps (17c, gone since 17d-3) ---
 
-QString LocalVault::backupCodeSecret(const QString& code) {
-    // In the one form a code is checked in, however it was typed. Anything
-    // that is not a code has no secret, so it opens nothing.
-    const QString normalizedCode = synapsys::auth::normalizedBackupCode(code);
-    if (normalizedCode.isEmpty()) return QString();
-    const QByteArray normalized = normalizedCode.toUtf8();
+int LocalVault::dropBackupCodeWraps(const QString& accountId) {
+    if (!isAccountId(accountId)) return 0;
 
-    QCryptographicHash h(QCryptographicHash::Sha256);
-    h.addData(QByteArrayLiteral(kBackupDomain));
-    h.addData(normalized);
-    return QString::fromLatin1(h.result().toHex());
-}
-
-void LocalVault::setBackupCodeWraps(const QString& accountId,
-                                    const QByteArray& masterKey,
-                                    const QStringList& codes)
-{
-    // Always the vault's current key, as for the device wrap. A rotation
-    // that ended while the codes were being wrapped has a key that replaced
-    // this one: wrapped again under that, once.
-    for (int attempt = 0; attempt < 2; ++attempt) {
-        // The slow part first, outside the lock: a derivation per code.
-        QByteArray key = sealingKey(masterKey);
-        QJsonArray made;
-        for (const QString& code : codes) {
-            const QString secret = backupCodeSecret(code);
-            if (secret.isEmpty()) continue;
-            made.push_back(makeWrap(key, secret, kWrapBackup, kBackupOps, kBackupMem));
-        }
-        const QString kid = keyId(key);
-        wipe(key);
-
-        const QMutexLocker locked(&vaultFileLock());
-        const QString path = vaultPathFor(accountId);
-        if (!QFile::exists(path))
-            throw std::runtime_error("No vault to add backup-code wraps to");
-
-        QJsonObject vault = readJson(path);
-        if (!isCurrentKey(vault, kid)) continue;
-
-        QJsonArray kept;
-        for (const QJsonValue& v : vault["wraps"].toArray()) {
-            if (v.toObject()["type"].toString() != QLatin1String(kWrapBackup))
-                kept.push_back(v);
-        }
-        for (const QJsonValue& w : made) kept.push_back(w);
-
-        vault["version"] = kVaultVersion;
-        vault["wraps"]   = kept;
-        vault.remove("codesStale");
-        writeJsonAtomically(path, vault);
-        return;
-    }
-    throw std::runtime_error("Not the vault's current key");
-}
-
-int LocalVault::backupCodeWrapCount(const QString& accountId) {
-    const QJsonObject vault = readJson(vaultPathFor(accountId));
-    int n = 0;
-    for (const QJsonValue& v : vault["wraps"].toArray()) {
-        if (v.toObject()["type"].toString() == QLatin1String(kWrapBackup)) ++n;
-    }
-    return n;
-}
-
-void LocalVault::recoverWithBackupCode(const QString& accountId,
-                                       const QString& code,
-                                       const QString& newStorageSecret)
-{
     const QMutexLocker locked(&vaultFileLock());
-    const QString path = vaultPathFor(accountId);
-    if (!QFile::exists(path))
-        throw std::runtime_error("No vault on this device for that account");
+    return dropBackupCodeWrapsLocked(vaultPathFor(accountId));
+}
 
+int LocalVault::dropBackupCodeWrapsLocked(const QString& path) {
+    if (!QFile::exists(path)) return 0;
+
+    // The codes open the account's code key on the server now, never this device's master key.
     QJsonObject vault = readJson(path);
-
-    const QString secret = backupCodeSecret(code);
-    if (secret.isEmpty())
-        throw std::runtime_error("That is not a backup code");
-
-    QByteArray masterKey = openWrapOfType(vault, kWrapBackup, secret);
-    if (masterKey.size() != crypto_secretbox_KEYBYTES)
-        throw std::runtime_error("No backup-code wrap on this device matches that code");
-
-    // Replaced, as at a password change, and settled at once: the server has
-    // taken the new password. The key the code opened, and the old keys of a
-    // rotation still running, stay in the vault until everything is sealed
-    // again under the new one.
-    QList<QByteArray> oldKeys{ masterKey };
-    oldKeys += openOldKeys(vault.value("rotation").toObject(), masterKey);
-    // Every one of them: what is still sealed under the oldest is read with it.
-    while (oldKeys.size() > kMaxStoredOldKeys) {
-        wipe(oldKeys.last());
-        oldKeys.removeLast();
-    }
-    wipe(masterKey);
-
-    QByteArray newKey(crypto_secretbox_KEYBYTES, 0);
-    randombytes_buf(newKey.data(), static_cast<size_t>(newKey.size()));
-
-    // Every password, backup-code and device wrap holds the old key, the spent
-    // code's among them: none of them opens the vault any more.
     QJsonArray kept;
+    int dropped = 0;
     for (const QJsonValue& v : vault["wraps"].toArray()) {
-        const QString type = v.toObject()["type"].toString();
-        if (type == QLatin1String(kWrapPassword) || type == QLatin1String(kWrapBackup)
-            || type == QLatin1String(kWrapDevice))
+        if (v.toObject()["type"].toString() == QLatin1String(kWrapBackup)) {
+            ++dropped;
             continue;
+        }
         kept.push_back(v);
     }
-    kept.push_back(makeWrap(newKey, newStorageSecret, kWrapPassword, kPasswordOps, kPasswordMem));
+    if (dropped == 0 && !vault.contains("codesStale")) return 0;
 
-    vault["version"]  = kVaultVersion;
-    vault["wraps"]    = kept;
-    vault["rotation"] = makeRotationEntry(newKey, oldKeys);
-    vault.remove("pending");
-    wipe(oldKeys);
-    wipe(newKey);
-
+    vault["wraps"] = kept;
+    vault.remove("codesStale");
     writeJsonAtomically(path, vault);
+    return dropped;
 }
 
 int LocalVault::purge(const QString& accountId) {
@@ -1092,6 +984,11 @@ int LocalVault::setAside(const QString& accountId) {
                          + QDateTime::currentDateTimeUtc().toString(QStringLiteral("yyyyMMddhhmmss"));
 
     if (!isAccountId(accountId)) return 0;
+
+    // The vault kept aside keeps no wraps of its master key by a backup code (17c): a code no longer
+    // opens anything on this device, and must not open what was set aside either. Called with the
+    // vault files' lock held (unlock()).
+    dropBackupCodeWrapsLocked(vaultPathFor(accountId));
 
     int moved = 0;
     QStringList files = storeFilesFor(accountId);

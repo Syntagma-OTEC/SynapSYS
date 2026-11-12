@@ -11,23 +11,24 @@
  * two recovery paths behave differently on purpose:
  *
  *   - PASSWORD wrap - the everyday one.
- *   - BACKUP wraps  - one per unused backup code. Recovering with a backup
- *                     code reopens the master key, so the account keeps its
- *                     DM identity, session keys and history.
+ *   - BACKUP wraps  - one per backup code, until 17d-3. The codes open the
+ *                     account's code key on the server now (CodeWraps.h),
+ *                     never this master key; wraps left from before are
+ *                     removed when the vault opens (dropBackupCodeWraps()).
  *   - DEVICE wrap   - at most one, while the login is remembered on this
  *                     device: a random key kept in the system's credential
  *                     store opens it, so nothing derived from the password
  *                     is kept anywhere. Forgetting the login removes it, and
  *                     a password change leaves it as it is.
  *
- * The master key is replaced at every password change, at a backup-code
- * recovery and when asked for (Phase 17c): a new one is made, the old one is
+ * The master key is replaced at every password change and when asked for
+ * (Phase 17c): a new one is made, the old one is
  * kept in the vault sealed under the new one, and every file is sealed again
  * under the new key in the background (VaultRotation). Each envelope names
  * the key it is sealed under ("kid"), so nothing waits for that: a file opens
  * under whichever key it names. When no file names an old key any more, the
  * old keys leave the vault. A copy of the vault taken before, with the old
- * password or code, then opens only what was in that copy.
+ * password, then opens only what was in that copy.
  *
  * Seed-phrase recovery has no wrap, deliberately. It is the nuclear option:
  * it restores access to the account and destroys the DM material on the
@@ -226,16 +227,6 @@ namespace synapsys::network {
         static bool hasPendingChange(const QString& accountId);
 
         /**
-         * @brief Whether a rotation dropped the backup-code wraps and no new ones were wrapped since.
-         *
-         * The codes still recover the account, but not this device's history,
-         * until new ones are made.
-         *
-         * @param accountId The account.
-         */
-        static bool backupCodesStale(const QString& accountId);
-
-        /**
          * @brief Adds a password wrap of the current key under @p newSecret, keeping the one there.
          *
          * For a password change whose rotation could not be made: the key
@@ -397,61 +388,25 @@ namespace synapsys::network {
          */
         static QString boundServer(const QString& accountId);
 
-        // --- Backup-code wraps ---------------------------------------------------
+        // --- Backup-code wraps (17c, gone since 17d-3) -------------------------------
 
         /**
-         * @brief Derives the wrapping secret for one backup code.
+         * @brief Removes the backup-code wraps a vault from before 17d-3 holds.
          *
-         * Reads a code however it was typed, as
-         * synapsys::auth::normalizedBackupCode() does. Domain-separated from
-         * every other use of the code, the verifier the server holds included.
+         * The codes open the account's code key on the server now
+         * (CodeWraps.h); a wrap of the master key under a code would only be
+         * one more way into this device's files.
          *
-         * @param code One backup code, as the user typed it.
-         * @return The secret that wraps the master key for that code; empty
-         *         for something that is not a code.
+         * @param accountId The account.
+         * @return How many went.
          */
-        static QString backupCodeSecret(const QString& code);
+        static int dropBackupCodeWraps(const QString& accountId);
 
-        /**
-         * @brief Replaces every backup wrap with one per code in @p codes.
-         *
-         * Replaces rather than appends: regenerating invalidates the old codes
-         * on the server, so their wraps have to go with them.
-         *
-         * @param accountId The account whose vault to rewrite.
-         * @param masterKey The master key to wrap.
-         * @param codes The full current set of backup codes.
-         */
-        static void setBackupCodeWraps(const QString& accountId,
-                                       const QByteArray& masterKey,
-                                       const QStringList& codes);
+    private:
+        /** @brief dropBackupCodeWraps() on the vault file at @p path, the vault files' lock already held. */
+        static int dropBackupCodeWrapsLocked(const QString& path);
 
-        /**
-         * @brief How many unused backup-code wraps this vault holds.
-         * @param accountId The account to count for.
-         * @return The number of wraps, zero if there is no vault.
-         */
-        static int backupCodeWrapCount(const QString& accountId);
-
-        /**
-         * @brief Reopens the master key with @p code and replaces it, under
-         *        @p newStorageSecret.
-         *
-         * A rotation, settled at once: the key the code opened is kept as an
-         * old key, so everything sealed under it stays readable until it is
-         * sealed again. Every backup-code wrap goes, the spent code's because
-         * the server has spent it, the others' because they hold the old
-         * key; so does the device wrap.
-         *
-         * @param accountId The account being recovered.
-         * @param code The backup code the user supplied.
-         * @param newStorageSecret The storage secret to wrap under from now on.
-         * @throws std::runtime_error if there is no vault, or no wrap matching
-         *         @p code. The file is left untouched.
-         */
-        static void recoverWithBackupCode(const QString& accountId,
-                                          const QString& code,
-                                          const QString& newStorageSecret);
+    public:
 
         /**
          * @brief Deletes the vault and every DM store file for this account,
@@ -802,7 +757,6 @@ namespace synapsys::network {
         /**
          * @brief Removes the wraps that hold another key than the one named.
          *
-         * Notes in the vault when backup-code wraps went ("codesStale").
          * @param vault The vault to edit in place.
          * @param kid The key id the wraps kept must hold.
          * @param types Which kinds of wrap to look at.

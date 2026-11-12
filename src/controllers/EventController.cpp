@@ -1,4 +1,5 @@
 #include "EventController.h"
+#include "src/ui/components/dialogs/RemoveDeviceDialog.h"
 #include "ui_chatPage.h"
 #include "src/ui/pages/ChatPage.h"
 #include "src/ui/pages/LoginPage.h"
@@ -251,15 +252,21 @@ void EventController::onRegisterSuccessful(
 void EventController::onBackupCodesRegenerated(const QStringList& backupCodes) {
     auto* page = new RecoveryDetailsPage(RecoveryDetailsPage::Occasion::NewBackupCodes, QString(), backupCodes, QStringList());
 
-    // Made anew for a device's removal: the removed device knew the old codes' key.
-    if (const QString device = removingDevice_ ? removingDevice_() : QString(); !device.isEmpty())
+    // A device that made room for this one, or Start over (17d-3); made anew for a device's removal: the
+    // removed device knew the old codes' key.
+    if (const QString line = leadLine_ ? leadLine_() : QString(); !line.isEmpty())
+        page->setLeadLine(line);
+    else if (const QString device = removingDevice_ ? removingDevice_() : QString(); !device.isEmpty())
         page->setLeadLine(QCoreApplication::translate("EventController", "label.codesAfterDeviceRemoved").arg(device));
+    else if (spentCode_ && spentCode_())
+        page->setLeadLine(QCoreApplication::translate("EventController", "label.codesAfterCodeRecovery"));
     uiController->showRecoveryDetails(page);
 }
 
 void EventController::onBackupCodeRegenerationFailed(const QString& error) {
-    // A removal's own pop-up says it, next to the password it was about.
+    // A removal's own pop-up says it, next to the password it was about; so does any other password step.
     if (removingDevice_ && !removingDevice_().isEmpty()) return;
+    if (RemoveDeviceDialog::stepOpen()) return;
 
     prompts_->warn(
         QCoreApplication::translate("EventController", "messageBox.backupCodeRegenFailed.title"),

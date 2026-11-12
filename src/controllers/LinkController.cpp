@@ -123,6 +123,11 @@ void LinkController::setIdentityCheck(std::function<bool()> check) {
     identityCheck_ = std::move(check);
 }
 
+void LinkController::setGateHooks(std::function<QJsonObject()> source, std::function<bool(const QJsonObject&)> sink) {
+    gateSource_ = std::move(source);
+    gateSink_ = std::move(sink);
+}
+
 void LinkController::setOwnControlSender(std::function<bool(const QString&)> sender) {
     ownControlSender_ = std::move(sender);
 }
@@ -437,7 +442,9 @@ void LinkController::onHandshake(const QJsonObject& msg) {
                                        QString() };
 
         // Every item sealed under this device's own key as it comes; the names kept where they belong.
-        auto sink = [account, key, ownId](const LinkTransfer::Item& item) -> bool {
+        auto sink = [account, key, ownId, gateSink = gateSink_](const LinkTransfer::Item& item) -> bool {
+            // Who wrote to the sync log: for its first read, which starts once this device is linked.
+            if (item.kind == LinkTransfer::Kind::Gate) return !gateSink || gateSink(item.json);
             if (item.kind != LinkTransfer::Kind::Devices)
                 return LinkTransfer::writeStore(account, item.name, item.json, key);
 
@@ -534,6 +541,7 @@ bool LinkController::accept(const QString& name) {
 
     writer_ = std::make_unique<LinkTransfer::Writer>(isk_, header, LinkTransfer::exportableFiles(account), readStore, names, progress);
     writer_->setDevicePlatforms(platforms);
+    if (gateSource_) writer_->setGate(gateSource_());
     wipeBytes(isk_);
 
     sendHandshake({ {"t", "go"} });
@@ -616,7 +624,14 @@ void LinkController::takeUpLink() {
 }
 
 void LinkController::onDeviceLinked() {
-    if (role_ != Role::NewDevice || state_ != State::Finishing) return;
+    if (role_ != Role::NewDevice) return;
+
+    // Linked another way (a backup code, 17d-3) while its words waited: they are of no use now, and a
+    // link of another device from here would find this one busy.
+    if (state_ != State::Finishing) {
+        if (state_ != State::Done && state_ != State::Failed) cancel();
+        return;
+    }
 
     const DeviceIdentity::Device own = DeviceIdentity::load(session_->dmAccountId(), session_->dmMasterKey());
     clearLink();
@@ -647,9 +662,11 @@ void LinkController::fail(const QString& error, int retryAfterSeconds, bool tell
         return;
     }
 
-    // Words are good for one try: the new device shows a new set at once.
+    // Words are good for one try: the new device shows a new set at once. Not when another new device
+    // of the account took the server's one place for waiting words: new ones here would take it back,
+    // and the two would replace each other for ever. The page offers new words instead.
     if (role == Role::NewDevice && !session_->isDmDeviceLinked() && error != QLatin1String("NOT_UNLINKED")
-        && error != QLatin1String("DISCONNECTED"))
+        && error != QLatin1String("DISCONNECTED") && error != QLatin1String("REPLACED"))
         startNewDevice();
 }
 

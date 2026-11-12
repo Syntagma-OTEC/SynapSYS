@@ -1595,7 +1595,7 @@ You will be shown the new codes once. Continue?</translation>
         </message>
         <message>
             <source>label.localKeysInfo</source>
-            <translation>Everything this device keeps for your account is sealed under a key your password opens. Replace it if a copy of these files may have leaked together with your password. You get new backup codes.</translation>
+            <translation>Everything this device keeps for your account is sealed under a key your password opens. Replace it if a copy of these files may have leaked together with your password. Your backup codes stay as they are.</translation>
         </message>
         <message>
             <source>label.replaceLocalKeysButton</source>
@@ -1609,7 +1609,7 @@ You will be shown the new codes once. Continue?</translation>
             <source>label.replaceLocalKeysConfirmBody</source>
             <translation>This device makes a new key and seals everything it keeps under it again, in the background. A copy of these files taken before, even with your password, opens nothing written afterwards.
 
-All eight of your current backup codes stop working, and you will be shown new ones once. Continue?</translation>
+Your backup codes keep working. Continue?</translation>
         </message>
         <message>
             <source>label.replaceLocalKeysDoneTitle</source>
@@ -1617,7 +1617,7 @@ All eight of your current backup codes stop working, and you will be shown new o
         </message>
         <message>
             <source>label.replaceLocalKeysDoneBody</source>
-            <translation>Everything on this device is being sealed again under the new key; you can go on using the app meanwhile. Keep the new backup codes somewhere safe.</translation>
+            <translation>Everything on this device is being sealed again under the new key; you can go on using the app meanwhile.</translation>
         </message>
         <message>
             <source>label.replaceLocalKeysFailedTitle</source>
@@ -1638,6 +1638,10 @@ All eight of your current backup codes stop working, and you will be shown new o
         <message>
             <source>errorMsg.replaceLocalKeysPending</source>
             <translation>A password change was not confirmed by the server yet. Sign out and in again with your password, then try once more.</translation>
+        </message>
+        <message>
+            <source>label.backupCodesNoWraps</source>
+            <translation>Your backup codes work only on a device that is already linked. Generate new codes to recover on any device.</translation>
         </message>
     </context>
     <context>
@@ -1812,6 +1816,22 @@ All eight of your current backup codes stop working, and you will be shown new o
         <message>
             <source>label.codesAfterDeviceRemoved</source>
             <translation>%1 knew the old codes&apos; key, so they no longer work.</translation>
+        </message>
+        <message>
+            <source>label.codesAfterCodeRecovery</source>
+            <translation>The code you used is spent; here are new ones.</translation>
+        </message>
+        <message>
+            <source>label.codesAfterRoomMade</source>
+            <translation>%1 was removed to make room.</translation>
+        </message>
+        <message>
+            <source>label.codesAfterRoomMadeUnnamed</source>
+            <translation>The device used longest ago was removed to make room.</translation>
+        </message>
+        <message>
+            <source>label.codesAfterStartOver</source>
+            <translation>Starting over ended your old codes; here are new ones.</translation>
         </message>
     </context>
     <context>
@@ -22498,6 +22518,46 @@ Reached at %2</translation>
             <source>errorMsg.removeDeviceFailed</source>
             <translation>The device could not be removed (%1). Try again.</translation>
         </message>
+        <message>
+            <source>label.finishRoomTitle</source>
+            <translation>Finish making room</translation>
+        </message>
+        <message>
+            <source>label.finishRoomText</source>
+            <translation>%1 was removed to make room for this device. Enter your password to give your other devices new keys and make new backup codes.</translation>
+        </message>
+        <message>
+            <source>label.finishRoomTextUnnamed</source>
+            <translation>The device used longest ago was removed to make room for this device. Enter your password to give your other devices new keys and make new backup codes.</translation>
+        </message>
+        <message>
+            <source>button.finishRoom</source>
+            <translation>Finish</translation>
+        </message>
+        <message>
+            <source>button.finishingRoom</source>
+            <translation>Finishing…</translation>
+        </message>
+        <message>
+            <source>label.startOverCodesTitle</source>
+            <translation>Make new backup codes</translation>
+        </message>
+        <message>
+            <source>label.startOverCodesText</source>
+            <translation>Starting over ended your old backup codes. Enter your password to make new ones.</translation>
+        </message>
+        <message>
+            <source>button.makeCodes</source>
+            <translation>Make codes</translation>
+        </message>
+        <message>
+            <source>button.makingCodes</source>
+            <translation>Making codes…</translation>
+        </message>
+        <message>
+            <source>errorMsg.stepWrongPassword</source>
+            <translation>That password is not right. Try again.</translation>
+        </message>
     </context>
     <context>
         <name>LinkDeviceDialog</name>
@@ -22727,6 +22787,109 @@ Reached at %2</translation>
         <message>
             <source>label.linkReasonBusy</source>
             <translation>Another device is being linked right now. Try again when it is done.</translation>
+        </message>
+        <message>
+            <source>button.useBackupCode</source>
+            <translation>Use a backup code</translation>
+        </message>
+        <message>
+            <source>label.restoring</source>
+            <translation>Restoring your account from the sealed history…</translation>
+        </message>
+        <message>
+            <source>label.restoringPercent</source>
+            <translation>Restoring your account from the sealed history · %1%</translation>
+        </message>
+        <message>
+            <source>label.restoreReasonNoWrap</source>
+            <translation>These codes were made before recovery on any device. Use another device, or start over.</translation>
+        </message>
+        <message>
+            <source>label.restoreReasonNoIdent</source>
+            <translation>Your devices have not saved a recoverable copy yet.</translation>
+        </message>
+        <message>
+            <source>label.restoreReasonFull</source>
+            <translation>This account already has the most devices it can. Remove one from a linked device, or start over.</translation>
+        </message>
+        <message>
+            <source>label.restoreReasonFailed</source>
+            <translation>Your account could not be restored here. Try again with another code.</translation>
+        </message>
+        <message>
+            <source>label.linkReasonReplaced</source>
+            <translation>Another new device of this account is showing words now. Get new words to link this one instead.</translation>
+        </message>
+    </context>
+    <context>
+        <name>BackupCodeDialog</name>
+        <message>
+            <source>label.backupCodeTitle</source>
+            <translation>Use a backup code</translation>
+        </message>
+        <message>
+            <source>label.backupCodeText</source>
+            <translation>Type one of your backup codes. Your account comes to this device with its history, and the code stops working.</translation>
+        </message>
+        <message>
+            <source>label.backupCodeField</source>
+            <translation>Backup code</translation>
+        </message>
+        <message>
+            <source>placeholder.backupCode</source>
+            <translation>XXXX-XXXX-XXXX</translation>
+        </message>
+        <message>
+            <source>button.close</source>
+            <translation>Close</translation>
+        </message>
+        <message>
+            <source>button.cancel</source>
+            <translation>Cancel</translation>
+        </message>
+        <message>
+            <source>button.continue</source>
+            <translation>Continue</translation>
+        </message>
+        <message>
+            <source>button.checkingCode</source>
+            <translation>Checking…</translation>
+        </message>
+        <message>
+            <source>errorMsg.backupCodeWrong</source>
+            <translation>That code does not work. Check it, or use another one.</translation>
+        </message>
+        <message>
+            <source>errorMsg.backupCodeNoWrap</source>
+            <translation>These codes were made before recovery on any device. Use another device, or start over.</translation>
+        </message>
+        <message>
+            <source>errorMsg.backupCodeRateLimited</source>
+            <translation>Too many tries. Wait a few minutes, then try again.</translation>
+        </message>
+        <message>
+            <source>errorMsg.backupCodeFailed</source>
+            <translation>The code could not be checked. Try again.</translation>
+        </message>
+        <message>
+            <source>label.backupCodePassword</source>
+            <translation>Password</translation>
+        </message>
+        <message>
+            <source>label.backupCodeRoom</source>
+            <translation>This account has the most devices it can have, so the device used longest ago will be removed to make room for this one.</translation>
+        </message>
+        <message>
+            <source>label.backupCodeRoomPassword</source>
+            <translation>This account has the most devices it can have, so the device used longest ago will be removed to make room for this one. Enter your password to finish removing it.</translation>
+        </message>
+        <message>
+            <source>errorMsg.backupCodeFull</source>
+            <translation>This account has more devices than it can have, so none can make room. Remove one from a linked device, or start over.</translation>
+        </message>
+        <message>
+            <source>errorMsg.backupCodeNoCredential</source>
+            <translation>The password could not be checked. Try again.</translation>
         </message>
     </context>
 </TS>

@@ -519,6 +519,166 @@ private slots:
         QVERIFY(chain.missing(kOther).isEmpty());
     }
 
+    void foldGoesOverRowsUnreadableForAWeek() {
+        // Rows nobody here can open: a week after first met they are folded over (17d-3), not blocking.
+        SyncFoldLimit limit;
+        QVERIFY(limit.take(10, SyncGate::Verdict::Counts));
+        QVERIFY(limit.take(11, SyncGate::Verdict::Stale));
+        QVERIFY(limit.take(12, SyncGate::Verdict::Counts));
+        QCOMPARE(limit.stale(), 1);
+        QVERIFY(!limit.stopped());
+        QCOMPARE(limit.last(), 12);
+
+        // Before the week, a row that does not open still stops the fold before it.
+        SyncFoldLimit early;
+        QVERIFY(early.take(10, SyncGate::Verdict::Counts));
+        QVERIFY(!early.take(11, SyncGate::Verdict::Refused));
+        QCOMPARE(early.stoppedAt(), 11);
+    }
+
+    void staleOnlyUnderAnSkNoDeviceHolds() {
+        // 17d-3 (K1): a week after first met, under an SK version this device lacks, no newer than its newest.
+        constexpr qint64 week = SyncGate::kStaleAfterMs;
+        const qint64 now = 100 * week;
+        const qint64 met = now - week;
+        QVERIFY(SyncGate::goesStale(false, true, 2, 3, false, met, now));
+        QVERIFY(SyncGate::goesStale(false, true, 3, 3, false, met, now));
+
+        // Not before the week, nor when it was never noted.
+        QVERIFY(!SyncGate::goesStale(false, true, 2, 3, false, met + 1, now));
+        QVERIFY(!SyncGate::goesStale(false, true, 2, 3, false, 0, now));
+
+        // An SK held here that does not open it (damaged, forged): never.
+        QVERIFY(!SyncGate::goesStale(false, false, 2, 3, false, met, now));
+
+        // A newer version than any held here: on its way, unless a sibling holds none of it either.
+        QVERIFY(!SyncGate::goesStale(false, true, 4, 3, false, met, now));
+        QVERIFY(SyncGate::goesStale(false, true, 4, 3, true, met, now));
+
+        // A snapshot page, or a row naming no version: never.
+        QVERIFY(!SyncGate::goesStale(true, true, 2, 3, false, met, now));
+        QVERIFY(!SyncGate::goesStale(false, true, 0, 3, true, met, now));
+    }
+
+    void aSeedNamesTheWritersAListNoLongerHas() {
+        // 17d-3: the gate as a seed, removed devices first, and read back strictly.
+        const QString gone = QString(32, QLatin1Char('a'));
+        const QString left = QString(32, QLatin1Char('b'));
+        SyncGate old;
+        old.takeList({ kDev, gone, left }, kDev, 0);
+        old.takeList({ kDev, left }, kDev, 40);
+        const QJsonObject json = old.seedJson();
+        QCOMPARE(json.value("listed").toArray().first().toString(), gone);
+        QCOMPARE(json.value("removed").toObject().value(gone).toDouble(), 40.0);
+        const std::optional<SyncGate::Seed> seed = SyncGate::parseSeed(json);
+        QVERIFY(seed);
+        QCOMPARE(seed->listed.size(), 3);
+        QCOMPARE(seed->removedAt.value(gone), 40);
+
+        // A newcomer whose list never had it: its rows up to the removal count, later ones do not.
+        SyncGate fresh;
+        fresh.takeList({ QString(32, QLatin1Char('c')), left }, QString(32, QLatin1Char('c')), 0);
+        QCOMPARE(fresh.judge(gone, 10, 0, nullptr, 0), SyncGate::Verdict::Unknown);
+        const QStringList open = fresh.takeSeed(*seed);
+        QCOMPARE(fresh.judge(gone, 10, 0, nullptr, 0), SyncGate::Verdict::Counts);
+        QCOMPARE(fresh.judge(gone, 41, 0, nullptr, 0), SyncGate::Verdict::Removed);
+        QVERIFY(!fresh.current.contains(gone));
+
+        // A seeded device with no removal known, off the list here: cut later by the caller.
+        QCOMPARE(open, QStringList{ kDev });
+        QCOMPARE(fresh.judge(kDev, 99, 0, nullptr, 0), SyncGate::Verdict::Counts);
+
+        // A device listed here stays as it is; of two removals the later counts.
+        QVERIFY(!fresh.removedAt.contains(left));
+        SyncGate::Seed later;
+        later.listed = { gone };
+        later.removedAt.insert(gone, 55);
+        fresh.takeSeed(later);
+        QCOMPARE(fresh.removedAt.value(gone), 55);
+        later.removedAt.insert(gone, 20);
+        fresh.takeSeed(later);
+        QCOMPARE(fresh.removedAt.value(gone), 55);
+    }
+
+    void aSeedIsReadStrictly() {
+        const QString id = QString(32, QLatin1Char('a'));
+        const auto seedOf = [](const QJsonArray& listed, const QJsonObject& removed) {
+            return SyncGate::parseSeed(QJsonObject{ { "listed", listed }, { "removed", removed } });
+        };
+        QVERIFY(seedOf({ id }, {}));
+        QVERIFY(!seedOf({ QStringLiteral("NOTANID") }, {}));
+        QVERIFY(!seedOf({ id, id }, {}));
+        QVERIFY(!seedOf({ id }, { { QString(32, QLatin1Char('b')), 3 } }));   // removed but never listed
+        QVERIFY(!seedOf({ id }, { { id, -1 } }));
+        QVERIFY(!seedOf({ id }, { { id, 1.5 } }));
+        QVERIFY(!seedOf({ id }, { { id, "3" } }));
+        QVERIFY(!SyncGate::parseSeed(QJsonObject{ { "listed", QJsonArray{ id } } }));
+        QVERIFY(!SyncGate::parseSeed(QJsonObject{ { "listed", QJsonArray{ id } }, { "removed", QJsonObject() }, { "x", 1 } }));
+        QJsonArray many;
+        for (int i = 0; i <= SyncGate::kMaxSeed; ++i) many.append(QStringLiteral("%1").arg(i, 32, 16, QLatin1Char('0')));
+        QVERIFY(!seedOf(many, {}));
+        many.removeLast();
+        QVERIFY(seedOf(many, {}));
+    }
+
+    void unknownWritersAreHeldThroughTheFirstReadOnly() {
+        const QString later = QString(32, QLatin1Char('a'));
+        const QString never = QString(32, QLatin1Char('b'));
+
+        // A read after a saved cursor holds nothing: rows of unknown writers go as before.
+        SyncUnknownHold resumed;
+        resumed.begin(17);
+        QVERIFY(!resumed.active());
+        QVERIFY(!resumed.hold(20, later));
+
+        // From the log's start: held, and the cursor kept before the first of them.
+        SyncUnknownHold hold;
+        hold.begin(0);
+        QVERIFY(hold.active());
+        QVERIFY(hold.hold(5, later));
+        QVERIFY(hold.hold(7, never));
+        QVERIFY(hold.hold(9, later));
+        QVERIFY(hold.holds(later));
+        QCOMPARE(hold.firstSeq(), 5);
+        SyncCursor c;
+        c.noteRead(12);
+        c.noteApplied(12);
+        c.setHeld(hold.firstSeq());
+        QCOMPARE(c.saved(), 4);
+
+        // The read ends: a seed named one of them meanwhile; the other's rows are not taken.
+        SyncGate gate;
+        SyncGate::Seed seed;
+        seed.listed = { later };
+        gate.takeSeed(seed);
+        const SyncUnknownHold::Outcome out = hold.end(gate);
+        QCOMPARE(out.taken, (QList<qint64>{ 5, 9 }));
+        QCOMPARE(out.dropped, QList<qint64>{ 7 });
+        QVERIFY(!hold.active());
+        QCOMPARE(hold.size(), 0);
+        QVERIFY(!hold.hold(30, later));
+        c.setHeld(0);
+        QCOMPARE(c.saved(), 12);
+    }
+
+    void staleRowsLeaveTheGapVisible() {
+        // A writer's entries 1..4; 2 and 3 went Stale. Its entry 4 is past a hole, and the hole stays (K1).
+        SyncWriter w(kOther);
+        for (int i = 1; i <= 4; ++i) w.enqueue(SyncEntry::item(QStringLiteral("note:%1").arg(i), "x"), Hlc{ 1000 + i, 0, kOther });
+        const auto rows = w.takeFrame(true, 64, 1 << 20, 256);
+        QCOMPARE(rows.size(), 4);
+
+        SyncChain chain;
+        QCOMPARE(feed(chain, rows.at(0)), SyncChain::Result::Applied);
+        QCOMPARE(feed(chain, rows.at(3)), SyncChain::Result::Gap);
+        QCOMPARE(chain.head(kOther).c, 1ull);
+        const QList<SyncChain::Range> missing = chain.missing(kOther);
+        QCOMPARE(missing.size(), 1);
+        QCOMPARE(missing.first().from, 2ull);
+        QCOMPARE(missing.first().to, 3ull);
+        QVERIFY(chain.hasGaps());
+    }
+
     void catchUpPastHoles() {
         // The log has this device's 1..2 and 5..6 (3..4 withheld): the next counter is 7, linked to 6.
         SyncWriter before(kDev);

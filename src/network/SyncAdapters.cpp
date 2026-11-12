@@ -3,6 +3,7 @@
 #include "DeviceIdentity.h"
 #include "DeviceNames.h"
 #include "DmConversationState.h"
+#include "DmIdentityService.h"
 #include "DmPeerIdentityStore.h"
 #include "LocalVault.h"
 #include "FavouriteChannels.h"
@@ -14,6 +15,7 @@
 
 #include <QDebug>
 #include <QJsonObject>
+#include <QScopeGuard>
 
 namespace synapsys::network {
 
@@ -199,6 +201,51 @@ bool SavedAdapter::apply(const Context&, const QString& key, const QJsonValue& v
     if (!saved.add(e)) return false;
     if (remind != 0) saved.setReminder(entryKey, remind);
     return true;
+}
+
+// --- The DM identity (17d-3) -------------------------------------------------------------
+
+QMap<QString, QJsonValue> IdentityAdapter::items(const Context& ctx, const QString& within) const {
+    QMap<QString, QJsonValue> out;
+    if (!DmIdentityService::exists(ctx.accountId)) return out;
+
+    try {
+        DmIdentityService::Identity identity = DmIdentityService::load(ctx.accountId, ctx.masterKey);
+        put(out, within, SyncKeys::ident(), DmIdentityService::toJson(identity));
+        DmIdentityService::wipe(identity);
+    } catch (const std::exception& e) {
+        qWarning() << "Sync: the DM identity does not open:" << e.what();
+    }
+    return out;
+}
+
+bool IdentityAdapter::apply(const Context& ctx, const QString& key, const QJsonValue& value) {
+    if (key != SyncKeys::ident() || !value.isObject()) return false;
+    std::optional<DmIdentityService::Identity> incoming = DmIdentityService::fromJson(value);
+    if (!incoming) return false;
+    const auto wipeIncoming = qScopeGuard([&incoming] { DmIdentityService::wipe(*incoming); });
+
+    // Held already: the same one is nothing new; another is never taken over it.
+    if (DmIdentityService::exists(ctx.accountId)) {
+        try {
+            DmIdentityService::Identity held = DmIdentityService::load(ctx.accountId, ctx.masterKey);
+            const bool same = held.signPublicKey == incoming->signPublicKey && held.dhPublicKey == incoming->dhPublicKey;
+            DmIdentityService::wipe(held);
+            if (!same) qWarning() << "Sync: the log holds another DM identity than this device's; ignored";
+            return same;
+        } catch (const std::exception& e) {
+            qWarning() << "Sync: the DM identity here does not open; the one in the log is not taken over it:" << e.what();
+            return false;
+        }
+    }
+
+    // None here: a device recovering the account takes it.
+    try {
+        return DmIdentityService::store(ctx.accountId, ctx.masterKey, *incoming);
+    } catch (const std::exception& e) {
+        qWarning() << "Sync: the DM identity from the log could not be kept:" << e.what();
+        return false;
+    }
 }
 
 // --- Device names -------------------------------------------------------------------

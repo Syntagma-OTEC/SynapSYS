@@ -666,7 +666,9 @@ void MessageController::handleBackupRegenerateResponse(const QJsonObject& obj) {
     }
 
     const QString errorMsg = obj["error"].toString("Backup code regeneration failed");
-    emit backupCodeRegenerationFailed(getErrorMessage(errorMsg));
+    const QString text = getErrorMessage(errorMsg);
+    emit backupCodeRegenerationFailed(text);
+    emit backupCodeRegenerationRefused(obj["error"].toString(QStringLiteral("SERVER_ERROR")), text);
 }
 
 void MessageController::handleAccountDeleteResponse(const QJsonObject& obj) {
@@ -1357,7 +1359,13 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_REGISTER_RESPONSE:           handleRegisterResponse(obj); break;
     case MAGIC_UPDATE_RESPONSE:             handleUpdateResponse(obj); break;
     case MAGIC_BACKUP_RECOVERY_RESPONSE:
+        if (isSuccessStatus(obj)) emit backupRecoveryAnswered(obj);
+        handleRecoveryResponse(obj);
+        break;
     case MAGIC_RECOVERY_RESPONSE:           handleRecoveryResponse(obj); break;
+    case MAGIC_BACKUP_CODE_OPEN_RESPONSE:   emit backupCodeOpened(obj); break;
+    case MAGIC_CODE_WRAPS_SET_RESPONSE:
+    case MAGIC_KEYRING_SET_RESPONSE:        emit codeWrapsAnswered(magic, obj); break;
     case MAGIC_BACKUP_REGENERATE_RESPONSE:  handleBackupRegenerateResponse(obj); break;
     case MAGIC_ACCOUNT_DELETE_RESPONSE:     handleAccountDeleteResponse(obj); break;
     case MAGIC_BLOCK_SET_RESPONSE:

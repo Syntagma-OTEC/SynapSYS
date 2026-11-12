@@ -170,6 +170,37 @@ AccountKeys::Keys AccountKeys::replace(const QString& accountId, const QByteArra
     return next;
 }
 
+AccountKeys::Keys AccountKeys::successor(const Keys& held, quint32 listVersion) {
+    if (!held.isValid()) return {};
+
+    // As replace() makes it: the list's version, never one a pair had already; the old SK in the ring.
+    Keys next = fresh(std::max(listVersion, held.version + 1));
+    for (const OldSk& old : held.ring) next.ring.append(OldSk{ QByteArray(old.sk.constData(), old.sk.size()), old.version });
+    addToRing(next, QByteArray(held.sk.constData(), held.sk.size()), held.version);
+    return next;
+}
+
+bool AccountKeys::install(const QString& accountId, const QByteArray& masterKey, const Keys& keys) {
+    if (!keys.isValid() || pathFor(accountId).isEmpty()) return false;
+
+    // Whatever the held file has that the made pair lacks (an SK that came meanwhile) joins its ring.
+    Keys next = keys;
+    const auto wipeNext = qScopeGuard([&next] { next.wipe(); });
+    next.ring.detach();
+    for (OldSk& old : next.ring) old.sk = QByteArray(old.sk.constData(), old.sk.size());
+    next.sk = QByteArray(keys.sk.constData(), keys.sk.size());
+    next.ck = QByteArray(keys.ck.constData(), keys.ck.size());
+
+    Keys held = load(accountId, masterKey);
+    const auto wipeHeld = qScopeGuard([&held] { held.wipe(); });
+    if (held.isValid()) {
+        if (keys.version <= held.version) return false;
+        mergeRing(next, held);
+        addToRing(next, held.sk, held.version);
+    }
+    return store(accountId, masterKey, next);
+}
+
 bool AccountKeys::acknowledge(const QString& accountId, const QByteArray& masterKey, const QString& deviceId,
                               quint32 version) {
     Keys held = load(accountId, masterKey);
@@ -204,7 +235,8 @@ bool AccountKeys::preferred(const Keys& a, const Keys& b) {
     return digest(a) < digest(b);
 }
 
-bool AccountKeys::import(const QString& accountId, const QByteArray& masterKey, const Keys& keys) {
+bool AccountKeys::import(const QString& accountId, const QByteArray& masterKey, const Keys& keys, bool* ringGrew) {
+    if (ringGrew) *ringGrew = false;
     if (!keys.isValid() || pathFor(accountId).isEmpty()) return false;
 
     // Taken from another device: this one owes nobody an acknowledgement for it.
@@ -226,7 +258,7 @@ bool AccountKeys::import(const QString& accountId, const QByteArray& masterKey, 
             if (older || keepHeld) {
                 bool grew = mergeRing(held, keys);
                 grew = addToRing(held, keys.sk, keys.version) || grew;
-                if (grew) store(accountId, masterKey, held);
+                if (grew && store(accountId, masterKey, held) && ringGrew) *ringGrew = true;
                 return !older;
             }
 
@@ -235,7 +267,10 @@ bool AccountKeys::import(const QString& accountId, const QByteArray& masterKey, 
         }
     }
 
-    return store(accountId, masterKey, taken);
+    // A newer pair (or the preferred one of a version): its SK is one this device did not hold.
+    const bool stored = store(accountId, masterKey, taken);
+    if (stored && ringGrew) *ringGrew = true;
+    return stored;
 }
 
 QJsonObject AccountKeys::toJson(const Keys& keys, bool withRing) {

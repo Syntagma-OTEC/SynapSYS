@@ -22,6 +22,7 @@
 #include <QTimer>
 
 #include "PrekeyService.h"
+#include "src/network/CodeWraps.h"
 #include "src/controllers/MessageController.h"
 #include "src/network/SecureLayer.h"
 #include "src/network/SecureProtocol.h"
@@ -537,14 +538,17 @@ namespace synapsys::network {
          * @brief Publishes the account's signed device list.
          * @param list {version, devices, signature}, as DeviceList::toJson() makes it.
          * @param removed The devices it drops, as the server requires them named.
+         * @param admit A backup code's admit token (17d-3): the list on file plus this device, from an unlinked one.
          */
-        void sendDeviceListPublish(const QJsonObject& list, const QStringList& removed = {});
+        void sendDeviceListPublish(const QJsonObject& list, const QStringList& removed = {},
+                                   const QByteArray& admit = {});
 
         /**
          * @brief Asks for a user's device list (one's own included).
          * @param userId Whose.
+         * @return false when nothing went (no signed-in connection): no answer follows then.
          */
-        void requestDeviceList(const QString& userId);
+        bool requestDeviceList(const QString& userId);
 
         /**
          * @brief Opens a link as the device being linked: the account's one pending link.
@@ -695,9 +699,64 @@ namespace synapsys::network {
          * session alone cannot mint one. The codes are emitted through
          * backupCodesIssued() once the server has taken them.
          *
+         * Since 17d-3 each code wraps the account's code key, and the keyring
+         * goes with them (CodeWraps.h): the material is the one given, or
+         * what setCodeMaterialSource() hands out now. Without any, the set
+         * goes without wraps (an account with no device list yet).
+         *
          * @param currentHash The current password's credential; see credentialFor().
+         * @param material What the codes wrap; nothing for the source's.
          */
-        void sendBackupCodeRegenerate(const QString& currentHash);
+        void sendBackupCodeRegenerate(const QString& currentHash,
+                                      std::optional<CodeWraps::Material> material = std::nullopt);
+
+        /**
+         * @brief Where a fresh set of codes takes the code key and keyring it wraps (17d-3).
+         * @param source Called on this thread when a set is made; nothing while there is none.
+         */
+        void setCodeMaterialSource(std::function<std::optional<CodeWraps::Material>()> source) {
+            codeMaterial_ = std::move(source);
+        }
+
+        /** @return Whether the last set of codes the server took carried wraps of the code key. */
+        bool lastCodesCarriedWraps() const { return lastCodesWrapped_; }
+
+        /** @return The server's id of the last set of codes it took (CodeWraps::setIdOf()); empty before one. */
+        QByteArray lastCodeSetId() const { return lastCodeSetId_; }
+
+        /**
+         * @brief Stores the wraps of a set made without them (registration, a recovery phrase's set): CODE_WRAPS_SET.
+         * @param wraps kSlots of {salt, blob}.
+         * @param keyring {version, blob}.
+         * @param setId The set they wrap, as lastCodeSetId() named it when the set was taken.
+         */
+        void sendCodeWrapsSet(const QJsonArray& wraps, const QJsonObject& keyring, const QByteArray& setId);
+
+        /**
+         * @brief Spends a backup code to open its wrap of the code key: BACKUP_CODE_OPEN (17d-3).
+         *
+         * The verifier is derived on a worker; the code is never sent. A code
+         * that is not one is answered here, as the server would: INVALID_CODE.
+         *
+         * @param code The code as typed.
+         * @return false when nothing can go (no signed-in connection): no answer follows then.
+         */
+        bool sendBackupCodeOpen(const QString& code);
+
+        /**
+         * @brief The password credential of this connection's sign-in, once, for the codes a recovery remakes.
+         *
+         * Kept from a sign-in with the password only while takeLoginCredential() may still want it:
+         * forgetLoginCredential() drops it once the device is linked without a recovery.
+         * @return It, or empty.
+         */
+        QString takeLoginCredential();
+
+        /** @return Whether takeLoginCredential() would hand one out. */
+        bool hasLoginCredential() const { return !loginCredential_.isEmpty(); }
+
+        /** @brief Drops what takeLoginCredential() would hand out. */
+        void forgetLoginCredential();
 
         /**
          * @brief Asks the server to delete this account.
@@ -1164,6 +1223,20 @@ namespace synapsys::network {
 
         /** @brief The credential provisionRecoveryIfDue() sends; empty when nothing is due. */
         QString recoveryCredential_;
+
+        /** @brief See takeLoginCredential(). */
+        QString loginCredential_;
+
+        /** @brief See setCodeMaterialSource(). */
+        std::function<std::optional<CodeWraps::Material>()> codeMaterial_;
+
+        /** @brief See lastCodesCarriedWraps(); the set in flight's, until it is answered. */
+        bool lastCodesWrapped_ = false;
+        bool pendingCodesWrapped_ = false;
+
+        /** @brief See lastCodeSetId(); the set in flight's, until it is answered. */
+        QByteArray lastCodeSetId_;
+        QByteArray pendingSetId_;
 
         /**
          * @brief Checks the account a successful login names against the one known for the user.

@@ -114,6 +114,13 @@ public:
      */
     void setOwnControlSender(std::function<bool(const QString&)> sender);
 
+    /**
+     * @brief Sets who wrote to the sync log, as the old device sends it and the new one takes it (17d-3).
+     * @param source The old device's SyncLogController::gateSeed().
+     * @param sink The new device's SyncLogController::takeSeed().
+     */
+    void setGateHooks(std::function<QJsonObject()> source, std::function<bool(const QJsonObject&)> sink);
+
     /** @return This device's side of the link under way. */
     Role role() const { return role_; }
 
@@ -252,6 +259,8 @@ private:
     std::function<bool()> reloadHook_;
     std::function<bool()> identityCheck_;
     std::function<bool(const QString&)> ownControlSender_;
+    std::function<QJsonObject()> gateSource_;
+    std::function<bool(const QJsonObject&)> gateSink_;
 
     Role role_ = Role::None;
     State state_ = State::Idle;

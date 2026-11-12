@@ -53,6 +53,10 @@ namespace {
     /** @brief Refused entries go again after this. */
     constexpr qint64 kHoldMs = 30000;
 
+    /** @brief Most rows that did not open kept with when they were first met. */
+    constexpr int kMaxUnreadable = 4096;
+    constexpr int kMaxAbsent = 256;
+
     qint64 nowMs() { return QDateTime::currentMSecsSinceEpoch(); }
 
     QString b64(const QByteArray& bytes) { return QString::fromLatin1(bytes.toBase64()); }
@@ -122,6 +126,9 @@ SyncLogController::Opened SyncLogController::openRow(const syncwire::ReadEntry& 
     o.kind = row.kind;
     o.blobBytes = row.blob.size();
     o.rejected = true;
+    o.unopened = true;
+    o.missingSk = sks.isEmpty();
+    o.rowSkv = row.skv;
 
     // Every SK of that version this device holds (two after a settled fork).
     std::optional<QByteArray> plain;
@@ -136,6 +143,7 @@ SyncLogController::Opened SyncLogController::openRow(const syncwire::ReadEntry& 
     }
     if (!plain) return o;
 
+    o.unopened = false;
     o.skv = row.skv;
     o.device = row.device;
 
@@ -348,12 +356,21 @@ void SyncLogController::stop() {
     sysOff_ = Hlc();
     sysPending_ = false;
     holdUntilMs_ = 0;
+    readBytes_ = 0;
+    unreadable_.clear();
+    keysAsked_.clear();
+    absentSkv_.clear();
+    rewindWanted_ = false;
     snap_ = SnapGroup();
     snapQueued_.clear();
     snapQueuedSeq_ = 0;
     stashed_.clear();
     stashedUpto_ = 0;
     listAsked_ = false;
+    seedOpen_.clear();
+    held_.clear();
+    hold_ = network::SyncUnknownHold();
+    replayingHeld_ = false;
     chain_ = SyncChain();
     writer_ = SyncWriter();
     ledger_ = SyncLedger();
@@ -448,6 +465,7 @@ void SyncLogController::onConnectionLost() {
     readTimer_->stop();
     offerTimer_->stop();
     listTimer_->stop();
+    keysAsked_.clear();
     stashed_.clear();
     listAsked_ = false;
     if (switching_) {
@@ -467,10 +485,56 @@ void SyncLogController::onMasterKeyReplaced() {
     scheduleCacheSave();
 }
 
+void SyncLogController::takeRecoveryList(const QStringList& deviceIds) {
+    QStringList listed;
+    for (const QString& id : deviceIds)
+        if (SyncEntry::isDeviceId(id) && !listed.contains(id) && listed.size() < Gate::kMaxSeed) listed << id;
+    if (listed.isEmpty()) return;
+    takeSeed(QJsonObject{ { "listed", QJsonArray::fromStringList(listed) }, { "removed", QJsonObject() } });
+}
+
+bool SyncLogController::takeSeed(const QJsonObject& seed) {
+    const std::optional<Gate::Seed> parsed = Gate::parseSeed(seed);
+    if (!parsed) {
+        qWarning() << "Sync: a writer seed did not read; not taken";
+        return false;
+    }
+
+    // Running for this account: now. Else kept for the next start of it.
+    const QString account = session_->dmAccountId();
+    if (active_ && loaded_ && account == accountId_) {
+        applySeed(*parsed);
+        return true;
+    }
+    if (seedAccount_ != account) seeds_.clear();
+    seedAccount_ = account;
+    if (seeds_.size() < 8) seeds_ << *parsed;
+    return true;
+}
+
+QJsonObject SyncLogController::gateSeed() const {
+    return active_ && loaded_ ? gate_.seedJson() : QJsonObject();
+}
+
+void SyncLogController::applySeed(const Gate::Seed& seed) {
+    const QStringList open = gate_.takeSeed(seed);
+
+    // No removal known for these: what they wrote counts up to where the first read ends, as for a
+    // device removed then (later: where this device stands now).
+    for (const QString& id : open) {
+        if (gate_.current.contains(id)) continue;
+        if (readOnce_) noteRemoved(id);
+        else if (!seedOpen_.contains(id)) seedOpen_ << id;
+    }
+    scheduleSave();
+}
+
 void SyncLogController::forgetLog() {
-    if (!active_) return;
-    const QString path = statePath();
-    const QString cache = cachePath();
+    // Not running (stopped, or never started this login): what it kept for the account goes all the same.
+    const QString account = active_ ? accountId_ : session_->dmAccountId();
+    if (account.isEmpty()) return;
+    const QString path = LocalVault::accountFile(QStringLiteral("sync_state_"), account);
+    const QString cache = LocalVault::accountFile(QStringLiteral("sync_cache_"), account);
     stop();
     LocalVault::removeFile(path);
     LocalVault::removeFile(cache);
@@ -567,9 +631,28 @@ void SyncLogController::loaded(const std::shared_ptr<Loaded>& state) {
         boot_.items = boot.value("items").toBool();
         boot_.messages = boot.value("messages").toBool();
         for (const QJsonValue& v : boot.value("peers").toArray()) boot_.peersDone << v.toString();
+
+        // Rows that did not open, and since when (the week's rule counts from the first meeting).
+        for (const QJsonValue& v : obj.value("unread").toArray()) {
+            const QJsonArray a = v.toArray();
+            const qint64 seq = static_cast<qint64>(a.at(0).toDouble());
+            const qint64 since = static_cast<qint64>(a.at(1).toDouble());
+            if (a.size() == 2 && seq > 0 && since > 0 && unreadable_.size() < kMaxUnreadable) unreadable_.insert(seq, since);
+        }
+        for (const QJsonValue& v : obj.value("absent").toArray()) {
+            const double version = v.toDouble();
+            if (version >= 1 && version <= 4294967295.0 && absentSkv_.size() < kMaxAbsent)
+                absentSkv_.insert(static_cast<quint32>(version));
+        }
     }
     gate_.listed.insert(deviceId_);
     gate_.current.insert(deviceId_);
+
+    // A first read from the log's start holds rows of writers on no list until it ends (17d-3).
+    seedOpen_.clear();
+    held_.clear();
+    hold_ = network::SyncUnknownHold();
+    hold_.begin(cursor_.read());
 
     for (const Loaded::Row& row : state->cache) cacheEntry(row.device, row.counter, row.kind, row.plaintext);
     cacheDirty_ = false;
@@ -580,6 +663,12 @@ void SyncLogController::loaded(const std::shared_ptr<Loaded>& state) {
         const QStringList ids = deviceIds_();
         if (!ids.isEmpty()) onDeviceList(ids);
     }
+
+    // Who else wrote, as a recovery's keyring or a link said it before this start.
+    if (seedAccount_ == accountId_)
+        for (const Gate::Seed& seed : std::as_const(seeds_)) applySeed(seed);
+    seeds_.clear();
+    seedAccount_.clear();
     const QList<std::function<void()>> calls = std::exchange(preload_, {});
     for (const auto& call : calls) call();
     emit stateChanged();
@@ -593,6 +682,11 @@ void SyncLogController::whenLoaded(std::function<void()> call) {
 QJsonObject SyncLogController::stateJson() const {
     QJsonArray peers;
     for (const QString& p : boot_.peersDone) peers.append(p);
+    QJsonArray unreadJson;
+    for (auto it = unreadable_.constBegin(); it != unreadable_.constEnd(); ++it)
+        unreadJson.append(QJsonArray{ static_cast<double>(it.key()), static_cast<double>(it.value()) });
+    QJsonArray absentJson;
+    for (const quint32 version : absentSkv_) absentJson.append(static_cast<double>(version));
 
     // Everything but the three large parts, which saveNow() adds on its worker.
     return QJsonObject{
@@ -604,6 +698,7 @@ QJsonObject SyncLogController::stateJson() const {
         { "lastOnline", static_cast<double>(lastOnlineMs_) }, { "gate", gate_.toJson() },
         { "sysOff", sysOff_.isValid() ? QJsonValue(sysOff_.toJson()) : QJsonValue() },
         { "boot", QJsonObject{ { "items", boot_.items }, { "messages", boot_.messages }, { "peers", peers } } },
+        { "unread", unreadJson }, { "absent", absentJson },
     };
 }
 
@@ -1104,6 +1199,12 @@ void SyncLogController::onReadAnswer(const QJsonObject& obj) {
     }
     readMore_ = answer.more;
     const qint64 upto = answer.upto;
+
+    // The first whole read since start: how far, by bytes of what the server says it holds.
+    if (!readOnce_) {
+        for (const syncwire::ReadEntry& row : answer.entries) readBytes_ += row.blob.size();
+        emit readProgress(readBytes_, used_);
+    }
     openEntries(answer.entries, [this, upto](QList<Opened> opened) {
         queueOpened(std::move(opened), upto);
         checkPageDone();
@@ -1136,7 +1237,7 @@ void SyncLogController::queueOpened(QList<Opened> opened, qint64 upto) {
     // A snapshot page is no writer's alone: who folded it does not matter.
     if (refreshDevices_ && !listAsked_) {
         for (const Opened& o : opened) {
-            if (o.rejected || o.page || gate_.listed.contains(o.device)) continue;
+            if (o.rejected || o.page || gate_.listed.contains(o.device) || hold_.holds(o.device)) continue;
             stashed_ = opened;
             stashedUpto_ = upto;
             listAsked_ = true;
@@ -1146,6 +1247,7 @@ void SyncLogController::queueOpened(QList<Opened> opened, qint64 upto) {
         }
     }
     listAsked_ = false;
+    noteUnreadable(opened);
 
     const qint64 now = nowMs();
     for (Opened& o : opened) {
@@ -1158,6 +1260,13 @@ void SyncLogController::queueOpened(QList<Opened> opened, qint64 upto) {
         if (!o.rejected) {
             const Gate::Verdict v = o.page ? gate_.judgePage(o.device, o.seq, o.skv)
                                            : gate_.judge(o.device, o.seq, o.skv, o.entry ? &o.entry->hlc : nullptr, now);
+
+            // A writer on no list, met in the first read from seq 0: held to its end (a seed may name it).
+            if (v == Gate::Verdict::Unknown && !o.page && hold_.hold(o.seq, o.device)) {
+                cursor_.setHeld(hold_.firstSeq());
+                held_.insert(o.seq, o);
+                continue;
+            }
             o.ahead = v == Gate::Verdict::Ahead;
             o.rejected = v != Gate::Verdict::Counts && !o.ahead;
         }
@@ -1250,6 +1359,9 @@ void SyncLogController::takePage(const Opened& o) {
         snap_.runs.remove(it.key());
     }
     chain_.adoptSnapshot(snap_.heads, snap_.runs);
+
+    // Rows below the snapshot are folded and gone from the log: nothing of them is waited for.
+    while (!unreadable_.isEmpty() && unreadable_.firstKey() < snap_.firstSeq) unreadable_.erase(unreadable_.begin());
     snapBytes_ = snap_.bytes;
     logBytes_ = snap_.bytes;
 
@@ -1308,6 +1420,12 @@ void SyncLogController::drain() {
     }
     scheduleSave();
     checkPageDone();
+
+    // The rows held through the first read are in: it settles now.
+    if (replayingHeld_ && applying_.empty() && !readBusy_) {
+        replayingHeld_ = false;
+        readSettled();
+    }
 }
 
 void SyncLogController::applyEntry(const Opened& o) {
@@ -1438,8 +1556,21 @@ void SyncLogController::checkPageDone() {
 }
 
 void SyncLogController::readSettled() {
+    // The rows held through the first read from seq 0: taken now when their writer is known by then.
+    if (!readOnce_ && hold_.active() && releaseHeld()) return;
+
     const bool first = !readOnce_;
     readOnce_ = true;
+
+    // Seeded writers with no removal known and not on the list: removed where this read ended.
+    if (first) {
+        for (const QString& id : std::exchange(seedOpen_, {}))
+            if (!gate_.current.contains(id)) noteRemoved(id);
+    }
+    if (first) {
+        emit readProgress(std::max(readBytes_, used_), used_);
+        emit firstReadDone();
+    }
 
     // The log holds more of this device's entries than its state says (lost, or an unclean exit):
     // it writes on from there, and what it had sealed goes again under new counters.
@@ -1459,6 +1590,92 @@ void SyncLogController::readSettled() {
     continueBootstrap();
     maybeFold();
     pump();
+    if (rewindWanted_) rewindToUnreadable();
+}
+
+bool SyncLogController::releaseHeld() {
+    const network::SyncUnknownHold::Outcome outcome = hold_.end(gate_);
+    cursor_.setHeld(0);
+    if (!outcome.dropped.isEmpty())
+        qInfo() << "Sync:" << outcome.dropped.size() << "row(s) of writers on no list were not taken";
+
+    // Judged again, now that a seed may name their writer; applied after everything read before.
+    const qint64 now = nowMs();
+    bool queued = false;
+    for (const qint64 seq : outcome.taken) {
+        const auto it = held_.constFind(seq);
+        if (it == held_.constEnd()) continue;
+        Applying a;
+        a.type = Applying::Type::Entry;
+        a.seq = seq;
+        a.opened = *it;
+        const Gate::Verdict v = gate_.judge(a.opened.device, seq, a.opened.skv, a.opened.entry ? &a.opened.entry->hlc : nullptr, now);
+        a.opened.ahead = v == Gate::Verdict::Ahead;
+        a.opened.rejected = v != Gate::Verdict::Counts && !a.opened.ahead;
+        applying_.push_back(std::move(a));
+        queued = true;
+    }
+    held_.clear();
+    if (!queued) return false;
+
+    if (!outcome.taken.isEmpty()) qInfo() << "Sync:" << outcome.taken.size() << "row(s) held for their writer taken";
+    replayingHeld_ = true;
+    if (!draining_) QTimer::singleShot(0, this, [this] { drain(); });
+    return true;
+}
+
+void SyncLogController::noteUnreadable(const QList<Opened>& opened) {
+    const qint64 now = nowMs();
+    QSet<quint32> lacking;
+    for (const Opened& o : opened) {
+        if (o.seq <= 0) continue;
+        if (!o.unopened) {
+            unreadable_.remove(o.seq);
+            continue;
+        }
+
+        // Since when, for the week's rule (a fold goes over it then); and which SKs a sibling may hold.
+        if (!unreadable_.contains(o.seq) && unreadable_.size() < kMaxUnreadable) unreadable_.insert(o.seq, now);
+        if (o.missingSk && o.rowSkv >= 1) lacking.insert(o.rowSkv);
+    }
+
+    for (const quint32 version : lacking) {
+        if (keysAsked_.contains(version) || !ownControlSender_) continue;
+        keysAsked_.insert(version);
+        qInfo() << "Sync: entries under a sync key this device lacks (version" << version << "); asking the other devices";
+        ownControlSender_(utils::DmControl::encodeKeysNeed(version));
+    }
+    scheduleSave();
+}
+
+void SyncLogController::onKeysAbsent(quint32 version) {
+    if (!active_ || version == 0 || absentSkv_.contains(version) || absentSkv_.size() >= kMaxAbsent) return;
+    absentSkv_.insert(version);
+    qInfo() << "Sync: another device holds no sync key of version" << version << "either";
+    scheduleSave();
+}
+
+void SyncLogController::onKeysChanged() {
+    if (!active_ || unreadable_.isEmpty()) return;
+    rewindWanted_ = true;
+    rewindToUnreadable();
+}
+
+void SyncLogController::rewindToUnreadable() {
+    if (!rewindWanted_ || !online() || !loaded_) return;
+    if (readBusy_ || opening_ || draining_ || !applying_.empty() || readSlot_ != Slot::None) return;
+    rewindWanted_ = false;
+    if (unreadable_.isEmpty()) return;
+
+    // From just before the first that did not open: what opened already comes again as duplicates.
+    const qint64 from = unreadable_.firstKey() - 1;
+    if (from >= cursor_.read()) return;
+    qInfo() << "Sync: reading the log again from seq" << from + 1 << "with the keys that came";
+    cursor_.restore(from);
+    snap_ = SnapGroup();
+    snapQueued_.clear();
+    snapQueuedSeq_ = 0;
+    read();
 }
 
 // --- Bootstrap ---

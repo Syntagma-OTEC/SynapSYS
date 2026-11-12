@@ -15,7 +15,11 @@
 #pragma once
 
 #include <QByteArray>
+#include <QJsonObject>
+#include <QJsonValue>
 #include <QString>
+
+#include <optional>
 
 namespace synapsys::network {
 
@@ -63,6 +67,39 @@ namespace synapsys::network {
          * @return The new identity.
          */
         static Identity generateAndStore(const QString& accountId, const QByteArray& masterKey);
+
+        /**
+         * @brief Seals a given identity to disk, in place of any there (17d-3: one recovered by a backup code).
+         *
+         * Overwrites, as generateAndStore() does: callers check that it is not another identity first.
+         *
+         * @param accountId The account.
+         * @param masterKey This account's master key.
+         * @param identity Both keypairs; checked with fromJson()'s rules before anything is written.
+         * @return false when the identity is malformed; nothing is written then.
+         * @throws std::runtime_error if the file cannot be written.
+         */
+        static bool store(const QString& accountId, const QByteArray& masterKey, const Identity& identity);
+
+        /**
+         * @brief The private halves as they travel between one's devices (keyring wrap, sync log `ident:dm`).
+         * @return {dh, sign} in base64.
+         * @note Holds the private keys in the clear.
+         */
+        static QJsonObject toJson(const Identity& identity);
+
+        /**
+         * @brief Reads {dh, sign}, strictly, and derives the public halves.
+         *
+         * The signing key must be the 64 bytes its own seed makes: one whose
+         * second half names another public key is not taken.
+         *
+         * @return The identity (wipe its private halves), or nothing when anything is off.
+         */
+        static std::optional<Identity> fromJson(const QJsonValue& value);
+
+        /** @brief Zeroes both private halves. */
+        static void wipe(Identity& identity);
 
         /**
          * @brief Deletes this account's stored identity, if any.

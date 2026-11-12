@@ -24,9 +24,46 @@ RemoveDeviceDialog::RemoveDeviceDialog(DevicesController* devices, synapsys::net
                                        const QString& deviceId, const QString& deviceLabel, const QString& ownName,
                                        QWidget* parent)
     : QDialog(parent), devices_(devices), socketManager_(socketManager), deviceId_(deviceId), deviceLabel_(deviceLabel) {
-    setObjectName("removeDeviceDialog");
     // One call each: a device named "%2" stays a name.
-    setWindowTitle(tr("label.removeDeviceTitle").arg(deviceLabel));
+    build(tr("label.removeDeviceTitle").arg(deviceLabel), tr("label.removeDeviceText").arg(deviceLabel, ownName),
+          { tr("label.removeDeviceNote1").arg(ownName), tr("label.removeDeviceNote2").arg(deviceLabel),
+            tr("label.removeDeviceNote3") },
+          tr("button.removeDevice").arg(deviceLabel));
+
+    // The removal's end: off the list, so the pop-up goes; or why not, said here.
+    if (devices_) {
+        connect(devices_, &DevicesController::removed, this, [this](const QString& id) {
+            if (!busy_ || id != deviceId_) return;
+            done();
+        });
+        connect(devices_, &DevicesController::failed, this, [this](const QString& action, const QString& error) {
+            if (!busy_ || action != QLatin1String("remove")) return;
+            refused(error);
+        });
+    }
+}
+
+RemoveDeviceDialog::RemoveDeviceDialog(synapsys::network::SocketManager* socketManager, PasswordStep step, QWidget* parent)
+    : QDialog(parent), socketManager_(socketManager), step_(std::move(step)) {
+    build(step_.title, step_.text, {}, step_.button);
+    ++stepsOpen_;
+}
+
+void RemoveDeviceDialog::done() {
+    if (!busy_) return;
+    busy_ = false;
+    accept();
+}
+
+void RemoveDeviceDialog::refused(const QString& error) {
+    if (!busy_) return;
+    setBusy(false);
+    showError(error);
+}
+
+void RemoveDeviceDialog::build(const QString& titleText, const QString& text, const QStringList& notes, const QString& button) {
+    setObjectName("removeDeviceDialog");
+    setWindowTitle(titleText);
     setFixedWidth(kWidth);
 
     auto* v = new QVBoxLayout(this);
@@ -38,15 +75,13 @@ RemoveDeviceDialog::RemoveDeviceDialog(DevicesController* devices, synapsys::net
     title->setWordWrap(true);
     v->addWidget(title);
 
-    auto* what = synapsys::ui::plainLabel(new QLabel(tr("label.removeDeviceText").arg(deviceLabel, ownName), this));
+    auto* what = synapsys::ui::plainLabel(new QLabel(text, this));
     what->setObjectName("devicePopupText");
     what->setWordWrap(true);
     v->addWidget(what);
 
     // What else goes with it, as the board's three points.
-    v->addWidget(synapsys::ui::devicePopupNotes({ tr("label.removeDeviceNote1").arg(ownName),
-                                                  tr("label.removeDeviceNote2").arg(deviceLabel),
-                                                  tr("label.removeDeviceNote3") }, this));
+    if (!notes.isEmpty()) v->addWidget(synapsys::ui::devicePopupNotes(notes, this));
 
     // The password, and under it why the last try did not go through.
     auto* field = new QVBoxLayout;
@@ -74,7 +109,7 @@ RemoveDeviceDialog::RemoveDeviceDialog(DevicesController* devices, synapsys::net
     buttons->addStretch(1);
     cancel_ = new QPushButton(tr("button.cancel"), this);
     cancel_->setProperty("class", "secondary");
-    remove_ = new QPushButton(tr("button.removeDevice").arg(deviceLabel), this);
+    remove_ = new QPushButton(button, this);
     remove_->setObjectName("devicePopupConfirm");
     remove_->setEnabled(false);
     buttons->addWidget(cancel_);
@@ -91,30 +126,17 @@ RemoveDeviceDialog::RemoveDeviceDialog(DevicesController* devices, synapsys::net
         error_->hide();
     });
 
-    // The removal's end: off the list, so the pop-up goes; or why not, said here.
-    if (devices_) {
-        connect(devices_, &DevicesController::removed, this, [this](const QString& id) {
-            if (!busy_ || id != deviceId_) return;
-            busy_ = false;
-            accept();
-        });
-        connect(devices_, &DevicesController::failed, this, [this](const QString& action, const QString& error) {
-            if (!busy_ || action != QLatin1String("remove")) return;
-            setBusy(false);
-            showError(error);
-        });
-    }
-
     password_->setFocus();
 }
 
 RemoveDeviceDialog::~RemoveDeviceDialog() {
+    if (step_.submit) --stepsOpen_;
     password_->clear();
 }
 
 void RemoveDeviceDialog::submit() {
     const QString password = password_->text();
-    if (busy_ || password.isEmpty() || !devices_ || !socketManager_) return;
+    if (busy_ || password.isEmpty() || (!devices_ && !step_.submit) || !socketManager_) return;
 
     setBusy(true);
     error_->hide();
@@ -133,8 +155,9 @@ void RemoveDeviceDialog::submit() {
             return;
         }
 
-        // A refusal comes back through failed(), which says it here.
-        if (devices_) devices_->remove(deviceId_, hashes.at(0));
+        // A refusal comes back through failed() (or refused()), which says it here.
+        if (step_.submit) step_.submit(hashes.at(0));
+        else if (devices_) devices_->remove(deviceId_, hashes.at(0));
     });
 }
 
@@ -142,14 +165,15 @@ void RemoveDeviceDialog::setBusy(bool busy) {
     busy_ = busy;
     password_->setEnabled(!busy);
     remove_->setEnabled(!busy && !password_->text().isEmpty());
-    remove_->setText(busy ? tr("button.removingDevice") : tr("button.removeDevice").arg(deviceLabel_));
+    if (step_.submit) remove_->setText(busy ? step_.busyButton : step_.button);
+    else remove_->setText(busy ? tr("button.removingDevice") : tr("button.removeDevice").arg(deviceLabel_));
 }
 
 void RemoveDeviceDialog::showError(const QString& error) {
     // The controller's codes in words; the server's own words (a wrong password) as they came.
     static const QRegularExpression code(QStringLiteral("^[A-Z_]+$"));
     QString text;
-    if (error == QLatin1String("WRONG_PASSWORD"))       text = tr("errorMsg.removeDeviceWrongPassword");
+    if (error == QLatin1String("WRONG_PASSWORD"))       text = step_.submit ? tr("errorMsg.stepWrongPassword") : tr("errorMsg.removeDeviceWrongPassword");
     else if (error == QLatin1String("BUSY"))            text = tr("errorMsg.removeDeviceBusy");
     else if (error == QLatin1String("DISCONNECTED"))    text = tr("errorMsg.removeDeviceDisconnected");
     else if (error == QLatin1String("NOT_LISTED"))      text = tr("errorMsg.removeDeviceNotListed");

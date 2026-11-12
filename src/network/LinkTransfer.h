@@ -23,7 +23,10 @@
  * Items: "identity" (dm_identity_), "accountKeys" (dm_account_keys_),
  * "store" (every other exported account store), "gif" (the GIF favourites
  * folder), then one "devices" {names: {deviceId: name}, platforms:
- * {deviceId: platform}}. Identity and account keys are required: the writer
+ * {deviceId: platform}}, then, when the old device has one, "gate": who
+ * wrote to the sync log (SyncGate::seedJson(), checked with parseSeed()),
+ * so the new device takes the rows of devices removed before it came
+ * (17d-3). Identity and account keys are required: the writer
  * fails without them and the reader refuses the end record unless both
  * came. Store items are
  * opened copies (LocalVault::openedCopy): every envelope opened, so the
@@ -85,7 +88,7 @@ namespace synapsys::network {
         static constexpr int kMaxDeviceNames = 5;
 
         /** @brief What an item is. */
-        enum class Kind { Identity, AccountKeys, Store, Gif, Devices };
+        enum class Kind { Identity, AccountKeys, Store, Gif, Devices, Gate };
 
         /**
          * @struct Header
@@ -116,13 +119,13 @@ namespace synapsys::network {
         struct Item {
             Kind kind = Kind::Store;
             QString name;      ///< As sent; "devices" for the device names.
-            QJsonObject json;  ///< The opened copy, or {names: {id: name}, platforms: {id: platform}} for Devices.
+            QJsonObject json;  ///< The opened copy; {names: {id: name}, platforms: {id: platform}} for Devices; the seed for Gate.
         };
 
         /** @brief Told how far a transfer has come: bytes done of an estimated total. */
         using Progress = std::function<void(qint64 done, qint64 total)>;
 
-        /** @return The wire name of @p kind: "identity", "accountKeys", "store", "gif", "devices". */
+        /** @return The wire name of @p kind: "identity", "accountKeys", "store", "gif", "devices", "gate". */
         static QString kindName(Kind kind);
 
         /** @return The kind of a wire name, or nothing for an unknown one. */
@@ -219,6 +222,9 @@ namespace synapsys::network {
              * Call before the first next(). Only "linux", "windows", "macos" and "other" go.
              */
             void setDevicePlatforms(const QMap<QString, QString>& platforms) { devicePlatforms_ = platforms; }
+
+            /** @brief Who wrote to the sync log (SyncGate::seedJson()), sent after the names. Call before the first next(). */
+            void setGate(const QJsonObject& gate) { gate_ = gate; }
             ~Writer();
 
             Writer(const Writer&) = delete;
@@ -259,6 +265,8 @@ namespace synapsys::network {
             QMap<QString, QString> deviceNames_;
             QMap<QString, QString> devicePlatforms_;
             bool devicesQueued_ = false;
+            QJsonObject gate_;
+            bool gateQueued_ = false;
             bool identitySent_ = false;     ///< An identity item was read and queued.
             bool accountKeysSent_ = false;  ///< An account keys item was read and queued.
             Progress progress_;

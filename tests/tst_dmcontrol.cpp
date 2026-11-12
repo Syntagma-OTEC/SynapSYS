@@ -84,6 +84,31 @@ private slots:
             QVERIFY(!DmControl::parseAccountKeysAck(DmControl::accountKeysAckPrefix() + bad, version));
     }
 
+    void aMissingSyncKeyIsAskedForByVersion() {
+        // 17d-3: a device meeting log entries under an SK it lacks asks its siblings for that version.
+        const QString marker = DmControl::encodeKeysNeed(4);
+        QCOMPARE(DmControl::parse(marker), Kind::KeysNeed);
+        quint32 version = 0;
+        QVERIFY(DmControl::parseKeysNeed(marker, version));
+        QCOMPARE(version, 4u);
+        QVERIFY(!DmControl::parseAccountKeysAck(marker, version));
+        for (const QString& bad : { QStringLiteral("0"), QStringLiteral("x"), QString(), QStringLiteral("99999999999") })
+            QVERIFY(!DmControl::parseKeysNeed(DmControl::keysNeedPrefix() + bad, version));
+    }
+
+    void aSyncKeyNoDeviceHoldsIsSaidByVersion() {
+        // 17d-3 (K1): a sibling past that version without its SK answers keys-none.
+        const QString marker = DmControl::encodeKeysNone(3);
+        QCOMPARE(DmControl::parse(marker), Kind::KeysNone);
+        quint32 version = 0;
+        QVERIFY(DmControl::parseKeysNone(marker, version));
+        QCOMPARE(version, 3u);
+        QVERIFY(!DmControl::parseKeysNeed(marker, version));
+        QVERIFY(!DmControl::parseKeysNone(DmControl::encodeKeysNeed(3), version));
+        for (const QString& bad : { QStringLiteral("0"), QStringLiteral("-1"), QString(), QStringLiteral("4294967296") })
+            QVERIFY(!DmControl::parseKeysNone(DmControl::keysNonePrefix() + bad, version));
+    }
+
     void everyPlainMarkerRoundTrips() {
         for (Kind k : { Kind::RequestOn, Kind::RequestOff, Kind::SetOn, Kind::SetOff,
                         Kind::DeclinedOn, Kind::DeclinedOff, Kind::Exported, Kind::End }) {

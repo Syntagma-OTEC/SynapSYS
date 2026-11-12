@@ -19,6 +19,7 @@
 #pragma once
 
 #include <QByteArray>
+#include <QHash>
 #include <QJsonObject>
 #include <QString>
 #include <QStringList>
@@ -77,6 +78,22 @@ namespace synapsys::network {
          */
         bool verify(const QByteArray& identitySignPublicKey, const QByteArray& serverIdentityKey,
                     const QString& userId) const;
+
+        /**
+         * @brief Whether a backup code's recovery may add a device to this list (17d-3), before anything is written.
+         *
+         * Signed by the identity the code's keyring brought, and no older
+         * than the keys it brought (they came with a list of their version).
+         *
+         * @param identitySignPublicKey The recovered identity's Ed25519 public key.
+         * @param serverIdentityKey The pinned identity key of the account's server.
+         * @param userId The account, as its decimal id.
+         * @param keysVersion The recovered account keys' version.
+         */
+        bool admitsRecovery(const QByteArray& identitySignPublicKey, const QByteArray& serverIdentityKey,
+                            const QString& userId, quint32 keysVersion) const {
+            return version >= keysVersion && verify(identitySignPublicKey, serverIdentityKey, userId);
+        }
 
         /**
          * @brief The list as frames carry it: {version, devices: [ids], signature: base64}.
@@ -150,6 +167,31 @@ namespace synapsys::network {
          * @brief Drops the list kept for @p userId (their identity key changed, or Start over for self).
          */
         static void forget(const QString& ownAccountId, const QString& userId, const QByteArray& masterKey);
+
+        /**
+         * @struct Room
+         * @brief Whether a device joining a full list takes another's place (17d-3 recovery), and whose.
+         */
+        struct Room {
+            bool needed = false;   ///< The list is full: one device goes for the one joining.
+            bool possible = true;  ///< One can go: the list is exactly full and holds another device.
+            QString removed;       ///< The device that goes: the one active longest ago.
+        };
+
+        /**
+         * @brief Which device a recovering device replaces on a full list.
+         *
+         * The one the server saw longest ago; one it never saw counts as the
+         * oldest; of two seen at the same time, the lower id, so every try
+         * picks the same one.
+         *
+         * @param ids The stored list.
+         * @param lastActive When the server last saw each device (ms); absent when not known.
+         * @param maxDevices The most devices the server allows.
+         * @param self The device joining; never the one chosen.
+         */
+        static Room roomFor(const QStringList& ids, const QHash<QString, qint64>& lastActive, int maxDevices,
+                            const QString& self);
     };
 
 }

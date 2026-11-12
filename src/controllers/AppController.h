@@ -10,6 +10,8 @@
 
 #pragma once
 
+#include <optional>
+
 #include <QObject>
 #include <QMainWindow>
 #include <QString>
@@ -23,6 +25,7 @@
 #include "src/controllers/dm/DmSessionController.h"
 #include "src/controllers/dm/DmMessageController.h"
 #include "src/controllers/dm/DmConversationController.h"
+#include "src/controllers/CodeRecoveryController.h"
 #include "src/controllers/DevicesController.h"
 #include "src/controllers/LinkController.h"
 #include "src/controllers/SyncLogController.h"
@@ -121,8 +124,18 @@ public:
     /** @brief The account's sync log on this device (17d-2). */
     synapsys::controller::SyncLogController* syncLogController() const { return syncLogController_; }
 
+    /** @brief Recovery on any device with a backup code (17d-3). */
+    synapsys::controller::CodeRecoveryController* codeRecoveryController() const { return codeRecoveryController_; }
+
     /** @return The name of the device a removal under way is taking off the account; empty while none is (17d). */
     QString removingDeviceName() const;
+
+    /**
+     * @return The lead line of a codes page that is neither a plain removal's nor a plain recovery's (17d-3):
+     *         a device taken off to make room (with the spent code, after B), or Start over; empty otherwise.
+     *         Asking clears what it says.
+     */
+    QString codesLeadLine();
 
     /** @return Where this device stands with the server (first, linked, unlinked), and Start over. */
     DmIdentityController* dmIdentityController() const { return dmIdentityController_; }
@@ -208,6 +221,9 @@ private:
      * The old ones stopped working with the recovery, which the page says.
      */
     bool recoveryReplacementDue_ = false;
+
+    /** @brief Tells an open user settings page whether its Recovery card says the codes work only on linked devices. */
+    void refreshCodeWrapsLine();
 
     /** @brief True from a console-made account's first password until its recovery details are shown, after which its code is. */
     bool apoptosisStepDue_ = false;
@@ -301,11 +317,42 @@ private:
     /** @brief The sync log: settings and kept conversations between one's devices, gaps, catch-up. */
     synapsys::controller::SyncLogController* syncLogController_ = nullptr;
 
+    /** @brief Recovery on any device with a backup code: the code key, the keyring, the list, the history. */
+    synapsys::controller::CodeRecoveryController* codeRecoveryController_ = nullptr;
+
+    /** @brief Whether the account's codes wrap its code key, as the server last said (17d-3); unknown until it does. */
+    std::optional<bool> codeWraps_;
+
+    /** @brief This sign-in issued a new recovery phrase and codes after a recovery. */
+    bool provisionedAfterRecovery_ = false;
+
+    /** @brief Start over is under way, and new codes are made once it is through (17d-3). */
+    bool startOverCodesDue_ = false;
+    /** @brief The sign-in's password credential for those codes, when it left one; wiped once used. */
+    QString startOverCredential_;
+    /** @brief The next codes page says Start over ended the old codes. */
+    bool startOverCodesLine_ = false;
+
+    /** @brief Start over here: the sync log's state, the identity, the list (the codes once it is through). */
+    void startOverHere();
+
+    /** @brief Start over is through: new codes, with the sign-in's password or one asked for. */
+    void makeCodesAfterStartOver();
+
+    /** @brief The password step that finishes a removal a recovery began to make room (17d-3). */
+    void showFinishRoom(const QString& deviceId);
+
+    /** @return A device of the account as this device calls it; empty when it knows no name or platform for it. */
+    QString knownDeviceLabel(const QString& deviceId) const;
+
     /** @brief Shows or hides the gap banner for the conversation open. */
     void refreshSyncGapBanner();
 
     /** @brief Wires the sync log to the stores and the conversations. */
     void wireSyncLog();
+
+    /** @brief Wires recovery with a backup code, the codes' wraps and the keys a sibling lacks (17d-3). */
+    void wireCodeRecovery();
 
     /** @brief The notebooks kept on this device: the Personal tab and a notebook in the message list. */
     NotesController* notesController_ = nullptr;

@@ -1098,6 +1098,7 @@ void DmSessionController::onDmRequestAccepted(const QString& fromUserId, const Q
 
         emit conversationSessionStateChanged(fromUserId, DmConversationsModel::SessionState::Active);
         emit dmSessionEstablished(fromUserId, p.ephemeral);
+        emit outgoingRequestAccepted(fromUserId);
 
         qInfo() << "DM request accepted by" << fromUserId;
     } catch (const std::exception& e) {

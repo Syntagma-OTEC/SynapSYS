@@ -782,6 +782,25 @@ namespace synapsys::controller {
         void recoverySuccessful();
 
         /**
+         * @brief A backup-code recovery was accepted (said before recoverySuccessful()), with what its code opened.
+         * @param answer The answer: {codeWrap {salt, blob, slot}, keyring {version, blob}, admit} when the code had a wrap (17d-3).
+         */
+        void backupRecoveryAnswered(const QJsonObject& answer);
+
+        /**
+         * @brief The answer to BACKUP_CODE_OPEN (17d-3).
+         * @param answer {codeWrap, keyring, admit}, or {error: INVALID_CODE | NO_WRAP | RATE_LIMITED | ...}.
+         */
+        void backupCodeOpened(const QJsonObject& answer);
+
+        /**
+         * @brief The answer to CODE_WRAPS_SET or KEYRING_SET (17d-3).
+         * @param magic Which response.
+         * @param answer {status} or {error}.
+         */
+        void codeWrapsAnswered(quint32 magic, const QJsonObject& answer);
+
+        /**
          * @brief An account recovery was refused.
          * @param error What the server said.
          */
@@ -800,6 +819,15 @@ namespace synapsys::controller {
          * @param error What the server said.
          */
         void backupCodeRegenerationFailed(const QString& error);
+
+        /**
+         * @brief The same refusal with the server's code, for what tells a wrong password from the rest.
+         *
+         * Right after backupCodeRegenerationFailed(), whose handlers still see a removal under way.
+         * @param code The server's code (WRONG_PASSWORD, DEVICE_NOT_LINKED, ...).
+         * @param error What backupCodeRegenerationFailed() said.
+         */
+        void backupCodeRegenerationRefused(const QString& code, const QString& error);
 
         /** @brief The server deleted this account; the session is over. */
         void accountDeleted();

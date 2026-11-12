@@ -63,6 +63,10 @@ synapsys_add_test(tst_devicelist       ${CMAKE_SOURCE_DIR}/src/network/DeviceLis
 synapsys_add_test(tst_linktransfer     ${CMAKE_SOURCE_DIR}/src/network/LinkTransfer.cpp
         ${CMAKE_SOURCE_DIR}/src/network/DeviceIdentity.cpp
         ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/SyncItems.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/SyncChain.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/SyncEntry.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/SyncCrypto.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
 # Review round 1: two devices setting up a session at once (C1), and what a removed device does (C2).
 synapsys_add_test(tst_dmsessioncollision ${CMAKE_SOURCE_DIR}/src/network/DmSessionStore.cpp
@@ -77,6 +81,10 @@ synapsys_add_test(tst_deviceidentity   ${CMAKE_SOURCE_DIR}/src/network/DeviceIde
         ${CMAKE_SOURCE_DIR}/src/network/AccountKeys.cpp
         ${CMAKE_SOURCE_DIR}/src/network/LinkTransfer.cpp
         ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/SyncItems.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/SyncChain.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/SyncEntry.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/SyncCrypto.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
 # Sync log (17d-2): seal and tag, entries and their clock, chains and gaps, snapshots, sibling catch-up.
 synapsys_add_test(tst_synccrypto       ${CMAKE_SOURCE_DIR}/src/network/SyncCrypto.cpp)
@@ -104,6 +112,7 @@ synapsys_add_test(tst_syncwire         ${CMAKE_SOURCE_DIR}/src/network/SyncCrypt
         ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
 synapsys_add_test(tst_syncadapters     ${CMAKE_SOURCE_DIR}/src/network/SyncAdapters.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/DmIdentityService.cpp
         ${CMAKE_SOURCE_DIR}/src/network/DmUnreadStore.cpp
         ${CMAKE_SOURCE_DIR}/src/network/SyncItems.cpp
         ${CMAKE_SOURCE_DIR}/src/network/SyncEntry.cpp
@@ -118,6 +127,12 @@ synapsys_add_test(tst_syncadapters     ${CMAKE_SOURCE_DIR}/src/network/SyncAdapt
         ${CMAKE_SOURCE_DIR}/src/network/DmSessionStore.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/DmRatchet.cpp
         ${CMAKE_SOURCE_DIR}/src/network/DmPeerIdentityStore.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp
+        ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
+# Recovery on any device (17d-3): the codes' wraps of the code key, the keyring with the identity.
+synapsys_add_test(tst_codewraps        ${CMAKE_SOURCE_DIR}/src/network/CodeWraps.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/AccountKeys.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/DmIdentityService.cpp
         ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
 synapsys_add_test(tst_dmconversationstate ${CMAKE_SOURCE_DIR}/src/network/DmConversationState.cpp

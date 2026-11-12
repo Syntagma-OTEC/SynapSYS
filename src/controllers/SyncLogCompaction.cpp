@@ -136,6 +136,9 @@ struct SyncLogController::FoldWork {
 
     // Pass 1.
     SyncFoldLimit limit;                       ///< Where it ends: before the first row it may not fold over.
+    QMap<qint64, qint64> unreadable;           ///< Rows that do not open here, with when first met (the week's rule).
+    quint32 heldSkv = 0;                       ///< The newest SK version held here (the week's rule).
+    QSet<quint32> absentSkv;                   ///< SK versions a sibling holds none of either (the week's rule).
     qint64 cursor = 0;
     qint64 firstSeq = 0;
     qint64 lastSeq = 0;
@@ -206,6 +209,13 @@ void SyncLogController::onFoldBegin(const QJsonObject& obj) {
     foldWork_->dropAll = foldDropAll_ || !enabled_;
     foldWork_->budget = foldBudget_;
     foldWork_->gate = gate_;
+    foldWork_->unreadable = unreadable_;
+    foldWork_->absentSkv = absentSkv_;
+    {
+        AccountKeys::Keys held = keys();
+        foldWork_->heldSkv = held.isValid() ? held.version : 0;
+        held.wipe();
+    }
     foldWork_->now = nowMs();
     fold_ = FoldPhase::Reading;
     foldRead();
@@ -256,9 +266,14 @@ void SyncLogController::onFoldRead(const QJsonObject& obj) {
                 if (cancel->load()) return finish(false);
                 Opened o = openRow(row, sks.value(row.skv), server, user);
 
-                // What it is: a page by its SK and tag alone; an entry by its writer, its SK, its clock, its link.
+                // What it is: a page by its SK and tag alone; an entry by its writer, its SK, its clock, its link;
+                // an entry under an SK no device holds, unread here for a week, goes (17d-3).
                 Gate::Verdict v = Gate::Verdict::Refused;
-                if (!o.rejected && o.page) {
+                if (o.rejected && o.unopened) {
+                    if (Gate::goesStale(row.kind == Kind::SnapshotPage, o.missingSk, row.skv, work->heldSkv,
+                                        work->absentSkv.contains(row.skv), work->unreadable.value(row.seq, 0), work->now))
+                        v = Gate::Verdict::Stale;
+                } else if (!o.rejected && o.page) {
                     v = work->gate.judgePage(o.device, o.seq, o.skv);
                 } else if (!o.rejected && o.entry) {
                     v = work->gate.judge(o.device, o.seq, o.skv, &o.entry->hlc, work->now);
@@ -266,6 +281,7 @@ void SyncLogController::onFoldRead(const QJsonObject& obj) {
                 SyncChain::Result linked = SyncChain::Result::Applied;
                 const bool chained = v == Gate::Verdict::Counts || v == Gate::Verdict::Ahead;
                 if (chained && o.entry && !work->gate.removedAt.contains(o.entry->device)) {
+                    // After rows of its writer folded over as unreadable, a gap: it stays, for every reader to see.
                     linked = work->chain.apply(o.entry->device, o.entry->counter, o.entry->prev, o.link);
                     if (linked == SyncChain::Result::Rejected) v = Gate::Verdict::Refused;
                 }
@@ -281,8 +297,9 @@ void SyncLogController::onFoldRead(const QJsonObject& obj) {
                 work->lastSeq = std::max(work->lastSeq, row.seq);
                 work->entryBytes += o.blobBytes;
 
-                // A removed writer's late row goes with the fold; one stamped ahead leaves only its link (above).
-                if (v == Gate::Verdict::Removed || v == Gate::Verdict::Ahead) continue;
+                // A removed writer's late row goes with the fold; one stamped ahead leaves only its link (above);
+                // an unreadable one leaves nothing, and its writer's chain a hole.
+                if (v == Gate::Verdict::Removed || v == Gate::Verdict::Ahead || v == Gate::Verdict::Stale) continue;
 
                 // An older snapshot's page: its records now, its heads once all its pages were met.
                 if (o.page) {
@@ -447,6 +464,12 @@ void SyncLogController::finishFoldRead() {
         qInfo() << "Sync: the fold drops" << foldWork_->limit.dropped() << "rows written by devices after their removal";
     if (foldWork_->limit.ahead() > 0)
         qInfo() << "Sync: the fold keeps only the links of" << foldWork_->limit.ahead() << "rows stamped too far ahead";
+
+    // Rows under an SK no device holds, unreadable for a week: folded over, content and link gone; their
+    // writers' chains keep the holes.
+    if (foldWork_->limit.stale() > 0)
+        qInfo() << "Sync: the fold goes over" << foldWork_->limit.stale()
+                << "rows under a sync key no device holds; their content is gone, and the gap stays";
 
     // Past the cap: the pages may take what the cap leaves under 90 % once the pinned files are counted.
     if (foldWork_->budget < 0) {

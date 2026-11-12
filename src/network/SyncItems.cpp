@@ -142,17 +142,108 @@ SyncGate SyncGate::fromJson(const QJsonObject& obj) {
     return g;
 }
 
+QJsonObject SyncGate::seedJson() const {
+    // The removed devices first: the ones a newcomer cannot learn from the list it joins.
+    QStringList ids;
+    QJsonObject gone;
+    for (auto it = removedAt.constBegin(); it != removedAt.constEnd() && ids.size() < kMaxSeed; ++it) {
+        if (!listed.contains(it.key())) continue;
+        ids << it.key();
+        gone.insert(it.key(), static_cast<double>(*it));
+    }
+    QStringList rest(listed.cbegin(), listed.cend());
+    std::sort(rest.begin(), rest.end());
+    for (const QString& id : std::as_const(rest)) {
+        if (ids.size() >= kMaxSeed) break;
+        if (!removedAt.contains(id)) ids << id;
+    }
+    return QJsonObject{ { "listed", QJsonArray::fromStringList(ids) }, { "removed", gone } };
+}
+
+std::optional<SyncGate::Seed> SyncGate::parseSeed(const QJsonObject& obj) {
+    if (obj.size() != 2 || !obj.value("listed").isArray() || !obj.value("removed").isObject()) return std::nullopt;
+    const QJsonArray listed = obj.value("listed").toArray();
+    const QJsonObject gone = obj.value("removed").toObject();
+    if (listed.size() > kMaxSeed || gone.size() > listed.size()) return std::nullopt;
+
+    Seed seed;
+    QSet<QString> seen;
+    for (const QJsonValue& v : listed) {
+        const QString id = v.toString();
+        if (!SyncEntry::isDeviceId(id) || seen.contains(id)) return std::nullopt;
+        seen.insert(id);
+        seed.listed << id;
+    }
+
+    // A removal is of a listed device, at a seq a log can have.
+    for (auto it = gone.begin(); it != gone.end(); ++it) {
+        const double seq = it.value().toDouble(-1);
+        if (!seen.contains(it.key()) || !it.value().isDouble() || seq < 0 || seq > 9007199254740991.0
+            || seq != static_cast<double>(static_cast<qint64>(seq)))
+            return std::nullopt;
+        seed.removedAt.insert(it.key(), static_cast<qint64>(seq));
+    }
+    return seed;
+}
+
+QStringList SyncGate::takeSeed(const Seed& seed) {
+    QStringList open;
+    for (const QString& id : seed.listed) {
+        if (!SyncEntry::isDeviceId(id) || current.contains(id)) continue;
+        if (!listed.contains(id)) {
+            if (listed.size() >= kMaxIds) continue;
+            listed.insert(id);
+        }
+
+        // Removed there: what it wrote up to then counts, never more than either side knows of it.
+        const auto there = seed.removedAt.constFind(id);
+        if (there != seed.removedAt.constEnd()) {
+            const auto here = removedAt.constFind(id);
+            if (here == removedAt.constEnd()) {
+                if (removedAt.size() < kMaxIds) removedAt.insert(id, *there);
+            } else if (*here < *there) {
+                removedAt.insert(id, *there);
+            }
+        } else if (!removedAt.contains(id)) {
+            open << id;
+        }
+    }
+    return open;
+}
+
+// --- SyncUnknownHold -------------------------------------------------------------
+
+bool SyncUnknownHold::hold(qint64 seq, const QString& device) {
+    if (!active_ || seq <= 0 || !SyncEntry::isDeviceId(device) || rows_.size() >= kMaxHeld) return false;
+    rows_.insert(seq, device);
+    devices_.insert(device);
+    return true;
+}
+
+SyncUnknownHold::Outcome SyncUnknownHold::end(const SyncGate& gate) {
+    Outcome out;
+    for (auto it = rows_.constBegin(); it != rows_.constEnd(); ++it)
+        (gate.listed.contains(it.value()) ? out.taken : out.dropped) << it.key();
+    rows_.clear();
+    devices_.clear();
+    active_ = false;
+    return out;
+}
+
 // --- SyncFoldLimit ---------------------------------------------------------------
 
 bool SyncFoldLimit::take(qint64 seq, SyncGate::Verdict verdict) {
     if (stoppedAt_ > 0) return false;
 
-    // Never anyone's (a removed writer's late row) or content no reader takes (stamped ahead): folded over.
+    // Never anyone's (a removed writer's late row), content no reader takes (stamped ahead), or a row
+    // unreadable here for a week: folded over.
     if (verdict == SyncGate::Verdict::Removed) ++dropped_;
     if (verdict == SyncGate::Verdict::Ahead) ++ahead_;
+    if (verdict == SyncGate::Verdict::Stale) ++stale_;
 
     // The first row that may count elsewhere, or later: the fold ends before it, and it stays in the log.
-    if (verdict != SyncGate::Verdict::Counts && verdict != SyncGate::Verdict::Removed && verdict != SyncGate::Verdict::Ahead) {
+    if (verdict != SyncGate::Verdict::Counts && verdict != SyncGate::Verdict::Removed && verdict != SyncGate::Verdict::Ahead
+        && verdict != SyncGate::Verdict::Stale) {
         stoppedAt_ = std::max<qint64>(1, seq);
         unknown_ = verdict == SyncGate::Verdict::Unknown;
         return false;

@@ -1,9 +1,12 @@
 #include "LinkNewDevicePage.h"
 
+#include "src/controllers/CodeRecoveryController.h"
 #include "src/controllers/LinkController.h"
 #include "src/theme/Typography.h"
 #include "src/ui/Icons.h"
 #include "src/ui/PlainText.h"
+#include "src/ui/components/dialogs/BackupCodeDialog.h"
+#include "src/ui/pages/Overlay.h"
 #include "src/ui/pages/OverlayMessages.h"
 #include "src/utils/LinkWords.h"
 
@@ -22,6 +25,7 @@
 #include <algorithm>
 #include <cmath>
 
+using synapsys::controller::CodeRecoveryController;
 using synapsys::controller::LinkController;
 
 namespace {
@@ -46,9 +50,10 @@ namespace {
     }
 }
 
-LinkNewDevicePage::LinkNewDevicePage(LinkController* link, const QString& serverName, const QString& username,
-                                     QWidget* parent)
-    : Page(pageKey(), synapsys::ui::Scope::Session, parent), link_(link), serverName_(serverName), username_(username) {
+LinkNewDevicePage::LinkNewDevicePage(LinkController* link, CodeRecoveryController* recovery, const QString& serverName,
+                                     const QString& username, QWidget* parent)
+    : Page(pageKey(), synapsys::ui::Scope::Session, parent), link_(link), recovery_(recovery), serverName_(serverName),
+      username_(username) {
     // Closed once the device is linked, or with the session: never by Esc or a click.
     setClosable(false);
     setTitleShown(false);
@@ -200,7 +205,7 @@ LinkNewDevicePage::LinkNewDevicePage(LinkController* link, const QString& server
     rule->setFixedHeight(1);
     v->addWidget(rule);
 
-    // No other device at hand: Start over, or leave. ("Use a backup code" comes with codes for every device.)
+    // No other device at hand: Start over, a backup code (17d-3), or leave.
     noDevice_ = label("linkNoDevice", card_);
     v->addWidget(noDevice_);
     auto* actions = new QHBoxLayout;
@@ -208,14 +213,20 @@ LinkNewDevicePage::LinkNewDevicePage(LinkController* link, const QString& server
     startOver_ = new QPushButton(card_);
     startOver_->setObjectName("linkStartOver");
     startOver_->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    useCode_ = new QPushButton(card_);
+    useCode_->setProperty("class", "secondary");
+    useCode_->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    useCode_->setVisible(recovery_ != nullptr);
     signOut_ = new QPushButton(card_);
     signOut_->setProperty("class", "secondary");
     signOut_->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     actions->addWidget(startOver_);
+    actions->addWidget(useCode_);
     actions->addStretch(1);
     actions->addWidget(signOut_);
     v->addLayout(actions);
     connect(startOver_, &QPushButton::clicked, this, &LinkNewDevicePage::askStartOver);
+    connect(useCode_, &QPushButton::clicked, this, [this] { openBackupCode(); });
     connect(signOut_, &QPushButton::clicked, this, &LinkNewDevicePage::signOutRequested);
 
     clock_ = new QTimer(this);
@@ -234,6 +245,13 @@ LinkNewDevicePage::LinkNewDevicePage(LinkController* link, const QString& server
         if (!link_->words().isEmpty()) wordsUntil_ = QDateTime::currentDateTimeUtc().addSecs(kWordsSeconds);
     }
 
+    // A recovery with a backup code: its restore stands where the words are, its failures above them.
+    if (recovery_) {
+        connect(recovery_, &CodeRecoveryController::stateChanged, this, &LinkNewDevicePage::refresh);
+        connect(recovery_, &CodeRecoveryController::progressChanged, this, &LinkNewDevicePage::refresh);
+        connect(recovery_, &CodeRecoveryController::failed, this, &LinkNewDevicePage::onRecoveryFailed);
+    }
+
     retranslate();
 }
 
@@ -248,6 +266,7 @@ void LinkNewDevicePage::retranslate() {
     fine_->setText(tr("label.linkPageFine"));
     noDevice_->setText(tr("label.linkPageNoDevice"));
     startOver_->setText(tr("button.startOver"));
+    useCode_->setText(tr("button.useBackupCode"));
     signOut_->setText(tr("button.signOut"));
     refresh();
 }
@@ -263,16 +282,27 @@ void LinkNewDevicePage::refresh() {
     const LinkController::State state = link_ && link_->role() == LinkController::Role::NewDevice
         ? link_->state() : LinkController::State::Idle;
 
-    // Where the words are.
+    // Where the words are; a recovery with a backup code takes their place while it restores.
+    const bool restoring = recovery_ && recovery_->restoring();
     Shown shown = Shown::Words;
-    if (state == LinkController::State::ConfirmOnOther) shown = Shown::ConfirmOnOther;
+    if (restoring) shown = Shown::Receiving;
+    else if (state == LinkController::State::ConfirmOnOther) shown = Shown::ConfirmOnOther;
     else if (state == LinkController::State::Transferring || state == LinkController::State::Finishing) shown = Shown::Receiving;
     for (int i = 0; i < middlePages_.size(); ++i) middlePages_[i]->setVisible(i == static_cast<int>(shown));
     middle_->setVisible(!(shown == Shown::Words && paused()));
     // "Type these words" only while there are words to type.
     lead_->setVisible(shown == Shown::Words && !paused());
 
-    if (shown == Shown::Receiving) {
+    if (restoring) {
+        // How far the log is read; while that is not known, the bar runs without an end.
+        const int percent = recovery_->percent();
+        receivingText_->setText(percent >= 0 ? tr("label.restoringPercent").arg(percent) : tr("label.restoring"));
+        receivingBar_->setRange(0, percent >= 0 ? 100 : 0);
+        if (percent >= 0) receivingBar_->setValue(percent);
+        receivingNote_->hide();
+    } else if (shown == Shown::Receiving) {
+        receivingBar_->setRange(0, 100);
+        receivingNote_->show();
         const qint64 total = link_->bytesTotal();
         const int percent = state == LinkController::State::Finishing ? 100
                           : total > 0 ? static_cast<int>(std::clamp<qint64>(link_->bytesDone() * 100 / total, 0, 100)) : 0;
@@ -283,6 +313,11 @@ void LinkNewDevicePage::refresh() {
     // Once the words are typed, the reason for the last try is old news.
     if (shown != Shown::Words) reasonKey_.clear();
 
+    // Nothing else to start while a recovery restores: only Sign out stays.
+    noDevice_->setVisible(!restoring);
+    useCode_->setVisible(recovery_ && !restoring);
+    startOver_->setVisible(!restoring);
+
     // The reason, one line above the words.
     QString reason;
     if (reasonKey_ == QLatin1String("WORDS_MISMATCH"))        reason = tr("label.linkReasonMismatch");
@@ -290,13 +325,19 @@ void LinkNewDevicePage::refresh() {
     else if (reasonKey_ == QLatin1String("EXPIRED"))          reason = tr("label.linkReasonExpired");
     else if (reasonKey_ == QLatin1String("TOO_MANY_DEVICES")) reason = tr("label.linkReasonTooMany");
     else if (reasonKey_ == QLatin1String("LINK_BUSY"))        reason = tr("label.linkReasonBusy");
+    else if (reasonKey_ == QLatin1String("REPLACED"))         reason = tr("label.linkReasonReplaced");
     else if (reasonKey_ == QLatin1String("RATE_LIMITED"))
         reason = tr("label.linkReasonPaused").arg(pauseMinutes_);
+    else if (reasonKey_ == QLatin1String("CODE_NO_WRAP"))     reason = tr("label.restoreReasonNoWrap");
+    else if (reasonKey_ == QLatin1String("CODE_NO_IDENT"))    reason = tr("label.restoreReasonNoIdent");
+    else if (reasonKey_ == QLatin1String("CODE_FULL"))        reason = tr("label.restoreReasonFull");
+    else if (reasonKey_ == QLatin1String("CODE_FAILED"))      reason = tr("label.restoreReasonFailed");
     else if (!reasonKey_.isEmpty())                           reason = tr("label.linkReasonFailed");
     reason_->setText(reason);
     reason_->setVisible(!reason.isEmpty());
 
     waiting_->setVisible(shown == Shown::Words);
+    fine_->setVisible(!restoring);
     tick();
 }
 
@@ -336,8 +377,9 @@ void LinkNewDevicePage::tick() {
     } else if (state == LinkController::State::Waiting) {
         pattern = tr("label.linkPageWaiting");
         seconds = wordsUntil_.isValid() ? now.secsTo(wordsUntil_) : kWordsSeconds;
-    } else if (state == LinkController::State::Failed && reasonKey_ == QLatin1String("LINK_BUSY")) {
-        // The reason line says it; new words come by themselves a little later, or at once by the button.
+    } else if (state == LinkController::State::Failed
+               && (reasonKey_ == QLatin1String("LINK_BUSY") || reasonKey_ == QLatin1String("REPLACED"))) {
+        // The reason line says it; new words come by themselves a little later (busy), or by the button.
     } else {
         text = tr("label.linkPageOffline");
     }
@@ -384,6 +426,30 @@ void LinkNewDevicePage::onFailed(const QString& error, int retryAfterSeconds) {
         pauseMinutes_ = std::max(1, static_cast<int>(std::ceil(seconds / 60.0)));
     }
     if (error != QLatin1String("DISCONNECTED")) reasonKey_ = error;
+    refresh();
+}
+
+QWidget* LinkNewDevicePage::openBackupCode() {
+    if (!recovery_ || recovery_->busy()) return nullptr;
+    reasonKey_.clear();
+    refresh();
+
+    // Its own title, with the cross beside it, as the device pop-ups have.
+    synapsys::ui::OverlayOptions options;
+    options.heading = false;
+    auto* dialog = new BackupCodeDialog(recovery_);
+    synapsys::ui::Overlay::open(dialog, this, options);
+    return dialog;
+}
+
+void LinkNewDevicePage::onRecoveryFailed(const QString& error) {
+    // The pop-up says what the code's own answer was; what fails after it closed comes here.
+    if (!recovery_ || recovery_->failedIn() == CodeRecoveryController::State::Opening) return;
+    if (error == QLatin1String("NO_WRAP"))               reasonKey_ = QStringLiteral("CODE_NO_WRAP");
+    else if (error == QLatin1String("NO_IDENT"))         reasonKey_ = QStringLiteral("CODE_NO_IDENT");
+    else if (error == QLatin1String("TOO_MANY_DEVICES")) reasonKey_ = QStringLiteral("CODE_FULL");
+    else                                                 reasonKey_ = QStringLiteral("CODE_FAILED");
+    if (recovery_) recovery_->clearError();
     refresh();
 }
 

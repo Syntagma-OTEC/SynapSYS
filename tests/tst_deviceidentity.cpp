@@ -377,6 +377,38 @@ private slots:
         QCOMPARE(held.skFor(2), v2.sk);
     }
 
+    void aSiblingsAnswerBringsAMissingSyncKey() {
+        // 17d-3 keys-need: a device lacking the SK of version 2 gets the pair with that SK in the ring.
+        const QByteArray other = randomKey();
+        AccountKeys::Keys sibling = AccountKeys::create(kAccount, master_);
+        QVERIFY(sibling.isValid());
+        const QByteArray sk1 = sibling.sk;
+        AccountKeys::Keys v2 = AccountKeys::replace(kAccount, master_, 2);
+        AccountKeys::Keys v3 = AccountKeys::replace(kAccount, master_, 3);
+        QCOMPARE(v3.skFor(2), v2.sk);
+
+        // The asking device holds v3 without the older SKs (what its link brought was trimmed).
+        const QString asker = QStringLiteral("B1B2C3D4E5F60718293A4B5C6D7E8F95");
+        AccountKeys::Keys bare = v3;
+        bare.ring.clear();
+        QVERIFY(AccountKeys::import(asker, other, bare));
+        QVERIFY(AccountKeys::load(asker, other).skFor(2).isEmpty());
+
+        // The answer: the pair, the asked-for version first in its ring, read from its marker form.
+        AccountKeys::Keys answer = v3;
+        QList<AccountKeys::OldSk> wanted, rest;
+        for (const AccountKeys::OldSk& old : answer.ring) (old.version == 2 ? wanted : rest).append(old);
+        answer.ring = wanted + rest;
+        const auto read = AccountKeys::fromJson(AccountKeys::toJson(answer, true));
+        QVERIFY(read);
+        QVERIFY(AccountKeys::import(asker, other, *read));
+        const AccountKeys::Keys now = AccountKeys::load(asker, other);
+        QCOMPARE(now.skFor(2), v2.sk);
+        QCOMPARE(now.skFor(1), sk1);
+        QCOMPARE(now.sk, v3.sk);
+        LocalVault::eraseAccount(asker);
+    }
+
     void linkTransferCarriesTheKeyring() {
         const AccountKeys::Keys v1 = AccountKeys::create(kAccount, master_);
         const AccountKeys::Keys v2 = AccountKeys::replace(kAccount, master_, 2);

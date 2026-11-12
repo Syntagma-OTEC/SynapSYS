@@ -237,6 +237,44 @@ private slots:
         DmPeerIdentityStore::pin(kAccount, kPeer, master_, QByteArray(32, 'D'), sign);
         QVERIFY(!DeviceList::cached(kAccount, kPeer, master_));
     }
+
+    void aFullListMakesRoomWithTheDeviceSeenLongestAgo() {
+        // 17d-3 (E1): not full, nothing goes.
+        const QString self = dev('f');
+        const QStringList four{ dev('a'), dev('b'), dev('c'), dev('d') };
+        QVERIFY(!DeviceList::roomFor(four, {}, 5, self).needed);
+
+        // Full: the one seen longest ago; one never seen counts as the oldest; of equals, the lower id.
+        const QStringList five{ dev('a'), dev('b'), dev('c'), dev('d'), dev('e') };
+        QHash<QString, qint64> seen{ { dev('a'), 500 }, { dev('b'), 200 }, { dev('c'), 900 }, { dev('d'), 300 }, { dev('e'), 400 } };
+        DeviceList::Room room = DeviceList::roomFor(five, seen, 5, self);
+        QVERIFY(room.needed && room.possible);
+        QCOMPARE(room.removed, dev('b'));
+
+        seen.remove(dev('e'));
+        QCOMPARE(DeviceList::roomFor(five, seen, 5, self).removed, dev('e'));
+        seen.insert(dev('e'), 200);
+        QCOMPARE(DeviceList::roomFor(five, seen, 5, self).removed, dev('b'));
+
+        // The device joining is never the one that goes; past the most allowed, none can.
+        QCOMPARE(DeviceList::roomFor(five, { { dev('b'), 900 } }, 5, dev('a')).removed, dev('c'));
+        room = DeviceList::roomFor(five, seen, 4, self);
+        QVERIFY(room.needed && !room.possible);
+        QVERIFY(DeviceList::roomFor({ self }, {}, 1, self).needed);
+        QVERIFY(!DeviceList::roomFor({ self }, {}, 1, self).possible);
+    }
+
+    void aRecoveryChecksTheListBeforeWriting() {
+        // 17d-3 (K5): signed by the recovered identity and no older than its keys; else nothing is written.
+        Ik ik, other;
+        const DeviceList l = signedList(ik, server_, 4, { dev('a'), dev('b') });
+        QVERIFY(l.admitsRecovery(ik.pub, server_, kUser, 4));
+        QVERIFY(l.admitsRecovery(ik.pub, server_, kUser, 3));
+        QVERIFY(!l.admitsRecovery(ik.pub, server_, kUser, 5));
+        QVERIFY(!l.admitsRecovery(other.pub, server_, kUser, 1));
+        QVERIFY(!l.admitsRecovery(ik.pub, QByteArray(32, 't'), kUser, 1));
+        QVERIFY(!l.admitsRecovery(ik.pub, server_, kPeer, 1));
+    }
 };
 
 QTEST_MAIN(TestDeviceList)

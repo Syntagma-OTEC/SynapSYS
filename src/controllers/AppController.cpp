@@ -19,6 +19,8 @@
 #include "src/ui/pages/LinkNewDevicePage.h"
 #include "src/ui/pages/DevicesCard.h"
 #include "src/ui/components/dialogs/LinkDeviceDialog.h"
+#include "src/ui/components/dialogs/RemoveDeviceDialog.h"
+#include "src/network/DeviceNames.h"
 #include "src/ui/DeviceLabels.h"
 #include "src/ui/pages/ApoptosisCodePage.h"
 #include "src/ui/components/dialogs/AboutServerDialog.h"
@@ -147,6 +149,8 @@ AppController::AppController(
     devicesController_ = new synapsys::controller::DevicesController(session_, messageController, socketManager, this);
     linkController_ = new synapsys::controller::LinkController(session_, messageController, socketManager, this);
     syncLogController_ = new synapsys::controller::SyncLogController(session_, messageController, socketManager, this);
+    codeRecoveryController_ = new synapsys::controller::CodeRecoveryController(session_, messageController, socketManager,
+                                                                               dmIdentityController_, this);
     notesController_ = new NotesController(session_, messageController, uiController, ui, this);
 
     attachmentTransfer_ = new network::AttachmentTransfer(socketManager, this);
@@ -307,6 +311,10 @@ void AppController::connectSignals() {
 
     connect(authController_, &AuthController::backupCodeRecoverySubmitted,
             dmIdentityController_, &DmIdentityController::onBackupCodeRecoverySubmitted);
+    connect(authController_, &AuthController::backupCodeRecoverySubmitted, codeRecoveryController_,
+            [this](const QString& accountId, const QString& code, const QString&) {
+                codeRecoveryController_->noteRecoverySubmitted(accountId, code);
+            });
     connect(authController_, &AuthController::seedPhraseRecoverySubmitted,
             dmIdentityController_, &DmIdentityController::onSeedPhraseRecoverySubmitted);
 
@@ -462,24 +470,27 @@ void AppController::connectSignals() {
     }, Qt::QueuedConnection);
 
     // Not only in the log: what this device had for the account is set
-    // aside, and everyone it wrote to will see a new safety number.
+    // aside, and everyone it wrote to will see a new safety number. Not when
+    // a backup code brings the account back: the identity comes with it.
     connect(dmIdentityController_, &DmIdentityController::identityReplaced, this, [this](int) {
+        if (codeRecoveryController_->holdsRecovery() || codeRecoveryController_->busy()) return;
         prompts_->warn(text("messageBox.dmIdentityReplaced.title"), text("messageBox.dmIdentityReplaced.body"));
-    }, Qt::QueuedConnection);
-
-    // Not after a recovery: new codes are on their way then anyway.
-    connect(dmIdentityController_, &DmIdentityController::backupCodesStale, this, [this] {
-        if (recoveryReplacementDue_) return;
-        prompts_->warn(text("messageBox.backupCodesStale.title"), text("messageBox.backupCodesStale.body"));
     }, Qt::QueuedConnection);
 
     // After a recovery the server holds no recovery key for the account, and
     // the old phrase and codes work no more. A login with the password issues
-    // new ones, once the vault is open to wrap the codes, or failed to open.
+    // new ones once the vault is open and this device has named itself (17d-3:
+    // the server notes which device wrote the codes, so removing that device
+    // later drops them), or once the vault failed to open.
     auto provisionRecovery = [this] {
-        if (socketManager->provisionRecoveryIfDue()) recoveryReplacementDue_ = true;
+        if (socketManager->provisionRecoveryIfDue()) {
+            recoveryReplacementDue_ = true;
+            provisionedAfterRecovery_ = true;
+        }
     };
-    connect(dmIdentityController_, &DmIdentityController::identityReady, this, provisionRecovery);
+    connect(dmIdentityController_, &DmIdentityController::deviceStateChanged, this, [provisionRecovery](DmIdentityController::DeviceState state) {
+        if (state != DmIdentityController::DeviceState::Unknown) provisionRecovery();
+    });
     connect(dmIdentityController_, &DmIdentityController::identityFailed, this, provisionRecovery);
 
     // What is said about a conversation's end is said inside it.
@@ -502,6 +513,8 @@ void AppController::connectSignals() {
         [this](const QString& user, const QString& device) { dmSessionController_->resetDeviceSession(user, device); });
     connect(dmSessionController_, &DmSessionController::deviceSessionsStarted,
             dmMessageController_, &DmMessageController::onSessionsStarted);
+    connect(dmSessionController_, &DmSessionController::outgoingRequestAccepted,
+            dmMessageController_, &DmMessageController::onOutgoingRequestAccepted);
     connect(dmSessionController_, &DmSessionController::deviceSessionsReady,
             dmMessageController_, &DmMessageController::onSessionsReady);
     connect(dmSessionController_, &DmSessionController::deviceSessionsFailed,
@@ -528,8 +541,11 @@ void AppController::connectSignals() {
     devicesController_->connectSignals();
     linkController_->connectSignals();
     wireSyncLog();
+    wireCodeRecovery();
     linkController_->setReloadHook([this] { return dmIdentityController_->reloadAfterLink(); });
     linkController_->setIdentityCheck([this] { return dmIdentityController_->transferredIdentityValid(); });
+    linkController_->setGateHooks([this] { return syncLogController_ ? syncLogController_->gateSeed() : QJsonObject(); },
+                                  [this](const QJsonObject& seed) { return !syncLogController_ || syncLogController_->takeSeed(seed); });
     connect(dmIdentityController_, &DmIdentityController::deviceStateChanged, this, [this](DmIdentityController::DeviceState state) {
         devicesController_->setMaxDevices(dmIdentityController_->maxDevices());
         if (state == DmIdentityController::DeviceState::Linked) {
@@ -538,10 +554,14 @@ void AppController::connectSignals() {
             syncLogController_->onLinked();
         }
 
-        // Linked, or the account's only device after Start over: the link page has done its part.
+        // Linked, or the account's only device after Start over: the link page has done its part,
+        // unless a backup code's restore still shows on it (it closes once the history is here).
         if (state == DmIdentityController::DeviceState::Linked || state == DmIdentityController::DeviceState::First) {
-            if (synapsys::ui::Page* page = uiController->pages()->find(LinkNewDevicePage::pageKey()))
-                uiController->pages()->close(page, true);
+            if (!codeRecoveryController_->busy()) {
+                socketManager->forgetLoginCredential();
+                if (synapsys::ui::Page* page = uiController->pages()->find(LinkNewDevicePage::pageKey()))
+                    uiController->pages()->close(page, true);
+            }
         }
     });
     // The new device's transfer is in: the read positions it brought are the ones to keep, not
@@ -575,6 +595,9 @@ void AppController::connectSignals() {
     connect(dmIdentityController_, &DmIdentityController::deviceUnlinked, this, [this](bool removed) {
         showLinkNewDevice();
         if (removed) prompts_->warn(text("messageBox.deviceRemoved.title"), text("messageBox.deviceRemoved.body"));
+
+        // A recovery begun on the login page with a backup code goes on here (17d-3).
+        codeRecoveryController_->onDeviceUnlinked();
     }, Qt::QueuedConnection);
 
     // The server no longer knows the account's devices: nothing is published; asked twice before starting over.
@@ -586,10 +609,9 @@ void AppController::connectSignals() {
         if (!prompts_->confirmChoice(page("label.startOverTitle2"), page("label.startOverBody2"),
                                      text("button.startOverNow"), text("button.notNow")))
             return;
-        syncLogController_->forgetLog();
-        if (!dmIdentityController_->startOver())
-            prompts_->warn(text("messageBox.startOverFailed.title"), text("messageBox.startOverFailed.body"));
+        startOverHere();
     }, Qt::QueuedConnection);
+    connect(dmIdentityController_, &DmIdentityController::startedOver, this, &AppController::makeCodesAfterStartOver);
 
     connect(dmMessageController_, &DmMessageController::lastMessagePreviewChanged,
             dmConversationController_, &DmConversationController::onLastMessagePreviewChanged);
@@ -1202,6 +1224,14 @@ void AppController::leaveServer(bool toSignIn) {
     accountDeletionAsked_ = false;
     ownerWelcomeDue_ = false;
     recoveryReplacementDue_ = false;
+    provisionedAfterRecovery_ = false;
+    codeWraps_.reset();
+    startOverCodesDue_ = startOverCodesLine_ = false;
+    if (!startOverCredential_.isEmpty()) {
+        startOverCredential_.detach();
+        sodium_memzero(startOverCredential_.data(), static_cast<size_t>(startOverCredential_.size()) * sizeof(QChar));
+    }
+    startOverCredential_.clear();
 
     typingController_->resetAll();
     channelUnreadController_->reset();
@@ -1209,11 +1239,14 @@ void AppController::leaveServer(bool toSignIn) {
     synapsys::utils::ExpressionCatalog::instance().clear();
 
     dmIdentityController_->clearLocalPrekeys();
-    dmIdentityController_->resetPending();
+    dmIdentityController_->resetPending(!session_->isAuthenticated());
     dmSessionController_->clearPendingRequests();
     dmMessageController_->clearPending();
     devicesController_->resetPending();
     linkController_->resetPending();
+    // Not signed in yet: this is the reset a sign-in starts with, and a recovery made on the login
+    // page (17d-3, flow A) goes on with that sign-in.
+    codeRecoveryController_->resetPending(!session_->isAuthenticated());
     authController_->forgetPendingLogin();
 
     // Before the rows go: the counts are saved from them.
@@ -1381,6 +1414,7 @@ void AppController::onChangeProfileTriggered() {
     page->voice()->attach(voiceController_->engine(), [this] { voiceController_->reloadSettings(); });
     page->devices()->attach(devicesController_, linkController_, socketManager, session_->user().shownName());
     page->devices()->attachSync(syncLogController_);
+    page->setCodeWrapsMissing(codeWraps_.has_value() && !*codeWraps_);
 
     connect(page, &UserSettingsPage::passwordChangeSubmitted,
             dmIdentityController_, &DmIdentityController::onPasswordChangeSubmitted);
@@ -1388,8 +1422,8 @@ void AppController::onChangeProfileTriggered() {
             dmIdentityController_, &DmIdentityController::replaceLocalKeys);
     connect(dmIdentityController_, &DmIdentityController::localKeysReplaced,
             page, &UserSettingsPage::onLocalKeysReplaced);
-    connect(page, &UserSettingsPage::backupCodeRegenerationRequested,
-            socketManager, &SocketManager::sendBackupCodeRegenerate);
+    connect(page, &UserSettingsPage::backupCodeRegenerationRequested, socketManager,
+            [this](const QString& currentHash) { socketManager->sendBackupCodeRegenerate(currentHash); });
     connect(page, &UserSettingsPage::recoveryProvisionRequested,
             socketManager, &SocketManager::sendRecoveryProvision);
 
@@ -1546,10 +1580,8 @@ void AppController::showForcedPasswordChange(const User& user) {
     page->setUsername(user.username());
 
     // No codes asked for with it: the recovery provision below issues them.
-    connect(page, &ForcePasswordPage::passwordChangeSubmitted, dmIdentityController_,
-            [this](const QString& oldSecret, const QString& newSecret) {
-                dmIdentityController_->onPasswordChangeSubmitted(oldSecret, newSecret);
-            });
+    connect(page, &ForcePasswordPage::passwordChangeSubmitted,
+            dmIdentityController_, &DmIdentityController::onPasswordChangeSubmitted);
     // The server made this account without a seed phrase or backup codes,
     // since only the client can hold either. Issued now, under the password
     // just chosen, and shown once like after a registration.
@@ -1583,11 +1615,19 @@ void AppController::showForcedPasswordChange(const User& user) {
 
 void AppController::onRecoveryProvisioned(const QStringList& backupCodes, const QStringList& mnemonic) {
     const QString accountId = session_->dmAccountId();
-    dmIdentityController_->onBackupCodesAvailable(accountId, backupCodes);
+
+    // Their wraps of the code key went with them, or follow once this device holds it (17d-3).
+    if (socketManager->lastCodesCarriedWraps()) {
+        codeWraps_ = true;
+        refreshCodeWrapsLine();
+    } else {
+        dmIdentityController_->onBackupCodesAvailable(accountId, backupCodes);
+    }
 
     // Issued because a recovery left none: the page says the old ones are spent.
     const auto occasion = recoveryReplacementDue_ ? RecoveryDetailsPage::Occasion::ReplacedAfterRecovery
                                                   : RecoveryDetailsPage::Occasion::NewRecovery;
+    const bool afterCode = recoveryReplacementDue_ && codeRecoveryController_->viaRecovery();
     recoveryReplacementDue_ = false;
 
     // The owner's first sign-in goes on as a setup: the details as its next step, on the login page's glow.
@@ -1595,6 +1635,11 @@ void AppController::onRecoveryProvisioned(const QStringList& backupCodes, const 
         ? static_cast<synapsys::ui::Page*>(new OwnerSetupPage(*socketManager, session_->user().username(),
                                                               accountId, backupCodes, mnemonic))
         : new RecoveryDetailsPage(occasion, accountId, backupCodes, mnemonic);
+
+    // After a recovery with a backup code (17d-3): the code used is spent, and these are the new ones.
+    if (afterCode && !ownerWelcomeDue_)
+        static_cast<RecoveryDetailsPage*>(details)->setLeadLine(QCoreApplication::translate("EventController",
+                                                                                            "label.codesAfterCodeRecovery"));
 
     // A console-made account's code comes after its details.
     if (apoptosisStepDue_ && !ownerWelcomeDue_) {
@@ -1642,6 +1687,167 @@ void AppController::showAboutServer(bool signedIn) {
     ui::Overlay::open(new AboutServerDialog(info), mainWindow, options);
 }
 
+void AppController::wireCodeRecovery() {
+    using synapsys::controller::CodeRecoveryController;
+    CodeRecoveryController* recovery = codeRecoveryController_;
+    recovery->connectSignals();
+    recovery->setSyncLog(syncLogController_);
+    recovery->setDevices(devicesController_);
+
+    // The device that made room is off the list, and the rest of its removal wants the password: asked here.
+    connect(recovery, &CodeRecoveryController::roomPasswordWanted, this, &AppController::showFinishRoom);
+    recovery->setProvisioningDue([this] { return provisionedAfterRecovery_; });
+
+    // What a fresh set of codes wraps: the code key and the keyring with the identity and the log's writers;
+    // a removal's new pair.
+    dmIdentityController_->setGateSource([this] { return syncLogController_ ? syncLogController_->gateSeed() : QJsonObject(); });
+    socketManager->setCodeMaterialSource([this] { return dmIdentityController_->codeMaterial(); });
+    devicesController_->setCodeMaterialSource([this](const synapsys::network::AccountKeys::Keys& keys) {
+        return dmIdentityController_->codeMaterial(&keys);
+    });
+
+    // Whether the codes wrap it, as the server says: the Recovery card's line while they do not.
+    connect(dmIdentityController_, &DmIdentityController::codeWrapsReported, this, [this](bool present) {
+        codeWraps_ = present;
+        refreshCodeWrapsLine();
+    });
+    connect(messageController, &MessageController::codeWrapsAnswered, this, [this](quint32 magic, const QJsonObject& answer) {
+        if (magic != MAGIC_CODE_WRAPS_SET_RESPONSE) return;
+        if (answer.value("status").toString() == QLatin1String("success")) {
+            codeWraps_ = true;
+            refreshCodeWrapsLine();
+        } else {
+            qWarning() << "The backup codes' wraps were not stored:" << answer.value("error").toString();
+        }
+    });
+
+    // A sibling lacks an SK: this one sends the pair with it. Keys that came: rows that did not open are read again.
+    connect(dmMessageController_, &DmMessageController::keysNeeded, devicesController_,
+            &synapsys::controller::DevicesController::answerKeysNeed);
+    connect(dmMessageController_, &DmMessageController::keysAbsent, syncLogController_,
+            [this](const QString&, quint32 version) { syncLogController_->onKeysAbsent(version); });
+    connect(dmMessageController_, &DmMessageController::accountKeysReceived, syncLogController_, [this](bool, bool ringGrew) {
+        if (ringGrew) syncLogController_->onKeysChanged();
+    });
+
+    // The account and its history are here: the link page has done its part.
+    connect(recovery, &CodeRecoveryController::restored, this, [this] {
+        socketManager->forgetLoginCredential();
+        if (synapsys::ui::Page* page = uiController->pages()->find(LinkNewDevicePage::pageKey()))
+            uiController->pages()->close(page, true);
+    });
+}
+
+void AppController::startOverHere() {
+    syncLogController_->forgetLog();
+
+    // The server drops the codes with the old keys: new ones once this device is the account's only one,
+    // with the sign-in's password when it left one (it is forgotten once the device is linked).
+    startOverCredential_ = socketManager->takeLoginCredential();
+    startOverCodesDue_ = true;
+    if (dmIdentityController_->startOver()) return;
+
+    startOverCodesDue_ = false;
+    socketManager->forgetLoginCredential();
+    sodium_memzero(startOverCredential_.data(), static_cast<size_t>(startOverCredential_.size()) * sizeof(QChar));
+    startOverCredential_.clear();
+    prompts_->warn(text("messageBox.startOverFailed.title"), text("messageBox.startOverFailed.body"));
+}
+
+void AppController::makeCodesAfterStartOver() {
+    if (!std::exchange(startOverCodesDue_, false)) return;
+    QString credential = std::exchange(startOverCredential_, QString());
+
+    // The sign-in's password: the codes page follows at once.
+    if (!credential.isEmpty()) {
+        startOverCodesLine_ = true;
+        socketManager->sendBackupCodeRegenerate(credential);
+        sodium_memzero(credential.data(), static_cast<size_t>(credential.size()) * sizeof(QChar));
+        return;
+    }
+
+    // A remembered sign-in: the password, asked for. Not given, the Recovery card's line stays.
+    const auto words = [](const char* key) { return QCoreApplication::translate("RemoveDeviceDialog", key); };
+    RemoveDeviceDialog::PasswordStep step;
+    step.title = words("label.startOverCodesTitle");
+    step.text = words("label.startOverCodesText");
+    step.button = words("button.makeCodes");
+    step.busyButton = words("button.makingCodes");
+    step.submit = [this](const QString& credential) {
+        startOverCodesLine_ = true;
+        socketManager->sendBackupCodeRegenerate(credential);
+    };
+    auto* dialog = new RemoveDeviceDialog(socketManager, std::move(step));
+    connect(messageController, &MessageController::backupCodeRegenerationAccepted, dialog, &RemoveDeviceDialog::done);
+    connect(messageController, &MessageController::backupCodeRegenerationRefused, dialog,
+            [this, dialog](const QString& code, const QString& error) {
+                startOverCodesLine_ = false;
+                dialog->refused(code == QLatin1String("WRONG_PASSWORD") ? code : error);
+            });
+    ui::OverlayOptions options;
+    options.scope = ui::Scope::Session;
+    options.heading = false;   // its own title, as the device pop-ups have
+    ui::Overlay::open(dialog, mainWindow, options);
+}
+
+void AppController::showFinishRoom(const QString& deviceId) {
+    const QString label = knownDeviceLabel(deviceId);
+    const auto words = [](const char* key) { return QCoreApplication::translate("RemoveDeviceDialog", key); };
+
+    RemoveDeviceDialog::PasswordStep step;
+    step.title = words("label.finishRoomTitle");
+    step.text = label.isEmpty() ? words("label.finishRoomTextUnnamed") : words("label.finishRoomText").arg(label);
+    step.button = words("button.finishRoom");
+    step.busyButton = words("button.finishingRoom");
+    QPointer<synapsys::controller::DevicesController> devices = devicesController_;
+    step.submit = [devices, deviceId](const QString& credential) {
+        if (devices) devices->completeRemoval(deviceId, credential);
+    };
+
+    // Through: the codes page follows (it says the device made room); refused: said under the field.
+    auto* dialog = new RemoveDeviceDialog(socketManager, std::move(step));
+    connect(devicesController_, &synapsys::controller::DevicesController::removed, dialog, [dialog, deviceId](const QString& id) {
+        if (id == deviceId) dialog->done();
+    });
+    connect(devicesController_, &synapsys::controller::DevicesController::failed, dialog,
+            [dialog](const QString& action, const QString& error) {
+                if (action == QLatin1String("remove")) dialog->refused(error);
+            });
+    ui::OverlayOptions options;
+    options.scope = ui::Scope::Session;
+    options.heading = false;   // its own title, as the device pop-ups have
+    ui::Overlay::open(dialog, mainWindow, options);
+}
+
+QString AppController::knownDeviceLabel(const QString& deviceId) const {
+    const QString account = session_->dmAccountId();
+    if (account.isEmpty() || deviceId.isEmpty()) return {};
+    const auto names = synapsys::network::DeviceNames::load(account, session_->dmMasterKey());
+    const auto it = names.constFind(deviceId);
+    if (it == names.constEnd() || (it->name.isEmpty() && it->platform.isEmpty())) return {};
+    return synapsys::ui::deviceLabel(it->name, it->platform);
+}
+
+QString AppController::codesLeadLine() {
+    const auto words = [](const char* key) { return QCoreApplication::translate("EventController", key); };
+
+    // A device taken off to make room for this one; after B, the code used is spent too.
+    if (devicesController_->removingToMakeRoom()) {
+        const QString label = knownDeviceLabel(devicesController_->removingDeviceId());
+        const QString room = label.isEmpty() ? words("label.codesAfterRoomMadeUnnamed")
+                                             : words("label.codesAfterRoomMade").arg(label);
+        if (codeRecoveryController_->takeSpentCodeLine()) return words("label.codesAfterCodeRecovery") + QLatin1Char(' ') + room;
+        return room;
+    }
+    if (std::exchange(startOverCodesLine_, false)) return words("label.codesAfterStartOver");
+    return {};
+}
+
+void AppController::refreshCodeWrapsLine() {
+    if (auto* page = qobject_cast<UserSettingsPage*>(uiController->pages()->find(UserSettingsPage::pageKey())))
+        page->setCodeWrapsMissing(codeWraps_.has_value() && !*codeWraps_);
+}
+
 void AppController::showLinkNewDevice() {
     ui::PageStack* pages = uiController->pages();
     if (!pages->raise(LinkNewDevicePage::pageKey())) {
@@ -1651,14 +1857,12 @@ void AppController::showLinkNewDevice() {
         if (server.isEmpty() && serverListController_->serverManager().find(serverListController_->selectedServerId(), saved))
             server = saved.name;
 
-        auto* page = new LinkNewDevicePage(linkController_, server, session_->user().username());
+        auto* page = new LinkNewDevicePage(linkController_, codeRecoveryController_, server, session_->user().username());
         connect(page, &LinkNewDevicePage::signOutRequested, this, &AppController::signOut);
         connect(page, &LinkNewDevicePage::startOverRequested, this, [this] {
             // The link waiting for words goes first; the server then answers as for a first device.
             linkController_->cancel();
-            syncLogController_->forgetLog();
-        if (!dmIdentityController_->startOver())
-                prompts_->warn(text("messageBox.startOverFailed.title"), text("messageBox.startOverFailed.body"));
+            startOverHere();
         });
         pages->open(page);
     }

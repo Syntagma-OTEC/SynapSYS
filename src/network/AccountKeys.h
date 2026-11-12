@@ -122,6 +122,28 @@ namespace synapsys::network {
                             const QStringList& unacked = {});
 
         /**
+         * @brief The pair replace() would make, without storing it (17d-3: the codes wrap it before it is kept).
+         *
+         * A device removal makes the new backup codes first, and they carry
+         * wraps of the new code key: the pair is made here, wrapped, and
+         * stored with install() once the server took the codes.
+         *
+         * @param held The pair held now (its ring and SK go into the new one's ring).
+         * @param listVersion As replace() takes it.
+         * @return The new pair (wipe it), invalid when @p held is.
+         */
+        static Keys successor(const Keys& held, quint32 listVersion);
+
+        /**
+         * @brief Stores a pair made here by successor() in place of the one held.
+         *
+         * The held SKs stay in the ring, as replace() keeps them.
+         *
+         * @return false when @p keys is invalid or not newer than the held pair, or could not be written.
+         */
+        static bool install(const QString& accountId, const QByteArray& masterKey, const Keys& keys);
+
+        /**
          * @brief A device says it holds the pair of @p version: it is sent to it no more.
          * @return Whether anything changed.
          */
@@ -150,10 +172,13 @@ namespace synapsys::network {
          * not kept joins the ring, as does the one a newer pair replaces, and
          * a ring that comes with @p keys (fromJson() of toJson(keys, true)).
          *
+         * @param ringGrew Set to whether the device holds an SK it did not hold before (a new pair, or
+         *        the ring of an older one): entries that did not open may now (17d-3). May be nullptr.
          * @return true when the device now holds a pair of that version (taken or kept);
          *         false when the pair is invalid, older, or could not be written.
          */
-        static bool import(const QString& accountId, const QByteArray& masterKey, const Keys& keys);
+        static bool import(const QString& accountId, const QByteArray& masterKey, const Keys& keys,
+                           bool* ringGrew = nullptr);
 
         /**
          * @brief The pair as it travels and is stored: {sk, ck (base64), version}.

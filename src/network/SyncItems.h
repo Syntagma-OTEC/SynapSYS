@@ -104,8 +104,38 @@ namespace synapsys::network {
             Unknown,     ///< Its writer is on no list seen here (the list may be newer): ask for it.
             Removed,     ///< Not taken: its writer was removed before this seq (or it came from a sibling then).
             Refused,     ///< Not taken: an older SK where it may not be.
-            Ahead        ///< Stamped more than a day ahead: its link counts, its content does not.
+            Ahead,       ///< Stamped more than a day ahead: its link counts, its content does not.
+            Stale        ///< Unreadable here for kStaleAfterMs since first met (17d-3): a fold goes over it.
         };
+
+        /** @brief A row this device cannot open is folded over this long after it first met it. */
+        static constexpr qint64 kStaleAfterMs = 7LL * 24 * 60 * 60 * 1000;
+
+        /**
+         * @brief Whether a row this device cannot open is folded over as Stale (17d-3).
+         *
+         * Only an entry sealed under an SK version this device holds no key
+         * of at all, and only when that version is one its ring should have
+         * (no newer than the newest it holds: a newer one is still on its
+         * way) or another of the account's devices said it holds none of it
+         * either (keys-none); a week after the row was first met. Never a row
+         * an SK held here fails to open (damaged or forged: no reason to drop
+         * the rows around it), and never a snapshot page.
+         *
+         * @param page Whether the row is a snapshot page.
+         * @param missingSk Whether no SK of its version is held here.
+         * @param rowSkv The version the row names.
+         * @param heldVersion The newest SK version held here.
+         * @param absentElsewhere Whether a sibling said it holds no SK of that version.
+         * @param firstMetMs When this device first met the row (0: not noted).
+         * @param nowMs Now.
+         */
+        static bool goesStale(bool page, bool missingSk, quint32 rowSkv, quint32 heldVersion, bool absentElsewhere,
+                              qint64 firstMetMs, qint64 nowMs) {
+            if (page || !missingSk || rowSkv == 0 || firstMetMs <= 0) return false;
+            if (rowSkv > heldVersion && !absentElsewhere) return false;
+            return nowMs - firstMetMs >= kStaleAfterMs;
+        }
 
         QSet<QString> listed;              ///< Ever on a verified own list (and this device).
         QSet<QString> current;             ///< On the list now.
@@ -141,6 +171,86 @@ namespace synapsys::network {
 
         QJsonObject toJson() const;
         static SyncGate fromJson(const QJsonObject& obj);
+
+        // --- Seeds (17d-3) ---
+
+        /** @brief Most devices a seed names: the keyring wrap and the link transfer carry one. */
+        static constexpr int kMaxSeed = 256;
+
+        /**
+         * @struct Seed
+         * @brief Who wrote to the log, as a trusted source says: the keyring wrap (sealed under CK) or
+         *        the link transfer (from an own device, under the link's key).
+         */
+        struct Seed {
+            QStringList listed;                ///< Ever on a verified own list there.
+            QHash<QString, qint64> removedAt;  ///< Of those, the removed ones: the last seq they may have written.
+        };
+
+        /** @return This gate as a seed, {listed: [ids], removed: {id: seq}}: removed devices first, at most kMaxSeed. */
+        QJsonObject seedJson() const;
+
+        /**
+         * @brief A seed, strictly: device ids only, at most kMaxSeed, each removed one listed, seqs whole
+         *        numbers from 0. Nothing when anything is off.
+         */
+        static std::optional<Seed> parseSeed(const QJsonObject& obj);
+
+        /**
+         * @brief Takes a trusted seed: its devices are writers here too. A removed one counts up to the
+         *        later of the two removals known; a device listed now is left as it is.
+         * @return The seeded devices that are neither listed now nor removed in the seed: removed once
+         *         the first whole read ends (where nothing tells when they left).
+         */
+        QStringList takeSeed(const Seed& seed);
+    };
+
+    /**
+     * @class SyncUnknownHold
+     * @brief Rows of writers on no list, held through a device's first whole read from seq 0 (17d-3).
+     *
+     * A device that joins after a removal may meet the removed device's rows before it knows that
+     * device was ever the account's (a seed still on its way). Its first read from the log's start
+     * holds such rows instead of dropping them; when the read ends, those whose writer the gate
+     * lists by then are taken, the rest dropped (no chain moves for them: any gap stays shown).
+     * A later read never holds: it has no reason to expect a seed.
+     */
+    class SyncUnknownHold {
+    public:
+        /** @brief Most rows held; past it a row is dropped as before. */
+        static constexpr int kMaxHeld = 65536;
+
+        /** @brief A read begins after @p cursor: only one from the start holds. */
+        void begin(qint64 cursor) { active_ = cursor <= 0; }
+
+        /** @return Whether rows of unknown writers are held now. */
+        bool active() const { return active_; }
+
+        /** @return Whether rows of @p device are held already (the list was asked for them once). */
+        bool holds(const QString& device) const { return devices_.contains(device); }
+
+        /** @brief Holds the row at @p seq of @p device. @return false when not holding (dropped as before). */
+        bool hold(qint64 seq, const QString& device);
+
+        /** @return The first row held; 0 when none. */
+        qint64 firstSeq() const { return rows_.isEmpty() ? 0 : rows_.firstKey(); }
+
+        /** @return Rows held. */
+        int size() const { return static_cast<int>(rows_.size()); }
+
+        /** @brief What the end of the read made of the rows held. */
+        struct Outcome {
+            QList<qint64> taken;   ///< Their writer is listed now, in seq order.
+            QList<qint64> dropped; ///< Still on no list.
+        };
+
+        /** @brief The read ended: each row by its writer as @p gate lists it now. Holding stops. */
+        Outcome end(const SyncGate& gate);
+
+    private:
+        bool active_ = false;
+        QMap<qint64, QString> rows_;
+        QSet<QString> devices_;
     };
 
     /**
@@ -155,7 +265,10 @@ namespace synapsys::network {
      * Two kinds of row never count anywhere and do not stop it: one its
      * writer wrote after it was removed (dropped with the fold), and one
      * stamped too far ahead (its link is folded, its content is not), as
-     * every reader takes them.
+     * every reader takes them. Nor does a row this device has not been able
+     * to open for a week under an SK it lacks (17d-3, Stale: goesStale()):
+     * its content and its link go, and the writer's chain keeps the hole,
+     * which every reader sees.
      */
     class SyncFoldLimit {
     public:
@@ -183,10 +296,14 @@ namespace synapsys::network {
         /** @return Rows whose content was skipped for its clock (their links folded). */
         int ahead() const { return ahead_; }
 
+        /** @return Rows folded over as unreadable for a week (Stale). */
+        int stale() const { return stale_; }
+
     private:
         qint64 last_ = 0;
         int dropped_ = 0;
         int ahead_ = 0;
+        int stale_ = 0;
         qint64 stoppedAt_ = 0;
         bool unknown_ = false;
     };
@@ -213,16 +330,24 @@ namespace synapsys::network {
         /** @brief A snapshot's pages started at @p firstSeq (0: none open). */
         void setOpenSnapshot(qint64 firstSeq) { snapshot_ = firstSeq; }
 
+        /** @brief Rows from @p firstSeq on are held for the end of the read (SyncUnknownHold; 0: none). */
+        void setHeld(qint64 firstSeq) { held_ = firstSeq; }
+
         /** @return What the state file keeps. */
-        qint64 saved() const { return snapshot_ > 0 ? std::min(applied_, snapshot_ - 1) : applied_; }
+        qint64 saved() const {
+            qint64 out = snapshot_ > 0 ? std::min(applied_, snapshot_ - 1) : applied_;
+            if (held_ > 0) out = std::min(out, held_ - 1);
+            return out;
+        }
 
         /** @brief After a restart: both from what was kept. */
-        void restore(qint64 saved) { read_ = applied_ = std::max<qint64>(0, saved); snapshot_ = 0; }
+        void restore(qint64 saved) { read_ = applied_ = std::max<qint64>(0, saved); snapshot_ = held_ = 0; }
 
     private:
         qint64 read_ = 0;
         qint64 applied_ = 0;
         qint64 snapshot_ = 0;
+        qint64 held_ = 0;
     };
 
     /**

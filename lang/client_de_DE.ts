@@ -1595,7 +1595,7 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
         </message>
         <message>
             <source>label.localKeysInfo</source>
-            <translation>Alles, was dieses Gerät für dein Konto aufbewahrt, ist unter einem Schlüssel versiegelt, den dein Passwort öffnet. Ersetze ihn, wenn eine Kopie dieser Dateien zusammen mit deinem Passwort in fremde Hände geraten sein könnte. Du bekommst neue Backup-Codes.</translation>
+            <translation>Alles, was dieses Gerät für dein Konto aufbewahrt, ist unter einem Schlüssel versiegelt, den dein Passwort öffnet. Ersetze ihn, wenn eine Kopie dieser Dateien zusammen mit deinem Passwort in fremde Hände geraten sein könnte. Deine Backup-Codes bleiben gültig.</translation>
         </message>
         <message>
             <source>label.replaceLocalKeysButton</source>
@@ -1609,7 +1609,7 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
             <source>label.replaceLocalKeysConfirmBody</source>
             <translation>Dieses Gerät erzeugt einen neuen Schlüssel und versiegelt alles, was es aufbewahrt, im Hintergrund neu darunter. Eine vorher gezogene Kopie dieser Dateien öffnet danach nichts, was später geschrieben wird, selbst mit deinem Passwort.
 
-Alle acht aktuellen Backup-Codes werden ungültig, und die neuen werden dir einmalig angezeigt. Fortfahren?</translation>
+Deine Backup-Codes bleiben gültig. Fortfahren?</translation>
         </message>
         <message>
             <source>label.replaceLocalKeysDoneTitle</source>
@@ -1617,7 +1617,7 @@ Alle acht aktuellen Backup-Codes werden ungültig, und die neuen werden dir einm
         </message>
         <message>
             <source>label.replaceLocalKeysDoneBody</source>
-            <translation>Alles auf diesem Gerät wird unter dem neuen Schlüssel neu versiegelt; du kannst die App währenddessen weiter benutzen. Bewahre die neuen Backup-Codes sicher auf.</translation>
+            <translation>Alles auf diesem Gerät wird unter dem neuen Schlüssel neu versiegelt; du kannst die App währenddessen weiter benutzen.</translation>
         </message>
         <message>
             <source>label.replaceLocalKeysFailedTitle</source>
@@ -1638,6 +1638,10 @@ Alle acht aktuellen Backup-Codes werden ungültig, und die neuen werden dir einm
         <message>
             <source>errorMsg.replaceLocalKeysPending</source>
             <translation>Eine Passwortänderung wurde vom Server noch nicht bestätigt. Melde dich mit deinem Passwort ab und wieder an und versuch es dann noch einmal.</translation>
+        </message>
+        <message>
+            <source>label.backupCodesNoWraps</source>
+            <translation>Deine Backup-Codes funktionieren nur auf einem Gerät, das bereits verknüpft ist. Erstelle neue Codes, um auf jedem Gerät wiederherstellen zu können.</translation>
         </message>
     </context>
     <context>
@@ -1812,6 +1816,22 @@ Alle acht aktuellen Backup-Codes werden ungültig, und die neuen werden dir einm
         <message>
             <source>label.codesAfterDeviceRemoved</source>
             <translation>%1 kannte den Schlüssel der alten Codes, deshalb funktionieren sie nicht mehr.</translation>
+        </message>
+        <message>
+            <source>label.codesAfterCodeRecovery</source>
+            <translation>Der verwendete Code ist verbraucht; hier sind neue.</translation>
+        </message>
+        <message>
+            <source>label.codesAfterRoomMade</source>
+            <translation>%1 wurde entfernt, um Platz zu machen.</translation>
+        </message>
+        <message>
+            <source>label.codesAfterRoomMadeUnnamed</source>
+            <translation>Das am längsten nicht benutzte Gerät wurde entfernt, um Platz zu machen.</translation>
+        </message>
+        <message>
+            <source>label.codesAfterStartOver</source>
+            <translation>Durch den Neuanfang funktionieren deine alten Codes nicht mehr; hier sind neue.</translation>
         </message>
     </context>
     <context>
@@ -22498,6 +22518,46 @@ Erreicht unter %2</translation>
             <source>errorMsg.removeDeviceFailed</source>
             <translation>Das Gerät konnte nicht entfernt werden (%1). Versuch es erneut.</translation>
         </message>
+        <message>
+            <source>label.finishRoomTitle</source>
+            <translation>Platz schaffen abschließen</translation>
+        </message>
+        <message>
+            <source>label.finishRoomText</source>
+            <translation>%1 wurde entfernt, um Platz für dieses Gerät zu machen. Gib dein Passwort ein, damit deine anderen Geräte neue Schlüssel bekommen und neue Backup-Codes erstellt werden.</translation>
+        </message>
+        <message>
+            <source>label.finishRoomTextUnnamed</source>
+            <translation>Das am längsten nicht benutzte Gerät wurde entfernt, um Platz für dieses Gerät zu machen. Gib dein Passwort ein, damit deine anderen Geräte neue Schlüssel bekommen und neue Backup-Codes erstellt werden.</translation>
+        </message>
+        <message>
+            <source>button.finishRoom</source>
+            <translation>Abschließen</translation>
+        </message>
+        <message>
+            <source>button.finishingRoom</source>
+            <translation>Wird abgeschlossen…</translation>
+        </message>
+        <message>
+            <source>label.startOverCodesTitle</source>
+            <translation>Neue Backup-Codes erstellen</translation>
+        </message>
+        <message>
+            <source>label.startOverCodesText</source>
+            <translation>Durch den Neuanfang funktionieren deine alten Backup-Codes nicht mehr. Gib dein Passwort ein, um neue zu erstellen.</translation>
+        </message>
+        <message>
+            <source>button.makeCodes</source>
+            <translation>Codes erstellen</translation>
+        </message>
+        <message>
+            <source>button.makingCodes</source>
+            <translation>Codes werden erstellt…</translation>
+        </message>
+        <message>
+            <source>errorMsg.stepWrongPassword</source>
+            <translation>Das Passwort stimmt nicht. Versuch es erneut.</translation>
+        </message>
     </context>
     <context>
         <name>LinkDeviceDialog</name>
@@ -22727,6 +22787,109 @@ Erreicht unter %2</translation>
         <message>
             <source>label.linkReasonBusy</source>
             <translation>Gerade wird ein anderes Gerät verknüpft. Versuch es erneut, wenn es fertig ist.</translation>
+        </message>
+        <message>
+            <source>button.useBackupCode</source>
+            <translation>Backup-Code verwenden</translation>
+        </message>
+        <message>
+            <source>label.restoring</source>
+            <translation>Dein Konto wird aus dem versiegelten Verlauf wiederhergestellt…</translation>
+        </message>
+        <message>
+            <source>label.restoringPercent</source>
+            <translation>Dein Konto wird aus dem versiegelten Verlauf wiederhergestellt · %1 %</translation>
+        </message>
+        <message>
+            <source>label.restoreReasonNoWrap</source>
+            <translation>Diese Codes stammen aus der Zeit vor der Wiederherstellung auf jedem Gerät. Verwende ein anderes Gerät oder fang neu an.</translation>
+        </message>
+        <message>
+            <source>label.restoreReasonNoIdent</source>
+            <translation>Deine Geräte haben noch keine wiederherstellbare Kopie gespeichert.</translation>
+        </message>
+        <message>
+            <source>label.restoreReasonFull</source>
+            <translation>Dieses Konto hat bereits die meisten Geräte, die es haben kann. Entferne eines auf einem verknüpften Gerät oder fang neu an.</translation>
+        </message>
+        <message>
+            <source>label.restoreReasonFailed</source>
+            <translation>Dein Konto konnte hier nicht wiederhergestellt werden. Versuch es mit einem anderen Code erneut.</translation>
+        </message>
+        <message>
+            <source>label.linkReasonReplaced</source>
+            <translation>Ein anderes neues Gerät dieses Kontos zeigt gerade Wörter an. Hol dir neue Wörter, um stattdessen dieses zu verknüpfen.</translation>
+        </message>
+    </context>
+    <context>
+        <name>BackupCodeDialog</name>
+        <message>
+            <source>label.backupCodeTitle</source>
+            <translation>Backup-Code verwenden</translation>
+        </message>
+        <message>
+            <source>label.backupCodeText</source>
+            <translation>Gib einen deiner Backup-Codes ein. Dein Konto kommt mit seinem Verlauf auf dieses Gerät, und der Code funktioniert danach nicht mehr.</translation>
+        </message>
+        <message>
+            <source>label.backupCodeField</source>
+            <translation>Backup-Code</translation>
+        </message>
+        <message>
+            <source>placeholder.backupCode</source>
+            <translation>XXXX-XXXX-XXXX</translation>
+        </message>
+        <message>
+            <source>button.close</source>
+            <translation>Schließen</translation>
+        </message>
+        <message>
+            <source>button.cancel</source>
+            <translation>Abbrechen</translation>
+        </message>
+        <message>
+            <source>button.continue</source>
+            <translation>Weiter</translation>
+        </message>
+        <message>
+            <source>button.checkingCode</source>
+            <translation>Wird geprüft…</translation>
+        </message>
+        <message>
+            <source>errorMsg.backupCodeWrong</source>
+            <translation>Dieser Code funktioniert nicht. Prüf ihn oder verwende einen anderen.</translation>
+        </message>
+        <message>
+            <source>errorMsg.backupCodeNoWrap</source>
+            <translation>Diese Codes stammen aus der Zeit vor der Wiederherstellung auf jedem Gerät. Verwende ein anderes Gerät oder fang neu an.</translation>
+        </message>
+        <message>
+            <source>errorMsg.backupCodeRateLimited</source>
+            <translation>Zu viele Versuche. Warte ein paar Minuten und versuch es dann erneut.</translation>
+        </message>
+        <message>
+            <source>errorMsg.backupCodeFailed</source>
+            <translation>Der Code konnte nicht geprüft werden. Versuch es erneut.</translation>
+        </message>
+        <message>
+            <source>label.backupCodePassword</source>
+            <translation>Passwort</translation>
+        </message>
+        <message>
+            <source>label.backupCodeRoom</source>
+            <translation>Dieses Konto hat bereits die meisten Geräte, die es haben kann. Deshalb wird das am längsten nicht benutzte Gerät entfernt, um Platz für dieses zu machen.</translation>
+        </message>
+        <message>
+            <source>label.backupCodeRoomPassword</source>
+            <translation>Dieses Konto hat bereits die meisten Geräte, die es haben kann. Deshalb wird das am längsten nicht benutzte Gerät entfernt, um Platz für dieses zu machen. Gib dein Passwort ein, um das Entfernen abzuschließen.</translation>
+        </message>
+        <message>
+            <source>errorMsg.backupCodeFull</source>
+            <translation>Dieses Konto hat mehr Geräte, als es haben kann, deshalb kann keines Platz machen. Entferne eines auf einem verknüpften Gerät oder fang neu an.</translation>
+        </message>
+        <message>
+            <source>errorMsg.backupCodeNoCredential</source>
+            <translation>Das Passwort konnte nicht geprüft werden. Versuch es erneut.</translation>
         </message>
     </context>
 </TS>

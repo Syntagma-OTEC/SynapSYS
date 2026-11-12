@@ -45,16 +45,6 @@ namespace {
     const QString kSecret3 = QStringLiteral("secret-c");
     const QString kServer  = QStringLiteral("0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a");
 
-    /** @brief Eight codes in the shape the client makes: XXXX-XXXX-XXXX. */
-    QStringList backupCodes() {
-        return {
-            QStringLiteral("ABCD-EFGH-JKMN"), QStringLiteral("PQRS-TVWX-YZ01"),
-            QStringLiteral("2345-6789-ABCD"), QStringLiteral("EFGH-JKMN-PQRS"),
-            QStringLiteral("TVWX-YZ01-2345"), QStringLiteral("6789-ABCD-EFGH"),
-            QStringLiteral("JKMN-PQRS-TVWX"), QStringLiteral("YZ01-2345-6789"),
-        };
-    }
-
     /** @brief A real initiator state - what a stored DM session now holds. */
     synapsys::crypto::DmRatchet::State freshRatchetState() {
         QByteArray secret(32, 0);
@@ -93,14 +83,9 @@ private slots:
 
     void passwordChangeKeepsStoresReadable();
 
-    void backupCodeSecretIsNormalisedAndSeparated();
-    void aCurrentBackupCodeOpensItsWrapHoweverItIsTyped();
     void aVaultRecordsTheServerItBelongsTo();
-    void backupCodeRecoveryKeepsStoresReadable();
-    void aPasswordChangeEndsTheBackupCodeWraps();
-    void aRecoveryEndsEveryBackupCodeWrap();
-    void wrongBackupCodeThrowsAndChangesNothing();
-    void regeneratingCodesReplacesEveryWrap();
+    void backupCodeWrapsFromBeforeAreDropped();
+    void aVaultSetAsideKeepsNoBackupCodeWraps();
     void purgeRemovesTheVaultAndEveryStoreFile();
 
     void sessionsArePerDevice();
@@ -279,7 +264,6 @@ void TestLocalVault::aRotationNeedsTheVaultsCurrentKey() {
     // what was written since would be under a key nothing keeps.
     QVERIFY_THROWS_EXCEPTION(std::runtime_error, LocalVault::beginRotation(kAccount, before, kSecret3, true));
     QVERIFY_THROWS_EXCEPTION(std::runtime_error, LocalVault::setDeviceWrap(kAccount, before, LocalVault::newDeviceKey()));
-    QVERIFY_THROWS_EXCEPTION(std::runtime_error, LocalVault::setBackupCodeWraps(kAccount, before, backupCodes()));
     QCOMPARE(LocalVault::unlock(kAccount, kSecret2, kServer).masterKey, made.newKey);
 
     // Held for the session, the old key wraps as the new one.
@@ -352,25 +336,47 @@ void TestLocalVault::passwordChangeKeepsStoresReadable() {
 
 // --- Backup-code wraps - the path that preserves data ---
 
-void TestLocalVault::backupCodeSecretIsNormalisedAndSeparated() {
-    const QString canonical = LocalVault::backupCodeSecret(QStringLiteral("ABCD-EFGH-JKMN"));
+void TestLocalVault::backupCodeWrapsFromBeforeAreDropped() {
+    const QByteArray masterKey = LocalVault::unlock(kAccount, kSecret, kServer).masterKey;
+    QCOMPARE(LocalVault::dropBackupCodeWraps(kAccount), 0);
 
-    // RecoveryForm sends trimmed().toUpper(); typing it any other way must
-    // still open the wrap, or the everyday recovery path breaks on a stray
-    // space.
-    QCOMPARE(LocalVault::backupCodeSecret(QStringLiteral("  abcd-efgh-jkmn  ")), canonical);
-    QCOMPARE(LocalVault::backupCodeSecret(QStringLiteral("AbCd-eFgH-jKmN")), canonical);
+    // A vault from 17c: wraps of the master key under codes, and the stale mark.
+    const QString path = LocalVault::dataDir() + "/dm_vault_" + kAccount + ".json";
+    QJsonObject vault = LocalVault::readJson(path);
+    QJsonArray wraps = vault["wraps"].toArray();
+    for (int i = 0; i < 3; ++i) wraps.append(QJsonObject{ { "type", "backup" }, { "salt", "AAAA" }, { "blob", "AAAA" } });
+    vault["wraps"] = wraps;
+    vault["codesStale"] = true;
+    LocalVault::writeJsonAtomically(path, vault);
 
-    QVERIFY(LocalVault::backupCodeSecret(QStringLiteral("PQRS-TVWX-YZ01")) != canonical);
-    // Anything that is not a code has no secret, so it opens no wrap.
-    QVERIFY(LocalVault::backupCodeSecret(QStringLiteral("ABCDE-FGHIJ")).isEmpty());
-    QVERIFY(LocalVault::backupCodeSecret(QString()).isEmpty());
+    // Gone, the password wrap kept: the codes open the code key on the server now.
+    QCOMPARE(LocalVault::dropBackupCodeWraps(kAccount), 3);
+    const QJsonObject after = LocalVault::readJson(path);
+    QCOMPARE(after["wraps"].toArray().size(), wraps.size() - 3);
+    QVERIFY(!after.contains("codesStale"));
+    QCOMPARE(LocalVault::unlock(kAccount, kSecret, kServer).masterKey, masterKey);
+    QCOMPARE(LocalVault::dropBackupCodeWraps(kAccount), 0);
+}
 
-    // Domain-separated: not a bare hash of the code.
-    QCOMPARE(canonical.size(), 64);
-    QVERIFY(canonical != QString::fromLatin1(
-        QCryptographicHash::hash(QByteArrayLiteral("ABCDEFGHJKMN"),
-                                 QCryptographicHash::Sha256).toHex()));
+void TestLocalVault::aVaultSetAsideKeepsNoBackupCodeWraps() {
+    // 17d-3 (K11): a vault from 17c with wraps of its master key under codes, set aside: the wraps go first.
+    LocalVault::unlock(kAccount, kSecret, kServer);
+    const QString path = LocalVault::dataDir() + "/dm_vault_" + kAccount + ".json";
+    QJsonObject vault = LocalVault::readJson(path);
+    QJsonArray wraps = vault["wraps"].toArray();
+    const int kept = wraps.size();
+    for (int i = 0; i < 2; ++i) wraps.append(QJsonObject{ { "type", "backup" }, { "salt", "AAAA" }, { "blob", "AAAA" } });
+    vault["wraps"] = wraps;
+    LocalVault::writeJsonAtomically(path, vault);
+
+    QVERIFY(LocalVault::setAside(kAccount) >= 1);
+    QVERIFY(!QFile::exists(path));
+    const QStringList aside = QDir(LocalVault::dataDir()).entryList(
+        { QStringLiteral("dm_vault_%1.json.unreadable-*").arg(kAccount) }, QDir::Files);
+    QCOMPARE(aside.size(), 1);
+    const QJsonObject asideVault = LocalVault::readJson(LocalVault::dataDir() + "/" + aside.first());
+    QCOMPARE(asideVault["wraps"].toArray().size(), kept);
+    for (const QJsonValue& v : asideVault["wraps"].toArray()) QVERIFY(v.toObject()["type"].toString() != QLatin1String("backup"));
 }
 
 void TestLocalVault::aVaultRecordsTheServerItBelongsTo() {
@@ -389,121 +395,6 @@ void TestLocalVault::aVaultRecordsTheServerItBelongsTo() {
     // No vault, no server.
     QVERIFY(LocalVault::boundServer(QStringLiteral("00000000000000000000000000000000")).isEmpty());
 }
-
-void TestLocalVault::aCurrentBackupCodeOpensItsWrapHoweverItIsTyped() {
-    // Codes made on this device are read the way the server reads their
-    // verifiers: case, spaces and dashes aside, O as 0, I and L as 1.
-    const QString shown = QStringLiteral("7K2M-Q9XB-41TZ");
-    const QString canonical = LocalVault::backupCodeSecret(shown);
-
-    QCOMPARE(LocalVault::backupCodeSecret(QStringLiteral("7k2m q9xb 41tz")), canonical);
-    QCOMPARE(LocalVault::backupCodeSecret(QStringLiteral("7K2MQ9XB4ITZ")), canonical);
-    QCOMPARE(LocalVault::backupCodeSecret(QStringLiteral("7K2M-Q9XB-4LTZ")), canonical);
-
-    // Not the verifier the server holds: what the server is sent never opens the vault.
-    QVERIFY(canonical != synapsys::auth::backupCodeVerifier(shown));
-
-    const QByteArray masterKey = LocalVault::unlock(kAccount, kSecret, kServer).masterKey;
-    QStringList codes = synapsys::auth::newBackupCodes();
-    LocalVault::setBackupCodeWraps(kAccount, masterKey, codes);
-
-    LocalVault::recoverWithBackupCode(kAccount, codes.at(5).toLower().remove(u'-'), kSecret2);
-    QCOMPARE(LocalVault::unlock(kAccount, kSecret2, kServer).oldKeys, QList<QByteArray>{ masterKey });
-}
-
-void TestLocalVault::backupCodeRecoveryKeepsStoresReadable() {
-    const QByteArray masterKey = LocalVault::unlock(kAccount, kSecret, kServer).masterKey;
-
-    const auto ratchet = freshRatchetState();
-    DmSessionStore::store(kAccount, kPeer, kDevice, masterKey, ratchet);
-    LocalVault::setBackupCodeWraps(kAccount, masterKey, backupCodes());
-    QCOMPARE(LocalVault::backupCodeWrapCount(kAccount), 8);
-
-    // The user is locked out and recovers with one code. The old password is
-    // gone and never presented again.
-    LocalVault::recoverWithBackupCode(kAccount, QStringLiteral("tvwx-yz01-2345"), kSecret2);
-
-    // A new key, as at a password change; the old one comes with it.
-    const auto reopened = LocalVault::unlock(kAccount, kSecret2, kServer);
-    QCOMPARE(reopened.reset, false);
-    QCOMPARE(reopened.discarded, 0);
-    QVERIFY(reopened.masterKey != masterKey);
-    QCOMPARE(reopened.oldKeys, QList<QByteArray>{ masterKey });
-
-    // The conversation survived. This is the whole feature.
-    DmSessionStore::closeAll();
-    LocalVault::holdKeys(reopened.masterKey, reopened.oldKeys);
-    QCOMPARE(DmSessionStore::load(kAccount, kPeer, kDevice, reopened.masterKey).ratchet.rootKey, ratchet.rootKey);
-    DmSessionStore::closeAll();
-    LocalVault::forgetKeys();
-}
-
-void TestLocalVault::aPasswordChangeEndsTheBackupCodeWraps() {
-    const QByteArray masterKey = LocalVault::unlock(kAccount, kSecret, kServer).masterKey;
-    LocalVault::setBackupCodeWraps(kAccount, masterKey, backupCodes());
-
-    // Pending, the codes still open the old key; settled, they held the key
-    // that went, and go with it. New codes are wrapped under the new one.
-    const auto made = LocalVault::beginRotation(kAccount, masterKey, kSecret2, false);
-    QCOMPARE(LocalVault::backupCodeWrapCount(kAccount), 8);
-    QVERIFY(LocalVault::settleRotation(kAccount, made.wrapId, true));
-    QCOMPARE(LocalVault::backupCodeWrapCount(kAccount), 0);
-    QVERIFY_THROWS_EXCEPTION(std::runtime_error,
-        LocalVault::recoverWithBackupCode(kAccount, QStringLiteral("ABCD-EFGH-JKMN"), kSecret3));
-
-    LocalVault::setBackupCodeWraps(kAccount, made.newKey, backupCodes());
-    LocalVault::recoverWithBackupCode(kAccount, QStringLiteral("ABCD-EFGH-JKMN"), kSecret3);
-    QCOMPARE(LocalVault::unlock(kAccount, kSecret3, kServer).oldKeys, (QList<QByteArray>{ made.newKey, masterKey }));
-}
-
-void TestLocalVault::aRecoveryEndsEveryBackupCodeWrap() {
-    const QByteArray masterKey = LocalVault::unlock(kAccount, kSecret, kServer).masterKey;
-    LocalVault::setBackupCodeWraps(kAccount, masterKey, backupCodes());
-
-    LocalVault::recoverWithBackupCode(kAccount, QStringLiteral("ABCD-EFGH-JKMN"), kSecret2);
-    QCOMPARE(LocalVault::backupCodeWrapCount(kAccount), 0);
-
-    // The server consumed that code, so its wrap must be gone too - otherwise a
-    // spent code written on a discarded piece of paper still opens the vault.
-    // The unused ones held the key that was replaced, and went with it.
-    QVERIFY_THROWS_EXCEPTION(std::runtime_error,
-        LocalVault::recoverWithBackupCode(kAccount, QStringLiteral("ABCD-EFGH-JKMN"), kSecret3));
-    QVERIFY_THROWS_EXCEPTION(std::runtime_error,
-        LocalVault::recoverWithBackupCode(kAccount, QStringLiteral("PQRS-TVWX-YZ01"), kSecret3));
-    QCOMPARE(LocalVault::unlock(kAccount, kSecret2, kServer).oldKeys, QList<QByteArray>{ masterKey });
-}
-
-void TestLocalVault::wrongBackupCodeThrowsAndChangesNothing() {
-    const QByteArray masterKey = LocalVault::unlock(kAccount, kSecret, kServer).masterKey;
-    LocalVault::setBackupCodeWraps(kAccount, masterKey, backupCodes());
-
-    QVERIFY_THROWS_EXCEPTION(std::runtime_error,
-        LocalVault::recoverWithBackupCode(kAccount, QStringLiteral("ZZZZ-ZZZZ-ZZZZ"), kSecret2));
-    QVERIFY_THROWS_EXCEPTION(std::runtime_error,
-        LocalVault::recoverWithBackupCode(kAccount, QStringLiteral("ABCDE-FGHIJ"), kSecret2));
-
-    QCOMPARE(LocalVault::backupCodeWrapCount(kAccount), 8);
-    QCOMPARE(LocalVault::unlock(kAccount, kSecret, kServer).masterKey, masterKey);
-}
-
-void TestLocalVault::regeneratingCodesReplacesEveryWrap() {
-    const QByteArray masterKey = LocalVault::unlock(kAccount, kSecret, kServer).masterKey;
-    LocalVault::setBackupCodeWraps(kAccount, masterKey, backupCodes());
-
-    const QStringList fresh = {QStringLiteral("NEWA-BBBC-CCCC"), QStringLiteral("NEWD-DEEE-FFFF")};
-    LocalVault::setBackupCodeWraps(kAccount, masterKey, fresh);
-
-    // Regenerating invalidates the old codes server-side, so their wraps must
-    // go with them rather than accumulating.
-    QCOMPARE(LocalVault::backupCodeWrapCount(kAccount), 2);
-    QVERIFY_THROWS_EXCEPTION(std::runtime_error,
-        LocalVault::recoverWithBackupCode(kAccount, QStringLiteral("ABCD-EFGH-JKMN"), kSecret2));
-
-    LocalVault::recoverWithBackupCode(kAccount, QStringLiteral("NEWA-BBBC-CCCC"), kSecret2);
-    QCOMPARE(LocalVault::unlock(kAccount, kSecret2, kServer).oldKeys, QList<QByteArray>{ masterKey });
-}
-
-// --- purge - the path that destroys data, on purpose ---
 
 void TestLocalVault::sessionsArePerDevice() {
     const QByteArray masterKey = LocalVault::unlock(kAccount, kSecret, kServer).masterKey;
@@ -528,7 +419,6 @@ void TestLocalVault::sessionsArePerDevice() {
 void TestLocalVault::purgeRemovesTheVaultAndEveryStoreFile() {
     const QByteArray masterKey = LocalVault::unlock(kAccount, kSecret, kServer).masterKey;
     DmSessionStore::store(kAccount, kPeer, kDevice, masterKey, freshRatchetState());
-    LocalVault::setBackupCodeWraps(kAccount, masterKey, backupCodes());
 
     const QString sessionPath = LocalVault::dataDir() + "/dm_session_" + kAccount + "_" + kPeer + "_" + kDevice + ".json";
     QVERIFY(QFile::exists(sessionPath));
@@ -539,7 +429,6 @@ void TestLocalVault::purgeRemovesTheVaultAndEveryStoreFile() {
     QCOMPARE(removed, 2);                       // the session file and the vault
     QVERIFY(!QFile::exists(sessionPath));
     QVERIFY(!LocalVault::exists(kAccount));
-    QCOMPARE(LocalVault::backupCodeWrapCount(kAccount), 0);
 
     // And the next login starts cleanly rather than reporting a reset.
     const auto fresh = LocalVault::unlock(kAccount, kSecret2, kServer);
@@ -798,7 +687,6 @@ void TestLocalVault::anOldPasswordDropsANeverAnsweredChange() {
 
 void TestLocalVault::aChangeNeverAnsweredKeepsItsWrapThroughTheNext() {
     const QByteArray masterKey = LocalVault::unlock(kAccount, kSecret, kServer).masterKey;
-    LocalVault::setBackupCodeWraps(kAccount, masterKey, backupCodes());
 
     // Sent, applied by the server, never answered; then another, refused.
     const auto lost = LocalVault::beginRotation(kAccount, masterKey, kSecret2, false);
@@ -810,19 +698,12 @@ void TestLocalVault::aChangeNeverAnsweredKeepsItsWrapThroughTheNext() {
     // Nothing settled while one waits: it would drop the wrap the server's password opens.
     QVERIFY_THROWS_EXCEPTION(std::runtime_error, LocalVault::beginRotation(kAccount, masterKey, kSecret3, true));
 
-    // The server holds the first: its password opens its key, with the old one,
-    // and the codes, which held the old key, are said to be stale.
-    QVERIFY(!LocalVault::backupCodesStale(kAccount));
+    // The server holds the first: its password opens its key, with the old one.
     const auto opened = LocalVault::unlock(kAccount, kSecret2, kServer);
     QVERIFY(!opened.reset);
     QCOMPARE(opened.masterKey, lost.newKey);
     QCOMPARE(opened.oldKeys, QList<QByteArray>{ masterKey });
     QVERIFY(!LocalVault::hasPendingChange(kAccount));
-    QVERIFY(LocalVault::backupCodesStale(kAccount));
-
-    // New codes, under the new key: no longer stale.
-    LocalVault::setBackupCodeWraps(kAccount, lost.newKey, backupCodes());
-    QVERIFY(!LocalVault::backupCodesStale(kAccount));
 }
 
 void TestLocalVault::aChangeWithoutANewKeyStillWrapsTheNewPassword() {
@@ -851,14 +732,13 @@ void TestLocalVault::codesWrappedUnderAReplacedKeyGoToTheNewOne() {
     QVERIFY(LocalVault::finishRotation(kAccount, made.newKey));
 
     // The rotation is over, so no entry names the key: the password wrap does.
-    QVERIFY_THROWS_EXCEPTION(std::runtime_error, LocalVault::setBackupCodeWraps(kAccount, masterKey, backupCodes()));
     QVERIFY_THROWS_EXCEPTION(std::runtime_error, LocalVault::setDeviceWrap(kAccount, masterKey, LocalVault::newDeviceKey()));
 
     // A worker that still held the old key, while the session holds both: wrapped under the new one.
     LocalVault::holdKeys(made.newKey, { masterKey });
-    LocalVault::setBackupCodeWraps(kAccount, masterKey, backupCodes());
-    LocalVault::recoverWithBackupCode(kAccount, QStringLiteral("ABCD-EFGH-JKMN"), kSecret3);
-    QCOMPARE(LocalVault::unlock(kAccount, kSecret3, kServer).oldKeys, QList<QByteArray>{ made.newKey });
+    const QByteArray deviceKey = LocalVault::newDeviceKey();
+    LocalVault::setDeviceWrap(kAccount, masterKey, deviceKey);
+    QCOMPARE(LocalVault::unlockWithDeviceKey(kAccount, deviceKey), made.newKey);
     LocalVault::forgetKeys();
 }
 

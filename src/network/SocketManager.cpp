@@ -93,6 +93,13 @@ namespace {
         words.clear();
     }
 
+    /** @brief The server's id of the set whose verifiers are @p verifiers (CodeWraps::setIdOf()). */
+    QByteArray setIdFor(const QJsonArray& verifiers) {
+        QStringList hex;
+        for (const QJsonValue& v : verifiers) hex << v.toString();
+        return synapsys::network::CodeWraps::setIdOf(hex);
+    }
+
     /** @brief The verifiers the server is given for @p codes. */
     QJsonArray verifiersOf(const QStringList& codes) {
         QJsonArray out;
@@ -142,6 +149,7 @@ SocketManager::SocketManager(MessageController* messageController, QObject* pare
             registeredSalt_ = pendingRegisterSalt_;
             registeredUsername_ = user.username();
             pendingRegisterSalt_.clear();
+            lastCodeSetId_ = pendingSetId_;
             emit registrationComplete(user, accountId, pendingBackupCodes_, pendingMnemonic);
             wipePendingBackupCodes();
         }
@@ -163,6 +171,8 @@ SocketManager::SocketManager(MessageController* messageController, QObject* pare
 
     connect(messageController, &MessageController::recoveryProvisionAccepted, this,
         [this]() {
+            lastCodesWrapped_ = pendingCodesWrapped_;
+            lastCodeSetId_ = pendingSetId_;
             emit recoveryProvisioned(pendingBackupCodes_, pendingMnemonic);
             wipePendingBackupCodes();
         }
@@ -172,6 +182,8 @@ SocketManager::SocketManager(MessageController* messageController, QObject* pare
 
     connect(messageController, &MessageController::backupCodeRegenerationAccepted, this,
         [this]() {
+            lastCodesWrapped_ = pendingCodesWrapped_;
+            lastCodeSetId_ = pendingSetId_;
             emit backupCodesIssued(pendingBackupCodes_);
             wipePendingBackupCodes();
         }
@@ -1203,6 +1215,7 @@ void SocketManager::wipePendingBackupCodes() {
 }
 
 void SocketManager::wipePendingSecrets() {
+    wipe(loginCredential_);
     wipe(pendingPassword_);
     wipe(pendingCredential_);
     wipe(pendingResumeToken_);
@@ -1525,6 +1538,10 @@ void SocketManager::onLoginSucceeded() {
     if (!pendingUsername.isEmpty()) sessionUsername_ = pendingUsername;
 
     if (!pendingCredential_.isEmpty()) {
+        // Kept apart for a recovery on this device (17d-3) remaking the codes; dropped once linked otherwise.
+        wipe(loginCredential_);
+        loginCredential_ = QString(pendingCredential_.constData(), pendingCredential_.size());
+
         wipe(sessionPasswordHash_);
         wipe(sessionLegacyCredential_);
         sessionPasswordHash_ = pendingCredential_;
@@ -1680,7 +1697,8 @@ bool SocketManager::answersAskedOnly(quint32 magic) {
     return magic == MAGIC_REGISTER_RESPONSE || magic == MAGIC_RECOVERY_RESPONSE
         || magic == MAGIC_BACKUP_RECOVERY_RESPONSE || magic == MAGIC_BACKUP_REGENERATE_RESPONSE
         || magic == MAGIC_RECOVERY_PROVISION_RESPONSE || magic == MAGIC_APOPTOSIS_SET_RESPONSE
-        || magic == MAGIC_APOPTOSIS_REMOVE_RESPONSE;
+        || magic == MAGIC_APOPTOSIS_REMOVE_RESPONSE || magic == MAGIC_BACKUP_CODE_OPEN_RESPONSE
+        || magic == MAGIC_CODE_WRAPS_SET_RESPONSE || magic == MAGIC_KEYRING_SET_RESPONSE;
 }
 
 void SocketManager::endBeforeSession(const QString& why, bool permanent) {
@@ -1847,6 +1865,7 @@ void SocketManager::sendRegister(const QString& username, const QString& passwor
 
         wipePendingBackupCodes();
         pendingBackupCodes_ = p.codes;
+        pendingSetId_ = setIdFor(p.verifiers);
         pendingMnemonic = p.mnemonic;
 
         // The code shown after the account is made is derived under the same salt.
@@ -1954,16 +1973,25 @@ void SocketManager::sendUpdateProfile(
     sendSecureRequest(MAGIC_UPDATE, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
-void SocketManager::sendBackupCodeRegenerate(const QString& currentHash) {
+void SocketManager::sendBackupCodeRegenerate(const QString& currentHash, std::optional<CodeWraps::Material> material) {
     if (!isConnected()) return;
 
     struct Made {
         QStringList codes;
         QJsonArray verifiers;
+        CodeWraps::Made wraps;
         bool ok = false;
     };
 
-    // Made on a worker: a verifier is an Argon2id derivation, eight of them.
+    // What the codes wrap (17d-3): given, or the account's as it is now.
+    if (!material && codeMaterial_) material = codeMaterial_();
+    auto held = std::make_shared<CodeWraps::Material>();
+    if (material) {
+        *held = *material;
+        material->wipe();
+    }
+
+    // Made on a worker: a verifier is an Argon2id derivation, eight of them, and a wrap as many again.
     const quint64 generation = connectionGeneration_;
     auto* watcher = new QFutureWatcher<Made>(this);
     // The old credential for it, taken now: credentialsFor() forgets it once its answer is handed on.
@@ -1984,28 +2012,95 @@ void SocketManager::sendBackupCodeRegenerate(const QString& currentHash) {
 
         wipePendingBackupCodes();
         pendingBackupCodes_ = made.codes;
+        pendingSetId_ = setIdFor(made.verifiers);
+        pendingCodesWrapped_ = made.wraps.ok;
 
         QJsonObject obj;
         obj["current"] = currentHash;
         if (!legacy->isEmpty()) obj["currentLegacy"] = *legacy;
         wipe(*legacy);
         obj["verifiers"] = made.verifiers;
+        if (made.wraps.ok) {
+            obj["wraps"] = made.wraps.wraps;
+            obj["keyring"] = made.wraps.keyring;
+        }
         awaitedAnswers_.insert(MAGIC_BACKUP_REGENERATE_RESPONSE);
         sendSecureRequest(MAGIC_BACKUP_REGENERATE, QJsonDocument(obj).toJson(QJsonDocument::Compact));
     });
-    watcher->setFuture(QtConcurrent::run([] {
+    watcher->setFuture(QtConcurrent::run([held] {
         Made made;
         try {
             made.codes = synapsys::auth::newBackupCodes();
             made.verifiers = verifiersOf(made.codes);
+            if (held->isValid()) {
+                made.wraps = CodeWraps::makeAll(made.codes, *held);
+                if (!made.wraps.ok) throw std::runtime_error("the code key could not be wrapped");
+            }
             made.ok = true;
         } catch (const std::exception& e) {
             qWarning() << "Backup codes could not be made:" << e.what();
             for (QString& code : made.codes) wipe(code);
             made.codes.clear();
         }
+        held->wipe();
         return made;
     }));
+}
+
+void SocketManager::sendCodeWrapsSet(const QJsonArray& wraps, const QJsonObject& keyring, const QByteArray& setId) {
+    if (!isConnected() || !sessionReady || !loggedIn_) return;
+    awaitedAnswers_.insert(MAGIC_CODE_WRAPS_SET_RESPONSE);
+
+    // The set they wrap, as the server names it: wraps of a set replaced meanwhile are refused (SET_MISMATCH).
+    const QJsonObject body{ { "wraps", wraps }, { "keyring", keyring }, { "setId", QString::fromLatin1(setId.toBase64()) } };
+    sendSecureRequest(MAGIC_CODE_WRAPS_SET, QJsonDocument(body).toJson(QJsonDocument::Compact));
+}
+
+bool SocketManager::sendBackupCodeOpen(const QString& code) {
+    if (!isConnected() || !sessionReady || !loggedIn_) return false;
+
+    // On a worker: the verifier is an Argon2id derivation. The code stays here.
+    auto typed = std::make_shared<QString>(code.constData(), code.size());
+    const quint64 generation = connectionGeneration_;
+    auto* watcher = new QFutureWatcher<QString>(this);
+    connect(watcher, &QFutureWatcher<QString>::finished, this, [this, watcher, generation] {
+        const QString verifier = watcher->future().result();
+        watcher->deleteLater();
+        // The connection it was for has gone: said here, as the server cannot.
+        if (generation != connectionGeneration_ || !isConnected() || !sessionReady) {
+            messageController->processMessage(QByteArrayLiteral("{\"error\":\"DISCONNECTED\"}"), MAGIC_BACKUP_CODE_OPEN_RESPONSE);
+            return;
+        }
+
+        // Not a code at all: refused here, as the server would refuse it.
+        if (verifier.isEmpty()) {
+            queueFrame(MAGIC_BACKUP_CODE_OPEN_RESPONSE, QByteArrayLiteral("{\"error\":\"INVALID_CODE\"}"));
+            return;
+        }
+        awaitedAnswers_.insert(MAGIC_BACKUP_CODE_OPEN_RESPONSE);
+        sendSecureRequest(MAGIC_BACKUP_CODE_OPEN, QJsonDocument(QJsonObject{ { "verifier", verifier } }).toJson(QJsonDocument::Compact));
+    });
+    watcher->setFuture(QtConcurrent::run([typed] {
+        QString verifier;
+        try {
+            verifier = synapsys::auth::backupCodeVerifier(*typed);
+        } catch (const std::exception& e) {
+            qWarning() << "The backup code's verifier could not be derived:" << e.what();
+        }
+        wipe(*typed);
+        return verifier;
+    }));
+    return true;
+}
+
+QString SocketManager::takeLoginCredential() {
+    QString out = loginCredential_;
+    loginCredential_.clear();
+    return out;
+}
+
+void SocketManager::forgetLoginCredential() {
+    wipe(loginCredential_);
 }
 
 void SocketManager::sendAccountDelete(const QString& currentHash, bool removeMessages, bool removeMetadata) {
@@ -2026,8 +2121,18 @@ void SocketManager::sendRecoveryProvision(const QString& currentHash) {
         QStringList mnemonic, codes;
         QByteArray pubKey, recoverySalt;
         QJsonArray verifiers;
+        CodeWraps::Made wraps;
         bool ok = false;
     };
+
+    // The codes wrap the code key when the account has one here (17d-3); otherwise CODE_WRAPS_SET follows.
+    auto held = std::make_shared<CodeWraps::Material>();
+    if (codeMaterial_) {
+        if (std::optional<CodeWraps::Material> m = codeMaterial_()) {
+            *held = *m;
+            m->wipe();
+        }
+    }
 
     // Made on a worker: the phrase's key and each code's verifier are
     // Argon2id derivations, seconds of them on a slow machine.
@@ -2052,7 +2157,9 @@ void SocketManager::sendRecoveryProvision(const QString& currentHash) {
 
         wipePendingBackupCodes();
         pendingBackupCodes_ = made.codes;
+        pendingSetId_ = setIdFor(made.verifiers);
         pendingMnemonic = made.mnemonic;
+        pendingCodesWrapped_ = made.wraps.ok;
 
         QJsonObject obj;
         obj["current"]      = currentHash;
@@ -2061,10 +2168,14 @@ void SocketManager::sendRecoveryProvision(const QString& currentHash) {
         obj["recoveryKey"]  = QString::fromLatin1(made.pubKey.toHex());
         obj["recoverySalt"] = QString::fromLatin1(made.recoverySalt.toHex());
         obj["verifiers"]    = made.verifiers;
+        if (made.wraps.ok) {
+            obj["wraps"] = made.wraps.wraps;
+            obj["keyring"] = made.wraps.keyring;
+        }
         awaitedAnswers_.insert(MAGIC_RECOVERY_PROVISION_RESPONSE);
         sendSecureRequest(MAGIC_RECOVERY_PROVISION, QJsonDocument(obj).toJson(QJsonDocument::Compact));
     });
-    watcher->setFuture(QtConcurrent::run([] {
+    watcher->setFuture(QtConcurrent::run([held] {
         Made made;
         QByteArray privKey;
         made.recoverySalt = QByteArray(crypto_pwhash_SALTBYTES, 0);
@@ -2074,6 +2185,9 @@ void SocketManager::sendRecoveryProvision(const QString& currentHash) {
             deriveKeypairFromMnemonic(made.mnemonic, made.recoverySalt, made.pubKey, privKey);
             made.codes = synapsys::auth::newBackupCodes();
             made.verifiers = verifiersOf(made.codes);
+
+            // Without wraps the set still goes: they follow once this device can make them.
+            if (held->isValid()) made.wraps = CodeWraps::makeAll(made.codes, *held);
             made.ok = true;
         } catch (const std::exception& e) {
             qWarning() << "Keypair generation failed:" << e.what();
@@ -2082,6 +2196,7 @@ void SocketManager::sendRecoveryProvision(const QString& currentHash) {
             wipe(made.mnemonic);
         }
         if (!privKey.isEmpty()) sodium_memzero(privKey.data(), static_cast<size_t>(privKey.size()));
+        held->wipe();
         return made;
     }));
 }
@@ -2444,16 +2559,18 @@ bool SocketManager::sendDeviceHello(const QString& deviceId, const QByteArray& d
     return true;
 }
 
-void SocketManager::sendDeviceListPublish(const QJsonObject& list, const QStringList& removed) {
+void SocketManager::sendDeviceListPublish(const QJsonObject& list, const QStringList& removed, const QByteArray& admit) {
     if (!isConnected() || !sessionReady || !loggedIn_) return;
     QJsonObject obj = list;
     if (!removed.isEmpty()) obj["removed"] = QJsonArray::fromStringList(removed);
+    if (!admit.isEmpty()) obj["admit"] = QString::fromLatin1(admit.toBase64());
     sendSecureRequest(MAGIC_DEVICE_LIST_PUBLISH, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
-void SocketManager::requestDeviceList(const QString& userId) {
-    if (!isConnected() || !sessionReady || !loggedIn_) return;
+bool SocketManager::requestDeviceList(const QString& userId) {
+    if (!isConnected() || !sessionReady || !loggedIn_) return false;
     sendSecureRequest(MAGIC_DEVICE_LIST_FETCH, QJsonDocument(QJsonObject{ {"userId", userId} }).toJson(QJsonDocument::Compact));
+    return true;
 }
 
 void SocketManager::sendLinkWait(const QString& sid, const QString& platform) {

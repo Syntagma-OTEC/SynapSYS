@@ -49,7 +49,7 @@ namespace {
         { SyncKeys::Family::Fav, "fav", 1 },         { SyncKeys::Family::Notify, "notify", 2 },
         { SyncKeys::Family::DevName, "devname", 1 }, { SyncKeys::Family::Msg, "msg", 2 },
         { SyncKeys::Family::Edit, "edit", 2 },       { SyncKeys::Family::Del, "del", 2 },
-        { SyncKeys::Family::Sys, "sys", 1 },
+        { SyncKeys::Family::Sys, "sys", 1 },         { SyncKeys::Family::Ident, "ident", 1 },
     };
 
     QString build(const char* prefix, const QString& a, const QString& b = QString()) {
@@ -312,6 +312,9 @@ std::optional<SyncKeys::Family> SyncKeys::family(const QString& key) {
         case Family::Sys:
             if (a != QLatin1String("history")) return std::nullopt;
             break;
+        case Family::Ident:
+            if (a != QLatin1String("dm")) return std::nullopt;
+            break;
         case Family::Msg:
         case Family::Edit:
         case Family::Del:
@@ -356,5 +359,6 @@ QString SyncKeys::msg(const QString& peerUserId, const QString& messageId) { ret
 QString SyncKeys::edit(const QString& peerUserId, const QString& messageId) { return build("edit", peerUserId, messageId); }
 QString SyncKeys::del(const QString& peerUserId, const QString& messageId) { return build("del", peerUserId, messageId); }
 QString SyncKeys::sys(const QString& name) { return build("sys", name); }
+QString SyncKeys::ident() { return build("ident", QStringLiteral("dm")); }
 
 } // namespace synapsys::network

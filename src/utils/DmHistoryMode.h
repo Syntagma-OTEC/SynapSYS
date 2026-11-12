@@ -196,6 +196,8 @@ namespace synapsys::utils::DmHistoryMode {
             case Kind::AccountKeys:
             case Kind::AccountKeysAck:
             case Kind::SyncHead:
+            case Kind::KeysNeed:
+            case Kind::KeysNone:
             case Kind::None:
                 return step;
         }

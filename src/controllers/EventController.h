@@ -84,6 +84,18 @@ namespace synapsys::controller {
          */
         void setDeviceRemovalSource(std::function<QString()> source) { removingDevice_ = std::move(source); }
 
+        /**
+         * @brief Whether new codes come after a recovery with a backup code (17d-3): their page says the code is spent.
+         * @param source Asked once per new set; true clears what it says.
+         */
+        void setSpentCodeSource(std::function<bool()> source) { spentCode_ = std::move(source); }
+
+        /**
+         * @brief Where a codes page's own lead line comes from (17d-3: a device that made room, Start over);
+         *        taken before the two above when it says anything. Asking clears it.
+         */
+        void setLeadLineSource(std::function<QString()> source) { leadLine_ = std::move(source); }
+
     public slots:
         /**
          * @brief Shows the chat interface for a newly logged-in account.
@@ -321,6 +333,12 @@ namespace synapsys::controller {
 
         /** @brief See setDeviceRemovalSource(). */
         std::function<QString()> removingDevice_;
+
+        /** @brief See setSpentCodeSource(). */
+        std::function<bool()> spentCode_;
+
+        /** @brief See setLeadLineSource(). */
+        std::function<QString()> leadLine_;
 
         /** @brief Parent window for dialogs. */
         QMainWindow* mainWindow;

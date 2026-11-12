@@ -194,4 +194,28 @@ void DeviceList::forget(const QString& ownAccountId, const QString& userId, cons
     }
 }
 
+DeviceList::Room DeviceList::roomFor(const QStringList& ids, const QHash<QString, qint64>& lastActive, int maxDevices,
+                                     const QString& self) {
+    Room room;
+    if (ids.size() < maxDevices) return room;
+    room.needed = true;
+
+    // Exactly full, or the server would refuse it; and never this device.
+    if (ids.size() > maxDevices) {
+        room.possible = false;
+        return room;
+    }
+    qint64 oldest = 0;
+    for (const QString& id : ids) {
+        if (id == self) continue;
+        const qint64 seen = std::max<qint64>(0, lastActive.value(id, 0));
+        if (room.removed.isEmpty() || seen < oldest || (seen == oldest && id < room.removed)) {
+            room.removed = id;
+            oldest = seen;
+        }
+    }
+    room.possible = !room.removed.isEmpty();
+    return room;
+}
+
 } // namespace synapsys::network

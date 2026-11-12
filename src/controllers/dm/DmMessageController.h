@@ -284,6 +284,13 @@ public slots:
      */
     void onSessionsStarted(const QString& userId);
 
+    /**
+     * @brief A request sent from here was accepted (17d-3, E2): an empty control to each of the peer's
+     *        devices at once, so the accepting side has a chain and can write first.
+     * @param userId Who accepted.
+     */
+    void onOutgoingRequestAccepted(const QString& userId);
+
     /** @brief This device is linked now: what waited for that asks for its sessions, and goes. */
     void onDeviceLinked();
 
@@ -381,8 +388,9 @@ signals:
     /**
      * @brief Another device of one's own sent the account keys (after a device was removed).
      * @param stored Whether they were taken (not older, not conflicting).
+     * @param ringGrew Whether an SK came that this device did not hold, even with an older pair (17d-3).
      */
-    void accountKeysReceived(bool stored);
+    void accountKeysReceived(bool stored, bool ringGrew);
 
     /**
      * @brief The conversation list's preview for this peer should update.
@@ -436,6 +444,20 @@ signals:
 
     /** @brief Another own device's head in the sync log (sync-head control). */
     void syncHeadReceived(const QString& deviceId, quint64 counter, const QByteArray& hash);
+
+    /**
+     * @brief Another own device lacks the sync key of a version (keys-need marker, 17d-3).
+     * @param deviceId The device asking.
+     * @param version The SK version it lacks.
+     */
+    void keysNeeded(const QString& deviceId, quint32 version);
+
+    /**
+     * @brief Another device of one's own holds no SK of @p version either (its keys-none marker, 17d-3).
+     * @param deviceId The device that said so.
+     * @param version The version.
+     */
+    void keysAbsent(const QString& deviceId, quint32 version);
 
 private slots:
     /**

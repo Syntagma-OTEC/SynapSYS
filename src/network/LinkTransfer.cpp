@@ -3,6 +3,7 @@
 #include "DeviceIdentity.h"
 #include "LocalVault.h"
 #include "SecureProtocol.h"
+#include "SyncItems.h"
 
 #include <QDebug>
 #include <QDir>
@@ -108,12 +109,13 @@ QString LinkTransfer::kindName(Kind kind) {
     case Kind::Store:       return QStringLiteral("store");
     case Kind::Gif:         return QStringLiteral("gif");
     case Kind::Devices:     return QStringLiteral("devices");
+    case Kind::Gate:        return QStringLiteral("gate");
     }
     return QString();
 }
 
 std::optional<LinkTransfer::Kind> LinkTransfer::kindFromName(const QString& name) {
-    for (Kind k : { Kind::Identity, Kind::AccountKeys, Kind::Store, Kind::Gif, Kind::Devices })
+    for (Kind k : { Kind::Identity, Kind::AccountKeys, Kind::Store, Kind::Gif, Kind::Devices, Kind::Gate })
         if (kindName(k) == name) return k;
     return std::nullopt;
 }
@@ -177,7 +179,7 @@ std::optional<QJsonObject> LinkTransfer::readStore(const QString& accountId, con
 bool LinkTransfer::writeStore(const QString& accountId, const QString& name, const QJsonObject& opened,
                               const QByteArray& masterKey) {
     const std::optional<Kind> kind = kindOf(name, accountId);
-    if (!kind || *kind == Kind::Devices) return false;
+    if (!kind || *kind == Kind::Devices || *kind == Kind::Gate) return false;
 
     std::optional<QJsonObject> sealed = LocalVault::sealedCopy(opened, masterKey);
     if (!sealed) return false;
@@ -259,7 +261,7 @@ bool LinkTransfer::Writer::loadNextItem() {
     // Files first, one at a time; a file gone meanwhile is skipped.
     while (nextEntry_ < entries_.size()) {
         const Entry entry = entries_.at(nextEntry_++);
-        if (!kindOf(entry.name, header_.accountId) || entry.kind == Kind::Devices) continue;
+        if (!kindOf(entry.name, header_.accountId) || entry.kind == Kind::Devices || entry.kind == Kind::Gate) continue;
 
         std::optional<QJsonObject> json = reader_ ? reader_(entry.name) : std::nullopt;
 
@@ -319,6 +321,24 @@ bool LinkTransfer::Writer::loadNextItem() {
         itemOffset_ = 0;
         itemOpen_ = true;
         return true;
+    }
+
+    // Then who wrote to the sync log, when this device knows it.
+    if (!gateQueued_) {
+        gateQueued_ = true;
+        if (!gate_.isEmpty() && SyncGate::parseSeed(gate_)) {
+            itemBytes_ = compact(gate_);
+            total_ += itemBytes_.size();
+
+            QJsonObject begin;
+            begin["kind"] = kindName(Kind::Gate);
+            begin["name"] = QStringLiteral("gate");
+            begin["size"] = static_cast<double>(itemBytes_.size());
+            itemRecord_ = compact(begin);
+            itemOffset_ = 0;
+            itemOpen_ = true;
+            return true;
+        }
     }
 
     return false;
@@ -560,7 +580,8 @@ bool LinkTransfer::Reader::record(char type, const QByteArray& bytes, bool lastI
 
         // Only names on the allow-list, of the kind they claim, each once.
         const bool nameOk = *kind == Kind::Devices ? name == QLatin1String("devices")
-                                                   : kindOf(name, expected_.accountId) == kind;
+                          : *kind == Kind::Gate  ? name == QLatin1String("gate")
+                                                 : kindOf(name, expected_.accountId) == kind;
         if (!nameOk) return refuse(QStringLiteral("item name not allowed"));
         if (seenNames_.contains(name)) return refuse(QStringLiteral("item sent twice"));
         if (announced_ + *size > kMaxTotalBytes) return refuse(QStringLiteral("transfer too large"));
@@ -619,6 +640,7 @@ bool LinkTransfer::Reader::completeItem() {
         deviceNames_ = *names;
         devicePlatforms_ = *platforms;
     }
+    if (itemKind_ == Kind::Gate && !SyncGate::parseSeed(*json)) return refuse(QStringLiteral("bad writer seed"));
     if (itemKind_ == Kind::Identity) identityIn_ = true;
     if (itemKind_ == Kind::AccountKeys) accountKeysIn_ = true;
 

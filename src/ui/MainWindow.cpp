@@ -45,6 +45,16 @@ MainWindow::MainWindow(synapsys::i18n::TranslationManager* translationManager, s
     eventController->setDeviceRemovalSource([app = QPointer<AppController>(appController)] {
         return app ? app->removingDeviceName() : QString();
     });
+
+    // A device that made room for this one, or Start over, says so on the codes page (17d-3).
+    eventController->setLeadLineSource([app = QPointer<AppController>(appController)] {
+        return app ? app->codesLeadLine() : QString();
+    });
+
+    // New backup codes after a recovery with one say the code used is spent.
+    eventController->setSpentCodeSource([app = QPointer<AppController>(appController)] {
+        return app && app->codeRecoveryController() && app->codeRecoveryController()->takeSpentCodeLine();
+    });
 }
 
 MainWindow::~MainWindow() {

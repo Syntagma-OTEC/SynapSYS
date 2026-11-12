@@ -10,8 +10,13 @@
  * words at once, with why on one line above them; after too many tries in an
  * hour, linking pauses.
  *
- * With no other device at hand: Start over, asked twice, makes a new identity
- * and this the account's only device; Sign out leaves. The page takes the
+ * With no other device at hand: Use a backup code (17d-3) brings the account
+ * here with its history, a pop-up taking the code (BackupCodeDialog), then
+ * "Restoring your account from the sealed history" with how far it is, in
+ * the place of the words (CodeRecoveryController). A recovery begun on the
+ * login page with a code goes the same way from there. Start over, asked
+ * twice, makes a new identity and this the account's only device; Sign out
+ * leaves. The page takes the
  * whole window and cannot be closed otherwise; it closes once the device is
  * linked, and with the session.
  */
@@ -31,7 +36,7 @@ class QPushButton;
 class QScrollArea;
 class QTimer;
 
-namespace synapsys::controller { class LinkController; }
+namespace synapsys::controller { class CodeRecoveryController; class LinkController; }
 
 /**
  * @class LinkNewDevicePage
@@ -52,12 +57,16 @@ public:
     /**
      * @brief Builds the page.
      * @param link Linking this device.
+     * @param recovery Recovering with a backup code; may be null (no button then).
      * @param serverName The server's name, for the line at the top.
      * @param username The account's name, likewise.
      * @param parent Parent widget.
      */
-    LinkNewDevicePage(synapsys::controller::LinkController* link, const QString& serverName, const QString& username,
-                      QWidget* parent = nullptr);
+    LinkNewDevicePage(synapsys::controller::LinkController* link, synapsys::controller::CodeRecoveryController* recovery,
+                      const QString& serverName, const QString& username, QWidget* parent = nullptr);
+
+    /** @brief Opens the "Use a backup code" pop-up (also for the UI harness). @return It, or null. */
+    QWidget* openBackupCode();
 
 signals:
     /** @brief Start over was asked for, and confirmed twice. */
@@ -90,10 +99,17 @@ private:
     /** @brief Asks twice, then asks for Start over. */
     void askStartOver();
 
+    /**
+     * @brief A recovery with a backup code failed after its pop-up closed: says why above the words.
+     * @param error CodeRecoveryController::error().
+     */
+    void onRecoveryFailed(const QString& error);
+
     /** @return Whether linking is paused after too many tries. */
     bool paused() const;
 
     QPointer<synapsys::controller::LinkController> link_;
+    QPointer<synapsys::controller::CodeRecoveryController> recovery_;
     QString serverName_;
     QString username_;
 
@@ -124,6 +140,7 @@ private:
     QLabel* fine_ = nullptr;
     QLabel* noDevice_ = nullptr;
     QPushButton* startOver_ = nullptr;
+    QPushButton* useCode_ = nullptr;
     QPushButton* signOut_ = nullptr;
 
     QTimer* clock_ = nullptr;

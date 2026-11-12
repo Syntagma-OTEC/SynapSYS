@@ -173,6 +173,10 @@ public:
 
     /** @return Whether a gap is shown: entries of another device the log has not handed over. */
     bool gapsVisible() const { return gapsVisible_; }
+    /** @return Whether a whole read of the log finished since start (a recovering device's restore is done then). */
+    bool hasReadOnce() const { return readOnce_; }
+    /** @return The rows this device could not open, by seq, with when it first met each (17d-3). */
+    const QMap<qint64, qint64>& unreadableRows() const { return unreadable_; }
 
     /** @brief For the UI harness: shows the state as given, without a server. */
     void showStateForTests(bool enabled, qint64 used, qint64 cap, bool gaps);
@@ -212,8 +216,47 @@ public slots:
     /** @brief The local master key was replaced: what is written from now on is sealed under the new one. */
     void onMasterKeyReplaced();
 
-    /** @brief Start over on this device: the server's log goes with it, so does what was kept of it. */
+    /**
+     * @brief Start over on this device: the server's log goes with it, so does what was kept of it. Also
+     *        before a recovery with a backup code adds this device (17d-3): it reads the log from its start.
+     */
     void forgetLog();
+
+    /**
+     * @brief The account's list a recovery with a backup code was checked against, when it took a device off
+     *        to make room (17d-3).
+     *
+     * The list this device joins no longer has that device, yet it was on a verified list: what it wrote
+     * counts as any removed device's does. A seed (takeSeed()) of those devices, none removed: the one
+     * not on the list joined counts as removed where the first whole read ended.
+     */
+    void takeRecoveryList(const QStringList& deviceIds);
+
+    /**
+     * @brief Who wrote to the log, as the keyring wrap or the link transfer says it (SyncGate::Seed, 17d-3).
+     *
+     * A device that joins after a removal cannot learn the removed device from the list it joins;
+     * the seed names it, with where it was removed, so its earlier rows count here as on any device
+     * that saw it listed. Taken now when running, else when the state is next read (this account only).
+     * @param seed SyncGate::seedJson() of the device that wrote it; checked strictly (parseSeed()).
+     * @return false when it is malformed (nothing taken).
+     */
+    bool takeSeed(const QJsonObject& seed);
+
+    /** @return The writer gate as a seed (SyncGate::seedJson()), for the keyring wrap and a link; empty before the state is read. */
+    QJsonObject gateSeed() const;
+
+    /**
+     * @brief The account keys here changed (a sibling's account-keys marker, 17d-3): rows that did not open
+     *        are read again from the first of them.
+     */
+    void onKeysChanged();
+
+    /**
+     * @brief Another of the account's devices holds no SK of @p version either (its keys-none marker, 17d-3):
+     *        rows under it may go Stale (SyncGate::goesStale()) even when it is newer than the ring here.
+     */
+    void onKeysAbsent(quint32 version);
 
 signals:
     /** @brief The switch, its size line, or whether it is on its way changed. */
@@ -221,6 +264,14 @@ signals:
 
     /** @brief A gap opened or closed. */
     void gapsChanged(bool visible);
+    /**
+     * @brief How far the first whole read since start is (17d-3: a recovering device's progress).
+     * @param bytesRead Bytes of entries read so far.
+     * @param bytesTotal What the log holds on the server, entries and pinned files (0 when not known).
+     */
+    void readProgress(qint64 bytesRead, qint64 bytesTotal);
+    /** @brief The first whole read since start finished: everything the log held is applied. */
+    void firstReadDone();
 
 private:
     // --- What is kept between runs (SyncLogController.cpp) ---
@@ -242,6 +293,9 @@ private:
         QByteArray link;
         qint64 blobBytes = 0;
         bool rejected = false;         ///< Did not open or check: skipped (its counter stays missing).
+        bool unopened = false;         ///< No SK held here opens it (17d-3: counted toward the week's rule).
+        bool missingSk = false;        ///< No SK of its version is held here at all (17d-3: asked of a sibling).
+        quint32 rowSkv = 0;            ///< The version the row names, opened or not.
         bool ahead = false;            ///< Stamped more than a day ahead: its link counts, its content does not.
     };
 
@@ -328,6 +382,16 @@ private:
     void checkPageDone();
     int batchedMessages() const;
     void readSettled();
+    /** @brief Notes rows that did not open (and asks a sibling for SKs missing here), drops those that now open. */
+    /** @brief Takes one seed into the gate; its writers with no removal known are cut after the first read. */
+    void applySeed(const network::SyncGate::Seed& seed);
+
+    /** @brief The end of the first read from seq 0: held rows of writers known by now queued, the rest dropped. @return Whether any were queued. */
+    bool releaseHeld();
+
+    void noteUnreadable(const QList<Opened>& opened);
+    /** @brief Reads again from the first row that did not open, when nothing is in flight. */
+    void rewindToUnreadable();
 
     // --- Bootstrap ---
     void continueBootstrap();
@@ -433,6 +497,17 @@ private:
     bool sysPending_ = false;             ///< This device's switch-off record is not stored yet: the fold waits.
     qint64 holdUntilMs_ = 0;              ///< Refused entries go again after this.
     bool gapsVisible_ = false;
+    qint64 readBytes_ = 0;                ///< Bytes read in the first whole read since start (readProgress()).
+    QMap<qint64, qint64> unreadable_;     ///< Rows no SK here opens: seq → when first met (ms); kept in sync_state.
+    QSet<quint32> keysAsked_;             ///< SK versions asked of a sibling on this connection.
+    QSet<quint32> absentSkv_;             ///< SK versions a sibling holds none of either; kept in sync_state.
+    QString seedAccount_;                 ///< takeSeed() before the state was read: the account, and the seeds.
+    QList<network::SyncGate::Seed> seeds_;
+    QStringList seedOpen_;                ///< Seeded writers with no removal known: removed once the first read is done.
+    network::SyncUnknownHold hold_;       ///< The first read from seq 0: rows of unknown writers held to its end.
+    QMap<qint64, Opened> held_;           ///< Those rows, by seq.
+    bool replayingHeld_ = false;          ///< The rows taken at its end are being applied; the read settles after.
+    bool rewindWanted_ = false;           ///< Read again from the first unreadable row once the read in flight settles.
     QStringList scanWithin_;              ///< Asked for since the last scan; empty string = all.
 
     // Applying.

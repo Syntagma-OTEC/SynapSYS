@@ -29,6 +29,7 @@
  *   devname:<deviceId>        device name          msg:<peer>:<msgId>  kept message (once)
  *   edit:<peer>:<msgId>       its latest edit      del:<peer>:<msgId>  its deletion (once)
  *   sys:history               the history switch, as the device that turned it said it, with its heads
+ *   ident:dm                  the DM identity's private keys (17d-3), for a device that recovers the account
  * Account keys never go to the log ("ackeys:" is refused). Every part but the
  * last holds no ':'; ids of people are decimal; no part is empty.
  */
@@ -215,7 +216,7 @@ namespace synapsys::network {
     namespace SyncKeys {
 
         /** @brief The key families; see the file comment. */
-        enum class Family { Read, Saved, Pin, Verified, Agree, Note, Fav, Notify, DevName, Msg, Edit, Del, Sys };
+        enum class Family { Read, Saved, Pin, Verified, Agree, Note, Fav, Notify, DevName, Msg, Edit, Del, Sys, Ident };
 
         /** @brief Longest key, in UTF-8 bytes. */
         constexpr int kMaxKeyBytes = 512;
@@ -259,6 +260,7 @@ namespace synapsys::network {
         QString edit(const QString& peerUserId, const QString& messageId);
         QString del(const QString& peerUserId, const QString& messageId);
         QString sys(const QString& name);                              ///< "history" only.
+        QString ident();                                               ///< "ident:dm".
     }
 
 }

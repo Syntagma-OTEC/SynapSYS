@@ -299,6 +299,15 @@ signals:
     void dmSessionEstablished(const QString& peerUserId, bool ephemeral);
 
     /**
+     * @brief A request this account sent was accepted, and a session with each device asked is kept (17d-3, E2).
+     *
+     * The other side holds no chain to send on until something comes from
+     * here: an empty control goes to each of those devices at once.
+     * @param peerUserId Who accepted.
+     */
+    void outgoingRequestAccepted(const QString& peerUserId);
+
+    /**
      * @brief A bundle asked for by prepareSessions() was handled: messages to @p userId may be sealed.
      * @param userId The user (one's own id for one's own devices).
      */

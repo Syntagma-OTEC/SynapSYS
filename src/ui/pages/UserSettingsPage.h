@@ -75,6 +75,12 @@ public:
     /** @return The key the page is opened under, so it is brought forward rather than opened twice. */
     static QString pageKey() { return QStringLiteral("userSettings"); }
 
+    /**
+     * @brief Whether the Recovery card says the backup codes work only on a device already linked (17d-3).
+     * @param missing true while the server reports no wraps of the code key for them.
+     */
+    void setCodeWrapsMissing(bool missing);
+
     /** @brief Turns to the security section, where the password is changed. */
     void showSecurity() { setCurrentSection(securitySection_); }
 
@@ -123,16 +129,14 @@ signals:
      *
      * @param oldSecret The storage secret currently on the vault.
      * @param newSecret The storage secret to wrap under if it is accepted.
-     * @param newCredential The new password's credential, which asks for the new backup codes.
      */
-    void passwordChangeSubmitted(const QString& oldSecret, const QString& newSecret, const QString& newCredential);
+    void passwordChangeSubmitted(const QString& oldSecret, const QString& newSecret);
 
     /**
      * @brief The user asked for this device's local keys to be replaced.
-     * @param storageSecret The current password's storage secret.
-     * @param currentHash The current password's credential, which asks for the new backup codes.
+     * @param storageSecret The current password's storage secret, which the vault checks.
      */
-    void localKeysReplaceRequested(const QString& storageSecret, const QString& currentHash);
+    void localKeysReplaceRequested(const QString& storageSecret);
 
     /** @brief The user confirmed they want a fresh set of backup codes. */
     void backupCodeRegenerationRequested(const QString& currentHash);
@@ -401,6 +405,8 @@ private:
     QLabel* avatarThumb_ = nullptr;
     QLabel* bannerThumb_ = nullptr;
     synapsys::ui::SettingsRow* backupRow_ = nullptr;
+    /** @brief See setCodeWrapsMissing(). */
+    bool codeWrapsMissing_ = false;
     synapsys::ui::SettingsRow* phraseRow_ = nullptr;
     synapsys::ui::SettingsRow* deleteRow_ = nullptr;
 

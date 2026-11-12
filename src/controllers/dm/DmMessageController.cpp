@@ -664,6 +664,14 @@ void DmMessageController::onSessionsReady(const QString& userId) {
     else sealAndSend(userId, DmControl::encodeEmpty(), QDateTime::currentMSecsSinceEpoch(), OutgoingKind::Empty);
 }
 
+void DmMessageController::onOutgoingRequestAccepted(const QString& userId) {
+    if (userId.isEmpty() || userId == ownUserId()) return;
+
+    // Sealed for every device of theirs, as any message is; what waits for sessions goes once they are there.
+    emptyControlWanted_.remove(userId);
+    sealAndSend(userId, DmControl::encodeEmpty(), QDateTime::currentMSecsSinceEpoch(), OutgoingKind::Empty);
+}
+
 void DmMessageController::onSessionsStarted(const QString& userId) {
     if (!userId.isEmpty()) emptyControlWanted_.insert(userId);
 }
@@ -1186,6 +1194,8 @@ void DmMessageController::onDmMessageReceived(const dmwire::Incoming& in) {
             case DmControl::Kind::AccountKeys:
             case DmControl::Kind::AccountKeysAck:
             case DmControl::Kind::SyncHead:
+            case DmControl::Kind::KeysNeed:
+            case DmControl::Kind::KeysNone:
             case DmControl::Kind::Edit:
             case DmControl::Kind::None:
                 return;
@@ -1217,14 +1227,15 @@ void DmMessageController::onOwnControl(const QString& body, const QString& fromD
             QJsonObject json;
             std::optional<network::AccountKeys::Keys> keys;
             if (DmControl::parseAccountKeys(body, json)) keys = network::AccountKeys::fromJson(json);
-            const bool stored = keys && network::AccountKeys::import(session_->dmAccountId(), session_->dmMasterKey(), *keys);
+            bool grew = false;
+            const bool stored = keys && network::AccountKeys::import(session_->dmAccountId(), session_->dmMasterKey(), *keys, &grew);
             const quint32 version = keys ? keys->version : 0;
             if (keys) keys->wipe();
             if (!stored) qWarning() << "DM: account keys from another device were not taken";
 
             // Held now (taken, or the preferred pair of that version kept): the sender stops sending them.
             if (stored) sendOwnControl(DmControl::encodeAccountKeysAck(version));
-            emit accountKeysReceived(stored);
+            emit accountKeysReceived(stored, grew);
             return;
         }
         case DmControl::Kind::AccountKeysAck: {
@@ -1238,6 +1249,18 @@ void DmMessageController::onOwnControl(const QString& body, const QString& fromD
             QByteArray hash;
             if (DmControl::parseSyncHead(body, counter, hash) && dmwire::isDeviceId(fromDeviceId))
                 emit syncHeadReceived(fromDeviceId, counter, hash);
+            return;
+        }
+        case DmControl::Kind::KeysNeed: {
+            quint32 version = 0;
+            if (DmControl::parseKeysNeed(body, version) && dmwire::isDeviceId(fromDeviceId))
+                emit keysNeeded(fromDeviceId, version);
+            return;
+        }
+        case DmControl::Kind::KeysNone: {
+            quint32 version = 0;
+            if (DmControl::parseKeysNone(body, version) && dmwire::isDeviceId(fromDeviceId))
+                emit keysAbsent(fromDeviceId, version);
             return;
         }
         default:

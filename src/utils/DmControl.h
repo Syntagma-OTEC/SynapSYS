@@ -48,7 +48,9 @@ namespace synapsys::utils::DmControl {
         DeviceName,      ///< Another own device was named or renamed; parseDeviceName().
         AccountKeys,     ///< The account keys were replaced; parseAccountKeys().
         AccountKeysAck,  ///< Another own device holds the account keys of a version; parseAccountKeysAck().
-        SyncHead         ///< Another own device's head in the sync log (17d-2); parseSyncHead().
+        SyncHead,        ///< Another own device's head in the sync log (17d-2); parseSyncHead().
+        KeysNeed,        ///< Another own device meets log entries under an SK it lacks (17d-3); parseKeysNeed().
+        KeysNone         ///< Another own device holds no SK of a version asked for either (17d-3); parseKeysNone().
     };
 
     /** @brief Starts every marker, and nothing typed. */
@@ -80,7 +82,9 @@ namespace synapsys::utils::DmControl {
             case Kind::DeviceName:
             case Kind::AccountKeys:
             case Kind::AccountKeysAck:
-            case Kind::SyncHead:       return {};   // carry a payload: see encodeDelete(), encodeEdit(), encodePin(), encodeReaction(), encodeCall() and the own-device markers
+            case Kind::SyncHead:
+            case Kind::KeysNeed:
+            case Kind::KeysNone:       return {};   // carry a payload: see encodeDelete(), encodeEdit(), encodePin(), encodeReaction(), encodeCall() and the own-device markers
             case Kind::None:        return {};
         }
         return QString(kLead) + QLatin1String(name);
@@ -208,6 +212,12 @@ namespace synapsys::utils::DmControl {
 
     /** @brief Starts a sync-head marker: "sync-head:<counter>:<base64 of the 32-byte link hash>". */
     inline QString syncHeadPrefix() { return QString(kLead) + QLatin1String("sync-head:"); }
+
+    /** @brief Starts a keys-need marker: "keys-need:<version>". */
+    inline QString keysNeedPrefix() { return QString(kLead) + QLatin1String("keys-need:"); }
+
+    /** @brief Starts a keys-none marker: "keys-none:<version>". */
+    inline QString keysNonePrefix() { return QString(kLead) + QLatin1String("keys-none:"); }
 
     /** @brief The longest own-device marker read; account keys are about 150 characters. */
     inline constexpr int kMaxOwnMarker = 1024;
@@ -340,6 +350,61 @@ namespace synapsys::utils::DmControl {
         return true;
     }
 
+    namespace detail {
+        /** @brief "<prefix><1..10 digits>", a version from 1 below 2^32. */
+        inline bool parseVersionMarker(const QString& plaintext, const QString& prefix, quint32& version) {
+            if (!plaintext.startsWith(prefix) || plaintext.size() > 64) return false;
+            const QString digits = plaintext.mid(prefix.size());
+            if (digits.isEmpty() || digits.size() > 10) return false;
+            for (const QChar c : digits)
+                if (c < QLatin1Char('0') || c > QLatin1Char('9')) return false;
+            bool ok = false;
+            const qulonglong v = digits.toULongLong(&ok);
+            if (!ok || v == 0 || v > 0xFFFFFFFFull) return false;
+            version = static_cast<quint32>(v);
+            return true;
+        }
+    }
+
+    /**
+     * @brief Asks one's other devices for the sync key of @p version, which this one lacks (17d-3).
+     *
+     * A sibling holding it answers with the account-keys marker, its ring
+     * carrying that version (AccountKeys::toJson(keys, true)).
+     */
+    inline QString encodeKeysNeed(quint32 version) {
+        return keysNeedPrefix() + QString::number(version);
+    }
+
+    /**
+     * @brief Reads a keys-need marker.
+     * @param version Set to the version it asks for (from 1).
+     * @return false unless it is one.
+     */
+    inline bool parseKeysNeed(const QString& plaintext, quint32& version) {
+        return detail::parseVersionMarker(plaintext, keysNeedPrefix(), version);
+    }
+
+    /**
+     * @brief Answers a keys-need marker this device cannot answer with keys (17d-3).
+     *
+     * Sent only by a device whose newest SK is at least @p version: a gap in
+     * its own ring, not keys it has yet to receive. The asker may then fold
+     * over the rows under it (SyncGate::goesStale()).
+     */
+    inline QString encodeKeysNone(quint32 version) {
+        return keysNonePrefix() + QString::number(version);
+    }
+
+    /**
+     * @brief Reads a keys-none marker.
+     * @param version Set to the version no SK is held of (from 1).
+     * @return false unless it is one.
+     */
+    inline bool parseKeysNone(const QString& plaintext, quint32& version) {
+        return detail::parseVersionMarker(plaintext, keysNonePrefix(), version);
+    }
+
     inline QString encodeDelete(const QString& messageId) { return deletePrefix() + messageId; }
 
     /**
@@ -419,6 +484,8 @@ namespace synapsys::utils::DmControl {
             quint64 counter = 0;
             QByteArray hash;
             if (parseSyncHead(plaintext, counter, hash)) return Kind::SyncHead;
+            if (parseKeysNeed(plaintext, version)) return Kind::KeysNeed;
+            if (parseKeysNone(plaintext, version)) return Kind::KeysNone;
         }
 
         QString id, text;

@@ -225,6 +225,12 @@ private slots:
         // The switch record: one key, an item.
         QCOMPARE(SyncKeys::sys("history"), QStringLiteral("sys:history"));
         QVERIFY(SyncKeys::sys("other").isEmpty());
+
+        // The DM identity (17d-3): one key, an item, never a message.
+        QCOMPARE(SyncKeys::ident(), QStringLiteral("ident:dm"));
+        QCOMPARE(SyncKeys::family(QStringLiteral("ident:dm")), SyncKeys::Family::Ident);
+        QVERIFY(!SyncKeys::isValid(QStringLiteral("ident:other")));
+        QVERIFY(!SyncKeys::isMessageKey(QStringLiteral("ident:dm")));
         QCOMPARE(SyncKeys::family("sys:history"), SyncKeys::Family::Sys);
         QVERIFY(SyncEntry::item("sys:history", QJsonObject{ { "enabled", false } }).isValid());
         QVERIFY(!SyncKeys::isMessageKey("sys:history"));

@@ -66,21 +66,60 @@ DevicesController::DevicesController(session::ClientSession* session, MessageCon
 void DevicesController::connectSignals() {
     connect(messageController_, &MessageController::deviceFrame, this, &DevicesController::onDeviceFrame);
 
-    // The codes the removal asked for: made, so the list goes; refused, so nothing is removed.
+    // The codes the removal asked for: made, so the new pair is kept and the list goes; refused, so nothing is removed.
     connect(messageController_, &MessageController::backupCodeRegenerationAccepted, this, [this] {
+        // Made again after the list went (codesCleared): the removal is through.
+        if (!reissueFor_.isEmpty()) {
+            endReissue();
+            return;
+        }
         if (state_ != State::Removing || publishing_ || removing_.isEmpty()) return;
-        wipeString(credential_);
+
+        // Codes made again over the pair held, as the new one could not be kept: the removal stops there.
+        if (rewrapping_) {
+            rewrapping_ = false;
+            failRemoval(QStringLiteral("WRITE_FAILED"));
+            return;
+        }
+
+        // The server's codes wrap the new pair now. Not kept here: they are made again over the pair
+        // this device holds, so no wraps stay on a pair no device has (17d-3).
+        installNext();
+        if (next_.isValid() && !nextInstalled_) {
+            AccountKeys::Keys held = AccountKeys::load(session_->dmAccountId(), session_->dmMasterKey());
+            std::optional<network::CodeWraps::Material> material;
+            if (held.isValid() && codeMaterial_) material = codeMaterial_(held);
+            held.wipe();
+            if (material) {
+                rewrapping_ = true;
+                socketManager_->sendBackupCodeRegenerate(credential_, std::move(material));
+                return;
+            }
+            failRemoval(QStringLiteral("WRITE_FAILED"));
+            return;
+        }
         publishWithout();
     });
-    connect(messageController_, &MessageController::backupCodeRegenerationFailed, this, [this](const QString& why) {
+    connect(messageController_, &MessageController::backupCodeRegenerationRefused, this, [this](const QString& code, const QString& why) {
+        if (!reissueFor_.isEmpty()) {
+            qWarning() << "Devices: the codes a removed device had replaced could not be made again:" << code;
+            endReissue();
+            return;
+        }
         if (state_ != State::Removing || publishing_ || removing_.isEmpty()) return;
-        failRemoval(why);
+        rewrapping_ = false;
+
+        // A wrong password by its code (the pop-ups say it in their words, and making room asks again);
+        // anything else as the server said it.
+        failRemoval(code == QLatin1String("WRONG_PASSWORD") ? code : why);
     });
 
     // A connection that ends takes a removal halfway with it; the next list says where it stood.
     connect(socketManager_, &network::SocketManager::connectionEnded, this, [this] {
         fetching_ = false;
         keysResent_ = false;
+        keysAnswered_.clear();
+        if (!reissueFor_.isEmpty()) endReissue();
         if (state_ == State::Removing) failRemoval(QStringLiteral("DISCONNECTED"));
         else if (state_ == State::Loading) setState(State::Idle);
     });
@@ -115,6 +154,12 @@ void DevicesController::resetPending() {
     retriedStale_ = false;
     fetching_ = false;
     wipeString(credential_);
+    next_.wipe();
+    next_ = AccountKeys::Keys{};
+    nextInstalled_ = false;
+    roomMade_ = rewrapping_ = false;
+    reissueFor_.clear();
+    keysAnswered_.clear();
     maxDevices_ = DeviceList::kMaxDevices;
     state_ = State::Idle;
 }
@@ -198,6 +243,9 @@ void DevicesController::onDeviceFrame(quint32 magic, const QJsonObject& obj) {
 
     if (magic == MAGIC_DEVICE_LIST_FETCH_RESPONSE) {
         if (obj.value("userId").toString() != own) return;
+
+        // Asked for by a recovery on this device, not linked yet (17d-3): not this device's identity's list yet.
+        if (!fetching_ && !session_->isDmDeviceLinked()) return;
         const bool asked = fetching_;
         fetching_ = false;
         if (state_ == State::Loading) setState(State::Idle);
@@ -235,7 +283,7 @@ void DevicesController::onDeviceFrame(quint32 magic, const QJsonObject& obj) {
         if (state_ != State::Removing || !publishing_) return;
 
         if (obj.value("status").toString() == QLatin1String("success")) {
-            finishRemoval();
+            finishRemoval(obj.value("codesCleared").toBool());
             return;
         }
 
@@ -305,15 +353,79 @@ bool DevicesController::remove(const QString& deviceId, const QString& credentia
     if (!list_->contains(deviceId)) return refuse(QStringLiteral("NOT_LISTED"));
     if (credential.isEmpty()) return refuse(QStringLiteral("NO_CREDENTIAL"));
 
+    // The pair that replaces the account's, made now: the new codes wrap its code key (17d-3).
+    AccountKeys::Keys held = AccountKeys::load(session_->dmAccountId(), session_->dmMasterKey());
+    const auto wipeHeld = qScopeGuard([&held] { held.wipe(); });
+    next_.wipe();
+    next_ = AccountKeys::successor(held, list_->version + 1);
+    nextInstalled_ = false;
+    std::optional<network::CodeWraps::Material> material;
+    if (next_.isValid() && codeMaterial_) material = codeMaterial_(next_);
+    if (!material) qWarning() << "Devices: the removal's new codes go without wraps of the new code key";
+
     removing_ = deviceId;
+    roomMade_ = false;
+    rewrapping_ = false;
     retriedStale_ = false;
     publishing_.reset();
     credential_ = credential;
     setState(State::Removing);
 
     // The password first: a wrong one removes nothing. The codes page follows the codes.
-    socketManager_->sendBackupCodeRegenerate(credential_);
+    socketManager_->sendBackupCodeRegenerate(credential_, std::move(material));
     return true;
+}
+
+bool DevicesController::completeRemoval(const QString& deviceId, const QString& credential) {
+    const auto refuse = [this](const QString& why) {
+        emit failed(QStringLiteral("remove"), why);
+        return false;
+    };
+
+    if (state_ == State::Removing || !reissueFor_.isEmpty()) return refuse(QStringLiteral("BUSY"));
+    if (!session_->isDmDeviceLinked() || !list_) return refuse(QStringLiteral("NOT_LINKED"));
+    if (deviceId == session_->dmDeviceId() || !dmwire::isDeviceId(deviceId)) return refuse(QStringLiteral("THIS_DEVICE"));
+    if (list_->contains(deviceId)) return refuse(QStringLiteral("NOT_ALLOWED"));
+    if (credential.isEmpty()) return refuse(QStringLiteral("NO_CREDENTIAL"));
+
+    // Off the list already (the recovery's own list took it off): the new pair is of that list's version.
+    AccountKeys::Keys held = AccountKeys::load(session_->dmAccountId(), session_->dmMasterKey());
+    const auto wipeHeld = qScopeGuard([&held] { held.wipe(); });
+    next_.wipe();
+    next_ = AccountKeys::successor(held, list_->version);
+    nextInstalled_ = false;
+    std::optional<network::CodeWraps::Material> material;
+    if (next_.isValid() && codeMaterial_) material = codeMaterial_(next_);
+    if (!material) {
+        next_.wipe();
+        next_ = AccountKeys::Keys{};
+        return refuse(QStringLiteral("WRITE_FAILED"));
+    }
+
+    removing_ = deviceId;
+    roomMade_ = true;
+    rewrapping_ = false;
+    retriedStale_ = false;
+    publishing_.reset();
+    credential_ = credential;
+    setState(State::Removing);
+
+    // As a removal from here on: the codes with the new pair's wraps, the pair kept, then sent to the others.
+    socketManager_->sendBackupCodeRegenerate(credential_, std::move(material));
+    return true;
+}
+
+void DevicesController::installNext() {
+    if (!next_.isValid() || nextInstalled_) return;
+
+    // Kept before the list goes: the codes on the server wrap this pair's code key from now on.
+    // It reaches the devices that remain once the list is taken (finishRemoval()).
+    QStringList others = list_ ? list_->ids : QStringList();
+    others.removeAll(session_->dmDeviceId());
+    others.removeAll(removing_);
+    next_.unacked = others;
+    nextInstalled_ = AccountKeys::install(session_->dmAccountId(), session_->dmMasterKey(), next_);
+    if (!nextInstalled_) qWarning() << "Devices: the removal's new account keys could not be kept";
 }
 
 void DevicesController::publishWithout() {
@@ -345,7 +457,7 @@ void DevicesController::publishWithout() {
     socketManager_->sendDeviceListPublish(next.toJson(), { removing_ });
 }
 
-void DevicesController::finishRemoval() {
+void DevicesController::finishRemoval(bool codesCleared) {
     const QString account = session_->dmAccountId();
     const QString own = QString::number(session_->user().userId());
     const QString gone = removing_;
@@ -355,11 +467,21 @@ void DevicesController::finishRemoval() {
     list_ = published;
     DeviceNames::keepOnly(account, session_->dmMasterKey(), published.ids);
 
-    // New account keys, of the list's version: the removed device keeps only the old ones. Sent,
+    // New account keys, made before the codes: the removed device keeps only the old ones. Sent,
     // sealed, to the devices that remain, and again at each sign-in until each acknowledges them.
+    // Made here only when they could not be kept before.
     QStringList others = published.ids;
     others.removeAll(session_->dmDeviceId());
-    AccountKeys::Keys keys = AccountKeys::replace(account, session_->dmMasterKey(), published.version, others);
+    AccountKeys::Keys keys;
+    if (nextInstalled_) {
+        AccountKeys::setUnacked(account, session_->dmMasterKey(), others);
+        keys = AccountKeys::load(account, session_->dmMasterKey());
+    } else {
+        keys = AccountKeys::replace(account, session_->dmMasterKey(), published.version, others);
+    }
+    next_.wipe();
+    next_ = AccountKeys::Keys{};
+    nextInstalled_ = false;
     if (keys.isValid()) {
         if (ownControlSender_) ownControlSender_(keysMarker(keys));
     } else {
@@ -370,9 +492,26 @@ void DevicesController::finishRemoval() {
     removing_.clear();
     publishing_.reset();
     retriedStale_ = false;
+
+    // The codes on file were the removed device's own (it made a set meanwhile), and went with it: made
+    // again with the removal's password, over the new pair; the codes page shows those.
+    if (codesCleared && !credential_.isEmpty()) {
+        qInfo() << "Devices: the removed device had made the codes on file; making them again";
+        reissueFor_ = gone;
+        socketManager_->sendBackupCodeRegenerate(credential_);
+    } else {
+        wipeString(credential_);
+        roomMade_ = false;
+    }
     setState(State::Idle);
     emit removed(gone);
     emit devicesChanged();
+}
+
+void DevicesController::endReissue() {
+    reissueFor_.clear();
+    roomMade_ = false;
+    wipeString(credential_);
 }
 
 void DevicesController::resendUnackedKeys() {
@@ -396,10 +535,59 @@ void DevicesController::resendUnackedKeys() {
     ownControlSender_(keysMarker(keys));
 }
 
+bool DevicesController::answerKeysNeed(const QString& deviceId, quint32 version) {
+    const QString account = session_->dmAccountId();
+    if (account.isEmpty() || !ownControlSender_ || !list_ || !list_->contains(deviceId)
+        || deviceId == session_->dmDeviceId() || keysAnswered_.contains(version))
+        return false;
+
+    AccountKeys::Keys keys = AccountKeys::load(account, session_->dmMasterKey());
+    const auto wipeKeys = qScopeGuard([&keys] { keys.wipe(); });
+    if (!keys.isValid()) return false;
+
+    // Not held here either, though this device is past that version: a gap in the ring, which the
+    // asker may then fold over after a week (17d-3). A version this device has yet to get: no answer.
+    if (keys.sksFor(version).isEmpty()) {
+        if (keys.version >= version) {
+            keysAnswered_.insert(version);
+            ownControlSender_(utils::DmControl::encodeKeysNone(version));
+            qInfo() << "Devices: another device asked for the sync key of version" << version << "; none is held here either";
+        }
+        return false;
+    }
+
+    // The asked-for SKs first in the ring, so they survive the marker's trim; the rest after them.
+    if (version != keys.version) {
+        QList<AccountKeys::OldSk> wanted, rest;
+        for (const AccountKeys::OldSk& old : keys.ring) (old.version == version ? wanted : rest).append(old);
+        keys.ring = wanted + rest;
+    }
+    keysAnswered_.insert(version);
+    ownControlSender_(keysMarker(keys));
+    qInfo() << "Devices: sent the account keys to a device that lacked the sync key of version" << version;
+    return true;
+}
+
 void DevicesController::failRemoval(const QString& error) {
+    // The new pair was kept already (the codes wrap it): every listed device gets it, a key change without a removal.
+    if (nextInstalled_ && ownControlSender_) {
+        const QString account = session_->dmAccountId();
+        QStringList others = list_ ? list_->ids : QStringList();
+        others.removeAll(session_->dmDeviceId());
+        AccountKeys::setUnacked(account, session_->dmMasterKey(), others);
+        AccountKeys::Keys keys = AccountKeys::load(account, session_->dmMasterKey());
+        if (keys.isValid() && !others.isEmpty()) ownControlSender_(keysMarker(keys));
+        keys.wipe();
+    }
+    next_.wipe();
+    next_ = AccountKeys::Keys{};
+    nextInstalled_ = false;
+
     removing_.clear();
     publishing_.reset();
     retriedStale_ = false;
+    rewrapping_ = false;
+    roomMade_ = false;
     wipeString(credential_);
     setState(State::Idle);
     emit failed(QStringLiteral("remove"), error);

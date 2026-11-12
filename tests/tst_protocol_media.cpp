@@ -690,6 +690,12 @@ private slots:
         QVERIFY(login(client, userA_, passA_, &ignored));
         client.collect(500); client.forget();
 
+        // On an account with a device list only a device on it makes codes (17d-3): this one is named first.
+        if (idA_.isEmpty()) QSKIP("registration case did not run");
+        QString why;
+        QVERIFY2(bindDevice(client, idA_, 0, &why), qPrintable(why));
+        client.collect(300); client.forget();
+
         // The codes are made by the client; what it sends is their
         // verifiers, a full set of distinct ones, or nothing changes.
         client.send(MAGIC_BACKUP_REGENERATE, {});
@@ -717,8 +723,21 @@ private slots:
         QVERIFY(client.await(MAGIC_BACKUP_REGENERATE_RESPONSE, &refused));
         QCOMPARE(refused.payload.value("error").toString(), QStringLiteral("WRONG_PASSWORD"));
 
+        // An account with a device list (17d-3): the codes come with their wraps of the code key and
+        // the keyring wrap, or nothing changes.
+        client.send(MAGIC_BACKUP_REGENERATE, { {"current", passA_}, {"verifiers", verifierSet()} });
+        QVERIFY(client.await(MAGIC_BACKUP_REGENERATE_RESPONSE, &refused));
+        QCOMPARE(refused.payload.value("error").toString(), QStringLiteral("WRAPS_REQUIRED"));
+
+        QJsonArray wraps;
+        for (int i = 0; i < synapsys::auth::kBackupCodeCount; ++i)
+            wraps.append(QJsonObject{ {"salt", QString::fromLatin1(randomBlob(16).toBase64())},
+                                      {"blob", QString::fromLatin1(randomBlob(72).toBase64())} });
+        const QJsonObject keyring{ {"version", 1}, {"blob", QString::fromLatin1(randomBlob(300).toBase64())} };
+
         QStringList fresh;
-        client.send(MAGIC_BACKUP_REGENERATE, { {"current", passA_}, {"verifiers", verifierSet(&fresh)} });
+        client.send(MAGIC_BACKUP_REGENERATE, { {"current", passA_}, {"verifiers", verifierSet(&fresh)},
+                                               {"wraps", wraps}, {"keyring", keyring} });
 
         Frame f;
         QVERIFY(client.await(MAGIC_BACKUP_REGENERATE_RESPONSE, &f));
