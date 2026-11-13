@@ -42,6 +42,7 @@
 #include "src/ui/pages/server/ServerProfileSection.h"
 #include "src/ui/pages/server/ChannelsSection.h"
 #include "src/ui/pages/server/AuditLogSection.h"
+#include "src/ui/pages/server/PlexusSection.h"
 #include "src/ui/pages/server/InvitesSection.h"
 #include "src/ui/pages/server/RolesSection.h"
 
@@ -633,6 +634,7 @@ void UiController::openServerSettings() {
     connect(page, &ServerSettingsPage::requestInviteRevoke, this, &UiController::requestInviteRevoke);
     page->invites()->setMemberNames([this](quint64 id) { return messageModel->nameForUserId(id); });
     connect(page, &ServerSettingsPage::requestAuditLog, this, &UiController::requestAuditLog);
+    connect(page, &ServerSettingsPage::requestPlexus, this, &UiController::requestPlexus);
     connect(page, &ServerSettingsPage::requestSettings, this, &UiController::requestServerSettings);
     connect(page, &ServerSettingsPage::requestSettingUpdate, this, &UiController::requestServerSettingUpdate);
     connect(page, &ServerSettingsPage::requestServerProfileSave, this, &UiController::requestServerProfileSave);
@@ -862,6 +864,10 @@ void UiController::onInviteCreateFailed(const QString& error) {
 
 void UiController::onAuditLogReceived(const QJsonObject& response) {
     if (serverSettings_) serverSettings_->auditLog()->onPage(response);
+}
+
+void UiController::onPlexusFrame(quint32 magic, const QJsonObject& obj) {
+    if (serverSettings_) serverSettings_->plexus()->onFrame(magic, obj);
 }
 
 void UiController::onServerSettings(const QJsonObject& settings) {

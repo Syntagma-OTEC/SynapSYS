@@ -82,6 +82,15 @@ namespace synapsys::ui {
          */
         void setSectionIntro(int section, const QString& text);
 
+        /**
+         * @brief Lets a section's column take all the room beside the list instead of two thirds of it.
+         *
+         * For a section that is a wide table, as Plexus: its own layout goes narrow when the room does.
+         *
+         * @param section Its number, from addSection().
+         */
+        void setSectionWide(int section);
+
         /** @brief Says the search field's words again in the current language. */
         void retranslateSearch();
 

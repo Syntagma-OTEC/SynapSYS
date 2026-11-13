@@ -6786,3 +6786,334 @@ QPushButton#linkStartOver:focus {
     padding: 0 12px;
     min-height: 28px;
 }
+
+/* Server Settings › Plexus (17g-1, board PlexusLinks): the Add link card, the links table, the panels, the footer. */
+QWidget#plexusSection,
+QWidget#plexusSection QWidget {
+    background: transparent;
+}
+
+QWidget#plexusSection QFrame#plexusAddCard {
+    background-color: @bg-elevated@;
+    border: 1px solid @border-hover@;
+    border-radius: 8px;
+}
+
+QWidget#plexusSection QLabel#plexusCardTitle {
+    color: @text-bright@;
+    font-size: @type-label-size@;
+    font-weight: @type-label-weight@;
+}
+
+QWidget#plexusSection QLabel#plexusFieldName {
+    color: @text-muted@;
+    font-size: @type-fine-size@;
+    font-weight: @type-fine-weight@;
+}
+
+QWidget#plexusSection QLineEdit#plexusField {
+    background-color: @bg-base@;
+    border: 1px solid @border-hover@;
+    border-radius: 8px;
+    color: @text-bright@;
+    padding: 0 10px;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
+}
+
+QWidget#plexusSection QLineEdit#plexusField[mono="true"] {
+    font-size: @type-fine-size@;
+}
+
+QWidget#plexusSection QLineEdit#plexusField:focus {
+    border-color: @accent@;
+}
+
+QWidget#plexusSection QLabel#plexusFieldError {
+    color: @danger@;
+    font-size: @type-fine-size@;
+    font-weight: @type-fine-weight@;
+}
+
+QWidget#plexusSection QPushButton#plexusAdd {
+    background-color: @accent@;
+    color: @selected-text@;
+    border: none;
+    border-radius: 8px;
+    padding: 0 14px;
+    min-height: 32px;
+    max-height: 32px;
+    font-size: @type-meta-size@;
+    font-weight: @type-heading-weight@;
+}
+
+QWidget#plexusSection QPushButton#plexusAdd:hover {
+    background-color: @accent-hover@;
+}
+
+QWidget#plexusSection QPushButton#plexusAdd:pressed {
+    background-color: @accent-pressed@;
+}
+
+QWidget#plexusSection QPushButton#plexusAdd:disabled {
+    background-color: @hover-surface@;
+    color: @text-disabled@;
+}
+
+QWidget#plexusSection QPushButton#plexusAdd:focus {
+    border: 2px solid @accent-hover@;
+    padding: 0 12px;
+    min-height: 28px;
+    max-height: 28px;
+}
+
+QWidget#plexusSection QLabel#plexusOwnText {
+    color: @text-muted@;
+    font-size: @type-fine-size@;
+    font-weight: @type-fine-weight@;
+}
+
+QWidget#plexusSection QLabel#plexusOwnFingerprint {
+    color: @text-primary@;
+}
+
+QWidget#plexusSection QPushButton#plexusCopy,
+QWidget#plexusSection QPushButton#plexusCopy:focus {
+    background: transparent;
+    border: none;
+    color: @link@;
+    padding: 0 2px;
+    min-height: 0;
+    font-size: @type-fine-size@;
+    font-weight: @type-fine-weight@;
+}
+
+QWidget#plexusSection QPushButton#plexusCopy:hover {
+    color: @danger@;
+    text-decoration: underline;
+}
+
+QWidget#plexusSection QFrame#plexusTable {
+    border: 1px solid @border@;
+    border-radius: 8px;
+}
+
+QWidget#plexusSection QWidget#plexusHeader {
+    background-color: @bg-elevated@;
+    border-top-left-radius: 7px;
+    border-top-right-radius: 7px;
+}
+
+QWidget#plexusSection QLabel#plexusColumn,
+QWidget#plexusSection QLabel#plexusPanelHeading {
+    color: @text-muted@;
+    font-size: @type-badge-size@;
+    font-weight: @type-badge-weight@;
+    letter-spacing: 0.55px;
+}
+
+QWidget#plexusSection QWidget#plexusRow {
+    border-top: 1px solid @border@;
+}
+
+QWidget#plexusSection QWidget#plexusRow[first="true"] {
+    border-top: 1px solid @border@;
+}
+
+QWidget#plexusSection QLabel#plexusName {
+    color: @text-bright@;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
+}
+
+QWidget#plexusSection QLabel#plexusHost {
+    color: @text-faint@;
+    font-size: @type-fine-size@;
+    font-weight: @type-fine-weight@;
+}
+
+QWidget#plexusSection QLabel#plexusFingerprint {
+    color: @text-primary@;
+}
+
+QWidget#plexusSection QLabel#plexusFingerprint[keyChanged="true"] {
+    color: @danger@;
+}
+
+QWidget#plexusSection QLabel#plexusFeatures {
+    color: @text-muted@;
+    font-size: @type-fine-size@;
+    font-weight: @type-fine-weight@;
+}
+
+QWidget#plexusSection QLabel#plexusState,
+QWidget#plexusSection QLabel#plexusQueued {
+    color: @text-muted@;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
+}
+
+QWidget#plexusSection QLabel#plexusState[tone="ok"] {
+    color: @status-online@;
+}
+
+QWidget#plexusSection QLabel#plexusState[tone="warn"] {
+    color: @warning-icon@;
+}
+
+QWidget#plexusSection QLabel#plexusState[tone="danger"] {
+    color: @danger@;
+}
+
+QWidget#plexusSection QWidget#plexusDot {
+    background-color: @text-faint@;
+    border-radius: 4px;
+}
+
+QWidget#plexusSection QWidget#plexusDot[tone="ok"] {
+    background-color: @status-online@;
+}
+
+QWidget#plexusSection QWidget#plexusDot[tone="warn"] {
+    background-color: @warning-icon@;
+}
+
+QWidget#plexusSection QWidget#plexusDot[tone="danger"] {
+    background-color: @danger@;
+}
+
+QWidget#plexusSection QLabel#plexusEmpty {
+    color: @text-muted@;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
+}
+
+/* The rows' buttons: the board's 28 px made the app's 32 px, 8 px corners. */
+QWidget#plexusSection QPushButton#plexusAction {
+    background: transparent;
+    border: 1px solid @border-hover@;
+    border-radius: 8px;
+    color: @text-bright@;
+    padding: 0 10px;
+    min-height: 30px;
+    max-height: 30px;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
+}
+
+QWidget#plexusSection QPushButton#plexusAction:hover {
+    background-color: @hover-surface@;
+}
+
+QWidget#plexusSection QPushButton#plexusAction[danger="true"] {
+    background-color: @chip-danger-surface@;
+    border-color: @accent@;
+}
+
+QWidget#plexusSection QPushButton#plexusAction[danger="true"]:hover {
+    background-color: @accent-pressed@;
+}
+
+QWidget#plexusSection QPushButton#plexusAction:disabled {
+    color: @text-disabled@;
+    border-color: @border@;
+    background: transparent;
+}
+
+QWidget#plexusSection QPushButton#plexusAction:focus {
+    border: 2px solid @accent-hover@;
+    padding: 0 9px;
+    min-height: 28px;
+    max-height: 28px;
+}
+
+QWidget#plexusSection QPushButton#plexusRemove {
+    background: transparent;
+    border: none;
+    border-radius: 8px;
+    color: @danger@;
+    padding: 0 10px;
+    min-height: 32px;
+    max-height: 32px;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
+}
+
+QWidget#plexusSection QPushButton#plexusRemove:hover {
+    background-color: @chip-danger-surface@;
+}
+
+QWidget#plexusSection QPushButton#plexusRemove:disabled {
+    color: @text-disabled@;
+}
+
+QWidget#plexusSection QPushButton#plexusRemove:focus {
+    border: 2px solid @accent-hover@;
+    padding: 0 8px;
+    min-height: 28px;
+    max-height: 28px;
+}
+
+QWidget#plexusSection QFrame#plexusPanel,
+QWidget#plexusSection QFrame#plexusFooter {
+    border: 1px solid @border@;
+    border-radius: 8px;
+}
+
+QWidget#plexusSection QLabel#plexusPanelText {
+    color: @text-primary@;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
+}
+
+QWidget#plexusSection QLabel#plexusPanelFingerprint {
+    color: @text-faint@;
+}
+
+QWidget#plexusSection QLabel#plexusPanelNote {
+    color: @text-faint@;
+    font-size: @type-fine-size@;
+    font-weight: @type-fine-weight@;
+}
+
+QWidget#plexusSection QLabel#plexusFooterText {
+    color: @text-muted@;
+    font-size: @type-fine-size@;
+    font-weight: @type-fine-weight@;
+}
+
+QWidget#plexusSection QLabel#plexusFooterCommands {
+    color: @text-primary@;
+}
+
+/* Its pop-ups: Compare key, Remove link. */
+QFrame#plexusKeyBox {
+    background-color: @bg-base@;
+    border: 1px solid @border-hover@;
+    border-radius: 8px;
+}
+
+QFrame#plexusKeyBox QLabel {
+    background: transparent;
+    border: none;
+}
+
+QLabel#plexusKeyField {
+    color: @text-muted@;
+    font-size: @type-fine-size@;
+    font-weight: @type-fine-weight@;
+}
+
+QLabel#plexusKeyValue {
+    color: @text-primary@;
+}
+
+QLabel#plexusKeyValue[presented="true"] {
+    color: @danger@;
+}
+
+QLabel#plexusKeyHint {
+    color: @text-muted@;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
+}

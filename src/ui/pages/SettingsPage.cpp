@@ -46,6 +46,9 @@ namespace {
         return std::max(std::min(room, kColumnWidth), room * kColumnShareNum / kColumnShareDen);
     }
 
+    /** @brief Marks a section's column that takes all the room; see setSectionWide(). */
+    constexpr auto kWideColumnProperty = "wideColumn";
+
     /** @brief The column's share of the room against the stretch beside it: all of it, up to its width. */
     constexpr int kColumnStretch = 1000;
 
@@ -365,6 +368,12 @@ void SettingsPage::setSectionVisible(int section, bool visible) {
     }
 }
 
+void SettingsPage::setSectionWide(int section) {
+    if (section < 0 || section >= columns_.size()) return;
+    columns_[section]->setProperty(kWideColumnProperty, true);
+    columns_[section]->setMaximumWidth(stack_->width());
+}
+
 void SettingsPage::setSectionIntro(int section, const QString& text) {
     if (section < 0 || section >= intros_.size()) return;
 
@@ -521,7 +530,8 @@ void SettingsPage::fitSections() {
     const int room = stack_->width();
 
     // Every section's column follows the room: two thirds of it, at least a line's width.
-    for (QWidget* column : std::as_const(columns_)) column->setMaximumWidth(columnWidth(room));
+    for (QWidget* column : std::as_const(columns_))
+        column->setMaximumWidth(column->property(kWideColumnProperty).toBool() ? room : columnWidth(room));
 
     // And each section lays its column out again. The scroll area resizes its content for the new width
     // before this runs; that layout may then keep the column at the height it had at the old width.

@@ -1085,6 +1085,14 @@ namespace synapsys::controller {
         void syncFrame(quint32 magic, const QJsonObject& obj);
 
         /**
+         * @brief A Plexus frame for Server Settings › Plexus (17g-1): the answers to MAGIC_PLEXUS_LINKS_FETCH,
+         *        _LINK_ADD, _LINK_REMOVE, _LINK_PAUSE, _LINK_APPROVE and _SERVER_BLOCK, and the push _LINKS_CHANGED.
+         * @param magic Which.
+         * @param obj Its payload; a refusal carries error.
+         */
+        void plexusFrame(quint32 magic, const QJsonObject& obj);
+
+        /**
          * @brief MAGIC_ERROR with a linked-devices code: DEVICE_REQUIRED, DEVICE_NOT_LINKED,
          *        KEYS_EXIST, DEVICES_CHANGED or NO_DEVICES. Never a disconnect.
          * @param code The code.

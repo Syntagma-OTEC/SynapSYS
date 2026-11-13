@@ -125,6 +125,8 @@ void EventController::connectSignals() {
             uiController, &UiController::onInviteRevokeFailed);
     connect(messageController, &MessageController::auditLogReceived,
             uiController, &UiController::onAuditLogReceived);
+    connect(messageController, &MessageController::plexusFrame,
+            uiController, &UiController::onPlexusFrame);
     connect(messageController, &MessageController::imagesStored,
             uiController, &UiController::onImagesStored);
 

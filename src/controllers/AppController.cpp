@@ -407,6 +407,8 @@ void AppController::connectSignals() {
             socketManager, &SocketManager::sendInviteRevoke);
     connect(uiController, &UiController::requestAuditLog,
             socketManager, &SocketManager::sendAuditLogRequest);
+    connect(uiController, &UiController::requestPlexus,
+            socketManager, &SocketManager::sendPlexusRequest);
 
     connect(uiController, &UiController::requestServerSettings, this, [this] {
         socketManager->sendSecureRequest(MAGIC_SETTINGS_REQUEST, QByteArrayLiteral("{}"));

@@ -431,6 +431,14 @@ namespace synapsys::network {
         /** @brief Asks for the invite codes still waiting. */
         void sendInviteList();
 
+        /**
+         * @brief Sends a request of Server Settings › Plexus (17g-1).
+         * @param magic MAGIC_PLEXUS_LINKS_FETCH, _LINK_ADD, _LINK_REMOVE, _LINK_PAUSE, _LINK_APPROVE or
+         *        _SERVER_BLOCK; anything else is not sent.
+         * @param body Its payload, as the server reads it.
+         */
+        void sendPlexusRequest(quint32 magic, const QJsonObject& body);
+
         /** @brief Withdraws an invite code nobody has used. */
         void sendInviteRevoke(const QString& code);
 

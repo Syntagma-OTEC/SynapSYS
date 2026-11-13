@@ -305,6 +305,13 @@ namespace synapsys::controller {
         void onAuditLogReceived(const QJsonObject& response);
 
         /**
+         * @brief A Plexus frame arrived; passed to Server Settings › Plexus if the page is open.
+         * @param magic Which; see MessageController::plexusFrame().
+         * @param obj As the server sent it.
+         */
+        void onPlexusFrame(quint32 magic, const QJsonObject& obj);
+
+        /**
          * @brief The server's settings arrived; shown in the server settings if open.
          * @param settings Name to {value, min, max, default}.
          */
@@ -539,6 +546,13 @@ namespace synapsys::controller {
          * @param query See SocketManager::sendAuditLogRequest().
          */
         void requestAuditLog(const QJsonObject& query);
+
+        /**
+         * @brief Server Settings › Plexus sends a request about links.
+         * @param magic One of the MAGIC_PLEXUS_* client frames.
+         * @param body Its payload.
+         */
+        void requestPlexus(quint32 magic, const QJsonObject& body);
 
         /** @brief The server settings page wants the server's settings. */
         void requestServerSettings();

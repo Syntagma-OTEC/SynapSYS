@@ -2458,6 +2458,24 @@ void SocketManager::sendInviteList() {
     sendSecureRequest(MAGIC_INVITE_LIST, QJsonDocument(QJsonObject()).toJson(QJsonDocument::Compact));
 }
 
+void SocketManager::sendPlexusRequest(quint32 magic, const QJsonObject& body) {
+    if (!isConnected()) return;
+
+    // Only the page's own requests: never a link frame, which only a server sends to a server.
+    switch (magic) {
+        case MAGIC_PLEXUS_LINKS_FETCH:
+        case MAGIC_PLEXUS_LINK_ADD:
+        case MAGIC_PLEXUS_LINK_REMOVE:
+        case MAGIC_PLEXUS_LINK_PAUSE:
+        case MAGIC_PLEXUS_LINK_APPROVE:
+        case MAGIC_PLEXUS_SERVER_BLOCK:
+            sendSecureRequest(magic, QJsonDocument(body).toJson(QJsonDocument::Compact));
+            break;
+        default:
+            break;
+    }
+}
+
 void SocketManager::sendInviteRevoke(const QString& code) {
     if (!isConnected()) return;
     sendSecureRequest(MAGIC_INVITE_REVOKE, QJsonDocument(QJsonObject{ {"code", code} }).toJson(QJsonDocument::Compact));

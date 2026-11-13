@@ -1,6 +1,6 @@
 /**
  * @file ServerSettingsPage.h
- * @brief The server's channels, roles, members, invites and audit log, as a page.
+ * @brief The server's channels, roles, members, invites, links to other servers and audit log, as a page.
  * @author SashexSRB
  *
  * Opened from the gear in the server's header. Each section is listed only
@@ -27,6 +27,7 @@ class ChannelsSection;
 class InvitesSection;
 class ReflexesSection;
 class MembersSection;
+class PlexusSection;
 class QStandardItemModel;
 class RolesSection;
 class TemplateSection;
@@ -89,6 +90,7 @@ public:
     MembersSection*  members()  const { return members_; }
     InvitesSection*  invites()  const { return invites_; }
     ReflexesSection* reflexes() const { return reflexes_; }
+    PlexusSection*   plexus()   const { return plexus_; }
     AuditLogSection* auditLog() const { return auditLog_; }
     LimitsSection*   limits()   const { return limits_; }
     SecuritySection* security() const { return security_; }
@@ -106,7 +108,7 @@ public:
     void setServerProfile(const QString& name, const QString& motd, const QString& stillBase64, const QString& gifBase64);
 
     /** @brief The sections, for opening the page at one. */
-    enum class Section { Channels, Roles, Members, Invites, Reflexes, Security, AuditLog, Limits, Expressions, Template, ServerProfile };
+    enum class Section { Channels, Roles, Members, Invites, Reflexes, Plexus, Security, AuditLog, Limits, Expressions, Template, ServerProfile };
 
     /**
      * @brief Shows a section, if this account may see it.
@@ -151,6 +153,9 @@ signals:
     /** @brief See AuditLogSection::requestAuditLog(). */
     void requestAuditLog(const QJsonObject& query);
 
+    /** @brief See PlexusSection::requestPlexus(). */
+    void requestPlexus(quint32 magic, const QJsonObject& body);
+
     /** @brief See LimitsSection::requestSettings(). */
     void requestSettings();
 
@@ -180,6 +185,7 @@ private:
     MembersSection*  members_  = nullptr;
     InvitesSection*  invites_  = nullptr;
     ReflexesSection* reflexes_ = nullptr;
+    PlexusSection*   plexus_   = nullptr;
     AuditLogSection* auditLog_ = nullptr;
     LimitsSection*   limits_   = nullptr;
     SecuritySection* security_ = nullptr;
@@ -201,6 +207,7 @@ private:
     int peopleHeading_     = -1;
     int channelsHeading_   = -1;
     int automationHeading_ = -1;
+    int networkHeading_    = -1;
     int safetyHeading_     = -1;
     int serverHeading_     = -1;
 
@@ -211,6 +218,7 @@ private:
     int membersSection_  = -1;
     int invitesSection_  = -1;
     int reflexesSection_ = -1;
+    int plexusSection_   = -1;
     int auditLogSection_ = -1;
     int limitsSection_ = -1;
     int securitySection_ = -1;

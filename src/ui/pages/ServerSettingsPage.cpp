@@ -13,6 +13,7 @@
 #include "src/ui/pages/server/InvitesSection.h"
 #include "src/ui/pages/server/LimitsSection.h"
 #include "src/ui/pages/server/MembersSection.h"
+#include "src/ui/pages/server/PlexusSection.h"
 #include "src/ui/pages/server/RolesSection.h"
 #include "src/ui/pages/server/SecuritySection.h"
 #include "src/ui/pages/server/ServerProfileSection.h"
@@ -40,6 +41,7 @@ ServerSettingsPage::ServerSettingsPage(const QString& serverName, QStandardItemM
     members_  = new MembersSection(members, session_);
     invites_  = new InvitesSection;
     reflexes_ = new ReflexesSection(channels, session_);
+    plexus_   = new PlexusSection;
     auditLog_ = new AuditLogSection(members);
     limits_   = new LimitsSection;
     limits_->setOwner(session_ && session_->isOwner());
@@ -90,6 +92,10 @@ ServerSettingsPage::ServerSettingsPage(const QString& serverName, QStandardItemM
     expressionsSection_ = addSection(expressions_, tr("label.navExpressions"), QStringLiteral("react"));
     automationHeading_ = addHeading(tr("label.navGroupAutomation"));
     reflexesSection_ = addSection(reflexes_, tr("label.navReflexes"), QStringLiteral("bolt"));
+    // The servers this one is linked with: a wide table, given all the room beside the list.
+    networkHeading_  = addHeading(tr("label.navGroupNetwork"));
+    plexusSection_   = addSection(plexus_, tr("label.navPlexus"), QStringLiteral("plexus"));
+    setSectionWide(plexusSection_);
     safetyHeading_   = addHeading(tr("label.navGroupSafety"));
     securitySection_ = addSection(security_, tr("label.navSecurity"), QStringLiteral("lock"));
     auditLogSection_ = addSection(auditLog_, tr("label.navAuditLog"), QStringLiteral("history"));
@@ -106,6 +112,8 @@ ServerSettingsPage::ServerSettingsPage(const QString& serverName, QStandardItemM
     connect(invites_, &InvitesSection::requestInvitePauseState, this, &ServerSettingsPage::requestInvitePauseState);
     connect(invites_, &InvitesSection::requestInviteList, this, &ServerSettingsPage::requestInviteList);
     connect(invites_, &InvitesSection::requestInviteRevoke, this, &ServerSettingsPage::requestInviteRevoke);
+    connect(plexus_, &PlexusSection::requestPlexus, this, &ServerSettingsPage::requestPlexus);
+    connect(plexus_, &PlexusSection::countChanged, this, [this](const QString& text) { setSectionIntro(plexusSection_, text); });
     connect(auditLog_, &AuditLogSection::requestAuditLog, this, &ServerSettingsPage::requestAuditLog);
     connect(limits_, &LimitsSection::requestSettings, this, &ServerSettingsPage::requestSettings);
     connect(limits_, &LimitsSection::requestSettingUpdate, this, &ServerSettingsPage::requestSettingUpdate);
@@ -131,6 +139,10 @@ bool ServerSettingsPage::updatePermissions() {
     setSectionVisible(auditLogSection_, in && session_->can(ViewAuditLog));
     setSectionVisible(expressionsSection_, in && session_->can(ManageExpressions));
     setSectionVisible(limitsSection_, in && session_->can(Administrator));
+    // Links to other servers: an Administrator's or the owner's, as the server holds them.
+    const bool linksAllowed = in && session_->can(Administrator);
+    setSectionVisible(plexusSection_, linksAllowed);
+    plexus_->setAllowed(linksAllowed);
     // How the server protects what it holds: its owner's alone, Administrators included out.
     setSectionVisible(securitySection_, in && session_->isOwner());
     // The whole shape of the server at once: its owner's alone, as the server holds it.
@@ -145,6 +157,7 @@ void ServerSettingsPage::onConnectionEnded() {
     invites_->onConnectionEnded();
     limits_->onConnectionEnded();
     reflexes_->onConnectionEnded();
+    plexus_->onConnectionEnded();
     profile_->onConnectionEnded();
 }
 
@@ -181,6 +194,7 @@ void ServerSettingsPage::showSection(Section section) {
         case Section::Members:  index = membersSection_;  break;
         case Section::Invites:  index = invitesSection_;  break;
         case Section::Reflexes: index = reflexesSection_; break;
+        case Section::Plexus:   index = plexusSection_;   break;
         case Section::Security: index = securitySection_; break;
         case Section::AuditLog: index = auditLogSection_; break;
         case Section::Limits:   index = limitsSection_;   break;
@@ -209,6 +223,8 @@ void ServerSettingsPage::retranslate() {
     setSectionTitle(membersSection_, tr("label.navMembers"));
     setSectionTitle(invitesSection_, tr("label.navInvites"));
     setSectionTitle(reflexesSection_, tr("label.navReflexes"));
+    setSectionTitle(plexusSection_, tr("label.navPlexus"));
+    plexus_->retranslate();
     setSectionTitle(auditLogSection_, tr("label.navAuditLog"));
     setSectionTitle(expressionsSection_, tr("label.navExpressions"));
     setSectionTitle(limitsSection_, tr("label.navLimits"));
@@ -220,6 +236,7 @@ void ServerSettingsPage::retranslate() {
     setHeadingText(peopleHeading_, tr("label.navGroupPeople"));
     setHeadingText(channelsHeading_, tr("label.navGroupChannels"));
     setHeadingText(automationHeading_, tr("label.navGroupAutomation"));
+    setHeadingText(networkHeading_, tr("label.navGroupNetwork"));
     setHeadingText(safetyHeading_, tr("label.navGroupSafety"));
     setHeadingText(serverHeading_, tr("label.navGroupServer"));
     subtitle_->setText(tr("label.serverSettingsSubtitle"));
@@ -234,6 +251,7 @@ void ServerSettingsPage::refreshIntros() {
     setSectionIntro(channelsSection_, tr("label.introChannels"));
     setSectionIntro(auditLogSection_, tr("label.introAuditLog"));
     setSectionIntro(reflexesSection_, ReflexesSection::introText());
+    setSectionIntro(plexusSection_, plexus_->countText());
     setSectionIntro(securitySection_, tr("label.introSecurity"));
     setSectionIntro(profileSection_, tr("label.introServerProfile"));
 

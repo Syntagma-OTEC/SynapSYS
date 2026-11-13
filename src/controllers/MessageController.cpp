@@ -1921,6 +1921,13 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
         if (!isSuccessStatus(obj)) emit inviteRevokeFailed(getErrorMessage(obj["error"].toString("ACTION_FAILED")));
         break;
     case MAGIC_AUDIT_LOG_RESPONSE:          emit auditLogReceived(obj); break;
+    case MAGIC_PLEXUS_LINKS_FETCH_RESPONSE:
+    case MAGIC_PLEXUS_LINK_ADD_RESPONSE:
+    case MAGIC_PLEXUS_LINK_REMOVE_RESPONSE:
+    case MAGIC_PLEXUS_LINK_PAUSE_RESPONSE:
+    case MAGIC_PLEXUS_LINK_APPROVE_RESPONSE:
+    case MAGIC_PLEXUS_SERVER_BLOCK_RESPONSE:
+    case MAGIC_PLEXUS_LINKS_CHANGED:        emit plexusFrame(magic, obj); break;
     case MAGIC_PRESENCE_CHOICE:             emit presenceChoiceReceived(obj["choice"].toString()); break;
     default:                                handleUnhandledMagic(magic, obj); break;
     }

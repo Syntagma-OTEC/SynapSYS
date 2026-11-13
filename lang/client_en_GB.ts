@@ -5806,6 +5806,14 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
             <source>label.introServerProfile</source>
             <translation>How the server shows up for everyone: on the sign-in page, in saved servers and at the top of the channel list. Only the owner can change it.</translation>
         </message>
+        <message>
+            <source>label.navPlexus</source>
+            <translation>Plexus</translation>
+        </message>
+        <message>
+            <source>label.navGroupNetwork</source>
+            <translation>Network</translation>
+        </message>
     </context>
     <context>
         <name>ServerHeader</name>
@@ -6927,6 +6935,62 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>audit.device.removed</source>
             <translation>%1 removed one of their devices</translation>
+        </message>
+        <message>
+            <source>audit.plexus.link_add</source>
+            <translation>%1 linked this server with another</translation>
+        </message>
+        <message>
+            <source>audit.plexus.link_remove</source>
+            <translation>%1 removed a Plexus link</translation>
+        </message>
+        <message>
+            <source>audit.plexus.link_pause</source>
+            <translation>%1 paused a Plexus link</translation>
+        </message>
+        <message>
+            <source>audit.plexus.link_resume</source>
+            <translation>%1 resumed a Plexus link</translation>
+        </message>
+        <message>
+            <source>audit.plexus.link_auto_pause</source>
+            <translation>%1 paused a Plexus link that kept going over its limits</translation>
+        </message>
+        <message>
+            <source>audit.plexus.link_key_changed</source>
+            <translation>%1 cut off a linked server that presented a new key</translation>
+        </message>
+        <message>
+            <source>audit.plexus.link_approve</source>
+            <translation>%1 approved a linked server&apos;s new key</translation>
+        </message>
+        <message>
+            <source>audit.plexus.server_block</source>
+            <translation>%1 blocked a server</translation>
+        </message>
+        <message>
+            <source>audit.plexus.server_unblock</source>
+            <translation>%1 unblocked a server</translation>
+        </message>
+        <message>
+            <source>audit.detail.plexusLink</source>
+            <translation>Link: %1</translation>
+        </message>
+        <message>
+            <source>audit.detail.plexusFingerprint</source>
+            <translation>Fingerprint: %1</translation>
+        </message>
+        <message>
+            <source>audit.detail.plexusFromFingerprint</source>
+            <translation>Old fingerprint: %1</translation>
+        </message>
+        <message>
+            <source>audit.detail.plexusPresented</source>
+            <translation>Presented: %1</translation>
+        </message>
+        <message>
+            <source>audit.plexus.link_key_kept</source>
+            <translation>%1 kept a linked server&apos;s pinned key and dropped the new one</translation>
         </message>
     </context>
     <context>
@@ -23399,6 +23463,315 @@ Reached at %2</translation>
         <message>
             <source>button.cancel</source>
             <translation>Cancel</translation>
+        </message>
+    </context>
+    <context>
+        <name>PlexusSection</name>
+        <message>
+            <source>label.plexusCount</source>
+            <translation>%1 of %2 links</translation>
+        </message>
+        <message>
+            <source>label.plexusAddTitle</source>
+            <translation>Add link</translation>
+        </message>
+        <message>
+            <source>label.plexusFieldName</source>
+            <translation>Name on this server</translation>
+        </message>
+        <message>
+            <source>label.plexusFieldAddress</source>
+            <translation>Address</translation>
+        </message>
+        <message>
+            <source>label.plexusFieldFingerprint</source>
+            <translation>Their fingerprint (from their operator)</translation>
+        </message>
+        <message>
+            <source>button.plexusAdd</source>
+            <translation>Add</translation>
+        </message>
+        <message>
+            <source>label.plexusOwnFingerprint</source>
+            <translation>Give their operator this server&apos;s fingerprint:</translation>
+        </message>
+        <message>
+            <source>button.plexusCopy</source>
+            <translation>Copy</translation>
+        </message>
+        <message>
+            <source>button.plexusCopied</source>
+            <translation>Copied</translation>
+        </message>
+        <message>
+            <source>label.plexusOwnNote</source>
+            <translation>· The link comes up once both sides added each other.</translation>
+        </message>
+        <message>
+            <source>label.plexusColumnServer</source>
+            <translation>Server</translation>
+        </message>
+        <message>
+            <source>label.plexusColumnFingerprint</source>
+            <translation>Fingerprint</translation>
+        </message>
+        <message>
+            <source>label.plexusColumnFeatures</source>
+            <translation>Features</translation>
+        </message>
+        <message>
+            <source>label.plexusColumnState</source>
+            <translation>State</translation>
+        </message>
+        <message>
+            <source>label.plexusColumnQueued</source>
+            <translation>Queued</translation>
+        </message>
+        <message>
+            <source>label.plexusEmpty</source>
+            <translation>No linked servers yet. The link comes up once their operator adds this server too.</translation>
+        </message>
+        <message>
+            <source>label.plexusLoading</source>
+            <translation>Asking the server for its links…</translation>
+        </message>
+        <message>
+            <source>label.plexusNewKey</source>
+            <translation>NEW %1</translation>
+        </message>
+        <message>
+            <source>label.plexusStateUp</source>
+            <translation>Up</translation>
+        </message>
+        <message>
+            <source>label.plexusStateConnecting</source>
+            <translation>Connecting</translation>
+        </message>
+        <message>
+            <source>label.plexusStateUnreachable</source>
+            <translation>Unreachable</translation>
+        </message>
+        <message>
+            <source>label.plexusStateUnreachableError</source>
+            <translation>Unreachable · last error: %1</translation>
+        </message>
+        <message>
+            <source>label.plexusStateUnreachableSince</source>
+            <translation>Unreachable since %1</translation>
+        </message>
+        <message>
+            <source>label.plexusStateUnreachableSinceError</source>
+            <translation>Unreachable since %1 · last error: %2</translation>
+        </message>
+        <message>
+            <source>label.plexusStateKeyChanged</source>
+            <translation>Key changed · cut off until you approve</translation>
+        </message>
+        <message>
+            <source>label.plexusStatePaused</source>
+            <translation>Paused</translation>
+        </message>
+        <message>
+            <source>label.plexusStateAutoPaused</source>
+            <translation>Paused automatically (limits)</translation>
+        </message>
+        <message>
+            <source>label.plexusStateBlocked</source>
+            <translation>Blocked</translation>
+        </message>
+        <message>
+            <source>label.plexusStateWaiting</source>
+            <translation>Waiting for them to add this server</translation>
+        </message>
+        <message>
+            <source>label.plexusQueuedHeld</source>
+            <translation>%1 held</translation>
+        </message>
+        <message>
+            <source>label.plexusQueuedAge</source>
+            <translation>%1 · %2</translation>
+        </message>
+        <message>
+            <source>label.plexusQueuedNarrow</source>
+            <translation>Queued: %1</translation>
+        </message>
+        <message>
+            <source>label.plexusAgeNow</source>
+            <translation>just now</translation>
+        </message>
+        <message>
+            <source>label.plexusAgeMinutes</source>
+            <translation>%1 min</translation>
+        </message>
+        <message>
+            <source>label.plexusAgeHours</source>
+            <translation>%1 h</translation>
+        </message>
+        <message>
+            <source>label.plexusAgeDay</source>
+            <translation>1 day</translation>
+        </message>
+        <message>
+            <source>label.plexusAgeDays</source>
+            <translation>%1 days</translation>
+        </message>
+        <message>
+            <source>button.plexusPause</source>
+            <translation>Pause</translation>
+        </message>
+        <message>
+            <source>button.plexusResume</source>
+            <translation>Resume</translation>
+        </message>
+        <message>
+            <source>button.plexusCompareKey</source>
+            <translation>Compare key</translation>
+        </message>
+        <message>
+            <source>button.plexusRemove</source>
+            <translation>Remove</translation>
+        </message>
+        <message>
+            <source>button.plexusCancel</source>
+            <translation>Cancel</translation>
+        </message>
+        <message>
+            <source>button.plexusUnblock</source>
+            <translation>Unblock</translation>
+        </message>
+        <message>
+            <source>label.plexusBlockedHeading</source>
+            <translation>Blocked servers · %1</translation>
+        </message>
+        <message>
+            <source>label.plexusNone</source>
+            <translation>None</translation>
+        </message>
+        <message>
+            <source>label.plexusBlockedNote</source>
+            <translation>Blocking a server cuts the link and refuses it until you unblock.</translation>
+        </message>
+        <message>
+            <source>label.plexusConsole</source>
+            <translation>Console:</translation>
+        </message>
+        <message>
+            <source>label.plexusAudited</source>
+            <translation>Every change goes to the audit log.</translation>
+        </message>
+        <message>
+            <source>messageBox.plexusFailed.title</source>
+            <translation>The link could not be changed</translation>
+        </message>
+        <message>
+            <source>error.plexusNoPermission</source>
+            <translation>Only an Administrator or the owner can change links.</translation>
+        </message>
+        <message>
+            <source>error.plexusAliasTaken</source>
+            <translation>Another link already has this name.</translation>
+        </message>
+        <message>
+            <source>error.plexusAliasInvalid</source>
+            <translation>Use 1 to 32 lowercase letters, digits or dashes, starting with a letter.</translation>
+        </message>
+        <message>
+            <source>error.plexusAddressInvalid</source>
+            <translation>Enter a host name or IP address, with :port if it is not the usual one.</translation>
+        </message>
+        <message>
+            <source>error.plexusFingerprintInvalid</source>
+            <translation>Paste their whole fingerprint: 16 groups of 4 characters.</translation>
+        </message>
+        <message>
+            <source>error.plexusOwnServer</source>
+            <translation>That is this server&apos;s own fingerprint.</translation>
+        </message>
+        <message>
+            <source>error.plexusAlreadyLinked</source>
+            <translation>A link to this server already exists.</translation>
+        </message>
+        <message>
+            <source>error.plexusTooManyLinks</source>
+            <translation>This server already has as many links as it allows (%1).</translation>
+        </message>
+        <message>
+            <source>error.plexusBlocked</source>
+            <translation>This server is blocked. Unblock it first.</translation>
+        </message>
+        <message>
+            <source>error.plexusNotFound</source>
+            <translation>This link no longer exists.</translation>
+        </message>
+        <message>
+            <source>error.plexusNotKeyChanged</source>
+            <translation>This link no longer waits for a new key to be approved.</translation>
+        </message>
+        <message>
+            <source>error.plexusFingerprintMismatch</source>
+            <translation>The server now presents another key than the one shown. Compare again.</translation>
+        </message>
+        <message>
+            <source>error.plexusRateLimited</source>
+            <translation>Too many changes at once. Wait a moment and try again.</translation>
+        </message>
+        <message>
+            <source>error.plexusServerError</source>
+            <translation>The server could not do that. Try again.</translation>
+        </message>
+        <message>
+            <source>label.plexusStateUpKeyPending</source>
+            <translation>Up · its address answered with another key</translation>
+        </message>
+    </context>
+    <context>
+        <name>PlexusKeyDialog</name>
+        <message>
+            <source>label.plexusKeyTitle</source>
+            <translation>%1 presents a new key</translation>
+        </message>
+        <message>
+            <source>label.plexusKeyText</source>
+            <translation>The server you linked as %1 answered with another identity key than the one pinned for it. Nothing goes over this link until you approve the new key.</translation>
+        </message>
+        <message>
+            <source>label.plexusKeyPinned</source>
+            <translation>Pinned fingerprint</translation>
+        </message>
+        <message>
+            <source>label.plexusKeyPresented</source>
+            <translation>New fingerprint</translation>
+        </message>
+        <message>
+            <source>label.plexusKeyCompare</source>
+            <translation>Ask their operator for their server&apos;s fingerprint over a way you trust, in person or in a call, and compare every group. Approve the new key only if it matches; if it matches the pinned one, or nothing, keep the current key.</translation>
+        </message>
+        <message>
+            <source>button.plexusApprove</source>
+            <translation>Approve new key</translation>
+        </message>
+        <message>
+            <source>button.plexusKeepKey</source>
+            <translation>Keep current key</translation>
+        </message>
+    </context>
+    <context>
+        <name>PlexusRemoveDialog</name>
+        <message>
+            <source>label.plexusRemoveTitle</source>
+            <translation>Remove the link to %1?</translation>
+        </message>
+        <message>
+            <source>label.plexusRemoveText</source>
+            <translation>The connection to %1 closes, and its queue is deleted. To link again, both sides add each other again.</translation>
+        </message>
+        <message>
+            <source>label.plexusRemoveQueued</source>
+            <translation>Items waiting to go to it: %1. They are deleted with it.</translation>
+        </message>
+        <message>
+            <source>button.plexusRemoveConfirm</source>
+            <translation>Remove link</translation>
         </message>
     </context>
 </TS>

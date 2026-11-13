@@ -5806,6 +5806,14 @@ In deiner E-Mail-App öffnen?</translation>
             <source>label.introServerProfile</source>
             <translation>Wie der Server für alle erscheint: auf der Anmeldeseite, in gespeicherten Servern und oben über der Kanalliste. Nur der Eigentümer kann es ändern.</translation>
         </message>
+        <message>
+            <source>label.navPlexus</source>
+            <translation>Plexus</translation>
+        </message>
+        <message>
+            <source>label.navGroupNetwork</source>
+            <translation>Netzwerk</translation>
+        </message>
     </context>
     <context>
         <name>ServerHeader</name>
@@ -6927,6 +6935,62 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>audit.device.removed</source>
             <translation>%1 hat eines der eigenen Geräte entfernt</translation>
+        </message>
+        <message>
+            <source>audit.plexus.link_add</source>
+            <translation>%1 hat diesen Server mit einem anderen verbunden</translation>
+        </message>
+        <message>
+            <source>audit.plexus.link_remove</source>
+            <translation>%1 hat eine Plexus-Verbindung entfernt</translation>
+        </message>
+        <message>
+            <source>audit.plexus.link_pause</source>
+            <translation>%1 hat eine Plexus-Verbindung pausiert</translation>
+        </message>
+        <message>
+            <source>audit.plexus.link_resume</source>
+            <translation>%1 hat eine Plexus-Verbindung fortgesetzt</translation>
+        </message>
+        <message>
+            <source>audit.plexus.link_auto_pause</source>
+            <translation>%1 hat eine Plexus-Verbindung pausiert, die ihre Grenzen immer wieder überschritten hat</translation>
+        </message>
+        <message>
+            <source>audit.plexus.link_key_changed</source>
+            <translation>%1 hat einen verbundenen Server getrennt, der einen neuen Schlüssel vorgelegt hat</translation>
+        </message>
+        <message>
+            <source>audit.plexus.link_approve</source>
+            <translation>%1 hat den neuen Schlüssel eines verbundenen Servers bestätigt</translation>
+        </message>
+        <message>
+            <source>audit.plexus.server_block</source>
+            <translation>%1 hat einen Server gesperrt</translation>
+        </message>
+        <message>
+            <source>audit.plexus.server_unblock</source>
+            <translation>%1 hat einen Server entsperrt</translation>
+        </message>
+        <message>
+            <source>audit.detail.plexusLink</source>
+            <translation>Verbindung: %1</translation>
+        </message>
+        <message>
+            <source>audit.detail.plexusFingerprint</source>
+            <translation>Fingerabdruck: %1</translation>
+        </message>
+        <message>
+            <source>audit.detail.plexusFromFingerprint</source>
+            <translation>Alter Fingerabdruck: %1</translation>
+        </message>
+        <message>
+            <source>audit.detail.plexusPresented</source>
+            <translation>Vorgelegt: %1</translation>
+        </message>
+        <message>
+            <source>audit.plexus.link_key_kept</source>
+            <translation>%1 hat den hinterlegten Schlüssel eines verbundenen Servers behalten und den neuen verworfen</translation>
         </message>
     </context>
     <context>
@@ -23399,6 +23463,315 @@ Erreicht unter %2</translation>
         <message>
             <source>button.cancel</source>
             <translation>Abbrechen</translation>
+        </message>
+    </context>
+    <context>
+        <name>PlexusSection</name>
+        <message>
+            <source>label.plexusCount</source>
+            <translation>%1 von %2 Verbindungen</translation>
+        </message>
+        <message>
+            <source>label.plexusAddTitle</source>
+            <translation>Verbindung hinzufügen</translation>
+        </message>
+        <message>
+            <source>label.plexusFieldName</source>
+            <translation>Name auf diesem Server</translation>
+        </message>
+        <message>
+            <source>label.plexusFieldAddress</source>
+            <translation>Adresse</translation>
+        </message>
+        <message>
+            <source>label.plexusFieldFingerprint</source>
+            <translation>Fingerabdruck der Gegenseite (von deren Betreiber)</translation>
+        </message>
+        <message>
+            <source>button.plexusAdd</source>
+            <translation>Hinzufügen</translation>
+        </message>
+        <message>
+            <source>label.plexusOwnFingerprint</source>
+            <translation>Gib dem anderen Betreiber den Fingerabdruck dieses Servers:</translation>
+        </message>
+        <message>
+            <source>button.plexusCopy</source>
+            <translation>Kopieren</translation>
+        </message>
+        <message>
+            <source>button.plexusCopied</source>
+            <translation>Kopiert</translation>
+        </message>
+        <message>
+            <source>label.plexusOwnNote</source>
+            <translation>· Die Verbindung steht, sobald beide Seiten einander hinzugefügt haben.</translation>
+        </message>
+        <message>
+            <source>label.plexusColumnServer</source>
+            <translation>Server</translation>
+        </message>
+        <message>
+            <source>label.plexusColumnFingerprint</source>
+            <translation>Fingerabdruck</translation>
+        </message>
+        <message>
+            <source>label.plexusColumnFeatures</source>
+            <translation>Funktionen</translation>
+        </message>
+        <message>
+            <source>label.plexusColumnState</source>
+            <translation>Zustand</translation>
+        </message>
+        <message>
+            <source>label.plexusColumnQueued</source>
+            <translation>Wartend</translation>
+        </message>
+        <message>
+            <source>label.plexusEmpty</source>
+            <translation>Noch keine verbundenen Server. Eine Verbindung steht, sobald auch der andere Betreiber diesen Server hinzufügt.</translation>
+        </message>
+        <message>
+            <source>label.plexusLoading</source>
+            <translation>Die Verbindungen werden vom Server abgefragt …</translation>
+        </message>
+        <message>
+            <source>label.plexusNewKey</source>
+            <translation>NEU %1</translation>
+        </message>
+        <message>
+            <source>label.plexusStateUp</source>
+            <translation>Aktiv</translation>
+        </message>
+        <message>
+            <source>label.plexusStateConnecting</source>
+            <translation>Verbindet</translation>
+        </message>
+        <message>
+            <source>label.plexusStateUnreachable</source>
+            <translation>Nicht erreichbar</translation>
+        </message>
+        <message>
+            <source>label.plexusStateUnreachableError</source>
+            <translation>Nicht erreichbar · letzter Fehler: %1</translation>
+        </message>
+        <message>
+            <source>label.plexusStateUnreachableSince</source>
+            <translation>Nicht erreichbar seit %1</translation>
+        </message>
+        <message>
+            <source>label.plexusStateUnreachableSinceError</source>
+            <translation>Nicht erreichbar seit %1 · letzter Fehler: %2</translation>
+        </message>
+        <message>
+            <source>label.plexusStateKeyChanged</source>
+            <translation>Schlüssel geändert · getrennt, bis du zustimmst</translation>
+        </message>
+        <message>
+            <source>label.plexusStatePaused</source>
+            <translation>Pausiert</translation>
+        </message>
+        <message>
+            <source>label.plexusStateAutoPaused</source>
+            <translation>Automatisch pausiert (Limits)</translation>
+        </message>
+        <message>
+            <source>label.plexusStateBlocked</source>
+            <translation>Blockiert</translation>
+        </message>
+        <message>
+            <source>label.plexusStateWaiting</source>
+            <translation>Wartet, bis die Gegenseite diesen Server hinzufügt</translation>
+        </message>
+        <message>
+            <source>label.plexusQueuedHeld</source>
+            <translation>%1 gehalten</translation>
+        </message>
+        <message>
+            <source>label.plexusQueuedAge</source>
+            <translation>%1 · %2</translation>
+        </message>
+        <message>
+            <source>label.plexusQueuedNarrow</source>
+            <translation>Wartend: %1</translation>
+        </message>
+        <message>
+            <source>label.plexusAgeNow</source>
+            <translation>gerade eben</translation>
+        </message>
+        <message>
+            <source>label.plexusAgeMinutes</source>
+            <translation>%1 Min.</translation>
+        </message>
+        <message>
+            <source>label.plexusAgeHours</source>
+            <translation>%1 Std.</translation>
+        </message>
+        <message>
+            <source>label.plexusAgeDay</source>
+            <translation>1 Tag</translation>
+        </message>
+        <message>
+            <source>label.plexusAgeDays</source>
+            <translation>%1 Tage</translation>
+        </message>
+        <message>
+            <source>button.plexusPause</source>
+            <translation>Pausieren</translation>
+        </message>
+        <message>
+            <source>button.plexusResume</source>
+            <translation>Fortsetzen</translation>
+        </message>
+        <message>
+            <source>button.plexusCompareKey</source>
+            <translation>Schlüssel vergleichen</translation>
+        </message>
+        <message>
+            <source>button.plexusRemove</source>
+            <translation>Entfernen</translation>
+        </message>
+        <message>
+            <source>button.plexusCancel</source>
+            <translation>Abbrechen</translation>
+        </message>
+        <message>
+            <source>button.plexusUnblock</source>
+            <translation>Freigeben</translation>
+        </message>
+        <message>
+            <source>label.plexusBlockedHeading</source>
+            <translation>Blockierte Server · %1</translation>
+        </message>
+        <message>
+            <source>label.plexusNone</source>
+            <translation>Keine</translation>
+        </message>
+        <message>
+            <source>label.plexusBlockedNote</source>
+            <translation>Ein blockierter Server wird getrennt und abgewiesen, bis du ihn wieder freigibst.</translation>
+        </message>
+        <message>
+            <source>label.plexusConsole</source>
+            <translation>Konsole:</translation>
+        </message>
+        <message>
+            <source>label.plexusAudited</source>
+            <translation>Jede Änderung kommt ins Audit-Log.</translation>
+        </message>
+        <message>
+            <source>messageBox.plexusFailed.title</source>
+            <translation>Die Verbindung ließ sich nicht ändern</translation>
+        </message>
+        <message>
+            <source>error.plexusNoPermission</source>
+            <translation>Nur Administratoren oder der Eigentümer können Verbindungen ändern.</translation>
+        </message>
+        <message>
+            <source>error.plexusAliasTaken</source>
+            <translation>Eine andere Verbindung hat schon diesen Namen.</translation>
+        </message>
+        <message>
+            <source>error.plexusAliasInvalid</source>
+            <translation>Verwende 1 bis 32 Kleinbuchstaben, Ziffern oder Bindestriche, beginnend mit einem Buchstaben.</translation>
+        </message>
+        <message>
+            <source>error.plexusAddressInvalid</source>
+            <translation>Gib einen Hostnamen oder eine IP-Adresse ein, mit :Port, wenn es nicht der übliche ist.</translation>
+        </message>
+        <message>
+            <source>error.plexusFingerprintInvalid</source>
+            <translation>Füge den ganzen Fingerabdruck ein: 16 Gruppen zu je 4 Zeichen.</translation>
+        </message>
+        <message>
+            <source>error.plexusOwnServer</source>
+            <translation>Das ist der Fingerabdruck dieses Servers selbst.</translation>
+        </message>
+        <message>
+            <source>error.plexusAlreadyLinked</source>
+            <translation>Eine Verbindung zu diesem Server besteht schon.</translation>
+        </message>
+        <message>
+            <source>error.plexusTooManyLinks</source>
+            <translation>Dieser Server hat schon so viele Verbindungen, wie er erlaubt (%1).</translation>
+        </message>
+        <message>
+            <source>error.plexusBlocked</source>
+            <translation>Dieser Server ist blockiert. Gib ihn zuerst wieder frei.</translation>
+        </message>
+        <message>
+            <source>error.plexusNotFound</source>
+            <translation>Diese Verbindung gibt es nicht mehr.</translation>
+        </message>
+        <message>
+            <source>error.plexusNotKeyChanged</source>
+            <translation>Diese Verbindung wartet nicht mehr auf die Zustimmung zu einem neuen Schlüssel.</translation>
+        </message>
+        <message>
+            <source>error.plexusFingerprintMismatch</source>
+            <translation>Der Server zeigt inzwischen einen anderen Schlüssel als den angezeigten. Vergleiche erneut.</translation>
+        </message>
+        <message>
+            <source>error.plexusRateLimited</source>
+            <translation>Zu viele Änderungen auf einmal. Warte kurz und versuche es erneut.</translation>
+        </message>
+        <message>
+            <source>error.plexusServerError</source>
+            <translation>Der Server konnte das nicht ausführen. Versuche es erneut.</translation>
+        </message>
+        <message>
+            <source>label.plexusStateUpKeyPending</source>
+            <translation>Aktiv · unter seiner Adresse hat ein anderer Schlüssel geantwortet</translation>
+        </message>
+    </context>
+    <context>
+        <name>PlexusKeyDialog</name>
+        <message>
+            <source>label.plexusKeyTitle</source>
+            <translation>%1 zeigt einen neuen Schlüssel</translation>
+        </message>
+        <message>
+            <source>label.plexusKeyText</source>
+            <translation>Der Server, den du als %1 verbunden hast, hat mit einem anderen Identitätsschlüssel geantwortet als dem für ihn hinterlegten. Über diese Verbindung geht nichts, bis du dem neuen Schlüssel zustimmst.</translation>
+        </message>
+        <message>
+            <source>label.plexusKeyPinned</source>
+            <translation>Hinterlegter Fingerabdruck</translation>
+        </message>
+        <message>
+            <source>label.plexusKeyPresented</source>
+            <translation>Neuer Fingerabdruck</translation>
+        </message>
+        <message>
+            <source>label.plexusKeyCompare</source>
+            <translation>Frag den anderen Betreiber auf einem Weg, dem du vertraust, persönlich oder in einem Anruf, nach dem Fingerabdruck seines Servers und vergleiche jede Gruppe. Bestätige den neuen Schlüssel nur, wenn er passt; passt er zum hinterlegten oder zu keinem, behalte den aktuellen Schlüssel.</translation>
+        </message>
+        <message>
+            <source>button.plexusApprove</source>
+            <translation>Neuen Schlüssel bestätigen</translation>
+        </message>
+        <message>
+            <source>button.plexusKeepKey</source>
+            <translation>Aktuellen Schlüssel behalten</translation>
+        </message>
+    </context>
+    <context>
+        <name>PlexusRemoveDialog</name>
+        <message>
+            <source>label.plexusRemoveTitle</source>
+            <translation>Verbindung zu %1 entfernen?</translation>
+        </message>
+        <message>
+            <source>label.plexusRemoveText</source>
+            <translation>Die Verbindung zu %1 wird getrennt und ihre Warteschlange gelöscht. Um wieder zu verbinden, fügen beide Seiten einander erneut hinzu.</translation>
+        </message>
+        <message>
+            <source>label.plexusRemoveQueued</source>
+            <translation>Noch wartende Einträge: %1. Sie werden mit gelöscht.</translation>
+        </message>
+        <message>
+            <source>button.plexusRemoveConfirm</source>
+            <translation>Verbindung entfernen</translation>
         </message>
     </context>
 </TS>

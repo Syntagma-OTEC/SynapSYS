@@ -758,6 +758,8 @@ QString AuditLogSection::summary(const QJsonObject& entry) {
         "event.edit", "event.delete", "event.poll_close", "event.poll_replace",
         "settings.update", "settings.template_import", "settings.server_profile",
         "settings.integrity_mismatch", "settings.integrity_accept",
+        "plexus.link_add", "plexus.link_remove", "plexus.link_pause", "plexus.link_resume", "plexus.link_auto_pause",
+        "plexus.link_key_changed", "plexus.link_key_kept", "plexus.link_approve", "plexus.server_block", "plexus.server_unblock",
     };
     if (!known.contains(action)) return tr("audit.unknown").arg(actor, clean(action));
 
@@ -941,6 +943,12 @@ QStringList AuditLogSection::detailLines(const QJsonObject& entry) {
         else if (d["picture"].toString() == QLatin1String("removed")) lines << tr("audit.detail.serverPictureRemoved");
     } else if (action == QLatin1String("settings.integrity_mismatch") || action == QLatin1String("settings.integrity_accept")) {
         if (!d["part"].toString().isEmpty()) lines << tr("audit.detail.integrityPart").arg(clean(d["part"].toString()));
+    } else if (action.startsWith(QLatin1String("plexus."))) {
+        // Which link, by this server's name for it, and the keys involved.
+        if (!d["alias"].toString().isEmpty()) lines << tr("audit.detail.plexusLink").arg(clean(d["alias"].toString()));
+        if (!d["from"].toString().isEmpty()) lines << tr("audit.detail.plexusFromFingerprint").arg(clean(d["from"].toString()));
+        if (!d["fingerprint"].toString().isEmpty()) lines << tr("audit.detail.plexusFingerprint").arg(clean(d["fingerprint"].toString()));
+        if (!d["presented"].toString().isEmpty()) lines << tr("audit.detail.plexusPresented").arg(clean(d["presented"].toString()));
     } else if (action == QLatin1String("settings.template_import")) {
         if (!d["template"].toString().isEmpty()) lines << tr("audit.detail.templateName").arg(clean(d["template"].toString()));
         lines << tr("audit.detail.templateAdded").arg(d["roles"].toInt()).arg(d["categories"].toInt()).arg(d["channels"].toInt());
