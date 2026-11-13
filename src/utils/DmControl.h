@@ -22,6 +22,7 @@
 #include <QString>
 
 #include "src/network/PeerRef.h"
+#include "src/utils/UsernamePolicy.h"
 
 namespace synapsys::utils::DmControl {
 
@@ -45,10 +46,13 @@ namespace synapsys::utils::DmControl {
         Call,          ///< A call's ring, answer or end; parseCall() says which.
         VerifyCall,    ///< The sender opened "Compare safety words" in the conversation's call (17b); parseVerifyCall().
         LogHead,       ///< The sender's latest head of the server's key log, in a verified conversation (17b-2); parseLogHead().
+        PeerHead,      ///< A named server's head as the sender holds it, in a verified conversation with a linked server's person (17g-2b); parsePeerHead().
 
         // Between one's own devices only (linked devices, 17d), over the self-session:
 
         RequestAnswered, ///< Another own device answered a person's request; parseRequestAnswered().
+        PeerName,        ///< Another own device learned a linked server's person's username (17g-2b); parsePeerName().
+        PeerPending,     ///< Another own device's request to a linked server's person went, or ended (17g-2b); parsePeerPending().
         DeviceName,      ///< Another own device was named or renamed; parseDeviceName().
         AccountKeys,     ///< The account keys were replaced; parseAccountKeys().
         AccountKeysAck,  ///< Another own device holds the account keys of a version; parseAccountKeysAck().
@@ -84,7 +88,10 @@ namespace synapsys::utils::DmControl {
             case Kind::Call:
             case Kind::VerifyCall:
             case Kind::LogHead:
+            case Kind::PeerHead:
             case Kind::RequestAnswered:
+            case Kind::PeerName:
+            case Kind::PeerPending:
             case Kind::DeviceName:
             case Kind::AccountKeys:
             case Kind::AccountKeysAck:
@@ -244,6 +251,36 @@ namespace synapsys::utils::DmControl {
         return true;
     }
 
+    // --- A linked server's head, in a conversation with its person (17g-2b) ------------
+
+    /** @brief Starts a peer head: a named server's head as the sender holds it, which the receiver checks against its own. */
+    inline QString peerHeadPrefix() { return QString(kLead) + QLatin1String("peer-head:"); }
+
+    /** @brief The longest payload a peer head marker may carry (keylog::kMaxPeerHeadChars). */
+    inline constexpr int kMaxPeerHead = 800;
+
+    /** @return The marker, with @p payload (base64 of {server, sth}, keylog::peerHeadPayload()). */
+    inline QString encodePeerHead(const QString& payload) { return peerHeadPrefix() + payload; }
+
+    /**
+     * @brief Reads a peer head marker.
+     * @param plaintext What arrived.
+     * @param payload What follows the prefix, when it is one.
+     * @return Whether it is one: 1..kMaxPeerHead base64 characters after the prefix. What it says is keylog's to read.
+     */
+    inline bool parsePeerHead(const QString& plaintext, QString& payload) {
+        if (!plaintext.startsWith(peerHeadPrefix())) return false;
+        const QString rest = plaintext.mid(peerHeadPrefix().size());
+        if (rest.isEmpty() || rest.size() > kMaxPeerHead) return false;
+        for (QChar c : rest)
+            if (!((c >= QLatin1Char('A') && c <= QLatin1Char('Z')) || (c >= QLatin1Char('a') && c <= QLatin1Char('z'))
+                  || (c >= QLatin1Char('0') && c <= QLatin1Char('9')) || c == QLatin1Char('+') || c == QLatin1Char('/')
+                  || c == QLatin1Char('=')))
+                return false;
+        payload = rest;
+        return true;
+    }
+
     // --- The empty control (17d) -----------------------------------------------------
 
     /**
@@ -281,6 +318,50 @@ namespace synapsys::utils::DmControl {
 
     /** @brief The longest own-device marker read; account keys are about 150 characters. */
     inline constexpr int kMaxOwnMarker = 1024;
+
+    /** @brief Starts a peer-name marker: "peer-name:<remote store key>:<username>" (17g-2b). */
+    inline QString peerNamePrefix() { return QString(kLead) + QLatin1String("peer-name:"); }
+
+    /** @brief Tells one's other devices a linked server's person's username, as a lookup gave it here. */
+    inline QString encodePeerName(const QString& peerKey, const QString& name) {
+        return peerNamePrefix() + peerKey + QLatin1Char(':') + name;
+    }
+
+    /** @return false unless it is one: a remote store key and a valid username. */
+    inline bool parsePeerName(const QString& plaintext, QString& peerKey, QString& name) {
+        if (!plaintext.startsWith(peerNamePrefix()) || plaintext.size() > kMaxOwnMarker) return false;
+        const QString rest = plaintext.mid(peerNamePrefix().size());
+        const qsizetype colon = rest.indexOf(QLatin1Char(':'));
+        if (colon <= 0) return false;
+        const QString key = rest.left(colon);
+        const QString who = rest.mid(colon + 1);
+        if (!network::peer::isRemote(key) || !utils::isValidUsername(who)) return false;
+        peerKey = key;
+        name = who;
+        return true;
+    }
+
+    /** @brief Starts a peer-pending marker: "peer-pending:<remote store key>:on|off" (17g-2b). */
+    inline QString peerPendingPrefix() { return QString(kLead) + QLatin1String("peer-pending:"); }
+
+    /** @brief Tells one's other devices that a request to a linked server's person went (on) or is over (off). */
+    inline QString encodePeerPending(const QString& peerKey, bool pending) {
+        return peerPendingPrefix() + peerKey + (pending ? QLatin1String(":on") : QLatin1String(":off"));
+    }
+
+    /** @return false unless it is one: a remote store key and on or off. */
+    inline bool parsePeerPending(const QString& plaintext, QString& peerKey, bool& pending) {
+        if (!plaintext.startsWith(peerPendingPrefix()) || plaintext.size() > kMaxOwnMarker) return false;
+        const QString rest = plaintext.mid(peerPendingPrefix().size());
+        const qsizetype colon = rest.lastIndexOf(QLatin1Char(':'));
+        if (colon <= 0) return false;
+        const QString key = rest.left(colon);
+        const QString word = rest.mid(colon + 1);
+        if (!network::peer::isRemote(key) || (word != QLatin1String("on") && word != QLatin1String("off"))) return false;
+        peerKey = key;
+        pending = word == QLatin1String("on");
+        return true;
+    }
 
     /**
      * @brief Tells one's other devices that this one answered a person's request.
@@ -539,6 +620,7 @@ namespace synapsys::utils::DmControl {
             if (parseVerifyCall(plaintext, nonce)) return Kind::VerifyCall;
             QString head;
             if (parseLogHead(plaintext, head)) return Kind::LogHead;
+            if (parsePeerHead(plaintext, head)) return Kind::PeerHead;
         }
 
         {
@@ -546,6 +628,8 @@ namespace synapsys::utils::DmControl {
             bool yes = false;
             QJsonObject keys;
             if (parseRequestAnswered(plaintext, a, yes)) return Kind::RequestAnswered;
+            if (parsePeerName(plaintext, a, b)) return Kind::PeerName;
+            if (parsePeerPending(plaintext, a, yes)) return Kind::PeerPending;
             if (parseDeviceName(plaintext, a, b)) return Kind::DeviceName;
             if (parseAccountKeys(plaintext, keys)) return Kind::AccountKeys;
             quint32 version = 0;

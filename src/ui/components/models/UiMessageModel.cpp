@@ -1298,6 +1298,17 @@ void UiMessageModel::setSendState(const QString& messageId, int state) {
     emit dataChanged(at, at, {SendStateRole});
 }
 
+void UiMessageModel::refreshSendStates() {
+    // A linked server's link went up or down (17g-2b): every row with a send state may draw its line differently.
+    for (auto it = sendStates_.constBegin(); it != sendStates_.constEnd(); ++it) {
+        const int row = rowForMessageId(it.key());
+        if (row < 0) continue;
+        touch(row);
+        const QModelIndex at = index(row);
+        emit dataChanged(at, at, {SendStateRole});
+    }
+}
+
 void UiMessageModel::setPostAcks(const QString& messageId, const QJsonObject& acks) {
     if (postAcks_.value(messageId) == acks) return;
     postAcks_.insert(messageId, acks);

@@ -2735,12 +2735,15 @@ QString SocketManager::fingerprintOfPeer(const QString& peerKey) const {
 }
 
 bool SocketManager::addressTo(QJsonObject& obj, const QString& peerKey) const {
+    // An address nobody was found at (17g-2b): nothing about it ever leaves this device.
+    if (peer::isUnanswered(peerKey)) return false;
     if (controller::dmwire::address(obj, peerKey, fingerprintOfPeer(peerKey), "toUserId", "toServer")) return true;
     qWarning() << "DM: not sent - no linked server is known for" << peerKey;
     return false;
 }
 
 bool SocketManager::addressFetch(QJsonObject& obj, const QString& peerKey) const {
+    if (peer::isUnanswered(peerKey)) return false;
     if (!controller::dmwire::address(obj, peerKey, fingerprintOfPeer(peerKey), "userId", "server")) {
         qWarning() << "DM: not asked - no linked server is known for" << peerKey;
         return false;

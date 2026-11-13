@@ -164,8 +164,12 @@ bool DmConversationController::ensureRow(const QString& peerUserId) {
     const bool ephemeral = dmconv::state(session_->dmAccountId(), peerUserId, session_->dmMasterKey(), &readable).ephemeral();
     if (!readable) return false;
 
+    // A request to a linked server's person still outstanding (here, or on another device of one's own): a request.
+    const bool pending = network::peer::isRemote(peerUserId)
+                         && network::DmSessionStore::pendingFirstExists(session_->dmAccountId(), peerUserId);
     onConversationUpsertRequested(peerUserId, shownNameForUserId(peerUserId),
-                                  DmConversationsModel::SessionState::Active, ephemeral);
+                                  pending ? DmConversationsModel::SessionState::Pending : DmConversationsModel::SessionState::Active,
+                                  ephemeral);
     return true;
 }
 
@@ -499,6 +503,11 @@ void DmConversationController::refreshDmComposerState() {
 
     bool sessionExists = dmconv::exists(session_->dmAccountId(), session_->currentDmPeerId(),
                                         QString::number(session_->user().userId()));
+
+    // A request to a linked server's person whose first message went (or, for an address nobody was found at, was
+    // kept here): nothing more until they accept, the same either way (17g-2b).
+    const bool remote = network::peer::isRemote(peer);
+    if (remote && requestOutstanding_ && requestOutstanding_(peer)) sessionExists = false;
     if (!sessionExists) {
         ui_->inputMessage->setEnabled(false);
         ui_->inputMessage->setPlaceholderText(
@@ -516,9 +525,10 @@ void DmConversationController::refreshDmComposerState() {
     }
 
     ui_->inputMessage->setEnabled(true);
-    ui_->inputMessage->setPlaceholderText(
-        QCoreApplication::translate("AppController", "placeholder.messageInput.text")
-    );
+    // To a linked server's person: "Message name@alias" (17g-2b, board PlexusDM). One call: a name holding "%2" stays one.
+    ui_->inputMessage->setPlaceholderText(remote
+        ? QCoreApplication::translate("DmConversationController", "placeholder.messageRemote").arg(shownNameForUserId(peer))
+        : QCoreApplication::translate("AppController", "placeholder.messageInput.text"));
 }
 
 void DmConversationController::wireBlockNotice() {

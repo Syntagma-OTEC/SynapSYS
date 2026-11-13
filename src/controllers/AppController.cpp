@@ -75,6 +75,7 @@
 #include "src/utils/AppLockSettings.h"
 #include "src/network/ReadStateStore.h"
 #include "src/ui/components/views/DmConversationsView.h"
+#include "src/controllers/dm/PlexusUiController.h"
 #include "src/ui/components/dialogs/VideoPlayerDialog.h"
 #include "src/ui/components/elements/Media/SoundQueue.h"
 #include "src/ui/components/elements/QuickSwitcher/QuickSwitcher.h"
@@ -381,6 +382,7 @@ void AppController::connectSignals() {
         network::FirstContactStore::instance().open(session_->dmAccountId(), session_->dmMasterKey());
         network::KeyLogStore::instance().open(session_->dmAccountId(), session_->dmMasterKey());
         network::PlexusPeersStore::instance().open(session_->dmAccountId(), session_->dmMasterKey());
+        if (dmMessageController_) dmMessageController_->loadSendStates();
         if (keyLogController_) keyLogController_->storeOpened();
 
         // A contact link handed over before the sign-in finished opens now.
@@ -974,6 +976,39 @@ void AppController::connectSignals() {
             if (network::peer::tagOf(peer) == oldTag) dmMessageController_->recordServerKeyChanged(peer, alias);
     });
 
+    // The boards' screens for it (17g-2b): New message, Requests, a linked server's person's header, panel and lines.
+    plexusUiController_ = new synapsys::controller::PlexusUiController(session_, dmSessionController_, dmMessageController_,
+                                                                       dmConversationController_, firstContactController_, uiController,
+                                                                       uiController->getUsersTreeModel(), this);
+    plexusUiController_->setHomeName([this] {
+        model::SavedServer server;
+        if (!serverListController_->serverManager().find(socketManager->connectedServerId(), server)) return QString();
+        return synapsys::text::serverName(server.name.isEmpty() ? server.host : server.name);
+    });
+    plexusUiController_->setLeavePlace([this] { messageController->setCurrentChannelId(QString()); });
+    plexusUiController_->connectSignals();
+    connect(dmSessionController_, &DmSessionController::remotePendingChanged, this, [this](const QString& peer, bool pending) {
+        dmMessageController_->sendOwnControl(synapsys::utils::DmControl::encodePeerPending(peer, pending));
+    });
+    connect(dmMessageController_, &DmMessageController::remotePendingElsewhere,
+            dmSessionController_, &DmSessionController::takeRemotePendingElsewhere);
+    connect(dmSessionController_, &DmSessionController::remoteNameLearned, this, [this](const QString& peer, const QString& name) {
+        dmMessageController_->sendOwnControl(synapsys::utils::DmControl::encodePeerName(peer, name));
+    });
+    dmMessageController_->setFirstMessageHooks(
+        [this](const QString& peer) { return dmSessionController_->keepFirstHere(peer); },
+        [this](const QString& peer) { return dmSessionController_->reopenFirst(peer); });
+    connect(plexusUiController_, &synapsys::controller::PlexusUiController::contactLinkOpened, this, &AppController::openContactLink);
+    connect(plexusUiController_, &synapsys::controller::PlexusUiController::localNameUnknown, this, [this](const QString& name) {
+        // One call: a name holding "%2" stays a name.
+        prompts_->warn(tr("messageBox.noSuchMember.title"), tr("messageBox.noSuchMember.body").arg(name));
+    });
+    connect(plexusUiController_, &synapsys::controller::PlexusUiController::requestSettingsWanted, this, [this] {
+        onChangeProfileTriggered();
+        if (auto* page = qobject_cast<UserSettingsPage*>(uiController->pages()->find(UserSettingsPage::pageKey())))
+            page->showPrivacy();
+    });
+
     // Requests from other servers: the login profile's word, until a change is taken.
     connect(messageController, &MessageController::plexusRequestsReceived, this, [this](const QString& mode) { plexusRequests_ = mode; });
     dmCallController_->setSafetyWords([this](const QString& peer) {
@@ -1375,6 +1410,7 @@ void AppController::leaveServer(bool toSignIn) {
     network::SavedMessages::instance().close();
     network::FirstContactStore::instance().close();
     network::PlexusPeersStore::instance().close();
+    if (dmMessageController_) dmMessageController_->forgetSendStates();
     messageController->clearPlexusParked();
     if (firstContactController_) firstContactController_->reset();
     if (keyLogController_) keyLogController_->reset();
@@ -2201,9 +2237,8 @@ void AppController::showRemoteLookup(const QString& address, int status) {
         case Status::Found:
             return;
 
-        // Never said apart from a request that went: the client does not tell (17g-2a decision 12).
+        // Never said apart from one found: the same pending conversation opened (17g-2a decision 12, 17g-2b).
         case Status::NotFound:
-            prompts_->info(tr("messageBox.plexusRequestSent.title"), tr("messageBox.plexusRequestSent.body").arg(address));
             return;
 
         case Status::NotLinked:

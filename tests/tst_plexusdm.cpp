@@ -203,6 +203,58 @@ private slots:
         QVERIFY(DmSessionStore::loadPendingFirst(kAccount, remote, kKey, &sent).isEmpty());
         QVERIFY(sent);
         DmSessionStore::removePendingFirst(kAccount, remote);
+
+        // Sent with its device requests kept (17g-2b): a Retry of the first message sends them again.
+        DmSessionStore::storePendingFirst(kAccount, remote, kKey, parts);
+        const qsizetype kept = DmSessionStore::loadPendingFirst(kAccount, remote, kKey).size();
+        QVERIFY(kept > 0);
+        DmSessionStore::storePendingFirst(kAccount, remote, kKey, parts, true);
+        QCOMPARE(DmSessionStore::loadPendingFirst(kAccount, remote, kKey, &sent).size(), kept);
+        QVERIFY(sent);
+        DmSessionStore::removePendingFirst(kAccount, remote);
+
+        // An address nobody was found at (17g-2b): a conversation and a waiting first message like a found one's.
+        const QString nobody = peer::unansweredKey(peer::tagOfServerKey(serverKey(3)), QStringLiteral("nobody"));
+        QVERIFY(LocalVault::isPeerId(nobody));
+        DmConversationState::store(kAccount, nobody, kKey, DmConversationState::State{});
+        QVERIFY(DmConversationState::exists(kAccount, nobody));
+        DmSessionStore::storePendingFirst(kAccount, nobody, kKey, {});
+        QVERIFY(DmSessionStore::pendingFirstExists(kAccount, nobody));
+        DmSessionStore::storePendingFirst(kAccount, nobody, kKey, {}, true);
+        QVERIFY(DmSessionStore::loadPendingFirst(kAccount, nobody, kKey, &sent).isEmpty());
+        QVERIFY(sent);
+        DmSessionStore::removeAll(kAccount, nobody);
+        DmSessionStore::removePendingFirst(kAccount, nobody);
+    }
+
+    void anotherDeviceKeepsWhatTheSenderKeeps() {
+        // A (the sender) and A2 (told by "peer-pending:on") side by side, for a found person and for nobody found:
+        // the same stored request, marked sent, after the first message; the same after a restart.
+        const QString aAccount = QStringLiteral("ACC000000000000000000000000000A1");
+        const QString a2Account = QStringLiteral("ACC000000000000000000000000000A2");
+        const QString tag = peer::tagOfServerKey(serverKey(5));
+        const QString found = peer::remoteKey(tag, QStringLiteral("4021"));
+        const QString nobody = peer::unansweredKey(tag, QStringLiteral("nobody"));
+        QList<DmSessionStore::FirstPart> parts{ { QString(32, QLatin1Char('d')), QByteArray(32, 'e'), 7, false, 0 } };
+
+        for (const QString& p : { found, nobody }) {
+            // A: its device requests (none for nobody) kept beside the sent mark; A2: the sent mark alone.
+            DmSessionStore::storePendingFirst(aAccount, p, kKey, p == found ? parts : QList<DmSessionStore::FirstPart>{}, true);
+            DmSessionStore::storePendingFirst(a2Account, p, kKey, {}, true);
+            bool aSent = false, a2Sent = false;
+            DmSessionStore::loadPendingFirst(aAccount, p, kKey, &aSent);
+            DmSessionStore::loadPendingFirst(a2Account, p, kKey, &a2Sent);
+            QVERIFY(aSent && a2Sent);
+            QCOMPARE(DmSessionStore::pendingFirstExists(aAccount, p), DmSessionStore::pendingFirstExists(a2Account, p));
+        }
+
+        // The accept reaches every own device for a found person: both clear it. Nobody found: both keep it.
+        DmSessionStore::removePendingFirst(aAccount, found);
+        DmSessionStore::removePendingFirst(a2Account, found);
+        QVERIFY(!DmSessionStore::pendingFirstExists(aAccount, found) && !DmSessionStore::pendingFirstExists(a2Account, found));
+        QVERIFY(DmSessionStore::pendingFirstExists(aAccount, nobody) && DmSessionStore::pendingFirstExists(a2Account, nobody));
+        DmSessionStore::removePendingFirst(aAccount, nobody);
+        DmSessionStore::removePendingFirst(a2Account, nobody);
     }
 
     void vaultTakesRemoteKeys() {

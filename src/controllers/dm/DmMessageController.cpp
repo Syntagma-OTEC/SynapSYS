@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <QGuiApplication>
 #include <QDateTime>
+#include <QFile>
 #include <QDebug>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -28,6 +29,8 @@
 #include "src/controllers/MessageController.h"
 #include "src/controllers/UiController.h"
 #include "src/controllers/dm/DmConversations.h"
+#include "src/controllers/dm/PlexusUi.h"
+#include "src/network/LocalVault.h"
 #include "src/ui/components/models/UiMessageModel.h"
 #include "src/ui/components/elements/Markdown/MessageDocument.h"
 #include "src/ui/components/models/UsersTreeModel.h"
@@ -87,6 +90,17 @@ DmMessageController::DmMessageController(
     Q_ASSERT(uiController_);
     Q_ASSERT(socketManager_);
     Q_ASSERT(prompts_);
+
+    // Send states to linked servers' people (17g-2b): written a moment after a change; an address nobody was found
+    // at moves along its lifecycle hourly and whenever the linked servers change.
+    sendStatesSave_ = new QTimer(this);
+    sendStatesSave_->setSingleShot(true);
+    sendStatesSave_->setInterval(1000);
+    connect(sendStatesSave_, &QTimer::timeout, this, &DmMessageController::saveSendStates);
+    unansweredTick_ = new QTimer(this);
+    unansweredTick_->setInterval(60 * 60 * 1000);
+    connect(unansweredTick_, &QTimer::timeout, this, &DmMessageController::tickUnanswered);
+    connect(&network::PlexusPeersStore::instance(), &network::PlexusPeersStore::serversChanged, this, &DmMessageController::tickUnanswered);
 
     // A message waits for its sessions only so long; checked once a second while any waits.
     waitTimer_ = new QTimer(this);
@@ -160,6 +174,143 @@ void DmMessageController::setRemoteFirstHooks(std::function<bool(const QString&)
     sendFirst_ = std::move(sendFirst);
 }
 
+void DmMessageController::setFirstMessageHooks(std::function<bool(const QString&)> keepHere, std::function<bool(const QString&)> reopen) {
+    keepFirstHere_ = std::move(keepHere);
+    reopenFirst_ = std::move(reopen);
+}
+
+QString DmMessageController::sendStatesPath(const QString& accountId) {
+    return network::LocalVault::accountFile(QStringLiteral("dm_sends_"), accountId);
+}
+
+void DmMessageController::loadSendStates() {
+    const QString account = session_->dmAccountId();
+    if (account.isEmpty() || session_->dmMasterKey().isEmpty() || account == sendStatesAccount_) return;
+    sendStates_.clear();
+    firstSendIds_.clear();
+    sendStatesAccount_ = account;
+
+    const QString path = sendStatesPath(account);
+    if (!path.isEmpty() && QFile::exists(path)) {
+        try {
+            QByteArray plain = network::LocalVault::open(session_->dmMasterKey(), network::LocalVault::readJson(path));
+            const QJsonArray list = QJsonDocument::fromJson(plain).object().value("sends").toArray();
+            sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
+            sendStates_.fromJson(list);
+            for (const auto& [id, e] : sendStates_.all())
+                if (e.first) firstSendIds_.insert(e.peer, id);
+        } catch (const std::exception& e) {
+            qWarning() << "DM: the kept send states do not open:" << e.what();
+        }
+    }
+    unansweredTick_->start();
+    tickUnanswered();
+}
+
+void DmMessageController::forgetSendStates() {
+    if (sendStatesSave_->isActive()) {
+        sendStatesSave_->stop();
+        saveSendStates();
+    }
+    unansweredTick_->stop();
+    sendStates_.clear();
+    firstSendIds_.clear();
+    sendStatesAccount_.clear();
+}
+
+void DmMessageController::saveSendStates() {
+    const QString account = session_->dmAccountId();
+    if (account.isEmpty() || account != sendStatesAccount_ || session_->dmMasterKey().isEmpty()) return;
+    const QString path = sendStatesPath(account);
+    if (path.isEmpty()) return;
+
+    // Only messages a conversation keeps on disk: what keeps nothing leaves no trace of its sends either.
+    const QByteArray& key = session_->dmMasterKey();
+    const QJsonArray list = sendStates_.toJson([&](const QString& peer) {
+        return dmconv::state(account, peer, key).keepOutgoing;
+    });
+    try {
+        QByteArray plain = QJsonDocument(QJsonObject{ { "sends", list } }).toJson(QJsonDocument::Compact);
+        QJsonObject sealed = network::LocalVault::seal(key, plain);
+        sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
+        sealed["v"] = 1;
+        network::LocalVault::writeJsonAtomically(path, sealed);
+    } catch (const std::exception& e) {
+        qWarning() << "DM: could not keep the send states:" << e.what();
+    }
+}
+
+void DmMessageController::tickUnanswered() {
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    for (const auto& [sendId, e] : sendStates_.all()) {
+        if (!network::peer::isUnanswered(e.peer) || e.state != dmwire::SendState::Queued) continue;
+        const auto server = network::PlexusPeersStore::instance().byTag(network::peer::tagOf(e.peer));
+        const dmwire::SendState next = plexusui::unansweredState(e.state, server && server->linked && server->up, e.sentMs, now);
+        if (next != e.state) noteSendState(sendId, next);
+    }
+}
+
+void DmMessageController::keepUnansweredHere(const Outgoing& out) {
+    // Nobody was found: nothing leaves. What a found pending conversation's server answers at once to an edit or
+    // a later message (NO_DM_SESSION, before an accept) is what this one shows; controls show nothing either way.
+    const QString carries = !out.editOf.isEmpty() ? out.editOf : out.kind == OutgoingKind::Message ? out.messageId : QString();
+    if (carries.isEmpty()) return;
+    const QString sendId = dmwire::newSendId();
+    sendStates_.sent(sendId, out.peer, carries, !out.editOf.isEmpty());
+    noteSendState(sendId, dmwire::SendState::Refused, QStringLiteral("NO_DM_SESSION"));
+}
+
+void DmMessageController::showSendStates(const QString& peerUserId) {
+    if (peerUserId.isEmpty() || peerUserId != session_->currentDmPeerId()) return;
+    for (const dmwire::SendStates::Entry& e : sendStates_.messagesTo(peerUserId))
+        uiController_->getMessageModel()->setSendState(e.messageId, static_cast<int>(e.state));
+}
+
+bool DmMessageController::retrySend(const QString& peerUserId, const QString& messageId) {
+    if (!network::peer::isRemote(peerUserId) || messageId.isEmpty()) return false;
+    const std::optional<dmwire::SendStates::Entry> e = sendStates_.entryOfMessage(peerUserId, messageId);
+    if (!e || (e->state != dmwire::SendState::Refused && e->state != dmwire::SendState::Expired)) return false;
+
+    // An address nobody was found at: its first message queued again, as a found one's request would go again;
+    // anything later is answered here as before. Nothing leaves.
+    if (network::peer::isUnanswered(peerUserId)) {
+        const QString sendId = dmwire::newSendId();
+        sendStates_.sent(sendId, peerUserId, messageId, e->edit);
+        if (e->first) {
+            sendStates_.markFirst(sendId);
+            firstSendIds_.insert(peerUserId, sendId);
+            noteSendState(sendId, dmwire::SendState::Queued);
+            tickUnanswered();
+        } else {
+            noteSendState(sendId, dmwire::SendState::Refused, QStringLiteral("NO_DM_SESSION"));
+        }
+        return true;
+    }
+
+    // The words as this side keeps them: the open conversation's row.
+    UiMessageModel* model = uiController_->getMessageModel();
+    const int row = peerUserId == session_->currentDmPeerId() ? model->rowForMessageId(messageId) : -1;
+    if (row < 0) return false;
+    const QString text = model->messages().at(row).content();
+    if (text.isEmpty() || DmControl::isMarker(text)) return false;
+
+    // A refused edit goes again as an edit of the same message, never as a new message under its id.
+    if (e->edit) {
+        sendDmMessageEdit(peerUserId, messageId, text);
+        return true;
+    }
+
+    // A first message goes with its requests again, while they are not answered.
+    if (e->first && reopenFirst_) reopenFirst_(peerUserId);
+
+    // The same message id, a new send id (transmit() makes one); the receiver keeps one copy.
+    if (!sealAndSend(peerUserId, text, QDateTime::currentMSecsSinceEpoch(), OutgoingKind::Message, messageId)) return false;
+    model->setSendState(messageId, static_cast<int>(dmwire::SendState::Queued));
+    emit sendStateChanged(peerUserId, messageId, static_cast<int>(dmwire::SendState::Queued));
+    qInfo() << "Plexus: a send to" << peerUserId << "was tried again";
+    return true;
+}
+
 void DmMessageController::onSendQueued(const QString& sendId) {
     noteSendState(sendId, dmwire::SendState::Queued);
 }
@@ -188,7 +339,9 @@ void DmMessageController::onPlexusStatus(const dmwire::Status& status) {
 
 void DmMessageController::noteSendState(const QString& sendId, dmwire::SendState state, const QString& error, const QString& peer,
                                         bool named) {
-    if (!sendStates_.apply(sendId, state, error, peer, named)) return;
+    // The home server's error word, as parseStatus() takes one: anything else is no word at all.
+    if (!sendStates_.apply(sendId, state, dmwire::errorWord(error), peer, named)) return;
+    if (!sendStatesAccount_.isEmpty()) sendStatesSave_->start();
 
     const std::optional<dmwire::SendStates::Entry> e = sendStates_.entry(sendId);
     if (!e) return;
@@ -510,6 +663,16 @@ bool DmMessageController::sendVerifyCall(const QString& peerUserId, const QStrin
     return sealAndSend(peerUserId, marker, QDateTime::currentMSecsSinceEpoch(), OutgoingKind::Call);
 }
 
+bool DmMessageController::sendPeerHead(const QString& peerUserId, const QString& payload) {
+    if (!network::peer::isRemote(peerUserId) || network::peer::isUnanswered(peerUserId) || session_->dmAccountId().isEmpty()) return false;
+
+    // As a call signal, like the log head: nothing in the conversation.
+    QString check;
+    const QString marker = DmControl::encodePeerHead(payload);
+    if (!DmControl::parsePeerHead(marker, check)) return false;
+    return sealAndSend(peerUserId, marker, QDateTime::currentMSecsSinceEpoch(), OutgoingKind::Call);
+}
+
 bool DmMessageController::sendLogHead(const QString& peerUserId, const QString& payload) {
     if (peerUserId.isEmpty() || peerUserId == ownUserId() || session_->dmAccountId().isEmpty()) return false;
 
@@ -615,6 +778,11 @@ void DmMessageController::clearPending() {
 }
 
 bool DmMessageController::deliver(Outgoing out) {
+    // Never for an address nobody was found at (callers keep those here first); a safety net only.
+    if (network::peer::isUnanswered(out.peer)) {
+        wipe(out);
+        return false;
+    }
     const QString own = ownUserId();
     out.sinceMs = QDateTime::currentMSecsSinceEpoch();
     if (out.firstMs == 0) out.firstMs = out.sinceMs;
@@ -710,7 +878,8 @@ void DmMessageController::transmit(Outgoing& out) {
             throw std::runtime_error("the first message is too large to ride in a request");
         if (!sendFirst_ || !sendFirst_(out.peer, first))
             throw std::runtime_error("the request to a linked server could not go");
-        sendStates_.sent(out.sendId, out.peer, carries);
+        sendStates_.sent(out.sendId, out.peer, carries, !out.editOf.isEmpty());
+        sendStates_.markFirst(out.sendId);
         noteSendState(out.sendId, dmwire::SendState::Queued);
         if (firstSendIds_.size() >= 256) firstSendIds_.clear();
         firstSendIds_.insert(out.peer, out.sendId);
@@ -724,7 +893,7 @@ void DmMessageController::transmit(Outgoing& out) {
                                                         ownList->version, out.editOf, out.sendId),
                                        !out.editOf.isEmpty())) {
         answers_.sent(out.seq, out.peer);
-        if (remote) sendStates_.sent(out.sendId, out.peer, carries);
+        if (remote) sendStates_.sent(out.sendId, out.peer, carries, !out.editOf.isEmpty());
     }
 
     // A message through new sessions gives the other side its chains: no empty control needed for them.
@@ -943,6 +1112,11 @@ bool DmMessageController::sealAndSend(const QString& toUserId, const QString& bo
     out.timestampMs = timestampMs;
     out.kind = kind;
     out.messageId = messageId;
+    // An address nobody was found at: applied here by the caller, kept here, never delivered (17g-2b).
+    if (network::peer::isUnanswered(toUserId)) {
+        keepUnansweredHere(out);
+        return true;
+    }
     out.sealedText = DmEnvelope::seal(keep, messageId.isEmpty() ? DmEnvelope::newId() : messageId, body);
     return deliver(out);
 }
@@ -998,8 +1172,13 @@ bool DmMessageController::sendDmMessage(const QString& toUserId, const QString& 
     const QString messageId = DmEnvelope::newId();
     const bool keepOutgoing = dmconv::state(session_->dmAccountId(), toUserId, session_->dmMasterKey()).keepOutgoing;
 
-    // Shown and kept at once; on its way when the sessions with every device are known.
-    if (!sealAndSend(toUserId, plaintext, timestampMs, OutgoingKind::Message, messageId)) {
+    // Shown and kept at once; on its way when the sessions with every device are known. To an address nobody was
+    // found at (17g-2b): kept here as a found one's first message is shown, and never sent.
+    // A later message (another device of one's own, which holds no waiting request) is answered here as a found
+    // pending conversation's server answers it.
+    const bool unanswered = network::peer::isUnanswered(toUserId);
+    const bool firstKept = unanswered && awaitingFirst_ && awaitingFirst_(toUserId) && keepFirstHere_ && keepFirstHere_(toUserId);
+    if (!unanswered && !sealAndSend(toUserId, plaintext, timestampMs, OutgoingKind::Message, messageId)) {
         prompts_->warn(QCoreApplication::translate("DmMessageController", "messageBox.dmMessageNotSent.title"),
             QCoreApplication::translate("DmMessageController", "messageBox.dmMessageNotSent.body"));
         return false;
@@ -1022,6 +1201,23 @@ bool DmMessageController::sendDmMessage(const QString& toUserId, const QString& 
 
     if (toUserId == session_->currentDmPeerId()) {
         uiController_->getMessageModel()->addMessage(msg);
+    }
+
+    // Queued, as a found one's first message is while its requests travel; it stays so.
+    if (unanswered && firstKept) {
+        const QString sendId = dmwire::newSendId();
+        sendStates_.sent(sendId, toUserId, messageId);
+        sendStates_.markFirst(sendId);
+        noteSendState(sendId, dmwire::SendState::Queued);
+        if (firstSendIds_.size() >= 256) firstSendIds_.clear();
+        firstSendIds_.insert(toUserId, sendId);
+        tickUnanswered();
+    } else if (unanswered) {
+        Outgoing later;
+        later.peer = toUserId;
+        later.kind = OutgoingKind::Message;
+        later.messageId = messageId;
+        keepUnansweredHere(later);
     }
     return true;
 }
@@ -1327,12 +1523,21 @@ void DmMessageController::onDmMessageReceived(const dmwire::Incoming& in) {
                 return;
             }
 
+            // A server's head as a linked server's person holds it: KeyLogController's too (17g-2b).
+            case DmControl::Kind::PeerHead: {
+                QString payload;
+                if (DmControl::parsePeerHead(body, payload)) emit peerHeadReceived(peer, payload);
+                return;
+            }
+
             case DmControl::Kind::End:
                 emit sessionEndedByPeer(peer);
                 return;
 
             // Between one's own devices only: from someone else, nothing.
             case DmControl::Kind::RequestAnswered:
+            case DmControl::Kind::PeerName:
+            case DmControl::Kind::PeerPending:
             case DmControl::Kind::DeviceName:
             case DmControl::Kind::AccountKeys:
             case DmControl::Kind::AccountKeysAck:
@@ -1358,6 +1563,19 @@ void DmMessageController::onOwnControl(const QString& body, const QString& fromD
             QString peer;
             bool accepted = false;
             if (DmControl::parseRequestAnswered(body, peer, accepted)) emit requestAnsweredElsewhere(peer, accepted);
+            return;
+        }
+        case DmControl::Kind::PeerPending: {
+            // Another device of one's own sent a request to a linked server's person, or it ended there (17g-2b).
+            QString peer;
+            bool pending = false;
+            if (DmControl::parsePeerPending(body, peer, pending)) emit remotePendingElsewhere(peer, pending);
+            return;
+        }
+        case DmControl::Kind::PeerName: {
+            // A linked server's person's username, as a lookup on another device of one's own gave it (17g-2b).
+            QString peer, name;
+            if (DmControl::parsePeerName(body, peer, name)) network::PlexusPeersStore::instance().noteName(peer, name);
             return;
         }
         case DmControl::Kind::DeviceName: {
@@ -1702,8 +1920,10 @@ void DmMessageController::sendDmMessageEdit(const QString& toUserId, const QStri
     out.timestampMs = QDateTime::currentMSecsSinceEpoch();
     out.kind = OutgoingKind::Control;
     out.editOf = messageId;
-    out.sealedText = DmEnvelope::seal(keepOutgoing, DmEnvelope::newId(), DmControl::encodeEdit(messageId, newPlaintext));
-    if (!deliver(out)) {
+    const bool unanswered = network::peer::isUnanswered(toUserId);
+    if (unanswered) keepUnansweredHere(out);
+    else out.sealedText = DmEnvelope::seal(keepOutgoing, DmEnvelope::newId(), DmControl::encodeEdit(messageId, newPlaintext));
+    if (!unanswered && !deliver(out)) {
         prompts_->warn(QCoreApplication::translate("DmMessageController", "messageBox.dmEditNotSent.title"),
             QCoreApplication::translate("DmMessageController", "messageBox.dmEditNotSent.body"));
         return;
@@ -1883,7 +2103,9 @@ void DmMessageController::applyPeerDelete(const QString& fromUserId, const QStri
 int DmMessageController::adoptSyncedMessages(const QString& peerUserId, const QList<SyncedMessage>& messages) {
     const QString account = session_->dmAccountId();
     const QString own = ownUserId();
-    if (account.isEmpty() || messages.isEmpty() || !dmwire::isUserId(peerUserId) || peerUserId == own) return 0;
+    // Someone here, or on a linked server (a found person's, or an address nobody was found at, 17g-2b: the other
+    // device's conversation is this one's alike).
+    if (account.isEmpty() || messages.isEmpty() || !network::peer::isKey(peerUserId) || peerUserId == own) return 0;
 
     // A conversation another device has and this one not yet: it has it now, keeping history both ways.
     if (!dmconv::exists(account, peerUserId, own)) {

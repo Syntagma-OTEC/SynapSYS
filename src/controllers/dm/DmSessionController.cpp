@@ -22,6 +22,7 @@
 #include "src/network/DmHistoryStore.h"
 #include "src/network/DmSessionStore.h"
 #include "src/network/DmConversationState.h"
+#include "src/controllers/dm/PlexusUi.h"
 #include "src/network/DeviceList.h"
 #include "src/network/ContactLink.h"
 #include "src/network/FirstContactStore.h"
@@ -90,6 +91,10 @@ void DmSessionController::restoreConversations() {
 
         // One whose first message has not gone yet (a lookup before a restart) is still a request to write.
         const bool waitsForFirst = network::peer::isRemote(peer) && DmSessionStore::pendingFirstExists(session_->dmAccountId(), peer);
+
+        // Its request as it stood (sent or still waiting for its first message), so the row says "Request sent"
+        // before the conversation is opened (17g-2b).
+        if (waitsForFirst && !pendingOutgoingDmRequests_.contains(peer)) restorePendingFirst(peer);
         emit conversationUpsertRequested(peer, shownNameForUserId(peer),
                                          waitsForFirst ? DmConversationsModel::SessionState::Pending : DmConversationsModel::SessionState::Active,
                                          state.ephemeral());
@@ -1371,6 +1376,8 @@ void DmSessionController::onDmRequestAccepted(const QString& fromUserId, const Q
                                    DmConversationState::State::withHistory(!p.ephemeral));
         if (p.remote) DmSessionStore::removePendingFirst(session_->dmAccountId(), fromUserId);
 
+        // One's other devices: the request is over there too (they hold it as pending, 17g-2b).
+        if (p.remote) emit remotePendingChanged(fromUserId, false);
         emit conversationSessionStateChanged(fromUserId, DmConversationsModel::SessionState::Active);
         emit dmSessionEstablished(fromUserId, p.ephemeral);
         emit outgoingRequestAccepted(fromUserId);
@@ -1407,6 +1414,7 @@ void DmSessionController::onDmRequestRejected(const QString& fromUserId, const Q
     PendingOutgoingDmRequest p = pendingOutgoingDmRequests_.take(fromUserId);
     for (auto& part : p.parts) sodium_memzero(part.sessionKey.data(), static_cast<size_t>(part.sessionKey.size()));
     if (p.remote) DmSessionStore::removePendingFirst(session_->dmAccountId(), fromUserId);
+    if (p.remote) emit remotePendingChanged(fromUserId, false);
     emit conversationDismissed(fromUserId);
 
     QString displayName = usernameForUserId(fromUserId);
@@ -1564,9 +1572,139 @@ void DmSessionController::onPlexusLookupAnswered(const QJsonObject& obj) {
         return;
     }
 
-    // Not found reads as sent (the client never tells: 17g-2a decision 12); the others are said.
+    // Not found opens the same pending conversation a found one does (the client never tells: 17g-2a decision 12,
+    // 17g-2b); the others are said.
+    if (l.status == dmwire::Lookup::Status::NotFound) {
+        setUpUnanswered(asked.name, asked.alias);
+        return;
+    }
     qInfo() << "Plexus: a lookup on" << asked.alias << "ended with status" << int(l.status);
     emit remoteLookupDone(address, l.status == dmwire::Lookup::Status::Found ? dmwire::Lookup::Status::Other : l.status);
+}
+
+void DmSessionController::setUpUnanswered(const QString& name, const QString& alias) {
+    const QString account = session_->dmAccountId();
+    const auto server = network::PlexusPeersStore::instance().byAlias(alias);
+    if (!server || account.isEmpty() || session_->dmMasterKey().isEmpty()) return;
+    const QString peer = network::peer::unansweredKey(server->tag, name);
+    if (peer.isEmpty()) return;
+    network::PlexusPeersStore::instance().noteName(peer, name);
+
+    // Written to already: that conversation.
+    if (dmconv::exists(account, peer, ownUserId()) || pendingOutgoingDmRequests_.contains(peer)) {
+        emit conversationOpenRequested(peer);
+        emit remoteLookupDone(network::peer::shown(name, QString(), alias), dmwire::Lookup::Status::Found);
+        return;
+    }
+
+    // Kept as a found one is: an agreement (so it is a conversation, after a restart too) and the waiting first
+    // message (so it stays a request); no sessions, no keys, nothing that could ever go out.
+    try {
+        network::DmConversationState::store(account, peer, session_->dmMasterKey(), network::DmConversationState::State{});
+        DmSessionStore::storePendingFirst(account, peer, session_->dmMasterKey(), {});
+    } catch (const std::exception& e) {
+        qWarning() << "Plexus: could not keep a conversation:" << e.what();
+        return;
+    }
+    PendingOutgoingDmRequest pending;
+    pending.remote = true;
+    pendingOutgoingDmRequests_.insert(peer, pending);
+
+    emit remoteNameLearned(peer, name);
+    emit conversationUpsertRequested(peer, shownNameForUserId(peer), DmConversationsModel::SessionState::Pending, false);
+    refreshVerifiedBadge(peer);
+    emit conversationOpenRequested(peer);
+    emit remoteLookupDone(network::peer::shown(name, QString(), alias), dmwire::Lookup::Status::Found);
+}
+
+bool DmSessionController::requestOutstanding(const QString& peer) {
+    if (!pendingOutgoingDmRequests_.contains(peer)) restorePendingFirst(peer);
+    const auto it = pendingOutgoingDmRequests_.constFind(peer);
+    return it != pendingOutgoingDmRequests_.constEnd() && it->remote && it->firstSent;
+}
+
+bool DmSessionController::keepFirstHere(const QString& peer) {
+    if (!network::peer::isUnanswered(peer) || !awaitingFirst(peer)) return false;
+    const auto it = pendingOutgoingDmRequests_.find(peer);
+    if (it == pendingOutgoingDmRequests_.end()) return false;
+
+    // Kept as sent, as a found one's requests are once they went: the row stays a request after a restart too.
+    try {
+        DmSessionStore::storePendingFirst(session_->dmAccountId(), peer, session_->dmMasterKey(), {}, true);
+    } catch (const std::exception& e) {
+        qWarning() << "Plexus: could not keep a first message:" << e.what();
+        return false;
+    }
+    it->firstSent = true;
+    emit remotePendingChanged(peer, true);
+    return true;
+}
+
+void DmSessionController::takeRemotePendingElsewhere(const QString& peer, bool pending) {
+    const QString account = session_->dmAccountId();
+    if (!network::peer::isRemote(peer) || account.isEmpty() || session_->dmMasterKey().isEmpty()) return;
+
+    if (!pendingOutgoingDmRequests_.contains(peer)) restorePendingFirst(peer);
+    const plexusui::Elsewhere step = plexusui::pendingElsewhere(pending, network::peer::isUnanswered(peer),
+                                                                pendingOutgoingDmRequests_.contains(peer),
+                                                                DmSessionStore::existsAny(account, peer));
+    if (step == plexusui::Elsewhere::Ignore) return;
+
+    // Over on the other device: nothing outstanding here either.
+    if (step == plexusui::Elsewhere::Clear) {
+        pendingOutgoingDmRequests_.remove(peer);
+        DmSessionStore::removePendingFirst(account, peer);
+        if (dmconv::exists(account, peer, ownUserId()))
+            emit conversationSessionStateChanged(peer, DmConversationsModel::SessionState::Active);
+        return;
+    }
+
+    // Kept as the sending device keeps it once its request went: the conversation, and the request marked sent.
+    try {
+        if (!dmconv::exists(account, peer, ownUserId()))
+            network::DmConversationState::store(account, peer, session_->dmMasterKey(), network::DmConversationState::State{});
+        DmSessionStore::storePendingFirst(account, peer, session_->dmMasterKey(), {}, true);
+    } catch (const std::exception& e) {
+        qWarning() << "Plexus: could not keep another device's request:" << e.what();
+        return;
+    }
+    PendingOutgoingDmRequest p;
+    p.remote = true;
+    p.firstSent = true;
+    pendingOutgoingDmRequests_.insert(peer, p);
+    emit conversationUpsertRequested(peer, shownNameForUserId(peer), DmConversationsModel::SessionState::Pending, false);
+    // A row made already (the sync log's copy of the first message may come first) is not changed by the upsert.
+    emit conversationSessionStateChanged(peer, DmConversationsModel::SessionState::Pending);
+    refreshVerifiedBadge(peer);
+}
+
+bool DmSessionController::reopenFirst(const QString& peer) {
+    const QString account = session_->dmAccountId();
+    if (!network::peer::isRemote(peer) || network::peer::isUnanswered(peer) || account.isEmpty()) return false;
+    if (!pendingOutgoingDmRequests_.contains(peer)) restorePendingFirst(peer);
+    const auto it = pendingOutgoingDmRequests_.find(peer);
+    if (it == pendingOutgoingDmRequests_.end() || !it->remote || !it->firstSent) return false;
+
+    // The device requests as they went, kept beside the "sent" mark, while their sessions are still held.
+    bool sent = false;
+    QHash<QString, PendingOutgoingDmRequest::RemotePart> parts;
+    for (const DmSessionStore::FirstPart& p : DmSessionStore::loadPendingFirst(account, peer, session_->dmMasterKey(), &sent))
+        if (DmSessionStore::exists(account, peer, p.deviceId))
+            parts.insert(p.deviceId, { p.ephemeralPublicKey, p.spkKeyId, p.hasOpk, p.opkKeyId });
+    if (!sent || parts.isEmpty()) return false;
+
+    QList<DmSessionStore::FirstPart> kept;
+    for (auto part = parts.constBegin(); part != parts.constEnd(); ++part)
+        kept.append({ part.key(), part->ephemeralPublicKey, part->spkKeyId, part->hasOpk, part->opkKeyId });
+    try {
+        DmSessionStore::storePendingFirst(account, peer, session_->dmMasterKey(), kept);
+    } catch (const std::exception& e) {
+        qWarning() << "Plexus: could not make a request wait for its first message again:" << e.what();
+        return false;
+    }
+    it->firstSent = false;
+    it->remoteParts = parts;
+    return true;
 }
 
 void DmSessionController::setUpRemote(const dmwire::Bundle& bundle) {
@@ -1628,7 +1766,8 @@ void DmSessionController::setUpRemote(const dmwire::Bundle& bundle) {
         return;
     }
 
-    // Open, waiting for the first message: it goes with the request.
+    // Open, waiting for the first message: it goes with the request. One's other devices learn the name.
+    if (const QString name = network::PlexusPeersStore::instance().nameOf(peer); !name.isEmpty()) emit remoteNameLearned(peer, name);
     emit conversationUpsertRequested(peer, address, DmConversationsModel::SessionState::Pending, false);
     refreshVerifiedBadge(peer);
     emit conversationOpenRequested(peer);
@@ -1660,6 +1799,13 @@ bool DmSessionController::restorePendingFirst(const QString& peer) {
         pendingOutgoingDmRequests_.insert(peer, pending);
         return false;
     }
+
+    // An address nobody was found at (17g-2b): waiting for its first message, which stays here.
+    if (network::peer::isUnanswered(peer)) {
+        pending.remoteParts.clear();
+        pendingOutgoingDmRequests_.insert(peer, pending);
+        return true;
+    }
     if (pending.remoteParts.isEmpty()) return false;
     pendingOutgoingDmRequests_.insert(peer, pending);
     return true;
@@ -1681,15 +1827,20 @@ bool DmSessionController::sendRemoteFirst(const QString& peer, const QJsonObject
         return false;
     }
 
-    // Sent, kept as sent: an accept after a restart still completes it, and the row stays a request till then.
+    // Sent, kept as sent (with the device requests, for a Retry of the first message, 17g-2b): an accept after a
+    // restart still completes it, and the row stays a request till then.
+    QList<DmSessionStore::FirstPart> kept;
+    for (auto part = it->remoteParts.constBegin(); part != it->remoteParts.constEnd(); ++part)
+        kept.append({ part.key(), part->ephemeralPublicKey, part->spkKeyId, part->hasOpk, part->opkKeyId });
     try {
-        DmSessionStore::storePendingFirst(session_->dmAccountId(), peer, session_->dmMasterKey(), {}, true);
+        DmSessionStore::storePendingFirst(session_->dmAccountId(), peer, session_->dmMasterKey(), kept, true);
     } catch (const std::exception& e) {
         qWarning() << "Plexus: could not record that the request to" << peer << "went:" << e.what();
     }
     it->firstSent = true;
     it->remoteParts.clear();
     qInfo() << "Plexus: the request went to" << peer << "with its first message";
+    emit remotePendingChanged(peer, true);
     return true;
 }
 

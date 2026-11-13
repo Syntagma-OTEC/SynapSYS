@@ -1509,6 +1509,9 @@ QStringList LocalVault::storeFilesFor(const QString& accountId, bool setAsideCop
 
         // Plexus (17g-2): the linked servers' keys and aliases, and the names of people on them.
         QStringLiteral("plexus_peers_%1.json").arg(accountId),
+
+        // Where each send to a linked server's person stands (17g-2b), for conversations that keep history.
+        QStringLiteral("dm_sends_%1.json").arg(accountId),
     };
 
     // What setAside() renamed, the vault among it.

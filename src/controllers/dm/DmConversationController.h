@@ -80,6 +80,9 @@ public:
      */
     DmConversationsModel* model() const { return model_; }
 
+    /** @brief Whether a request to a linked server's person went and is not answered yet (17g-2b): DmSessionController's. */
+    void setRequestOutstanding(std::function<bool(const QString&)> outstanding) { requestOutstanding_ = std::move(outstanding); }
+
     /**
      * @brief How the other person is told of an export; see DmMessageController::sendExportNotice.
      * @param sender Returns false when the notice could not be sent; the file is then removed.
@@ -218,6 +221,8 @@ private slots:
     void onUsersRosterChanged();
 
 private:
+    std::function<bool(const QString&)> requestOutstanding_;
+
     /** @brief Most rows a conversation opens on, to reach back to its new-messages line: its layouts stay cached. */
     static constexpr int kMostShownRows = 3000;
 

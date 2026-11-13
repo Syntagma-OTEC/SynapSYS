@@ -480,6 +480,97 @@ namespace synapsys::network::keylog {
         return Heard::Ignore;
     }
 
+    // --- Peer heads (the DM control "peer-head:", 17g-2b) ------------------------------
+
+    /** @brief The longest "peer-head:" payload taken: a fingerprint and a head, about 560 base64 characters. */
+    inline constexpr int kMaxPeerHeadChars = 800;
+
+    /**
+     * @struct PeerHead
+     * @brief A head of a named server's key log, as one side of a conversation with a linked server's person holds it.
+     */
+    struct PeerHead {
+        QString fingerprint;   ///< The server whose log it is: 64 lower-case hex digits (peer::fingerprintOf()).
+        SignedHead head;
+    };
+
+    /** @return What a "peer-head:" control carries: base64 of {server, sth}; empty when either part is off. */
+    inline QString peerHeadPayload(const QString& fingerprint, const SignedHead& head) {
+        if (!head.isValid() || fingerprint.size() != 64) return {};
+        const QJsonObject o{ { "server", fingerprint }, { "sth", head.toJson() } };
+        return QString::fromLatin1(QJsonDocument(o).toJson(QJsonDocument::Compact).toBase64());
+    }
+
+    /** @return The server and head a "peer-head:" payload carries, shapes checked and size capped; nothing otherwise. */
+    inline std::optional<PeerHead> parsePeerHeadPayload(const QString& payload) {
+        if (payload.isEmpty() || payload.size() > kMaxPeerHeadChars) return std::nullopt;
+        const auto json = QByteArray::fromBase64Encoding(payload.toLatin1(), QByteArray::AbortOnBase64DecodingErrors);
+        if (!json) return std::nullopt;
+        QJsonParseError error;
+        const QJsonDocument doc = QJsonDocument::fromJson(*json, &error);
+        if (error.error != QJsonParseError::NoError || !doc.isObject() || doc.object().size() != 2) return std::nullopt;
+
+        const QString server = doc.object().value("server").toString();
+        if (server.size() != 64 || std::any_of(server.cbegin(), server.cend(), [](QChar c) {
+                return !((c >= QLatin1Char('0') && c <= QLatin1Char('9')) || (c >= QLatin1Char('a') && c <= QLatin1Char('f')));
+            }))
+            return std::nullopt;
+        const std::optional<SignedHead> head = SignedHead::fromJson(doc.object().value("sth"));
+        if (!head) return std::nullopt;
+        return PeerHead{ server, *head };
+    }
+
+    /** @brief What a peer head heard from a conversation leads to. */
+    enum class PeerHeard {
+        Ignore,    ///< Not a verified conversation with a linked server's person, malformed, unknown server, unsigned, or nothing held to compare.
+        Home,      ///< A head of this device's own server: the log-head decision (onHeard()) takes it from there.
+        Agree,     ///< The head held for that server, or one of the same tree.
+        Fork,      ///< The same size, another root: the linked server's alarm.
+        AskProof,  ///< Another size: asked of that server, through the home server (KEYLOG_CONSISTENCY with `server`).
+    };
+
+    /**
+     * @brief The peer-head decision.
+     * @param verified Whether the conversation it came in is verified.
+     * @param remotePeer Whether that conversation is with a linked server's person (peer heads are only theirs).
+     * @param heard What the control carries, if it parsed.
+     * @param home Whether it names this device's own server.
+     * @param known Whether it names a linked server whose key this device holds.
+     * @param signedByThatServer Whether the head verifies under the key of the server it names.
+     * @param held The head held for that server, if any (a linked one's: the newest proven).
+     */
+    inline PeerHeard onPeerHeard(bool verified, bool remotePeer, const std::optional<PeerHead>& heard, bool home, bool known,
+                                 bool signedByThatServer, const std::optional<SignedHead>& held) {
+        if (!verified || !remotePeer || !heard || (!home && !known) || !signedByThatServer) return PeerHeard::Ignore;
+        if (home) return PeerHeard::Home;
+        if (!held) return PeerHeard::Ignore;
+        switch (relate(*held, heard->head)) {
+            case Relation::Same:      return PeerHeard::Agree;
+            case Relation::Fork:      return PeerHeard::Fork;
+            case Relation::NeedProof: return PeerHeard::AskProof;
+        }
+        return PeerHeard::Ignore;
+    }
+
+    // --- Heads at once around a verification (17g-2b) -----------------------------------------
+
+    /**
+     * @return Whether a conversation is told this device's heads at once, beside the daily gossip: when it has just
+     *         been verified (@p was known and false, @p now true). A first sighting (rows read back at the start) is not.
+     */
+    inline bool tellOnVerified(const std::optional<bool>& was, bool now) {
+        return was.has_value() && !*was && now;
+    }
+
+    /**
+     * @return Whether a head heard is answered with this device's heads, once: from a verified conversation, a head
+     *         taken (not ignored), and none answered there since this side's verification. The other side may have
+     *         verified later than this one and ignored what it was told then; it would wait a day otherwise.
+     */
+    inline bool replyWithHeads(bool verified, bool headTaken, bool repliedSinceVerified) {
+        return verified && headTaken && !repliedSinceVerified;
+    }
+
     // --- Heads waiting for their proof ----------------------------------------------------
 
     /** @return How long to wait after @p failures failed checks of a head: 1 min, doubling, at most 1 h; 0 before any. */

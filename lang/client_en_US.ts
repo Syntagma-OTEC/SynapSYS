@@ -381,6 +381,14 @@ New Identity: %3</translation>
             <source>messageBox.plexusLogForked.body</source>
             <translation>%1&apos;s key log contradicts itself, so no new conversation with its people can start. Ask your server&apos;s operator.</translation>
         </message>
+        <message>
+            <source>messageBox.noSuchMember.title</source>
+            <translation>No such member</translation>
+        </message>
+        <message>
+            <source>messageBox.noSuchMember.body</source>
+            <translation>Nobody called %1 is a member of this server.</translation>
+        </message>
     </context>
     <context>
         <name>DateTimeFormat</name>
@@ -649,6 +657,10 @@ New Identity: %3</translation>
         <message>
             <source>button.unblock</source>
             <translation>Unblock</translation>
+        </message>
+        <message>
+            <source>placeholder.messageRemote</source>
+            <translation>Message %1</translation>
         </message>
     </context>
     <context>
@@ -4287,6 +4299,22 @@ Open it in your mail app?</translation>
             <source>label.deviceLineRemoved</source>
             <translation>%1 · %2</translation>
         </message>
+        <message>
+            <source>label.waitingFor</source>
+            <translation>Waiting for %1 · sends when it is back (up to 7 days)</translation>
+        </message>
+        <message>
+            <source>label.notSent</source>
+            <translation>Not sent</translation>
+        </message>
+        <message>
+            <source>action.retry</source>
+            <translation>Retry</translation>
+        </message>
+        <message>
+            <source>tooltip.notSent</source>
+            <translation>Not sent. Retry sends it again.</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageModel</name>
@@ -7403,6 +7431,14 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>label.keyLogAlarmLinked</source>
             <translation>This device found two versions of %1&apos;s key log. Treat new keys from people on %1 with suspicion until its operator explains.</translation>
+        </message>
+        <message>
+            <source>label.plexusNudge</source>
+            <translation>Two servers carry this conversation. Compare safety words with %1 once, in person or on a call you trust, so neither server can slip in a key.</translation>
+        </message>
+        <message>
+            <source>button.plexusCompare</source>
+            <translation>Compare safety words</translation>
         </message>
     </context>
     <context>
@@ -11108,6 +11144,14 @@ What is being decided, and why now.
         <message>
             <source>tooltip.safetyWords</source>
             <translation>Safety words</translation>
+        </message>
+        <message>
+            <source>label.carriedBy</source>
+            <translation>Carried by %1 and %2 · end-to-end encrypted</translation>
+        </message>
+        <message>
+            <source>tooltip.conversationInfo</source>
+            <translation>Conversation info</translation>
         </message>
     </context>
     <context>
@@ -23919,6 +23963,213 @@ Reached at %2</translation>
         <message>
             <source>label.oldServerKey</source>
             <translation>%1 · old key</translation>
+        </message>
+    </context>
+    <context>
+        <name>MessagesList</name>
+        <message>
+            <source>button.newMessage</source>
+            <translation>New message</translation>
+        </message>
+        <message>
+            <source>label.requests</source>
+            <translation>Requests</translation>
+        </message>
+        <message>
+            <source>label.directMessages</source>
+            <translation>DIRECT MESSAGES</translation>
+        </message>
+    </context>
+    <context>
+        <name>RequestsView</name>
+        <message>
+            <source>label.ageJustNow</source>
+            <translation>just now</translation>
+        </message>
+        <message>
+            <source>label.ageMinutes</source>
+            <translation>%1 min ago</translation>
+        </message>
+        <message>
+            <source>label.ageHours</source>
+            <translation>%1 h ago</translation>
+        </message>
+        <message>
+            <source>label.ageDays</source>
+            <translation>%1 d ago</translation>
+        </message>
+        <message>
+            <source>label.noRequests</source>
+            <translation>No requests are waiting.</translation>
+        </message>
+        <message>
+            <source>button.requestSettings</source>
+            <translation>Request settings</translation>
+        </message>
+        <message>
+            <source>label.requestFromLinked</source>
+            <translation>%1 · from a linked server · %2</translation>
+        </message>
+        <message>
+            <source>label.requestFromHere</source>
+            <translation>%1 · from this server · %2</translation>
+        </message>
+        <message>
+            <source>label.previewOpening</source>
+            <translation>The first message opens in a moment.</translation>
+        </message>
+        <message>
+            <source>label.previewTooLarge</source>
+            <translation>Message too large to preview</translation>
+        </message>
+        <message>
+            <source>label.acceptFailed</source>
+            <translation>Couldn&apos;t accept. Choose Accept to try again.</translation>
+        </message>
+        <message>
+            <source>label.requestNoteLinked</source>
+            <translation>Links and pictures stay hidden until you accept. %1 can&apos;t see that you read this.</translation>
+        </message>
+        <message>
+            <source>label.requestNoteHere</source>
+            <translation>Compare safety words with %1 to accept. Nobody can see that you read this.</translation>
+        </message>
+        <message>
+            <source>button.accept</source>
+            <translation>Accept</translation>
+        </message>
+        <message>
+            <source>button.delete</source>
+            <translation>Delete</translation>
+        </message>
+        <message>
+            <source>button.verifyToAccept</source>
+            <translation>Verify to accept</translation>
+        </message>
+        <message>
+            <source>button.decline</source>
+            <translation>Decline</translation>
+        </message>
+    </context>
+    <context>
+        <name>RemoteProfilePanel</name>
+        <message>
+            <source>label.server</source>
+            <translation>SERVER</translation>
+        </message>
+        <message>
+            <source>label.linkedBy</source>
+            <translation>%1 · linked by %2</translation>
+        </message>
+        <message>
+            <source>label.serverNote</source>
+            <translation>Name cached from %1. No typing across servers.</translation>
+        </message>
+        <message>
+            <source>label.safetyWords</source>
+            <translation>SAFETY WORDS</translation>
+        </message>
+        <message>
+            <source>label.compared</source>
+            <translation>Compared</translation>
+        </message>
+        <message>
+            <source>label.notCompared</source>
+            <translation>Not compared yet</translation>
+        </message>
+        <message>
+            <source>label.serverSees</source>
+            <translation>%1 sees that you two talk, when and how much, never what you say.</translation>
+        </message>
+    </context>
+    <context>
+        <name>NewMessageDialog</name>
+        <message>
+            <source>label.newMessageTitle</source>
+            <translation>New message</translation>
+        </message>
+        <message>
+            <source>button.close</source>
+            <translation>Close</translation>
+        </message>
+        <message>
+            <source>label.to</source>
+            <translation>To</translation>
+        </message>
+        <message>
+            <source>placeholder.to</source>
+            <translation>name or name@server</translation>
+        </message>
+        <message>
+            <source>label.toHint</source>
+            <translation>A name on %1, or name@server for a linked server.</translation>
+        </message>
+        <message>
+            <source>label.linkedServers</source>
+            <translation>LINKED SERVERS</translation>
+        </message>
+        <message>
+            <source>label.identityNote</source>
+            <translation>%1 never says whether a name exists. Name and avatar show once %2 replies.</translation>
+        </message>
+        <message>
+            <source>label.requestNote</source>
+            <translation>Your first message arrives as a request. %1 sees it only if they allow requests from other servers, and chooses whether to answer.</translation>
+        </message>
+        <message>
+            <source>label.contactLinkNote</source>
+            <translation>Have a contact link? Paste it into To. It skips the lookup and pins the keys.</translation>
+        </message>
+        <message>
+            <source>label.notLinked</source>
+            <translation>%1 isn&apos;t linked with a server called %2. Ask your server&apos;s operator to link it.</translation>
+        </message>
+        <message>
+            <source>button.cancel</source>
+            <translation>Cancel</translation>
+        </message>
+        <message>
+            <source>button.openContactLink</source>
+            <translation>Open contact link</translation>
+        </message>
+        <message>
+            <source>button.writeTo</source>
+            <translation>Write to %1</translation>
+        </message>
+        <message>
+            <source>button.write</source>
+            <translation>Write</translation>
+        </message>
+    </context>
+    <context>
+        <name>PlexusUiController</name>
+        <message>
+            <source>label.waitingRow</source>
+            <translation>Waiting for %1 · %2</translation>
+        </message>
+        <message>
+            <source>label.requestSent</source>
+            <translation>Request sent</translation>
+        </message>
+        <message>
+            <source>label.requestsTitle</source>
+            <translation>Requests</translation>
+        </message>
+        <message>
+            <source>label.requestsNote</source>
+            <translation>%1 waiting · nobody is told you saw a request</translation>
+        </message>
+        <message>
+            <source>label.thisServer</source>
+            <translation>this server</translation>
+        </message>
+        <message>
+            <source>tooltip.notSentExpired</source>
+            <translation>%1 didn&apos;t take it in time (7 days). Retry sends it again.</translation>
+        </message>
+        <message>
+            <source>tooltip.notSentRefused</source>
+            <translation>%1 refused it (%2). Retry sends it again.</translation>
         </message>
     </context>
 </TS>

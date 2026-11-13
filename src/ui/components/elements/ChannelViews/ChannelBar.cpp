@@ -8,6 +8,7 @@
 #include "src/ui/Icons.h"
 #include "src/ui/components/delegates/ChannelItemDelegate.h"
 #include "src/ui/components/elements/ModerationNotice/ModerationNotice.h"
+#include "src/ui/components/elements/Plexus/PlexusBadge.h"
 #include "src/ui/components/elements/Sidebar/PanelButton.h"
 
 #include <QButtonGroup>
@@ -219,6 +220,12 @@ ChannelBar::ChannelBar(QWidget* parent) : QWidget(parent) {
     call_ = callButton(u"phone", "tooltip.call");
     videoCall_ = callButton(u"camera", "tooltip.videoCall");
 
+    // A linked server's person's profile panel (17g-2b, board PlexusDM), beside the call buttons.
+    info_ = callButton(u"info", "tooltip.conversationInfo");
+    info_->setObjectName(QStringLiteral("channelBarInfo"));
+    info_->setCheckable(true);
+    connect(info_, &QToolButton::clicked, this, &ChannelBar::infoClicked);
+
     // How a conversation's keys stand, right after its name: placed by hand, out of the row (placeVerify()).
     verify_ = new QPushButton(this);
     verify_->setObjectName(QStringLiteral("channelBarVerify"));
@@ -408,6 +415,7 @@ int ChannelBar::widthFor(bool compact) const {
     if (action_->isVisible()) add(action_, 0);
     if (call_->isVisible()) add(call_, 0);
     if (videoCall_->isVisible()) add(videoCall_, 0);
+    if (info_->isVisible()) add(info_, 0);
     if (membersButton_->isVisible()) add(membersButton_, 0);
     return need;
 }
@@ -419,7 +427,7 @@ int ChannelBar::nameLeft() const {
 }
 
 int ChannelBar::nameRight() const {
-    const QWidget* rightEnd[] = { chips_, tabs_, more_, secondary_, action_, call_, videoCall_, membersButton_ };
+    const QWidget* rightEnd[] = { chips_, tabs_, more_, secondary_, action_, call_, videoCall_, info_, membersButton_ };
     for (const QWidget* w : rightEnd)
         if (w->isVisible()) return w->x() - kRightGap;
 
@@ -429,6 +437,8 @@ int ChannelBar::nameRight() const {
 void ChannelBar::setChannel(synapsys::model::ChannelType type, const QString& name) {
     shows_ = Shows::Channel;
     verify_->hide();
+    carriedAlias_.clear();
+    setInfoButton(false);
     refreshMore();
     type_ = type;
     name_ = name;
@@ -460,6 +470,7 @@ void ChannelBar::setConversation(const QString& peerName) {
     shows_ = Shows::Conversation;
     refreshMore();
     name_ = peerName;
+    carriedAlias_.clear();
     verify_->setVisible(verification_ != Verification::Hidden);
 
     trail_.clear();
@@ -482,6 +493,82 @@ void ChannelBar::setMyCalendar(const QString& name) {
     update();
 }
 
+void ChannelBar::setRequests(const QString& title, const QString& note) {
+    setConversation(title);
+    shows_ = Shows::Requests;
+    verify_->hide();
+    setInfoButton(false);
+    refreshMore();
+    note_ = note;
+    setToolTip(synapsys::ui::plainToolTip(note_.isEmpty() ? name_ : name_ + QLatin1Char('\n') + note_));
+    update();
+}
+
+void ChannelBar::setCarriedBy(const QString& home, const QString& alias) {
+    if (home == carriedHome_ && alias == carriedAlias_) return;
+    carriedHome_ = home;
+    carriedAlias_ = shows_ == Shows::Conversation ? alias : QString();
+    setToolTip(synapsys::ui::plainToolTip(carriedAlias_.isEmpty() ? name_ : name_ + QLatin1Char('\n') + carriedByText()));
+    update();
+}
+
+QString ChannelBar::carriedByText() const {
+    if (carriedAlias_.isEmpty()) return {};
+    // One call: a name holding "%2" stays a name.
+    return QCoreApplication::translate("ChannelBar", "label.carriedBy").arg(carriedHome_, carriedAlias_);
+}
+
+void ChannelBar::setInfoButton(bool shown) {
+    if (!shown) info_->setChecked(false);
+    if (shown == info_->isVisible()) return;
+    info_->setVisible(shown);
+    refit();
+}
+
+void ChannelBar::paintCarriedBy(QPainter& p, int x, int right) const {
+    const auto& colors = synapsys::theme::ThemeColors::instance();
+    const QFont meta = synapsys::theme::textFont(synapsys::theme::Text::Meta, font());
+    const QFontMetrics fm(meta);
+    const int mid = height() / 2;
+    constexpr int kIcon = 14, kBadge = 16, kGap = 6;
+
+    // The triquetra, then the words with each server's badge before its name, cut short where the room ends.
+    if (x + kIcon > right) return;
+    p.drawPixmap(QPoint(x, mid - kIcon / 2), synapsys::ui::iconPixmap(u"plexus", kIcon, colors.color(QStringLiteral("chip-on-text")),
+                                                                     devicePixelRatioF()));
+    x += kIcon + kGap;
+
+    // The words around the two names, as the language puts them: "%1" and "%2" where the badges and names go.
+    const QString pattern = QCoreApplication::translate("ChannelBar", "label.carriedBy");
+    struct Piece { QString text; QString server; };
+    QList<Piece> pieces;
+    int from = 0;
+    for (int i = 0; i + 1 < pattern.size(); ++i) {
+        if (pattern.at(i) != QLatin1Char('%') || (pattern.at(i + 1) != QLatin1Char('1') && pattern.at(i + 1) != QLatin1Char('2'))) continue;
+        if (i > from) pieces.append({ pattern.mid(from, i - from), QString() });
+        pieces.append({ QString(), pattern.at(i + 1) == QLatin1Char('1') ? carriedHome_ : carriedAlias_ });
+        from = i + 2;
+        ++i;
+    }
+    if (from < pattern.size()) pieces.append({ pattern.mid(from), QString() });
+
+    p.setFont(meta);
+    for (const Piece& piece : std::as_const(pieces)) {
+        if (x >= right) return;
+        if (!piece.server.isNull()) {
+            if (x + kBadge > right) return;
+            synapsys::ui::plexus::paintBadge(&p, QRectF(x, mid - kBadge / 2, kBadge, kBadge), piece.server, 4);
+            x += kBadge + 4;
+        }
+        const QString words = piece.server.isNull() ? piece.text : piece.server;
+        const QString shown = fm.elidedText(words, Qt::ElideRight, right - x);
+        p.setPen(colors.color(QStringLiteral("text-muted")));
+        p.drawText(QRect(x, 0, fm.horizontalAdvance(shown) + 1, height()), Qt::AlignLeft | Qt::AlignVCenter, shown);
+        if (shown != words) return;
+        x += fm.horizontalAdvance(shown);
+    }
+}
+
 void ChannelBar::setNotebook(const QString& name, const QString& note) {
     setConversation(name);
     shows_ = Shows::Notebook;
@@ -494,6 +581,8 @@ void ChannelBar::setNotebook(const QString& name, const QString& note) {
 void ChannelBar::clear() {
     shows_ = Shows::Nothing;
     verify_->hide();
+    carriedAlias_.clear();
+    setInfoButton(false);
     refreshMore();
 
     name_.clear();
@@ -695,6 +784,8 @@ void ChannelBar::paintEvent(QPaintEvent* event) {
         p.drawPixmap(glyph, synapsys::ui::iconPixmap(u"notebook", kGlyph, muted, devicePixelRatioF()));
     } else if (shows_ == Shows::MyCalendar) {
         p.drawPixmap(glyph, synapsys::ui::iconPixmap(u"calendar", kGlyph, muted, devicePixelRatioF()));
+    } else if (shows_ == Shows::Requests) {
+        p.drawPixmap(glyph, synapsys::ui::iconPixmap(u"mail", kGlyph, muted, devicePixelRatioF()));
     } else {
         // A conversation is with someone: '@' and their name.
         QFont at = font();
@@ -716,7 +807,10 @@ void ChannelBar::paintEvent(QPaintEvent* event) {
     const int right = nameRight();
     const int width = std::max(0, right - x - (shows_ == Shows::Conversation ? verifyRoom() : 0));
     const bool navigated = navigator_->isVisible();
-    const bool noted = !note_.isEmpty() && !navigated && path_.isEmpty() && (shows_ == Shows::Channel || shows_ == Shows::Notebook);
+    const bool carried = shows_ == Shows::Conversation && !carriedAlias_.isEmpty();
+    const bool noted = (!note_.isEmpty() && !navigated && path_.isEmpty()
+                        && (shows_ == Shows::Channel || shows_ == Shows::Notebook || shows_ == Shows::Requests))
+                    || carried;
     const QString name = compact_ && navigated ? QString()
                        : fm.elidedText(name_, Qt::ElideRight, path_.isEmpty() && !navigated && !noted ? width : std::min(width, kNavigatedName));
     p.drawText(QRect(x, 0, width, height()), Qt::AlignLeft | Qt::AlignVCenter, name);
@@ -728,8 +822,11 @@ void ChannelBar::paintEvent(QPaintEvent* event) {
         faint.setAlpha(70);
         p.fillRect(QRect(line, (height() - 20) / 2, 1, 20), faint);
 
-        // The note in what is left, muted.
-        if (noted) {
+        // A linked server's person: the servers that carry the conversation, in what is left.
+        if (carried) {
+            paintCarriedBy(p, line + 1 + kSeparatorGap, right);
+        } else if (noted) {
+            // The note in what is left, muted.
             const int from = line + 1 + kSeparatorGap;
             const int room = std::max(0, right - from);
             p.setFont(font());

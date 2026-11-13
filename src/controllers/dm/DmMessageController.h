@@ -273,6 +273,15 @@ public slots:
     bool sendLogHead(const QString& peerUserId, const QString& payload);
 
     /**
+     * @brief Tells a verified conversation with a linked server's person a server's head as this device holds it
+     *        (17g-2b, "peer-head:"), nothing shown.
+     * @param peerUserId The other side (a remote store key).
+     * @param payload The server and head, as keylog::peerHeadPayload() writes them.
+     * @return false if it is not a well-formed marker, not such a conversation, or could not be sealed or sent.
+     */
+    bool sendPeerHead(const QString& peerUserId, const QString& payload);
+
+    /**
      * @brief Writes "Verified with robin's contact link" into the conversation (17b).
      * @param peerUserId The person whose link was opened.
      */
@@ -341,6 +350,38 @@ public:
      */
     void setRemoteFirstHooks(std::function<bool(const QString&)> awaiting,
                              std::function<bool(const QString&, const QJsonObject&)> sendFirst);
+
+    /**
+     * @brief The rest of a request's first message (17g-2b): DmSessionController's.
+     * @param keepHere Keeps the first message to an address nobody was found at (it never leaves); false when none waited.
+     * @param reopen Makes a request whose first message was not sent wait for it again (Retry); false when it cannot.
+     */
+    void setFirstMessageHooks(std::function<bool(const QString&)> keepHere, std::function<bool(const QString&)> reopen);
+
+    /**
+     * @brief Retry under a message to a linked server's person that was refused or expired (17g-2b): sealed again
+     *        with the same message id and a new send id (17g-2a decision 8); a first message goes with its requests again.
+     * @return Whether it went on its way.
+     */
+    bool retrySend(const QString& peerUserId, const QString& messageId);
+
+    /** @brief Puts what is known of the sends to @p peerUserId into the open conversation's rows (opened again, 17g-2b). */
+    void showSendStates(const QString& peerUserId);
+
+    /** @brief Reads the account's kept send states back (17g-2b), once its vault is open. */
+    void loadSendStates();
+
+    /** @brief Writes what is pending and forgets every send state (sign-out). */
+    void forgetSendStates();
+
+    /**
+     * @brief Moves the kept first messages to addresses nobody was found at along their lifecycle (17g-2b,
+     *        plexusui::unansweredState()): on every change of the linked servers, hourly, and when one is kept.
+     */
+    void tickUnanswered();
+
+    /** @return The file the account's send states are kept in. */
+    static QString sendStatesPath(const QString& accountId);
 
     /** @brief A held request's first message, now that its session is made: read like any message (17g-2). */
     void takeFirstMessage(const synapsys::controller::dmwire::Incoming& message) { onDmMessageReceived(message); }
@@ -433,6 +474,12 @@ signals:
      * @param payload What the marker carries; KeyLogController reads and checks it.
      */
     void logHeadReceived(const QString& peerUserId, const QString& payload);
+
+    /** @brief Another device of one's own says a request to a linked server's person went (or ended) (17g-2b). */
+    void remotePendingElsewhere(const QString& peerUserId, bool pending);
+
+    /** @brief A linked server's person told a server's head as they hold it (17g-2b); KeyLogController checks it. */
+    void peerHeadReceived(const QString& peerUserId, const QString& payload);
 
     /**
      * @brief Another device of one's own sent a call signal to a person (its copy).
@@ -597,6 +644,17 @@ private:
     QHash<QString, QString> firstSendIds_;   ///< Peer -> the send id of the first message its requests carried.
     std::function<bool(const QString&)> awaitingFirst_;
     std::function<bool(const QString&, const QJsonObject&)> sendFirst_;
+    std::function<bool(const QString&)> keepFirstHere_;
+    QString sendStatesAccount_;              ///< Whose send states sendStates_ holds; empty before loadSendStates().
+    QTimer* sendStatesSave_ = nullptr;       ///< Writes them a moment after a change.
+    QTimer* unansweredTick_ = nullptr;       ///< tickUnanswered() hourly.
+
+    /** @brief Writes the send states now (sealed under the master key; only conversations that keep history). */
+    void saveSendStates();
+
+    /** @brief Kept here instead of sent, for an address nobody was found at (17g-2b): edits, deletes, reactions, later messages. */
+    void keepUnansweredHere(const Outgoing& out);
+    std::function<bool(const QString&)> reopenFirst_;
 
     /** @brief Sends now if sessions are known, else waits for them (and asks). */
     bool deliver(Outgoing out);

@@ -9,6 +9,7 @@
 #include "src/model/ChannelType.h"
 
 #include <functional>
+#include <optional>
 #include <QDateTime>
 
 #include <QStyledItemDelegate>
@@ -42,6 +43,29 @@ public:
 
     /** @return What "Remind them" says: itself, or how long ago they were reminded. */
     QString remindText(const QModelIndex& index) const;
+
+    /** @brief A linked server's person as the author of a message (17g-2b): their name, then their server's badge and name@alias. */
+    struct RemoteAuthor {
+        QString name;      ///< Their username ("#<userId>" while not known), drawn bold.
+        QString address;   ///< name@alias, drawn after the badge.
+        QString server;    ///< Their server's alias, on the badge.
+    };
+
+    /** @brief Where a message's author is looked up as a linked server's person (by its model number); empty for none. */
+    void setRemoteAuthor(std::function<std::optional<RemoteAuthor>(quint64)> lookup) { remoteAuthor_ = std::move(lookup); }
+
+    /** @brief Which state line a send to a linked server's person shows (17g-2b, controller::plexusui::SendLine). */
+    enum class SendLineKind { None, Waiting, NotSent };
+
+    /** @brief A message's state line: which, the server it waits for, and why it was not sent. */
+    struct SendLineView {
+        SendLineKind kind = SendLineKind::None;
+        QString alias;     ///< Waiting: the server.
+        QString error;     ///< NotSent: why, in words, for the tooltip; empty when not known.
+    };
+
+    /** @brief Where a message's state line comes from (asked only for a row with a SendStateRole); empty for none. */
+    void setSendLine(std::function<SendLineView(const QModelIndex&)> line) { sendLine_ = std::move(line); }
 
     /**
      * @brief Paints one message row.
@@ -488,6 +512,9 @@ public:
      */
     /** @brief A missed DM call's line was clicked: call back. */
     void callBackRequested();
+
+    /** @brief Retry under a message to a linked server's person that was not sent (17g-2b). */
+    void retryRequested(const QString& messageId);
 
     void noticeClicked(const QString& messageId);
 
@@ -1161,8 +1188,27 @@ private:
     /** @brief Paints a forum post's tags, whether it is solved, and its title. */
     void paintForumHead(QPainter* painter, const QRect& band, const QModelIndex& index, const QFont& font) const;
 
-    /** @return The bands under a row's message: how many replies, under a forum thread's opening post. */
+    /** @return The bands under a row's message: how many replies, under a forum thread's opening post; a send's state line. */
     int bandsBelowHeight(const QModelIndex& index) const;
+
+    /** @return A message's state line (17g-2b), from setSendLine(). */
+    SendLineView sendLineOf(const QModelIndex& index) const;
+
+    /** @return The height of a message's state line; 0 for none. */
+    int sendLineHeight(const QModelIndex& index) const;
+
+    /** @return Where Retry is on a row's state line; empty unless it is "Not sent". */
+    QRect sendLineRetryRect(const QRect& row, const QModelIndex& index) const;
+
+    /** @brief Paints a message's state line in @p band: the clock and "Waiting for …", or "Not sent" and Retry. */
+    void paintSendLine(QPainter* painter, const QRect& band, const QModelIndex& index, const QFont& font) const;
+
+    std::function<std::optional<RemoteAuthor>(quint64)> remoteAuthor_;
+    std::function<SendLineView(const QModelIndex&)> sendLine_;
+
+    /** @brief The state line's icon, and what the line takes besides its words' height. */
+    static constexpr int kSendLineIcon = 12;
+    static constexpr int kSendLinePad = 4;
 
     /** @brief Paints the line under a forum thread's opening post that says how many replies it has. */
     void paintRepliesBand(QPainter* painter, const QRect& band, const QModelIndex& index, const QFont& font) const;

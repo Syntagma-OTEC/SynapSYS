@@ -10,6 +10,7 @@
 #include "src/ui/components/views/UnreadBadge.h"
 #include "src/theme/ThemeColors.h"
 #include "src/ui/Icons.h"
+#include "src/ui/components/elements/Plexus/PlexusBadge.h"
 
 #include <QApplication>
 #include <QPainter>
@@ -21,6 +22,7 @@ namespace {
     constexpr int kTick      = 14;
     constexpr int kBell      = 13;
     constexpr int kPhone     = 16;  ///< The phone of a call with them, at the row's end.
+    constexpr int kBadge     = 14;  ///< A linked server's badge on its person's picture (board PlexusDMSidebar).
 
     /** @brief How strong a muted conversation's row is drawn. */
     constexpr qreal kMutedOpacity = 0.5;
@@ -69,18 +71,30 @@ void DmConversationsDelegate::paint(QPainter* painter, const QStyleOptionViewIte
                    : request && !request->preview.isEmpty() ? request->preview.simplified()
                    : QCoreApplication::translate("DmConversationsDelegate", "label.requestFromOtherServer");
     }
+    // A linked server's person (17g-2b): "Waiting for kestrel · 1" while sends to them wait, "Request sent" once a
+    // request went; else the usual line.
+    const bool remote = synapsys::network::peer::isRemote(peer);
+    const RowLine line = remote && !held && call.isEmpty() && rowLine_ ? rowLine_(peer) : RowLine{};
     const QString custom = !remoteHeld.isEmpty() ? remoteHeld
                          : held ? QCoreApplication::translate("DmConversationsDelegate", "label.verifyToAccept")
+                         : !line.text.isEmpty() ? line.text
                          : call.isEmpty() ? index.data(DmConversationsModel::PeerCustomStatusRole).toString() : call;
     const int unread = index.data(DmConversationsModel::UnreadCountRole).toInt();
     const bool verified = index.data(DmConversationsModel::VerifiedRole).toBool();
     const auto presence = static_cast<UsersTreeModel::UserStatus>(index.data(DmConversationsModel::PeerPresenceRole).toInt());
 
     const QRect avatarRect(rect.left() + 10, rect.top() + (rect.height() - kAvatar) / 2, kAvatar, kAvatar);
-    PresenceAvatar::paint(painter, avatarRect,
-                          MemberItemDelegate::avatarFor(name, index.data(DmConversationsModel::PeerAvatarRole).toString(),
-                                                        kAvatar, QColor(), QColor()),
-                          UsersTreeModel::markFor(presence), host ? host->devicePixelRatioF() : qApp->devicePixelRatio());
+    if (remote) {
+        // No presence across servers (17h): their server's badge where the presence would be, ringed in the panel's color.
+        const QString server = serverOf_ ? serverOf_(peer) : QString();
+        synapsys::ui::plexus::paintPersonWithBadge(painter, avatarRect, name, server, kBadge,
+                                                   synapsys::theme::ThemeColors::instance().color(QStringLiteral("bg-panel")));
+    } else {
+        PresenceAvatar::paint(painter, avatarRect,
+                              MemberItemDelegate::avatarFor(name, index.data(DmConversationsModel::PeerAvatarRole).toString(),
+                                                            kAvatar, QColor(), QColor()),
+                              UsersTreeModel::markFor(presence), host ? host->devicePixelRatioF() : qApp->devicePixelRatio());
+    }
 
     QFont nameFont = option.font;
     nameFont.setWeight(unread > 0 ? QFont::Bold : QFont::Medium);
@@ -124,6 +138,7 @@ void DmConversationsDelegate::paint(QPainter* painter, const QStyleOptionViewIte
         QColor muted = text;
         muted.setAlphaF(0.62);
         if (!call.isEmpty()) muted = synapsys::theme::ThemeColors::instance().color(QStringLiteral("status-online"));
+        else if (line.warning) muted = synapsys::theme::ThemeColors::instance().color(QStringLiteral("warning-icon"));
         painter->setFont(statusFont);
         painter->setPen(muted);
         painter->drawText(QRect(textX, top + nfm.height(), textW, sfm.height()), Qt::AlignLeft | Qt::AlignVCenter,

@@ -63,6 +63,7 @@
 #include "src/controllers/DmCallController.h"
 #include "src/controllers/dm/FirstContactController.h"
 #include "src/controllers/dm/KeyLogController.h"
+#include "src/controllers/dm/PlexusUiController.h"
 #include "src/controllers/VoiceViewController.h"
 #include "src/controllers/SchedulingController.h"
 #include "src/controllers/TemplateImportController.h"
@@ -434,6 +435,7 @@ private:
     synapsys::controller::DmCallController* dmCallController_ = nullptr;
     synapsys::controller::FirstContactController* firstContactController_ = nullptr;
     synapsys::controller::KeyLogController* keyLogController_ = nullptr;
+    synapsys::controller::PlexusUiController* plexusUiController_ = nullptr;
 
     /** @brief Requests from other servers (17g-2), as the login profile or the last accepted change said: "linked" or "off". */
     QString plexusRequests_ = QStringLiteral("linked");

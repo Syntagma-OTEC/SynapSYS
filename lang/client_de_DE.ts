@@ -381,6 +381,14 @@ Neue Identität: %3</translation>
             <source>messageBox.plexusLogForked.body</source>
             <translation>Das Schlüsselprotokoll von %1 widerspricht sich, darum kann keine neue Unterhaltung mit Leuten von dort beginnen. Wende dich an den Betreiber deines Servers.</translation>
         </message>
+        <message>
+            <source>messageBox.noSuchMember.title</source>
+            <translation>Kein solches Mitglied</translation>
+        </message>
+        <message>
+            <source>messageBox.noSuchMember.body</source>
+            <translation>Niemand namens %1 ist Mitglied dieses Servers.</translation>
+        </message>
     </context>
     <context>
         <name>DateTimeFormat</name>
@@ -649,6 +657,10 @@ Neue Identität: %3</translation>
         <message>
             <source>button.unblock</source>
             <translation>Entblocken</translation>
+        </message>
+        <message>
+            <source>placeholder.messageRemote</source>
+            <translation>Nachricht an %1</translation>
         </message>
     </context>
     <context>
@@ -4287,6 +4299,22 @@ In deiner E-Mail-App öffnen?</translation>
             <source>label.deviceLineRemoved</source>
             <translation>%1 · %2</translation>
         </message>
+        <message>
+            <source>label.waitingFor</source>
+            <translation>Wartet auf %1 · wird gesendet, sobald er wieder da ist (bis zu 7 Tage)</translation>
+        </message>
+        <message>
+            <source>label.notSent</source>
+            <translation>Nicht gesendet</translation>
+        </message>
+        <message>
+            <source>action.retry</source>
+            <translation>Erneut senden</translation>
+        </message>
+        <message>
+            <source>tooltip.notSent</source>
+            <translation>Nicht gesendet. „Erneut senden“ schickt sie noch einmal.</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageModel</name>
@@ -7403,6 +7431,14 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>label.keyLogAlarmLinked</source>
             <translation>Dieses Gerät hat zwei Versionen des Schlüsselprotokolls von %1 gefunden. Begegne neuen Schlüsseln von Leuten auf %1 mit Misstrauen, bis dessen Betreiber es erklärt.</translation>
+        </message>
+        <message>
+            <source>label.plexusNudge</source>
+            <translation>Zwei Server tragen diese Unterhaltung. Vergleiche einmal die Sicherheitswörter mit %1, persönlich oder in einem Anruf, dem du vertraust, damit keiner der beiden Server einen Schlüssel unterschieben kann.</translation>
+        </message>
+        <message>
+            <source>button.plexusCompare</source>
+            <translation>Sicherheitswörter vergleichen</translation>
         </message>
     </context>
     <context>
@@ -11108,6 +11144,14 @@ Was entschieden wird, und warum jetzt.
         <message>
             <source>tooltip.safetyWords</source>
             <translation>Sicherheitswörter</translation>
+        </message>
+        <message>
+            <source>label.carriedBy</source>
+            <translation>Getragen von %1 und %2 · Ende-zu-Ende-verschlüsselt</translation>
+        </message>
+        <message>
+            <source>tooltip.conversationInfo</source>
+            <translation>Infos zur Unterhaltung</translation>
         </message>
     </context>
     <context>
@@ -23919,6 +23963,213 @@ Erreicht unter %2</translation>
         <message>
             <source>label.oldServerKey</source>
             <translation>%1 · alter Schlüssel</translation>
+        </message>
+    </context>
+    <context>
+        <name>MessagesList</name>
+        <message>
+            <source>button.newMessage</source>
+            <translation>Neue Nachricht</translation>
+        </message>
+        <message>
+            <source>label.requests</source>
+            <translation>Anfragen</translation>
+        </message>
+        <message>
+            <source>label.directMessages</source>
+            <translation>DIREKTNACHRICHTEN</translation>
+        </message>
+    </context>
+    <context>
+        <name>RequestsView</name>
+        <message>
+            <source>label.ageJustNow</source>
+            <translation>gerade eben</translation>
+        </message>
+        <message>
+            <source>label.ageMinutes</source>
+            <translation>vor %1 Min.</translation>
+        </message>
+        <message>
+            <source>label.ageHours</source>
+            <translation>vor %1 Std.</translation>
+        </message>
+        <message>
+            <source>label.ageDays</source>
+            <translation>vor %1 T.</translation>
+        </message>
+        <message>
+            <source>label.noRequests</source>
+            <translation>Keine Anfragen offen.</translation>
+        </message>
+        <message>
+            <source>button.requestSettings</source>
+            <translation>Einstellungen für Anfragen</translation>
+        </message>
+        <message>
+            <source>label.requestFromLinked</source>
+            <translation>%1 · von einem verbundenen Server · %2</translation>
+        </message>
+        <message>
+            <source>label.requestFromHere</source>
+            <translation>%1 · von diesem Server · %2</translation>
+        </message>
+        <message>
+            <source>label.previewOpening</source>
+            <translation>Die erste Nachricht wird gleich geöffnet.</translation>
+        </message>
+        <message>
+            <source>label.previewTooLarge</source>
+            <translation>Nachricht zu groß für eine Vorschau</translation>
+        </message>
+        <message>
+            <source>label.acceptFailed</source>
+            <translation>Annehmen hat nicht geklappt. Wähle „Annehmen“, um es noch einmal zu versuchen.</translation>
+        </message>
+        <message>
+            <source>label.requestNoteLinked</source>
+            <translation>Links und Bilder bleiben verborgen, bis du annimmst. %1 sieht nicht, dass du das gelesen hast.</translation>
+        </message>
+        <message>
+            <source>label.requestNoteHere</source>
+            <translation>Vergleiche die Sicherheitswörter mit %1, um anzunehmen. Niemand sieht, dass du das gelesen hast.</translation>
+        </message>
+        <message>
+            <source>button.accept</source>
+            <translation>Annehmen</translation>
+        </message>
+        <message>
+            <source>button.delete</source>
+            <translation>Löschen</translation>
+        </message>
+        <message>
+            <source>button.verifyToAccept</source>
+            <translation>Zum Annehmen verifizieren</translation>
+        </message>
+        <message>
+            <source>button.decline</source>
+            <translation>Ablehnen</translation>
+        </message>
+    </context>
+    <context>
+        <name>RemoteProfilePanel</name>
+        <message>
+            <source>label.server</source>
+            <translation>SERVER</translation>
+        </message>
+        <message>
+            <source>label.linkedBy</source>
+            <translation>%1 · verbunden über %2</translation>
+        </message>
+        <message>
+            <source>label.serverNote</source>
+            <translation>Name von %1 zwischengespeichert. Keine Tippanzeige über Server hinweg.</translation>
+        </message>
+        <message>
+            <source>label.safetyWords</source>
+            <translation>SICHERHEITSWÖRTER</translation>
+        </message>
+        <message>
+            <source>label.compared</source>
+            <translation>Verglichen</translation>
+        </message>
+        <message>
+            <source>label.notCompared</source>
+            <translation>Noch nicht verglichen</translation>
+        </message>
+        <message>
+            <source>label.serverSees</source>
+            <translation>%1 sieht, dass ihr beiden schreibt, wann und wie viel, aber nie, was ihr sagt.</translation>
+        </message>
+    </context>
+    <context>
+        <name>NewMessageDialog</name>
+        <message>
+            <source>label.newMessageTitle</source>
+            <translation>Neue Nachricht</translation>
+        </message>
+        <message>
+            <source>button.close</source>
+            <translation>Schließen</translation>
+        </message>
+        <message>
+            <source>label.to</source>
+            <translation>An</translation>
+        </message>
+        <message>
+            <source>placeholder.to</source>
+            <translation>Name oder name@server</translation>
+        </message>
+        <message>
+            <source>label.toHint</source>
+            <translation>Ein Name auf %1 oder name@server für einen verbundenen Server.</translation>
+        </message>
+        <message>
+            <source>label.linkedServers</source>
+            <translation>VERBUNDENE SERVER</translation>
+        </message>
+        <message>
+            <source>label.identityNote</source>
+            <translation>%1 verrät nie, ob es einen Namen gibt. Name und Bild erscheinen, sobald %2 antwortet.</translation>
+        </message>
+        <message>
+            <source>label.requestNote</source>
+            <translation>Deine erste Nachricht kommt als Anfrage an. %1 sieht sie nur, wenn Anfragen von anderen Servern erlaubt sind, und entscheidet selbst, ob geantwortet wird.</translation>
+        </message>
+        <message>
+            <source>label.contactLinkNote</source>
+            <translation>Du hast einen Kontaktlink? Füge ihn bei „An“ ein. Er überspringt die Suche und hinterlegt die Schlüssel.</translation>
+        </message>
+        <message>
+            <source>label.notLinked</source>
+            <translation>%1 ist mit keinem Server namens %2 verbunden. Bitte den Betreiber deines Servers, ihn zu verbinden.</translation>
+        </message>
+        <message>
+            <source>button.cancel</source>
+            <translation>Abbrechen</translation>
+        </message>
+        <message>
+            <source>button.openContactLink</source>
+            <translation>Kontaktlink öffnen</translation>
+        </message>
+        <message>
+            <source>button.writeTo</source>
+            <translation>%1 schreiben</translation>
+        </message>
+        <message>
+            <source>button.write</source>
+            <translation>Schreiben</translation>
+        </message>
+    </context>
+    <context>
+        <name>PlexusUiController</name>
+        <message>
+            <source>label.waitingRow</source>
+            <translation>Wartet auf %1 · %2</translation>
+        </message>
+        <message>
+            <source>label.requestSent</source>
+            <translation>Anfrage gesendet</translation>
+        </message>
+        <message>
+            <source>label.requestsTitle</source>
+            <translation>Anfragen</translation>
+        </message>
+        <message>
+            <source>label.requestsNote</source>
+            <translation>%1 offen · niemand erfährt, dass du eine Anfrage gesehen hast</translation>
+        </message>
+        <message>
+            <source>label.thisServer</source>
+            <translation>dieser Server</translation>
+        </message>
+        <message>
+            <source>tooltip.notSentExpired</source>
+            <translation>%1 hat sie nicht rechtzeitig angenommen (7 Tage). „Erneut senden“ schickt sie noch einmal.</translation>
+        </message>
+        <message>
+            <source>tooltip.notSentRefused</source>
+            <translation>%1 hat sie abgelehnt (%2). „Erneut senden“ schickt sie noch einmal.</translation>
         </message>
     </context>
 </TS>

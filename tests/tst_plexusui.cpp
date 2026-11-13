@@ -1,0 +1,480 @@
+/**
+ * @file tst_plexusui.cpp
+ * @brief The decisions behind the cross-server DM screens (17g-2b): the New message dialog's To field, the same outcome
+ *        for a name found and a name not found, the send state lines, the rows' lines, the Requests view's cards, and
+ *        the peer-head gossip.
+ * @author SashexSRB
+ */
+
+#include <QtTest>
+
+#include "src/controllers/dm/DmWire.h"
+#include "src/controllers/dm/PlexusUi.h"
+#include "src/network/KeyLog.h"
+#include "src/network/PeerRef.h"
+#include "src/utils/DmControl.h"
+
+#include <sodium.h>
+
+using namespace synapsys::controller;
+using namespace synapsys::network;
+using plexusui::To;
+namespace DmControl = synapsys::utils::DmControl;
+
+namespace {
+    const QString kTag = QStringLiteral("0123456789abcdef0123456789abcdef");
+    const QString kOtherTag = QStringLiteral("fedcba9876543210fedcba9876543210");
+
+    keylog::SignedHead head(quint64 size, char rootByte, char sigByte = 's') {
+        keylog::SignedHead h;
+        h.size = size;
+        h.root = QByteArray(32, rootByte);
+        h.timestampMs = 1700000000000;
+        h.signature = QByteArray(64, sigByte);
+        return h;
+    }
+
+    FirstContactStore::HeldRequest held(const QString& from, qint64 at, const QString& preview = QString(), bool tooLarge = false) {
+        FirstContactStore::HeldRequest r;
+        r.fromUserId = from;
+        r.receivedMs = at;
+        r.preview = preview;
+        r.firstTooLarge = tooLarge;
+        return r;
+    }
+}
+
+class TestPlexusUi : public QObject {
+    Q_OBJECT
+
+private slots:
+    void initTestCase() { QVERIFY(sodium_init() >= 0); }
+
+    // --- New message ------------------------------------------------------------------------
+
+    void toFieldDecisions() {
+        const QStringList linked{ QStringLiteral("kestrel"), QStringLiteral("basalt") };
+        auto kind = [&](const QString& typed, bool known = true) { return plexusui::readTo(typed, linked, known).kind; };
+
+        QCOMPARE(kind(QString()), To::Kind::Empty);
+        QCOMPARE(kind(QStringLiteral("   ")), To::Kind::Empty);
+
+        // Here: a name, or a name mentioned with one '@'.
+        To local = plexusui::readTo(QStringLiteral(" robin "), linked, true);
+        QCOMPARE(local.kind, To::Kind::Local);
+        QCOMPARE(local.name, QStringLiteral("robin"));
+        QCOMPARE(plexusui::readTo(QStringLiteral("@robin"), linked, true).name, QStringLiteral("robin"));
+        QCOMPARE(kind(QStringLiteral("@robin")), To::Kind::Local);
+
+        // A linked server: name@alias, the alias in any case.
+        To remote = plexusui::readTo(QStringLiteral("juno@Kestrel"), linked, true);
+        QCOMPARE(remote.kind, To::Kind::Remote);
+        QCOMPARE(remote.name, QStringLiteral("juno"));
+        QCOMPARE(remote.alias, QStringLiteral("kestrel"));
+
+        // Not linked: said, nothing asked; before the linked servers are known, taken (the lookup waits for them).
+        To aurora = plexusui::readTo(QStringLiteral("sky@aurora"), linked, true);
+        QCOMPARE(aurora.kind, To::Kind::NotLinked);
+        QCOMPARE(aurora.alias, QStringLiteral("aurora"));
+        QCOMPARE(kind(QStringLiteral("sky@aurora"), false), To::Kind::Remote);
+
+        // A contact link goes the 17b way.
+        QCOMPARE(kind(QStringLiteral("synapsys://chat.example/u/juno#00.11")), To::Kind::ContactLink);
+        QCOMPARE(kind(QStringLiteral("SYNAPSYS://x")), To::Kind::ContactLink);
+
+        // Anything else.
+        for (const char* bad : { "two words", "juno@@kestrel", "@juno@kestrel", "juno@", "juno@1kestrel", "a", "juno@kes trel",
+                                 "-juno", "juno@kestrel.example" })
+            QVERIFY2(kind(QString::fromLatin1(bad)) == To::Kind::Invalid, bad);
+    }
+
+    void foundAndNotFoundOpenTheSame() {
+        using S = dmwire::Lookup::Status;
+        QCOMPARE(plexusui::afterLookup(S::Found), plexusui::Opens::PendingConversation);
+        QCOMPARE(plexusui::afterLookup(S::NotFound), plexusui::afterLookup(S::Found));
+        QCOMPARE(plexusui::afterLookup(S::NotLinked), plexusui::Opens::NotLinkedNotice);
+        for (S s : { S::Unreachable, S::NotSupported, S::RateLimited, S::LogForked, S::Other })
+            QCOMPARE(plexusui::afterLookup(s), plexusui::Opens::FailedNotice);
+
+        // Not found: a store key like a found one's (same tag, a userId), the same each time, never a server's id.
+        const QString key = peer::unansweredKey(kTag, QStringLiteral("Nobody"));
+        QVERIFY(peer::isRemote(key));
+        QVERIFY(peer::isKey(key));
+        QCOMPARE(peer::tagOf(key), kTag);
+        QVERIFY(peer::isUserId(peer::userIdOf(key)));
+        QVERIFY(peer::userIdOf(key).toULongLong() >= (quint64(1) << 63));
+        QCOMPARE(key, peer::unansweredKey(kTag, QStringLiteral("nobody")));
+        QVERIFY(key != peer::unansweredKey(kOtherTag, QStringLiteral("nobody")));
+        QVERIFY(key != peer::unansweredKey(kTag, QStringLiteral("nobody2")));
+        QVERIFY(peer::isUnanswered(key));
+        QVERIFY(peer::numericId(key) != 0);
+        QVERIFY(peer::unansweredKey(QStringLiteral("nottag"), QStringLiteral("x")).isEmpty());
+        QVERIFY(peer::unansweredKey(kTag, QString()).isEmpty());
+
+        // A found person's key, and anyone here, are never taken for one.
+        QVERIFY(!peer::isUnanswered(peer::remoteKey(kTag, QStringLiteral("4021"))));
+        QVERIFY(!peer::isUnanswered(peer::remoteKey(kTag, QStringLiteral("9223372036854775807"))));
+        QVERIFY(!peer::isUnanswered(QStringLiteral("17")));
+        QVERIFY(!peer::isUnanswered(QStringLiteral("9223372036854775808")));
+
+        // Shown alike: name@alias once the name is noted.
+        QCOMPARE(peer::shown(QStringLiteral("nobody"), peer::userIdOf(key), QStringLiteral("kestrel")), QStringLiteral("nobody@kestrel"));
+        QCOMPARE(peer::shown(QStringLiteral("juno"), QStringLiteral("4021"), QStringLiteral("kestrel")), QStringLiteral("juno@kestrel"));
+
+        // And their first messages stand alike: queued, so the same line and row line while the link is up or down.
+        for (bool up : { true, false }) {
+            QCOMPARE(plexusui::sendLine(dmwire::SendState::Queued, up), plexusui::sendLine(dmwire::SendState::Queued, up));
+            QCOMPARE(plexusui::rowLine(1, up, true).kind, up ? plexusui::RowLine::Kind::RequestSent : plexusui::RowLine::Kind::Waiting);
+        }
+
+        // A found one's request is delivered once held: drawn as the queued one with the link up (no line).
+        QCOMPARE(plexusui::sendLine(dmwire::SendState::Delivered, true), plexusui::sendLine(dmwire::SendState::Queued, true));
+        QCOMPARE(plexusui::rowLine(0, true, true).kind, plexusui::rowLine(1, true, true).kind);
+    }
+
+    // --- State lines ----------------------------------------------------------------------------
+
+    void sendLines() {
+        using L = plexusui::SendLine;
+        using St = dmwire::SendState;
+        QCOMPARE(plexusui::sendLine(St::None, true), L::None);
+        QCOMPARE(plexusui::sendLine(St::None, false), L::None);
+        QCOMPARE(plexusui::sendLine(St::Queued, true), L::None);
+        QCOMPARE(plexusui::sendLine(St::Queued, false), L::Waiting);
+        QCOMPARE(plexusui::sendLine(St::Delivered, true), L::None);
+        QCOMPARE(plexusui::sendLine(St::Delivered, false), L::None);
+        for (bool up : { true, false }) {
+            QCOMPARE(plexusui::sendLine(St::Expired, up), L::NotSent);
+            QCOMPARE(plexusui::sendLine(St::Refused, up), L::NotSent);
+        }
+    }
+
+    void rowLines() {
+        using K = plexusui::RowLine::Kind;
+        QCOMPARE(plexusui::rowLine(0, true, false).kind, K::Usual);
+        QCOMPARE(plexusui::rowLine(0, false, false).kind, K::Usual);
+        QCOMPARE(plexusui::rowLine(3, true, false).kind, K::Usual);
+        const plexusui::RowLine waiting = plexusui::rowLine(3, false, false);
+        QCOMPARE(waiting.kind, K::Waiting);
+        QCOMPARE(waiting.count, 3);
+        QCOMPARE(plexusui::rowLine(0, false, true).kind, K::RequestSent);
+        QCOMPARE(plexusui::rowLine(2, false, true).kind, K::Waiting);
+    }
+
+    void sendStatesByMessage() {
+        const QString juno = peer::remoteKey(kTag, QStringLiteral("4021"));
+        const QString mika = peer::remoteKey(kOtherTag, QStringLiteral("77"));
+        dmwire::SendStates states;
+        const QString a = dmwire::newSendId(), b = dmwire::newSendId(), c = dmwire::newSendId(), d = dmwire::newSendId(),
+                      e = dmwire::newSendId();
+        states.sent(a, juno, QStringLiteral("m1"));
+        states.sent(b, juno, QStringLiteral("m2"));
+        states.sent(c, juno, QString());           // a control: never counted
+        states.sent(d, mika, QStringLiteral("m3"));
+        for (const QString& id : { a, b, c, d }) states.apply(id, dmwire::SendState::Queued);
+        QCOMPARE(states.queuedFor(juno), 2);
+        QCOMPARE(states.queuedFor(mika), 1);
+
+        // Refused, then tried again under a new send id (the same message): the newest send counts.
+        states.apply(b, dmwire::SendState::Refused, QStringLiteral("DEVICES_CHANGED"));
+        QCOMPARE(states.queuedFor(juno), 1);
+        QCOMPARE(states.entryOfMessage(juno, QStringLiteral("m2"))->error, QStringLiteral("DEVICES_CHANGED"));
+        states.sent(e, juno, QStringLiteral("m2"));
+        states.apply(e, dmwire::SendState::Queued);
+        QCOMPARE(states.entryOfMessage(juno, QStringLiteral("m2"))->state, dmwire::SendState::Queued);
+        QCOMPARE(states.queuedFor(juno), 2);
+        const QList<dmwire::SendStates::Entry> to = states.messagesTo(juno);
+        QCOMPARE(to.size(), 2);
+        QCOMPARE(to.at(0).messageId, QStringLiteral("m1"));
+        QCOMPARE(to.at(1).messageId, QStringLiteral("m2"));
+        QVERIFY(!states.entryOfMessage(juno, QStringLiteral("m3")));
+        QVERIFY(!states.entryOfMessage(juno, QString()));
+    }
+
+    void unansweredLivesLikeAFoundRequest() {
+        using St = dmwire::SendState;
+        const qint64 day = 24LL * 3600 * 1000;
+        const qint64 t0 = 1700000000000;
+
+        // What a found request's home server says over time (statuses), against what the client derives for an
+        // address nobody was found at from the link and the clock alone: the same states, so the same lines.
+        struct Case { const char* name; QList<QPair<qint64, bool>> link; St found; };
+        const QList<Case> cases{
+            { "link up when written", { { 0, true } }, St::Delivered },
+            { "down, then up after two days", { { 0, false }, { 2 * day, true } }, St::Delivered },
+            { "down for six days", { { 0, false }, { 6 * day, false } }, St::Queued },
+            { "down for eight days", { { 0, false }, { 8 * day, false } }, St::Expired },
+            { "down eight days, then up", { { 0, false }, { 8 * day, false }, { 9 * day, true } }, St::Expired },
+        };
+        for (const Case& c : cases) {
+            St unanswered = St::Queued;
+            for (const auto& [at, up] : c.link) unanswered = plexusui::unansweredState(unanswered, up, t0, t0 + at);
+            QVERIFY2(unanswered == c.found, c.name);
+            const bool upNow = c.link.last().second;
+            QVERIFY2(plexusui::sendLine(unanswered, upNow) == plexusui::sendLine(c.found, upNow), c.name);
+        }
+
+        // Final states stay; a clock set back keeps it queued.
+        QCOMPARE(plexusui::unansweredState(St::Delivered, false, t0, t0 + 30 * day), St::Delivered);
+        QCOMPARE(plexusui::unansweredState(St::Refused, true, t0, t0), St::Refused);
+        QCOMPARE(plexusui::unansweredState(St::Queued, false, t0, t0 - day), St::Queued);
+        QCOMPARE(plexusui::unansweredState(St::Queued, false, t0, t0 + plexusui::kQueueLifeMs), St::Expired);
+    }
+
+    void sendStatesSurviveARestart() {
+        const QString juno = peer::remoteKey(kTag, QStringLiteral("4021"));
+        const QString robin = peer::remoteKey(kOtherTag, QStringLiteral("5"));
+        dmwire::SendStates states;
+        const QString a = dmwire::newSendId(), b = dmwire::newSendId(), c = dmwire::newSendId(), d = dmwire::newSendId();
+        states.sent(a, juno, QStringLiteral("m1"), false, 1000);
+        states.markFirst(a);
+        states.apply(a, dmwire::SendState::Queued);
+        states.sent(b, juno, QStringLiteral("m2"), true, 2000);
+        states.apply(b, dmwire::SendState::Queued);
+        states.apply(b, dmwire::SendState::Refused, QStringLiteral("DEVICES_CHANGED"));
+        states.sent(c, juno, QString(), false, 3000);       // a control: not kept
+        states.apply(c, dmwire::SendState::Queued);
+        states.sent(d, robin, QStringLiteral("m3"), false, 4000);   // a conversation that keeps nothing: not kept
+        states.apply(d, dmwire::SendState::Queued);
+        const QJsonArray kept = states.toJson([&](const QString& p) { return p == juno; });
+        QCOMPARE(kept.size(), 2);
+
+        dmwire::SendStates back;
+        back.fromJson(kept);
+        QCOMPARE(back.size(), 2);
+        const auto first = back.entry(a);
+        QVERIFY(first && first->first && !first->edit && first->sentMs == 1000);
+        QCOMPARE(first->state, dmwire::SendState::Queued);
+        const auto edit = back.entry(b);
+        QVERIFY(edit && edit->edit);
+        QCOMPARE(edit->state, dmwire::SendState::Refused);
+        QCOMPARE(edit->error, QStringLiteral("DEVICES_CHANGED"));
+
+        // A later status still moves it on.
+        QVERIFY(back.apply(a, dmwire::SendState::Delivered));
+        QCOMPARE(back.stateOfMessage(juno, QStringLiteral("m1")), dmwire::SendState::Delivered);
+
+        // Malformed rows are left out; what is held already stays.
+        QJsonArray bad = kept;
+        bad.append(QJsonObject{ { "id", "x" }, { "peer", juno }, { "message", "m9" }, { "state", 1 }, { "at", 1.0 } });
+        bad.append(QJsonObject{ { "id", dmwire::newSendId() }, { "peer", "17" }, { "message", "m9" }, { "state", 1 }, { "at", 1.0 } });
+        bad.append(QJsonObject{ { "id", dmwire::newSendId() }, { "peer", juno }, { "message", "m9" }, { "state", 9 }, { "at", 1.0 } });
+        bad.append(QJsonObject{ { "id", dmwire::newSendId() }, { "peer", juno }, { "message", "m9" }, { "state", 1 }, { "at", 0.0 } });
+        bad.append(QJsonObject{ { "id", dmwire::newSendId() }, { "peer", juno }, { "message", "m9" }, { "state", 4 }, { "at", 5.0 },
+                                { "error", "not a word" } });
+        dmwire::SendStates again;
+        again.fromJson(bad);
+        QCOMPARE(again.size(), 3);
+        QVERIFY(again.entryOfMessage(juno, QStringLiteral("m9"))->error.isEmpty());
+
+        // Error words as the servers write them, nothing else.
+        QCOMPARE(dmwire::errorWord(QStringLiteral("NO_DM_SESSION")), QStringLiteral("NO_DM_SESSION"));
+        QVERIFY(dmwire::errorWord(QStringLiteral("no")).isEmpty());
+        QVERIFY(dmwire::errorWord(QString(65, QLatin1Char('A'))).isEmpty());
+        QVERIFY(dmwire::errorWord(QStringLiteral("A\nB")).isEmpty());
+    }
+
+    void unansweredRangeIsLocalOnly() {
+        // No frame may name an id in the range kept for addresses nobody was found at.
+        QJsonObject frame{ { "fromUserId", QStringLiteral("9223372036854775808") } };
+        QVERIFY(!dmwire::normalize(frame, kTag, QStringLiteral("fromUserId")));
+        QJsonObject local{ { "fromUserId", QStringLiteral("9223372036854775809") } };
+        QVERIFY(!dmwire::normalize(local, QString()));
+        QJsonObject fine{ { "fromUserId", QStringLiteral("9223372036854775807") } };
+        QVERIFY(dmwire::normalize(fine, kTag, QStringLiteral("fromUserId")));
+        QCOMPARE(fine.value("fromUserId").toString(), peer::remoteKey(kTag, QStringLiteral("9223372036854775807")));
+
+        // The own-device name marker: a remote key and a username, nothing else.
+        const QString key = peer::remoteKey(kTag, QStringLiteral("4021"));
+        QString k, n;
+        QVERIFY(DmControl::parsePeerName(DmControl::encodePeerName(key, QStringLiteral("juno")), k, n));
+        QCOMPARE(k, key);
+        QCOMPARE(n, QStringLiteral("juno"));
+        QCOMPARE(DmControl::parse(DmControl::encodePeerName(key, QStringLiteral("juno"))), DmControl::Kind::PeerName);
+        QVERIFY(!DmControl::parsePeerName(DmControl::encodePeerName(QStringLiteral("17"), QStringLiteral("juno")), k, n));
+        QVERIFY(!DmControl::parsePeerName(DmControl::encodePeerName(key, QStringLiteral("no way")), k, n));
+    }
+
+    void anotherDeviceHoldsTheSameRequest() {
+        using E = plexusui::Elsewhere;
+        // A request went on A: A2 holds it, found or not; one held or under way already stays as it is.
+        QCOMPARE(plexusui::pendingElsewhere(true, false, false, false), E::Hold);
+        QCOMPARE(plexusui::pendingElsewhere(true, true, false, false), E::Hold);
+        QCOMPARE(plexusui::pendingElsewhere(true, false, true, false), E::Ignore);
+        QCOMPARE(plexusui::pendingElsewhere(true, false, false, true), E::Ignore);
+        // Over on A: cleared for a found person; an address nobody was found at never stops being a request.
+        QCOMPARE(plexusui::pendingElsewhere(false, false, true, false), E::Clear);
+        QCOMPARE(plexusui::pendingElsewhere(false, true, true, false), E::Ignore);
+
+        // Held, A2 shows what A shows: "Request sent", no waiting count of its own.
+        for (bool up : { true, false }) QCOMPARE(plexusui::rowLine(0, up, true).kind, plexusui::RowLine::Kind::RequestSent);
+    }
+
+    void headsAroundAVerification() {
+        // Told at once only on a fresh verification, never for rows read back at the start or an unverify.
+        QVERIFY(keylog::tellOnVerified(false, true));
+        QVERIFY(!keylog::tellOnVerified(std::nullopt, true));
+        QVERIFY(!keylog::tellOnVerified(true, true));
+        QVERIFY(!keylog::tellOnVerified(true, false));
+        QVERIFY(!keylog::tellOnVerified(false, false));
+
+        // A head taken from a verified conversation is answered once per verification.
+        QVERIFY(keylog::replyWithHeads(true, true, false));
+        QVERIFY(!keylog::replyWithHeads(true, true, true));
+        QVERIFY(!keylog::replyWithHeads(false, true, false));
+        QVERIFY(!keylog::replyWithHeads(true, false, false));
+
+        // A verifies first and tells; B verifies later and tells; A answers once; B answers A's answer once; then quiet.
+        bool aReplied = false, bReplied = false;
+        int messages = 2;   // A's at its verification (ignored by B, not verified yet), B's at its own
+        if (keylog::replyWithHeads(true, true, aReplied)) { aReplied = true; ++messages; }   // A hears B
+        if (keylog::replyWithHeads(true, true, bReplied)) { bReplied = true; ++messages; }   // B hears A's answer: takes it
+        if (keylog::replyWithHeads(true, true, aReplied)) ++messages;                         // A hears B's answer
+        QCOMPARE(messages, 4);
+        QVERIFY(aReplied && bReplied);
+
+        // The own-device marker of an outstanding request.
+        const QString key = peer::remoteKey(kTag, QStringLiteral("4021"));
+        QString k;
+        bool on = false;
+        QVERIFY(DmControl::parsePeerPending(DmControl::encodePeerPending(key, true), k, on));
+        QVERIFY(on);
+        QCOMPARE(k, key);
+        QVERIFY(DmControl::parsePeerPending(DmControl::encodePeerPending(key, false), k, on));
+        QVERIFY(!on);
+        QCOMPARE(DmControl::parse(DmControl::encodePeerPending(key, true)), DmControl::Kind::PeerPending);
+        QVERIFY(!DmControl::parsePeerPending(DmControl::encodePeerPending(QStringLiteral("17"), true), k, on));
+    }
+
+    // --- Requests view ----------------------------------------------------------------------------
+
+    void requestRowsLocalAndRemote() {
+        const QString quill = peer::remoteKey(kTag, QStringLiteral("12"));
+        const QString opening = peer::remoteKey(kTag, QStringLiteral("13"));
+        const QString large = peer::remoteKey(kOtherTag, QStringLiteral("14"));
+        const QString failed = peer::remoteKey(kOtherTag, QStringLiteral("15"));
+        const QString robin = QStringLiteral("42");
+        QHash<QString, FirstContactStore::HeldRequest> store{
+            { quill, held(quill, 5000, QStringLiteral("  Hi!\nCould I join?  ")) },
+            { opening, held(opening, 4000) },
+            { large, held(large, 3000, QString(), true) },
+            { failed, held(failed, 6000, QStringLiteral("hello")) },
+            { robin, held(robin, 1000) },
+        };
+        const QHash<QString, QString> names{ { quill, QStringLiteral("quill") }, { robin, QStringLiteral("robin") } };
+        const QHash<QString, QString> aliases{ { kTag, QStringLiteral("fernhill") }, { kOtherTag, QStringLiteral("basalt") } };
+
+        const QList<plexusui::RequestRow> rows = plexusui::requestRows(
+            { robin, quill, opening, large, failed, QStringLiteral("99") },
+            [&](const QString& p) { return store.contains(p) ? std::optional(store.value(p)) : std::nullopt; },
+            [&](const QString& p) { return names.value(p); },
+            [&](const QString& p) { return aliases.value(peer::tagOf(p)); },
+            [&](const QString& p) { return p == failed; });
+
+        // One card per request held (none for someone without one), newest first.
+        QCOMPARE(rows.size(), 5);
+        QCOMPARE(rows.at(0).peer, failed);
+        QCOMPARE(rows.at(1).peer, quill);
+        QCOMPARE(rows.at(4).peer, robin);
+
+        using Body = plexusui::RequestRow::Body;
+        QCOMPARE(rows.at(0).body, Body::AcceptFailed);
+        QCOMPARE(rows.at(1).body, Body::Text);
+        QCOMPARE(rows.at(1).preview, QStringLiteral("Hi! Could I join?"));
+        QCOMPARE(rows.at(1).address, QStringLiteral("quill@fernhill"));
+        QCOMPARE(rows.at(1).alias, QStringLiteral("fernhill"));
+        QVERIFY(rows.at(1).remote);
+        QCOMPARE(rows.at(2).body, Body::Opening);
+        QCOMPARE(rows.at(2).name, QStringLiteral("#13"));
+        QCOMPARE(rows.at(2).address, QStringLiteral("#13@fernhill"));
+        QCOMPARE(rows.at(3).body, Body::TooLarge);
+
+        // One from here: no message rides in it, verified first; no server.
+        QCOMPARE(rows.at(4).body, Body::VerifyFirst);
+        QVERIFY(!rows.at(4).remote);
+        QCOMPARE(rows.at(4).address, QStringLiteral("robin"));
+        QVERIFY(rows.at(4).alias.isEmpty());
+    }
+
+    void ages() {
+        using U = plexusui::Age::Unit;
+        const qint64 now = 1700000000000;
+        QCOMPARE(plexusui::ageOf(now, now).unit, U::JustNow);
+        QCOMPARE(plexusui::ageOf(now + 5000, now).unit, U::JustNow);   // a clock set back
+        QCOMPARE(plexusui::ageOf(now - 10 * 60000, now).unit, U::Minutes);
+        QCOMPARE(plexusui::ageOf(now - 10 * 60000, now).count, 10);
+        QCOMPARE(plexusui::ageOf(now - 3 * 3600000, now).unit, U::Hours);
+        QCOMPARE(plexusui::ageOf(now - 3 * 3600000, now).count, 3);
+        QCOMPARE(plexusui::ageOf(now - 2 * 86400000LL, now).unit, U::Days);
+        QCOMPARE(plexusui::ageOf(now - 2 * 86400000LL, now).count, 2);
+    }
+
+    // --- Peer heads -------------------------------------------------------------------------------
+
+    void peerHeadPayloads() {
+        const QString fp = QString(64, QLatin1Char('a'));
+        const keylog::SignedHead h = head(7, 'r');
+        const QString payload = keylog::peerHeadPayload(fp, h);
+        QVERIFY(!payload.isEmpty());
+        QVERIFY(payload.size() <= keylog::kMaxPeerHeadChars);
+        const auto back = keylog::parsePeerHeadPayload(payload);
+        QVERIFY(back);
+        QCOMPARE(back->fingerprint, fp);
+        QVERIFY(back->head == h);
+
+        // The marker around it, within its cap, read back as a peer head (never as a log head or a message).
+        const QString marker = DmControl::encodePeerHead(payload);
+        QString read;
+        QVERIFY(DmControl::parsePeerHead(marker, read));
+        QCOMPARE(read, payload);
+        QCOMPARE(DmControl::parse(marker), DmControl::Kind::PeerHead);
+        QVERIFY(!DmControl::parseLogHead(marker, read));
+        QVERIFY(!DmControl::parsePeerHead(DmControl::encodePeerHead(QString(DmControl::kMaxPeerHead + 1, QLatin1Char('A'))), read));
+        QVERIFY(!DmControl::parsePeerHead(DmControl::encodePeerHead(QStringLiteral("a b")), read));
+
+        // Shapes: a fingerprint of 64 lower-case hex digits, a valid head, nothing else.
+        QVERIFY(keylog::peerHeadPayload(QStringLiteral("abc"), h).isEmpty());
+        QVERIFY(keylog::peerHeadPayload(fp, keylog::SignedHead{}).isEmpty());
+        auto encode = [](const QJsonObject& o) { return QString::fromLatin1(QJsonDocument(o).toJson(QJsonDocument::Compact).toBase64()); };
+        QVERIFY(!keylog::parsePeerHeadPayload(encode({ { "server", QString(64, QLatin1Char('A')) }, { "sth", h.toJson() } })));
+        QVERIFY(!keylog::parsePeerHeadPayload(encode({ { "server", QString(63, QLatin1Char('a')) }, { "sth", h.toJson() } })));
+        QVERIFY(!keylog::parsePeerHeadPayload(encode({ { "server", fp }, { "sth", h.toJson() }, { "x", 1 } })));
+        QVERIFY(!keylog::parsePeerHeadPayload(encode({ { "server", fp } })));
+        QVERIFY(!keylog::parsePeerHeadPayload(encode({ { "server", fp }, { "sth", QJsonObject{ { "size", 1 } } } })));
+        QVERIFY(!keylog::parsePeerHeadPayload(QStringLiteral("not*base64")));
+        QVERIFY(!keylog::parsePeerHeadPayload(QString()));
+        QVERIFY(!keylog::parsePeerHeadPayload(QString(keylog::kMaxPeerHeadChars + 1, QLatin1Char('A'))));
+    }
+
+    void peerHeadDecisions() {
+        using H = keylog::PeerHeard;
+        const QString fp = QString(64, QLatin1Char('b'));
+        const keylog::PeerHead heard{ fp, head(10, 'x') };
+        const std::optional<keylog::SignedHead> same = head(10, 'x', 't');      // same tree, another signature
+        const std::optional<keylog::SignedHead> fork = head(10, 'y');
+        const std::optional<keylog::SignedHead> smaller = head(8, 'z');
+        const std::optional<keylog::SignedHead> larger = head(12, 'z');
+
+        // Ignored: not verified, not a linked server's person, malformed, a server neither here nor linked, unsigned.
+        QCOMPARE(keylog::onPeerHeard(false, true, heard, false, true, true, same), H::Ignore);
+        QCOMPARE(keylog::onPeerHeard(true, false, heard, false, true, true, same), H::Ignore);
+        QCOMPARE(keylog::onPeerHeard(true, true, std::nullopt, false, true, true, same), H::Ignore);
+        QCOMPARE(keylog::onPeerHeard(true, true, heard, false, false, true, same), H::Ignore);
+        QCOMPARE(keylog::onPeerHeard(true, true, heard, false, true, false, same), H::Ignore);
+        QCOMPARE(keylog::onPeerHeard(true, true, heard, true, false, false, same), H::Ignore);
+
+        // This server's own head: the log-head table takes it (held or not).
+        QCOMPARE(keylog::onPeerHeard(true, true, heard, true, false, true, same), H::Home);
+        QCOMPARE(keylog::onPeerHeard(true, true, heard, true, false, true, std::nullopt), H::Home);
+
+        // A linked server's: nothing held, nothing to compare; else agree, fork, or ask for the proof.
+        QCOMPARE(keylog::onPeerHeard(true, true, heard, false, true, true, std::nullopt), H::Ignore);
+        QCOMPARE(keylog::onPeerHeard(true, true, heard, false, true, true, same), H::Agree);
+        QCOMPARE(keylog::onPeerHeard(true, true, heard, false, true, true, fork), H::Fork);
+        QCOMPARE(keylog::onPeerHeard(true, true, heard, false, true, true, smaller), H::AskProof);
+        QCOMPARE(keylog::onPeerHeard(true, true, heard, false, true, true, larger), H::AskProof);
+    }
+};
+
+QTEST_GUILESS_MAIN(TestPlexusUi)
+#include "tst_plexusui.moc"

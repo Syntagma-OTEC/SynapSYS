@@ -34,6 +34,7 @@
 #include "src/network/KeyLogStore.h"
 
 #include <QHash>
+#include <QSet>
 #include <QList>
 #include <QObject>
 #include <QPointer>
@@ -120,6 +121,24 @@ namespace synapsys::controller {
         void gossipPass();
 
         /**
+         * @brief A server's head as a linked server's person holds it (17g-2b, "peer-head:"): checked against the head
+         *        held for that server (keylog::onPeerHeard()); a contradiction raises that server's alarm.
+         */
+        void onPeerHeard(const QString& peerUserId, const QString& payload);
+
+        /** @brief A linked server's consistency answer (KEYLOG_CONSISTENCY with `server`), asked by onPeerHeard(). */
+        void onRemoteConsistency(const QByteArray& serverKey, const QJsonObject& answer);
+
+        /**
+         * @brief Tells @p peerUserId's conversation this device's heads now, outside the daily gossip (17g-2b): the
+         *        log head, or for a linked server's person the two peer heads.
+         */
+        void tellNow(const QString& peerUserId);
+
+        /** @brief The most consistency questions about linked servers' heads waiting at once. */
+        static constexpr int kMaxRemoteAsks = 16;
+
+        /**
          * @brief Whether a key or list proven under @p head may be taken (keylog::headAdmission()).
          * @return True when the head is held, waits for its proof, or is a contradiction already; false when it
          *         cannot be kept (too many waiting).
@@ -191,6 +210,33 @@ namespace synapsys::controller {
         QTimer gossip_;                     ///< The next gossip pass.
         QTimer daily_;                      ///< Looks again every hour: a day may have passed for some.
         QHash<QString, QPair<qint64, int>> heard_;  ///< Each conversation's interval: when it began, heads looked at in it.
+
+        /** @brief A consistency question about a linked server's heads, until its answer. */
+        struct RemoteAsk {
+            QByteArray serverKey;
+            network::keylog::SignedHead held;    ///< The head held here.
+            network::keylog::SignedHead heard;   ///< The one a conversation told.
+            QString viaUserId;
+            qint64 askedMs = 0;                  ///< When it was asked; unanswered after kRemoteAskTimeoutMs it may be asked again.
+        };
+        QHash<QString, RemoteAsk> remoteAsks_;       ///< By "<fingerprint>/<from>/<to>".
+        static constexpr qint64 kRemoteAskTimeoutMs = 60 * 1000;
+
+        QHash<QString, bool> verifiedSeen_;          ///< Each conversation's verified state as last seen (tellOnVerified()).
+        QSet<QString> replied_;                      ///< Conversations answered with heads since this side verified them.
+
+        /** @brief A conversation's verified state as its row shows it: told at once when it just became verified. */
+        void noteVerified(const QString& peerUserId, bool verified);
+
+        /** @brief A head from @p peerUserId's conversation was taken: answered once with this device's heads. */
+        void replyOnce(const QString& peerUserId);
+
+        /** @return Whether one more head may be looked at from @p peerUserId's conversation now (two a minute). */
+        bool mayHear(const QString& peerUserId);
+
+        /** @brief Keeps a linked server's contradiction as evidence and raises its alarm in that server's conversations. */
+        void contradictRemote(const QByteArray& serverKey, const network::keylog::SignedHead& held, const network::keylog::SignedHead& other,
+                              network::KeyLogStore::Reason reason, const QList<QByteArray>& proof, const QString& viaUserId);
         bool headAsked_ = false;            ///< KEYLOG_HEAD asked on this connection.
         bool rechecked_ = false;            ///< Standing contradictions asked about again on this connection.
         bool dueMade_ = false;              ///< Heads waiting made due on this connection.

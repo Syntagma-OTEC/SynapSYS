@@ -50,6 +50,20 @@ public:
      */
     void setMutedTest(std::function<bool(const QString&)> test) { mutedTest_ = std::move(test); }
 
+    /** @brief What a linked server's person's row says under the name (17g-2b), in place of the usual line. */
+    struct RowLine {
+        QString text;          ///< Empty for the usual line.
+        bool warning = false;  ///< Drawn in the warning color ("Waiting for kestrel · 1").
+    };
+
+    /** @brief Where a linked server's person's row line comes from; empty for none. */
+    void setRowLine(std::function<RowLine(const QString&)> line) { rowLine_ = std::move(line); }
+
+    /** @brief Where a linked server's person's server alias comes from, for the badge on their picture; empty for none. */
+    void setServerOf(std::function<QString(const QString&)> serverOf) { serverOf_ = std::move(serverOf); }
+
 private:
     std::function<bool(const QString&)> mutedTest_;
+    std::function<RowLine(const QString&)> rowLine_;
+    std::function<QString(const QString&)> serverOf_;
 };

@@ -1079,6 +1079,9 @@ namespace synapsys::controller {
          */
         void keyLogFrame(quint32 magic, const QJsonObject& obj);
 
+        /** @brief A linked server's KEYLOG_CONSISTENCY answer (with `server`), under that server's key (17g-2b). */
+        void remoteKeyLogAnswer(const QByteArray& serverKey, const QJsonObject& obj);
+
         /**
          * @brief A head of the key log came with a key or a list (identity, bundle, list, HELLO answers).
          * @param sth The head as sent, unchecked: KeyLogController verifies it before it counts.

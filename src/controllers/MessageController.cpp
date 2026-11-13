@@ -2044,9 +2044,14 @@ bool MessageController::takePlexusForm(const QByteArray& rawData, quint32 magic,
         return true;
     }
 
-    // A linked server's key log is not this server's: its answers are never read as this one's (and are not
-    // asked for in 17g-2a: proofs ride in the answers themselves).
-    if (magic == MAGIC_KEYLOG_HEAD_RESPONSE || magic == MAGIC_KEYLOG_CONSISTENCY_RESPONSE) return false;
+    // A linked server's key log is not this server's: its answers are never read as this one's. A consistency answer
+    // is KeyLogController's, under that server's key (asked for a head a conversation told, 17g-2b); a head is not asked.
+    if (magic == MAGIC_KEYLOG_CONSISTENCY_RESPONSE) {
+        if (const auto server = network::PlexusPeersStore::instance().byFingerprint(mark.fingerprint))
+            emit remoteKeyLogAnswer(server->key, obj);
+        return false;
+    }
+    if (magic == MAGIC_KEYLOG_HEAD_RESPONSE) return false;
 
     const auto server = network::PlexusPeersStore::instance().byFingerprint(mark.fingerprint);
     if (!server) {

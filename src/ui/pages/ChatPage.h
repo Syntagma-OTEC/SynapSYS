@@ -60,6 +60,8 @@ class SchedulingView;
 class ForumView;
 class RulesView;
 class RolesView;
+class RequestsView;
+class MessagesList;
 
 namespace synapsys::ui {
     class ChatColumn;
@@ -102,6 +104,18 @@ public:
 
     /** @return The Personal tab's list of notebooks. */
     PersonalList* personalList() const { return personalList_; }
+
+    /** @return The Messages tab's card: New message, Requests and the conversations (17g-2b). */
+    MessagesList* messagesList() const { return messagesList_; }
+
+    /** @return The Requests view (17g-2b), a middle page. */
+    RequestsView* requestsView() const { return requestsView_; }
+
+    /** @brief Shows the Requests view in the middle (17g-2b). */
+    void showRequests();
+
+    /** @return Whether the Requests view is the middle page. */
+    bool isRequestsShown() const;
 
     /** @return The logged-in account, at the foot of the left column. */
     SelfPanel* selfPanel() const { return selfPanel_; }
@@ -150,7 +164,7 @@ public:
      * @brief Shows or hides the quiet "Not verified yet" banner over a conversation (17b, board UnverifiedBanner).
      * @param peerName Who it is with: shown as text.
      */
-    void setFirstContactShown(bool shown, const QString& peerName = QString());
+    void setFirstContactShown(bool shown, const QString& peerName = QString(), bool remote = false);
 
     /** @return The unverified banner, for the UI harness. */
     QFrame* firstContactBanner() const { return firstContactBanner_; }
@@ -377,6 +391,9 @@ signals:
     /** @brief The key log alarm's Details. */
     void keyLogAlarmDetailsClicked();
 
+    /** @brief The Requests view became the middle page, or stopped being it (17g-2b). */
+    void requestsShownChanged(bool shown);
+
 protected:
     /** @brief Re-reads the form's text after a language switch. */
     void changeEvent(QEvent* event) override;
@@ -434,6 +451,8 @@ private:
     SidebarSwitch*  sidebarSwitch_ = nullptr;
     QStackedWidget* sidebarPages_  = nullptr;
     PersonalList*   personalList_  = nullptr;   ///< The Personal tab's page of sidebarPages_.
+    MessagesList*   messagesList_  = nullptr;   ///< The Messages tab's page of sidebarPages_ (17g-2b).
+    RequestsView*   requestsView_  = nullptr;   ///< The Requests view's middle page (17g-2b).
 
     /** @brief The favourites above the channel list, one page of sidebarPages_ with it. */
     QFrame* channelsPage_ = nullptr;
@@ -487,6 +506,8 @@ private:
     QString keyLogAlarmServer_;   ///< The linked server the alarm is about (17g-2); empty for this one.
     KeyLogBanner keyLogBanner_ = KeyLogBanner::Hidden;
     QFrame* firstContactBanner_ = nullptr;
+    QPushButton* firstContactDismiss_ = nullptr;   ///< The banner's cross; hidden for a linked server's person (17g-2b).
+    bool firstContactRemote_ = false;              ///< The banner shows the stronger nudge for a linked server's person.
     QLabel* firstContactIcon_ = nullptr;
     QLabel* firstContactText_ = nullptr;
     QPushButton* firstContactCompare_ = nullptr;

@@ -1639,10 +1639,175 @@ QWidget#pinsPanel,
 QWidget#threadListPanel,
 QWidget#threadPanelHeader,
 QFrame#personalList,
+QFrame#requestsView,
+QFrame#remoteProfile,
 QWidget#notebookPanel {
     background-color: @bg-panel@;
     border: 1px solid @border@;
     border-radius: 8px;
+}
+
+/* The Messages tab (17g-2b, board PlexusDMSidebar): New message, Requests, DIRECT MESSAGES and the
+   conversations on one card, the list unframed on it. */
+QFrame#messagesList {
+    background-color: @bg-panel@;
+    border: 1px solid @border@;
+    border-radius: 8px;
+}
+
+QFrame#messagesList > QTreeView {
+    background-color: transparent;
+    border: none;
+    border-radius: 0px;
+    padding: 0px;
+}
+
+QPushButton#messagesNew {
+    background-color: @hover-surface@;
+    color: @text-bright@;
+    border: none;
+    border-radius: 8px;
+    padding: 0 10px;
+    min-height: 32px;
+    max-height: 32px;
+    text-align: left;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
+}
+
+QPushButton#messagesNew:hover {
+    background-color: @border-hover@;
+}
+
+QPushButton#messagesNew:focus {
+    border: 2px solid @accent-hover@;
+    padding: 0 8px;
+    min-height: 28px;
+    max-height: 28px;
+}
+
+QLabel#messagesHeading {
+    background-color: transparent;
+    color: @text-muted@;
+    font-size: @type-label-size@;
+    font-weight: @type-label-weight@;
+}
+
+/* The Requests view (17g-2b, board PlexusRequest): one card per held request on the panel. */
+QScrollArea#requestsScroll,
+QWidget#requestsPage,
+QWidget#requestsCards {
+    background: transparent;
+    border: none;
+}
+
+QFrame#requestCard {
+    background-color: @bg-elevated@;
+    border: 1px solid @border-hover@;
+    border-radius: 10px;
+}
+
+QFrame#requestCard QLabel {
+    background: transparent;
+}
+
+QLabel#requestName {
+    color: @text-bright@;
+    font-size: @type-heading-size@;
+    font-weight: @type-heading-weight@;
+}
+
+QLabel#requestWhere,
+QLabel#requestsEmpty {
+    color: @text-muted@;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
+}
+
+QFrame#requestCard QLabel#requestPreview {
+    background-color: @bg-panel@;
+    border-radius: 8px;
+    padding: 12px;
+    color: @text-primary@;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
+}
+
+QFrame#requestCard QLabel#requestPreview[muted="true"] {
+    color: @text-muted@;
+}
+
+QLabel#requestNote {
+    color: @text-muted@;
+    font-size: @type-fine-size@;
+    font-weight: @type-fine-weight@;
+}
+
+QPushButton#requestsSettings,
+QPushButton#requestsSettings:focus {
+    background: transparent;
+    border: none;
+    padding: 0;
+    min-height: 0;
+    color: @link@;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
+}
+
+QPushButton#requestsSettings:hover {
+    background: transparent;
+    color: @accent-hover@;
+}
+
+/* A linked server's person's profile beside their conversation (17g-2b, board PlexusDM). */
+QFrame#remoteProfile QLabel {
+    background: transparent;
+}
+
+QFrame#remoteProfileCard {
+    background-color: @bg-elevated@;
+    border: none;
+    border-radius: 8px;
+}
+
+QLabel#remoteProfileName {
+    color: @text-bright@;
+    font-size: @type-heading-size@;
+    font-weight: @type-heading-weight@;
+}
+
+QLabel#remoteProfileAddress {
+    color: @text-muted@;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
+}
+
+QLabel#remoteProfileHeading {
+    color: @text-muted@;
+    font-size: @type-label-size@;
+    font-weight: @type-label-weight@;
+}
+
+QLabel#remoteProfileLine {
+    color: @text-primary@;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
+}
+
+QLabel#remoteProfileNote {
+    color: @text-faint@;
+    font-size: @type-fine-size@;
+    font-weight: @type-fine-weight@;
+}
+
+QLabel#remoteProfileWords {
+    color: @warning-icon@;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
+}
+
+QLabel#remoteProfileWords[verified="true"] {
+    color: @success-text@;
 }
 
 /* The Personal tab: its list lies on the panel, as the channel list does on its own. */
@@ -6288,6 +6453,113 @@ QFrame#syncGapBanner QLabel#syncGapIcon {
     background: transparent;
 }
 
+/* New message (17g-2b, board PlexusNewDM). */
+QLineEdit#newMessageTo {
+    background-color: @bg-base@;
+    border: 1px solid @text-disabled@;
+    border-radius: 8px;
+    color: @text-bright@;
+    padding: 0 12px;
+    min-height: 38px;
+    max-height: 38px;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
+}
+
+QLineEdit#newMessageTo:focus {
+    border: 2px solid @accent@;
+    padding: 0 11px;
+    min-height: 36px;
+    max-height: 36px;
+}
+
+QLabel#newMessageHint,
+QLabel#newMessageIdentityNote {
+    background: transparent;
+    color: @text-muted@;
+    font-size: @type-fine-size@;
+    font-weight: @type-fine-weight@;
+}
+
+QLabel#newMessageError {
+    background: transparent;
+    color: @danger@;
+    font-size: @type-fine-size@;
+    font-weight: @type-fine-weight@;
+}
+
+QLabel#newMessageHeading {
+    background: transparent;
+    color: @text-muted@;
+    font-size: @type-label-size@;
+    font-weight: @type-label-weight@;
+}
+
+QWidget#newMessageChips {
+    background: transparent;
+}
+
+QPushButton#newMessageChip {
+    background-color: @bg-elevated@;
+    border: 1px solid @border@;
+    border-radius: 16px;
+    color: @text-primary@;
+    padding: 0 10px 0 6px;
+    min-height: 30px;
+    max-height: 30px;
+    font-size: @type-badge-size@;
+    font-weight: @type-badge-weight@;
+}
+
+QPushButton#newMessageChip:hover,
+QPushButton#newMessageChip[on="true"] {
+    background-color: @hover-surface@;
+    border: 1px solid @text-disabled@;
+}
+
+QPushButton#newMessageChip:focus {
+    border: 2px solid @accent-hover@;
+    padding: 0 9px 0 5px;
+    min-height: 28px;
+    max-height: 28px;
+}
+
+QFrame#newMessageIdentity {
+    background-color: @bg-elevated@;
+    border: 1px solid @border-hover@;
+    border-radius: 8px;
+}
+
+QFrame#newMessageRequestNote {
+    background: transparent;
+    border: 1px solid @border@;
+    border-radius: 8px;
+}
+
+QFrame#newMessageIdentity QLabel,
+QFrame#newMessageRequestNote QLabel {
+    background: transparent;
+}
+
+QLabel#newMessageAddress {
+    color: @text-bright@;
+    font-size: @type-label-size@;
+    font-weight: @type-label-weight@;
+}
+
+QLabel#newMessageRequestText {
+    color: @text-primary@;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
+}
+
+QLabel#newMessageLinkNote {
+    background: transparent;
+    color: @text-muted@;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
+}
+
 /* The pop-ups: Link a device, Remove a device. */
 QLabel#devicePopupTitle {
     color: @text-bright@;
@@ -6515,6 +6787,32 @@ QPushButton#firstContactDismiss:focus {
 
 QPushButton#firstContactDismiss:hover {
     background-color: @hover-surface@;
+}
+
+/* The same banner over a linked server's person's conversation (17g-2b, board PlexusDM): the stronger nudge to compare
+   safety words, in the theme's informational tone, until they are compared. */
+QFrame#firstContactBanner[remote="true"] {
+    background-color: @chip-on-surface@;
+    border: 1px solid @chip-on-border@;
+}
+
+QLabel#firstContactText[remote="true"] {
+    color: @text-bright@;
+}
+
+QPushButton#firstContactCompare[remote="true"] {
+    background-color: @chip-on-border@;
+    color: @text-bright@;
+    border: none;
+}
+
+QPushButton#firstContactCompare[remote="true"]:hover {
+    background-color: @border-hover@;
+}
+
+QPushButton#firstContactCompare[remote="true"]:focus {
+    border: 2px solid @chip-on-text@;
+    padding: 0 10px;
 }
 
 /* The key log alarm (17b-2, board KeyLogAlarm): red over every conversation while the server's log contradicts itself. */

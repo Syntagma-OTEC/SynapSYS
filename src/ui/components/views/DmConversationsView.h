@@ -31,6 +31,12 @@ public:
      */
     void setConversationsModel(DmConversationsModel* model);
 
+    /** @return How many held requests the model has (rows the list does not show; the Requests view's cards). */
+    int heldCount() const { return heldCount_; }
+
+    /** @return Whose requests are held, in the model's order. */
+    QStringList heldPeers() const;
+
 signals:
     /**
      * @brief A conversation was clicked.
@@ -84,6 +90,9 @@ signals:
      */
     void unreadTotalChanged(int total);
 
+    /** @brief How many requests are held changed (17g-2b): the Requests row's pill. */
+    void heldCountChanged(int count);
+
 private slots:
     /**
      * @brief Builds and shows the context menu for the row under the cursor.
@@ -92,6 +101,11 @@ private slots:
     void onContextMenuRequested(const QPoint& pos);
 
 private:
+    /** @brief Hides the held requests' rows and shows the others; counts them. */
+    void refreshHeldRows();
+
+    int heldCount_ = 0;
+
     /** @brief Accept or Delete, for a held request from a linked server (17g-2), at @p globalPos. */
     void remoteHeldMenu(const QString& peerUserId, const QPoint& globalPos);
 };

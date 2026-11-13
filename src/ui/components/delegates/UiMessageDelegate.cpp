@@ -1,4 +1,6 @@
 #include "UiMessageDelegate.h"
+#include "src/network/PeerRef.h"
+#include "src/ui/components/elements/Plexus/PlexusBadge.h"
 #include "src/ui/Avatars.h"
 #include "src/theme/Typography.h"
 #include "src/ui/components/elements/MemberCard/RolePill.h"
@@ -299,6 +301,9 @@ QRect UiMessageDelegate::authorNameRect(const QRect& body, const QModelIndex& in
     // card, one following on from the same author, or one with nobody behind it.
     if (index.data(UiMessageModel::DividerRole).toBool() || isPostCard(index) || continues(index)) return {};
     if (index.data(UiMessageModel::UserIdRole).toString().toULongLong() == 0) return {};
+
+    // A linked server's person has no member card here (17g-2b): their profile is the conversation's panel.
+    if (synapsys::network::peer::isRemoteNumber(index.data(UiMessageModel::UserIdRole).toString().toULongLong())) return {};
 
     // A reflex has no card to open: its name is only a name.
     if (!index.data(UiMessageModel::ReflexRole).toString().isEmpty()) return {};
@@ -1046,6 +1051,7 @@ bool UiMessageDelegate::isClickableAt(const QRect& itemRect, const QModelIndex& 
     if (!reflexMenuAt(itemRect, index, pos).isNull()) return true;
     if (readAllOnScreen(itemRect, index).contains(pos)) return true;
     if (forwardLinkOnScreen(itemRect, index).contains(pos)) return true;
+    if (sendLineRetryRect(itemRect, index).contains(pos)) return true;
 
     QRect picture;
     if (authorNameRect(option.rect.adjusted(0, 0, 0, -bandsBelowHeight(index)), index, lastFont_, &picture).contains(pos)
@@ -1184,6 +1190,15 @@ bool UiMessageDelegate::helpEvent(QHelpEvent* event, QAbstractItemView* view,
             const QString words = own ? tr("tooltip.ownAnswer")
                                 : index.data(UiMessageModel::AnswerVotedRole).toBool() ? tr("tooltip.unvoteAnswer") : tr("tooltip.voteAnswer");
             QToolTip::showText(event->globalPos(), words, view);
+            return true;
+        }
+    }
+    // Why a message to a linked server's person was not sent, on its line (17g-2b).
+    if (event->type() == QEvent::ToolTip && sendLineOf(index).kind == SendLineKind::NotSent) {
+        const int band = sendLineHeight(index);
+        if (QRect(row.rect.left(), row.rect.bottom() + 1 - band, row.rect.width(), band).contains(event->pos())) {
+            const QString why = sendLineOf(index).error;
+            QToolTip::showText(event->globalPos(), synapsys::ui::plainToolTip(why.isEmpty() ? tr("tooltip.notSent") : why), view);
             return true;
         }
     }
@@ -2290,11 +2305,22 @@ void UiMessageDelegate::paint(QPainter* painter, const QStyleOptionViewItem& row
         paintForumHead(painter, QRect(band.rect.left(), band.rect.top(), band.rect.width(),
                                       forumHeadHeight(index, option.font, option.rect.width())), index, option.font);
 
+    // Waiting for a linked server that is down (17g-2b): the message drawn fainter, its line under it.
+    const int sendBand = sendLineHeight(index);
+    const bool waiting = sendBand > 0 && sendLineOf(index).kind == SendLineKind::Waiting;
+    if (waiting) {
+        painter->save();
+        painter->setOpacity(painter->opacity() * 0.72);
+    }
     paintMessage(painter, bodyOption(option, index), index);
+    if (waiting) painter->restore();
 
-    if (const int below = bandsBelowHeight(index); below > 0)
-        paintRepliesBand(painter, QRect(option.rect.left(), option.rect.bottom() + 1 - below, option.rect.width(), below), index,
+    if (const int below = bandsBelowHeight(index) - sendBand; below > 0)
+        paintRepliesBand(painter, QRect(option.rect.left(), option.rect.bottom() + 1 - sendBand - below, option.rect.width(), below), index,
                          option.font);
+    if (sendBand > 0)
+        paintSendLine(painter, QRect(option.rect.left(), option.rect.bottom() + 1 - sendBand, option.rect.width(), sendBand), index,
+                      option.font);
 
     if (faded) painter->restore();
 }
@@ -2527,6 +2553,10 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
 
     if (bulkModeActive_) paintBulkMark(painter, option, index);
 
+    // A linked server's person (17g-2b): their own name on the picture and the header, whatever the roster says.
+    const std::optional<RemoteAuthor> remote = remoteAuthor_ ? remoteAuthor_(index.data(UiMessageModel::UserIdRole).toULongLong())
+                                                             : std::nullopt;
+
     const bool continued = continues(index);
     if (continued) {
         // Where the picture would be: the time while it is pointed at, and
@@ -2562,7 +2592,7 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
         // Their picture, or the one made for them; a reflex's under a key no member's name can be.
         const QString reflex = index.data(UiMessageModel::ReflexRole).toString();
         const QRect picture(avatarX, avatarY, avatarSize, avatarSize);
-        painter->drawPixmap(picture, synapsys::ui::avatar::of(username, profileB64, avatarSize, false,
+        painter->drawPixmap(picture, synapsys::ui::avatar::of(remote ? remote->name : username, profileB64, avatarSize, false,
                                                               reflex.isEmpty() ? QString() : QStringLiteral("reflex:") + reflex));
         if (!profileB64.isEmpty()) noteAvatar(picture, profileB64);
     }
@@ -2584,12 +2614,25 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
         }
         painter->setFont(boldFont);
 
-        // The author's highest coloured role colours the name.
+        // The author's highest coloured role colours the name. A linked server's person (17g-2b): their name, then
+        // their server's badge and name@alias, as the board draws it.
         const QColor roleColour = index.data(UiMessageModel::AuthorColorRole).value<QColor>();
+        const QString drawnName = remote ? remote->name : shownName;
         painter->setPen(roleColour.isValid() ? roleColour : option.palette.text().color());
-        painter->drawText(textX, headerBaselineY, shownName);
+        painter->drawText(textX, headerBaselineY, drawnName);
 
-        int tsX = textX + boldMetrics.horizontalAdvance(shownName) + usernameTimestampGap;
+        int tsX = textX + boldMetrics.horizontalAdvance(drawnName) + usernameTimestampGap;
+        if (remote) {
+            constexpr int kBadge = 16;
+            const int x = textX + boldMetrics.horizontalAdvance(drawnName) + 6;
+            const int top = headerBaselineY - boldMetrics.ascent() + (boldMetrics.height() - kBadge) / 2;
+            synapsys::ui::plexus::paintBadge(painter, QRectF(x, top, kBadge, kBadge), remote->server, 4);
+            painter->setFont(smallFont);
+            painter->setPen(synapsys::theme::ThemeColors::instance().color(QStringLiteral("text-faint")));
+            painter->drawText(x + kBadge + 4, headerBaselineY, remote->address);
+            tsX = x + kBadge + 4 + smallMetrics.horizontalAdvance(remote->address) + 6;
+            painter->setFont(boldFont);
+        }
 
         // A reflex's post says so beside its name, drawn here and never taken from its text.
         if (!index.data(UiMessageModel::ReflexRole).toString().isEmpty()) {
@@ -3467,7 +3510,74 @@ void UiMessageDelegate::paintForumHead(QPainter* painter, const QRect& band, con
 }
 
 int UiMessageDelegate::bandsBelowHeight(const QModelIndex& index) const {
-    return isForumOpening(index) ? FORUM_REPLIES : 0;
+    return (isForumOpening(index) ? FORUM_REPLIES : 0) + sendLineHeight(index);
+}
+
+// --- A send's state line (17g-2b) ---
+
+UiMessageDelegate::SendLineView UiMessageDelegate::sendLineOf(const QModelIndex& index) const {
+    if (!sendLine_ || index.data(UiMessageModel::SendStateRole).toInt() == 0) return {};
+    return sendLine_(index);
+}
+
+int UiMessageDelegate::sendLineHeight(const QModelIndex& index) const {
+    if (sendLineOf(index).kind == SendLineKind::None) return 0;
+    return QFontMetrics(synapsys::theme::textFont(synapsys::theme::Text::FinePrint, lastFont_)).height() + kSendLinePad;
+}
+
+QRect UiMessageDelegate::sendLineRetryRect(const QRect& row, const QModelIndex& index) const {
+    const SendLineView line = sendLineOf(index);
+    if (line.kind != SendLineKind::NotSent) return {};
+
+    // As paintSendLine() lays it out: the icon, "Not sent", 8 px, "Retry".
+    const QFont fine = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, lastFont_);
+    const QFontMetrics fm(fine);
+    const int band = sendLineHeight(index);
+    const int x = textColumnX(row) + kSendLineIcon + 4 + fm.horizontalAdvance(tr("label.notSent")) + 8;
+    return QRect(x - 2, row.bottom() + 1 - band, fm.horizontalAdvance(tr("action.retry")) + 4, band);
+}
+
+void UiMessageDelegate::paintSendLine(QPainter* painter, const QRect& band, const QModelIndex& index, const QFont& font) const {
+    const SendLineView line = sendLineOf(index);
+    if (line.kind == SendLineKind::None) return;
+
+    const auto& colors = synapsys::theme::ThemeColors::instance();
+    const QFont fine = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, font);
+    const QFontMetrics fm(fine);
+    const qreal ratio = painter->device() ? painter->device()->devicePixelRatioF() : 1.0;
+    const int textTop = band.top();
+    const int lineH = fm.height();
+    int x = textColumnX(band);
+
+    painter->save();
+    painter->setFont(fine);
+    if (line.kind == SendLineKind::Waiting) {
+        // The clock and the words in the warning color (board PlexusDM).
+        const QColor warn = colors.color(QStringLiteral("warning-icon"));
+        painter->drawPixmap(QPoint(x, textTop + (lineH - kSendLineIcon) / 2), synapsys::ui::iconPixmap(u"timeout", kSendLineIcon, warn, ratio));
+        x += kSendLineIcon + 4;
+        // One call: an alias holding "%2" stays an alias.
+        const QString words = fm.elidedText(tr("label.waitingFor").arg(line.alias), Qt::ElideRight, std::max(0, band.right() - 12 - x));
+        painter->setPen(warn);
+        painter->drawText(QRect(x, textTop, fm.horizontalAdvance(words) + 1, lineH), Qt::AlignLeft | Qt::AlignVCenter, words);
+    } else {
+        // "Not sent" in the danger color, then Retry; why, on hover.
+        const QColor danger = colors.color(QStringLiteral("danger"));
+        painter->drawPixmap(QPoint(x, textTop + (lineH - kSendLineIcon) / 2), synapsys::ui::iconPixmap(u"alert-circle", kSendLineIcon, danger, ratio));
+        x += kSendLineIcon + 4;
+        const QString notSent = tr("label.notSent");
+        painter->setPen(danger);
+        painter->drawText(QRect(x, textTop, fm.horizontalAdvance(notSent) + 1, lineH), Qt::AlignLeft | Qt::AlignVCenter, notSent);
+        x += fm.horizontalAdvance(notSent) + 8;
+        QFont link = fine;
+        link.setUnderline(true);
+        painter->setFont(link);
+        const QRect retry = sendLineRetryRect(band, index);
+        painter->setPen(retry.contains(hoveredPos_) ? colors.color(QStringLiteral("text-bright")) : colors.color(QStringLiteral("link")));
+        painter->drawText(QRect(x, textTop, fm.horizontalAdvance(tr("action.retry")) + 1, lineH), Qt::AlignLeft | Qt::AlignVCenter,
+                          tr("action.retry"));
+    }
+    painter->restore();
 }
 
 void UiMessageDelegate::paintRepliesBand(QPainter* painter, const QRect& band, const QModelIndex& index, const QFont& font) const {
@@ -5025,6 +5135,12 @@ bool UiMessageDelegate::editorEvent(QEvent* event, QAbstractItemModel* /*model*/
             // The whole row toggles while selecting.
             if (bulkModeActive_) {
                 emit checkToggled(index);
+                return true;
+            }
+
+            // Retry under a message to a linked server's person that was not sent (17g-2b).
+            if (sendLineRetryRect(rowOption.rect, index).contains(me->pos())) {
+                emit retryRequested(index.data(UiMessageModel::MessageIdRole).toString());
                 return true;
             }
 

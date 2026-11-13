@@ -584,6 +584,11 @@ synapsys_add_test(tst_plexusdm         ${CMAKE_SOURCE_DIR}/src/network/PlexusPee
         ${CMAKE_SOURCE_DIR}/src/utils/DmRatchet.cpp
         ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
+# Cross-server DM screens (17g-2b): the To field, found and not found alike, state lines, Requests cards, peer heads.
+synapsys_add_test(tst_plexusui         ${CMAKE_SOURCE_DIR}/src/network/DeviceList.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/DmPeerIdentityStore.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp
+        ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
 # What the avatar store keeps, how large, and who may read it.
 synapsys_add_test(tst_avatarstore ${CMAKE_SOURCE_DIR}/src/utils/AvatarStore.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)

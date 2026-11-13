@@ -195,7 +195,10 @@ namespace synapsys::utils::DmHistoryMode {
             case Kind::Call:
             case Kind::VerifyCall:
             case Kind::LogHead:
+            case Kind::PeerHead:
             case Kind::RequestAnswered:
+            case Kind::PeerName:
+            case Kind::PeerPending:
             case Kind::DeviceName:
             case Kind::AccountKeys:
             case Kind::AccountKeysAck:

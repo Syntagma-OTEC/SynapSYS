@@ -37,6 +37,8 @@
 #include "src/ui/components/elements/Rules/RulesView.h"
 #include "src/ui/components/elements/Roles/RolesView.h"
 #include "src/ui/components/views/DmConversationsView.h"
+#include "src/ui/components/elements/Plexus/RequestsView.h"
+#include "src/ui/components/elements/Sidebar/MessagesList.h"
 #include "src/theme/WallpaperSurface.h"
 #include "src/theme/ThemeColors.h"
 #include "src/ui/Icons.h"
@@ -151,6 +153,7 @@ void ChatPage::buildMiddle() {
     firstContactCompare_->setProperty("class", "secondary");
     firstContactCompare_->setCursor(Qt::PointingHandCursor);
     auto* dismiss = new QPushButton(firstContactBanner_);
+    firstContactDismiss_ = dismiss;
     dismiss->setObjectName(QStringLiteral("firstContactDismiss"));
     dismiss->setFixedSize(32, 32);
     dismiss->setIconSize(QSize(14, 14));
@@ -168,7 +171,7 @@ void ChatPage::buildMiddle() {
     connect(firstContactCompare_, &QPushButton::clicked, this, &ChatPage::firstContactCompareClicked);
     connect(dismiss, &QPushButton::clicked, this, &ChatPage::firstContactDismissClicked);
     connect(&synapsys::theme::ThemeColors::instance(), &synapsys::theme::ThemeColors::changed, this, [this] {
-        if (firstContactWanted_) setFirstContactShown(true, firstContactPeer_);
+        if (firstContactWanted_) setFirstContactShown(true, firstContactPeer_, firstContactRemote_);
     });
 
     // Over a kept conversation while some entries of another device are missing (17d-2); 10 px 14 px, the icon and the words.
@@ -213,6 +216,7 @@ void ChatPage::buildMiddle() {
     calendarView_ = new CalendarView(this);
     myCalendarView_ = new CalendarView(this);
     schedulingView_ = new SchedulingView(this);
+    requestsView_ = new RequestsView(this);
 
     // As small as the kind open asks for: a docs editor nobody has open keeps no window wide.
     middlePages_ = new synapsys::ui::CurrentPageStack(this);
@@ -228,6 +232,8 @@ void ChatPage::buildMiddle() {
     middlePages_->addWidget(calendarView_);
     middlePages_->addWidget(myCalendarView_);
     middlePages_->addWidget(schedulingView_);
+    middlePages_->addWidget(requestsView_);
+    connect(middlePages_, &QStackedWidget::currentChanged, this, [this] { emit requestsShownChanged(isRequestsShown()); });
     switchingPanel_ = new SwitchingPanel(this);
     middlePages_->addWidget(switchingPanel_);
 
@@ -303,6 +309,16 @@ void ChatPage::showMyCalendar() {
     if (columns_ && columns_->isOpen(synapsys::ui::ChatColumns::Side::Left)) columns_->close();
     setChatBeside(false);
     middlePages_->setCurrentWidget(myCalendarView_);
+}
+
+void ChatPage::showRequests() {
+    if (columns_ && columns_->isOpen(synapsys::ui::ChatColumns::Side::Left)) columns_->close();
+    setChatBeside(false);
+    middlePages_->setCurrentWidget(requestsView_);
+}
+
+bool ChatPage::isRequestsShown() const {
+    return middlePages_->currentWidget() == requestsView_;
 }
 
 void ChatPage::showSwitching(const QString& title, const QString& line, const QString& back) {
@@ -612,16 +628,33 @@ bool ChatPage::eventFilter(QObject* watched, QEvent* event) {
     return QWidget::eventFilter(watched, event);
 }
 
-void ChatPage::setFirstContactShown(bool shown, const QString& peerName) {
+void ChatPage::setFirstContactShown(bool shown, const QString& peerName, bool remote) {
     firstContactWanted_ = shown;
     if (shown) {
         firstContactPeer_ = peerName;
+        firstContactRemote_ = remote;
+
+        // A linked server's person (17g-2b, board PlexusDM): the stronger nudge, 10 px 14 px, the shield with its tick,
+        // "Compare safety words", no cross: it stays until the words are compared.
+        firstContactBanner_->setProperty("remote", remote);
+        firstContactText_->setProperty("remote", remote);
+        firstContactCompare_->setProperty("remote", remote);
+        for (QWidget* w : std::initializer_list<QWidget*>{ firstContactBanner_, firstContactText_, firstContactCompare_ }) {
+            w->style()->unpolish(w);
+            w->style()->polish(w);
+        }
+        firstContactBanner_->layout()->setContentsMargins(14, remote ? 10 : 8, remote ? 14 : 10, remote ? 10 : 8);
+        firstContactIcon_->setFixedSize(remote ? 18 : 16, remote ? 18 : 16);
+        firstContactDismiss_->setVisible(!remote);
+
         // One call: a name holding "%2" stays a name.
-        firstContactText_->setText(tr("label.firstContactBanner").arg(peerName));
-        firstContactCompare_->setText(tr("button.firstContactCompare"));
-        firstContactIcon_->setPixmap(synapsys::ui::iconPixmap(u"shield", 16,
-                                                              synapsys::theme::ThemeColors::instance().color(QStringLiteral("text-muted")),
-                                                              devicePixelRatioF()));
+        firstContactText_->setText(remote ? tr("label.plexusNudge").arg(peerName) : tr("label.firstContactBanner").arg(peerName));
+        firstContactCompare_->setText(remote ? tr("button.plexusCompare") : tr("button.firstContactCompare"));
+        const auto& colors = synapsys::theme::ThemeColors::instance();
+        firstContactIcon_->setPixmap(remote ? synapsys::ui::iconPixmap(u"shield-check", 18, colors.color(QStringLiteral("chip-on-text")),
+                                                                       devicePixelRatioF())
+                                            : synapsys::ui::iconPixmap(u"shield", 16, colors.color(QStringLiteral("text-muted")),
+                                                                       devicePixelRatioF()));
     }
     firstContactBanner_->setVisible(shown && dmCallPanel_->isHidden());
 }
@@ -664,7 +697,7 @@ void ChatPage::setKeyLogBanner(KeyLogBanner banner, const QString& peerName, con
 
 void ChatPage::retranslateControls() {
     setKeyLogBanner(keyLogBanner_, keyLogAlarmPeer_);
-    if (firstContactWanted_) setFirstContactShown(true, firstContactPeer_);
+    if (firstContactWanted_) setFirstContactShown(true, firstContactPeer_, firstContactRemote_);
     syncGapText_->setText(tr("label.syncGap"));
     searchButton_->setToolTip(tr("tooltip.search"));
     searchButton_->setAccessibleName(tr("tooltip.search"));
@@ -709,7 +742,8 @@ void ChatPage::buildSidebar() {
     sidebarPages_ = new QStackedWidget(this);
     sidebarPages_->setObjectName("sidebarPages");
     sidebarPages_->addWidget(channelsPage_);
-    sidebarPages_->addWidget(ui_->dmConversationsView);
+    messagesList_ = new MessagesList(ui_->dmConversationsView, this);
+    sidebarPages_->addWidget(messagesList_);
     personalList_ = new PersonalList(this);
     sidebarPages_->addWidget(personalList_);
 
@@ -721,7 +755,7 @@ void ChatPage::buildSidebar() {
 
     // As wide as the column, which has the width; none of them asks for one of its own.
     for (QWidget* w : std::initializer_list<QWidget*>{ serverHeader_, sidebarSwitch_, sidebarPages_, sideDock_, voiceConnected_, selfPanel_, channelsPage_,
-                                                       favouritesTree_, ui_->channelTree, ui_->dmConversationsView, personalList_ }) {
+                                                       favouritesTree_, ui_->channelTree, ui_->dmConversationsView, personalList_, messagesList_ }) {
         w->setMaximumWidth(QWIDGETSIZE_MAX);
         w->setSizePolicy(QSizePolicy::Ignored, w->sizePolicy().verticalPolicy());
     }
@@ -737,10 +771,11 @@ void ChatPage::buildSidebar() {
     column->addWidget(selfPanel_);
 
     connect(sidebarSwitch_, &SidebarSwitch::pageChanged, this, [this](SidebarSwitch::Page page) {
-        sidebarPages_->setCurrentWidget(page == SidebarSwitch::Page::Messages ? static_cast<QWidget*>(ui_->dmConversationsView)
+        sidebarPages_->setCurrentWidget(page == SidebarSwitch::Page::Messages ? static_cast<QWidget*>(messagesList_)
                                         : page == SidebarSwitch::Page::Personal ? static_cast<QWidget*>(personalList_) : channelsPage_);
     });
 
+    connect(ui_->dmConversationsView, &DmConversationsView::heldCountChanged, messagesList_, &MessagesList::setRequestCount);
     connect(ui_->dmConversationsView, &DmConversationsView::unreadTotalChanged, sidebarSwitch_, &SidebarSwitch::setUnreadCount);
     connect(ui_->dmConversationsView, &DmConversationsView::unreadTotalChanged, this, [this](int total) {
         conversationsUnread_ = total;

@@ -11,16 +11,19 @@
 
 #pragma once
 
+#include <QDateTime>
 #include <QByteArray>
 #include <QHash>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QList>
+#include <QSet>
 #include <QString>
 #include <QRegularExpression>
 #include <QStringList>
 
 #include <algorithm>
+#include <functional>
 #include <optional>
 #include <sodium.h>
 
@@ -267,7 +270,7 @@ namespace synapsys::controller::dmwire {
         b.serverSignature = bytesOf(obj.value("serverSignature"));
         const auto ts = numberOf(obj.value("timestamp"));
         const auto list = network::DeviceList::fromJson(obj.value("list").toObject());
-        if (!isPeer(b.userId) || b.dhPublicKey.size() != int(crypto_scalarmult_BYTES)
+        if (!isPeer(b.userId) || network::peer::isUnanswered(b.userId) || b.dhPublicKey.size() != int(crypto_scalarmult_BYTES)
             || b.signPublicKey.size() != int(crypto_sign_PUBLICKEYBYTES)
             || b.serverSignature.size() != int(crypto_sign_BYTES) || !ts || !list)
             return std::nullopt;
@@ -460,6 +463,10 @@ namespace synapsys::controller::dmwire {
             // "0" and empty name nobody (a refusal of a frame that did not parse); passed on as they are.
             if (id.isEmpty() || id == QLatin1String("0")) continue;
             if (!network::peer::isUserId(id)) return false;
+
+            // 2^63 and up is this client's own range for addresses nobody was found at (peer::unansweredKey()):
+            // no server gives such an id, so a frame naming one is refused (17g-2b).
+            if (id.toULongLong() >= (quint64(1) << 63)) return false;
             if (tag.isEmpty() || name != userField) continue;
 
             const QString key = network::peer::remoteKey(tag, id);
@@ -656,7 +663,7 @@ namespace synapsys::controller::dmwire {
         if (l.status != Lookup::Status::Found) return l;
 
         l.bundle = parseBundle(obj);
-        if (!l.bundle || !network::peer::isRemote(l.bundle->userId)) {
+        if (!l.bundle || !network::peer::isRemote(l.bundle->userId) || network::peer::isUnanswered(l.bundle->userId)) {
             l.bundle.reset();
             l.status = Lookup::Status::Other;
             return l;
@@ -710,6 +717,15 @@ namespace synapsys::controller::dmwire {
         return s;
     }
 
+    /** @return An error word as the servers write them (at most 64 of A-Z, 0-9 and '_'); empty for anything else. */
+    inline QString errorWord(const QString& error) {
+        if (error.size() > 64) return {};
+        for (const QChar c : error)
+            if (!((c >= QLatin1Char('A') && c <= QLatin1Char('Z')) || (c >= QLatin1Char('0') && c <= QLatin1Char('9')) || c == QLatin1Char('_')))
+                return {};
+        return error;
+    }
+
     /**
      * @class SendStates
      * @brief The state of each remote send, by its send id; what the 17g-2b state lines show.
@@ -733,6 +749,9 @@ namespace synapsys::controller::dmwire {
             SendState state = SendState::None;
             QString error;
             bool named = true;   ///< Refused: the refusal named this send by its id (final).
+            bool edit = false;   ///< It carries an edit of messageId (a Retry goes through the edit path, 17g-2b).
+            qint64 sentMs = 0;   ///< When it went (an address nobody was found at expires from it, 17g-2b).
+            bool first = false;  ///< It is a request's first message (a Retry sends the request again).
         };
 
         /**
@@ -741,10 +760,70 @@ namespace synapsys::controller::dmwire {
          * @param peer Whom to.
          * @param messageId The message it carries, if any.
          */
-        void sent(const QString& sendId, const QString& peer, const QString& messageId) {
+        void sent(const QString& sendId, const QString& peer, const QString& messageId, bool edit = false, qint64 atMs = 0) {
             if (!isSendId(sendId)) return;
             if (!entries_.contains(sendId)) order_.append(sendId);
-            entries_.insert(sendId, Entry{ peer, messageId, SendState::None, QString() });
+            Entry e{ peer, messageId, SendState::None, QString() };
+            e.edit = edit;
+            e.sentMs = atMs > 0 ? atMs : QDateTime::currentMSecsSinceEpoch();
+            entries_.insert(sendId, e);
+            trim();
+        }
+
+        /** @brief Marks a send as a request's first message. */
+        void markFirst(const QString& sendId) {
+            const auto it = entries_.find(sendId);
+            if (it != entries_.end()) it->first = true;
+        }
+
+        /** @return Every send followed, by its id, oldest first. */
+        QList<QPair<QString, Entry>> all() const {
+            QList<QPair<QString, Entry>> out;
+            for (const QString& id : order_) out.append({ id, entries_.value(id) });
+            return out;
+        }
+
+        /**
+         * @return The sends to keep across a restart (17g-2b): those carrying a message, to a person for whom
+         *         @p kept says yes, as JSON: [{id, peer, message, state, error?, edit?, unnamed?, at}].
+         */
+        QJsonArray toJson(const std::function<bool(const QString&)>& kept) const {
+            QJsonArray out;
+            for (const QString& id : order_) {
+                const Entry e = entries_.value(id);
+                if (e.messageId.isEmpty() || e.state == SendState::None || !kept(e.peer)) continue;
+                QJsonObject o{ { "id", id }, { "peer", e.peer }, { "message", e.messageId },
+                               { "state", static_cast<int>(e.state) }, { "at", static_cast<double>(e.sentMs) } };
+                if (!e.error.isEmpty()) o["error"] = e.error;
+                if (e.edit) o["edit"] = true;
+                if (e.first) o["first"] = true;
+                if (!e.named) o["unnamed"] = true;
+                out.append(o);
+            }
+            return out;
+        }
+
+        /** @brief Takes back what toJson() wrote, every field checked; what this device holds already stays. */
+        void fromJson(const QJsonArray& list) {
+            for (const QJsonValue& v : list) {
+                const QJsonObject o = v.toObject();
+                const QString id = o.value("id").toString();
+                Entry e;
+                e.peer = o.value("peer").toString();
+                e.messageId = o.value("message").toString();
+                const int state = o.value("state").toInt(-1);
+                e.error = errorWord(o.value("error").toString());
+                e.edit = o.value("edit").toBool(false);
+                e.first = o.value("first").toBool(false);
+                e.named = !o.value("unnamed").toBool(false);
+                e.sentMs = static_cast<qint64>(o.value("at").toDouble());
+                if (!isSendId(id) || entries_.contains(id) || !network::peer::isRemote(e.peer) || e.messageId.isEmpty()
+                    || e.messageId.size() > 128 || state < int(SendState::Queued) || state > int(SendState::Refused) || e.sentMs <= 0)
+                    continue;
+                e.state = static_cast<SendState>(state);
+                order_.append(id);
+                entries_.insert(id, e);
+            }
             trim();
         }
 
@@ -800,6 +879,36 @@ namespace synapsys::controller::dmwire {
                 if (e.peer == peer && e.messageId == messageId && !messageId.isEmpty()) return e.state;
             }
             return SendState::None;
+        }
+
+        /** @return The newest send that carries @p messageId to @p peer, if there is one. */
+        std::optional<Entry> entryOfMessage(const QString& peer, const QString& messageId) const {
+            for (qsizetype i = order_.size() - 1; i >= 0 && !messageId.isEmpty(); --i) {
+                const auto it = entries_.constFind(order_.at(i));
+                if (it != entries_.constEnd() && it->peer == peer && it->messageId == messageId) return *it;
+            }
+            return std::nullopt;
+        }
+
+        /** @return Each message to @p peer with a state, by its newest send (oldest message first). */
+        QList<Entry> messagesTo(const QString& peer) const {
+            QList<Entry> out;
+            QSet<QString> seen;
+            for (qsizetype i = order_.size() - 1; i >= 0; --i) {
+                const auto it = entries_.constFind(order_.at(i));
+                if (it == entries_.constEnd() || it->peer != peer || it->messageId.isEmpty() || it->state == SendState::None) continue;
+                if (seen.contains(it->messageId)) continue;
+                seen.insert(it->messageId);
+                out.prepend(*it);
+            }
+            return out;
+        }
+
+        /** @return How many messages to @p peer wait in the queue now (their newest send queued; controls not counted). */
+        int queuedFor(const QString& peer) const {
+            int n = 0;
+            for (const Entry& e : messagesTo(peer)) n += e.state == SendState::Queued;
+            return n;
         }
 
         /** @brief Forgets everything (sign-out). */

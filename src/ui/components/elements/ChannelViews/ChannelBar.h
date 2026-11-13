@@ -52,6 +52,26 @@ public:
     /** @brief Shows My calendar: its name beside the calendar glyph; its views and navigator are set as a calendar's. */
     void setMyCalendar(const QString& name);
 
+    /** @brief Shows the Requests view's header (17g-2b): the envelope, @p title, a line and @p note ("1 waiting · …"). */
+    void setRequests(const QString& title, const QString& note);
+
+    /**
+     * @brief The "Carried by [S] home and [K] alias · end-to-end encrypted" chip after a linked server's person's name
+     *        (17g-2b, board PlexusDM), after a line; empty @p alias for none. Cleared by every other set…().
+     * @param home This server, as its saved entry names it.
+     * @param alias Their server's alias here.
+     */
+    void setCarriedBy(const QString& home, const QString& alias);
+
+    /** @return The chip's words as drawn (badges as the servers' names), empty without one; for the UI harness. */
+    QString carriedByText() const;
+
+    /** @brief Shows the "Conversation info" button (a linked server's person's profile panel, 17g-2b), or hides it. */
+    void setInfoButton(bool shown);
+
+    /** @return The "Conversation info" button. */
+    QToolButton* infoButton() const { return info_; }
+
     /** @brief Shows nothing: no channel is open. */
     void clear();
 
@@ -167,6 +187,9 @@ signals:
     /** @brief "Not verified" or "Verified" beside a conversation's name was clicked. */
     void verifyClicked();
 
+    /** @brief "Conversation info" was clicked (17g-2b). */
+    void infoClicked();
+
 protected:
     void paintEvent(QPaintEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
@@ -179,7 +202,14 @@ protected:
     bool event(QEvent* event) override;
 
 private:
-    enum class Shows { Nothing, Channel, Conversation, Notebook, MyCalendar };
+    enum class Shows { Nothing, Channel, Conversation, Notebook, MyCalendar, Requests };
+
+    /** @brief Paints the "Carried by" chip from @p x to @p right, on the bar's middle line. */
+    void paintCarriedBy(QPainter& p, int x, int right) const;
+
+    QString carriedHome_;     ///< setCarriedBy(): this server's name.
+    QString carriedAlias_;    ///< setCarriedBy(): their server's alias; empty for no chip.
+    QToolButton* info_ = nullptr;
 
     Shows shows_ = Shows::Nothing;
     synapsys::model::ChannelType type_ = synapsys::model::ChannelType::Text;

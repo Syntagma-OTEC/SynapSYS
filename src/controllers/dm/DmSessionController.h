@@ -235,6 +235,33 @@ public:
     bool awaitingFirst(const QString& peer);
 
     /**
+     * @return Whether a request to @p peer on a linked server went with its first message and is not answered yet
+     *         ("Request sent"); for an address nobody was found at, always once its first message was written.
+     */
+    bool requestOutstanding(const QString& peer);
+
+    /**
+     * @brief Keeps the first message to an address nobody was found at (17g-2b): it never leaves this device, and
+     *        the conversation shows "Request sent" as a found one does.
+     * @return Whether one was waiting for it.
+     */
+    bool keepFirstHere(const QString& peer);
+
+    /**
+     * @brief Makes a request whose first message was not sent (refused or expired) wait for it again, with the
+     *        same device requests (17g-2b, Retry).
+     * @return Whether it does now (false: none went, it was answered, or its sessions are gone).
+     */
+    bool reopenFirst(const QString& peer);
+
+    /**
+     * @brief Another device of one's own sent a request to a linked server's person (@p pending), or it ended there
+     *        (17g-2b): this device shows the same outstanding request, "Request sent", until the accept that reaches
+     *        every own device (found) — or for good (an address nobody was found at).
+     */
+    void takeRemotePendingElsewhere(const QString& peer, bool pending);
+
+    /**
      * @brief Sends the requests to someone on a linked server, carrying their first message (17g-2).
      * @param peer Their store key.
      * @param first dmwire::firstMessage() of it, their devices' keys only.
@@ -336,6 +363,12 @@ signals:
      * @param status How it went; Found opens the conversation besides.
      */
     void remoteLookupDone(const QString& address, synapsys::controller::dmwire::Lookup::Status status);
+
+    /** @brief A request to a linked server's person went with its first message, or ended (17g-2b): one's other devices are told. */
+    void remotePendingChanged(const QString& peer, bool pending);
+
+    /** @brief A lookup opened a conversation with @p peer, named @p name (17g-2b): one's other devices are told the name. */
+    void remoteNameLearned(const QString& peer, const QString& name);
 
     /** @brief A held request from a linked server was accepted: its first message is read now, through the new session. */
     void firstMessageAccepted(const synapsys::controller::dmwire::Incoming& message);
@@ -725,6 +758,12 @@ private:
 
     /** @brief A found lookup: the person's keys checked and pinned, sessions with their devices made. */
     void setUpRemote(const dmwire::Bundle& bundle);
+
+    /**
+     * @brief A lookup found nobody at @p name on the server aliased @p alias (17g-2b): the same pending conversation
+     *        a found one opens, under peer::unansweredKey(); its first message stays here.
+     */
+    void setUpUnanswered(const QString& name, const QString& alias);
 
     /** @brief A lookup asked, by "<tag>/<name in lower case>". */
     struct RemoteLookup {

@@ -197,6 +197,31 @@ namespace synapsys::network {
         inline bool isRemoteNumber(quint64 id) { return (id >> 63) != 0; }
 
         /**
+         * @brief The store key of an address no lookup found anyone at (17g-2b).
+         *
+         * The conversation opens as a found one does and its first message stays on this device, so the client never
+         * shows whether a name exists (17g-2a decision 12). Its userId is 2^63 or more (63 bits of BLAKE2b over the
+         * tag and the name in lower case, the top bit set): never one a server gives (those stay below 2^63), and the
+         * same each time the address is written to.
+         * @return It; empty when the tag or the name is off.
+         */
+        inline QString unansweredKey(const QString& tag, const QString& name) {
+            if (!isTag(tag) || name.isEmpty() || name.size() > 64) return {};
+            const QByteArray bytes = QByteArray("synapsys-unanswered-v1") + '\0' + tag.toLatin1() + '\0' + name.toLower().toUtf8();
+            unsigned char hash[8];
+            crypto_generichash(hash, sizeof(hash), reinterpret_cast<const unsigned char*>(bytes.constData()),
+                               static_cast<unsigned long long>(bytes.size()), nullptr, 0);
+            quint64 n = 0;
+            for (unsigned char b : hash) n = (n << 8) | b;
+            return remoteKey(tag, QString::number(n | (quint64(1) << 63)));
+        }
+
+        /** @return Whether @p key is an address no lookup found anyone at (unansweredKey()): nothing about it ever leaves. */
+        inline bool isUnanswered(const QString& key) {
+            return isRemote(key) && userIdOf(key).toULongLong() >= (quint64(1) << 63);
+        }
+
+        /**
          * @struct Address
          * @brief What someone typed as "name@alias".
          */

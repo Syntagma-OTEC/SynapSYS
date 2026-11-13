@@ -483,6 +483,9 @@ public:
     /** @brief Where a message to someone on a linked server stands (17g-2): queued, delivered, expired or refused. */
     void setSendState(const QString& messageId, int state);
 
+    /** @brief Every row with a send state is told it changed: its server's link went up or down (17g-2b). */
+    void refreshSendStates();
+
     /** @brief Marks a message as where a thread started, or as starting none; and its row grows or shrinks by the chip. */
     void setThreadOf(const QString& messageId, const QString& threadId);
 

@@ -353,6 +353,7 @@ void FirstContactController::refresh() {
 
     // How the open conversation's keys stand, from its row: pinned once it is active, verified or not.
     const QString peer = session_->currentDmPeerId();
+    const bool remote = network::peer::isRemote(peer);
     ChannelBar::Verification state = ChannelBar::Verification::Hidden;
     bool banner = false;
     if (!peer.isEmpty() && ready()) {
@@ -365,12 +366,25 @@ void FirstContactController::refresh() {
             const bool verified = item->data(DmConversationsModel::VerifiedRole).toBool();
             state = verified ? ChannelBar::Verification::Verified : ChannelBar::Verification::NotVerified;
             banner = !verified && !FirstContactStore::instance().hintDismissed(peer);
+
+            // A linked server's person (17g-2b, board PlexusDM): the header carries "Carried by …" instead of the chip,
+            // and the stronger nudge stays until the words are compared (no cross).
+            if (remote) {
+                state = ChannelBar::Verification::Hidden;
+                banner = !verified;
+            }
             break;
         }
     }
 
     page_->channelBar()->setVerification(state);
-    page_->setFirstContactShown(banner, peer.isEmpty() ? QString() : shownName(peer));
+    page_->setFirstContactShown(banner, peer.isEmpty() ? QString() : remote ? nudgeName(peer) : shownName(peer), remote);
+}
+
+QString FirstContactController::nudgeName(const QString& userId) const {
+    // Their username alone, as the board's nudge says it ("Compare safety words with juno once").
+    const QString name = network::PlexusPeersStore::instance().nameOf(userId);
+    return name.isEmpty() ? shownName(userId) : name;
 }
 
 }

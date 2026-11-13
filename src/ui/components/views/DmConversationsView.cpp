@@ -53,12 +53,45 @@ DmConversationsView::DmConversationsView(QWidget* parent) : QTreeView(parent) {
 void DmConversationsView::setConversationsModel(DmConversationsModel* model) {
     setModel(model);
 
-    // The total, for the switch above the list, whenever any count may have moved.
-    auto recount = [this, model] { emit unreadTotalChanged(model->totalUnread()); };
+    // The total, for the switch above the list, whenever any count may have moved. Held requests are not rows of
+    // the list (17g-2b): the Requests view shows them.
+    auto recount = [this, model] {
+        refreshHeldRows();
+        emit unreadTotalChanged(model->totalUnread());
+    };
     connect(model, &QAbstractItemModel::dataChanged, this, recount);
     connect(model, &QAbstractItemModel::rowsInserted, this, recount);
     connect(model, &QAbstractItemModel::rowsRemoved, this, recount);
     connect(model, &QAbstractItemModel::modelReset, this, recount);
+}
+
+void DmConversationsView::refreshHeldRows() {
+    QAbstractItemModel* m = model();
+    if (!m) return;
+
+    // Each row hidden while it is a held request, shown again once it is a conversation.
+    int held = 0;
+    for (int row = 0; row < m->rowCount(); ++row) {
+        const bool isHeld = m->index(row, 0).data(DmConversationsModel::SessionStateRole).toInt()
+                            == static_cast<int>(DmConversationsModel::SessionState::Held);
+        held += isHeld;
+        if (isRowHidden(row, QModelIndex()) != isHeld) setRowHidden(row, QModelIndex(), isHeld);
+    }
+    if (held != heldCount_) {
+        heldCount_ = held;
+        emit heldCountChanged(held);
+    }
+}
+
+QStringList DmConversationsView::heldPeers() const {
+    QStringList out;
+    const QAbstractItemModel* m = model();
+    for (int row = 0; m && row < m->rowCount(); ++row) {
+        const QModelIndex index = m->index(row, 0);
+        if (index.data(DmConversationsModel::SessionStateRole).toInt() == static_cast<int>(DmConversationsModel::SessionState::Held))
+            out << index.data(DmConversationsModel::PeerUserIdRole).toString();
+    }
+    return out;
 }
 
 void DmConversationsView::remoteHeldMenu(const QString& peerUserId, const QPoint& globalPos) {

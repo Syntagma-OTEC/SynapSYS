@@ -116,7 +116,10 @@ namespace synapsys::controller {
         void finishLink(const QByteArray& dhPublicKey, const QByteArray& signPublicKey);
         void showHeldWords(const QString& userId, const QByteArray& dhPublicKey, const QByteArray& signPublicKey);
         QString userIdOf(const QString& username) const;
-        QString shownName(const QString& userId) const;
+        /** @return A linked server's person's name as the nudge says it: their username alone (17g-2b). */
+    QString nudgeName(const QString& userId) const;
+
+    QString shownName(const QString& userId) const;
         bool ready() const;
 
         session::ClientSession* session_;

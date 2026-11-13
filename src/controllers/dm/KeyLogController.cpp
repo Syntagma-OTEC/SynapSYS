@@ -82,6 +82,8 @@ void KeyLogController::connectSignals() {
         if (magic == MAGIC_DEVICE_HELLO_RESPONSE && obj.value("status").toString() == QLatin1String("success")) onConnectionNamed();
     });
     connect(dmMessages_, &DmMessageController::logHeadReceived, this, &KeyLogController::onHeard);
+    connect(dmMessages_, &DmMessageController::peerHeadReceived, this, &KeyLogController::onPeerHeard);
+    connect(messages_, &MessageController::remoteKeyLogAnswer, this, &KeyLogController::onRemoteConsistency);
 
     // A connection that ends answers nothing asked on it: the check in flight goes first in line again (a head
     // waiting stays in the store, asked again on the next connection), not counted as failed.
@@ -95,6 +97,7 @@ void KeyLogController::connectSignals() {
         headAsked_ = false;
         rechecked_ = false;
         dueMade_ = false;
+        remoteAsks_.clear();
     });
     connect(&retry_, &QTimer::timeout, this, [this] {
         if (!headAsked_ && ready()) onConnectionNamed();
@@ -132,15 +135,30 @@ void KeyLogController::connectSignals() {
     connect(&KeyLogStore::instance(), &KeyLogStore::unprovenChanged, this, later);
 
     // A conversation verified (its row changes): it may be due a head.
+    // Just verified: told at once (17g-2b); rows as they come only noted.
     connect(conversations_->model(), &QAbstractItemModel::dataChanged, this,
-            [this](const QModelIndex&, const QModelIndex&, const QList<int>& roles) {
-                if (roles.contains(DmConversationsModel::VerifiedRole)) gossipSoon();
+            [this](const QModelIndex& from, const QModelIndex& to, const QList<int>& roles) {
+                if (!roles.contains(DmConversationsModel::VerifiedRole)) return;
+                gossipSoon();
+                for (int row = from.row(); row <= to.row(); ++row) {
+                    const QModelIndex i = from.sibling(row, 0);
+                    noteVerified(i.data(DmConversationsModel::PeerUserIdRole).toString(), i.data(DmConversationsModel::VerifiedRole).toBool());
+                }
             });
+    connect(conversations_->model(), &QAbstractItemModel::rowsInserted, this, [this](const QModelIndex& parent, int first, int last) {
+        for (int row = first; row <= last; ++row) {
+            const QModelIndex i = conversations_->model()->index(row, 0, parent);
+            const QString peer = i.data(DmConversationsModel::PeerUserIdRole).toString();
+            if (!peer.isEmpty() && !verifiedSeen_.contains(peer)) verifiedSeen_.insert(peer, i.data(DmConversationsModel::VerifiedRole).toBool());
+        }
+    });
 
     if (page_) connect(page_, &ChatPage::keyLogAlarmDetailsClicked, this, &KeyLogController::showDetails);
 }
 
 void KeyLogController::reset() {
+    verifiedSeen_.clear();
+    replied_.clear();
     pending_.clear();
     queue_.clear();
     inFlight_.reset();
@@ -342,12 +360,7 @@ void KeyLogController::onHeard(const QString& peerUserId, const QString& payload
 
     // Two heads a minute per conversation at most (the head held, one not proven yet): a peer cannot keep the
     // server busy with old ones.
-    const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    const auto last = heard_.constFind(peerUserId);
-    const bool within = last != heard_.constEnd() && now - last->first >= 0 && now - last->first < kHeardIntervalMs;
-    if (within && last->second >= kHeardPerInterval) return;
-    if (!within && heard_.size() >= kMaxHeard) heard_.clear();
-    heard_.insert(peerUserId, within ? qMakePair(last->first, last->second + 1) : qMakePair(now, 1));
+    if (!mayHear(peerUserId)) return;
 
     // Verified conversations only; never one's own devices; the server's own signature, under the key pinned here.
     const QString own = QString::number(session_->user().userId());
@@ -357,7 +370,9 @@ void KeyLogController::onHeard(const QString& peerUserId, const QString& payload
     const bool signedByServer = heard && heard->verify(key);
     const std::optional<keylog::SignedHead> held = KeyLogStore::instance().head(key);
 
-    switch (keylog::onHeard(verified, peerUserId == own, heard, signedByServer, held)) {
+    const keylog::Heard decision = keylog::onHeard(verified, peerUserId == own, heard, signedByServer, held);
+    if (decision != keylog::Heard::Ignore) replyOnce(peerUserId);
+    switch (decision) {
         case keylog::Heard::Ignore:
         case keylog::Heard::Agree:
             return;
@@ -372,6 +387,176 @@ void KeyLogController::onHeard(const QString& peerUserId, const QString& payload
             observe(*heard, peerUserId);
             return;
     }
+}
+
+void KeyLogController::noteVerified(const QString& peerUserId, bool verified) {
+    if (peerUserId.isEmpty()) return;
+    const auto it = verifiedSeen_.constFind(peerUserId);
+    const std::optional<bool> was = it == verifiedSeen_.constEnd() ? std::nullopt : std::optional<bool>(*it);
+    verifiedSeen_.insert(peerUserId, verified);
+
+    // A new verification: a head heard from now on may be answered once again; this side tells at once.
+    if (!verified || keylog::tellOnVerified(was, verified)) replied_.remove(peerUserId);
+    if (keylog::tellOnVerified(was, verified)) tellNow(peerUserId);
+}
+
+void KeyLogController::replyOnce(const QString& peerUserId) {
+    const bool verified = network::DmPeerIdentityStore::load(session_->dmAccountId(), peerUserId, session_->dmMasterKey()).verified;
+    if (!keylog::replyWithHeads(verified, true, replied_.contains(peerUserId))) return;
+    replied_.insert(peerUserId);
+    tellNow(peerUserId);
+}
+
+void KeyLogController::tellNow(const QString& peerUserId) {
+    if (!ready() || !session_->isDmDeviceLinked() || !socket_->isConnected()) return;
+    const QString account = session_->dmAccountId();
+    const QString own = QString::number(session_->user().userId());
+    if (peerUserId == own || network::peer::isUnanswered(peerUserId) || !dmconv::exists(account, peerUserId, own)) return;
+
+    KeyLogStore& store = KeyLogStore::instance();
+    const std::optional<keylog::SignedHead> head = store.head(serverKey());
+    if (!head) return;
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+
+    // A linked server's person: their server's head as held here (if one is), and this server's own.
+    if (network::peer::isRemote(peerUserId)) {
+        const QByteArray theirKey = socket_->serverKeyOf(peerUserId);
+        const std::optional<keylog::SignedHead> theirs = theirKey.isEmpty() ? std::nullopt : store.remoteHead(theirKey);
+        if (theirs) dmMessages_->sendPeerHead(peerUserId, keylog::peerHeadPayload(network::peer::fingerprintOf(theirKey), *theirs));
+        if (dmMessages_->sendPeerHead(peerUserId, keylog::peerHeadPayload(network::peer::fingerprintOf(serverKey()), *head)) && theirs)
+            store.noteGossip({ peerUserId }, *theirs, now, head);
+        return;
+    }
+    if (dmMessages_->sendLogHead(peerUserId, keylog::gossipPayload(*head))) store.noteGossip({ peerUserId }, *head, now);
+}
+
+bool KeyLogController::mayHear(const QString& peerUserId) {
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    const auto last = heard_.constFind(peerUserId);
+    const bool within = last != heard_.constEnd() && now - last->first >= 0 && now - last->first < kHeardIntervalMs;
+    if (within && last->second >= kHeardPerInterval) return false;
+    if (!within && heard_.size() >= kMaxHeard) heard_.clear();
+    heard_.insert(peerUserId, within ? qMakePair(last->first, last->second + 1) : qMakePair(now, 1));
+    return true;
+}
+
+// --- Peer heads (17g-2b) ----------------------------------------------------------------------
+
+void KeyLogController::onPeerHeard(const QString& peerUserId, const QString& payload) {
+    // Only a linked server's person tells of servers by name; never about an address nobody was found at.
+    if (!ready() || !network::peer::isRemote(peerUserId) || network::peer::isUnanswered(peerUserId)) return;
+    if (!mayHear(peerUserId)) return;
+
+    KeyLogStore& store = KeyLogStore::instance();
+    const bool verified = network::DmPeerIdentityStore::load(session_->dmAccountId(), peerUserId, session_->dmMasterKey()).verified;
+    const std::optional<keylog::PeerHead> heard = keylog::parsePeerHeadPayload(payload);
+
+    // Which server it names: this one, or a linked one whose key is held here.
+    const QByteArray home = serverKey();
+    const bool isHome = heard && !home.isEmpty() && heard->fingerprint == network::peer::fingerprintOf(home);
+    const auto linked = heard && !isHome ? network::PlexusPeersStore::instance().byFingerprint(heard->fingerprint) : std::nullopt;
+    const QByteArray key = isHome ? home : linked ? linked->key : QByteArray();
+    const bool known = !isHome && !key.isEmpty() && key != home;
+    const bool signedByIt = heard && !key.isEmpty() && heard->head.verify(key);
+    const std::optional<keylog::SignedHead> held = isHome ? store.head(key) : known ? store.remoteHead(key) : std::nullopt;
+
+    const keylog::PeerHeard decision = keylog::onPeerHeard(verified, true, heard, isHome, known, signedByIt, held);
+    if (decision != keylog::PeerHeard::Ignore) replyOnce(peerUserId);
+    switch (decision) {
+        case keylog::PeerHeard::Ignore:
+        case keylog::PeerHeard::Agree:
+            return;
+
+        // This server's own head, as they hold it: the log-head decision, as from a conversation here.
+        case keylog::PeerHeard::Home:
+            switch (keylog::onHeard(verified, false, heard->head, signedByIt, held)) {
+                case keylog::Heard::Ignore:
+                case keylog::Heard::Agree:
+                    return;
+                case keylog::Heard::Keep:
+                    store.setHead(key, heard->head);
+                    gossipSoon();
+                    return;
+                case keylog::Heard::Fork:
+                    contradict(*held, heard->head, KeyLogStore::Reason::Fork, {}, peerUserId);
+                    return;
+                case keylog::Heard::AskProof:
+                    observe(heard->head, peerUserId);
+                    return;
+            }
+            return;
+
+        case keylog::PeerHeard::Fork:
+            contradictRemote(key, *held, heard->head, KeyLogStore::Reason::Fork, {}, peerUserId);
+            return;
+
+        // Another size: that server proves the two consistent, asked through this one (its own cons-q).
+        case keylog::PeerHeard::AskProof: {
+            const keylog::SignedHead& older = held->size < heard->head.size ? *held : heard->head;
+            const keylog::SignedHead& newer = held->size < heard->head.size ? heard->head : *held;
+            const QString id = heard->fingerprint + QLatin1Char('/') + QString::number(older.size) + QLatin1Char('/') + QString::number(newer.size);
+            // Asks left unanswered for a minute are dropped: the same two heads may be asked again.
+            const qint64 now = QDateTime::currentMSecsSinceEpoch();
+            for (auto it = remoteAsks_.begin(); it != remoteAsks_.end();)
+                it = now - it->askedMs >= kRemoteAskTimeoutMs || now < it->askedMs ? remoteAsks_.erase(it) : std::next(it);
+            if (remoteAsks_.contains(id)) return;
+            if (remoteAsks_.size() >= kMaxRemoteAsks) remoteAsks_.erase(remoteAsks_.begin());
+            const QJsonObject body{ { "server", heard->fingerprint },
+                                    { "from", static_cast<double>(older.size) },
+                                    { "to", static_cast<double>(newer.size) } };
+            if (socket_->sendKeyLogFrame(MAGIC_KEYLOG_CONSISTENCY, body))
+                remoteAsks_.insert(id, RemoteAsk{ key, *held, heard->head, peerUserId, now });
+            return;
+        }
+    }
+}
+
+void KeyLogController::onRemoteConsistency(const QByteArray& serverKey, const QJsonObject& answer) {
+    if (!ready() || serverKey.isEmpty() || serverKey == this->serverKey()) return;
+
+    // Only an answer to a question asked: by its server and both sizes.
+    const QString fingerprint = network::peer::fingerprintOf(serverKey);
+    const QString id = fingerprint + QLatin1Char('/') + QString::number(static_cast<qint64>(answer.value("from").toDouble()))
+                     + QLatin1Char('/') + QString::number(static_cast<qint64>(answer.value("to").toDouble()));
+    const auto it = remoteAsks_.find(id);
+    if (it == remoteAsks_.end() || it->serverKey != serverKey) return;
+    const RemoteAsk ask = *it;
+    remoteAsks_.erase(it);
+
+    const keylog::SignedHead& older = ask.held.size < ask.heard.size ? ask.held : ask.heard;
+    const keylog::SignedHead& newer = ask.held.size < ask.heard.size ? ask.heard : ask.held;
+    const QString error = answer.value("error").toString();
+
+    // Beyond its log by its own word: a head it signed that it cannot place. Other errors prove nothing.
+    if (!error.isEmpty()) {
+        if (error == QLatin1String("OUT_OF_RANGE"))
+            contradictRemote(serverKey, ask.held, ask.heard, KeyLogStore::Reason::Range, {}, ask.viaUserId);
+        return;
+    }
+    if (keylog::consistent(older, newer, answer.value("proof"))) {
+        // Proven: a larger head heard is now this device's view of that server too.
+        if (newer.size == ask.heard.size && newer.root == ask.heard.root) KeyLogStore::instance().setRemoteHead(serverKey, ask.heard);
+        return;
+    }
+    contradictRemote(serverKey, ask.held, ask.heard, KeyLogStore::Reason::Proof,
+                     keylog::proofHashes(answer.value("proof")).value_or(QList<QByteArray>()), ask.viaUserId);
+}
+
+void KeyLogController::contradictRemote(const QByteArray& serverKey, const keylog::SignedHead& held, const keylog::SignedHead& other,
+                                        KeyLogStore::Reason reason, const QList<QByteArray>& proof, const QString& viaUserId) {
+    KeyLogStore::Contradiction c;
+    c.serverKey = serverKey;
+    c.held = held;
+    c.other = other;
+    c.reason = reason;
+    c.proof = proof;
+    c.viaUserId = viaUserId;
+    c.foundMs = QDateTime::currentMSecsSinceEpoch();
+    if (!KeyLogStore::instance().addContradiction(c)) return;
+
+    qWarning() << "KeyLog: a linked server's log contradicts what a conversation was told; its alarm is raised";
+    emit contradictionFound(keylog::contradictionId(held, other));
+    refresh();
 }
 
 // --- Consistency ------------------------------------------------------------------------------
@@ -631,8 +816,25 @@ void KeyLogController::gossipPass() {
 
     QStringList told;
     for (const QString& peer : peers) {
-        // This server's head means nothing to someone on a linked server (peer heads are 17g-2b's).
-        if (peer == own || network::peer::isRemote(peer) || !dmconv::exists(account, peer, own)) continue;
+        // A linked server's person: their server's head as this device holds it, and this server's own, each
+        // named by its server ("peer-head:", 17g-2b), on the same once-a-day rule.
+        if (network::peer::isRemote(peer)) {
+            if (network::peer::isUnanswered(peer) || !dmconv::exists(account, peer, own)) continue;
+            const QByteArray theirKey = socket_->serverKeyOf(peer);
+            const std::optional<keylog::SignedHead> theirs = theirKey.isEmpty() ? std::nullopt : store.remoteHead(theirKey);
+            if (!theirs || !keylog::gossipDue(*theirs, store.gossipSent(peer), now, head)) continue;
+            if (told.size() >= kMaxGossipPerPass) {
+                gossipSoon(60 * 1000);
+                break;
+            }
+            if (!dmMessages_->sendPeerHead(peer, keylog::peerHeadPayload(network::peer::fingerprintOf(theirKey), *theirs))) continue;
+            dmMessages_->sendPeerHead(peer, keylog::peerHeadPayload(network::peer::fingerprintOf(serverKey()), *head));
+            told << peer;
+            store.noteGossip({ peer }, *theirs, now, head);
+            continue;
+        }
+
+        if (peer == own || !dmconv::exists(account, peer, own)) continue;
         if (!keylog::gossipDue(*head, store.gossipSent(peer), now, extra)) continue;
 
         // A few at a time: the rest a minute later.
@@ -644,7 +846,10 @@ void KeyLogController::gossipPass() {
         told << peer;
         if (!extraPayload.isEmpty()) dmMessages_->sendLogHead(peer, extraPayload);
     }
-    store.noteGossip(told, *head, now, extra);
+    QStringList here;
+    for (const QString& peer : std::as_const(told))
+        if (!network::peer::isRemote(peer)) here << peer;
+    store.noteGossip(here, *head, now, extra);
 }
 
 // --- The alarm --------------------------------------------------------------------------------

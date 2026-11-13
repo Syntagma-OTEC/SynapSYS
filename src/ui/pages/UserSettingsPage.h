@@ -94,6 +94,9 @@ public:
     /** @brief Turns to Voice and video. */
     void showVoice() { setCurrentSection(voiceSection_); }
 
+    /** @brief Turns to Privacy, where requests from other servers are set (17g-2b, the Requests view's link). */
+    void showPrivacy() { setCurrentSection(privacySection_); }
+
     /**
      * @brief Builds the page from the account's current profile.
      * @param user The logged-in account, held by reference.
