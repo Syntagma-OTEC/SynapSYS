@@ -157,6 +157,47 @@ namespace synapsys::test {
         /** @brief The epoch its hellos carry: a new one plays a peer that removed and added the link again. */
         void setEpoch(const QByteArray& epoch) { epoch_ = epoch; }
 
+        /** @brief The features its hellos announce (17g-2: "dm/v1" beside "link/v1"); link/v1 alone by default. */
+        void setFeatures(const QStringList& features) { features_ = features; }
+
+        /** @brief An Ed25519 signature by this peer's own identity key, as its server would sign a head. */
+        QByteArray signAsServer(const QByteArray& message) const { return sign(message); }
+
+        /** @brief One item this peer received, read from its LINK_FRAME. */
+        struct ReceivedItem {
+            quint64 seq = 0;
+            QString kind;
+            QByteArray body;
+        };
+
+        /** @brief The items that arrive within @p quietMs, oldest first; acknowledged up to the last unless told not to. */
+        QVector<ReceivedItem> takeItems(int quietMs, bool acknowledge = true) {
+            QVector<ReceivedItem> out;
+            for (const ProtocolClient::Frame& f : collect(quietMs)) {
+                if (f.magic != MAGIC_PLEXUS_LINK_FRAME) continue;
+                out.append(ReceivedItem{ static_cast<quint64>(f.payload.value("seq").toDouble()), f.payload.value("kind").toString(),
+                                         QByteArray::fromBase64(f.payload.value("body").toString().toLatin1()) });
+            }
+            if (acknowledge && !out.isEmpty()) send(MAGIC_PLEXUS_LINK_ACK, { {"upTo", static_cast<double>(out.last().seq)} });
+            return out;
+        }
+
+        /** @brief Waits up to @p timeoutMs for an item of @p kind, acknowledging what comes; the others are kept in @p others. */
+        bool awaitItem(const QString& kind, ReceivedItem* out, int timeoutMs = 10000, QVector<ReceivedItem>* others = nullptr,
+                       bool acknowledge = true) {
+            QElapsedTimer clock;
+            clock.start();
+            while (clock.elapsed() < timeoutMs) {
+                for (const ReceivedItem& item : takeItems(300, acknowledge)) {
+                    if (item.kind == kind && out->kind.isEmpty()) *out = item;
+                    else if (others) others->append(item);
+                }
+                if (!out->kind.isEmpty()) return true;
+                if (!connected()) return false;
+            }
+            return false;
+        }
+
         /** @brief What its hellos say it takes in (limits), which the server paces its items to. */
         void setLimits(int itemsPerSecond, int mbPerMinute) {
             itemsPerSecond_ = itemsPerSecond;
@@ -224,7 +265,7 @@ namespace synapsys::test {
                 {"serverKey", QString::fromLatin1(claimed.toBase64())},
                 {"nonce", QString::fromLatin1(helloNonce_.toBase64())},
                 {"linkVersions", QJsonArray{ 1, 1 }},
-                {"features", QJsonArray{ QStringLiteral("link/v1") }},
+                {"features", QJsonArray::fromStringList(features_)},
                 {"maxAttachmentMb", 25},
                 {"epoch", QString::fromLatin1(epoch_.toBase64())},
                 {"limits", QJsonObject{ {"itemsPerSecond", itemsPerSecond_}, {"mbPerMinute", mbPerMinute_} }},
@@ -373,6 +414,7 @@ namespace synapsys::test {
         QByteArray publicKey_;
         QByteArray secretKey_;
         QByteArray epoch_;
+        QStringList features_{ QStringLiteral("link/v1") };
         int itemsPerSecond_ = 50;
         int mbPerMinute_ = 64;
         QByteArray helloNonce_;

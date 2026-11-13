@@ -62,7 +62,8 @@ namespace synapsys::utils::DmHistoryMode {
         Call,             ///< A call ended, was missed, declined or not answered; the line says which.
         DeviceAdded,      ///< The other person added a device (linked devices, 17d); safety words unchanged.
         DeviceRemoved,    ///< The other person removed a device.
-        VerifiedByLink    ///< This side opened the other's contact link and the keys matched (17b).
+        VerifiedByLink,   ///< This side opened the other's contact link and the keys matched (17b).
+        ServerKeyChanged  ///< The linked server the other person is on took a new key; this conversation was with the old (17g-2).
     };
 
     /** @brief What to do in answer to one input. */

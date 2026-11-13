@@ -1,4 +1,7 @@
 #include "UserSettingsPage.h"
+
+#include <QButtonGroup>
+#include <QRadioButton>
 #include "src/ui/Avatars.h"
 #include "src/ui/pages/NotificationsSection.h"
 #include "src/ui/pages/VoiceSection.h"
@@ -249,7 +252,9 @@ UserSettingsPage::UserSettingsPage(const User& user, SocketManager& socketManage
     }
     fitPasswordRules();
 
-    // Whether direct messages wait for you while you are away belongs with who can reach you.
+    // Whether direct messages wait for you while you are away belongs with who can reach you; then who on
+    // other servers may (17g-2), under it.
+    privacy_->insertCard(plexusCard_);
     privacy_->insertCard(dmCard_);
 
     // The account's Apoptosis Code, as the server last said, and the ways to change it.
@@ -1413,7 +1418,35 @@ void UserSettingsPage::addFormCards() {
     connect(dmSwitch_, &QAbstractButton::toggled, ui->dmMailboxCheckBox, &QCheckBox::setChecked);
     connect(ui->dmMailboxCheckBox, &QCheckBox::toggled, dmSwitch_, &QAbstractButton::setChecked);
 
+    // Requests from other servers (17g-2, board PlexusRequest): linked by default; "Only friends" comes with Friends.
+    plexusCard_ = new SettingsCard(this);
+    plexusLinked_ = new QRadioButton(plexusCard_);
+    plexusFriends_ = new QRadioButton(plexusCard_);
+    plexusOff_ = new QRadioButton(plexusCard_);
+    plexusLinked_->setChecked(true);
+    plexusFriends_->setEnabled(false);
+    plexusLinkedRow_ = plexusCard_->addRow(plexusLinked_);
+    plexusFriendsRow_ = plexusCard_->addRow(plexusFriends_);
+    plexusOffRow_ = plexusCard_->addRow(plexusOff_);
+    plexusNote_ = plexusCard_->addNote(QString());
+
+    // Each row is its own parent: one exclusive group makes the three one choice.
+    auto* plexusModes = new QButtonGroup(plexusCard_);
+    plexusModes->setExclusive(true);
+    for (QRadioButton* choice : { plexusLinked_, plexusFriends_, plexusOff_ }) plexusModes->addButton(choice);
+    for (QRadioButton* choice : { plexusLinked_, plexusOff_ }) {
+        connect(choice, &QAbstractButton::toggled, this, [this, choice](bool on) {
+            if (on) emit plexusRequestsChanged(choice == plexusOff_ ? QStringLiteral("off") : QStringLiteral("linked"));
+        });
+    }
+
     refreshFormCards();
+}
+
+void UserSettingsPage::setPlexusRequests(const QString& mode) {
+    const QSignalBlocker quietLinked(plexusLinked_);
+    const QSignalBlocker quietOff(plexusOff_);
+    (mode == QLatin1String("off") ? plexusOff_ : plexusLinked_)->setChecked(true);
 }
 
 void UserSettingsPage::setVerifiedOnly(bool on) {
@@ -1453,6 +1486,15 @@ void UserSettingsPage::refreshFormCards() {
     verifiedOnlyRow_->setText(tr("label.verifiedOnlyRow"), tr("label.verifiedOnlyRowHint"));
     verifiedOnlySwitch_->setAccessibleName(tr("label.verifiedOnlyRow"));
     dmRow_->setText(ui->dmMailboxCheckBox->text(), tr("label.dmMailboxHint"));
+
+    plexusCard_->setTitle(tr("label.groupPlexusRequests"));
+    plexusLinkedRow_->setText(tr("label.plexusRequestsLinked"), tr("label.plexusRequestsLinkedHint"));
+    plexusFriendsRow_->setText(tr("label.plexusRequestsFriends"), tr("label.plexusRequestsFriendsHint"));
+    plexusOffRow_->setText(tr("label.plexusRequestsOff"), tr("label.plexusRequestsOffHint"));
+    plexusNote_->setText(tr("label.plexusRequestsNote"));
+    plexusLinked_->setAccessibleName(tr("label.plexusRequestsLinked"));
+    plexusFriends_->setAccessibleName(tr("label.plexusRequestsFriends"));
+    plexusOff_->setAccessibleName(tr("label.plexusRequestsOff"));
 }
 
 void UserSettingsPage::refreshIntros() {

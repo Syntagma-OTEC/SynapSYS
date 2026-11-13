@@ -66,6 +66,10 @@ void FirstContactStore::open(const QString& accountId, const QByteArray& masterK
                 r.receivedMs = o.value("at").toString().toLongLong();
                 r.ephemeral = o.value("ephemeral").toBool(false);
                 r.replaces = o.value("replaces").toBool(false);
+                r.first = o.value("first").toObject();
+                r.preview = o.value("preview").toString().left(kMaxPreviewChars);
+                r.firstTooLarge = o.value("big").toBool(false);
+                if (QJsonDocument(r.first).toJson(QJsonDocument::Compact).size() > kMaxFirstBytes) r.first = QJsonObject();
                 if (!LocalVault::isPeerId(r.fromUserId) || !LocalVault::isDeviceId(r.fromDeviceId)
                     || r.ephemeralPublicKey.size() != kKeyBytes || heldFrom(r.fromUserId))
                     continue;
@@ -90,6 +94,7 @@ void FirstContactStore::close() {
     hintOrder_.clear();
     verifiedOnly_ = false;
     held_.clear();
+    acceptFailed_.clear();
     if (!had) return;
 
     emit hintsChanged();
@@ -143,17 +148,41 @@ void FirstContactStore::hold(const HeldRequest& request) {
         || request.ephemeralPublicKey.size() != kKeyBytes)
         return;
 
-    // One per person, the newest; beyond the limit the oldest goes.
+    // One per person, the newest; beyond the limit the oldest goes. A first message too large is not kept.
     for (qsizetype i = held_.size() - 1; i >= 0; --i)
         if (held_.at(i).fromUserId == request.fromUserId) held_.removeAt(i);
-    held_.append(request);
+    HeldRequest kept = request;
+    if (QJsonDocument(kept.first).toJson(QJsonDocument::Compact).size() > kMaxFirstBytes) {
+        kept.first = QJsonObject();
+        kept.firstTooLarge = true;
+    }
+    kept.preview = kept.preview.left(kMaxPreviewChars);
+    held_.append(kept);
     while (held_.size() > kMaxHeld) held_.removeFirst();
 
     save();
     emit heldChanged();
 }
 
+bool FirstContactStore::setPreview(const QString& userId, const QString& preview) {
+    for (HeldRequest& r : held_) {
+        if (r.fromUserId != userId || r.first.isEmpty()) continue;
+        r.preview = preview.left(kMaxPreviewChars);
+        save();
+        emit heldChanged();
+        return true;
+    }
+    return false;
+}
+
+void FirstContactStore::setAcceptFailed(const QString& userId, bool failed) {
+    const bool changed = failed ? !acceptFailed_.contains(userId) && heldFrom(userId) : acceptFailed_.remove(userId);
+    if (failed && changed) acceptFailed_.insert(userId);
+    if (changed) emit heldChanged();
+}
+
 bool FirstContactStore::drop(const QString& userId) {
+    acceptFailed_.remove(userId);
     bool dropped = false;
     for (qsizetype i = held_.size() - 1; i >= 0; --i) {
         if (held_.at(i).fromUserId != userId) continue;
@@ -178,6 +207,9 @@ void FirstContactStore::save() const {
         if (r.hasOpk) o["opk"] = QString::number(r.opkKeyId);
         if (r.ephemeral) o["ephemeral"] = true;
         if (r.replaces) o["replaces"] = true;
+        if (!r.first.isEmpty()) o["first"] = r.first;
+        if (!r.preview.isEmpty()) o["preview"] = r.preview;
+        if (r.firstTooLarge) o["big"] = true;
         held.append(o);
     }
 

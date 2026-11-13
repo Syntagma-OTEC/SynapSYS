@@ -4,6 +4,8 @@
 
 #include "src/network/LocalVault.h"
 #include "src/network/BlockedUsers.h"
+#include "src/network/PeerRef.h"
+#include "src/network/PlexusPeersStore.h"
 #include "src/utils/AvatarStore.h"
 #include "src/utils/NCCrypt.h"
 #include "src/utils/TextSanitize.h"
@@ -25,12 +27,6 @@ using synapsys::controller::MessageController;
 using synapsys::utils::AvatarStore;
 
 namespace {
-    /** @brief Whether a user id the server names is shaped like one: decimal digits, no sign, no fraction. */
-    bool isServerUserId(const QString& id) {
-        static const QRegularExpression shape(QStringLiteral("\\A[0-9]{1,20}\\z"));
-        return shape.match(id).hasMatch();
-    }
-
     /**
      * @brief Whether a decoded key or signature is exactly the length libsodium will read.
      *
@@ -577,6 +573,11 @@ void MessageController::handleLoginResponse(const QJsonObject& obj) {
                 emit rolesReceived(obj["roles"].toArray());
                 // Before the login itself too, so nothing shows the wrong presence first.
                 emit presenceChoiceReceived(obj["presence"].toString());
+
+                // Requests from other servers (17g-2): linked unless the profile says off.
+                const QString plexus = obj.contains("plexusRequests") ? obj["plexusRequests"].toString()
+                                                                      : userObj["plexusRequests"].toString();
+                emit plexusRequestsReceived(plexus == QLatin1String("off") ? QStringLiteral("off") : QStringLiteral("linked"));
                 emit loginSuccessful(user);
 
                 if (obj.contains("channels") && obj["channels"].isArray()) {
@@ -1195,6 +1196,14 @@ void MessageController::handleForcedDisconnect(const QJsonObject& obj) {
         return;
     }
 
+    // A refusal of a frame to someone on a linked server (17g-2): about that frame, never an ending.
+    if (dmwire::serverMarkOf(obj).remote || network::peer::isRemote(obj["toUserId"].toString())) {
+        qInfo() << "Plexus: a frame to a linked server was refused:" << code;
+        if (dmwire::isSendId(obj["sendId"].toString())) emit dmSendRefused(obj["sendId"].toString(), code);
+        else emit plexusRefused(obj["toUserId"].toString(), code);
+        return;
+    }
+
     // Waiting is shown where the message is written, not in a box to dismiss.
     if (code == QLatin1String("SLOW_MODE")) {
         emit slowModeRefused(std::clamp(obj["retryAfterSeconds"].toInt(), 1, 6 * 3600));
@@ -1277,10 +1286,17 @@ void MessageController::handleDmMessageSendResponse(const QJsonObject& obj) {
     // Every answer, success or not, for matching it to its send (first in, first out).
     if (isSuccessStatus(obj)) {
         emit dmSendAnswered(obj["toUserId"].toString(), QString());
+
+        // A remote send (17g-2): taken and queued for the link; its result comes as PLEXUS_DM_STATUS.
+        if (obj["queued"].toBool(false) && dmwire::isSendId(obj["sendId"].toString())) emit dmSendQueued(obj["sendId"].toString());
         return;
     }
     if (obj["error"].toString() == QLatin1String("BLOCKED"))
         synapsys::network::BlockedUsers::instance().noteBlockedBy(obj["toUserId"].toString());
+
+    // A remote send refused at home (17g-2): its state, by its send id.
+    if (dmwire::isSendId(obj["sendId"].toString()))
+        emit dmSendRefused(obj["sendId"].toString(), obj["error"].toString(QStringLiteral("SERVER_ERROR")));
     emit dmSendAnswered(obj["toUserId"].toString(), obj["error"].toString("Message could not be delivered"));
 }
 
@@ -1296,23 +1312,23 @@ void MessageController::handleDmRequest(const QJsonObject& obj) {
 void MessageController::handleDmRequestAccept(const QJsonObject& obj) {
     const QString fromUserId = obj["fromUserId"].toString();
     const QString fromDeviceId = obj["fromDeviceId"].toString();
-    if (!isServerUserId(fromUserId) || !dmwire::isDeviceId(fromDeviceId)) return;
+    if (!dmwire::isPeer(fromUserId) || !dmwire::isDeviceId(fromDeviceId)) return;
     emit dmRequestAccepted(fromUserId, fromDeviceId);
 }
 
 void MessageController::handleDmRequestReject(const QJsonObject& obj) {
     const QString fromUserId = obj["fromUserId"].toString();
     const QString fromDeviceId = obj["fromDeviceId"].toString();
-    if (!isServerUserId(fromUserId) || !dmwire::isDeviceId(fromDeviceId)) return;
+    if (!dmwire::isPeer(fromUserId) || !dmwire::isDeviceId(fromDeviceId)) return;
     emit dmRequestRejected(fromUserId, fromDeviceId,
                            obj["reason"].toString() == QLatin1String("KEYS") ? QStringLiteral("KEYS") : QString());
 }
 
 void MessageController::handleDmSessionEnd(const QJsonObject& obj) {
     const QString fromUserId = obj["fromUserId"].toString();
-    if (!isServerUserId(fromUserId)) return;
+    if (!dmwire::isPeer(fromUserId)) return;
     const QString toUserId = obj["toUserId"].toString();
-    emit dmSessionEnded(fromUserId, isServerUserId(toUserId) ? toUserId : QString());
+    emit dmSessionEnded(fromUserId, dmwire::isPeer(toUserId) ? toUserId : QString());
 }
 
 void MessageController::handleRoleList(const QJsonObject& obj) {
@@ -1359,9 +1375,14 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     QJsonObject obj = doc.object();
     noteForHistoryCache(magic, obj);
 
+    // A frame about someone on a linked server (17g-2): its ids become store keys, its proofs are checked, or it
+    // waits for the linked servers' keys; anything off is dropped here, before any handler reads it.
+    if (!takePlexusForm(rawData, magic, obj)) return;
+
     // The key log's head that comes with a key or a list: whatever the answer is for, the head counts (17b-2).
+    // Never a linked server's head: that one is checked in takePlexusForm() against what is held for it.
     if ((magic == MAGIC_DM_IDENTITY_RESPONSE || magic == MAGIC_PREKEY_BUNDLE_RESPONSE || magic == MAGIC_DEVICE_LIST_FETCH_RESPONSE
-         || magic == MAGIC_DEVICE_HELLO_RESPONSE) && isSuccessStatus(obj)) {
+         || magic == MAGIC_DEVICE_HELLO_RESPONSE) && isSuccessStatus(obj) && !dmwire::serverMarkOf(obj).remote) {
         const QJsonObject head = obj["log"].toObject()["sth"].toObject();
         if (!head.isEmpty()) emit keyLogHeadSeen(head);
         const QJsonObject listHead = obj["list"].toObject()["log"].toObject()["sth"].toObject();
@@ -1928,7 +1949,170 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_PLEXUS_LINK_APPROVE_RESPONSE:
     case MAGIC_PLEXUS_SERVER_BLOCK_RESPONSE:
     case MAGIC_PLEXUS_LINKS_CHANGED:        emit plexusFrame(magic, obj); break;
+    case MAGIC_PLEXUS_PEERS_FETCH_RESPONSE: handlePlexusPeers(obj); break;
+    case MAGIC_PLEXUS_PEERS_CHANGED:        emit plexusPeersChanged(); break;
+    case MAGIC_PLEXUS_DM_LOOKUP_RESPONSE:   emit plexusLookupAnswered(obj); break;
+    case MAGIC_PLEXUS_DM_STATUS:
+        if (const auto status = dmwire::parseStatus(obj)) emit plexusDmStatus(*status);
+        break;
+    case MAGIC_PLEXUS_REQUESTS_SET_RESPONSE:
+        emit plexusRequestsSetAnswered(isSuccessStatus(obj), obj["mode"].toString(), obj["error"].toString());
+        break;
     case MAGIC_PRESENCE_CHOICE:             emit presenceChoiceReceived(obj["choice"].toString()); break;
     default:                                handleUnhandledMagic(magic, obj); break;
     }
+}
+
+// --- Linked servers (Plexus, 17g-2) ---
+
+namespace {
+    /** @brief The frames that may come in a remote form, or are about linked servers' people. */
+    bool mayBeRemote(quint32 magic) {
+        switch (magic) {
+            case MAGIC_PREKEY_BUNDLE_RESPONSE:
+            case MAGIC_DM_IDENTITY_RESPONSE:
+            case MAGIC_DEVICE_LIST_FETCH_RESPONSE:
+            case MAGIC_DEVICE_LIST_CHANGED:
+            case MAGIC_DM_REQUEST:
+            case MAGIC_DM_REQUEST_ACCEPT:
+            case MAGIC_DM_REQUEST_REJECT:
+            case MAGIC_DM_SESSION_END:
+            case MAGIC_DM_MESSAGE_RECEIVE:
+            case MAGIC_DM_MESSAGE_EDIT_RECEIVE:
+            case MAGIC_DM_MESSAGE_SENT_COPY:
+            case MAGIC_DM_MESSAGE_SEND_RESPONSE:
+            case MAGIC_KEYLOG_HEAD_RESPONSE:
+            case MAGIC_KEYLOG_CONSISTENCY_RESPONSE:
+            case MAGIC_PLEXUS_DM_LOOKUP_RESPONSE:
+            case MAGIC_PLEXUS_DM_STATUS:
+            case MAGIC_ERROR:            // a remote frame's refusal: {error, toServer, toUserId}
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    /** @brief Answers whose keys or lists are proven under the linked server's head. */
+    bool carriesProofs(quint32 magic) {
+        return magic == MAGIC_PREKEY_BUNDLE_RESPONSE || magic == MAGIC_DM_IDENTITY_RESPONSE
+            || magic == MAGIC_DEVICE_LIST_FETCH_RESPONSE || magic == MAGIC_PLEXUS_DM_LOOKUP_RESPONSE;
+    }
+}
+
+void MessageController::setPlexusHooks(std::function<quint64()> hold, std::function<void(quint64)> release,
+                                       std::function<void()> askPeers,
+                                       std::function<bool(const QByteArray&, const QJsonObject&)> checkProofs,
+                                       std::function<bool(quint64, const std::function<void()>&)> replay) {
+    replay_ = std::move(replay);
+    holdFrame_ = std::move(hold);
+    releaseFrame_ = std::move(release);
+    askPeers_ = std::move(askPeers);
+    checkProofs_ = std::move(checkProofs);
+}
+
+void MessageController::clearPlexusParked() {
+    for (const Parked& p : std::as_const(parked_))
+        if (releaseFrame_) releaseFrame_(p.token);
+    parked_.clear();
+    peersAsked_ = false;
+}
+
+bool MessageController::takePlexusForm(const QByteArray& rawData, quint32 magic, QJsonObject& obj) {
+    if (!mayBeRemote(magic)) return true;
+
+    const dmwire::ServerMark mark = dmwire::serverMarkOf(obj);
+    if (mark.bad) {
+        qWarning() << "Plexus: a frame names its server badly; dropped, magic" << Qt::hex << magic;
+        return false;
+    }
+
+    // The lookup and the status are about a linked server whatever they carry; a local frame keeps plain ids.
+    if (!mark.remote) {
+        if (magic == MAGIC_PLEXUS_DM_LOOKUP_RESPONSE || magic == MAGIC_PLEXUS_DM_STATUS) {
+            // A lookup refused before any server was named (NOT_LINKED for an alias it does not know) passes on.
+            if (magic == MAGIC_PLEXUS_DM_STATUS) return false;
+            return !obj.contains("userId");
+        }
+        // The answer to a remote send names it by its send id; a bare userId there is not this server's person
+        // and would put the answers out of step: the send it answers is the oldest one waiting.
+        if (magic == MAGIC_DM_MESSAGE_SEND_RESPONSE && obj.contains("sendId")) obj.remove("toUserId");
+
+        if (!dmwire::normalize(obj, QString())) {
+            qWarning() << "Plexus: a local frame carries a remote id; dropped, magic" << Qt::hex << magic;
+            return false;
+        }
+        return true;
+    }
+
+    // A linked server's key log is not this server's: its answers are never read as this one's (and are not
+    // asked for in 17g-2a: proofs ride in the answers themselves).
+    if (magic == MAGIC_KEYLOG_HEAD_RESPONSE || magic == MAGIC_KEYLOG_CONSISTENCY_RESPONSE) return false;
+
+    const auto server = network::PlexusPeersStore::instance().byFingerprint(mark.fingerprint);
+    if (!server) {
+        // Not known yet: kept until the linked servers are fetched, then read again; dropped if still unknown.
+        if (network::PlexusPeersStore::instance().fetched() && peersAsked_) {
+            qWarning() << "Plexus: a frame from a server not linked; dropped, magic" << Qt::hex << magic;
+            return false;
+        }
+        if (parked_.size() >= kMaxParked) {
+            qWarning() << "Plexus: too many frames wait for the linked servers; dropped, magic" << Qt::hex << magic;
+            return false;
+        }
+        parked_.append({ rawData, magic, holdFrame_ ? holdFrame_() : 0 });
+        if (!peersAsked_ && askPeers_) {
+            peersAsked_ = true;
+            askPeers_();
+        }
+        return false;
+    }
+
+    if (!dmwire::normalize(obj, server->tag, mark.userField)) {
+        qWarning() << "Plexus: a remote frame with a malformed id; dropped, magic" << Qt::hex << magic;
+        return false;
+    }
+
+    // Names as the remote server gave them: shown as name@alias (no profile cache before 17g-3).
+    const QString name = obj.value("name").toString().isEmpty() ? obj.value("fromName").toString() : obj.value("name").toString();
+    const QString who = obj.value("userId").toString().isEmpty() ? obj.value("fromUserId").toString() : obj.value("userId").toString();
+    if (network::peer::isRemote(who) && utils::isValidUsername(name)) network::PlexusPeersStore::instance().noteName(who, name);
+
+    // Keys and lists under that server's head: checked against what is held for it and the home server's view
+    // (17g-2a decision 9). A failed check is refused like a wrong key: as an answer that did not verify.
+    const bool found = magic == MAGIC_PLEXUS_DM_LOOKUP_RESPONSE
+        ? dmwire::parseLookup(obj).status == dmwire::Lookup::Status::Found
+        : isSuccessStatus(obj);
+    if (carriesProofs(magic) && found) {
+        if (!checkProofs_ || !checkProofs_(server->key, obj)) {
+            qWarning() << "Plexus: an answer from" << server->alias << "did not prove its keys; refused";
+            obj["status"] = QStringLiteral("error");
+            obj["error"] = QStringLiteral("UNTRUSTED");
+            obj.remove("result");
+            obj.remove("log");
+            obj.remove("list");
+        }
+    }
+    return true;
+}
+
+void MessageController::handlePlexusPeers(const QJsonObject& obj) {
+    if (!isSuccessStatus(obj)) {
+        qWarning() << "Plexus: the linked servers could not be fetched:" << obj["error"].toString();
+        clearPlexusParked();
+        return;
+    }
+    network::PlexusPeersStore::instance().applyPeers(network::PlexusPeersStore::parsePeers(obj["servers"].toArray()));
+    emit plexusPeersAnswered();
+
+    // What waited for them is read again now, in the order it came, each under its own mailbox mark; still
+    // unknown, it is dropped. One a handler held stays held by it (it lets it go), never acknowledged here.
+    const QList<Parked> waiting = std::exchange(parked_, {});
+    for (const Parked& p : waiting) {
+        const auto read = [this, &p] { processMessage(p.raw, p.magic); };
+        const bool held = replay_ ? replay_(p.token, read) : (read(), false);
+        if (!held && releaseFrame_) releaseFrame_(p.token);
+    }
+
+    // A server linked later is asked about again when its frames come.
+    peersAsked_ = false;
 }

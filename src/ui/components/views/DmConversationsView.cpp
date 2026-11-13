@@ -1,4 +1,6 @@
 #include "DmConversationsView.h"
+#include "src/network/FirstContactStore.h"
+#include "src/network/PeerRef.h"
 
 #include "src/ui/Menu.h"
 #include "src/ui/components/delegates/DmConversationsDelegate.h"
@@ -22,14 +24,23 @@ DmConversationsView::DmConversationsView(QWidget* parent) : QTreeView(parent) {
     connect(&AvatarCache::instance(), &AvatarCache::avatarReady, viewport(), [this](const QString&) { viewport()->update(); });
     connect(&AvatarCache::instance(), &AvatarCache::framesAdvanced, viewport(), qOverload<>(&QWidget::update));
 
+    // A held request's preview, opened after it came (17g-2), is worth a repaint too.
+    connect(&synapsys::network::FirstContactStore::instance(), &synapsys::network::FirstContactStore::heldChanged,
+            viewport(), qOverload<>(&QWidget::update));
+
     connect(this, &QTreeView::clicked, this, [this](const QModelIndex& idx) {
         if (!idx.isValid()) return;
 
         QString peerUserId = idx.data(DmConversationsModel::PeerUserIdRole).toString();
         if (peerUserId.isEmpty()) return;
 
-        // A held request is not a conversation yet: picking it is the way to verify and accept it.
+        // A held request is not a conversation yet: picking it is the way to verify and accept it. One from a
+        // linked server (17g-2) offers Accept and Delete right at its row, never a question that pops up.
         if (idx.data(DmConversationsModel::SessionStateRole).toInt() == static_cast<int>(DmConversationsModel::SessionState::Held)) {
+            if (synapsys::network::peer::isRemote(peerUserId)) {
+                remoteHeldMenu(peerUserId, viewport()->mapToGlobal(visualRect(idx).bottomLeft()));
+                return;
+            }
             emit heldRequestSelected(peerUserId);
             return;
         }
@@ -50,6 +61,18 @@ void DmConversationsView::setConversationsModel(DmConversationsModel* model) {
     connect(model, &QAbstractItemModel::modelReset, this, recount);
 }
 
+void DmConversationsView::remoteHeldMenu(const QString& peerUserId, const QPoint& globalPos) {
+    synapsys::ui::Menu menu(this);
+    QAction* accept = menu.addAction(synapsys::ui::menuIcon(u"check"),
+                                     QCoreApplication::translate("DmConversationsView", "action.acceptRequest.text"));
+    menu.addSeparator();
+    QAction* remove = synapsys::ui::Menu::markDanger(
+        menu.addAction(QCoreApplication::translate("DmConversationsView", "action.deleteRequest.text")), u"del");
+    QAction* chosen = menu.exec(globalPos);
+    if (chosen == accept) emit heldRequestAccepted(peerUserId);
+    else if (chosen == remove) emit heldRequestDeclined(peerUserId);
+}
+
 void DmConversationsView::onContextMenuRequested(const QPoint& pos) {
     QModelIndex idx = indexAt(pos);
     if (!idx.isValid()) return;
@@ -57,7 +80,12 @@ void DmConversationsView::onContextMenuRequested(const QPoint& pos) {
     QString peerUserId = idx.data(DmConversationsModel::PeerUserIdRole).toString();
     if (peerUserId.isEmpty()) return;
 
-    // A held request: verify it, or decline it; nothing else is there yet (17b).
+    // A held request: verify it, or decline it; nothing else is there yet (17b). From a linked server: Accept or Delete.
+    if (idx.data(DmConversationsModel::SessionStateRole).toInt() == static_cast<int>(DmConversationsModel::SessionState::Held)
+        && synapsys::network::peer::isRemote(peerUserId)) {
+        remoteHeldMenu(peerUserId, viewport()->mapToGlobal(pos));
+        return;
+    }
     if (idx.data(DmConversationsModel::SessionStateRole).toInt() == static_cast<int>(DmConversationsModel::SessionState::Held)) {
         synapsys::ui::Menu menu(this);
         QAction* verify = menu.addAction(synapsys::ui::menuIcon(u"shield"),

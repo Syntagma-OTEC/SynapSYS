@@ -29,6 +29,7 @@ namespace synapsys::theme { class ThemeManager; }
 namespace synapsys::i18n { class TranslationManager; }
 class PasswordChecklist;
 class QCheckBox;
+class QRadioButton;
 class QComboBox;
 class QGroupBox;
 class QBoxLayout;
@@ -84,6 +85,9 @@ public:
     /** @brief Shows "Only accept direct messages from verified contacts" as kept, without saying it changed (17b). */
     void setVerifiedOnly(bool on);
 
+    /** @brief Shows "Requests from other servers" as the server keeps it ("linked" or "off"), without saying it changed (17g-2). */
+    void setPlexusRequests(const QString& mode);
+
     /** @brief Turns to the security section, where the password is changed. */
     void showSecurity() { setCurrentSection(securitySection_); }
 
@@ -128,6 +132,9 @@ signals:
 
     /** @brief "Only accept direct messages from verified contacts" was switched (17b). */
     void verifiedOnlyChanged(bool on);
+
+    /** @brief Privacy › Requests from other servers was changed (17g-2): "linked" or "off". */
+    void plexusRequestsChanged(const QString& mode);
 
     /**
      * @brief A password change was submitted to the server.
@@ -436,6 +443,16 @@ private:
     synapsys::ui::SettingsRow* verifiedOnlyRow_ = nullptr;
     ToggleSwitch* verifiedOnlySwitch_ = nullptr;
     ToggleSwitch* dmSwitch_ = nullptr;
+
+    /** @brief Requests from other servers (17g-2, board PlexusRequest): who on linked servers may write first. */
+    synapsys::ui::SettingsCard* plexusCard_ = nullptr;
+    QRadioButton* plexusLinked_ = nullptr;
+    QRadioButton* plexusFriends_ = nullptr;
+    QRadioButton* plexusOff_ = nullptr;
+    synapsys::ui::SettingsRow* plexusLinkedRow_ = nullptr;
+    synapsys::ui::SettingsRow* plexusFriendsRow_ = nullptr;
+    synapsys::ui::SettingsRow* plexusOffRow_ = nullptr;
+    QLabel* plexusNote_ = nullptr;
 
     /** @brief Fills the account-deletion group; the owner is told why it is closed to them. */
     void refreshDeleteAccountGroup();

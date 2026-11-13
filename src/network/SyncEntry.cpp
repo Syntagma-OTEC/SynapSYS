@@ -1,4 +1,5 @@
 #include "SyncEntry.h"
+#include "PeerRef.h"
 
 #include <QJsonDocument>
 #include <QStringList>
@@ -302,11 +303,14 @@ std::optional<SyncKeys::Family> SyncKeys::family(const QString& key) {
         case Family::Read:
             if (a != QLatin1String("channel") && a != QLatin1String("dm")) return std::nullopt;
             break;
+        case Family::Note:
+            if (!isDecimal(a)) return std::nullopt;
+            break;
         case Family::Verified:
         case Family::Agree:
-        case Family::Note:
         case Family::Hint:
-            if (!isDecimal(a)) return std::nullopt;
+            // A DM peer: on this server, or on a linked one (PeerRef.h, 17g-2).
+            if (!isDecimal(a) && !peer::isRemote(a)) return std::nullopt;
             break;
         case Family::DevName:
             if (!SyncEntry::isDeviceId(a)) return std::nullopt;
@@ -323,7 +327,7 @@ std::optional<SyncKeys::Family> SyncKeys::family(const QString& key) {
         case Family::Msg:
         case Family::Edit:
         case Family::Del:
-            if (!isDecimal(a)) return std::nullopt;
+            if (!isDecimal(a) && !peer::isRemote(a)) return std::nullopt;
             break;
         default:
             break;

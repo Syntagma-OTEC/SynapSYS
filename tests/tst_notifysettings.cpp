@@ -152,6 +152,24 @@ private slots:
         QVERIFY(QSettings().childGroups().contains(QStringLiteral("announcements")) == false
                 || QSettings().value(QStringLiteral("announcements/notify/31")).isNull());
     }
+
+    // 17g-2a: a conversation with someone on a linked server is muted by their store key; only a person's may be one.
+    void aLinkedServersPersonIsMuted() {
+        settings().open(kAccount, key('a'));
+        const QString remote = QStringLiteral("r") + QString(32, QLatin1Char('f')) + QStringLiteral("-77");
+        QVERIFY(settings().mute(Kind::Dm, remote, kHour));
+        QVERIFY(settings().isMuted(Kind::Dm, remote));
+        QVERIFY(!settings().isMuted(Kind::Dm, QStringLiteral("77")));
+        QVERIFY(!settings().mute(Kind::Channel, remote, kHour));
+
+        // Kept across opens.
+        settings().close();
+        settings().open(kAccount, key('a'));
+        QVERIFY(settings().isMuted(Kind::Dm, remote));
+        settings().unmute(Kind::Dm, remote);
+        QVERIFY(!settings().isMuted(Kind::Dm, remote));
+        settings().close();
+    }
 };
 
 QTEST_MAIN(TestNotifySettings)

@@ -36,10 +36,12 @@ public:
      * @param contradiction The newest one standing.
      * @param viaName The conversation's name whose head disagreed; empty when this device found it itself.
      * @param others How many more stand besides it: the notes then say how many in all.
+     * @param serverName For a linked server's log (17g-2): its alias here; empty for this server's.
+     * @param fingerprint That server's fingerprint as shown (groups of four); empty for this server's.
      * @param parent Parent widget.
      */
     KeyLogAlarmDialog(const synapsys::network::KeyLogStore::Contradiction& contradiction, const QString& viaName, int others,
-                      QWidget* parent = nullptr);
+                      const QString& serverName = QString(), const QString& fingerprint = QString(), QWidget* parent = nullptr);
 
     /**
      * @brief "Cannot verify": a head waited too long for its proof.

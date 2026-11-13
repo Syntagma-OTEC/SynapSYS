@@ -104,7 +104,8 @@ QVBoxLayout* KeyLogAlarmDialog::setUp(const QString& title, const QString& iconC
     return v;
 }
 
-KeyLogAlarmDialog::KeyLogAlarmDialog(const KeyLogStore::Contradiction& c, const QString& viaName, int others, QWidget* parent)
+KeyLogAlarmDialog::KeyLogAlarmDialog(const KeyLogStore::Contradiction& c, const QString& viaName, int others,
+                                     const QString& serverName, const QString& fingerprint, QWidget* parent)
     : QDialog(parent), proof_(QString::fromUtf8(QJsonDocument(c.toEvidence()).toJson(QJsonDocument::Indented))), id_(c.id) {
     QVBoxLayout* v = setUp(tr("label.keyLogDetailsTitle"), QStringLiteral("danger"));
 
@@ -115,17 +116,21 @@ KeyLogAlarmDialog::KeyLogAlarmDialog(const KeyLogStore::Contradiction& c, const 
         case KeyLogStore::Reason::Proof: why = tr("label.keyLogReasonProof"); break;
         case KeyLogStore::Reason::Range: why = tr("label.keyLogReasonRange"); break;
     }
-    auto* intro = synapsys::ui::plainLabel(new QLabel(tr("label.keyLogDetailsIntro") + QLatin1Char(' ') + why, this));
+    const QString introText = serverName.isEmpty() ? tr("label.keyLogDetailsIntro") : tr("label.keyLogDetailsIntroLinked").arg(serverName);
+    auto* intro = synapsys::ui::plainLabel(new QLabel(introText + QLatin1Char(' ') + why, this));
     intro->setObjectName(QStringLiteral("devicePopupText"));
     intro->setWordWrap(true);
     v->addWidget(intro);
 
     // The two heads: the one held here, and the one that disagreed.
     v->addWidget(headBox(tr("label.keyLogHeldHead"), c.held));
-    v->addWidget(headBox(viaName.isEmpty() ? tr("label.keyLogServerHead") : tr("label.keyLogPeerHead").arg(viaName), c.other));
+    const QString otherHead = !viaName.isEmpty() ? tr("label.keyLogPeerHead").arg(viaName)
+                            : serverName.isEmpty() ? tr("label.keyLogServerHead") : tr("label.keyLogLinkedHead").arg(serverName);
+    v->addWidget(headBox(otherHead, c.other));
 
     // Where it came from, and that it stays here unless copied.
     QStringList notes;
+    if (!serverName.isEmpty()) notes << tr("label.keyLogLinkedServer").arg(serverName, fingerprint);
     notes << (viaName.isEmpty() ? tr("label.keyLogFoundSelf").arg(when(c.foundMs)) : tr("label.keyLogFoundPeer").arg(viaName, when(c.foundMs)));
     notes << tr("label.keyLogNotSent");
     if (others > 0) notes << tr("label.keyLogOthers").arg(others + 1);

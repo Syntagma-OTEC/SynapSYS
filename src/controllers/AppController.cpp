@@ -57,6 +57,8 @@
 #include "src/network/SyncAdapters.h"
 #include "src/controllers/dm/DmConversations.h"
 #include "src/network/GifFavorites.h"
+#include "src/network/PeerRef.h"
+#include "src/network/PlexusPeersStore.h"
 #include "src/network/FavouriteChannels.h"
 #include "src/network/NotifySettings.h"
 #include "src/network/BlockedUsers.h"
@@ -378,6 +380,7 @@ void AppController::connectSignals() {
         network::SavedMessages::instance().open(session_->dmAccountId(), session_->dmMasterKey());
         network::FirstContactStore::instance().open(session_->dmAccountId(), session_->dmMasterKey());
         network::KeyLogStore::instance().open(session_->dmAccountId(), session_->dmMasterKey());
+        network::PlexusPeersStore::instance().open(session_->dmAccountId(), session_->dmMasterKey());
         if (keyLogController_) keyLogController_->storeOpened();
 
         // A contact link handed over before the sign-in finished opens now.
@@ -925,6 +928,54 @@ void AppController::connectSignals() {
                                                                    dmConversationController_, uiController->getUsersTreeModel(),
                                                                    uiController->chatPage(), this);
     keyLogController_->connectSignals();
+
+    // --- Plexus DMs (17g-2) ---------------------------------------------------
+    // Frames about people on linked servers: held for the servers' keys, their proofs checked by the key log.
+    messageController->setPlexusHooks(
+        [this] { return socketManager->holdMailboxFrame(); },
+        [this](quint64 token) { socketManager->releaseMailboxFrame(token); },
+        [this] { fetchPlexusPeers(); },
+        [this](const QByteArray& serverKey, const QJsonObject& answer) { return keyLogController_->takeRemote(serverKey, answer); },
+        [this](quint64 token, const std::function<void()>& read) { return socketManager->replayMailboxFrame(token, read); });
+    connect(messageController, &MessageController::plexusPeersChanged, this, &AppController::fetchPlexusPeers);
+    connect(messageController, &MessageController::deviceFrame, this, [this](quint32 magic, const QJsonObject& obj) {
+        if (magic != MAGIC_DEVICE_HELLO_RESPONSE || obj.value("status").toString() != QLatin1String("success")) return;
+        fetchPlexusPeers();
+
+        // Held requests' previews not opened on an earlier connection are asked again (once per row per connection).
+        dmSessionController_->retryPreviews();
+    });
+    connect(socketManager, &SocketManager::connectionEnded, messageController, &MessageController::clearPlexusParked);
+
+    // Lookups, the first message riding in the request, and a held request's first message once accepted.
+    connect(messageController, &MessageController::plexusLookupAnswered,
+            dmSessionController_, &DmSessionController::onPlexusLookupAnswered);
+    connect(dmSessionController_, &DmSessionController::remoteLookupDone, this,
+            [this](const QString& address, synapsys::controller::dmwire::Lookup::Status status) { showRemoteLookup(address, int(status)); });
+    connect(dmSessionController_, &DmSessionController::firstMessageAccepted,
+            dmMessageController_, &DmMessageController::takeFirstMessage);
+    dmMessageController_->setRemoteFirstHooks(
+        [this](const QString& peer) { return dmSessionController_->awaitingFirst(peer); },
+        [this](const QString& peer, const QJsonObject& first) { return dmSessionController_->sendRemoteFirst(peer, first); });
+    connect(ui->dmConversationsView, &DmConversationsView::heldRequestAccepted,
+            dmSessionController_, &DmSessionController::acceptRemoteHeld);
+
+    // Where each remote send stands: queued at home, then delivered, expired or refused.
+    connect(messageController, &MessageController::dmSendQueued, dmMessageController_, &DmMessageController::onSendQueued);
+    connect(messageController, &MessageController::plexusDmStatus, dmMessageController_, &DmMessageController::onPlexusStatus);
+    connect(messageController, &MessageController::dmSendRefused, dmMessageController_, &DmMessageController::onSendRefused);
+    connect(messageController, &MessageController::plexusRefused, dmMessageController_, &DmMessageController::onPlexusRefused);
+
+    // A linked server took a new key: each old conversation with its people says so, once (17g-2).
+    connect(&network::PlexusPeersStore::instance(), &network::PlexusPeersStore::serverKeyChanged, this,
+            [this](const QString& oldTag, const QString& alias) {
+        const QString own = QString::number(session_->user().userId());
+        for (const QString& peer : synapsys::controller::dmconv::peers(session_->dmAccountId(), own))
+            if (network::peer::tagOf(peer) == oldTag) dmMessageController_->recordServerKeyChanged(peer, alias);
+    });
+
+    // Requests from other servers: the login profile's word, until a change is taken.
+    connect(messageController, &MessageController::plexusRequestsReceived, this, [this](const QString& mode) { plexusRequests_ = mode; });
     dmCallController_->setSafetyWords([this](const QString& peer) {
         return network::contact::safetyWords(dmSessionController_->safetyNumberFor(peer));
     });
@@ -1323,6 +1374,8 @@ void AppController::leaveServer(bool toSignIn) {
     network::MemberNotes::instance().close();
     network::SavedMessages::instance().close();
     network::FirstContactStore::instance().close();
+    network::PlexusPeersStore::instance().close();
+    messageController->clearPlexusParked();
     if (firstContactController_) firstContactController_->reset();
     if (keyLogController_) keyLogController_->reset();
     network::KeyLogStore::instance().close();
@@ -1503,6 +1556,18 @@ void AppController::onChangeProfileTriggered() {
     connect(page, &UserSettingsPage::verifiedOnlyChanged, this, [](bool on) { network::FirstContactStore::instance().setVerifiedOnly(on); });
     connect(&network::FirstContactStore::instance(), &network::FirstContactStore::verifiedOnlyChanged, page, &UserSettingsPage::setVerifiedOnly);
 
+    // Requests from other servers (17g-2): sent as chosen; shown as the server took it, or back as it was.
+    page->setPlexusRequests(plexusRequests_);
+    connect(page, &UserSettingsPage::plexusRequestsChanged, this, [this, page = QPointer<UserSettingsPage>(page)](const QString& mode) {
+        if (!socketManager->sendPlexusDmFrame(MAGIC_PLEXUS_REQUESTS_SET, QJsonObject{ { "mode", mode } }) && page)
+            page->setPlexusRequests(plexusRequests_);
+    });
+    connect(messageController, &MessageController::plexusRequestsSetAnswered, page,
+            [this, page = QPointer<UserSettingsPage>(page)](bool ok, const QString& mode, const QString&) {
+        if (ok && (mode == QLatin1String("linked") || mode == QLatin1String("off"))) plexusRequests_ = mode;
+        if (page) page->setPlexusRequests(plexusRequests_);
+    });
+
     // The app lock is this device's, for this account.
     page->privacy()->setAppLock(appLock_->enabled(), appLock_->idleMinutes());
     connect(page->privacy(), &ui::PrivacySection::appLockChanged, appLock_, &AppLockController::apply);
@@ -1521,6 +1586,8 @@ void AppController::onChangeProfileTriggered() {
     // The muted list by the names the chat knows: a channel's, a category's, a person's.
     page->notifications()->setNames([this](network::NotifySettings::Kind kind, const QString& id) -> QString {
         const quint64 number = id.toULongLong();
+        if (kind == network::NotifySettings::Kind::Dm && network::peer::isRemote(id))
+            return network::PlexusPeersStore::instance().shownName(id);
         if (kind == network::NotifySettings::Kind::Dm) {
             const UsersTreeModel* members = uiController->getUsersTreeModel();
             return members ? members->shownNameOf(number) : QString();
@@ -2069,6 +2136,9 @@ void AppController::openQuickSwitcher() {
         if (t.kind == QuickSwitcher::Target::Kind::Channel)     openChannel(t.id);
         else if (t.kind == QuickSwitcher::Target::Kind::Server) serverSwitch_->switchTo(t.id);
         else if (t.kind == QuickSwitcher::Target::Kind::ContactLink) openContactLink(t.id);
+        else if (t.kind == QuickSwitcher::Target::Kind::RemoteAddress) {
+            if (const auto address = network::peer::parseAddress(t.id)) dmSessionController_->lookupRemote(address->name, address->alias);
+        }
         else                                                    switchToDmConversation(t.id);
     });
 
@@ -2108,4 +2178,51 @@ void AppController::switchToDmConversation(const QString& peerUserId) {
     composerController_->resetComposerMode();
     typingController_->clearTypingIndicators();
     dmConversationController_->switchToDmConversation(peerUserId);
+}
+
+void AppController::fetchPlexusPeers() {
+    // The linked servers' keys and aliases: every remote person's checks are made under them (17g-2).
+    socketManager->sendPlexusDmFrame(MAGIC_PLEXUS_PEERS_FETCH, QJsonObject());
+}
+
+void AppController::showRemoteLookup(const QString& address, int status) {
+    using Status = synapsys::controller::dmwire::Lookup::Status;
+    const auto tr = [](const char* key) { return QCoreApplication::translate("AppController", key); };
+    const int at = address.lastIndexOf(QLatin1Char('@'));
+    const QString alias = at >= 0 ? address.mid(at + 1) : address;
+
+    // This server as its saved entry calls it: the first half of "isn't linked with".
+    model::SavedServer server;
+    QString here = tr("label.thisServer");
+    if (serverListController_->serverManager().find(socketManager->connectedServerId(), server))
+        here = synapsys::text::serverName(server.name.isEmpty() ? server.host : server.name);
+
+    switch (static_cast<Status>(status)) {
+        case Status::Found:
+            return;
+
+        // Never said apart from a request that went: the client does not tell (17g-2a decision 12).
+        case Status::NotFound:
+            prompts_->info(tr("messageBox.plexusRequestSent.title"), tr("messageBox.plexusRequestSent.body").arg(address));
+            return;
+
+        case Status::NotLinked:
+            prompts_->warn(tr("messageBox.plexusNotLinked.title"), tr("messageBox.plexusNotLinked.body").arg(here, alias));
+            return;
+        case Status::Unreachable:
+            prompts_->warn(tr("messageBox.plexusLookupFailed.title"), tr("messageBox.plexusUnreachable.body").arg(alias));
+            return;
+        case Status::NotSupported:
+            prompts_->warn(tr("messageBox.plexusLookupFailed.title"), tr("messageBox.plexusNotSupported.body").arg(alias));
+            return;
+        case Status::RateLimited:
+            prompts_->warn(tr("messageBox.plexusLookupFailed.title"), tr("messageBox.plexusRateLimited.body"));
+            return;
+        case Status::LogForked:
+            prompts_->warn(tr("messageBox.plexusLookupFailed.title"), tr("messageBox.plexusLogForked.body").arg(alias));
+            return;
+        case Status::Other:
+            prompts_->warn(tr("messageBox.plexusLookupFailed.title"), tr("messageBox.plexusLookupFailed.body").arg(address));
+            return;
+    }
 }

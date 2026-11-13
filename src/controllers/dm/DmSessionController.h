@@ -68,6 +68,8 @@ public:
         bool device = false;           ///< A silent device session, not a person's request.
         bool replaces = false;         ///< A device session built while its sender held one with this device.
         bool waitingForUnlock = false; ///< Not asked yet: the app lock was up when it came.
+        QJsonObject first;             ///< From a linked server: its first message, opened once the session is complete.
+        bool fromHeld = false;         ///< Accepted from a held row: the row stays held until the session is made.
         quint64 mailboxToken = 0;      ///< Keeps its frame from being acknowledged until it is answered.
         bool accepted = false;         ///< The user said yes, and the sender's identity was asked for.
         bool silent = false;           ///< Answered on another own device: completed, or dropped, without a word to the sender.
@@ -94,6 +96,18 @@ public:
 
         QHash<QString, Part> parts; ///< One per device of the person that was asked, by device id.
         bool ephemeral = false;     ///< Whether we asked for no history.
+
+        /** @brief What a request to a device on a linked server sends with the first message (17g-2). */
+        struct RemotePart {
+            QByteArray ephemeralPublicKey;
+            qint64 spkKeyId = 0;
+            bool hasOpk = false;
+            qint64 opkKeyId = 0;
+        };
+
+        bool remote = false;                    ///< To someone on a linked server: the ratchets are stored at once.
+        bool firstSent = false;                 ///< Its requests went, with the first message.
+        QHash<QString, RemotePart> remoteParts; ///< By device id, until the first message goes.
     };
 
     /**
@@ -208,6 +222,32 @@ public:
     /** @brief Opens the safety words of a conversation (17b): the header, the banner, the list's menu. */
     void openSafetyWords(const QString& userId) { showSafetyNumber(userId); }
 
+    /**
+     * @brief Looks someone up on a linked server (17g-2): "name@alias" typed in the quick switcher.
+     *
+     * Found, the conversation opens and waits for its first message, which goes with the request. Not
+     * found, nothing is sent and the request is shown as sent (remoteLookupDone NotFound): the client never
+     * tells which. Any other answer is said with remoteLookupDone.
+     */
+    void lookupRemote(const QString& name, const QString& alias);
+
+    /** @return Whether a request to @p peer on a linked server waits for its first message. */
+    bool awaitingFirst(const QString& peer);
+
+    /**
+     * @brief Sends the requests to someone on a linked server, carrying their first message (17g-2).
+     * @param peer Their store key.
+     * @param first dmwire::firstMessage() of it, their devices' keys only.
+     * @return Whether the requests went (false: none waited for it).
+     */
+    bool sendRemoteFirst(const QString& peer, const QJsonObject& first);
+
+    /** @brief Asks again for the previews of held requests from linked servers not opened yet (once per connection). */
+    void retryPreviews();
+
+    /** @brief Accepts a held request from a linked server (its row's Accept). */
+    void acceptRemoteHeld(const QString& userId) { acceptHeld(userId); }
+
 public slots:
     /**
      * @brief Entry point from the users list "Send Direct Message" action.
@@ -286,7 +326,23 @@ public slots:
      */
     void onDmSessionEndNoticed(const QString& fromUserId);
 
+    /** @brief MAGIC_PLEXUS_DM_LOOKUP_RESPONSE, as MessageController::plexusLookupAnswered() hands it on. */
+    void onPlexusLookupAnswered(const QJsonObject& obj);
+
 signals:
+    /**
+     * @brief A lookup on a linked server is answered, or could not be asked (17g-2).
+     * @param address "name@alias" as typed.
+     * @param status How it went; Found opens the conversation besides.
+     */
+    void remoteLookupDone(const QString& address, synapsys::controller::dmwire::Lookup::Status status);
+
+    /** @brief A held request from a linked server was accepted: its first message is read now, through the new session. */
+    void firstMessageAccepted(const synapsys::controller::dmwire::Incoming& message);
+
+    /** @brief A held request's first message was opened for its preview (17g-2). */
+    void heldPreviewChanged(const QString& userId, const QString& preview);
+
     /**
      * @brief A conversation's verified state changed.
      * @param peerUserId The conversation affected.
@@ -516,6 +572,9 @@ private:
      */
     crypto::DmAddress here(const QString& userId) const;
 
+    /** @brief A peer's store key as crypto names them: their server's key and their userId there (PeerRef.h). */
+    crypto::DmAddress addressOf(const QString& peerKey) const;
+
     /** @brief This account, as the safety number names it. */
     crypto::DmAddress self() const;
 
@@ -651,6 +710,41 @@ private:
      * Asked after the call that found it, from the event loop, never from inside it.
      */
     void reportDamagedPeers();
+
+    /** @brief Holds a person's request from a linked server: never asked about, kept with its first message. */
+    void holdRemoteRequest(const dmwire::Request& r);
+
+    /** @brief An accept from a held row did not go through: the row stays held, marked for a retry. */
+    void heldAcceptFailed(const QString& userId);
+
+    /** @brief Opens a held request's first message with this device's signed prekey alone, for its preview. */
+    void previewHeld(const QString& userId, const QByteArray& dhPublicKey);
+
+    /** @brief Reads back requests made ready for a first message before a restart; whether any wait. */
+    bool restorePendingFirst(const QString& peer);
+
+    /** @brief A found lookup: the person's keys checked and pinned, sessions with their devices made. */
+    void setUpRemote(const dmwire::Bundle& bundle);
+
+    /** @brief A lookup asked, by "<tag>/<name in lower case>". */
+    struct RemoteLookup {
+        QString name;
+        QString alias;
+    };
+    QHash<QString, RemoteLookup> lookups_;
+
+    /** @brief Lookups typed before the linked servers were fetched, waiting for them (10 s at most). */
+    QList<RemoteLookup> lookupsWaiting_;
+    quint64 lookupsWaitRound_ = 0;
+
+    /** @brief Runs the waiting lookups again; @p timedOut: still nothing known, so said not linked. */
+    void flushWaitingLookups(bool timedOut);
+
+    /** @brief Held requests from linked servers whose sender's identity was asked for, for the preview. */
+    QSet<QString> previewWanted_;
+
+    /** @brief Previews asked on this connection: once per row per connection. */
+    QSet<QString> previewAsked_;
 };
 
 } // namespace synapsys::controller

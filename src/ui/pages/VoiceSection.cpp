@@ -16,6 +16,7 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPushButton>
+#include <QButtonGroup>
 #include <QRadioButton>
 #include <QSlider>
 #include <QVBoxLayout>
@@ -164,6 +165,12 @@ VoiceSection::VoiceSection(QWidget* parent) : QWidget(parent) {
     push_->setChecked(!options.voiceActivity);
     activityRow_ = talk_->addRow(activity_);
     pushRow_ = talk_->addRow(push_);
+
+    // Each row is its own parent, so the two are not exclusive by themselves: one group makes them one choice.
+    auto* talkModes = new QButtonGroup(talk_);
+    talkModes->setExclusive(true);
+    talkModes->addButton(activity_);
+    talkModes->addButton(push_);
     column->addCard(talk_);
 
     // Sound cleanup: all on by default.

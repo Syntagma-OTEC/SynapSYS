@@ -163,6 +163,14 @@ namespace synapsys::network {
         void releaseMailboxFrame(quint64 token);
 
         /**
+         * @brief Hands a frame kept aside (MessageController's frames waiting for the linked servers, 17g-2) to
+         *        @p handle under its own mailbox mark, so a handler's holdMailboxFrame() holds that frame.
+         * @param token What holdMailboxFrame() returned when it was kept aside; 0 for a frame from no mailbox.
+         * @return Whether a handler held it: then the handler lets it go, and the token must not be released.
+         */
+        bool replayMailboxFrame(quint64 token, const std::function<void()>& handle);
+
+        /**
          * @brief Says whether the DM identity is open, which decides if mailbox frames count as handled.
          *
          * Without it a message, request or control frame is a no-op, and
@@ -439,6 +447,25 @@ namespace synapsys::network {
          */
         void sendPlexusRequest(quint32 magic, const QJsonObject& body);
 
+        /**
+         * @brief Sends one of a member's own Plexus DM frames (17g-2).
+         * @param magic MAGIC_PLEXUS_PEERS_FETCH, _DM_LOOKUP or _REQUESTS_SET; anything else is not sent.
+         * @param body Its payload.
+         * @return Whether it went: false without a signed-in connection.
+         */
+        bool sendPlexusDmFrame(quint32 magic, const QJsonObject& body);
+
+        /**
+         * @brief The identity key every signature and proof about a DM peer is checked under (17g-2).
+         * @param peerKey The peer's store key (PeerRef.h).
+         * @return This server's pinned key for someone here; for someone on a linked server, the key their server
+         *         was pinned by (PlexusPeersStore); empty when none is known.
+         */
+        QByteArray serverKeyOf(const QString& peerKey) const;
+
+        /** @return The fingerprint (64 hex) of a remote peer's server; empty for a local peer or an unknown server. */
+        QString fingerprintOfPeer(const QString& peerKey) const;
+
         /** @brief Withdraws an invite code nobody has used. */
         void sendInviteRevoke(const QString& code);
 
@@ -668,13 +695,16 @@ namespace synapsys::network {
          * @param hasOpk Whether a one-time prekey was used.
          * @param opkKeyId The one-time prekey used, if any.
          * @param ephemeral true if the conversation should keep no history.
+         * @param first For a person's request to someone on a linked server (17g-2): the first message
+         *        (dmwire::firstMessage()); ignored for anyone else.
+         * @return Whether it went: false without a connection, or for a linked server not known.
          * @param replaces For a device session: this device held a session with that device when
          *        it built this one (it dropped a broken one), so the other side takes it over
          *        whatever it holds, rather than keeping both as when two setups cross.
          */
-        void sendDmRequest(const QString& toUserId, const QString& toDeviceId, bool device,
+        bool sendDmRequest(const QString& toUserId, const QString& toDeviceId, bool device,
                            const QByteArray& ephemeralPublicKey, qint64 spkKeyId, bool hasOpk, qint64 opkKeyId,
-                           bool ephemeral, bool replaces = false);
+                           bool ephemeral, bool replaces = false, const QJsonObject& first = {});
 
         /**
          * @brief Accepts an incoming DM request.
@@ -1234,6 +1264,12 @@ namespace synapsys::network {
         /** @brief Keeps a device nonce from a login or HELLO answer; anything not 32 bytes is no nonce. */
         void takeDeviceNonce(const QJsonObject& answer);
 
+        /** @brief Puts a DM peer into a frame as toUserId (+ toServer for a linked server's person); false: not sent. */
+        bool addressTo(QJsonObject& obj, const QString& peerKey) const;
+
+        /** @brief Puts a DM peer into a fetch as userId (+ server and knownSize for a linked server's person). */
+        bool addressFetch(QJsonObject& obj, const QString& peerKey) const;
+
         /** @brief Whether the login in flight was made with the password, not a token or a kept credential. */
         bool pendingByPassword_ = false;
 
@@ -1482,6 +1518,9 @@ namespace synapsys::network {
         /** @brief A mailbox frame came with no identity: nothing more is acknowledged on this connection. */
         bool mailboxAckBlocked_ = false;
         MailboxMark currentMailbox_;
+
+        /** @brief holdMailboxFrame() was called during replayMailboxFrame(). */
+        bool replayHeld_ = false;
         bool mailboxAckInFlight_ = false;
         QElapsedTimer mailboxAckSince_;
         QTimer* mailboxAckTimer_ = nullptr;

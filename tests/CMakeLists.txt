@@ -482,7 +482,7 @@ synapsys_add_test(tst_readstatestore   ${CMAKE_SOURCE_DIR}/src/network/ReadState
 # share is tests/support/ProtocolCase.h.
 # ---------------------------------------------------------------------------
 if(TARGET Qt6::Network AND TARGET Qt6::Sql)
-    foreach(part apoptosis accounts channels calls chat roles dms media search sessions reflexes reflex_forms logins integrity sync plexus)
+    foreach(part apoptosis accounts channels calls chat roles dms media search sessions reflexes reflex_forms logins integrity sync plexus plexus_dm)
         set(name tst_protocol_${part})
         synapsys_add_test(${name} support/ProtocolCase.h
                           ${CMAKE_SOURCE_DIR}/src/utils/FileCrypto.cpp ${CMAKE_SOURCE_DIR}/src/utils/NCCrypt.cpp
@@ -565,9 +565,25 @@ target_link_libraries(tst_contactlink PRIVATE Qt6::Network)
 synapsys_add_test(tst_qrcodegen)
 # The key log (17b-2): the server's tree vectors, proofs in frames, signed heads, gossip, what the store keeps.
 synapsys_add_test(tst_keylog           ${CMAKE_SOURCE_DIR}/src/network/KeyLogStore.cpp ${CMAKE_SOURCE_DIR}/src/network/KeyLogStore.h
+        ${CMAKE_SOURCE_DIR}/src/network/DeviceList.cpp      # a list as a linked server's answer carries it (17g-2a)
+        ${CMAKE_SOURCE_DIR}/src/network/DmPeerIdentityStore.cpp
         ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
 target_link_libraries(tst_qrcodegen PRIVATE qrcodegen)
+# Plexus DMs (17g-2a): the store key of a linked server's person, the stores keyed by peer, the linked servers.
+synapsys_add_test(tst_plexusdm         ${CMAKE_SOURCE_DIR}/src/network/PlexusPeersStore.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/FirstContactStore.cpp ${CMAKE_SOURCE_DIR}/src/network/FirstContactStore.h
+        ${CMAKE_SOURCE_DIR}/src/network/PlexusPeersStore.h
+        ${CMAKE_SOURCE_DIR}/src/network/DmConversationState.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/DmSessionStore.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/DmPeerIdentityStore.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/DeviceList.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/BlockedUsers.cpp ${CMAKE_SOURCE_DIR}/src/network/BlockedUsers.h
+        ${CMAKE_SOURCE_DIR}/src/network/SyncEntry.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/SyncCrypto.cpp
+        ${CMAKE_SOURCE_DIR}/src/utils/DmRatchet.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp
+        ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
 # What the avatar store keeps, how large, and who may read it.
 synapsys_add_test(tst_avatarstore ${CMAKE_SOURCE_DIR}/src/utils/AvatarStore.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)

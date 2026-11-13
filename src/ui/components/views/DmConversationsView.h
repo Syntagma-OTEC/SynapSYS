@@ -41,8 +41,11 @@ signals:
     /** @brief A request held until verified was picked, or "Verify to accept" in its menu (17b). */
     void heldRequestSelected(const QString& peerUserId);
 
-    /** @brief "Decline request" in a held request's menu (17b). */
+    /** @brief "Decline request" in a held request's menu (17b); "Delete" for one from a linked server (17g-2). */
     void heldRequestDeclined(const QString& peerUserId);
+
+    /** @brief "Accept" in the menu of a held request from a linked server (17g-2). */
+    void heldRequestAccepted(const QString& peerUserId);
 
     /**
      * @brief The user asked to end a session.
@@ -87,4 +90,8 @@ private slots:
      * @param pos Where the menu was asked for, in view coordinates.
      */
     void onContextMenuRequested(const QPoint& pos);
+
+private:
+    /** @brief Accept or Delete, for a held request from a linked server (17g-2), at @p globalPos. */
+    void remoteHeldMenu(const QString& peerUserId, const QPoint& globalPos);
 };

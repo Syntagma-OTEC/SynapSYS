@@ -1147,8 +1147,9 @@ bool LocalVault::isAccountId(const QString& accountId) {
 }
 
 bool LocalVault::isPeerId(const QString& userId) {
-    // A user id: decimal digits, as the server sends them.
-    static const QRegularExpression shape(QStringLiteral("\\A[0-9]{1,20}\\z"));
+    // A user id: decimal digits, as the server sends them; or someone on a linked server,
+    // "r<serverTag>-<userId>" (PeerRef.h): a letter first, no '_' or '.', so file names still split.
+    static const QRegularExpression shape(QStringLiteral("\\A(?:[0-9]{1,20}|r[0-9a-f]{32}-[0-9]{1,20})\\z"));
     return shape.match(userId).hasMatch();
 }
 
@@ -1485,6 +1486,7 @@ QStringList LocalVault::storeFilesFor(const QString& accountId, bool setAsideCop
         QStringLiteral("dm_device_names_%1.json").arg(accountId),
         QStringLiteral("dm_account_keys_%1.json").arg(accountId),
         QStringLiteral("dm_conv_%1_*.json").arg(accountId),
+        QStringLiteral("dm_first_%1_*.json").arg(accountId),   // requests waiting for a first message (17g-2)
 
         // The sync log (17d-2): how far this device has read and written, and
         // the entries it can hand a sibling. Never in a link transfer: a new
@@ -1504,6 +1506,9 @@ QStringList LocalVault::storeFilesFor(const QString& accountId, bool setAsideCop
 
         // The key log (17b-2): the latest head verified, contradictions found, heads told.
         QStringLiteral("key_log_%1.json").arg(accountId),
+
+        // Plexus (17g-2): the linked servers' keys and aliases, and the names of people on them.
+        QStringLiteral("plexus_peers_%1.json").arg(accountId),
     };
 
     // What setAside() renamed, the vault among it.

@@ -96,6 +96,18 @@ private slots:
         QCOMPARE(peers, (QStringList{ "555", "777" }));
         QVERIFY(DmSessionStore::peers(QStringLiteral("FFEEDDCCBBAA99887766554433221100")).isEmpty());
     }
+
+    // 17g-2a: counts by a linked server's person's store key too.
+    void aRemotePeerIsCounted() {
+        wipe();
+        const QByteArray key = randomKey();
+        const QString remote = QStringLiteral("r") + QString(32, QLatin1Char('d')) + QStringLiteral("-11");
+        DmUnreadStore::save(kAccount, key, { {remote, 4}, {"11", 2} });
+        const QHash<QString, int> back = DmUnreadStore::load(kAccount, key);
+        QCOMPARE(back.value(remote), 4);
+        QCOMPARE(back.value("11"), 2);
+        wipe();
+    }
 };
 
 QTEST_GUILESS_MAIN(TestDmUnreadStore)

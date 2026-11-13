@@ -337,6 +337,50 @@ New Identity: %3</translation>
             <source>button.notNow</source>
             <translation>Not now</translation>
         </message>
+        <message>
+            <source>label.thisServer</source>
+            <translation>This server</translation>
+        </message>
+        <message>
+            <source>messageBox.plexusRequestSent.title</source>
+            <translation>Request sent</translation>
+        </message>
+        <message>
+            <source>messageBox.plexusRequestSent.body</source>
+            <translation>Your request to %1 is on its way. They see it only if they allow requests from other servers, and they choose whether to answer.</translation>
+        </message>
+        <message>
+            <source>messageBox.plexusNotLinked.title</source>
+            <translation>Server not linked</translation>
+        </message>
+        <message>
+            <source>messageBox.plexusNotLinked.body</source>
+            <translation>%1 isn&apos;t linked with a server called %2. Ask your server&apos;s operator to link it.</translation>
+        </message>
+        <message>
+            <source>messageBox.plexusLookupFailed.title</source>
+            <translation>Couldn&apos;t look them up</translation>
+        </message>
+        <message>
+            <source>messageBox.plexusLookupFailed.body</source>
+            <translation>%1 couldn&apos;t be looked up. Try again later.</translation>
+        </message>
+        <message>
+            <source>messageBox.plexusUnreachable.body</source>
+            <translation>%1 can&apos;t be reached right now. Try again later.</translation>
+        </message>
+        <message>
+            <source>messageBox.plexusNotSupported.body</source>
+            <translation>%1 doesn&apos;t carry direct messages from other servers yet.</translation>
+        </message>
+        <message>
+            <source>messageBox.plexusRateLimited.body</source>
+            <translation>Too many lookups for now. Try again in a while.</translation>
+        </message>
+        <message>
+            <source>messageBox.plexusLogForked.body</source>
+            <translation>%1&apos;s key log contradicts itself, so no new conversation with its people can start. Ask your server&apos;s operator.</translation>
+        </message>
     </context>
     <context>
         <name>DateTimeFormat</name>
@@ -641,6 +685,14 @@ New Identity: %3</translation>
             <source>action.declineRequest.text</source>
             <translation>Decline request</translation>
         </message>
+        <message>
+            <source>action.acceptRequest.text</source>
+            <translation>Accept</translation>
+        </message>
+        <message>
+            <source>action.deleteRequest.text</source>
+            <translation>Delete</translation>
+        </message>
     </context>
     <context>
         <name>DmMessageController</name>
@@ -832,6 +884,14 @@ Stop saving?</translation>
             <source>label.verifiedByContactLink</source>
             <translation>Verified with %1&apos;s contact link</translation>
         </message>
+        <message>
+            <source>messageBox.dmFirstTooLong.body</source>
+            <translation>A first message to someone on another server can be at most %1 KB. Send a shorter one; the rest can follow once they accept.</translation>
+        </message>
+        <message>
+            <source>label.serverKeyChangedLine</source>
+            <translation>%1&apos;s key changed. This conversation was with its old key.</translation>
+        </message>
     </context>
     <context>
         <name>DmSessionController</name>
@@ -932,6 +992,14 @@ It is a different account, with keys of its own. Continue only if you know why t
         <message>
             <source>messageBox.dmPeersDamaged.body</source>
             <translation>The file that holds the keys of the people you write to could not be opened, so it was set aside, not deleted. Everyone will look like a new contact until you talk again, and the safety numbers you confirmed are no longer marked. Compare them with your contacts again.</translation>
+        </message>
+        <message>
+            <source>label.previewPicture</source>
+            <translation>[picture]</translation>
+        </message>
+        <message>
+            <source>label.previewFile</source>
+            <translation>[file]</translation>
         </message>
     </context>
     <context>
@@ -1674,6 +1742,38 @@ Your backup codes keep working. Continue?</translation>
         <message>
             <source>label.verifiedOnlyRowHint</source>
             <translation>Requests from anyone you have not verified wait under Requests until you verify them or open their contact link.</translation>
+        </message>
+        <message>
+            <source>label.groupPlexusRequests</source>
+            <translation>Requests from other servers</translation>
+        </message>
+        <message>
+            <source>label.plexusRequestsLinked</source>
+            <translation>From linked servers (default)</translation>
+        </message>
+        <message>
+            <source>label.plexusRequestsLinkedHint</source>
+            <translation>People on servers this server links with can send you a request.</translation>
+        </message>
+        <message>
+            <source>label.plexusRequestsFriends</source>
+            <translation>Only friends</translation>
+        </message>
+        <message>
+            <source>label.plexusRequestsFriendsHint</source>
+            <translation>Comes with Friends. Friend requests still arrive; everything else from other servers is dropped.</translation>
+        </message>
+        <message>
+            <source>label.plexusRequestsOff</source>
+            <translation>Off</translation>
+        </message>
+        <message>
+            <source>label.plexusRequestsOffHint</source>
+            <translation>Only people you write to first, or who have your contact link, can reach you.</translation>
+        </message>
+        <message>
+            <source>label.plexusRequestsNote</source>
+            <translation>From linked servers is the default for new accounts.</translation>
         </message>
     </context>
     <context>
@@ -7136,6 +7236,14 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
             <source>label.quickSwitcherOpenLink</source>
             <translation>Open the contact link of %1</translation>
         </message>
+        <message>
+            <source>label.quickSwitcherWriteTo</source>
+            <translation>Write to %1</translation>
+        </message>
+        <message>
+            <source>label.quickSwitcherOtherServer</source>
+            <translation>on a linked server</translation>
+        </message>
     </context>
     <context>
         <name>PresenceMenu</name>
@@ -7287,6 +7395,14 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>label.keyLogUnprovenText</source>
             <translation>The server has not proven its key log for hours. Keys from it may not be the ones others see.</translation>
+        </message>
+        <message>
+            <source>label.keyLogAlarmTitleLinked</source>
+            <translation>%1 is showing different keys to different people</translation>
+        </message>
+        <message>
+            <source>label.keyLogAlarmLinked</source>
+            <translation>This device found two versions of %1&apos;s key log. Treat new keys from people on %1 with suspicion until its operator explains.</translation>
         </message>
     </context>
     <context>
@@ -23271,6 +23387,18 @@ Reached at %2</translation>
             <source>label.verifyToAccept</source>
             <translation>Verify to accept</translation>
         </message>
+        <message>
+            <source>label.requestFromOtherServer</source>
+            <translation>Request from another server</translation>
+        </message>
+        <message>
+            <source>label.acceptFailed</source>
+            <translation>Couldn&apos;t accept. Choose Accept to try again.</translation>
+        </message>
+        <message>
+            <source>label.firstTooLarge</source>
+            <translation>Message too large to preview</translation>
+        </message>
     </context>
     <context>
         <name>CallComparePanel</name>
@@ -23463,6 +23591,18 @@ Reached at %2</translation>
         <message>
             <source>button.cancel</source>
             <translation>Cancel</translation>
+        </message>
+        <message>
+            <source>label.keyLogDetailsIntroLinked</source>
+            <translation>%1, a server this one links with, signed both of these heads of its key log, and they cannot both be true: one of them was shown to someone else.</translation>
+        </message>
+        <message>
+            <source>label.keyLogLinkedHead</source>
+            <translation>The head %1 showed</translation>
+        </message>
+        <message>
+            <source>label.keyLogLinkedServer</source>
+            <translation>Server: %1 · fingerprint %2</translation>
         </message>
     </context>
     <context>
@@ -23772,6 +23912,13 @@ Reached at %2</translation>
         <message>
             <source>button.plexusRemoveConfirm</source>
             <translation>Remove link</translation>
+        </message>
+    </context>
+    <context>
+        <name>PlexusPeersStore</name>
+        <message>
+            <source>label.oldServerKey</source>
+            <translation>%1 · old key</translation>
         </message>
     </context>
 </TS>

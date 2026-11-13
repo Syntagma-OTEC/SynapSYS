@@ -242,6 +242,20 @@ private slots:
         QVERIFY(saved.at(0).edited);
         QCOMPARE(saved.at(1).pinnedAtMs, qint64(99));
     }
+
+    // 17g-2a: a conversation with someone on a linked server is kept under their store key, apart from a local
+    // conversation with the same userId.
+    void aRemotePeerHasItsOwnHistory() {
+        const QString remote = QStringLiteral("r") + QString(32, QLatin1Char('c')) + QStringLiteral("-7512758584732555081");
+        DmHistoryStore::remove(kAccount, remote);
+        DmHistoryStore::appendMessage(kAccount, remote, key_, record(remote, QStringLiteral("from far"), 42));
+        const auto saved = DmHistoryStore::load(kAccount, remote, key_);
+        QCOMPARE(saved.size(), 1);
+        QCOMPARE(saved.first().plaintext, QStringLiteral("from far"));
+        QVERIFY(DmHistoryStore::load(kAccount, kPeer, key_).isEmpty());
+        DmHistoryStore::remove(kAccount, remote);
+        QVERIFY(DmHistoryStore::load(kAccount, remote, key_).isEmpty());
+    }
 };
 
 QTEST_MAIN(TestDmHistoryStore)

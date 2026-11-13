@@ -20,6 +20,10 @@
 #include "src/network/LocalVault.h"
 #include "src/network/DmSessionStore.h"
 #include "src/network/DmHistoryStore.h"
+#include "src/network/KeyLogStore.h"
+#include "src/network/PeerRef.h"
+#include "src/network/PlexusPeersStore.h"
+#include "src/controllers/dm/DmWire.h"
 #include "src/utils/TextSanitize.h"
 #include <QDebug>
 #include <memory>
@@ -2280,7 +2284,26 @@ SocketManager::MailboxMark SocketManager::mailboxMarkOf(quint32 magic, const QBy
     return mark;
 }
 
+bool SocketManager::replayMailboxFrame(quint64 token, const std::function<void()>& handle) {
+    // Handled again under its own mark: a handler that holds it holds this very frame (see holdMailboxFrame()).
+    const MailboxMark before = currentMailbox_;
+    const bool heldBefore = replayHeld_;
+    MailboxMark mark;
+    if (token != 0) {
+        mark.table = (token >> 63) ? MailboxTable::Controls : MailboxTable::Messages;
+        mark.id = token & ~(quint64(1) << 63);
+    }
+    currentMailbox_ = mark;
+    replayHeld_ = false;
+    handle();
+    const bool held = replayHeld_ && token != 0;
+    currentMailbox_ = before;
+    replayHeld_ = heldBefore;
+    return held;
+}
+
 quint64 SocketManager::holdMailboxFrame() {
+    replayHeld_ = true;
     if (currentMailbox_.id == 0) return 0;
 
     mailboxAck_[int(currentMailbox_.table)].held.insert(currentMailbox_.id);
@@ -2587,7 +2610,9 @@ void SocketManager::sendDeviceListPublish(const QJsonObject& list, const QString
 
 bool SocketManager::requestDeviceList(const QString& userId) {
     if (!isConnected() || !sessionReady || !loggedIn_) return false;
-    sendSecureRequest(MAGIC_DEVICE_LIST_FETCH, QJsonDocument(QJsonObject{ {"userId", userId} }).toJson(QJsonDocument::Compact));
+    QJsonObject obj;
+    if (!addressFetch(obj, userId)) return false;
+    sendSecureRequest(MAGIC_DEVICE_LIST_FETCH, QJsonDocument(obj).toJson(QJsonDocument::Compact));
     return true;
 }
 
@@ -2664,7 +2689,7 @@ void SocketManager::uploadPrekeys(const PrekeyService::SignedPrekey& spk,
 void SocketManager::requestPrekeyBundle(const QString& userId) {
     if (!isConnected()) return;
     QJsonObject obj;
-    obj["userId"] = userId;
+    if (!addressFetch(obj, userId)) return;
     sendSecureRequest(MAGIC_PREKEY_BUNDLE_REQUEST, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
@@ -2672,7 +2697,7 @@ void SocketManager::requestPrekeyBundle(const QString& userId) {
 void SocketManager::requestDmIdentity(const QString& userId) {
     if (!isConnected()) return;
     QJsonObject obj;
-    obj["userId"] = userId;
+    if (!addressFetch(obj, userId)) return;
     sendSecureRequest(MAGIC_DM_IDENTITY_REQUEST, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
@@ -2696,11 +2721,64 @@ QByteArray SocketManager::currentServerIdentityKey() const {
     return trustStore.pinnedKey(currentServerId);
 }
 
+QByteArray SocketManager::serverKeyOf(const QString& peerKey) const {
+    // Someone here: this server's pinned key. Someone on a linked server: the key their server was pinned by
+    // (PlexusPeersStore, from PEERS_FETCH); none known, none at all, and every check under it fails.
+    if (peer::isRemote(peerKey)) return PlexusPeersStore::instance().keyOfTag(peer::tagOf(peerKey));
+    return currentServerIdentityKey();
+}
+
+QString SocketManager::fingerprintOfPeer(const QString& peerKey) const {
+    if (!peer::isRemote(peerKey)) return {};
+    const auto server = PlexusPeersStore::instance().byTag(peer::tagOf(peerKey));
+    return server ? server->fingerprint : QString();
+}
+
+bool SocketManager::addressTo(QJsonObject& obj, const QString& peerKey) const {
+    if (controller::dmwire::address(obj, peerKey, fingerprintOfPeer(peerKey), "toUserId", "toServer")) return true;
+    qWarning() << "DM: not sent - no linked server is known for" << peerKey;
+    return false;
+}
+
+bool SocketManager::addressFetch(QJsonObject& obj, const QString& peerKey) const {
+    if (!controller::dmwire::address(obj, peerKey, fingerprintOfPeer(peerKey), "userId", "server")) {
+        qWarning() << "DM: not asked - no linked server is known for" << peerKey;
+        return false;
+    }
+
+    // From the size of that server's log this device holds, so its proofs need no round trip (17g-2a decision 9).
+    if (peer::isRemote(peerKey)) {
+        const auto held = KeyLogStore::instance().remoteHead(serverKeyOf(peerKey));
+        obj["knownSize"] = static_cast<double>(held ? held->size : 0);
+    }
+    return true;
+}
+
 bool SocketManager::sendDmEnvelope(const QJsonObject& envelope, bool edit) {
     if (!isConnected() || !sessionReady) return false;
+
+    // To someone on a linked server: the userId and their server, with the send id DmMessageController put in.
+    QJsonObject frame = envelope;
+    if (!addressTo(frame, envelope.value("toUserId").toString())) return false;
+    if (peer::isRemote(envelope.value("toUserId").toString()) && !controller::dmwire::isSendId(frame.value("sendId").toString())) return false;
     sendSecureRequest(edit ? MAGIC_DM_MESSAGE_EDIT : MAGIC_DM_MESSAGE_SEND,
-                      QJsonDocument(envelope).toJson(QJsonDocument::Compact));
+                      QJsonDocument(frame).toJson(QJsonDocument::Compact));
     return true;
+}
+
+bool SocketManager::sendPlexusDmFrame(quint32 magic, const QJsonObject& body) {
+    if (!isConnected() || !sessionReady || !loggedIn_) return false;
+
+    // Only a member's own Plexus DM frames (17g-2): what a server says to a server never goes from here.
+    switch (magic) {
+        case MAGIC_PLEXUS_PEERS_FETCH:
+        case MAGIC_PLEXUS_DM_LOOKUP:
+        case MAGIC_PLEXUS_REQUESTS_SET:
+            sendSecureRequest(magic, QJsonDocument(body).toJson(QJsonDocument::Compact));
+            return true;
+        default:
+            return false;
+    }
 }
 
 void SocketManager::sendDmMailboxPreference(bool enabled) {
@@ -2715,13 +2793,14 @@ void SocketManager::sendPresence(const QJsonObject& fields) {
     sendSecureRequest(MAGIC_PRESENCE_SET, QJsonDocument(fields).toJson(QJsonDocument::Compact));
 }
 
-void SocketManager::sendDmRequest(const QString& toUserId, const QString& toDeviceId, bool device,
+bool SocketManager::sendDmRequest(const QString& toUserId, const QString& toDeviceId, bool device,
                                   const QByteArray& ephemeralPublicKey, qint64 spkKeyId, bool hasOpk, qint64 opkKeyId,
-                                  bool ephemeral, bool replaces) {
-    if (!isConnected()) return;
+                                  bool ephemeral, bool replaces, const QJsonObject& first) {
+    if (!isConnected()) return false;
 
     QJsonObject obj;
-    obj["toUserId"]           = toUserId;
+    if (!addressTo(obj, toUserId)) return false;
+    if (!first.isEmpty() && peer::isRemote(toUserId)) obj["first"] = first;
     obj["toDeviceId"]         = toDeviceId;
     obj["device"]             = device;
     if (device) obj["replaces"] = replaces;
@@ -2730,12 +2809,13 @@ void SocketManager::sendDmRequest(const QString& toUserId, const QString& toDevi
     if (hasOpk) obj["opkKeyId"] = QString::number(opkKeyId);
     obj["ephemeral"]          = ephemeral;
     sendSecureRequest(MAGIC_DM_REQUEST, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+    return true;
 }
 
 void SocketManager::sendDmRequestAccept(const QString& toUserId, const QString& toDeviceId) {
     if (!isConnected()) return;
     QJsonObject obj;
-    obj["toUserId"] = toUserId;
+    if (!addressTo(obj, toUserId)) return;
     obj["toDeviceId"] = toDeviceId;
     sendSecureRequest(MAGIC_DM_REQUEST_ACCEPT, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
@@ -2743,7 +2823,7 @@ void SocketManager::sendDmRequestAccept(const QString& toUserId, const QString& 
 void SocketManager::sendDmRequestReject(const QString& toUserId, const QString& toDeviceId, const QString& reason) {
     if (!isConnected()) return;
     QJsonObject obj;
-    obj["toUserId"] = toUserId;
+    if (!addressTo(obj, toUserId)) return;
     obj["toDeviceId"] = toDeviceId;
     if (!reason.isEmpty()) obj["reason"] = reason;
     sendSecureRequest(MAGIC_DM_REQUEST_REJECT, QJsonDocument(obj).toJson(QJsonDocument::Compact));
@@ -2758,7 +2838,7 @@ void SocketManager::sendBlockSet(const QString& userId, bool blocked) {
 void SocketManager::sendDmSessionEnd(const QString& toUserId) {
     if (!isConnected()) return;
     QJsonObject obj;
-    obj["toUserId"] = toUserId;
+    if (!addressTo(obj, toUserId)) return;
     sendSecureRequest(MAGIC_DM_SESSION_END, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 

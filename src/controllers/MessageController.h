@@ -227,6 +227,23 @@ namespace synapsys::controller {
          */
         void requestPictures(const QStringList& hashes);
 
+        /**
+         * @brief What frames from linked servers need (17g-2), set by whoever owns the socket and the key log.
+         * @param hold Holds the mailbox frame being handled (SocketManager::holdMailboxFrame), for one that waits.
+         * @param release Lets it go (SocketManager::releaseMailboxFrame).
+         * @param askPeers Asks for the linked servers (MAGIC_PLEXUS_PEERS_FETCH).
+         * @param checkProofs Checks an answer's proofs under a linked server's key (KeyLogController::takeRemote).
+         * @param replay Reads a kept frame again under its own mailbox mark; whether a handler held it
+         *        (SocketManager::replayMailboxFrame).
+         */
+        void setPlexusHooks(std::function<quint64()> hold, std::function<void(quint64)> release,
+                            std::function<void()> askPeers,
+                            std::function<bool(const QByteArray&, const QJsonObject&)> checkProofs,
+                            std::function<bool(quint64, const std::function<void()>&)> replay);
+
+        /** @brief Lets every frame waiting for the linked servers go (connection ended, sign-out). */
+        void clearPlexusParked();
+
     public slots:
         /**
          * @brief Parses one incoming frame and emits the signal for it.
@@ -1092,6 +1109,41 @@ namespace synapsys::controller {
          */
         void plexusFrame(quint32 magic, const QJsonObject& obj);
 
+        /** @brief The linked servers were fetched and PlexusPeersStore holds them (17g-2). */
+        void plexusPeersAnswered();
+
+        /** @brief The linked servers changed (MAGIC_PLEXUS_PEERS_CHANGED): fetch them again. */
+        void plexusPeersChanged();
+
+        /**
+         * @brief MAGIC_PLEXUS_DM_LOOKUP_RESPONSE, its userId a store key, its proofs checked (status error
+         *        UNTRUSTED when they failed); read with dmwire::parseLookup().
+         */
+        void plexusLookupAnswered(const QJsonObject& obj);
+
+        /** @brief MAGIC_PLEXUS_DM_STATUS: where a remote send stands now. */
+        void plexusDmStatus(const synapsys::controller::dmwire::Status& status);
+
+        /** @brief The answer to MAGIC_PLEXUS_REQUESTS_SET. */
+        void plexusRequestsSetAnswered(bool ok, const QString& mode, const QString& error);
+
+        /** @brief The login profile's "Requests from other servers": "linked" or "off". */
+        void plexusRequestsReceived(const QString& mode);
+
+        /**
+         * @brief MAGIC_ERROR refusing a frame to someone on a linked server that names no send (a request, an
+         *        answer, an ending: TIMED_OUT, NOT_LINKED, NO_DM_SESSION, RATE_LIMITED, ...): never an ending.
+         * @param peerUserId Their store key, when the refusal names them.
+         * @param code The error.
+         */
+        void plexusRefused(const QString& peerUserId, const QString& code);
+
+        /** @brief A refusal (SEND_RESPONSE or MAGIC_ERROR) naming a remote send by its send id: that send is refused. */
+        void dmSendRefused(const QString& sendId, const QString& error);
+
+        /** @brief A remote send was taken and queued by the home server (SEND_RESPONSE {queued, sendId}). */
+        void dmSendQueued(const QString& sendId);
+
         /**
          * @brief MAGIC_ERROR with a linked-devices code: DEVICE_REQUIRED, DEVICE_NOT_LINKED,
          *        KEYS_EXIST, DEVICES_CHANGED or NO_DEVICES. Never a disconnect.
@@ -1109,6 +1161,34 @@ namespace synapsys::controller {
     private:
         /** @brief See setLocalMessages(). */
         std::function<QVector<Message>()> localMessages_;
+
+        /** @brief A frame from a server not known yet, kept until the linked servers are fetched. */
+        struct Parked {
+            QByteArray raw;
+            quint32 magic = 0;
+            quint64 token = 0;   ///< Its mailbox hold, let go once it is read again.
+        };
+
+        /** @brief The most frames kept waiting for the linked servers. */
+        static constexpr int kMaxParked = 256;
+
+        QList<Parked> parked_;
+        bool peersAsked_ = false;
+        std::function<quint64()> holdFrame_;
+        std::function<void(quint64)> releaseFrame_;
+        std::function<void()> askPeers_;
+        std::function<bool(const QByteArray&, const QJsonObject&)> checkProofs_;
+        std::function<bool(quint64, const std::function<void()>&)> replay_;
+
+        /**
+         * @brief Reads a frame that may be about someone on a linked server: its ids made store keys, its
+         *        proofs checked, or kept until the server is known.
+         * @return false when it is dropped or kept: no handler reads it now.
+         */
+        bool takePlexusForm(const QByteArray& rawData, quint32 magic, QJsonObject& obj);
+
+        /** @brief MAGIC_PLEXUS_PEERS_FETCH_RESPONSE: into PlexusPeersStore, then what waited is read again. */
+        void handlePlexusPeers(const QJsonObject& obj);
 
         /**
          * @brief Caches one username and picture, if both are usable.

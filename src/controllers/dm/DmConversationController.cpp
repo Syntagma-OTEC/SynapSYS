@@ -4,6 +4,9 @@
 #include <QScrollBar>
 #include <QTimer>
 #include "src/network/DmUnreadStore.h"
+#include "src/network/PeerRef.h"
+#include "src/ui/components/elements/DynQTextEdit/DynQTextEdit.h"
+#include "src/network/PlexusPeersStore.h"
 #include "src/network/BlockedUsers.h"
 #include "src/ui/components/elements/ModerationNotice/ModerationNotice.h"
 #include <QCoreApplication>
@@ -185,11 +188,16 @@ void DmConversationController::connectSignals() {
         this, &DmConversationController::onExportRequested);
     connect(uiController_->getUsersTreeModel(), &UsersTreeModel::treeRebuilt,
         this, &DmConversationController::onUsersRosterChanged);
+    // People on linked servers are named by their servers (fromName, lookups) and the aliases here (17g-2).
+    connect(&network::PlexusPeersStore::instance(), &network::PlexusPeersStore::namesChanged,
+        this, &DmConversationController::onUsersRosterChanged);
+    connect(&network::PlexusPeersStore::instance(), &network::PlexusPeersStore::serversChanged,
+        this, &DmConversationController::onUsersRosterChanged);
     // A change to some members touches only the conversations with them.
     connect(uiController_->getUsersTreeModel(), &UsersTreeModel::membersChanged, this, [this](const QSet<quint64>& ids) {
         bool any = false;
         for (const QString& peer : model_->peers()) {
-            if (!ids.contains(peer.toULongLong())) continue;
+            if (network::peer::isRemote(peer) || !ids.contains(peer.toULongLong())) continue;
             model_->setPeerName(peer, usernameForUserId(peer));
             refreshPeerProfile(peer);
             any = true;
@@ -211,11 +219,15 @@ void DmConversationController::connectSignals() {
 }
 
 QString DmConversationController::usernameForUserId(const QString& userId) const {
+    // Someone on a linked server: "name@alias" as their server last told it (17g-2).
+    if (network::peer::isRemote(userId)) return network::PlexusPeersStore::instance().shownName(userId);
     const QString name = uiController_->getUsersTreeModel()->usernameOf(userId.toULongLong());
     return name.isEmpty() ? userId : name;
 }
 
 QString DmConversationController::shownNameForUserId(const QString& userId) const {
+    // Someone on a linked server: "name@alias" as their server last told it (17g-2).
+    if (network::peer::isRemote(userId)) return network::PlexusPeersStore::instance().shownName(userId);
     // For what is only shown: lists, the bar above a conversation, its events.
     // Questions about who someone is name them by username, which nobody else can wear.
     const QString shown = uiController_->getUsersTreeModel()->shownNameOf(userId.toULongLong());
@@ -259,6 +271,7 @@ QList<Message> DmConversationController::timelineFor(const QString& peerUserId, 
                 const bool byMe = m.fromUserId == ownUserId;
                 Message divider = DmMessageController::divider(
                     event == Event::Call ? DmMessageController::callLineText(m.plaintext, byMe, peerName)
+                    : event == Event::ServerKeyChanged ? DmMessageController::eventText(event, byMe, m.plaintext)
                                          : DmMessageController::eventText(event, byMe, peerName), when
                 );
                 if (event == Event::Pinned) divider.setKind(QStringLiteral("pin"), m.plaintext);
@@ -274,9 +287,9 @@ QList<Message> DmConversationController::timelineFor(const QString& peerUserId, 
             const bool outgoing = (m.fromUserId == ownUserId);
             Message msg(outgoing ? session_->user().username() : peerName, m.plaintext, when);
             msg.setId(m.id);
-            msg.setUserId(outgoing ? session_->user().userId() : peerUserId.toULongLong());
+            msg.setUserId(outgoing ? session_->user().userId() : network::peer::numericId(peerUserId));
             if (m.edited) msg.setEdited(true);
-            if (m.pinnedAtMs != 0) msg.setPinned(QDateTime::fromMSecsSinceEpoch(m.pinnedAtMs), m.pinnedBy.toULongLong());
+            if (m.pinnedAtMs != 0) msg.setPinned(QDateTime::fromMSecsSinceEpoch(m.pinnedAtMs), network::peer::numericId(m.pinnedBy));
             msg.setReactions(m.reactions);
             msg.setArrivedAtMs(arrived);
             timeline.push_back(msg);
@@ -465,6 +478,11 @@ void DmConversationController::refreshDmComposerState() {
     using synapsys::ui::ModerationTone;
     const QString peer = session_->currentDmPeerId();
     ChatPage* page = uiController_->chatPage();
+
+    // Words only to someone on a linked server in 17g-2a: no attachments (17g-3), the "+" hidden.
+    if (auto* edit = qobject_cast<DynQTextEdit*>(ui_->inputMessage))
+        edit->setAttachmentsEnabled(!network::peer::isRemote(peer));
+
     if (BlockedUsers::instance().contains(peer)) {
         wireBlockNotice();
         page->setComposerNotice(ModerationTone::Blocking,
@@ -510,7 +528,7 @@ void DmConversationController::wireBlockNotice() {
     // Unblock, from the notice: for whoever the open conversation is with when it is clicked.
     connect(uiController_->chatPage()->composerNotice(), &synapsys::ui::ComposerNotice::actionClicked, this, [this] {
         const QString peer = session_->currentDmPeerId();
-        if (!peer.isEmpty() && synapsys::network::BlockedUsers::instance().contains(peer))
+        if (!peer.isEmpty() && !network::peer::isRemote(peer) && synapsys::network::BlockedUsers::instance().contains(peer))
             uiController_->requestBlockChange(peer.toULongLong(), false);
     });
 }
@@ -712,7 +730,8 @@ void DmConversationController::onUsersRosterChanged() {
 }
 
 void DmConversationController::refreshPeerProfile(const QString& peerUserId) {
-    // Found by id, and the picture read through the model, from the store.
+    // Found by id, and the picture read through the model, from the store; a linked server's person has no row here.
+    if (network::peer::isRemote(peerUserId)) return;
     const QModelIndex row = uiController_->getUsersTreeModel()->indexOfUser(peerUserId.toULongLong());
     if (!row.isValid()) return;
 

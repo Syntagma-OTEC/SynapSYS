@@ -279,6 +279,132 @@ namespace synapsys::network::keylog {
         return verifyConsistency(older.size, newer.size, older.root, newer.root, hashes);
     }
 
+    // --- A linked server's answers (Plexus, 17g-2a decision 9) ------------------------------
+
+    /**
+     * @struct RemoteCheck
+     * @brief What checkRemote() found in an answer about someone on a linked server.
+     */
+    struct RemoteCheck {
+        enum class Result {
+            Ok,        ///< The head is that server's, grows out of the one held and out of the home server's view.
+            Refused,   ///< Not shaped right, not signed, or older than what is held: refused like a wrong key.
+            Fork,      ///< Two roots for one size, both signed: kept as evidence.
+            BadProof,  ///< A consistency proof that does not verify: kept as evidence.
+        };
+
+        Result result = Result::Refused;
+        SignedHead head;                 ///< The head the answer's proofs are under, once it verified (Ok: to be held).
+        SignedHead against;              ///< Fork / BadProof: the head it disagrees with.
+        QList<QByteArray> proof;         ///< BadProof: the hashes refused.
+        bool viaWitness = false;         ///< Fork / BadProof: found against the home server's view, not the held head.
+    };
+
+    /** @return The hashes of a proof array, or nothing when one is off. */
+    inline std::optional<QList<QByteArray>> proofHashes(const QJsonValue& proof) {
+        if (!proof.isArray() || proof.toArray().size() > kMaxProofHashes) return std::nullopt;
+        QList<QByteArray> out;
+        for (const QJsonValue& h : proof.toArray()) {
+            const QByteArray hash = detail::base64Of(h);
+            if (hash.size() != kHashBytes) return std::nullopt;
+            out << hash;
+        }
+        return out;
+    }
+
+    /**
+     * @brief Checks the heads of an answer from a linked server, with no round trip of its own.
+     *
+     * The answer (a lookup, a bundle, an identity or a list fetched through the home server) proves its keys
+     * under that server's head H (`log.sth`, `list.log.sth`: one head, the same in both). It also carries
+     * `consistency` {from, to, proof} from the size this device holds for that server (it asked with
+     * knownSize), and `witness` {sth}: that server's latest head as the home server verified it, with
+     * `witnessConsistency` {proof} from it to H when that server proved from it. Checked: H and the witness signed
+     * by @p serverKey; H not older than the head held or the witness; the held head the start of H (proof
+     * required); the witness the start of H when its proof came (same size: same root). A missing witness, or a
+     * witness without its proof, is taken (the home server may hold none, or asked before it had it); a missing
+     * consistency proof from the held head, or any bad proof, is not.
+     *
+     * @param serverKey The linked server's identity key (pinned by its fingerprint at home).
+     * @param answer The answer's JSON.
+     * @param held The head this device holds for that server, if any.
+     */
+    inline RemoteCheck checkRemote(const QByteArray& serverKey, const QJsonObject& answer, const QList<SignedHead>& recent) {
+        RemoteCheck out;
+
+        // One head for the whole answer.
+        const QJsonValue identityHead = answer.value("log").toObject().value("sth");
+        const QJsonValue listHead = answer.value("list").toObject().value("log").toObject().value("sth");
+        const std::optional<SignedHead> a = identityHead.isUndefined() ? std::nullopt : SignedHead::fromJson(identityHead);
+        const std::optional<SignedHead> b = listHead.isUndefined() ? std::nullopt : SignedHead::fromJson(listHead);
+        if ((!identityHead.isUndefined() && !a) || (!listHead.isUndefined() && !b) || (!a && !b)) return out;
+        if (a && b && *a != *b) return out;
+        const SignedHead head = a ? *a : *b;
+        if (!head.verify(serverKey)) return out;
+        out.head = head;
+
+        // Against the heads held for that server (the last few proven: answers to fetches asked at once may each
+        // prove from the size held when they went). One of the same size must have the same root; otherwise the
+        // consistency proof must start at one of them, smaller than H.
+        const auto same = std::find_if(recent.cbegin(), recent.cend(), [&](const SignedHead& h) { return h.size == head.size; });
+        if (same != recent.cend()) {
+            if (same->root != head.root) {
+                out.result = RemoteCheck::Result::Fork;
+                out.against = *same;
+                return out;
+            }
+        } else if (!recent.isEmpty()) {
+            const QJsonObject c = answer.value("consistency").toObject();
+            const auto from = detail::integerOf(c.value("from"));
+            const auto to = detail::integerOf(c.value("to"));
+            const auto hashes = proofHashes(c.value("proof"));
+            const auto start = std::find_if(recent.cbegin(), recent.cend(),
+                                            [&](const SignedHead& h) { return from && h.size == *from && h.size < head.size; });
+            if (!from || !to || *to != head.size || !hashes || start == recent.cend()) return out;
+            if (!verifyConsistency(start->size, head.size, start->root, head.root, *hashes)) {
+                out.result = RemoteCheck::Result::BadProof;
+                out.against = *start;
+                out.proof = *hashes;
+                return out;
+            }
+        }
+
+        // Against the home server's view of that server.
+        const QJsonValue witnessValue = answer.value("witness").toObject().value("sth");
+        if (!witnessValue.isUndefined()) {
+            const std::optional<SignedHead> witness = SignedHead::fromJson(witnessValue);
+            if (!witness || !witness->verify(serverKey) || witness->size > head.size) return out;
+            if (witness->size == head.size) {
+                if (witness->root != head.root) {
+                    out.result = RemoteCheck::Result::Fork;
+                    out.against = *witness;
+                    out.viaWitness = true;
+                    return out;
+                }
+            } else if (answer.contains("witnessConsistency")) {
+                // Given only when that server proved from the very witness shown; without it the home server's view
+                // cannot be compared, and the answer stands on the head held and its signature alone.
+                const auto hashes = proofHashes(answer.value("witnessConsistency").toObject().value("proof"));
+                if (!hashes) return out;
+                if (!verifyConsistency(witness->size, head.size, witness->root, head.root, *hashes)) {
+                    out.result = RemoteCheck::Result::BadProof;
+                    out.against = *witness;
+                    out.proof = *hashes;
+                    out.viaWitness = true;
+                    return out;
+                }
+            }
+        }
+
+        out.result = RemoteCheck::Result::Ok;
+        return out;
+    }
+
+    /** @brief checkRemote() against one head held (or none). */
+    inline RemoteCheck checkRemote(const QByteArray& serverKey, const QJsonObject& answer, const std::optional<SignedHead>& held) {
+        return checkRemote(serverKey, answer, held ? QList<SignedHead>{ *held } : QList<SignedHead>());
+    }
+
     // --- Gossip (the DM control "log-head:") -------------------------------------------
 
     /** @return What the control carries for @p head (DmControl::encodeLogHead()): base64 of its compact JSON. */

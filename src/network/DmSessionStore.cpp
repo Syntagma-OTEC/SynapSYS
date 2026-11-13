@@ -11,6 +11,7 @@
 #include <QDebug>
 #include <QFile>
 #include <QHash>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QMutex>
@@ -423,6 +424,82 @@ void DmSessionStore::remove(const QString& ownAccountId, const QString& peerUser
 void DmSessionStore::removeAll(const QString& ownAccountId, const QString& peerUserId) {
     for (const QString& device : devices(ownAccountId, peerUserId))
         remove(ownAccountId, peerUserId, device);
+    removePendingFirst(ownAccountId, peerUserId);
+}
+
+// --- Requests waiting for a first message (17g-2) ---
+
+namespace {
+    QString pendingFirstPath(const QString& ownAccountId, const QString& peerUserId) {
+        return LocalVault::accountFile(QStringLiteral("dm_first_"), ownAccountId, peerUserId);
+    }
+}
+
+void DmSessionStore::storePendingFirst(const QString& ownAccountId, const QString& peerUserId, const QByteArray& masterKey,
+                                       const QList<FirstPart>& parts, bool sent) {
+    const QString path = pendingFirstPath(ownAccountId, peerUserId);
+    if (path.isEmpty()) throw std::runtime_error("pending first message named by a malformed id");
+
+    QJsonArray list;
+    for (const FirstPart& p : parts) {
+        QJsonObject o{ { "device", p.deviceId }, { "eph", QString::fromLatin1(p.ephemeralPublicKey.toBase64()) },
+                       { "spk", QString::number(p.spkKeyId) } };
+        if (p.hasOpk) o["opk"] = QString::number(p.opkKeyId);
+        list.append(o);
+    }
+    QJsonObject root{ { "parts", list } };
+    if (sent) root["sent"] = true;
+    QByteArray plain = QJsonDocument(root).toJson(QJsonDocument::Compact);
+    QJsonObject obj = LocalVault::seal(masterKey, plain);
+    sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
+    obj["v"] = 1;
+    LocalVault::writeJsonAtomically(path, obj);
+}
+
+QList<DmSessionStore::FirstPart> DmSessionStore::loadPendingFirst(const QString& ownAccountId, const QString& peerUserId,
+                                                                  const QByteArray& masterKey, bool* sent) {
+    QList<FirstPart> out;
+    if (sent) *sent = false;
+    const QString path = pendingFirstPath(ownAccountId, peerUserId);
+    if (path.isEmpty() || !QFile::exists(path)) return out;
+    try {
+        const QJsonObject envelope = LocalVault::readJson(path);
+        QByteArray plain = LocalVault::open(masterKey, envelope);
+        const QJsonObject root = QJsonDocument::fromJson(plain).object();
+        const QJsonArray parts = root.value("parts").toArray();
+        if (sent) *sent = root.value("sent").toBool(false);
+        sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
+
+        // Only what is shaped right, a list's worth at most.
+        for (const QJsonValue& v : parts) {
+            if (out.size() >= 2 * 5) break;
+            const QJsonObject o = v.toObject();
+            FirstPart p;
+            p.deviceId = o.value("device").toString();
+            p.ephemeralPublicKey = QByteArray::fromBase64(o.value("eph").toString().toLatin1());
+            p.spkKeyId = o.value("spk").toString().toLongLong();
+            p.hasOpk = o.contains("opk");
+            p.opkKeyId = o.value("opk").toString().toLongLong();
+            if (!LocalVault::isDeviceId(p.deviceId) || p.ephemeralPublicKey.size() != 32 || p.spkKeyId <= 0
+                || (p.hasOpk && p.opkKeyId <= 0))
+                continue;
+            out << p;
+        }
+    } catch (const std::exception& e) {
+        qWarning() << "DmSessionStore: the requests waiting for a first message do not open:" << e.what();
+        out.clear();
+    }
+    return out;
+}
+
+bool DmSessionStore::pendingFirstExists(const QString& ownAccountId, const QString& peerUserId) {
+    const QString path = pendingFirstPath(ownAccountId, peerUserId);
+    return !path.isEmpty() && QFile::exists(path);
+}
+
+void DmSessionStore::removePendingFirst(const QString& ownAccountId, const QString& peerUserId) {
+    const QString path = pendingFirstPath(ownAccountId, peerUserId);
+    if (!path.isEmpty() && QFile::exists(path)) LocalVault::removeFile(path);
 }
 
 // --- Paths ---
@@ -430,7 +507,7 @@ void DmSessionStore::removeAll(const QString& ownAccountId, const QString& peerU
 namespace {
     /** @brief "<peer>_<device>" out of a session file's name; false for anything else (a pre-54 file among them). */
     bool splitSessionName(const QString& rest, QString& peer, QString& device) {
-        static const QRegularExpression shape(QStringLiteral("\\A([0-9]{1,20})_([0-9a-f]{32})\\z"));
+        static const QRegularExpression shape(QStringLiteral("\\A([0-9]{1,20}|r[0-9a-f]{32}-[0-9]{1,20})_([0-9a-f]{32})\\z"));
         const QRegularExpressionMatch m = shape.match(rest);
         if (!m.hasMatch()) return false;
         peer = m.captured(1);

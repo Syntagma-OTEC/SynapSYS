@@ -856,6 +856,9 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
     case PostConfirmRole:
         return msg.kind() == synapsys::model::posts::kPost && !msg.deleted() && markupAt(row).postConfirm;
 
+    case SendStateRole:
+        return sendStates_.value(msg.id(), 0);
+
     case PostAcksRole:
         return postAcks_.value(msg.id());
 
@@ -1281,6 +1284,18 @@ void UiMessageModel::setPinned(const QString& messageId, const QDateTime& at, qu
     touch(row);
     const QModelIndex at_ = index(row);
     emit dataChanged(at_, at_, {PinnedRole, ContinuationRole});
+}
+
+void UiMessageModel::setSendState(const QString& messageId, int state) {
+    if (messageId.isEmpty() || sendStates_.value(messageId, 0) == state) return;
+    sendStates_.insert(messageId, state);
+    while (sendStates_.size() > 4096) sendStates_.erase(sendStates_.begin());
+
+    const int row = rowForMessageId(messageId);
+    if (row < 0) return;
+    touch(row);
+    const QModelIndex at = index(row);
+    emit dataChanged(at, at, {SendStateRole});
 }
 
 void UiMessageModel::setPostAcks(const QString& messageId, const QJsonObject& acks) {

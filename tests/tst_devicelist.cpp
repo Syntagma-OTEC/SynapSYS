@@ -220,6 +220,23 @@ private slots:
         QVERIFY(!DeviceList::cached(kAccount, kUser, master_));
     }
 
+    void aLinkedServersPersonIsKeptUnderTheirStoreKey() {
+        // Someone on a linked server (17g-2): signed for their userId there, kept under r<tag>-<userId> here.
+        Ik ik;
+        const QString remote = QStringLiteral("r") + QString(32, QLatin1Char('a')) + QStringLiteral("-") + kPeer;
+        const DeviceList theirs = signedList(ik, server_, 2, { dev('a') }, kPeer);
+        QVERIFY(theirs.verify(ik.pub, server_, kPeer));
+        QCOMPARE(DeviceList::remember(kAccount, remote, master_, theirs).status, Status::First);
+        QCOMPARE(DeviceList::cached(kAccount, remote, master_)->ids, theirs.ids);
+        QVERIFY(!DeviceList::cached(kAccount, kPeer, master_));   // Not the local person of that userId.
+        QCOMPARE(DeviceList::remember(kAccount, remote, master_, signedList(ik, server_, 1, { dev('b') }, kPeer)).status,
+                 Status::Stale);
+
+        // Anything that is no store key is still refused.
+        for (const QString& bad : { QStringLiteral("r-7007"), QStringLiteral("rABC-7007"), QStringLiteral("0"), QString() })
+            QCOMPARE(DeviceList::remember(kAccount, bad, master_, theirs).status, Status::Invalid);
+    }
+
     void theListGoesWithThePinnedKeys() {
         Ik ik;
         const QByteArray dh(32, 'd'), sign(32, 'g');

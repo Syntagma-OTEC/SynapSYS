@@ -270,6 +270,40 @@ namespace synapsys::network {
         static void removeAll(const QString& ownAccountId, const QString& peerUserId);
 
         /**
+         * @struct FirstPart
+         * @brief What a request to one device of a linked server's person sends with the first message (17g-2).
+         */
+        struct FirstPart {
+            QString deviceId;
+            QByteArray ephemeralPublicKey;   ///< X25519, 32 bytes.
+            qint64 spkKeyId = 0;
+            bool hasOpk = false;
+            qint64 opkKeyId = 0;
+        };
+
+        /**
+         * @brief Keeps, sealed, the requests a found lookup made ready, until the first message carries them: the
+         *        sessions are stored at once, so after a restart the first message still goes as DM_REQUEST with
+         *        `first`, never as an ordinary send. File "dm_first_<account>_<peer>.json".
+         */
+        static void storePendingFirst(const QString& ownAccountId, const QString& peerUserId, const QByteArray& masterKey,
+                                      const QList<FirstPart>& parts, bool sent = false);
+
+        /**
+         * @return The requests waiting for the peer's first message; empty when none (or unreadable).
+         * @param sent Set to whether the requests went already (stored with @p sent true, no parts): waiting for
+         *        the accept, which completes them after a restart too.
+         */
+        static QList<FirstPart> loadPendingFirst(const QString& ownAccountId, const QString& peerUserId, const QByteArray& masterKey,
+                                                 bool* sent = nullptr);
+
+        /** @return Whether requests wait for the peer's first message. */
+        static bool pendingFirstExists(const QString& ownAccountId, const QString& peerUserId);
+
+        /** @brief The first message went (or the conversation ended): nothing waits any more. */
+        static void removePendingFirst(const QString& ownAccountId, const QString& peerUserId);
+
+        /**
          * @brief Format of the stored file: 3 since protocol 54 (ratchet only, per device).
          *
          * Kept outside the sealed payload so it can be read without the master key.

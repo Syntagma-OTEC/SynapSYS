@@ -696,6 +696,184 @@ private slots:
         store.close();
         QFile::remove(KeyLogStore::pathFor(kAccount));
     }
+    // --- A linked server's answers (17g-2a decision 9) ----------------------------------------
+
+    void remoteAnswersAreCheckedAgainstHeldAndWitness() {
+        using R = keylog::RemoteCheck::Result;
+        const Server b(0x51), other(0x52);
+        const qint64 ts = 1700000000000;
+
+        // B's log: ten leaves, user 7's identity at 10, its list at 11, three more.
+        Store s = storeOf(10);
+        const QByteArray dh(32, '\x01'), sign(32, '\x02');
+        DeviceList list;
+        list.version = 1;
+        list.ids = QStringList{ QString(32, QLatin1Char('a')) };
+        list.signature = QByteArray(64, '\x03');
+        s.appendHash(keylog::leafHash(keylog::identityLeaf(7, dh, sign, ts)));
+        s.appendHash(keylog::leafHash(keylog::deviceListLeaf(7, 1, list.ids, list.signature, ts)));
+        for (int i = 12; i < 15; ++i) s.append(leafBytes(i));
+        const auto rootAt = [&](uint64_t n) { return *keylog::rootOf(n, s.source()); };
+        const keylog::SignedHead head = b.sign(15, rootAt(15), ts);
+
+        QJsonObject listJson = list.toJson();
+        listJson["log"] = QJsonObject{ { "index", 11 }, { "leafTimestamp", QString::number(ts) }, { "sth", head.toJson() },
+                                       { "proof", b64(*keylog::inclusionProof(11, 15, s.source())) } };
+        const QJsonObject base{ { "log", QJsonObject{ { "index", 10 }, { "leafTimestamp", QString::number(ts) }, { "sth", head.toJson() },
+                                                      { "proof", b64(*keylog::inclusionProof(10, 15, s.source())) } } },
+                                { "list", listJson } };
+
+        // Its proofs hold under B's key (the store key's userId is what the leaf names).
+        QVERIFY(keylog::verifyIdentity(base["log"], QStringLiteral("7"), dh, sign, b.pk));
+        QVERIFY(keylog::verifyDeviceList(listJson["log"], QStringLiteral("7"), list, b.pk));
+
+        // Nothing held, no witness yet: taken.
+        keylog::RemoteCheck c = keylog::checkRemote(b.pk, base, std::nullopt);
+        QCOMPARE(c.result, R::Ok);
+        QCOMPARE(c.head, head);
+
+        // Under another server's key: refused like a wrong key.
+        QCOMPARE(keylog::checkRemote(other.pk, base, std::nullopt).result, R::Refused);
+
+        // Held 8: the consistency proof from 8 must come and verify.
+        const keylog::SignedHead held = b.sign(8, rootAt(8), ts - 5);
+        QJsonObject withProof = base;
+        withProof["consistency"] = QJsonObject{ { "from", 8 }, { "to", 15 }, { "proof", b64(*keylog::consistencyProof(8, 15, s.source())) } };
+        QCOMPARE(keylog::checkRemote(b.pk, withProof, held).result, R::Ok);
+        QCOMPARE(keylog::checkRemote(b.pk, base, held).result, R::Refused);
+
+        QJsonObject wrongFrom = withProof;
+        wrongFrom["consistency"] = QJsonObject{ { "from", 7 }, { "to", 15 }, { "proof", b64(*keylog::consistencyProof(7, 15, s.source())) } };
+        QCOMPARE(keylog::checkRemote(b.pk, wrongFrom, held).result, R::Refused);
+
+        QList<QByteArray> tampered = *keylog::consistencyProof(8, 15, s.source());
+        tampered[0][0] = char(tampered[0][0] ^ 1);
+        QJsonObject badProof = base;
+        badProof["consistency"] = QJsonObject{ { "from", 8 }, { "to", 15 }, { "proof", b64(tampered) } };
+        c = keylog::checkRemote(b.pk, badProof, held);
+        QCOMPARE(c.result, R::BadProof);
+        QCOMPARE(c.against, held);
+        QVERIFY(!c.viaWitness);
+
+        // The same size with another root: a fork. Older than held: refused (a rollback).
+        const keylog::SignedHead forked = b.sign(15, QByteArray(32, '\x09'), ts);
+        c = keylog::checkRemote(b.pk, base, forked);
+        QCOMPARE(c.result, R::Fork);
+        QCOMPARE(c.head, head);
+        QCOMPARE(keylog::checkRemote(b.pk, base, b.sign(20, QByteArray(32, '\x08'), ts)).result, R::Refused);
+        QCOMPARE(keylog::checkRemote(b.pk, base, head).result, R::Ok);
+
+        // Two fetches at once: both asked from 8; the first answer held 15 meanwhile. The second, under 14 with a
+        // proof from 8, still verifies against the heads held (8 is among them); one from a size never held does not.
+        const keylog::SignedHead h14 = b.sign(14, rootAt(14), ts);
+        QJsonObject at14 = QJsonObject{ { "log", QJsonObject{ { "index", 10 }, { "leafTimestamp", QString::number(ts) }, { "sth", h14.toJson() },
+                                                              { "proof", b64(*keylog::inclusionProof(10, 14, s.source())) } } },
+                                        { "consistency", QJsonObject{ { "from", 8 }, { "to", 14 },
+                                                                      { "proof", b64(*keylog::consistencyProof(8, 14, s.source())) } } } };
+        QCOMPARE(keylog::checkRemote(b.pk, at14, QList<keylog::SignedHead>{ held, head }).result, R::Ok);
+        QCOMPARE(keylog::checkRemote(b.pk, at14, QList<keylog::SignedHead>{ head }).result, R::Refused);
+
+        // The home server's view: B's head 12 as it verified it, with the proof from it.
+        const keylog::SignedHead witness = b.sign(12, rootAt(12), ts - 1);
+        QJsonObject withWitness = base;
+        withWitness["witness"] = QJsonObject{ { "sth", witness.toJson() } };
+        withWitness["witnessConsistency"] = QJsonObject{ { "proof", b64(*keylog::consistencyProof(12, 15, s.source())) } };
+        QCOMPARE(keylog::checkRemote(b.pk, withWitness, std::nullopt).result, R::Ok);
+
+        // Without its proof (that server did not prove from this witness): the witness cannot be compared, taken.
+        QJsonObject noWitnessProof = withWitness;
+        noWitnessProof.remove("witnessConsistency");
+        QCOMPARE(keylog::checkRemote(b.pk, noWitnessProof, std::nullopt).result, R::Ok);
+        QJsonObject brokenWitnessProof = withWitness;
+        brokenWitnessProof["witnessConsistency"] = QJsonObject{ { "proof", "x" } };
+        QCOMPARE(keylog::checkRemote(b.pk, brokenWitnessProof, std::nullopt).result, R::Refused);
+
+        QList<QByteArray> tamperedWitness = *keylog::consistencyProof(12, 15, s.source());
+        tamperedWitness.last()[3] = char(tamperedWitness.last()[3] ^ 4);
+        QJsonObject badWitness = withWitness;
+        badWitness["witnessConsistency"] = QJsonObject{ { "proof", b64(tamperedWitness) } };
+        c = keylog::checkRemote(b.pk, badWitness, std::nullopt);
+        QCOMPARE(c.result, R::BadProof);
+        QVERIFY(c.viaWitness);
+
+        QJsonObject forkedWitness = base;
+        forkedWitness["witness"] = QJsonObject{ { "sth", forked.toJson() } };
+        c = keylog::checkRemote(b.pk, forkedWitness, std::nullopt);
+        QCOMPARE(c.result, R::Fork);
+        QVERIFY(c.viaWitness);
+
+        // A witness newer than the answer, or signed by someone else: refused.
+        QJsonObject newerWitness = base;
+        newerWitness["witness"] = QJsonObject{ { "sth", b.sign(16, QByteArray(32, '\x07'), ts).toJson() } };
+        QCOMPARE(keylog::checkRemote(b.pk, newerWitness, std::nullopt).result, R::Refused);
+        QJsonObject strangerWitness = withWitness;
+        strangerWitness["witness"] = QJsonObject{ { "sth", other.sign(12, rootAt(12), ts).toJson() } };
+        QCOMPARE(keylog::checkRemote(b.pk, strangerWitness, std::nullopt).result, R::Refused);
+
+        // One head for the whole answer; none at all is nothing.
+        QJsonObject twoHeads = base;
+        QJsonObject otherList = listJson;
+        QJsonObject otherLog = otherList["log"].toObject();
+        otherLog["sth"] = b.sign(15, rootAt(15), ts + 1).toJson();
+        otherList["log"] = otherLog;
+        twoHeads["list"] = otherList;
+        QCOMPARE(keylog::checkRemote(b.pk, twoHeads, std::nullopt).result, R::Refused);
+        QCOMPARE(keylog::checkRemote(b.pk, QJsonObject{ { "userId", "7" } }, std::nullopt).result, R::Refused);
+    }
+
+    void storeHoldsAHeadPerLinkedServer() {
+        KeyLogStore& store = KeyLogStore::instance();
+        QFile::remove(KeyLogStore::pathFor(kAccount));
+        store.open(kAccount, kKey);
+        const Server home(0x61), b(0x62), c(0x63);
+        const keylog::SignedHead homeHead = home.sign(3, QByteArray(32, '\x01'), 1);
+        const keylog::SignedHead b8 = b.sign(8, QByteArray(32, '\x02'), 2);
+        const keylog::SignedHead b12 = b.sign(12, QByteArray(32, '\x03'), 3);
+        const keylog::SignedHead c5 = c.sign(5, QByteArray(32, '\x04'), 4);
+
+        store.setHead(home.pk, homeHead);
+        store.setRemoteHead(b.pk, b8);
+        store.setRemoteHead(c.pk, c5);
+        QCOMPARE(*store.remoteHead(b.pk), b8);
+        QCOMPARE(*store.remoteHead(c.pk), c5);
+        QCOMPARE(*store.head(home.pk), homeHead);
+
+        // Each server's apart from the home server's; only ever larger.
+        QVERIFY(!store.head(b.pk));
+        QVERIFY(!store.remoteHead(home.pk));
+        store.setRemoteHead(b.pk, b12);
+        store.setRemoteHead(b.pk, b8);
+        QCOMPARE(*store.remoteHead(b.pk), b12);
+
+        // Sealed, read back; one not signed by its key is not.
+        store.close();
+        store.open(kAccount, kKey);
+        QCOMPARE(*store.remoteHead(b.pk), b12);
+        QCOMPARE(*store.remoteHead(c.pk), c5);
+        QCOMPARE(*store.head(home.pk), homeHead);
+        store.setRemoteHead(c.pk, b.sign(9, QByteArray(32, '\x05'), 5));
+        store.close();
+        store.open(kAccount, kKey);
+        QCOMPARE(store.remoteHead(c.pk)->size, quint64(5));   // the head signed by another key is not read back
+        QCOMPARE(*store.remoteHead(b.pk), b12);
+        QCOMPARE(store.remoteHeads(b.pk).size(), 2);
+
+        // Marked as resolved against the head held: followed from the head it showed, smaller or not.
+        store.rebaseRemoteHead(b.pk, b8);
+        QCOMPARE(*store.remoteHead(b.pk), b8);
+        QCOMPARE(store.remoteHeads(b.pk).size(), 1);
+        const Server d(0x64);
+        store.rebaseRemoteHead(d.pk, d.sign(5, QByteArray(32, '\x06'), 6));   // none held for it: nothing to follow
+        QVERIFY(!store.remoteHead(d.pk));
+
+        // The last few kept, the largest never dropped.
+        for (quint64 n = 20; n < 20 + KeyLogStore::kMaxRemoteHeads + 3; ++n) store.setRemoteHead(b.pk, b.sign(n, QByteArray(32, char(n)), 7));
+        store.setRemoteHead(b.pk, b.sign(9, QByteArray(32, '\x09'), 8));
+        QCOMPARE(store.remoteHeads(b.pk).size(), KeyLogStore::kMaxRemoteHeads);
+        QCOMPARE(store.remoteHead(b.pk)->size, quint64(20 + KeyLogStore::kMaxRemoteHeads + 2));
+        store.close();
+        QFile::remove(KeyLogStore::pathFor(kAccount));
+    }
 };
 
 QTEST_GUILESS_MAIN(TestKeyLog)

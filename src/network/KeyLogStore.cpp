@@ -173,6 +173,24 @@ void KeyLogStore::open(const QString& accountId, const QByteArray& masterKey) {
                 unproven_.append(u);
             }
 
+            // Linked servers' heads (17g-2): one per key, never this connection's own.
+            for (const QJsonValue& v : saved.value("remote").toArray()) {
+                if (remote_.size() >= kMaxRemote) break;
+                const QJsonObject o = v.toObject();
+                const QByteArray key = keyOf(o.value("server"));
+                if (key.isEmpty() || remote_.contains(key)) continue;
+                QList<keylog::SignedHead> heads;
+                QJsonArray saved = o.value("heads").toArray();
+                if (saved.isEmpty() && o.contains("head")) saved.append(o.value("head"));
+                for (const QJsonValue& h : saved) {
+                    const auto head = keylog::SignedHead::fromJson(h);
+                    if (head && head->verify(key) && heads.size() < kMaxRemoteHeads) heads.append(*head);
+                }
+                if (heads.isEmpty()) continue;
+                remote_.insert(key, heads);
+                remoteOrder_.append(key);
+            }
+
             for (const QJsonValue& v : saved.value("resolved").toArray()) {
                 if (resolved_.size() >= kMaxResolved) break;
                 const QString id = v.toString();
@@ -200,6 +218,8 @@ void KeyLogStore::close() {
     gossipOrder_.clear();
     unproven_.clear();
     resolved_.clear();
+    remote_.clear();
+    remoteOrder_.clear();
     if (!had) return;
 
     emit headChanged();
@@ -240,6 +260,38 @@ void KeyLogStore::setHead(const QByteArray& serverKey, const keylog::SignedHead&
     save();
     emit headChanged();
     if (unproven_.size() != waited) emit unprovenChanged();
+}
+
+std::optional<keylog::SignedHead> KeyLogStore::remoteHead(const QByteArray& serverKey) const {
+    const auto it = remote_.constFind(serverKey);
+    if (it == remote_.constEnd() || it->isEmpty()) return std::nullopt;
+    return *std::max_element(it->cbegin(), it->cend(), [](const keylog::SignedHead& a, const keylog::SignedHead& b) { return a.size < b.size; });
+}
+
+void KeyLogStore::setRemoteHead(const QByteArray& serverKey, const keylog::SignedHead& head) {
+    if (!isOpen() || !head.isValid() || serverKey.size() != int(crypto_sign_PUBLICKEYBYTES)) return;
+
+    // Each head proven once, the last few kept; the largest stays whatever came after it.
+    QList<keylog::SignedHead>& heads = remote_[serverKey];
+    if (std::any_of(heads.cbegin(), heads.cend(), [&](const keylog::SignedHead& h) { return sameTree(h, head); })) return;
+    if (heads.isEmpty()) remoteOrder_.append(serverKey);
+    heads.append(head);
+    while (heads.size() > kMaxRemoteHeads) {
+        const auto largest = std::max_element(heads.cbegin(), heads.cend(),
+                                              [](const keylog::SignedHead& a, const keylog::SignedHead& b) { return a.size < b.size; });
+        heads.removeAt(largest == heads.cbegin() ? 1 : 0);
+    }
+    while (remoteOrder_.size() > kMaxRemote) remote_.remove(remoteOrder_.takeFirst());
+
+    save();
+    emit headChanged();
+}
+
+void KeyLogStore::rebaseRemoteHead(const QByteArray& serverKey, const keylog::SignedHead& head) {
+    if (!isOpen() || !head.isValid() || !remote_.contains(serverKey)) return;
+    remote_.insert(serverKey, { head });
+    save();
+    emit headChanged();
 }
 
 QList<KeyLogStore::Contradiction> KeyLogStore::standing(const QByteArray& serverKey) const {
@@ -407,6 +459,13 @@ void KeyLogStore::save() const {
                       { "gossip", gossip },
                       { "unproven", unproven },
                       { "resolved", QJsonArray::fromStringList(resolved_) } };
+    QJsonArray remote;
+    for (const QByteArray& key : remoteOrder_) {
+        QJsonArray heads;
+        for (const keylog::SignedHead& h : remote_.value(key)) heads.append(h.toJson());
+        remote.append(QJsonObject{ { "server", QString::fromLatin1(key.toBase64()) }, { "heads", heads } });
+    }
+    if (!remote.isEmpty()) root["remote"] = remote;
     if (head_) {
         root["server"] = QString::fromLatin1(serverKey_.toBase64());
         root["head"] = head_->toJson();

@@ -21,6 +21,8 @@
 #include <QJsonObject>
 #include <QString>
 
+#include "src/network/PeerRef.h"
+
 namespace synapsys::utils::DmControl {
 
     /** @brief What a marker says. */
@@ -291,17 +293,22 @@ namespace synapsys::utils::DmControl {
 
     /**
      * @brief Reads a request-answered marker.
-     * @return false unless it is one, with a decimal user id and accept or reject.
+     * @return false unless it is one, with a decimal user id (or a remote store key) and accept or reject.
      */
     inline bool parseRequestAnswered(const QString& plaintext, QString& peerUserId, bool& accepted) {
         if (!plaintext.startsWith(requestAnsweredPrefix()) || plaintext.size() > kMaxOwnMarker) return false;
         const QString rest = plaintext.mid(requestAnsweredPrefix().size());
         const qsizetype colon = rest.indexOf(QLatin1Char(':'));
-        if (colon <= 0 || colon > 20) return false;
+        if (colon <= 0 || colon > 2 + network::peer::kTagChars + 20) return false;
         const QString id = rest.left(colon);
         const QString answer = rest.mid(colon + 1);
-        for (const QChar c : id)
-            if (c < QLatin1Char('0') || c > QLatin1Char('9')) return false;
+
+        // A decimal id, or a linked server's person by their store key (PeerRef.h, 17g-2).
+        if (!network::peer::isRemote(id)) {
+            if (id.size() > 20) return false;
+            for (const QChar c : id)
+                if (c < QLatin1Char('0') || c > QLatin1Char('9')) return false;
+        }
         if (answer != QLatin1String("accept") && answer != QLatin1String("reject")) return false;
         peerUserId = id;
         accepted = answer == QLatin1String("accept");

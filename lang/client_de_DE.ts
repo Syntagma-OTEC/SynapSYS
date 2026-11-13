@@ -337,6 +337,50 @@ Neue Identität: %3</translation>
             <source>button.notNow</source>
             <translation>Nicht jetzt</translation>
         </message>
+        <message>
+            <source>label.thisServer</source>
+            <translation>Dieser Server</translation>
+        </message>
+        <message>
+            <source>messageBox.plexusRequestSent.title</source>
+            <translation>Anfrage gesendet</translation>
+        </message>
+        <message>
+            <source>messageBox.plexusRequestSent.body</source>
+            <translation>Deine Anfrage an %1 ist unterwegs. Sie kommt nur an, wenn Anfragen von anderen Servern erlaubt sind, und dort wird entschieden, ob geantwortet wird.</translation>
+        </message>
+        <message>
+            <source>messageBox.plexusNotLinked.title</source>
+            <translation>Server nicht verbunden</translation>
+        </message>
+        <message>
+            <source>messageBox.plexusNotLinked.body</source>
+            <translation>%1 ist mit keinem Server namens %2 verbunden. Bitte den Betreiber deines Servers, ihn zu verbinden.</translation>
+        </message>
+        <message>
+            <source>messageBox.plexusLookupFailed.title</source>
+            <translation>Suche fehlgeschlagen</translation>
+        </message>
+        <message>
+            <source>messageBox.plexusLookupFailed.body</source>
+            <translation>%1 konnte nicht gesucht werden. Versuch es später noch einmal.</translation>
+        </message>
+        <message>
+            <source>messageBox.plexusUnreachable.body</source>
+            <translation>%1 ist gerade nicht erreichbar. Versuch es später noch einmal.</translation>
+        </message>
+        <message>
+            <source>messageBox.plexusNotSupported.body</source>
+            <translation>%1 unterstützt noch keine Direktnachrichten von anderen Servern.</translation>
+        </message>
+        <message>
+            <source>messageBox.plexusRateLimited.body</source>
+            <translation>Gerade zu viele Suchen. Versuch es in einer Weile noch einmal.</translation>
+        </message>
+        <message>
+            <source>messageBox.plexusLogForked.body</source>
+            <translation>Das Schlüsselprotokoll von %1 widerspricht sich, darum kann keine neue Unterhaltung mit Leuten von dort beginnen. Wende dich an den Betreiber deines Servers.</translation>
+        </message>
     </context>
     <context>
         <name>DateTimeFormat</name>
@@ -641,6 +685,14 @@ Neue Identität: %3</translation>
             <source>action.declineRequest.text</source>
             <translation>Anfrage ablehnen</translation>
         </message>
+        <message>
+            <source>action.acceptRequest.text</source>
+            <translation>Annehmen</translation>
+        </message>
+        <message>
+            <source>action.deleteRequest.text</source>
+            <translation>Löschen</translation>
+        </message>
     </context>
     <context>
         <name>DmMessageController</name>
@@ -832,6 +884,14 @@ Nicht mehr speichern?</translation>
             <source>label.verifiedByContactLink</source>
             <translation>Mit dem Kontaktlink von %1 verifiziert</translation>
         </message>
+        <message>
+            <source>messageBox.dmFirstTooLong.body</source>
+            <translation>Eine erste Nachricht an jemanden auf einem anderen Server darf höchstens %1 KB groß sein. Schick eine kürzere; der Rest kann folgen, sobald angenommen wurde.</translation>
+        </message>
+        <message>
+            <source>label.serverKeyChangedLine</source>
+            <translation>Der Schlüssel von %1 hat sich geändert. Diese Unterhaltung lief mit dem alten Schlüssel.</translation>
+        </message>
     </context>
     <context>
         <name>DmSessionController</name>
@@ -932,6 +992,14 @@ Es ist ein anderes Konto, mit eigenen Schlüsseln. Fahre nur fort, wenn du weiß
         <message>
             <source>messageBox.dmPeersDamaged.body</source>
             <translation>Die Datei mit den Schlüsseln der Personen, denen du schreibst, ließ sich nicht öffnen und wurde beiseitegelegt, nicht gelöscht. Alle erscheinen als neue Kontakte, bis ihr wieder schreibt, und die bestätigten Sicherheitsnummern sind nicht mehr markiert. Vergleiche sie erneut mit deinen Kontakten.</translation>
+        </message>
+        <message>
+            <source>label.previewPicture</source>
+            <translation>[Bild]</translation>
+        </message>
+        <message>
+            <source>label.previewFile</source>
+            <translation>[Datei]</translation>
         </message>
     </context>
     <context>
@@ -1674,6 +1742,38 @@ Deine Backup-Codes bleiben gültig. Fortfahren?</translation>
         <message>
             <source>label.verifiedOnlyRowHint</source>
             <translation>Anfragen von allen, die du nicht verifiziert hast, warten unter Anfragen, bis du sie verifizierst oder ihren Kontaktlink öffnest.</translation>
+        </message>
+        <message>
+            <source>label.groupPlexusRequests</source>
+            <translation>Anfragen von anderen Servern</translation>
+        </message>
+        <message>
+            <source>label.plexusRequestsLinked</source>
+            <translation>Von verbundenen Servern (Standard)</translation>
+        </message>
+        <message>
+            <source>label.plexusRequestsLinkedHint</source>
+            <translation>Leute auf Servern, mit denen dieser Server verbunden ist, können dir eine Anfrage schicken.</translation>
+        </message>
+        <message>
+            <source>label.plexusRequestsFriends</source>
+            <translation>Nur Freunde</translation>
+        </message>
+        <message>
+            <source>label.plexusRequestsFriendsHint</source>
+            <translation>Kommt mit den Freunden. Freundschaftsanfragen kommen weiter an; alles andere von anderen Servern wird verworfen.</translation>
+        </message>
+        <message>
+            <source>label.plexusRequestsOff</source>
+            <translation>Aus</translation>
+        </message>
+        <message>
+            <source>label.plexusRequestsOffHint</source>
+            <translation>Nur Leute, denen du zuerst schreibst oder die deinen Kontaktlink haben, können dich erreichen.</translation>
+        </message>
+        <message>
+            <source>label.plexusRequestsNote</source>
+            <translation>„Von verbundenen Servern“ ist bei neuen Konten voreingestellt.</translation>
         </message>
     </context>
     <context>
@@ -7136,6 +7236,14 @@ In deiner E-Mail-App öffnen?</translation>
             <source>label.quickSwitcherOpenLink</source>
             <translation>Kontaktlink von %1 öffnen</translation>
         </message>
+        <message>
+            <source>label.quickSwitcherWriteTo</source>
+            <translation>An %1 schreiben</translation>
+        </message>
+        <message>
+            <source>label.quickSwitcherOtherServer</source>
+            <translation>auf einem verbundenen Server</translation>
+        </message>
     </context>
     <context>
         <name>PresenceMenu</name>
@@ -7287,6 +7395,14 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>label.keyLogUnprovenText</source>
             <translation>Der Server hat sein Schlüsselprotokoll seit Stunden nicht belegt. Schlüssel von ihm sind vielleicht nicht die, die andere sehen.</translation>
+        </message>
+        <message>
+            <source>label.keyLogAlarmTitleLinked</source>
+            <translation>%1 zeigt verschiedenen Leuten verschiedene Schlüssel</translation>
+        </message>
+        <message>
+            <source>label.keyLogAlarmLinked</source>
+            <translation>Dieses Gerät hat zwei Versionen des Schlüsselprotokolls von %1 gefunden. Begegne neuen Schlüsseln von Leuten auf %1 mit Misstrauen, bis dessen Betreiber es erklärt.</translation>
         </message>
     </context>
     <context>
@@ -23271,6 +23387,18 @@ Erreicht unter %2</translation>
             <source>label.verifyToAccept</source>
             <translation>Zum Annehmen verifizieren</translation>
         </message>
+        <message>
+            <source>label.requestFromOtherServer</source>
+            <translation>Anfrage von einem anderen Server</translation>
+        </message>
+        <message>
+            <source>label.acceptFailed</source>
+            <translation>Annehmen hat nicht geklappt. Wähle „Annehmen“, um es noch einmal zu versuchen.</translation>
+        </message>
+        <message>
+            <source>label.firstTooLarge</source>
+            <translation>Nachricht zu groß für eine Vorschau</translation>
+        </message>
     </context>
     <context>
         <name>CallComparePanel</name>
@@ -23463,6 +23591,18 @@ Erreicht unter %2</translation>
         <message>
             <source>button.cancel</source>
             <translation>Abbrechen</translation>
+        </message>
+        <message>
+            <source>label.keyLogDetailsIntroLinked</source>
+            <translation>%1, ein mit diesem verbundener Server, hat beide Stände seines Schlüsselprotokolls signiert, und sie können nicht beide stimmen: Einer davon wurde jemand anderem gezeigt.</translation>
+        </message>
+        <message>
+            <source>label.keyLogLinkedHead</source>
+            <translation>Der Stand, den %1 gezeigt hat</translation>
+        </message>
+        <message>
+            <source>label.keyLogLinkedServer</source>
+            <translation>Server: %1 · Fingerabdruck %2</translation>
         </message>
     </context>
     <context>
@@ -23772,6 +23912,13 @@ Erreicht unter %2</translation>
         <message>
             <source>button.plexusRemoveConfirm</source>
             <translation>Verbindung entfernen</translation>
+        </message>
+    </context>
+    <context>
+        <name>PlexusPeersStore</name>
+        <message>
+            <source>label.oldServerKey</source>
+            <translation>%1 · alter Schlüssel</translation>
         </message>
     </context>
 </TS>

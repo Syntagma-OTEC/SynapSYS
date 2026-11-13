@@ -278,6 +278,12 @@ public slots:
      */
     void recordVerifiedByLink(const QString& peerUserId);
 
+    /**
+     * @brief Writes "<alias>'s key changed. This conversation was with its old key." into a conversation with a
+     *        person on a linked server whose key was replaced (17g-2); once per conversation (PlexusPeersStore).
+     */
+    void recordServerKeyChanged(const QString& peerUserId, const QString& alias);
+
     /** @return The words of a call's line; see recordCall(). */
     static QString callLineText(const QString& outcome, bool byMe, const QString& peerName);
 
@@ -328,6 +334,35 @@ public slots:
     void recordDeviceChange(const QString& peerUserId, bool added, bool removed);
 
 public:
+    /**
+     * @brief How a request to someone on a linked server takes its first message (17g-2): DmSessionController's.
+     * @param awaiting Whether a request to the peer waits for its first message.
+     * @param sendFirst Sends the requests with it (dmwire::firstMessage()); false when none waited.
+     */
+    void setRemoteFirstHooks(std::function<bool(const QString&)> awaiting,
+                             std::function<bool(const QString&, const QJsonObject&)> sendFirst);
+
+    /** @brief A held request's first message, now that its session is made: read like any message (17g-2). */
+    void takeFirstMessage(const synapsys::controller::dmwire::Incoming& message) { onDmMessageReceived(message); }
+
+    /** @brief Where each send to someone on a linked server stands, by its send id (17g-2). */
+    const dmwire::SendStates& sendStates() const { return sendStates_; }
+
+    /** @brief The home server queued a remote send (SEND_RESPONSE {queued, sendId}). */
+    void onSendQueued(const QString& sendId);
+
+    /** @brief The home server refused a remote send outright (SEND_RESPONSE or MAGIC_ERROR naming its send id). */
+    void onSendRefused(const QString& sendId, const QString& error);
+
+    /**
+     * @brief A frame to a linked server's person was refused (MAGIC_ERROR without a send id): a request carrying their
+     *        first message is that message's refusal.
+     */
+    void onPlexusRefused(const QString& peerUserId, const QString& code);
+
+    /** @brief MAGIC_PLEXUS_DM_STATUS: a remote send was delivered, expired or refused. */
+    void onPlexusStatus(const synapsys::controller::dmwire::Status& status);
+
     /** @brief A message another device of the account kept, read from the sync log or a sibling (17d-2). */
     struct SyncedMessage {
         QString id;
@@ -357,6 +392,14 @@ public:
     bool adoptSyncedPin(const QString& peerUserId, const QString& messageId, qint64 pinnedAtMs, const QString& pinnedBy);
 
 signals:
+    /**
+     * @brief A send to someone on a linked server changed state (17g-2): the state lines of 17g-2b read it.
+     * @param peerUserId The conversation.
+     * @param messageId The message it carries; empty for a control.
+     * @param state An int of dmwire::SendState.
+     */
+    void sendStateChanged(const QString& peerUserId, const QString& messageId, int state);
+
     /**
      * @brief A message of a conversation was pinned or unpinned, by either side.
      * @param peerUserId The conversation.
@@ -540,7 +583,20 @@ private:
         quint64 seq = 0;       ///< Its number on the wire, for matching the server's answer; 0 before it went.
         qint64 sinceMs = 0;    ///< When it started waiting, or was sent.
         qint64 firstMs = 0;    ///< When it was first handed over to be sent.
+        QString sendId;        ///< To a linked server's person (17g-2): this send's id; a new one each time it goes.
     };
+
+    /** @brief Records a remote send's state and tells the message model and whoever listens. */
+    void noteSendState(const QString& sendId, dmwire::SendState state, const QString& error = QString(),
+                       const QString& peer = QString(), bool named = true);
+
+    dmwire::SendStates sendStates_;
+    /** @brief The longest first message to a linked server's person, in UTF-8 bytes: sealed, it fits the request's cap. */
+    static constexpr int kMaxFirstPlainBytes = 60 * 1024;
+
+    QHash<QString, QString> firstSendIds_;   ///< Peer -> the send id of the first message its requests carried.
+    std::function<bool(const QString&)> awaitingFirst_;
+    std::function<bool(const QString&, const QJsonObject&)> sendFirst_;
 
     /** @brief Sends now if sessions are known, else waits for them (and asks). */
     bool deliver(Outgoing out);

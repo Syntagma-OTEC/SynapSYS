@@ -6,6 +6,7 @@
 #include "DmIdentityService.h"
 #include "DmPeerIdentityStore.h"
 #include "LocalVault.h"
+#include "PeerRef.h"
 #include "FavouriteChannels.h"
 #include "FirstContactStore.h"
 #include "MemberNotes.h"
@@ -27,7 +28,9 @@ namespace {
         return key.mid(prefix.size());
     }
 
-    bool isDecimal(const QString& s) {
+    /** @brief Whether @p s names a DM peer: decimal digits, or someone on a linked server (PeerRef.h, 17g-2). */
+    bool isPeer(const QString& s) {
+        if (peer::isRemote(s)) return true;
         if (s.isEmpty() || s.size() > 20) return false;
         for (QChar c : s)
             if (c < QLatin1Char('0') || c > QLatin1Char('9')) return false;
@@ -218,7 +221,7 @@ QMap<QString, QJsonValue> HintAdapter::items(const Context& ctx, const QString& 
 bool HintAdapter::apply(const Context& ctx, const QString& key, const QJsonValue& value) {
     const QString peer = partOf(key, prefix());
     FirstContactStore& store = FirstContactStore::instance();
-    if (!isDecimal(peer) || peer == ctx.ownUserId || !store.isOpen()) return false;
+    if (!isPeer(peer) || peer == ctx.ownUserId || !store.isOpen()) return false;
 
     // true dismisses; null shows it again; nothing else is a value of this item.
     if (!value.isNull() && !(value.isBool() && value.toBool())) return false;
@@ -350,7 +353,7 @@ QMap<QString, QJsonValue> VerifiedAdapter::readAll(const Context& ctx) const {
     const QString within = prefix();
     QMap<QString, QJsonValue> out;
     for (const QString& peer : DmPeerIdentityStore::verifiedPeers(ctx.accountId, ctx.masterKey)) {
-        if (peer == ctx.ownUserId || !isDecimal(peer)) continue;
+        if (peer == ctx.ownUserId || !isPeer(peer)) continue;
         const DmPeerIdentityStore::PeerIdentity id = DmPeerIdentityStore::load(ctx.accountId, peer, ctx.masterKey);
         if (!id.isValid()) continue;
         put(out, within, SyncKeys::verified(peer),
@@ -363,7 +366,7 @@ bool VerifiedAdapter::apply(const Context& ctx, const QString& key, const QJsonV
     invalidate();
 
     const QString peer = partOf(key, prefix());
-    if (!isDecimal(peer) || peer == ctx.ownUserId) return false;
+    if (!isPeer(peer) || peer == ctx.ownUserId) return false;
 
     const DmPeerIdentityStore::PeerIdentity id = DmPeerIdentityStore::load(ctx.accountId, peer, ctx.masterKey);
     if (!id.isValid()) return false;
@@ -390,7 +393,7 @@ QMap<QString, QJsonValue> AgreementAdapter::readAll(const Context& ctx) const {
     const QString within = prefix();
     QMap<QString, QJsonValue> out;
     for (const QString& peer : DmConversationState::peers(ctx.accountId)) {
-        if (peer == ctx.ownUserId || !isDecimal(peer)) continue;
+        if (peer == ctx.ownUserId || !isPeer(peer)) continue;
         try {
             const DmConversationState::State s = DmConversationState::load(ctx.accountId, peer, ctx.masterKey);
             QJsonObject v{ { "o", s.keepOutgoing }, { "i", s.keepIncoming } };
@@ -407,7 +410,7 @@ bool AgreementAdapter::apply(const Context& ctx, const QString& key, const QJson
     invalidate();
 
     const QString peer = partOf(key, prefix());
-    if (!isDecimal(peer) || peer == ctx.ownUserId || !value.isObject()) return false;
+    if (!isPeer(peer) || peer == ctx.ownUserId || !value.isObject()) return false;
     if (!DmConversationState::exists(ctx.accountId, peer)) return false;
 
     const QJsonObject v = value.toObject();

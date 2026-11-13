@@ -6,6 +6,7 @@
 #include "src/utils/AvatarCache.h"
 #include "src/ui/components/views/UnreadBadge.h"
 #include "src/network/ContactLink.h"
+#include "src/network/PeerRef.h"
 #include "src/ui/Icons.h"
 
 #include <QApplication>
@@ -100,11 +101,12 @@ namespace {
             glyphFont.setBold(true);
             const QString glyph = t.kind == QuickSwitcher::Target::Kind::Channel ? QStringLiteral("#") : QStringLiteral("@");
             const int glyphW = QFontMetrics(glyphFont).horizontalAdvance(QStringLiteral("#@")) / 2 + 8;
-            if (t.kind == QuickSwitcher::Target::Kind::ContactLink) {
-                // A contact link pasted in (17b): the link's own mark, not a place's.
+            if (t.kind == QuickSwitcher::Target::Kind::ContactLink || t.kind == QuickSwitcher::Target::Kind::RemoteAddress) {
+                // A contact link pasted in (17b), or someone on a linked server (17g-2): its own mark, not a place's.
                 const int side = 16;
+                const QStringView icon = t.kind == QuickSwitcher::Target::Kind::ContactLink ? QStringView(u"link") : QStringView(u"plexus");
                 painter->drawPixmap(QPoint(r.left(), r.top() + (r.height() - side) / 2),
-                                    synapsys::ui::iconPixmap(u"link", side, colors.color(QStringLiteral("text-faint")),
+                                    synapsys::ui::iconPixmap(icon, side, colors.color(QStringLiteral("text-faint")),
                                                              option.widget ? option.widget->devicePixelRatioF() : qApp->devicePixelRatio()));
             } else {
                 painter->setFont(glyphFont);
@@ -223,6 +225,32 @@ void QuickSwitcher::refilter() {
         targets_.removeAt(linkIndex_);
         linkIndex_ = -1;
     }
+    if (remoteIndex_ >= 0) {
+        targets_.removeAt(remoteIndex_);
+        remoteIndex_ = -1;
+    }
+
+    // "name@alias" (17g-2): someone on a linked server, written to by looking them up there. The one row.
+    const std::optional<synapsys::network::peer::Address> remote = link ? std::nullopt
+                                                                        : synapsys::network::peer::parseAddress(search_->text());
+    if (remote) {
+        Target t;
+        t.kind = Target::Kind::RemoteAddress;
+        t.id = remote->name + QLatin1Char('@') + remote->alias;
+        t.name = QCoreApplication::translate("QuickSwitcher", "label.quickSwitcherWriteTo").arg(t.id);
+        t.detail = QCoreApplication::translate("QuickSwitcher", "label.quickSwitcherOtherServer");
+        remoteIndex_ = targets_.size();
+        targets_.append(t);
+
+        list_->clear();
+        auto* item = new QListWidgetItem(t.name, list_);
+        item->setData(TargetRole, remoteIndex_);
+        list_->setCurrentRow(0);
+        list_->setVisible(true);
+        empty_->setVisible(false);
+        return;
+    }
+
     if (link) {
         Target t;
         t.kind = Target::Kind::ContactLink;

@@ -6,6 +6,7 @@
 #include "src/controllers/dm/DmConversationController.h"
 #include "src/controllers/dm/DmMessageController.h"
 #include "src/network/NotifySettings.h"
+#include "src/network/PeerRef.h"
 #include "src/session/ClientSession.h"
 #include "src/ui/prompts/IUserPrompts.h"
 #include "src/ui/Menu.h"
@@ -694,7 +695,8 @@ void DmCallController::refresh() {
 void DmCallController::refreshBar() {
     // Call and Video call in a conversation; not while a call with them goes on or rings.
     const QString open = session_->currentDmPeerId();
-    const bool conversation = session_->isInDmConversation() && !open.isEmpty();
+    // Not with someone on a linked server: calls across servers come later (17g-2a hides them).
+    const bool conversation = session_->isInDmConversation() && !open.isEmpty() && !synapsys::network::peer::isRemote(open);
     const bool busyWithThem = call_.peer == open.toULongLong();
     page_->channelBar()->setCallButtons(conversation && voice_->available(), !busyWithThem);
 }

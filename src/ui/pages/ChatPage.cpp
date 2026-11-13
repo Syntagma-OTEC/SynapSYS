@@ -129,7 +129,7 @@ void ChatPage::buildMiddle() {
     messages->addWidget(keyLogAlarm_);
     connect(keyLogAlarmDetails_, &QPushButton::clicked, this, &ChatPage::keyLogAlarmDetailsClicked);
     connect(&synapsys::theme::ThemeColors::instance(), &synapsys::theme::ThemeColors::changed, this, [this] {
-        setKeyLogBanner(keyLogBanner_, keyLogAlarmPeer_);
+        setKeyLogBanner(keyLogBanner_, keyLogAlarmPeer_, keyLogAlarmServer_);
     });
 
     // Over a conversation not verified yet (17b, board UnverifiedBanner): quiet, above the gap banner; 8 px 10 px 8 px 14 px,
@@ -626,7 +626,7 @@ void ChatPage::setFirstContactShown(bool shown, const QString& peerName) {
     firstContactBanner_->setVisible(shown && dmCallPanel_->isHidden());
 }
 
-void ChatPage::setKeyLogBanner(KeyLogBanner banner, const QString& peerName) {
+void ChatPage::setKeyLogBanner(KeyLogBanner banner, const QString& peerName, const QString& serverName) {
     keyLogBanner_ = banner;
     if (banner == KeyLogBanner::Hidden) {
         keyLogAlarm_->hide();
@@ -636,6 +636,7 @@ void ChatPage::setKeyLogBanner(KeyLogBanner banner, const QString& peerName) {
     // Red for a contradiction, amber for a log not proven: the same banner, its colors by the "warning" property.
     const bool warning = banner == KeyLogBanner::CannotVerify;
     keyLogAlarmPeer_ = warning ? QString() : peerName;
+    keyLogAlarmServer_ = warning ? QString() : serverName;
     for (QWidget* part : std::initializer_list<QWidget*>{ keyLogAlarm_, keyLogAlarmTitle_, keyLogAlarmText_, keyLogAlarmDetails_ }) {
         if (part->property("warning").toBool() == warning) continue;
         part->setProperty("warning", warning);
@@ -645,6 +646,10 @@ void ChatPage::setKeyLogBanner(KeyLogBanner banner, const QString& peerName) {
     if (warning) {
         keyLogAlarmTitle_->setText(tr("label.keyLogUnprovenTitle"));
         keyLogAlarmText_->setText(tr("label.keyLogUnprovenText"));
+    } else if (!serverName.isEmpty()) {
+        // A linked server's log (17g-2): named, in every conversation with its people. One call each.
+        keyLogAlarmTitle_->setText(tr("label.keyLogAlarmTitleLinked").arg(serverName));
+        keyLogAlarmText_->setText(tr("label.keyLogAlarmLinked").arg(serverName));
     } else {
         keyLogAlarmTitle_->setText(tr("label.keyLogAlarmTitle"));
         // One call: a name holding "%2" stays a name.

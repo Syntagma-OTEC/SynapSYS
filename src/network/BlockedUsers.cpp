@@ -5,6 +5,7 @@
  */
 
 #include "BlockedUsers.h"
+#include "PeerRef.h"
 
 #include <QJsonObject>
 #include <QSettings>
@@ -14,7 +15,9 @@ namespace synapsys::network {
 namespace {
     const QString kDisplayKey = QStringLiteral("privacy/blockedMessages");
 
+    /** @return Whether @p id is a userId in its one written form, or a linked server's person (PeerRef.h, 17g-2). */
     bool isUserId(const QString& id) {
+        if (peer::isRemote(id)) return true;
         bool ok = false;
         return id.size() <= 20 && id.toULongLong(&ok) != 0 && ok && id == QString::number(id.toULongLong());
     }

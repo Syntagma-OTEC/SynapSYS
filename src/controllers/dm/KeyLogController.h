@@ -126,6 +126,15 @@ namespace synapsys::controller {
          */
         bool admitHead(const network::keylog::SignedHead& head, const QByteArray& serverKey);
 
+        /**
+         * @brief Checks an answer about someone on a linked server (17g-2a decision 9): its head against the one held
+         *        for that server and the home server's view; holds the head when it passes.
+         * @param serverKey The linked server's identity key.
+         * @param answer The answer, as it came.
+         * @return Whether its keys may be taken (under the head now held); a contradiction is kept as evidence.
+         */
+        bool takeRemote(const QByteArray& serverKey, const QJsonObject& answer);
+
     signals:
         /** @brief Whether a contradiction stands changed. */
         void alarmChanged(bool standing);
@@ -162,6 +171,8 @@ namespace synapsys::controller {
         bool ready() const;
         QByteArray serverKey() const;
         QString shownName(const QString& userId) const;
+        QByteArray linkedKeyOfOpen() const;                  ///< The open conversation's linked server key (17g-2); empty for a local one.
+        QString serverLabel(const QByteArray& key) const;    ///< A linked server as the alarm names it: its alias here.
 
         session::ClientSession* session_;
         network::SocketManager* socket_;

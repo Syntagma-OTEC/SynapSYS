@@ -434,6 +434,15 @@ private:
     synapsys::controller::DmCallController* dmCallController_ = nullptr;
     synapsys::controller::FirstContactController* firstContactController_ = nullptr;
     synapsys::controller::KeyLogController* keyLogController_ = nullptr;
+
+    /** @brief Requests from other servers (17g-2), as the login profile or the last accepted change said: "linked" or "off". */
+    QString plexusRequests_ = QStringLiteral("linked");
+
+    /** @brief Asks for the linked servers (PLEXUS_PEERS_FETCH): after the device is named, and when they change. */
+    void fetchPlexusPeers();
+
+    /** @brief Says how a lookup on a linked server went, unless it opened the conversation (17g-2). */
+    void showRemoteLookup(const QString& address, int status);
     CalendarController*     calendarController_     = nullptr;
     SchedulingController*   schedulingController_   = nullptr;
     RulesController*        rulesController_        = nullptr;

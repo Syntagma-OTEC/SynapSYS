@@ -98,7 +98,8 @@ public:
         TextRevisionRole,                   ///< A quint64 that changes when its words do: an edit, or the message loaded again.
         BlockedRole,                        ///< How a row stands with blocked people, as an int of Blocked.
         BlockedCountRole,                   ///< For the first row of a run of blocked messages, how many the run holds; 0 otherwise.
-        ForwardRole                         ///< A forward's source as a QVariantMap {dm, channelId, messageId, authorId, sentMs, name}; invalid for anything else.
+        ForwardRole,                        ///< A forward's source as a QVariantMap {dm, channelId, messageId, authorId, sentMs, name}; invalid for anything else.
+        SendStateRole                       ///< A message to a linked server's person (17g-2): an int of dmwire::SendState; 0 (none) otherwise.
     };
 
     /**
@@ -479,6 +480,9 @@ public:
     /** @brief How many got a post that asks, as the server says: its card's row grows by who has not, for those who see that. */
     void setPostAcks(const QString& messageId, const QJsonObject& acks);
 
+    /** @brief Where a message to someone on a linked server stands (17g-2): queued, delivered, expired or refused. */
+    void setSendState(const QString& messageId, int state);
+
     /** @brief Marks a message as where a thread started, or as starting none; and its row grows or shrinks by the chip. */
     void setThreadOf(const QString& messageId, const QString& threadId);
 
@@ -743,6 +747,7 @@ private:
     /** @brief Channel name per id; see setChannelNames(). */
     QHash<QString, QString> channelNames_;
     QHash<QString, QJsonObject> postAcks_;   ///< By message: see PostAcksRole.
+    QHash<QString, int> sendStates_;         ///< By message: see SendStateRole.
 
     /** @brief Tells the views every reply preview may have changed. */
     void notifyReplyPreviewsChanged();

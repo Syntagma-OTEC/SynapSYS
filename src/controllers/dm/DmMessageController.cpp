@@ -7,6 +7,7 @@
 #include <QDateTime>
 #include <QDebug>
 #include <QJsonArray>
+#include <QJsonDocument>
 #include <QPointer>
 #include <QScopeGuard>
 #include <QStandardItem>
@@ -15,6 +16,9 @@
 
 #include "src/session/ClientSession.h"
 #include "src/network/SocketManager.h"
+#include "src/network/PeerRef.h"
+#include "src/network/PlexusPeersStore.h"
+#include "src/network/FirstContactStore.h"
 #include "src/network/AccountKeys.h"
 #include "src/network/DeviceIdentity.h"
 #include "src/network/DeviceList.h"
@@ -150,6 +154,49 @@ void DmMessageController::setSessionHooks(std::function<bool(const QString&)> re
     invalidateSessions_ = std::move(invalidate);
 }
 
+void DmMessageController::setRemoteFirstHooks(std::function<bool(const QString&)> awaiting,
+                                              std::function<bool(const QString&, const QJsonObject&)> sendFirst) {
+    awaitingFirst_ = std::move(awaiting);
+    sendFirst_ = std::move(sendFirst);
+}
+
+void DmMessageController::onSendQueued(const QString& sendId) {
+    noteSendState(sendId, dmwire::SendState::Queued);
+}
+
+void DmMessageController::onSendRefused(const QString& sendId, const QString& error) {
+    noteSendState(sendId, dmwire::SendState::Refused, error);
+}
+
+void DmMessageController::onPlexusRefused(const QString& peerUserId, const QString& code) {
+    // The requests' refusals name no send: the first message they carried, while it is only queued, and only for
+    // what is final for it. RATE_LIMITED, PEER_UNREACHABLE, TIMED_OUT and the like keep it queued ("waiting").
+    static const QStringList finalCodes = { QStringLiteral("NOT_FOUND"), QStringLiteral("NO_DM_SESSION"), QStringLiteral("NOT_LINKED"),
+                                       QStringLiteral("KEY_CHANGED"), QStringLiteral("NOT_SUPPORTED"),
+                                       QStringLiteral("MESSAGE_TOO_LONG"), QStringLiteral("INVALID_FORMAT") };
+    const QString sendId = firstSendIds_.value(peerUserId);
+    if (sendId.isEmpty() || !finalCodes.contains(code) || sendStates_.stateOf(sendId) != dmwire::SendState::Queued) return;
+    noteSendState(sendId, dmwire::SendState::Refused, code, QString(), false);
+}
+
+void DmMessageController::onPlexusStatus(const dmwire::Status& status) {
+    // A refusal is said in the log here; the conversation's state line (17g-2b) shows it, with Retry.
+    if (status.state == dmwire::SendState::Refused)
+        qInfo() << "Plexus: a send to" << status.peer << "was refused:" << (status.error.isEmpty() ? QStringLiteral("-") : status.error);
+    noteSendState(status.sendId, status.state, status.error, status.peer);
+}
+
+void DmMessageController::noteSendState(const QString& sendId, dmwire::SendState state, const QString& error, const QString& peer,
+                                        bool named) {
+    if (!sendStates_.apply(sendId, state, error, peer, named)) return;
+
+    const std::optional<dmwire::SendStates::Entry> e = sendStates_.entry(sendId);
+    if (!e) return;
+    if (!e->messageId.isEmpty() && e->peer == session_->currentDmPeerId())
+        uiController_->getMessageModel()->setSendState(e->messageId, static_cast<int>(e->state));
+    emit sendStateChanged(e->peer, e->messageId, static_cast<int>(e->state));
+}
+
 void DmMessageController::setDeviceHooks(std::function<bool()> linked, std::function<void(const QString&, const QString&)> reset) {
     linked_ = std::move(linked);
     resetSession_ = std::move(reset);
@@ -160,12 +207,16 @@ QString DmMessageController::ownUserId() const {
 }
 
 QString DmMessageController::usernameForUserId(const QString& userId) const {
+    // Someone on a linked server: "name@alias" as their server last told it (17g-2).
+    if (network::peer::isRemote(userId)) return network::PlexusPeersStore::instance().shownName(userId);
     // The roster keeps its members by id: a lookup, not a walk over every row.
     const QString name = uiController_->getUsersTreeModel()->usernameOf(userId.toULongLong());
     return name.isEmpty() ? userId : name;
 }
 
 QString DmMessageController::shownNameForUserId(const QString& userId) const {
+    // Someone on a linked server: "name@alias" as their server last told it (17g-2).
+    if (network::peer::isRemote(userId)) return network::PlexusPeersStore::instance().shownName(userId);
     // For what is only shown: lists, the bar above a conversation, its events.
     // Questions about who someone is name them by username, which nobody else can wear.
     const QString shown = uiController_->getUsersTreeModel()->shownNameOf(userId.toULongLong());
@@ -218,6 +269,7 @@ QString DmMessageController::eventText(Event event, bool byMe, const QString& pe
         case Event::DeviceAdded:      return tr("label.deviceAddedByPeer").arg(peerName);
         case Event::DeviceRemoved:    return tr("label.deviceRemovedByPeer").arg(peerName);
         case Event::VerifiedByLink:   return tr("label.verifiedByContactLink").arg(peerName);
+        case Event::ServerKeyChanged: return tr("label.serverKeyChangedLine").arg(peerName);
         case Event::None:             break;
     }
     return {};
@@ -233,6 +285,7 @@ QString DmMessageController::eventName(Event event) {
         case Event::DeviceAdded:   return QStringLiteral("deviceAdded");
         case Event::DeviceRemoved: return QStringLiteral("deviceRemoved");
         case Event::VerifiedByLink: return QStringLiteral("verifiedLink");
+        case Event::ServerKeyChanged: return QStringLiteral("serverKeyChanged");
         default:                   return {};
     }
 }
@@ -252,6 +305,7 @@ DmMessageController::Event DmMessageController::eventFromName(const QString& nam
     if (name == QLatin1String("deviceAdded"))   return Event::DeviceAdded;
     if (name == QLatin1String("deviceRemoved")) return Event::DeviceRemoved;
     if (name == QLatin1String("verifiedLink"))  return Event::VerifiedByLink;
+    if (name == QLatin1String("serverKeyChanged")) return Event::ServerKeyChanged;
     return Event::SessionEphemeral;
 }
 
@@ -264,8 +318,8 @@ Message DmMessageController::divider(const QString& text, const QDateTime& when)
 }
 
 crypto::DmAddress DmMessageController::here(const QString& userId) const {
-    // Every DM is on this server until linked servers carry them.
-    return { socketManager_->currentServerIdentityKey(), userId };
+    // Where the person is: their server's key and their id there (17f), for someone here or on a linked server.
+    return { socketManager_->serverKeyOf(userId), network::peer::userIdOf(userId) };
 }
 
 crypto::DmAddress DmMessageController::self() const {
@@ -275,13 +329,16 @@ crypto::DmAddress DmMessageController::self() const {
 void DmMessageController::recordEvent(const QString& peerUserId, Event event, bool byMe, bool toDisk, const QString& target) {
     const QDateTime now = QDateTime::currentDateTime();
     const QString ownUserId = QString::number(session_->user().userId());
+    // A server's key change names the server (its alias, in target), not the person.
     const QString text = event == Event::Call ? callLineText(target, byMe, shownNameForUserId(peerUserId))
-                                              : eventText(event, byMe, shownNameForUserId(peerUserId));
+                       : event == Event::ServerKeyChanged ? eventText(event, byMe, target)
+                                                          : eventText(event, byMe, shownNameForUserId(peerUserId));
 
     // A notice of a pin leads to what was pinned; a call's line carries how it went; a device line, which way.
     auto shown = [&] {
         Message m = divider(text, now);
-        if (!target.isEmpty()) m.setKind(event == Event::Call ? QStringLiteral("call") : QStringLiteral("pin"), target);
+        if (!target.isEmpty() && event != Event::ServerKeyChanged)
+            m.setKind(event == Event::Call ? QStringLiteral("call") : QStringLiteral("pin"), target);
         if (const QString change = deviceChangeOf(event); !change.isEmpty()) m.setKind(QStringLiteral("device"), change);
         return m;
     };
@@ -308,6 +365,14 @@ void DmMessageController::recordVerifiedByLink(const QString& peerUserId) {
     // Kept as the conversation keeps its messages, as the device lines are.
     const DmConversationState::State state = dmconv::state(session_->dmAccountId(), peerUserId, session_->dmMasterKey());
     recordEvent(peerUserId, Event::VerifiedByLink, true, state.keepOutgoing && state.keepIncoming);
+}
+
+void DmMessageController::recordServerKeyChanged(const QString& peerUserId, const QString& alias) {
+    if (peerUserId.isEmpty() || session_->dmAccountId().isEmpty()) return;
+
+    // Kept as the conversation keeps its messages, as the device lines are.
+    const DmConversationState::State state = dmconv::state(session_->dmAccountId(), peerUserId, session_->dmMasterKey());
+    recordEvent(peerUserId, Event::ServerKeyChanged, false, state.keepOutgoing && state.keepIncoming, alias);
 }
 
 void DmMessageController::recordDeviceChange(const QString& peerUserId, bool added, bool removed) {
@@ -352,7 +417,7 @@ bool DmMessageController::applyPin(const QString& peerUserId, const QString& mes
     if (!changed) {
         session_->updateEphemeralMessage(peerUserId, messageId, [&](Message& m) {
             if (m.deleted() || m.pinned() == pin) return;
-            m.setPinned(pin ? now : QDateTime(), byUserId.toULongLong());
+            m.setPinned(pin ? now : QDateTime(), network::peer::numericId(byUserId));
             changed = true;
         });
     }
@@ -362,7 +427,7 @@ bool DmMessageController::applyPin(const QString& peerUserId, const QString& mes
     const bool byMe = byUserId == QString::number(session_->user().userId());
     if (pin) recordEvent(peerUserId, Event::Pinned, byMe, onDisk, messageId);
     if (peerUserId == session_->currentDmPeerId())
-        uiController_->getMessageModel()->setPinned(messageId, pin ? now : QDateTime(), byUserId.toULongLong());
+        uiController_->getMessageModel()->setPinned(messageId, pin ? now : QDateTime(), network::peer::numericId(byUserId));
     emit pinsChanged(peerUserId);
     return true;
 }
@@ -630,12 +695,37 @@ void DmMessageController::transmit(Outgoing& out) {
         keys.append(dmwire::keyEntry(t.device, t.own, header, key));
     }
 
+    // To a linked server's person (17g-2): each send has its id, which the statuses name; a new one every time.
+    const bool remote = network::peer::isRemote(out.peer);
+    out.sendId = remote ? dmwire::newSendId() : QString();
+    const QString carries = out.editOf.isEmpty() ? out.messageId : out.editOf;
+
+    // Their first message rides in the requests, as a whole send: their devices' keys and one's own (the home
+    // server makes the copies for one's other devices once per send id).
+    if (remote && out.editOf.isEmpty() && awaitingFirst_ && awaitingFirst_(out.peer)) {
+        const QJsonObject first = dmwire::firstMessage(out.sendId, out.timestampMs, body, keys, peerList->version, ownList->version);
+
+        // Never one their side could not keep with the request (FirstContactStore's cap): sendDmMessage() says so first.
+        if (QJsonDocument(first).toJson(QJsonDocument::Compact).size() > network::FirstContactStore::kMaxFirstBytes)
+            throw std::runtime_error("the first message is too large to ride in a request");
+        if (!sendFirst_ || !sendFirst_(out.peer, first))
+            throw std::runtime_error("the request to a linked server could not go");
+        sendStates_.sent(out.sendId, out.peer, carries);
+        noteSendState(out.sendId, dmwire::SendState::Queued);
+        if (firstSendIds_.size() >= 256) firstSendIds_.clear();
+        firstSendIds_.insert(out.peer, out.sendId);
+        emptyControlWanted_.remove(out.peer);
+        return;
+    }
+
     // Numbered, so the server's answer to it can be told from the answers to the others.
     out.seq = ++nextSeq_;
     if (socketManager_->sendDmEnvelope(dmwire::envelope(out.peer, out.timestampMs, body, keys, peerList->version,
-                                                        ownList->version, out.editOf),
-                                       !out.editOf.isEmpty()))
+                                                        ownList->version, out.editOf, out.sendId),
+                                       !out.editOf.isEmpty())) {
         answers_.sent(out.seq, out.peer);
+        if (remote) sendStates_.sent(out.sendId, out.peer, carries);
+    }
 
     // A message through new sessions gives the other side its chains: no empty control needed for them.
     emptyControlWanted_.remove(out.peer);
@@ -891,6 +981,14 @@ bool DmMessageController::sendDmMessage(const QString& toUserId, const QString& 
     // What is typed can never pass for a marker.
     const QString plaintext = DmControl::stripTyped(typed);
     if (toUserId.isEmpty() || plaintext.isEmpty() || session_->dmAccountId().isEmpty()) return false;
+
+    // A first message to someone on a linked server rides in the request, which their side keeps whole until it
+    // is accepted: never larger than that can be (17g-2).
+    if (network::peer::isRemote(toUserId) && awaitingFirst_ && awaitingFirst_(toUserId) && plaintext.toUtf8().size() > kMaxFirstPlainBytes) {
+        prompts_->warn(QCoreApplication::translate("DmMessageController", "messageBox.dmMessageNotSent.title"),
+                       QCoreApplication::translate("DmMessageController", "messageBox.dmFirstTooLong.body").arg(kMaxFirstPlainBytes / 1024));
+        return false;
+    }
 
     utils::AttachmentImages::instance().setDmAccount(session_->dmAccountId());
     utils::AttachmentFiles::instance().setDmAccount(session_->dmAccountId());
@@ -1204,7 +1302,7 @@ void DmMessageController::onDmMessageReceived(const dmwire::Incoming& in) {
             case DmControl::Kind::Unreact: {
                 QString id, key;
                 bool on = false;
-                if (DmControl::parseReaction(body, id, key, on)) applyReaction(peer, id, key, on, peer.toULongLong());
+                if (DmControl::parseReaction(body, id, key, on)) applyReaction(peer, id, key, on, network::peer::numericId(peer));
                 return;
             }
 
@@ -1344,7 +1442,7 @@ void DmMessageController::onOwnCopy(const QString& peerUserId, bool keep, const 
             case DmControl::Kind::Unreact: {
                 QString target, key;
                 bool on = false;
-                if (DmControl::parseReaction(body, target, key, on)) applyReaction(peerUserId, target, key, on, own.toULongLong());
+                if (DmControl::parseReaction(body, target, key, on)) applyReaction(peerUserId, target, key, on, network::peer::numericId(own));
                 return;
             }
             case DmControl::Kind::Call: {
@@ -1455,7 +1553,7 @@ void DmMessageController::onPeerMessage(const QString& fromUserId, bool keepBit,
     QString displayName = usernameForUserId(fromUserId);
     Message msg(displayName, plaintext, QDateTime::fromMSecsSinceEpoch(timestampMs));
     msg.setId(id);
-    msg.setUserId(fromUserId.toULongLong());
+    msg.setUserId(network::peer::numericId(fromUserId));
 
     if (!keep) {
         session_->appendEphemeralMessage(fromUserId, msg);
@@ -1663,7 +1761,7 @@ void DmMessageController::applyOwnDelete(const QString& peerUserId, const QStrin
 
 bool DmMessageController::authoredBy(const QString& peerUserId, const QString& authorUserId, const QString& messageId) const {
     for (const Message& m : session_->ephemeralMessages(peerUserId))
-        if (m.id() == messageId && m.userId() == authorUserId.toULongLong()) return true;
+        if (m.id() == messageId && m.userId() == network::peer::numericId(authorUserId)) return true;
 
     try {
         for (const auto& record : DmHistoryStore::load(session_->dmAccountId(), peerUserId, session_->dmMasterKey()))
@@ -1918,7 +2016,7 @@ bool DmMessageController::adoptSyncedPin(const QString& peerUserId, const QStrin
 
     if (peerUserId == session_->currentDmPeerId()) {
         const QDateTime at = pinnedAtMs > 0 ? QDateTime::fromMSecsSinceEpoch(pinnedAtMs) : QDateTime();
-        uiController_->getMessageModel()->setPinned(messageId, at, pinnedBy.toULongLong());
+        uiController_->getMessageModel()->setPinned(messageId, at, network::peer::numericId(pinnedBy));
     }
     emit pinsChanged(peerUserId);
     return true;

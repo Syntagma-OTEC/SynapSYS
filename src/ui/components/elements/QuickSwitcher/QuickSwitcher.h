@@ -32,9 +32,10 @@ public:
      * @brief One place to go.
      */
     struct Target {
-        enum class Kind { Channel, Conversation, Server, ContactLink };
+        enum class Kind { Channel, Conversation, Server, ContactLink, RemoteAddress };
         Kind    kind = Kind::Channel;
-        QString id;           ///< The channel's id, the peer's user id, the saved server's id, or a contact link (17b) pasted in.
+        QString id;           ///< The channel's id, the peer's user id, the saved server's id, a contact link (17b) pasted in,
+                              ///< or "name@alias" typed for someone on a linked server (17g-2).
         QString name;         ///< What it is called in the sidebar.
         QString detail;       ///< Its category, for a channel; its keys ("Ctrl+2"), for a server; empty for a conversation.
         QString iconBase64;   ///< A server's picture; empty for its initials.
@@ -81,6 +82,7 @@ private:
 
     QVector<Target> targets_;
     int linkIndex_ = -1;     ///< Where a contact link pasted into the search field sits in targets_ (17b); -1 for none.
+    int remoteIndex_ = -1;   ///< Where "name@alias" typed into the search field sits in targets_ (17g-2); -1 for none.
     QLineEdit*   search_ = nullptr;
     QListWidget* list_   = nullptr;
     QLabel*      empty_  = nullptr;

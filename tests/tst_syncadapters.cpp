@@ -113,6 +113,13 @@ private slots:
         QVERIFY(!hints.apply(ctx(), QStringLiteral("hint:abc"), true));
         QVERIFY(!hints.apply(ctx(), QStringLiteral("hint:1"), true));   // one's own id
 
+        // A linked server's person (17g-2a), by store key; a forged remote form is not one.
+        const QString remote = QStringLiteral("r") + QString(32, QLatin1Char('e')) + QStringLiteral("-42");
+        roundTrip(hints, QStringLiteral("hint:") + remote, true);
+        QVERIFY(FirstContactStore::instance().hintDismissed(remote));
+        roundTrip(hints, QStringLiteral("hint:") + remote, QJsonValue(QJsonValue::Null));
+        QVERIFY(!hints.apply(ctx(), QStringLiteral("hint:r") + QString(31, QLatin1Char('e')) + QStringLiteral("-42"), true));
+
         PrefAdapter pref;
         roundTrip(pref, QStringLiteral("pref:verifiedOnly"), true);
         QVERIFY(FirstContactStore::instance().verifiedOnly());

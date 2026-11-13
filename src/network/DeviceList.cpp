@@ -2,6 +2,7 @@
 
 #include "DmPeerIdentityStore.h"
 #include "LocalVault.h"
+#include "PeerRef.h"
 #include "SecureProtocol.h"
 
 #include <sodium.h>
@@ -155,7 +156,8 @@ std::optional<DeviceList> DeviceList::cached(const QString& ownAccountId, const 
 DeviceList::Update DeviceList::remember(const QString& ownAccountId, const QString& userId,
                                         const QByteArray& masterKey, const DeviceList& verified) {
     Update out;
-    if (!verified.isWellFormed(true) || !isUserId(userId)) return out;
+    // Kept under the person's store key: a userId here, or r<tag>-<userId> for someone on a linked server (17g-2).
+    if (!verified.isWellFormed(true) || !peer::isKey(userId)) return out;
 
     const std::optional<DeviceList> held = cached(ownAccountId, userId, masterKey);
 

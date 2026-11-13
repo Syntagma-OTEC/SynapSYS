@@ -11,6 +11,8 @@
 #include "src/controllers/dm/DmMessageController.h"
 #include "src/controllers/dm/DmSessionController.h"
 #include "src/network/DmPeerIdentityStore.h"
+#include "src/network/PeerRef.h"
+#include "src/network/PlexusPeersStore.h"
 #include "src/network/FirstContactStore.h"
 #include "src/network/ServerAddress.h"
 #include "src/network/SocketManager.h"
@@ -168,6 +170,8 @@ QString FirstContactController::userIdOf(const QString& username) const {
 }
 
 QString FirstContactController::shownName(const QString& userId) const {
+    // Someone on a linked server: "name@alias" as their server last told it (17g-2).
+    if (network::peer::isRemote(userId)) return network::PlexusPeersStore::instance().shownName(userId);
     const QString shown = members_ ? members_->shownNameOf(userId.toULongLong()) : QString();
     return shown.isEmpty() ? userId : shown;
 }

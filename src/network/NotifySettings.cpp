@@ -6,6 +6,7 @@
 
 #include "NotifySettings.h"
 #include "LocalVault.h"
+#include "PeerRef.h"
 
 #include <sodium.h>
 
@@ -27,6 +28,11 @@ namespace {
     bool isId(const QString& id) {
         bool ok = false;
         return id.size() <= 20 && id.toULongLong(&ok) != 0 && ok && id == QString::number(id.toULongLong());
+    }
+
+    /** @brief An id for @p kind: a person's may be a linked server's, by store key (PeerRef.h, 17g-2). */
+    bool isIdFor(NotifySettings::Kind kind, const QString& id) {
+        return isId(id) || (kind == NotifySettings::Kind::Dm && peer::isRemote(id));
     }
 
     QChar letterOf(NotifySettings::Kind kind) {
@@ -98,7 +104,9 @@ void NotifySettings::open(const QString& accountId, const QByteArray& masterKey)
                 if (places_.size() >= kMaxEntries) break;
                 const QJsonObject o = v.toObject();
                 const QString key = o.value("k").toString();
-                if (key.size() < 2 || !QStringLiteral("ckd").contains(key.at(0)) || !isId(key.mid(1))) continue;
+                if (key.size() < 2 || !QStringLiteral("ckd").contains(key.at(0))
+                    || !(isId(key.mid(1)) || (key.at(0) == QLatin1Char('d') && peer::isRemote(key.mid(1)))))
+                    continue;
 
                 Place p;
                 const int level = o.value("l").toInt();
@@ -167,7 +175,7 @@ NotifySettings::Place NotifySettings::place(Kind kind, const QString& id) const 
 }
 
 bool NotifySettings::setPlace(Kind kind, const QString& id, const Place& place) {
-    if (!isOpen() || !isId(id)) return false;
+    if (!isOpen() || !isIdFor(kind, id)) return false;
 
     const QString key = keyOf(kind, id);
     if (place.isDefault()) {
@@ -248,7 +256,8 @@ QVector<NotifySettings::Entry> NotifySettings::entries() const {
             if (ae != be) return ae < be;
         }
         if (a.kind != b.kind) return a.kind < b.kind;
-        return a.id.toULongLong() < b.id.toULongLong();
+        if (a.id.toULongLong() != b.id.toULongLong()) return a.id.toULongLong() < b.id.toULongLong();
+        return a.id < b.id;
     });
     return out;
 }

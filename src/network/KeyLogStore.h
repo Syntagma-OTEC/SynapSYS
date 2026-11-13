@@ -62,6 +62,12 @@ namespace synapsys::network {
         /** @brief The most contradictions marked as resolved that are remembered; beyond it the oldest goes. */
         static constexpr int kMaxResolved = 64;
 
+        /** @brief The most linked servers whose head is held (17g-2); the oldest heard goes first beyond it. */
+        static constexpr int kMaxRemote = 128;
+
+        /** @brief The last proven heads kept per linked server: answers to fetches asked at once prove from any of them. */
+        static constexpr int kMaxRemoteHeads = 8;
+
         /** @brief Why two heads contradict each other. */
         enum class Reason {
             Fork,   ///< The same size, two roots.
@@ -118,6 +124,30 @@ namespace synapsys::network {
 
         /** @brief Holds @p head as the latest of @p serverKey (verified by the caller), in place of any other. */
         void setHead(const QByteArray& serverKey, const keylog::SignedHead& head);
+
+        /**
+         * @brief The head held for a linked server (17g-2): the largest one its answers proved, checked by
+         *        keylog::checkRemote() against the one before and the home server's view.
+         * @param serverKey That server's identity key.
+         */
+        std::optional<keylog::SignedHead> remoteHead(const QByteArray& serverKey) const;
+
+        /** @return The last proven heads of a linked server (at most kMaxRemoteHeads), for keylog::checkRemote(). */
+        QList<keylog::SignedHead> remoteHeads(const QByteArray& serverKey) const { return remote_.value(serverKey); }
+
+        /**
+         * @brief Keeps a linked server's head once checkRemote() took it, among its last kMaxRemoteHeads (the largest
+         *        is never dropped; remoteHead() is the largest).
+         * @param serverKey That server's identity key (never this connection's: that one is head()).
+         * @param head The head.
+         */
+        void setRemoteHead(const QByteArray& serverKey, const keylog::SignedHead& head);
+
+        /**
+         * @brief Follows a linked server's log from @p head on, smaller or not: a contradiction the user marked as
+         *        resolved, against the head held (else every later answer would contradict the old head again).
+         */
+        void rebaseRemoteHead(const QByteArray& serverKey, const keylog::SignedHead& head);
 
         /** @return Every contradiction kept, oldest first. */
         const QList<Contradiction>& contradictions() const { return contradictions_; }
@@ -206,6 +236,8 @@ namespace synapsys::network {
         QStringList gossipOrder_;                      ///< Oldest told first, for kMaxGossip.
         QList<Unproven> unproven_;                     ///< Heads of serverKey_ waiting for their proof, oldest first.
         QStringList resolved_;                         ///< Contradictions marked as resolved, oldest first.
+        QHash<QByteArray, QList<keylog::SignedHead>> remote_; ///< Linked servers' last proven heads, by identity key (17g-2).
+        QList<QByteArray> remoteOrder_;                ///< Oldest heard first, for kMaxRemote.
     };
 
 }

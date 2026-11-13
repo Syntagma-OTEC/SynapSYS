@@ -331,11 +331,13 @@ private slots:
         QCOMPARE(add(*adminA_, QStringLiteral("kestrel"), addressOf(c_.port()), fpC_).payload.value("error").toString(),
                  QStringLiteral("ALIAS_TAKEN"));
 
-        // B adds A: up on both sides, link/v1 agreed.
+        // B adds A: up on both sides, link/v1 and dm/v1 (protocol 60) agreed.
         QVERIFY_OK(add(*adminB_, QStringLiteral("syntagma"), addressOf(server_.port()), fpA_));
         QVERIFY2(waitState(*adminA_, QStringLiteral("kestrel"), QStringLiteral("up"), 20000, &last), qPrintable(describe(last)));
         QVERIFY2(waitState(*adminB_, QStringLiteral("syntagma"), QStringLiteral("up"), 20000, &last), qPrintable(describe(last)));
-        QCOMPARE(last.value("features").toArray(), QJsonArray{ QStringLiteral("link/v1") });
+        const QJsonArray agreed = last.value("features").toArray();
+        QVERIFY2(agreed.contains(QStringLiteral("link/v1")) && agreed.contains(QStringLiteral("dm/v1")),
+                 qPrintable(QJsonDocument(agreed).toJson(QJsonDocument::Compact)));
         QCOMPARE(last.value("linkVersion").toInt(), 1);
         QVERIFY(last.value("lastError").toString().isEmpty());
 

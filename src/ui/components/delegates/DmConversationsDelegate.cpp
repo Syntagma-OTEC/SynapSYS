@@ -1,4 +1,6 @@
 #include "DmConversationsDelegate.h"
+#include "src/network/FirstContactStore.h"
+#include "src/network/PeerRef.h"
 #include "src/theme/Typography.h"
 #include "src/theme/DisplayPrefs.h"
 #include "MemberItemDelegate.h"
@@ -55,7 +57,20 @@ void DmConversationsDelegate::paint(QPainter* painter, const QStyleOptionViewIte
     // A request held until verified (17b) says so in place of a status.
     const bool held = index.data(DmConversationsModel::SessionStateRole).toInt()
                       == static_cast<int>(DmConversationsModel::SessionState::Held);
-    const QString custom = held ? QCoreApplication::translate("DmConversationsDelegate", "label.verifyToAccept")
+    // One from a linked server (17g-2) shows its first message, opened for the preview, or says where it is from.
+    const QString peer = index.data(DmConversationsModel::PeerUserIdRole).toString();
+    QString remoteHeld;
+    const auto& firstContact = synapsys::network::FirstContactStore::instance();
+    if (held && firstContact.acceptFailed(peer)) {
+        remoteHeld = QCoreApplication::translate("DmConversationsDelegate", "label.acceptFailed");
+    } else if (held && synapsys::network::peer::isRemote(peer)) {
+        const auto request = firstContact.heldFrom(peer);
+        remoteHeld = request && request->firstTooLarge ? QCoreApplication::translate("DmConversationsDelegate", "label.firstTooLarge")
+                   : request && !request->preview.isEmpty() ? request->preview.simplified()
+                   : QCoreApplication::translate("DmConversationsDelegate", "label.requestFromOtherServer");
+    }
+    const QString custom = !remoteHeld.isEmpty() ? remoteHeld
+                         : held ? QCoreApplication::translate("DmConversationsDelegate", "label.verifyToAccept")
                          : call.isEmpty() ? index.data(DmConversationsModel::PeerCustomStatusRole).toString() : call;
     const int unread = index.data(DmConversationsModel::UnreadCountRole).toInt();
     const bool verified = index.data(DmConversationsModel::VerifiedRole).toBool();

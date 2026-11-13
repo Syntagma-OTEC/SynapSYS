@@ -166,8 +166,9 @@ public:
      * @brief Shows the key log banner over a conversation, or hides it: never dismissible.
      * @param peerName For the alarm, the conversation whose head disagreed, shown as text; empty when this device
      *        found it itself.
+     * @param serverName For the alarm about a linked server's log (17g-2): its alias here; empty for this server's.
      */
-    void setKeyLogBanner(KeyLogBanner banner, const QString& peerName = QString());
+    void setKeyLogBanner(KeyLogBanner banner, const QString& peerName = QString(), const QString& serverName = QString());
 
     /** @brief The red alarm (board KeyLogAlarm), or nothing. */
     void setKeyLogAlarmShown(bool shown, const QString& peerName = QString()) {
@@ -483,6 +484,7 @@ private:
     QLabel* keyLogAlarmText_ = nullptr;
     QPushButton* keyLogAlarmDetails_ = nullptr;
     QString keyLogAlarmPeer_;
+    QString keyLogAlarmServer_;   ///< The linked server the alarm is about (17g-2); empty for this one.
     KeyLogBanner keyLogBanner_ = KeyLogBanner::Hidden;
     QFrame* firstContactBanner_ = nullptr;
     QLabel* firstContactIcon_ = nullptr;

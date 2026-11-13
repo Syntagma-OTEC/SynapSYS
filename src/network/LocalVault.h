@@ -503,7 +503,8 @@ namespace synapsys::network {
         static bool isAccountId(const QString& accountId);
 
         /**
-         * @brief Whether a string is a user id as the server sends them: decimal digits.
+         * @brief Whether a string names a DM peer: a user id as the server sends them (decimal digits), or the
+         *        store key of someone on a linked server, "r<serverTag>-<userId>" (PeerRef.h, 17g-2).
          * @param userId The id.
          * @return true if it is shaped like one.
          */

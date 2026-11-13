@@ -18,6 +18,7 @@
 #pragma once
 
 #include <QByteArray>
+#include <QJsonObject>
 #include <QList>
 #include <QObject>
 #include <QSet>
@@ -59,7 +60,16 @@ namespace synapsys::network {
             qint64 receivedMs = 0;        ///< When it came.
             bool ephemeral = false;       ///< They asked for no history: kept when it is accepted.
             bool replaces = false;        ///< It replaces a session its sender dropped (carried as it came).
+            QJsonObject first;            ///< From a linked server (17g-2): the first message as it came (dmwire::keptFirst()).
+            QString preview;              ///< Its text, opened with this device's signed prekey alone; empty until then.
+            bool firstTooLarge = false;   ///< It carried a first message too large to keep: the row says so.
         };
+
+        /** @brief The largest first message kept with a held request, in bytes of its JSON. */
+        static constexpr int kMaxFirstBytes = 96 * 1024;
+
+        /** @brief The longest preview kept, in characters. */
+        static constexpr int kMaxPreviewChars = 2000;
 
         /** @return The one store. */
         static FirstContactStore& instance();
@@ -107,6 +117,18 @@ namespace synapsys::network {
         void hold(const HeldRequest& request);
 
         /**
+         * @brief Keeps the preview of a held request's first message (17g-2).
+         * @return Whether a request with a first message was held from them.
+         */
+        bool setPreview(const QString& userId, const QString& preview);
+
+        /** @brief Marks a held request whose accept did not go through (17g-2): its row says to try again. In memory. */
+        void setAcceptFailed(const QString& userId, bool failed);
+
+        /** @return Whether accepting the request held from @p userId failed the last time. */
+        bool acceptFailed(const QString& userId) const { return acceptFailed_.contains(userId); }
+
+        /**
          * @brief Lets the request held from a person go.
          * @return Whether one was held.
          */
@@ -136,6 +158,7 @@ namespace synapsys::network {
         QList<QString> hintOrder_;   ///< Dismissal order, for kMaxHints.
         bool verifiedOnly_ = false;
         QList<HeldRequest> held_;
+        QSet<QString> acceptFailed_;
     };
 
 }

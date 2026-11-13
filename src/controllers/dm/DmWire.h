@@ -17,16 +17,20 @@
 #include <QJsonObject>
 #include <QList>
 #include <QString>
+#include <QRegularExpression>
 #include <QStringList>
 
+#include <algorithm>
 #include <optional>
 #include <sodium.h>
 
 #include "src/network/DeviceList.h"
 #include "src/network/KeyLog.h"
+#include "src/network/PeerRef.h"
 #include "src/network/SecureProtocol.h"
 #include "src/utils/DmMessageCrypto.h"
 #include "src/utils/DmRatchet.h"
+#include "src/utils/TextSanitize.h"
 
 namespace synapsys::controller::dmwire {
 
@@ -36,6 +40,15 @@ namespace synapsys::controller::dmwire {
         for (const QChar c : id)
             if (c < QLatin1Char('0') || c > QLatin1Char('9')) return false;
         return id.toULongLong() != 0;
+    }
+
+    /**
+     * @return Whether @p id names a person: a userId of this server, or the store key of someone on a linked
+     *         server (PeerRef.h). Frames from linked servers have their ids turned into store keys by normalize()
+     *         before anything reads them; nothing else ever is one.
+     */
+    inline bool isPeer(const QString& id) {
+        return network::peer::isKey(id);
     }
 
     /** @return Whether @p id is a device id: 32 lower-case hex digits. */
@@ -101,14 +114,14 @@ namespace synapsys::controller::dmwire {
 
         if (in.sentCopy) {
             in.toUserId = obj.value("toUserId").toString();
-            if (!isUserId(in.toUserId)) return std::nullopt;
+            if (!isPeer(in.toUserId)) return std::nullopt;
             if (obj.contains("edit")) {
                 in.editOf = obj.value("edit").toString();
                 if (in.editOf.isEmpty() || in.editOf.size() > 32) return std::nullopt;
             }
         } else {
             in.fromUserId = obj.value("fromUserId").toString();
-            if (!isUserId(in.fromUserId)) return std::nullopt;
+            if (!isPeer(in.fromUserId)) return std::nullopt;
             if (magic == MAGIC_DM_MESSAGE_EDIT_RECEIVE) {
                 in.editOf = obj.value("messageId").toString();
                 if (in.editOf.isEmpty() || in.editOf.size() > 32) return std::nullopt;
@@ -166,10 +179,11 @@ namespace synapsys::controller::dmwire {
      * @param listVersion The recipient's list version the keys were made for.
      * @param ownListVersion One's own list version.
      * @param messageId For an edit, the message it changes; empty for a send.
+     * @param sendId For someone on a linked server (17g-2): the send's id the status names; empty otherwise.
      */
     inline QJsonObject envelope(const QString& toUserId, qint64 timestampMs, const crypto::DmMessageCrypto::Encrypted& body,
                                 const QJsonArray& keys, quint32 listVersion, quint32 ownListVersion,
-                                const QString& messageId = QString()) {
+                                const QString& messageId = QString(), const QString& sendId = QString()) {
         QJsonObject out{
             {"toUserId", toUserId},
             {"timestamp", QString::number(timestampMs)},
@@ -180,6 +194,7 @@ namespace synapsys::controller::dmwire {
             {"ownListVersion", QString::number(ownListVersion)},
         };
         if (!messageId.isEmpty()) out["messageId"] = messageId;
+        if (!sendId.isEmpty()) out["sendId"] = sendId;
         return out;
     }
 
@@ -200,6 +215,7 @@ namespace synapsys::controller::dmwire {
         bool hasOpk = false;
         qint64 opkKeyId = 0;
         bool ephemeral = false;
+        QJsonObject first;            ///< From a linked server only: the first message (17g-2), read by firstOf().
     };
 
     /** @return The request, or nothing when a field is off. */
@@ -215,7 +231,8 @@ namespace synapsys::controller::dmwire {
         r.hasOpk = obj.contains("opkKeyId");
         const auto opk = r.hasOpk ? numberOf(obj.value("opkKeyId")) : std::optional<quint64>(0);
         r.ephemeral = obj.value("ephemeral").toBool(false);
-        if (!isUserId(r.fromUserId) || !isDeviceId(r.fromDeviceId) || !isDeviceId(r.toDeviceId)
+        if (network::peer::isRemote(r.fromUserId)) r.first = obj.value("first").toObject();
+        if (!isPeer(r.fromUserId) || !isDeviceId(r.fromDeviceId) || !isDeviceId(r.toDeviceId)
             || r.ephemeralPublicKey.size() != int(crypto_scalarmult_BYTES) || !spk || *spk == 0 || !opk)
             return std::nullopt;
         r.spkKeyId = static_cast<qint64>(*spk);
@@ -250,7 +267,7 @@ namespace synapsys::controller::dmwire {
         b.serverSignature = bytesOf(obj.value("serverSignature"));
         const auto ts = numberOf(obj.value("timestamp"));
         const auto list = network::DeviceList::fromJson(obj.value("list").toObject());
-        if (!isUserId(b.userId) || b.dhPublicKey.size() != int(crypto_scalarmult_BYTES)
+        if (!isPeer(b.userId) || b.dhPublicKey.size() != int(crypto_scalarmult_BYTES)
             || b.signPublicKey.size() != int(crypto_sign_PUBLICKEYBYTES)
             || b.serverSignature.size() != int(crypto_sign_BYTES) || !ts || !list)
             return std::nullopt;
@@ -316,7 +333,7 @@ namespace synapsys::controller::dmwire {
         a.serverSignature = bytesOf(obj.value("serverSignature"));
         const auto ts = numberOf(obj.value("timestamp"));
         const auto list = network::DeviceList::fromJson(obj);
-        if (!isUserId(a.userId) || a.serverSignature.size() != int(crypto_sign_BYTES) || !ts || !list) return std::nullopt;
+        if (!isPeer(a.userId) || a.serverSignature.size() != int(crypto_sign_BYTES) || !ts || !list) return std::nullopt;
         a.timestampMs = static_cast<qint64>(*ts);
         a.list = *list;
         a.lastActive = lastActiveOf(obj);
@@ -332,10 +349,13 @@ namespace synapsys::controller::dmwire {
      */
     inline bool listAnswerSigned(const ListAnswer& a, const QByteArray& serverKey) {
         if (serverKey.size() != int(crypto_sign_PUBLICKEYBYTES)) return false;
-        if (!network::keylog::verifyDeviceList(a.log, a.userId, a.list, serverKey)) return false;
+
+        // Under the userId their server knows them by; @p serverKey is that server's (SocketManager::serverKeyOf).
+        const QString userId = network::peer::userIdOf(a.userId);
+        if (!network::keylog::verifyDeviceList(a.log, userId, a.list, serverKey)) return false;
         QList<QByteArray> ids;
         for (const QString& id : a.list.ids) ids << id.toLatin1();
-        const QByteArray transcript = network::deviceListTranscript(a.userId.toUtf8(), a.list.version, ids,
+        const QByteArray transcript = network::deviceListTranscript(userId.toUtf8(), a.list.version, ids,
                                                                     a.list.signature, a.timestampMs);
         return crypto_sign_verify_detached(reinterpret_cast<const unsigned char*>(a.serverSignature.constData()),
                                            reinterpret_cast<const unsigned char*>(transcript.constData()),
@@ -349,8 +369,9 @@ namespace synapsys::controller::dmwire {
      * Missing or bad, the bundle is refused as one with a bad signature is.
      */
     inline bool bundleLogged(const Bundle& b, const QByteArray& serverKey) {
-        return network::keylog::verifyIdentity(b.identityLog, b.userId, b.dhPublicKey, b.signPublicKey, serverKey)
-            && network::keylog::verifyDeviceList(b.listLog, b.userId, b.list, serverKey);
+        const QString userId = network::peer::userIdOf(b.userId);
+        return network::keylog::verifyIdentity(b.identityLog, userId, b.dhPublicKey, b.signPublicKey, serverKey)
+            && network::keylog::verifyDeviceList(b.listLog, userId, b.list, serverKey);
     }
 
     /**
@@ -379,6 +400,425 @@ namespace synapsys::controller::dmwire {
         out.sort();
         return out;
     }
+
+
+    // --- Linked servers (Plexus, 17g-2) ----------------------------------------------------
+
+    /** @brief The fields a frame names another server with: to it, from it, or a fetch about it. */
+    inline constexpr const char* kServerFields[] = { "toServer", "fromServer", "server" };
+
+    /** @brief The fields that carry a person's userId in the DM frames. */
+    inline constexpr const char* kUserFields[] = { "fromUserId", "toUserId", "userId" };
+
+    /**
+     * @struct ServerMark
+     * @brief Which server a frame is about, as its server field says.
+     */
+    struct ServerMark {
+        bool remote = false;   ///< It names another server.
+        bool bad = false;      ///< More than one server field, or one that is not a fingerprint: read as nothing.
+        QString fingerprint;   ///< 64 lower-case hex digits.
+        QString userField;     ///< The user id the server field qualifies: toServer-toUserId, fromServer-fromUserId, server-userId.
+    };
+
+    /** @return The server a frame names; a frame without a server field is local. */
+    inline ServerMark serverMarkOf(const QJsonObject& obj) {
+        ServerMark mark;
+        int found = 0;
+        for (int i = 0; i < 3; ++i) {
+            const QLatin1String field(kServerFields[i]);
+            if (!obj.contains(field)) continue;
+            ++found;
+            mark.fingerprint = network::peer::normalFingerprint(obj.value(field).toString());
+            mark.userField = QLatin1String(i == 0 ? "toUserId" : i == 1 ? "fromUserId" : "userId");
+        }
+        mark.remote = found > 0;
+        mark.bad = found > 1 || (found == 1 && mark.fingerprint.isEmpty());
+        return mark;
+    }
+
+    /**
+     * @brief Turns the userId a linked server's frame qualifies into a store key under that server's tag.
+     *
+     * The server field names the user id beside it (toServer-toUserId, fromServer-fromUserId, server-userId): that
+     * one becomes "r<tag>-<userId>"; any other user field is this server's (one's own id on a copy) and stays.
+     * A remote id is never read as a local one: every user field present must be a plain userId as it comes. A
+     * local frame (no server field) carries plain userIds only: one already in the remote form would pass for a
+     * person on a linked server without the server saying so.
+     *
+     * @param obj The frame; changed in place.
+     * @param tag The server's tag (PeerRef.h); empty for a local frame.
+     * @param userField The field the server field qualifies (ServerMark::userField); ignored for a local frame.
+     * @return false when a field is off: the frame is dropped then.
+     */
+    inline bool normalize(QJsonObject& obj, const QString& tag, const QString& userField = QString()) {
+        for (const char* field : kUserFields) {
+            const QLatin1String name(field);
+            if (!obj.contains(name)) continue;
+            const QString id = obj.value(name).toString();
+
+            // "0" and empty name nobody (a refusal of a frame that did not parse); passed on as they are.
+            if (id.isEmpty() || id == QLatin1String("0")) continue;
+            if (!network::peer::isUserId(id)) return false;
+            if (tag.isEmpty() || name != userField) continue;
+
+            const QString key = network::peer::remoteKey(tag, id);
+            if (key.isEmpty()) return false;
+            obj[name] = key;
+        }
+        return true;
+    }
+
+    /**
+     * @brief Addresses an outgoing frame to a person: the userId into @p userField, and for someone on a linked
+     *        server their server's fingerprint into @p serverField. A local frame keeps its pre-60 shape exactly.
+     * @param obj The frame; changed in place.
+     * @param peerKey The person's store key.
+     * @param fingerprint Their server's fingerprint (64 hex) when they are remote; ignored for a local key.
+     * @param userField "toUserId" or "userId".
+     * @param serverField "toServer" or "server".
+     * @return false when the key is off, or remote without a fingerprint: nothing may go then.
+     */
+    inline bool address(QJsonObject& obj, const QString& peerKey, const QString& fingerprint, const char* userField,
+                        const char* serverField) {
+        if (network::peer::isUserId(peerKey)) {
+            obj[QLatin1String(userField)] = peerKey;
+            return true;
+        }
+        const QString fp = network::peer::normalFingerprint(fingerprint);
+        if (!network::peer::isRemote(peerKey) || fp.isEmpty()) return false;
+        obj[QLatin1String(userField)] = network::peer::userIdOf(peerKey);
+        obj[QLatin1String(serverField)] = fp;
+        return true;
+    }
+
+    /** @return A new send id: 16 random bytes, base64 (remote sends and edits carry one). */
+    inline QString newSendId() {
+        QByteArray id(16, Qt::Uninitialized);
+        randombytes_buf(id.data(), static_cast<size_t>(id.size()));
+        return QString::fromLatin1(id.toBase64());
+    }
+
+    /** @return Whether @p id is a send id: base64 of 16 bytes. */
+    inline bool isSendId(const QString& id) {
+        if (id.size() != 24) return false;
+        const auto decoded = QByteArray::fromBase64Encoding(id.toLatin1(), QByteArray::AbortOnBase64DecodingErrors);
+        return decoded && (*decoded).size() == 16;
+    }
+
+    /**
+     * @brief The first message a request to someone on a linked server carries (DM_REQUEST.first): DM_MESSAGE_SEND's
+     *        envelope without its recipient. Their server hands each device of theirs its own key; the home server
+     *        makes the copies for one's own other devices, once per send id.
+     * @param sendId The send's id.
+     * @param timestampMs The send time.
+     * @param body The sealed body.
+     * @param keys One keyEntry() per device, theirs and one's own other ones.
+     * @param listVersion Their list version the keys were made for.
+     * @param ownListVersion One's own list version.
+     */
+    inline QJsonObject firstMessage(const QString& sendId, qint64 timestampMs, const crypto::DmMessageCrypto::Encrypted& body,
+                                    const QJsonArray& keys, quint32 listVersion, quint32 ownListVersion) {
+        return QJsonObject{
+            {"sendId", sendId},
+            {"timestamp", QString::number(timestampMs)},
+            {"body", QJsonObject{ {"ciphertext", QString::fromLatin1(body.ciphertext.toBase64())},
+                                  {"nonce", QString::fromLatin1(body.nonce.toBase64())} }},
+            {"keys", keys},
+            {"listVersion", QString::number(listVersion)},
+            {"ownListVersion", QString::number(ownListVersion)},
+        };
+    }
+
+    /**
+     * @brief Reads a request's `first` as the message this device can open: the body and this device's key.
+     * @param request The request it came with (from a linked server).
+     * @return It as an Incoming from the requester, or nothing when it is missing or a field is off.
+     */
+    inline std::optional<Incoming> firstOf(const Request& request) {
+        if (request.first.isEmpty() || !network::peer::isRemote(request.fromUserId)) return std::nullopt;
+
+        // This device's key, as its server handed it (`key`), reshaped as a received frame and read by the one
+        // parser; a `keys` array (as kept by older builds) is searched for this device's entry.
+        QJsonObject mine = request.first.value("key").toObject();
+        if (mine.isEmpty()) {
+            const QJsonValue keys = request.first.value("keys");
+            if (!keys.isArray() || keys.toArray().size() > 2 * network::DeviceList::kMaxDevices) return std::nullopt;
+            for (const QJsonValue& v : keys.toArray())
+                if (v.toObject().value("deviceId").toString() == request.toDeviceId) mine = v.toObject();
+        }
+        if (mine.isEmpty()) return std::nullopt;
+
+        const QJsonObject frame{
+            {"fromUserId", request.fromUserId},
+            {"fromDeviceId", request.fromDeviceId},
+            {"timestamp", request.first.value("timestamp")},
+            {"body", request.first.value("body")},
+            {"key", mine},
+        };
+        return parseIncoming(frame, MAGIC_DM_MESSAGE_RECEIVE);
+    }
+
+    /** @return A request's `first` in the sealed form FirstContactStore keeps: only what this device needs. */
+    inline QJsonObject keptFirst(const Request& request) {
+        const std::optional<Incoming> in = firstOf(request);
+        if (!in) return {};
+        QJsonObject key = request.first.value("key").toObject();
+        if (key.isEmpty())
+            for (const QJsonValue& v : request.first.value("keys").toArray())
+                if (v.toObject().value("deviceId").toString() == request.toDeviceId) key = v.toObject();
+        return QJsonObject{ {"sendId", request.first.value("sendId").toString()},
+                            {"timestamp", request.first.value("timestamp")},
+                            {"body", request.first.value("body")},
+                            {"key", key} };
+    }
+
+    /**
+     * @brief What a held request's preview shows of its first message (board PlexusRequest: "Links and pictures stay
+     *        hidden until you accept"): pictures and videos as @p picture, files and sounds as @p file, link cards,
+     *        replies and forwards left out, mentions as "@" / "#", control characters gone, one line, at most
+     *        @p maxChars. A link typed in the text stays text (the row draws it plain, never clickable).
+     */
+    inline QString previewText(const QString& body, const QString& picture, const QString& file, int maxChars) {
+        static const QRegularExpression token(QStringLiteral("<(img|video|file|audio|link|reply|fwd|sticker):[^<>\\n]*>"));
+        static const QRegularExpression mention(QStringLiteral("<([@#])[^<>\\s]{1,40}>"));
+        QString out;
+        out.reserve(body.size());
+        qsizetype at = 0;
+        for (auto it = token.globalMatch(body); it.hasNext();) {
+            const QRegularExpressionMatch m = it.next();
+            out += body.mid(at, m.capturedStart() - at);
+            const QString kind = m.captured(1);
+            if (kind == QLatin1String("img") || kind == QLatin1String("video") || kind == QLatin1String("sticker"))
+                out += QLatin1Char(' ') + picture + QLatin1Char(' ');
+            else if (kind == QLatin1String("file") || kind == QLatin1String("audio"))
+                out += QLatin1Char(' ') + file + QLatin1Char(' ');
+            at = m.capturedEnd();
+        }
+        out += body.mid(at);
+        out.replace(mention, QStringLiteral("\\1"));
+        return text::leftCodePoints(text::withoutControls(out).simplified(), maxChars);
+    }
+
+    /**
+     * @struct Lookup
+     * @brief A MAGIC_PLEXUS_DM_LOOKUP_RESPONSE.
+     */
+    struct Lookup {
+        enum class Status { Found, NotFound, NotLinked, Unreachable, NotSupported, RateLimited, LogForked, Other };
+
+        Status status = Status::Other;
+        QString fingerprint;           ///< The server asked (64 hex).
+        QString alias;                 ///< Its alias here.
+        QString name;                  ///< The name asked for, as the answer repeats it.
+        std::optional<Bundle> bundle;  ///< Found: the person's keys (userId a store key once normalized).
+        QJsonObject proofs;            ///< Found: witness, consistency, witnessConsistency (keylog::checkRemote()).
+    };
+
+    /** @return The status word of a lookup answer. */
+    inline Lookup::Status lookupStatusOf(const QString& word) {
+        if (word == QLatin1String("found")) return Lookup::Status::Found;
+        if (word == QLatin1String("notFound")) return Lookup::Status::NotFound;
+        if (word == QLatin1String("notLinked")) return Lookup::Status::NotLinked;
+        if (word == QLatin1String("unreachable")) return Lookup::Status::Unreachable;
+        if (word == QLatin1String("notSupported")) return Lookup::Status::NotSupported;
+        if (word == QLatin1String("rateLimited")) return Lookup::Status::RateLimited;
+        if (word == QLatin1String("logForked")) return Lookup::Status::LogForked;
+        return Lookup::Status::Other;
+    }
+
+    /**
+     * @brief Reads a lookup answer, already normalize()d.
+     *
+     * The status word is `status` (found, notFound, notLinked, notSupported, unreachable, rateLimited, logForked);
+     * an answer whose `status` is "success" carries it in `result` instead, and an `error` maps to its status (NOT_FOUND, NOT_LINKED, PEER_UNREACHABLE,
+     * NOT_SUPPORTED, RATE_LIMITED, PEER_LOG_FORKED). Found without a bundle that parses is Other.
+     */
+    inline Lookup parseLookup(const QJsonObject& obj) {
+        Lookup l;
+        l.fingerprint = network::peer::normalFingerprint(obj.value("server").toString());
+        l.alias = obj.value("alias").toString();
+        if (!network::peer::isAlias(l.alias)) l.alias.clear();
+        l.name = obj.value("name").toString();
+
+        QString word = obj.value("status").toString();
+        if (word == QLatin1String("success")) word = obj.value("result").toString();
+        if (word.isEmpty() || word == QLatin1String("error")) {
+            const QString error = obj.value("error").toString();
+            if (error == QLatin1String("NOT_FOUND")) word = QStringLiteral("notFound");
+            else if (error == QLatin1String("NOT_LINKED")) word = QStringLiteral("notLinked");
+            else if (error == QLatin1String("PEER_UNREACHABLE")) word = QStringLiteral("unreachable");
+            else if (error == QLatin1String("NOT_SUPPORTED")) word = QStringLiteral("notSupported");
+            else if (error == QLatin1String("RATE_LIMITED")) word = QStringLiteral("rateLimited");
+            else if (error == QLatin1String("PEER_LOG_FORKED")) word = QStringLiteral("logForked");
+        }
+        l.status = lookupStatusOf(word);
+        if (l.status != Lookup::Status::Found) return l;
+
+        l.bundle = parseBundle(obj);
+        if (!l.bundle || !network::peer::isRemote(l.bundle->userId)) {
+            l.bundle.reset();
+            l.status = Lookup::Status::Other;
+            return l;
+        }
+        for (const char* field : { "witness", "consistency", "witnessConsistency" })
+            if (obj.contains(QLatin1String(field))) l.proofs[QLatin1String(field)] = obj.value(QLatin1String(field));
+        return l;
+    }
+
+    /** @brief Where a send to someone on a linked server stands (17g-2). */
+    enum class SendState {
+        None,       ///< Not a remote send, or not known.
+        Queued,     ///< The home server took it and queued it for the link.
+        Delivered,  ///< Their server put it in their mailboxes.
+        Expired,    ///< Not taken in time (7 days by default); may still turn out delivered (a lost acknowledgement).
+        Refused,    ///< Their server refused it (an error says why).
+    };
+
+    /** @return The state a PLEXUS_DM_STATUS word names; None for anything else. */
+    inline SendState sendStateOf(const QString& word) {
+        if (word == QLatin1String("delivered")) return SendState::Delivered;
+        if (word == QLatin1String("expired")) return SendState::Expired;
+        if (word == QLatin1String("refused")) return SendState::Refused;
+        return SendState::None;
+    }
+
+    /**
+     * @struct Status
+     * @brief A MAGIC_PLEXUS_DM_STATUS, already normalize()d.
+     */
+    struct Status {
+        QString peer;        ///< Whom the send went to (a remote store key).
+        QString sendId;
+        SendState state = SendState::None;
+        QString error;       ///< For refused: why, as the error words go (at most 64 characters, A-Z and '_').
+    };
+
+    /** @return The status, or nothing when a field is off. */
+    inline std::optional<Status> parseStatus(const QJsonObject& obj) {
+        Status s;
+        s.peer = obj.value("toUserId").toString();
+        s.sendId = obj.value("sendId").toString();
+        s.state = sendStateOf(obj.value("state").toString());
+        if (!network::peer::isRemote(s.peer) || !isSendId(s.sendId) || s.state == SendState::None) return std::nullopt;
+
+        const QString error = obj.value("error").toString();
+        if (error.size() <= 64 && std::all_of(error.cbegin(), error.cend(), [](QChar c) {
+                return (c >= QLatin1Char('A') && c <= QLatin1Char('Z')) || c == QLatin1Char('_') || (c >= QLatin1Char('0') && c <= QLatin1Char('9'));
+            }))
+            s.error = error;
+        return s;
+    }
+
+    /**
+     * @class SendStates
+     * @brief The state of each remote send, by its send id; what the 17g-2b state lines show.
+     *
+     * Queued once the home server takes it; then delivered, expired or refused as the statuses say. Delivered is
+     * final, and so is a refusal that named the send by its id. Expired is not: an item reported expired whose
+     * acknowledgement was lost may turn out delivered by a later status (17g-2a decision 8), so expired ->
+     * delivered is taken; so is refused -> delivered for a refusal that did not name the send (a request's
+     * refusal taken for the first message it carried). Nothing else goes back. A status for a send not known
+     * (sent before a restart) is still recorded, so a late one is shown.
+     */
+    class SendStates {
+    public:
+        /** @brief The most sends followed; the oldest go first beyond it. */
+        static constexpr qsizetype kMax = 4096;
+
+        /** @brief One send followed. */
+        struct Entry {
+            QString peer;
+            QString messageId;   ///< The message (or edit's target) it carries; empty for a control.
+            SendState state = SendState::None;
+            QString error;
+            bool named = true;   ///< Refused: the refusal named this send by its id (final).
+        };
+
+        /**
+         * @brief A remote send went out.
+         * @param sendId Its id.
+         * @param peer Whom to.
+         * @param messageId The message it carries, if any.
+         */
+        void sent(const QString& sendId, const QString& peer, const QString& messageId) {
+            if (!isSendId(sendId)) return;
+            if (!entries_.contains(sendId)) order_.append(sendId);
+            entries_.insert(sendId, Entry{ peer, messageId, SendState::None, QString() });
+            trim();
+        }
+
+        /**
+         * @brief A state for a send: the home server's answer (Queued) or a status.
+         * @return Whether it changed the state (a step back, or one after a final state, does not).
+         */
+        bool apply(const QString& sendId, SendState state, const QString& error = QString(), const QString& peer = QString(),
+                   bool named = true) {
+            if (!isSendId(sendId) || state == SendState::None) return false;
+            auto it = entries_.find(sendId);
+            if (it == entries_.end()) {
+                order_.append(sendId);
+                it = entries_.insert(sendId, Entry{ peer, QString(), SendState::None, QString() });
+                trim();
+                it = entries_.find(sendId);
+                if (it == entries_.end()) return false;
+            }
+            const bool unnamedRefusal = it->state == SendState::Refused && !it->named && state == SendState::Delivered;
+            if (!allowed(it->state, state) && !unnamedRefusal) return false;
+            it->state = state;
+            it->error = state == SendState::Refused ? error : QString();
+            it->named = state != SendState::Refused || named;
+            return true;
+        }
+
+        /** @return Whether a send may go from @p from to @p to. */
+        static bool allowed(SendState from, SendState to) {
+            switch (from) {
+                case SendState::None:      return to != SendState::None;
+                case SendState::Queued:    return to == SendState::Delivered || to == SendState::Expired || to == SendState::Refused;
+                case SendState::Expired:   return to == SendState::Delivered;
+                case SendState::Delivered:
+                case SendState::Refused:   return false;
+            }
+            return false;
+        }
+
+        /** @return The state of a send; None when it is not known. */
+        SendState stateOf(const QString& sendId) const { return entries_.value(sendId).state; }
+
+        /** @return The send, if it is known. */
+        std::optional<Entry> entry(const QString& sendId) const {
+            const auto it = entries_.constFind(sendId);
+            if (it == entries_.constEnd()) return std::nullopt;
+            return *it;
+        }
+
+        /** @return The state of the newest send that carries @p messageId to @p peer; None when there is none. */
+        SendState stateOfMessage(const QString& peer, const QString& messageId) const {
+            for (qsizetype i = order_.size() - 1; i >= 0; --i) {
+                const Entry e = entries_.value(order_.at(i));
+                if (e.peer == peer && e.messageId == messageId && !messageId.isEmpty()) return e.state;
+            }
+            return SendState::None;
+        }
+
+        /** @brief Forgets everything (sign-out). */
+        void clear() {
+            entries_.clear();
+            order_.clear();
+        }
+
+        /** @return How many sends are followed. */
+        qsizetype size() const { return entries_.size(); }
+
+    private:
+        void trim() {
+            while (order_.size() > kMax) entries_.remove(order_.takeFirst());
+        }
+
+        QHash<QString, Entry> entries_;
+        QStringList order_;
+    };
 
     /**
      * @class AnswerQueue
