@@ -25,6 +25,7 @@
 #include <QString>
 #include <QVector>
 
+#include <functional>
 #include <memory>
 
 class QFile;
@@ -51,7 +52,7 @@ namespace synapsys::network {
         /**
          * @brief Queues an upload.
          * @param blob The sealed file.
-         * @param toUserId For a DM file, its recipient; empty for a channel file.
+         * @param toUserId For a DM file, its recipient's store key (a linked server's person goes with toServer, 17g-3); empty for a channel file.
          * @return A local reference that the signals about this upload carry.
          */
         QString upload(const QByteArray& blob, const QString& toUserId = QString());
@@ -59,7 +60,7 @@ namespace synapsys::network {
         /**
          * @brief Queues an upload of a sealed file on disk, read a chunk at a time.
          * @param path The sealed file; it must stay where it is until the upload ends.
-         * @param toUserId For a DM file, its recipient; empty for a channel file.
+         * @param toUserId For a DM file, its recipient's store key (a linked server's person goes with toServer, 17g-3); empty for a channel file.
          * @return A local reference that the signals about this upload carry,
          *         empty if the file cannot be read.
          */
@@ -105,6 +106,12 @@ namespace synapsys::network {
 
         /** @brief Fails every transfer in flight, as when the connection went. */
         void reset();
+
+        /**
+         * @brief Where a linked server's person's server fingerprint comes from, for an upload to them (17g-3,
+         *        SocketManager::fingerprintOfPeer()); without it such an upload fails.
+         */
+        void setFingerprintOf(std::function<QString(const QString& peerKey)> fingerprintOf) { fingerprintOf_ = std::move(fingerprintOf); }
 
     public slots:
         /**
@@ -239,6 +246,7 @@ namespace synapsys::network {
         static constexpr int kActiveFetches = 3;
 
         SocketManager* socket_;
+        std::function<QString(const QString&)> fingerprintOf_;
         QHash<QString, Upload> uploads_;      ///< By ref, queued and active.
         QVector<QString> uploadQueue_;        ///< Refs not yet begun, oldest first.
         QHash<QString, QString> refById_;     ///< Active upload ref by attachment id.

@@ -1,4 +1,5 @@
 #include "ComposerAttachments.h"
+#include "src/network/PeerRef.h"
 
 #include "src/network/AttachmentTransfer.h"
 #include "src/ui/components/elements/Attachments/FileGlyph.h"
@@ -70,6 +71,10 @@ namespace {
         if (code == QLatin1String("NO_DM_SESSION"))               return say("error.uploadNoDmSession");
         if (code == QLatin1String("NO_DEVICES")
             || code == QLatin1String("DEVICE_NOT_LINKED"))        return say("error.uploadNoDevices");
+        // To a linked server's person (17g-3): their server takes no files from here now, or one blocked them.
+        if (code == QLatin1String("NOT_LINKED")
+            || code == QLatin1String("NOT_SUPPORTED"))            return say("error.uploadRemoteNoFiles");
+        if (code == QLatin1String("BLOCKED_BY_YOU"))              return say("error.uploadBlockedByYou");
         return say("error.uploadFailed");
     }
 
@@ -512,6 +517,17 @@ void ComposerAttachments::upload(Item& item) {
         item.state = State::Ready;
         refreshTray();
         QTimer::singleShot(0, this, [this] { if (allReady()) emit allUploaded(); });
+        return;
+    }
+
+    // To a linked server's person, a picture is held to the same limit as a file (17g-3): the smaller of both
+    // servers' may be well below what pictures may be here.
+    const qint64 bytes = onDisk(item.kind) ? item.fileInfo.bytes : item.attachment.bytes;
+    if (network::peer::isRemote(item.dmPeerId) && bytes > maxFileBytes_) {
+        item.state = State::Failed;
+        item.error = uploadError(QStringLiteral("ATTACHMENT_TOO_LARGE"));
+        refreshTray();
+        emit uploadFailed(item.error);
         return;
     }
 

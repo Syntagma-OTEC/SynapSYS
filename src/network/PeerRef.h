@@ -197,6 +197,41 @@ namespace synapsys::network {
         inline bool isRemoteNumber(quint64 id) { return (id >> 63) != 0; }
 
         /**
+         * @brief The id a file a linked server's person sent is parked under on this server (17g-3, protocol 61).
+         *
+         * hex(BLAKE2b-128("SynapSYS/plexus/file/v1" || senderServerFingerprint (32 raw bytes) || fileId (16 raw
+         * bytes))), as the shared header says. Their server's file id means nothing here: the ids in a message from
+         * them are rewritten to these before it is kept, so a message can never name a file of this server that its
+         * sender did not push. Test vector (the server's unit test pins the same; tst_plexuspeople):
+         * fingerprint 00 01 .. 1f, fileId f0 f1 .. ff -> fcf4e679abb16afc03d0ac570f003cf8.
+         *
+         * @param fingerprint The sender's server's fingerprint, 64 hex digits (any form normalFingerprint() reads).
+         * @param fileId The id their message names, 32 lower-case hex digits.
+         * @return The parked id, 32 lower-case hex digits; empty when either is off.
+         */
+        inline QString parkedFileId(const QString& fingerprint, const QString& fileId) {
+            const QByteArray fp = QByteArray::fromHex(normalFingerprint(fingerprint).toLatin1());
+            if (fp.size() != 32 || fileId.size() != 32) return {};
+            for (const QChar c : fileId)
+                if (!((c >= QLatin1Char('0') && c <= QLatin1Char('9')) || (c >= QLatin1Char('a') && c <= QLatin1Char('f'))))
+                    return {};
+            const QByteArray id = QByteArray::fromHex(fileId.toLatin1());
+
+            static const QByteArray domain("SynapSYS/plexus/file/v1");
+            unsigned char out[16];
+            crypto_generichash_state state;
+            crypto_generichash_init(&state, nullptr, 0, sizeof(out));
+            crypto_generichash_update(&state, reinterpret_cast<const unsigned char*>(domain.constData()),
+                                      static_cast<unsigned long long>(domain.size()));
+            crypto_generichash_update(&state, reinterpret_cast<const unsigned char*>(fp.constData()),
+                                      static_cast<unsigned long long>(fp.size()));
+            crypto_generichash_update(&state, reinterpret_cast<const unsigned char*>(id.constData()),
+                                      static_cast<unsigned long long>(id.size()));
+            crypto_generichash_final(&state, out, sizeof(out));
+            return QString::fromLatin1(QByteArray(reinterpret_cast<const char*>(out), sizeof(out)).toHex());
+        }
+
+        /**
          * @brief The store key of an address no lookup found anyone at (17g-2b).
          *
          * The conversation opens as a found one does and its first message stays on this device, so the client never

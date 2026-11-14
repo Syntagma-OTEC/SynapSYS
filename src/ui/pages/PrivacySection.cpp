@@ -8,6 +8,7 @@
 #include "src/ui/Avatars.h"
 #include "src/ui/pages/SettingsCard.h"
 #include "src/network/BlockedUsers.h"
+#include "src/network/PeerRef.h"
 #include "src/network/PersonalNotes.h"
 #include "src/ui/pages/OverlayMessages.h"
 #include "src/utils/DateTimeFormat.h"
@@ -362,10 +363,13 @@ void PrivacySection::refreshNotes() {
 void PrivacySection::rebuildList() {
     using network::BlockedUsers;
     const auto& blocks = BlockedUsers::instance();
-    blockedGroup_->setTitle(tr("label.groupBlockedUsers").arg(blocks.size()));
+
+    // People on this server; linked servers' people get their own list with 17g-3b.
+    QList<QString> ids = blocks.ids();
+    ids.erase(std::remove_if(ids.begin(), ids.end(), [](const QString& id) { return network::peer::isRemote(id); }), ids.end());
+    blockedGroup_->setTitle(tr("label.groupBlockedUsers").arg(ids.size()));
 
     // Newest first, as the server keeps them, then by id for the same moment.
-    QList<QString> ids = blocks.ids();
     std::sort(ids.begin(), ids.end(), [&blocks](const QString& a, const QString& b) {
         const qint64 ta = blocks.blockedAt(a), tb = blocks.blockedAt(b);
         return ta != tb ? ta > tb : a.toULongLong() < b.toULongLong();
@@ -390,9 +394,9 @@ void PrivacySection::rebuildList() {
 
     rows_->setVisible(matching > 0);
     empty_->setVisible(matching == 0);
-    empty_->setText(blocks.isEmpty() ? tr("label.nobodyBlocked") : tr("label.noBlockedMatch"));
+    empty_->setText(ids.isEmpty() ? tr("label.nobodyBlocked") : tr("label.noBlockedMatch"));
     more_->setVisible(matching > shownLimit_);
-    search_->setVisible(!blocks.isEmpty());
+    search_->setVisible(!ids.isEmpty());
 }
 
 void PrivacySection::addRow(quint64 userId, const Person& person, qint64 blockedAtMs) {

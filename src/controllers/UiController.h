@@ -113,6 +113,9 @@ namespace synapsys::controller {
         /** @brief Asks for someone to be blocked or unblocked; see blockChangeRequested(). */
         void requestBlockChange(quint64 userId, bool block) { if (userId != 0) emit blockChangeRequested(userId, block); }
 
+        /** @brief The same by store key, for a linked server's person too (17g-3); see blockKeyChangeRequested(). */
+        void requestBlockChangeKey(const QString& peerKey, bool block) { if (!peerKey.isEmpty()) emit blockKeyChangeRequested(peerKey, block); }
+
         /**
          * @brief The pages open over the login or chat page.
          * @return The stack, owned by the stacked widget.
@@ -589,6 +592,12 @@ namespace synapsys::controller {
          * @param block Whether to block them.
          */
         void blockChangeRequested(quint64 userId, bool block);
+
+        /**
+         * @brief As blockChangeRequested(), naming the person by their store key: a userId here, or a linked server's
+         *        person's key (17g-3).
+         */
+        void blockKeyChangeRequested(const QString& peerKey, bool block);
 
         /**
          * @brief The user chose a presence, from the account panel or their own card.

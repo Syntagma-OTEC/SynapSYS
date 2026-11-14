@@ -11,15 +11,19 @@
 #include "src/controllers/dm/DmMessageController.h"
 #include "src/controllers/dm/DmSessionController.h"
 #include "src/controllers/dm/FirstContactController.h"
+#include "src/controllers/dm/PlexusPeople.h"
 #include "src/controllers/dm/PlexusUi.h"
 #include "src/network/FirstContactStore.h"
 #include "src/network/PeerRef.h"
 #include "src/network/PlexusPeersStore.h"
 #include "src/session/ClientSession.h"
+#include "src/utils/AvatarCache.h"
+#include "src/utils/AvatarStore.h"
 #include "src/ui/components/delegates/DmConversationsDelegate.h"
 #include "src/ui/components/delegates/UiMessageDelegate.h"
 #include "src/ui/components/dialogs/NewMessageDialog.h"
 #include "src/ui/components/elements/ChannelViews/ChannelBar.h"
+#include "src/ui/components/elements/Plexus/PlexusBadge.h"
 #include "src/ui/components/elements/Plexus/RemoteProfilePanel.h"
 #include "src/ui/components/elements/Plexus/RequestsView.h"
 #include "src/ui/components/elements/Sidebar/MessagesList.h"
@@ -35,6 +39,7 @@
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QSignalBlocker>
+#include <QTimer>
 #include <QToolButton>
 
 namespace synapsys::controller {
@@ -76,6 +81,7 @@ void PlexusUiController::connectSignals() {
     // A linked server's person's rows: their server's badge on the picture, and what waits for them under the name.
     if (auto* rows = qobject_cast<DmConversationsDelegate*>(conversationsView->itemDelegate())) {
         rows->setServerOf([this](const QString& peer) { return aliasOf(peer); });
+        rows->setPictureOf([](const QString& peer) { return pictureHashOf(peer); });
         rows->setRowLine([this](const QString& peer) {
             const plexusui::RowLine line = plexusui::rowLine(messages_->sendStates().queuedFor(peer), linkUp(peer),
                                                              sessions_->requestOutstanding(peer));
@@ -98,9 +104,9 @@ void PlexusUiController::connectSignals() {
             const QString peer = session_->currentDmPeerId();
             if (!network::peer::isRemoteNumber(id) || !network::peer::isRemote(peer) || network::peer::numericId(peer) != id)
                 return std::nullopt;
-            const QString name = network::PlexusPeersStore::instance().nameOf(peer);
-            return UiMessageDelegate::RemoteAuthor{ name.isEmpty() ? QLatin1Char('#') + network::peer::userIdOf(peer) : name,
-                                                    network::PlexusPeersStore::instance().shownName(peer), aliasOf(peer) };
+            // Their display name (17g-3), always beside name@alias: a display name alone could be anyone's.
+            return UiMessageDelegate::RemoteAuthor{ nameShown(peer), network::PlexusPeersStore::instance().shownName(peer),
+                                                    aliasOf(peer), pictureHashOf(peer) };
         });
         delegate->setSendLine([this](const QModelIndex& index) {
             UiMessageDelegate::SendLineView view;
@@ -112,8 +118,22 @@ void PlexusUiController::connectSignals() {
             if (view.kind == UiMessageDelegate::SendLineKind::NotSent) {
                 // Why, in words; the server's error word in brackets. One call each: an alias holding "%2" stays one.
                 const auto entry = messages_->sendStates().entryOfMessage(peer, index.data(UiMessageModel::MessageIdRole).toString());
-                if (entry && entry->state == dmwire::SendState::Expired) view.error = text("tooltip.notSentExpired").arg(view.alias);
-                else if (entry && !entry->error.isEmpty()) view.error = text("tooltip.notSentRefused").arg(view.alias, entry->error);
+                // Never a Retry that cannot work: a closed conversation, or a file reason no second try mends.
+                view.retry = !conversations_->isClosed(peer)
+                          && !(entry && entry->state == dmwire::SendState::Refused && !plexuspeople::retryHelps(entry->error));
+                if (entry && entry->state == dmwire::SendState::Expired) {
+                    view.error = text("tooltip.notSentExpired").arg(view.alias);
+                } else if (entry && !entry->error.isEmpty()) {
+                    // The file reasons in words (17g-3); anything else as before, the code in brackets.
+                    switch (plexuspeople::notSentOf(entry->error)) {
+                        case plexuspeople::NotSent::FileMissing:  view.error = text("tooltip.notSentFileMissing").arg(view.alias); break;
+                        case plexuspeople::NotSent::FileTooLarge: view.error = text("tooltip.notSentFileTooLarge").arg(view.alias); break;
+                        case plexuspeople::NotSent::FilesFull:    view.error = text("tooltip.notSentFilesFull").arg(view.alias); break;
+                        case plexuspeople::NotSent::FileInvalid:  view.error = text("tooltip.notSentFileInvalid"); break;
+                        case plexuspeople::NotSent::Busy:         view.error = text("tooltip.notSentBusy").arg(view.alias); break;
+                        case plexuspeople::NotSent::Refused:      view.error = text("tooltip.notSentRefused").arg(view.alias, entry->error); break;
+                    }
+                }
             }
             return view;
         });
@@ -137,6 +157,17 @@ void PlexusUiController::connectSignals() {
 
     profile_ = new RemoteProfilePanel(page);
     page->addSidePanel(profile_);
+
+    // A linked server's icon on its badge where it has one (17g-3); a picture decoded off the paint is drawn again.
+    ui::plexus::setIconSource([](const QString& serverName) {
+        const auto server = network::PlexusPeersStore::instance().byAlias(serverName);
+        return server ? server->iconHash : QString();
+    });
+    repaintSoon_ = new QTimer(this);
+    repaintSoon_->setSingleShot(true);
+    repaintSoon_->setInterval(30);
+    connect(repaintSoon_, &QTimer::timeout, this, &PlexusUiController::repaintPictures);
+    connect(&AvatarCache::instance(), &AvatarCache::avatarReady, this, &PlexusUiController::picturesStored);
     connect(page->channelBar(), &ChannelBar::infoClicked, this, [this] {
         setProfileShown(ui_->chatPage()->sidePanel() != profile_);
     });
@@ -221,7 +252,7 @@ void PlexusUiController::refreshRequests() {
     const QStringList held = page->form()->dmConversationsView->heldPeers();
     auto& store = network::FirstContactStore::instance();
 
-    const QList<plexusui::RequestRow> rows = plexusui::requestRows(
+    QList<plexusui::RequestRow> rows = plexusui::requestRows(
         held, [&store](const QString& peer) { return store.heldFrom(peer); },
         [this](const QString& peer) {
             if (network::peer::isRemote(peer)) return network::PlexusPeersStore::instance().nameOf(peer);
@@ -229,6 +260,13 @@ void PlexusUiController::refreshRequests() {
         },
         [this](const QString& peer) { return aliasOf(peer); },
         [&store](const QString& peer) { return store.acceptFailed(peer); });
+
+    // A linked server's person's display name and picture (17g-3); their card still says name@alias under it.
+    for (plexusui::RequestRow& row : rows) {
+        if (!row.remote) continue;
+        row.name = nameShown(row.peer);
+        row.pictureHash = network::PlexusPeersStore::instance().profileOf(row.peer).avatarHash;
+    }
     page->requestsView()->setRows(rows, QDateTime::currentMSecsSinceEpoch());
 
     // The header while it is open: how many wait, and that nobody is told.
@@ -263,9 +301,8 @@ void PlexusUiController::refreshConversation() {
     for (int row = 0; row < model->rowCount(); ++row)
         if (model->item(row)->data(DmConversationsModel::PeerUserIdRole).toString() == peer)
             verified = model->item(row)->data(DmConversationsModel::VerifiedRole).toBool();
-    const QString name = network::PlexusPeersStore::instance().nameOf(peer);
-    profile_->setPerson(name.isEmpty() ? QLatin1Char('#') + network::peer::userIdOf(peer) : name,
-                        network::PlexusPeersStore::instance().shownName(peer), aliasOf(peer), homeName(), verified);
+    profile_->setPerson(nameShown(peer), network::PlexusPeersStore::instance().shownName(peer), aliasOf(peer), homeName(), verified,
+                        network::PlexusPeersStore::instance().profileOf(peer).avatarHash);
     page->channelBar()->infoButton()->setChecked(page->sidePanel() == profile_);
 }
 
@@ -283,6 +320,41 @@ void PlexusUiController::refreshLinks() {
     ui_->getMessageModel()->refreshSendStates();
     refreshRequests();
     refreshConversation();
+}
+
+void PlexusUiController::picturesStored() {
+    // Many pictures land together: one repaint for them.
+    if (repaintSoon_) repaintSoon_->start();
+}
+
+void PlexusUiController::repaintPictures() {
+    // Pictures just stored are decoded on the next paint, then drawn again on AvatarCache::avatarReady: every place a
+    // linked server's person's picture or a server's badge shows (repainting asks nothing, so no decode loop).
+    ChatPage* page = ui_->chatPage();
+    page->form()->dmConversationsView->viewport()->update();
+    page->form()->listMessages->viewport()->update();
+    page->channelBar()->update();
+    const auto repaintAll = [](QWidget* root) {
+        if (!root) return;
+        root->update();
+        for (QWidget* child : root->findChildren<QWidget*>()) child->update();
+    };
+    repaintAll(page->requestsView());
+    repaintAll(page->messagesList());
+    repaintAll(profile_);
+    repaintAll(dialog_.data());
+}
+
+QString PlexusUiController::nameShown(const QString& peer) {
+    const network::PlexusPeersStore& store = network::PlexusPeersStore::instance();
+    const QString display = store.profileOf(peer).displayName;
+    if (!display.isEmpty()) return display;
+    const QString name = store.nameOf(peer);
+    return name.isEmpty() ? QLatin1Char('#') + network::peer::userIdOf(peer) : name;
+}
+
+QString PlexusUiController::pictureHashOf(const QString& peer) {
+    return network::PlexusPeersStore::instance().profileOf(peer).avatarHash;
 }
 
 bool PlexusUiController::linkUp(const QString& peer) const {

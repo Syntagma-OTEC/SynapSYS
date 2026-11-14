@@ -17,6 +17,8 @@
 #include <QSet>
 #include <QString>
 
+#include <functional>
+
 namespace synapsys::network {
 
     /**
@@ -38,9 +40,25 @@ namespace synapsys::network {
 
         /**
          * @brief Takes the list a login carried, replacing whatever was there.
-         * @param blocks [{userId, at}] as the server sends it; anything else in it is skipped.
+         *
+         * A linked server's person comes as {server, userId, at} (17g-3, protocol 61) and is kept by their store
+         * key; one whose server this device does not know yet waits (at most kMaxEntries) until resolvePending().
+         *
+         * @param blocks [{userId, at}] or [{server, userId, at}] as the server sends it; anything else in it is skipped.
          */
         void reset(const QJsonArray& blocks);
+
+        /** @brief Turns a server's fingerprint into its tag (PeerRef.h); empty while it is not known. */
+        using ServerResolver = std::function<QString(const QString& fingerprint)>;
+
+        /** @brief Where a login's remote blocks learn their servers' tags. */
+        void setServerResolver(ServerResolver resolver) { resolver_ = std::move(resolver); }
+
+        /** @brief Takes the login's remote blocks whose servers became known (PlexusPeersStore::serversChanged). */
+        void resolvePending();
+
+        /** @return How many remote blocks still wait for their server. */
+        int pendingCount() const { return static_cast<int>(pending_.size()); }
 
         /** @brief Forgets the list, at logout. */
         void clear();
@@ -101,7 +119,19 @@ namespace synapsys::network {
     private:
         BlockedUsers();
 
+        /** @brief A login's block of a linked server's person whose server is not known yet. */
+        struct Pending {
+            QString fingerprint;
+            QString userId;
+            qint64 atMs = 0;
+        };
+
+        /** @return Whether it went in (or was there); false while its server is not known. */
+        bool takeRemote(const Pending& p);
+
         QHash<QString, qint64> blocks_;
+        QList<Pending> pending_;
+        ServerResolver resolver_;
         QSet<QString> blockedBy_;
         Display display_ = Display::Placeholder;
     };

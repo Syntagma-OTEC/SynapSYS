@@ -63,7 +63,9 @@ namespace synapsys::utils::DmHistoryMode {
         DeviceAdded,      ///< The other person added a device (linked devices, 17d); safety words unchanged.
         DeviceRemoved,    ///< The other person removed a device.
         VerifiedByLink,   ///< This side opened the other's contact link and the keys matched (17b).
-        ServerKeyChanged  ///< The linked server the other person is on took a new key; this conversation was with the old (17g-2).
+        ServerKeyChanged, ///< The linked server the other person is on took a new key; this conversation was with the old (17g-2).
+        PeerForgotten,    ///< The other person's account is gone on their linked server; the conversation is closed (17g-3).
+        ServerBlocked     ///< This server's operator blocked the other person; the conversation is closed (17g-3).
     };
 
     /** @brief What to do in answer to one input. */

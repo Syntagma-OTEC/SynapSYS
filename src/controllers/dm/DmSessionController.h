@@ -55,6 +55,12 @@ class DmSessionController : public QObject {
     Q_OBJECT
 public:
     /**
+     * @brief Which conversations the home server closed (17g-3, DmConversationController::isClosed()): a linked
+     *        server's person's device sessions are kept for those until a new accept reopens them.
+     */
+    void setClosedTest(std::function<bool(const QString&)> closed) { closedTest_ = std::move(closed); }
+
+    /**
      * @struct PendingIncomingDmRequest
      * @brief A request from a peer, held until the user answers it.
      */
@@ -352,6 +358,16 @@ public slots:
      * @param fromUserId The peer.
      */
     void onDmSessionEndNoticed(const QString& fromUserId);
+
+    /**
+     * @brief The home server closed the conversation with a linked server's person (17g-3): their account is gone
+     *        there, or this server's operator blocked them. No word of theirs will come, so this one ends it here:
+     *        the device sessions and the agreement go, a held request from them goes without a word, a request out
+     *        to them is dropped. The row stays until the next start, its history with the line that closes it
+     *        (written by DmMessageController::recordClosedByServer() first).
+     * @param peerUserId Their store key.
+     */
+    void closeByServer(const QString& peerUserId);
 
     /** @brief MAGIC_PLEXUS_DM_LOOKUP_RESPONSE, as MessageController::plexusLookupAnswered() hands it on. */
     void onPlexusLookupAnswered(const QJsonObject& obj);
@@ -662,6 +678,21 @@ private:
 
     /** @brief Silent device requests from people whose identity is being fetched, by person. */
     QHash<QString, QList<PendingIncomingDmRequest>> parkedDeviceRequests_;
+
+    /** @brief Linked servers' people's device-session requests kept until their accept (deviceRequestStep() Park). */
+    QHash<QString, QList<dmwire::Request>> devicesBeforeAccept_;
+
+    /** @brief See setClosedTest(). */
+    std::function<bool(const QString&)> closedTest_;
+
+    /** @brief After a decline: the row goes, or is Active again while a conversation is here (plexuspeople::afterDecline). */
+    void afterDecline(const QString& userId);
+
+    /** @brief Another own device's request was accepted: the conversation starts here (plexuspeople::acceptWithoutRequestHere). */
+    void adoptAcceptElsewhere(const QString& peer);
+
+    /** @brief Completes the device sessions kept for @p peer until their accept. */
+    void takeParkedDevices(const QString& peer);
 
     /** @brief Users whose bundle prepareSessions() asked for and has not had. */
     QSet<QString> bundleWanted_;

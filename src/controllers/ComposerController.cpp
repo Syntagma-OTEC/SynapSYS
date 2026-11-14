@@ -86,7 +86,23 @@ ComposerController::ComposerController(
 }
 
 void ComposerController::setMaxFileBytes(qint64 bytes) {
+    homeMaxBytes_ = bytes > 0 ? bytes : ComposerAttachments::kDefaultMaxFileBytes;
     attachments_->setMaxFileBytes(bytes);
+}
+
+qint64 ComposerController::fileCapFor(const QString& peer) const {
+    if (!synapsys::network::peer::isRemote(peer)) return homeMaxBytes_;
+    return remoteCap_ ? remoteCap_(peer, homeMaxBytes_) : 0;
+}
+
+bool ComposerController::prepareAttachTarget() {
+    // A notebook, a channel, someone here: as before. A linked server's person: their server's limit and this one's.
+    const QString peer = dmPeer();
+    const qint64 cap = fileCapFor(peer);
+    if (synapsys::network::peer::isRemote(peer) && cap <= 0) return false;
+
+    for (ComposerAttachments* tray : { attachments_, gifSend_, previewImage_ }) tray->setMaxFileBytes(cap);
+    return true;
 }
 
 void ComposerController::retryAttachments() {
@@ -111,6 +127,7 @@ void ComposerController::pickAttachments() {
     if (paths.isEmpty()) return;
 
     settings.setValue(QStringLiteral("composer/attachDir"), QFileInfo(paths.first()).absolutePath());
+    if (!prepareAttachTarget()) return;
     attachments_->addFiles(paths, dmPeer());
     input_->setFocus();
 }
@@ -138,8 +155,8 @@ namespace {
 }
 
 void ComposerController::attachClicked() {
-    // Nothing goes to someone on a linked server but words in 17g-2a: attachments come with 17g-3.
-    if (synapsys::network::peer::isRemote(dmPeer())) return;
+    // To someone on a linked server only while their server takes files (17g-3).
+    if (!prepareAttachTarget()) return;
 
     // A notebook's "+" is Upload a file only: kept on this device, never uploaded.
     if (inNotebook()) {
@@ -254,10 +271,10 @@ void ComposerController::connectSignals() {
 
     connect(input_, &DynQTextEdit::attachButtonClicked, this, &ComposerController::attachClicked);
     connect(input_, &DynQTextEdit::filesOffered, this, [this](const QStringList& paths) {
-        if (!synapsys::network::peer::isRemote(dmPeer())) attachments_->addFiles(paths, dmPeer());
+        if (prepareAttachTarget()) attachments_->addFiles(paths, dmPeer());
     });
     connect(input_, &DynQTextEdit::imageDataOffered, this, [this](const QByteArray& bytes, const QString& name) {
-        if (!synapsys::network::peer::isRemote(dmPeer())) attachments_->addData(bytes, name, dmPeer());
+        if (prepareAttachTarget()) attachments_->addData(bytes, name, dmPeer());
     });
     connect(input_, &DynQTextEdit::gifButtonClicked, this, &ComposerController::openGifPicker);
 
@@ -276,7 +293,7 @@ void ComposerController::connectSignals() {
         preview_ = preview;
 
         // A picture is an attachment, which a channel may not allow; the card goes without it there.
-        const bool mayAttach = (!dmPeer().isEmpty() && !synapsys::network::peer::isRemote(dmPeer()))
+        const bool mayAttach = (!dmPeer().isEmpty() && prepareAttachTarget())
             || (dmPeer().isEmpty() && session_->canIn(channelId(), synapsys::model::AttachFiles));
         if (!image.isEmpty() && mayAttach) previewImage_->addData(image, QStringLiteral("preview"), dmPeer());
         showLinkPreview();
@@ -746,7 +763,7 @@ bool ComposerController::deliver(const QString& content, ComposerAttachments* im
 // --- GIFs: picked, fetched whole, sent at once as a message of their own ---
 
 void ComposerController::openGifPicker(QWidget* anchor) {
-    if (inNotebook() || synapsys::network::peer::isRemote(dmPeer())) return;
+    if (inNotebook() || !prepareAttachTarget()) return;
     if (!gifPicker_) {
         gifPicker_ = new GifPicker(gifs_, input_->window());
         connect(gifPicker_, &GifPicker::chosen, this, &ComposerController::sendGif);
@@ -885,7 +902,8 @@ void ComposerController::cancelMessageEdit() {
     // takes images, a channel only with the permission.
     const bool dm = !dmPeer().isEmpty();
     const bool remote = synapsys::network::peer::isRemote(dmPeer());
-    input_->setAttachmentsEnabled(inNotebook() || (dm && !remote) || (!dm && session_->canIn(channelId(), synapsys::model::AttachFiles)));
+    input_->setAttachmentsEnabled(inNotebook() || (dm && (!remote || fileCapFor(dmPeer()) > 0))
+                                  || (!dm && session_->canIn(channelId(), synapsys::model::AttachFiles)));
 }
 
 void ComposerController::beginReply(const QModelIndex& index) {

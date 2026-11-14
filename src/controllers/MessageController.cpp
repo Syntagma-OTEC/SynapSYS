@@ -6,6 +6,7 @@
 #include "src/network/BlockedUsers.h"
 #include "src/network/PeerRef.h"
 #include "src/network/PlexusPeersStore.h"
+#include "src/controllers/dm/PlexusPeople.h"
 #include "src/utils/AvatarStore.h"
 #include "src/utils/NCCrypt.h"
 #include "src/utils/TextSanitize.h"
@@ -1327,6 +1328,15 @@ void MessageController::handleDmRequestReject(const QJsonObject& obj) {
 void MessageController::handleDmSessionEnd(const QJsonObject& obj) {
     const QString fromUserId = obj["fromUserId"].toString();
     if (!dmwire::isPeer(fromUserId)) return;
+
+    // A linked server's person whose account is gone there, or whom this server's operator blocked (17g-3): no word
+    // of theirs will close it, so the server's does.
+    const plexuspeople::EndKind kind = plexuspeople::endKindOf(obj);
+    if (kind != plexuspeople::EndKind::Person) {
+        emit dmClosedByServer(fromUserId, kind == plexuspeople::EndKind::Forgotten);
+        return;
+    }
+
     const QString toUserId = obj["toUserId"].toString();
     emit dmSessionEnded(fromUserId, dmwire::isPeer(toUserId) ? toUserId : QString());
 }
@@ -1951,6 +1961,8 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_PLEXUS_LINKS_CHANGED:        emit plexusFrame(magic, obj); break;
     case MAGIC_PLEXUS_PEERS_FETCH_RESPONSE: handlePlexusPeers(obj); break;
     case MAGIC_PLEXUS_PEERS_CHANGED:        emit plexusPeersChanged(); break;
+    case MAGIC_PLEXUS_PROFILES_FETCH_RESPONSE:
+    case MAGIC_PLEXUS_PROFILE_CHANGED:      handlePlexusProfiles(magic, obj); break;
     case MAGIC_PLEXUS_DM_LOOKUP_RESPONSE:   emit plexusLookupAnswered(obj); break;
     case MAGIC_PLEXUS_DM_STATUS:
         if (const auto status = dmwire::parseStatus(obj)) emit plexusDmStatus(*status);
@@ -1986,6 +1998,10 @@ namespace {
             case MAGIC_PLEXUS_DM_LOOKUP_RESPONSE:
             case MAGIC_PLEXUS_DM_STATUS:
             case MAGIC_ERROR:            // a remote frame's refusal: {error, toServer, toUserId}
+            case MAGIC_BLOCK_SET_RESPONSE:          // 17g-3: {server, userId, ...} for a linked server's person
+            case MAGIC_BLOCKS_CHANGED:
+            case MAGIC_PLEXUS_PROFILES_FETCH_RESPONSE:
+            case MAGIC_PLEXUS_PROFILE_CHANGED:
                 return true;
             default:
                 return false;
@@ -2028,6 +2044,8 @@ bool MessageController::takePlexusForm(const QByteArray& rawData, quint32 magic,
 
     // The lookup and the status are about a linked server whatever they carry; a local frame keeps plain ids.
     if (!mark.remote) {
+        // Profiles are only ever a linked server's people's (17g-3): one that names no server is nobody's.
+        if (magic == MAGIC_PLEXUS_PROFILES_FETCH_RESPONSE || magic == MAGIC_PLEXUS_PROFILE_CHANGED) return false;
         if (magic == MAGIC_PLEXUS_DM_LOOKUP_RESPONSE || magic == MAGIC_PLEXUS_DM_STATUS) {
             // A lookup refused before any server was named (NOT_LINKED for an alias it does not know) passes on.
             if (magic == MAGIC_PLEXUS_DM_STATUS) return false;
@@ -2100,6 +2118,46 @@ bool MessageController::takePlexusForm(const QByteArray& rawData, quint32 magic,
     return true;
 }
 
+void MessageController::handlePlexusProfiles(quint32 magic, const QJsonObject& obj) {
+    const auto server = network::PlexusPeersStore::instance().byFingerprint(dmwire::serverMarkOf(obj).fingerprint);
+    if (!server) return;
+
+    // One person pushed, or the answer's list; either way only well-formed ones, their names cleaned.
+    QList<plexuspeople::Profile> profiles;
+    if (magic == MAGIC_PLEXUS_PROFILE_CHANGED) {
+        // takePlexusForm() made the userId a store key; read as the list's entries are.
+        QJsonObject one = obj;
+        one["userId"] = network::peer::userIdOf(obj.value("userId").toString());
+        if (network::peer::tagOf(obj.value("userId").toString()) != server->tag) return;
+        if (const auto p = plexuspeople::parseProfile(one, server->tag)) profiles << *p;
+    } else {
+        if (!isSuccessStatus(obj)) {
+            qWarning() << "Plexus: profiles from" << server->alias << "were refused:" << obj["error"].toString();
+            emit plexusProfilesRefused(server->tag, obj["error"].toString());
+            return;
+        }
+        profiles = plexuspeople::parseProfiles(obj.value("profiles").toArray(), server->tag);
+    }
+    // Only people this device asked about or has a conversation with; a push only for those with a row.
+    const bool pushed = magic == MAGIC_PLEXUS_PROFILE_CHANGED;
+    profiles.erase(std::remove_if(profiles.begin(), profiles.end(),
+                                  [this, pushed](const plexuspeople::Profile& p) { return !profileWanted_ || !profileWanted_(p.peer, pushed); }),
+                   profiles.end());
+    if (profiles.isEmpty()) return;
+
+    QStringList peers;
+    QStringList pictures;
+    for (const plexuspeople::Profile& p : std::as_const(profiles)) {
+        network::PlexusPeersStore::instance().noteProfile(p.peer, p.username, p.displayName, p.avatarHash);
+        peers << p.peer;
+        if (!p.avatarHash.isEmpty()) pictures << p.avatarHash;
+    }
+
+    // Their pictures as any member's: by hash, kept on disk by hash (the server rebuilt them, 17g-3 decision 6).
+    if (!pictures.isEmpty()) requestPictures(pictures);
+    emit plexusProfilesTaken(peers);
+}
+
 void MessageController::handlePlexusPeers(const QJsonObject& obj) {
     if (!isSuccessStatus(obj)) {
         qWarning() << "Plexus: the linked servers could not be fetched:" << obj["error"].toString();
@@ -2107,6 +2165,12 @@ void MessageController::handlePlexusPeers(const QJsonObject& obj) {
         return;
     }
     network::PlexusPeersStore::instance().applyPeers(network::PlexusPeersStore::parsePeers(obj["servers"].toArray()));
+
+    // Their icons, fetched like avatars, for the badges (17g-3).
+    QStringList icons;
+    for (const network::PlexusPeersStore::Server& s : network::PlexusPeersStore::instance().linked())
+        if (!s.iconHash.isEmpty()) icons << s.iconHash;
+    if (!icons.isEmpty()) requestPictures(icons);
     emit plexusPeersAnswered();
 
     // What waited for them is read again now, in the order it came, each under its own mailbox mark; still

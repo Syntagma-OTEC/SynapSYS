@@ -14,6 +14,7 @@
 #include <functional>
 
 class ChatPage;
+class QTimer;
 class NewMessageDialog;
 class RemoteProfilePanel;
 class UsersTreeModel;
@@ -63,6 +64,15 @@ namespace synapsys::controller {
         /** @brief Shows or hides the open conversation's profile panel (its header's info button). */
         void setProfileShown(bool shown);
 
+        /** @brief Pictures were stored or decoded (imagesStored, AvatarCache::avatarReady): repainted a moment later, together. */
+        void picturesStored();
+
+        /** @return How a linked server's person's name shows beside name@alias: display name, username, or "#<userId>" (17g-3). */
+        static QString nameShown(const QString& peer);
+
+        /** @return A linked server's person's picture hash; empty for none (17g-3). */
+        static QString pictureHashOf(const QString& peer);
+
     signals:
         /** @brief "Request settings" in the Requests view: User Settings › Privacy. */
         void requestSettingsWanted();
@@ -74,6 +84,11 @@ namespace synapsys::controller {
         void localNameUnknown(const QString& name);
 
     private:
+        /** @brief Every place a linked server's person's picture or a server's badge shows draws again. */
+        void repaintPictures();
+
+        QTimer* repaintSoon_ = nullptr;
+
         /** @brief The Requests view's cards and header again. */
         void refreshRequests();
 

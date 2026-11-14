@@ -62,8 +62,12 @@ public:
     /** @brief Where a linked server's person's server alias comes from, for the badge on their picture; empty for none. */
     void setServerOf(std::function<QString(const QString&)> serverOf) { serverOf_ = std::move(serverOf); }
 
+    /** @brief Where a linked server's person's picture hash comes from (17g-3); empty for none. */
+    void setPictureOf(std::function<QString(const QString&)> pictureOf) { pictureOf_ = std::move(pictureOf); }
+
 private:
     std::function<bool(const QString&)> mutedTest_;
     std::function<RowLine(const QString&)> rowLine_;
     std::function<QString(const QString&)> serverOf_;
+    std::function<QString(const QString&)> pictureOf_;
 };

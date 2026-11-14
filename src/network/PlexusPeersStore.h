@@ -15,7 +15,7 @@
  * tag, and its people new conversations (intended: the key changed).
  *
  * Also keeps the names of people on linked servers as their server told them,
- * for "name@alias" (no profile cache before 17g-3).
+ * for "name@alias", and since 17g-3 their display names and picture hashes.
  */
 
 #pragma once
@@ -62,6 +62,19 @@ namespace synapsys::network {
             bool up = false;        ///< Its link is up now.
             bool dm = false;        ///< It carries DMs (feature dm/v1).
             bool logForked = false; ///< This server found its key log forked: no new keys from it.
+            QString name;           ///< The name it gives itself (PEERS `name`, cleaned); empty when not said (17g-3).
+            QString iconHash;       ///< Its icon's hash, fetched like avatars (PEERS `iconHash`); empty for none (17g-3).
+            int maxFileMb = 0;      ///< Largest file it takes from here (PEERS `maxFileMb`, not kept on disk); 0 = no files.
+                                    ///< While its link is down (PEERS says 0) the last cap said while up is kept.
+        };
+
+        /**
+         * @struct Profile
+         * @brief A linked server's person's profile, as PROFILES_FETCH / PROFILE_CHANGED gave it (17g-3).
+         */
+        struct Profile {
+            QString displayName;    ///< Cleaned and capped; empty for none.
+            QString avatarHash;     ///< 64 lower-case hex digits; empty for none.
         };
 
         /** @return The one store. */
@@ -113,6 +126,22 @@ namespace synapsys::network {
         /** @return The name of a remote person as their server last told it; empty when none. */
         QString nameOf(const QString& peerKey) const { return names_.value(peerKey); }
 
+        /** @return A remote person's profile as last heard; empty fields when none. */
+        Profile profileOf(const QString& peerKey) const { return profiles_.value(peerKey); }
+
+        /**
+         * @brief Takes a remote person's profile (17g-3): their username as noteName() does, their display name and
+         *        picture hash.
+         * @param peerKey Their remote store key.
+         * @param username Their username (utils::isValidUsername()); the profile is not taken without one.
+         * @param displayName Cleaned already (plexuspeople::parseProfile()); empty for none.
+         * @param avatarHash 64 lower-case hex digits; empty for none.
+         */
+        void noteProfile(const QString& peerKey, const QString& username, const QString& displayName, const QString& avatarHash);
+
+        /** @brief Forgets a remote person's display name and picture (their account is gone there, or blocked); the name stays for history. */
+        void forgetProfile(const QString& peerKey);
+
         /**
          * @brief Notes a remote person's name.
          * @param peerKey Their remote store key.
@@ -156,6 +185,7 @@ namespace synapsys::network {
         QStringList order_;                ///< Tags, oldest heard first, for kMaxServers.
         QHash<QString, QString> names_;    ///< Remote store key -> username.
         QStringList nameOrder_;            ///< Oldest first, for kMaxNames.
+        QHash<QString, Profile> profiles_; ///< Remote store key -> profile; only for keys in names_.
         bool fetched_ = false;
         QStringList superseded_;           ///< Tags whose server took a new key for the same alias, oldest first.
     };

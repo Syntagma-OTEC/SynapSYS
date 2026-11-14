@@ -3,7 +3,7 @@
  * @brief A server's badge, as the cross-server DM boards draw it: the server's letter on its color (17g-2b).
  *
  * Put at the bottom right of a linked server's person's picture, after their name on a message, and in a
- * conversation's "Carried by" chip. A server's own icon comes with profiles (17g-3).
+ * conversation's "Carried by" chip. A linked server that has an icon shows it there instead (17g-3).
  * @author SashexSRB
  */
 
@@ -12,6 +12,8 @@
 #include <QColor>
 #include <QRectF>
 #include <QString>
+
+#include <functional>
 
 class QPainter;
 
@@ -22,6 +24,12 @@ namespace synapsys::ui::plexus {
 
     /** @return The letter on a server's badge: the first of its name, in upper case. */
     QString badgeLetter(const QString& serverName);
+
+    /**
+     * @brief Where a server's icon is found, by the name its badge is drawn for (17g-3): the icon's hash, empty for
+     *        none. Set once by the app; without it every badge is a letter.
+     */
+    void setIconSource(std::function<QString(const QString& serverName)> iconHashOf);
 
     /**
      * @brief Paints a server's badge.
@@ -43,7 +51,12 @@ namespace synapsys::ui::plexus {
      * @param serverName Their server's alias; no badge when empty.
      * @param badge The badge's side (14 in the list, 16-18 on cards, 22 in the profile).
      * @param ringColor What the picture sits on, for the badge's border.
+     * @param pictureHash Their picture's hash (17g-3): drawn from AvatarStore, cached under "plexus:" + the hash, once
+     *        held and decoded; their initial until then, or for none.
      */
     void paintPersonWithBadge(QPainter* painter, const QRect& box, const QString& name, const QString& serverName, int badge,
-                              const QColor& ringColor);
+                              const QColor& ringColor, const QString& pictureHash = QString());
+
+    /** @return The key a linked server's person's picture is cached under: by its hash, never by a name (17g-3). */
+    QString pictureKey(const QString& pictureHash);
 }

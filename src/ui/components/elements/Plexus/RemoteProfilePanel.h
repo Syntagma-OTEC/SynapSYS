@@ -16,7 +16,7 @@ class QLabel;
  * @brief Their picture with their server's badge, name and name@alias; which server carries them and what it
  *        sees; whether safety words were compared.
  *
- * Copy contact link and Block come with 17g-3; names and pictures beyond the username too.
+ * Copy contact link and Block come with 17g-3b; display names and pictures from their profile (17g-3a).
  */
 class RemoteProfilePanel : public QFrame {
     Q_OBJECT
@@ -25,13 +25,15 @@ public:
 
     /**
      * @brief Whom it shows.
-     * @param name Their username ("#<userId>" while not known).
+     * @param name Their display name, else their username ("#<userId>" while not known).
      * @param address name@alias.
      * @param alias Their server's alias here.
      * @param home This server, as its saved entry names it.
      * @param verified Whether safety words were compared.
+     * @param pictureHash Their picture's hash (17g-3); empty for their initial.
      */
-    void setPerson(const QString& name, const QString& address, const QString& alias, const QString& home, bool verified);
+    void setPerson(const QString& name, const QString& address, const QString& alias, const QString& home, bool verified,
+                   const QString& pictureHash = QString());
 
     /** @return Its words, top to bottom, for the UI harness. */
     QStringList texts() const;
@@ -48,6 +50,7 @@ private:
     QString alias_;
     QString home_;
     bool verified_ = false;
+    QString pictureHash_;
 
     PersonPicture* picture_ = nullptr;
     QLabel* nameLabel_ = nullptr;

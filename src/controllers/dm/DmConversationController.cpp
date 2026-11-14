@@ -183,6 +183,7 @@ void DmConversationController::resetUnreadState() {
     unreadExtra_ = {};
     latest_.clear();
     unreadLoaded_ = false;
+    closed_.clear();
 }
 
 void DmConversationController::connectSignals() {
@@ -483,9 +484,19 @@ void DmConversationController::refreshDmComposerState() {
     const QString peer = session_->currentDmPeerId();
     ChatPage* page = uiController_->chatPage();
 
-    // Words only to someone on a linked server in 17g-2a: no attachments (17g-3), the "+" hidden.
+    // Files to someone on a linked server only while their server takes them and the conversation is open both ways
+    // (17g-3, ComposerController's rule); else the "+" is hidden.
     if (auto* edit = qobject_cast<DynQTextEdit*>(ui_->inputMessage))
-        edit->setAttachmentsEnabled(!network::peer::isRemote(peer));
+        edit->setAttachmentsEnabled(!network::peer::isRemote(peer) || (attachmentsAllowed_ && attachmentsAllowed_(peer)));
+
+    // Closed by the home server (17g-3): the line in the conversation says why and what to do.
+    if (closed_.contains(peer)) {
+        page->clearComposerNotice();
+        ui_->inputMessage->setEnabled(false);
+        ui_->inputMessage->setPlaceholderText(
+            QCoreApplication::translate("DmConversationController", "placeholder.messageClosed"));
+        return;
+    }
 
     if (BlockedUsers::instance().contains(peer)) {
         wireBlockNotice();
@@ -537,17 +548,32 @@ void DmConversationController::wireBlockNotice() {
 
     // Unblock, from the notice: for whoever the open conversation is with when it is clicked.
     connect(uiController_->chatPage()->composerNotice(), &synapsys::ui::ComposerNotice::actionClicked, this, [this] {
+        // A linked server's person too (17g-3): by their store key.
         const QString peer = session_->currentDmPeerId();
-        if (!peer.isEmpty() && !network::peer::isRemote(peer) && synapsys::network::BlockedUsers::instance().contains(peer))
-            uiController_->requestBlockChange(peer.toULongLong(), false);
+        if (!peer.isEmpty() && synapsys::network::BlockedUsers::instance().contains(peer))
+            uiController_->requestBlockChangeKey(peer, false);
     });
+}
+
+void DmConversationController::markClosed(const QString& peerUserId) {
+    if (peerUserId.isEmpty() || closed_.contains(peerUserId)) return;
+
+    closed_.insert(peerUserId);
+    if (peerUserId == session_->currentDmPeerId()) refreshDmComposerState();
 }
 
 void DmConversationController::onConversationUpsertRequested(const QString& peerUserId, const QString& displayName,
                                                                DmConversationsModel::SessionState state, bool ephemeral) {
+    // A new request or session with someone the home server closed opens it again: its kept row takes the new
+    // state (a request is Pending again, not the old Active) and the composer opens.
+    const bool reopened = closed_.remove(peerUserId) > 0;
     const bool isNew = !model_->hasConversation(peerUserId);
     model_->upsertConversation(peerUserId, displayName, state, ephemeral);
     if (isNew) refreshPeerProfile(peerUserId);
+    if (reopened && !isNew) {
+        model_->setSessionState(peerUserId, state);
+        if (peerUserId == session_->currentDmPeerId()) refreshDmComposerState();
+    }
 
     ensureUnreadLoaded();
     if (isNew && unread_.value(peerUserId) > 0)
@@ -563,6 +589,7 @@ void DmConversationController::onConversationVerifiedChanged(const QString& peer
 }
     
 void DmConversationController::onConversationRemoved(const QString& peerUserId) {
+    closed_.remove(peerUserId);
     model_->removeConversation(peerUserId);
     if (unread_.remove(peerUserId) > 0) unreadSaveTimer_->start(1000);
     session_->clearEphemeralMessages(peerUserId);

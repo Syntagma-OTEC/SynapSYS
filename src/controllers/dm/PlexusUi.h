@@ -200,6 +200,7 @@ namespace synapsys::controller::plexusui {
         QString name;          ///< Their username, or "#<userId>" while it is not known.
         QString address;       ///< name@alias for a linked server's person; the name for one here.
         QString alias;         ///< Their server's alias here; empty for one here.
+        QString pictureHash;   ///< A linked server's person's picture hash (17g-3); empty for none.
         QString preview;       ///< Body Text: the sanitized preview.
         qint64 receivedMs = 0;
         Body body = Body::Text;

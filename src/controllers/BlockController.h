@@ -8,6 +8,8 @@
 #include <QObject>
 #include <QString>
 
+#include <functional>
+
 namespace synapsys::network { class SocketManager; }
 namespace synapsys::ui { class IUserPrompts; }
 
@@ -31,6 +33,12 @@ namespace synapsys::controller {
         BlockController(UiController* uiController, MessageController* messageController,
                         network::SocketManager* socketManager, ui::IUserPrompts* prompts, QObject* parent = nullptr);
 
+        /**
+         * @brief Where a model's number for a linked server's person (peer::numericId()) turns back into their store
+         *        key, for a card or menu that knows them only by it; empty when it is nobody known.
+         */
+        void setRemoteKeyOf(std::function<QString(quint64)> keyOf) { remoteKeyOf_ = std::move(keyOf); }
+
     public slots:
         /**
          * @brief Blocks someone, once the user says yes, or unblocks them at once.
@@ -39,12 +47,23 @@ namespace synapsys::controller {
          */
         void requestChange(quint64 userId, bool block);
 
+        /**
+         * @brief The same by store key (17g-3): someone here, or a linked server's person, whose block their home
+         *        server keeps as any other. An address nobody was found at is blocked on this device only.
+         * @param peerKey Who.
+         * @param block Whether to block them.
+         */
+        void requestChangeKey(const QString& peerKey, bool block);
+
+
     private:
         /** @brief Tells why the server refused a block or an unblock; nothing when it did not. */
         void onAnswered(const QString& userId, const QString& error);
 
-        /** @return What @p userId is shown as, from the member list; a neutral phrase for someone not in it. */
-        QString nameOf(quint64 userId) const;
+        /** @return What @p peerKey is shown as: name@alias, or from the member list; a neutral phrase for someone not known. */
+        QString nameOf(const QString& peerKey) const;
+
+        std::function<QString(quint64)> remoteKeyOf_;
 
         UiController* uiController_;
         MessageController* messageController_;

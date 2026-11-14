@@ -183,10 +183,13 @@ namespace synapsys::controller::dmwire {
      * @param ownListVersion One's own list version.
      * @param messageId For an edit, the message it changes; empty for a send.
      * @param sendId For someone on a linked server (17g-2): the send's id the status names; empty otherwise.
+     * @param files For someone on a linked server (17g-3): the attachment ids its server pushes before it; only with a
+     *        send id, never more than 10, left out when empty.
      */
     inline QJsonObject envelope(const QString& toUserId, qint64 timestampMs, const crypto::DmMessageCrypto::Encrypted& body,
                                 const QJsonArray& keys, quint32 listVersion, quint32 ownListVersion,
-                                const QString& messageId = QString(), const QString& sendId = QString()) {
+                                const QString& messageId = QString(), const QString& sendId = QString(),
+                                const QStringList& files = QStringList()) {
         QJsonObject out{
             {"toUserId", toUserId},
             {"timestamp", QString::number(timestampMs)},
@@ -198,6 +201,7 @@ namespace synapsys::controller::dmwire {
         };
         if (!messageId.isEmpty()) out["messageId"] = messageId;
         if (!sendId.isEmpty()) out["sendId"] = sendId;
+        if (!sendId.isEmpty() && !files.isEmpty()) out["files"] = QJsonArray::fromStringList(files.mid(0, 10));
         return out;
     }
 

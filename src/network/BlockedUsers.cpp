@@ -10,6 +10,8 @@
 #include <QJsonObject>
 #include <QSettings>
 
+#include <algorithm>
+
 namespace synapsys::network {
 
 namespace {
@@ -36,23 +38,52 @@ BlockedUsers::BlockedUsers() {
 void BlockedUsers::reset(const QJsonArray& blocks) {
     blocks_.clear();
     blockedBy_.clear();
+    pending_.clear();
 
     // No more than the server would keep: a list past it did not come from one.
     for (const QJsonValue& v : blocks) {
-        if (blocks_.size() >= kMaxEntries) break;
+        if (blocks_.size() + pending_.size() >= kMaxEntries) break;
 
         const QJsonObject o = v.toObject();
         const QString id = o.value("userId").toString();
-        if (isUserId(id)) blocks_.insert(id, qMax<qint64>(0, o.value("at").toString().toLongLong()));
+        const qint64 at = qMax<qint64>(0, o.value("at").toString().toLongLong());
+
+        // A linked server's person (17g-3): by their server's fingerprint, never read as someone here.
+        if (o.contains("server")) {
+            const Pending p{ peer::normalFingerprint(o.value("server").toString()), id, at };
+            if (p.fingerprint.isEmpty() || !peer::isUserId(id) || id.toULongLong() >= (quint64(1) << 63)) continue;
+            if (!takeRemote(p)) pending_.append(p);
+            continue;
+        }
+        if (!peer::isRemote(id) && isUserId(id)) blocks_.insert(id, at);
     }
 
     emit changed(QString());
+}
+
+bool BlockedUsers::takeRemote(const Pending& p) {
+    const QString tag = resolver_ ? resolver_(p.fingerprint) : QString();
+    const QString key = peer::remoteKey(tag, p.userId);
+    if (key.isEmpty()) return false;
+
+    if (!blocks_.contains(key) && blocks_.size() < kMaxEntries) blocks_.insert(key, p.atMs);
+    return true;
+}
+
+void BlockedUsers::resolvePending() {
+    if (pending_.isEmpty()) return;
+
+    const int before = static_cast<int>(pending_.size());
+    pending_.erase(std::remove_if(pending_.begin(), pending_.end(), [this](const Pending& p) { return takeRemote(p); }),
+                   pending_.end());
+    if (pending_.size() != before) emit changed(QString());
 }
 
 void BlockedUsers::clear() {
     const bool had = !blocks_.isEmpty();
     blocks_.clear();
     blockedBy_.clear();
+    pending_.clear();
     if (had) emit changed(QString());
 }
 

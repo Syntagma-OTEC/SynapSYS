@@ -8,14 +8,21 @@
 
 #include "src/theme/Typography.h"
 #include "src/ui/Avatars.h"
+#include "src/utils/AvatarCache.h"
+#include "src/utils/AvatarStore.h"
 
 #include <QFont>
+#include <QHash>
+#include <QImage>
+#include <QPixmap>
+#include <QSet>
 #include <QFontMetricsF>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPaintDevice>
 
 #include <algorithm>
+#include <cmath>
 
 namespace synapsys::ui::plexus {
 
@@ -27,6 +34,44 @@ QColor badgeColor(const QString& serverName) {
 QString badgeLetter(const QString& serverName) {
     const QString name = serverName.trimmed();
     return name.isEmpty() ? QStringLiteral("?") : name.left(1).toUpper();
+}
+
+namespace {
+    std::function<QString(const QString&)>& iconSource() {
+        static std::function<QString(const QString&)> source;
+        return source;
+    }
+
+    /**
+     * @return A server's icon, @p side device pixels across; null while it is not held or does not decode.
+     *
+     * Decoded once per icon and size, on the first paint that needs it (icons are few, and come through
+     * AvatarCache::decodeUntrusted() like any picture another party chose); kept for the run, a few dozen at most.
+     */
+    QPixmap iconPixmap(const QString& hash, int side) {
+        static QHash<QString, QPixmap> cache;
+        static QSet<QString> failed;
+        const QString key = hash + QLatin1Char('/') + QString::number(side);
+        if (const auto it = cache.constFind(key); it != cache.constEnd()) return *it;
+        if (failed.contains(key)) return {};
+
+        const QString base64 = synapsys::utils::AvatarStore::instance().get(hash);
+        if (base64.isEmpty()) return {};   // asked for; drawn once it is stored
+        const QImage image = AvatarCache::decodeUntrusted(QByteArray::fromBase64(base64.toLatin1()));
+        if (image.isNull()) {
+            if (failed.size() < 256) failed.insert(key);
+            return {};
+        }
+
+        if (cache.size() >= 64) cache.clear();
+        const QPixmap pm = QPixmap::fromImage(image.scaled(side, side, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation));
+        cache.insert(key, pm);
+        return pm;
+    }
+}
+
+void setIconSource(std::function<QString(const QString&)> iconHashOf) {
+    iconSource() = std::move(iconHashOf);
 }
 
 void paintBadge(QPainter* painter, const QRectF& box, const QString& serverName, qreal radius, const QColor& ring, qreal ringWidth) {
@@ -41,8 +86,25 @@ void paintBadge(QPainter* painter, const QRectF& box, const QString& serverName,
         painter->drawRoundedRect(box, radius, radius);
         inner = box.adjusted(ringWidth, ringWidth, -ringWidth, -ringWidth);
     }
-    painter->setBrush(badgeColor(serverName));
     const qreal innerRadius = std::max<qreal>(1, radius - (ring.isValid() ? ringWidth / 2 : 0));
+
+    // Its own icon where it has one (17g-3), in the badge's rounded square; else its letter on its color.
+    const QString iconHash = iconSource() ? iconSource()(serverName) : QString();
+    const qreal ratio = painter->device() ? painter->device()->devicePixelRatioF() : 1.0;
+    const int side = std::max(1, int(std::ceil(std::max(inner.width(), inner.height()) * ratio)));
+    const QPixmap icon = iconHash.isEmpty() ? QPixmap() : iconPixmap(iconHash, side);
+    if (!icon.isNull()) {
+        QPainterPath clip;
+        clip.addRoundedRect(inner, innerRadius, innerRadius);
+        painter->setClipPath(clip, Qt::IntersectClip);
+        const QRectF source((icon.width() - side) / 2.0, (icon.height() - side) / 2.0, side, side);
+        painter->setRenderHint(QPainter::SmoothPixmapTransform, true);
+        painter->drawPixmap(inner, icon, source);
+        painter->restore();
+        return;
+    }
+
+    painter->setBrush(badgeColor(serverName));
     painter->drawRoundedRect(inner, innerRadius, innerRadius);
 
     // The letter in the badge role, white, scaled to about half the badge's height (the boards' 7-10 px).
@@ -58,9 +120,16 @@ void paintBadge(QPainter* painter, const QRectF& box, const QString& serverName,
     painter->restore();
 }
 
+QString pictureKey(const QString& pictureHash) {
+    return pictureHash.isEmpty() ? QString() : QStringLiteral("plexus:") + pictureHash;
+}
+
 void paintPersonWithBadge(QPainter* painter, const QRect& box, const QString& name, const QString& serverName, int badge,
-                          const QColor& ringColor) {
-    painter->drawPixmap(box, avatar::of(name, QString(), box.width()));
+                          const QColor& ringColor, const QString& pictureHash) {
+    // Their picture once it is held and decoded (repainted on AvatarCache::avatarReady), their initial until then.
+    // Kept under its hash: one picture is one entry, whoever shows it and whatever name it is shown with.
+    const QString picture = pictureHash.isEmpty() ? QString() : synapsys::utils::AvatarStore::instance().get(pictureHash);
+    painter->drawPixmap(box, avatar::of(name, picture, box.width(), false, picture.isEmpty() ? QString() : pictureKey(pictureHash)));
     if (serverName.isEmpty()) return;
 
     // Out past the picture's edge by a fifth of the badge, as the boards set it (-3 px of a 14-18 px badge).

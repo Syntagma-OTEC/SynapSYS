@@ -351,6 +351,18 @@ private slots:
         QVERIFY(!dmwire::isSendId(QStringLiteral("abc")));
         const QJsonObject env = dmwire::envelope(key, 1, { random(40), random(24) }, QJsonArray(), 1, 1, QString(), sendId);
         QCOMPARE(env["sendId"].toString(), sendId);
+        QVERIFY(!env.contains("files"));
+
+        // Its files (17g-3): only with a send id, at most ten, left out when there are none.
+        QStringList files;
+        for (int i = 0; i < 12; ++i) files << QString(32, QLatin1Char("0123456789ab"[i]));
+        const QJsonObject withFiles = dmwire::envelope(key, 1, { random(40), random(24) }, QJsonArray(), 1, 1, QString(), sendId, files);
+        QCOMPARE(withFiles["files"].toArray().size(), 10);
+        QCOMPARE(withFiles["files"].toArray().first().toString(), files.first());
+        QVERIFY(!dmwire::envelope(QStringLiteral("5"), 1, { random(40), random(24) }, QJsonArray(), 1, 1, QString(), QString(), files)
+                     .contains("files"));
+        QVERIFY(!dmwire::envelope(key, 1, { random(40), random(24) }, QJsonArray(), 1, 1, QString(), sendId, QStringList())
+                     .contains("files"));
     }
 
     void incomingRemoteIdsBecomeStoreKeys() {

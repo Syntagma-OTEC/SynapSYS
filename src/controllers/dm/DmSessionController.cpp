@@ -22,6 +22,7 @@
 #include "src/network/DmHistoryStore.h"
 #include "src/network/DmSessionStore.h"
 #include "src/network/DmConversationState.h"
+#include "src/controllers/dm/PlexusPeople.h"
 #include "src/controllers/dm/PlexusUi.h"
 #include "src/network/DeviceList.h"
 #include "src/network/ContactLink.h"
@@ -341,7 +342,15 @@ void DmSessionController::declineHeld(const QString& userId) {
     // nothing, so the sender never learns it was seen.
     socketManager_->sendDmRequestReject(userId, held->fromDeviceId);
     if (ownControlSender_) ownControlSender_(utils::DmControl::encodeRequestAnswered(userId, false));
-    if (!dmconv::exists(session_->dmAccountId(), userId, ownUserId())) emit conversationRemoved(userId);
+    afterDecline(userId);
+}
+
+void DmSessionController::afterDecline(const QString& userId) {
+    // No conversation here: the row goes. One still here: Active again, so a forged or repeated request never hides it.
+    if (plexuspeople::afterDecline(dmconv::exists(session_->dmAccountId(), userId, ownUserId())) == plexuspeople::AfterDecline::RemoveRow)
+        emit conversationRemoved(userId);
+    else
+        emit conversationSessionStateChanged(userId, DmConversationsModel::SessionState::Active);
 }
 
 void DmSessionController::refreshVerifiedBadge(const QString& userId) {
@@ -839,6 +848,20 @@ void DmSessionController::onDmRequestReceived(const dmwire::Request& r) {
     // A device session from a linked server's person only for a conversation held here; any other is a request,
     // held like one (17g-2).
     if (r.device && network::peer::isRemote(fromUserId) && !dmconv::exists(session_->dmAccountId(), fromUserId, ownUserId())) {
+        // ... except while this account's own request to them is out (another own device sent it, 17g-3 E2E) or the
+        // home server closed the conversation here: then it is kept until their accept makes the conversation, and
+        // completed then, as on a first acceptance. Never a Requests card (nor a hidden row) for it.
+        if (!pendingOutgoingDmRequests_.contains(fromUserId)) restorePendingFirst(fromUserId);
+        const auto out = pendingOutgoingDmRequests_.constFind(fromUserId);
+        const bool requestOut = out != pendingOutgoingDmRequests_.constEnd() && out->remote && out->firstSent;
+        const bool closed = closedTest_ && closedTest_(fromUserId);
+        if (plexuspeople::deviceRequestStep(false, requestOut, closed) == plexuspeople::DeviceRequestStep::Park) {
+            QList<dmwire::Request>& parked = devicesBeforeAccept_[fromUserId];
+            if (parked.size() < 16) parked.append(r);
+            while (devicesBeforeAccept_.size() > 64) devicesBeforeAccept_.erase(devicesBeforeAccept_.begin());
+            qInfo() << "Plexus: a device session from" << fromUserId << "kept until the accept";
+            return;
+        }
         holdRemoteRequest(r);
         return;
     }
@@ -960,7 +983,7 @@ void DmSessionController::onRequestAnsweredElsewhere(const QString& peerUserId, 
             if (auto held = pendingIncomingDmRequests_.find(peerUserId); held != pendingIncomingDmRequests_.end()) held->silent = true;
         } else {
             network::FirstContactStore::instance().drop(peerUserId);
-            if (!dmconv::exists(session_->dmAccountId(), peerUserId, ownUserId())) emit conversationRemoved(peerUserId);
+            afterDecline(peerUserId);
         }
         return;
     }
@@ -1358,6 +1381,18 @@ void DmSessionController::onDmIdentityFailed(const QString& userId, const QStrin
 void DmSessionController::onDmRequestAccepted(const QString& fromUserId, const QString& fromDeviceId) {
     Q_UNUSED(fromDeviceId)
     if (!pendingOutgoingDmRequests_.contains(fromUserId)) restorePendingFirst(fromUserId);
+
+    // A linked server's person accepted a request another own device sent, and this device holds none of it (its
+    // peer-pending word missed, or came after the sync log made the conversation): the conversation starts here as on
+    // a first acceptance, and this device sets up its own sessions with their devices (17g-3 E2E).
+    const QString account = session_->dmAccountId();
+    if (plexuspeople::acceptWithoutRequestHere(network::peer::isRemote(fromUserId), network::peer::isUnanswered(fromUserId),
+                                               dmconv::exists(account, fromUserId, ownUserId()), DmSessionStore::existsAny(account, fromUserId),
+                                               pendingOutgoingDmRequests_.contains(fromUserId))
+        == plexuspeople::AcceptStep::Adopt) {
+        adoptAcceptElsewhere(fromUserId);
+        return;
+    }
     if (!pendingOutgoingDmRequests_.contains(fromUserId)) return;
 
     // To a linked server: an accept for a request that never went is nobody's (its sessions are stored already).
@@ -1381,11 +1416,38 @@ void DmSessionController::onDmRequestAccepted(const QString& fromUserId, const Q
         emit conversationSessionStateChanged(fromUserId, DmConversationsModel::SessionState::Active);
         emit dmSessionEstablished(fromUserId, p.ephemeral);
         emit outgoingRequestAccepted(fromUserId);
+        takeParkedDevices(fromUserId);
 
         qInfo() << "DM request accepted by" << fromUserId;
     } catch (const std::exception& e) {
         qWarning() << "Failed to persist accepted session with" << fromUserId << ":" << e.what();
     }
+}
+
+void DmSessionController::adoptAcceptElsewhere(const QString& peer) {
+    const QString account = session_->dmAccountId();
+    try {
+        if (!dmconv::exists(account, peer, ownUserId()))
+            DmConversationState::store(account, peer, session_->dmMasterKey(), DmConversationState::State::withHistory(true));
+        DmSessionStore::removePendingFirst(account, peer);
+    } catch (const std::exception& e) {
+        qWarning() << "Plexus: could not take another device's accepted request:" << e.what();
+        return;
+    }
+
+    // The row (made now, or kept closed from before) is Active, and this device's own sessions are set up.
+    emit conversationUpsertRequested(peer, shownNameForUserId(peer), DmConversationsModel::SessionState::Active, false);
+    emit conversationSessionStateChanged(peer, DmConversationsModel::SessionState::Active);
+    emit outgoingRequestAccepted(peer);
+    refreshVerifiedBadge(peer);
+    takeParkedDevices(peer);
+    qInfo() << "Plexus: another device's request was accepted by" << peer << "- taken here";
+}
+
+void DmSessionController::takeParkedDevices(const QString& peer) {
+    // Their device sessions kept until now: completed as any device session of a conversation here.
+    const QList<dmwire::Request> parked = devicesBeforeAccept_.take(peer);
+    for (const dmwire::Request& r : parked) onDmRequestReceived(r);
 }
 
 void DmSessionController::onDmRequestRejected(const QString& fromUserId, const QString& fromDeviceId, const QString& reason) {
@@ -1438,6 +1500,31 @@ void DmSessionController::onDmSessionEndNoticed(const QString& fromUserId) {
         qInfo() << "Server reports the DM session with" << fromUserId << "ended; waiting for the peer's own word";
 }
 
+void DmSessionController::closeByServer(const QString& peerUserId) {
+    if (!network::peer::isRemote(peerUserId) || network::peer::isUnanswered(peerUserId)) return;
+    const QString account = session_->dmAccountId();
+    if (account.isEmpty()) return;
+
+    // A request of theirs held here goes without a word: their server knows already, and nothing would reach them.
+    auto& firstContact = network::FirstContactStore::instance();
+    const bool held = firstContact.heldFrom(peerUserId).has_value();
+    if (held) firstContact.drop(peerUserId);
+
+    // A request of ours still out to them, and what it kept in memory.
+    if (auto it = pendingOutgoingDmRequests_.find(peerUserId); it != pendingOutgoingDmRequests_.end()) {
+        for (auto& part : it->parts)
+            if (!part.sessionKey.isEmpty()) sodium_memzero(part.sessionKey.data(), static_cast<size_t>(part.sessionKey.size()));
+        pendingOutgoingDmRequests_.erase(it);
+    }
+    pendingIncomingDmRequests_.remove(peerUserId);
+
+    // The conversation: every device session and the agreement. Its row stays while this runs, closed.
+    const bool existed = dmconv::exists(account, peerUserId, ownUserId());
+    if (existed) dmconv::forget(account, peerUserId);
+    if (held && !existed) emit conversationRemoved(peerUserId);
+    qInfo() << "Plexus: the home server closed the conversation with" << peerUserId;
+}
+
 void DmSessionController::onDmSessionEndedByPeer(const QString& fromUserId) {
     if (!dmconv::exists(session_->dmAccountId(), fromUserId, ownUserId())) return;
 
@@ -1487,6 +1574,7 @@ void DmSessionController::clearPendingRequests() {
     pendingOutgoingDmRequests_.clear();
     pendingIncomingDmRequests_.clear();
     parkedDeviceRequests_.clear();
+    devicesBeforeAccept_.clear();
     identityWanted_.clear();
     lookups_.clear();
     previewWanted_.clear();
@@ -1873,6 +1961,9 @@ void DmSessionController::holdRemoteRequest(const dmwire::Request& r) {
 
     qInfo() << "DM request from" << from << "(a linked server) held under Requests";
     emit conversationUpsertRequested(from, shownNameForUserId(from), DmConversationsModel::SessionState::Held, held.ephemeral);
+    // A row kept from before (their server forgot the conversation or closed it, and they wrote again) is held too,
+    // so the request shows under Requests and can be accepted; the upsert leaves an existing row's state as it was.
+    emit conversationSessionStateChanged(from, DmConversationsModel::SessionState::Held);
     emit requestHeld(from);
 
     // Answered on another device of one's own already: that answer is this one's.

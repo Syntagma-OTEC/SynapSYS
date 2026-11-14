@@ -1,5 +1,6 @@
 #include "AttachmentTransfer.h"
 
+#include "PeerRef.h"
 #include "SocketManager.h"
 #include "SecureProtocol.h"
 #include "src/utils/AppPaths.h"
@@ -72,7 +73,20 @@ void AttachmentTransfer::startUploads() {
         const Upload& u = uploads_[ref];
         QJsonObject begin{ {"ref", ref}, {"size", u.size} };
         begin["scope"] = u.toUserId.isEmpty() ? QStringLiteral("channel") : QStringLiteral("dm");
-        if (!u.toUserId.isEmpty()) begin["toUserId"] = u.toUserId;
+
+        // A linked server's person (17g-3): their userId and their server's fingerprint (toServer); the home server
+        // keeps it for the send that pushes it. An address nobody was found at, or a server not known, gets nothing.
+        if (peer::isRemote(u.toUserId)) {
+            const QString fingerprint = fingerprintOf_ ? fingerprintOf_(u.toUserId) : QString();
+            if (peer::isUnanswered(u.toUserId) || fingerprint.isEmpty()) {
+                failUpload(ref, QStringLiteral("NO_DM_SESSION"));
+                continue;
+            }
+            begin["toUserId"] = peer::userIdOf(u.toUserId);
+            begin["toServer"] = fingerprint;
+        } else if (!u.toUserId.isEmpty()) {
+            begin["toUserId"] = u.toUserId;
+        }
         if (!socket_->sendRequest(MAGIC_ATTACH_BEGIN, begin)) failUpload(ref, QStringLiteral("DISCONNECTED"));
     }
 }

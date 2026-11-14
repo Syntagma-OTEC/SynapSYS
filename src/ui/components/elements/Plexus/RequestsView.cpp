@@ -7,6 +7,7 @@
 #include "RequestsView.h"
 
 #include "PlexusBadge.h"
+#include "src/utils/AvatarCache.h"
 #include "src/theme/ThemeColors.h"
 #include "src/theme/Typography.h"
 #include "src/theme/WallpaperSurface.h"
@@ -43,11 +44,17 @@ PersonPicture::PersonPicture(int side, int badge, const QString& ringRole, QWidg
     : QWidget(parent), side_(side), badge_(badge), ringRole_(ringRole) {
     setFixedSize(sizeHint());
     setAttribute(Qt::WA_TranslucentBackground, true);
+
+    // A picture is decoded off the paint, then drawn again (17g-3).
+    connect(&AvatarCache::instance(), &AvatarCache::avatarReady, this, [this] {
+        if (!pictureHash_.isEmpty()) update();
+    });
 }
 
-void PersonPicture::setPerson(const QString& name, const QString& server) {
+void PersonPicture::setPerson(const QString& name, const QString& server, const QString& pictureHash) {
     name_ = name;
     server_ = server;
+    pictureHash_ = pictureHash;
     update();
 }
 
@@ -61,7 +68,7 @@ void PersonPicture::paintEvent(QPaintEvent*) {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing, true);
     synapsys::ui::plexus::paintPersonWithBadge(&p, QRect(0, 0, side_, side_), name_, server_, badge_,
-                                               synapsys::theme::ThemeColors::instance().color(ringRole_));
+                                               synapsys::theme::ThemeColors::instance().color(ringRole_), pictureHash_);
 }
 
 // --- RequestsView -------------------------------------------------------------------------------
@@ -128,7 +135,7 @@ void RequestsView::setRows(const QList<RequestRow>& rows, qint64 nowMs) {
     // The same cards with the same ages: nothing is made again, so focus and scrolling stay where they are.
     QStringList signature;
     for (const RequestRow& r : rows)
-        signature << r.peer << r.name << r.address << r.alias << r.preview << QString::number(int(r.body))
+        signature << r.peer << r.name << r.address << r.alias << r.pictureHash << r.preview << QString::number(int(r.body))
                   << ageText(synapsys::controller::plexusui::ageOf(r.receivedMs, nowMs));
     if (built_ && signature == signature_) return;
     signature_ = signature;
@@ -182,7 +189,7 @@ QWidget* RequestsView::card(const RequestRow& row) {
     auto* head = new QHBoxLayout;
     head->setSpacing(12);
     auto* picture = new PersonPicture(44, 18, QStringLiteral("bg-elevated"), card);
-    picture->setPerson(row.name, row.alias);
+    picture->setPerson(row.name, row.alias, row.pictureHash);
     head->addWidget(picture, 0, Qt::AlignVCenter);
     auto* who = new QVBoxLayout;
     who->setSpacing(2);

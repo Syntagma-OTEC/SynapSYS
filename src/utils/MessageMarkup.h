@@ -41,6 +41,7 @@
 #include <QPair>
 #include <QSet>
 #include <QString>
+#include <QStringList>
 #include <QVector>
 #include <functional>
 
@@ -215,6 +216,31 @@ namespace synapsys::utils::MessageMarkup {
      * @return Them, in order; tokens that do not parse, or come after kMaxPerMessage, are left out.
      */
     QVector<FileAttachment> files(const QString& text);
+
+    /**
+     * @brief Every attachment id the tokens at the start of a message name: images, files, posters and covers, a
+     *        preview's picture, in order, each once.
+     *
+     * What a send to a linked server's person names as the files to push with it (17g-3).
+     *
+     * @param text The message text, markup included.
+     * @return The ids, 32 lower-case hex digits each.
+     */
+    QStringList attachmentIds(const QString& text);
+
+    /**
+     * @brief The same message with every attachment id in its tokens put through @p map (17g-3).
+     *
+     * Exactly the tokens attachments(), files() and linkPreview() read, each id at its own place: images, files,
+     * videos and sounds with their posters and covers, and a preview's picture. The words after the tokens, and
+     * anything a token does not read, stay as they are. A map that answers anything but 32 lower-case hex digits
+     * leaves zeros there, so no id survives unmapped.
+     *
+     * @param text The message text, markup included.
+     * @param map From the id the message names to the one kept.
+     * @return The message, the same length.
+     */
+    QString rewriteAttachmentIds(const QString& text, const std::function<QString(const QString&)>& map);
 
     /**
      * @brief A file name fit to suggest for saving: one component, nothing hidden or special.

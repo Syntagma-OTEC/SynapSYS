@@ -8,6 +8,7 @@
 #include "LocalVault.h"
 #include "PeerRef.h"
 
+#include "src/utils/TextSanitize.h"
 #include "src/utils/UsernamePolicy.h"
 
 #include <sodium.h>
@@ -33,6 +34,18 @@ namespace {
         const auto decoded = QByteArray::fromBase64Encoding(text.toLatin1(), QByteArray::AbortOnBase64DecodingErrors);
         return decoded && (*decoded).size() == int(crypto_sign_PUBLICKEYBYTES) ? *decoded : QByteArray();
     }
+
+    /** @return @p hash when it is a picture's hash as servers give them (64 lower-case hex digits), else empty. */
+    QString pictureHash(const QString& hash) {
+        if (hash.size() != 64) return {};
+        for (const QChar c : hash)
+            if (!((c >= QLatin1Char('0') && c <= QLatin1Char('9')) || (c >= QLatin1Char('a') && c <= QLatin1Char('f'))))
+                return {};
+        return hash;
+    }
+
+    /** @brief The longest display name kept, as on this server. */
+    constexpr int kDisplayNameMax = 32;
 }
 
 PlexusPeersStore& PlexusPeersStore::instance() {
@@ -64,6 +77,11 @@ QList<PlexusPeersStore::Server> PlexusPeersStore::parsePeers(const QJsonArray& s
         s.up = o.value("up").toBool(false);
         s.dm = o.value("dm").toBool(false);
         s.logForked = o.value("logForked").toBool(false);
+
+        // What it says of itself (17g-3): a name to show cleaned, its icon by hash, the largest file it takes.
+        s.name = text::serverName(o.value("name").toString().left(4 * text::kServerNameMax));
+        s.iconHash = pictureHash(o.value("iconHash").toString());
+        s.maxFileMb = std::clamp(o.value("maxFileMb").toInt(0), 0, 100000);
         out << s;
     }
     return out;
@@ -98,6 +116,8 @@ void PlexusPeersStore::open(const QString& accountId, const QByteArray& masterKe
                 if (s.key.isEmpty() || !peer::isAlias(s.alias)) continue;
                 s.tag = peer::tagOfServerKey(s.key);
                 s.fingerprint = peer::fingerprintOf(s.key);
+                s.name = text::serverName(o.value("name").toString().left(4 * text::kServerNameMax));
+                s.iconHash = pictureHash(o.value("icon").toString());
                 if (servers_.contains(s.tag)) continue;
                 servers_.insert(s.tag, s);
                 order_.append(s.tag);
@@ -114,6 +134,10 @@ void PlexusPeersStore::open(const QString& accountId, const QByteArray& masterKe
                 if (!peer::isRemote(peerKey) || !utils::isValidUsername(name) || names_.contains(peerKey)) continue;
                 names_.insert(peerKey, name);
                 nameOrder_.append(peerKey);
+
+                const Profile profile{ text::displayName(o.value("displayName").toString().left(4 * kDisplayNameMax), kDisplayNameMax),
+                                       pictureHash(o.value("avatar").toString()) };
+                if (!profile.displayName.isEmpty() || !profile.avatarHash.isEmpty()) profiles_.insert(peerKey, profile);
             }
         } catch (const std::exception& e) {
             qWarning() << "PlexusPeersStore: could not open the saved state:" << e.what();
@@ -140,6 +164,7 @@ void PlexusPeersStore::close() {
     order_.clear();
     names_.clear();
     nameOrder_.clear();
+    profiles_.clear();
     superseded_.clear();
     fetched_ = false;
     if (!had) return;
@@ -184,14 +209,24 @@ void PlexusPeersStore::applyPeers(const QList<Server>& linked) {
         while (superseded_.size() > kMaxServers) superseded_.removeFirst();
     }
 
+    // A link that is down says maxFileMb 0; the last cap it said while up stays (17g-3): its home server still takes
+    // uploads for it then (with the stored peer limit) and queues them with the send.
+    QHash<QString, int> lastCap;
+    for (const Server& old : std::as_const(servers_))
+        if (old.maxFileMb > 0) lastCap.insert(old.tag, old.maxFileMb);
+
     // Every server known that is not in the answer is not linked any more; its key stays for old conversations.
     for (auto it = servers_.begin(); it != servers_.end(); ++it) {
         it->linked = false;
         it->up = false;
         it->dm = false;
         it->logForked = false;
+        it->maxFileMb = 0;
     }
-    for (const Server& s : linked) insert(s);
+    for (Server s : linked) {
+        if (!s.up && s.dm && s.maxFileMb == 0) s.maxFileMb = lastCap.value(s.tag, 0);
+        insert(s);
+    }
     fetched_ = true;
 
     save();
@@ -237,7 +272,45 @@ void PlexusPeersStore::noteName(const QString& peerKey, const QString& name) {
 
     if (!names_.contains(peerKey)) nameOrder_.append(peerKey);
     names_.insert(peerKey, name);
-    while (nameOrder_.size() > kMaxNames) names_.remove(nameOrder_.takeFirst());
+    while (nameOrder_.size() > kMaxNames) {
+        const QString gone = nameOrder_.takeFirst();
+        names_.remove(gone);
+        profiles_.remove(gone);
+    }
+
+    save();
+    emit namesChanged();
+}
+
+void PlexusPeersStore::noteProfile(const QString& peerKey, const QString& username, const QString& displayName,
+                                   const QString& avatarHash) {
+    if (!peer::isRemote(peerKey) || !utils::isValidUsername(username)) return;
+
+    // Cleaned again here: whoever calls, nothing that breaks a line or hides is kept or shown.
+    const Profile profile{ text::displayName(displayName.left(4 * kDisplayNameMax), kDisplayNameMax), pictureHash(avatarHash) };
+    const Profile before = profiles_.value(peerKey);
+    const bool nameChanged = names_.value(peerKey) != username;
+    if (!nameChanged && before.displayName == profile.displayName && before.avatarHash == profile.avatarHash) return;
+
+    // The name first (it makes room within kMaxNames), then the profile beside it.
+    if (nameChanged) {
+        if (!names_.contains(peerKey)) nameOrder_.append(peerKey);
+        names_.insert(peerKey, username);
+        while (nameOrder_.size() > kMaxNames) {
+            const QString gone = nameOrder_.takeFirst();
+            names_.remove(gone);
+            profiles_.remove(gone);
+        }
+    }
+    if (profile.displayName.isEmpty() && profile.avatarHash.isEmpty()) profiles_.remove(peerKey);
+    else profiles_.insert(peerKey, profile);
+
+    save();
+    emit namesChanged();
+}
+
+void PlexusPeersStore::forgetProfile(const QString& peerKey) {
+    if (profiles_.remove(peerKey) == 0) return;
 
     save();
     emit namesChanged();
@@ -259,11 +332,19 @@ void PlexusPeersStore::save() const {
     QJsonArray servers;
     for (const QString& tag : order_) {
         const Server s = servers_.value(tag);
-        servers.append(QJsonObject{ { "key", QString::fromLatin1(s.key.toBase64()) }, { "alias", s.alias } });
+        QJsonObject o{ { "key", QString::fromLatin1(s.key.toBase64()) }, { "alias", s.alias } };
+        if (!s.name.isEmpty()) o["name"] = s.name;
+        if (!s.iconHash.isEmpty()) o["icon"] = s.iconHash;
+        servers.append(o);
     }
     QJsonArray names;
-    for (const QString& peerKey : nameOrder_)
-        names.append(QJsonObject{ { "peer", peerKey }, { "name", names_.value(peerKey) } });
+    for (const QString& peerKey : nameOrder_) {
+        QJsonObject o{ { "peer", peerKey }, { "name", names_.value(peerKey) } };
+        const Profile profile = profiles_.value(peerKey);
+        if (!profile.displayName.isEmpty()) o["displayName"] = profile.displayName;
+        if (!profile.avatarHash.isEmpty()) o["avatar"] = profile.avatarHash;
+        names.append(o);
+    }
 
     // Losing a save costs a name shown as a number until the server says it again, never a message.
     try {

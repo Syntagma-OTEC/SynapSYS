@@ -1,6 +1,7 @@
 #include "UiMessageDelegate.h"
 #include "src/network/PeerRef.h"
 #include "src/ui/components/elements/Plexus/PlexusBadge.h"
+#include "src/utils/AvatarStore.h"
 #include "src/ui/Avatars.h"
 #include "src/theme/Typography.h"
 #include "src/ui/components/elements/MemberCard/RolePill.h"
@@ -2592,9 +2593,14 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
         // Their picture, or the one made for them; a reflex's under a key no member's name can be.
         const QString reflex = index.data(UiMessageModel::ReflexRole).toString();
         const QRect picture(avatarX, avatarY, avatarSize, avatarSize);
-        painter->drawPixmap(picture, synapsys::ui::avatar::of(remote ? remote->name : username, profileB64, avatarSize, false,
-                                                              reflex.isEmpty() ? QString() : QStringLiteral("reflex:") + reflex));
-        if (!profileB64.isEmpty()) noteAvatar(picture, profileB64);
+        // A linked server's person's picture is kept under their address: two servers' people of one name differ.
+        const QString remotePicture = remote && !remote->pictureHash.isEmpty()
+            ? synapsys::utils::AvatarStore::instance().get(remote->pictureHash) : QString();
+        const QString b64 = remote ? remotePicture : profileB64;
+        const QString key = !reflex.isEmpty() ? QStringLiteral("reflex:") + reflex
+                          : !remotePicture.isEmpty() ? synapsys::ui::plexus::pictureKey(remote->pictureHash) : QString();
+        painter->drawPixmap(picture, synapsys::ui::avatar::of(remote ? remote->name : username, b64, avatarSize, false, key));
+        if (!b64.isEmpty()) noteAvatar(picture, b64);
     }
 
     if (!replyStrip.isNull() && index.data(UiMessageModel::InvocationRole).isValid())
@@ -3527,7 +3533,7 @@ int UiMessageDelegate::sendLineHeight(const QModelIndex& index) const {
 
 QRect UiMessageDelegate::sendLineRetryRect(const QRect& row, const QModelIndex& index) const {
     const SendLineView line = sendLineOf(index);
-    if (line.kind != SendLineKind::NotSent) return {};
+    if (line.kind != SendLineKind::NotSent || !line.retry) return {};
 
     // As paintSendLine() lays it out: the icon, "Not sent", 8 px, "Retry".
     const QFont fine = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, lastFont_);
@@ -3569,6 +3575,10 @@ void UiMessageDelegate::paintSendLine(QPainter* painter, const QRect& band, cons
         painter->setPen(danger);
         painter->drawText(QRect(x, textTop, fm.horizontalAdvance(notSent) + 1, lineH), Qt::AlignLeft | Qt::AlignVCenter, notSent);
         x += fm.horizontalAdvance(notSent) + 8;
+        if (!line.retry) {
+            painter->restore();
+            return;
+        }
         QFont link = fine;
         link.setUnderline(true);
         painter->setFont(link);

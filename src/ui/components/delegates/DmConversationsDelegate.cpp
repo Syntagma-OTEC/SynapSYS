@@ -88,7 +88,8 @@ void DmConversationsDelegate::paint(QPainter* painter, const QStyleOptionViewIte
         // No presence across servers (17h): their server's badge where the presence would be, ringed in the panel's color.
         const QString server = serverOf_ ? serverOf_(peer) : QString();
         synapsys::ui::plexus::paintPersonWithBadge(painter, avatarRect, name, server, kBadge,
-                                                   synapsys::theme::ThemeColors::instance().color(QStringLiteral("bg-panel")));
+                                                   synapsys::theme::ThemeColors::instance().color(QStringLiteral("bg-panel")),
+                                                   pictureOf_ ? pictureOf_(peer) : QString());
     } else {
         PresenceAvatar::paint(painter, avatarRect,
                               MemberItemDelegate::avatarFor(name, index.data(DmConversationsModel::PeerAvatarRole).toString(),

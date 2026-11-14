@@ -75,6 +75,7 @@
 #include "src/utils/AppLockSettings.h"
 #include "src/network/ReadStateStore.h"
 #include "src/ui/components/views/DmConversationsView.h"
+#include "src/controllers/dm/PlexusPeople.h"
 #include "src/controllers/dm/PlexusUiController.h"
 #include "src/ui/components/dialogs/VideoPlayerDialog.h"
 #include "src/ui/components/elements/Media/SoundQueue.h"
@@ -162,6 +163,8 @@ AppController::AppController(
     notesController_ = new NotesController(session_, messageController, uiController, ui, this);
 
     attachmentTransfer_ = new network::AttachmentTransfer(socketManager, this);
+    // A linked server's person's files go to their server by its fingerprint (17g-3).
+    attachmentTransfer_->setFingerprintOf([socketManager](const QString& peer) { return socketManager->fingerprintOfPeer(peer); });
     synapsys::utils::AttachmentImages::instance().setTransfer(attachmentTransfer_);
     synapsys::utils::AttachmentFiles::instance().setTransfer(attachmentTransfer_);
     gifService_ = new network::GifService(socketManager, this);
@@ -987,6 +990,62 @@ void AppController::connectSignals() {
     });
     plexusUiController_->setLeavePlace([this] { messageController->setCurrentChannelId(QString()); });
     plexusUiController_->connectSignals();
+    connect(messageController, &MessageController::imagesStored, plexusUiController_,
+            &synapsys::controller::PlexusUiController::picturesStored);
+
+    // --- Files, profiles, blocks and endings with linked servers' people (17g-3a) -----
+    // Profiles: asked for after every PEERS answer and for each new remote conversation, once per connection.
+    plexusPeopleController_ = new synapsys::controller::PlexusPeopleController(socketManager, messageController,
+                                                                               dmConversationController_->model(), this);
+    plexusPeopleController_->connectSignals();
+
+    // A login's blocks of linked servers' people name their servers by fingerprint: taken once those are known.
+    network::BlockedUsers::instance().setServerResolver([](const QString& fingerprint) {
+        const auto server = network::PlexusPeersStore::instance().byFingerprint(fingerprint);
+        return server ? server->tag : QString();
+    });
+    connect(&network::PlexusPeersStore::instance(), &network::PlexusPeersStore::serversChanged,
+            &network::BlockedUsers::instance(), &network::BlockedUsers::resolvePending);
+
+    // A card or menu that knows a linked server's person only by the model's number: the open conversation's.
+    blockController_->setRemoteKeyOf([this](quint64 id) {
+        const QString peer = session_->currentDmPeerId();
+        return network::peer::isRemote(peer) && network::peer::numericId(peer) == id ? peer : QString();
+    });
+
+    // Files to a linked server's person: while their server takes them, the conversation open both ways, the
+    // smaller of both limits (plexuspeople::fileCapBytes()).
+    composerController_->setRemoteFileCap([this](const QString& peer, qint64 homeBytes) -> qint64 {
+        const auto server = network::PlexusPeersStore::instance().byTag(network::peer::tagOf(peer));
+        const bool accepted = !network::peer::isUnanswered(peer)
+            && synapsys::controller::dmconv::exists(session_->dmAccountId(), peer, QString::number(session_->user().userId()))
+            && !dmSessionController_->awaitingFirst(peer) && !dmSessionController_->requestOutstanding(peer);
+        return synapsys::controller::plexuspeople::fileCapBytes(homeBytes, true, server && server->linked ? server->maxFileMb : 0,
+                                                                accepted);
+    });
+    dmConversationController_->setAttachmentsAllowed([this](const QString& peer) { return composerController_->fileCapFor(peer) > 0; });
+
+    // Closed by the home server: nothing more goes there (a message, edit, reaction, pin, Retry or forward).
+    dmMessageController_->setClosedTest([this](const QString& peer) { return dmConversationController_->isClosed(peer); });
+    dmSessionController_->setClosedTest([this](const QString& peer) { return dmConversationController_->isClosed(peer); });
+    forwardController_->setDmTargetCheck([this](const QString& peer, const QVector<qint64>& sizes) {
+        return synapsys::controller::plexuspeople::mayForwardTo(dmConversationController_->isClosed(peer), network::peer::isRemote(peer),
+                                                                composerController_->fileCapFor(peer), sizes);
+    });
+    connect(&network::PlexusPeersStore::instance(), &network::PlexusPeersStore::serversChanged, this, [this] {
+        if (network::peer::isRemote(session_->currentDmPeerId())) dmConversationController_->refreshDmComposerState();
+    });
+
+    // The home server closed a conversation (the person's account is gone there, or this server's operator blocked
+    // them): its line first, while the conversation still says how it keeps history, then the conversation goes.
+    connect(messageController, &MessageController::dmClosedByServer, this, [this](const QString& peer, bool forgotten) {
+        const bool existed = synapsys::controller::dmconv::exists(session_->dmAccountId(), peer,
+                                                                  QString::number(session_->user().userId()));
+        if (existed) dmMessageController_->recordClosedByServer(peer, forgotten);
+        dmSessionController_->closeByServer(peer);
+        network::PlexusPeersStore::instance().forgetProfile(peer);
+        if (existed) dmConversationController_->markClosed(peer);
+    });
     connect(dmSessionController_, &DmSessionController::remotePendingChanged, this, [this](const QString& peer, bool pending) {
         dmMessageController_->sendOwnControl(synapsys::utils::DmControl::encodePeerPending(peer, pending));
     });

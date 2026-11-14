@@ -30,8 +30,11 @@ public:
      */
     PersonPicture(int side, int badge, const QString& ringRole, QWidget* parent = nullptr);
 
-    /** @brief Whose picture, and their server's alias (empty for someone here). */
-    void setPerson(const QString& name, const QString& server);
+    /**
+     * @brief Whose picture, and their server's alias (empty for someone here).
+     * @param pictureHash Their picture's hash (17g-3): drawn once it is held and decoded; empty for their initial.
+     */
+    void setPerson(const QString& name, const QString& server, const QString& pictureHash = QString());
 
     QSize sizeHint() const override;
 
@@ -44,6 +47,7 @@ private:
     QString ringRole_;
     QString name_;
     QString server_;
+    QString pictureHash_;
 };
 
 /**

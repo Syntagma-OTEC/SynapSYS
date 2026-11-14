@@ -449,7 +449,7 @@ namespace synapsys::network {
 
         /**
          * @brief Sends one of a member's own Plexus DM frames (17g-2).
-         * @param magic MAGIC_PLEXUS_PEERS_FETCH, _DM_LOOKUP or _REQUESTS_SET; anything else is not sent.
+         * @param magic MAGIC_PLEXUS_PEERS_FETCH, _DM_LOOKUP, _REQUESTS_SET or _PROFILES_FETCH (17g-3); anything else is not sent.
          * @param body Its payload.
          * @return Whether it went: false without a signed-in connection.
          */
@@ -732,7 +732,7 @@ namespace synapsys::network {
          *
          * Answered with MAGIC_BLOCK_SET_RESPONSE; the change itself arrives as
          * MAGIC_BLOCKS_CHANGED, on this device and every other one signed in.
-         * @param userId Who.
+         * @param userId Who: a userId here, or a linked server's person's store key (17g-3).
          * @param blocked Whether to block them.
          */
         void sendBlockSet(const QString& userId, bool blocked);

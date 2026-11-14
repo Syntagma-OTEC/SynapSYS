@@ -94,6 +94,16 @@ public:
      */
     void setMaxFileBytes(qint64 bytes);
 
+    /**
+     * @brief How large a file a conversation with a linked server's person takes (17g-3): 0 for none at all
+     *        (plexuspeople::fileCapBytes(): their server's maxFileMb, the conversation open both ways).
+     * @param cap Given the person's store key and this server's limit.
+     */
+    void setRemoteFileCap(std::function<qint64(const QString& peer, qint64 homeBytes)> cap) { remoteCap_ = std::move(cap); }
+
+    /** @return The largest file this composer takes for @p peer now (this server's limit for a channel or someone here); 0 for none. */
+    qint64 fileCapFor(const QString& peer) const;
+
     /** @brief Connects the composer widget's and UiController's message signals. Call once. */
     void connectSignals();
 
@@ -205,6 +215,19 @@ private:
 
     /** @return The conversation it writes to; empty for a channel, or for a composer that writes to none. */
     QString dmPeer() const;
+
+    /**
+     * @brief Whether files may go where this composer writes now, a linked server's person's conversation weighed
+     *        by fileCapFor(); sets the attachment trays' limit to it (17g-3).
+     * @return false for a linked server's person who takes none: nothing is to be added.
+     */
+    bool prepareAttachTarget();
+
+    /** @brief This server's limit, as the login said (the trays' default until then). */
+    qint64 homeMaxBytes_ = 25ll * 1024 * 1024;
+
+    /** @brief See setRemoteFileCap(). */
+    std::function<qint64(const QString&, qint64)> remoteCap_;
 
     /** @brief Manages page switching and the UI models. */
     UiController*           uiController_;

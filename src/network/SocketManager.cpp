@@ -2777,6 +2777,7 @@ bool SocketManager::sendPlexusDmFrame(quint32 magic, const QJsonObject& body) {
         case MAGIC_PLEXUS_PEERS_FETCH:
         case MAGIC_PLEXUS_DM_LOOKUP:
         case MAGIC_PLEXUS_REQUESTS_SET:
+        case MAGIC_PLEXUS_PROFILES_FETCH:
             sendSecureRequest(magic, QJsonDocument(body).toJson(QJsonDocument::Compact));
             return true;
         default:
@@ -2834,7 +2835,14 @@ void SocketManager::sendDmRequestReject(const QString& toUserId, const QString& 
 
 void SocketManager::sendBlockSet(const QString& userId, bool blocked) {
     if (!isConnected()) return;
-    const QJsonObject obj{ {"userId", userId}, {"blocked", blocked} };
+
+    // Someone here: {userId, blocked} as ever. A linked server's person (17g-3): {server, userId, blocked}; an
+    // address nobody was found at never leaves (BlockController keeps that one here).
+    QJsonObject obj{ {"blocked", blocked} };
+    if (peer::isUnanswered(userId) || !controller::dmwire::address(obj, userId, fingerprintOfPeer(userId), "userId", "server")) {
+        qWarning() << "Block: not sent - no server is known for" << userId;
+        return;
+    }
     sendSecureRequest(MAGIC_BLOCK_SET, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 

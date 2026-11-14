@@ -1060,6 +1060,14 @@ namespace synapsys::controller {
          */
         void dmSessionEnded(const QString& fromUserId, const QString& toUserId);
 
+        /**
+         * @brief The home server closed a conversation with a linked server's person (17g-3): their account is gone
+         *        there (END forgotten) or this server's operator blocked them (END by "server").
+         * @param peerUserId Their store key.
+         * @param forgotten Gone there; else blocked by this server.
+         */
+        void dmClosedByServer(const QString& peerUserId, bool forgotten);
+
         // --- Linked devices (protocol 54) ------------------------------------------
 
         /**
@@ -1117,6 +1125,16 @@ namespace synapsys::controller {
 
         /** @brief The linked servers changed (MAGIC_PLEXUS_PEERS_CHANGED): fetch them again. */
         void plexusPeersChanged();
+
+        /**
+         * @brief Linked servers' people's profiles were taken into PlexusPeersStore (PROFILES_FETCH answers and
+         *        PROFILE_CHANGED, 17g-3); their pictures are asked for already.
+         * @param peers Their store keys.
+         */
+        void plexusProfilesTaken(const QStringList& peers);
+
+        /** @brief A PROFILES_FETCH to the server tagged @p tag was refused (17g-3): {server, error}. */
+        void plexusProfilesRefused(const QString& tag, const QString& error);
 
         /**
          * @brief MAGIC_PLEXUS_DM_LOOKUP_RESPONSE, its userId a store key, its proofs checked (status error
@@ -1192,6 +1210,19 @@ namespace synapsys::controller {
 
         /** @brief MAGIC_PLEXUS_PEERS_FETCH_RESPONSE: into PlexusPeersStore, then what waited is read again. */
         void handlePlexusPeers(const QJsonObject& obj);
+
+        /** @brief PROFILES_FETCH_RESPONSE and PROFILE_CHANGED (17g-3): into PlexusPeersStore; their pictures asked for. */
+        void handlePlexusProfiles(quint32 magic, const QJsonObject& obj);
+
+    public:
+        /**
+         * @brief Which profiles are taken (17g-3): @p pushed for PROFILE_CHANGED (only people with a conversation row),
+         *        else a fetch's answer (only people asked about or with a row). Without it none is taken.
+         */
+        void setPlexusProfileFilter(std::function<bool(const QString& peer, bool pushed)> wanted) { profileWanted_ = std::move(wanted); }
+
+    private:
+        std::function<bool(const QString&, bool)> profileWanted_;
 
         /**
          * @brief Caches one username and picture, if both are usable.

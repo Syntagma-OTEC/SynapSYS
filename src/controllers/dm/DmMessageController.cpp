@@ -29,6 +29,7 @@
 #include "src/controllers/MessageController.h"
 #include "src/controllers/UiController.h"
 #include "src/controllers/dm/DmConversations.h"
+#include "src/controllers/dm/PlexusPeople.h"
 #include "src/controllers/dm/PlexusUi.h"
 #include "src/network/LocalVault.h"
 #include "src/ui/components/models/UiMessageModel.h"
@@ -216,6 +217,9 @@ void DmMessageController::forgetSendStates() {
     sendStates_.clear();
     firstSendIds_.clear();
     sendStatesAccount_.clear();
+    for (auto it = remoteTexts_.begin(); it != remoteTexts_.end(); ++it) wipeText(it.value());
+    remoteTexts_.clear();
+    autoResent_.clear();
 }
 
 void DmMessageController::saveSendStates() {
@@ -267,9 +271,12 @@ void DmMessageController::showSendStates(const QString& peerUserId) {
 }
 
 bool DmMessageController::retrySend(const QString& peerUserId, const QString& messageId) {
-    if (!network::peer::isRemote(peerUserId) || messageId.isEmpty()) return false;
+    if (!network::peer::isRemote(peerUserId) || messageId.isEmpty() || isClosed(peerUserId)) return false;
     const std::optional<dmwire::SendStates::Entry> e = sendStates_.entryOfMessage(peerUserId, messageId);
     if (!e || (e->state != dmwire::SendState::Refused && e->state != dmwire::SendState::Expired)) return false;
+
+    // A refusal no second try can mend (a file this server cannot push, or one their server never takes): no Retry.
+    if (e->state == dmwire::SendState::Refused && !plexuspeople::retryHelps(e->error)) return false;
 
     // An address nobody was found at: its first message queued again, as a found one's request would go again;
     // anything later is answered here as before. Nothing leaves.
@@ -288,10 +295,10 @@ bool DmMessageController::retrySend(const QString& peerUserId, const QString& me
     }
 
     // The words as this side keeps them: the open conversation's row.
+    // (Or, for one not open now, the words kept from its send, for the resend after DEVICES_CHANGED.)
     UiMessageModel* model = uiController_->getMessageModel();
     const int row = peerUserId == session_->currentDmPeerId() ? model->rowForMessageId(messageId) : -1;
-    if (row < 0) return false;
-    const QString text = model->messages().at(row).content();
+    const QString text = row >= 0 ? model->messages().at(row).content() : remoteTexts_.value(messageId);
     if (text.isEmpty() || DmControl::isMarker(text)) return false;
 
     // A refused edit goes again as an edit of the same message, never as a new message under its id.
@@ -335,6 +342,24 @@ void DmMessageController::onPlexusStatus(const dmwire::Status& status) {
     if (status.state == dmwire::SendState::Refused)
         qInfo() << "Plexus: a send to" << status.peer << "was refused:" << (status.error.isEmpty() ? QStringLiteral("-") : status.error);
     noteSendState(status.sendId, status.state, status.error, status.peer);
+
+    // Their devices are not the ones the sessions here cover (a device of theirs this side has no session with, as
+    // after a new request): looked at again, as a local DEVICES_CHANGED is, so a Retry seals for every one of them.
+    // Never for a closed conversation or an address nobody was found at. Sent once more by itself (as a local
+    // DEVICES_CHANGED is), so the first message after a new acceptance does not show "Not sent"; a second refusal stays.
+    if (status.state == dmwire::SendState::Refused && status.error == QLatin1String("DEVICES_CHANGED")) {
+        const std::optional<dmwire::SendStates::Entry> e = sendStates_.entry(status.sendId);
+        const QString peer = e && !e->peer.isEmpty() ? e->peer : status.peer;
+        if (peer.isEmpty() || isClosed(peer) || network::peer::isUnanswered(peer) || !invalidateSessions_ || !prepareSessions_) return;
+        invalidateSessions_(peer);
+        prepareSessions_(peer);
+
+        if (e && !e->messageId.isEmpty() && plexuspeople::resendOnce(autoResent_.contains(e->messageId))) {
+            if (autoResent_.size() >= 1024) autoResent_.clear();
+            autoResent_.insert(e->messageId);
+            retrySend(peer, e->messageId);
+        }
+    }
 }
 
 void DmMessageController::noteSendState(const QString& sendId, dmwire::SendState state, const QString& error, const QString& peer,
@@ -398,6 +423,11 @@ bool DmMessageController::mayFetchPreviews(const QString& peerUserId) const {
 
 // --- Events ---
 
+plexuspeople::NeutralWords DmMessageController::neutralWords() {
+    auto tr = [](const char* key) { return QCoreApplication::translate("DmMessageController", key); };
+    return { tr("label.remoteSticker"), tr("label.remoteMention"), tr("label.remoteChannel"), tr("label.remoteRole") };
+}
+
 QString DmMessageController::eventText(Event event, bool byMe, const QString& peerName) {
     auto tr = [](const char* key) { return QCoreApplication::translate("DmMessageController", key); };
 
@@ -423,6 +453,8 @@ QString DmMessageController::eventText(Event event, bool byMe, const QString& pe
         case Event::DeviceRemoved:    return tr("label.deviceRemovedByPeer").arg(peerName);
         case Event::VerifiedByLink:   return tr("label.verifiedByContactLink").arg(peerName);
         case Event::ServerKeyChanged: return tr("label.serverKeyChangedLine").arg(peerName);
+        case Event::PeerForgotten:    return tr("label.peerForgottenLine").arg(peerName);
+        case Event::ServerBlocked:    return tr("label.serverBlockedLine").arg(peerName);
         case Event::None:             break;
     }
     return {};
@@ -439,6 +471,8 @@ QString DmMessageController::eventName(Event event) {
         case Event::DeviceRemoved: return QStringLiteral("deviceRemoved");
         case Event::VerifiedByLink: return QStringLiteral("verifiedLink");
         case Event::ServerKeyChanged: return QStringLiteral("serverKeyChanged");
+        case Event::PeerForgotten: return QStringLiteral("peerForgotten");
+        case Event::ServerBlocked: return QStringLiteral("serverBlocked");
         default:                   return {};
     }
 }
@@ -459,6 +493,8 @@ DmMessageController::Event DmMessageController::eventFromName(const QString& nam
     if (name == QLatin1String("deviceRemoved")) return Event::DeviceRemoved;
     if (name == QLatin1String("verifiedLink"))  return Event::VerifiedByLink;
     if (name == QLatin1String("serverKeyChanged")) return Event::ServerKeyChanged;
+    if (name == QLatin1String("peerForgotten")) return Event::PeerForgotten;
+    if (name == QLatin1String("serverBlocked")) return Event::ServerBlocked;
     return Event::SessionEphemeral;
 }
 
@@ -526,6 +562,14 @@ void DmMessageController::recordServerKeyChanged(const QString& peerUserId, cons
     // Kept as the conversation keeps its messages, as the device lines are.
     const DmConversationState::State state = dmconv::state(session_->dmAccountId(), peerUserId, session_->dmMasterKey());
     recordEvent(peerUserId, Event::ServerKeyChanged, false, state.keepOutgoing && state.keepIncoming, alias);
+}
+
+void DmMessageController::recordClosedByServer(const QString& peerUserId, bool forgotten) {
+    if (peerUserId.isEmpty() || session_->dmAccountId().isEmpty()) return;
+
+    // Kept as the conversation keeps its messages, as the other event lines are; said before it is forgotten here.
+    const DmConversationState::State state = dmconv::state(session_->dmAccountId(), peerUserId, session_->dmMasterKey());
+    recordEvent(peerUserId, forgotten ? Event::PeerForgotten : Event::ServerBlocked, false, state.keepOutgoing && state.keepIncoming);
 }
 
 void DmMessageController::recordDeviceChange(const QString& peerUserId, bool added, bool removed) {
@@ -890,7 +934,8 @@ void DmMessageController::transmit(Outgoing& out) {
     // Numbered, so the server's answer to it can be told from the answers to the others.
     out.seq = ++nextSeq_;
     if (socketManager_->sendDmEnvelope(dmwire::envelope(out.peer, out.timestampMs, body, keys, peerList->version,
-                                                        ownList->version, out.editOf, out.sendId),
+                                                        ownList->version, out.editOf, out.sendId,
+                                                        out.editOf.isEmpty() ? out.files : QStringList()),
                                        !out.editOf.isEmpty())) {
         answers_.sent(out.seq, out.peer);
         if (remote) sendStates_.sent(out.sendId, out.peer, carries, !out.editOf.isEmpty());
@@ -1103,6 +1148,9 @@ bool DmMessageController::sealAndSend(const QString& toUserId, const QString& bo
                                       OutgoingKind kind, const QString& messageId) {
     if (toUserId.isEmpty() || session_->dmAccountId().isEmpty()) return false;
 
+    // Closed by the home server (17g-3): refused here, and no session is ever set up again for it.
+    if (isClosed(toUserId)) return false;
+
     // Whether this side keeps it, and which message it is, sealed with it.
     const bool keep = toUserId == ownUserId()
         || dmconv::state(session_->dmAccountId(), toUserId, session_->dmMasterKey()).keepOutgoing;
@@ -1118,6 +1166,18 @@ bool DmMessageController::sealAndSend(const QString& toUserId, const QString& bo
         return true;
     }
     out.sealedText = DmEnvelope::seal(keep, messageId.isEmpty() ? DmEnvelope::newId() : messageId, body);
+
+    // To a linked server's person, what they wrote names its files for the home server to push first (17g-3); a
+    // Retry names them again, so they are pushed again.
+    if (kind == OutgoingKind::Message && network::peer::isRemote(toUserId)) {
+        out.files = plexuspeople::filesOf(body);
+
+        // Its words, for a resend while the conversation is not open (DEVICES_CHANGED); a few, in memory only.
+        if (!messageId.isEmpty()) {
+            if (remoteTexts_.size() >= 64) remoteTexts_.clear();
+            remoteTexts_.insert(messageId, body);
+        }
+    }
     return deliver(out);
 }
 
@@ -1467,6 +1527,16 @@ void DmMessageController::onDmMessageReceived(const dmwire::Incoming& in) {
     if (in.sentCopy && in.toUserId == own) {
         onOwnControl(opened->body, in.fromDeviceId);
         return;
+    }
+
+    // From a linked server's person (17g-3): every file id it names becomes the one this server parked that file
+    // under, and every sticker, emoji, mention, channel or forward source of theirs neutral words, before anything
+    // keeps or shows it (an edit's new text too); their ids name nothing here. One's own copy keeps its ids: those
+    // files are this server's.
+    if (!in.sentCopy && network::peer::isRemote(peer)) {
+        const QString taken = plexuspeople::takeIncoming(opened->body, socketManager_->fingerprintOfPeer(peer), neutralWords());
+        wipeText(opened->body);
+        opened->body = taken;
     }
 
     if (!in.editOf.isEmpty()) {
@@ -1909,6 +1979,7 @@ void DmMessageController::forgetImagesOf(const QString& peerUserId, const QStrin
 void DmMessageController::sendDmMessageEdit(const QString& toUserId, const QString& messageId, const QString& typed) {
     const QString newPlaintext = DmControl::stripTyped(typed);
     if (toUserId.isEmpty() || messageId.isEmpty() || newPlaintext.isEmpty() || session_->dmAccountId().isEmpty()) return;
+    if (isClosed(toUserId)) return;
 
     const QString own = ownUserId();
     const bool keepOutgoing = dmconv::state(session_->dmAccountId(), toUserId, session_->dmMasterKey()).keepOutgoing;

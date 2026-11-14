@@ -391,6 +391,51 @@ QVector<FileAttachment> files(const QString& text) {
     return out;
 }
 
+namespace {
+    // Where each attachment id of the tokens at the start sits, in order: images, files with their posters and
+    // covers, then a preview's picture. Exactly the tokens the readers above take, so nothing else is touched.
+    QVector<int> attachmentIdSpans(const QString& text) {
+        QVector<int> spans;
+        const int afterFiles = eachFileToken(text, [&spans](const QRegularExpressionMatch& m, FileAttachment::Kind kind) {
+            spans.append(static_cast<int>(m.capturedStart(1)));
+            const int poster = kind == FileAttachment::Kind::Video ? 7 : kind == FileAttachment::Kind::Audio ? 5 : 0;
+            if (poster > 0 && m.capturedLength(poster) == 32) spans.append(static_cast<int>(m.capturedStart(poster)));
+        });
+
+        // The images come first in the text: read again, so the order is the text's.
+        QVector<int> images;
+        eachImageToken(text, [&images](const QRegularExpressionMatch& m) { images.append(static_cast<int>(m.capturedStart(1))); });
+
+        const QRegularExpressionMatch link = linkToken().match(text, afterFiles, QRegularExpression::NormalMatch,
+                                                               QRegularExpression::AnchorAtOffsetMatchOption);
+        if (link.hasMatch() && link.capturedLength(5) == 32) spans.append(static_cast<int>(link.capturedStart(5)));
+        return images + spans;
+    }
+
+    bool isLowerHexId(const QString& id) {
+        static const QRegularExpression shape(QStringLiteral("\\A[0-9a-f]{32}\\z"));
+        return shape.match(id).hasMatch();
+    }
+}
+
+QStringList attachmentIds(const QString& text) {
+    QStringList ids;
+    for (const int at : attachmentIdSpans(text)) {
+        const QString id = text.mid(at, 32);
+        if (!ids.contains(id)) ids.append(id);
+    }
+    return ids;
+}
+
+QString rewriteAttachmentIds(const QString& text, const std::function<QString(const QString&)>& map) {
+    QString out = text;
+    for (const int at : attachmentIdSpans(text)) {
+        const QString mapped = map ? map(text.mid(at, 32)) : QString();
+        out.replace(at, 32, isLowerHexId(mapped) ? mapped : QString(32, QLatin1Char('0')));
+    }
+    return out;
+}
+
 QString withFiles(const QVector<FileAttachment>& files, const QString& body) {
     static const QRegularExpression posterId(QStringLiteral("\\A[0-9a-f]{32}\\z"));
     QString tokens;

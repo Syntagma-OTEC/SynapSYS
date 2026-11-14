@@ -90,7 +90,8 @@ RemoteProfilePanel::RemoteProfilePanel(QWidget* parent) : QFrame(parent) {
 }
 
 void RemoteProfilePanel::setPerson(const QString& name, const QString& address, const QString& alias, const QString& home,
-                                   bool verified) {
+                                   bool verified, const QString& pictureHash) {
+    pictureHash_ = pictureHash;
     name_ = name;
     address_ = address;
     alias_ = alias;
@@ -100,7 +101,7 @@ void RemoteProfilePanel::setPerson(const QString& name, const QString& address, 
 }
 
 void RemoteProfilePanel::refresh() {
-    picture_->setPerson(name_, alias_);
+    picture_->setPerson(name_, alias_, pictureHash_);
     nameLabel_->setText(name_);
     addressLabel_->setText(address_);
 

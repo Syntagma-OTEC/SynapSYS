@@ -28,6 +28,7 @@
 
 #include <QObject>
 #include <QString>
+#include <QStringList>
 #include <QByteArray>
 #include <QDateTime>
 #include <QElapsedTimer>
@@ -44,6 +45,7 @@
 #include "src/network/DmSessionStore.h"
 #include "src/network/DmConversationState.h"
 #include "src/controllers/dm/DmWire.h"
+#include "src/controllers/dm/PlexusPeople.h"
 #include "src/model/Message.h"
 
 class QTimer;
@@ -293,6 +295,15 @@ public slots:
      */
     void recordServerKeyChanged(const QString& peerUserId, const QString& alias);
 
+    /**
+     * @brief Writes the line that closes a conversation with a linked server's person (17g-3): "<name@alias> can no
+     *        longer be reached here; write again to start a new request." or "Your server blocked <name@alias>."
+     * @param peerUserId Their store key.
+     * @param forgotten Their account is gone there (END forgotten), else this server's operator blocked them.
+     */
+    void recordClosedByServer(const QString& peerUserId, bool forgotten);
+
+
     /** @return The words of a call's line; see recordCall(). */
     static QString callLineText(const QString& outcome, bool byMe, const QString& peerName);
 
@@ -343,6 +354,18 @@ public slots:
     void recordDeviceChange(const QString& peerUserId, bool added, bool removed);
 
 public:
+    /**
+     * @brief Which conversations the home server closed (17g-3, DmConversationController::isClosed()): nothing more
+     *        goes to them from here, not a message, an edit, a reaction, a pin or a Retry.
+     */
+    void setClosedTest(std::function<bool(const QString&)> closed) { closedTest_ = std::move(closed); }
+
+    /** @return Whether setClosedTest() says @p peerUserId's conversation is closed. */
+    bool isClosed(const QString& peerUserId) const { return closedTest_ && closedTest_(peerUserId); }
+
+    /** @return What a linked server's person's stickers, mentions, channels and roles become here (17g-3), translated. */
+    static plexuspeople::NeutralWords neutralWords();
+
     /**
      * @brief How a request to someone on a linked server takes its first message (17g-2): DmSessionController's.
      * @param awaiting Whether a request to the peer waits for its first message.
@@ -631,6 +654,7 @@ private:
         qint64 sinceMs = 0;    ///< When it started waiting, or was sent.
         qint64 firstMs = 0;    ///< When it was first handed over to be sent.
         QString sendId;        ///< To a linked server's person (17g-2): this send's id; a new one each time it goes.
+        QStringList files;     ///< To a linked server's person (17g-3): the attachment ids its home server pushes first.
     };
 
     /** @brief Records a remote send's state and tells the message model and whoever listens. */
@@ -642,6 +666,9 @@ private:
     static constexpr int kMaxFirstPlainBytes = 60 * 1024;
 
     QHash<QString, QString> firstSendIds_;   ///< Peer -> the send id of the first message its requests carried.
+    std::function<bool(const QString&)> closedTest_;   ///< See setClosedTest().
+    QSet<QString> autoResent_;                         ///< Messages sent once more by themselves after DEVICES_CHANGED.
+    QHash<QString, QString> remoteTexts_;              ///< Message id -> words of a recent remote send (resend source).
     std::function<bool(const QString&)> awaitingFirst_;
     std::function<bool(const QString&, const QJsonObject&)> sendFirst_;
     std::function<bool(const QString&)> keepFirstHere_;

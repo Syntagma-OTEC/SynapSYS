@@ -27,6 +27,8 @@
 #include <QVariantMap>
 #include <QVector>
 
+#include <functional>
+
 class ChatPage;
 class UiMessageModel;
 
@@ -59,6 +61,15 @@ namespace synapsys::controller {
         /** @brief Connects everything. Call once. */
         void connectSignals();
 
+        /**
+         * @brief Whether a conversation may take this forward (17g-3): never one the home server closed; a linked
+         *        server's person only while files go to them and each file fits their cap.
+         * @param check Given the person's store key and the sizes of the files the forward carries (none for words).
+         */
+        void setDmTargetCheck(std::function<bool(const QString& peer, const QVector<qint64>& fileSizes)> check) {
+            dmTargetCheck_ = std::move(check);
+        }
+
         /** @return Whether a message may be forwarded: a person's plain message, with words or files, out of a kept conversation. */
         bool mayForward(const QModelIndex& index) const;
 
@@ -66,6 +77,7 @@ namespace synapsys::controller {
         UiMessageDelegate::ForwardSource describe(const QVariantMap& source) const;
 
     private:
+        std::function<bool(const QString&, const QVector<qint64>&)> dmTargetCheck_;
         /** @brief The message being forwarded. */
         struct Source {
             QString content;           ///< Its text, opened, markup and all.

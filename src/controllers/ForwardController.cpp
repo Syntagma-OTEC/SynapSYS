@@ -199,6 +199,11 @@ QVector<ForwardDialog::Target> ForwardController::targetsFor(const Source& sourc
         }
     }
 
+    // What the files weigh, for a linked server's person's cap (17g-3).
+    QVector<qint64> sizes;
+    for (const auto& a : utils::MessageMarkup::attachments(source.content)) sizes << a.bytes;
+    for (const auto& f : utils::MessageMarkup::files(source.content)) sizes << f.bytes;
+
     // People with a conversation open, neither of whom blocked the other.
     const DmConversationsModel* conversations = dmConversations_->model();
     const auto& blocks = network::BlockedUsers::instance();
@@ -208,6 +213,7 @@ QVector<ForwardDialog::Target> ForwardController::targetsFor(const Source& sourc
         if (peer.isEmpty() || blocks.contains(peer) || blocks.blockedBy(peer)) continue;
         if (row.data(DmConversationsModel::SessionStateRole).toInt() != static_cast<int>(DmConversationsModel::SessionState::Active))
             continue;
+        if (dmTargetCheck_ && !dmTargetCheck_(peer, sizes)) continue;
 
         ForwardDialog::Target t;
         t.dm = true;

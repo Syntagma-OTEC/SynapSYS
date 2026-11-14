@@ -662,6 +662,10 @@ New Identity: %3</translation>
             <source>placeholder.messageRemote</source>
             <translation>Message %1</translation>
         </message>
+        <message>
+            <source>placeholder.messageClosed</source>
+            <translation>This conversation is closed.</translation>
+        </message>
     </context>
     <context>
         <name>DmConversationsView</name>
@@ -903,6 +907,30 @@ Stop saving?</translation>
         <message>
             <source>label.serverKeyChangedLine</source>
             <translation>%1&apos;s key changed. This conversation was with its old key.</translation>
+        </message>
+        <message>
+            <source>label.peerForgottenLine</source>
+            <translation>%1 can no longer be reached here; write to them again from New message to start a new request.</translation>
+        </message>
+        <message>
+            <source>label.serverBlockedLine</source>
+            <translation>Your server blocked %1.</translation>
+        </message>
+        <message>
+            <source>label.remoteSticker</source>
+            <translation>[sticker]</translation>
+        </message>
+        <message>
+            <source>label.remoteMention</source>
+            <translation>@someone</translation>
+        </message>
+        <message>
+            <source>label.remoteChannel</source>
+            <translation>#channel</translation>
+        </message>
+        <message>
+            <source>label.remoteRole</source>
+            <translation>@role</translation>
         </message>
     </context>
     <context>
@@ -4565,6 +4593,14 @@ Open it in your mail app?</translation>
         <message>
             <source>error.uploadNoDevices</source>
             <translation>The file could not be sent: none of the devices it would go to can receive it yet.</translation>
+        </message>
+        <message>
+            <source>error.uploadRemoteNoFiles</source>
+            <translation>This person&apos;s server doesn&apos;t take files from here right now.</translation>
+        </message>
+        <message>
+            <source>error.uploadBlockedByYou</source>
+            <translation>You blocked this person. Unblock them to send files.</translation>
         </message>
     </context>
     <context>
@@ -24170,6 +24206,26 @@ Reached at %2</translation>
         <message>
             <source>tooltip.notSentRefused</source>
             <translation>%1 refused it (%2). Retry sends it again.</translation>
+        </message>
+        <message>
+            <source>tooltip.notSentFileMissing</source>
+            <translation>%1 didn&apos;t get every file of this message. Retry sends them again.</translation>
+        </message>
+        <message>
+            <source>tooltip.notSentFileTooLarge</source>
+            <translation>A file of this message is larger than %1 takes.</translation>
+        </message>
+        <message>
+            <source>tooltip.notSentFilesFull</source>
+            <translation>%1 is holding too many files from here right now. Try again later.</translation>
+        </message>
+        <message>
+            <source>tooltip.notSentFileInvalid</source>
+            <translation>A file of this message couldn&apos;t be sent from this server. Send it again as a new message.</translation>
+        </message>
+        <message>
+            <source>tooltip.notSentBusy</source>
+            <translation>Too much is waiting for %1 right now. Try again in a moment.</translation>
         </message>
     </context>
 </TS>

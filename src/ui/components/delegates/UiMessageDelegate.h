@@ -46,9 +46,10 @@ public:
 
     /** @brief A linked server's person as the author of a message (17g-2b): their name, then their server's badge and name@alias. */
     struct RemoteAuthor {
-        QString name;      ///< Their username ("#<userId>" while not known), drawn bold.
+        QString name;      ///< Their display name, else their username ("#<userId>" while not known), drawn bold.
         QString address;   ///< name@alias, drawn after the badge.
         QString server;    ///< Their server's alias, on the badge.
+        QString pictureHash; ///< Their picture's hash (17g-3); empty for their initial.
     };
 
     /** @brief Where a message's author is looked up as a linked server's person (by its model number); empty for none. */
@@ -62,6 +63,7 @@ public:
         SendLineKind kind = SendLineKind::None;
         QString alias;     ///< Waiting: the server.
         QString error;     ///< NotSent: why, in words, for the tooltip; empty when not known.
+        bool retry = true; ///< NotSent: whether Retry is offered (never one that cannot work, 17g-3).
     };
 
     /** @brief Where a message's state line comes from (asked only for a row with a SendStateRole); empty for none. */

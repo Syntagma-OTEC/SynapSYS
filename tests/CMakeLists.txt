@@ -482,7 +482,7 @@ synapsys_add_test(tst_readstatestore   ${CMAKE_SOURCE_DIR}/src/network/ReadState
 # share is tests/support/ProtocolCase.h.
 # ---------------------------------------------------------------------------
 if(TARGET Qt6::Network AND TARGET Qt6::Sql)
-    foreach(part apoptosis accounts channels calls chat roles dms media search sessions reflexes reflex_forms logins integrity sync plexus plexus_dm)
+    foreach(part apoptosis accounts channels calls chat roles dms media search sessions reflexes reflex_forms logins integrity sync plexus plexus_dm plexus_dm3)
         set(name tst_protocol_${part})
         synapsys_add_test(${name} support/ProtocolCase.h
                           ${CMAKE_SOURCE_DIR}/src/utils/FileCrypto.cpp ${CMAKE_SOURCE_DIR}/src/utils/NCCrypt.cpp
@@ -587,6 +587,13 @@ synapsys_add_test(tst_plexusdm         ${CMAKE_SOURCE_DIR}/src/network/PlexusPee
 # Cross-server DM screens (17g-2b): the To field, found and not found alike, state lines, Requests cards, peer heads.
 synapsys_add_test(tst_plexusui         ${CMAKE_SOURCE_DIR}/src/network/DeviceList.cpp
         ${CMAKE_SOURCE_DIR}/src/network/DmPeerIdentityStore.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp
+        ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
+# Files, profiles, blocks and endings with linked servers' people (17g-3a): parked ids, markup rewrite, caps, stores.
+synapsys_add_test(tst_plexuspeople     ${CMAKE_SOURCE_DIR}/src/network/PlexusPeersStore.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/PlexusPeersStore.h
+        ${CMAKE_SOURCE_DIR}/src/network/BlockedUsers.cpp ${CMAKE_SOURCE_DIR}/src/network/BlockedUsers.h
+        ${CMAKE_SOURCE_DIR}/src/utils/MessageMarkup.cpp
         ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
 # What the avatar store keeps, how large, and who may read it.

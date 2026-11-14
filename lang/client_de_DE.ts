@@ -662,6 +662,10 @@ Neue Identität: %3</translation>
             <source>placeholder.messageRemote</source>
             <translation>Nachricht an %1</translation>
         </message>
+        <message>
+            <source>placeholder.messageClosed</source>
+            <translation>Diese Unterhaltung ist geschlossen.</translation>
+        </message>
     </context>
     <context>
         <name>DmConversationsView</name>
@@ -903,6 +907,30 @@ Nicht mehr speichern?</translation>
         <message>
             <source>label.serverKeyChangedLine</source>
             <translation>Der Schlüssel von %1 hat sich geändert. Diese Unterhaltung lief mit dem alten Schlüssel.</translation>
+        </message>
+        <message>
+            <source>label.peerForgottenLine</source>
+            <translation>%1 ist hier nicht mehr erreichbar; schreib über „Neue Nachricht“ erneut, um eine neue Anfrage zu starten.</translation>
+        </message>
+        <message>
+            <source>label.serverBlockedLine</source>
+            <translation>Dein Server hat %1 blockiert.</translation>
+        </message>
+        <message>
+            <source>label.remoteSticker</source>
+            <translation>[Sticker]</translation>
+        </message>
+        <message>
+            <source>label.remoteMention</source>
+            <translation>@jemand</translation>
+        </message>
+        <message>
+            <source>label.remoteChannel</source>
+            <translation>#Kanal</translation>
+        </message>
+        <message>
+            <source>label.remoteRole</source>
+            <translation>@Rolle</translation>
         </message>
     </context>
     <context>
@@ -4565,6 +4593,14 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>error.uploadNoDevices</source>
             <translation>Die Datei konnte nicht gesendet werden: Keines der Geräte, an die sie ginge, kann sie bisher empfangen.</translation>
+        </message>
+        <message>
+            <source>error.uploadRemoteNoFiles</source>
+            <translation>Der Server dieser Person nimmt gerade keine Dateien von hier an.</translation>
+        </message>
+        <message>
+            <source>error.uploadBlockedByYou</source>
+            <translation>Du hast diese Person blockiert. Heb die Blockierung auf, um Dateien zu schicken.</translation>
         </message>
     </context>
     <context>
@@ -24170,6 +24206,26 @@ Erreicht unter %2</translation>
         <message>
             <source>tooltip.notSentRefused</source>
             <translation>%1 hat sie abgelehnt (%2). „Erneut senden“ schickt sie noch einmal.</translation>
+        </message>
+        <message>
+            <source>tooltip.notSentFileMissing</source>
+            <translation>%1 hat nicht alle Dateien dieser Nachricht bekommen. „Erneut versuchen“ schickt sie noch einmal.</translation>
+        </message>
+        <message>
+            <source>tooltip.notSentFileTooLarge</source>
+            <translation>Eine Datei dieser Nachricht ist größer, als %1 annimmt.</translation>
+        </message>
+        <message>
+            <source>tooltip.notSentFilesFull</source>
+            <translation>%1 hält gerade zu viele Dateien von hier. Versuch es später noch einmal.</translation>
+        </message>
+        <message>
+            <source>tooltip.notSentFileInvalid</source>
+            <translation>Eine Datei dieser Nachricht konnte von diesem Server nicht verschickt werden. Schick sie als neue Nachricht noch einmal.</translation>
+        </message>
+        <message>
+            <source>tooltip.notSentBusy</source>
+            <translation>Gerade wartet zu viel auf %1. Versuch es gleich noch einmal.</translation>
         </message>
     </context>
 </TS>
