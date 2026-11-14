@@ -33,6 +33,20 @@ namespace {
                  const QString& ik = kIk, const QString& srv = kSrv) {
         return QStringLiteral("synapsys://%1/u/%2#%3.%4").arg(authority, name, ik, srv);
     }
+
+    /** @return A link by server key (17g-3b): synapsys://dm/<name>@<label>#<ik>.<srv>. */
+    QString serverLink(const QString& name = QStringLiteral("robin"), const QString& label = QStringLiteral("kestrel"),
+                       const QString& ik = kIk, const QString& srv = kSrv) {
+        return QStringLiteral("synapsys://dm/%1@%2#%3.%4").arg(name, label, ik, srv);
+    }
+
+    /** @return 64 hex digits of BLAKE2b-256 of @p key, as PEERS names a server. */
+    QString fingerprintOf(const QByteArray& key) {
+        unsigned char hash[32];
+        crypto_generichash(hash, sizeof(hash), reinterpret_cast<const unsigned char*>(key.constData()),
+                           static_cast<unsigned long long>(key.size()), nullptr, 0);
+        return QString::fromLatin1(QByteArray(reinterpret_cast<const char*>(hash), 32).toHex());
+    }
 }
 
 class TestContactLink : public QObject {
@@ -139,6 +153,173 @@ private slots:
     void badLinksAreNotLinks() {
         QFETCH(QString, text);
         QVERIFY2(!ContactLink::parse(text), qPrintable(text));
+    }
+
+    // --- Links by server key (17g-3b) ---
+
+    void serverFormLinksReadBackAsThemselves() {
+        for (const QString& text : { serverLink(), serverLink(QStringLiteral("jules.b-2"), QStringLiteral("a")),
+                                     serverLink(QStringLiteral("robin"), QStringLiteral("syntagma-chat-2")),
+                                     serverLink(QStringLiteral("robin"), QString(32, QLatin1Char('k'))) }) {
+            const std::optional<ContactLink> parsed = ContactLink::parse(text);
+            QVERIFY2(parsed, qPrintable(text));
+            QCOMPARE(parsed->form, ContactLink::Form::Server);
+            QCOMPARE(parsed->text(), text);
+            QVERIFY(parsed->host.isEmpty());
+            QCOMPARE(parsed->port, quint16(0));
+        }
+        const std::optional<ContactLink> one = ContactLink::parse(QStringLiteral(" SynapSYS://dm/robin@kestrel#%1.%2\n").arg(kIk, kSrv));
+        QVERIFY(one);
+        QCOMPARE(one->username, QStringLiteral("robin"));
+        QCOMPARE(one->label, QStringLiteral("kestrel"));
+        QCOMPARE(one->authority(), QStringLiteral("kestrel"));
+        QCOMPARE(QString::fromLatin1(one->identityFp.toHex()), kIk);
+        QCOMPARE(QString::fromLatin1(one->serverFp.toHex()), kSrv);
+
+        // Both forms forever: a 17b link stays a 17b link, even to a host called "dm".
+        const std::optional<ContactLink> old = ContactLink::parse(link(QStringLiteral("dm")));
+        QVERIFY(old);
+        QCOMPARE(old->form, ContactLink::Form::Address);
+        QCOMPARE(old->host, QStringLiteral("dm"));
+        QCOMPARE(old->text(), link(QStringLiteral("dm")));
+    }
+
+    void badServerFormLinks_data() {
+        QTest::addColumn<QString>("text");
+        QTest::newRow("no label") << QStringLiteral("synapsys://dm/robin#%1.%2").arg(kIk, kSrv);
+        QTest::newRow("empty label") << serverLink(QStringLiteral("robin"), QString());
+        QTest::newRow("empty name") << serverLink(QString());
+        QTest::newRow("two ats") << serverLink(QStringLiteral("robin"), QStringLiteral("kes@trel"));
+        QTest::newRow("upper label") << serverLink(QStringLiteral("robin"), QStringLiteral("Kestrel"));
+        QTest::newRow("label digit first") << serverLink(QStringLiteral("robin"), QStringLiteral("2kestrel"));
+        QTest::newRow("label dot") << serverLink(QStringLiteral("robin"), QStringLiteral("kestrel.site"));
+        QTest::newRow("label too long") << serverLink(QStringLiteral("robin"), QString(33, QLatin1Char('k')));
+        QTest::newRow("label bidi") << serverLink(QStringLiteral("robin"), QStringLiteral("kes") + QChar(0x202E) + QStringLiteral("trel"));
+        QTest::newRow("bad name") << serverLink(QStringLiteral("-robin"));
+        QTest::newRow("name like an id") << serverLink(QString(32, QLatin1Char('b')));
+        QTest::newRow("query") << serverLink(QStringLiteral("robin"), QStringLiteral("kestrel?x=1"));
+        QTest::newRow("path") << QStringLiteral("synapsys://dm/x/robin@kestrel#%1.%2").arg(kIk, kSrv);
+        QTest::newRow("two hashes") << serverLink() + QStringLiteral("#x");
+        QTest::newRow("trailing") << serverLink() + QStringLiteral(".00");
+        QTest::newRow("one fp") << QStringLiteral("synapsys://dm/robin@kestrel#%1").arg(kIk);
+        QTest::newRow("upper hex") << serverLink(QStringLiteral("robin"), QStringLiteral("kestrel"), kIk.toUpper());
+        QTest::newRow("short server fp") << serverLink(QStringLiteral("robin"), QStringLiteral("kestrel"), kIk, kSrv.left(31));
+        QTest::newRow("upper dm") << QStringLiteral("synapsys://DM/robin@kestrel#%1.%2").arg(kIk, kSrv);
+        QTest::newRow("too long") << serverLink() + QString(400, QLatin1Char(' ')) + QStringLiteral("x");
+        QTest::newRow("no fragment") << QStringLiteral("synapsys://dm/robin@kestrel");
+    }
+
+    void badServerFormLinks() {
+        QFETCH(QString, text);
+        QVERIFY2(!ContactLink::parse(text), qPrintable(text));
+    }
+
+    void labelsFollowTheAliasRules() {
+        QCOMPARE(contact::labelFor(QStringLiteral("Syntagma")), QStringLiteral("syntagma"));
+        QCOMPARE(contact::labelFor(QStringLiteral("My  Chat! Server")), QStringLiteral("my-chat-server"));
+        QCOMPARE(contact::labelFor(QStringLiteral("  --2nd place--  ")), QStringLiteral("nd-place"));
+        QCOMPARE(contact::labelFor(QStringLiteral("Café")), QStringLiteral("caf"));
+        QCOMPARE(contact::labelFor(QStringLiteral("日本")), QStringLiteral("server"));
+        QCOMPARE(contact::labelFor(QString()), QStringLiteral("server"));
+        QCOMPARE(contact::labelFor(QStringLiteral("x").repeated(80)).size(), 32);
+        QCOMPARE(contact::labelFor(QStringLiteral("a").repeated(31) + QStringLiteral(" b")), QStringLiteral("a").repeated(31));
+
+        // What the client writes, it reads back.
+        ContactLink l;
+        l.form = ContactLink::Form::Server;
+        l.username = QStringLiteral("robin");
+        l.label = contact::labelFor(QStringLiteral("Night Owls (EU)"));
+        l.identityFp = bytes('i', 16);
+        l.serverFp = bytes('s', 16);
+        const std::optional<ContactLink> back = ContactLink::parse(l.text());
+        QVERIFY(back);
+        QCOMPARE(back->label, QStringLiteral("night-owls-eu"));
+    }
+
+    void serverResolution() {
+        using contact::LinkRoute;
+        const QByteArray home = bytes('H'), kestrel = bytes('K'), basalt = bytes('B'), forked = bytes('F'), quiet = bytes('Q');
+        const QList<contact::KnownServer> servers{
+            { fingerprintOf(kestrel), QString(32, QLatin1Char('a')), QStringLiteral("kestrel"), true, true, false },
+            { fingerprintOf(basalt), QString(32, QLatin1Char('b')), QStringLiteral("basalt"), true, true, false },
+            { fingerprintOf(forked), QString(32, QLatin1Char('c')), QStringLiteral("fern"), true, true, true },
+            { fingerprintOf(quiet), QString(32, QLatin1Char('d')), QStringLiteral("quarry"), true, false, false },
+        };
+        auto routeOf = [&](const QByteArray& key, const QString& label) {
+            ContactLink l = *ContactLink::parse(serverLink(QStringLiteral("robin"), label));
+            l.serverFp = contact::serverFingerprint(key);
+            return contact::resolveServer(l, home, servers);
+        };
+
+        // Home: the pinned key's first half, whatever the label.
+        QCOMPARE(routeOf(home, QStringLiteral("kestrel")).route, LinkRoute::Home);
+
+        // A linked server, under its alias here: the label is only a hint.
+        const auto k = routeOf(kestrel, QStringLiteral("anything"));
+        QCOMPARE(k.route, LinkRoute::Linked);
+        QCOMPARE(k.alias, QStringLiteral("kestrel"));
+        QCOMPARE(k.tag, QString(32, QLatin1Char('a')));
+        QCOMPARE(routeOf(basalt, QStringLiteral("kestrel")).alias, QStringLiteral("basalt"));
+
+        // A forked log, no DMs, unknown, no home key: not linked.
+        QCOMPARE(routeOf(forked, QStringLiteral("fern")).route, LinkRoute::NotLinked);
+        QCOMPARE(routeOf(quiet, QStringLiteral("quarry")).route, LinkRoute::NotLinked);
+        QCOMPARE(routeOf(bytes('Z'), QStringLiteral("zed")).route, LinkRoute::NotLinked);
+        ContactLink l = *ContactLink::parse(serverLink());
+        l.serverFp = contact::serverFingerprint(home);
+        QCOMPARE(contact::resolveServer(l, QByteArray(), {}).route, LinkRoute::NotLinked);
+
+        // A server no longer linked does not count.
+        QList<contact::KnownServer> unlinked = servers;
+        unlinked[0].linked = false;
+        ContactLink kl = *ContactLink::parse(serverLink());
+        kl.serverFp = contact::serverFingerprint(kestrel);
+        QCOMPARE(contact::resolveServer(kl, home, unlinked).route, LinkRoute::NotLinked);
+
+        // The server part against a fingerprint in any form PEERS writes it.
+        QVERIFY(contact::serverPartIs(contact::serverFingerprint(kestrel), fingerprintOf(kestrel).toUpper()));
+        QVERIFY(!contact::serverPartIs(contact::serverFingerprint(kestrel), fingerprintOf(basalt)));
+        QVERIFY(!contact::serverPartIs(QByteArray(15, 'x'), fingerprintOf(kestrel)));
+        QVERIFY(!contact::serverPartIs(contact::serverFingerprint(kestrel), QStringLiteral("abc")));
+    }
+
+    void remoteLinkOutcomes() {
+        using contact::RemoteLinkOutcome;
+        const QByteArray ik = contact::identityFingerprint(bytes('d'), bytes('s'));
+        QCOMPARE(contact::remoteLinkOutcome(true, true, ik, bytes('d'), bytes('s')), RemoteLinkOutcome::Match);
+        // Their server hands other keys: the red pop-up, nothing pinned.
+        QCOMPARE(contact::remoteLinkOutcome(true, true, ik, bytes('d'), bytes('t')), RemoteLinkOutcome::KeyMismatch);
+        QCOMPARE(contact::remoteLinkOutcome(true, true, ik, bytes('e'), bytes('s')), RemoteLinkOutcome::KeyMismatch);
+        // Keys that do not verify under the linked server's key never match, whatever they are.
+        QCOMPARE(contact::remoteLinkOutcome(true, false, ik, bytes('d'), bytes('s')), RemoteLinkOutcome::Failed);
+        QCOMPARE(contact::remoteLinkOutcome(false, true, ik, bytes('d'), bytes('s')), RemoteLinkOutcome::NoKeys);
+        QCOMPARE(contact::remoteLinkOutcome(true, true, QByteArray(), bytes('d'), bytes('s')), RemoteLinkOutcome::KeyMismatch);
+    }
+
+    void theLinksServerIsKeptWithTheVerification() {
+        const QString account = QStringLiteral("B1B2C3D4E5F60718293A4B5C6D7E8F91");
+        const QString peer = QStringLiteral("r") + QString(32, QLatin1Char('a')) + QStringLiteral("-4021");
+        const QByteArray master = bytes('m');
+        const QString fp = QString::fromLatin1(contact::serverFingerprint(bytes('K')).toHex());
+        DmPeerIdentityStore::pin(account, peer, master, bytes('d'), bytes('s'));
+
+        // Not kept while not verified, nor anything that is not 32 lower hex.
+        DmPeerIdentityStore::setLinkServer(account, peer, master, fp);
+        QVERIFY(DmPeerIdentityStore::load(account, peer, master).linkServerFp.isEmpty());
+        DmPeerIdentityStore::setVerified(account, peer, master, true, QStringLiteral("link"));
+        DmPeerIdentityStore::setLinkServer(account, peer, master, fp.toUpper());
+        DmPeerIdentityStore::setLinkServer(account, peer, master, fp.left(30));
+        QVERIFY(DmPeerIdentityStore::load(account, peer, master).linkServerFp.isEmpty());
+        DmPeerIdentityStore::setLinkServer(account, peer, master, fp);
+        QCOMPARE(DmPeerIdentityStore::load(account, peer, master).linkServerFp, fp);
+
+        // Gone with the verification, and with a new key.
+        DmPeerIdentityStore::setVerified(account, peer, master, false);
+        QVERIFY(DmPeerIdentityStore::load(account, peer, master).linkServerFp.isEmpty());
+        DmPeerIdentityStore::setVerified(account, peer, master, true, QStringLiteral("link"));
+        DmPeerIdentityStore::setLinkServer(account, peer, master, fp);
+        DmPeerIdentityStore::pin(account, peer, master, bytes('e'), bytes('s'));
+        QVERIFY(DmPeerIdentityStore::load(account, peer, master).linkServerFp.isEmpty());
     }
 
     // --- Safety words ---

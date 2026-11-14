@@ -666,6 +666,10 @@ New Identity: %3</translation>
             <source>placeholder.messageClosed</source>
             <translation>This conversation is closed.</translation>
         </message>
+        <message>
+            <source>label.filesUpTo</source>
+            <translation>Files up to %1 MB</translation>
+        </message>
     </context>
     <context>
         <name>DmConversationsView</name>
@@ -708,6 +712,10 @@ New Identity: %3</translation>
         <message>
             <source>action.deleteRequest.text</source>
             <translation>Delete</translation>
+        </message>
+        <message>
+            <source>action.cancelRequest.text</source>
+            <translation>Cancel request</translation>
         </message>
     </context>
     <context>
@@ -932,6 +940,10 @@ Stop saving?</translation>
             <source>label.remoteRole</source>
             <translation>@role</translation>
         </message>
+        <message>
+            <source>label.linkKeyOldLine</source>
+            <translation>%1 was verified with a contact link for the old key.</translation>
+        </message>
     </context>
     <context>
         <name>DmSessionController</name>
@@ -1040,6 +1052,22 @@ It is a different account, with keys of its own. Continue only if you know why t
         <message>
             <source>label.previewFile</source>
             <translation>[file]</translation>
+        </message>
+        <message>
+            <source>messageBox.cancelRequest.title</source>
+            <translation>Cancel request?</translation>
+        </message>
+        <message>
+            <source>messageBox.cancelRequest.body</source>
+            <translation>%1 will no longer see your request. Nobody is told it was cancelled.</translation>
+        </message>
+        <message>
+            <source>button.cancelRequest</source>
+            <translation>Cancel request</translation>
+        </message>
+        <message>
+            <source>button.keepRequest</source>
+            <translation>Keep</translation>
         </message>
     </context>
     <context>
@@ -1809,11 +1837,23 @@ Your backup codes keep working. Continue?</translation>
         </message>
         <message>
             <source>label.plexusRequestsOffHint</source>
-            <translation>Only people you write to first, or who have your contact link, can reach you.</translation>
+            <translation>Only people you write to first can reach you.</translation>
         </message>
         <message>
             <source>label.plexusRequestsNote</source>
             <translation>From linked servers is the default for new accounts.</translation>
+        </message>
+        <message>
+            <source>label.plexusBlockedAddresses</source>
+            <translation>Blocked addresses · %1</translation>
+        </message>
+        <message>
+            <source>label.plexusBlockedNone</source>
+            <translation>None</translation>
+        </message>
+        <message>
+            <source>button.unblock</source>
+            <translation>Unblock</translation>
         </message>
     </context>
     <context>
@@ -4342,6 +4382,10 @@ Open it in your mail app?</translation>
         <message>
             <source>tooltip.notSent</source>
             <translation>Not sent. Retry sends it again.</translation>
+        </message>
+        <message>
+            <source>label.filePushedBy</source>
+            <translation>%1 · pushed by %2</translation>
         </message>
     </context>
     <context>
@@ -11188,6 +11232,10 @@ What is being decided, and why now.
         <message>
             <source>tooltip.conversationInfo</source>
             <translation>Conversation info</translation>
+        </message>
+        <message>
+            <source>button.newMessage</source>
+            <translation>New message</translation>
         </message>
     </context>
     <context>
@@ -18335,6 +18383,18 @@ Reached at %2</translation>
             <source>label.thisPerson</source>
             <translation>this person</translation>
         </message>
+        <message>
+            <source>messageBox.blockRemote.body</source>
+            <translation>Blocking is silent: %1 is not told, and later messages from %2 are dropped on %3. To stop a whole server, ask your server&apos;s operator.</translation>
+        </message>
+        <message>
+            <source>label.theirServer</source>
+            <translation>their server</translation>
+        </message>
+        <message>
+            <source>label.thisServer</source>
+            <translation>this server</translation>
+        </message>
     </context>
     <context>
         <name>synapsys::ui::PrivacySection</name>
@@ -23460,6 +23520,22 @@ Reached at %2</translation>
             <source>label.contactSavedKeyStartedOver</source>
             <translation>If %1 started over or reinstalled, their key changed: compare the safety words before you trust the new one.</translation>
         </message>
+        <message>
+            <source>label.contactNotLinkedTitle</source>
+            <translation>Server not linked</translation>
+        </message>
+        <message>
+            <source>label.contactNotLinked</source>
+            <translation>%1 isn&apos;t linked with a server called %2. Ask your server&apos;s operator to link it.</translation>
+        </message>
+        <message>
+            <source>label.contactNoKeys</source>
+            <translation>%1 handed out no keys for %2. They may not take requests from other servers. Nothing was sent.</translation>
+        </message>
+        <message>
+            <source>label.thisServer</source>
+            <translation>this server</translation>
+        </message>
     </context>
     <context>
         <name>DmConversationsDelegate</name>
@@ -23943,6 +24019,46 @@ Reached at %2</translation>
             <source>label.plexusStateUpKeyPending</source>
             <translation>Up · its address answered with another key</translation>
         </message>
+        <message>
+            <source>label.plexusUsersHeading</source>
+            <translation>Blocked remote users · %1</translation>
+        </message>
+        <message>
+            <source>label.plexusUsersNote</source>
+            <translation>Their messages never reach any member of %1.</translation>
+        </message>
+        <message>
+            <source>label.plexusThisServer</source>
+            <translation>this server</translation>
+        </message>
+        <message>
+            <source>label.plexusThatServer</source>
+            <translation>that server</translation>
+        </message>
+        <message>
+            <source>button.plexusBlockUser</source>
+            <translation>Block a remote user</translation>
+        </message>
+        <message>
+            <source>error.plexusNameUnknown</source>
+            <translation>%1 never sent a name like that here; use #id.</translation>
+        </message>
+        <message>
+            <source>error.plexusNameAmbiguous</source>
+            <translation>More than one person on %1 has that name here; use #id.</translation>
+        </message>
+        <message>
+            <source>error.plexusUserBlockNoServer</source>
+            <translation>No linked server is called %1.</translation>
+        </message>
+        <message>
+            <source>error.plexusUserBlockTooMany</source>
+            <translation>Too many remote users are blocked already.</translation>
+        </message>
+        <message>
+            <source>error.plexusUserBlockFormat</source>
+            <translation>Type a name, or # and their id (#4021).</translation>
+        </message>
     </context>
     <context>
         <name>PlexusKeyDialog</name>
@@ -24036,7 +24152,7 @@ Reached at %2</translation>
         </message>
         <message>
             <source>label.noRequests</source>
-            <translation>No requests are waiting.</translation>
+            <translation>When someone you have not talked to writes to you, their request waits here.</translation>
         </message>
         <message>
             <source>button.requestSettings</source>
@@ -24086,6 +24202,18 @@ Reached at %2</translation>
             <source>button.decline</source>
             <translation>Decline</translation>
         </message>
+        <message>
+            <source>button.blockAddress</source>
+            <translation>Block %1</translation>
+        </message>
+        <message>
+            <source>label.blockNote</source>
+            <translation>Blocking is silent: %1 is not told, and later messages from %2 are dropped on %3. To stop a whole server, ask your server&apos;s operator.</translation>
+        </message>
+        <message>
+            <source>label.noRequestsTitle</source>
+            <translation>No requests</translation>
+        </message>
     </context>
     <context>
         <name>RemoteProfilePanel</name>
@@ -24099,7 +24227,7 @@ Reached at %2</translation>
         </message>
         <message>
             <source>label.serverNote</source>
-            <translation>Name cached from %1. No typing across servers.</translation>
+            <translation>Name and avatar cached from %1. No typing across servers.</translation>
         </message>
         <message>
             <source>label.safetyWords</source>
@@ -24116,6 +24244,30 @@ Reached at %2</translation>
         <message>
             <source>label.serverSees</source>
             <translation>%1 sees that you two talk, when and how much, never what you say.</translation>
+        </message>
+        <message>
+            <source>button.copyContactLink</source>
+            <translation>Copy contact link</translation>
+        </message>
+        <message>
+            <source>button.copied</source>
+            <translation>Copied</translation>
+        </message>
+        <message>
+            <source>label.copyLinkNote</source>
+            <translation>Compare safety words to share a contact link for %1.</translation>
+        </message>
+        <message>
+            <source>button.blockAddress</source>
+            <translation>Block %1</translation>
+        </message>
+        <message>
+            <source>button.unblockAddress</source>
+            <translation>Unblock %1</translation>
+        </message>
+        <message>
+            <source>button.cancelRequest</source>
+            <translation>Cancel request</translation>
         </message>
     </context>
     <context>
@@ -24226,6 +24378,37 @@ Reached at %2</translation>
         <message>
             <source>tooltip.notSentBusy</source>
             <translation>Too much is waiting for %1 right now. Try again in a moment.</translation>
+        </message>
+    </context>
+    <context>
+        <name>PlexusUserBlockDialog</name>
+        <message>
+            <source>label.plexusUserBlockTitle</source>
+            <translation>Block a remote user</translation>
+        </message>
+        <message>
+            <source>label.plexusUserBlockText</source>
+            <translation>Their messages stop reaching every member here, and their conversations with members end. The block goes to the audit log.</translation>
+        </message>
+        <message>
+            <source>label.plexusUserBlockServer</source>
+            <translation>Server</translation>
+        </message>
+        <message>
+            <source>label.plexusUserBlockPerson</source>
+            <translation>Name or #id</translation>
+        </message>
+        <message>
+            <source>placeholder.plexusUserBlockPerson</source>
+            <translation>name or #4021</translation>
+        </message>
+        <message>
+            <source>button.plexusUserBlock</source>
+            <translation>Block</translation>
+        </message>
+        <message>
+            <source>error.plexusUserBlockFormat</source>
+            <translation>Type a name, or # and their id (#4021).</translation>
         </message>
     </context>
 </TS>

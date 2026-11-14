@@ -137,6 +137,8 @@ DmPeerIdentityStore::PeerIdentity DmPeerIdentityStore::load(const QString& ownAc
     if (out.verified) {
         out.verifiedBy   = entry["verifiedBy"].toString().left(16);
         out.verifiedAtMs = entry["verifiedAtMs"].toString().toLongLong();
+        const QString fp = entry["linkServerFp"].toString();
+        if (fp.size() == 32 && QByteArray::fromHex(fp.toLatin1()).toHex() == fp.toLatin1()) out.linkServerFp = fp;
     }
     return out;
 }
@@ -159,6 +161,7 @@ void DmPeerIdentityStore::setVerified(const QString& ownAccountId,
     if (!verified) {
         entry.remove("verifiedBy");
         entry.remove("verifiedAtMs");
+        entry.remove("linkServerFp");
     } else if (!was || !by.isEmpty()) {
         entry["verifiedAtMs"] = QString::number(QDateTime::currentMSecsSinceEpoch());
         if (by.isEmpty()) entry.remove("verifiedBy");
@@ -166,6 +169,22 @@ void DmPeerIdentityStore::setVerified(const QString& ownAccountId,
     }
     peers[peerUserId] = entry;
 
+    writePeers(path, masterKey, peers);
+}
+
+void DmPeerIdentityStore::setLinkServer(const QString& ownAccountId, const QString& peerUserId, const QByteArray& masterKey,
+                                        const QString& serverFpHex) {
+    // Only what reads back as itself: 16 bytes as lower-case hex.
+    if (serverFpHex.size() != 32 || QByteArray::fromHex(serverFpHex.toLatin1()).toHex() != serverFpHex.toLatin1()) return;
+
+    const QString path = pathFor(ownAccountId);
+    QJsonObject peers = readPeers(path, masterKey);
+    if (!peers.contains(peerUserId)) return;
+
+    QJsonObject entry = peers[peerUserId].toObject();
+    if (!entry["verified"].toBool(false) || entry["linkServerFp"].toString() == serverFpHex) return;
+    entry["linkServerFp"] = serverFpHex;
+    peers[peerUserId] = entry;
     writePeers(path, masterKey, peers);
 }
 

@@ -140,22 +140,37 @@ void DmConversationsView::onContextMenuRequested(const QPoint& pos) {
 
     using synapsys::ui::menuIcon;
     synapsys::ui::Menu menu(this);
-    QAction* historyAction = menu.addAction(menuIcon(u"history"), QCoreApplication::translate("DmConversationsView",
-        ephemeral ? "action.historyOn.text" : "action.historyOff.text"));
-    historyAction->setEnabled(active);
-    QAction* exportAction = menu.addAction(menuIcon(u"export"), QCoreApplication::translate("DmConversationsView", "action.exportConversation.text"));
-    // Only what is saved can be exported, so not while any of it is ephemeral.
-    exportAction->setEnabled(active && !ephemeral);
+
+    // A request one sent and nobody answered yet (17g-3b): only what makes sense before an answer. Saving history,
+    // exporting and deleting history wait for a conversation; Cancel request takes everything the request kept.
+    const bool pending = idx.data(DmConversationsModel::SessionStateRole).toInt()
+                         == static_cast<int>(DmConversationsModel::SessionState::Pending);
+    QAction* historyAction = nullptr;
+    QAction* exportAction = nullptr;
+    if (!pending) {
+        historyAction = menu.addAction(menuIcon(u"history"), QCoreApplication::translate("DmConversationsView",
+            ephemeral ? "action.historyOn.text" : "action.historyOff.text"));
+        historyAction->setEnabled(active);
+        exportAction = menu.addAction(menuIcon(u"export"), QCoreApplication::translate("DmConversationsView", "action.exportConversation.text"));
+        // Only what is saved can be exported, so not while any of it is ephemeral.
+        exportAction->setEnabled(active && !ephemeral);
+    }
     QAction* verifyAction = menu.addAction(menuIcon(u"key"), QCoreApplication::translate("DmConversationsView", "action.verifyIdentity.text"));
     synapsys::ui::notify::addDmMuteEntry(menu, peerUserId);
     menu.addSeparator();
-    QAction* endAction = menu.addAction(menuIcon(u"logout"), QCoreApplication::translate("DmConversationsView", "action.endSession.text"));
+    QAction* endAction = menu.addAction(menuIcon(pending ? u"close" : u"logout"),
+                                        QCoreApplication::translate("DmConversationsView", pending ? "action.cancelRequest.text"
+                                                                                                   : "action.endSession.text"));
     // Deleting goes last, in red.
-    menu.addSeparator();
-    QAction* deleteHistoryAction = synapsys::ui::Menu::markDanger(
-        menu.addAction(QCoreApplication::translate("DmConversationsView", "action.deleteHistory.text")), u"del");
+    QAction* deleteHistoryAction = nullptr;
+    if (!pending) {
+        menu.addSeparator();
+        deleteHistoryAction = synapsys::ui::Menu::markDanger(
+            menu.addAction(QCoreApplication::translate("DmConversationsView", "action.deleteHistory.text")), u"del");
+    }
 
     QAction* chosen = menu.exec(viewport()->mapToGlobal(pos));
+    if (!chosen) return;
     if (chosen == historyAction) {
         emit historyModeRequested(peerUserId, ephemeral);
     } else if (chosen == exportAction) {
@@ -163,7 +178,8 @@ void DmConversationsView::onContextMenuRequested(const QPoint& pos) {
     } else if (chosen == deleteHistoryAction) {
         emit deleteHistoryRequested(peerUserId);
     } else if (chosen == endAction) {
-        emit endSessionRequested(peerUserId);
+        if (pending) emit cancelRequestRequested(peerUserId);
+        else emit endSessionRequested(peerUserId);
     } else if (chosen == verifyAction) {
         emit verifyIdentityRequested(peerUserId);
     }

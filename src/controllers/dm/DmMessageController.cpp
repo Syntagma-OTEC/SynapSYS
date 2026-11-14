@@ -455,6 +455,7 @@ QString DmMessageController::eventText(Event event, bool byMe, const QString& pe
         case Event::ServerKeyChanged: return tr("label.serverKeyChangedLine").arg(peerName);
         case Event::PeerForgotten:    return tr("label.peerForgottenLine").arg(peerName);
         case Event::ServerBlocked:    return tr("label.serverBlockedLine").arg(peerName);
+        case Event::LinkKeyOld:       return tr("label.linkKeyOldLine").arg(peerName);
         case Event::None:             break;
     }
     return {};
@@ -473,6 +474,7 @@ QString DmMessageController::eventName(Event event) {
         case Event::ServerKeyChanged: return QStringLiteral("serverKeyChanged");
         case Event::PeerForgotten: return QStringLiteral("peerForgotten");
         case Event::ServerBlocked: return QStringLiteral("serverBlocked");
+        case Event::LinkKeyOld:    return QStringLiteral("linkKeyOld");
         default:                   return {};
     }
 }
@@ -495,6 +497,7 @@ DmMessageController::Event DmMessageController::eventFromName(const QString& nam
     if (name == QLatin1String("serverKeyChanged")) return Event::ServerKeyChanged;
     if (name == QLatin1String("peerForgotten")) return Event::PeerForgotten;
     if (name == QLatin1String("serverBlocked")) return Event::ServerBlocked;
+    if (name == QLatin1String("linkKeyOld"))    return Event::LinkKeyOld;
     return Event::SessionEphemeral;
 }
 
@@ -562,6 +565,20 @@ void DmMessageController::recordServerKeyChanged(const QString& peerUserId, cons
     // Kept as the conversation keeps its messages, as the device lines are.
     const DmConversationState::State state = dmconv::state(session_->dmAccountId(), peerUserId, session_->dmMasterKey());
     recordEvent(peerUserId, Event::ServerKeyChanged, false, state.keepOutgoing && state.keepIncoming, alias);
+}
+
+void DmMessageController::forgetSendsTo(const QString& peerUserId) {
+    // A canceled request (17g-3b): no state line, no unanswered lifecycle, no Retry for anything sent to them.
+    sendStates_.forgetPeer(peerUserId);
+    if (!sendStatesAccount_.isEmpty()) sendStatesSave_->start();
+}
+
+void DmMessageController::recordLinkKeyOld(const QString& peerUserId) {
+    if (peerUserId.isEmpty() || session_->dmAccountId().isEmpty()) return;
+
+    // Kept as the conversation keeps its messages, after the server's key line.
+    const DmConversationState::State state = dmconv::state(session_->dmAccountId(), peerUserId, session_->dmMasterKey());
+    recordEvent(peerUserId, Event::LinkKeyOld, false, state.keepOutgoing && state.keepIncoming);
 }
 
 void DmMessageController::recordClosedByServer(const QString& peerUserId, bool forgotten) {
@@ -1165,6 +1182,14 @@ bool DmMessageController::sealAndSend(const QString& toUserId, const QString& bo
         keepUnansweredHere(out);
         return true;
     }
+
+    // A request to a linked server's person still waiting for its first message (17g-3b): only what the user wrote
+    // rides in it. A marker sent before it (the key log's heads, once a contact link verified the person) would take
+    // the request's place and leave the user's first message nowhere to go: it is not sent.
+    if (kind != OutgoingKind::Message && network::peer::isRemote(toUserId) && awaitingFirst_ && awaitingFirst_(toUserId)) {
+        qInfo() << "DM: only the first message goes to" << toUserId << "before the request; a marker was not sent";
+        return false;
+    }
     out.sealedText = DmEnvelope::seal(keep, messageId.isEmpty() ? DmEnvelope::newId() : messageId, body);
 
     // To a linked server's person, what they wrote names its files for the home server to push first (17g-3); a
@@ -1608,6 +1633,7 @@ void DmMessageController::onDmMessageReceived(const dmwire::Incoming& in) {
             case DmControl::Kind::RequestAnswered:
             case DmControl::Kind::PeerName:
             case DmControl::Kind::PeerPending:
+            case DmControl::Kind::RequestCanceled:
             case DmControl::Kind::DeviceName:
             case DmControl::Kind::AccountKeys:
             case DmControl::Kind::AccountKeysAck:
@@ -1640,6 +1666,12 @@ void DmMessageController::onOwnControl(const QString& body, const QString& fromD
             QString peer;
             bool pending = false;
             if (DmControl::parsePeerPending(body, peer, pending)) emit remotePendingElsewhere(peer, pending);
+            return;
+        }
+        case DmControl::Kind::RequestCanceled: {
+            // Another device of one's own canceled a request it sent (17g-3b): gone here too, nothing sent from here.
+            QString peer;
+            if (DmControl::parseRequestCanceled(body, peer)) emit requestCanceledElsewhere(peer);
             return;
         }
         case DmControl::Kind::PeerName: {

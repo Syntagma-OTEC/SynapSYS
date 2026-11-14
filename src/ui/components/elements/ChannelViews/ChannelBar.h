@@ -72,6 +72,13 @@ public:
     /** @return The "Conversation info" button. */
     QToolButton* infoButton() const { return info_; }
 
+    /**
+     * @brief Shows "New message" at the right end (17g-3b: while the Messages tab is chosen), or hides it. A primary
+     *        button that never takes focus, so no ring stays after its pop-up closes.
+     */
+    void setNewMessageButton(bool shown);
+    /** @return The "New message" button. */
+    QPushButton* newMessageButton() const { return newMessage_; }
     /** @brief Shows nothing: no channel is open. */
     void clear();
 
@@ -189,6 +196,8 @@ signals:
 
     /** @brief "Conversation info" was clicked (17g-2b). */
     void infoClicked();
+    /** @brief "New message" was clicked (17g-3b). */
+    void newMessageClicked();
 
 protected:
     void paintEvent(QPaintEvent* event) override;
@@ -210,6 +219,7 @@ private:
     QString carriedHome_;     ///< setCarriedBy(): this server's name.
     QString carriedAlias_;    ///< setCarriedBy(): their server's alias; empty for no chip.
     QToolButton* info_ = nullptr;
+    QPushButton* newMessage_ = nullptr;
 
     Shows shows_ = Shows::Nothing;
     synapsys::model::ChannelType type_ = synapsys::model::ChannelType::Text;

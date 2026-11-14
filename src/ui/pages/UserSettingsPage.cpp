@@ -2,7 +2,11 @@
 
 #include <QButtonGroup>
 #include <QRadioButton>
+#include "src/controllers/dm/PlexusUi.h"
+#include "src/network/BlockedUsers.h"
+#include "src/network/PlexusPeersStore.h"
 #include "src/ui/Avatars.h"
+#include "src/ui/PlainText.h"
 #include "src/ui/pages/NotificationsSection.h"
 #include "src/ui/pages/VoiceSection.h"
 #include "src/ui/pages/PrivacySection.h"
@@ -1428,7 +1432,29 @@ void UserSettingsPage::addFormCards() {
     plexusLinkedRow_ = plexusCard_->addRow(plexusLinked_);
     plexusFriendsRow_ = plexusCard_->addRow(plexusFriends_);
     plexusOffRow_ = plexusCard_->addRow(plexusOff_);
+
+    // BLOCKED ADDRESSES (17g-3b, board PlexusRequest): linked servers' people this account blocked, each with Unblock.
+    plexusBlocked_ = new QWidget(plexusCard_);
+    plexusBlocked_->setObjectName(QStringLiteral("plexusBlocked"));
+    auto* blockedColumn = new QVBoxLayout(plexusBlocked_);
+    // In line with the rows' words over it; Unblock's own padding brings its word to their controls' edge.
+    blockedColumn->setContentsMargins(16, 10, 6, 10);
+    blockedColumn->setSpacing(4);
+    plexusBlockedHeading_ = synapsys::ui::plainLabel(new QLabel(plexusBlocked_));
+    plexusBlockedHeading_->setObjectName(QStringLiteral("plexusBlockedHeading"));
+    blockedColumn->addWidget(plexusBlockedHeading_);
+    plexusBlockedRows_ = new QVBoxLayout;
+    plexusBlockedRows_->setContentsMargins(0, 0, 0, 0);
+    plexusBlockedRows_->setSpacing(0);
+    blockedColumn->addLayout(plexusBlockedRows_);
+    plexusCard_->addBlock(plexusBlocked_);
     plexusNote_ = plexusCard_->addNote(QString());
+    connect(&synapsys::network::BlockedUsers::instance(), &synapsys::network::BlockedUsers::changed, this,
+            &UserSettingsPage::rebuildPlexusBlocked);
+    connect(&synapsys::network::PlexusPeersStore::instance(), &synapsys::network::PlexusPeersStore::namesChanged, this,
+            &UserSettingsPage::rebuildPlexusBlocked);
+    connect(&synapsys::network::PlexusPeersStore::instance(), &synapsys::network::PlexusPeersStore::serversChanged, this,
+            &UserSettingsPage::rebuildPlexusBlocked);
 
     // Each row is its own parent: one exclusive group makes the three one choice.
     auto* plexusModes = new QButtonGroup(plexusCard_);
@@ -1441,6 +1467,52 @@ void UserSettingsPage::addFormCards() {
     }
 
     refreshFormCards();
+}
+
+void UserSettingsPage::rebuildPlexusBlocked() {
+    if (!plexusBlockedRows_) return;
+    while (QLayoutItem* item = plexusBlockedRows_->takeAt(0)) {
+        if (QWidget* w = item->widget()) {
+            w->hide();
+            w->deleteLater();
+        }
+        delete item;
+    }
+
+    // Newest first; name@alias as their server told it (cleaned when it was taken), "#id@alias" before that.
+    const auto& blocks = synapsys::network::BlockedUsers::instance();
+    const auto& peers = synapsys::network::PlexusPeersStore::instance();
+    const QList<synapsys::controller::plexusui::BlockedAddress> rows = synapsys::controller::plexusui::blockedAddresses(
+        blocks.ids(), [&peers](const QString& key) { return peers.shownName(key); },
+        [&blocks](const QString& key) { return blocks.blockedAt(key); });
+    plexusBlockedHeading_->setText(tr("label.plexusBlockedAddresses").arg(rows.size()).toUpper());
+
+    if (rows.isEmpty()) {
+        auto* none = synapsys::ui::plainLabel(new QLabel(tr("label.plexusBlockedNone"), plexusBlocked_));
+        none->setObjectName(QStringLiteral("plexusBlockedNone"));
+        plexusBlockedRows_->addWidget(none);
+        return;
+    }
+    for (const auto& row : rows) {
+        auto* line = new QWidget(plexusBlocked_);
+        line->setObjectName(QStringLiteral("plexusBlockedRow"));
+        auto* h = new QHBoxLayout(line);
+        h->setContentsMargins(0, 0, 0, 0);
+        h->setSpacing(8);
+        auto* name = synapsys::ui::plainLabel(new QLabel(row.shown, line));
+        name->setObjectName(QStringLiteral("plexusBlockedName"));
+        name->setMinimumWidth(0);
+        name->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+        name->setToolTip(synapsys::ui::plainToolTip(row.shown));
+        auto* unblock = new QPushButton(tr("button.unblock"), line);
+        unblock->setObjectName(QStringLiteral("plexusUnblock"));
+        unblock->setCursor(Qt::PointingHandCursor);
+        const QString key = row.key;
+        connect(unblock, &QPushButton::clicked, this, [this, key] { emit plexusUnblockRequested(key); });
+        h->addWidget(name, 1);
+        h->addWidget(unblock);
+        plexusBlockedRows_->addWidget(line);
+    }
 }
 
 void UserSettingsPage::setPlexusRequests(const QString& mode) {
@@ -1492,6 +1564,7 @@ void UserSettingsPage::refreshFormCards() {
     plexusFriendsRow_->setText(tr("label.plexusRequestsFriends"), tr("label.plexusRequestsFriendsHint"));
     plexusOffRow_->setText(tr("label.plexusRequestsOff"), tr("label.plexusRequestsOffHint"));
     plexusNote_->setText(tr("label.plexusRequestsNote"));
+    rebuildPlexusBlocked();
     plexusLinked_->setAccessibleName(tr("label.plexusRequestsLinked"));
     plexusFriends_->setAccessibleName(tr("label.plexusRequestsFriends"));
     plexusOff_->setAccessibleName(tr("label.plexusRequestsOff"));

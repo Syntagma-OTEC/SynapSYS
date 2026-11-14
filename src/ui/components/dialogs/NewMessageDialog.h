@@ -11,6 +11,8 @@
 #include <QDialog>
 #include <QStringList>
 
+#include <functional>
+
 class QLabel;
 class QLineEdit;
 class QPushButton;
@@ -40,6 +42,18 @@ public:
     /** @return The To field as read now. */
     synapsys::controller::plexusui::To reading() const { return reading_; }
 
+    /**
+     * @brief How a pasted contact link's server is checked here (17g-3b): the link's label when its server part names
+     *        no server this one is on or links with (the board's "not linked" line, Write held), else empty.
+     */
+    void setLinkCheck(std::function<QString(const QString& link)> check) {
+        linkCheck_ = std::move(check);
+        refresh();
+    }
+
+    /** @return The "not linked" line, for the UI harness. */
+    QLabel* errorLine() const { return error_; }
+
     /** @return "Write to <name>", for the UI harness. */
     QPushButton* writeButton() const { return write_; }
 
@@ -68,6 +82,7 @@ private:
     bool linkedKnown_ = false;
     synapsys::controller::plexusui::To reading_;
     QString chipAlias_;   ///< The server last picked from a chip: "@alias" alone is no address yet.
+    std::function<QString(const QString&)> linkCheck_;   ///< setLinkCheck(): a pasted link's label when its server is not known here.
 
     QLineEdit* to_ = nullptr;
     QList<QPushButton*> chips_;

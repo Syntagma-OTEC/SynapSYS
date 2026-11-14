@@ -332,8 +332,10 @@ void ChannelController::applyChannelPermissions() {
         ui_->inputMessage->setPlaceholderText(QCoreApplication::translate("AppController",
             send ? "placeholder.messageInput.text" : "placeholder.messageInputReadOnly.text"));
 
-    if (auto* edit = qobject_cast<DynQTextEdit*>(ui_->inputMessage))
+    if (auto* edit = qobject_cast<DynQTextEdit*>(ui_->inputMessage)) {
         edit->setAttachmentsEnabled(send && session_->canIn(channel, AttachFiles));
+        edit->setCapLine(QString());
+    }
 
     delegate->setCanManageMessages(session_->canIn(channel, ManageMessages));
     const quint64 manageItems = managePermission(session_->channelType(channel));

@@ -106,10 +106,29 @@ RequestsView::RequestsView(QWidget* parent) : QFrame(parent) {
     scroll_->setWidget(page);
     v->addWidget(scroll_, 1);
 
-    empty_ = synapsys::ui::plainLabel(new QLabel(cards_));
+    // No requests: centered in the middle, the envelope muted, a title, one line, and the settings link (the user's
+    // design over the board's bare line, 17g-3b). Transparent all through: nothing paints a band of its own.
+    emptyState_ = new QWidget(cards_);
+    emptyState_->setObjectName(QStringLiteral("requestsEmptyState"));
+    emptyLayout_ = new QVBoxLayout(emptyState_);
+    emptyLayout_->setContentsMargins(0, 0, 0, 0);
+    emptyLayout_->setSpacing(8);
+    emptyIcon_ = new QLabel(emptyState_);
+    emptyIcon_->setObjectName(QStringLiteral("requestsEmptyIcon"));
+    emptyIcon_->setFixedSize(40, 40);
+    emptyIcon_->setAlignment(Qt::AlignCenter);
+    emptyTitle_ = synapsys::ui::plainLabel(new QLabel(emptyState_));
+    emptyTitle_->setObjectName(QStringLiteral("requestsEmptyTitle"));
+    emptyTitle_->setAlignment(Qt::AlignHCenter);
+    empty_ = synapsys::ui::plainLabel(new QLabel(emptyState_));
     empty_->setObjectName(QStringLiteral("requestsEmpty"));
     empty_->setWordWrap(true);
     empty_->setAlignment(Qt::AlignHCenter | Qt::AlignTop);
+    empty_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    emptyLayout_->addWidget(emptyIcon_, 0, Qt::AlignHCenter);
+    emptyLayout_->addSpacing(4);
+    emptyLayout_->addWidget(emptyTitle_);
+    emptyLayout_->addWidget(empty_);
 
     settings_ = new QPushButton(cards_);
     settings_->setObjectName(QStringLiteral("requestsSettings"));
@@ -145,8 +164,17 @@ void RequestsView::setRows(const QList<RequestRow>& rows, qint64 nowMs) {
     rebuild();
 }
 
+void RequestsView::setHome(const QString& home) {
+    if (home_ == home) return;
+    home_ = home;
+    signature_.clear();
+}
+
 void RequestsView::retranslate() {
+    emptyTitle_->setText(text("label.noRequestsTitle"));
     empty_->setText(text("label.noRequests"));
+    emptyIcon_->setPixmap(synapsys::ui::iconPixmap(u"mail", 32, synapsys::theme::ThemeColors::instance().color(QStringLiteral("text-muted")),
+                                                   devicePixelRatioF()));
     settings_->setText(text("button.requestSettings"));
 }
 
@@ -162,17 +190,39 @@ void RequestsView::changeEvent(QEvent* event) {
 void RequestsView::rebuild() {
     // Out of the layout at once, deleted later: a click on one of them may be what asked for this.
     while (QLayoutItem* item = list_->takeAt(0)) {
-        if (QWidget* w = item->widget(); w && w != empty_ && w != settings_) {
+        if (QWidget* w = item->widget(); w && w != emptyState_ && w != settings_) {
             w->hide();
             w->deleteLater();
         }
         delete item;
     }
+    emptyLayout_->removeWidget(settings_);
 
-    for (const RequestRow& row : std::as_const(rows_)) list_->addWidget(card(row));
-    empty_->setVisible(rows_.isEmpty());
-    list_->addWidget(empty_);
+    // None: the empty state in the middle, the settings link under its line.
+    if (rows_.isEmpty()) {
+        list_->addStretch(1);
+        list_->addWidget(emptyState_);
+        emptyLayout_->addWidget(settings_, 0, Qt::AlignHCenter);
+        list_->addStretch(1);
+        emptyState_->show();
+        settings_->show();
+        return;
+    }
+
+    // The cards, a linked server's with the note on blocking under it; the settings link after them.
+    emptyState_->hide();
+    for (const RequestRow& row : std::as_const(rows_)) {
+        list_->addWidget(card(row));
+        if (!row.remote) continue;
+        // One call: names holding "%2" stay names.
+        auto* note = synapsys::ui::plainLabel(new QLabel(text("label.blockNote").arg(row.alias, row.address, home_), cards_));
+        note->setObjectName(QStringLiteral("requestBlockNote"));
+        note->setWordWrap(true);
+        note->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+        list_->addWidget(note);
+    }
     list_->addWidget(settings_, 0, Qt::AlignLeft);
+    settings_->show();
     list_->addStretch(1);
 }
 
@@ -258,6 +308,18 @@ QWidget* RequestsView::card(const RequestRow& row) {
     actions->addWidget(yes);
     actions->addWidget(no);
     actions->addStretch(1);
+
+    // A linked server's person: Block at the right end, in the danger style (17g-3b); silent, as the note says.
+    if (row.remote) {
+        auto* block = new QPushButton(text("button.blockAddress").arg(row.address), card);
+        block->setObjectName(QStringLiteral("requestBlock"));
+        block->setProperty("class", "destructive");
+        block->setCursor(Qt::PointingHandCursor);
+        block->setToolTip(synapsys::ui::plainToolTip(block->text()));
+        const QString blockPeer = row.peer;
+        connect(block, &QPushButton::clicked, this, [this, blockPeer] { emit blockRequested(blockPeer); });
+        actions->addWidget(block);
+    }
     v->addLayout(actions);
 
     const QString peer = row.peer;

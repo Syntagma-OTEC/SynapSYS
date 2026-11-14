@@ -139,6 +139,9 @@ signals:
     /** @brief Privacy › Requests from other servers was changed (17g-2): "linked" or "off". */
     void plexusRequestsChanged(const QString& mode);
 
+    /** @brief Unblock on a row of BLOCKED ADDRESSES (17g-3b): a linked server's person, by store key. */
+    void plexusUnblockRequested(const QString& peerKey);
+
     /**
      * @brief A password change was submitted to the server.
      *
@@ -384,6 +387,9 @@ private:
     /** @brief Gives the cards their headings again after a language switch. */
     void refreshFormCards();
 
+    /** @brief BLOCKED ADDRESSES under Requests from other servers (17g-3b): linked servers' people blocked, with Unblock. */
+    void rebuildPlexusBlocked();
+
     /** @brief Sets the line under each section's title. */
     void refreshIntros();
 
@@ -456,6 +462,9 @@ private:
     synapsys::ui::SettingsRow* plexusFriendsRow_ = nullptr;
     synapsys::ui::SettingsRow* plexusOffRow_ = nullptr;
     QLabel* plexusNote_ = nullptr;
+    QWidget* plexusBlocked_ = nullptr;
+    QLabel* plexusBlockedHeading_ = nullptr;
+    QVBoxLayout* plexusBlockedRows_ = nullptr;
 
     /** @brief Fills the account-deletion group; the owner is told why it is closed to them. */
     void refreshDeleteAccountGroup();

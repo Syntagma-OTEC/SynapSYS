@@ -1,6 +1,7 @@
 /**
  * @file PlexusDialogs.h
- * @brief The pop-ups of Server Settings › Plexus: comparing a linked server's new key, and removing a link.
+ * @brief The pop-ups of Server Settings › Plexus: comparing a linked server's new key, removing a link, and blocking
+ *        one remote user (17g-3b).
  * @author SashexSRB
  *
  * Both open over the main window with Overlay::open(), never as windows of
@@ -12,6 +13,13 @@
 #pragma once
 
 #include <QDialog>
+#include <QJsonObject>
+#include <QStringList>
+
+class QComboBox;
+class QLabel;
+class QLineEdit;
+class QPushButton;
 
 /**
  * @class PlexusKeyDialog
@@ -65,4 +73,44 @@ public:
 
 private:
     QString alias_;
+};
+
+/**
+ * @class PlexusUserBlockDialog
+ * @brief "Block a remote user": a linked server picked from the links, and a name or #id (17g-3b, board PlexusLinks).
+ *
+ * Stays open while the server answers: the section closes it on success and shows a refusal under the field.
+ */
+class PlexusUserBlockDialog : public QDialog {
+    Q_OBJECT
+public:
+    /**
+     * @param aliases The links' names, as the server listed them.
+     * @param parent Parent widget.
+     */
+    explicit PlexusUserBlockDialog(const QStringList& aliases, QWidget* parent = nullptr);
+
+    /** @return The link picked. */
+    QString alias() const;
+
+    /** @brief Shows why the server refused it, under the field; the buttons come back. */
+    void showError(const QString& text);
+
+    /** @return The server picker, the person field and Block, for the UI harness. */
+    QComboBox* serverPicker() const { return server_; }
+    QLineEdit* personField() const { return person_; }
+    QPushButton* blockButton() const { return block_; }
+    QLabel* errorLine() const { return error_; }
+
+signals:
+    /** @brief Block was clicked with a server and a name or #id that read right: PLEXUS_USER_BLOCK's body. */
+    void submitted(const QJsonObject& body);
+
+private:
+    void submit();
+
+    QComboBox* server_ = nullptr;
+    QLineEdit* person_ = nullptr;
+    QLabel* error_ = nullptr;
+    QPushButton* block_ = nullptr;
 };

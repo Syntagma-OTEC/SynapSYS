@@ -39,6 +39,9 @@ namespace synapsys::controller {
          */
         void setRemoteKeyOf(std::function<QString(quint64)> keyOf) { remoteKeyOf_ = std::move(keyOf); }
 
+        /** @brief This server's name, for what blocking a linked server's person does ("… dropped on <home>", 17g-3b). */
+        void setHomeName(std::function<QString()> homeName) { homeName_ = std::move(homeName); }
+
     public slots:
         /**
          * @brief Blocks someone, once the user says yes, or unblocks them at once.
@@ -64,6 +67,7 @@ namespace synapsys::controller {
         QString nameOf(const QString& peerKey) const;
 
         std::function<QString(quint64)> remoteKeyOf_;
+        std::function<QString()> homeName_;
 
         UiController* uiController_;
         MessageController* messageController_;

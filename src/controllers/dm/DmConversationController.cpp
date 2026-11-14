@@ -1,4 +1,5 @@
 #include "DmConversationController.h"
+#include "src/controllers/dm/PlexusPeople.h"
 
 #include <QGuiApplication>
 #include <QScrollBar>
@@ -486,8 +487,12 @@ void DmConversationController::refreshDmComposerState() {
 
     // Files to someone on a linked server only while their server takes them and the conversation is open both ways
     // (17g-3, ComposerController's rule); else the "+" is hidden.
-    if (auto* edit = qobject_cast<DynQTextEdit*>(ui_->inputMessage))
+    // "Files up to N MB" on the composer's right for them while files are possible (17g-3b, board PlexusDM).
+    if (auto* edit = qobject_cast<DynQTextEdit*>(ui_->inputMessage)) {
         edit->setAttachmentsEnabled(!network::peer::isRemote(peer) || (attachmentsAllowed_ && attachmentsAllowed_(peer)));
+        const int mb = plexuspeople::capLineMb(fileCap_ ? fileCap_(peer) : 0, network::peer::isRemote(peer) && !closed_.contains(peer));
+        edit->setCapLine(mb > 0 ? QCoreApplication::translate("DmConversationController", "label.filesUpTo").arg(mb) : QString());
+    }
 
     // Closed by the home server (17g-3): the line in the conversation says why and what to do.
     if (closed_.contains(peer)) {

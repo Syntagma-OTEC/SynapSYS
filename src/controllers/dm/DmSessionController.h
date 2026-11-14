@@ -237,6 +237,23 @@ public:
      */
     void lookupRemote(const QString& name, const QString& alias);
 
+    /**
+     * @brief Looks up a contact link's person on a linked server (17g-3b): nothing is set up, pinned or sent; the
+     *        answer is checked under that server's key against the link's identity fingerprint and said with
+     *        remoteLinkChecked(). A Match keeps the keys for openFromLink().
+     * @param name The link's username.
+     * @param alias The alias here of the server its server part names (never the link's label).
+     * @param identityFp What the link pins, 16 bytes.
+     * @param serverFp The link's server part, 16 bytes: the answer must come from, and be signed by, that server.
+     */
+    void lookupRemoteForLink(const QString& name, const QString& alias, const QByteArray& identityFp, const QByteArray& serverFp);
+
+    /**
+     * @brief Opens the conversation a contact link's Match was for, as a found lookup opens one (pinned already).
+     * @return false when nothing was kept for @p peer (asked again, or reset meanwhile).
+     */
+    bool openFromLink(const QString& peer);
+
     /** @return Whether a request to @p peer on a linked server waits for its first message. */
     bool awaitingFirst(const QString& peer);
 
@@ -304,6 +321,32 @@ public slots:
      * @param peerUserId The conversation to end.
      */
     void endDmSession(const QString& peerUserId);
+
+    /**
+     * @brief Cancels a request this account sent (17g-3b), once the user says so ("Cancel request?").
+     *
+     * The server is told when anything reached it (cancelSendsEnd()); the pending request, its kept keys and first
+     * message, the conversation's stores and the sends followed to them go; the row goes; one's other devices are told
+     * by a sealed "request-canceled:" marker.
+     */
+    void askCancelRequest(const QString& peerUserId);
+
+    /**
+     * @brief An accept of @p peerUserId's request found no request left (NO_REQUEST, protocol 62): while that accept is in
+     *        flight, the conversation it made and any held entry go quietly (no notice, no history line).
+     */
+    void onRequestGone(const QString& peerUserId);
+
+    /** @brief The same without the question (the harness, and askCancelRequest() once answered). */
+    void cancelRequest(const QString& peerUserId);
+
+    /** @return Whether a request this account sent to @p peerUserId is still out here (not accepted, not canceled). */
+    bool outgoingRequestHere(const QString& peerUserId);
+
+    /** @brief Another own device canceled its request to @p peerUserId ("request-canceled:"): dropped here, nothing sent. */
+    void takeCanceledElsewhere(const QString& peerUserId) {
+        if (outgoingRequestHere(peerUserId)) dropOutgoingRequest(peerUserId);
+    }
 
     /** @brief Scrubs and drops all in-flight handshake state. Call on logout. */
     void clearPendingRequests();
@@ -379,6 +422,21 @@ signals:
      * @param status How it went; Found opens the conversation besides.
      */
     void remoteLookupDone(const QString& address, synapsys::controller::dmwire::Lookup::Status status);
+
+    /**
+     * @brief A contact link's lookup on a linked server came back (17g-3b).
+     * @param name The username asked for.
+     * @param alias The server's alias here.
+     * @param outcome A network::contact::RemoteLinkOutcome.
+     * @param peer Their store key (Match and KeyMismatch); empty otherwise.
+     * @param dhPublicKey Their X25519 key as their server signed it (Match); empty otherwise.
+     * @param signPublicKey Their Ed25519 key likewise.
+     */
+    void remoteLinkChecked(const QString& name, const QString& alias, int outcome, const QString& peer,
+                           const QByteArray& dhPublicKey, const QByteArray& signPublicKey);
+
+    /** @brief A request this account sent was canceled here or on another own device (17g-3b): its sends are forgotten. */
+    void requestCanceled(const QString& peerUserId);
 
     /** @brief A request to a linked server's person went with its first message, or ended (17g-2b): one's other devices are told. */
     void remotePendingChanged(const QString& peer, bool pending);
@@ -787,6 +845,9 @@ private:
     /** @brief Reads back requests made ready for a first message before a restart; whether any wait. */
     bool restorePendingFirst(const QString& peer);
 
+    /** @brief Drops a request this account sent, on this device only: keys zeroed, stores, row (17g-3b). */
+    void dropOutgoingRequest(const QString& peerUserId);
+
     /** @brief A found lookup: the person's keys checked and pinned, sessions with their devices made. */
     void setUpRemote(const dmwire::Bundle& bundle);
 
@@ -800,7 +861,27 @@ private:
     struct RemoteLookup {
         QString name;
         QString alias;
+        QByteArray linkIdentityFp;   ///< A contact link's lookup (17g-3b): what it pins; empty for a typed name.
+        QByteArray linkServerFp;     ///< A contact link's lookup: its server part (16 bytes).
+        QString tag;                 ///< The server asked (its tag).
+        quint64 seq = 0;             ///< When it was asked: the server answers in order, the oldest of a name first.
     };
+
+    /** @brief Asks a linked server for a person; @p linkIdentityFp non-empty for a contact link's lookup. */
+    void askRemote(const QString& name, const QString& alias, const QByteArray& linkIdentityFp, const QByteArray& linkServerFp);
+
+    /** @brief Contact links' lookups (17g-3b), apart from typed ones: the same name on the same server never mixes them. */
+    QHash<QString, RemoteLookup> linkLookups_;
+
+    /** @brief Accepts this device sent, by person, with when (protocol 62: a NO_REQUEST answer acts only on these). */
+    QHash<QString, qint64> acceptsSent_;
+    quint64 lookupSeq_ = 0;
+
+    /** @brief A contact link's lookup answered: checked, kept on a Match, said with remoteLinkChecked(). */
+    void answerLinkLookup(const RemoteLookup& asked, const dmwire::Lookup& answer);
+
+    /** @brief Keys a contact link's lookup matched, by store key, until openFromLink() (at most a few). */
+    QHash<QString, dmwire::Bundle> linkBundles_;
     QHash<QString, RemoteLookup> lookups_;
 
     /** @brief Lookups typed before the linked servers were fetched, waiting for them (10 s at most). */

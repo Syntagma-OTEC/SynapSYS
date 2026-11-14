@@ -67,6 +67,17 @@ namespace synapsys::controller::plexuspeople {
     }
 
     /**
+     * @brief The composer's line for a linked server's person (17g-3b, board PlexusDM): "Files up to N MB".
+     * @param capBytes fileCapBytes() for them now.
+     * @param remote Whether the open conversation is with a linked server's person.
+     * @return N, whole MB (at least 1); 0 for no line (someone here, or no files possible).
+     */
+    inline int capLineMb(qint64 capBytes, bool remote) {
+        if (!remote || capBytes <= 0) return 0;
+        return int(std::max<qint64>(1, capBytes / kMiB));
+    }
+
+    /**
      * @brief The files a send to a linked server's person names, for its server to push before it (protocol 61).
      *
      * The ids its tokens name, in order, at most kMaxFilesPerSend: a preview's picture past the cap is left behind

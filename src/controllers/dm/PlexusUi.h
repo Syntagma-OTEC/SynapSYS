@@ -15,6 +15,7 @@
 #include "src/network/PeerRef.h"
 #include "src/utils/UsernamePolicy.h"
 
+#include <QJsonObject>
 #include <QList>
 #include <QString>
 #include <QStringList>
@@ -261,5 +262,143 @@ namespace synapsys::controller::plexusui {
         if (minutes < 60) return { Age::Unit::Minutes, minutes };
         if (minutes < 24 * 60) return { Age::Unit::Hours, minutes / 60 };
         return { Age::Unit::Days, minutes / (24 * 60) };
+    }
+
+    // --- Blocks, contact links and files with linked servers' people (17g-3b) -------------------------------------
+
+    /**
+     * @return Whether the profile panel offers "Copy contact link": only for a linked server's person (never an address
+     *         nobody was found at) who is verified, so a link never turns keys taken on first use into a pin elsewhere.
+     */
+    inline bool copyLinkOffered(bool remote, bool unanswered, bool verified) {
+        return remote && !unanswered && verified;
+    }
+
+    /** @brief The block button the profile panel and a request's card show. */
+    enum class BlockButton {
+        None,     ///< Not a linked server's person: nothing here (their own menus have it).
+        Block,    ///< "Block name@alias" (danger style; a confirm pop-up first).
+        Unblock   ///< "Unblock name@alias", at once.
+    };
+
+    /** @return The button for a person: @p remote on a linked server, @p blocked by this account now. */
+    inline BlockButton blockButton(bool remote, bool blocked) {
+        if (!remote) return BlockButton::None;
+        return blocked ? BlockButton::Unblock : BlockButton::Block;
+    }
+
+    /**
+     * @struct BlockedAddress
+     * @brief One row of User Settings › Privacy's BLOCKED ADDRESSES: a linked server's person this account blocked.
+     */
+    struct BlockedAddress {
+        QString key;     ///< Their store key.
+        QString shown;   ///< name@alias, or "#<userId>@alias" while their name is not known.
+        qint64 atMs = 0; ///< When they were blocked.
+    };
+
+    /**
+     * @brief The blocked addresses: only linked servers' people, newest block first (same time: by what is shown).
+     * @param ids Every blocked store key (BlockedUsers::ids()).
+     * @param shownOf name@alias of a key; empty when not known.
+     * @param blockedAt When a key was blocked.
+     */
+    inline QList<BlockedAddress> blockedAddresses(const QStringList& ids, const std::function<QString(const QString&)>& shownOf,
+                                                  const std::function<qint64(const QString&)>& blockedAt) {
+        QList<BlockedAddress> out;
+        for (const QString& id : ids) {
+            if (!network::peer::isRemote(id)) continue;
+            QString shown = shownOf(id);
+            if (shown.isEmpty()) shown = QLatin1Char('#') + network::peer::userIdOf(id);
+            out.append({ id, shown, blockedAt(id) });
+        }
+        std::stable_sort(out.begin(), out.end(), [](const BlockedAddress& a, const BlockedAddress& b) {
+            return a.atMs != b.atMs ? a.atMs > b.atMs : a.shown < b.shown;
+        });
+        return out;
+    }
+
+    /**
+     * @brief What "Block a remote user" in Server Settings › Plexus sends (PLEXUS_USER_BLOCK): the server by its alias,
+     *        the person by a name ("juno") or an id ("#4021"), as the console takes them.
+     * @param alias The linked server picked.
+     * @param typed The name or #id typed.
+     * @param blocked true to block, false to unblock.
+     * @return The frame's body; nothing when either part is off.
+     */
+    inline std::optional<QJsonObject> userBlockBody(const QString& alias, const QString& typed, bool blocked) {
+        if (!network::peer::isAlias(alias)) return std::nullopt;
+        const QString person = typed.trimmed();
+        QJsonObject body{ { "alias", alias }, { "blocked", blocked } };
+        if (person.startsWith(QLatin1Char('#'))) {
+            const QString id = person.mid(1);
+            if (!network::peer::isUserId(id) || id.toULongLong() >= (quint64(1) << 63)) return std::nullopt;
+            body.insert(QStringLiteral("userId"), id);
+            return body;
+        }
+        if (!utils::isValidUsername(person)) return std::nullopt;
+        body.insert(QStringLiteral("name"), person);
+        return body;
+    }
+
+    /** @brief Which lookup an answer for a (server, name) belongs to (17g-3b): a typed one, a contact link's, or none. */
+    enum class LookupOwner { None, Typed, Link };
+
+    /**
+     * @brief The older of the two asked takes the answer: the server answers a connection's lookups in order, so a typed
+     *        lookup and a link's of the same name on the same server never swap answers.
+     * @param typedSeq When the typed one was asked; nothing when none is.
+     * @param linkSeq When the link's was asked; nothing when none is.
+     */
+    inline LookupOwner lookupOwner(std::optional<quint64> typedSeq, std::optional<quint64> linkSeq) {
+        if (!typedSeq && !linkSeq) return LookupOwner::None;
+        if (!linkSeq) return LookupOwner::Typed;
+        if (!typedSeq) return LookupOwner::Link;
+        return *typedSeq < *linkSeq ? LookupOwner::Typed : LookupOwner::Link;
+    }
+
+    /**
+     * @return Whether a held request goes when blocks change (17g-3b): a linked server's person's, now blocked (here or on
+     *         another device, one at a time or with the login's list), silently as Delete does.
+     */
+    inline bool dropHeldOnBlock(bool remote, bool blocked, bool held) {
+        return remote && blocked && held;
+    }
+
+    // --- Canceling a request one sent (17g-3b) ---------------------------------------------------------------------
+
+    /**
+     * @return Whether canceling a request one sent tells the server (an END): a request to someone here (it may be out;
+     *         an END with nothing to end tells nobody), or to a linked server's person once its first message went.
+     *         An address nobody was found at, or a request still waiting for its first message, never reached anyone.
+     */
+    inline bool cancelSendsEnd(bool remote, bool unanswered, bool firstSent) {
+        if (unanswered) return false;
+        return !remote || firstSent;
+    }
+
+    /** @brief What an END from a person does on this device (17g-3b). */
+    enum class EndHere {
+        Nothing,        ///< Neither a conversation nor a request of theirs here.
+        DropRequest,    ///< Their request is held or being asked about, no conversation: it goes, silently.
+        Conversation    ///< A conversation: as before (the peer's own sealed word ends it).
+    };
+
+    /** @return What an END from them does here. */
+    inline EndHere endFromPeer(bool conversationHere, bool requestHere) {
+        if (conversationHere) return EndHere::Conversation;
+        return requestHere ? EndHere::DropRequest : EndHere::Nothing;
+    }
+
+    /** @brief How long an accept counts as in flight for a NO_REQUEST answer (the server answers it at once). */
+    inline constexpr qint64 kAcceptInFlightMs = 120 * 1000;
+
+    /**
+     * @return Whether a NO_REQUEST answer drops the conversation an accept just made (protocol 62): only while that
+     *         accept is in flight (sent from this device, within kAcceptInFlightMs); never an accepted conversation.
+     * @param sentMs When this device sent its accept to that person; 0 when it sent none.
+     */
+    inline bool dropOnNoRequest(qint64 sentMs, qint64 nowMs) {
+        return sentMs > 0 && nowMs >= sentMs && nowMs - sentMs <= kAcceptInFlightMs;
     }
 }

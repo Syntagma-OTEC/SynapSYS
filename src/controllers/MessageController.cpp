@@ -1172,6 +1172,14 @@ void MessageController::handleServerUnreachable(const QByteArray& rawData) {
 void MessageController::handleForcedDisconnect(const QJsonObject& obj) {
     QString code = obj["error"].toString();
 
+    // An accept that found no request left (protocol 62: canceled, or the requester gone): about that request, never an
+    // ending. For a linked server's person takePlexusForm() made toUserId their store key.
+    if (code == QLatin1String("NO_REQUEST")) {
+        const QString peer = obj["toUserId"].toString();
+        if (network::peer::isKey(peer)) emit dmRequestGone(peer);
+        return;
+    }
+
     // A conversation one of the two blocked: told where the conversation is, not in a box.
     if (code == QLatin1String("BLOCKED") || code == QLatin1String("BLOCKED_BY_YOU")) {
         if (code == QLatin1String("BLOCKED")) synapsys::network::BlockedUsers::instance().noteBlockedBy(obj["toUserId"].toString());
@@ -1958,6 +1966,7 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_PLEXUS_LINK_PAUSE_RESPONSE:
     case MAGIC_PLEXUS_LINK_APPROVE_RESPONSE:
     case MAGIC_PLEXUS_SERVER_BLOCK_RESPONSE:
+    case MAGIC_PLEXUS_USER_BLOCK_RESPONSE:
     case MAGIC_PLEXUS_LINKS_CHANGED:        emit plexusFrame(magic, obj); break;
     case MAGIC_PLEXUS_PEERS_FETCH_RESPONSE: handlePlexusPeers(obj); break;
     case MAGIC_PLEXUS_PEERS_CHANGED:        emit plexusPeersChanged(); break;

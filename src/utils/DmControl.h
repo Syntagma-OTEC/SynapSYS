@@ -53,6 +53,7 @@ namespace synapsys::utils::DmControl {
         RequestAnswered, ///< Another own device answered a person's request; parseRequestAnswered().
         PeerName,        ///< Another own device learned a linked server's person's username (17g-2b); parsePeerName().
         PeerPending,     ///< Another own device's request to a linked server's person went, or ended (17g-2b); parsePeerPending().
+        RequestCanceled, ///< Another own device canceled a request it sent (17g-3b); parseRequestCanceled().
         DeviceName,      ///< Another own device was named or renamed; parseDeviceName().
         AccountKeys,     ///< The account keys were replaced; parseAccountKeys().
         AccountKeysAck,  ///< Another own device holds the account keys of a version; parseAccountKeysAck().
@@ -92,6 +93,7 @@ namespace synapsys::utils::DmControl {
             case Kind::RequestAnswered:
             case Kind::PeerName:
             case Kind::PeerPending:
+            case Kind::RequestCanceled:
             case Kind::DeviceName:
             case Kind::AccountKeys:
             case Kind::AccountKeysAck:
@@ -338,6 +340,23 @@ namespace synapsys::utils::DmControl {
         if (!network::peer::isRemote(key) || !utils::isValidUsername(who)) return false;
         peerKey = key;
         name = who;
+        return true;
+    }
+
+    /** @brief Starts a request-canceled marker: "request-canceled:<store key>" (17g-3b). */
+    inline QString requestCanceledPrefix() { return QString(kLead) + QLatin1String("request-canceled:"); }
+
+    /** @brief Tells one's other devices that a request this account sent to @p peerKey was canceled here. */
+    inline QString encodeRequestCanceled(const QString& peerKey) {
+        return requestCanceledPrefix() + peerKey;
+    }
+
+    /** @return false unless it is one: a store key (a userId here or a remote key), nothing else. */
+    inline bool parseRequestCanceled(const QString& plaintext, QString& peerKey) {
+        if (!plaintext.startsWith(requestCanceledPrefix()) || plaintext.size() > kMaxOwnMarker) return false;
+        const QString key = plaintext.mid(requestCanceledPrefix().size());
+        if (!network::peer::isKey(key)) return false;
+        peerKey = key;
         return true;
     }
 
@@ -630,6 +649,7 @@ namespace synapsys::utils::DmControl {
             if (parseRequestAnswered(plaintext, a, yes)) return Kind::RequestAnswered;
             if (parsePeerName(plaintext, a, b)) return Kind::PeerName;
             if (parsePeerPending(plaintext, a, yes)) return Kind::PeerPending;
+            if (parseRequestCanceled(plaintext, a)) return Kind::RequestCanceled;
             if (parseDeviceName(plaintext, a, b)) return Kind::DeviceName;
             if (parseAccountKeys(plaintext, keys)) return Kind::AccountKeys;
             quint32 version = 0;

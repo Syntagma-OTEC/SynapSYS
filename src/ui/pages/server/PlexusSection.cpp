@@ -10,6 +10,7 @@
 #include "src/ui/pages/OverlayMessages.h"
 #include "src/ui/pages/server/PlexusDialogs.h"
 #include "src/ui/pages/server/PlexusFormat.h"
+#include "src/network/PeerRef.h"
 #include "src/utils/DateTimeFormat.h"
 #include "src/utils/TextSanitize.h"
 
@@ -356,8 +357,8 @@ void PlexusSection::buildTable(QVBoxLayout* column) {
 }
 
 void PlexusSection::buildPanels(QVBoxLayout* column) {
-    // Two panels side by side on the board; the blocked remote users' arrives with cross-server messages, so the
-    // blocked servers' keeps the left half until then (see fitToWidth()).
+    // Two panels side by side on the board: the blocked servers' on the left, the blocked remote users' on the right
+    // (17g-3b); one under the other when narrow (see fitToWidth()).
     panels_ = new QGridLayout;
     panels_->setHorizontalSpacing(12);
     panels_->setVerticalSpacing(12);
@@ -378,11 +379,30 @@ void PlexusSection::buildPanels(QVBoxLayout* column) {
     blockedNote_ = label(QString(), "plexusPanelNote", blockedPanel_);
     blockedNote_->setWordWrap(true);
     v->addWidget(blockedNote_);
+    v->addStretch(1);   // Beside a taller panel (17g-3b): its lines stay at the top.
 
     panels_->addWidget(blockedPanel_, 0, 0);
-    panelSpare_ = new QWidget(this);
-    panelSpare_->setObjectName("plexusPanelSpare");
-    panels_->addWidget(panelSpare_, 0, 1);
+
+    // BLOCKED REMOTE USERS · N: name@alias with Unblock, what it does, and "Block a remote user".
+    usersPanel_ = new QFrame(this);
+    usersPanel_->setObjectName("plexusPanel");
+    auto* u = new QVBoxLayout(usersPanel_);
+    u->setContentsMargins(12, 12, 12, 12);
+    u->setSpacing(6);
+    usersHeading_ = capitals("plexusPanelHeading", usersPanel_);
+    u->addWidget(usersHeading_);
+    usersList_ = new QVBoxLayout;
+    usersList_->setContentsMargins(0, 0, 0, 0);
+    usersList_->setSpacing(6);
+    u->addLayout(usersList_);
+    usersNote_ = label(QString(), "plexusPanelNote", usersPanel_);
+    usersNote_->setWordWrap(true);
+    u->addWidget(usersNote_);
+    userBlock_ = rowButton(QString(), "plexusAction", usersPanel_);
+    connect(userBlock_, &QPushButton::clicked, this, &PlexusSection::openUserBlock);
+    u->addWidget(userBlock_, 0, Qt::AlignLeft);
+    u->addStretch(1);
+    panels_->addWidget(usersPanel_, 0, 1);
     panels_->setColumnStretch(0, 1);
     panels_->setColumnStretch(1, 1);
     column->addLayout(panels_);
@@ -427,7 +447,10 @@ void PlexusSection::retranslate() {
 
     blockedNote_->setText(tr("label.plexusBlockedNote"));
     footerLead_->setText(tr("label.plexusConsole"));
-    footerCommands_->setText(QStringLiteral("/plexus add | remove | pause | resume | approve | status | block-server | unblock-server"));
+    footerCommands_->setText(QStringLiteral(
+        "/plexus add | remove | pause | resume | approve | status | block-server | unblock-server | block-user | unblock-user"));
+    usersNote_->setText(tr("label.plexusUsersNote").arg(home_.isEmpty() ? tr("label.plexusThisServer") : home_));
+    userBlock_->setText(tr("button.plexusBlockUser"));
     footerAudit_->setText(tr("label.plexusAudited"));
 
     refresh();
@@ -549,9 +572,14 @@ void PlexusSection::fitToWidth() {
 
     // The panels: the blocked servers' in the left half, across when narrow.
     panels_->removeWidget(blockedPanel_);
-    if (wide) panels_->addWidget(blockedPanel_, 0, 0);
-    else panels_->addWidget(blockedPanel_, 0, 0, 1, 2);
-    panelSpare_->setVisible(wide);
+    panels_->removeWidget(usersPanel_);
+    if (wide) {
+        panels_->addWidget(blockedPanel_, 0, 0);
+        panels_->addWidget(usersPanel_, 0, 1);
+    } else {
+        panels_->addWidget(blockedPanel_, 0, 0, 1, 2);
+        panels_->addWidget(usersPanel_, 1, 0, 1, 2);
+    }
 
     // The footer: the commands beside "Console:" and the audit line after them, or under them when narrow.
     footerGrid_->removeWidget(footerLead_);
@@ -630,6 +658,8 @@ void PlexusSection::setAllowed(bool allowed) {
     if (!allowed) {
         links_.clear();
         blocked_.clear();
+        blockedUsers_.clear();
+        if (userBlockDialog_) userBlockDialog_->reject();
         ownFingerprint_.clear();
         loaded_ = false;
         stale_ = true;
@@ -699,7 +729,8 @@ void PlexusSection::onFrame(quint32 magic, const QJsonObject& obj) {
         case MAGIC_PLEXUS_LINK_REMOVE_RESPONSE:
         case MAGIC_PLEXUS_LINK_PAUSE_RESPONSE:
         case MAGIC_PLEXUS_LINK_APPROVE_RESPONSE:
-        case MAGIC_PLEXUS_SERVER_BLOCK_RESPONSE: onActionAnswered(magic, obj); break;
+        case MAGIC_PLEXUS_SERVER_BLOCK_RESPONSE:
+        case MAGIC_PLEXUS_USER_BLOCK_RESPONSE: onActionAnswered(magic, obj); break;
         case MAGIC_PLEXUS_LINKS_CHANGED:
             // Asked for at once while shown; otherwise once it is.
             if (isVisible()) fetch();
@@ -768,6 +799,22 @@ void PlexusSection::onList(const QJsonObject& obj) {
             blocked_.append(server);
         }
 
+        // The remote users this server's operator blocked (17g-3b): every text the server's, cleaned.
+        blockedUsers_.clear();
+        const QJsonArray users = obj.value("blockedUsers").toArray();
+        for (const QJsonValue& value : users) {
+            if (blockedUsers_.size() >= kLinksShown * 4) break;
+            const QJsonObject o = value.toObject();
+            BlockedUser user;
+            user.fingerprint = o.value("fingerprint").toString();
+            user.userId = o.value("userId").toString();
+            if (plexus::fingerprintHex(user.fingerprint).isEmpty() || !synapsys::network::peer::isUserId(user.userId)) continue;
+            user.alias = clean(o.value("alias").toString(), plexus::kAliasMaxLength);
+            user.name = clean(o.value("name").toString(), 32);
+            user.sinceMs = msFrom(o.value("since"));
+            blockedUsers_.append(user);
+        }
+
         // Asked about meanwhile and not seen yet: the answer comes on its own, as every answer does.
         refresh();
     }
@@ -802,6 +849,38 @@ void PlexusSection::onAdded(const QJsonObject& obj) {
 }
 
 void PlexusSection::onActionAnswered(quint32 magic, const QJsonObject& obj) {
+    // A remote user blocked from the pop-up, or unblocked from a row (17g-3b).
+    if (magic == MAGIC_PLEXUS_USER_BLOCK_RESPONSE) {
+        const bool ok = obj.value("status").toString().toLower() == QLatin1String("success");
+        const QString code = obj.value("error").toString(QStringLiteral("SERVER_ERROR"));
+        const QString fingerprint = plexus::fingerprintWire(obj.value("fingerprint").toString());
+
+        // Its row's Unblock back. A refusal names no person (and maybe no server): every row of that server, or all.
+        if (ok) {
+            busyUsers_.remove(fingerprint + QLatin1Char('/') + obj.value("userId").toString());
+        } else if (fingerprint.isEmpty()) {
+            busyUsers_.clear();
+        } else {
+            for (auto it = busyUsers_.begin(); it != busyUsers_.end();)
+                it = it->startsWith(fingerprint + QLatin1Char('/')) ? busyUsers_.erase(it) : std::next(it);
+        }
+
+        // The pop-up's answer: the one while it waits, unless the answer says it is an unblock. The server leaves
+        // `blocked` out of the refusals it makes before reading the frame (NOT_CONNECTED, NO_PERMISSION, …).
+        auto* dialog = qobject_cast<PlexusUserBlockDialog*>(userBlockDialog_.data());
+        const bool forDialog = blockPending_ && dialog && (!obj.contains("blocked") || obj.value("blocked").toBool());
+        if (forDialog) {
+            blockPending_ = false;
+            if (ok) dialog->accept();
+            else dialog->showError(userBlockErrorText(code, dialog->alias()));
+        } else if (!ok) {
+            synapsys::ui::showNotice(this, QMessageBox::Warning, tr("messageBox.plexusFailed.title"), userBlockErrorText(code, QString()));
+        }
+        fetch();
+        refresh();
+        return;
+    }
+
     if (magic == MAGIC_PLEXUS_SERVER_BLOCK_RESPONSE) busyBlocked_.remove(plexus::fingerprintWire(obj.value("fingerprint").toString()));
     else busy_.remove(obj.value("alias").toString());
 
@@ -832,6 +911,48 @@ QString PlexusSection::errorText(const QString& code) const {
     return tr("error.plexusServerError");
 }
 
+QString PlexusSection::userBlockErrorText(const QString& code, const QString& alias) const {
+    // One call each: a link's name holding "%2" stays a name.
+    const QString server = alias.isEmpty() ? tr("label.plexusThatServer") : alias;
+    if (code == QLatin1String("NAME_UNKNOWN"))   return tr("error.plexusNameUnknown").arg(server);
+    if (code == QLatin1String("NAME_AMBIGUOUS")) return tr("error.plexusNameAmbiguous").arg(server);
+    if (code == QLatin1String("NOT_FOUND"))      return tr("error.plexusUserBlockNoServer").arg(server);
+    if (code == QLatin1String("TOO_MANY"))       return tr("error.plexusUserBlockTooMany");
+    if (code == QLatin1String("INVALID_FORMAT")) return tr("error.plexusUserBlockFormat");
+    return errorText(code);
+}
+
+void PlexusSection::setHomeName(const QString& home) {
+    if (home_ == home) return;
+    home_ = home;
+    usersNote_->setText(tr("label.plexusUsersNote").arg(home_.isEmpty() ? tr("label.plexusThisServer") : home_));
+}
+
+QString PlexusSection::blockedUserShown(const BlockedUser& user) {
+    const QString who = user.name.isEmpty() ? QLatin1Char('#') + user.userId : user.name;
+    return user.alias.isEmpty() ? who : who + QLatin1Char('@') + user.alias;
+}
+
+void PlexusSection::openUserBlock() {
+    if (userBlockDialog_ || !allowed_) return;
+
+    // The links by name; the person by a name their server sent here, or #id.
+    QStringList aliases;
+    for (const Link& link : std::as_const(links_)) aliases << link.alias;
+    auto* dialog = new PlexusUserBlockDialog(aliases);
+    userBlockDialog_ = dialog;
+    blockPending_ = false;
+    connect(dialog, &PlexusUserBlockDialog::submitted, this, [this](const QJsonObject& body) {
+        blockPending_ = true;
+        emit requestPlexus(MAGIC_PLEXUS_USER_BLOCK, body);
+    });
+    connect(dialog, &QDialog::finished, this, [this] { blockPending_ = false; });
+
+    synapsys::ui::OverlayOptions options;
+    options.heading = false;
+    synapsys::ui::Overlay::open(dialog, this, options);
+}
+
 void PlexusSection::showAddError(int field, const QString& text) {
     QLabel* const errors[] = { nameError_, addressError_, fingerprintError_ };
     for (QLabel* error : errors) error->hide();
@@ -854,7 +975,10 @@ void PlexusSection::onConnectionEnded() {
     addButton_->setEnabled(true);
     busy_.clear();
     busyBlocked_.clear();
+    busyUsers_.clear();
+    blockPending_ = false;
     stale_ = true;
+    if (auto* dialog = qobject_cast<PlexusUserBlockDialog*>(userBlockDialog_.data())) dialog->showError(errorText(QStringLiteral("NOT_CONNECTED")));
     refresh();
 }
 
@@ -1100,6 +1224,43 @@ void PlexusSection::refresh() {
         });
         h->addWidget(unblock);
         blockedList_->addWidget(line);
+    }
+
+    // The blocked remote users, each with Unblock; "None" while there are none (17g-3b).
+    while (QLayoutItem* item = usersList_->takeAt(0)) {
+        if (QWidget* w = item->widget()) {
+            w->hide();
+            w->deleteLater();
+        }
+        delete item;
+    }
+    usersHeading_->setText(tr("label.plexusUsersHeading").arg(blockedUsers_.size()).toUpper());
+    userBlock_->setEnabled(loaded_ && !links_.isEmpty());
+    if (blockedUsers_.isEmpty()) usersList_->addWidget(label(tr("label.plexusNone"), "plexusPanelText", usersPanel_));
+    for (const BlockedUser& user : std::as_const(blockedUsers_)) {
+        auto* line = new QWidget(usersPanel_);
+        auto* h = new QHBoxLayout(line);
+        h->setContentsMargins(0, 0, 0, 0);
+        h->setSpacing(8);
+
+        auto* name = new ElidedLabel(line);
+        name->setObjectName("plexusPanelText");
+        name->setFullText(blockedUserShown(user));
+        name->setToolTip(synapsys::ui::plainToolTip(blockedUserShown(user) + QLatin1Char('\n') + plexus::fingerprintShown(user.fingerprint)));
+        h->addWidget(name, 1);
+
+        const QString wire = plexus::fingerprintWire(user.fingerprint);
+        const QString busyKey = wire + QLatin1Char('/') + user.userId;
+        QPushButton* unblock = rowButton(tr("button.plexusUnblock"), "plexusAction", line);
+        unblock->setEnabled(!busyUsers_.contains(busyKey));
+        const QString userId = user.userId;
+        connect(unblock, &QPushButton::clicked, this, [this, wire, userId, busyKey, unblock] {
+            busyUsers_.insert(busyKey);
+            unblock->setEnabled(false);
+            emit requestPlexus(MAGIC_PLEXUS_USER_BLOCK, QJsonObject{ { "fingerprint", wire }, { "userId", userId }, { "blocked", false } });
+        });
+        h->addWidget(unblock);
+        usersList_->addWidget(line);
     }
 
     // A pop-up about a link that is gone, or whose new key is not the one it shows, closes.

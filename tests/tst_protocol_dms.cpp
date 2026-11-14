@@ -2415,6 +2415,52 @@ private slots:
         QCOMPARE(status, quint8(1));
         QCOMPARE(answer.value("error").toString(), QStringLiteral("FORBIDDEN"));
     }
+
+    // Protocol 62 (17g-3b): a request canceled by its sender is gone; an accept that finds it gone is told NO_REQUEST, and
+    // a second device of the same person accepting a pair accepted already still hears nothing. Last of the cases: its
+    // devices are known by then, so its logins spend nothing of the address's password-check budget later cases need.
+    void anAcceptAfterACancelIsToldNoRequest() {
+        REQUIRE_SERVER();
+
+        ProtocolClient a, b, b1;
+        QVERIFY(loginDevice(a, idA_, 0));
+        QVERIFY(loginDevice(b, idB_, 0));
+        QVERIFY(loginDevice(b1, idB_, 1));
+        a.send(MAGIC_DM_SESSION_END, { {"toUserId", idB_} });   // whatever an earlier case left between them
+        a.collect(400); a.forget();
+        b.collect(400); b.forget();
+        b1.collect(400); b1.forget();
+
+        // Asked, then canceled: the person's devices hear the END; the accept that follows is told NO_REQUEST.
+        a.send(MAGIC_DM_REQUEST, dmRequest(idB_, b.deviceId, false));
+        QVERIFY(b.await(MAGIC_DM_REQUEST, nullptr));
+        a.send(MAGIC_DM_SESSION_END, { {"toUserId", idB_} });
+        Frame end;
+        QVERIFY2(b.await(MAGIC_DM_SESSION_END, &end), "the cancel never reached the person asked");
+        QCOMPARE(end.payload.value("fromUserId").toString(), idA_);
+        b.send(MAGIC_DM_REQUEST_ACCEPT, { {"toUserId", idA_}, {"toDeviceId", a.deviceId} });
+        Frame refused;
+        QVERIFY2(b.await(MAGIC_ERROR, &refused), "an accept with no request left was not answered");
+        QCOMPARE(refused.payload.value("error").toString(), QStringLiteral("NO_REQUEST"));
+        QCOMPARE(refused.payload.value("toUserId").toString(), idA_);
+        a.collect(500);
+        QVERIFY(!a.sawAny(MAGIC_DM_REQUEST_ACCEPT));
+
+        // Asked again and accepted on one device: the other device's accept for the same pair gets no answer.
+        a.forget();
+        b.forget();
+        b1.forget();
+        a.send(MAGIC_DM_REQUEST, dmRequest(idB_, b.deviceId, false));
+        QVERIFY(b.await(MAGIC_DM_REQUEST, nullptr));
+        b.send(MAGIC_DM_REQUEST_ACCEPT, { {"toUserId", idA_}, {"toDeviceId", a.deviceId} });
+        QVERIFY(a.await(MAGIC_DM_REQUEST_ACCEPT, nullptr));
+        b1.forget();
+        b1.send(MAGIC_DM_REQUEST_ACCEPT, { {"toUserId", idA_}, {"toDeviceId", a.deviceId} });
+        b1.collect(900);
+        QVERIFY2(!b1.sawAny(MAGIC_ERROR), "a second accept of an accepted pair was answered");
+        a.send(MAGIC_DM_SESSION_END, { {"toUserId", idB_} });
+        a.collect(300);
+    }
 };
 
 QTEST_MAIN(TestProtocolDms)

@@ -93,6 +93,23 @@ bool QtUserPrompts::confirmChoice(const QString& title, const QString& body, con
     return chosen;
 }
 
+bool QtUserPrompts::confirmDanger(const QString& title, const QString& body, const QString& accept, const QString& reject) {
+    // The safe answer neutral and the default; the yes in the danger style, as the app's other undoing buttons are.
+    auto* box = new QMessageBox(QMessageBox::Question, title, body, QMessageBox::NoButton);
+    box->setTextFormat(Qt::PlainText);
+    QPushButton* stay = box->addButton(synapsys::ui::literalMnemonic(reject), QMessageBox::RejectRole);
+    QPushButton* go = box->addButton(synapsys::ui::literalMnemonic(accept), QMessageBox::AcceptRole);
+    stay->setProperty("class", "secondary");
+    go->setProperty("class", "destructive");
+    box->setDefaultButton(stay);
+    box->setEscapeButton(stay);
+
+    bool chosen = false;
+    QObject::connect(box, &QMessageBox::buttonClicked, box, [&chosen, go](QAbstractButton* button) { chosen = button == go; });
+    ask(box);
+    return chosen;
+}
+
 bool QtUserPrompts::confirmNewServerIdentity(const QString& serverName,
                                              const QString& fingerprint) {
     // The fingerprint comes first and stands alone, in a box of its own that

@@ -166,6 +166,14 @@ void ContactLinkDialog::setState(State state, const QString& avatarBase64) {
         case State::Failed:
             text = tr("label.contactFetchFailed").arg(username_);
             break;
+        case State::NotLinked:
+            // The board's words (PlexusNewDM); the label is only the link's hint of a name.
+            title = tr("label.contactNotLinkedTitle");
+            text = tr("label.contactNotLinked").arg(home_.isEmpty() ? tr("label.thisServer") : home_, host_);
+            break;
+        case State::NoKeys:
+            text = tr("label.contactNoKeys").arg(host_, username_);
+            break;
     }
     setWindowTitle(title);
     title_->setText(title);

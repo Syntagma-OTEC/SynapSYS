@@ -150,6 +150,12 @@ DynQTextEdit::DynQTextEdit(QWidget* parent)
 
     connect(gifButton_, &QToolButton::clicked, this, [this] { emit gifButtonClicked(this); });
 
+    // What a conversation takes, before the buttons (17g-3b): fine print, out of the text's way.
+    capLine_ = synapsys::ui::plainLabel(new QLabel(this));
+    capLine_->setObjectName(QStringLiteral("composerCapLine"));
+    capLine_->setAttribute(Qt::WA_TransparentForMouseEvents, true);
+    capLine_->hide();
+
     // Names whom a reply goes to: shown as text, never as markup.
     editBanner = synapsys::ui::plainLabel(new QLabel(this));
     editBanner->setText(tr("label.editingIndicatorText"));
@@ -318,7 +324,8 @@ void DynQTextEdit::layoutOverlays() {
 
     // Compared before setting: setViewportMargins relays out the scroll area,
     // and this runs from resizeEvent, so setting it unconditionally recurses.
-    const QMargins wanted(left, top, emojiButton->width() + gifButton_->width() + kEmojiGap * 3, 0);
+    const int cap = capLine_->isHidden() ? 0 : capLine_->sizeHint().width() + kEmojiGap * 2;
+    const QMargins wanted(left, top, emojiButton->width() + gifButton_->width() + kEmojiGap * 3 + cap, 0);
     if (viewportMargins() != wanted)
         setViewportMargins(wanted);
 
@@ -337,6 +344,13 @@ void DynQTextEdit::layoutOverlays() {
     attachButton_->move(inner.left() + kEmojiGap, areaTop + qMax(0, (band - attachButton_->height()) / 2));
     gifButton_->move(emojiButton->x() - gifButton_->width() - kEmojiGap,
                      areaTop + qMax(0, (band - gifButton_->height()) / 2));
+
+    // The cap line before whichever button comes first, level with them.
+    if (!capLine_->isHidden()) {
+        const int rightEdge = (gifButton_->isHidden() ? emojiButton->x() : gifButton_->x()) - kEmojiGap * 2;
+        const QSize hint = capLine_->sizeHint();
+        capLine_->setGeometry(rightEdge - hint.width(), areaTop + qMax(0, (band - hint.height()) / 2), hint.width(), hint.height());
+    }
 
     tray_->setVisible(trayShown());
     if (trayShown()) tray_->setGeometry(1, bannerTop + 1, width() - 2, AttachmentTray::kHeight - 1);
@@ -679,6 +693,17 @@ void DynQTextEdit::refreshAttachmentTray() {
 
 QWidget* DynQTextEdit::attachButton() const {
     return attachButton_;
+}
+
+void DynQTextEdit::setCapLine(const QString& text) {
+    if (capLine_->text() == text && capLine_->isHidden() == text.isEmpty()) return;
+    capLine_->setText(text);
+    capLine_->setVisible(!text.isEmpty());
+    layoutOverlays();
+}
+
+QString DynQTextEdit::capLine() const {
+    return capLine_->isHidden() ? QString() : capLine_->text();
 }
 
 void DynQTextEdit::setGifEnabled(bool enabled) {

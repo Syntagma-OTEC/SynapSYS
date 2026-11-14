@@ -42,6 +42,7 @@ ServerSettingsPage::ServerSettingsPage(const QString& serverName, QStandardItemM
     invites_  = new InvitesSection;
     reflexes_ = new ReflexesSection(channels, session_);
     plexus_   = new PlexusSection;
+    plexus_->setHomeName(serverName);
     auditLog_ = new AuditLogSection(members);
     limits_   = new LimitsSection;
     limits_->setOwner(session_ && session_->isOwner());
@@ -170,6 +171,7 @@ void ServerSettingsPage::setServerName(const QString& serverName) {
     serverName_ = serverName;
     name_->setText(serverName);
     templates_->setServerName(serverName);
+    plexus_->setHomeName(serverName);
     refreshBadge();
 }
 

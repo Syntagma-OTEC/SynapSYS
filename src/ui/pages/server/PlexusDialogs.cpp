@@ -1,14 +1,17 @@
 #include "PlexusDialogs.h"
 
+#include "src/controllers/dm/PlexusUi.h"
 #include "src/theme/Typography.h"
 #include "src/ui/PlainText.h"
 #include "src/ui/pages/server/PlexusFormat.h"
 
+#include <QComboBox>
 #include <QCoreApplication>
 #include <QFrame>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QLineEdit>
 #include <QPushButton>
 #include <QStyle>
 #include <QVBoxLayout>
@@ -151,4 +154,96 @@ PlexusRemoveDialog::PlexusRemoveDialog(const QString& alias, qint64 queued, QWid
     v->addWidget(words(tr("label.plexusRemoveText").arg(alias), "devicePopupText", this));
     if (queued > 0) v->addWidget(words(tr("label.plexusRemoveQueued").arg(queued), "plexusKeyHint", this));
     v->addLayout(buttonRow(this, tr("button.plexusRemoveConfirm")));
+}
+
+PlexusUserBlockDialog::PlexusUserBlockDialog(const QStringList& aliases, QWidget* parent) : QDialog(parent) {
+    setObjectName(QStringLiteral("plexusUserBlockDialog"));
+    setWindowTitle(tr("label.plexusUserBlockTitle"));
+    setFixedWidth(kWidth);
+
+    auto* v = new QVBoxLayout(this);
+    v->setContentsMargins(16, 16, 16, 16);
+    v->setSpacing(14);
+    v->addWidget(words(windowTitle(), "devicePopupTitle", this));
+    v->addWidget(words(tr("label.plexusUserBlockText"), "devicePopupText", this));
+
+    // The server, from the links; the person by a name their server sent here, or by #id.
+    auto* fields = new QGridLayout;
+    fields->setHorizontalSpacing(8);
+    fields->setVerticalSpacing(4);
+    auto* serverLabel = words(tr("label.plexusUserBlockServer"), "plexusKeyField", this);
+    auto* personLabel = words(tr("label.plexusUserBlockPerson"), "plexusKeyField", this);
+    server_ = new QComboBox(this);
+    server_->setObjectName(QStringLiteral("plexusUserBlockServer"));
+    for (const QString& alias : aliases) server_->addItem(alias, alias);
+    person_ = new QLineEdit(this);
+    person_->setObjectName(QStringLiteral("plexusUserBlockPerson"));
+    person_->setMaxLength(64);
+    person_->setPlaceholderText(tr("placeholder.plexusUserBlockPerson"));
+    serverLabel->setBuddy(server_);
+    personLabel->setBuddy(person_);
+    for (QWidget* w : std::initializer_list<QWidget*>{ server_, person_ }) w->setFixedHeight(32);
+    fields->addWidget(serverLabel, 0, 0);
+    fields->addWidget(personLabel, 0, 1);
+    fields->addWidget(server_, 1, 0);
+    fields->addWidget(person_, 1, 1);
+    fields->setColumnStretch(0, 2);
+    fields->setColumnStretch(1, 3);
+    v->addLayout(fields);
+
+    error_ = words(QString(), "plexusUserBlockError", this);
+    error_->hide();
+    v->addWidget(error_);
+
+    // Cancel and Block; Block waits for the answer.
+    auto* row = new QHBoxLayout;
+    row->setSpacing(8);
+    row->addStretch(1);
+    auto* cancel = new QPushButton(QCoreApplication::translate("PlexusSection", "button.plexusCancel"), this);
+    cancel->setProperty("class", "secondary");
+    cancel->setCursor(Qt::PointingHandCursor);
+    cancel->setAutoDefault(false);
+    block_ = new QPushButton(tr("button.plexusUserBlock"), this);
+    block_->setObjectName(QStringLiteral("devicePopupConfirm"));
+    block_->setCursor(Qt::PointingHandCursor);
+    block_->setDefault(true);
+    row->addWidget(cancel);
+    row->addWidget(block_);
+    v->addLayout(row);
+
+    connect(cancel, &QPushButton::clicked, this, &QDialog::reject);
+    connect(block_, &QPushButton::clicked, this, &PlexusUserBlockDialog::submit);
+    connect(person_, &QLineEdit::returnPressed, this, &PlexusUserBlockDialog::submit);
+    connect(person_, &QLineEdit::textChanged, this, [this] {
+        error_->hide();
+        block_->setEnabled(server_->count() > 0 && !person_->text().trimmed().isEmpty());
+    });
+    block_->setEnabled(false);
+    person_->setFocus();
+}
+
+QString PlexusUserBlockDialog::alias() const {
+    return server_->currentData().toString();
+}
+
+void PlexusUserBlockDialog::showError(const QString& text) {
+    error_->setText(text);
+    error_->show();
+    block_->setEnabled(true);
+    person_->setFocus();
+    adjustSize();
+}
+
+void PlexusUserBlockDialog::submit() {
+    if (!block_->isEnabled()) return;
+
+    // Read here first: a name by the username rules, or "#" and an id; anything else never leaves.
+    const std::optional<QJsonObject> body = synapsys::controller::plexusui::userBlockBody(alias(), person_->text(), true);
+    if (!body) {
+        showError(tr("error.plexusUserBlockFormat"));
+        return;
+    }
+    error_->hide();
+    block_->setEnabled(false);
+    emit submitted(*body);
 }

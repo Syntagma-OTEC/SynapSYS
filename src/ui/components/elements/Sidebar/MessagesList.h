@@ -1,6 +1,7 @@
 /**
  * @file MessagesList.h
- * @brief The left column's Messages tab (17g-2b, board PlexusDMSidebar): New message, Requests, the conversations.
+ * @brief The left column's Messages tab (17g-2b, board PlexusDMSidebar): Requests and the conversations; New message
+ *        sits on the middle header since 17g-3b (ChannelBar::newMessageButton()).
  * @author SashexSRB
  */
 
@@ -67,9 +68,6 @@ public:
     /** @brief Whether the Requests view is open. */
     void setRequestsChosen(bool chosen);
 
-    /** @return The "New message" button, for the UI harness. */
-    QPushButton* newMessageButton() const { return newMessage_; }
-
     /** @return The Requests row, for the UI harness. */
     RequestsRow* requestsRow() const { return requests_; }
 
@@ -77,9 +75,6 @@ public:
     void retranslate();
 
 signals:
-    /** @brief "New message" was clicked. */
-    void newMessageClicked();
-
     /** @brief The Requests row was clicked. */
     void requestsClicked();
 
@@ -87,7 +82,6 @@ protected:
     void changeEvent(QEvent* event) override;
 
 private:
-    QPushButton* newMessage_ = nullptr;
     RequestsRow* requests_ = nullptr;
     QLabel* heading_ = nullptr;
 };

@@ -226,6 +226,17 @@ ChannelBar::ChannelBar(QWidget* parent) : QWidget(parent) {
     info_->setCheckable(true);
     connect(info_, &QToolButton::clicked, this, &ChannelBar::infoClicked);
 
+    // New message, the Messages tab's own (17g-3b): a primary button at the right end that never keeps focus.
+    newMessage_ = new QPushButton(this);
+    newMessage_->setObjectName(QStringLiteral("channelBarNewMessage"));
+    newMessage_->setCursor(Qt::PointingHandCursor);
+    newMessage_->setFocusPolicy(Qt::NoFocus);
+    newMessage_->setAutoDefault(false);
+    newMessage_->setText(QCoreApplication::translate("ChannelBar", "button.newMessage"));
+    newMessage_->hide();
+    row->addWidget(newMessage_, 0, Qt::AlignVCenter);
+    connect(newMessage_, &QPushButton::clicked, this, &ChannelBar::newMessageClicked);
+
     // How a conversation's keys stand, right after its name: placed by hand, out of the row (placeVerify()).
     verify_ = new QPushButton(this);
     verify_->setObjectName(QStringLiteral("channelBarVerify"));
@@ -308,6 +319,9 @@ void ChannelBar::resizeEvent(QResizeEvent* event) {
 
 bool ChannelBar::event(QEvent* event) {
     const bool handled = QWidget::event(event);
+
+    if (event->type() == QEvent::LanguageChange)
+        newMessage_->setText(QCoreApplication::translate("ChannelBar", "button.newMessage"));
 
     // A button shown or hidden, by the bar or by a controller: what fits may have changed.
     if (event->type() == QEvent::LayoutRequest) {
@@ -416,6 +430,7 @@ int ChannelBar::widthFor(bool compact) const {
     if (call_->isVisible()) add(call_, 0);
     if (videoCall_->isVisible()) add(videoCall_, 0);
     if (info_->isVisible()) add(info_, 0);
+    if (newMessage_->isVisible()) add(newMessage_, 0);
     if (membersButton_->isVisible()) add(membersButton_, 0);
     return need;
 }
@@ -427,7 +442,7 @@ int ChannelBar::nameLeft() const {
 }
 
 int ChannelBar::nameRight() const {
-    const QWidget* rightEnd[] = { chips_, tabs_, more_, secondary_, action_, call_, videoCall_, info_, membersButton_ };
+    const QWidget* rightEnd[] = { chips_, tabs_, more_, secondary_, action_, call_, videoCall_, info_, newMessage_, membersButton_ };
     for (const QWidget* w : rightEnd)
         if (w->isVisible()) return w->x() - kRightGap;
 
@@ -518,6 +533,12 @@ QString ChannelBar::carriedByText() const {
     return QCoreApplication::translate("ChannelBar", "label.carriedBy").arg(carriedHome_, carriedAlias_);
 }
 
+void ChannelBar::setNewMessageButton(bool shown) {
+    if (shown == newMessage_->isVisible()) return;
+    newMessage_->setVisible(shown);
+    refit();
+}
+
 void ChannelBar::setInfoButton(bool shown) {
     if (!shown) info_->setChecked(false);
     if (shown == info_->isVisible()) return;
@@ -552,20 +573,42 @@ void ChannelBar::paintCarriedBy(QPainter& p, int x, int right) const {
     }
     if (from < pattern.size()) pieces.append({ pattern.mid(from), QString() });
 
+    // Too long for the room: the words after the last name go first (" · end-to-end encrypted"), then what still does
+    // not fit is cut with an ellipsis; never cut off without one.
+    const auto runWidth = [&](const QList<Piece>& run) {
+        int w = 0;
+        for (const Piece& piece : run) w += piece.server.isNull() ? fm.horizontalAdvance(piece.text) : kBadge + 4 + fm.horizontalAdvance(piece.server);
+        return w;
+    };
+    if (x + runWidth(pieces) > right && pieces.size() > 1 && pieces.last().server.isNull()) pieces.removeLast();
+    const QString ellipsis(QChar(0x2026));
+    const int ellipsisWidth = fm.horizontalAdvance(ellipsis);
+
     p.setFont(meta);
+    p.setPen(colors.color(QStringLiteral("text-muted")));
+    const auto drawWords = [&](const QString& words) {
+        p.drawText(QRect(x, 0, fm.horizontalAdvance(words) + 1, height()), Qt::AlignLeft | Qt::AlignVCenter, words);
+        x += fm.horizontalAdvance(words);
+    };
     for (const Piece& piece : std::as_const(pieces)) {
-        if (x >= right) return;
         if (!piece.server.isNull()) {
-            if (x + kBadge > right) return;
+            // A badge only with room for it and at least an ellipsis after it.
+            if (x + kBadge + 4 + ellipsisWidth > right) {
+                if (x + ellipsisWidth <= right) drawWords(ellipsis);
+                return;
+            }
             synapsys::ui::plexus::paintBadge(&p, QRectF(x, mid - kBadge / 2, kBadge, kBadge), piece.server, 4);
             x += kBadge + 4;
+            p.setPen(colors.color(QStringLiteral("text-muted")));
         }
         const QString words = piece.server.isNull() ? piece.text : piece.server;
-        const QString shown = fm.elidedText(words, Qt::ElideRight, right - x);
-        p.setPen(colors.color(QStringLiteral("text-muted")));
-        p.drawText(QRect(x, 0, fm.horizontalAdvance(shown) + 1, height()), Qt::AlignLeft | Qt::AlignVCenter, shown);
-        if (shown != words) return;
-        x += fm.horizontalAdvance(shown);
+        if (x + fm.horizontalAdvance(words) <= right) {
+            drawWords(words);
+            continue;
+        }
+        const QString cut = fm.elidedText(words, Qt::ElideRight, right - x);
+        drawWords(cut.isEmpty() || cut == ellipsis ? (x + ellipsisWidth <= right ? ellipsis : QString()) : cut);
+        return;
     }
 }
 

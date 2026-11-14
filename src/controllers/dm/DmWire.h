@@ -929,6 +929,20 @@ namespace synapsys::controller::dmwire {
             while (order_.size() > kMax) entries_.remove(order_.takeFirst());
         }
 
+    public:
+        /** @brief Forgets every send to @p peer (17g-3b: a request canceled; nothing of it is followed any more). */
+        void forgetPeer(const QString& peer) {
+            for (auto it = entries_.begin(); it != entries_.end();) {
+                if (it->peer == peer) {
+                    order_.removeAll(it.key());
+                    it = entries_.erase(it);
+                } else {
+                    ++it;
+                }
+            }
+        }
+
+    private:
         QHash<QString, Entry> entries_;
         QStringList order_;
     };

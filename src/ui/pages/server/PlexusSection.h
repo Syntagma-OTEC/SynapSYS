@@ -66,6 +66,15 @@ public:
         qint64 sinceMs = 0;
     };
 
+    /** @brief A remote user this server's operator blocked (LINKS_FETCH blockedUsers, 17g-3b). */
+    struct BlockedUser {
+        QString fingerprint;          ///< Their server's, as the server wrote it.
+        QString alias;                ///< Their server's link name now, else at the block; may be empty.
+        QString userId;               ///< Their id there, decimal.
+        QString name;                 ///< The name blocked by, cleaned; empty when blocked by id.
+        qint64 sinceMs = 0;
+    };
+
     /**
      * @brief Builds the section, empty until the server's list comes.
      * @param parent Parent widget.
@@ -92,11 +101,26 @@ public:
     /** @brief "4 of 64 links", for the line under the section's title; empty before the list came. */
     QString countText() const;
 
+    /** @brief This server's name, for "Their messages never reach any member of <home>." */
+    void setHomeName(const QString& home);
+
     /** @brief Says its words again in the current language. */
     void retranslate();
 
     /** @return The links as last shown. */
     const QVector<Link>& links() const { return links_; }
+
+    /** @return The blocked remote users as last shown. */
+    const QVector<BlockedUser>& blockedUsers() const { return blockedUsers_; }
+
+    /** @brief Opens "Block a remote user" (17g-3b). */
+    void openUserBlock();
+
+    /** @return "Block a remote user" while it is open, for the UI harness. */
+    QDialog* userBlockDialog() const { return userBlockDialog_.data(); }
+
+    /** @return "name@alias", "#id@alias", or without "@alias" when the server is not known. */
+    static QString blockedUserShown(const BlockedUser& user);
 
 signals:
     /**
@@ -155,6 +179,9 @@ private:
 
     /** @return What the server's error code means, for a notice. */
     QString errorText(const QString& code) const;
+
+    /** @return Why a PLEXUS_USER_BLOCK was refused, in words (17g-3b); @p alias is the server it named. */
+    QString userBlockErrorText(const QString& code, const QString& alias) const;
 
     /**
      * @brief Shows an error under one of the Add link fields, or under the row; clears every other.
@@ -219,9 +246,12 @@ private:
     int columns_[5] = { 0, 0, 0, 0, 0 };   ///< While wide: server, fingerprint, features, queued, actions.
     QSet<QString> busy_;           ///< Links with a request on its way, their buttons held.
     QSet<QString> busyBlocked_;    ///< Blocked servers being unblocked, by fingerprint.
+    QSet<QString> busyUsers_;      ///< Blocked remote users being unblocked, by "<fingerprint>/<userId>".
+    bool blockPending_ = false;    ///< "Block a remote user" sent its frame and waits for the answer.
 
     QVector<Link> links_;
     QVector<BlockedServer> blocked_;
+    QVector<BlockedUser> blockedUsers_;
     QString ownFingerprint_;
     int maxLinks_ = 0;
     QString lastFetchError_;
@@ -256,7 +286,12 @@ private:
 
     QGridLayout* panels_ = nullptr;
     QFrame* blockedPanel_ = nullptr;
-    QWidget* panelSpare_ = nullptr;   ///< Holds the right half while wide, where blocked remote users go later.
+    QFrame* usersPanel_ = nullptr;    ///< BLOCKED REMOTE USERS: the right half while wide, under the servers' when narrow.
+    QLabel* usersHeading_ = nullptr;
+    QVBoxLayout* usersList_ = nullptr;
+    QLabel* usersNote_ = nullptr;
+    QPushButton* userBlock_ = nullptr;
+    QString home_;
     QLabel* blockedHeading_ = nullptr;
     QVBoxLayout* blockedList_ = nullptr;
     QLabel* blockedNote_ = nullptr;
@@ -270,4 +305,5 @@ private:
     /** @brief The pop-ups open now: closed when what they ask about is gone or changed. */
     QPointer<QDialog> keyDialog_;
     QPointer<QDialog> removeDialog_;
+    QPointer<QDialog> userBlockDialog_;
 };

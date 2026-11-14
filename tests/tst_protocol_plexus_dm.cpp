@@ -958,6 +958,47 @@ private slots:
         QCOMPARE(countWhere(t0, MAGIC_DM_REQUEST, [](const QJsonObject&) { return true; }, 500), 0);
     }
 
+    // Protocol 62 (17g-3b): a remote request canceled by its sender is gone on both servers; the accept that finds it gone
+    // is told NO_REQUEST with toServer; another device of the same person accepting a pair accepted already hears nothing.
+    void anAcceptAfterARemoteCancelIsToldNoRequest() {
+        REQUIRE_ALL();
+        QString why;
+
+        Account cat, dan;
+        QVERIFY(sideA_->registerAccount(QStringLiteral("cat"), &cat));
+        QVERIFY(sideB_->registerAccount(QStringLiteral("dan"), &dan));
+        ProtocolClient a0, d0, d1;
+        QVERIFY2(sideA_->connect(a0, cat, 0, &why), qPrintable(why));
+        QVERIFY2(sideB_->connect(d0, dan, 0, &why), qPrintable(why));
+        QVERIFY2(sideB_->connect(d1, dan, 1, &why), qPrintable(why));
+        for (auto* c : { &a0, &d0, &d1 }) c->collect(500);
+
+        // Asked, then canceled: dan's devices hear the END; his accept is told NO_REQUEST, naming cat's server.
+        a0.send(MAGIC_DM_REQUEST, DmSide::remoteRequest(hexB_, dan.userId, d0.deviceId, false));
+        QVERIFY(awaitWhere(d0, MAGIC_DM_REQUEST, [&](const QJsonObject& o) { return o.value("fromUserId").toString() == cat.userId; }, nullptr));
+        a0.send(MAGIC_DM_SESSION_END, { {"toServer", hexB_}, {"toUserId", dan.userId} });
+        QVERIFY2(awaitWhere(d0, MAGIC_DM_SESSION_END, [&](const QJsonObject& o) { return o.value("fromUserId").toString() == cat.userId; },
+                            nullptr, 15000), "the cancel never reached the person asked");
+        d0.forget();
+        d0.send(MAGIC_DM_REQUEST_ACCEPT, { {"toServer", hexA_}, {"toUserId", cat.userId}, {"toDeviceId", a0.deviceId} });
+        Frame refused;
+        QVERIFY2(awaitWhere(d0, MAGIC_ERROR, [&](const QJsonObject& o) { return o.value("toUserId").toString() == cat.userId; }, &refused),
+                 "an accept with no request left was not answered");
+        QCOMPARE(refused.payload.value("error").toString(), QStringLiteral("NO_REQUEST"));
+        QCOMPARE(refused.payload.value("toServer").toString(), hexA_);
+        QCOMPARE(countWhere(a0, MAGIC_DM_REQUEST_ACCEPT, [&](const QJsonObject& o) { return o.value("fromUserId").toString() == dan.userId; },
+                            1500), 0);
+
+        // Asked again and accepted on d0: d1's accept for the same pair gets no answer.
+        a0.send(MAGIC_DM_REQUEST, DmSide::remoteRequest(hexB_, dan.userId, d0.deviceId, false));
+        QVERIFY(awaitWhere(d0, MAGIC_DM_REQUEST, [&](const QJsonObject& o) { return o.value("fromUserId").toString() == cat.userId; }, nullptr));
+        d0.send(MAGIC_DM_REQUEST_ACCEPT, { {"toServer", hexA_}, {"toUserId", cat.userId}, {"toDeviceId", a0.deviceId} });
+        QVERIFY(awaitWhere(a0, MAGIC_DM_REQUEST_ACCEPT, [&](const QJsonObject& o) { return o.value("fromUserId").toString() == dan.userId; }, nullptr));
+        d1.forget();
+        d1.send(MAGIC_DM_REQUEST_ACCEPT, { {"toServer", hexA_}, {"toUserId", cat.userId}, {"toDeviceId", a0.deviceId} });
+        QCOMPARE(countWhere(d1, MAGIC_ERROR, [&](const QJsonObject& o) { return o.value("toUserId").toString() == cat.userId; }, 1500), 0);
+    }
+
     void crossingRequestsMeetAndAreAcceptedOnBothSides() {
         REQUIRE_ALL();
         QString why;

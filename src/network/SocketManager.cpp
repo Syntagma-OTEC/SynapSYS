@@ -2492,6 +2492,7 @@ void SocketManager::sendPlexusRequest(quint32 magic, const QJsonObject& body) {
         case MAGIC_PLEXUS_LINK_PAUSE:
         case MAGIC_PLEXUS_LINK_APPROVE:
         case MAGIC_PLEXUS_SERVER_BLOCK:
+        case MAGIC_PLEXUS_USER_BLOCK:
             sendSecureRequest(magic, QJsonDocument(body).toJson(QJsonDocument::Compact));
             break;
         default:

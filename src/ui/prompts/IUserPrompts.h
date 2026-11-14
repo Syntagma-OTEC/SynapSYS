@@ -82,6 +82,15 @@ public:
     }
 
     /**
+     * @brief A confirmation whose yes undoes something (17g-3b): the yes in the danger style, the safe answer in the
+     *        neutral one, and the safe answer the default.
+     * @return true only if the user explicitly chose @p accept.
+     */
+    virtual bool confirmDanger(const QString& title, const QString& body, const QString& accept, const QString& reject) {
+        return confirmChoice(title, body, accept, reject);
+    }
+
+    /**
      * @brief Trust-on-first-use decision for a server we have not seen before.
      *
      * Named rather than folded into @ref confirm because it is a security

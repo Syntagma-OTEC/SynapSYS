@@ -74,6 +74,7 @@ public:
 
     /** @return true only if the user chose @p accept; Esc and @p reject are no. */
     bool confirmChoice(const QString& title, const QString& body, const QString& accept, const QString& reject) override;
+    bool confirmDanger(const QString& title, const QString& body, const QString& accept, const QString& reject) override;
 
     /**
      * @brief Asks whether to pin a server's identity key.

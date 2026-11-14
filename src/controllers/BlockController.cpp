@@ -66,8 +66,16 @@ void BlockController::requestChangeKey(const QString& peerKey, bool block) {
     if (network::BlockedUsers::instance().contains(id)) return;
 
     // Their name is anyone's text: shown as it is, never as markup.
-    auto* box = new QMessageBox(QMessageBox::Question, tr("messageBox.blockUser.title").arg(nameOf(id)),
-                                tr("messageBox.blockUser.body"));
+    // A linked server's person: silent, as the board says (their server is not told; later messages are dropped here).
+    QString body = tr("messageBox.blockUser.body");
+    if (network::peer::isRemote(id)) {
+        const auto server = network::PlexusPeersStore::instance().byTag(network::peer::tagOf(id));
+        const QString home = homeName_ ? homeName_() : QString();
+        // One call: names holding "%2" stay names.
+        body = tr("messageBox.blockRemote.body").arg(server ? server->alias : tr("label.theirServer"), nameOf(id),
+                                                     home.isEmpty() ? tr("label.thisServer") : home);
+    }
+    auto* box = new QMessageBox(QMessageBox::Question, tr("messageBox.blockUser.title").arg(nameOf(id)), body);
     box->setTextFormat(Qt::PlainText);
     // Block stands out as the answer the question is about; Esc, and Cancel, leave everything as it was.
     QPushButton* confirm = box->addButton(tr("button.block"), QMessageBox::AcceptRole);

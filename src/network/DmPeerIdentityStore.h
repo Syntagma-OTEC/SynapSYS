@@ -71,6 +71,13 @@ namespace synapsys::network {
             qint64 verifiedAtMs = 0;
 
             /**
+             * @brief The server part of the contact link that verified a linked server's person (17g-3b): 32 lower-case
+             *        hex digits, the first half of their server's fingerprint; empty when not verified by such a link.
+             *        Kept so a later key of their server is told apart from the one the link vouched for.
+             */
+            QString linkServerFp;
+
+            /**
              * @brief Whether this entry holds a pinned identity at all.
              * @return true if both keys are present.
              */
@@ -166,6 +173,17 @@ namespace synapsys::network {
                                 const QByteArray& masterKey,
                                 bool verified,
                                 const QString& by = QString());
+
+        /**
+         * @brief Notes the server part of the contact link a person was verified by (17g-3b); dropped again with the
+         *        verification or a new key.
+         * @param ownAccountId The local account.
+         * @param peerUserId The pinned peer.
+         * @param masterKey The local account's master key.
+         * @param serverFpHex 32 lower-case hex digits; anything else is not kept.
+         */
+        static void setLinkServer(const QString& ownAccountId, const QString& peerUserId, const QByteArray& masterKey,
+                                  const QString& serverFpHex);
 
         /**
          * @brief A number both sides can compute and read to each other.

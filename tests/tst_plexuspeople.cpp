@@ -357,6 +357,19 @@ private slots:
 
     // --- The composer's cap -------------------------------------------------------------------
 
+    void composerCapLine() {
+        // "Files up to N MB" only for a linked server's person while files are possible (17g-3b, board PlexusDM).
+        const qint64 home = 25 * people::kMiB;
+        QCOMPARE(people::capLineMb(home, false), 0);
+        QCOMPARE(people::capLineMb(0, true), 0);
+        QCOMPARE(people::capLineMb(-1, true), 0);
+        QCOMPARE(people::capLineMb(home, true), 25);
+        QCOMPARE(people::capLineMb(people::fileCapBytes(home, true, 10, true), true), 10);
+        QCOMPARE(people::capLineMb(people::fileCapBytes(home, true, 10, false), true), 0);
+        QCOMPARE(people::capLineMb(home + 4096, true), 25);   // the blob slack never shows as another MB
+        QCOMPARE(people::capLineMb(100 * 1024, true), 1);      // under 1 MB still says 1
+    }
+
     void composerCap() {
         const qint64 home = 25 * people::kMiB;
 

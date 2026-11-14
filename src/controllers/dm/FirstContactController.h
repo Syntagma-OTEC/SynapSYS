@@ -4,10 +4,13 @@
  * @author SashexSRB
  *
  * - "Share my contact": this account's link (ContactLink.h) as text and QR code.
- * - Opening a link: pasted into the switcher, or handed to the app by the
- *   system. The server must be the one the link names, with the key the link
- *   pins; the person is looked up by name, their identity fetched (signed by
- *   the server) and compared with the link. A match starts a conversation
+ * - Opening a link: pasted into the switcher or New message, or handed to the
+ *   app by the system. The server must be the one the link names, with the key
+ *   the link pins; the person is looked up by name, their identity fetched
+ *   (signed by the server) and compared with the link. Since 17g-3b a link's
+ *   server part may name a server this one links with: the person is looked
+ *   up there, under that server's alias here, and their keys checked under
+ *   its key (ContactLink.h resolveServer()). A match starts a conversation
  *   verified from the first message (or verifies the one there is, or accepts
  *   their held request); a mismatch shows the red pop-up and nothing is sent.
  * - The quiet banner and the header's "Not verified" / "Verified" over the
@@ -68,11 +71,28 @@ namespace synapsys::controller {
         /** @brief Where the current server is read from (AppController knows the saved servers). */
         void setServerSource(std::function<std::optional<Server>()> source) { server_ = std::move(source); }
 
+        /** @brief Where this server's name comes from (its saved entry): the label of one's own link (17g-3b). */
+        void setHomeName(std::function<QString()> homeName) { homeName_ = std::move(homeName); }
+
         /** @brief Wires the banner, the header, the list's held rows and the stores. */
         void connectSignals();
 
         /** @return This account's contact link; empty while its identity or the server's key is not known. */
         QString ownLink() const;
+
+        /**
+         * @brief A linked server's person's contact link (17g-3b), for "Copy contact link": only once they are
+         *        verified (safety words, a call or a link), labelled with their server's alias here.
+         * @return It; empty while they are not verified, or their name or server is not known.
+         */
+        QString linkFor(const QString& peer) const;
+
+        /**
+         * @brief For New message (17g-3b): a contact link by server key whose server part names neither this server
+         *        nor one it links with.
+         * @return The link's label then; empty otherwise (no link, the 17b form, or a server known here).
+         */
+        QString notLinkedLabel(const QString& linkText) const;
 
         /** @brief Opens "Share your contact". */
         void openShare();
@@ -109,17 +129,35 @@ namespace synapsys::controller {
             network::ContactLink link;
             QString userId;
             QPointer<ContactLinkDialog> dialog;
+            bool remote = false;   ///< On a linked server (17g-3b): looked up there, userId empty until it answers.
+            QString alias;         ///< That server's alias here.
         };
+
+        /** @brief openLink(); @p mayWait lets a link wait for the linked servers once, when they are not known yet. */
+        void openLinkNow(const QString& linkText, bool mayWait);
+        /** @brief Holds a link until PEERS came (serversChanged), 10 s at most, then opens it again (17g-3b). */
+        void waitForPeers(const QString& linkText);
+        void stopWaitingForPeers();
+        void resumeAfterPeers();
 
         void onIdentityFetched(const QString& userId, const QByteArray& dhPublicKey, const QByteArray& signPublicKey);
         void onIdentityFailed(const QString& userId);
         void finishLink(const QByteArray& dhPublicKey, const QByteArray& signPublicKey);
+        void onRemoteLinkChecked(const QString& name, const QString& alias, int outcome, const QString& peer,
+                                 const QByteArray& dhPublicKey, const QByteArray& signPublicKey);
+        /** @brief The keys matched the link: verified (a held request accepted, a conversation opened) or asked first. */
+        void finishMatched(const PendingLink& pending, const QString& peer, const QByteArray& dhPublicKey,
+                           const QByteArray& signPublicKey);
+        /** @brief Keeps a contact link's server part beside a linked server's person's pin (17g-3b); a failure only logs. */
+        void rememberLinkServer(const QString& peer, const QString& serverFpHex);
+        /** @return The servers this one links with, as a link's server part is compared with them. */
+        static QList<network::contact::KnownServer> knownServers();
         void showHeldWords(const QString& userId, const QByteArray& dhPublicKey, const QByteArray& signPublicKey);
         QString userIdOf(const QString& username) const;
         /** @return A linked server's person's name as the nudge says it: their username alone (17g-2b). */
-    QString nudgeName(const QString& userId) const;
+        QString nudgeName(const QString& userId) const;
 
-    QString shownName(const QString& userId) const;
+        QString shownName(const QString& userId) const;
         bool ready() const;
 
         session::ClientSession* session_;
@@ -131,10 +169,14 @@ namespace synapsys::controller {
         QPointer<ChatPage> page_;
         ui::IUserPrompts* prompts_;
         std::function<std::optional<Server>()> server_;
+        std::function<QString()> homeName_;
 
         std::optional<PendingLink> link_;   ///< The link being checked, one at a time.
         QString queuedLink_;                ///< A link that came before the sign-in finished.
         QHash<QString, Check> checks_;      ///< Identities asked for, by user id, and why.
+        QString peersWaitLink_;             ///< A link waiting for the linked servers (17g-3b).
+        QMetaObject::Connection peersWait_;
+        quint64 peersWaitRound_ = 0;
     };
 
 }

@@ -65,7 +65,8 @@ namespace synapsys::utils::DmHistoryMode {
         VerifiedByLink,   ///< This side opened the other's contact link and the keys matched (17b).
         ServerKeyChanged, ///< The linked server the other person is on took a new key; this conversation was with the old (17g-2).
         PeerForgotten,    ///< The other person's account is gone on their linked server; the conversation is closed (17g-3).
-        ServerBlocked     ///< This server's operator blocked the other person; the conversation is closed (17g-3).
+        ServerBlocked,    ///< This server's operator blocked the other person; the conversation is closed (17g-3).
+        LinkKeyOld        ///< The other person was verified by a contact link for their server's old key (17g-3b).
     };
 
     /** @brief What to do in answer to one input. */
@@ -201,6 +202,7 @@ namespace synapsys::utils::DmHistoryMode {
             case Kind::RequestAnswered:
             case Kind::PeerName:
             case Kind::PeerPending:
+            case Kind::RequestCanceled:
             case Kind::DeviceName:
             case Kind::AccountKeys:
             case Kind::AccountKeysAck:

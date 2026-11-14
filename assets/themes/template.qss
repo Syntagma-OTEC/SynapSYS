@@ -1647,8 +1647,8 @@ QWidget#notebookPanel {
     border-radius: 8px;
 }
 
-/* The Messages tab (17g-2b, board PlexusDMSidebar): New message, Requests, DIRECT MESSAGES and the
-   conversations on one card, the list unframed on it. */
+/* The Messages tab (17g-2b, board PlexusDMSidebar): Requests, DIRECT MESSAGES and the conversations on one card,
+   the list unframed on it (New message is on the middle header since 17g-3b). */
 QFrame#messagesList {
     background-color: @bg-panel@;
     border: 1px solid @border@;
@@ -1662,29 +1662,8 @@ QFrame#messagesList > QTreeView {
     padding: 0px;
 }
 
-QPushButton#messagesNew {
-    background-color: @hover-surface@;
-    color: @text-bright@;
-    border: none;
-    border-radius: 8px;
-    padding: 0 10px;
-    min-height: 32px;
-    max-height: 32px;
-    text-align: left;
-    font-size: @type-meta-size@;
-    font-weight: @type-meta-weight@;
-}
 
-QPushButton#messagesNew:hover {
-    background-color: @border-hover@;
-}
 
-QPushButton#messagesNew:focus {
-    border: 2px solid @accent-hover@;
-    padding: 0 8px;
-    min-height: 28px;
-    max-height: 28px;
-}
 
 QLabel#messagesHeading {
     background-color: transparent;
@@ -1719,7 +1698,37 @@ QLabel#requestName {
 
 QLabel#requestWhere,
 QLabel#requestsEmpty {
+    background: transparent;
     color: @text-muted@;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
+}
+
+/* No requests (17g-3b): centered, transparent all through so no band shows behind it. */
+QWidget#requestsEmptyState,
+QLabel#requestsEmptyIcon {
+    background: transparent;
+    border: none;
+}
+
+QLabel#requestsEmptyTitle {
+    background: transparent;
+    color: @text-bright@;
+    font-size: @type-heading-size@;
+    font-weight: @type-heading-weight@;
+}
+
+/* Under a linked server's request: what Block does (17g-3b). */
+QLabel#requestBlockNote {
+    background: transparent;
+    color: @text-faint@;
+    font-size: @type-fine-size@;
+    font-weight: @type-fine-weight@;
+}
+
+QFrame#remoteProfile QPushButton#remoteProfileBlock,
+QFrame#remoteProfile QPushButton#remoteProfileCancel,
+QFrame#remoteProfile QPushButton#remoteProfileCopy {
     font-size: @type-meta-size@;
     font-weight: @type-meta-weight@;
 }
@@ -1759,9 +1768,13 @@ QPushButton#requestsSettings:hover {
     color: @accent-hover@;
 }
 
-/* A linked server's person's profile beside their conversation (17g-2b, board PlexusDM). */
-QFrame#remoteProfile QLabel {
+/* A linked server's person's profile beside their conversation (17g-2b, board PlexusDM); its parts scroll (17g-3b). */
+QFrame#remoteProfile QLabel,
+QScrollArea#remoteProfileScroll,
+QScrollArea#remoteProfileScroll QWidget#qt_scrollarea_viewport,
+QWidget#remoteProfileContent {
     background: transparent;
+    border: none;
 }
 
 QFrame#remoteProfileCard {
@@ -2279,6 +2292,29 @@ QPushButton#channelBarAction {
 
 QPushButton#channelBarAction:hover {
     background-color: @accent-hover@;
+}
+
+/* New message on the middle header while the Messages tab is chosen (17g-3b): the primary red, 32 px, 8 px corners,
+   never a focus ring (it takes no focus). */
+QPushButton#channelBarNewMessage,
+QPushButton#channelBarNewMessage:focus {
+    background-color: @accent@;
+    color: @selected-text@;
+    border: none;
+    border-radius: 8px;
+    font-size: @type-meta-size@;
+    font-weight: @type-label-weight@;
+    padding: 0 12px;
+    min-height: 32px;
+    max-height: 32px;
+}
+
+QPushButton#channelBarNewMessage:hover {
+    background-color: @accent-hover@;
+}
+
+QPushButton#channelBarNewMessage:pressed {
+    background-color: @accent-pressed@;
 }
 
 QPushButton#channelBarAction:pressed {
@@ -7414,4 +7450,69 @@ QLabel#plexusKeyHint {
     color: @text-muted@;
     font-size: @type-meta-size@;
     font-weight: @type-meta-weight@;
+}
+
+/* User Settings › Privacy › Requests from other servers: BLOCKED ADDRESSES (17g-3b, board PlexusRequest). */
+QWidget#plexusBlocked,
+QWidget#plexusBlockedRow {
+    background: transparent;
+}
+
+QLabel#plexusBlockedHeading {
+    background: transparent;
+    color: @text-muted@;
+    font-size: @type-badge-size@;
+    font-weight: @type-badge-weight@;
+}
+
+QLabel#plexusBlockedName,
+QLabel#plexusBlockedNone {
+    background: transparent;
+    color: @text-primary@;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
+}
+
+QLabel#plexusBlockedNone {
+    color: @text-muted@;
+}
+
+QPushButton#plexusUnblock,
+QPushButton#plexusUnblock:focus {
+    background: transparent;
+    border: none;
+    border-radius: 8px;
+    color: @danger@;
+    padding: 0 10px;
+    min-height: 32px;
+    max-height: 32px;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
+}
+
+QPushButton#plexusUnblock:hover {
+    background-color: @chip-danger-surface@;
+}
+
+QPushButton#plexusUnblock:focus {
+    border: 2px solid @accent-hover@;
+    padding: 0 8px;
+    min-height: 28px;
+    max-height: 28px;
+}
+
+/* The composer's "Files up to N MB" to a linked server's person (17g-3b, board PlexusDM). */
+QLabel#composerCapLine {
+    background: transparent;
+    color: @text-faint@;
+    font-size: @type-fine-size@;
+    font-weight: @type-fine-weight@;
+}
+
+/* Server Settings › Plexus › Block a remote user (17g-3b): a refusal under the fields. */
+QLabel#plexusUserBlockError {
+    background: transparent;
+    color: @danger@;
+    font-size: @type-fine-size@;
+    font-weight: @type-fine-weight@;
 }

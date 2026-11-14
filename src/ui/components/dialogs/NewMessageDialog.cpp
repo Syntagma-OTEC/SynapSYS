@@ -224,10 +224,13 @@ void NewMessageDialog::refresh() {
         requestText_->setText(tr("label.requestNote").arg(reading_.name));
     }
 
-    error_->setVisible(reading_.kind == To::Kind::NotLinked);
-    if (reading_.kind == To::Kind::NotLinked) error_->setText(tr("label.notLinked").arg(homeName_, reading_.alias));
+    // A contact link whose server part names no server here (17g-3b): the same line, under the link's label.
+    const QString linkLabel = reading_.kind == To::Kind::ContactLink && linkCheck_ ? linkCheck_(typed) : QString();
+    const bool notLinked = reading_.kind == To::Kind::NotLinked || !linkLabel.isEmpty();
+    error_->setVisible(notLinked);
+    if (notLinked) error_->setText(tr("label.notLinked").arg(homeName_, linkLabel.isEmpty() ? reading_.alias : linkLabel));
 
-    const bool can = remote || reading_.kind == To::Kind::Local || reading_.kind == To::Kind::ContactLink;
+    const bool can = remote || reading_.kind == To::Kind::Local || (reading_.kind == To::Kind::ContactLink && linkLabel.isEmpty());
     write_->setEnabled(can);
     write_->setText(reading_.kind == To::Kind::ContactLink ? tr("button.openContactLink")
                   : remote || reading_.kind == To::Kind::Local ? tr("button.writeTo").arg(reading_.name)

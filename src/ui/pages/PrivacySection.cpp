@@ -364,7 +364,7 @@ void PrivacySection::rebuildList() {
     using network::BlockedUsers;
     const auto& blocks = BlockedUsers::instance();
 
-    // People on this server; linked servers' people get their own list with 17g-3b.
+    // People on this server; linked servers' people are under Requests from other servers (BLOCKED ADDRESSES, 17g-3b).
     QList<QString> ids = blocks.ids();
     ids.erase(std::remove_if(ids.begin(), ids.end(), [](const QString& id) { return network::peer::isRemote(id); }), ids.end());
     blockedGroup_->setTitle(tr("label.groupBlockedUsers").arg(ids.size()));

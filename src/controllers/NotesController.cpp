@@ -285,6 +285,7 @@ void NotesController::open(const QString& notebookId) {
     if (auto* edit = qobject_cast<DynQTextEdit*>(ui_->inputMessage)) {
         edit->setAttachmentsEnabled(true);
         edit->setGifEnabled(false);
+        edit->setCapLine(QString());
     }
 
     page->personalList()->setCurrent(notebookId);

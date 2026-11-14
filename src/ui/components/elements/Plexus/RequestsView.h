@@ -64,6 +64,9 @@ class RequestsView : public QFrame {
 public:
     explicit RequestsView(QWidget* parent = nullptr);
 
+    /** @brief This server's name, for the note under a linked server's card ("… dropped on <home>"). */
+    void setHome(const QString& home);
+
     /** @brief The cards to show, newest first, their ages counted from @p nowMs. */
     void setRows(const QList<synapsys::controller::plexusui::RequestRow>& rows, qint64 nowMs);
 
@@ -92,6 +95,9 @@ signals:
     /** @brief "Request settings": User Settings › Privacy. */
     void settingsRequested();
 
+    /** @brief "Block name@alias" on a linked server's request (17g-3b): the confirm pop-up comes next. */
+    void blockRequested(const QString& peer);
+
 protected:
     void changeEvent(QEvent* event) override;
 
@@ -109,6 +115,11 @@ private:
     QScrollArea* scroll_ = nullptr;
     QWidget* cards_ = nullptr;
     QVBoxLayout* list_ = nullptr;
+    QString home_;
+    QWidget* emptyState_ = nullptr;     ///< No requests: an icon, a title, a line and the settings link, centered.
+    QVBoxLayout* emptyLayout_ = nullptr;
+    QLabel* emptyIcon_ = nullptr;
+    QLabel* emptyTitle_ = nullptr;
     QLabel* empty_ = nullptr;
     QPushButton* settings_ = nullptr;
 };

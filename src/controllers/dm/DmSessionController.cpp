@@ -1,5 +1,7 @@
 #include "DmSessionController.h"
 
+#include <algorithm>
+
 #include <QDebug>
 #include <QJsonDocument>
 #include <QPointer>
@@ -133,10 +135,13 @@ void DmSessionController::connectSignals() {
     connect(messageController_, &MessageController::dmRequestRejected,
         this, &DmSessionController::onDmRequestRejected);
     connect(messageController_, &MessageController::dmSessionEnded, this, [this](const QString& from, const QString& to) {
-        // One's own device's ending is read from its sealed marker, not from here.
+        // One's own device's ending is read from its sealed marker, not from here; but a request it canceled (17g-3b)
+        // has no conversation to carry one: a request of this account still out to that person goes here too.
         if (to.isEmpty()) onDmSessionEndNoticed(from);
+        else if (from == ownUserId() && outgoingRequestHere(to)) dropOutgoingRequest(to);
     });
     connect(messageController_, &MessageController::deviceFrame, this, &DmSessionController::onDeviceFrame);
+    connect(messageController_, &MessageController::dmRequestGone, this, &DmSessionController::onRequestGone);
 
     // Lookups typed before the linked servers were known go once they are (17g-2).
     connect(messageController_, &MessageController::plexusPeersAnswered, this, [this] {
@@ -159,6 +164,8 @@ void DmSessionController::connectSignals() {
 
     connect(ui_->dmConversationsView, &DmConversationsView::endSessionRequested,
         this, &DmSessionController::endDmSession);
+    connect(ui_->dmConversationsView, &DmConversationsView::cancelRequestRequested,
+        this, &DmSessionController::askCancelRequest);
     connect(ui_->dmConversationsView, &DmConversationsView::verifyIdentityRequested,
         this, &DmSessionController::showSafetyNumber);
 }
@@ -1320,6 +1327,8 @@ void DmSessionController::onDmIdentityReceived(
     // The device that asked hears it from this one; one's other devices are told, and complete theirs silently.
     if (!p.silent) {
         socketManager_->sendDmRequestAccept(userId, p.fromDeviceId);
+        if (acceptsSent_.size() >= 64 && !acceptsSent_.contains(userId)) acceptsSent_.erase(acceptsSent_.begin());
+        acceptsSent_.insert(userId, QDateTime::currentMSecsSinceEpoch());
         if (ownControlSender_) ownControlSender_(utils::DmControl::encodeRequestAnswered(userId, true));
     }
 
@@ -1493,11 +1502,116 @@ void DmSessionController::onDmRequestRejected(const QString& fromUserId, const Q
 }
 
 void DmSessionController::onDmSessionEndNoticed(const QString& fromUserId) {
-    // The server's word alone ends nothing: the peer says so inside the
-    // conversation, and that is what removes the session. If that marker
-    // never comes, the session lingers until the peer starts a new one.
-    if (dmconv::exists(session_->dmAccountId(), fromUserId, ownUserId()))
-        qInfo() << "Server reports the DM session with" << fromUserId << "ended; waiting for the peer's own word";
+    // The server's word alone ends no conversation: the peer says so inside it, and that is what removes the session.
+    // If that marker never comes, the session lingers until the peer starts a new one. A request of theirs with no
+    // conversation (17g-3b: they canceled it) goes at once, silently: held under Requests, or being asked about.
+    auto& store = network::FirstContactStore::instance();
+    const bool held = store.heldFrom(fromUserId).has_value();
+    const bool asking = pendingIncomingDmRequests_.contains(fromUserId);
+    switch (plexusui::endFromPeer(dmconv::exists(session_->dmAccountId(), fromUserId, ownUserId()), held || asking)) {
+        case plexusui::EndHere::Conversation:
+            qInfo() << "Server reports the DM session with" << fromUserId << "ended; waiting for the peer's own word";
+            return;
+        case plexusui::EndHere::DropRequest:
+            if (held) store.drop(fromUserId);
+            // A request being asked about: answered (its frame let go, its key remembered), so a yes later does nothing.
+            if (asking) {
+                const PendingIncomingDmRequest p = pendingIncomingDmRequests_.take(fromUserId);
+                rememberAnswered(p.ephemeralPublicKey);
+                socketManager_->releaseMailboxFrame(p.mailboxToken);
+
+                // Its question, if it is up, goes too: nothing is left to answer.
+                prompts_->withdrawDmRequestQuestion(usernameForUserId(fromUserId));
+            }
+            emit conversationRemoved(fromUserId);
+            return;
+        case plexusui::EndHere::Nothing:
+            return;
+    }
+}
+
+void DmSessionController::onRequestGone(const QString& peerUserId) {
+    const qint64 sent = acceptsSent_.take(peerUserId);
+    const QString account = session_->dmAccountId();
+    if (account.isEmpty() || !plexusui::dropOnNoRequest(sent, QDateTime::currentMSecsSinceEpoch())) {
+        qInfo() << "DM: an accept of" << peerUserId << "found no request; nothing in flight here";
+        return;
+    }
+
+    // The conversation the accept made, the first message it read and the request held: all go, without a word.
+    network::FirstContactStore::instance().drop(peerUserId);
+    pendingIncomingDmRequests_.remove(peerUserId);
+    dmconv::forget(account, peerUserId);
+    network::DmHistoryStore::remove(account, peerUserId);
+    session_->clearEphemeralMessages(peerUserId);
+    qInfo() << "DM: the request of" << peerUserId << "was gone when it was accepted; dropped";
+    emit conversationRemoved(peerUserId);
+}
+
+bool DmSessionController::outgoingRequestHere(const QString& peerUserId) {
+    const QString account = session_->dmAccountId();
+    if (account.isEmpty() || !network::peer::isKey(peerUserId)) return false;
+    if (pendingOutgoingDmRequests_.contains(peerUserId)) return true;
+    return network::peer::isRemote(peerUserId) && DmSessionStore::pendingFirstExists(account, peerUserId);
+}
+
+void DmSessionController::askCancelRequest(const QString& peerUserId) {
+    // A Pending row: a request out, here or (to someone here) from before a restart, which keeps it only in memory.
+    if (!network::peer::isKey(peerUserId) || peerUserId == ownUserId()) return;
+
+    // Neutral words: nobody is told; their name is shown as text only (the box is plain text).
+    const QString account = session_->dmAccountId();
+    const bool yes = prompts_->confirmDanger(QCoreApplication::translate("DmSessionController", "messageBox.cancelRequest.title"),
+        QCoreApplication::translate("DmSessionController", "messageBox.cancelRequest.body").arg(shownNameForUserId(peerUserId)),
+        QCoreApplication::translate("DmSessionController", "button.cancelRequest"),
+        QCoreApplication::translate("DmSessionController", "button.keepRequest"));
+    if (yes && session_->dmAccountId() == account) cancelRequest(peerUserId);
+}
+
+void DmSessionController::cancelRequest(const QString& peerUserId) {
+    if (!network::peer::isKey(peerUserId) || peerUserId == ownUserId() || session_->dmAccountId().isEmpty()) return;
+
+    // Told to the server only when anything reached it: it drops the pair and tells the person's devices, whose
+    // clients drop the request without a word.
+    const bool remote = network::peer::isRemote(peerUserId);
+    if (plexusui::cancelSendsEnd(remote, network::peer::isUnanswered(peerUserId), remote && requestOutstanding(peerUserId)))
+        socketManager_->sendDmSessionEnd(peerUserId);
+
+    dropOutgoingRequest(peerUserId);
+
+    // One's other devices: by a sealed marker, since there is no conversation to carry an ending.
+    if (ownControlSender_) ownControlSender_(utils::DmControl::encodeRequestCanceled(peerUserId));
+}
+
+void DmSessionController::dropOutgoingRequest(const QString& peerUserId) {
+    const QString account = session_->dmAccountId();
+    if (account.isEmpty()) return;
+
+    // What the request kept in memory, its keys zeroed (as closeByServer() drops one).
+    if (auto it = pendingOutgoingDmRequests_.find(peerUserId); it != pendingOutgoingDmRequests_.end()) {
+        for (auto& part : it->parts)
+            if (!part.sessionKey.isEmpty()) sodium_memzero(part.sessionKey.data(), static_cast<size_t>(part.sessionKey.size()));
+        pendingOutgoingDmRequests_.erase(it);
+    }
+
+    // What it kept on disk: the first message waiting or sent, the sessions made for it, the agreement.
+    DmSessionStore::removePendingFirst(account, peerUserId);
+    if (dmconv::exists(account, peerUserId, ownUserId())) dmconv::forget(account, peerUserId);
+    session_->clearPendingOutgoingDmMode(peerUserId);
+
+    // What the user wrote with it: a history holding only their own messages (nothing from the person, no line of an
+    // earlier conversation) is the request's alone and goes, so a later request never shows them as sent.
+    try {
+        const auto records = network::DmHistoryStore::load(account, peerUserId, session_->dmMasterKey());
+        const QString own = ownUserId();
+        const bool onlyOwn = std::all_of(records.cbegin(), records.cend(),
+                                         [&own](const auto& r) { return r.event.isEmpty() && r.fromUserId == own; });
+        if (!records.isEmpty() && onlyOwn) network::DmHistoryStore::remove(account, peerUserId);
+    } catch (const std::exception& e) {
+        qWarning() << "DM: could not read the history of the request canceled to" << peerUserId << "-" << e.what();
+    }
+    emit requestCanceled(peerUserId);
+    emit conversationRemoved(peerUserId);
 }
 
 void DmSessionController::closeByServer(const QString& peerUserId) {
@@ -1577,6 +1691,9 @@ void DmSessionController::clearPendingRequests() {
     devicesBeforeAccept_.clear();
     identityWanted_.clear();
     lookups_.clear();
+    linkLookups_.clear();
+    linkBundles_.clear();
+    acceptsSent_.clear();
     previewWanted_.clear();
     siblingAnswers_.clear();
     bundleWanted_.clear();
@@ -1589,14 +1706,34 @@ void DmSessionController::clearPendingRequests() {
 // --- Linked servers (Plexus, 17g-2) ---
 
 void DmSessionController::lookupRemote(const QString& name, const QString& alias) {
+    askRemote(name, alias, QByteArray(), QByteArray());
+}
+
+void DmSessionController::lookupRemoteForLink(const QString& name, const QString& alias, const QByteArray& identityFp,
+                                              const QByteArray& serverFp) {
+    if (identityFp.size() != network::ContactLink::kFingerprintBytes || serverFp.size() != network::ContactLink::kFingerprintBytes) {
+        emit remoteLinkChecked(name, alias, int(network::contact::RemoteLinkOutcome::Failed), QString(), {}, {});
+        return;
+    }
+    askRemote(name, alias, identityFp, serverFp);
+}
+
+void DmSessionController::askRemote(const QString& name, const QString& alias, const QByteArray& linkIdentityFp,
+                                    const QByteArray& linkServerFp) {
     const QString address = network::peer::shown(name, QString(), alias);
     if (session_->dmAccountId().isEmpty()) return;
+    const bool forLink = !linkIdentityFp.isEmpty();
 
     // A server this one does not link with (or no longer): said at once, nothing asked. Right after the start the
     // linked servers may not have been fetched yet: waited for, 10 s at most.
     const auto server = network::PlexusPeersStore::instance().byAlias(alias);
+    // A link's lookup goes only to the server its server part names.
+    if (forLink && (!server || !network::contact::serverPartIs(linkServerFp, server->fingerprint))) {
+        emit remoteLinkChecked(name, alias, int(network::contact::RemoteLinkOutcome::Failed), QString(), {}, {});
+        return;
+    }
     if (!server && !network::PlexusPeersStore::instance().fetched()) {
-        if (lookupsWaiting_.size() < 16) lookupsWaiting_.append(RemoteLookup{ name, alias });
+        if (lookupsWaiting_.size() < 16) lookupsWaiting_.append(RemoteLookup{ name, alias, QByteArray(), QByteArray(), QString(), 0 });
         socketManager_->sendPlexusDmFrame(MAGIC_PLEXUS_PEERS_FETCH, QJsonObject());
         const quint64 round = ++lookupsWaitRound_;
         QPointer<DmSessionController> self(this);
@@ -1610,18 +1747,20 @@ void DmSessionController::lookupRemote(const QString& name, const QString& alias
         return;
     }
 
-    // Asked once at a time per name; a few at most (the server limits them too).
+    // Asked once at a time per name; a few at most (the server limits them too). A link's lookup in its own map.
     const QString key = server->tag + QLatin1Char('/') + name.toLower();
-    if (!lookups_.contains(key) && lookups_.size() >= 16) lookups_.erase(lookups_.begin());
-    lookups_.insert(key, RemoteLookup{ name, server->alias });
+    QHash<QString, RemoteLookup>& asking = forLink ? linkLookups_ : lookups_;
+    if (!asking.contains(key) && asking.size() >= 16) asking.erase(asking.begin());
+    asking.insert(key, RemoteLookup{ name, server->alias, linkIdentityFp, linkServerFp, server->tag, ++lookupSeq_ });
 
     const auto held = network::KeyLogStore::instance().remoteHead(server->key);
     const QJsonObject body{ { "server", server->fingerprint },
                             { "name", name },
                             { "knownSize", static_cast<double>(held ? held->size : 0) } };
     if (!socketManager_->sendPlexusDmFrame(MAGIC_PLEXUS_DM_LOOKUP, body)) {
-        lookups_.remove(key);
-        emit remoteLookupDone(address, dmwire::Lookup::Status::Unreachable);
+        asking.remove(key);
+        if (forLink) emit remoteLinkChecked(name, server->alias, int(network::contact::RemoteLinkOutcome::Failed), QString(), {}, {});
+        else emit remoteLookupDone(address, dmwire::Lookup::Status::Unreachable);
     }
 }
 
@@ -1640,10 +1779,20 @@ void DmSessionController::onPlexusLookupAnswered(const QJsonObject& obj) {
     const dmwire::Lookup l = dmwire::parseLookup(obj);
     const auto server = network::PlexusPeersStore::instance().byFingerprint(l.fingerprint);
 
-    // Only an answer to a lookup asked: by its server and the name, as typed (case aside).
+    // Only an answer to a lookup asked: by its server and the name, as typed (case aside). A typed lookup and a link's
+    // of the same name on the same server: the older one takes it (the server answers in order).
     QString key = server ? server->tag + QLatin1Char('/') + l.name.toLower() : QString();
-    if (!lookups_.contains(key)) {
-        // NOT_LINKED before any server was named: the one lookup of that name, whichever server it went to.
+    const auto typedSeq = lookups_.contains(key) ? std::optional<quint64>(lookups_.value(key).seq) : std::nullopt;
+    const auto linkSeq = linkLookups_.contains(key) ? std::optional<quint64>(linkLookups_.value(key).seq) : std::nullopt;
+    const plexusui::LookupOwner owner = plexusui::lookupOwner(typedSeq, linkSeq);
+
+    // A contact link's lookup: checked against the link before anything is set up (17g-3b). Never by name alone.
+    if (owner == plexusui::LookupOwner::Link) {
+        answerLinkLookup(linkLookups_.take(key), l);
+        return;
+    }
+    if (owner == plexusui::LookupOwner::None) {
+        // NOT_LINKED before any server was named: the one typed lookup of that name, whichever server it went to.
         key.clear();
         for (auto it = lookups_.constBegin(); it != lookups_.constEnd(); ++it)
             if (!server && it->name.compare(l.name, Qt::CaseInsensitive) == 0) key = it.key();
@@ -1668,6 +1817,61 @@ void DmSessionController::onPlexusLookupAnswered(const QJsonObject& obj) {
     }
     qInfo() << "Plexus: a lookup on" << asked.alias << "ended with status" << int(l.status);
     emit remoteLookupDone(address, l.status == dmwire::Lookup::Status::Found ? dmwire::Lookup::Status::Other : l.status);
+}
+
+void DmSessionController::answerLinkLookup(const RemoteLookup& asked, const dmwire::Lookup& l) {
+    using network::contact::RemoteLinkOutcome;
+    const bool found = l.status == dmwire::Lookup::Status::Found && l.bundle;
+    if (!found) {
+        // Not found, or not asked: no keys to compare, nothing set up. A server that says nothing of a name looks the same.
+        const bool none = l.status == dmwire::Lookup::Status::NotFound;
+        emit remoteLinkChecked(asked.name, asked.alias, int(none ? RemoteLinkOutcome::NoKeys : RemoteLinkOutcome::Failed), QString(), {}, {});
+        return;
+    }
+
+    // Signed by the linked server whose fingerprint the link names, and proven in its key log: as setUpRemote()
+    // checks a found one, but nothing is pinned or stored here.
+    const dmwire::Bundle& bundle = *l.bundle;
+    const QString peer = bundle.userId;
+
+    // From the server asked, which is the server the link's server part names: anything else is not the link's person.
+    const auto server = network::PlexusPeersStore::instance().byTag(asked.tag);
+    const bool fromThatServer = network::peer::tagOf(peer) == asked.tag && server
+                             && network::contact::serverPartIs(asked.linkServerFp, server->fingerprint);
+    if (!fromThatServer) qWarning() << "Plexus: a contact link's answer from" << asked.alias << "names another server; not taken";
+    bool verified = fromThatServer && network::peer::isRemote(peer) && !network::peer::isUnanswered(peer);
+    if (verified) {
+        try {
+            const QByteArray serverKey = socketManager_->serverKeyOf(peer);
+            DmHandshakeService::verifyBundle(serverKey, network::peer::userIdOf(peer).toUtf8(), bundle.dhPublicKey,
+                                             bundle.signPublicKey, bundle.list, bundle.devices, bundle.timestampMs,
+                                             bundle.serverSignature);
+            verified = dmwire::bundleLogged(bundle, serverKey);
+        } catch (const std::exception& e) {
+            qWarning() << "Plexus: a contact link's keys from" << asked.alias << "do not verify:" << e.what();
+            verified = false;
+        }
+    }
+
+    const RemoteLinkOutcome outcome = network::contact::remoteLinkOutcome(true, verified, asked.linkIdentityFp,
+                                                                          bundle.dhPublicKey, bundle.signPublicKey);
+    if (outcome == RemoteLinkOutcome::Match) {
+        if (linkBundles_.size() >= 4 && !linkBundles_.contains(peer)) linkBundles_.erase(linkBundles_.begin());
+        linkBundles_.insert(peer, bundle);
+        network::PlexusPeersStore::instance().noteName(peer, asked.name);
+    }
+    const bool match = outcome == RemoteLinkOutcome::Match;
+    emit remoteLinkChecked(asked.name, asked.alias, int(outcome), verified ? peer : QString(),
+                           match ? bundle.dhPublicKey : QByteArray(), match ? bundle.signPublicKey : QByteArray());
+}
+
+bool DmSessionController::openFromLink(const QString& peer) {
+    const auto it = linkBundles_.constFind(peer);
+    if (it == linkBundles_.constEnd()) return false;
+    const dmwire::Bundle bundle = *it;
+    linkBundles_.erase(it);
+    setUpRemote(bundle);
+    return true;
 }
 
 void DmSessionController::setUpUnanswered(const QString& name, const QString& alias) {

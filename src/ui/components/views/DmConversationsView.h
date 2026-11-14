@@ -59,6 +59,9 @@ signals:
      */
     void endSessionRequested(const QString& peerUserId);
 
+    /** @brief "Cancel request" on a Pending row (17g-3b): a request this account sent, not answered yet. */
+    void cancelRequestRequested(const QString& peerUserId);
+
     /**
      * @brief The user asked to delete a conversation's history.
      * @param peerUserId The conversation to clear.

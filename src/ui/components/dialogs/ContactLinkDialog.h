@@ -38,7 +38,9 @@ public:
         OtherServer,    ///< The link is for a server one is not on.
         NoSuchUser,     ///< Nobody by that name on this server.
         OwnLink,        ///< One's own link.
-        Failed          ///< The keys could not be fetched.
+        Failed,         ///< The keys could not be fetched.
+        NotLinked,      ///< The link's server part names no server this one is on or links with (17g-3b).
+        NoKeys          ///< The linked server handed no keys for the name: nothing pinned, nothing sent (17g-3b).
     };
 
     /**
@@ -47,6 +49,9 @@ public:
      * @param parent Parent widget.
      */
     ContactLinkDialog(const QString& username, const QString& host, QWidget* parent = nullptr);
+
+    /** @brief This server's name, for NotLinked ("<home> isn't linked with a server called <label>."). */
+    void setHome(const QString& home) { home_ = home; }
 
     /** @brief Shows a state; @p avatarBase64 is the person's picture, when known. */
     void setState(State state, const QString& avatarBase64 = QString());
@@ -66,6 +71,7 @@ private:
 
     QString username_;
     QString host_;
+    QString home_;
     State state_ = State::Checking;
     QLabel* titleIcon_ = nullptr;
     QLabel* title_ = nullptr;

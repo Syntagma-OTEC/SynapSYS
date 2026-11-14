@@ -165,6 +165,15 @@ public:
      */
     void setAttachmentsEnabled(bool enabled);
 
+    /**
+     * @brief The line on the right of the composer, before its buttons (17g-3b, board PlexusDM: "Files up to 25 MB"
+     *        to a linked server's person); empty for none.
+     */
+    void setCapLine(const QString& text);
+
+    /** @return The line set by setCapLine(); empty for none. */
+    QString capLine() const;
+
     /** @brief Offers or withholds the GIF picker, as in a personal notebook, where nothing is sent anywhere. */
     void setGifEnabled(bool enabled);
 
@@ -340,6 +349,7 @@ private:
 
     /** @brief Opens the GIF picker; beside the emoji button. */
     QToolButton* gifButton_ = nullptr;
+    QLabel* capLine_ = nullptr;   ///< setCapLine(): before the GIF and emoji buttons; hidden when empty.
 
     /** @brief Sets the GIF button's icon, in the palette's colours. */
     void applyGifIcon();

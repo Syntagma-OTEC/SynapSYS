@@ -474,6 +474,130 @@ private slots:
         QCOMPARE(keylog::onPeerHeard(true, true, heard, false, true, true, smaller), H::AskProof);
         QCOMPARE(keylog::onPeerHeard(true, true, heard, false, true, true, larger), H::AskProof);
     }
+
+    // --- 17g-3b: Copy contact link, blocks, the operator's block pop-up ---
+
+    void copyContactLinkOnlyWhenVerified() {
+        QVERIFY(plexusui::copyLinkOffered(true, false, true));
+        QVERIFY(!plexusui::copyLinkOffered(true, false, false));   // keys taken on first use never become a link
+        QVERIFY(!plexusui::copyLinkOffered(true, true, true));     // an address nobody was found at
+        QVERIFY(!plexusui::copyLinkOffered(false, false, true));   // someone here: Share my contact is theirs
+    }
+
+    void blockDecisions() {
+        using B = plexusui::BlockButton;
+        QCOMPARE(plexusui::blockButton(false, false), B::None);
+        QCOMPARE(plexusui::blockButton(false, true), B::None);
+        QCOMPARE(plexusui::blockButton(true, false), B::Block);
+        QCOMPARE(plexusui::blockButton(true, true), B::Unblock);
+
+        // BLOCKED ADDRESSES: linked servers' people only, newest first, "#id@alias" before a name is known.
+        const QString tag(32, QLatin1Char('a'));
+        const QString juno = peer::remoteKey(tag, QStringLiteral("4021"));
+        const QString mika = peer::remoteKey(tag, QStringLiteral("77"));
+        const QString anon = peer::remoteKey(tag, QStringLiteral("9"));
+        const QHash<QString, QString> shown{ { juno, QStringLiteral("juno@kestrel") }, { mika, QStringLiteral("mika@kestrel") } };
+        const QHash<QString, qint64> at{ { juno, 100 }, { mika, 300 }, { anon, 100 }, { QStringLiteral("42"), 500 } };
+        const auto rows = plexusui::blockedAddresses({ juno, QStringLiteral("42"), mika, anon, QStringLiteral("junk") },
+                                                     [&](const QString& k) { return shown.value(k); },
+                                                     [&](const QString& k) { return at.value(k); });
+        QCOMPARE(rows.size(), 3);
+        QCOMPARE(rows.at(0).key, mika);
+        QCOMPARE(rows.at(1).shown, QStringLiteral("#9"));
+        QCOMPARE(rows.at(2).shown, QStringLiteral("juno@kestrel"));
+        QCOMPARE(rows.at(2).atMs, qint64(100));
+    }
+
+    void operatorBlockBodies() {
+        const auto byName = plexusui::userBlockBody(QStringLiteral("kestrel"), QStringLiteral(" juno "), true);
+        QVERIFY(byName);
+        QCOMPARE(byName->value("alias").toString(), QStringLiteral("kestrel"));
+        QCOMPARE(byName->value("name").toString(), QStringLiteral("juno"));
+        QVERIFY(byName->value("blocked").toBool());
+        QVERIFY(!byName->contains("userId"));
+
+        const auto byId = plexusui::userBlockBody(QStringLiteral("kestrel"), QStringLiteral("#4021"), false);
+        QVERIFY(byId);
+        QCOMPARE(byId->value("userId").toString(), QStringLiteral("4021"));
+        QVERIFY(!byId->value("blocked").toBool());
+        QVERIFY(!byId->contains("name"));
+
+        // Anything else never leaves.
+        for (const QString& bad : { QString(), QStringLiteral("#"), QStringLiteral("#0"), QStringLiteral("#12a"), QStringLiteral("#-5"),
+                                    QStringLiteral("#9223372036854775808"), QStringLiteral("ju"), QStringLiteral("juno@kestrel"),
+                                    QStringLiteral("ju no"), QString(40, QLatin1Char('j')) })
+            QVERIFY2(!plexusui::userBlockBody(QStringLiteral("kestrel"), bad, true), qPrintable(bad));
+        QVERIFY(!plexusui::userBlockBody(QStringLiteral("Kestrel"), QStringLiteral("juno"), true));
+        QVERIFY(!plexusui::userBlockBody(QString(), QStringLiteral("juno"), true));
+    }
+
+    void typedAndLinkLookupsNeverMix() {
+        using O = plexusui::LookupOwner;
+        QCOMPARE(plexusui::lookupOwner(std::nullopt, std::nullopt), O::None);
+        QCOMPARE(plexusui::lookupOwner(5, std::nullopt), O::Typed);
+        QCOMPARE(plexusui::lookupOwner(std::nullopt, 5), O::Link);
+        // Typed first, then a link for the same name on the same server: the first answer is the typed one's, the next the link's.
+        QCOMPARE(plexusui::lookupOwner(1, 2), O::Typed);
+        QCOMPARE(plexusui::lookupOwner(std::nullopt, 2), O::Link);
+        // The link first, then a typed one: the other way round.
+        QCOMPARE(plexusui::lookupOwner(4, 3), O::Link);
+        QCOMPARE(plexusui::lookupOwner(4, std::nullopt), O::Typed);
+    }
+
+    void heldRequestsGoWithABlock() {
+        QVERIFY(plexusui::dropHeldOnBlock(true, true, true));
+        QVERIFY(!plexusui::dropHeldOnBlock(true, false, true));    // unblocked: kept
+        QVERIFY(!plexusui::dropHeldOnBlock(false, true, true));    // someone here: their own 17b path
+        QVERIFY(!plexusui::dropHeldOnBlock(true, true, false));    // nothing held
+    }
+
+    void cancelingARequestOneSent() {
+        // The server is told only when anything reached it.
+        QVERIFY(plexusui::cancelSendsEnd(false, false, false));    // someone here: the request may be out
+        QVERIFY(plexusui::cancelSendsEnd(true, false, true));      // a linked server's person, first message gone
+        QVERIFY(!plexusui::cancelSendsEnd(true, false, false));    // still waiting for its first message
+        QVERIFY(!plexusui::cancelSendsEnd(true, true, true));      // an address nobody was found at
+        // What an END does here: a request of theirs with no conversation goes, silently.
+        using E = plexusui::EndHere;
+        QCOMPARE(plexusui::endFromPeer(false, true), E::DropRequest);
+        QCOMPARE(plexusui::endFromPeer(true, true), E::Conversation);
+        QCOMPARE(plexusui::endFromPeer(true, false), E::Conversation);
+        QCOMPARE(plexusui::endFromPeer(false, false), E::Nothing);
+
+        // One's other devices: the sealed marker reads back for a local and a remote key, and nothing else.
+        const QString remote = peer::remoteKey(QString(32, QLatin1Char('a')), QStringLiteral("4021"));
+        for (const QString& key : { QStringLiteral("42"), remote }) {
+            QString back;
+            QVERIFY(synapsys::utils::DmControl::parseRequestCanceled(synapsys::utils::DmControl::encodeRequestCanceled(key), back));
+            QCOMPARE(back, key);
+            QCOMPARE(synapsys::utils::DmControl::parse(synapsys::utils::DmControl::encodeRequestCanceled(key)), synapsys::utils::DmControl::Kind::RequestCanceled);
+        }
+        QString none;
+        QVERIFY(!synapsys::utils::DmControl::parseRequestCanceled(synapsys::utils::DmControl::requestCanceledPrefix() + QStringLiteral("0"), none));
+        QVERIFY(!synapsys::utils::DmControl::parseRequestCanceled(synapsys::utils::DmControl::requestCanceledPrefix() + QStringLiteral("x:1"), none));
+        QVERIFY(!synapsys::utils::DmControl::parseRequestCanceled(synapsys::utils::DmControl::requestCanceledPrefix(), none));
+
+        // Its sends are no longer followed.
+        dmwire::SendStates states;
+        const QString a = dmwire::newSendId(), b = dmwire::newSendId();
+        states.sent(a, remote, QStringLiteral("m1"));
+        states.sent(b, QStringLiteral("42"), QStringLiteral("m2"));
+        states.apply(a, dmwire::SendState::Queued);
+        states.apply(b, dmwire::SendState::Queued);
+        QCOMPARE(states.messagesTo(remote).size(), 1);
+        states.forgetPeer(remote);
+        QCOMPARE(states.messagesTo(remote).size(), 0);
+        QCOMPARE(states.messagesTo(QStringLiteral("42")).size(), 1);
+    }
+
+    void noRequestDropsOnlyAnAcceptInFlight() {
+        const qint64 now = 1'000'000'000;
+        QVERIFY(plexusui::dropOnNoRequest(now - 500, now));                              // just accepted here
+        QVERIFY(plexusui::dropOnNoRequest(now - plexusui::kAcceptInFlightMs, now));
+        QVERIFY(!plexusui::dropOnNoRequest(now - plexusui::kAcceptInFlightMs - 1, now));  // long accepted: never dropped
+        QVERIFY(!plexusui::dropOnNoRequest(0, now));                                     // nothing accepted from here
+        QVERIFY(!plexusui::dropOnNoRequest(now + 10, now));                              // a clock set back
+    }
 };
 
 QTEST_GUILESS_MAIN(TestPlexusUi)

@@ -13,6 +13,7 @@
 #include "src/controllers/dm/FirstContactController.h"
 #include "src/controllers/dm/PlexusPeople.h"
 #include "src/controllers/dm/PlexusUi.h"
+#include "src/network/BlockedUsers.h"
 #include "src/network/FirstContactStore.h"
 #include "src/network/PeerRef.h"
 #include "src/network/PlexusPeersStore.h"
@@ -27,6 +28,7 @@
 #include "src/ui/components/elements/Plexus/RemoteProfilePanel.h"
 #include "src/ui/components/elements/Plexus/RequestsView.h"
 #include "src/ui/components/elements/Sidebar/MessagesList.h"
+#include "src/ui/components/elements/Sidebar/SidebarSwitch.h"
 #include "src/ui/components/models/DmConversationsModel.h"
 #include "src/ui/components/models/UiMessageModel.h"
 #include "src/ui/components/models/UsersTreeModel.h"
@@ -36,7 +38,10 @@
 #include "src/ui/pages/Overlay.h"
 #include "ui_chatPage.h"
 
+#include <QApplication>
+#include <QClipboard>
 #include <QCoreApplication>
+#include <QPushButton>
 #include <QDateTime>
 #include <QSignalBlocker>
 #include <QTimer>
@@ -62,8 +67,14 @@ void PlexusUiController::connectSignals() {
     RequestsView* requests = page->requestsView();
     DmConversationsView* conversationsView = page->form()->dmConversationsView;
 
-    // The Messages list: New message on top, Requests under it.
-    connect(list, &MessagesList::newMessageClicked, this, &PlexusUiController::openNewMessage);
+    // New message on the right of the middle header while the Messages tab is chosen (the user's call over the
+    // board, 17g-3b); Requests stays a row of the list.
+    connect(page->channelBar(), &ChannelBar::newMessageClicked, this, &PlexusUiController::openNewMessage);
+    auto showNew = [page] {
+        page->channelBar()->setNewMessageButton(page->sidebarSwitch()->page() == SidebarSwitch::Page::Messages);
+    };
+    connect(page->sidebarSwitch(), &SidebarSwitch::pageChanged, this, showNew);
+    showNew();
     connect(list, &MessagesList::requestsClicked, this, &PlexusUiController::openRequests);
     connect(page, &ChatPage::requestsShownChanged, list, &MessagesList::setRequestsChosen);
 
@@ -77,6 +88,23 @@ void PlexusUiController::connectSignals() {
     connect(requests, &RequestsView::declineRequested, sessions_, &DmSessionController::declineHeld);
     connect(requests, &RequestsView::verifyRequested, firstContact_, &FirstContactController::verifyHeld);
     connect(requests, &RequestsView::settingsRequested, this, &PlexusUiController::requestSettingsWanted);
+    connect(requests, &RequestsView::blockRequested, this, [this](const QString& peer) { ui_->requestBlockChangeKey(peer, true); });
+
+    // A linked server's person blocked (here or on another device): their held request goes, silently, as Delete does;
+    // the open conversation's panel says Unblock.
+    connect(&network::BlockedUsers::instance(), &network::BlockedUsers::changed, this, [this](const QString& id) {
+        // One person, or the whole list (the login's: blocks made on another device meanwhile): every held request
+        // from a linked server's person now blocked.
+        QStringList senders;
+        if (!id.isEmpty()) senders << id;
+        else
+            for (const network::FirstContactStore::HeldRequest& h : network::FirstContactStore::instance().held()) senders << h.fromUserId;
+        for (const QString& peer : std::as_const(senders))
+            if (plexusui::dropHeldOnBlock(network::peer::isRemote(peer), network::BlockedUsers::instance().contains(peer),
+                                          network::FirstContactStore::instance().heldFrom(peer).has_value()))
+                sessions_->declineHeld(peer);
+        refreshConversation();
+    });
 
     // A linked server's person's rows: their server's badge on the picture, and what waits for them under the name.
     if (auto* rows = qobject_cast<DmConversationsDelegate*>(conversationsView->itemDelegate())) {
@@ -158,6 +186,22 @@ void PlexusUiController::connectSignals() {
     profile_ = new RemoteProfilePanel(page);
     page->addSidePanel(profile_);
 
+    // Its foot (17g-3b): the person's contact link, only once verified; their block, with the confirm pop-up first.
+    connect(profile_, &RemoteProfilePanel::copyLinkClicked, this, [this] {
+        const QString link = firstContact_->linkFor(session_->currentDmPeerId());
+        if (link.isEmpty()) return;
+        QApplication::clipboard()->setText(link);
+        profile_->showCopied();
+    });
+    connect(profile_, &RemoteProfilePanel::cancelRequestClicked, this, [this] {
+        const QString peer = session_->currentDmPeerId();
+        if (network::peer::isRemote(peer)) sessions_->askCancelRequest(peer);
+    });
+    connect(profile_, &RemoteProfilePanel::blockClicked, this, [this](bool block) {
+        const QString peer = session_->currentDmPeerId();
+        if (network::peer::isRemote(peer)) ui_->requestBlockChangeKey(peer, block);
+    });
+
     // A linked server's icon on its badge where it has one (17g-3); a picture decoded off the paint is drawn again.
     ui::plexus::setIconSource([](const QString& serverName) {
         const auto server = network::PlexusPeersStore::instance().byAlias(serverName);
@@ -192,6 +236,7 @@ void PlexusUiController::openNewMessage() {
 
     auto* dialog = new NewMessageDialog(homeName(), aliases, network::PlexusPeersStore::instance().fetched());
     dialog_ = dialog;
+    dialog->setLinkCheck([this](const QString& link) { return firstContact_->notLinkedLabel(link); });
     connect(dialog, &NewMessageDialog::writeRemote, sessions_, &DmSessionController::lookupRemote);
     connect(dialog, &NewMessageDialog::openLink, this, &PlexusUiController::contactLinkOpened);
     connect(dialog, &NewMessageDialog::writeLocal, this, [this](const QString& name) {
@@ -267,6 +312,7 @@ void PlexusUiController::refreshRequests() {
         row.name = nameShown(row.peer);
         row.pictureHash = network::PlexusPeersStore::instance().profileOf(row.peer).avatarHash;
     }
+    page->requestsView()->setHome(homeName());
     page->requestsView()->setRows(rows, QDateTime::currentMSecsSinceEpoch());
 
     // The header while it is open: how many wait, and that nobody is told.
@@ -303,6 +349,9 @@ void PlexusUiController::refreshConversation() {
             verified = model->item(row)->data(DmConversationsModel::VerifiedRole).toBool();
     profile_->setPerson(nameShown(peer), network::PlexusPeersStore::instance().shownName(peer), aliasOf(peer), homeName(), verified,
                         network::PlexusPeersStore::instance().profileOf(peer).avatarHash);
+    profile_->setActions(plexusui::copyLinkOffered(true, network::peer::isUnanswered(peer), verified),
+                         plexusui::blockButton(true, network::BlockedUsers::instance().contains(peer)) == plexusui::BlockButton::Unblock,
+                         sessions_->outgoingRequestHere(peer));
     page->channelBar()->infoButton()->setChecked(page->sidePanel() == profile_);
 }
 

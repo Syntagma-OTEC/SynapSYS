@@ -666,6 +666,10 @@ Neue Identität: %3</translation>
             <source>placeholder.messageClosed</source>
             <translation>Diese Unterhaltung ist geschlossen.</translation>
         </message>
+        <message>
+            <source>label.filesUpTo</source>
+            <translation>Dateien bis %1 MB</translation>
+        </message>
     </context>
     <context>
         <name>DmConversationsView</name>
@@ -708,6 +712,10 @@ Neue Identität: %3</translation>
         <message>
             <source>action.deleteRequest.text</source>
             <translation>Löschen</translation>
+        </message>
+        <message>
+            <source>action.cancelRequest.text</source>
+            <translation>Anfrage zurückziehen</translation>
         </message>
     </context>
     <context>
@@ -932,6 +940,10 @@ Nicht mehr speichern?</translation>
             <source>label.remoteRole</source>
             <translation>@Rolle</translation>
         </message>
+        <message>
+            <source>label.linkKeyOldLine</source>
+            <translation>%1 wurde mit einem Kontaktlink für den alten Schlüssel verifiziert.</translation>
+        </message>
     </context>
     <context>
         <name>DmSessionController</name>
@@ -1040,6 +1052,22 @@ Es ist ein anderes Konto, mit eigenen Schlüsseln. Fahre nur fort, wenn du weiß
         <message>
             <source>label.previewFile</source>
             <translation>[Datei]</translation>
+        </message>
+        <message>
+            <source>messageBox.cancelRequest.title</source>
+            <translation>Anfrage zurückziehen?</translation>
+        </message>
+        <message>
+            <source>messageBox.cancelRequest.body</source>
+            <translation>%1 sieht deine Anfrage dann nicht mehr. Niemand erfährt, dass sie zurückgezogen wurde.</translation>
+        </message>
+        <message>
+            <source>button.cancelRequest</source>
+            <translation>Anfrage zurückziehen</translation>
+        </message>
+        <message>
+            <source>button.keepRequest</source>
+            <translation>Behalten</translation>
         </message>
     </context>
     <context>
@@ -1809,11 +1837,23 @@ Deine Backup-Codes bleiben gültig. Fortfahren?</translation>
         </message>
         <message>
             <source>label.plexusRequestsOffHint</source>
-            <translation>Nur Leute, denen du zuerst schreibst oder die deinen Kontaktlink haben, können dich erreichen.</translation>
+            <translation>Nur Leute, denen du zuerst schreibst, können dich erreichen.</translation>
         </message>
         <message>
             <source>label.plexusRequestsNote</source>
             <translation>„Von verbundenen Servern“ ist bei neuen Konten voreingestellt.</translation>
+        </message>
+        <message>
+            <source>label.plexusBlockedAddresses</source>
+            <translation>Blockierte Adressen · %1</translation>
+        </message>
+        <message>
+            <source>label.plexusBlockedNone</source>
+            <translation>Keine</translation>
+        </message>
+        <message>
+            <source>button.unblock</source>
+            <translation>Entblocken</translation>
         </message>
     </context>
     <context>
@@ -4342,6 +4382,10 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>tooltip.notSent</source>
             <translation>Nicht gesendet. „Erneut senden“ schickt sie noch einmal.</translation>
+        </message>
+        <message>
+            <source>label.filePushedBy</source>
+            <translation>%1 · übertragen von %2</translation>
         </message>
     </context>
     <context>
@@ -11188,6 +11232,10 @@ Was entschieden wird, und warum jetzt.
         <message>
             <source>tooltip.conversationInfo</source>
             <translation>Infos zur Unterhaltung</translation>
+        </message>
+        <message>
+            <source>button.newMessage</source>
+            <translation>Neue Nachricht</translation>
         </message>
     </context>
     <context>
@@ -18335,6 +18383,18 @@ Erreicht unter %2</translation>
             <source>label.thisPerson</source>
             <translation>diese Person</translation>
         </message>
+        <message>
+            <source>messageBox.blockRemote.body</source>
+            <translation>Blockieren geschieht still: %1 erfährt nichts, und spätere Nachrichten von %2 werden auf %3 verworfen. Um einen ganzen Server zu stoppen, frag den Betreiber deines Servers.</translation>
+        </message>
+        <message>
+            <source>label.theirServer</source>
+            <translation>ihr Server</translation>
+        </message>
+        <message>
+            <source>label.thisServer</source>
+            <translation>dieser Server</translation>
+        </message>
     </context>
     <context>
         <name>synapsys::ui::PrivacySection</name>
@@ -23460,6 +23520,22 @@ Erreicht unter %2</translation>
             <source>label.contactSavedKeyStartedOver</source>
             <translation>Wenn %1 neu angefangen oder neu installiert hat, hat sich der Schlüssel geändert: Vergleiche die Sicherheitswörter, bevor du dem neuen vertraust.</translation>
         </message>
+        <message>
+            <source>label.contactNotLinkedTitle</source>
+            <translation>Server nicht verbunden</translation>
+        </message>
+        <message>
+            <source>label.contactNotLinked</source>
+            <translation>%1 ist mit keinem Server namens %2 verbunden. Bitte den Betreiber deines Servers, ihn zu verbinden.</translation>
+        </message>
+        <message>
+            <source>label.contactNoKeys</source>
+            <translation>%1 hat keine Schlüssel für %2 herausgegeben. Vielleicht nimmt diese Person keine Anfragen von anderen Servern an. Es wurde nichts gesendet.</translation>
+        </message>
+        <message>
+            <source>label.thisServer</source>
+            <translation>dieser Server</translation>
+        </message>
     </context>
     <context>
         <name>DmConversationsDelegate</name>
@@ -23943,6 +24019,46 @@ Erreicht unter %2</translation>
             <source>label.plexusStateUpKeyPending</source>
             <translation>Aktiv · unter seiner Adresse hat ein anderer Schlüssel geantwortet</translation>
         </message>
+        <message>
+            <source>label.plexusUsersHeading</source>
+            <translation>Blockierte entfernte Personen · %1</translation>
+        </message>
+        <message>
+            <source>label.plexusUsersNote</source>
+            <translation>Ihre Nachrichten erreichen kein Mitglied von %1.</translation>
+        </message>
+        <message>
+            <source>label.plexusThisServer</source>
+            <translation>diesem Server</translation>
+        </message>
+        <message>
+            <source>label.plexusThatServer</source>
+            <translation>dieser Server</translation>
+        </message>
+        <message>
+            <source>button.plexusBlockUser</source>
+            <translation>Entfernte Person blockieren</translation>
+        </message>
+        <message>
+            <source>error.plexusNameUnknown</source>
+            <translation>%1 hat hier nie einen solchen Namen geschickt; nimm #ID.</translation>
+        </message>
+        <message>
+            <source>error.plexusNameAmbiguous</source>
+            <translation>Mehr als eine Person auf %1 hat hier diesen Namen; nimm #ID.</translation>
+        </message>
+        <message>
+            <source>error.plexusUserBlockNoServer</source>
+            <translation>Kein verbundener Server heißt %1.</translation>
+        </message>
+        <message>
+            <source>error.plexusUserBlockTooMany</source>
+            <translation>Es sind schon zu viele entfernte Personen blockiert.</translation>
+        </message>
+        <message>
+            <source>error.plexusUserBlockFormat</source>
+            <translation>Gib einen Namen ein, oder # und die ID (#4021).</translation>
+        </message>
     </context>
     <context>
         <name>PlexusKeyDialog</name>
@@ -24036,7 +24152,7 @@ Erreicht unter %2</translation>
         </message>
         <message>
             <source>label.noRequests</source>
-            <translation>Keine Anfragen offen.</translation>
+            <translation>Wenn dir jemand schreibt, mit dem du noch nicht gesprochen hast, wartet die Anfrage hier.</translation>
         </message>
         <message>
             <source>button.requestSettings</source>
@@ -24086,6 +24202,18 @@ Erreicht unter %2</translation>
             <source>button.decline</source>
             <translation>Ablehnen</translation>
         </message>
+        <message>
+            <source>button.blockAddress</source>
+            <translation>%1 blockieren</translation>
+        </message>
+        <message>
+            <source>label.blockNote</source>
+            <translation>Blockieren geschieht still: %1 erfährt nichts, und spätere Nachrichten von %2 werden auf %3 verworfen. Um einen ganzen Server zu stoppen, frag den Betreiber deines Servers.</translation>
+        </message>
+        <message>
+            <source>label.noRequestsTitle</source>
+            <translation>Keine Anfragen</translation>
+        </message>
     </context>
     <context>
         <name>RemoteProfilePanel</name>
@@ -24099,7 +24227,7 @@ Erreicht unter %2</translation>
         </message>
         <message>
             <source>label.serverNote</source>
-            <translation>Name von %1 zwischengespeichert. Keine Tippanzeige über Server hinweg.</translation>
+            <translation>Name und Avatar von %1 zwischengespeichert. Keine Tippanzeige über Server hinweg.</translation>
         </message>
         <message>
             <source>label.safetyWords</source>
@@ -24116,6 +24244,30 @@ Erreicht unter %2</translation>
         <message>
             <source>label.serverSees</source>
             <translation>%1 sieht, dass ihr beiden schreibt, wann und wie viel, aber nie, was ihr sagt.</translation>
+        </message>
+        <message>
+            <source>button.copyContactLink</source>
+            <translation>Kontaktlink kopieren</translation>
+        </message>
+        <message>
+            <source>button.copied</source>
+            <translation>Kopiert</translation>
+        </message>
+        <message>
+            <source>label.copyLinkNote</source>
+            <translation>Vergleich zuerst die Sicherheitswörter, um einen Kontaktlink für %1 zu teilen.</translation>
+        </message>
+        <message>
+            <source>button.blockAddress</source>
+            <translation>%1 blockieren</translation>
+        </message>
+        <message>
+            <source>button.unblockAddress</source>
+            <translation>%1 entblocken</translation>
+        </message>
+        <message>
+            <source>button.cancelRequest</source>
+            <translation>Anfrage zurückziehen</translation>
         </message>
     </context>
     <context>
@@ -24226,6 +24378,37 @@ Erreicht unter %2</translation>
         <message>
             <source>tooltip.notSentBusy</source>
             <translation>Gerade wartet zu viel auf %1. Versuch es gleich noch einmal.</translation>
+        </message>
+    </context>
+    <context>
+        <name>PlexusUserBlockDialog</name>
+        <message>
+            <source>label.plexusUserBlockTitle</source>
+            <translation>Entfernte Person blockieren</translation>
+        </message>
+        <message>
+            <source>label.plexusUserBlockText</source>
+            <translation>Ihre Nachrichten erreichen hier kein Mitglied mehr, und ihre Unterhaltungen mit Mitgliedern enden. Die Blockierung landet im Audit-Log.</translation>
+        </message>
+        <message>
+            <source>label.plexusUserBlockServer</source>
+            <translation>Server</translation>
+        </message>
+        <message>
+            <source>label.plexusUserBlockPerson</source>
+            <translation>Name oder #ID</translation>
+        </message>
+        <message>
+            <source>placeholder.plexusUserBlockPerson</source>
+            <translation>Name oder #4021</translation>
+        </message>
+        <message>
+            <source>button.plexusUserBlock</source>
+            <translation>Blockieren</translation>
+        </message>
+        <message>
+            <source>error.plexusUserBlockFormat</source>
+            <translation>Gib einen Namen ein, oder # und die ID (#4021).</translation>
         </message>
     </context>
 </TS>

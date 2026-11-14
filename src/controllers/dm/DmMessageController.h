@@ -296,6 +296,15 @@ public slots:
     void recordServerKeyChanged(const QString& peerUserId, const QString& alias);
 
     /**
+     * @brief After recordServerKeyChanged(): the person was verified with a contact link for their server's old key
+     *        (17g-3b), so the verification says nothing about whoever answers under the new one.
+     */
+    void recordLinkKeyOld(const QString& peerUserId);
+
+    /** @brief Forgets every send followed to @p peerUserId (a request canceled, 17g-3b). */
+    void forgetSendsTo(const QString& peerUserId);
+
+    /**
      * @brief Writes the line that closes a conversation with a linked server's person (17g-3): "<name@alias> can no
      *        longer be reached here; write again to start a new request." or "Your server blocked <name@alias>."
      * @param peerUserId Their store key.
@@ -500,6 +509,9 @@ signals:
 
     /** @brief Another device of one's own says a request to a linked server's person went (or ended) (17g-2b). */
     void remotePendingElsewhere(const QString& peerUserId, bool pending);
+
+    /** @brief Another own device canceled the request it sent to @p peerUserId (17g-3b, "request-canceled:"). */
+    void requestCanceledElsewhere(const QString& peerUserId);
 
     /** @brief A linked server's person told a server's head as they hold it (17g-2b); KeyLogController checks it. */
     void peerHeadReceived(const QString& peerUserId, const QString& payload);

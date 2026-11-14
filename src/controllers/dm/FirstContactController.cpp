@@ -32,7 +32,10 @@
 
 #include <QCoreApplication>
 #include <QDebug>
+#include <QJsonObject>
+#include <QTimer>
 
+#include <exception>
 #include <utility>
 
 using synapsys::network::ContactLink;
@@ -64,6 +67,7 @@ FirstContactController::FirstContactController(session::ClientSession* session, 
 void FirstContactController::connectSignals() {
     connect(sessions_, &DmSessionController::identityFetched, this, &FirstContactController::onIdentityFetched);
     connect(sessions_, &DmSessionController::identityFetchFailed, this, &FirstContactController::onIdentityFailed);
+    connect(sessions_, &DmSessionController::remoteLinkChecked, this, &FirstContactController::onRemoteLinkChecked);
 
     // The open conversation's banner and header: when it changes, its verified state, its row, a banner dismissed.
     auto later = [this] { QMetaObject::invokeMethod(this, &FirstContactController::refresh, Qt::QueuedConnection); };
@@ -76,8 +80,9 @@ void FirstContactController::connectSignals() {
     // A connection that ends answers nothing asked on it: a link being checked says it could not be, quietly.
     connect(socket_, &network::SocketManager::connectionEnded, this, [this] {
         checks_.clear();
-        if (link_ && link_->dialog && !link_->userId.isEmpty()) link_->dialog->setState(ContactLinkDialog::State::Failed);
-        if (link_ && !link_->userId.isEmpty()) link_.reset();
+        const bool asking = link_ && (!link_->userId.isEmpty() || link_->remote);
+        if (asking && link_->dialog) link_->dialog->setState(ContactLinkDialog::State::Failed);
+        if (asking) link_.reset();
     });
 
     DmConversationsModel* model = conversations_->model();
@@ -113,6 +118,7 @@ bool FirstContactController::ready() const {
 }
 
 void FirstContactController::reset() {
+    stopWaitingForPeers();
     if (link_ && link_->dialog) link_->dialog->reject();
     link_.reset();
     queuedLink_.clear();
@@ -131,9 +137,10 @@ QString FirstContactController::ownLink() const {
         network::ServerAddress::parse(network::ServerAddress{ server->host, server->port }.text());
     if (!address) return {};
 
+    // The form by server key (17g-3b): the label is this server's name as a hint; the server part decides.
     ContactLink link;
-    link.host = address->host;
-    link.port = address->port;
+    link.form = ContactLink::Form::Server;
+    link.label = contact::labelFor(homeName_ ? homeName_() : address->host);
     link.username = session_->user().username();
     link.identityFp = contact::identityFingerprint(session_->dmIdentity().dhPublicKey, session_->dmIdentity().signPublicKey);
     link.serverFp = contact::serverFingerprint(server->pinnedKey);
@@ -142,6 +149,54 @@ QString FirstContactController::ownLink() const {
     const QString out = link.text();
     const std::optional<ContactLink> back = ContactLink::parse(out);
     return back && back->text() == out ? out : QString();
+}
+
+QString FirstContactController::linkFor(const QString& peer) const {
+    namespace peerref = network::peer;
+    if (!ready() || !peerref::isRemote(peer) || peerref::isUnanswered(peer)) return {};
+
+    // Only someone verified: a link vouches for keys, so it is never made from keys taken on first use.
+    const auto identity = network::DmPeerIdentityStore::load(session_->dmAccountId(), peer, session_->dmMasterKey());
+    if (!identity.isValid() || !identity.verified) return {};
+
+    // Their server as it is known here: its key for the server part, its alias as the label.
+    const auto server = network::PlexusPeersStore::instance().byTag(peerref::tagOf(peer));
+    const QString name = network::PlexusPeersStore::instance().nameOf(peer);
+    if (!server || !peerref::isAlias(server->alias) || !utils::isValidUsername(name)) return {};
+
+    ContactLink link;
+    link.form = ContactLink::Form::Server;
+    link.label = server->alias;
+    link.username = name;
+    link.identityFp = contact::identityFingerprint(identity.dhPublicKey, identity.signPublicKey);
+    link.serverFp = contact::serverFingerprint(server->key);
+
+    const QString out = link.text();
+    const std::optional<ContactLink> back = ContactLink::parse(out);
+    return back && back->text() == out ? out : QString();
+}
+
+QString FirstContactController::notLinkedLabel(const QString& linkText) const {
+    const std::optional<ContactLink> link = ContactLink::parse(linkText);
+    if (!link || link->form != ContactLink::Form::Server) return {};
+    const std::optional<Server> server = server_ ? server_() : std::nullopt;
+    const contact::LinkResolution resolved = contact::resolveServer(*link, server ? server->pinnedKey : QByteArray(), knownServers());
+    return resolved.route == contact::LinkRoute::NotLinked ? link->label : QString();
+}
+
+void FirstContactController::rememberLinkServer(const QString& peer, const QString& serverFpHex) {
+    try {
+        network::DmPeerIdentityStore::setLinkServer(session_->dmAccountId(), peer, session_->dmMasterKey(), serverFpHex);
+    } catch (const std::exception& e) {
+        qWarning() << "Contact link: could not keep the link's server beside the pin:" << e.what();
+    }
+}
+
+QList<network::contact::KnownServer> FirstContactController::knownServers() {
+    QList<network::contact::KnownServer> out;
+    for (const network::PlexusPeersStore::Server& s : network::PlexusPeersStore::instance().linked())
+        out.append({ s.fingerprint, s.tag, s.alias, s.linked, s.dm, s.logForked });
+    return out;
 }
 
 void FirstContactController::openShare() {
@@ -177,6 +232,37 @@ QString FirstContactController::shownName(const QString& userId) const {
 }
 
 void FirstContactController::openLink(const QString& linkText) {
+    openLinkNow(linkText, true);
+}
+
+void FirstContactController::waitForPeers(const QString& linkText) {
+    // Asked for once more; taken again once they came, or after 10 s whatever came (as a typed lookup waits).
+    stopWaitingForPeers();
+    peersWaitLink_ = linkText;
+    peersWait_ = connect(&network::PlexusPeersStore::instance(), &network::PlexusPeersStore::serversChanged, this, [this] {
+        if (network::PlexusPeersStore::instance().fetched()) resumeAfterPeers();
+    });
+    const quint64 round = ++peersWaitRound_;
+    QTimer::singleShot(10000, this, [this, round] {
+        if (round == peersWaitRound_ && !peersWaitLink_.isEmpty()) resumeAfterPeers();
+    });
+    socket_->sendPlexusDmFrame(MAGIC_PLEXUS_PEERS_FETCH, QJsonObject());
+}
+
+void FirstContactController::stopWaitingForPeers() {
+    if (peersWait_) disconnect(peersWait_);
+    peersWait_ = {};
+    peersWaitLink_.clear();
+    ++peersWaitRound_;
+}
+
+void FirstContactController::resumeAfterPeers() {
+    const QString text = peersWaitLink_;
+    stopWaitingForPeers();
+    if (!text.isEmpty()) openLinkNow(text, false);
+}
+
+void FirstContactController::openLinkNow(const QString& linkText, bool mayWait) {
     const std::optional<ContactLink> link = ContactLink::parse(linkText);
     if (!link) {
         prompts_->warn(text("messageBox.notContactLink.title"), text("messageBox.notContactLink.body"));
@@ -194,9 +280,40 @@ void FirstContactController::openLink(const QString& linkText) {
     if (link_ && link_->dialog) link_->dialog->reject();
     link_.reset();
 
-    auto* dialog = new ContactLinkDialog(link->username, link->authority());
+    // The server first: this one, with the key the link pins, or one it links with, by the link's server part
+    // (17g-3b); nothing is asked of any server otherwise.
+    const std::optional<Server> server = server_ ? server_() : std::nullopt;
+    const contact::LinkResolution resolved = contact::resolveServer(*link, server ? server->pinnedKey : QByteArray(), knownServers());
+    enum class Route { Here, Linked, OtherServer, ServerMismatch, NotLinked };
+    Route route = Route::NotLinked;
+    if (link->form == ContactLink::Form::Address) {
+        // By address (17b): this server as saved, with its pinned key; else a linked server with that key.
+        const contact::ServerCheck check = server ? contact::checkServer(*link, server->host, server->port, server->pinnedKey)
+                                                  : contact::ServerCheck::OtherServer;
+        route = check == contact::ServerCheck::Same       ? Route::Here
+              : check == contact::ServerCheck::WrongKey   ? Route::ServerMismatch
+              : resolved.route == contact::LinkRoute::Linked ? Route::Linked
+                                                             : Route::OtherServer;
+    } else {
+        route = resolved.route == contact::LinkRoute::Home     ? Route::Here
+              : resolved.route == contact::LinkRoute::Linked   ? Route::Linked
+                                                               : Route::NotLinked;
+    }
+
+    // No server this one links with matches, but the linked servers are not known yet (right after the start): waited for.
+    if (mayWait && (route == Route::NotLinked || route == Route::OtherServer) && !network::PlexusPeersStore::instance().fetched()) {
+        waitForPeers(link->text());
+        return;
+    }
+    stopWaitingForPeers();
+
+    // Someone on a linked server is shown as name@alias, under that server's alias here whatever the label says.
+    const bool remote = route == Route::Linked;
+    auto* dialog = new ContactLinkDialog(remote ? network::peer::shown(link->username, QString(), resolved.alias) : link->username,
+                                         remote ? resolved.alias : link->authority());
+    dialog->setHome(homeName_ ? homeName_() : QString());
     ui::Overlay::open(dialog, page_->window(), popUpOptions());
-    link_ = PendingLink{ *link, QString(), dialog };
+    link_ = PendingLink{ *link, QString(), dialog, remote, resolved.alias };
 
     auto conclude = [this, dialog](ContactLinkDialog::State state) {
         dialog->setState(state);
@@ -204,14 +321,18 @@ void FirstContactController::openLink(const QString& linkText) {
         emit linkChecked(static_cast<int>(state));
     };
 
-    // The server first: this one, with the key the link pins, or nothing is asked of it.
-    const std::optional<Server> server = server_ ? server_() : std::nullopt;
-    const contact::ServerCheck check = server ? contact::checkServer(*link, server->host, server->port, server->pinnedKey)
-                                              : contact::ServerCheck::OtherServer;
-    if (check == contact::ServerCheck::OtherServer) return conclude(ContactLinkDialog::State::OtherServer);
-    if (check == contact::ServerCheck::WrongKey) {
+    if (route == Route::OtherServer) return conclude(ContactLinkDialog::State::OtherServer);
+    if (route == Route::NotLinked) return conclude(ContactLinkDialog::State::NotLinked);
+    if (route == Route::ServerMismatch) {
         qWarning() << "Contact link: the server answers with another key than the link pins";
         return conclude(ContactLinkDialog::State::ServerMismatch);
+    }
+
+    // On a linked server: looked up there with the link's identity fingerprint kept here; nothing set up until it matches.
+    if (remote) {
+        dialog->setState(ContactLinkDialog::State::Checking);
+        sessions_->lookupRemoteForLink(link->username, resolved.alias, link->identityFp, link->serverFp);
+        return;
     }
 
     // Then the person, by name, and their identity as the server shows it.
@@ -275,9 +396,47 @@ void FirstContactController::finishLink(const QByteArray& dhPublicKey, const QBy
         return;
     }
 
-    const QString userId = pending.userId;
+    finishMatched(pending, pending.userId, dhPublicKey, signPublicKey);
+}
+
+void FirstContactController::onRemoteLinkChecked(const QString& name, const QString& alias, int outcome, const QString& peer,
+                                                 const QByteArray& dhPublicKey, const QByteArray& signPublicKey) {
+    // Only the link being opened: the same person on the same server.
+    if (!link_ || !link_->remote || link_->alias != alias || link_->link.username.compare(name, Qt::CaseInsensitive) != 0) return;
+    const PendingLink pending = *link_;
+    link_.reset();
+    if (!pending.dialog) return;
+
+    using contact::RemoteLinkOutcome;
+    ContactLinkDialog::State state = ContactLinkDialog::State::Failed;
+    switch (static_cast<RemoteLinkOutcome>(outcome)) {
+        case RemoteLinkOutcome::Match:
+            finishMatched(pending, peer, dhPublicKey, signPublicKey);
+            return;
+        case RemoteLinkOutcome::KeyMismatch:
+            // Another key than the link's: someone may be in between. Nothing pinned, nothing sent.
+            qWarning() << "Contact link: the keys" << alias << "hands out for this person differ from the link's";
+            state = ContactLinkDialog::State::KeyMismatch;
+            break;
+        case RemoteLinkOutcome::NoKeys: state = ContactLinkDialog::State::NoKeys; break;
+        case RemoteLinkOutcome::Failed: state = ContactLinkDialog::State::Failed; break;
+    }
+    pending.dialog->setState(state);
+    emit linkChecked(static_cast<int>(state));
+}
+
+void FirstContactController::finishMatched(const PendingLink& pending, const QString& peer, const QByteArray& dhPublicKey,
+                                           const QByteArray& signPublicKey) {
+    const QString userId = peer;
     const QString account = session_->dmAccountId();
     const QString own = QString::number(session_->user().userId());
+    const bool remote = network::peer::isRemote(userId);
+    const QString linkServer = QString::fromLatin1(pending.link.serverFp.toHex());
+    const QString avatar = !remote && members_ ? members_->avatarOf(userId.toULongLong()) : QString();
+    if (userId.isEmpty() || account.isEmpty()) {
+        pending.dialog->setState(ContactLinkDialog::State::Failed);
+        return;
+    }
     const bool exists = dmconv::exists(account, userId, own);
     const bool held = FirstContactStore::instance().heldFrom(userId).has_value();
 
@@ -301,6 +460,8 @@ void FirstContactController::finishLink(const QByteArray& dhPublicKey, const QBy
             pending.dialog->setState(ContactLinkDialog::State::Failed);
             return;
         }
+        // The link's server part beside the pin (17g-3b): a later key of their server is not the one it vouched for.
+        if (remote && !wasVerified) rememberLinkServer(userId, linkServer);
         if (held) sessions_->acceptHeld(userId);
         if (exists && !wasVerified) messages_->recordVerifiedByLink(userId);
         pending.dialog->accept();
@@ -309,12 +470,29 @@ void FirstContactController::finishLink(const QByteArray& dhPublicKey, const QBy
         return;
     }
 
-    // A first conversation: asked first, then verified from the first message.
-    pending.dialog->setState(ContactLinkDialog::State::Match, members_ ? members_->avatarOf(userId.toULongLong()) : QString());
-    connect(pending.dialog, &ContactLinkDialog::sendRequested, this, [this, userId, dhPublicKey, signPublicKey] {
-        if (!ready()) return;
+    // A first conversation: asked first, then verified from the first message. On a linked server it opens as a
+    // found lookup's does, pinned already, and its first message goes with the request.
+    pending.dialog->setState(ContactLinkDialog::State::Match, avatar);
+    const QString linkText = pending.link.text();
+    connect(pending.dialog, &ContactLinkDialog::sendRequested, this,
+            [this, userId, dhPublicKey, signPublicKey, remote, linkServer, account, linkText] {
+        if (!ready() || session_->dmAccountId() != account) return;
+        if (!remote) {
+            if (!sessions_->pinVerified(userId, dhPublicKey, signPublicKey, QStringLiteral("link"))) return;
+            sessions_->startDmRequest(userId, false);
+            return;
+        }
+
+        // On a linked server: the conversation first, from the keys the check kept; pinned verified only once it is
+        // open, so a pin never stays without one. Keys gone meanwhile (another link, a reconnect): checked again.
+        if (!sessions_->openFromLink(userId)) {
+            QMetaObject::invokeMethod(this, [this, linkText] { openLink(linkText); }, Qt::QueuedConnection);
+            return;
+        }
+        const bool opened = sessions_->awaitingFirst(userId) || dmconv::exists(account, userId, QString::number(session_->user().userId()));
+        if (!opened) return;
         if (!sessions_->pinVerified(userId, dhPublicKey, signPublicKey, QStringLiteral("link"))) return;
-        sessions_->startDmRequest(userId, false);
+        rememberLinkServer(userId, linkServer);
     });
     emit linkChecked(static_cast<int>(ContactLinkDialog::State::Match));
 }

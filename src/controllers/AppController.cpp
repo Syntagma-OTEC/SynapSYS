@@ -965,6 +965,11 @@ void AppController::connectSignals() {
     connect(ui->dmConversationsView, &DmConversationsView::heldRequestAccepted,
             dmSessionController_, &DmSessionController::acceptRemoteHeld);
 
+    // A request this account sent, canceled here or on another own device (17g-3b): its sends are no longer followed.
+    connect(dmSessionController_, &DmSessionController::requestCanceled, dmMessageController_, &DmMessageController::forgetSendsTo);
+    connect(dmMessageController_, &DmMessageController::requestCanceledElsewhere, dmSessionController_,
+            &DmSessionController::takeCanceledElsewhere);
+
     // Where each remote send stands: queued at home, then delivered, expired or refused.
     connect(messageController, &MessageController::dmSendQueued, dmMessageController_, &DmMessageController::onSendQueued);
     connect(messageController, &MessageController::plexusDmStatus, dmMessageController_, &DmMessageController::onPlexusStatus);
@@ -976,18 +981,30 @@ void AppController::connectSignals() {
             [this](const QString& oldTag, const QString& alias) {
         const QString own = QString::number(session_->user().userId());
         for (const QString& peer : synapsys::controller::dmconv::peers(session_->dmAccountId(), own))
-            if (network::peer::tagOf(peer) == oldTag) dmMessageController_->recordServerKeyChanged(peer, alias);
+            if (network::peer::tagOf(peer) == oldTag) {
+                dmMessageController_->recordServerKeyChanged(peer, alias);
+
+                // Verified by a contact link for the old key (17g-3b): said so, as the link vouched for that key only.
+                const auto identity = network::DmPeerIdentityStore::load(session_->dmAccountId(), peer, session_->dmMasterKey());
+                if (identity.verified && identity.verifiedBy == QLatin1String("link") && !identity.linkServerFp.isEmpty())
+                    dmMessageController_->recordLinkKeyOld(peer);
+            }
     });
 
     // The boards' screens for it (17g-2b): New message, Requests, a linked server's person's header, panel and lines.
     plexusUiController_ = new synapsys::controller::PlexusUiController(session_, dmSessionController_, dmMessageController_,
                                                                        dmConversationController_, firstContactController_, uiController,
                                                                        uiController->getUsersTreeModel(), this);
-    plexusUiController_->setHomeName([this] {
+    // This server's name as its saved entry has it (the server profile's name, kept current): the boards' "<home>",
+    // and the label of one's own contact link (17g-3b).
+    const auto homeName = [this] {
         model::SavedServer server;
         if (!serverListController_->serverManager().find(socketManager->connectedServerId(), server)) return QString();
         return synapsys::text::serverName(server.name.isEmpty() ? server.host : server.name);
-    });
+    };
+    plexusUiController_->setHomeName(homeName);
+    firstContactController_->setHomeName(homeName);
+    blockController_->setHomeName(homeName);
     plexusUiController_->setLeavePlace([this] { messageController->setCurrentChannelId(QString()); });
     plexusUiController_->connectSignals();
     connect(messageController, &MessageController::imagesStored, plexusUiController_,
@@ -1024,6 +1041,7 @@ void AppController::connectSignals() {
                                                                 accepted);
     });
     dmConversationController_->setAttachmentsAllowed([this](const QString& peer) { return composerController_->fileCapFor(peer) > 0; });
+    dmConversationController_->setFileCap([this](const QString& peer) { return composerController_->fileCapFor(peer); });
 
     // Closed by the home server: nothing more goes there (a message, edit, reaction, pin, Retry or forward).
     dmMessageController_->setClosedTest([this](const QString& peer) { return dmConversationController_->isClosed(peer); });
@@ -1697,6 +1715,9 @@ void AppController::onChangeProfileTriggered() {
     });
     connect(page->privacy(), &ui::PrivacySection::unblockRequested, uiController, [this](quint64 userId) {
         uiController->requestBlockChange(userId, false);
+    });
+    connect(page, &UserSettingsPage::plexusUnblockRequested, uiController, [this](const QString& peerKey) {
+        if (network::peer::isRemote(peerKey)) uiController->requestBlockChangeKey(peerKey, false);
     });
     connect(messageController, &MessageController::updateSuccessful,
             page, [page](const User&) { page->onUpdateSucceeded(); });

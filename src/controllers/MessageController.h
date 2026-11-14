@@ -1151,6 +1151,9 @@ namespace synapsys::controller {
         /** @brief The login profile's "Requests from other servers": "linked" or "off". */
         void plexusRequestsReceived(const QString& mode);
 
+        /** @brief An accept of @p peerKey's request found no request left (MAGIC_ERROR NO_REQUEST, protocol 62). */
+        void dmRequestGone(const QString& peerKey);
+
         /**
          * @brief MAGIC_ERROR refusing a frame to someone on a linked server that names no send (a request, an
          *        answer, an ending: TIMED_OUT, NOT_LINKED, NO_DM_SESSION, RATE_LIMITED, ...): never an ending.

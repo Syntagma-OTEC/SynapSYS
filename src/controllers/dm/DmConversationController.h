@@ -87,6 +87,9 @@ public:
     /** @brief Whether the composer may take files for a conversation (17g-3): ComposerController's rule, set by the app. */
     void setAttachmentsAllowed(std::function<bool(const QString&)> allowed) { attachmentsAllowed_ = std::move(allowed); }
 
+    /** @brief The largest file a conversation takes now, in bytes (ComposerController::fileCapFor()), for the composer's cap line (17g-3b). */
+    void setFileCap(std::function<qint64(const QString&)> cap) { fileCap_ = std::move(cap); }
+
     /**
      * @brief The home server closed a conversation with a linked server's person (17g-3): its row stays while the
      *        app runs, its composer closed, until a new request or session opens it again.
@@ -236,6 +239,7 @@ private slots:
 private:
     std::function<bool(const QString&)> requestOutstanding_;
     std::function<bool(const QString&)> attachmentsAllowed_;
+    std::function<qint64(const QString&)> fileCap_;
     QSet<QString> closed_;   ///< Conversations the home server closed (markClosed()).
 
     /** @brief Most rows a conversation opens on, to reach back to its new-messages line: its layouts stay cached. */

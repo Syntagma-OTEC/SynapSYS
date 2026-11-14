@@ -1208,10 +1208,25 @@ bool UiMessageDelegate::helpEvent(QHelpEvent* event, QAbstractItemView* view,
         return true;
     }
     const QStyleOptionViewItem rowOption = answerOption(row, index);
+
     const QStyleOptionViewItem option = bodyOption(rowOption, index);
     const int blocked = blockedState(index);
     if (blocked == static_cast<int>(UiMessageModel::Blocked::Gone) || blocked == static_cast<int>(UiMessageModel::Blocked::Folded))
         return false;
+
+    // A picture from a linked server's person (17g-3b): its size and which server pushed it, as a file card says.
+    if (event->type() == QEvent::ToolTip && remoteAuthor_) {
+        const std::optional<RemoteAuthor> pusher = remoteAuthor_(index.data(UiMessageModel::UserIdRole).toULongLong());
+        const int image = pusher && !pusher->server.isEmpty() ? imageAt(rowOption.rect, index, event->pos()) : -1;
+        const auto images = index.data(UiMessageModel::AttachmentsRole).value<QVector<Attachment>>();
+        if (image >= 0 && image < images.size()) {
+            QToolTip::showText(event->globalPos(),
+                               synapsys::ui::plainToolTip(tr("label.filePushedBy").arg(FileGlyph::sizeText(images.at(image).bytes), pusher->server)),
+                               view);
+            return true;
+        }
+    }
+
     if (event && index.isValid() && !bulkModeActive_) {
         // The hover bar's buttons are icons alone: each says what it does.
         const QPoint at = event->pos();
@@ -1895,6 +1910,10 @@ void UiMessageDelegate::paintFiles(QPainter* painter, const QStyleOptionViewItem
     QFont small = option.font;
     small = synapsys::theme::textFont(synapsys::theme::Text::Meta, small);
 
+    // From a linked server's person (17g-3b, board PlexusDM): which server pushed it, after its size.
+    const std::optional<RemoteAuthor> pusher = remoteAuthor_ ? remoteAuthor_(index.data(UiMessageModel::UserIdRole).toULongLong())
+                                                             : std::nullopt;
+
     painter->save();
     painter->setRenderHint(QPainter::Antialiasing, true);
     for (int i = 0; i < cards.size() && i < files.size(); ++i) {
@@ -1917,6 +1936,7 @@ void UiMessageDelegate::paintFiles(QPainter* painter, const QStyleOptionViewItem
 
         // What the second line says: the size, or how far a download or a save has got.
         QString status = FileGlyph::sizeText(f.bytes);
+        if (pusher && !pusher->server.isEmpty()) status = tr("label.filePushedBy").arg(status, pusher->server);
         if (st.saving) status = tr("label.fileSaving");
         else if (st.state == AttachmentFiles::State::Loading && st.total > 0)
             status = tr("label.fileDownloading").arg(int(100 * st.received / st.total));

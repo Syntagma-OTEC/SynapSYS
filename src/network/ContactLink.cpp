@@ -6,6 +6,7 @@
 
 #include "ContactLink.h"
 
+#include "PeerRef.h"
 #include "ServerAddress.h"
 #include "src/utils/Bip39.h"
 #include "src/utils/UsernamePolicy.h"
@@ -17,6 +18,7 @@ namespace synapsys::network {
 namespace {
     const QString kScheme = QStringLiteral("synapsys://");
     const QString kPath = QStringLiteral("/u/");
+    const QString kServerPath = QStringLiteral("dm/");
 
     /** @return BLAKE2b of @p data with @p outLen bytes of output, after the label and a NUL. */
     QByteArray labelled(const char* label, const QByteArray& data, int outLen) {
@@ -49,6 +51,41 @@ namespace {
 
 // --- The link ---------------------------------------------------------------------
 
+namespace {
+    /** @return The two fingerprints after the '#': "<32 hex>.<32 hex>", nothing else; empty ones when off. */
+    std::pair<QByteArray, QByteArray> fingerprintsOf(const QString& fragment) {
+        const qsizetype dot = fragment.indexOf(QLatin1Char('.'));
+        if (dot < 0) return {};
+        return { fingerprintFromHex(fragment.left(dot)), fingerprintFromHex(fragment.mid(dot + 1)) };
+    }
+
+    /** @return The Server form, "dm/<username>@<label>#<identity>.<server>", read strictly; nothing when off. */
+    std::optional<ContactLink> parseServerForm(const QString& rest) {
+        // One '#', one '@' before it, nothing else that could be a path or a query.
+        const qsizetype hash = rest.indexOf(QLatin1Char('#'));
+        if (hash < 0 || rest.indexOf(QLatin1Char('#'), hash + 1) >= 0) return std::nullopt;
+        const QString who = rest.mid(kServerPath.size(), hash - kServerPath.size());
+        const qsizetype at = who.indexOf(QLatin1Char('@'));
+        if (at <= 0 || who.indexOf(QLatin1Char('@'), at + 1) >= 0) return std::nullopt;
+
+        // The username by the server's rules; the label by the alias rules, in lower case only.
+        const QString username = who.left(at);
+        const QString label = who.mid(at + 1);
+        if (!utils::isValidUsername(username) || !peer::isAlias(label)) return std::nullopt;
+
+        const auto [identity, server] = fingerprintsOf(rest.mid(hash + 1));
+        if (identity.isEmpty() || server.isEmpty()) return std::nullopt;
+
+        ContactLink out;
+        out.form = ContactLink::Form::Server;
+        out.label = label;
+        out.username = username;
+        out.identityFp = identity;
+        out.serverFp = server;
+        return out;
+    }
+}
+
 std::optional<ContactLink> ContactLink::parse(const QString& text) {
     const QString t = text.trimmed();
     if (t.isEmpty() || t.size() > kMaxChars) return std::nullopt;
@@ -56,6 +93,12 @@ std::optional<ContactLink> ContactLink::parse(const QString& text) {
     // The scheme in any case (some systems hand it over upper-cased); everything after it as written.
     if (!t.startsWith(kScheme, Qt::CaseInsensitive)) return std::nullopt;
     const QString rest = t.mid(kScheme.size());
+
+    // Told apart by the path's shape: "dm/" and no other '/' before the '#' is the Server form. A 17b link to a
+    // host called "dm" has "/u/" after it, so it is never read as one.
+    const qsizetype firstHash = rest.indexOf(QLatin1Char('#'));
+    if (rest.startsWith(kServerPath) && firstHash > 0 && rest.left(firstHash).count(QLatin1Char('/')) == 1)
+        return parseServerForm(rest);
 
     // <authority>/u/<username>#<identity>.<server>, nothing before, between or after.
     const qsizetype path = rest.indexOf(kPath);
@@ -73,11 +116,7 @@ std::optional<ContactLink> ContactLink::parse(const QString& text) {
     if (!utils::isValidUsername(username)) return std::nullopt;
 
     // Two fingerprints, 32 lower-case hex digits each.
-    const QString fragment = rest.mid(hash + 1);
-    const qsizetype dot = fragment.indexOf(QLatin1Char('.'));
-    if (dot < 0) return std::nullopt;
-    const QByteArray identity = fingerprintFromHex(fragment.left(dot));
-    const QByteArray server = fingerprintFromHex(fragment.mid(dot + 1));
+    const auto [identity, server] = fingerprintsOf(rest.mid(hash + 1));
     if (identity.isEmpty() || server.isEmpty()) return std::nullopt;
 
     ContactLink out;
@@ -90,12 +129,14 @@ std::optional<ContactLink> ContactLink::parse(const QString& text) {
 }
 
 QString ContactLink::authority() const {
-    return linkAuthority(host, port);
+    return form == Form::Server ? label : linkAuthority(host, port);
 }
 
 QString ContactLink::text() const {
-    return kScheme + authority() + kPath + username + QLatin1Char('#') + QString::fromLatin1(identityFp.toHex())
-         + QLatin1Char('.') + QString::fromLatin1(serverFp.toHex());
+    const QString fingerprints = QLatin1Char('#') + QString::fromLatin1(identityFp.toHex()) + QLatin1Char('.')
+                               + QString::fromLatin1(serverFp.toHex());
+    if (form == Form::Server) return kScheme + kServerPath + username + QLatin1Char('@') + label + fingerprints;
+    return kScheme + authority() + kPath + username + fingerprints;
 }
 
 // --- Fingerprints --------------------------------------------------------------------
@@ -161,6 +202,64 @@ QStringList safetyWords(const QString& safetyNumber) {
         words << crypto::bip39Word(index);
     }
     return words;
+}
+
+// --- Which server a link names (17g-3b) ------------------------------------------------
+
+QString labelFor(const QString& serverName) {
+    // Letters and digits (ASCII, lower case) kept; any run of anything else one '-'.
+    QString out;
+    bool dash = false;
+    for (const QChar c : serverName.toLower()) {
+        const bool keep = (c >= QLatin1Char('a') && c <= QLatin1Char('z')) || (c >= QLatin1Char('0') && c <= QLatin1Char('9'));
+        if (keep) {
+            if (dash && !out.isEmpty()) out.append(QLatin1Char('-'));
+            out.append(c);
+            dash = false;
+        } else {
+            dash = true;
+        }
+        if (out.size() >= 64) break;
+    }
+
+    // A letter first, at most 32, no '-' at the end.
+    while (!out.isEmpty() && !(out.at(0) >= QLatin1Char('a') && out.at(0) <= QLatin1Char('z'))) out.remove(0, 1);
+    if (out.startsWith(QLatin1Char('-'))) out.remove(0, 1);
+    out = out.left(32);
+    while (out.endsWith(QLatin1Char('-'))) out.chop(1);
+    return peer::isAlias(out) ? out : QStringLiteral("server");
+}
+
+bool serverPartIs(const QByteArray& serverFp, const QString& fingerprintHex) {
+    const QByteArray full = QByteArray::fromHex(peer::normalFingerprint(fingerprintHex).toLatin1());
+    if (serverFp.size() != ContactLink::kFingerprintBytes || full.size() != 32) return false;
+    return sodium_memcmp(full.constData(), serverFp.constData(), static_cast<size_t>(serverFp.size())) == 0;
+}
+
+LinkResolution resolveServer(const ContactLink& link, const QByteArray& homeServerKey, const QList<KnownServer>& servers) {
+    // The home server first: its pinned key's first half.
+    const QByteArray home = serverFingerprint(homeServerKey);
+    if (home.size() == ContactLink::kFingerprintBytes && link.serverFp.size() == home.size()
+        && sodium_memcmp(home.constData(), link.serverFp.constData(), static_cast<size_t>(home.size())) == 0)
+        return { LinkRoute::Home, {}, {} };
+
+    // Then the linked servers that carry DMs and whose log holds: every one compared, the first match taken.
+    LinkResolution out;
+    for (const KnownServer& s : servers) {
+        const bool usable = s.linked && s.dm && !s.logForked && peer::isTag(s.tag) && !s.alias.isEmpty();
+        const bool same = serverPartIs(link.serverFp, s.fingerprint);
+        if (usable && same && out.route == LinkRoute::NotLinked) out = { LinkRoute::Linked, s.tag, s.alias };
+    }
+    return out;
+}
+
+RemoteLinkOutcome remoteLinkOutcome(bool found, bool verified, const QByteArray& identityFp, const QByteArray& dhPublicKey,
+                                    const QByteArray& signPublicKey) {
+    if (!found) return RemoteLinkOutcome::NoKeys;
+    if (!verified) return RemoteLinkOutcome::Failed;
+    ContactLink link;
+    link.identityFp = identityFp;
+    return identityMatches(link, dhPublicKey, signPublicKey) ? RemoteLinkOutcome::Match : RemoteLinkOutcome::KeyMismatch;
 }
 
 // --- Decisions -----------------------------------------------------------------------
