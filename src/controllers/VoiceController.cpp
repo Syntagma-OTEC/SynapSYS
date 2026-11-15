@@ -3,6 +3,7 @@
 #include "src/controllers/MessageController.h"
 #include "src/model/ChannelType.h"
 #include "src/model/Role.h"
+#include "src/network/PeerRef.h"
 #include "src/network/SecureProtocol.h"
 #include "src/network/SocketManager.h"
 #include "src/session/ClientSession.h"
@@ -19,6 +20,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QKeyEvent>
+#include <QRandomGenerator>
 #include <QTimer>
 #include <QWidget>
 
@@ -79,7 +81,10 @@ VoiceController::~VoiceController() {
 
     // The engine's destructor waits for the SDK's threads, one of which may be waiting on a reply through the tunnel,
     // which only this thread serves: the tunnel goes first, and that connect fails at once.
-    if (tunnel_) tunnel_->close();
+    if (tunnel_) {
+        tunnel_->silence();
+        tunnel_->close();
+    }
     voice::wipeKey(dmKey_);
     voice::wipeKey(pendingDmKey_);
 }
@@ -98,13 +103,19 @@ void VoiceController::connectSignals() {
     });
     // A DM call's room is the media server's alone: without the connection it is left, not only forgotten.
     auto drop = [this] {
-        const quint64 dm = dmPeer_;
-        if (dm == 0) {
+        const QString dm = dmPeer_;
+        if (dm.isEmpty()) {
             reset();
             return;
         }
-        pendingDm_ = 0;
+        pendingDm_.clear();
         voice::wipeKey(pendingDmKey_);
+
+        // A call hosted elsewhere lived on this connection: its tunnel has nobody left to tell.
+        if (dmTunneled_) {
+            tunnel_->silence();
+            tunnel_->close();
+        }
         engine_->disconnectFrom();
         reset();
         emit dmDropped(dm);
@@ -157,7 +168,7 @@ void VoiceController::connectSignals() {
 
         // A capture that ended by itself (a closed window, a lost camera): the stream goes on without it.
         if (reason.isEmpty() || phase_ != Phase::In) return;
-        if (dmPeer_ == 0) sendStream(screenOn_, cameraOn_);
+        if (dmPeer_.isEmpty()) sendStream(screenOn_, cameraOn_);
         prompts_->warn(text("messageBox.voice.title"), text("label.streamCaptureEnded"));
     });
     // The picture goes on without its sound.
@@ -208,7 +219,7 @@ void VoiceController::join(quint64 channelId, bool voice) {
     }
 
     // A DM call ends for a channel's: one call at a time.
-    if (dmPeer_ != 0) leave();
+    if (!dmPeer_.isEmpty()) leave();
 
     // Already in it: only whether to talk along can change.
     if (channelId == channel_ && phase_ != Phase::Out) {
@@ -286,12 +297,15 @@ void VoiceController::stopLive(voice::VideoKind kind) {
         pendingScreen_.reset();
         engine_->stopScreen();
     }
-    if (phase_ == Phase::In && dmPeer_ == 0)
+    if (phase_ == Phase::In && dmPeer_.isEmpty())
         sendStream(kind != voice::VideoKind::Screen && screenOn_, kind != voice::VideoKind::Camera && cameraOn_);
 }
 
-void VoiceController::joinDm(quint64 peer, const QByteArray& key) {
-    if (peer == 0 || key.size() != 32 || !session_->isAuthenticated()) return;
+void VoiceController::joinDm(const QString& peer, const QByteArray& key, const QString& callId, bool hostedHere) {
+    namespace peers = synapsys::network::peer;
+    const bool remote = peers::isRemote(peer);
+    if (!peers::isKey(peer) || peers::isUnanswered(peer) || key.size() != 32 || !session_->isAuthenticated()) return;
+    if (remote && (callId.size() != 32 || QByteArray::fromHex(callId.toLatin1()).toHex() != callId.toLatin1())) return;
     if (!available()) {
         prompts_->warn(text("messageBox.voice.title"), text("label.voiceNotBuilt"));
         return;
@@ -304,6 +318,8 @@ void VoiceController::joinDm(quint64 peer, const QByteArray& key) {
         pendingDm_ = peer;
         voice::wipeKey(pendingDmKey_);
         pendingDmKey_ = voice::ownedKey(key);
+        pendingDmCall_ = callId;
+        pendingDmHere_ = hostedHere;
         engine_->disconnectFrom();
         return;
     }
@@ -311,29 +327,135 @@ void VoiceController::joinDm(quint64 peer, const QByteArray& key) {
     dmPeer_ = peer;
     voice::wipeKey(dmKey_);
     dmKey_ = voice::ownedKey(key);
+    dmCall_ = remote ? callId : QString();
+    dmHere_ = !remote || hostedHere;
+    dmTunneled_ = false;
     setPhase(Phase::Ticket);
-    send(MAGIC_CALL_DM_TICKET, { {"peerId", QString::number(peer)} });
+
+    // Across servers: the peer's server by its fingerprint, the call, and whose LiveKit it lives on.
+    if (remote) {
+        const QString server = dmServer();
+        if (server.isEmpty()) {
+            reset();
+            emit dmRefused(peer, QStringLiteral("NOT_LINKED"), messageController_->getErrorMessage(QStringLiteral("NOT_LINKED")));
+            return;
+        }
+        send(MAGIC_CALL_DM_TICKET, { {"peerId", peers::userIdOf(peer)}, {"toServer", server}, {"callId", callId},
+                                     {"host", dmHere_ ? QStringLiteral("here") : QStringLiteral("there")} });
+        return;
+    }
+    send(MAGIC_CALL_DM_TICKET, { {"peerId", peer} });
+}
+
+quint64 VoiceController::dmPeer() const {
+    return dmPeer_.isEmpty() ? 0 : synapsys::network::peer::numericId(dmPeer_);
+}
+
+QString VoiceController::dmServer() const {
+    if (!synapsys::network::peer::isRemote(dmPeer_)) return {};
+    return socketManager_->fingerprintOfPeer(dmPeer_);
 }
 
 void VoiceController::showInDm(const std::optional<voice::VideoSource>& screen, const std::optional<voice::VideoSource>& camera,
                                int level) {
-    if (dmPeer_ == 0 || phase_ != Phase::In) return;
+    if (dmPeer_.isEmpty() || phase_ != Phase::In) return;
     const voice::VideoQuality quality = videoQuality(level);
     if (screen) engine_->startScreen(*screen, quality);
     if (camera) engine_->startCamera(*camera, quality);
 }
 
 void VoiceController::onDmTicket(const QJsonObject& obj) {
-    if (phase_ != Phase::Ticket || dmPeer_ == 0 || idFrom(obj["peerId"]) != dmPeer_) return;
+    namespace peers = synapsys::network::peer;
+    if (phase_ != Phase::Ticket || dmPeer_.isEmpty()) return;
 
-    const quint64 peer = dmPeer_;
+    // The answer names whom it is for: the peer's userId, and across servers their server and the call.
+    const bool remote = peers::isRemote(dmPeer_);
+    if (obj["peerId"].toString() != peers::userIdOf(dmPeer_)) return;
+    if (remote && (peers::normalFingerprint(obj["toServer"].toString()) != peers::normalFingerprint(dmServer())
+                   || obj["callId"].toString() != dmCall_))
+        return;
+    if (!remote && obj.contains("toServer")) return;
+
+    const QString peer = dmPeer_;
     if (obj.contains("error")) {
-        prompts_->warn(text("messageBox.voice.title"), messageController_->getErrorMessage(obj["error"].toString()));
+        const QString error = obj["error"].toString();
+
+        // Across servers the call's controller says it, in the call's words (17g-4); the general line goes with it.
+        if (remote) {
+            const QString general = error == QLatin1String("CALLS_FULL") ? QStringLiteral("CALL_FULL") : error;
+            reset();
+            emit dmRefused(peer, error, messageController_->getErrorMessage(general));
+            return;
+        }
+        prompts_->warn(text("messageBox.voice.title"), messageController_->getErrorMessage(error));
         reset();
         emit dmLeft(peer, false);
         return;
     }
-    if (!connectWithTicket(obj)) emit dmLeft(peer, false);
+
+    // Hosted by the peer's server: through the home tunnel. Hosted here: as any ticket, the peer read as remote.
+    voice::CallReach reach;
+    reach.remote = remote;
+    const bool ok = remote && !dmHere_ ? connectThere(obj) : connectWithTicket(obj, reach);
+    if (!ok) emit dmLeft(peer, false);
+}
+
+bool VoiceController::connectThere(const QJsonObject& obj) {
+    namespace peers = synapsys::network::peer;
+    const auto relay = voice::callpeers::parseRelay(obj["relay"].toObject());
+    if (!obj["tunnel"].toBool() || !relay || obj.contains("token") || obj.contains("url")) {
+        qWarning() << "Voice: a ticket for a call hosted elsewhere is not shaped right; not joined";
+        prompts_->warn(text("messageBox.voice.title"), text("label.voiceConnectFailed"));
+        reset();
+        return false;
+    }
+
+    // Each connection the SDK makes is a channel to the home server; it never learns where LiveKit is.
+    const QString local = tunnel_->openHome(dmCall_, [this](const QJsonObject& frame) { send(MAGIC_PLEXUS_CALL_TUNNEL, frame); });
+    if (local.isEmpty()) {
+        prompts_->warn(text("messageBox.voice.title"), text("label.voiceConnectFailed"));
+        reset();
+        return false;
+    }
+    dmTunneled_ = true;
+    certificateRefused_ = false;
+
+    // The SDK wants a token; the host puts in the real one per connection, so this one only has a token's shape.
+    QByteArray filler(32, Qt::Uninitialized);
+    QRandomGenerator::system()->generate(filler.begin(), filler.end());
+    const auto b64 = QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals;
+    const QString placeholder = QString::fromLatin1(QByteArray(R"({"alg":"HS256","typ":"JWT"})").toBase64(b64) + '.'
+                                                    + QByteArray("{}").toBase64(b64) + '.' + filler.toBase64(b64));
+
+    voice::CallReach reach;
+    reach.remote = true;
+    reach.hostTag = peers::tagOf(dmPeer_);
+    reach.relay = *relay;
+    applyToEngine();
+    setPhase(Phase::Connecting);
+    engine_->connectTo(local, placeholder, reach);
+    return true;
+}
+
+void VoiceController::onCallTunnel(const QJsonObject& obj) {
+    if (!dmTunneled_ || dmCall_.isEmpty() || obj["callId"].toString() != dmCall_) return;
+    tunnel_->fromHome(obj);
+}
+
+void VoiceController::onCallEnded(const QJsonObject& obj) {
+    namespace peers = synapsys::network::peer;
+    if (!dmTunneled_ || dmCall_.isEmpty() || obj["callId"].toString() != dmCall_) return;
+    if (peers::normalFingerprint(obj["server"].toString()) != peers::normalFingerprint(dmServer())) return;
+
+    // The channels are closed already: nothing more goes to the home server, and the call is lost.
+    qWarning() << "Voice: the call hosted elsewhere ended:" << obj["reason"].toString().left(16);
+    const QString peer = dmPeer_;
+    tunnel_->silence();
+    tunnel_->close();
+    engine_->disconnectFrom();
+    reset();
+    emit dmLeft(peer, true);
+    prompts_->warn(text("messageBox.voice.title"), text("label.voiceConnectionLost"));
 }
 
 void VoiceController::sendStream(bool screen, bool camera) {
@@ -364,16 +486,16 @@ void VoiceController::onStream(const QJsonObject& obj) {
 void VoiceController::leave() {
     pendingJoin_ = 0;
     pendingRoom_ = 0;
-    pendingDm_ = 0;
+    pendingDm_.clear();
     voice::wipeKey(pendingDmKey_);
     if (phase_ == Phase::Out) return;
 
     // The server keeps no DM call: only the media server is left.
-    const quint64 dm = dmPeer_;
-    if (dm == 0) send(MAGIC_CALL_LEAVE, {});
+    const QString dm = dmPeer_;
+    if (dm.isEmpty()) send(MAGIC_CALL_LEAVE, {});
     engine_->disconnectFrom();
     reset();
-    if (dm != 0) emit dmLeft(dm, false);
+    if (!dm.isEmpty()) emit dmLeft(dm, false);
 }
 
 void VoiceController::setMuted(bool muted) {
@@ -394,7 +516,7 @@ void VoiceController::setDeafened(bool deafened) {
 }
 
 void VoiceController::sendSelf() {
-    if (phase_ == Phase::In && dmPeer_ == 0) send(MAGIC_CALL_SELF, { {"muted", muted_ || deafened_}, {"deafened", deafened_} });
+    if (phase_ == Phase::In && dmPeer_.isEmpty()) send(MAGIC_CALL_SELF, { {"muted", muted_ || deafened_}, {"deafened", deafened_} });
 }
 
 void VoiceController::setVolume(quint64 userId, double gain) {
@@ -415,7 +537,7 @@ void VoiceController::setMutedForMe(quint64 userId, bool muted) {
 }
 
 void VoiceController::stageSelf(const QString& action) {
-    if (phase_ == Phase::In && dmPeer_ == 0) send(MAGIC_CALL_HAND, { {"action", action} });
+    if (phase_ == Phase::In && dmPeer_.isEmpty()) send(MAGIC_CALL_HAND, { {"action", action} });
 }
 
 void VoiceController::moderate(quint64 channelId, quint64 userId, const QString& action) {
@@ -510,12 +632,14 @@ void VoiceController::handleFrame(quint32 magic, const QJsonObject& obj) {
         case MAGIC_CALL_STREAM_RESPONSE:   onStream(obj); break;
         case MAGIC_CALL_WATCH_RESPONSE:    break;  // A refusal only means the screen went meanwhile; the update says so.
         case MAGIC_CALL_DM_TICKET_RESPONSE: onDmTicket(obj); break;
+        case MAGIC_PLEXUS_CALL_TUNNEL:     onCallTunnel(obj); break;
+        case MAGIC_PLEXUS_CALL_ENDED:      onCallEnded(obj); break;
         default: break;
     }
 }
 
 void VoiceController::onTicket(const QJsonObject& obj) {
-    if (phase_ != Phase::Ticket || dmPeer_ != 0 || idFrom(obj["channelId"]) != channel_) return;
+    if (phase_ != Phase::Ticket || !dmPeer_.isEmpty() || idFrom(obj["channelId"]) != channel_) return;
 
     if (obj.contains("error")) {
         prompts_->warn(text("messageBox.voice.title"), messageController_->getErrorMessage(obj["error"].toString()));
@@ -526,7 +650,7 @@ void VoiceController::onTicket(const QJsonObject& obj) {
     connectWithTicket(obj);
 }
 
-bool VoiceController::connectWithTicket(const QJsonObject& obj) {
+bool VoiceController::connectWithTicket(const QJsonObject& obj, const voice::CallReach& reach) {
     const QString address = obj["url"].toString();
     const QString token = obj["token"].toString();
     const QUrl url(address, QUrl::StrictMode);
@@ -567,7 +691,7 @@ bool VoiceController::connectWithTicket(const QJsonObject& obj) {
 
     applyToEngine();
     setPhase(Phase::Connecting);
-    engine_->connectTo(connectTo, token);
+    engine_->connectTo(connectTo, token, reach);
     return true;
 }
 
@@ -581,7 +705,7 @@ void VoiceController::engineConnected() {
     if (phase_ != Phase::Connecting) return;
 
     // A DM call: the key is the caller's, and only the two of them are in the room.
-    if (dmPeer_ != 0) {
+    if (!dmPeer_.isEmpty()) {
         engine_->setKey(dmKey_, 0);
         setPhase(Phase::In);
         applyToEngine();
@@ -631,7 +755,7 @@ void VoiceController::onJoined(const QJsonObject& obj) {
 
 void VoiceController::onKey(const QJsonObject& obj) {
     // A DM call's key is the caller's, sent sealed in the conversation: the server never gives one.
-    if (phase_ == Phase::Out || dmPeer_ != 0 || channel_ == 0 || idFrom(obj["channelId"]) != channel_) return;
+    if (phase_ == Phase::Out || !dmPeer_.isEmpty() || channel_ == 0 || idFrom(obj["channelId"]) != channel_) return;
 
     const auto decoded = QByteArray::fromBase64Encoding(obj["key"].toString().toLatin1(), QByteArray::AbortOnBase64DecodingErrors);
     const int index = obj["keyIndex"].toInt(-1);
@@ -731,7 +855,7 @@ void VoiceController::onList(const QJsonObject& obj) {
 
 void VoiceController::onEnded(const QJsonObject& obj) {
     // The server keeps no DM call, so it has no word to end one.
-    if (phase_ == Phase::Out || dmPeer_ != 0 || channel_ == 0 || idFrom(obj["channelId"]) != channel_) return;
+    if (phase_ == Phase::Out || !dmPeer_.isEmpty() || channel_ == 0 || idFrom(obj["channelId"]) != channel_) return;
 
     const QString reason = obj["reason"].toString();
     engine_->disconnectFrom();
@@ -789,7 +913,7 @@ void VoiceController::onRooms(const QJsonObject& obj) {
 }
 
 void VoiceController::onRoute(const QJsonObject& obj) {
-    if (phase_ == Phase::Out || dmPeer_ != 0 || channel_ == 0 || idFrom(obj["channelId"]) != channel_) return;
+    if (phase_ == Phase::Out || !dmPeer_.isEmpty() || channel_ == 0 || idFrom(obj["channelId"]) != channel_) return;
 
     auto ids = [](const QJsonValue& v) {
         QSet<quint64> out;
@@ -831,12 +955,14 @@ void VoiceController::engineGone(const QString& reason, bool failed) {
     tunnel_->close();
 
     // The old call let go for a new one: on to it, with nothing to say.
-    if (pendingDm_ != 0) {
-        const quint64 peer = pendingDm_;
+    if (!pendingDm_.isEmpty()) {
+        const QString peer = pendingDm_;
+        const QString callId = pendingDmCall_;
         QByteArray key = std::move(pendingDmKey_);
         pendingDmKey_.clear();
-        pendingDm_ = 0;
-        joinDm(peer, key);
+        pendingDm_.clear();
+        pendingDmCall_.clear();
+        joinDm(peer, key, callId, pendingDmHere_);
         voice::wipeKey(key);
         return;
     }
@@ -850,10 +976,10 @@ void VoiceController::engineGone(const QString& reason, bool failed) {
 
     // The media server let go of us: the call is over for this device, also at the server.
     const bool refused = certificateRefused_;
-    const quint64 dm = dmPeer_;
-    if (dm == 0) send(MAGIC_CALL_LEAVE, {});
+    const QString dm = dmPeer_;
+    if (dm.isEmpty()) send(MAGIC_CALL_LEAVE, {});
     reset();
-    if (dm != 0) emit dmLeft(dm, true);
+    if (!dm.isEmpty()) emit dmLeft(dm, true);
 
     if (refused) {
         prompts_->warn(text("messageBox.voice.title"), text("label.voiceCertificateRefused"));
@@ -873,8 +999,11 @@ void VoiceController::reset() {
     const bool wasWatching = watching_ != 0;
     watching_ = 0;
     if (wasWatching) emit watchingChanged();
-    dmPeer_ = 0;
+    dmPeer_.clear();
     voice::wipeKey(dmKey_);
+    dmCall_.clear();
+    dmHere_ = true;
+    dmTunneled_ = false;
     pushedGains_.clear();
     pushHeld_ = false;
     speaking_.clear();
@@ -951,9 +1080,10 @@ void VoiceController::applyToEngine() {
     };
 
     // A DM call: the two of them hear each other, nobody else.
-    if (dmPeer_ != 0) {
-        route.members = route.audience = route.sources = route.screenAudience = { dmPeer_ };
-        pushGain(dmPeer_);
+    if (!dmPeer_.isEmpty()) {
+        const quint64 peer = dmPeer();
+        route.members = route.audience = route.sources = route.screenAudience = { peer };
+        pushGain(peer);
         engine_->setRoute(route);
         engine_->setMayTalk(true);
         engine_->setMicMuted(muted_);

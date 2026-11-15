@@ -41,6 +41,13 @@ namespace synapsys::controller {
      * mailbox, say) never rings: it becomes a missed call. Each call leaves one
      * line in the conversation when it is over (DmMessageController::recordCall).
      * One call at a time: accepting or starting one leaves any other.
+     *
+     * People are DM store keys here (PeerRef.h); the engine and the call views
+     * get their numbers (peer::numericId()). With someone on a linked server
+     * (17g-4) the caller picks whose server hosts the call (callpeers::
+     * chooseHost(): this server's flags from the login, theirs from PEERS) and
+     * the ring says it (host: caller|callee); each side asks its own server for
+     * a ticket "here" or "there" accordingly.
      */
     class DmCallController : public QObject {
         Q_OBJECT
@@ -59,8 +66,14 @@ namespace synapsys::controller {
 
         void connectSignals();
 
-        /** @brief Calls @p peer; @p video starts with the camera on. Calling the one who rings answers them. */
-        void call(quint64 peer, bool video);
+        /** @brief Calls @p peer (a DM store key); @p video starts with the camera on. Calling the one who rings answers them. */
+        void call(const QString& peer, bool video);
+
+        /** @brief What this server offers for calls with linked servers' people (the login profile's calls, 17g-4). */
+        void setOwnCallFlags(voice::callpeers::Flags flags);
+
+        /** @return Where a call with @p peer, someone on a linked server, would live; None when it cannot be made. */
+        voice::callpeers::Host hostFor(const QString& peer) const;
 
         /** @brief Answers the call that rings; @p withCamera turns the camera on. */
         void accept(bool withCamera);
@@ -84,8 +97,8 @@ namespace synapsys::controller {
         /** @brief Opens or closes "Compare safety words" in the call, telling the other side when it opens (17b). */
         void toggleCompare();
 
-        /** @return The person of the call going on or ringing out; 0 for none. */
-        quint64 peer() const { return call_.peer; }
+        /** @return The person (store key) of the call going on or ringing out; empty for none. */
+        QString peer() const { return call_.peer; }
 
     signals:
         /** @brief The settings button: Voice and video. */
@@ -100,23 +113,26 @@ namespace synapsys::controller {
     private:
         /** @brief A call this device is in, or rings out. */
         struct Call {
-            quint64 peer = 0;
+            QString peer;         ///< Their store key.
             QString id;           ///< 32 hex digits, the caller's.
             QByteArray key;       ///< 32 bytes, the caller's.
             bool video = false;   ///< This side starts with its camera on.
             bool outgoing = false;
             bool answered = false;
             bool seenPeer = false;  ///< The other side was in the room at some point.
+            bool hostedHere = true; ///< Across servers: this server hosts it.
+            bool joinLater = false; ///< Across servers: the ticket was refused while ringing out; asked again at the answer.
             QElapsedTimer since;    ///< From the answer.
         };
 
         /** @brief A ring this device has not answered yet. */
         struct Offer {
-            quint64 peer = 0;
+            QString peer;
             QString id;
             QByteArray key;
             bool video = false;
             QElapsedTimer since;
+            bool hostedHere = true;  ///< Across servers: the ring says this side's server hosts it.
         };
 
         void onSignal(const QString& from, const QJsonObject& signal, qint64 sentAtMs);
@@ -128,11 +144,11 @@ namespace synapsys::controller {
          * there: the card and the ring go, without a missed-call line.
          */
         void onOwnSignal(const QString& peer, const QJsonObject& signal);
-        void onRing(quint64 from, const QString& id, const QByteArray& key, bool video, qint64 atMs);
+        void onRing(const QString& from, const QString& id, const QByteArray& key, bool video, qint64 atMs, bool hostedHere);
         void onVerifyCall(const QString& from, const QString& nonce);
         void closeCompare();
-        void send(quint64 peer, const QString& type, const QString& id, const QJsonObject& more = {});
-        void line(quint64 peer, const QString& outcome, bool byMe);
+        void send(const QString& peer, const QString& type, const QString& id, const QJsonObject& more = {});
+        void line(const QString& peer, const QString& outcome, bool byMe);
 
         /** @brief This side's end of the call, said or not: timers, the room, the window, the panel. */
         void finish();
@@ -145,7 +161,10 @@ namespace synapsys::controller {
         void remember(const QString& id);
 
         /** @brief The voice controller let go of the DM call: left from elsewhere (the left panel), or lost. */
-        void onVoiceLeft(quint64 peer, bool lost);
+        void onVoiceLeft(const QString& peer, bool lost);
+
+        /** @brief The ticket of a call across servers was refused (VoiceController::dmRefused). */
+        void onVoiceRefused(const QString& peer, const QString& error, const QString& message);
 
         void refresh();
         void refreshBar();
@@ -153,8 +172,15 @@ namespace synapsys::controller {
         void refreshLeftPanel();
         void updateWatched();
 
-        VoiceFace faceOf(quint64 userId) const;
-        QString nameOf(quint64 userId) const;
+        VoiceFace faceOf(const QString& key) const;
+        QString nameOf(const QString& key) const;
+
+        /** @return The number the engine and the views name the call's other person by; 0 for none. */
+        quint64 peerNumber() const;
+        /** @return This account's store key. */
+        QString ownKey() const;
+        /** @return How a linked server's person's server is named in a line: its alias here, or "their server". */
+        QString serverOf(const QString& peer) const;
         QVector<StreamView> tiles() const;
 
         void openGoLive();
@@ -182,6 +208,7 @@ namespace synapsys::controller {
         bool switching_ = false;        ///< Joining a room: the voice controller leaving the last one ends nothing.
         int lastLevel_ = 1;
         std::function<QString(quint64)> channelNames_;
+        voice::callpeers::Flags ownFlags_;  ///< This server's, from the login (17g-4).
         QStringList handled_;           ///< Call ids already dealt with, so a ring that repeats one is dropped.
 
         // Comparing safety words in the call (17b).

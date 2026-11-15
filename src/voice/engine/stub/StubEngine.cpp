@@ -9,8 +9,9 @@ namespace {
     class StubEngine final : public VoiceEngine {
     public:
         using VoiceEngine::VoiceEngine;
+        using VoiceEngine::connectTo;
 
-        void connectTo(const QString&, const QString&) override {
+        void connectTo(const QString&, const QString&, const CallReach&) override {
             QMetaObject::invokeMethod(this, [this] { emit failed(QStringLiteral("unsupported")); }, Qt::QueuedConnection);
         }
         void setKey(const QByteArray&, int) override {}

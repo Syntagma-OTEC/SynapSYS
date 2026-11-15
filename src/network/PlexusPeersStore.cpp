@@ -82,6 +82,11 @@ QList<PlexusPeersStore::Server> PlexusPeersStore::parsePeers(const QJsonArray& s
         s.name = text::serverName(o.value("name").toString().left(4 * text::kServerNameMax));
         s.iconHash = pictureHash(o.value("iconHash").toString());
         s.maxFileMb = std::clamp(o.value("maxFileMb").toInt(0), 0, 100000);
+
+        // What a call with its people can use (17g-4): absent is nothing, as from a server before protocol 63.
+        const QJsonObject calls = o.value("calls").toObject();
+        s.callHost = calls.value("host").toBool(false);
+        s.callRelay = calls.value("relay").toBool(false);
         out << s;
     }
     return out;
@@ -222,6 +227,8 @@ void PlexusPeersStore::applyPeers(const QList<Server>& linked) {
         it->dm = false;
         it->logForked = false;
         it->maxFileMb = 0;
+        it->callHost = false;
+        it->callRelay = false;
     }
     for (Server s : linked) {
         if (!s.up && s.dm && s.maxFileMb == 0) s.maxFileMb = lastCap.value(s.tag, 0);

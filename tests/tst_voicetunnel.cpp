@@ -1,11 +1,13 @@
 /**
  * @file tst_voicetunnel.cpp
- * @brief The voice signalling tunnel: the Host line is set, a pinned certificate is trusted, any other gets nothing.
+ * @brief The voice signalling tunnel: the Host line is set, a pinned certificate is trusted, any other gets nothing;
+ *        in home mode (17g-4) the head is cleaned, /rtc/v1 answered 404 here, and connections go as frames.
  */
 
 #include <QtTest>
 
 #include <QCryptographicHash>
+#include <QJsonObject>
 #include <QSslCertificate>
 #include <QSslKey>
 #include <QSslServer>
@@ -15,6 +17,7 @@
 #include "src/voice/VoiceTunnel.h"
 
 using synapsys::voice::VoiceTunnel;
+namespace voice = synapsys::voice;
 
 namespace {
     // A throwaway self-signed certificate for this test only.
@@ -59,6 +62,14 @@ private slots:
     void theTokenIsTakenOffAndRequiredFirst();
     void requestsWithoutTheTokenAreDroppedUncounted();
     void closingWithAConnectionOpenIsSafe();
+
+    // Home mode (17g-4).
+    void homeHeadIsCleaned();
+    void homeHeadRefusesOtherPaths();
+    void homeModeCarriesAConnection();
+    void homeModeAnswersV1Locally();
+    void homeModeLimitsConnections();
+    void homeModeClosesAndSilences();
 
 private:
     /** @brief A TLS server with the test certificate; what it reads lands in @p got. */
@@ -258,6 +269,236 @@ void TestVoiceTunnel::closingWithAConnectionOpenIsSafe() {
     QVERIFY(again.isValid());
     QVERIFY(again.path() != local.path());
     delete server;
+}
+
+// --- Home mode ----------------------------------------------------------------------------------
+
+namespace {
+    /** @brief What the SDK 1.12.2 sends for /rtc, with its device details (as the spike recorded them). */
+    QByteArray sdkRequest(const QByteArray& token, const QByteArray& path = "/rtc") {
+        return "GET /" + token + path + "?sdk=cpp&os=Arch%20Linux&os_version=6.9&device_model=Laptop%20X&protocol=16"
+               "&client_protocol=1&auto_subscribe=0&adaptive_stream=0&version=1.12.2&capabilities=1 HTTP/1.1\r\n"
+               "Host: 127.0.0.1:4242\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\n"
+               "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nAuthorization: Bearer a.b.c\r\nUser-Agent: some-agent/1\r\n"
+               "Origin: http://x\r\n\r\n";
+    }
+
+    /** @brief Frames a home-mode tunnel sent, in order. */
+    struct Sent {
+        QList<QJsonObject> frames;
+        voice::VoiceTunnel::HomeSender sender() { return [this](const QJsonObject& f) { frames.append(f); }; }
+        QList<QJsonObject> ofOp(const QString& op) const {
+            QList<QJsonObject> out;
+            for (const QJsonObject& f : frames)
+                if (f.value("op").toString() == op) out.append(f);
+            return out;
+        }
+    };
+
+    QByteArray decoded(const QJsonObject& frame) {
+        return QByteArray::fromBase64(frame.value("data").toString().toLatin1());
+    }
+
+    /** @brief The token in a tunnel address: the path's first segment. */
+    QByteArray tokenOf(const QUrl& local) {
+        return local.path().mid(1).toLatin1();
+    }
+}
+
+void TestVoiceTunnel::homeHeadIsCleaned() {
+    QByteArray out;
+    QCOMPARE(VoiceTunnel::homeHead(sdkRequest("tok"), "tok", &out), VoiceTunnel::HeadVerdict::Pass);
+
+    // The device's details never leave, nor the Host line, the agent or the origin; the upgrade and the placeholder do.
+    QCOMPARE(out, QByteArray("GET /rtc?sdk=cpp&protocol=16&client_protocol=1&auto_subscribe=0&adaptive_stream=0&version=1.12.2"
+                             "&capabilities=1 HTTP/1.1\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\n"
+                             "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nAuthorization: Bearer a.b.c\r\n\r\n"));
+    for (const char* gone : { "os", "device_model", "Arch", "Laptop", "Host:", "User-Agent", "Origin", "tok" })
+        QVERIFY2(!out.contains(gone), gone);
+
+    // /rtc/validate goes the same way; a resume keeps its own parameters.
+    QCOMPARE(VoiceTunnel::homeHead(sdkRequest("tok", "/rtc/validate"), "tok", &out), VoiceTunnel::HeadVerdict::Pass);
+    QVERIFY(out.startsWith("GET /rtc/validate?sdk=cpp&protocol=16"));
+    QCOMPARE(VoiceTunnel::homeHead("GET /tok/rtc?reconnect=1&sid=PA_x1y2&reconnect_reason=3&access_token=t HTTP/1.1\r\n\r\n", "tok", &out),
+             VoiceTunnel::HeadVerdict::Pass);
+    QCOMPARE(out, QByteArray("GET /rtc?reconnect=1&sid=PA_x1y2&reconnect_reason=3 HTTP/1.1\r\n\r\n"));
+
+    // sdk only as a bare name, version only as a bare number; values that are not URL-safe go.
+    QCOMPARE(VoiceTunnel::homeHead("GET /tok/rtc?sdk=cpp1&version=1.2-beta&protocol=16 HTTP/1.1\r\n\r\n", "tok", &out),
+             VoiceTunnel::HeadVerdict::Pass);
+    QCOMPARE(out, QByteArray("GET /rtc?protocol=16 HTTP/1.1\r\n\r\n"));
+    QCOMPARE(VoiceTunnel::homeHead("GET /tok/rtc?sid=a\"b&protocol=16 HTTP/1.1\r\n\r\n", "tok", &out), VoiceTunnel::HeadVerdict::Pass);
+    QCOMPARE(out, QByteArray("GET /rtc?protocol=16 HTTP/1.1\r\n\r\n"));
+    QCOMPARE(VoiceTunnel::homeHead("GET /tok/rtc HTTP/1.1\r\n\r\n", "tok", &out), VoiceTunnel::HeadVerdict::Pass);
+    QCOMPARE(out, QByteArray("GET /rtc HTTP/1.1\r\n\r\n"));
+}
+
+void TestVoiceTunnel::homeHeadRefusesOtherPaths() {
+    QByteArray out;
+
+    // The token, but a path that never leaves: /rtc/v1 packs the device into its join request.
+    for (const char* path : { "/rtc/v1", "/rtc/v1/validate", "/rtc/v1?join_request=abc", "/", "", "/rtcx", "/rtc/", "/twirp/x" }) {
+        const QByteArray head = "GET /tok" + QByteArray(path) + " HTTP/1.1\r\n\r\n";
+        QVERIFY2(VoiceTunnel::homeHead(head, "tok", &out) == VoiceTunnel::HeadVerdict::NotFound, path);
+    }
+
+    // Not the SDK's: dropped without a word.
+    for (const char* head : { "GET /rtc HTTP/1.1\r\n\r\n", "GET /tokx/rtc HTTP/1.1\r\n\r\n", "GET /to/rtc HTTP/1.1\r\n\r\n",
+                              "POST /tok/rtc HTTP/1.1\r\n\r\n", "GET /tok/rtc HTTP/1.0\r\n\r\n", "GET /tok/rtc HTTP/1.1\r\n",
+                              "GET  /tok/rtc HTTP/1.1\r\n\r\n", "GET /tok/rtc HTTP/1.1\r\nA: b\rc\r\n\r\n" })
+        QVERIFY2(VoiceTunnel::homeHead(head, "tok", &out) == VoiceTunnel::HeadVerdict::Drop, head);
+    QVERIFY(VoiceTunnel::homeHead("GET /tok/rtc HTTP/1.1\r\n\r\n", "", &out) == VoiceTunnel::HeadVerdict::Drop);
+}
+
+void TestVoiceTunnel::homeModeCarriesAConnection() {
+    Sent sent;
+    VoiceTunnel tunnel;
+    QVERIFY(tunnel.openHome(QString(), sent.sender()).isEmpty());
+    const QString callId(32, QLatin1Char('a'));
+    const QUrl local(tunnel.openHome(callId, sent.sender()));
+    QVERIFY(local.isValid());
+    QCOMPARE(tunnel.homeCall(), callId);
+
+    // The SDK's request opens channel 1 with the cleaned head; what follows goes as data.
+    QTcpSocket client;
+    client.connectToHost(QHostAddress::LocalHost, quint16(local.port()));
+    QVERIFY(client.waitForConnected(3000));
+    client.write(sdkRequest(tokenOf(local)) + "hello");
+    QTRY_VERIFY_WITH_TIMEOUT(sent.ofOp("data").size() >= 1, 5000);
+    const QJsonObject open = sent.ofOp("open").value(0);
+    QCOMPARE(open.value("callId").toString(), callId);
+    QCOMPARE(open.value("conn").toInt(), 1);
+    QVERIFY(decoded(open).startsWith("GET /rtc?sdk=cpp&protocol=16"));
+    QVERIFY(!decoded(open).contains("device_model"));
+    QCOMPARE(decoded(sent.ofOp("data").value(0)), QByteArray("hello"));
+
+    // The home server's answer reaches the SDK; another call's, or another channel's, does not.
+    tunnel.fromHome({ {"callId", QString(32, QLatin1Char('b'))}, {"conn", 1}, {"op", "data"}, {"data", QString::fromLatin1(QByteArray("no").toBase64())} });
+    tunnel.fromHome({ {"callId", callId}, {"conn", 2}, {"op", "data"}, {"data", QString::fromLatin1(QByteArray("no").toBase64())} });
+    tunnel.fromHome({ {"callId", callId}, {"conn", 1}, {"op", "data"}, {"data", QString::fromLatin1(QByteArray("world").toBase64())} });
+    QByteArray back;
+    QTRY_VERIFY_WITH_TIMEOUT((back += client.readAll()).contains("world"), 5000);
+    QCOMPARE(back, QByteArray("world"));
+
+    // Large writes go in chunks no larger than one frame carries.
+    const QByteArray big(VoiceTunnel::kHomeChunkBytes * 2 + 10, 'x');
+    client.write(big);
+    QByteArray carried;
+    QTRY_VERIFY_WITH_TIMEOUT(([&] {
+        carried.clear();
+        for (const QJsonObject& f : sent.ofOp("data")) carried += decoded(f);
+        return carried.size() >= 5 + big.size();
+    })(), 5000);
+    for (const QJsonObject& f : sent.ofOp("data")) QVERIFY(decoded(f).size() <= VoiceTunnel::kHomeChunkBytes);
+    QCOMPARE(carried, QByteArray("hello") + big);
+
+    // Closed by the home server: the SDK's connection goes, and nothing is said back.
+    const int before = sent.frames.size();
+    tunnel.fromHome({ {"callId", callId}, {"conn", 1}, {"op", "close"} });
+    QTRY_COMPARE_WITH_TIMEOUT(client.state(), QAbstractSocket::UnconnectedState, 5000);
+    QCOMPARE(sent.frames.size(), before);
+
+    // Closed by the SDK: the home server hears of it.
+    QTcpSocket second;
+    second.connectToHost(QHostAddress::LocalHost, quint16(local.port()));
+    QVERIFY(second.waitForConnected(3000));
+    second.write(sdkRequest(tokenOf(local)));
+    QTRY_COMPARE_WITH_TIMEOUT(sent.ofOp("open").size(), 2, 5000);
+    const int conn = sent.ofOp("open").value(1).value("conn").toInt();
+    QVERIFY(conn >= 1 && conn <= VoiceTunnel::kMaxConnections);
+    second.disconnectFromHost();
+    QTRY_COMPARE_WITH_TIMEOUT(sent.ofOp("close").size(), 1, 5000);
+    QCOMPARE(sent.ofOp("close").value(0).value("conn").toInt(), conn);
+
+    // Bad base64 from the home server ends that channel.
+    QTcpSocket third;
+    third.connectToHost(QHostAddress::LocalHost, quint16(local.port()));
+    QVERIFY(third.waitForConnected(3000));
+    third.write(sdkRequest(tokenOf(local)));
+    QTRY_COMPARE_WITH_TIMEOUT(sent.ofOp("open").size(), 3, 5000);
+    tunnel.fromHome({ {"callId", callId}, {"conn", sent.ofOp("open").value(2).value("conn").toInt()}, {"op", "data"}, {"data", "!!"} });
+    QTRY_COMPARE_WITH_TIMEOUT(third.state(), QAbstractSocket::UnconnectedState, 5000);
+}
+
+void TestVoiceTunnel::homeModeAnswersV1Locally() {
+    Sent sent;
+    VoiceTunnel tunnel;
+    const QUrl local(tunnel.openHome(QString(32, QLatin1Char('c')), sent.sender()));
+    QVERIFY(local.isValid());
+
+    // /rtc/v1 is answered here, so the SDK falls back to /rtc; nothing of it reaches the home server.
+    QTcpSocket client;
+    client.connectToHost(QHostAddress::LocalHost, quint16(local.port()));
+    QVERIFY(client.waitForConnected(3000));
+    client.write("GET /" + tokenOf(local) + "/rtc/v1?join_request=CgRvcz1Y HTTP/1.1\r\nUpgrade: websocket\r\n\r\n");
+    QByteArray back;
+    QTRY_VERIFY_WITH_TIMEOUT((back += client.readAll()).contains("\r\n\r\n"), 5000);
+    QVERIFY(back.startsWith("HTTP/1.1 404 Not Found\r\n"));
+    QTRY_COMPARE_WITH_TIMEOUT(client.state(), QAbstractSocket::UnconnectedState, 5000);
+    QVERIFY(sent.frames.isEmpty());
+
+    // A stranger without the token: no answer, nothing sent.
+    QTcpSocket stranger;
+    stranger.connectToHost(QHostAddress::LocalHost, quint16(local.port()));
+    QVERIFY(stranger.waitForConnected(3000));
+    stranger.write(sdkRequest("not-the-token"));
+    QTRY_COMPARE_WITH_TIMEOUT(stranger.state(), QAbstractSocket::UnconnectedState, 5000);
+    QVERIFY(stranger.readAll().isEmpty());
+    QVERIFY(sent.frames.isEmpty());
+}
+
+void TestVoiceTunnel::homeModeLimitsConnections() {
+    Sent sent;
+    VoiceTunnel tunnel;
+    const QUrl local(tunnel.openHome(QString(32, QLatin1Char('d')), sent.sender()));
+    QVERIFY(local.isValid());
+
+    // Four channels, numbered 1 to 4; the fifth is closed unanswered.
+    QList<QTcpSocket*> clients;
+    for (int i = 0; i < VoiceTunnel::kMaxConnections + 1; ++i) {
+        auto* c = new QTcpSocket(this);
+        c->connectToHost(QHostAddress::LocalHost, quint16(local.port()));
+        QVERIFY(c->waitForConnected(3000));
+        c->write(sdkRequest(tokenOf(local)));
+        clients.append(c);
+        if (i < VoiceTunnel::kMaxConnections) QTRY_COMPARE_WITH_TIMEOUT(sent.ofOp("open").size(), i + 1, 5000);
+    }
+    QTRY_COMPARE_WITH_TIMEOUT(clients.last()->state(), QAbstractSocket::UnconnectedState, 5000);
+    QCOMPARE(sent.ofOp("open").size(), VoiceTunnel::kMaxConnections);
+    QSet<int> conns;
+    for (const QJsonObject& f : sent.ofOp("open")) conns.insert(f.value("conn").toInt());
+    QCOMPARE(conns, QSet<int>({ 1, 2, 3, 4 }));
+    qDeleteAll(clients);
+}
+
+void TestVoiceTunnel::homeModeClosesAndSilences() {
+    Sent sent;
+    VoiceTunnel tunnel;
+    const QUrl local(tunnel.openHome(QString(32, QLatin1Char('e')), sent.sender()));
+    QTcpSocket client;
+    client.connectToHost(QHostAddress::LocalHost, quint16(local.port()));
+    QVERIFY(client.waitForConnected(3000));
+    client.write(sdkRequest(tokenOf(local)));
+    QTRY_COMPARE_WITH_TIMEOUT(sent.ofOp("open").size(), 1, 5000);
+
+    // The call ends: each open channel is closed at the home server too, and the tunnel is gone.
+    tunnel.close();
+    QCOMPARE(sent.ofOp("close").size(), 1);
+    QVERIFY(!tunnel.isOpen());
+    QVERIFY(tunnel.homeCall().isEmpty());
+    QTRY_COMPARE_WITH_TIMEOUT(client.state(), QAbstractSocket::UnconnectedState, 5000);
+
+    // Silenced (the connection to the server, or the app, is going): nothing more is sent.
+    Sent quiet;
+    const QUrl again(tunnel.openHome(QString(32, QLatin1Char('f')), quiet.sender()));
+    QTcpSocket second;
+    second.connectToHost(QHostAddress::LocalHost, quint16(again.port()));
+    QVERIFY(second.waitForConnected(3000));
+    second.write(sdkRequest(tokenOf(again)));
+    QTRY_COMPARE_WITH_TIMEOUT(quiet.ofOp("open").size(), 1, 5000);
+    tunnel.silence();
+    tunnel.close();
+    QCOMPARE(quiet.ofOp("close").size(), 0);
 }
 
 QTEST_MAIN(TestVoiceTunnel)

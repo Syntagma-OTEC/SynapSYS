@@ -21004,6 +21004,18 @@ Reached at %2</translation>
             <source>label.callRowInCall</source>
             <translation>In a call</translation>
         </message>
+        <message>
+            <source>label.callRemoteUnavailable</source>
+            <translation>Calls with people on %1 aren&apos;t available.</translation>
+        </message>
+        <message>
+            <source>label.callRelayUnavailable</source>
+            <translation>Your server&apos;s call relay isn&apos;t reachable.</translation>
+        </message>
+        <message>
+            <source>label.callTheirServer</source>
+            <translation>their server</translation>
+        </message>
     </context>
     <context>
         <name>DmCallPanel</name>

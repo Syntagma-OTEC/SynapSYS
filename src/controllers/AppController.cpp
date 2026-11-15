@@ -909,6 +909,11 @@ void AppController::connectSignals() {
     dmCallController_->connectSignals();
     connect(dmCallController_, &synapsys::controller::DmCallController::voiceSettingsRequested, this, openVoiceSettings);
 
+    // Calls with linked servers' people (17g-4): what this server offers for them, from the login.
+    connect(messageController, &MessageController::ownCallFlagsReceived, dmCallController_, [this](bool host, bool relay) {
+        dmCallController_->setOwnCallFlags({ host, relay });
+    });
+
     // First contact (17b): contact links, the unverified banner, held requests; the words compared in a call.
     firstContactController_ = new synapsys::controller::FirstContactController(
         session_, dmSessionController_, dmMessageController_, dmConversationController_, socketManager,
@@ -1106,7 +1111,7 @@ void AppController::connectSignals() {
     connect(dmCallController_, &synapsys::controller::DmCallController::peerEnded, voiceCues, &synapsys::controller::VoiceCues::peerEnded);
     connect(static_cast<UiMessageDelegate*>(uiController->chatPage()->form()->listMessages->itemDelegate()),
             &UiMessageDelegate::callBackRequested, this, [this] {
-                if (session_->isInDmConversation()) dmCallController_->call(session_->currentDmPeerId().toULongLong(), false);
+                if (session_->isInDmConversation()) dmCallController_->call(session_->currentDmPeerId(), false);
             });
 
     // A voice channel's Voice tab in Channels settings: its settings come from the call side, and go back there.

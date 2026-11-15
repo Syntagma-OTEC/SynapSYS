@@ -1151,6 +1151,9 @@ namespace synapsys::controller {
         /** @brief The login profile's "Requests from other servers": "linked" or "off". */
         void plexusRequestsReceived(const QString& mode);
 
+        /** @brief The login profile's calls: whether this server can host a call with a linked server's person, and relay one (17g-4). */
+        void ownCallFlagsReceived(bool host, bool relay);
+
         /** @brief An accept of @p peerKey's request found no request left (MAGIC_ERROR NO_REQUEST, protocol 62). */
         void dmRequestGone(const QString& peerKey);
 

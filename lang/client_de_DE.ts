@@ -21004,6 +21004,18 @@ Erreicht unter %2</translation>
             <source>label.callRowInCall</source>
             <translation>Im Anruf</translation>
         </message>
+        <message>
+            <source>label.callRemoteUnavailable</source>
+            <translation>Anrufe mit Leuten auf %1 sind nicht verfügbar.</translation>
+        </message>
+        <message>
+            <source>label.callRelayUnavailable</source>
+            <translation>Das Anruf-Relay deines Servers ist nicht erreichbar.</translation>
+        </message>
+        <message>
+            <source>label.callTheirServer</source>
+            <translation>ihrem Server</translation>
+        </message>
     </context>
     <context>
         <name>DmCallPanel</name>

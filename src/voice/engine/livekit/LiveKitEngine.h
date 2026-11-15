@@ -52,7 +52,8 @@ namespace synapsys::voice::lk {
         explicit LiveKitEngine(QObject* parent = nullptr);
         ~LiveKitEngine() override;
 
-        void connectTo(const QString& url, const QString& token) override;
+        using VoiceEngine::connectTo;
+        void connectTo(const QString& url, const QString& token, const CallReach& reach) override;
         void setKey(const QByteArray& key, int index) override;
         void disconnectFrom() override;
         State state() const override { return state_; }
@@ -154,6 +155,7 @@ namespace synapsys::voice::lk {
         QTimer* bitrateTimer_ = nullptr;
 
         State state_ = State::Idle;
+        QString hostTag_;  ///< CallReach::hostTag of the call joined last: whose "u" identities are remote.
         bool keyed_ = false;
         bool leaving_ = false;
         bool mayTalk_ = false;

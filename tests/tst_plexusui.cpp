@@ -2,7 +2,7 @@
  * @file tst_plexusui.cpp
  * @brief The decisions behind the cross-server DM screens (17g-2b): the New message dialog's To field, the same outcome
  *        for a name found and a name not found, the send state lines, the rows' lines, the Requests view's cards, and
- *        the peer-head gossip.
+ *        the peer-head gossip; who is who in a call across servers and where it lives (17g-4).
  * @author SashexSRB
  */
 
@@ -13,6 +13,7 @@
 #include "src/network/KeyLog.h"
 #include "src/network/PeerRef.h"
 #include "src/utils/DmControl.h"
+#include "src/voice/CallPeers.h"
 
 #include <sodium.h>
 
@@ -597,6 +598,97 @@ private slots:
         QVERIFY(!plexusui::dropOnNoRequest(now - plexusui::kAcceptInFlightMs - 1, now));  // long accepted: never dropped
         QVERIFY(!plexusui::dropOnNoRequest(0, now));                                     // nothing accepted from here
         QVERIFY(!plexusui::dropOnNoRequest(now + 10, now));                              // a clock set back
+    }
+
+    // --- Calls across servers (17g-4) -------------------------------------------------------
+
+    void callIdentitiesMapToStoreKeys() {
+        namespace cp = synapsys::voice::callpeers;
+        const QString slot(32, QLatin1Char('5'));
+        const QString remote = peer::remoteKey(kTag, QStringLiteral("42"));
+
+        // Hosted here: our people are their userIds, a linked server's person their store key (the slot dropped).
+        QCOMPARE(cp::keyOfIdentity(QStringLiteral("u7")), QStringLiteral("7"));
+        QCOMPARE(cp::keyOfIdentity(QStringLiteral("u7.") + slot), QStringLiteral("7"));
+        QCOMPARE(cp::keyOfIdentity(remote + QLatin1Char('.') + slot), remote);
+        QCOMPARE(cp::numberOfIdentity(QStringLiteral("u7.") + slot), quint64(7));
+        QCOMPARE(cp::numberOfIdentity(remote + QLatin1Char('.') + slot), peer::numericId(remote));
+        QVERIFY(peer::isRemoteNumber(cp::numberOfIdentity(remote + QLatin1Char('.') + slot)));
+
+        // Hosted by the peer's server: its "u" people are remote keys under its tag, the same as the conversation's.
+        QCOMPARE(cp::keyOfIdentity(QStringLiteral("u42.") + slot, kTag), remote);
+        QCOMPARE(cp::numberOfIdentity(QStringLiteral("u42"), kTag), peer::numericId(remote));
+        QCOMPARE(cp::keyOfIdentity(peer::remoteKey(kOtherTag, QStringLiteral("9")) + QLatin1Char('.') + slot, kTag),
+                 peer::remoteKey(kOtherTag, QStringLiteral("9")));
+
+        // Strictly: anything off is nobody.
+        for (const QString& bad : { QString(), QStringLiteral("u"), QStringLiteral("u0"), QStringLiteral("u07"), QStringLiteral("U7"),
+                                    QStringLiteral("u7x"), QStringLiteral("u-7"), QStringLiteral("u7.") + slot.left(31),
+                                    QStringLiteral("u7.") + slot.toUpper().replace(QLatin1Char('5'), QLatin1Char('A')),
+                                    QStringLiteral("u7.") + slot + QLatin1Char('.') + slot, QStringLiteral("u123456789012345678901"),
+                                    remote, remote + QLatin1Char('.'), remote + QLatin1Char('.') + slot.left(30),
+                                    peer::remoteKey(kTag, QStringLiteral("0")) + QLatin1Char('.') + slot,
+                                    QLatin1Char('r') + kTag + QStringLiteral("-07.") + slot,
+                                    QLatin1Char('r') + kTag.toUpper() + QStringLiteral("-7.") + slot,
+                                    QStringLiteral("x7.") + slot, QStringLiteral("c12"), QString(200, QLatin1Char('u')) })
+            QVERIFY2(cp::numberOfIdentity(bad) == 0 && cp::numberOfIdentity(bad, kTag) == 0, qPrintable(bad));
+    }
+
+    void callHostChoice() {
+        namespace cp = synapsys::voice::callpeers;
+        using H = cp::Host;
+        const cp::Flags none, host{ true, false }, relay{ false, true }, both{ true, true };
+
+        // Own voice and their relay: here; else their voice and our relay: there; else no call.
+        QCOMPARE(cp::chooseHost(both, both), H::Mine);
+        QCOMPARE(cp::chooseHost(host, relay), H::Mine);
+        QCOMPARE(cp::chooseHost(host, both), H::Mine);
+        QCOMPARE(cp::chooseHost(relay, host), H::Theirs);
+        QCOMPARE(cp::chooseHost(both, host), H::Theirs);
+        QCOMPARE(cp::chooseHost(relay, both), H::Theirs);
+        QCOMPARE(cp::chooseHost(host, host), H::None);
+        QCOMPARE(cp::chooseHost(relay, relay), H::None);
+        QCOMPARE(cp::chooseHost(none, both), H::None);
+        QCOMPARE(cp::chooseHost(both, none), H::None);
+
+        // The ring's word, read from either side.
+        QCOMPARE(cp::ringWord(H::Mine), QStringLiteral("caller"));
+        QCOMPARE(cp::ringWord(H::Theirs), QStringLiteral("callee"));
+        QVERIFY(cp::ringWord(H::None).isEmpty());
+        QCOMPARE(cp::hostOfRing(QStringLiteral("caller"), true), H::Mine);
+        QCOMPARE(cp::hostOfRing(QStringLiteral("caller"), false), H::Theirs);
+        QCOMPARE(cp::hostOfRing(QStringLiteral("callee"), false), H::Mine);
+        QCOMPARE(cp::hostOfRing(QStringLiteral("callee"), true), H::Theirs);
+        for (const char* bad : { "", "Caller", "here", "there", "callee " })
+            QVERIFY2(cp::hostOfRing(QString::fromLatin1(bad), false) == H::None, bad);
+    }
+
+    void callRelayTicket() {
+        namespace cp = synapsys::voice::callpeers;
+        const QJsonObject good{ {"urls", QJsonArray{ "turn:203.0.113.5:3479?transport=udp", "turn:203.0.113.5:3479?transport=tcp" }},
+                                {"username", "2524608000:0123456789abcdef0123456789abcdef"},
+                                {"credential", "pO89MyA1AN1H4FTILHyMfBsi8Yc="} };
+        const auto relay = cp::parseRelay(good);
+        QVERIFY(relay);
+        QCOMPARE(relay->size(), 2);
+        QCOMPARE(relay->at(1).url, QStringLiteral("turn:203.0.113.5:3479?transport=tcp"));
+        QCOMPARE(relay->at(0).username, QStringLiteral("2524608000:0123456789abcdef0123456789abcdef"));
+        QCOMPARE(relay->at(0).credential, QStringLiteral("pO89MyA1AN1H4FTILHyMfBsi8Yc="));
+        QVERIFY(cp::parseRelay(QJsonObject{ {"urls", QJsonArray{ "turns:relay.example:443" }}, {"username", "u"}, {"credential", "c"} }));
+
+        // Only TURN addresses, a sane count, credentials present and printable.
+        auto with = [&](const char* field, const QJsonValue& v) { QJsonObject o = good; o[QLatin1String(field)] = v; return o; };
+        QVERIFY(!cp::parseRelay(with("urls", QJsonArray{ "stun:203.0.113.5:3479" })));
+        QVERIFY(!cp::parseRelay(with("urls", QJsonArray{ "turn:a b" })));
+        QVERIFY(!cp::parseRelay(with("urls", QJsonArray{ "http://x" })));
+        QVERIFY(!cp::parseRelay(with("urls", QJsonArray{})));
+        QJsonArray many;
+        for (int i = 0; i < cp::kMaxRelayUrls + 1; ++i) many.append(QStringLiteral("turn:h%1:3479").arg(i));
+        QVERIFY(!cp::parseRelay(with("urls", many)));
+        QVERIFY(!cp::parseRelay(with("username", "")));
+        QVERIFY(!cp::parseRelay(with("credential", QString(129, QLatin1Char('a')))));
+        QVERIFY(!cp::parseRelay(with("credential", "a\nb")));
+        QVERIFY(!cp::parseRelay(QJsonObject{}));
     }
 };
 

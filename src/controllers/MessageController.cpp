@@ -575,6 +575,10 @@ void MessageController::handleLoginResponse(const QJsonObject& obj) {
                 // Before the login itself too, so nothing shows the wrong presence first.
                 emit presenceChoiceReceived(obj["presence"].toString());
 
+                // Calls with linked servers' people (17g-4): what this server offers for them; absent means nothing.
+                const QJsonObject calls = obj.contains("calls") ? obj["calls"].toObject() : userObj["calls"].toObject();
+                emit ownCallFlagsReceived(calls["host"].toBool(false), calls["relay"].toBool(false));
+
                 // Requests from other servers (17g-2): linked unless the profile says off.
                 const QString plexus = obj.contains("plexusRequests") ? obj["plexusRequests"].toString()
                                                                       : userObj["plexusRequests"].toString();
@@ -1726,6 +1730,8 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_CALL_WATCH_RESPONSE:
     case MAGIC_CALL_ROOMS_UPDATE:
     case MAGIC_CALL_ROUTE:
+    case MAGIC_PLEXUS_CALL_TUNNEL:   // 17g-4: a call hosted on a linked server, through the home server
+    case MAGIC_PLEXUS_CALL_ENDED:
         emit callFrame(magic, obj);
         break;
 

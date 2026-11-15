@@ -139,26 +139,14 @@ namespace {
     constexpr int kBitrateCheckEveryMs = 250;
     constexpr int kBitrateChecks = 40;
 
-    /** @return The account behind a LiveKit identity, "u" and digits; 0 for anything else. */
-    quint64 userOf(const std::string& whole) {
-        // "u<id>", or "u<id>.<device>" in a direct-message call (one identity per device, linked devices).
-        std::string identity = whole;
-        const std::size_t dot = whole.find('.');
-        if (dot != std::string::npos) {
-            const std::string device = whole.substr(dot + 1);
-            if (device.size() != 32) return 0;
-            for (const char c : device)
-                if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) return 0;
-            identity = whole.substr(0, dot);
-        }
-
-        if (identity.size() < 2 || identity.size() > 21 || identity[0] != 'u') return 0;
-        for (std::size_t i = 1; i < identity.size(); ++i)
-            if (identity[i] < '0' || identity[i] > '9') return 0;
-
-        bool ok = false;
-        const quint64 id = QString::fromStdString(identity.substr(1)).toULongLong(&ok);
-        return ok ? id : 0;
+    /**
+     * @return The number behind a LiveKit identity (CallPeers.h): "u<id>", "u<id>.<device>" in a direct-message call
+     *         (one identity per device, linked devices), or "r<tag>-<id>.<slot>" for a linked server's person (17g-4);
+     *         0 for anything else. @p hostTag is the hosting server's tag when it is the peer's.
+     */
+    quint64 userOf(const std::string& whole, const QString& hostTag) {
+        if (whole.size() > 128) return 0;
+        return callpeers::numberOfIdentity(QString::fromStdString(whole), hostTag);
     }
 
     QString reasonText(livekit::DisconnectReason reason) {
@@ -209,7 +197,7 @@ namespace {
  */
 class LiveKitEngine::Delegate final : public livekit::RoomDelegate {
 public:
-    explicit Delegate(LiveKitEngine* engine) : e_(engine) {}
+    Delegate(LiveKitEngine* engine, const QString& hostTag) : e_(engine), hostTag_(hostTag) {}
 
     void onTrackPublished(livekit::Room&, const livekit::TrackPublishedEvent& ev) override {
         // SDK 1.12.2 reports the publication empty more often than not: who published is
@@ -225,7 +213,7 @@ public:
 
     void onTrackSubscribed(livekit::Room&, const livekit::TrackSubscribedEvent& ev) override {
         if (!ev.publication || !ev.participant) return;
-        post([sid = QString::fromStdString(ev.publication->sid()), user = userOf(ev.participant->identity()),
+        post([sid = QString::fromStdString(ev.publication->sid()), user = userOf(ev.participant->identity(), hostTag_),
               track = ev.track](LiveKitEngine* e) { e->onSubscribed(sid, user, track); });
     }
 
@@ -236,12 +224,12 @@ public:
 
     void onParticipantConnected(livekit::Room&, const livekit::ParticipantConnectedEvent& ev) override {
         if (!ev.participant) return;
-        post([user = userOf(ev.participant->identity())](LiveKitEngine* e) { e->onPeer(user, true); });
+        post([user = userOf(ev.participant->identity(), hostTag_)](LiveKitEngine* e) { e->onPeer(user, true); });
     }
 
     void onParticipantDisconnected(livekit::Room&, const livekit::ParticipantDisconnectedEvent& ev) override {
         if (!ev.participant) return;
-        post([user = userOf(ev.participant->identity())](LiveKitEngine* e) { e->onPeer(user, false); });
+        post([user = userOf(ev.participant->identity(), hostTag_)](LiveKitEngine* e) { e->onPeer(user, false); });
     }
 
     void onActiveSpeakersChanged(livekit::Room&, const livekit::ActiveSpeakersChangedEvent& ev) override {
@@ -271,7 +259,7 @@ public:
 
     void onE2eeStateChanged(livekit::Room&, const livekit::E2eeStateChangedEvent& ev) override {
         if (ev.state != livekit::EncryptionState::DecryptionFailed && ev.state != livekit::EncryptionState::MissingKey) return;
-        const quint64 user = ev.participant ? userOf(ev.participant->identity()) : 0;
+        const quint64 user = ev.participant ? userOf(ev.participant->identity(), hostTag_) : 0;
         if (user != 0) post([user](LiveKitEngine* e) { emit e->decryptionFailed(user); });
     }
 
@@ -283,6 +271,7 @@ private:
     }
 
     LiveKitEngine* e_;
+    const QString hostTag_;  ///< Its own copy: read on the SDK's threads.
 };
 
 // --- The engine ---------------------------------------------------------------
@@ -347,11 +336,12 @@ void LiveKitEngine::setState(State state) {
     emit stateChanged(state);
 }
 
-void LiveKitEngine::connectTo(const QString& url, const QString& token) {
+void LiveKitEngine::connectTo(const QString& url, const QString& token, const CallReach& reach) {
     if (room_) return;
     setState(State::Connecting);
 
-    delegate_ = std::make_unique<Delegate>(this);
+    hostTag_ = reach.hostTag;
+    delegate_ = std::make_unique<Delegate>(this, hostTag_);
     room_ = std::make_unique<livekit::Room>();
     lastPermissions_.reset();  // A new room starts with none of them.
     room_->setDelegate(delegate_.get());
@@ -362,6 +352,19 @@ void LiveKitEngine::connectTo(const QString& url, const QString& token) {
     options.adaptive_stream = false;
     options.join_retries = 2;
     options.connect_timeout = std::chrono::milliseconds(10'000);
+
+    // Across servers (17g-4): two peer connections, so the SDK asks /rtc, whose device details the tunnel can drop
+    // (/rtc/v1 packs them into its join request). Hosted by the peer's server, media only through this server's relay,
+    // and only through it: LiveKit's own ICE servers are taken only when this list is empty.
+    if (reach.remote) options.single_peer_connection = false;
+    if (!reach.relay.isEmpty()) {
+        livekit::RtcConfig rtc;
+        rtc.ice_transport_type = 0;          // RELAY
+        rtc.continual_gathering_policy = 1;  // GATHER_CONTINUALLY
+        for (const RelayServer& r : reach.relay)
+            rtc.ice_servers.push_back({ r.url.toStdString(), r.username.toStdString(), r.credential.toStdString() });
+        options.rtc_config = rtc;
+    }
 
     // Encrypted from the first frame, under a key nobody else has until the
     // server's arrives: the microphone waits for it anyway (setKey()).
@@ -374,7 +377,7 @@ void LiveKitEngine::connectTo(const QString& url, const QString& token) {
     options.encryption = e2ee;
 
     livekit::Room* room = room_.get();
-    sdk_.start([this, room, url = url.toStdString(), token = token.toStdString(), options] {
+    sdk_.start([this, room, url = url.toStdString(), token = token.toStdString(), options, hostTag = hostTag_] {
         bool ok = false;
         QString error;
         QList<QPair<QString, Remote>> present;
@@ -390,11 +393,11 @@ void LiveKitEngine::connectTo(const QString& url, const QString& token) {
             for (const auto& weak : room->remoteParticipants()) {
                 const auto p = weak.lock();
                 if (!p) continue;
-                if (const quint64 user = userOf(p->identity())) people.insert(user);
+                if (const quint64 user = userOf(p->identity(), hostTag)) people.insert(user);
                 for (const auto& [sid, pub] : p->trackPublications()) {
                     if (!pub) continue;
                     Remote r;
-                    r.userId = userOf(p->identity());
+                    r.userId = userOf(p->identity(), hostTag);
                     r.audio = pub->kind() == livekit::TrackKind::KIND_AUDIO;
                     r.source = int(pub->source());
                     r.publication = pub;
@@ -685,17 +688,17 @@ void LiveKitEngine::onOversized(const QString& sid) {
 }
 
 void LiveKitEngine::lookUp(const std::string& identity) {
-    if (!room_ || userOf(identity) == 0) return;
+    if (!room_ || userOf(identity, hostTag_) == 0) return;
 
     livekit::Room* room = room_.get();
-    sdk_.start([this, room, identity] {
+    sdk_.start([this, room, identity, hostTag = hostTag_] {
         QList<QPair<QString, Remote>> found;
         try {
             if (const auto p = room->remoteParticipant(identity).lock()) {
                 for (const auto& [sid, pub] : p->trackPublications()) {
                     if (!pub) continue;
                     Remote r;
-                    r.userId = userOf(identity);
+                    r.userId = userOf(identity, hostTag);
                     r.audio = pub->kind() == livekit::TrackKind::KIND_AUDIO;
                     r.source = int(pub->source());
                     r.publication = pub;
@@ -764,7 +767,7 @@ void LiveKitEngine::onUnsubscribed(const QString& sid) {
 void LiveKitEngine::onSpeakers(const QStringList& identities) {
     QSet<quint64> talking;
     for (const QString& identity : identities) {
-        const quint64 id = userOf(identity.toStdString());
+        const quint64 id = userOf(identity.toStdString(), hostTag_);
         if (id != 0 && route_.sources.contains(id)) talking.insert(id);
     }
     emit speakersChanged(talking);

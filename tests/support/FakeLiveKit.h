@@ -1,7 +1,9 @@
 #pragma once
 
 #include <QByteArray>
+#include <QCryptographicHash>
 #include <QHash>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QMessageAuthenticationCode>
@@ -20,9 +22,18 @@ namespace synapsys::test {
      *
      * Answers GetParticipant, RemoveParticipant and UpdateParticipant like
      * LiveKit's Twirp API: 200 with a body, or 404 for someone not in the
-     * room. Who is in which room is up to the case (admit()): no media ever
-     * flows. Every call must carry an admin token for its room signed with
-     * kSecret, or it gets 401, as from LiveKit; each one is recorded.
+     * room; ListParticipants with whoever is in it (17g-4). Who is in which
+     * room is up to the case (admit()): no media ever flows. Every call must
+     * carry an admin token for its room signed with kSecret, or it gets 401,
+     * as from LiveKit; each one is recorded.
+     *
+     * A GET (17g-4: a signal connection a host opens for a member of a linked
+     * server) is recorded head and all: /rtc/validate is answered 200 and
+     * closed, a path with deny=1 is answered 401 and left open (as a server
+     * that would read a next request on it), anything else gets 101 Switching
+     * Protocols, and every byte that follows is sent straight back, so a case
+     * sees both ways of a tunnel. Every byte any connection brought is kept
+     * (received()), so a case sees what should never have arrived.
      */
     class FakeLiveKit {
     public:
@@ -58,6 +69,37 @@ namespace synapsys::test {
 
         /** @brief What clients would connect to; the server API is the same place over http. */
         QString url() const { return QStringLiteral("ws://127.0.0.1:%1").arg(port_); }
+
+        /** @brief One signal connection's request head, as it reached LiveKit. */
+        struct Upgrade {
+            QString path;                     ///< With its query.
+            QHash<QString, QString> headers;  ///< By lower-case name.
+            QByteArray raw;
+            QByteArray early;                 ///< What came behind the head before it was answered.
+        };
+
+        /** @return Every byte every connection brought so far, in the order read (the first 16 MiB). */
+        QByteArray received() {
+            QMutexLocker lock(&mutex_);
+            return received_;
+        }
+
+        /** @return The signal connections' heads so far, oldest first. */
+        QVector<Upgrade> upgrades() {
+            QMutexLocker lock(&mutex_);
+            return upgrades_;
+        }
+
+        void forgetUpgrades() {
+            QMutexLocker lock(&mutex_);
+            upgrades_.clear();
+        }
+
+        /** @brief Takes @p identity out of @p room, as if they had left. */
+        void leave(const QString& room, const QString& identity) {
+            QMutexLocker lock(&mutex_);
+            present_.remove(room + QLatin1Char('/') + identity);
+        }
 
         /** @brief Says @p identity is in @p room, as if they had connected with their ticket. */
         void admit(const QString& room, const QString& identity) {
@@ -123,6 +165,16 @@ namespace synapsys::test {
                 return R"({"code":"unauthenticated","msg":"invalid token"})";
             }
 
+            // Everyone in the room.
+            if (call.method == QLatin1String("ListParticipants")) {
+                QJsonArray participants;
+                const QString prefix = call.room + QLatin1Char('/');
+                for (const QString& who : present_)
+                    if (who.startsWith(prefix)) participants.append(QJsonObject{ {"identity", who.mid(prefix.size())} });
+                *status = 200;
+                return QJsonDocument(QJsonObject{ {"participants", participants} }).toJson(QJsonDocument::Compact);
+            }
+
             const QString who = call.room + QLatin1Char('/') + call.identity;
             if (!present_.contains(who)) {
                 *status = 404;
@@ -133,13 +185,72 @@ namespace synapsys::test {
             return QJsonDocument(QJsonObject{ {"identity", call.identity} }).toJson(QJsonDocument::Compact);
         }
 
+        /** @brief A GET: recorded, then answered as a signal connection is (validate: 200 and closed; else 101, then an echo). */
+        void upgrade(QTcpSocket* s, const QByteArray& head, const QByteArray& rest) {
+            Upgrade u;
+            u.raw = head;
+            u.early = rest;
+            const QList<QByteArray> lines = head.split('\n');
+            const QList<QByteArray> first = lines.value(0).trimmed().split(' ');
+            u.path = first.size() > 1 ? QString::fromLatin1(first[1]) : QString();
+            for (int i = 1; i < lines.size(); ++i) {
+                const QByteArray line = lines[i].trimmed();
+                const int colon = line.indexOf(':');
+                if (colon > 0) u.headers.insert(QString::fromLatin1(line.left(colon).trimmed().toLower()), QString::fromLatin1(line.mid(colon + 1).trimmed()));
+            }
+            {
+                QMutexLocker lock(&mutex_);
+                upgrades_.append(u);
+            }
+
+            if (u.path.startsWith(QLatin1String("/rtc/validate"))) {
+                s->write("HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok");
+                s->disconnectFromHost();
+                return;
+            }
+            if (u.path.contains(QLatin1String("deny=1"))) {
+                s->write("HTTP/1.1 401 Unauthorized\r\nContent-Length: 6\r\n\r\ndenied");
+                if (!rest.isEmpty()) buffers_[s] = rest;
+                return;
+            }
+            const QByteArray accept = QCryptographicHash::hash(u.headers.value(QStringLiteral("sec-websocket-key")).toLatin1()
+                                                                   + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11", QCryptographicHash::Sha1).toBase64();
+            s->write("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: " + accept + "\r\n\r\n");
+            echoing_.insert(s);
+            if (!rest.isEmpty()) s->write(rest);
+        }
+
         void serve(QTcpSocket* s) {
-            QObject::connect(s, &QTcpSocket::disconnected, s, &QObject::deleteLater);
+            QObject::connect(s, &QTcpSocket::disconnected, s, [this, s] {
+                echoing_.remove(s);
+                buffers_.remove(s);
+                s->deleteLater();
+            });
             QObject::connect(s, &QTcpSocket::readyRead, s, [this, s] {
+                const QByteArray chunk = s->readAll();
+                {
+                    QMutexLocker lock(&mutex_);
+                    if (received_.size() < 16 * 1024 * 1024) received_ += chunk;
+                }
+
+                // A signal connection after its 101: what comes goes straight back.
+                if (echoing_.contains(s)) {
+                    s->write(chunk);
+                    return;
+                }
+
                 QByteArray& buffer = buffers_[s];
-                buffer += s->readAll();
+                buffer += chunk;
                 const int end = buffer.indexOf("\r\n\r\n");
                 if (end < 0) return;
+
+                if (buffer.startsWith("GET ")) {
+                    const QByteArray head = buffer.left(end + 4);
+                    const QByteArray rest = buffer.mid(end + 4);
+                    buffers_.remove(s);
+                    upgrade(s, head, rest);
+                    return;
+                }
 
                 // Headers, then exactly the body they announce.
                 QByteArray authorization;
@@ -174,7 +285,10 @@ namespace synapsys::test {
         QMutex mutex_;
         QSet<QString> present_;
         QVector<Call> calls_;
+        QVector<Upgrade> upgrades_;
+        QByteArray received_;
         QHash<QTcpSocket*, QByteArray> buffers_;
+        QSet<QTcpSocket*> echoing_;
     };
 
 }

@@ -504,6 +504,21 @@ private slots:
         store.applyPeers(PlexusPeersStore::parsePeers(QJsonArray{ entry, other }));
         QCOMPARE(store.byAlias(QStringLiteral("kestrel"))->maxFileMb, 10);
 
+        // What a call with its people can use (17g-4): absent is nothing; gone with the link.
+        QVERIFY(!store.byAlias(QStringLiteral("kestrel"))->callHost && !store.byAlias(QStringLiteral("kestrel"))->callRelay);
+        entry["calls"] = QJsonObject{ {"host", true}, {"relay", false} };
+        other["calls"] = QJsonObject{ {"host", "yes"}, {"relay", true} };
+        store.applyPeers(PlexusPeersStore::parsePeers(QJsonArray{ entry, other }));
+        QVERIFY(store.byAlias(QStringLiteral("kestrel"))->callHost);
+        QVERIFY(!store.byAlias(QStringLiteral("kestrel"))->callRelay);
+        QVERIFY(!store.byAlias(QStringLiteral("osprey"))->callHost);
+        QVERIFY(store.byAlias(QStringLiteral("osprey"))->callRelay);
+        store.applyPeers(PlexusPeersStore::parsePeers(QJsonArray{ other }));
+        QVERIFY(!store.byTag(k->tag)->callHost);
+        entry.remove("calls");
+        other.remove("calls");
+        store.applyPeers(PlexusPeersStore::parsePeers(QJsonArray{ entry, other }));
+
         // A profile: name, display name (cleaned again here), picture; told once per change.
         const QString juno = peer::remoteKey(k->tag, QStringLiteral("77"));
         QSignalSpy names(&store, &PlexusPeersStore::namesChanged);

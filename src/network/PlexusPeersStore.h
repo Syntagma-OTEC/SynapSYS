@@ -66,6 +66,8 @@ namespace synapsys::network {
             QString iconHash;       ///< Its icon's hash, fetched like avatars (PEERS `iconHash`); empty for none (17g-3).
             int maxFileMb = 0;      ///< Largest file it takes from here (PEERS `maxFileMb`, not kept on disk); 0 = no files.
                                     ///< While its link is down (PEERS says 0) the last cap said while up is kept.
+            bool callHost = false;  ///< A call with its people can live on its LiveKit (PEERS `calls.host`, 17g-4; not kept on disk).
+            bool callRelay = false; ///< Its people's media can go through its relay to a call here (PEERS `calls.relay`).
         };
 
         /**

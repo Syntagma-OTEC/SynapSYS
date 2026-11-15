@@ -174,12 +174,24 @@ namespace synapsys::controller {
         // A DM call has no channel: the server gives a ticket for the room of the two
         // of them (CALL_DM_TICKET) and nothing else; the key comes from the caller,
         // sealed in the conversation (DmCallController), and the room holds only them.
+        //
+        // With someone on a linked server (17g-4) the call lives on one of the two
+        // servers' LiveKit: hosted here, the ticket is as for a local call; hosted
+        // there, this device reaches it only through its home server (the tunnel's
+        // home mode) and its media only through this server's relay.
 
-        /** @brief Joins the call with @p peer under @p key (32 bytes), leaving any other call first. */
-        void joinDm(quint64 peer, const QByteArray& key);
+        /**
+         * @brief Joins the call with @p peer (a DM store key) under @p key (32 bytes), leaving any other call first.
+         * @param callId The call's id (32 hex digits): asked for in the ticket of a call across servers.
+         * @param hostedHere Across servers: whether this server hosts it (else the peer's does).
+         */
+        void joinDm(const QString& peer, const QByteArray& key, const QString& callId = {}, bool hostedHere = true);
 
-        /** @return The other person of the DM call this device is in or joining; 0 for none. */
-        quint64 dmPeer() const { return dmPeer_; }
+        /** @return The number (peer::numericId()) of the other person of the DM call this device is in or joining; 0 for none. */
+        quint64 dmPeer() const;
+
+        /** @return Their DM store key; empty for none. */
+        QString dmPeerKey() const { return dmPeer_; }
 
         /** @brief Shows a screen or a camera in the DM call; the room allows both, nobody grants them. */
         void showInDm(const std::optional<voice::VideoSource>& screen, const std::optional<voice::VideoSource>& camera, int level);
@@ -262,13 +274,20 @@ namespace synapsys::controller {
         void watchingChanged();
 
         /** @brief The DM call with @p peer is over for this device: left, refused, or lost (@p lost). */
-        void dmLeft(quint64 peer, bool lost);
+        void dmLeft(const QString& peer, bool lost);
 
         /**
          * @brief The DM call with @p peer was dropped with the connection to the server (or the app closing).
          *        Meant for queued connections: when the app closes, nothing is left to tell.
          */
-        void dmDropped(quint64 peer);
+        void dmDropped(const QString& peer);
+
+        /**
+         * @brief The server refused the ticket of a call across servers (17g-4); this device is out of it, nothing said yet.
+         * @param error Its code (CALL_UNAVAILABLE, RELAY_UNAVAILABLE ...).
+         * @param message The general line for it, for a code the call's controller has no words of its own for.
+         */
+        void dmRefused(const QString& peer, const QString& error, const QString& message);
 
     protected:
         bool eventFilter(QObject* watched, QEvent* event) override;
@@ -287,9 +306,19 @@ namespace synapsys::controller {
         void onTalk(const QJsonObject& obj);
         void onStream(const QJsonObject& obj);
         void onDmTicket(const QJsonObject& obj);
+        /** @brief PLEXUS_CALL_TUNNEL from the home server: for the tunnel of the call hosted elsewhere. */
+        void onCallTunnel(const QJsonObject& obj);
+        /** @brief PLEXUS_CALL_ENDED: the call hosted elsewhere is gone; lost, as a dropped media connection is. */
+        void onCallEnded(const QJsonObject& obj);
+
+        /** @brief Joins a call hosted by the peer's server through the home tunnel, relay only; false if the ticket is off. */
+        bool connectThere(const QJsonObject& obj);
+
+        /** @return The fingerprint of the peer's server for a call across servers; empty otherwise. */
+        QString dmServer() const;
 
         /** @brief Connects to the media server a ticket names, through the pinned tunnel when it asks; false if refused. */
-        bool connectWithTicket(const QJsonObject& obj);
+        bool connectWithTicket(const QJsonObject& obj, const voice::CallReach& reach = {});
         /** @brief Asks the server for what this device should show: the pending request, or what still goes out. */
         void sendStream(bool screen, bool camera);
 
@@ -360,10 +389,15 @@ namespace synapsys::controller {
         QHash<quint64, VoiceChannelSetup> setups_;
         QSet<quint64> roomsAsked_;
         quint64 pendingRoom_ = 0;     ///< A room to go into: sent with the join, or moved into once joined.
-        quint64 dmPeer_ = 0;          ///< The DM call's other person; 0 in a channel's call or none.
+        QString dmPeer_;              ///< The DM call's other person (store key); empty in a channel's call or none.
         QByteArray dmKey_;
-        quint64 pendingDm_ = 0;       ///< A DM call to join once the engine has let go of the last call.
+        QString dmCall_;              ///< Across servers: the call's id, as the ticket names it.
+        bool dmHere_ = true;          ///< Across servers: this server hosts it.
+        bool dmTunneled_ = false;     ///< Joined through the home tunnel (hosted by the peer's server).
+        QString pendingDm_;           ///< A DM call to join once the engine has let go of the last call.
         QByteArray pendingDmKey_;
+        QString pendingDmCall_;
+        bool pendingDmHere_ = true;
 
         // The route the server sent, and talking.
         QSet<quint64> audience_;

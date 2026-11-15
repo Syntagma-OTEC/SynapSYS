@@ -1,5 +1,6 @@
 #pragma once
 
+#include "src/voice/CallPeers.h"
 #include "src/voice/engine/VideoFrames.h"
 
 #include <QByteArray>
@@ -82,6 +83,19 @@ namespace synapsys::voice {
         qint64 soundPid = 0;          ///< A window: its program's process, whose sound it brings; 0 for a screen's.
     };
 
+    /**
+     * @brief How a DM call with someone on a linked server is reached (17g-4); default for every other call.
+     *
+     * Hosted here, only the peer's identity reads differently. Hosted by the peer's server, the signalling goes
+     * through the home server (VoiceTunnel's home mode) and the media only through this server's relay: the
+     * media server never sees this device's address.
+     */
+    struct CallReach {
+        bool remote = false;        ///< A call across servers: one peer connection each way, as the tunnel expects.
+        QString hostTag;            ///< The hosting server's tag when it is the peer's; empty when this server hosts.
+        QList<RelayServer> relay;   ///< When not empty: relay only, through exactly these ICE servers.
+    };
+
     /** @brief How large to receive someone's picture: the size the sender sends closest to it. */
     enum class VideoSize : quint8 { Small, Medium, Full };
 
@@ -104,7 +118,8 @@ namespace synapsys::voice {
      * thread and every signal arrives there.
      *
      * People are account ids here. The engine knows them at the media server as
-     * "u<id>" and passes on nothing else about them.
+     * "u<id>" and passes on nothing else about them. In a DM call with someone on
+     * a linked server they are the numbers the message models use (CallPeers.h).
      *
      * The microphone is published only once setKey() has given the call's key:
      * nothing leaves this device unencrypted, nor under a key the others lack.
@@ -132,7 +147,10 @@ namespace synapsys::voice {
         ~VoiceEngine() override = default;
 
         /** @brief Joins the call the ticket is for; ends in connected() or failed(). */
-        virtual void connectTo(const QString& url, const QString& token) = 0;
+        void connectTo(const QString& url, const QString& token) { connectTo(url, token, CallReach{}); }
+
+        /** @brief Likewise, for a DM call across servers as @p reach says (17g-4). */
+        virtual void connectTo(const QString& url, const QString& token, const CallReach& reach) = 0;
 
         /** @brief The call's key and its index; the first one publishes the microphone. A later one replaces it. */
         virtual void setKey(const QByteArray& key, int index) = 0;

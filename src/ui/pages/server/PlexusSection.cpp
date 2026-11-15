@@ -155,14 +155,6 @@ namespace {
         return label(QString(), objectName, parent);
     }
 
-    /** @brief Sets a property and lets the style sheet see it. */
-    void setStyleProperty(QWidget* widget, const char* name, const QVariant& value) {
-        if (widget->property(name) == value) return;
-        widget->setProperty(name, value);
-        widget->style()->unpolish(widget);
-        widget->style()->polish(widget);
-    }
-
     /** @return A button of the board's rows: 32 px, its own width. */
     QPushButton* rowButton(const QString& text, const char* objectName, QWidget* parent) {
         auto* b = new QPushButton(text, parent);

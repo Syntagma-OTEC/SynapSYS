@@ -10,7 +10,9 @@
  * LINK_HELLO and LINK_CONFIRM, and from there any frame a test wants to send,
  * well formed or not. That is what lets a case look at the answering server's
  * side of the link exactly: what it takes, what it acknowledges, what it
- * refuses and when it cuts the connection.
+ * refuses and when it cuts the connection. Live frames (17g-4, PLEXUS_LINK_LIVE)
+ * are kept apart from the rest, and it can answer PINGs by itself, as a
+ * server with a call live on the link must within seconds.
  */
 
 #pragma once
@@ -34,6 +36,7 @@
 #include <QTcpSocket>
 #include <QThread>
 
+#include <functional>
 #include <memory>
 
 namespace synapsys::test {
@@ -198,6 +201,43 @@ namespace synapsys::test {
             return false;
         }
 
+        /** @brief Answers every PING as it arrives, while anything reads the connection (17g-4: a live call's link is cut after 15 silent seconds). */
+        void setAutoPong(bool on) { autoPong_ = on; }
+
+        /** @brief Reads the connection for @p ms, keeping what arrives; PINGs are answered with auto-pong on. */
+        void service(int ms) {
+            QElapsedTimer clock;
+            clock.start();
+            while (clock.elapsed() < ms && connected()) pump(50);
+        }
+
+        /** @brief Sends one live frame. */
+        void sendLive(const QJsonObject& frame) { send(MAGIC_PLEXUS_LINK_LIVE, frame); }
+
+        /** @brief Waits up to @p timeoutMs for a live frame @p wanted takes; the others stay. */
+        bool awaitLive(const std::function<bool(const QJsonObject&)>& wanted, QJsonObject* out, int timeoutMs = 10000) {
+            QElapsedTimer clock;
+            clock.start();
+            for (;;) {
+                for (int i = 0; i < live_.size(); ++i) {
+                    if (!wanted(live_[i])) continue;
+                    if (out) *out = live_[i];
+                    live_.removeAt(i);
+                    return true;
+                }
+                if (clock.elapsed() >= timeoutMs) return false;
+                if (!pump(100) && !connected()) return false;
+            }
+        }
+
+        /** @brief Every live frame that arrives within @p quietMs, and those before. */
+        QVector<QJsonObject> takeLive(int quietMs) {
+            service(quietMs);
+            QVector<QJsonObject> all = live_;
+            live_.clear();
+            return all;
+        }
+
         /** @brief What its hellos say it takes in (limits), which the server paces its items to. */
         void setLimits(int itemsPerSecond, int mbPerMinute) {
             itemsPerSecond_ = itemsPerSecond;
@@ -210,6 +250,7 @@ namespace synapsys::test {
             layer_ = std::make_unique<network::SecureLayer>(network::SecureLayer::Role::Client);
             rx_.clear();
             received_.clear();
+            live_.clear();
 
             socket_.connectToHost(QHostAddress::LocalHost, port);
             if (!socket_.waitForConnected(5000)) {
@@ -405,7 +446,16 @@ namespace synapsys::test {
                     socket_.abort();
                     return false;
                 }
-                received_.append(ProtocolClient::Frame{ req.header.magic, req.header.status, QJsonDocument::fromJson(plain).object() });
+                const QJsonObject payload = QJsonDocument::fromJson(plain).object();
+                if (req.header.magic == MAGIC_PLEXUS_LINK_LIVE) {
+                    live_.append(payload);
+                    continue;
+                }
+                if (req.header.magic == MAGIC_PLEXUS_LINK_PING && autoPong_) {
+                    send(MAGIC_PLEXUS_LINK_PONG, { {"nonce", payload.value("nonce")} });
+                    continue;
+                }
+                received_.append(ProtocolClient::Frame{ req.header.magic, req.header.status, payload });
             }
             rx_.remove(0, offset);
             return true;
@@ -424,6 +474,8 @@ namespace synapsys::test {
         QTcpSocket socket_;
         QByteArray rx_;
         QVector<ProtocolClient::Frame> received_;
+        QVector<QJsonObject> live_;
+        bool autoPong_ = false;
     };
 
 }
