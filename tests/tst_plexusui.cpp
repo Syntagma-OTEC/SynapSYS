@@ -663,6 +663,39 @@ private slots:
             QVERIFY2(cp::hostOfRing(QString::fromLatin1(bad), false) == H::None, bad);
     }
 
+    void callRingAndRefusals() {
+        namespace cp = synapsys::voice::callpeers;
+        using H = cp::Host;
+        using R = cp::Refusal;
+        const cp::Flags none, host{ true, false }, relay{ false, true }, both{ true, true };
+
+        // A ring rings only when this server can play its part: voice when hosted here, a relay when hosted there.
+        QVERIFY(cp::canAnswer(H::Mine, host));
+        QVERIFY(cp::canAnswer(H::Mine, both));
+        QVERIFY(!cp::canAnswer(H::Mine, relay));
+        QVERIFY(!cp::canAnswer(H::Mine, none));
+        QVERIFY(cp::canAnswer(H::Theirs, relay));
+        QVERIFY(cp::canAnswer(H::Theirs, both));
+        QVERIFY(!cp::canAnswer(H::Theirs, host));
+        QVERIFY(!cp::canAnswer(H::Theirs, none));
+        QVERIFY(!cp::canAnswer(H::None, both));
+
+        // The words a callee reads: "callee" is hosted at the callee, "caller" at the caller.
+        QVERIFY(cp::canAnswer(cp::hostOfRing(QStringLiteral("callee"), false), host));
+        QVERIFY(!cp::canAnswer(cp::hostOfRing(QStringLiteral("callee"), false), relay));
+        QVERIFY(cp::canAnswer(cp::hostOfRing(QStringLiteral("caller"), false), relay));
+        QVERIFY(!cp::canAnswer(cp::hostOfRing(QStringLiteral("caller"), false), host));
+
+        // A refused ticket shows as a local call's would.
+        QCOMPARE(cp::refusalOf(QStringLiteral("PEER_UNREACHABLE")), R::NoAnswer);
+        QCOMPARE(cp::refusalOf(QStringLiteral("CALL_UNAVAILABLE")), R::NoAnswer);
+        QCOMPARE(cp::refusalOf(QStringLiteral("NOT_SUPPORTED")), R::Unavailable);
+        QCOMPARE(cp::refusalOf(QStringLiteral("NOT_LINKED")), R::Unavailable);
+        QCOMPARE(cp::refusalOf(QStringLiteral("RELAY_UNAVAILABLE")), R::RelayDown);
+        for (const char* other : { "CALLS_FULL", "RATE_LIMITED", "INVALID_FORMAT", "", "not_linked" })
+            QVERIFY2(cp::refusalOf(QString::fromLatin1(other)) == R::General, other);
+    }
+
     void callRelayTicket() {
         namespace cp = synapsys::voice::callpeers;
         const QJsonObject good{ {"urls", QJsonArray{ "turn:203.0.113.5:3479?transport=udp", "turn:203.0.113.5:3479?transport=tcp" }},

@@ -134,8 +134,9 @@ namespace synapsys::voice::lk {
         void unpublishSound();
 
         // Replayed on the GUI thread.
-        void onConnected(bool ok, const QString& error, const QList<QPair<QString, Remote>>& present, const QSet<quint64>& people);
-        void onPeer(quint64 userId, bool here);
+        void onConnected(bool ok, const QString& error, const QList<QPair<QString, Remote>>& present,
+                         const QHash<QString, quint64>& people);
+        void onPeer(const QString& identity, quint64 userId, bool here);
         /** @brief Finds what @p identity publishes; its own event may not say. */
         void lookUp(const std::string& identity);
         void onPublished(const QString& sid, const Remote& remote);
@@ -173,6 +174,7 @@ namespace synapsys::voice::lk {
         int bitrateKbps_ = 96;
         QHash<QString, Remote> remotes_;  ///< By track sid.
         QSet<quint64> peers_;             ///< Who else is in the room.
+        QHash<QString, quint64> identities_;  ///< Their identities in the room: permissions name these, a DM call's carry a device or slot.
 
         /** @brief This device's pictures: Screen at 0, Camera at 1. */
         struct OwnVideo {

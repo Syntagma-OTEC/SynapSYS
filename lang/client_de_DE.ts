@@ -944,6 +944,10 @@ Nicht mehr speichern?</translation>
             <source>label.linkKeyOldLine</source>
             <translation>%1 wurde mit einem Kontaktlink für den alten Schlüssel verifiziert.</translation>
         </message>
+        <message>
+            <source>label.callLineUnavailable</source>
+            <translation>Verpasster Anruf: Anrufe mit Leuten auf %1 sind hier nicht verfügbar.</translation>
+        </message>
     </context>
     <context>
         <name>DmSessionController</name>
@@ -24280,6 +24284,10 @@ Erreicht unter %2</translation>
         <message>
             <source>button.cancelRequest</source>
             <translation>Anfrage zurückziehen</translation>
+        </message>
+        <message>
+            <source>label.serverNoteCalls</source>
+            <translation>Name und Avatar von %1 zwischengespeichert. Anrufe werden über %2 und %1 weitergeleitet. Keine Tippanzeige über Server hinweg.</translation>
         </message>
     </context>
     <context>

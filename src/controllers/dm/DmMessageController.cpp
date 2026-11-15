@@ -706,6 +706,13 @@ QString DmMessageController::callLineText(const QString& outcome, bool byMe, con
     if (outcome == QLatin1String("declined")) return byMe ? tr("label.callLineDeclinedByMe").arg(peerName)
                                                           : tr("label.callLineDeclinedByPeer").arg(peerName);
     if (outcome == QLatin1String("noanswer")) return tr("label.callLineNoAnswer").arg(peerName);
+
+    // A ring from a linked server's person this server could not take (17g-4b): their server named, as it was then.
+    if (outcome.startsWith(QLatin1String("unavailable:"))) {
+        const QString server = outcome.mid(12).left(64);
+        return tr("label.callLineUnavailable").arg(server.isEmpty() ? QCoreApplication::translate("DmCallController", "label.callTheirServer")
+                                                                    : server);
+    }
     return tr("label.callLine");
 }
 
@@ -753,7 +760,8 @@ void DmMessageController::recordCall(const QString& peerUserId, const QString& o
 
     // A missed call shows in the list as anything new does.
     const QString line = callLineText(outcome, byMe, shownNameForUserId(peerUserId));
-    emit lastMessagePreviewChanged(peerUserId, line, outcome == QLatin1String("missed") && peerUserId != session_->currentDmPeerId());
+    const bool missed = outcome == QLatin1String("missed") || outcome.startsWith(QLatin1String("unavailable:"));
+    emit lastMessagePreviewChanged(peerUserId, line, missed && peerUserId != session_->currentDmPeerId());
 }
 
 // --- Sending ---

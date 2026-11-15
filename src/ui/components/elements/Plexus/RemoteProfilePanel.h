@@ -45,6 +45,12 @@ public:
      */
     void setActions(bool copyOffered, bool blocked, bool cancelOffered = false);
 
+    /**
+     * @brief Whether a call with them has a way (17g-4b: one server hosts, the other relays, as the call button has it):
+     *        the server note then says who relays it.
+     */
+    void setCallsRelayed(bool relayed);
+
     /** @brief "Copied" on the button for a moment. */
     void showCopied();
 
@@ -104,6 +110,7 @@ private:
     bool blocked_ = false;
     bool copied_ = false;
     bool cancelOffered_ = false;
+    bool callsRelayed_ = false;
     QPushButton* cancel_ = nullptr;
     QLabel* copyNote_ = nullptr;
     QPushButton* copy_ = nullptr;

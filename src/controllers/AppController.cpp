@@ -913,6 +913,8 @@ void AppController::connectSignals() {
     connect(messageController, &MessageController::ownCallFlagsReceived, dmCallController_, [this](bool host, bool relay) {
         dmCallController_->setOwnCallFlags({ host, relay });
     });
+    connect(messageController, &MessageController::imagesStored, dmCallController_,
+            &synapsys::controller::DmCallController::picturesChanged);
 
     // First contact (17b): contact links, the unverified banner, held requests; the words compared in a call.
     firstContactController_ = new synapsys::controller::FirstContactController(
@@ -1011,6 +1013,13 @@ void AppController::connectSignals() {
     firstContactController_->setHomeName(homeName);
     blockController_->setHomeName(homeName);
     plexusUiController_->setLeavePlace([this] { messageController->setCurrentChannelId(QString()); });
+
+    // The profile panel's note says who relays a call when one can be made (17g-4b), as the call button has it.
+    plexusUiController_->setCallWay([calls = QPointer<synapsys::controller::DmCallController>(dmCallController_)](const QString& peer) {
+        return calls && calls->hostFor(peer) != synapsys::voice::callpeers::Host::None;
+    });
+    connect(messageController, &MessageController::ownCallFlagsReceived, plexusUiController_,
+            &synapsys::controller::PlexusUiController::callWayChanged);
     plexusUiController_->connectSignals();
     connect(messageController, &MessageController::imagesStored, plexusUiController_,
             &synapsys::controller::PlexusUiController::picturesStored);

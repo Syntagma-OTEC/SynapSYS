@@ -224,12 +224,14 @@ public:
 
     void onParticipantConnected(livekit::Room&, const livekit::ParticipantConnectedEvent& ev) override {
         if (!ev.participant) return;
-        post([user = userOf(ev.participant->identity(), hostTag_)](LiveKitEngine* e) { e->onPeer(user, true); });
+        post([identity = QString::fromStdString(ev.participant->identity()), user = userOf(ev.participant->identity(), hostTag_)](
+                 LiveKitEngine* e) { e->onPeer(identity, user, true); });
     }
 
     void onParticipantDisconnected(livekit::Room&, const livekit::ParticipantDisconnectedEvent& ev) override {
         if (!ev.participant) return;
-        post([user = userOf(ev.participant->identity(), hostTag_)](LiveKitEngine* e) { e->onPeer(user, false); });
+        post([identity = QString::fromStdString(ev.participant->identity()), user = userOf(ev.participant->identity(), hostTag_)](
+                 LiveKitEngine* e) { e->onPeer(identity, user, false); });
     }
 
     void onActiveSpeakersChanged(livekit::Room&, const livekit::ActiveSpeakersChangedEvent& ev) override {
@@ -381,7 +383,7 @@ void LiveKitEngine::connectTo(const QString& url, const QString& token, const Ca
         bool ok = false;
         QString error;
         QList<QPair<QString, Remote>> present;
-        QSet<quint64> people;
+        QHash<QString, quint64> people;
         try {
             ok = room->connect(url, token, options);
         } catch (const std::exception& e) {
@@ -393,7 +395,7 @@ void LiveKitEngine::connectTo(const QString& url, const QString& token, const Ca
             for (const auto& weak : room->remoteParticipants()) {
                 const auto p = weak.lock();
                 if (!p) continue;
-                if (const quint64 user = userOf(p->identity(), hostTag)) people.insert(user);
+                if (const quint64 user = userOf(p->identity(), hostTag)) people.insert(QString::fromStdString(p->identity()), user);
                 for (const auto& [sid, pub] : p->trackPublications()) {
                     if (!pub) continue;
                     Remote r;
@@ -414,13 +416,15 @@ void LiveKitEngine::connectTo(const QString& url, const QString& token, const Ca
 }
 
 void LiveKitEngine::onConnected(bool ok, const QString& error, const QList<QPair<QString, Remote>>& present,
-                                const QSet<quint64>& people) {
+                                const QHash<QString, quint64>& people) {
     if (!ok) {
         finish(error, true);
         return;
     }
 
-    peers_ = people;
+    identities_ = people;
+    peers_.clear();
+    for (const quint64 user : people) peers_.insert(user);
     if (!peers_.isEmpty()) emit peersChanged();
 
     for (const auto& [sid, remote] : present) remotes_.insert(sid, remote);
@@ -556,11 +560,16 @@ void LiveKitEngine::applyPermissions() {
 
     std::vector<livekit::ParticipantTrackPermission> allowed;
     for (const TrackPermission& t : wanted) {
-        livekit::ParticipantTrackPermission p;
-        p.participant_identity = "u" + std::to_string(t.userId);
-        p.allow_all = t.all;
-        for (const QString& sid : t.sids) p.allowed_track_sids.push_back(sid.toStdString());
-        allowed.push_back(p);
+        // By each identity of theirs in the room (a DM call's carry a device or slot), else by the channel form u<id>.
+        QStringList names = identities_.keys(t.userId);
+        if (names.isEmpty()) names.append(QStringLiteral("u") + QString::number(t.userId));
+        for (const QString& name : names) {
+            livekit::ParticipantTrackPermission p;
+            p.participant_identity = name.toStdString();
+            p.allow_all = t.all;
+            for (const QString& sid : t.sids) p.allowed_track_sids.push_back(sid.toStdString());
+            allowed.push_back(p);
+        }
     }
 
     livekit::Room* room = room_.get();
@@ -726,9 +735,18 @@ void LiveKitEngine::onPublished(const QString& sid, const Remote& remote) {
     if (!remote.audio || remote.source == int(livekit::TrackSource::SOURCE_SCREENSHARE_AUDIO)) emit videosChanged();
 }
 
-void LiveKitEngine::onPeer(quint64 userId, bool here) {
-    if (!room_ || userId == 0 || here == peers_.contains(userId)) return;
-    if (here) peers_.insert(userId);
+void LiveKitEngine::onPeer(const QString& identity, quint64 userId, bool here) {
+    if (!room_ || userId == 0 || here == identities_.contains(identity)) return;
+    if (here) identities_.insert(identity, userId);
+    else identities_.remove(identity);
+
+    // The permissions name identities, so one that came or went is told again.
+    lastPermissions_.reset();
+    applyPermissions();
+
+    const bool present = std::find(identities_.cbegin(), identities_.cend(), userId) != identities_.cend();
+    if (present == peers_.contains(userId)) return;
+    if (present) peers_.insert(userId);
     else peers_.remove(userId);
     emit peersChanged();
 }
@@ -834,6 +852,7 @@ void LiveKitEngine::finish(const QString& reason, bool failedToJoin) {
     remotes_.clear();
     const bool hadPeers = !peers_.isEmpty();
     peers_.clear();
+    identities_.clear();
     if (hadPeers) emit peersChanged();
     keyed_ = false;
     micLive_ = false;

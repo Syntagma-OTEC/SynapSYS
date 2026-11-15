@@ -104,8 +104,12 @@ public:
     QToolButton* callButton() const { return call_; }
     QToolButton* videoCallButton() const { return videoCall_; }
 
-    /** @brief Shows a conversation's call buttons, or hides them; @p enabled false while a call with them goes on. */
-    void setCallButtons(bool shown, bool enabled);
+    /**
+     * @brief Shows a conversation's call buttons, or hides them; @p enabled false while a call with them goes on.
+     * @param unavailable Why no call can be made at all (17g-4b: with someone on a linked server when neither server can
+     *        host it), as their tooltip; the buttons are off then. Empty for their own tooltips.
+     */
+    void setCallButtons(bool shown, bool enabled, const QString& unavailable = QString());
 
     /** @brief How a conversation's keys stand, beside its name (17b, board UnverifiedBanner). */
     enum class Verification {

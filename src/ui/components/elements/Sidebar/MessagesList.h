@@ -8,6 +8,7 @@
 #pragma once
 
 #include <QAbstractButton>
+#include <QFont>
 #include <QFrame>
 
 class DmConversationsView;
@@ -33,6 +34,9 @@ public:
 
     QSize sizeHint() const override;
     QSize minimumSizeHint() const override;
+
+    /** @return The font its word is drawn in: a channel row's (Body, 17g-4b). */
+    QFont wordsFont() const;
 
 protected:
     void paintEvent(QPaintEvent* event) override;

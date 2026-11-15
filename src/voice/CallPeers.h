@@ -126,6 +126,37 @@ namespace synapsys::voice {
             return Host::None;
         }
 
+        /**
+         * @brief Whether a ring from a linked server's person can be answered here, by this server's own flags (17g-4b).
+         * @param host Whose server hosts it, from this side (hostOfRing(word, false)).
+         * @param own What this server offers (login profile).
+         * @return Hosted here: only with voice here. Hosted there: only with a relay here. Never for None.
+         */
+        inline bool canAnswer(Host host, Flags own) {
+            switch (host) {
+                case Host::Mine:   return own.host;
+                case Host::Theirs: return own.relay;
+                case Host::None:   break;
+            }
+            return false;
+        }
+
+        /** @brief How a refused ticket for a call across servers shows (17g-4b), as the local path shows its own. */
+        enum class Refusal {
+            NoAnswer,     ///< Their side cannot be reached for it: looks like nobody answered.
+            Unavailable,  ///< No call with that server's people: "Calls with people on %1 aren't available."
+            RelayDown,    ///< "Your server's call relay isn't reachable."
+            General       ///< The general line for the error, as for a local call (busy, try later, …).
+        };
+
+        /** @return How the ticket error @p error shows. */
+        inline Refusal refusalOf(const QString& error) {
+            if (error == QLatin1String("PEER_UNREACHABLE") || error == QLatin1String("CALL_UNAVAILABLE")) return Refusal::NoAnswer;
+            if (error == QLatin1String("NOT_SUPPORTED") || error == QLatin1String("NOT_LINKED")) return Refusal::Unavailable;
+            if (error == QLatin1String("RELAY_UNAVAILABLE")) return Refusal::RelayDown;
+            return Refusal::General;
+        }
+
         /** @return Whether @p url is a TURN address as a ticket may name it: turn: or turns:, printable, no spaces, short. */
         inline bool isRelayUrl(const QString& url) {
             if (url.size() < 6 || url.size() > 256) return false;

@@ -75,6 +75,9 @@ namespace synapsys::controller {
         /** @return Where a call with @p peer, someone on a linked server, would live; None when it cannot be made. */
         voice::callpeers::Host hostFor(const QString& peer) const;
 
+        /** @brief Pictures came in or were decoded: the ring card and the call are drawn again if theirs changed. */
+        void picturesChanged();
+
         /** @brief Answers the call that rings; @p withCamera turns the camera on. */
         void accept(bool withCamera);
         void decline();
@@ -181,6 +184,10 @@ namespace synapsys::controller {
         QString ownKey() const;
         /** @return How a linked server's person's server is named in a line: its alias here, or "their server". */
         QString serverOf(const QString& peer) const;
+        /** @return A linked server's person's server's alias here; empty when not known. */
+        QString aliasOf(const QString& peer) const;
+        /** @return The ring card's note: what accepting would end or leave; empty for nothing. */
+        QString acceptNote() const;
         QVector<StreamView> tiles() const;
 
         void openGoLive();
@@ -202,6 +209,7 @@ namespace synapsys::controller {
         QTimer* goneTimer_ = nullptr;   ///< The other side out of the room.
         QTimer* tick_ = nullptr;        ///< Clocks on the card, the panel, the left panel.
         IncomingCallCard* card_ = nullptr;
+        QString cardAvatar_;  ///< The picture the ring card was last given: drawn again only when it changes.
         ui::RingSound* ring_ = nullptr;
         QPointer<StreamWindow> window_;
         bool cameraPending_ = false;    ///< The camera goes on once the room is joined.

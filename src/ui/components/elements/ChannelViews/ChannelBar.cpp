@@ -256,12 +256,22 @@ ChannelBar::ChannelBar(QWidget* parent) : QWidget(parent) {
     row->addWidget(membersButton_, 0, Qt::AlignVCenter);
 }
 
-void ChannelBar::setCallButtons(bool shown, bool enabled) {
-    if (shown == call_->isVisible() && enabled == call_->isEnabled()) return;
+void ChannelBar::setCallButtons(bool shown, bool enabled, const QString& unavailable) {
+    // No way to call at all: off, and their tooltip says why (a server's alias in it stays text).
+    const bool on = enabled && unavailable.isEmpty();
+    const QString callTip = unavailable.isEmpty() ? QCoreApplication::translate("ChannelBar", "tooltip.call")
+                                                  : synapsys::ui::plainToolTip(unavailable);
+    const QString videoTip = unavailable.isEmpty() ? QCoreApplication::translate("ChannelBar", "tooltip.videoCall") : callTip;
+    call_->setToolTip(callTip);
+    videoCall_->setToolTip(videoTip);
+    call_->setAccessibleDescription(unavailable);
+    videoCall_->setAccessibleDescription(unavailable);
+
+    if (shown == call_->isVisible() && on == call_->isEnabled()) return;
     call_->setVisible(shown);
     videoCall_->setVisible(shown);
-    call_->setEnabled(enabled);
-    videoCall_->setEnabled(enabled);
+    call_->setEnabled(on);
+    videoCall_->setEnabled(on);
     refit();
 }
 

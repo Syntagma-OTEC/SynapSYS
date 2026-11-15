@@ -23,6 +23,10 @@ using namespace streampaint;
 namespace {
     // Board DMCallVoice: the panel's height with faces only, the faces, the gap between them.
     constexpr int kVoiceHeight = 340;
+
+    // The least it gives way to on a low window (800x480 with the call's line in the left column, 17g-4b): the faces,
+    // their names and the controls still whole.
+    constexpr int kVoiceLeast = 260;
     constexpr int kFace = 96;
     constexpr int kFaceGap = 64;
 
@@ -277,7 +281,7 @@ void DmCallPanel::refit() {
     compare_->setMinimumWidth(compare_->toolButtonStyle() == Qt::ToolButtonIconOnly ? kControl : 0);
 
     // Pictures take what the conversation leaves. Faces keep to the board's height, and grow to hold the
-    // panel where the window has room; where it has none, the panel scrolls and the call keeps its height.
+    // panel where the window has room; where it has none, the panel scrolls and the call gives way only so far.
     if (pictures_) {
         setMinimumHeight(260);
         setMaximumHeight(QWIDGETSIZE_MAX);
@@ -291,9 +295,11 @@ void DmCallPanel::refit() {
     const int around = comparing && compareScroll_->height() > 0 && height() > compareScroll_->height()
         ? height() - compareScroll_->height() : 16 + 12 + 14 + kControl;
     const int wanted = std::max(kVoiceHeight, comparing ? panelHeight + around : 0);
-    setMinimumHeight(kVoiceHeight);
+
+    // The board's height where the window has it; on a low one it gives way down to kVoiceLeast, never more.
+    setMinimumHeight(kVoiceLeast);
     setMaximumHeight(wanted);
-    setSizePolicy(QSizePolicy::Preferred, wanted > kVoiceHeight ? QSizePolicy::Preferred : QSizePolicy::Fixed);
+    setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Preferred);
     wantedHeight_ = wanted;
     updateGeometry();
 }

@@ -253,7 +253,8 @@ public slots:
     /**
      * @brief Writes a call's line into the conversation: kept with its history when both sides keep it.
      * @param peerUserId The other participant.
-     * @param outcome "ended:<seconds>", "missed", "declined" or "noanswer".
+     * @param outcome "ended:<seconds>", "missed", "declined", "noanswer", or "unavailable:<alias>": a ring from a linked
+     *        server's person this server cannot take (17g-4b), with their server's alias here (empty: "their server").
      * @param byMe Whether this side did it (declined) or started the call.
      */
     void recordCall(const QString& peerUserId, const QString& outcome, bool byMe);

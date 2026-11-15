@@ -944,6 +944,10 @@ Stop saving?</translation>
             <source>label.linkKeyOldLine</source>
             <translation>%1 was verified with a contact link for the old key.</translation>
         </message>
+        <message>
+            <source>label.callLineUnavailable</source>
+            <translation>Missed call: calls with people on %1 aren&apos;t available here.</translation>
+        </message>
     </context>
     <context>
         <name>DmSessionController</name>
@@ -24280,6 +24284,10 @@ Reached at %2</translation>
         <message>
             <source>button.cancelRequest</source>
             <translation>Cancel request</translation>
+        </message>
+        <message>
+            <source>label.serverNoteCalls</source>
+            <translation>Name and avatar cached from %1. Calls are relayed by %2 and %1. No typing across servers.</translation>
         </message>
     </context>
     <context>

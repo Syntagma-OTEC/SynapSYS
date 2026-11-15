@@ -150,6 +150,12 @@ void RemoteProfilePanel::setActions(bool copyOffered, bool blocked, bool cancelO
     refresh();
 }
 
+void RemoteProfilePanel::setCallsRelayed(bool relayed) {
+    if (callsRelayed_ == relayed) return;
+    callsRelayed_ = relayed;
+    refresh();
+}
+
 void RemoteProfilePanel::showCopied() {
     copied_ = true;
     refresh();
@@ -167,7 +173,7 @@ void RemoteProfilePanel::refresh() {
     // One call each: a name holding "%2" stays a name.
     serverHead_->setText(text("label.server"));
     serverLine_->setText(text("label.linkedBy").arg(alias_, home_));
-    serverNote_->setText(text("label.serverNote").arg(alias_));
+    serverNote_->setText(callsRelayed_ ? text("label.serverNoteCalls").arg(alias_, home_) : text("label.serverNote").arg(alias_));
     wordsHead_->setText(text("label.safetyWords"));
     wordsState_->setText(verified_ ? text("label.compared") : text("label.notCompared"));
     wordsState_->setProperty("verified", verified_);

@@ -22,10 +22,11 @@ namespace synapsys::test {
      *
      * Answers GetParticipant, RemoveParticipant and UpdateParticipant like
      * LiveKit's Twirp API: 200 with a body, or 404 for someone not in the
-     * room; ListParticipants with whoever is in it (17g-4). Who is in which
-     * room is up to the case (admit()): no media ever flows. Every call must
-     * carry an admin token for its room signed with kSecret, or it gets 401,
-     * as from LiveKit; each one is recorded.
+     * room; ListParticipants with whoever is in it (17g-4); ListRooms with
+     * every room someone is in (17g-4b). Who is in which room is up to the
+     * case (admit()): no media ever flows. Every call must carry an admin
+     * token for its room signed with kSecret (ListRooms: one that may list
+     * rooms), or it gets 401, as from LiveKit; each one is recorded.
      *
      * A GET (17g-4: a signal connection a host opens for a member of a linked
      * server) is recorded head and all: /rtc/validate is answered 200 and
@@ -155,14 +156,26 @@ namespace synapsys::test {
             // An admin token for this very room, or nothing.
             const QJsonObject claims = authorization.startsWith("Bearer ") ? verified(QString::fromLatin1(authorization.mid(7))) : QJsonObject{};
             const QJsonObject video = claims.value("video").toObject();
-            call.authorized = claims.value("iss").toString() == QLatin1String(kKey) && video.value("roomAdmin").toBool()
-                           && video.value("room").toString() == call.room;
+            const bool listing = call.method == QLatin1String("ListRooms");
+            call.authorized = claims.value("iss").toString() == QLatin1String(kKey)
+                           && (listing ? video.value("roomList").toBool()
+                                       : video.value("roomAdmin").toBool() && video.value("room").toString() == call.room);
 
             QMutexLocker lock(&mutex_);
             calls_.append(call);
             if (!call.authorized) {
                 *status = 401;
                 return R"({"code":"unauthenticated","msg":"invalid token"})";
+            }
+
+            // Every room with someone in it, as LiveKit lists a room (its name among other fields).
+            if (listing) {
+                QSet<QString> names;
+                for (const QString& who : present_) names.insert(who.left(who.indexOf(QLatin1Char('/'))));
+                QJsonArray rooms;
+                for (const QString& name : names) rooms.append(QJsonObject{ {"sid", "RM_" + name}, {"name", name}, {"emptyTimeout", 300} });
+                *status = 200;
+                return QJsonDocument(QJsonObject{ {"rooms", rooms} }).toJson(QJsonDocument::Compact);
             }
 
             // Everyone in the room.

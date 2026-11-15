@@ -27,7 +27,10 @@
  * the sweep ends a hosted call whose member stays away, takes out remote
  * participants no call holds, and ends a member's relayed call on a block;
  * and the other side's end ends a hosted call. A's own address never enters
- * the relay's allowlist.
+ * the relay's allowlist. LiveKit's own room list is swept too (as after a
+ * restart): remote participants in link rooms no call holds go, link or no
+ * link. A new key approved for a link drops the old server's media, and the
+ * relay's allowlist follows (17g-4b).
  */
 
 #include "support/ProtocolCase.h"
@@ -42,6 +45,7 @@
 #include <QTemporaryDir>
 
 using synapsys::test::DmSide;
+using synapsys::test::ExtraServer;
 using synapsys::test::FakeLinkPeer;
 using synapsys::test::FakeLiveKit;
 
@@ -1104,6 +1108,94 @@ private slots:
         for (const QJsonObject& o : p.peer.takeLive(1500))
             if (o.value("op").toString() == QLatin1String("open") && o.value("conn").toInt() == 2) ++opens;
         QVERIFY2(opens >= 7 && opens <= 9, qPrintable(QString::number(opens)));
+    }
+
+    void liveKitsRoomListIsSweptForStrays() {
+        REQUIRE_ALL();
+
+        // What a restart leaves at LiveKit: remote participants in link rooms no call holds (links A never had among them).
+        const QString tag = randomHex(16);
+        const QString gone = QStringLiteral("x987654_1_2");
+        const QString otherGone = QStringLiteral("x1_2_3");
+        const QString stray = QStringLiteral("r%1-5.%2").arg(tag, randomHex(16));
+        const QString otherStray = QStringLiteral("r%1-6.%2").arg(tag, randomHex(16));
+        const QString member = QStringLiteral("u1.%1").arg(randomHex(16));
+        const QString channel = QStringLiteral("c424242");
+        const QString notALinkRoom = QStringLiteral("x0424242_1_2");
+        const QString lookalike = QStringLiteral("r%1-7.%2").arg(tag, randomHex(16));
+        const auto cleaned = qScopeGuard([&] {
+            liveKit_.leave(gone, member);
+            liveKit_.leave(channel, lookalike);
+            liveKit_.leave(notALinkRoom, lookalike);
+        });
+        liveKit_.admit(gone, stray);
+        liveKit_.admit(gone, member);
+        liveKit_.admit(otherGone, otherStray);
+        liveKit_.admit(channel, lookalike);
+        liveKit_.admit(notALinkRoom, lookalike);
+
+        // Within a pass (two seconds under the test hooks): the remote ones go; members and other rooms stay untouched.
+        QTRY_VERIFY_WITH_TIMEOUT(!liveKit_.isIn(gone, stray) && !liveKit_.isIn(otherGone, otherStray), 8000);
+        QVERIFY(liveKit_.isIn(gone, member));
+        QVERIFY(liveKit_.isIn(channel, lookalike));
+        QVERIFY(liveKit_.isIn(notALinkRoom, lookalike));
+
+        // Listed with a token that may list rooms; only link rooms asked about, each with its own admin token.
+        bool listed = false;
+        for (const FakeLiveKit::Call& c : liveKit_.calls()) {
+            if (c.method == QLatin1String("ListRooms")) listed = listed || c.authorized;
+            if (c.method == QLatin1String("ListParticipants") && (c.room == channel || c.room == notALinkRoom))
+                QFAIL(qPrintable("a room that is no link's was asked about: " + c.room));
+        }
+        QVERIFY(listed);
+        QVERIFY(!liveKit_.callsOf(QStringLiteral("RemoveParticipant"), stray).isEmpty());
+        QVERIFY(liveKit_.callsOf(QStringLiteral("RemoveParticipant"), member).isEmpty());
+        QVERIFY(liveKit_.callsOf(QStringLiteral("RemoveParticipant"), lookalike).isEmpty());
+    }
+
+    void aNewKeyDropsTheOldServersMedia() {
+        REQUIRE_ALL();
+        QString why;
+
+        // B, a second server: A dials B's address for the played server and meets B's key there.
+        ExtraServer b;
+        QVERIFY2(b.start({}, &why), qPrintable(why));
+        ProtocolClient probe;
+        QVERIFY2(probe.open(b.port(), &why), qPrintable(why));
+        const QString fpB = synapsys::network::identityFingerprint(probe.serverIdentityKey());
+        probe.close();
+
+        Played p;
+        p.alias = QStringLiteral("petrel");
+        p.hex = hexOf(p.peer.fingerprint());
+        const auto unlinked = qScopeGuard([this] { unlink(QStringLiteral("petrel")); });
+        Frame f = ask(*admin_, MAGIC_PLEXUS_LINK_ADD, MAGIC_PLEXUS_LINK_ADD_RESPONSE,
+                      { {"alias", p.alias}, {"address", QStringLiteral("127.0.0.1:%1").arg(b.port())}, {"fingerprint", p.peer.fingerprint()} });
+        QVERIFY2(f.status == 0, qPrintable(describe(f.payload)));
+        QVERIFY(waitLink(*admin_, p.alias, [&](const QJsonObject& l) {
+            return l.value("state").toString() == QLatin1String("keyChanged") && hexOf(l.value("pendingFingerprint").toString()) == hexOf(fpB);
+        }, 20000));
+
+        // The pinned key comes in by itself and announces its media: the link carries it, the relay may send there.
+        p.peer.setFeatures(kWithCalls);
+        p.peer.setAutoPong(true);
+        QVERIFY2(p.peer.open(server_.port(), &why) && p.peer.hello(&why), qPrintable(why));
+        QVERIFY(waitLink(*admin_, p.alias, [](const QJsonObject& l) { return l.value("state").toString() == QLatin1String("up"); }, 10000));
+        announce(p, true, true, { "8.8.4.4" });
+        QVERIFY(waitLink(*admin_, p.alias, [](const QJsonObject& l) {
+            return l.value("media").toObject().value("ips").toArray() == QJsonArray{ "8.8.4.4" };
+        }));
+        QVERIFY(allowlistIs({ "8.8.4.4" }));
+
+        // B's key approved: another server now, so what the old one said of its media is gone, and the allowlist with it.
+        f = ask(*admin_, MAGIC_PLEXUS_LINK_APPROVE, MAGIC_PLEXUS_LINK_APPROVE_RESPONSE, { {"alias", p.alias}, {"fingerprint", fpB} });
+        QVERIFY2(f.status == 0, qPrintable(describe(f.payload)));
+        QVERIFY(p.peer.awaitDisconnect(5000));
+        QVERIFY(allowlistIs({}));
+        QVERIFY(waitLink(*admin_, p.alias, [&](const QJsonObject& l) {
+            return hexOf(l.value("fingerprint").toString()) == hexOf(fpB)
+                && l.value("media").toObject() == QJsonObject{ {"host", false}, {"relay", false}, {"ips", QJsonArray{}} };
+        }));
     }
 };
 

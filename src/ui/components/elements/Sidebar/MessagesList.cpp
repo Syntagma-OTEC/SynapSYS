@@ -65,6 +65,11 @@ QSize RequestsRow::minimumSizeHint() const {
     return QSize(0, synapsys::theme::DisplayPrefs::textPx(kRowHeight));
 }
 
+QFont RequestsRow::wordsFont() const {
+    // As large as a channel's name in the channel tree: Body, the app's size, regular (17g-4b).
+    return synapsys::theme::textFont(synapsys::theme::Text::Body, font());
+}
+
 void RequestsRow::enterEvent(QEnterEvent* event) {
     hovered_ = true;
     update();
@@ -114,7 +119,7 @@ void RequestsRow::paintEvent(QPaintEvent*) {
         right = pill.left() - kGap;
     }
 
-    const QFont words = synapsys::theme::textFont(synapsys::theme::Text::Meta, font());
+    const QFont words = wordsFont();
     const QFontMetrics fm(words);
     const QRect text(glyph.right() + 1 + kGap, r.top(), std::max(0, right - glyph.right() - kGap), r.height());
     p.setFont(words);
