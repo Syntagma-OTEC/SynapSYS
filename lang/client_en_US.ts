@@ -4399,6 +4399,14 @@ Open it in your mail app?</translation>
             <source>tooltip.reactedCount</source>
             <translation>%1 reacted with %2</translation>
         </message>
+        <message>
+            <source>tooltip.hubReplyInThread</source>
+            <translation>Reply in thread</translation>
+        </message>
+        <message>
+            <source>tooltip.hubRemovePost</source>
+            <translation>Remove post</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageModel</name>
@@ -7256,6 +7264,46 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
             <source>audit.detail.plexusHub</source>
             <translation>Hub: %1</translation>
         </message>
+        <message>
+            <source>audit.plexus.hub_role</source>
+            <translation>%1 changed a hub member&apos;s role</translation>
+        </message>
+        <message>
+            <source>audit.plexus.hub_kick</source>
+            <translation>%1 removed a member from a hub</translation>
+        </message>
+        <message>
+            <source>audit.plexus.hub_ban</source>
+            <translation>%1 banned a member from a hub</translation>
+        </message>
+        <message>
+            <source>audit.plexus.hub_unban</source>
+            <translation>%1 lifted a hub member&apos;s ban</translation>
+        </message>
+        <message>
+            <source>audit.plexus.hub_remove</source>
+            <translation>%1 removed a post in a hub</translation>
+        </message>
+        <message>
+            <source>audit.detail.hubMember</source>
+            <translation>Member: %1</translation>
+        </message>
+        <message>
+            <source>audit.detail.hubAuthor</source>
+            <translation>Author: %1</translation>
+        </message>
+        <message>
+            <source>audit.detail.hubBy</source>
+            <translation>By: %1</translation>
+        </message>
+        <message>
+            <source>audit.detail.hubRole</source>
+            <translation>Role: %1 (was %2)</translation>
+        </message>
+        <message>
+            <source>audit.detail.hubBanPosts</source>
+            <translation>Their posts in the hub were removed too</translation>
+        </message>
     </context>
     <context>
         <name>OwnerWelcomePage</name>
@@ -8153,6 +8201,10 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>label.threadPrivateSummary</source>
             <translation>Private · %1</translation>
+        </message>
+        <message>
+            <source>label.hubNoThreadsHint</source>
+            <translation>Reply in thread on a post to start one.</translation>
         </message>
     </context>
     <context>
@@ -11300,6 +11352,14 @@ What is being decided, and why now.
         <message>
             <source>label.hubHostedOn</source>
             <translation>%1 · hosted on %2</translation>
+        </message>
+        <message>
+            <source>tooltip.hubPinned</source>
+            <translation>Pinned messages</translation>
+        </message>
+        <message>
+            <source>tooltip.hubThreads</source>
+            <translation>Threads</translation>
         </message>
     </context>
     <context>
@@ -24533,6 +24593,10 @@ Reached at %2</translation>
             <source>action.hubLeave</source>
             <translation>Leave hub</translation>
         </message>
+        <message>
+            <source>action.hubEditChannels</source>
+            <translation>Edit channels…</translation>
+        </message>
     </context>
     <context>
         <name>HubView</name>
@@ -24592,7 +24656,7 @@ Reached at %2</translation>
         </message>
         <message>
             <source>error.hubNotAllowed</source>
-            <translation>Only hub admins can do that here.</translation>
+            <translation>Your rank in this hub does not allow that.</translation>
         </message>
         <message>
             <source>error.hubTooLong</source>
@@ -24781,6 +24845,102 @@ Reached at %2</translation>
         <message>
             <source>messageBox.hubLeave.body</source>
             <translation>Your posts stay on %1.</translation>
+        </message>
+        <message>
+            <source>label.hubModerator</source>
+            <translation>hub moderator</translation>
+        </message>
+        <message>
+            <source>label.hubYouModerator</source>
+            <translation>you · hub moderator</translation>
+        </message>
+        <message>
+            <source>label.hubAddressModerator</source>
+            <translation>%1 · hub moderator</translation>
+        </message>
+        <message>
+            <source>action.hubMakeAdmin</source>
+            <translation>Make hub admin</translation>
+        </message>
+        <message>
+            <source>action.hubMakeModerator</source>
+            <translation>Make hub moderator</translation>
+        </message>
+        <message>
+            <source>action.hubRemoveRole</source>
+            <translation>Remove hub role</translation>
+        </message>
+        <message>
+            <source>action.hubKick</source>
+            <translation>Remove from hub</translation>
+        </message>
+        <message>
+            <source>action.hubBan</source>
+            <translation>Ban from hub…</translation>
+        </message>
+        <message>
+            <source>messageBox.hubRemovePost.title</source>
+            <translation>Remove post?</translation>
+        </message>
+        <message>
+            <source>messageBox.hubRemovePost.body</source>
+            <translation>The post by %1 is taken down for everyone in %2.</translation>
+        </message>
+        <message>
+            <source>messageBox.hubOut.title</source>
+            <translation>Plexus Hub</translation>
+        </message>
+        <message>
+            <source>label.hubRemovedFrom</source>
+            <translation>You were removed from %1.</translation>
+        </message>
+        <message>
+            <source>label.hubBannedFrom</source>
+            <translation>You were banned from %1.</translation>
+        </message>
+        <message>
+            <source>error.hubBanned</source>
+            <translation>You are banned from this hub.</translation>
+        </message>
+        <message>
+            <source>error.hubNotMember</source>
+            <translation>That member is no longer in the hub.</translation>
+        </message>
+        <message>
+            <source>label.hubOneReply</source>
+            <translation>1 reply</translation>
+        </message>
+        <message>
+            <source>label.hubReplies</source>
+            <translation>%1 replies</translation>
+        </message>
+        <message>
+            <source>label.hubThreadSummary</source>
+            <translation>%1 · %2</translation>
+        </message>
+        <message>
+            <source>label.hubThread</source>
+            <translation>Thread</translation>
+        </message>
+        <message>
+            <source>label.hubThreadLine</source>
+            <translation>#%1 · %2</translation>
+        </message>
+        <message>
+            <source>placeholder.hubReplyInThread</source>
+            <translation>Reply in thread</translation>
+        </message>
+        <message>
+            <source>action.hubBlockOn</source>
+            <translation>Block on %1…</translation>
+        </message>
+        <message>
+            <source>messageBox.hubBlockFailed.title</source>
+            <translation>Not blocked</translation>
+        </message>
+        <message>
+            <source>error.hubBlockFailed</source>
+            <translation>The server did not block them (%1).</translation>
         </message>
     </context>
     <context>
@@ -24999,6 +25159,18 @@ Reached at %2</translation>
             <source>error.hubNotAllowedHere</source>
             <translation>That is not allowed: the server may be in the hub already, the hub may have 50 channels, or it is its last channel.</translation>
         </message>
+        <message>
+            <source>button.hubRoles</source>
+            <translation>Hub roles</translation>
+        </message>
+        <message>
+            <source>error.hubRolesNotAllowed</source>
+            <translation>That is not allowed: the owner keeps their rank, and a hub has at most 50 admins and moderators.</translation>
+        </message>
+        <message>
+            <source>error.hubRolesNotMember</source>
+            <translation>That member is not in the hub (any more).</translation>
+        </message>
     </context>
     <context>
         <name>HubNewDialog</name>
@@ -25083,6 +25255,131 @@ Reached at %2</translation>
         <message>
             <source>tooltip.hubChannelRemove</source>
             <translation>Remove</translation>
+        </message>
+    </context>
+    <context>
+        <name>HubBanDialog</name>
+        <message>
+            <source>label.hubBanTitle</source>
+            <translation>Ban %1 from %2?</translation>
+        </message>
+        <message>
+            <source>label.hubBanText</source>
+            <translation>They are taken out of %1 and cannot join again until they are unbanned.</translation>
+        </message>
+        <message>
+            <source>label.hubBanRemovePosts</source>
+            <translation>Also remove their posts in this hub</translation>
+        </message>
+        <message>
+            <source>button.hubBanConfirm</source>
+            <translation>Ban</translation>
+        </message>
+    </context>
+    <context>
+        <name>HubRolesDialog</name>
+        <message>
+            <source>label.hubRolesTitle</source>
+            <translation>Hub roles · %1</translation>
+        </message>
+        <message>
+            <source>button.close</source>
+            <translation>Close</translation>
+        </message>
+        <message>
+            <source>label.hubRolesText</source>
+            <translation>Ranks hold only in this hub. Moderators remove posts, pin and remove members; admins also ban, make moderators and keep the channels. As its host you can change any role but the owner&apos;s.</translation>
+        </message>
+        <message>
+            <source>label.hubRolesOwner</source>
+            <translation>Owner</translation>
+        </message>
+        <message>
+            <source>label.hubRolesNoOwner</source>
+            <translation>None: the account that made the hub is gone.</translation>
+        </message>
+        <message>
+            <source>label.hubRolesAdmins</source>
+            <translation>Admins · %1</translation>
+        </message>
+        <message>
+            <source>label.hubRolesModerators</source>
+            <translation>Moderators · %1</translation>
+        </message>
+        <message>
+            <source>label.hubRolesBanned</source>
+            <translation>Banned · %1</translation>
+        </message>
+        <message>
+            <source>label.hubRolesNoBans</source>
+            <translation>Nobody is banned.</translation>
+        </message>
+        <message>
+            <source>button.hubRolesRole</source>
+            <translation>Role</translation>
+        </message>
+        <message>
+            <source>button.hubRolesRemove</source>
+            <translation>Remove role</translation>
+        </message>
+        <message>
+            <source>button.hubUnban</source>
+            <translation>Unban</translation>
+        </message>
+        <message>
+            <source>action.hubMakeAdmin</source>
+            <translation>Make hub admin</translation>
+        </message>
+        <message>
+            <source>action.hubMakeModerator</source>
+            <translation>Make hub moderator</translation>
+        </message>
+        <message>
+            <source>label.hubRolesAdd</source>
+            <translation>Give a member a role</translation>
+        </message>
+        <message>
+            <source>placeholder.hubRolesSearch</source>
+            <translation>Find a member by name</translation>
+        </message>
+        <message>
+            <source>label.hubRolesRole</source>
+            <translation>Role</translation>
+        </message>
+        <message>
+            <source>label.hubRankModerator</source>
+            <translation>Moderator</translation>
+        </message>
+        <message>
+            <source>label.hubRankAdmin</source>
+            <translation>Admin</translation>
+        </message>
+        <message>
+            <source>button.hubRolesGive</source>
+            <translation>Give role</translation>
+        </message>
+    </context>
+    <context>
+        <name>HubBlockDialog</name>
+        <message>
+            <source>label.hubBlockTitle</source>
+            <translation>Block %1 on %2?</translation>
+        </message>
+        <message>
+            <source>label.hubBlockText</source>
+            <translation>Their posts, replies and reactions in hubs are hidden from every member of %1.</translation>
+        </message>
+        <message>
+            <source>label.hubBlockHosted</source>
+            <translation>%1 hosts %2, so they are also banned from it and from every other hub hosted on %1.</translation>
+        </message>
+        <message>
+            <source>label.hubBlockUndo</source>
+            <translation>You can unblock them in Server settings › Plexus.</translation>
+        </message>
+        <message>
+            <source>button.hubBlockConfirm</source>
+            <translation>Block</translation>
         </message>
     </context>
 </TS>

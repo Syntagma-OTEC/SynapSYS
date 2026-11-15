@@ -1072,6 +1072,16 @@ void AppController::connectSignals() {
 
     hubUiController_ = new synapsys::controller::HubUiController(hubController_, uiController->chatPage(), session_, prompts_, this);
     hubUiController_->setHomeName(homeName);
+    // The host's operator of a hub hosted here keeps its channels unsigned, as Settings does (17g-6a, C6).
+    hubUiController_->setOperatorTest([this] { return session_->can(model::Administrator) || session_->isOwner(); });
+    // An operator's block of a hub member of a server not linked here goes as Settings' does (17g-6a E2E).
+    hubUiController_->setPlexusSender([this](quint32 magic, const QJsonObject& body) {
+        socketManager->sendPlexusRequest(magic, body);
+        return socketManager->isConnected();
+    });
+    connect(messageController, &MessageController::plexusFrame, hubUiController_, [this](quint32 magic, const QJsonObject& obj) {
+        if (magic == MAGIC_PLEXUS_USER_BLOCK_RESPONSE) hubUiController_->onUserBlockAnswered(obj);
+    });
     hubUiController_->setLeavePlace([this] { messageController->setCurrentChannelId(QString()); });
     hubUiController_->setReactionPicker([this](const QRect& anchor, std::function<void(const QString&)> chosen) {
         reactionController_->pick(anchor, std::move(chosen));

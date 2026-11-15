@@ -47,6 +47,7 @@ public:
         int members = 0;
         bool joining = false;     ///< Not joined: a join is on its way.
         bool mayJoin = true;      ///< Not joined: this server lets its members join.
+        bool mayEditChannels = false; ///< Joined: the viewer keeps its channels (hub admins and up, or the host's operator; 17g-6a).
         QVector<Channel> channels;
     };
 
@@ -66,7 +67,7 @@ public:
     /** @brief A joined channel's unread count, its row changed in place (finding 7). */
     void setUnread(const QString& hubKey, const QString& channelId, int count);
 
-    /** @brief Opens a joined hub's header menu at @p at (global), as a right click does: Leave hub. */
+    /** @brief Opens a joined hub's header menu at @p at (global), as a right click does: Edit channels…, Leave hub. */
     void openHeaderMenu(const QString& hubKey, const QPoint& at);
 
     /** @return The words of every row, for the UI harness. */
@@ -78,6 +79,12 @@ signals:
 
     /** @brief "Leave hub" from a joined hub's header menu (finding 11). */
     void leaveRequested(const QString& hubKey);
+
+    /** @brief "Edit channels…" from a joined hub's header menu (17g-6a, C6). */
+    void editChannelsRequested(const QString& hubKey);
+
+    /** @brief A joined hub's header menu opens: its ranks may be wanted (17g-6a). */
+    void headerMenuOpened(const QString& hubKey);
 
 protected:
     void changeEvent(QEvent* event) override;

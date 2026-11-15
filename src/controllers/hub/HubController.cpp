@@ -77,6 +77,14 @@ void HubController::onFrame(quint32 magic, const QJsonObject& obj) {
         case MAGIC_HUB_OP_STATE:         onOpState(obj); break;
         case MAGIC_HUB_EVENT:            onEvent(obj); break;
         case MAGIC_HUB_AVATAR_RESPONSE:  onAvatar(obj); break;
+        case MAGIC_HUB_PINS_RESPONSE:    onPins(obj); break;
+        case MAGIC_HUB_THREADS_RESPONSE: onThreads(obj); break;
+        case MAGIC_HUB_OUT:              onOut(obj); break;
+        case MAGIC_HUB_CHANNEL_RESPONSE:
+            // The host's operator's own change from the Hubs list (C6): said to the pop-up, the list follows.
+            emit channelAnswered(ok(obj) ? QString() : errorWord(obj.value(QLatin1String("error"))));
+            refresh();
+            break;
         case MAGIC_HUB_JOIN_RESPONSE: {
             const QString key = hubKey(obj.value(QLatin1String("hostFp")).toString(), obj.value(QLatin1String("hub")).toString());
             if (!ok(obj)) emit joinFailed(key, errorWord(obj.value(QLatin1String("error"))));
@@ -116,6 +124,9 @@ void HubController::onConnected() {
     if (isOpen()) {
         fetchNewest();
         fetchMembers(openHub_);
+        if (!threadRoot_.isEmpty()) fetchThread(0);
+        if (pins_.shown) fetchPins();
+        if (threads_.shown) fetchThreads();
     }
 }
 
@@ -141,7 +152,17 @@ void HubController::onDisconnected() {
     listPending_ = false;
     listAgain_ = false;
     historyPending_ = false;
+    repliesPending_ = false;
+    pins_.pending = false;
+    pins_.dirty = false;
+    threads_.pending = false;
+    threads_.dirty = false;
+    pinsInFlight_ = 0;
+    threadsInFlight_ = 0;
     membersPending_.clear();
+    membersDirty_.clear();
+    // What was fetched may have changed meanwhile: asked again when shown.
+    for (MembersState& m : members_) m.stale = true;
     picturesInFlight_ = 0;
     picturesAsked_.clear();
 }
@@ -173,6 +194,9 @@ void HubController::peersChanged() {
     recheck();
     emit postsChanged();
     emit hubsChanged();
+    emit threadChanged();
+    emit pinsChanged();
+    emit threadsChanged();
 }
 
 void HubController::refresh() {
@@ -240,6 +264,9 @@ void HubController::onList(const QJsonObject& obj) {
             if (!wasUp && open->up) {
                 fetchNewest();
                 fetchMembers(openHub_);
+                if (!threadRoot_.isEmpty()) fetchThread(0);
+                if (pins_.shown) fetchPins();
+                if (threads_.shown) fetchThreads();
             }
             markRead(openHub_, openChannel_);
         }
@@ -311,6 +338,8 @@ bool HubController::open(const QString& key, const QString& channelId) {
     }
 
     const bool sameHub = key == openHub_;
+    closeThread();
+    dropLists(true);
     openHub_ = key;
     openChannel_ = channelId;
     posts_.clear();
@@ -321,6 +350,9 @@ bool HubController::open(const QString& key, const QString& channelId) {
     markRead(key, channelId);
     fetchNewest();
     if (!sameHub || !members_.value(key).complete) fetchMembers(key);
+    // A Pinned or Threads page left open follows to the channel opened.
+    if (pins_.shown) fetchPins();
+    if (threads_.shown) fetchThreads();
     emit postsChanged();
     emit unreadChanged();
     return true;
@@ -328,6 +360,8 @@ bool HubController::open(const QString& key, const QString& channelId) {
 
 void HubController::close() {
     if (openHub_.isEmpty()) return;
+    closeThread();
+    dropLists();
     openHub_.clear();
     openChannel_.clear();
     posts_.clear();
@@ -357,6 +391,11 @@ void HubController::loadOlder() {
 }
 
 void HubController::onHistory(const QJsonObject& obj) {
+    // A thread's page (protocol 65: HUB_HISTORY with thread, echoed in the answer).
+    if (obj.value(QLatin1String("thread")).isString() && !obj.value(QLatin1String("thread")).toString().isEmpty()) {
+        onThreadHistory(obj);
+        return;
+    }
     const QString key = hubKey(obj.value(QLatin1String("hostFp")).toString(), obj.value(QLatin1String("hub")).toString());
     if (key != openHub_ || obj.value(QLatin1String("channel")).toString() != openChannel_) return;
     historyPending_ = false;
@@ -456,7 +495,7 @@ void HubController::markMine(Post& post) const {
 bool HubController::settle(const QString& key, const QString& postId) {
     // A waiting post whose postId the host shows (history or event, any channel of the hub) was stored (finding 4a).
     for (int i = 0; i < waiting_.size(); ++i)
-        if (waiting_[i].op == QLatin1String("post") && waiting_[i].postId == postId && waiting_[i].hubKey() == key) {
+        if (waiting_[i].shown() && waiting_[i].postId == postId && waiting_[i].hubKey() == key) {
             waiting_.removeAt(i);
             saveSoon();
             emit waitingChanged();
@@ -468,6 +507,16 @@ bool HubController::settle(const QString& key, const QString& postId) {
 bool HubController::takePost(Post post, bool fromEvent) {
     post.authorFp = ownOrFp(post.authorFp);
     settle(openHub_, post.postId);
+
+    // A reply never shows in the channel (E6); a post taken down goes as a deleted one does (E4).
+    if (post.isReply()) return false;
+    if (post.removed) {
+        const bool had = posts_.contains(post.seq);
+        posts_.remove(post.seq);
+        checks_.remove(post.seq);
+        if (post.postId == threadRoot_) closeThread();
+        return had;
+    }
 
     // History says "mine" exactly for the member who asked; an event to a remote member does not (the actor rule).
     if (fromEvent) {
@@ -489,20 +538,126 @@ bool HubController::takePost(Post post, bool fromEvent) {
         const bool had = held.has_value();
         posts_.remove(post.seq);
         checks_.remove(post.seq);
+        // The open thread's root deleted (a history page after a reconnect too): the thread closes.
+        if (post.postId == threadRoot_ && post.deleted) closeThread();
         return had;
     }
-    // The host's reaction counts go with any version (D6).
+    // The host's reaction counts, pin and replies go with any version (D6: host-trusted, not signed).
     merged->first.reactions = post.reactions;
+    merged->first.pinned = post.pinned;
+    merged->first.replies = post.replies;
+    merged->first.repliesLast = post.repliesLast;
     posts_.insert(post.seq, merged->first);
     checks_.insert(post.seq, merged->second);
+
+    // The open thread's root as the list holds it now: an edit or a new count reaches the thread's top too.
+    if (post.postId == threadRoot_ && threadRootPost_) {
+        threadRootPost_ = merged->first;
+        threadRootCheck_ = merged->second;
+        emit threadChanged();
+    }
     return true;
 }
 
 void HubController::onEvent(const QJsonObject& obj) {
     const QString key = hubKey(obj.value(QLatin1String("hostFp")).toString(), obj.value(QLatin1String("hub")).toString());
+    const QString kind = obj.value(QLatin1String("kind")).toString();
+    if (!hub(key)) return;
+
+    // A rank changed (protocol 65): the host's word, for menus, the composer and the members' lines.
+    if (kind == QLatin1String("role")) {
+        const QJsonObject target = obj.value(QLatin1String("target")).toObject();
+        const QString fp = target.value(QLatin1String("fp")).toString();
+        const QString id = userIdOf(target.value(QLatin1String("userId")));
+        const auto rank = hubwire::rankOf(obj.value(QLatin1String("role")).toString());
+        if (!isHostFp(fp) || id.isEmpty() || !rank || *rank == Rank::Owner) return;
+        MembersState& m = members_[key];
+        const QString mk = memberKey(ownOrFp(fp), id);
+        if (*rank == Rank::Member) m.roles.remove(mk);
+        else if (m.roles.contains(mk) || m.roles.size() <= kRoleHoldersMax) m.roles.insert(mk, *rank);
+        m.admins.removeAll(mk);
+        if (*rank == Rank::Admin) m.admins.append(mk);
+        emit membersChanged(key);
+        if (isSelf(fp, id)) emit hubsChanged();
+        return;
+    }
+
+    // Someone else was taken out (E4): gone from the members list; this account's own is HUB_OUT.
+    if (kind == QLatin1String("out") || kind == QLatin1String("left")) {
+        // Taken out, or gone on their own or with their account: out of the list, its counts down; their cards stay so
+        // their posts still verify.
+        const QJsonObject target = obj.value(QLatin1String("target")).toObject();
+        const QString fp = target.value(QLatin1String("fp")).toString();
+        const QString id = userIdOf(target.value(QLatin1String("userId")));
+        if (!isHostFp(fp) || id.isEmpty() || !members_.contains(key)) return;
+        MembersState& m = members_[key];
+        const QString mk = memberKey(ownOrFp(fp), id);
+        if (m.order.removeAll(mk) > 0) {
+            m.total = std::max(0, m.total - 1);
+            for (ServerEntry& s : m.servers)
+                if (s.fp == ownOrFp(fp)) s.members = std::max(0, s.members - 1);
+        }
+        m.roles.remove(mk);
+        m.admins.removeAll(mk);
+        emit membersChanged(key);
+        return;
+    }
+
+    // A member joined (or joined again): in the list at once, shown only once their card verifies (D5).
+    if (kind == QLatin1String("joined")) {
+        const auto c = parseCard(obj.value(QLatin1String("card")).toObject());
+        auto srv = parseServer(obj.value(QLatin1String("server")).toObject());
+        if (!c || !members_.contains(key)) return;
+        MembersState& m = members_[key];
+        Card card = *c;
+        card.fp = ownOrFp(card.fp);
+        // Their server as the host reports it, when the list lacks it (a server that just took part): the key D5 may use.
+        if (srv && ownOrFp(srv->fp) == card.fp && m.servers.size() < kServersMax) {
+            srv->fp = card.fp;
+            const bool known = std::any_of(m.servers.begin(), m.servers.end(), [&](const ServerEntry& s) { return s.fp == card.fp; });
+            if (!known) {
+                srv->members = 0;
+                m.servers.append(*srv);
+                cardOk_.clear();
+            }
+        }
+        addCard(key, card);
+        if (!cardOk(key, card)) {
+            emit membersChanged(key);
+            return;
+        }
+        const QString mk = card.key();
+        if (!m.order.contains(mk) && m.order.size() < kMembersMax) {
+            m.order.append(mk);
+            m.total += 1;
+            for (ServerEntry& s : m.servers)
+                if (s.fp == card.fp) s.members += 1;
+        }
+        if (key == openHub_) {
+            recheck();
+            emit postsChanged();
+        }
+        emit membersChanged(key);
+        return;
+    }
+
+    // Many changed at once (a server left or was removed): the list again, once, when it shows; else when it opens.
+    if (kind == QLatin1String("members")) {
+        if (!members_.contains(key)) return;
+        members_[key].stale = true;
+        if (key == openHub_ && membersShown_) fetchMembers(key);
+        return;
+    }
+
+    // The hub's channels changed: the list says how.
+    if (kind == QLatin1String("channels")) {
+        refresh();
+        return;
+    }
+
     const QString channelId = obj.value(QLatin1String("channel")).toString();
     auto post = parsePost(obj.value(QLatin1String("post")).toObject());
-    if (!post || !isHexId(channelId) || !hub(key)) return;
+    if (!post || !isHexId(channelId)) return;
     // The act's card and the post's (one per signing key that signed it).
     takeCards(key, obj.value(QLatin1String("cards")).toArray());
     if (obj.contains(QLatin1String("card"))) takeCards(key, QJsonArray{ obj.value(QLatin1String("card")) });
@@ -524,10 +679,36 @@ void HubController::onEvent(const QJsonObject& obj) {
         }
     }
 
+    // A reply lives in its root's thread: never the channel's history, never its newest seq (E6).
+    if (post->isReply()) {
+        onReplyEvent(key, channelId, std::move(*post), obj.value(QLatin1String("root")).toObject());
+        return;
+    }
+
+    // Pins: the open list follows from its first page (E7).
+    const bool openChannel = key == openHub_ && channelId == openChannel_;
+    if (openChannel && (kind == QLatin1String("pin") || kind == QLatin1String("unpin") || post->removed || post->deleted)) {
+        // While the page shows, once (coalesced); hidden, what it held is stale and is asked for when it opens again.
+        if (pins_.shown) fetchPins();
+        else pins_ = ListState();
+    }
+    // A root taken down or deleted leaves the threads list, and the open thread closes.
+    if (openChannel && (post->removed || post->deleted)) {
+        const auto drop = [&](ListState& list) {
+            const auto before = list.posts.size();
+            list.posts.erase(std::remove_if(list.posts.begin(), list.posts.end(), [&](const Post& p) { return p.postId == post->postId; }),
+                             list.posts.end());
+            return list.posts.size() != before;
+        };
+        if (drop(threads_)) emit threadsChanged();
+        if (drop(pins_)) emit pinsChanged();
+        if (threadRoot_ == post->postId) closeThread();
+    }
+
     // The channel's newest seq moves on, open or not: what is not open becomes unread (D10); said only when a count changed.
     const int unreadBefore = unread(key, channelId);
     for (Hub& h : hubs_)
-        if (h.key() == key)
+        if (h.key() == key && kind == QLatin1String("post"))
             for (Channel& c : h.channels)
                 if (c.id == channelId && post->seq > c.last) c.last = post->seq;
 
@@ -562,11 +743,18 @@ void HubController::markRead(const QString& key, const QString& channelId) {
 
 void HubController::fetchMembers(const QString& key) {
     const Hub* h = hub(key);
-    if (!h || !connected_ || membersPending_.contains(key)) return;
+    if (!h || !connected_) return;
+    // One fetch at a time: asked again meanwhile, once more after it (a burst of members {} events costs one).
+    if (membersPending_.contains(key)) {
+        membersDirty_.insert(key);
+        return;
+    }
     MembersState& m = members_[key];
-    m.order.clear();
+    // The list stays as it is until the first page replaces it.
     m.complete = false;
+    m.stale = false;
     m.failed = false;
+    m.ranksOnly = false;
     membersPending_.insert(key, 0);
     send(MAGIC_HUB_MEMBERS, QJsonObject{ { "hostFp", h->hostFp }, { "hub", h->hub }, { "offset", 0 }, { "limit", kMembersPage } });
 }
@@ -576,11 +764,14 @@ void HubController::onMembers(const QJsonObject& obj) {
     const auto pending = membersPending_.constFind(key);
     if (pending == membersPending_.constEnd()) return;
     const int offset = *pending;
+    // The page asked for only (the answer echoes its offset; another's page, as Settings' Hub roles asks, is not ours).
+    if (obj.contains(QLatin1String("offset")) && obj.value(QLatin1String("offset")).toInt(-1) != offset) return;
     membersPending_.remove(key);
     const Hub* h = hub(key);
     if (!h) return;
     if (!ok(obj)) {
         members_[key].failed = true;
+        membersDirty_.remove(key);
         emit membersChanged(key);
         return;
     }
@@ -589,7 +780,16 @@ void HubController::onMembers(const QJsonObject& obj) {
     {
         MembersState& state = members_[key];
         state.total = page.total;
+        // The ranks come on every page (protocol 65): the newest word counts.
+        if (offset == 0 || !page.roles.isEmpty()) {
+            state.roles.clear();
+            for (auto it = page.roles.constBegin(); it != page.roles.constEnd(); ++it) {
+                const int slash = it.key().indexOf(QLatin1Char('/'));
+                state.roles.insert(ownOrFp(it.key().left(slash)) + it.key().mid(slash), it.value());
+            }
+        }
         if (offset == 0) {
+            state.order.clear();
             for (QString& admin : page.admins) {
                 const int slash = admin.indexOf(QLatin1Char('/'));
                 admin = ownOrFp(admin.left(slash)) + admin.mid(slash);
@@ -611,11 +811,12 @@ void HubController::onMembers(const QJsonObject& obj) {
     MembersState& state = members_[key];
     const int got = int(obj.value(QLatin1String("members")).toArray().size());
     const int next = offset + got;
-    if (got > 0 && next < std::min(state.total, kMembersMax) && state.order.size() < kMembersMax) {
+    if (got > 0 && next < std::min(state.total, kMembersMax) && state.order.size() < kMembersMax && !state.ranksOnly) {
         membersPending_.insert(key, next);
         send(MAGIC_HUB_MEMBERS, QJsonObject{ { "hostFp", h->hostFp }, { "hub", h->hub }, { "offset", next }, { "limit", kMembersPage } });
     } else {
-        state.complete = true;
+        state.complete = !state.ranksOnly;   // a ranks-only page leaves the members to fetch when the hub opens
+        if (membersDirty_.remove(key)) fetchMembers(key);
     }
 
     if (key == openHub_) {
@@ -644,7 +845,23 @@ const Card* HubController::card(const QString& key, const QString& fp, const QSt
 }
 
 bool HubController::isAdmin(const QString& key, const QString& fp, const QString& userId) const {
-    return members(key).admins.contains(memberKey(ownOrFp(fp), userId));
+    return rankOf(key, fp, userId) >= Rank::Admin;
+}
+
+Rank HubController::rankOf(const QString& key, const QString& fp, const QString& userId) const {
+    const MembersState& m = members(key);
+    const QString mk = memberKey(ownOrFp(fp), userId);
+    const Rank held = m.roles.value(mk, Rank::Member);
+    // admins (owner and admins) as 17g-5 said it: at least admin.
+    return held < Rank::Admin && m.admins.contains(mk) ? Rank::Admin : held;
+}
+
+Rank HubController::myRank(const QString& key) const {
+    return identity_.userId ? rankOf(key, QString(), identity_.userId()) : Rank::Member;
+}
+
+bool HubController::isSelf(const QString& fp, const QString& userId) const {
+    return ownOrFp(fp).isEmpty() && identity_.userId && !userId.isEmpty() && userId == identity_.userId();
 }
 
 bool HubController::mayPost(const QString& key, const QString& channelId) const {
@@ -652,7 +869,12 @@ bool HubController::mayPost(const QString& key, const QString& channelId) const 
     const Channel* c = channel(key, channelId);
     if (!h || !c || !h->joined) return false;
     if (!c->announcement) return true;
-    return identity_.userId && isAdmin(key, QString(), identity_.userId());
+    return mayAdminister(myRank(key));
+}
+
+bool HubController::mayEditChannels(const QString& key) const {
+    const Hub* h = hub(key);
+    return h && h->joined && mayAdminister(myRank(key));
 }
 
 const ServerEntry* HubController::server(const QString& key, const QString& fp) const {
@@ -740,16 +962,23 @@ Verdict HubController::verifyPost(const Post& post) const {
 
 void HubController::recheck() {
     // Held posts are the verified versions, or the failed ones as they came: checked again with the cards held now.
-    for (auto it = posts_.begin(); it != posts_.end(); ++it) {
-        const Verdict v = verifyPost(it.value());
-        if (v.check == Check::Valid && it->edited && !v.editValid) {
-            it->edited = false;
-            it->editText.clear();
-            it->editSig.clear();
-            it->editTime = 0;
+    const auto again = [this](QMap<qint64, Post>& posts, QHash<qint64, Check>& checks) {
+        for (auto it = posts.begin(); it != posts.end(); ++it) {
+            const Verdict v = verifyPost(it.value());
+            if (v.check == Check::Valid && it->edited && !v.editValid) {
+                it->edited = false;
+                it->editText.clear();
+                it->editSig.clear();
+                it->editTime = 0;
+            }
+            checks.insert(it.key(), v.check);
         }
-        checks_.insert(it.key(), v.check);
-    }
+    };
+    again(posts_, checks_);
+    again(replies_, replyChecks_);
+    if (threadRootPost_) threadRootCheck_ = verifyPost(*threadRootPost_).check;
+    for (ListState* list : { &pins_, &threads_ })
+        for (const Post& p : list->posts) list->checks.insert(p.postId, verifyPost(p).check);
 }
 
 // --- Acts ----------------------------------------------------------------------------------------------------
@@ -758,38 +987,46 @@ bool HubController::sign(WaitingOp& op) const {
     const Hub* h = hub(op.hubKey());
     if (!h || !identity_.signPrivateKey || !identity_.serverKey || !identity_.userId) return false;
     const Act a{ hostKey(*h), op.hub, op.channel, identity_.serverKey(), identity_.userId(), op.op, op.postId, op.timeMs,
-                 payloadOf(op.op, op.text, op.emoji) };
+                 payloadFor(op) };
     op.sig = signAct(identity_.signPrivateKey(), a);
     return op.sig.size() == 64;
 }
 
 HubController::ActError HubController::act(const QString& op, const QString& postId, const QString& text, const QString& emoji) {
-    const Hub* h = hub(openHub_);
-    if (!h || !h->joined || !channel(openHub_, openChannel_)) return ActError::NotFound;
-
-    // Posts and the other acts are capped apart, so hidden acts never keep a post from going (finding 4d).
-    const bool isPost = op == QLatin1String("post");
-    const int same = int(std::count_if(waiting_.begin(), waiting_.end(), [&](const WaitingOp& w) {
-        return (w.op == QLatin1String("post")) == isPost;
-    }));
-    if (same >= kWaitingMax) return ActError::Full;
-
     WaitingOp w;
-    w.hostFp = h->hostFp;
-    w.hub = h->hub;
     w.channel = openChannel_;
-    w.opId = newId();
     w.op = op;
     w.postId = postId;
-    w.timeMs = now();
     w.text = text;
     w.emoji = emoji;
+    return actIn(openHub_, w);
+}
+
+HubController::ActError HubController::actIn(const QString& key, WaitingOp w) {
+    const Hub* h = hub(key);
+    if (!h || !h->joined) return ActError::NotFound;
+    if (!isHubAct(w.op) && !channel(key, w.channel)) return ActError::NotFound;
+
+    // What the list shows and the other acts are capped apart, so hidden acts never keep a post from going (finding 4d).
+    const bool shown = w.shown();
+    const int same = int(std::count_if(waiting_.begin(), waiting_.end(), [&](const WaitingOp& x) { return x.shown() == shown; }));
+    if (same >= kWaitingMax) return ActError::Full;
+
+    w.hostFp = h->hostFp;
+    w.hub = h->hub;
+    w.opId = newId();
+    // A member act names the hub as its channel and itself as its post (protocol 65), so each is used once.
+    if (isHubAct(w.op)) {
+        w.channel = h->hub;
+        w.postId = w.opId;
+    }
+    w.timeMs = now();
     w.queuedMs = w.timeMs;
     if (hostKey(*h).isEmpty() || !sign(w)) return ActError::NoKey;
 
-    if ((op == QLatin1String("react") || op == QLatin1String("unreact")) && myReactions_.size() < 10000) {
-        const QString mark = openHub_ + QLatin1Char('|') + postId + QLatin1Char('|') + emoji;
-        if (op == QLatin1String("react")) myReactions_.insert(mark);
+    if ((w.op == QLatin1String("react") || w.op == QLatin1String("unreact")) && myReactions_.size() < 10000) {
+        const QString mark = key + QLatin1Char('|') + w.postId + QLatin1Char('|') + w.emoji;
+        if (w.op == QLatin1String("react")) myReactions_.insert(mark);
         else myReactions_.remove(mark);
     }
     waiting_.append(w);
@@ -812,33 +1049,24 @@ HubController::ActError HubController::edit(const QString& postId, const QString
     const QString text = typed.trimmed();
     if (text.isEmpty()) return ActError::Empty;
     if (!textFits(text)) return ActError::TooLong;
-    bool mine = false;
-    for (const Post& p : posts_)
-        if (p.postId == postId && !p.deleted) mine = p.authorFp.isEmpty() && identity_.userId && p.authorId == identity_.userId();
-    if (!mine) return ActError::NotAllowed;
+    const auto p = findPost(postId);
+    if (!p || p->deleted || !isSelf(p->authorFp, p->authorId)) return ActError::NotAllowed;
     return act(QStringLiteral("edit"), postId, text, QString());
 }
 
 HubController::ActError HubController::remove(const QString& postId) {
-    bool mine = false;
-    for (const Post& p : posts_)
-        if (p.postId == postId && !p.deleted) mine = p.authorFp.isEmpty() && identity_.userId && p.authorId == identity_.userId();
-    if (!mine) return ActError::NotAllowed;
+    const auto p = findPost(postId);
+    if (!p || p->deleted || !isSelf(p->authorFp, p->authorId)) return ActError::NotAllowed;
     return act(QStringLiteral("delete"), postId, QString(), QString());
 }
 
 HubController::ActError HubController::react(const QString& postId, const QString& emoji, bool on) {
     if (!isEmoji(emoji)) return ActError::NotAllowed;
-    bool found = false;
-    int kinds = 0;
+    const auto p = findPost(postId);
+    if (!p || p->deleted) return ActError::NotFound;
+    const int kinds = int(p->reactions.size());
     bool had = false;
-    for (const Post& p : posts_)
-        if (p.postId == postId && !p.deleted) {
-            found = true;
-            kinds = p.reactions.size();
-            for (const Reaction& r : p.reactions) had = had || r.emoji == emoji;
-        }
-    if (!found) return ActError::NotFound;
+    for (const Reaction& r : p->reactions) had = had || r.emoji == emoji;
     if (on && !had && kinds >= kDistinctEmojiMax) return ActError::Full;
     return act(on ? QStringLiteral("react") : QStringLiteral("unreact"), postId, QString(), emoji);
 }
@@ -848,16 +1076,20 @@ void HubController::refuseOrExpire(int index, WaitingOp::State state, const QStr
     WaitingOp& w = waiting_[index];
 
     // A post sent again after a Retry, refused as its postId is taken: the first one was stored (finding 4b).
-    if (w.op == QLatin1String("post") && w.retried && error == QLatin1String("NOT_ALLOWED")) {
+    if (w.shown() && w.retried && error == QLatin1String("NOT_ALLOWED")) {
         const QString key = w.hubKey();
+        const bool reply = w.op == QLatin1String("reply");
         waiting_.removeAt(index);
-        if (key == openHub_) fetchNewest();
+        if (key == openHub_) {
+            if (reply && !threadRoot_.isEmpty()) fetchThread(0);
+            else if (!reply) fetchNewest();
+        }
         return;
     }
 
     // Edits, deletes and reactions are not shown while they wait: they go, and say why (finding 4c); a reaction's
     // mark here is taken back (finding 12).
-    if (w.op != QLatin1String("post")) {
+    if (!w.shown()) {
         const QString mark = w.hubKey() + QLatin1Char('|') + w.postId + QLatin1Char('|') + w.emoji;
         if (w.op == QLatin1String("react")) myReactions_.remove(mark);
         else if (w.op == QLatin1String("unreact") && myReactions_.size() < 10000) myReactions_.insert(mark);
@@ -983,6 +1215,542 @@ void HubController::leave(const QString& key) {
     const Hub* h = hub(key);
     if (!h || !h->joined || !connected_) return;
     send(MAGIC_HUB_LEAVE, QJsonObject{ { "hostFp", h->hostFp }, { "hub", h->hub } });
+}
+
+// --- Pins and threads (protocol 65) --------------------------------------------------------------------------
+
+QVector<Post> HubController::takeListPage(const QJsonArray& list, QHash<QString, Check>& checks, int max) {
+    QVector<Post> out;
+    QSet<QString> seen;
+    for (const QJsonValue& v : list) {
+        if (out.size() >= max) break;
+        auto p = parsePost(v.toObject());
+        // Main posts only, never one deleted or taken down, each once.
+        if (!p || p->isReply() || p->deleted || p->removed || seen.contains(p->postId)) continue;
+        seen.insert(p->postId);
+        p->authorFp = ownOrFp(p->authorFp);
+        const Verdict verdict = verifyPost(*p);
+        if (verdict.check == Check::Valid && p->edited && !verdict.editValid) {
+            p->edited = false;
+            p->editText.clear();
+            p->editSig.clear();
+            p->editTime = 0;
+        }
+        checks.insert(p->postId, verdict.check);
+        out.append(*p);
+    }
+    return out;
+}
+
+void HubController::setPinsShown(bool shown) {
+    if (pins_.shown == shown) return;
+    if (!shown) {
+        pins_ = ListState();
+        return;
+    }
+    pins_.shown = true;
+    fetchPins();
+}
+
+void HubController::setThreadsShown(bool shown) {
+    if (threads_.shown == shown) return;
+    if (!shown) {
+        threads_ = ListState();
+        return;
+    }
+    threads_.shown = true;
+    fetchThreads();
+}
+
+void HubController::fetchPins() {
+    const Hub* h = hub(openHub_);
+    if (!h || !connected_ || !pins_.shown) return;
+    // One page at a time: asked again meanwhile, it is asked once more when the one on its way is in (review 1).
+    if (pins_.pending) {
+        pins_.dirty = true;
+        return;
+    }
+    pins_.pending = true;
+    pins_.dirty = false;
+    pins_.asked = 0;
+    ++pinsInFlight_;
+    send(MAGIC_HUB_PINS, QJsonObject{ { "hostFp", h->hostFp }, { "hub", h->hub }, { "channel", openChannel_ }, { "offset", 0 } });
+}
+
+void HubController::loadMorePins() {
+    const Hub* h = hub(openHub_);
+    if (!h || !connected_ || !pins_.shown || pins_.pending || pins_.dirty || !pins_.more) return;
+    pins_.pending = true;
+    pins_.asked = pins_.next;
+    ++pinsInFlight_;
+    send(MAGIC_HUB_PINS, QJsonObject{ { "hostFp", h->hostFp }, { "hub", h->hub }, { "channel", openChannel_ },
+                                      { "offset", int(pins_.next) } });
+}
+
+void HubController::onPins(const QJsonObject& obj) {
+    const QString key = hubKey(obj.value(QLatin1String("hostFp")).toString(), obj.value(QLatin1String("hub")).toString());
+    // Only the newest answer counts: one asked before the page closed and opened again is older.
+    if (pinsInFlight_ > 0) --pinsInFlight_;
+    if (pinsInFlight_ > 0) return;
+    if (key != openHub_ || obj.value(QLatin1String("channel")).toString() != openChannel_ || !pins_.pending || !pins_.shown) return;
+    pins_.pending = false;
+
+    // Asked again meanwhile (a pin, an unpin, a post gone): this answer may be stale; the first page again instead.
+    if (pins_.dirty) {
+        fetchPins();
+        return;
+    }
+    if (!ok(obj)) {
+        pins_.failed = true;
+        pins_.loaded = true;
+        emit pinsChanged();
+        return;
+    }
+    takeCards(key, obj.value(QLatin1String("cards")).toArray());
+
+    // A first page replaces what was held; a later one adds to it.
+    const bool first = pins_.asked == 0;
+    QHash<QString, Check> checks = first ? QHash<QString, Check>() : pins_.checks;
+    QVector<Post> page = takeListPage(obj.value(QLatin1String("posts")).toArray(), checks, kPinsMax);
+    if (first) pins_.posts.clear();
+    for (const Post& p : std::as_const(page)) {
+        if (pins_.posts.size() >= kPinsMax) break;
+        if (std::none_of(pins_.posts.begin(), pins_.posts.end(), [&](const Post& x) { return x.postId == p.postId; })) pins_.posts.append(p);
+    }
+    pins_.checks = checks;
+    // The next page from where this one ended, as the host counts (offset + posts.size()).
+    pins_.next = pins_.asked + std::min<qint64>(obj.value(QLatin1String("posts")).toArray().size(), kPinsMax);
+    pins_.more = obj.value(QLatin1String("more")).toBool() && pins_.posts.size() < kPinsMax && !page.isEmpty();
+    pins_.loaded = true;
+    pins_.failed = false;
+    emit pinsChanged();
+}
+
+void HubController::fetchThreads() {
+    const Hub* h = hub(openHub_);
+    if (!h || !connected_ || !threads_.shown) return;
+    if (threads_.pending) {
+        threads_.dirty = true;
+        return;
+    }
+    threads_.pending = true;
+    threads_.dirty = false;
+    threads_.asked = 0;
+    ++threadsInFlight_;
+    send(MAGIC_HUB_THREADS, QJsonObject{ { "hostFp", h->hostFp }, { "hub", h->hub }, { "channel", openChannel_ }, { "limit", kThreadsPage } });
+}
+
+void HubController::loadMoreThreads() {
+    const Hub* h = hub(openHub_);
+    if (!h || !connected_ || !threads_.shown || threads_.pending || threads_.dirty || !threads_.more || threads_.posts.isEmpty()) return;
+    threads_.pending = true;
+    threads_.asked = threads_.posts.last().repliesLast;
+    ++threadsInFlight_;
+    send(MAGIC_HUB_THREADS, QJsonObject{ { "hostFp", h->hostFp }, { "hub", h->hub }, { "channel", openChannel_ },
+                                         { "before", double(threads_.asked) }, { "limit", kThreadsPage } });
+}
+
+void HubController::onThreads(const QJsonObject& obj) {
+    const QString key = hubKey(obj.value(QLatin1String("hostFp")).toString(), obj.value(QLatin1String("hub")).toString());
+    if (threadsInFlight_ > 0) --threadsInFlight_;
+    if (threadsInFlight_ > 0) return;
+    if (key != openHub_ || obj.value(QLatin1String("channel")).toString() != openChannel_ || !threads_.pending || !threads_.shown) return;
+    threads_.pending = false;
+    if (threads_.dirty) {
+        fetchThreads();
+        return;
+    }
+    threads_.loaded = true;
+    if (!ok(obj)) {
+        threads_.failed = true;
+        emit threadsChanged();
+        return;
+    }
+    threads_.failed = false;
+    takeCards(key, obj.value(QLatin1String("cards")).toArray());
+
+    // A first page replaces what was held; a later one adds to it.
+    const bool first = threads_.asked == 0;
+    if (first) {
+        threads_.posts.clear();
+        threads_.checks.clear();
+    }
+    const QVector<Post> page = takeListPage(obj.value(QLatin1String("roots")).toArray(), threads_.checks, kThreadsPage);
+    for (const Post& p : page) {
+        if (p.replies <= 0 || threads_.posts.size() >= kPostsKept) continue;
+        if (std::none_of(threads_.posts.begin(), threads_.posts.end(), [&](const Post& x) { return x.postId == p.postId; })) threads_.posts.append(p);
+    }
+    threads_.more = obj.value(QLatin1String("more")).toBool() && !page.isEmpty() && threads_.posts.size() < kPostsKept;
+    emit threadsChanged();
+}
+
+void HubController::dropLists(bool keepShown) {
+    const bool pinsShown = keepShown && pins_.shown, threadsShown = keepShown && threads_.shown;
+    pins_ = ListState();
+    threads_ = ListState();
+    pins_.shown = pinsShown;
+    threads_.shown = threadsShown;
+}
+
+void HubController::setMembersShown(bool shown) {
+    membersShown_ = shown;
+    if (!shown || !isOpen()) return;
+    const MembersState& m = members(openHub_);
+    if (m.stale || (!m.complete && !membersPending_.contains(openHub_))) fetchMembers(openHub_);
+}
+
+void HubController::reloadOpen() {
+    if (!isOpen()) return;
+    fetchNewest();
+    fetchMembers(openHub_);
+    if (pins_.shown) fetchPins();
+    if (threads_.shown) fetchThreads();
+    if (!threadRoot_.isEmpty()) fetchThread(0);
+}
+
+bool HubController::ranksKnown(const QString& key) const {
+    if (membersPending_.contains(key)) return true;
+    const auto it = members_.constFind(key);
+    return it != members_.constEnd() && (it->complete || it->ranksOnly || !it->order.isEmpty());
+}
+
+void HubController::fetchRanks(const QString& key) {
+    const Hub* h = hub(key);
+    if (!h || !h->joined || !connected_ || ranksKnown(key)) return;
+    MembersState& m = members_[key];
+    m.ranksOnly = true;
+    m.failed = false;
+    membersPending_.insert(key, 0);
+    send(MAGIC_HUB_MEMBERS, QJsonObject{ { "hostFp", h->hostFp }, { "hub", h->hub }, { "offset", 0 }, { "limit", kMembersPage } });
+}
+
+std::optional<Post> HubController::findPost(const QString& postId) const {
+    for (const Post& p : posts_)
+        if (p.postId == postId) return p;
+    if (threadRootPost_ && threadRootPost_->postId == postId) return threadRootPost_;
+    for (const Post& p : replies_)
+        if (p.postId == postId) return p;
+    for (const ListState* list : { &pins_, &threads_ })
+        for (const Post& p : list->posts)
+            if (p.postId == postId) return p;
+    return std::nullopt;
+}
+
+bool HubController::openThread(const QString& rootPostId) {
+    if (!isOpen()) return false;
+    const auto root = findPost(rootPostId);
+    if (!root || root->isReply() || root->deleted || root->removed) return false;
+    if (threadRoot_ == rootPostId) return true;
+    threadRoot_ = rootPostId;
+    threadRootPost_ = root;
+    threadRootCheck_ = verifyPost(*root).check;
+    replies_.clear();
+    replyChecks_.clear();
+    repliesMore_ = false;
+    fetchThread(0);
+    emit threadChanged();
+    return true;
+}
+
+void HubController::closeThread() {
+    if (threadRoot_.isEmpty()) return;
+    threadRoot_.clear();
+    threadRootPost_.reset();
+    threadRootCheck_ = Check::NoCard;
+    replies_.clear();
+    replyChecks_.clear();
+    repliesMore_ = false;
+    repliesPending_ = false;
+    emit threadChanged();
+}
+
+void HubController::fetchThread(qint64 before) {
+    const Hub* h = hub(openHub_);
+    if (!h || !connected_ || threadRoot_.isEmpty()) return;
+    repliesPending_ = true;
+    repliesBefore_ = before;
+    QJsonObject body{ { "hostFp", h->hostFp }, { "hub", h->hub }, { "channel", openChannel_ }, { "thread", threadRoot_ }, { "limit", kHistoryPage } };
+    if (before > 0) body["before"] = double(before);
+    send(MAGIC_HUB_HISTORY, body);
+}
+
+void HubController::loadOlderReplies() {
+    if (repliesPending_ || !repliesMore_ || replies_.isEmpty()) return;
+    fetchThread(replies_.firstKey());
+}
+
+void HubController::onThreadHistory(const QJsonObject& obj) {
+    const QString key = hubKey(obj.value(QLatin1String("hostFp")).toString(), obj.value(QLatin1String("hub")).toString());
+    if (key != openHub_ || obj.value(QLatin1String("channel")).toString() != openChannel_
+        || obj.value(QLatin1String("thread")).toString() != threadRoot_ || threadRoot_.isEmpty())
+        return;
+    repliesPending_ = false;
+    if (!ok(obj)) {
+        // The root is gone (deleted, removed, or no main post): the thread closes; anything else keeps what is held.
+        if (errorWord(obj.value(QLatin1String("error"))) == QLatin1String("NOT_FOUND")) closeThread();
+        else emit threadChanged();
+        return;
+    }
+    takeCards(key, obj.value(QLatin1String("cards")).toArray());
+    const QJsonArray list = obj.value(QLatin1String("posts")).toArray();
+    int taken = 0;
+    for (const QJsonValue& v : list) {
+        if (++taken > kHistoryPage) break;
+        if (auto p = parsePost(v.toObject()); p && p->thread == threadRoot_) takeReply(std::move(*p), false);
+    }
+    if (repliesBefore_ != 0 || replies_.size() <= list.size()) repliesMore_ = obj.value(QLatin1String("more")).toBool();
+    while (replies_.size() > kRepliesKept) {
+        replyChecks_.remove(replies_.firstKey());
+        replies_.remove(replies_.firstKey());
+        repliesMore_ = true;
+    }
+    // The root's checks again with the cards this page brought.
+    if (threadRootPost_) threadRootCheck_ = verifyPost(*threadRootPost_).check;
+    emit threadChanged();
+}
+
+bool HubController::takeReply(Post post, bool fromEvent) {
+    post.authorFp = ownOrFp(post.authorFp);
+    settle(openHub_, post.postId);
+    if (post.removed) {
+        const bool had = replies_.contains(post.seq);
+        replies_.remove(post.seq);
+        replyChecks_.remove(post.seq);
+        return had;
+    }
+    if (fromEvent) {
+        markMine(post);
+    } else {
+        for (const Reaction& r : post.reactions) {
+            const QString mark = openHub_ + QLatin1Char('|') + post.postId + QLatin1Char('|') + r.emoji;
+            if (r.mine && myReactions_.size() < 10000) myReactions_.insert(mark);
+            else if (!r.mine) myReactions_.remove(mark);
+        }
+    }
+
+    // As posts are: only what verifies is applied (finding 10).
+    const Verdict verdict = verifyPost(post);
+    std::optional<std::pair<Post, Check>> held;
+    if (const auto it = replies_.constFind(post.seq); it != replies_.constEnd()) held = std::make_pair(*it, replyChecks_.value(post.seq));
+    auto merged = merge(held, post, verdict);
+    if (!merged) {
+        const bool had = held.has_value();
+        replies_.remove(post.seq);
+        replyChecks_.remove(post.seq);
+        return had;
+    }
+    merged->first.reactions = post.reactions;
+    replies_.insert(post.seq, merged->first);
+    replyChecks_.insert(post.seq, merged->second);
+    return true;
+}
+
+void HubController::onReplyEvent(const QString& key, const QString& channelId, Post post, const QJsonObject& root) {
+    settle(key, post.postId);
+    if (key != openHub_ || channelId != openChannel_) return;
+
+    // The root's summary as the host counts it (host-trusted, like reaction counts).
+    const QString rootId = root.value(QLatin1String("postId")).toString();
+    if (rootId == post.thread) {
+        const QJsonObject replies = root.value(QLatin1String("replies")).toObject();
+        const qint64 count = replies.value(QLatin1String("count")).toInteger(-1);
+        const qint64 last = replies.value(QLatin1String("last")).toInteger(0);
+        if (count >= 0 && count <= 1000000 && last >= 0) setRootReplies(rootId, int(count), last);
+    }
+
+    // The open thread's reply: in place, or added at the end.
+    if (post.thread != threadRoot_) return;
+    const qint64 seq = post.seq;
+    const bool added = !replies_.contains(seq);
+    const bool changed = takeReply(std::move(post), true);
+    while (replies_.size() > kRepliesKept) {
+        replyChecks_.remove(replies_.firstKey());
+        replies_.remove(replies_.firstKey());
+        repliesMore_ = true;
+    }
+    if (changed) emit replyChanged(seq, added && replies_.contains(seq));
+}
+
+void HubController::setRootReplies(const QString& postId, int count, qint64 last) {
+    for (auto it = posts_.begin(); it != posts_.end(); ++it)
+        if (it->postId == postId && (it->replies != count || it->repliesLast != last)) {
+            it->replies = count;
+            it->repliesLast = last;
+            emit postChanged(it.key(), false);
+        }
+    if (threadRootPost_ && threadRootPost_->postId == postId) {
+        threadRootPost_->replies = count;
+        threadRootPost_->repliesLast = last;
+    }
+
+    // The threads list: the root first now, its line new; one not listed yet comes with the next fetch.
+    if (!threads_.loaded) return;
+    for (int i = 0; i < threads_.posts.size(); ++i) {
+        if (threads_.posts[i].postId != postId) continue;
+        Post p = threads_.posts.takeAt(i);
+        p.replies = count;
+        p.repliesLast = last;
+        if (count > 0) threads_.posts.prepend(p);
+        emit threadsChanged();
+        return;
+    }
+    if (const auto p = findPost(postId); p && count > 0 && threads_.posts.size() < kPostsKept) {
+        Post fresh = *p;
+        fresh.replies = count;
+        fresh.repliesLast = last;
+        threads_.checks.insert(postId, verifyPost(fresh).check);
+        threads_.posts.prepend(fresh);
+        emit threadsChanged();
+    }
+}
+
+QVector<WaitingOp> HubController::waitingReplies() const {
+    QVector<WaitingOp> out;
+    if (threadRoot_.isEmpty()) return out;
+    for (const WaitingOp& w : waiting_)
+        if (w.op == QLatin1String("reply") && w.hubKey() == openHub_ && w.channel == openChannel_ && w.thread == threadRoot_) out.append(w);
+    return out;
+}
+
+void HubController::onOut(const QJsonObject& obj) {
+    const QString key = hubKey(obj.value(QLatin1String("hostFp")).toString(), obj.value(QLatin1String("hub")).toString());
+    const Hub* h = hub(key);
+    // Only out of a hub joined: a late or repeated one says nothing.
+    if (!h || !h->joined) return;
+    const QString reason = obj.value(QLatin1String("reason")).toString() == QLatin1String("banned") ? QStringLiteral("banned")
+                                                                                                    : QStringLiteral("removed");
+    const QString name = h->name;
+    for (Hub& x : hubs_)
+        if (x.key() == key) x.joined = false;
+    if (key == openHub_) close();
+    members_.remove(key);
+
+    // What waited for that hub goes nowhere now (its home server dropped it too): posts and replies show Not sent, the
+    // rest goes; nothing is sent again.
+    bool changed = false;
+    for (int i = waiting_.size() - 1; i >= 0; --i) {
+        if (waiting_[i].hubKey() != key) continue;
+        changed = true;
+        if (waiting_[i].shown()) {
+            waiting_[i].state = WaitingOp::State::Refused;
+            waiting_[i].error = reason == QLatin1String("banned") ? QStringLiteral("BANNED") : QStringLiteral("NOT_MEMBER");
+        } else {
+            waiting_.removeAt(i);
+        }
+    }
+    if (changed) {
+        saveSoon();
+        emit waitingChanged();
+    }
+    emit outOfHub(name, reason);
+    emit hubsChanged();
+    refresh();
+}
+
+// --- Moderation, roles and channels (protocol 65) ------------------------------------------------------------
+
+QString HubController::wireFp(const QString& fp) const {
+    return fp.isEmpty() ? ownFingerprint() : fp;
+}
+
+HubController::ActError HubController::reply(const QString& typed) {
+    const QString text = typed.trimmed();
+    if (text.isEmpty()) return ActError::Empty;
+    if (!textFits(text)) return ActError::TooLong;
+    if (threadRoot_.isEmpty() || !threadRootPost_) return ActError::NotFound;
+    // Every member replies in threads, announcement channels too (E6).
+    WaitingOp w;
+    w.channel = openChannel_;
+    w.op = QStringLiteral("reply");
+    w.postId = newId();
+    w.thread = threadRoot_;
+    w.text = text;
+    return actIn(openHub_, w);
+}
+
+HubController::ActError HubController::removeOther(const QString& postId) {
+    const auto p = findPost(postId);
+    if (!p || p->deleted || p->removed) return ActError::NotFound;
+    if (isSelf(p->authorFp, p->authorId) || !mayRemovePost(myRank(openHub_), rankOf(openHub_, p->authorFp, p->authorId)))
+        return ActError::NotAllowed;
+    return act(QStringLiteral("remove"), postId, QString(), QString());
+}
+
+HubController::ActError HubController::setPinned(const QString& postId, bool on) {
+    const auto p = findPost(postId);
+    if (!p || p->deleted || p->removed || p->isReply()) return ActError::NotFound;
+    if (!mayPin(myRank(openHub_))) return ActError::NotAllowed;
+    if (on && pins_.loaded && !pins_.more && pins_.posts.size() >= kPinsMax) return ActError::Full;
+    return act(on ? QStringLiteral("pin") : QStringLiteral("unpin"), postId, QString(), QString());
+}
+
+HubController::ActError HubController::setRank(const QString& key, const QString& fp, const QString& userId, Rank to) {
+    if (!isUserId(userId) || isSelf(fp, userId)) return ActError::NotAllowed;
+    if (!maySetRank(myRank(key), rankOf(key, fp, userId), to)) return ActError::NotAllowed;
+    // At most kRoleHoldersMax admins and moderators (E1): the host says so too.
+    if (to != Rank::Member && rankOf(key, fp, userId) == Rank::Member) {
+        int holders = 0;
+        for (const Rank r : members(key).roles) holders += r == Rank::Admin || r == Rank::Moderator ? 1 : 0;
+        if (holders >= kRoleHoldersMax) return ActError::Full;
+    }
+    WaitingOp w;
+    w.op = QStringLiteral("role");
+    w.targetFp = wireFp(ownOrFp(fp));
+    w.targetId = userId;
+    w.role = rankWord(to);
+    return actIn(key, w);
+}
+
+HubController::ActError HubController::kick(const QString& key, const QString& fp, const QString& userId) {
+    if (!isUserId(userId) || isSelf(fp, userId) || !mayKick(myRank(key), rankOf(key, fp, userId))) return ActError::NotAllowed;
+    WaitingOp w;
+    w.op = QStringLiteral("kick");
+    w.targetFp = wireFp(ownOrFp(fp));
+    w.targetId = userId;
+    return actIn(key, w);
+}
+
+HubController::ActError HubController::ban(const QString& key, const QString& fp, const QString& userId, bool removePosts) {
+    if (!isUserId(userId) || isSelf(fp, userId) || !mayBan(myRank(key), rankOf(key, fp, userId))) return ActError::NotAllowed;
+    WaitingOp w;
+    w.op = QStringLiteral("ban");
+    w.targetFp = wireFp(ownOrFp(fp));
+    w.targetId = userId;
+    w.removePosts = removePosts;
+    return actIn(key, w);
+}
+
+HubController::ActError HubController::unban(const QString& key, const QString& fp, const QString& userId) {
+    // A banned member holds no rank any more: admins and up lift bans.
+    if (!isUserId(userId) || !mayBan(myRank(key), Rank::Member)) return ActError::NotAllowed;
+    WaitingOp w;
+    w.op = QStringLiteral("unban");
+    w.targetFp = wireFp(ownOrFp(fp));
+    w.targetId = userId;
+    return actIn(key, w);
+}
+
+HubController::ActError HubController::channelAct(const QString& key, const QString& sub, const QString& channelId, const QString& name,
+                                                  const QString& type, int position) {
+    if (!mayEditChannels(key)) return ActError::NotAllowed;
+    WaitingOp w;
+    w.op = QStringLiteral("channel");
+    w.sub = sub;
+    w.targetChannel = sub == QLatin1String("add") ? QString() : channelId;
+    // The name as the host keeps it, signed as sent: cleaned before it is signed.
+    w.name = sub == QLatin1String("add") || sub == QLatin1String("rename") ? cleanName(name, kChannelNameMax) : QString();
+    w.type = sub == QLatin1String("add") ? type : QString();
+    w.position = sub == QLatin1String("move") || (sub == QLatin1String("add") && position >= 0) ? std::clamp(position, 0, 10000) : -1;
+    if (sub == QLatin1String("add") && w.type != QLatin1String("text") && w.type != QLatin1String("announcement")) return ActError::NotAllowed;
+    if ((sub == QLatin1String("add") || sub == QLatin1String("rename")) && w.name.isEmpty()) return ActError::Empty;
+    if (sub != QLatin1String("add") && !channel(key, channelId)) return ActError::NotFound;
+    if (sub != QLatin1String("add") && sub != QLatin1String("rename") && sub != QLatin1String("remove") && sub != QLatin1String("move"))
+        return ActError::NotAllowed;
+    return actIn(key, w);
+}
+
+void HubController::operatorChannel(const QJsonObject& body) {
+    send(MAGIC_HUB_CHANNEL, body);
 }
 
 // --- The hub file --------------------------------------------------------------------------------------------

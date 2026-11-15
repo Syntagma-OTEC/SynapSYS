@@ -66,13 +66,46 @@ namespace {
         return isLowerHex(s, 64) ? s : QString();
     }
 
-    const char* const kOps[] = { "post", "edit", "delete", "react", "unreact" };
+    const char* const kOps[] = { "post", "edit", "delete", "react", "unreact",
+                                 "reply", "remove", "pin", "unpin", "role", "kick", "ban", "unban", "channel" };
 
-    bool isOp(const QString& op) {
-        for (const char* known : kOps)
-            if (op == QLatin1String(known)) return true;
-        return false;
+    /** @return A member as a frame names them: {fp (64 hex, or empty for this server), userId}; nullopt otherwise. */
+    std::optional<QPair<QString, QString>> memberOf(const QJsonValue& v) {
+        const QJsonObject o = v.toObject();
+        const QString fp = o.value(QLatin1String("fp")).toString();
+        const QString id = userIdOf(o.value(QLatin1String("userId")));
+        if (!isHostFp(fp) || id.isEmpty()) return std::nullopt;
+        return qMakePair(fp, id);
     }
+}
+
+bool isOp(const QString& op) {
+    for (const char* known : kOps)
+        if (op == QLatin1String(known)) return true;
+    return false;
+}
+
+bool isHubAct(const QString& op) {
+    return op == QLatin1String("role") || op == QLatin1String("kick") || op == QLatin1String("ban") || op == QLatin1String("unban")
+        || op == QLatin1String("channel");
+}
+
+std::optional<Rank> rankOf(const QString& word) {
+    if (word == QLatin1String("owner")) return Rank::Owner;
+    if (word == QLatin1String("admin")) return Rank::Admin;
+    if (word == QLatin1String("moderator")) return Rank::Moderator;
+    if (word == QLatin1String("member")) return Rank::Member;
+    return std::nullopt;
+}
+
+QString rankWord(Rank rank) {
+    switch (rank) {
+        case Rank::Owner:     return QStringLiteral("owner");
+        case Rank::Admin:     return QStringLiteral("admin");
+        case Rank::Moderator: return QStringLiteral("moderator");
+        case Rank::Member:    return QStringLiteral("member");
+    }
+    return QStringLiteral("member");
 }
 
 // --- Shapes ------------------------------------------------------------------------------------------------
@@ -196,10 +229,31 @@ std::optional<Post> parsePost(const QJsonObject& obj) {
     p.authorId = userIdOf(author.value(QLatin1String("userId")));
     if (!isHostFp(p.authorFp) || p.authorId.isEmpty()) return std::nullopt;
 
+    // A reply names its root; a root says how many replies its thread holds (E6). A reply is never a root. A main post's
+    // thread may come as null: none.
+    if (const QJsonValue thread = obj.value(QLatin1String("thread")); !thread.isNull() && !thread.isUndefined()) {
+        p.thread = obj.value(QLatin1String("thread")).toString();
+        if (!isHexId(p.thread) || p.thread == p.postId) return std::nullopt;
+    }
+    if (!p.isReply()) {
+        const QJsonObject replies = obj.value(QLatin1String("replies")).toObject();
+        p.replies = countOf(replies.value(QLatin1String("count")), 1000000);
+        p.repliesLast = p.replies > 0 ? timeOf(replies.value(QLatin1String("last"))) : 0;
+        p.pinned = obj.value(QLatin1String("pinned")).toBool();
+    }
+
+    // Taken down by a moderator or with a ban (E4): like a deleted post, nothing of it is kept or shown.
+    if (obj.contains(QLatin1String("removed"))) {
+        p.removed = true;
+        p.pinned = false;
+        return p;
+    }
+
     // A deleted post keeps seq, postId, author and its signed delete, nothing else.
     if (obj.contains(QLatin1String("del"))) {
         const QJsonObject del = obj.value(QLatin1String("del")).toObject();
         p.deleted = true;
+        p.pinned = false;
         p.delTime = timeOf(del.value(QLatin1String("time")));
         p.delSig = base64Of(del.value(QLatin1String("sig")), 64);
         if (p.delSig.size() != 64) return std::nullopt;
@@ -281,6 +335,7 @@ Members parseMembers(const QJsonObject& obj) {
         const QString id = userIdOf(a.value(QLatin1String("userId")));
         if (isHostFp(fp) && !id.isEmpty()) m.admins.append(memberKey(fp, id));
     }
+    m.roles = parseRoleList(obj.value(QLatin1String("roles")).toArray());
     QSet<QString> seen;
     for (const QJsonValue& v : obj.value(QLatin1String("servers")).toArray()) {
         if (m.servers.size() >= kServersMax) break;
@@ -298,6 +353,59 @@ Members parseMembers(const QJsonObject& obj) {
         m.members.append(*c);
     }
     return m;
+}
+
+QHash<QString, Rank> parseRoleList(const QJsonArray& list) {
+    QHash<QString, Rank> out;
+    bool owner = false;
+    for (const QJsonValue& v : list) {
+        if (out.size() > kRoleHoldersMax) break;
+        const auto member = memberOf(v);
+        const auto rank = rankOf(v.toObject().value(QLatin1String("role")).toString());
+        if (!member || !rank || *rank == Rank::Member) continue;
+        const QString key = memberKey(member->first, member->second);
+        if (out.contains(key)) continue;
+        // One owner at most: a second one claimed is not believed.
+        if (*rank == Rank::Owner) {
+            if (owner) continue;
+            owner = true;
+        }
+        out.insert(key, *rank);
+    }
+    return out;
+}
+
+Roles parseRoles(const QJsonObject& obj) {
+    Roles r;
+    r.roles = parseRoleList(obj.value(QLatin1String("roles")).toArray());
+    QSet<QString> seen;
+    for (const QJsonValue& v : obj.value(QLatin1String("bans")).toArray()) {
+        if (r.bans.size() >= kBansShown) break;
+        const auto member = memberOf(v);
+        if (!member) continue;
+        const QString key = memberKey(member->first, member->second);
+        if (seen.contains(key)) continue;
+        seen.insert(key);
+        Ban b;
+        b.fp = member->first;
+        b.userId = member->second;
+        if (const auto by = memberOf(v.toObject().value(QLatin1String("by")))) {
+            b.byFp = by->first;
+            b.byId = by->second;
+        }
+        b.at = timeOf(v.toObject().value(QLatin1String("at")));
+        r.bans.append(b);
+    }
+    r.bansTotal = std::max(int(r.bans.size()), countOf(obj.value(QLatin1String("bansTotal")), 1000000));
+    seen.clear();
+    for (const QJsonValue& v : obj.value(QLatin1String("cards")).toArray()) {
+        if (r.cards.size() >= kRoleHoldersMax * 2 + kBansShown) break;
+        const auto c = parseCard(v.toObject());
+        if (!c || seen.contains(c->key())) continue;
+        seen.insert(c->key());
+        r.cards.append(*c);
+    }
+    return r;
 }
 
 Admin parseAdmin(const QJsonObject& obj) {
@@ -361,6 +469,19 @@ QByteArray payloadOf(const QString& op, const QString& text, const QString& emoj
     if (op == QLatin1String("post") || op == QLatin1String("edit")) return text.toUtf8();
     if (op == QLatin1String("react") || op == QLatin1String("unreact")) return emoji.toUtf8();
     return {};
+}
+
+QByteArray payloadFor(const WaitingOp& op) {
+    const auto member = [&] { return op.targetFp + QLatin1Char(':') + op.targetId; };
+    if (op.op == QLatin1String("reply")) return (op.thread + op.text).toUtf8();
+    if (op.op == QLatin1String("role")) return (member() + QLatin1Char(':') + op.role).toUtf8();
+    if (op.op == QLatin1String("kick") || op.op == QLatin1String("unban")) return member().toUtf8();
+    if (op.op == QLatin1String("ban")) return (member() + (op.removePosts ? QLatin1String(":1") : QLatin1String(":0"))).toUtf8();
+    if (op.op == QLatin1String("channel")) {
+        const QString position = op.position >= 0 ? QString::number(op.position) : QString();
+        return QStringList{ op.sub, op.targetChannel, op.type, position, op.name }.join(QLatin1Char('\n')).toUtf8();
+    }
+    return payloadOf(op.op, op.text, op.emoji);
 }
 
 QByteArray actMessage(const Act& act) {
@@ -438,9 +559,9 @@ Check checkPost(const Post& post, const QByteArray& hostKey, const QString& hub,
         return verifyAct(card->signPub, act, post.delSig) ? Check::Valid : Check::BadSignature;
     }
 
-    act.op = QStringLiteral("post");
+    act.op = post.isReply() ? QStringLiteral("reply") : QStringLiteral("post");
     act.timeMs = post.time;
-    act.payload = post.text.toUtf8();
+    act.payload = post.isReply() ? (post.thread + post.text).toUtf8() : post.text.toUtf8();
     if (!verifyAct(card->signPub, act, post.sig)) return Check::BadSignature;
     if (!post.edited) return Check::Valid;
 
@@ -481,9 +602,9 @@ Verdict verifyPost(const Post& post, const QByteArray& hostKey, const QString& h
         v.check = v.deleteValid ? Check::Valid : Check::BadSignature;
         return v;
     }
-    act.op = QStringLiteral("post");
+    act.op = post.isReply() ? QStringLiteral("reply") : QStringLiteral("post");
     act.timeMs = post.time;
-    act.payload = post.text.toUtf8();
+    act.payload = post.isReply() ? (post.thread + post.text).toUtf8() : post.text.toUtf8();
     v.check = anyKey(act, post.sig) ? Check::Valid : Check::BadSignature;
     if (post.edited) {
         act.op = QStringLiteral("edit");
@@ -565,12 +686,42 @@ QVector<ServerEntry> groupOrder(const QVector<ServerEntry>& servers, const QStri
 QJsonObject opBody(const WaitingOp& op) {
     QJsonObject body{ { "hostFp", op.hostFp }, { "hub", op.hub }, { "opId", op.opId }, { "op", op.op }, { "channel", op.channel },
                       { "postId", op.postId }, { "time", double(op.timeMs) }, { "sig", QString::fromLatin1(op.sig.toBase64()) } };
-    if (op.op == QLatin1String("post") || op.op == QLatin1String("edit")) body["text"] = op.text;
+    if (op.op == QLatin1String("post") || op.op == QLatin1String("edit") || op.op == QLatin1String("reply")) body["text"] = op.text;
     if (op.op == QLatin1String("react") || op.op == QLatin1String("unreact")) body["emoji"] = op.emoji;
+    if (op.op == QLatin1String("reply")) body["thread"] = op.thread;
+    if (op.op == QLatin1String("role") || op.op == QLatin1String("kick") || op.op == QLatin1String("ban") || op.op == QLatin1String("unban"))
+        body["target"] = QJsonObject{ { "fp", op.targetFp }, { "userId", op.targetId } };
+    if (op.op == QLatin1String("role")) body["role"] = op.role;
+    if (op.op == QLatin1String("ban")) body["removePosts"] = op.removePosts;
+    if (op.op == QLatin1String("channel")) {
+        body["sub"] = op.sub;
+        if (!op.targetChannel.isEmpty()) body["target"] = op.targetChannel;
+        if (!op.name.isEmpty()) body["name"] = op.name;
+        if (!op.type.isEmpty()) body["type"] = op.type;
+        if (op.position >= 0) body["position"] = op.position;
+    }
     return body;
 }
 
 namespace {
+    /** @return Whether a protocol 65 act read back has the fields its op needs (the 17g-5 ones are checked by the caller). */
+    bool waitingShapeOk(const WaitingOp& op) {
+        if (op.op == QLatin1String("reply")) return isHexId(op.thread) && op.thread != op.postId && textFits(op.text);
+        if (isHubAct(op.op) && (op.channel != op.hub || op.postId != op.opId)) return false;
+        if (op.op == QLatin1String("role"))
+            return isFingerprint(op.targetFp) && isUserId(op.targetId) && rankOf(op.role) && op.role != QLatin1String("owner");
+        if (op.op == QLatin1String("kick") || op.op == QLatin1String("ban") || op.op == QLatin1String("unban"))
+            return isFingerprint(op.targetFp) && isUserId(op.targetId);
+        if (op.op == QLatin1String("channel")) {
+            if (op.sub == QLatin1String("add")) return !op.name.isEmpty() && (op.type == QLatin1String("text") || op.type == QLatin1String("announcement"));
+            if (op.sub == QLatin1String("rename")) return isHexId(op.targetChannel) && !op.name.isEmpty();
+            if (op.sub == QLatin1String("remove")) return isHexId(op.targetChannel);
+            if (op.sub == QLatin1String("move")) return isHexId(op.targetChannel) && op.position >= 0;
+            return false;
+        }
+        return true;
+    }
+
     const char* stateWord(WaitingOp::State s) {
         switch (s) {
             case WaitingOp::State::Sending: return "sending";
@@ -615,6 +766,19 @@ QVector<WaitingOp> waitingFromJson(const QJsonArray& list) {
         op.error = errorWord(o.value(QLatin1String("error")));
         op.queuedMs = timeOf(o.value(QLatin1String("queuedMs")));
         op.retried = o.value(QLatin1String("retried")).toBool();
+        op.thread = o.value(QLatin1String("thread")).toString();
+        if (const QJsonValue target = o.value(QLatin1String("target")); target.isObject()) {
+            op.targetFp = target.toObject().value(QLatin1String("fp")).toString();
+            op.targetId = userIdOf(target.toObject().value(QLatin1String("userId")));
+        } else {
+            op.targetChannel = target.toString();
+        }
+        op.role = o.value(QLatin1String("role")).toString();
+        op.removePosts = o.value(QLatin1String("removePosts")).toBool();
+        op.sub = o.value(QLatin1String("sub")).toString();
+        op.name = cleanName(o.value(QLatin1String("name")).toString(), kChannelNameMax);
+        op.type = o.value(QLatin1String("type")).toString();
+        op.position = static_cast<int>(boundedInt(o.value(QLatin1String("position")), 0, 10000, -1));
         const QString state = o.value(QLatin1String("state")).toString();
         op.state = state == QLatin1String("queued") ? WaitingOp::State::Queued
                  : state == QLatin1String("expired") ? WaitingOp::State::Expired
@@ -623,6 +787,7 @@ QVector<WaitingOp> waitingFromJson(const QJsonArray& list) {
             || !isHexId(op.postId) || op.sig.size() != 64 || seen.contains(op.opId))
             continue;
         if ((op.op == QLatin1String("react") || op.op == QLatin1String("unreact")) && !isEmoji(op.emoji)) continue;
+        if (!waitingShapeOk(op)) continue;
         seen.insert(op.opId);
         out.append(op);
     }

@@ -762,6 +762,7 @@ QString AuditLogSection::summary(const QJsonObject& entry) {
         "plexus.link_key_changed", "plexus.link_key_kept", "plexus.link_approve", "plexus.server_block", "plexus.server_unblock",
         "plexus.hub_new", "plexus.hub_invite", "plexus.hub_answer", "plexus.hub_withdraw", "plexus.hub_remove_server",
         "plexus.hub_close", "plexus.hub_may_join", "plexus.hub_channel",
+        "plexus.hub_role", "plexus.hub_kick", "plexus.hub_ban", "plexus.hub_unban", "plexus.hub_remove",
     };
     if (!known.contains(action)) return tr("audit.unknown").arg(actor, clean(action));
 
@@ -949,6 +950,13 @@ QStringList AuditLogSection::detailLines(const QJsonObject& entry) {
         // Which link, by this server's name for it, and the keys involved; a hub's actions name the hub (17g-5).
         if (action.startsWith(QLatin1String("plexus.hub_")) && !d["name"].toString().isEmpty())
             lines << tr("audit.detail.plexusHub").arg(clean(d["name"].toString()));
+        // A hub's ranks and moderation (17g-6a): whom it was done to, by which hub staff member, and how.
+        if (!d["target"].toString().isEmpty()) lines << tr("audit.detail.hubMember").arg(clean(d["target"].toString()));
+        if (!d["author"].toString().isEmpty()) lines << tr("audit.detail.hubAuthor").arg(clean(d["author"].toString()));
+        if (!d["by"].toString().isEmpty()) lines << tr("audit.detail.hubBy").arg(clean(d["by"].toString()));
+        if (action == QLatin1String("plexus.hub_role") && !d["role"].toString().isEmpty())
+            lines << tr("audit.detail.hubRole").arg(clean(d["role"].toString()), clean(d["was"].toString()));
+        if (action == QLatin1String("plexus.hub_ban") && d["removePosts"].toBool()) lines << tr("audit.detail.hubBanPosts");
         if (!d["alias"].toString().isEmpty()) lines << tr("audit.detail.plexusLink").arg(clean(d["alias"].toString()));
         if (!d["from"].toString().isEmpty()) lines << tr("audit.detail.plexusFromFingerprint").arg(clean(d["from"].toString()));
         if (!d["fingerprint"].toString().isEmpty()) lines << tr("audit.detail.plexusFingerprint").arg(clean(d["fingerprint"].toString()));

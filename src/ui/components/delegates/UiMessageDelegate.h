@@ -229,9 +229,20 @@ public:
 
     /**
      * @brief The list shows a Plexus Hub channel (17g-5): posts are reacted to, and one's own edited and deleted;
-     *        no replies, threads or pins (17g-6). A waiting post ("hubwait-<opId>") can only be deleted.
+     *        no replies. A waiting post ("hubwait-<opId>") can only be deleted. Threads, pins and taking others'
+     *        posts down are offered per row as setHubRules() says (17g-6a).
      */
     void setHubContext(bool hub) { hubContext_ = hub; }
+
+    /** @brief What a hub row offers beyond 17g-5's (17g-6a): Reply in thread, Pin or Unpin, Remove (another's post). */
+    struct HubRules {
+        bool thread = false;   ///< A main post: Reply in thread.
+        bool pin = false;      ///< A main post, to a moderator and up.
+        bool remove = false;   ///< Another's post of a lower rank, to a moderator and up.
+    };
+
+    /** @brief Where a hub row's rules come from; none offers nothing beyond 17g-5's. */
+    void setHubRules(std::function<HubRules(const QModelIndex&)> rules) { hubRules_ = std::move(rules); }
 
     /** @brief The list shows a personal notebook: notes are edited, pinned and deleted, never replied or reacted to. */
     void setNotesContext(bool notes) { isNotesContext_ = notes; if (notes) isDmContext_ = false; }
@@ -249,6 +260,7 @@ public:
         int       messages = 0;  ///< How many messages it holds.
         QDateTime lastActivity;  ///< Its newest message.
         bool      hidden = false; ///< A private thread this account is not in: only that it is there.
+        QString   note{};        ///< Said after the name instead of how many messages it holds (a hub's last reply time); empty for that.
     };
 
     /**
@@ -1224,6 +1236,7 @@ private:
 
     std::function<std::optional<RemoteAuthor>(quint64)> remoteAuthor_;
     bool hubContext_ = false;   ///< See setHubContext().
+    std::function<HubRules(const QModelIndex&)> hubRules_;   ///< See setHubRules().
     std::function<SendLineView(const QModelIndex&)> sendLine_;
 
     /** @brief The state line's icon, and what the line takes besides its words' height. */

@@ -46,7 +46,15 @@ public:
         channel_ = channelName;
         followers_ = followers;
         state_ = state;
+        line_.clear();
         setToolTip(synapsys::ui::plainToolTip(name_));
+        update();
+    }
+
+    /** @brief A hub thread's header: @p title over @p line, nothing else. */
+    void setHub(const QString& title, const QString& line) {
+        set(title, QString(), 0, QString(), false, false);
+        line_ = line;
         update();
     }
 
@@ -109,9 +117,10 @@ protected:
                        Qt::AlignLeft | Qt::AlignVCenter, state_);
         }
 
-        const QString under = QCoreApplication::translate("ThreadPanel", private_ ? "label.privateThreadIn" : "label.threadIn").arg(channel_)
-            + QStringLiteral(" · ")
-            + QCoreApplication::translate("ThreadPanel", "label.threadFollowers").arg(followers_);
+        const QString under = !line_.isEmpty() ? line_
+            : QCoreApplication::translate("ThreadPanel", private_ ? "label.privateThreadIn" : "label.threadIn").arg(channel_)
+                  + QStringLiteral(" · ")
+                  + QCoreApplication::translate("ThreadPanel", "label.threadFollowers").arg(followers_);
         p.setFont(small);
         p.setPen(colors.color(QStringLiteral("text-muted")));
         p.drawText(QRect(x, top + nfm.height() + 1, width, sfm.height()), Qt::AlignLeft | Qt::AlignVCenter,
@@ -126,6 +135,7 @@ private:
     QString channel_;
     int followers_ = 0;
     QString state_;
+    QString line_;   ///< A hub thread's line instead of its channel and following.
     bool archived_ = false;
     bool private_ = false;
 };
@@ -179,6 +189,12 @@ void ThreadPanel::setThread(const QString& name, const QString& channelName, int
 
 void ThreadPanel::setHeaderVisible(bool visible) {
     header_->setVisible(visible);
+}
+
+void ThreadPanel::setHubThread(const QString& title, const QString& line) {
+    menu_->hide();
+    header_->buttons = close_;
+    header_->setHub(title, line);
 }
 
 void ThreadPanel::changeEvent(QEvent* event) {

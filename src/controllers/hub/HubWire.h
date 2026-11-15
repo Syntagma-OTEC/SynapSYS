@@ -1,7 +1,8 @@
 /**
  * @file HubWire.h
- * @brief Plexus Hub (17g-5, protocol 64): the frames as the client reads them, the signed acts it makes and checks,
- *        and the small decisions behind the screens, kept apart from the widgets so they can be tested.
+ * @brief Plexus Hub (17g-5, protocol 64; 17g-6a, protocol 65): the frames as the client reads them, the signed acts it
+ *        makes and checks, hub ranks and what each may do, and the small decisions behind the screens, kept apart from
+ *        the widgets so they can be tested.
  *
  * Everything a server says about a hub is read here first: ids by their shape, names cleaned and capped, lists
  * bounded. A post is shown only when its author's card verifies under the author's server key (this server's, a
@@ -44,6 +45,11 @@ namespace synapsys::controller::hubwire {
     inline constexpr int kPostsKept = 2000;          ///< Posts one open channel keeps in memory.
     inline constexpr int kWaitingMax = 500;          ///< Acts waiting to send, all hubs together.
     inline constexpr int kReadsMax = 2000;           ///< Channels whose read position is kept.
+    inline constexpr int kPinsMax = 50;              ///< Pins in one channel (E7).
+    inline constexpr int kRoleHoldersMax = 50;       ///< Admins and moderators of one hub (E1).
+    inline constexpr int kThreadsPage = 50;          ///< Threads asked for at a time (E8).
+    inline constexpr int kRepliesKept = 2000;        ///< Replies one open thread keeps in memory.
+    inline constexpr int kBansShown = 1000;          ///< Bans one Hub roles pop-up lists.
     inline constexpr qint64 kQueueLifeMs = 7LL * 24 * 60 * 60 * 1000;   ///< How long an act waits on a link (D7).
 
     // --- Shapes -------------------------------------------------------------------------------------
@@ -89,7 +95,7 @@ namespace synapsys::controller::hubwire {
     struct Channel {
         QString id;
         QString name;
-        bool announcement = false;   ///< Only hub admins post there (17g-5: the creator).
+        bool announcement = false;   ///< Only the owner and hub admins post there (E2).
         int position = 0;
         qint64 last = 0;             ///< The newest post's seq; 0 for none.
     };
@@ -139,9 +145,17 @@ namespace synapsys::controller::hubwire {
         qint64 delTime = 0;
         QByteArray delSig;
         QVector<Reaction> reactions;
+        QString thread;              ///< A reply: its root's postId (E6); empty for a main channel post.
+        int replies = 0;             ///< A root: how many replies its thread holds.
+        qint64 repliesLast = 0;      ///< A root: when its newest reply came (ms); 0 for none.
+        bool pinned = false;         ///< Pinned in its channel (E7).
+        bool removed = false;        ///< Taken down by a moderator or with a ban (E4): shown as a deleted post is (gone).
 
         /** @return The words shown: the edit's, or the post's. */
         QString shownText() const { return edited ? editText : text; }
+
+        /** @return Whether it is a reply in a thread. */
+        bool isReply() const { return !thread.isEmpty(); }
     };
 
     /** @brief A member's card: their home server says this account joined with this signing key. */
@@ -170,12 +184,39 @@ namespace synapsys::controller::hubwire {
         bool viaHost = false;        ///< This server does not know it: the host vouches for its key.
     };
 
+    /** @brief A member's rank in a hub (E1): one acts only on a member of a strictly lower rank. */
+    enum class Rank { Member = 0, Moderator = 1, Admin = 2, Owner = 3 };
+
+    /** @return A rank from its word (owner, admin, moderator, member); nullopt for anything else. */
+    std::optional<Rank> rankOf(const QString& word);
+
+    /** @return The word of a rank, as frames and signed payloads carry it. */
+    QString rankWord(Rank rank);
+
     /** @brief A page of a hub's members. */
     struct Members {
         int total = 0;
         QStringList admins;              ///< memberKey()s.
+        QHash<QString, Rank> roles;      ///< memberKey() -> owner, admin or moderator (protocol 65); members are not listed.
         QVector<ServerEntry> servers;
         QVector<Card> members;
+    };
+
+    /** @brief One ban of a hub (HUB_ROLES). */
+    struct Ban {
+        QString fp;                  ///< The banned member's server, as the frame says (64 hex).
+        QString userId;
+        QString byFp;                ///< Who banned them; empty when not said (the host's operator).
+        QString byId;
+        qint64 at = 0;
+    };
+
+    /** @brief A hub's role holders and bans (HUB_ROLES_RESPONSE). */
+    struct Roles {
+        QHash<QString, Rank> roles;  ///< memberKey() (fp as the frame says) -> rank.
+        QVector<Ban> bans;           ///< Newest first, at most kBansShown.
+        int bansTotal = 0;           ///< How many there are in all (bansTotal; the host lists at most 400).
+        QVector<Card> cards;         ///< Their cards, for names.
     };
 
     /** @brief A server's row in Settings › Plexus › Hubs, under a hub hosted here. */
@@ -210,18 +251,52 @@ namespace synapsys::controller::hubwire {
     std::optional<Card> parseCard(const QJsonObject& obj);
     std::optional<ServerEntry> parseServer(const QJsonObject& obj);
     Members parseMembers(const QJsonObject& obj);
+    /** @return Role holders by memberKey() (fp as written), each once, at most kRoleHoldersMax + 1 (the owner). */
+    QHash<QString, Rank> parseRoleList(const QJsonArray& list);
+    Roles parseRoles(const QJsonObject& obj);
     Admin parseAdmin(const QJsonObject& obj);
 
     /** @return An error word as a frame carries it: A-Z, 0-9 and _, at most 32; empty for anything else. */
     QString errorWord(const QJsonValue& value);
+
+    // --- Ranks and rights (E1, E2) -------------------------------------------------------------------------
+
+    /** @return Whether one of rank @p me pins and unpins main channel posts: moderators and up. */
+    inline bool mayPin(Rank me) { return me >= Rank::Moderator; }
+
+    /** @return Whether one of rank @p me takes down a post of an author of rank @p author: moderators and up, lower ranks only. */
+    inline bool mayRemovePost(Rank me, Rank author) { return me >= Rank::Moderator && author < me; }
+
+    /** @return Whether one of rank @p me removes ("kicks") a member of rank @p target from the hub. */
+    inline bool mayKick(Rank me, Rank target) { return me >= Rank::Moderator && target < me; }
+
+    /** @return Whether one of rank @p me bans or unbans a member of rank @p target: admins and up, lower ranks only. */
+    inline bool mayBan(Rank me, Rank target) { return me >= Rank::Admin && target < me; }
+
+    /**
+     * @return Whether one of rank @p me gives a member of rank @p target the rank @p to: admins make and unmake
+     *         moderators, the owner admins too; never the owner's rank, never on an equal or higher rank.
+     */
+    inline bool maySetRank(Rank me, Rank target, Rank to) {
+        return me >= Rank::Admin && target < me && to < me && to != target && to != Rank::Owner;
+    }
+
+    /** @return Whether one of rank @p me posts in announcement channels and keeps the channels: admins and up. */
+    inline bool mayAdminister(Rank me) { return me >= Rank::Admin; }
 
     // --- Signed acts (hubMemberMessage, hubPostMessage) ---------------------------------------------------
 
     /** @return BLAKE2b-256 of @p payload, no key: what an act signs of its words. */
     QByteArray payloadHash(const QByteArray& payload);
 
-    /** @return The payload of an act: the text (post, edit), the emoji (react, unreact), nothing (delete). */
+    /** @return The payload of an act: the text (post, edit), the emoji (react, unreact), nothing (delete, remove, pin, unpin). */
     QByteArray payloadOf(const QString& op, const QString& text, const QString& emoji);
+
+    /** @return Whether @p op is an act a client signs (17g-5's and protocol 65's). */
+    bool isOp(const QString& op);
+
+    /** @return Whether @p op is a member act on the whole hub: channel = hub, postId = opId (role, kick, ban, unban, channel). */
+    bool isHubAct(const QString& op);
 
     /** @brief What one act is about. */
     struct Act {
@@ -230,7 +305,7 @@ namespace synapsys::controller::hubwire {
         QString channel;
         QByteArray authorServerKey;
         QString authorUserId;        ///< Decimal.
-        QString op;                  ///< post, edit, delete, react, unreact.
+        QString op;                  ///< post, edit, delete, react, unreact; reply, remove, pin, unpin, role, kick, ban, unban, channel.
         QString postId;
         qint64 timeMs = 0;
         QByteArray payload;          ///< See payloadOf().
@@ -287,7 +362,7 @@ namespace synapsys::controller::hubwire {
     };
 
     /**
-     * @brief Checks a post: its author's card, then its post, edit or delete act (D5).
+     * @brief Checks a post: its author's card, then its post (a reply's: op reply over root + text), edit or delete act (D5).
      * @param post The post.
      * @param hostKey The hub's host key.
      * @param hub The hub.
@@ -371,11 +446,28 @@ namespace synapsys::controller::hubwire {
         QString error;               ///< errorWord() of a refusal.
         qint64 queuedMs = 0;         ///< When it was first sent; for expiry shown here.
         bool retried = false;        ///< Sent again by Retry: a NOT_ALLOWED then means its postId is taken (stored before).
+        // Protocol 65:
+        QString thread;              ///< reply: the root's postId.
+        QString targetFp;            ///< role, kick, ban, unban: the member's server as the wire names it (64 hex).
+        QString targetId;            ///< And their account there.
+        QString role;                ///< role: admin, moderator or member.
+        bool removePosts = false;    ///< ban: their posts in the hub go too.
+        QString sub;                 ///< channel: add, rename, remove or move.
+        QString targetChannel;       ///< channel: the channel renamed, removed or moved.
+        QString name;                ///< channel: add and rename.
+        QString type;                ///< channel: add (text or announcement).
+        int position = -1;           ///< channel: move (and optionally add); -1 for none.
 
         QString hubKey() const { return hubwire::hubKey(hostFp, hub); }
+
+        /** @return Whether the list shows it as a waiting row: a post or a reply. */
+        bool shown() const { return op == QLatin1String("post") || op == QLatin1String("reply"); }
     };
 
-    /** @return The frame body of HUB_OP for @p op. */
+    /** @return The payload @p op signs (header block of protocol 65; post, edit, react as in 17g-5). */
+    QByteArray payloadFor(const WaitingOp& op);
+
+    /** @return The frame body of HUB_OP for @p op (the fields of the wire table in 17G6A-VECTORS.md). */
     QJsonObject opBody(const WaitingOp& op);
 
     /** @return Waiting acts as the store keeps them. */

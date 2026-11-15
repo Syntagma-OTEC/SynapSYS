@@ -226,6 +226,16 @@ ChannelBar::ChannelBar(QWidget* parent) : QWidget(parent) {
     info_->setCheckable(true);
     connect(info_, &QToolButton::clicked, this, &ChannelBar::infoClicked);
 
+    // A hub channel's Pinned and Threads (17g-6a): the pins and the threads beside it, the board's Pinned first.
+    hubPins_ = callButton(u"pin", "tooltip.hubPinned");
+    hubPins_->setObjectName(QStringLiteral("channelBarInfo"));
+    hubPins_->setCheckable(true);
+    connect(hubPins_, &QToolButton::clicked, this, &ChannelBar::hubPinsClicked);
+    hubThreads_ = callButton(u"thread", "tooltip.hubThreads");
+    hubThreads_->setObjectName(QStringLiteral("channelBarInfo"));
+    hubThreads_->setCheckable(true);
+    connect(hubThreads_, &QToolButton::clicked, this, &ChannelBar::hubThreadsClicked);
+
     // A hub channel's Hub info (17g-5, board HubChannel): the members panel beside it.
     hubInfo_ = callButton(u"info", "tooltip.hubInfo");
     hubInfo_->setObjectName(QStringLiteral("channelBarInfo"));
@@ -340,6 +350,10 @@ bool ChannelBar::event(QEvent* event) {
         newMessage_->setText(QCoreApplication::translate("ChannelBar", "button.newMessage"));
         hubInfo_->setToolTip(QCoreApplication::translate("ChannelBar", "tooltip.hubInfo"));
         hubInfo_->setAccessibleName(hubInfo_->toolTip());
+        hubPins_->setToolTip(QCoreApplication::translate("ChannelBar", "tooltip.hubPinned"));
+        hubPins_->setAccessibleName(hubPins_->toolTip());
+        hubThreads_->setToolTip(QCoreApplication::translate("ChannelBar", "tooltip.hubThreads"));
+        hubThreads_->setAccessibleName(hubThreads_->toolTip());
     }
 
     // A button shown or hidden, by the bar or by a controller: what fits may have changed.
@@ -449,6 +463,8 @@ int ChannelBar::widthFor(bool compact) const {
     if (call_->isVisible()) add(call_, 0);
     if (videoCall_->isVisible()) add(videoCall_, 0);
     if (info_->isVisible()) add(info_, 0);
+    if (hubPins_->isVisible()) add(hubPins_, 0);
+    if (hubThreads_->isVisible()) add(hubThreads_, 0);
     if (hubInfo_->isVisible()) add(hubInfo_, 0);
     if (newMessage_->isVisible()) add(newMessage_, 0);
     if (membersButton_->isVisible()) add(membersButton_, 0);
@@ -462,7 +478,8 @@ int ChannelBar::nameLeft() const {
 }
 
 int ChannelBar::nameRight() const {
-    const QWidget* rightEnd[] = { chips_, tabs_, more_, secondary_, action_, call_, videoCall_, info_, hubInfo_, newMessage_, membersButton_ };
+    const QWidget* rightEnd[] = { chips_, tabs_, more_, secondary_, action_, call_, videoCall_, info_, hubPins_, hubThreads_, hubInfo_,
+                                  newMessage_, membersButton_ };
     for (const QWidget* w : rightEnd)
         if (w->isVisible()) return w->x() - kRightGap;
 
@@ -471,11 +488,7 @@ int ChannelBar::nameRight() const {
 
 void ChannelBar::setChannel(synapsys::model::ChannelType type, const QString& name) {
     shows_ = Shows::Channel;
-    if (hubInfo_->isVisible()) {
-        hubInfo_->setChecked(false);
-        hubInfo_->hide();
-        refit();
-    }
+    setHubButtons(false);
     verify_->hide();
     carriedAlias_.clear();
     setInfoButton(false);
@@ -508,11 +521,7 @@ void ChannelBar::setModeration(const QString& slow, const QString& lock, bool lo
 
 void ChannelBar::setConversation(const QString& peerName) {
     shows_ = Shows::Conversation;
-    if (hubInfo_->isVisible()) {
-        hubInfo_->setChecked(false);
-        hubInfo_->hide();
-        refit();
-    }
+    setHubButtons(false);
     refreshMore();
     name_ = peerName;
     carriedAlias_.clear();
@@ -561,12 +570,18 @@ void ChannelBar::setHub(bool announcement, const QString& channel, const QString
     hubHost_ = host;
     hubHostKey_ = hostKey;
     hubHostIcon_ = hostIcon;
-    if (!hubInfo_->isVisible()) {
-        hubInfo_->show();
-        refit();
-    }
+    setHubButtons(true);
     setToolTip(synapsys::ui::plainToolTip(name_ + QLatin1Char('\n') + hubChipText()));
     update();
+}
+
+void ChannelBar::setHubButtons(bool shown) {
+    if (hubInfo_->isHidden() != shown) return;
+    for (QToolButton* b : { hubPins_, hubThreads_, hubInfo_ }) {
+        if (!shown) b->setChecked(false);
+        b->setVisible(shown);
+    }
+    refit();
 }
 
 QString ChannelBar::hubChipText() const {
@@ -735,11 +750,7 @@ void ChannelBar::setNotebook(const QString& name, const QString& note) {
 
 void ChannelBar::clear() {
     shows_ = Shows::Nothing;
-    if (hubInfo_->isVisible()) {
-        hubInfo_->setChecked(false);
-        hubInfo_->hide();
-        refit();
-    }
+    setHubButtons(false);
     verify_->hide();
     carriedAlias_.clear();
     setInfoButton(false);

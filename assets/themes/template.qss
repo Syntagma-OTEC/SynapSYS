@@ -8022,6 +8022,14 @@ QDialog#hubChannelsDialog QPushButton#hubChannelButton:hover {
     background-color: @hover-surface@;
 }
 
+/* 17g-6a: the ban confirmation and the Hub roles pop-up, on the card's own surface. */
+QDialog#hubBanDialog QCheckBox,
+QDialog#hubRolesDialog QWidget#hubRolesList,
+QDialog#hubRolesDialog QWidget#hubRolesRow,
+QDialog#hubRolesDialog QLabel {
+    background: transparent;
+}
+
 /* Leave hub under the members (17g-5 review): a flat danger-text button, 32 px. */
 QFrame#hubSidePanel QPushButton#hubSideLeave {
     background: transparent;

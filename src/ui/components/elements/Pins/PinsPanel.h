@@ -72,6 +72,9 @@ public:
     /** @brief Empties the field, without asking for anything. */
     void clearSearch();
 
+    /** @brief Shows the field looking among the pins, or not: a Plexus Hub's pins have no search (17g-6a). */
+    void setSearchShown(bool shown);
+
     /** @return The pins shown, in order. */
     const QVector<Entry>& pins() const { return pins_; }
 

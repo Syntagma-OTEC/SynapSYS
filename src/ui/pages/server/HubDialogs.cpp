@@ -6,11 +6,14 @@
 
 #include "HubDialogs.h"
 
+#include "src/network/SecureProtocol.h"
 #include "src/theme/ThemeColors.h"
 #include "src/ui/Icons.h"
+#include "src/ui/Menu.h"
 #include "src/ui/PlainText.h"
 #include "src/utils/TextSanitize.h"
 
+#include <QCheckBox>
 #include <QComboBox>
 #include <QHBoxLayout>
 #include <QJsonObject>
@@ -19,7 +22,10 @@
 #include <QLocale>
 #include <QPlainTextEdit>
 #include <QPushButton>
+#include <QTimer>
 #include <QVBoxLayout>
+
+#include <algorithm>
 
 using namespace synapsys::controller;
 
@@ -298,3 +304,374 @@ void HubChannelsDialog::rebuild() {
     }
     add_->setEnabled(channels_.size() < hubwire::kChannelsMax);
 }
+
+// --- Ban (17g-6a) --------------------------------------------------------------------------------------------
+
+HubBanDialog::HubBanDialog(const QString& address, const QString& hub, QWidget* parent) : QDialog(parent) {
+    setObjectName(QStringLiteral("hubBanDialog"));
+    // One call: names holding "%2" stay names.
+    setWindowTitle(tr("label.hubBanTitle").arg(address, hub));
+    setFixedWidth(kWidth);
+
+    auto* v = new QVBoxLayout(this);
+    v->setContentsMargins(16, 16, 16, 16);
+    v->setSpacing(14);
+    v->addWidget(words(windowTitle(), "devicePopupTitle", this));
+    v->addWidget(words(tr("label.hubBanText").arg(hub), "devicePopupText", this));
+    removePosts_ = new QCheckBox(tr("label.hubBanRemovePosts"), this);
+    removePosts_->setObjectName(QStringLiteral("hubBanRemovePosts"));
+    v->addWidget(removePosts_);
+    QPushButton* confirm = nullptr;
+    v->addLayout(buttons(this, tr("button.hubBanConfirm"), &confirm, true, false));
+    connect(confirm, &QPushButton::clicked, this, &QDialog::accept);
+}
+
+bool HubBanDialog::removePosts() const {
+    return removePosts_->isChecked();
+}
+
+// --- Block on this server (17g-6a E2E) -----------------------------------------------------------------------
+
+HubBlockDialog::HubBlockDialog(const QString& address, const QString& server, const QString& hub, bool hostedHere, QWidget* parent)
+    : QDialog(parent) {
+    setObjectName(QStringLiteral("hubBlockDialog"));
+    // One call each: names holding "%2" stay names.
+    setWindowTitle(tr("label.hubBlockTitle").arg(address, server));
+    setFixedWidth(kWidth);
+
+    auto* v = new QVBoxLayout(this);
+    v->setContentsMargins(16, 16, 16, 16);
+    v->setSpacing(14);
+    v->addWidget(words(windowTitle(), "devicePopupTitle", this));
+    v->addWidget(words(tr("label.hubBlockText").arg(server), "devicePopupText", this));
+    if (hostedHere) v->addWidget(words(tr("label.hubBlockHosted").arg(server, hub), "devicePopupText", this));
+    v->addWidget(words(tr("label.hubBlockUndo"), "devicePopupText", this));
+    QPushButton* confirm = nullptr;
+    v->addLayout(buttons(this, tr("button.hubBlockConfirm"), &confirm, true, false));
+    connect(confirm, &QPushButton::clicked, this, &QDialog::accept);
+}
+
+// --- Hub roles (17g-6a) --------------------------------------------------------------------------------------
+
+namespace {
+    QString rolesError(const QString& word) {
+        if (word == QLatin1String("NOT_ALLOWED")) return QCoreApplication::translate("HubSection", "error.hubRolesNotAllowed");
+        if (word == QLatin1String("NOT_MEMBER") || word == QLatin1String("NOT_FOUND"))
+            return QCoreApplication::translate("HubSection", "error.hubRolesNotMember");
+        if (word == QLatin1String("RATE_LIMITED")) return QCoreApplication::translate("HubSection", "error.hubSlowDown");
+        // One call: a word holding "%2" stays a word.
+        return QCoreApplication::translate("HubSection", "error.hubSettingsOther").arg(word.isEmpty() ? QStringLiteral("SERVER_ERROR") : word);
+    }
+}
+
+HubRolesDialog::HubRolesDialog(const QString& hubId, const QString& hubName, QWidget* parent) : QDialog(parent), hub_(hubId), hubName_(hubName) {
+    setObjectName(QStringLiteral("hubRolesDialog"));
+    // One call: a name holding "%2" stays a name.
+    setWindowTitle(tr("label.hubRolesTitle").arg(hubName));
+    setFixedWidth(kWidth);
+
+    auto* v = new QVBoxLayout(this);
+    v->setContentsMargins(16, 16, 16, 16);
+    v->setSpacing(14);
+
+    auto* head = new QHBoxLayout;
+    head->setSpacing(12);
+    head->addWidget(words(windowTitle(), "devicePopupTitle", this), 1);
+    auto* cross = new QPushButton(this);
+    cross->setObjectName(QStringLiteral("devicePopupClose"));
+    cross->setFixedSize(32, 32);
+    cross->setIcon(synapsys::ui::themedIcon(u"close"));
+    cross->setIconSize(QSize(16, 16));
+    cross->setToolTip(tr("button.close"));
+    cross->setAccessibleName(cross->toolTip());
+    cross->setAutoDefault(false);
+    connect(cross, &QPushButton::clicked, this, &QDialog::reject);
+    head->addWidget(cross, 0, Qt::AlignTop);
+    v->addLayout(head);
+    v->addWidget(words(tr("label.hubRolesText"), "devicePopupText", this));
+
+    // Owner, admins, moderators and bans, rebuilt from each answer.
+    auto* list = new QWidget(this);
+    list->setObjectName(QStringLiteral("hubRolesList"));
+    rows_ = new QVBoxLayout(list);
+    rows_->setContentsMargins(0, 0, 0, 0);
+    rows_->setSpacing(6);
+    v->addWidget(list);
+
+    // A role for a member picked by name: the search, who it found, which role, Add.
+    v->addWidget(words(tr("label.hubRolesAdd").toUpper(), "devicePopupSmallLabel", this));
+    search_ = new QLineEdit(this);
+    search_->setObjectName(QStringLiteral("devicePopupField"));
+    search_->setPlaceholderText(tr("placeholder.hubRolesSearch"));
+    search_->setAccessibleName(search_->placeholderText());
+    search_->setMaxLength(64);
+    search_->setClearButtonEnabled(true);
+    // As tall as the buttons beside it, as the other settings fields.
+    search_->setFixedHeight(32);
+    v->addWidget(search_);
+    auto* adding = new QHBoxLayout;
+    adding->setSpacing(8);
+    pick_ = new QComboBox(this);
+    pick_->setObjectName(QStringLiteral("hubRolesPick"));
+    pick_->setAccessibleName(tr("label.hubRolesAdd"));
+    pick_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    pick_->setMinimumContentsLength(10);
+    role_ = new QComboBox(this);
+    role_->setObjectName(QStringLiteral("hubRolesRole"));
+    role_->addItem(tr("label.hubRankModerator"), QStringLiteral("moderator"));
+    role_->addItem(tr("label.hubRankAdmin"), QStringLiteral("admin"));
+    role_->setAccessibleName(tr("label.hubRolesRole"));
+    add_ = new QPushButton(tr("button.hubRolesGive"), this);
+    add_->setProperty("class", "secondary");
+    add_->setAutoDefault(false);
+    add_->setCursor(Qt::PointingHandCursor);
+    adding->addWidget(pick_, 1);
+    adding->addWidget(role_);
+    adding->addWidget(add_);
+    v->addLayout(adding);
+    error_ = words(QString(), "hubDialogError", this);
+    error_->hide();
+    v->addWidget(error_);
+
+    searchPause_ = new QTimer(this);
+    searchPause_->setSingleShot(true);
+    searchPause_->setInterval(250);
+    connect(search_, &QLineEdit::textEdited, searchPause_, qOverload<>(&QTimer::start));
+    connect(searchPause_, &QTimer::timeout, this, &HubRolesDialog::refreshPicks);
+    connect(add_, &QPushButton::clicked, this, [this] {
+        const QString key = pick_->currentData().toString();
+        const int slash = key.indexOf(QLatin1Char('/'));
+        if (slash <= 0) return;
+        send(key.left(slash), key.mid(slash + 1), QStringLiteral("role"), role_->currentData().toString());
+    });
+    rebuild();
+    refreshPicks();
+}
+
+void HubRolesDialog::onConnectionEnded() {
+    rolesPending_ = false;
+    membersAsked_ = -1;
+    stale_ = true;
+}
+
+void HubRolesDialog::start() {
+    stale_ = false;
+    rolesPending_ = true;
+    emit request(MAGIC_HUB_ROLES, QJsonObject{ { "hostFp", QString() }, { "hub", hub_ } });
+    membersAsked_ = 0;
+    members_.clear();
+    memberKeys_.clear();
+    emit request(MAGIC_HUB_MEMBERS, QJsonObject{ { "hostFp", QString() }, { "hub", hub_ }, { "offset", 0 }, { "limit", hubwire::kMembersPage } });
+}
+
+void HubRolesDialog::send(const QString& fp, const QString& userId, const QString& op, const QString& role) {
+    QJsonObject body{ { "hub", hub_ }, { "fp", fp }, { "userId", userId }, { "op", op } };
+    if (!role.isEmpty()) body["role"] = role;
+    error_->hide();
+    emit request(MAGIC_HUB_ADMIN_ROLE, body);
+}
+
+void HubRolesDialog::setSearch(const QString& text) {
+    search_->setText(text);
+    refreshPicks();
+}
+
+void HubRolesDialog::onFrame(quint32 magic, const QJsonObject& obj) {
+    const bool success = obj.value(QLatin1String("status")).toString() == QLatin1String("success");
+    const bool ours = obj.value(QLatin1String("hub")).toString() == hub_;
+    switch (magic) {
+        case MAGIC_HUB_ROLES_RESPONSE:
+            if (!ours || !obj.value(QLatin1String("hostFp")).toString().isEmpty() || !rolesPending_) return;
+            rolesPending_ = false;
+            if (!success) {
+                error_->setText(rolesError(hubwire::errorWord(obj.value(QLatin1String("error")))));
+                error_->show();
+                return;
+            }
+            roles_ = hubwire::parseRoles(obj);
+            for (const hubwire::Card& c : std::as_const(roles_.cards)) cards_.insert(c.key(), c);
+            rebuild();
+            refreshPicks();
+            return;
+        case MAGIC_HUB_MEMBERS_RESPONSE: {
+            if (!ours || !obj.value(QLatin1String("hostFp")).toString().isEmpty() || membersAsked_ < 0) return;
+            const int offset = membersAsked_;
+            // Only the page asked for (the answer echoes its offset): the members panel may ask pages of the same hub.
+            if (obj.contains(QLatin1String("offset")) && obj.value(QLatin1String("offset")).toInt(-1) != offset) return;
+            membersAsked_ = -1;
+            if (!success) return;
+            const hubwire::Members page = hubwire::parseMembers(obj);
+            if (offset == 0) {
+                aliases_.clear();
+                ownAlias_.clear();
+                for (const hubwire::ServerEntry& s : page.servers) {
+                    if (s.fp.isEmpty()) ownAlias_ = s.alias;
+                    else aliases_.insert(s.fp, s.alias);
+                }
+            }
+            membersTotal_ = page.total;
+            for (const hubwire::Card& c : page.members) {
+                if (members_.size() >= hubwire::kMembersMax || memberKeys_.contains(c.key())) continue;
+                memberKeys_.insert(c.key());
+                members_.append(c);
+                if (!cards_.contains(c.key())) cards_.insert(c.key(), c);
+            }
+            // Page on until the total (a page may come short), as the members panel does.
+            const int got = int(obj.value(QLatin1String("members")).toArray().size());
+            const int next = offset + got;
+            if (got > 0 && next < std::min(membersTotal_, hubwire::kMembersMax)) {
+                membersAsked_ = next;
+                emit request(MAGIC_HUB_MEMBERS, QJsonObject{ { "hostFp", QString() }, { "hub", hub_ }, { "offset", next },
+                                                             { "limit", hubwire::kMembersPage } });
+            }
+            // The rows only when the servers' aliases came (the first page); later pages feed the search alone.
+            if (offset == 0) rebuild();
+            refreshPicks();
+            return;
+        }
+        case MAGIC_HUB_ADMIN_ROLE_RESPONSE:
+            if (!ours) return;
+            if (!success) {
+                error_->setText(rolesError(hubwire::errorWord(obj.value(QLatin1String("error")))));
+                error_->show();
+            }
+            rolesPending_ = true;
+            emit request(MAGIC_HUB_ROLES, QJsonObject{ { "hostFp", QString() }, { "hub", hub_ } });
+            return;
+        case MAGIC_HUB_ADMIN_CHANGED:
+            if (rolesPending_) return;
+            rolesPending_ = true;
+            emit request(MAGIC_HUB_ROLES, QJsonObject{ { "hostFp", QString() }, { "hub", hub_ } });
+            return;
+        default:
+            return;
+    }
+}
+
+QPair<QString, QString> HubRolesDialog::nameOf(const QString& fp, const QString& userId) const {
+    const auto found = cards_.constFind(hubwire::memberKey(fp, userId));
+    const hubwire::Card* card = found == cards_.constEnd() ? nullptr : &*found;
+    // The server's alias as the members list says it; every member's server is listed, so one not matched by its
+    // fingerprint is this one, written as "this server".
+    QString alias = aliases_.value(fp);
+    if (alias.isEmpty()) alias = !ownAlias_.isEmpty() ? ownAlias_ : fp.left(8);
+    const QString username = card ? card->username : QLatin1Char('#') + userId;
+    const QString name = card && !card->displayName.isEmpty() ? card->displayName : username;
+    return { name, username + QLatin1Char('@') + alias };
+}
+
+void HubRolesDialog::rebuild() {
+    while (QLayoutItem* item = rows_->takeAt(0)) {
+        if (QWidget* w = item->widget()) w->deleteLater();
+        delete item;
+    }
+    using hubwire::Rank;
+    QWidget* host = rows_->parentWidget();
+    const QLocale locale;
+    const auto heading = [&](const QString& text) {
+        auto* l = words(text.toUpper(), "devicePopupSmallLabel", host);
+        l->setContentsMargins(0, rows_->count() ? 6 : 0, 0, 0);
+        rows_->addWidget(l);
+    };
+    const auto row = [&](const QString& fp, const QString& userId) {
+        auto* r = new QWidget(host);
+        r->setObjectName(QStringLiteral("hubRolesRow"));
+        auto* h = new QHBoxLayout(r);
+        h->setContentsMargins(0, 0, 0, 0);
+        h->setSpacing(8);
+        const auto [name, address] = nameOf(fp, userId);
+        auto* lines = new QVBoxLayout;
+        lines->setSpacing(0);
+        auto* nameLabel = words(name, "devicePopupFieldName", r);
+        nameLabel->setWordWrap(false);
+        nameLabel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+        auto* sub = words(address, "devicePopupFine", r);
+        sub->setWordWrap(false);
+        sub->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+        lines->addWidget(nameLabel);
+        lines->addWidget(sub);
+        h->addLayout(lines, 1);
+        rows_->addWidget(r);
+        return h;
+    };
+    const auto button = [&](QHBoxLayout* h, const QString& text) {
+        auto* b = new QPushButton(text, h->parentWidget());
+        b->setProperty("class", "secondary");
+        b->setAutoDefault(false);
+        b->setCursor(Qt::PointingHandCursor);
+        h->addWidget(b, 0, Qt::AlignVCenter);
+        return b;
+    };
+
+    // In order: owner, admins, moderators.
+    QVector<QPair<QString, Rank>> holders;
+    for (auto it = roles_.roles.constBegin(); it != roles_.roles.constEnd(); ++it) holders.append({ it.key(), it.value() });
+    std::sort(holders.begin(), holders.end(), [](const auto& a, const auto& b) {
+        return a.second != b.second ? a.second > b.second : a.first < b.first;
+    });
+    const auto count = [&](Rank r) { return int(std::count_if(holders.begin(), holders.end(), [&](const auto& x) { return x.second == r; })); };
+
+    heading(tr("label.hubRolesOwner"));
+    if (count(Rank::Owner) == 0) rows_->addWidget(words(tr("label.hubRolesNoOwner"), "devicePopupFine", host));
+    for (const Rank group : { Rank::Owner, Rank::Admin, Rank::Moderator }) {
+        if (group == Rank::Admin) heading(tr("label.hubRolesAdmins").arg(locale.toString(count(Rank::Admin))));
+        if (group == Rank::Moderator) heading(tr("label.hubRolesModerators").arg(locale.toString(count(Rank::Moderator))));
+        for (const auto& [key, rank] : std::as_const(holders)) {
+            if (rank != group) continue;
+            const int slash = key.indexOf(QLatin1Char('/'));
+            const QString fp = key.left(slash), userId = key.mid(slash + 1);
+            QHBoxLayout* h = row(fp, userId);
+            if (rank == Rank::Owner) continue;
+            // Its role menu: the other rank; then Remove role.
+            auto* change = button(h, tr("button.hubRolesRole"));
+            connect(change, &QPushButton::clicked, this, [this, change, fp, userId, rank] {
+                auto* menu = new synapsys::ui::Menu(change);
+                menu->setAttribute(Qt::WA_DeleteOnClose);
+                QAction* admin = menu->addAction(synapsys::ui::menuIcon(u"shield-check"), tr("action.hubMakeAdmin"));
+                QAction* moderator = menu->addAction(synapsys::ui::menuIcon(u"shield"), tr("action.hubMakeModerator"));
+                admin->setEnabled(rank != Rank::Admin);
+                moderator->setEnabled(rank != Rank::Moderator);
+                connect(admin, &QAction::triggered, this, [this, fp, userId] { send(fp, userId, QStringLiteral("role"), QStringLiteral("admin")); });
+                connect(moderator, &QAction::triggered, this, [this, fp, userId] {
+                    send(fp, userId, QStringLiteral("role"), QStringLiteral("moderator"));
+                });
+                menu->popup(change->mapToGlobal(QPoint(0, change->height())));
+            });
+            auto* remove = button(h, tr("button.hubRolesRemove"));
+            connect(remove, &QPushButton::clicked, this, [this, fp, userId] { send(fp, userId, QStringLiteral("role"), QStringLiteral("member")); });
+        }
+    }
+
+    // Banned · n, each with Unban.
+    heading(tr("label.hubRolesBanned").arg(locale.toString(std::max(roles_.bansTotal, int(roles_.bans.size())))));
+    if (roles_.bans.isEmpty()) rows_->addWidget(words(tr("label.hubRolesNoBans"), "devicePopupFine", host));
+    for (const hubwire::Ban& b : std::as_const(roles_.bans)) {
+        QHBoxLayout* h = row(b.fp, b.userId);
+        auto* unban = button(h, tr("button.hubUnban"));
+        const QString fp = b.fp, userId = b.userId;
+        connect(unban, &QPushButton::clicked, this, [this, fp, userId] { send(fp, userId, QStringLiteral("unban")); });
+    }
+}
+
+void HubRolesDialog::refreshPicks() {
+    // Who the typed words find among the members fetched: not the owner, at most 50.
+    const QString typed = search_->text().trimmed();
+    pick_->clear();
+    for (const hubwire::Card& c : std::as_const(members_)) {
+        if (pick_->count() >= hubwire::kRoleHoldersMax) break;
+        if (roles_.roles.value(c.key(), hubwire::Rank::Member) == hubwire::Rank::Owner) continue;
+        const auto [name, address] = nameOf(c.fp, c.userId);
+        if (!typed.isEmpty() && !name.contains(typed, Qt::CaseInsensitive) && !address.contains(typed, Qt::CaseInsensitive)) continue;
+        pick_->addItem(QStringLiteral("%1 · %2").arg(name, address), c.key());
+    }
+    pick_->setEnabled(pick_->count() > 0);
+    add_->setEnabled(pick_->count() > 0);
+}
+
+QStringList HubRolesDialog::texts() const {
+    QStringList out;
+    for (QLabel* l : findChildren<QLabel*>())
+        if (!l->text().isEmpty()) out << l->text();
+    return out;
+}
+

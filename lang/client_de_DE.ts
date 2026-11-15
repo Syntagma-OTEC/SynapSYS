@@ -4399,6 +4399,14 @@ In deiner E-Mail-App öffnen?</translation>
             <source>tooltip.reactedCount</source>
             <translation>%1 haben mit %2 reagiert</translation>
         </message>
+        <message>
+            <source>tooltip.hubReplyInThread</source>
+            <translation>Im Thread antworten</translation>
+        </message>
+        <message>
+            <source>tooltip.hubRemovePost</source>
+            <translation>Beitrag entfernen</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageModel</name>
@@ -7256,6 +7264,46 @@ In deiner E-Mail-App öffnen?</translation>
             <source>audit.detail.plexusHub</source>
             <translation>Hub: %1</translation>
         </message>
+        <message>
+            <source>audit.plexus.hub_role</source>
+            <translation>%1 hat die Rolle eines Hub-Mitglieds geändert</translation>
+        </message>
+        <message>
+            <source>audit.plexus.hub_kick</source>
+            <translation>%1 hat ein Mitglied aus einem Hub entfernt</translation>
+        </message>
+        <message>
+            <source>audit.plexus.hub_ban</source>
+            <translation>%1 hat ein Mitglied aus einem Hub verbannt</translation>
+        </message>
+        <message>
+            <source>audit.plexus.hub_unban</source>
+            <translation>%1 hat die Verbannung eines Hub-Mitglieds aufgehoben</translation>
+        </message>
+        <message>
+            <source>audit.plexus.hub_remove</source>
+            <translation>%1 hat einen Beitrag in einem Hub entfernt</translation>
+        </message>
+        <message>
+            <source>audit.detail.hubMember</source>
+            <translation>Mitglied: %1</translation>
+        </message>
+        <message>
+            <source>audit.detail.hubAuthor</source>
+            <translation>Verfasst von: %1</translation>
+        </message>
+        <message>
+            <source>audit.detail.hubBy</source>
+            <translation>Durch: %1</translation>
+        </message>
+        <message>
+            <source>audit.detail.hubRole</source>
+            <translation>Rolle: %1 (vorher %2)</translation>
+        </message>
+        <message>
+            <source>audit.detail.hubBanPosts</source>
+            <translation>Auch ihre Beiträge im Hub wurden entfernt</translation>
+        </message>
     </context>
     <context>
         <name>OwnerWelcomePage</name>
@@ -8153,6 +8201,10 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>label.threadPrivateSummary</source>
             <translation>Privat · %1</translation>
+        </message>
+        <message>
+            <source>label.hubNoThreadsHint</source>
+            <translation>Antworte bei einem Beitrag im Thread, um einen zu beginnen.</translation>
         </message>
     </context>
     <context>
@@ -11300,6 +11352,14 @@ Was entschieden wird, und warum jetzt.
         <message>
             <source>label.hubHostedOn</source>
             <translation>%1 · gehostet auf %2</translation>
+        </message>
+        <message>
+            <source>tooltip.hubPinned</source>
+            <translation>Angeheftete Nachrichten</translation>
+        </message>
+        <message>
+            <source>tooltip.hubThreads</source>
+            <translation>Threads</translation>
         </message>
     </context>
     <context>
@@ -24533,6 +24593,10 @@ Erreicht unter %2</translation>
             <source>action.hubLeave</source>
             <translation>Hub verlassen</translation>
         </message>
+        <message>
+            <source>action.hubEditChannels</source>
+            <translation>Kanäle bearbeiten …</translation>
+        </message>
     </context>
     <context>
         <name>HubView</name>
@@ -24592,7 +24656,7 @@ Erreicht unter %2</translation>
         </message>
         <message>
             <source>error.hubNotAllowed</source>
-            <translation>Das können hier nur Hub-Admins.</translation>
+            <translation>Dein Rang in diesem Hub erlaubt das nicht.</translation>
         </message>
         <message>
             <source>error.hubTooLong</source>
@@ -24781,6 +24845,102 @@ Erreicht unter %2</translation>
         <message>
             <source>messageBox.hubLeave.body</source>
             <translation>Deine Beiträge bleiben auf %1.</translation>
+        </message>
+        <message>
+            <source>label.hubModerator</source>
+            <translation>Hub-Moderator</translation>
+        </message>
+        <message>
+            <source>label.hubYouModerator</source>
+            <translation>du · Hub-Moderator</translation>
+        </message>
+        <message>
+            <source>label.hubAddressModerator</source>
+            <translation>%1 · Hub-Moderator</translation>
+        </message>
+        <message>
+            <source>action.hubMakeAdmin</source>
+            <translation>Zum Hub-Admin machen</translation>
+        </message>
+        <message>
+            <source>action.hubMakeModerator</source>
+            <translation>Zum Hub-Moderator machen</translation>
+        </message>
+        <message>
+            <source>action.hubRemoveRole</source>
+            <translation>Hub-Rolle entfernen</translation>
+        </message>
+        <message>
+            <source>action.hubKick</source>
+            <translation>Aus dem Hub entfernen</translation>
+        </message>
+        <message>
+            <source>action.hubBan</source>
+            <translation>Aus dem Hub verbannen …</translation>
+        </message>
+        <message>
+            <source>messageBox.hubRemovePost.title</source>
+            <translation>Beitrag entfernen?</translation>
+        </message>
+        <message>
+            <source>messageBox.hubRemovePost.body</source>
+            <translation>Der Beitrag von %1 wird für alle in %2 entfernt.</translation>
+        </message>
+        <message>
+            <source>messageBox.hubOut.title</source>
+            <translation>Plexus Hub</translation>
+        </message>
+        <message>
+            <source>label.hubRemovedFrom</source>
+            <translation>Du wurdest aus %1 entfernt.</translation>
+        </message>
+        <message>
+            <source>label.hubBannedFrom</source>
+            <translation>Du wurdest aus %1 verbannt.</translation>
+        </message>
+        <message>
+            <source>error.hubBanned</source>
+            <translation>Du bist aus diesem Hub verbannt.</translation>
+        </message>
+        <message>
+            <source>error.hubNotMember</source>
+            <translation>Diese Person ist nicht mehr im Hub.</translation>
+        </message>
+        <message>
+            <source>label.hubOneReply</source>
+            <translation>1 Antwort</translation>
+        </message>
+        <message>
+            <source>label.hubReplies</source>
+            <translation>%1 Antworten</translation>
+        </message>
+        <message>
+            <source>label.hubThreadSummary</source>
+            <translation>%1 · %2</translation>
+        </message>
+        <message>
+            <source>label.hubThread</source>
+            <translation>Thread</translation>
+        </message>
+        <message>
+            <source>label.hubThreadLine</source>
+            <translation>#%1 · %2</translation>
+        </message>
+        <message>
+            <source>placeholder.hubReplyInThread</source>
+            <translation>Im Thread antworten</translation>
+        </message>
+        <message>
+            <source>action.hubBlockOn</source>
+            <translation>Auf %1 blockieren …</translation>
+        </message>
+        <message>
+            <source>messageBox.hubBlockFailed.title</source>
+            <translation>Nicht blockiert</translation>
+        </message>
+        <message>
+            <source>error.hubBlockFailed</source>
+            <translation>Der Server hat die Person nicht blockiert (%1).</translation>
         </message>
     </context>
     <context>
@@ -24999,6 +25159,18 @@ Erreicht unter %2</translation>
             <source>error.hubNotAllowedHere</source>
             <translation>Das ist nicht erlaubt: Der Server ist vielleicht schon im Hub, der Hub hat 50 Kanäle, oder es ist sein letzter Kanal.</translation>
         </message>
+        <message>
+            <source>button.hubRoles</source>
+            <translation>Hub-Rollen</translation>
+        </message>
+        <message>
+            <source>error.hubRolesNotAllowed</source>
+            <translation>Das ist nicht erlaubt: Der Owner behält seinen Rang, und ein Hub hat höchstens 50 Admins und Moderatoren.</translation>
+        </message>
+        <message>
+            <source>error.hubRolesNotMember</source>
+            <translation>Diese Person ist nicht (mehr) im Hub.</translation>
+        </message>
     </context>
     <context>
         <name>HubNewDialog</name>
@@ -25083,6 +25255,131 @@ Erreicht unter %2</translation>
         <message>
             <source>tooltip.hubChannelRemove</source>
             <translation>Entfernen</translation>
+        </message>
+    </context>
+    <context>
+        <name>HubBanDialog</name>
+        <message>
+            <source>label.hubBanTitle</source>
+            <translation>%1 aus %2 verbannen?</translation>
+        </message>
+        <message>
+            <source>label.hubBanText</source>
+            <translation>Die Person wird aus %1 genommen und kann erst wieder beitreten, wenn die Verbannung aufgehoben ist.</translation>
+        </message>
+        <message>
+            <source>label.hubBanRemovePosts</source>
+            <translation>Auch ihre Beiträge in diesem Hub entfernen</translation>
+        </message>
+        <message>
+            <source>button.hubBanConfirm</source>
+            <translation>Verbannen</translation>
+        </message>
+    </context>
+    <context>
+        <name>HubRolesDialog</name>
+        <message>
+            <source>label.hubRolesTitle</source>
+            <translation>Hub-Rollen · %1</translation>
+        </message>
+        <message>
+            <source>button.close</source>
+            <translation>Schließen</translation>
+        </message>
+        <message>
+            <source>label.hubRolesText</source>
+            <translation>Ränge gelten nur in diesem Hub. Moderatoren entfernen Beiträge, heften an und entfernen Mitglieder; Admins verbannen außerdem, ernennen Moderatoren und pflegen die Kanäle. Als Host kannst du jede Rolle außer der des Owners ändern.</translation>
+        </message>
+        <message>
+            <source>label.hubRolesOwner</source>
+            <translation>Owner</translation>
+        </message>
+        <message>
+            <source>label.hubRolesNoOwner</source>
+            <translation>Keiner: Das Konto, das den Hub angelegt hat, gibt es nicht mehr.</translation>
+        </message>
+        <message>
+            <source>label.hubRolesAdmins</source>
+            <translation>Admins · %1</translation>
+        </message>
+        <message>
+            <source>label.hubRolesModerators</source>
+            <translation>Moderatoren · %1</translation>
+        </message>
+        <message>
+            <source>label.hubRolesBanned</source>
+            <translation>Verbannt · %1</translation>
+        </message>
+        <message>
+            <source>label.hubRolesNoBans</source>
+            <translation>Niemand ist verbannt.</translation>
+        </message>
+        <message>
+            <source>button.hubRolesRole</source>
+            <translation>Rolle</translation>
+        </message>
+        <message>
+            <source>button.hubRolesRemove</source>
+            <translation>Rolle entfernen</translation>
+        </message>
+        <message>
+            <source>button.hubUnban</source>
+            <translation>Verbannung aufheben</translation>
+        </message>
+        <message>
+            <source>action.hubMakeAdmin</source>
+            <translation>Zum Hub-Admin machen</translation>
+        </message>
+        <message>
+            <source>action.hubMakeModerator</source>
+            <translation>Zum Hub-Moderator machen</translation>
+        </message>
+        <message>
+            <source>label.hubRolesAdd</source>
+            <translation>Einem Mitglied eine Rolle geben</translation>
+        </message>
+        <message>
+            <source>placeholder.hubRolesSearch</source>
+            <translation>Mitglied nach Namen suchen</translation>
+        </message>
+        <message>
+            <source>label.hubRolesRole</source>
+            <translation>Rolle</translation>
+        </message>
+        <message>
+            <source>label.hubRankModerator</source>
+            <translation>Moderator</translation>
+        </message>
+        <message>
+            <source>label.hubRankAdmin</source>
+            <translation>Admin</translation>
+        </message>
+        <message>
+            <source>button.hubRolesGive</source>
+            <translation>Rolle geben</translation>
+        </message>
+    </context>
+    <context>
+        <name>HubBlockDialog</name>
+        <message>
+            <source>label.hubBlockTitle</source>
+            <translation>%1 auf %2 blockieren?</translation>
+        </message>
+        <message>
+            <source>label.hubBlockText</source>
+            <translation>Ihre Beiträge, Antworten und Reaktionen in Hubs werden vor allen Mitgliedern von %1 verborgen.</translation>
+        </message>
+        <message>
+            <source>label.hubBlockHosted</source>
+            <translation>%1 hostet %2, also werden sie auch daraus und aus jedem anderen auf %1 gehosteten Hub verbannt.</translation>
+        </message>
+        <message>
+            <source>label.hubBlockUndo</source>
+            <translation>Du kannst die Blockierung in den Servereinstellungen › Plexus aufheben.</translation>
+        </message>
+        <message>
+            <source>button.hubBlockConfirm</source>
+            <translation>Blockieren</translation>
         </message>
     </context>
 </TS>

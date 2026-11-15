@@ -355,8 +355,16 @@ void HubList::setUnread(const QString& hubKey, const QString& channelId, int cou
 }
 
 void HubList::openHeaderMenu(const QString& hubKey, const QPoint& at) {
+    emit headerMenuOpened(hubKey);
     auto* menu = new synapsys::ui::Menu(this);
     menu->setAttribute(Qt::WA_DeleteOnClose);
+    for (const Hub& hub : std::as_const(joined_)) {
+        if (hub.key != hubKey || !hub.mayEditChannels) continue;
+        QAction* edit = menu->addAction(wordsOf("action.hubEditChannels"));
+        edit->setIcon(synapsys::ui::themedIcon(u"edit"));
+        connect(edit, &QAction::triggered, this, [this, hubKey] { emit editChannelsRequested(hubKey); });
+        menu->addSeparator();
+    }
     QAction* leave = synapsys::ui::Menu::markDanger(menu->addAction(wordsOf("action.hubLeave")), u"leave");
     connect(leave, &QAction::triggered, this, [this, hubKey] { emit leaveRequested(hubKey); });
     menu->popup(at);

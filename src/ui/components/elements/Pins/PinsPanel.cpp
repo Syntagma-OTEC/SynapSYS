@@ -257,6 +257,11 @@ void PinsPanel::clearSearch() {
     search_->clear();
 }
 
+void PinsPanel::setSearchShown(bool shown) {
+    if (!shown) clearSearch();
+    search_->setVisible(shown);
+}
+
 void PinsPanel::setLoading() {
     pins_.clear();
     more_ = false;

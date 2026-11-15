@@ -39,6 +39,7 @@ public:
         bool      locked = false;
         bool      archived = false;    ///< Listed after the others, under their own heading.
         bool      isPrivate = false;
+        QString   summary{};           ///< The line under the name instead of how many messages and when (a hub's); empty for that.
     };
 
     /** @param parent The column it is a page of. */
@@ -57,6 +58,12 @@ public:
 
     /** @brief Adds the next page under the ones shown; one already shown is left out. */
     void appendThreads(const QVector<Entry>& threads, bool more);
+
+    /**
+     * @brief A Plexus Hub channel's threads (17g-6a): no button starting one (a post's Reply in thread does), the
+     *        rows' own summaries, and the hub's words when there are none.
+     */
+    void setHubMode(bool hub);
 
     /** @return How many are shown: where the next page starts. */
     int shownCount() const {
@@ -90,6 +97,7 @@ private:
     QVector<Entry> threads_;
     bool more_ = false;
     bool loadingMore_ = false;
+    bool hubMode_ = false;
 
     friend class ThreadRowDelegate;
 };

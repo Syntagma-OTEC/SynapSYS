@@ -2,7 +2,8 @@
  * @file HubSection.h
  * @brief Server Settings › Plexus › Hubs (17g-5, board HubSettings): invites from linked servers, the hubs this server
  *        takes part in with "Members may join" and Leave hub, and the hubs hosted here with their servers, Channels,
- *        Close hub and "Invite a linked server"; New hub; the console's commands at the foot.
+ *        Close hub and "Invite a linked server"; New hub; the console's commands at the foot. 17g-6a: a hosted hub's
+ *        Hub roles pop-up.
  *
  * An Administrator's or the owner's page, as the server checks; every change goes as a frame and the page shows
  * what the server answers (HUB_ADMIN_CHANGED asks again).
@@ -25,6 +26,7 @@ class QVBoxLayout;
 class HubNewDialog;
 class HubChannelsDialog;
 class HubCloseDialog;
+class HubRolesDialog;
 
 /**
  * @class HubSection
@@ -77,6 +79,12 @@ public:
     /** @brief Opens a hosted hub's Close hub confirmation. */
     void confirmClose(const QString& hubId);
 
+    /** @brief Opens a hosted hub's Hub roles pop-up (17g-6a, C7). */
+    void openRoles(const QString& hubId);
+
+    /** @return The Hub roles pop-up while open, for the UI harness. */
+    HubRolesDialog* rolesDialog() const;
+
 signals:
     /** @brief A request of the page: SocketManager::sendHubRequest. */
     void requestHub(quint32 magic, const QJsonObject& body);
@@ -111,4 +119,5 @@ private:
     QPointer<HubNewDialog> newDialog_;
     QPointer<HubChannelsDialog> channelsDialog_;
     QPointer<HubCloseDialog> closeDialog_;
+    QPointer<HubRolesDialog> rolesDialog_;
 };

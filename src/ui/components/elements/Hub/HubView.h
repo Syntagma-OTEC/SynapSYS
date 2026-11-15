@@ -20,6 +20,25 @@ class UiMessageModel;
 class UiMessageView;
 
 /**
+ * @class HubListHover
+ * @brief Lights the row under the pointer in a hub's message list and gives its hover bar the clicks and tooltips over
+ *        the row above, as the channel's list does; for the channel's posts and an open thread's replies (17g-6a).
+ */
+class HubListHover : public QObject {
+public:
+    HubListHover(UiMessageView* view, UiMessageDelegate* delegate, QObject* parent);
+
+protected:
+    bool eventFilter(QObject* watched, QEvent* event) override;
+
+private:
+    void hoverAt(const QPoint& pos);
+
+    UiMessageView* view_;
+    UiMessageDelegate* delegate_;
+};
+
+/**
  * @class HubView
  * @brief The middle page of an open hub channel.
  */
@@ -73,8 +92,6 @@ protected:
     void changeEvent(QEvent* event) override;
 
 private:
-    void hoverAt(const QPoint& pos);
-
     QFrame* banner_ = nullptr;
     QLabel* bannerIcon_ = nullptr;
     QLabel* bannerTitle_ = nullptr;

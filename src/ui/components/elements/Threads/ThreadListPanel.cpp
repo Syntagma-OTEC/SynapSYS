@@ -96,8 +96,9 @@ public:
         }
 
         p->setPen(colors.color(QStringLiteral("text-faint")));
-        QString under = QCoreApplication::translate("ThreadListPanel", "label.threadSummary")
-            .arg(e.messages).arg(DateTimeFormat::instance().messageTimestamp(e.lastActivity.toLocalTime()));
+        QString under = !e.summary.isEmpty() ? e.summary
+            : QCoreApplication::translate("ThreadListPanel", "label.threadSummary")
+                  .arg(e.messages).arg(DateTimeFormat::instance().messageTimestamp(e.lastActivity.toLocalTime()));
         if (e.locked && !e.archived)
             under = QCoreApplication::translate("ThreadListPanel", "label.threadLockedSummary").arg(under);
         if (e.isPrivate)
@@ -221,10 +222,15 @@ void ThreadListPanel::setLoading() {
     empty_->show();
 }
 
+void ThreadListPanel::setHubMode(bool hub) {
+    hubMode_ = hub;
+    if (hub) start_->hide();
+}
+
 void ThreadListPanel::setThreads(const QVector<Entry>& threads, bool more, bool mayStart) {
     threads_.clear();
     list_->clear();
-    start_->setVisible(mayStart);
+    start_->setVisible(mayStart && !hubMode_);
     appendThreads(threads, more);
 }
 
@@ -262,7 +268,7 @@ void ThreadListPanel::appendThreads(const QVector<Entry>& threads, bool more) {
 
 void ThreadListPanel::refresh() {
     emptyTitle_->setText(QCoreApplication::translate("ThreadListPanel", "label.noThreadsTitle"));
-    emptyHint_->setText(QCoreApplication::translate("ThreadListPanel", "label.noThreadsHint"));
+    emptyHint_->setText(QCoreApplication::translate("ThreadListPanel", hubMode_ ? "label.hubNoThreadsHint" : "label.noThreadsHint"));
     emptyHint_->show();
     empty_->setVisible(threads_.isEmpty());
     list_->setVisible(!threads_.isEmpty());

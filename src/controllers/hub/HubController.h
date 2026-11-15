@@ -1,7 +1,8 @@
 /**
  * @file HubController.h
- * @brief Plexus Hub on the client (17g-5): the hubs this member sees, the open hub channel's history and live posts,
- *        its members and their cards, the acts this account signs, those still waiting to send, and what is unread.
+ * @brief Plexus Hub on the client (17g-5, 17g-6a): the hubs this member sees, the open hub channel's history and live
+ *        posts, its pins, threads and the open thread's replies, its members with their cards and ranks, the acts this
+ *        account signs (posts, replies, moderation, roles, channels), those still waiting to send, and what is unread.
  *
  * A client only talks to its home server, which forwards to a hub's host over the link (decision D7: events on the
  * live lane, acts and membership over the queue). Every post is checked here before it is shown (D5); acts are signed
@@ -54,6 +55,7 @@ namespace synapsys::controller {
         struct MembersState {
             int total = 0;
             QStringList admins;
+            QHash<QString, hubwire::Rank> roles;     ///< memberKey() (fp empty for this server) -> owner, admin, moderator.
             QVector<hubwire::ServerEntry> servers;
             /** @brief Every card held per member (memberKey(), fp empty for this server): one per signing key, from the
              *         members list, history pages and events (left members' too), newest issuedAt per key. */
@@ -61,6 +63,8 @@ namespace synapsys::controller {
             QStringList order;                       ///< memberKey()s of the members list, as fetched.
             bool complete = false;                   ///< Every page is in (or kMembersMax reached).
             bool failed = false;                     ///< The host did not answer (HOST_OFFLINE).
+            bool ranksOnly = false;                  ///< Only the first page was asked for, for the ranks.
+            bool stale = false;                      ///< May be out of date (a reconnect, a members {} event): asked again when shown.
         };
 
         explicit HubController(QObject* parent = nullptr);
@@ -154,10 +158,19 @@ namespace synapsys::controller {
         /** @return A member's newest card that verifies (issuedAt), for the shown name and picture; nullptr for none. */
         const hubwire::Card* card(const QString& hubKey, const QString& fp, const QString& userId) const;
 
-        /** @return Whether a member is a hub admin (17g-5: the creator). */
+        /** @return Whether a member is a hub admin or the owner. */
         bool isAdmin(const QString& hubKey, const QString& fp, const QString& userId) const;
 
-        /** @return Whether this account may post in a channel: any text channel; an announcement one as a hub admin. */
+        /** @return A member's rank in a hub (E1): the host's word from the members list and role events. */
+        hubwire::Rank rankOf(const QString& hubKey, const QString& fp, const QString& userId) const;
+
+        /** @return This account's rank in a hub. */
+        hubwire::Rank myRank(const QString& hubKey) const;
+
+        /** @return Whether a member is this account. */
+        bool isSelf(const QString& fp, const QString& userId) const;
+
+        /** @return Whether this account may post in a channel: any text channel; an announcement one as admin or owner. */
         bool mayPost(const QString& hubKey, const QString& channelId) const;
 
         /** @return A member's server as the host reports it; nullptr when not known. */
@@ -178,6 +191,101 @@ namespace synapsys::controller {
         /** @return A waiting act by its id; nullptr when there is none. */
         const hubwire::WaitingOp* waitingOp(const QString& opId) const;
 
+        // --- Pins and threads of the open channel (protocol 65) ---
+
+        /** @brief A page-wise list of the open channel's posts: its pins, or its threads' roots. */
+        struct ListState {
+            QVector<hubwire::Post> posts;            ///< Pins newest first; roots by newest reply first.
+            QHash<QString, hubwire::Check> checks;   ///< By postId.
+            bool more = false;
+            bool pending = false;
+            bool loaded = false;                     ///< A first page came.
+            bool failed = false;                     ///< The host did not answer.
+            qint64 asked = 0;                        ///< Where the page on its way starts: 0 for the first.
+            qint64 next = 0;                         ///< Pins: where the next page starts (offset + posts.size()).
+            bool shown = false;                      ///< Its page is shown: events refetch it then, and only then.
+            bool dirty = false;                      ///< Asked again while a page was on its way: once more after it.
+        };
+
+        /** @brief The Pinned page shows (its first page is asked for) or not (what it held is dropped). */
+        void setPinsShown(bool shown);
+
+        /** @brief The Threads page shows (its first page is asked for) or not (what it held is dropped). */
+        void setThreadsShown(bool shown);
+
+        /** @brief Asks for the open channel's pins from the first, while the page shows; once more after one on its way. */
+        void fetchPins();
+
+        /** @brief Asks for the next page of pins. */
+        void loadMorePins();
+
+        const ListState& pins() const { return pins_; }
+
+        /** @brief Asks for the open channel's threads, newest reply first. */
+        void fetchThreads();
+
+        /** @brief Asks for the next page of threads. */
+        void loadMoreThreads();
+
+        const ListState& threads() const { return threads_; }
+
+        /** @brief Forgets the pins and threads asked for; whether their pages show stays when @p keepShown. */
+        void dropLists(bool keepShown = false);
+
+        /** @return Whether a hub's ranks are known here (a members page came, or is on its way). */
+        bool ranksKnown(const QString& hubKey) const;
+
+        /** @brief Asks for a hub's first members page for its ranks alone, when they are not known (17g-6a review 4). */
+        void fetchRanks(const QString& hubKey);
+
+        /** @brief The members page beside the open channel shows: its list is asked for again when stale or not all in. */
+        void setMembersShown(bool shown);
+
+        /** @brief Asks for the open channel's newest page and its hub's members again (after an operator block). */
+        void reloadOpen();
+
+        /** @return A member's server fingerprint as the wire writes it (this server's own for empty). */
+        QString wireFingerprint(const QString& fp) const { return wireFp(fp); }
+
+        /**
+         * @brief Opens a root's thread: the root on top, its replies asked for.
+         * @return false when the root is not held (in the list, the pins or the threads) or is itself a reply.
+         */
+        bool openThread(const QString& rootPostId);
+
+        /** @brief The open thread closes. */
+        void closeThread();
+
+        /** @return The open thread's root postId; empty for none. */
+        QString openThreadRoot() const { return threadRoot_; }
+
+        /** @return The open thread's root as held; nullopt for none. */
+        std::optional<hubwire::Post> threadRootPost() const { return threadRootPost_; }
+
+        /** @return How the open thread's root stands with its signatures. */
+        hubwire::Check threadRootCheck() const { return threadRootCheck_; }
+
+        /** @return The open thread's replies, oldest first. */
+        QVector<hubwire::Post> replies() const { return replies_.values().toVector(); }
+
+        /** @return How a reply of the open thread stands with its signatures. */
+        hubwire::Check replyCheckOf(qint64 seq) const { return replyChecks_.value(seq, hubwire::Check::NoCard); }
+
+        /** @return Whether older replies are there to load. */
+        bool hasOlderReplies() const { return repliesMore_; }
+
+        /** @return Whether a page of replies is on its way. */
+        bool repliesLoading() const { return repliesPending_; }
+
+        /** @brief Asks for the page of replies before the oldest held. */
+        void loadOlderReplies();
+
+        /** @return This account's replies waiting in the open thread, oldest first. */
+        QVector<hubwire::WaitingOp> waitingReplies() const;
+
+        /** @return A post of the open channel by id: the list's, the open thread's (root or reply), a pin or a root listed. */
+        std::optional<hubwire::Post> findPost(const QString& postId) const;
+
         // --- Acts ---
 
         /** @brief Why an act could not be made. */
@@ -194,6 +302,44 @@ namespace synapsys::controller {
 
         /** @brief Adds or takes back this account's reaction on a post of the open channel. */
         ActError react(const QString& postId, const QString& emoji, bool on);
+
+        /** @brief Replies in the open thread. */
+        ActError reply(const QString& text);
+
+        /** @brief Takes another's post (or reply) of the open channel down: moderators and up, lower-ranked authors (E2). */
+        ActError removeOther(const QString& postId);
+
+        /** @brief Pins or unpins a main post of the open channel: moderators and up (E7: at most kPinsMax). */
+        ActError setPinned(const QString& postId, bool on);
+
+        /** @brief Gives a member a rank: admin, moderator, or member to take a role away (E2). */
+        ActError setRank(const QString& hubKey, const QString& fp, const QString& userId, hubwire::Rank to);
+
+        /** @brief Takes a member out of a hub; they may join again (E4). */
+        ActError kick(const QString& hubKey, const QString& fp, const QString& userId);
+
+        /** @brief Bans a member from a hub, with their posts there when @p removePosts (E4). */
+        ActError ban(const QString& hubKey, const QString& fp, const QString& userId, bool removePosts);
+
+        /** @brief Lifts a ban. */
+        ActError unban(const QString& hubKey, const QString& fp, const QString& userId);
+
+        /**
+         * @brief A signed channel act of a hub admin from any server (C6).
+         * @param sub add, rename, remove or move.
+         * @param channel The channel renamed, removed or moved; empty for add.
+         * @param name add and rename.
+         * @param type add: text or announcement.
+         * @param position move (and add when wanted); -1 for none.
+         */
+        ActError channelAct(const QString& hubKey, const QString& sub, const QString& channel, const QString& name, const QString& type,
+                            int position);
+
+        /** @brief The host's operator keeps a hub hosted here as Settings does (HUB_CHANNEL, unsigned, audited). */
+        void operatorChannel(const QJsonObject& body);
+
+        /** @return Whether this account may keep a hub's channels with signed acts (admins and up). */
+        bool mayEditChannels(const QString& hubKey) const;
 
         /** @brief Takes back a waiting act: from the link queue while it waits (HUB_UNSEND), or here once it failed. */
         void unsend(const QString& opId);
@@ -244,6 +390,24 @@ namespace synapsys::controller {
         /** @brief A member's picture was stored (AvatarStore). */
         void pictureStored(const QString& hash);
 
+        /** @brief The open channel's pins changed (a page came, or a pin or unpin). */
+        void pinsChanged();
+
+        /** @brief The open channel's threads list changed. */
+        void threadsChanged();
+
+        /** @brief The open thread changed: all of it (opened, closed, a page, a check). */
+        void threadChanged();
+
+        /** @brief One reply of the open thread changed (an event): @p added when it is new. */
+        void replyChanged(qint64 seq, bool added);
+
+        /** @brief This account was taken out of a hub (HUB_OUT): removed or banned. */
+        void outOfHub(const QString& hubName, const QString& reason);
+
+        /** @brief The host's operator's HUB_CHANNEL was answered: empty for success, else the error word. */
+        void channelAnswered(const QString& error);
+
     private:
         void send(quint32 magic, const QJsonObject& body);
         void onList(const QJsonObject& obj);
@@ -253,6 +417,28 @@ namespace synapsys::controller {
         void onOpState(const QJsonObject& obj);
         void onEvent(const QJsonObject& obj);
         void onAvatar(const QJsonObject& obj);
+        void onPins(const QJsonObject& obj);
+        void onThreads(const QJsonObject& obj);
+        void onThreadHistory(const QJsonObject& obj);
+        void onOut(const QJsonObject& obj);
+
+        /** @brief A reply's event: into the open thread, and its root's count wherever the root is held. */
+        void onReplyEvent(const QString& hubKey, const QString& channelId, hubwire::Post post, const QJsonObject& root);
+
+        /** @brief A root's replies summary changed: the list's copy, the open thread's and the threads list's. */
+        void setRootReplies(const QString& postId, int count, qint64 last);
+
+        /** @brief Asks for a page of the open thread. */
+        void fetchThread(qint64 before);
+
+        /** @brief Takes in a reply of the open thread; false when nothing shown changed. */
+        bool takeReply(hubwire::Post post, bool fromEvent);
+
+        /** @return A page of pins or roots as read and checked. */
+        QVector<hubwire::Post> takeListPage(const QJsonArray& list, QHash<QString, hubwire::Check>& checks, int max);
+
+        /** @return A member act's target fp as the wire writes it: this server's fingerprint for its own people. */
+        QString wireFp(const QString& fp) const;
 
         /** @brief Asks for the open channel's newest page. */
         void fetchNewest();
@@ -301,8 +487,11 @@ namespace synapsys::controller {
         /** @brief What a refusal or an expiry does to the waiting act at @p index (findings 4b, 4c, 12). */
         void refuseOrExpire(int index, hubwire::WaitingOp::State state, const QString& error);
 
-        /** @brief Makes, signs, keeps and sends one act. */
+        /** @brief Makes, signs, keeps and sends one act in the open channel. */
         ActError act(const QString& op, const QString& postId, const QString& text, const QString& emoji);
+
+        /** @brief Makes, signs, keeps and sends one act in a hub (hub, ids, time filled in here). */
+        ActError actIn(const QString& hubKey, hubwire::WaitingOp w);
 
         /** @brief Signs @p op again with a new time. */
         bool sign(hubwire::WaitingOp& op) const;
@@ -344,6 +533,21 @@ namespace synapsys::controller {
         QStringList readOrder_;                   ///< reads_' keys, oldest first, for the cap.
         QVector<hubwire::WaitingOp> unsend_;      ///< Taken back while offline.
         int picturesInFlight_ = 0;
+
+        ListState pins_;
+        ListState threads_;
+        int pinsInFlight_ = 0;                    ///< HUB_PINS asked and not answered: only the newest answer counts.
+        QSet<QString> membersDirty_;              ///< Hubs whose members were asked for again while a fetch was on its way.
+        bool membersShown_ = false;               ///< The members page beside the open channel shows.
+        int threadsInFlight_ = 0;
+        QString threadRoot_;
+        std::optional<hubwire::Post> threadRootPost_;
+        hubwire::Check threadRootCheck_ = hubwire::Check::NoCard;
+        QMap<qint64, hubwire::Post> replies_;
+        QHash<qint64, hubwire::Check> replyChecks_;
+        bool repliesMore_ = false;
+        bool repliesPending_ = false;
+        qint64 repliesBefore_ = 0;
 
         QVector<hubwire::WaitingOp> waiting_;
         QHash<QString, qint64> reads_;

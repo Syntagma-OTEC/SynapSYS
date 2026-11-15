@@ -271,6 +271,12 @@ namespace synapsys::test {
 
         void forget() { received_.clear(); }
 
+        /**
+         * @brief Reads whatever is waiting without blocking and keeps it, as await() would: a client a test leaves idle while
+         *        pushes keep coming still drains its socket, so the server never gives up on it as a peer that stopped reading.
+         */
+        void drain() { pump(0); }
+
 
         bool connected() const { return socket_.state() == QAbstractSocket::ConnectedState; }
 

@@ -8,6 +8,8 @@
 
 #include <optional>
 #include <QAbstractListModel>
+
+#include <functional>
 #include <QFile>
 #include <QDir>
 #include <QTimer>
@@ -125,6 +127,15 @@ public:
      * @param row Any row of the run.
      */
     void toggleBlockedRun(int row);
+
+    /**
+     * @brief Who counts as blocked in this list, by its numbers, instead of BlockedUsers by user id: a Plexus Hub's
+     *        authors are numbers of their own (17g-6a, E5); empty for BlockedUsers.
+     */
+    void setBlockedTest(std::function<bool(quint64)> test) {
+        blockedTest_ = std::move(test);
+        blockedDirty_ = true;
+    }
 
     /**
      * @brief Whether a message is shown as a line across the conversation rather than as a message.
@@ -626,6 +637,9 @@ private:
 
     /** @brief Ids of blocked messages opened with Show, until the list is filled anew. */
     QSet<QString> blockedOpened_;
+
+    /** @brief See setBlockedTest(). */
+    std::function<bool(quint64)> blockedTest_;
 
     /** @brief The roles the logged-in account holds; see setOwnRoles(). */
     QVector<quint64> ownRoles_;

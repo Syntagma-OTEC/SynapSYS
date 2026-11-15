@@ -163,6 +163,9 @@ bool UiMessageDelegate::canDelete(const QModelIndex& index) const {
 
     if (isDmContext_) return false;   // E2E DMs: only the sender can ever remove their own message
 
+    // A hub: another's post goes only as its rules say, by the ranks the host keeps (17g-6a).
+    if (hubContext_) return hubRules_ && hubRules_(index).remove;
+
     // The same rule the server applies: other people's messages go only
     // where this account may manage messages; their posts, where it may manage posts.
     return isPost(index) ? canManageItems_ : canManageMessages_;
@@ -185,6 +188,9 @@ bool UiMessageDelegate::canReact(const QModelIndex& index) const {
 }
 
 bool UiMessageDelegate::canThread(const QModelIndex& index) const {
+    // A hub's main posts, as their rules say (17g-6a).
+    if (hubContext_) return hubRules_ && !index.data(UiMessageModel::DeletedRole).toBool() && hubRules_(index).thread;
+
     // Not in a conversation, nor in a thread: threads do not branch.
     if (!canReply(index) || isDmContext_) return false;
     return canStartThreads_ || !index.data(UiMessageModel::ThreadIdRole).toString().isEmpty();
@@ -192,6 +198,7 @@ bool UiMessageDelegate::canThread(const QModelIndex& index) const {
 
 bool UiMessageDelegate::canPin(const QModelIndex& index) const {
     if (isNotesContext_) return !index.data(UiMessageModel::DividerRole).toBool();
+    if (hubContext_) return hubRules_ && !index.data(UiMessageModel::DeletedRole).toBool() && hubRules_(index).pin;
     if (!canReply(index)) return false;
     // Both people in a conversation may pin; in a channel, those it allows.
     return isDmContext_ || canPinMessages_;
@@ -1242,8 +1249,11 @@ bool UiMessageDelegate::helpEvent(QHelpEvent* event, QAbstractItemView* view,
         else if (editButtonRect(option.rect, index).contains(at))   action = tr("tooltip.editMessage");
         else if (reactButtonRect(option.rect, index).contains(at))  action = tr("tooltip.addReaction");
         else if (threadButtonRect(option.rect, index).contains(at))
-            action = index.data(UiMessageModel::ThreadIdRole).toString().isEmpty() ? tr("tooltip.startThread") : tr("tooltip.openThread");
-        else if (deleteButtonRect(option.rect, index).contains(at)) action = tr("tooltip.deleteMessage");
+            action = hubContext_ ? tr("tooltip.hubReplyInThread")
+                   : index.data(UiMessageModel::ThreadIdRole).toString().isEmpty() ? tr("tooltip.startThread") : tr("tooltip.openThread");
+        else if (deleteButtonRect(option.rect, index).contains(at))
+            action = hubContext_ && index.data(UiMessageModel::UsernameRole).toString() != currentUsername_ ? tr("tooltip.hubRemovePost")
+                                                                                                            : tr("tooltip.deleteMessage");
         else if (forwardButtonRect(option.rect, index).contains(at)) action = tr("tooltip.forwardNote");
         else if (moreButtonRect(option.rect, index).contains(at))   action = tr("tooltip.moreActions");
         else if (calendarButtonRect(option.rect, index).contains(at)) action = tr("tooltip.noteToCalendar");
@@ -3399,7 +3409,7 @@ void UiMessageDelegate::paintThreadChip(QPainter* painter, const QStyleOptionVie
     // What it is called, then how much has been said in it, as much of each as fits. A private
     // thread this account is not in says only that it is one.
     const QString count = info.name.isEmpty() ? QString()
-        : tr("label.threadChipMessages").arg(info.messages);
+        : !info.note.isEmpty() ? info.note : tr("label.threadChipMessages").arg(info.messages);
     const int countWidth = count.isEmpty() ? 0 : sfm.horizontalAdvance(count) + 10;
     const QString name = info.hidden ? tr("label.threadChipPrivate")
                        : info.name.isEmpty() ? tr("label.threadChipUnknown") : info.name;

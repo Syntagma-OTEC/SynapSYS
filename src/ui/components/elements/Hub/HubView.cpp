@@ -110,7 +110,7 @@ HubView::HubView(QWidget* parent) : QWidget(parent) {
     view_->viewport()->setMouseTracking(true);
     view_->setEditTriggers(QAbstractItemView::NoEditTriggers);
     view_->setSelectionMode(QAbstractItemView::NoSelection);
-    view_->viewport()->installEventFilter(this);
+    new HubListHover(view_, delegate_, this);
     p->addWidget(view_, 1);
     v->addWidget(posts_, 1);
 
@@ -207,7 +207,21 @@ void HubView::changeEvent(QEvent* event) {
     if (event) QWidget::changeEvent(event);
 }
 
-void HubView::hoverAt(const QPoint& pos) {
+bool HubView::eventFilter(QObject* watched, QEvent* event) {
+    if (watched == posts_ && event->type() == QEvent::Resize) fitList();
+    return QWidget::eventFilter(watched, event);
+}
+
+// --- HubListHover --------------------------------------------------------------------------------------------
+
+HubListHover::HubListHover(UiMessageView* view, UiMessageDelegate* delegate, QObject* parent)
+    : QObject(parent), view_(view), delegate_(delegate) {
+    view_->setMouseTracking(true);
+    view_->viewport()->setMouseTracking(true);
+    view_->viewport()->installEventFilter(this);
+}
+
+void HubListHover::hoverAt(const QPoint& pos) {
     // As the channel's list does: the row under the pointer, its bar standing partly over the row above.
     const QModelIndex hovered = delegate_->hoveredIndex();
     if (hovered.isValid() && delegate_->hoverBarRect(view_->visualRect(hovered), hovered).contains(pos)) return;
@@ -221,12 +235,8 @@ void HubView::hoverAt(const QPoint& pos) {
     if (under.isValid()) view_->viewport()->update(view_->visualRect(under).adjusted(0, -reach, 0, 0));
 }
 
-bool HubView::eventFilter(QObject* watched, QEvent* event) {
-    if (watched == posts_) {
-        if (event->type() == QEvent::Resize) fitList();
-        return QWidget::eventFilter(watched, event);
-    }
-    if (watched != view_->viewport()) return QWidget::eventFilter(watched, event);
+bool HubListHover::eventFilter(QObject* watched, QEvent* event) {
+    if (watched != view_->viewport()) return QObject::eventFilter(watched, event);
 
     const QEvent::Type type = event->type();
     if (type == QEvent::MouseButtonPress || type == QEvent::MouseButtonRelease || type == QEvent::MouseButtonDblClick
@@ -242,7 +252,7 @@ bool HubView::eventFilter(QObject* watched, QEvent* event) {
             option.widget = view_;
             QAbstractItemDelegate* rows = delegate_;
             if (type == QEvent::ToolTip) rows->helpEvent(static_cast<QHelpEvent*>(event), view_, option, hovered);
-            else if (type == QEvent::MouseButtonRelease) rows->editorEvent(event, model_, option, hovered);
+            else if (type == QEvent::MouseButtonRelease) rows->editorEvent(event, view_->model(), option, hovered);
             return true;
         }
     }
@@ -265,5 +275,5 @@ bool HubView::eventFilter(QObject* watched, QEvent* event) {
         delegate_->setHoveredPos(QPoint(-1, -1));
         if (previous.isValid()) view_->viewport()->update(view_->visualRect(previous).adjusted(0, -UiMessageDelegate::hoverBarReach() - 1, 0, 0));
     }
-    return QWidget::eventFilter(watched, event);
+    return QObject::eventFilter(watched, event);
 }

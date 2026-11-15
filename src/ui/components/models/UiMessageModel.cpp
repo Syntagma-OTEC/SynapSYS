@@ -1473,6 +1473,7 @@ bool UiMessageModel::byBlocked(const Message& msg) const {
     // A line across the conversation, such as a moderator's notice, is never theirs to hide.
     const quint64 author = msg.userId();
     if (isDivider(msg) || author == 0 || author == Message::kReflexAuthorId || author == ownUserId_) return false;
+    if (blockedTest_) return blockedTest_(author);
 
     return synapsys::network::BlockedUsers::instance().contains(QString::number(author));
 }

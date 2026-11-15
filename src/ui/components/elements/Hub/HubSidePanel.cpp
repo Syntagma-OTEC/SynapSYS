@@ -17,6 +17,7 @@
 #include "src/utils/AvatarCache.h"
 #include "src/utils/AvatarStore.h"
 
+#include <QContextMenuEvent>
 #include <QCoreApplication>
 #include <QEvent>
 #include <QHBoxLayout>
@@ -29,6 +30,7 @@
 #include <QVBoxLayout>
 
 #include <algorithm>
+#include <functional>
 
 using synapsys::theme::Text;
 
@@ -54,7 +56,49 @@ public:
 
     const QVector<HubSidePanel::Group>& groups() const { return groups_; }
 
+    /** @brief Where a right click on a member goes (17g-6a). */
+    std::function<void(const HubSidePanel::Person&, const QPoint&)> onMenu;
+
+    /** @return The member whose row holds @p y, and the row; nullptr between rows or on a group's head. */
+    const HubSidePanel::Person* personAt(int y, QRect* row = nullptr) const {
+        int top = 0;
+        for (const auto& g : groups_) {
+            top += headHeight();
+            for (const auto& person : g.people) {
+                if (y >= top && y < top + rowHeight()) {
+                    if (row) *row = QRect(0, top, width(), rowHeight());
+                    return &person;
+                }
+                top += rowHeight();
+            }
+        }
+        return nullptr;
+    }
+
+    /** @return A member's row; empty when not listed. */
+    QRect rowOf(const QString& fp, const QString& userId) const {
+        int top = 0;
+        for (const auto& g : groups_) {
+            top += headHeight();
+            for (const auto& person : g.people) {
+                if (person.fp == fp && person.userId == userId) return QRect(0, top, width(), rowHeight());
+                top += rowHeight();
+            }
+        }
+        return {};
+    }
+
+    void menuAt(const QPoint& pos, const QPoint& global) {
+        const HubSidePanel::Person* person = personAt(pos.y());
+        if (person && person->menu && onMenu) onMenu(*person, global);
+    }
+
 protected:
+    void contextMenuEvent(QContextMenuEvent* event) override {
+        menuAt(event->pos(), event->globalPos());
+        event->accept();
+    }
+
     void paintEvent(QPaintEvent* event) override {
         const auto& colors = synapsys::theme::ThemeColors::instance();
         QPainter p(this);
@@ -161,6 +205,7 @@ HubSidePanel::HubSidePanel(QWidget* parent) : QFrame(parent) {
     m->setSpacing(8);
     people_ = new HubPeopleView(membersPage_);
     people_->setObjectName(QStringLiteral("hubPeople"));
+    people_->onMenu = [this](const Person& person, const QPoint& global) { emit personMenuRequested(person.fp, person.userId, global); };
     m->addWidget(people_);
     m->addStretch(1);
     auto* noteBox = new QFrame(membersPage_);
@@ -214,6 +259,14 @@ void HubSidePanel::setMembers(const QString& count, const QVector<Group>& groups
     people_->setGroups(groups);
     note_->setText(note);
     pages_->setCurrentWidget(scroll_);
+}
+
+void HubSidePanel::requestMenuAt(const QPoint& pos) {
+    people_->menuAt(pos, people_->mapToGlobal(pos));
+}
+
+QRect HubSidePanel::personRect(const QString& fp, const QString& userId) const {
+    return people_->rowOf(fp, userId);
 }
 
 void HubSidePanel::setOffline(const QString& title, const QVector<Fact>& facts) {

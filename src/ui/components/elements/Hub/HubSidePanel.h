@@ -29,9 +29,12 @@ public:
     /** @brief One member row: 34 px, the picture 24 px, the name over a line. */
     struct Person {
         QString name;          ///< Shown name.
-        QString sub;           ///< "you", "name@alias", "name@alias · hub admin".
+        QString sub;           ///< "you", "name@alias", "name@alias · hub admin", "name@alias · hub moderator".
         QString letter;        ///< Whose initial while no picture is held.
         QString pictureHash;   ///< Empty for the initial.
+        QString fp;            ///< Their server (empty for this one) and account: who a menu acts on (17g-6a).
+        QString userId;
+        bool menu = false;     ///< The viewer may act on them: a right click opens their menu.
     };
 
     /** @brief One server's group. */
@@ -71,9 +74,18 @@ public:
     /** @return The words shown, for the UI harness. */
     QStringList texts() const;
 
+    /** @brief Opens the menu of the member shown at @p pos (the people's own coordinates), as a right click does; for the harness. */
+    void requestMenuAt(const QPoint& pos);
+
+    /** @return Where a member's row is, in the people view's coordinates; an empty rect when they are not listed. */
+    QRect personRect(const QString& fp, const QString& userId) const;
+
 signals:
     /** @brief Leave hub was pressed. */
     void leaveClicked();
+
+    /** @brief A member the viewer may act on was right-clicked: their menu at @p globalPos (17g-6a). */
+    void personMenuRequested(const QString& fp, const QString& userId, const QPoint& globalPos);
 
 protected:
     void changeEvent(QEvent* event) override;

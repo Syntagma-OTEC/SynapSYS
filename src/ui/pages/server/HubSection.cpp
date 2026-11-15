@@ -27,6 +27,8 @@
 #include <QPushButton>
 #include <QVBoxLayout>
 
+#include <algorithm>
+
 using namespace synapsys::controller;
 
 namespace {
@@ -113,6 +115,10 @@ HubChannelsDialog* HubSection::channelsDialog() const {
     return channelsDialog_.data();
 }
 
+HubRolesDialog* HubSection::rolesDialog() const {
+    return rolesDialog_.data();
+}
+
 void HubSection::setAllowed(bool allowed) {
     allowed_ = allowed;
     if (allowed && isVisible() && stale_) fetch();
@@ -142,7 +148,8 @@ void HubSection::showEvent(QShowEvent* event) {
 void HubSection::changeEvent(QEvent* event) {
     if (!event || event->type() == QEvent::LanguageChange) {
         footerLead_->setText(tr("label.hubConsole"));
-        footerCommands_->setText(QStringLiteral("/plexus hub new | invite | accept | decline | leave | remove-server | close | channel | status"));
+        footerCommands_->setText(QStringLiteral("/plexus hub new | invite | accept | decline | leave | remove-server | close | channel | role | kick"
+                                                " | ban | status"));
         if (event) rebuild();
     }
     if (event) QWidget::changeEvent(event);
@@ -150,6 +157,7 @@ void HubSection::changeEvent(QEvent* event) {
 
 void HubSection::onConnectionEnded() {
     stale_ = true;
+    if (rolesDialog_) rolesDialog_->onConnectionEnded();
     fetching_ = false;
     busy_.clear();
     if (newDialog_) newDialog_->setBusy(false);
@@ -193,6 +201,9 @@ QString HubSection::sinceText(qint64 ms) const {
 void HubSection::onFrame(quint32 magic, const QJsonObject& obj) {
     const bool success = obj.value(QLatin1String("status")).toString() == QLatin1String("success");
     const QString error = hubwire::errorWord(obj.value(QLatin1String("error")));
+
+    // The Hub roles pop-up reads its own answers (17g-6a).
+    if (rolesDialog_) rolesDialog_->onFrame(magic, obj);
     switch (magic) {
         case MAGIC_HUB_ADMIN_FETCH_RESPONSE:
             fetching_ = false;
@@ -207,6 +218,10 @@ void HubSection::onFrame(quint32 magic, const QJsonObject& obj) {
             busy_.clear();
             rebuild();
             emit countChanged(count());
+            // Back after a lost connection: the Hub roles pop-up asks again, while its hub is still hosted here.
+            if (rolesDialog_ && rolesDialog_->isStale()
+                && std::any_of(admin_.hosted.begin(), admin_.hosted.end(), [&](const auto& h) { return h.hub == rolesDialog_->hubId(); }))
+                rolesDialog_->start();
             if (channelsDialog_)
                 for (const auto& h : admin_.hosted)
                     if (h.hub == channelsDialog_->hubId()) channelsDialog_->setChannels(h.channels);
@@ -269,6 +284,21 @@ void HubSection::openChannels(const QString& hubId) {
         synapsys::ui::OverlayOptions options;
         options.heading = false;
         synapsys::ui::Overlay::open(dialog, this, options);
+        return;
+    }
+}
+
+void HubSection::openRoles(const QString& hubId) {
+    if (rolesDialog_) return;
+    for (const auto& h : admin_.hosted) {
+        if (h.hub != hubId) continue;
+        auto* dialog = new HubRolesDialog(h.hub, h.name);
+        rolesDialog_ = dialog;
+        connect(dialog, &HubRolesDialog::request, this, [this](quint32 magic, const QJsonObject& body) { send(magic, body); });
+        synapsys::ui::OverlayOptions options;
+        options.heading = false;
+        synapsys::ui::Overlay::open(dialog, this, options);
+        dialog->start();
         return;
     }
 }
@@ -413,14 +443,17 @@ void HubSection::rebuild() {
                                                              locale.toString(admin_.maxMembers), locale.toString(hub.channels.size())),
                                "hubRowLine", box, true));
         const QString key = hubwire::hubKey(QString(), hub.hub);
+        auto* roles = button(tr("button.hubRoles"), "hubPlain", box);
         auto* channels = button(tr("button.hubChannels"), "hubPlain", box);
         auto* close = button(tr("button.hubClose"), "hubDanger", box);
         close->setEnabled(!busy_.contains(key));
         const QString hubId = hub.hub;
+        connect(roles, &QPushButton::clicked, this, [this, hubId] { openRoles(hubId); });
         connect(channels, &QPushButton::clicked, this, [this, hubId] { openChannels(hubId); });
         connect(close, &QPushButton::clicked, this, [this, hubId] { confirmClose(hubId); });
         top->addWidget(badge, 0, Qt::AlignVCenter);
         top->addLayout(lines, 1);
+        top->addWidget(roles, 0, Qt::AlignVCenter);
         top->addWidget(channels, 0, Qt::AlignVCenter);
         top->addWidget(close, 0, Qt::AlignVCenter);
         v->addLayout(top);

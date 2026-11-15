@@ -74,6 +74,12 @@ public:
     /** @return The Hub info button (17g-5). */
     QToolButton* hubInfoButton() const { return hubInfo_; }
 
+    /** @return A hub channel's Pinned button (17g-6a, board HubChannel). */
+    QToolButton* hubPinsButton() const { return hubPins_; }
+
+    /** @return A hub channel's Threads button (17g-6a). */
+    QToolButton* hubThreadsButton() const { return hubThreads_; }
+
     /**
      * @brief The "Carried by [S] home and [K] alias · end-to-end encrypted" chip after a linked server's person's name
      *        (17g-2b, board PlexusDM), after a line; empty @p alias for none. Cleared by every other set…().
@@ -225,6 +231,12 @@ signals:
     /** @brief The Hub info button was clicked (17g-5). */
     void hubInfoClicked();
 
+    /** @brief A hub channel's Pinned button was clicked (17g-6a). */
+    void hubPinsClicked();
+
+    /** @brief A hub channel's Threads button was clicked (17g-6a). */
+    void hubThreadsClicked();
+
 protected:
     void paintEvent(QPaintEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
@@ -248,6 +260,11 @@ private:
     QString hubHostIcon_;      ///< setHub(): its host's icon.
     bool hubAnnouncement_ = false;
     QToolButton* hubInfo_ = nullptr;
+    QToolButton* hubPins_ = nullptr;     ///< 17g-6a: before Hub info, as the board has the Pinned button.
+    QToolButton* hubThreads_ = nullptr;
+
+    /** @brief Shows or hides a hub channel's buttons (Pinned, Threads, Hub info), unchecked when they go. */
+    void setHubButtons(bool shown);
 
     /** @brief Paints the "Carried by" chip from @p x to @p right, on the bar's middle line. */
     void paintCarriedBy(QPainter& p, int x, int right) const;

@@ -469,8 +469,9 @@ void ChatPage::buildSearch() {
 }
 
 void ChatPage::showRight(QWidget* page) {
-    // A conversation wants room the members list does not: the column keeps a width for each.
-    if (columns_) columns_->setRightWide(page == threadPanel_);
+    // A conversation wants room the members list does not: the column keeps a width for each. A side panel of its
+    // own that holds one (a hub's thread, 17g-6a) says so with the "wideSide" property.
+    if (columns_) columns_->setRightWide(page == threadPanel_ || (page && page->property("wideSide").toBool()));
 
     rightPages_->setCurrentWidget(page);
 

@@ -52,6 +52,13 @@ public:
     /** @brief Shows the header with the thread's name and buttons, or not: in the middle, the channel's bar says. */
     void setHeaderVisible(bool visible);
 
+    /**
+     * @brief A Plexus Hub thread (17g-6a): no name, no menu, no following; the header says @p title over @p line.
+     * @param title "Thread".
+     * @param line "#lobby · 3 replies".
+     */
+    void setHubThread(const QString& title, const QString& line);
+
 signals:
     /** @brief The cross was clicked. */
     void closeRequested();

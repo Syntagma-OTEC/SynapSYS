@@ -1,6 +1,7 @@
 /**
  * @file HubDialogs.h
- * @brief The pop-ups of Settings › Plexus › Hubs (17g-5): New hub, Close hub, and a hosted hub's Channels.
+ * @brief The pop-ups of Settings › Plexus › Hubs (17g-5): New hub, Close hub, and a hosted hub's Channels; 17g-6a: a
+ *        hosted hub's Hub roles, and the ban confirmation of the members panel.
  *
  * In-app pop-ups over the main window, as every dialog of the app; what they ask for is sent by HubSection.
  * @author SashexSRB
@@ -11,11 +12,15 @@
 #include "src/controllers/hub/HubWire.h"
 
 #include <QDialog>
+#include <QHash>
+#include <QSet>
 #include <QString>
 #include <QVector>
 
+class QCheckBox;
 class QComboBox;
 class QLabel;
+class QTimer;
 class QLineEdit;
 class QPlainTextEdit;
 class QPushButton;
@@ -96,4 +101,100 @@ private:
     QComboBox* newType_ = nullptr;
     QPushButton* add_ = nullptr;
     QLabel* error_ = nullptr;
+};
+
+/**
+ * @class HubBanDialog
+ * @brief "Ban <name@alias> from <hub>?" with "Also remove their posts in this hub"; accepted: ban (17g-6a, C2).
+ */
+class HubBanDialog : public QDialog {
+    Q_OBJECT
+public:
+    HubBanDialog(const QString& address, const QString& hub, QWidget* parent = nullptr);
+
+    /** @return Whether their posts in the hub go too. */
+    bool removePosts() const;
+
+private:
+    QCheckBox* removePosts_ = nullptr;
+};
+
+/**
+ * @class HubBlockDialog
+ * @brief "Block <name@alias> on <server>?": what an operator block does to a hub member of a server not linked here
+ *        (17g-6a E2E): their posts hidden from this server's members, and a ban from hubs this server hosts.
+ */
+class HubBlockDialog : public QDialog {
+    Q_OBJECT
+public:
+    HubBlockDialog(const QString& address, const QString& server, const QString& hub, bool hostedHere, QWidget* parent = nullptr);
+};
+
+/**
+ * @class HubRolesDialog
+ * @brief A hosted hub's ranks for the host's operator (17g-6a, C7): the owner, admins, moderators and bans, each holder's
+ *        role menu and Remove role, Unban, and a member picked by name to give a role. Sends HUB_ROLES, HUB_MEMBERS (paged)
+ *        and HUB_ADMIN_ROLE through HubSection.
+ */
+class HubRolesDialog : public QDialog {
+    Q_OBJECT
+public:
+    HubRolesDialog(const QString& hubId, const QString& hubName, QWidget* parent = nullptr);
+
+    /** @return The hub it keeps. */
+    QString hubId() const { return hub_; }
+
+    /** @brief Asks for the roles and the first page of members. */
+    void start();
+
+    /** @brief The connection ended: nothing is on its way any more; start() again once the page is fetched anew. */
+    void onConnectionEnded();
+
+    /** @return Whether it waits to be started again after the connection came back. */
+    bool isStale() const { return stale_; }
+
+    /** @brief A hub frame: HUB_ROLES_RESPONSE, HUB_MEMBERS_RESPONSE, HUB_ADMIN_ROLE_RESPONSE, HUB_ADMIN_CHANGED. */
+    void onFrame(quint32 magic, const QJsonObject& obj);
+
+    /** @return The roles shown, for the UI harness. */
+    const synapsys::controller::hubwire::Roles& roles() const { return roles_; }
+
+    /** @return The words of every row, for the UI harness. */
+    QStringList texts() const;
+
+    /** @brief Types into the member search, for the UI harness. */
+    void setSearch(const QString& text);
+
+signals:
+    /** @brief A request to send: SocketManager::sendHubRequest. */
+    void request(quint32 magic, const QJsonObject& body);
+
+private:
+    void rebuild();
+    void refreshPicks();
+    void send(const QString& fp, const QString& userId, const QString& op, const QString& role = QString());
+
+    /** @return A member as shown: their name and name@alias (the alias from the members' servers). */
+    QPair<QString, QString> nameOf(const QString& fp, const QString& userId) const;
+
+    QString hub_;
+    QString hubName_;
+    synapsys::controller::hubwire::Roles roles_;
+    QVector<synapsys::controller::hubwire::Card> members_;          ///< Every member fetched, for the search, in order.
+    QSet<QString> memberKeys_;                                      ///< members_' keys, each once.
+    QHash<QString, synapsys::controller::hubwire::Card> cards_;     ///< By memberKey(): the roles answer's cards, then members'.
+    QHash<QString, QString> aliases_;                               ///< Server fp -> alias, from the first members page.
+    QString ownAlias_;                                              ///< This server's alias there ("this server", fp empty).
+    bool stale_ = false;
+    bool rolesPending_ = false;
+    int membersAsked_ = -1;                                         ///< Offset of the page on its way; -1 for none.
+    int membersTotal_ = 0;
+
+    QVBoxLayout* rows_ = nullptr;
+    QLineEdit* search_ = nullptr;
+    QComboBox* pick_ = nullptr;
+    QComboBox* role_ = nullptr;
+    QPushButton* add_ = nullptr;
+    QLabel* error_ = nullptr;
+    QTimer* searchPause_ = nullptr;
 };
