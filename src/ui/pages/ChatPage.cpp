@@ -39,6 +39,8 @@
 #include "src/ui/components/views/DmConversationsView.h"
 #include "src/ui/components/elements/Plexus/RequestsView.h"
 #include "src/ui/components/elements/Sidebar/MessagesList.h"
+#include "src/ui/components/elements/Sidebar/HubList.h"
+#include "src/ui/components/elements/Hub/HubView.h"
 #include "src/theme/WallpaperSurface.h"
 #include "src/theme/ThemeColors.h"
 #include "src/ui/Icons.h"
@@ -217,6 +219,7 @@ void ChatPage::buildMiddle() {
     myCalendarView_ = new CalendarView(this);
     schedulingView_ = new SchedulingView(this);
     requestsView_ = new RequestsView(this);
+    hubView_ = new HubView(this);
 
     // As small as the kind open asks for: a docs editor nobody has open keeps no window wide.
     middlePages_ = new synapsys::ui::CurrentPageStack(this);
@@ -233,7 +236,11 @@ void ChatPage::buildMiddle() {
     middlePages_->addWidget(myCalendarView_);
     middlePages_->addWidget(schedulingView_);
     middlePages_->addWidget(requestsView_);
-    connect(middlePages_, &QStackedWidget::currentChanged, this, [this] { emit requestsShownChanged(isRequestsShown()); });
+    middlePages_->addWidget(hubView_);
+    connect(middlePages_, &QStackedWidget::currentChanged, this, [this] {
+        emit requestsShownChanged(isRequestsShown());
+        emit hubShownChanged(isHubShown());
+    });
     switchingPanel_ = new SwitchingPanel(this);
     middlePages_->addWidget(switchingPanel_);
 
@@ -319,6 +326,16 @@ void ChatPage::showRequests() {
 
 bool ChatPage::isRequestsShown() const {
     return middlePages_->currentWidget() == requestsView_;
+}
+
+void ChatPage::showHub() {
+    if (columns_ && columns_->isOpen(synapsys::ui::ChatColumns::Side::Left)) columns_->close();
+    setChatBeside(false);
+    middlePages_->setCurrentWidget(hubView_);
+}
+
+bool ChatPage::isHubShown() const {
+    return middlePages_->currentWidget() == hubView_;
 }
 
 void ChatPage::showSwitching(const QString& title, const QString& line, const QString& back) {
@@ -746,6 +763,8 @@ void ChatPage::buildSidebar() {
     sidebarPages_->addWidget(messagesList_);
     personalList_ = new PersonalList(this);
     sidebarPages_->addWidget(personalList_);
+    hubList_ = new HubList(this);
+    sidebarPages_->addWidget(hubList_);
 
     selfPanel_ = new SelfPanel(this);
     voiceConnected_ = new VoiceConnectedPanel(this);
@@ -755,7 +774,8 @@ void ChatPage::buildSidebar() {
 
     // As wide as the column, which has the width; none of them asks for one of its own.
     for (QWidget* w : std::initializer_list<QWidget*>{ serverHeader_, sidebarSwitch_, sidebarPages_, sideDock_, voiceConnected_, selfPanel_, channelsPage_,
-                                                       favouritesTree_, ui_->channelTree, ui_->dmConversationsView, personalList_, messagesList_ }) {
+                                                       favouritesTree_, ui_->channelTree, ui_->dmConversationsView, personalList_, messagesList_,
+                                                       hubList_ }) {
         w->setMaximumWidth(QWIDGETSIZE_MAX);
         w->setSizePolicy(QSizePolicy::Ignored, w->sizePolicy().verticalPolicy());
     }
@@ -772,7 +792,8 @@ void ChatPage::buildSidebar() {
 
     connect(sidebarSwitch_, &SidebarSwitch::pageChanged, this, [this](SidebarSwitch::Page page) {
         sidebarPages_->setCurrentWidget(page == SidebarSwitch::Page::Messages ? static_cast<QWidget*>(messagesList_)
-                                        : page == SidebarSwitch::Page::Personal ? static_cast<QWidget*>(personalList_) : channelsPage_);
+                                        : page == SidebarSwitch::Page::Personal ? static_cast<QWidget*>(personalList_)
+                                        : page == SidebarSwitch::Page::Hubs ? static_cast<QWidget*>(hubList_) : channelsPage_);
     });
 
     connect(ui_->dmConversationsView, &DmConversationsView::heldCountChanged, messagesList_, &MessagesList::setRequestCount);

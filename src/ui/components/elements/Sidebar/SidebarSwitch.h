@@ -1,6 +1,6 @@
 /**
  * @file SidebarSwitch.h
- * @brief The three tabs above the left column: the server's channels, direct messages, or personal notes.
+ * @brief The tabs above the left column: the server's channels, its Plexus Hubs, direct messages, or personal notes.
  * @author SashexSRB
  *
  * Conversations are kept apart from the server's channels, and both from the
@@ -26,6 +26,7 @@ public:
     /** @brief The lists it switches between. */
     enum class Page {
         Channels, ///< The server's channel tree.
+        Hubs,     ///< The Plexus Hubs this server hosts or takes part in (17g-5).
         Messages, ///< The direct-message conversations.
         Personal  ///< The notebooks on this device.
     };
@@ -54,6 +55,21 @@ public:
      */
     void setUnreadCount(int count);
 
+    /**
+     * @brief Shows or hides the Hubs tab (17g-5, D2): only while the server hosts or takes part in a hub this member
+     *        sees. Hidden while chosen, the channels are chosen instead.
+     */
+    void setHubsShown(bool shown);
+
+    /** @return Whether the Hubs tab shows. */
+    bool hubsShown() const;
+
+    /** @brief The dot on the Hubs tab: unread hub posts (D2). */
+    void setHubsUnread(bool unread);
+
+    /** @return The Hubs tab, for the UI harness. */
+    QPushButton* hubsTab() const { return hubs_; }
+
     /** @brief Re-reads the tabs' text after a language switch. */
     void retranslate();
 
@@ -69,6 +85,7 @@ private:
     Page page_ = Page::Channels;
 
     QPushButton* channels_ = nullptr;
+    QPushButton* hubs_ = nullptr;
     QPushButton* messages_ = nullptr;
     QPushButton* personal_ = nullptr;
 

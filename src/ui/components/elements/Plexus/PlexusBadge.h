@@ -57,6 +57,25 @@ namespace synapsys::ui::plexus {
     void paintPersonWithBadge(QPainter* painter, const QRect& box, const QString& name, const QString& serverName, int badge,
                               const QColor& ringColor, const QString& pictureHash = QString());
 
+    /**
+     * @return The color of a server's badge in a Plexus Hub (17g-5, D11): one of a fixed palette of eight, picked by
+     *         BLAKE2b of the server's key, so every client draws a server alike whatever it calls it.
+     */
+    QColor hubBadgeColor(const QByteArray& serverKey);
+
+    /**
+     * @brief Paints a server's badge in a Plexus Hub (D11): its icon when one is held, else the first letter of the
+     *        name shown for it on hubBadgeColor().
+     * @param painter Where.
+     * @param box Its square (the boards' 14-20 px).
+     * @param shownName The server's name as shown here (own name, own alias, or the host's alias).
+     * @param serverKey Its identity key; empty draws the first palette color.
+     * @param iconHash Its icon's hash; empty for none.
+     * @param radius Its corners.
+     */
+    void paintHubBadge(QPainter* painter, const QRectF& box, const QString& shownName, const QByteArray& serverKey,
+                       const QString& iconHash, qreal radius);
+
     /** @return The key a linked server's person's picture is cached under: by its hash, never by a name (17g-3). */
     QString pictureKey(const QString& pictureHash);
 }

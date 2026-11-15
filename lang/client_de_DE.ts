@@ -4391,6 +4391,14 @@ In deiner E-Mail-App öffnen?</translation>
             <source>label.filePushedBy</source>
             <translation>%1 · übertragen von %2</translation>
         </message>
+        <message>
+            <source>action.quietWhy</source>
+            <translation>Warum?</translation>
+        </message>
+        <message>
+            <source>tooltip.reactedCount</source>
+            <translation>%1 haben mit %2 reagiert</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageModel</name>
@@ -5819,6 +5827,14 @@ In deiner E-Mail-App öffnen?</translation>
             <source>tooltip.sidebarPersonal</source>
             <translation>Persönlich: Notizbücher auf diesem Gerät</translation>
         </message>
+        <message>
+            <source>tooltip.sidebarHubs</source>
+            <translation>Hubs</translation>
+        </message>
+        <message>
+            <source>button.sidebarHubs</source>
+            <translation>Hubs: mit verknüpften Servern geteilt</translation>
+        </message>
     </context>
     <context>
         <name>SelfPanel</name>
@@ -7203,6 +7219,42 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>audit.plexus.link_key_kept</source>
             <translation>%1 hat den hinterlegten Schlüssel eines verbundenen Servers behalten und den neuen verworfen</translation>
+        </message>
+        <message>
+            <source>audit.plexus.hub_new</source>
+            <translation>%1 hat auf diesem Server einen Plexus Hub angelegt</translation>
+        </message>
+        <message>
+            <source>audit.plexus.hub_invite</source>
+            <translation>%1 hat einen verknüpften Server in einen Hub eingeladen</translation>
+        </message>
+        <message>
+            <source>audit.plexus.hub_answer</source>
+            <translation>%1 hat auf die Einladung eines Hubs geantwortet</translation>
+        </message>
+        <message>
+            <source>audit.plexus.hub_withdraw</source>
+            <translation>%1 hat diesen Server aus einem Hub genommen</translation>
+        </message>
+        <message>
+            <source>audit.plexus.hub_remove_server</source>
+            <translation>%1 hat einen Server aus einem Hub entfernt</translation>
+        </message>
+        <message>
+            <source>audit.plexus.hub_close</source>
+            <translation>%1 hat einen Hub geschlossen</translation>
+        </message>
+        <message>
+            <source>audit.plexus.hub_may_join</source>
+            <translation>%1 hat geändert, ob Mitglieder einem Hub beitreten dürfen</translation>
+        </message>
+        <message>
+            <source>audit.plexus.hub_channel</source>
+            <translation>%1 hat die Kanäle eines Hubs geändert</translation>
+        </message>
+        <message>
+            <source>audit.detail.plexusHub</source>
+            <translation>Hub: %1</translation>
         </message>
     </context>
     <context>
@@ -11240,6 +11292,14 @@ Was entschieden wird, und warum jetzt.
         <message>
             <source>button.newMessage</source>
             <translation>Neue Nachricht</translation>
+        </message>
+        <message>
+            <source>tooltip.hubInfo</source>
+            <translation>Hub-Info</translation>
+        </message>
+        <message>
+            <source>label.hubHostedOn</source>
+            <translation>%1 · gehostet auf %2</translation>
         </message>
     </context>
     <context>
@@ -24429,6 +24489,600 @@ Erreicht unter %2</translation>
         <message>
             <source>error.plexusUserBlockFormat</source>
             <translation>Gib einen Namen ein, oder # und die ID (#4021).</translation>
+        </message>
+    </context>
+    <context>
+        <name>HubList</name>
+        <message>
+            <source>tooltip.hubHostedOn</source>
+            <translation>Gehostet auf %1</translation>
+        </message>
+        <message>
+            <source>label.hubsJoined</source>
+            <translation>BEIGETRETEN · %1</translation>
+        </message>
+        <message>
+            <source>label.hubHostOffline</source>
+            <translation>Host offline · Beiträge warten</translation>
+        </message>
+        <message>
+            <source>label.hubsNotJoined</source>
+            <translation>AUF %1 · NICHT BEIGETRETEN · %2</translation>
+        </message>
+        <message>
+            <source>label.hubCardLine</source>
+            <translation>%1 · %2 Server · %3 Mitglieder</translation>
+        </message>
+        <message>
+            <source>button.hubJoining</source>
+            <translation>Tritt bei …</translation>
+        </message>
+        <message>
+            <source>button.joinHub</source>
+            <translation>Hub beitreten</translation>
+        </message>
+        <message>
+            <source>tooltip.hubJoinsStopped</source>
+            <translation>Dein Server lässt seine Mitglieder diesem Hub nicht mehr beitreten.</translation>
+        </message>
+        <message>
+            <source>label.hubsNote</source>
+            <translation>Hubs, an denen %1 teilnimmt. Jeder ist auf seinem Host gespeichert.</translation>
+        </message>
+        <message>
+            <source>action.hubLeave</source>
+            <translation>Hub verlassen</translation>
+        </message>
+    </context>
+    <context>
+        <name>HubView</name>
+        <message>
+            <source>label.hubHostOffline</source>
+            <translation>%1 ist offline</translation>
+        </message>
+        <message>
+            <source>label.hubHostOfflineLine</source>
+            <translation>%1 liegt auf %2. Der Verlauf lädt wieder, sobald er zurück ist. Deine Beiträge warten bis zu 7 Tage und gehen dann der Reihe nach raus.</translation>
+        </message>
+        <message>
+            <source>label.hubOfflineSince</source>
+            <translation>seit %1</translation>
+        </message>
+        <message>
+            <source>label.hubHistoryOn</source>
+            <translation>Der Verlauf liegt auf %1</translation>
+        </message>
+        <message>
+            <source>label.hubHistoryOnLine</source>
+            <translation>%1 behält keine Kopie von Hub-Kanälen, also kann nichts Älteres angezeigt werden, bis %2 antwortet.</translation>
+        </message>
+    </context>
+    <context>
+        <name>HubSidePanel</name>
+        <message>
+            <source>label.hubMembers</source>
+            <translation>Mitglieder</translation>
+        </message>
+        <message>
+            <source>button.hubLeave</source>
+            <translation>Hub verlassen</translation>
+        </message>
+    </context>
+    <context>
+        <name>HubUiController</name>
+        <message>
+            <source>error.hubJoinsStopped</source>
+            <translation>Dein Server lässt seine Mitglieder diesem Hub nicht mehr beitreten.</translation>
+        </message>
+        <message>
+            <source>error.hubFull</source>
+            <translation>Dieser Hub ist voll.</translation>
+        </message>
+        <message>
+            <source>error.hubGone</source>
+            <translation>Diesen Hub gibt es nicht mehr.</translation>
+        </message>
+        <message>
+            <source>error.hubHostOffline</source>
+            <translation>Der Host des Hubs antwortet gerade nicht.</translation>
+        </message>
+        <message>
+            <source>error.hubRateLimited</source>
+            <translation>Zu viel auf einmal. Warte einen Moment und versuch es noch einmal.</translation>
+        </message>
+        <message>
+            <source>error.hubNotAllowed</source>
+            <translation>Das können hier nur Hub-Admins.</translation>
+        </message>
+        <message>
+            <source>error.hubTooLong</source>
+            <translation>Beiträge können bis zu 4.000 Zeichen lang sein.</translation>
+        </message>
+        <message>
+            <source>error.hubExpired</source>
+            <translation>Er hat 7 Tage auf den Host gewartet und wurde nicht gesendet.</translation>
+        </message>
+        <message>
+            <source>error.hubOther</source>
+            <translation>Der Hub hat abgelehnt (%1).</translation>
+        </message>
+        <message>
+            <source>error.hubReactionsFull</source>
+            <translation>Ein Beitrag nimmt bis zu 20 verschiedene Reaktionen.</translation>
+        </message>
+        <message>
+            <source>error.hubNoKey</source>
+            <translation>Der Schlüssel des Hosts ist hier noch nicht bekannt, also kann nichts für ihn signiert werden.</translation>
+        </message>
+        <message>
+            <source>error.hubWaitingFull</source>
+            <translation>Zu viele Beiträge warten auf den Versand. Lösch einige oder warte auf den Host.</translation>
+        </message>
+        <message>
+            <source>messageBox.hubJoinFailed.title</source>
+            <translation>Beitritt nicht möglich</translation>
+        </message>
+        <message>
+            <source>messageBox.hubActFailed.title</source>
+            <translation>Nicht gesendet</translation>
+        </message>
+        <message>
+            <source>messageBox.hubDeletePost.title</source>
+            <translation>Beitrag löschen?</translation>
+        </message>
+        <message>
+            <source>messageBox.hubDeletePost.body</source>
+            <translation>Er wird auf %1 für alle im Hub gelöscht.</translation>
+        </message>
+        <message>
+            <source>label.hubWaitingFor</source>
+            <translation>Wartet auf %1 · %2</translation>
+        </message>
+        <message>
+            <source>label.hubNotSentWaited</source>
+            <translation>Nicht gesendet · 7 Tage gewartet</translation>
+        </message>
+        <message>
+            <source>label.hubNotSent</source>
+            <translation>Nicht gesendet</translation>
+        </message>
+        <message>
+            <source>label.hubChipHostYou</source>
+            <translation>%1 · Host · du</translation>
+        </message>
+        <message>
+            <source>label.hubChipHost</source>
+            <translation>%1 · Host</translation>
+        </message>
+        <message>
+            <source>label.hubChipYou</source>
+            <translation>%1 · du</translation>
+        </message>
+        <message>
+            <source>placeholder.hubAdminsOnly</source>
+            <translation>Nur Hub-Admins posten in #%1</translation>
+        </message>
+        <message>
+            <source>label.hubStoredOn</source>
+            <translation>Gespeichert auf %1</translation>
+        </message>
+        <message>
+            <source>placeholder.hubMessageOffline</source>
+            <translation>Nachricht an #%1 · geht raus, wenn %2 zurück ist</translation>
+        </message>
+        <message>
+            <source>label.hubHostOfflineShort</source>
+            <translation>Host offline</translation>
+        </message>
+        <message>
+            <source>placeholder.hubMessage</source>
+            <translation>Nachricht an #%1 · %2</translation>
+        </message>
+        <message>
+            <source>label.hubAdmin</source>
+            <translation>Hub-Admin</translation>
+        </message>
+        <message>
+            <source>label.hubQuietRow</source>
+            <translation>Ein Beitrag von %1 hat die Signaturprüfung nicht bestanden und wird nicht angezeigt.</translation>
+        </message>
+        <message>
+            <source>label.hubWhyNoCard</source>
+            <translation>Jeder Hub-Beitrag ist von seinem Autor signiert, und dessen Server bürgt mit einer Mitgliedskarte für den Schlüssel. %2 hat keine Karte für %1 geschickt, also kann dieser Beitrag nicht geprüft werden und wird nicht angezeigt.</translation>
+        </message>
+        <message>
+            <source>label.hubWhyNoKey</source>
+            <translation>Der Autor des Beitrags ist auf %1, einem Server, den %2 nicht kennt und für den der Host nicht bürgt, also kann sein Schlüssel nicht geprüft werden. Der Beitrag wird nicht angezeigt.</translation>
+        </message>
+        <message>
+            <source>label.hubWhyBadCard</source>
+            <translation>Die Mitgliedskarte von %1 trägt nicht die Signatur von %2, sie ist also vielleicht nicht echt. Die Beiträge werden nicht angezeigt.</translation>
+        </message>
+        <message>
+            <source>label.hubWhyBadSignature</source>
+            <translation>Die Signatur dieses Beitrags passt nicht zum Schlüssel von %1: %2 oder jemand unterwegs hat ihn vielleicht verändert, oder %1 hat ihn nie geschrieben. Er wird nicht angezeigt.</translation>
+        </message>
+        <message>
+            <source>messageBox.hubWhy.title</source>
+            <translation>Warum wird dieser Beitrag nicht angezeigt?</translation>
+        </message>
+        <message>
+            <source>label.hubWaitingToSend</source>
+            <translation>Wartet auf Versand · %1</translation>
+        </message>
+        <message>
+            <source>label.hubFactWorks</source>
+            <translation>Kanäle und DMs auf %1 funktionieren wie gewohnt.</translation>
+        </message>
+        <message>
+            <source>label.hubFactWorksWith</source>
+            <translation>Kanäle und DMs auf %1 und %2 funktionieren wie gewohnt.</translation>
+        </message>
+        <message>
+            <source>label.hubFactWrite</source>
+            <translation>Du kannst schreiben. Beiträge warten auf %1 und gehen der Reihe nach raus, wenn %2 zurück ist.</translation>
+        </message>
+        <message>
+            <source>label.hubFactDelete</source>
+            <translation>Wartende Beiträge können vor dem Versand gelöscht werden.</translation>
+        </message>
+        <message>
+            <source>label.hubFactWait</source>
+            <translation>Verlauf, Dateien, Suche, Pins und die Mitgliederliste warten auf %1.</translation>
+        </message>
+        <message>
+            <source>label.hubFactExpire</source>
+            <translation>Nach 7 Tagen wird ein wartender Beitrag zu „Nicht gesendet“, mit „Erneut versuchen“.</translation>
+        </message>
+        <message>
+            <source>label.hubWhileOffline</source>
+            <translation>Solange %1 offline ist</translation>
+        </message>
+        <message>
+            <source>label.hubGroupYours</source>
+            <translation>%1 · DEIN SERVER · %2</translation>
+        </message>
+        <message>
+            <source>label.hubGroupHost</source>
+            <translation>%1 · HOST · %2</translation>
+        </message>
+        <message>
+            <source>label.hubGroupOther</source>
+            <translation>%1 · %2</translation>
+        </message>
+        <message>
+            <source>label.hubYouAdmin</source>
+            <translation>du · Hub-Admin</translation>
+        </message>
+        <message>
+            <source>label.hubYou</source>
+            <translation>du</translation>
+        </message>
+        <message>
+            <source>label.hubAddressAdmin</source>
+            <translation>%1 · Hub-Admin</translation>
+        </message>
+        <message>
+            <source>label.hubMembersCount</source>
+            <translation>%1 · %2 Server</translation>
+        </message>
+        <message>
+            <source>label.hubStoresNote</source>
+            <translation>%1 speichert diesen Hub und kann ihn lesen, wie jeder Server seine eigenen Kanäle liest. Nicht Ende-zu-Ende-verschlüsselt.</translation>
+        </message>
+        <message>
+            <source>error.hubNotAllowedJoin</source>
+            <translation>Das ist hier nicht erlaubt. Für den Beitritt müssen zuerst die Nachrichtenschlüssel dieses Geräts eingerichtet sein.</translation>
+        </message>
+        <message>
+            <source>messageBox.hubLeave.title</source>
+            <translation>%1 verlassen?</translation>
+        </message>
+        <message>
+            <source>messageBox.hubLeave.body</source>
+            <translation>Deine Beiträge bleiben auf %1.</translation>
+        </message>
+    </context>
+    <context>
+        <name>HubJoinDialog</name>
+        <message>
+            <source>label.joinHubTitle</source>
+            <translation>%1 beitreten?</translation>
+        </message>
+        <message>
+            <source>label.joinHubHostedOn</source>
+            <translation>Plexus Hub · gehostet auf</translation>
+        </message>
+        <message>
+            <source>button.close</source>
+            <translation>Schließen</translation>
+        </message>
+        <message>
+            <source>label.hubStatServers</source>
+            <translation>Server</translation>
+        </message>
+        <message>
+            <source>label.hubStatMembers</source>
+            <translation>Mitglieder</translation>
+        </message>
+        <message>
+            <source>label.hubStatChannels</source>
+            <translation>Kanäle</translation>
+        </message>
+        <message>
+            <source>label.hubServersIn</source>
+            <translation>SERVER IN DIESEM HUB</translation>
+        </message>
+        <message>
+            <source>label.hubWhatJoiningShares</source>
+            <translation>WAS DER BEITRITT TEILT</translation>
+        </message>
+        <message>
+            <source>label.hubShareName</source>
+            <translation>Mitglieder aller %1 Server sehen deinen Namen, deinen Avatar und %2.</translation>
+        </message>
+        <message>
+            <source>label.hubShareStored</source>
+            <translation>Deine Beiträge, Dateien und Reaktionen werden auf %1 gespeichert. %1 kann sie lesen; Hub-Kanäle sind nicht Ende-zu-Ende-verschlüsselt.</translation>
+        </message>
+        <message>
+            <source>label.hubShareRules</source>
+            <translation>Hub-Admins auf %1 legen hier die Regeln fest. Rollen von %2 zählen im Hub nicht. Du kannst jederzeit gehen.</translation>
+        </message>
+        <message>
+            <source>button.notNow</source>
+            <translation>Nicht jetzt</translation>
+        </message>
+        <message>
+            <source>button.joinHub</source>
+            <translation>Hub beitreten</translation>
+        </message>
+    </context>
+    <context>
+        <name>PlexusTabs</name>
+        <message>
+            <source>button.plexusTabLinks</source>
+            <translation>Verknüpfungen · %1</translation>
+        </message>
+        <message>
+            <source>button.plexusTabHubs</source>
+            <translation>Hubs · %1</translation>
+        </message>
+        <message>
+            <source>button.newHub</source>
+            <translation>Neuer Hub</translation>
+        </message>
+    </context>
+    <context>
+        <name>HubSection</name>
+        <message>
+            <source>label.hubConsole</source>
+            <translation>Konsole:</translation>
+        </message>
+        <message>
+            <source>error.hubsFull</source>
+            <translation>Dieser Server hostet schon %1 Hubs, so viele wie er darf.</translation>
+        </message>
+        <message>
+            <source>error.hubServersFull</source>
+            <translation>Dieser Hub hat so viele Server, wie er darf.</translation>
+        </message>
+        <message>
+            <source>error.hubNotLinked</source>
+            <translation>Kein verknüpfter Server heißt so.</translation>
+        </message>
+        <message>
+            <source>error.hubNotSupported</source>
+            <translation>Dieser Server nimmt nicht an Hubs teil.</translation>
+        </message>
+        <message>
+            <source>error.hubInvalid</source>
+            <translation>Dieser Name oder diese Beschreibung ist nicht erlaubt (Namen bis 64 Zeichen, Beschreibungen bis 300).</translation>
+        </message>
+        <message>
+            <source>error.hubNoPermission</source>
+            <translation>Das können nur ein Administrator oder der Besitzer ändern.</translation>
+        </message>
+        <message>
+            <source>error.hubSlowDown</source>
+            <translation>Zu viel auf einmal. Warte einen Moment und versuch es noch einmal.</translation>
+        </message>
+        <message>
+            <source>error.hubSettingsOther</source>
+            <translation>Der Server hat abgelehnt (%1).</translation>
+        </message>
+        <message>
+            <source>label.hubAgoMinutes</source>
+            <translation>vor %1 Min.</translation>
+        </message>
+        <message>
+            <source>label.hubAgoHours</source>
+            <translation>vor %1 Std.</translation>
+        </message>
+        <message>
+            <source>label.hubAgoDays</source>
+            <translation>vor %1 Tg.</translation>
+        </message>
+        <message>
+            <source>label.hubInvites</source>
+            <translation>EINLADUNGEN · %1</translation>
+        </message>
+        <message>
+            <source>label.hubInviteLine</source>
+            <translation>Von %1 (verknüpft) · %2 Server · eingeladen %3 · deine Mitglieder treten einzeln bei, nachdem du annimmst</translation>
+        </message>
+        <message>
+            <source>button.hubDecline</source>
+            <translation>Ablehnen</translation>
+        </message>
+        <message>
+            <source>button.hubAccept</source>
+            <translation>Annehmen</translation>
+        </message>
+        <message>
+            <source>label.hubTakingPart</source>
+            <translation>NIMMT TEIL · %1</translation>
+        </message>
+        <message>
+            <source>label.hubTakingLine</source>
+            <translation>Gehostet auf %1 · %2 Server · %3 deiner Mitglieder beigetreten</translation>
+        </message>
+        <message>
+            <source>label.hubMembersMayJoin</source>
+            <translation>Mitglieder dürfen beitreten</translation>
+        </message>
+        <message>
+            <source>label.hubMembersMayJoinIn</source>
+            <translation>Mitglieder dürfen %1 beitreten</translation>
+        </message>
+        <message>
+            <source>button.hubLeave</source>
+            <translation>Hub verlassen</translation>
+        </message>
+        <message>
+            <source>label.hubHostedHere</source>
+            <translation>HIER GEHOSTET · %1 VON %2</translation>
+        </message>
+        <message>
+            <source>label.hubNoneHosted</source>
+            <translation>Hier wird noch kein Hub gehostet. „Neuer Hub“ legt einen an, mit einem Textkanal namens lobby.</translation>
+        </message>
+        <message>
+            <source>label.hubHostedLine</source>
+            <translation>%1 Server · %2 von %3 Mitgliedern · %4 Kanäle · auf diesem Server gespeichert und versiegelt</translation>
+        </message>
+        <message>
+            <source>button.hubChannels</source>
+            <translation>Kanäle</translation>
+        </message>
+        <message>
+            <source>button.hubClose</source>
+            <translation>Hub schließen</translation>
+        </message>
+        <message>
+            <source>label.hubServerHost</source>
+            <translation>%1 · Host</translation>
+        </message>
+        <message>
+            <source>label.hubServerMembers</source>
+            <translation>%1 Mitglieder</translation>
+        </message>
+        <message>
+            <source>label.hubServerInvited</source>
+            <translation>eingeladen am %1</translation>
+        </message>
+        <message>
+            <source>label.hubServerAccepted</source>
+            <translation>%1 Mitglieder · angenommen am %2</translation>
+        </message>
+        <message>
+            <source>button.hubRemoveServer</source>
+            <translation>Entfernen</translation>
+        </message>
+        <message>
+            <source>label.hubInviteServer</source>
+            <translation>Verknüpften Server einladen</translation>
+        </message>
+        <message>
+            <source>button.hubSendInvite</source>
+            <translation>Einladung senden</translation>
+        </message>
+        <message>
+            <source>label.hubNoInvitable</source>
+            <translation>Jeder verknüpfte Server, der an Hubs teilnimmt, ist schon in diesem.</translation>
+        </message>
+        <message>
+            <source>button.hubCancel</source>
+            <translation>Abbrechen</translation>
+        </message>
+        <message>
+            <source>error.hubNotAllowedHere</source>
+            <translation>Das ist nicht erlaubt: Der Server ist vielleicht schon im Hub, der Hub hat 50 Kanäle, oder es ist sein letzter Kanal.</translation>
+        </message>
+    </context>
+    <context>
+        <name>HubNewDialog</name>
+        <message>
+            <source>label.hubNewTitle</source>
+            <translation>Neuer Hub</translation>
+        </message>
+        <message>
+            <source>label.hubNewText</source>
+            <translation>Auf diesem Server gehostet und gespeichert. Danach lädst du verknüpfte Server ein; deren Mitglieder treten einzeln bei.</translation>
+        </message>
+        <message>
+            <source>label.hubNewName</source>
+            <translation>Name</translation>
+        </message>
+        <message>
+            <source>label.hubNewDescription</source>
+            <translation>Beschreibung</translation>
+        </message>
+        <message>
+            <source>label.hubNewCount</source>
+            <translation>%1 / %2</translation>
+        </message>
+        <message>
+            <source>button.hubCreate</source>
+            <translation>Hub anlegen</translation>
+        </message>
+    </context>
+    <context>
+        <name>HubCloseDialog</name>
+        <message>
+            <source>label.hubCloseTitle</source>
+            <translation>%1 schließen?</translation>
+        </message>
+        <message>
+            <source>label.hubCloseText</source>
+            <translation>Alle Kanäle, Beiträge und Mitgliederlisten dieses Hubs werden auf diesem Server gelöscht, und %2 Server mit %1 Mitgliedern werden informiert. Das lässt sich nicht rückgängig machen.</translation>
+        </message>
+        <message>
+            <source>button.hubCloseConfirm</source>
+            <translation>Hub schließen</translation>
+        </message>
+    </context>
+    <context>
+        <name>HubChannelsDialog</name>
+        <message>
+            <source>label.hubChannelsTitle</source>
+            <translation>Kanäle von %1</translation>
+        </message>
+        <message>
+            <source>button.close</source>
+            <translation>Schließen</translation>
+        </message>
+        <message>
+            <source>label.hubChannelsText</source>
+            <translation>Textkanäle nehmen Beiträge von allen Mitgliedern; Ankündigungskanäle nur von Hub-Admins. Bis zu 50.</translation>
+        </message>
+        <message>
+            <source>placeholder.hubChannelName</source>
+            <translation>Kanalname</translation>
+        </message>
+        <message>
+            <source>label.hubChannelText</source>
+            <translation>Text</translation>
+        </message>
+        <message>
+            <source>label.hubChannelAnnouncement</source>
+            <translation>Ankündigung</translation>
+        </message>
+        <message>
+            <source>button.hubChannelAdd</source>
+            <translation>Hinzufügen</translation>
+        </message>
+        <message>
+            <source>tooltip.hubChannelUp</source>
+            <translation>Nach oben</translation>
+        </message>
+        <message>
+            <source>tooltip.hubChannelDown</source>
+            <translation>Nach unten</translation>
+        </message>
+        <message>
+            <source>tooltip.hubChannelRemove</source>
+            <translation>Entfernen</translation>
         </message>
     </context>
 </TS>

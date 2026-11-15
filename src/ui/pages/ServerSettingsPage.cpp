@@ -14,6 +14,8 @@
 #include "src/ui/pages/server/LimitsSection.h"
 #include "src/ui/pages/server/MembersSection.h"
 #include "src/ui/pages/server/PlexusSection.h"
+#include "src/ui/pages/server/HubSection.h"
+#include "src/ui/pages/server/PlexusTabs.h"
 #include "src/ui/pages/server/RolesSection.h"
 #include "src/ui/pages/server/SecuritySection.h"
 #include "src/ui/pages/server/ServerProfileSection.h"
@@ -43,6 +45,9 @@ ServerSettingsPage::ServerSettingsPage(const QString& serverName, QStandardItemM
     reflexes_ = new ReflexesSection(channels, session_);
     plexus_   = new PlexusSection;
     plexus_->setHomeName(serverName);
+    hubs_     = new HubSection;
+    hubs_->setHomeName(serverName);
+    plexusTabs_ = new PlexusTabs(plexus_, hubs_);
     auditLog_ = new AuditLogSection(members);
     limits_   = new LimitsSection;
     limits_->setOwner(session_ && session_->isOwner());
@@ -95,7 +100,7 @@ ServerSettingsPage::ServerSettingsPage(const QString& serverName, QStandardItemM
     reflexesSection_ = addSection(reflexes_, tr("label.navReflexes"), QStringLiteral("bolt"));
     // The servers this one is linked with: a wide table, given all the room beside the list.
     networkHeading_  = addHeading(tr("label.navGroupNetwork"));
-    plexusSection_   = addSection(plexus_, tr("label.navPlexus"), QStringLiteral("plexus"));
+    plexusSection_   = addSection(plexusTabs_, tr("label.navPlexus"), QStringLiteral("plexus"));
     setSectionWide(plexusSection_);
     safetyHeading_   = addHeading(tr("label.navGroupSafety"));
     securitySection_ = addSection(security_, tr("label.navSecurity"), QStringLiteral("lock"));
@@ -114,6 +119,7 @@ ServerSettingsPage::ServerSettingsPage(const QString& serverName, QStandardItemM
     connect(invites_, &InvitesSection::requestInviteList, this, &ServerSettingsPage::requestInviteList);
     connect(invites_, &InvitesSection::requestInviteRevoke, this, &ServerSettingsPage::requestInviteRevoke);
     connect(plexus_, &PlexusSection::requestPlexus, this, &ServerSettingsPage::requestPlexus);
+    connect(hubs_, &HubSection::requestHub, this, &ServerSettingsPage::requestHub);
     connect(plexus_, &PlexusSection::countChanged, this, [this](const QString& text) { setSectionIntro(plexusSection_, text); });
     connect(auditLog_, &AuditLogSection::requestAuditLog, this, &ServerSettingsPage::requestAuditLog);
     connect(limits_, &LimitsSection::requestSettings, this, &ServerSettingsPage::requestSettings);
@@ -144,6 +150,7 @@ bool ServerSettingsPage::updatePermissions() {
     const bool linksAllowed = in && session_->can(Administrator);
     setSectionVisible(plexusSection_, linksAllowed);
     plexus_->setAllowed(linksAllowed);
+    hubs_->setAllowed(linksAllowed);
     // How the server protects what it holds: its owner's alone, Administrators included out.
     setSectionVisible(securitySection_, in && session_->isOwner());
     // The whole shape of the server at once: its owner's alone, as the server holds it.
@@ -159,6 +166,7 @@ void ServerSettingsPage::onConnectionEnded() {
     limits_->onConnectionEnded();
     reflexes_->onConnectionEnded();
     plexus_->onConnectionEnded();
+    hubs_->onConnectionEnded();
     profile_->onConnectionEnded();
 }
 
@@ -172,6 +180,7 @@ void ServerSettingsPage::setServerName(const QString& serverName) {
     name_->setText(serverName);
     templates_->setServerName(serverName);
     plexus_->setHomeName(serverName);
+    hubs_->setHomeName(serverName);
     refreshBadge();
 }
 

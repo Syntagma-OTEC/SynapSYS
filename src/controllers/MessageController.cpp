@@ -1975,6 +1975,27 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_PLEXUS_USER_BLOCK_RESPONSE:
     case MAGIC_PLEXUS_LINKS_CHANGED:        emit plexusFrame(magic, obj); break;
     case MAGIC_PLEXUS_PEERS_FETCH_RESPONSE: handlePlexusPeers(obj); break;
+    case MAGIC_HUB_LIST_RESPONSE:
+    case MAGIC_HUB_CHANGED:
+    case MAGIC_HUB_JOIN_RESPONSE:
+    case MAGIC_HUB_LEAVE_RESPONSE:
+    case MAGIC_HUB_HISTORY_RESPONSE:
+    case MAGIC_HUB_MEMBERS_RESPONSE:
+    case MAGIC_HUB_OP_RESPONSE:
+    case MAGIC_HUB_OP_STATE:
+    case MAGIC_HUB_UNSEND_RESPONSE:
+    case MAGIC_HUB_EVENT:
+    case MAGIC_HUB_AVATAR_RESPONSE:
+    case MAGIC_HUB_ADMIN_FETCH_RESPONSE:
+    case MAGIC_HUB_ADMIN_CHANGED:
+    case MAGIC_HUB_NEW_RESPONSE:
+    case MAGIC_HUB_INVITE_RESPONSE:
+    case MAGIC_HUB_ANSWER_RESPONSE:
+    case MAGIC_HUB_WITHDRAW_RESPONSE:
+    case MAGIC_HUB_REMOVE_SERVER_RESPONSE:
+    case MAGIC_HUB_CLOSE_RESPONSE:
+    case MAGIC_HUB_MAY_JOIN_RESPONSE:
+    case MAGIC_HUB_CHANNEL_RESPONSE:       emit hubFrame(magic, obj); break;
     case MAGIC_PLEXUS_PEERS_CHANGED:        emit plexusPeersChanged(); break;
     case MAGIC_PLEXUS_PROFILES_FETCH_RESPONSE:
     case MAGIC_PLEXUS_PROFILE_CHANGED:      handlePlexusProfiles(magic, obj); break;

@@ -161,7 +161,7 @@ private slots:
         UiMessageModel model;
         model.setOwnUserId(10);
         Message m = message("1", 30, "sam");
-        m.setReactions({ Reaction{ QStringLiteral("a"), { 10, 20 } }, Reaction{ QStringLiteral("b"), { 20 } } });
+        m.setReactions({ Reaction{ QStringLiteral("a"), { 10, 20 }, 0 }, Reaction{ QStringLiteral("b"), { 20 }, 0 } });
         model.setMessages({ m });
 
         const auto shown = model.data(model.index(0), UiMessageModel::ReactionsRole).value<QVector<Reaction>>();

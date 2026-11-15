@@ -77,6 +77,11 @@
 #include "src/ui/components/views/DmConversationsView.h"
 #include "src/controllers/dm/PlexusPeople.h"
 #include "src/controllers/dm/PlexusUiController.h"
+#include "src/controllers/hub/HubController.h"
+#include "src/controllers/hub/HubUiController.h"
+#include "src/ui/components/models/UsersTreeModel.h"
+#include "src/ui/pages/server/HubSection.h"
+#include "src/ui/pages/ServerSettingsPage.h"
 #include "src/ui/components/dialogs/VideoPlayerDialog.h"
 #include "src/ui/components/elements/Media/SoundQueue.h"
 #include "src/ui/components/elements/QuickSwitcher/QuickSwitcher.h"
@@ -387,6 +392,7 @@ void AppController::connectSignals() {
         network::PlexusPeersStore::instance().open(session_->dmAccountId(), session_->dmMasterKey());
         if (dmMessageController_) dmMessageController_->loadSendStates();
         if (keyLogController_) keyLogController_->storeOpened();
+        if (hubController_) hubController_->identityReady();
 
         // A contact link handed over before the sign-in finished opens now.
         if (firstContactController_) firstContactController_->openQueued();
@@ -417,6 +423,8 @@ void AppController::connectSignals() {
             socketManager, &SocketManager::sendAuditLogRequest);
     connect(uiController, &UiController::requestPlexus,
             socketManager, &SocketManager::sendPlexusRequest);
+    connect(uiController, &UiController::requestHub,
+            socketManager, &SocketManager::sendHubRequest);
 
     connect(uiController, &UiController::requestServerSettings, this, [this] {
         socketManager->sendSecureRequest(MAGIC_SETTINGS_REQUEST, QByteArrayLiteral("{}"));
@@ -1024,6 +1032,52 @@ void AppController::connectSignals() {
     connect(messageController, &MessageController::imagesStored, plexusUiController_,
             &synapsys::controller::PlexusUiController::picturesStored);
 
+    // --- Plexus Hub (17g-5): the hubs, their channels and posts, and Settings › Plexus › Hubs ---------------
+    hubController_ = new synapsys::controller::HubController(this);
+    hubController_->setSender([this](quint32 magic, const QJsonObject& body) { return socketManager->sendHubRequest(magic, body); });
+    synapsys::controller::HubController::Identity hubIdentity;
+    hubIdentity.serverKey = [this] { return socketManager->currentServerIdentityKey(); };
+    hubIdentity.userId = [this] { return session_->user().userId() > 0 ? QString::number(session_->user().userId()) : QString(); };
+    hubIdentity.username = [this] { return session_->user().username(); };
+    // The account's identity signing key, the one the device list is signed with (DeviceList::sign).
+    hubIdentity.signPrivateKey = [this] { return session_->dmIdentity().signPrivateKey; };
+    hubIdentity.signPublicKey = [this] { return session_->dmIdentity().signPublicKey; };
+    hubIdentity.accountId = [this] { return session_->dmAccountId(); };
+    hubIdentity.masterKey = [this] { return session_->dmMasterKey(); };
+    hubIdentity.homeName = homeName;
+    // This server's member as the roster has them: a card of one's own server in a hub hosted elsewhere must match it.
+    hubIdentity.localMember = [members = QPointer<UsersTreeModel>(uiController->getUsersTreeModel())](const QString& userId)
+        -> std::optional<QPair<QString, QString>> {
+        if (!members) return std::nullopt;
+        const quint64 id = userId.toULongLong();
+        const QString username = members->usernameOf(id);
+        if (username.isEmpty()) return std::nullopt;
+        const QString shown = members->shownNameOf(id);
+        return qMakePair(username, shown == username ? QString() : shown);
+    };
+    hubController_->setIdentity(hubIdentity);
+    connect(messageController, &MessageController::hubFrame, hubController_, &synapsys::controller::HubController::onFrame);
+    connect(messageController, &MessageController::loginSuccessful, hubController_, [this] { hubController_->onConnected(); });
+    connect(socketManager, &SocketManager::connectionEnded, hubController_, &synapsys::controller::HubController::onDisconnected);
+    connect(&network::PlexusPeersStore::instance(), &network::PlexusPeersStore::serversChanged, hubController_,
+            &synapsys::controller::HubController::peersChanged);
+
+    // Settings › Plexus › Hubs reads the operator's frames, while it is open.
+    connect(messageController, &MessageController::hubFrame, this, [this](quint32 magic, const QJsonObject& obj) {
+        auto* page = qobject_cast<ServerSettingsPage*>(uiController->pages()->find(ServerSettingsPage::pageKey()));
+        if (!page) return;
+        page->hubs()->setOwnKey(socketManager->currentServerIdentityKey());
+        page->hubs()->onFrame(magic, obj);
+    });
+
+    hubUiController_ = new synapsys::controller::HubUiController(hubController_, uiController->chatPage(), session_, prompts_, this);
+    hubUiController_->setHomeName(homeName);
+    hubUiController_->setLeavePlace([this] { messageController->setCurrentChannelId(QString()); });
+    hubUiController_->setReactionPicker([this](const QRect& anchor, std::function<void(const QString&)> chosen) {
+        reactionController_->pick(anchor, std::move(chosen));
+    });
+    hubUiController_->connectSignals();
+
     // --- Files, profiles, blocks and endings with linked servers' people (17g-3a) -----
     // Profiles: asked for after every PEERS answer and for each new remote conversation, once per connection.
     plexusPeopleController_ = new synapsys::controller::PlexusPeopleController(socketManager, messageController,
@@ -1503,6 +1557,7 @@ void AppController::leaveServer(bool toSignIn) {
     network::PlexusPeersStore::instance().close();
     if (dmMessageController_) dmMessageController_->forgetSendStates();
     messageController->clearPlexusParked();
+    if (hubController_) hubController_->onSignedOut();
     if (firstContactController_) firstContactController_->reset();
     if (keyLogController_) keyLogController_->reset();
     network::KeyLogStore::instance().close();

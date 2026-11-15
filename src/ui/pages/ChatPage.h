@@ -62,6 +62,8 @@ class RulesView;
 class RolesView;
 class RequestsView;
 class MessagesList;
+class HubList;
+class HubView;
 
 namespace synapsys::ui {
     class ChatColumn;
@@ -110,6 +112,18 @@ public:
 
     /** @return The Requests view (17g-2b), a middle page. */
     RequestsView* requestsView() const { return requestsView_; }
+
+    /** @return The Hubs tab's page of the left column (17g-5). */
+    HubList* hubList() const { return hubList_; }
+
+    /** @return An open hub channel's middle page (17g-5). */
+    HubView* hubView() const { return hubView_; }
+
+    /** @brief Shows the open hub channel in the middle. */
+    void showHub();
+
+    /** @return Whether a hub channel is the middle page. */
+    bool isHubShown() const;
 
     /** @brief Shows the Requests view in the middle (17g-2b). */
     void showRequests();
@@ -394,6 +408,9 @@ signals:
     /** @brief The Requests view became the middle page, or stopped being it (17g-2b). */
     void requestsShownChanged(bool shown);
 
+    /** @brief A hub channel became the middle page, or stopped being it (17g-5). */
+    void hubShownChanged(bool shown);
+
 protected:
     /** @brief Re-reads the form's text after a language switch. */
     void changeEvent(QEvent* event) override;
@@ -453,6 +470,8 @@ private:
     PersonalList*   personalList_  = nullptr;   ///< The Personal tab's page of sidebarPages_.
     MessagesList*   messagesList_  = nullptr;   ///< The Messages tab's page of sidebarPages_ (17g-2b).
     RequestsView*   requestsView_  = nullptr;   ///< The Requests view's middle page (17g-2b).
+    HubList*        hubList_       = nullptr;   ///< The Hubs tab's page of sidebarPages_ (17g-5).
+    HubView*        hubView_       = nullptr;   ///< An open hub channel's middle page (17g-5).
 
     /** @brief The favourites above the channel list, one page of sidebarPages_ with it. */
     QFrame* channelsPage_ = nullptr;

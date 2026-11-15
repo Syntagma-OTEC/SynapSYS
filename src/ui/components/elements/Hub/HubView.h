@@ -1,0 +1,94 @@
+/**
+ * @file HubView.h
+ * @brief A Plexus Hub channel in the middle (17g-5, boards HubChannel and HubOffline): the host-offline banner, the
+ *        posts in the app's own message list, the empty history while the host is away, and the composer.
+ *
+ * The list is a UiMessageView with its own UiMessageModel and UiMessageDelegate, filled by HubUiController; this
+ * page only lays them out, lights the row under the pointer, and says what is typed.
+ * @author SashexSRB
+ */
+
+#pragma once
+
+#include <QFrame>
+#include <QWidget>
+
+class DynQTextEdit;
+class QLabel;
+class UiMessageDelegate;
+class UiMessageModel;
+class UiMessageView;
+
+/**
+ * @class HubView
+ * @brief The middle page of an open hub channel.
+ */
+class HubView : public QWidget {
+    Q_OBJECT
+public:
+    explicit HubView(QWidget* parent = nullptr);
+
+    UiMessageView* view() const { return view_; }
+    UiMessageModel* model() const { return model_; }
+    UiMessageDelegate* delegate() const { return delegate_; }
+    DynQTextEdit* composer() const { return composer_; }
+    QFrame* offlineBanner() const { return banner_; }
+    QWidget* emptyState() const { return empty_; }
+
+    /** @return Whether the empty history is wanted (shown where it fits). */
+    bool historyMissingShown() const { return emptyWanted_; }
+
+    /**
+     * @brief The banner while the host is offline (board HubOffline); hidden when @p offline is false.
+     * @param host The host's shown name.
+     * @param hub The hub's name.
+     * @param since When it went; 0 for not known.
+     */
+    void setOffline(bool offline, const QString& host, const QString& hub, qint64 since);
+
+    /** @brief "History is on <host>" over the list while none could be fetched; hidden when @p shown is false. */
+    void setHistoryMissing(bool shown, const QString& host, const QString& homeName);
+
+    /**
+     * @brief What the composer says.
+     * @param placeholder Its placeholder.
+     * @param right The words at its right end ("Stored on basalt", "Host offline").
+     * @param warn The right words in the warning color.
+     * @param enabled Whether one may write (an announcement channel takes hub admins' posts only).
+     */
+    void setComposer(const QString& placeholder, const QString& right, bool warn, bool enabled);
+
+    /** @brief Sizes the list to its rows while the empty history takes the room above them. */
+    void fitList();
+
+signals:
+    /** @brief Return in the composer: what is typed. */
+    void sendRequested(const QString& text);
+
+    /** @brief Esc in the composer. */
+    void escapePressed();
+
+protected:
+    bool eventFilter(QObject* watched, QEvent* event) override;
+    void changeEvent(QEvent* event) override;
+
+private:
+    void hoverAt(const QPoint& pos);
+
+    QFrame* banner_ = nullptr;
+    QLabel* bannerIcon_ = nullptr;
+    QLabel* bannerTitle_ = nullptr;
+    QLabel* bannerLine_ = nullptr;
+    QLabel* bannerSince_ = nullptr;
+    QFrame* posts_ = nullptr;
+    QWidget* empty_ = nullptr;
+    bool emptyWanted_ = false;   ///< setHistoryMissing(true): shown where it fits.
+    QLabel* emptyIcon_ = nullptr;
+    QLabel* emptyTitle_ = nullptr;
+    QLabel* emptyLine_ = nullptr;
+    UiMessageView* view_ = nullptr;
+    UiMessageModel* model_ = nullptr;
+    UiMessageDelegate* delegate_ = nullptr;
+    DynQTextEdit* composer_ = nullptr;
+    QLabel* capLine_ = nullptr;
+};

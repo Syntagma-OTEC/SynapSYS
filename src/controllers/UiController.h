@@ -557,6 +557,9 @@ namespace synapsys::controller {
          */
         void requestPlexus(quint32 magic, const QJsonObject& body);
 
+        /** @brief Settings › Plexus › Hubs sends a request (17g-5): SocketManager::sendHubRequest. */
+        void requestHub(quint32 magic, const QJsonObject& body);
+
         /** @brief The server settings page wants the server's settings. */
         void requestServerSettings();
 

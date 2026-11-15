@@ -908,7 +908,8 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
 
     case DaySeparatorRole: {
         // Above the first message of each day, dividers aside; answers are in their own order, under no day.
-        if (isDivider(msg) || answers_) return QString();
+        // A hub's waiting posts sit under their own "Waiting to send" line (17g-5).
+        if (isDivider(msg) || answers_ || msg.id().startsWith(QLatin1String("hubwait-"))) return QString();
         const QDate day = localDayAt(row);
         for (int i = row - 1; i >= 0; --i) {
             if (isDivider(m_messages[i])) continue;
@@ -1003,6 +1004,15 @@ void UiMessageModel::addMessage(const Message &msg) {
     stamps_.append(freshStamp());
     indexAppended(row);
     endInsertRows();
+}
+
+bool UiMessageModel::replaceMessage(const Message& msg) {
+    const int row = rowForMessageId(msg.id());
+    if (row < 0 || msg.deleted()) return false;
+    m_messages[row] = admitted(msg);
+    touch(row, true);
+    emit dataChanged(index(row), index(row));
+    return true;
 }
 
 void UiMessageModel::setMessages(const QList<Message> &messages) {

@@ -197,6 +197,23 @@ message on it, and cannot read any direct message.** If you are self-hosting,
 you are that operator. If you are joining someone else's server, you are
 trusting them with your channel messages.
 
+### Plexus Hubs — the host CAN read them
+
+A hub is shared by members of linked servers and kept on one server, its host.
+The host stores every post, edit and reaction and can read them, as any server
+reads its own channels; hubs are not end-to-end encrypted.
+
+Plexus Hub adds: the host learns your card (your server, account id, username,
+display name, your identity signing key), your picture, everything you post or
+react with and when, and when you read a channel's history or the members list.
+Your own server sees your hub posts as they pass and keeps them only while they
+wait for the host (at most a week). Other servers in the hub see your card,
+picture, posts and reactions. Each post carries your signature, which every
+client checks, so nobody (the host included) can post as you or change your
+words; the host can only drop or delay them, and reaction counts are the host's.
+If your account is deleted, you leave every hub; your posts there go if your
+messages here go.
+
 ### Private channels are private from members, not from the operator
 
 Roles decide who sees which channel, and the server enforces it: a channel an
@@ -380,6 +397,7 @@ random 32-byte master key, except where the table says otherwise:
 | `known_accounts.json` | Which account id each user you logged in as had on each server, by user id and by name: your usernames per server (not secret, not sealed) |
 | `saved_servers.json` | Saved connections (not secret, not sealed) |
 | `read_state_<accountId>.json` | Where you stopped reading in each channel (not sealed) |
+| `hub_<accountId>.json` | Plexus Hubs: the last post read in each hub channel, and your hub posts, edits and reactions still waiting to send (until the host stores them, you delete them, or after a refusal you delete or retry them); never a hub's history |
 | `wallpaper.jpg` | Your wallpaper, re-encoded when you chose it (not secret, not sealed) |
 | `gifs/<accountId>/` | Your favourite GIFs and their list |
 | `saved_messages_<accountId>.json` | The messages you saved, each with a copy of its words, where and by whom it was, and its reminder |

@@ -760,6 +760,8 @@ QString AuditLogSection::summary(const QJsonObject& entry) {
         "settings.integrity_mismatch", "settings.integrity_accept",
         "plexus.link_add", "plexus.link_remove", "plexus.link_pause", "plexus.link_resume", "plexus.link_auto_pause",
         "plexus.link_key_changed", "plexus.link_key_kept", "plexus.link_approve", "plexus.server_block", "plexus.server_unblock",
+        "plexus.hub_new", "plexus.hub_invite", "plexus.hub_answer", "plexus.hub_withdraw", "plexus.hub_remove_server",
+        "plexus.hub_close", "plexus.hub_may_join", "plexus.hub_channel",
     };
     if (!known.contains(action)) return tr("audit.unknown").arg(actor, clean(action));
 
@@ -944,7 +946,9 @@ QStringList AuditLogSection::detailLines(const QJsonObject& entry) {
     } else if (action == QLatin1String("settings.integrity_mismatch") || action == QLatin1String("settings.integrity_accept")) {
         if (!d["part"].toString().isEmpty()) lines << tr("audit.detail.integrityPart").arg(clean(d["part"].toString()));
     } else if (action.startsWith(QLatin1String("plexus."))) {
-        // Which link, by this server's name for it, and the keys involved.
+        // Which link, by this server's name for it, and the keys involved; a hub's actions name the hub (17g-5).
+        if (action.startsWith(QLatin1String("plexus.hub_")) && !d["name"].toString().isEmpty())
+            lines << tr("audit.detail.plexusHub").arg(clean(d["name"].toString()));
         if (!d["alias"].toString().isEmpty()) lines << tr("audit.detail.plexusLink").arg(clean(d["alias"].toString()));
         if (!d["from"].toString().isEmpty()) lines << tr("audit.detail.plexusFromFingerprint").arg(clean(d["from"].toString()));
         if (!d["fingerprint"].toString().isEmpty()) lines << tr("audit.detail.plexusFingerprint").arg(clean(d["fingerprint"].toString()));

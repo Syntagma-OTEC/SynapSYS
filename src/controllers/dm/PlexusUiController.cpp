@@ -134,7 +134,7 @@ void PlexusUiController::connectSignals() {
                 return std::nullopt;
             // Their display name (17g-3), always beside name@alias: a display name alone could be anyone's.
             return UiMessageDelegate::RemoteAuthor{ nameShown(peer), network::PlexusPeersStore::instance().shownName(peer),
-                                                    aliasOf(peer), pictureHashOf(peer) };
+                                                    aliasOf(peer), pictureHashOf(peer), false, {}, {}, {} };
         });
         delegate->setSendLine([this](const QModelIndex& index) {
             UiMessageDelegate::SendLineView view;

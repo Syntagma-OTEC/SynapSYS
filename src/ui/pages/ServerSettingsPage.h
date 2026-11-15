@@ -28,6 +28,8 @@ class InvitesSection;
 class ReflexesSection;
 class MembersSection;
 class PlexusSection;
+class HubSection;
+class PlexusTabs;
 class QStandardItemModel;
 class RolesSection;
 class TemplateSection;
@@ -91,6 +93,10 @@ public:
     InvitesSection*  invites()  const { return invites_; }
     ReflexesSection* reflexes() const { return reflexes_; }
     PlexusSection*   plexus()   const { return plexus_; }
+    /** @return Settings › Plexus › Hubs (17g-5). */
+    HubSection*      hubs()     const { return hubs_; }
+    /** @return Settings › Plexus's tabs (17g-5). */
+    PlexusTabs*      plexusTabs() const { return plexusTabs_; }
     AuditLogSection* auditLog() const { return auditLog_; }
     LimitsSection*   limits()   const { return limits_; }
     SecuritySection* security() const { return security_; }
@@ -156,6 +162,9 @@ signals:
     /** @brief See PlexusSection::requestPlexus(). */
     void requestPlexus(quint32 magic, const QJsonObject& body);
 
+    /** @brief See HubSection::requestHub() (17g-5). */
+    void requestHub(quint32 magic, const QJsonObject& body);
+
     /** @brief See LimitsSection::requestSettings(). */
     void requestSettings();
 
@@ -186,6 +195,8 @@ private:
     InvitesSection*  invites_  = nullptr;
     ReflexesSection* reflexes_ = nullptr;
     PlexusSection*   plexus_   = nullptr;
+    HubSection*      hubs_     = nullptr;
+    PlexusTabs*      plexusTabs_ = nullptr;
     AuditLogSection* auditLog_ = nullptr;
     LimitsSection*   limits_   = nullptr;
     SecuritySection* security_ = nullptr;

@@ -28,7 +28,11 @@ namespace synapsys::model {
     struct Reaction {
         QString          key;   ///< What was reacted with.
         QVector<quint64> users; ///< Who, in the order they did.
-        bool operator==(const Reaction& o) const { return key == o.key && users == o.users; }
+        int count = 0;          ///< How many when no list of who comes (a Plexus Hub's count, 17g-5); 0: users.size().
+        bool operator==(const Reaction& o) const { return key == o.key && users == o.users && count == o.count; }
+
+        /** @return How many reacted with it. */
+        int total() const { return count > 0 ? count : static_cast<int>(users.size()); }
     };
 
     /**
@@ -309,7 +313,7 @@ namespace synapsys::model {
             }
 
             if (!on) return false;
-            reactions_.append(Reaction{ key, { user } });
+            reactions_.append(Reaction{ key, { user }, 0 });
             return true;
         }
 

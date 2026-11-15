@@ -87,6 +87,8 @@ namespace synapsys::controller {
 
 class NotesController;
 class MyCalendarController;
+class HubController;
+class HubUiController;
 class ServerSwitchController;
 
 /**
@@ -438,6 +440,8 @@ private:
     synapsys::controller::KeyLogController* keyLogController_ = nullptr;
     synapsys::controller::PlexusUiController* plexusUiController_ = nullptr;
     synapsys::controller::PlexusPeopleController* plexusPeopleController_ = nullptr;
+    synapsys::controller::HubController* hubController_ = nullptr;       ///< Plexus Hub state and frames (17g-5).
+    synapsys::controller::HubUiController* hubUiController_ = nullptr;   ///< Plexus Hub screens (17g-5).
 
     /** @brief Requests from other servers (17g-2), as the login profile or the last accepted change said: "linked" or "off". */
     QString plexusRequests_ = QStringLiteral("linked");

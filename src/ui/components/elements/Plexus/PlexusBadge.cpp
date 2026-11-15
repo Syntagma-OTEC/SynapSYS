@@ -6,6 +6,7 @@
 
 #include "PlexusBadge.h"
 
+#include "src/controllers/hub/HubWire.h"
 #include "src/theme/Typography.h"
 #include "src/ui/Avatars.h"
 #include "src/utils/AvatarCache.h"
@@ -117,6 +118,47 @@ void paintBadge(QPainter* painter, const QRectF& box, const QString& serverName,
     painter->scale(scale, scale);
     const QRectF unscaled(-inner.width() / (2 * scale), -inner.height() / (2 * scale), inner.width() / scale, inner.height() / scale);
     painter->drawText(unscaled, Qt::AlignCenter, badgeLetter(serverName));
+    painter->restore();
+}
+
+QColor hubBadgeColor(const QByteArray& serverKey) {
+    // The boards' eight server colors; white letters read on each of them.
+    static const QColor palette[8] = { QColor(0x2f, 0x6f, 0xd6), QColor(0xb5, 0x65, 0x2a), QColor(0x3b, 0x8a, 0x6e), QColor(0x7a, 0x6a, 0x9e),
+                                       QColor(0x5f, 0x7f, 0x3a), QColor(0x8a, 0x5a, 0x2b), QColor(0x2e, 0x6b, 0x57), QColor(0x6b, 0x4f, 0xbb) };
+    return palette[synapsys::controller::hubwire::badgePaletteIndex(serverKey)];
+}
+
+void paintHubBadge(QPainter* painter, const QRectF& box, const QString& shownName, const QByteArray& serverKey,
+                   const QString& iconHash, qreal radius) {
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing, true);
+    painter->setPen(Qt::NoPen);
+
+    const qreal ratio = painter->device() ? painter->device()->devicePixelRatioF() : 1.0;
+    const int side = std::max(1, int(std::ceil(std::max(box.width(), box.height()) * ratio)));
+    const QPixmap icon = iconHash.isEmpty() ? QPixmap() : iconPixmap(iconHash, side);
+    if (!icon.isNull()) {
+        QPainterPath clip;
+        clip.addRoundedRect(box, radius, radius);
+        painter->setClipPath(clip, Qt::IntersectClip);
+        const QRectF source((icon.width() - side) / 2.0, (icon.height() - side) / 2.0, side, side);
+        painter->setRenderHint(QPainter::SmoothPixmapTransform, true);
+        painter->drawPixmap(box, icon, source);
+        painter->restore();
+        return;
+    }
+
+    painter->setBrush(hubBadgeColor(serverKey));
+    painter->drawRoundedRect(box, radius, radius);
+    const QFont letter = synapsys::theme::textFont(synapsys::theme::Text::Badge, painter->font());
+    const QFontMetricsF fm(letter);
+    const qreal scale = std::min<qreal>(1.0, box.height() * 0.5 / std::max<qreal>(1.0, fm.capHeight()));
+    painter->setFont(letter);
+    painter->setPen(Qt::white);
+    painter->translate(box.center());
+    painter->scale(scale, scale);
+    const QRectF unscaled(-box.width() / (2 * scale), -box.height() / (2 * scale), box.width() / scale, box.height() / scale);
+    painter->drawText(unscaled, Qt::AlignCenter, badgeLetter(shownName));
     painter->restore();
 }
 

@@ -1120,6 +1120,14 @@ namespace synapsys::controller {
          */
         void plexusFrame(quint32 magic, const QJsonObject& obj);
 
+        /**
+         * @brief A Plexus Hub frame (0x1D, protocol 64, 17g-5): every answer and push of the hubs and of
+         *        Settings › Plexus › Hubs, as the server sent it; HubController and the settings page read it.
+         * @param magic Which.
+         * @param obj Its payload; a refusal carries error.
+         */
+        void hubFrame(quint32 magic, const QJsonObject& obj);
+
         /** @brief The linked servers were fetched and PlexusPeersStore holds them (17g-2). */
         void plexusPeersAnswered();
 

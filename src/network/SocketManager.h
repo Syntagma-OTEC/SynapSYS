@@ -448,6 +448,16 @@ namespace synapsys::network {
         void sendPlexusRequest(quint32 magic, const QJsonObject& body);
 
         /**
+         * @brief Sends a Plexus Hub request (0x1D, 17g-5): a member's (list, join, leave, history, members, act,
+         *        unsend, avatar) or Settings › Plexus › Hubs' (fetch, new, invite, answer, withdraw, remove-server,
+         *        close, may-join, channel). Anything else, and every server-to-server kind, is not sent.
+         * @param magic Which.
+         * @param body Its payload, as the server reads it.
+         * @return Whether it went: connected and one of those.
+         */
+        bool sendHubRequest(quint32 magic, const QJsonObject& body);
+
+        /**
          * @brief Sends one of a member's own Plexus DM frames (17g-2).
          * @param magic MAGIC_PLEXUS_PEERS_FETCH, _DM_LOOKUP, _REQUESTS_SET or _PROFILES_FETCH (17g-3); anything else is not sent.
          * @param body Its payload.

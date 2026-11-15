@@ -50,6 +50,10 @@ public:
         QString address;   ///< name@alias, drawn after the badge.
         QString server;    ///< Their server's alias, on the badge.
         QString pictureHash; ///< Their picture's hash (17g-3); empty for their initial.
+        bool hub = false;    ///< A Plexus Hub author (17g-5): the badge in the hub palette (D11); no badge for this server's people.
+        QByteArray serverKey; ///< Hub: their server's key, for the badge's color.
+        QString iconHash;    ///< Hub: their server's icon; empty for the letter.
+        QString tag;         ///< Hub: a word after the name, as "hub admin"; empty for none.
     };
 
     /** @brief Where a message's author is looked up as a linked server's person (by its model number); empty for none. */
@@ -64,7 +68,11 @@ public:
         QString alias;     ///< Waiting: the server.
         QString error;     ///< NotSent: why, in words, for the tooltip; empty when not known.
         bool retry = true; ///< NotSent: whether Retry is offered (never one that cannot work, 17g-3).
+        QString text;      ///< The words instead of the usual ones (a hub's "Waiting for <host> · 14:31", 17g-5); empty for those.
     };
+
+    /** @return Whether a row is a hub post's quiet row ("divider-hubquiet-<seq>", 17g-5). */
+    static bool isHubQuietRow(const QModelIndex& index);
 
     /** @brief Where a message's state line comes from (asked only for a row with a SendStateRole); empty for none. */
     void setSendLine(std::function<SendLineView(const QModelIndex&)> line) { sendLine_ = std::move(line); }
@@ -218,6 +226,12 @@ public:
      * @param isDm true when the view is showing a direct message conversation.
      */
     void setDmContext(bool isDm) { isDmContext_ = isDm; isNotesContext_ = false; }
+
+    /**
+     * @brief The list shows a Plexus Hub channel (17g-5): posts are reacted to, and one's own edited and deleted;
+     *        no replies, threads or pins (17g-6). A waiting post ("hubwait-<opId>") can only be deleted.
+     */
+    void setHubContext(bool hub) { hubContext_ = hub; }
 
     /** @brief The list shows a personal notebook: notes are edited, pinned and deleted, never replied or reacted to. */
     void setNotesContext(bool notes) { isNotesContext_ = notes; if (notes) isDmContext_ = false; }
@@ -517,6 +531,9 @@ public:
 
     /** @brief Retry under a message to a linked server's person that was not sent (17g-2b). */
     void retryRequested(const QString& messageId);
+
+    /** @brief "Why?" on a hub post's quiet row, the one shown for a post that failed its signature check (17g-5). */
+    void quietWhyRequested(const QString& messageId);
 
     void noticeClicked(const QString& messageId);
 
@@ -1206,9 +1223,22 @@ private:
     void paintSendLine(QPainter* painter, const QRect& band, const QModelIndex& index, const QFont& font) const;
 
     std::function<std::optional<RemoteAuthor>(quint64)> remoteAuthor_;
+    bool hubContext_ = false;   ///< See setHubContext().
     std::function<SendLineView(const QModelIndex&)> sendLine_;
 
     /** @brief The state line's icon, and what the line takes besides its words' height. */
+    /** @return The quiet row's height. */
+    static int hubQuietRowHeight(const QFont& font);
+
+    /** @return The quiet row's dashed box within its row. */
+    static QRect hubQuietBox(const QRect& row);
+
+    /** @return Where the quiet row's "Why?" is. */
+    QRect hubQuietWhyRect(const QRect& row, const QFont& font) const;
+
+    /** @brief Paints a hub post's quiet row: the board's dashed box, the shield, its words and Why?. */
+    void paintHubQuietRow(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const;
+
     static constexpr int kSendLineIcon = 12;
     static constexpr int kSendLinePad = 4;
 

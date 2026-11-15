@@ -2500,6 +2500,35 @@ void SocketManager::sendPlexusRequest(quint32 magic, const QJsonObject& body) {
     }
 }
 
+bool SocketManager::sendHubRequest(quint32 magic, const QJsonObject& body) {
+    if (!isConnected()) return false;
+
+    // Only what a client asks of its own server about hubs; the links' kinds are a server's alone.
+    switch (magic) {
+        case MAGIC_HUB_LIST:
+        case MAGIC_HUB_JOIN:
+        case MAGIC_HUB_LEAVE:
+        case MAGIC_HUB_HISTORY:
+        case MAGIC_HUB_MEMBERS:
+        case MAGIC_HUB_OP:
+        case MAGIC_HUB_UNSEND:
+        case MAGIC_HUB_AVATAR:
+        case MAGIC_HUB_ADMIN_FETCH:
+        case MAGIC_HUB_NEW:
+        case MAGIC_HUB_INVITE:
+        case MAGIC_HUB_ANSWER:
+        case MAGIC_HUB_WITHDRAW:
+        case MAGIC_HUB_REMOVE_SERVER:
+        case MAGIC_HUB_CLOSE:
+        case MAGIC_HUB_MAY_JOIN:
+        case MAGIC_HUB_CHANNEL:
+            sendSecureRequest(magic, QJsonDocument(body).toJson(QJsonDocument::Compact));
+            return true;
+        default:
+            return false;
+    }
+}
+
 void SocketManager::sendInviteRevoke(const QString& code) {
     if (!isConnected()) return;
     sendSecureRequest(MAGIC_INVITE_REVOKE, QJsonDocument(QJsonObject{ {"code", code} }).toJson(QJsonDocument::Compact));

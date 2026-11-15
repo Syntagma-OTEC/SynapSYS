@@ -7516,3 +7516,525 @@ QLabel#plexusUserBlockError {
     font-size: @type-fine-size@;
     font-weight: @type-fine-weight@;
 }
+
+/* ============================================================
+   Plexus Hub (17g-5): the Hubs tab, a hub channel, the Join pop-up, Settings › Plexus › Hubs.
+   ============================================================ */
+
+/* The Hubs tab's page (board HubSidebar): one card, its rows and the note unframed on it. */
+QFrame#hubList {
+    background-color: @bg-panel@;
+    border: 1px solid @border@;
+    border-radius: 8px;
+}
+
+QFrame#hubList QWidget#hubListRows,
+QFrame#hubList QLabel,
+QFrame#hubList QFrame#hubListFoot,
+QFrame#hubList QFrame#hubJoinCard QWidget {
+    background: transparent;
+}
+
+QFrame#hubList QFrame#hubListFoot {
+    border: none;
+    border-top: 1px solid @border@;
+}
+
+QLabel#hubListHeading {
+    color: @text-muted@;
+    font-size: @type-label-size@;
+    font-weight: @type-label-weight@;
+}
+
+QLabel#hubListOffline {
+    color: @warning-text@;
+    font-size: @type-fine-size@;
+    font-weight: @type-fine-weight@;
+}
+
+QFrame#hubList QFrame#hubJoinCard {
+    background: transparent;
+    border: 1px solid @border@;
+    border-radius: 8px;
+}
+
+QLabel#hubJoinCardName {
+    color: @text-primary@;
+    font-size: @type-label-size@;
+    font-weight: @type-label-weight@;
+}
+
+QLabel#hubJoinCardLine,
+QLabel#hubListNote {
+    color: @text-muted@;
+    font-size: @type-fine-size@;
+    font-weight: @type-fine-weight@;
+}
+
+QFrame#hubList QPushButton#hubJoinButton {
+    background-color: @hover-surface@;
+    color: @text-bright@;
+    border: 1px solid @border-hover@;
+    border-radius: 8px;
+    padding: 0 12px;
+    min-height: 30px;
+    max-height: 30px;
+    font-size: @type-label-size@;
+    font-weight: @type-label-weight@;
+}
+
+QFrame#hubList QPushButton#hubJoinButton:hover {
+    background-color: @bg-elevated@;
+}
+
+QFrame#hubList QPushButton#hubJoinButton:disabled {
+    color: @text-disabled@;
+}
+
+/* A hub channel (boards HubChannel, HubOffline): the banner, the posts' card and its empty history. */
+QWidget#hubView,
+QWidget#hubEmpty {
+    background: transparent;
+}
+
+QFrame#hubOfflineBanner {
+    background-color: @warning-surface@;
+    border: 1px solid @warning-border@;
+    border-radius: 8px;
+}
+
+QFrame#hubOfflineBanner QLabel {
+    background: transparent;
+    color: @warning-text@;
+}
+
+QLabel#hubOfflineTitle {
+    font-size: @type-meta-size@;
+    font-weight: 600;
+}
+
+QLabel#hubOfflineLine {
+    font-size: @type-label-size@;
+    font-weight: @type-body-weight@;
+}
+
+QLabel#hubOfflineSince {
+    font-size: @type-fine-size@;
+    font-weight: @type-fine-weight@;
+}
+
+QFrame#hubPosts {
+    background-color: @bg-panel@;
+    border: 1px solid @border@;
+    border-radius: 8px;
+}
+
+QFrame#hubPosts > QListView#hubMessages {
+    background: transparent;
+    border: none;
+}
+
+QFrame#hubPosts QLabel {
+    background: transparent;
+}
+
+QLabel#hubEmptyTitle {
+    color: @text-primary@;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
+}
+
+QLabel#hubEmptyLine {
+    color: @text-muted@;
+    font-size: @type-label-size@;
+    font-weight: @type-body-weight@;
+}
+
+QLabel#composerCapLine[warn="true"] {
+    color: @warning-text@;
+}
+
+/* Beside it: the members by server, or what still works while the host is offline. */
+QFrame#hubSidePanel {
+    background-color: @bg-panel@;
+    border: 1px solid @border@;
+    border-radius: 8px;
+}
+
+QFrame#hubSidePanel QWidget#hubSideHead,
+QFrame#hubSidePanel QStackedWidget#hubSidePages,
+QFrame#hubSidePanel QWidget#hubSideMembers,
+QFrame#hubSidePanel QWidget#hubPeople,
+QFrame#hubSidePanel QWidget#hubSideFacts,
+QFrame#hubSidePanel QWidget#hubSideFact,
+QFrame#hubSidePanel QLabel {
+    background: transparent;
+}
+
+QFrame#hubSidePanel QWidget#hubSideHead {
+    border: none;
+    border-bottom: 1px solid @border@;
+}
+
+QLabel#hubSideTitle {
+    color: @text-bright@;
+    font-size: @type-meta-size@;
+    font-weight: 600;
+}
+
+QLabel#hubSideCount {
+    color: @text-faint@;
+    font-size: @type-label-size@;
+    font-weight: @type-body-weight@;
+}
+
+QFrame#hubSidePanel QFrame#hubSideNote {
+    background: transparent;
+    border: 1px solid @border@;
+    border-radius: 8px;
+}
+
+QLabel#hubSideNoteText {
+    color: @text-muted@;
+    font-size: @type-fine-size@;
+    font-weight: @type-fine-weight@;
+}
+
+QLabel#hubSideFactText {
+    color: @text-primary@;
+    font-size: @type-label-size@;
+    font-weight: @type-body-weight@;
+}
+
+/* Join <hub>? (board HubJoin). */
+QDialog#hubJoinDialog QLabel,
+QDialog#hubJoinDialog QWidget#hubJoinChips,
+QDialog#hubJoinDialog QWidget#hubJoinShare {
+    background: transparent;
+}
+
+QDialog#hubJoinDialog QLabel#hubJoinTile {
+    background-color: @bg-elevated@;
+    border: 1px solid @border-hover@;
+    border-radius: 10px;
+}
+
+QLabel#hubJoinHosted {
+    color: @text-muted@;
+    font-size: @type-label-size@;
+    font-weight: @type-body-weight@;
+}
+
+QLabel#hubJoinDescription {
+    color: @text-primary@;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
+}
+
+QDialog#hubJoinDialog QFrame#hubJoinStat {
+    background-color: @bg-elevated@;
+    border: none;
+    border-radius: 8px;
+}
+
+QLabel#hubJoinStatValue {
+    color: @text-bright@;
+    font-size: @type-heading-size@;
+    font-weight: @type-heading-weight@;
+}
+
+QLabel#hubJoinStatKey {
+    color: @text-muted@;
+    font-size: @type-fine-size@;
+    font-weight: @type-fine-weight@;
+}
+
+QLabel#hubJoinHeading {
+    color: @text-muted@;
+    font-size: @type-fine-size@;
+    font-weight: 600;
+}
+
+QDialog#hubJoinDialog QFrame#hubJoinChip {
+    background-color: @bg-elevated@;
+    border: 1px solid @border@;
+    border-radius: 13px;
+}
+
+QLabel#hubJoinChipText {
+    color: @text-primary@;
+    font-size: @type-fine-size@;
+    font-weight: @type-fine-weight@;
+}
+
+QDialog#hubJoinDialog QFrame#hubJoinShares {
+    background: transparent;
+    border: 1px solid @border@;
+    border-radius: 8px;
+}
+
+QLabel#hubJoinShareText {
+    color: @text-primary@;
+    font-size: @type-label-size@;
+    font-weight: @type-body-weight@;
+}
+
+/* Server Settings › Plexus: the Links and Hubs tabs (board HubSettings). */
+QWidget#plexusTabs,
+QStackedWidget#plexusTabPages {
+    background: transparent;
+}
+
+QFrame#plexusTabStrip {
+    background-color: @bg-base@;
+    border: 1px solid @border@;
+    border-radius: 8px;
+}
+
+QFrame#plexusTabStrip QPushButton#plexusTab {
+    background: transparent;
+    color: @text-muted@;
+    border: none;
+    border-radius: 6px;
+    padding: 0 14px;
+    min-height: 0;
+    font-size: @type-label-size@;
+    font-weight: @type-body-weight@;
+}
+
+QFrame#plexusTabStrip QPushButton#plexusTab:hover {
+    color: @text-primary@;
+}
+
+QFrame#plexusTabStrip QPushButton#plexusTab:checked {
+    background-color: @hover-surface@;
+    color: @text-bright@;
+    font-weight: 600;
+}
+
+QWidget#hubSection,
+QWidget#hubSectionBody,
+QWidget#hubSection QLabel,
+QWidget#hubSection QWidget#hubHostedServers {
+    background: transparent;
+}
+
+QLabel#hubSectionHeading {
+    color: @text-muted@;
+    font-size: @type-fine-size@;
+    font-weight: 600;
+}
+
+QLabel#hubSectionError {
+    color: @danger@;
+    font-size: @type-fine-size@;
+    font-weight: @type-fine-weight@;
+}
+
+QWidget#hubSection QFrame#hubInviteRow {
+    background-color: @bg-elevated@;
+    border: 1px solid @border@;
+    border-radius: 8px;
+}
+
+QWidget#hubSection QFrame#hubTakingRow {
+    background: transparent;
+    border: 1px solid @border@;
+    border-radius: 8px;
+}
+
+QWidget#hubSection QFrame#hubHostedCard {
+    background-color: @bg-elevated@;
+    border: 1px solid @border-hover@;
+    border-radius: 8px;
+}
+
+QLabel#hubRowName {
+    color: @text-bright@;
+    font-size: @type-meta-size@;
+    font-weight: 600;
+}
+
+QLabel#hubRowLine,
+QLabel#hubServerLine {
+    color: @text-muted@;
+    font-size: @type-fine-size@;
+    font-weight: @type-fine-weight@;
+}
+
+QLabel#hubMayJoinLabel,
+QLabel#hubServerName {
+    color: @text-primary@;
+    font-size: @type-label-size@;
+    font-weight: @type-body-weight@;
+}
+
+QLabel#hubMayJoinLabel {
+    color: @text-muted@;
+}
+
+QWidget#hubSection QFrame#hubServerRow {
+    background: transparent;
+    border: none;
+    border-top: 1px solid @border@;
+}
+
+/* Its buttons (board HubSettings): 14 px Decline / Accept, 13 px the rest; every one 32 px high (1 px borders inside it). */
+QWidget#hubSection QPushButton#hubDecline,
+QWidget#hubSection QPushButton#hubPlain,
+QWidget#hubSection QPushButton#hubDanger {
+    background: transparent;
+    border: 1px solid @border-hover@;
+    border-radius: 8px;
+    color: @text-primary@;
+    padding: 0 12px;
+    min-height: 30px;
+    max-height: 30px;
+    font-size: @type-label-size@;
+    font-weight: @type-body-weight@;
+}
+
+QWidget#hubSection QPushButton#hubDecline {
+    padding: 0 14px;
+    font-size: @type-meta-size@;
+}
+
+QWidget#hubSection QPushButton#hubDanger {
+    color: @danger@;
+}
+
+QWidget#hubSection QPushButton#hubAccept,
+QWidget#hubSection QPushButton#hubRaised {
+    background-color: @hover-surface@;
+    color: @text-bright@;
+    border: none;
+    border-radius: 8px;
+    padding: 0 10px;
+    min-height: 32px;
+    max-height: 32px;
+    font-size: @type-label-size@;
+    font-weight: @type-body-weight@;
+}
+
+QWidget#hubSection QPushButton#hubAccept {
+    padding: 0 14px;
+    font-size: @type-meta-size@;
+    font-weight: 600;
+}
+
+QWidget#hubSection QPushButton#hubRemove {
+    background: transparent;
+    border: none;
+    border-radius: 8px;
+    color: @danger@;
+    padding: 0 10px;
+    min-height: 32px;
+    max-height: 32px;
+    font-size: @type-label-size@;
+    font-weight: @type-body-weight@;
+}
+
+QWidget#hubSection QPushButton#hubDecline:hover,
+QWidget#hubSection QPushButton#hubPlain:hover,
+QWidget#hubSection QPushButton#hubAccept:hover,
+QWidget#hubSection QPushButton#hubRaised:hover {
+    background-color: @bg-elevated@;
+}
+
+QWidget#hubSection QPushButton#hubDanger:hover,
+QWidget#hubSection QPushButton#hubRemove:hover {
+    background-color: @chip-danger-surface@;
+}
+
+QWidget#hubSection QPushButton:disabled {
+    color: @text-disabled@;
+}
+
+QWidget#hubSection QPushButton#hubDecline:focus,
+QWidget#hubSection QPushButton#hubPlain:focus,
+QWidget#hubSection QPushButton#hubDanger:focus,
+QWidget#hubSection QPushButton#hubAccept:focus,
+QWidget#hubSection QPushButton#hubRaised:focus,
+QWidget#hubSection QPushButton#hubRemove:focus {
+    border: 2px solid @accent-hover@;
+    min-height: 28px;
+    max-height: 28px;
+}
+
+/* The console line: in its box, "Console:" muted, the commands in mono at the same size. */
+QWidget#hubSection QFrame#hubFooter {
+    background: transparent;
+    border: 1px solid @border@;
+    border-radius: 8px;
+}
+
+QLabel#hubFooterText {
+    background: transparent;
+    color: @text-muted@;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
+}
+
+QLabel#hubFooterCommands {
+    background: transparent;
+    color: @text-primary@;
+}
+
+/* New hub at the tabs' row: 14 px, 600. */
+QWidget#plexusTabs QPushButton#plexusNewHub {
+    font-size: @type-meta-size@;
+    font-weight: 600;
+    min-height: 32px;
+    max-height: 32px;
+}
+
+/* The pop-ups of Settings › Plexus › Hubs. */
+QLabel#hubNewCount {
+    background: transparent;
+    color: @text-faint@;
+    font-size: @type-fine-size@;
+    font-weight: @type-fine-weight@;
+}
+
+QLabel#hubNewCount[over="true"],
+QLabel#hubDialogError {
+    background: transparent;
+    color: @danger@;
+    font-size: @type-fine-size@;
+    font-weight: @type-fine-weight@;
+}
+
+QDialog#hubChannelsDialog QWidget#hubChannelsList,
+QDialog#hubChannelsDialog QWidget#hubChannelRow,
+QDialog#hubChannelsDialog QLabel {
+    background: transparent;
+}
+
+QDialog#hubChannelsDialog QPushButton#hubChannelButton {
+    background: transparent;
+    border: none;
+    border-radius: 8px;
+    padding: 0;
+    min-height: 32px;
+}
+
+QDialog#hubChannelsDialog QPushButton#hubChannelButton:hover {
+    background-color: @hover-surface@;
+}
+
+/* Leave hub under the members (17g-5 review): a flat danger-text button, 32 px. */
+QFrame#hubSidePanel QPushButton#hubSideLeave {
+    background: transparent;
+    border: none;
+    border-radius: 8px;
+    color: @danger@;
+    padding: 0 10px;
+    min-height: 32px;
+    max-height: 32px;
+    font-size: @type-label-size@;
+    font-weight: @type-body-weight@;
+}
+
+QFrame#hubSidePanel QPushButton#hubSideLeave:hover {
+    background-color: @chip-danger-surface@;
+}

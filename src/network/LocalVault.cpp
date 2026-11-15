@@ -1512,6 +1512,9 @@ QStringList LocalVault::storeFilesFor(const QString& accountId, bool setAsideCop
 
         // Where each send to a linked server's person stands (17g-2b), for conversations that keep history.
         QStringLiteral("dm_sends_%1.json").arg(accountId),
+
+        // Plexus Hubs (17g-5): the last post read per hub channel and the acts waiting to send.
+        QStringLiteral("hub_%1.json").arg(accountId),
     };
 
     // What setAside() renamed, the vault among it.

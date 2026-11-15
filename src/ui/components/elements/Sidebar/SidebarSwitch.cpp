@@ -35,9 +35,25 @@ namespace {
             update();
         }
 
+        /** @param on Whether the dot for unread hub posts shows (17g-5). */
+        void setDot(bool on) {
+            if (dot_ == on) return;
+            dot_ = on;
+            update();
+        }
+
     protected:
         void paintEvent(QPaintEvent* event) override {
             QPushButton::paintEvent(event);
+
+            // The board's dot: 7 px, 5 px from the top, 12 px from the right, in the unread color.
+            if (dot_) {
+                QPainter p(this);
+                p.setRenderHint(QPainter::Antialiasing, true);
+                p.setPen(Qt::NoPen);
+                p.setBrush(synapsys::theme::ThemeColors::instance().color(QStringLiteral("danger")));
+                p.drawEllipse(QRectF(width() - 12 - 7, 5, 7, 7));
+            }
             if (count_ <= 0) return;
 
             QPainter p(this);
@@ -47,6 +63,7 @@ namespace {
     private:
         QString label() const { return count_ > 99 ? QStringLiteral("99+") : QString::number(count_); }
         int count_ = 0;
+        bool dot_ = false;
     };
 }
 
@@ -62,10 +79,12 @@ SidebarSwitch::SidebarSwitch(QWidget* parent) : QWidget(parent) {
     row->setSpacing(3);
 
     channels_ = new TabButton(this);
+    hubs_ = new TabButton(this);
     messages_ = new TabButton(this);
     personal_ = new TabButton(this);
     channels_->setChecked(true);
-    for (QPushButton* tab : { channels_, messages_, personal_ }) {
+    hubs_->hide();   // until the server hosts or takes part in a hub (D2)
+    for (QPushButton* tab : { channels_, hubs_, messages_, personal_ }) {
         tab->setIconSize(QSize(18, 18));
         row->addWidget(tab, 1);
     }
@@ -73,10 +92,12 @@ SidebarSwitch::SidebarSwitch(QWidget* parent) : QWidget(parent) {
     auto* group = new QButtonGroup(this);
     group->setExclusive(true);
     group->addButton(channels_);
+    group->addButton(hubs_);
     group->addButton(messages_);
     group->addButton(personal_);
     connect(group, &QButtonGroup::buttonClicked, this, [this](QAbstractButton* button) {
-        setPage(button == messages_ ? Page::Messages : button == personal_ ? Page::Personal : Page::Channels);
+        setPage(button == messages_ ? Page::Messages : button == personal_ ? Page::Personal
+                : button == hubs_ ? Page::Hubs : Page::Channels);
     });
     connect(&synapsys::theme::ThemeColors::instance(), &synapsys::theme::ThemeColors::changed, this, &SidebarSwitch::refreshIcons);
 
@@ -88,8 +109,23 @@ void SidebarSwitch::setPersonalShown(bool shown) {
     personal_->setVisible(shown);
 }
 
+void SidebarSwitch::setHubsShown(bool shown) {
+    if (shown == !hubs_->isHidden()) return;
+    hubs_->setVisible(shown);
+    if (!shown && page_ == Page::Hubs) setPage(Page::Channels);
+}
+
+bool SidebarSwitch::hubsShown() const {
+    return !hubs_->isHidden();
+}
+
+void SidebarSwitch::setHubsUnread(bool unread) {
+    static_cast<TabButton*>(hubs_)->setDot(unread);
+}
+
 void SidebarSwitch::setPage(Page page) {
-    (page == Page::Messages ? messages_ : page == Page::Personal ? personal_ : channels_)->setChecked(true);
+    if (page == Page::Hubs && hubs_->isHidden()) page = Page::Channels;
+    (page == Page::Messages ? messages_ : page == Page::Personal ? personal_ : page == Page::Hubs ? hubs_ : channels_)->setChecked(true);
     if (page_ == page) return;
     page_ = page;
     emit pageChanged(page_);
@@ -103,6 +139,8 @@ void SidebarSwitch::retranslate() {
     // Icons only: the names are what the pointer and a screen reader are told.
     channels_->setToolTip(tr("button.sidebarChannels"));
     channels_->setAccessibleName(tr("button.sidebarChannels"));
+    hubs_->setToolTip(tr("tooltip.sidebarHubs"));
+    hubs_->setAccessibleName(tr("button.sidebarHubs"));
     messages_->setToolTip(tr("tooltip.sidebarMessages"));
     messages_->setAccessibleName(tr("button.sidebarMessages"));
     personal_->setToolTip(tr("button.sidebarPersonal"));
@@ -121,6 +159,7 @@ void SidebarSwitch::refreshIcons() {
         return both;
     };
     channels_->setIcon(icon(u"channel-types/text"));
+    hubs_->setIcon(icon(u"plexus"));
     messages_->setIcon(icon(u"dm"));
     personal_->setIcon(icon(u"notebook"));
 }

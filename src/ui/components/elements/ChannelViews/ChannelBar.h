@@ -56,6 +56,25 @@ public:
     void setRequests(const QString& title, const QString& note);
 
     /**
+     * @brief A Plexus Hub channel (17g-5, board HubChannel): its glyph and name, a line, then the triquetra and
+     *        "<hub> · hosted on [badge] <host>", and the Hub info button.
+     * @param announcement An announcement channel's glyph instead of the text channel's.
+     * @param channel The channel's name.
+     * @param hub The hub's name.
+     * @param host The host's name as shown here.
+     * @param hostKey The host's identity key, for its badge's color.
+     * @param hostIcon The host's icon hash; empty for its letter.
+     */
+    void setHub(bool announcement, const QString& channel, const QString& hub, const QString& host, const QByteArray& hostKey,
+                const QString& hostIcon);
+
+    /** @return The hub chip's words as drawn (the badge as the host's name), empty without one; for the UI harness. */
+    QString hubChipText() const;
+
+    /** @return The Hub info button (17g-5). */
+    QToolButton* hubInfoButton() const { return hubInfo_; }
+
+    /**
      * @brief The "Carried by [S] home and [K] alias · end-to-end encrypted" chip after a linked server's person's name
      *        (17g-2b, board PlexusDM), after a line; empty @p alias for none. Cleared by every other set…().
      * @param home This server, as its saved entry names it.
@@ -203,6 +222,9 @@ signals:
     /** @brief "New message" was clicked (17g-3b). */
     void newMessageClicked();
 
+    /** @brief The Hub info button was clicked (17g-5). */
+    void hubInfoClicked();
+
 protected:
     void paintEvent(QPaintEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
@@ -215,7 +237,17 @@ protected:
     bool event(QEvent* event) override;
 
 private:
-    enum class Shows { Nothing, Channel, Conversation, Notebook, MyCalendar, Requests };
+    enum class Shows { Nothing, Channel, Conversation, Notebook, MyCalendar, Requests, Hub };
+
+    /** @brief Paints the hub chip from @p x to @p right (17g-5). */
+    void paintHubChip(QPainter& p, int x, int right) const;
+
+    QString hubName_;          ///< setHub(): the hub.
+    QString hubHost_;          ///< setHub(): its host's name.
+    QByteArray hubHostKey_;    ///< setHub(): its host's key.
+    QString hubHostIcon_;      ///< setHub(): its host's icon.
+    bool hubAnnouncement_ = false;
+    QToolButton* hubInfo_ = nullptr;
 
     /** @brief Paints the "Carried by" chip from @p x to @p right, on the bar's middle line. */
     void paintCarriedBy(QPainter& p, int x, int right) const;

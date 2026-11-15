@@ -147,6 +147,7 @@ enum Action { ReplyAction = 0, ReactAction = 1, ThreadAction = 2, PinAction = 3,
 
 bool UiMessageDelegate::canEdit(const QModelIndex& index) const {
     if (index.data(UiMessageModel::DeletedRole).toBool()) return false;
+    if (hubContext_ && index.data(UiMessageModel::MessageIdRole).toString().startsWith(QLatin1String("hubwait-"))) return false;
 
     // A card's words stay as they were answered on; a post is edited from its menu; a forward stays the copy it is.
     if (index.data(UiMessageModel::CardRole).isValid() || isPost(index) || index.data(UiMessageModel::ForwardRole).isValid())
@@ -168,14 +169,18 @@ bool UiMessageDelegate::canDelete(const QModelIndex& index) const {
 }
 
 bool UiMessageDelegate::canReply(const QModelIndex& index) const {
-    // A note is nobody's to answer.
-    if (isNotesContext_ || index.data(UiMessageModel::DeletedRole).toBool()) return false;
+    // A note is nobody's to answer; a hub post has no replies yet (17g-6).
+    if (isNotesContext_ || hubContext_ || index.data(UiMessageModel::DeletedRole).toBool()) return false;
     // A post is answered in its comments.
     if (isPost(index)) return false;
     return !index.data(UiMessageModel::DividerRole).toBool();
 }
 
 bool UiMessageDelegate::canReact(const QModelIndex& index) const {
+    // A hub's posts take reactions; one still waiting to send is not there to react to.
+    if (hubContext_)
+        return !index.data(UiMessageModel::DeletedRole).toBool() && !index.data(UiMessageModel::DividerRole).toBool()
+            && !index.data(UiMessageModel::MessageIdRole).toString().startsWith(QLatin1String("hubwait-"));
     return canReply(index);
 }
 
@@ -1290,6 +1295,12 @@ bool UiMessageDelegate::helpEvent(QHelpEvent* event, QAbstractItemView* view,
             QStringList names;
             for (const auto& r : index.data(UiMessageModel::ReactionsRole).value<QVector<synapsys::model::Reaction>>()) {
                 if (r.key != chip.key) continue;
+                // A hub's count says how many, not who (17g-5).
+                if (r.count > 0) {
+                    QToolTip::showText(event->globalPos(), synapsys::ui::plainToolTip(tr("tooltip.reactedCount").arg(QString::number(r.count), with)),
+                                       view);
+                    return true;
+                }
                 for (quint64 id : r.users) names << (model ? personTip(*model, id) : QString::number(id));
             }
 
@@ -2428,12 +2439,20 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
         return;
     }
 
+    if (index.data(UiMessageModel::DividerRole).toBool() && isHubQuietRow(index)) {
+        paintHubQuietRow(painter, option, index);
+        painter->restore();
+        return;
+    }
+
     if (index.data(UiMessageModel::DividerRole).toBool()) {
         const QString label = index.data(UiMessageModel::ContentRole).toString();
 
+        // A hub's "Waiting to send · n" reads as the day's line does (17g-5); any other event in italics.
+        const bool waitingLine = index.data(UiMessageModel::MessageIdRole).toString() == QLatin1String("divider-hubwaiting");
         QFont dividerFont = option.font;
-        dividerFont.setItalic(true);
-        dividerFont = synapsys::theme::textFont(synapsys::theme::Text::Meta, dividerFont);
+        dividerFont.setItalic(!waitingLine);
+        dividerFont = synapsys::theme::textFont(waitingLine ? synapsys::theme::Text::Label : synapsys::theme::Text::Meta, dividerFont);
         painter->setFont(dividerFont);
 
         // Lines either side, like a day separator, so an event reads as a
@@ -2648,15 +2667,29 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
         painter->drawText(textX, headerBaselineY, drawnName);
 
         int tsX = textX + boldMetrics.horizontalAdvance(drawnName) + usernameTimestampGap;
-        if (remote) {
+        if (remote && !(remote->hub && remote->server.isEmpty())) {
             constexpr int kBadge = 16;
             const int x = textX + boldMetrics.horizontalAdvance(drawnName) + 6;
             const int top = headerBaselineY - boldMetrics.ascent() + (boldMetrics.height() - kBadge) / 2;
-            synapsys::ui::plexus::paintBadge(painter, QRectF(x, top, kBadge, kBadge), remote->server, 4);
+            if (remote->hub)
+                synapsys::ui::plexus::paintHubBadge(painter, QRectF(x, top, kBadge, kBadge), remote->server, remote->serverKey,
+                                                    remote->iconHash, 4);
+            else
+                synapsys::ui::plexus::paintBadge(painter, QRectF(x, top, kBadge, kBadge), remote->server, 4);
             painter->setFont(smallFont);
             painter->setPen(synapsys::theme::ThemeColors::instance().color(QStringLiteral("text-faint")));
             painter->drawText(x + kBadge + 4, headerBaselineY, remote->address);
             tsX = x + kBadge + 4 + smallMetrics.horizontalAdvance(remote->address) + 6;
+            painter->setFont(boldFont);
+        }
+
+        // A hub's word after the name (17g-5, board HubChannel: "hub admin"), in the informational color.
+        if (remote && !remote->tag.isEmpty()) {
+            const QFont tagFont = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, smallFont);
+            painter->setFont(tagFont);
+            painter->setPen(synapsys::theme::ThemeColors::instance().color(QStringLiteral("chip-on-text")));
+            painter->drawText(tsX, headerBaselineY, remote->tag);
+            tsX += QFontMetrics(tagFont).horizontalAdvance(remote->tag) + 6;
             painter->setFont(boldFont);
         }
 
@@ -3156,7 +3189,7 @@ QVector<UiMessageDelegate::ReactionChip> UiMessageDelegate::placeReactionChips(c
         const quint64 custom = synapsys::model::expressions::customReactionId(r.key);
         if (custom != 0 && !synapsys::utils::ExpressionCatalog::instance().byId(custom)) continue;
 
-        const int count = static_cast<int>(r.users.size());
+        const int count = r.total();
         ReactionChip chip;
         chip.key = r.key;
         chip.count = count;
@@ -3539,6 +3572,59 @@ int UiMessageDelegate::bandsBelowHeight(const QModelIndex& index) const {
     return (isForumOpening(index) ? FORUM_REPLIES : 0) + sendLineHeight(index);
 }
 
+// --- A hub post's quiet row (17g-5) ---
+
+bool UiMessageDelegate::isHubQuietRow(const QModelIndex& index) {
+    return index.data(UiMessageModel::MessageIdRole).toString().startsWith(QLatin1String("divider-hubquiet-"));
+}
+
+int UiMessageDelegate::hubQuietRowHeight(const QFont& font) {
+    // The board's box: 4 px over and under it, 6 px inside, one fine line, at least the shield's 14 px.
+    const QFontMetrics fm(synapsys::theme::textFont(synapsys::theme::Text::FinePrint, font));
+    return 4 + 6 + std::max(fm.height(), 14) + 6 + 4;
+}
+
+QRect UiMessageDelegate::hubQuietBox(const QRect& row) {
+    // 4 px 12 px 4 px 64 px out, under the text column like the board.
+    return row.adjusted(64, 4, -12, -4);
+}
+
+QRect UiMessageDelegate::hubQuietWhyRect(const QRect& row, const QFont& font) const {
+    const QFont fine = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, font);
+    const QFontMetrics fm(fine);
+    const QRect box = hubQuietBox(row);
+    const int w = fm.horizontalAdvance(tr("action.quietWhy"));
+    return QRect(box.right() - 10 - w - 2, box.top(), w + 4, box.height());
+}
+
+void UiMessageDelegate::paintHubQuietRow(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const {
+    const auto& colors = synapsys::theme::ThemeColors::instance();
+    const QRect box = hubQuietBox(option.rect);
+    const QFont fine = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, option.font);
+    const QFontMetrics fm(fine);
+    const qreal ratio = painter->device() ? painter->device()->devicePixelRatioF() : 1.0;
+
+    // A dashed frame, 6 px corners, nothing filled: a post not shown is quiet.
+    painter->setRenderHint(QPainter::Antialiasing, true);
+    QPen dash(colors.color(QStringLiteral("border-hover")), 1, Qt::DashLine);
+    painter->setPen(dash);
+    painter->setBrush(Qt::NoBrush);
+    painter->drawRoundedRect(QRectF(box).adjusted(0.5, 0.5, -0.5, -0.5), 6, 6);
+
+    // The shield, the words, and Why? at the right end.
+    const QColor muted = colors.color(QStringLiteral("text-muted"));
+    int x = box.left() + 10;
+    painter->drawPixmap(QPoint(x, box.center().y() - 7), synapsys::ui::iconPixmap(u"shield-alert", 14, muted, ratio));
+    x += 14 + 8;
+    const QRect why = hubQuietWhyRect(option.rect, option.font);
+    painter->setFont(fine);
+    painter->setPen(muted);
+    const QString words = fm.elidedText(index.data(UiMessageModel::ContentRole).toString(), Qt::ElideRight, std::max(0, why.left() - 8 - x));
+    painter->drawText(QRect(x, box.top(), fm.horizontalAdvance(words) + 1, box.height()), Qt::AlignLeft | Qt::AlignVCenter, words);
+    painter->setPen(why.contains(hoveredPos_) ? colors.color(QStringLiteral("text-bright")) : colors.color(QStringLiteral("link")));
+    painter->drawText(why, Qt::AlignCenter, tr("action.quietWhy"));
+}
+
 // --- A send's state line (17g-2b) ---
 
 UiMessageDelegate::SendLineView UiMessageDelegate::sendLineOf(const QModelIndex& index) const {
@@ -3559,7 +3645,7 @@ QRect UiMessageDelegate::sendLineRetryRect(const QRect& row, const QModelIndex& 
     const QFont fine = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, lastFont_);
     const QFontMetrics fm(fine);
     const int band = sendLineHeight(index);
-    const int x = textColumnX(row) + kSendLineIcon + 4 + fm.horizontalAdvance(tr("label.notSent")) + 8;
+    const int x = textColumnX(row) + kSendLineIcon + 4 + fm.horizontalAdvance(line.text.isEmpty() ? tr("label.notSent") : line.text) + 8;
     return QRect(x - 2, row.bottom() + 1 - band, fm.horizontalAdvance(tr("action.retry")) + 4, band);
 }
 
@@ -3583,7 +3669,8 @@ void UiMessageDelegate::paintSendLine(QPainter* painter, const QRect& band, cons
         painter->drawPixmap(QPoint(x, textTop + (lineH - kSendLineIcon) / 2), synapsys::ui::iconPixmap(u"timeout", kSendLineIcon, warn, ratio));
         x += kSendLineIcon + 4;
         // One call: an alias holding "%2" stays an alias.
-        const QString words = fm.elidedText(tr("label.waitingFor").arg(line.alias), Qt::ElideRight, std::max(0, band.right() - 12 - x));
+        const QString words = fm.elidedText(line.text.isEmpty() ? tr("label.waitingFor").arg(line.alias) : line.text, Qt::ElideRight,
+                                            std::max(0, band.right() - 12 - x));
         painter->setPen(warn);
         painter->drawText(QRect(x, textTop, fm.horizontalAdvance(words) + 1, lineH), Qt::AlignLeft | Qt::AlignVCenter, words);
     } else {
@@ -3591,7 +3678,7 @@ void UiMessageDelegate::paintSendLine(QPainter* painter, const QRect& band, cons
         const QColor danger = colors.color(QStringLiteral("danger"));
         painter->drawPixmap(QPoint(x, textTop + (lineH - kSendLineIcon) / 2), synapsys::ui::iconPixmap(u"alert-circle", kSendLineIcon, danger, ratio));
         x += kSendLineIcon + 4;
-        const QString notSent = tr("label.notSent");
+        const QString notSent = line.text.isEmpty() ? tr("label.notSent") : line.text;
         painter->setPen(danger);
         painter->drawText(QRect(x, textTop, fm.horizontalAdvance(notSent) + 1, lineH), Qt::AlignLeft | Qt::AlignVCenter, notSent);
         x += fm.horizontalAdvance(notSent) + 8;
@@ -4952,6 +5039,7 @@ QSize UiMessageDelegate::messageSizeHint(const QStyleOptionViewItem& option,
     }
 
     if (index.data(UiMessageModel::DividerRole).toBool()) {
+        if (isHubQuietRow(index)) return QSize(option.rect.width(), hubQuietRowHeight(option.font));
         return QSize(option.rect.width(), 28);
     }
 
@@ -5165,6 +5253,12 @@ bool UiMessageDelegate::editorEvent(QEvent* event, QAbstractItemModel* /*model*/
             // The whole row toggles while selecting.
             if (bulkModeActive_) {
                 emit checkToggled(index);
+                return true;
+            }
+
+            // Why? on a hub post's quiet row (17g-5).
+            if (isHubQuietRow(index) && hubQuietWhyRect(option.rect, option.font).contains(me->pos())) {
+                emit quietWhyRequested(index.data(UiMessageModel::MessageIdRole).toString());
                 return true;
             }
 

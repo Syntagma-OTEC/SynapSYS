@@ -635,6 +635,7 @@ void UiController::openServerSettings() {
     page->invites()->setMemberNames([this](quint64 id) { return messageModel->nameForUserId(id); });
     connect(page, &ServerSettingsPage::requestAuditLog, this, &UiController::requestAuditLog);
     connect(page, &ServerSettingsPage::requestPlexus, this, &UiController::requestPlexus);
+    connect(page, &ServerSettingsPage::requestHub, this, &UiController::requestHub);
     connect(page, &ServerSettingsPage::requestSettings, this, &UiController::requestServerSettings);
     connect(page, &ServerSettingsPage::requestSettingUpdate, this, &UiController::requestServerSettingUpdate);
     connect(page, &ServerSettingsPage::requestServerProfileSave, this, &UiController::requestServerProfileSave);

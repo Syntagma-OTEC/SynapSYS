@@ -379,6 +379,13 @@ public:
     void addMessage(const Message &msg);
 
     /**
+     * @brief Puts a message in place of the one with its id, all it shows worked out again (a Plexus Hub's post after an
+     *        edit or a reaction, 17g-5).
+     * @return false when no row has that id.
+     */
+    bool replaceMessage(const Message& msg);
+
+    /**
      * @brief Replaces the whole message list in one operation.
      *
      * Used for history loads, where inserting row by row is far slower.

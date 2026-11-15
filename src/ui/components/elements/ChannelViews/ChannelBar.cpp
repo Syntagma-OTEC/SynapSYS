@@ -226,6 +226,12 @@ ChannelBar::ChannelBar(QWidget* parent) : QWidget(parent) {
     info_->setCheckable(true);
     connect(info_, &QToolButton::clicked, this, &ChannelBar::infoClicked);
 
+    // A hub channel's Hub info (17g-5, board HubChannel): the members panel beside it.
+    hubInfo_ = callButton(u"info", "tooltip.hubInfo");
+    hubInfo_->setObjectName(QStringLiteral("channelBarInfo"));
+    hubInfo_->setCheckable(true);
+    connect(hubInfo_, &QToolButton::clicked, this, &ChannelBar::hubInfoClicked);
+
     // New message, the Messages tab's own (17g-3b): a primary button at the right end that never keeps focus.
     newMessage_ = new QPushButton(this);
     newMessage_->setObjectName(QStringLiteral("channelBarNewMessage"));
@@ -330,8 +336,11 @@ void ChannelBar::resizeEvent(QResizeEvent* event) {
 bool ChannelBar::event(QEvent* event) {
     const bool handled = QWidget::event(event);
 
-    if (event->type() == QEvent::LanguageChange)
+    if (event->type() == QEvent::LanguageChange) {
         newMessage_->setText(QCoreApplication::translate("ChannelBar", "button.newMessage"));
+        hubInfo_->setToolTip(QCoreApplication::translate("ChannelBar", "tooltip.hubInfo"));
+        hubInfo_->setAccessibleName(hubInfo_->toolTip());
+    }
 
     // A button shown or hidden, by the bar or by a controller: what fits may have changed.
     if (event->type() == QEvent::LayoutRequest) {
@@ -440,6 +449,7 @@ int ChannelBar::widthFor(bool compact) const {
     if (call_->isVisible()) add(call_, 0);
     if (videoCall_->isVisible()) add(videoCall_, 0);
     if (info_->isVisible()) add(info_, 0);
+    if (hubInfo_->isVisible()) add(hubInfo_, 0);
     if (newMessage_->isVisible()) add(newMessage_, 0);
     if (membersButton_->isVisible()) add(membersButton_, 0);
     return need;
@@ -452,7 +462,7 @@ int ChannelBar::nameLeft() const {
 }
 
 int ChannelBar::nameRight() const {
-    const QWidget* rightEnd[] = { chips_, tabs_, more_, secondary_, action_, call_, videoCall_, info_, newMessage_, membersButton_ };
+    const QWidget* rightEnd[] = { chips_, tabs_, more_, secondary_, action_, call_, videoCall_, info_, hubInfo_, newMessage_, membersButton_ };
     for (const QWidget* w : rightEnd)
         if (w->isVisible()) return w->x() - kRightGap;
 
@@ -461,6 +471,11 @@ int ChannelBar::nameRight() const {
 
 void ChannelBar::setChannel(synapsys::model::ChannelType type, const QString& name) {
     shows_ = Shows::Channel;
+    if (hubInfo_->isVisible()) {
+        hubInfo_->setChecked(false);
+        hubInfo_->hide();
+        refit();
+    }
     verify_->hide();
     carriedAlias_.clear();
     setInfoButton(false);
@@ -493,6 +508,11 @@ void ChannelBar::setModeration(const QString& slow, const QString& lock, bool lo
 
 void ChannelBar::setConversation(const QString& peerName) {
     shows_ = Shows::Conversation;
+    if (hubInfo_->isVisible()) {
+        hubInfo_->setChecked(false);
+        hubInfo_->hide();
+        refit();
+    }
     refreshMore();
     name_ = peerName;
     carriedAlias_.clear();
@@ -527,6 +547,88 @@ void ChannelBar::setRequests(const QString& title, const QString& note) {
     note_ = note;
     setToolTip(synapsys::ui::plainToolTip(note_.isEmpty() ? name_ : name_ + QLatin1Char('\n') + note_));
     update();
+}
+
+void ChannelBar::setHub(bool announcement, const QString& channel, const QString& hub, const QString& host, const QByteArray& hostKey,
+                        const QString& hostIcon) {
+    setConversation(channel);
+    shows_ = Shows::Hub;
+    verify_->hide();
+    setInfoButton(false);
+    refreshMore();
+    hubAnnouncement_ = announcement;
+    hubName_ = hub;
+    hubHost_ = host;
+    hubHostKey_ = hostKey;
+    hubHostIcon_ = hostIcon;
+    if (!hubInfo_->isVisible()) {
+        hubInfo_->show();
+        refit();
+    }
+    setToolTip(synapsys::ui::plainToolTip(name_ + QLatin1Char('\n') + hubChipText()));
+    update();
+}
+
+QString ChannelBar::hubChipText() const {
+    if (shows_ != Shows::Hub) return {};
+    // One call: a name holding "%2" stays a name.
+    return QCoreApplication::translate("ChannelBar", "label.hubHostedOn").arg(hubName_, hubHost_);
+}
+
+void ChannelBar::paintHubChip(QPainter& p, int x, int right) const {
+    const auto& colors = synapsys::theme::ThemeColors::instance();
+    const QFont meta = synapsys::theme::textFont(synapsys::theme::Text::Meta, font());
+    const QFontMetrics fm(meta);
+    const int mid = height() / 2;
+    constexpr int kIcon = 14, kBadge = 16, kGap = 6;
+
+    // The triquetra, then "<hub> · hosted on", the host's badge and its name, cut short where the room ends.
+    if (x + kIcon > right) return;
+    p.drawPixmap(QPoint(x, mid - kIcon / 2), synapsys::ui::iconPixmap(u"plexus", kIcon, colors.color(QStringLiteral("chip-on-text")),
+                                                                     devicePixelRatioF()));
+    x += kIcon + kGap;
+
+    // The words around the two names as the language puts them: %1 the hub, %2 the host with its badge.
+    const QString pattern = QCoreApplication::translate("ChannelBar", "label.hubHostedOn");
+    struct Piece { QString text; bool host = false; };
+    QList<Piece> pieces;
+    int from = 0;
+    for (int i = 0; i + 1 < pattern.size(); ++i) {
+        if (pattern.at(i) != QLatin1Char('%') || (pattern.at(i + 1) != QLatin1Char('1') && pattern.at(i + 1) != QLatin1Char('2'))) continue;
+        if (i > from) pieces.append({ pattern.mid(from, i - from), false });
+        pieces.append({ pattern.at(i + 1) == QLatin1Char('1') ? hubName_ : hubHost_, pattern.at(i + 1) == QLatin1Char('2') });
+        from = i + 2;
+        ++i;
+    }
+    if (from < pattern.size()) pieces.append({ pattern.mid(from), false });
+
+    const QString ellipsis(QChar(0x2026));
+    const int ellipsisWidth = fm.horizontalAdvance(ellipsis);
+    p.setFont(meta);
+    p.setPen(colors.color(QStringLiteral("text-muted")));
+    const auto drawWords = [&](const QString& words) {
+        p.drawText(QRect(x, 0, fm.horizontalAdvance(words) + 1, height()), Qt::AlignLeft | Qt::AlignVCenter, words);
+        x += fm.horizontalAdvance(words);
+    };
+    for (const Piece& piece : std::as_const(pieces)) {
+        if (piece.host) {
+            if (x + kBadge + 4 + ellipsisWidth > right) {
+                if (x + ellipsisWidth <= right) drawWords(ellipsis);
+                return;
+            }
+            synapsys::ui::plexus::paintHubBadge(&p, QRectF(x, mid - kBadge / 2, kBadge, kBadge), hubHost_, hubHostKey_, hubHostIcon_, 4);
+            x += kBadge + kGap;
+            p.setFont(meta);
+            p.setPen(colors.color(QStringLiteral("text-muted")));
+        }
+        if (x + fm.horizontalAdvance(piece.text) <= right) {
+            drawWords(piece.text);
+            continue;
+        }
+        const QString cut = fm.elidedText(piece.text, Qt::ElideRight, right - x);
+        drawWords(cut.isEmpty() || cut == ellipsis ? (x + ellipsisWidth <= right ? ellipsis : QString()) : cut);
+        return;
+    }
 }
 
 void ChannelBar::setCarriedBy(const QString& home, const QString& alias) {
@@ -633,6 +735,11 @@ void ChannelBar::setNotebook(const QString& name, const QString& note) {
 
 void ChannelBar::clear() {
     shows_ = Shows::Nothing;
+    if (hubInfo_->isVisible()) {
+        hubInfo_->setChecked(false);
+        hubInfo_->hide();
+        refit();
+    }
     verify_->hide();
     carriedAlias_.clear();
     setInfoButton(false);
@@ -839,6 +946,10 @@ void ChannelBar::paintEvent(QPaintEvent* event) {
         p.drawPixmap(glyph, synapsys::ui::iconPixmap(u"calendar", kGlyph, muted, devicePixelRatioF()));
     } else if (shows_ == Shows::Requests) {
         p.drawPixmap(glyph, synapsys::ui::iconPixmap(u"mail", kGlyph, muted, devicePixelRatioF()));
+    } else if (shows_ == Shows::Hub) {
+        p.drawPixmap(glyph, ChannelItemDelegate::typeGlyph(hubAnnouncement_ ? synapsys::model::ChannelType::Announcements
+                                                                            : synapsys::model::ChannelType::Text,
+                                                           kGlyph, muted, devicePixelRatioF()));
     } else {
         // A conversation is with someone: '@' and their name.
         QFont at = font();
@@ -860,7 +971,7 @@ void ChannelBar::paintEvent(QPaintEvent* event) {
     const int right = nameRight();
     const int width = std::max(0, right - x - (shows_ == Shows::Conversation ? verifyRoom() : 0));
     const bool navigated = navigator_->isVisible();
-    const bool carried = shows_ == Shows::Conversation && !carriedAlias_.isEmpty();
+    const bool carried = (shows_ == Shows::Conversation && !carriedAlias_.isEmpty()) || shows_ == Shows::Hub;
     const bool noted = (!note_.isEmpty() && !navigated && path_.isEmpty()
                         && (shows_ == Shows::Channel || shows_ == Shows::Notebook || shows_ == Shows::Requests))
                     || carried;
@@ -876,7 +987,9 @@ void ChannelBar::paintEvent(QPaintEvent* event) {
         p.fillRect(QRect(line, (height() - 20) / 2, 1, 20), faint);
 
         // A linked server's person: the servers that carry the conversation, in what is left.
-        if (carried) {
+        if (shows_ == Shows::Hub) {
+            paintHubChip(p, line + 1 + kSeparatorGap, right);
+        } else if (carried) {
             paintCarriedBy(p, line + 1 + kSeparatorGap, right);
         } else if (noted) {
             // The note in what is left, muted.
