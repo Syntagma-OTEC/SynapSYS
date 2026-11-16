@@ -435,11 +435,28 @@ void SearchPanel::setResults(const QVector<Result>& results, qint64 total, bool 
         return;
     }
 
+    // A message shown before (offline, a failure) is not left behind the results.
+    message_->clear();
+    summary_->setWordWrap(false);
     summary_->setText(total_ == 1 ? text("label.searchResultOne")
                                   : text("label.searchResultsMany").arg(QLocale().toString(total_)));
     summary_->setVisible(true);
     stack_->setCurrentWidget(resultList_);
     if (!append) resultList_->scrollToTop();
+}
+
+void SearchPanel::setNote(const QString& note) {
+    // Under the count, what was found stays: a later page did not come (17g-6b).
+    stopSpinner();
+    more_ = false;
+    if (results_.isEmpty()) {
+        setMessage(note);
+        return;
+    }
+    const QString count = total_ == 1 ? text("label.searchResultOne") : text("label.searchResultsMany").arg(QLocale().toString(total_));
+    summary_->setWordWrap(true);
+    summary_->setText(count + QStringLiteral(" · ") + note);
+    summary_->setVisible(true);
 }
 
 void SearchPanel::setMessage(const QString& text) {

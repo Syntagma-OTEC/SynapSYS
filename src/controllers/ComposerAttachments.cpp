@@ -75,6 +75,13 @@ namespace {
         if (code == QLatin1String("NOT_LINKED")
             || code == QLatin1String("NOT_SUPPORTED"))            return say("error.uploadRemoteNoFiles");
         if (code == QLatin1String("BLOCKED_BY_YOU"))              return say("error.uploadBlockedByYou");
+        // To a Plexus Hub (17g-6b): larger than the hub takes, its storage full, its host away, not (or no longer) in it.
+        if (code == QLatin1String("FILE_TOO_LARGE"))              return say("error.uploadHubTooLarge");
+        if (code == QLatin1String("HUB_STORAGE_FULL"))            return say("error.uploadHubStorageFull");
+        if (code == QLatin1String("HOST_OFFLINE"))                return say("error.uploadHubHostOffline");
+        if (code == QLatin1String("NOT_MEMBER")
+            || code == QLatin1String("NOT_FOUND"))                return say("error.uploadHubNotMember");
+        if (code == QLatin1String("BANNED"))                      return say("error.uploadHubBanned");
         return say("error.uploadFailed");
     }
 
@@ -135,6 +142,9 @@ ComposerAttachments::ComposerAttachments(DynQTextEdit* editor, network::Attachme
             item->progress = total > 0 ? double(sent) / double(total) : 0;
             refreshTray();
         }
+    });
+    connect(transfer_, &network::AttachmentTransfer::uploadHashed, this, [this](const QString& ref, const QString& hash) {
+        if (Item* item = byRef(ref)) item->blobHash = hash;
     });
     connect(transfer_, &network::AttachmentTransfer::uploadFinished, this,
             [this](const QString& ref, const QString& attachmentId) {
@@ -344,8 +354,11 @@ QString ComposerAttachments::addFile(const QString& path, const QString& dmPeerI
     }
 
     if (info.size() > maxFileBytes_) {
+        // A hub's cap is the hub's (both servers' and the link's), not this server's alone (17g-6b).
+        const bool hub = network::AttachmentTransfer::isHubTarget(dmPeerId);
         if (prompts_) prompts_->warn(say("messageBox.attachmentRefused.title"),
-                                     say("messageBox.fileTooLarge.body").arg(info.fileName(), FileGlyph::sizeText(maxFileBytes_)));
+                                     say(hub ? "messageBox.fileTooLargeHub.body" : "messageBox.fileTooLarge.body")
+                                         .arg(info.fileName(), FileGlyph::sizeText(maxFileBytes_)));
         return {};
     }
 
@@ -523,9 +536,10 @@ void ComposerAttachments::upload(Item& item) {
     // To a linked server's person, a picture is held to the same limit as a file (17g-3): the smaller of both
     // servers' may be well below what pictures may be here.
     const qint64 bytes = onDisk(item.kind) ? item.fileInfo.bytes : item.attachment.bytes;
-    if (network::peer::isRemote(item.dmPeerId) && bytes > maxFileBytes_) {
+    if ((network::peer::isRemote(item.dmPeerId) || network::AttachmentTransfer::isHubTarget(item.dmPeerId)) && bytes > maxFileBytes_) {
         item.state = State::Failed;
-        item.error = uploadError(QStringLiteral("ATTACHMENT_TOO_LARGE"));
+        item.error = uploadError(network::AttachmentTransfer::isHubTarget(item.dmPeerId) ? QStringLiteral("FILE_TOO_LARGE")
+                                                                                        : QStringLiteral("ATTACHMENT_TOO_LARGE"));
         refreshTray();
         emit uploadFailed(item.error);
         return;
@@ -610,15 +624,29 @@ QStringList ComposerAttachments::attachmentIds() const {
     return out;
 }
 
-void ComposerAttachments::commitSent(bool dm, bool persist) {
+QHash<QString, QString> ComposerAttachments::blobHashes() const {
+    QHash<QString, QString> out;
+    for (const Item& item : items_)
+        if (item.state == State::Ready && !item.blobHash.isEmpty()) out.insert(onDisk(item.kind) ? item.fileInfo.id : item.attachment.id, item.blobHash);
+    return out;
+}
+
+void ComposerAttachments::commitSent(bool dm, bool persist, const std::function<QString(const QString&)>& keepAs) {
+    const auto as = [&](const QString& id) { return keepAs ? keepAs(id) : id; };
     const QVector<FileAttachment> sentFiles = files();
     for (const Item& item : items_) {
         if (item.state != State::Ready) continue;
         if (onDisk(item.kind)) {
-            for (const FileAttachment& f : sentFiles)
-                if (f.id == item.fileInfo.id) utils::AttachmentFiles::instance().addOwn(f, item.sealedPath, dm, persist);
+            for (FileAttachment f : sentFiles) {
+                if (f.id != item.fileInfo.id) continue;
+                f.id = as(f.id);
+                if (!f.posterId.isEmpty()) f.posterId = as(f.posterId);
+                if (!f.id.isEmpty()) utils::AttachmentFiles::instance().addOwn(f, item.sealedPath, dm, persist);
+            }
         } else {
-            utils::AttachmentImages::instance().addOwn(item.attachment, item.blob, item.file, dm, persist);
+            Attachment a = item.attachment;
+            a.id = as(a.id);
+            if (!a.id.isEmpty()) utils::AttachmentImages::instance().addOwn(a, item.blob, item.file, dm, persist);
         }
     }
 

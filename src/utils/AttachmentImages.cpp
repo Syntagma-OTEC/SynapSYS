@@ -167,6 +167,11 @@ void AttachmentImages::fail(const Attachment& a, bool permanent) {
     failed_.insert(slotOf(a), permanent);
 }
 
+QString AttachmentImages::cachedPath(const QString& id) const {
+    const QString path = pathFor(id, false);
+    return !path.isEmpty() && QFile::exists(path) ? path : QString();
+}
+
 QString AttachmentImages::pathFor(const QString& id, bool dm) const {
     if (noteIds_.contains(id)) return noteFilesDir() + QLatin1Char('/') + id;
     const QString root = appDataDir() + QStringLiteral("/attachments/");
@@ -293,7 +298,10 @@ void AttachmentImages::onFetchFailed(const QString& id, const QString& error) {
     bool any = false;
     for (const Attachment& a : waiting) {
         if (!loading_.remove(slotOf(a))) continue;
-        fail(a, error != QLatin1String("DISCONNECTED"));
+        // Lost with the connection, or a hub's host away (protocol 66): tried again once it is back.
+        fail(a, error != QLatin1String("DISCONNECTED") && error != QLatin1String("HOST_OFFLINE"));
+        if (error == QLatin1String("HOST_OFFLINE")) hostAway_.insert(slotOf(a));
+        else hostAway_.remove(slotOf(a));
         any = true;
     }
 
@@ -532,6 +540,7 @@ void AttachmentImages::retryTransient() {
         if (!it.value()) {
             // The slot is the id, '#', then the key in hex, which holds no '#'.
             const QString id = it.key().left(it.key().lastIndexOf(QLatin1Char('#')));
+            hostAway_.remove(it.key());
             it = failed_.erase(it);
             emit changed(id);
         } else {

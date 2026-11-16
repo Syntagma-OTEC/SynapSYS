@@ -6,15 +6,23 @@
 
 #include "HubUiController.h"
 
+#include "src/controllers/ComposerAttachments.h"
+#include "src/controllers/InlineVideo.h"
 #include "src/controllers/hub/HubController.h"
+#include "src/controllers/hub/HubSearchUi.h"
 #include "src/model/Role.h"
+#include "src/network/AttachmentTransfer.h"
 #include "src/network/BlockedUsers.h"
 #include "src/network/PeerRef.h"
+#include "src/network/PlexusPeersStore.h"
 #include "src/network/SecureProtocol.h"
 #include "src/session/ClientSession.h"
 #include "src/theme/DisplayPrefs.h"
 #include "src/utils/AvatarCache.h"
 #include "src/ui/components/dialogs/HubJoinDialog.h"
+#include "src/ui/components/dialogs/ImageViewerDialog.h"
+#include "src/ui/components/elements/Attachments/SaveAttachment.h"
+#include "src/ui/components/elements/Search/SearchPanel.h"
 #include "src/ui/components/elements/ChannelViews/ChannelBar.h"
 #include "src/ui/components/elements/DynQTextEdit/DynQTextEdit.h"
 #include "src/ui/components/elements/Hub/HubSidePanel.h"
@@ -33,11 +41,20 @@
 #include "src/ui/pages/server/HubDialogs.h"
 #include "src/ui/pages/server/PlexusFormat.h"
 #include "src/ui/prompts/IUserPrompts.h"
+#include "src/utils/AttachmentFiles.h"
+#include "src/utils/AttachmentImages.h"
 #include "src/utils/DateTimeFormat.h"
+#include "src/utils/MessageMarkup.h"
+#include "src/utils/RevealInFolder.h"
 #include "ui_chatPage.h"
 
 #include <QCoreApplication>
 #include <QDateTime>
+#include <QFileDialog>
+#include <QFileInfo>
+#include <QLineEdit>
+#include <QSettings>
+#include <QStandardPaths>
 #include <QLocale>
 #include <QScrollBar>
 #include <QTimer>
@@ -67,6 +84,9 @@ namespace {
         if (word == QLatin1String("EXPIRED")) return text("error.hubExpired");
         if (word == QLatin1String("BANNED")) return text("error.hubBanned");
         if (word == QLatin1String("NOT_MEMBER")) return text("error.hubNotMember");
+        // Files (protocol 66).
+        if (word == QLatin1String("FILE_TOO_LARGE")) return text("error.hubFileTooLarge");
+        if (word == QLatin1String("HUB_STORAGE_FULL")) return text("error.hubStorageFull");
         // One call: a word holding "%2" stays a word.
         return text("error.hubOther").arg(word.isEmpty() ? QStringLiteral("SERVER_ERROR") : word);
     }
@@ -108,6 +128,199 @@ HubUiController::HubUiController(HubController* hubs, ChatPage* page, session::C
         threadPanel_->view()->viewport()->update();
     });
     connect(&AvatarCache::instance(), &AvatarCache::avatarReady, threadPanel_->view(), [this] { threadPanel_->view()->viewport()->update(); });
+
+    // 17g-6b: the hub's Search page, the local search panel's look in the same column.
+    searchPanel_ = new SearchPanel(page_);
+    searchPanel_->setObjectName(QStringLiteral("hubSearchPanel"));
+    page_->addSidePanel(searchPanel_);
+    search_ = new HubSearchUi(hubs_, searchPanel_, this);
+    search_->setAddress([this](const QString& fp, const QString& userId) { return addressOf(hubs_->openHub(), fp, userId); });
+    search_->setBlockedTest([this](const QString& fp, const QString& userId) { return isBlocked(hubs_->openHub(), fp, userId); });
+}
+
+void HubUiController::setHomeMaxBytes(qint64 bytes) {
+    homeMaxBytes_ = bytes > 0 ? bytes : ComposerAttachments::kDefaultMaxFileBytes;
+    refreshOpen();
+}
+
+void HubUiController::setTransfer(network::AttachmentTransfer* transfer) {
+    if (transfer_ || !transfer) return;
+    transfer_ = transfer;
+    // Two trays: the channel's composer and the open thread's (review 13), each bound to where its uploads go.
+    main_.files = new ComposerAttachments(page_->hubView()->composer(), transfer_, prompts_, this);
+    reply_.files = new ComposerAttachments(threadPanel_->input(), transfer_, prompts_, this);
+    video_ = new InlineVideo(page_->window(), page_->sounds(), this);
+    connect(video_, &InlineVideo::cardShowsSound, page_, &ChatPage::setSoundInCard);
+
+    // Return pressed while files were still going up: sent the moment the last is in, only where it was pressed.
+    connect(main_.files, &ComposerAttachments::allUploaded, this, [this] {
+        if (main_.sendWhenReady && editing_.isEmpty() && trayHere(main_, false)) send(page_->hubView()->composer()->toPlainText());
+    });
+    connect(reply_.files, &ComposerAttachments::allUploaded, this, [this] {
+        if (reply_.sendWhenReady && threadEditing_.isEmpty() && trayHere(reply_, true)) sendReply(threadPanel_->input()->toPlainText());
+    });
+    // The words with every file's token must fit a post: said as files are added, not only once they are up (review 11).
+    connect(main_.files, &ComposerAttachments::trayChanged, this, [this] { checkTraySize(main_, page_->hubView()->composer()); });
+    connect(reply_.files, &ComposerAttachments::trayChanged, this, [this] { checkTraySize(reply_, threadPanel_->input()); });
+
+    // A failed post's files going up again (Retry): the new ids into its words, then sent again (review 10: an entry is
+    // taken out of reuploads_ before anything that may call back into here).
+    connect(transfer_, &network::AttachmentTransfer::uploadHashed, this, [this](const QString& ref, const QString& hash) {
+        for (Reupload& r : reuploads_)
+            if (r.oldByRef.contains(ref)) r.hashByRef.insert(ref, hash);
+    });
+    connect(transfer_, &network::AttachmentTransfer::uploadFinished, this, [this](const QString& ref, const QString& attachmentId) {
+        QString opId;
+        for (auto it = reuploads_.cbegin(); it != reuploads_.cend() && opId.isEmpty(); ++it)
+            if (it->oldByRef.contains(ref)) opId = it.key();
+        if (opId.isEmpty()) return;
+        Reupload r = reuploads_.take(opId);
+        const FileRef old = r.oldByRef.take(ref);
+        r.done << attachmentId;
+        const Hub* h = hubs_->hub(r.hubKey);
+        const WaitingOp* op = hubs_->waitingOp(opId);
+        const QString fresh = h ? hostFileId(h->hostFp, hubs_->ownFingerprint(), attachmentId) : QString();
+        // The same blob, so the same hash; anything else is not the post's file. A post deleted meanwhile: quietly undone.
+        if (!h || !op || fresh.isEmpty() || r.hashByRef.value(ref) != old.hash) {
+            abandon(r);
+            if (h && op && prompts_) prompts_->warn(text("messageBox.hubActFailed.title"), text("error.hubReuploadFailed"));
+            return;
+        }
+        r.newIds.insert(old.id, fresh);
+        if (!r.oldByRef.isEmpty()) {
+            reuploads_.insert(opId, r);
+            return;
+        }
+        QVector<FileRef> files;
+        for (FileRef f : op->files) {
+            f.id = r.newIds.value(f.id);
+            f.size = 0;
+            files.append(f);
+        }
+        const QString words = utils::MessageMarkup::rewriteAttachmentIds(op->text, [&](const QString& id) { return r.newIds.value(id); });
+        hubs_->retryWith(opId, words, files);
+    });
+    connect(transfer_, &network::AttachmentTransfer::uploadFailed, this, [this](const QString& ref, const QString& error) {
+        QString opId;
+        for (auto it = reuploads_.cbegin(); it != reuploads_.cend() && opId.isEmpty(); ++it)
+            if (it->oldByRef.contains(ref)) opId = it.key();
+        if (opId.isEmpty()) return;
+        Reupload r = reuploads_.take(opId);
+        r.oldByRef.remove(ref);
+        abandon(r);
+        // Lost with the connection, or the post gone: nothing to say; Retry again does it all again.
+        if (error != QLatin1String("DISCONNECTED") && hubs_->waitingOp(opId) && prompts_)
+            prompts_->warn(text("messageBox.hubActFailed.title"), errorText(error));
+    });
+}
+
+void HubUiController::abandon(const Reupload& r) {
+    // What is still going up stops; what went up is let go on the server.
+    for (const QString& other : r.oldByRef.keys()) transfer_->cancelUpload(other);
+    for (const QString& id : r.done) transfer_->release(id);
+}
+
+qint64 HubUiController::fileCap() const {
+    const Hub* h = hubs_->hub(hubs_->openHub());
+    if (!h) return 0;
+    constexpr qint64 kMiB = 1024LL * 1024;
+    // The hub list's word on this member's posts there (min of both servers' and the link's caps), else this server's,
+    // held to the host's cap as PEERS says it.
+    if (h->maxFileMb == 0) return 0;
+    if (h->maxFileMb > 0) return std::min<qint64>(homeMaxBytes_, qint64(h->maxFileMb) * kMiB);
+    if (h->hostFp.isEmpty()) return homeMaxBytes_;
+    const auto peer = network::PlexusPeersStore::instance().byFingerprint(h->hostFp);
+    if (peer && peer->maxFileMb > 0) return std::min<qint64>(homeMaxBytes_, qint64(peer->maxFileMb) * kMiB);
+    return homeMaxBytes_;
+}
+
+bool HubUiController::prepareAttach() {
+    return prepareTray(main_, false);
+}
+
+bool HubUiController::trayHere(const Tray& t, bool reply) const {
+    const QString thread = reply ? hubs_->openThreadRoot() : QString();
+    return hubs_->isOpen() && t.hub == hubs_->openHub() && t.channel == hubs_->openChannel() && t.thread == thread && (!reply || !thread.isEmpty());
+}
+
+void HubUiController::dropTray(Tray& t) {
+    if (t.files) t.files->clear();
+    t.sendWhenReady = false;
+    t.hub.clear();
+    t.channel.clear();
+    t.thread.clear();
+    t.warnedAt = 0;
+}
+
+void HubUiController::syncTrays() {
+    // A tray holds files for one place: another hub, channel or thread opened, they go (and what the server holds of
+    // them), as a channel's do (review 1).
+    for (const bool reply : { false, true }) {
+        Tray& t = reply ? reply_ : main_;
+        if (t.files && !t.files->isEmpty() && !trayHere(t, reply)) dropTray(t);
+        else if (!trayHere(t, reply)) t.sendWhenReady = false;
+    }
+}
+
+bool HubUiController::prepareTray(Tray& t, bool reply) {
+    const QString key = hubs_->openHub();
+    const Hub* h = hubs_->hub(key);
+    const qint64 cap = fileCap();
+    if (!t.files || !h || cap <= 0) return false;
+    // The channel's composer where one may post, not while editing; the thread's while a thread is open (every member
+    // replies, E6), not while editing a reply.
+    if (reply ? (hubs_->openThreadRoot().isEmpty() || !threadEditing_.isEmpty())
+              : (!hubs_->mayPost(key, hubs_->openChannel()) || !editing_.isEmpty()))
+        return false;
+    if (!trayHere(t, reply)) {
+        dropTray(t);
+        t.hub = key;
+        t.channel = hubs_->openChannel();
+        t.thread = reply ? hubs_->openThreadRoot() : QString();
+    }
+    t.files->setMaxFileBytes(cap);
+    return true;
+}
+
+void HubUiController::offerFiles(Tray& t, bool reply, const QStringList& paths, const QByteArray& bytes, const QString& name) {
+    if (!prepareTray(t, reply)) return;
+    const Hub* h = hubs_->hub(t.hub);
+    if (!h) return;
+    const QString target = network::AttachmentTransfer::hubTarget(h->hostFp, h->hub);
+    if (!paths.isEmpty()) t.files->addFiles(paths, target);
+    else if (!bytes.isEmpty()) t.files->addData(bytes, name, target);
+}
+
+void HubUiController::pickFiles(Tray& t, bool reply, DynQTextEdit* composer) {
+    if (!prepareTray(t, reply)) return;
+    QSettings settings;
+    const QString start = settings.value(QStringLiteral("composer/attachDir"),
+                                         QStandardPaths::writableLocation(QStandardPaths::PicturesLocation)).toString();
+    const QStringList paths = QFileDialog::getOpenFileNames(page_->window(),
+        QCoreApplication::translate("ComposerAttachments", "dialog.attachFiles.title"), start,
+        QCoreApplication::translate("ComposerAttachments", "dialog.attachFiles.filterAll") + QStringLiteral(" (*)"));
+    if (paths.isEmpty()) return;
+    settings.setValue(QStringLiteral("composer/attachDir"), QFileInfo(paths.first()).absolutePath());
+    offerFiles(t, reply, paths);
+    composer->setFocus();
+}
+
+void HubUiController::checkTraySize(Tray& t, DynQTextEdit* composer) {
+    if (!t.files || t.files->isEmpty()) {
+        t.warnedAt = 0;
+        return;
+    }
+    // Tokens of what is up as they will be; for what is still going up, about as long as a token is.
+    constexpr int kTokenGuess = 220;
+    namespace markup = utils::MessageMarkup;
+    int pending = 0;
+    for (const AttachmentTray::Item& item : t.files->trayItems())
+        if (item.state != AttachmentTray::State::Ready) ++pending;
+    const QString composed = markup::withAttachments(t.files->attachments(), markup::withFiles(t.files->files(), composer->toPlainText().trimmed()));
+    const int count = t.files->shownCount();
+    if (composed.size() + pending * kTokenGuess <= kTextMax || count <= t.warnedAt) return;
+    t.warnedAt = count;
+    if (prompts_) prompts_->warn(text("messageBox.hubActFailed.title"), text("error.hubTooLongWithFiles"));
 }
 
 HubJoinDialog* HubUiController::joinDialog() const {
@@ -217,6 +430,44 @@ void HubUiController::connectSignals() {
     connect(page_->channelBar(), &ChannelBar::hubThreadsClicked, this, [this] {
         setSide(side_ == Side::Threads ? Side::Members : Side::Threads);
     });
+    connect(page_->channelBar(), &ChannelBar::hubSearchClicked, this, [this] { setSide(side_ == Side::Search ? Side::Members : Side::Search); });
+
+    // The Search page (17g-6b): a result opens its channel, its thread, the post.
+    search_->connectSignals();
+    connect(search_, &HubSearchUi::closeRequested, this, [this] { setSide(Side::Members); });
+    connect(search_, &HubSearchUi::openRequested, this, &HubUiController::openFound);
+
+    // Files (17g-6b): the composer's "+", drops and pastes within the hub's cap; Retry of a post with files uploads
+    // them again; a host back lets what failed meanwhile load again.
+    connect(view->composer(), &DynQTextEdit::attachButtonClicked, this, [this] { pickFiles(main_, false, page_->hubView()->composer()); });
+    connect(view->composer(), &DynQTextEdit::filesOffered, this, [this](const QStringList& paths) { offerFiles(main_, false, paths); });
+    connect(view->composer(), &DynQTextEdit::imageDataOffered, this, [this](const QByteArray& bytes, const QString& name) {
+        offerFiles(main_, false, {}, bytes, name);
+    });
+    // The open thread's composer takes files too (review 13): replies carry them as posts do.
+    connect(threadPanel_->input(), &DynQTextEdit::attachButtonClicked, this, [this] { pickFiles(reply_, true, threadPanel_->input()); });
+    connect(threadPanel_->input(), &DynQTextEdit::filesOffered, this, [this](const QStringList& paths) { offerFiles(reply_, true, paths); });
+    connect(threadPanel_->input(), &DynQTextEdit::imageDataOffered, this, [this](const QByteArray& bytes, const QString& name) {
+        offerFiles(reply_, true, {}, bytes, name);
+    });
+    // Another place opened: the trays bound to the one left go.
+    // Bound to the page's composer: at teardown HubController may still speak after the widgets went.
+    connect(hubs_, &HubController::postsChanged, page_->hubView(), [this] { syncTrays(); });
+    connect(hubs_, &HubController::threadChanged, page_->hubView(), [this] { syncTrays(); });
+    connect(hubs_, &HubController::reuploadWanted, this, &HubUiController::reupload);
+    connect(hubs_, &HubController::hostBack, this, [] {
+        utils::AttachmentImages::instance().retryTransient();
+        utils::AttachmentFiles::instance().retryTransient();
+    });
+    wireFiles(delegate, view->view());
+    wireFiles(threadDelegate_, threadPanel_->view());
+    // Save As while the host is away: said as that, in-app; the file can be saved once it is back.
+    connect(&utils::AttachmentFiles::instance(), &utils::AttachmentFiles::saveWaitsForHost, this, [this] {
+        const Hub* h = hubs_->hub(hubs_->openHub());
+        if (!prompts_) return;
+        // One call: a name holding "%2" stays a name.
+        prompts_->warn(text("messageBox.hubSaveWaits.title"), text("label.hubSaveWaits").arg(h ? hubs_->hostName(*h) : QString()));
+    });
 
     // The Pinned page: a click goes to the post when it is loaded; Unpin for moderators and up.
     connect(pinsPanel_, &PinsPanel::closeRequested, this, [this] { setSide(Side::Members); });
@@ -266,9 +517,16 @@ void HubUiController::connectSignals() {
         threadEditing_.clear();
         page_->hubView()->composer()->setEditingIndicatorVisible(false);
         threadPanel_->input()->setEditingIndicatorVisible(false);
-        if (side_ == Side::Thread || side_ == Side::Pins || side_ == Side::Threads) side_ = Side::Members;
+        if (side_ == Side::Thread || side_ == Side::Pins || side_ == Side::Threads || side_ == Side::Search) side_ = Side::Members;
+        search_->setShown(false);
+        if (video_) video_->stop();
+        // Files attached for the hub left go (and what the server holds of them), as a channel's do.
+        dropTray(main_);
+        dropTray(reply_);
+        jumpPost_.clear();
+        jumpRoot_.clear();
         for (QWidget* w : { static_cast<QWidget*>(panel_), static_cast<QWidget*>(pinsPanel_), static_cast<QWidget*>(threadList_),
-                            static_cast<QWidget*>(threadPanel_) })
+                            static_cast<QWidget*>(threadPanel_), static_cast<QWidget*>(searchPanel_) })
             if (page_->sidePanel() == w) page_->setSidePanel(nullptr);
         page_->hubList()->setChosen(QString(), QString());
     });
@@ -390,9 +648,10 @@ void HubUiController::wireRows(UiMessageDelegate* delegate, bool inThread) {
     connect(delegate, &UiMessageDelegate::editRequested, this, [this, inThread](const QModelIndex& index) {
         const QString id = index.data(UiMessageModel::MessageIdRole).toString();
         if (id.startsWith(QLatin1String("hubwait-")) || id.startsWith(QLatin1String("divider-"))) return;
-        // A reply is edited in the thread's composer, a post in the channel's.
+        // A reply is edited in the thread's composer, a post in the channel's; a send waiting for files there is off.
         DynQTextEdit* composer = inThread ? threadPanel_->input() : page_->hubView()->composer();
         (inThread ? threadEditing_ : editing_) = id;
+        (inThread ? reply_ : main_).sendWhenReady = false;
         composer->setTextQuietly(index.data(UiMessageModel::BodyRole).toString());
         composer->setEditingIndicatorVisible(true);
         composer->setFocus();
@@ -443,8 +702,184 @@ void HubUiController::warnAct(HubController::ActError result) {
     prompts_->warn(text("messageBox.hubActFailed.title"), why);
 }
 
+void HubUiController::wireFiles(UiMessageDelegate* delegate, UiMessageView* list) {
+    // A picture opens over the whole window; a file is saved where the user says and shown in its folder; a video or a
+    // sound plays in its card. A hub's are channel files here: kept in the cache, fetched again when gone.
+    connect(delegate, &UiMessageDelegate::imageActivated, this, [this](const QModelIndex& index, int image) {
+        const auto images = index.data(UiMessageModel::AttachmentsRole).value<QVector<utils::MessageMarkup::Attachment>>();
+        if (image < 0 || image >= images.size()) return;
+        ui::OverlayOptions options;
+        options.fill = true;
+        options.heading = false;
+        ui::Overlay::open(new ImageViewerDialog(images, image), page_->window(), options);
+    });
+    connect(delegate, &UiMessageDelegate::fileSaveRequested, this, [this](const QModelIndex& index, int i) {
+        const auto files = index.data(UiMessageModel::FilesRole).value<QVector<utils::MessageMarkup::FileAttachment>>();
+        if (i >= 0 && i < files.size()) SaveAttachment::ask(page_->window(), files[i], false);
+    });
+    connect(delegate, &UiMessageDelegate::fileShowRequested, this, [](const QModelIndex& index, int i) {
+        const auto files = index.data(UiMessageModel::FilesRole).value<QVector<utils::MessageMarkup::FileAttachment>>();
+        if (i < 0 || i >= files.size()) return;
+        const QString path = utils::AttachmentFiles::instance().statusFor(files[i], false).savedPath;
+        if (!path.isEmpty()) utils::revealInFolder(path);
+    });
+    connect(delegate, &UiMessageDelegate::playRequested, this, [this, list](const QModelIndex& index, int i) {
+        const auto files = index.data(UiMessageModel::FilesRole).value<QVector<utils::MessageMarkup::FileAttachment>>();
+        const auto posters = index.data(UiMessageModel::PostersRole).value<QVector<utils::MessageMarkup::Attachment>>();
+        if (!video_ || i < 0 || i >= files.size()) return;
+        if (files[i].kind == utils::MessageMarkup::FileAttachment::Kind::Audio) {
+            video_->playSound(list, index, i, files[i], false, QString());
+            return;
+        }
+        video_->play(list, index, i, files[i], i < posters.size() ? posters[i] : utils::MessageMarkup::Attachment(), false);
+    });
+
+    // Pictures arrive and files move on off the paint path: one repaint a frame at most.
+    auto* repaint = new QTimer(list);
+    repaint->setSingleShot(true);
+    repaint->setInterval(33);
+    connect(repaint, &QTimer::timeout, list, [list] { list->viewport()->update(); });
+    const auto soon = [repaint](const QString&) { if (!repaint->isActive()) repaint->start(); };
+    connect(&utils::AttachmentImages::instance(), &utils::AttachmentImages::changed, repaint, soon);
+    connect(&utils::AttachmentFiles::instance(), &utils::AttachmentFiles::changed, repaint, soon);
+}
+
+void HubUiController::registerFiles(const QString& key, const QVector<FileRef>& files) {
+    const Hub* h = hubs_->hub(key);
+    if (!transfer_ || !h) return;
+    for (const FileRef& f : files)
+        transfer_->setHubFile(localFileId(key, f.id, f.hash),
+                              network::AttachmentTransfer::HubFile{ h->hostFp, h->hub, f.id, QByteArray::fromHex(f.hash.toLatin1()), f.size });
+}
+
+QString HubUiController::keepTokens(const QString& oldText, const QString& body) {
+    namespace markup = utils::MessageMarkup;
+    return markup::withAttachments(markup::attachments(oldText),
+                                   markup::withFiles(markup::files(oldText), markup::withLinkPreview(markup::linkPreview(oldText), body)));
+}
+
+bool HubUiController::trayReady(Tray& t) {
+    // Held back while files are still going up, sent the moment the last is in; a failed one has to be taken off.
+    t.sendWhenReady = false;
+    if (t.files->allReady()) return true;
+    if (t.files->anyFailed()) {
+        if (prompts_)
+            prompts_->warn(QCoreApplication::translate("ComposerAttachments", "messageBox.attachmentFailed.title"),
+                           QCoreApplication::translate("ComposerAttachments", "messageBox.attachmentFailed.body"));
+        return false;
+    }
+    t.sendWhenReady = true;
+    t.files->setWaitingText(QCoreApplication::translate("ComposerAttachments", "label.sendingWhenUploaded"));
+    return false;
+}
+
+std::optional<HubUiController::Composed> HubUiController::composeTray(const Tray& t, const QString& typed) {
+    const Hub* h = hubs_->hub(t.hub);
+    if (!h) return std::nullopt;
+
+    // Each file by the id the host keeps it under (the derived one for a host elsewhere) and its blob's hash (F1, F3).
+    Composed out;
+    const QHash<QString, QString> hashes = t.files->blobHashes();
+    const QString homeFp = hubs_->ownFingerprint();
+    QHash<QString, QString> hostIds;
+    for (const QString& raw : t.files->attachmentIds()) {
+        const QString id = hostFileId(h->hostFp, homeFp, raw);
+        const QString hash = hashes.value(raw);
+        if (id.isEmpty() || !isBlobHash(hash)) {
+            warnAct(HubController::ActError::NoKey);
+            return std::nullopt;
+        }
+        hostIds.insert(raw, id);
+        out.keepAs.insert(raw, localFileId(t.hub, id, hash));
+        out.files.append({ id, hash, 0 });
+    }
+    namespace markup = utils::MessageMarkup;
+    const QString composed = markup::withAttachments(t.files->attachments(), markup::withFiles(t.files->files(), typed.trimmed()));
+    out.words = markup::rewriteAttachmentIds(composed, [&](const QString& raw) { return hostIds.value(raw); });
+    return out;
+}
+
+void HubUiController::sendWithFiles(const QString& typed) {
+    // Only where the files were attached for (review 1): another hub or channel opened meanwhile dropped them.
+    if (!main_.files || !trayHere(main_, false) || !editing_.isEmpty() || !trayReady(main_)) return;
+    const auto composed = composeTray(main_, typed);
+    if (!composed) return;
+    const auto result = hubs_->post(composed->words, composed->files);
+    if (result != HubController::ActError::None) {
+        warnAct(result);
+        return;
+    }
+    // This client's copies kept under the ids its view names, so they show without being fetched back.
+    main_.files->commitSent(false, true, [&](const QString& raw) { return composed->keepAs.value(raw); });
+    main_.warnedAt = 0;
+    page_->hubView()->composer()->clear();
+}
+
+void HubUiController::sendReplyWithFiles(const QString& typed) {
+    if (!reply_.files || !trayHere(reply_, true) || !threadEditing_.isEmpty() || !trayReady(reply_)) return;
+    const auto composed = composeTray(reply_, typed);
+    if (!composed) return;
+    const auto result = hubs_->reply(composed->words, composed->files);
+    if (result != HubController::ActError::None) {
+        warnAct(result);
+        return;
+    }
+    reply_.files->commitSent(false, true, [&](const QString& raw) { return composed->keepAs.value(raw); });
+    reply_.warnedAt = 0;
+    threadPanel_->input()->clear();
+    threadFollowing_ = true;
+}
+
+void HubUiController::reupload(const QString& opId) {
+    const WaitingOp* op = hubs_->waitingOp(opId);
+    const Hub* h = op ? hubs_->hub(op->hubKey()) : nullptr;
+    if (!op || !h || !transfer_ || reuploads_.contains(opId)) return;
+
+    // From this device's copies, sealed as they went: the same blobs, so the same hashes.
+    Reupload r;
+    r.hubKey = op->hubKey();
+    QVector<QPair<QString, FileRef>> paths;
+    for (const FileRef& f : op->files) {
+        const QString local = localFileId(r.hubKey, f.id, f.hash);
+        QString path = utils::AttachmentImages::instance().cachedPath(local);
+        if (path.isEmpty()) path = utils::AttachmentFiles::instance().cachedPath(local);
+        if (path.isEmpty()) {
+            if (prompts_) prompts_->warn(text("messageBox.hubActFailed.title"), text("error.hubFilesGone"));
+            return;
+        }
+        paths.append({ path, f });
+    }
+    for (const auto& [path, f] : std::as_const(paths)) {
+        const QString ref = transfer_->uploadFile(path, network::AttachmentTransfer::hubTarget(h->hostFp, h->hub));
+        if (ref.isEmpty()) {
+            for (const QString& other : r.oldByRef.keys()) transfer_->cancelUpload(other);
+            if (prompts_) prompts_->warn(text("messageBox.hubActFailed.title"), text("error.hubFilesGone"));
+            return;
+        }
+        r.oldByRef.insert(ref, f);
+    }
+    reuploads_.insert(opId, r);
+}
+
 void HubUiController::send(const QString& typed) {
-    const auto result = editing_.isEmpty() ? hubs_->post(typed) : hubs_->edit(editing_, typed);
+    // A new post with files attached goes once they are up (17g-6b).
+    if (editing_.isEmpty() && main_.files && !main_.files->isEmpty()) {
+        sendWithFiles(typed);
+        return;
+    }
+    if (typed.trimmed().isEmpty()) return;
+
+    // An edit keeps the post's words' file tokens and its files (F3: keep, never add).
+    HubController::ActError result;
+    if (editing_.isEmpty()) {
+        result = hubs_->post(typed);
+    } else {
+        // The list's copy (review 12), else any held.
+        auto held = hubs_->heldPost(editing_);
+        if (!held) held = hubs_->findPost(editing_);
+        result = held ? hubs_->edit(editing_, keepTokens(held->shownText(), typed.trimmed()), held->shownFiles())
+                      : HubController::ActError::NotAllowed;
+    }
     if (result == HubController::ActError::None || result == HubController::ActError::Empty) {
         page_->hubView()->composer()->clear();
         if (!editing_.isEmpty()) {
@@ -457,7 +892,21 @@ void HubUiController::send(const QString& typed) {
 }
 
 void HubUiController::sendReply(const QString& typed) {
-    const auto result = threadEditing_.isEmpty() ? hubs_->reply(typed) : hubs_->edit(threadEditing_, typed);
+    if (threadEditing_.isEmpty() && reply_.files && !reply_.files->isEmpty()) {
+        sendReplyWithFiles(typed);
+        return;
+    }
+    if (typed.trimmed().isEmpty()) return;
+    HubController::ActError result;
+    if (threadEditing_.isEmpty()) {
+        result = hubs_->reply(typed);
+    } else {
+        // A reply's edit keeps its files, as a post's does: the thread's copy (review 12).
+        auto held = hubs_->heldPost(threadEditing_);
+        if (!held) held = hubs_->findPost(threadEditing_);
+        result = held ? hubs_->edit(threadEditing_, keepTokens(held->shownText(), typed.trimmed()), held->shownFiles())
+                      : HubController::ActError::NotAllowed;
+    }
     if (result == HubController::ActError::None || result == HubController::ActError::Empty) {
         threadPanel_->input()->clear();
         if (!threadEditing_.isEmpty()) {
@@ -619,15 +1068,26 @@ void HubUiController::refreshOpen() {
 
     applyBar();
     view->setOffline(!h->up, host, h->name, h->since);
+    // A file waiting for the host says whom it waits for.
+    view->delegate()->setHubHost(host);
+    threadDelegate_->setHubHost(host);
     view->view()->setChannelName(QString());
+
+    // Files while the hub's cap allows them (F7): "Files up to N MB" with the host's name, as a remote DM says its cap.
+    const qint64 cap = hubs_->mayPost(h->key(), c->id) ? fileCap() : 0;
+    const int mb = cap > 0 ? int(std::max<qint64>(1, cap / (1024 * 1024))) : 0;
+    view->setFilesEnabled(cap > 0 && transfer_);
+    if (main_.files && cap > 0) main_.files->setMaxFileBytes(cap);
 
     // One call each: names holding "%2" stay names.
     if (!hubs_->mayPost(h->key(), c->id))
         view->setComposer(text("placeholder.hubAdminsOnly").arg(c->name), text("label.hubStoredOn").arg(host), false, false);
     else if (!h->up)
-        view->setComposer(text("placeholder.hubMessageOffline").arg(c->name, host), text("label.hubHostOfflineShort"), true, true);
+        view->setComposer(text("placeholder.hubMessageOffline").arg(c->name, host),
+                          mb > 0 ? text("label.hubFilesHostOffline").arg(mb) : text("label.hubHostOfflineShort"), true, true);
     else
-        view->setComposer(text("placeholder.hubMessage").arg(c->name, h->name), text("label.hubStoredOn").arg(host), false, true);
+        view->setComposer(text("placeholder.hubMessage").arg(c->name, h->name),
+                          mb > 0 ? text("label.hubFilesStoredOn").arg(QString::number(mb), host) : text("label.hubStoredOn").arg(host), false, true);
     refreshSide();
 }
 
@@ -683,7 +1143,9 @@ model::Message HubUiController::messageFor(const QString& key, const Post& p, Ch
                                                      : text("label.hubWhyBadSignature").arg(who, host));
         return quiet;
     }
-    model::Message m(QString(), p.shownText(), when);
+    // Its files by the ids this client keeps them under, fetched from the host and checked against their hashes (F3).
+    registerFiles(key, p.shownFiles());
+    model::Message m(QString(), viewText(key, p.shownText(), p.shownFiles()), when);
     m.setId(p.postId);
     m.setUserId(authorOf(key, p.authorFp, p.authorId));
     m.setUsername(names_.value(m.userId()));
@@ -765,7 +1227,8 @@ void HubUiController::refreshPosts() {
         rows.append(line);
         const quint64 me = authorOf(key, QString(), ownId);
         for (const WaitingOp& w : waiting) {
-            model::Message m(QString(), w.text, QDateTime::fromMSecsSinceEpoch(w.timeMs).toUTC());
+            registerFiles(key, w.files);
+            model::Message m(QString(), viewText(key, w.text, w.files), QDateTime::fromMSecsSinceEpoch(w.timeMs).toUTC());
             m.setId(QStringLiteral("hubwait-") + w.opId);
             m.setUserId(me);
             m.setUsername(names_.value(me));
@@ -797,6 +1260,51 @@ void HubUiController::refreshPosts() {
 
     // The open thread's authors were dropped with the rest: its rows again.
     refreshThread();
+
+    // A post the Search page asked for, once its channel's newest page is in (older ones are not looked for).
+    if (!jumpPost_.isEmpty() && !hubs_->historyLoading()) {
+        const QString post = jumpPost_, root = jumpRoot_;
+        jumpPost_.clear();
+        jumpRoot_.clear();
+        QTimer::singleShot(0, this, [this, post, root] { jumpTo(post, root); });
+    }
+}
+
+void HubUiController::openFound(const QString& channelId, const QString& postId, const QString& threadRoot) {
+    const QString key = hubs_->openHub();
+    if (!hubs_->channel(key, channelId)) return;
+    if (channelId != hubs_->openChannel() || !page_->isHubShown()) {
+        // Its channel first (the search is the hub's, it stays); the post once the channel's posts are in.
+        jumpPost_ = postId;
+        jumpRoot_ = threadRoot;
+        openChannel(key, channelId);
+        return;
+    }
+    if (!jumpTo(postId, threadRoot)) {
+        jumpPost_ = postId;
+        jumpRoot_ = threadRoot;
+    }
+}
+
+bool HubUiController::jumpTo(const QString& postId, const QString& threadRoot) {
+    // A reply: its thread, from the root held (the list's, a pin, a root listed, or found).
+    if (!threadRoot.isEmpty()) {
+        if (!hubs_->findPost(threadRoot)) return false;
+        openThread(threadRoot);
+        return true;
+    }
+    UiMessageModel* model = page_->hubView()->model();
+    const int row = model->rowForMessageId(postId);
+    if (row < 0) return false;
+    UiMessageView* list = page_->hubView()->view();
+    list->scrollTo(model->index(row), QAbstractItemView::PositionAtCenter);
+    page_->hubView()->delegate()->setFlashedMessageId(postId);
+    list->viewport()->update();
+    QTimer::singleShot(1600, this, [this] {
+        page_->hubView()->delegate()->setFlashedMessageId(QString());
+        page_->hubView()->view()->viewport()->update();
+    });
+    return true;
 }
 
 void HubUiController::refreshPost(qint64 seq, bool added) {
@@ -854,6 +1362,7 @@ void HubUiController::setSide(Side side) {
     if (side == Side::Threads && before != Side::Threads) threadList_->setLoading();
     hubs_->setPinsShown(side == Side::Pins);
     hubs_->setThreadsShown(side == Side::Threads);
+    search_->setShown(side == Side::Search);
     hubs_->setMembersShown(side == Side::Members);
     if (side != Side::Thread && !hubs_->openThreadRoot().isEmpty() && before == Side::Thread) hubs_->closeThread();
     applySideButtons();
@@ -866,6 +1375,7 @@ void HubUiController::applySideButtons() {
     bar->hubInfoButton()->setChecked(side_ == Side::Members);
     bar->hubPinsButton()->setChecked(side_ == Side::Pins);
     bar->hubThreadsButton()->setChecked(side_ == Side::Threads || side_ == Side::Thread);
+    bar->hubSearchButton()->setChecked(side_ == Side::Search);
 }
 
 void HubUiController::refreshSide() {
@@ -883,6 +1393,8 @@ void HubUiController::refreshSide() {
         case Side::Pins:    shown = h->up ? static_cast<QWidget*>(pinsPanel_) : panel_; break;
         case Side::Threads: shown = h->up ? static_cast<QWidget*>(threadList_) : panel_; break;
         case Side::Thread:  shown = threadPanel_; break;
+        // The host away: the page says so itself (search waits for it).
+        case Side::Search:  shown = searchPanel_; break;
     }
     page_->setSidePanel(shown);
 
@@ -964,7 +1476,8 @@ bool HubUiController::isBlocked(const QString& key, const QString& fp, const QSt
 QString HubUiController::excerptOf(const QString& key, const Post& post, Check check) const {
     // Only verified words, on one line; a post that fails its check says so, as its row does.
     if (check != Check::Valid) return text("label.hubQuietRow").arg(addressOf(key, post.authorFp, post.authorId));
-    QString words = post.shownText().left(400);
+    // The words alone: never a file token (it holds the file's key).
+    QString words = utils::MessageMarkup::body(post.shownText()).left(400);
     words.replace(QLatin1Char('\n'), QLatin1Char(' '));
     return words.simplified();
 }
@@ -1019,7 +1532,8 @@ void HubUiController::refreshThreads() {
 
 void HubUiController::openThread(const QString& rootPostId) {
     if (!hubs_->openThread(rootPostId)) return;
-    if (side_ != Side::Thread) threadFrom_ = side_ == Side::Threads ? Side::Threads : side_ == Side::None ? Side::None : Side::Members;
+    if (side_ != Side::Thread)
+        threadFrom_ = side_ == Side::Threads || side_ == Side::Search || side_ == Side::None ? side_ : Side::Members;
     threadEditing_.clear();
     threadPanel_->input()->setEditingIndicatorVisible(false);
     threadPanel_->input()->clear();
@@ -1051,7 +1565,13 @@ void HubUiController::refreshThread() {
     // One call: a name holding "%2" stays a name.
     threadPanel_->setHubThread(text("label.hubThread"), text("label.hubThreadLine").arg(c->name, replies));
     threadPanel_->input()->setPlaceholderText(text("placeholder.hubReplyInThread"));
-    threadPanel_->input()->setCapLine(h->up ? QString() : text("label.hubHostOfflineShort"));
+    // Files in replies too (review 13), with the channel's cap line.
+    const qint64 cap = fileCap();
+    const int mb = cap > 0 ? int(std::max<qint64>(1, cap / (1024 * 1024))) : 0;
+    threadPanel_->input()->setAttachmentsEnabled(cap > 0 && transfer_);
+    if (reply_.files && cap > 0) reply_.files->setMaxFileBytes(cap);
+    threadPanel_->input()->setCapLine(h->up ? (mb > 0 ? text("label.hubFilesStoredOn").arg(QString::number(mb), hubs_->hostName(*h)) : QString())
+                                            : (mb > 0 ? text("label.hubFilesHostOffline").arg(mb) : text("label.hubHostOfflineShort")));
 
     UiMessageView* list = threadPanel_->view();
     const bool following = threadFollowing_ || list->followsNewest() || threadModel_->rowCount() == 0;
@@ -1081,7 +1601,8 @@ void HubUiController::refreshThread() {
         rows.append(waitLine);
         const quint64 me = authorOf(key, QString(), ownId);
         for (const WaitingOp& w : waiting) {
-            model::Message m(QString(), w.text, QDateTime::fromMSecsSinceEpoch(w.timeMs).toUTC());
+            registerFiles(key, w.files);
+            model::Message m(QString(), viewText(key, w.text, w.files), QDateTime::fromMSecsSinceEpoch(w.timeMs).toUTC());
             m.setId(QStringLiteral("hubwait-") + w.opId);
             m.setUserId(me);
             m.setUsername(names_.value(me));

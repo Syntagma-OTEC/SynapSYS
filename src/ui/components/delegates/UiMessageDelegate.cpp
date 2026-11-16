@@ -1229,7 +1229,8 @@ bool UiMessageDelegate::helpEvent(QHelpEvent* event, QAbstractItemView* view,
     // A picture from a linked server's person (17g-3b): its size and which server pushed it, as a file card says.
     if (event->type() == QEvent::ToolTip && remoteAuthor_) {
         const std::optional<RemoteAuthor> pusher = remoteAuthor_(index.data(UiMessageModel::UserIdRole).toULongLong());
-        const int image = pusher && !pusher->server.isEmpty() ? imageAt(rowOption.rect, index, event->pos()) : -1;
+        // A hub's files are its host's, not pushed by the author's server (17g-6b): no such line there.
+        const int image = pusher && !pusher->hub && !pusher->server.isEmpty() ? imageAt(rowOption.rect, index, event->pos()) : -1;
         const auto images = index.data(UiMessageModel::AttachmentsRole).value<QVector<Attachment>>();
         if (image >= 0 && image < images.size()) {
             QToolTip::showText(event->globalPos(),
@@ -1747,7 +1748,10 @@ void UiMessageDelegate::paintImages(QPainter* painter, const QStyleOptionViewIte
                 painter->setFont(small);
                 painter->setPen(ink);
                 painter->drawText(QRect(box.left(), box.center().y() + 14, box.width(), 20),
-                                  Qt::AlignHCenter | Qt::AlignTop, tr("label.imageUnavailable"));
+                                  Qt::AlignHCenter | Qt::AlignTop,
+                                  !hubContext_ ? tr("label.imageUnavailable")
+                                  : AttachmentImages::instance().waitsForHost(attachments[i]) ? tr("label.hubFileWaitingFor").arg(hubHost_)
+                                                                                               : tr("label.hubFileUnavailable"));
             }
         }
 
@@ -1957,11 +1961,14 @@ void UiMessageDelegate::paintFiles(QPainter* painter, const QStyleOptionViewItem
 
         // What the second line says: the size, or how far a download or a save has got.
         QString status = FileGlyph::sizeText(f.bytes);
-        if (pusher && !pusher->server.isEmpty()) status = tr("label.filePushedBy").arg(status, pusher->server);
+        if (pusher && !pusher->hub && !pusher->server.isEmpty()) status = tr("label.filePushedBy").arg(status, pusher->server);
         if (st.saving) status = tr("label.fileSaving");
         else if (st.state == AttachmentFiles::State::Loading && st.total > 0)
             status = tr("label.fileDownloading").arg(int(100 * st.received / st.total));
-        else if (st.state == AttachmentFiles::State::Failed) status = tr("label.fileUnavailable");
+        // In a hub, also a file whose blob failed its post's hash, or one its host cannot give now (17g-6b).
+        else if (st.state == AttachmentFiles::State::Failed)
+            status = !hubContext_ ? tr("label.fileUnavailable")
+                   : AttachmentFiles::instance().waitsForHost(f) ? tr("label.hubFileWaitingFor").arg(hubHost_) : tr("label.hubFileUnavailable");
         else if (!st.savedPath.isEmpty()) status = tr("label.fileSaved").arg(FileGlyph::sizeText(f.bytes));
         if (sound && f.durationMs > 0) status = FileGlyph::durationText(f.durationMs) + QStringLiteral(" · ") + status;
 
@@ -2051,7 +2058,8 @@ void UiMessageDelegate::paintFiles(QPainter* painter, const QStyleOptionViewItem
             painter->setPen(text);
             painter->drawText(textArea.left(), base, shownName);
             painter->setFont(small);
-            painter->setPen(st.state == AttachmentFiles::State::Failed ? colors.color(QStringLiteral("danger")) : muted);
+            painter->setPen(st.state == AttachmentFiles::State::Failed && !AttachmentFiles::instance().waitsForHost(f)
+                                ? colors.color(QStringLiteral("danger")) : muted);   // waiting for a hub's host is no failure
             painter->drawText(textArea.left() + bm.horizontalAdvance(shownName), base, tail);
         } else {
             const int top = textArea.top() + (textArea.height() - bm.height() - sm.height()) / 2;
@@ -2060,7 +2068,8 @@ void UiMessageDelegate::paintFiles(QPainter* painter, const QStyleOptionViewItem
             painter->drawText(QRect(textArea.left(), top, textArea.width(), bm.height()), Qt::AlignLeft | Qt::AlignVCenter,
                               bm.elidedText(name, Qt::ElideMiddle, textArea.width()));
             painter->setFont(small);
-            painter->setPen(st.state == AttachmentFiles::State::Failed ? colors.color(QStringLiteral("danger")) : muted);
+            painter->setPen(st.state == AttachmentFiles::State::Failed && !AttachmentFiles::instance().waitsForHost(f)
+                                ? colors.color(QStringLiteral("danger")) : muted);   // waiting for a hub's host is no failure
             painter->drawText(QRect(textArea.left(), top + bm.height(), textArea.width(), sm.height()),
                               Qt::AlignLeft | Qt::AlignVCenter, sm.elidedText(status, Qt::ElideRight, textArea.width()));
         }

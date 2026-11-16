@@ -1,8 +1,8 @@
 /**
  * @file HubWire.h
- * @brief Plexus Hub (17g-5, protocol 64; 17g-6a, protocol 65): the frames as the client reads them, the signed acts it
- *        makes and checks, hub ranks and what each may do, and the small decisions behind the screens, kept apart from
- *        the widgets so they can be tested.
+ * @brief Plexus Hub (17g-5, protocol 64; 17g-6a, protocol 65; 17g-6b, protocol 66): the frames as the client reads them,
+ *        the signed acts it makes and checks, hub ranks and what each may do, files on posts and searches, and the small
+ *        decisions behind the screens, kept apart from the widgets so they can be tested.
  *
  * Everything a server says about a hub is read here first: ids by their shape, names cleaned and capped, lists
  * bounded. A post is shown only when its author's card verifies under the author's server key (this server's, a
@@ -50,6 +50,11 @@ namespace synapsys::controller::hubwire {
     inline constexpr int kThreadsPage = 50;          ///< Threads asked for at a time (E8).
     inline constexpr int kRepliesKept = 2000;        ///< Replies one open thread keeps in memory.
     inline constexpr int kBansShown = 1000;          ///< Bans one Hub roles pop-up lists.
+    inline constexpr int kFilesMax = 10;             ///< Files one post names (F5).
+    inline constexpr int kSearchPage = 25;           ///< Search results asked for at a time (F6).
+    inline constexpr int kSearchKept = 500;          ///< Search results one open search keeps.
+    inline constexpr int kSearchReach = 500;         ///< The host's results reach no further (offset + limit <= 500).
+    inline constexpr int kSearchTextMax = 300;       ///< A search's words, in code points.
     inline constexpr qint64 kQueueLifeMs = 7LL * 24 * 60 * 60 * 1000;   ///< How long an act waits on a link (D7).
 
     // --- Shapes -------------------------------------------------------------------------------------
@@ -110,6 +115,7 @@ namespace synapsys::controller::hubwire {
         int servers = 0;
         int members = 0;
         int channelCount = -1;       ///< How many channels it has (HUB_LIST channelCount); -1 when not said.
+        int maxFileMb = -1;          ///< The largest hub file from here, MB (HUB_LIST maxFileMb, protocol 66); 0 = none now, -1 not said.
         bool joined = false;
         bool joining = false;        ///< A join went to the host and is not answered yet.
         bool mayJoin = true;         ///< This server lets its members join.
@@ -118,6 +124,15 @@ namespace synapsys::controller::hubwire {
         QVector<Channel> channels;   ///< Joined hubs only, in position order.
 
         QString key() const { return hubKey(hostFp, hub); }
+    };
+
+    /** @brief One file a post names (protocol 66): the id the host keeps it under and the hash of its sealed blob. */
+    struct FileRef {
+        QString id;                  ///< 32 lower-case hex digits: the host's id (a parked id for a file from another server).
+        QString hash;                ///< BLAKE2b-256 of the sealed blob as uploaded, 64 lower-case hex digits.
+        qint64 size = 0;             ///< The blob's size as the host says it; 0 when not said (an act this client signs).
+
+        bool operator==(const FileRef& o) const { return id == o.id && hash == o.hash; }
     };
 
     /** @brief A reaction's count, as the host keeps it (D6: host-trusted, not signed). */
@@ -150,9 +165,14 @@ namespace synapsys::controller::hubwire {
         qint64 repliesLast = 0;      ///< A root: when its newest reply came (ms); 0 for none.
         bool pinned = false;         ///< Pinned in its channel (E7).
         bool removed = false;        ///< Taken down by a moderator or with a ban (E4): shown as a deleted post is (gone).
+        QVector<FileRef> files;      ///< The files as posted, signed with the post (a dropped one stays named here).
+        QVector<FileRef> editFiles;  ///< The files the latest edit kept, signed with the edit (none when it kept none).
 
         /** @return The words shown: the edit's, or the post's. */
         QString shownText() const { return edited ? editText : text; }
+
+        /** @return The files shown: the edit's, or the post's. */
+        const QVector<FileRef>& shownFiles() const { return edited ? editFiles : files; }
 
         /** @return Whether it is a reply in a thread. */
         bool isReply() const { return !thread.isEmpty(); }
@@ -256,6 +276,9 @@ namespace synapsys::controller::hubwire {
     Roles parseRoles(const QJsonObject& obj);
     Admin parseAdmin(const QJsonObject& obj);
 
+    /** @return A post's files as a frame carries them: at most kFilesMax, each id once; nullopt when any is malformed. */
+    std::optional<QVector<FileRef>> parseFiles(const QJsonValue& value);
+
     /** @return An error word as a frame carries it: A-Z, 0-9 and _, at most 32; empty for anything else. */
     QString errorWord(const QJsonValue& value);
 
@@ -291,6 +314,85 @@ namespace synapsys::controller::hubwire {
 
     /** @return The payload of an act: the text (post, edit), the emoji (react, unreact), nothing (delete, remove, pin, unpin). */
     QByteArray payloadOf(const QString& op, const QString& text, const QString& emoji);
+
+    /**
+     * @return What a post's, reply's or edit's files add to its payload (protocol 66): nothing for none, else one 0x00
+     *         byte and "<id>:<hash>\n" for each file in order.
+     */
+    QByteArray filesSection(const QVector<FileRef>& files);
+
+    // --- Files (protocol 66) ----------------------------------------------------------------------------
+
+    /**
+     * @return The id a file uploaded here is named by in a hub's post: the upload's own id on a hub hosted here
+     *         (@p hostFp empty), else the id the host parks it under, parkedFileId(this server's fp, @p attachmentId).
+     *         Empty when either is malformed.
+     */
+    QString hostFileId(const QString& hostFp, const QString& homeFp, const QString& attachmentId);
+
+    /**
+     * @return The id this client keeps a hub's file under (its cache, its fetches): hex(BLAKE2b-128 of the hub, the host's
+     *         id and the blob's hash), so a file is only ever the one blob its post signed, whatever another hub names.
+     */
+    QString localFileId(const QString& hubKey, const QString& id, const QString& hash);
+
+    /**
+     * @return A post's words as the client shows them: every file token's id swapped for its localFileId(); a token
+     *         naming a file the post does not list gets zeros (never fetched).
+     */
+    QString viewText(const QString& hubKey, const QString& text, const QVector<FileRef>& files);
+
+    /** @return Whether @p hash is a blob hash as a post names it: 64 lower-case hex digits. */
+    bool isBlobHash(const QString& hash);
+
+    /** @return The hash a post names for a sealed blob: BLAKE2b-256, 64 lower-case hex digits. */
+    QString blobHash(const QByteArray& blob);
+
+    // --- Search (protocol 66, F6) -----------------------------------------------------------------------
+
+    /** @brief What a search asks for: at least one of text, author, has. */
+    struct SearchRequest {
+        QString text;                ///< The words; empty for none.
+        QString channel;             ///< One channel of the hub; empty for all.
+        QString authorFp;            ///< An author's server as the wire writes it (64 hex); empty for anyone.
+        QString authorId;
+        QString has;                 ///< file, image or link; empty for none.
+        qint64 before = 0;           ///< Posts stored before this (ms); 0 for none.
+        qint64 after = 0;            ///< Posts stored after this (ms); 0 for none.
+
+        /** @return Whether it asks for anything: words, an author or a kind. */
+        bool valid() const { return !text.trimmed().isEmpty() || !authorId.isEmpty() || !has.isEmpty(); }
+
+        bool operator==(const SearchRequest& o) const {
+            return text == o.text && channel == o.channel && authorFp == o.authorFp && authorId == o.authorId && has == o.has
+                && before == o.before && after == o.after;
+        }
+    };
+
+    /** @return HUB_SEARCH's body for a page from @p offset; empty when the request is not one. */
+    QJsonObject searchBody(const QString& hostFp, const QString& hub, const SearchRequest& request, int offset);
+
+    /** @brief One post found, with the channel it is in. */
+    struct Found {
+        Post post;
+        QString channel;
+    };
+
+    /** @brief A page of search results as read. */
+    struct SearchPage {
+        int offset = 0;
+        int total = 0;
+        bool more = false;
+        int taken = 0;               ///< Posts of the page read (at most kSearchPage): the next page starts that far on.
+        QVector<Found> found;        ///< Newest first, at most kSearchPage; deleted and removed posts left out.
+        QVector<Card> cards;
+    };
+
+    /**
+     * @return A HUB_SEARCH_RESPONSE as read: each post's channel from its own `channel`, else @p askedChannel (a search of
+     *         one channel); a post with neither is left out (its signature names its channel).
+     */
+    SearchPage parseSearch(const QJsonObject& obj, const QString& askedChannel);
 
     /** @return Whether @p op is an act a client signs (17g-5's and protocol 65's). */
     bool isOp(const QString& op);
@@ -457,6 +559,8 @@ namespace synapsys::controller::hubwire {
         QString name;                ///< channel: add and rename.
         QString type;                ///< channel: add (text or announcement).
         int position = -1;           ///< channel: move (and optionally add); -1 for none.
+        // Protocol 66:
+        QVector<FileRef> files;      ///< post, reply, edit: the files it names (an edit keeps or drops the post's, never adds).
 
         QString hubKey() const { return hubwire::hubKey(hostFp, hub); }
 

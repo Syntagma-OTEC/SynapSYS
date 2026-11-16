@@ -4407,6 +4407,14 @@ Open it in your mail app?</translation>
             <source>tooltip.hubRemovePost</source>
             <translation>Remove post</translation>
         </message>
+        <message>
+            <source>label.hubFileUnavailable</source>
+            <translation>Not available</translation>
+        </message>
+        <message>
+            <source>label.hubFileWaitingFor</source>
+            <translation>Waiting for %1</translation>
+        </message>
     </context>
     <context>
         <name>UiMessageModel</name>
@@ -4665,6 +4673,30 @@ Open it in your mail app?</translation>
         <message>
             <source>error.uploadBlockedByYou</source>
             <translation>You blocked this person. Unblock them to send files.</translation>
+        </message>
+        <message>
+            <source>error.uploadHubTooLarge</source>
+            <translation>Larger than this hub takes from here</translation>
+        </message>
+        <message>
+            <source>error.uploadHubStorageFull</source>
+            <translation>The hub&apos;s storage is full</translation>
+        </message>
+        <message>
+            <source>error.uploadHubHostOffline</source>
+            <translation>The hub&apos;s host is offline</translation>
+        </message>
+        <message>
+            <source>error.uploadHubNotMember</source>
+            <translation>You are not in this hub</translation>
+        </message>
+        <message>
+            <source>error.uploadHubBanned</source>
+            <translation>You are banned from this hub</translation>
+        </message>
+        <message>
+            <source>messageBox.fileTooLargeHub.body</source>
+            <translation>%1 is larger than this hub accepts (%2).</translation>
         </message>
     </context>
     <context>
@@ -11360,6 +11392,10 @@ What is being decided, and why now.
         <message>
             <source>tooltip.hubThreads</source>
             <translation>Threads</translation>
+        </message>
+        <message>
+            <source>tooltip.hubSearch</source>
+            <translation>Search this hub</translation>
         </message>
     </context>
     <context>
@@ -24941,6 +24977,66 @@ Reached at %2</translation>
         <message>
             <source>error.hubBlockFailed</source>
             <translation>The server did not block them (%1).</translation>
+        </message>
+        <message>
+            <source>label.hubFilesStoredOn</source>
+            <translation>Files up to %1 MB · Stored on %2</translation>
+        </message>
+        <message>
+            <source>label.hubFilesHostOffline</source>
+            <translation>Files up to %1 MB · Host offline</translation>
+        </message>
+        <message>
+            <source>error.hubFileTooLarge</source>
+            <translation>A file is larger than this hub takes from here.</translation>
+        </message>
+        <message>
+            <source>error.hubStorageFull</source>
+            <translation>The hub&apos;s storage on its host is full.</translation>
+        </message>
+        <message>
+            <source>error.hubReuploadFailed</source>
+            <translation>Its files could not be uploaded again. Try Retry once more.</translation>
+        </message>
+        <message>
+            <source>error.hubFilesGone</source>
+            <translation>Its files are no longer on this device. Delete the post and send them again.</translation>
+        </message>
+        <message>
+            <source>placeholder.hubSearch</source>
+            <translation>Search %1</translation>
+        </message>
+        <message>
+            <source>hint.hubThisChannel</source>
+            <translation>this channel</translation>
+        </message>
+        <message>
+            <source>label.hubSearchOneEach</source>
+            <translation>A hub search takes one from:, one in: and one has: (link, image or file), and no mentions: or pinned:.</translation>
+        </message>
+        <message>
+            <source>label.hubSearchNeedsMore</source>
+            <translation>Add words, from: or has: to search a hub.</translation>
+        </message>
+        <message>
+            <source>label.hubSearchOffline</source>
+            <translation>%1 is offline. Search waits for it.</translation>
+        </message>
+        <message>
+            <source>label.hubSearchTooFast</source>
+            <translation>Searching too often. Try again in a moment.</translation>
+        </message>
+        <message>
+            <source>error.hubTooLongWithFiles</source>
+            <translation>With these files the post is longer than a hub takes (4000 characters with the files). Shorten the words or take a file off.</translation>
+        </message>
+        <message>
+            <source>messageBox.hubSaveWaits.title</source>
+            <translation>File not saved yet</translation>
+        </message>
+        <message>
+            <source>label.hubSaveWaits</source>
+            <translation>%1 is offline. The file can be saved when it is back.</translation>
         </message>
     </context>
     <context>

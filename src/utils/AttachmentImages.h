@@ -117,6 +117,9 @@ namespace synapsys::utils {
          */
         bool hasFailed(const Attachment& a) const { return foreignKey(a) || failed_.contains(slotOf(a)); }
 
+        /** @return Whether an image failed only because its hub's host is away (17g-6b): it loads when the host is back. */
+        bool waitsForHost(const Attachment& a) const { return hostAway_.contains(slotOf(a)); }
+
         /**
          * @brief Records a file this client has just sent, so it is never fetched back.
          * @param a The image, as its message names it.
@@ -155,6 +158,13 @@ namespace synapsys::utils {
 
         /** @brief Drops everything held in memory, as at logout. */
         void clear();
+
+        /**
+         * @brief Where a channel's (or a hub's) image is kept on disk, sealed as it travelled, when it is there.
+         * @param id The image.
+         * @return The path; empty when no copy is kept here.
+         */
+        QString cachedPath(const QString& id) const;
 
         /** @brief Lets images that failed for want of a connection try again. */
         void retryTransient();
@@ -239,6 +249,7 @@ namespace synapsys::utils {
         QMultiHash<QString, Attachment> waiting_;     ///< Descriptors waiting on the server, by id.
         QHash<QString, bool> animated_;               ///< Whether each loaded file animates in the list.
         QHash<QString, bool> failed_;                 ///< Failed slots; true when it will not come right.
+        QSet<QString> hostAway_;                      ///< Failed slots whose hub's host was away (HOST_OFFLINE).
         QSet<QString> loading_;                       ///< Slots being read, opened or fetched.
         QSet<QString> decoding_;                      ///< Picture keys being scaled.
         QSet<QString> dmIds_;                         ///< Ids that belong to DMs.

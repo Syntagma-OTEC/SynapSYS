@@ -7,7 +7,9 @@
 #include "HubWire.h"
 
 #include "src/model/Expressions.h"
+#include "src/network/PeerRef.h"
 #include "src/network/SecureProtocol.h"
+#include "src/utils/MessageMarkup.h"
 #include "src/utils/TextSanitize.h"
 
 #include <QSet>
@@ -145,6 +147,26 @@ QString newId() {
     return QString::fromLatin1(QByteArray(reinterpret_cast<const char*>(bytes), sizeof(bytes)).toHex());
 }
 
+std::optional<QVector<FileRef>> parseFiles(const QJsonValue& value) {
+    QVector<FileRef> out;
+    if (value.isUndefined() || value.isNull()) return out;
+    if (!value.isArray()) return std::nullopt;
+    const QJsonArray list = value.toArray();
+    if (list.size() > kFilesMax) return std::nullopt;
+    QSet<QString> seen;
+    for (const QJsonValue& v : list) {
+        const QJsonObject o = v.toObject();
+        FileRef f;
+        f.id = o.value(QLatin1String("id")).toString();
+        f.hash = o.value(QLatin1String("hash")).toString();
+        f.size = boundedInt(o.value(QLatin1String("size")), 1, (1LL << 53), 0);
+        if (!isHexId(f.id) || !isBlobHash(f.hash) || seen.contains(f.id)) return std::nullopt;
+        seen.insert(f.id);
+        out.append(f);
+    }
+    return out;
+}
+
 QString errorWord(const QJsonValue& value) {
     const QString s = value.toString();
     if (s.isEmpty() || s.size() > 32) return {};
@@ -197,6 +219,7 @@ std::optional<Hub> parseHub(const QJsonObject& obj) {
     h.servers = countOf(obj.value(QLatin1String("servers")), kServersMax * 4);
     h.members = countOf(obj.value(QLatin1String("members")), kMembersMax * 4);
     h.channelCount = static_cast<int>(boundedInt(obj.value(QLatin1String("channelCount")), 0, kChannelsMax, -1));
+    h.maxFileMb = static_cast<int>(boundedInt(obj.value(QLatin1String("maxFileMb")), 0, 1000000, -1));
     h.joined = obj.value(QLatin1String("joined")).toBool();
     h.joining = !h.joined && obj.value(QLatin1String("joining")).toBool();
     h.mayJoin = obj.value(QLatin1String("mayJoin")).toBool(true);
@@ -265,6 +288,11 @@ std::optional<Post> parsePost(const QJsonObject& obj) {
     p.text = textOf(obj.value(QLatin1String("text")));
     p.sig = base64Of(obj.value(QLatin1String("sig")), 64);
     if (p.sig.size() != 64) return std::nullopt;
+
+    // Its files (protocol 66): signed with it, so a list that does not read makes the post not read.
+    const auto files = parseFiles(obj.value(QLatin1String("files")));
+    if (!files) return std::nullopt;
+    p.files = *files;
     if (obj.contains(QLatin1String("edit"))) {
         const QJsonObject edit = obj.value(QLatin1String("edit")).toObject();
         p.edited = true;
@@ -272,6 +300,12 @@ std::optional<Post> parsePost(const QJsonObject& obj) {
         p.editText = textOf(edit.value(QLatin1String("text")));
         p.editSig = base64Of(edit.value(QLatin1String("sig")), 64);
         if (p.editSig.size() != 64) return std::nullopt;
+        // What the edit kept (absent: none), only files of the post: an edit never adds one.
+        const auto kept = parseFiles(edit.value(QLatin1String("files")));
+        if (!kept) return std::nullopt;
+        for (const FileRef& f : *kept)
+            if (std::none_of(p.files.begin(), p.files.end(), [&](const FileRef& x) { return x == f; })) return std::nullopt;
+        p.editFiles = *kept;
     }
 
     // Counts as the host keeps them, each emoji once, at most kDistinctEmojiMax.
@@ -471,9 +505,17 @@ QByteArray payloadOf(const QString& op, const QString& text, const QString& emoj
     return {};
 }
 
+QByteArray filesSection(const QVector<FileRef>& files) {
+    if (files.isEmpty()) return {};
+    QByteArray out(1, '\0');
+    for (const FileRef& f : files) out += (f.id + QLatin1Char(':') + f.hash + QLatin1Char('\n')).toLatin1();
+    return out;
+}
+
 QByteArray payloadFor(const WaitingOp& op) {
     const auto member = [&] { return op.targetFp + QLatin1Char(':') + op.targetId; };
-    if (op.op == QLatin1String("reply")) return (op.thread + op.text).toUtf8();
+    if (op.op == QLatin1String("reply")) return (op.thread + op.text).toUtf8() + filesSection(op.files);
+    if (op.op == QLatin1String("post") || op.op == QLatin1String("edit")) return op.text.toUtf8() + filesSection(op.files);
     if (op.op == QLatin1String("role")) return (member() + QLatin1Char(':') + op.role).toUtf8();
     if (op.op == QLatin1String("kick") || op.op == QLatin1String("unban")) return member().toUtf8();
     if (op.op == QLatin1String("ban")) return (member() + (op.removePosts ? QLatin1String(":1") : QLatin1String(":0"))).toUtf8();
@@ -561,13 +603,13 @@ Check checkPost(const Post& post, const QByteArray& hostKey, const QString& hub,
 
     act.op = post.isReply() ? QStringLiteral("reply") : QStringLiteral("post");
     act.timeMs = post.time;
-    act.payload = post.isReply() ? (post.thread + post.text).toUtf8() : post.text.toUtf8();
+    act.payload = (post.isReply() ? (post.thread + post.text).toUtf8() : post.text.toUtf8()) + filesSection(post.files);
     if (!verifyAct(card->signPub, act, post.sig)) return Check::BadSignature;
     if (!post.edited) return Check::Valid;
 
     act.op = QStringLiteral("edit");
     act.timeMs = post.editTime;
-    act.payload = post.editText.toUtf8();
+    act.payload = post.editText.toUtf8() + filesSection(post.editFiles);
     return verifyAct(card->signPub, act, post.editSig) ? Check::Valid : Check::BadSignature;
 }
 
@@ -604,12 +646,12 @@ Verdict verifyPost(const Post& post, const QByteArray& hostKey, const QString& h
     }
     act.op = post.isReply() ? QStringLiteral("reply") : QStringLiteral("post");
     act.timeMs = post.time;
-    act.payload = post.isReply() ? (post.thread + post.text).toUtf8() : post.text.toUtf8();
+    act.payload = (post.isReply() ? (post.thread + post.text).toUtf8() : post.text.toUtf8()) + filesSection(post.files);
     v.check = anyKey(act, post.sig) ? Check::Valid : Check::BadSignature;
     if (post.edited) {
         act.op = QStringLiteral("edit");
         act.timeMs = post.editTime;
-        act.payload = post.editText.toUtf8();
+        act.payload = post.editText.toUtf8() + filesSection(post.editFiles);
         v.editValid = anyKey(act, post.editSig);
     }
     return v;
@@ -640,11 +682,13 @@ std::optional<std::pair<Post, Check>> merge(const std::optional<std::pair<Post, 
             shown.editTime = held->first.editTime;
             shown.editText = held->first.editText;
             shown.editSig = held->first.editSig;
+            shown.editFiles = held->first.editFiles;
         } else {
             shown.edited = false;
             shown.editTime = 0;
             shown.editText.clear();
             shown.editSig.clear();
+            shown.editFiles.clear();
         }
     }
     return std::make_pair(shown, Check::Valid);
@@ -689,6 +733,11 @@ QJsonObject opBody(const WaitingOp& op) {
     if (op.op == QLatin1String("post") || op.op == QLatin1String("edit") || op.op == QLatin1String("reply")) body["text"] = op.text;
     if (op.op == QLatin1String("react") || op.op == QLatin1String("unreact")) body["emoji"] = op.emoji;
     if (op.op == QLatin1String("reply")) body["thread"] = op.thread;
+    if (!op.files.isEmpty() && (op.op == QLatin1String("post") || op.op == QLatin1String("edit") || op.op == QLatin1String("reply"))) {
+        QJsonArray files;
+        for (const FileRef& f : op.files) files.append(QJsonObject{ { "id", f.id }, { "hash", f.hash } });
+        body["files"] = files;
+    }
     if (op.op == QLatin1String("role") || op.op == QLatin1String("kick") || op.op == QLatin1String("ban") || op.op == QLatin1String("unban"))
         body["target"] = QJsonObject{ { "fp", op.targetFp }, { "userId", op.targetId } };
     if (op.op == QLatin1String("role")) body["role"] = op.role;
@@ -706,6 +755,8 @@ QJsonObject opBody(const WaitingOp& op) {
 namespace {
     /** @return Whether a protocol 65 act read back has the fields its op needs (the 17g-5 ones are checked by the caller). */
     bool waitingShapeOk(const WaitingOp& op) {
+        if (!op.files.isEmpty() && op.op != QLatin1String("post") && op.op != QLatin1String("edit") && op.op != QLatin1String("reply"))
+            return false;
         if (op.op == QLatin1String("reply")) return isHexId(op.thread) && op.thread != op.postId && textFits(op.text);
         if (isHubAct(op.op) && (op.channel != op.hub || op.postId != op.opId)) return false;
         if (op.op == QLatin1String("role"))
@@ -779,6 +830,9 @@ QVector<WaitingOp> waitingFromJson(const QJsonArray& list) {
         op.name = cleanName(o.value(QLatin1String("name")).toString(), kChannelNameMax);
         op.type = o.value(QLatin1String("type")).toString();
         op.position = static_cast<int>(boundedInt(o.value(QLatin1String("position")), 0, 10000, -1));
+        const auto files = parseFiles(o.value(QLatin1String("files")));
+        if (!files) continue;
+        op.files = *files;
         const QString state = o.value(QLatin1String("state")).toString();
         op.state = state == QLatin1String("queued") ? WaitingOp::State::Queued
                  : state == QLatin1String("expired") ? WaitingOp::State::Expired
@@ -809,6 +863,85 @@ QHash<QString, qint64> readsFromJson(const QJsonObject& obj) {
         if (seq >= 0) out.insert(it.key(), seq);
     }
     return out;
+}
+
+// --- Files (protocol 66) -------------------------------------------------------------------------------------
+
+bool isBlobHash(const QString& hash) { return isLowerHex(hash, 64); }
+
+QString blobHash(const QByteArray& blob) {
+    unsigned char out[32];
+    crypto_generichash(out, sizeof(out), reinterpret_cast<const unsigned char*>(blob.constData()), static_cast<unsigned long long>(blob.size()),
+                       nullptr, 0);
+    return QString::fromLatin1(QByteArray(reinterpret_cast<const char*>(out), sizeof(out)).toHex());
+}
+
+QString hostFileId(const QString& hostFp, const QString& homeFp, const QString& attachmentId) {
+    if (!isHexId(attachmentId)) return {};
+    if (hostFp.isEmpty()) return attachmentId;
+    return synapsys::network::peer::parkedFileId(homeFp, attachmentId);
+}
+
+QString localFileId(const QString& hubKey, const QString& id, const QString& hash) {
+    static const QByteArray domain("SynapSYS/hub/file/local/v1");
+    const QByteArray what = domain + '\0' + hubKey.toUtf8() + '\0' + id.toLatin1() + ':' + hash.toLatin1();
+    unsigned char out[16];
+    crypto_generichash(out, sizeof(out), reinterpret_cast<const unsigned char*>(what.constData()), static_cast<unsigned long long>(what.size()),
+                       nullptr, 0);
+    return QString::fromLatin1(QByteArray(reinterpret_cast<const char*>(out), sizeof(out)).toHex());
+}
+
+QString viewText(const QString& hubKey, const QString& text, const QVector<FileRef>& files) {
+    // Only the files the post signed are ever named: anything else is zeros, which no fetch asks for.
+    return synapsys::utils::MessageMarkup::rewriteAttachmentIds(text, [&](const QString& id) {
+        for (const FileRef& f : files)
+            if (f.id == id) return localFileId(hubKey, f.id, f.hash);
+        return QString();
+    });
+}
+
+// --- Search (protocol 66) ------------------------------------------------------------------------------------
+
+QJsonObject searchBody(const QString& hostFp, const QString& hub, const SearchRequest& r, int offset) {
+    if (!isHostFp(hostFp) || !isHexId(hub) || !r.valid() || offset < 0) return {};
+    QJsonObject body{ { "hostFp", hostFp }, { "hub", hub }, { "offset", offset }, { "limit", kSearchPage } };
+    const QString words = r.text.trimmed();
+    if (!words.isEmpty()) body["text"] = words.left(kSearchTextMax);
+    if (isHexId(r.channel)) body["channel"] = r.channel;
+    if (isFingerprint(r.authorFp) && isUserId(r.authorId)) body["author"] = QJsonObject{ { "fp", r.authorFp }, { "userId", r.authorId } };
+    if (r.has == QLatin1String("file") || r.has == QLatin1String("image") || r.has == QLatin1String("link")) body["has"] = r.has;
+    if (r.before > 0) body["before"] = double(r.before);
+    if (r.after > 0) body["after"] = double(r.after);
+    if (!body.contains(QLatin1String("text")) && !body.contains(QLatin1String("author")) && !body.contains(QLatin1String("has"))) return {};
+    return body;
+}
+
+SearchPage parseSearch(const QJsonObject& obj, const QString& askedChannel) {
+    SearchPage page;
+    page.offset = countOf(obj.value(QLatin1String("offset")), 1000000);
+    page.total = countOf(obj.value(QLatin1String("total")), 10000000);
+    page.more = obj.value(QLatin1String("more")).toBool();
+    QSet<QString> seen;
+    int taken = 0;
+    for (const QJsonValue& v : obj.value(QLatin1String("posts")).toArray()) {
+        if (++taken > kSearchPage) break;
+        const QJsonObject o = v.toObject();
+        auto p = parsePost(o);
+        if (!p || p->deleted || p->removed || seen.contains(p->postId)) continue;
+        QString channel = o.value(QLatin1String("channel")).toString();
+        if (channel.isEmpty()) channel = askedChannel;
+        if (!isHexId(channel)) continue;
+        seen.insert(p->postId);
+        page.found.append({ *p, channel });
+    }
+    page.taken = std::min(int(obj.value(QLatin1String("posts")).toArray().size()), kSearchPage);
+    page.total = std::max(page.total, page.offset + int(page.found.size()));
+    taken = 0;
+    for (const QJsonValue& v : obj.value(QLatin1String("cards")).toArray()) {
+        if (++taken > kSearchPage * 4) break;
+        if (auto c = parseCard(v.toObject())) page.cards.append(*c);
+    }
+    return page;
 }
 
 }

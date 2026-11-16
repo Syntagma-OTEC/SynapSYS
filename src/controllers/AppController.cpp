@@ -1086,6 +1086,11 @@ void AppController::connectSignals() {
     hubUiController_->setReactionPicker([this](const QRect& anchor, std::function<void(const QString&)> chosen) {
         reactionController_->pick(anchor, std::move(chosen));
     });
+    // Hub files (17g-6b): the composer's uploads and the posts' files go through the same transfer, within this
+    // server's limit as it says it at login.
+    hubUiController_->setTransfer(attachmentTransfer_);
+    connect(messageController, &MessageController::attachmentLimitReceived, hubUiController_,
+            &synapsys::controller::HubUiController::setHomeMaxBytes);
     hubUiController_->connectSignals();
 
     // --- Files, profiles, blocks and endings with linked servers' people (17g-3a) -----
@@ -1554,6 +1559,7 @@ void AppController::leaveServer(bool toSignIn) {
     VideoPlayerDialog::closeAll();
     SoundQueue::stopAll();
     attachmentTransfer_->reset();
+    attachmentTransfer_->clearHubFiles();
     gifService_->reset();
     gifService_->setAvailable(false);
     synapsys::utils::AttachmentImages::instance().clear();

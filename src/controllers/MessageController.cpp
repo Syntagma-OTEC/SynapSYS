@@ -2000,7 +2000,9 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_HUB_THREADS_RESPONSE:
     case MAGIC_HUB_ROLES_RESPONSE:
     case MAGIC_HUB_OUT:
-    case MAGIC_HUB_ADMIN_ROLE_RESPONSE:    emit hubFrame(magic, obj); break;
+    case MAGIC_HUB_ADMIN_ROLE_RESPONSE:
+    case MAGIC_HUB_SEARCH_RESPONSE:        // protocol 66 (17g-6b)
+                                           emit hubFrame(magic, obj); break;
     case MAGIC_PLEXUS_PEERS_CHANGED:        emit plexusPeersChanged(); break;
     case MAGIC_PLEXUS_PROFILES_FETCH_RESPONSE:
     case MAGIC_PLEXUS_PROFILE_CHANGED:      handlePlexusProfiles(magic, obj); break;

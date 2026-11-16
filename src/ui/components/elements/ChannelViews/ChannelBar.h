@@ -80,6 +80,9 @@ public:
     /** @return A hub channel's Threads button (17g-6a). */
     QToolButton* hubThreadsButton() const { return hubThreads_; }
 
+    /** @return A hub channel's Search button (17g-6b). */
+    QToolButton* hubSearchButton() const { return hubSearch_; }
+
     /**
      * @brief The "Carried by [S] home and [K] alias · end-to-end encrypted" chip after a linked server's person's name
      *        (17g-2b, board PlexusDM), after a line; empty @p alias for none. Cleared by every other set…().
@@ -237,6 +240,9 @@ signals:
     /** @brief A hub channel's Threads button was clicked (17g-6a). */
     void hubThreadsClicked();
 
+    /** @brief A hub channel's Search button was clicked (17g-6b). */
+    void hubSearchClicked();
+
 protected:
     void paintEvent(QPaintEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
@@ -262,6 +268,7 @@ private:
     QToolButton* hubInfo_ = nullptr;
     QToolButton* hubPins_ = nullptr;     ///< 17g-6a: before Hub info, as the board has the Pinned button.
     QToolButton* hubThreads_ = nullptr;
+    QToolButton* hubSearch_ = nullptr;   ///< 17g-6b: the hub's search, first of the hub's buttons.
 
     /** @brief Shows or hides a hub channel's buttons (Pinned, Threads, Hub info), unchecked when they go. */
     void setHubButtons(bool shown);

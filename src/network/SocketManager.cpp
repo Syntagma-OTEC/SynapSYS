@@ -2526,6 +2526,7 @@ bool SocketManager::sendHubRequest(quint32 magic, const QJsonObject& body) {
         case MAGIC_HUB_THREADS:
         case MAGIC_HUB_ROLES:
         case MAGIC_HUB_ADMIN_ROLE:
+        case MAGIC_HUB_SEARCH:        // protocol 66 (17g-6b)
             sendSecureRequest(magic, QJsonDocument(body).toJson(QJsonDocument::Compact));
             return true;
         default:

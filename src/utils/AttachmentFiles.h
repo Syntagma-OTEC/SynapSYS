@@ -198,6 +198,16 @@ namespace synapsys::utils {
         /** @brief Drops what is known, and the ephemeral files, as at logout. */
         void clear();
 
+        /**
+         * @brief Where a channel's (or a hub's) file is kept on disk, sealed as it travelled, when it is there.
+         * @param id The file.
+         * @return The path; empty when no copy is kept here.
+         */
+        QString cachedPath(const QString& id) const { return existing(id, false); }
+
+        /** @return Whether a file failed only because its hub's host is away (17g-6b): it loads when the host is back. */
+        bool waitsForHost(const File& f) const { return hostAway_.contains(slotOf(f)); }
+
         /** @brief Lets files that failed for want of a connection try again. */
         void retryTransient();
 
@@ -233,6 +243,12 @@ namespace synapsys::utils {
          * @param attachmentId The file.
          */
         void saveFailed(const QString& attachmentId);
+
+        /**
+         * @brief A file could not be saved because its hub's host is away (17g-6b): it can be saved once the host is back.
+         * @param attachmentId The file.
+         */
+        void saveWaitsForHost(const QString& attachmentId);
 
     private:
         AttachmentFiles();
@@ -282,6 +298,7 @@ namespace synapsys::utils {
         QMultiHash<QString, File> waiting_;       ///< Descriptors waiting on a download, by id.
         QHash<QString, Status> status_;           ///< By slot, for what is loading, failed or saved.
         QHash<QString, bool> failed_;             ///< Failed slots; true when it will not come right.
+        QSet<QString> hostAway_;                  ///< Failed slots whose hub's host was away (HOST_OFFLINE): they load when it is back.
         QSet<QString> dmIds_;                     ///< Ids that belong to DMs.
         QSet<QString> ephemeralIds_;              ///< DM ids never to be kept past this login.
         QHash<QString, QString> pendingSaves_;    ///< Paths to save to once a fetch lands, by slot.

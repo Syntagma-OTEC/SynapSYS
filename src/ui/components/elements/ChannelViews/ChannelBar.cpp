@@ -226,6 +226,12 @@ ChannelBar::ChannelBar(QWidget* parent) : QWidget(parent) {
     info_->setCheckable(true);
     connect(info_, &QToolButton::clicked, this, &ChannelBar::infoClicked);
 
+    // A hub channel's Search (17g-6b), as local channels lead with theirs: the hub's search beside it.
+    hubSearch_ = callButton(u"search", "tooltip.hubSearch");
+    hubSearch_->setObjectName(QStringLiteral("channelBarInfo"));
+    hubSearch_->setCheckable(true);
+    connect(hubSearch_, &QToolButton::clicked, this, &ChannelBar::hubSearchClicked);
+
     // A hub channel's Pinned and Threads (17g-6a): the pins and the threads beside it, the board's Pinned first.
     hubPins_ = callButton(u"pin", "tooltip.hubPinned");
     hubPins_->setObjectName(QStringLiteral("channelBarInfo"));
@@ -350,6 +356,8 @@ bool ChannelBar::event(QEvent* event) {
         newMessage_->setText(QCoreApplication::translate("ChannelBar", "button.newMessage"));
         hubInfo_->setToolTip(QCoreApplication::translate("ChannelBar", "tooltip.hubInfo"));
         hubInfo_->setAccessibleName(hubInfo_->toolTip());
+        hubSearch_->setToolTip(QCoreApplication::translate("ChannelBar", "tooltip.hubSearch"));
+        hubSearch_->setAccessibleName(hubSearch_->toolTip());
         hubPins_->setToolTip(QCoreApplication::translate("ChannelBar", "tooltip.hubPinned"));
         hubPins_->setAccessibleName(hubPins_->toolTip());
         hubThreads_->setToolTip(QCoreApplication::translate("ChannelBar", "tooltip.hubThreads"));
@@ -463,6 +471,7 @@ int ChannelBar::widthFor(bool compact) const {
     if (call_->isVisible()) add(call_, 0);
     if (videoCall_->isVisible()) add(videoCall_, 0);
     if (info_->isVisible()) add(info_, 0);
+    if (hubSearch_->isVisible()) add(hubSearch_, 0);
     if (hubPins_->isVisible()) add(hubPins_, 0);
     if (hubThreads_->isVisible()) add(hubThreads_, 0);
     if (hubInfo_->isVisible()) add(hubInfo_, 0);
@@ -478,7 +487,7 @@ int ChannelBar::nameLeft() const {
 }
 
 int ChannelBar::nameRight() const {
-    const QWidget* rightEnd[] = { chips_, tabs_, more_, secondary_, action_, call_, videoCall_, info_, hubPins_, hubThreads_, hubInfo_,
+    const QWidget* rightEnd[] = { chips_, tabs_, more_, secondary_, action_, call_, videoCall_, info_, hubSearch_, hubPins_, hubThreads_, hubInfo_,
                                   newMessage_, membersButton_ };
     for (const QWidget* w : rightEnd)
         if (w->isVisible()) return w->x() - kRightGap;
@@ -577,7 +586,7 @@ void ChannelBar::setHub(bool announcement, const QString& channel, const QString
 
 void ChannelBar::setHubButtons(bool shown) {
     if (hubInfo_->isHidden() != shown) return;
-    for (QToolButton* b : { hubPins_, hubThreads_, hubInfo_ }) {
+    for (QToolButton* b : { hubSearch_, hubPins_, hubThreads_, hubInfo_ }) {
         if (!shown) b->setChecked(false);
         b->setVisible(shown);
     }

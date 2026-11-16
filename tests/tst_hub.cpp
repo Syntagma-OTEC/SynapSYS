@@ -12,10 +12,13 @@
 #include "src/model/Message.h"
 #include "src/controllers/hub/HubWire.h"
 #include "src/network/LocalVault.h"
+#include "src/network/PeerRef.h"
+#include "src/utils/MessageMarkup.h"
 #include "src/network/PlexusPeersStore.h"
 #include "src/network/SecureProtocol.h"
 
 #include <QJsonDocument>
+#include <QSignalSpy>
 #include <QStandardPaths>
 #include <QtTest>
 
@@ -1254,6 +1257,486 @@ private slots:
         QCOMPARE(body.value("text").toString(), op.text);
         QVERIFY(!body.contains("emoji"));
         QCOMPARE(QByteArray::fromBase64(body.value("sig").toString().toLatin1()), op.sig);
+    }
+
+    // --- 17g-6b, protocol 66: files and search (W/17G6B-VECTORS.md) ------------------------------------------------
+
+    // The blob hashes, the parked ids, and the three signed acts with files, each checked byte for byte.
+    void vectors66() {
+        const Keys host = fromSeed(kHostSeed), home = fromSeed(kHomeSeed), author = fromSeed(kAuthorSeed);
+        const QString homeFp = fpOf(home.pub);
+        QCOMPARE(homeFp, QStringLiteral("25843b3a196efcefbf5b1390d78db52babc290f100cb8455508ebcfb9923ba58"));
+        QByteArray blob2(256, 0), blob4(1000, 0x5a);
+        for (int i = 0; i < 256; ++i) blob2[i] = char(i);
+        const QString h1 = blobHash("first encrypted blob"), h2 = blobHash(blob2), h3 = blobHash("third encrypted blob"), h4 = blobHash(blob4);
+        QCOMPARE(h1, QStringLiteral("852b51a0e6b7b525fc248e23124a1d6ec12098f027f3360599558f7a08a5a5bf"));
+        QCOMPARE(h2, QStringLiteral("39a7eb9fedc19aabc83425c6755dd90e6f9d0c804964a1f4aaeea3b9fb599835"));
+        QCOMPARE(h3, QStringLiteral("6a34e37be592333ad6bb137348e62acf70d5092c7eb19ac9312774d030f34476"));
+        QCOMPARE(h4, QStringLiteral("b885d71b9fca7b7a20fea0e0f18855c1a296776268c827411ac61d1db6145c52"));
+
+        // The id the host keeps a file under: the upload's own on a hub hosted here, else the parked one.
+        const QString a1 = QStringLiteral("a1a2a3a4a5a6a7a8a9aaabacadaeafb0"), a2 = QStringLiteral("b1b2b3b4b5b6b7b8b9babbbcbdbebfc0");
+        const QString a3 = QStringLiteral("c1c2c3c4c5c6c7c8c9cacbcccdcecfd0"), a4 = QStringLiteral("d1d2d3d4d5d6d7d8d9dadbdcdddedfe0");
+        QCOMPARE(hostFileId(QString(), homeFp, a1), a1);
+        QCOMPARE(hostFileId(fpOf(host.pub), homeFp, QStringLiteral("f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff")), QStringLiteral("27011ccea8b19e9863a3de13abfada0f"));
+        const QString p3 = hostFileId(fpOf(host.pub), homeFp, a3), p4 = hostFileId(fpOf(host.pub), homeFp, a4);
+        QCOMPARE(p3, QStringLiteral("e23f1559bba60ec1ab59b2ee018df398"));
+        QCOMPARE(p4, QStringLiteral("6c8491a779ae24ec1dbd2b6ea0d903b2"));
+        QCOMPARE(synapsys::network::peer::parkedFileId(QStringLiteral("000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"),
+                                                       QStringLiteral("f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff")),
+                 QStringLiteral("fcf4e679abb16afc03d0ac570f003cf8"));
+        QVERIFY(hostFileId(QString(), homeFp, QStringLiteral("nothex")).isEmpty());
+
+        // Post with two files (hosted here).
+        WaitingOp post;
+        post.hostFp = QString();
+        post.hub = kHub;
+        post.channel = kChannel;
+        post.op = QStringLiteral("post");
+        post.postId = kPostId;
+        post.opId = kPostId;
+        post.timeMs = kTime;
+        post.text = QStringLiteral("two files ü");
+        post.files = { { a1, h1, 0 }, { a2, h2, 0 } };
+        QCOMPARE(payloadFor(post).toHex(), QByteArray("74776f2066696c657320c3bc0061316132613361346135613661376138613961616162616361646165616662303a383532623531613065366237623532356663323438653233313234613164366563313230393866303237663333363035393935353866376130386135613562660a62316232623362346235623662376238623962616262626362646265626663303a333961376562396665646331396161626338333432356336373535646439306536663964306338303439363461316634616165656133623966623539393833350a"));
+        QCOMPARE(payloadHash(payloadFor(post)).toHex(), QByteArray("e737fe6651fe653e98a5834fc8a8db54835159f6cc9a3712d0ed31989aa01fc4"));
+        const Act postAct{ host.pub, kHub, kChannel, home.pub, QStringLiteral("42"), QStringLiteral("post"), kPostId, kTime, payloadFor(post) };
+        QCOMPARE(actMessage(postAct).toHex(), QByteArray("53796e61705359532f706c657875732f6875622f706f73742f76310000002003a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b80000002030303131323233333434353536363737383839396161626263636464656566660000002030313233343536373839616263646566303132333435363738396162636465660000002029acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd700000002343200000004706f73740000002066656463626139383736353433323130666564636261393837363534333231300000000d3137363732323536303130303000000020e737fe6651fe653e98a5834fc8a8db54835159f6cc9a3712d0ed31989aa01fc4"));
+        const QByteArray postSig = signAct(author.priv, postAct);
+        QCOMPARE(postSig.toHex(), QByteArray("61f8483a566b65e4daa5291b6ca9392ece49904a58507d0dfc2e03fec0be7c443e4b548c5b9ea7001b1a41ead03e99b3f74cb3ff7a0b053e8f461d4b688c6006"));
+        // On the wire: files as [{id, hash}].
+        const QJsonArray wire = opBody(post).value("files").toArray();
+        QCOMPARE(wire.size(), 2);
+        QCOMPARE(wire[0].toObject().value("id").toString(), a1);
+        QCOMPARE(wire[1].toObject().value("hash").toString(), h2);
+
+        // Reply with two parked files (hosted elsewhere).
+        WaitingOp reply = post;
+        reply.op = QStringLiteral("reply");
+        reply.postId = QStringLiteral("aabbccddeeff00112233445566778899");
+        reply.thread = kPostId;
+        reply.text = QStringLiteral("a reply with files");
+        reply.files = { { p3, h3, 0 }, { p4, h4, 0 } };
+        QCOMPARE(payloadHash(payloadFor(reply)).toHex(), QByteArray("5a5f74781b95a77152de8653db8a782c59c9eca2582e58a4b9af99486e73da04"));
+        const Act replyAct{ host.pub, kHub, kChannel, home.pub, QStringLiteral("42"), QStringLiteral("reply"), reply.postId, kTime, payloadFor(reply) };
+        const QByteArray replySig = signAct(author.priv, replyAct);
+        QCOMPARE(replySig.toHex(), QByteArray("82461d9df15504dd316ae652cf3f8096876e726b03c45ebae66d699968909f4f5a3d37861269eb3d75161cff41315fb3f9377b41b0f19326fb7de77758b8430b"));
+
+        // Edit dropping a1, and one dropping everything (no files section at all).
+        WaitingOp edit = post;
+        edit.op = QStringLiteral("edit");
+        edit.timeMs = kTime + 1000;
+        edit.text = QStringLiteral("two files, one left");
+        edit.files = { { a2, h2, 0 } };
+        QCOMPARE(payloadHash(payloadFor(edit)).toHex(), QByteArray("f38d89bdb4ad7d4bf86911c9199647ef653770e43529c6b72ef2a0b14cb9f529"));
+        const Act editAct{ host.pub, kHub, kChannel, home.pub, QStringLiteral("42"), QStringLiteral("edit"), kPostId, kTime + 1000, payloadFor(edit) };
+        const QByteArray editSig = signAct(author.priv, editAct);
+        QCOMPARE(editSig.toHex(), QByteArray("dc6ff326502d5bd2cb0223bf8bfa99f64b7d06482494eeb7994eb6df0c4dfc5623992954f0cb8681a324f4ade593b37e8036aabdf67756450d77c06aefc21d0a"));
+        WaitingOp bare = edit;
+        bare.timeMs = kTime + 2000;
+        bare.text = QStringLiteral("no files left");
+        bare.files.clear();
+        QCOMPARE(payloadFor(bare).toHex(), QByteArray("6e6f2066696c6573206c656674"));
+        const Act bareAct{ host.pub, kHub, kChannel, home.pub, QStringLiteral("42"), QStringLiteral("edit"), kPostId, kTime + 2000, payloadFor(bare) };
+        QCOMPARE(signAct(author.priv, bareAct).toHex(), QByteArray("a14bb39d8b7a21559c621b861ae2231b020dbeac9744a5b42e0824ade1d31abe59a70844a62a34d3bab707af045e190944f65ffdb33f42e4eacdad201b939903"));
+
+        // The post as the host sends it after the edit: files as posted, edit.files as kept; both verify, a1 is not shown.
+        const Card card = vectorCard(home, host, author, homeFp);
+        auto files = [](const QVector<FileRef>& list) {
+            QJsonArray out;
+            for (const FileRef& f : list) out.append(QJsonObject{ { "id", f.id }, { "hash", f.hash }, { "size", 100 } });
+            return out;
+        };
+        QJsonObject obj{ { "seq", 1 }, { "postId", kPostId }, { "author", QJsonObject{ { "fp", homeFp }, { "userId", "42" } } },
+                         { "time", double(kTime) }, { "stored", double(kTime) }, { "text", post.text },
+                         { "sig", QString::fromLatin1(postSig.toBase64()) }, { "files", files(post.files) },
+                         { "edit", QJsonObject{ { "time", double(kTime + 1000) }, { "text", edit.text }, { "sig", QString::fromLatin1(editSig.toBase64()) },
+                                                { "files", files(edit.files) } } } };
+        auto p = parsePost(obj);
+        QVERIFY(p);
+        QCOMPARE(p->files.size(), 2);
+        QCOMPARE(p->shownFiles().size(), 1);
+        QCOMPARE(p->shownFiles().first().id, a2);
+        QCOMPARE(p->shownFiles().first().size, qint64(100));
+        const ServerKey key{ home.pub, KeySource::Own };
+        Verdict v = verifyPost(*p, host.pub, kHub, kChannel, { card }, key);
+        QCOMPARE(v.check, Check::Valid);
+        QVERIFY(v.editValid);
+
+        // The failing cases: files dropped from the post, swapped, a hash swapped, raw ids for parked ones, the edit over both.
+        Post dropped = *p;
+        dropped.files.clear();
+        QCOMPARE(verifyPost(dropped, host.pub, kHub, kChannel, { card }, key).check, Check::BadSignature);
+        Post swapped = *p;
+        std::swap(swapped.files[0], swapped.files[1]);
+        QCOMPARE(verifyPost(swapped, host.pub, kHub, kChannel, { card }, key).check, Check::BadSignature);
+        Post rehashed = *p;
+        rehashed.files[0].hash = h3;
+        QCOMPARE(verifyPost(rehashed, host.pub, kHub, kChannel, { card }, key).check, Check::BadSignature);
+        WaitingOp raw = reply;
+        raw.files = { { a3, h3, 0 }, { a4, h4, 0 } };
+        QVERIFY(!verifyAct(author.pub, Act{ host.pub, kHub, kChannel, home.pub, QStringLiteral("42"), QStringLiteral("reply"), reply.postId, kTime,
+                                             payloadFor(raw) }, replySig));
+        Post editOverBoth = *p;
+        editOverBoth.editFiles = p->files;
+        Verdict both = verifyPost(editOverBoth, host.pub, kHub, kChannel, { card }, key);
+        QCOMPARE(both.check, Check::Valid);
+        QVERIFY(!both.editValid);
+        // A forged edit is not applied: the post's own words and files stay (finding 10).
+        const auto merged = merge(std::nullopt, editOverBoth, both);
+        QVERIFY(merged);
+        QVERIFY(!merged->first.edited);
+        QCOMPARE(merged->first.shownFiles().size(), 2);
+
+        // An edit that dropped every file (edit.files absent): nothing shown, the edit verifies over its text alone.
+        QJsonObject none = obj;
+        none["edit"] = QJsonObject{ { "time", double(kTime + 2000) }, { "text", bare.text },
+                                    { "sig", QString::fromLatin1(signAct(author.priv, bareAct).toBase64()) } };
+        p = parsePost(none);
+        QVERIFY(p);
+        QVERIFY(p->shownFiles().isEmpty());
+        QVERIFY(verifyPost(*p, host.pub, kHub, kChannel, { card }, key).editValid);
+    }
+
+    // What a post's files are read as: bounded, well formed, an edit's only the post's; the view's ids.
+    void parsing66() {
+        const QString id1 = QStringLiteral("a1a2a3a4a5a6a7a8a9aaabacadaeafb0"), hash = QString(64, QLatin1Char('a'));
+        QVERIFY(parseFiles(QJsonValue())->isEmpty());
+        QVERIFY(!parseFiles(QJsonValue(QStringLiteral("x"))));
+        QVERIFY(!parseFiles(QJsonArray{ QJsonObject{ { "id", id1 }, { "hash", hash.toUpper() } } }));
+        QVERIFY(!parseFiles(QJsonArray{ QJsonObject{ { "id", id1 }, { "hash", hash } }, QJsonObject{ { "id", id1 }, { "hash", hash } } }));
+        QJsonArray eleven;
+        for (int i = 0; i < 11; ++i) eleven.append(QJsonObject{ { "id", QStringLiteral("%1").arg(i, 32, 16, QLatin1Char('0')) }, { "hash", hash } });
+        QVERIFY(!parseFiles(eleven));
+        eleven.removeLast();
+        QCOMPARE(parseFiles(eleven)->size(), 10);
+
+        // A post whose files do not read is not read; an edit naming a file the post lacks is not either.
+        QJsonObject obj{ { "seq", 1 }, { "postId", kPostId }, { "author", QJsonObject{ { "fp", "" }, { "userId", "42" } } },
+                         { "time", double(kTime) }, { "text", "x" }, { "sig", QString::fromLatin1(QByteArray(64, 1).toBase64()) },
+                         { "files", QJsonArray{ QJsonObject{ { "id", id1 }, { "hash", hash } } } } };
+        QVERIFY(parsePost(obj));
+        QJsonObject badFiles = obj;
+        badFiles["files"] = QJsonArray{ QJsonObject{ { "id", "zz" }, { "hash", hash } } };
+        QVERIFY(!parsePost(badFiles));
+        QJsonObject added = obj;
+        added["edit"] = QJsonObject{ { "time", double(kTime + 1) }, { "text", "y" }, { "sig", QString::fromLatin1(QByteArray(64, 2).toBase64()) },
+                                     { "files", QJsonArray{ QJsonObject{ { "id", QString(32, QLatin1Char('b')) }, { "hash", hash } } } } };
+        QVERIFY(!parsePost(added));
+        // Deleted and removed posts carry no files.
+        QJsonObject removed = obj;
+        removed["removed"] = QJsonObject{ { "time", double(kTime) } };
+        QVERIFY(parsePost(removed)->files.isEmpty());
+
+        // The view: a listed file by a local id bound to its hub and hash, anything else zeros.
+        const QString key = hubKey(QString(), kHub);
+        const QString local = localFileId(key, id1, hash);
+        QVERIFY(isHexId(local));
+        QVERIFY(local != localFileId(hubKey(QString(64, QLatin1Char('1')), kHub), id1, hash));
+        QVERIFY(local != localFileId(key, id1, QString(64, QLatin1Char('b'))));
+        const QString key32(32, QLatin1Char('k'));
+        namespace markup = synapsys::utils::MessageMarkup;
+        markup::Attachment a;
+        a.id = id1;
+        a.key = QByteArray(32, 7);
+        a.type = QStringLiteral("png");
+        a.width = a.height = 10;
+        a.bytes = 100;
+        a.name = QStringLiteral("x.png");
+        markup::Attachment stranger = a;
+        stranger.id = QString(32, QLatin1Char('c'));
+        const QString text = markup::withAttachments({ a, stranger }, QStringLiteral("words"));
+        const QVector<markup::Attachment> shown = markup::attachments(viewText(key, text, { { id1, hash, 0 } }));
+        QCOMPARE(shown.size(), 2);
+        QCOMPARE(shown[0].id, local);
+        QCOMPARE(shown[1].id, QString(32, QLatin1Char('0')));
+        QCOMPARE(markup::body(viewText(key, text, {})), QStringLiteral("words"));
+    }
+
+    // Search: the request's body, the answer read (channel per post, deleted ones out), bounds.
+    void search66() {
+        SearchRequest r;
+        QVERIFY(searchBody(QString(), kHub, r, 0).isEmpty());   // asks for nothing
+        r.channel = kChannel;
+        QVERIFY(searchBody(QString(), kHub, r, 0).isEmpty());   // a channel alone is not a search
+        r.text = QStringLiteral("  hello  ");
+        r.has = QStringLiteral("image");
+        r.authorFp = QString(64, QLatin1Char('a'));
+        r.authorId = QStringLiteral("42");
+        r.before = 5000;
+        const QJsonObject body = searchBody(QString(), kHub, r, 25);
+        QCOMPARE(body.value("text").toString(), QStringLiteral("hello"));
+        QCOMPARE(body.value("channel").toString(), kChannel);
+        QCOMPARE(body.value("has").toString(), QStringLiteral("image"));
+        QCOMPARE(body.value("author").toObject().value("userId").toString(), QStringLiteral("42"));
+        QCOMPARE(body.value("offset").toInt(), 25);
+        QCOMPARE(body.value("limit").toInt(), kSearchPage);
+        QVERIFY(!body.contains("after"));
+        SearchRequest odd;
+        odd.has = QStringLiteral("video");
+        QVERIFY(searchBody(QString(), kHub, odd, 0).isEmpty());
+
+        auto post = [](int seq, const QString& channel, bool reply) {
+            QJsonObject o{ { "seq", seq }, { "postId", QStringLiteral("%1").arg(seq, 32, 16, QLatin1Char('0')) },
+                           { "author", QJsonObject{ { "fp", "" }, { "userId", "42" } } }, { "time", double(kTime) }, { "text", "hello" },
+                           { "sig", QString::fromLatin1(QByteArray(64, 1).toBase64()) } };
+            if (!channel.isEmpty()) o["channel"] = channel;
+            if (reply) o["thread"] = kPostId;
+            return o;
+        };
+        QJsonObject deleted{ { "seq", 9 }, { "postId", QString(32, QLatin1Char('9')) }, { "author", QJsonObject{ { "fp", "" }, { "userId", "42" } } },
+                             { "del", QJsonObject{ { "time", 1 }, { "sig", QString::fromLatin1(QByteArray(64, 3).toBase64()) } } }, { "channel", kChannel } };
+        const QJsonObject answer{ { "status", "success" }, { "offset", 0 }, { "total", 7 }, { "more", true },
+                                  { "posts", QJsonArray{ post(1, kChannel, false), post(2, QString(), true), deleted, post(3, "nope", false) } } };
+        SearchPage page = parseSearch(answer, QString());
+        QCOMPARE(page.found.size(), 1);   // no channel and a bad one are left out, as is the deleted one
+        QCOMPARE(page.found[0].channel, kChannel);
+        QCOMPARE(page.total, 7);
+        QVERIFY(page.more);
+        page = parseSearch(answer, kChannel);   // a search of one channel places the post without one
+        QCOMPARE(page.found.size(), 2);
+        QVERIFY(page.found[1].post.isReply());
+    }
+
+    // The controller: posts with files on the wire, edits that keep or drop only, Retry asks for an upload, search pages.
+    void controller66() {
+        const Keys own = fromSeed(kHomeSeed), author = fromSeed(kAuthorSeed);
+        const QString ownFp = fpOf(own.pub);
+        synapsys::controller::HubController hubs;
+        QVector<QPair<quint32, QJsonObject>> sent;
+        hubs.setSender([&](quint32 magic, const QJsonObject& body) { sent.append({ magic, body }); return true; });
+        synapsys::controller::HubController::Identity id;
+        id.serverKey = [&] { return own.pub; };
+        id.userId = [] { return QStringLiteral("42"); };
+        id.username = [] { return QStringLiteral("kestrel"); };
+        id.signPrivateKey = [&] { return author.priv; };
+        id.signPublicKey = [&] { return author.pub; };
+        id.homeName = [] { return QStringLiteral("Syntagma"); };
+        hubs.setIdentity(id);
+        hubs.onConnected();
+        const QString hub = kHub, key = hubKey(QString(), hub);
+        const QString other = QStringLiteral("22222222222222222222222222222222");
+        const QJsonObject lobby{ { "id", kChannel }, { "name", "lobby" }, { "type", "text" }, { "position", 0 }, { "last", 1 } };
+        const QJsonObject second{ { "id", other }, { "name", "media" }, { "type", "text" }, { "position", 1 }, { "last", 0 } };
+        hubs.onFrame(MAGIC_HUB_LIST_RESPONSE, QJsonObject{ { "status", "success" }, { "hubs", QJsonArray{ QJsonObject{
+            { "hub", hub }, { "hostFp", "" }, { "name", "Here" }, { "joined", true }, { "maxFileMb", 25 },
+            { "channels", QJsonArray{ lobby, second } } } } } });
+        QCOMPARE(hubs.hub(key)->maxFileMb, 25);
+        QVERIFY(hubs.open(key, kChannel));
+        const Card me = makeCard(own, own.pub, hub, author.pub, ownFp, QStringLiteral("42"), QStringLiteral("kestrel"), QString(), QString());
+        const QJsonObject meJson{ { "fp", me.fp }, { "userId", me.userId }, { "username", me.username }, { "displayName", "" }, { "avatarHash", "" },
+                                  { "signPub", QString::fromLatin1(me.signPub.toBase64()) }, { "issuedAt", double(me.issuedAt) },
+                                  { "cardSig", QString::fromLatin1(me.cardSig.toBase64()) } };
+        hubs.onFrame(MAGIC_HUB_MEMBERS_RESPONSE, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "total", 1 },
+                                                             { "members", QJsonArray{ meJson } } });
+
+        // A post with two files: signed with them, both on the wire; eleven are refused before anything goes.
+        const QString hash = blobHash("blob"), id1 = QString(32, QLatin1Char('1')), id2 = QString(32, QLatin1Char('2'));
+        sent.clear();
+        using AE = synapsys::controller::HubController::ActError;
+        QCOMPARE(hubs.post(QStringLiteral("with files"), { { id1, hash, 0 }, { id2, hash, 0 } }), AE::None);
+        const QJsonObject body = sent.last().second;
+        QCOMPARE(body.value("files").toArray().size(), 2);
+        const WaitingOp* w = hubs.waitingOp(body.value("opId").toString());
+        QVERIFY(w);
+        const Act signedPost{ own.pub, hub, kChannel, own.pub, QStringLiteral("42"), QStringLiteral("post"), w->postId, w->timeMs, payloadFor(*w) };
+        QVERIFY(verifyAct(author.pub, signedPost, w->sig));
+        QVERIFY(payloadFor(*w).contains('\0'));
+        QVector<FileRef> many;
+        for (int i = 0; i < 11; ++i) many.append({ QStringLiteral("%1").arg(i, 32, 16, QLatin1Char('0')), hash, 0 });
+        QCOMPARE(hubs.post(QStringLiteral("x"), many), AE::Full);
+
+        // The post comes back: an edit keeps a file or drops it, never adds one.
+        QJsonObject stored{ { "seq", 1 }, { "postId", w->postId }, { "author", QJsonObject{ { "fp", ownFp }, { "userId", "42" } } },
+                            { "time", double(w->timeMs) }, { "stored", double(w->timeMs) }, { "text", w->text },
+                            { "sig", QString::fromLatin1(w->sig.toBase64()) },
+                            { "files", QJsonArray{ QJsonObject{ { "id", id1 }, { "hash", hash }, { "size", 4 } },
+                                                   QJsonObject{ { "id", id2 }, { "hash", hash }, { "size", 4 } } } } };
+        const QString postId = w->postId;
+        hubs.onFrame(MAGIC_HUB_EVENT, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "channel", kChannel }, { "kind", "post" }, { "post", stored } });
+        QCOMPARE(hubs.checkOf(1), Check::Valid);
+        QCOMPARE(hubs.posts().first().shownFiles().size(), 2);
+        QCOMPARE(hubs.edit(postId, QStringLiteral("added"), { { QString(32, QLatin1Char('3')), hash, 0 } }), AE::NotAllowed);
+        sent.clear();
+        QCOMPARE(hubs.edit(postId, QStringLiteral("one left"), { { id2, hash, 0 } }), AE::None);
+        QCOMPARE(sent.last().second.value("files").toArray().size(), 1);
+
+        // A failed post with files: Retry asks for its files again, then goes with the new ids, signed again.
+        QCOMPARE(hubs.post(QStringLiteral("again"), { { id1, hash, 0 } }), AE::None);
+        const QString opId = sent.last().second.value("opId").toString();
+        hubs.onFrame(MAGIC_HUB_OP_STATE, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "opId", opId }, { "state", "expired" } });
+        QSignalSpy wanted(&hubs, &synapsys::controller::HubController::reuploadWanted);
+        sent.clear();
+        hubs.retry(opId);
+        QCOMPARE(wanted.size(), 1);
+        QVERIFY(sent.isEmpty());   // nothing goes before the files are up again
+        const QString fresh = QString(32, QLatin1Char('4'));
+        hubs.retryWith(opId, QStringLiteral("again"), { { fresh, hash, 0 } });
+        QCOMPARE(sent.size(), 1);
+        const QJsonObject again = sent.last().second;
+        QVERIFY(again.value("opId").toString() != opId);
+        QCOMPARE(again.value("files").toArray().first().toObject().value("id").toString(), fresh);
+        const WaitingOp* retried = hubs.waitingOp(again.value("opId").toString());
+        QVERIFY(retried && retried->retried);
+        QVERIFY(verifyAct(author.pub, Act{ own.pub, hub, kChannel, own.pub, QStringLiteral("42"), QStringLiteral("post"), retried->postId,
+                                            retried->timeMs, payloadFor(*retried) }, retried->sig));
+
+        // Search (review 4): one on the wire; one typed over meanwhile waits and goes when the first is answered (that
+        // answer dropped); results checked in their own channel; one in a channel not of this hub left out.
+        QSignalSpy changed(&hubs, &synapsys::controller::HubController::searchChanged);
+        SearchRequest r;
+        r.text = QStringLiteral("with");
+        sent.clear();
+        hubs.search(r);
+        r.text = QStringLiteral("files");
+        hubs.search(r);
+        QCOMPARE(sent.size(), 1);
+        QCOMPARE(sent.last().first, quint32(MAGIC_HUB_SEARCH));
+        QCOMPARE(sent.last().second.value("text").toString(), QStringLiteral("with"));
+        QJsonObject inOther = stored;
+        inOther["channel"] = other;   // signed for lobby: fails in media
+        QJsonObject inLobby = stored;
+        inLobby["channel"] = kChannel;
+        QJsonObject stranger = stored;
+        stranger["channel"] = QString(32, QLatin1Char('f'));
+        const QJsonObject page{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "offset", 0 }, { "total", 3 }, { "more", true },
+                                { "posts", QJsonArray{ inLobby, stranger } } };
+        hubs.onFrame(MAGIC_HUB_SEARCH_RESPONSE, page);   // the first one's answer: stale, the newest goes now
+        QVERIFY(!hubs.searchState().loaded);
+        QCOMPARE(sent.size(), 2);
+        QCOMPARE(sent.last().second.value("text").toString(), QStringLiteral("files"));
+        QCOMPARE(sent.last().second.value("limit").toInt(), kSearchPage);
+        QJsonObject otherHub = page;
+        otherHub["hub"] = QString(32, QLatin1Char('9'));
+        hubs.onFrame(MAGIC_HUB_SEARCH_RESPONSE, otherHub);   // not the one on the wire
+        QVERIFY(!hubs.searchState().loaded);
+        hubs.onFrame(MAGIC_HUB_SEARCH_RESPONSE, page);
+        QVERIFY(hubs.searchState().loaded);
+        QCOMPARE(hubs.searchState().found.size(), 1);
+        QCOMPARE(hubs.searchCheckOf(postId), Check::Valid);
+        QCOMPARE(hubs.searchState().next, 2);
+        sent.clear();
+        hubs.loadMoreSearch();
+        QCOMPARE(sent.last().second.value("offset").toInt(), 2);
+        QJsonObject later = inOther;
+        later["postId"] = QString(32, QLatin1Char('e'));
+        later["seq"] = 5;
+        hubs.onFrame(MAGIC_HUB_SEARCH_RESPONSE, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "offset", 2 },
+                                                            { "total", 9 }, { "more", true }, { "posts", QJsonArray{ later } } });
+        QCOMPARE(hubs.searchState().found.size(), 2);
+        QCOMPARE(hubs.searchCheckOf(QString(32, QLatin1Char('e'))), Check::BadSignature);
+
+        // Review 7: a later page's failure keeps what was found (moreError), nothing more is asked.
+        hubs.loadMoreSearch();
+        hubs.onFrame(MAGIC_HUB_SEARCH_RESPONSE, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "offset", 3 }, { "error", "HOST_OFFLINE" } });
+        QCOMPARE(hubs.searchState().found.size(), 2);
+        QVERIFY(hubs.searchState().error.isEmpty());
+        QCOMPARE(hubs.searchState().moreError, QStringLiteral("HOST_OFFLINE"));
+        QVERIFY(!hubs.searchState().more);
+        QVERIFY(!hubs.searchState().pending);
+
+        // An answer for another page than asked is a failure, said (never a spinner left waiting).
+        hubs.search(r);
+        const int before = int(changed.size());
+        hubs.onFrame(MAGIC_HUB_SEARCH_RESPONSE, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "offset", 7 },
+                                                            { "posts", QJsonArray{} } });
+        QVERIFY(changed.size() > before);
+        QCOMPARE(hubs.searchState().error, QStringLiteral("SERVER_ERROR"));
+        QVERIFY(!hubs.searchState().pending);
+
+        // Paging stops at the host's reach: offset + limit never past 500; the next page starts where the posts read ended.
+        hubs.search(r);
+        QJsonArray junk;
+        for (int i = 0; i < kSearchPage; ++i) junk.append(QJsonObject{ { "seq", "x" } });   // read as posts, none valid
+        int asked = 0;
+        for (int round = 0; round < 30 && hubs.searchState().pending; ++round) {
+            const QJsonObject q = sent.last().second;
+            QVERIFY(q.value("offset").toInt() + q.value("limit").toInt() <= kSearchReach);
+            asked = q.value("offset").toInt();
+            hubs.onFrame(MAGIC_HUB_SEARCH_RESPONSE, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub },
+                                                                { "offset", asked }, { "total", 1000 }, { "more", true }, { "posts", junk } });
+            hubs.loadMoreSearch();
+        }
+        QCOMPARE(asked, kSearchReach - kSearchPage);
+        QCOMPARE(hubs.searchState().next, kSearchReach);
+        QVERIFY(!hubs.searchState().more);
+
+        // The host's index building: RATE_LIMITED with retryAfterSeconds is waited out, the page still searching, asked again.
+        hubs.search(r);
+        sent.clear();
+        hubs.onFrame(MAGIC_HUB_SEARCH_RESPONSE, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "offset", 0 }, { "error", "RATE_LIMITED" },
+                                                            { "retryAfterSeconds", 1 } });
+        QVERIFY(hubs.searchState().pending);
+        QVERIFY(hubs.searchState().error.isEmpty());
+        QVERIFY(sent.isEmpty());
+        QVERIFY(QTest::qWaitFor([&] { return !sent.isEmpty(); }, 2500));
+        QCOMPARE(sent.last().first, quint32(MAGIC_HUB_SEARCH));
+        QCOMPARE(sent.last().second.value("text").toString(), r.text);
+        // A newer search meanwhile cancels a waiting retry.
+        hubs.onFrame(MAGIC_HUB_SEARCH_RESPONSE, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "offset", 0 }, { "error", "RATE_LIMITED" },
+                                                            { "retryAfterSeconds", 1 } });
+        hubs.clearSearch();
+        sent.clear();
+        QTest::qWait(1300);
+        QVERIFY(sent.isEmpty());
+
+        // A search on its way when the connection goes is said lost.
+        hubs.search(r);
+        QVERIFY(hubs.searchState().pending);
+        hubs.onDisconnected();
+        QVERIFY(!hubs.searchState().pending);
+        QCOMPARE(hubs.searchState().error, QStringLiteral("DISCONNECTED"));
+        hubs.onConnected();
+
+        // Errors: the host away is said, the search kept for its return; another hub's answer is not this one's.
+        hubs.search(r);
+        hubs.onFrame(MAGIC_HUB_SEARCH_RESPONSE, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "error", "HOST_OFFLINE" } });
+        QCOMPARE(hubs.searchState().error, QStringLiteral("HOST_OFFLINE"));
+        QVERIFY(hubs.searchState().found.isEmpty());
+        hubs.close();
+        QVERIFY(!hubs.searchState().loaded);
+        QVERIFY(changed.size() >= 4);
+    }
+
+    // Review 2: a forged edit held while its author's card was missing is taken off once the post checks Valid — in the
+    // pins (and every other list), not only in the channel's.
+    void forgedEditStrippedOnRecheck66() {
+        const Keys own = fromSeed(kHomeSeed), author = fromSeed(kAuthorSeed);
+        const QString ownFp = fpOf(own.pub);
+        synapsys::controller::HubController hubs;
+        QVector<QPair<quint32, QJsonObject>> sent;
+        hubs.setSender([&](quint32 magic, const QJsonObject& body) { sent.append({ magic, body }); return true; });
+        synapsys::controller::HubController::Identity id;
+        id.serverKey = [&] { return own.pub; };
+        id.userId = [] { return QStringLiteral("42"); };
+        id.signPrivateKey = [&] { return author.priv; };
+        id.homeName = [] { return QStringLiteral("Syntagma"); };
+        hubs.setIdentity(id);
+        hubs.onConnected();
+        const QString hub = kHub, key = hubKey(QString(), hub);
+        hubs.onFrame(MAGIC_HUB_LIST_RESPONSE, QJsonObject{ { "status", "success" }, { "hubs", QJsonArray{ QJsonObject{
+            { "hub", hub }, { "hostFp", "" }, { "name", "Here" }, { "joined", true },
+            { "channels", QJsonArray{ QJsonObject{ { "id", kChannel }, { "name", "lobby" }, { "type", "text" }, { "last", 1 } } } } } } } });
+        QVERIFY(hubs.open(key, kChannel));
+        hubs.setPinsShown(true);
+        const Act a{ own.pub, hub, kChannel, own.pub, QStringLiteral("42"), QStringLiteral("post"), kPostId, kTime, QByteArray("real words") };
+        const QJsonObject pinned{ { "seq", 1 }, { "postId", kPostId }, { "author", QJsonObject{ { "fp", ownFp }, { "userId", "42" } } },
+                                  { "time", double(kTime) }, { "text", "real words" }, { "pinned", true },
+                                  { "sig", QString::fromLatin1(signAct(author.priv, a).toBase64()) },
+                                  { "edit", QJsonObject{ { "time", double(kTime + 5) }, { "text", "forged words" },
+                                                         { "sig", QString::fromLatin1(QByteArray(64, 7).toBase64()) } } } };
+        hubs.onFrame(MAGIC_HUB_PINS_RESPONSE, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "channel", kChannel },
+                                                          { "posts", QJsonArray{ pinned } } });
+        QCOMPARE(hubs.pins().posts.size(), 1);
+        QCOMPARE(hubs.pins().checks.value(kPostId), Check::NoCard);   // no card yet: not shown, kept as it came
+        const Card me = makeCard(own, own.pub, hub, author.pub, ownFp, QStringLiteral("42"), QStringLiteral("kestrel"), QString(), QString());
+        hubs.onFrame(MAGIC_HUB_MEMBERS_RESPONSE, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "total", 1 },
+            { "members", QJsonArray{ QJsonObject{ { "fp", me.fp }, { "userId", me.userId }, { "username", me.username }, { "displayName", "" },
+                                                  { "avatarHash", "" }, { "signPub", QString::fromLatin1(me.signPub.toBase64()) },
+                                                  { "issuedAt", double(me.issuedAt) }, { "cardSig", QString::fromLatin1(me.cardSig.toBase64()) } } } } });
+        QCOMPARE(hubs.pins().checks.value(kPostId), Check::Valid);
+        QVERIFY(!hubs.pins().posts.first().edited);
+        QCOMPARE(hubs.pins().posts.first().shownText(), QStringLiteral("real words"));
     }
 };
 

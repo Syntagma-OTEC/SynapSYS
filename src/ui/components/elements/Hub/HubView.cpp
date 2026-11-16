@@ -130,7 +130,8 @@ HubView::HubView(QWidget* parent) : QWidget(parent) {
         view_->viewport()->update();
     });
 
-    // The composer: no files, no GIFs in a hub (17g-6); the host's name at its right end.
+    // The composer: files while the host's cap allows them (17g-6b), no GIFs in a hub; the cap and the host's name at
+    // its right end.
     composer_ = new DynQTextEdit(this);
     composer_->setObjectName(QStringLiteral("hubComposer"));
     composer_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
@@ -139,10 +140,8 @@ HubView::HubView(QWidget* parent) : QWidget(parent) {
     composer_->setMinimumHeight(32);
     composer_->setMaximumHeight(200);
     capLine_ = composer_->findChild<QLabel*>(QStringLiteral("composerCapLine"));
-    connect(composer_, &DynQTextEdit::enterPressed, this, [this] {
-        const QString text = composer_->toPlainText();
-        if (!text.trimmed().isEmpty()) emit sendRequested(text);
-    });
+    // Words alone, or files with none: whoever sends decides (an empty one with nothing attached does nothing).
+    connect(composer_, &DynQTextEdit::enterPressed, this, [this] { emit sendRequested(composer_->toPlainText()); });
     connect(composer_, &DynQTextEdit::escapePressed, this, &HubView::escapePressed);
     v->addWidget(composer_);
 
@@ -179,6 +178,10 @@ void HubView::setComposer(const QString& placeholder, const QString& right, bool
         capLine_->style()->polish(capLine_);
     }
     composer_->setEnabled(enabled);
+}
+
+void HubView::setFilesEnabled(bool enabled) {
+    composer_->setAttachmentsEnabled(enabled);
 }
 
 void HubView::fitList() {

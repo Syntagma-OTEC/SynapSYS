@@ -27,6 +27,7 @@
 #include "src/utils/MessageMarkup.h"
 
 #include <QByteArray>
+#include <QHash>
 #include <QObject>
 #include <QPixmap>
 #include <QSize>
@@ -34,6 +35,7 @@
 #include <QStringList>
 #include <QVector>
 
+#include <functional>
 #include <optional>
 
 class DynQTextEdit;
@@ -155,6 +157,12 @@ namespace synapsys::controller {
         /** @return The server's ids for everything uploaded, which a channel message lists in clear. */
         QStringList attachmentIds() const;
 
+        /**
+         * @return For a hub's uploads (AttachmentTransfer::hubTarget()), the hash of each blob as sent by the server's id
+         *         for it, which the post signs (protocol 66); empty for anything else.
+         */
+        QHash<QString, QString> blobHashes() const;
+
         /** @return The pictures and videos that are uploaded, in the order they were added; a video with its poster. */
         QVector<Ready> readyInOrder() const;
 
@@ -181,8 +189,9 @@ namespace synapsys::controller {
          * @brief The message has gone: keeps this client's copies and empties the tray.
          * @param dm Whether it went to a DM.
          * @param persist For a DM, whether the conversation is kept.
+         * @param keepAs The id each copy is kept under, from the server's (a hub's post names its own); none keeps the server's.
          */
-        void commitSent(bool dm, bool persist);
+        void commitSent(bool dm, bool persist, const std::function<QString(const QString&)>& keepAs = {});
 
         /** @brief Discards everything attached, and what the server holds of it. */
         void clear();
@@ -249,6 +258,7 @@ namespace synapsys::controller {
             QString    posterKey;    ///< A video's poster item, or a sound's cover; empty for none.
             QString    videoKey;     ///< A poster's video or sound item.
             QString    uploadRef;
+            QString    blobHash;     ///< A hub's upload: the blob's hash as sent (protocol 66).
             QPixmap    thumb;
             double     progress = 0;
             QString    error;

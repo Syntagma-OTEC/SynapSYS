@@ -3,7 +3,8 @@
  * @brief The Plexus Hub screens (17g-5): the Hubs tab and its list, the Join pop-up, a hub channel's header, posts,
  *        composer and side panel, the host-offline page; 17g-6a: the members' menu with ranks, kick and ban, the hover
  *        bar's Reply in thread, Pin and Remove, the Pinned and Threads pages and the open thread beside the channel,
- *        Edit channels from the Hubs list, blocked people hidden; wired to HubController, which holds the state.
+ *        Edit channels from the Hubs list, blocked people hidden; 17g-6b: files in the composer and in posts, Retry of a
+ *        post with files, the Search page; wired to HubController, which holds the state.
  * @author SashexSRB
  */
 
@@ -19,11 +20,14 @@
 #include <QString>
 
 #include <functional>
+#include <optional>
 
 #include "src/controllers/hub/HubController.h"
 
 class ChatPage;
+class DynQTextEdit;
 class HubChannelsDialog;
+class SearchPanel;
 class HubJoinDialog;
 class HubSidePanel;
 class PinsPanel;
@@ -31,11 +35,17 @@ class QMenu;
 class ThreadListPanel;
 class ThreadPanel;
 class UiMessageModel;
+class UiMessageView;
 
+namespace synapsys::network { class AttachmentTransfer; }
 namespace synapsys::session { class ClientSession; }
 namespace synapsys::ui { class IUserPrompts; }
 
 namespace synapsys::controller {
+
+    class ComposerAttachments;
+    class HubSearchUi;
+    class InlineVideo;
 
     /**
      * @class HubUiController
@@ -80,8 +90,8 @@ namespace synapsys::controller {
         /** @return The explanation "Why?" opens for a quiet row, for the UI harness. */
         QString whyText(const QString& rowId) const;
 
-        /** @brief What the right column shows beside an open hub channel (17g-6a). */
-        enum class Side { None, Members, Pins, Threads, Thread };
+        /** @brief What the right column shows beside an open hub channel (17g-6a; Search 17g-6b). */
+        enum class Side { None, Members, Pins, Threads, Thread, Search };
 
         /** @brief Shows @p side beside the channel; Thread only while a thread is open. */
         void setSide(Side side);
@@ -129,6 +139,27 @@ namespace synapsys::controller {
 
         /** @brief A PLEXUS_USER_BLOCK answer: taken only while a block from here waits for it. */
         void onUserBlockAnswered(const QJsonObject& obj);
+
+        /** @brief Where files go and come from (17g-6b): the composer's uploads, the posts' files. Call before connectSignals(). */
+        void setTransfer(network::AttachmentTransfer* transfer);
+
+        /** @brief The largest file this server takes, as it said at login. */
+        void setHomeMaxBytes(qint64 bytes);
+
+        /** @return The hub composer's files, for the UI harness; null before setTransfer(). */
+        ComposerAttachments* attachments() const { return main_.files; }
+
+        /** @return The open thread's composer's files, for the UI harness; null before setTransfer(). */
+        ComposerAttachments* replyAttachments() const { return reply_.files; }
+
+        /** @return The hub's Search page, for the UI harness. */
+        SearchPanel* searchPanel() const { return searchPanel_; }
+
+        /** @return The Search page's controller, for the UI harness. */
+        HubSearchUi* searchUi() const { return search_; }
+
+        /** @return The largest file the open hub takes from here (F5, F7): 0 for none now. */
+        qint64 fileCap() const;
 
     private:
         void refreshList();
@@ -196,6 +227,75 @@ namespace synapsys::controller {
         /** @return "name@alias" of a member, or just the name for this server's people. */
         QString addressOf(const QString& hubKey, const QString& fp, const QString& userId) const;
 
+        /** @brief Names a post's files to the transfer: fetched from the hub's host, checked against their hashes. */
+        void registerFiles(const QString& hubKey, const QVector<hubwire::FileRef>& files);
+
+        /** @brief Sends the composer's words with the files attached, once all are uploaded (17g-6b). */
+        void sendWithFiles(const QString& text);
+
+        /** @return @p body behind the file tokens of @p oldText: an edit keeps the post's files (F3). */
+        static QString keepTokens(const QString& oldText, const QString& body);
+
+        /** @brief Uploads a failed post's files again from this device's copies, then sends it again (F2: Retry). */
+        void reupload(const QString& opId);
+
+        /** @brief Opens what the Search page found: its channel, its thread, the post. */
+        void openFound(const QString& channelId, const QString& postId, const QString& threadRoot);
+
+        /** @brief Goes to a post (or its thread) that was asked for when it is there; false while it is not. */
+        bool jumpTo(const QString& postId, const QString& threadRoot);
+
+        /** @brief Wires a hub list's file and picture actions: view, save, show in folder, play. */
+        void wireFiles(UiMessageDelegate* delegate, UiMessageView* view);
+
+        /** @brief The composer's "+", drops and pastes: files for the open hub, within its cap. */
+        bool prepareAttach();
+
+        /** @brief One composer's files: where they go (hub, channel, the thread for replies), and a send waiting for them. */
+        struct Tray {
+            ComposerAttachments* files = nullptr;
+            QString hub;
+            QString channel;
+            QString thread;              ///< The thread's root for the reply composer; empty for the channel's.
+            bool sendWhenReady = false;  ///< Return pressed while files were going up: sent once they are, there.
+            int warnedAt = 0;            ///< How many it held when it last said the words would not fit.
+        };
+
+        /** @return Whether @p t is bound to the place open now (the open thread too for replies). */
+        bool trayHere(const Tray& t, bool reply) const;
+
+        /** @brief Empties a tray (and what the server holds of it) and unbinds it. */
+        void dropTray(Tray& t);
+
+        /** @brief Drops trays bound to a place no longer open (review 1). */
+        void syncTrays();
+
+        /** @brief Binds a tray to the place open now when it may take files there; false when not. */
+        bool prepareTray(Tray& t, bool reply);
+
+        /** @brief Files or a picture offered to a composer. */
+        void offerFiles(Tray& t, bool reply, const QStringList& paths, const QByteArray& bytes = {}, const QString& name = {});
+
+        /** @brief A composer's "+": the file picker, then offerFiles(). */
+        void pickFiles(Tray& t, bool reply, DynQTextEdit* composer);
+
+        /** @brief Says once per growth when the words and every file's token would not fit a post (review 11). */
+        void checkTraySize(Tray& t, DynQTextEdit* composer);
+
+        /** @return Whether every file of a tray is up; else a send waits for them (or a failed one is said). */
+        bool trayReady(Tray& t);
+
+        /** @brief A post's or reply's words and files as the host keeps them, and the ids this client keeps its copies by. */
+        struct Composed {
+            QString words;
+            QVector<hubwire::FileRef> files;
+            QHash<QString, QString> keepAs;   ///< Upload id -> local view id.
+        };
+        std::optional<Composed> composeTray(const Tray& t, const QString& typed);
+
+        /** @brief Sends the thread composer's words with its files, once all are uploaded. */
+        void sendReplyWithFiles(const QString& text);
+
         HubController* hubs_;
         ChatPage* page_;
         session::ClientSession* session_;
@@ -228,5 +328,28 @@ namespace synapsys::controller {
         QHash<QString, QString> quietWhy_;   ///< Quiet row id -> its explanation.
         QString editing_;                    ///< The post being edited in the composer; empty for none.
         bool loadingOlder_ = false;
+
+        // 17g-6b:
+        network::AttachmentTransfer* transfer_ = nullptr;
+        Tray main_;                          ///< The channel composer's files.
+        Tray reply_;                         ///< The open thread composer's files.
+        qint64 homeMaxBytes_ = 25LL * 1024 * 1024;
+        InlineVideo* video_ = nullptr;       ///< A video or sound playing in a hub post's card.
+        SearchPanel* searchPanel_ = nullptr;
+        HubSearchUi* search_ = nullptr;
+        /** @brief A failed post's files going up again (Retry). */
+        struct Reupload {
+            QString hubKey;
+            QHash<QString, hubwire::FileRef> oldByRef;   ///< Upload ref -> the file it replaces.
+            QHash<QString, QString> hashByRef;           ///< Upload ref -> the hash of what went.
+            QHash<QString, QString> newIds;              ///< Old host id -> new host id.
+            QStringList done;                            ///< Upload ids that went up, let go if it is abandoned.
+        };
+
+        /** @brief Stops a re-upload: what is going up is cancelled, what went up let go (review 10). */
+        void abandon(const Reupload& r);
+        QHash<QString, Reupload> reuploads_;  ///< By opId.
+        QString jumpPost_;                   ///< A found post to go to once its channel's posts are in.
+        QString jumpRoot_;                   ///< Its thread's root, for a reply.
     };
 }

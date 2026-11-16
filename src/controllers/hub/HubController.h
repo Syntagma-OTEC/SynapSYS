@@ -1,8 +1,9 @@
 /**
  * @file HubController.h
- * @brief Plexus Hub on the client (17g-5, 17g-6a): the hubs this member sees, the open hub channel's history and live
- *        posts, its pins, threads and the open thread's replies, its members with their cards and ranks, the acts this
- *        account signs (posts, replies, moderation, roles, channels), those still waiting to send, and what is unread.
+ * @brief Plexus Hub on the client (17g-5, 17g-6a, 17g-6b): the hubs this member sees, the open hub channel's history and
+ *        live posts, its pins, threads and the open thread's replies, its members with their cards and ranks, the acts
+ *        this account signs (posts with files, replies, moderation, roles, channels), those still waiting to send, a
+ *        search of the open hub, and what is unread.
  *
  * A client only talks to its home server, which forwards to a hub's host over the link (decision D7: events on the
  * live lane, acts and membership over the queue). Every post is checked here before it is shown (D5); acts are signed
@@ -283,6 +284,9 @@ namespace synapsys::controller {
         /** @return This account's replies waiting in the open thread, oldest first. */
         QVector<hubwire::WaitingOp> waitingReplies() const;
 
+        /** @return A post of the open channel's list or the open thread (reply or root) by id; nullopt otherwise. */
+        std::optional<hubwire::Post> heldPost(const QString& postId) const;
+
         /** @return A post of the open channel by id: the list's, the open thread's (root or reply), a pin or a root listed. */
         std::optional<hubwire::Post> findPost(const QString& postId) const;
 
@@ -291,11 +295,11 @@ namespace synapsys::controller {
         /** @brief Why an act could not be made. */
         enum class ActError { None, Empty, TooLong, NotAllowed, NoKey, NotFound, Full };
 
-        /** @brief Posts @p text in the open channel. */
-        ActError post(const QString& text);
+        /** @brief Posts @p text in the open channel, with the files it names (protocol 66: ids as the host keeps them). */
+        ActError post(const QString& text, const QVector<hubwire::FileRef>& files = {});
 
-        /** @brief Edits one of this account's posts in the open channel. */
-        ActError edit(const QString& postId, const QString& text);
+        /** @brief Edits one of this account's posts in the open channel; @p files are those it keeps (never one it lacked). */
+        ActError edit(const QString& postId, const QString& text, const QVector<hubwire::FileRef>& files = {});
 
         /** @brief Deletes one of this account's posts in the open channel. */
         ActError remove(const QString& postId);
@@ -303,8 +307,8 @@ namespace synapsys::controller {
         /** @brief Adds or takes back this account's reaction on a post of the open channel. */
         ActError react(const QString& postId, const QString& emoji, bool on);
 
-        /** @brief Replies in the open thread. */
-        ActError reply(const QString& text);
+        /** @brief Replies in the open thread, with the files it names. */
+        ActError reply(const QString& text, const QVector<hubwire::FileRef>& files = {});
 
         /** @brief Takes another's post (or reply) of the open channel down: moderators and up, lower-ranked authors (E2). */
         ActError removeOther(const QString& postId);
@@ -344,8 +348,17 @@ namespace synapsys::controller {
         /** @brief Takes back a waiting act: from the link queue while it waits (HUB_UNSEND), or here once it failed. */
         void unsend(const QString& opId);
 
-        /** @brief Sends a failed act again: a new opId, signed again with a new time (D12). */
+        /**
+         * @brief Sends a failed act again: a new opId, signed again with a new time (D12). One that names files asks for
+         *        them to be uploaded again first (reuploadWanted): its files went with the queue it waited in (F2).
+         */
         void retry(const QString& opId);
+
+        /**
+         * @brief Sends a failed post or reply again with its files uploaded anew: @p text names the new ids, @p files lists
+         *        them (same blobs, so the same hashes); a new opId, signed again.
+         */
+        void retryWith(const QString& opId, const QString& text, const QVector<hubwire::FileRef>& files);
 
         /** @brief Asks to join a hub (queued to its host). */
         void join(const QString& hubKey);
@@ -361,6 +374,37 @@ namespace synapsys::controller {
 
         /** @brief For the UI harness: loads acts as if read from the hub file. */
         void setWaitingForTest(const QVector<hubwire::WaitingOp>& ops);
+
+        // --- Search of the open hub (protocol 66, F6) ---
+
+        /** @brief An open search: what it asked, what came, and how it stands. */
+        struct SearchState {
+            hubwire::SearchRequest request;
+            QVector<hubwire::Found> found;           ///< Newest first.
+            QHash<QString, hubwire::Check> checks;   ///< By postId.
+            int total = 0;
+            bool more = false;
+            bool pending = false;
+            bool loaded = false;                     ///< A first page came (or an error).
+            QString error;                           ///< The first page's error word; empty when it came.
+            QString moreError;                       ///< A later page's error word: what was found stays.
+            int asked = 0;                           ///< The offset of the page on its way.
+            int next = 0;                            ///< Where the next page starts (offset + posts.size()).
+        };
+
+        /** @brief Searches the open hub from the first page; one that asks for nothing clears the search. */
+        void search(const hubwire::SearchRequest& request);
+
+        /** @brief Asks for the next page of the open search. */
+        void loadMoreSearch();
+
+        /** @brief Forgets the open search. */
+        void clearSearch();
+
+        const SearchState& searchState() const { return search_; }
+
+        /** @return How a post found stands with its signatures, checked in the channel it is in. */
+        hubwire::Check searchCheckOf(const QString& postId) const { return search_.checks.value(postId, hubwire::Check::NoCard); }
 
     signals:
         /** @brief The list of hubs, a hub's channels or a host's state changed. */
@@ -408,6 +452,15 @@ namespace synapsys::controller {
         /** @brief The host's operator's HUB_CHANNEL was answered: empty for success, else the error word. */
         void channelAnswered(const QString& error);
 
+        /** @brief A failed post or reply with files wants them uploaded again before it is sent again (retryWith()). */
+        void reuploadWanted(const QString& opId);
+
+        /** @brief The open search changed: a page came, it failed, or it was cleared. */
+        void searchChanged();
+
+        /** @brief A hub's host answers again after it was away: what failed meanwhile may be asked again. */
+        void hostBack(const QString& hubKey);
+
     private:
         void send(quint32 magic, const QJsonObject& body);
         void onList(const QJsonObject& obj);
@@ -449,8 +502,19 @@ namespace synapsys::controller {
         /** @brief Checks every post of the open channel again. */
         void recheck();
 
-        /** @return One post's check against what is held. */
+        /** @return One post's check against what is held, in the open channel. */
         hubwire::Verdict verifyPost(const hubwire::Post& post) const;
+
+        /** @return One post's check against what is held, in a channel of a hub. */
+        hubwire::Verdict verifyPostIn(const QString& hubKey, const QString& channelId, const hubwire::Post& post) const;
+
+        void onSearch(const QJsonObject& obj);
+
+        /** @brief Takes off an edit that does not verify from a post that does (finding 10, review 2). */
+        static void stripForgedEdit(hubwire::Post& post, const hubwire::Verdict& verdict);
+
+        /** @brief Asks for a page of the open search from @p offset. */
+        void askSearch(int offset);
 
         /** @brief Keeps the cards a history page or an event brought, for the posts' checks. */
         void takeCards(const QString& hubKey, const QJsonArray& cards);
@@ -488,7 +552,8 @@ namespace synapsys::controller {
         void refuseOrExpire(int index, hubwire::WaitingOp::State state, const QString& error);
 
         /** @brief Makes, signs, keeps and sends one act in the open channel. */
-        ActError act(const QString& op, const QString& postId, const QString& text, const QString& emoji);
+        ActError act(const QString& op, const QString& postId, const QString& text, const QString& emoji,
+                     const QVector<hubwire::FileRef>& files = {});
 
         /** @brief Makes, signs, keeps and sends one act in a hub (hub, ids, time filled in here). */
         ActError actIn(const QString& hubKey, hubwire::WaitingOp w);
@@ -548,6 +613,16 @@ namespace synapsys::controller {
         bool repliesMore_ = false;
         bool repliesPending_ = false;
         qint64 repliesBefore_ = 0;
+
+        SearchState search_;
+        bool searchWire_ = false;                 ///< A HUB_SEARCH is on the wire (one at a time).
+        QJsonObject searchWireBody_;              ///< What it asked, to match its answer.
+        QJsonObject searchQueued_;                ///< The newest asked meanwhile; goes when the answer comes (the older is dropped).
+        int searchRetries_ = 0;                   ///< RATE_LIMITED answers to the page asked, each asked again later.
+        quint64 searchGeneration_ = 0;            ///< Moves on with every page asked: a retry of before does nothing.
+
+        /** @brief Times a page is asked again after RATE_LIMITED (an index building, a budget spent) before it fails. */
+        static constexpr int kSearchRetries = 8;
 
         QVector<hubwire::WaitingOp> waiting_;
         QHash<QString, qint64> reads_;

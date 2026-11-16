@@ -414,8 +414,16 @@ void AttachmentFiles::onFailed(const QString& id, const QString& error) {
         auto it = status_.find(slot);
         if (it == status_.end() || it->state != State::Loading) continue;
         it->state = State::Failed;
-        failed_.insert(slot, error != QLatin1String("DISCONNECTED"));
-        if (pendingSaves_.remove(slot)) emit saveFailed(id);
+        // Lost with the connection, or a hub's host away (protocol 66): tried again once it is back.
+        failed_.insert(slot, error != QLatin1String("DISCONNECTED") && error != QLatin1String("HOST_OFFLINE"));
+        const bool hostAway = error == QLatin1String("HOST_OFFLINE");
+        if (hostAway) hostAway_.insert(slot);
+        else hostAway_.remove(slot);
+        // A save waiting for it: said as the host's absence when that is why (it can be saved later).
+        if (pendingSaves_.remove(slot)) {
+            if (hostAway) emit saveWaitsForHost(id);
+            else emit saveFailed(id);
+        }
         any = true;
     }
 
@@ -444,6 +452,7 @@ void AttachmentFiles::saveAs(const File& f, bool dm, const QString& path) {
             return;
         }
         failed_.remove(slot);
+        hostAway_.remove(slot);
         status_[slot].state = State::Remote;
     }
 
@@ -554,6 +563,7 @@ void AttachmentFiles::retryTransient() {
             const QString id = slot.left(slot.lastIndexOf(QLatin1Char('#')));
             it = failed_.erase(it);
             status_.remove(slot);
+            hostAway_.remove(slot);
             emit changed(id);
         } else {
             ++it;

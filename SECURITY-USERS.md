@@ -214,6 +214,14 @@ words; the host can only drop or delay them, and reaction counts are the host's.
 If your account is deleted, you leave every hub; your posts there go if your
 messages here go.
 
+Files and pictures in hub posts are encrypted under keys of their own, as in
+channels, but the keys ride in the post's words, which the host stores: the host
+CAN open them. Your own server keeps a file you post in a hub hosted elsewhere
+only until it goes to the host with its post (and while it waits in the queue,
+at most a week). Every client checks each fetched file against the hash its post
+signs before opening it, so the host cannot swap a file without it showing as
+not available. Searches of a hub run on its host, which learns what you search for.
+
 ### Private channels are private from members, not from the operator
 
 Roles decide who sees which channel, and the server enforces it: a channel an
@@ -401,7 +409,7 @@ random 32-byte master key, except where the table says otherwise:
 | `wallpaper.jpg` | Your wallpaper, re-encoded when you chose it (not secret, not sealed) |
 | `gifs/<accountId>/` | Your favourite GIFs and their list |
 | `saved_messages_<accountId>.json` | The messages you saved, each with a copy of its words, where and by whom it was, and its reminder |
-| `attachments/files/`, `attachments/cache/` | Channel files and pictures you opened, kept as the sealed blobs the server holds; each opens only under the key its message carries (sealed per file, not under the master key) |
+| `attachments/files/`, `attachments/cache/` | Channel and hub files and pictures you opened, kept as the sealed blobs the server holds; each opens only under the key its message carries (sealed per file, not under the master key) |
 | `attachments/dm/<accountId>/` | Files and pictures of your direct messages, kept the same way; their keys are in the sealed DM history. They are fetched without a click up to 16 MB each and 1 GB in all; past that one waits on the server until you open it |
 | `attachments/ephemeral/`, `attachments/outgoing/` | Files of ephemeral conversations, kept for one login only, and sealed files on their way out, emptied at every start (sealed per file) |
 | `avatars/` | Avatars, banners, emoji and stickers of the servers you use, named by the hash of their contents (not secret, not sealed) |

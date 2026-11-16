@@ -77,6 +77,9 @@ public:
      */
     void setComposer(const QString& placeholder, const QString& right, bool warn, bool enabled);
 
+    /** @brief Whether the composer takes files (its "+", drops and pastes): while the hub's cap allows them (17g-6b). */
+    void setFilesEnabled(bool enabled);
+
     /** @brief Sizes the list to its rows while the empty history takes the room above them. */
     void fitList();
 

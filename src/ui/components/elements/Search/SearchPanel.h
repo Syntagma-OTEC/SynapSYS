@@ -79,6 +79,9 @@ public:
     void setResults(const QVector<Result>& results, qint64 total, bool more, bool append,
                     const QVector<synapsys::model::search::Term>& terms);
 
+    /** @brief Keeps the results shown and says beside their count why no more came; no more are asked for (17g-6b). */
+    void setNote(const QString& note);
+
     /** @brief Shows a line of text instead of results: why there are none, or what is wrong. */
     void setMessage(const QString& text);
 

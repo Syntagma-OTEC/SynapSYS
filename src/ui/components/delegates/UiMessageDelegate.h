@@ -234,6 +234,9 @@ public:
      */
     void setHubContext(bool hub) { hubContext_ = hub; }
 
+    /** @brief The open hub's host's name, for a file that waits for it (17g-6b). */
+    void setHubHost(const QString& host) { hubHost_ = host; }
+
     /** @brief What a hub row offers beyond 17g-5's (17g-6a): Reply in thread, Pin or Unpin, Remove (another's post). */
     struct HubRules {
         bool thread = false;   ///< A main post: Reply in thread.
@@ -1236,6 +1239,7 @@ private:
 
     std::function<std::optional<RemoteAuthor>(quint64)> remoteAuthor_;
     bool hubContext_ = false;   ///< See setHubContext().
+    QString hubHost_;           ///< See setHubHost().
     std::function<HubRules(const QModelIndex&)> hubRules_;   ///< See setHubRules().
     std::function<SendLineView(const QModelIndex&)> sendLine_;
 

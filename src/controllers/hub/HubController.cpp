@@ -80,6 +80,7 @@ void HubController::onFrame(quint32 magic, const QJsonObject& obj) {
         case MAGIC_HUB_PINS_RESPONSE:    onPins(obj); break;
         case MAGIC_HUB_THREADS_RESPONSE: onThreads(obj); break;
         case MAGIC_HUB_OUT:              onOut(obj); break;
+        case MAGIC_HUB_SEARCH_RESPONSE:  onSearch(obj); break;
         case MAGIC_HUB_CHANNEL_RESPONSE:
             // The host's operator's own change from the Hubs list (C6): said to the pop-up, the list follows.
             emit channelAnswered(ok(obj) ? QString() : errorWord(obj.value(QLatin1String("error"))));
@@ -159,6 +160,18 @@ void HubController::onDisconnected() {
     threads_.dirty = false;
     pinsInFlight_ = 0;
     threadsInFlight_ = 0;
+    searchWire_ = false;
+    searchWireBody_ = QJsonObject();
+    searchQueued_ = QJsonObject();
+    ++searchGeneration_;
+    // A search on its way is lost with the connection: said, so nothing waits on it.
+    if (search_.pending) {
+        search_.pending = false;
+        search_.loaded = true;
+        search_.more = false;
+        (search_.asked > 0 ? search_.moreError : search_.error) = QStringLiteral("DISCONNECTED");
+        emit searchChanged();
+    }
     membersPending_.clear();
     membersDirty_.clear();
     // What was fetched may have changed meanwhile: asked again when shown.
@@ -252,6 +265,12 @@ void HubController::onList(const QJsonObject& obj) {
         }
     if (readsChanged) saveSoon();
 
+    // A host back after it was away: what failed meanwhile (files, a search) may be asked again.
+    QStringList back;
+    for (const Hub& h : std::as_const(hubs_))
+        for (const Hub& b : before)
+            if (b.key() == h.key() && !b.up && h.up) back << h.key();
+
     // The open hub: gone, left, or its channel gone, closes; its host back fetches it again (D7).
     if (isOpen()) {
         const Hub* open = hub(openHub_);
@@ -273,6 +292,7 @@ void HubController::onList(const QJsonObject& obj) {
     }
     emit hubsChanged();
     emit unreadChanged();
+    for (const QString& key : std::as_const(back)) emit hostBack(key);
 }
 
 void HubController::setRead(const QString& key, qint64 seq) {
@@ -340,6 +360,8 @@ bool HubController::open(const QString& key, const QString& channelId) {
     const bool sameHub = key == openHub_;
     closeThread();
     dropLists(true);
+    // A search is of the whole hub: kept within it, dropped for another.
+    if (!sameHub) clearSearch();
     openHub_ = key;
     openChannel_ = channelId;
     posts_.clear();
@@ -362,6 +384,7 @@ void HubController::close() {
     if (openHub_.isEmpty()) return;
     closeThread();
     dropLists();
+    clearSearch();
     openHub_.clear();
     openChannel_.clear();
     posts_.clear();
@@ -943,42 +966,66 @@ void HubController::onAvatar(const QJsonObject& obj) {
 // --- Checks --------------------------------------------------------------------------------------------------
 
 Verdict HubController::verifyPost(const Post& post) const {
-    const Hub* h = hub(openHub_);
+    return verifyPostIn(openHub_, openChannel_, post);
+}
+
+Verdict HubController::verifyPostIn(const QString& key, const QString& channelId, const Post& post) const {
+    const Hub* h = hub(key);
     if (!h) return {};
     QVector<Card> cards;
-    const auto it = members_.constFind(openHub_);
+    const auto it = members_.constFind(key);
     if (it != members_.constEnd())
         for (const Card& c : it->cards.value(memberKey(post.authorFp, post.authorId)))
-            if (cardOk(openHub_, c)) cards.append(c);
+            if (cardOk(key, c)) cards.append(c);
     if (cards.isEmpty()) {
         // None that verifies: none held at all, or the held ones fail.
         Verdict v;
         const bool anyHeld = it != members_.constEnd() && !it->cards.value(memberKey(post.authorFp, post.authorId)).isEmpty();
-        v.check = !anyHeld ? Check::NoCard : authorKey(openHub_, post.authorFp).source == KeySource::Unknown ? Check::NoKey : Check::BadCard;
+        v.check = !anyHeld ? Check::NoCard : authorKey(key, post.authorFp).source == KeySource::Unknown ? Check::NoKey : Check::BadCard;
         return v;
     }
-    return hubwire::verifyPost(post, hostKey(*h), h->hub, openChannel_, cards, authorKey(openHub_, post.authorFp));
+    return hubwire::verifyPost(post, hostKey(*h), h->hub, channelId, cards, authorKey(key, post.authorFp));
+}
+
+void HubController::stripForgedEdit(Post& post, const Verdict& verdict) {
+    // A post that verifies but whose edit does not: the post's own words and files stay (finding 10). One that does not
+    // verify is not shown at all, and keeps its edit for a later check.
+    if (verdict.check != Check::Valid || !post.edited || verdict.editValid) return;
+    post.edited = false;
+    post.editText.clear();
+    post.editSig.clear();
+    post.editTime = 0;
+    post.editFiles.clear();
 }
 
 void HubController::recheck() {
     // Held posts are the verified versions, or the failed ones as they came: checked again with the cards held now.
+    // Every list: a check that turned Valid strips a forged edit there too (review 2).
     const auto again = [this](QMap<qint64, Post>& posts, QHash<qint64, Check>& checks) {
         for (auto it = posts.begin(); it != posts.end(); ++it) {
             const Verdict v = verifyPost(it.value());
-            if (v.check == Check::Valid && it->edited && !v.editValid) {
-                it->edited = false;
-                it->editText.clear();
-                it->editSig.clear();
-                it->editTime = 0;
-            }
+            stripForgedEdit(*it, v);
             checks.insert(it.key(), v.check);
         }
     };
     again(posts_, checks_);
     again(replies_, replyChecks_);
-    if (threadRootPost_) threadRootCheck_ = verifyPost(*threadRootPost_).check;
+    if (threadRootPost_) {
+        const Verdict v = verifyPost(*threadRootPost_);
+        stripForgedEdit(*threadRootPost_, v);
+        threadRootCheck_ = v.check;
+    }
     for (ListState* list : { &pins_, &threads_ })
-        for (const Post& p : list->posts) list->checks.insert(p.postId, verifyPost(p).check);
+        for (Post& p : list->posts) {
+            const Verdict v = verifyPost(p);
+            stripForgedEdit(p, v);
+            list->checks.insert(p.postId, v.check);
+        }
+    for (Found& f : search_.found) {
+        const Verdict v = verifyPostIn(openHub_, f.channel, f.post);
+        stripForgedEdit(f.post, v);
+        search_.checks.insert(f.post.postId, v.check);
+    }
 }
 
 // --- Acts ----------------------------------------------------------------------------------------------------
@@ -992,14 +1039,29 @@ bool HubController::sign(WaitingOp& op) const {
     return op.sig.size() == 64;
 }
 
-HubController::ActError HubController::act(const QString& op, const QString& postId, const QString& text, const QString& emoji) {
+HubController::ActError HubController::act(const QString& op, const QString& postId, const QString& text, const QString& emoji,
+                                           const QVector<FileRef>& files) {
     WaitingOp w;
     w.channel = openChannel_;
     w.op = op;
     w.postId = postId;
     w.text = text;
     w.emoji = emoji;
+    w.files = files;
     return actIn(openHub_, w);
+}
+
+namespace {
+    /** @return Whether @p files may go on a post: at most kFilesMax, each well formed and once. */
+    bool filesFit(const QVector<FileRef>& files) {
+        if (files.size() > kFilesMax) return false;
+        QSet<QString> seen;
+        for (const FileRef& f : files) {
+            if (!isHexId(f.id) || !isBlobHash(f.hash) || seen.contains(f.id)) return false;
+            seen.insert(f.id);
+        }
+        return true;
+    }
 }
 
 HubController::ActError HubController::actIn(const QString& key, WaitingOp w) {
@@ -1037,21 +1099,28 @@ HubController::ActError HubController::actIn(const QString& key, WaitingOp w) {
     return ActError::None;
 }
 
-HubController::ActError HubController::post(const QString& typed) {
+HubController::ActError HubController::post(const QString& typed, const QVector<FileRef>& files) {
     const QString text = typed.trimmed();
     if (text.isEmpty()) return ActError::Empty;
     if (!textFits(text)) return ActError::TooLong;
+    if (!filesFit(files)) return ActError::Full;
     if (!mayPost(openHub_, openChannel_)) return ActError::NotAllowed;
-    return act(QStringLiteral("post"), newId(), text, QString());
+    return act(QStringLiteral("post"), newId(), text, QString(), files);
 }
 
-HubController::ActError HubController::edit(const QString& postId, const QString& typed) {
+HubController::ActError HubController::edit(const QString& postId, const QString& typed, const QVector<FileRef>& files) {
     const QString text = typed.trimmed();
     if (text.isEmpty()) return ActError::Empty;
     if (!textFits(text)) return ActError::TooLong;
-    const auto p = findPost(postId);
+    // The list's or the thread's copy, the one events keep current (a pin's or a result's may be older; review 12).
+    auto p = heldPost(postId);
+    if (!p) p = findPost(postId);
     if (!p || p->deleted || !isSelf(p->authorFp, p->authorId)) return ActError::NotAllowed;
-    return act(QStringLiteral("edit"), postId, text, QString());
+    // An edit keeps or drops the post's files, never adds one (F3).
+    for (const FileRef& f : files)
+        if (!p->shownFiles().contains(f)) return ActError::NotAllowed;
+    if (!filesFit(files)) return ActError::NotAllowed;
+    return act(QStringLiteral("edit"), postId, text, QString(), files);
 }
 
 HubController::ActError HubController::remove(const QString& postId) {
@@ -1154,8 +1223,38 @@ void HubController::unsend(const QString& opId) {
 void HubController::retry(const QString& opId) {
     for (WaitingOp& w : waiting_) {
         if (w.opId != opId || (w.state != WaitingOp::State::Expired && w.state != WaitingOp::State::Refused)) continue;
+        // Its files went with the queue it waited in (or the host has them parked under ids the new act cannot reuse):
+        // uploaded again first, then retryWith().
+        if (!w.files.isEmpty() && w.shown()) {
+            emit reuploadWanted(opId);
+            return;
+        }
         WaitingOp again = w;
         again.opId = newId();
+        again.timeMs = now();
+        again.queuedMs = again.timeMs;
+        again.state = WaitingOp::State::Sending;
+        again.retried = true;
+        again.error.clear();
+        if (!sign(again)) return;
+        w = again;
+        saveSoon();
+        if (connected_) send(MAGIC_HUB_OP, opBody(w));
+        if (!expiryTimer_->isActive()) expiryTimer_->start();
+        emit waitingChanged();
+        return;
+    }
+}
+
+void HubController::retryWith(const QString& opId, const QString& typed, const QVector<FileRef>& files) {
+    const QString text = typed.trimmed();
+    if (text.isEmpty() || !textFits(text) || !filesFit(files)) return;
+    for (WaitingOp& w : waiting_) {
+        if (w.opId != opId || !w.shown() || (w.state != WaitingOp::State::Expired && w.state != WaitingOp::State::Refused)) continue;
+        WaitingOp again = w;
+        again.opId = newId();
+        again.text = text;
+        again.files = files;
         again.timeMs = now();
         again.queuedMs = again.timeMs;
         again.state = WaitingOp::State::Sending;
@@ -1230,12 +1329,7 @@ QVector<Post> HubController::takeListPage(const QJsonArray& list, QHash<QString,
         seen.insert(p->postId);
         p->authorFp = ownOrFp(p->authorFp);
         const Verdict verdict = verifyPost(*p);
-        if (verdict.check == Check::Valid && p->edited && !verdict.editValid) {
-            p->edited = false;
-            p->editText.clear();
-            p->editSig.clear();
-            p->editTime = 0;
-        }
+        stripForgedEdit(*p, verdict);
         checks.insert(p->postId, verdict.check);
         out.append(*p);
     }
@@ -1424,6 +1518,15 @@ void HubController::fetchRanks(const QString& key) {
     send(MAGIC_HUB_MEMBERS, QJsonObject{ { "hostFp", h->hostFp }, { "hub", h->hub }, { "offset", 0 }, { "limit", kMembersPage } });
 }
 
+std::optional<Post> HubController::heldPost(const QString& postId) const {
+    for (const Post& p : posts_)
+        if (p.postId == postId) return p;
+    for (const Post& p : replies_)
+        if (p.postId == postId) return p;
+    if (threadRootPost_ && threadRootPost_->postId == postId) return threadRootPost_;
+    return std::nullopt;
+}
+
 std::optional<Post> HubController::findPost(const QString& postId) const {
     for (const Post& p : posts_)
         if (p.postId == postId) return p;
@@ -1433,6 +1536,9 @@ std::optional<Post> HubController::findPost(const QString& postId) const {
     for (const ListState* list : { &pins_, &threads_ })
         for (const Post& p : list->posts)
             if (p.postId == postId) return p;
+    // A post the open search found (a reply's root opens its thread from here too), only one that verifies.
+    for (const Found& f : search_.found)
+        if (f.post.postId == postId && f.channel == openChannel_ && searchCheckOf(postId) == Check::Valid) return f.post;
     return std::nullopt;
 }
 
@@ -1653,10 +1759,11 @@ QString HubController::wireFp(const QString& fp) const {
     return fp.isEmpty() ? ownFingerprint() : fp;
 }
 
-HubController::ActError HubController::reply(const QString& typed) {
+HubController::ActError HubController::reply(const QString& typed, const QVector<FileRef>& files) {
     const QString text = typed.trimmed();
     if (text.isEmpty()) return ActError::Empty;
     if (!textFits(text)) return ActError::TooLong;
+    if (!filesFit(files)) return ActError::Full;
     if (threadRoot_.isEmpty() || !threadRootPost_) return ActError::NotFound;
     // Every member replies in threads, announcement channels too (E6).
     WaitingOp w;
@@ -1665,6 +1772,7 @@ HubController::ActError HubController::reply(const QString& typed) {
     w.postId = newId();
     w.thread = threadRoot_;
     w.text = text;
+    w.files = files;
     return actIn(openHub_, w);
 }
 
@@ -1751,6 +1859,162 @@ HubController::ActError HubController::channelAct(const QString& key, const QStr
 
 void HubController::operatorChannel(const QJsonObject& body) {
     send(MAGIC_HUB_CHANNEL, body);
+}
+
+// --- Search (protocol 66) ------------------------------------------------------------------------------------
+
+void HubController::search(const SearchRequest& request) {
+    const Hub* h = hub(openHub_);
+    if (!h || !request.valid()) {
+        clearSearch();
+        return;
+    }
+    search_ = SearchState();
+    search_.request = request;
+    askSearch(0);
+    emit searchChanged();
+}
+
+void HubController::loadMoreSearch() {
+    if (search_.pending || !search_.more || !search_.loaded || search_.found.size() >= kSearchKept || search_.next >= kSearchReach) return;
+    askSearch(search_.next);
+}
+
+void HubController::askSearch(int offset) {
+    const Hub* h = hub(openHub_);
+    if (!h) return;
+    // The host reaches the 500th result at most (offset + limit <= 500).
+    const int limit = std::min(kSearchPage, kSearchReach - offset);
+    QJsonObject body = searchBody(h->hostFp, h->hub, search_.request, offset);
+    if (body.isEmpty() || limit <= 0) return;
+    body["limit"] = limit;
+    search_.asked = offset;
+    ++searchGeneration_;
+    searchRetries_ = 0;
+    if (!connected_) {
+        // Said at once: nothing goes while the connection is away.
+        search_.pending = false;
+        search_.loaded = true;
+        (offset > 0 ? search_.moreError : search_.error) = QStringLiteral("DISCONNECTED");
+        if (offset > 0) {
+            search_.more = false;
+            emit searchChanged();
+        }
+        return;
+    }
+    search_.pending = true;
+
+    // One search on the wire at a time: asked again meanwhile, the newest waits for its answer and goes then.
+    if (searchWire_) {
+        searchQueued_ = body;
+        return;
+    }
+    searchWire_ = true;
+    searchWireBody_ = body;
+    send(MAGIC_HUB_SEARCH, body);
+}
+
+void HubController::clearSearch() {
+    const bool had = search_.loaded || search_.pending || search_.request.valid();
+    search_ = SearchState();
+    // An answer still on its way is discarded when it comes; nothing waits behind it, no retry either.
+    searchQueued_ = QJsonObject();
+    ++searchGeneration_;
+    if (had) emit searchChanged();
+}
+
+void HubController::onSearch(const QJsonObject& obj) {
+    // The answer to the search on the wire only: its hub, and the offset it asked for.
+    if (!searchWire_) return;
+    const QString hostFp = obj.value(QLatin1String("hostFp")).toString(), hubId = obj.value(QLatin1String("hub")).toString();
+    if (hostFp != searchWireBody_.value(QLatin1String("hostFp")).toString() || hubId != searchWireBody_.value(QLatin1String("hub")).toString())
+        return;
+    // The one search on the wire answered with another page than asked: taken as a failure, never waited on (review 7).
+    const bool wrongPage = obj.contains(QLatin1String("offset"))
+                        && obj.value(QLatin1String("offset")).toInt(-1) != searchWireBody_.value(QLatin1String("offset")).toInt();
+    searchWire_ = false;
+    const QJsonObject asked = searchWireBody_;
+    searchWireBody_ = QJsonObject();
+
+    // Typed over (or paged on) meanwhile: this answer is stale, the newest goes now.
+    if (!searchQueued_.isEmpty()) {
+        const QJsonObject next = searchQueued_;
+        searchQueued_ = QJsonObject();
+        searchWire_ = true;
+        searchWireBody_ = next;
+        send(MAGIC_HUB_SEARCH, next);
+        return;
+    }
+    const QString key = hubKey(hostFp, hubId);
+    const Hub* h = hub(openHub_);
+    const QJsonObject current = h ? searchBody(h->hostFp, h->hub, search_.request, search_.asked) : QJsonObject();
+    const auto same = [&](const char* field) { return asked.value(QLatin1String(field)) == current.value(QLatin1String(field)); };
+    if (key != openHub_ || !search_.pending || current.isEmpty()
+        || !(same("text") && same("channel") && same("author") && same("has") && same("before") && same("after") && same("offset")))
+        return;
+
+    // The host's index still building (first search of a hub) or its budget spent: asked again after the time it names,
+    // the page still "searching", a few times at most; a newer search meanwhile cancels it.
+    if (!wrongPage && !ok(obj) && errorWord(obj.value(QLatin1String("error"))) == QLatin1String("RATE_LIMITED")
+        && searchRetries_ < kSearchRetries) {
+        ++searchRetries_;
+        const int seconds = std::clamp(obj.value(QLatin1String("retryAfterSeconds")).toInt(2), 1, 30);
+        QTimer::singleShot(seconds * 1000, this, [this, asked, generation = searchGeneration_] {
+            if (generation != searchGeneration_ || !search_.pending || !connected_) return;
+            if (searchWire_) {
+                searchQueued_ = asked;
+                return;
+            }
+            searchWire_ = true;
+            searchWireBody_ = asked;
+            send(MAGIC_HUB_SEARCH, asked);
+        });
+        return;
+    }
+    searchRetries_ = 0;
+    search_.pending = false;
+    search_.loaded = true;
+    if (!ok(obj) || wrongPage) {
+        const QString error = wrongPage ? QString() : errorWord(obj.value(QLatin1String("error")));
+        const QString word = error.isEmpty() ? QStringLiteral("SERVER_ERROR") : error;
+        // A later page's failure keeps what was found; the first page's says it instead of results.
+        if (search_.asked > 0) {
+            search_.moreError = word;
+        } else {
+            search_.error = word;
+            search_.found.clear();
+            search_.checks.clear();
+        }
+        search_.more = false;
+        emit searchChanged();
+        return;
+    }
+    search_.error.clear();
+    search_.moreError.clear();
+
+    SearchPage page = parseSearch(obj, search_.request.channel);
+    for (const Card& c : std::as_const(page.cards)) addCard(key, c);
+    if (search_.asked == 0) {
+        search_.found.clear();
+        search_.checks.clear();
+    }
+    for (Found& f : page.found) {
+        if (search_.found.size() >= kSearchKept) break;
+        f.post.authorFp = ownOrFp(f.post.authorFp);
+        // Only a channel of this hub (the post's signature names it).
+        if (!channel(key, f.channel)) continue;
+        if (std::any_of(search_.found.begin(), search_.found.end(), [&](const Found& x) { return x.post.postId == f.post.postId; })) continue;
+        // Only what verifies is shown, in the channel the post is in (its signature names it); a forged edit is not.
+        const Verdict verdict = verifyPostIn(key, f.channel, f.post);
+        stripForgedEdit(f.post, verdict);
+        search_.checks.insert(f.post.postId, verdict.check);
+        search_.found.append(f);
+    }
+    search_.total = page.total;
+    // The next page from where this one ended, as the host counts (offset + posts.size(), at most the page asked).
+    search_.next = search_.asked + std::min(page.taken, asked.value(QLatin1String("limit")).toInt(kSearchPage));
+    search_.more = page.more && page.taken > 0 && search_.next < kSearchReach && search_.found.size() < kSearchKept;
+    emit searchChanged();
 }
 
 // --- The hub file --------------------------------------------------------------------------------------------
