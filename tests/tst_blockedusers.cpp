@@ -18,6 +18,7 @@
 #include "src/network/BlockedUsers.h"
 #include "src/network/LocalVault.h"
 #include "src/network/MemberNotes.h"
+#include "src/network/PeerRef.h"
 
 using synapsys::network::BlockedUsers;
 using synapsys::network::LocalVault;
@@ -47,6 +48,8 @@ private slots:
 
     void init() {
         BlockedUsers::instance().clear();
+        BlockedUsers::instance().closeLocal();
+        QFile::remove(BlockedUsers::localPathFor(kAccount));
         MemberNotes::instance().close();
         QFile::remove(MemberNotes::pathFor(kAccount));
     }
@@ -173,6 +176,50 @@ private slots:
         QVERIFY(notes.setNote(QStringLiteral("21"), QStringLiteral("x")));
         notes.open(kAccount, QByteArray(32, '\x08'));
         QCOMPARE(notes.note(QStringLiteral("21")), QString());
+    }
+
+    // 17g-7 (limits 3a.12): the block of an address nobody was found at never leaves the device, so it is kept here,
+    // sealed, through a login's list and a restart; a block the server keeps is not written here.
+    void anUnansweredAddressStaysBlocked() {
+        namespace peer = synapsys::network::peer;
+        auto& blocks = BlockedUsers::instance();
+        const QString nobody = peer::unansweredKey(QStringLiteral("a1b2c3d4e5f60718293a4b5c6d7e8f90"), QStringLiteral("someone"));
+        QVERIFY(peer::isUnanswered(nobody));
+        blocks.openLocal(kAccount, QByteArray(32, '\x05'));
+        blocks.apply(nobody, true, 1234);
+        blocks.apply(QStringLiteral("20"), true, 99);
+        QVERIFY(blocks.contains(nobody));
+
+        // On disk, sealed: neither the key nor anything the server keeps.
+        QFile file(BlockedUsers::localPathFor(kAccount));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        const QByteArray onDisk = file.readAll();
+        QVERIFY(!onDisk.contains(nobody.toLatin1()) && !onDisk.contains("someone"));
+        file.close();
+
+        // A login's list replaces what the server keeps, never this device's own.
+        blocks.reset(QJsonArray{ block("30") });
+        QVERIFY(blocks.contains(nobody));
+        QVERIFY(!blocks.contains(QStringLiteral("20")));
+        QCOMPARE(blocks.blockedAt(nobody), qint64(1234));
+
+        // A restart: signed out, everything forgotten in memory; back at the next sign-in.
+        blocks.clear();
+        blocks.closeLocal();
+        QVERIFY(!blocks.contains(nobody));
+        blocks.openLocal(kAccount, QByteArray(32, '\x05'));
+        QVERIFY(blocks.contains(nobody));
+        QVERIFY(!blocks.contains(QStringLiteral("20")));
+
+        // Unblocked: gone for good. Another key reads nothing.
+        blocks.apply(nobody, false, 0);
+        blocks.clear();
+        blocks.openLocal(kAccount, QByteArray(32, '\x05'));
+        QVERIFY(!blocks.contains(nobody));
+        blocks.apply(nobody, true, 5);
+        blocks.clear();
+        blocks.openLocal(kAccount, QByteArray(32, '\x06'));
+        QVERIFY(!blocks.contains(nobody));
     }
 
 private:

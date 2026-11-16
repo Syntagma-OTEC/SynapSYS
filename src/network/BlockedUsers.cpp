@@ -5,10 +5,16 @@
  */
 
 #include "BlockedUsers.h"
+#include "LocalVault.h"
 #include "PeerRef.h"
 
+#include <QDebug>
+#include <QFile>
+#include <QJsonDocument>
 #include <QJsonObject>
 #include <QSettings>
+
+#include <sodium.h>
 
 #include <algorithm>
 
@@ -58,6 +64,10 @@ void BlockedUsers::reset(const QJsonArray& blocks) {
         if (!peer::isRemote(id) && isUserId(id)) blocks_.insert(id, at);
     }
 
+    // What only this device holds is no server's to say (17g-7): kept through every login's list.
+    for (auto it = local_.constBegin(); it != local_.constEnd(); ++it)
+        if (blocks_.size() < kMaxEntries) blocks_.insert(it.key(), it.value());
+
     emit changed(QString());
 }
 
@@ -97,7 +107,76 @@ void BlockedUsers::apply(const QString& userId, bool blocked, qint64 atMs) {
         return;
     }
 
+    // An address nobody was found at: its block is this device's alone, kept here across restarts (limits 3a.12).
+    if (peer::isUnanswered(userId)) {
+        if (blocked) local_.insert(userId, blocks_.value(userId));
+        else local_.remove(userId);
+        saveLocal();
+    }
+
     emit changed(userId);
+}
+
+void BlockedUsers::openLocal(const QString& accountId, const QByteArray& masterKey) {
+    closeLocal();
+    const QString path = localPathFor(accountId);
+    if (masterKey.isEmpty() || path.isEmpty()) return;
+    localAccount_ = accountId;
+    localKey_ = QByteArray(masterKey.constData(), masterKey.size());
+
+    // Only unanswered addresses, no more than the list holds: a file changed by hand is read no further.
+    if (QFile::exists(path)) {
+        try {
+            const QJsonObject envelope = LocalVault::readJson(path);
+            QByteArray plain = envelope.contains("cipher") ? LocalVault::open(localKey_, envelope) : QByteArray();
+            const QJsonArray saved = QJsonDocument::fromJson(plain).object().value("blocks").toArray();
+            sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
+            for (const QJsonValue& v : saved) {
+                if (local_.size() >= kMaxEntries) break;
+                const QJsonObject o = v.toObject();
+                const QString id = o.value("id").toString();
+                if (peer::isUnanswered(id)) local_.insert(id, qMax<qint64>(0, o.value("at").toString().toLongLong()));
+            }
+        } catch (const std::exception& e) {
+            qWarning() << "BlockedUsers: could not open this device's blocks:" << e.what();
+        }
+    }
+
+    bool added = false;
+    for (auto it = local_.constBegin(); it != local_.constEnd(); ++it)
+        if (!blocks_.contains(it.key()) && blocks_.size() < kMaxEntries) {
+            blocks_.insert(it.key(), it.value());
+            added = true;
+        }
+    if (added) emit changed(QString());
+}
+
+void BlockedUsers::closeLocal() {
+    local_.clear();
+    localAccount_.clear();
+    if (!localKey_.isEmpty()) sodium_memzero(localKey_.data(), static_cast<size_t>(localKey_.size()));
+    localKey_.clear();
+}
+
+void BlockedUsers::saveLocal() const {
+    if (localAccount_.isEmpty() || localKey_.isEmpty()) return;
+    QJsonArray blocks;
+    for (auto it = local_.constBegin(); it != local_.constEnd(); ++it)
+        blocks.append(QJsonObject{ { "id", it.key() }, { "at", QString::number(it.value()) } });
+
+    // Losing a save costs a block set again, never a message.
+    try {
+        QByteArray plain = QJsonDocument(QJsonObject{ { "blocks", blocks } }).toJson(QJsonDocument::Compact);
+        const QJsonObject envelope = LocalVault::seal(localKey_, plain);
+        sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
+        LocalVault::writeJsonAtomically(localPathFor(localAccount_), envelope);
+    } catch (const std::exception& e) {
+        qWarning() << "BlockedUsers: could not save this device's blocks:" << e.what();
+    }
+}
+
+QString BlockedUsers::localPathFor(const QString& accountId) {
+    return LocalVault::accountFile(QStringLiteral("blocked_local_"), accountId);
 }
 
 void BlockedUsers::setDisplay(Display display) {

@@ -124,7 +124,8 @@ namespace synapsys::controller {
          *          verified chain vouched for. */
         hubwire::HostKeys hostKeys(const QString& hubKey) const;
 
-        /** @return The name of the server a moving hub goes to: this server's, a linked one's alias, else the frame's alias. */
+        /** @return The name of the server a moving hub goes to: this server's, a linked one's alias, else the frame's alias
+         *          as a host-vouched name (vouchedName()). */
         QString moveTargetName(const hubwire::Hub& hub) const;
 
         /** @return This server's fingerprint. */
@@ -189,6 +190,9 @@ namespace synapsys::controller {
 
         /** @return A server's shown name in a hub (D11): this server's name, a linked server's alias here, else the host's alias. */
         QString serverName(const QString& hubKey, const QString& fp) const;
+
+        /** @return An alias only a host vouches for, as shown (vouchedName() against the names this client uses). */
+        QString vouched(const QString& alias, const QString& fp) const;
 
         /** @return This server's own name. */
         QString homeName() const;
@@ -484,8 +488,8 @@ namespace synapsys::controller {
         void hostBack(const QString& hubKey);
 
         /**
-         * @brief A hub moved to another host (HUB_MOVED, or the list naming it under a new host): everything
-         *        held for @p oldKey is held for @p newKey now.
+         * @brief A hub moved to another host (HUB_MOVED, or the list naming it under a new host with proof of the move):
+         *        everything held for @p oldKey is held for @p newKey now.
          */
         void hubMoved(const QString& oldKey, const QString& newKey);
 
@@ -517,9 +521,20 @@ namespace synapsys::controller {
          */
         void rekey(const QString& oldFp, const QString& hub, const QString& newFp, const QString& alias);
 
-        /** @brief Hubs the list names under another host than what is held (moved while away, or a MOVED answer): their
-         *         holders follow, into a joined entry whose id no other host's joined entry has. */
+        /**
+         * @brief Hubs the list names under another host than what is held (moved while away, or a MOVED answer): their
+         *        holders follow, into a joined entry whose id no other host's joined entry has, but only on proof of the
+         *        move (17g-7, review E-M2): the list before said the hub was moving there, or the new host's verified
+         *        chain names the old host. Otherwise the pair waits in pendingMoves_ for that chain (its members are asked
+         *        for, whose page brings it) and is followed nowhere until then.
+         */
         void adoptMoves(const QVector<hubwire::Hub>& before);
+
+        /** @brief A chain verified for @p hubKey: a move waiting for it to name the old host is followed now. */
+        void adoptProven(const QString& hubKey);
+
+        /** @brief The hub event "reload" (protocol 69), once for a burst: what is held of the open hub goes, asked again. */
+        void reloadHeld();
 
         /** @brief A page's hosts:[...] (protocol 68): kept for the hub when the chain verifies to its current host. */
         void takeHosts(const QString& hubKey, const QJsonObject& obj);
@@ -555,8 +570,11 @@ namespace synapsys::controller {
         /** @brief Asks for a hub's members from the start. */
         void fetchMembers(const QString& hubKey);
 
-        /** @brief Checks every post of the open channel again. */
-        void recheck();
+        /**
+         * @brief Checks the posts of the open channel again (every list), or only those of @p author (a memberKey()).
+         * @return Whether any check, or any post (a forged edit taken off), changed.
+         */
+        bool recheck(const QString& author = QString());
 
         /** @return One post's check against what is held, in the open channel. */
         hubwire::Verdict verifyPost(const hubwire::Post& post) const;
@@ -582,8 +600,8 @@ namespace synapsys::controller {
         /** @brief Takes in a post of the open channel (history or event); false when nothing shown changed. */
         bool takePost(hubwire::Post post, bool fromEvent);
 
-        /** @brief Adds a card to a hub's cards (one per signing key, the newest kept). */
-        void addCard(const QString& hubKey, hubwire::Card card);
+        /** @brief Adds a card to a hub's cards (one per signing key, the newest kept); false when nothing held changed. */
+        bool addCard(const QString& hubKey, hubwire::Card card);
 
         /** @return Whether a held card verifies and, for this server's own people in a hub hosted elsewhere, matches what
          *          this client knows of them (finding 2). */
@@ -645,6 +663,7 @@ namespace synapsys::controller {
         bool historyPending_ = false;
         bool historyFailed_ = false;
         qint64 historyBefore_ = 0;
+        int emptyPages_ = 0;                     ///< Older pages in a row that showed nothing (only removed posts, replies).
 
         QHash<QString, MembersState> members_;
         QHash<QString, int> membersPending_;      ///< Hub key -> offset asked for.
@@ -690,5 +709,16 @@ namespace synapsys::controller {
         // Protocol 68:
         QHash<QString, QHash<QString, QByteArray>> formerHosts_;   ///< Hub key -> former hosts' keys by fingerprint (a verified chain).
         QHash<QString, QByteArray> chainSeen_;                     ///< Hub key -> the chain last verified, as it came, with the host key.
+
+        // 17g-7:
+        QHash<QString, QString> pendingMoves_;    ///< New hub key -> the old host (fp) a list named it away from, waiting for proof.
+        QPair<QString, QString> reopen_;          ///< The new hub key and channel to open again once its move is proven (it was open).
+        mutable QHash<QByteArray, hubwire::Verdict> verdicts_;   ///< verdictKey() -> its verdict (review E-M1), cleared at kVerdictsKept.
+        QTimer* reloadTimer_ = nullptr;           ///< Coalesces "reload" events of the open hub.
+        QString reloadHub_;                       ///< The hub a reload is due for.
+        int reloadWaits_ = 0;                     ///< Times the reload waited for a page on its way.
+
+        /** @brief Verdicts kept before the cache starts again (each a 32-byte key). */
+        static constexpr int kVerdictsKept = 20000;
     };
 }

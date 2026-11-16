@@ -1306,7 +1306,7 @@ protected:
         static const QRegularExpression pattern(QStringLiteral("one-time password: ([A-Z2-7-]+)"));
         QVERIFY2(!pattern.match(server_.serverOutput()).hasMatch(), "the owner's one-time password reached the server output");
 
-        const QRegularExpressionMatch m = pattern.match(server_.operatorSecrets());
+        const QRegularExpressionMatch m = pattern.match(server_.awaitOperatorSecrets(pattern));
         QVERIFY2(m.hasMatch(), "no owner one-time password in console-secrets.txt");
 
         const QFile::Permissions others = QFile::ReadGroup | QFile::WriteGroup | QFile::ExeGroup

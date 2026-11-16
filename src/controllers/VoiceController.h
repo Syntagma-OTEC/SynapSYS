@@ -589,6 +589,8 @@ namespace synapsys::controller {
             bool tunneled = false;    ///< Joined through the home tunnel (hosted elsewhere).
             bool joinVoice = true;    ///< What the join asked for.
             int keyIndex = -1;        ///< The newest key's index taken (0-15, a ring); -1 before the first.
+            QSet<QByteArray> keySigs; ///< The host's signatures of every key taken in this call: one seen before is a replay.
+            QVector<QByteArray> keySigOrder;   ///< keySigs oldest first, for the cap (kHubKeysRemembered).
             int joinedTries = 0;      ///< HUB_CALL_JOINED asked again after NOT_IN_CALL (LiveKit lists a newcomer late).
         };
         HubCallSide hubSide_;

@@ -184,6 +184,7 @@ synapsys_add_test(tst_messagedocument  ${CMAKE_SOURCE_DIR}/src/ui/components/ele
 target_link_libraries(tst_messagedocument PRIVATE Qt6::Gui Qt6::Svg microtex)
 synapsys_add_test(tst_messagemodel     ${CMAKE_SOURCE_DIR}/src/ui/components/models/UiMessageModel.cpp
         ${CMAKE_SOURCE_DIR}/src/network/BlockedUsers.cpp ${CMAKE_SOURCE_DIR}/src/network/BlockedUsers.h
+        ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp   # BlockedUsers keeps unanswered addresses' blocks sealed (17g-7)
         ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/AvatarStore.cpp
         ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.cpp ${CMAKE_SOURCE_DIR}/src/theme/ThemeColors.h
@@ -383,6 +384,8 @@ set_tests_properties(tst_channelpermissions PROPERTIES ENVIRONMENT "QT_QPA_PLATF
 synapsys_add_test(tst_channelviewers
         ${CMAKE_SOURCE_DIR}/src/ui/components/models/ChannelViewersProxy.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/models/ChannelViewersProxy.h
         ${CMAKE_SOURCE_DIR}/src/network/BlockedUsers.cpp ${CMAKE_SOURCE_DIR}/src/network/BlockedUsers.h
+        ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp   # BlockedUsers keeps unanswered addresses' blocks sealed (17g-7)
+        ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp
         ${CMAKE_SOURCE_DIR}/src/ui/components/models/UsersTreeModel.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/models/UsersTreeModel.h
         ${CMAKE_SOURCE_DIR}/src/ui/components/models/AdminUserModel.cpp ${CMAKE_SOURCE_DIR}/src/ui/components/models/AdminUserModel.h)
 target_link_libraries(tst_channelviewers PRIVATE Qt6::Gui)

@@ -54,11 +54,15 @@ namespace {
         return decoded.decoded;
     }
 
-    /** @return A post's text from a frame: controls other than line breaks gone, at most kTextMax code points. */
+    /**
+     * @return A post's text from a frame as it came, at most kTextMax UTF-16 units as the server and the composer count
+     *         (17g-7, review E-L2); anything longer is refused whole, never cut (the text is signed: a cut one could not
+     *         verify, and a longer one costs memory and layout in every list it is held in).
+     */
     QString textOf(const QJsonValue& v) {
         if (!v.isString()) return {};
         const QString s = v.toString();
-        if (s.size() > kTextMax * 4) return {};   // nothing sane is that long; never worked through
+        if (s.size() > kTextMax) return {};
         return s;
     }
 
@@ -765,6 +769,20 @@ Verdict verifyPost(const Post& post, const HostKeys& hosts, const QString& hub, 
         v.check = Check::BadCard;
         return v;
     }
+    return verifyPostKeys(post, hosts, hub, channel, keys, authorKey);
+}
+
+Verdict verifyPostKeys(const Post& post, const HostKeys& hosts, const QString& hub, const QString& channel,
+                       const QVector<QByteArray>& keys, const ServerKey& authorKey) {
+    Verdict v;
+    if (authorKey.source == KeySource::Unknown || authorKey.key.size() != 32) {
+        v.check = Check::NoKey;
+        return v;
+    }
+    if (keys.isEmpty()) {
+        v.check = Check::BadCard;
+        return v;
+    }
 
     // The host keys an act may bind: the one the post names; an edit or a delete the one it names itself, or, naming none,
     // the current host's (made after a move) or the post's (made before it).
@@ -804,6 +822,58 @@ Verdict verifyPost(const Post& post, const HostKeys& hosts, const QString& hub, 
         v.editValid = anyKey(act, post.editSig, laterHosts(post.editHost));
     }
     return v;
+}
+
+QByteArray verdictKey(const Post& post, const HostKeys& hosts, const QString& hub, const QString& channel,
+                      const QVector<QByteArray>& signKeys, const ServerKey& authorKey) {
+    crypto_generichash_state state;
+    crypto_generichash_init(&state, nullptr, 0, 32);
+
+    // Each part with its length before it, so no two different sets of parts give the same bytes.
+    const auto part = [&state](const QByteArray& bytes) {
+        const quint32 n = quint32(bytes.size());
+        const unsigned char size[4] = { uchar(n >> 24), uchar(n >> 16), uchar(n >> 8), uchar(n) };
+        crypto_generichash_update(&state, size, sizeof(size));
+        crypto_generichash_update(&state, reinterpret_cast<const unsigned char*>(bytes.constData()), static_cast<unsigned long long>(bytes.size()));
+    };
+    const auto number = [&part](qint64 n) { part(QByteArray::number(n)); };
+
+    part(QByteArrayLiteral("SynapSYS/hub/verdict/v1"));
+    part(hub.toUtf8());
+    part(channel.toUtf8());
+    part(authorKey.source == KeySource::Unknown ? QByteArray() : authorKey.key);
+    number(signKeys.size());
+    for (const QByteArray& k : signKeys) part(k);
+
+    // The host keys each act may bind (what verifyPostKeys() looks up), not only the fingerprints it names.
+    part(hosts.current);
+    part(hosts.of(post.host));
+    part(hosts.of(post.editHost));
+    part(hosts.of(post.delHost));
+    part(post.host.toLatin1());
+    part(post.editHost.toLatin1());
+    part(post.delHost.toLatin1());
+
+    part(post.authorFp.toLatin1());
+    part(post.authorId.toLatin1());
+    part(post.postId.toLatin1());
+    part(post.thread.toLatin1());
+    number(post.time);
+    part(post.text.toUtf8());
+    part(filesSection(post.files));
+    part(post.sig);
+    number(post.edited ? 1 : 0);
+    number(post.editTime);
+    part(post.editText.toUtf8());
+    part(filesSection(post.editFiles));
+    part(post.editSig);
+    number(post.deleted ? 1 : 0);
+    number(post.delTime);
+    part(post.delSig);
+
+    QByteArray out(32, 0);
+    crypto_generichash_final(&state, reinterpret_cast<unsigned char*>(out.data()), 32);
+    return out;
 }
 
 std::optional<std::pair<Post, Check>> merge(const std::optional<std::pair<Post, Check>>& held, const Post& fresh, const Verdict& verdict) {

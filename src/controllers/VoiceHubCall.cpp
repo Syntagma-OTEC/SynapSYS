@@ -44,6 +44,9 @@ namespace {
 
     /** @brief How long, after LiveKit took this device out, the host's word on why is awaited. */
     constexpr int kHubEndingWaitMs = 3000;
+
+    /** @brief Keys of one hub call remembered against a replay (a new key per join, leave or kick: hours of a busy call). */
+    constexpr int kHubKeysRemembered = 4096;
 }
 
 // --- Joining ------------------------------------------------------------------------------------------------
@@ -283,6 +286,10 @@ VoiceController::KeyTake VoiceController::takeHubKey(const QJsonObject& obj) {
     // A late copy of the key held, or of one before it, changes nothing; it is not a failure.
     if (!hubwire::takeCallKey(hub_.keyIndex, index)) return hub_.keyIndex >= 0 ? KeyTake::Stale : KeyTake::Failed;
 
+    // A key taken earlier in this call, sent again once the ring came round (review E-L3: its index can look ahead
+    // again): stale, never taken twice. The host signs each key once, so its signature tells them apart.
+    if (hub_.keySigs.contains(keySig)) return KeyTake::Stale;
+
     // Only the host's own key for this session: the home server that carries it could otherwise swap in one of its own.
     const QByteArray hostKey = hubSide_.hostKey ? hubSide_.hostKey(hub_.place.hostFp) : QByteArray();
     if (!hubwire::verifyCallKey(hostKey, hub_.place.hub, hub_.place.channel, hub_.callId, index, sealed, keySig)) return KeyTake::Failed;
@@ -291,6 +298,9 @@ VoiceController::KeyTake VoiceController::takeHubKey(const QJsonObject& obj) {
     if (!key || key->size() != hubwire::kCallKeyBytes) return KeyTake::Failed;
 
     hub_.keyIndex = index;
+    hub_.keySigs.insert(keySig);
+    hub_.keySigOrder.append(keySig);
+    if (hub_.keySigOrder.size() > kHubKeysRemembered) hub_.keySigs.remove(hub_.keySigOrder.takeFirst());
     engine_->setKey(*key, index);
     voice::wipeKey(*key);
     return KeyTake::Taken;

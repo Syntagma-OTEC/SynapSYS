@@ -110,6 +110,9 @@ public:
         envOverrides_.insert(QStringLiteral("TURN_DB"), turnDb());
         envOverrides_.insert(QStringLiteral("PLEXUS_MEDIA_ADDRESSES"), QStringLiteral("9.9.9.9,10.1.1.1"));
         envOverrides_.insert(QStringLiteral("PLEXUS_CALLS_PER_LINK"), QStringLiteral("2"));
+        // 17g-7: announced media addresses are tied to the link's own connections by default; the played peer connects
+        // from 127.0.0.1, so its announced ones count here as before (the tied default has the server's own tests).
+        envOverrides_.insert(QStringLiteral("PLEXUS_MEDIA_ANY_ADDRESS"), QStringLiteral("1"));
     }
 
 private:

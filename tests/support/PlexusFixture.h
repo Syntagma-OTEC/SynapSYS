@@ -53,7 +53,11 @@ namespace synapsys::test {
          * @return false when the server could not start or its owner not be bootstrapped.
          */
         bool start(const QHash<QString, QString>& env, QString* why) {
-            fixture_.setExtraEnv(env);
+            // A name of its own: two linked servers that read alike lose their names for each other (17g-7).
+            static int started = 0;
+            QHash<QString, QString> named = env;
+            if (!named.contains(QStringLiteral("SERVER_NAME"))) named.insert(QStringLiteral("SERVER_NAME"), QStringLiteral("Extra Server %1").arg(++started));
+            fixture_.setExtraEnv(named);
             if (!fixture_.start(why)) return false;
             return bootstrapOwner(why);
         }
@@ -96,7 +100,7 @@ namespace synapsys::test {
     private:
         bool bootstrapOwner(QString* why) {
             static const QRegularExpression pattern(QStringLiteral("one-time password: ([A-Z2-7-]+)"));
-            const QRegularExpressionMatch m = pattern.match(fixture_.operatorSecrets());
+            const QRegularExpressionMatch m = pattern.match(fixture_.awaitOperatorSecrets(pattern));
             if (!m.hasMatch()) {
                 *why = QStringLiteral("no owner one-time password in console-secrets.txt");
                 return false;

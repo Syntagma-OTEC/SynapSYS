@@ -8,6 +8,8 @@
 
 #include "src/controllers/ComposerAttachments.h"
 #include "src/controllers/InlineVideo.h"
+#include "src/controllers/dm/DmMessageController.h"
+#include "src/controllers/dm/PlexusPeople.h"
 #include "src/controllers/hub/HubCallUi.h"
 #include "src/controllers/hub/HubController.h"
 #include "src/controllers/hub/HubSearchUi.h"
@@ -51,6 +53,7 @@
 
 #include <QCoreApplication>
 #include <QDateTime>
+#include <QElapsedTimer>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QLineEdit>
@@ -62,12 +65,18 @@
 
 #include <sodium.h>
 
+#include <algorithm>
+#include <utility>
+
 namespace synapsys::controller {
 
 using namespace hubwire;
 
 namespace {
     QString text(const char* key) { return QCoreApplication::translate("HubUiController", key); }
+
+    /** @brief The least pause before the open channel's rows are drawn again (refreshPostsSoon()). */
+    constexpr int kPostsPauseMs = 30;
 
     QString timeOf(qint64 ms) {
         return DateTimeFormat::instance().formatTime(QDateTime::fromMSecsSinceEpoch(ms).time());
@@ -109,6 +118,21 @@ HubUiController::HubUiController(HubController* hubs, ChatPage* page, session::C
     : QObject(parent), hubs_(hubs), page_(page), session_(session), prompts_(prompts) {
     // The page and its widgets go before the connection and the controllers when the window closes (quit while connected).
     connect(page, &QObject::destroyed, this, &HubUiController::pageGone);
+
+    // Rows drawn again once for a burst of changes; under a flood at most about half the time goes to drawing them.
+    postsTimer_ = new QTimer(this);
+    postsTimer_->setSingleShot(true);
+    postsTimer_->setInterval(kPostsPauseMs);
+    connect(postsTimer_, &QTimer::timeout, this, [this] {
+        QElapsedTimer took;
+        took.start();
+        if (std::exchange(membersDue_, false) && page_) {
+            refreshOpen();
+            refreshSide();
+        }
+        refreshPosts();
+        postsTimer_->setInterval(int(std::clamp<qint64>(took.elapsed(), kPostsPauseMs, 1000)));
+    });
 
     panel_ = new HubSidePanel(page_);
     page_->addSidePanel(panel_);
@@ -379,7 +403,7 @@ void HubUiController::connectSignals() {
         refreshList();
         refreshTab();
     });
-    connect(hubs_, &HubController::postsChanged, this, &HubUiController::refreshPosts);
+    connect(hubs_, &HubController::postsChanged, this, [this] { refreshPostsSoon(); });
     connect(hubs_, &HubController::postChanged, this, &HubUiController::refreshPost);
     connect(hubs_, &HubController::waitingChanged, this, [this] {
         refreshPosts();
@@ -391,9 +415,7 @@ void HubUiController::connectSignals() {
         // The hub's servers came: the Move pop-up's list (17g-6d).
         if (moveDialog_ && key == moveHub_) moveDialog_->setTargets(moveTargets(key));
         if (key != hubs_->openHub()) return;
-        refreshOpen();
-        refreshPosts();
-        refreshSide();
+        refreshPostsSoon(true);
     });
     connect(hubs_, &HubController::pinsChanged, this, &HubUiController::refreshPins);
     connect(hubs_, &HubController::threadsChanged, this, &HubUiController::refreshThreads);
@@ -1358,8 +1380,11 @@ model::Message HubUiController::messageFor(const QString& key, const Post& p, Ch
         return quiet;
     }
     // Its files by the ids this client keeps them under, fetched from the host and checked against their hashes (F3).
+    // Nothing else in it resolves against this server (review E-L1): a sticker, an emoji, a mention, a channel or role, a
+    // forward's source name another server's catalog and people as often as not, so they become words, for any author.
     registerFiles(key, p.shownFiles());
-    model::Message m(QString(), viewText(key, p.shownText(), p.shownFiles()), when);
+    const QString words = plexuspeople::neutralizeRemote(p.shownText(), DmMessageController::neutralWords());
+    model::Message m(QString(), viewText(key, words, p.shownFiles()), when);
     m.setId(p.postId);
     m.setUserId(authorOf(key, p.authorFp, p.authorId));
     m.setUsername(names_.value(m.userId()));
@@ -1522,8 +1547,15 @@ bool HubUiController::jumpTo(const QString& postId, const QString& threadRoot) {
     return true;
 }
 
+void HubUiController::refreshPostsSoon(bool members) {
+    membersDue_ = membersDue_ || members;
+    if (!postsTimer_->isActive()) postsTimer_->start();
+}
+
 void HubUiController::refreshPost(qint64 seq, bool added) {
     if (!page_) return;  // the window closing (pageGone())
+    // All of them are drawn again in a moment: that draws this one too.
+    if (postsTimer_->isActive()) return;
     // One post of an event (finding 7): its row alone, unless the shape of the list changes.
     HubView* view = page_->hubView();
     UiMessageModel* model = view->model();

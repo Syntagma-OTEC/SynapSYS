@@ -36,6 +36,7 @@ class HubJoinDialog;
 class HubSidePanel;
 class PinsPanel;
 class QMenu;
+class QTimer;
 class ThreadListPanel;
 class ThreadPanel;
 class UiMessageModel;
@@ -204,6 +205,12 @@ namespace synapsys::controller {
         void refreshPosts();
         void refreshPost(qint64 seq, bool added);
 
+        /**
+         * @brief The open channel's rows (and, with @p members, its header and side panel) drawn again a moment later, once
+         *        for a burst of changes (17g-7, review E-M1); the next one waits at least as long as the last took.
+         */
+        void refreshPostsSoon(bool members = false);
+
         /** @return A member's number in the model, their author entry made once (names from a verified card only). */
         quint64 authorOf(const QString& hubKey, const QString& fp, const QString& userId, bool* added = nullptr);
 
@@ -360,6 +367,8 @@ namespace synapsys::controller {
         QHash<quint64, QString> names_;      ///< The model's usernames by number.
         QHash<quint64, QString> shown_;      ///< The model's shown names by number.
         bool waitingShown_ = false;          ///< Waiting rows are under the posts.
+        QTimer* postsTimer_ = nullptr;       ///< refreshPostsSoon()'s.
+        bool membersDue_ = false;            ///< The header and side panel are drawn with the rows that are due.
         QString listShape_;                  ///< What the Hubs list was last built from, but unread counts.
         QHash<QString, QString> quietWhy_;   ///< Quiet row id -> its explanation.
         QString editing_;                    ///< The post being edited in the composer; empty for none.

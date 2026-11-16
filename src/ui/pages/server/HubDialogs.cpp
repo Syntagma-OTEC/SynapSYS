@@ -574,15 +574,27 @@ HubRolesDialog::HubRolesDialog(const QString& hubId, const QString& hubName, QWi
 }
 
 void HubRolesDialog::onConnectionEnded() {
-    rolesPending_ = false;
+    rolesAsked_.clear();
     membersAsked_ = -1;
     stale_ = true;
 }
 
+void HubRolesDialog::askRoles(int bansOffset) {
+    QJsonObject body{ { "hostFp", QString() }, { "hub", hub_ } };
+    if (bansOffset > 0) body["bansOffset"] = bansOffset;
+    rolesAsked_.append(bansOffset);
+    emit request(MAGIC_HUB_ROLES, body);
+}
+
+void HubRolesDialog::loadMoreBans() {
+    // One page at a time, and only while more are there and the pop-up's cap is not reached.
+    if (rolesAsked_.contains(bansNext_) || bansNext_ <= 0 || bansNext_ >= roles_.bansTotal || roles_.bans.size() >= hubwire::kBansShown) return;
+    askRoles(bansNext_);
+}
+
 void HubRolesDialog::start() {
     stale_ = false;
-    rolesPending_ = true;
-    emit request(MAGIC_HUB_ROLES, QJsonObject{ { "hostFp", QString() }, { "hub", hub_ } });
+    askRoles(0);
     membersAsked_ = 0;
     members_.clear();
     memberKeys_.clear();
@@ -605,19 +617,41 @@ void HubRolesDialog::onFrame(quint32 magic, const QJsonObject& obj) {
     const bool success = obj.value(QLatin1String("status")).toString() == QLatin1String("success");
     const bool ours = obj.value(QLatin1String("hub")).toString() == hub_;
     switch (magic) {
-        case MAGIC_HUB_ROLES_RESPONSE:
-            if (!ours || !obj.value(QLatin1String("hostFp")).toString().isEmpty() || !rolesPending_) return;
-            rolesPending_ = false;
+        case MAGIC_HUB_ROLES_RESPONSE: {
+            // Answers come in the order asked: each is the page its request named.
+            if (!ours || !obj.value(QLatin1String("hostFp")).toString().isEmpty() || rolesAsked_.isEmpty()) return;
+            const int bansOffset = rolesAsked_.takeFirst();
             if (!success) {
                 error_->setText(rolesError(hubwire::errorWord(obj.value(QLatin1String("error")))));
                 error_->show();
+                if (bansOffset > 0) rebuild();   // its Show more again
                 return;
             }
-            roles_ = hubwire::parseRoles(obj);
-            for (const hubwire::Card& c : std::as_const(roles_.cards)) cards_.insert(c.key(), c);
+            hubwire::Roles page = hubwire::parseRoles(obj);
+            for (const hubwire::Card& c : std::as_const(page.cards)) cards_.insert(c.key(), c);
+            const int got = int(obj.value(QLatin1String("bans")).toArray().size());
+            if (bansOffset == 0) {
+                roles_ = page;
+                bansNext_ = got;
+            } else {
+                // A later page (protocol 69): its bans under those shown, each once, up to the pop-up's cap; the roles
+                // and the count as this answer says them.
+                QSet<QString> shown;
+                for (const hubwire::Ban& b : std::as_const(roles_.bans)) shown.insert(hubwire::memberKey(b.fp, b.userId));
+                for (const hubwire::Ban& b : std::as_const(page.bans)) {
+                    if (roles_.bans.size() >= hubwire::kBansShown) break;
+                    if (shown.contains(hubwire::memberKey(b.fp, b.userId))) continue;
+                    shown.insert(hubwire::memberKey(b.fp, b.userId));
+                    roles_.bans.append(b);
+                }
+                roles_.roles = page.roles;
+                roles_.bansTotal = std::max(page.bansTotal, int(roles_.bans.size()));
+                bansNext_ = got > 0 ? bansOffset + got : roles_.bansTotal;
+            }
             rebuild();
             refreshPicks();
             return;
+        }
         case MAGIC_HUB_MEMBERS_RESPONSE: {
             if (!ours || !obj.value(QLatin1String("hostFp")).toString().isEmpty() || membersAsked_ < 0) return;
             const int offset = membersAsked_;
@@ -660,13 +694,12 @@ void HubRolesDialog::onFrame(quint32 magic, const QJsonObject& obj) {
                 error_->setText(rolesError(hubwire::errorWord(obj.value(QLatin1String("error")))));
                 error_->show();
             }
-            rolesPending_ = true;
-            emit request(MAGIC_HUB_ROLES, QJsonObject{ { "hostFp", QString() }, { "hub", hub_ } });
+            askRoles(0);
             return;
         case MAGIC_HUB_ADMIN_CHANGED:
-            if (rolesPending_) return;
-            rolesPending_ = true;
-            emit request(MAGIC_HUB_ROLES, QJsonObject{ { "hostFp", QString() }, { "hub", hub_ } });
+            // Asked again from the first page, unless that is on its way already.
+            if (rolesAsked_.contains(0)) return;
+            askRoles(0);
             return;
         default:
             return;
@@ -775,6 +808,21 @@ void HubRolesDialog::rebuild() {
         auto* unban = button(h, tr("button.hubUnban"));
         const QString fp = b.fp, userId = b.userId;
         connect(unban, &QPushButton::clicked, this, [this, fp, userId] { send(fp, userId, QStringLiteral("unban")); });
+    }
+
+    // More bans than one page (protocol 69): the next page under these, up to the pop-up's cap.
+    if (bansNext_ > 0 && bansNext_ < roles_.bansTotal && roles_.bans.size() < hubwire::kBansShown) {
+        auto* more = new QPushButton(tr("button.hubRolesMoreBans"), host);
+        more->setObjectName(QStringLiteral("hubRolesMoreBans"));
+        more->setProperty("class", "secondary");
+        more->setAutoDefault(false);
+        more->setCursor(Qt::PointingHandCursor);
+        more->setEnabled(!rolesAsked_.contains(bansNext_));
+        connect(more, &QPushButton::clicked, this, [this, more] {
+            more->setEnabled(false);
+            loadMoreBans();
+        });
+        rows_->addWidget(more, 0, Qt::AlignLeft);
     }
 }
 

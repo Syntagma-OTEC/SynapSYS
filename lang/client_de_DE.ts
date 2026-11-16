@@ -25747,6 +25747,10 @@ Erreicht unter %2</translation>
             <translation>Verbannung aufheben</translation>
         </message>
         <message>
+            <source>button.hubRolesMoreBans</source>
+            <translation>Mehr anzeigen</translation>
+        </message>
+        <message>
             <source>action.hubMakeAdmin</source>
             <translation>Zum Hub-Admin machen</translation>
         </message>

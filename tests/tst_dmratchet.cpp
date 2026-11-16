@@ -96,6 +96,53 @@ private slots:
         QCOMPARE(alice.receive(reply), answer);
     }
 
+    // 17g-7 (limits 2b.4): a request to a linked server's person is sent again as it went (the same ephemeral key, so the
+    // same X3DH secret) with its first message sealed anew under the next step of the sending chain (reopenFirst). It
+    // opens on a receiver who never had the first copy, on one who opens the request afresh after having had it, and the
+    // conversation goes on both ways; the old copy, should it come late, opens once and its key is never given twice.
+    void aResentFirstUnderTheNextStepOpens() {
+        Party alice, bob;
+        freshPair(alice, bob);
+        DmRatchet::Header lostHeader, againHeader;
+        const QByteArray lostKey = alice.send(lostHeader);
+        const QByteArray againKey = alice.send(againHeader);
+        QCOMPARE(againHeader.messageNumber, lostHeader.messageNumber + 1);
+        QCOMPARE(againHeader.ratchetPublicKey, lostHeader.ratchetPublicKey);
+        QVERIFY(againKey != lostKey);
+
+        // Never had the first copy: the re-sent one opens from the same request.
+        QCOMPARE(bob.receive(againHeader), againKey);
+
+        // A late copy of the first opens from the skipped key, once: again, its key is gone (a copy of the state is asked,
+        // as a receiver commits the state only once a message decrypted).
+        QCOMPARE(bob.receive(lostHeader), lostKey);
+        Party replay = bob;
+        QVERIFY(replay.receive(lostHeader) != lostKey);
+
+        // The conversation goes on both ways.
+        DmRatchet::Header replyHeader;
+        const QByteArray replyKey = bob.send(replyHeader);
+        QCOMPARE(alice.receive(replyHeader), replyKey);
+        DmRatchet::Header nextHeader;
+        const QByteArray nextKey = alice.send(nextHeader);
+        QCOMPARE(bob.receive(nextHeader), nextKey);
+
+        // Had the first copy, and opens the request afresh (the same secret, its own prekey): the re-sent one opens too.
+        Party again;
+        again.state = DmRatchet::responder(secret_, spkPriv_);
+        QCOMPARE(again.receive(lostHeader), lostKey);
+        Party fresh;
+        fresh.state = DmRatchet::responder(secret_, spkPriv_);
+        QCOMPARE(fresh.receive(againHeader), againKey);
+
+        // Another secret (a request with another ephemeral key) opens nothing of it.
+        QByteArray other(32, 0);
+        randombytes_buf(other.data(), other.size());
+        Party stranger;
+        stranger.state = DmRatchet::responder(other, spkPriv_);
+        QVERIFY(stranger.receive(againHeader) != againKey);
+    }
+
     void everyMessageGetsADifferentKey() {
         Party alice, bob;
         freshPair(alice, bob);

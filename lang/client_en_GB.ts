@@ -25747,6 +25747,10 @@ Reached at %2</translation>
             <translation>Unban</translation>
         </message>
         <message>
+            <source>button.hubRolesMoreBans</source>
+            <translation>Show more</translation>
+        </message>
+        <message>
             <source>action.hubMakeAdmin</source>
             <translation>Make hub admin</translation>
         </message>

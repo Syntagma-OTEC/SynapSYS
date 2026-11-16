@@ -60,8 +60,21 @@ namespace synapsys::network {
         /** @return How many remote blocks still wait for their server. */
         int pendingCount() const { return static_cast<int>(pending_.size()); }
 
-        /** @brief Forgets the list, at logout. */
+        /** @brief Forgets the list, at logout (the blocks kept on this device stay on disk; see openLocal()). */
         void clear();
+
+        /**
+         * @brief Opens the blocks only this device holds (17g-7, limits 3a.12): an address nobody was found at
+         *        (peer::isUnanswered()) never leaves the device, so its block is kept here, sealed under @p masterKey,
+         *        and taken into the list again at every sign-in and after every login's reset().
+         */
+        void openLocal(const QString& accountId, const QByteArray& masterKey);
+
+        /** @brief Closes them (logout): nothing more is written until openLocal() again. */
+        void closeLocal();
+
+        /** @return The file the device-only blocks of @p accountId live in. */
+        static QString localPathFor(const QString& accountId);
 
         /**
          * @brief Applies one change the server announced to every session of the account.
@@ -129,10 +142,16 @@ namespace synapsys::network {
         /** @return Whether it went in (or was there); false while its server is not known. */
         bool takeRemote(const Pending& p);
 
+        /** @brief Writes the device-only blocks, sealed; nothing while they are not open. */
+        void saveLocal() const;
+
         QHash<QString, qint64> blocks_;
         QList<Pending> pending_;
         ServerResolver resolver_;
         QSet<QString> blockedBy_;
+        QHash<QString, qint64> local_;      ///< The device-only blocks (unanswered addresses), as on disk.
+        QString localAccount_;              ///< The account they are open for; empty while closed.
+        QByteArray localKey_;
         Display display_ = Display::Placeholder;
     };
 }

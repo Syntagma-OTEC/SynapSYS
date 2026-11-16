@@ -389,6 +389,8 @@ void AppController::connectSignals() {
         network::MemberNotes::instance().open(session_->dmAccountId(), session_->dmMasterKey());
         network::SavedMessages::instance().open(session_->dmAccountId(), session_->dmMasterKey());
         network::FirstContactStore::instance().open(session_->dmAccountId(), session_->dmMasterKey());
+        // Blocks of addresses nobody was found at: this device's alone, kept sealed with the rest (17g-7).
+        network::BlockedUsers::instance().openLocal(session_->dmAccountId(), session_->dmMasterKey());
         network::KeyLogStore::instance().open(session_->dmAccountId(), session_->dmMasterKey());
         network::PlexusPeersStore::instance().open(session_->dmAccountId(), session_->dmMasterKey());
         if (dmMessageController_) dmMessageController_->loadSendStates();
@@ -1618,6 +1620,7 @@ void AppController::leaveServer(bool toSignIn) {
     if (keyLogController_) keyLogController_->reset();
     network::KeyLogStore::instance().close();
     network::BlockedUsers::instance().clear();
+    network::BlockedUsers::instance().closeLocal();
     uiController->getMessageModel()->clear();
 
     // Written out and dropped from memory before the key that seals them goes;

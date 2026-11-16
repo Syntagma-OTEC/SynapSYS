@@ -154,6 +154,23 @@ namespace synapsys::test {
             return f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readAll()) : QString();
         }
 
+        /**
+         * @brief operatorSecrets() once it holds @p pattern, waited for up to @p timeoutMs: the server says it listens
+         *        before it writes the owner's one-time password there, so a start can see the line and not the file yet
+         *        (17g-7, limits 10.2).
+         * @return The contents as last read (without the pattern when it never came, or the server stopped).
+         */
+        QString awaitOperatorSecrets(const QRegularExpression& pattern, int timeoutMs = 20000) const {
+            QElapsedTimer clock;
+            clock.start();
+            QString secrets = operatorSecrets();
+            while (!pattern.match(secrets).hasMatch() && clock.elapsed() < timeoutMs && process_.state() == QProcess::Running) {
+                QThread::msleep(50);
+                secrets = operatorSecrets();
+            }
+            return secrets;
+        }
+
         /** @return The file mode of console-secrets.txt, or 0 when there is none. */
         QFile::Permissions operatorSecretsPermissions() const {
             return QFile::permissions(workDir_.path() + "/console-secrets.txt");

@@ -201,6 +201,9 @@ public:
     /** @brief Asks for the roles and the first page of members. */
     void start();
 
+    /** @brief Asks for the next page of bans (protocol 69: bansOffset), added under those shown; the Show more button's. */
+    void loadMoreBans();
+
     /** @brief The connection ended: nothing is on its way any more; start() again once the page is fetched anew. */
     void onConnectionEnded();
 
@@ -226,6 +229,9 @@ signals:
 private:
     void rebuild();
     void refreshPicks();
+
+    /** @brief Sends HUB_ROLES for the bans page from @p bansOffset (0: the roles and the first page, replacing what is shown). */
+    void askRoles(int bansOffset);
     void send(const QString& fp, const QString& userId, const QString& op, const QString& role = QString());
 
     /** @return A member as shown: their name and name@alias (the alias from the members' servers). */
@@ -240,7 +246,8 @@ private:
     QHash<QString, QString> aliases_;                               ///< Server fp -> alias, from the first members page.
     QString ownAlias_;                                              ///< This server's alias there ("this server", fp empty).
     bool stale_ = false;
-    bool rolesPending_ = false;
+    QList<int> rolesAsked_;                                         ///< bansOffset of each HUB_ROLES on its way, in order.
+    int bansNext_ = 0;                                              ///< Where the next page of bans starts (offset + page size).
     int membersAsked_ = -1;                                         ///< Offset of the page on its way; -1 for none.
     int membersTotal_ = 0;
 

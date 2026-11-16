@@ -20,6 +20,9 @@
 
 #include <sodium.h>
 
+#include <algorithm>
+#include <utility>
+
 namespace synapsys::controller {
 
 using namespace hubwire;
@@ -52,6 +55,12 @@ HubController::HubController(QObject* parent) : QObject(parent) {
     expiryTimer_ = new QTimer(this);
     expiryTimer_->setInterval(60 * 60 * 1000);
     connect(expiryTimer_, &QTimer::timeout, this, &HubController::expireOld);
+
+    // Bulk removals of the open hub (protocol 69 "reload"): a burst of them asks again once.
+    reloadTimer_ = new QTimer(this);
+    reloadTimer_->setSingleShot(true);
+    reloadTimer_->setInterval(200);
+    connect(reloadTimer_, &QTimer::timeout, this, &HubController::reloadHeld);
 }
 
 void HubController::send(quint32 magic, const QJsonObject& body) {
@@ -200,6 +209,11 @@ void HubController::onSignedOut() {
     cardOk_.clear();
     formerHosts_.clear();
     chainSeen_.clear();
+    pendingMoves_.clear();
+    reopen_ = {};
+    verdicts_.clear();
+    reloadTimer_->stop();
+    reloadHub_.clear();
     storeAccount_.clear();
     emit hubsChanged();
     emit waitingChanged();
@@ -265,9 +279,16 @@ void HubController::onList(const QJsonObject& obj) {
         it = listed.contains(it.key()) ? std::next(it) : formerHosts_.erase(it);
     for (auto it = chainSeen_.begin(); it != chainSeen_.end();)
         it = listed.contains(it.key()) ? std::next(it) : chainSeen_.erase(it);
+    // A move waiting for its proof (review E-M2) keeps the old pair's read positions until it is followed or let go.
+    QSet<QString> waitingPairs;
+    for (auto it = pendingMoves_.constBegin(); it != pendingMoves_.constEnd(); ++it)
+        waitingPairs.insert(hubKey(*it, it.key().mid(it.key().indexOf(QLatin1Char('/')) + 1)) + QLatin1Char('/'));
+    const auto waitsForMove = [&](const QString& readKey) {
+        return std::any_of(waitingPairs.begin(), waitingPairs.end(), [&](const QString& prefix) { return readKey.startsWith(prefix); });
+    };
     bool readsChanged = false;
     for (auto it = reads_.begin(); it != reads_.end();) {
-        if (channels.contains(it.key())) {
+        if (channels.contains(it.key()) || waitsForMove(it.key())) {
             ++it;
             continue;
         }
@@ -276,15 +297,19 @@ void HubController::onList(const QJsonObject& obj) {
         readsChanged = true;
     }
 
-    // A channel never read here starts read: its old history is not news (D10).
-    for (const Hub& h : std::as_const(hubs_))
+    // A channel never read here starts read: its old history is not news (D10). One whose old pair's position waits for a
+    // move's proof takes that one when the move is followed.
+    for (const Hub& h : std::as_const(hubs_)) {
+        const auto pending = pendingMoves_.constFind(h.key());
         for (const Channel& c : h.channels) {
             const QString key = channelKey(h.hostFp, h.hub, c.id);
+            if (pending != pendingMoves_.constEnd() && reads_.contains(channelKey(*pending, h.hub, c.id))) continue;
             if (!reads_.contains(key)) {
                 setRead(key, c.last);
                 readsChanged = true;
             }
         }
+    }
     if (readsChanged) saveSoon();
 
     // A host back after it was away: what failed meanwhile (files, a search) may be asked again.
@@ -388,7 +413,9 @@ QString HubController::moveTargetName(const Hub& h) const {
     const QString to = ownOrFp(h.moving->to);
     if (to.isEmpty()) return identity_.homeName ? identity_.homeName() : QString();
     if (const auto s = network::PlexusPeersStore::instance().byFingerprint(to); s && s->linked && !s->alias.isEmpty()) return s->alias;
-    return h.moving->alias.isEmpty() ? to.left(8) : h.moving->alias;
+
+    // Only the host's word: never a name this client uses for another server (review E-L4, as serverName()).
+    return vouched(h.moving->alias, to);
 }
 
 // --- The open channel ----------------------------------------------------------------------------------------
@@ -396,6 +423,7 @@ QString HubController::moveTargetName(const Hub& h) const {
 bool HubController::open(const QString& key, const QString& channelId) {
     const Hub* h = hub(key);
     if (!h || !h->joined || !channel(key, channelId)) return false;
+    reopen_ = {};
     if (key == openHub_ && channelId == openChannel_) {
         markRead(key, channelId);
         return true;
@@ -426,6 +454,7 @@ bool HubController::open(const QString& key, const QString& channelId) {
 
 void HubController::close() {
     if (openHub_.isEmpty()) return;
+    reloadHub_.clear();
     closeThread();
     dropLists();
     clearSearch();
@@ -478,13 +507,33 @@ void HubController::onHistory(const QJsonObject& obj) {
     takeCards(key, obj.value(QLatin1String("cards")).toArray());
 
     const QJsonArray list = obj.value(QLatin1String("posts")).toArray();
+    const qsizetype held = posts_.size();
+    qint64 pageOldest = 0;
     int taken = 0;
     for (const QJsonValue& v : list) {
         if (++taken > kHistoryPage) break;
-        if (auto p = parsePost(v.toObject())) takePost(std::move(*p), false);
+        if (auto p = parsePost(v.toObject())) {
+            if (pageOldest == 0 || p->seq < pageOldest) pageOldest = p->seq;
+            takePost(std::move(*p), false);
+        }
     }
     // A page older than the oldest held says whether there is more; the newest page only when nothing older is held.
     if (historyBefore_ != 0 || posts_.size() <= list.size()) more_ = obj.value(QLatin1String("more")).toBool();
+
+    // An older page of nothing but removed posts and replies shows nothing: the next one is asked for from the page's own
+    // oldest, or Load older would ask for the same page forever (17g-7, after a ban took many posts). A few pages at most.
+    if (historyBefore_ != 0 && more_ && posts_.size() == held && pageOldest > 0 && pageOldest < historyBefore_
+        && ++emptyPages_ <= 20) {
+        const Hub* h = hub(openHub_);
+        if (h && connected_) {
+            historyPending_ = true;
+            historyBefore_ = pageOldest;
+            send(MAGIC_HUB_HISTORY, QJsonObject{ { "hostFp", h->hostFp }, { "hub", h->hub }, { "channel", openChannel_ },
+                                                 { "before", double(historyBefore_) }, { "limit", kHistoryPage } });
+            return;
+        }
+    }
+    emptyPages_ = 0;
 
     // Never more than kPostsKept: the oldest go, and may be asked for again.
     while (posts_.size() > kPostsKept) {
@@ -504,29 +553,35 @@ void HubController::takeCards(const QString& key, const QJsonArray& cards) {
     }
 }
 
-void HubController::addCard(const QString& key, Card c) {
+bool HubController::addCard(const QString& key, Card c) {
     c.fp = ownOrFp(c.fp);
     MembersState& state = members_[key];
-    if (!c.fp.isEmpty() && state.leftKeys.size() < kServersMax * 4 && keyMatches(c.serverKey, c.fp)) state.leftKeys.insert(c.fp, c.serverKey);
+    bool changed = false;
+    if (!c.fp.isEmpty() && state.leftKeys.size() < kServersMax * 4 && keyMatches(c.serverKey, c.fp) && !state.leftKeys.contains(c.fp)) {
+        state.leftKeys.insert(c.fp, c.serverKey);
+        changed = true;
+    }
     QVector<Card>& held = state.cards[c.key()];
 
     // One per signing key: the newest kept (finding 3); a member has a few at most.
     for (Card& h : held)
         if (h.signPub == c.signPub) {
-            if (c.issuedAt > h.issuedAt) h = c;
-            return;
+            if (c.issuedAt <= h.issuedAt) return changed;
+            h = c;
+            return true;
         }
     if (held.size() >= 8) {
         auto oldest = std::min_element(held.begin(), held.end(), [](const Card& a, const Card& b) { return a.issuedAt < b.issuedAt; });
-        if (oldest->issuedAt >= c.issuedAt) return;
+        if (oldest->issuedAt >= c.issuedAt) return changed;
         *oldest = c;
-        return;
+        return true;
     }
     if (held.isEmpty() && state.cards.size() > kMembersMax * 2) {
         state.cards.remove(c.key());
-        return;
+        return changed;
     }
     held.append(c);
+    return true;
 }
 
 ServerKey HubController::authorKey(const QString& key, const QString& fp) const {
@@ -685,12 +740,15 @@ void HubController::onEvent(const QJsonObject& obj) {
     // A member joined (or joined again): in the list at once, shown only once their card verifies (D5).
     if (kind == QLatin1String("joined")) {
         const auto c = parseCard(obj.value(QLatin1String("card")).toObject());
-        auto srv = parseServer(obj.value(QLatin1String("server")).toObject());
+        // No server named, none taken (an empty object would read as this server's, with no key).
+        auto srv = obj.value(QLatin1String("server")).isObject() ? parseServer(obj.value(QLatin1String("server")).toObject())
+                                                                  : std::optional<ServerEntry>();
         if (!c || !members_.contains(key)) return;
         MembersState& m = members_[key];
         Card card = *c;
         card.fp = ownOrFp(card.fp);
         // Their server as the host reports it, when the list lacks it (a server that just took part): the key D5 may use.
+        bool serverAdded = false;
         if (srv && ownOrFp(srv->fp) == card.fp && m.servers.size() < kServersMax) {
             srv->fp = card.fp;
             const bool known = std::any_of(m.servers.begin(), m.servers.end(), [&](const ServerEntry& s) { return s.fp == card.fp; });
@@ -698,24 +756,28 @@ void HubController::onEvent(const QJsonObject& obj) {
                 srv->members = 0;
                 m.servers.append(*srv);
                 cardOk_.clear();
+                serverAdded = true;
             }
         }
-        addCard(key, card);
+        const QString mk = card.key();
+        const bool cardAdded = addCard(key, card);
+
+        // The same word again (a repeated event, a host replaying it): nothing changed, nothing is checked or drawn
+        // again (review E-M1).
+        if (!serverAdded && !cardAdded && m.order.contains(mk)) return;
         if (!cardOk(key, card)) {
             emit membersChanged(key);
             return;
         }
-        const QString mk = card.key();
         if (!m.order.contains(mk) && m.order.size() < kMembersMax) {
             m.order.append(mk);
             m.total += 1;
             for (ServerEntry& s : m.servers)
                 if (s.fp == card.fp) s.members += 1;
         }
-        if (key == openHub_) {
-            recheck();
-            emit postsChanged();
-        }
+
+        // Their posts only, unless a server's key came with them (then anyone of that server's may verify now).
+        if (key == openHub_ && recheck(serverAdded ? QString() : mk)) emit postsChanged();
         emit membersChanged(key);
         return;
     }
@@ -731,6 +793,18 @@ void HubController::onEvent(const QJsonObject& obj) {
     // The hub's channels changed: the list says how.
     if (kind == QLatin1String("channels")) {
         refresh();
+        return;
+    }
+
+    // Content removed in bulk (protocol 69: a ban's posts past the first events, an account's posts on deletion): what
+    // is held of the open hub goes and is asked for again, once for a burst. Nothing is held of a hub not open.
+    if (kind == QLatin1String("reload")) {
+        if (key != openHub_) return;
+        reloadHub_ = key;
+        if (!reloadTimer_->isActive()) {
+            reloadWaits_ = 0;
+            reloadTimer_->start();
+        }
         return;
     }
 
@@ -897,12 +971,27 @@ void HubController::onMembers(const QJsonObject& obj) {
     } else {
         state.complete = !state.ranksOnly;   // a ranks-only page leaves the members to fetch when the hub opens
         if (membersDirty_.remove(key)) fetchMembers(key);
+
+        // A move the list named waits no longer once every page is in without a chain naming the old host: not a move.
+        // The old pair's read positions go; its waiting acts stay as they are until they fail or expire.
+        if (state.complete && pendingMoves_.contains(key)) {
+            if (reopen_.first == key) reopen_ = {};
+            const QString prefix = hubKey(pendingMoves_.take(key), h->hub) + QLatin1Char('/');
+            for (auto it = reads_.begin(); it != reads_.end();) {
+                if (!it.key().startsWith(prefix)) {
+                    ++it;
+                    continue;
+                }
+                readOrder_.removeAll(it.key());
+                it = reads_.erase(it);
+            }
+            saveSoon();
+        }
     }
 
-    if (key == openHub_) {
-        recheck();
-        emit postsChanged();
-    }
+    // Checked again with what the page brought; drawn again only when a check changed (the members' own lines follow
+    // membersChanged, which the window draws once for a burst of pages).
+    if (key == openHub_ && recheck()) emit postsChanged();
     emit membersChanged(key);
 }
 
@@ -973,10 +1062,14 @@ QString HubController::serverName(const QString& key, const QString& fp) const {
     if (const Hub* h = hub(key); h && h->hostFp == wanted) return hostName(*h);
 
     // Only the host's word: never a name this client uses for another server (finding 5).
+    const ServerEntry* s = server(key, wanted);
+    return vouched(s ? s->alias : QString(), wanted);
+}
+
+QString HubController::vouched(const QString& alias, const QString& fp) const {
     QStringList taken{ identity_.homeName ? identity_.homeName() : QString() };
     for (const auto& linked : network::PlexusPeersStore::instance().linked()) taken << linked.alias;
-    const ServerEntry* s = server(key, wanted);
-    return vouchedName(s ? s->alias : QString(), wanted, taken);
+    return vouchedName(alias, fp, taken);
 }
 
 QByteArray HubController::serverKeyOf(const QString& key, const QString& fp) const {
@@ -1029,19 +1122,32 @@ Verdict HubController::verifyPost(const Post& post) const {
 Verdict HubController::verifyPostIn(const QString& key, const QString& channelId, const Post& post) const {
     const Hub* h = hub(key);
     if (!h) return {};
-    QVector<Card> cards;
+
+    // The signing keys of the author's cards that verify (each card checked once: cardOk_ keeps the answer).
+    QVector<QByteArray> keys;
     const auto it = members_.constFind(key);
     if (it != members_.constEnd())
         for (const Card& c : it->cards.value(memberKey(post.authorFp, post.authorId)))
-            if (cardOk(key, c)) cards.append(c);
-    if (cards.isEmpty()) {
+            if (cardOk(key, c)) keys.append(c.signPub);
+    if (keys.isEmpty()) {
         // None that verifies: none held at all, or the held ones fail.
         Verdict v;
         const bool anyHeld = it != members_.constEnd() && !it->cards.value(memberKey(post.authorFp, post.authorId)).isEmpty();
         v.check = !anyHeld ? Check::NoCard : authorKey(key, post.authorFp).source == KeySource::Unknown ? Check::NoKey : Check::BadCard;
         return v;
     }
-    return hubwire::verifyPost(post, hostKeys(key), h->hub, channelId, cards, authorKey(key, post.authorFp));
+    std::sort(keys.begin(), keys.end());
+
+    // The same post against the same keys has the same verdict (review E-M1): it is worked out once. The key holds
+    // everything the verdict depends on, so a card, server key or chain that changes asks again by itself.
+    const HostKeys hosts = hostKeys(key);
+    const ServerKey author = authorKey(key, post.authorFp);
+    const QByteArray cacheKey = verdictKey(post, hosts, h->hub, channelId, keys, author);
+    if (const auto known = verdicts_.constFind(cacheKey); known != verdicts_.constEnd()) return *known;
+    const Verdict v = verifyPostKeys(post, hosts, h->hub, channelId, keys, author);
+    if (verdicts_.size() >= kVerdictsKept) verdicts_.clear();
+    verdicts_.insert(cacheKey, v);
+    return v;
 }
 
 void HubController::stripForgedEdit(Post& post, const Verdict& verdict) {
@@ -1056,34 +1162,40 @@ void HubController::stripForgedEdit(Post& post, const Verdict& verdict) {
     post.editHost.clear();
 }
 
-void HubController::recheck() {
+bool HubController::recheck(const QString& author) {
     // Held posts are the verified versions, or the failed ones as they came: checked again with the cards held now.
-    // Every list: a check that turned Valid strips a forged edit there too (review 2).
-    const auto again = [this](QMap<qint64, Post>& posts, QHash<qint64, Check>& checks) {
+    // Every list: a check that turned Valid strips a forged edit there too (review 2). Only one author's when asked.
+    bool changed = false;
+    const auto one = [&](const QString& channelId, Post& p, Check& check) {
+        if (!author.isEmpty() && memberKey(p.authorFp, p.authorId) != author) return;
+        const Verdict v = verifyPostIn(openHub_, channelId, p);
+        const bool hadEdit = p.edited;
+        stripForgedEdit(p, v);
+        changed = changed || check != v.check || hadEdit != p.edited;
+        check = v.check;
+    };
+    const auto again = [&](QMap<qint64, Post>& posts, QHash<qint64, Check>& checks) {
         for (auto it = posts.begin(); it != posts.end(); ++it) {
-            const Verdict v = verifyPost(it.value());
-            stripForgedEdit(*it, v);
-            checks.insert(it.key(), v.check);
+            Check check = checks.value(it.key(), Check::NoCard);
+            one(openChannel_, *it, check);
+            checks.insert(it.key(), check);
         }
     };
     again(posts_, checks_);
     again(replies_, replyChecks_);
-    if (threadRootPost_) {
-        const Verdict v = verifyPost(*threadRootPost_);
-        stripForgedEdit(*threadRootPost_, v);
-        threadRootCheck_ = v.check;
-    }
+    if (threadRootPost_) one(openChannel_, *threadRootPost_, threadRootCheck_);
     for (ListState* list : { &pins_, &threads_ })
         for (Post& p : list->posts) {
-            const Verdict v = verifyPost(p);
-            stripForgedEdit(p, v);
-            list->checks.insert(p.postId, v.check);
+            Check check = list->checks.value(p.postId, Check::NoCard);
+            one(openChannel_, p, check);
+            list->checks.insert(p.postId, check);
         }
     for (Found& f : search_.found) {
-        const Verdict v = verifyPostIn(openHub_, f.channel, f.post);
-        stripForgedEdit(f.post, v);
-        search_.checks.insert(f.post.postId, v.check);
+        Check check = search_.checks.value(f.post.postId, Check::NoCard);
+        one(f.channel, f.post, check);
+        search_.checks.insert(f.post.postId, check);
     }
+    return changed;
 }
 
 // --- Acts ----------------------------------------------------------------------------------------------------
@@ -1304,6 +1416,8 @@ void HubController::unsend(const QString& opId) {
 void HubController::retry(const QString& opId) {
     for (WaitingOp& w : waiting_) {
         if (w.opId != opId || (w.state != WaitingOp::State::Expired && w.state != WaitingOp::State::Refused)) continue;
+        // Only into a channel the hub has (review E-M2): a channel act's own, or one of the list's channels of the hub.
+        if (!isHubAct(w.op) && !channel(w.hubKey(), w.channel)) return;
         // Its files went with the queue it waited in (or the host has them parked under ids the new act cannot reuse):
         // uploaded again first, then retryWith().
         if (!w.files.isEmpty() && w.shown()) {
@@ -1332,6 +1446,7 @@ void HubController::retryWith(const QString& opId, const QString& typed, const Q
     if (text.isEmpty() || !textFits(text) || !filesFit(files)) return;
     for (WaitingOp& w : waiting_) {
         if (w.opId != opId || !w.shown() || (w.state != WaitingOp::State::Expired && w.state != WaitingOp::State::Refused)) continue;
+        if (!channel(w.hubKey(), w.channel)) return;
         WaitingOp again = w;
         again.opId = newId();
         again.text = text;
@@ -1583,6 +1698,41 @@ void HubController::reloadOpen() {
     if (pins_.shown) fetchPins();
     if (threads_.shown) fetchThreads();
     if (!threadRoot_.isEmpty()) fetchThread(0);
+}
+
+void HubController::reloadHeld() {
+    if (reloadHub_.isEmpty() || reloadHub_ != openHub_) {
+        reloadHub_.clear();
+        return;
+    }
+
+    // A page asked for before the removal answers first (it may still hold what went); a few waits at most.
+    if ((historyPending_ || repliesPending_) && ++reloadWaits_ <= 25) {
+        reloadTimer_->start();
+        return;
+    }
+    reloadHub_.clear();
+
+    // The open channel's posts, the open thread's replies, the pins and threads lists: dropped and asked for again.
+    posts_.clear();
+    checks_.clear();
+    more_ = false;
+    historyFailed_ = false;
+    replies_.clear();
+    replyChecks_.clear();
+    repliesMore_ = false;
+    dropLists(true);
+    fetchNewest();
+    if (!threadRoot_.isEmpty()) fetchThread(0);
+    if (pins_.shown) fetchPins();
+    if (threads_.shown) fetchThreads();
+
+    // A search of the hub may list what went: asked again from its first page.
+    if (search_.request.valid() && (search_.loaded || search_.pending)) search(search_.request);
+    emit postsChanged();
+    emit threadChanged();
+    emit pinsChanged();
+    emit threadsChanged();
 }
 
 bool HubController::ranksKnown(const QString& key) const {
@@ -2165,6 +2315,9 @@ void HubController::takeHosts(const QString& key, const QJsonObject& obj) {
     // Cards checked before under no key, or another, are checked again; the open channel's posts too.
     cardOk_.clear();
     if (key == openHub_) recheck();
+
+    // A move the list named without proof is followed once this chain names the old host (review E-M2).
+    adoptProven(key);
 }
 
 void HubController::onMoved(const QJsonObject& obj) {
@@ -2179,7 +2332,8 @@ void HubController::onMoved(const QJsonObject& obj) {
         refresh();
         return;
     }
-    rekey(oldFp, hubId, newFp, cleanName(obj.value(QLatin1String("newHostAlias")).toString(), kNameMax));
+    // The new host's alias as this server's link names it, else the old host's word, never passing for another's (E-L4).
+    rekey(oldFp, hubId, newFp, vouched(cleanName(obj.value(QLatin1String("newHostAlias")).toString(), kNameMax), newFp));
     emit hubMoved(oldKey, hubKey(newFp, hubId));
     refresh();
 }
@@ -2199,6 +2353,8 @@ void HubController::adoptMoves(const QVector<Hub>& before) {
     for (const QString& hubId : std::as_const(twice)) hostOf.remove(hubId);
 
     // Pairs held here (the list before, read positions, waiting acts, the open hub) for a hub now listed elsewhere.
+    // The previous list's waiting pairs are looked at again: a list after it may still name the hub elsewhere.
+    pendingMoves_.clear();
     QVector<QPair<QString, QString>> moved;
     const auto consider = [&](const QString& fp, const QString& hubId) {
         const auto it = hostOf.constFind(hubId);
@@ -2218,10 +2374,45 @@ void HubController::adoptMoves(const QVector<Hub>& before) {
         consider(openHub_.left(slash), openHub_.mid(slash + 1));
     }
 
+    // Followed only on proof (review E-M2): a list alone cannot tell a moved hub from another host's hub under the same id,
+    // as a server that once took part in it could set up. Proof is the list before saying the hub was moving there (the
+    // old host's own word, through this server), or the new host's chain, verified, naming the old host.
     for (const auto& [fp, hubId] : std::as_const(moved)) {
-        rekey(fp, hubId, hostOf.value(hubId), QString());
-        emit hubMoved(hubKey(fp, hubId), hubKey(hostOf.value(hubId), hubId));
+        const QString to = hostOf.value(hubId), newKey = hubKey(to, hubId);
+        bool announced = false;
+        for (const Hub& h : before)
+            if (h.hostFp == fp && h.hub == hubId && h.moving && ownOrFp(h.moving->to) == to) announced = true;
+        const bool chained = formerHosts_.value(newKey).contains(wireFp(fp));
+        if (announced || chained) {
+            rekey(fp, hubId, to, QString());
+            emit hubMoved(hubKey(fp, hubId), newKey);
+            continue;
+        }
+
+        // Not proven yet: nothing follows. The new host's members page brings its chain when the hub came from the old host.
+        pendingMoves_.insert(newKey, fp);
+        if (!members_.value(newKey).complete) fetchMembers(newKey);
+        if (openHub_ == hubKey(fp, hubId)) reopen_ = { newKey, openChannel_ };
     }
+}
+
+void HubController::adoptProven(const QString& key) {
+    const auto it = pendingMoves_.constFind(key);
+    if (it == pendingMoves_.constEnd()) return;
+    const QString oldFp = *it;
+    if (!formerHosts_.value(key).contains(wireFp(oldFp))) return;
+
+    // The old pair listed again meanwhile is no move to follow (the next list looks again).
+    const Hub* h = hub(key);
+    if (!h || !h->joined || hub(hubKey(oldFp, h->hub))) return;
+    const QString hubId = h->hub, newFp = h->hostFp, alias = h->hostAlias;
+    pendingMoves_.remove(key);
+    rekey(oldFp, hubId, newFp, alias);
+    emit hubMoved(hubKey(oldFp, hubId), key);
+
+    // Its channel was open when the list named it elsewhere (and closed it): open again, unless another opened since.
+    const QPair<QString, QString> reopen = std::exchange(reopen_, {});
+    if (reopen.first == key && !isOpen()) open(key, reopen.second);
 }
 
 void HubController::rekey(const QString& oldFp, const QString& hubId, const QString& newFp, const QString& alias) {

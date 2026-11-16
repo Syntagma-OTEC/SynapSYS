@@ -699,6 +699,22 @@ namespace synapsys::controller::hubwire {
                        const QVector<Card>& cards, const ServerKey& authorKey);
 
     /**
+     * @brief As above with the author's signing keys from cards already checked (17g-7, review E-M1: a card is verified
+     *        once, not again for every post it signed).
+     * @param signKeys The signPubs of the author's cards that verify under @p authorKey, each under the host key it names.
+     */
+    Verdict verifyPostKeys(const Post& post, const HostKeys& hosts, const QString& hub, const QString& channel,
+                           const QVector<QByteArray>& signKeys, const ServerKey& authorKey);
+
+    /**
+     * @return What a verdict of verifyPostKeys() depends on, as one BLAKE2b-256 digest: every signed field of the post and
+     *         its edit and delete, their signatures, the hub and channel, the author's server key, @p signKeys in the order
+     *         given and the host keys the post, edit and delete may bind. The same digest is the same verdict.
+     */
+    QByteArray verdictKey(const Post& post, const HostKeys& hosts, const QString& hub, const QString& channel,
+                          const QVector<QByteArray>& signKeys, const ServerKey& authorKey);
+
+    /**
      * @brief A post as it may be shown, given the one held before (finding 10): a delete or edit that does not verify
      *        is not applied; the last verified words stay.
      * @param held The post held, with its verdict; nullopt for none.

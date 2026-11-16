@@ -100,6 +100,8 @@ class TestProtocolPlexusHub4 : public ProtocolCase {
 public:
     TestProtocolPlexusHub4() : ProtocolCase(Setup::Owner) {
         envOverrides_.insert(QStringLiteral("PLEXUS_TEST_HOOKS"), QStringLiteral("1"));
+        // Many calls for one member in a row (17g-7: the relay credential budget is three at once otherwise).
+        envOverrides_.insert(QStringLiteral("PLEXUS_TEST_RELAY_BURST"), QStringLiteral("100"));
         envOverrides_.insert(QStringLiteral("QUERY_RATE_LIMIT"), QStringLiteral("100000"));
         envOverrides_.insert(QStringLiteral("CHAT_RATE_LIMIT"), QStringLiteral("400"));
         envOverrides_.insert(QStringLiteral("SERVER_IDENTITY_SEED_B64"), freshSeed());
@@ -481,6 +483,7 @@ private slots:
 
         QHash<QString, QString> env{
             {"PLEXUS_TEST_HOOKS", "1"},
+            {"PLEXUS_TEST_RELAY_BURST", "100"},
             {"SEND_STALL_SECS", "3"},
             {"MAX_CONNECTIONS_PER_ADDRESS", "60"},
             {"MAX_SESSIONS_PER_ACCOUNT", "12"},
