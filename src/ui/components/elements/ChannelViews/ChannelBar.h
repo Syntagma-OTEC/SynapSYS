@@ -68,6 +68,12 @@ public:
     void setHub(bool announcement, const QString& channel, const QString& hub, const QString& host, const QByteArray& hostKey,
                 const QString& hostIcon);
 
+    /**
+     * @brief A hub's voice or streaming channel (17g-6c): its glyph, and none of the posts' buttons (Search, Pinned,
+     *        Threads); call after setHub().
+     */
+    void setHubCall(synapsys::model::ChannelType type);
+
     /** @return The hub chip's words as drawn (the badge as the host's name), empty without one; for the UI harness. */
     QString hubChipText() const;
 
@@ -265,6 +271,7 @@ private:
     QByteArray hubHostKey_;    ///< setHub(): its host's key.
     QString hubHostIcon_;      ///< setHub(): its host's icon.
     bool hubAnnouncement_ = false;
+    synapsys::model::ChannelType hubCall_ = synapsys::model::ChannelType::Text;   ///< Voice or Streaming for a hub call channel.
     QToolButton* hubInfo_ = nullptr;
     QToolButton* hubPins_ = nullptr;     ///< 17g-6a: before Hub info, as the board has the Pinned button.
     QToolButton* hubThreads_ = nullptr;

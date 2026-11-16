@@ -73,6 +73,13 @@ public:
     /** @brief Who is talking changed; nothing else did. */
     void setSpeaking(const QSet<quint64>& userIds);
 
+    /**
+     * @brief A hub's voice channel (17g-6c): no rooms to click through, and the call is encrypted under the host's key,
+     *        so the header drops the rooms hint and its pill names @p host ("Encrypted by basalt · 96 kbps"); empty: as a
+     *        local channel.
+     */
+    void setEncryptedBy(const QString& host);
+
     /** @brief The tallest the panel may grow before its list scrolls. */
     void setMaxListHeight(int px);
 

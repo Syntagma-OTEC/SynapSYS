@@ -7529,6 +7529,7 @@ QFrame#hubList {
 }
 
 QFrame#hubList QWidget#hubListRows,
+QFrame#hubList QWidget#hubListCallPeople,
 QFrame#hubList QLabel,
 QFrame#hubList QFrame#hubListFoot,
 QFrame#hubList QFrame#hubJoinCard QWidget {
@@ -7621,6 +7622,20 @@ QLabel#hubOfflineLine {
 QLabel#hubOfflineSince {
     font-size: @type-fine-size@;
     font-weight: @type-fine-weight@;
+}
+
+/* 17g-6c: a hub call in the posts' place; why it cannot be joined from here, as the offline banner says its words. */
+QFrame#hubCall {
+    background: transparent;
+}
+
+QLabel#hubCallNote {
+    background-color: @warning-surface@;
+    border: 1px solid @warning-border@;
+    border-radius: 8px;
+    color: @warning-text@;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
 }
 
 QFrame#hubPosts {

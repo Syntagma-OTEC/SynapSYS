@@ -13,6 +13,9 @@
 #include "src/ui/PlainText.h"
 #include "src/ui/components/delegates/UiMessageDelegate.h"
 #include "src/ui/components/elements/DynQTextEdit/DynQTextEdit.h"
+#include "src/ui/components/elements/Voice/RoomSharePanel.h"
+#include "src/ui/components/elements/Voice/StreamPanel.h"
+#include "src/ui/components/elements/Voice/VoiceRoomsPanel.h"
 #include "src/ui/components/models/UiMessageModel.h"
 #include "src/ui/components/views/UiMessageView.h"
 #include "src/utils/AvatarCache.h"
@@ -114,6 +117,29 @@ HubView::HubView(QWidget* parent) : QWidget(parent) {
     p->addWidget(view_, 1);
     v->addWidget(posts_, 1);
 
+    // A voice or streaming channel's call over its posts (17g-6c), as a local one has its chat under it: why it cannot
+    // be joined from here when it cannot, then the local channel's own panels, 8 px apart like the rest of the middle.
+    call_ = new QFrame(this);
+    call_->setObjectName(QStringLiteral("hubCall"));
+    auto* c = new QVBoxLayout(call_);
+    c->setContentsMargins(0, 0, 0, 0);
+    c->setSpacing(8);
+    callNote_ = words("hubCallNote", call_);
+    callNote_->setContentsMargins(14, 10, 14, 10);
+    callNote_->hide();
+    c->addWidget(callNote_);
+    callRooms_ = new VoiceRoomsPanel(call_);
+    callRooms_->hide();
+    c->addWidget(callRooms_);
+    callShare_ = new RoomSharePanel(call_);
+    callShare_->hide();
+    c->addWidget(callShare_, 3);
+    callStreams_ = new StreamPanel(call_);
+    callStreams_->hide();
+    c->addWidget(callStreams_, 1);
+    call_->hide();
+    v->insertWidget(v->indexOf(posts_), call_);
+
     // Cozy or compact, as the display settings say.
     using synapsys::theme::DisplayPrefs;
     delegate_->setCompact(DisplayPrefs::instance().density() == DisplayPrefs::Density::Compact);
@@ -146,6 +172,39 @@ HubView::HubView(QWidget* parent) : QWidget(parent) {
     v->addWidget(composer_);
 
     changeEvent(nullptr);
+}
+
+void HubView::setMode(Mode mode) {
+    mode_ = mode;
+    call_->setVisible(mode != Mode::Posts);
+    callRooms_->setVisible(mode == Mode::Voice);
+    callStreams_->setVisible(mode == Mode::Streaming);
+    if (mode != Mode::Voice) callShare_->hide();
+    fitCall();
+}
+
+void HubView::fitCall() {
+    // The rooms take what they need and the posts the rest; the streams, or the screen watched, most of the height.
+    auto* box = static_cast<QVBoxLayout*>(layout());
+    const bool tall = mode_ == Mode::Streaming || (mode_ == Mode::Voice && callShare_->isVisibleTo(call_));
+    box->setStretchFactor(call_, tall ? 3 : 0);
+    box->setStretchFactor(posts_, tall ? 2 : 1);
+}
+
+void HubView::setWatching(bool watching) {
+    if (mode_ != Mode::Voice) return;
+    callRooms_->setVisible(!watching);
+    callShare_->setVisible(watching);
+    fitCall();
+}
+
+void HubView::setCallNote(const QString& note) {
+    callNote_->setText(note);
+    callNote_->setVisible(!note.isEmpty());
+}
+
+QString HubView::callNote() const {
+    return callNote_->isVisible() ? callNote_->text() : QString();
 }
 
 void HubView::setOffline(bool offline, const QString& host, const QString& hub, qint64 since) {

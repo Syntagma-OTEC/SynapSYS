@@ -279,6 +279,7 @@ void HubSection::openChannels(const QString& hubId) {
         if (h.hub != hubId) continue;
         auto* dialog = new HubChannelsDialog(h.hub, h.name);
         channelsDialog_ = dialog;
+        dialog->setOperator(true);
         dialog->setChannels(h.channels);
         connect(dialog, &HubChannelsDialog::channelRequested, this, [this](const QJsonObject& body) { send(MAGIC_HUB_CHANNEL, body); });
         synapsys::ui::OverlayOptions options;

@@ -8,6 +8,7 @@
 
 #include "src/controllers/ComposerAttachments.h"
 #include "src/controllers/InlineVideo.h"
+#include "src/controllers/hub/HubCallUi.h"
 #include "src/controllers/hub/HubController.h"
 #include "src/controllers/hub/HubSearchUi.h"
 #include "src/model/Role.h"
@@ -95,6 +96,9 @@ namespace {
 HubUiController::HubUiController(HubController* hubs, ChatPage* page, session::ClientSession* session, ui::IUserPrompts* prompts,
                                  QObject* parent)
     : QObject(parent), hubs_(hubs), page_(page), session_(session), prompts_(prompts) {
+    // The page and its widgets go before the connection and the controllers when the window closes (quit while connected).
+    connect(page, &QObject::destroyed, this, &HubUiController::pageGone);
+
     panel_ = new HubSidePanel(page_);
     page_->addSidePanel(panel_);
 
@@ -413,7 +417,20 @@ void HubUiController::connectSignals() {
                        (reason == QLatin1String("banned") ? text("label.hubBannedFrom") : text("label.hubRemovedFrom")).arg(hubName));
     });
 
-    connect(page_->hubList(), &HubList::channelClicked, this, &HubUiController::openChannel);
+    connect(page_->hubList(), &HubList::channelClicked, this, [this](const QString& key, const QString& channelId) {
+        openChannel(key, channelId);
+        // A voice channel's row joins its call too (17g-6c).
+        if (calls_) calls_->activate(key, channelId);
+    });
+    // Hub calls (17g-6c): who is in each, under its row; the call panel opens its channel.
+    if (calls_) {
+        calls_->connectSignals();
+        connect(calls_, &HubCallUi::peopleChanged, page_->hubList(), [this, list = QPointer<HubList>(page_->hubList())](const QString& key,
+                                                                                                                         const QString& channelId) {
+            if (list) list->setCallPeople(key, channelId, calls_->peopleOf(key, channelId));
+        });
+        connect(calls_, &HubCallUi::openChannelRequested, this, &HubUiController::openChannel);
+    }
     connect(page_->hubList(), &HubList::joinClicked, this, &HubUiController::openJoin);
     connect(page_->hubList(), &HubList::leaveRequested, this, &HubUiController::confirmLeave);
     connect(page_->hubList(), &HubList::editChannelsRequested, this, &HubUiController::openChannels);
@@ -919,15 +936,37 @@ void HubUiController::sendReply(const QString& typed) {
     warnAct(result);
 }
 
+void HubUiController::pageGone() {
+    // Every longer-lived sender into this controller (and into its file trays, whose composers go with the page). The
+    // session is the window's and may be gone already: its connections went with it.
+    const QList<const QObject*> senders{ hubs_, transfer_, calls_, search_, main_.files, reply_.files, video_,
+                                         &utils::AttachmentFiles::instance(), &utils::AttachmentImages::instance(),
+                                         &network::BlockedUsers::instance(), &theme::DisplayPrefs::instance(), &AvatarCache::instance() };
+    for (const QObject* sender : senders)
+        if (sender) QObject::disconnect(sender, nullptr, this, nullptr);
+    if (transfer_) {
+        if (main_.files) QObject::disconnect(transfer_, nullptr, main_.files, nullptr);
+        if (reply_.files) QObject::disconnect(transfer_, nullptr, reply_.files, nullptr);
+    }
+}
+
+void HubUiController::setVoice(VoiceController* voice) {
+    if (calls_ || !voice) return;
+    calls_ = new HubCallUi(hubs_, voice, page_, session_, prompts_, this);
+    calls_->setHomeName([this] { return homeName(); });
+}
+
 // --- The list and the tab ------------------------------------------------------------------------------------
 
 void HubUiController::refreshTab() {
+    if (!page_) return;  // the window closing (pageGone())
     SidebarSwitch* tabs = page_->sidebarSwitch();
     tabs->setHubsShown(hubs_->anyHub());
     tabs->setHubsUnread(hubs_->anyUnread());
 }
 
 void HubUiController::refreshList() {
+    if (!page_) return;  // the window closing (pageGone())
     QVector<HubList::Hub> joined, others;
     for (const Hub& h : hubs_->hubs()) {
         HubList::Hub row;
@@ -943,8 +982,23 @@ void HubUiController::refreshList() {
         row.mayJoin = h.mayJoin;
         row.mayEditChannels = h.joined && (hubs_->mayEditChannels(h.key()) || isHostOperator(h.key()));
         if (h.joined) {
-            for (const Channel& c : h.channels)
-                row.channels.append({ c.id, c.name, c.announcement, hubs_->unread(h.key(), c.id) });
+            const QString blocked = calls_ ? calls_->blockedWhy(h.key()) : QString();
+            for (const Channel& c : h.channels) {
+                HubList::Channel item;
+                item.id = c.id;
+                item.name = c.name;
+                item.announcement = c.announcement;
+                item.unread = hubs_->unread(h.key(), c.id);
+                item.kind = c.kind == hubwire::ChannelKind::Voice ? HubList::Kind::Voice
+                          : c.kind == hubwire::ChannelKind::Streaming ? HubList::Kind::Streaming
+                          : c.announcement ? HubList::Kind::Announcement : HubList::Kind::Text;
+                if (c.isCall() && calls_) {
+                    item.people = calls_->peopleOf(h.key(), c.id);
+                    item.callBlocked = !blocked.isEmpty();
+                    item.callTip = blocked;
+                }
+                row.channels.append(item);
+            }
             joined.append(row);
         } else {
             others.append(row);
@@ -958,11 +1012,15 @@ void HubUiController::refreshList() {
                    + QString::number(r.servers) + QLatin1Char('/') + QString::number(r.members) + (r.joining ? QLatin1Char('j') : QLatin1Char('-'))
                    + (r.mayJoin ? QLatin1Char('m') : QLatin1Char('-')) + (r.mayEditChannels ? QLatin1Char('e') : QLatin1Char('-'))
                    + QString::fromLatin1(r.hostKey.toHex()) + r.hostIcon;
-            for (const HubList::Channel& c : r.channels) shape += QLatin1Char('|') + c.id + c.name + (c.announcement ? QLatin1Char('a') : QLatin1Char('t'));
+            for (const HubList::Channel& c : r.channels)
+                shape += QLatin1Char('|') + c.id + c.name + QString::number(int(c.kind)) + (c.callBlocked ? QLatin1Char('b') : QLatin1Char('-')) + c.callTip;
         }
     if (shape == listShape_) {
         for (const HubList::Hub& r : std::as_const(joined))
-            for (const HubList::Channel& c : r.channels) page_->hubList()->setUnread(r.key, c.id, c.unread);
+            for (const HubList::Channel& c : r.channels) {
+                page_->hubList()->setUnread(r.key, c.id, c.unread);
+                if (c.isCall()) page_->hubList()->setCallPeople(r.key, c.id, c.people);
+            }
         return;
     }
     listShape_ = shape;
@@ -1011,6 +1069,7 @@ void HubUiController::openChannel(const QString& hubKey, const QString& channelI
     page_->hubList()->setChosen(hubKey, channelId);
     refreshOpen();
     refreshPosts();
+    if (calls_) calls_->showOpen();
 
     // After whatever the channel's leaving set in the header on its way out.
     QTimer::singleShot(0, this, [this] {
@@ -1050,15 +1109,19 @@ void HubUiController::openJoin(const QString& hubKey) {
 }
 
 void HubUiController::applyBar() {
+    if (!page_) return;  // the window closing (pageGone())
     const Hub* h = hubs_->hub(hubs_->openHub());
     const Channel* c = hubs_->channel(hubs_->openHub(), hubs_->openChannel());
     if (!h || !c) return;
     page_->channelBar()->setHub(c->announcement, c->name, h->name, hubs_->hostName(*h), hubs_->hostKey(*h),
                                 hubs_->serverIconOf(h->key(), h->hostFp));
+    if (c->isCall())
+        page_->channelBar()->setHubCall(c->kind == hubwire::ChannelKind::Voice ? model::ChannelType::Voice : model::ChannelType::Streaming);
     applySideButtons();
 }
 
 void HubUiController::refreshOpen() {
+    if (!page_) return;  // the window closing (pageGone())
     if (!hubs_->isOpen() || !page_->isHubShown()) return;
     const Hub* h = hubs_->hub(hubs_->openHub());
     const Channel* c = hubs_->channel(hubs_->openHub(), hubs_->openChannel());
@@ -1171,6 +1234,7 @@ model::Message HubUiController::messageFor(const QString& key, const Post& p, Ch
 }
 
 void HubUiController::refreshPosts() {
+    if (!page_) return;  // the window closing (pageGone())
     HubView* view = page_->hubView();
     UiMessageModel* model = view->model();
     if (!hubs_->isOpen()) {
@@ -1308,6 +1372,7 @@ bool HubUiController::jumpTo(const QString& postId, const QString& threadRoot) {
 }
 
 void HubUiController::refreshPost(qint64 seq, bool added) {
+    if (!page_) return;  // the window closing (pageGone())
     // One post of an event (finding 7): its row alone, unless the shape of the list changes.
     HubView* view = page_->hubView();
     UiMessageModel* model = view->model();
@@ -1371,6 +1436,7 @@ void HubUiController::setSide(Side side) {
 }
 
 void HubUiController::applySideButtons() {
+    if (!page_) return;  // the window closing (pageGone())
     ChannelBar* bar = page_->channelBar();
     bar->hubInfoButton()->setChecked(side_ == Side::Members);
     bar->hubPinsButton()->setChecked(side_ == Side::Pins);
@@ -1379,6 +1445,7 @@ void HubUiController::applySideButtons() {
 }
 
 void HubUiController::refreshSide() {
+    if (!page_) return;  // the window closing (pageGone())
     if (!hubs_->isOpen() || !page_->isHubShown()) return;
     const QString key = hubs_->openHub();
     const Hub* h = hubs_->hub(key);
@@ -1483,6 +1550,7 @@ QString HubUiController::excerptOf(const QString& key, const Post& post, Check c
 }
 
 void HubUiController::refreshPins() {
+    if (!page_) return;  // the window closing (pageGone())
     if (!hubs_->isOpen()) return;
     const HubController::ListState& pins = hubs_->pins();
     if (!pins.loaded) {
@@ -1507,6 +1575,7 @@ void HubUiController::refreshPins() {
 }
 
 void HubUiController::refreshThreads() {
+    if (!page_) return;  // the window closing (pageGone())
     if (!hubs_->isOpen()) return;
     const HubController::ListState& threads = hubs_->threads();
     if (!threads.loaded) {
@@ -1543,6 +1612,7 @@ void HubUiController::openThread(const QString& rootPostId) {
 }
 
 void HubUiController::refreshReply(qint64 seq, bool added) {
+    if (!page_) return;  // the window closing (pageGone())
     Q_UNUSED(seq);
     // A thread holds few rows: all again, held to the bottom when it was there.
     if (added) threadFollowing_ = threadPanel_->view()->followsNewest();
@@ -1550,6 +1620,7 @@ void HubUiController::refreshReply(qint64 seq, bool added) {
 }
 
 void HubUiController::refreshThread() {
+    if (!page_) return;  // the window closing (pageGone())
     const auto root = hubs_->threadRootPost();
     if (!hubs_->isOpen() || !root) {
         threadModel_->clear();
@@ -1746,6 +1817,7 @@ void HubUiController::openChannels(const QString& key) {
     auto* dialog = new HubChannelsDialog(h->hub, h->name);
     channelsDialog_ = dialog;
     channelsHub_ = key;
+    dialog->setOperator(operatorPath);
     dialog->setChannels(h->channels);
     // The host's operator keeps it as Settings does; a hub admin from any server with signed acts (C6).
     connect(dialog, &HubChannelsDialog::channelRequested, this, [this, key, operatorPath](const QJsonObject& body) {
@@ -1753,6 +1825,7 @@ void HubUiController::openChannels(const QString& key) {
             hubs_->operatorChannel(body);
             return;
         }
+        if (body.value(QLatin1String("op")).toString() == QLatin1String("settings")) return;  // the operator's alone
         const auto result = hubs_->channelAct(key, body.value(QLatin1String("op")).toString(), body.value(QLatin1String("channel")).toString(),
                                               body.value(QLatin1String("name")).toString(), body.value(QLatin1String("type")).toString(),
                                               body.contains(QLatin1String("position")) ? body.value(QLatin1String("position")).toInt(-1) : -1);

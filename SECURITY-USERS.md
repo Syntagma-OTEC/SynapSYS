@@ -222,6 +222,20 @@ at most a week). Every client checks each fetched file against the hash its post
 signs before opening it, so the host cannot swap a file without it showing as
 not available. Searches of a hub run on its host, which learns what you search for.
 
+Voice and streaming channels in a hub hold calls on the hub's host. The host
+makes each call's key and **CAN hear and see a hub call**, as it can read the
+hub's posts; use a DM call for what the host must not follow. The key reaches
+you sealed to your hub card's key and signed by the host for your session: your
+own server carries it but can neither open it nor swap in a key of its own (the
+app takes only a key the host signed, and leaves the call otherwise). A new key
+goes out whenever someone leaves. If your server is not the host,
+your call goes through your own server and its relay, so the host never learns
+your IP address, operating system or device; it learns when you join and
+leave, your muted, deafened, watching and streaming state and stream titles,
+and who else is in the call. Every server in the hub learns who is in each of
+its calls. Hub moderators may mute you, stop your stream or take you out of a
+call. Nothing is recorded.
+
 ### Private channels are private from members, not from the operator
 
 Roles decide who sees which channel, and the server enforces it: a channel an

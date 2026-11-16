@@ -142,11 +142,12 @@ namespace {
     /**
      * @return The number behind a LiveKit identity (CallPeers.h): "u<id>", "u<id>.<device>" in a direct-message call
      *         (one identity per device, linked devices), or "r<tag>-<id>.<slot>" for a linked server's person (17g-4);
-     *         0 for anything else. @p hostTag is the hosting server's tag when it is the peer's.
+     *         0 for anything else. @p tags: the hosting server's tag when it is not this one, and this server's in a hub
+     *         call hosted elsewhere (17g-6c).
      */
-    quint64 userOf(const std::string& whole, const QString& hostTag) {
+    quint64 userOf(const std::string& whole, const callpeers::IdentityTags& tags) {
         if (whole.size() > 128) return 0;
-        return callpeers::numberOfIdentity(QString::fromStdString(whole), hostTag);
+        return callpeers::numberOfIdentity(QString::fromStdString(whole), tags.host, tags.own);
     }
 
     QString reasonText(livekit::DisconnectReason reason) {
@@ -197,7 +198,7 @@ namespace {
  */
 class LiveKitEngine::Delegate final : public livekit::RoomDelegate {
 public:
-    Delegate(LiveKitEngine* engine, const QString& hostTag) : e_(engine), hostTag_(hostTag) {}
+    Delegate(LiveKitEngine* engine, const callpeers::IdentityTags& tags) : e_(engine), hostTag_(tags) {}
 
     void onTrackPublished(livekit::Room&, const livekit::TrackPublishedEvent& ev) override {
         // SDK 1.12.2 reports the publication empty more often than not: who published is
@@ -273,7 +274,7 @@ private:
     }
 
     LiveKitEngine* e_;
-    const QString hostTag_;  ///< Its own copy: read on the SDK's threads.
+    const callpeers::IdentityTags hostTag_;  ///< Its own copy: read on the SDK's threads.
 };
 
 // --- The engine ---------------------------------------------------------------
@@ -342,7 +343,7 @@ void LiveKitEngine::connectTo(const QString& url, const QString& token, const Ca
     if (room_) return;
     setState(State::Connecting);
 
-    hostTag_ = reach.hostTag;
+    hostTag_ = callpeers::IdentityTags{ reach.hostTag, reach.ownTag };
     delegate_ = std::make_unique<Delegate>(this, hostTag_);
     room_ = std::make_unique<livekit::Room>();
     lastPermissions_.reset();  // A new room starts with none of them.
@@ -374,7 +375,12 @@ void LiveKitEngine::connectTo(const QString& url, const QString& token, const Ca
     std::vector<std::uint8_t> placeholder(kKeyBytes);
     QRandomGenerator::system()->generate(placeholder.begin(), placeholder.end());
     e2ee.key_provider_options.shared_key = placeholder;
-    e2ee.key_provider_options.failure_tolerance = 10;  // The default never reports a failure.
+    // Never give up on a key (the SDK's default, -1): a peer whose frames failed for a while (a key that came late after
+    // a rotation) is heard again once the key is there; with a tolerance it stayed silent even under the right key.
+    e2ee.key_provider_options.failure_tolerance = -1;
+    // No ratchet on a failed frame: keys only change by setKey() (the server rotates them, nobody here ratchets), and a
+    // ratchet tried on failures put derived key material over the key set later, so a peer stayed silent under the right key.
+    e2ee.key_provider_options.ratchet_window_size = 0;
     e2ee.encryption_type = livekit::EncryptionType::GCM;
     options.encryption = e2ee;
 

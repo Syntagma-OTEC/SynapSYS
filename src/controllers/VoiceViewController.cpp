@@ -163,6 +163,7 @@ void VoiceViewController::connectSignals() {
     VoiceConnectedPanel* connected = page_->voiceConnected();
     connect(connected, &VoiceConnectedPanel::leaveRequested, voice_, &VoiceController::leave);
     connect(connected, &VoiceConnectedPanel::shareRequested, this, [this] {
+        if (voice_->inHubCall()) return;  // A hub call's panel is HubCallUi's (17g-6c).
         if (voice_->showing(voice::VideoKind::Screen)) voice_->stopLive(voice::VideoKind::Screen);
         else openRoomShare();
     });
@@ -475,7 +476,8 @@ void VoiceViewController::refreshSelf() {
     panel->setVisible(inCall);
     if (!inCall) return;
 
-    // A DM call's panel says whom it is with and for how long: DmCallController's.
+    // A DM call's panel says whom it is with and for how long: DmCallController's; a hub call's is HubCallUi's.
+    if (voice_->inHubCall()) return;
     const quint64 channel = voice_->channel();
     const bool voiceRoom = voice_->dmPeer() == 0 && session_->channelType(channel) == model::ChannelType::Voice;
     if (!voiceRoom) panel->setShare(false, false, false, QString());

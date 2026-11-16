@@ -156,7 +156,7 @@ namespace synapsys::voice::lk {
         QTimer* bitrateTimer_ = nullptr;
 
         State state_ = State::Idle;
-        QString hostTag_;  ///< CallReach::hostTag of the call joined last: whose "u" identities are remote.
+        callpeers::IdentityTags hostTag_;  ///< CallReach's tags of the call joined last: whose identities are remote.
         bool keyed_ = false;
         bool leaving_ = false;
         bool mayTalk_ = false;

@@ -53,9 +53,11 @@ namespace synapsys::voice {
          * @param identity "u<id>", "u<id>.<device>" or "r<tag>-<id>.<slot>".
          * @param hostTag The hosting server's tag when it is the peer's (its "u" people are remote then); empty when
          *        this server hosts, or in any call that is not across servers.
+         * @param ownTag This server's tag as the host names it, in a hub call hosted elsewhere (17g-6c): this server's
+         *        own people come as "r<ownTag>-<id>.<slot>" there and are this server's ids here; empty otherwise.
          * @return Their store key; empty for anything else (a remote identity without its slot is nobody too).
          */
-        inline QString keyOfIdentity(const QString& identity, const QString& hostTag = {}) {
+        inline QString keyOfIdentity(const QString& identity, const QString& hostTag = {}, const QString& ownTag = {}) {
             if (identity.isEmpty() || identity.size() > 128) return {};
             const qsizetype dot = identity.indexOf(QLatin1Char('.'));
             const QString who = dot < 0 ? identity : identity.left(dot);
@@ -74,14 +76,23 @@ namespace synapsys::voice {
             if (dot < 0 || !network::peer::isRemote(who)) return {};
             const QString id = network::peer::userIdOf(who);
             if (id.startsWith(QLatin1Char('0'))) return {};
+            if (!ownTag.isEmpty() && network::peer::tagOf(who) == ownTag) return id;
             return who;
         }
 
         /** @return The number the engine and the call views name the person of @p identity by; 0 for nobody. */
-        inline quint64 numberOfIdentity(const QString& identity, const QString& hostTag = {}) {
-            const QString key = keyOfIdentity(identity, hostTag);
+        inline quint64 numberOfIdentity(const QString& identity, const QString& hostTag = {}, const QString& ownTag = {}) {
+            const QString key = keyOfIdentity(identity, hostTag, ownTag);
             return key.isEmpty() ? 0 : network::peer::numericId(key);
         }
+
+        /** @brief Whose tags a call's identities are read under (keyOfIdentity()). */
+        struct IdentityTags {
+            QString host;   ///< The hosting server's tag when it is not this one; empty when this server hosts.
+            QString own;    ///< This server's tag in a hub call hosted elsewhere; empty otherwise.
+
+            bool operator==(const IdentityTags& o) const { return host == o.host && own == o.own; }
+        };
 
         /** @brief What a server offers for calls with a linked server's people (login profile, PEERS `calls`). */
         struct Flags {

@@ -93,6 +93,7 @@ namespace synapsys::voice {
     struct CallReach {
         bool remote = false;        ///< A call across servers: one peer connection each way, as the tunnel expects.
         QString hostTag;            ///< The hosting server's tag when it is the peer's; empty when this server hosts.
+        QString ownTag;             ///< A hub call hosted elsewhere (17g-6c): this server's tag there; its people read as ids here.
         QList<RelayServer> relay;   ///< When not empty: relay only, through exactly these ICE servers.
     };
 

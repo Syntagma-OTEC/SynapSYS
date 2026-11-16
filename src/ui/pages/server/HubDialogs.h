@@ -71,7 +71,8 @@ public:
 
 /**
  * @class HubChannelsDialog
- * @brief A hosted hub's channels: add, rename, remove and move them, text or announcement.
+ * @brief A hosted hub's channels: add, rename, remove and move them, text, announcement, voice or streaming (17g-6c);
+ *        the host's operator also sets a streaming channel's most streams at once (HUB_CHANNEL settings).
  */
 class HubChannelsDialog : public QDialog {
     Q_OBJECT
@@ -87,6 +88,9 @@ public:
     /** @brief Says why the server refused the last change. */
     void showError(const QString& text);
 
+    /** @brief The host's operator keeps it (HUB_CHANNEL): streaming channels show their most streams at once (17g-6c). */
+    void setOperator(bool on);
+
 signals:
     /** @brief A HUB_CHANNEL body to send: {hub, op, channel?, name?, type?, position?}. */
     void channelRequested(const QJsonObject& body);
@@ -95,6 +99,7 @@ private:
     void rebuild();
 
     QString hub_;
+    bool operator_ = false;
     QVector<synapsys::controller::hubwire::Channel> channels_;
     QVBoxLayout* rows_ = nullptr;
     QLineEdit* newName_ = nullptr;

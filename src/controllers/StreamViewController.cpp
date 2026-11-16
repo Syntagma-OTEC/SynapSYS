@@ -302,7 +302,8 @@ void StreamViewController::placeChanged() {
 }
 
 void StreamViewController::updateWatched() {
-    if (voice_->phase() != VoiceController::Phase::In) return;
+    // A hub call's pictures are HubCallUi's (17g-6c): one owner per kind of call.
+    if (voice_->phase() != VoiceController::Phase::In || voice_->inHubCall()) return;
 
     // Each tile's picture at its size, or as fixed in its menu; a camera in a screen's corner is small.
     // A paused one is not received, nor the picture its tile does not show. A stream in its own window
@@ -667,8 +668,8 @@ void StreamViewController::refreshWindows() {
 }
 
 void StreamViewController::applyStreamSound() {
-    // A DM call's stream sound is DmCallController's: one owner per kind of call.
-    if (voice_->dmPeer() != 0) return;
+    // A DM call's stream sound is DmCallController's, a hub call's HubCallUi's: one owner per kind of call.
+    if (voice_->dmPeer() != 0 || voice_->inHubCall()) return;
 
     // Wherever this device looks: the call's sound goes on while another channel is open, as its voices do.
     QHash<quint64, double> gains;

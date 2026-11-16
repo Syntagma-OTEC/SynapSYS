@@ -77,6 +77,7 @@
 #include "src/ui/components/views/DmConversationsView.h"
 #include "src/controllers/dm/PlexusPeople.h"
 #include "src/controllers/dm/PlexusUiController.h"
+#include "src/controllers/hub/HubCallUi.h"
 #include "src/controllers/hub/HubController.h"
 #include "src/controllers/hub/HubUiController.h"
 #include "src/ui/components/models/UsersTreeModel.h"
@@ -1089,9 +1090,48 @@ void AppController::connectSignals() {
     // Hub files (17g-6b): the composer's uploads and the posts' files go through the same transfer, within this
     // server's limit as it says it at login.
     hubUiController_->setTransfer(attachmentTransfer_);
+
+    // Hub calls (17g-6c): the call is VoiceController's; who is who and the sealed key come from the hub side.
+    synapsys::controller::HubCallSide hubCalls;
+    hubCalls.number = [this](const QString& hubKey, const QString& fp, const QString& userId) {
+        namespace hw = synapsys::controller::hubwire;
+        return hw::callNumber(fp, userId, hubController_->ownFingerprint(), hubController_->serverKeyOf(hubKey, fp));
+    };
+    hubCalls.openKey = [this](const QByteArray& sealed) {
+        return synapsys::controller::hubwire::openCallKey(sealed, session_->dmIdentity().signPublicKey, session_->dmIdentity().signPrivateKey);
+    };
+    hubCalls.hostTag = [this](const QString& hostFp) {
+        const auto server = network::PlexusPeersStore::instance().byFingerprint(hostFp);
+        return server && server->key.size() == 32 ? network::peer::tagOfServerKey(server->key) : QString();
+    };
+    hubCalls.ownTag = [this] {
+        const QByteArray own = socketManager->currentServerIdentityKey();
+        return own.size() == 32 ? network::peer::tagOfServerKey(own) : QString();
+    };
+    hubCalls.ownFp = [this] { return hubController_->ownFingerprint(); };
+    hubCalls.hostKey = [this](const QString& hostFp) {
+        if (hostFp.isEmpty()) return socketManager->currentServerIdentityKey();
+        const auto server = network::PlexusPeersStore::instance().byFingerprint(hostFp);
+        return server && server->key.size() == 32 ? server->key : QByteArray();
+    };
+    hubCalls.isCallChannel = [this](const QString& hubKey, const QString& channel) {
+        const auto* h = hubController_->hub(hubKey);
+        const auto* c = hubController_->channel(hubKey, channel);
+        return h && h->joined && c && c->isCall();
+    };
+    voiceController_->setHubSide(hubCalls);
+    hubUiController_->setVoice(voiceController_);
     connect(messageController, &MessageController::attachmentLimitReceived, hubUiController_,
             &synapsys::controller::HubUiController::setHomeMaxBytes);
     hubUiController_->connectSignals();
+    if (auto* calls = hubUiController_->callUi()) {
+        connect(messageController, &MessageController::ownCallFlagsReceived, calls, [calls](bool host, bool relay) {
+            calls->setOwnFlags({ host, relay });
+        });
+        connect(messageController, &MessageController::loginSuccessful, calls, &synapsys::controller::HubCallUi::onConnected);
+        connect(calls, &synapsys::controller::HubCallUi::voiceSettingsRequested, this, openVoiceSettings);
+        calls->setErrorText([this](const QString& error) { return messageController->getErrorMessage(error); });
+    }
 
     // --- Files, profiles, blocks and endings with linked servers' people (17g-3a) -----
     // Profiles: asked for after every PEERS answer and for each new remote conversation, once per connection.
@@ -1601,6 +1641,12 @@ QString AppController::callPlace() const {
     using synapsys::controller::VoiceController;
     if (voiceController_->phase() == VoiceController::Phase::Out) return {};
     if (voiceController_->dmPeer() != 0) return text("label.switchCallPlaceDm");
+
+    // A hub call (17g-6c): "Workbench · Open Workshop".
+    if (voiceController_->inHubCall() && hubUiController_ && hubUiController_->callUi()) {
+        const QString where = hubUiController_->callUi()->callWhere();
+        if (!where.isEmpty()) return where;
+    }
 
     // "Lounge", or "Lounge › Raid team" in a room.
     const quint64 channel = voiceController_->channel();

@@ -399,6 +399,7 @@ void HubController::close() {
 void HubController::fetchNewest() {
     const Hub* h = hub(openHub_);
     if (!h || !connected_) return;
+
     historyPending_ = true;
     historyBefore_ = 0;
     send(MAGIC_HUB_HISTORY, QJsonObject{ { "hostFp", h->hostFp }, { "hub", h->hub }, { "channel", openChannel_ }, { "limit", kHistoryPage } });
@@ -1849,7 +1850,7 @@ HubController::ActError HubController::channelAct(const QString& key, const QStr
     w.name = sub == QLatin1String("add") || sub == QLatin1String("rename") ? cleanName(name, kChannelNameMax) : QString();
     w.type = sub == QLatin1String("add") ? type : QString();
     w.position = sub == QLatin1String("move") || (sub == QLatin1String("add") && position >= 0) ? std::clamp(position, 0, 10000) : -1;
-    if (sub == QLatin1String("add") && w.type != QLatin1String("text") && w.type != QLatin1String("announcement")) return ActError::NotAllowed;
+    if (sub == QLatin1String("add") && !kindOf(w.type)) return ActError::NotAllowed;
     if ((sub == QLatin1String("add") || sub == QLatin1String("rename")) && w.name.isEmpty()) return ActError::Empty;
     if (sub != QLatin1String("add") && !channel(key, channelId)) return ActError::NotFound;
     if (sub != QLatin1String("add") && sub != QLatin1String("rename") && sub != QLatin1String("remove") && sub != QLatin1String("move"))

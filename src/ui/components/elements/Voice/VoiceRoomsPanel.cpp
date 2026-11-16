@@ -79,6 +79,11 @@ namespace {
             update();
         }
 
+        void setEncryptedBy(const QString& host) {
+            host_ = host;
+            update();
+        }
+
     protected:
         void paintEvent(QPaintEvent*) override {
             QPainter p(this);
@@ -88,7 +93,10 @@ namespace {
             // The pill at the right: encrypted, and at what quality.
             QFont small = font();
             small = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, small);
-            const QString lockText = t("label.voiceEncryptedKbps").arg(kbps_);
+            // A hub's call is the host's to read (it makes the key): the pill says by whom. One call: a name holding "%2"
+            // stays a name.
+            const QString lockText = host_.isEmpty() ? t("label.voiceEncryptedKbps").arg(kbps_)
+                                                     : t("label.voiceEncryptedByKbps").arg(host_, QString::number(kbps_));
             const int pillWidth = QFontMetrics(small).horizontalAdvance(lockText) + 16 + 12 + 6;
             const QRectF pill(width() - 4 - pillWidth, (height() - 22) / 2.0, pillWidth, 22);
             p.setPen(QPen(token("border"), 1));
@@ -115,8 +123,9 @@ namespace {
             note = synapsys::theme::textFont(synapsys::theme::Text::Meta, note);
             p.setFont(note);
             p.setPen(token("text-faint"));
-            const QString rest = QStringLiteral(" · ") + t("label.voiceInVoice").arg(people_) + QStringLiteral(" · ")
-                               + t("label.voiceClickHint");
+            // A hub's voice channel has no rooms to click through: no hint.
+            QString rest = QStringLiteral(" · ") + t("label.voiceInVoice").arg(people_);
+            if (host_.isEmpty()) rest += QStringLiteral(" · ") + t("label.voiceClickHint");
             const int room = int(pill.left()) - 10 - titleRect.right();
             p.drawText(QRect(titleRect.right() + 1, 0, std::max(0, room), height()), Qt::AlignVCenter | Qt::AlignLeft,
                        QFontMetrics(note).elidedText(rest, Qt::ElideRight, std::max(0, room)));
@@ -125,6 +134,7 @@ namespace {
     private:
         int people_ = 0;
         int kbps_ = 96;
+        QString host_;
     };
 }
 
@@ -1002,6 +1012,10 @@ void VoiceRoomsPanel::setRooms(const QVector<VoiceRoomView>& rooms, quint64 here
     static_cast<Header*>(header_)->setFacts(people, kbps);
     list_->setRooms(rooms, hereRoom, inCall, joinable, canAdd, movable);
     refit();
+}
+
+void VoiceRoomsPanel::setEncryptedBy(const QString& host) {
+    static_cast<Header*>(header_)->setEncryptedBy(host);
 }
 
 void VoiceRoomsPanel::setBroadcast(const QString& who, const QString& channelName) {

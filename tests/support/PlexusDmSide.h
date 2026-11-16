@@ -158,6 +158,19 @@ namespace synapsys::test {
             return true;
         }
 
+        /**
+         * @brief After @p c started @p a over with new identity keys (DM_KEY_UPLOAD reset, @p a holding the new ones), its device is
+         *        the first and only one: publishes the list of that one device, so it is linked again. @return The error, empty when done.
+         */
+        QString relistAfterReset(ProtocolClient& c, Account& a) {
+            const QString error = publish(c, signedList(c, a, 1, { c.deviceId }));
+            if (!error.isEmpty()) return error;
+            a.version = 1;
+            a.listed = { c.deviceId };
+            a.keeper = c.deviceId;
+            return QString();
+        }
+
         /** @brief Logs @p a in on @p c and binds device @p k. */
         bool connect(ProtocolClient& c, Account& a, int k, QString* why = nullptr) {
             if (!login(c, a)) {

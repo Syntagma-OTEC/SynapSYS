@@ -1,8 +1,9 @@
 /**
  * @file HubWire.h
- * @brief Plexus Hub (17g-5, protocol 64; 17g-6a, protocol 65; 17g-6b, protocol 66): the frames as the client reads them,
- *        the signed acts it makes and checks, hub ranks and what each may do, files on posts and searches, and the small
- *        decisions behind the screens, kept apart from the widgets so they can be tested.
+ * @brief Plexus Hub (17g-5, protocol 64; 17g-6a, protocol 65; 17g-6b, protocol 66; 17g-6c, protocol 67): the frames as the
+ *        client reads them, the signed acts it makes and checks, hub ranks and what each may do, files on posts and
+ *        searches, voice and streaming calls (who is in them, the sealed call key), and the small decisions behind the
+ *        screens, kept apart from the widgets so they can be tested.
  *
  * Everything a server says about a hub is read here first: ids by their shape, names cleaned and capped, lists
  * bounded. A post is shown only when its author's card verifies under the author's server key (this server's, a
@@ -96,13 +97,27 @@ namespace synapsys::controller::hubwire {
 
     // --- What the server says -------------------------------------------------------------------------
 
+    /** @brief What a hub channel is (protocol 67 adds the calls). */
+    enum class ChannelKind { Text, Announcement, Voice, Streaming };
+
+    /** @return The word of a kind, as frames and the channel act carry it. */
+    QString kindWord(ChannelKind kind);
+
+    /** @return A kind from its word; nullopt for anything else. */
+    std::optional<ChannelKind> kindOf(const QString& word);
+
     /** @brief One channel of a hub. */
     struct Channel {
         QString id;
         QString name;
         bool announcement = false;   ///< Only the owner and hub admins post there (E2).
+        ChannelKind kind = ChannelKind::Text;
+        int maxStreams = 0;          ///< Streaming: most people live at once (1-16; 4 when not said); 0 for the others.
         int position = 0;
         qint64 last = 0;             ///< The newest post's seq; 0 for none.
+
+        /** @return Whether it is a call channel (voice or streaming): a call on the host's LiveKit over its posts. */
+        bool isCall() const { return kind == ChannelKind::Voice || kind == ChannelKind::Streaming; }
     };
 
     /** @brief One hub as a member sees it (HUB_LIST). */
@@ -368,6 +383,95 @@ namespace synapsys::controller::hubwire {
                 && before == o.before && after == o.after;
         }
     };
+
+    // --- Calls (protocol 67, 17g-6c) ------------------------------------------------------------------------
+
+    inline constexpr int kCallMembersMax = 100;      ///< People one call lists that are taken in (the host's cap is 25 by default).
+    inline constexpr int kCallTitleMax = 64;         ///< A stream's title, in code points.
+    inline constexpr int kCallKeyBytes = 32;         ///< A call key.
+    inline constexpr int kSealedCallKeyBytes = 80;   ///< crypto_box_seal of a call key: 32 + 48.
+    inline constexpr int kStreamsDefault = 4;        ///< A streaming channel's maxStreams when the host did not set it.
+    inline constexpr int kStreamsMax = 16;
+    inline constexpr int kCallKeyRing = 16;          ///< Key indexes move round a ring of 16 (as a channel call's).
+
+    /** @brief One person in a hub call, as the host lists them (fields only when not their default). */
+    struct CallMember {
+        QString fp;                  ///< Their home server, as the wire writes it (64 hex; the host's own for its people).
+        QString userId;
+        bool muted = false;          ///< By themselves.
+        bool deafened = false;
+        bool serverMuted = false;    ///< By a hub moderator.
+        bool voice = true;           ///< Talking along; false: only watching a streaming channel.
+        bool screen = false;
+        bool camera = false;
+        QString title;               ///< Their stream's title; may be empty.
+        qint64 liveSince = 0;        ///< When they went live; 0 while not.
+        bool watching = false;       ///< In a voice channel: watching the one screen shared there.
+
+        bool live() const { return screen || camera; }
+        QString key() const { return memberKey(fp, userId); }
+        bool operator==(const CallMember& o) const {
+            return fp == o.fp && userId == o.userId && muted == o.muted && deafened == o.deafened && serverMuted == o.serverMuted
+                && voice == o.voice && screen == o.screen && camera == o.camera && title == o.title && liveSince == o.liveSince
+                && watching == o.watching;
+        }
+    };
+
+    /** @return One participant as a frame carries it; nullopt when its fp or userId is not one. */
+    std::optional<CallMember> parseCallMember(const QJsonObject& obj);
+
+    /** @return A call's participants, each once (by fp and userId), at most kCallMembersMax; malformed ones left out. */
+    QVector<CallMember> parseCallMembers(const QJsonArray& list);
+
+    /** @return HUB_CALL_LIST_RESPONSE's calls by channel id: only channels named by a hex id, each once, at most kChannelsMax. */
+    QHash<QString, QVector<CallMember>> parseCallList(const QJsonArray& calls);
+
+    /**
+     * @brief Opens a call key the host sealed to this account's card key (crypto_box_seal to the X25519 form of signPub).
+     * @param sealed The sealed key as it came (kSealedCallKeyBytes).
+     * @param signPub The account's identity signing key, Ed25519 public (32 bytes).
+     * @param signPriv Its private half (64 bytes).
+     * @return The 32-byte key; nullopt when anything is off (a key sealed to another, a wrong size, a forged box).
+     */
+    std::optional<QByteArray> openCallKey(const QByteArray& sealed, const QByteArray& signPub, const QByteArray& signPriv);
+
+    /**
+     * @return Whether @p keySig is the host's signature over a sealed call key (hubCallKeyMessage(hostKey, hub, channel, callId,
+     *         keyIndex, BLAKE2b-256(sealed))): the key is the host's, for this session, and not swapped on the way.
+     */
+    bool verifyCallKey(const QByteArray& hostKey, const QString& hub, const QString& channel, const QString& callId, int keyIndex,
+                       const QByteArray& sealed, const QByteArray& keySig);
+
+    /**
+     * @return Whether a call key of index @p incoming replaces the one of index @p held (-1 for none): indexes move round a
+     *         ring of kCallKeyRing, one step per new key, so a newer one is up to half the ring ahead; the same index, or
+     *         one behind, is a late copy and changes nothing.
+     */
+    inline bool takeCallKey(int held, int incoming) {
+        if (incoming < 0 || incoming >= kCallKeyRing) return false;
+        if (held < 0) return true;
+        const int ahead = (incoming - held + kCallKeyRing) % kCallKeyRing;
+        return ahead >= 1 && ahead <= kCallKeyRing / 2;
+    }
+
+    /**
+     * @return The number a hub call participant goes by in the engine and the call views: this server's own people by
+     *         their account id; anyone else by peer::numericId() of r<tag>-<id>, tag = peer::tagOfServerKey() of their
+     *         server's key, exactly as the engine reads their LiveKit identity (u<id> of a host elsewhere, r<tag>-<id>.<slot>).
+     *         0 when their server's key is not known.
+     * @param fp Their server as the wire writes it; @p ownFp is this server's.
+     * @param serverKey Their server's identity key (32 bytes); unused for this server's people.
+     */
+    quint64 callNumber(const QString& fp, const QString& userId, const QString& ownFp, const QByteArray& serverKey);
+
+    /** @return HUB_CALL_TICKET_RESPONSE's way in: a direct ticket (url, token) of the host's member, or the tunnel's. */
+    enum class CallWay { None, Direct, Tunnel };
+
+    /** @return Which way a ticket answer is shaped as; None for anything else (both, or neither). */
+    CallWay callWayOf(const QJsonObject& ticket);
+
+    /** @return HUB_CALL_TICKET_RESPONSE's callId: 32 lower-case hex digits; empty for anything else. */
+    QString callIdOf(const QJsonObject& ticket);
 
     /** @return HUB_SEARCH's body for a page from @p offset; empty when the request is not one. */
     QJsonObject searchBody(const QString& hostFp, const QString& hub, const SearchRequest& request, int offset);

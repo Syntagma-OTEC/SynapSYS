@@ -575,12 +575,31 @@ void ChannelBar::setHub(bool announcement, const QString& channel, const QString
     setInfoButton(false);
     refreshMore();
     hubAnnouncement_ = announcement;
+    hubCall_ = synapsys::model::ChannelType::Text;
     hubName_ = hub;
     hubHost_ = host;
     hubHostKey_ = hostKey;
     hubHostIcon_ = hostIcon;
     setHubButtons(true);
+
+    // A text channel after a call channel (17g-6c): the posts' buttons again.
+    if (hubSearch_->isHidden() || hubPins_->isHidden() || hubThreads_->isHidden()) {
+        for (QToolButton* b : { hubSearch_, hubPins_, hubThreads_ }) b->setVisible(true);
+        refit();
+    }
     setToolTip(synapsys::ui::plainToolTip(name_ + QLatin1Char('\n') + hubChipText()));
+    update();
+}
+
+void ChannelBar::setHubCall(synapsys::model::ChannelType type) {
+    if (shows_ != Shows::Hub) return;
+    hubCall_ = type;
+    const bool call = type == synapsys::model::ChannelType::Voice || type == synapsys::model::ChannelType::Streaming;
+    for (QToolButton* b : { hubSearch_, hubPins_, hubThreads_ }) {
+        if (call) b->setChecked(false);
+        b->setVisible(!call);
+    }
+    refit();
     update();
 }
 
@@ -967,9 +986,9 @@ void ChannelBar::paintEvent(QPaintEvent* event) {
     } else if (shows_ == Shows::Requests) {
         p.drawPixmap(glyph, synapsys::ui::iconPixmap(u"mail", kGlyph, muted, devicePixelRatioF()));
     } else if (shows_ == Shows::Hub) {
-        p.drawPixmap(glyph, ChannelItemDelegate::typeGlyph(hubAnnouncement_ ? synapsys::model::ChannelType::Announcements
-                                                                            : synapsys::model::ChannelType::Text,
-                                                           kGlyph, muted, devicePixelRatioF()));
+        const auto type = hubCall_ != synapsys::model::ChannelType::Text ? hubCall_
+                        : hubAnnouncement_ ? synapsys::model::ChannelType::Announcements : synapsys::model::ChannelType::Text;
+        p.drawPixmap(glyph, ChannelItemDelegate::typeGlyph(type, kGlyph, muted, devicePixelRatioF()));
     } else {
         // A conversation is with someone: '@' and their name.
         QFont at = font();

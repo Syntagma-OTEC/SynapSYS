@@ -1,5 +1,6 @@
 #pragma once
 
+#include "src/controllers/hub/HubWire.h"
 #include "src/voice/engine/VoiceEngine.h"
 
 #include <QHash>
@@ -10,6 +11,7 @@
 #include <QUrl>
 #include <QVector>
 
+#include <functional>
 #include <memory>
 #include <optional>
 
@@ -81,6 +83,44 @@ namespace synapsys::controller {
                 if (r.id == id) return &r;
             return nullptr;
         }
+    };
+
+    /** @brief Where a hub call is (17g-6c): a voice or streaming channel of a Plexus Hub. */
+    struct HubCallPlace {
+        QString hostFp;              ///< The host's fingerprint; empty for a hub hosted here.
+        QString hub;
+        QString channel;
+        bool streaming = false;      ///< A streaming channel (watchers, streams); else a voice channel (one screen).
+
+        /** @return Its key in maps: hubwire::channelKey(). */
+        QString key() const { return hubwire::channelKey(hostFp, hub, channel); }
+        /** @return Its hub's key: hubwire::hubKey(). */
+        QString hubKey() const { return hubwire::hubKey(hostFp, hub); }
+        bool isEmpty() const { return hub.isEmpty(); }
+        bool operator==(const HubCallPlace& o) const { return hostFp == o.hostFp && hub == o.hub && channel == o.channel; }
+        bool operator!=(const HubCallPlace& o) const { return !(*this == o); }
+    };
+
+    /**
+     * @brief What a hub call needs from the hub side (HubController), asked when needed.
+     *
+     * A hub call's people are global ids (fp, userId); the engine and the views name them by number (hubwire::callNumber()).
+     */
+    struct HubCallSide {
+        /** @return A participant's number in a hub; 0 when their server's key is not known. */
+        std::function<quint64(const QString& hubKey, const QString& fp, const QString& userId)> number;
+        /** @return The call key the host sealed to this account's card key; nullopt when it does not open. */
+        std::function<std::optional<QByteArray>(const QByteArray& sealed)> openKey;
+        /** @return The tag (peer::tagOfServerKey) of a host's key; empty when it is not known. */
+        std::function<QString(const QString& hostFp)> hostTag;
+        /** @return This server's tag (peer::tagOfServerKey of its own key). */
+        std::function<QString()> ownTag;
+        /** @return This server's fingerprint (64 hex). */
+        std::function<QString()> ownFp;
+        /** @return A host's identity key (this server's own for ""); empty when it is not known. */
+        std::function<QByteArray(const QString& hostFp)> hostKey;
+        /** @return Whether a hub this member joined has this call channel; frames for anything else are dropped. */
+        std::function<bool(const QString& hubKey, const QString& channel)> isCallChannel;
     };
 
     /**
@@ -220,6 +260,71 @@ namespace synapsys::controller {
         /** @brief A moderator's action on @p userId in @p channelId's call: mute, unmute, deafen, undeafen, disconnect. */
         void moderate(quint64 channelId, quint64 userId, const QString& action);
 
+        // --- Hub calls (17g-6c, protocol 67) ----------------------------------------------
+        //
+        // A hub's voice or streaming channel has one call on its host's LiveKit. The host's own members connect
+        // directly with their ticket; everyone else through the home tunnel and the home relay, as a DM call hosted
+        // elsewhere. The key comes sealed to this account's card key (HUB_CALL_JOINED, HUB_CALL_KEY) and changes
+        // whenever someone leaves. Who is in each call: HUB_CALL_LIST when a hub is opened, HUB_CALL_UPDATE after.
+
+        /** @brief What hub calls ask of the hub side. Call before the first hub call. */
+        void setHubSide(HubCallSide side) { hubSide_ = std::move(side); }
+
+        /** @brief Where hub call frames go; SocketManager::sendHubRequest (its list of hub frames) unless set otherwise. */
+        void setHubSender(std::function<bool(quint32, const QJsonObject&)> send) { hubSend_ = std::move(send); }
+
+        /**
+         * @brief Joins the call of a hub's voice or streaming channel, leaving any other call first.
+         * @param voice false: only watch a streaming channel, the microphone stays off.
+         */
+        void joinHub(const HubCallPlace& place, bool voice = true);
+
+        /** @return Whether this device is in a hub call or joining one. */
+        bool inHubCall() const { return !hub_.place.isEmpty(); }
+
+        /** @return The hub call this device is in or joining; empty for none. */
+        HubCallPlace hubPlace() const { return hub_.place; }
+
+        /** @return Who is in a hub channel's call (hubwire::channelKey()), as last listed. */
+        QVector<hubwire::CallMember> hubMembers(const QString& channelKey) const { return hubCalls_.value(channelKey); }
+
+        /** @return A participant's number in a hub (HubCallSide::number); 0 when not known. */
+        quint64 hubNumber(const QString& hubKey, const QString& fp, const QString& userId) const;
+
+        /** @return Whether a participant is this account. */
+        bool isMeInHub(const hubwire::CallMember& m) const;
+
+        /** @brief The hub side learnt more (a server's key, the members): the engine is told again who is who. */
+        void refreshHubCall();
+
+        /** @return Whom the engine hears and is heard by in this device's hub call, as applyToEngine() gives it. */
+        voice::VoiceRoute hubRoute() const;
+
+        /** @brief Asks who is in each call of a hub (the hub was opened, or its host came back). */
+        void listHubCalls(const QString& hostFp, const QString& hub);
+
+        /** @brief A hub moderator's action on a participant of this device's hub call: mute, unmute, disconnect, stopstream. */
+        void moderateHub(const QString& fp, const QString& userId, const QString& action);
+
+        /**
+         * @brief Goes live in the streaming channel's call this device is in, or shares a screen in its voice channel's.
+         * @param level 0 to 2 (720p30, 1080p30, 1080p60); the host's own cap holds above it.
+         */
+        void goLiveHub(const std::optional<voice::VideoSource>& screen, const std::optional<voice::VideoSource>& camera, int level,
+                       const QString& title);
+
+        /** @brief In a hub voice channel: watches the one screen shared there, or stops. */
+        void watchHubScreen(bool on);
+
+        /** @return Whose shared screen this device watches in its hub voice call: memberKey(); empty for none. */
+        QString watchingHubScreen() const { return hubWatching_; }
+
+        /** @return How many others in this device's hub voice call watch its shared screen. */
+        int hubWatchers() const;
+
+        /** @return Who shares a screen in this device's hub voice call other than this device: memberKey(); empty for nobody. */
+        QString hubSharer() const;
+
         /** @brief In a stage room: raises or lowers one's own hand, or leaves its stage ("raise", "lower", "leave"). */
         void stageSelf(const QString& action);
 
@@ -289,11 +394,75 @@ namespace synapsys::controller {
          */
         void dmRefused(const QString& peer, const QString& error, const QString& message);
 
+        /** @brief Who is in a hub channel's call changed (its hubwire::channelKey()); empty for every call at once. */
+        void hubCallsChanged(const QString& channelKey);
+
+        /**
+         * @brief The host or the home server refused something of a hub call (a ticket, a join, a stream, a moderation):
+         *        nothing said yet; @p what is "ticket", "joined", "set" or "moderate".
+         */
+        void hubRefused(const HubCallPlace& place, const QString& what, const QString& error);
+
+        /**
+         * @brief The hub call this device was in ended without its asking (HUB_CALL_ENDED, PLEXUS_CALL_ENDED, a key that
+         *        would not open): @p reason disconnected, left, banned, host, link, time, channel, relay or key.
+         */
+        void hubCallEnded(const HubCallPlace& place, const QString& reason);
+
     protected:
         bool eventFilter(QObject* watched, QEvent* event) override;
 
     private:
         void handleFrame(quint32 magic, const QJsonObject& obj);
+
+        /** @brief One hub frame (0x1D): the call frames of protocol 67 are taken, the rest left to HubController. */
+        void handleHubFrame(quint32 magic, const QJsonObject& obj);
+        void onHubTicket(const QJsonObject& obj);
+        void onHubJoined(const QJsonObject& obj);
+        void onHubUpdate(const QJsonObject& obj);
+        void onHubList(const QJsonObject& obj);
+        void onHubKey(const QJsonObject& obj);
+        void onHubEnded(const QJsonObject& obj);
+        void onHubAnswer(const QString& what, const QJsonObject& obj);
+
+        /** @return The place a hub frame names, its channel's kind taken from the call this device is in; nullopt when malformed. */
+        static std::optional<HubCallPlace> placeOf(const QJsonObject& obj);
+
+        /** @return Whether a hub frame names the hub call this device is in. */
+        bool namesHubCall(const QJsonObject& obj) const;
+
+        /** @brief Joins a hub call hosted elsewhere through the home tunnel, relay only; false when the ticket is off. */
+        bool connectHubThere(const QJsonObject& obj);
+
+        /** @brief What became of a key a frame carried. */
+        enum class KeyTake { Taken, Stale, Failed };
+
+        /**
+         * @brief Takes a sealed key of the hub call when it is newer, signed by the host for this session and opens:
+         *        Stale for a late copy or another session's, Failed for one that does not verify or open.
+         */
+        KeyTake takeHubKey(const QJsonObject& obj);
+
+        /** @brief LiveKit took this device out of its hub call: the host's HUB_CALL_ENDED is awaited a moment, else "removed". */
+        void awaitHubEnding();
+
+        /** @brief The hub call ends here: the tunnel, the engine, the state; @p tell says it to the host first (HUB_CALL_LEAVE). */
+        void endHubCall(bool tell);
+
+        /** @brief The hub call's frame body: hostFp, hub, channel. */
+        QJsonObject hubBody() const;
+
+        /** @brief Sends a hub call frame (setHubSender()). */
+        void sendHub(quint32 magic, const QJsonObject& body);
+
+        /** @brief Sends HUB_CALL_SET, its kind kept in order: answers come in the order the sets went (@p stream: asks a stream). */
+        void sendHubSet(const QJsonObject& body, bool stream);
+
+        /** @brief What the engine may do in a hub call (applyToEngine()'s part). */
+        void applyHubToEngine(voice::VoiceOptions& options);
+
+        /** @brief Asks the host for the stream this device wants to show in its hub call (HUB_CALL_SET). */
+        void sendHubStream(bool screen, bool camera);
         void onTicket(const QJsonObject& obj);
         void onJoined(const QJsonObject& obj);
         void onUpdate(const QJsonObject& obj);
@@ -412,6 +581,30 @@ namespace synapsys::controller {
         QTimer* talkRelease_ = nullptr;
         QSet<quint64> speaking_;
         QSet<quint64> remoteSpeaking_;
+
+        // A hub call (17g-6c).
+        struct HubCall {
+            HubCallPlace place;
+            QString callId;           ///< The ticket's id; the tunnel's channels carry it.
+            bool tunneled = false;    ///< Joined through the home tunnel (hosted elsewhere).
+            bool joinVoice = true;    ///< What the join asked for.
+            int keyIndex = -1;        ///< The newest key's index taken (0-15, a ring); -1 before the first.
+            int joinedTries = 0;      ///< HUB_CALL_JOINED asked again after NOT_IN_CALL (LiveKit lists a newcomer late).
+        };
+        HubCallSide hubSide_;
+        std::function<bool(quint32, const QJsonObject&)> hubSend_;
+        HubCall hub_;
+        HubCallPlace pendingHub_;     ///< A hub call to join once the engine has let go of the last call.
+        bool pendingHubVoice_ = true;
+        QHash<QString, QVector<hubwire::CallMember>> hubCalls_;   ///< By hubwire::channelKey().
+        QString hubWatching_;         ///< memberKey() of the room screen watched in a hub voice call.
+        bool hubStreamAsked_ = false; ///< A HUB_CALL_SET for a stream is on its way.
+        QList<bool> hubSets_;         ///< HUB_CALL_SETs not answered yet, oldest first: true for a stream's.
+        HubCallPlace hubEnding_;      ///< LiveKit took this device out of a hub call: its HUB_CALL_ENDED is awaited a moment.
+        QString hubEndingCall_;
+        quint64 hubEndingGen_ = 0;
+        bool hubStreamScreen_ = false;
+        bool hubStreamCamera_ = false;
 
         // What the engine was last told, so an update that changes nothing of it says nothing (applyToEngine()).
         std::optional<voice::VoiceOptions> pushedOptions_;

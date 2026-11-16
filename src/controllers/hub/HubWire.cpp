@@ -178,15 +178,36 @@ QString errorWord(const QJsonValue& value) {
 
 // --- What the server says ----------------------------------------------------------------------------------
 
+QString kindWord(ChannelKind kind) {
+    switch (kind) {
+        case ChannelKind::Text:         return QStringLiteral("text");
+        case ChannelKind::Announcement: return QStringLiteral("announcement");
+        case ChannelKind::Voice:        return QStringLiteral("voice");
+        case ChannelKind::Streaming:    return QStringLiteral("streaming");
+    }
+    return QStringLiteral("text");
+}
+
+std::optional<ChannelKind> kindOf(const QString& word) {
+    if (word == QLatin1String("text")) return ChannelKind::Text;
+    if (word == QLatin1String("announcement")) return ChannelKind::Announcement;
+    if (word == QLatin1String("voice")) return ChannelKind::Voice;
+    if (word == QLatin1String("streaming")) return ChannelKind::Streaming;
+    return std::nullopt;
+}
+
 std::optional<Channel> parseChannel(const QJsonObject& obj) {
     Channel c;
     c.id = obj.value(QLatin1String("id")).toString();
     if (!isHexId(c.id)) return std::nullopt;
     c.name = cleanName(obj.value(QLatin1String("name")).toString(), kChannelNameMax);
     if (c.name.isEmpty()) return std::nullopt;
-    const QString type = obj.value(QLatin1String("type")).toString();
-    if (type != QLatin1String("text") && type != QLatin1String("announcement")) return std::nullopt;
-    c.announcement = type == QLatin1String("announcement");
+    const auto kind = kindOf(obj.value(QLatin1String("type")).toString());
+    if (!kind) return std::nullopt;
+    c.kind = *kind;
+    c.announcement = c.kind == ChannelKind::Announcement;
+    if (c.kind == ChannelKind::Streaming)
+        c.maxStreams = static_cast<int>(boundedInt(obj.value(QLatin1String("maxStreams")), 1, kStreamsMax, kStreamsDefault));
     c.position = countOf(obj.value(QLatin1String("position")), 10000);
     c.last = boundedInt(obj.value(QLatin1String("last")), 0, (1LL << 53));
     return c;
@@ -764,7 +785,7 @@ namespace {
         if (op.op == QLatin1String("kick") || op.op == QLatin1String("ban") || op.op == QLatin1String("unban"))
             return isFingerprint(op.targetFp) && isUserId(op.targetId);
         if (op.op == QLatin1String("channel")) {
-            if (op.sub == QLatin1String("add")) return !op.name.isEmpty() && (op.type == QLatin1String("text") || op.type == QLatin1String("announcement"));
+            if (op.sub == QLatin1String("add")) return !op.name.isEmpty() && kindOf(op.type).has_value();
             if (op.sub == QLatin1String("rename")) return isHexId(op.targetChannel) && !op.name.isEmpty();
             if (op.sub == QLatin1String("remove")) return isHexId(op.targetChannel);
             if (op.sub == QLatin1String("move")) return isHexId(op.targetChannel) && op.position >= 0;
@@ -942,6 +963,110 @@ SearchPage parseSearch(const QJsonObject& obj, const QString& askedChannel) {
         if (auto c = parseCard(v.toObject())) page.cards.append(*c);
     }
     return page;
+}
+
+
+// --- Calls (protocol 67) ------------------------------------------------------------------------------------
+
+std::optional<CallMember> parseCallMember(const QJsonObject& obj) {
+    CallMember m;
+    m.fp = obj.value(QLatin1String("fp")).toString();
+    m.userId = userIdOf(obj.value(QLatin1String("userId")));
+    if (!isFingerprint(m.fp) || m.userId.isEmpty()) return std::nullopt;
+    m.muted = obj.value(QLatin1String("muted")).toBool();
+    m.deafened = obj.value(QLatin1String("deafened")).toBool();
+    m.serverMuted = obj.value(QLatin1String("serverMuted")).toBool();
+    m.voice = obj.value(QLatin1String("voice")).toBool(true);
+    m.screen = obj.value(QLatin1String("screen")).toBool();
+    m.camera = obj.value(QLatin1String("camera")).toBool();
+    m.title = cleanName(obj.value(QLatin1String("title")).toString(), kCallTitleMax);
+    m.liveSince = m.live() ? timeOf(obj.value(QLatin1String("liveSince"))) : 0;
+
+    // Watching the one screen shared in a voice channel; never one's own.
+    m.watching = obj.value(QLatin1String("watching")).toBool() && !m.screen;
+    return m;
+}
+
+QVector<CallMember> parseCallMembers(const QJsonArray& list) {
+    QVector<CallMember> out;
+    QSet<QString> seen;
+    for (const QJsonValue& v : list) {
+        if (out.size() >= kCallMembersMax) break;
+        const auto m = parseCallMember(v.toObject());
+        if (!m || seen.contains(m->key())) continue;
+        seen.insert(m->key());
+        out.append(*m);
+    }
+    return out;
+}
+
+QHash<QString, QVector<CallMember>> parseCallList(const QJsonArray& calls) {
+    QHash<QString, QVector<CallMember>> out;
+    for (const QJsonValue& v : calls) {
+        if (out.size() >= kChannelsMax) break;
+        const QJsonObject o = v.toObject();
+        const QString channel = o.value(QLatin1String("channel")).toString();
+        if (!isHexId(channel) || out.contains(channel)) continue;
+        const QVector<CallMember> members = parseCallMembers(o.value(QLatin1String("members")).toArray());
+        if (!members.isEmpty()) out.insert(channel, members);
+    }
+    return out;
+}
+
+std::optional<QByteArray> openCallKey(const QByteArray& sealed, const QByteArray& signPub, const QByteArray& signPriv) {
+    if (sealed.size() != kSealedCallKeyBytes || signPub.size() != crypto_sign_PUBLICKEYBYTES || signPriv.size() != crypto_sign_SECRETKEYBYTES)
+        return std::nullopt;
+
+    // The card's Ed25519 key in its X25519 form, the host sealed to that.
+    unsigned char pk[crypto_box_PUBLICKEYBYTES];
+    unsigned char sk[crypto_box_SECRETKEYBYTES];
+    if (crypto_sign_ed25519_pk_to_curve25519(pk, reinterpret_cast<const unsigned char*>(signPub.constData())) != 0) return std::nullopt;
+    if (crypto_sign_ed25519_sk_to_curve25519(sk, reinterpret_cast<const unsigned char*>(signPriv.constData())) != 0) {
+        sodium_memzero(sk, sizeof(sk));
+        return std::nullopt;
+    }
+
+    QByteArray key(kCallKeyBytes, Qt::Uninitialized);
+    const int opened = crypto_box_seal_open(reinterpret_cast<unsigned char*>(key.data()), reinterpret_cast<const unsigned char*>(sealed.constData()),
+                                            static_cast<unsigned long long>(sealed.size()), pk, sk);
+    sodium_memzero(sk, sizeof(sk));
+    if (opened != 0) {
+        sodium_memzero(key.data(), static_cast<size_t>(key.size()));
+        return std::nullopt;
+    }
+    return key;
+}
+
+bool verifyCallKey(const QByteArray& hostKey, const QString& hub, const QString& channel, const QString& callId, int keyIndex,
+                   const QByteArray& sealed, const QByteArray& keySig) {
+    if (hostKey.size() != crypto_sign_PUBLICKEYBYTES || keySig.size() != crypto_sign_BYTES || sealed.isEmpty()) return false;
+    if (!isHexId(hub) || !isHexId(channel) || !isHexId(callId) || keyIndex < 0 || keyIndex >= kCallKeyRing) return false;
+    const QByteArray message = network::hubCallKeyMessage(hostKey, hub.toLatin1(), channel.toLatin1(), callId.toLatin1(),
+                                                          static_cast<quint32>(keyIndex), payloadHash(sealed));
+    return crypto_sign_verify_detached(reinterpret_cast<const unsigned char*>(keySig.constData()),
+                                       reinterpret_cast<const unsigned char*>(message.constData()),
+                                       static_cast<unsigned long long>(message.size()),
+                                       reinterpret_cast<const unsigned char*>(hostKey.constData())) == 0;
+}
+
+quint64 callNumber(const QString& fp, const QString& userId, const QString& ownFp, const QByteArray& serverKey) {
+    if (!isUserId(userId)) return 0;
+    if (fp.isEmpty() || fp == ownFp) return userId.toULongLong();
+    if (serverKey.size() != 32) return 0;
+    return network::peer::numericId(network::peer::remoteKey(network::peer::tagOfServerKey(serverKey), userId));
+}
+
+CallWay callWayOf(const QJsonObject& ticket) {
+    const bool direct = ticket.contains(QLatin1String("url")) || ticket.contains(QLatin1String("token"));
+    const bool tunnel = ticket.value(QLatin1String("tunnel")).toBool() || ticket.contains(QLatin1String("relay"));
+    if (direct == tunnel) return CallWay::None;
+    if (tunnel) return ticket.value(QLatin1String("tunnel")).toBool() && ticket.value(QLatin1String("relay")).isObject() ? CallWay::Tunnel : CallWay::None;
+    return ticket.value(QLatin1String("url")).isString() && ticket.value(QLatin1String("token")).isString() ? CallWay::Direct : CallWay::None;
+}
+
+QString callIdOf(const QJsonObject& ticket) {
+    const QString id = ticket.value(QLatin1String("callId")).toString();
+    return isHexId(id) ? id : QString();
 }
 
 }

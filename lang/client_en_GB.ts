@@ -7336,6 +7336,30 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
             <source>audit.detail.hubBanPosts</source>
             <translation>Their posts in the hub were removed too</translation>
         </message>
+        <message>
+            <source>audit.plexus.hub_call_moderate</source>
+            <translation>%1 moderated someone in a hub call</translation>
+        </message>
+        <message>
+            <source>audit.detail.hubCallMute</source>
+            <translation>Muted for everyone</translation>
+        </message>
+        <message>
+            <source>audit.detail.hubCallUnmute</source>
+            <translation>Unmuted for everyone</translation>
+        </message>
+        <message>
+            <source>audit.detail.hubCallDisconnect</source>
+            <translation>Disconnected from the call</translation>
+        </message>
+        <message>
+            <source>audit.detail.hubCallStopStream</source>
+            <translation>Stream stopped</translation>
+        </message>
+        <message>
+            <source>audit.detail.hubMaxStreams</source>
+            <translation>Most streams at once: %1</translation>
+        </message>
     </context>
     <context>
         <name>OwnerWelcomePage</name>
@@ -19935,6 +19959,10 @@ Reached at %2</translation>
             <source>button.stageLeave</source>
             <translation>Leave stage</translation>
         </message>
+        <message>
+            <source>label.voiceEncryptedByKbps</source>
+            <translation>Encrypted by %1 · %2 kbps</translation>
+        </message>
     </context>
     <context>
         <name>VoiceConnectedPanel</name>
@@ -24633,6 +24661,14 @@ Reached at %2</translation>
             <source>action.hubEditChannels</source>
             <translation>Edit channels…</translation>
         </message>
+        <message>
+            <source>label.hubInVoice</source>
+            <translation>%1 in voice</translation>
+        </message>
+        <message>
+            <source>label.hubWatching</source>
+            <translation>%1 watching</translation>
+        </message>
     </context>
     <context>
         <name>HubView</name>
@@ -25352,6 +25388,18 @@ Reached at %2</translation>
             <source>tooltip.hubChannelRemove</source>
             <translation>Remove</translation>
         </message>
+        <message>
+            <source>label.hubChannelVoice</source>
+            <translation>Voice</translation>
+        </message>
+        <message>
+            <source>label.hubChannelStreaming</source>
+            <translation>Streaming</translation>
+        </message>
+        <message>
+            <source>tooltip.hubChannelMaxStreams</source>
+            <translation>Most streams at once</translation>
+        </message>
     </context>
     <context>
         <name>HubBanDialog</name>
@@ -25476,6 +25524,77 @@ Reached at %2</translation>
         <message>
             <source>button.hubBlockConfirm</source>
             <translation>Block</translation>
+        </message>
+    </context>
+    <context>
+        <name>HubCallUi</name>
+        <message>
+            <source>label.hubCallWhere</source>
+            <translation>%1 · %2</translation>
+        </message>
+        <message>
+            <source>label.hubCallNeedsRelay</source>
+            <translation>Voice in %1 needs %2 to relay calls.</translation>
+        </message>
+        <message>
+            <source>label.hubCallNoHost</source>
+            <translation>Voice in %1 isn&apos;t available: %2 doesn&apos;t host calls.</translation>
+        </message>
+        <message>
+            <source>label.hubCallNotHere</source>
+            <translation>Voice in %1 isn&apos;t available from here.</translation>
+        </message>
+        <message>
+            <source>action.hubCallStopStream</source>
+            <translation>Stop %1&apos;s stream</translation>
+        </message>
+        <message>
+            <source>label.hubCallHostOffline</source>
+            <translation>%1 is offline. Try the call again when it is back.</translation>
+        </message>
+        <message>
+            <source>label.hubCallRelayDown</source>
+            <translation>Your server&apos;s call relay isn&apos;t reachable.</translation>
+        </message>
+        <message>
+            <source>label.hubCallBanned</source>
+            <translation>You are banned from %1.</translation>
+        </message>
+        <message>
+            <source>label.hubCallNotMember</source>
+            <translation>You are not in %1 any more.</translation>
+        </message>
+        <message>
+            <source>label.hubCallNotAllowed</source>
+            <translation>That isn&apos;t allowed in this call.</translation>
+        </message>
+        <message>
+            <source>label.hubCallModerateRefused</source>
+            <translation>Only a hub moderator of a higher rank can do that.</translation>
+        </message>
+        <message>
+            <source>label.hubCallsBusy</source>
+            <translation>Too many calls are running between these servers. Try again later.</translation>
+        </message>
+        <message>
+            <source>label.hubCallDisconnected</source>
+            <translation>A hub moderator took you out of the call in %1.</translation>
+        </message>
+        <message>
+            <source>label.hubCallLost</source>
+            <translation>The call ended: %1 can&apos;t be reached.</translation>
+        </message>
+        <message>
+            <source>label.hubCallTime</source>
+            <translation>The call reached its time limit.</translation>
+        </message>
+        <message>
+            <source>label.hubCallKeyFailed</source>
+            <translation>The call&apos;s key could not be opened, so you left the call.</translation>
+        </message>
+        <message>
+            <source>label.hubCallLeft</source>
+            <translation>You are no longer in the call in %1.</translation>
         </message>
     </context>
 </TS>

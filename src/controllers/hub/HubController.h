@@ -333,7 +333,7 @@ namespace synapsys::controller {
          * @param sub add, rename, remove or move.
          * @param channel The channel renamed, removed or moved; empty for add.
          * @param name add and rename.
-         * @param type add: text or announcement.
+         * @param type add: text, announcement, voice or streaming (protocol 67).
          * @param position move (and add when wanted); -1 for none.
          */
         ActError channelAct(const QString& hubKey, const QString& sub, const QString& channel, const QString& name, const QString& type,

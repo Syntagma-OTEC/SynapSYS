@@ -91,6 +91,7 @@ VoiceController::~VoiceController() {
 
 void VoiceController::connectSignals() {
     connect(messageController_, &MessageController::callFrame, this, &VoiceController::handleFrame);
+    connect(messageController_, &MessageController::hubFrame, this, &VoiceController::handleHubFrame);
 
     // A fresh connection: whatever call there was, the server ended it with the old one.
     connect(messageController_, &MessageController::loginSuccessful, this, [this] {
@@ -98,11 +99,29 @@ void VoiceController::connectSignals() {
         calls_.clear();
         setups_.clear();
         roomsAsked_.clear();
+        hubCalls_.clear();
         emit callsChanged(0);
+        emit hubCallsChanged(QString());
         send(MAGIC_CALL_LIST, {});
     });
     // A DM call's room is the media server's alone: without the connection it is left, not only forgotten.
     auto drop = [this] {
+        // What waited for the engine goes with the connection: nothing is left to join it with.
+        pendingJoin_ = 0;
+        pendingRoom_ = 0;
+        pendingHub_ = HubCallPlace{};
+        pendingDm_.clear();
+        voice::wipeKey(pendingDmKey_);
+        hubEnding_ = HubCallPlace{};
+
+        // A hub call lived on this connection too: on the host's LiveKit, reached through this server (17g-6c).
+        if (inHubCall()) {
+            pendingHub_ = HubCallPlace{};
+            endHubCall(false);
+            hubCalls_.clear();
+            emit hubCallsChanged(QString());
+            return;
+        }
         const QString dm = dmPeer_;
         if (dm.isEmpty()) {
             reset();
@@ -127,7 +146,9 @@ void VoiceController::connectSignals() {
         calls_.clear();
         setups_.clear();
         roomsAsked_.clear();
+        hubCalls_.clear();
         emit callsChanged(0);
+        emit hubCallsChanged(QString());
     });
 
     // Roles change what one may do in the call one is in.
@@ -168,7 +189,8 @@ void VoiceController::connectSignals() {
 
         // A capture that ended by itself (a closed window, a lost camera): the stream goes on without it.
         if (reason.isEmpty() || phase_ != Phase::In) return;
-        if (dmPeer_.isEmpty()) sendStream(screenOn_, cameraOn_);
+        if (inHubCall()) sendHubStream(screenOn_, cameraOn_);
+        else if (dmPeer_.isEmpty()) sendStream(screenOn_, cameraOn_);
         prompts_->warn(text("messageBox.voice.title"), text("label.streamCaptureEnded"));
     });
     // The picture goes on without its sound.
@@ -218,8 +240,8 @@ void VoiceController::join(quint64 channelId, bool voice) {
         return;
     }
 
-    // A DM call ends for a channel's: one call at a time.
-    if (!dmPeer_.isEmpty()) leave();
+    // A DM call or a hub call ends for a channel's: one call at a time.
+    if (!dmPeer_.isEmpty() || inHubCall()) leave();
 
     // Already in it: only whether to talk along can change.
     if (channelId == channel_ && phase_ != Phase::Out) {
@@ -243,6 +265,11 @@ void VoiceController::join(quint64 channelId, bool voice) {
 }
 
 bool VoiceController::inVoice() const {
+    if (inHubCall()) {
+        for (const hubwire::CallMember& m : hubCalls_.value(hub_.place.key()))
+            if (isMeInHub(m)) return m.voice;
+        return hub_.joinVoice;
+    }
     const quint64 me = quint64(session_->user().userId());
     for (const CallMember& m : calls_.value(channel_))
         if (m.userId == me) return m.voice;
@@ -251,6 +278,16 @@ bool VoiceController::inVoice() const {
 
 void VoiceController::setVoiceJoined(bool on) {
     if (phase_ != Phase::In) return;
+
+    // A hub streaming channel's watcher joins the talk through the host (17g-6c).
+    if (inHubCall()) {
+        if (!hub_.place.streaming) return;
+        hub_.joinVoice = on;
+        QJsonObject body = hubBody();
+        body["voice"] = on;
+        sendHubSet(body, false);
+        return;
+    }
     joinVoice_ = on;
     send(MAGIC_CALL_VOICE, { {"on", on} });
 }
@@ -297,7 +334,9 @@ void VoiceController::stopLive(voice::VideoKind kind) {
         pendingScreen_.reset();
         engine_->stopScreen();
     }
-    if (phase_ == Phase::In && dmPeer_.isEmpty())
+    if (phase_ == Phase::In && inHubCall())
+        sendHubStream(kind != voice::VideoKind::Screen && screenOn_, kind != voice::VideoKind::Camera && cameraOn_);
+    else if (phase_ == Phase::In && dmPeer_.isEmpty())
         sendStream(kind != voice::VideoKind::Screen && screenOn_, kind != voice::VideoKind::Camera && cameraOn_);
 }
 
@@ -438,12 +477,28 @@ bool VoiceController::connectThere(const QJsonObject& obj) {
 }
 
 void VoiceController::onCallTunnel(const QJsonObject& obj) {
+    // A hub call hosted elsewhere goes through the same tunnel, by its own call id (17g-6c).
+    if (hub_.tunneled && !hub_.callId.isEmpty() && obj["callId"].toString() == hub_.callId) {
+        tunnel_->fromHome(obj);
+        return;
+    }
     if (!dmTunneled_ || dmCall_.isEmpty() || obj["callId"].toString() != dmCall_) return;
     tunnel_->fromHome(obj);
 }
 
 void VoiceController::onCallEnded(const QJsonObject& obj) {
     namespace peers = synapsys::network::peer;
+
+    // A hub call hosted elsewhere: its home server lost the host, or the relay (17g-6c).
+    if (hub_.tunneled && !hub_.callId.isEmpty() && obj["callId"].toString() == hub_.callId) {
+        if (peers::normalFingerprint(obj["server"].toString()) != peers::normalFingerprint(hub_.place.hostFp)) return;
+        const HubCallPlace place = hub_.place;
+        QString reason = hubwire::errorWord(QJsonValue(obj["reason"].toString().toUpper())).toLower();
+        if (reason.isEmpty()) reason = QStringLiteral("link");
+        endHubCall(false);
+        emit hubCallEnded(place, reason);
+        return;
+    }
     if (!dmTunneled_ || dmCall_.isEmpty() || obj["callId"].toString() != dmCall_) return;
     if (peers::normalFingerprint(obj["server"].toString()) != peers::normalFingerprint(dmServer())) return;
 
@@ -488,7 +543,14 @@ void VoiceController::leave() {
     pendingRoom_ = 0;
     pendingDm_.clear();
     voice::wipeKey(pendingDmKey_);
+    pendingHub_ = HubCallPlace{};
     if (phase_ == Phase::Out) return;
+
+    // A hub call: the host is told, the home tunnel stays for the engine's own leave.
+    if (inHubCall()) {
+        endHubCall(true);
+        return;
+    }
 
     // The server keeps no DM call: only the media server is left.
     const QString dm = dmPeer_;
@@ -516,7 +578,15 @@ void VoiceController::setDeafened(bool deafened) {
 }
 
 void VoiceController::sendSelf() {
-    if (phase_ == Phase::In && dmPeer_.isEmpty()) send(MAGIC_CALL_SELF, { {"muted", muted_ || deafened_}, {"deafened", deafened_} });
+    if (phase_ != Phase::In) return;
+    if (inHubCall()) {
+        QJsonObject body = hubBody();
+        body["muted"] = muted_ || deafened_;
+        body["deafened"] = deafened_;
+        sendHubSet(body, false);
+        return;
+    }
+    if (dmPeer_.isEmpty()) send(MAGIC_CALL_SELF, { {"muted", muted_ || deafened_}, {"deafened", deafened_} });
 }
 
 void VoiceController::setVolume(quint64 userId, double gain) {
@@ -703,6 +773,15 @@ bool VoiceController::nearby(const QUrl& url) {
 
 void VoiceController::engineConnected() {
     if (phase_ != Phase::Connecting) return;
+
+    // A hub call: the host confirms the join with LiveKit, then seals the key to this account (17g-6c).
+    if (inHubCall()) {
+        QJsonObject joined = hubBody();
+        joined["callId"] = hub_.callId;
+        setPhase(Phase::Joining);
+        sendHub(MAGIC_HUB_CALL_JOINED, joined);
+        return;
+    }
 
     // A DM call: the key is the caller's, and only the two of them are in the room.
     if (!dmPeer_.isEmpty()) {
@@ -955,6 +1034,12 @@ void VoiceController::engineGone(const QString& reason, bool failed) {
     tunnel_->close();
 
     // The old call let go for a new one: on to it, with nothing to say.
+    if (!pendingHub_.isEmpty()) {
+        const HubCallPlace next = pendingHub_;
+        pendingHub_ = HubCallPlace{};
+        joinHub(next, pendingHubVoice_);
+        return;
+    }
     if (!pendingDm_.isEmpty()) {
         const QString peer = pendingDm_;
         const QString callId = pendingDmCall_;
@@ -977,7 +1062,18 @@ void VoiceController::engineGone(const QString& reason, bool failed) {
     // The media server let go of us: the call is over for this device, also at the server.
     const bool refused = certificateRefused_;
     const QString dm = dmPeer_;
-    if (dm.isEmpty()) send(MAGIC_CALL_LEAVE, {});
+    if (inHubCall() && reason == QLatin1String("removed")) {
+        // Taken out by the host (a moderator, another device, absent): no leave; its HUB_CALL_ENDED says why.
+        awaitHubEnding();
+        hubWatching_.clear();
+        reset();
+        return;
+    } else if (inHubCall()) {
+        sendHub(MAGIC_HUB_CALL_LEAVE, hubBody());
+        hubWatching_.clear();
+    } else if (dm.isEmpty()) {
+        send(MAGIC_CALL_LEAVE, {});
+    }
     reset();
     if (!dm.isEmpty()) emit dmLeft(dm, true);
 
@@ -1004,6 +1100,15 @@ void VoiceController::reset() {
     dmCall_.clear();
     dmHere_ = true;
     dmTunneled_ = false;
+    const bool wasHub = inHubCall();
+    hub_ = HubCall{};
+    hubStreamAsked_ = false;
+    hubSets_.clear();
+    hubStreamScreen_ = hubStreamCamera_ = false;
+    if (!hubWatching_.isEmpty()) {
+        hubWatching_.clear();
+        emit watchingChanged();
+    }
     pushedGains_.clear();
     pushHeld_ = false;
     speaking_.clear();
@@ -1038,6 +1143,7 @@ void VoiceController::reset() {
         emit speakingChanged();
         emit stateChanged();
     }
+    if (wasHub) emit hubCallsChanged(QString());
 }
 
 void VoiceController::applyToEngine() {
@@ -1065,6 +1171,12 @@ void VoiceController::applyToEngine() {
     }
     if (channel_ != 0 && (!session_->canIn(channel_, model::UseVoiceActivity) || (room && room->pttOnly)))
         options.voiceActivity = false;
+
+    // A hub call: everyone in it hears everyone (17g-6c); the host's tokens decide who may publish what.
+    if (inHubCall()) {
+        applyHubToEngine(options);
+        return;
+    }
 
     // What the engine already has is not said again: each word reaches the audio thread.
     if (!pushedOptions_ || *pushedOptions_ != options) {

@@ -2002,6 +2002,15 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_HUB_OUT:
     case MAGIC_HUB_ADMIN_ROLE_RESPONSE:
     case MAGIC_HUB_SEARCH_RESPONSE:        // protocol 66 (17g-6b)
+    case MAGIC_HUB_CALL_TICKET_RESPONSE:   // protocol 67 (17g-6c): VoiceController's
+    case MAGIC_HUB_CALL_JOINED_RESPONSE:
+    case MAGIC_HUB_CALL_LEAVE_RESPONSE:
+    case MAGIC_HUB_CALL_SET_RESPONSE:
+    case MAGIC_HUB_CALL_MODERATE_RESPONSE:
+    case MAGIC_HUB_CALL_LIST_RESPONSE:
+    case MAGIC_HUB_CALL_UPDATE:
+    case MAGIC_HUB_CALL_KEY:
+    case MAGIC_HUB_CALL_ENDED:
                                            emit hubFrame(magic, obj); break;
     case MAGIC_PLEXUS_PEERS_CHANGED:        emit plexusPeersChanged(); break;
     case MAGIC_PLEXUS_PROFILES_FETCH_RESPONSE:

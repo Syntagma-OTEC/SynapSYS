@@ -1,7 +1,8 @@
 /**
  * @file HubList.h
  * @brief The Hubs tab's page of the left column (17g-5, board HubSidebar): the hubs this member joined with their
- *        channels, the ones on this server not joined yet with Join hub, and a note on where hubs are stored.
+ *        channels, the ones on this server not joined yet with Join hub, and a note on where hubs are stored; voice and
+ *        streaming channels with who is in their calls (17g-6c).
  * @author SashexSRB
  */
 
@@ -27,12 +28,29 @@ class QVBoxLayout;
 class HubList : public QFrame {
     Q_OBJECT
 public:
+    /** @brief What a channel is, for its glyph and its call. */
+    enum class Kind { Text, Announcement, Voice, Streaming };
+
+    /** @brief Someone in a channel's call, as the rows under it show them (board HubSidebar: 18 px pictures). */
+    struct CallPerson {
+        QString name;              ///< "robin", or "juno@kestrel" for another server's.
+        QString letter;            ///< Whose initial while no picture is held.
+        QString pictureHash;       ///< Empty for the initial.
+        bool voice = true;         ///< Talking along; false: only watching a streaming channel.
+    };
+
     /** @brief One channel of a joined hub. */
     struct Channel {
         QString id;
         QString name;
         bool announcement = false;
         int unread = 0;
+        Kind kind = Kind::Text;
+        QVector<CallPerson> people;   ///< Voice and streaming: who is in its call now.
+        bool callBlocked = false;     ///< Voice and streaming: its call cannot be joined from here; the row is off.
+        QString callTip;              ///< Why, as its tooltip says ("Voice in <hub> needs <server> to relay calls.").
+
+        bool isCall() const { return kind == Kind::Voice || kind == Kind::Streaming; }
     };
 
     /** @brief A hub as a row shows it. */
@@ -63,6 +81,9 @@ public:
 
     /** @brief Marks the open channel; empty for none. */
     void setChosen(const QString& hubKey, const QString& channelId);
+
+    /** @brief A call channel's people changed: its rows again, nothing else rebuilt; false when it is not listed. */
+    bool setCallPeople(const QString& hubKey, const QString& channelId, const QVector<CallPerson>& people);
 
     /** @brief A joined channel's unread count, its row changed in place (finding 7). */
     void setUnread(const QString& hubKey, const QString& channelId, int count);
@@ -99,6 +120,7 @@ private:
     QString chosenChannel_;
     QSet<QString> folded_;
     QHash<QString, QPointer<QAbstractButton>> channelRows_;   ///< By channelKey-like "<hubKey>|<channel>".
+    QHash<QString, QPointer<QWidget>> callRows_;              ///< Who is in a call channel's call, by the same key (17g-6c).
 
     QScrollArea* scroll_ = nullptr;
     QWidget* rows_ = nullptr;

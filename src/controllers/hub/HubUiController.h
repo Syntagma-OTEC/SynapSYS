@@ -4,7 +4,8 @@
  *        composer and side panel, the host-offline page; 17g-6a: the members' menu with ranks, kick and ban, the hover
  *        bar's Reply in thread, Pin and Remove, the Pinned and Threads pages and the open thread beside the channel,
  *        Edit channels from the Hubs list, blocked people hidden; 17g-6b: files in the composer and in posts, Retry of a
- *        post with files, the Search page; wired to HubController, which holds the state.
+ *        post with files, the Search page; 17g-6c: voice and streaming channels (HubCallUi); wired to HubController,
+ *        which holds the state.
  * @author SashexSRB
  */
 
@@ -44,7 +45,9 @@ namespace synapsys::ui { class IUserPrompts; }
 namespace synapsys::controller {
 
     class ComposerAttachments;
+    class HubCallUi;
     class HubSearchUi;
+    class VoiceController;
     class InlineVideo;
 
     /**
@@ -161,7 +164,19 @@ namespace synapsys::controller {
         /** @return The largest file the open hub takes from here (F5, F7): 0 for none now. */
         qint64 fileCap() const;
 
+        /** @brief The calls (17g-6c): voice and streaming channels join through it. Call before connectSignals(). */
+        void setVoice(VoiceController* voice);
+
+        /** @return The hub calls' screens; null before setVoice(). */
+        HubCallUi* callUi() const { return calls_; }
+
     private:
+        /**
+         * @brief The window's page is going (the app quitting): every signal of a longer-lived object that could reach its
+         *        widgets is cut, so a teardown that still emits (the connection ending a hub call) touches nothing gone.
+         */
+        void pageGone();
+
         void refreshList();
         void refreshTab();
         void refreshOpen();
@@ -297,7 +312,7 @@ namespace synapsys::controller {
         void sendReplyWithFiles(const QString& text);
 
         HubController* hubs_;
-        ChatPage* page_;
+        QPointer<ChatPage> page_;          ///< Gone first when the window closes: pageGone() cuts what could reach it.
         session::ClientSession* session_;
         ui::IUserPrompts* prompts_;
         std::function<QString()> homeName_;
@@ -349,6 +364,7 @@ namespace synapsys::controller {
         /** @brief Stops a re-upload: what is going up is cancelled, what went up let go (review 10). */
         void abandon(const Reupload& r);
         QHash<QString, Reupload> reuploads_;  ///< By opId.
+        HubCallUi* calls_ = nullptr;         ///< Voice and streaming channels (17g-6c).
         QString jumpPost_;                   ///< A found post to go to once its channel's posts are in.
         QString jumpRoot_;                   ///< Its thread's root, for a reply.
     };

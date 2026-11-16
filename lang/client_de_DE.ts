@@ -7336,6 +7336,30 @@ In deiner E-Mail-App öffnen?</translation>
             <source>audit.detail.hubBanPosts</source>
             <translation>Auch ihre Beiträge im Hub wurden entfernt</translation>
         </message>
+        <message>
+            <source>audit.plexus.hub_call_moderate</source>
+            <translation>%1 hat jemanden in einem Hub-Anruf moderiert</translation>
+        </message>
+        <message>
+            <source>audit.detail.hubCallMute</source>
+            <translation>Für alle stummgeschaltet</translation>
+        </message>
+        <message>
+            <source>audit.detail.hubCallUnmute</source>
+            <translation>Für alle wieder hörbar</translation>
+        </message>
+        <message>
+            <source>audit.detail.hubCallDisconnect</source>
+            <translation>Aus dem Anruf getrennt</translation>
+        </message>
+        <message>
+            <source>audit.detail.hubCallStopStream</source>
+            <translation>Stream beendet</translation>
+        </message>
+        <message>
+            <source>audit.detail.hubMaxStreams</source>
+            <translation>Höchstens gleichzeitige Streams: %1</translation>
+        </message>
     </context>
     <context>
         <name>OwnerWelcomePage</name>
@@ -19935,6 +19959,10 @@ Erreicht unter %2</translation>
             <source>button.stageLeave</source>
             <translation>Bühne verlassen</translation>
         </message>
+        <message>
+            <source>label.voiceEncryptedByKbps</source>
+            <translation>Verschlüsselt von %1 · %2 kbit/s</translation>
+        </message>
     </context>
     <context>
         <name>VoiceConnectedPanel</name>
@@ -24633,6 +24661,14 @@ Erreicht unter %2</translation>
             <source>action.hubEditChannels</source>
             <translation>Kanäle bearbeiten …</translation>
         </message>
+        <message>
+            <source>label.hubInVoice</source>
+            <translation>%1 im Sprachkanal</translation>
+        </message>
+        <message>
+            <source>label.hubWatching</source>
+            <translation>%1 schauen zu</translation>
+        </message>
     </context>
     <context>
         <name>HubView</name>
@@ -25352,6 +25388,18 @@ Erreicht unter %2</translation>
             <source>tooltip.hubChannelRemove</source>
             <translation>Entfernen</translation>
         </message>
+        <message>
+            <source>label.hubChannelVoice</source>
+            <translation>Sprache</translation>
+        </message>
+        <message>
+            <source>label.hubChannelStreaming</source>
+            <translation>Streaming</translation>
+        </message>
+        <message>
+            <source>tooltip.hubChannelMaxStreams</source>
+            <translation>Höchstens so viele Streams gleichzeitig</translation>
+        </message>
     </context>
     <context>
         <name>HubBanDialog</name>
@@ -25476,6 +25524,77 @@ Erreicht unter %2</translation>
         <message>
             <source>button.hubBlockConfirm</source>
             <translation>Blockieren</translation>
+        </message>
+    </context>
+    <context>
+        <name>HubCallUi</name>
+        <message>
+            <source>label.hubCallWhere</source>
+            <translation>%1 · %2</translation>
+        </message>
+        <message>
+            <source>label.hubCallNeedsRelay</source>
+            <translation>Sprache in %1 braucht %2 als Relay für Anrufe.</translation>
+        </message>
+        <message>
+            <source>label.hubCallNoHost</source>
+            <translation>Sprache in %1 ist nicht verfügbar: %2 hostet keine Anrufe.</translation>
+        </message>
+        <message>
+            <source>label.hubCallNotHere</source>
+            <translation>Sprache in %1 ist von hier aus nicht verfügbar.</translation>
+        </message>
+        <message>
+            <source>action.hubCallStopStream</source>
+            <translation>Stream von %1 beenden</translation>
+        </message>
+        <message>
+            <source>label.hubCallHostOffline</source>
+            <translation>%1 ist offline. Versuche den Anruf erneut, sobald der Host wieder da ist.</translation>
+        </message>
+        <message>
+            <source>label.hubCallRelayDown</source>
+            <translation>Das Anruf-Relay deines Servers ist nicht erreichbar.</translation>
+        </message>
+        <message>
+            <source>label.hubCallBanned</source>
+            <translation>Du bist aus %1 verbannt.</translation>
+        </message>
+        <message>
+            <source>label.hubCallNotMember</source>
+            <translation>Du bist nicht mehr in %1.</translation>
+        </message>
+        <message>
+            <source>label.hubCallNotAllowed</source>
+            <translation>Das ist in diesem Anruf nicht erlaubt.</translation>
+        </message>
+        <message>
+            <source>label.hubCallModerateRefused</source>
+            <translation>Das kann nur ein Hub-Moderator mit höherem Rang.</translation>
+        </message>
+        <message>
+            <source>label.hubCallsBusy</source>
+            <translation>Zwischen diesen Servern laufen zu viele Anrufe. Versuche es später noch einmal.</translation>
+        </message>
+        <message>
+            <source>label.hubCallDisconnected</source>
+            <translation>Ein Hub-Moderator hat dich aus dem Anruf in %1 genommen.</translation>
+        </message>
+        <message>
+            <source>label.hubCallLost</source>
+            <translation>Der Anruf wurde beendet: %1 ist nicht erreichbar.</translation>
+        </message>
+        <message>
+            <source>label.hubCallTime</source>
+            <translation>Der Anruf hat seine Höchstdauer erreicht.</translation>
+        </message>
+        <message>
+            <source>label.hubCallKeyFailed</source>
+            <translation>Der Schlüssel des Anrufs ließ sich nicht öffnen, darum hast du den Anruf verlassen.</translation>
+        </message>
+        <message>
+            <source>label.hubCallLeft</source>
+            <translation>Du bist nicht mehr im Anruf in %1.</translation>
         </message>
     </context>
 </TS>

@@ -22,6 +22,7 @@
 #include <QLocale>
 #include <QPlainTextEdit>
 #include <QPushButton>
+#include <QSpinBox>
 #include <QTimer>
 #include <QVBoxLayout>
 
@@ -197,7 +198,7 @@ HubChannelsDialog::HubChannelsDialog(const QString& hubId, const QString& hubNam
     rows_->setSpacing(6);
     v->addWidget(list);
 
-    // A new one: its name, text or announcement, Add.
+    // A new one: its name, its kind (text, announcement, voice, streaming), Add.
     auto* adding = new QHBoxLayout;
     adding->setSpacing(8);
     newName_ = new QLineEdit(this);
@@ -209,6 +210,8 @@ HubChannelsDialog::HubChannelsDialog(const QString& hubId, const QString& hubNam
     newType_->setObjectName(QStringLiteral("hubChannelType"));
     newType_->addItem(tr("label.hubChannelText"), QStringLiteral("text"));
     newType_->addItem(tr("label.hubChannelAnnouncement"), QStringLiteral("announcement"));
+    newType_->addItem(tr("label.hubChannelVoice"), QStringLiteral("voice"));
+    newType_->addItem(tr("label.hubChannelStreaming"), QStringLiteral("streaming"));
     add_ = new QPushButton(tr("button.hubChannelAdd"), this);
     add_->setProperty("class", "secondary");
     add_->setAutoDefault(false);
@@ -235,6 +238,12 @@ void HubChannelsDialog::setChannels(const QVector<hubwire::Channel>& channels) {
     rebuild();
 }
 
+void HubChannelsDialog::setOperator(bool on) {
+    if (on == operator_) return;
+    operator_ = on;
+    rebuild();
+}
+
 void HubChannelsDialog::showError(const QString& text) {
     error_->setText(text);
     error_->setVisible(!text.isEmpty());
@@ -255,9 +264,13 @@ void HubChannelsDialog::rebuild() {
         h->setSpacing(6);
         auto* glyph = new QLabel(row);
         glyph->setFixedSize(16, 16);
-        glyph->setPixmap(synapsys::ui::iconPixmap(c.announcement ? u"channel-types/announcements" : u"channel-types/text", 16, muted,
-                                                  devicePixelRatioF()));
-        glyph->setToolTip(c.announcement ? tr("label.hubChannelAnnouncement") : tr("label.hubChannelText"));
+        using Kind = hubwire::ChannelKind;
+        const QStringView icon = c.kind == Kind::Voice ? QStringView(u"channel-types/voice")
+                               : c.kind == Kind::Streaming ? QStringView(u"channel-types/streaming")
+                               : c.announcement ? QStringView(u"channel-types/announcements") : QStringView(u"channel-types/text");
+        glyph->setPixmap(synapsys::ui::iconPixmap(icon, 16, muted, devicePixelRatioF()));
+        glyph->setToolTip(c.kind == Kind::Voice ? tr("label.hubChannelVoice") : c.kind == Kind::Streaming ? tr("label.hubChannelStreaming")
+                          : c.announcement ? tr("label.hubChannelAnnouncement") : tr("label.hubChannelText"));
         auto* name = new QLineEdit(c.name, row);
         name->setObjectName(QStringLiteral("hubChannelName"));
         name->setMaxLength(hubwire::kChannelNameMax);
@@ -297,6 +310,22 @@ void HubChannelsDialog::rebuild() {
         });
         h->addWidget(glyph, 0, Qt::AlignVCenter);
         h->addWidget(name, 1);
+
+        // The host's operator: a streaming channel's most streams at once, 1-16 (not part of the signed channel act).
+        if (operator_ && c.kind == Kind::Streaming) {
+            auto* streams = new QSpinBox(row);
+            streams->setObjectName(QStringLiteral("hubChannelStreams"));
+            streams->setRange(1, hubwire::kStreamsMax);
+            streams->setValue(std::clamp(c.maxStreams, 1, hubwire::kStreamsMax));
+            streams->setToolTip(tr("tooltip.hubChannelMaxStreams"));
+            streams->setAccessibleName(streams->toolTip());
+            streams->setFixedHeight(32);
+            connect(streams, &QSpinBox::editingFinished, this, [this, streams, c] {
+                if (streams->value() == c.maxStreams) return;
+                emit channelRequested(QJsonObject{ { "hub", hub_ }, { "op", "settings" }, { "channel", c.id }, { "maxStreams", streams->value() } });
+            });
+            h->addWidget(streams);
+        }
         h->addWidget(up);
         h->addWidget(down);
         h->addWidget(remove);

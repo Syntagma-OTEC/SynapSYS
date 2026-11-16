@@ -16,6 +16,7 @@
 #include "src/utils/MessageMarkup.h"
 #include "src/network/PlexusPeersStore.h"
 #include "src/network/SecureProtocol.h"
+#include "src/voice/CallPeers.h"
 
 #include <QJsonDocument>
 #include <QSignalSpy>
@@ -1737,6 +1738,216 @@ private slots:
         QCOMPARE(hubs.pins().checks.value(kPostId), Check::Valid);
         QVERIFY(!hubs.pins().posts.first().edited);
         QCOMPARE(hubs.pins().posts.first().shownText(), QStringLiteral("real words"));
+    }
+
+    // --- Calls (protocol 67, 17g-6c) ---------------------------------------------------------------------------
+
+    // The call key the host seals to a participant's card key opens with the account's identity key and no other.
+    void callKeySealedToTheCardKey67() {
+        const Keys me = fromSeed(kAuthorSeed), other = fromSeed(kHomeSeed);
+        QByteArray key(32, Qt::Uninitialized);
+        randombytes_buf(key.data(), 32);
+        auto sealTo = [&](const QByteArray& signPub) {
+            unsigned char curve[crypto_box_PUBLICKEYBYTES];
+            if (crypto_sign_ed25519_pk_to_curve25519(curve, reinterpret_cast<const unsigned char*>(signPub.constData())) != 0) return QByteArray();
+            QByteArray sealed(32 + crypto_box_SEALBYTES, 0);
+            crypto_box_seal(reinterpret_cast<unsigned char*>(sealed.data()), reinterpret_cast<const unsigned char*>(key.constData()), 32, curve);
+            return sealed;
+        };
+        const QByteArray sealed = sealTo(me.pub);
+        QCOMPARE(sealed.size(), kSealedCallKeyBytes);
+        const auto opened = openCallKey(sealed, me.pub, me.priv);
+        QVERIFY(opened.has_value());
+        QCOMPARE(*opened, key);
+
+        // Sealed to another card: nothing; with another's keys: nothing; one bit off: nothing; a wrong size: nothing.
+        QVERIFY(!openCallKey(sealTo(other.pub), me.pub, me.priv));
+        QVERIFY(!openCallKey(sealed, other.pub, other.priv));
+        QByteArray flipped = sealed;
+        flipped[40] = char(flipped[40] ^ 1);
+        QVERIFY(!openCallKey(flipped, me.pub, me.priv));
+        QVERIFY(!openCallKey(sealed.left(79), me.pub, me.priv));
+        QVERIFY(!openCallKey(sealed + QByteArray(1, 0), me.pub, me.priv));
+        QVERIFY(!openCallKey(sealed, me.pub, me.priv.left(32)));
+        QVERIFY(!openCallKey(QByteArray(80, 0), me.pub, me.priv));
+    }
+
+    // Rotation: key indexes move round a ring of 16, one step per new key; only a newer one replaces the one held.
+    void callKeyRotation67() {
+        QVERIFY(takeCallKey(-1, 0));
+        QVERIFY(takeCallKey(-1, 15));
+        QVERIFY(takeCallKey(0, 1));
+        QVERIFY(takeCallKey(3, 9));
+        QVERIFY(takeCallKey(15, 0));     // round the ring
+        QVERIFY(takeCallKey(14, 1));
+        QVERIFY(!takeCallKey(1, 1));     // the same key again changes nothing
+        QVERIFY(!takeCallKey(5, 4));     // an older one, late
+        QVERIFY(!takeCallKey(0, 15));    // the one before, late
+        QVERIFY(!takeCallKey(-1, -1));
+        QVERIFY(!takeCallKey(0, 16));
+        QVERIFY(!takeCallKey(2, 11));    // more than half the ring ahead reads as behind
+    }
+
+    // Who is who: a participant's number from (fp, userId) is the number the engine reads their LiveKit identity as,
+    // hosted here or elsewhere, for this server's own people, the host's and a third server's.
+    void callIdentityMapping67() {
+        namespace peer = synapsys::network::peer;
+        namespace callpeers = synapsys::voice::callpeers;
+        const Keys own = fromSeed(kHomeSeed), host = fromSeed(kHostSeed), third = fromSeed(kAuthorSeed);
+        const QString ownFp = fpOf(own.pub), hostFp = fpOf(host.pub), thirdFp = fpOf(third.pub);
+        QCOMPARE(peer::fingerprintOf(own.pub), ownFp);
+        const QString ownTag = peer::tagOfServerKey(own.pub), hostTag = peer::tagOfServerKey(host.pub), thirdTag = peer::tagOfServerKey(third.pub);
+        const QString slot = QStringLiteral("0123456789abcdef0123456789abcdef");
+
+        // Hosted here: this server's people are u<id>.<device>, the others r<tag>-<id>.<slot>.
+        QCOMPARE(callpeers::numberOfIdentity(QStringLiteral("u42.") + slot), callNumber(ownFp, QStringLiteral("42"), ownFp, own.pub));
+        QCOMPARE(callNumber(ownFp, QStringLiteral("42"), ownFp, QByteArray()), quint64(42));
+        QCOMPARE(callpeers::numberOfIdentity(QStringLiteral("r") + thirdTag + QStringLiteral("-7.") + slot),
+                 callNumber(thirdFp, QStringLiteral("7"), ownFp, third.pub));
+
+        // Hosted elsewhere: the host's people are u<id> under its tag; this server's own come back under its tag and are
+        // this server's ids again; a third server's keep theirs.
+        QCOMPARE(callpeers::numberOfIdentity(QStringLiteral("u5.") + slot, hostTag, ownTag), callNumber(hostFp, QStringLiteral("5"), ownFp, host.pub));
+        QVERIFY(peer::isRemoteNumber(callNumber(hostFp, QStringLiteral("5"), ownFp, host.pub)));
+        QCOMPARE(callpeers::numberOfIdentity(QStringLiteral("r") + ownTag + QStringLiteral("-42.") + slot, hostTag, ownTag), quint64(42));
+        QCOMPARE(callpeers::numberOfIdentity(QStringLiteral("r") + thirdTag + QStringLiteral("-7.") + slot, hostTag, ownTag),
+                 callNumber(thirdFp, QStringLiteral("7"), ownFp, third.pub));
+        QCOMPARE(callpeers::keyOfIdentity(QStringLiteral("r") + ownTag + QStringLiteral("-42.") + slot, hostTag, ownTag), QStringLiteral("42"));
+
+        // Without the own tag (a DM call), the own server's form stays a remote key; strictness is unchanged.
+        QCOMPARE(callpeers::keyOfIdentity(QStringLiteral("r") + ownTag + QStringLiteral("-42.") + slot, hostTag), QStringLiteral("r") + ownTag + QStringLiteral("-42"));
+        QCOMPARE(callpeers::numberOfIdentity(QStringLiteral("r") + ownTag + QStringLiteral("-42"), hostTag, ownTag), quint64(0));
+        QCOMPARE(callpeers::numberOfIdentity(QStringLiteral("r") + ownTag + QStringLiteral("-042.") + slot, hostTag, ownTag), quint64(0));
+        QCOMPARE(callpeers::numberOfIdentity(QStringLiteral("r") + ownTag.toUpper() + QStringLiteral("-42.") + slot, hostTag, ownTag), quint64(0));
+
+        // A server whose key is not known has no number; nor has a malformed id.
+        QCOMPARE(callNumber(thirdFp, QStringLiteral("7"), ownFp, QByteArray()), quint64(0));
+        QCOMPARE(callNumber(thirdFp, QStringLiteral("07"), ownFp, third.pub), quint64(0));
+    }
+
+    // The frames as read: channel kinds, participants, the list, a ticket's way in.
+    void callParsing67() {
+        const QString fp = QString(64, QLatin1Char('a')), fp2 = QString(64, QLatin1Char('b'));
+        const auto voice = parseChannel(QJsonObject{ { "id", kChannel }, { "name", "Workbench" }, { "type", "voice" }, { "position", 1 } });
+        QVERIFY(voice && voice->kind == ChannelKind::Voice && voice->isCall() && !voice->announcement && voice->maxStreams == 0);
+        const auto streaming = parseChannel(QJsonObject{ { "id", kChannel }, { "name", "Stage" }, { "type", "streaming" } });
+        QVERIFY(streaming && streaming->kind == ChannelKind::Streaming && streaming->maxStreams == kStreamsDefault);
+        QCOMPARE(parseChannel(QJsonObject{ { "id", kChannel }, { "name", "S" }, { "type", "streaming" }, { "maxStreams", 9 } })->maxStreams, 9);
+        QCOMPARE(parseChannel(QJsonObject{ { "id", kChannel }, { "name", "S" }, { "type", "streaming" }, { "maxStreams", 99 } })->maxStreams, kStreamsDefault);
+        QVERIFY(!parseChannel(QJsonObject{ { "id", kChannel }, { "name", "S" }, { "type", "video" } }));
+        QCOMPARE(kindWord(ChannelKind::Streaming), QStringLiteral("streaming"));
+        QCOMPARE(kindOf(QStringLiteral("voice")), std::optional<ChannelKind>(ChannelKind::Voice));
+
+        const QJsonArray members{
+            QJsonObject{ { "fp", fp }, { "userId", "5" }, { "muted", true }, { "screen", true }, { "title", "Bench\ncam" }, { "liveSince", 1767225600000.0 } },
+            QJsonObject{ { "fp", fp }, { "userId", "5" } },                                  // the same member again
+            QJsonObject{ { "fp", "" }, { "userId", "6" } },                                   // no fp: never this server's short form
+            QJsonObject{ { "fp", fp2 }, { "userId", "07" } },                                 // a malformed id
+            QJsonObject{ { "fp", fp2 }, { "userId", 9 }, { "voice", false }, { "serverMuted", true }, { "watching", true } },
+            QJsonObject{ { "fp", fp2 }, { "userId", "10" }, { "screen", true }, { "watching", true } } };
+        const QVector<CallMember> read = parseCallMembers(members);
+        QCOMPARE(read.size(), 3);
+        QVERIFY(read[0].muted && read[0].screen && read[0].live() && read[0].liveSince > 0);
+        QCOMPARE(read[0].title, QStringLiteral("Bench cam"));
+        QVERIFY(!read[1].voice && read[1].serverMuted);
+        QVERIFY(read[1].watching);
+        QVERIFY(!read[2].watching);                   // never watching one's own screen
+
+        const auto list = parseCallList(QJsonArray{ QJsonObject{ { "channel", kChannel }, { "members", members } },
+                                                    QJsonObject{ { "channel", kChannel }, { "members", QJsonArray{} } },
+                                                    QJsonObject{ { "channel", "nope" }, { "members", members } },
+                                                    QJsonObject{ { "channel", kPostId }, { "members", QJsonArray{} } } });
+        QCOMPARE(list.size(), 1);
+        QCOMPARE(list.value(kChannel).size(), 3);
+
+        // A ticket: the host's member's direct one, or the tunnel's with the relay; never both, never neither.
+        QCOMPARE(callWayOf(QJsonObject{ { "url", "wss://lk" }, { "token", "t" } }), CallWay::Direct);
+        QCOMPARE(callWayOf(QJsonObject{ { "tunnel", true }, { "relay", QJsonObject{} } }), CallWay::Tunnel);
+        QCOMPARE(callWayOf(QJsonObject{ { "tunnel", true }, { "relay", QJsonObject{} }, { "token", "t" } }), CallWay::None);
+        QCOMPARE(callWayOf(QJsonObject{ { "tunnel", true } }), CallWay::None);
+        QCOMPARE(callWayOf(QJsonObject{}), CallWay::None);
+        QCOMPARE(callIdOf(QJsonObject{ { "callId", kPostId } }), kPostId);
+        QVERIFY(callIdOf(QJsonObject{ { "callId", kPostId.toUpper() } }).isEmpty());
+    }
+
+    // A call channel keeps posts under its call, as a local one keeps its chat: history asked, posts allowed.
+    void callChannelsInTheController67() {
+        const Keys own = fromSeed(kHomeSeed), author = fromSeed(kAuthorSeed);
+        synapsys::controller::HubController hubs;
+        QVector<QPair<quint32, QJsonObject>> sent;
+        hubs.setSender([&](quint32 magic, const QJsonObject& body) { sent.append({ magic, body }); return true; });
+        synapsys::controller::HubController::Identity id;
+        id.serverKey = [&] { return own.pub; };
+        id.userId = [] { return QStringLiteral("42"); };
+        id.signPrivateKey = [&] { return author.priv; };
+        id.signPublicKey = [&] { return author.pub; };
+        id.homeName = [] { return QStringLiteral("Syntagma"); };
+        hubs.setIdentity(id);
+        hubs.onConnected();
+        const QString key = hubKey(QString(), kHub);
+        hubs.onFrame(MAGIC_HUB_LIST_RESPONSE, QJsonObject{ { "status", "success" }, { "hubs", QJsonArray{ QJsonObject{
+            { "hub", kHub }, { "hostFp", "" }, { "name", "Here" }, { "joined", true },
+            { "channels", QJsonArray{ QJsonObject{ { "id", kChannel }, { "name", "Workbench" }, { "type", "voice" } },
+                                      QJsonObject{ { "id", kPostId }, { "name", "lobby" }, { "type", "text" }, { "position", 1 } } } } } } } });
+        QCOMPARE(hubs.hub(key)->channels.size(), 2);
+        sent.clear();
+        QVERIFY(hubs.open(key, kChannel));
+        QVERIFY(std::any_of(sent.begin(), sent.end(), [](const auto& x) { return x.first == MAGIC_HUB_HISTORY; }));
+        QVERIFY(hubs.mayPost(key, kChannel));
+        QVERIFY(hubs.channel(key, kChannel)->isCall());
+        QVERIFY(!hubs.channel(key, kPostId)->isCall());
+    }
+
+    // Review 2: a sealed key counts only with the host's signature over it, for this session, index and hub channel.
+    void callKeySigned67() {
+        const Keys host = fromSeed(kHostSeed), other = fromSeed(kHomeSeed);
+        const QString callId = QStringLiteral("abcdefabcdefabcdefabcdefabcdef01");
+        const QByteArray sealed(80, 7);
+        const QByteArray message = synapsys::network::hubCallKeyMessage(host.pub, kHub.toLatin1(), kChannel.toLatin1(), callId.toLatin1(), 5,
+                                                                        payloadHash(sealed));
+        QVERIFY(message.startsWith("SynapSYS/plexus/hub/callkey/v1"));
+        auto sign = [&](const Keys& k) {
+            QByteArray sig(64, 0);
+            crypto_sign_detached(reinterpret_cast<unsigned char*>(sig.data()), nullptr, reinterpret_cast<const unsigned char*>(message.constData()),
+                                 message.size(), reinterpret_cast<const unsigned char*>(k.priv.constData()));
+            return sig;
+        };
+        const QByteArray sig = sign(host);
+        QVERIFY(verifyCallKey(host.pub, kHub, kChannel, callId, 5, sealed, sig));
+        QVERIFY(!verifyCallKey(host.pub, kHub, kChannel, QStringLiteral("abcdefabcdefabcdefabcdefabcdef02"), 5, sealed, sig));  // another session
+        QVERIFY(!verifyCallKey(other.pub, kHub, kChannel, callId, 5, sealed, sig));                                          // not the host
+        QVERIFY(!verifyCallKey(host.pub, kHub, kChannel, callId, 5, sealed, sign(other)));                                   // signed by another
+        QVERIFY(!verifyCallKey(host.pub, kHub, kChannel, callId, 6, sealed, sig));                                           // another index
+        QVERIFY(!verifyCallKey(host.pub, kHub, kPostId, callId, 5, sealed, sig));                                            // another channel
+        QByteArray swapped = sealed;
+        swapped[3] = 8;
+        QVERIFY(!verifyCallKey(host.pub, kHub, kChannel, callId, 5, swapped, sig));                                          // another box
+        QVERIFY(!verifyCallKey(host.pub, kHub, kChannel, callId, 5, sealed, sig.left(63)));
+        QVERIFY(!verifyCallKey(QByteArray(), kHub, kChannel, callId, 5, sealed, sig));
+        QVERIFY(!verifyCallKey(host.pub, kHub, kChannel, callId, 16, sealed, sig));
+    }
+
+    // Review 2: the server's call key vector (W/17G6C-SPEC.md "Call key vector"), reproduced and checked.
+    void callKeyVector67() {
+        const Keys host = fromSeed(kAuthorSeed);   // bytes 0x40..0x5f
+        QCOMPARE(host.pub.toHex(), QByteArray("2543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d"));
+        const QString hub = QStringLiteral("0123456789abcdef0123456789abcdef"), channel = QStringLiteral("fedcba9876543210fedcba9876543210");
+        const QString callId = QStringLiteral("00112233445566778899aabbccddeeff");
+        QByteArray sealed(80, 0);
+        for (int i = 0; i < 80; ++i) sealed[i] = char(i);
+        QCOMPARE(payloadHash(sealed).toHex(), QByteArray("066de1009daca2b8390a9dc734bce547ac4e3cc4531645bb8b9cbc0070941d88"));
+        const QByteArray message = synapsys::network::hubCallKeyMessage(host.pub, hub.toLatin1(), channel.toLatin1(), callId.toLatin1(), 3,
+                                                                        payloadHash(sealed));
+        QCOMPARE(message.toHex(), QByteArray("53796e61705359532f706c657875732f6875622f63616c6c6b65792f7631000000202543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d000000203031323334353637383961626364656630313233343536373839616263646566000000206665646362613938373635343332313066656463626139383736353433323130000000203030313132323333343435353636373738383939616162626363646465656666000000013300000020066de1009daca2b8390a9dc734bce547ac4e3cc4531645bb8b9cbc0070941d88"));
+        const QByteArray sig = hex("4a4235adacad2de925ec2734f2b4150979d396e4aa5a093d0cb0869207cdd87c4c72983cf06dc9ce90ed882d13a2274a9cee2067855f1c5cb16329373b22af08");
+        QByteArray mine(64, 0);
+        crypto_sign_detached(reinterpret_cast<unsigned char*>(mine.data()), nullptr, reinterpret_cast<const unsigned char*>(message.constData()),
+                             message.size(), reinterpret_cast<const unsigned char*>(host.priv.constData()));
+        QCOMPARE(mine.toHex(), sig.toHex());
+        QVERIFY(verifyCallKey(host.pub, hub, channel, callId, 3, sealed, sig));
+        QVERIFY(!verifyCallKey(host.pub, hub, channel, QStringLiteral("00112233445566778899aabbccddeef0"), 3, sealed, sig));  // wrong callId
+        QVERIFY(!verifyCallKey(fromSeed(kHostSeed).pub, hub, channel, callId, 3, sealed, sig));                              // wrong key
+        QVERIFY(!verifyCallKey(host.pub, hub, channel, callId, 4, sealed, sig));
     }
 };
 
