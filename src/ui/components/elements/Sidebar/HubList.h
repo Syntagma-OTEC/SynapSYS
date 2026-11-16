@@ -66,6 +66,8 @@ public:
         bool joining = false;     ///< Not joined: a join is on its way.
         bool mayJoin = true;      ///< Not joined: this server lets its members join.
         bool mayEditChannels = false; ///< Joined: the viewer keeps its channels (hub admins and up, or the host's operator; 17g-6a).
+        bool mayMove = false;     ///< Joined: the viewer owns it and no move runs (17g-6d): "Move hub…".
+        bool mayCancelMove = false; ///< Joined: the viewer owns it and a move runs: "Cancel move".
         QVector<Channel> channels;
     };
 
@@ -103,6 +105,12 @@ signals:
 
     /** @brief "Edit channels…" from a joined hub's header menu (17g-6a, C6). */
     void editChannelsRequested(const QString& hubKey);
+
+    /** @brief "Move hub…" from a joined hub's header menu (17g-6d: its owner). */
+    void moveRequested(const QString& hubKey);
+
+    /** @brief "Cancel move" from a joined hub's header menu while it moves (17g-6d: its owner). */
+    void cancelMoveRequested(const QString& hubKey);
 
     /** @brief A joined hub's header menu opens: its ranks may be wanted (17g-6a). */
     void headerMenuOpened(const QString& hubKey);

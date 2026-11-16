@@ -3,7 +3,8 @@
  * @brief Server Settings › Plexus › Hubs (17g-5, board HubSettings): invites from linked servers, the hubs this server
  *        takes part in with "Members may join" and Leave hub, and the hubs hosted here with their servers, Channels,
  *        Close hub and "Invite a linked server"; New hub; the console's commands at the foot. 17g-6a: a hosted hub's
- *        Hub roles pop-up.
+ *        Hub roles pop-up. 17g-6d: a hosted hub's Move… and the Moves: hubs going from here (state, progress, Cancel) and
+ *        hubs asked to come here (Accept / Decline, then progress and Cancel).
  *
  * An Administrator's or the owner's page, as the server checks; every change goes as a frame and the page shows
  * what the server answers (HUB_ADMIN_CHANGED asks again).
@@ -27,6 +28,7 @@ class HubNewDialog;
 class HubChannelsDialog;
 class HubCloseDialog;
 class HubRolesDialog;
+class HubMoveDialog;
 
 /**
  * @class HubSection
@@ -54,6 +56,9 @@ public:
 
     /** @brief The linked servers that announce hub/v1, by alias: who may be invited. */
     void setInvitable(const QStringList& aliases);
+
+    /** @brief The linked servers that announce hub/v1, by fingerprint and alias: where the operator may move a hub (17g-6d). */
+    void setMoveTargets(const QVector<QPair<QString, QString>>& targets);
 
     /** @return How many hubs the tab lists: invites, taken part in and hosted. */
     int count() const;
@@ -85,6 +90,12 @@ public:
     /** @return The Hub roles pop-up while open, for the UI harness. */
     HubRolesDialog* rolesDialog() const;
 
+    /** @brief Opens a hosted hub's Move pop-up (17g-6d): to any linked server announcing hub/v1. */
+    void openMove(const QString& hubId);
+
+    /** @return The Move pop-up while open, for the UI harness. */
+    HubMoveDialog* moveDialog() const;
+
 signals:
     /** @brief A request of the page: SocketManager::sendHubRequest. */
     void requestHub(quint32 magic, const QJsonObject& body);
@@ -103,6 +114,12 @@ private:
     QString agoText(qint64 ms) const;
     QString sinceText(qint64 ms) const;
 
+    /** @brief The Moves at the top of the page (17g-6d): outgoing and incoming rows. */
+    void addMoves(QWidget* host);
+
+    /** @return A move's state in words: waiting for an answer, copying (n of m), switching. */
+    QString moveStateText(const QString& state, qint64 done, qint64 total) const;
+
     bool allowed_ = false;
     bool stale_ = true;
     bool fetching_ = false;
@@ -110,6 +127,7 @@ private:
     QString home_;
     QByteArray ownKey_;
     QStringList invitable_;
+    QVector<QPair<QString, QString>> moveTargets_;   ///< Fingerprint, alias.
     QSet<QString> busy_;            ///< Rows with a request on its way, by hub key.
     QString lastError_;
 
@@ -120,4 +138,6 @@ private:
     QPointer<HubChannelsDialog> channelsDialog_;
     QPointer<HubCloseDialog> closeDialog_;
     QPointer<HubRolesDialog> rolesDialog_;
+    QPointer<HubMoveDialog> moveDialog_;
+    QString moveAsked_;             ///< The hub a move was asked for from the Move pop-up, until its answer.
 };

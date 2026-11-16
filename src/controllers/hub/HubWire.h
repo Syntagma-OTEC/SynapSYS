@@ -1,9 +1,10 @@
 /**
  * @file HubWire.h
- * @brief Plexus Hub (17g-5, protocol 64; 17g-6a, protocol 65; 17g-6b, protocol 66; 17g-6c, protocol 67): the frames as the
- *        client reads them, the signed acts it makes and checks, hub ranks and what each may do, files on posts and
- *        searches, voice and streaming calls (who is in them, the sealed call key), and the small decisions behind the
- *        screens, kept apart from the widgets so they can be tested.
+ * @brief Plexus Hub (17g-5, protocol 64; 17g-6a, protocol 65; 17g-6b, protocol 66; 17g-6c, protocol 67; 17g-6d, protocol 68):
+ *        the frames as the client reads them, the signed acts it makes and checks, hub ranks and what each may do, files on
+ *        posts and searches, voice and streaming calls (who is in them, the sealed call key), a hub's moves to other hosts
+ *        (the former hosts' chain its old posts and cards verify through), and the small decisions behind the screens, kept
+ *        apart from the widgets so they can be tested.
  *
  * Everything a server says about a hub is read here first: ids by their shape, names cleaned and capped, lists
  * bounded. A post is shown only when its author's card verifies under the author's server key (this server's, a
@@ -57,6 +58,7 @@ namespace synapsys::controller::hubwire {
     inline constexpr int kSearchReach = 500;         ///< The host's results reach no further (offset + limit <= 500).
     inline constexpr int kSearchTextMax = 300;       ///< A search's words, in code points.
     inline constexpr qint64 kQueueLifeMs = 7LL * 24 * 60 * 60 * 1000;   ///< How long an act waits on a link (D7).
+    inline constexpr int kFormerHostsMax = 16;       ///< Former hosts one chain may name (protocol 68).
 
     // --- Shapes -------------------------------------------------------------------------------------
 
@@ -138,6 +140,17 @@ namespace synapsys::controller::hubwire {
         qint64 since = 0;            ///< When the host went down or came back; 0 when not known.
         QVector<Channel> channels;   ///< Joined hubs only, in position order.
 
+        /** @brief A move to another host on its way (protocol 68): the hub is read-only until it is done or fails. */
+        struct Moving {
+            QString to;              ///< The new host's fingerprint (64 hex, as the wire writes it).
+            QString alias;           ///< Its alias as the frame names it; may be empty.
+            QString state;           ///< asked, copying or switching.
+            qint64 done = 0;         ///< Items copied (files counted by chunks); 0 while not said.
+            qint64 total = 0;        ///< Of how many; 0 while not known.
+            bool leaving = false;    ///< This server has no link to the new host: its members leave at the switch (17g-6d).
+        };
+        std::optional<Moving> moving;
+
         QString key() const { return hubKey(hostFp, hub); }
     };
 
@@ -182,6 +195,10 @@ namespace synapsys::controller::hubwire {
         bool removed = false;        ///< Taken down by a moderator or with a ban (E4): shown as a deleted post is (gone).
         QVector<FileRef> files;      ///< The files as posted, signed with the post (a dropped one stays named here).
         QVector<FileRef> editFiles;  ///< The files the latest edit kept, signed with the edit (none when it kept none).
+        QString host;                ///< Protocol 68: the fingerprint of the former host its signature binds; empty for the current host.
+        QString editHost;            ///< The same for its edit (edit.host); empty: the current host's, or the post's.
+        QString delHost;             ///< The same for its delete (del.host).
+        QString removedHost;         ///< The same for a moderator's removal (removed.host); kept, never checked (see parsePost).
 
         /** @return The words shown: the edit's, or the post's. */
         QString shownText() const { return edited ? editText : text; }
@@ -203,6 +220,8 @@ namespace synapsys::controller::hubwire {
         QByteArray signPub;          ///< Ed25519, 32 bytes.
         qint64 issuedAt = 0;
         QByteArray cardSig;
+        QString host;                ///< Protocol 68: the fingerprint of the former host it was issued for; empty for the current host.
+        QByteArray serverKey;        ///< 17g-6d: their home server's key, sent once that server left the hub; 32 bytes or empty.
 
         QString key() const { return memberKey(fp, userId); }
     };
@@ -270,10 +289,38 @@ namespace synapsys::controller::hubwire {
         int maxServers = 32;
         struct Invite { QString hostFp, hostAlias, hub, name; int servers = 0; qint64 invitedAt = 0; };
         struct Taking { QString hostFp, hostAlias, hub, name; int servers = 0; int localMembers = 0; bool mayJoin = true; bool up = true; };
-        struct Hosted { QString hub, name, description; int members = 0; QVector<Channel> channels; QVector<HostedServer> servers; };
+        struct Hosted {
+            QString hub, name, description;
+            int members = 0;
+            QVector<Channel> channels;
+            QVector<HostedServer> servers;
+            qint64 posts = 0;            ///< Protocol 68: its posts, for a move's estimate.
+            qint64 bytes = 0;            ///< And its files' bytes.
+        };
+        /** @brief A hub hosted here on its way to another host (protocol 68). */
+        struct MoveOut {
+            QString hub, name;
+            QString to, alias;           ///< The target's fingerprint and alias here.
+            QString state;               ///< asked, copying or switching.
+            qint64 done = 0, total = 0;
+            QString by;                  ///< owner or operator.
+            QStringList unlinked;        ///< Servers of the hub with no link to the target: they leave it at the switch.
+        };
+        /** @brief A hub another server asks this one to host (protocol 68). */
+        struct MoveIn {
+            QString hostFp, hostAlias, hub, name;
+            int members = 0;
+            qint64 posts = 0, bytes = 0;
+            int servers = 0;
+            QString state;               ///< asked (Accept / Decline), copying or switching.
+            qint64 done = 0, total = 0;
+            QStringList unlinked;        ///< Servers of the hub with no link to this one: they leave it at the switch.
+        };
         QVector<Invite> invites;
         QVector<Taking> taking;
         QVector<Hosted> hosted;
+        QVector<MoveOut> outgoing;
+        QVector<MoveIn> incoming;
     };
 
     std::optional<Channel> parseChannel(const QJsonObject& obj);
@@ -296,6 +343,51 @@ namespace synapsys::controller::hubwire {
 
     /** @return An error word as a frame carries it: A-Z, 0-9 and _, at most 32; empty for anything else. */
     QString errorWord(const QJsonValue& value);
+
+    /**
+     * @return A refusal's word with a failed move's reason (protocol 68): MOVE_FAILED with reason refused, cancelled, stalled,
+     *         limits, invalid or collision reads MOVE_FAILED_<REASON>; anything else as errorWord() of its error.
+     */
+    QString moveErrorWord(const QJsonObject& obj);
+
+    // --- Moves (protocol 68, 17g-6d) --------------------------------------------------------------------------
+
+    /** @brief One former host of a hub: it signed the hub over to the next (the last one's next is the current host). */
+    struct FormerHost {
+        QString fp;                  ///< fingerprint(key), 64 hex.
+        QByteArray key;              ///< Its identity key, 32 bytes.
+        QString next;                ///< The fingerprint of the host it handed the hub to.
+        qint64 time = 0;             ///< When (ms).
+        QByteArray sig;              ///< Its signature over hubMovedMessage(key, hub, key of next, time).
+    };
+
+    /**
+     * @return A page's hosts:[...] as read, oldest first: none when absent; nullopt when it is not a list, holds more than
+     *         kFormerHostsMax or any entry is malformed (then nothing of it is believed).
+     */
+    std::optional<QVector<FormerHost>> parseHosts(const QJsonValue& value);
+
+    /**
+     * @brief Checks a hub's former hosts' chain (decision M8): each fp is the fingerprint of its key, each sig is that
+     *        key's over hubMovedMessage(key, hub, next key, time), each next names the following host's key and the last
+     *        one the current host's.
+     * @param hub The hub (32 hex).
+     * @param hosts The chain, oldest first.
+     * @param currentKey The current host's key: this server's own for a hub hosted here, else its PEERS key.
+     * @return The former hosts' keys by fingerprint (none for an empty chain); nullopt when any link fails.
+     */
+    std::optional<QHash<QString, QByteArray>> verifyHostChain(const QString& hub, const QVector<FormerHost>& hosts,
+                                                              const QByteArray& currentKey);
+
+    /** @brief The host keys a hub's posts and cards may bind: the current host's and the former ones a chain vouched for. */
+    struct HostKeys {
+        QByteArray current;                  ///< The current host's key.
+        QString currentFp;                   ///< Its fingerprint as the wire writes it.
+        QHash<QString, QByteArray> former;   ///< Former hosts' keys by fingerprint (a verified chain only).
+
+        /** @return The key of the host @p fp names (empty or the current one: the current key); empty when not vouched for. */
+        QByteArray of(const QString& fp) const { return fp.isEmpty() || fp == currentFp ? current : former.value(fp); }
+    };
 
     // --- Ranks and rights (E1, E2) -------------------------------------------------------------------------
 
@@ -501,7 +593,8 @@ namespace synapsys::controller::hubwire {
     /** @return Whether @p op is an act a client signs (17g-5's and protocol 65's). */
     bool isOp(const QString& op);
 
-    /** @return Whether @p op is a member act on the whole hub: channel = hub, postId = opId (role, kick, ban, unban, channel). */
+    /** @return Whether @p op is a member act on the whole hub: channel = hub, postId = opId (role, kick, ban, unban, channel;
+     *          protocol 68: move, movecancel). */
     bool isHubAct(const QString& op);
 
     /** @brief What one act is about. */
@@ -537,6 +630,9 @@ namespace synapsys::controller::hubwire {
         QByteArray key;
         KeySource source = KeySource::Unknown;
     };
+
+    /** @return Whether @p serverKey is the 32-byte key whose BLAKE2b-256 is the fingerprint @p fp. */
+    bool keyMatches(const QByteArray& serverKey, const QString& fp);
 
     /**
      * @brief The key a member's card is checked against (D5).
@@ -591,6 +687,15 @@ namespace synapsys::controller::hubwire {
      *        act, its edit and its delete each against any card of the author that verifies under @p authorKey.
      */
     Verdict verifyPost(const Post& post, const QByteArray& hostKey, const QString& hub, const QString& channel,
+                       const QVector<Card>& cards, const ServerKey& authorKey);
+
+    /**
+     * @brief As above for a hub that may have moved (protocol 68): the post's act under the key of the host it names
+     *        (host?), each card under its own, an edit or a delete under the one it names itself (edit.host, del.host), or
+     *        naming none under the current host's or the post's. A post naming a host no verified chain vouches for fails
+     *        (BadSignature).
+     */
+    Verdict verifyPost(const Post& post, const HostKeys& hosts, const QString& hub, const QString& channel,
                        const QVector<Card>& cards, const ServerKey& authorKey);
 
     /**
@@ -663,6 +768,7 @@ namespace synapsys::controller::hubwire {
         QString name;                ///< channel: add and rename.
         QString type;                ///< channel: add (text or announcement).
         int position = -1;           ///< channel: move (and optionally add); -1 for none.
+        // Protocol 68: move keeps the target server's fingerprint in targetFp.
         // Protocol 66:
         QVector<FileRef> files;      ///< post, reply, edit: the files it names (an edit keeps or drops the post's, never adds).
 

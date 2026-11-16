@@ -4,8 +4,9 @@
  *        composer and side panel, the host-offline page; 17g-6a: the members' menu with ranks, kick and ban, the hover
  *        bar's Reply in thread, Pin and Remove, the Pinned and Threads pages and the open thread beside the channel,
  *        Edit channels from the Hubs list, blocked people hidden; 17g-6b: files in the composer and in posts, Retry of a
- *        post with files, the Search page; 17g-6c: voice and streaming channels (HubCallUi); wired to HubController,
- *        which holds the state.
+ *        post with files, the Search page; 17g-6c: voice and streaming channels (HubCallUi); 17g-6d: an owner's Move hub…
+ *        and Cancel move, the banner while a hub moves and the notice once it moved; wired to HubController, which holds
+ *        the state.
  * @author SashexSRB
  */
 
@@ -17,6 +18,7 @@
 
 #include <QHash>
 #include <QObject>
+#include <QSet>
 #include <QPointer>
 #include <QString>
 
@@ -24,6 +26,7 @@
 #include <optional>
 
 #include "src/controllers/hub/HubController.h"
+#include "src/ui/pages/server/HubDialogs.h"
 
 class ChatPage;
 class DynQTextEdit;
@@ -170,12 +173,30 @@ namespace synapsys::controller {
         /** @return The hub calls' screens; null before setVoice(). */
         HubCallUi* callUi() const { return calls_; }
 
+        /** @brief Opens a hub's Move pop-up (17g-6d): its owner picks one of its servers and types its name. */
+        void openMove(const QString& hubKey);
+
+        /** @return The Move pop-up while open, for the UI harness. */
+        HubMoveDialog* moveDialog() const;
+
+        /** @brief Asks for a yes, then cancels a hub's move (its owner, until the switch). */
+        void confirmCancelMove(const QString& hubKey);
+
     private:
         /**
          * @brief The window's page is going (the app quitting): every signal of a longer-lived object that could reach its
          *        widgets is cut, so a teardown that still emits (the connection ending a hub call) touches nothing gone.
          */
         void pageGone();
+
+        /** @brief A hub moved (17g-6d): its notice, the open page under its new key. */
+        void onHubMoved(const QString& oldKey, const QString& newKey);
+
+        /** @brief The owner's move started: an in-app notice naming the servers that cannot follow, kept for the banner. */
+        void onMoveStarted(const QString& hubKey, const QString& targetFp, const QStringList& unlinked);
+
+        /** @return The servers a hub may move to as its owner picks: its taking-part servers, never its host. */
+        QVector<HubMoveDialog::Target> moveTargets(const QString& hubKey) const;
 
         void refreshList();
         void refreshTab();
@@ -367,5 +388,12 @@ namespace synapsys::controller {
         HubCallUi* calls_ = nullptr;         ///< Voice and streaming channels (17g-6c).
         QString jumpPost_;                   ///< A found post to go to once its channel's posts are in.
         QString jumpRoot_;                   ///< Its thread's root, for a reply.
+
+        // 17g-6d:
+        QPointer<HubMoveDialog> moveDialog_;
+        QString moveHub_;                    ///< The hub the Move pop-up moves.
+        QSet<QString> movedNotices_;         ///< Hub keys whose "now lives on" notice shows until closed.
+        QHash<QString, QStringList> moveLeaving_;   ///< Hub key -> servers that leave it at the switch (the owner's move answer).
+        QSet<QString> movingSeen_;           ///< Open hubs shown moving: their leaving servers go when the move ends.
     };
 }

@@ -1,9 +1,10 @@
 /**
  * @file HubController.h
- * @brief Plexus Hub on the client (17g-5, 17g-6a, 17g-6b): the hubs this member sees, the open hub channel's history and
- *        live posts, its pins, threads and the open thread's replies, its members with their cards and ranks, the acts
- *        this account signs (posts with files, replies, moderation, roles, channels), those still waiting to send, a
- *        search of the open hub, and what is unread.
+ * @brief Plexus Hub on the client (17g-5, 17g-6a, 17g-6b, 17g-6d): the hubs this member sees, the open hub channel's
+ *        history and live posts, its pins, threads and the open thread's replies, its members with their cards and ranks,
+ *        the acts this account signs (posts with files, replies, moderation, roles, channels, an owner's move), those still
+ *        waiting to send, a search of the open hub, what is unread, and a hub's move to another host (everything held for
+ *        it follows, old posts verify through the former hosts' chain).
  *
  * A client only talks to its home server, which forwards to a hub's host over the link (decision D7: events on the
  * live lane, acts and membership over the queue). Every post is checked here before it is shown (D5); acts are signed
@@ -61,6 +62,8 @@ namespace synapsys::controller {
             /** @brief Every card held per member (memberKey(), fp empty for this server): one per signing key, from the
              *         members list, history pages and events (left members' too), newest issuedAt per key. */
             QHash<QString, QVector<hubwire::Card>> cards;
+            /** @brief Server keys from members' cards (17g-6d), for a server that left the hub: fp -> key, a few at most. */
+            QHash<QString, QByteArray> leftKeys;
             QStringList order;                       ///< memberKey()s of the members list, as fetched.
             bool complete = false;                   ///< Every page is in (or kMembersMax reached).
             bool failed = false;                     ///< The host did not answer (HOST_OFFLINE).
@@ -116,6 +119,13 @@ namespace synapsys::controller {
 
         /** @return The host's identity key; empty when it is not known. */
         QByteArray hostKey(const hubwire::Hub& hub) const;
+
+        /** @return The host keys a hub's posts and cards may bind (protocol 68): the current host's and the former hosts' a
+         *          verified chain vouched for. */
+        hubwire::HostKeys hostKeys(const QString& hubKey) const;
+
+        /** @return The name of the server a moving hub goes to: this server's, a linked one's alias, else the frame's alias. */
+        QString moveTargetName(const hubwire::Hub& hub) const;
 
         /** @return This server's fingerprint. */
         QString ownFingerprint() const;
@@ -179,6 +189,9 @@ namespace synapsys::controller {
 
         /** @return A server's shown name in a hub (D11): this server's name, a linked server's alias here, else the host's alias. */
         QString serverName(const QString& hubKey, const QString& fp) const;
+
+        /** @return This server's own name. */
+        QString homeName() const;
 
         /** @return A server's identity key in a hub, for its badge: own, linked, or as the host reports it. */
         QByteArray serverKeyOf(const QString& hubKey, const QString& fp) const;
@@ -293,7 +306,7 @@ namespace synapsys::controller {
         // --- Acts ---
 
         /** @brief Why an act could not be made. */
-        enum class ActError { None, Empty, TooLong, NotAllowed, NoKey, NotFound, Full };
+        enum class ActError { None, Empty, TooLong, NotAllowed, NoKey, NotFound, Full, Moving };
 
         /** @brief Posts @p text in the open channel, with the files it names (protocol 66: ids as the host keeps them). */
         ActError post(const QString& text, const QVector<hubwire::FileRef>& files = {});
@@ -344,6 +357,15 @@ namespace synapsys::controller {
 
         /** @return Whether this account may keep a hub's channels with signed acts (admins and up). */
         bool mayEditChannels(const QString& hubKey) const;
+
+        /** @brief The owner moves a hub to one of its servers (protocol 68, M1): a signed act, "move:<fp>". */
+        ActError move(const QString& hubKey, const QString& targetFp);
+
+        /** @brief The owner cancels a hub's move until the switch (signed movecancel). */
+        ActError cancelMove(const QString& hubKey);
+
+        /** @return Whether this account owns a hub (its rank as the host says it). */
+        bool isOwner(const QString& hubKey) const { return myRank(hubKey) == hubwire::Rank::Owner; }
 
         /** @brief Takes back a waiting act: from the link queue while it waits (HUB_UNSEND), or here once it failed. */
         void unsend(const QString& opId);
@@ -461,6 +483,18 @@ namespace synapsys::controller {
         /** @brief A hub's host answers again after it was away: what failed meanwhile may be asked again. */
         void hostBack(const QString& hubKey);
 
+        /**
+         * @brief A hub moved to another host (HUB_MOVED, or the list naming it under a new host): everything
+         *        held for @p oldKey is held for @p newKey now.
+         */
+        void hubMoved(const QString& oldKey, const QString& newKey);
+
+        /**
+         * @brief The owner's move was taken (HUB_OP_RESPONSE or HUB_OP_STATE stored): to @p targetFp (wire form), and the
+         *        servers of the hub with no link to it, which leave the hub at the switch (empty for this server).
+         */
+        void moveStarted(const QString& hubKey, const QString& targetFp, const QStringList& unlinked);
+
     private:
         void send(quint32 magic, const QJsonObject& body);
         void onList(const QJsonObject& obj);
@@ -474,6 +508,28 @@ namespace synapsys::controller {
         void onThreads(const QJsonObject& obj);
         void onThreadHistory(const QJsonObject& obj);
         void onOut(const QJsonObject& obj);
+        void onMoved(const QJsonObject& obj);
+
+        /**
+         * @brief Re-keys everything held for (@p oldFp, @p hub) to (@p newFp, @p hub) (C1): the list's entry, members, read
+         *        positions, reactions and pictures asked, waiting acts (those still on their way were signed for the old host:
+         *        Not sent, MOVED, for Retry), the open channel (asked again: its posts verify through the new chain).
+         */
+        void rekey(const QString& oldFp, const QString& hub, const QString& newFp, const QString& alias);
+
+        /** @brief Hubs the list names under another host than what is held (moved while away, or a MOVED answer): their
+         *         holders follow, into a joined entry whose id no other host's joined entry has. */
+        void adoptMoves(const QVector<hubwire::Hub>& before);
+
+        /** @brief A page's hosts:[...] (protocol 68): kept for the hub when the chain verifies to its current host. */
+        void takeHosts(const QString& hubKey, const QJsonObject& obj);
+
+        /** @brief A MOVED answer to one of this account's acts names where the hub went: the list is asked for, and held
+         *         things follow when it names the hub there (adoptMoves(); the answer alone is the old host's word). */
+        void followMoved(const QString& hostFp, const QString& hub, const QJsonObject& obj);
+
+        /** @brief The owner's move act stored: moveStarted() with the answer's unlinked servers. */
+        void moveStartedFrom(const hubwire::WaitingOp& op, const QJsonObject& obj);
 
         /** @brief A reply's event: into the open thread, and its root's count wherever the root is held. */
         void onReplyEvent(const QString& hubKey, const QString& channelId, hubwire::Post post, const QJsonObject& root);
@@ -630,5 +686,9 @@ namespace synapsys::controller {
         QTimer* saveTimer_ = nullptr;
         QTimer* expiryTimer_ = nullptr;
         bool connected_ = false;
+
+        // Protocol 68:
+        QHash<QString, QHash<QString, QByteArray>> formerHosts_;   ///< Hub key -> former hosts' keys by fingerprint (a verified chain).
+        QHash<QString, QByteArray> chainSeen_;                     ///< Hub key -> the chain last verified, as it came, with the host key.
     };
 }

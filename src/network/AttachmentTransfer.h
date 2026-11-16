@@ -140,6 +140,9 @@ namespace synapsys::network {
         /** @brief Forgets the hub files named, as at logout. */
         void clearHubFiles();
 
+        /** @return Whether @p localId names a hub's file (setHubFile()). */
+        bool isHubFile(const QString& localId) const { return hubFiles_.contains(localId); }
+
         /**
          * @brief Where a linked server's person's server fingerprint comes from, for an upload to them (17g-3,
          *        SocketManager::fingerprintOfPeer()); without it such an upload fails.

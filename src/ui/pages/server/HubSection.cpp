@@ -24,6 +24,7 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLocale>
+#include <QProgressBar>
 #include <QPushButton>
 #include <QVBoxLayout>
 
@@ -119,6 +120,19 @@ HubRolesDialog* HubSection::rolesDialog() const {
     return rolesDialog_.data();
 }
 
+HubMoveDialog* HubSection::moveDialog() const {
+    return moveDialog_.data();
+}
+
+void HubSection::setMoveTargets(const QVector<QPair<QString, QString>>& targets) {
+    if (targets == moveTargets_) return;
+    moveTargets_ = targets;
+    if (!moveDialog_) return;
+    QVector<HubMoveDialog::Target> list;
+    for (const auto& [fp, alias] : targets) list.append({ fp, alias });
+    moveDialog_->setTargets(list);
+}
+
 void HubSection::setAllowed(bool allowed) {
     allowed_ = allowed;
     if (allowed && isVisible() && stale_) fetch();
@@ -157,6 +171,8 @@ void HubSection::changeEvent(QEvent* event) {
 
 void HubSection::onConnectionEnded() {
     stale_ = true;
+    moveAsked_.clear();
+    if (moveDialog_) moveDialog_->setBusy(false);
     if (rolesDialog_) rolesDialog_->onConnectionEnded();
     fetching_ = false;
     busy_.clear();
@@ -182,6 +198,19 @@ QString HubSection::errorText(const QString& word) const {
     if (word == QLatin1String("NO_PERMISSION")) return tr("error.hubNoPermission");
     if (word == QLatin1String("NOT_ALLOWED")) return tr("error.hubNotAllowedHere");
     if (word == QLatin1String("RATE_LIMITED")) return tr("error.hubSlowDown");
+    // Moves (17g-6d).
+    if (word == QLatin1String("MOVING")) return tr("error.hubMoving");
+    if (word == QLatin1String("MOVED")) return tr("error.hubMovedAway");
+    if (word == QLatin1String("MOVE_PENDING")) return tr("error.hubMovePending");
+    if (word == QLatin1String("PEER_UNREACHABLE")) return tr("error.hubMoveUnreachable");
+    if (word == QLatin1String("TOO_LARGE")) return tr("error.hubMoveTooLarge");
+    if (word == QLatin1String("MOVE_FAILED_REFUSED")) return tr("error.hubMoveRefused");
+    if (word == QLatin1String("MOVE_FAILED_CANCELLED")) return tr("error.hubMoveCancelled");
+    if (word == QLatin1String("MOVE_FAILED_STALLED")) return tr("error.hubMoveStalled");
+    if (word == QLatin1String("MOVE_FAILED_LIMITS")) return tr("error.hubMoveTooLarge");
+    if (word == QLatin1String("MOVE_FAILED_INVALID")) return tr("error.hubMoveInvalid");
+    if (word == QLatin1String("MOVE_FAILED_COLLISION")) return tr("error.hubMoveCollision");
+    if (word.startsWith(QLatin1String("MOVE_FAILED"))) return tr("error.hubMoveFailed");
     // One call: a word holding "%2" stays a word.
     return tr("error.hubSettingsOther").arg(word.isEmpty() ? QStringLiteral("SERVER_ERROR") : word);
 }
@@ -200,7 +229,7 @@ QString HubSection::sinceText(qint64 ms) const {
 
 void HubSection::onFrame(quint32 magic, const QJsonObject& obj) {
     const bool success = obj.value(QLatin1String("status")).toString() == QLatin1String("success");
-    const QString error = hubwire::errorWord(obj.value(QLatin1String("error")));
+    const QString error = hubwire::moveErrorWord(obj);
 
     // The Hub roles pop-up reads its own answers (17g-6a).
     if (rolesDialog_) rolesDialog_->onFrame(magic, obj);
@@ -249,6 +278,48 @@ void HubSection::onFrame(quint32 magic, const QJsonObject& obj) {
         case MAGIC_HUB_CLOSE_RESPONSE:
         case MAGIC_HUB_MAY_JOIN_RESPONSE:
             lastError_ = success ? QString() : errorText(error);
+            busy_.clear();
+            stale_ = true;
+            fetch();
+            rebuild();
+            return;
+        case MAGIC_HUB_ADMIN_MOVE_RESPONSE: {
+            // A start's answer names its target, a cancel's never does (the server echoes what was asked): a cancel of
+            // the same hub answered while a start waits is not the start's answer (review).
+            const bool start = obj.contains(QLatin1String("target"));
+            // A cancel refused NOT_ALLOWED: the switch began (S: too late to cancel); NOT_FOUND: the move ended meanwhile.
+            if (!start && !success && (error == QLatin1String("NOT_ALLOWED") || error == QLatin1String("NOT_FOUND"))) {
+                lastError_ = error == QLatin1String("NOT_ALLOWED") ? tr("error.hubMoveSwitching") : tr("error.hubMoveNone");
+                busy_.clear();
+                stale_ = true;
+                fetch();
+                rebuild();
+                return;
+            }
+            // A start from the Move pop-up is said there; a cancel from the Moves on the page.
+            if (start && !moveAsked_.isEmpty() && obj.value(QLatin1String("hub")).toString() == moveAsked_) {
+                moveAsked_.clear();
+                if (moveDialog_) {
+                    moveDialog_->setBusy(false);
+                    if (success) moveDialog_->accept();
+                    else moveDialog_->showError(errorText(error));
+                }
+                lastError_ = success || moveDialog_ ? QString() : errorText(error);
+            } else {
+                lastError_ = success ? QString() : errorText(error);
+            }
+            busy_.clear();
+            stale_ = true;
+            fetch();
+            rebuild();
+            return;
+        }
+        case MAGIC_HUB_ADMIN_MOVE_ANSWER_RESPONSE:
+            // The move went away meanwhile (NOT_FOUND), or a cancel came too late (NOT_ALLOWED with accept false).
+            if (!success && error == QLatin1String("NOT_FOUND")) lastError_ = tr("error.hubMoveNone");
+            else if (!success && error == QLatin1String("NOT_ALLOWED") && !obj.value(QLatin1String("accept")).toBool(true))
+                lastError_ = tr("error.hubMoveSwitching");
+            else lastError_ = success ? QString() : errorText(error);
             busy_.clear();
             stale_ = true;
             fetch();
@@ -304,6 +375,146 @@ void HubSection::openRoles(const QString& hubId) {
     }
 }
 
+void HubSection::openMove(const QString& hubId) {
+    if (moveDialog_) return;
+    for (const auto& h : admin_.hosted) {
+        if (h.hub != hubId) continue;
+
+        // Any linked server announcing hub/v1 (M1: the host's operator), by its alias here.
+        QVector<HubMoveDialog::Target> targets;
+        for (const auto& [fp, alias] : std::as_const(moveTargets_)) targets.append({ fp, alias });
+        auto* dialog = new HubMoveDialog(h.name, targets);
+        moveDialog_ = dialog;
+        connect(dialog, &HubMoveDialog::moveRequested, this, [this, dialog, hubId](const QString& target) {
+            dialog->showError(QString());
+            dialog->setBusy(true);
+            moveAsked_ = hubId;
+            send(MAGIC_HUB_ADMIN_MOVE, QJsonObject{ { "hub", hubId }, { "target", target } });
+        });
+        synapsys::ui::OverlayOptions options;
+        options.heading = false;
+        synapsys::ui::Overlay::open(dialog, this, options);
+        return;
+    }
+}
+
+QString HubSection::moveStateText(const QString& state, qint64 done, qint64 total) const {
+    const QLocale locale;
+    if (state == QLatin1String("asked")) return tr("label.hubMoveAsked");
+    if (state == QLatin1String("switching")) return tr("label.hubMoveSwitching");
+    // One call: numbers as the language writes them.
+    if (total > 0) return tr("label.hubMoveCopyingOf").arg(locale.toString(done), locale.toString(total));
+    return tr("label.hubMoveCopying");
+}
+
+void HubSection::addMoves(QWidget* host) {
+    if (admin_.outgoing.isEmpty() && admin_.incoming.isEmpty()) return;
+    auto* heading = words(tr("label.hubMoves").arg(QLocale().toString(admin_.outgoing.size() + admin_.incoming.size())), "hubSectionHeading", host);
+    body_->addWidget(heading);
+    const QLocale locale;
+
+    // One row: the triquetra, the hub's name, its line, the bar while it copies, the buttons.
+    const auto row = [&](const QString& name, const QString& line, const QString& state, qint64 done, qint64 total) {
+        auto* box = card("hubMoveRow", host);
+        auto* h = new QHBoxLayout(box);
+        h->setContentsMargins(14, 12, 14, 12);
+        h->setSpacing(12);
+        auto* icon = new QLabel(box);
+        icon->setFixedSize(20, 20);
+        icon->setPixmap(synapsys::ui::iconPixmap(u"plexus", 20, synapsys::theme::ThemeColors::instance().color(QStringLiteral("chip-on-text")),
+                                                 devicePixelRatioF()));
+        auto* lines = new QVBoxLayout;
+        lines->setSpacing(4);
+        lines->addWidget(elided(name, "hubRowName", box));
+        lines->addWidget(words(line, "hubRowLine", box, true));
+        lines->addWidget(words(moveStateText(state, done, total), "hubRowLine", box, true));
+        if (state != QLatin1String("asked") && total > 0) {
+            auto* bar = new QProgressBar(box);
+            bar->setObjectName(QStringLiteral("hubMoveRowProgress"));
+            bar->setTextVisible(false);
+            bar->setFixedHeight(4);
+            bar->setRange(0, 1000);
+            bar->setValue(int(std::clamp<qint64>(done * 1000 / total, 0, 1000)));
+            lines->addWidget(bar);
+        }
+        h->addWidget(icon, 0, Qt::AlignTop);
+        h->addLayout(lines, 1);
+        return std::make_pair(box, h);
+    };
+
+    // Going from here: to which server, by whom, which servers cannot follow; Cancel until the switch.
+    for (const auto& m : std::as_const(admin_.outgoing)) {
+        QStringList gone;
+        for (const QString& fp : m.unlinked) {
+            // The links' alias (the page's own list), else PEERS', else the fingerprint's start.
+            QString alias;
+            for (const auto& [targetFp, targetAlias] : std::as_const(moveTargets_))
+                if (targetFp == fp) alias = targetAlias;
+            if (alias.isEmpty())
+                if (const auto s = synapsys::network::PlexusPeersStore::instance().byFingerprint(fp)) alias = s->alias;
+            gone << (alias.isEmpty() ? fp.left(8) : alias);
+        }
+        // One call each: names holding "%2" stay names.
+        QString line = (m.by == QLatin1String("owner") ? tr("label.hubMoveOutByOwner") : tr("label.hubMoveOut")).arg(m.alias.isEmpty() ? m.to.left(8) : m.alias);
+        if (!gone.isEmpty()) line += QLatin1Char('\n') + tr("label.hubMoveLeaving").arg(gone.join(QStringLiteral(", ")));
+        auto [box, h] = row(m.name, line, m.state, m.done, m.total);
+        const QString key = hubwire::hubKey(QString(), m.hub) + QStringLiteral("|move");
+        auto* cancel = button(tr("button.hubMoveCancel"), "hubDanger", box);
+        cancel->setEnabled(!busy_.contains(key) && m.state != QLatin1String("switching"));
+        const QString hubId = m.hub;
+        connect(cancel, &QPushButton::clicked, this, [this, hubId, key] {
+            busy_.insert(key);
+            send(MAGIC_HUB_ADMIN_MOVE, QJsonObject{ { "hub", hubId }, { "cancel", true } });
+            rebuild();
+        });
+        h->addWidget(cancel, 0, Qt::AlignVCenter);
+        body_->addWidget(box);
+    }
+
+    // Asked to come here: from which server, how large; Accept or Decline, then Cancel until the switch.
+    for (const auto& m : std::as_const(admin_.incoming)) {
+        const QString from = m.hostAlias.isEmpty() ? m.hostFp.left(8) : m.hostAlias;
+        // One call: names and numbers as they are.
+        QString line = tr("label.hubMoveIn").arg(from, locale.toString(m.members), locale.toString(m.posts),
+                                                 locale.formattedDataSize(m.bytes));
+        // Servers of the hub with no link to this one: they leave it when it comes here.
+        QStringList gone;
+        for (const QString& fp : m.unlinked) {
+            QString alias;
+            for (const auto& [targetFp, targetAlias] : std::as_const(moveTargets_))
+                if (targetFp == fp) alias = targetAlias;
+            if (alias.isEmpty())
+                if (const auto s = synapsys::network::PlexusPeersStore::instance().byFingerprint(fp)) alias = s->alias;
+            gone << (alias.isEmpty() ? fp.left(8) : alias);
+        }
+        if (!gone.isEmpty()) line += QLatin1Char('\n') + tr("label.hubMoveLeaving").arg(gone.join(QStringLiteral(", ")));
+        auto [box, h] = row(m.name, line, m.state, m.done, m.total);
+        const QString key = hubwire::hubKey(m.hostFp, m.hub) + QStringLiteral("|move");
+        const QString hostFp = m.hostFp, hubId = m.hub;
+        const auto answer = [this, hostFp, hubId, key](bool accept) {
+            busy_.insert(key);
+            send(MAGIC_HUB_ADMIN_MOVE_ANSWER, QJsonObject{ { "hostFp", hostFp }, { "hub", hubId }, { "accept", accept } });
+            rebuild();
+        };
+        if (m.state == QLatin1String("asked")) {
+            auto* decline = button(tr("button.hubDecline"), "hubDecline", box);
+            auto* accept = button(tr("button.hubAccept"), "hubAccept", box);
+            decline->setEnabled(!busy_.contains(key));
+            accept->setEnabled(!busy_.contains(key));
+            connect(decline, &QPushButton::clicked, this, [answer] { answer(false); });
+            connect(accept, &QPushButton::clicked, this, [answer] { answer(true); });
+            h->addWidget(decline, 0, Qt::AlignVCenter);
+            h->addWidget(accept, 0, Qt::AlignVCenter);
+        } else {
+            auto* cancel = button(tr("button.hubMoveCancel"), "hubDanger", box);
+            cancel->setEnabled(!busy_.contains(key) && m.state != QLatin1String("switching"));
+            connect(cancel, &QPushButton::clicked, this, [answer] { answer(false); });
+            h->addWidget(cancel, 0, Qt::AlignVCenter);
+        }
+        body_->addWidget(box);
+    }
+}
+
 void HubSection::confirmClose(const QString& hubId) {
     if (closeDialog_) return;
     for (const auto& h : admin_.hosted) {
@@ -333,6 +544,10 @@ void HubSection::rebuild() {
 
     if (!lastError_.isEmpty()) body_->addWidget(words(lastError_, "hubSectionError", host, true));
 
+    // MOVES · n first (17g-6d): what waits for this operator's answer, and what runs.
+    addMoves(host);
+    const bool movesShown = !admin_.outgoing.isEmpty() || !admin_.incoming.isEmpty();
+
     const auto heading = [&](const QString& text, bool first) {
         auto* l = words(text, "hubSectionHeading", host);
         l->setContentsMargins(0, first ? 0 : 4, 0, 0);
@@ -341,7 +556,7 @@ void HubSection::rebuild() {
 
     // INVITES · n: Decline or Accept each.
     if (!admin_.invites.isEmpty()) {
-        heading(tr("label.hubInvites").arg(admin_.invites.size()), true);
+        heading(tr("label.hubInvites").arg(admin_.invites.size()), !movesShown);
         for (const auto& i : admin_.invites) {
             auto* row = card("hubInviteRow", host);
             auto* h = new QHBoxLayout(row);
@@ -381,7 +596,7 @@ void HubSection::rebuild() {
 
     // TAKING PART · n: "Members may join" and Leave hub each.
     if (!admin_.taking.isEmpty()) {
-        heading(tr("label.hubTakingPart").arg(admin_.taking.size()), admin_.invites.isEmpty());
+        heading(tr("label.hubTakingPart").arg(admin_.taking.size()), admin_.invites.isEmpty() && !movesShown);
         for (const auto& t : admin_.taking) {
             auto* row = card("hubTakingRow", host);
             auto* h = new QHBoxLayout(row);
@@ -426,7 +641,7 @@ void HubSection::rebuild() {
 
     // HOSTED HERE · n OF max: a card each, its servers under it, and who may be invited.
     heading(tr("label.hubHostedHere").arg(locale.toString(admin_.hosted.size()), locale.toString(admin_.maxHosted)),
-            admin_.invites.isEmpty() && admin_.taking.isEmpty());
+            admin_.invites.isEmpty() && admin_.taking.isEmpty() && !movesShown);
     if (admin_.hosted.isEmpty()) body_->addWidget(words(tr("label.hubNoneHosted"), "hubRowLine", host, true));
     for (const auto& hub : admin_.hosted) {
         auto* box = card("hubHostedCard", host);
@@ -447,7 +662,10 @@ void HubSection::rebuild() {
         auto* roles = button(tr("button.hubRoles"), "hubPlain", box);
         auto* channels = button(tr("button.hubChannels"), "hubPlain", box);
         auto* close = button(tr("button.hubClose"), "hubDanger", box);
-        close->setEnabled(!busy_.contains(key));
+        // While it moves the hub is read-only (M3): no channel changes, no close; the Moves above say how far it is.
+        const bool moving = std::any_of(admin_.outgoing.begin(), admin_.outgoing.end(), [&](const auto& m) { return m.hub == hub.hub; });
+        close->setEnabled(!moving && !busy_.contains(key));
+        channels->setEnabled(!moving);
         const QString hubId = hub.hub;
         connect(roles, &QPushButton::clicked, this, [this, hubId] { openRoles(hubId); });
         connect(channels, &QPushButton::clicked, this, [this, hubId] { openChannels(hubId); });
@@ -537,6 +755,22 @@ void HubSection::rebuild() {
             ih->addWidget(none, 1, Qt::AlignVCenter);
         }
         list->addWidget(inviteRow);
+
+        // Move it to another server (17g-6d), under the invite as a row of its own: the card's head keeps its width.
+        auto* moveRow = new QFrame(servers);
+        moveRow->setObjectName(QStringLiteral("hubServerRow"));
+        moveRow->setMinimumHeight(36);
+        auto* mh = new QHBoxLayout(moveRow);
+        mh->setContentsMargins(0, 2, 0, 2);
+        mh->setSpacing(8);
+        auto* moveLead = words(moving ? tr("label.hubMoveRunning") : tr("label.hubMoveServer"), "hubServerLine", moveRow, true);
+        auto* move = button(tr("button.hubMove"), "hubRaised", moveRow);
+        move->setEnabled(!moving && !busy_.contains(key));
+        move->setAccessibleName(tr("label.hubMoveServer"));
+        connect(move, &QPushButton::clicked, this, [this, hubId] { openMove(hubId); });
+        mh->addWidget(moveLead, 1, Qt::AlignVCenter);
+        mh->addWidget(move, 0, Qt::AlignVCenter);
+        list->addWidget(moveRow);
         v->addWidget(servers);
         body_->addWidget(box);
     }

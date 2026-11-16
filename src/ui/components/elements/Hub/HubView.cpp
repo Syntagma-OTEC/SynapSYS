@@ -27,8 +27,12 @@
 #include <QKeyEvent>
 #include <QLabel>
 #include <QMouseEvent>
+#include <QProgressBar>
+#include <QPushButton>
 #include <QStyle>
 #include <QVBoxLayout>
+
+#include <algorithm>
 
 namespace {
     QString wordsOf(const char* key) { return QCoreApplication::translate("HubView", key); }
@@ -73,6 +77,47 @@ HubView::HubView(QWidget* parent) : QWidget(parent) {
     b->addWidget(bannerSince_, 0, Qt::AlignVCenter);
     banner_->hide();
     v->addWidget(banner_);
+
+    // A move (17g-6d), as the offline banner: the triquetra, the words, the bar while it copies; once moved, a notice the
+    // cross closes. Both name the hub's name and servers' names: plain text only.
+    move_ = new QFrame(this);
+    move_->setObjectName(QStringLiteral("hubMoveBanner"));
+    move_->setAttribute(Qt::WA_StyledBackground, true);
+    move_->setAccessibleName(QStringLiteral("status"));
+    auto* m = new QHBoxLayout(move_);
+    m->setContentsMargins(14, 10, 10, 10);
+    m->setSpacing(10);
+    moveIcon_ = new QLabel(move_);
+    moveIcon_->setFixedSize(18, 18);
+    auto* moveWords = new QVBoxLayout;
+    moveWords->setContentsMargins(0, 0, 0, 0);
+    moveWords->setSpacing(4);
+    moveTitle_ = words("hubMoveTitle", move_);
+    moveLine_ = words("hubMoveLine", move_);
+    moveBar_ = new QProgressBar(move_);
+    moveBar_->setObjectName(QStringLiteral("hubMoveProgress"));
+    moveBar_->setTextVisible(false);
+    moveBar_->setFixedHeight(4);
+    moveBar_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+    moveWords->addWidget(moveTitle_);
+    moveWords->addWidget(moveLine_);
+    moveWords->addWidget(moveBar_);
+    moveClose_ = new QPushButton(move_);
+    moveClose_->setObjectName(QStringLiteral("hubMoveClose"));
+    moveClose_->setFixedSize(32, 32);
+    moveClose_->setIconSize(QSize(16, 16));
+    moveClose_->setCursor(Qt::PointingHandCursor);
+    moveClose_->setToolTip(wordsOf("button.hubMoveNoticeClose"));
+    moveClose_->setAccessibleName(moveClose_->toolTip());
+    connect(moveClose_, &QPushButton::clicked, this, [this] {
+        hideMoveBanner();
+        emit movedNoticeClosed();
+    });
+    m->addWidget(moveIcon_, 0, Qt::AlignTop);
+    m->addLayout(moveWords, 1);
+    m->addWidget(moveClose_, 0, Qt::AlignVCenter);
+    move_->hide();
+    v->addWidget(move_);
 
     // The posts' card: the empty history over the list while the host cannot be asked.
     posts_ = new QFrame(this);
@@ -219,6 +264,48 @@ void HubView::setOffline(bool offline, const QString& host, const QString& hub, 
     bannerSince_->setVisible(since > 0);
 }
 
+void HubView::setMoving(const QString& title, const QString& line, qint64 done, qint64 total) {
+    if (move_->property("moved").toBool()) {
+        move_->setProperty("moved", false);
+        move_->style()->unpolish(move_);
+        move_->style()->polish(move_);
+        changeEvent(nullptr);
+    }
+    moveTitle_->setText(title);
+    moveLine_->setText(line);
+    moveLine_->setVisible(!line.isEmpty());
+
+    // The bar in thousandths: counts may pass what an int holds.
+    moveBar_->setVisible(total > 0);
+    moveBar_->setRange(0, 1000);
+    moveBar_->setValue(total > 0 ? int(std::clamp<qint64>(done * 1000 / total, 0, 1000)) : 0);
+    moveClose_->hide();
+    move_->show();
+}
+
+void HubView::setMovedNotice(const QString& title) {
+    if (!move_->property("moved").toBool()) {
+        move_->setProperty("moved", true);
+        move_->style()->unpolish(move_);
+        move_->style()->polish(move_);
+        changeEvent(nullptr);
+    }
+    moveTitle_->setText(title);
+    moveLine_->hide();
+    moveBar_->hide();
+    moveClose_->show();
+    move_->show();
+}
+
+void HubView::hideMoveBanner() {
+    move_->hide();
+}
+
+QString HubView::moveBannerText() const {
+    if (!move_->isVisible()) return {};
+    return moveLine_->isVisible() ? moveTitle_->text() + QLatin1Char('\n') + moveLine_->text() : moveTitle_->text();
+}
+
 void HubView::setHistoryMissing(bool shown, const QString& host, const QString& homeName) {
     emptyWanted_ = shown;
     if (shown) {
@@ -265,6 +352,11 @@ void HubView::fitList() {
 void HubView::changeEvent(QEvent* event) {
     const auto& colors = synapsys::theme::ThemeColors::instance();
     bannerIcon_->setPixmap(synapsys::ui::iconPixmap(u"cloud-off", 18, colors.color(QStringLiteral("warning-icon")), devicePixelRatioF()));
+    // The move's banner in the offline banner's colors, its notice in the chips' (17g-6d).
+    const bool moved = move_->property("moved").toBool();
+    moveIcon_->setPixmap(synapsys::ui::iconPixmap(u"plexus", 18, colors.color(moved ? QStringLiteral("chip-on-text") : QStringLiteral("warning-icon")),
+                                                  devicePixelRatioF()));
+    moveClose_->setIcon(synapsys::ui::themedIcon(u"close"));
     emptyIcon_->setPixmap(synapsys::ui::iconPixmap(u"dm", 28, colors.color(QStringLiteral("text-muted")), devicePixelRatioF()));
     if (event) QWidget::changeEvent(event);
 }

@@ -503,6 +503,20 @@ void HubList::openHeaderMenu(const QString& hubKey, const QPoint& at) {
         connect(edit, &QAction::triggered, this, [this, hubKey] { emit editChannelsRequested(hubKey); });
         menu->addSeparator();
     }
+    // Its owner moves it to another of its servers, or cancels the move until the switch (17g-6d).
+    for (const Hub& hub : std::as_const(joined_)) {
+        if (hub.key != hubKey || (!hub.mayMove && !hub.mayCancelMove)) continue;
+        if (hub.mayMove) {
+            QAction* move = menu->addAction(wordsOf("action.hubMove"));
+            move->setIcon(synapsys::ui::themedIcon(u"plexus"));
+            connect(move, &QAction::triggered, this, [this, hubKey] { emit moveRequested(hubKey); });
+        } else {
+            QAction* cancel = menu->addAction(wordsOf("action.hubCancelMove"));
+            cancel->setIcon(synapsys::ui::themedIcon(u"close"));
+            connect(cancel, &QAction::triggered, this, [this, hubKey] { emit cancelMoveRequested(hubKey); });
+        }
+        menu->addSeparator();
+    }
     QAction* leave = synapsys::ui::Menu::markDanger(menu->addAction(wordsOf("action.hubLeave")), u"leave");
     connect(leave, &QAction::triggered, this, [this, hubKey] { emit leaveRequested(hubKey); });
     menu->popup(at);

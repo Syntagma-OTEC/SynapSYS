@@ -88,6 +88,17 @@ namespace {
         // Files (protocol 66).
         if (word == QLatin1String("FILE_TOO_LARGE")) return text("error.hubFileTooLarge");
         if (word == QLatin1String("HUB_STORAGE_FULL")) return text("error.hubStorageFull");
+        // Moves (protocol 68).
+        if (word == QLatin1String("MOVING")) return text("error.hubMoving");
+        if (word == QLatin1String("MOVED")) return text("error.hubMoved");
+        if (word == QLatin1String("MOVE_PENDING")) return text("error.hubMovePending");
+        if (word == QLatin1String("TOO_LARGE") || word == QLatin1String("MOVE_FAILED_LIMITS")) return text("error.hubMoveTooLarge");
+        if (word == QLatin1String("MOVE_FAILED_REFUSED")) return text("error.hubMoveRefused");
+        if (word == QLatin1String("MOVE_FAILED_CANCELLED")) return text("error.hubMoveCancelled");
+        if (word == QLatin1String("MOVE_FAILED_STALLED")) return text("error.hubMoveStalled");
+        if (word == QLatin1String("MOVE_FAILED_INVALID")) return text("error.hubMoveInvalid");
+        if (word == QLatin1String("MOVE_FAILED_COLLISION")) return text("error.hubMoveCollision");
+        if (word.startsWith(QLatin1String("MOVE_FAILED"))) return text("error.hubMoveFailed");
         // One call: a word holding "%2" stays a word.
         return text("error.hubOther").arg(word.isEmpty() ? QStringLiteral("SERVER_ERROR") : word);
     }
@@ -377,6 +388,8 @@ void HubUiController::connectSignals() {
     connect(hubs_, &HubController::membersChanged, this, [this](const QString& key) {
         // Ranks of any hub may change who keeps its channels (the Hubs list's Edit channels…).
         refreshList();
+        // The hub's servers came: the Move pop-up's list (17g-6d).
+        if (moveDialog_ && key == moveHub_) moveDialog_->setTargets(moveTargets(key));
         if (key != hubs_->openHub()) return;
         refreshOpen();
         refreshPosts();
@@ -404,7 +417,14 @@ void HubUiController::connectSignals() {
             channelsDialog_->showError(errorText(error));
             return;
         }
-        if (prompts_) prompts_->warn(text("messageBox.hubActFailed.title"), errorText(error));
+        // The owner's move (17g-6d): what the target's or the switch's refusals mean, not a join's or a post's.
+        QString why = errorText(error);
+        if (op == QLatin1String("move") && error == QLatin1String("NOT_LINKED")) why = text("error.hubMoveNotLinked");
+        else if (op == QLatin1String("move") && error == QLatin1String("PEER_UNREACHABLE")) why = text("error.hubMoveUnreachable");
+        else if (op == QLatin1String("move") && error == QLatin1String("NOT_SUPPORTED")) why = text("error.hubMoveNotSupported");
+        else if (op == QLatin1String("movecancel") && error == QLatin1String("NOT_ALLOWED")) why = text("error.hubMoveSwitching");
+        else if (op == QLatin1String("movecancel") && error == QLatin1String("NOT_FOUND")) why = text("error.hubMoveNone");
+        if (prompts_) prompts_->warn(text("messageBox.hubActFailed.title"), why);
     });
     connect(hubs_, &HubController::channelAnswered, this, [this](const QString& error) {
         if (channelsDialog_) channelsDialog_->showError(error.isEmpty() ? QString() : errorText(error));
@@ -414,7 +434,8 @@ void HubUiController::connectSignals() {
         if (!prompts_) return;
         // One call: a name holding "%2" stays a name.
         prompts_->info(text("messageBox.hubOut.title"),
-                       (reason == QLatin1String("banned") ? text("label.hubBannedFrom") : text("label.hubRemovedFrom")).arg(hubName));
+                       (reason == QLatin1String("banned") ? text("label.hubBannedFrom")
+                        : reason == QLatin1String("moved") ? text("label.hubMovedOut") : text("label.hubRemovedFrom")).arg(hubName));
     });
 
     connect(page_->hubList(), &HubList::channelClicked, this, [this](const QString& key, const QString& channelId) {
@@ -434,6 +455,12 @@ void HubUiController::connectSignals() {
     connect(page_->hubList(), &HubList::joinClicked, this, &HubUiController::openJoin);
     connect(page_->hubList(), &HubList::leaveRequested, this, &HubUiController::confirmLeave);
     connect(page_->hubList(), &HubList::editChannelsRequested, this, &HubUiController::openChannels);
+    // Its owner's move (17g-6d): the pop-up, or the cancel's yes; the move's end re-keys everything held for the hub.
+    connect(page_->hubList(), &HubList::moveRequested, this, &HubUiController::openMove);
+    connect(page_->hubList(), &HubList::cancelMoveRequested, this, &HubUiController::confirmCancelMove);
+    connect(hubs_, &HubController::hubMoved, this, &HubUiController::onHubMoved);
+    connect(hubs_, &HubController::moveStarted, this, &HubUiController::onMoveStarted);
+    connect(view, &HubView::movedNoticeClosed, this, [this] { movedNotices_.remove(hubs_->openHub()); });
     // A hub's ranks asked for when its menu opens and they are not known yet (it was never opened here).
     connect(page_->hubList(), &HubList::headerMenuOpened, hubs_, &HubController::fetchRanks);
     connect(panel_, &HubSidePanel::leaveClicked, this, [this] { if (hubs_->isOpen()) confirmLeave(hubs_->openHub()); });
@@ -713,6 +740,7 @@ void HubUiController::reactFrom(const QModelIndex& index, const QString& key) {
 void HubUiController::warnAct(HubController::ActError result) {
     if (result == HubController::ActError::None || result == HubController::ActError::Empty || !prompts_) return;
     const QString why = result == HubController::ActError::TooLong ? text("error.hubTooLong")
+                      : result == HubController::ActError::Moving ? text("error.hubMoving")
                       : result == HubController::ActError::NotAllowed ? text("error.hubNotAllowed")
                       : result == HubController::ActError::NoKey ? text("error.hubNoKey")
                       : result == HubController::ActError::Full ? text("error.hubWaitingFull") : errorText(QString());
@@ -956,6 +984,96 @@ void HubUiController::setVoice(VoiceController* voice) {
     calls_->setHomeName([this] { return homeName(); });
 }
 
+// --- Moves (17g-6d) -----------------------------------------------------------------------------------------
+
+QVector<HubMoveDialog::Target> HubUiController::moveTargets(const QString& key) const {
+    // The hub's taking-part servers as the host reports them (M1): never the host, this server by its own name.
+    QVector<HubMoveDialog::Target> out;
+    const Hub* h = hubs_->hub(key);
+    if (!h) return out;
+    for (const ServerEntry& s : hubs_->members(key).servers) {
+        if (s.host || s.fp == h->hostFp) continue;
+        out.append({ hubs_->wireFingerprint(s.fp), s.fp.isEmpty() ? homeName() : hubs_->serverName(key, s.fp) });
+    }
+    return out;
+}
+
+HubMoveDialog* HubUiController::moveDialog() const {
+    return moveDialog_.data();
+}
+
+void HubUiController::openMove(const QString& key) {
+    const Hub* h = hubs_->hub(key);
+    if (moveDialog_ || !h || !h->joined || h->moving || !hubs_->isOwner(key)) return;
+
+    // The hub's servers come with its members' first page: asked for when not held, the list fills in then.
+    if (hubs_->members(key).servers.isEmpty()) hubs_->fetchRanks(key);
+    auto* dialog = new HubMoveDialog(h->name, moveTargets(key));
+    moveDialog_ = dialog;
+    moveHub_ = key;
+    connect(dialog, &HubMoveDialog::moveRequested, this, [this, dialog](const QString& target) {
+        const auto result = hubs_->move(moveHub_, target);
+        if (result == HubController::ActError::None) {
+            dialog->accept();
+            return;
+        }
+        dialog->showError(result == HubController::ActError::Moving ? text("error.hubMoving")
+                          : result == HubController::ActError::NoKey ? text("error.hubNoKey")
+                          : result == HubController::ActError::Full ? text("error.hubWaitingFull") : text("error.hubNotAllowed"));
+    });
+    ui::OverlayOptions options;
+    options.heading = false;
+    ui::Overlay::open(dialog, page_->window(), options);
+}
+
+void HubUiController::confirmCancelMove(const QString& hubKey) {
+    // A copy: the question waits in its own loop, and the menu that named the hub may go meanwhile.
+    const QString key = hubKey;
+    const Hub* h = hubs_->hub(key);
+    if (!h || !h->moving || !prompts_) return;
+    // One call each: names holding "%2" stay names.
+    if (!prompts_->confirm(text("messageBox.hubCancelMove.title").arg(h->name),
+                           text("messageBox.hubCancelMove.body").arg(hubs_->moveTargetName(*h), hubs_->hostName(*h))))
+        return;
+    // Moved, failed or canceled while the question was open: nothing left to cancel here.
+    const Hub* now = hubs_->hub(key);
+    if (!now || !now->moving) return;
+    warnAct(hubs_->cancelMove(key));
+}
+
+void HubUiController::onMoveStarted(const QString& key, const QString& targetFp, const QStringList& unlinked) {
+    // Said once to the owner: the move runs, and which servers cannot follow it (they leave the hub at the switch).
+    const Hub* h = hubs_->hub(key);
+    if (!h) return;
+    QStringList names;
+    for (const QString& fp : unlinked) names << hubs_->serverName(key, fp);
+    if (names.isEmpty()) moveLeaving_.remove(key);
+    else if (moveLeaving_.size() < kHubsMax || moveLeaving_.contains(key)) moveLeaving_.insert(key, names);
+    const QString to = hubs_->serverName(key, targetFp);
+    refreshOpen();
+    if (!prompts_) return;
+    // One call each: names holding "%2" stay names.
+    prompts_->info(text("messageBox.hubMoveStarted.title"),
+                   names.isEmpty() ? text("label.hubMoveStarted").arg(h->name, to)
+                                   : text("label.hubMoveStartedLeaving").arg(h->name, to, names.join(QStringLiteral(", "))));
+}
+
+void HubUiController::onHubMoved(const QString& oldKey, const QString& newKey) {
+    // The notice under the hub's new key until it is closed; a pop-up of the old pair has nothing to act on.
+    movedNotices_.remove(oldKey);
+    moveLeaving_.remove(oldKey);
+    movingSeen_.remove(oldKey);
+    if (movedNotices_.size() < kHubsMax) movedNotices_.insert(newKey);
+    if (moveDialog_ && moveHub_ == oldKey) moveDialog_->reject();
+    if (!page_) return;  // the window closing (pageGone())
+
+    // The open hub followed (HubController re-keyed it): the list's choice and the page under the new key.
+    if (hubs_->openHub() == newKey && page_->isHubShown()) {
+        page_->hubList()->setChosen(newKey, hubs_->openChannel());
+        refreshOpen();
+    }
+}
+
 // --- The list and the tab ------------------------------------------------------------------------------------
 
 void HubUiController::refreshTab() {
@@ -980,7 +1098,10 @@ void HubUiController::refreshList() {
         row.members = h.members;
         row.joining = h.joining;
         row.mayJoin = h.mayJoin;
-        row.mayEditChannels = h.joined && (hubs_->mayEditChannels(h.key()) || isHostOperator(h.key()));
+        row.mayEditChannels = h.joined && !h.moving && (hubs_->mayEditChannels(h.key()) || isHostOperator(h.key()));
+        // Its owner moves it, or cancels the move until the switch (17g-6d).
+        row.mayMove = h.joined && !h.moving && hubs_->isOwner(h.key());
+        row.mayCancelMove = h.joined && h.moving && h.moving->state != QLatin1String("switching") && hubs_->isOwner(h.key());
         if (h.joined) {
             const QString blocked = calls_ ? calls_->blockedWhy(h.key()) : QString();
             for (const Channel& c : h.channels) {
@@ -1011,6 +1132,7 @@ void HubUiController::refreshList() {
             shape += QLatin1Char('\n') + r.key + r.name + r.host + (r.offline ? QLatin1Char('o') : QLatin1Char('u'))
                    + QString::number(r.servers) + QLatin1Char('/') + QString::number(r.members) + (r.joining ? QLatin1Char('j') : QLatin1Char('-'))
                    + (r.mayJoin ? QLatin1Char('m') : QLatin1Char('-')) + (r.mayEditChannels ? QLatin1Char('e') : QLatin1Char('-'))
+                   + (r.mayMove ? QLatin1Char('v') : QLatin1Char('-')) + (r.mayCancelMove ? QLatin1Char('c') : QLatin1Char('-'))
                    + QString::fromLatin1(r.hostKey.toHex()) + r.hostIcon;
             for (const HubList::Channel& c : r.channels)
                 shape += QLatin1Char('|') + c.id + c.name + QString::number(int(c.kind)) + (c.callBlocked ? QLatin1Char('b') : QLatin1Char('-')) + c.callTip;
@@ -1131,19 +1253,48 @@ void HubUiController::refreshOpen() {
 
     applyBar();
     view->setOffline(!h->up, host, h->name, h->since);
+
+    // A move (17g-6d): its banner while it runs, posting paused; once it moved, the notice until it is closed.
+    const bool moving = h->moving.has_value();
+    if (moving) {
+        const QString to = hubs_->moveTargetName(*h);
+        const QLocale locale;
+        // One call each: names holding "%2" stay names.
+        const QString line = h->moving->state == QLatin1String("asked") ? text("label.hubMovingAsked").arg(to)
+                           : h->moving->state == QLatin1String("switching") ? text("label.hubMovingSwitching").arg(to)
+                           : h->moving->total > 0 ? text("label.hubMovingCopyingOf").arg(locale.toString(h->moving->done),
+                                                                                           locale.toString(h->moving->total))
+                                                  : text("label.hubMovingCopying");
+        // The owner was told which servers cannot follow when the move started: the banner keeps saying it. A member whose
+        // own server cannot follow is told so too.
+        QStringList leaving = moveLeaving_.value(h->key());
+        if (leaving.isEmpty() && h->moving->leaving) leaving << hubs_->homeName();
+        view->setMoving(text("label.hubMovingBanner").arg(h->name, to),
+                        leaving.isEmpty() ? line : line + QLatin1Char('\n') + text("label.hubMovingLeaving").arg(leaving.join(QStringLiteral(", "))),
+                        h->moving->done, h->moving->total);
+    } else if (movedNotices_.contains(h->key())) {
+        view->setMovedNotice(text("label.hubMovedNotice").arg(h->name, host));
+    } else {
+        view->hideMoveBanner();
+    }
+    // The servers that leave are forgotten once a move seen running ends (moved, failed or cancelled).
+    if (moving) movingSeen_.insert(h->key());
+    else if (movingSeen_.remove(h->key())) moveLeaving_.remove(h->key());
     // A file waiting for the host says whom it waits for.
     view->delegate()->setHubHost(host);
     threadDelegate_->setHubHost(host);
     view->view()->setChannelName(QString());
 
     // Files while the hub's cap allows them (F7): "Files up to N MB" with the host's name, as a remote DM says its cap.
-    const qint64 cap = hubs_->mayPost(h->key(), c->id) ? fileCap() : 0;
+    const qint64 cap = !moving && hubs_->mayPost(h->key(), c->id) ? fileCap() : 0;
     const int mb = cap > 0 ? int(std::max<qint64>(1, cap / (1024 * 1024))) : 0;
     view->setFilesEnabled(cap > 0 && transfer_);
     if (main_.files && cap > 0) main_.files->setMaxFileBytes(cap);
 
     // One call each: names holding "%2" stay names.
-    if (!hubs_->mayPost(h->key(), c->id))
+    if (moving)
+        view->setComposer(text("placeholder.hubMoving").arg(h->name), text("label.hubStoredOn").arg(host), false, false);
+    else if (!hubs_->mayPost(h->key(), c->id))
         view->setComposer(text("placeholder.hubAdminsOnly").arg(c->name), text("label.hubStoredOn").arg(host), false, false);
     else if (!h->up)
         view->setComposer(text("placeholder.hubMessageOffline").arg(c->name, host),
@@ -1635,9 +1786,11 @@ void HubUiController::refreshThread() {
     const QString replies = root->replies == 1 ? text("label.hubOneReply") : text("label.hubReplies").arg(QLocale().toString(root->replies));
     // One call: a name holding "%2" stays a name.
     threadPanel_->setHubThread(text("label.hubThread"), text("label.hubThreadLine").arg(c->name, replies));
-    threadPanel_->input()->setPlaceholderText(text("placeholder.hubReplyInThread"));
+    // Replies pause too while the hub moves (17g-6d).
+    threadPanel_->input()->setPlaceholderText(h->moving ? text("placeholder.hubMoving").arg(h->name) : text("placeholder.hubReplyInThread"));
+    threadPanel_->input()->setEnabled(!h->moving);
     // Files in replies too (review 13), with the channel's cap line.
-    const qint64 cap = fileCap();
+    const qint64 cap = h->moving ? 0 : fileCap();
     const int mb = cap > 0 ? int(std::max<qint64>(1, cap / (1024 * 1024))) : 0;
     threadPanel_->input()->setAttachmentsEnabled(cap > 0 && transfer_);
     if (reply_.files && cap > 0) reply_.files->setMaxFileBytes(cap);

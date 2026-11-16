@@ -236,8 +236,10 @@ void AttachmentFiles::fetch(const File& f, bool dm) {
     // The download is held to the size the message claims, so the claim is
     // held to what could have been sent: no more than the server takes, and
     // never more than the client fetches from anyone. Asking again will not
-    // make it smaller.
-    const qint64 limit = serverMaxBytes_ > 0 ? std::min(serverMaxBytes_, kHardMaxBytes) : kHardMaxBytes;
+    // make it smaller. A hub's file was taken under its host's cap (a moved
+    // one under a former host's), not this server's (17g-6d).
+    const bool hubFile = transfer_ && transfer_->isHubFile(f.id);
+    const qint64 limit = serverMaxBytes_ > 0 && !hubFile ? std::min(serverMaxBytes_, kHardMaxBytes) : kHardMaxBytes;
     if (f.bytes < 0 || f.bytes > limit) {
         st.state = State::Failed;
         failed_.insert(slot, true);
@@ -457,6 +459,9 @@ void AttachmentFiles::saveAs(const File& f, bool dm, const QString& path) {
     }
 
     fetch(f, dm);
+
+    // Refused at once (larger than it could be): the save waits for nothing.
+    if (statusFor(f, dm).state == State::Failed && pendingSaves_.remove(slot)) emit saveFailed(f.id);
 }
 
 void AttachmentFiles::decryptTo(const File& f, const QString& sealed, const QString& path) {

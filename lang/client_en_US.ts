@@ -7360,6 +7360,50 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
             <source>audit.detail.hubMaxStreams</source>
             <translation>Most streams at once: %1</translation>
         </message>
+        <message>
+            <source>audit.plexus.hub_move_start</source>
+            <translation>%1 started moving a hub</translation>
+        </message>
+        <message>
+            <source>audit.plexus.hub_move_answer</source>
+            <translation>%1 answered a hub&apos;s move</translation>
+        </message>
+        <message>
+            <source>audit.plexus.hub_move_done</source>
+            <translation>%1 finished moving a hub</translation>
+        </message>
+        <message>
+            <source>audit.plexus.hub_move_failed</source>
+            <translation>%1 saw a hub&apos;s move fail</translation>
+        </message>
+        <message>
+            <source>audit.detail.hubMoveAccepted</source>
+            <translation>Accepted</translation>
+        </message>
+        <message>
+            <source>audit.detail.hubMoveDeclined</source>
+            <translation>Declined</translation>
+        </message>
+        <message>
+            <source>audit.detail.hubMoveReason</source>
+            <translation>Reason: %1</translation>
+        </message>
+        <message>
+            <source>audit.detail.hubMoveTo</source>
+            <translation>To: %1</translation>
+        </message>
+        <message>
+            <source>audit.detail.hubMoveFrom</source>
+            <translation>From: %1</translation>
+        </message>
+        <message>
+            <source>audit.detail.hubMoveByOwner</source>
+            <translation>Asked by the hub&apos;s owner</translation>
+        </message>
+        <message>
+            <source>audit.detail.hubMoveByOperator</source>
+            <translation>Asked by the host&apos;s operator</translation>
+        </message>
     </context>
     <context>
         <name>OwnerWelcomePage</name>
@@ -24669,6 +24713,14 @@ Reached at %2</translation>
             <source>label.hubWatching</source>
             <translation>%1 watching</translation>
         </message>
+        <message>
+            <source>action.hubMove</source>
+            <translation>Move hub…</translation>
+        </message>
+        <message>
+            <source>action.hubCancelMove</source>
+            <translation>Cancel move</translation>
+        </message>
     </context>
     <context>
         <name>HubView</name>
@@ -24691,6 +24743,10 @@ Reached at %2</translation>
         <message>
             <source>label.hubHistoryOnLine</source>
             <translation>%1 keeps no copy of hub channels, so nothing older can be shown until %2 answers.</translation>
+        </message>
+        <message>
+            <source>button.hubMoveNoticeClose</source>
+            <translation>Close</translation>
         </message>
     </context>
     <context>
@@ -25074,6 +25130,122 @@ Reached at %2</translation>
             <source>label.hubSaveWaits</source>
             <translation>%1 is offline. The file can be saved when it is back.</translation>
         </message>
+        <message>
+            <source>label.hubMovingBanner</source>
+            <translation>%1 is moving to %2. Posting is paused.</translation>
+        </message>
+        <message>
+            <source>label.hubMovingAsked</source>
+            <translation>Waiting for %1 to accept.</translation>
+        </message>
+        <message>
+            <source>label.hubMovingCopying</source>
+            <translation>Copying…</translation>
+        </message>
+        <message>
+            <source>label.hubMovingCopyingOf</source>
+            <translation>Copying: %1 of %2</translation>
+        </message>
+        <message>
+            <source>label.hubMovingSwitching</source>
+            <translation>Switching over to %1…</translation>
+        </message>
+        <message>
+            <source>label.hubMovedNotice</source>
+            <translation>%1 now lives on %2.</translation>
+        </message>
+        <message>
+            <source>placeholder.hubMoving</source>
+            <translation>Posting in %1 is paused while it moves</translation>
+        </message>
+        <message>
+            <source>messageBox.hubCancelMove.title</source>
+            <translation>Cancel the move of %1?</translation>
+        </message>
+        <message>
+            <source>messageBox.hubCancelMove.body</source>
+            <translation>The hub stays on %2 and opens again. The copy on %1 is deleted.</translation>
+        </message>
+        <message>
+            <source>error.hubMoved</source>
+            <translation>This hub moved to another server. Try again.</translation>
+        </message>
+        <message>
+            <source>error.hubMoveNotLinked</source>
+            <translation>The hub&apos;s host has no link to that server.</translation>
+        </message>
+        <message>
+            <source>error.hubMoving</source>
+            <translation>This hub is moving to another server. Try again when it is done.</translation>
+        </message>
+        <message>
+            <source>error.hubMovePending</source>
+            <translation>A move is already running for this hub or this server.</translation>
+        </message>
+        <message>
+            <source>error.hubMoveTooLarge</source>
+            <translation>The hub is too large for that server&apos;s limits.</translation>
+        </message>
+        <message>
+            <source>error.hubMoveRefused</source>
+            <translation>That server declined to host the hub.</translation>
+        </message>
+        <message>
+            <source>error.hubMoveCancelled</source>
+            <translation>The move was canceled. The hub stays where it is.</translation>
+        </message>
+        <message>
+            <source>error.hubMoveStalled</source>
+            <translation>The move stalled and was stopped. The hub stays where it is.</translation>
+        </message>
+        <message>
+            <source>error.hubMoveInvalid</source>
+            <translation>The copy did not check out, so the move was stopped. The hub stays where it is.</translation>
+        </message>
+        <message>
+            <source>error.hubMoveCollision</source>
+            <translation>That server already holds something with the same ID, so the move was stopped.</translation>
+        </message>
+        <message>
+            <source>error.hubMoveFailed</source>
+            <translation>The move failed. The hub stays where it is.</translation>
+        </message>
+        <message>
+            <source>label.hubMovedOut</source>
+            <translation>%1 moved to a server yours has no link to, so you are no longer in it.</translation>
+        </message>
+        <message>
+            <source>messageBox.hubMoveStarted.title</source>
+            <translation>Move started</translation>
+        </message>
+        <message>
+            <source>label.hubMoveStarted</source>
+            <translation>The move of %1 to %2 has started. Every server of the hub follows it.</translation>
+        </message>
+        <message>
+            <source>label.hubMoveStartedLeaving</source>
+            <translation>The move of %1 to %2 has started. These servers have no link to %2 and leave the hub when it moves: %3</translation>
+        </message>
+        <message>
+            <source>label.hubMovingLeaving</source>
+            <translation>Leave the hub at the switch: %1</translation>
+        </message>
+        <message>
+            <source>error.hubMoveUnreachable</source>
+            <translation>That server can&apos;t be reached right now. Try again later.</translation>
+        </message>
+        <message>
+            <source>error.hubMoveNotSupported</source>
+            <translation>That server doesn&apos;t take hubs.</translation>
+        </message>
+        <message>
+            <source>error.hubMoveSwitching</source>
+            <translation>The move is already switching over and can&apos;t be canceled.</translation>
+        </message>
+        <message>
+            <source>error.hubMoveNone</source>
+            <translation>No move is running for this hub anymore.</translation>
+        </message>
     </context>
     <context>
         <name>HubJoinDialog</name>
@@ -25302,6 +25474,110 @@ Reached at %2</translation>
         <message>
             <source>error.hubRolesNotMember</source>
             <translation>That member is not in the hub (any more).</translation>
+        </message>
+        <message>
+            <source>button.hubMove</source>
+            <translation>Move…</translation>
+        </message>
+        <message>
+            <source>button.hubMoveCancel</source>
+            <translation>Cancel move</translation>
+        </message>
+        <message>
+            <source>label.hubMoves</source>
+            <translation>MOVES · %1</translation>
+        </message>
+        <message>
+            <source>label.hubMoveOut</source>
+            <translation>To %1</translation>
+        </message>
+        <message>
+            <source>label.hubMoveOutByOwner</source>
+            <translation>To %1 · asked by the hub&apos;s owner</translation>
+        </message>
+        <message>
+            <source>label.hubMoveLeaving</source>
+            <translation>Leave the hub at the switch: %1</translation>
+        </message>
+        <message>
+            <source>label.hubMoveIn</source>
+            <translation>From %1 · %2 members · %3 posts · %4</translation>
+        </message>
+        <message>
+            <source>label.hubMoveAsked</source>
+            <translation>Waiting for an answer</translation>
+        </message>
+        <message>
+            <source>label.hubMoveCopying</source>
+            <translation>Copying</translation>
+        </message>
+        <message>
+            <source>label.hubMoveCopyingOf</source>
+            <translation>Copying · %1 of %2</translation>
+        </message>
+        <message>
+            <source>label.hubMoveSwitching</source>
+            <translation>Switching over</translation>
+        </message>
+        <message>
+            <source>error.hubMovedAway</source>
+            <translation>This hub moved to another server.</translation>
+        </message>
+        <message>
+            <source>error.hubMoving</source>
+            <translation>This hub is moving to another server. Try again when it is done.</translation>
+        </message>
+        <message>
+            <source>error.hubMovePending</source>
+            <translation>A move is already running for this hub or this server.</translation>
+        </message>
+        <message>
+            <source>error.hubMoveTooLarge</source>
+            <translation>The hub is too large for that server&apos;s limits.</translation>
+        </message>
+        <message>
+            <source>error.hubMoveRefused</source>
+            <translation>That server declined to host the hub.</translation>
+        </message>
+        <message>
+            <source>error.hubMoveCancelled</source>
+            <translation>The move was canceled. The hub stays where it is.</translation>
+        </message>
+        <message>
+            <source>error.hubMoveStalled</source>
+            <translation>The move stalled and was stopped. The hub stays where it is.</translation>
+        </message>
+        <message>
+            <source>error.hubMoveInvalid</source>
+            <translation>The copy did not check out, so the move was stopped. The hub stays where it is.</translation>
+        </message>
+        <message>
+            <source>error.hubMoveCollision</source>
+            <translation>That server already holds something with the same ID, so the move was stopped.</translation>
+        </message>
+        <message>
+            <source>error.hubMoveFailed</source>
+            <translation>The move failed. The hub stays where it is.</translation>
+        </message>
+        <message>
+            <source>label.hubMoveServer</source>
+            <translation>Move this hub to another server</translation>
+        </message>
+        <message>
+            <source>label.hubMoveRunning</source>
+            <translation>This hub is moving: see Moves above</translation>
+        </message>
+        <message>
+            <source>error.hubMoveUnreachable</source>
+            <translation>That server can&apos;t be reached right now. Try again later.</translation>
+        </message>
+        <message>
+            <source>error.hubMoveSwitching</source>
+            <translation>The move is already switching over and can&apos;t be canceled.</translation>
+        </message>
+        <message>
+            <source>error.hubMoveNone</source>
+            <translation>No move is running for this hub anymore.</translation>
         </message>
     </context>
     <context>
@@ -25595,6 +25871,49 @@ Reached at %2</translation>
         <message>
             <source>label.hubCallLeft</source>
             <translation>You are no longer in the call in %1.</translation>
+        </message>
+        <message>
+            <source>label.hubCallMoving</source>
+            <translation>%1 is moving to another server. Calls are paused until it is done.</translation>
+        </message>
+        <message>
+            <source>label.hubCallMovedAway</source>
+            <translation>%1 moved to another server. Try the call again.</translation>
+        </message>
+        <message>
+            <source>label.hubCallEndedMoving</source>
+            <translation>The call ended: %1 is moving to another server.</translation>
+        </message>
+    </context>
+    <context>
+        <name>HubMoveDialog</name>
+        <message>
+            <source>label.hubMoveTitle</source>
+            <translation>Move %1 to another server</translation>
+        </message>
+        <message>
+            <source>label.hubMoveText</source>
+            <translation>Channels, members, roles, posts, pins and files move with the hub. While it moves, the hub is read-only and calls end.</translation>
+        </message>
+        <message>
+            <source>label.hubMoveTo</source>
+            <translation>Move to</translation>
+        </message>
+        <message>
+            <source>label.hubMoveNoTargets</source>
+            <translation>No other server takes part in this hub.</translation>
+        </message>
+        <message>
+            <source>label.hubMoveUnlinked</source>
+            <translation>Servers of the hub without a link to the new host leave the hub when it moves.</translation>
+        </message>
+        <message>
+            <source>label.hubMoveConfirm</source>
+            <translation>Type %1 to confirm</translation>
+        </message>
+        <message>
+            <source>button.hubMoveConfirm</source>
+            <translation>Move hub</translation>
         </message>
     </context>
 </TS>

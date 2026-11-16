@@ -7360,6 +7360,50 @@ In deiner E-Mail-App öffnen?</translation>
             <source>audit.detail.hubMaxStreams</source>
             <translation>Höchstens gleichzeitige Streams: %1</translation>
         </message>
+        <message>
+            <source>audit.plexus.hub_move_start</source>
+            <translation>%1 hat den Umzug eines Hubs gestartet</translation>
+        </message>
+        <message>
+            <source>audit.plexus.hub_move_answer</source>
+            <translation>%1 hat auf den Umzug eines Hubs geantwortet</translation>
+        </message>
+        <message>
+            <source>audit.plexus.hub_move_done</source>
+            <translation>%1 hat den Umzug eines Hubs abgeschlossen</translation>
+        </message>
+        <message>
+            <source>audit.plexus.hub_move_failed</source>
+            <translation>%1 hat einen fehlgeschlagenen Hub-Umzug erfasst</translation>
+        </message>
+        <message>
+            <source>audit.detail.hubMoveAccepted</source>
+            <translation>Angenommen</translation>
+        </message>
+        <message>
+            <source>audit.detail.hubMoveDeclined</source>
+            <translation>Abgelehnt</translation>
+        </message>
+        <message>
+            <source>audit.detail.hubMoveReason</source>
+            <translation>Grund: %1</translation>
+        </message>
+        <message>
+            <source>audit.detail.hubMoveTo</source>
+            <translation>Nach: %1</translation>
+        </message>
+        <message>
+            <source>audit.detail.hubMoveFrom</source>
+            <translation>Von: %1</translation>
+        </message>
+        <message>
+            <source>audit.detail.hubMoveByOwner</source>
+            <translation>Vom Eigentümer des Hubs angefragt</translation>
+        </message>
+        <message>
+            <source>audit.detail.hubMoveByOperator</source>
+            <translation>Vom Betreiber des Hosts angefragt</translation>
+        </message>
     </context>
     <context>
         <name>OwnerWelcomePage</name>
@@ -24669,6 +24713,14 @@ Erreicht unter %2</translation>
             <source>label.hubWatching</source>
             <translation>%1 schauen zu</translation>
         </message>
+        <message>
+            <source>action.hubMove</source>
+            <translation>Hub umziehen …</translation>
+        </message>
+        <message>
+            <source>action.hubCancelMove</source>
+            <translation>Umzug abbrechen</translation>
+        </message>
     </context>
     <context>
         <name>HubView</name>
@@ -24691,6 +24743,10 @@ Erreicht unter %2</translation>
         <message>
             <source>label.hubHistoryOnLine</source>
             <translation>%1 behält keine Kopie von Hub-Kanälen, also kann nichts Älteres angezeigt werden, bis %2 antwortet.</translation>
+        </message>
+        <message>
+            <source>button.hubMoveNoticeClose</source>
+            <translation>Schließen</translation>
         </message>
     </context>
     <context>
@@ -25074,6 +25130,122 @@ Erreicht unter %2</translation>
             <source>label.hubSaveWaits</source>
             <translation>%1 ist offline. Die Datei kann gespeichert werden, sobald der Host wieder da ist.</translation>
         </message>
+        <message>
+            <source>label.hubMovingBanner</source>
+            <translation>%1 zieht nach %2 um. Beiträge sind pausiert.</translation>
+        </message>
+        <message>
+            <source>label.hubMovingAsked</source>
+            <translation>Wartet darauf, dass %1 zustimmt.</translation>
+        </message>
+        <message>
+            <source>label.hubMovingCopying</source>
+            <translation>Wird kopiert …</translation>
+        </message>
+        <message>
+            <source>label.hubMovingCopyingOf</source>
+            <translation>Wird kopiert: %1 von %2</translation>
+        </message>
+        <message>
+            <source>label.hubMovingSwitching</source>
+            <translation>Wird auf %1 umgestellt …</translation>
+        </message>
+        <message>
+            <source>label.hubMovedNotice</source>
+            <translation>%1 ist jetzt auf %2 zu Hause.</translation>
+        </message>
+        <message>
+            <source>placeholder.hubMoving</source>
+            <translation>Beiträge in %1 sind während des Umzugs pausiert</translation>
+        </message>
+        <message>
+            <source>messageBox.hubCancelMove.title</source>
+            <translation>Umzug von %1 abbrechen?</translation>
+        </message>
+        <message>
+            <source>messageBox.hubCancelMove.body</source>
+            <translation>Der Hub bleibt auf %2 und öffnet wieder. Die Kopie auf %1 wird gelöscht.</translation>
+        </message>
+        <message>
+            <source>error.hubMoved</source>
+            <translation>Dieser Hub ist auf einen anderen Server umgezogen. Versuche es erneut.</translation>
+        </message>
+        <message>
+            <source>error.hubMoveNotLinked</source>
+            <translation>Der Host des Hubs hat keine Verbindung zu diesem Server.</translation>
+        </message>
+        <message>
+            <source>error.hubMoving</source>
+            <translation>Dieser Hub zieht gerade auf einen anderen Server um. Versuche es nach dem Umzug erneut.</translation>
+        </message>
+        <message>
+            <source>error.hubMovePending</source>
+            <translation>Für diesen Hub oder diesen Server läuft bereits ein Umzug.</translation>
+        </message>
+        <message>
+            <source>error.hubMoveTooLarge</source>
+            <translation>Der Hub ist zu groß für die Grenzen dieses Servers.</translation>
+        </message>
+        <message>
+            <source>error.hubMoveRefused</source>
+            <translation>Dieser Server hat abgelehnt, den Hub zu hosten.</translation>
+        </message>
+        <message>
+            <source>error.hubMoveCancelled</source>
+            <translation>Der Umzug wurde abgebrochen. Der Hub bleibt, wo er ist.</translation>
+        </message>
+        <message>
+            <source>error.hubMoveStalled</source>
+            <translation>Der Umzug kam nicht voran und wurde gestoppt. Der Hub bleibt, wo er ist.</translation>
+        </message>
+        <message>
+            <source>error.hubMoveInvalid</source>
+            <translation>Die Kopie war fehlerhaft, darum wurde der Umzug gestoppt. Der Hub bleibt, wo er ist.</translation>
+        </message>
+        <message>
+            <source>error.hubMoveCollision</source>
+            <translation>Dieser Server hat bereits etwas mit derselben Kennung, darum wurde der Umzug gestoppt.</translation>
+        </message>
+        <message>
+            <source>error.hubMoveFailed</source>
+            <translation>Der Umzug ist fehlgeschlagen. Der Hub bleibt, wo er ist.</translation>
+        </message>
+        <message>
+            <source>label.hubMovedOut</source>
+            <translation>%1 ist auf einen Server umgezogen, mit dem dein Server nicht verbunden ist. Darum bist du nicht mehr dabei.</translation>
+        </message>
+        <message>
+            <source>messageBox.hubMoveStarted.title</source>
+            <translation>Umzug gestartet</translation>
+        </message>
+        <message>
+            <source>label.hubMoveStarted</source>
+            <translation>Der Umzug von %1 nach %2 hat begonnen. Alle Server des Hubs ziehen mit.</translation>
+        </message>
+        <message>
+            <source>label.hubMoveStartedLeaving</source>
+            <translation>Der Umzug von %1 nach %2 hat begonnen. Diese Server sind nicht mit %2 verbunden und verlassen den Hub beim Umzug: %3</translation>
+        </message>
+        <message>
+            <source>label.hubMovingLeaving</source>
+            <translation>Verlassen den Hub beim Wechsel: %1</translation>
+        </message>
+        <message>
+            <source>error.hubMoveUnreachable</source>
+            <translation>Dieser Server ist gerade nicht erreichbar. Versuche es später erneut.</translation>
+        </message>
+        <message>
+            <source>error.hubMoveNotSupported</source>
+            <translation>Dieser Server nimmt keine Hubs auf.</translation>
+        </message>
+        <message>
+            <source>error.hubMoveSwitching</source>
+            <translation>Der Umzug wird bereits umgestellt und kann nicht mehr abgebrochen werden.</translation>
+        </message>
+        <message>
+            <source>error.hubMoveNone</source>
+            <translation>Für diesen Hub läuft kein Umzug mehr.</translation>
+        </message>
     </context>
     <context>
         <name>HubJoinDialog</name>
@@ -25302,6 +25474,110 @@ Erreicht unter %2</translation>
         <message>
             <source>error.hubRolesNotMember</source>
             <translation>Diese Person ist nicht (mehr) im Hub.</translation>
+        </message>
+        <message>
+            <source>button.hubMove</source>
+            <translation>Umziehen …</translation>
+        </message>
+        <message>
+            <source>button.hubMoveCancel</source>
+            <translation>Umzug abbrechen</translation>
+        </message>
+        <message>
+            <source>label.hubMoves</source>
+            <translation>UMZÜGE · %1</translation>
+        </message>
+        <message>
+            <source>label.hubMoveOut</source>
+            <translation>Nach %1</translation>
+        </message>
+        <message>
+            <source>label.hubMoveOutByOwner</source>
+            <translation>Nach %1 · vom Eigentümer des Hubs angefragt</translation>
+        </message>
+        <message>
+            <source>label.hubMoveLeaving</source>
+            <translation>Verlassen den Hub beim Wechsel: %1</translation>
+        </message>
+        <message>
+            <source>label.hubMoveIn</source>
+            <translation>Von %1 · %2 Mitglieder · %3 Beiträge · %4</translation>
+        </message>
+        <message>
+            <source>label.hubMoveAsked</source>
+            <translation>Wartet auf eine Antwort</translation>
+        </message>
+        <message>
+            <source>label.hubMoveCopying</source>
+            <translation>Wird kopiert</translation>
+        </message>
+        <message>
+            <source>label.hubMoveCopyingOf</source>
+            <translation>Wird kopiert · %1 von %2</translation>
+        </message>
+        <message>
+            <source>label.hubMoveSwitching</source>
+            <translation>Wird umgestellt</translation>
+        </message>
+        <message>
+            <source>error.hubMovedAway</source>
+            <translation>Dieser Hub ist auf einen anderen Server umgezogen.</translation>
+        </message>
+        <message>
+            <source>error.hubMoving</source>
+            <translation>Dieser Hub zieht gerade auf einen anderen Server um. Versuche es nach dem Umzug erneut.</translation>
+        </message>
+        <message>
+            <source>error.hubMovePending</source>
+            <translation>Für diesen Hub oder diesen Server läuft bereits ein Umzug.</translation>
+        </message>
+        <message>
+            <source>error.hubMoveTooLarge</source>
+            <translation>Der Hub ist zu groß für die Grenzen dieses Servers.</translation>
+        </message>
+        <message>
+            <source>error.hubMoveRefused</source>
+            <translation>Dieser Server hat abgelehnt, den Hub zu hosten.</translation>
+        </message>
+        <message>
+            <source>error.hubMoveCancelled</source>
+            <translation>Der Umzug wurde abgebrochen. Der Hub bleibt, wo er ist.</translation>
+        </message>
+        <message>
+            <source>error.hubMoveStalled</source>
+            <translation>Der Umzug kam nicht voran und wurde gestoppt. Der Hub bleibt, wo er ist.</translation>
+        </message>
+        <message>
+            <source>error.hubMoveInvalid</source>
+            <translation>Die Kopie war fehlerhaft, darum wurde der Umzug gestoppt. Der Hub bleibt, wo er ist.</translation>
+        </message>
+        <message>
+            <source>error.hubMoveCollision</source>
+            <translation>Dieser Server hat bereits etwas mit derselben Kennung, darum wurde der Umzug gestoppt.</translation>
+        </message>
+        <message>
+            <source>error.hubMoveFailed</source>
+            <translation>Der Umzug ist fehlgeschlagen. Der Hub bleibt, wo er ist.</translation>
+        </message>
+        <message>
+            <source>label.hubMoveServer</source>
+            <translation>Diesen Hub auf einen anderen Server umziehen</translation>
+        </message>
+        <message>
+            <source>label.hubMoveRunning</source>
+            <translation>Dieser Hub zieht gerade um: siehe Umzüge oben</translation>
+        </message>
+        <message>
+            <source>error.hubMoveUnreachable</source>
+            <translation>Dieser Server ist gerade nicht erreichbar. Versuche es später erneut.</translation>
+        </message>
+        <message>
+            <source>error.hubMoveSwitching</source>
+            <translation>Der Umzug wird bereits umgestellt und kann nicht mehr abgebrochen werden.</translation>
+        </message>
+        <message>
+            <source>error.hubMoveNone</source>
+            <translation>Für diesen Hub läuft kein Umzug mehr.</translation>
         </message>
     </context>
     <context>
@@ -25595,6 +25871,49 @@ Erreicht unter %2</translation>
         <message>
             <source>label.hubCallLeft</source>
             <translation>Du bist nicht mehr im Anruf in %1.</translation>
+        </message>
+        <message>
+            <source>label.hubCallMoving</source>
+            <translation>%1 zieht auf einen anderen Server um. Anrufe sind bis zum Ende des Umzugs pausiert.</translation>
+        </message>
+        <message>
+            <source>label.hubCallMovedAway</source>
+            <translation>%1 ist auf einen anderen Server umgezogen. Versuche den Anruf erneut.</translation>
+        </message>
+        <message>
+            <source>label.hubCallEndedMoving</source>
+            <translation>Der Anruf wurde beendet: %1 zieht auf einen anderen Server um.</translation>
+        </message>
+    </context>
+    <context>
+        <name>HubMoveDialog</name>
+        <message>
+            <source>label.hubMoveTitle</source>
+            <translation>%1 auf einen anderen Server umziehen</translation>
+        </message>
+        <message>
+            <source>label.hubMoveText</source>
+            <translation>Kanäle, Mitglieder, Rollen, Beiträge, Anheftungen und Dateien ziehen mit dem Hub um. Während des Umzugs ist der Hub schreibgeschützt und Anrufe enden.</translation>
+        </message>
+        <message>
+            <source>label.hubMoveTo</source>
+            <translation>Umziehen nach</translation>
+        </message>
+        <message>
+            <source>label.hubMoveNoTargets</source>
+            <translation>Kein anderer Server nimmt an diesem Hub teil.</translation>
+        </message>
+        <message>
+            <source>label.hubMoveUnlinked</source>
+            <translation>Server des Hubs ohne Verbindung zum neuen Host verlassen den Hub beim Umzug.</translation>
+        </message>
+        <message>
+            <source>label.hubMoveConfirm</source>
+            <translation>Gib %1 ein, um zu bestätigen</translation>
+        </message>
+        <message>
+            <source>button.hubMoveConfirm</source>
+            <translation>Hub umziehen</translation>
         </message>
     </context>
 </TS>

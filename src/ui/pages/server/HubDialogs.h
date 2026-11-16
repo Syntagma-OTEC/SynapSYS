@@ -1,7 +1,8 @@
 /**
  * @file HubDialogs.h
  * @brief The pop-ups of Settings › Plexus › Hubs (17g-5): New hub, Close hub, and a hosted hub's Channels; 17g-6a: a
- *        hosted hub's Hub roles, and the ban confirmation of the members panel.
+ *        hosted hub's Hub roles, and the ban confirmation of the members panel; 17g-6d: Move hub (its owner's, from the
+ *        hub's menu, and the host's operator's, from Settings).
  *
  * In-app pop-ups over the main window, as every dialog of the app; what they ask for is sent by HubSection.
  * @author SashexSRB
@@ -67,6 +68,54 @@ class HubCloseDialog : public QDialog {
     Q_OBJECT
 public:
     HubCloseDialog(const QString& hub, int servers, int members, QWidget* parent = nullptr);
+};
+
+/**
+ * @class HubMoveDialog
+ * @brief "Move <hub> to another server" (17g-6d): the server it goes to, what moving does, that servers without a link to
+ *        it leave the hub, and the hub's name typed to confirm; Move hub asks for it (moveRequested).
+ */
+class HubMoveDialog : public QDialog {
+    Q_OBJECT
+public:
+    /** @brief A server the hub may move to: its fingerprint as the wire writes it and its shown name. */
+    struct Target {
+        QString fp;
+        QString name;
+    };
+
+    HubMoveDialog(const QString& hub, const QVector<Target>& targets, QWidget* parent = nullptr);
+
+    /** @brief The servers to pick from, as known now (the hub's servers come with its members' first page). */
+    void setTargets(const QVector<Target>& targets);
+
+    /** @return The server picked; empty for none. */
+    QString target() const;
+
+    /** @brief Says why the server refused it, under the fields, and keeps the pop-up open. */
+    void showError(const QString& text);
+
+    /** @brief The pop-up waits for the server's answer: its buttons held. */
+    void setBusy(bool busy);
+
+    /** @brief Types the hub's name and picks the server at @p index, for the UI harness. */
+    void fillForTest(const QString& typed, int index);
+
+signals:
+    /** @brief Move hub was pressed with a server picked and the name typed. */
+    void moveRequested(const QString& targetFp);
+
+private:
+    void refresh();
+
+    QString hub_;
+    QVector<Target> targets_;
+    QComboBox* pick_ = nullptr;
+    QLabel* none_ = nullptr;
+    QLineEdit* confirmName_ = nullptr;
+    QLabel* error_ = nullptr;
+    QPushButton* move_ = nullptr;
+    bool busy_ = false;
 };
 
 /**

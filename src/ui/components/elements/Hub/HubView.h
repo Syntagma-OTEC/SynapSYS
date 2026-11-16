@@ -9,6 +9,9 @@
  * A voice or streaming channel (17g-6c) shows its call over its posts, as a local one has its chat under it: the local
  * voice channel's rooms panel with the lobby alone (and a shared screen while one watches it), or the streaming
  * channel's panel; HubCallUi fills them.
+ *
+ * A hub on its way to another host (17g-6d) shows a banner with the move's progress over its posts while posting is
+ * paused, and once it moved a notice that it lives on its new host, closed by its cross.
  * @author SashexSRB
  */
 
@@ -19,6 +22,8 @@
 
 class DynQTextEdit;
 class QLabel;
+class QProgressBar;
+class QPushButton;
 class RoomSharePanel;
 class StreamPanel;
 class VoiceRoomsPanel;
@@ -116,12 +121,35 @@ public:
     /** @return The note's words, for the UI harness. */
     QString callNote() const;
 
+    /**
+     * @brief The banner while the hub moves (17g-6d): "<hub> is moving to <server>. Posting is paused." and how far it is.
+     * @param title The first line.
+     * @param line What the move is doing now; empty for none.
+     * @param done Items copied; with @p total 0 no bar shows.
+     */
+    void setMoving(const QString& title, const QString& line, qint64 done, qint64 total);
+
+    /** @brief The notice once the hub moved ("<hub> now lives on <server>."), with a cross that closes it. */
+    void setMovedNotice(const QString& title);
+
+    /** @brief Neither the move's banner nor its notice. */
+    void hideMoveBanner();
+
+    /** @return The move's banner or notice, for the UI harness. */
+    QFrame* moveBanner() const { return move_; }
+
+    /** @return Its words while it shows, for the UI harness. */
+    QString moveBannerText() const;
+
 signals:
     /** @brief Return in the composer: what is typed. */
     void sendRequested(const QString& text);
 
     /** @brief Esc in the composer. */
     void escapePressed();
+
+    /** @brief The move's notice was closed by its cross. */
+    void movedNoticeClosed();
 
 protected:
     bool eventFilter(QObject* watched, QEvent* event) override;
@@ -132,6 +160,12 @@ private:
     void fitCall();
 
     QFrame* banner_ = nullptr;
+    QFrame* move_ = nullptr;          ///< The move's banner (moving) or notice (moved).
+    QLabel* moveIcon_ = nullptr;
+    QLabel* moveTitle_ = nullptr;
+    QLabel* moveLine_ = nullptr;
+    QProgressBar* moveBar_ = nullptr;
+    QPushButton* moveClose_ = nullptr;
     QLabel* bannerIcon_ = nullptr;
     QLabel* bannerTitle_ = nullptr;
     QLabel* bannerLine_ = nullptr;

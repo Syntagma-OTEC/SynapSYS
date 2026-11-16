@@ -163,6 +163,102 @@ HubCloseDialog::HubCloseDialog(const QString& hub, int servers, int members, QWi
     connect(confirm, &QPushButton::clicked, this, &QDialog::accept);
 }
 
+// --- Move hub (17g-6d) --------------------------------------------------------------------------------------
+
+HubMoveDialog::HubMoveDialog(const QString& hub, const QVector<Target>& targets, QWidget* parent) : QDialog(parent), hub_(hub) {
+    setObjectName(QStringLiteral("hubMoveDialog"));
+    // One call each: a name holding "%2" stays a name.
+    setWindowTitle(tr("label.hubMoveTitle").arg(hub));
+    setFixedWidth(kWidth);
+
+    auto* v = new QVBoxLayout(this);
+    v->setContentsMargins(16, 16, 16, 16);
+    v->setSpacing(14);
+    v->addWidget(words(windowTitle(), "devicePopupTitle", this));
+    v->addWidget(words(tr("label.hubMoveText"), "devicePopupText", this));
+
+    // The server it goes to: one of the hub's (the owner), or a linked one (the host's operator).
+    auto* toField = new QVBoxLayout;
+    toField->setSpacing(6);
+    auto* toLabel = new QLabel(tr("label.hubMoveTo"), this);
+    toLabel->setObjectName(QStringLiteral("devicePopupFieldName"));
+    pick_ = new QComboBox(this);
+    pick_->setObjectName(QStringLiteral("hubMoveTarget"));
+    toLabel->setBuddy(pick_);
+    none_ = words(tr("label.hubMoveNoTargets"), "devicePopupText", this);
+    none_->hide();
+    toField->addWidget(toLabel);
+    toField->addWidget(pick_);
+    toField->addWidget(none_);
+    v->addLayout(toField);
+    v->addWidget(words(tr("label.hubMoveUnlinked"), "devicePopupText", this));
+
+    // The hub's name typed: a move is not undone once it switched.
+    auto* nameField = new QVBoxLayout;
+    nameField->setSpacing(6);
+    auto* nameLabel = words(tr("label.hubMoveConfirm").arg(hub), "devicePopupFieldName", this);
+    confirmName_ = new QLineEdit(this);
+    confirmName_->setObjectName(QStringLiteral("hubMoveConfirmName"));
+    confirmName_->setMaxLength(hubwire::kNameMax * 2);
+    confirmName_->setPlaceholderText(hub);
+    nameLabel->setBuddy(confirmName_);
+    nameField->addWidget(nameLabel);
+    nameField->addWidget(confirmName_);
+    v->addLayout(nameField);
+
+    error_ = words(QString(), "hubDialogError", this);
+    error_->hide();
+    v->addWidget(error_);
+    v->addLayout(buttons(this, tr("button.hubMoveConfirm"), &move_, false, true));
+    connect(move_, &QPushButton::clicked, this, [this] {
+        if (busy_ || !move_->isEnabled()) return;
+        emit moveRequested(target());
+    });
+    connect(confirmName_, &QLineEdit::textChanged, this, &HubMoveDialog::refresh);
+    connect(pick_, &QComboBox::currentIndexChanged, this, &HubMoveDialog::refresh);
+    setTargets(targets);
+    confirmName_->setFocus();
+}
+
+void HubMoveDialog::setTargets(const QVector<Target>& targets) {
+    // The one picked stays picked when the list comes again.
+    const QString picked = target();
+    targets_ = targets;
+    const QSignalBlocker hold(pick_);
+    pick_->clear();
+    for (const Target& t : targets_) pick_->addItem(t.name, t.fp);
+    const int again = pick_->findData(picked);
+    if (again >= 0) pick_->setCurrentIndex(again);
+    pick_->setVisible(!targets_.isEmpty());
+    none_->setVisible(targets_.isEmpty());
+    refresh();
+}
+
+QString HubMoveDialog::target() const {
+    return pick_ ? pick_->currentData().toString() : QString();
+}
+
+void HubMoveDialog::refresh() {
+    move_->setEnabled(!busy_ && !target().isEmpty() && confirmName_->text().trimmed() == hub_);
+}
+
+void HubMoveDialog::showError(const QString& text) {
+    error_->setText(text);
+    error_->setVisible(!text.isEmpty());
+}
+
+void HubMoveDialog::setBusy(bool busy) {
+    busy_ = busy;
+    pick_->setEnabled(!busy);
+    confirmName_->setEnabled(!busy);
+    refresh();
+}
+
+void HubMoveDialog::fillForTest(const QString& typed, int index) {
+    if (index >= 0 && index < pick_->count()) pick_->setCurrentIndex(index);
+    confirmName_->setText(typed);
+}
+
 // --- Channels ------------------------------------------------------------------------------------------------
 
 HubChannelsDialog::HubChannelsDialog(const QString& hubId, const QString& hubName, QWidget* parent) : QDialog(parent), hub_(hubId) {

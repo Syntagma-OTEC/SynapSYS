@@ -69,7 +69,8 @@ namespace {
     }
 
     const char* const kOps[] = { "post", "edit", "delete", "react", "unreact",
-                                 "reply", "remove", "pin", "unpin", "role", "kick", "ban", "unban", "channel" };
+                                 "reply", "remove", "pin", "unpin", "role", "kick", "ban", "unban", "channel",
+                                 "move", "movecancel" };
 
     /** @return A member as a frame names them: {fp (64 hex, or empty for this server), userId}; nullopt otherwise. */
     std::optional<QPair<QString, QString>> memberOf(const QJsonValue& v) {
@@ -89,7 +90,7 @@ bool isOp(const QString& op) {
 
 bool isHubAct(const QString& op) {
     return op == QLatin1String("role") || op == QLatin1String("kick") || op == QLatin1String("ban") || op == QLatin1String("unban")
-        || op == QLatin1String("channel");
+        || op == QLatin1String("channel") || op == QLatin1String("move") || op == QLatin1String("movecancel");
 }
 
 std::optional<Rank> rankOf(const QString& word) {
@@ -176,6 +177,17 @@ QString errorWord(const QJsonValue& value) {
     return s;
 }
 
+QString moveErrorWord(const QJsonObject& obj) {
+    const QString error = errorWord(obj.value(QLatin1String("error")));
+    if (error != QLatin1String("MOVE_FAILED")) return error;
+
+    // Only the reasons the protocol names; any other stays the plain word.
+    const QString reason = obj.value(QLatin1String("reason")).toString();
+    for (const char* known : { "refused", "cancelled", "stalled", "limits", "invalid", "collision" })
+        if (reason == QLatin1String(known)) return error + QLatin1Char('_') + reason.toUpper();
+    return error;
+}
+
 // --- What the server says ----------------------------------------------------------------------------------
 
 QString kindWord(ChannelKind kind) {
@@ -247,6 +259,21 @@ std::optional<Hub> parseHub(const QJsonObject& obj) {
     h.up = h.hostFp.isEmpty() || obj.value(QLatin1String("up")).toBool(true);
     h.since = timeOf(obj.value(QLatin1String("since")));
     if (h.joined) h.channels = parseChannels(obj.value(QLatin1String("channels")).toArray());
+
+    // A move on its way (protocol 68): only one to a server by its fingerprint, in a state the protocol names.
+    if (const QJsonValue moving = obj.value(QLatin1String("moving")); moving.isObject()) {
+        const QJsonObject m = moving.toObject();
+        Hub::Moving mv;
+        mv.to = m.value(QLatin1String("to")).toString();
+        mv.alias = cleanName(m.value(QLatin1String("alias")).toString(), kNameMax);
+        mv.state = m.value(QLatin1String("state")).toString();
+        mv.total = boundedInt(m.value(QLatin1String("total")), 0, (1LL << 53));
+        mv.done = std::min(boundedInt(m.value(QLatin1String("done")), 0, (1LL << 53)), mv.total);
+        mv.leaving = !h.hostFp.isEmpty() && m.value(QLatin1String("leaving")).toBool();
+        if (isFingerprint(mv.to)
+            && (mv.state == QLatin1String("asked") || mv.state == QLatin1String("copying") || mv.state == QLatin1String("switching")))
+            h.moving = mv;
+    }
     return h;
 }
 
@@ -273,6 +300,12 @@ std::optional<Post> parsePost(const QJsonObject& obj) {
     p.authorId = userIdOf(author.value(QLatin1String("userId")));
     if (!isHostFp(p.authorFp) || p.authorId.isEmpty()) return std::nullopt;
 
+    // Signed for a former host (protocol 68): the fingerprint of the key it binds, or nothing at all.
+    if (obj.contains(QLatin1String("host"))) {
+        p.host = obj.value(QLatin1String("host")).toString();
+        if (!isFingerprint(p.host)) return std::nullopt;
+    }
+
     // A reply names its root; a root says how many replies its thread holds (E6). A reply is never a root. A main post's
     // thread may come as null: none.
     if (const QJsonValue thread = obj.value(QLatin1String("thread")); !thread.isNull() && !thread.isUndefined()) {
@@ -290,6 +323,10 @@ std::optional<Post> parsePost(const QJsonObject& obj) {
     if (obj.contains(QLatin1String("removed"))) {
         p.removed = true;
         p.pinned = false;
+        // Protocol 68: the host its signature binds. A removal hides the post whatever its signature says and this client
+        // names no remover, so nothing is checked under it; a malformed one is not kept (the post stays removed).
+        const QString removedHost = obj.value(QLatin1String("removed")).toObject().value(QLatin1String("host")).toString();
+        if (isFingerprint(removedHost)) p.removedHost = removedHost;
         return p;
     }
 
@@ -301,6 +338,10 @@ std::optional<Post> parsePost(const QJsonObject& obj) {
         p.delTime = timeOf(del.value(QLatin1String("time")));
         p.delSig = base64Of(del.value(QLatin1String("sig")), 64);
         if (p.delSig.size() != 64) return std::nullopt;
+        if (del.contains(QLatin1String("host"))) {
+            p.delHost = del.value(QLatin1String("host")).toString();
+            if (!isFingerprint(p.delHost)) return std::nullopt;
+        }
         return p;
     }
 
@@ -321,6 +362,11 @@ std::optional<Post> parsePost(const QJsonObject& obj) {
         p.editText = textOf(edit.value(QLatin1String("text")));
         p.editSig = base64Of(edit.value(QLatin1String("sig")), 64);
         if (p.editSig.size() != 64) return std::nullopt;
+        // Made under a former host (protocol 68): its own host, as the post's.
+        if (edit.contains(QLatin1String("host"))) {
+            p.editHost = edit.value(QLatin1String("host")).toString();
+            if (!isFingerprint(p.editHost)) return std::nullopt;
+        }
         // What the edit kept (absent: none), only files of the post: an edit never adds one.
         const auto kept = parseFiles(edit.value(QLatin1String("files")));
         if (!kept) return std::nullopt;
@@ -362,6 +408,18 @@ std::optional<Card> parseCard(const QJsonObject& obj) {
     c.issuedAt = timeOf(obj.value(QLatin1String("issuedAt")));
     c.cardSig = base64Of(obj.value(QLatin1String("cardSig")), 64);
     if (c.signPub.size() != 32 || c.cardSig.size() != 64) return std::nullopt;
+
+    // Issued for a former host (protocol 68): the fingerprint of the key it binds, or nothing at all.
+    if (obj.contains(QLatin1String("host"))) {
+        c.host = obj.value(QLatin1String("host")).toString();
+        if (!isFingerprint(c.host)) return std::nullopt;
+    }
+
+    // A server that left the hub (17g-6d): its key as the host kept it; keyForServer() holds it to the fingerprint.
+    if (obj.contains(QLatin1String("serverKey"))) {
+        c.serverKey = base64Of(obj.value(QLatin1String("serverKey")), 32);
+        if (c.serverKey.size() != 32) return std::nullopt;
+    }
     return c;
 }
 
@@ -506,7 +564,50 @@ Admin parseAdmin(const QJsonObject& obj) {
             if (s.state != QLatin1String("host") && s.state != QLatin1String("invited") && s.state != QLatin1String("member")) continue;
             h.servers.append(s);
         }
+        h.posts = boundedInt(o.value(QLatin1String("posts")), 0, (1LL << 53));
+        h.bytes = boundedInt(o.value(QLatin1String("bytes")), 0, (1LL << 53));
         if (isHexId(h.hub) && !h.name.isEmpty()) a.hosted.append(h);
+    }
+
+    // Moves (protocol 68): out of here and into here, each by a hub id and a server's fingerprint, in a state named.
+    const auto stateOk = [](const QString& state) {
+        return state == QLatin1String("asked") || state == QLatin1String("copying") || state == QLatin1String("switching");
+    };
+    const QJsonObject moves = obj.value(QLatin1String("moves")).toObject();
+    for (const QJsonValue& v : moves.value(QLatin1String("outgoing")).toArray()) {
+        if (a.outgoing.size() >= kHubsMax) break;
+        const QJsonObject o = v.toObject();
+        Admin::MoveOut m;
+        m.hub = o.value(QLatin1String("hub")).toString();
+        m.name = cleanName(o.value(QLatin1String("name")).toString(), kNameMax);
+        m.to = o.value(QLatin1String("to")).toString();
+        m.alias = cleanName(o.value(QLatin1String("alias")).toString(), kNameMax);
+        m.state = o.value(QLatin1String("state")).toString();
+        m.total = boundedInt(o.value(QLatin1String("total")), 0, (1LL << 53));
+        m.done = std::min(boundedInt(o.value(QLatin1String("done")), 0, (1LL << 53)), m.total);
+        m.by = o.value(QLatin1String("by")).toString() == QLatin1String("owner") ? QStringLiteral("owner") : QStringLiteral("operator");
+        for (const QJsonValue& u : o.value(QLatin1String("unlinked")).toArray())
+            if (isFingerprint(u.toString()) && m.unlinked.size() < kServersMax && !m.unlinked.contains(u.toString())) m.unlinked << u.toString();
+        if (isHexId(m.hub) && !m.name.isEmpty() && isFingerprint(m.to) && stateOk(m.state)) a.outgoing.append(m);
+    }
+    for (const QJsonValue& v : moves.value(QLatin1String("incoming")).toArray()) {
+        if (a.incoming.size() >= kHubsMax) break;
+        const QJsonObject o = v.toObject();
+        Admin::MoveIn m;
+        m.hostFp = o.value(QLatin1String("hostFp")).toString();
+        m.hostAlias = cleanName(o.value(QLatin1String("hostAlias")).toString(), kNameMax);
+        m.hub = o.value(QLatin1String("hub")).toString();
+        m.name = cleanName(o.value(QLatin1String("name")).toString(), kNameMax);
+        m.members = countOf(o.value(QLatin1String("members")), kMembersMax * 4);
+        m.posts = boundedInt(o.value(QLatin1String("posts")), 0, (1LL << 53));
+        m.bytes = boundedInt(o.value(QLatin1String("bytes")), 0, (1LL << 53));
+        m.servers = countOf(o.value(QLatin1String("servers")), kServersMax * 4);
+        m.state = o.value(QLatin1String("state")).toString();
+        m.total = boundedInt(o.value(QLatin1String("total")), 0, (1LL << 53));
+        m.done = std::min(boundedInt(o.value(QLatin1String("done")), 0, (1LL << 53)), m.total);
+        for (const QJsonValue& u : o.value(QLatin1String("unlinked")).toArray())
+            if (isFingerprint(u.toString()) && m.unlinked.size() < kServersMax && !m.unlinked.contains(u.toString())) m.unlinked << u.toString();
+        if (isFingerprint(m.hostFp) && isHexId(m.hub) && !m.name.isEmpty() && stateOk(m.state)) a.incoming.append(m);
     }
     return a;
 }
@@ -544,6 +645,8 @@ QByteArray payloadFor(const WaitingOp& op) {
         const QString position = op.position >= 0 ? QString::number(op.position) : QString();
         return QStringList{ op.sub, op.targetChannel, op.type, position, op.name }.join(QLatin1Char('\n')).toUtf8();
     }
+    if (op.op == QLatin1String("move")) return (QLatin1String("move:") + op.targetFp).toUtf8();
+    if (op.op == QLatin1String("movecancel")) return QByteArrayLiteral("movecancel");
     return payloadOf(op.op, op.text, op.emoji);
 }
 
@@ -587,6 +690,13 @@ bool verifyCard(const QByteArray& serverKey, const QByteArray& hostKey, const QS
                                        reinterpret_cast<const unsigned char*>(serverKey.constData())) == 0;
 }
 
+bool keyMatches(const QByteArray& serverKey, const QString& fp) {
+    if (serverKey.size() != 32) return false;
+    unsigned char hash[32];
+    crypto_generichash(hash, sizeof(hash), reinterpret_cast<const unsigned char*>(serverKey.constData()), 32, nullptr, 0);
+    return QString::fromLatin1(QByteArray(reinterpret_cast<const char*>(hash), 32).toHex()) == fp;
+}
+
 ServerKey keyForServer(const QString& fp, const QString& ownFp, const QByteArray& ownKey,
                        const std::function<QByteArray(const QString&)>& linkedKey, const QVector<ServerEntry>& reported) {
     if (fp.isEmpty() || fp == ownFp) return ownKey.size() == 32 ? ServerKey{ ownKey, KeySource::Own } : ServerKey{};
@@ -600,9 +710,7 @@ ServerKey keyForServer(const QString& fp, const QString& ownFp, const QByteArray
     // Any other: only what the host vouches for, and only a key that matches the fingerprint the post names.
     for (const ServerEntry& s : reported) {
         if (s.fp != fp || !s.viaHost || s.serverKey.size() != 32) continue;
-        unsigned char hash[32];
-        crypto_generichash(hash, sizeof(hash), reinterpret_cast<const unsigned char*>(s.serverKey.constData()), 32, nullptr, 0);
-        if (QString::fromLatin1(QByteArray(reinterpret_cast<const char*>(hash), 32).toHex()) != fp) return {};
+        if (!keyMatches(s.serverKey, fp)) return {};
         return { s.serverKey, KeySource::ViaHost };
     }
     return {};
@@ -636,6 +744,11 @@ Check checkPost(const Post& post, const QByteArray& hostKey, const QString& hub,
 
 Verdict verifyPost(const Post& post, const QByteArray& hostKey, const QString& hub, const QString& channel,
                    const QVector<Card>& cards, const ServerKey& authorKey) {
+    return verifyPost(post, HostKeys{ hostKey, QString(), {} }, hub, channel, cards, authorKey);
+}
+
+Verdict verifyPost(const Post& post, const HostKeys& hosts, const QString& hub, const QString& channel,
+                   const QVector<Card>& cards, const ServerKey& authorKey) {
     Verdict v;
     if (cards.isEmpty()) return v;
     if (authorKey.source == KeySource::Unknown || authorKey.key.size() != 32) {
@@ -643,37 +756,52 @@ Verdict verifyPost(const Post& post, const QByteArray& hostKey, const QString& h
         return v;
     }
 
-    // The author's cards that verify: their signing keys are the ones that may sign for them.
+    // The author's cards that verify, each under the host key it was issued for: their signing keys are the ones that may
+    // sign for them.
     QVector<QByteArray> keys;
     for (const Card& c : cards)
-        if (c.fp == post.authorFp && c.userId == post.authorId && verifyCard(authorKey.key, hostKey, hub, c)) keys.append(c.signPub);
+        if (c.fp == post.authorFp && c.userId == post.authorId && verifyCard(authorKey.key, hosts.of(c.host), hub, c)) keys.append(c.signPub);
     if (keys.isEmpty()) {
         v.check = Check::BadCard;
         return v;
     }
-    const auto anyKey = [&](const Act& act, const QByteArray& sig) {
-        for (const QByteArray& k : keys)
-            if (verifyAct(k, act, sig)) return true;
+
+    // The host keys an act may bind: the one the post names; an edit or a delete the one it names itself, or, naming none,
+    // the current host's (made after a move) or the post's (made before it).
+    const QByteArray postHost = hosts.of(post.host);
+    const auto laterHosts = [&](const QString& named) {
+        if (!named.isEmpty()) return QVector<QByteArray>{ hosts.of(named) };
+        QVector<QByteArray> out{ hosts.current };
+        if (postHost != hosts.current) out.append(postHost);
+        return out;
+    };
+    const auto anyKey = [&](Act act, const QByteArray& sig, const QVector<QByteArray>& hostKeys) {
+        for (const QByteArray& h : hostKeys) {
+            if (h.size() != 32) continue;
+            act.hostKey = h;
+            for (const QByteArray& k : keys)
+                if (verifyAct(k, act, sig)) return true;
+        }
         return false;
     };
 
-    Act act{ hostKey, hub, channel, authorKey.key, post.authorId, QString(), post.postId, 0, QByteArray() };
+    Act act{ postHost, hub, channel, authorKey.key, post.authorId, QString(), post.postId, 0, QByteArray() };
     if (post.deleted) {
         act.op = QStringLiteral("delete");
         act.timeMs = post.delTime;
-        v.deleteValid = anyKey(act, post.delSig);
+        v.deleteValid = anyKey(act, post.delSig, laterHosts(post.delHost));
         v.check = v.deleteValid ? Check::Valid : Check::BadSignature;
         return v;
     }
     act.op = post.isReply() ? QStringLiteral("reply") : QStringLiteral("post");
     act.timeMs = post.time;
     act.payload = (post.isReply() ? (post.thread + post.text).toUtf8() : post.text.toUtf8()) + filesSection(post.files);
-    v.check = anyKey(act, post.sig) ? Check::Valid : Check::BadSignature;
+    v.check = anyKey(act, post.sig, { postHost }) ? Check::Valid : Check::BadSignature;
     if (post.edited) {
         act.op = QStringLiteral("edit");
         act.timeMs = post.editTime;
         act.payload = post.editText.toUtf8() + filesSection(post.editFiles);
-        v.editValid = anyKey(act, post.editSig);
+        v.editValid = anyKey(act, post.editSig, laterHosts(post.editHost));
     }
     return v;
 }
@@ -704,12 +832,14 @@ std::optional<std::pair<Post, Check>> merge(const std::optional<std::pair<Post, 
             shown.editText = held->first.editText;
             shown.editSig = held->first.editSig;
             shown.editFiles = held->first.editFiles;
+            shown.editHost = held->first.editHost;
         } else {
             shown.edited = false;
             shown.editTime = 0;
             shown.editText.clear();
             shown.editSig.clear();
             shown.editFiles.clear();
+            shown.editHost.clear();
         }
     }
     return std::make_pair(shown, Check::Valid);
@@ -770,6 +900,7 @@ QJsonObject opBody(const WaitingOp& op) {
         if (!op.type.isEmpty()) body["type"] = op.type;
         if (op.position >= 0) body["position"] = op.position;
     }
+    if (op.op == QLatin1String("move")) body["target"] = op.targetFp;
     return body;
 }
 
@@ -791,6 +922,7 @@ namespace {
             if (op.sub == QLatin1String("move")) return isHexId(op.targetChannel) && op.position >= 0;
             return false;
         }
+        if (op.op == QLatin1String("move")) return isFingerprint(op.targetFp);
         return true;
     }
 
@@ -842,6 +974,8 @@ QVector<WaitingOp> waitingFromJson(const QJsonArray& list) {
         if (const QJsonValue target = o.value(QLatin1String("target")); target.isObject()) {
             op.targetFp = target.toObject().value(QLatin1String("fp")).toString();
             op.targetId = userIdOf(target.toObject().value(QLatin1String("userId")));
+        } else if (op.op == QLatin1String("move")) {
+            op.targetFp = target.toString();
         } else {
             op.targetChannel = target.toString();
         }
@@ -882,6 +1016,50 @@ QHash<QString, qint64> readsFromJson(const QJsonObject& obj) {
         if (parts.size() != 3 || !isHostFp(parts[0]) || !isHexId(parts[1]) || !isHexId(parts[2])) continue;
         const qint64 seq = boundedInt(it.value(), 0, (1LL << 53), -1);
         if (seq >= 0) out.insert(it.key(), seq);
+    }
+    return out;
+}
+
+// --- Moves (protocol 68) -------------------------------------------------------------------------------------
+
+std::optional<QVector<FormerHost>> parseHosts(const QJsonValue& value) {
+    QVector<FormerHost> out;
+    if (value.isUndefined() || value.isNull()) return out;
+    if (!value.isArray()) return std::nullopt;
+    const QJsonArray list = value.toArray();
+    if (list.size() > kFormerHostsMax) return std::nullopt;
+    for (const QJsonValue& v : list) {
+        const QJsonObject o = v.toObject();
+        FormerHost h;
+        h.fp = o.value(QLatin1String("fp")).toString();
+        h.key = base64Of(o.value(QLatin1String("key")), 32);
+        h.next = o.value(QLatin1String("next")).toString();
+        h.time = timeOf(o.value(QLatin1String("time")));
+        h.sig = base64Of(o.value(QLatin1String("sig")), 64);
+        if (!isFingerprint(h.fp) || h.key.size() != 32 || !isFingerprint(h.next) || h.time <= 0 || h.sig.size() != 64) return std::nullopt;
+        out.append(h);
+    }
+    return out;
+}
+
+std::optional<QHash<QString, QByteArray>> verifyHostChain(const QString& hub, const QVector<FormerHost>& hosts, const QByteArray& currentKey) {
+    if (!isHexId(hub) || currentKey.size() != 32 || hosts.size() > kFormerHostsMax) return std::nullopt;
+    QHash<QString, QByteArray> out;
+    for (int i = 0; i < hosts.size(); ++i) {
+        const FormerHost& h = hosts[i];
+        const QByteArray& nextKey = i + 1 < hosts.size() ? hosts[i + 1].key : currentKey;
+
+        // Each link: the key its fingerprint names, handing the hub to the next one's key (never to itself), signed by it.
+        if (h.key.size() != 32 || nextKey.size() != 32 || h.key == nextKey) return std::nullopt;
+        if (synapsys::network::peer::fingerprintOf(h.key) != h.fp || synapsys::network::peer::fingerprintOf(nextKey) != h.next)
+            return std::nullopt;
+        const QByteArray msg = synapsys::network::hubMovedMessage(h.key, hub.toLatin1(), nextKey, h.time);
+        if (h.sig.size() != int(crypto_sign_BYTES)
+            || crypto_sign_verify_detached(reinterpret_cast<const unsigned char*>(h.sig.constData()),
+                                           reinterpret_cast<const unsigned char*>(msg.constData()), static_cast<unsigned long long>(msg.size()),
+                                           reinterpret_cast<const unsigned char*>(h.key.constData())) != 0)
+            return std::nullopt;
+        out.insert(h.fp, h.key);
     }
     return out;
 }

@@ -3,7 +3,9 @@
  * @brief Plexus Hub on the client (17g-5): the signing vectors shared with the server (workbench 17G5-VECTORS.md),
  *        card and post checks with the server keys of D5 (own, linked, vouched for by the host, failing), what frames
  *        are read as, the waiting store's round trip and unread counts. 17g-6a: the protocol 65 vectors (17G6A-VECTORS.md),
- *        ranks and what each may do, threads, pins and removed posts as read and held, and the new acts' frames.
+ *        ranks and what each may do, threads, pins and removed posts as read and held, and the new acts' frames. 17g-6d:
+ *        the former hosts' chain (a broken link, a wrong fingerprint, a chain not ending at the host), posts and cards
+ *        signed for a former host, the owner's move acts, and everything held for a hub re-keyed when it moves.
  * @author SashexSRB
  */
 
@@ -86,6 +88,35 @@ namespace {
 
     Act act(const Keys& host, const Keys& home, const QString& op, const QByteArray& payload, qint64 time = kTime) {
         return Act{ host.pub, kHub, kChannel, home.pub, QStringLiteral("42"), op, kPostId, time, payload };
+    }
+
+    const char* kThirdSeed = "606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f";
+
+    /** @return @p from's link handing @p hub to @p nextKey at @p time (protocol 68). */
+    FormerHost moveLink(const Keys& from, const QByteArray& nextKey, const QString& hub, qint64 time) {
+        FormerHost h;
+        h.fp = fpOf(from.pub);
+        h.key = from.pub;
+        h.next = fpOf(nextKey);
+        h.time = time;
+        const QByteArray msg = synapsys::network::hubMovedMessage(from.pub, hub.toLatin1(), nextKey, time);
+        h.sig = QByteArray(64, 0);
+        crypto_sign_detached(reinterpret_cast<unsigned char*>(h.sig.data()), nullptr, reinterpret_cast<const unsigned char*>(msg.constData()),
+                             msg.size(), reinterpret_cast<const unsigned char*>(from.priv.constData()));
+        return h;
+    }
+
+    QJsonObject hostJson(const FormerHost& h) {
+        return QJsonObject{ { "fp", h.fp }, { "key", QString::fromLatin1(h.key.toBase64()) }, { "next", h.next }, { "time", double(h.time) },
+                            { "sig", QString::fromLatin1(h.sig.toBase64()) } };
+    }
+
+    QJsonObject cardToJson(const Card& c) {
+        QJsonObject o{ { "fp", c.fp }, { "userId", c.userId }, { "username", c.username }, { "displayName", c.displayName },
+                       { "avatarHash", c.avatarHash }, { "signPub", QString::fromLatin1(c.signPub.toBase64()) },
+                       { "issuedAt", double(c.issuedAt) }, { "cardSig", QString::fromLatin1(c.cardSig.toBase64()) } };
+        if (!c.host.isEmpty()) o["host"] = c.host;
+        return o;
     }
 }
 
@@ -1948,6 +1979,480 @@ private slots:
         QVERIFY(!verifyCallKey(host.pub, hub, channel, QStringLiteral("00112233445566778899aabbccddeef0"), 3, sealed, sig));  // wrong callId
         QVERIFY(!verifyCallKey(fromSeed(kHostSeed).pub, hub, channel, callId, 3, sealed, sig));                              // wrong key
         QVERIFY(!verifyCallKey(host.pub, hub, channel, callId, 4, sealed, sig));
+    }
+
+    // --- 17g-6d ------------------------------------------------------------------------------------------------
+
+    // M8: the former hosts' chain: each fp the fingerprint of its key, each sig its key's over hubMovedMessage(key, hub,
+    // next key, time), each next the following key, the last the current host's.
+    void hostChain68() {
+        const Keys a = fromSeed(kHostSeed), b = fromSeed(kHomeSeed), c = fromSeed(kThirdSeed);
+        QVERIFY(synapsys::network::hubMovedMessage(a.pub, kHub.toLatin1(), b.pub, kTime).startsWith("SynapSYS/plexus/hub/moved/v1"));
+
+        // None: nothing to vouch for, and valid. One move A -> B, B the host.
+        QVERIFY(verifyHostChain(kHub, {}, b.pub) && verifyHostChain(kHub, {}, b.pub)->isEmpty());
+        const FormerHost ab = moveLink(a, b.pub, kHub, kTime);
+        auto keys = verifyHostChain(kHub, { ab }, b.pub);
+        QVERIFY(keys && keys->size() == 1 && keys->value(fpOf(a.pub)) == a.pub);
+
+        // A second move appends: A -> B -> C, C the host.
+        const FormerHost bc = moveLink(b, c.pub, kHub, kTime + 1000);
+        keys = verifyHostChain(kHub, { ab, bc }, c.pub);
+        QVERIFY(keys && keys->size() == 2 && keys->value(fpOf(b.pub)) == b.pub);
+
+        // Not ending at the host: A -> B while C hosts; A -> B -> C while B hosts; the order turned round.
+        QVERIFY(!verifyHostChain(kHub, { ab }, c.pub));
+        QVERIFY(!verifyHostChain(kHub, { ab, bc }, b.pub));
+        QVERIFY(!verifyHostChain(kHub, { bc, ab }, c.pub));
+        QVERIFY(!verifyHostChain(kHub, { ab }, QByteArray()));
+
+        // A broken link: a signature changed, the middle one left out, another time than signed, another hub.
+        FormerHost bad = bc;
+        bad.sig[3] = char(bad.sig[3] ^ 1);
+        QVERIFY(!verifyHostChain(kHub, { ab, bad }, c.pub));
+        QVERIFY(!verifyHostChain(kHub, { moveLink(a, b.pub, kHub, kTime), moveLink(c, b.pub, kHub, kTime) }, b.pub));
+        FormerHost late = ab;
+        late.time += 1;
+        QVERIFY(!verifyHostChain(kHub, { late }, b.pub));
+        QVERIFY(!verifyHostChain(QStringLiteral("11111111111111111111111111111111"), { ab }, b.pub));
+
+        // A wrong fingerprint for the key, a next naming another server, a host signed by another's key, one handing to itself.
+        FormerHost wrongFp = ab;
+        wrongFp.fp = fpOf(c.pub);
+        QVERIFY(!verifyHostChain(kHub, { wrongFp }, b.pub));
+        FormerHost wrongNext = ab;
+        wrongNext.next = fpOf(c.pub);
+        QVERIFY(!verifyHostChain(kHub, { wrongNext }, b.pub));
+        FormerHost forged = moveLink(c, b.pub, kHub, kTime);
+        forged.fp = fpOf(a.pub);
+        forged.key = a.pub;
+        QVERIFY(!verifyHostChain(kHub, { forged }, b.pub));
+        QVERIFY(!verifyHostChain(kHub, { moveLink(b, b.pub, kHub, kTime) }, b.pub));
+
+        // As read: absent is none; anything malformed, or more than 16, is not believed at all.
+        const auto parsed = parseHosts(QJsonArray{ hostJson(ab), hostJson(bc) });
+        QVERIFY(parsed && parsed->size() == 2 && parsed->at(1).next == fpOf(c.pub) && parsed->at(0).sig == ab.sig);
+        QVERIFY(verifyHostChain(kHub, *parsed, c.pub));
+        QVERIFY(parseHosts(QJsonValue()) && parseHosts(QJsonValue())->isEmpty());
+        QVERIFY(!parseHosts(QJsonValue(QStringLiteral("x"))));
+        QJsonObject shortKey = hostJson(ab);
+        shortKey["key"] = QStringLiteral("AAAA");
+        QVERIFY(!parseHosts(QJsonArray{ hostJson(bc), shortKey }));
+        QJsonObject noTime = hostJson(ab);
+        noTime.remove(QStringLiteral("time"));
+        QVERIFY(!parseHosts(QJsonArray{ noTime }));
+        QJsonArray many;
+        for (int i = 0; i <= kFormerHostsMax; ++i) many.append(hostJson(ab));
+        QVERIFY(!parseHosts(many));
+    }
+
+    // M8: a post and a card signed for a former host verify under its key once a chain vouches for it; an edit or a
+    // delete after the move binds the new host.
+    void movedPostVerifies68() {
+        const Keys a = fromSeed(kHostSeed), home = fromSeed(kHomeSeed), author = fromSeed(kAuthorSeed), b = fromSeed(kThirdSeed);
+        const QString homeFp = fpOf(home.pub), aFp = fpOf(a.pub);
+        Card card = makeCard(home, a.pub, kHub, author.pub, homeFp);
+        card.host = aFp;
+        const ServerKey key{ home.pub, KeySource::Linked };
+
+        Post p;
+        p.seq = 1;
+        p.postId = kPostId;
+        p.authorFp = homeFp;
+        p.authorId = QStringLiteral("42");
+        p.time = kTime;
+        p.text = QStringLiteral("moved with the hub");
+        p.sig = signAct(author.priv, act(a, home, QStringLiteral("post"), p.text.toUtf8()));
+        p.host = aFp;
+
+        const HostKeys after{ b.pub, fpOf(b.pub), { { aFp, a.pub } } };
+        QCOMPARE(verifyPost(p, after, kHub, kChannel, { card }, key).check, Check::Valid);
+
+        // No chain for A: the card cannot be checked; a card of the new host does, but the post names A.
+        const HostKeys unvouched{ b.pub, fpOf(b.pub), {} };
+        QCOMPARE(verifyPost(p, unvouched, kHub, kChannel, { card }, key).check, Check::BadCard);
+        const Card fresh = makeCard(home, b.pub, kHub, author.pub, homeFp);
+        QCOMPARE(verifyPost(p, unvouched, kHub, kChannel, { fresh }, key).check, Check::BadSignature);
+
+        // The same post claiming the current host: it binds A, so it fails.
+        Post claimed = p;
+        claimed.host.clear();
+        QCOMPARE(verifyPost(claimed, after, kHub, kChannel, { card }, key).check, Check::BadSignature);
+
+        // An edit made after the move (bound to B) verifies; one bound to a server no chain names does not.
+        Post edited = p;
+        edited.edited = true;
+        edited.editTime = kTime + 5;
+        edited.editText = QStringLiteral("edited on the new host");
+        edited.editSig = signAct(author.priv, act(b, home, QStringLiteral("edit"), edited.editText.toUtf8(), kTime + 5));
+        Verdict v = verifyPost(edited, after, kHub, kChannel, { card }, key);
+        QVERIFY(v.check == Check::Valid && v.editValid);
+        edited.editSig = signAct(author.priv, act(fromSeed("808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f"), home,
+                                                  QStringLiteral("edit"), edited.editText.toUtf8(), kTime + 5));
+        v = verifyPost(edited, after, kHub, kChannel, { card }, key);
+        QVERIFY(v.check == Check::Valid && !v.editValid);
+
+        // A delete after the move, bound to B.
+        Post gone = p;
+        gone.deleted = true;
+        gone.delTime = kTime + 9;
+        gone.delSig = signAct(author.priv, act(b, home, QStringLiteral("delete"), QByteArray(), kTime + 9));
+        QVERIFY(verifyPost(gone, after, kHub, kChannel, { card }, key).deleteValid);
+
+        // A second move (A -> B -> C): an edit made on B names B (edit.host); one naming no host must bind C or A.
+        const Keys c = fromSeed("a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf");
+        const HostKeys later{ c.pub, fpOf(c.pub), { { aFp, a.pub }, { fpOf(b.pub), b.pub } } };
+        Post onB = p;
+        onB.edited = true;
+        onB.editTime = kTime + 5;
+        onB.editText = QStringLiteral("edited on the second host");
+        onB.editSig = signAct(author.priv, act(b, home, QStringLiteral("edit"), onB.editText.toUtf8(), kTime + 5));
+        QVERIFY(!verifyPost(onB, later, kHub, kChannel, { card }, key).editValid);
+        onB.editHost = fpOf(b.pub);
+        v = verifyPost(onB, later, kHub, kChannel, { card }, key);
+        QVERIFY(v.check == Check::Valid && v.editValid);
+        onB.editHost = aFp;
+        QVERIFY(!verifyPost(onB, later, kHub, kChannel, { card }, key).editValid);
+        Post goneOnB = gone;
+        goneOnB.delHost = fpOf(b.pub);
+        QVERIFY(verifyPost(goneOnB, later, kHub, kChannel, { card }, key).deleteValid);
+        goneOnB.delHost.clear();
+        QVERIFY(!verifyPost(goneOnB, later, kHub, kChannel, { card }, key).deleteValid);
+
+        // As read: host? is a fingerprint or the object is not one.
+        QJsonObject wire{ { "seq", 1 }, { "postId", kPostId }, { "author", QJsonObject{ { "fp", homeFp }, { "userId", "42" } } },
+                          { "time", double(kTime) }, { "text", p.text }, { "sig", QString::fromLatin1(p.sig.toBase64()) }, { "host", aFp } };
+        QCOMPARE(parsePost(wire)->host, aFp);
+        wire["host"] = QStringLiteral("nope");
+        QVERIFY(!parsePost(wire));
+        QJsonObject cardWire = cardToJson(card);
+        QCOMPARE(parseCard(cardWire)->host, aFp);
+        cardWire["host"] = 5;
+        QVERIFY(!parseCard(cardWire));
+    }
+
+    // A server that left the hub (17g-6d): its members' cards carry its key, taken only when the fingerprint names it; a
+    // member of a server with no link to the new host is told it leaves.
+    void leftServerKey68() {
+        const Keys host = fromSeed(kHostSeed), home = fromSeed(kHomeSeed), author = fromSeed(kAuthorSeed), other = fromSeed(kThirdSeed);
+        const QString homeFp = fpOf(home.pub);
+        QVERIFY(keyMatches(home.pub, homeFp));
+        QVERIFY(!keyMatches(other.pub, homeFp));
+        QVERIFY(!keyMatches(home.pub.left(31), homeFp));
+
+        const Card card = makeCard(home, host.pub, kHub, author.pub, homeFp);
+        QJsonObject wire = cardToJson(card);
+        QVERIFY(parseCard(wire) && parseCard(wire)->serverKey.isEmpty());
+        wire["serverKey"] = QString::fromLatin1(home.pub.toBase64());
+        QCOMPARE(parseCard(wire)->serverKey, home.pub);
+        wire["serverKey"] = QString::fromLatin1(home.pub.left(16).toBase64());
+        QVERIFY(!parseCard(wire));
+
+        // Only a key whose hash is the fingerprint verifies the card; another server's is no key at all.
+        QVERIFY(cardVerifies(ServerKey{ home.pub, KeySource::ViaHost }, host.pub, kHub, card));
+        QVERIFY(!cardVerifies(ServerKey{ other.pub, KeySource::ViaHost }, host.pub, kHub, card));
+
+        const QString to = QString(64, QLatin1Char('b'));
+        const QJsonObject moving{ { "to", to }, { "state", "copying" }, { "leaving", true } };
+        auto hub = parseHub(QJsonObject{ { "hub", kHub }, { "hostFp", fpOf(host.pub) }, { "name", "There" }, { "moving", moving } });
+        QVERIFY(hub && hub->moving && hub->moving->leaving);
+        hub = parseHub(QJsonObject{ { "hub", kHub }, { "hostFp", "" }, { "name", "Here" }, { "moving", moving } });
+        QVERIFY(hub && hub->moving && !hub->moving->leaving);   // hosted here: this server never leaves
+    }
+
+    // The frames of a move as read: HUB_LIST moving, HUB_ADMIN_FETCH moves, MOVE_FAILED reasons, the move acts' frames.
+    void parsing68() {
+        const QString to = QString(64, QLatin1Char('b'));
+        auto hub = parseHub(QJsonObject{ { "hub", kHub }, { "hostFp", "" }, { "name", "Here" }, { "joined", true },
+                                         { "moving", QJsonObject{ { "to", to }, { "alias", "quarry" }, { "state", "copying" }, { "done", 12 }, { "total", 10 } } } });
+        QVERIFY(hub && hub->moving && hub->moving->to == to && hub->moving->state == QLatin1String("copying"));
+        QCOMPARE(hub->moving->done, qint64(10));   // never past the total
+        hub = parseHub(QJsonObject{ { "hub", kHub }, { "hostFp", "" }, { "name", "Here" }, { "moving", QJsonObject{ { "to", to }, { "state", "done" } } } });
+        QVERIFY(hub && !hub->moving);
+
+        const Admin admin = parseAdmin(QJsonObject{
+            { "hosted", QJsonArray{ QJsonObject{ { "hub", kHub }, { "name", "Here" }, { "posts", 1200 }, { "bytes", 5000000 } } } },
+            { "moves", QJsonObject{
+                { "outgoing", QJsonArray{ QJsonObject{ { "hub", kHub }, { "name", "Here" }, { "to", to }, { "alias", "quarry" }, { "state", "asked" },
+                                                       { "by", "owner" }, { "unlinked", QJsonArray{ QString(64, QLatin1Char('c')), "x" } } },
+                                          QJsonObject{ { "hub", "bad" }, { "name", "Bad" }, { "to", to }, { "state", "asked" } } } },
+                { "incoming", QJsonArray{ QJsonObject{ { "hostFp", to }, { "hostAlias", "quarry" }, { "hub", kChannel }, { "name", "There" },
+                                                       { "members", 40 }, { "posts", 900 }, { "bytes", 1024 }, { "servers", 3 }, { "state", "copying" },
+                                                       { "done", 3 }, { "total", 9 } } } } } } });
+        QCOMPARE(admin.hosted.size(), 1);
+        QCOMPARE(admin.hosted[0].posts, qint64(1200));
+        QCOMPARE(admin.outgoing.size(), 1);
+        QCOMPARE(admin.outgoing[0].by, QStringLiteral("owner"));
+        QCOMPARE(admin.outgoing[0].unlinked, QStringList{ QString(64, QLatin1Char('c')) });
+        QCOMPARE(admin.incoming.size(), 1);
+        QCOMPARE(admin.incoming[0].done, qint64(3));
+
+        // Incoming unlinked (S: additive); a removed post's host kept, a malformed one dropped with the post still removed.
+        const Admin withUnlinked = parseAdmin(QJsonObject{ { "moves", QJsonObject{ { "incoming", QJsonArray{ QJsonObject{
+            { "hostFp", to }, { "hub", kChannel }, { "name", "There" }, { "state", "asked" }, { "unlinked", QJsonArray{ QString(64, QLatin1Char('d')) } } } } } } } });
+        QCOMPARE(withUnlinked.incoming.value(0).unlinked, QStringList{ QString(64, QLatin1Char('d')) });
+        QJsonObject removed{ { "seq", 3 }, { "postId", kPostId }, { "author", QJsonObject{ { "fp", to }, { "userId", "7" } } },
+                             { "removed", QJsonObject{ { "time", double(kTime) }, { "host", to } } } };
+        QVERIFY(parsePost(removed) && parsePost(removed)->removed && parsePost(removed)->removedHost == to);
+        removed["removed"] = QJsonObject{ { "time", double(kTime) }, { "host", "x" } };
+        QVERIFY(parsePost(removed) && parsePost(removed)->removed && parsePost(removed)->removedHost.isEmpty());
+
+        QCOMPARE(moveErrorWord(QJsonObject{ { "error", "MOVE_FAILED" }, { "reason", "stalled" } }), QStringLiteral("MOVE_FAILED_STALLED"));
+        QCOMPARE(moveErrorWord(QJsonObject{ { "error", "MOVE_FAILED" }, { "reason", "other" } }), QStringLiteral("MOVE_FAILED"));
+        QCOMPARE(moveErrorWord(QJsonObject{ { "error", "MOVING" } }), QStringLiteral("MOVING"));
+
+        // The owner's acts: hub acts, "move:<fp>" and "movecancel"; the waiting store keeps the target.
+        QVERIFY(isOp(QStringLiteral("move")) && isHubAct(QStringLiteral("move")) && isHubAct(QStringLiteral("movecancel")));
+        WaitingOp w;
+        w.hostFp = QString();
+        w.hub = kHub;
+        w.channel = kHub;
+        w.opId = kPostId;
+        w.postId = kPostId;
+        w.op = QStringLiteral("move");
+        w.targetFp = to;
+        w.timeMs = kTime;
+        w.sig = QByteArray(64, 's');
+        QCOMPARE(payloadFor(w), (QStringLiteral("move:") + to).toUtf8());
+        QCOMPARE(opBody(w).value("target").toString(), to);
+        const auto back = waitingFromJson(waitingToJson({ w }));
+        QVERIFY(back.size() == 1 && back[0].targetFp == to && back[0].targetChannel.isEmpty());
+        w.op = QStringLiteral("movecancel");
+        QCOMPARE(payloadFor(w), QByteArray("movecancel"));
+        QVERIFY(!opBody(w).contains("target"));
+    }
+
+    // C1: a hub moves (HUB_MOVED, a MOVED answer, the list naming it elsewhere): everything held follows, old posts verify
+    // through the chain, a refused act is signed again for the new host on Retry; the owner's move acts; read-only while moving.
+    void controllerMove68() {
+        using HC = synapsys::controller::HubController;
+        const Keys home = fromSeed(kHomeSeed), author = fromSeed(kAuthorSeed);
+        const Keys basalt = fromSeed(kHostSeed), quarry = fromSeed(kThirdSeed);
+        const QString homeFp = fpOf(home.pub), basaltFp = fpOf(basalt.pub), quarryFp = fpOf(quarry.pub);
+        auto& peers = synapsys::network::PlexusPeersStore::instance();
+        peers.open(QString(32, QLatin1Char('M')), QByteArray(32, 'm'));
+        const auto peer = [](const QString& alias, const Keys& k) {
+            return QJsonObject{ { "alias", alias }, { "fingerprint", fpOf(k.pub) }, { "serverKey", QString::fromLatin1(k.pub.toBase64()) },
+                                { "up", true }, { "dm", true }, { "logForked", false }, { "maxFileMb", 0 }, { "name", alias } };
+        };
+        peers.applyPeers(synapsys::network::PlexusPeersStore::parsePeers(QJsonArray{ peer("basalt", basalt), peer("quarry", quarry) }));
+
+        HC hubs;
+        QVector<QPair<quint32, QJsonObject>> sent;
+        hubs.setSender([&](quint32 magic, const QJsonObject& body) { sent.append({ magic, body }); return true; });
+        HC::Identity id;
+        id.serverKey = [&] { return home.pub; };
+        id.userId = [] { return QStringLiteral("42"); };
+        id.username = [] { return QStringLiteral("kestrel"); };
+        id.signPrivateKey = [&] { return author.priv; };
+        id.signPublicKey = [&] { return author.pub; };
+        id.homeName = [] { return QStringLiteral("Syntagma"); };
+        hubs.setIdentity(id);
+        hubs.onConnected();
+        QSignalSpy moved(&hubs, &HC::hubMoved);
+
+        const QString side = QStringLiteral("11111111111111111111111111111111");
+        const auto channels = [&](int sideLast) {
+            return QJsonArray{ QJsonObject{ { "id", kChannel }, { "name", "lobby" }, { "type", "text" }, { "position", 0 }, { "last", 0 } },
+                               QJsonObject{ { "id", side }, { "name", "side" }, { "type", "text" }, { "position", 1 }, { "last", sideLast } } };
+        };
+        const auto listed = [&](const QString& hostFp, int sideLast, const QJsonObject& extra = {}) {
+            QJsonObject h{ { "hub", kHub }, { "hostFp", hostFp }, { "name", "Workshop" }, { "joined", true }, { "up", true },
+                           { "channels", channels(sideLast) } };
+            for (auto it = extra.begin(); it != extra.end(); ++it) h.insert(it.key(), it.value());
+            return QJsonObject{ { "status", "success" }, { "hubs", QJsonArray{ h } } };
+        };
+
+        // Hosted on basalt; side read up to 2 of 5 later; lobby open; a post waits in basalt's queue.
+        hubs.onFrame(MAGIC_HUB_LIST_RESPONSE, listed(basaltFp, 2));
+        hubs.onFrame(MAGIC_HUB_LIST_RESPONSE, listed(basaltFp, 5));
+        const QString oldKey = hubKey(basaltFp, kHub), newKey = hubKey(quarryFp, kHub);
+        QCOMPARE(hubs.unread(oldKey, side), 3);
+        QVERIFY(hubs.open(oldKey, kChannel));
+        QCOMPARE(hubs.post(QStringLiteral("before the move")), HC::ActError::None);
+        const QString opId = sent.last().second.value("opId").toString();
+        hubs.onFrame(MAGIC_HUB_OP_RESPONSE, QJsonObject{ { "status", "queued" }, { "hostFp", basaltFp }, { "hub", kHub }, { "opId", opId } });
+        QCOMPARE(hubs.waitingOp(opId)->state, WaitingOp::State::Queued);
+
+        // Its members as basalt hosts it: this account's card names no host (basalt is the current one).
+        const Card before = makeCard(home, basalt.pub, kHub, author.pub, homeFp, QStringLiteral("42"), QStringLiteral("kestrel"), QString(), QString());
+        hubs.onFrame(MAGIC_HUB_MEMBERS_RESPONSE, QJsonObject{ { "status", "success" }, { "hostFp", basaltFp }, { "hub", kHub }, { "offset", 0 },
+            { "total", 1 }, { "members", QJsonArray{ cardToJson(before) } } });
+        QVERIFY(hubs.card(oldKey, homeFp, QStringLiteral("42")));
+
+        // HUB_MOVED: under quarry now, the open channel asked again there, the waiting post Not sent (MOVED).
+        sent.clear();
+        hubs.onFrame(MAGIC_HUB_MOVED, QJsonObject{ { "oldHostFp", basaltFp }, { "hub", kHub }, { "newHostFp", quarryFp }, { "newHostAlias", "quarry" } });
+        QCOMPARE(moved.size(), 1);
+        QCOMPARE(moved[0][0].toString(), oldKey);
+        QCOMPARE(moved[0][1].toString(), newKey);
+        QVERIFY(!hubs.hub(oldKey) && hubs.hub(newKey));
+        QCOMPARE(hubs.openHub(), newKey);
+        QCOMPARE(hubs.unread(newKey, side), 3);
+        QVERIFY(std::any_of(sent.begin(), sent.end(), [&](const auto& x) {
+            return x.first == MAGIC_HUB_HISTORY && x.second.value("hostFp").toString() == quarryFp && x.second.value("hub").toString() == kHub;
+        }));
+        QVERIFY(std::any_of(sent.begin(), sent.end(), [](const auto& x) { return x.first == MAGIC_HUB_LIST; }));
+        const WaitingOp* w = hubs.waitingOp(opId);
+        QVERIFY(w && w->hostFp == quarryFp && w->state == WaitingOp::State::Refused && w->error == QLatin1String("MOVED"));
+        QCOMPARE(hubs.waitingPosts(newKey, kChannel).size(), 1);
+        // The card held was issued for basalt: until a chain vouches for basalt it does not verify under quarry.
+        QVERIFY(!hubs.card(newKey, homeFp, QStringLiteral("42")));
+        hubs.onFrame(MAGIC_HUB_LIST_RESPONSE, listed(quarryFp, 5));
+        QCOMPARE(hubs.unread(newKey, side), 3);
+
+        // Posts and cards signed for basalt: quiet with a broken chain, verified through a good one.
+        Card card = makeCard(home, basalt.pub, kHub, author.pub, homeFp, QStringLiteral("42"), QStringLiteral("kestrel"), QString(), QString());
+        card.host = basaltFp;
+        const auto oldPost = [&](int seq, const QString& text) {
+            const QString postId = QStringLiteral("%1").arg(seq, 32, 16, QLatin1Char('0'));
+            const Act a{ basalt.pub, kHub, kChannel, home.pub, QStringLiteral("42"), QStringLiteral("post"), postId, kTime + seq, text.toUtf8() };
+            return QJsonObject{ { "seq", seq }, { "postId", postId }, { "author", QJsonObject{ { "fp", homeFp }, { "userId", "42" } } },
+                                { "time", double(kTime + seq) }, { "stored", double(kTime + seq) }, { "text", text }, { "host", basaltFp },
+                                { "sig", QString::fromLatin1(signAct(author.priv, a).toBase64()) } };
+        };
+        FormerHost link = moveLink(basalt, quarry.pub, kHub, kTime + 100);
+        FormerHost broken = link;
+        broken.sig[0] = char(broken.sig[0] ^ 1);
+        const auto page = [&](const FormerHost& chain) {
+            return QJsonObject{ { "status", "success" }, { "hostFp", quarryFp }, { "hub", kHub }, { "channel", kChannel }, { "more", false },
+                                { "hosts", QJsonArray{ hostJson(chain) } }, { "cards", QJsonArray{ cardToJson(card) } },
+                                { "posts", QJsonArray{ oldPost(1, QStringLiteral("from basalt days")) } } };
+        };
+        hubs.onFrame(MAGIC_HUB_HISTORY_RESPONSE, page(broken));
+        QVERIFY(hubs.checkOf(1) != Check::Valid);
+        QVERIFY(hubs.hostKeys(newKey).former.isEmpty());
+        hubs.onFrame(MAGIC_HUB_HISTORY_RESPONSE, page(link));
+        QCOMPARE(hubs.checkOf(1), Check::Valid);
+        QCOMPARE(hubs.hostKeys(newKey).former.value(basaltFp), basalt.pub);
+        QVERIFY(hubs.card(newKey, homeFp, QStringLiteral("42")));
+
+        // A chain not ending at quarry (basalt -> a third key) is not believed: what was held stays.
+        const Keys stray = fromSeed("808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f");
+        QJsonObject strayPage = page(moveLink(basalt, stray.pub, kHub, kTime + 100));
+        hubs.onFrame(MAGIC_HUB_HISTORY_RESPONSE, strayPage);
+        QCOMPARE(hubs.hostKeys(newKey).former.value(basaltFp), basalt.pub);
+
+        // Retry: a new opId, signed for quarry.
+        sent.clear();
+        hubs.retry(opId);
+        QVERIFY(!sent.isEmpty() && sent.last().first == MAGIC_HUB_OP);
+        const QJsonObject again = sent.last().second;
+        QCOMPARE(again.value("hostFp").toString(), quarryFp);
+        const Act signedAgain{ quarry.pub, kHub, kChannel, home.pub, QStringLiteral("42"), QStringLiteral("post"), again.value("postId").toString(),
+                               qint64(again.value("time").toDouble()), again.value("text").toString().toUtf8() };
+        QVERIFY(verifyAct(author.pub, signedAgain, QByteArray::fromBase64(again.value("sig").toString().toLatin1())));
+
+        // The owner's move: back to basalt (now a taking-part server), signed for quarry; not to quarry itself; members may not.
+        QCOMPARE(hubs.move(newKey, basaltFp), HC::ActError::NotAllowed);   // no rank yet
+        hubs.onFrame(MAGIC_HUB_MEMBERS_RESPONSE, QJsonObject{ { "status", "success" }, { "hostFp", quarryFp }, { "hub", kHub }, { "offset", 0 },
+            { "total", 1 }, { "roles", QJsonArray{ QJsonObject{ { "fp", homeFp }, { "userId", "42" }, { "role", "owner" } } } },
+            { "hosts", QJsonArray{ hostJson(link) } }, { "members", QJsonArray{ cardToJson(card) } } });
+        QVERIFY(hubs.isOwner(newKey));
+        QCOMPARE(hubs.move(newKey, quarryFp), HC::ActError::NotAllowed);
+        QCOMPARE(hubs.cancelMove(newKey), HC::ActError::NotFound);
+        sent.clear();
+        QCOMPARE(hubs.move(newKey, basaltFp), HC::ActError::None);
+        const QJsonObject moveOp = sent.last().second;
+        QSignalSpy started(&hubs, &HC::moveStarted);
+        hubs.onFrame(MAGIC_HUB_OP_RESPONSE, QJsonObject{ { "status", "queued" }, { "hostFp", quarryFp }, { "hub", kHub }, { "opId", moveOp.value("opId") } });
+        QCOMPARE(started.size(), 0);
+        hubs.onFrame(MAGIC_HUB_OP_STATE, QJsonObject{ { "state", "stored" }, { "hostFp", quarryFp }, { "hub", kHub }, { "opId", moveOp.value("opId") },
+                                                      { "unlinked", QJsonArray{ homeFp, "junk", homeFp } } });
+        QCOMPARE(started.size(), 1);
+        QCOMPARE(started[0][0].toString(), newKey);
+        QCOMPARE(started[0][1].toString(), basaltFp);
+        QCOMPARE(started[0][2].toStringList(), QStringList{ QString() });   // this server, once
+        QVERIFY(!hubs.waitingOp(moveOp.value("opId").toString()));
+        QCOMPARE(moveOp.value("op").toString(), QStringLiteral("move"));
+        QCOMPARE(moveOp.value("target").toString(), basaltFp);
+        QCOMPARE(moveOp.value("channel").toString(), kHub);
+        QCOMPARE(moveOp.value("postId").toString(), moveOp.value("opId").toString());
+        const Act moveAct{ quarry.pub, kHub, kHub, home.pub, QStringLiteral("42"), QStringLiteral("move"), moveOp.value("postId").toString(),
+                           qint64(moveOp.value("time").toDouble()), (QStringLiteral("move:") + basaltFp).toUtf8() };
+        QVERIFY(verifyAct(author.pub, moveAct, QByteArray::fromBase64(moveOp.value("sig").toString().toLatin1())));
+
+        // While it moves: read-only here (nothing sent), only the owner's cancel goes.
+        hubs.onFrame(MAGIC_HUB_LIST_RESPONSE, listed(quarryFp, 5, QJsonObject{ { "moving", QJsonObject{
+            { "to", basaltFp }, { "alias", "basalt" }, { "state", "copying" }, { "done", 4 }, { "total", 9 } } } }));
+        QVERIFY(hubs.hub(newKey)->moving);
+        QCOMPARE(hubs.moveTargetName(*hubs.hub(newKey)), QStringLiteral("basalt"));
+        QCOMPARE(hubs.post(QStringLiteral("while moving")), HC::ActError::Moving);
+        QCOMPARE(hubs.move(newKey, basaltFp), HC::ActError::Moving);
+        sent.clear();
+        QCOMPARE(hubs.cancelMove(newKey), HC::ActError::None);
+        QCOMPARE(sent.last().second.value("op").toString(), QStringLiteral("movecancel"));
+
+        // A MOVED answer names the new host: held things follow there once this server's list says so, Retry signs for it.
+        hubs.onFrame(MAGIC_HUB_LIST_RESPONSE, listed(quarryFp, 5));
+        sent.clear();
+        QCOMPARE(hubs.post(QStringLiteral("after the move")), HC::ActError::None);
+        const QString lateOp = sent.last().second.value("opId").toString();
+        // MOVED without newHostFp names nowhere: nothing follows.
+        const QString lostOp = lateOp;
+        hubs.onFrame(MAGIC_HUB_OP_STATE, QJsonObject{ { "state", "refused" }, { "hostFp", quarryFp }, { "hub", kHub }, { "opId", lostOp }, { "error", "MOVED" } });
+        QCOMPARE(moved.size(), 1);
+        QCOMPARE(hubs.openHub(), newKey);
+        hubs.retry(lostOp);
+        const QString retriedOp = sent.last().second.value("opId").toString();
+        sent.clear();
+        hubs.onFrame(MAGIC_HUB_OP_RESPONSE, QJsonObject{ { "hostFp", quarryFp }, { "hub", kHub }, { "opId", retriedOp }, { "error", "MOVED" },
+                                                         { "newHostFp", basaltFp } });
+        // Review: the answer alone (the old host's word, unsigned) re-keys nothing; the list is asked for.
+        QCOMPARE(moved.size(), 1);
+        QCOMPARE(hubs.openHub(), newKey);
+        QCOMPARE(hubs.waitingOp(retriedOp)->hostFp, quarryFp);
+        QCOMPARE(hubs.waitingOp(retriedOp)->error, QStringLiteral("MOVED"));
+        QVERIFY(std::any_of(sent.begin(), sent.end(), [](const auto& x) { return x.first == MAGIC_HUB_LIST; }));
+        // This server's list naming it under basalt: followed.
+        hubs.onFrame(MAGIC_HUB_LIST_RESPONSE, listed(basaltFp, 5));
+        QCOMPARE(moved.size(), 2);
+        QCOMPARE(hubs.openHub(), oldKey);
+        QCOMPARE(hubs.waitingOp(retriedOp)->hostFp, basaltFp);
+        QCOMPARE(hubs.waitingOp(retriedOp)->error, QStringLiteral("MOVED"));
+
+        // The list naming it under another host (moved while away): followed without HUB_MOVED, read positions kept.
+        hubs.onFrame(MAGIC_HUB_LIST_RESPONSE, listed(basaltFp, 5));
+        QCOMPARE(hubs.unread(oldKey, side), 3);
+        hubs.onFrame(MAGIC_HUB_LIST_RESPONSE, listed(quarryFp, 5));
+        QCOMPARE(moved.size(), 3);
+        QCOMPARE(moved[2][1].toString(), newKey);
+        QCOMPARE(hubs.unread(newKey, side), 3);
+        QCOMPARE(hubs.openHub(), newKey);
+        QCOMPARE(hubs.waitingOp(retriedOp)->hostFp, quarryFp);
+
+        // A repeated HUB_MOVED for a pair not held: nothing re-keyed, the list asked for.
+        sent.clear();
+        hubs.onFrame(MAGIC_HUB_MOVED, QJsonObject{ { "oldHostFp", basaltFp }, { "hub", kHub }, { "newHostFp", quarryFp } });
+        QCOMPARE(moved.size(), 3);
+        QVERIFY(std::any_of(sent.begin(), sent.end(), [](const auto& x) { return x.first == MAGIC_HUB_LIST; }));
+
+        // Review: the same id joined under two other hosts at once, or listed under another host without being joined there
+        // (another server's hub), inherits nothing held for quarry's.
+        const QString strayFp = fpOf(fromSeed("808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f").pub);
+        QJsonObject twice = listed(basaltFp, 5);
+        {
+            QJsonArray list = twice.value("hubs").toArray();
+            QJsonObject other = list[0].toObject();
+            other["hostFp"] = strayFp;
+            list.append(other);
+            twice["hubs"] = list;
+        }
+        hubs.onFrame(MAGIC_HUB_LIST_RESPONSE, twice);
+        QCOMPARE(moved.size(), 3);
+        QCOMPARE(hubs.waitingOp(retriedOp)->hostFp, quarryFp);
+        QJsonObject notJoined = listed(basaltFp, 5);
+        {
+            QJsonArray list = notJoined.value("hubs").toArray();
+            QJsonObject other = list[0].toObject();
+            other["joined"] = false;
+            list[0] = other;
+            notJoined["hubs"] = list;
+        }
+        hubs.onFrame(MAGIC_HUB_LIST_RESPONSE, notJoined);
+        QCOMPARE(moved.size(), 3);
+        QCOMPARE(hubs.waitingOp(retriedOp)->hostFp, quarryFp);
+        peers.close();
     }
 };
 

@@ -2533,6 +2533,8 @@ bool SocketManager::sendHubRequest(quint32 magic, const QJsonObject& body) {
         case MAGIC_HUB_CALL_SET:
         case MAGIC_HUB_CALL_MODERATE:
         case MAGIC_HUB_CALL_LIST:
+        case MAGIC_HUB_ADMIN_MOVE:    // protocol 68 (17g-6d)
+        case MAGIC_HUB_ADMIN_MOVE_ANSWER:
             sendSecureRequest(magic, QJsonDocument(body).toJson(QJsonDocument::Compact));
             return true;
         default:

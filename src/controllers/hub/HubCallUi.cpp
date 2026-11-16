@@ -732,6 +732,9 @@ void HubCallUi::onRefused(const HubCallPlace& place, const QString& what, const 
         line = text("label.hubCallHostOffline").arg(host);
     } else if (error == QLatin1String("RELAY_UNAVAILABLE")) {
         line = text("label.hubCallRelayDown");
+    } else if (error == QLatin1String("MOVING") || error == QLatin1String("MOVED")) {
+        // Protocol 68: calls pause while the hub moves, and live on the new host after.
+        line = (error == QLatin1String("MOVING") ? text("label.hubCallMoving") : text("label.hubCallMovedAway")).arg(hub);
     } else if (error == QLatin1String("BANNED")) {
         line = text("label.hubCallBanned").arg(hub);
     } else if (error == QLatin1String("NOT_MEMBER")) {
@@ -773,6 +776,7 @@ void HubCallUi::onEnded(const HubCallPlace& place, const QString& reason) {
     else if (reason == QLatin1String("channel")) line = wordsOf("VoiceController", "label.voiceEndedChannel");
     else if (reason == QLatin1String("relay")) line = text("label.hubCallRelayDown");
     else if (reason == QLatin1String("key")) line = text("label.hubCallKeyFailed");
+    else if (reason == QLatin1String("moved")) line = text("label.hubCallEndedMoving").arg(hub);
     else line = wordsOf("VoiceController", "label.voiceConnectionLost");
     prompts_->info(wordsOf("VoiceController", "messageBox.voice.title"), line);
 }

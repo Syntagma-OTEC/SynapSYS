@@ -236,6 +236,15 @@ and who else is in the call. Every server in the hub learns who is in each of
 its calls. Hub moderators may mute you, stop your stream or take you out of a
 call. Nothing is recorded.
 
+A hub's owner or its host's operator may move the hub to another server of the
+hub, whose operator must accept. The new host then holds and CAN read everything
+the old one held: posts, edits, reactions, pins, files, members and their cards.
+While it moves the hub is read-only and calls end. Servers of the hub without a
+link to the new host leave it, and their members with them. The old host signs
+the hub over to the new one; the app checks that chain of signatures before it
+believes a post or card made under a former host, so the new host cannot change
+old posts any more than the old one could.
+
 ### Private channels are private from members, not from the operator
 
 Roles decide who sees which channel, and the server enforces it: a channel an

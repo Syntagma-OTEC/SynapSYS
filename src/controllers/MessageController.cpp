@@ -2011,6 +2011,9 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_HUB_CALL_UPDATE:
     case MAGIC_HUB_CALL_KEY:
     case MAGIC_HUB_CALL_ENDED:
+    case MAGIC_HUB_MOVED:                  // protocol 68 (17g-6d)
+    case MAGIC_HUB_ADMIN_MOVE_RESPONSE:
+    case MAGIC_HUB_ADMIN_MOVE_ANSWER_RESPONSE:
                                            emit hubFrame(magic, obj); break;
     case MAGIC_PLEXUS_PEERS_CHANGED:        emit plexusPeersChanged(); break;
     case MAGIC_PLEXUS_PROFILES_FETCH_RESPONSE:

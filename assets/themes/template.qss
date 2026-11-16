@@ -7624,6 +7624,64 @@ QLabel#hubOfflineSince {
     font-weight: @type-fine-weight@;
 }
 
+/* 17g-6d: a hub moving to another host (the offline banner's colors), and once moved its notice (the chips' colors). */
+QFrame#hubMoveBanner {
+    background-color: @warning-surface@;
+    border: 1px solid @warning-border@;
+    border-radius: 8px;
+}
+
+QFrame#hubMoveBanner[moved="true"] {
+    background-color: @chip-on-surface@;
+    border-color: @chip-on-border@;
+}
+
+QFrame#hubMoveBanner QLabel {
+    background: transparent;
+    color: @warning-text@;
+}
+
+QFrame#hubMoveBanner[moved="true"] QLabel {
+    color: @chip-on-text@;
+}
+
+QLabel#hubMoveTitle {
+    font-size: @type-meta-size@;
+    font-weight: 600;
+}
+
+QLabel#hubMoveLine {
+    font-size: @type-label-size@;
+    font-weight: @type-body-weight@;
+}
+
+QProgressBar#hubMoveProgress,
+QProgressBar#hubMoveRowProgress {
+    background-color: @hover-surface@;
+    border: none;
+    border-radius: 2px;
+    max-height: 4px;
+}
+
+QProgressBar#hubMoveProgress::chunk,
+QProgressBar#hubMoveRowProgress::chunk {
+    background-color: @accent@;
+    border-radius: 2px;
+}
+
+QPushButton#hubMoveClose,
+QPushButton#hubMoveClose:focus {
+    background: transparent;
+    border: none;
+    border-radius: 8px;
+    padding: 0;
+    min-height: 0;
+}
+
+QPushButton#hubMoveClose:hover {
+    background-color: @hover-surface@;
+}
+
 /* 17g-6c: a hub call in the posts' place; why it cannot be joined from here, as the offline banner says its words. */
 QFrame#hubCall {
     background: transparent;
